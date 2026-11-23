@@ -189,6 +189,10 @@ final class LibraryModel: ObservableObject {
     @Published var pendingUninstall: Game?
     /// The request "Console mode?" is up (ConsoleMode.offers).
     @Published var offersConsoleMode = false
+    /// Its second sheet, "Also in Steam's windows?", is up (ConsoleMode.asksForAccess).
+    @Published var offersPointerAccess = false
+    /// "How should it start?" before a Steam game's start (SteamLaunchChoice, SteamLaunchChoiceFlow).
+    @Published var launchOptionQuestion: LaunchOptionQuestion?
     /// Console mode (ConsoleMode): full screen on every screen, the Dock away while games are played.
     @Published private(set) var consoleMode = ConsoleMode.isOn()
     /// The Windows game that stands at a question now: A and B answer it (PadAnswer).
@@ -3825,6 +3829,8 @@ final class LibraryModel: ObservableObject {
         // Two it didn't know (14.11.): either one up, and no quit got past it.
         pendingPower = nil
         offersConsoleMode = false
+        offersPointerAccess = false
+        launchOptionQuestion = nil
     }
 
     /// The sheets over the library that are up, each by the state that holds it: what wine.log names when
@@ -3837,7 +3843,8 @@ final class LibraryModel: ObservableObject {
          ("saveChoice", saveChoice != nil), ("pendingDemoLicense", pendingDemoLicense != nil), ("d3dMetalDialog", d3dMetalDialog != nil),
          ("pendingCloudGame", pendingCloudGame != nil), ("pendingUninstall", pendingUninstall != nil),
          ("pendingLeftoverRemoval", pendingLeftoverRemoval != nil), ("pendingPower", pendingPower != nil),
-         ("offersConsoleMode", offersConsoleMode)].filter(\.1).map(\.0)
+         ("offersConsoleMode", offersConsoleMode), ("offersPointerAccess", offersPointerAccess),
+         ("launchOptionQuestion", launchOptionQuestion != nil)].filter(\.1).map(\.0)
     }
 
     /// From the setup sheet: this game keeps to its Windows version.
@@ -3969,9 +3976,21 @@ final class LibraryModel: ObservableObject {
                         MacUnityScreen.look(installDir: installDir, playerArguments: arguments))
             }.value
             let launchType = SteamProgram.macLaunchType(macLaunch)
+            // The launch option the player chose before the start (SteamLaunchChoice): by its type, or Steam's first program
+            // with the chosen one's arguments. Nil: as without a choice.
+            let chosen = SteamLaunchChoice.wayForStart(macLaunch, steered: SteamLaunchChoice.steered(macLaunch, program: "", profileExecutable: nil,
+                                                                                                    profileArguments: []),
+                                                       remembered: SteamLaunchChoice.remembered(appID: appID, steam: .mac))
+            var chosenType: String?
+            var chosenArguments: [String]?
+            switch chosen {
+            case .type(let type)?: chosenType = type
+            case .firstWith(let extra)?: chosenArguments = extra
+            case .first?, nil: break
+            }
             // A Unity Mac version's first start in full screen (MacUnityScreen), where steam://run carries the switch:
             // not with several launch options, which go by steam://launch without arguments.
-            let carries = launchType == nil || !arguments.isEmpty
+            let carries = chosenType == nil && (chosenArguments != nil || launchType == nil || !arguments.isEmpty)
             if let note = MacUnityScreen.note(screen, game: game.name) {
                 GameLog.note(carries ? note : "Mac version of \(game.name): several launch options, Steam's own way – no switch")
             }
@@ -3984,15 +4003,23 @@ final class LibraryModel: ObservableObject {
             // With several launch options Steam asks which one, in a window that didn't come forward
             // (Drawful 2: standalone or the Jackbox Megapicker, 8.11.). steam://launch starts Steam's
             // first straight away; it passes no arguments, so with the player's own Steam asks as before.
-            let command = launchType.flatMap { withScreen.isEmpty ? "launch/\(appID)/\($0)" : nil } ?? "run/\(appID)" + extra
+            var command = launchType.flatMap { withScreen.isEmpty ? "launch/\(appID)/\($0)" : nil } ?? "run/\(appID)" + extra
+            if let chosenType {
+                command = "launch/\(appID)/\(chosenType)"
+                GameLog.note("Mac version of \(game.name) starts the launch option the player chose, \(chosenType)"
+                             + (arguments.isEmpty ? "" : ", without \(arguments): Steam passes none to it"))
+            }
             // Options steam://launch has no name for ("none", no type), or the player's own arguments:
             // -applaunch starts the first and takes arguments, with no question. Tried once; a resend
             // (Steam didn't note it) goes the old way, where Steam may ask.
-            var handOver = SteamProgram.macNeedsApplaunch(macLaunch, hasArguments: !arguments.isEmpty)
+            var handOver = chosenType == nil && (chosenArguments != nil || SteamProgram.macNeedsApplaunch(macLaunch, hasArguments: !arguments.isEmpty))
+            // The chosen option's arguments go after Steam's first, and the switch with them (-applaunch takes arguments).
+            let handed = chosenArguments.map { $0 + Launcher.splitArguments(withScreen) } ?? Launcher.splitArguments(arguments)
+            if let chosenArguments { GameLog.note("Mac version of \(game.name) starts the launch option the player chose: \(chosenArguments.joined(separator: " "))") }
             let run = {
                 if handOver {
                     handOver = false
-                    if MacSteam.applaunch(appID, arguments: Launcher.splitArguments(arguments)) { return }
+                    if MacSteam.applaunch(appID, arguments: handed) { return }
                 }
                 MacSteam.open(command)
             }
@@ -4322,10 +4349,41 @@ final class LibraryModel: ObservableObject {
 
     func askForHomeButton() { input.askForHomeButton() }
 
-    /// "Console Mode" in the request.
+    /// "Console Mode" in the request. Without macOS's Accessibility permission a second sheet follows, once the window is in
+    /// full screen: the pad's pointer can't click in Steam's windows without it (ConsoleMode.asksForAccess).
     func acceptConsoleMode() {
         offersConsoleMode = false
         setConsoleMode(true, by: "the request")
+        Task {
+            try? await Task.sleep(for: .seconds(ConsoleMode.accessSheetAfter))
+            guard self.consoleMode, NSApp.isActive, self.openSheets.isEmpty,
+                  ConsoleMode.asksForAccess(allowed: PadPointerAccess.state != .missing, pointerOn: Prefs.padPointer,
+                                            askedBefore: ConsoleMode.accessAsked(), starting: self.launchingID != nil,
+                                            gameOn: self.gameOnScreen) else { return }
+            GameLog.note("Console mode: asked about Accessibility, it's missing")
+            self.offersPointerAccess = true
+        }
+    }
+
+    /// "Allow …" on the second sheet: macOS's own question, or System Settings at the page (PadPointerAccess.ask, as in
+    /// Settings › Controller). Noted, so it isn't asked again by itself.
+    func allowPointerAccess() {
+        offersPointerAccess = false
+        UserDefaults.standard.set(true, forKey: ConsoleMode.accessAskedKey)
+        GameLog.note("Console mode: Accessibility – allow")
+        PadPointerAccess.ask()
+    }
+
+    /// The second sheet went, by B or Esc too: that counts as "Later".
+    func pointerAccessClosed() {
+        UserDefaults.standard.set(true, forKey: ConsoleMode.accessAskedKey)
+    }
+
+    /// "Later" on the second sheet: not asked again by itself; Settings › Controller keeps the line.
+    func laterPointerAccess() {
+        offersPointerAccess = false
+        UserDefaults.standard.set(true, forKey: ConsoleMode.accessAskedKey)
+        GameLog.note("Console mode: Accessibility – later")
     }
 
     /// "Not Now" in the request: not asked again by itself; the small menu and Settings › Controller have it.
@@ -5025,7 +5083,8 @@ final class LibraryModel: ObservableObject {
     }
 
     /// `d3dMetalChecked`: the question about D3DMetal is answered (or isn't needed) – D3DMetalFlow starts it again.
-    func launch(_ game: Game, d3dMetalChecked: Bool = false) {
+    /// `launchOptionChecked`: Nightforge's question about the launch option (SteamLaunchChoiceFlow) is behind this start.
+    func launch(_ game: Game, d3dMetalChecked: Bool = false, launchOptionChecked: Bool = false) {
         guard game.isInstalled, Self.mayStart(launching: launchingID != nil, startsAgain: startsAgain) else { return }
         // The Windows client can't be asked yet: nothing below knows it, and Steam's or Epic's way
         // would start the wrong thing. The Mac client's games go below (launchBattleNetMac).
@@ -5039,10 +5098,12 @@ final class LibraryModel: ObservableObject {
         launchTask?.cancel()
         Engine.noteGameActivity()  // the quit script waits for cloud saves if Nightforge quits soon after (Engine.steamShutdownScript)
         if needsEpicSignIn(game) { return }
+        // Several launch options Nightforge can start: which one, asked once before anything starts (SteamLaunchChoice).
+        if !launchOptionChecked, askLaunchOptionBeforeStart(game, d3dMetalChecked: d3dMetalChecked) { return }
         if game.platform == .mac {
             // A Mac version made for Intel runs on Rosetta too.
             if Self.startNeedsRosetta(platform: .mac, provider: game.provider, macAppleSilicon: game.macAppleSilicon),
-               !rosettaReady(for: "the start of \(game.name)", then: { [weak self] in self?.launch(game, d3dMetalChecked: d3dMetalChecked) }) {
+               !rosettaReady(for: "the start of \(game.name)", then: { [weak self] in self?.launch(game, d3dMetalChecked: d3dMetalChecked, launchOptionChecked: true) }) {
                 return
             }
             switch game.provider {
@@ -5053,7 +5114,7 @@ final class LibraryModel: ObservableObject {
             return
         }
         // Wine is x86_64: without Rosetta nothing below can start, and the start isn't begun (nothing on its way's account).
-        guard rosettaReady(for: "the start of \(game.name)", then: { [weak self] in self?.launch(game, d3dMetalChecked: d3dMetalChecked) })
+        guard rosettaReady(for: "the start of \(game.name)", then: { [weak self] in self?.launch(game, d3dMetalChecked: d3dMetalChecked, launchOptionChecked: true) })
         else { return }
         // DirectX 12 only, and Apple's D3DMetal isn't in the engine: asked once, before anything starts.
         if !d3dMetalChecked, askAboutD3DMetalBeforeStart(game) { return }

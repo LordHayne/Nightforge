@@ -6,7 +6,10 @@ enum SteamQuestion {
     enum Kind: Equatable {
         /// The game's licence (ShowEula, SteamLicence).
         case licence
-        /// Which of the game's launch options to start (ShowGameArgs; seen in Steam for Mac's log, 22.11.2026).
+        /// Which of the game's launch options to start (ShowLaunchOption, Steam's name in steamui.dylib). Not ShowGameArgs:
+        /// that is Steam's question whether a start may pass the arguments it came with (steam://run/<id>//<arguments>) –
+        /// seen in Steam for Mac's log on 22.11.2026 for Valheim, which has one macOS launch option, with
+        /// "-screen-fullscreen 1" (MacUnityScreen). It's said as "Steam is asking something".
         case launchOption
         /// The Steam Cloud: a sync that failed or saves that disagree (MacSteam.waitsInDialog).
         case cloud
@@ -29,7 +32,7 @@ enum SteamQuestion {
         if phase == .signInInSteamWindow || phase == .signInAgain { return .signIn }
         if licence || task == "ShowEula" { return .licence }
         guard let task else { return .other }
-        if task == "ShowGameArgs" { return .launchOption }
+        if task == "ShowLaunchOption" { return .launchOption }
         if task.localizedCaseInsensitiveContains("cloud") { return .cloud }
         return .other
     }

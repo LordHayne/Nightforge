@@ -17,6 +17,8 @@ Entscheidung 1 des Nutzers (22.11.): „Controller-only ist hart: alles muss ein
 - Gebaut wurde in diesem Schritt **nichts**: Der einzige Weg ohne neue Oberfläche (Tasten in Steams Fenster, Weg B) hängt an
   einer Frage, die nur eine Probe mit echtem Steam-Dialog beantwortet. Alles andere braucht neue Oberfläche oder eine
   neue Erlaubnis-Frage. Siehe „Zur Wahl“ unten.
+- **23.11.: Thomas hat die Punkte 1, 3 und 4 gewählt**, gebaut auf `claude/steam-pad-wahl-04`. Siehe Abschnitt 4
+  („Entscheidung vom 23.11.2026“) und Abschnitt 6 (was für die Startoption belegt ist).
 
 ## 1. Welche Steam-Fenster vor dem Spieler auftauchen können
 
@@ -130,6 +132,29 @@ Steam müsste das Pad sehen und reicht es dann doppelt an Spiele weiter; die PS-
 5. **Tippen in Steams Fenster** (S1/S2): die Pad-Tastatur könnte bei erteilter Erlaubnis in Steams Feld schreiben. Bis dahin der
    QR-Code. *Board, später.*
 
+### Entscheidung vom 23.11.2026
+
+Thomas hat auf der Wahlseite (Steam-Fragen am Controller) die Punkte **1, 3 und 4** gewählt. Punkt 2 (Probe zu Weg B) und
+Punkt 5 (Tippen) bleiben offen. Gebaut auf `claude/steam-pad-wahl-04` (Basis `claude/staging-035`), Ziel 0.4.0:
+
+1. **Erlaubnis bei der Konsolenmodus-Frage.** Nach Ⓐ auf „Konsolenmodus“ folgt ein zweites Glasblatt, „Auch in Steams Fenstern?“,
+   nur wenn die Erlaubnis fehlt (`PadPointerAccess.state`, nur Preflight, keine Abfrage), der Pad-Zeiger an ist, das Blatt noch nie
+   kam und kein Spiel startet oder läuft (`ConsoleMode.asksForAccess`). Es kommt 1,2 s nach dem ersten, wenn das Fenster im
+   Vollbild steht. Ⓐ „Erlauben …“ geht denselben Weg wie Einstellungen › Controller (`PadPointerAccess.ask`: macOS' eigene Frage,
+   sonst die Seite „Bedienungshilfen“). Ⓑ „Später“ und jedes Schließen merken sich die Antwort (`console.accessAsked`), es fragt
+   nicht wieder. Die Zeile „Klicks in anderen Fenstern“ mit „Erlauben …“ unter Einstellungen › Controller gab es schon; sie bleibt.
+2. **Leiste ohne Erlaubnis.** Hat der Spieler ein Pad in der Hand, ist der Zeiger an und fehlt nur die Erlaubnis, sagt die Leiste
+   „Für den Controller einmal erlauben: Einstellungen › Controller“ (`SteamLicence.Answering.allowOnce`). Ohne Pad oder mit
+   ausgeschaltetem Zeiger bleibt „Antworten mit Maus oder Trackpad“, mit Erlaubnis die Leiste wie bisher.
+3. **Startoption in Nightforge.** Vor dem Start fragt ein Glasblatt „Wie soll es starten?“ mit einer Zeile je Startoption: Steuerkreuz
+   wählt, Ⓐ spielt die markierte, Ⓑ geht zurück. Die Wahl gilt für das Spiel (je Steam), bis man auf der Spielseite bei „Startoption“
+   „Ändern …“ drückt; dann fragt der nächste Start wieder. Gefragt wird nur, wenn Nightforge den Start nicht ohnehin lenkt (Programm in
+   den Optionen, Profil mit Programm oder Argumenten, eine Option ohne Anti-Cheat) und mindestens zwei Optionen einen belegten Weg
+   haben (Abschnitt 6). Lizenz, Cloud und Anmeldung bleiben in Steams Fenster.
+   - **Abweichung vom Bild der Wahlseite:** Das Blatt steht über Nightforges Fenster, kurz bevor der Vorhang kommt, nicht auf dem
+     Vorhang selbst. Der Vorhang ist ein Panel, das nie Klicks oder Tasten nimmt (`CurtainPanel`, `ignoresMouseEvents`); Pad und
+     Maus erreichen dort nichts. Mit „Spielen“ kommt der Vorhang sofort, wie ohne die Frage.
+
 ## 5. Live-Proben (über den Koordinator, nie ab 16:30)
 
 - Probe B wie unter 4.2. Im Protokoll: Exit-Code von `pad-answer.exe`, ob der Fokus in Steams Fenster sichtbar wandert.
@@ -138,3 +163,53 @@ Steam müsste das Pad sehen und reicht es dann doppelt an Spiele weiter; die PS-
 - S8: Erscheint Steams Installationsfenster vor Nightforge, und lässt sich die Laufwerksliste mit dem Zeiger öffnen?
 - Steam für Mac, erst nach Probe B und nur mit erteilter Erlaubnis: dasselbe Installationsfenster (`steam://install/<Demo>`),
   Esc und Tab über C1. Schließt Esc es, ist C1 baubar.
+- Startoption (Abschnitt 6), nach der Abnahme: Wukong Benchmark (Windows-Steam) mit „Compatibility Mode“, im `console_log.txt`
+  kein `ShowLaunchOption`, im Prozess `-saferender`. OxyRail „Repair Launch“: `steam://launch/3907790/Option2`, ohne Frage.
+- Steam für Mac, erste Option per `-applaunch` bei mehreren Optionen (Project Zomboid, `-safemode`): `console_log.txt` zeigt die
+  Übergabe und kein `ShowLaunchOption`. Bis dahin ist dieser Teil für Steam für Mac nur aus dem vorhandenen Code übernommen.
+- Drawful 2, nur als Probe: `steam://launch/442070/Option1` in Steam für Mac. Welches Programm startet (`mpLauncher.sh` oder
+  `launch_megapicker`), und fragt Steam? Erst dann kann Nightforge Optionen anbieten, die sich einen Typ teilen.
+
+## 6. Startoption ohne Steams Fenster: was belegt ist
+
+Gelesen am 23.11.2026, nur lesend: `appinfo.vdf` beider Steams (Startoptionen von sieben Spielen), `console_log.txt` beider Steams
+(Schrittnamen), `steamui.dylib` von Steam für Mac (Zeichenketten), dazu der vorhandene Code.
+
+- **Steams Fenster heißt `ShowLaunchOption`, nicht `ShowGameArgs`.** In `steamui.dylib` steht die Liste der Startschritte
+  (`ELaunchAppTask`): `… ShowGameArgs, ShowCDKey, …, ShowLaunchOption, ShowEula, …`. Das eine `ShowGameArgs` im Protokoll von Steam
+  für Mac (22.11. 00:10) kam bei Valheim, das nur **eine** macOS-Option hat, nach `steam://run/892970//-screen-fullscreen%201`:
+  Steam fragte, ob der Start diese Argumente mitgeben darf. `SteamQuestion` ordnete das als Startoption ein; jetzt
+  `ShowLaunchOption` → „Wie das Spiel starten soll“, `ShowGameArgs` → „Steam fragt etwas“.
+  **Folge für 0.3.4/0.3.5:** Der Vollbild-Schalter für Unity-Mac-Fassungen (`MacUnityScreen`, über `steam://run` mit Argumenten)
+  löst bei Steam für Mac diese Rückfrage aus. Nicht in diesem Zweig geändert.
+- **Erste Option:** `-applaunch` startet im Windows-Steam die erste Option ohne Frage, auch bei mehreren: Black Myth: Wukong
+  Benchmark Tool hat zwei Windows-Optionen (Standard, `-saferender`), wurde 7-mal per `-applaunch` gestartet, `console_log.txt`
+  hat kein `ShowLaunchOption` (nur `ShowInterstitials` und `CreatingProcess`, je 10). Für Steam für Mac ist das bisher nur im
+  Code (`MacSteam.applaunch`, `docs/TODO.md` „Live prüfen“ offen), im Protokoll steht kein `-applaunch`.
+- **Eindeutiger Typ:** `steam://launch/<id>/<Typ>` (Namen aus `ELaunchOptionType`: SafeMode … Option3, in `steamui.dylib`)
+  startet die Option ohne Frage: Drawful 2, `Option2`, Steam für Mac, live am 8.11. Steam reicht dabei keine Argumente weiter.
+- **Gleiches Programm, mehr Argumente:** Steam hängt die Argumente nach `-applaunch <id>` an die erste Option an
+  (`SteamCatalog.antiCheatOffArguments`, 7 Days to Die `-forceeac off`; jedes Argument von Nightforge geht so). Eine Option mit
+  demselben Programm und Arbeitsordner, deren Argumente mit denen der ersten beginnen, startet also als erste Option plus den Rest.
+- **Kein belegter Weg** für eine Option mit anderem Programm, deren Typ `default`, `none`, leer oder mit einer anderen Option geteilt
+  ist. In `steamui.dylib` gibt es keinen gemerkten Wert für die zuletzt gewählte Option (nur `autocloud/lastlaunch`), und die
+  Auswahl nach Nummer (`nLaunchOption`, `Apps.RunGame`) gibt es nur innerhalb von Steams eigener Oberfläche. Im Windows-Steam
+  ginge es über die LaunchOptions (`"…\X.exe" %command%`, `SteamProgram.route`), das braucht aber einen Neustart von Steam und gibt
+  Steams Programm als Argument mit; dafür gibt es die Wahl „Programm“ in den Optionen. Solche Optionen erscheinen nicht im Blatt;
+  bleiben weniger als zwei, fragt Nightforge nicht, und Steams erste Option startet wie bisher.
+- **Nicht gefragt** wird auch, wenn eine Option Bedingungen hat, die Nightforge nicht prüft (DLC, Prozessorarchitektur, VR): Ob
+  Steam sie anbietet, ist dann nicht bekannt. Optionen nur für einen Beta-Zweig (Overwatch: elf Stück mit `BetaKey`) zählen nicht.
+
+Was das für die Spiele auf diesem Mac heißt:
+
+| Spiel | Optionen (für dieses System, ohne Beta) | Im Blatt |
+|---|---|---|
+| Black Myth: Wukong Benchmark Tool | Standard; `-saferender` | beide (erste; erste + `-saferender`) |
+| OxyRail | option1 Normal; option2 Repair | beide (erste; `Option2`) |
+| Project Zomboid (Mac) | App; App `-safemode` | beide |
+| Project Zomboid (Windows) | 64 Bit; `.bat`; 64 Bit `-safemode` | 64 Bit und `-safemode`, die `.bat` nicht |
+| Drawful 2 (beide Steams) | Standalone (option2); zwei Megapicker (beide option1) | keine Frage, Standalone wie bisher |
+| 7 Days to Die, Rocket League | mit und ohne Anti-Cheat | keine Frage, Nightforge nimmt die ohne |
+| Valheim (Windows-Fassung) | Standard; option1 Vulkan (`-force-vulkan`) | beide (erste; `Option1`) |
+| Overwatch, Valheim (Mac) | eine | keine Frage |
+

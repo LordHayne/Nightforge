@@ -99,6 +99,33 @@ struct ConsoleModeTest {
         check(ConsoleMode.isOn(defaults) && ConsoleMode.asked(defaults), "on and asked, as kept")
         check(ConsoleMode.askedKey != ConsoleMode.onKey, "two keys of their own")
 
+        // The second sheet, "Also in Steam's windows?" (23.11.2026): only when the permission is missing, never twice, never
+        // during a start.
+        func access(allowed: Bool = false, pointer: Bool = true, asked: Bool = false, starting: Bool = false, gameOn: Bool = false) -> Bool {
+            ConsoleMode.asksForAccess(allowed: allowed, pointerOn: pointer, askedBefore: asked, starting: starting, gameOn: gameOn)
+        }
+        check(access(), "the permission missing: the second sheet follows")
+        check(!access(allowed: true), "allowed already (or after a restart): nothing to ask")
+        check(!access(pointer: false), "the pad's pointer switched off: the permission would be for nothing")
+        check(!access(asked: true), "Later, or Allow, once: not again by itself")
+        check(!access(starting: true) && !access(gameOn: true), "never in the middle of a game's start, nor over a game")
+        check(ConsoleMode.accessSheetAfter > 0.5 && ConsoleMode.accessSheetAfter < 3, "after the full screen, not long after")
+        let fresh = TestDefaults.suite("console-access")
+        check(!ConsoleMode.accessAsked(fresh), "a new Mac: never asked")
+        fresh.set(true, forKey: ConsoleMode.accessAskedKey)
+        check(ConsoleMode.accessAsked(fresh), "Later is kept")
+        check(Set([ConsoleMode.accessAskedKey, ConsoleMode.askedKey, ConsoleMode.onKey]).count == 3, "a key of its own")
+        // Both answers note it, and Allow goes the way Settings › Controller goes (PadPointerAccess.ask).
+        for name in ["func allowPointerAccess() {", "func laterPointerAccess() {"] {
+            if let start = model.range(of: name), let end = model.range(of: "\n    }\n", range: start.upperBound..<model.endIndex) {
+                let body = model[start.upperBound..<end.lowerBound]
+                check(body.contains("ConsoleMode.accessAskedKey"), "\(name) notes the answer")
+                check(body.contains("PadPointerAccess.ask") == name.hasPrefix("func allow"), "\(name): only Allow opens System Settings")
+            } else {
+                check(false, "\(name) is found")
+            }
+        }
+
         print(failures == 0 ? "✓ ConsoleMode" : "\(failures) failed")
         exit(failures == 0 ? 0 : 1)
     }

@@ -23,6 +23,24 @@ enum ConsoleMode {
         !asked && !on && padConnected && inFront && !firstStart && !gameOn && !somethingOpen
     }
 
+    /// The second sheet after "Console Mode" (the user's choice of 23.11.2026, docs/ENTWURF-STEAM-PAD.md section 4, point 1)
+    /// came once, answered either way: not asked again by itself. Settings › Controller keeps the line.
+    static let accessAskedKey = "console.accessAsked"
+
+    static func accessAsked(_ defaults: UserDefaults = .standard) -> Bool { defaults.bool(forKey: accessAskedKey) }
+
+    /// Whether "Also in Steam's windows?" follows A on "Console Mode": only while the Accessibility permission is missing
+    /// (`allowed`: macOS's preflight, or the switch on and counting after a restart – PadPointerAccess.state), the pad's
+    /// pointer is on (it's what the permission is for), the sheet never came before, and never in the middle of a game's start
+    /// or with a game on.
+    static func asksForAccess(allowed: Bool, pointerOn: Bool, askedBefore: Bool, starting: Bool, gameOn: Bool) -> Bool {
+        !allowed && pointerOn && !askedBefore && !starting && !gameOn
+    }
+
+    /// How long the second sheet waits after the first one: console mode goes into full screen at once, and a sheet opened
+    /// during that would come on the window's way there.
+    static let accessSheetAfter: TimeInterval = 1.2
+
     /// Esc at the top of the keyboard, with nothing to go back from: it leaves Nightforge's full screen, but never
     /// console mode – a keyboard on the sofa, a press by mistake. ⌃⌘F, View › Full Screen and the small menu do.
     static func escLeavesFullScreen(consoleMode: Bool) -> Bool { !consoleMode }

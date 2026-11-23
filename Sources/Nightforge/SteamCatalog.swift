@@ -161,6 +161,13 @@ enum SteamCatalog {
         var type = ""
         var description = ""
         var betaKey = ""
+        /// The folder it starts in, relative to the game folder ("" for the game folder itself).
+        var workingDir = ""
+        /// Steam's name for the option in other languages (`description_loc`, "german" → "…"), lower-cased keys.
+        var descriptions: [String: String] = [:]
+        /// The option has a condition of Steam's that Nightforge doesn't weigh (a DLC it needs, a processor
+        /// architecture, VR): whether Steam offers it here isn't known (SteamLaunchChoice leaves such games alone).
+        var conditional = false
 
         /// The same program as `other` ("Binaries/Win64/Game.exe" is "binaries\win64\game.exe").
         func starts(_ other: String) -> Bool {
@@ -171,11 +178,21 @@ enum SteamCatalog {
 
     /// The game's Windows launch options in Steam's order; the first is the one -applaunch starts.
     static func launchEntries(appID: Int, steamRoot: URL) -> [LaunchEntry] {
-        windowsLaunchOptions(appID: appID, steamRoot: steamRoot).map { option in
-            LaunchEntry(executable: option["executable"]?.string ?? "", arguments: option["arguments"]?.string ?? "",
-                        type: option["type"]?.string ?? "", description: option["description"]?.string ?? "",
-                        betaKey: option["config"]?.object?["betakey"]?.string ?? "")
-        }
+        windowsLaunchOptions(appID: appID, steamRoot: steamRoot).map(entry)
+    }
+
+    /// One option of appinfo's config/launch as a LaunchEntry.
+    private static func entry(_ option: [String: BinaryKV]) -> LaunchEntry {
+        let config = option["config"]?.object ?? [:]
+        let type = option["type"]?.string ?? ""
+        // What config may say besides the system and the beta branch, which Nightforge reads: a DLC the option needs, a
+        // processor architecture, a VR mode. Steam decides by those whether it offers the option at all.
+        let weighed: Set<String> = ["oslist", "betakey"]
+        return LaunchEntry(executable: option["executable"]?.string ?? "", arguments: option["arguments"]?.string ?? "",
+                           type: type, description: option["description"]?.string ?? "",
+                           betaKey: config["betakey"]?.string ?? "", workingDir: option["workingdir"]?.string ?? "",
+                           descriptions: (option["description_loc"]?.object ?? [:]).compactMapValues(\.string),
+                           conditional: config.keys.contains { !weighed.contains($0) } || type.lowercased().contains("vr"))
     }
 
     /// Easy Anti-Cheat and BattlEye don't run under Wine on a Mac, so a game that offers a Windows
@@ -238,11 +255,7 @@ enum SteamCatalog {
 
     /// The game's macOS launch options in Steam's order, from Steam for Mac's appinfo (SteamProgram.macLaunchType).
     static func macLaunchEntries(appID: Int, steamRoot: URL) -> [LaunchEntry] {
-        launchOptions(appID: appID, steamRoot: steamRoot, os: "macos").map { option in
-            LaunchEntry(executable: option["executable"]?.string ?? "", arguments: option["arguments"]?.string ?? "",
-                        type: option["type"]?.string ?? "", description: option["description"]?.string ?? "",
-                        betaKey: option["config"]?.object?["betakey"]?.string ?? "")
-        }
+        launchOptions(appID: appID, steamRoot: steamRoot, os: "macos").map(entry)
     }
 
     /// The game's launch options that apply to Windows, in Steam's order.

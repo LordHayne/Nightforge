@@ -753,6 +753,9 @@ private struct SteamQuestionFrame: View {
         switch question?.answering ?? .mouse {
         case .mouse:
             Text(L10n.t("Answer with the mouse or trackpad"))
+        case .allowOnce:
+            // Only this sentence changes, no button of its own: the mouse answers this question as before.
+            Text(L10n.t("To use the controller, allow it once: Settings › Controller"))
         case .touchpad:
             HStack(spacing: 10) {
                 TouchpadMark()

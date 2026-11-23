@@ -250,6 +250,25 @@ struct LibraryView: View {
                     .padFocus("consoleMode.yes", cornerRadius: 21, preferred: true, activate: { model.acceptConsoleMode() })
             }
         }
+        .sheet(isPresented: $model.offersPointerAccess, onDismiss: { model.pointerAccessClosed() }) {
+            // B (the sheet's own way back) is "Later" too.
+            // After "Console Mode", only while macOS's Accessibility permission is missing (the user's choice of 23.11.2026):
+            // the pad's pointer can't click in Steam's windows without it. A opens macOS's question or System Settings.
+            GlassQuestion(L10n.t("Also in Steam's windows?"),
+                          message: L10n.t("So the controller can click there, it needs the Accessibility permission once. You give it with the mouse or trackpad."),
+                          id: "pointerAccess") {
+                Button(L10n.t("Later")) { model.laterPointerAccess() }
+                    .buttonStyle(GlassTextButtonStyle())
+                    .padFocus("pointerAccess.later", cornerRadius: 21, activate: { model.laterPointerAccess() })
+                Button(L10n.t("Allow …")) { model.allowPointerAccess() }
+                    .buttonStyle(GlassTextButtonStyle(prominent: true))
+                    .keyboardShortcut(.defaultAction)
+                    .padFocus("pointerAccess.allow", cornerRadius: 21, preferred: true, activate: { model.allowPointerAccess() })
+            }
+        }
+        .sheet(item: $model.launchOptionQuestion) { question in
+            LaunchOptionSheet(question: question)
+        }
         .sheet(item: $model.pendingUninstall) { game in
             GlassQuestion(game.isInstalled ? L10n.t("Uninstall %@?", game.name) : L10n.t("Cancel the download of %@?", game.name),
                           message: game.downloadRefused ? L10n.t("Nightforge takes the download request back from Steam. Nothing was downloaded.")
@@ -1491,6 +1510,9 @@ private struct GameDetail: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
+            if !compact, game.isInstalled, let option = model.launchOption(of: game) {
+                LaunchOptionRow(game: game, option: option)
+            }
             if !compact && game.providers.count > 1 {
                 if game.install == .inStore {
                     OtherStoresRow(game: game)
@@ -1729,6 +1751,28 @@ private struct StoreChoiceRow: View {
                     .foregroundStyle(Theme.muted)
                     .accessibilityAddTraits(.updatesFrequently)
             }
+        }
+    }
+}
+
+/// The launch option the player chose for this Steam game (SteamLaunchChoice): its name, and the way to choose again – the
+/// next start asks.
+private struct LaunchOptionRow: View {
+    let game: Game
+    let option: SteamLaunchChoice.Remembered
+    @EnvironmentObject private var model: LibraryModel
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text(L10n.t("Launch option"))
+                .font(size: 13, weight: .medium)
+                .foregroundStyle(Theme.muted)
+            Text(option.label)
+                .font(size: 13, weight: .semibold)
+                .lineLimit(1)
+            Button(L10n.t("Change …")) { model.forgetLaunchOption(of: game) }
+                .buttonStyle(GlassTextButtonStyle(small: true))
+                .padFocus("detail.launchOption", activate: { model.forgetLaunchOption(of: game) })
         }
     }
 }
