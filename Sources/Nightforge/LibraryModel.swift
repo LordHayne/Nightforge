@@ -5092,8 +5092,8 @@ final class LibraryModel: ObservableObject {
         // The clock for the start's phases (`notePhase`), with the test switch only: from here, the player's question
         // about D3DMetal aside.
         playClock = GameTest.notesStartPhases() ? (game.gameID.key, Date()) : nil
-        curtainProof = nil
         launchOnD3DMetal4 = false
+        curtainProof = nil
         notePhase(game, "Play")
         let viaSteam = game.provider == .steam
         if viaSteam && game.bottle.isBuiltIn && !Engine.steamSignedIn && !otherSteamFree(for: .windows) { return }
