@@ -62,6 +62,8 @@ final class OverlaySeamView: NSView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         lineLayer.frame = CGRect(x: (bounds.width - lineWidth) / 2, y: 0, width: lineWidth, height: bounds.height)
+        // The glow's shape given, not read from the layer at every frame of its breathing.
+        lineLayer.shadowPath = CGPath(rect: lineLayer.bounds, transform: nil)
         lightLayer.bounds = CGRect(x: 0, y: 0, width: bounds.width, height: lightHeight)
         lightLayer.position = CGPoint(x: bounds.midX, y: bounds.height + lightHeight / 2)
         CATransaction.commit()
