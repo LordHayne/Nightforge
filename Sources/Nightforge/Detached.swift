@@ -26,6 +26,24 @@ final class DetachedProcess: @unchecked Sendable {
     var standardError: FileHandle?
     /// Called once, on a background queue, when the program has ended.
     var terminationHandler: (@Sendable (DetachedProcess) -> Void)?
+    /// The program's quality-of-service class; nil: as macOS gives it (SteamQoS). Through the helper as a variable it takes
+    /// out of the program's environment again (`spawnQoSVariable`).
+    var qualityOfService: QualityOfService?
+
+    /// The variable that tells Nightforge Helper the class to start the program with, and its values
+    /// (wrapper/nightforge-helper.c, `spawn_qos`).
+    static let spawnQoSName = "NIGHTFORGE_SPAWN_QOS"
+
+    static func spawnQoSVariable(_ qos: QualityOfService?) -> String? {
+        switch qos {
+        case .userInteractive?: return spawnQoSName + "=user-interactive"
+        case .userInitiated?: return spawnQoSName + "=user-initiated"
+        case .utility?: return spawnQoSName + "=utility"
+        case .background?: return spawnQoSName + "=background"
+        case .default?, nil: return nil
+        @unknown default: return nil
+        }
+    }
 
     private let lock = NSLock()
     private let ended = DispatchGroup()
@@ -56,7 +74,8 @@ final class DetachedProcess: @unchecked Sendable {
         let folder = Self.runs.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let command = [executableURL.path] + (arguments ?? [])
-        let variables = (environment ?? ProcessInfo.processInfo.environment).map { "\($0.key)=\($0.value)" }
+        let variables = (environment ?? ProcessInfo.processInfo.environment).filter { $0.key != Self.spawnQoSName }
+            .map { "\($0.key)=\($0.value)" } + [Self.spawnQoSVariable(qualityOfService)].compactMap { $0 }
         let fields = [currentDirectoryURL?.path ?? "", Self.path(standardInput), Self.path(standardOutput),
                       Self.path(standardError), String(command.count)] + command + [String(variables.count)] + variables
         try Data(fields.map { $0 + "\0" }.joined().utf8).write(to: folder.appendingPathComponent("request"))
@@ -178,6 +197,7 @@ final class DetachedProcess: @unchecked Sendable {
         process.arguments = arguments ?? []  // nil would be an exception, not "none"
         process.environment = environment
         process.currentDirectoryURL = currentDirectoryURL
+        if let qualityOfService { process.qualityOfService = qualityOfService }
         process.standardInput = standardInput ?? FileHandle.nullDevice
         process.standardOutput = standardOutput ?? FileHandle.nullDevice
         process.standardError = standardError ?? FileHandle.nullDevice

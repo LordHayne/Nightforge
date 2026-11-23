@@ -112,3 +112,52 @@ Neustarts beim Blättern; braucht eine Regel (Wartezeit, nur am Netzteil?).
   mit echten Wechseln zu füllen.
 - Für Weg 1, erst nach der Entscheidung: Probe mit Steam, ein Spiel ohne Anti-Cheat, zweimal hintereinander gestartet,
   einmal mit, einmal ohne AVX, ohne Steam-Neustart; im Spiel CPUID prüfen lassen oder das Absturzverhalten von Wukong.
+
+## 6. Gebaut am 23.11. (Zweig `claude/start-schneller-04`, Engine-Punkt 2 der ROADMAP-0.4)
+
+### Weg 2, schmal: Steam im Konsolenmodus mit den Einstellungen des wahrscheinlich nächsten Spiels
+
+Startet Nightforge das Windows-Steam für kein bestimmtes Spiel, nimmt es heute die Einstellungen des zuletzt gestarteten
+Spiels (F5). Das geschieht beim Öffnen von Nightforge und wenn Steam nach seinem Schlaf aufwacht (`SteamOnDemand`). Im
+Konsolenmodus nimmt es jetzt die Einstellungen des ersten Spiels unter „Weiterspielen“, dessen Einstellungen vom letzten Start
+bekannt sind (`NextSteamGame`, `takeLikelyNextGamesSettings`). Drückt der Spieler dort Ⓐ, braucht Steam keinen Neustart.
+
+- Nur für ein Steam, das nicht läuft, und ohne laufendes Windows-Spiel (`NextSteamGame.mayTake`). Eine unbekannte
+  Prozessliste gilt als Nein. Ein laufendes Steam wird nie dafür neu gestartet, also gibt es keine Neustarts beim Blättern.
+- Außerhalb des Konsolenmodus bleibt alles wie bisher.
+- Liegt die Vermutung falsch, kostet das den Neustart, den es ohnehin gegeben hätte.
+- Im Protokoll: „Console mode: Steam starts with the settings <Spiel> had at its last start, the game most likely next“.
+- Tests: `tests/NextSteamGameTest`.
+
+Nicht gebaut ist die breite Form (Steam startet neu, sobald man einige Sekunden auf einer Spielseite bleibt). Sie kostet
+Neustarts beim Blättern und braucht eine Regel. Wird sie gewünscht, ist die schmale Form die Grundlage.
+
+### Steam mit eigener QoS, hinter einem Testschalter
+
+`SteamQoS`: Mit dem Schalter startet das Windows-Steam als *user-initiated* statt mit der Klasse, die macOS dem versteckten
+Helfer gibt. Beide Startwege (Steam im Hintergrund, ein Spielstart, der Steam erst startet) gehen über
+`DetachedProcess.qualityOfService`. Nightforge Helper nimmt die Klasse als Variable `NIGHTFORGE_SPAWN_QOS` entgegen, entfernt
+sie wieder aus der Umgebung und setzt sie mit `posix_spawnattr_set_qos_class_np`. Steam und seine Spiele sehen die Variable nie
+(`tests/DetachedProcessTest`). Ein Release-Bau kennt den Schalter nicht (`.github/workflows/release.yml`,
+`tests/test_release_switches.py`).
+
+**Messanleitung (Thomas, je Lauf ein Steam-Start, Nightforge mit Zeitmarken `gameTest.startPhases`):**
+
+1. Schalter aus: `defaults delete io.github.lordhayne.nightforge gameTest.steamUserInitiated`. Schalter an:
+   `defaults write io.github.lordhayne.nightforge gameTest.steamUserInitiated -bool true`. Er wird bei jedem Steam-Start gelesen.
+2. Vier Reihen zu je drei Starts: Netzteil aus/an, Akku aus/an. Zwischen den Starts Nightforge beenden, sodass Steam endet, und
+   10 s warten. Kein anderer Bau, keine Tests nebenbei.
+3. Gemessen wird ein Spiel ohne Anti-Cheat mit bekannter Startzeit (OxyRail oder Valheim): „Play“ bis „curtain down“ aus den
+   Zeilen „Start phases of …“. Steams eigene Dauer steht zwischen „The Windows Steam starts in the background“ und „Steam
+   started its process“.
+4. Mit Schalter steht im Protokoll „Steam starts as user-initiated work (test switch)“. Fehlt die Zeile, war er aus.
+5. Ergebnis als Tabelle (Reihe, drei Zeiten, Mittel). Spart „an“ auf Akku oder am Netzteil deutlich, wird es Nightforges Weg
+   ohne Schalter. Sonst fliegt der Schalter wieder heraus.
+
+### Wukongs Nachlauf: Probe, nur lesend
+
+Am 23.11. war Wukongs Fenster um 19:05:53 weg. Nightforge kam um 19:06:03 zurück („no window left“), und der Prozess endete
+erst um 19:06:51 („The rest of the game ended in the background“). `docs/probes/wukong-nachlauf/run.sh` sieht jede Sekunde
+nach Wines Prozessen (Zustand, CPU, Speicher) und beim Spiel nach Threads und den seit Beginn gelesenen und geschriebenen Bytes
+(`proc_pid_rusage`). Dazu kommen Nightforges Protokollzeilen dieser Sekunden. Kein winedbg, kein sample, keine Signale. Was
+die Ergebnisse beantworten sollen, steht in der README daneben.

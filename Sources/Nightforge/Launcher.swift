@@ -647,6 +647,11 @@ enum Launcher {
         // A CrossOver bottle is CrossOver's Wine, not Nightforge's: no sandbox there.
         let process = try WineSandbox.process(program, arguments, sandboxed: game.bottle.isBuiltIn)
         process.environment = environment
+        // A start that begins Steam starts it as Engine.startSteam would (SteamQoS, test switch).
+        if startsSteam {
+            process.qualityOfService = SteamQoS.forSteam(switchedOn: SteamQoS.switchedOn())
+            if process.qualityOfService != nil { GameLog.note("Steam starts as user-initiated work (test switch)") }
+        }
         process.standardInput = FileHandle.nullDevice
         // When Steam isn't running yet, this becomes the Steam its games inherit output from.
         let log = game.bottle.isBuiltIn ? GameLog.handleForSteam() : nil

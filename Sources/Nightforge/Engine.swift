@@ -3650,6 +3650,8 @@ enum Engine {
                                      arguments: arguments, session: environment(wine: wine), extraEnvironment: extraEnvironment)
             let process = try WineSandbox.process(loader, launch.arguments)
             process.environment = launch.environment
+            process.qualityOfService = SteamQoS.forSteam(switchedOn: SteamQoS.switchedOn())
+            if fresh, process.qualityOfService != nil { GameLog.note("Steam starts as user-initiated work (test switch)") }
             process.standardInput = FileHandle.nullDevice
             // Its games inherit this, so their errors end up in the log too.
             let log = GameLog.handleForSteam()

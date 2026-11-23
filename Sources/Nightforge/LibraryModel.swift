@@ -3122,6 +3122,8 @@ final class LibraryModel: ObservableObject {
             // back when that ended – goes first (SteamSwitch): quit, it finishes its cloud sync;
             // signed out by the Windows Steam, it wouldn't.
             if MacSteam.startedByNightforge, MacSteam.isRunning, !steamFacts.macDownload { await MacSteam.quit() }
+            // In console mode with the settings of the game most likely next (NextSteamGame), not only the last game's.
+            if !gameUnderWay { await takeLikelyNextGamesSettings(wine) }
             try? await Engine.ensureSteamRunning(wine, busy: gameUnderWay)
             Task { await self.watchSteamStart(wine) }
             Task { await self.watchDockHider(wine) }

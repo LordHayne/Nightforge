@@ -11,7 +11,9 @@
 // nightforge-helper <run folder>
 //   request  from Nightforge, NUL-separated: working folder ("" for none), stdin, stdout and stderr
 //            paths (output appended), argument count, arguments (the first is the program),
-//            environment count, NAME=value entries. Removed once read.
+//            environment count, NAME=value entries. Removed once read. NIGHTFORGE_SPAWN_QOS=<class> among them
+//            (user-interactive, user-initiated, utility, background) is taken out and starts the program with that
+//            quality-of-service class instead of the helper's own (Nightforge's test switch, SteamQoS.swift).
 //   pid      from here, once the program runs: "<helper pid> <program pid>"
 //   status   from here, when it has ended: "exit <code>" or "signal <number>"; "error <errno>"
 //            when it couldn't start.
@@ -19,6 +21,8 @@
 // Build (arm64, like Nightforge): clang -arch arm64 -mmacosx-version-min=14.0 -O2 -o nightforge-helper nightforge-helper.c
 
 #include <errno.h>
+#include <pthread/spawn.h>  // posix_spawnattr_set_qos_class_np
+#include <sys/qos.h>
 #include <fcntl.h>
 #include <signal.h>
 #include <spawn.h>
@@ -30,6 +34,31 @@
 #include <unistd.h>
 
 static volatile pid_t child;
+
+// The class NIGHTFORGE_SPAWN_QOS names, or QOS_CLASS_UNSPECIFIED for none or an unknown one.
+static qos_class_t spawn_qos(const char *value) {
+    if (strcmp(value, "user-interactive") == 0) return QOS_CLASS_USER_INTERACTIVE;
+    if (strcmp(value, "user-initiated") == 0) return QOS_CLASS_USER_INITIATED;
+    if (strcmp(value, "utility") == 0) return QOS_CLASS_UTILITY;
+    if (strcmp(value, "background") == 0) return QOS_CLASS_BACKGROUND;
+    return QOS_CLASS_UNSPECIFIED;
+}
+
+// Takes NIGHTFORGE_SPAWN_QOS out of `env` (NULL-terminated, `count` entries) and returns its class.
+static qos_class_t take_spawn_qos(char **env, size_t *count) {
+    static const char name[] = "NIGHTFORGE_SPAWN_QOS=";
+    qos_class_t qos = QOS_CLASS_UNSPECIFIED;
+    size_t kept = 0;
+    for (size_t i = 0; i < *count; i++) {
+        if (strncmp(env[i], name, sizeof name - 1) == 0)
+            qos = spawn_qos(env[i] + sizeof name - 1);
+        else
+            env[kept++] = env[i];
+    }
+    env[kept] = NULL;
+    *count = kept;
+    return qos;
+}
 
 // Quitting the helper quits the program it runs.
 static void forward(int sig) {
@@ -124,6 +153,8 @@ int main(int argc, char **argv) {
     posix_spawnattr_setsigmask(&attributes, &none);
     posix_spawnattr_setsigdefault(&attributes, &all);
     posix_spawnattr_setflags(&attributes, POSIX_SPAWN_SETSIGMASK | POSIX_SPAWN_SETSIGDEF | POSIX_SPAWN_CLOEXEC_DEFAULT);
+    qos_class_t qos = take_spawn_qos(env, &nenv);
+    if (qos != QOS_CLASS_UNSPECIFIED) posix_spawnattr_set_qos_class_np(&attributes, qos);
 
     struct sigaction action = {0};
     action.sa_handler = forward;
