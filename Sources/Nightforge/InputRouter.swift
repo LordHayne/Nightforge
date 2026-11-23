@@ -1269,7 +1269,9 @@ final class InputRouter {
             let focus = PadFocus.shared
             if window !== Self.mainWindow {
                 let before = focus.focused
-                let moved = focus.move(dx: step.dx, dy: step.dy, in: window)
+                // The overlay's cards scroll: the pad brings the ones below the edge into reach (moveRevealing).
+                let moved = window === GameOverlay.window ? focus.moveRevealing(dx: step.dx, dy: step.dy, in: window)
+                    : focus.move(dx: step.dx, dy: step.dy, in: window)
                 // In wine.log: whether the pad's steps reach the overlay's buttons (Hogwarts Legacy, 9.11.2026:
                 // "only with the mouse").
                 if window === GameOverlay.window {

@@ -150,6 +150,14 @@ struct PadRulesTest {
         check(PadRules.homeLeaves(.game, dy: -1) && !PadRules.homeLeaves(.game, dy: 1), "up from the buttons back to the games, down stays")
         check(PadRules.homeLeaves(.top, dy: 1) && !PadRules.homeLeaves(.top, dy: -1), "down from the top bar back to the games, up stays")
         check(!PadRules.homeLeaves(.game, dy: 0) && !PadRules.homeLeaves(nil, dy: -1), "sideways stays; nothing else leaves")
+        // The overlay's cards in a list that scrolls (audit 0.4, OV1): a card below the edge is reached.
+        check(PadRules.scrollsFirst(dy: 1, moreThatWay: true, targetInList: false),
+              "down from the last card seen, more below, next control outside (Continue playing): the list moves first")
+        check(PadRules.scrollsFirst(dy: 1, moreThatWay: true, targetInList: nil), "… and with nothing at all that way")
+        check(!PadRules.scrollsFirst(dy: 1, moreThatWay: true, targetInList: true), "the next card already in sight: the highlight goes to it")
+        check(!PadRules.scrollsFirst(dy: 1, moreThatWay: false, targetInList: false), "at the list's end: on to the ways")
+        check(PadRules.scrollsFirst(dy: -1, moreThatWay: true, targetInList: false), "up the same way, back to the cards above the edge")
+        check(!PadRules.scrollsFirst(dy: 0, moreThatWay: true, targetInList: nil), "sideways never scrolls")
 
         // The pointer: hidden while the pad is used in front of Nightforge or its overlay, never over a game.
         check(PadRules.hidesPointer(inFront: true, overlay: false, inUse: true), "the pad in Nightforge: the pointer hides")

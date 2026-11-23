@@ -111,6 +111,14 @@ enum PadRules {
         (zone == .game && dy < 0) || (zone == .top && dy > 0)
     }
 
+    /// A step up or down from a control in a list that scrolls (the overlay's cards): the list moves first while it
+    /// has more that way and the nearest control that way lies outside it (`target`: nil none, false outside, true
+    /// inside). The pad only reaches controls it can see (PadFocus), so a card wholly below the edge was never reached:
+    /// down from the last one seen went to "Continue playing" (audit 0.4, OV1).
+    static func scrollsFirst(dy: Int, moreThatWay: Bool, targetInList: Bool?) -> Bool {
+        dy != 0 && moreThatWay && targetInList != true
+    }
+
     /// The pointer hides while the pad is used with Nightforge (or its overlay) in front, until the
     /// mouse moves; with a game in front it's the game's.
     static func hidesPointer(inFront: Bool, overlay: Bool, inUse: Bool) -> Bool {

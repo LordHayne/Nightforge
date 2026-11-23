@@ -2712,7 +2712,8 @@ final class LibraryModel: ObservableObject {
         // A preset's limit is what the game started with; Automatic and Custom say their own.
         let options = GameOptionsStore.load(game.gameID)
         context.frameLimit = options.preset == .automatic || options.preset == .custom ? options.frameLimit : started?.limit
-        if case .shown(let volume) = SystemVolume.tile() { context.volume = volume }
+        // Not while a Windows game still plays to the device before (audit 0.4, OV2): the card would change one it isn't heard on.
+        if case .shown(let volume) = SystemVolume.tile(), !(game.platform == .windows && GameAudio.gameStillOn != nil) { context.volume = volume }
         context.download = overlayDownload()
         let looked = context
         Task {
