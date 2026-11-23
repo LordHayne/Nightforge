@@ -4002,19 +4002,21 @@ final class LibraryModel: ObservableObject {
             let launchStarted = Date()
             // With several launch options Steam asks which one, in a window that didn't come forward
             // (Drawful 2: standalone or the Jackbox Megapicker, 8.11.). steam://launch starts Steam's
-            // first straight away; it passes no arguments, so with the player's own Steam asks as before.
-            var command = launchType.flatMap { withScreen.isEmpty ? "launch/\(appID)/\($0)" : nil } ?? "run/\(appID)" + extra
+            // first straight away; it passes no arguments. Arguments – the player's own or the full-screen
+            // switch – go by -applaunch: by steam://run Steam asks whether to pass them (SteamProgram.macHandOver).
+            let way = SteamProgram.macHandOver(macLaunch, arguments: withScreen)
+            var command: String
+            if case .launch(let type) = way { command = "launch/\(appID)/\(type)" } else { command = "run/\(appID)" + extra }
             if let chosenType {
                 command = "launch/\(appID)/\(chosenType)"
                 GameLog.note("Mac version of \(game.name) starts the launch option the player chose, \(chosenType)"
                              + (arguments.isEmpty ? "" : ", without \(arguments): Steam passes none to it"))
             }
-            // Options steam://launch has no name for ("none", no type), or the player's own arguments:
-            // -applaunch starts the first and takes arguments, with no question. Tried once; a resend
-            // (Steam didn't note it) goes the old way, where Steam may ask.
-            var handOver = chosenType == nil && (chosenArguments != nil || SteamProgram.macNeedsApplaunch(macLaunch, hasArguments: !arguments.isEmpty))
+            // -applaunch starts the first option and takes arguments. Tried once; with no Steam to take it, or a resend
+            // (Steam didn't note it), it goes the old way, where Steam may ask.
+            var handOver = chosenType == nil && (chosenArguments != nil || way == .applaunch)
             // The chosen option's arguments go after Steam's first, and the switch with them (-applaunch takes arguments).
-            let handed = chosenArguments.map { $0 + Launcher.splitArguments(withScreen) } ?? Launcher.splitArguments(arguments)
+            let handed = chosenArguments.map { $0 + Launcher.splitArguments(withScreen) } ?? Launcher.splitArguments(withScreen)
             if let chosenArguments { GameLog.note("Mac version of \(game.name) starts the launch option the player chose: \(chosenArguments.joined(separator: " "))") }
             let run = {
                 if handOver {
