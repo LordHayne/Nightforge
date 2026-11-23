@@ -39,6 +39,37 @@ enum D3DMetalVersions {
         Int(version.prefix { $0.isNumber }) ?? 0
     }
 
+    /// Whether `a` is an older D3DMetal than `b`: the release numbers first ("4.0" < "4.0.1" < "4.1", missing places
+    /// count as 0), then a pre-release below its finished release ("4.0b3" < "4.0"), alpha below beta below rc, and
+    /// the pre-release's own number ("4.0b2" < "4.0b3"). A plain `.numeric` comparison put "4.0b3" above "4.0" and
+    /// "4.0.1" (audit 0.4, DM3). Text it can't read is compared numerically, as before.
+    static func isOlder(_ a: String, than b: String) -> Bool {
+        guard let x = parts(a), let y = parts(b) else { return a.compare(b, options: .numeric) == .orderedAscending }
+        for index in 0..<max(x.release.count, y.release.count) {
+            let p = index < x.release.count ? x.release[index] : 0, q = index < y.release.count ? y.release[index] : 0
+            if p != q { return p < q }
+        }
+        switch (x.pre, y.pre) {
+        case (nil, nil), (nil, _?): return false
+        case (_?, nil): return true
+        case let (p?, q?): return p.kind != q.kind ? p.kind < q.kind : p.number < q.number
+        }
+    }
+
+    /// "4.0.1" → ([4, 0, 1], nil); "4.0b3" → ([4, 0], (beta, 3)); nil for anything else.
+    private static func parts(_ version: String) -> (release: [Int], pre: (kind: Int, number: Int)?)? {
+        guard let match = version.wholeMatch(of: #/(?i)(\d+(?:\.\d+)*)\s*(?:(alpha|beta|rc|a|b)\s*(\d*))?/#) else { return nil }
+        let release = match.1.split(separator: ".").compactMap { Int($0) }
+        guard let kindText = match.2 else { return (release, nil) }
+        let kind: Int
+        switch kindText.lowercased() {
+        case "a", "alpha": kind = 0
+        case "b", "beta": kind = 1
+        default: kind = 2
+        }
+        return (release, (kind, Int(match.3 ?? "") ?? 0))
+    }
+
     /// The D3DMetal a start wants: an imported 4 where the profile allows it, the standard one otherwise.
     static func pick(allows: Bool, imported: String?) -> Pick {
         guard allows else { return Pick(version: nil, reason: .notAllowed) }
@@ -59,7 +90,7 @@ enum D3DMetalVersions {
         let versions = (try? FileManager.default.contentsOfDirectory(atPath: imported.path)) ?? []
         return versions.filter { major($0) >= 4 && D3DMetalSupply.isPlainVersion($0) && !$0.hasPrefix(".") }
             .filter { Engine.d3dMetalPayloadRoot(in: imported.appendingPathComponent($0, isDirectory: true)) != nil }
-            .max { $0.compare($1, options: .numeric) == .orderedAscending }
+            .max { isOlder($0, than: $1) }
     }
 
     /// The imported toolkit of `version`, for the engine.
@@ -92,14 +123,17 @@ enum D3DMetalVersions {
     enum BetaImport: Equatable {
         /// A standard D3DMetal is there: the beta waits beside it.
         case beside
+        /// A standard D3DMetal is chosen but not in the engine yet (its download failed, say): it is set up first, the
+        /// beta waits beside it. Without this the start went on with no D3DMetal at all (audit 0.4, DM2).
+        case setUpStandard
         /// None yet, Nightforge's download is on offer: that becomes the standard one, the beta waits beside it.
         case downloadStandard
         /// None, and nothing to download: the finished toolkit has to be imported first.
         case needsFinished
     }
 
-    static func betaImport(standardThere: Bool, canDownload: Bool) -> BetaImport {
-        standardThere ? .beside : canDownload ? .downloadStandard : .needsFinished
+    static func betaImport(standardThere: Bool, inEngine: Bool = true, canDownload: Bool) -> BetaImport {
+        standardThere ? (inEngine ? .beside : .setUpStandard) : canDownload ? .downloadStandard : .needsFinished
     }
 
     /// The D3DMetal a start runs on (nil: the standard one). The session has one D3DMetal: with a Windows game running in
@@ -126,6 +160,14 @@ enum D3DMetalVersions {
     /// The engine's D3DMetal stamp part ("d3dmetal apple-4.0b3") for `version` (nil: the standard one's label).
     static func label(_ version: String?, standard: String?) -> String {
         version.map { "apple-" + $0 } ?? standard ?? "-"
+    }
+
+    /// The stamp's D3DMetal part `ensureEngine` writes: the session's import while its files are there, else the
+    /// standard one's. What a change of the standard is checked against (D3DMetalFlow.finishD3DMetal): during a session
+    /// on D3DMetal 4 the engine keeps that one, and the new standard goes in when the session goes back (audit 0.4, DM1).
+    static func sessionLabel(session: String?, sessionImported: Bool, standard: String?) -> String? {
+        if let session, sessionImported { return "apple-" + session }
+        return standard
     }
 
     /// Whether the engine's D3DMetal has to change for this start: wanted and in the engine differ.

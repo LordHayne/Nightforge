@@ -89,7 +89,7 @@ struct D3DMetalTest {
         let files = Dictionary(uniqueKeysWithValues: frontEnds.map { dll in
             (dll, SHA256.hash(data: Data(frontEnd(dll, marker).utf8)).map { String(format: "%02x", $0) }.joined())
         })
-        return ["3.0": files, "4.0b3": files]
+        return ["3.0": files, "4.0b3": files, "4.0": files]
     }
 
     static func manifest(d3dmetal version: String?) -> ComponentManifest? {
@@ -224,10 +224,28 @@ struct D3DMetalTest {
               "pruned: the chosen one and the D3DMetal 4 beside it stay, the old one goes")
         check(V.imported4(in: fresh(work, "beside-none")) == nil, "nothing imported: no D3DMetal 4")
 
+        // The finished D3DMetal 4 comes: it is newer than the beta, and the beta goes at the pruning (audit 0.4, DM3).
+        toolkit(at: fresh(work, "beside-source-40"), version: "4.0")
+        let finished = try? Supply.importToolkit(from: work.appendingPathComponent("beside-source-40"), into: folder, verify: { _ in true }, known: known())
+        check(finished == "4.0" && V.imported4(in: folder) == "4.0", "the finished 4.0 over its beta: \(String(describing: V.imported4(in: folder)))")
+        Supply.pruneImports(keeping: "4.0", in: folder)
+        check(((try? fm.contentsOfDirectory(atPath: Supply.importedFolder(in: folder).path)) ?? []).sorted() == ["4.0"],
+              "pruned with the finished 4.0 chosen: its beta goes")
+
         // What a beta import becomes.
         check(V.betaImport(standardThere: true, canDownload: true) == .beside
               && V.betaImport(standardThere: true, canDownload: false) == .beside, "a standard one there: beside it")
         check(V.betaImport(standardThere: false, canDownload: true) == .downloadStandard, "none yet: Nightforge's download becomes the standard")
+        check(V.betaImport(standardThere: true, inEngine: false, canDownload: true) == .setUpStandard
+              && V.betaImport(standardThere: true, inEngine: false, canDownload: false) == .setUpStandard,
+              "a standard one chosen but not in the engine (its download failed): set up first, never a start without (DM2)")
+        // The stamp a change of the standard is checked against: the session's import while it's there (DM1).
+        check(V.sessionLabel(session: "4.0b3", sessionImported: true, standard: "3.0") == "apple-4.0b3",
+              "during a session on D3DMetal 4: its label, whatever the new standard")
+        check(V.sessionLabel(session: "4.0b3", sessionImported: false, standard: "3.0") == "3.0"
+              && V.sessionLabel(session: nil, sessionImported: false, standard: "apple-3.0") == "apple-3.0",
+              "no import for the session: the standard one's")
+        check(V.sessionLabel(session: nil, sessionImported: false, standard: nil) == nil, "nothing at all: nothing")
         check(V.betaImport(standardThere: false, canDownload: false) == .needsFinished, "none and no download: the finished toolkit first")
         check(V.staysBeside("4.0b3", standardThere: true) && !V.staysBeside("3.0", standardThere: true) && !V.staysBeside("4.0b3", standardThere: false),
               "only a beta stays beside, and only where there's a standard one")
@@ -238,6 +256,18 @@ struct D3DMetalTest {
     static func perGame() {
         typealias V = D3DMetalVersions
         check(V.major("4.0b3") == 4 && V.major("3.0") == 3 && V.major("beta") == 0, "major versions")
+        // The order of versions (audit 0.4, DM3): a pre-release below its finished release.
+        let order = ["3.0", "4.0a1", "4.0b2", "4.0b3", "4.0rc1", "4.0", "4.0.1", "4.1b1", "4.1", "10.0"]
+        for (index, older) in order.enumerated() {
+            for newer in order[(index + 1)...] {
+                check(V.isOlder(older, than: newer) && !V.isOlder(newer, than: older), "\(older) < \(newer)")
+            }
+            check(!V.isOlder(older, than: older), "\(older) isn't older than itself")
+        }
+        check(!V.isOlder("4.0", than: "4.0.0") && !V.isOlder("4.0.0", than: "4.0"), "4.0 and 4.0.0 are the same")
+        check(V.isOlder("4.0 beta 2", than: "4.0b3") && V.isOlder("4.0beta3", than: "4.0"), "beta written out")
+        check(["4.0b3", "4.0", "4.0.1"].max(by: V.isOlder) == "4.0.1" && ["4.0b3", "4.0"].max(by: V.isOlder) == "4.0",
+              "the newest of the imports")
 
         // The pick: the profile or the player allows it, and it was imported.
         check(V.pick(allows: false, imported: "4.0b3") == .init(version: nil, reason: .notAllowed), "not allowed: the standard one")

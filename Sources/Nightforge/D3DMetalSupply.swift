@@ -154,7 +154,7 @@ enum D3DMetalSupply {
         let versions = (try? FileManager.default.contentsOfDirectory(atPath: imported.path)) ?? []
         return versions.filter { !$0.hasPrefix(".") && isPlainVersion($0) && !isBeta($0) }
             .filter { Engine.d3dMetalPayloadRoot(in: imported.appendingPathComponent($0, isDirectory: true)) != nil }
-            .max { $0.compare($1, options: .numeric) == .orderedAscending }
+            .max { D3DMetalVersions.isOlder($0, than: $1) }
     }
 
     /// A D3DMetal Nightforge downloaded as a component before it asked (the newest, if several).

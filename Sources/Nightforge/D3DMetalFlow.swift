@@ -194,7 +194,7 @@ extension LibraryModel {
                 // A beta never becomes every game's (0.4, 23.11.2026): it waits beside the standard D3DMetal for the
                 // games that allow D3DMetal 4 (D3DMetalVersions), and the answer stays as it was.
                 let standard = D3DMetalSupply.current(manifest: ComponentStore.localManifest(), componentsRoot: ComponentStore.shared.root)
-                switch D3DMetalVersions.betaImport(standardThere: standard != nil,
+                switch D3DMetalVersions.betaImport(standardThere: standard != nil, inEngine: Engine.d3dMetalReady,
                                                    canDownload: D3DMetalSupply.canDownload(ComponentStore.localManifest())) {
                 case .beside:
                     let game = d3dMetalRun.game
@@ -204,6 +204,9 @@ extension LibraryModel {
                     Toasts.shared.show(L10n.t("D3DMetal %@ is ready for the games that allow it", D3DMetalSupply.displayVersion(version)))
                     if let game { launch(allGames.first { $0.id == game.id } ?? game, d3dMetalChecked: true) }
                     return
+                case .setUpStandard:
+                    // The standard one was chosen but never reached the engine: it goes in first, the beta waits beside it.
+                    GameLog.note("D3DMetal \(version) imported beside the standard one, which isn't in the engine yet: that is set up first")
                 case .downloadStandard:
                     // Nothing to stand beside yet: Nightforge's download becomes the standard one, the beta waits beside it.
                     D3DMetalSupply.save(D3DMetalSupply.Choice(source: .nightforge, version: nil, accepted: accepted))
@@ -227,7 +230,12 @@ extension LibraryModel {
     private func finishD3DMetal(engineBuilt: Bool) {
         let wanted = D3DMetalSupply.current(manifest: ComponentStore.localManifest(), componentsRoot: ComponentStore.shared.root)
         // The engine's own stamp says what it was given – the answer that was just asked for, or an older one.
-        if Engine.d3dMetalReady, wanted == nil || Engine.deployedD3DMetalLabel() == wanted?.version {
+        // During a session on an imported D3DMetal 4 the engine keeps that one: the new standard goes in when the session
+        // goes back to it (D3DMetalVersions.sessionLabel).
+        let session = Engine.launchD3DMetal
+        let expected = D3DMetalVersions.sessionLabel(session: session, sessionImported: session.flatMap { D3DMetalVersions.importedPayload($0) } != nil,
+                                                     standard: wanted?.version)
+        if Engine.d3dMetalReady, wanted == nil || Engine.deployedD3DMetalLabel() == expected {
             let game = d3dMetalRun.game
             d3dMetalRun = D3DMetalRun(finished: true)
             // The older copies of Apple's files have no use now.
@@ -276,6 +284,7 @@ extension LibraryModel {
                 await Engine.offMain { Engine.removeD3DMetal(from: wine) }
             }
             D3DMetalSupply.removeAll(componentsRoot: ComponentStore.shared.root)
+            Engine.launchD3DMetal = nil  // its import is gone: the stamp names the standard one again (audit 0.4, DM4)
             // The rest of the engine's graphics are set up again without it.
             _ = await rebuildEngine()
             d3dMetalRun = D3DMetalRun(finished: true)
