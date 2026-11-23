@@ -215,3 +215,8 @@ Was das für die Spiele auf diesem Mac heißt:
 | Valheim (Windows-Fassung) | Standard; option1 Vulkan (`-force-vulkan`) | beide (erste; `Option1`) |
 | Overwatch, Valheim (Mac) | eine | keine Wahl |
 
+
+**Offener Messpunkt (24.11.2026):** Eine Wahl über den Typ darf eine Option mit anderem Programm als Steams erstem starten; den
+Grafikweg hat Nightforge aber für das erste gewählt. wine.log sagt es dann in einer Zeile („the chosen option starts X, not
+Steam's first Y; the graphics way … was picked for Y“). Beim Messen auf diese Zeile achten: schwarzes Bild oder Absturz danach
+heißt, der Weg passt nicht zur Option. Bringt ein Start eigene Argumente mit, geht er ohnehin nicht über den Typ (Audit SP2).

@@ -652,6 +652,10 @@ enum Launcher {
                 // The chosen launch option by its type: Steam starts it without asking, and passes no arguments.
                 arguments += ["-silent", SteamProgram.url(appID: game.appID, type: type)]
                 GameLog.note("\(game.name) starts the launch option the player chose, \(type)")
+                if let programs = SteamLaunchChoice.otherProgram(type: type, in: SteamCatalog.launchEntries(appID: game.appID, steamRoot: game.steamRoot)) {
+                    GameLog.note("\(game.name): the chosen option starts \(programs.chosen), not Steam's first \(programs.first);"
+                                 + " the graphics way \(layer.rawValue) was picked for \(programs.first)")
+                }
             case .firstWith(let extra)?:
                 // The same program as Steam's first option, with the chosen one's arguments after the first's.
                 arguments += ["-silent", "-applaunch", String(game.appID)] + extra + gameArguments

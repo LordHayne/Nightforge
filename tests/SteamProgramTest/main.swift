@@ -687,6 +687,17 @@ struct SteamProgramTest {
               && C.keepsArguments(.firstWith(["-safe"]), arguments: ["-dx11"]).dropped == nil, "-applaunch carries them: stays")
         check(C.keepsArguments(.first, arguments: ["-dx11"]).way == .first && C.keepsArguments(nil, arguments: ["-x"]).way == nil,
               "Steam's first and no choice as they were")
+        // The type starting another program than Steam's first: a line for measuring, with both names and the graphics way.
+        let twoPrograms = [SteamCatalog.LaunchEntry(executable: #"bin\game_dx11.exe"#),
+                           SteamCatalog.LaunchEntry(executable: "bin/Game_DX12.exe", type: "option1")]
+        let other = C.otherProgram(type: "Option1", in: twoPrograms)
+        check(other?.chosen == "Game_DX12.exe" && other?.first == "game_dx11.exe", "another program: both names (\(String(describing: other)))")
+        let sameProgram = [SteamCatalog.LaunchEntry(executable: "Game.exe"),
+                           SteamCatalog.LaunchEntry(executable: "game.exe", arguments: "-safe", type: "safemode")]
+        check(C.otherProgram(type: "SafeMode", in: sameProgram) == nil && C.otherProgram(type: "Option2", in: twoPrograms) == nil,
+              "the same program, or no such option: no line")
+        check(launcher.contains("SteamLaunchChoice.otherProgram(type: type, in:") && launcher.contains("the graphics way \\(layer.rawValue)"),
+              "the start by type writes it")
         check(launcher.contains("let kept = SteamLaunchChoice.keepsArguments(chosen, arguments: gameArguments)")
               && launcher.contains("switch kept.way {") && launcher.contains("if let dropped = kept.dropped {"),
               "Windows Steam: after all of the start's arguments are known, with a line in the log")

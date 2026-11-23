@@ -112,6 +112,18 @@ enum SteamLaunchChoice {
         return (nil, type)
     }
 
+    /// The programs, by file name, when the option of `type` starts another one than Steam's first: the graphics way was
+    /// picked for the first, so a start by the type may draw with one that doesn't fit (a measuring point, ENTWURF-STEAM-PAD).
+    /// Nil when it's the same program or the option isn't found.
+    static func otherProgram(type: String, in entries: [SteamCatalog.LaunchEntry]) -> (chosen: String, first: String)? {
+        let offered = offered(entries)
+        guard let first = offered.first,
+              let option = offered.first(where: { SteamProgram.types[$0.type.lowercased()] == type }),
+              !option.starts(first.executable) else { return nil }
+        let name = { (path: String) in (path.replacingOccurrences(of: "\\", with: "/") as NSString).lastPathComponent }
+        return (name(option.executable), name(first.executable))
+    }
+
     /// The option's name in the sheet: Steam's own in the language Nightforge speaks, its English one, or the game's name
     /// (Steam's "Play <game>" for an option without one).
     static func label(_ entry: SteamCatalog.LaunchEntry, game: String, german: Bool) -> String {
