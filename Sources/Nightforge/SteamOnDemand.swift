@@ -177,7 +177,7 @@ extension LibraryModel {
               await Engine.offMain({ NextSteamGame.mayTake(steamRunning: Engine.steamRunningKnown,
                                                            windowsGameRunning: Engine.windowsGameRunningKnown) })
         else { return }
-        guard Engine.takeRememberedLaunch(for: key) else { return }
+        guard !gameUnderWay, Engine.takeRememberedLaunch(for: key) else { return }  // a Play pressed meanwhile has its own (audit 0.4, SS1)
         let name = allGames.first { $0.gameID.key == key }?.name ?? "the game first under Continue playing"
         GameLog.note("Console mode: Steam starts with the settings \(name) had at its last start, the game most likely next")
         await Engine.offMain { Engine.applySessionSettings(wine) }
