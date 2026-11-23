@@ -141,6 +141,11 @@ sie wieder aus der Umgebung und setzt sie mit `posix_spawnattr_set_qos_class_np`
 (`tests/DetachedProcessTest`). Ein Release-Bau kennt den Schalter nicht (`.github/workflows/release.yml`,
 `tests/test_release_switches.py`).
 
+Anlass, eigene Auswertung der Protokolle vom 23.11., nicht kontrolliert gemessen: Grundlage waren Steams `console_log`
+(„System startup time“) und `pmset -g log`. Am Netzteil lagen 21 Starts zwischen 06:32 und 13:28 bei 5,0–7,8 s, nur einer
+war langsam. Auf Akku waren abends 6 von 10 Starts langsam. Die Schritte im Webhelper dauerten dabei 3- bis 4-mal so lang,
+etwa „SteamUI browser requested“ +3465 ms gegen +1091 ms.
+
 **Messanleitung (Thomas, je Lauf ein Steam-Start, Nightforge mit Zeitmarken `gameTest.startPhases`):**
 
 1. Schalter aus: `defaults delete io.github.lordhayne.nightforge gameTest.steamUserInitiated`. Schalter an:
