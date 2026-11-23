@@ -250,6 +250,18 @@ enum Engine {
     /// Dictionary read while it's being replaced can crash.
     /// Starts with what the last game through Steam had (F5, `rememberedLaunch`), so a Steam started before any
     /// game this run – in the background, or for that same game – needs no restart for it.
+    /// The D3DMetal the Wine session is to have (D3DMetalVersions): an imported D3DMetal 4 ("4.0b3"), or nil for the
+    /// standard one. D3DMetal lives in the engine once, for every process of the session, so like Retina mode it
+    /// changes with Steam down (`applyD3DMetalVersion`). Starts with what the last game through Steam had, if that
+    /// import is still there.
+    private static let sessionD3DMetal = LockedValue<String?>(
+        rememberedLaunch(for: nil)?.d3dMetal.flatMap { D3DMetalVersions.importedPayload($0) != nil ? $0 : nil })
+
+    static var launchD3DMetal: String? {
+        get { sessionD3DMetal.withLock { $0 } }
+        set { sessionD3DMetal.withLock { $0 = newValue } }
+    }
+
     private static let launchSettings = LockedValue<(environment: [String: String], retina: Bool, msync: Bool)>(
         rememberedLaunch(for: nil).map { ($0.environment, $0.retina, $0.msync) } ?? ([:], false, msyncSwitch))
 
@@ -262,6 +274,8 @@ enum Engine {
         var environment: [String: String]
         var retina: Bool
         var msync: Bool
+        /// An imported D3DMetal 4 the game started with (D3DMetalVersions); nil for the standard one.
+        var d3dMetal: String? = nil
     }
 
     private struct LaunchMemory: Codable {
@@ -301,7 +315,8 @@ enum Engine {
         var environment = launch.environment
         environment["WINEDEBUG"] = nil
         var memory = launchMemory(defaults)
-        memory.games[game] = RememberedLaunch(version: steamConfigVersion, environment: environment, retina: launch.retina, msync: launch.msync)
+        memory.games[game] = RememberedLaunch(version: steamConfigVersion, environment: environment, retina: launch.retina, msync: launch.msync,
+                                              d3dMetal: launchD3DMetal)
         memory.order.removeAll { $0 == game }
         memory.order.append(game)
         while memory.order.count > launchMemoryLimit { memory.games[memory.order.removeFirst()] = nil }
@@ -334,7 +349,13 @@ enum Engine {
         return launchSettings.withLock { settings in
             var environment = remembered.environment
             environment["WINEDEBUG"] = settings.environment["WINEDEBUG"]
+            let d3dMetal = remembered.d3dMetal.flatMap { D3DMetalVersions.importedPayload($0) != nil ? $0 : nil }
+            let d3dMetalChanged = sessionD3DMetal.withLock { session in
+                defer { session = d3dMetal }
+                return session != d3dMetal
+            }
             guard environment != settings.environment || remembered.retina != settings.retina || remembered.msync != settings.msync
+                    || d3dMetalChanged
             else { return false }
             settings = (environment, remembered.retina, remembered.msync)
             return true
@@ -364,8 +385,12 @@ enum Engine {
                                          retina: Bool = false, environment: [String: String] = [:],
                                          vulkan: VulkanDriver? = nil, vulkanLoader: [String: String] = [:],
                                          msyncWanted: Bool? = nil, antiCheat: Bool = false,
+                                         d3dMetalVersion: String? = nil,
                                          defaults: UserDefaults = .standard) -> Bool {
         let launch = launchSettings.withLock { $0 }
+        // A D3DMetal start says which D3DMetal (nil: the standard one); any other start leaves the session's as it is.
+        let d3dMetalBefore = launchD3DMetal
+        if d3dMetal { launchD3DMetal = d3dMetalVersion }
         var wanted = launch.environment
         wanted["ROSETTA_ADVERTISE_AVX"] = avx ? nil : ""
         for name in GameEnvironment.allowed.keys { wanted[name] = environment[name] ?? "" }
@@ -405,6 +430,7 @@ enum Engine {
         launchSettings.withLock { [wanted] in $0 = (wanted, retina, session) }
         let changed = changedParts(environment: launch.environment, to: wanted, retina: launch.retina, to: retina,
                                    msync: launch.msync, to: session)
+            + (launchD3DMetal != d3dMetalBefore ? ["d3dmetal"] : [])
         lastLaunchChanges.withLock { $0 = changed }
         return !changed.isEmpty
     }
@@ -980,7 +1006,13 @@ enum Engine {
         // prefix as native DLLs (see `layerOverrides`).
         let gptk = isGPTKCapable(wine: wine)
         // Apple's D3DMetal only once the player has said how it comes (D3DMetalSupply) – or had it before.
-        let d3dMetal = gptk ? D3DMetalSupply.current(manifest: manifest, componentsRoot: store.root) : nil
+        let standardD3DMetal = gptk ? D3DMetalSupply.current(manifest: manifest, componentsRoot: store.root) : nil
+        // The session's own, an imported D3DMetal 4 for the games that allow it (D3DMetalVersions), while it's there.
+        let d3dMetal = standardD3DMetal.map { standard in
+            launchD3DMetal.flatMap { version in
+                D3DMetalVersions.importedPayload(version).map { D3DMetalSupply.Current(origin: .imported($0), version: "apple-" + version) }
+            } ?? standard
+        }
         let gamepad = gptk ? manifest.component(gamepadID) : nil
         // Built for one runtime: only with that engine version (installEngineFix checks its files as well).
         let engineFix = gptk ? manifest.component(engineFixID).flatMap { $0.version.hasPrefix(engine.version + "-") ? $0 : nil } : nil
@@ -1046,7 +1078,7 @@ enum Engine {
         // Only once the engine points at the current versions: with a game running, the graphics
         // install above waits, and the engine's links (D3DMetal, MoltenVK) may still lead to older ones.
         if !gameRunning, !windowsGameRunning {
-            if await store.manifestIsSigned { removeUnusedComponents(keeping: manifest, store: store, d3dMetal: d3dMetal) }
+            if await store.manifestIsSigned { removeUnusedComponents(keeping: manifest, store: store, d3dMetal: standardD3DMetal) }
             rollback.settle(build, seed: LaunchHealth.confirmedWays()) { ownProcessesKnown(under: $0)?.isEmpty != true }
         }
         return wine
@@ -2841,6 +2873,39 @@ enum Engine {
         applyMsyncMode(wine, defaults: defaults)
         applyRetinaMode(wine, defaults: defaults)
         applyLibraryVersion(wine, defaults: defaults)
+        applyD3DMetalVersion(wine)
+    }
+
+    /// Puts the D3DMetal `launchD3DMetal` wants into the engine, with Steam down: an imported D3DMetal 4, or the
+    /// standard one back. Never under a running game, nor when that can't be told: the game keeps the one it
+    /// started with, and the next start without one gets it. Only D3DMetal's part of the engine changes
+    /// (installD3DMetal: copied beside, then renamed in); the graphics stamp says which, so `ensureEngine` agrees.
+    @discardableResult
+    static func applyD3DMetalVersion(_ wine: URL) -> Bool {
+        guard windowsGameRunningKnown == false, isGPTKCapable(wine: wine) else { return false }
+        let wanted = launchD3DMetal
+        let standard = D3DMetalSupply.current(manifest: ComponentStore.localManifest(), componentsRoot: ComponentStore.shared.root)
+        let deployed = deployedD3DMetalLabel(wine: wine)
+        guard D3DMetalVersions.needsSwap(wanted: wanted, standard: standard?.version, deployed: deployed) else { return false }
+        let payload = wanted.flatMap { D3DMetalVersions.importedPayload($0) }
+            ?? standard.flatMap { D3DMetalVersions.standardPayload($0, componentsRoot: ComponentStore.shared.root) }
+        let label = D3DMetalVersions.label(wanted, standard: standard?.version)
+        guard let payload else {
+            GameLog.note("D3DMetal \(label) isn't at hand: the engine keeps \(deployed ?? "none")")
+            return false
+        }
+        do {
+            try installD3DMetal(payload, into: wine)
+        } catch {
+            GameLog.note("D3DMetal \(label) didn't go into the engine (\(error.localizedDescription)): it keeps \(deployed ?? "none")")
+            return false
+        }
+        let stamp = graphicsStampFile(wine: wine)
+        if let text = readStamp(stamp) {
+            writeStamp(stamp, text.replacingOccurrences(of: #"d3dmetal [^\s]+"#, with: "d3dmetal " + label, options: .regularExpression))
+        }
+        GameLog.note("D3DMetal in the engine: \(label), was \(deployed ?? "none")")
+        return true
     }
 
     private static let librarySessionKey = "librarySession"

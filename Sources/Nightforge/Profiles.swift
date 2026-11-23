@@ -113,6 +113,11 @@ struct GameProfile: Decodable, Equatable {
     /// afresh when it changes from one game to the next. Everything else keeps it (Engine.msyncWanted).
     var msync: Bool?
 
+    /// true: D3DMetal 4 may run this game, where the player imported it from Apple's toolkit themselves
+    /// (D3DMetalVersions): Nightforge never hands out a beta. Without an import it starts on 3.0 as every game does.
+    /// Its Metal 4 backend goes off for one game with "D3DM_MTL4": "0" in `environment`.
+    var d3dmetal4: Bool?
+
     /// {"root": "WinAppDataLocal", "path": "2K Games/Mafia II/Saves/videoconfig.cfg",
     ///  "fields": {"width": 2, "height": 3, "fullscreen": 4}} – a line of values separated by spaces,
     /// counted from 0; or for an .ini file {"section": "Video", "keys": {"width": "ResX", …}}.
@@ -171,7 +176,7 @@ struct GameProfile: Decodable, Equatable {
         case name, graphics, arguments, dllOverrides, registry, windowsVersion, winetricks, metalFX, frameLimit
         case vulkanSamplers, preferWindows, saves, antiCheat, antiCheatOnline, geforceNow, notYet, avx, fileEdits
         case iniSettings, retina, dlss, resolution, executable, environment, skipUnityDialog, msync
-        case needsRosettaLibrary, ownAntiCheat, fullscreenHint
+        case needsRosettaLibrary, ownAntiCheat, fullscreenHint, d3dmetal4
     }
 
     /// {"root": "WinAppDataRoaming", "path": "7DaysToDie/Saves", "pattern": "*", "recursive": true, "mac": "MacAppSupport"}
@@ -226,6 +231,7 @@ struct GameProfile: Decodable, Equatable {
         skipUnityDialog = try? container.decodeIfPresent(Bool.self, forKey: .skipUnityDialog)
         needsRosettaLibrary = try? container.decodeIfPresent(Bool.self, forKey: .needsRosettaLibrary)
         msync = try? container.decodeIfPresent(Bool.self, forKey: .msync)
+        d3dmetal4 = try? container.decodeIfPresent(Bool.self, forKey: .d3dmetal4)
     }
 
     // MARK: What a list may ask for at a start
