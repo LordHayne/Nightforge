@@ -57,7 +57,7 @@ Beta 2, und es wird erst live geprüft. Bis dahin gilt für Spiele auf 4.x:
 1. Live: der Fehler mit dem verdeckten Fenster unter 4.0b3 (mit Bildschirmaufnahme oder Bildlog).
 2. Die Bildraten-Sperre auf D3DMetal (`D3DMetalPace`, `ENTWURF-D3DMETAL-FPS.md`) hängt an
    `-[_MTLCommandBuffer presentDrawable:]`. Ein Metal-4-Backend gibt Bilder womöglich über `MTL4CommandQueue` ab. Dann
-   greift die Sperre unter 4.x nicht. In der Messung mit Sperre 60 prüfen.
+   greift die Sperre unter 4.x nicht. Steht in der Messliste („Bildraten-Sperre unter 4.x“).
 3. Welche Spiele das Profil `d3dmetal4` bekommen, entscheidet die Messung. Bis dahin hat es kein Profil.
 4. Der Hinweis „Das ist eine Beta …“ in den Einstellungen und das Angebot „fertige Fassung“ nach einem gescheiterten
    Start greifen nur noch, wenn der Standard selbst eine Beta ist (ohne Liste mit fertiger Fassung). Ein eigenes Angebot
@@ -96,5 +96,15 @@ Pro Lauf aus `wine.log` die Zeile `D3DMetal for …` (Fassung und Backend) und d
 curtain` mitnehmen. Einmal je Spiel unter 4.0b3 mit `D3DM_MTL4=0`, um Metal 4 gegen Metal 3 innerhalb derselben Fassung
 zu sehen. Dafür gibt es keinen Schalter in Nightforge. Den Eintrag `"environment": {"D3DM_MTL4": "0"}` setzt eine Session
 in die Profilliste, nicht du.
+
+### Bildraten-Sperre unter 4.x
+
+Einmal je Fassung mit der Sperre 60 (Optionen › Expertenoptionen › FPS-Limit 60), am besten im Wukong-Benchmark:
+- In `wine.log` muss die Zeile `D3DMetal frame limit 60 FPS: each frame shown no sooner than 16.67 ms after the last, …`
+  kommen.
+- Der Benchmark muss wirklich bei 60 bleiben (Ø um 60, nicht darüber).
+
+Kommt die Zeile unter 4.0b3 nicht, oder läuft der Benchmark trotzdem über 60, greift `D3DMetalPace` beim
+Metal-4-Backend nicht. Dann noch einmal mit `D3DM_MTL4=0` gegenprüfen.
 
 Zum Wechsel: Zwischen einem 3.0- und einem 4.x-Spiel startet Steam neu, das kostet etwa 20 s. Das ist so gewollt.
