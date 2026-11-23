@@ -934,6 +934,7 @@ enum L10n {
         "Steam is asking something": "Steam fragt etwas",
         "Answer with the mouse or trackpad": "Antworten mit Maus oder Trackpad",
         "To use the controller, allow it once: Settings › Controller": "Für den Controller einmal erlauben: Einstellungen › Controller",
+        "The controller answers here from Nightforge's next start, until then the mouse or trackpad": "Der Controller antwortet hier ab dem nächsten Start von Nightforge, bis dahin Maus oder Trackpad",
         "Steam will show the licence once. After that, never again.": "Steam zeigt gleich einmal die Lizenz. Danach nie wieder.",
         "The licence, just once": "Einmal die Lizenz",
         "Steam only asks this at the first start.": "Steam fragt das nur beim ersten Start.",

@@ -136,7 +136,8 @@ enum SteamLicence {
     /// How the player answers, for the bar on the curtain.
     /// `allowOnce`: a pad in hand and its pointer on, but macOS's Accessibility permission missing – the bar says where it's
     /// given once (the user's choice of 23.11.2026, docs/ENTWURF-STEAM-PAD.md section 4, point 3). The mouse works as before.
-    enum Answering: Equatable { case mouse, allowOnce, touchpad, stick }
+    /// `afterRestart`: allowed while Nightforge runs, which macOS lets count from the next start (audit 0.4, SP4).
+    enum Answering: Equatable { case mouse, allowOnce, afterRestart, touchpad, stick }
     enum Pad: Equatable { case none, touchpad, stick }
 
     /// What the pad in the player's hand has; nil: no pad. With two connected only that one counts: the bar
@@ -149,9 +150,9 @@ enum SteamLicence {
     /// macOS's Accessibility permission, without which a click never arrives. With the pad in hand, its pointer on and
     /// only the permission missing, the bar says where to give it (`allowOnce`). The pointer switched off is the
     /// player's own choice: the mouse, as before.
-    static func answering(pad: Pad, pointerOn: Bool, mayClick: Bool) -> Answering {
+    static func answering(pad: Pad, pointerOn: Bool, mayClick: Bool, allowedAfterRestart: Bool = false) -> Answering {
         guard pointerOn, pad != .none else { return .mouse }
-        guard mayClick else { return .allowOnce }
+        guard mayClick else { return allowedAfterRestart ? .afterRestart : .allowOnce }
         switch pad {
         case .none: return .mouse
         case .touchpad: return .touchpad

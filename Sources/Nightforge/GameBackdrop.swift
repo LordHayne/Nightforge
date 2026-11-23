@@ -767,6 +767,9 @@ private struct SteamQuestionFrame: View {
         case .allowOnce:
             // Only this sentence changes, no button of its own: the mouse answers this question as before.
             Text(L10n.t("To use the controller, allow it once: Settings › Controller"))
+        case .afterRestart:
+            // Allowed already: macOS counts it from Nightforge's next start, the mouse answers until then.
+            Text(L10n.t("The controller answers here from Nightforge's next start, until then the mouse or trackpad"))
         case .touchpad:
             HStack(spacing: 10) {
                 TouchpadMark()

@@ -1501,7 +1501,8 @@ final class LibraryModel: ObservableObject {
         let inHand = GCController.current?.extendedGamepad ?? GCController.controllers().compactMap(\.extendedGamepad).first
         let pad = SteamLicence.pad(inHandHasTouchpad: inHand.map { Touchpad($0) != nil })
         return GameBackdrop.QuestionLook(kind: SteamQuestion.kind(licence: launchAsksLicence, task: launchQuestionTask, phase: launchPhase),
-                                         answering: SteamLicence.answering(pad: pad, pointerOn: Prefs.padPointer, mayClick: PadPointerAccess.granted),
+                                         answering: SteamLicence.answering(pad: pad, pointerOn: Prefs.padPointer, mayClick: PadPointerAccess.granted,
+                                                                               allowedAfterRestart: PadPointerAccess.state == .afterRestart),
                                          click: PadPart.r2.name(padSymbols.layout))
     }
 
@@ -3829,6 +3830,8 @@ final class LibraryModel: ObservableObject {
         // Two it didn't know (14.11.): either one up, and no quit got past it.
         pendingPower = nil
         offersConsoleMode = false
+        // Closed by Nightforge (a start, a quit), not answered: asked again another time (audit 0.4, SP5).
+        if offersPointerAccess { pointerAccessClosedHere = true }
         offersPointerAccess = false
         launchOptionQuestion = nil
     }
@@ -4024,7 +4027,8 @@ final class LibraryModel: ObservableObject {
             let handed = chosenArguments.map { $0 + Launcher.splitArguments(withScreen) } ?? Launcher.splitArguments(withScreen)
             if let chosenArguments { GameLog.note("Mac version of \(game.name) starts the launch option the player chose: \(chosenArguments.joined(separator: " "))") }
             let run = {
-                if handOver {
+                // A resend keeps the chosen option's arguments: they only go by -applaunch (audit 0.4, SP3).
+                if handOver || chosenArguments != nil {
                     handOver = false
                     if MacSteam.applaunch(appID, arguments: handed) { return }
                 }
@@ -4381,10 +4385,15 @@ final class LibraryModel: ObservableObject {
         PadPointerAccess.ask()
     }
 
-    /// The second sheet went, by B or Esc too: that counts as "Later".
+    /// The second sheet went, by B or Esc too: that counts as "Later". Not when Nightforge closed it (`closeSheets`).
     func pointerAccessClosed() {
+        if pointerAccessClosedHere {
+            pointerAccessClosedHere = false
+            return
+        }
         UserDefaults.standard.set(true, forKey: ConsoleMode.accessAskedKey)
     }
+    private var pointerAccessClosedHere = false
 
     /// "Later" on the second sheet: not asked again by itself; Settings › Controller keeps the line.
     func laterPointerAccess() {

@@ -126,6 +126,21 @@ struct ConsoleModeTest {
             }
         }
 
+        // SP5 (audit 0.4): closed by Nightforge (closeAllSheets, a start or a quit), the sheet doesn't count as answered.
+        if let start = model.range(of: "func closeAllSheets() {"), let end = model.range(of: "\n    }\n", range: start.upperBound..<model.endIndex) {
+            check(model[start.upperBound..<end.lowerBound].contains("if offersPointerAccess { pointerAccessClosedHere = true }"),
+                  "closing all sheets marks the access sheet as closed here")
+        } else {
+            check(false, "closeAllSheets is found")
+        }
+        if let start = model.range(of: "func pointerAccessClosed() {"), let end = model.range(of: "\n    }\n", range: start.upperBound..<model.endIndex) {
+            let body = model[start.upperBound..<end.lowerBound]
+            let skip = body.range(of: "if pointerAccessClosedHere {"), note = body.range(of: "ConsoleMode.accessAskedKey")
+            check(skip != nil && note != nil && skip!.lowerBound < note!.lowerBound, "then nothing is noted; B or Esc still count as Later")
+        } else {
+            check(false, "pointerAccessClosed is found")
+        }
+
         print(failures == 0 ? "✓ ConsoleMode" : "\(failures) failed")
         exit(failures == 0 ? 0 : 1)
     }

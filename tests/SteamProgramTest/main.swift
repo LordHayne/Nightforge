@@ -696,6 +696,7 @@ struct SteamProgramTest {
                            SteamCatalog.LaunchEntry(executable: "game.exe", arguments: "-safe", type: "safemode")]
         check(C.otherProgram(type: "SafeMode", in: sameProgram) == nil && C.otherProgram(type: "Option2", in: twoPrograms) == nil,
               "the same program, or no such option: no line")
+        check(model.contains("if handOver || chosenArguments != nil {"), "a resend of the Mac start keeps the chosen arguments (SP3)")
         check(launcher.contains("SteamLaunchChoice.otherProgram(type: type, in:") && launcher.contains("the graphics way \\(layer.rawValue)"),
               "the start by type writes it")
         check(launcher.contains("let kept = SteamLaunchChoice.keepsArguments(chosen, arguments: gameArguments)")
