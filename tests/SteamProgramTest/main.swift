@@ -678,6 +678,20 @@ struct SteamProgramTest {
         check(model.contains("remembered: SteamLaunchChoice.remembered(appID: appID, steam: .mac)") && model.contains("MacSteam.applaunch(appID, arguments: handed)"),
               "Steam for Mac: the chosen way too")
         check(!model.contains("askLaunchOption") && !model.contains("launchOptionChecked"), "Play asks nothing before a start (19:37)")
+
+        // SP2 (audit 0.4): steam://launch/<id>/<type> passes no arguments, so a start that has its own doesn't go by the type.
+        let byType = C.keepsArguments(.type("Option1"), arguments: ["-dx11"])
+        check(byType.way == nil && byType.dropped == "Option1", "the type with the way's -dx11: Steam's first, and why")
+        check(C.keepsArguments(.type("Option1"), arguments: []).way == .type("Option1"), "without arguments the type stays")
+        check(C.keepsArguments(.firstWith(["-safe"]), arguments: ["-dx11"]).way == .firstWith(["-safe"])
+              && C.keepsArguments(.firstWith(["-safe"]), arguments: ["-dx11"]).dropped == nil, "-applaunch carries them: stays")
+        check(C.keepsArguments(.first, arguments: ["-dx11"]).way == .first && C.keepsArguments(nil, arguments: ["-x"]).way == nil,
+              "Steam's first and no choice as they were")
+        check(launcher.contains("let kept = SteamLaunchChoice.keepsArguments(chosen, arguments: gameArguments)")
+              && launcher.contains("switch kept.way {") && launcher.contains("if let dropped = kept.dropped {"),
+              "Windows Steam: after all of the start's arguments are known, with a line in the log")
+        check(model.contains("SteamLaunchChoice.keepsArguments(chosen, arguments: Launcher.splitArguments(arguments)).dropped")
+              && model.contains("chosenType = nil"), "Steam for Mac: the player's own arguments the same")
         let flow = (try? String(contentsOfFile: "Sources/Nightforge/SteamLaunchChoiceFlow.swift", encoding: .utf8)) ?? ""
         check(!flow.contains("launch("), "choosing on the page starts nothing")
     }

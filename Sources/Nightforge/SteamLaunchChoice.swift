@@ -104,6 +104,14 @@ enum SteamLaunchChoice {
         return pick(choices(entries), remembered: remembered)?.way
     }
 
+    /// A start that brings arguments of its own – the profile's for the graphics layer, the way's, anti-cheat's off switch, the
+    /// player's – can't go by the chosen option's type: steam://launch/<id>/<type> passes none (audit 0.4, SP2). It goes the
+    /// way it would without a choice then; the reason, for the log, or nil when the way stays.
+    static func keepsArguments(_ way: Way?, arguments: [String]) -> (way: Way?, dropped: String?) {
+        guard case .type(let type)? = way, !arguments.isEmpty else { return (way, nil) }
+        return (nil, type)
+    }
+
     /// The option's name in the sheet: Steam's own in the language Nightforge speaks, its English one, or the game's name
     /// (Steam's "Play <game>" for an option without one).
     static func label(_ entry: SteamCatalog.LaunchEntry, game: String, german: Bool) -> String {

@@ -637,16 +637,21 @@ enum Launcher {
             gameArguments += recipe.arguments  // the profile's for this layer, the way's, the switch past its launcher window
         }
         gameArguments += splitArguments(options.extraArgs)
+        // The chosen option by its type would drop these: then Steam's first, as without a choice (SteamLaunchChoice.keepsArguments).
+        let kept = SteamLaunchChoice.keepsArguments(chosen, arguments: gameArguments)
+        if let dropped = kept.dropped {
+            GameLog.note("\(game.name): the launch option the player chose, \(dropped), would start without this start's arguments"
+                         + " (\(gameArguments.joined(separator: " "))) – it starts Steam's first, as without a choice")
+        }
         let name = { (path: String) in (path.replacingOccurrences(of: "\\", with: "/") as NSString).lastPathComponent }
         let standard = { name(SteamCatalog.launchExecutable(appID: game.appID, steamRoot: game.steamRoot) ?? "") }
         switch route {
         case .standard:
-            switch chosen {
+            switch kept.way {
             case .type(let type)?:
                 // The chosen launch option by its type: Steam starts it without asking, and passes no arguments.
                 arguments += ["-silent", SteamProgram.url(appID: game.appID, type: type)]
-                GameLog.note("\(game.name) starts the launch option the player chose, \(type)"
-                             + (gameArguments.isEmpty ? "" : ", without \(gameArguments.joined(separator: " ")): Steam passes none to it"))
+                GameLog.note("\(game.name) starts the launch option the player chose, \(type)")
             case .firstWith(let extra)?:
                 // The same program as Steam's first option, with the chosen one's arguments after the first's.
                 arguments += ["-silent", "-applaunch", String(game.appID)] + extra + gameArguments

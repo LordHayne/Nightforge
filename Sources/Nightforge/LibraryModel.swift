@@ -3988,6 +3988,12 @@ final class LibraryModel: ObservableObject {
             case .firstWith(let extra)?: chosenArguments = extra
             case .first?, nil: break
             }
+            // The player's own arguments: not by the chosen option's type, which passes none (SteamLaunchChoice.keepsArguments).
+            if let dropped = SteamLaunchChoice.keepsArguments(chosen, arguments: Launcher.splitArguments(arguments)).dropped {
+                GameLog.note("Mac version of \(game.name): the launch option the player chose, \(dropped), would start without \(arguments)"
+                             + " – it starts Steam's first, as without a choice")
+                chosenType = nil
+            }
             // A Unity Mac version's first start in full screen (MacUnityScreen), where steam://run carries the switch:
             // not with several launch options, which go by steam://launch without arguments.
             let carries = chosenType == nil && (chosenArguments != nil || launchType == nil || !arguments.isEmpty)
@@ -4009,8 +4015,7 @@ final class LibraryModel: ObservableObject {
             if case .launch(let type) = way { command = "launch/\(appID)/\(type)" } else { command = "run/\(appID)" + extra }
             if let chosenType {
                 command = "launch/\(appID)/\(chosenType)"
-                GameLog.note("Mac version of \(game.name) starts the launch option the player chose, \(chosenType)"
-                             + (arguments.isEmpty ? "" : ", without \(arguments): Steam passes none to it"))
+                GameLog.note("Mac version of \(game.name) starts the launch option the player chose, \(chosenType)")
             }
             // -applaunch starts the first option and takes arguments. Tried once; with no Steam to take it, or a resend
             // (Steam didn't note it), it goes the old way, where Steam may ask.
