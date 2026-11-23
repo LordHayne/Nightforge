@@ -1,8 +1,8 @@
 import Foundation
 
-/// Which of a Steam game's launch options starts it, asked by Nightforge before the start (the user's choice of 23.11.2026,
-/// docs/ENTWURF-STEAM-PAD.md section 4, point 4): a glass sheet with the pad's cross, A plays, B goes back. Steam doesn't ask
-/// then. The choice stays for the game until it's changed on its page.
+/// Which of a Steam game's launch options starts it (docs/ENTWURF-STEAM-PAD.md section 4, point 4). Thomas' decision of
+/// 23.11.2026, 19:37: no question before a start – Steam's first option starts as always; another one is chosen on the
+/// game's page, with the pad, and the next start takes it without Steam's question. The choice stays per game and Steam.
 ///
 /// Only ways Steam's own files and Nightforge's starts prove go into the list (docs/ENTWURF-STEAM-PAD.md, section 6):
 /// - Steam's first option: `-applaunch` starts it without asking, in the Windows Steam with several options too (Black Myth:
@@ -12,8 +12,8 @@ import Foundation
 /// - The first option's program with more arguments after its own: `-applaunch` with those (Steam puts -applaunch's arguments
 ///   after the default option's, SteamCatalog.antiCheatOffArguments; 7 Days to Die's -forceeac off, every Nightforge argument).
 /// Not in the list, as nothing proves a way without Steam's question: another program under a type others share or under
-/// "default", "none" or none (Drawful 2's two Megapicker options share Option1). The list shows what it can start; with fewer
-/// than two left, nothing is asked and Steam's first starts as before.
+/// "default", "none" or none (Drawful 2's two Megapicker options share Option1). The page lists what it can start; with fewer
+/// than two left, it offers no choice and Steam's first starts as before.
 enum SteamLaunchChoice {
     /// Whose appinfo and whose way: the Windows Steam in Wine, or Steam for Mac.
     enum Steam: String { case windows, mac }
@@ -81,18 +81,15 @@ enum SteamLaunchChoice {
     }
 
     /// Nightforge itself steers the start already: a program picked in the game's options or by its profile, the profile's
-    /// arguments, or a launch option without anti-cheat (SteamCatalog.antiCheatOff). Then nothing is asked, and a choice
+    /// arguments, or a launch option without anti-cheat (SteamCatalog.antiCheatOff). Then the page shows no choice, and one
     /// made before doesn't count (SteamProgram.route has the start).
     static func steered(_ entries: [SteamCatalog.LaunchEntry], program: String, profileExecutable: String?,
                         profileArguments: [String]) -> Bool {
         !program.isEmpty || profileExecutable != nil || !profileArguments.isEmpty || SteamCatalog.antiCheatOff(offered(entries)) != nil
     }
 
-    /// Whether the sheet comes before this start: more than one way, nothing steered, and no choice on file that is still
-    /// among them (one gone with an update of the game is asked again).
-    static func asks(_ choices: [Choice], steered: Bool, remembered: Remembered?) -> Bool {
-        choices.count > 1 && !steered && pick(choices, remembered: remembered) == nil
-    }
+    /// Whether a choice is kept: Steam's first is the start without a choice, so it's kept as none.
+    static func keepsChoice(_ choice: Choice) -> Bool { choice.way != .first }
 
     /// The choice on file among today's, or nil.
     static func pick(_ choices: [Choice], remembered: Remembered?) -> Choice? {
@@ -144,7 +141,7 @@ enum SteamLaunchChoice {
         defaults.set(all, forKey: memoryKey)
     }
 
-    /// "Change" on the game's page: the next start asks again.
+    /// Steam's first chosen again: no choice on file.
     static func forget(appID: Int, steam: Steam, defaults: UserDefaults = .standard) {
         var all = defaults.dictionary(forKey: memoryKey) ?? [:]
         guard all.removeValue(forKey: slot(appID, steam)) != nil else { return }

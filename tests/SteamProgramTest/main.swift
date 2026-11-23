@@ -583,9 +583,10 @@ struct SteamProgramTest {
               "a write that took is Nightforge's: \(SteamProgram.written(record))")
     }
 
-    /// "How should it start?" (SteamLaunchChoice, 23.11.2026): which options Nightforge can start without Steam's question, by
-    /// the ways Steam's files and Nightforge's starts prove; when it asks; the choice kept per game – never in a real Steam's
-    /// files, and in the test's own defaults folder, which run.sh removes.
+    /// The launch option chosen on a game's page (SteamLaunchChoice; Thomas' decision of 23.11.2026, 19:37: no question before
+    /// a start): which options Nightforge can start without Steam's question, by the ways Steam's files and Nightforge's starts
+    /// prove; the choice kept per game – never in a real Steam's files, and in the test's own defaults folder, which run.sh
+    /// removes.
     static func launchChoices() {
         typealias C = SteamLaunchChoice
         func ways(_ entries: [SteamCatalog.LaunchEntry]) -> [C.Way] { C.choices(entries).map(\.way) }
@@ -609,11 +610,11 @@ struct SteamProgramTest {
         check(C.steered(seven, program: "", profileExecutable: nil, profileArguments: []),
               "… and Nightforge steers it already (the option without EAC): no question")
         check(C.steered(entries(rocketLeague), program: "", profileExecutable: nil, profileArguments: []), "Rocket League: the same")
-        check(!C.steered(bench, program: "", profileExecutable: nil, profileArguments: []), "the benchmark: nothing steers it")
+        check(!C.steered(bench, program: "", profileExecutable: nil, profileArguments: []), "the benchmark: nothing steers it, the page offers the choice")
         check(C.steered(bench, program: "b1_benchmark.exe", profileExecutable: nil, profileArguments: [])
               && C.steered(bench, program: "", profileExecutable: "Other.exe", profileArguments: [])
               && C.steered(bench, program: "", profileExecutable: nil, profileArguments: ["-dx11"]),
-              "a program picked in the options, a profile's program or its arguments: Nightforge steers, no question")
+              "a program picked in the options, a profile's program or its arguments: Nightforge steers, the page offers no choice")
 
         // The names in the sheet.
         let choices = C.choices(bench)
@@ -623,18 +624,15 @@ struct SteamProgramTest {
         check(C.label(C.choices(mac(zomboid))[0].entry, game: "Project Zomboid", german: true) == "Project Zomboid",
               "an option without a name: the game's, as Steam says \"Play …\"")
 
-        // When the sheet comes, and the choice kept.
+        // Without a choice: Steam's first, silently, as always.
         let defaults = TestDefaults.suite("launch-choice")
         check(C.remembered(appID: benchmark, steam: .windows, defaults: defaults) == nil, "nothing on file at first")
-        check(C.asks(choices, steered: false, remembered: nil), "two ways, nothing steering, nothing on file: the sheet comes")
-        check(!C.asks(choices, steered: true, remembered: nil), "steered: no sheet")
-        check(!C.asks([], steered: false, remembered: nil) && !C.asks(Array(choices.prefix(1)), steered: false, remembered: nil),
-              "one way or none: no sheet")
+        check(C.wayForStart(bench, steered: false, remembered: nil) == nil, "no choice: the start goes as it always did")
+        check(!C.keepsChoice(choices[0]) && C.keepsChoice(choices[1]), "Steam's first chosen is kept as no choice at all")
         C.remember(choices[1], label: "Run Benchmark Tool (Compatibility Mode)", appID: benchmark, steam: .windows, defaults: defaults)
         let kept = C.remembered(appID: benchmark, steam: .windows, defaults: defaults)
         check(kept?.label == "Run Benchmark Tool (Compatibility Mode)", "kept with its name, for the game's page")
-        check(C.pick(choices, remembered: kept) == choices[1] && !C.asks(choices, steered: false, remembered: kept),
-              "the choice on file: no sheet at the next start")
+        check(C.pick(choices, remembered: kept) == choices[1], "the choice on file is found among today's")
         check(C.wayForStart(bench, steered: false, remembered: kept) == .firstWith(["-saferender"]), "and the start goes its way")
         check(C.wayForStart(bench, steered: true, remembered: kept) == nil, "unless Nightforge steers the start: then not")
         check(C.remembered(appID: benchmark, steam: .mac, defaults: defaults) == nil
@@ -642,13 +640,14 @@ struct SteamProgramTest {
         var updated = bench
         updated[1].arguments = "-saferender -nohdr"
         updated.append(SteamCatalog.LaunchEntry(executable: "b1_benchmark.exe", arguments: "-dx11", type: ""))
-        check(C.asks(C.choices(updated), steered: false, remembered: kept), "an update changed the option on file: asked again")
+        check(C.pick(C.choices(updated), remembered: kept) == nil && C.wayForStart(updated, steered: false, remembered: kept) == nil,
+              "an update changed the option on file: Steam's first again, nobody asked")
         var moved = bench
         moved.append(SteamCatalog.LaunchEntry(executable: "b1_benchmark.exe", arguments: "-dx11", type: ""))
         check(C.pick(C.choices(moved), remembered: kept) == C.choices(moved)[1], "a new option beside it: the one on file still counts")
         C.remember(C.choices(entries(oxyRail))[1], label: "Repair", appID: oxyRail, steam: .windows, defaults: defaults)
         C.forget(appID: benchmark, steam: .windows, defaults: defaults)
-        check(C.remembered(appID: benchmark, steam: .windows, defaults: defaults) == nil, "Change on the page: the next start asks again")
+        check(C.remembered(appID: benchmark, steam: .windows, defaults: defaults) == nil, "Steam's first chosen again: nothing on file")
         check(C.remembered(appID: oxyRail, steam: .windows, defaults: defaults)?.label == "Repair", "another game's choice stays")
         C.forget(appID: benchmark, steam: .windows, defaults: defaults)
         check(C.remembered(appID: oxyRail, steam: .windows, defaults: defaults) != nil, "forgetting twice changes nothing")
@@ -660,9 +659,9 @@ struct SteamProgramTest {
         let model = (try? String(contentsOfFile: "Sources/Nightforge/LibraryModel.swift", encoding: .utf8)) ?? ""
         check(model.contains("remembered: SteamLaunchChoice.remembered(appID: appID, steam: .mac)") && model.contains("MacSteam.applaunch(appID, arguments: handed)"),
               "Steam for Mac: the chosen way too")
-        check(model.contains("askLaunchOptionBeforeStart(game, d3dMetalChecked: d3dMetalChecked)"), "Play asks before anything of the start")
-        let test = (try? String(contentsOfFile: "Sources/Nightforge/GameTestRun.swift", encoding: .utf8)) ?? ""
-        check(test.contains("model.launch(game, launchOptionChecked: true)"), "a game test never waits for the sheet")
+        check(!model.contains("askLaunchOption") && !model.contains("launchOptionChecked"), "Play asks nothing before a start (19:37)")
+        let flow = (try? String(contentsOfFile: "Sources/Nightforge/SteamLaunchChoiceFlow.swift", encoding: .utf8)) ?? ""
+        check(!flow.contains("launch("), "choosing on the page starts nothing")
     }
 
     static func steamCommands() {

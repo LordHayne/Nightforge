@@ -146,14 +146,16 @@ Punkt 5 (Tippen) bleiben offen. Gebaut auf `claude/steam-pad-wahl-04` (Basis `cl
 2. **Leiste ohne Erlaubnis.** Hat der Spieler ein Pad in der Hand, ist der Zeiger an und fehlt nur die Erlaubnis, sagt die Leiste
    „Für den Controller einmal erlauben: Einstellungen › Controller“ (`SteamLicence.Answering.allowOnce`). Ohne Pad oder mit
    ausgeschaltetem Zeiger bleibt „Antworten mit Maus oder Trackpad“, mit Erlaubnis die Leiste wie bisher.
-3. **Startoption in Nightforge.** Vor dem Start fragt ein Glasblatt „Wie soll es starten?“ mit einer Zeile je Startoption: Steuerkreuz
-   wählt, Ⓐ spielt die markierte, Ⓑ geht zurück. Die Wahl gilt für das Spiel (je Steam), bis man auf der Spielseite bei „Startoption“
-   „Ändern …“ drückt; dann fragt der nächste Start wieder. Gefragt wird nur, wenn Nightforge den Start nicht ohnehin lenkt (Programm in
-   den Optionen, Profil mit Programm oder Argumenten, eine Option ohne Anti-Cheat) und mindestens zwei Optionen einen belegten Weg
-   haben (Abschnitt 6). Lizenz, Cloud und Anmeldung bleiben in Steams Fenster.
-   - **Abweichung vom Bild der Wahlseite:** Das Blatt steht über Nightforges Fenster, kurz bevor der Vorhang kommt, nicht auf dem
-     Vorhang selbst. Der Vorhang ist ein Panel, das nie Klicks oder Tasten nimmt (`CurtainPanel`, `ignoresMouseEvents`); Pad und
-     Maus erreichen dort nichts. Mit „Spielen“ kommt der Vorhang sofort, wie ohne die Frage.
+3. **Startoption auf der Spielseite.** Zuerst gebaut als Glasblatt „Wie soll es starten?“ vor dem Start. Die Belege
+   (Abschnitt 6) zeigten aber: Bei den Spielen, die eine Wahl hätten (Wukong Benchmark, OxyRail, Project Zomboid, Valheim
+   unter Windows), fragt Steam heute gar nicht, `-applaunch` nimmt still die erste Option. Das Blatt wäre eine neue Frage
+   gewesen. **Entscheidung von Thomas am 23.11. um 19:37:** keine Frage vor dem Start. Ohne Wahl startet still die erste
+   Option wie bisher. Auf der Spielseite steht die Zeile „Startoption <Name> · Ändern …“, nur wenn es eine Wahl gibt.
+   „Ändern …“ öffnet ein Glasblatt mit einer Zeile je Option: Das Steuerkreuz wählt, Ⓐ übernimmt, Ⓑ geht zurück. Die Wahl
+   gilt je Spiel und je Steam, und der nächste Start nimmt sie, ohne dass Steam fragt. Wählt man wieder Steams erste
+   Option, ist nichts mehr gemerkt. Keine Wahl gibt es, wenn Nightforge den Start ohnehin lenkt (Programm in den Optionen,
+   Profil mit Programm oder Argumenten, eine Option ohne Anti-Cheat) oder wenn weniger als zwei Optionen einen belegten Weg
+   haben. Lizenz, Cloud und Anmeldung bleiben in Steams Fenster.
 
 ## 5. Live-Proben (über den Koordinator, nie ab 16:30)
 
@@ -163,7 +165,7 @@ Punkt 5 (Tippen) bleiben offen. Gebaut auf `claude/steam-pad-wahl-04` (Basis `cl
 - S8: Erscheint Steams Installationsfenster vor Nightforge, und lässt sich die Laufwerksliste mit dem Zeiger öffnen?
 - Steam für Mac, erst nach Probe B und nur mit erteilter Erlaubnis: dasselbe Installationsfenster (`steam://install/<Demo>`),
   Esc und Tab über C1. Schließt Esc es, ist C1 baubar.
-- Startoption (Abschnitt 6), nach der Abnahme: Wukong Benchmark (Windows-Steam) mit „Compatibility Mode“, im `console_log.txt`
+- Startoption (Abschnitt 6), auf der Spielseite gewählt: Wukong Benchmark (Windows-Steam) mit „Compatibility Mode“, im `console_log.txt`
   kein `ShowLaunchOption`, im Prozess `-saferender`. OxyRail „Repair Launch“: `steam://launch/3907790/Option2`, ohne Frage.
 - Steam für Mac, erste Option per `-applaunch` bei mehreren Optionen (Project Zomboid, `-safemode`): `console_log.txt` zeigt die
   Übergabe und kein `ShowLaunchOption`. Bis dahin ist dieser Teil für Steam für Mac nur aus dem vorhandenen Code übernommen.
@@ -195,21 +197,21 @@ Gelesen am 23.11.2026, nur lesend: `appinfo.vdf` beider Steams (Startoptionen vo
   ist. In `steamui.dylib` gibt es keinen gemerkten Wert für die zuletzt gewählte Option (nur `autocloud/lastlaunch`), und die
   Auswahl nach Nummer (`nLaunchOption`, `Apps.RunGame`) gibt es nur innerhalb von Steams eigener Oberfläche. Im Windows-Steam
   ginge es über die LaunchOptions (`"…\X.exe" %command%`, `SteamProgram.route`), das braucht aber einen Neustart von Steam und gibt
-  Steams Programm als Argument mit; dafür gibt es die Wahl „Programm“ in den Optionen. Solche Optionen erscheinen nicht im Blatt;
-  bleiben weniger als zwei, fragt Nightforge nicht, und Steams erste Option startet wie bisher.
-- **Nicht gefragt** wird auch, wenn eine Option Bedingungen hat, die Nightforge nicht prüft (DLC, Prozessorarchitektur, VR): Ob
+  Steams Programm als Argument mit; dafür gibt es die Wahl „Programm“ in den Optionen. Solche Optionen stehen nicht zur Wahl;
+  bleiben weniger als zwei, gibt es auf der Spielseite keine Wahl, und Steams erste Option startet wie bisher.
+- **Keine Wahl** gibt es auch, wenn eine Option Bedingungen hat, die Nightforge nicht prüft (DLC, Prozessorarchitektur, VR): Ob
   Steam sie anbietet, ist dann nicht bekannt. Optionen nur für einen Beta-Zweig (Overwatch: elf Stück mit `BetaKey`) zählen nicht.
 
 Was das für die Spiele auf diesem Mac heißt:
 
-| Spiel | Optionen (für dieses System, ohne Beta) | Im Blatt |
+| Spiel | Optionen (für dieses System, ohne Beta) | Zur Wahl auf der Spielseite |
 |---|---|---|
 | Black Myth: Wukong Benchmark Tool | Standard; `-saferender` | beide (erste; erste + `-saferender`) |
 | OxyRail | option1 Normal; option2 Repair | beide (erste; `Option2`) |
 | Project Zomboid (Mac) | App; App `-safemode` | beide |
 | Project Zomboid (Windows) | 64 Bit; `.bat`; 64 Bit `-safemode` | 64 Bit und `-safemode`, die `.bat` nicht |
-| Drawful 2 (beide Steams) | Standalone (option2); zwei Megapicker (beide option1) | keine Frage, Standalone wie bisher |
-| 7 Days to Die, Rocket League | mit und ohne Anti-Cheat | keine Frage, Nightforge nimmt die ohne |
+| Drawful 2 (beide Steams) | Standalone (option2); zwei Megapicker (beide option1) | keine Wahl, Standalone wie bisher |
+| 7 Days to Die, Rocket League | mit und ohne Anti-Cheat | keine Wahl, Nightforge nimmt die ohne |
 | Valheim (Windows-Fassung) | Standard; option1 Vulkan (`-force-vulkan`) | beide (erste; `Option1`) |
-| Overwatch, Valheim (Mac) | eine | keine Frage |
+| Overwatch, Valheim (Mac) | eine | keine Wahl |
 

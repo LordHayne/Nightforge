@@ -1510,8 +1510,8 @@ private struct GameDetail: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            if !compact, game.isInstalled, let option = model.launchOption(of: game) {
-                LaunchOptionRow(game: game, option: option)
+            if !compact, game.provider == .steam, game.isInstalled {
+                LaunchOptionRow(game: game)
             }
             if !compact && game.providers.count > 1 {
                 if game.install == .inStore {
@@ -1751,28 +1751,6 @@ private struct StoreChoiceRow: View {
                     .foregroundStyle(Theme.muted)
                     .accessibilityAddTraits(.updatesFrequently)
             }
-        }
-    }
-}
-
-/// The launch option the player chose for this Steam game (SteamLaunchChoice): its name, and the way to choose again – the
-/// next start asks.
-private struct LaunchOptionRow: View {
-    let game: Game
-    let option: SteamLaunchChoice.Remembered
-    @EnvironmentObject private var model: LibraryModel
-
-    var body: some View {
-        HStack(spacing: 12) {
-            Text(L10n.t("Launch option"))
-                .font(size: 13, weight: .medium)
-                .foregroundStyle(Theme.muted)
-            Text(option.label)
-                .font(size: 13, weight: .semibold)
-                .lineLimit(1)
-            Button(L10n.t("Change …")) { model.forgetLaunchOption(of: game) }
-                .buttonStyle(GlassTextButtonStyle(small: true))
-                .padFocus("detail.launchOption", activate: { model.forgetLaunchOption(of: game) })
         }
     }
 }

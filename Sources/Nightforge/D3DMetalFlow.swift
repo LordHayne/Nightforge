@@ -65,7 +65,7 @@ extension LibraryModel {
             if D3DMetalSupply.needed(by: insight?.analysis, picked: picked, profile: profile) {
                 askAboutD3DMetal(for: game, library: profile?.needsRosettaLibrary == true)
             } else {
-                launch(game, d3dMetalChecked: true, launchOptionChecked: true)
+                launch(game, d3dMetalChecked: true)
             }
         }
         return true

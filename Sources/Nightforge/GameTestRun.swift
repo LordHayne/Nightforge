@@ -219,7 +219,7 @@ final class GameTestRun {
         var logLooked = Date()
         model.sessionSummary = nil  // "Welcome back" for the game before, set once its curtain had gone
         let load = GameTest.Load.now
-        model.launch(game, launchOptionChecked: true)  // no question about the launch option in a test: Steam's first, or the one on file
+        model.launch(game)
         watching: while true {
             try? await Task.sleep(for: .seconds(1))
             let now = Date()

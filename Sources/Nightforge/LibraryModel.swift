@@ -191,7 +191,7 @@ final class LibraryModel: ObservableObject {
     @Published var offersConsoleMode = false
     /// Its second sheet, "Also in Steam's windows?", is up (ConsoleMode.asksForAccess).
     @Published var offersPointerAccess = false
-    /// "How should it start?" before a Steam game's start (SteamLaunchChoice, SteamLaunchChoiceFlow).
+    /// "Launch option" on a Steam game's page, its choices open (SteamLaunchChoice, SteamLaunchChoiceFlow).
     @Published var launchOptionQuestion: LaunchOptionQuestion?
     /// Console mode (ConsoleMode): full screen on every screen, the Dock away while games are played.
     @Published private(set) var consoleMode = ConsoleMode.isOn()
@@ -5083,8 +5083,7 @@ final class LibraryModel: ObservableObject {
     }
 
     /// `d3dMetalChecked`: the question about D3DMetal is answered (or isn't needed) – D3DMetalFlow starts it again.
-    /// `launchOptionChecked`: Nightforge's question about the launch option (SteamLaunchChoiceFlow) is behind this start.
-    func launch(_ game: Game, d3dMetalChecked: Bool = false, launchOptionChecked: Bool = false) {
+    func launch(_ game: Game, d3dMetalChecked: Bool = false) {
         guard game.isInstalled, Self.mayStart(launching: launchingID != nil, startsAgain: startsAgain) else { return }
         // The Windows client can't be asked yet: nothing below knows it, and Steam's or Epic's way
         // would start the wrong thing. The Mac client's games go below (launchBattleNetMac).
@@ -5098,12 +5097,10 @@ final class LibraryModel: ObservableObject {
         launchTask?.cancel()
         Engine.noteGameActivity()  // the quit script waits for cloud saves if Nightforge quits soon after (Engine.steamShutdownScript)
         if needsEpicSignIn(game) { return }
-        // Several launch options Nightforge can start: which one, asked once before anything starts (SteamLaunchChoice).
-        if !launchOptionChecked, askLaunchOptionBeforeStart(game, d3dMetalChecked: d3dMetalChecked) { return }
         if game.platform == .mac {
             // A Mac version made for Intel runs on Rosetta too.
             if Self.startNeedsRosetta(platform: .mac, provider: game.provider, macAppleSilicon: game.macAppleSilicon),
-               !rosettaReady(for: "the start of \(game.name)", then: { [weak self] in self?.launch(game, d3dMetalChecked: d3dMetalChecked, launchOptionChecked: true) }) {
+               !rosettaReady(for: "the start of \(game.name)", then: { [weak self] in self?.launch(game, d3dMetalChecked: d3dMetalChecked) }) {
                 return
             }
             switch game.provider {
@@ -5114,7 +5111,7 @@ final class LibraryModel: ObservableObject {
             return
         }
         // Wine is x86_64: without Rosetta nothing below can start, and the start isn't begun (nothing on its way's account).
-        guard rosettaReady(for: "the start of \(game.name)", then: { [weak self] in self?.launch(game, d3dMetalChecked: d3dMetalChecked, launchOptionChecked: true) })
+        guard rosettaReady(for: "the start of \(game.name)", then: { [weak self] in self?.launch(game, d3dMetalChecked: d3dMetalChecked) })
         else { return }
         // DirectX 12 only, and Apple's D3DMetal isn't in the engine: asked once, before anything starts.
         if !d3dMetalChecked, askAboutD3DMetalBeforeStart(game) { return }

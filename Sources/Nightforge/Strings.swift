@@ -972,9 +972,10 @@ enum L10n {
         "So the controller can click there, it needs the Accessibility permission once. You give it with the mouse or trackpad.":
             "Damit der Controller dort klicken kann, braucht es einmal die Erlaubnis „Bedienungshilfen“. Die gibst du mit Maus oder Trackpad.",
         "How should it start?": "Wie soll es starten?",
-        "The choice stays for this game until you change it on its page.": "Die Wahl gilt für dieses Spiel, bis du sie auf seiner Seite änderst.",
+        "The next start takes it without Steam asking. It stays for this game until you change it here.":
+            "Der nächste Start nimmt sie, ohne dass Steam fragt. Sie gilt für dieses Spiel, bis du sie hier änderst.",
         "Launch option": "Startoption",
-        "Nightforge asks at the next start.": "Beim nächsten Start fragt Nightforge wieder.",
+        "Choose": "Wählen",
         "Nightforge fills the screen and keeps the Dock away while you play, too.": "Nightforge füllt den Bildschirm und hält das Dock auch beim Spielen fern.",
         "Console Mode": "Konsolenmodus",
         "Leave Console Mode": "Konsolenmodus beenden",
