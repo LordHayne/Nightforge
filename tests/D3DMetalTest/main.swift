@@ -42,6 +42,8 @@ struct D3DMetalTest {
         licence(work)
         engineFiles(work)
         unrealWarning(work)
+        beside(work)
+        perGame()
 
         print(failures == 0 ? "✓ D3DMetal" : "\(failures) failed")
         exit(failures == 0 ? 0 : 1)
@@ -147,10 +149,15 @@ struct D3DMetalTest {
         write("hash", to: old.appendingPathComponent(".sha256"))
         check(Supply.earlierInstall(in: components) == "4.0b3", "a finished download from before is found")
         let kept = Supply.current(manifest: list, componentsRoot: components, folder: folder)
-        check(kept?.version == "4.0b3" && kept?.origin == .kept(old), "it stays in use, not the list's newer one: \(String(describing: kept))")
+        // A beta is never every game's (0.4): the list's finished one takes its place, the copy stays for nothing else.
+        check(kept?.version == "3.0" && kept?.origin == .download(list!.component("d3dmetal")!),
+              "a beta from before gives way to the list's finished one: \(String(describing: kept))")
         check(Supply.choice(in: folder)?.source == .nightforge && Supply.choice(in: folder)?.version == "4.0b3",
               "and it is on file as answered, at that version")
-        check(Supply.current(manifest: nil, componentsRoot: components, folder: folder)?.origin == .kept(old), "without the list, too")
+        check(Supply.current(manifest: nil, componentsRoot: components, folder: folder)?.origin == .kept(old),
+              "without the list it stays in use")
+        check(Supply.current(manifest: manifest(d3dmetal: "4.0b3"), componentsRoot: components, folder: folder)?.origin == .kept(old),
+              "and with a list that has nothing finished either")
 
         // The copy is gone: the download the player agreed to is the list's.
         try? fm.removeItem(at: old)
@@ -183,6 +190,114 @@ struct D3DMetalTest {
         // The import wins over a later change of the list; the choice, not the list, says where from.
         check(Supply.current(manifest: manifest(d3dmetal: "9.9"), componentsRoot: components, folder: apple)?.version == "apple-3.0",
               "a new list doesn't move an import")
+    }
+
+    // MARK: D3DMetal 4 beside 3.0 (0.4, engine point 1, way B)
+
+    static func beside(_ work: URL) {
+        typealias V = D3DMetalVersions
+        let list = manifest(d3dmetal: "3.0")
+        let components = fresh(work, "beside-components")
+
+        // An answer from before the rule names an imported beta: it doesn't stay every game's.
+        let folder = fresh(work, "beside")
+        toolkit(at: fresh(work, "beside-source-4"), version: "4.0b3")
+        let beta = try? Supply.importToolkit(from: work.appendingPathComponent("beside-source-4"), into: folder, verify: { _ in true }, known: known())
+        check(beta == "4.0b3", "the beta imports as before: \(String(describing: beta))")
+        Supply.save(.init(source: .apple, version: "4.0b3", accepted: Date()), in: folder)
+        check(Supply.current(manifest: list, componentsRoot: components, folder: folder)?.version == "3.0",
+              "an imported beta on file: the list's finished one is the standard")
+        check(Supply.current(manifest: nil, componentsRoot: components, folder: folder) == nil,
+              "nothing finished to be had: none, rather than the beta for every game")
+        toolkit(at: fresh(work, "beside-source-3"), version: "3.0")
+        _ = try? Supply.importToolkit(from: work.appendingPathComponent("beside-source-3"), into: folder, verify: { _ in true }, known: known())
+        check(Supply.newestFinishedImport(in: folder) == "3.0", "the finished import beside it is found")
+        check(Supply.current(manifest: list, componentsRoot: components, folder: folder)?.version == "apple-3.0",
+              "and it is the standard, the import the player made")
+
+        // The beta waits beside it, for the games that allow it, and outlives the pruning.
+        check(V.imported4(in: folder) == "4.0b3", "the D3DMetal 4 beside: \(String(describing: V.imported4(in: folder)))")
+        check(V.importedPayload("4.0b3", in: folder) != nil && V.importedPayload("4.0b9", in: folder) == nil, "its files, and none for one not there")
+        write("x", to: Supply.importedFolder(in: folder).appendingPathComponent("2.1/lib/a"))
+        Supply.pruneImports(keeping: "3.0", in: folder)
+        check(((try? fm.contentsOfDirectory(atPath: Supply.importedFolder(in: folder).path)) ?? []).sorted() == ["3.0", "4.0b3"],
+              "pruned: the chosen one and the D3DMetal 4 beside it stay, the old one goes")
+        check(V.imported4(in: fresh(work, "beside-none")) == nil, "nothing imported: no D3DMetal 4")
+
+        // What a beta import becomes.
+        check(V.betaImport(standardThere: true, canDownload: true) == .beside
+              && V.betaImport(standardThere: true, canDownload: false) == .beside, "a standard one there: beside it")
+        check(V.betaImport(standardThere: false, canDownload: true) == .downloadStandard, "none yet: Nightforge's download becomes the standard")
+        check(V.betaImport(standardThere: false, canDownload: false) == .needsFinished, "none and no download: the finished toolkit first")
+        check(V.staysBeside("4.0b3", standardThere: true) && !V.staysBeside("3.0", standardThere: true) && !V.staysBeside("4.0b3", standardThere: false),
+              "only a beta stays beside, and only where there's a standard one")
+        check(V.keptImports(chosen: "3.0", beside: "4.0b3") == ["3.0", "4.0b3"] && V.keptImports(chosen: nil, beside: nil).isEmpty,
+              "kept imports")
+    }
+
+    static func perGame() {
+        typealias V = D3DMetalVersions
+        check(V.major("4.0b3") == 4 && V.major("3.0") == 3 && V.major("beta") == 0, "major versions")
+
+        // The pick: the profile or the player allows it, and it was imported.
+        check(V.pick(allows: false, imported: "4.0b3") == .init(version: nil, reason: .notAllowed), "not allowed: the standard one")
+        check(V.pick(allows: true, imported: nil) == .init(version: nil, reason: .noImport), "allowed, nothing imported: the standard one, silently")
+        check(V.pick(allows: true, imported: "3.0") == .init(version: nil, reason: .noImport), "a 3 is no D3DMetal 4")
+        check(V.pick(allows: true, imported: "4.0b3") == .init(version: "4.0b3", reason: .allowed), "allowed and imported: D3DMetal 4")
+
+        // The game's option over its profile's word.
+        var options = GameOptions()
+        let allowing = try? JSONDecoder().decode(GameProfile.self, from: Data(#"{"name": "X", "d3dmetal4": true}"#.utf8))
+        check(allowing?.d3dmetal4 == true, "the profile field reads")
+        check(!options.allowsD3DMetal4(profile: nil) && options.allowsD3DMetal4(profile: allowing), "automatic: the profile's word")
+        options.d3dMetal4 = .off
+        check(!options.allowsD3DMetal4(profile: allowing), "off: not even where the profile allows it")
+        options.d3dMetal4 = .on
+        check(options.allowsD3DMetal4(profile: nil), "on: without the profile too")
+        let stored = (try? JSONEncoder().encode(options)).flatMap { try? JSONDecoder().decode(GameOptions.self, from: $0) }
+        check(stored?.d3dMetal4 == .on, "the choice is stored")
+        let plain = (try? JSONEncoder().encode(GameOptions())).map { String(decoding: $0, as: UTF8.self) } ?? ""
+        check(!plain.contains("d3dMetal4") && (try? JSONDecoder().decode(GameOptions.self, from: Data(plain.utf8)))?.d3dMetal4 == .automatic,
+              "automatic isn't written, and options from before read as automatic")
+
+        // The session has one D3DMetal: a game joining one with a Windows game takes the session's.
+        check(V.runsOn(wanted: "4.0b3", session: nil, windowsGameRunning: false) == "4.0b3", "nothing runs: its own")
+        check(V.runsOn(wanted: nil, session: "4.0b3", windowsGameRunning: false) == nil, "nothing runs: back to the standard one")
+        check(V.runsOn(wanted: "4.0b3", session: nil, windowsGameRunning: true) == nil, "a game runs on 3.0: the new one too")
+        check(V.runsOn(wanted: nil, session: "4.0b3", windowsGameRunning: true) == "4.0b3", "a game runs on 4: the new one too")
+
+        // The engine's part: swapped only where it differs.
+        check(V.label("4.0b3", standard: "3.0") == "apple-4.0b3" && V.label(nil, standard: "apple-3.0") == "apple-3.0" && V.label(nil, standard: nil) == "-",
+              "labels")
+        check(!V.needsSwap(wanted: nil, standard: "3.0", deployed: "3.0") && V.needsSwap(wanted: "4.0b3", standard: "3.0", deployed: "3.0")
+              && !V.needsSwap(wanted: "4.0b3", standard: "3.0", deployed: "apple-4.0b3") && V.needsSwap(wanted: nil, standard: "3.0", deployed: "apple-4.0b3"),
+              "a swap only where wanted and in the engine differ")
+
+        // D3DM_MTL4: only on D3DMetal 4, and never a restart for it between two games on 3.0.
+        let env = ["D3DM_MTL4": "0", "D3DM_SUPPORT_DXR": "1"]
+        check(V.environment(env, runsOn: "4.0b3") == env, "on 4 the switch stays")
+        check(V.environment(env, runsOn: nil) == ["D3DM_SUPPORT_DXR": "1"], "on the standard one it goes")
+        check(GameEnvironment.allowed["D3DM_MTL4"] != nil, "a profile may set it")
+
+        // The backend the log names.
+        check(V.backend(version: "3.0", mtl4: nil, macOSMajor: 27) == .metal3, "3.0: Metal 3")
+        check(V.backend(version: "4.0b3", mtl4: nil, macOSMajor: 27) == .metal4, "4 on macOS 27: Metal 4")
+        check(V.backend(version: "4.0b3", mtl4: "0", macOSMajor: 27) == .metal3, "4 with D3DM_MTL4=0: Metal 3")
+        check(V.backend(version: "4.0b3", mtl4: nil, macOSMajor: 26) == .metal3, "4 on macOS 26: Metal 3")
+        let line = V.logLine(game: "Game", pick: V.pick(allows: true, imported: "4.0b3"), running: "apple-4.0b3", backend: .metal4)
+        check(line == "D3DMetal for Game: apple-4.0b3, Metal 4 backend (its profile allows D3DMetal 4, imported)", line)
+        let kept = V.logLine(game: "Game", pick: V.pick(allows: true, imported: "4.0b3"), running: "3.0", backend: .metal3, kept: true)
+        check(kept.hasSuffix("; a session runs, so the one in the engine stays") && kept.contains(": 3.0, Metal 3"), kept)
+
+        // After the curtain: works, quiet, gone.
+        check(V.afterCurtain(cpuShare: 0.8, sound: false, windowShown: true) == .works, "busy: works")
+        check(V.afterCurtain(cpuShare: 0.01, sound: true, windowShown: true) == .works, "quiet but with sound: works")
+        check(V.afterCurtain(cpuShare: 0.01, sound: false, windowShown: true) == .quiet, "quiet and silent: may stand still")
+        check(V.afterCurtain(cpuShare: 0.01, sound: nil, windowShown: true) == .quiet, "quiet, sound unknown: may stand still")
+        check(V.afterCurtain(cpuShare: 0.8, sound: true, windowShown: false) == .windowGone, "no window: gone")
+        check(V.afterCurtain(cpuShare: nil, sound: nil, windowShown: true) == .unknown, "no CPU reading: can't be told")
+        let after = V.afterCurtainLine(game: "Game", seconds: 10, verdict: .quiet, cpuShare: 0.012, sound: false)
+        check(after == "D3DMetal 4, Game 10 s after the curtain: quiet and silent, its picture may stand still (CPU 1 %, sound no)", after)
     }
 
     // MARK: Finding and copying

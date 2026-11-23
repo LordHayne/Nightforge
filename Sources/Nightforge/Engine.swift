@@ -2882,11 +2882,10 @@ enum Engine {
     /// (installD3DMetal: copied beside, then renamed in); the graphics stamp says which, so `ensureEngine` agrees.
     @discardableResult
     static func applyD3DMetalVersion(_ wine: URL) -> Bool {
-        guard windowsGameRunningKnown == false, isGPTKCapable(wine: wine) else { return false }
+        guard d3dMetalSwapNeeded(wine), windowsGameRunningKnown == false else { return false }
         let wanted = launchD3DMetal
         let standard = D3DMetalSupply.current(manifest: ComponentStore.localManifest(), componentsRoot: ComponentStore.shared.root)
         let deployed = deployedD3DMetalLabel(wine: wine)
-        guard D3DMetalVersions.needsSwap(wanted: wanted, standard: standard?.version, deployed: deployed) else { return false }
         let payload = wanted.flatMap { D3DMetalVersions.importedPayload($0) }
             ?? standard.flatMap { D3DMetalVersions.standardPayload($0, componentsRoot: ComponentStore.shared.root) }
         let label = D3DMetalVersions.label(wanted, standard: standard?.version)
@@ -2894,6 +2893,9 @@ enum Engine {
             GameLog.note("D3DMetal \(label) isn't at hand: the engine keeps \(deployed ?? "none")")
             return false
         }
+        // Swapped with the session down: none of its processes keeps the other one's files open.
+        guard let session = ownProcessesKnown() else { return false }
+        if !session.isEmpty { stopAll(wine, reason: "D3DMetal changes") }
         do {
             try installD3DMetal(payload, into: wine)
         } catch {
@@ -2906,6 +2908,13 @@ enum Engine {
         }
         GameLog.note("D3DMetal in the engine: \(label), was \(deployed ?? "none")")
         return true
+    }
+
+    /// Whether the engine's D3DMetal isn't the one `launchD3DMetal` wants (only on an engine that takes D3DMetal, with one in it).
+    static func d3dMetalSwapNeeded(_ wine: URL) -> Bool {
+        guard isGPTKCapable(wine: wine), let deployed = deployedD3DMetalLabel(wine: wine) else { return false }
+        let standard = D3DMetalSupply.current(manifest: ComponentStore.localManifest(), componentsRoot: ComponentStore.shared.root)
+        return D3DMetalVersions.needsSwap(wanted: launchD3DMetal, standard: standard?.version, deployed: deployed)
     }
 
     private static let librarySessionKey = "librarySession"

@@ -117,7 +117,7 @@ struct GameOptionsSheet: View {
 
     /// The parts that scroll into view with the pad, by the start of their controls' ids.
     private static let sections = ["options.reset", "options.version", "options.preset", "options.hud", "options.expert",
-                                   "options.graphics", "options.frameLimit", "options.upscaling", "options.hdr", "options.program",
+                                   "options.graphics", "options.frameLimit", "options.upscaling", "options.d3dmetal4", "options.hdr", "options.program",
                                    "options.args"]
 }
 
@@ -280,6 +280,19 @@ private extension GameOptionsSheet {
         }
         .id("options.upscaling")
 
+        // Only where the player imported a D3DMetal 4 and the game can draw with D3DMetal; not part of any preset either.
+        if let beside = d3dMetal4Beside {
+            VStack(alignment: .leading, spacing: 8) {
+                title(L10n.t("D3DMetal 4"))
+                Segmented(options: [(Choice.automatic, automaticLabel(profile?.d3dmetal4 == true ? L10n.t("Allowed") : L10n.t("Off")), nil),
+                                    (.on, L10n.t("Allow"), nil), (.off, L10n.t("Off"), nil)],
+                          selection: options.d3dMetal4, id: "options.d3dmetal4") { choice in options.d3dMetal4 = choice }
+                caption(L10n.t("Apple's D3DMetal %@ instead of %@ for this game. Steam starts again when you switch between a game with it and one without.",
+                               D3DMetalSupply.displayVersion(beside), D3DMetalSupply.finishedVersion))
+            }
+            .id("options.d3dmetal4")
+        }
+
         // Not part of any preset: it doesn't make them "Custom".
         Toggle(isOn: $options.hdr) {
             switchLabel("HDR", L10n.t("For games that draw through Vulkan, on the XDR display. Off by default: under Wine HDR mostly looks washed out."))
@@ -432,6 +445,14 @@ private extension GameOptionsSheet {
     var automaticWay: LaunchAttempt { way(for: options.preset) }
 
     var drawsWith: GraphicsLayer { expert.graphics == .automatic ? automaticWay.graphics : expert.graphics }
+
+    /// The imported D3DMetal 4 this game may be allowed, where it can draw with D3DMetal (D3DMetalVersions).
+    var d3dMetal4Beside: String? {
+        guard game.bottle.isBuiltIn, game.platform == .windows, Engine.d3dMetalReady,
+              drawsWith == .d3dmetal || choosableLayers.contains(.d3dmetal) || insight?.analysis.apis.contains(.d3d12) == true
+        else { return nil }
+        return D3DMetalVersions.imported4()
+    }
 
     var canChooseUpscaling: Bool { drawsWith.upscales && !layers.isEmpty }
 

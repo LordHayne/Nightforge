@@ -189,8 +189,32 @@ extension LibraryModel {
                 return isFolder.boolValue ? try D3DMetalSupply.importToolkit(from: file) : try D3DMetalSupply.importDiskImage(file)
             }
             guard !Task.isCancelled else { return }
-            D3DMetalSupply.save(D3DMetalSupply.Choice(source: .apple, version: version,
-                                                      accepted: D3DMetalSupply.choice()?.accepted ?? Date()))
+            let accepted = D3DMetalSupply.choice()?.accepted ?? Date()
+            if D3DMetalSupply.isBeta(version) {
+                // A beta never becomes every game's (0.4, 23.11.2026): it waits beside the standard D3DMetal for the
+                // games that allow D3DMetal 4 (D3DMetalVersions), and the answer stays as it was.
+                let standard = D3DMetalSupply.current(manifest: ComponentStore.localManifest(), componentsRoot: ComponentStore.shared.root)
+                switch D3DMetalVersions.betaImport(standardThere: standard != nil,
+                                                   canDownload: D3DMetalSupply.canDownload(ComponentStore.localManifest())) {
+                case .beside:
+                    let game = d3dMetalRun.game
+                    d3dMetalRun = D3DMetalRun(finished: true)
+                    d3dMetalDialog = nil
+                    GameLog.note("D3DMetal \(version) imported beside the standard one, for the games that allow D3DMetal 4")
+                    Toasts.shared.show(L10n.t("D3DMetal %@ is ready for the games that allow it", D3DMetalSupply.displayVersion(version)))
+                    if let game { launch(allGames.first { $0.id == game.id } ?? game, d3dMetalChecked: true) }
+                    return
+                case .downloadStandard:
+                    // Nothing to stand beside yet: Nightforge's download becomes the standard one, the beta waits beside it.
+                    D3DMetalSupply.save(D3DMetalSupply.Choice(source: .nightforge, version: nil, accepted: accepted))
+                case .needsFinished:
+                    d3dMetalDialog?.step = .failed(L10n.t("D3DMetal %@ is a beta. Nightforge only uses it beside the finished version: import Apple's toolkit %@ first.",
+                                                          D3DMetalSupply.displayVersion(version), D3DMetalSupply.finishedVersion))
+                    return
+                }
+            } else {
+                D3DMetalSupply.save(D3DMetalSupply.Choice(source: .apple, version: version, accepted: accepted))
+            }
             // Stands only once it is in the engine (finishD3DMetal); until then a cancel gives the old answer back.
             d3dMetalRun.choiceChanged = true
             setUpD3DMetal()
@@ -277,20 +301,28 @@ extension LibraryModel {
     }
 
     /// Settings › General's line about DirectX 12: what is in the engine and where it came from.
+    /// The standard D3DMetal, not what the engine has this session: a game that allows D3DMetal 4 may have put that in.
     var d3dMetalStatus: String {
         guard Engine.d3dMetalReady else { return L10n.t("Not set up") }
-        guard let version = Engine.deployedD3DMetalVersion() else { return L10n.t("Set up") }
+        let standard = D3DMetalSupply.current(manifest: ComponentStore.localManifest(), componentsRoot: ComponentStore.shared.root)
+        guard let version = standard.map({ $0.version.hasPrefix("apple-") ? String($0.version.dropFirst(6)) : $0.version })
+                ?? Engine.deployedD3DMetalVersion() else { return L10n.t("Set up") }
         let shown = D3DMetalSupply.displayVersion(version)
-        switch D3DMetalSupply.choice()?.source {
-        case .apple?: return L10n.t("D3DMetal %@, imported from Apple", shown)
-        case .nightforge?: return L10n.t("D3DMetal %@, from Nightforge", shown)
-        case nil: return L10n.t("D3DMetal %@", shown)
+        let line: String
+        switch standard?.origin {
+        case .imported?: line = L10n.t("D3DMetal %@, imported from Apple", shown)
+        case .download?, .kept?: line = L10n.t("D3DMetal %@, from Nightforge", shown)
+        case nil: line = L10n.t("D3DMetal %@", shown)
         }
+        guard let beside = D3DMetalVersions.imported4() else { return line }
+        return line + " · " + L10n.t("D3DMetal %@ for the games that allow it", D3DMetalSupply.displayVersion(beside))
     }
 
-    /// What is in the engine is a beta: Settings points to the finished one.
+    /// The standard D3DMetal is a beta (an answer from before 0.4 with nothing to take its place): Settings points to the finished one.
     var d3dMetalIsBeta: Bool {
-        Engine.deployedD3DMetalVersion().map(D3DMetalSupply.isBeta) ?? false
+        guard let standard = D3DMetalSupply.current(manifest: ComponentStore.localManifest(), componentsRoot: ComponentStore.shared.root)
+        else { return false }
+        return D3DMetalSupply.isBeta(standard.version)
     }
 }
 

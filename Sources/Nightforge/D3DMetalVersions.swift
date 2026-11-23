@@ -88,6 +88,35 @@ enum D3DMetalVersions {
         D3DMetalSupply.isBeta(version) && standardThere
     }
 
+    /// What an imported beta becomes (D3DMetalFlow): it never takes the standard one's place.
+    enum BetaImport: Equatable {
+        /// A standard D3DMetal is there: the beta waits beside it.
+        case beside
+        /// None yet, Nightforge's download is on offer: that becomes the standard one, the beta waits beside it.
+        case downloadStandard
+        /// None, and nothing to download: the finished toolkit has to be imported first.
+        case needsFinished
+    }
+
+    static func betaImport(standardThere: Bool, canDownload: Bool) -> BetaImport {
+        standardThere ? .beside : canDownload ? .downloadStandard : .needsFinished
+    }
+
+    /// The D3DMetal a start runs on (nil: the standard one). The session has one D3DMetal: with a Windows game running in
+    /// it – or where that can't be told – the start takes the session's, whatever it wanted; otherwise its own.
+    static func runsOn(wanted: String?, session: String?, windowsGameRunning: Bool) -> String? {
+        windowsGameRunning ? session : wanted
+    }
+
+    /// The game's environment for that D3DMetal: "D3DM_MTL4" only counts on D3DMetal 4, and left in for 3.0 it would
+    /// restart Steam for nothing between two games on 3.0.
+    static func environment(_ environment: [String: String], runsOn version: String?) -> [String: String] {
+        guard version.map({ major($0) >= 4 }) != true else { return environment }
+        var environment = environment
+        environment["D3DM_MTL4"] = nil
+        return environment
+    }
+
     /// The imports to keep when the older ones go (D3DMetalSupply.pruneImports): the chosen one, and a D3DMetal 4
     /// waiting beside the standard one.
     static func keptImports(chosen: String?, beside: String?) -> Set<String> {
@@ -102,6 +131,28 @@ enum D3DMetalVersions {
     /// Whether the engine's D3DMetal has to change for this start: wanted and in the engine differ.
     static func needsSwap(wanted: String?, standard: String?, deployed: String?) -> Bool {
         label(wanted, standard: standard) != (deployed ?? "-")
+    }
+
+    /// After the curtain of a game on D3DMetal 4 (its beta 2 showed nothing more once its window had been covered at
+    /// the start): how it looks from outside, without its frames. A game drawing its menu uses far more than
+    /// `HangRule.idleCPU` under Wine; one that's quiet and silent may have a picture that stands still. Only a hint for the
+    /// log – the frames themselves come with the game test's frame log (GameTest.logsFrames).
+    enum AfterCurtain: String, Equatable {
+        case works = "works"
+        case quiet = "quiet and silent, its picture may stand still"
+        case windowGone = "its window is gone"
+        case unknown = "can't be told"
+    }
+
+    static func afterCurtain(cpuShare: Double?, sound: Bool?, windowShown: Bool) -> AfterCurtain {
+        guard windowShown else { return .windowGone }
+        guard let cpuShare else { return .unknown }
+        return cpuShare >= HangRule.idleCPU || sound == true ? .works : .quiet
+    }
+
+    static func afterCurtainLine(game: String, seconds: Int, verdict: AfterCurtain, cpuShare: Double?, sound: Bool?) -> String {
+        "D3DMetal 4, \(game) \(seconds) s after the curtain: \(verdict.rawValue) (CPU "
+            + (cpuShare.map { "\(Int(($0 * 100).rounded())) %" } ?? "?") + ", sound " + (sound.map { $0 ? "yes" : "no" } ?? "?") + ")"
     }
 
     /// The start's line in wine.log: which version and which backend, and why.

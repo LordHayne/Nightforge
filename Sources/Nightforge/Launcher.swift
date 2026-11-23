@@ -228,13 +228,16 @@ struct GameOptions: Codable, Equatable {
     /// The program to start instead of the store's, relative to the game folder; "" = automatic
     /// (GameProgram). Epic's and GOG's games only: Steam picks its own.
     var program = ""
+    /// D3DMetal 4 for this game, where the player imported it (D3DMetalVersions): automatic is what its profile says
+    /// (`GameProfile.d3dmetal4`), on and off the player's own word. Not part of any preset.
+    var d3dMetal4 = Choice.automatic
 
     static let frameLimits = [0, 30, 40, 60, 120]
 
     init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case preset, metalHUD, extraArgs, graphics, fps, metalFX, hdr, version, program
+        case preset, metalHUD, extraArgs, graphics, fps, metalFX, hdr, version, program, d3dMetal4
         // 0.1.4 stored these; their defaults (0, false) meant "untouched", so they read as automatic.
         case frameLimit, upscaling
     }
@@ -252,6 +255,7 @@ struct GameOptions: Codable, Equatable {
         hdr = try c.decodeIfPresent(Bool.self, forKey: .hdr) ?? false
         version = (try? c.decodeIfPresent(GameVersion.self, forKey: .version)) ?? .automatic
         program = (try? c.decodeIfPresent(String.self, forKey: .program)) ?? ""
+        d3dMetal4 = (try? c.decodeIfPresent(Choice.self, forKey: .d3dMetal4)) ?? .automatic
         // Before the presets (and a preset from a newer Nightforge): expert options set by hand are Custom.
         preset = (try? c.decodeIfPresent(GraphicsPreset.self, forKey: .preset))
             ?? (graphics == .automatic && frameLimit == nil && upscaling == .automatic ? .automatic : .custom)
@@ -268,6 +272,16 @@ struct GameOptions: Codable, Equatable {
         if hdr { try c.encode(hdr, forKey: .hdr) }
         if version != .automatic { try c.encode(version, forKey: .version) }
         if !program.isEmpty { try c.encode(program, forKey: .program) }
+        if d3dMetal4 != .automatic { try c.encode(d3dMetal4, forKey: .d3dMetal4) }
+    }
+
+    /// Whether this game may run on an imported D3DMetal 4: the player's word, else its profile's.
+    func allowsD3DMetal4(profile: GameProfile?) -> Bool {
+        switch d3dMetal4 {
+        case .on: return true
+        case .off: return false
+        case .automatic: return profile?.d3dmetal4 == true
+        }
     }
 
     /// The frame limit actually used: the game's own choice, or with "Sharp & smooth" half the
