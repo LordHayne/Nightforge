@@ -11,7 +11,8 @@ enum OverlayStillness: Equatable {
     case silenced
 }
 
-/// What the overlay's blocks are given: looked up once as it opens, only values.
+/// What the overlay's blocks are given: looked up once as it opens, only values. What a block changes
+/// (the volume, the frame limit, a picture taken) is written back here, so the block shows it.
 struct OverlayContext: Equatable {
     var stillness: OverlayStillness?
     /// When the game's process started; nil where that can't be told.
@@ -21,6 +22,34 @@ struct OverlayContext: Equatable {
     var silencesPad = false
     /// A Windows game that only runs online: it isn't stopped if the driver answers.
     var runsOnIfSilent = false
+    /// The game's platform; nil where no game is known.
+    var platform: Platform?
+    /// The graphics path the game was started with (a Windows game in Nightforge's Wine); nil where unknown.
+    var graphics: GraphicsLayer?
+    /// Started with nothing of Nightforge's in its process (an anti-cheat, NextStart.handsOff).
+    var handsOff = false
+    /// The game's own frame-limit choice (GameOptions.frameLimit): nil automatic, 0 none.
+    var frameLimit: Int?
+    /// The limit it was started with (0 none); nil where that isn't known.
+    var startedLimit: Int?
+    /// The Mac's volume; nil where the output has none in software (often HDMI).
+    var volume: SystemVolume.State?
+    /// Whether Screen Recording is given; nil where there is no game window to take.
+    var screenRecording: Bool?
+    /// What came of the last picture, for a few seconds.
+    var shotNote: String?
+    /// A download under way, to look at.
+    var download: OverlayDownload?
+}
+
+/// A download, as the overlay shows it: only looked at, steered later.
+struct OverlayDownload: Equatable {
+    var name: String
+    /// 0…1.
+    var fraction: Double
+    var secondsLeft: Double?
+    /// Further downloads besides this one.
+    var others = 0
 }
 
 /// Whether a block has something to offer for this game on this Mac. Never a question from macOS on
@@ -35,20 +64,25 @@ enum OverlayAvailability: Equatable {
     case hidden
 }
 
-/// Where a block goes in the side bar, top to bottom. The ways out (Continue Playing, Quit Game, Go to
-/// Nightforge) aren't blocks: if a block fails, they are still there.
+
+/// Where a block goes in the glass leaf, top to bottom. The ways out (Continue Playing, Quit Game, Go to
+/// Nightforge) aren't blocks: if a block fails, they are still there, at the bottom.
 enum OverlayZone: Int, Comparable {
-    /// Beside the game's name.
+    /// The top line: the clock on the left, the controllers on the right.
     case corner
     /// Under the game's name.
     case head
-    /// Above the ways out.
+    /// A card: something to know.
     case status
-    /// Under the ways out: what changes something in the game.
+    /// A card: what changes something, with left and right.
     case control
+    /// A card: what A does once.
     case tool
 
     static func < (a: OverlayZone, b: OverlayZone) -> Bool { a.rawValue < b.rawValue }
+
+    /// The zones drawn as cards, one under the other.
+    var isCard: Bool { self >= .status }
 }
 
 /// Who looks at the overlay, and from how far.
@@ -91,6 +125,19 @@ struct OverlayMetrics: Equatable {
     /// From the screen's edge: the board's 5 % on a TV, whose picture can run past its frame.
     var top: CGFloat { (seat == .sofa ? 54 : 24) * unit }
     var trailing: CGFloat { (seat == .sofa ? 96 : 24) * unit }
+
+    /// The glass leaf's width: about a third of the screen (the board of 23.11.), in the seat's sizes so the
+    /// text keeps its room – 640 of 1920 points on a TV, 495 of a MacBook's 1512 – and never past 40 %.
+    func bar(screenWidth: CGFloat) -> CGFloat { min(self(seat == .sofa ? 800 : 900), screenWidth * 0.4) }
+}
+
+/// What the pad does on a block's card: up and down reach it, A does `activate`, left and right `adjust`.
+/// Both are only called on the main thread, by PadFocus.
+struct OverlayFocus {
+    /// Its `padFocus` id, "overlay.<block>".
+    let id: String
+    var activate: () -> Void
+    var adjust: ((Int) -> Void)?
 }
 
 /// One thing the overlay can show. A new one is a new type and an entry in `OverlayTiles.all`.
@@ -100,11 +147,20 @@ protocol OverlayTile {
     /// Its name, for the line that says why it can't be used now.
     var title: String { get }
     func availability(in context: OverlayContext) -> OverlayAvailability
+    /// What the pad does on it; nil for one that is only looked at.
+    func focus(in context: OverlayContext) -> OverlayFocus?
     @MainActor func view(in context: OverlayContext, metrics: OverlayMetrics) -> AnyView
 }
 
+extension OverlayTile {
+    func focus(in context: OverlayContext) -> OverlayFocus? { nil }
+}
+
 enum OverlayTiles {
-    static let all: [any OverlayTile] = [OverlayClockTile(), OverlaySessionTile(), OverlayPadsTile()]
+    static let all: [any OverlayTile] = [
+        OverlayClockTile(), OverlayPadsTile(), OverlaySessionTile(),
+        OverlayVolumeTile(), OverlayFramesTile(), OverlayShotTile(), OverlayDownloadTile(),
+    ]
 
     /// The blocks to show, by zone; within one in the order of `tiles`.
     static func visible(_ tiles: [any OverlayTile] = all, in context: OverlayContext) -> [any OverlayTile] {
@@ -112,6 +168,31 @@ enum OverlayTiles {
             .filter { $0.element.availability(in: context) != .hidden }
             .sorted { ($0.element.zone, $0.offset) < ($1.element.zone, $1.offset) }
             .map(\.element)
+    }
+
+    /// For wine.log as the overlay opens: which blocks show and how, and which mean nothing here.
+    static func summary(_ tiles: [any OverlayTile] = all, in context: OverlayContext) -> String {
+        var shown: [String] = [], gone: [String] = []
+        for tile in tiles {
+            switch tile.availability(in: context) {
+            case .ready: shown.append(tile.id)
+            case .nextStart: shown.append(tile.id + " (next start)")
+            case .needsRight: shown.append(tile.id + " (needs a permission)")
+            case .hidden: gone.append(tile.id)
+            }
+        }
+        return shown.joined(separator: ", ") + (gone.isEmpty ? "" : "; not here: " + gone.joined(separator: ", "))
+    }
+
+    /// The pad's stops on the cards, top to bottom: a card that only says why it can't be used now has none.
+    static func stops(_ tiles: [any OverlayTile] = all, in context: OverlayContext) -> [String] {
+        visible(tiles, in: context).compactMap { tile in
+            guard tile.zone.isCard else { return nil }
+            switch tile.availability(in: context) {
+            case .ready, .nextStart: return tile.focus(in: context)?.id
+            case .needsRight, .hidden: return nil
+            }
+        }
     }
 }
 
@@ -145,6 +226,12 @@ enum OverlayRules {
         padIdle || waited >= releaseLimit
     }
 
+    /// The ways out at the bottom, as the pad reaches them top to bottom: a restart first when a controller
+    /// came late, then Continue Playing over the width, Quit Game and Go to Nightforge side by side.
+    nonisolated static func ways(lateController: Bool) -> [String] {
+        (lateController ? ["overlay.restart"] : []) + ["overlay.continue", "overlay.quit", "overlay.nightforge"]
+    }
+
     /// "24 min", "1 h 24 min", "2 h".
     nonisolated static func sessionLength(seconds: TimeInterval) -> String {
         let minutes = max(1, Int(seconds) / 60)
@@ -153,18 +240,119 @@ enum OverlayRules {
         return rest == 0 ? "\(minutes / 60) h" : "\(minutes / 60) h \(rest) " + L10n.t("min")
     }
 
-    /// "Paused · 1 h 24 min".
+    /// "Playing for 1 h 24 min · paused" – how long first, as the board has it.
     nonisolated static func sessionLine(_ stillness: OverlayStillness?, startedAt: Date?, now: Date) -> String {
         let state: String?
         switch stillness {
-        case .paused: state = L10n.t("Paused")
-        case .hearsPad, .silenced: state = L10n.t("Keeps running")
+        case .paused: state = L10n.t("paused")
+        case .hearsPad, .silenced: state = L10n.t("keeps running")
         case nil: state = nil
         }
-        let length = startedAt.map { sessionLength(seconds: now.timeIntervalSince($0)) }
-        return [state, length].compactMap { $0 }.joined(separator: " · ")
+        let length = startedAt.map { L10n.t("Playing for %@", sessionLength(seconds: now.timeIntervalSince($0))) }
+        return [length, state].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    // MARK: Volume
+
+    /// "60 %", or "Sound off" while muted.
+    nonisolated static func volumeLabel(_ volume: SystemVolume.State) -> String {
+        volume.muted ? L10n.t("Sound off") : "\(Int((volume.volume * 100).rounded())) %"
+    }
+
+    /// The volume after one press left (-1) or right (1), a sixteenth as the Mac's keys go; nil when the
+    /// press changes nothing: at the end of the scale, or left while muted, which stays muted.
+    nonisolated static func volumeStep(_ volume: SystemVolume.State, dx: Int) -> Float? {
+        guard dx != 0, !(volume.muted && dx < 0) else { return nil }
+        let next = SystemVolume.step(volume.volume, up: dx > 0)
+        return next == volume.volume && !volume.muted ? nil : next
+    }
+
+    // MARK: Frame limit
+
+    /// The choices: at most 30, at most 60, no limit (0).
+    nonisolated static let frameLimits = [30, 60, 0]
+
+    /// Where the frame limit can be chosen. Not for a Mac version, whose frame rate is the game's own; not on
+    /// WineD3D, which no limit reaches; not on D3DMetal in a game that starts with nothing of Nightforge's in
+    /// it, where the limit is never set (D3DMetalPace). Everywhere else from the next start: DXVK and DXMT
+    /// read it once, when the game makes its device. Live on D3DMetal waits for its probe.
+    nonisolated static func frameAvailability(platform: Platform?, graphics: GraphicsLayer?, handsOff: Bool) -> OverlayAvailability {
+        guard platform == .windows, graphics != .wined3d, !(graphics == .d3dmetal && handsOff) else { return .hidden }
+        return .nextStart(L10n.t("Applies from the next start."))
+    }
+
+    /// One press: left and right go along 30 – 60 – no limit and stop at the ends; from a limit not on that
+    /// line (automatic, 40, 120) to its nearest one that way. `wrap`: A, which goes round.
+    nonisolated static func nextFrameLimit(choice: Int?, started: Int?, dx: Int, wrap: Bool = false) -> Int {
+        let base = choice ?? started ?? 60
+        // 30 is 0, 60 is 1, no limit 2; what lies between sits between.
+        let at: Double = base == 0 ? 2 : base < 30 ? -0.5 : base <= 60 ? Double(base - 30) / 30 : 1.5
+        var index = dx > 0 ? Int(at.rounded(.down)) + 1 : Int(at.rounded(.up)) - 1
+        if wrap, index > 2 { index = 0 }
+        return frameLimits[min(max(index, 0), 2)]
+    }
+
+    /// "at most 60", "no limit", "Automatic (60)".
+    nonisolated static func frameLimitLabel(_ choice: Int?, started: Int?) -> String {
+        switch choice {
+        case nil: return started.map { L10n.t("Automatic (%@)", $0 == 0 ? L10n.t("no limit") : "\($0)") } ?? L10n.t("Automatic")
+        case 0?: return L10n.t("no limit")
+        case let limit?: return L10n.t("at most %ld", limit)
+        }
+    }
+
+    /// The game's options with `limit` chosen in the overlay, as the options sheet does it: a preset becomes
+    /// Custom with what it set, and "Most compatible" keeps the layer the game runs with now.
+    nonisolated static func withFrameLimit(_ options: GameOptions, _ limit: Int, refreshRate: Int, profile: GameProfile?,
+                                           running: GraphicsLayer?) -> GameOptions {
+        var next = options
+        if options.preset != .automatic, options.preset != .custom {
+            next = options.resolved(refreshRate: refreshRate, profile: profile)
+            if options.preset == .compatible, let running, running != .automatic { next.graphics = running }
+        }
+        next.frameLimit = limit
+        next.preset = .custom
+        return next
+    }
+
+    // MARK: Screenshot
+
+    /// Without Screen Recording a sentence, never macOS's question: it can only be answered with a mouse.
+    nonisolated static func shotAvailability(_ screenRecording: Bool?) -> OverlayAvailability {
+        switch screenRecording {
+        case nil: return .hidden
+        case true?: return .ready
+        case false?: return .needsRight(L10n.t("Needs the Screen Recording permission, given in System Settings with a mouse."))
+        }
+    }
+
+    /// The short line after a picture; nil where the card says it another way (no permission).
+    nonisolated static func shotNote(_ outcome: GameScreenshot.Outcome, folderName: String) -> String? {
+        switch outcome {
+        case .saved: return L10n.t("Saved in “%@”", folderName)
+        case .noWindow: return L10n.t("No picture of the game to take right now.")
+        case .failed: return L10n.t("The screenshot didn't work.")
+        case .needsPermission: return nil
+        }
+    }
+
+    // MARK: Download
+
+    /// "62 %" beside the card's title.
+    nonisolated static func downloadPercent(_ download: OverlayDownload) -> String {
+        "\(Int((min(max(download.fraction, 0), 1) * 100).rounded(.down))) %"
+    }
+
+    /// "Valheim · 8 min left", and how many more.
+    nonisolated static func downloadLine(_ download: OverlayDownload) -> String {
+        var parts = [download.name]
+        if let seconds = download.secondsLeft { parts.append(L10n.t("%@ left", DownloadRate.duration(seconds))) }
+        if download.others > 0 { parts.append(L10n.t("%ld more", download.others)) }
+        return parts.joined(separator: " · ")
     }
 }
+
+// MARK: - The top line and the head
 
 private struct OverlayClockTile: OverlayTile {
     let id = "clock"
@@ -176,7 +364,26 @@ private struct OverlayClockTile: OverlayTile {
     @MainActor func view(in context: OverlayContext, metrics m: OverlayMetrics) -> AnyView {
         AnyView(TimelineView(.everyMinute) { time in
             Text(time.date.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(L10n.locale)))
-                .font(size: m.heading(34), weight: .bold)
+                .font(size: m.text(26), weight: .semibold)
+                .foregroundStyle(Theme.ink.opacity(0.85))
+        })
+    }
+}
+
+/// The controllers' batteries, side by side at the top right; their names for VoiceOver.
+private struct OverlayPadsTile: OverlayTile {
+    let id = "pads"
+    let zone = OverlayZone.corner
+    var title: String { L10n.t("Controller") }
+
+    func availability(in context: OverlayContext) -> OverlayAvailability { context.pads.isEmpty ? .hidden : .ready }
+
+    @MainActor func view(in context: OverlayContext, metrics m: OverlayMetrics) -> AnyView {
+        AnyView(HStack(spacing: m(22)) {
+            Spacer(minLength: 0)
+            ForEach(Array(context.pads.enumerated()), id: \.offset) { _, pad in
+                OverlayPadBadge(pad: pad, metrics: m)
+            }
         })
     }
 }
@@ -205,23 +412,180 @@ private struct OverlaySessionTile: OverlayTile {
     }
 }
 
-private struct OverlayPadsTile: OverlayTile {
-    let id = "pads"
-    let zone = OverlayZone.status
-    var title: String { L10n.t("Controller") }
+// MARK: - The cards
 
-    func availability(in context: OverlayContext) -> OverlayAvailability { context.pads.isEmpty ? .hidden : .ready }
+/// The Mac's volume: left and right in the steps of its own keys, A mutes. Left out where the output has no
+/// volume in software.
+private struct OverlayVolumeTile: OverlayTile {
+    let id = "volume"
+    let zone = OverlayZone.control
+    var title: String { L10n.t("Volume") }
+
+    func availability(in context: OverlayContext) -> OverlayAvailability { context.volume == nil ? .hidden : .ready }
+
+    func focus(in context: OverlayContext) -> OverlayFocus? {
+        OverlayFocus(id: "overlay.volume", activate: { MainActor.assumeIsolated { GameOverlay.toggleMute() } },
+                     adjust: { dx in MainActor.assumeIsolated { GameOverlay.changeVolume(by: dx) } })
+    }
 
     @MainActor func view(in context: OverlayContext, metrics m: OverlayMetrics) -> AnyView {
-        AnyView(VStack(alignment: .leading, spacing: m(12)) {
-            ForEach(Array(context.pads.enumerated()), id: \.offset) { _, pad in
-                OverlayPadRow(pad: pad, metrics: m)
-            }
+        guard let volume = context.volume else { return AnyView(EmptyView()) }
+        return AnyView(VStack(alignment: .leading, spacing: m(16)) {
+            OverlayCardLine(title: title, value: OverlayRules.volumeLabel(volume), metrics: m)
+            OverlayLevel(value: volume.muted ? 0 : CGFloat(volume.volume), metrics: m)
         })
     }
 }
 
-private struct OverlayPadRow: View {
+/// The frame limit for the game's next start: 30, 60 or none.
+private struct OverlayFramesTile: OverlayTile {
+    let id = "frames"
+    let zone = OverlayZone.control
+    var title: String { L10n.t("Frame rate") }
+
+    func availability(in context: OverlayContext) -> OverlayAvailability {
+        OverlayRules.frameAvailability(platform: context.platform, graphics: context.graphics, handsOff: context.handsOff)
+    }
+
+    func focus(in context: OverlayContext) -> OverlayFocus? {
+        OverlayFocus(id: "overlay.frames", activate: { MainActor.assumeIsolated { GameOverlay.chooseFrameLimit(by: 1, wrap: true) } },
+                     adjust: { dx in MainActor.assumeIsolated { GameOverlay.chooseFrameLimit(by: dx) } })
+    }
+
+    @MainActor func view(in context: OverlayContext, metrics m: OverlayMetrics) -> AnyView {
+        AnyView(VStack(alignment: .leading, spacing: m(14)) {
+            OverlayCardLine(title: title, value: OverlayRules.frameLimitLabel(context.frameLimit, started: context.startedLimit), metrics: m)
+            OverlaySegments(values: OverlayRules.frameLimits, chosen: context.frameLimit, metrics: m)
+        })
+    }
+}
+
+/// A picture of the game's window, where macOS keeps its screenshots. A says it once, the card then says
+/// where it went.
+private struct OverlayShotTile: OverlayTile {
+    let id = "shot"
+    let zone = OverlayZone.tool
+    var title: String { L10n.t("Screenshot") }
+
+    func availability(in context: OverlayContext) -> OverlayAvailability { OverlayRules.shotAvailability(context.screenRecording) }
+
+    func focus(in context: OverlayContext) -> OverlayFocus? {
+        OverlayFocus(id: "overlay.shot", activate: { MainActor.assumeIsolated { GameOverlay.takeScreenshot() } })
+    }
+
+    @MainActor func view(in context: OverlayContext, metrics m: OverlayMetrics) -> AnyView {
+        AnyView(VStack(alignment: .leading, spacing: m(8)) {
+            OverlayCardLine(title: title, value: nil, metrics: m)
+            Text(context.shotNote ?? L10n.t("Take Now"))
+                .font(size: m.text(26), weight: .semibold)
+                .foregroundStyle(context.shotNote == nil ? Theme.ink : Theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+        })
+    }
+}
+
+/// A download under way: how far, how long still. Only to look at; steering it comes later.
+private struct OverlayDownloadTile: OverlayTile {
+    let id = "download"
+    let zone = OverlayZone.tool
+    var title: String { L10n.t("Current download") }
+
+    func availability(in context: OverlayContext) -> OverlayAvailability { context.download == nil ? .hidden : .ready }
+
+    @MainActor func view(in context: OverlayContext, metrics m: OverlayMetrics) -> AnyView {
+        guard let download = context.download else { return AnyView(EmptyView()) }
+        return AnyView(VStack(alignment: .leading, spacing: m(12)) {
+            OverlayCardLine(title: title, value: OverlayRules.downloadPercent(download), metrics: m)
+            OverlayLevel(value: CGFloat(download.fraction), metrics: m, tint: NightforgeMark.seamColor, knob: false)
+            Text(OverlayRules.downloadLine(download))
+                .font(size: m.text(24))
+                .foregroundStyle(Theme.muted)
+                .lineLimit(2)
+        })
+    }
+}
+
+// MARK: - Pieces
+
+/// A card's title on the left, its value on the right.
+private struct OverlayCardLine: View {
+    let title: String
+    let value: String?
+    let metrics: OverlayMetrics
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: metrics(12)) {
+            Text(title)
+                .font(size: metrics.text(24))
+                .foregroundStyle(Theme.muted)
+            Spacer(minLength: 0)
+            if let value {
+                Text(value)
+                    .font(size: metrics.text(26), weight: .semibold)
+                    .foregroundStyle(Theme.ink)
+                    .lineLimit(1)
+            }
+        }
+    }
+}
+
+/// A level, drawn by hand rather than a Slider (the panel never takes the keys, ENTWURF-OVERLAY §4).
+private struct OverlayLevel: View {
+    let value: CGFloat
+    let metrics: OverlayMetrics
+    var tint = Theme.ink
+    var knob = true
+
+    var body: some View {
+        let m = metrics
+        let height = knob ? m(10) : m(8)
+        GeometryReader { geo in
+            let filled = geo.size.width * min(max(value, 0), 1)
+            ZStack(alignment: .leading) {
+                Capsule().fill(.white.opacity(0.16))
+                Capsule().fill(tint).frame(width: max(height, filled))
+                if knob {
+                    Circle()
+                        .fill(tint)
+                        .overlay(Circle().strokeBorder(Theme.night.opacity(0.6), lineWidth: m(4)))
+                        .frame(width: m(30), height: m(30))
+                        .offset(x: min(max(filled - m(15), 0), geo.size.width - m(30)))
+                }
+            }
+            .frame(height: geo.size.height)
+        }
+        .frame(height: knob ? m(30) : height)
+        .accessibilityHidden(true)
+    }
+}
+
+/// 30 · 60 · no limit, the one chosen lit.
+private struct OverlaySegments: View {
+    let values: [Int]
+    let chosen: Int?
+    let metrics: OverlayMetrics
+
+    var body: some View {
+        let m = metrics
+        HStack(spacing: m(8)) {
+            ForEach(values, id: \.self) { value in
+                let on = value == chosen
+                Text(value == 0 ? L10n.t("no limit") : "\(value)")
+                    .font(size: m.text(24), weight: on ? .bold : .regular)
+                    .foregroundStyle(on ? Theme.night : Theme.ink.opacity(0.8))
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, m(10))
+                    .background(Capsule().fill(on ? Theme.ink.opacity(0.92) : .clear))
+            }
+        }
+        .padding(m(6))
+        .background(Capsule().fill(.white.opacity(0.08)))
+        .accessibilityHidden(true)
+    }
+}
+
+private struct OverlayPadBadge: View {
     let pad: ControllerStatus
     let metrics: OverlayMetrics
 
@@ -229,13 +593,7 @@ private struct OverlayPadRow: View {
 
     var body: some View {
         let m = metrics
-        HStack(spacing: m(14)) {
-            Image(systemName: "gamecontroller.fill")
-                .font(size: m.text(24))
-                .foregroundStyle(Theme.muted)
-            Text(ControllerStatus.shortName(pad.name))
-                .lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .leading)
+        HStack(spacing: m(10)) {
             if let battery = pad.battery {
                 if pad.charging {
                     Image(systemName: "bolt.fill")
@@ -244,12 +602,17 @@ private struct OverlayPadRow: View {
                 }
                 OverlayBattery(level: CGFloat(battery), low: low, metrics: m)
                 Text("\(Int((battery * 100).rounded())) %")
-                    .frame(minWidth: m.text(78), alignment: .trailing)
-                    .foregroundStyle(low ? Theme.sodium : Theme.ink)
+                    .foregroundStyle(low ? Theme.sodium : Theme.ink.opacity(0.85))
+            } else {
+                Image(systemName: "gamecontroller.fill")
+                    .foregroundStyle(Theme.muted)
             }
         }
         .font(size: m.text(26), weight: .semibold)
-        .accessibilityElement(children: .combine)
+        .lineLimit(1)
+        .fixedSize()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(pad.label)
     }
 }
 

@@ -1,10 +1,13 @@
 import SwiftUI
 
-/// The overlay over a game: a side bar on the right, the game left in view – no dimming and no blur,
-/// nothing that moves. A question about a start ("Not starting?", the way out of a curtain with no
-/// game under it) has no picture to keep, so it stays in the middle.
+/// The overlay over a game: the glass leaf on the right over the screen's whole height, about a third of its
+/// width, the game left in view (the player's pick of 23.11., board „Overlay-Varianten“, 1 · Glasblatt-Leiste).
+/// Tinted glass without a blur, a light seam along its edge, its blocks in cards one under the other, the ways
+/// out at the bottom. A question about a start ("Not starting?", the way out of a curtain with no game under
+/// it) has no picture to keep, so it stays in the middle.
 struct OverlayView: View {
     @ObservedObject var state: GameOverlay.State
+    @Environment(\.reduceMotion) private var reduceMotion
 
     var body: some View {
         GeometryReader { geometry in
@@ -13,9 +16,7 @@ struct OverlayView: View {
                 if state.centered {
                     centered
                 } else {
-                    sideBar(m)
-                        .padding(.top, m.top)
-                        .padding(.trailing, m.trailing)
+                    leaf(m, screenWidth: geometry.size.width)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
@@ -23,35 +24,51 @@ struct OverlayView: View {
         .ignoresSafeArea()
     }
 
-    // MARK: - Side bar
+    // MARK: - The glass leaf
 
-    private func sideBar(_ m: OverlayMetrics) -> some View {
+    private func leaf(_ m: OverlayMetrics, screenWidth: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: m(20)) {
             switch state.step {
-            case .confirmQuit: question(title: m.heading(36), detail: m.text(24), metrics: m)
-            case .quitting: Text(L10n.t("Quitting %@ …", state.game)).font(size: m.heading(36), weight: .semibold)
-            default: menu(m)
+            case .confirmQuit:
+                question(title: m.heading(36), detail: m.text(24), metrics: m)
+                Spacer(minLength: 0)
+            case .quitting:
+                Text(L10n.t("Quitting %@ …", state.game)).font(size: m.heading(36), weight: .semibold)
+                Spacer(minLength: 0)
+            default:
+                menu(m)
             }
         }
         .foregroundStyle(Theme.ink)
-        .padding(.horizontal, m(34))
-        .padding(.vertical, m(32))
-        .frame(width: m(600), alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: m(28), style: .continuous).fill(Theme.night.opacity(0.97)))
-        .overlay(RoundedRectangle(cornerRadius: m(28), style: .continuous).strokeBorder(.white.opacity(0.14)))
+        // On a TV the board's 5 % at the top, bottom and right, where a picture can run past its frame.
+        .padding(.top, m.top)
+        .padding(.bottom, m.top)
+        .padding(.leading, m(44))
+        .padding(.trailing, m.trailing)
+        .frame(width: m.bar(screenWidth: screenWidth), alignment: .leading)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .background(GlassBackground(glass: .leaf, shape: Rectangle()))
+        .overlay(alignment: .leading) {
+            OverlaySeam(running: state.shown && !reduceMotion, line: max(2, m(3)))
+                .frame(width: m(40))
+                .offset(x: -m(20))
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
     }
 
     @ViewBuilder private func menu(_ m: OverlayMetrics) -> some View {
         let tiles = OverlayTiles.visible(in: state.context)
-        VStack(alignment: .leading, spacing: m(8)) {
-            HStack(alignment: .firstTextBaseline, spacing: m(16)) {
-                Text(state.game)
-                    .displayFont(m.heading(44))
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.7)  // a long name, and still 24 on a TV
-                    .frame(maxWidth: .infinity, alignment: .leading)
+        VStack(alignment: .leading, spacing: m(10)) {
+            HStack(alignment: .center, spacing: m(16)) {
                 zone(.corner, tiles, m)
             }
+            Text(state.game)
+                .displayFont(m.heading(44))
+                .lineLimit(2)
+                .minimumScaleFactor(0.7)  // a long name, and still 24 on a TV
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, m(8))
             zone(.head, tiles, m)
         }
         // Wine keeps the device it opened: a change in the menu bar reaches the game's next start.
@@ -73,27 +90,34 @@ struct OverlayView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        zone(.status, tiles, m)
-        VStack(spacing: m(18)) {
+        OverlayCards(state: state, tiles: tiles.filter { $0.zone.isCard }, metrics: m)
+        ways(m)
+        hints(m)
+    }
+
+    /// Continue Playing over the width, Quit Game and Go to Nightforge side by side under it; a restart above
+    /// them all when a controller came late (OverlayRules.ways).
+    private func ways(_ m: OverlayMetrics) -> some View {
+        VStack(spacing: m(16)) {
             if state.lateController {
                 choice("overlay.restart", L10n.t("Restart Game"), tint: Theme.sodium, preferred: true, m) { GameOverlay.restart() }
             }
             choice("overlay.continue", L10n.t("Continue Playing"), tint: state.lateController ? nil : Theme.sodium,
                    preferred: !state.lateController, m) { GameOverlay.resume() }
-            choice("overlay.quit", L10n.t("Quit Game"), m) { GameOverlay.askQuit() }
-            choice("overlay.nightforge", L10n.t("Go to Nightforge"), m) { GameOverlay.toNightforge() }
+            HStack(spacing: m(16)) {
+                choice("overlay.quit", L10n.t("Quit Game"), m) { GameOverlay.askQuit() }
+                choice("overlay.nightforge", L10n.t("Go to Nightforge"), m) { GameOverlay.toNightforge() }
+            }
         }
-        if tiles.contains(where: { $0.zone >= .control }) {
-            Rectangle().fill(.white.opacity(0.14)).frame(height: 1)
-            zone(.control, tiles, m)
-            zone(.tool, tiles, m)
-        }
-        hints(m)
     }
 
-    /// How it closes, and how it opens next time: side by side where they fit, otherwise one above the
-    /// other. Never shrunk to fit, which would take them under the size a TV needs.
+    /// What A and B do, and how it opens next time: in one line where they fit, otherwise below each other.
+    /// Never shrunk to fit, which would take them under the size a TV needs.
     private func hints(_ m: OverlayMetrics) -> some View {
+        let select = HStack(spacing: m(8)) {
+            Image(systemName: state.symbols.confirm)
+            Text(L10n.t("Select"))
+        }
         let close = HStack(spacing: m(8)) {
             Image(systemName: state.symbols.back)
             Text(L10n.t("Continue Playing"))
@@ -103,35 +127,34 @@ struct OverlayView: View {
             Text(L10n.t("Hold: this menu"))
         }
         return ViewThatFits(in: .horizontal) {
-            HStack(spacing: m(18)) {
+            HStack(spacing: m(22)) {
+                select
                 close
                 Spacer(minLength: 0)
                 open
             }
             VStack(alignment: .leading, spacing: m(6)) {
+                HStack(spacing: m(22)) {
+                    select
+                    close
+                }
+                open
+            }
+            VStack(alignment: .leading, spacing: m(6)) {
+                select
                 close
                 open
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .font(size: m.text(24), weight: .medium)
         .foregroundStyle(Theme.muted)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// The blocks of one zone, or the sentence for one that can't be used now.
+    /// The blocks of the top line or the head.
     @ViewBuilder private func zone(_ zone: OverlayZone, _ tiles: [any OverlayTile], _ m: OverlayMetrics) -> some View {
         ForEach(tiles.filter { $0.zone == zone }, id: \.id) { tile in
-            switch tile.availability(in: state.context) {
-            case .ready:
-                tile.view(in: state.context, metrics: m)
-            case .nextStart(let reason), .needsRight(let reason):
-                VStack(alignment: .leading, spacing: m(4)) {
-                    Text(tile.title).font(size: m.text(26), weight: .semibold)
-                    Text(reason).font(size: m.text(24)).foregroundStyle(Theme.muted)
-                }
-            case .hidden:
-                EmptyView()
-            }
+            tile.view(in: state.context, metrics: m)
         }
     }
 
@@ -235,22 +258,115 @@ struct OverlayView: View {
     }
 }
 
-/// The highlight, thicker than elsewhere: it has to be seen from the sofa.
-private struct OverlayFocusRing: ViewModifier {
+/// The highlight, thicker than elsewhere: it has to be seen from the sofa. Round on a button, a card's
+/// corners on a card (`cornerRadius`).
+struct OverlayFocusRing: ViewModifier {
     let id: String
     let width: CGFloat
     let gap: CGFloat
+    var cornerRadius: CGFloat?
     @ObservedObject private var focus = PadFocus.shared
 
     func body(content: Content) -> some View {
         content.overlay {
             if focus.focused == id {
-                Capsule(style: .circular)
-                    .stroke(Theme.sodium, lineWidth: width)
-                    .padding(-gap)
-                    .shadow(color: Theme.sodium.opacity(0.5), radius: 8)
-                    .allowsHitTesting(false)
+                Group {
+                    if let cornerRadius {
+                        RoundedRectangle(cornerRadius: cornerRadius + gap, style: .continuous).stroke(Theme.sodium, lineWidth: width)
+                    } else {
+                        Capsule(style: .circular).stroke(Theme.sodium, lineWidth: width)
+                    }
+                }
+                .padding(-gap)
+                .shadow(color: Theme.sodium.opacity(0.5), radius: 8)
+                .allowsHitTesting(false)
             }
+        }
+    }
+}
+
+/// The cards, one under the other in the room between the head and the ways out; where they don't all fit
+/// (a small TV mode, a restart offered), they scroll, and the pad's highlight brings its card into view.
+private struct OverlayCards: View {
+    @ObservedObject var state: GameOverlay.State
+    let tiles: [any OverlayTile]
+    let metrics: OverlayMetrics
+    @ObservedObject private var padFocus = PadFocus.shared
+
+    var body: some View {
+        let m = metrics
+        ScrollView(.vertical) {
+            VStack(alignment: .leading, spacing: m(14)) {
+                ForEach(tiles, id: \.id) { tile in
+                    OverlayCard(tile: tile, context: state.context, metrics: m)
+                }
+            }
+            // Room for the highlight, which reaches a little past each card.
+            .padding(m(10))
+        }
+        .scrollIndicators(.never)
+        .scrollBounceBehavior(.basedOnSize)
+        .padding(-m(10))
+        .frame(maxHeight: .infinity, alignment: .top)
+        .onChange(of: padFocus.focused) { _, id in
+            if let id, tiles.contains(where: { $0.focus(in: state.context)?.id == id }) { padFocus.reveal(id, top: 0, bottom: 0) }
+        }
+    }
+}
+
+/// One block's card: its content, the sentence for one that works from the next start, or only its title and
+/// why it can't be used now. The pad reaches the cards that do something.
+private struct OverlayCard: View {
+    let tile: any OverlayTile
+    let context: OverlayContext
+    let metrics: OverlayMetrics
+
+    var body: some View {
+        let m = metrics
+        let availability = tile.availability(in: context)
+        let focus: OverlayFocus? = {
+            switch availability {
+            case .ready, .nextStart: return tile.focus(in: context)
+            case .needsRight, .hidden: return nil
+            }
+        }()
+        let radius = m(26)
+        let card = VStack(alignment: .leading, spacing: m(12)) {
+            switch availability {
+            case .ready:
+                tile.view(in: context, metrics: m)
+            case .nextStart(let reason):
+                tile.view(in: context, metrics: m)
+                Text(reason)
+                    .font(size: m.text(24))
+                    .foregroundStyle(Theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            case .needsRight(let reason):
+                Text(tile.title)
+                    .font(size: m.text(24))
+                    .foregroundStyle(Theme.muted)
+                Text(reason)
+                    .font(size: m.text(24))
+                    .foregroundStyle(Theme.ink.opacity(0.85))
+                    .fixedSize(horizontal: false, vertical: true)
+            case .hidden:
+                EmptyView()
+            }
+        }
+        .padding(.horizontal, m(26))
+        .padding(.vertical, m(22))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(.white.opacity(0.055)))
+        .accessibilityElement(children: .combine)
+        if let focus {
+            card
+                .contentShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+                .onTapGesture(perform: focus.activate)  // the mouse: what A does
+                .padFocus(focus.id, ring: false, activate: focus.activate, adjust: focus.adjust)
+                .modifier(OverlayFocusRing(id: focus.id, width: m.text(6), gap: m(5), cornerRadius: radius))
+                .accessibilityAddTraits(.isButton)
+        } else {
+            card
         }
     }
 }
@@ -263,6 +379,10 @@ private struct OverlayButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(size: metrics.map { $0.text(28) } ?? 16, weight: .semibold)
+            // Two side by side in the leaf: a long word may give a little, never under a TV's 24.
+            .lineLimit(1)
+            .minimumScaleFactor(metrics == nil ? 1 : 0.86)
+            .padding(.horizontal, metrics.map { $0(18) } ?? 16)
             .foregroundStyle(tint != nil ? Theme.night : Theme.ink)
             .frame(maxWidth: .infinity)
             .frame(height: metrics.map { $0(72) } ?? 46)

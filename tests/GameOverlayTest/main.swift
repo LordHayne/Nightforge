@@ -1,6 +1,7 @@
 // Checks the controller overlay's parts that work without a screen: the two-second hold, its steps,
 // which processes belong to a game, and pausing and ending a stand-in game's process tree:
 // tests/GameOverlayTest/run.sh
+import AppKit
 import CoreGraphics
 import Foundation
 import SwiftUI
@@ -32,6 +33,7 @@ struct GameOverlayTest {
         steamPatience()
         brandArt()
         blocks()
+        glassLeaf()
         stillness()
         standIn()
         if failures == 0 { print("✓ GameOverlay: all checks passed") }
@@ -52,8 +54,8 @@ struct GameOverlayTest {
     static func blocks() {
         let ids = { (tiles: [any OverlayTile]) in tiles.map(\.id) }
         let pad = ControllerStatus(name: "DualSense Wireless Controller", battery: 0.8)
-        check(ids(OverlayTiles.visible(in: OverlayContext(pads: [pad]))) == ["clock", "session", "pads"],
-              "stage 1: the clock, the session, the controllers, by zone")
+        check(ids(OverlayTiles.visible(in: OverlayContext(pads: [pad]))) == ["clock", "pads", "session"],
+              "the top line – the clock, the controllers – then the session; no card without what it needs")
         check(ids(OverlayTiles.visible(in: OverlayContext())) == ["clock", "session"], "no controller: no row for them")
         let mixed: [any OverlayTile] = [
             FakeTile(id: "tool", zone: .tool), FakeTile(id: "volume", zone: .control),
@@ -93,6 +95,146 @@ struct GameOverlayTest {
         check(OverlayMetrics(height: 800, seat: .desk).unit == 1, "a small Mac screen: the desk's size, no smaller")
     }
 
+    /// The glass leaf of 23.11. (board „Overlay-Varianten“, 1): its cards, what each offers where, the pad's
+    /// values, and the seam's light. Nothing here changes the Mac's volume, takes a picture or keeps a setting:
+    /// only the rules are run, never the bridge to the Mac.
+    static func glassLeaf() {
+        let ids = { (tiles: [any OverlayTile]) in tiles.map(\.id) }
+        let volume = SystemVolume.State(volume: 0.5, muted: false, canMute: true)
+        var full = OverlayContext(stillness: .paused, pads: [ControllerStatus(name: "DualSense", battery: 0.8)])
+        full.platform = .windows
+        full.graphics = .dxmt
+        full.volume = volume
+        full.screenRecording = true
+        full.download = OverlayDownload(name: "Valheim", fraction: 0.62, secondsLeft: 480)
+        check(ids(OverlayTiles.visible(in: full)) == ["clock", "pads", "session", "volume", "frames", "shot", "download"],
+              "everything there: the top line, the session, then the cards – volume, frame rate, picture, download")
+        check(OverlayTiles.stops(in: full) == ["overlay.volume", "overlay.frames", "overlay.shot"],
+              "the pad stops on the cards that do something, top to bottom; the download is only looked at")
+        check(OverlayTiles.summary(in: full).contains("frames (next start)"), "wine.log says which blocks show, and how")
+
+        // The frame rate, per platform and graphics path.
+        func frames(_ platform: Platform?, _ graphics: GraphicsLayer?, handsOff: Bool = false) -> OverlayAvailability {
+            OverlayRules.frameAvailability(platform: platform, graphics: graphics, handsOff: handsOff)
+        }
+        let nextStart = OverlayAvailability.nextStart(L10n.t("Applies from the next start."))
+        check(frames(.windows, .dxmt) == nextStart && frames(.windows, .dxvk) == nextStart,
+              "DXMT and DXVK: from the next start, they read the limit once")
+        check(frames(.windows, .d3dmetal) == nextStart, "D3DMetal: from the next start too, live waits for its probe")
+        check(frames(.windows, nil) == nextStart, "a way not known (a bottle of the player's): the config is written all the same")
+        check(frames(.mac, nil) == .hidden && frames(.mac, .dxmt) == .hidden, "a Mac version's frame rate is its own: no card")
+        check(frames(.windows, .wined3d) == .hidden, "WineD3D: no limit reaches it")
+        check(frames(.windows, .d3dmetal, handsOff: true) == .hidden, "D3DMetal in a game with an anti-cheat: never limited, no card")
+        check(frames(.windows, .dxmt, handsOff: true) == nextStart, "… DXMT there still reads its config")
+        check(frames(nil, nil) == .hidden, "no game known: nothing")
+        var mac = full
+        mac.platform = .mac
+        check(!ids(OverlayTiles.visible(in: mac)).contains("frames") && OverlayTiles.stops(in: mac) == ["overlay.volume", "overlay.shot"],
+              "a Mac version: no frame-rate card, the pad goes past it")
+
+        // The volume, and where it isn't.
+        var noVolume = full
+        noVolume.volume = nil
+        check(!ids(OverlayTiles.visible(in: noVolume)).contains("volume"), "an output without volume in software (HDMI): no card")
+        check(OverlayRules.volumeStep(volume, dx: 1) == 0.5625 && OverlayRules.volumeStep(volume, dx: -1) == 0.4375,
+              "left and right: a sixteenth, as the Mac's keys go")
+        check(OverlayRules.volumeStep(SystemVolume.State(volume: 1, muted: false, canMute: true), dx: 1) == nil
+              && OverlayRules.volumeStep(SystemVolume.State(volume: 0, muted: false, canMute: true), dx: -1) == nil,
+              "at the end of the scale a press changes nothing")
+        let muted = SystemVolume.State(volume: 0.5, muted: true, canMute: true)
+        check(OverlayRules.volumeStep(muted, dx: -1) == nil, "left while muted: it stays muted")
+        check(OverlayRules.volumeStep(muted, dx: 1) == 0.5625, "right while muted: the sound back, a step up")
+        check(OverlayRules.volumeStep(volume, dx: 0) == nil, "up and down don't touch it")
+        check(OverlayRules.volumeLabel(volume) == "50 %" && OverlayRules.volumeLabel(muted) == L10n.t("Sound off"), "its value beside its title")
+
+        // The frame limit's values.
+        func next(_ choice: Int?, _ started: Int?, _ dx: Int, wrap: Bool = false) -> Int {
+            OverlayRules.nextFrameLimit(choice: choice, started: started, dx: dx, wrap: wrap)
+        }
+        check(next(30, nil, 1) == 60 && next(60, nil, 1) == 0 && next(0, nil, -1) == 60 && next(60, nil, -1) == 30,
+              "left and right along 30 – 60 – no limit")
+        check(next(30, nil, -1) == 30 && next(0, nil, 1) == 0, "… and they stop at the ends")
+        check(next(0, nil, 1, wrap: true) == 30, "A goes round")
+        check(next(nil, 60, 1) == 0 && next(nil, 60, -1) == 30, "automatic, started at 60: from 60 either way")
+        check(next(40, nil, 1) == 60 && next(40, nil, -1) == 30, "40 (Low Power Mode): to its nearest one that way")
+        check(next(120, nil, 1) == 0 && next(120, nil, -1) == 60, "120: between 60 and no limit")
+        check(next(nil, nil, 1) == 0, "nothing known: as from 60")
+        check(OverlayRules.frameLimitLabel(60, started: nil) == L10n.t("at most %ld", 60)
+              && OverlayRules.frameLimitLabel(0, started: 60) == L10n.t("no limit"), "its value as words")
+        check(OverlayRules.frameLimitLabel(nil, started: 60) == L10n.t("Automatic (%@)", "60")
+              && OverlayRules.frameLimitLabel(nil, started: nil) == L10n.t("Automatic"), "automatic, with what it started at where known")
+
+        // Kept as the options sheet keeps it.
+        var automatic = GameOptions()
+        automatic.upscaling = .on
+        let picked = OverlayRules.withFrameLimit(automatic, 30, refreshRate: 120, profile: nil, running: .dxmt)
+        check(picked.frameLimit == 30 && picked.preset == .custom && picked.upscaling == .on && picked.graphics == .automatic,
+              "from Automatic: Custom with the limit, the rest as it was")
+        var balanced = GameOptions()
+        balanced.choose(.balanced)
+        let fromBalanced = OverlayRules.withFrameLimit(balanced, 0, refreshRate: 120, profile: nil, running: .dxmt)
+        check(fromBalanced.preset == .custom && fromBalanced.frameLimit == 0 && fromBalanced.upscaling == .on && fromBalanced.graphics == .automatic,
+              "from Balanced: Custom with Balanced's MetalFX, the limit picked")
+        var compatible = GameOptions()
+        compatible.choose(.compatible)
+        let fromCompatible = OverlayRules.withFrameLimit(compatible, 30, refreshRate: 60, profile: nil, running: .wined3d)
+        check(fromCompatible.graphics == .wined3d && fromCompatible.upscaling == .off && fromCompatible.frameLimit == 30,
+              "from Most compatible: the layer it runs with now stays, no MetalFX")
+
+        // The picture: never macOS's question.
+        check(OverlayRules.shotAvailability(nil) == .hidden, "no game window to take: no card")
+        check(OverlayRules.shotAvailability(true) == .ready, "Screen Recording given: A takes it")
+        if case .needsRight(let reason) = OverlayRules.shotAvailability(false) {
+            check(reason.split(separator: ".").count == 1, "without it: one sentence (\(reason))")
+        } else {
+            check(false, "without Screen Recording the card says why")
+        }
+        var noRight = full
+        noRight.screenRecording = false
+        check(OverlayTiles.stops(in: noRight) == ["overlay.volume", "overlay.frames"], "a card that only says why: no stop for the pad")
+        check(OverlayRules.shotNote(.saved(URL(fileURLWithPath: "/tmp/x.png")), folderName: "Desktop") == L10n.t("Saved in “%@”", "Desktop"),
+              "after the picture: where it went, in a line")
+        check(OverlayRules.shotNote(.noWindow, folderName: "") != nil && OverlayRules.shotNote(.failed, folderName: "") != nil
+              && OverlayRules.shotNote(.needsPermission, folderName: "") == nil, "what went wrong, in a line; no permission is the card's own")
+
+        // The download.
+        let download = OverlayDownload(name: "Valheim", fraction: 0.629, secondsLeft: 480, others: 2)
+        check(OverlayRules.downloadPercent(download) == "62 %", "how far, never ahead of itself")
+        let downloadLine = OverlayRules.downloadLine(download)
+        check(downloadLine.hasPrefix("Valheim · ") && downloadLine.contains(L10n.t("%ld more", 2)), "its name, the time left, how many more (\(downloadLine))")
+        check(OverlayRules.downloadLine(OverlayDownload(name: "Valheim", fraction: 0.1)) == "Valheim", "no speed known yet: only the name")
+
+        // The ways out, and what lets the game run on.
+        check(OverlayRules.ways(lateController: false) == ["overlay.continue", "overlay.quit", "overlay.nightforge"], "the three ways")
+        check(OverlayRules.ways(lateController: true).first == "overlay.restart", "a late controller: the restart first")
+        check(Set(OverlayTiles.stops(in: full)).isDisjoint(with: OverlayRules.ways(lateController: true)),
+              "A on a card never leaves the overlay: the cards and the ways are apart")
+        check(GameOverlay.defaultButton(.menu) == "overlay.continue", "the highlight still starts on Continue Playing")
+        check(GameOverlay.transition(.menu, .back) == (.menu, .close) && !OverlayRules.mayRunOn(padIdle: false, waited: 0.1),
+              "B: the leaf goes, the game waits for B to come up")
+        check(OverlayRules.mayRunOn(padIdle: true, waited: 0.05), "… and runs on once nothing is held")
+
+        // Its width, and the TV's step up.
+        let tv = OverlayMetrics(height: 1080, seat: .sofa)
+        check(abs(tv.bar(screenWidth: 1920) - 640) < 0.5, "on a TV a third of 1920 points")
+        let macBook = OverlayMetrics(height: 982, seat: .desk)
+        check(abs(macBook.bar(screenWidth: 1512) / 1512 - 1.0 / 3) < 0.03, "on a MacBook about a third")
+        check(OverlayMetrics(height: 2160, seat: .sofa).bar(screenWidth: 1920) == 1920 * 0.4, "never past 40 % of the screen")
+        check(tv.text(24) > macBook.text(24) * 1.5, "on a TV a step bigger, read from three metres")
+
+        // The seam: runs while the leaf is up, stands still otherwise.
+        MainActor.assumeIsolated {
+            let seam = OverlaySeamView(frame: NSRect(x: 0, y: 0, width: 30, height: 900))
+            seam.layout()
+            check(!seam.animating, "closed: nothing moves")
+            seam.run(true)
+            check(seam.animating, "open: the light runs")
+            seam.run(false)
+            check(!seam.animating, "closed again (or Reduce Motion): it stops")
+        }
+        check(Glass.leaf.thick && !Glass.leaf.frosted, "the leaf's glass: the console-mode question's, without the blur over a running game")
+    }
+
     /// What the overlay does to a game, and when it may run on.
     static func stillness() {
         check(OverlayRules.stillness(platform: .windows, onlineOnly: false) == .paused, "a Windows game is stopped")
@@ -112,7 +254,9 @@ struct GameOverlayTest {
         check(OverlayRules.sessionLength(seconds: 84 * 60).hasPrefix("1 h 24 "), "hours and minutes")
         check(OverlayRules.sessionLength(seconds: 120 * 60) == "2 h", "whole hours")
         let start = Date(timeIntervalSince1970: 1000)
-        check(OverlayRules.sessionLine(.paused, startedAt: start, now: start.addingTimeInterval(120)).contains(" · 2 "), "state and length")
+        let line = OverlayRules.sessionLine(.paused, startedAt: start, now: start.addingTimeInterval(120))
+        check(line.contains("2 ") && line.hasSuffix(L10n.t("paused")), "how long first, then the state, as on the board (\(line))")
+        check(OverlayRules.sessionLine(.silenced, startedAt: start, now: start).hasSuffix(L10n.t("keeps running")), "a game that runs on says so")
         check(!OverlayRules.sessionLine(.paused, startedAt: nil, now: start).contains("·"), "no start known: no separator")
         check(OverlayRules.sessionLine(nil, startedAt: nil, now: start).isEmpty, "nothing known: nothing")
         check(GameProcesses.started(getpid()) != nil, "a process knows when it started")

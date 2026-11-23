@@ -42,6 +42,8 @@ enum GameOverlay {
         /// A controller came after the game started without one (LibraryModel.padArrivedLate):
         /// the menu offers a restart first, once.
         @Published var lateController = false
+        /// The side bar is on screen: the light along its seam runs only then (OverlaySeam).
+        @Published var shown = false
     }
 
     /// What the model does for the choices.
@@ -52,6 +54,8 @@ enum GameOverlay {
         var nightforge: () async -> Void
         /// Ends the game and starts it again; nil where the overlay offers no restart.
         var restart: (() async -> Void)? = nil
+        /// Keeps the frame limit picked in the overlay for the game's next start (GameOptionsStore).
+        var setFrameLimit: ((Int) async -> Void)? = nil
     }
 
     private static let state = State()
@@ -65,6 +69,14 @@ enum GameOverlay {
     private static var openedFor = OverlayStep.menu
     /// A closed overlay's game, stopped until the fingers are off the pad.
     private static var runningOn: Task<Void, Never>?
+    /// The game's processes, for its picture (takeScreenshot).
+    private static var gamePids: [pid_t] = []
+    /// A picture under way: A again waits for it.
+    private static var shooting = false
+    /// The pictures taken, so a note goes only if no newer one came.
+    private static var shots = 0
+    /// The frame limits picked, kept one after the other.
+    private static var keepingLimit: Task<Void, Never>?
     private static var pausedKey: String { "overlayPaused" }
 
     static var isOpen: Bool { panel?.isVisible == true }
@@ -126,6 +138,9 @@ enum GameOverlay {
         state.symbols = symbols
         state.step = step
         state.paused = pause && !pids.isEmpty  // said at once, done once the panel shows
+        state.shown = !takesKeys(step)
+        gamePids = pids
+        shooting = false
         let panel = self.panel ?? make()
         self.panel = panel
         // The display the game's window is on, as it is now: ABZU switched the MacBook to 1920×1200
@@ -150,9 +165,73 @@ enum GameOverlay {
         GameLog.note("Overlay up (\(step)) for \(game): \(NSWorkspace.shared.frontmostApplication?.localizedName ?? "nobody") in front, "
                      + "its windows \(GameProcesses.windowList(Set(pids))), the panel L\(panel.level.rawValue) on \(Int(frame.width))×\(Int(frame.height))"
                      + (panel.isOnActiveSpace ? "" : " not on the Space shown"))
+        if step == .menu { GameLog.note("Overlay blocks: " + OverlayTiles.summary(in: context)) }
         Task {
             try? await Task.sleep(for: .milliseconds(300))
             checkShown(look, pids: pids, pause: pause)
+        }
+    }
+
+    // MARK: - What the blocks change (OverlayTiles): the narrow bridge
+
+    /// Left or right on the volume card: the Mac's volume a sixteenth down or up, as its own keys go.
+    static func changeVolume(by dx: Int) {
+        guard isOpen, let volume = state.context.volume, let next = OverlayRules.volumeStep(volume, dx: dx) else { return }
+        SystemVolume.set(next)
+        refreshVolume()
+    }
+
+    /// A on the volume card: mute, or the sound back.
+    static func toggleMute() {
+        guard isOpen, let volume = state.context.volume, volume.canMute else { return }
+        SystemVolume.mute(!volume.muted)
+        refreshVolume()
+    }
+
+    /// The volume as it is now; the card goes where the output has none in software any more.
+    private static func refreshVolume() {
+        if case .shown(let now) = SystemVolume.tile() { state.context.volume = now } else { state.context.volume = nil }
+    }
+
+    /// Left or right on the frame-rate card (A: on, round), for the game's next start.
+    static func chooseFrameLimit(by dx: Int, wrap: Bool = false) {
+        let context = state.context
+        guard isOpen, OverlayRules.frameAvailability(platform: context.platform, graphics: context.graphics,
+                                                     handsOff: context.handsOff) != .hidden else { return }
+        let limit = OverlayRules.nextFrameLimit(choice: context.frameLimit, started: context.startedLimit, dx: dx, wrap: wrap)
+        guard limit != context.frameLimit, let keep = actions?.setFrameLimit else { return }
+        state.context.frameLimit = limit
+        GameLog.note("Overlay: frame limit \(limit == 0 ? "none" : String(limit)) for \(state.game) from its next start")
+        let before = keepingLimit
+        keepingLimit = Task {
+            await before?.value
+            await keep(limit)
+        }
+    }
+
+    /// A on the screenshot card: the game's window where macOS keeps its screenshots, then a short line on the
+    /// card. Never macOS's question about Screen Recording: without it the card says so (OverlayRules).
+    static func takeScreenshot() {
+        guard isOpen, !shooting, state.context.screenRecording == true else { return }
+        shooting = true
+        shots += 1
+        let shot = shots
+        let game = state.game
+        let pids = Set(gamePids)
+        Task {
+            let outcome = await GameScreenshot.take(game: game, pids: pids)
+            shooting = false
+            GameLog.note("Overlay: screenshot of \(game): \(outcome)")
+            guard isOpen, shot == shots else { return }
+            if outcome == .needsPermission {
+                state.context.screenRecording = false
+                return
+            }
+            var folder = ""
+            if case .saved(let file) = outcome { folder = FileManager.default.displayName(atPath: file.deletingLastPathComponent().path) }
+            state.context.shotNote = OverlayRules.shotNote(outcome, folderName: folder)
+            try? await Task.sleep(for: .seconds(4))
+            if shot == shots { state.context.shotNote = nil }
         }
     }
 
@@ -366,6 +445,7 @@ enum GameOverlay {
         cont()
         PadSilence.end()
         state.lateController = false
+        state.shown = false
         panel?.orderOut(nil)
         PadFocus.shared.clear()
         actions = nil
@@ -377,6 +457,7 @@ enum GameOverlay {
     private static func closeForGame() {
         let holdsIt = state.paused || PadSilence.isOn
         state.lateController = false
+        state.shown = false
         panel?.orderOut(nil)
         PadFocus.shared.clear()
         actions = nil
