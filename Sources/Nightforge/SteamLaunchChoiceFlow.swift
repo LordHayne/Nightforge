@@ -112,7 +112,7 @@ struct LaunchOptionSheet: View {
                               activate: { model.chooseLaunchOption(index) })
                 }
             }
-            Text(L10n.t("The next start takes it without Steam asking. It stays for this game until you change it here."))
+            Text(L10n.t("The next start takes it. It stays for this game until you change it here."))
                 .font(size: 12)
                 .foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
