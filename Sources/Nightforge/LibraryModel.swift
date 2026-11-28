@@ -1336,6 +1336,8 @@ final class LibraryModel: ObservableObject {
     /// The questions of macOS's on screen at the first look of this start, for each way it tries:
     /// they came before it and don't hold it (`macOSAsksNow`).
     private var macOSQuestionsBefore: Set<Int>?
+    /// What's been done about those that came up since (helpWithMacOSQuestion).
+    private var macOSHelp = MacOSQuestionHelp()
 
     /// A game whose own full screen hides its picture under the curtain, and where its setting is (fullScreenWords).
     private var fullScreenHint: (game: Game, setting: String?)?
@@ -1582,6 +1584,11 @@ final class LibraryModel: ObservableObject {
         }
         GameLog.note("Curtain watch for \(game.name) begins")
         GameLog.note("  at \(GameLog.clock())")
+        // A Mac version's first start with the pad in hand: the curtain says beforehand that macOS may ask.
+        let announces = MacOSQuestionHelp.announces(mac: game.platform == .mac,
+                                                    shownBefore: LaunchHealth.showedPicture(game.gameID, since: .distantPast),
+                                                    padInHand: controllerConnected && InputRouter.padUsedLast)
+        if announces { GameLog.note("Curtain: \(game.name)'s first start here, it says that macOS may ask for permission") }
         curtainWatches += 1
         defer {
             curtainWatches -= 1
@@ -1745,6 +1752,8 @@ final class LibraryModel: ObservableObject {
             }
             // Under all of them, the backmost lowest; again at each look: nothing gets between.
             if loweredAt == nil, let lowest = macOSQuestions.last { GameBackdrop.makeWay(under: lowest) }
+            await helpWithMacOSQuestion(macOSQuestions, game: game, curtainUp: loweredAt == nil,
+                                        askerFront: front.map(askers.contains) ?? false)
             let macOSAsks = turn == .makeWay
             // Nightforge's own work explains the wait (Steam signing in or restarting, setting up): "Stuck?" counts from its end.
             noProcessSince = pids.isEmpty && loweredAt == nil && !Self.phaseExplainsWait(launchPhase) ? (noProcessSince ?? Date()) : nil
@@ -1765,7 +1774,7 @@ final class LibraryModel: ObservableObject {
             if stuckReason == nil, GameOverlay.asksWayOut { GameOverlay.close() }
             if CurtainEscape.asks(stuck), !GameOverlay.isOpen { askAboutStuckStart() }
             if pids.isEmpty {
-                sayOnCurtain(gameRuns: false, shaders: buildsShaders, macOSAsks: macOSAsks)
+                sayOnCurtain(gameRuns: false, shaders: buildsShaders, macOSAsks: macOSAsks, announces: announces)
             }
             // Started and gone again, nothing starting any more: the start flow says what happened.
             if pids.isEmpty, seenOnce || launchingID == nil, !playing.contains(game.id) {
@@ -1887,7 +1896,7 @@ final class LibraryModel: ObservableObject {
                 curtainUp()
             }
             sayOnCurtain(gameRuns: !pids.isEmpty, shaders: buildsShaders, asks: asks, errorBox: reportsError,
-                         macOSAsks: macOSAsks, fullScreen: fullScreenHint.map { $0.setting ?? "" })
+                         macOSAsks: macOSAsks, fullScreen: fullScreenHint.map { $0.setting ?? "" }, announces: announces)
             pictureSince = here ? (pictureSince ?? Date()) : nil
             let proof = curtainProof.flatMap { $0.game == game.gameID.key ? $0 : nil }
             let steadyNeeded = Self.pictureSteadyNeeded(game: game.gameID.key, proven: proof?.proven == true, antiCheat: proof?.antiCheat ?? true,
@@ -2035,10 +2044,16 @@ final class LibraryModel: ObservableObject {
             }
             // Another app's window over the game (Steam's store from its menu): the stage leaves it be, and
             // once it's gone, however it was closed, the game is brought back.
-            let over = await Task.detached(priority: .utility) { () -> PadPointerRules.OverGame? in
+            // And macOS' own, from the same list.
+            let asking = askers
+            let (over, questions) = await Task.detached(priority: .utility) { () -> (PadPointerRules.OverGame?, [Int]) in
                 let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
-                return PadPointerRules.windowOverGame(list, game: known, ignoring: [getpid()])
+                return (PadPointerRules.windowOverGame(list, game: known, ignoring: [getpid()]),
+                        GameProcesses.macOSQuestions(list, askers: asking))
             }.value
+            // A new window over the game may be a program of macOS's that wasn't running at the last process list.
+            if let over, over.number != overGame?.number { listed = .distantPast }
+            await helpWithMacOSQuestion(questions, game: game, curtainUp: GameBackdrop.isRaised, askerFront: askerFront)
             let windowWent = overGame != nil && over == nil
             overGame = over
             overGameFront = gameFront
@@ -2085,6 +2100,24 @@ final class LibraryModel: ObservableObject {
             case .gaveUp:
                 GameLog.note("Stage: \(game.name) didn't come back, the player has the Dock, Switch to Game and the overlay")
             }
+        }
+    }
+
+    /// A question of macOS's that came up during this start, among those on screen (`questions`): for whoever holds
+    /// the pad, the pointer to it, and over a game a note that it's there (MacOSQuestionHelp). Nothing is answered for
+    /// the player, and the keys stay where they are – a password field's too.
+    private func helpWithMacOSQuestion(_ questions: [Int], game: Game, curtainUp: Bool, askerFront: Bool) async {
+        guard let before = macOSQuestionsBefore else { return }
+        let step = macOSHelp.step(questions.filter { !before.contains($0) }, curtainUp: curtainUp, askerFront: askerFront)
+        guard InputRouter.padUsedLast else { return }
+        if step.tell != nil {
+            GameHint.show(title: L10n.t("macOS is asking for permission"), detail: L10n.t("Answer with the mouse or trackpad."),
+                          on: GameDisplay.gameScreen)
+            GameLog.note("macOS asks over \(game.name): said in a note")
+        }
+        if let number = step.pointTo, let frame = await Engine.offMain({ GameProcesses.frame(ofWindow: number) }) {
+            InputRouter.bringPointer(into: frame)
+            GameLog.note("Pointer: brought to macOS' question over \(game.name)")
         }
     }
 
@@ -2242,7 +2275,7 @@ final class LibraryModel: ObservableObject {
 
     /// The curtain's lines at a look (`curtainStatus`, `curtainDetail`); once it's down they wait for the next start.
     private func sayOnCurtain(gameRuns: Bool, shaders: Bool, asks: Bool = false, errorBox: Bool = false, macOSAsks: Bool = false,
-                              fullScreen: String? = nil) {
+                              fullScreen: String? = nil, announces: Bool = false) {
         // The game's own full screen hides its picture: what the player can do, and the pad's Restart. A question of
         // its own or of macOS's comes first.
         if let fullScreen, !asks, !macOSAsks {
@@ -2263,7 +2296,8 @@ final class LibraryModel: ObservableObject {
                                                   macOSAsks: macOSAsks,
                                                   firstTime: launchingID != nil && phase == nil
                                                       && Self.longFirstTime(phase: launchPhase, repair: launchRepair, shaders: shaders && gameRuns,
-                                                                            waited: GameBackdrop.upFor)),
+                                                                            waited: GameBackdrop.upFor),
+                                                  announcement: announces ? MacOSQuestionHelp.announcement : nil),
                                progress: progress,
                                buttons: Self.curtainButtons(asks: asks, errorBox: errorBox, macOSAsks: macOSAsks, pad: pad))
     }
@@ -2345,14 +2379,15 @@ final class LibraryModel: ObservableObject {
 
     /// The curtain's second line: how to answer macOS (`macOSAsks`); none under a question of the game's it waits
     /// for (`asks`) – under its error box (`errorBox`) what to press and that Nightforge goes on from there, with the
-    /// pad's button (`padOK`) where one answers it –; else the start's sentence (`curtainSentence`), else that shaders
-    /// are built only once (`shaders`). A question of macOS's the start doesn't wait for is in the look's line only.
+    /// pad's button (`padOK`) where one answers it –; else the start's sentence (`curtainSentence`), else what macOS
+    /// may ask at a first start (`announcement`), else that shaders are built only once (`shaders`). A question of
+    /// macOS's the start doesn't wait for is in the look's line only.
     nonisolated static func curtainDetail(sentence: String?, asks: Bool, errorBox: Bool = false, pad: Bool = false,
-                                          macOSAsks: Bool = false, firstTime: Bool = false) -> String? {
+                                          macOSAsks: Bool = false, firstTime: Bool = false, announcement: String? = nil) -> String? {
         if macOSAsks { return L10n.t("Answer with the mouse or trackpad.") }
         if asks, errorBox { return pad ? L10n.t("Nightforge takes care of the rest.") : L10n.t("Press OK – Nightforge takes care of the rest.") }
         if asks { return pad ? nil : L10n.t("Answer with the mouse or trackpad.") }
-        return sentence ?? (firstTime ? LaunchPhase.firstTimeSentence : nil)
+        return sentence ?? announcement ?? (firstTime ? LaunchPhase.firstTimeSentence : nil)
     }
 
     /// The step the curtain names: a question on it – macOS's (`macOSAsks`) or the game's (`asks`) –

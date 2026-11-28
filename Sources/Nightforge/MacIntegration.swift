@@ -88,20 +88,24 @@ enum MacIntegration {
     }
 
     /// "<Game> is ready to play" with a Play button – only when Nightforge isn't in front (then a
-    /// toast says it) and the player hasn't turned it off. macOS asks once whether that's all right.
+    /// toast says it) and the player hasn't turned it off. Only where macOS already said yes: a download
+    /// mostly ends behind a game, and the question belongs to `askIfUndecided`.
     static func announceFinished(_ games: [Game]) {
         guard available, Prefs.notifyDownloads, !NSApp.isActive, let game = games.first else { return }
-        let center = UNUserNotificationCenter.current()
-        let content = UNMutableNotificationContent()
-        content.title = games.count == 1 ? L10n.t("%@ is ready to play", game.name) : L10n.t("%ld games are ready to play", games.count)
-        content.body = games.count == 1 ? L10n.t("The download is done.") : games.map(\.name).joined(separator: ", ")
-        content.sound = .default
-        content.categoryIdentifier = category
-        content.userInfo = ["game": game.gameID.key]
-        let request = UNNotificationRequest(identifier: "download.\(game.gameID.key)", content: content, trigger: nil)
-        Task {
-            guard (try? await center.requestAuthorization(options: [.alert, .sound])) == true else { return }
-            try? await center.add(request)
+        let title = games.count == 1 ? L10n.t("%@ is ready to play", game.name) : L10n.t("%ld games are ready to play", games.count)
+        let body = games.count == 1 ? L10n.t("The download is done.") : games.map(\.name).joined(separator: ", ")
+        let key = game.gameID.key, category = Self.category
+        UNUserNotificationCenter.current().getNotificationSettings { settings in
+            guard NotificationMoment.mayPost(settings.authorizationStatus) else {
+                return GameLog.note("Download finished: no notification, macOS hasn't allowed them")
+            }
+            let content = UNMutableNotificationContent()
+            content.title = title
+            content.body = body
+            content.sound = .default
+            content.categoryIdentifier = category
+            content.userInfo = ["game": key]
+            UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "download.\(key)", content: content, trigger: nil))
         }
     }
 

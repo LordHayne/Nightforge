@@ -18,8 +18,9 @@ Jeder Punkt nennt, wo man anfängt.
   3× an/aus. Abnahme 23.11.
 - [ ] Epic-Blitzer: beim Start von Frostpunk ganz kurz Nightforge zu sehen (Befund A, 23.11. 19:23). Probe bei Worker O, dazu
   eine Bildschirmaufnahme mit ⌘⇧5 durch Thomas.
-- [ ] macOS' Frage „Lokales Netzwerk“ (Valheim, 23.11. 19:47) gehört der App: Nightforge kann sie nur auf dem Vorhang vorher
-  ansagen, antworten geht nur mit Zeiger/Maus. Ziel 0.4 („der Mac als Konsole“).
+- [ ] macOS' Fragen vorab (`docs/ENTWURF-MACOS-FRAGEN.md`, `claude/macos-fragen-04`): gebaut, live zu prüfen (Abschnitt 5,
+  neues Benutzerkonto). Offene Wahlen (Abschnitt 4): Text der Ansage auf dem Vorhang, Mikrofon in die Ersteinrichtung,
+  Begründung in macOS' Frage. Nicht gebaut: Frage zum Wechsellaufwerk bei der Übernahme vorab.
 - [ ] Mauszeiger auf stehendem Vorhang (Abnahme 23.11.): Seit `zeiger-park-035` (3573765f) verschwindet er, sobald der
   Vorhang fällt. Offen bleibt der Zeiger, solange der Vorhang steht und das Spiel schon vorne ist.
 - [ ] Dock-Symbol eines Spiels im Nachlauf (Wukong, 23.11. 19:08; Beenden dauerte 48 s): nur im Spielprozess lösbar, 0.4 mit

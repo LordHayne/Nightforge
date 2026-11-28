@@ -27,9 +27,29 @@ struct FirstStartTest {
         replay()
         replayTexts()
         details()
+        localNetwork()  // last: the setup it begins is queued behind this function and never runs
 
         print(failures == 0 ? "✓ FirstStart" : "\(failures) failed")
         exit(failures == 0 ? 0 : 1)
+    }
+
+    /// "Local Network" is put as the first setup begins, with the player at the Mac – not by the replay.
+    @MainActor
+    static func localNetwork() {
+        var asked = 0
+        let replayed = SetupModel()
+        replayed.askLocalNetwork = { asked += 1 }
+        replayed.replay(setupDone: true)
+        replayed.begin()
+        check(asked == 0, "the replay asks nothing")
+
+        let first = SetupModel()
+        first.askLocalNetwork = { asked += 1 }
+        check(asked == 0, "nothing before Let's Go")
+        first.begin()
+        check(asked == 1 && first.stage == .checklist, "Let's Go on the first start: asked once")
+        first.begin()
+        check(asked == 1, "once")
     }
 
     /// Without Rosetta: through macOS 27 exactly as before, past it a plain notice that promises nothing.
