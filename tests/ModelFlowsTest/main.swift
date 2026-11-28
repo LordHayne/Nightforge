@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import SwiftUI
 
 @MainActor var failures = 0
 @MainActor func check(_ condition: @autoclosure () -> Bool, _ message: String) {
@@ -711,6 +712,48 @@ func scansInLine() {
     check(model.openSheets.isEmpty, "all of them go, and closing twice changes nothing: \(model.openSheets)")
 }
 
+/// The launch option row on a Steam game's page (SteamLaunchChoice): Thomas found it missing on the Wukong benchmark's page
+/// (28.11.2026) though Steam has two options for it there. The row read the options itself, in a task on a Group that is
+/// empty until they're read – and SwiftUI runs no task on an empty Group. The page laid out off screen, like a window.
+@MainActor func launchOptionRow() async {
+    clean()
+    ModelWorld.steamGame(3_132_990, "Black Myth: Wukong Benchmark Tool")
+    ModelWorld.steamGame(870_780, "Control")
+    // As this Mac's Windows Steam has them (appinfo.vdf, 28.11.2026); Control with one option.
+    ModelWorld.appinfo([
+        (3_132_990, [("b1_benchmark.exe", "", "default", "Run Benchmark Tool"),
+                     ("b1_benchmark.exe", "-saferender", "", "Run Benchmark Tool (Compatibility Mode)")]),
+        (870_780, [("Control.exe", "", "none", "")]),
+    ])
+    let model = LibraryModel()
+    await ModelWorld.scan(model)
+    guard let bench = game(model, "Black Myth: Wukong Benchmark Tool"), let control = game(model, "Control") else {
+        check(false, "both games are found: \(model.allGames.map(\.name))")
+        return
+    }
+    let options = await model.launchOptionChoices(for: bench)
+    check(options?.labels == ["Run Benchmark Tool", "Run Benchmark Tool (Compatibility Mode)"],
+          "the model offers the benchmark's two options: \(String(describing: options?.labels))")
+
+    let window = NSWindow(contentRect: NSRect(x: -6_000, y: -6_000, width: 900, height: 1_400), styleMask: [.borderless],
+                          backing: .buffered, defer: false)
+    func page(_ shown: Game) async -> Bool {
+        window.contentView = NSHostingView(rootView: GameDetail(game: shown, compact: false).environmentObject(model))
+        window.orderFrontRegardless()
+        PadFocus.shared.focus("detail.launchOption")
+        let start = Date()
+        while PadFocus.shared.focusedItem(in: window) == nil, Date().timeIntervalSince(start) < 3 { await ModelWorld.settle(50) }
+        let found = PadFocus.shared.focusedItem(in: window) != nil
+        PadFocus.shared.clear()
+        return found
+    }
+    let onBench = await page(bench), onControl = await page(control)
+    check(onBench, "the benchmark's page shows the row with its launch option")
+    check(!onControl, "Control's page, with one option, doesn't")
+    window.orderOut(nil)
+    window.contentView = nil
+}
+
 @main struct Main {
     static func main() async {
         await ModelWorld.begin()
@@ -728,6 +771,7 @@ func scansInLine() {
         await d3dMetalQuestion()
         await padKeyboardAndWaysOut()
         scansInLine()
+        await launchOptionRow()
         await MainActor.run {
             if failures == 0 { print("✓ The model's flows: downloads, marks, two stores, moves, questions") } else { print("✗ \(failures) failures") }
             exit(failures == 0 ? 0 : 1)

@@ -1326,7 +1326,8 @@ private struct NoResults: View {
 // MARK: - Selected game
 
 /// The selected game big: on Home what you need to press Play (`compact`), on its page everything.
-private struct GameDetail: View {
+/// Not private: ModelFlowsTest lays its page out off screen (the launch option row, 28.11.2026).
+struct GameDetail: View {
     let game: Game
     var compact = false
     /// On Home's stage: what the game is there (StarterPicks, HomeRail.stage).
@@ -1337,6 +1338,10 @@ private struct GameDetail: View {
     @State private var logo: NSImage?
     /// The Metacritic score the store gave when Steam's catalog on the Mac had none.
     @State private var askedScore: Int?
+    /// The Steam launch options its page offers (LaunchOptionRow), with the game they were read for; nil when there's no
+    /// choice. Read here, on the page's stack, not in the row: a row that is empty until they're read never appears, so a
+    /// task of its own never ran (the Wukong benchmark's page, 28.11.2026).
+    @State private var launchOptions: (game: Game.ID, options: LaunchOptionChoices)?
 
     static func openBatterySettings() {
         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Battery-Settings.extension")!)
@@ -1510,8 +1515,8 @@ private struct GameDetail: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            if !compact, game.provider == .steam, game.isInstalled {
-                LaunchOptionRow(game: game)
+            if !compact, game.provider == .steam, game.isInstalled, let launchOptions, launchOptions.game == game.id {
+                LaunchOptionRow(game: game, options: launchOptions.options)
             }
             if !compact && game.providers.count > 1 {
                 if game.install == .inStore {
@@ -1622,6 +1627,11 @@ private struct GameDetail: View {
         }
         .task(id: game.id) {
             logo = await ArtworkStore.shared.image(for: game, kind: .logo)
+        }
+        .task(id: LaunchOptionRow.reading(game, compact: compact)) {
+            guard !compact, game.provider == .steam, game.isInstalled else { launchOptions = nil; return }
+            let id = game.id
+            launchOptions = await model.launchOptionChoices(for: game).map { (id, $0) }
         }
         .task(id: game.id) {
             guard !compact, let steam, game.install != .inStore, facts?.metascore == nil else { return }

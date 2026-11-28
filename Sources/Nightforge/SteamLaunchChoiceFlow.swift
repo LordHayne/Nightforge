@@ -126,29 +126,28 @@ struct LaunchOptionSheet: View {
 }
 
 /// On a Steam game's page: the launch option the next start takes, and the way to choose another. Only where there is a
-/// choice (LibraryModel.launchOptionChoices).
+/// choice: the page reads them (LibraryModel.launchOptionChoices) and shows the row only with them – a row that would read
+/// them itself stays empty until then, and SwiftUI runs no task on an empty Group (28.11.2026).
 struct LaunchOptionRow: View {
     let game: Game
+    let options: LaunchOptionChoices
     @EnvironmentObject private var model: LibraryModel
-    @State private var options: LaunchOptionChoices?
+
+    /// When the page reads them again: another game, installed now, or the page instead of Home.
+    static func reading(_ game: Game, compact: Bool) -> String { "\(game.id)|\(game.isInstalled)|\(compact)" }
 
     var body: some View {
-        Group {
-            if let options {
-                let current = options.current(model.launchOption(of: game, steam: options.steam))
-                HStack(spacing: 12) {
-                    Text(L10n.t("Launch option"))
-                        .font(size: 13, weight: .medium)
-                        .foregroundStyle(Theme.muted)
-                    Text(options.labels[current])
-                        .font(size: 13, weight: .semibold)
-                        .lineLimit(1)
-                    Button(L10n.t("Change …")) { model.openLaunchOptions(game, options) }
-                        .buttonStyle(GlassTextButtonStyle(small: true))
-                        .padFocus("detail.launchOption", activate: { model.openLaunchOptions(game, options) })
-                }
-            }
+        let current = options.current(model.launchOption(of: game, steam: options.steam))
+        HStack(spacing: 12) {
+            Text(L10n.t("Launch option"))
+                .font(size: 13, weight: .medium)
+                .foregroundStyle(Theme.muted)
+            Text(options.labels[current])
+                .font(size: 13, weight: .semibold)
+                .lineLimit(1)
+            Button(L10n.t("Change …")) { model.openLaunchOptions(game, options) }
+                .buttonStyle(GlassTextButtonStyle(small: true))
+                .padFocus("detail.launchOption", activate: { model.openLaunchOptions(game, options) })
         }
-        .task(id: game.id) { options = await model.launchOptionChoices(for: game) }
     }
 }
