@@ -9,6 +9,14 @@ protocol LoginService {
 
 extension SMAppService: LoginService {}
 
+/// For a program that isn't Nightforge.app, a test above all: nothing registered, and nothing to register.
+struct NoLoginService: LoginService {
+    struct NotTheApp: Error {}
+    var status: SMAppService.Status { .notRegistered }
+    func register() throws { throw NotTheApp() }
+    func unregister() throws { throw NotTheApp() }
+}
+
 /// Nightforge opening when the player logs in, the first step of "switch on and play". A switch in
 /// Settings › General, off until the player sets it: it keeps Nightforge in memory all day.
 enum LoginItem {
@@ -16,6 +24,14 @@ enum LoginItem {
         case off, on
         /// Registered, but macOS's Login Items settings still have it switched off.
         case needsApproval
+    }
+
+    /// macOS's login item for Nightforge: the one way the app reaches SMAppService. Only as the app it is – a test
+    /// program has no bundle of its own, and what it did here would change the Mac it runs on.
+    static var service: LoginService { service(bundleID: Bundle.main.bundleIdentifier, bundle: Bundle.main.bundleURL) }
+
+    static func service(bundleID: String?, bundle: URL) -> LoginService {
+        bundleID != nil && bundle.pathExtension == "app" ? SMAppService.mainApp : NoLoginService()
     }
 
     static func state(of status: SMAppService.Status) -> State {

@@ -186,7 +186,7 @@ private struct GeneralSettings: View {
     @AppStorage(Prefs.Keys.sharpAndSmooth) private var sharpAndSmooth = true
     @AppStorage(Prefs.Keys.notifyDownloads) private var notifyDownloads = true
     @AppStorage(Prefs.Keys.keepAwakeMinutes) private var keepAwakeMinutes = 0
-    @State private var loginItem = LoginItem.state(of: SMAppService.mainApp.status)
+    @State private var loginItem = LoginItem.state(of: LoginItem.service.status)
     @AppStorage(Prefs.Keys.saveBattery) private var saveBattery = false
     @AppStorage(Prefs.Keys.reduceMotion) private var reduceMotionSetting = ""
     @AppStorage(Prefs.Keys.largerText) private var largerText = false
@@ -204,7 +204,7 @@ private struct GeneralSettings: View {
     /// On while it's registered, also while macOS still waits for its OK.
     private var startsAtLogin: Binding<Bool> {
         Binding(get: { loginItem != .off },
-                set: { loginItem = LoginItem.set($0, service: SMAppService.mainApp, note: { GameLog.note($0) }) })
+                set: { loginItem = LoginItem.set($0, service: LoginItem.service, note: { GameLog.note($0) }) })
     }
 
     var body: some View {
@@ -273,7 +273,7 @@ private struct GeneralSettings: View {
                 }
                 .padFocus("settings.loginItem", toggle: startsAtLogin)
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-                    loginItem = LoginItem.state(of: SMAppService.mainApp.status)
+                    loginItem = LoginItem.state(of: LoginItem.service.status)
                 }
                 if loginItem == .needsApproval {
                     Button(L10n.t("Confirm in System Settings …")) { SMAppService.openSystemSettingsLoginItems() }

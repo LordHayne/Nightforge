@@ -71,6 +71,17 @@ class TestsReachNoSessionTests(unittest.TestCase):
                         wrong.append(f"{series.name}: {step} without {stand_in}")
         self.assertEqual(wrong, [], "give the series a home of its own (HOME= in run.sh), or hand in a stand-in")
 
+    def test_no_test_series_makes_a_login_item(self):
+        """Registering one would change the Mac the tests run on. The app reaches macOS's login item in one place,
+        which hands a program that isn't Nightforge.app a stand-in with nothing to register (LoginItem.service)."""
+        reaching = [path.name for path in sorted(SOURCES.glob("*.swift")) if "SMAppService.mainApp" in code(path.read_text())]
+        self.assertEqual(reaching, ["LoginItem.swift"], "ask LoginItem.service")
+        self.assertRegex(code((SOURCES / "LoginItem.swift").read_text()),
+                         r'bundleID != nil && bundle\.pathExtension == "" \? SMAppService\.mainApp : NoLoginService\(\)')
+        named = [f"{path.parent.name}/{path.name}" for path in sorted((ROOT / "tests").glob("*/*.swift"))
+                 if re.search(r"SMAppService\.(mainApp|loginItem|agent|daemon)\b", code(path.read_text()))]
+        self.assertEqual(named, [], "stand in for it (LoginService)")
+
     def test_the_guard_series_keeps_the_real_home(self):
         run = (ROOT / "tests/TestGuardTest/run.sh").read_text()
         self.assertNotRegex(run, r"\bHOME=", "TestGuardTest checks the real-home case: it must run in it")
