@@ -316,10 +316,12 @@ private struct OverlayCards: View {
 
 /// One block's card: its content, the sentence for one that works from the next start, or only its title and
 /// why it can't be used now. The pad reaches the cards that do something.
-private struct OverlayCard: View {
+struct OverlayCard: View {
     let tile: any OverlayTile
     let context: OverlayContext
     let metrics: OverlayMetrics
+    /// As laid out, for which half a click lands in.
+    @State private var width: CGFloat = 0
 
     var body: some View {
         let m = metrics
@@ -361,7 +363,8 @@ private struct OverlayCard: View {
         if let focus {
             card
                 .contentShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
-                .onTapGesture(perform: focus.activate)  // the mouse: what A does
+                .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width = $0 }
+                .onTapGesture(coordinateSpace: .local) { focus.click(at: $0.x, width: width) }  // the mouse
                 .padFocus(focus.id, ring: false, activate: focus.activate, adjust: focus.adjust)
                 .modifier(OverlayFocusRing(id: focus.id, width: m.text(6), gap: m(5), cornerRadius: radius))
                 .accessibilityAddTraits(.isButton)

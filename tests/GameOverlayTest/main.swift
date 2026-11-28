@@ -34,6 +34,8 @@ struct GameOverlayTest {
         brandArt()
         blocks()
         glassLeaf()
+        mouse()
+        seamStaysOn()
         stillness()
         standIn()
         if failures == 0 { print("✓ GameOverlay: all checks passed") }
@@ -233,6 +235,147 @@ struct GameOverlayTest {
             check(!seam.animating, "closed again (or Reduce Motion): it stops")
         }
         check(Glass.leaf.thick && !Glass.leaf.frosted, "the leaf's glass: the console-mode question's, without the blur over a running game")
+    }
+
+    /// A card as a new one would be, that notes what was done to it.
+    struct RecordingTile: OverlayTile {
+        final class Record { var done: [String] = [] }
+        let id = "recording"
+        let zone = OverlayZone.control
+        var title: String { id }
+        let record: Record
+        var clickAdjusts: Bool
+        func availability(in context: OverlayContext) -> OverlayAvailability { .ready }
+        func focus(in context: OverlayContext) -> OverlayFocus? {
+            OverlayFocus(id: "overlay.recording", activate: { record.done.append("A") },
+                         adjust: { record.done.append($0 < 0 ? "left" : "right") }, clickAdjusts: clickAdjusts)
+        }
+        func view(in context: OverlayContext, metrics: OverlayMetrics) -> AnyView {
+            AnyView(Color.clear.frame(height: 60))
+        }
+    }
+
+    /// The mouse on a card (audit 0.4, OV3: a click on the volume card muted the Mac, and the mouse couldn't
+    /// change the volume): left of the middle is left, right of it right; mute stays A on the pad.
+    static func mouse() {
+        var full = OverlayContext()
+        full.platform = .windows
+        full.volume = SystemVolume.State(volume: 0.5, muted: false, canMute: true)
+        full.screenRecording = true
+        let clickAdjusts = Dictionary(uniqueKeysWithValues: OverlayTiles.all.compactMap { tile in
+            tile.focus(in: full).map { (tile.id, $0.clickAdjusts && $0.adjust != nil) }
+        })
+        check(clickAdjusts == ["volume": true, "frames": false, "shot": false],
+              "a click changes the volume by its side; on the frame rate and the picture it stays A (\(clickAdjusts))")
+
+        MainActor.assumeIsolated {
+            _ = NSApplication.shared
+            for adjusts in [true, false] {
+                let record = RecordingTile.Record()
+                let card = OverlayCard(tile: RecordingTile(record: record, clickAdjusts: adjusts), context: full,
+                                       metrics: OverlayMetrics(height: 1080, seat: .desk))
+                // Off screen: laid out like a real window, never seen.
+                let window = NSWindow(contentRect: NSRect(x: -6_000, y: -6_000, width: 400, height: 200), styleMask: [.borderless],
+                                      backing: .buffered, defer: false)
+                window.isReleasedWhenClosed = false
+                window.contentView = NSHostingView(rootView: card.frame(width: 400, height: 200))
+                window.orderFrontRegardless()
+                settle(window)
+                for x in [20.0, 180, 220, 380] { click(window, at: NSPoint(x: x, y: 100)) }
+                let expected = adjusts ? ["left", "left", "right", "right"] : ["A", "A", "A", "A"]
+                check(record.done == expected, "clicks across the card, left to right, adjusting \(adjusts): \(record.done)")
+                // The pad's A is what it was.
+                record.done = []
+                PadFocus.shared.focus("overlay.recording")
+                PadFocus.shared.focusedItem(in: window)?.activate()
+                check(record.done == ["A"], "A on the pad: still A (\(record.done))")
+                PadFocus.shared.clear()
+                window.orderOut(nil)
+                window.contentView = nil
+            }
+        }
+    }
+
+    /// The light along the leaf's edge runs on while the highlight moves and the cards change: it only starts
+    /// over when the leaf's height does, or it would jump back to the top at every press.
+    static func seamStaysOn() {
+        MainActor.assumeIsolated {
+            _ = NSApplication.shared
+            let state = GameOverlay.State()
+            state.game = "Valheim"
+            state.context.platform = .windows
+            state.context.volume = SystemVolume.State(volume: 0.5, muted: false, canMute: true)
+            state.context.screenRecording = true
+            state.shown = true
+            let window = NSWindow(contentRect: NSRect(x: -6_000, y: -6_000, width: 1512, height: 982), styleMask: [.borderless],
+                                  backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            let host = NSHostingView(rootView: OverlayView(state: state))
+            host.sizingOptions = []  // as the panel has it
+            window.contentView = host
+            window.orderFrontRegardless()
+            defer {
+                PadFocus.shared.clear()
+                window.orderOut(nil)
+                window.contentView = nil
+            }
+            settle(window)
+            func find(_ view: NSView) -> OverlaySeamView? {
+                (view as? OverlaySeamView) ?? view.subviews.lazy.compactMap(find).first
+            }
+            guard let seam = find(host), let light = seam.layer?.sublayers?.last, seam.animating else {
+                check(false, "the open leaf has its seam, and it runs")
+                return
+            }
+            // `start` takes every animation off the layer: this one goes if the run starts over.
+            func mark() {
+                let marker = CABasicAnimation(keyPath: "zPosition")
+                marker.duration = 600
+                light.add(marker, forKey: "marker")
+            }
+            var marked: Bool { light.animation(forKey: "marker") != nil }
+            mark()
+            for id in ["overlay.volume", "overlay.frames", "overlay.shot", "overlay.continue", "overlay.quit", "overlay.volume"] {
+                PadFocus.shared.focus(id)
+                settle(window)
+                check(PadFocus.shared.focusedItem(in: window) != nil, "\(id) is on the leaf")
+                check(marked, "the highlight on \(id): the light runs on")
+                if !marked { mark() }
+            }
+            state.context.volume?.volume = 0.5625
+            state.context.frameLimit = 30
+            state.context.shotNote = "Saved"
+            state.lateController = true
+            settle(window)
+            PadFocus.shared.focus("overlay.restart")
+            check(PadFocus.shared.focusedItem(in: window) != nil, "the leaf was drawn again: the restart is there")
+            check(marked, "the cards change, a restart is offered: the light runs on")
+            if !marked { mark() }
+            // The other way round, or the checks above would say nothing: a new height starts it over.
+            window.setContentSize(NSSize(width: 1512, height: 700))
+            settle(window)
+            check(!marked && seam.animating, "a new height: the run starts over at its length")
+        }
+    }
+
+    /// Lays a test window out and lets SwiftUI and Core Animation catch up.
+    @MainActor static func settle(_ window: NSWindow) {
+        for _ in 0..<3 {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+            window.contentView?.layoutSubtreeIfNeeded()
+            window.displayIfNeeded()
+        }
+    }
+
+    /// A left click at `point` (the window's coordinates), handed to the window itself: the real pointer stays put.
+    @MainActor static func click(_ window: NSWindow, at point: NSPoint) {
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            guard let event = NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                                 windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1,
+                                                 pressure: type == .leftMouseDown ? 1 : 0) else { continue }
+            window.sendEvent(event)
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        }
     }
 
     /// What the overlay does to a game, and when it may run on.

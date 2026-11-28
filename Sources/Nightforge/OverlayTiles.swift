@@ -132,12 +132,21 @@ struct OverlayMetrics: Equatable {
 }
 
 /// What the pad does on a block's card: up and down reach it, A does `activate`, left and right `adjust`.
-/// Both are only called on the main thread, by PadFocus.
+/// The mouse does what A does, or left and right where `clickAdjusts` (`click`).
+/// All of it is only called on the main thread, by PadFocus and the card.
 struct OverlayFocus {
     /// Its `padFocus` id, "overlay.<block>".
     let id: String
     var activate: () -> Void
     var adjust: ((Int) -> Void)?
+    /// A value the mouse changes: a click left of the card's middle is left, one right of it right – never A,
+    /// which on the volume card mutes (audit 0.4, OV3).
+    var clickAdjusts = false
+
+    /// A click at `x` on a card `width` wide, from its left edge.
+    func click(at x: CGFloat, width: CGFloat) {
+        if clickAdjusts, let adjust { adjust(x < width / 2 ? -1 : 1) } else { activate() }
+    }
 }
 
 /// One thing the overlay can show. A new one is a new type and an entry in `OverlayTiles.all`.
@@ -414,8 +423,8 @@ private struct OverlaySessionTile: OverlayTile {
 
 // MARK: - The cards
 
-/// The Mac's volume: left and right in the steps of its own keys, A mutes. Left out where the output has no
-/// volume in software.
+/// The Mac's volume: left and right in the steps of its own keys – a click on that half of the card as well –
+/// and A on the pad mutes. Left out where the output has no volume in software.
 private struct OverlayVolumeTile: OverlayTile {
     let id = "volume"
     let zone = OverlayZone.control
@@ -425,7 +434,7 @@ private struct OverlayVolumeTile: OverlayTile {
 
     func focus(in context: OverlayContext) -> OverlayFocus? {
         OverlayFocus(id: "overlay.volume", activate: { MainActor.assumeIsolated { GameOverlay.toggleMute() } },
-                     adjust: { dx in MainActor.assumeIsolated { GameOverlay.changeVolume(by: dx) } })
+                     adjust: { dx in MainActor.assumeIsolated { GameOverlay.changeVolume(by: dx) } }, clickAdjusts: true)
     }
 
     @MainActor func view(in context: OverlayContext, metrics m: OverlayMetrics) -> AnyView {
