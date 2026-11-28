@@ -40,6 +40,23 @@ enum ShaderCaches {
             && !programs.contains { noEarlyTranslation.contains($0.lastPathComponent.lowercased()) }
     }
 
+    /// The test switch for DXMT releasing its parsed shaders (`d3d11.releaseShaderIR`,
+    /// engine/patches/dxmt-0.80-release-shader-ir.patch). Unset: only the programs in `releasesIR`;
+    /// `-bool true`: every game (to try it on one without anti-cheat first); `-bool false`: none.
+    static let releaseIRKey = "dxmtReleaseShaderIR"
+
+    /// Programs DXMT drops its parsed shaders for once they're translated. Overwatch creates tens of
+    /// thousands, and keeping them all grew its memory to many gigabytes and made the killcams stutter.
+    /// Nothing is hooked or written beside the game: the IR just isn't kept in memory.
+    static let releasesIR: Set<String> = ["overwatch.exe"]
+
+    /// Whether dxmt.conf asks DXMT to release the shader IR. A d3d11.dll from before the patch never
+    /// asks for the line.
+    static func releasesShaderIR(programs: [URL], defaults: UserDefaults = .standard) -> Bool {
+        if let forced = defaults.object(forKey: releaseIRKey) as? Bool { return forced }
+        return programs.contains { releasesIR.contains($0.lastPathComponent.lowercased()) }
+    }
+
     /// Above this the file all games share goes before the next start. Translating early writes every
     /// shader a game creates: Recall's file reached about 1 GB after one short session of Overwatch.
     static let translationLimit: Int64 = 4 * 1024 * 1024 * 1024
