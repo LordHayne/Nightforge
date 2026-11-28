@@ -241,6 +241,9 @@ Testreihen, 281 pytest. Nicht eingespielt, live nichts gesehen; Anleitung `close
   DXMT-Bau (die Metal Toolchain fehlt auf dem M5 Pro, `xcodebuild -runFirstLaunch` braucht sudo), (b) zuerst OxyRail
   mit dem Schalter, gemessen nur über das Protokoll (`release-ir:`-Zeilen) und measurePlay, (c) erst dann Overwatch, von außen
   gemessen, (d) Ausliefern nur mit Thomas' Ja (Merge löst das Graphics-Release aus).
+  Geprüft 28.11. abends: alle sieben `dxmt-*.patch` gehen der Reihe nach auf den Pin v0.80 (589adb7), die zwei geänderten
+  Dateien kompilieren mit mingw-g++ (`-fsyntax-only`), `handle()` wird nur in den Übersetzungsaufgaben gelesen. Ein
+  Graphics-Lauf auf dem Zweig braucht einen Push (nur mit OK), lokal fehlen Metal Toolchain und meson 1.10.0.
 - [ ] **Overwatch mit „Randloses Fenster“ im Spiel (vom Nutzer eingestellt, 15.11., 15:36–15:45, Testbuild `306c29f`,
   `overwatch-5/`): 3 von 3 mit Bild** (68, 82, 98 s), kein „Setting display mode“, keine Abschirmung („Displays at
   the start of Overwatch®: no shield, display 1 1512×982 at 120 Hz“), Limit 40 gehalten (40 / 39). Vorher mit
