@@ -692,7 +692,8 @@ struct GameOverlayTest {
                                              nightforgeFront: nightforge)
         }
         check(pointer(gameFront: true, second: true) == .overGame, "the game a second in front without a picture: hidden over it")
-        check(pointer(gameFront: true, picture: true, second: true) == .leave, "with a picture: never its keys")
+        check(pointer(gameFront: true, picture: true, second: true) == .park, "with a picture: never its keys, only moved out of it")
+        check(pointer(gameFront: true, picture: true) == .park, "the picture there, in front only just: moved at once, no panel")
         check(pointer(gameFront: true) == .leave, "only just in front: not yet")
         check(pointer(newFront: true, nightforge: true) == .fromNightforge, "Nightforge in front: no panel needed")
         check(pointer(newFront: true) == .leave, "Steam Helper, Claude or Finder in front: its keys stay its own (8.11.)")

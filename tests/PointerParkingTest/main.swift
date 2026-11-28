@@ -44,6 +44,11 @@ struct PointerParkingTest {
         check(!PointerParking.overGame(gameInFront: true, playing: false, curtainUp: false, curtainGoing: false), "no game of Nightforge's: nothing")
         let router = (try? String(contentsOfFile: "Sources/Nightforge/InputRouter.swift", encoding: .utf8)) ?? ""
         check(router.contains("parkPointerIfDue(padInUse: Self.padUsedLast, curtainGoing: true)"), "the curtain's going says so")
+        // The curtain still standing, the game in front with its picture (Abnahme 23.11.2026: the pointer stood on it).
+        let library = (try? String(contentsOfFile: "Sources/Nightforge/LibraryModel.swift", encoding: .utf8)) ?? ""
+        check(library.contains("case .park:\n                    input.parkPointerUnderCurtain()"), "the standing curtain parks the pointer over the game")
+        check(router.contains("func parkPointerUnderCurtain() { parkPointerIfDue(padInUse: Self.padUsedLast, curtainGoing: true) }"),
+              "parked as when it sinks: only for whoever plays with the pad, the mouse player's pointer stays")
 
         var c = PointerParking()
         var looked = false
