@@ -139,6 +139,7 @@ Anmeldeobjekt.
 
 - Die Anmeldung selbst (Passwort, Touch ID, mit FileVault immer) bleibt bei macOS.
 - Bis Nightforge sein Fenster hat, ist der Schreibtisch zu sehen. Wie lange, zeigt der Live-Test.
+- Ob macOS die Bitte um die Front in diesem Moment erfüllt, ist nicht belegt. Das Log sagt es am Ende der Wache.
 - Fenster, die nach 15 s kommen (etwa von Steams Start oder späten Anmeldeobjekten), holt die Wache nicht mehr weg.
 - macOS' eigene Fragen nach der Anmeldung gehen nicht mit dem Pad.
 
