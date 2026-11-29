@@ -32,6 +32,9 @@ Dazu zwei neue Punkte für 0.4 (deine Wahl vom 23.11.). Gebaut wird nach dem Rel
   - Ruhezustand geht vermutlich ohne Erlaubnis.
   - Neustart und Ausschalten gehen über Apple Events an das System (`loginwindow`). Ob macOS dafür eine Erlaubnis
     verlangt, klärt eine Probe. Die startet den Mac nur mit deinem OK wirklich neu.
+  - **Entwurf (29.11.):** Board `entwuerfe/powermenue/` wartet auf deine Wahl: Blatt A in der Mitte (Empfehlung), B unter
+    dem Knopf oder C große Kacheln; welche Zeilen nachfragen; Hinweis auf abgemeldete Stores L1 (Empfehlung), L2 oder L3.
+    Gebaut wird nach der Wahl. Die drei Proben oben stehen noch aus.
 
 ## Engines zuerst (deine Entscheidung vom 23.11.)
 
