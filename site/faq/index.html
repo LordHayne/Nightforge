@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="en" data-lang="en" data-title-de="Nightforge – Fragen und Grenzen" data-title-en="Nightforge – Questions and limits" data-description-de="Einrichtung, Grenzen und die Funktionen von Nightforge, dem kostenlosen Spiele-Launcher für Macs mit Apple-Chip." data-description-en="Setup, limits and features of Nightforge, the free game launcher for Apple silicon Macs.">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nightforge – Questions and limits</title>
+<meta name="description" content="Setup, limits and features of Nightforge, the free game launcher for Apple silicon Macs.">
+<meta name="theme-color" content="#000000">
+<meta name="color-scheme" content="dark">
+<link rel="canonical" href="https://lordhayne.github.io/Nightforge/faq/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://lordhayne.github.io/Nightforge/faq/">
+<meta property="og:title" content="Nightforge – Questions and limits">
+<meta property="og:description" content="Setup, limits and features of Nightforge, the free game launcher for Apple silicon Macs.">
+<meta property="og:image" content="https://lordhayne.github.io/Nightforge/img/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="../img/favicon.png">
+<link rel="apple-touch-icon" href="../img/apple-touch-icon.png">
+<link rel="stylesheet" href="../style.css">
+<script>
+  // Before anything is drawn (as on the landing page): the language (?lang=, the last choice, then the browser's order –
+  // German if it comes first, else English, like the app). Nothing fades in here, so a link to a question lands on it.
+  (function () {
+    var root = document.documentElement, lang = null;
+    try { lang = new URLSearchParams(location.search).get('lang') || localStorage.getItem('nf-lang'); } catch (e) {}
+    if (lang !== 'de' && lang !== 'en') {
+      lang = 'en';
+      var list = navigator.languages || [navigator.language || 'en'];
+      for (var i = 0; i < list.length; i++) {
+        var code = String(list[i]).toLowerCase();
+        if (code.indexOf('de') === 0) { lang = 'de'; break; }
+        if (code.indexOf('en') === 0) break;
+      }
+    }
+    root.setAttribute('data-lang', lang);
+    root.lang = lang;
+  })();
+</script>
+<script src="../main.js" defer></script>
+</head>
+<body>
+
+<!-- The N from the app icon (Theme.swift: NightforgeMark) and the line icons, drawn once. -->
+<svg class="sprite" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="metal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#E6E9EE"/>
+      <stop offset=".55" stop-color="#A4ABB5"/>
+      <stop offset="1" stop-color="#666C76"/>
+    </linearGradient>
+    <filter id="seam-glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="7"/>
+    </filter>
+    <symbol id="mark" viewBox="-12 -12 356 464">
+      <path fill="url(#metal)" d="M0 0L332 308V440L49 170L0 128ZM0 170L82 236V338L0 432ZM249 100L332 24V280L249 204Z"/>
+      <path d="M49 170L332 440" stroke="#2E7AFF" stroke-width="12" stroke-linecap="round" filter="url(#seam-glow)" opacity=".9"/>
+      <path d="M49 170L332 440" stroke="#2E7AFF" stroke-width="6" stroke-linecap="round"/>
+      <path d="M49 170L332 440" stroke="#C4DDFF" stroke-width="2" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="none"/></symbol>
+  </defs>
+</svg>
+
+<a class="skip" href="#main"><span lang="de">Zum Inhalt</span><span lang="en">Skip to content</span></a>
+
+<header class="nav">
+  <div class="nav-in">
+    <a class="brand" href="../" aria-label="Nightforge">
+      <svg class="brand-mark" aria-hidden="true"><use href="#mark"/></svg>
+      <span>Nightforge</span>
+    </a>
+    <nav class="nav-links" aria-label="Sections">
+      <a href="./" aria-current="page"><span lang="de">Fragen</span><span lang="en">Questions</span></a>
+      <a href="../geprueft/"><span lang="de">Geprüft</span><span lang="en">Tested</span></a>
+      <a href="https://github.com/LordHayne/Nightforge">GitHub</a>
+    </nav>
+    <div class="nav-end">
+      <div class="lang" role="group" aria-label="Language / Sprache">
+        <button type="button" data-set-lang="de" aria-pressed="false">DE</button>
+        <button type="button" data-set-lang="en" aria-pressed="false">EN</button>
+      </div>
+      <a class="btn btn-gold btn-sm" href="../#install"><span lang="de">Laden</span><span lang="en">Get</span></a>
+    </div>
+  </div>
+</header>
+
+<main id="main" class="faq">
+<div class="faq-wrap">
+
+<div class="faq-head">
+  <h1 class="h2"><span lang="de">Fragen und Grenzen</span><span lang="en">Questions and limits</span></h1>
+  <p class="lede"><span lang="de">Einrichtung, Grenzen und die Funktionen im Einzelnen.</span><span lang="en">Setup, limits and the features one by one.</span></p>
+</div>
+
+<nav class="toc" aria-label="Questions / Fragen">
+  <div>
+    <p><span lang="de">Einrichtung</span><span lang="en">Setup</span></p>
+    <ul>
+      <li><a href="#terminal"><span lang="de">Wie installiere ich Nightforge?</span><span lang="en">How do I install Nightforge?</span></a></li>
+      <li><a href="#setup"><span lang="de">Wie richte ich es ein?</span><span lang="en">How do I set it up?</span></a></li>
+      <li><a href="#updates"><span lang="de">Wie kommen Updates?</span><span lang="en">How do updates arrive?</span></a></li>
+    </ul>
+  </div>
+  <div>
+    <p><span lang="de">Spielen</span><span lang="en">Playing</span></p>
+    <ul>
+      <li><a href="#versions"><span lang="de">Mac- oder Windows-Version?</span><span lang="en">Mac or Windows version?</span></a></li>
+      <li><a href="#graphics"><span lang="de">Wie sehen Spiele aus, welche DirectX-Versionen gehen?</span><span lang="en">How do games look, which DirectX versions work?</span></a></li>
+      <li><a href="#controller"><span lang="de">Wie spiele ich mit Controller und Fernseher?</span><span lang="en">How do I play with a controller and a TV?</span></a></li>
+      <li><a href="#after"><span lang="de">Was passiert nach dem Spiel? Startet es ohne Internet?</span><span lang="en">What happens after a game? Does it start offline?</span></a></li>
+    </ul>
+  </div>
+  <div>
+    <p><span lang="de">Wenn etwas nicht geht</span><span lang="en">When something doesn’t work</span></p>
+    <ul>
+      <li><a href="#no-start"><span lang="de">Ein Spiel startet nicht</span><span lang="en">A game doesn’t start</span></a></li>
+      <li><a href="#hangs"><span lang="de">Ein Spiel hängt</span><span lang="en">A game hangs</span></a></li>
+      <li><a href="#anticheat"><span lang="de">Anti-Cheat und GeForce Now</span><span lang="en">Anti-cheat and GeForce Now</span></a></li>
+      <li><a href="#loading"><span lang="de">Ladebildschirm</span><span lang="en">Loading screen</span></a></li>
+      <li><a href="#vr-saves"><span lang="de">VR und Spielstände</span><span lang="en">VR and saves</span></a></li>
+      <li><a href="#tested"><span lang="de">Geprüft auf dem Mac</span><span lang="en">Tested on a Mac</span></a></li>
+    </ul>
+  </div>
+  <div>
+    <p><span lang="de">Mehr</span><span lang="en">More</span></p>
+    <ul>
+      <li><a href="#drives"><span lang="de">Externe Laufwerke</span><span lang="en">External drives</span></a></li>
+      <li><a href="#privacy"><span lang="de">Datenschutz</span><span lang="en">Privacy</span></a></li>
+      <li><a href="#remove"><span lang="de">Nightforge entfernen</span><span lang="en">Removing Nightforge</span></a></li>
+      <li><a href="#settings"><span lang="de">Einstellungen</span><span lang="en">Settings</span></a></li>
+      <li><a href="#more"><span lang="de">Was sonst noch drin ist</span><span lang="en">What else is in it</span></a></li>
+      <li><a href="#releases"><span lang="de">Die letzten Versionen</span><span lang="en">Recent versions</span></a></li>
+    </ul>
+  </div>
+</nav>
+
+<h2 class="faq-group"><span lang="de">Einrichtung</span><span lang="en">Setup</span></h2>
+
+<article class="q" id="terminal">
+  <h3><span lang="de">Wie installiere ich Nightforge?</span><span lang="en">How do I install Nightforge?</span></h3>
+  <p><span lang="de">Kostenlos, für Macs mit Apple-Chip (M1 oder neuer) und macOS&nbsp;26 (Tahoe) oder neuer. Für sie ist die Windows-Engine gebaut.</span><span lang="en">Free, for Macs with Apple silicon (M1 or newer) and macOS&nbsp;26 (Tahoe) or later, which the Windows engine is built for.</span></p>
+  <p><span lang="de">Zieh Nightforge aus dem DMG in den Programme-Ordner und öffne es. Weil Nightforge nicht bei Apple registriert ist, hält macOS es zunächst an: Wähle unter <b>Systemeinstellungen › Datenschutz &amp; Sicherheit</b> dann <b>Dennoch öffnen</b>.</span><span lang="en">Drag Nightforge from the DMG into Applications and open it. Since Nightforge isn’t registered with Apple, macOS stops it at first: go to <b>System Settings › Privacy &amp; Security</b> and choose <b>Open Anyway</b>.</span></p>
+  <div class="cta">
+    <a class="btn btn-gold btn-lg" href="https://github.com/LordHayne/Nightforge/releases/latest" data-dmg><svg class="i" aria-hidden="true"><use href="#i-download"/></svg><span lang="de">DMG laden</span><span lang="en">Download the DMG</span></a>
+  </div>
+  <p class="release-line"><span lang="de">Version <span data-release-version>0.3.6</span><span hidden> · <span data-release-size></span>&nbsp;MB</span></span><span lang="en">Version <span data-release-version>0.3.6</span><span hidden> · <span data-release-size></span>&nbsp;MB</span></span></p>
+  <p><span lang="de">Oder im <b>Terminal</b> – das installiert die neueste Version und öffnet sie:</span><span lang="en">Or in <b>Terminal</b> – this installs the newest version and opens it:</span></p>
+  <div class="term">
+    <code id="install-cmd">curl -fsSL https://raw.githubusercontent.com/LordHayne/Nightforge/main/scripts/install.sh | bash</code>
+    <button type="button" class="copy" data-copy="install-cmd">
+      <svg class="i" aria-hidden="true"><use href="#i-copy"/></svg>
+      <span class="copy-label"><span lang="de">Kopieren</span><span lang="en">Copy</span></span>
+      <span class="copy-done"><span lang="de">Kopiert</span><span lang="en">Copied</span></span>
+    </button>
+  </div>
+  <p class="fine"><span lang="de">Seit macOS&nbsp;26.4 hält das Terminal einen eingefügten Befehl manchmal mit einer Warnung an. macOS zeigt sie allen, die das Terminal selten nutzen, weil eingefügte Befehle ein beliebter Trick sind. Diese Zeile lädt nur die neueste Nightforge von GitHub, legt sie in den Programme-Ordner und öffnet sie – <a href="https://github.com/LordHayne/Nightforge/blob/main/scripts/install.sh">das Skript</a> kannst du vorher lesen. Wenn du einverstanden bist, bestätige das Einfügen. Mit der Terminal-Zeile entfällt „Dennoch öffnen“.</span><span lang="en">Since macOS&nbsp;26.4, Terminal sometimes stops a pasted command with a warning. macOS shows it to anyone who rarely uses Terminal, because pasted commands are a common trick. This line only downloads the newest Nightforge from GitHub, puts it in Applications and opens it – you can <a href="https://github.com/LordHayne/Nightforge/blob/main/scripts/install.sh">read the script</a> first. If you’re fine with that, choose <b>Paste Anyway</b>. The Terminal line skips “Open Anyway”.</span></p>
+</article>
+
+<article class="q" id="setup">
+  <h3><span lang="de">Wie richte ich es ein?</span><span lang="en">How do I set it up?</span></h3>
+  <ol class="steps">
+    <li>
+      <h4><span lang="de">Installieren</span><span lang="en">Install</span></h4>
+      <p><span lang="de">Eine Zeile im Terminal oder das DMG in den Programme-Ordner ziehen. Danach aktualisiert sich Nightforge mit einem Klick selbst.</span><span lang="en">One line in Terminal, or drag the DMG into Applications. After that, Nightforge updates itself with one click.</span></p>
+    </li>
+    <li>
+      <h4><span lang="de">Steam verbinden</span><span lang="en">Connect Steam</span></h4>
+      <p><span lang="de">Engine, Windows-Umgebung und Steam richtet Nightforge selbst ein. Du meldest dich nur in Steams eigenem Fenster an, deine Anmeldung sieht Nightforge nie. Danach startet Steam im Hintergrund, sobald Nightforge offen ist.</span><span lang="en">Nightforge sets up the engine, a Windows environment and Steam by itself. You only sign in, in Steam’s own window, so Nightforge never sees your login. After that, Steam starts in the background as soon as Nightforge is open.</span></p>
+    </li>
+    <li>
+      <h4><span lang="de">Spielen</span><span lang="en">Play</span></h4>
+      <p><span lang="de">Deine ganze Bibliothek erscheint als Cover. Ein Spiel wählst du aus, lädst es und spielst. Epic Games und GOG verbindest du in den Einstellungen, wenn du magst.</span><span lang="en">Your whole library shows up as covers. You pick a game, download it and play. Connect Epic Games and GOG in Settings too, if you like.</span></p>
+    </li>
+  </ol>
+</article>
+
+<article class="q" id="updates">
+  <h3><span lang="de">Wie kommen Updates?</span><span lang="en">How do updates arrive?</span></h3>
+  <p><span lang="de">Nightforge aktualisiert sich selbst: Gibt es eine neue Version, erscheint oben ein Update-Knopf.</span><span lang="en">Nightforge updates itself: when a new version is out, an Update button appears at the top.</span></p>
+</article>
+
+<h2 class="faq-group"><span lang="de">Spielen</span><span lang="en">Playing</span></h2>
+
+<article class="q" id="versions">
+  <h3><span lang="de">Mac- oder Windows-Version?</span><span lang="en">Mac or Windows version?</span></h3>
+  <p><span lang="de">Gibt es ein Spiel auch für den Mac, nimmt Nightforge in der Regel diese Version. GOG liefert sie direkt, für Steam richtet es einmal Steam für Mac ein. Ein kleines MAC-Schild zeigt, welche Spiele so laufen.</span><span lang="en">When a game also comes for the Mac, Nightforge usually takes that version. GOG delivers it directly; for Steam, Nightforge sets up Steam for Mac once. A small MAC tag shows which games run that way.</span></p>
+  <p><span lang="de">Auf die Windows-Version weicht es aus, wenn die Mac-Version gleich nach dem Start endet oder für heutige Macs zu alt ist. Deine Spielstände kommen mit.</span><span lang="en">It switches to the Windows version if the Mac one ends right after starting or is too old for today’s Macs. Your saves come along.</span></p>
+  <h4><span lang="de">Steam, Epic und GOG an einem Ort</span><span lang="en">Steam, Epic and GOG in one place</span></h4>
+  <p><span lang="de">Epic- und GOG-Spiele lädt und startet Nightforge selbst, ohne Epic-Launcher und GOG Galaxy. Doppelt gekaufte Spiele erscheinen nur einmal, und du wählst, worüber sie starten.</span><span lang="en">Nightforge downloads and starts Epic and GOG games itself; you don’t need the Epic launcher or GOG Galaxy. Games you own twice show up once, and you choose which store starts them.</span></p>
+  <figure class="shot">
+    <img lang="de" class="screen" src="../img/shots/library-de-800.webp" srcset="../img/shots/library-de-800.webp 800w, ../img/shots/library-de-1400.webp 1400w" sizes="(min-width: 800px) 760px, calc(100vw - 40px)" width="3024" height="1706" loading="lazy" decoding="async" alt="Die Bibliothek mit den installierten Spielen: Schilder für MAC, GOG und EPIC + GOG, Controller-Abzeichen und unter jedem Cover, wie das Spiel läuft">
+    <img lang="en" class="screen" src="../img/shots/library-en-800.webp" srcset="../img/shots/library-en-800.webp 800w, ../img/shots/library-en-1400.webp 1400w" sizes="(min-width: 800px) 760px, calc(100vw - 40px)" width="3024" height="1706" loading="lazy" decoding="async" alt="The library with filters and covers carrying MAC and EPIC tags">
+  </figure>
+</article>
+
+<article class="q" id="graphics">
+  <h3><span lang="de">Wie sehen Spiele aus, welche DirectX-Versionen gehen?</span><span lang="en">How do games look, which DirectX versions work?</span></h3>
+  <p><span lang="de">Die meisten Windows-Spiele bekommen Apples MetalFX-Hochskalierung auf volle Retina-Schärfe, dazu eine gleichmäßige Bildrate, die zu deinem Display passt. Einstellen musst du nichts, die Optionen jedes Spiels bieten aber vier Grafikwege in Klartext. „Automatisch“ ist meistens das Beste.</span><span lang="en">Most Windows games get Apple’s MetalFX upscaling to full Retina sharpness, plus an even frame rate that fits your display. There’s nothing to set, though each game’s options offer four graphics routes in plain words. “Automatic” is usually best.</span></p>
+  <h4>DirectX</h4>
+  <p><span lang="de">DirectX&nbsp;10 und 11 sind gut abgedeckt, sie gehen über DXMT direkt auf Metal. DirectX&nbsp;9 läuft über WineD3D, oft langsamer und ohne MetalFX – schneller soll es mit KosmicKrisp werden, noch ohne Termin.</span><span lang="en">DirectX&nbsp;10 and 11 are well covered; they go straight to Metal through DXMT. DirectX&nbsp;9 runs through WineD3D, often slower and without MetalFX – KosmicKrisp should make it faster, no date yet.</span></p>
+  <p><span lang="de">DirectX&nbsp;12 läuft über Apples D3DMetal. Das richtet Nightforge beim ersten DirectX-12-Spiel erst nach deiner Zustimmung ein, weil Apples Lizenz es nur zum Entwickeln, Testen und Ausprobieren von Spielen freigibt. Den Lizenztext bringt Nightforge selbst mit, D3DMetal kommt aus Apples eigenem Toolkit. Die Bildratengrenze gilt auch dort. Die Treiber-Warnung, die Unreal-Spiele darunter zeigen, kann noch erscheinen, hält den Start aber nicht mehr auf. DirectX&nbsp;12 auf dem Mac ist noch jung, manche Spiele laufen damit noch nicht.</span><span lang="en">DirectX&nbsp;12 runs through Apple’s D3DMetal. Nightforge sets it up the first time a DirectX&nbsp;12 game needs it, and only once you agree, because Apple’s licence allows it only for developing, testing and evaluating games. The licence text ships with Nightforge; D3DMetal comes from Apple’s own toolkit. The frame rate limit holds there too. The driver warning Unreal games show on it can still appear, but no longer holds up the start. On the Mac it’s still young, so some games won’t run yet.</span></p>
+  <figure class="shot shot-dialog">
+    <img lang="de" class="screen screen-dialog" src="../img/shots/options-de-700.webp" srcset="../img/shots/options-de-700.webp 700w, ../img/shots/options-de-1100.webp 1100w" sizes="(min-width: 460px) 420px, calc(100vw - 40px)" width="1037" height="1267" loading="lazy" decoding="async" alt="Die Optionen von OxyRail: vier Grafikwege in Klartext, Automatisch ist empfohlen">
+    <img lang="en" class="screen screen-dialog" src="../img/shots/options-en-700.webp" srcset="../img/shots/options-en-700.webp 700w, ../img/shots/options-en-1100.webp 1100w" sizes="(min-width: 460px) 420px, calc(100vw - 40px)" width="1037" height="1238" loading="lazy" decoding="async" alt="OxyRail’s options: four graphics routes in plain words, Automatic is recommended">
+    <figcaption><span lang="de">Die Optionen eines Spiels.</span><span lang="en">A game’s options.</span></figcaption>
+  </figure>
+</article>
+
+<article class="q" id="controller">
+  <h3><span lang="de">Wie spiele ich mit Controller und Fernseher?</span><span lang="en">How do I play with a controller and a TV?</span></h3>
+  <p><span lang="de">PlayStation- und Xbox-Controller erkennt Nightforge von selbst. Die Hinweise zeigen gleich die Tasten deines Controllers, unten links steht sein Akkustand.</span><span lang="en">Nightforge recognises PlayStation and Xbox controllers by itself. The hints switch to your controller’s own buttons, and its battery shows at the bottom left.</span></p>
+  <p><span lang="de">Spielen, Laden, Optionen und Einstellungen gehen mit dem Controller, und mit L1/R1 wechselst du zwischen Startseite und Bibliothek. Die Leiste unten zeigt jeden verbundenen Controller mit seinem Akku. Ein Abzeichen auf jedem Cover zeigt, welche Spiele sich damit spielen lassen. Zum Anmelden brauchst du je nach Store noch eine Tastatur.</span><span lang="en">Playing, downloading, options and settings work with a controller, and L1/R1 switch between Home and the library. The bar at the bottom shows every connected controller with its battery. A badge on every cover shows which games play with one. Signing in still needs a keyboard for some stores.</span></p>
+  <h4><span lang="de">Am Fernseher</span><span lang="en">On a TV</span></h4>
+  <p><span lang="de">Verbindest du einen Controller, fragt Nightforge einmal nach dem Konsolenmodus. Dann füllt es den Bildschirm, auch am Fernseher, und das Dock bleibt auch beim Spielen weg. Am Fernseher starten Spiele im Vollbild in seiner Auflösung, der Ton geht über HDMI, und nach dem Spiel landest du wieder in Nightforge, nicht auf dem Schreibtisch. Das Vollbild braucht keinen eigenen Space, beim Start und Ende rutscht nichts zur Seite, und während ein Spiel lädt, läuft ein Licht die Naht im Nightforge-Logo entlang.</span><span lang="en">When you connect a controller, Nightforge asks once about console mode. It then fills the screen, a TV too, and the Dock stays away while you play. On a TV, games start full screen at its resolution, sound goes over HDMI, and when a game ends you land back in Nightforge, not on the desktop. Full screen needs no Space of its own, so nothing slides aside at the start or the end, and while a game loads, a light runs along the seam in the Nightforge logo.</span></p>
+  <h4><span lang="de">Tippen und Zeiger</span><span lang="en">Typing and pointer</span></h4>
+  <p><span lang="de">Y öffnet in der Bibliothek eine Tastatur. Am DualSense tippst du mit beiden Daumen auf dem Touchpad.</span><span lang="en">Y opens a keyboard in the library. On a DualSense you type with both thumbs on the touchpad.</span></p>
+  <p><span lang="de">Ein Finger auf dem Touchpad des DualSense bewegt den Zeiger, Drücken klickt.</span><span lang="en">One finger on the DualSense touchpad moves the pointer, pressing clicks.</span></p>
+  <!-- The controller settings were only captured in German. -->
+  <figure class="shot shot-dialog" lang="de">
+    <img class="screen screen-dialog" src="../img/shots/controller-de-700.webp" srcset="../img/shots/controller-de-700.webp 700w, ../img/shots/controller-de-1100.webp 1100w" sizes="(min-width: 460px) 420px, calc(100vw - 40px)" width="1279" height="1154" loading="lazy" decoding="async" alt="Einstellungen › Controller: Tastensymbole, die Kombination für das Menü im Spiel und jede Taste mit dem, was sie tut">
+    <figcaption>Einstellungen › Controller: jede Taste, in Klartext.</figcaption>
+  </figure>
+</article>
+
+<article class="q" id="after">
+  <h3><span lang="de">Was passiert nach dem Spiel? Startet es ohne Internet?</span><span lang="en">What happens after a game? Does it start offline?</span></h3>
+  <p><span lang="de">Nach jedem Spiel zeigt Nightforge, wie lange du gespielt hast, und fragt kurz, wie es lief. Die Antwort steht danach auf der Seite des Spiels, neben dem, womit Nightforge es startet. Deine Antwort bleibt auf diesem Mac.</span><span lang="en">After every game Nightforge shows how long you played and asks how it ran. Your answer then shows on the game’s page, next to what Nightforge starts it with. Your answer stays on this Mac.</span></p>
+  <p><span lang="de">Beschreibung, Screenshots und Spielmodi stehen direkt auf der Seite des Spiels. Daneben stehen Store, Version und Grafikweg und woher die Einstellungen kommen, etwa „Von Nightforge getestet auf M5“. Die Seite sagt dir auch, ob ein Spiel ohne Internet startet.</span><span lang="en">Description, screenshots and game modes are right on the game’s page. Beside them you see the store, version and graphics route, and where the settings come from, like “Tested by Nightforge on M5”. The page also tells you whether a game starts without internet.</span></p>
+  <figure class="shot">
+    <img lang="de" class="screen" src="../img/shots/detail-de-800.webp" srcset="../img/shots/detail-de-800.webp 800w, ../img/shots/detail-de-1400.webp 1400w" sizes="(min-width: 800px) 760px, calc(100vw - 40px)" width="3024" height="1706" loading="lazy" decoding="async" alt="Die Seite von OxyRail mit dem Satz „Du hast gesagt, es läuft gut.“ und der Karte „Dieses Spiel“">
+    <img lang="en" class="screen" src="../img/shots/detail-en-800.webp" srcset="../img/shots/detail-en-800.webp 800w, ../img/shots/detail-en-1400.webp 1400w" sizes="(min-width: 800px) 760px, calc(100vw - 40px)" width="3024" height="1706" loading="lazy" decoding="async" alt="OxyRail’s page with “You said it runs well” and the “This game” card">
+  </figure>
+  <!-- Only captured in German. -->
+  <figure class="shot" lang="de">
+    <img class="screen" src="../img/shots/gameinfo-de-800.webp" srcset="../img/shots/gameinfo-de-800.webp 800w, ../img/shots/gameinfo-de-1400.webp 1400w" sizes="(min-width: 800px) 760px, calc(100vw - 40px)" width="3024" height="1706" loading="lazy" decoding="async" alt="Weiter unten auf der Seite von Mafia II: Infos zum Spiel mit Bildern, Beschreibung, „Auf einen Blick“ und Spielweise">
+  </figure>
+</article>
+
+<h2 class="faq-group"><span lang="de">Wenn etwas nicht geht</span><span lang="en">When something doesn’t work</span></h2>
+
+<article class="q" id="no-start">
+  <h3><span lang="de">Ein Spiel startet nicht</span><span lang="en">A game doesn’t start</span></h3>
+  <p><span lang="de">Endet ein Spiel gleich nach dem Start, sucht Nightforge den Grund, behebt ihn und startet es noch einmal.</span><span lang="en">When a game ends right after starting, Nightforge looks for the reason, fixes it and starts it once more.</span></p>
+  <p><span lang="de">Startet ein Spiel nicht auf dem üblichen Weg, probiert Nightforge einen anderen. Stürzt es mit der neuesten Engine ab, startet es mit der vorigen.</span><span lang="en">If a game doesn’t start the usual way, Nightforge tries another. If the newest engine crashes it, it starts with the one before.</span></p>
+  <p><span lang="de">Jede Nacht entsteht eine Spiele-Datenbank aus den Community-Fixes hinter Proton und unseren auf Macs getesteten Profilen. Beim Start greift die passende, ohne Meldung.</span><span lang="en">Every night a game database is rebuilt from the community fixes behind Proton plus our own Mac-tested profiles. At launch the right one applies, without a message.</span></p>
+</article>
+
+<article class="q" id="hangs">
+  <h3><span lang="de">Ein Spiel hängt</span><span lang="en">A game hangs</span></h3>
+  <p><span lang="de">Hältst du beide Sticks (L3&nbsp;+&nbsp;R3) zwei Sekunden gedrückt, öffnet Nightforge mitten im Spiel sein eigenes Menü. Darüber beendest du auch ein eingefrorenes Spiel mit dem Controller, ohne aufzustehen, und bist danach gleich wieder in deiner Bibliothek.</span><span lang="en">Hold both sticks (L3&nbsp;+&nbsp;R3) for two seconds and Nightforge opens its own menu in the middle of a game. From there you can quit even a frozen game with the controller, without getting up, and you’re straight back in your library.</span></p>
+  <ul class="menu-list">
+    <li><svg class="i" aria-hidden="true"><use href="#i-play"/></svg><span lang="de">Weiterspielen</span><span lang="en">Keep playing</span></li>
+    <li><svg class="i" aria-hidden="true"><use href="#i-x"/></svg><span lang="de">Spiel beenden, auch wenn es hängt</span><span lang="en">Quit the game, even when it hangs</span></li>
+    <li><svg class="i i-mark" aria-hidden="true"><use href="#mark"/></svg><span lang="de">Zu Nightforge</span><span lang="en">Back to Nightforge</span></li>
+  </ul>
+  <p><span lang="de">„Nightforge neu starten“ beendet Steam, Wine und alles im Hintergrund und startet Nightforge frisch.</span><span lang="en">“Restart Nightforge” ends Steam, Wine and everything in the background, and starts Nightforge fresh.</span></p>
+</article>
+
+<article class="q" id="anticheat">
+  <h3><span lang="de">Anti-Cheat und GeForce Now</span><span lang="en">Anti-cheat and GeForce Now</span></h3>
+  <p><span lang="de">Die Windows-Versionen von Online-Spielen mit Easy Anti-Cheat oder BattlEye laufen auf dem Mac nicht – manche haben aber eine Mac-Version mit Anti-Cheat. Nightforge sagt dir das vor dem Download und bietet GeForce Now an, wenn es das Spiel dort gibt – mit deinem Spiel von Steam oder, soweit GeForce Now es unterstützt, von Epic. Gibt es einen Start ohne Anti-Cheat, nimmt Nightforge den.</span><span lang="en">The Windows versions of online games with Easy Anti-Cheat or BattlEye can’t run on a Mac – though some have a Mac version with anti-cheat. Nightforge tells you before you download and offers GeForce Now when the game is there – with your copy from Steam or, where GeForce Now supports it, from Epic. When there’s a way to start without anti-cheat, Nightforge takes it.</span></p>
+</article>
+
+<article class="q" id="loading">
+  <h3><span lang="de">Ladebildschirm</span><span lang="en">Loading screen</span></h3>
+  <p><span lang="de">Rund um den Ladebildschirm gibt es noch kleine Anzeigefehler, etwa einen Mauszeiger, der kurz aufblitzt, oder ein Fenster, das kurz davor auftaucht. Am Spielen ändern sie nichts, sie kommen in den nächsten Versionen dran.</span><span lang="en">There are still small display glitches around the loading screen, like a pointer that flashes up briefly or a window that shows up just before it. They don’t get in the way of playing and are next in line for the coming versions.</span></p>
+</article>
+
+<article class="q" id="vr-saves">
+  <h3><span lang="de">VR und Spielstände</span><span lang="en">VR and saves</span></h3>
+  <p><span lang="de">Reine VR-Spiele sind markiert, sie laufen auf keinem Mac. Spielstände in der Steam Cloud synchronisieren wie gewohnt.</span><span lang="en">VR-only games are marked; they can’t run on a Mac. Saves in the Steam Cloud sync as usual.</span></p>
+</article>
+
+<article class="q" id="tested">
+  <h3><span lang="de">Geprüft auf dem Mac</span><span lang="en">Tested on a Mac</span></h3>
+  <p><span lang="de">Zehn Spiele wurden live auf einem Mac mit M5 gespielt, jedes mit Laden, Weg und Ergebnis. <a href="../geprueft/">Zur Liste</a></span><span lang="en">Ten games have been played live on a Mac with M5, each with its store, way and result. <a href="../geprueft/">See the list</a></span></p>
+</article>
+
+<h2 class="faq-group"><span lang="de">Mehr</span><span lang="en">More</span></h2>
+
+<article class="q" id="drives">
+  <h3><span lang="de">Externe Laufwerke</span><span lang="en">External drives</span></h3>
+  <p><span lang="de">Spiele direkt auf eine externe SSD installieren oder später dorthin verschieben.</span><span lang="en">Install games straight onto an external SSD, or move them there later.</span></p>
+</article>
+
+<article class="q" id="privacy">
+  <h3><span lang="de">Datenschutz</span><span lang="en">Privacy</span></h3>
+  <p><span lang="de">Nightforge braucht kein eigenes Konto und sendet keine Telemetrie. Im Hintergrund läuft kein Dienst von Nightforge. „Problem melden“ öffnet ein GitHub-Issue, ausgefüllt mit dem Spiel und seinen Einstellungen; öffentlich wird es erst, wenn du es abschickst, Fehlerzeilen bleiben bis dahin in deiner Zwischenablage.</span><span lang="en">Nightforge needs no account of its own and sends no telemetry. No Nightforge service runs in the background. “Report problem” opens a GitHub issue filled in with the game and its settings; it’s public only once you submit it, and error lines stay on your clipboard until then.</span></p>
+</article>
+
+<article class="q" id="remove">
+  <h3><span lang="de">Nightforge entfernen</span><span lang="en">Removing Nightforge</span></h3>
+  <p><span lang="de">Ein Knopf entfernt Nightforge ganz. Spielstände, die nur auf diesem Mac liegen, kopiert er vorher nach „Dokumente“.</span><span lang="en">One button removes Nightforge completely, and copies saves that are only on this Mac to Documents first.</span></p>
+</article>
+
+<article class="q" id="settings">
+  <h3><span lang="de">Einstellungen</span><span lang="en">Settings</span></h3>
+  <p><span lang="de">In den Einstellungen sagt jeder Schalter, was er tut.</span><span lang="en">In Settings, every switch says what it does.</span></p>
+  <div class="shot-pair">
+    <figure class="shot shot-dialog">
+      <img lang="de" class="screen screen-dialog" src="../img/shots/settings-de-700.webp" srcset="../img/shots/settings-de-700.webp 700w, ../img/shots/settings-de-1100.webp 1100w" sizes="(min-width: 800px) 370px, calc(100vw - 40px)" width="1278" height="1345" loading="lazy" decoding="async" alt="Die allgemeinen Einstellungen mit Schön &amp; flüssig, Spielmodus und weiteren Schaltern, jeder mit einem erklärenden Satz">
+      <img lang="en" class="screen screen-dialog" src="../img/shots/settings-en-700.webp" srcset="../img/shots/settings-en-700.webp 700w, ../img/shots/settings-en-1100.webp 1100w" sizes="(min-width: 800px) 370px, calc(100vw - 40px)" width="1278" height="1321" loading="lazy" decoding="async" alt="General settings with Sharp &amp; smooth, Game Mode and more, each with a sentence explaining it">
+      <figcaption><span lang="de">Allgemein: an, was das beste Ergebnis bringt.</span><span lang="en">General: on, where it gives the best result.</span></figcaption>
+    </figure>
+    <figure class="shot shot-dialog">
+      <img lang="de" class="screen screen-dialog" src="../img/shots/storage-de-700.webp" srcset="../img/shots/storage-de-700.webp 700w, ../img/shots/storage-de-1100.webp 1100w" sizes="(min-width: 800px) 370px, calc(100vw - 40px)" width="1279" height="1184" loading="lazy" decoding="async" alt="Die Speicher-Einstellungen mit einem Balken für Spiele, Nightforge und Anderes und der Liste der installierten Spiele">
+      <img lang="en" class="screen screen-dialog" src="../img/shots/storage-en-700.webp" srcset="../img/shots/storage-en-700.webp 700w, ../img/shots/storage-en-1100.webp 1100w" sizes="(min-width: 800px) 370px, calc(100vw - 40px)" width="1279" height="1184" loading="lazy" decoding="async" alt="Storage settings with a bar for games, Nightforge and other data, and the list of installed games">
+      <figcaption><span lang="de">Speicher: verschieben, etwa auf ein externes Laufwerk, oder deinstallieren.</span><span lang="en">Storage: move games, for instance to an external drive, or uninstall them.</span></figcaption>
+    </figure>
+  </div>
+</article>
+
+<article class="q" id="more">
+  <h3><span lang="de">Was sonst noch drin ist</span><span lang="en">What else is in it</span></h3>
+  <h4><span lang="de">macOS-Spielmodus</span><span lang="en">macOS Game Mode</span></h4>
+  <p><span lang="de">Vorrang bei CPU und Grafik, halbe Bluetooth-Latenz für Controller und Kopfhörer.</span><span lang="en">Priority on CPU and graphics, half the Bluetooth latency for controllers and headphones.</span></p>
+  <h4><span lang="de">Dock und Mitteilungen</span><span lang="en">Dock and notifications</span></h4>
+  <p><span lang="de">Die letzten fünf Spiele per Rechtsklick im Dock. Eine Mitteilung, wenn ein Download fertig ist.</span><span lang="en">Your last five games from the Dock. A notification when a download is done.</span></p>
+  <h4><span lang="de">Suche in Steam und GOG</span><span lang="en">Search Steam and GOG</span></h4>
+  <p><span lang="de">Findet auch Spiele in den Stores von Steam und GOG, in einer Liste. Ein Spiel, das beide verkaufen, ist eine Karte. Kostenlose Steam-Spiele fügst du gleich hinzu, Steam fragt einmal im eigenen Fenster.</span><span lang="en">Also finds games in the Steam and GOG stores, in one list. A game both sell is one card. Free Steam games you add right away; Steam asks once in its own window.</span></p>
+  <h4><span lang="de">Monitor und Fernseher</span><span lang="en">Monitor or TV</span></h4>
+  <p><span lang="de">Monitor oder Fernseher anstecken: Nightforge und deine Spiele wechseln automatisch dorthin.</span><span lang="en">Plug in a monitor or TV: Nightforge and your games move over to it automatically.</span></p>
+  <h4><span lang="de">Netzteil und Downloads</span><span lang="en">Charger and downloads</span></h4>
+  <p><span lang="de">Downloads halten den Mac wach. Ein zu schwaches Netzteil siehst du, bevor der Akku leer ist.</span><span lang="en">Downloads keep your Mac awake. A charger too weak for games shows before the battery runs low.</span></p>
+  <h4>Overwatch</h4>
+  <p><span lang="de">Overwatch läuft über Steam, auf DXMT. Beim ersten Start richtet Nightforge einmal Apples D3DMetal ein.</span><span lang="en">Overwatch runs through Steam, on DXMT. On its first start Nightforge sets up Apple’s D3DMetal, once.</span></p>
+  <h4><span lang="de">Ein Menü für deine Launcher</span><span lang="en">One menu for your launchers</span></h4>
+  <p><span lang="de">Vier Karten zeigen, wo du bei Steam, Epic, GOG und Battle.net angemeldet bist. Battle.net-Spiele für den Mac startest du aus Nightforge, die aus dem Windows-Client noch in Battle.net.</span><span lang="en">Four cards show where you’re signed in at Steam, Epic, GOG and Battle.net. Battle.net games for Mac start from Nightforge; those from the Windows client still start in Battle.net.</span></p>
+  <h4><span lang="de">Schrift und Bewegung</span><span lang="en">Text size and motion</span></h4>
+  <p><span lang="de">Ein Schalter macht alle Texte in Nightforge eine Stufe größer, ein zweiter tauscht Zoomen und Gleiten gegen ruhiges Überblenden.</span><span lang="en">One switch makes all of Nightforge’s text a step larger; another turns zooming and sliding into plain cross-fades.</span></p>
+</article>
+
+<article class="q" id="releases">
+  <h3><span lang="de">Die letzten Versionen</span><span lang="en">Recent versions</span></h3>
+  <p><span lang="de">Der neueste Eintrag steht unten. Was vor 0.3.0 dazukam, steht in der <a href="https://github.com/LordHayne/Nightforge/blob/main/docs/GESCHICHTE.md">Geschichte</a>.</span><span lang="en">The newest entry is at the bottom. What came before 0.3.0 is in the <a href="https://github.com/LordHayne/Nightforge/blob/main/docs/GESCHICHTE.md">history</a>.</span></p>
+  <ol class="timeline">
+    <li><time datetime="2026-11-02"><span lang="de">2.&nbsp;Nov.</span><span lang="en">Nov&nbsp;2</span></time><div><h4><span lang="de">0.3.0: Fernseher und Sofa</span><span lang="en">0.3.0: TV and couch</span></h4><p><span lang="de">TV- und Sofa-Modus, mehr Infos zu jedem Spiel, genauere Anti-Cheat-Hinweise, D3DMetal&nbsp;3.0 aus Apples Toolkit und kostenlose Steam-Spiele direkt aus der Suche.</span><span lang="en">TV and couch mode, more about every game, more precise anti-cheat notes, D3DMetal&nbsp;3.0 from Apple’s toolkit and free Steam games straight from search.</span></p></div></li>
+    <li><time datetime="2026-11-06"><span lang="de">6.&nbsp;Nov.</span><span lang="en">Nov&nbsp;6</span></time><div><h4><span lang="de">0.3.1: Signierte Updates</span><span lang="en">0.3.1: Signed updates</span></h4><p><span lang="de">Signierte Updates und eine feste Signatur, Beenden geht immer, Unity-Spiele mit Startfenster starten ohne Klick, und „Komplett entfernen“ sichert vorher deine Spielstände.</span><span lang="en">Signed updates and a fixed signature, quitting always works, Unity games with a start window start without a click, and “Remove completely” backs up your saves first.</span></p></div></li>
+    <li><time datetime="2026-11-08"><span lang="de">8.&nbsp;Nov.</span><span lang="en">Nov&nbsp;8</span></time><div><h4><span lang="de">0.3.2: Overwatch und ein Menü für deine Launcher</span><span lang="en">0.3.2: Overwatch and one menu for your launchers</span></h4><p><span lang="de">Overwatch läuft über Steam, vier Launcher-Karten, eine Suche über Steam und GOG, jeder Controller mit seinem Akku und „Nightforge neu starten“, wenn etwas hängt.</span><span lang="en">Overwatch runs through Steam, four launcher cards, one search across Steam and GOG, every controller with its battery, and “Restart Nightforge” for when something hangs.</span></p></div></li>
+    <li><time datetime="2026-11-21"><span lang="de">21.&nbsp;Nov.</span><span lang="en">Nov&nbsp;21</span></time><div><h4><span lang="de">0.3.3: Der Start repariert sich selbst</span><span lang="en">0.3.3: The start repairs itself</span></h4><p><span lang="de">Fehlstarts behebt Nightforge selbst, und der Ladescreen sagt nur, was gerade passiert. Dazu erkennt es ein Laufwerk mit Spielen wieder, und der Controller bekommt eine Tastatur und einen Mauszeiger.</span><span lang="en">Nightforge fixes failed starts itself, and the loading screen only says what’s happening. It also recognises a drive with games, and the controller gets a keyboard and a pointer.</span></p></div></li>
+    <li><time datetime="2026-11-22"><span lang="de">22.&nbsp;Nov.</span><span lang="en">Nov&nbsp;22</span></time><div><h4><span lang="de">0.3.4: Für neu eingerichtete Macs</span><span lang="en">0.3.4: For newly set up Macs</span></h4><p><span lang="de">Nightforge fragt nach Rosetta, wo es fehlt, Unity-Spiele für den Mac starten beim ersten Mal im Vollbild, und es wartet auf Steam, statt den Abbruch anzubieten.</span><span lang="en">Nightforge asks for Rosetta where it’s missing, Unity games for Mac start in full screen the first time, and it waits for Steam instead of offering to cancel.</span></p></div></li>
+    <li><time datetime="2026-11-23"><span lang="de">23.&nbsp;Nov.</span><span lang="en">Nov&nbsp;23</span></time><div><h4><span lang="de">0.3.5: Konsolenmodus</span><span lang="en">0.3.5: Console mode</span></h4><p><span lang="de">Verbindest du einen Controller, fragt Nightforge einmal nach dem Konsolenmodus. Dann füllt es den Bildschirm, und das Dock bleibt beim Spielen weg. Während ein Spiel lädt, läuft ein Licht die Naht im Nightforge-Logo entlang. Steam startet gleich beim Öffnen von Nightforge im Hintergrund, so wartest du beim ersten Spiel weniger. Dazu kommt die 60-FPS-Grenze auch bei D3DMetal.</span><span lang="en">When you connect a controller, Nightforge asks once about console mode. It then fills the screen, and the Dock stays away while you play. While a game loads, a light runs along the seam in the Nightforge logo. Steam starts in the background as soon as Nightforge opens, so the first game keeps you waiting less. And the 60&nbsp;FPS limit now works on D3DMetal too.</span></p></div></li>
+    <li class="now"><time datetime="2026-11-29"><span lang="de">29.&nbsp;Nov.</span><span lang="en">Nov&nbsp;29</span></time><div><h4><span lang="de">0.3.6: Weniger Warten auf Steam</span><span lang="en">0.3.6: Less waiting for Steam</span></h4><p><span lang="de">Öffnest du Nightforge nach einem Update oder gleich nach dem Beenden wieder, startet Steam für Windows jetzt früher. Bei WARDOGS und EA SPORTS FC 27 sagt Nightforge vor dem Download, dass ihr Anti-Cheat auf dem Mac nicht läuft.</span><span lang="en">When you reopen Nightforge after an update or right after quitting it, Steam for Windows now starts sooner. For WARDOGS and EA SPORTS FC 27, Nightforge says before the download that their anti-cheat doesn’t run on a Mac.</span></p></div></li>
+  </ol>
+  <p><a href="https://github.com/LordHayne/Nightforge/releases"><span lang="de">Alle Versionen auf GitHub ›</span><span lang="en">All releases on GitHub ›</span></a></p>
+</article>
+
+</div>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot-top">
+      <a class="brand" href="../" aria-label="Nightforge"><svg class="brand-mark" aria-hidden="true"><use href="#mark"/></svg><span>Nightforge</span></a>
+      <p class="foot-links">
+        <a href="https://github.com/LordHayne/Nightforge"><span lang="de">Quellcode auf GitHub</span><span lang="en">Source on GitHub</span></a>
+        <a href="https://github.com/LordHayne/Nightforge/releases"><span lang="de">Alle Versionen</span><span lang="en">All releases</span></a>
+        <a href="https://github.com/LordHayne/Nightforge/blob/main/LICENSE"><span lang="de">Lizenz (GPL-3.0)</span><span lang="en">Licence (GPL-3.0)</span></a>
+      </p>
+    </div>
+    <p class="fine"><span lang="de">Wer etwas zurückgeben möchte: <a href="https://www.codeweavers.com/crossover">Kauf CrossOver</a>. CodeWeavers trägt einen großen Teil der Wine-Entwicklung, und Nightforges Engine baut auf den Wine-Änderungen auf, die CodeWeavers mit CrossOver veröffentlicht.</span><span lang="en">If you’d like to give something back: <a href="https://www.codeweavers.com/crossover">buy CrossOver</a>. CodeWeavers pays for a large part of Wine’s development, and Nightforge’s engine is built from the Wine changes they publish with CrossOver.</span></p>
+    <p class="fine"><span lang="de">Nightforge baut auf Wine, DXMT, Apples D3DMetal und weiteren freien Projekten auf. <a href="https://github.com/LordHayne/Nightforge#credits">Alle Danksagungen</a></span><span lang="en">Nightforge is built on Wine, DXMT, Apple’s D3DMetal and other free projects. <a href="https://github.com/LordHayne/Nightforge#credits">All credits</a></span></p>
+    <p class="fine"><span lang="de">Nightforge ist nicht mit Valve, Epic Games, GOG, NVIDIA, CodeWeavers oder Apple verbunden. Steam ist eine Marke der Valve Corporation, Epic Games eine Marke von Epic Games, Inc., GOG eine Marke von GOG sp. z o.o., GeForce NOW eine Marke von NVIDIA, CrossOver eine Marke von CodeWeavers, Inc.; Mac und macOS sind Marken von Apple Inc. Die Screenshots zeigen die eigene Bibliothek des Entwicklers, die Cover der Spiele sind darin ausgeblendet; Spiele-Artwork gehört den Verlagen.</span><span lang="en">Nightforge is not affiliated with Valve, Epic Games, GOG, NVIDIA, CodeWeavers or Apple. Steam is a trademark of Valve Corporation, Epic Games a trademark of Epic Games, Inc., GOG a trademark of GOG sp. z o.o., GeForce NOW a trademark of NVIDIA, CrossOver a trademark of CodeWeavers, Inc.; Mac and macOS are trademarks of Apple Inc. Screenshots show the maintainer’s own library with the game covers left out; game artwork belongs to its publishers.</span></p>
+  </div>
+</footer>
+
+</body>
+</html>

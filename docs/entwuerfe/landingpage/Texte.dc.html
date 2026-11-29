@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Vorher / Nachher</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.board{box-sizing:border-box;padding:40px;background:#0f141c;color:#f3f1ec;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text',system-ui,sans-serif;display:flex;flex-direction:column;gap:28px}
+.board *{box-sizing:border-box}
+h1{margin:0;font-size:30px;font-weight:800;font-stretch:expanded}
+.lead{margin:0;font-size:15px;line-height:22px;color:#9aa3af;max-width:900px}
+.label{font-size:11px;font-weight:700;letter-spacing:.8px;color:#9aa3af;text-transform:uppercase;margin:0 0 10px}
+.cols{display:flex;gap:32px;align-items:flex-start}
+.side{width:390px;flex:none;display:flex;flex-direction:column;gap:14px}
+.plus,.minus{margin:0;font-size:14px;line-height:21px}
+.minus{color:#9aa3af}
+.count{display:flex;gap:12px}
+.count div{flex:1;border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:12px 14px;font-size:12px;color:#9aa3af}
+.count b{display:block;font-size:30px;color:#f3f1ec;font-weight:800}
+
+/* The page itself: colours, type and shapes as in site/style.css */
+.page{background:#000;color:#f5f5f7;letter-spacing:-.022em;overflow:hidden;border-radius:12px;box-shadow:0 0 0 1px rgba(255,255,255,.12),0 24px 50px rgba(0,0,0,.5);-webkit-font-smoothing:antialiased}
+.page h2,.page h3,.page h4,.page p{margin:0}
+.page u{text-decoration:none;color:#5aa1ff}
+.page b{font-weight:600;color:#f5f5f7}
+.page.d{width:1100px;flex:none}
+.page.phone{width:390px}
+.mk{width:17px;height:22px;display:block;flex:none}
+.ic{width:30px;height:30px;fill:none;stroke:#E8C68A;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;display:block;flex:none}
+.nav{height:52px;display:flex;align-items:center;gap:36px;padding:0 32px;border-bottom:1px solid rgba(255,255,255,.08)}
+.phone .nav{padding:0 20px}
+.brand{display:inline-flex;align-items:center;gap:9px;font-size:16px;font-weight:800;font-stretch:125%;letter-spacing:0}
+.nl{display:flex;gap:28px;font-size:13px;color:#a1a1a6}
+.ne{margin-left:auto;display:flex;gap:12px;align-items:center}
+.lang{display:inline-flex;padding:2px;border-radius:999px;background:rgba(255,255,255,.08);font-size:11px}
+.lang b{min-width:34px;height:24px;line-height:24px;text-align:center;border-radius:999px;color:#a1a1a6;letter-spacing:.04em}
+.lang b.on{background:#f5f5f7;color:#000}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;border-radius:980px;color:#111;background:#FFB347 linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,0) 55%);box-shadow:0 10px 30px -8px rgba(255,179,71,.55),inset 0 1px 0 rgba(255,255,255,.5);font-weight:600;white-space:nowrap}
+.btn.sm{height:28px;padding:0 13px;font-size:12.5px}
+.btn.lg{height:52px;padding:0 28px;font-size:17px}
+.btn .ic{width:19px;height:19px;stroke:#111;stroke-width:2.1}
+.wm{display:inline-flex;align-items:center;gap:10px;font-size:20px;font-weight:800;font-stretch:125%;letter-spacing:.01em}
+.wm .mk{width:22px;height:29px}
+.page h2{font-weight:700;letter-spacing:-.025em;line-height:1.1;text-wrap:balance;background:linear-gradient(180deg,#fff 30%,#9ba1aa);-webkit-background-clip:text;background-clip:text;color:transparent;padding-bottom:.08em}
+.req{font-size:13px;line-height:1.55;color:#86868b}
+.cap{font-size:14px;color:#6e6e73;text-align:center}
+.ph{position:absolute;right:12px;top:12px;padding:4px 10px;border-radius:999px;border:1px dashed #E8C68A;color:#E8C68A;background:rgba(0,0,0,.7);font-size:11px;letter-spacing:.02em}
+img{display:block;width:100%;height:auto}
+h4{font-size:17px;font-weight:600;margin-bottom:6px!important}
+.links{display:flex;flex-wrap:wrap;gap:6px 24px;font-size:15px}
+
+/* A: the large picture, tiles under it */
+.a .ha{padding:72px 40px 0;display:flex;flex-direction:column;align-items:center;gap:28px;text-align:center;background:radial-gradient(60% 100% at 50% 0%,rgba(46,122,255,.18),transparent 70%)}
+.a .ha h2{font-size:54px;max-width:880px}
+.a .ha .req{margin-top:-12px}
+.wide{padding:52px 40px 0;background:radial-gradient(50% 50% at 50% 70%,rgba(255,160,60,.16),transparent 75%)}
+.tvw{max-width:980px;margin:0 auto}
+.tv{position:relative;padding:10px;background:#050506;border-radius:16px;box-shadow:0 0 0 1.5px #2a2b2f,0 30px 70px rgba(0,0,0,.8)}
+.tv img{border-radius:8px}
+.foot-tv{position:relative;width:7%;height:22px;margin:0 auto;background:linear-gradient(180deg,#17181b,#3a3d43)}
+.foot-tv:after{content:"";position:absolute;left:-130%;right:-130%;bottom:-6px;height:6px;border-radius:6px;background:linear-gradient(180deg,#5a5e66,#1b1c20)}
+.wide .cap{margin-top:22px}
+.grid4{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:88px 40px 0}
+.tile{padding:34px 32px 36px;border-radius:28px;background:linear-gradient(180deg,#121519,#0a0c0f);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.tile.t0{background:radial-gradient(70% 100% at 100% 0%,rgba(46,122,255,.22),transparent 60%),linear-gradient(180deg,#121519,#0a0c0f)}
+.tile .ic{margin-bottom:22px}
+.tile h3{font-size:25px;font-weight:600;letter-spacing:0;margin-bottom:10px;line-height:1.2}
+.tile p{font-size:16px;line-height:1.5;color:#a1a1a6}
+.inst{padding:96px 40px 80px;display:flex;flex-direction:column;align-items:center;gap:18px;text-align:center;background:radial-gradient(40% 40% at 50% 20%,rgba(255,179,71,.14),transparent 70%)}
+.appi{width:96px;height:96px;background:url(../../../site/img/icon.png) center/contain no-repeat;margin-bottom:8px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:40px;text-align:left;margin-top:34px;max-width:860px}
+.two>div,.lim{border-top:1px solid rgba(255,255,255,.16);padding-top:20px}
+.two p,.lim p{font-size:15px;line-height:1.5;color:#a1a1a6}
+.lim{max-width:860px;width:100%;text-align:left;margin-top:14px}
+.inst .links{margin-top:16px;justify-content:center}
+
+/* B: picture beside the sentence, tiles as one strip */
+.hb{display:grid;grid-template-columns:400px minmax(0,1fr);gap:36px;align-items:center;padding:60px 40px 48px;background:radial-gradient(60% 90% at 80% 0%,rgba(46,122,255,.18),transparent 70%)}
+.hl{display:flex;flex-direction:column;align-items:flex-start;gap:24px}
+.b .hl h2{font-size:41px}
+.flat{position:relative}
+.flat img{border-radius:10px;box-shadow:0 40px 90px -20px rgba(0,0,0,.9),0 0 0 1px rgba(255,255,255,.1)}
+.hr{background:radial-gradient(closest-side,rgba(255,160,60,.18),transparent)}
+.hr .cap{margin-top:14px}
+.strip{margin:0 40px;display:grid;grid-template-columns:repeat(4,1fr);border-radius:24px;background:linear-gradient(180deg,#121519,#0a0c0f);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.st{padding:26px 22px 28px}
+.st+.st{border-left:1px solid rgba(255,255,255,.08)}
+.st .ic{width:26px;height:26px;margin-bottom:14px}
+.st h3{font-size:16px;font-weight:600;letter-spacing:0;line-height:1.3;margin-bottom:8px}
+.st p{font-size:14px;line-height:1.5;color:#a1a1a6}
+.notes3{display:grid;grid-template-columns:repeat(3,1fr);gap:36px;padding:48px 40px 56px}
+.notes3>div{border-top:1px solid rgba(255,255,255,.16);padding-top:18px}
+.notes3 p{font-size:14px;line-height:1.5;color:#a1a1a6}
+.notes3 .links{margin-top:10px;font-size:14px}
+
+.pf{padding:28px 40px 40px;background:#0b0b0c;border-top:1px solid rgba(255,255,255,.08)}
+.pft{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-bottom:16px;border-bottom:1px solid rgba(255,255,255,.08)}
+.fl{display:flex;gap:6px 22px;flex-wrap:wrap;font-size:12.5px;color:#a1a1a6}
+.pf p{margin-top:16px;font-size:12px;line-height:1.55;color:#6e6e73}
+.pf u{color:#a1a1a6}
+
+/* phone width */
+.phone .ha{padding:44px 20px 0}
+.phone.a .ha h2{font-size:34px}
+.phone .wide{padding:36px 14px 0}
+.phone .tv{padding:5px;border-radius:9px}.phone .tv img{border-radius:5px}
+.phone .ph{right:8px;top:8px;font-size:9px;padding:2px 7px}
+.phone .grid4{grid-template-columns:1fr;padding:56px 20px 0}
+.phone .tile{padding:26px 24px 28px}
+.phone .inst{padding:64px 20px 56px}
+.phone .two{grid-template-columns:1fr;gap:22px}
+.phone .hb{grid-template-columns:1fr;padding:40px 20px 32px;gap:32px}
+.phone .hl{align-items:center;text-align:center}
+.phone.b .hl h2{font-size:32px}
+.phone .strip{margin:0 20px;grid-template-columns:1fr}
+.phone .st{display:grid;grid-template-columns:26px 1fr;column-gap:16px;padding:20px}
+.phone .st .ic{grid-row:span 2;margin:0}
+.phone .st+.st{border-left:0;border-top:1px solid rgba(255,255,255,.08)}
+.phone .notes3{grid-template-columns:1fr;gap:22px;padding:36px 20px 40px}
+.phone .pf{padding:24px 20px 32px}
+
+/* tables */
+table{border-collapse:collapse;width:100%;table-layout:fixed}
+th{text-align:left;font-size:11px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:#9aa3af;padding:0 16px 10px 0;border-bottom:1px solid rgba(255,255,255,.22)}
+td{vertical-align:top;font-size:14px;line-height:21px;padding:14px 16px 14px 0;border-bottom:1px solid rgba(255,255,255,.1)}
+td.k{font-weight:700}
+td .s{display:block;color:#9aa3af;font-size:12px;line-height:18px;font-weight:400}
+td p{margin:0 0 8px}
+td p:last-child{margin:0}
+.old{color:#9aa3af}
+.sec{margin:12px 0 0;font-size:20px;font-weight:800;font-stretch:expanded}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+</style>
+</helmet>
+<div class="board" style="width:1700px">
+<div><p class="label">Texte</p><h1>Vorher und Nachher</h1><p class="lead" style="margin-top:10px">Der Hero-Satz und jede Kachel gegen den heutigen Text von site/index.html. Die beiden Sätze und Kacheltexte lassen sich zwischen A und B tauschen. Der Zweitakt „Einschalten. Und genießen.“ fällt in beiden Varianten weg.</p></div><h2 class="sec">Deutsch</h2><table><colgroup><col style="width:210px"><col><col><col style="width:400px"></colgroup><tr><th>Stelle</th><th>Vorher (heute online)</th><th>Nachher A</th><th>Nachher B</th></tr><tr><td class="k">Hero-Satz<span class="s">heute: Überschrift und Unterzeile</span></td><td class="old"><p><b>Einschalten. Und genießen.</b><br>Deine Spiele von Steam, Epic und GOG auf dem Mac, kostenlos. Ein Klick richtet alles ein, ohne Basteln.</p></td><td><p><b>Deine Spiele von Steam, Epic und GOG auf dem Mac, auch mit dem Controller vom Sofa aus.</b></p></td><td><p><b>Mit Nightforge spielst du deine Spiele von Steam, Epic und GOG auf dem Mac wie an einer Konsole.</b></p></td></tr><tr><td class="k">Konsolenmodus<span class="s">heute: Kapitel „Controller“: zwei von drei Spalten</span></td><td class="old"><p><b>Vom Sofa aus bedienbar</b><br>Spielen, Laden, Optionen und Einstellungen gehen mit dem Controller, und mit L1/R1 wechselst du zwischen Startseite und Bibliothek. Die Leiste unten zeigt jeden verbundenen Controller mit seinem Akku. Ein Abzeichen auf jedem Cover zeigt, welche Spiele sich damit spielen lassen. Zum Suchen öffnet Y eine Tastatur auf dem Bildschirm, und das Touchpad des DualSense bewegt den Mauszeiger. Zum Anmelden brauchst du je nach Store noch eine Tastatur.</p><p><b>Am Fernseher</b><br>Verbindest du einen Controller, fragt Nightforge einmal nach dem Konsolenmodus. Dann füllt es den Bildschirm, auch am Fernseher, und das Dock bleibt auch beim Spielen weg. Am Fernseher starten Spiele im Vollbild in seiner Auflösung, der Ton geht über HDMI, und nach dem Spiel landest du wieder in Nightforge, nicht auf dem Schreibtisch. Das Vollbild braucht keinen eigenen Space, beim Start und Ende rutscht nichts zur Seite, und während ein Spiel lädt, läuft ein Licht die Naht im Nightforge-Logo entlang.</p></td><td><p><b>Konsolenmodus</b><br>Verbindest du einen Controller, fragt Nightforge einmal nach dem Konsolenmodus. Dann füllt es den Bildschirm, auch am Fernseher, und das Dock bleibt beim Spielen weg. Spiele wählst, lädst und startest du mit dem Controller. Zum Anmelden brauchst du je nach Store noch eine Tastatur.</p></td><td><p><b>Konsolenmodus</b><br>Im Konsolenmodus füllt Nightforge den Bildschirm, auch am Fernseher, und das Dock bleibt weg. Bedient wird mit dem Controller.</p></td></tr><tr><td class="k">Steam, Epic und GOG<span class="s">heute: Kapitel „Bibliothek“</span></td><td class="old"><p><b>Steam, Epic und GOG an einem Ort</b><br>Epic- und GOG-Spiele lädt und startet Nightforge selbst, ohne Epic-Launcher und GOG Galaxy. Doppelt gekaufte Spiele erscheinen nur einmal, und du wählst, worüber sie starten.</p></td><td><p><b>Steam, Epic und GOG an einem Ort</b><br>Deine Spiele stehen als Cover in einer Bibliothek. Epic- und GOG-Spiele lädt und startet Nightforge selbst, ohne Epic-Launcher und GOG Galaxy. Angemeldet wird im Fenster des jeweiligen Stores.</p></td><td><p><b>Steam, Epic und GOG an einem Ort</b><br>Eine Bibliothek für alle drei Stores. Für Epic- und GOG-Spiele brauchst du weder den Epic-Launcher noch GOG Galaxy.</p></td></tr><tr><td class="k">Mac-Version zuerst<span class="s">heute: Kapitel „Bibliothek“: zwei Spalten</span></td><td class="old"><p><b>Die Mac-Version</b><br>Gibt es ein Spiel auch für den Mac, nimmt Nightforge die Mac-Version. GOG liefert sie direkt, für Steam richtet es einmal Steam für Mac ein. Ein kleines MAC-Schild zeigt, welche Spiele so laufen.</p><p><b>Notfalls Windows</b><br>Läuft eine Mac-Version nicht, startet die Windows-Version mit deinen Spielständen.</p></td><td><p><b>Die Mac-Version zuerst</b><br>Gibt es ein Spiel auch für den Mac, nimmt Nightforge in der Regel diese Version. Auf die Windows-Version weicht es aus, wenn die Mac-Version gleich nach dem Start endet oder für heutige Macs zu alt ist.</p></td><td><p><b>Die Mac-Version zuerst</b><br>Gibt es eine Mac-Version, nimmt Nightforge in der Regel sie. Endet sie gleich nach dem Start, kommt die Windows-Version.</p></td></tr><tr><td class="k">Kostenlos und Open Source<span class="s">heute: Kachel unter „Was sonst noch drin ist“ und Fußzeile</span></td><td class="old"><p><b>Ohne Konto und ohne Telemetrie</b><br>Im Hintergrund läuft kein Dienst von Nightforge. „Problem melden“ öffnet ein GitHub-Issue, ausgefüllt mit dem Spiel und seinen Einstellungen; öffentlich wird es erst, wenn du es abschickst, Fehlerzeilen bleiben bis dahin in deiner Zwischenablage. Ein Knopf entfernt Nightforge ganz. Spielstände, die nur auf diesem Mac liegen, kopiert er vorher nach „Dokumente“.</p><p>Nightforge ist kostenlos und bleibt es, ohne Werbung und ohne Spenden.</p></td><td><p><b>Kostenlos und Open Source</b><br>Nightforge ist kostenlos und bleibt es, ohne Werbung und ohne Spenden. Es braucht kein eigenes Konto und sendet keine Telemetrie. Der Quellcode steht unter der GPL-3.0 auf GitHub.</p></td><td><p><b>Kostenlos und Open Source</b><br>Nightforge kostet nichts und zeigt keine Werbung. Der Quellcode steht unter der GPL-3.0 auf GitHub.</p></td></tr></table><h2 class="sec">English</h2><table><colgroup><col style="width:210px"><col><col><col style="width:400px"></colgroup><tr><th>Stelle</th><th>Vorher (heute online)</th><th>Nachher A</th><th>Nachher B</th></tr><tr><td class="k">Hero-Satz<span class="s">heute: Überschrift und Unterzeile</span></td><td class="old"><p><b>Switch on. And enjoy.</b><br>Your Steam, Epic and GOG games on your Mac. Free, and set up in one click.</p></td><td><p><b>Your Steam, Epic and GOG games on your Mac, also from the sofa with a controller.</b></p></td><td><p><b>With Nightforge you play your Steam, Epic and GOG games on your Mac as you would on a console.</b></p></td></tr><tr><td class="k">Konsolenmodus<span class="s">heute: Kapitel „Controller“: zwei von drei Spalten</span></td><td class="old"><p><b>Usable from the couch</b><br>Playing, downloading, options and settings work with a controller, and L1/R1 switch between Home and the library. The bar at the bottom shows every connected controller with its battery. A badge on every cover shows which games play with one. For searching, Y opens an on-screen keyboard, and the DualSense touchpad moves the pointer. Signing in still needs a keyboard for some stores.</p><p><b>On a TV</b><br>When you connect a controller, Nightforge asks once about console mode. It then fills the screen, a TV too, and the Dock stays away while you play. On a TV, games start full screen at its resolution, sound goes over HDMI, and when a game ends you land back in Nightforge, not on the desktop. Full screen needs no Space of its own, so nothing slides aside at the start or the end, and while a game loads, a light runs along the seam in the Nightforge logo.</p></td><td><p><b>Console mode</b><br>When you connect a controller, Nightforge asks once about console mode. It then fills the screen, a TV too, and the Dock stays away while you play. You pick, download and start games with the controller. Some stores still need a keyboard to sign in.</p></td><td><p><b>Console mode</b><br>In console mode Nightforge fills the screen, a TV too, and the Dock stays away. You use it with a controller.</p></td></tr><tr><td class="k">Steam, Epic und GOG<span class="s">heute: Kapitel „Bibliothek“</span></td><td class="old"><p><b>Steam, Epic and GOG in one place</b><br>Nightforge downloads and starts Epic and GOG games itself; you don’t need the Epic launcher or GOG Galaxy. Games you own twice show up once, and you choose which store starts them.</p></td><td><p><b>Steam, Epic and GOG in one place</b><br>Your games sit as covers in one library. Nightforge downloads and starts Epic and GOG games itself, without the Epic launcher or GOG Galaxy. You sign in in each store’s own window.</p></td><td><p><b>Steam, Epic and GOG in one place</b><br>One library for all three stores. Epic and GOG games need neither the Epic launcher nor GOG Galaxy.</p></td></tr><tr><td class="k">Mac-Version zuerst<span class="s">heute: Kapitel „Bibliothek“: zwei Spalten</span></td><td class="old"><p><b>The Mac version</b><br>When a game also comes for the Mac, Nightforge plays the Mac version. GOG delivers it directly; for Steam, Nightforge sets up Steam for Mac once. A small MAC tag shows which games run that way.</p><p><b>Windows as a fallback</b><br>If a Mac version fails, Nightforge starts the Windows one and takes your saves along.</p></td><td><p><b>Mac version first</b><br>When a game also comes for the Mac, Nightforge usually takes that version. It switches to the Windows version if the Mac one ends right after starting or is too old for today’s Macs.</p></td><td><p><b>Mac version first</b><br>If there’s a Mac version, Nightforge usually takes it. If it ends right after starting, the Windows version steps in.</p></td></tr><tr><td class="k">Kostenlos und Open Source<span class="s">heute: Kachel unter „Was sonst noch drin ist“ und Fußzeile</span></td><td class="old"><p><b>No account and no telemetry</b><br>No Nightforge service runs in the background. “Report problem” opens a GitHub issue filled in with the game and its settings; it’s public only once you submit it, and error lines stay on your clipboard until then. One button removes Nightforge completely, and copies saves that are only on this Mac to Documents first.</p><p>Free for good, with no ads and no donations.</p></td><td><p><b>Free and open source</b><br>Nightforge is free and stays free, with no ads and no donations. It needs no account of its own and sends no telemetry. The source is on GitHub under the GPL-3.0.</p></td><td><p><b>Free and open source</b><br>Nightforge costs nothing and shows no ads. The source is on GitHub under the GPL-3.0.</p></td></tr></table><h2 class="sec">Übriger Seitentext (A und B gleich)</h2><table><colgroup><col style="width:210px"><col><col></colgroup><tr><th>Stelle</th><th>Deutsch</th><th>English</th></tr><tr><td class="k">Knopf</td><td>Für den Mac laden</td><td>Download for Mac</td></tr><tr><td class="k">Voraussetzung</td><td>Für Macs mit Apple-Chip (M1 oder neuer) ab macOS&nbsp;26 (Tahoe).</td><td>For Macs with Apple silicon (M1 or newer), macOS&nbsp;26 (Tahoe) or later.</td></tr><tr><td class="k">Erstes Öffnen</td><td><b>Beim ersten Öffnen</b><br>Zieh Nightforge in den Programme-Ordner und öffne es. Weil Nightforge nicht bei Apple registriert ist, hält macOS es zunächst an: Wähle unter <b>Systemeinstellungen › Datenschutz &amp; Sicherheit</b> dann <b>Dennoch öffnen</b>.</td><td><b>The first time you open it</b><br>Drag Nightforge into Applications and open it. Since Nightforge isn’t registered with Apple, macOS stops it at first: go to <b>System Settings › Privacy &amp; Security</b> and choose <b>Open Anyway</b>.</td></tr><tr><td class="k">Einrichtung</td><td><b>Danach</b><br>Nightforge richtet die Engine, eine Windows-Umgebung und Steam ein. Du meldest dich in Steams eigenem Fenster an. Epic Games und GOG verbindest du in den Einstellungen, wenn du magst.</td><td><b>After that</b><br>Nightforge sets up the engine, a Windows environment and Steam. You sign in in Steam’s own window. Connect Epic Games and GOG in Settings if you like.</td></tr><tr><td class="k">Grenze</td><td><b>Was nicht geht</b><br>Nicht jedes Spiel läuft. Die Windows-Versionen von Online-Spielen mit Easy Anti-Cheat oder BattlEye gehen auf dem Mac nicht, Nightforge sagt dir das vor dem Download.</td><td><b>What doesn’t work</b><br>Not every game runs. The Windows versions of online games with Easy Anti-Cheat or BattlEye don’t work on a Mac, and Nightforge tells you before you download.</td></tr><tr><td class="k">Fußzeile: CrossOver</td><td>Wer etwas zurückgeben möchte: Kauf CrossOver. CodeWeavers trägt einen großen Teil der Wine-Entwicklung, und Nightforges Engine baut auf den Wine-Änderungen auf, die CodeWeavers mit CrossOver veröffentlicht.</td><td>If you’d like to give something back: buy CrossOver. CodeWeavers pays for a large part of Wine’s development, and Nightforge’s engine is built from the Wine changes they publish with CrossOver.</td></tr><tr><td class="k">Fußzeile: Danksagung</td><td>Nightforge baut auf Wine, DXMT, Apples D3DMetal und weiteren freien Projekten auf. Alle Danksagungen</td><td>Nightforge is built on Wine, DXMT, Apple’s D3DMetal and other free projects. All credits</td></tr><tr><td class="k">Fußzeile: Marken (unverändert)</td><td>Nightforge ist nicht mit Valve, Epic Games, GOG, NVIDIA, CodeWeavers oder Apple verbunden. Steam ist eine Marke der Valve Corporation, Epic Games eine Marke von Epic Games, Inc., GOG eine Marke von GOG sp. z o.o., GeForce NOW eine Marke von NVIDIA, CrossOver eine Marke von CodeWeavers, Inc.; Mac und macOS sind Marken von Apple Inc. Die Screenshots zeigen die eigene Bibliothek des Entwicklers, die Cover der Spiele sind darin ausgeblendet; Spiele-Artwork gehört den Verlagen.</td><td>Nightforge is not affiliated with Valve, Epic Games, GOG, NVIDIA, CodeWeavers or Apple. Steam is a trademark of Valve Corporation, Epic Games a trademark of Epic Games, Inc., GOG a trademark of GOG sp. z o.o., GeForce NOW a trademark of NVIDIA, CrossOver a trademark of CodeWeavers, Inc.; Mac and macOS are trademarks of Apple Inc. Screenshots show the maintainer’s own library with the game covers left out; game artwork belongs to its publishers.</td></tr><tr><td class="k">Links</td><td>Mit dem Terminal installieren · Alle Fragen und Grenzen · Geprüfte Spiele<br>Kopfzeile: Fragen · Geprüft · GitHub</td><td>Install from Terminal · All questions and limits · Tested games<br>Kopfzeile: Questions · Tested · GitHub</td></tr><tr><td class="k">Seitentitel und Vorschautext<span class="s">Link-Vorschau, Suchmaschinen</span></td><td><p class="old">Vorher: „Nightforge – Deine Spiele auf dem Mac“. Beschreibung: „Nightforge ist ein kostenloser Spiele-Launcher für Macs mit Apple-Chip: Spiele von Steam, Epic und GOG an einem Ort, Mac-Versionen zuerst, Windows-Spiele scharf und flüssig, ganz von selbst.“</p><p>Nachher: Titel bleibt. „Kostenloser Spiele-Launcher für Macs mit Apple-Chip: Steam, Epic und GOG an einem Ort, mit Konsolenmodus für den Controller.“</p></td><td><p class="old">Before: “Nightforge – Your games on your Mac”. Description: “A free game launcher for Apple silicon Macs: Steam, Epic and GOG games in one place, Mac versions first, Windows games sharp and smooth by themselves.” Link preview: “A free game launcher for Apple silicon Macs. Switch on and enjoy.”</p><p>After: title stays. “A free game launcher for Apple silicon Macs: Steam, Epic and GOG in one place, with a console mode for controllers.”</p></td></tr></table>
+</div>
+</x-dc>
+</body>
+</html>

@@ -20,8 +20,8 @@
     en: root.getAttribute('data-title-en') || 'Nightforge – Your games on your Mac'
   };
   var descriptions = {
-    de: root.getAttribute('data-description-de') || 'Nightforge ist ein kostenloser Spiele-Launcher für Macs mit Apple-Chip: Spiele von Steam, Epic und GOG an einem Ort, Mac-Versionen zuerst, Windows-Spiele scharf und flüssig, ganz von selbst.',
-    en: root.getAttribute('data-description-en') || 'Nightforge is a free game launcher for Apple silicon Macs: Steam, Epic and GOG games in one place, Mac versions first, Windows games sharp and smooth by themselves.'
+    de: root.getAttribute('data-description-de') || 'Kostenloser Spiele-Launcher für Macs mit Apple-Chip: Steam, Epic und GOG an einem Ort, mit Konsolenmodus für den Controller.',
+    en: root.getAttribute('data-description-en') || 'A free game launcher for Apple silicon Macs: Steam, Epic and GOG in one place, with a console mode for controllers.'
   };
 
   function apply(lang) {
@@ -71,6 +71,9 @@
         document.querySelectorAll('[data-release-size]').forEach(function (el) {
           var de = el.closest('[lang]') && el.closest('[lang]').getAttribute('lang') === 'de';
           el.textContent = de ? megabytes.replace('.', ',') : megabytes;
+          // The size has no written fallback: its part of the line shows once it is known.
+          var part = el.closest('[hidden]');
+          if (part) part.hidden = false;
         });
       })
       .catch(function () {});

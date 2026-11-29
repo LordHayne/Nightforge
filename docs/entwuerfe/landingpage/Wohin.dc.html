@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Wohin welcher Abschnitt kommt</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.board{box-sizing:border-box;padding:40px;background:#0f141c;color:#f3f1ec;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text',system-ui,sans-serif;display:flex;flex-direction:column;gap:28px}
+.board *{box-sizing:border-box}
+h1{margin:0;font-size:30px;font-weight:800;font-stretch:expanded}
+.lead{margin:0;font-size:15px;line-height:22px;color:#9aa3af;max-width:900px}
+.label{font-size:11px;font-weight:700;letter-spacing:.8px;color:#9aa3af;text-transform:uppercase;margin:0 0 10px}
+.cols{display:flex;gap:32px;align-items:flex-start}
+.side{width:390px;flex:none;display:flex;flex-direction:column;gap:14px}
+.plus,.minus{margin:0;font-size:14px;line-height:21px}
+.minus{color:#9aa3af}
+.count{display:flex;gap:12px}
+.count div{flex:1;border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:12px 14px;font-size:12px;color:#9aa3af}
+.count b{display:block;font-size:30px;color:#f3f1ec;font-weight:800}
+
+/* The page itself: colours, type and shapes as in site/style.css */
+.page{background:#000;color:#f5f5f7;letter-spacing:-.022em;overflow:hidden;border-radius:12px;box-shadow:0 0 0 1px rgba(255,255,255,.12),0 24px 50px rgba(0,0,0,.5);-webkit-font-smoothing:antialiased}
+.page h2,.page h3,.page h4,.page p{margin:0}
+.page u{text-decoration:none;color:#5aa1ff}
+.page b{font-weight:600;color:#f5f5f7}
+.page.d{width:1100px;flex:none}
+.page.phone{width:390px}
+.mk{width:17px;height:22px;display:block;flex:none}
+.ic{width:30px;height:30px;fill:none;stroke:#E8C68A;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;display:block;flex:none}
+.nav{height:52px;display:flex;align-items:center;gap:36px;padding:0 32px;border-bottom:1px solid rgba(255,255,255,.08)}
+.phone .nav{padding:0 20px}
+.brand{display:inline-flex;align-items:center;gap:9px;font-size:16px;font-weight:800;font-stretch:125%;letter-spacing:0}
+.nl{display:flex;gap:28px;font-size:13px;color:#a1a1a6}
+.ne{margin-left:auto;display:flex;gap:12px;align-items:center}
+.lang{display:inline-flex;padding:2px;border-radius:999px;background:rgba(255,255,255,.08);font-size:11px}
+.lang b{min-width:34px;height:24px;line-height:24px;text-align:center;border-radius:999px;color:#a1a1a6;letter-spacing:.04em}
+.lang b.on{background:#f5f5f7;color:#000}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;border-radius:980px;color:#111;background:#FFB347 linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,0) 55%);box-shadow:0 10px 30px -8px rgba(255,179,71,.55),inset 0 1px 0 rgba(255,255,255,.5);font-weight:600;white-space:nowrap}
+.btn.sm{height:28px;padding:0 13px;font-size:12.5px}
+.btn.lg{height:52px;padding:0 28px;font-size:17px}
+.btn .ic{width:19px;height:19px;stroke:#111;stroke-width:2.1}
+.wm{display:inline-flex;align-items:center;gap:10px;font-size:20px;font-weight:800;font-stretch:125%;letter-spacing:.01em}
+.wm .mk{width:22px;height:29px}
+.page h2{font-weight:700;letter-spacing:-.025em;line-height:1.1;text-wrap:balance;background:linear-gradient(180deg,#fff 30%,#9ba1aa);-webkit-background-clip:text;background-clip:text;color:transparent;padding-bottom:.08em}
+.req{font-size:13px;line-height:1.55;color:#86868b}
+.cap{font-size:14px;color:#6e6e73;text-align:center}
+.ph{position:absolute;right:12px;top:12px;padding:4px 10px;border-radius:999px;border:1px dashed #E8C68A;color:#E8C68A;background:rgba(0,0,0,.7);font-size:11px;letter-spacing:.02em}
+img{display:block;width:100%;height:auto}
+h4{font-size:17px;font-weight:600;margin-bottom:6px!important}
+.links{display:flex;flex-wrap:wrap;gap:6px 24px;font-size:15px}
+
+/* A: the large picture, tiles under it */
+.a .ha{padding:72px 40px 0;display:flex;flex-direction:column;align-items:center;gap:28px;text-align:center;background:radial-gradient(60% 100% at 50% 0%,rgba(46,122,255,.18),transparent 70%)}
+.a .ha h2{font-size:54px;max-width:880px}
+.a .ha .req{margin-top:-12px}
+.wide{padding:52px 40px 0;background:radial-gradient(50% 50% at 50% 70%,rgba(255,160,60,.16),transparent 75%)}
+.tvw{max-width:980px;margin:0 auto}
+.tv{position:relative;padding:10px;background:#050506;border-radius:16px;box-shadow:0 0 0 1.5px #2a2b2f,0 30px 70px rgba(0,0,0,.8)}
+.tv img{border-radius:8px}
+.foot-tv{position:relative;width:7%;height:22px;margin:0 auto;background:linear-gradient(180deg,#17181b,#3a3d43)}
+.foot-tv:after{content:"";position:absolute;left:-130%;right:-130%;bottom:-6px;height:6px;border-radius:6px;background:linear-gradient(180deg,#5a5e66,#1b1c20)}
+.wide .cap{margin-top:22px}
+.grid4{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:88px 40px 0}
+.tile{padding:34px 32px 36px;border-radius:28px;background:linear-gradient(180deg,#121519,#0a0c0f);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.tile.t0{background:radial-gradient(70% 100% at 100% 0%,rgba(46,122,255,.22),transparent 60%),linear-gradient(180deg,#121519,#0a0c0f)}
+.tile .ic{margin-bottom:22px}
+.tile h3{font-size:25px;font-weight:600;letter-spacing:0;margin-bottom:10px;line-height:1.2}
+.tile p{font-size:16px;line-height:1.5;color:#a1a1a6}
+.inst{padding:96px 40px 80px;display:flex;flex-direction:column;align-items:center;gap:18px;text-align:center;background:radial-gradient(40% 40% at 50% 20%,rgba(255,179,71,.14),transparent 70%)}
+.appi{width:96px;height:96px;background:url(../../../site/img/icon.png) center/contain no-repeat;margin-bottom:8px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:40px;text-align:left;margin-top:34px;max-width:860px}
+.two>div,.lim{border-top:1px solid rgba(255,255,255,.16);padding-top:20px}
+.two p,.lim p{font-size:15px;line-height:1.5;color:#a1a1a6}
+.lim{max-width:860px;width:100%;text-align:left;margin-top:14px}
+.inst .links{margin-top:16px;justify-content:center}
+
+/* B: picture beside the sentence, tiles as one strip */
+.hb{display:grid;grid-template-columns:400px minmax(0,1fr);gap:36px;align-items:center;padding:60px 40px 48px;background:radial-gradient(60% 90% at 80% 0%,rgba(46,122,255,.18),transparent 70%)}
+.hl{display:flex;flex-direction:column;align-items:flex-start;gap:24px}
+.b .hl h2{font-size:41px}
+.flat{position:relative}
+.flat img{border-radius:10px;box-shadow:0 40px 90px -20px rgba(0,0,0,.9),0 0 0 1px rgba(255,255,255,.1)}
+.hr{background:radial-gradient(closest-side,rgba(255,160,60,.18),transparent)}
+.hr .cap{margin-top:14px}
+.strip{margin:0 40px;display:grid;grid-template-columns:repeat(4,1fr);border-radius:24px;background:linear-gradient(180deg,#121519,#0a0c0f);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.st{padding:26px 22px 28px}
+.st+.st{border-left:1px solid rgba(255,255,255,.08)}
+.st .ic{width:26px;height:26px;margin-bottom:14px}
+.st h3{font-size:16px;font-weight:600;letter-spacing:0;line-height:1.3;margin-bottom:8px}
+.st p{font-size:14px;line-height:1.5;color:#a1a1a6}
+.notes3{display:grid;grid-template-columns:repeat(3,1fr);gap:36px;padding:48px 40px 56px}
+.notes3>div{border-top:1px solid rgba(255,255,255,.16);padding-top:18px}
+.notes3 p{font-size:14px;line-height:1.5;color:#a1a1a6}
+.notes3 .links{margin-top:10px;font-size:14px}
+
+.pf{padding:28px 40px 40px;background:#0b0b0c;border-top:1px solid rgba(255,255,255,.08)}
+.pft{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-bottom:16px;border-bottom:1px solid rgba(255,255,255,.08)}
+.fl{display:flex;gap:6px 22px;flex-wrap:wrap;font-size:12.5px;color:#a1a1a6}
+.pf p{margin-top:16px;font-size:12px;line-height:1.55;color:#6e6e73}
+.pf u{color:#a1a1a6}
+
+/* phone width */
+.phone .ha{padding:44px 20px 0}
+.phone.a .ha h2{font-size:34px}
+.phone .wide{padding:36px 14px 0}
+.phone .tv{padding:5px;border-radius:9px}.phone .tv img{border-radius:5px}
+.phone .ph{right:8px;top:8px;font-size:9px;padding:2px 7px}
+.phone .grid4{grid-template-columns:1fr;padding:56px 20px 0}
+.phone .tile{padding:26px 24px 28px}
+.phone .inst{padding:64px 20px 56px}
+.phone .two{grid-template-columns:1fr;gap:22px}
+.phone .hb{grid-template-columns:1fr;padding:40px 20px 32px;gap:32px}
+.phone .hl{align-items:center;text-align:center}
+.phone.b .hl h2{font-size:32px}
+.phone .strip{margin:0 20px;grid-template-columns:1fr}
+.phone .st{display:grid;grid-template-columns:26px 1fr;column-gap:16px;padding:20px}
+.phone .st .ic{grid-row:span 2;margin:0}
+.phone .st+.st{border-left:0;border-top:1px solid rgba(255,255,255,.08)}
+.phone .notes3{grid-template-columns:1fr;gap:22px;padding:36px 20px 40px}
+.phone .pf{padding:24px 20px 32px}
+
+/* tables */
+table{border-collapse:collapse;width:100%;table-layout:fixed}
+th{text-align:left;font-size:11px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:#9aa3af;padding:0 16px 10px 0;border-bottom:1px solid rgba(255,255,255,.22)}
+td{vertical-align:top;font-size:14px;line-height:21px;padding:14px 16px 14px 0;border-bottom:1px solid rgba(255,255,255,.1)}
+td.k{font-weight:700}
+td .s{display:block;color:#9aa3af;font-size:12px;line-height:18px;font-weight:400}
+td p{margin:0 0 8px}
+td p:last-child{margin:0}
+.old{color:#9aa3af}
+.sec{margin:12px 0 0;font-size:20px;font-weight:800;font-stretch:expanded}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+</style>
+</helmet>
+<div class="board" style="width:1700px">
+<div><p class="label">Verschieben</p><h1>Wohin welcher Abschnitt kommt</h1><p class="lead" style="margin-top:10px">Heute 2.121 Wörter Deutsch und 2.272 Englisch in 13 Abschnitten und Fußzeile. „Fragen“ ist eine neue Seite <b>site/faq/</b> im Stil von geprueft/, zweisprachig: Die README ist nur englisch, ohne diese Seite gingen die deutschen Erklärungen verloren. Gilt für A und B.</p></div><table><colgroup><col style="width:270px"><col style="width:120px"><col style="width:320px"><col><col style="width:150px"></colgroup><tr><th>Abschnitt heute</th><th>Wörter DE / EN</th><th>Bleibt auf der Startseite</th><th>Wandert nach</th><th>Schon in der README?</th></tr><tr><td class="k">Kopfzeile</td><td class="num"><span class="num">11 / 12</span></td><td>Verkürzt: Fragen, Geprüft, GitHub, DE/EN, Laden.</td><td>Die Sprungmarken „Funktionen“, „Details“, „Fortschritt“, „Installieren“ entfallen.</td><td>–</td></tr><tr><td class="k">1 · Hero</td><td class="num"><span class="num">62 / 65</span></td><td>Ein neuer Satz, Knopf, ein Bild.</td><td>Bildunterschrift über die ausgeblendeten Cover: steht schon in der Fußzeile.</td><td>ja</td></tr><tr><td class="k">2 · Zahlen (75 FPS, 60 FPS, 3 Stores, 0 €)</td><td class="num"><span class="num">31 / 33</span></td><td>Nichts. „Kostenlos“ steht in Kachel 4.</td><td><b>README</b> „Sharp &amp; smooth“ (Messwerte mit Gerät und Version). Auf der Seite keine FPS.</td><td>ja</td></tr><tr><td class="k">3 · Drei Schritte</td><td class="num"><span class="num">91 / 96</span></td><td>Ein Absatz „Danach“ beim Knopf.</td><td><b>Fragen</b>: „Wie richte ich es ein?“ · <b>README</b> „Install“.</td><td>ja</td></tr><tr><td class="k">4 · Mac-Version, Stores, Windows</td><td class="num"><span class="num">88 / 104</span></td><td>Kacheln 2 und 3.</td><td><b>Fragen</b>: „Mac- oder Windows-Version?“ (MAC-Schild, Spielstände, doppelt gekaufte Spiele) · <b>README</b>.</td><td>ja</td></tr><tr><td class="k">5 · Bildschärfe mit Diagramm</td><td class="num"><span class="num">121 / 126</span></td><td>Nichts.</td><td><b>Fragen</b>: „Wie sehen Spiele aus, welche DirectX-Versionen gehen?“ ohne Zahlen · <b>README</b> mit Messwerten.</td><td>ja</td></tr><tr><td class="k">6 · Sofa, Controller, Fernseher, Menü im Spiel</td><td class="num"><span class="num">248 / 262</span></td><td>Kachel 1.</td><td><b>Fragen</b>: „Wie spiele ich mit Controller und Fernseher?“ und „Ein Spiel hängt“ (L3 + R3) · <b>README</b> „From the couch“.</td><td>ja</td></tr><tr><td class="k">7 · Rückfrage nach dem Spiel, Spielinfos</td><td class="num"><span class="num">93 / 95</span></td><td>Nichts.</td><td><b>Fragen</b>: „Was passiert nach dem Spiel? Startet es ohne Internet?“ · <b>README</b> „Welcome back“.</td><td>ja</td></tr><tr><td class="k">8 · „Was sonst noch drin ist“ (16 Kacheln)</td><td class="num"><span class="num">377 / 394</span></td><td>Nur „ohne Konto, ohne Telemetrie“ in Kachel 4.</td><td><b>README</b> „And more“: Spiel-Fixes, zweiter Weg, externe Laufwerke, Spielmodus, Dock, Suche, Monitor, Netzteil, Launcher-Menü, Neu starten, Selbstreparatur, Tastatur, Touchpad, Schrift und Bewegung; Overwatch in der Tabelle „Tested“. <b>Fragen</b> auf Deutsch: Laufwerke, Datenschutz, Entfernen, „Ein Spiel startet nicht“.</td><td>ja, bis auf „mit beiden Daumen auf dem Touchpad tippen“</td></tr><tr><td class="k">9 · Einstellungen mit zwei Bildern</td><td class="num"><span class="num">25 / 28</span></td><td>Nichts.</td><td><b>README</b> „Settings in plain words“, mit denselben Bildern.</td><td>ja</td></tr><tr><td class="k">10 · Was geht und was nicht, Geprüft</td><td class="num"><span class="num">243 / 264</span></td><td>Anti-Cheat in zwei Sätzen, Link „Geprüfte Spiele“.</td><td><b>Fragen</b>: Anti-Cheat und GeForce Now, DirectX und D3DMetal-Zustimmung, Ladebildschirm, VR, Spielstände · <b>geprueft/</b> bleibt · <b>README</b> „Good to know“.</td><td>ja</td></tr><tr><td class="k">11 · Fortschritt (Zeitleiste)</td><td class="num"><span class="num">356 / 404</span></td><td>Link „Alle Versionen“ in der Fußzeile.</td><td><b>GitHub-Releases</b> und <b>docs/release-notes/</b> (ab 0.3.0). Die Einträge 24.–31.10. stehen sonst nirgends: nach <b>docs/GESCHICHTE.md</b> oder streichen.</td><td>nein</td></tr><tr><td class="k">12 · Was als Nächstes kommt</td><td class="num"><span class="num">86 / 94</span></td><td>Nichts.</td><td><b>README</b> „What’s next“.</td><td>ja</td></tr><tr><td class="k">13 · Installieren</td><td class="num"><span class="num">147 / 152</span></td><td>Knopf, Voraussetzung, „Dennoch öffnen“, Einrichtung.</td><td><b>Fragen</b>: Terminal-Zeile mit Kopierknopf, Warnung ab macOS 26.4, Updates · <b>README</b> „Install“.</td><td>ja</td></tr><tr><td class="k">Fußzeile</td><td class="num"><span class="num">142 / 143</span></td><td>CrossOver-Hinweis, eine Zeile Danksagung, Marken.</td><td>Lange Liste der Projekte: <b>README</b> „Credits“.</td><td>ja</td></tr></table><h2 class="sec">Beim Bauen zu beachten</h2><div class="lead" style="max-width:1200px">Die Anker <b>#install</b>, die Attribute <b>data-dmg</b> und <b>data-release-version</b> bleiben (main.js). Titel und Vorschautext stehen zweimal: in index.html und in main.js. Erst die Seite „Fragen“, dann kürzen, damit nichts zwischendurch fehlt. In die README kommt nur der Satz zum Tippen auf dem Touchpad. Nicht mehr gebrauchte Bilder und Regeln in style.css erst entfernen, wenn README und „Fragen“ sie nicht nutzen. Vor dem Veröffentlichen eine echte Aufnahme aus dem Konsolenmodus in beiden Sprachen, Cover ausgeblendet.</div>
+</div>
+</x-dc>
+</body>
+</html>
