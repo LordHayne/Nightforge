@@ -27,7 +27,8 @@ enum LocalNetworkQuestion {
     static func ask() {
         guard asks(bundleID: Bundle.main.bundleIdentifier, bundle: Bundle.main.bundleURL) else { return }
         Task.detached(priority: .userInitiated) {
-            // The program inside the helper app: the app macOS then names is the helper either way.
+            // The program inside the helper app, started through the helper like Wine, so the question is the helper's.
+            // Should the helper not start it, it runs as Nightforge's child, as Wine then does too.
             let inApp = DetachedProcess.helperApp()?.appendingPathComponent("Contents/MacOS/nightforge-helper")
             guard let program = inApp ?? DetachedProcess.helperProgram else {
                 return GameLog.note("Local network: no helper program, nothing asked")
