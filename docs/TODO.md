@@ -7,6 +7,16 @@ Umstieg auf winecx 4.7.3 mit D3DMetal (PR #7), dem Controller-Paket (PR #8) und 
 Neue Punkte unten in den passenden Abschnitt, Erledigtes löschen (die Geschichte steht im Git-Log).
 Jeder Punkt nennt, wo man anfängt.
 
+## Landingpage schlank (29.11., `claude/site-schlank-04`)
+
+- [ ] Thomas sieht `docs/SITE-SCHLANK-VORHER-NACHHER.md` und die Seite; Merge nach `main` (veröffentlicht sofort über
+  `pages.yml`) nur mit seinem OK.
+- [ ] Bild im Fernseher: Aufnahme aus dem Konsolenmodus, DE und EN, Cover ausgeblendet (Koordinator). Bis dahin
+  `site/img/shots/pad-*.webp` vom 31.10.; beim Tausch auch Alt-Text und Bildunterschrift prüfen.
+- [ ] Englische Aufnahmen für „Einstellungen › Controller“ und „Infos zum Spiel“ fehlen; die FAQ zeigt beide nur auf Deutsch.
+- [ ] Bei jedem Release: Zeitleiste in `site/faq/` („Die letzten Versionen“) und die feste Versionsnummer in
+  `site/index.html` und `site/faq/` nachziehen (`main.js` holt sie live, die feste Zahl ist der Rückfall).
+
 ## Nacht 23./24.11. (Befunde und offene Entscheidungen, je eine Zeile)
 
 - [ ] 47 s bis Steam nach Update oder schnellem Wieder-Öffnen: ein Steam beim Beenden wurde stehen gelassen. Fix auf
