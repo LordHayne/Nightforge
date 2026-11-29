@@ -104,7 +104,9 @@ extension LaunchHealth {
                             hint: GraphicsLayer?, source: String?, sortGames: Int) -> String {
         if confirmed { return "it has worked on this Mac" }
         if index > 0 { return "the ways before it didn't work" }
-        if profile?.graphics == way.graphics { return "a profile tested on a Mac names it" }
+        if let profile, profile.graphics == way.graphics {
+            return profile.testedOnMac ? "a profile tested on a Mac names it" : "a profile names it, not tested on a Mac"
+        }
         if sortGames > 0 {
             let sort = analysis.kind.generation ?? analysis.kind.engine
             return sortGames == 1 ? "a game of its sort (\(sort)) runs on it on this Mac" : "\(sortGames) games of its sort (\(sort)) run on it on this Mac"

@@ -11,6 +11,10 @@ struct GameProfile: Decodable, Equatable {
     var note: String?
     /// Graphics layer for games left on "Automatic".
     var graphics: GraphicsLayer?
+    /// Tested on a Mac: `source` names "mac" (profiles/mac.json, alone or over umu's or AreWeAntiCheatYet's,
+    /// scripts/build-profiles.py). Its layer decides a game's first start, over what the game learned on this Mac;
+    /// one from anywhere else ranks below that and above reports and the files (LaunchHealth.attempts).
+    var testedOnMac: Bool { source?.split(separator: "+").contains("mac") == true }
     /// Appended to the game's command line.
     var arguments: [String]?
 

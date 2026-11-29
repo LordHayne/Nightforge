@@ -64,6 +64,14 @@ struct StartRulesTest {
         check(ids(bothNoSwitch, d3dMetal: false) == ["dxmt", "dxvk"], "an engine without D3DMetal: the usual ways")
 
         // MARK: Profiles and reports come before the files
+        let rdr = GameAnalysis(apis: [.d3d12, .vulkan])
+        func profiled(_ json: String) -> GameProfile? { try? JSONDecoder().decode(GameProfile.self, from: Data(json.utf8)) }
+        for (json, why) in [(#"{"graphics": "d3dmetal", "source": "mac"}"#, "a profile tested on a Mac names it"),
+                            (#"{"graphics": "d3dmetal", "source": "umu"}"#, "a profile names it, not tested on a Mac")] {
+            let rdrWays = LaunchHealth.attempts(for: rdr, profile: profiled(json), d3dMetal: true, vulkanLayer: true)
+            check(LaunchHealth.plan("RDR2", attempts: rdrWays, index: 0, confirmed: false, analysis: rdr, profile: profiled(json),
+                                    hint: nil, source: nil).hasSuffix("now d3dmetal, " + why), "the plan says which profile: \(why)")
+        }
         check(ids(bothNoSwitch, profile: #"{"graphics": "dxmt"}"#).first == "dxmt", "Overwatch's profile keeps it on DXMT")
         check(ids(bothNoSwitch, hint: SourceHint(graphics: .dxmt, source: "highball")) == ["dxmt", "dxvk", "d3dmetal"],
               "Just Cause 4: Highball's report goes before what the files suggest")
