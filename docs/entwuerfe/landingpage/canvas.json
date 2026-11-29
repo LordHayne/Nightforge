@@ -1,0 +1,98 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-11-29T05:00:00Z"
+  },
+  "title": "Landingpage schlank",
+  "launch": {
+    "view": "canvas"
+  },
+  "pages": [],
+  "boards": {
+    "VarianteA.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 2056,
+      "h": 3741,
+      "title": "A · Großes Bild, Kacheln darunter (Empfehlung)"
+    },
+    "VarianteB.dc.html": {
+      "x": 2136,
+      "y": 0,
+      "w": 2056,
+      "h": 2585,
+      "title": "B · Bild neben dem Satz, Kacheln als Leiste"
+    },
+    "VarianteA-EN.dc.html": {
+      "x": 0,
+      "y": 3861,
+      "w": 1602,
+      "h": 3557,
+      "title": "A · English"
+    },
+    "VarianteB-EN.dc.html": {
+      "x": 2136,
+      "y": 3861,
+      "w": 1602,
+      "h": 2500,
+      "title": "B · English"
+    },
+    "Texte.dc.html": {
+      "x": 0,
+      "y": 7538,
+      "w": 1700,
+      "h": 3315,
+      "title": "Vorher / Nachher"
+    },
+    "Wohin.dc.html": {
+      "x": 1780,
+      "y": 7538,
+      "w": 1700,
+      "h": 1417,
+      "title": "Wohin welcher Abschnitt kommt"
+    }
+  },
+  "order": [
+    "VarianteA.dc.html",
+    "VarianteB.dc.html",
+    "VarianteA-EN.dc.html",
+    "VarianteB-EN.dc.html",
+    "Texte.dc.html",
+    "Wohin.dc.html"
+  ],
+  "notes": {
+    "t1": {
+      "x": 0,
+      "y": -300,
+      "text": "Landingpage schlank: zwei Varianten zur Wahl",
+      "kind": "title1",
+      "maxW": 4192
+    },
+    "n1": {
+      "x": 0,
+      "y": 10973,
+      "w": 1000,
+      "size": "m",
+      "fill": "yellow",
+      "text": "Offene Fragen an Thomas\n\n1 Variante A oder B? 2 „Einschalten. Und genießen.“ von der Seite nehmen? 3 Neue Seite „Fragen“ (site/faq/) für das Ausführliche? 4 Die Terminal-Zeile nur noch dort? 5 Die Zeitleiste vor 0.3.0 nach docs/ oder streichen?"
+    },
+    "n2": {
+      "x": 1080,
+      "y": 10973,
+      "w": 1000,
+      "size": "m",
+      "fill": "orange",
+      "text": "Fehlt noch\n\nEine Aufnahme aus dem Konsolenmodus, Deutsch und Englisch, Cover ausgeblendet. Die Boards zeigen als Platzhalter pad-de/en-1400.webp (31.10., Fenster mit DualSense). Ein Video gibt es nicht."
+    }
+  },
+  "designSystems": [
+    {
+      "title": "Nightforge",
+      "namespace": "nightforge",
+      "artifact": "https://claude.ai/artifact/Ga8ea7631PdaJKhcTmNMj2",
+      "version": null,
+      "copiedAt": "2026-11-29T05:00:00Z"
+    }
+  ]
+}
