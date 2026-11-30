@@ -78,6 +78,8 @@ enum ShaderCaches {
             // DXMT points Metal's cache to a folder per program, dxmt/<exe>/com.apple.metal
             // (Overwatch's held 25 MB on 7.11.); without it "Clear shaders" left those behind.
             folders.append(userCache.appendingPathComponent("dxmt", isDirectory: true))
+            // D3DMetal's own, one folder per version (D3DMetalCaches); emptied, the next start makes its folder again.
+            folders.append(userCache.appendingPathComponent(D3DMetalCaches.storeName, isDirectory: true))
         }
         return folders.filter { FileManager.default.fileExists(atPath: $0.path) }
     }
@@ -113,5 +115,65 @@ enum ShaderCaches {
         guard let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .totalFileAllocatedSizeKey]),
               values.isRegularFile == true else { return 0 }
         return Int64(values.totalFileAllocatedSize ?? 0)
+    }
+}
+
+/// D3DMetal's shader cache, kept per D3DMetal version (Wukong, 29.11.2026). D3DMetal 3.0 and 4.0b3 both keep
+/// it in `<DARWIN_USER_CACHE_DIR>/d3dm/<exe>/shaders.cache` and check a version.bin there: a start with the
+/// other version finds it doesn't match and clears the whole cache ("Cache version file contents mismatch",
+/// "Clearing shader cache"), so each change of version cost Wukong's 245 MB. The path is fixed – only the
+/// program's name could change it (D3DM_EXE_OVERRIDE), and D3DMetal picks its fixes per game by that name –
+/// so `d3dm` becomes a link to a folder of the version in the engine, `nightforge-d3dm/<version>`.
+enum D3DMetalCaches {
+    static let linkName = "d3dm"
+    static let storeName = "nightforge-d3dm"
+
+    /// The Mac's cache folder, only in the app: a test that installs a D3DMetal or starts a game leaves the real one alone.
+    static var appUserCache: URL? { CompleteRemoval.isTheApp ? ShaderCaches.darwinUserCache : nil }
+
+    /// The folder name for a version as `D3DMetalSupply.version(ofFramework:)` reads it ("3.0", "4.0b3").
+    static func folderName(_ version: String) -> String? {
+        let name = version.trimmingCharacters(in: .whitespaces)
+            .replacingOccurrences(of: #"[^A-Za-z0-9._-]"#, with: "_", options: .regularExpression)
+        return name.isEmpty || name.allSatisfy({ $0 == "." }) ? nil : name
+    }
+
+    /// Whether `d3dm` is the link this makes (into `nightforge-d3dm`).
+    static func isOwnLink(userCache: URL) -> Bool {
+        let link = userCache.appendingPathComponent(linkName).path
+        guard let target = try? FileManager.default.destinationOfSymbolicLink(atPath: link) else { return false }
+        return target.hasPrefix(storeName + "/")
+    }
+
+    /// Points `d3dm` at the cache of `version`, the D3DMetal the engine has. What D3DMetal kept in a plain
+    /// `d3dm` folder so far goes to `previous` (the version that wrote it; `version` when it's not known).
+    /// A link of someone else's stays as it is. Nothing happens for no version. Cheap when the link is right:
+    /// one readlink, and the folder made again when "Clear shaders" took it. True when `d3dm` is ours and points there.
+    @discardableResult
+    static func select(version: String?, previous: String? = nil, userCache: URL? = appUserCache) -> Bool {
+        guard let userCache, let name = version.flatMap(folderName) else { return false }
+        let fm = FileManager.default
+        let link = userCache.appendingPathComponent(linkName, isDirectory: false)
+        let store = userCache.appendingPathComponent(storeName, isDirectory: true)
+        let wanted = storeName + "/" + name
+        try? fm.createDirectory(at: store.appendingPathComponent(name, isDirectory: true), withIntermediateDirectories: true)
+        if let current = try? fm.destinationOfSymbolicLink(atPath: link.path) {
+            if current == wanted { return true }
+            guard current.hasPrefix(storeName + "/") else { return false }
+        } else if fm.fileExists(atPath: link.path) {
+            // The caches of before: to the version that wrote them, over an older copy of that version's.
+            let owner = store.appendingPathComponent(previous.flatMap(folderName) ?? name, isDirectory: true)
+            try? fm.removeItem(at: owner)
+            guard (try? fm.moveItem(at: link, to: owner)) != nil else { return false }
+            try? fm.createDirectory(at: store.appendingPathComponent(name, isDirectory: true), withIntermediateDirectories: true)
+        }
+        // A new link beside it, renamed over the old one: there's always a d3dm for a process that looks.
+        let staged = userCache.appendingPathComponent(".\(linkName)-\(UUID().uuidString)")
+        guard (try? fm.createSymbolicLink(atPath: staged.path, withDestinationPath: wanted)) != nil else { return false }
+        guard rename(staged.path, link.path) == 0 else {
+            try? fm.removeItem(at: staged)
+            return false
+        }
+        return true
     }
 }

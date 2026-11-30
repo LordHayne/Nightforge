@@ -1797,9 +1797,11 @@ enum Engine {
     /// Only files Apple signed are installed; nothing of them is changed (Apple's licence).
     /// What is there stays until the new files are all copied and checked: a copy that fails or isn't
     /// Apple's leaves the engine as it was.
-    static func installD3DMetal(_ payloadDir: URL, into wine: URL) throws {
+    /// D3DMetal's shader cache follows the version (D3DMetalCaches): what the one before wrote stays its own.
+    static func installD3DMetal(_ payloadDir: URL, into wine: URL, userCache: URL? = D3DMetalCaches.appUserCache) throws {
         let fm = FileManager.default
         guard let payload = d3dMetalPayloadRoot(in: payloadDir) else { throw SetupError.engineBroken }
+        let previous = deployedD3DMetalVersion(wine: wine)
         let external = payload.appendingPathComponent("external", isDirectory: true)
         let codes = ["libd3dshared.dylib", "D3DMetal.framework"]
         for code in codes where !isAppleSigned(external.appendingPathComponent(code)) {
@@ -1853,6 +1855,8 @@ enum Engine {
             }
             try fm.createSymbolicLink(atPath: bridge.path, withDestinationPath: "../../external/libd3dshared.dylib")
         }
+        D3DMetalCaches.select(version: D3DMetalSupply.version(ofFramework: installedExternal.appendingPathComponent("D3DMetal.framework")),
+                              previous: previous, userCache: userCache)
     }
 
     /// The D3DMetal in the engine: the version its framework says ("3.0", "4.0b3"), nil when there is none.

@@ -120,7 +120,54 @@ struct ShaderCachesTest {
         write(journal, bytes: 1)
         check(ShaderCaches.limitTranslations(in: shared, defaults: limitDefaults) == ShaderCaches.translationLimit + 1, "one byte more isn't")
 
+        d3dMetalCachesPerVersion(root.appendingPathComponent("d3dm-cache", isDirectory: true))
         print(failures == 0 ? "✓ ShaderCaches" : "\(failures) failed")
         exit(failures == 0 ? 0 : 1)
+    }
+
+    /// D3DMetal 3.0 and 4.0b3 clear each other's cache in d3dm (Wukong, 29.11.2026): d3dm follows the version.
+    static func d3dMetalCachesPerVersion(_ userCache: URL) {
+        let fm = FileManager.default
+        let link = userCache.appendingPathComponent("d3dm")
+        let wukong = "b1-Win64-Shipping.exe/shaders.cache/MTLGPUFamilyApple10_0/stage_cache.bin"
+        func target() -> String? { try? fm.destinationOfSymbolicLink(atPath: link.path) }
+
+        check(!D3DMetalCaches.select(version: "3.0", userCache: nil), "outside the app: no cache folder, nothing done")
+        check(!D3DMetalCaches.select(version: nil, userCache: userCache) && !exists(userCache), "no D3DMetal: nothing made")
+        check(D3DMetalCaches.appUserCache == nil, "a test never gets the Mac's real cache folder")
+
+        // What D3DMetal 3.0 wrote before Nightforge kept caches per version goes to 3.0.
+        write(link.appendingPathComponent(wukong))
+        check(D3DMetalCaches.select(version: "4.0b3", previous: "3.0", userCache: userCache), "the plain folder becomes the link")
+        check(target() == "nightforge-d3dm/4.0b3", "d3dm leads to 4.0b3's: \(target() ?? "no link")")
+        check(exists(userCache.appendingPathComponent("nightforge-d3dm/3.0/" + wukong)), "Wukong's 3.0 cache stays 3.0's")
+        check(!exists(link.appendingPathComponent(wukong)), "4.0b3 starts without it, so doesn't clear it")
+
+        // 4.0b3 writes its own, then 3.0 comes back: both stay.
+        write(link.appendingPathComponent(wukong), bytes: 8192)
+        check(D3DMetalCaches.select(version: "3.0", userCache: userCache) && target() == "nightforge-d3dm/3.0", "back to 3.0")
+        check(exists(link.appendingPathComponent(wukong)) && exists(userCache.appendingPathComponent("nightforge-d3dm/4.0b3/" + wukong)),
+              "3.0 finds its cache, 4.0b3's waits for it")
+        check(D3DMetalCaches.select(version: "3.0", userCache: userCache) && target() == "nightforge-d3dm/3.0", "the same again: as it was")
+        let left = (try? fm.contentsOfDirectory(atPath: userCache.path)) ?? []
+        check(Set(left) == ["d3dm", "nightforge-d3dm"], "no staged link left behind: \(left)")
+
+        // "Clear shaders" empties the versions; the next start has its folder again.
+        let folders = ShaderCaches.folders(steamapps: [], dxmt: userCache.appendingPathComponent("none"),
+                                           mesa: userCache.appendingPathComponent("none"), userCache: userCache)
+        check(folders.map(\.lastPathComponent) == ["nightforge-d3dm"], "Clear shaders reaches D3DMetal's caches: \(folders)")
+        ShaderCaches.clear(folders, defaults: TestDefaults.suite("d3dm-clear"))
+        check(!exists(userCache.appendingPathComponent("nightforge-d3dm/3.0")), "cleared")
+        check(D3DMetalCaches.select(version: "3.0", userCache: userCache) && exists(link), "the next start makes 3.0's folder again")
+
+        // A d3dm link of someone else's stays.
+        let other = userCache.appendingPathComponent("other", isDirectory: true)
+        try? fm.removeItem(at: link)
+        try? fm.createDirectory(at: other, withIntermediateDirectories: true)
+        try? fm.createSymbolicLink(atPath: link.path, withDestinationPath: other.path)
+        check(!D3DMetalCaches.select(version: "4.0b3", userCache: userCache) && target() == other.path, "someone else's link stays")
+        check(!D3DMetalCaches.isOwnLink(userCache: userCache), "and isn't taken for Nightforge's")
+        check(D3DMetalCaches.folderName("../x") == ".._x" && D3DMetalCaches.folderName("..") == nil && D3DMetalCaches.folderName("4.0b3") == "4.0b3",
+              "a version is one folder name")
     }
 }
