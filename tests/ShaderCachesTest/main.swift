@@ -26,6 +26,7 @@ struct ShaderCachesTest {
         let external = root.appendingPathComponent("T7/SteamLibrary/steamapps", isDirectory: true)
         let dxmt = root.appendingPathComponent("Caches/Nightforge/dxmt", isDirectory: true)
         let mesa = root.appendingPathComponent("Caches/Nightforge/mesa", isDirectory: true)
+        let dxvk = root.appendingPathComponent("Caches/Nightforge/dxvk", isDirectory: true)
         let userCache = root.appendingPathComponent("C", isDirectory: true)
 
         // Caches …
@@ -33,6 +34,7 @@ struct ShaderCachesTest {
         write(external.appendingPathComponent("shadercache/1623730/fozpipelinesv6/steamapp_pipeline_cache.foz"))
         write(dxmt.appendingPathComponent("ab/cd.bin"))
         write(mesa.appendingPathComponent("mesa_shader_cache_db/kosmickrisp/index"))
+        write(dxvk.appendingPathComponent("left4dead2.dxvk-cache"))
         write(userCache.appendingPathComponent("io.github.lordhayne.nightforge.game/com.apple.metal/16777235_339/functions.data"))
         write(userCache.appendingPathComponent("org.winehq.wine/com.apple.gpuarchiver/archive.bin"))
         write(userCache.appendingPathComponent("dxmt/Overwatch.exe/com.apple.metal/16777235_339/functions.data"))
@@ -44,16 +46,16 @@ struct ShaderCachesTest {
         for file in [game, manifest, appUICache, otherApp] { write(file) }
 
         let folders = ShaderCaches.folders(steamapps: [steamapps, external, root.appendingPathComponent("gone/steamapps")],
-                                           dxmt: dxmt, mesa: mesa, userCache: userCache)
-        check(folders.count == 7, "the seven cache folders that are there, nothing for a missing library: \(folders.map(\.lastPathComponent))")
-        check(ShaderCaches.size(folders) >= 7 * 4096, "their size: \(ShaderCaches.size(folders))")
+                                           dxmt: dxmt, mesa: mesa, dxvk: dxvk, userCache: userCache)
+        check(folders.count == 8, "the eight cache folders that are there, nothing for a missing library: \(folders.map(\.lastPathComponent))")
+        check(ShaderCaches.size(folders) >= 8 * 4096, "their size: \(ShaderCaches.size(folders))")
 
         let defaults = TestDefaults.suite("shaders")
         defaults.set("winecx|dxmt", forKey: "shaders.550")
         defaults.set(true, forKey: "library.hidden")
         let freed = ShaderCaches.clear(folders, defaults: defaults)
 
-        check(freed >= 7 * 4096, "freed what was there: \(freed)")
+        check(freed >= 8 * 4096, "freed what was there: \(freed)")
         check(ShaderCaches.size(folders) == 0, "the caches are empty")
         check(folders.allSatisfy(exists), "the folders themselves stay for whoever writes there next")
         check([game, manifest, appUICache, otherApp].allSatisfy(exists), "games, manifests, Nightforge's own UI cache and other apps stay")
@@ -119,6 +121,16 @@ struct ShaderCachesTest {
         check(ShaderCaches.limitTranslations(in: shared, defaults: limitDefaults) == 0 && exists(database), "exactly 4 GB is still allowed")
         write(journal, bytes: 1)
         check(ShaderCaches.limitTranslations(in: shared, defaults: limitDefaults) == ShaderCaches.translationLimit + 1, "one byte more isn't")
+
+        // MARK: DXVK's state cache, one place for every game (30.11.2026)
+        let stateCache = Engine.gameEnvironment["DXVK_STATE_CACHE_PATH"]
+        check(stateCache == "Z:" + Engine.dxvkStateCache.path, "Steam and every game get DXVK's place as Windows opens it: \(stateCache ?? "none")")
+        check(Engine.dxvkStateCache.path.hasSuffix("/Library/Caches/Nightforge/dxvk"), "in Nightforge's caches, beside DXMT's: \(Engine.dxvkStateCache.path)")
+        check(Engine.windowsPath(URL(fileURLWithPath: "/Users/a b/Library/Caches/Nightforge/dxvk")) == "Z:/Users/a b/Library/Caches/Nightforge/dxvk",
+              "through Z:, forward slashes, spaces as they are")
+        check(ShaderCaches.folders(steamapps: [], dxmt: dxmt, mesa: mesa, dxvk: dxvk, userCache: nil).contains(dxvk), "\"Clear shaders\" reaches it")
+        // The places of the engines stay as they are between starts: nothing in them comes from the game or the start.
+        check(Engine.gameEnvironment["DXMT_SHADER_CACHE_PATH"] == Engine.shaderCache.path, "DXMT's translations in their one place")
 
         d3dMetalCachesPerVersion(root.appendingPathComponent("d3dm-cache", isDirectory: true))
         print(failures == 0 ? "✓ ShaderCaches" : "\(failures) failed")

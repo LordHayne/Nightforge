@@ -75,6 +75,8 @@ enum CompleteRemoval {
                 targets.append(userCache.appendingPathComponent(D3DMetalCaches.linkName, isDirectory: false))
             }
             targets.append(userCache.appendingPathComponent(D3DMetalCaches.storeName, isDirectory: true))
+            // DXMT's Metal caches, one folder per program ("Clear shaders" empties it too; up to 30.11.2026 they stayed).
+            targets.append(userCache.appendingPathComponent("dxmt", isDirectory: true))
         }
         return targets.filter { FileManager.default.fileExists(atPath: $0.path) }
     }

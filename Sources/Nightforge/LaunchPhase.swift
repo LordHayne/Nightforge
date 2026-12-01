@@ -172,8 +172,34 @@ enum LaunchPhase: Equatable {
 
     private static func shaderKey(_ game: GameID) -> String { "shaders.\(game.key)" }
 
-    /// What the shaders depend on: the engine, the layer and the graphics builds in the component list.
-    static func graphicsSignature(runner: String?, layer: GraphicsLayer, components: [Component]) -> String {
+    /// The builds whose shaders a layer keeps: the controller support and the engine fixes (ntdll, audio) are
+    /// "graphics" in the component list but build none, and DXMT's caches don't care for a DXVK update.
+    static func shaderComponents(_ layer: GraphicsLayer) -> Set<String>? {
+        switch layer {
+        case .dxmt: return [Engine.graphicsID, Engine.upstreamGraphicsID]
+        case .dxvk: return [Engine.dxvkID, Engine.dxvkUpstreamID, Engine.moltenVKID, Engine.kosmicKrispID]
+        case .d3dmetal: return [Engine.d3dMetalID]
+        case .wined3d: return []
+        case .automatic: return nil
+        }
+    }
+
+    /// What the shaders depend on: the engine, the layer, the builds of that layer in the component list, and for
+    /// D3DMetal the version in the engine (`Engine.deployedD3DMetalVersion`) – its caches are kept per version
+    /// (D3DMetalCaches), and one put in by hand isn't in the list. Up to 30.11.2026 every graphics build counted:
+    /// an update of the controller support said "Preparing shaders …" at the next start of every game.
+    static func graphicsSignature(runner: String?, layer: GraphicsLayer, components: [Component], d3dMetal: String? = nil) -> String {
+        let ids = shaderComponents(layer)
+        let noShaders: Set<String> = [Engine.gamepadID, Engine.engineFixID]
+        var builds = components.filter { $0.kind == .graphics && (ids?.contains($0.id) ?? !noShaders.contains($0.id)) }
+            .map { "\($0.id)@\($0.version)" }.sorted()
+        if layer == .d3dmetal, let d3dMetal { builds.append("in-engine@\(d3dMetal)") }
+        return ([runner ?? "", layer.rawValue] + builds).joined(separator: "|")
+    }
+
+    /// The signature as it was made up to 30.11.2026, every graphics build in it: a start recorded with it counts
+    /// for the signature of today, so the change brings no "Preparing shaders …" at each game's next start.
+    static func formerGraphicsSignature(runner: String?, layer: GraphicsLayer, components: [Component]) -> String {
         let builds = components.filter { $0.kind == .graphics }.map { "\($0.id)@\($0.version)" }.sorted()
         return ([runner ?? "", layer.rawValue] + builds).joined(separator: "|")
     }
@@ -191,8 +217,10 @@ enum LaunchPhase: Equatable {
 
     /// Shaders are built at a start with a signature the game never had. Kept was only the last one: MGS V, changing
     /// between D3DMetal and DXMT on 15.11.2026, said "Preparing shaders …" at almost every start.
-    static func isFirstStart(_ game: GameID, signature: String, defaults: UserDefaults = .standard) -> Bool {
-        !seenSignatures(game, defaults: defaults).contains(signature)
+    /// `former`: the same start's signature as made before (`formerGraphicsSignature`); seen, it counts.
+    static func isFirstStart(_ game: GameID, signature: String, former: String? = nil, defaults: UserDefaults = .standard) -> Bool {
+        let seen = seenSignatures(game, defaults: defaults)
+        return !seen.contains(signature) && !(former.map(seen.contains) ?? false)
     }
 
     static func recordStart(_ game: GameID, signature: String, defaults: UserDefaults = .standard) {

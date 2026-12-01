@@ -1,9 +1,23 @@
 import Foundation
 
-/// The shaders translated for this Mac: Steam's caches in each Windows library (DXVK state, Vulkan
-/// pipelines), DXMT's and KosmicKrisp's own, and the Metal caches macOS keeps for games under Wine
-/// (D3DMetal, MoltenVK, KosmicKrisp). All of it rebuilds itself – the next start of each game just
+/// The shaders translated for this Mac: Steam's caches in each Windows library (Vulkan pipelines),
+/// DXMT's, DXVK's state caches and KosmicKrisp's own, and the Metal caches macOS keeps for games under
+/// Wine (D3DMetal, MoltenVK, KosmicKrisp). All of it rebuilds itself – the next start of each game just
 /// takes longer.
+///
+/// Where each engine keeps them, and what may take them (30.11.2026):
+/// - D3DMetal: `<DARWIN_USER_CACHE_DIR>/d3dm/<exe>/shaders.cache`, Metal's own cache inside; one folder per
+///   D3DMetal version (D3DMetalCaches). D3DMetal clears it itself when its version.bin differs, and that
+///   holds the macOS version too ("air64-apple-macosx27.2.1"): after a macOS update every game builds again.
+/// - DXMT: its translations in `Engine.shaderCache` (`DXMT_SHADER_CACHE_PATH`, one file per Metal version),
+///   Metal's compiled code in `<DARWIN_USER_CACHE_DIR>/dxmt/<exe>/com.apple.metal`. `limitTranslations`
+///   clears the file above 4 GB.
+/// - DXVK-macOS 1.10.3: its state cache in `Engine.dxvkStateCache` (`DXVK_STATE_CACHE_PATH`); DXVK 3.x keeps
+///   none. MoltenVK keeps nothing on disk; Metal caches what it compiles under the loader's bundle ID
+///   (`bundleIDs`) – Game Mode on or off is another folder.
+/// - KosmicKrisp: `Engine.mesaShaderCache`, once Mesa keeps one (scripts/kosmickrisp/proposed/0003).
+/// - WineD3D: nothing of its own; Apple's OpenGL caches under the loader's bundle ID, as MoltenVK.
+/// The `<DARWIN_USER_CACHE_DIR>` (/var/folders/…/C) outlasts a restart: d3dm of 21.11. was there after the one on 22.11.2026.
 enum ShaderCaches {
     /// Processes whose Metal caches are the games': the Game Mode bundle and Wine's loaders.
     static let bundleIDs = ["io.github.lordhayne.nightforge.game", "org.winehq.wine", "com.codeweavers.CrossOver.wineloader"]
@@ -69,8 +83,9 @@ enum ShaderCaches {
     static func folders(steamapps: [URL],
                         dxmt: URL = Engine.shaderCache,
                         mesa: URL = Engine.mesaShaderCache,
+                        dxvk: URL = Engine.dxvkStateCache,
                         userCache: URL? = darwinUserCache) -> [URL] {
-        var folders = steamapps.map { $0.appendingPathComponent("shadercache", isDirectory: true) } + [dxmt, mesa]
+        var folders = steamapps.map { $0.appendingPathComponent("shadercache", isDirectory: true) } + [dxmt, mesa, dxvk]
         if let userCache {
             for id in bundleIDs {
                 folders += metalFolders.map { userCache.appendingPathComponent("\(id)/\($0)", isDirectory: true) }

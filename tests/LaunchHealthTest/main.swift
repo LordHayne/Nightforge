@@ -924,6 +924,55 @@ struct LaunchHealthTest {
         check(lastSeen.count == LaunchPhase.signaturesKept && lastSeen.last == "s\(LaunchPhase.signaturesKept + 1)"
               && LaunchPhase.isFirstStart(.steam(572), signature: "s0", defaults: shaderDefaults)
               && !LaunchPhase.isFirstStart(.steam(572), signature: "s2", defaults: shaderDefaults), "the last \(LaunchPhase.signaturesKept) are kept")
+        // Only what builds the layer's shaders counts (30.11.2026): an update of the controller support or the engine fixes
+        // said "Preparing shaders …" at the next start of every game.
+        let wine = "/wine/4.7.3/bin/wine"
+        let installed = [component("dxmt", "0.80", .graphics), component("graphics", "11.18-dxmt0.80-17", .graphics),
+                         component("dxvk-macos", "1.10.3", .graphics), component("dxvk", "3.1.1", .graphics),
+                         component("moltenvk", "1.4.2", .graphics), component("d3dmetal", "3.0", .graphics),
+                         component("gamepad", "4.7.3-15", .graphics), component("enginefix", "4.7.3-4", .graphics)]
+        func replaced(_ id: String, _ version: String) -> [Component] {
+            installed.map { $0.id == id ? component(id, version, .graphics) : $0 }
+        }
+        for layer in [GraphicsLayer.dxmt, .dxvk, .d3dmetal, .wined3d] {
+            let now = LaunchPhase.graphicsSignature(runner: wine, layer: layer, components: installed)
+            check(now == LaunchPhase.graphicsSignature(runner: wine, layer: layer, components: replaced("gamepad", "4.7.3-16"))
+                  && now == LaunchPhase.graphicsSignature(runner: wine, layer: layer, components: replaced("enginefix", "4.7.3-5")),
+                  "\(layer): the controller support and the engine fixes build no shaders")
+        }
+        let dxmtNow = LaunchPhase.graphicsSignature(runner: wine, layer: .dxmt, components: installed)
+        check(dxmtNow == LaunchPhase.graphicsSignature(runner: wine, layer: .dxmt, components: replaced("moltenvk", "1.4.3"))
+              && dxmtNow == LaunchPhase.graphicsSignature(runner: wine, layer: .dxmt, components: replaced("d3dmetal", "3.1")),
+              "DXMT's shaders don't care for MoltenVK or D3DMetal")
+        check(dxmtNow != LaunchPhase.graphicsSignature(runner: wine, layer: .dxmt, components: replaced("dxmt", "0.81"))
+              && dxmtNow != LaunchPhase.graphicsSignature(runner: wine, layer: .dxmt, components: replaced("graphics", "11.18-dxmt0.81-1")),
+              "a DXMT update counts")
+        let dxvkNow = LaunchPhase.graphicsSignature(runner: wine, layer: .dxvk, components: installed)
+        check(dxvkNow == LaunchPhase.graphicsSignature(runner: wine, layer: .dxvk, components: replaced("dxmt", "0.81"))
+              && dxvkNow != LaunchPhase.graphicsSignature(runner: wine, layer: .dxvk, components: replaced("moltenvk", "1.4.3"))
+              && dxvkNow != LaunchPhase.graphicsSignature(runner: wine, layer: .dxvk, components: replaced("dxvk-macos", "1.10.4")),
+              "DXVK's count DXVK and MoltenVK, not DXMT")
+        let wined3dNow = LaunchPhase.graphicsSignature(runner: wine, layer: .wined3d, components: installed)
+        check(wined3dNow == LaunchPhase.graphicsSignature(runner: wine, layer: .wined3d, components: replaced("dxvk-macos", "1.10.4"))
+              && wined3dNow != LaunchPhase.graphicsSignature(runner: "/wine/4.8/bin/wine", layer: .wined3d, components: installed),
+              "WineD3D's only the engine")
+        // D3DMetal: the version in the engine, which a beta put in by hand changes without the list; its caches are per version.
+        let d3dm30 = LaunchPhase.graphicsSignature(runner: wine, layer: .d3dmetal, components: installed, d3dMetal: "3.0")
+        let d3dm40 = LaunchPhase.graphicsSignature(runner: wine, layer: .d3dmetal, components: installed, d3dMetal: "4.0b3")
+        check(d3dm30 != d3dm40, "another D3DMetal in the engine counts")
+        check(LaunchPhase.graphicsSignature(runner: wine, layer: .dxmt, components: installed, d3dMetal: "4.0b3") == dxmtNow, "but not for DXMT")
+        LaunchPhase.recordStart(.steam(573), signature: d3dm30, defaults: shaderDefaults)
+        LaunchPhase.recordStart(.steam(573), signature: d3dm40, defaults: shaderDefaults)
+        check(!LaunchPhase.isFirstStart(.steam(573), signature: d3dm30, defaults: shaderDefaults), "back to 3.0 finds its shaders")
+        // A start recorded the way before still counts: the update brings no shaders line by itself.
+        let before30 = LaunchPhase.formerGraphicsSignature(runner: wine, layer: .dxmt, components: installed)
+        LaunchPhase.recordStart(.steam(574), signature: before30, defaults: shaderDefaults)
+        check(!LaunchPhase.isFirstStart(.steam(574), signature: dxmtNow, former: before30, defaults: shaderDefaults), "the signature of before counts")
+        check(LaunchPhase.isFirstStart(.steam(574), signature: dxmtNow, defaults: shaderDefaults), "(without it this would be a first start)")
+        let dxmtLater = replaced("dxmt", "0.81")
+        check(LaunchPhase.isFirstStart(.steam(574), signature: LaunchPhase.graphicsSignature(runner: wine, layer: .dxmt, components: dxmtLater),
+                                       former: LaunchPhase.formerGraphicsSignature(runner: wine, layer: .dxmt, components: dxmtLater),
+                                       defaults: shaderDefaults), "a real update is still a first start")
         check(Set([LaunchPhase.startingSteam, .signingIn, .signingInAgain, .steamCloudSync, .settingUp, .settingUpDotNet, .restartingSteam,
                    .restartingSteamForGame, .retrying("DXVK"), .startingSteamForMac, .signInInSteamWindow].map(\.hint)).count == 11,
               "every phase explains itself differently")

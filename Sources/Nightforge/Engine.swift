@@ -72,7 +72,8 @@ enum Engine {
     // 11: every start carries CloserLook.everyStart (step E5). 12: hide-steam-dock.dylib orders the network
     // interfaces (wrapper/network-order.c). Wine's device host loads it only when the session starts, so from
     // then on the signature carries DockHider.sessionVersion, and a new one ends the session too.
-    static let steamConfigVersion = 12
+    // 13: DXVK_STATE_CACHE_PATH (dxvkStateCache).
+    static let steamConfigVersion = 13
     static var gameEnvironment: [String: String] {
         var env = [
             // Compile shaders in the background instead of stalling the frame that first needs them.
@@ -87,10 +88,14 @@ enum Engine {
             // Rosetta runs AVX and AVX2 (macOS 15 and later) but only tells programs so when asked;
             // many newer games refuse to start or crash without it.
             "ROSETTA_ADVERTISE_AVX": "1",
-            // DXMT keeps the shaders it has translated in the Mac's per-user cache folder by default,
-            // which macOS empties at every restart – and then each game stutters through compiling
-            // them all over again. The user's Caches folder keeps them (and stays out of backups).
+            // DXMT keeps the shaders it has translated in the Mac's per-user cache folder by default; the
+            // user's Caches folder keeps them in one known place (and out of backups), where "Clear shaders"
+            // finds them.
             "DXMT_SHADER_CACHE_PATH": shaderCache.path,
+            // DXVK-macOS 1.10.3 writes its state cache (<exe>.dxvk-cache) into the program's working folder
+            // otherwise: another one for a game started from a launcher or a subfolder, none where the folder
+            // can't be written, and out of reach of "Clear shaders". DXVK 2.7 and later keep none.
+            "DXVK_STATE_CACHE_PATH": windowsPath(dxvkStateCache),
         ]
         // Apple's Metal HUD: DXMT draws with Metal directly, so this is its FPS display. Only an
         // environment variable turns it on, and games get theirs from Steam, hence app-wide.
@@ -137,6 +142,18 @@ enum Engine {
             .appendingPathComponent("Nightforge/dxmt", isDirectory: true)
     }
 
+    /// Where DXVK keeps its state caches, one file per program name (`<exe>.dxvk-cache`) for all games. Two games
+    /// whose programs share a name share a file: its entries are keyed by shader, and DXVK builds only the
+    /// pipelines whose shaders the running game creates.
+    static var dxvkStateCache: URL {
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Nightforge/dxvk", isDirectory: true)
+    }
+
+    /// A Mac path as a Windows program opens it: through Wine's Z: drive, with forward slashes (DXVK puts a "/"
+    /// before the file name). A bare "/Users/…" would be taken as C:\Users\….
+    static func windowsPath(_ url: URL) -> String { "Z:" + url.path }
+
     /// Where Mesa keeps KosmicKrisp's translated shaders (MSL), next to DXMT's instead of ~/.cache.
     static var mesaShaderCache: URL {
         FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
@@ -170,6 +187,7 @@ enum Engine {
     /// Writes `prefixRegistry` into the prefix once (its stamp there says so); a fresh prefix gets it again.
     static func applyPrefixRegistry(wine: URL) {
         try? FileManager.default.createDirectory(at: shaderCache, withIntermediateDirectories: true)
+        try? FileManager.default.createDirectory(at: dxvkStateCache, withIntermediateDirectories: true)
         let marker = stamp(in: prefix, name: "registry")
         guard readStamp(marker) != prefixRegistryVersion else { return }
         if importRegistry(prefixRegistry, wine: wine) { writeStamp(marker, prefixRegistryVersion) }

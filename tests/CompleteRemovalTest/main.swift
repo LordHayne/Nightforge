@@ -114,6 +114,7 @@ struct CompleteRemovalTest {
         write(library.appendingPathComponent("HTTPStorages/io.github.lordhayne.nightforge/httpstorages.sqlite"))
         write(places.userCache!.appendingPathComponent("io.github.lordhayne.nightforge.game/com.apple.metal/x.data"))
         write(places.userCache!.appendingPathComponent("org.winehq.wine/com.apple.metal/y.data"))
+        write(places.userCache!.appendingPathComponent("dxmt/Overwatch.exe/com.apple.metal/16777235_355/functions.data"))
         // … saves in the Windows environment …
         write(user.appendingPathComponent("AppData/Roaming/Hades/Profile1.sav"), "hades save")
         write(user.appendingPathComponent("AppData/Local/Pal/Saved/SaveGames/0/World.sav"), "palworld world")
@@ -137,7 +138,7 @@ struct CompleteRemovalTest {
         let names = Set(CompleteRemoval.saveSources(places).map(\.name))
         check(names == ["crossover/Documents", "crossover/AppData/Roaming", "crossover/AppData/Local/Pal",
                         "Steam userdata/158043902/550"], "the saves, no caches or Steam's own: \(names.sorted())")
-        check(CompleteRemoval.targets(places).count == 6, "six things to remove: \(CompleteRemoval.targets(places).map(\.lastPathComponent))")
+        check(CompleteRemoval.targets(places).count == 7, "seven things to remove: \(CompleteRemoval.targets(places).map(\.lastPathComponent))")
 
         places.settingsDomain = TestDefaults.domain("settings")
         let defaults = UserDefaults(suiteName: places.settingsDomain)!
@@ -158,6 +159,7 @@ struct CompleteRemovalTest {
         check(!exists(places.userCache!.appendingPathComponent("io.github.lordhayne.nightforge.game")), "the game bundle's caches are gone")
         check(!exists(game), "the Windows games went with the Windows environment")
         check(!exists(places.userCache!.appendingPathComponent("org.winehq.wine/com.apple.metal")), "Wine's shader cache is gone")
+        check(!exists(places.userCache!.appendingPathComponent("dxmt")), "DXMT's Metal caches per program are gone")
         check([steamForMac, crossOver, otherCache, wineOther, oldDocs].allSatisfy(exists),
               "Steam for Mac, CrossOver, other apps' caches, Wine's other files and your documents stay")
         check(defaults.object(forKey: "library.hidden") == nil, "the settings are gone")

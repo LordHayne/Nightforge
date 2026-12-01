@@ -586,7 +586,8 @@ struct EngineLayoutTest {
               "the values earlier versions wrote there are taken away")
         check(!registry.contains("=\"") && registry.contains("[HKEY_LOCAL_MACHINE\\System\\CurrentControlSet\\Services\\winebus]"),
               "nothing is set in the user environment; the controller setting stays")
-        check(Set(Engine.gameEnvironment.keys).isSubset(of: Set(Engine.formerRegistryEnvironment)),
+        // DXVK_STATE_CACHE_PATH came after the registry was given up (30.11.2026): no version wrote it there.
+        check(Set(Engine.gameEnvironment.keys).subtracting(["DXVK_STATE_CACHE_PATH"]).isSubset(of: Set(Engine.formerRegistryEnvironment)),
               "every game setting earlier versions could have left there is on the list")
         check(Set(Engine.gameEnvironment.keys).isSubset(of: Set(Engine.steamEnvironment.keys)),
               "and each of them comes with Steam's own environment")

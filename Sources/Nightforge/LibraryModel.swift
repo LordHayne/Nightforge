@@ -5407,11 +5407,14 @@ final class LibraryModel: ObservableObject {
                     await Engine.offMain { Engine.applyRetinaMode(wine) }
                     launchPhase = nil
                 }
-                let shaders = LaunchPhase.graphicsSignature(runner: runner, layer: layer,
-                                                            components: ComponentStore.localManifest()?.components ?? [])
+                let installed = ComponentStore.localManifest()?.components ?? []
+                let inEngine = layer == .d3dmetal && game.bottle.isBuiltIn
+                    ? await Engine.offMain { [runner] in Engine.deployedD3DMetalVersion(wine: runner.map { URL(fileURLWithPath: $0) }) } : nil
+                let shaders = LaunchPhase.graphicsSignature(runner: runner, layer: layer, components: installed, d3dMetal: inEngine)
+                let formerShaders = LaunchPhase.formerGraphicsSignature(runner: runner, layer: layer, components: installed)
                 // Starting it again another way, and the player pressed Play meanwhile: theirs has the curtain.
                 if Task.isCancelled { return }
-                launchBuildsShaders = game.bottle.isBuiltIn && LaunchPhase.isFirstStart(game.gameID, signature: shaders)
+                launchBuildsShaders = game.bottle.isBuiltIn && LaunchPhase.isFirstStart(game.gameID, signature: shaders, former: formerShaders)
                 GameLog.note(GameTest.startNote(game: game.name, way: way, engine: build?.engine))  // the ways a start took (GameTest)
                 // What this start is held to (GameTest.held reads it): the limit goes to DXMT, DXVK and D3DMetal,
                 // as MetalFX does – Wine's own Direct3D takes neither.
