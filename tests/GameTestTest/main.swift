@@ -425,6 +425,20 @@ struct GameTestTest {
               "… and read back: a limit, none, and what lowered it")
         check(GameTest.held(of: "Twice", in: limitLog) == GameTest.Held(frameLimit: 40, refreshRate: 120, metalFX: true, throttled: "lowPower"),
               "the last start's line counts")
+        // What a start really has of the limit asked for: none on Wine's own Direct3D, and none possible on D3DMetal where
+        // Nightforge's library stays out of the game (a cheat protection); the line says so instead of "60 FPS".
+        func starting(_ layer: GraphicsLayer, handsOff: Bool, limit: Int = 60) -> GameTest.Held {
+            GameTest.Held.starting(limit: limit, layer: layer, handsOff: handsOff, refreshRate: 120, metalFX: false, throttled: nil)
+        }
+        check(starting(.d3dmetal, handsOff: false).frameLimit == 60 && starting(.dxmt, handsOff: true).frameLimit == 60
+              && starting(.dxvk, handsOff: true).frameLimit == 60, "held: Nightforge's on D3DMetal, DXMT's and DXVK's own with any game")
+        check(starting(.wined3d, handsOff: false).frameLimit == 0 && starting(.wined3d, handsOff: true).unheld == nil, "WineD3D: none, as before")
+        let unheld = starting(.d3dmetal, handsOff: true)
+        let unheldLine = GameTest.limitNote(game: "Guarded", unheld)
+        check(unheld.frameLimit == 0 && unheldLine == "Frame limit of Guarded: none at 120 Hz, MetalFX off, none possible on D3DMetal with cheat protection (asked 60 FPS)",
+              "D3DMetal with a cheat protection: \(unheldLine)")
+        check(GameTest.held(of: "Guarded", in: unheldLine) == GameTest.Held(frameLimit: 0, refreshRate: 120, metalFX: false), "and reads back as no limit")
+        check(starting(.d3dmetal, handsOff: true, limit: 0).unheld == nil, "nothing asked: nothing to say")
         check(GameTest.held(of: "Broken", in: limitLog) == nil && GameTest.held(of: "Half", in: limitLog) == nil && GameTest.held(of: "Other", in: limitLog) == nil,
               "a line that doesn't read, or none: nothing known – no limit made up")
         check(GameTest.measure(of: "ABZU", way: "dxmt", in: limitLog, frames: full, held: GameTest.held(of: "ABZU", in: limitLog)).frameLimit == 0,

@@ -92,6 +92,19 @@ extension GameTest {
         var refreshRate: Int
         var metalFX: Bool
         var throttled: String?
+        /// A limit that was asked for and that nothing holds on this start; `frameLimit` is 0 then. Only said in
+        /// the log: reading it back, the start counts as one without a limit.
+        var unheld: Int?
+
+        /// The limit as the start really has it. Wine's own Direct3D takes none. On D3DMetal it's Nightforge's
+        /// library in the game's process that holds it (D3DMetalPace), and a game with an anti-cheat or a cheat
+        /// protection of its own (`handsOff`) never gets that: none is possible there.
+        static func starting(limit: Int, layer: GraphicsLayer, handsOff: Bool, refreshRate: Int, metalFX: Bool,
+                             throttled: String?) -> Held {
+            let unheld = layer == .d3dmetal && handsOff && limit > 0 ? limit : nil
+            return Held(frameLimit: layer == .wined3d || unheld != nil ? 0 : limit, refreshRate: refreshRate,
+                        metalFX: metalFX, throttled: throttled, unheld: unheld)
+        }
     }
 
     /// What a start is held to, for the log – a line per start, so that a frame rate under a limit ("holds
@@ -101,6 +114,7 @@ extension GameTest {
     static func limitNote(game: String, _ held: Held) -> String {
         "Frame limit of \(game): \(held.frameLimit > 0 ? "\(held.frameLimit) FPS" : "none") at \(held.refreshRate) Hz, "
             + "MetalFX \(held.metalFX ? "on" : "off")" + (held.throttled.map { ", throttled by \($0)" } ?? "")
+            + (held.unheld.map { ", none possible on D3DMetal with cheat protection (asked \($0) FPS)" } ?? "")
     }
 
     /// The game's last `limitNote` in a stretch of the log; nil where there's none or it doesn't read.

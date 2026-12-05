@@ -874,7 +874,12 @@ und überholt (kennt Schritt E, den Vorhang nach der Regel und das Laufwerk nich
   `claude/sad-nightingale-196da3`, Tests grün, nicht live gesehen (Live-Anleitung Teil B, B9–B11).
 - [x] Shader-Hinweis nur beim ersten Mal: Kette auf `bb80f7f` grün (121 Reihen, 281 pytest), noch nicht eingespielt.
 - [ ] Erlebnis-Audit E9, E10 (Board), E11: Entscheidungen des Nutzers.
-- [ ] Ehrliche Zeile für D3DMetal („none possible on D3DMetal“) in `LibraryModel.swift`/`GameLog`/Kommentar `Engine.swift`.
+- [x] Ehrliche Zeile für D3DMetal („none possible on D3DMetal“) in `LibraryModel.swift`/`GameLog`/Kommentar `Engine.swift`.
+  **5.12.:** Seit 0.3.5 hält Nightforge das Limit auf D3DMetal selbst (`D3DMetalPace`), der Kommentar in `Engine.swift`
+  sagt das schon. Ohne Limit bleibt dort nur ein Spiel mit Cheat-Schutz: Dessen Startzeile heißt jetzt „Frame limit
+  of …: none …, none possible on D3DMetal with cheat protection (asked 60 FPS)“ statt „60 FPS“. Offen: Der
+  Spieletest und die Läuft-Liste behandeln D3DMetal noch ganz als „hält kein Limit“ (`GameTestMeasure.steady` und
+  „keins möglich“, `scripts/laeuft-liste.py` prüfen).
 
 **2. Live-Runde auf dem Endstand:**
 - Schon live gesehen: Fehlstart → Abhilfe → Bild (ABZU), Fenster des Spiels als Fehlstart, genauerer Blick, Zertifikat-Frage

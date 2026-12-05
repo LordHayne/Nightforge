@@ -5422,10 +5422,10 @@ final class LibraryModel: ObservableObject {
                 launchBuildsShaders = game.bottle.isBuiltIn && LaunchPhase.isFirstStart(game.gameID, signature: shaders, cacheThere: cacheThere)
                 GameLog.note(GameTest.startNote(game: game.name, way: way, engine: build?.engine))  // the ways a start took (GameTest)
                 // What this start is held to (GameTest.held reads it): the limit goes to DXMT, DXVK and D3DMetal,
-                // as MetalFX does – Wine's own Direct3D takes neither.
+                // as MetalFX does – Wine's own Direct3D takes neither, nor D3DMetal the limit under a cheat protection.
                 if game.bottle.isBuiltIn {
-                    GameLog.note(GameTest.limitNote(game: game.name, GameTest.Held(
-                        frameLimit: layer == .wined3d ? 0 : frameLimit, refreshRate: refreshRate,
+                    GameLog.note(GameTest.limitNote(game: game.name, GameTest.Held.starting(
+                        limit: frameLimit, layer: layer, handsOff: handsOff, refreshRate: refreshRate,
                         metalFX: layer.upscales && options.effectiveUpscaling(profile: profile), throttled: throttled)))
                     // Measuring play (the hidden switch gameTest.measurePlay): when the session began and under what.
                     if GameTest.measuresPlay(), !GameTest.active {
