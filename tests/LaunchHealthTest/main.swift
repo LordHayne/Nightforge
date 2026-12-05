@@ -906,7 +906,7 @@ struct LaunchHealthTest {
         let otherLayer = LaunchPhase.graphicsSignature(runner: "/wine/4.7.3/bin/wine", layer: .dxvk, components: before)
         check(LaunchPhase.isFirstStart(.steam(570), signature: otherLayer, defaults: shaderDefaults), "so does another layer")
         let otherEngine = LaunchPhase.graphicsSignature(runner: "/wine/4.8/bin/wine", layer: .dxmt, components: before)
-        check(LaunchPhase.isFirstStart(.steam(570), signature: otherEngine, defaults: shaderDefaults), "and a new engine")
+        check(otherEngine == signature, "a new Wine build doesn't: DXMT's cache is outside the engine")
         // Every signature seen, not only the last (MGS V between D3DMetal and DXMT, 15.11.2026): a way back is no first start.
         LaunchPhase.recordStart(.steam(570), signature: otherLayer, defaults: shaderDefaults)
         check(!LaunchPhase.isFirstStart(.steam(570), signature: signature, defaults: shaderDefaults)
@@ -964,15 +964,27 @@ struct LaunchHealthTest {
         LaunchPhase.recordStart(.steam(573), signature: d3dm30, defaults: shaderDefaults)
         LaunchPhase.recordStart(.steam(573), signature: d3dm40, defaults: shaderDefaults)
         check(!LaunchPhase.isFirstStart(.steam(573), signature: d3dm30, defaults: shaderDefaults), "back to 3.0 finds its shaders")
-        // A start recorded the way before still counts: the update brings no shaders line by itself.
-        let before30 = LaunchPhase.formerGraphicsSignature(runner: wine, layer: .dxmt, components: installed)
-        LaunchPhase.recordStart(.steam(574), signature: before30, defaults: shaderDefaults)
-        check(!LaunchPhase.isFirstStart(.steam(574), signature: dxmtNow, former: before30, defaults: shaderDefaults), "the signature of before counts")
-        check(LaunchPhase.isFirstStart(.steam(574), signature: dxmtNow, defaults: shaderDefaults), "(without it this would be a first start)")
-        let dxmtLater = replaced("dxmt", "0.81")
-        check(LaunchPhase.isFirstStart(.steam(574), signature: LaunchPhase.graphicsSignature(runner: wine, layer: .dxmt, components: dxmtLater),
-                                       former: LaunchPhase.formerGraphicsSignature(runner: wine, layer: .dxmt, components: dxmtLater),
-                                       defaults: shaderDefaults), "a real update is still a first start")
+        // Starts recorded before still count: with the Wine build in front (up to 5.12.2026), and with every graphics
+        // build in it (up to 30.11.2026). The entries below are as those versions stored them.
+        let all = installed.map { "\($0.id)@\($0.version)" }.sorted().joined(separator: "|")
+        shaderDefaults.set(["\(wine)|dxmt|\(all)"], forKey: "shaders.\(GameID.steam(574).key)")
+        check(!LaunchPhase.isFirstStart(.steam(574), signature: dxmtNow, defaults: shaderDefaults), "the signature with every build counts")
+        shaderDefaults.set(["/wine/4.6/bin/wine|dxmt|dxmt@0.80|graphics@11.18-dxmt0.80-17",
+                            "\(wine)|dxmt|dxmt@0.80|graphics@11.18-dxmt0.80-17",
+                            "\(wine)|d3dmetal|d3dmetal@3.0|in-engine@4.0b3",
+                            "\(wine)|wined3d"], forKey: "shaders.\(GameID.steam(575).key)")
+        check(!LaunchPhase.isFirstStart(.steam(575), signature: dxmtNow, defaults: shaderDefaults)
+              && !LaunchPhase.isFirstStart(.steam(575), signature: d3dm40, defaults: shaderDefaults)
+              && !LaunchPhase.isFirstStart(.steam(575), signature: wined3dNow, defaults: shaderDefaults), "so does the one with the Wine build")
+        check(LaunchPhase.isFirstStart(.steam(575), signature: d3dm30, defaults: shaderDefaults), "3.0 wasn't in the engine then")
+        check(LaunchPhase.seenSignatures(.steam(575), defaults: shaderDefaults) == [dxmtNow, d3dm40, wined3dNow],
+              "two engines' starts on one cache are one entry")
+        let dxmtLater = LaunchPhase.graphicsSignature(runner: wine, layer: .dxmt, components: replaced("dxmt", "0.81"))
+        check(LaunchPhase.isFirstStart(.steam(575), signature: dxmtLater, defaults: shaderDefaults), "a real update is still a first start")
+        check(!LaunchPhase.isFirstStart(.steam(576), signature: d3dm30, cacheThere: true, defaults: shaderDefaults),
+              "a cache on disk: no line, though nothing is remembered")
+        LaunchPhase.forgetStarts(layer: .dxmt, defaults: shaderDefaults)
+        check(LaunchPhase.seenSignatures(.steam(575), defaults: shaderDefaults) == [d3dm40, wined3dNow], "only DXMT's starts are forgotten")
         check(Set([LaunchPhase.startingSteam, .signingIn, .signingInAgain, .steamCloudSync, .settingUp, .settingUpDotNet, .restartingSteam,
                    .restartingSteamForGame, .retrying("DXVK"), .startingSteamForMac, .signInInSteamWindow].map(\.hint)).count == 11,
               "every phase explains itself differently")

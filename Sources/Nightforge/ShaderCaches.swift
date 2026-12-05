@@ -69,7 +69,7 @@ enum ShaderCaches {
         let bytes = files.reduce(Int64(0)) { $0 + ((try? fm.attributesOfItem(atPath: $1.path))?[.size] as? Int64 ?? 0) }
         guard bytes > limit else { return 0 }
         for file in files { try? fm.removeItem(at: file) }
-        forgetPreparedGames(defaults)
+        LaunchPhase.forgetStarts(layer: .dxmt, defaults: defaults)  // the other layers' caches stay
         return bytes
     }
 
@@ -151,6 +151,24 @@ enum D3DMetalCaches {
         let name = version.trimmingCharacters(in: .whitespaces)
             .replacingOccurrences(of: #"[^A-Za-z0-9._-]"#, with: "_", options: .regularExpression)
         return name.isEmpty || name.allSatisfy({ $0 == "." }) ? nil : name
+    }
+
+    /// What D3DMetal lays out in a new cache before there is a shader in it (EpicWebHelper's, 5.12.2026).
+    static let emptyCacheFile = 65_536
+
+    /// Whether D3DMetal `version` already keeps shaders for one of a game's `programs`:
+    /// `nightforge-d3dm/<version>/<exe>/shaders.cache/<GPU>/stage_cache.bin`, beyond its empty size.
+    static func holds(version: String?, programs: [String], userCache: URL? = appUserCache) -> Bool {
+        guard let userCache, let name = version.flatMap(folderName) else { return false }
+        let fm = FileManager.default
+        let store = userCache.appendingPathComponent(storeName, isDirectory: true).appendingPathComponent(name, isDirectory: true)
+        return programs.contains { program in
+            let cache = store.appendingPathComponent(program, isDirectory: true).appendingPathComponent("shaders.cache", isDirectory: true)
+            return ((try? fm.contentsOfDirectory(atPath: cache.path)) ?? []).contains { gpu in
+                let stages = cache.appendingPathComponent(gpu).appendingPathComponent("stage_cache.bin").path
+                return ((try? fm.attributesOfItem(atPath: stages))?[.size] as? Int ?? 0) > emptyCacheFile
+            }
+        }
     }
 
     /// Whether `d3dm` is the link this makes (into `nightforge-d3dm`).

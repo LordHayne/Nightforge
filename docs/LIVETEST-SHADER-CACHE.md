@@ -14,6 +14,8 @@ Stand 30.11.2026. Ziel: Ein zweiter Start desselben Spiels mit derselben Engine 
 
 **Gefunden, was „Shader neu“ vortäuschte:** Der Vorhang-Hinweis „Erster Start mit dieser Grafikfassung: Shader werden vorbereitet“ hing an **allen** Bauteilen der Art „graphics“. Dazu gehören auch `gamepad` (winebus) und `enginefix` (ntdll, Audio), obwohl beide keine Shader bauen. Jedes Controller- oder Engine-Fix-Update ließ den Hinweis deshalb beim nächsten Start **jedes** Spiels erscheinen. Ein DXVK-Update tat dasselbe bei DXMT-Spielen. Jetzt zählen je Engine nur noch ihre eigenen Bauteile, bei D3DMetal zusätzlich die Fassung in der Engine. Ein früher gespeicherter Schlüssel zählt weiter, deshalb bringt dieses Update den Hinweis nicht von selbst.
 
+**5.12.:** Auch die Wine-Engine zählt für DXMT, DXVK und D3DMetal nicht mehr, weil keiner ihrer Cache-Orte von ihr abhängt (WineD3D: weiterhin). Bei D3DMetal kommt außerdem kein Hinweis, wenn unter `nightforge-d3dm/<Fassung>/<exe>` für eines der Spielprogramme schon Shader liegen. Nach einem macOS-Update baut D3DMetal neu, ohne dass der Hinweis kommt (wie bisher).
+
 **Bleibt außerhalb von Nightforge:**
 - Ein macOS-Update entwertet die Metal- und D3DMetal-Caches.
 - UE-Spiele verwerfen ihren PSO-Cache, wenn sich die gemeldete GPU oder der Treiber ändert. Das passiert nur bei einem Engine- oder Fassungswechsel oder bei D3DM_VENDOR_ID aus einem Profil.
@@ -48,3 +50,5 @@ ls -l "$C/d3dm"                                   # soll ein Link sein: d3dm -> 
 **Optional, DXVK (DX10/11 mit Grafik „DXVK“):** Nach dem ersten Start liegt `~/Library/Caches/Nightforge/dxvk/<exe>.dxvk-cache` dort. Nach dem zweiten ist die Datei kaum gewachsen, und im Spielordner entsteht keine neue `.dxvk-cache`.
 
 Falls bei Spiel 1 trotzdem neu gebaut wird: `ls -la "$C/nightforge-d3dm"` zeigen und notieren, ob seit dem letzten Start ein macOS-Update kam (`sw_vers`).
+
+**Hinweis ohne Eintrag, D3DMetal:** Vor einem Start eines schon gespielten D3DMetal-Spiels dessen Eintrag löschen (`defaults delete io.github.lordhayne.nightforge shaders.<Spiel>`), dann starten: kein Hinweis, weil der Cache da ist.

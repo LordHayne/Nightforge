@@ -98,19 +98,21 @@ struct ShaderCachesTest {
         // MARK: Upper limit
         let shared = root.appendingPathComponent("limit/dxmt", isDirectory: true)
         let limitDefaults = TestDefaults.suite("translation-limit")
-        limitDefaults.set(true, forKey: "shaders.550")
+        limitDefaults.set(["dxmt|dxmt@0.80"], forKey: "shaders.550")
+        limitDefaults.set(["dxmt|dxmt@0.80", "d3dmetal|d3dmetal@3.0"], forKey: "shaders.570")
         limitDefaults.set(true, forKey: "library.hidden")
         let database = shared.appendingPathComponent("shaders_320.db"), journal = shared.appendingPathComponent("shaders_320.db-wal")
         let lock = shared.appendingPathComponent("shaders_320.db-lock"), other = shared.appendingPathComponent("pipelines/recipe.json")
         write(database, bytes: 600); write(journal, bytes: 300); write(lock, bytes: 0); write(other, bytes: 5000)
         check(ShaderCaches.limitTranslations(in: shared, limit: 1000, defaults: limitDefaults) == 0, "under the limit nothing goes")
         check([database, journal, lock].allSatisfy(exists), "and the files stay")
-        check(limitDefaults.bool(forKey: "shaders.550"), "as does what the app remembers")
+        check(limitDefaults.object(forKey: "shaders.550") != nil, "as does what the app remembers")
         write(journal, bytes: 500)
         check(ShaderCaches.limitTranslations(in: shared, limit: 1000, defaults: limitDefaults) == 1100, "over the limit, journal counted: all of it")
         check(![database, journal, lock].contains(where: exists), "the file, its journal and its lock go together")
         check(exists(other), "anything else in the folder stays")
         check(limitDefaults.object(forKey: "shaders.550") == nil, "the next start says again that it prepares shaders")
+        check(limitDefaults.stringArray(forKey: "shaders.570") == ["d3dmetal|d3dmetal@3.0"], "D3DMetal's cache stayed, so does its start")
         check(limitDefaults.bool(forKey: "library.hidden"), "other settings stay")
         check(ShaderCaches.limitTranslations(in: root.appendingPathComponent("nowhere"), limit: 0, defaults: limitDefaults) == 0, "no folder, nothing to do")
         // The real limit, without writing gigabytes: a sparse file.
@@ -181,5 +183,19 @@ struct ShaderCachesTest {
         check(!D3DMetalCaches.isOwnLink(userCache: userCache), "and isn't taken for Nightforge's")
         check(D3DMetalCaches.folderName("../x") == ".._x" && D3DMetalCaches.folderName("..") == nil && D3DMetalCaches.folderName("4.0b3") == "4.0b3",
               "a version is one folder name")
+
+        // Whether a game's cache is there for the shaders line: this version's, one of its programs, with shaders in it.
+        let programs = ["launcher.exe", "b1-Win64-Shipping.exe"]
+        func holds(_ version: String?, _ programs: [String]) -> Bool {
+            D3DMetalCaches.holds(version: version, programs: programs, userCache: userCache)
+        }
+        let stages = userCache.appendingPathComponent("nightforge-d3dm/3.0/" + wukong)
+        write(stages, bytes: D3DMetalCaches.emptyCacheFile)
+        check(!holds("3.0", programs), "the size D3DMetal lays a new cache out in is no shader yet")
+        write(stages, bytes: D3DMetalCaches.emptyCacheFile + 1)
+        check(holds("3.0", programs), "Wukong's cache is there")
+        check(!holds("4.0b3", ["other.exe"]) && !holds("3.0", ["other.exe"]) && !holds("3.0", []), "not another program's")
+        check(!holds("5.0", programs) && !holds(nil, programs), "not another version's, none without a version")
+        check(!D3DMetalCaches.holds(version: "3.0", programs: programs, userCache: nil), "none outside the app")
     }
 }

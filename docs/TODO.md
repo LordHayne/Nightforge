@@ -970,6 +970,12 @@ gezielt geprüft; die Laufwerk-Übernahme ist nur für GOG live gesehen; vieles 
   Vorschlag: je Spiel alle gesehenen Kombinationen merken; der Hinweis kommt dann nur beim wirklich ersten Start einer
   Kombination. **Entschieden vom Nutzer (15.11.): „Ja, beheben“** – bei der Diagnose-Session. Die Testskripte stellten `shaders.*` nicht mit zurück: für ABZU (dxmt) und Alan Wake (wined3d) von
   Hand nachgeholt, 16:49.
+  **5.12. nachgezogen, Signatur nach dem Cache-Ort:** DXMT, DXVK und D3DMetal halten ihre Caches außerhalb der
+  Wine-Engine, die Signatur begann aber mit deren Pfad: Jedes Engine-Update brachte den Hinweis bei jedem Spiel. Jetzt
+  zählen Grafikweg und dessen Bausteine (D3DMetal: die Fassung in der Engine, wie der Cache-Ordner), nur WineD3D zählt
+  die Engine; alte Einträge gelten weiter. Liegt für D3DMetal-Fassung und Spielprogramm schon ein Cache
+  (`D3DMetalCaches.holds`), kommt kein Hinweis, auch ohne Eintrag. DXMTs 4-GB-Grenze vergisst nur noch DXMT-Starts,
+  nicht mehr alle. Live offen: docs/LIVETEST-SHADER-CACHE.md.
 
 **Vorhang nach der Regel, eingespielt und erster Live-Fall (15.11., Testbuild `9bda7de`, 16:36; ABZU 16:40 mit
 `gameTest.testFinding`):** „Curtain: "Noch ein Versuch …" – the game closed right away, Nightforge looks into it“,

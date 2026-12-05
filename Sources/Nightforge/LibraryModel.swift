@@ -5411,10 +5411,15 @@ final class LibraryModel: ObservableObject {
                 let inEngine = layer == .d3dmetal && game.bottle.isBuiltIn
                     ? await Engine.offMain { [runner] in Engine.deployedD3DMetalVersion(wine: runner.map { URL(fileURLWithPath: $0) }) } : nil
                 let shaders = LaunchPhase.graphicsSignature(runner: runner, layer: layer, components: installed, d3dMetal: inEngine)
-                let formerShaders = LaunchPhase.formerGraphicsSignature(runner: runner, layer: layer, components: installed)
+                // Not remembered, but D3DMetal's cache for this version may be there all the same.
+                var cacheThere = false
+                if let inEngine, LaunchPhase.isFirstStart(game.gameID, signature: shaders) {
+                    let installDir = game.installDir
+                    cacheThere = await Engine.offMain { D3DMetalCaches.holds(version: inEngine, programs: Engine.executables(in: installDir)) }
+                }
                 // Starting it again another way, and the player pressed Play meanwhile: theirs has the curtain.
                 if Task.isCancelled { return }
-                launchBuildsShaders = game.bottle.isBuiltIn && LaunchPhase.isFirstStart(game.gameID, signature: shaders, former: formerShaders)
+                launchBuildsShaders = game.bottle.isBuiltIn && LaunchPhase.isFirstStart(game.gameID, signature: shaders, cacheThere: cacheThere)
                 GameLog.note(GameTest.startNote(game: game.name, way: way, engine: build?.engine))  // the ways a start took (GameTest)
                 // What this start is held to (GameTest.held reads it): the limit goes to DXMT, DXVK and D3DMetal,
                 // as MetalFX does – Wine's own Direct3D takes neither.
