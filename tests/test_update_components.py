@@ -1,5 +1,7 @@
 """An optional component (D3DMetal, pinned to a release that may not exist yet) stays out of the
 list instead of stopping the nightly run for every other component."""
+import contextlib
+import hashlib
 import importlib.util
 import io
 import json
@@ -52,7 +54,7 @@ class OptionalComponentTests(unittest.TestCase):
         unpinned = {key: value for key, value in SOURCE.items() if key != "tag"}
         with mock.patch.object(update_components, "get_json", lambda url: []):
             self.assertIsNone(update_components.build({**unpinned, "optional": True}))
-            with self.assertRaises(SystemExit):
+            with self.assertRaises(update_components.SourceError):
                 update_components.build(unpinned)
 
     def test_the_shipped_sources_pin_the_final_toolkit_and_the_manifest_holds_no_beta(self):
@@ -129,14 +131,16 @@ class ProposalTests(unittest.TestCase):
 
         sources = self.sources()
         with mock.patch.object(update_components, "get_json", get_json):
-            moves = update_components.propose_newer(sources)
+            failed = []
+            moves = update_components.propose_newer(sources, failed)
+        self.assertEqual(failed, [])
         self.assertEqual(moves, [("dxmt", "v0.80", "v0.81")], "the draft/pre-release isn't proposed; the up-to-date one and the others stay")
         self.assertEqual([s.get("tag") for s in sources], ["v0.81", "20260125", "11.18", None])
 
     def test_nothing_is_proposed_without_a_stable_release(self):
         sources = self.sources()[:1]
         with mock.patch.object(update_components, "get_json", lambda url: [release("v0.81-rc1", prerelease=True), release("v0.82", draft=True)]):
-            self.assertEqual(update_components.propose_newer(sources), [])
+            self.assertEqual(update_components.propose_newer(sources, []), [])
         self.assertEqual(sources[0]["tag"], "v0.80")
 
     def test_the_changes_in_words(self):
@@ -180,7 +184,125 @@ class ProposalTests(unittest.TestCase):
             self.assertEqual(json.loads(manifest.read_text())["components"][0]["version"], "0.81")
 
 
+def tagged(tag, *names):
+    return {**release(tag), "assets": [{"name": name, "size": 7, "digest": "sha256:" + hashlib.sha256(name.encode()).hexdigest(),
+                                         "browser_download_url": f"https://example.test/{name}"} for name in names]}
+
+
+class OneSourceFailsTests(unittest.TestCase):
+    """Upstream renamed its files (Wine 11.18, 30.11.2026) and the nightly run stopped there: nothing else was
+    proposed. One source that can't be looked at keeps its entry and pin, the others go on, the run ends red."""
+
+    SOURCES = [
+        {"id": "wine", "kind": "engine", "repo": "o/wine", "tag": "11.18", "asset": r"^wine-[0-9.]+-old\.tar\.xz$", "license": "MIT"},
+        {"id": "dxvk", "kind": "graphics", "repo": "o/dxvk", "tag": "v3.1", "asset": r"^dxvk-[0-9.]+\.tar\.gz$", "license": "MIT", "propose": True},
+        {"id": "dxmt", "kind": "graphics", "repo": "o/dxmt", "tag": "v0.80", "asset": r"^dxmt-v[0-9.]+\.tar\.gz$", "license": "MIT", "propose": True},
+    ]
+    LISTED = [{"id": id, "version": version, "sha256": digit * 64, "size": 1, "license": "MIT", "url": f"https://example.test/listed-{id}"}
+              for id, version, digit in (("wine", "11.18", "1"), ("dxvk", "3.1", "2"), ("dxmt", "0.80", "3"))]
+
+    def run_with(self, releases, arguments=("--propose",)):
+        """`releases`: tag -> release of each repo, newest first; a repo that is an exception raises it."""
+
+        def get_json(url):
+            repo, rest = re.search(r"repos/([^/]+/[^/]+)/releases(.*)", url).groups()
+            if isinstance(releases[repo], Exception):
+                raise releases[repo]
+            if rest.startswith("/tags/"):
+                return releases[repo][rest.removeprefix("/tags/")]
+            return list(releases[repo].values())
+
+        with tempfile.TemporaryDirectory() as folder:
+            sources, manifest = pathlib.Path(folder, "sources.json"), pathlib.Path(folder, "manifest.json")
+            sources.write_text(json.dumps({"sources": self.SOURCES}, indent=2) + "\n")
+            manifest.write_text(json.dumps({"schemaVersion": 1, "generated": "2026-01-01T00:00:00Z", "components": self.LISTED}))
+            output = io.StringIO()
+            with mock.patch.object(update_components, "get_json", get_json), mock.patch.object(update_components, "SOURCES", sources), \
+                    mock.patch.object(update_components, "MANIFEST", manifest), contextlib.redirect_stdout(output):
+                status = update_components.main(list(arguments))
+            tags = {s["id"]: s["tag"] for s in json.loads(sources.read_text())["sources"]}
+            return status, tags, json.loads(manifest.read_text()), output.getvalue()
+
+    def releases(self):
+        return {
+            "o/wine": {"11.18": tagged("11.18", "wine-11.18-new.tar.xz")},
+            "o/dxvk": {"v3.2": tagged("v3.2", "dxvk-3.2.tar.gz"), "v3.1": tagged("v3.1", "dxvk-3.1.tar.gz")},
+            "o/dxmt": {"v0.80": tagged("v0.80", "dxmt-v0.80.tar.gz")},
+        }
+
+    def test_the_others_are_still_proposed_and_the_run_ends_red(self):
+        status, tags, manifest, output = self.run_with(self.releases())
+        self.assertEqual(status, update_components.INCOMPLETE)
+        self.assertEqual(tags, {"wine": "11.18", "dxvk": "v3.2", "dxmt": "v0.80"})
+        components = {c["id"]: c for c in manifest["components"]}
+        self.assertEqual(list(components), ["wine", "dxvk", "dxmt"])
+        self.assertEqual(components["wine"], self.LISTED[0], "the entry stays as the list had it")
+        self.assertEqual(components["dxvk"]["version"], "3.2")
+        self.assertIn("proposed: dxvk v3.1 -> v3.2", output)
+        self.assertIn("FAILED wine (o/wine): 11.18: expected one asset", output)
+
+    def test_a_proposed_release_without_its_file_is_not_pinned(self):
+        releases = self.releases()
+        releases["o/wine"] = {"11.18": tagged("11.18", "wine-11.18-old.tar.xz")}
+        releases["o/dxvk"]["v3.2"] = tagged("v3.2", "dxvk-renamed.zip")
+        status, tags, manifest, output = self.run_with(releases)
+        self.assertEqual(status, update_components.INCOMPLETE)
+        self.assertEqual(tags["dxvk"], "v3.1")
+        self.assertEqual([c for c in manifest["components"] if c["id"] == "dxvk"], [self.LISTED[1]])
+        self.assertNotIn("proposed: dxvk", output)
+        self.assertIn("FAILED dxvk (o/dxvk): v3.2: expected one asset", output)
+
+    def test_a_repository_that_does_not_answer_is_one_failed_source(self):
+        releases = self.releases()
+        releases["o/wine"] = {"11.18": tagged("11.18", "wine-11.18-old.tar.xz")}
+        releases["o/dxmt"] = urllib.error.URLError("timed out")
+        status, tags, manifest, output = self.run_with(releases)
+        self.assertEqual(status, update_components.INCOMPLETE)
+        self.assertEqual((tags["dxvk"], tags["dxmt"]), ("v3.2", "v0.80"))
+        self.assertEqual([c for c in manifest["components"] if c["id"] == "dxmt"], [self.LISTED[2]])
+        self.assertIn("FAILED dxmt (o/dxmt)", output)
+
+    def test_a_run_without_a_failure_ends_green(self):
+        releases = self.releases()
+        releases["o/wine"] = {"11.18": tagged("11.18", "wine-11.18-old.tar.xz")}
+        status, tags, _, output = self.run_with(releases)
+        self.assertEqual(status, 0)
+        self.assertEqual(tags["dxvk"], "v3.2")
+        self.assertNotIn("FAILED", output)
+
+
+class WineFileNameTests(unittest.TestCase):
+    """Gcenx names its builds "…-macos-x64.tar.xz" since 30.11.2026, "…-osx64.tar.xz" before."""
+
+    def wine(self, file, key="components"):
+        return next(c for c in json.loads((ROOT / "components" / file).read_text())[key] if c["id"] == "wine")
+
+    def test_the_shipped_pattern_takes_both_names_of_the_devel_build_and_no_staging_one(self):
+        pattern = re.compile(self.wine("sources.json", "sources")["asset"])
+        for name in ("wine-devel-11.18-osx64.tar.xz", "wine-devel-11.18-macos-x64.tar.xz"):
+            self.assertRegex(name, pattern)
+        for name in ("wine-staging-11.18-macos-x64.tar.xz", "wine-staging-11.18-osx64.tar.xz"):
+            self.assertNotRegex(name, pattern)
+
+    def test_the_workflows_that_fetch_wine_ask_for_the_file_the_list_names(self):
+        wine = self.wine("manifest.json")
+        listed = wine["url"].rsplit("/", 1)[1]
+        for workflow, variable in (("graphics.yml", "$WINE_VERSION"), ("gamepad.yml", "$GCENX_WINE")):
+            text = (ROOT / ".github/workflows" / workflow).read_text()
+            names = re.findall(re.escape("/download/" + variable + "/") + r"([^\s\"]+)", text)
+            self.assertEqual([n.replace(variable, wine["version"]) for n in names], [listed], workflow)
+
+
 class WorkflowTests(unittest.TestCase):
+    def test_a_failed_source_still_gets_a_pull_request_and_a_red_run(self):
+        workflow = (ROOT / ".github/workflows/components.yml").read_text()
+        update, propose = workflow.split("\n  propose:\n")
+        self.assertIn(f'"$status" = {update_components.INCOMPLETE}', update)
+        self.assertIn("incomplete: ${{ steps.rebuild.outputs.incomplete }}", update)
+        red = propose.index("needs.update.outputs.incomplete == 'true'")
+        self.assertGreater(red, propose.index("gh pr create"), "red only after the pull request")
+        self.assertIn("exit 1", propose[red:])
+
     def test_the_nightly_run_proposes_and_never_pushes_to_main(self):
         workflow = (ROOT / ".github/workflows/components.yml").read_text()
         self.assertIn("update-components.py --propose", workflow)

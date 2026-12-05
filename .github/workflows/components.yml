@@ -25,6 +25,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    outputs:
+      incomplete: ${{ steps.rebuild.outputs.incomplete }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -34,13 +36,24 @@ jobs:
           python-version: "3.12"
 
       # Pinned sources stay as they are; --propose moves the pin of winetricks and DXMT to their newest
-      # stable release, for the pull request to show.
+      # stable release, for the pull request to show. Exit 3: a source couldn't be looked at and kept
+      # its entry; what the others brought still goes to the pull request, and the run turns red at its
+      # end (job "propose").
       - name: Rebuild manifest from upstream releases
+        id: rebuild
         if: github.event_name != 'pull_request'
         shell: bash
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python3 scripts/update-components.py --propose | tee changes.txt
+        run: |
+          status=0
+          python3 scripts/update-components.py --propose | tee changes.txt || status=$?
+          if [ "$status" = 3 ]; then
+            echo "incomplete=true" >> "$GITHUB_OUTPUT"
+            sed -n 's/^FAILED /::error::/p' changes.txt
+          else
+            exit "$status"
+          fi
 
       - name: Validate manifest
         run: python3 scripts/validate-manifest.py
@@ -109,3 +122,10 @@ jobs:
           else
             gh pr edit "$branch" --body-file "$RUNNER_TEMP/body.md"
           fi
+
+      # Last, so that what could be looked at is proposed by now.
+      - name: A source couldn't be looked at
+        if: needs.update.outputs.incomplete == 'true'
+        run: |
+          echo "::error::Not every component source could be looked at (job update says which). The others are proposed as usual."
+          exit 1

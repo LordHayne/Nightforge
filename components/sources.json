@@ -5,7 +5,7 @@
       "id": "wine",
       "kind": "engine",
       "repo": "Gcenx/macOS_Wine_builds",
-      "asset": "^wine-devel-[0-9.]+-osx64\\.tar\\.xz$",
+      "asset": "^wine-devel-[0-9.]+-(osx64|macos-x64)\\.tar\\.xz$",
       "license": "LGPL-2.1-or-later",
       "tag": "11.18"
     },
