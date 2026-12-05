@@ -348,6 +348,18 @@ struct StartRulesTest {
         check(ended[3].picture == false && ended[3].diagnosis == ["said: Failed to load SteamAPI"] && ended[3].reason == "closed at a question of its own",
               "an end at the game's own question, with what was found")
         check(StartEvidence.summary(ended) == StartEvidence.Summary(firstWay: 0, laterWay: 0, noWay: 0, open: 2), "an end is neither worked nor given up")
+        // An end soon after a picture proves no way (GTFO, 5.12.2026). The player's Quit Game after one does – the
+        // record has an end all the same, and the next start, on a way found proven, says it worked.
+        let brief = file.deletingLastPathComponent().appendingPathComponent("brief-\(UUID().uuidString).jsonl")
+        defer { try? FileManager.default.removeItem(at: brief) }
+        StartEvidence.note(.started, game: .steam(41), way: "d3dmetal", known: false, to: brief)
+        StartEvidence.note(.ended, game: .steam(41), way: "d3dmetal", reason: "ended shortly after its first picture", picture: true, seconds: 62, to: brief)
+        let briefProof = StartEvidence.proofs(StartEvidence.load(from: brief))["steam.41"]
+        check(briefProof?.picture == ["d3dmetal"] && briefProof?.worked.isEmpty == true, "a picture, no proof that it works")
+        StartEvidence.note(.started, game: .steam(41), way: "d3dmetal", known: true, to: brief)
+        check(StartEvidence.proofs(StartEvidence.load(from: brief))["steam.41"]?.worked == ["d3dmetal"]
+              && StartEvidence.summary(StartEvidence.load(from: brief)) == StartEvidence.Summary(firstWay: 1, laterWay: 0, noWay: 0, open: 0),
+              "found proven at the next start: it came up on its first way")
 
         // MARK: What a sort of game has proven (docs/ENTWURF-STARTREZEPT.md, stage 4)
         func kind(_ engine: String, _ version: String?, _ apis: [String], _ middleware: [String] = []) -> GameKind {

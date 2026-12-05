@@ -13,12 +13,21 @@ struct LaunchAttempt: Equatable {
 
 /// Self-healing launches. A game left on "Automatic" gets a list of ways to start it, best first,
 /// from what its files reveal (GameAnalysis). The first start with each way is watched: a game that
-/// ends within its first seconds without a picture moves on to the next way, one that keeps running
+/// ends within its first seconds without a picture moves on to the next way at once, one that ends soon
+/// after its first picture takes the next way at its next start (`endedBriefly`), one that keeps running
 /// keeps its way for good. Nightforge watches live when it can and otherwise looks at Steam's log of
 /// when the game's processes started and ended, at the next launch.
 enum LaunchHealth {
     /// A session this short counts as "didn't start" (crash, black window closed by the game).
     static let failureWindow: TimeInterval = 30
+
+    /// A picture that stands less than this, from the curtain sinking for it to the last look that saw the
+    /// game, proves no way: GTFO on D3DMetal showed 14 s of picture and was gone, without a Wine exception
+    /// or a crash report (5.12.2026), and was taken for a start that worked. A minute is long enough for
+    /// intro videos, a menu and a first level load, where such an end happens, and short enough that a player
+    /// who looked around and quit through the game's own menu has usually been in longer. An end through
+    /// Nightforge (Quit Game) is the player's whatever its timing (`earlyEnd`).
+    static let briefPicture: TimeInterval = 60
 
     /// Running past its first seconds isn't working yet: an error box keeps a game running too
     /// (Mafia II's "PhysX SDK not initialized" for a minute, 31.10.2026 – confirmed, and the game
@@ -30,17 +39,23 @@ enum LaunchHealth {
     /// shown a picture (`showedPicture`, the curtain sank for its window). Without one it's still
     /// being watched: Overwatch sat there without a window at 0 % CPU on D3DMetal, and three
     /// minutes of that confirmed the way (1.11.2026). One that ends before, without a frame, stays
-    /// unconfirmed – on the same way: what stopped it needn't be the graphics.
+    /// unconfirmed – on the same way: what stopped it needn't be the graphics. And neither frames nor the
+    /// three minutes count while the picture is younger than `briefPicture`: DXMT's first frame line comes
+    /// 10 s after the first frame, before an end like GTFO's at 14 s.
     static let drawingWindow: TimeInterval = 180
 
     enum Verdict: Equatable {
         case working, ended, watching
     }
 
-    static func verdict(drewFrames: Bool, showedPicture: Bool, running: Bool, ranFor: TimeInterval) -> Verdict {
-        if drewFrames { return .working }
+    /// `pictureFor`: how long the picture has stood (`pictureStood`); nil when there's no mark of it, then
+    /// only the other two decide.
+    static func verdict(drewFrames: Bool, showedPicture: Bool, running: Bool, ranFor: TimeInterval,
+                        pictureFor: TimeInterval? = nil) -> Verdict {
+        let stood = pictureFor.map { $0 >= briefPicture } ?? true
+        if drewFrames && stood { return .working }
         if !running { return .ended }
-        return ranFor >= drawingWindow && showedPicture ? .working : .watching
+        return ranFor >= drawingWindow && showedPicture && stood ? .working : .watching
     }
 
     /// What a watched start does to its way.
@@ -52,19 +67,37 @@ enum LaunchHealth {
         case unconfirm
         /// The graphics layer failed – or the way wasn't confirmed: on to the next one, as before.
         case nextWay
+        /// A way not confirmed yet that showed its picture and ended soon after: not confirmed, and the next
+        /// start takes the next way (`endedBriefly`). Nothing starts again by itself – the player may have
+        /// closed the game.
+        case nextStart
     }
 
-    /// A start that ended within its first seconds. `drew`: it showed a picture – the curtain sank
-    /// for it (`showedPicture`) or it logged frames. Then it worked, however soon it ended: the
-    /// player looked in and quit (OxyRail, a few seconds on 1.11.2026, started again on DXVK). Only
-    /// a graphics error still moves on. Without a picture a way not confirmed yet moves on, a
-    /// confirmed one only on evidence: a crash in the log or the second such short start in a row
-    /// unconfirms it. One short start alone isn't evidence – Wine's own Direct3D, D3DMetal and DXVK
-    /// on MoltenVK under winecx log no frames, and players start a game just to look (OxyRail, 22 s,
-    /// 31.10.2026).
-    static func earlyEnd(trusted: Bool, graphicsFailed: Bool, crashed: Bool, drew: Bool, shortEndsBefore: Int) -> Outcome {
+    /// A start that ended within its first seconds. `playerQuit`: through Nightforge (Quit Game, Restart) –
+    /// the player's end whatever its timing, and with a picture the way ran: the player looked in (OxyRail,
+    /// a few seconds on 1.11.2026). `drew`: it showed a picture – the curtain sank for it (`showedPicture`)
+    /// or it logged frames; `pictureFor`: how long that picture stood, nil when it isn't known, which an end
+    /// in the first seconds takes as short.
+    ///
+    /// A picture that didn't stand `briefPicture` proves nothing: GTFO on D3DMetal drew for 14 s and was
+    /// gone, with nothing in any log (5.12.2026), went into the record as a start that worked and was started
+    /// that way again and again. Now a way not confirmed isn't confirmed by it and the next start takes the
+    /// next way (`.nextStart`); a confirmed one loses its confirmation at the second such short end in a row,
+    /// a single one takes nothing back. Only a graphics error moves on at once.
+    ///
+    /// Without a picture a way not confirmed yet moves on, a confirmed one only on evidence: a crash in the
+    /// log or the second such short start in a row unconfirms it. One short start alone isn't evidence –
+    /// Wine's own Direct3D, D3DMetal and DXVK on MoltenVK under winecx log no frames, and players start a
+    /// game just to look (OxyRail, 22 s, 31.10.2026).
+    static func earlyEnd(trusted: Bool, graphicsFailed: Bool, crashed: Bool, drew: Bool, pictureFor: TimeInterval? = nil,
+                         playerQuit: Bool = false, shortEndsBefore: Int) -> Outcome {
+        if playerQuit { return drew ? .confirm : .keep }
         if graphicsFailed { return .nextWay }
-        if drew { return .confirm }
+        if drew {
+            if let pictureFor, pictureFor >= briefPicture { return .confirm }
+            if !trusted { return .nextStart }
+            return shortEndsBefore + 1 >= 2 ? .unconfirm : .keep
+        }
         if !trusted { return .nextWay }
         return crashed || shortEndsBefore + 1 >= 2 ? .unconfirm : .keep
     }
@@ -262,8 +295,11 @@ enum LaunchHealth {
         /// "Runs great" until then.
         var proof: Int?
         /// Starts of the confirmed way in a row that ended within their first seconds without a
-        /// picture and without an error (earlyEnd).
+        /// picture and without an error, or soon after their picture (earlyEnd).
         var shortEnds: Int?
+        /// The first way that showed a picture and ended soon after (`endedBriefly`), while the ways after it
+        /// are tried: a second one ending so sends the game back to it.
+        var pictured: Int?
         /// When the current, unconfirmed way was last started.
         var startedAt: Date?
         /// What the way was made of when it was confirmed (step E4 of docs/ENTWURF-STARTREZEPT.md 3.3): its
@@ -338,6 +374,7 @@ enum LaunchHealth {
         state.confirmed = true
         state.proof = proof
         state.shortEnds = nil
+        state.pictured = nil
         state.startedAt = nil
         if let recipe { state.recipe = recipe }
         save(game, state)
@@ -370,7 +407,7 @@ enum LaunchHealth {
     /// How many starts of the confirmed way in a row ended early without a picture or an error.
     static func shortEnds(_ game: GameID, _ attempts: [LaunchAttempt]) -> Int { load(game, attempts).shortEnds ?? 0 }
 
-    /// Counts such a start – or starts over after one that drew, or ran past its first seconds.
+    /// Counts such a start – or starts over after one whose picture stood, or that ran past its first seconds.
     static func noteStart(_ game: GameID, _ attempts: [LaunchAttempt], short: Bool) {
         var state = load(game, attempts)
         state.shortEnds = short ? (state.shortEnds ?? 0) + 1 : nil
@@ -398,7 +435,11 @@ enum LaunchHealth {
         state.recipe = nil
         let following = Array(attempts.indices.dropFirst(state.index + 1))
         let next = following.first { failure?.answered(by: attempts[$0]) ?? true } ?? following.first
-        state.index = next ?? 0
+        // With no way left: back to one that at least showed a picture, if the game isn't on it.
+        let back = state.pictured.flatMap { $0 != state.index && attempts.indices.contains($0) ? $0 : nil }
+        // The way that showed a picture failed without one now: it's no way to go back to.
+        if state.pictured == state.index { state.pictured = nil }
+        state.index = next ?? back ?? 0
         save(game, state)
         return next != nil
     }
@@ -413,8 +454,69 @@ enum LaunchHealth {
         state.proof = nil
         state.shortEnds = nil
         state.recipe = nil
+        if state.pictured == state.index { state.pictured = nil }
         state.index = index
         save(game, state)
+    }
+
+    /// The way that showed a picture while the ways after it were tried (`endedBriefly`), if the game isn't
+    /// on it now: where it goes back to when none is left.
+    static func picturedWay(_ game: GameID, _ attempts: [LaunchAttempt]) -> Int? {
+        let state = load(game, attempts)
+        return state.pictured.flatMap { $0 != state.index && attempts.indices.contains($0) ? $0 : nil }
+    }
+
+    /// What a start that ended soon after its picture did to the game's ways (`endedBriefly`).
+    enum BriefEnd: Equatable {
+        /// A confirmed way's first such end: noted, nothing changes.
+        case counted
+        /// Its second in a row: not confirmed any more, watched again on the same way.
+        case unconfirmed
+        /// The next start takes the way at this index.
+        case next(Int)
+        /// A second way ended so: back to the first that showed a picture, and no further.
+        case back(Int)
+        /// No other way to take: this one stays.
+        case stays
+        /// The game's way has moved on since this start began.
+        case ignored
+    }
+
+    /// A start on `way` showed its picture and ended soon after, not through Nightforge (`earlyEnd`).
+    ///
+    /// The wandering ends: when a second way ends so, the cause is hardly the graphics layer – a server, a
+    /// game that closes itself, a player who quits through the game's menu – and the game goes back to the
+    /// first way that showed a picture, the best of the list that did, and stays there. It isn't confirmed
+    /// until it stands past `briefPicture`; further short ends don't move it.
+    static func endedBriefly(_ game: GameID, _ attempts: [LaunchAttempt], way: String) -> BriefEnd {
+        var state = load(game, attempts)
+        guard attempts.indices.contains(state.index), attempts[state.index].id == way else { return .ignored }
+        state.startedAt = nil
+        let outcome = earlyEnd(trusted: state.trusted, graphicsFailed: false, crashed: false, drew: true,
+                               shortEndsBefore: state.shortEnds ?? 0)
+        if outcome == .keep {
+            state.shortEnds = (state.shortEnds ?? 0) + 1
+            save(game, state)
+            return .counted
+        }
+        state.confirmed = false
+        state.proof = nil
+        state.shortEnds = nil
+        state.recipe = nil
+        if outcome == .unconfirm {
+            save(game, state)
+            return .unconfirmed
+        }
+        let from = state.index
+        if let first = state.pictured, attempts.indices.contains(first) {
+            state.index = first
+            save(game, state)
+            return first == from ? .stays : .back(first)
+        }
+        state.pictured = from
+        if attempts.indices.contains(from + 1) { state.index = from + 1 }
+        save(game, state)
+        return state.index == from ? .stays : .next(state.index)
     }
 
     /// Games whose way is confirmed, with that way's id: what they ran well with so far
@@ -541,8 +643,20 @@ enum LaunchHealth {
 
     /// Whether the curtain sank for the game since `start`.
     static func showedPicture(_ game: GameID, since start: Date) -> Bool {
-        guard let shown = UserDefaults.standard.object(forKey: pictureKey(game)) as? Date else { return false }
-        return shown >= start
+        pictureDate(game, since: start) != nil
+    }
+
+    /// When the curtain last sank for the game since `start`.
+    static func pictureDate(_ game: GameID, since start: Date) -> Date? {
+        guard let shown = UserDefaults.standard.object(forKey: pictureKey(game)) as? Date, shown >= start else { return nil }
+        return shown
+    }
+
+    /// How long the start's picture stood: from the curtain sinking for it to `lastSeen`, the last look that
+    /// saw the game run. nil without a picture's mark, or when no look saw it.
+    static func pictureStood(_ game: GameID, since start: Date, until lastSeen: Date?) -> TimeInterval? {
+        guard let shown = pictureDate(game, since: start), let lastSeen else { return nil }
+        return max(0, lastSeen.timeIntervalSince(shown))
     }
 
     private static func pictureKey(_ game: GameID) -> String { "launchHealth.picture.\(game.key)" }
@@ -550,15 +664,26 @@ enum LaunchHealth {
     /// Looks at how the last unconfirmed start went when Nightforge wasn't there to watch it.
     static func review(_ game: GameID, _ attempts: [LaunchAttempt], steamRoot: URL) {
         let state = load(game, attempts)
-        guard !state.trusted, let started = state.startedAt, !quitByPlayer(game, since: started), !endedAtOwnQuestion(game, since: started),
-              let appID = game.steamAppID, let span = sessionSpan(appID: appID, since: started, steamRoot: steamRoot)
+        guard !state.trusted, let started = state.startedAt else { return }
+        // Quit through Nightforge: the player's end, nothing against the way – and with a picture it ran (earlyEnd).
+        if quitByPlayer(game, since: started) {
+            if showedPicture(game, since: started) { confirm(game, attempts) }
+            return
+        }
+        guard !endedAtOwnQuestion(game, since: started), let appID = game.steamAppID,
+              let session = session(appID: appID, since: started, steamRoot: steamRoot)
         else { return }
-        if span < failureWindow, showedPicture(game, since: started) {
-            confirm(game, attempts)  // a picture, then the end: it started (earlyEnd)
+        let span = session.ended.timeIntervalSince(session.began)
+        // Without Nightforge watching, Steam's log only says how long it ran (`drawingWindow`).
+        if let shown = pictureDate(game, since: started) {
+            if session.ended.timeIntervalSince(shown) < briefPicture, attempts.indices.contains(state.index) {
+                _ = endedBriefly(game, attempts, way: attempts[state.index].id)
+            } else if span >= drawingWindow {
+                confirm(game, attempts)
+            }
         } else if span < failureWindow {
             _ = advance(game, attempts)
         } else if span >= drawingWindow {
-            // Without Nightforge watching, Steam's log only says how long it ran (`drawingWindow`).
             confirm(game, attempts)
         }
     }
@@ -571,10 +696,10 @@ enum LaunchHealth {
         return L10n.t("This game didn't start the usual way, so Nightforge now starts it another way, automatically.")
     }
 
-    /// How long the game's processes ran in the first session after `since`: from the first
-    /// "Game process added" to the moment the last of them was removed. nil when Steam's log
-    /// doesn't show a finished session (never started, still running, or log gone).
-    static func sessionSpan(appID: Int, since: Date, steamRoot: URL) -> TimeInterval? {
+    /// The game's first session after `since`: from the first "Game process added" to the moment the last of
+    /// its processes was removed. nil when Steam's log doesn't show a finished session (never started, still
+    /// running, or log gone).
+    static func session(appID: Int, since: Date, steamRoot: URL) -> (began: Date, ended: Date)? {
         let logs = ["logs/console_log.previous.txt", "logs/console_log.txt"].map { steamRoot.appendingPathComponent($0) }
         let text = logs.compactMap { try? String(contentsOf: $0, encoding: .utf8) }.joined(separator: "\n")
         let formatter = DateFormatter()
@@ -608,7 +733,7 @@ enum LaunchHealth {
             }
         }
         guard let first, let ended, running.isEmpty else { return nil }
-        return ended.timeIntervalSince(first)
+        return (first, ended)
     }
 }
 
