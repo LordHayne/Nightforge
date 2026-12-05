@@ -9,6 +9,9 @@ nothing a stranger publishes reaches the app unseen. Uses the sha256 digest GitH
 release assets; files without one (e.g. a script taken from a tag) are downloaded once and hashed.
 Set GITHUB_TOKEN to avoid rate limits.
 
+A source that can't be looked at (no matching file in its release, GitHub not answering) keeps its entry
+and its pin; the others are rebuilt and proposed as usual, and the run ends with exit code 3.
+
 Usage: update-components.py [--propose]
 """
 
@@ -16,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import http.client
 import json
 import os
 import re
@@ -29,6 +33,17 @@ ROOT = Path(__file__).resolve().parent.parent
 SOURCES = ROOT / "components" / "sources.json"
 MANIFEST = ROOT / "components" / "manifest.json"
 SCHEMA_VERSION = 1
+# The lists are written, but at least one source couldn't be looked at (.github/workflows/components.yml
+# still proposes the rest then). 1 and 2 stay what Python and argparse end with when nothing was done.
+INCOMPLETE = 3
+
+
+class SourceError(Exception):
+    """This one source can't be turned into a list entry; the others still can."""
+
+
+# What one source may fail with: its release isn't what sources.json expects, or GitHub doesn't answer.
+SOURCE_ERRORS = (SourceError, OSError, ValueError, http.client.HTTPException)
 
 
 def request(url: str) -> urllib.request.Request:
@@ -81,7 +96,7 @@ def build(source: dict) -> dict | None:
     if release is None:
         if source.get("optional"):
             return None
-        sys.exit(f"{repo}: no stable release found")
+        raise SourceError("no stable release found")
     license_id = source.get("license") or (get_json(f"https://api.github.com/repos/{repo}").get("license") or {}).get("spdx_id") or "NOASSERTION"
     version = release["tag_name"].removeprefix(source.get("tagPrefix", "")).lstrip("v")
 
@@ -92,7 +107,7 @@ def build(source: dict) -> dict | None:
         pattern = re.compile(source["asset"])
         assets = [a for a in release["assets"] if pattern.search(a["name"])]
         if len(assets) != 1:
-            sys.exit(f"{repo} {release['tag_name']}: expected one asset matching {source['asset']}, found {len(assets)}")
+            raise SourceError(f"{release['tag_name']}: expected one asset matching {source['asset']}, found {len(assets)}")
         asset = assets[0]
         url, size = asset["browser_download_url"], asset["size"]
         digest = asset.get("digest") or ""
@@ -113,15 +128,20 @@ def build(source: dict) -> dict | None:
     return component
 
 
-def propose_newer(sources: list[dict]) -> list[tuple[str, str, str]]:
+def propose_newer(sources: list[dict], failed: list[str]) -> list[tuple[str, str, str]]:
     """Moves the pin of every source marked "propose" to the newest stable release of its repo, in
     place; returns (id, pinned tag, newest tag) for each that moved. Nothing is pinned by this alone:
-    the result goes into a pull request."""
+    the result goes into a pull request. A source whose releases can't be listed keeps its pin and
+    gets a line in `failed`."""
     moves = []
     for source in sources:
         if not source.get("propose") or "tag" not in source:
             continue
-        newest = latest_release(source["repo"], source.get("tagPrefix", ""))
+        try:
+            newest = latest_release(source["repo"], source.get("tagPrefix", ""))
+        except SOURCE_ERRORS as error:
+            failed.append(f"{source['id']} ({source['repo']}): newer releases not looked at: {error}")
+            continue
         if newest is not None and newest["tag_name"] != source["tag"]:
             moves.append((source["id"], source["tag"], newest["tag_name"]))
             source["tag"] = newest["tag_name"]
@@ -142,7 +162,7 @@ def describe_changes(previous: list[dict], components: list[dict]) -> list[str]:
     return lines
 
 
-def main(argv: list[str] | None = None) -> None:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--propose", action="store_true",
                         help="move the pin of sources marked \"propose\" to their newest stable release")
@@ -150,36 +170,54 @@ def main(argv: list[str] | None = None) -> None:
 
     document = json.loads(SOURCES.read_text())
     sources = document["sources"]
-    if options.propose:
-        moves = propose_newer(sources)
-        for id, old, new in moves:
-            print(f"proposed: {id} {old} -> {new}")
-        if moves:
-            SOURCES.write_text(json.dumps(document, indent=2) + "\n")
+    previous = json.loads(MANIFEST.read_text()) if MANIFEST.exists() else {}
+    listed = {c["id"]: c for c in previous.get("components", [])}
+    pins = {source["id"]: source.get("tag") for source in sources}
+    failed: list[str] = []
+    moves = propose_newer(sources, failed) if options.propose else []
 
     components = []
     for source in sources:
-        component = build(source)
+        try:
+            component = build(source)
+        except SOURCE_ERRORS as error:
+            # The entry stays as the list has it, and so does the pin: a proposed release that can't be
+            # listed isn't pinned.
+            failed.append(f"{source['id']} ({source['repo']}): {error}")
+            if "tag" in source:
+                source["tag"] = pins[source["id"]]
+            if source["id"] in listed:
+                components.append(listed[source["id"]])
+            continue
         if component is None:
             print(f"{source['id']}: no release yet, left out")
         else:
             components.append(component)
 
-    previous = json.loads(MANIFEST.read_text()) if MANIFEST.exists() else {}
+    tags = {source["id"]: source.get("tag") for source in sources}
+    moves = [(id, old, new) for id, old, new in moves if tags[id] == new]
+    for id, old, new in moves:
+        print(f"proposed: {id} {old} -> {new}")
+    if moves:
+        SOURCES.write_text(json.dumps(document, indent=2) + "\n")
+
     if previous.get("components") == components and previous.get("schemaVersion") == SCHEMA_VERSION:
         print("manifest unchanged")
-        return
+    else:
+        # To the second, in UTC: the app takes no list older than the one it has (by this stamp), and two
+        # lists of one day must be told apart.
+        generated = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        manifest = {"schemaVersion": SCHEMA_VERSION, "generated": generated, "components": components}
+        MANIFEST.write_text(json.dumps(manifest, indent=2) + "\n")
+        for line in describe_changes(previous.get("components", []), components):
+            print(line)
+        for c in components:
+            print(f"{c['id']:<12} {c['version']:<28} {c['size'] / 1048576:7.1f} MB  {c['license']}")
 
-    # To the second, in UTC: the app takes no list older than the one it has (by this stamp), and two
-    # lists of one day must be told apart.
-    generated = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    manifest = {"schemaVersion": SCHEMA_VERSION, "generated": generated, "components": components}
-    MANIFEST.write_text(json.dumps(manifest, indent=2) + "\n")
-    for line in describe_changes(previous.get("components", []), components):
-        print(line)
-    for c in components:
-        print(f"{c['id']:<12} {c['version']:<28} {c['size'] / 1048576:7.1f} MB  {c['license']}")
+    for line in failed:
+        print(f"FAILED {line}")
+    return INCOMPLETE if failed else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

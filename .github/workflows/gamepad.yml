@@ -41,7 +41,7 @@ jobs:
           git -C winecx archive --format=tar --prefix="winecx-$WINECX_COMMIT/" HEAD | tar -cJf winecx-source.tar.xz @-
           git clone -q --depth 1 --branch "$SDL_HEADERS_TAG" https://github.com/libsdl-org/SDL.git sdl
           mkdir -p gcenx
-          curl -fsSL "https://github.com/Gcenx/macOS_Wine_builds/releases/download/$GCENX_WINE/wine-devel-$GCENX_WINE-osx64.tar.xz" \
+          curl -fsSL "https://github.com/Gcenx/macOS_Wine_builds/releases/download/$GCENX_WINE/wine-devel-$GCENX_WINE-macos-x64.tar.xz" \
             | tar -xJ -C gcenx
 
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0

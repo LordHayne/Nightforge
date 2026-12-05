@@ -194,7 +194,7 @@ jobs:
           # Link against the same Vulkan loader and libinotify the engine ships (Gcenx build of this Wine version).
           mkdir -p gcenx
           curl -fsSL -o "$RUNNER_TEMP/gcenx.tar.xz" \
-            "https://github.com/Gcenx/macOS_Wine_builds/releases/download/$WINE_VERSION/wine-devel-$WINE_VERSION-osx64.tar.xz"
+            "https://github.com/Gcenx/macOS_Wine_builds/releases/download/$WINE_VERSION/wine-devel-$WINE_VERSION-macos-x64.tar.xz"
           echo "$GCENX_SHA256  $RUNNER_TEMP/gcenx.tar.xz" | shasum -a 256 -c -
           tar -xJ -C gcenx -f "$RUNNER_TEMP/gcenx.tar.xz"
           ln -s "$PWD/gcenx/Wine Devel.app/Contents/Resources/wine/lib" gcenxlib
