@@ -47,6 +47,11 @@
    "vulkanSamplers": 32,
    "note": "Tested 2026-10-25 on M5: the Windows version (Vulkan) starts on MoltenVK only with Nightforge's Vulkan layer, which drops wide lines and reports 32 samplers per stage (24 is still too few). Steam also sells a native Mac version."
   },
+  "493520": {
+   "name": "GTFO",
+   "graphics": "dxmt",
+   "note": "Tested 2026-12-05 on M5, macOS 27.2, winecx 4.7.3 (Unity 2019.4.21, DirectX 11): on D3DMetal 3.0 it showed its picture for 14 s and was gone, without a Wine exception or a crash report of Unity's or macOS's. On DXMT it runs steadily at 60 FPS."
+  },
   "1422450": {
    "name": "Deadlock",
    "graphics": "dxvk",

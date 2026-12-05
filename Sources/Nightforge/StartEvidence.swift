@@ -46,8 +46,8 @@ enum StartEvidence {
         var closerLook: Bool?
     }
 
-    /// Games Nightforge had never seen, by how their first start went (`worked`: it drew a picture,
-    /// LaunchHealth.verdict).
+    /// Games Nightforge had never seen, by how their first start went (`worked`: it drew a picture that stood,
+    /// LaunchHealth.verdict – an end soon after a picture goes on record as `ended`, 5.12.2026).
     struct Summary: Equatable {
         var firstWay = 0
         var laterWay = 0
@@ -148,6 +148,8 @@ enum StartEvidence {
     /// time it worked; a way that worked isn't made a failure by a later bad start. Starts that don't speak for
     /// their way (`speaksForItsWay`) leave no proof of a way – what their recipe was and how it went is kept
     /// all the same (`workedWith`, `failedWith`): the outcome of a start belongs to the recipe it began with.
+    /// An end after a picture is no `worked` but `picture`; lines from before 5.12.2026 that say otherwise
+    /// stay and count as written (GTFO on D3DMetal).
     static func proofs(_ entries: [Entry]) -> [String: Proof] {
         var proofs: [String: Proof] = [:]
         var speaks: [String: Bool] = [:]
@@ -261,7 +263,9 @@ enum StartEvidence {
 
     /// Only games whose first entry is a start on a way not yet proven: the ones logged after they already worked don't count.
     /// A way started again with its recipe changed (NextStart.Step.again) is still that way: a game that came up
-    /// on its first way at the second start came up on its first way.
+    /// on its first way at the second start came up on its first way. A later start that found the way proven
+    /// (`known`) says it worked too: the player's Quit Game after a picture proves a way and goes on record as
+    /// an end.
     static func summary(_ entries: [Entry]) -> Summary {
         var byGame: [String: [Entry]] = [:]
         for entry in entries { byGame[entry.game, default: []].append(entry) }
@@ -275,8 +279,9 @@ enum StartEvidence {
                     ways += 1
                     lastWay = entry.way
                 }
-                if entry.event == .worked || entry.event == .gaveUp {
-                    outcome = entry.event
+                let proven = entry.event == .started && entry.known == true
+                if proven || entry.event == .worked || entry.event == .gaveUp {
+                    outcome = proven ? .worked : entry.event
                     break
                 }
             }

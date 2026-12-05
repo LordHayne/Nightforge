@@ -297,19 +297,51 @@ struct LaunchHealthTest {
         LaunchHealth.reset(app)
         check(!LaunchHealth.endedAtOwnQuestion(app, since: now), "reset forgets it")
 
-        // The curtain sank, then the player quit a few seconds in (OxyRail on 1.11., started again on DXVK).
+        // The curtain sank, then the player quit through Nightforge a few seconds in (OxyRail on 1.11., started again
+        // on DXVK): looked in, the way is confirmed.
         LaunchHealth.recordStart(app, ladder, at: now)
         session(seconds: 6, startedAt: now)
         check(!LaunchHealth.showedPicture(app, since: now), "no picture yet")
         LaunchHealth.pictureShown(app, at: now.addingTimeInterval(4))
         check(LaunchHealth.showedPicture(app, since: now), "the curtain sank 4 s after its start")
         check(!LaunchHealth.showedPicture(app, since: now.addingTimeInterval(60)), "that was an earlier start's picture")
+        LaunchHealth.playerQuit(app, at: now.addingTimeInterval(8))
         LaunchHealth.review(app, ladder, steamRoot: steam)
-        check(LaunchHealth.current(app, ladder) == (0, true), "a 6 s session after a picture: it started, the way is confirmed")
+        check(LaunchHealth.current(app, ladder) == (0, true), "quit through Nightforge after a picture: it started, the way is confirmed")
         LaunchHealth.reset(app)
         check(!LaunchHealth.showedPicture(app, since: now), "reset forgets the picture")
+        // The same end without a quit through Nightforge proves nothing (GTFO, 5.12.2026): the next start takes the next way.
+        LaunchHealth.recordStart(app, ladder, at: now)
+        session(seconds: 18, startedAt: now)
+        LaunchHealth.pictureShown(app, at: now.addingTimeInterval(4))
+        LaunchHealth.review(app, ladder, steamRoot: steam)
+        check(LaunchHealth.current(app, ladder) == (1, false), "16 s of picture and gone: not confirmed, the next way")
+        LaunchHealth.review(app, ladder, steamRoot: steam)
+        check(LaunchHealth.current(app, ladder) == (1, false), "that start was judged: a second look changes nothing")
+        LaunchHealth.reset(app)
+        // A picture that stood: as before, three minutes of running count, less says nothing.
+        LaunchHealth.recordStart(app, ladder, at: now)
+        session(seconds: 600, startedAt: now)
+        LaunchHealth.pictureShown(app, at: now.addingTimeInterval(20))
+        LaunchHealth.review(app, ladder, steamRoot: steam)
+        check(LaunchHealth.current(app, ladder) == (0, true), "ten minutes with a picture: confirmed")
+        LaunchHealth.reset(app)
+        LaunchHealth.recordStart(app, ladder, at: now)
+        session(seconds: 120, startedAt: now)
+        LaunchHealth.pictureShown(app, at: now.addingTimeInterval(20))
+        LaunchHealth.review(app, ladder, steamRoot: steam)
+        check(LaunchHealth.current(app, ladder) == (0, false), "two minutes: neither confirmed nor moved on")
+        LaunchHealth.reset(app)
+        // A picture that came late and went soon counts as short, however long the game ran before it.
+        LaunchHealth.recordStart(app, ladder, at: now)
+        session(seconds: 200, startedAt: now)
+        LaunchHealth.pictureShown(app, at: now.addingTimeInterval(188))
+        LaunchHealth.review(app, ladder, steamRoot: steam)
+        check(LaunchHealth.current(app, ladder) == (1, false), "14 s of picture after three minutes of loading: the next way")
+        LaunchHealth.reset(app)
         LaunchHealth.recordStart(app, ladder, at: now)
         LaunchHealth.pictureShown(app, at: now.addingTimeInterval(-30))
+        session(seconds: 6, startedAt: now)
         LaunchHealth.review(app, ladder, steamRoot: steam)
         check(LaunchHealth.current(app, ladder) == (1, false), "a picture from a start before doesn't count: 6 s moves on")
         LaunchHealth.reset(app)
@@ -412,8 +444,8 @@ struct LaunchHealthTest {
               "one short start without a picture: kept")
         check(LaunchHealth.earlyEnd(trusted: true, graphicsFailed: false, crashed: false, drew: false, shortEndsBefore: 1) == .unconfirm,
               "the second in a row: unconfirmed")
-        check(LaunchHealth.earlyEnd(trusted: true, graphicsFailed: false, crashed: false, drew: true, shortEndsBefore: 1) == .confirm,
-              "one that drew was quit by the player: confirmed, the count starts over")
+        check(LaunchHealth.earlyEnd(trusted: true, graphicsFailed: false, crashed: false, drew: true, playerQuit: true, shortEndsBefore: 1) == .confirm,
+              "one that drew and was quit through Nightforge: confirmed, the count starts over")
         check(LaunchHealth.earlyEnd(trusted: true, graphicsFailed: false, crashed: true, drew: false, shortEndsBefore: 0) == .unconfirm,
               "a crash in the log: unconfirmed")
         check(LaunchHealth.earlyEnd(trusted: true, graphicsFailed: true, crashed: false, drew: false, shortEndsBefore: 0) == .nextWay,
@@ -433,19 +465,88 @@ struct LaunchHealthTest {
               "not for a game that hands over to a launcher of its own: a second copy")
         check(!LaunchHealth.startsAgainQuietly(first, alreadyAgain: false, ownLauncher: false, antiCheat: true),
               "nor for one with an anti-cheat")
-        for outcome in [LaunchHealth.Outcome.confirm, .unconfirm, .nextWay] {
+        for outcome in [LaunchHealth.Outcome.confirm, .unconfirm, .nextWay, .nextStart] {
             check(!LaunchHealth.startsAgainQuietly(outcome, alreadyAgain: false, ownLauncher: false, antiCheat: false),
                   "a picture, a crash or a graphics error: no quiet second start (\(outcome))")
         }
-        // A picture – the curtain sank, or frame lines in the log – then the end within 30 s (OxyRail, Mafia II, 1.11.).
-        check(LaunchHealth.earlyEnd(trusted: false, graphicsFailed: false, crashed: false, drew: true, shortEndsBefore: 0) == .confirm,
-              "a way not confirmed yet that showed a picture: confirmed, no start again")
-        check(LaunchHealth.earlyEnd(trusted: false, graphicsFailed: false, crashed: true, drew: true, shortEndsBefore: 0) == .confirm,
-              "an end after the picture isn't a start that didn't take")
+        // A picture – the curtain sank, or frame lines in the log – then the end soon after (GTFO, 5.12.2026).
+        check(LaunchHealth.earlyEnd(trusted: false, graphicsFailed: false, crashed: false, drew: true, shortEndsBefore: 0) == .nextStart,
+              "a way not confirmed yet that showed a picture and ended: not confirmed, no start again by itself")
+        check(LaunchHealth.earlyEnd(trusted: false, graphicsFailed: false, crashed: true, drew: true, shortEndsBefore: 0) == .nextStart,
+              "a crash after the picture: the same")
         check(LaunchHealth.earlyEnd(trusted: false, graphicsFailed: true, crashed: false, drew: true, shortEndsBefore: 0) == .nextWay,
               "a graphics error still moves on, picture or not")
         check(LaunchHealth.earlyEnd(trusted: false, graphicsFailed: false, crashed: true, drew: false, shortEndsBefore: 0) == .nextWay,
               "a crash without a picture moves on, as before")
+
+        // MARK: An end soon after the picture (GTFO, 5.12.2026)
+        let gtfo = GameID.steam(990_020)
+        let gtfoWays = [LaunchAttempt(graphics: .d3dmetal), LaunchAttempt(graphics: .dxmt), LaunchAttempt(graphics: .dxvk)]
+        // Its first way, 14 s of picture, gone, nothing in any log.
+        check(14 < LaunchHealth.briefPicture
+              && LaunchHealth.earlyEnd(trusted: false, graphicsFailed: false, crashed: false, drew: true, pictureFor: 14, shortEndsBefore: 0) == .nextStart,
+              "14 s of picture and gone: not confirmed")
+        check(LaunchHealth.earlyEnd(trusted: false, graphicsFailed: false, crashed: false, drew: true, pictureFor: LaunchHealth.briefPicture,
+                                    shortEndsBefore: 0) == .confirm, "a picture that stood a minute counts as before")
+        // OxyRail: the player quit through Nightforge.
+        check(LaunchHealth.earlyEnd(trusted: false, graphicsFailed: false, crashed: false, drew: true, pictureFor: 5, playerQuit: true,
+                                    shortEndsBefore: 0) == .confirm, "quit through Nightforge a few seconds in: confirmed")
+        check(LaunchHealth.earlyEnd(trusted: false, graphicsFailed: false, crashed: false, drew: false, playerQuit: true, shortEndsBefore: 0) == .keep,
+              "quit before any picture: nothing learned")
+        LaunchHealth.reset(gtfo)
+        LaunchHealth.recordStart(gtfo, gtfoWays)
+        check(LaunchHealth.endedBriefly(gtfo, gtfoWays, way: "d3dmetal") == .next(1) && LaunchHealth.current(gtfo, gtfoWays) == (1, false),
+              "the next start takes the next way")
+        check(LaunchHealth.endedBriefly(gtfo, gtfoWays, way: "d3dmetal") == .ignored && LaunchHealth.current(gtfo, gtfoWays) == (1, false),
+              "the same end seen twice moves once")
+        // The wandering ends: the next way ends so too – back to the first with a picture, and there it stays.
+        check(LaunchHealth.endedBriefly(gtfo, gtfoWays, way: "dxmt") == .back(0) && LaunchHealth.current(gtfo, gtfoWays) == (0, false),
+              "a second way ending so: back to the first that showed a picture")
+        check(LaunchHealth.endedBriefly(gtfo, gtfoWays, way: "d3dmetal") == .stays && LaunchHealth.current(gtfo, gtfoWays) == (0, false),
+              "and no further, however often it ends so")
+        // … until it stands: confirmed, and what was tried is forgotten.
+        LaunchHealth.confirm(gtfo, gtfoWays)
+        // A confirmed way: one short end takes nothing back, two in a row unconfirm it, the third moves on – which is
+        // how a way confirmed wrongly before 5.12.2026 is caught.
+        check(LaunchHealth.endedBriefly(gtfo, gtfoWays, way: "d3dmetal") == .counted && LaunchHealth.current(gtfo, gtfoWays) == (0, true)
+              && LaunchHealth.shortEnds(gtfo, gtfoWays) == 1, "one short end of a confirmed way: counted, nothing taken back")
+        LaunchHealth.noteStart(gtfo, gtfoWays, short: false)
+        check(LaunchHealth.endedBriefly(gtfo, gtfoWays, way: "d3dmetal") == .counted, "a start that stood in between starts the count over")
+        check(LaunchHealth.endedBriefly(gtfo, gtfoWays, way: "d3dmetal") == .unconfirmed && LaunchHealth.current(gtfo, gtfoWays) == (0, false),
+              "the second in a row: not confirmed any more, watched again on the same way")
+        check(LaunchHealth.endedBriefly(gtfo, gtfoWays, way: "d3dmetal") == .next(1), "the next one moves on")
+        // The next way fails without a picture, and the one after it too: back to the way that showed one.
+        LaunchHealth.reset(gtfo)
+        _ = LaunchHealth.endedBriefly(gtfo, gtfoWays, way: "d3dmetal")
+        check(LaunchHealth.advance(gtfo, gtfoWays) && LaunchHealth.current(gtfo, gtfoWays).index == 2
+              && LaunchHealth.picturedWay(gtfo, gtfoWays) == 0, "DXMT without a picture: on to DXVK, D3DMetal remembered")
+        check(!LaunchHealth.advance(gtfo, gtfoWays) && LaunchHealth.current(gtfo, gtfoWays) == (0, false),
+              "none left: back to the way that showed a picture")
+        check(LaunchHealth.advance(gtfo, gtfoWays) && LaunchHealth.current(gtfo, gtfoWays).index == 1
+              && LaunchHealth.picturedWay(gtfo, gtfoWays) == nil, "once it fails without one itself, it's no way back to")
+        // Nothing left to take: the last way stays.
+        LaunchHealth.reset(gtfo)
+        LaunchHealth.advance(gtfo, gtfoWays, to: 2)
+        check(LaunchHealth.endedBriefly(gtfo, gtfoWays, way: "dxvk") == .stays && LaunchHealth.current(gtfo, gtfoWays) == (2, false),
+              "no way after it: it stays")
+        // Its profile (DXMT first) starts a game over that was confirmed on D3DMetal.
+        LaunchHealth.reset(gtfo)
+        LaunchHealth.confirm(gtfo, gtfoWays)
+        let gtfoProfile = try? JSONDecoder().decode(GameProfile.self, from: Data(#"{"graphics": "dxmt"}"#.utf8))
+        let gtfoLadder = LaunchHealth.attempts(for: GameAnalysis(apis: [.d3d11], engine: .unity), profile: gtfoProfile, hint: nil, game: gtfo,
+                                             preset: .automatic, d3dMetal: true, vulkanLayer: true, kosmicKrisp: false).attempts
+        check(gtfoLadder.map(\.id) == ["dxmt", "dxvk", "d3dmetal"] && LaunchHealth.current(gtfo, gtfoLadder) == (0, false),
+              "GTFO's profile: DXMT first, the wrong confirmation doesn't carry over: \(gtfoLadder.map(\.id))")
+        LaunchHealth.reset(gtfo)
+        // How long the picture stood: from the curtain to the last look that saw it run.
+        let began = Date()
+        LaunchHealth.pictureShown(gtfo, at: began.addingTimeInterval(50))
+        check(LaunchHealth.pictureStood(gtfo, since: began, until: began.addingTimeInterval(64)) == 14, "14 s of picture")
+        check(LaunchHealth.pictureStood(gtfo, since: began, until: began.addingTimeInterval(40)) == 0, "gone before the next look: none")
+        check(LaunchHealth.pictureStood(gtfo, since: began, until: nil) == nil
+              && LaunchHealth.pictureStood(gtfo, since: began.addingTimeInterval(60), until: began.addingTimeInterval(90)) == nil,
+              "not seen running, or no picture in this start: not known")
+        LaunchHealth.reset(gtfo)
 
         // MARK: A Play while a start before still runs (Valheim started while OxyRail's first seconds were watched, 1.11.)
         check(LibraryModel.mayStart(launching: false, startsAgain: false), "nothing starting: Play starts")
@@ -648,6 +749,15 @@ struct LaunchHealthTest {
         check(!LaunchHealth.drewFrames(in: "info:  [nightforge-dxmt] Overcooked2: 55.0 FPS over 10 s, frames 18.2 ms on average, slowest 788 ms",
                                        programs: ["mafia2.exe"]), "another game's frames don't count")
         check(LaunchHealth.verdict(drewFrames: true, showedPicture: false, running: true, ranFor: 35) == .working, "frames: confirmed")
+        // DXMT's first frame line comes 10 s after the first frame: not before the picture has stood (GTFO's 14 s).
+        check(LaunchHealth.verdict(drewFrames: true, showedPicture: true, running: true, ranFor: 35, pictureFor: 14) == .watching,
+              "frames under a young picture: still watching")
+        check(LaunchHealth.verdict(drewFrames: true, showedPicture: true, running: true, ranFor: 90,
+                                   pictureFor: LaunchHealth.briefPicture) == .working, "… confirmed once it has stood")
+        check(LaunchHealth.verdict(drewFrames: true, showedPicture: true, running: false, ranFor: 40, pictureFor: 14) == .ended,
+              "gone before that: ended, frames or not")
+        check(LaunchHealth.verdict(drewFrames: false, showedPicture: true, running: true, ranFor: LaunchHealth.drawingWindow,
+                                   pictureFor: 14) == .watching, "three minutes with a picture that has only just come: still watching")
         check(LaunchHealth.verdict(drewFrames: false, showedPicture: true, running: true, ranFor: 60) == .watching,
               "running without a frame yet: still watching")
         check(LaunchHealth.verdict(drewFrames: false, showedPicture: true, running: false, ranFor: 62) == .ended,

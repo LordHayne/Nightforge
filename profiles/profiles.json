@@ -1841,6 +1841,12 @@
    ],
    "geforceNow": "d7ed2539-9837-4f3c-8baf-3361ff9a8b22"
   },
+  "493520": {
+   "name": "GTFO",
+   "graphics": "dxmt",
+   "note": "Tested 2026-12-05 on M5, macOS 27.2, winecx 4.7.3 (Unity 2019.4.21, DirectX 11): on D3DMetal 3.0 it showed its picture for 14 s and was gone, without a Wine exception or a crash report of Unity's or macOS's. On DXMT it runs steadily at 60 FPS.",
+   "source": "mac"
+  },
   "495420": {
    "name": "State of Decay 2",
    "winetricks": [
@@ -7571,5 +7577,5 @@
    "reports": 1
   }
  },
- "generated": "2026-11-23T20:49:16Z"
+ "generated": "2026-12-05T21:36:30Z"
 }
