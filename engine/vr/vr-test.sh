@@ -140,12 +140,15 @@ headset() {
   shift || true
   CONTROL=$PROBES/control-headset STREAMER_PID= HOLD_PID=
   cleanup() {
+    [[ -n ${CLEANED:-} ]] && return; CLEANED=1   # once, whether from EXIT or a signal
     [[ -n ${STREAMER_PID:-} ]] && kill -INT $STREAMER_PID 2>/dev/null || true
     stop_wine
     [[ -n ${HOLD_PID:-} ]] && kill $HOLD_PID 2>/dev/null || true   # what kept hello_xr's stdin open
     rm -f "$CONTROL" "$PROBES/hello-xr-stdin"
   }
-  trap cleanup EXIT INT TERM
+  CLEANED=
+  trap cleanup EXIT
+  trap 'cleanup; exit 130' INT TERM   # after a signal, stop instead of going on
   local stamp=$(date +%H%M%S)
   start_streamer "$LOGS/headset-streamer-$stamp.log" $mode "$@"
   local control=$CONTROL
@@ -206,6 +209,7 @@ game() {
   nf_wine() { env WINEPREFIX="$NF_PREFIX" WINEMSYNC=1 WINEDEBUG=-all WINEDLLOVERRIDES= "$WINE" "$@"; }
   XR_KEY='HKLM\Software\Khronos\OpenXR\1'   # global: cleanup runs after game() has returned
   cleanup() {
+    [[ -n ${CLEANED:-} ]] && return; CLEANED=1   # once, whether from EXIT or a signal
     [[ -n ${GAME_PID:-} ]] && kill $GAME_PID 2>/dev/null && sleep 2
     [[ -n ${GAME_PID:-} ]] && kill -9 $GAME_PID 2>/dev/null || true
     [[ -n ${STREAMER_PID:-} ]] && kill -INT $STREAMER_PID 2>/dev/null || true
@@ -220,7 +224,9 @@ game() {
     fi
     rm -f "$CONTROL"
   }
-  trap cleanup EXIT INT TERM
+  CLEANED=
+  trap cleanup EXIT
+  trap 'cleanup; exit 130' INT TERM   # after a signal, stop instead of going on
   RUNTIME_BEFORE=$(nf_wine reg.exe query "$XR_KEY" /v ActiveRuntime 2>/dev/null | tr -d '\r' | sed -n 's/^.*ActiveRuntime[[:space:]]*REG_SZ[[:space:]]*//p' || true)
   RUNTIME_SET=1
   nf_wine reg.exe add "$XR_KEY" /v ActiveRuntime /t REG_SZ /d "$(win_path "$RUNTIME/basalt_openxr.json")" /f > /dev/null
@@ -238,19 +244,24 @@ open(sys.argv[2], "wb").write(data)' "$DXMT/x86_64-windows/$dll.dll" "$bin/$dll.
   # Started outside Steam, SteamAPI would ask Steam to start the game itself (on Nightforge's engine).
   if [[ ! -e $bin/steam_appid.txt ]]; then print $appid > "$bin/steam_appid.txt"; PLACED+=("$bin/steam_appid.txt"); fi
   mkdir -p "$VR/dxmt-cache"
+  # Nightforge writes a dxmt.conf next to the game before each of its starts, with the player's frame
+  # limit (60 FPS lock), MetalFX and shader preparation. Read in a VR run, the 60 held game and stream
+  # at 60 instead of the headset's 72 (6.12.). The VR run reads its own file; Nightforge's stays as it is.
+  print -r -- "# VR run (engine/vr/vr-test.sh): the OpenXR runtime paces frames at the headset's rate.
+d3d11.preferredMaxFrameRate = 0" > "$VR/dxmt-vr.conf"
   start_streamer "$LOGS/game-$appid-streamer-$stamp.log" $mode ${=STREAMER_ARGS:-}
   cd "$bin"
   print "starting ${exe:t} (log $LOGS/game-$appid-$stamp.log)"
   env WINEPREFIX="$NF_PREFIX" WINEMSYNC=1 WINEDEBUG=${GAME_WINEDEBUG:--all} \
     WINEDLLOVERRIDES="dxgi,d3d11,d3d10core,d3d12,d3d12core=n;physxupdateloader,physxupdateloader64=" \
     ROSETTA_ADVERTISE_AVX=1 CX_APPLEGPTK_LIBD3DSHARED_PATH="$WINE_ROOT/lib/external/libd3dshared.dylib" \
-    DXMT_SHADER_CACHE_PATH="$VR/dxmt-cache" SteamAppId=$appid SteamGameId=$appid \
+    DXMT_SHADER_CACHE_PATH="$VR/dxmt-cache" DXMT_CONFIG_FILE="$(win_path "$VR/dxmt-vr.conf")" \
+    SteamAppId=$appid SteamGameId=$appid \
     DXMT_BASALT_IOSURFACE=1 BASALT_CONTROL="$(win_path "$CONTROL")" \
     BASALT_FRAME_TRACE="$(win_path "$LOGS/game-$appid-trace-$stamp.csv")" \
     "$WINE" "./${exe:t}" "$@" < /dev/null > "$LOGS/game-$appid-$stamp.log" 2>&1 &
   GAME_PID=$!
-  # The player is in the headset, away from the Mac: a sleeping display left the game at 60 frames
-  # instead of 72 (6.12., over Wi-Fi). Display and Mac stay awake while the game runs.
+  # The player is in the headset, away from the Mac: display and Mac stay awake while the game runs.
   caffeinate -d -i -w $GAME_PID &
   if [[ $mode == selftest ]]; then
     # The streamer ends after its frames; the game is ended then (cleanup).
