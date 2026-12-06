@@ -1,3 +1,17 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 17fd03e..29b02c0 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -513,7 +513,8 @@ endif ()
+ 
+ # Require that all symbols are defined on Linux - this is always done on Windows
+ # Also on Linux, put all the static libraries in a group to avoid ordering problems
+-if (NOT WIN32)
++# (GNU ld under mingw-w64 needs the group as well)
++if (NOT WIN32 OR MINGW)
+ 	target_link_libraries(OCOVR PRIVATE -Wl,--no-undefined)
+ 	target_link_libraries(OCOVR PUBLIC -Wl,--start-group OCCore DrvOpenXR -Wl,--end-group)
+ else ()
 diff --git a/OpenOVR/Reimpl/BaseClientCore.cpp b/OpenOVR/Reimpl/BaseClientCore.cpp
 index 5f06605..4221c78 100644
 --- a/OpenOVR/Reimpl/BaseClientCore.cpp

@@ -1,6 +1,6 @@
 # Herkunft der Patches in diesem Ordner
 
-Beide Patches stammen unverändert aus TrailBridge VR v0.2.5 (Commit `68b9501`,
+Die beiden DXMT-Patches stammen unverändert aus TrailBridge VR v0.2.5 (Commit `68b9501`,
 <https://github.com/abgitdev/TrailBridge-VR>, Ordner `runtime/dxmt-fork/patches`), das auf
 BasaltVR aufbaut (<https://github.com/frenchbaguetteman/BasaltVR>):
 
@@ -10,6 +10,16 @@ BasaltVR aufbaut (<https://github.com/frenchbaguetteman/BasaltVR>):
 | `dxmt-0.80-basalt-unity-multipass.patch` | `0004-force-unity-openxr-multipass.patch` |
 
 Sie gelten nur für den VR-Prototyp (`engine/vr/build-dxmt-vr.sh`), nicht für den Graphics-Bau.
+
+Die beiden anderen Patches sind für den Prototyp geschrieben und ändern fremden Code:
+
+| Datei hier | ändert | Lizenz des geänderten Codes |
+|---|---|---|
+| `trailbridge-recenter-sticks-height-log.patch` | TrailBridges OpenXR-Laufzeit (`runtime/pe`): Neuausrichten mit beiden Sticks, Kopfhöhe im Protokoll | MIT, Hinweis unten |
+| `opencomposite-mingw.patch` | OpenComposite (<https://gitlab.com/znixian/OpenOVR>, Commit `cff07db`): Bau mit mingw-w64 | GPL-3.0; der Patch steht damit ebenfalls unter GPL-3.0 |
+
+Dasselbe gilt für `../opencomposite-shim/`: Er wird nur in den OpenComposite-Bau eingebunden. OpenComposite wird
+nur auf diesem Mac zum Testen gebaut (`engine/vr/build-opencomposite-vr.sh`) und nicht ausgeliefert.
 
 Lizenz der Patches:
 

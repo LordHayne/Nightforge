@@ -1,6 +1,6 @@
-<!-- VR-Prototyp Stufe 1, ab 6.12.2026. Kein Produktbau: nichts davon wird ausgeliefert. -->
+<!-- VR-Prototyp Stufen 1 und 2, ab 6.12.2026. Kein Produktbau: nichts davon wird ausgeliefert. -->
 
-# PC-VR-Prototyp, Stufe 1: bis zum ersten Bild im Headset
+# PC-VR-Prototyp: erstes Bild im Headset (Stufe 1), ein Spiel aus Nightforges Steam (Stufe 2)
 
 *Stand 6. Dezember 2026. Grundlage: [vr-machbarkeit.md](vr-machbarkeit.md), Weg 2 auf dem MIT-Code von TrailBridge VR / BasaltVR.*
 
@@ -82,10 +82,75 @@ Einordnung:
 - Die Menütaste am linken Controller beendete `hello_xr` nicht: Die Sitzung blieb bis zum Schluss `FOCUSED`. Der Lauf wurde am Mac beendet (Sender per SIGINT, `wineserver -k`). Ob die Taste nicht weitergereicht wird oder die Quest sie für sich behält, ist offen. Für Spiele zählt das mit der Controller-Arbeit in Stufe 2.
 - `hello_xr` braucht eine offene Standardeingabe, sonst endet es sofort. Eine Pipe aus `sleep` hielt das Skript nach dem Ende fest; jetzt hält eine FIFO die Eingabe offen.
 
+## Stufe 2: ein Spiel aus Nightforges Steam im Headset
+
+6. Dezember 2026, ab 1:30 Uhr. Testspiel ist **Gunman Contracts – Stand Alone** (Unity mit IL2CPP und eigenem OpenXR-Plugin, Direct3D 11 mit `-force-d3d11`), von Thomas gekauft. Als Spiel mit OpenVR liegt **Hold the door!** (Unity 5.6) bereit.
+
+| Schritt | Ergebnis |
+|---|---|
+| Herunterladen über Nightforges Steam | **geht** (`vr-test.sh download`) |
+| Spiel in Nightforges Wine-Sitzung mit VR-DXMT und TrailBridge-Laufzeit | **läuft**, SteamAPI findet Nightforges Steam |
+| Bild, Kopf und Hände im Headset (USB) | **bestanden** (Thomas: Bild da, Hände bewegen sich) |
+| Kopfhöhe | **passt**, nachdem der Boden der Quest neu eingerichtet war |
+| WLAN statt Kabel | **geht**, eigenes 6-GHz-Netz nur für Mac und Quest |
+| 72 Bilder/s über WLAN | Ursache der 60 gefunden und behoben (siehe unten), Bestätigung im Headset steht aus |
+| Bildschärfe | über WLAN „extrem pixelig“ (H.264, 1344×1408, 40 Mbit/s); HEVC mit 1680×1760 und 240 Mbit/s steht zur Prüfung an |
+| Neu ausrichten mit beiden Sticks | gebaut, im Headset noch nicht ausprobiert |
+| OpenComposite (OpenVR-Spiele) | mit mingw gebaut, noch nicht mit einem Spiel getestet |
+
+### Wie ein Spiel startet
+
+- **Herunterladen:** `vr-test.sh download <appid> <Name> <Ordner>` legt in Nightforges Steam eine Download-Anmeldung an (`appmanifest_<appid>.acf` mit `StateFlags 1026`, Felder wie bei Nightforge). Steam lädt das Spiel beim nächsten Start. Eine vorhandene Anmeldung wird nie überschrieben.
+- **Starten:** `vr-test.sh game <selftest|wired|wireless> <appid> <exe> [Argumente]`. Das Spiel läuft im Prefix von Nightforge und in derselben Wine-Sitzung wie dessen Steam (`WINEMSYNC=1` wie Nightforges wineserver), mit der winecx-Kopie aus Stufe 1. So findet SteamAPI das angemeldete Steam, ohne dass Steam das Spiel selbst startet (`steam_appid.txt` für die Dauer des Laufs).
+- **Nur für die Dauer eines Laufs** liegen die DLLs `d3d11`, `dxgi` und `d3d10core` aus dem VR-DXMT neben der `.exe`. Außerdem steht die Laufzeit als `ActiveRuntime` unter `HKLM\Software\Khronos\OpenXR\1`. Am Ende wird beides entfernt bzw. auf den alten Wert zurückgesetzt, auch nach Strg-C oder einem TERM-Signal. Nightforges Engine, sein DXMT in `system32` und sein wineserver bleiben unberührt.
+- **Registry statt `XR_RUNTIME_JSON`:** Der OpenXR-Loader ignoriert die Umgebungsvariable in einem Prozess mit erhöhten Rechten. Unter Wine gilt jeder Prozess als erhöht.
+- **OpenXR-Version:** Unity fragt zuerst OpenXR 1.1.36 an. Die Laufzeit kann nur 1.0 und lehnt ab, Unity versucht es dann mit 1.0 und kommt durch.
+- **Nightforges `dxmt.conf`:** Nightforge schreibt vor jedem Spielstart eine `dxmt.conf` neben das Spiel, mit Thomas' 60-FPS-Sperre, MetalFX und Shader-Vorbereitung. Ein VR-Lauf nach einem solchen Start las sie mit (siehe Bildrate). Der VR-Lauf zeigt DXMT jetzt mit `DXMT_CONFIG_FILE` auf eine eigene Datei ohne Bildratengrenze; Nightforges Datei bleibt unverändert. **Für ein Produkt:** Die 60-FPS-Sperre darf in VR-Sitzungen nicht greifen, dort gibt das Headset den Takt vor.
+
+### Höhe und Ausrichtung
+
+- Der ALVR-Client 20.14.1 meldet den Kopf relativ zum Boden der Quest (STAGE). Die Laufzeit übernimmt die Höhe unverändert. LOCAL, LOCAL_FLOOR und STAGE haben denselben Ursprung auf Bodenhöhe; Gunman Contracts legt VIEW, LOCAL und STAGE an.
+- Erster Eindruck im Headset: viel zu niedrig. Die Laufzeit schreibt jetzt alle 10 s die Kopfhöhe ins Protokoll: Die Quest meldete 0,4 bis 1,0 m über ihrem Boden. Nachdem Thomas Boden und Begrenzung der Quest neu eingerichtet hatte, waren es 1,6 m, und die Höhe passte. Der Fehler lag in der Bodeneinrichtung der Quest, nicht in der Laufzeit.
+- **Neu ausrichten:** TrailBridge richtet neu aus, wenn die Systemtaste rechts 600 ms gehalten wird. Die Quest behält diese Taste aber für sich. Neu ist deshalb: beide Sticks gleichzeitig gedrückt halten (Patch `trailbridge-recenter-sticks-height-log.patch`, angewendet von `build-runtime-vr.sh`). Im Headset noch nicht ausprobiert.
+
+### Bildrate und Bildschärfe
+
+Messwerte aus den Sender-Berichten (alle 2 s; nur Abschnitte mit Spielbild, also über 1 Mbit/s):
+
+| Runde | Weg | je Auge, Codec, Obergrenze | Bilder/s (Sender / Quest) | tatsächlich Mbit/s (Median / höchster) | Kodieren p50 | Tracking bis Anzeige p50 | davon Dekodieren / Vsync |
+|---|---|---|---|---|---|---|---|
+| 01:55 | USB | 1344×1408, H.264, 30 | 72,0 / 72,0 | 14 / 31 | 7,6 ms | 70 ms | 22 / 17 ms |
+| 11:32 | USB | 1680×1760, H.264, 60 | 69,7 / 69,0 | 56 / 61 | 11,3 ms | 99 ms | 29 / 21 ms |
+| 11:39 | WLAN | 1344×1408, H.264, 40 | 60,0 / 60,0 | 36 / 42 | 7,6 ms | 122 ms | 27 / 43 ms |
+| 11:53 | WLAN | 1680×1760, HEVC, 100 | 60,0 / 60,0 | 24 / 100 | 12,1 ms | 109 ms | 9 / 43 ms |
+
+Was die Zahlen zeigen:
+- **Die 60 Bilder/s über WLAN kamen nicht vom Netz.** Im Mitschnitt der Laufzeit wartete das Spiel 10,4 ms pro Bild darauf, dass der Sender das vorige Bild abnimmt. Gerendert hat es in 4 ms. Die GPU gab jedes Bild erst nach 16,5 ms frei, und DXMT meldete genau 60,0 FPS. Ursache war `d3d11.preferredMaxFrameRate = 60` aus Nightforges `dxmt.conf`. Nightforge hatte sie um 11:44 neben das Spiel geschrieben, zwischen der letzten USB-Runde und der ersten WLAN-Runde. Das Zusammentreffen mit dem Wechsel auf WLAN war Zufall.
+- **Das Warten auf Vsync von 43 ms** über WLAN gehört dazu: Ein Strom mit 60 Bildern auf einer 72-Hz-Anzeige staut sich in der Quest.
+- **HEVC dekodiert die Quest dreimal so schnell wie H.264** (9 statt 27 bis 29 ms). Der Mac kodiert HEVC bei 1680×1760 in 12,1 ms, bei 72 Hz bleiben 13,9 ms je Bild. Das ist knapp; der höchste p95-Wert lag bei 18 ms.
+- **Die erlaubte Datenrate wird nicht ausgeschöpft.** Bei 100 Mbit/s Obergrenze lagen Spielszenen bei 55 bis 58 Mbit/s, Ladeszenen bei 4 bis 5. Der Sender nimmt für HEVC höchstens 240 Mbit/s an, für H.264 300; darüber lehnt er ab, weil die Dekoder solche Ströme nicht mehr lesen. Die WLAN-Regelung des Senders (senkt die Rate bei Paketverlust) hat in keiner Runde eingegriffen.
+- **Das Netz:** eigenes WLAN nur für Mac und Quest. Nach den beiden WLAN-Runden hat Thomas auf 6 GHz gewechselt: 160 MHz Kanalbreite, der Mac mit 1,9 Gbit/s Verbindung, die Quest mit 2,4 Gbit/s. macOS warnt, weil das 6-GHz-Netz einen eigenen Namen hat. Das betrifft AirPlay und ähnliche Apple-Dienste, nicht diesen Strom.
+- Foveated Encoding ist aus; die Ränder werden nicht stärker komprimiert als die Mitte.
+
+### OpenComposite für OpenVR-Spiele
+
+`engine/vr/build-opencomposite-vr.sh` baut OpenComposite (Commit `cff07db`) mit Homebrews mingw-w64 zu `vrclient_x64.dll`. Die Quellen sind für MSVC geschrieben. Nötig waren:
+- `-DWIN32`, das MSVC setzt, mingw unter `-std=c++20` aber nicht;
+- ein kleines `atlbase.h` mit `CComPtr` und `CComQIPtr` (mingw hat kein ATL);
+- eine vorab eingebundene Datei mit `fsync` und `CD3D11_VIEWPORT` (Hilfsklasse aus dem Windows-SDK);
+- ein Patch mit drei Stellen (`wstring` an `ifstream`, leeres `__VA_ARGS__`) und der Bibliotheksgruppe beim Linken, die GNU ld wie unter Linux braucht;
+- eine Importbibliothek für `vulkan-1.dll` aus Wines eigener DLL und die Khronos-Header v1.3.296;
+- ein `windres`-Aufruf ohne `-fvisibility`, das CMake sonst an Ressourcendateien weiterreicht.
+
+OpenComposite steht unter GPL-3.0 und wird nur auf diesem Mac zum Testen gebaut. Ein OpenVR-Spiel findet es über `VR_OVERRIDE`; `openvr_api.dll` lädt dann dessen `vrclient_x64.dll` statt SteamVR.
+
 ## Offen
 
-- **Stufe 2** (spielbar): ein echtes Spiel (Unity mit OpenXR, dann OpenComposite für OpenVR-Spiele), Controller und Tasten, Haptik, Ton, WLAN statt Kabel.
-- Latenz senken: HEVC, Voreinstellung „ultra“, Auflösung.
+- **Im Headset prüfen:** 72 Bilder/s über WLAN ohne Nightforges `dxmt.conf`; Bildschärfe mit HEVC, 1680×1760 und 240 Mbit/s; Neuausrichten mit beiden Sticks.
+- Wenn das Bild weiter unscharf ist: Schärfen und Supersampling der Quest (`--quest-sharpening`, `--quest-supersampling`), höhere Auflösung (die Anzeige der Quest 3 hat 2064×2208 je Auge; dafür ist HEVC beim Kodieren zu langsam, solange es nicht parallel läuft).
+- OpenComposite mit Hold the door! testen.
+- Ton im Headset, Haptik.
+- Latenz senken: Voreinstellung „ultra“, Auflösung.
 - VideoToolbox lehnt beim Start zwei Kodierer-Eigenschaften ab (`MaxFrameDelayCount`, `PrioritizeEncodingSpeedOverQuality`, Status −12900). Die Kodierzeit bleibt trotzdem bei 7,6 ms. Ob sich die beiden Eigenschaften auf diesem Mac überhaupt setzen lassen, ist nicht geprüft.
 - Der Patch `basalt-unity-multipass` gehört in einem Produkt nur in VR-Sitzungen (siehe oben).
 - Ausliefern ist nicht geklärt: TrailBridge-Teile (MIT) und unser DXMT-Bau (LGPL) brauchen Thomas' Ja. Der ALVR-Client kommt aus dem GitHub-Release und wird per `adb` installiert; ein Produkt bräuchte einen Weg ohne Entwicklermodus.
