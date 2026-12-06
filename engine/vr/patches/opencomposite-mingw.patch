@@ -1,0 +1,39 @@
+diff --git a/OpenOVR/Reimpl/BaseClientCore.cpp b/OpenOVR/Reimpl/BaseClientCore.cpp
+index 5f06605..4221c78 100644
+--- a/OpenOVR/Reimpl/BaseClientCore.cpp
++++ b/OpenOVR/Reimpl/BaseClientCore.cpp
+@@ -18,7 +18,7 @@ using namespace vr;
+ static std::wstring_convert<std::codecvt_utf8<wchar_t>> CHAR_CONV;
+ 
+ #ifdef _WIN32
+-#define APISTR(str) (str)
++#define APISTR(str) (str).c_str()
+ #else
+ #define APISTR(str) (CHAR_CONV.to_bytes(str))
+ #endif
+diff --git a/OpenOVR/Reimpl/BaseInput.cpp b/OpenOVR/Reimpl/BaseInput.cpp
+index 1091a21..c4a014e 100644
+--- a/OpenOVR/Reimpl/BaseInput.cpp
++++ b/OpenOVR/Reimpl/BaseInput.cpp
+@@ -78,7 +78,7 @@ static bool ReadJson(const std::wstring& path, Json::Value& result)
+ #endif
+ 
+ #ifndef ANDROID
+-	std::ifstream in(real_path, std::ios::binary);
++	std::ifstream in(real_path.c_str(), std::ios::binary);
+ 	if (in) {
+ 		std::stringstream contents;
+ 		contents << in.rdbuf();
+diff --git a/OpenOVR/logging.h b/OpenOVR/logging.h
+index bf95c4a..98c8efb 100644
+--- a/OpenOVR/logging.h
++++ b/OpenOVR/logging.h
+@@ -36,7 +36,7 @@ std::string GetEnv(const std::string& var);
+ 	} while (0)
+ #define OOVR_ABORTF(msg, ...)                                                        \
+ 	do {                                                                             \
+-		oovr_abort_raw(__FILE__, __LINE__, __FUNCTION__, msg, nullptr, __VA_ARGS__); \
++		oovr_abort_raw(__FILE__, __LINE__, __FUNCTION__, msg, nullptr __VA_OPT__(,) __VA_ARGS__); \
+ 	} while (0)
+ 
+ /**
