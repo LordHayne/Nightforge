@@ -108,30 +108,41 @@ selftest() {
 headset() {
   local mode=${1:-wired}
   shift || true
-  local control=$PROBES/control-headset streamer_pid=
-  rm -f "$control"
+  CONTROL=$PROBES/control-headset STREAMER_PID= HOLD_PID=
+  rm -f "$CONTROL"
   cleanup() {
-    [[ -n $streamer_pid ]] && kill -INT $streamer_pid 2>/dev/null || true
+    [[ -n ${STREAMER_PID:-} ]] && kill -INT $STREAMER_PID 2>/dev/null || true
     stop_wine
-    rm -f "$control"
+    [[ -n ${HOLD_PID:-} ]] && kill $HOLD_PID 2>/dev/null || true   # what kept hello_xr's stdin open
+    rm -f "$CONTROL" "$PROBES/hello-xr-stdin"
   }
   trap cleanup EXIT INT TERM
-  local stamp=$(date +%H%M%S)
-  "$STREAMER" --$mode --runtime "$control" "$@" > "$LOGS/headset-streamer-$stamp.log" 2>&1 &
-  streamer_pid=$!
-  print "waiting for the headset (ALVR client open, StreamReady)…"
-  for _ in {1..1800}; do
-    [[ -s $control ]] && break
-    kill -0 $streamer_pid 2>/dev/null || { tail -5 "$LOGS/headset-streamer-$stamp.log" >&2; exit 1; }
-    sleep 0.1
+  local stamp=$(date +%H%M%S) deadline=$((SECONDS + 600)) attempt=0
+  # The Quest sends tracking only while it is worn; the streamer gives up after a few handshakes
+  # without it. Start it again until the headset is on, for up to ten minutes.
+  print "waiting for the headset (worn, ALVR in front, StreamReady and tracking)…"
+  while [[ ! -s $CONTROL ]] && (( SECONDS < deadline )); do
+    attempt=$((attempt + 1))
+    "$STREAMER" --$mode --runtime "$CONTROL" "$@" >> "$LOGS/headset-streamer-$stamp.log" 2>&1 &
+    STREAMER_PID=$!
+    while [[ ! -s $CONTROL ]] && kill -0 $STREAMER_PID 2>/dev/null; do sleep 0.1; done
+    [[ -s $CONTROL ]] || { print "streamer run $attempt ended without the headset; starting again"; sleep 2; }
   done
-  [[ -s $control ]] || { print -u2 "FAIL: no StreamReady from the headset within 3 minutes"; exit 1; }
+  [[ -s $CONTROL ]] || { print -u2 "FAIL: no headset session within 10 minutes"; exit 1; }
+  local control=$CONTROL
   cd "$PROBES"
-  # hello_xr waits on stdin for its exit; an open pipe keeps it from ending at once. The runtime
-  # writes every frame's timings (wait, begin, end, GPU, handed to the streamer) to the trace.
-  sleep 86400 | DXMT_BASALT_IOSURFACE=1 BASALT_CONTROL=$(win_path "$control") \
+  # hello_xr waits on stdin for its exit; a FIFO held open by a sleep keeps it from ending at once
+  # (a pipe from sleep would keep the shell waiting after hello_xr is gone; cleanup ends the sleep).
+  # The runtime writes every frame's timings (wait, begin, end, GPU, handed to the streamer) to the
+  # trace. Ctrl-C ends the run, or the left controller's menu button if it reaches hello_xr.
+  local stdin=$PROBES/hello-xr-stdin
+  rm -f "$stdin"; mkfifo "$stdin"
+  sleep 86400 > "$stdin" &
+  HOLD_PID=$!
+  DXMT_BASALT_IOSURFACE=1 BASALT_CONTROL=$(win_path "$control") \
     BASALT_FRAME_TRACE=$(win_path "$LOGS/frame-trace-$stamp.csv") \
-    "$WINE" ./khr_hello_xr_d3d11.exe --graphics D3D11 --space Local --verbose > "$LOGS/headset-hello-xr-$stamp.log" 2>&1
+    "$WINE" ./khr_hello_xr_d3d11.exe --graphics D3D11 --space Local --verbose \
+    < "$stdin" > "$LOGS/headset-hello-xr-$stamp.log" 2>&1
 }
 
 # ALVR's client 20.14.1 from its GitHub release, checked against the digest GitHub lists for it.

@@ -14,8 +14,8 @@
 | D3D11-Textur unter winecx → IOSurface → nativer Prozess | **bestanden**, Pixel für Pixel |
 | OpenXR-Bilder → Steuerkanal → Sender → H.264-Kodierer | **bestanden** (23 Bilder, sauberes Ende) |
 | `hello_xr` unter winecx ohne Headset | läuft bis zur Sitzung (zwei 1680×1760-Swapchains, `SYNCHRONIZED`) |
-| Bild im Headset, Kopfbewegung | **ausstehend** (Headset-Runde mit Thomas) |
-| Messwerte Bildzeit, Kodierzeit, Latenz | **ausstehend** |
+| Bild im Headset, Kopfbewegung | **bestanden** (6.12., Quest 3 per USB, von Thomas bestätigt) |
+| Messwerte Bildzeit, Kodierzeit, Latenz | gemessen, siehe [Headset-Runde](#headset-runde) |
 
 ## Aufbau
 
@@ -54,9 +54,38 @@ Rust wird für diesen Weg nicht gebraucht: Der Sender ist Swift und spricht das 
 
 ## Headset-Runde
 
-Ausstehend.
+6. Dezember 2026, kurz nach 1 Uhr. MacBook Pro M5 Pro, macOS 27.2, Quest 3 per USB-C, ALVR-Client 20.14.1 (per `adb install`, Entwicklermodus). Aufruf: `engine/vr/vr-test.sh headset wired --fps 72 --mbps 30`. Sender-Standard: 1344×1408 je Auge, H.264, Latenz-Voreinstellung „low“. Nightforge lief nebenher unverändert weiter.
+
+**Was Thomas im Headset sah:** Die Würfel von `hello_xr` waren da und blieben beim Kopfdrehen im Raum stehen. Beide Augen passten zusammen, es ruckelte nicht.
+
+**Messwerte** über 184 s und 13.218 Bilder (Laufzeit-Mitschnitt `BASALT_FRAME_TRACE` und Berichte des Senders alle 2 s):
+
+| Größe | Median | 95 % | Bemerkung |
+|---|---|---|---|
+| Bildabstand in `hello_xr` | 13,89 ms | 14,08 ms | 72 Hz; über 20 ms nur 3 Bilder beim Start (bis 326 ms, Shader) und einmal 68 ms nach 24 s |
+| Rendern (`xrBeginFrame` bis `xrEndFrame`) | 0,09 ms | 0,20 ms | `hello_xr` zeichnet nur ein paar Würfel |
+| Warten auf die GPU (Fence) | 0,47 ms | 0,73 ms | |
+| Übergabe an den Sender (bis zur Freigabe) | 0,62 ms | 1,12 ms | Zusammensetzen beider Augen |
+| H.264-Kodierung (2688×1408) | 7,6 ms | 8,2 ms (höchster p95) | erstes Bild 256 ms |
+| Alter der Kopfpose beim Rendern | 2,8 ms | 4,6 ms | |
+| Anzeige auf der Quest | 72,0 Bilder/s | | in 86 von 90 Berichten genau 72,0, sonst 70–71,5 |
+| Tracking bis Anzeige (Quest-Messung) | 60,7 ms | 65,9 ms (höchster Mittelwert) | davon Dekodieren 20,8 ms, Dekoder-Warteschlange 7,7 ms, Warten auf Vsync 16,8 ms; Spitze 114 ms |
+| Datenrate auf dem Kabel | 0,6–8,4 Mbit/s | | größtes Bild 35 KiB |
+
+Einordnung:
+- Auf dem Mac kostet der ganze Weg vom fertigen Bild bis zum kodierten Bild etwa 9 ms, davon gehen 7,6 ms an VideoToolbox. Für ein Spiel bleiben bei 72 Hz knapp 14 ms je Bild auf dem Mac, die Kodierung läuft daneben auf dem eigenen Kodierer.
+- Die Latenz von rund 61 ms entsteht großteils auf der Quest: Dekodieren (21 ms) und Warten auf Vsync (17 ms). BasaltVR nennt 47–51 ms mit der Voreinstellung „low“, gemessen mit dem Desktopbild auf einem M3 Max (Auflösung dort nicht genannt). Spielraum: HEVC (der Mac kodiert es laut Machbarkeitsprobe in 8,2 ms; ob die Quest es schneller dekodiert, ist offen), Voreinstellung „ultra“ und kleinere Bilder. Nichts davon ist hier ausprobiert.
+- `hello_xr` belastet die GPU kaum. Wie viel ein echtes Spiel übrig lässt, zeigt erst Stufe 2.
+
+**Stolpersteine der Runde:**
+- Erster Versuch ohne aufgesetztes Headset: Die Quest meldete StreamReady, schickte aber kein Tracking. Der Sender gab nach neun Handshakes (rund eine Minute) auf. `vr-test.sh headset` startet den Sender jetzt bis zu zehn Minuten lang neu, bis das Headset getragen wird.
+- Die Menütaste am linken Controller beendete `hello_xr` nicht: Die Sitzung blieb bis zum Schluss `FOCUSED`. Der Lauf wurde am Mac beendet (Sender per SIGINT, `wineserver -k`). Ob die Taste nicht weitergereicht wird oder die Quest sie für sich behält, ist offen. Für Spiele zählt das mit der Controller-Arbeit in Stufe 2.
+- `hello_xr` braucht eine offene Standardeingabe, sonst endet es sofort. Eine Pipe aus `sleep` hielt das Skript nach dem Ende fest; jetzt hält eine FIFO die Eingabe offen.
 
 ## Offen
 
-- Headset-Runde: Bild, Kopfbewegung, Messwerte.
-- Der Sender meldet beim Start, dass VideoToolbox zwei Kodierer-Eigenschaften ablehnt (`MaxFrameDelayCount`, `PrioritizeEncodingSpeedOverQuality`, Status −12900). Ob das die Latenz berührt, zeigt erst die Messung.
+- **Stufe 2** (spielbar): ein echtes Spiel (Unity mit OpenXR, dann OpenComposite für OpenVR-Spiele), Controller und Tasten, Haptik, Ton, WLAN statt Kabel.
+- Latenz senken: HEVC, Voreinstellung „ultra“, Auflösung.
+- VideoToolbox lehnt beim Start zwei Kodierer-Eigenschaften ab (`MaxFrameDelayCount`, `PrioritizeEncodingSpeedOverQuality`, Status −12900). Die Kodierzeit bleibt trotzdem bei 7,6 ms. Ob sich die beiden Eigenschaften auf diesem Mac überhaupt setzen lassen, ist nicht geprüft.
+- Der Patch `basalt-unity-multipass` gehört in einem Produkt nur in VR-Sitzungen (siehe oben).
+- Ausliefern ist nicht geklärt: TrailBridge-Teile (MIT) und unser DXMT-Bau (LGPL) brauchen Thomas' Ja. Der ALVR-Client kommt aus dem GitHub-Release und wird per `adb` installiert; ein Produkt bräuchte einen Weg ohne Entwicklermodus.
