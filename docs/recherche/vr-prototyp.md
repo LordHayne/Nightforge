@@ -93,10 +93,10 @@ Einordnung:
 | Bild, Kopf und Hände im Headset (USB) | **bestanden** (Thomas: Bild da, Hände bewegen sich) |
 | Kopfhöhe | **passt**, nachdem der Boden der Quest neu eingerichtet war |
 | WLAN statt Kabel | **geht**, eigenes 6-GHz-Netz nur für Mac und Quest |
-| 72 Bilder/s über WLAN | Ursache der 60 gefunden und behoben (siehe unten), Bestätigung im Headset steht aus |
+| 72 Bilder/s über WLAN | Ursache der 60 gefunden und behoben (siehe unten); ohne Brille läuft das Spiel jetzt mit 72,0 Bildern/s, Bestätigung im Headset steht aus |
 | Bildschärfe | über WLAN „extrem pixelig“ (H.264, 1344×1408, 40 Mbit/s); HEVC mit 1680×1760 und 240 Mbit/s steht zur Prüfung an |
 | Neu ausrichten mit beiden Sticks | gebaut, im Headset noch nicht ausprobiert |
-| OpenComposite (OpenVR-Spiele) | mit mingw gebaut, noch nicht mit einem Spiel getestet |
+| OpenComposite (OpenVR-Spiele) | gebaut; Hold the door! startet darüber eine OpenXR-Sitzung (ohne Brille geprüft), Bild im Headset steht aus |
 
 ### Wie ein Spiel startet
 
@@ -138,17 +138,21 @@ Was die Zahlen zeigen:
 - `-DWIN32`, das MSVC setzt, mingw unter `-std=c++20` aber nicht;
 - ein kleines `atlbase.h` mit `CComPtr` und `CComQIPtr` (mingw hat kein ATL);
 - eine vorab eingebundene Datei mit `fsync` und `CD3D11_VIEWPORT` (Hilfsklasse aus dem Windows-SDK);
-- ein Patch mit drei Stellen (`wstring` an `ifstream`, leeres `__VA_ARGS__`) und der Bibliotheksgruppe beim Linken, die GNU ld wie unter Linux braucht;
+- ein Patch mit den Stellen, die MSVC durchgehen lässt: `wstring` an `ifstream`, leeres `__VA_ARGS__`, die Bibliotheksgruppe beim Linken (GNU ld braucht sie wie unter Linux) und der Protokoll-Strom. Den legt OpenComposite als globale Variable an, und andere statische Initialisierer schreiben schon vorher hinein. Mit GCC ist die Reihenfolge anders als mit MSVC, die DLL stürzte beim Laden ab (`DllMain` schlug fehl, Zugriff auf einen noch nicht angelegten `ofstream`). Er entsteht jetzt beim ersten Gebrauch;
 - eine Importbibliothek für `vulkan-1.dll` aus Wines eigener DLL und die Khronos-Header v1.3.296;
 - ein `windres`-Aufruf ohne `-fvisibility`, das CMake sonst an Ressourcendateien weiterreicht.
 
-OpenComposite steht unter GPL-3.0 und wird nur auf diesem Mac zum Testen gebaut. Ein OpenVR-Spiel findet es über `VR_OVERRIDE`; `openvr_api.dll` lädt dann dessen `vrclient_x64.dll` statt SteamVR.
+OpenComposite steht unter GPL-3.0 und wird nur auf diesem Mac zum Testen gebaut. `vr-test.sh game` erkennt ein OpenVR-Spiel an seiner `openvr_api.dll` und setzt `VR_OVERRIDE`; `openvr_api.dll` lädt dann OpenComposites `vrclient_x64.dll` statt SteamVR. Ältere Fassungen von `openvr_api.dll` (die von Unity 5.6) verlangen vorher OpenVRs Pfaddatei `openvrpaths.vrpath` und melden sonst `PathRegistryNotFound` (110). Das Skript legt sie für die Dauer des Laufs im Prefix an und nimmt sie danach wieder weg, ebenso OpenComposites Protokollordner (das Protokoll kommt nach `~/Library/Caches/nightforge-vr/logs`).
+
+Stand mit Hold the door! ohne Brille: OpenComposite lädt, findet die Laufzeit, startet die OpenXR-Sitzung mit D3D11 und beginnt sie. In einem Versuch beendete Unity die Sitzung sofort wieder (`VR_ShutdownInternal`), im nächsten blieb sie offen. In beiden Fällen ruft das Spiel kein `xrWaitFrame` auf. Vermutlich wartet es auf eine gültige Kopfposition; die gibt es nur mit der Quest.
+
+Der Selbsttest ohne Brille (`game selftest`) zählt bei echten Spielen keine Bilder: Er schickt keine Kopfposition, und Unity reicht ohne gültige Pose keine Ebene an die Laufzeit. Für die Bildrate taugt er trotzdem (DXMT meldet sie), und mit `SELFTEST_LINGER=<s>` läuft das Spiel nach dem Ende des Senders noch so lange weiter.
 
 ## Offen
 
 - **Im Headset prüfen:** 72 Bilder/s über WLAN ohne Nightforges `dxmt.conf`; Bildschärfe mit HEVC, 1680×1760 und 240 Mbit/s; Neuausrichten mit beiden Sticks.
 - Wenn das Bild weiter unscharf ist: Schärfen und Supersampling der Quest (`--quest-sharpening`, `--quest-supersampling`), höhere Auflösung (die Anzeige der Quest 3 hat 2064×2208 je Auge; dafür ist HEVC beim Kodieren zu langsam, solange es nicht parallel läuft).
-- OpenComposite mit Hold the door! testen.
+- OpenComposite mit Hold the door! im Headset testen.
 - Ton im Headset, Haptik.
 - Latenz senken: Voreinstellung „ultra“, Auflösung.
 - VideoToolbox lehnt beim Start zwei Kodierer-Eigenschaften ab (`MaxFrameDelayCount`, `PrioritizeEncodingSpeedOverQuality`, Status −12900). Die Kodierzeit bleibt trotzdem bei 7,6 ms. Ob sich die beiden Eigenschaften auf diesem Mac überhaupt setzen lassen, ist nicht geprüft.

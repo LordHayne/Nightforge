@@ -29,6 +29,7 @@ DXMT=${NF_VR_DXMT:-$HOME/Library/Caches/nightforge-dxmt-build/out/vr}
 RUNTIME=$VR/runtime-build/bin
 TRAILBRIDGE=$VR/src/trailbridge
 STREAMER=$TRAILBRIDGE/streamer/.build/release/basalt-streamer
+OPENCOMPOSITE=$VR/oc-build   # engine/vr/build-opencomposite-vr.sh; bin/vrclient_x64.dll inside
 PROBES=$VR/probe
 LOGS=$VR/logs
 mkdir -p "$PROBES" "$LOGS"
@@ -135,13 +136,22 @@ start_streamer() {
   [[ -s $CONTROL ]] || { print -u2 "FAIL: no headset session within 10 minutes"; exit 1; }
 }
 
+# Ends the streamer: SIGINT lets it say goodbye to the headset; the self-test ignores SIGINT, so TERM
+# follows after five seconds.
+stop_streamer() {
+  [[ -n ${STREAMER_PID:-} ]] || return 0
+  kill -INT $STREAMER_PID 2>/dev/null || return 0
+  for _ in {1..50}; do kill -0 $STREAMER_PID 2>/dev/null || return 0; sleep 0.1; done
+  kill -TERM $STREAMER_PID 2>/dev/null || true
+}
+
 headset() {
   local mode=${1:-wired}
   shift || true
   CONTROL=$PROBES/control-headset STREAMER_PID= HOLD_PID=
   cleanup() {
     [[ -n ${CLEANED:-} ]] && return; CLEANED=1   # once, whether from EXIT or a signal
-    [[ -n ${STREAMER_PID:-} ]] && kill -INT $STREAMER_PID 2>/dev/null || true
+    stop_streamer
     stop_wine
     [[ -n ${HOLD_PID:-} ]] && kill $HOLD_PID 2>/dev/null || true   # what kept hello_xr's stdin open
     rm -f "$CONTROL" "$PROBES/hello-xr-stdin"
@@ -204,7 +214,7 @@ game() {
   pgrep -f 'Steam.steam\.exe' > /dev/null || { print -u2 "Nightforge's Steam isn't running: open Nightforge first"; exit 1; }
   local bin=${exe_path:h} stamp=$(date +%H%M%S)
   CONTROL=$PROBES/control-game STREAMER_PID= GAME_PID= RUNTIME_SET= RUNTIME_BEFORE=
-  PLACED=()
+  PLACED=() PLACED_DIRS=() OC_DIR= OC_LOG=$LOGS/opencomposite-$appid-$stamp.log
   # Wine in Nightforge's session: its prefix, msync like its wineserver.
   nf_wine() { env WINEPREFIX="$NF_PREFIX" WINEMSYNC=1 WINEDEBUG=-all WINEDLLOVERRIDES= "$WINE" "$@"; }
   XR_KEY='HKLM\Software\Khronos\OpenXR\1'   # global: cleanup runs after game() has returned
@@ -212,9 +222,15 @@ game() {
     [[ -n ${CLEANED:-} ]] && return; CLEANED=1   # once, whether from EXIT or a signal
     [[ -n ${GAME_PID:-} ]] && kill $GAME_PID 2>/dev/null && sleep 2
     [[ -n ${GAME_PID:-} ]] && kill -9 $GAME_PID 2>/dev/null || true
-    [[ -n ${STREAMER_PID:-} ]] && kill -INT $STREAMER_PID 2>/dev/null || true
+    stop_streamer
     local file
     for file in "${PLACED[@]}"; do rm -f "$file"; done
+    # OpenComposite logs to %LOCALAPPDATA%\OpenComposite\logs: moved out to $LOGS, its folder removed.
+    if [[ -n ${OC_DIR:-} && -d $OC_DIR ]]; then
+      [[ -f $OC_DIR/logs/opencomposite.log ]] && mv "$OC_DIR/logs/opencomposite.log" "$OC_LOG"
+      rmdir "$OC_DIR/logs" "$OC_DIR" 2>/dev/null || true
+    fi
+    for file in "${PLACED_DIRS[@]}"; do rmdir "$file" 2>/dev/null || true; done
     if [[ -n ${RUNTIME_SET:-} ]]; then
       if [[ -n ${RUNTIME_BEFORE:-} ]]; then
         nf_wine reg.exe add "$XR_KEY" /v ActiveRuntime /t REG_SZ /d "$RUNTIME_BEFORE" /f > /dev/null 2>&1 || true
@@ -243,6 +259,30 @@ open(sys.argv[2], "wb").write(data)' "$DXMT/x86_64-windows/$dll.dll" "$bin/$dll.
   done
   # Started outside Steam, SteamAPI would ask Steam to start the game itself (on Nightforge's engine).
   if [[ ! -e $bin/steam_appid.txt ]]; then print $appid > "$bin/steam_appid.txt"; PLACED+=("$bin/steam_appid.txt"); fi
+  # An OpenVR game (openvr_api.dll in its folder) reaches the OpenXR runtime through OpenComposite:
+  # VR_OVERRIDE makes openvr_api.dll load OpenComposite's bin/vrclient_x64.dll instead of SteamVR's.
+  local -a openvr=()
+  if [[ -n $(print -l "${exe_path:h}"/**/openvr_api.dll(N.)) ]]; then
+    [[ -f $OPENCOMPOSITE/bin/vrclient_x64.dll ]] || { print -u2 "OpenVR game: run engine/vr/build-opencomposite-vr.sh first"; exit 1; }
+    openvr=(VR_OVERRIDE="$(win_path "$OPENCOMPOSITE")")
+    print "OpenVR game: through OpenComposite"
+    # Older openvr_api.dll (Unity 5.6's, for one) needs OpenVR's path registry before it looks at
+    # VR_OVERRIDE ("PathRegistryNotFound", 110). Without SteamVR in the prefix there is none: one for the
+    # run, pointing at OpenComposite, with config and logs outside the prefix.
+    local user local_appdata vrpath
+    for user in "$NF_PREFIX"/drive_c/users/*(N/); do [[ ${user:t} != Public ]] && break; done
+    local_appdata=$user/AppData/Local vrpath=$user/AppData/Local/openvr/openvrpaths.vrpath
+    [[ -e $local_appdata/OpenComposite ]] || OC_DIR=$local_appdata/OpenComposite
+    if [[ -d $local_appdata && ! -e $vrpath ]]; then
+      if [[ ! -d ${vrpath:h} ]]; then mkdir "${vrpath:h}"; PLACED_DIRS+=("${vrpath:h}"); fi
+      mkdir -p "$VR/openvr/config" "$VR/openvr/logs"
+      /usr/bin/python3 -I -c 'import json, sys
+json.dump({"config": [sys.argv[2]], "external_drivers": None, "jsonid": "vrpathreg", "log": [sys.argv[3]],
+           "runtime": [sys.argv[1]], "version": 1}, open(sys.argv[4], "w"), indent="\t")' \
+        "$(win_path "$OPENCOMPOSITE")" "$(win_path "$VR/openvr/config")" "$(win_path "$VR/openvr/logs")" "$vrpath"
+      PLACED+=("$vrpath")
+    fi
+  fi
   mkdir -p "$VR/dxmt-cache"
   # Nightforge writes a dxmt.conf next to the game before each of its starts, with the player's frame
   # limit (60 FPS lock), MetalFX and shader preparation. Read in a VR run, the 60 held game and stream
@@ -258,7 +298,7 @@ d3d11.preferredMaxFrameRate = 0" > "$VR/dxmt-vr.conf"
     DXMT_SHADER_CACHE_PATH="$VR/dxmt-cache" DXMT_CONFIG_FILE="$(win_path "$VR/dxmt-vr.conf")" \
     SteamAppId=$appid SteamGameId=$appid \
     DXMT_BASALT_IOSURFACE=1 BASALT_CONTROL="$(win_path "$CONTROL")" \
-    BASALT_FRAME_TRACE="$(win_path "$LOGS/game-$appid-trace-$stamp.csv")" \
+    BASALT_FRAME_TRACE="$(win_path "$LOGS/game-$appid-trace-$stamp.csv")" "${openvr[@]}" \
     "$WINE" "./${exe:t}" "$@" < /dev/null > "$LOGS/game-$appid-$stamp.log" 2>&1 &
   GAME_PID=$!
   # The player is in the headset, away from the Mac: display and Mac stay awake while the game runs.
@@ -269,6 +309,10 @@ d3d11.preferredMaxFrameRate = 0" > "$VR/dxmt-vr.conf"
     wait $STREAMER_PID || peer=$?
     STREAMER_PID=
     kill -0 $GAME_PID 2>/dev/null && print "game still running after the streamer's frames"
+    # SELFTEST_LINGER=<s>: leave the game running that long, without the streamer. The self-test ends
+    # when the first OpenXR session does; Unity 5.6 (OpenVR) ended its first session at once in one try.
+    local linger=$((SECONDS + ${SELFTEST_LINGER:-0}))
+    while (( SECONDS < linger )) && kill -0 $GAME_PID 2>/dev/null; do sleep 1; done
     tail -3 "$LOGS/game-$appid-streamer-$stamp.log"
     print "streamer $peer"
     return $peer

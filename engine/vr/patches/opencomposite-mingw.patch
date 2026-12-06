@@ -38,6 +38,64 @@ index 1091a21..c4a014e 100644
  	if (in) {
  		std::stringstream contents;
  		contents << in.rdbuf();
+diff --git a/OpenOVR/logging.cpp b/OpenOVR/logging.cpp
+index 11b88c5..e4d5f68 100644
+--- a/OpenOVR/logging.cpp
++++ b/OpenOVR/logging.cpp
+@@ -135,7 +135,13 @@ std::string GetEnv(const std::string& var)
+ #ifdef ANDROID
+ #include <android/log.h>
+ #else
+-static std::ofstream stream;
++// Constructed on first use: other static initialisers log before this file's globals exist when
++// GCC orders them differently from MSVC (mingw-w64 build for the Nightforge VR prototype).
++static std::ofstream& log_stream()
++{
++	static std::ofstream instance;
++	return instance;
++}
+ 
+ #ifdef __GLIBCXX__
+ #include <ext/stdio_filebuf.h>
+@@ -164,7 +170,7 @@ static FILE* cfile(std::ofstream& ofs)
+ 
+ static void init_stream()
+ {
+-	if (!stream.is_open()) {
++	if (!log_stream().is_open()) {
+ 		string outputFilePath = "opencomposite.log";
+ 
+ 		// Try and write to standard location
+@@ -188,9 +194,9 @@ static void init_stream()
+ 			outputFilePath = outputFolder + "/" + outputFilePath;
+ #endif
+ 
+-		stream.open(outputFilePath.c_str());
++		log_stream().open(outputFilePath.c_str());
+ #ifdef __GLIBCXX__
+-		stream_fd.store(fileno(cfile(stream)), std::memory_order::seq_cst);
++		stream_fd.store(fileno(cfile(log_stream())), std::memory_order::seq_cst);
+ #endif
+ 	}
+ }
+@@ -253,7 +259,7 @@ void oovr_log_raw(const char* file, long line, const char* func, const char* msg
+ 	__android_log_print(ANDROID_LOG_INFO, "OpenComposite", "%s:%d \t %s", func, line, msg);
+ #else
+ 	init_stream();
+-	stream << "[" << format_time() << "] " << func << ":" << line << "\t- " << (msg ? msg : "NULL") << std::endl;
++	log_stream() << "[" << format_time() << "] " << func << ":" << line << "\t- " << (msg ? msg : "NULL") << std::endl;
+ 
+ 	// Write it to stdout
+ 	// TODO on Windows, write it into the debug log
+@@ -305,7 +311,7 @@ OC_NORETURN void oovr_abort_raw_va(const char* file, long line, const char* func
+ #ifdef ANDROID
+ 	__android_log_print(ANDROID_LOG_ERROR, "OpenComposite", "ERROR: %s:%d \t %s", func, line, buff);
+ #else
+-	stream << std::flush;
++	log_stream() << std::flush;
+ #endif
+ 
+ 	OOVR_MESSAGE(buff, title);
 diff --git a/OpenOVR/logging.h b/OpenOVR/logging.h
 index bf95c4a..98c8efb 100644
 --- a/OpenOVR/logging.h
