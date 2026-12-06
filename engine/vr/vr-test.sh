@@ -249,6 +249,9 @@ open(sys.argv[2], "wb").write(data)' "$DXMT/x86_64-windows/$dll.dll" "$bin/$dll.
     BASALT_FRAME_TRACE="$(win_path "$LOGS/game-$appid-trace-$stamp.csv")" \
     "$WINE" "./${exe:t}" "$@" < /dev/null > "$LOGS/game-$appid-$stamp.log" 2>&1 &
   GAME_PID=$!
+  # The player is in the headset, away from the Mac: a sleeping display left the game at 60 frames
+  # instead of 72 (6.12., over Wi-Fi). Display and Mac stay awake while the game runs.
+  caffeinate -d -i -w $GAME_PID &
   if [[ $mode == selftest ]]; then
     # The streamer ends after its frames; the game is ended then (cleanup).
     local peer=0
