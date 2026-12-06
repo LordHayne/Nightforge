@@ -1,0 +1,54 @@
+From: BasaltVR build <build@basaltvr.invalid>
+Subject: [PATCH] d3d11: force Unity OpenXR multipass for 2D IOSurface swapchains
+
+Basalt's native handoff exposes one IOSurface-backed 2D image per eye. If
+DXMT advertises VPAndRTArrayIndexFromAnyShaderFeedingRasterizer, Unity
+retains Single Pass Instanced shaders, and eye-indexed fullscreen lighting
+and fog then render in only one eye. Report the capability conservatively,
+so that Unity's OpenXR provider uses its documented multipass fallback.
+
+Report it when DXMT_BASALT_ARRAY_INDEX_FROM_ANY_SHADER=1, which the Basalt
+OpenXR runtime sets for Unreal Engine games: Unreal Engine 5 needs the
+capability for instanced stereo on Direct3D 11 and otherwise refuses to
+start.
+---
+ src/d3d11/d3d11_inspection.cpp | 18 +++++++++++++++++-
+ 1 file changed, 17 insertions(+), 1 deletion(-)
+
+diff --git a/src/d3d11/d3d11_inspection.cpp b/src/d3d11/d3d11_inspection.cpp
+index dfd47f1..e327b06 100644
+--- a/src/d3d11/d3d11_inspection.cpp
++++ b/src/d3d11/d3d11_inspection.cpp
+@@ -1,5 +1,6 @@
+ #include "d3d11_inspection.hpp"
+ #include "log/log.hpp"
++#include "util_env.hpp"
+
+ namespace dxmt {
+
+@@ -59,7 +60,22 @@ MTLD3D11Inspection::MTLD3D11Inspection(WMT::Device pDevice)
+   m_d3d11Options.OutputMergerLogicOp = TRUE;
+ #endif
+
+-  m_d3d11Options3.VPAndRTArrayIndexFromAnyShaderFeedingRasterizer = TRUE;
++  /*
++   * Basalt hands each eye to the streamer as its own 2D IOSurface. Unity's
++   * OpenXR provider keeps Single Pass Instanced shaders whenever
++   * arbitrary-stage viewport and render-target array indexing is reported,
++   * and its eye-indexed full-screen lighting and fog then reach only one
++   * eye; without the capability it takes its multipass path.
++   *
++   * Unreal Engine 5 cannot run instanced stereo on Direct3D 11 without the
++   * capability and closes at start ("Unable to use Instanced Stereo
++   * Rendering"). The Basalt OpenXR runtime sets
++   * DXMT_BASALT_ARRAY_INDEX_FROM_ANY_SHADER=1 in the game's process when an
++   * Unreal Engine instance is created, which Unreal does before it creates
++   * its device. DXMT implements the indexing, as upstream reports it.
++   */
++  m_d3d11Options3.VPAndRTArrayIndexFromAnyShaderFeedingRasterizer =
++      env::getEnvVar("DXMT_BASALT_ARRAY_INDEX_FROM_ANY_SHADER") == "1" ? TRUE : FALSE;
+
+   m_d3d11Options5.SharedResourceTier = D3D11_SHARED_RESOURCE_TIER_0; // TODO
+
+-- 
+2.50.1
