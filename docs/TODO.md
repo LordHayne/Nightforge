@@ -2599,6 +2599,17 @@ Gebaut und getestet (`tests/GameMenuTest`), aber noch nie live gesehen. Die Akti
   - Sprachsuche über das Mac-Mikrofon (Taste halten und Spielnamen sagen, `SFSpeechRecognizer`): bequem, braucht aber
     eine Freigabe von macOS. Eher später.
   - Empfehlung: Buchstaben-Sprung und Bildschirmtastatur zusammen, Sprache später.
+  - **Buchstaben-Sprung gebaut am 8.12.** (`claude/plan04-0712-04`, `LetterJump.swift`, `tests/LetterJumpTest`): In der
+    Bibliothek bei Sortierung „Name“ **R3 halten** (rechter Stick drücken), dann Steuerkreuz oder linker Stick: ↑/← zum
+    vorigen, ↓/→ zum nächsten Anfangsbuchstaben, gehalten geht es weiter. Am rechten Rand steht solange die Leiste
+    „# A–Z“, der eigene Buchstabe in der Akzentfarbe, Buchstaben ohne Spiel blass (sie werden übersprungen). Die
+    Hinweisleiste nennt „R3 Halten: A–Z“. Nicht bei einer Suche oder anderer Sortierung. R3 war allein frei (nur L3 + R3
+    öffnet das Overlay); kommt L3 dazu, verschwindet die Leiste.
+    - **Offene Wahl:** „The Forest“ steht unter T, weil das Raster so sortiert. „The“ zu überlesen hieße, auch die
+      Sortierung zu ändern.
+    - **Live prüfen:** (1) R3 halten geht am DualSense bequem, der rechte Stick scrollt dabei nicht. (2) Leiste im Fenster
+      und am Fernseher gut lesbar, verdeckt keine Cover störend. (3) Hinweisleiste im kleinen Fenster nicht zu voll.
+      (4) L3 + R3 öffnet im Spiel weiter das Overlay.
 
 ## Darstellung und Leistung
 

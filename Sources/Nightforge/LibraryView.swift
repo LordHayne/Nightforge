@@ -73,6 +73,8 @@ struct LibraryView: View {
                     .transition(.opacity.combined(with: .offset(y: -8)))
             }
 
+            LetterBar()
+
             if let session = model.padKeyboard {
                 PadKeyboardPanel(session: session, layout: model.padSymbols.layout,
                                  onBarFrame: { model.searchBarTarget = $0 }, onDone: { model.closePadKeyboard() })
@@ -2291,6 +2293,9 @@ private struct HintBar: View {
                     Hint(controller ? .pad(pad.stick) : .key("← ↑ →"),
                          text: L10n.t("Select"))
                     Hint(controller ? .pad(pad.search) : .key("⌘F"), text: L10n.t("Search"))
+                    if controller, model.offersLetterJump, let click = pad.rightClick {
+                        Hint(.pad(click), text: L10n.t("Hold: A–Z"))
+                    }
                     if controller, let view = pad.view {
                         Hint(.pad(view), text: L10n.t("Launchers"))
                     }

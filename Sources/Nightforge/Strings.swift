@@ -1340,6 +1340,7 @@ enum L10n {
         "Show in library again": "Wieder in der Bibliothek zeigen",
         "Quick menu": "Schnellmenü",
         "Hold: Quick menu": "Halten: Schnellmenü",
+        "Hold: A–Z": "Halten: A–Z",
         "Options · Hold: Quick menu": "Optionen · Halten: Schnellmenü",
         "Play Later": "Später spielen",
         "Add to Play Later": "Zu „Später spielen“ hinzufügen",

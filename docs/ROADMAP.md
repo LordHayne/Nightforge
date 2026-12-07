@@ -119,7 +119,8 @@ wenn sie einer Version zugeordnet sind.
   - Treffer erscheinen schon beim Tippen, nach jedem Buchstaben. Dazu Vorschläge aus den Spielenamen, ↓ springt direkt
     in die Treffer. Meist reichen zwei, drei Buchstaben.
   - Ein Buchstaben-Sprung ohne Tippen: Eine Taste blendet eine A–Z-Leiste am Rand ein, die Bibliothek springt zum
-    Anfangsbuchstaben, wie bei PlayStation und Xbox.
+    Anfangsbuchstaben, wie bei PlayStation und Xbox. **Gebaut am 8.12.** (`LetterJump.swift`, R3 halten bei
+    Sortierung „Name“), Live-Test offen.
   - Spracheingabe (macOS-Diktat) erst später, wenn klar ist, ob das Mikrofon des Controllers am Mac geht.
   - Grundlage ist auch die Big-Picture-Recherche vom 1.11. (Tastaturen von Steam, Xbox, PlayStation).
 - [ ] Speicherverwaltung unter Einstellungen › Speicher: neue Laufwerke erkennen und vorbereiten, angesteckte
