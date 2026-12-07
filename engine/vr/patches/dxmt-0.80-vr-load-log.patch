@@ -34,17 +34,18 @@ command buffers per frame. Without the variable nothing changes. Measuring only;
    uint64_t internal_seq = 1;
 +  // Nightforge VR load log: GPU time of the command buffers since the last line. "busy" counts
 +  // overlapping buffers once, "sum" adds every buffer's own span.
-+  uint64_t load_gpu_sum = 0, load_gpu_busy = 0, load_gpu_last_end = 0;
++  uint64_t load_gpu_sum = 0, load_gpu_busy = 0, load_gpu_last_end = 0, load_buffers = 0;
 +  auto load_log_at = clock::now();
    while (!stopped.load()) {
      ready_for_commit.wait(internal_seq, std::memory_order_acquire);
      if (stopped.load())
-@@ -186,6 +197,34 @@
+@@ -186,6 +197,41 @@
        }
      }
  
 +    if (LoadLogEnabled()) {
 +      uint64_t start = chunk.attached_cmdbuf.gpuStartTime(), end = chunk.attached_cmdbuf.gpuEndTime();
++      load_buffers++;
 +      if (end > start) {
 +        load_gpu_sum += end - start;
 +        load_gpu_busy += end - std::max(start, std::min(load_gpu_last_end, end));
@@ -56,6 +57,12 @@ command buffers per frame. Without the variable nothing changes. Measuring only;
 +        uint64_t frames = load_frames_.exchange(0);
 +        double per_frame = 1e-6 / std::max<uint64_t>(frames, 1); // ns in the period -> ms per frame
 +        double encode = (load_encode_ns_.exchange(0) - load_drawable_ns_.exchange(0)) * per_frame;
++        if (!frames) // a game that never presents a window: frames can't be told apart here
++          Logger::info(std::format(
++              "[nightforge-vr] no Present | {:.0f} buffers/s | GPU busy {:.0f} % (sum {:.0f} %)",
++              load_buffers / seconds, load_gpu_busy / (seconds * 1e7), load_gpu_sum / (seconds * 1e7)
++          ));
++        else
 +        Logger::info(std::format(
 +            "[nightforge-vr] {:.1f} frames/s | per frame: encode {:.1f} ms, GPU {:.1f} ms, waits: present {:.1f} "
 +            "commit {:.1f} sync {:.1f} ms ({:.1f}x), {:.0f} passes, {:.1f} buffers | GPU busy {:.0f} % (sum {:.0f} %)",
@@ -63,11 +70,11 @@ command buffers per frame. Without the variable nothing changes. Measuring only;
 +            load_commit_ns_.exchange(0) * per_frame, load_sync_ns_.exchange(0) * per_frame,
 +            double(load_syncs_.exchange(0)) / std::max<uint64_t>(frames, 1),
 +            double(load_passes_.exchange(0)) / std::max<uint64_t>(frames, 1),
-+            double(load_chunks_.exchange(0)) / std::max<uint64_t>(frames, 1),
++            double(load_buffers) / std::max<uint64_t>(frames, 1),
 +            load_gpu_busy / (seconds * 1e7), load_gpu_sum / (seconds * 1e7)
 +        ));
 +        load_log_at = now;
-+        load_gpu_sum = load_gpu_busy = 0;
++        load_gpu_sum = load_gpu_busy = load_buffers = 0;
 +      }
 +    }
 +
@@ -83,7 +90,7 @@ command buffers per frame. Without the variable nothing changes. Measuring only;
 +  /* Nightforge VR: with DXMT_NF_LOAD_LOG=1 the finish thread writes once a second what a frame
 +     costs: the encode thread's time (Direct3D commands to Metal), the waits of the game's thread
 +     and the time the GPU spent on this game's command buffers. Declared before the threads. */
-+  std::atomic_uint64_t load_frames_ = 0, load_chunks_ = 0, load_passes_ = 0, load_syncs_ = 0;
++  std::atomic_uint64_t load_frames_ = 0, load_passes_ = 0, load_syncs_ = 0;
 +  std::atomic_int64_t load_encode_ns_ = 0, load_drawable_ns_ = 0, load_sync_ns_ = 0, load_commit_ns_ = 0,
 +      load_present_ns_ = 0;
 +  static bool LoadLogEnabled();
@@ -91,7 +98,7 @@ command buffers per frame. Without the variable nothing changes. Measuring only;
    dxmt::thread encodeThread;
    dxmt::thread finishThread;
    WMT::Device device;
-@@ -239,6 +247,24 @@
+@@ -239,6 +247,23 @@
    void
    PresentBoundary() {
      statistics.compute(frame_count);
@@ -101,7 +108,6 @@ command buffers per frame. Without the variable nothing changes. Measuring only;
 +      // the encode thread's figures are taken from four frames back.
 +      auto &ended = statistics.at(frame_count);
 +      load_frames_++;
-+      load_chunks_ += ended.command_buffer_count;
 +      load_syncs_ += ended.sync_count;
 +      load_sync_ns_ += ns(ended.sync_interval);
 +      load_commit_ns_ += ns(ended.commit_interval);

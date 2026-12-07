@@ -297,10 +297,10 @@ index 0000000..2ed5160
 +    }
 +}
 diff --git a/streamer/Sources/BasaltCore/Options.swift b/streamer/Sources/BasaltCore/Options.swift
-index ee393c5..102b85d 100644
+index ee393c5..cae6d8b 100644
 --- a/streamer/Sources/BasaltCore/Options.swift
 +++ b/streamer/Sources/BasaltCore/Options.swift
-@@ -42,6 +42,10 @@ public struct StreamerOptions: Equatable {
+@@ -42,6 +42,13 @@ public struct StreamerOptions: Equatable {
      public var lowLatencyRateControl = true
      public var questSupersampling = QuestPostProcessingLevel.off
      public var questSharpening = QuestPostProcessingLevel.off
@@ -308,10 +308,13 @@ index ee393c5..102b85d 100644
 +    public var foveation: FoveatedEncodingConfig?
 +    /// Runtime mode only: what the compositor hands to the encoder.
 +    public var encoderInput = EncoderInputFormat.bgra
++    /// Runtime mode without a headset: a head pose made up here, so that a
++    /// game renders and the whole path can be measured.
++    public var testHeadPose = false
      public var bindHost = "127.0.0.1"
      public var discover = false
      public var wired = false
-@@ -93,6 +97,15 @@ public struct StreamerOptions: Equatable {
+@@ -93,6 +100,19 @@ public struct StreamerOptions: Equatable {
            --quest-sharpening <off|normal|quality>
                          Quest compositor effects (default both off: omit key).
                          off maps to ALVR Disabled when the other effect is on
@@ -324,13 +327,18 @@ index ee393c5..102b85d 100644
 +          --encoder-input <bgra|nv12>
 +                        with --runtime: the compositor's output (default
 +                        bgra; nv12 spares VideoToolbox the conversion)
++          --test-head-pose
++                        with --runtime and no headset: a made-up head pose
++                        (standing height, turning slowly), so that a game
++                        renders and the path can be measured without one
            --bind <ip>   address to listen on (default 127.0.0.1, i.e.
                          this machine only; 0.0.0.0 accepts LAN clients
                          and exposes your screen to the network)
-@@ -197,6 +210,13 @@ public struct StreamerOptions: Equatable {
+@@ -197,6 +217,14 @@ public struct StreamerOptions: Equatable {
                  } else {
                      options.questSharpening = level
                  }
++            case "--test-head-pose": options.testHeadPose = true
 +            case "--foveation":
 +                options.foveation = try FoveatedEncodingConfig.parse(nextValue(for: flag))
 +            case "--encoder-input":
@@ -713,11 +721,61 @@ index 349a4f4..5e14221 100644
              threadsPerThreadgroup: MTLSize(
                  width: threadWidth, height: threadHeight, depth: 1))
          encoder.endEncoding()
+diff --git a/streamer/Sources/BasaltCore/TestHeadPose.swift b/streamer/Sources/BasaltCore/TestHeadPose.swift
+new file mode 100644
+index 0000000..71826ff
+--- /dev/null
++++ b/streamer/Sources/BasaltCore/TestHeadPose.swift
+@@ -0,0 +1,32 @@
++import Foundation
++
++/// Stands in for a headset in a run without one (`--test-head-pose`): a head
++/// at standing height that turns slowly left and right. A game renders only
++/// with a valid head pose, and the encoder should see a picture that moves
++/// the way a turning head moves it. Field of view and eye distance are close
++/// to a Quest 3's.
++public final class TestHeadPose: @unchecked Sendable {
++    private let timer: DispatchSourceTimer
++
++    public init(link: RuntimeLink, refreshRate: Double) {
++        link.publishViewsConfig(AlvrViewsConfig(ipdMeters: 0.064, fov: [
++            AlvrFov(left: -0.942, right: 0.698, up: 0.733, down: -0.942),
++            AlvrFov(left: -0.698, right: 0.942, up: 0.733, down: -0.942),
++        ]))
++        let started = DispatchTime.now().uptimeNanoseconds
++        timer = DispatchSource.makeTimerSource(queue: DispatchQueue(label: "basalt.test-head-pose"))
++        // ALVR's client sends tracking at three times the refresh rate.
++        timer.schedule(deadline: .now(), repeating: 1 / (refreshRate * 3), leeway: .milliseconds(1))
++        timer.setEventHandler { [weak link] in
++            let now = DispatchTime.now().uptimeNanoseconds
++            let seconds = Double(now - started) / 1e9
++            let yaw = 0.35 * sin(seconds * 2 * .pi / 6)
++            link?.publishHeadPose(timestampNanoseconds: now, pose: AlvrHeadPose(
++                orientationX: 0, orientationY: Float(sin(yaw / 2)), orientationZ: 0,
++                orientationW: Float(cos(yaw / 2)), positionX: 0, positionY: 1.6, positionZ: 0))
++        }
++        timer.resume()
++    }
++
++    deinit { timer.cancel() }
++}
 diff --git a/streamer/Sources/BasaltStreamer/App.swift b/streamer/Sources/BasaltStreamer/App.swift
-index 696f0b7..edd4647 100644
+index 696f0b7..6abc606 100644
 --- a/streamer/Sources/BasaltStreamer/App.swift
 +++ b/streamer/Sources/BasaltStreamer/App.swift
-@@ -136,11 +136,22 @@ struct BasaltStreamerApp {
+@@ -37,6 +37,11 @@ struct BasaltStreamerApp {
+             await RuntimeLinkSelfTest.run(Array(CommandLine.arguments.dropFirst(2)))
+             return
+         }
++        if CommandLine.arguments.count >= 2,
++           CommandLine.arguments[1] == "composer-selftest" {
++            await ComposerSelfTest.run(Array(CommandLine.arguments.dropFirst(2)))
++            return
++        }
+         if CommandLine.arguments.count >= 2,
+            CommandLine.arguments[1] == "audio-loopback-selftest" {
+             AudioLoopbackSelfTest.run(Array(CommandLine.arguments.dropFirst(2)))
+@@ -136,11 +141,22 @@ struct BasaltStreamerApp {
                                        contentScale: 0.84,
                                        convergenceShiftPixels: 12)
              : nil
@@ -742,7 +800,7 @@ index 696f0b7..edd4647 100644
              : (stereoComposer?.height ?? capture.height)
          let negotiateViewWidth = runtimeMode
              ? previewPerEyeWidth
-@@ -262,7 +273,11 @@ struct BasaltStreamerApp {
+@@ -262,7 +278,11 @@ struct BasaltStreamerApp {
          var runtimeLink: RuntimeLink?
          if let controlFile = options.runtimeControlFile {
              let runtimeComposer = try RuntimeStereoComposer(
@@ -755,7 +813,23 @@ index 696f0b7..edd4647 100644
              let link = try RuntimeLink(
                  controlFilePath: controlFile,
                  recommendedViewSize: options.perEyeResolution,
-@@ -527,7 +542,8 @@ struct BasaltStreamerApp {
+@@ -450,6 +470,15 @@ struct BasaltStreamerApp {
+               ffplay -probesize 32 -analyzeduration 0 -fflags nocache -flags low_delay -framedrop -f \(options.codec == .h264 ? "h264" : "hevc") tcp://127.0.0.1:\(options.port)
+             """)
+         }
++        var testHeadPose: TestHeadPose?
++        if options.testHeadPose {
++            guard let runtimeLink, !headsetMode else {
++                throw BasaltError("--test-head-pose needs --runtime and no --wired or --wireless")
++            }
++            testHeadPose = TestHeadPose(link: runtimeLink, refreshRate: Double(options.fps))
++            print("  test head pose: no headset, the head turns slowly at standing height")
++        }
++        defer { withExtendedLifetime(testHeadPose) {} }
+         print("\nCtrl-C to stop.")
+ 
+         // Capture and networking run on their own queues; park main until
+@@ -527,7 +556,8 @@ struct BasaltStreamerApp {
              latencyPreset: options.latencyPreset,
              wired: wired,
              questSupersampling: options.questSupersampling,
@@ -765,3 +839,516 @@ index 696f0b7..edd4647 100644
          var installed = false
          defer { if !installed { handshake.stop() } }
          try Task.checkCancellation()
+diff --git a/streamer/Sources/BasaltStreamer/ComposerSelfTest.swift b/streamer/Sources/BasaltStreamer/ComposerSelfTest.swift
+new file mode 100644
+index 0000000..1223d4a
+--- /dev/null
++++ b/streamer/Sources/BasaltStreamer/ComposerSelfTest.swift
+@@ -0,0 +1,507 @@
++import BasaltCore
++import CoreMedia
++import CoreVideo
++import Foundation
++import VideoToolbox
++import simd
++
++/// Checks the runtime compositor without a headset or a game:
++///   1. the plain BGRA path copies each eye unchanged;
++///   2. the NV12 path gives the Y'CbCr that BT.709 video range asks for, and
++///      what VideoToolbox makes of the same BGRA picture;
++///   3. HEVC from BGRA and from NV12 decodes to the same colours and names
++///      the same matrix in the stream;
++///   4. foveated encoding: what ALVR's client reads back (its stream.wgsl,
++///      ported in `FoveationLayout.encodedPoint`) lands where the picture
++///      came from, in numbers and in pixels.
++///
++/// Usage: basalt-streamer composer-selftest [--resolution WIDTHxHEIGHT]
++enum ComposerSelfTest {
++    private struct Image {
++        let width: Int
++        let height: Int
++        var bgra: [UInt8]
++
++        func pixel(_ x: Int, _ y: Int) -> SIMD3<Float> {
++            let at = (y * width + x) * 4
++            return SIMD3<Float>(Float(bgra[at + 2]), Float(bgra[at + 1]), Float(bgra[at]))
++        }
++
++        /// Linear sampling as a GPU does it: `u`, `v` in 0...1, texel centres at +0.5.
++        func sample(_ u: Float, _ v: Float) -> SIMD3<Float> {
++            let x = min(max(u * Float(width) - 0.5, 0), Float(width - 1))
++            let y = min(max(v * Float(height) - 0.5, 0), Float(height - 1))
++            let x0 = Int(x), y0 = Int(y)
++            let x1 = min(x0 + 1, width - 1), y1 = min(y0 + 1, height - 1)
++            let fx = x - Float(x0), fy = y - Float(y0)
++            let top = pixel(x0, y0) * (1 - fx) + pixel(x1, y0) * fx
++            let bottom = pixel(x0, y1) * (1 - fx) + pixel(x1, y1) * fx
++            return top * (1 - fy) + bottom * fy
++        }
++    }
++
++    private static var failures = 0
++
++    private static func check(_ passed: Bool, _ text: String) {
++        print((passed ? "  ok    " : "  FAIL  ") + text)
++        if !passed { failures += 1 }
++    }
++
++    static func run(_ arguments: [String]) async {
++        var resolution = try! PerEyeResolution(width: 1680, height: 1760)
++        var arguments = arguments
++        while !arguments.isEmpty {
++            let flag = arguments.removeFirst()
++            if flag == "--resolution", !arguments.isEmpty,
++               let parsed = try? PerEyeResolution.parse(arguments.removeFirst()) {
++                resolution = parsed
++            } else {
++                fputs("usage: basalt-streamer composer-selftest [--resolution WIDTHxHEIGHT]\n", stderr)
++                exit(2)
++            }
++        }
++        let width = resolution.width, height = resolution.height
++        print("compositor self-test, \(width)x\(height) per eye")
++        do {
++            let left = testImage(width: width, height: height, rightEye: false)
++            let right = testImage(width: width, height: height, rightEye: true)
++            let leftBuffer = try pixelBuffer(left), rightBuffer = try pixelBuffer(right)
++
++            // 1. BGRA, no foveation: each half is its eye, unchanged.
++            let plain = try RuntimeStereoComposer(perEyeWidth: width, height: height)
++            let plainFrame = try compose(plain, leftBuffer, rightBuffer)
++            let plainImage = readBGRA(plainFrame.pixelBuffer)
++            print("BGRA")
++            check(maxDifference(plainImage, left, right) == 0, "each half equals its eye")
++
++            // 2. NV12 against the formula and against VideoToolbox's own conversion.
++            let nv12 = try RuntimeStereoComposer(perEyeWidth: width, height: height, outputFormat: .nv12)
++            let nv12Frame = try compose(nv12, leftBuffer, rightBuffer)
++            let (luma, chroma) = readNV12(nv12Frame.pixelBuffer)
++            let (expectedLuma, expectedChroma) = bt709VideoRange(plainImage)
++            print("NV12")
++            let lumaError = difference(luma, expectedLuma), chromaError = difference(chroma, expectedChroma)
++            check(lumaError.max <= 1 && chromaError.max <= 1, String(
++                format: "matches BT.709 video range: luma max %d mean %.3f, chroma max %d mean %.3f",
++                lumaError.max, lumaError.mean, chromaError.max, chromaError.mean))
++            if let transferred = try? transferToNV12(plainFrame.pixelBuffer) {
++                let (theirLuma, theirChroma) = readNV12(transferred)
++                let theirLumaError = difference(luma, theirLuma)
++                let theirChromaError = difference(chroma, theirChroma)
++                check(theirLumaError.mean < 1 && theirChromaError.mean < 1.5, String(
++                    format: "close to VideoToolbox's conversion of the BGRA picture: "
++                        + "luma max %d mean %.3f, chroma max %d mean %.3f",
++                    theirLumaError.max, theirLumaError.mean, theirChromaError.max, theirChromaError.mean))
++            } else {
++                check(false, "VideoToolbox could not convert the BGRA picture for comparison")
++            }
++
++            // 3. HEVC from both inputs: same colours after decoding, same matrix in the stream.
++            print("HEVC round trip")
++            let fromBGRA = try roundTrip(plainFrame.pixelBuffer)
++            let fromNV12 = try roundTrip(nv12Frame.pixelBuffer)
++            let bgraError = patchError(fromBGRA.image, plainImage, patches: patchCentres(width: width, height: height))
++            let nv12Error = patchError(fromNV12.image, plainImage, patches: patchCentres(width: width, height: height))
++            check(bgraError <= 4, String(format: "from BGRA: colour patches off by %.2f of 255 at most", bgraError))
++            check(nv12Error <= 4, String(format: "from NV12: colour patches off by %.2f of 255 at most", nv12Error))
++            print("        stream from BGRA names: \(fromBGRA.colour)")
++            print("        stream from NV12 names: \(fromNV12.colour)")
++            check(fromBGRA.colour == fromNV12.colour, "both streams name the same colour description")
++
++            // 4. Foveated encoding.
++            for (name, config) in [("light", FoveatedEncodingConfig.light), ("alvr", FoveatedEncodingConfig.alvr)] {
++                let layout = config.layout(viewWidth: width, viewHeight: height)
++                let share = Float(layout.encodedEyeWidth * layout.encodedEyeHeight) / Float(width * height) * 100
++                print(String(format: "foveation %@: %dx%d per eye encoded as %dx%d (%.0f %% of the pixels)",
++                             name, width, height, layout.encodedEyeWidth, layout.encodedEyeHeight, share))
++                // In numbers: client's read position -> our squeeze -> back at the start.
++                var worst: Float = 0
++                let size = SIMD2<Float>(Float(width), Float(height))
++                for iy in 0..<400 {
++                    for ix in 0..<400 {
++                        let view = (SIMD2<Float>(Float(ix), Float(iy)) + 0.5) / 400
++                        let back = layout.sourcePoint(encoded: layout.encodedPoint(view: view))
++                        let off = (back - view) * size
++                        worst = max(worst, abs(off.x), abs(off.y))
++                    }
++                }
++                check(worst < 0.05, String(
++                    format: "client's way back meets our squeeze within %.4f pixels", worst))
++
++                // In pixels: compose squeezed, read back as the client does, compare with the eyes.
++                for format in [EncoderInputFormat.bgra, .nv12] {
++                    let composer = try RuntimeStereoComposer(
++                        perEyeWidth: layout.encodedEyeWidth, height: layout.encodedEyeHeight,
++                        foveation: layout, outputFormat: format)
++                    let frame = try compose(composer, leftBuffer, rightBuffer)
++                    let squeezed: Image
++                    if format == .bgra {
++                        squeezed = readBGRA(frame.pixelBuffer)
++                    } else {
++                        // Through the encoder and back, as the headset gets it.
++                        squeezed = try roundTrip(frame.pixelBuffer).image
++                    }
++                    let result = unsqueezeAndCompare(squeezed, layout: layout, left: left, right: right)
++                    let label = format == .bgra ? "squeezed and stretched back" : "the same through NV12 and HEVC"
++                    check(result.centreMean < (format == .bgra ? 0.5 : 4) && result.edgeMean < 14 && result.worstEye < 14,
++                          format == .bgra
++                              ? String(format: "%@: centre off by %.2f on average (max %.0f), edges by %.2f",
++                                       label, result.centreMean, result.centreMax, result.edgeMean)
++                              : String(format: "%@: centre off by %.2f on average, edges by %.2f",
++                                       label, result.centreMean, result.edgeMean))
++                }
++            }
++
++            // 5. What the compositor costs.
++            print("compositor time per frame")
++            let alvrLayout = FoveatedEncodingConfig.alvr.layout(viewWidth: width, viewHeight: height)
++            let lightLayout = FoveatedEncodingConfig.light.layout(viewWidth: width, viewHeight: height)
++            for (label, composer) in [
++                ("BGRA", plain), ("NV12", nv12),
++                ("NV12, foveation light", try RuntimeStereoComposer(
++                    perEyeWidth: lightLayout.encodedEyeWidth, height: lightLayout.encodedEyeHeight,
++                    foveation: lightLayout, outputFormat: .nv12)),
++                ("NV12, foveation alvr", try RuntimeStereoComposer(
++                    perEyeWidth: alvrLayout.encodedEyeWidth, height: alvrLayout.encodedEyeHeight,
++                    foveation: alvrLayout, outputFormat: .nv12)),
++            ] {
++                _ = try compose(composer, leftBuffer, rightBuffer)
++                let started = DispatchTime.now().uptimeNanoseconds
++                for _ in 0..<100 { _ = try compose(composer, leftBuffer, rightBuffer) }
++                let milliseconds = Double(DispatchTime.now().uptimeNanoseconds - started) / 1e6 / 100
++                print(String(format: "        %@: %.2f ms", label, milliseconds))
++            }
++        } catch {
++            fputs("composer self-test failed: \(error.localizedDescription)\n", stderr)
++            exit(1)
++        }
++        print(failures == 0 ? "composer self-test passed" : "composer self-test: \(failures) check(s) failed")
++        exit(failures == 0 ? 0 : 1)
++    }
++
++    // MARK: - Test picture
++
++    private static let patchColours: [SIMD3<Float>] = [
++        SIMD3(255, 0, 0), SIMD3(0, 255, 0), SIMD3(0, 0, 255), SIMD3(0, 255, 255),
++        SIMD3(255, 0, 255), SIMD3(255, 255, 0), SIMD3(255, 255, 255), SIMD3(128, 128, 128),
++        SIMD3(16, 16, 16), SIMD3(200, 120, 40), SIMD3(40, 90, 160), SIMD3(90, 160, 60),
++    ]
++    private static let patchSize = 48
++
++    /// Centres of the colour patches: a row across the middle of the eye,
++    /// inside the centre region of both foveation presets.
++    private static func patchCentres(width: Int, height: Int) -> [(x: Int, y: Int, colour: SIMD3<Float>)] {
++        let startX = width / 2 - patchColours.count / 2 * patchSize
++        return patchColours.enumerated().map { index, colour in
++            (x: startX + index * patchSize + patchSize / 2, y: height / 2, colour: colour)
++        }
++    }
++
++    /// Smooth gradients (different per eye and not symmetric, so a swapped
++    /// or mirrored eye shows), soft detail, and a row of flat colour patches.
++    private static func testImage(width: Int, height: Int, rightEye: Bool) -> Image {
++        var bgra = [UInt8](repeating: 255, count: width * height * 4)
++        for y in 0..<height {
++            for x in 0..<width {
++                let u = Float(x) / Float(width), v = Float(y) / Float(height)
++                let wave = sinf(Float(x) * 0.11) * sinf(Float(y) * 0.07) * 20
++                let red = (rightEye ? 1 - u : u) * 170 + 40 + wave
++                let green = v * 150 + 50 + wave
++                let blue = (rightEye ? 60 : 140) + (u * v) * 80 + wave
++                let at = (y * width + x) * 4
++                bgra[at] = UInt8(min(max(blue, 0), 255))
++                bgra[at + 1] = UInt8(min(max(green, 0), 255))
++                bgra[at + 2] = UInt8(min(max(red, 0), 255))
++            }
++        }
++        for patch in patchCentres(width: width, height: height) {
++            for y in (patch.y - patchSize / 2)..<(patch.y + patchSize / 2) {
++                for x in (patch.x - patchSize / 2)..<(patch.x + patchSize / 2) {
++                    let at = (y * width + x) * 4
++                    bgra[at] = UInt8(patch.colour.z)
++                    bgra[at + 1] = UInt8(patch.colour.y)
++                    bgra[at + 2] = UInt8(patch.colour.x)
++                }
++            }
++        }
++        return Image(width: width, height: height, bgra: bgra)
++    }
++
++    // MARK: - Buffers
++
++    private static func pixelBuffer(_ image: Image) throws -> CVPixelBuffer {
++        let attributes: [CFString: Any] = [
++            kCVPixelBufferMetalCompatibilityKey: true,
++            kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary,
++        ]
++        var maybeBuffer: CVPixelBuffer?
++        guard CVPixelBufferCreate(nil, image.width, image.height, kCVPixelFormatType_32BGRA,
++                                  attributes as CFDictionary, &maybeBuffer) == kCVReturnSuccess,
++              let buffer = maybeBuffer else { throw BasaltError("could not create a test picture") }
++        CVPixelBufferLockBaseAddress(buffer, [])
++        let base = CVPixelBufferGetBaseAddress(buffer)!, stride = CVPixelBufferGetBytesPerRow(buffer)
++        image.bgra.withUnsafeBytes { source in
++            for y in 0..<image.height {
++                memcpy(base + y * stride, source.baseAddress! + y * image.width * 4, image.width * 4)
++            }
++        }
++        CVPixelBufferUnlockBaseAddress(buffer, [])
++        return buffer
++    }
++
++    private static func compose(
++        _ composer: RuntimeStereoComposer, _ left: CVPixelBuffer, _ right: CVPixelBuffer
++    ) throws -> RuntimeStereoComposer.ComposedFrame {
++        final class Box: @unchecked Sendable { var frame: RuntimeStereoComposer.ComposedFrame? }
++        let box = Box()
++        let done = DispatchSemaphore(value: 0)
++        guard composer.composeAsync(left: left, right: right, completion: { frame in
++            box.frame = frame
++            done.signal()
++        }) else { throw BasaltError("the compositor took no frame") }
++        done.wait()
++        guard let frame = box.frame else { throw BasaltError("the compositor returned no frame") }
++        return frame
++    }
++
++    private static func readBGRA(_ buffer: CVPixelBuffer) -> Image {
++        CVPixelBufferLockBaseAddress(buffer, .readOnly)
++        defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
++        let width = CVPixelBufferGetWidth(buffer), height = CVPixelBufferGetHeight(buffer)
++        let base = CVPixelBufferGetBaseAddress(buffer)!, stride = CVPixelBufferGetBytesPerRow(buffer)
++        var bgra = [UInt8](repeating: 0, count: width * height * 4)
++        bgra.withUnsafeMutableBytes { target in
++            for y in 0..<height {
++                memcpy(target.baseAddress! + y * width * 4, base + y * stride, width * 4)
++            }
++        }
++        return Image(width: width, height: height, bgra: bgra)
++    }
++
++    private static func readNV12(_ buffer: CVPixelBuffer) -> (luma: [UInt8], chroma: [UInt8]) {
++        CVPixelBufferLockBaseAddress(buffer, .readOnly)
++        defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
++        var planes: [[UInt8]] = []
++        for plane in 0..<2 {
++            let width = CVPixelBufferGetWidthOfPlane(buffer, plane) * (plane == 0 ? 1 : 2)
++            let height = CVPixelBufferGetHeightOfPlane(buffer, plane)
++            let base = CVPixelBufferGetBaseAddressOfPlane(buffer, plane)!
++            let stride = CVPixelBufferGetBytesPerRowOfPlane(buffer, plane)
++            var bytes = [UInt8](repeating: 0, count: width * height)
++            bytes.withUnsafeMutableBytes { target in
++                for y in 0..<height { memcpy(target.baseAddress! + y * width, base + y * stride, width) }
++            }
++            planes.append(bytes)
++        }
++        return (planes[0], planes[1])
++    }
++
++    /// The compositor's own formula on the CPU: BT.709, video range, chroma
++    /// from the mean of each 2x2 block.
++    private static func bt709VideoRange(_ image: Image) -> (luma: [UInt8], chroma: [UInt8]) {
++        let weights = SIMD3<Float>(0.2126, 0.7152, 0.0722)
++        var luma = [UInt8](repeating: 0, count: image.width * image.height)
++        var chroma = [UInt8](repeating: 0, count: image.width * image.height / 2)
++        for y in 0..<image.height {
++            for x in 0..<image.width {
++                let rgb = image.pixel(x, y) / 255
++                luma[y * image.width + x] = UInt8((16 + 219 * (rgb * weights).sum()).rounded())
++            }
++        }
++        for by in 0..<(image.height / 2) {
++            for bx in 0..<(image.width / 2) {
++                let mean = (image.pixel(bx * 2, by * 2) + image.pixel(bx * 2 + 1, by * 2)
++                    + image.pixel(bx * 2, by * 2 + 1) + image.pixel(bx * 2 + 1, by * 2 + 1)) / (4 * 255)
++                let meanLuma = (mean * weights).sum()
++                chroma[by * image.width + bx * 2] = UInt8((128 + 224 * (mean.z - meanLuma) / 1.8556).rounded())
++                chroma[by * image.width + bx * 2 + 1] = UInt8((128 + 224 * (mean.x - meanLuma) / 1.5748).rounded())
++            }
++        }
++        return (luma, chroma)
++    }
++
++    private static func transferToNV12(_ source: CVPixelBuffer) throws -> CVPixelBuffer {
++        var maybeSession: VTPixelTransferSession?
++        guard VTPixelTransferSessionCreate(allocator: nil, pixelTransferSessionOut: &maybeSession) == noErr,
++              let session = maybeSession else { throw BasaltError("no pixel transfer session") }
++        defer { VTPixelTransferSessionInvalidate(session) }
++        var maybeTarget: CVPixelBuffer?
++        let attributes: [CFString: Any] = [kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary]
++        guard CVPixelBufferCreate(
++            nil, CVPixelBufferGetWidth(source), CVPixelBufferGetHeight(source),
++            kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, attributes as CFDictionary,
++            &maybeTarget) == kCVReturnSuccess, let target = maybeTarget else {
++            throw BasaltError("no target for the pixel transfer")
++        }
++        guard VTPixelTransferSessionTransferImage(session, from: source, to: target) == noErr else {
++            throw BasaltError("pixel transfer failed")
++        }
++        return target
++    }
++
++    // MARK: - Comparisons
++
++    private static func maxDifference(_ composed: Image, _ left: Image, _ right: Image) -> Int {
++        var worst = 0
++        for y in 0..<left.height {
++            for x in 0..<left.width {
++                for (eye, offset) in [(left, 0), (right, left.width)] {
++                    let a = (y * composed.width + x + offset) * 4, b = (y * eye.width + x) * 4
++                    for channel in 0..<3 {
++                        worst = max(worst, abs(Int(composed.bgra[a + channel]) - Int(eye.bgra[b + channel])))
++                    }
++                }
++            }
++        }
++        return worst
++    }
++
++    private static func difference(_ a: [UInt8], _ b: [UInt8]) -> (max: Int, mean: Double) {
++        guard a.count == b.count, !a.isEmpty else { return (255, 255) }
++        var worst = 0, sum = 0
++        for index in 0..<a.count {
++            let off = abs(Int(a[index]) - Int(b[index]))
++            worst = max(worst, off)
++            sum += off
++        }
++        return (worst, Double(sum) / Double(a.count))
++    }
++
++    /// Largest error of a patch's mean colour (inner half of each patch, both eyes).
++    private static func patchError(
++        _ decoded: Image, _ reference: Image, patches: [(x: Int, y: Int, colour: SIMD3<Float>)]
++    ) -> Float {
++        var worst: Float = 0
++        let eyeWidth = reference.width / 2
++        for eyeOffset in [0, eyeWidth] {
++            for patch in patches {
++                var sum = SIMD3<Float>(repeating: 0), count: Float = 0
++                for y in (patch.y - patchSize / 4)..<(patch.y + patchSize / 4) {
++                    for x in (patch.x - patchSize / 4)..<(patch.x + patchSize / 4) {
++                        sum += decoded.pixel(x + eyeOffset, y)
++                        count += 1
++                    }
++                }
++                let off = simd_abs(sum / count - patch.colour)
++                worst = max(worst, off.max())
++            }
++        }
++        return worst
++    }
++
++    /// Reads the squeezed side-by-side picture back the way ALVR's client
++    /// does (each half is one eye, the right one mirrored, linear sampling)
++    /// and compares every view pixel with the eye it came from.
++    private static func unsqueezeAndCompare(
++        _ squeezed: Image, layout: FoveationLayout, left: Image, right: Image
++    ) -> (centreMean: Float, centreMax: Float, edgeMean: Float, worstEye: Float) {
++        let one = SIMD2<Float>(repeating: 1)
++        let c0 = (one - layout.centerSize) * 0.5
++        let loBound = c0 * (layout.centerShift + one)
++        let hiBound = c0 * (layout.centerShift - one) + one
++        let margin = SIMD2<Float>(4 / Float(left.width), 4 / Float(left.height))
++        var centreSum: Float = 0, centreCount: Float = 0, centreMax: Float = 0
++        var edgeSum: Float = 0, edgeCount: Float = 0, worstEye: Float = 0
++        for (eyeIndex, eye) in [left, right].enumerated() {
++            var eyeSum: Float = 0
++            for y in 0..<eye.height {
++                for x in 0..<eye.width {
++                    let u = (Float(x) + 0.5) / Float(eye.width), v = (Float(y) + 0.5) / Float(eye.height)
++                    let view = SIMD2<Float>(eyeIndex == 1 ? 1 - u : u, v)
++                    var encoded = layout.encodedPoint(view: view)
++                    if eyeIndex == 1 { encoded.x = 1 - encoded.x }
++                    // The eye's half of the side-by-side picture.
++                    let read = squeezed.sample((encoded.x + Float(eyeIndex)) / 2, encoded.y)
++                    let off = simd_abs(read - eye.pixel(x, y)).max()
++                    eyeSum += off
++                    let inCentre = view.x > loBound.x + margin.x && view.x < hiBound.x - margin.x
++                        && view.y > loBound.y + margin.y && view.y < hiBound.y - margin.y
++                    if inCentre {
++                        centreSum += off
++                        centreCount += 1
++                        centreMax = max(centreMax, off)
++                    } else {
++                        edgeSum += off
++                        edgeCount += 1
++                    }
++                }
++            }
++            worstEye = max(worstEye, eyeSum / Float(eye.width * eye.height))
++        }
++        return (centreSum / max(centreCount, 1), centreMax, edgeSum / max(edgeCount, 1), worstEye)
++    }
++
++    // MARK: - HEVC round trip
++
++    /// One HEVC key frame with the streamer's encoder settings, decoded again.
++    private static func roundTrip(_ buffer: CVPixelBuffer) throws -> (image: Image, colour: String) {
++        let width = CVPixelBufferGetWidth(buffer), height = CVPixelBufferGetHeight(buffer)
++        var maybeEncoder: VTCompressionSession?
++        let specification: [CFString: Any] = [
++            kVTVideoEncoderSpecification_RequireHardwareAcceleratedVideoEncoder: kCFBooleanTrue!,
++            kVTVideoEncoderSpecification_EnableLowLatencyRateControl: kCFBooleanTrue!,
++        ]
++        guard VTCompressionSessionCreate(
++            allocator: nil, width: Int32(width), height: Int32(height), codecType: kCMVideoCodecType_HEVC,
++            encoderSpecification: specification as CFDictionary, imageBufferAttributes: nil,
++            compressedDataAllocator: nil, outputCallback: nil, refcon: nil,
++            compressionSessionOut: &maybeEncoder) == noErr, let encoder = maybeEncoder else {
++            throw BasaltError("no HEVC encoder for the round trip")
++        }
++        defer { VTCompressionSessionInvalidate(encoder) }
++        VTSessionSetProperty(encoder, key: kVTCompressionPropertyKey_RealTime, value: kCFBooleanTrue)
++        VTSessionSetProperty(encoder, key: kVTCompressionPropertyKey_ProfileLevel,
++                             value: kVTProfileLevel_HEVC_Main_AutoLevel)
++        VTSessionSetProperty(encoder, key: kVTCompressionPropertyKey_AllowFrameReordering, value: kCFBooleanFalse)
++        VTSessionSetProperty(encoder, key: kVTCompressionPropertyKey_AverageBitRate,
++                             value: NSNumber(value: 200_000_000))
++        VTSessionSetProperty(encoder, key: kVTCompressionPropertyKey_ExpectedFrameRate, value: NSNumber(value: 72))
++
++        final class Box: @unchecked Sendable {
++            var sample: CMSampleBuffer?
++            var decoded: CVPixelBuffer?
++        }
++        let box = Box()
++        // A few frames: low-latency rate control starts a stream coarse.
++        for index in 0..<12 {
++            let status = VTCompressionSessionEncodeFrame(
++                encoder, imageBuffer: buffer,
++                presentationTimeStamp: CMTime(value: CMTimeValue(index), timescale: 72),
++                duration: .invalid,
++                frameProperties: index == 11
++                    ? [kVTEncodeFrameOptionKey_ForceKeyFrame as String: true] as CFDictionary : nil,
++                infoFlagsOut: nil) { status, _, sample in
++                    if status == noErr, let sample { box.sample = sample }
++                }
++            guard status == noErr else { throw BasaltError("the round-trip encoder refused a frame (\(status))") }
++        }
++        VTCompressionSessionCompleteFrames(encoder, untilPresentationTimeStamp: .invalid)
++        guard let sample = box.sample, let format = CMSampleBufferGetFormatDescription(sample) else {
++            throw BasaltError("the round-trip encoder gave no frame")
++        }
++        let extensions = (CMFormatDescriptionGetExtensions(format) as? [String: Any]) ?? [:]
++        let colour = [
++            kCVImageBufferYCbCrMatrixKey, kCVImageBufferColorPrimariesKey,
++            kCVImageBufferTransferFunctionKey, kCMFormatDescriptionExtension_FullRangeVideo,
++        ].map { key in "\((extensions[key as String]).map { "\($0)" } ?? "none")" }.joined(separator: " / ")
++
++        var maybeDecoder: VTDecompressionSession?
++        let target: [CFString: Any] = [kCVPixelBufferPixelFormatTypeKey: kCVPixelFormatType_32BGRA]
++        guard VTDecompressionSessionCreate(
++            allocator: nil, formatDescription: format, decoderSpecification: nil,
++            imageBufferAttributes: target as CFDictionary, outputCallback: nil,
++            decompressionSessionOut: &maybeDecoder) == noErr, let decoder = maybeDecoder else {
++            throw BasaltError("no HEVC decoder for the round trip")
++        }
++        defer { VTDecompressionSessionInvalidate(decoder) }
++        let status = VTDecompressionSessionDecodeFrame(decoder, sampleBuffer: sample, flags: [], infoFlagsOut: nil) {
++            status, _, image, _, _ in
++            if status == noErr { box.decoded = image }
++        }
++        VTDecompressionSessionWaitForAsynchronousFrames(decoder)
++        guard status == noErr, let decoded = box.decoded else {
++            throw BasaltError("the round-trip decoder gave no picture (\(status))")
++        }
++        return (readBGRA(decoded), colour)
++    }
++}

@@ -2,7 +2,7 @@
 
 # PC-VR-Prototyp: erstes Bild im Headset (Stufe 1), ein Spiel aus Nightforges Steam (Stufe 2)
 
-*Stand 6. Dezember 2026. Grundlage: [vr-machbarkeit.md](vr-machbarkeit.md), Weg 2 auf dem MIT-Code von TrailBridge VR / BasaltVR.*
+*Stand 7. Dezember 2026. Grundlage: [vr-machbarkeit.md](vr-machbarkeit.md), Weg 2 auf dem MIT-Code von TrailBridge VR / BasaltVR.*
 
 ## Stand
 
@@ -204,7 +204,48 @@ Nach der Runde vom 7.12. gemessen, ohne Brille. Thomas' Vorgabe: nicht weniger P
 - „OpenXR OSX“ wurde im Mai 2026 angekündigt (eigene Laufzeit, eigener Client); Stand nicht geprüft.
 - Auf dem Mac ist kein Projekt weiter. Was die anderen besser machen, betrifft den Sender, und der Client auf der Quest versteht es schon.
 
-**Reihenfolge:** erst messen (Anteile nach `xrEndFrame`, Auslastung), ein Durchgang für beide Augen im Headset vergleichen, NV12, Foveated Encoding, danach 10 Bit und mehr Hertz oder mehr Auflösung.
+**Reihenfolge:** erst messen (Anteile nach `xrEndFrame`, Auslastung), ein Durchgang für beide Augen im Headset vergleichen, NV12, Foveated Encoding, danach 10 Bit und mehr Hertz oder mehr Auflösung. Messpatch, NV12 und Foveated Encoding sind gebaut, siehe nächster Abschnitt.
+
+### Gebaut am 7.12.: Lastprotokoll in DXMT, NV12, gestauchte Ränder
+
+Die ersten Punkte der Reihenfolge sind gebaut und ohne Brille geprüft. In der Brille lief davon noch nichts.
+
+**Lastprotokoll in DXMT** (`patches/dxmt-0.80-vr-load-log.patch`; `vr-test.sh game` schaltet es mit `DXMT_NF_LOAD_LOG=1` ein). Einmal je Sekunde steht im Protokoll des Spiels:
+
+```
+[nightforge-vr] 72.0 frames/s | per frame: encode … ms, GPU … ms, waits: present … commit … sync … ms (…x), … passes, … buffers | GPU busy … % (sum … %)
+```
+
+- `encode`: so lange übersetzt DXMTs eigener Thread die Zeichenbefehle eines Bildes nach Metal (ohne das Warten auf die Fensterfläche).
+- `GPU`: so lange lief mindestens ein Befehlspuffer des Spiels auf der GPU, je Bild (aus Start und Ende jedes Puffers, wie Metal sie meldet). `GPU busy` ist derselbe Wert als Anteil der Sekunde; `sum` zählt überlappende Puffer mehrfach.
+- `waits`: Wartezeiten des Spiel-Threads in DXMT (Bildvorrat, Übergabe an den Übersetzer, Synchronisieren mit ihm).
+- Ein Programm ohne Fensterausgabe (`hello_xr`) bekommt nur Puffer je Sekunde und GPU-Anteil: `no Present | 72 buffers/s | GPU busy 2 %`.
+
+**NV12 aus dem Kompositor** (`--encoder-input nv12`) und **gestauchte Ränder** (`--foveation light|alvr|…`), beides in `patches/trailbridge-streamer-foveation-nv12.patch`:
+
+| `--foveation` | aus 1680×1760 je Auge wird | Anteil der Pixel |
+|---|---|---|
+| aus | 3360×1760 | 100 % |
+| `light` (Mitte 60 % × 60 %, Ränder 2:1) | 2688×1408 | 64 % |
+| `alvr` (ALVRs Voreinstellung: Mitte 45 % × 40 %, Ränder 4:1 und 5:1) | 1984×928 | 31 % |
+
+Die Mitte bleibt pixelgenau, die Ränder werden vor dem Kodieren gestaucht, und der ALVR-Client entzerrt sie. Der Sender handelt das mit dem Client aus (`enable_foveated_encoding` und `foveated_encoding` in den Sitzungseinstellungen) und bricht ab, wenn der Client es nicht kann.
+
+**Selbsttest des Kompositors** (`basalt-streamer composer-selftest`, ohne Spiel und ohne Brille; alle Punkte bestanden):
+
+| Prüfung | Ergebnis |
+|---|---|
+| BGRA: jede Bildhälfte gegen ihr Auge | genau gleich |
+| NV12 gegen BT.709 (Videobereich) nachgerechnet | höchstens 1 von 255 daneben |
+| NV12 gegen VideoToolbox' eigene Umwandlung des BGRA-Bildes | höchstens 1 von 255 |
+| HEVC kodiert und dekodiert, aus BGRA und aus NV12 | Farbflächen höchstens 3 und 2 von 255 daneben; beide Ströme tragen dieselben Farbangaben |
+| Stauchen gegen den Rückweg des Clients (nach ALVRs `stream.wgsl`) | treffen sich auf 0,004 Pixel |
+| gestaucht und entzerrt, im Mittel von 255 | Mitte 0,00; Ränder 0,36 (`light`) und 0,64 (`alvr`) |
+| Zeit des Kompositors je Bild | BGRA 0,67 ms, NV12 0,37 ms, gestaucht 0,32 bis 0,38 ms |
+
+**Die ganze Strecke ohne Brille** (`vr-test.sh headset local`, `vr-test.sh game local …`): Mit `--test-head-pose` denkt sich der Sender eine Kopfhaltung aus (1,6 m hoch, dreht sich langsam hin und her); ohne Kopfhaltung reicht weder `hello_xr` noch Unity ein Bild ein. Er setzt zusammen und kodiert wie für die Brille und legt den Strom in den Protokollordner.
+
+Mit `hello_xr` liefen so vier Fassungen je 15 s bei 72 Bildern/s ohne Fehler: BGRA, NV12, NV12 mit `light`, NV12 mit `alvr`. Die Ströme haben 3360×1760, 2688×1408 und 1984×928 Pixel. Ein herausgegriffenes Bild zeigt beide Augen richtig herum und bei `alvr` die Würfel am Rand gestaucht. Von `xrEndFrame` bis das Bild fertig ist, vergehen dabei 1,3 bis 1,6 ms, im Spiel 13,7: Die Strecke selbst kostet wenig, die Zeit im Spiel gehört seinen Zeichenbefehlen.
 
 ### OpenComposite für OpenVR-Spiele
 
@@ -227,6 +268,8 @@ Der Selbsttest ohne Brille (`game selftest`) zählt bei echten Spielen keine Bil
 - **Abbrüche über WLAN:** Ursache finden (Ping-Mitschnitt der nächsten Runde).
 - **Ruckler:** Reserve schaffen, ohne Pixel zu streichen (Abschnitt „Wo die Leistung bleibt“), dann erneut messen. Der Strom bleibt nach einem Abbruch etwa eine Minute bei 50 Bildern/s; Grund offen.
 - **Im Headset prüfen:** ausdrückliches Urteil zur Bildschärfe; Neuausrichten mit beiden Sticks.
+- **Im Headset prüfen, neu:** `STREAMER_ARGS="--foveation light --encoder-input nv12"` (dann `alvr`), ob die Ränder sauber entzerrt sind und die Farben stimmen; `VR_SINGLE_PASS=1`, ob Licht und Nebel beide Augen erreichen.
+- Der Strom nennt keine Farbangaben (BT.709, Videobereich), mit BGRA wie mit NV12. So war es schon vorher; ob der Client dann richtig rät, zeigt der Vergleich in der Brille.
 - Wenn das Bild weiter unscharf ist: Schärfen und Supersampling der Quest (`--quest-sharpening`, `--quest-supersampling`), höhere Auflösung (die Anzeige der Quest 3 hat 2064×2208 je Auge; dafür ist der Kodierer ohne Foveated Encoding zu langsam).
 - OpenComposite mit Hold the door! im Headset testen.
 - Ton im Headset, Haptik.

@@ -48,6 +48,21 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-`dxmt-0.80-vr-load-log.patch` (ours, on DXMT, LGPL-2.1): with `DXMT_NF_LOAD_LOG=1` one log line a second with what a frame costs. Measuring only.
+`dxmt-0.80-vr-load-log.patch` (für den Prototyp geschrieben, ändert DXMT, LGPL-2.1): Mit
+`DXMT_NF_LOAD_LOG=1` schreibt DXMT einmal je Sekunde eine Zeile, was ein Bild kostet: Übersetzen der
+Zeichenbefehle, Zeit auf der Grafikeinheit, Wartezeiten. Nur zum Messen.
 
-`trailbridge-streamer-foveation-nv12.patch` (ours, changes TrailBridge VR's MIT code): ALVR-compatible foveated encoding (`--foveation`) and NV12 output of the compositor (`--encoder-input nv12`). The squeeze follows ALVR v20.14.1 (MIT): `CompressAxisAlignedPixelShader.hlsl` and `foveated_encoding_shader_constants`. Built, not yet run with a game or a headset.
+`trailbridge-streamer-foveation-nv12.patch` (für den Prototyp geschrieben, ändert TrailBridge VRs Streamer,
+MIT, Hinweis oben): Stauchen der Bildränder vor dem Kodieren, so wie ALVRs Client es zurückrechnet
+(`--foveation`), NV12 statt BGRA aus dem Kompositor (`--encoder-input nv12`), eine erdachte Kopfhaltung für
+Läufe ohne Brille (`--test-head-pose`) und ein Selbsttest des Kompositors (`composer-selftest`). Die Formeln
+des Stauchens folgen ALVR v20.14.1 (<https://github.com/alvr-org/ALVR>, MIT):
+`CompressAxisAlignedPixelShader.hlsl`, `stream.wgsl` und `foveated_encoding_shader_constants`.
+
+```
+Copyright (c) 2018-2019 polygraphene
+Copyright (c) 2020-2024 alvr-org
+```
+
+Der Lizenztext ist derselbe wie oben. Geprüft ohne Brille (Selbsttest, Lauf mit hello_xr); mit einem Spiel
+in der Brille noch nicht.

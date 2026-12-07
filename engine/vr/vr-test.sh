@@ -8,10 +8,14 @@
 #   engine/vr/vr-test.sh install-client    ALVR client 20.14.1 onto the Quest over adb (the owner's OK first)
 #   engine/vr/vr-test.sh headset [wired|wireless] [streamer options…]
 #                                          Khronos hello_xr → runtime → streamer → ALVR client in the headset
+#   engine/vr/vr-test.sh headset local [streamer options…]
+#                                          the same without a headset: the streamer composes and encodes
+#                                          for LOCAL_SECONDS (15) and keeps the encoded stream in the logs
 #   engine/vr/vr-test.sh download <appid> <name> <installdir>
 #                                          a game from the library into Nightforge's Steam (next Steam start)
-#   engine/vr/vr-test.sh game <selftest|wired|wireless> <appid> <exe> [game arguments…]
-#                                          the game in Nightforge's prefix, next to its Steam, in VR
+#   engine/vr/vr-test.sh game <selftest|local|wired|wireless> <appid> <exe> [game arguments…]
+#                                          the game in Nightforge's prefix, next to its Steam, in VR;
+#                                          "local" without a headset, for LOCAL_SECONDS (120)
 #
 # Everything lives in $NF_VR (default ~/Library/Caches/nightforge-vr): the sources (src/), the runtime
 # build (runtime-build/), a copy of winecx (winecx-4.7.3/) and the prefix (prefix/). Nightforge's engine
@@ -125,6 +129,14 @@ start_streamer() {
     for _ in {1..100}; do [[ -s $CONTROL ]] && return; sleep 0.1; done
     print -u2 "FAIL: the streamer wrote no control file"; exit 1
   fi
+  if [[ $mode == local ]]; then
+    # No headset: the streamer makes up a head pose (a game renders only with one) and composes and
+    # encodes whatever the runtime submits.
+    "$STREAMER" --runtime "$CONTROL" --test-head-pose "$@" >> "$log" 2>&1 &
+    STREAMER_PID=$!
+    for _ in {1..100}; do [[ -s $CONTROL ]] && return; sleep 0.1; done
+    print -u2 "FAIL: the streamer wrote no control file"; exit 1
+  fi
   print "waiting for the headset (worn, ALVR in front, StreamReady and tracking)…"
   while [[ ! -s $CONTROL ]] && (( SECONDS < deadline )); do
     attempt=$((attempt + 1))
@@ -160,6 +172,10 @@ headset() {
   trap cleanup EXIT
   trap 'cleanup; exit 130' INT TERM   # after a signal, stop instead of going on
   local stamp=$(date +%H%M%S)
+  if [[ $mode == local ]]; then
+    set -- --record-video "$LOGS/local-video-$stamp.bin" "$@"
+    print "local run: stream copy in $LOGS/local-video-$stamp.bin"
+  fi
   start_streamer "$LOGS/headset-streamer-$stamp.log" $mode "$@"
   local control=$CONTROL
   cd "$PROBES"
@@ -171,7 +187,9 @@ headset() {
   rm -f "$stdin"; mkfifo "$stdin"
   sleep 86400 > "$stdin" &
   HOLD_PID=$!
-  DXMT_BASALT_IOSURFACE=1 BASALT_CONTROL=$(win_path "$control") \
+  # A local run ends by itself: closing hello_xr's stdin is its way out.
+  [[ $mode == local ]] && { ( sleep ${LOCAL_SECONDS:-15}; kill $HOLD_PID 2>/dev/null ) & }
+  DXMT_BASALT_IOSURFACE=1 DXMT_NF_LOAD_LOG=1 BASALT_CONTROL=$(win_path "$control") \
     BASALT_FRAME_TRACE=$(win_path "$LOGS/frame-trace-$stamp.csv") \
     "$WINE" ./khr_hello_xr_d3d11.exe --graphics D3D11 --space Local --verbose \
     < "$stdin" > "$LOGS/headset-hello-xr-$stamp.log" 2>&1
@@ -201,8 +219,14 @@ request_download() {
 # before (none in Nightforge's prefix) comes back at the end. The end never stops the wineserver: it
 # carries Nightforge's Steam.
 #
-#   game <selftest|wired|wireless> <appid> <exe in the game's folder> [game arguments…]
-#   (streamer options in STREAMER_ARGS, frames for selftest in SELFTEST_FRAMES, VR_SINGLE_PASS=1 below)
+#   game <selftest|local|wired|wireless> <appid> <exe in the game's folder> [game arguments…]
+#   (streamer options in STREAMER_ARGS, frames for selftest in SELFTEST_FRAMES, seconds for local in
+#   LOCAL_SECONDS, VR_SINGLE_PASS=1 below)
+#
+# "local" runs the game without a headset: the streamer makes up a head pose, composes and encodes as
+# for a headset and keeps the encoded stream in the logs (about 4 MB a second at the default 30 Mbit/s).
+# Nobody is there to end the game, so it is ended after LOCAL_SECONDS; DXMT's lines on where a frame's
+# time goes ([nightforge-vr], in the game's log) are printed as a summary.
 NF_PREFIX="$HOME/Library/Application Support/Nightforge/Prefix"
 game() {
   local mode=$1 appid=$2 exe=$3; shift 3
@@ -294,7 +318,9 @@ d3d11.preferredMaxFrameRate = 0" > "$VR/dxmt-vr.conf"
   # because in some games lighting and fog then reach one eye only). Half the draw calls where it works.
   local -a single_pass=()
   [[ -n ${VR_SINGLE_PASS:-} ]] && single_pass=(DXMT_BASALT_ARRAY_INDEX_FROM_ANY_SHADER=1) && print "single pass for both eyes"
-  start_streamer "$LOGS/game-$appid-streamer-$stamp.log" $mode ${=STREAMER_ARGS:-}
+  local -a streamer_args=(${=STREAMER_ARGS:-})
+  [[ $mode == local ]] && streamer_args=(--record-video "$LOGS/game-$appid-video-$stamp.bin" $streamer_args)
+  start_streamer "$LOGS/game-$appid-streamer-$stamp.log" $mode $streamer_args
   cd "$bin"
   print "starting ${exe:t} (log $LOGS/game-$appid-$stamp.log)"
   env WINEPREFIX="$NF_PREFIX" WINEMSYNC=1 WINEDEBUG=${GAME_WINEDEBUG:--all} \
@@ -346,10 +372,19 @@ d3d11.preferredMaxFrameRate = 0" > "$VR/dxmt-vr.conf"
     print "streamer $peer"
     return $peer
   fi
+  if [[ $mode == local ]]; then
+    ( sleep ${LOCAL_SECONDS:-120}; kill $GAME_PID 2>/dev/null; sleep 3; kill -9 $GAME_PID 2>/dev/null ) &
+    PINGS+=($!)
+  fi
   local rc=0
   wait $GAME_PID || rc=$?
   GAME_PID=
   print "game ended ($rc)"
+  if [[ $mode == local ]]; then
+    # The last lines are the settled state; the first ones cover loading.
+    print "DXMT, once a second (last 12 of $(grep -c 'nightforge-vr\]' "$LOGS/game-$appid-$stamp.log") lines):"
+    grep 'nightforge-vr\]' "$LOGS/game-$appid-$stamp.log" | tail -n 12 || true
+  fi
 }
 
 # ALVR's client 20.14.1 from its GitHub release, checked against the digest GitHub lists for it.
