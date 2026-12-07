@@ -664,7 +664,22 @@ oder ein Bildschirmfoto.
   Steam vorankommt (Prozess da, Protokolle bewegen sich); höchstens ein Neustart je Start; „Hängt es?“ zählt nicht in
   Phasen, die das Warten erklären; „Zurück“ beendet den Start; der Neustart heißt „Steam wird neu gestartet …“. Live am
   22.11.: Wukong startete nach dem Wechsel von Valheim von selbst, „ca 70 sekunden bis zum ersten bild“.
-- [ ] **F4 – Windows-Steam braucht auf dem neuen MacBook rund 40 s bis „Logged On“, auf dem Entwicklungs-Mac 6–9 s**
+- [ ] **F4b – ein Neustart von Steam für ein Spiel braucht oft 11–29 s statt 5–6 s** (7.12., nur aus den Protokollen
+  gelesen). Seit dem 24.11.: 38 Starts, 27 unter 8 s, 11 darüber, keiner mit „Timed out waiting for network“. In den
+  langsamen ist nicht ein Schritt lang, sondern alles gleichmäßig 2,5–3× langsamer (Verbindungstest nach 3–4 s statt 1–2,
+  Shader-Verzeichnisse fertig nach 9 s statt 4, „WaitingForNetwork“ nach 10–27 s statt 4; von dort bis zur Anmeldung wie
+  immer 1–2 s). Die meisten sind Neustarts während eines Spielstarts (Vorhang offen, „Steam wird für das Spiel
+  vorbereitet“), aber nicht alle. Netzteil oder Akku macht keinen Unterschied (beides schnell und langsam). Offen, ob
+  Rechenzeit fehlt (Vorhang, Rosetta-Übersetzung, Reste des vorigen Steam) oder Steam wartet. Kürzeste Probe, ein Start
+  (GTFO, braucht den Neustart): im Terminal `top -l 30 -s 2 -o cpu -n 10 -stats pid,command,cpu,time > ~/f4b-top.txt`
+  starten, sofort in Nightforge „Spielen“. Danach lesen: die letzte „System startup time“ in Steams
+  `logs/console_log.txt` und in `f4b-top.txt` die obersten Prozesse der ersten 20 s (`Nightforge`/`WindowServer` =
+  Vorhang, `oahd-helper` = Rosetta, ein zweites `steam.exe` = der Vorgänger, nichts mit Last = Steam wartet; dann `sample`).
+- [x] **F4 – Windows-Steam braucht auf dem neuen MacBook rund 40 s bis „Logged On“, auf dem Entwicklungs-Mac 6–9 s**
+  **Stand 7.12.: behoben.** Die Ursache (Reihenfolge der Netzwerkgeräte, unten) ist seit 0.3.5 korrigiert. Aus
+  `console_log`: bis 22.11. 15:14 jeder Start 25–45 s, heute 5,9 s. Die letzten drei Zeitüberschreitungen (23.11. 12:08,
+  19:17, 19:18) fielen in Sitzungen, die mit einer anderen `hide-steam-dock.dylib` liefen (um 19:17 lief laut `wine.log`
+  ein zweites Nightforge aus `/Applications`). Was an Startzeit bleibt: F4b.
   (gemessen 21./22.11.; dort M5 Pro, 24 GB, frisch eingerichtet). Das Netz ist es nicht (1 s vom ersten
   Verbindungsversuch bis zur Anmeldung); die cryptnet-Wiederholungen stehen hier genauso im Protokoll. Ursache offen.
   Der Wechsel von einer Mac-Version (Steam für Mac) zu einem Windows-Spiel kostet dort deshalb rund 70 s. Aufzeichnung
