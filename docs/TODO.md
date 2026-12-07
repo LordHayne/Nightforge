@@ -671,7 +671,7 @@ oder ein Bildschirmfoto.
   immer 1–2 s). Die meisten sind Neustarts während eines Spielstarts (Vorhang offen, „Steam wird für das Spiel
   vorbereitet“), aber nicht alle. Netzteil oder Akku macht keinen Unterschied (beides schnell und langsam). Offen, ob
   Rechenzeit fehlt (Vorhang, Rosetta-Übersetzung, Reste des vorigen Steam) oder Steam wartet. Kürzeste Probe, ein Start
-  (GTFO, braucht den Neustart): im Terminal `top -l 30 -s 2 -o cpu -n 10 -stats pid,command,cpu,time > ~/f4b-top.txt`
+  (einer, für den Steam neu startet, etwa der Wukong-Benchmark nach einem anderen Spiel): im Terminal `top -l 30 -s 2 -o cpu -n 10 -stats pid,command,cpu,time > ~/f4b-top.txt`
   starten, sofort in Nightforge „Spielen“. Danach lesen: die letzte „System startup time“ in Steams
   `logs/console_log.txt` und in `f4b-top.txt` die obersten Prozesse der ersten 20 s (`Nightforge`/`WindowServer` =
   Vorhang, `oahd-helper` = Rosetta, ein zweites `steam.exe` = der Vorgänger, nichts mit Last = Steam wartet; dann `sample`).
@@ -2084,7 +2084,7 @@ Eigene Unix-Module über die gepinnte Runtime 4.7.3, nach dem Vorbild von `gamep
   dappermint/winecx-gptk, LGPL). An 0005 eine Änderung: Der Zuhörer läuft auf einem Thread, den Wine nicht kennt; eine
   Wine-Meldung von dort (etwa ein `FIXME` zur Lautsprecheranordnung) hätte das Spiel beendet. Lokal gebaut (ntdll.so,
   winecoreaudio.so), exportierte Symbole, Bibliotheken und rpaths wie beim Original. Nicht unter Wine ausgeführt.
-- [ ] Zweig pushen (Thomas): `enginefix.yml` baut und prüft; veröffentlicht wird erst von `main`, danach Bot-PR der
+- [ ] Zweig pushen (Sache des Nutzers): `enginefix.yml` baut und prüft; veröffentlicht wird erst von `main`, danach Bot-PR der
   Komponentenliste und Signieren.
 - [ ] Live (`docs/LIVETEST-0.3.7.md`): im laufenden Spiel Kopfhörer verbinden und trennen, in einem 64-Bit-Spiel auf
   D3DMetal und einem DXMT-Spiel; danach Steam beenden und prüfen, dass kein Wine-Prozess mit voller Last zurückbleibt.
