@@ -93,8 +93,8 @@ Einordnung:
 | Bild, Kopf und Hände im Headset (USB) | **bestanden** (Thomas: Bild da, Hände bewegen sich) |
 | Kopfhöhe | **passt**, nachdem der Boden der Quest neu eingerichtet war |
 | WLAN statt Kabel | **geht**, eigenes 6-GHz-Netz nur für Mac und Quest |
-| 72 Bilder/s über WLAN | Ursache der 60 gefunden und behoben (siehe unten); ohne Brille läuft das Spiel jetzt mit 72,0 Bildern/s, Bestätigung im Headset steht aus |
-| Bildschärfe | über WLAN „extrem pixelig“ (H.264, 1344×1408, 40 Mbit/s); HEVC mit 1680×1760 und 240 Mbit/s steht zur Prüfung an |
+| 72 Bilder/s über WLAN | **erreicht** in ruhigen Abschnitten (7.12.); über die ganze Runde 69,5 wegen Abbrüchen und Rucklern (siehe [Runde vom 7.12.](#runde-vom-712-wlan-ohne-60er-grenze)) |
+| Bildschärfe | über WLAN „extrem pixelig“ mit H.264, 1344×1408, 40 Mbit/s; mit HEVC, 1680×1760 und bis 240 Mbit/s kein Einwand mehr (Thomas: „hat gut funktioniert“), ein ausdrückliches Urteil zur Schärfe steht aus |
 | Neu ausrichten mit beiden Sticks | gebaut, im Headset noch nicht ausprobiert |
 | OpenComposite (OpenVR-Spiele) | gebaut; Hold the door! startet darüber eine OpenXR-Sitzung (ohne Brille geprüft), Bild im Headset steht aus |
 
@@ -123,6 +123,7 @@ Messwerte aus den Sender-Berichten (alle 2 s; nur Abschnitte mit Spielbild, also
 | 11:32 | USB | 1680×1760, H.264, 60 | 69,7 / 69,0 | 56 / 61 | 11,3 ms | 99 ms | 29 / 21 ms |
 | 11:39 | WLAN | 1344×1408, H.264, 40 | 60,0 / 60,0 | 36 / 42 | 7,6 ms | 122 ms | 27 / 43 ms |
 | 11:53 | WLAN | 1680×1760, HEVC, 100 | 60,0 / 60,0 | 24 / 100 | 12,1 ms | 109 ms | 9 / 43 ms |
+| 7.12., 14:49 | WLAN 6 GHz | 1680×1760, HEVC, 240 | 70,9 / 69,5 | 62 / 156 | 12,2 ms | 90 ms | 14 / 21 ms |
 
 Was die Zahlen zeigen:
 - **Die 60 Bilder/s über WLAN kamen nicht vom Netz.** Im Mitschnitt der Laufzeit wartete das Spiel 10,4 ms pro Bild darauf, dass der Sender das vorige Bild abnimmt. Gerendert hat es in 4 ms. Die GPU gab jedes Bild erst nach 16,5 ms frei, und DXMT meldete genau 60,0 FPS. Ursache war `d3d11.preferredMaxFrameRate = 60` aus Nightforges `dxmt.conf`. Nightforge hatte sie um 11:44 neben das Spiel geschrieben, zwischen der letzten USB-Runde und der ersten WLAN-Runde. Das Zusammentreffen mit dem Wechsel auf WLAN war Zufall.
@@ -131,6 +132,22 @@ Was die Zahlen zeigen:
 - **Die erlaubte Datenrate wird nicht ausgeschöpft.** Bei 100 Mbit/s Obergrenze lagen Spielszenen bei 55 bis 58 Mbit/s, Ladeszenen bei 4 bis 5. Der Sender nimmt für HEVC höchstens 240 Mbit/s an, für H.264 300; darüber lehnt er ab, weil die Dekoder solche Ströme nicht mehr lesen. Die WLAN-Regelung des Senders (senkt die Rate bei Paketverlust) hat in keiner Runde eingegriffen.
 - **Das Netz:** eigenes WLAN nur für Mac und Quest. Nach den beiden WLAN-Runden hat Thomas auf 6 GHz gewechselt: 160 MHz Kanalbreite, der Mac mit 1,9 Gbit/s Verbindung, die Quest mit 2,4 Gbit/s. macOS warnt, weil das 6-GHz-Netz einen eigenen Namen hat. Das betrifft AirPlay und ähnliche Apple-Dienste, nicht diesen Strom.
 - Foveated Encoding ist aus; die Ränder werden nicht stärker komprimiert als die Mitte.
+
+### Runde vom 7.12.: WLAN ohne 60er-Grenze
+
+7. Dezember, 14:49 bis 15:05, Gunman Contracts über das 6-GHz-Netz, HEVC, 1680×1760, bis 240 Mbit/s. Thomas: Es hat gut funktioniert, mit ein paar Unterbrechungen am Anfang, ein paar Aussetzern in der Mitte und Rucklern.
+
+- **72 Bilder/s kommen über WLAN an.** In ruhigen Minuten meldet die Quest 72,0. Das Warten auf Vsync fällt von 43 auf 21 ms, die Latenz von 109 auf 90 ms.
+- **Fünf Abbrüche in den ersten sieben Minuten**, danach neun Minuten keiner:
+  - Dreimal kam 5 bis 6,5 s lang kein einziges Paket mehr von der Quest (weder Tracking noch Statistik). Der Sender trennt dann und verbindet neu; das Bild fehlte jeweils 9,5 bis 13 s (14:50:34, 14:53:23, 14:55:07).
+  - Zweimal schloss die Quest die Steuerverbindung selbst und war nach 1,1 s wieder da (14:54:55, 14:56:03).
+  - Vor den Abbrüchen lief der Strom unauffällig mit 72 Bildern/s; die WLAN-Regelung des Senders hat nie eingegriffen. Ob die Funkverbindung weg war oder der ALVR-Client stand, ist vom Mac aus nicht zu sehen: Das Systemprotokoll des Mac ist ohne Administratorrechte nicht lesbar. `vr-test.sh game wireless` pingt deshalb jetzt Quest und Router viermal pro Sekunde und schreibt beides mit.
+- **Ruckler:** 1.826 von 62.192 Bildern kamen mehr als 20 ms nach dem vorigen (3 %). Sie häufen sich in der Minute nach einem Abbruch (14:51: 609, 14:56: 397; der Strom lief dort mit etwa 50 Bildern/s) und in zwei Spielminuten (15:02: 217, 15:03: 128).
+  - In diesen Phasen wartet das Spiel auf die GPU, nicht auf den Kodierer: Die GPU gab ein Bild erst nach 19 bis 20 ms frei statt nach 13 bis 14, und der Sender nahm es danach in 1,5 ms ab. Die Kodierzeit blieb bei 12,2 ms.
+  - Die GPU-Zeit je Bild liegt bei dieser Auflösung an der Grenze: im Mittel 13,7 ms bei 13,9 ms Bildabstand, in leichten Szenen 9,8 ms. Für durchgehend 72 Bilder/s fehlt Reserve. Weniger Pixel je Auge (1512×1584 hat 81 %, 1344×1408 hat 64 % der Pixel) oder niedrigere Grafikeinstellungen im Spiel schaffen sie.
+  - Warum der Strom nach einem Abbruch eine Minute lang bei etwa 50 Bildern/s bleibt, ist offen.
+- **Datenrate:** im Mittel 62 Mbit/s, in der Spitze 156. Die Obergrenze von 240 wird nicht erreicht.
+- **Neuausrichten mit beiden Sticks:** im Protokoll kein Neuausrichten. Ob Thomas es probiert hat, ist offen.
 
 ### OpenComposite für OpenVR-Spiele
 
@@ -150,7 +167,9 @@ Der Selbsttest ohne Brille (`game selftest`) zählt bei echten Spielen keine Bil
 
 ## Offen
 
-- **Im Headset prüfen:** 72 Bilder/s über WLAN ohne Nightforges `dxmt.conf`; Bildschärfe mit HEVC, 1680×1760 und 240 Mbit/s; Neuausrichten mit beiden Sticks.
+- **Abbrüche über WLAN:** Ursache finden (Ping-Mitschnitt der nächsten Runde).
+- **Ruckler:** GPU-Reserve schaffen (Auflösung oder Grafikeinstellungen), dann erneut messen. Der Strom bleibt nach einem Abbruch etwa eine Minute bei 50 Bildern/s; Grund offen.
+- **Im Headset prüfen:** ausdrückliches Urteil zur Bildschärfe; Neuausrichten mit beiden Sticks.
 - Wenn das Bild weiter unscharf ist: Schärfen und Supersampling der Quest (`--quest-sharpening`, `--quest-supersampling`), höhere Auflösung (die Anzeige der Quest 3 hat 2064×2208 je Auge; dafür ist HEVC beim Kodieren zu langsam, solange es nicht parallel läuft).
 - OpenComposite mit Hold the door! im Headset testen.
 - Ton im Headset, Haptik.

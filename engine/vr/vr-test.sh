@@ -214,7 +214,7 @@ game() {
   pgrep -f 'Steam.steam\.exe' > /dev/null || { print -u2 "Nightforge's Steam isn't running: open Nightforge first"; exit 1; }
   local bin=${exe_path:h} stamp=$(date +%H%M%S)
   CONTROL=$PROBES/control-game STREAMER_PID= GAME_PID= RUNTIME_SET= RUNTIME_BEFORE=
-  PLACED=() PLACED_DIRS=() OC_DIR= OC_LOG=$LOGS/opencomposite-$appid-$stamp.log
+  PLACED=() PLACED_DIRS=() PINGS=() OC_DIR= OC_LOG=$LOGS/opencomposite-$appid-$stamp.log
   # Wine in Nightforge's session: its prefix, msync like its wineserver.
   nf_wine() { env WINEPREFIX="$NF_PREFIX" WINEMSYNC=1 WINEDEBUG=-all WINEDLLOVERRIDES= "$WINE" "$@"; }
   XR_KEY='HKLM\Software\Khronos\OpenXR\1'   # global: cleanup runs after game() has returned
@@ -224,6 +224,7 @@ game() {
     [[ -n ${GAME_PID:-} ]] && kill -9 $GAME_PID 2>/dev/null || true
     stop_streamer
     local file
+    for file in "${PINGS[@]}"; do kill $file 2>/dev/null || true; done
     for file in "${PLACED[@]}"; do rm -f "$file"; done
     # OpenComposite logs to %LOCALAPPDATA%\OpenComposite\logs: moved out to $LOGS, its folder removed.
     if [[ -n ${OC_DIR:-} && -d $OC_DIR ]]; then
@@ -303,6 +304,21 @@ d3d11.preferredMaxFrameRate = 0" > "$VR/dxmt-vr.conf"
   GAME_PID=$!
   # The player is in the headset, away from the Mac: display and Mac stay awake while the game runs.
   caffeinate -d -i -w $GAME_PID &
+  if [[ $mode == wireless ]]; then
+    # Four pings a second to the headset and to the router for the whole round: when the stream breaks
+    # off, they tell a radio dropout (and on which side of the router) from an ALVR client that stalled.
+    local quest router target
+    for _ in {1..30}; do
+      quest=$(sed -n 's/.*video stream connected to \([0-9.]*\):.*/\1/p' "$LOGS/game-$appid-streamer-$stamp.log" | head -n 1)
+      [[ -n $quest ]] && break; sleep 0.1
+    done
+    router=$(route -n get default 2>/dev/null | awk '/gateway:/{print $2}')
+    for target in "quest $quest" "router $router"; do
+      [[ -n ${target#* } ]] || continue
+      ping --apple-time -i 0.25 ${target#* } > "$LOGS/game-$appid-ping-${target% *}-$stamp.log" 2>&1 &
+      PINGS+=($!)
+    done
+  fi
   if [[ $mode == selftest ]]; then
     # The streamer ends after its frames; the game is ended then (cleanup).
     local peer=0
