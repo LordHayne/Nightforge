@@ -168,7 +168,8 @@ struct ShaderCachesTest {
 
         // "Clear shaders" empties the versions; the next start has its folder again.
         let folders = ShaderCaches.folders(steamapps: [], dxmt: userCache.appendingPathComponent("none"),
-                                           mesa: userCache.appendingPathComponent("none"), userCache: userCache)
+                                           mesa: userCache.appendingPathComponent("none"),
+                                           dxvk: userCache.appendingPathComponent("none"), userCache: userCache)
         check(folders.map(\.lastPathComponent) == ["nightforge-d3dm"], "Clear shaders reaches D3DMetal's caches: \(folders)")
         ShaderCaches.clear(folders, defaults: TestDefaults.suite("d3dm-clear"))
         check(!exists(userCache.appendingPathComponent("nightforge-d3dm/3.0")), "cleared")
