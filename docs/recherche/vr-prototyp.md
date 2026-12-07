@@ -247,6 +247,8 @@ Die Mitte bleibt pixelgenau, die Ränder werden vor dem Kodieren gestaucht, und 
 
 Mit `hello_xr` liefen so vier Fassungen je 15 s bei 72 Bildern/s ohne Fehler: BGRA, NV12, NV12 mit `light`, NV12 mit `alvr`. Die Ströme haben 3360×1760, 2688×1408 und 1984×928 Pixel. Ein herausgegriffenes Bild zeigt beide Augen richtig herum und bei `alvr` die Würfel am Rand gestaucht. Von `xrEndFrame` bis das Bild fertig ist, vergehen dabei 1,3 bis 1,6 ms, im Spiel 13,7: Die Strecke selbst kostet wenig, die Zeit im Spiel gehört seinen Zeichenbefehlen.
 
+**Vorbereitet, noch nicht gelaufen:** `engine/vr/vr-load-rounds.sh` fährt Gunman Contracts zweimal je 120 s ohne Brille, erst wie bisher, dann mit `VR_SINGLE_PASS=1`, und stellt beide Läufe nebeneinander: DXMTs Zeilen und die Auslastung (`engine/vr/load-lines.py`, Median der letzten 60 s) und die Bildspur (`trace-split.py`). Von jedem Lauf bleibt ein Bild aus dem kodierten Strom, damit zu sehen ist, was das Spiel gezeigt hat. Das Skript startet nur, wenn Nightforges Steam läuft, der Bildschirm entsperrt ist und der Mac am Netzteil hängt; hinter dem Sperrbildschirm oder auf Akku wären die Zeiten nicht die eines Spielers.
+
 ### OpenComposite für OpenVR-Spiele
 
 `engine/vr/build-opencomposite-vr.sh` baut OpenComposite (Commit `cff07db`) mit Homebrews mingw-w64 zu `vrclient_x64.dll`. Die Quellen sind für MSVC geschrieben. Nötig waren:
@@ -263,10 +265,94 @@ Stand mit Hold the door! ohne Brille: OpenComposite lädt, findet die Laufzeit, 
 
 Der Selbsttest ohne Brille (`game selftest`) zählt bei echten Spielen keine Bilder: Er schickt keine Kopfposition, und Unity reicht ohne gültige Pose keine Ebene an die Laufzeit. Für die Bildrate taugt er trotzdem (DXMT meldet sie), und mit `SELFTEST_LINGER=<s>` läuft das Spiel nach dem Ende des Senders noch so lange weiter.
 
+## Übergabe: Leinwand im Headset
+
+Für den nächsten Schritt: Nightforges Oberfläche als Leinwand in der Brille, bedient mit den Controllern der Quest. Dieser Abschnitt beschreibt nur; gebaut ist davon nichts. Die Pfade meinen TrailBridge VR v0.2.5 mit unserem Patch (`streamer/Sources/` und `runtime/pe/`), die Zeilennummern gelten für diesen Stand.
+
+### Aufbau des Senders
+
+`basalt-streamer` ist ein Prozess ohne Fenster. `BasaltStreamerApp.runSession` (`BasaltStreamer/App.swift`) legt alle Teile einmal an, verbindet sie über Rückrufe und wartet dann auf sein Ende (SIGINT oder SIGTERM). Größe und Bildrate des Kodierers stehen ab dem Start fest.
+
+| Teil | Datei in `BasaltCore/` | Aufgabe | läuft auf |
+|---|---|---|---|
+| `RuntimeLink` | `RuntimeLink.swift` | Steuerkanal zur OpenXR-Laufzeit im Spiel: lauscht auf 127.0.0.1, schreibt Port und Token in die Steuerdatei (`BASALT_CONTROL`), nimmt Swapchains und fertige Bilder an, schickt Kopfhaltung, Hände und Knöpfe | Warteschlange `basalt.runtime-link` |
+| `RuntimeStereoComposer` | `RuntimeStereoComposer.swift` | setzt zwei Augenbilder (IOSurface) mit Metal nebeneinander, staucht auf Wunsch die Ränder, gibt BGRA oder NV12 aus | Metal; Rückruf auf `basalt.runtime-stereo-composer.completions` |
+| `VideoEncoder` | `Encoder.swift` | VideoToolbox; höchstens zwei Bilder gleichzeitig in Arbeit | Rückruf auf einem Thread von VideoToolbox |
+| `AlvrVideoStreamRouter`, `AlvrVideoStreamSender` | `AlvrVideoStream.swift` | zerlegt das kodierte Bild in Pakete und schickt sie zur Brille (UDP 9944, am Kabel TCP); liest in Gegenrichtung Kopfhaltung, Haltung der Hände und Statistik | `basalt.alvr.video` |
+| Sitzung mit dem ALVR-Client | `AlvrControl.swift`, `AlvrSession.swift` | Aushandeln (TCP 9943), danach Knöpfe, Sichtfeld und Augenabstand, Bitten um ein Schlüsselbild | `basalt.alvr.control.live` |
+| `AlvrDiscoveryListener`, `HeadsetReconnectController` | `Discovery.swift`, `HeadsetReconnectController.swift` | hört die Rufe des ALVR-Clients (UDP 9943), baut die Verbindung auf und nach einem Abbruch wieder | `basalt.discovery`, ein Swift-Task |
+| `ScreenCapture`, `StereoFrameComposer` | `Capture.swift`, `StereoFrameComposer.swift` | eine zweite Bildquelle, die es schon gibt: der ganze Bildschirm über ScreenCaptureKit, für beide Augen verdoppelt. Nur ohne `--runtime` | `basalt.capture` |
+| Ton | `GameAudioTap.swift`, `GameAudioCapture.swift` | Ton des Macs zur Brille | eigene Warteschlangen |
+
+**Der Weg eines Bildes** (`link.onFrame`, App.swift Zeile 304):
+
+1. Das Spiel legt seine Swapchains an. Die Laufzeit meldet je Swapchain die Nummern der IOSurfaces (`CREATE_SWAPCHAIN`); `RuntimeLink.handleCreateSwapchain` holt sie mit `IOSurfaceLookup` und hält sie fest. DXMT legt sie dafür als globale IOSurface an (`IOSurfaceIsGlobal`).
+2. Nach `xrEndFrame`, sobald die GPU fertig ist, schickt die Laufzeit `FRAME_READY`: je Auge Swapchain, Bildnummer und Ausschnitt, dazu den Zeitstempel der Kopfhaltung, für die das Bild gezeichnet wurde. `handleFrameReady` ruft `onFrame(frame, consumption)`.
+3. `onFrame` prüft, ob eine Brille verbunden ist und der Kodierer Platz hat, und ruft `runtimeComposer.composeAsync(left:right:leftRect:rightRect:)`.
+4. Ist Metal fertig, folgt `consumption.complete()` (die Laufzeit bekommt `FRAME_CONSUMED` und gibt das nächste Bild frei) und dann `encoder.encode(pixelBuffer, pts:)`. Der Zeitstempel der Kopfhaltung reist als `pts` mit.
+5. Der Rückruf des Kodierers (App.swift Zeile 209) gibt das kodierte Bild an `alvrVideo.send(annexB:isIDR:timestampNanoseconds:)`. Der ALVR-Client zeigt es mit der Kopfhaltung dieses Zeitstempels, und die Quest gleicht die Kopfdrehung seither aus.
+
+**Die Gegenrichtung** (`connectHeadset`, App.swift ab Zeile 589): `videoSender.onHeadPose`, `onControllerMotion` und `onControllerMask` kommen aus dem Videokanal; `handshake.onButtons`, `onViewsConfig` und `onActiveInteractionProfile` aus dem Steuerkanal der Brille. Alle sechs reichen heute nur an `runtimeLink.publish…` weiter.
+
+### Wo die Leinwand als zweite Bildquelle einhängt
+
+Die vorhandene Bildschirm-Quelle taugt dafür nicht: Sie braucht die Freigabe „Bildschirmaufnahme“, nimmt den ganzen Bildschirm, und ihr Bild klebt am Kopf, weil es mit der jeweils neuesten Kopfhaltung gesendet wird, ohne für sie gezeichnet zu sein.
+
+Die Leinwand gehört an dieselbe Stelle wie das Spiel, vor `runtimeComposer.composeAsync`. Sie liefert, was die Laufzeit liefert: zwei Augenbilder als IOSurface und den Zeitstempel einer Kopfhaltung. Stauchen, NV12, Kodierer und Versand bleiben, wie sie sind, und der Client braucht keine Änderung.
+
+- **Neuer Teil im Sender** (Arbeitsname `CanvasSource`): hält Nightforges Fensterbild als Metal-Textur und zeichnet es als Rechteck in einem dunklen Raum, einmal je Auge, in zwei eigene IOSurfaces der Größe `options.perEyeResolution`.
+  - Kopfhaltung mit Zeitstempel: aus `videoSender.onHeadPose` (Zeile 670), dort zusätzlich abzweigen.
+  - Augenabstand und Sichtfeld je Auge: `AlvrViewsConfig` aus `handshake.onViewsConfig` (Zeile 589).
+  - Takt: ein eigener Zeitgeber in der Bildrate der Brille. Die Leinwand steht nur ruhig im Raum, wenn jedes Bild für eine frische Kopfhaltung gezeichnet ist.
+  - Übergabe: derselbe Ablauf wie in `link.onFrame`, Schritte 3 bis 5. Am einfachsten wird der Rumpf von `link.onFrame` eine Funktion, die beide Quellen rufen.
+- **Nightforges Fensterbild:** Nightforge zeichnet sein Fenster in eine globale IOSurface und nennt dem Sender Nummer und Größe. Der Sender holt sie mit `IOSurfaceLookup` und macht daraus eine Textur, wie `RuntimeStereoComposer.source(for:)` es für die Spielbilder tut (Zeile 365). Diesen Weg nutzt DXMT schon, auf diesem macOS geprüft. Apple führt `IOSurfaceIsGlobal` als veraltet; die Alternative ist ein Mach-Port (`IOSurfaceCreateMachPort`). Ob Nightforge sein Fenster ohne die Freigabe „Bildschirmaufnahme“ in eine IOSurface bekommt, ist ungeprüft.
+- **Strombudget:** Nightforge erneuert die IOSurface nur bei einer Änderung oder mit etwa 30 Hz. Der Sender zeichnet trotzdem im Takt der Brille. Der Kompositor braucht je Bild unter 1 ms; wie viel der Kodierer für ein fast stehendes Bild braucht, ist nicht gemessen.
+- **Kanal zwischen Nightforge und Sender:** Startet Nightforge den Sender als Kindprozess, genügen dessen Standardeingabe und Standardausgabe (Zeilen für Fläche, Knopf, Sitzung). `ParentProcessWatch.swift` enthält die Überwachung, die den Sender beendet, wenn sein Elternprozess verschwindet; im Sender ist sie nicht verdrahtet.
+
+### Umschalten zwischen Leinwand und Spiel
+
+Vom Spiel erfährt der Sender nur über den Steuerkanal:
+
+| Ereignis | Auslöser im Spiel | Stelle im Sender |
+|---|---|---|
+| Sitzung beginnt | `xrCreateSession` ruft `controlSessionCreated` (`graphics.cpp`, `control.cpp`): Die Laufzeit liest die Steuerdatei, verbindet sich und schickt `HELLO` mit dem Token | `RuntimeLink.completeHello`, dann `link.onHello` (App.swift Zeile 293) |
+| erstes Bild | `xrEndFrame` mit einer Ebene, GPU fertig | `link.onFrame` (Zeile 304) |
+| Sitzung endet | `xrDestroySession` ruft `controlSessionDestroyed` und schickt `TEARDOWN`. Ebenso, wenn die Verbindung abreißt (Spiel beendet oder abgestürzt) oder ein neues `HELLO` die alte Sitzung ersetzt | `RuntimeLink.dropConnection`, dann `link.onTeardown` (Zeile 298) |
+
+- Zum Spiel umschalten beim ersten Bild, nicht bei `HELLO`. Dazwischen lädt das Spiel, und manche Spiele öffnen eine Sitzung und reichen lange kein Bild ein (Hold the door! ohne Kopfhaltung). So lange bleibt die Leinwand stehen, etwa mit „Spiel startet“.
+- Zurück zur Leinwand bei `onTeardown`. `xrBeginSession`, `xrEndSession` und der Zustand der Sitzung werden nicht gemeldet. Für Ladepausen mitten im Spiel braucht es deshalb eine eigene Regel, etwa die Leinwand nach einer Sekunde ohne Bild.
+- Beide Quellen teilen sich Kompositor und Kodierer; ein Schalter mit zwei Zuständen entscheidet, wer einreicht. Beim Wechsel `encoder.forceKeyframe()`, wie heute bei `onHello`.
+- Der Sender muss vor dem Spiel laufen und über mehrere Spiele hinweg; heute startet `vr-test.sh` ihn je Lauf. Im Betrieb mit Brille schreibt er die Steuerdatei erst nach dem Aushandeln; dass es sie gibt, ist das Zeichen, dass ein Spiel starten darf. Die Größe je Auge gilt dann für alle Spiele, solange der Sender läuft.
+- Höhe und Blickrichtung richtet die Laufzeit für das Spiel selbst ein (`space.cpp`, unser Patch zum Neuausrichten). Die Leinwand im Sender sieht die rohe Kopfhaltung der Brille und braucht eine eigene Regel, wo sie steht, etwa vor dem Kopf im Augenblick des Verbindens.
+
+### Controller der Quest und der Weg zu PadFocus
+
+| Was | kommt an in | Inhalt |
+|---|---|---|
+| Knöpfe, Sticks, Abzüge | `handshake.onButtons` (App.swift Zeile 597; Steuerkanal, `AlvrControl.swift`) | Liste von `AlvrButtonEntry`: ALVRs Pfadnummer (64 Bit) und ein Wert, entweder an/aus oder eine Zahl (Abzug 0 bis 1, Stick −1 bis 1) |
+| Haltung der Hände | `videoSender.onControllerMotion` (Zeile 675; Videokanal) | Lage, Drehung und Geschwindigkeit je Hand, für einen Zeigestrahl |
+| welche Hand verfolgt wird | `videoSender.onControllerMask` | Bitmaske |
+| Vibration zur Hand | `videoSender.sendHaptics`, heute gerufen aus `runtimeLink.onHaptic` (Zeile 683) | Dauer, Frequenz, Stärke |
+
+- Welche Pfadnummer welcher Knopf ist, steht in der Laufzeit: `runtime/pe/input.cpp`, Tabelle ab Zeile 312 (`/user/hand/right/input/a/click`, `/user/hand/left/input/thumbstick/x` und so weiter, für die Touch-Controller der Quest). Der Sender kennt die Bedeutung nicht.
+- Heute geht alles an `runtimeLink.publishButtons`. Für die Leinwand entscheidet derselbe Schalter wie beim Bild: Spiel sichtbar, dann an die Laufzeit; Leinwand sichtbar, dann an Nightforge. Beim Wechsel wird die Seite zurückgesetzt, die die Eingaben verliert (`runtimeLink.resetInputs()` gibt es dafür), damit kein Knopf gedrückt hängen bleibt.
+- In Nightforge kommen Controller in `InputRouter.attach` an (`Sources/Nightforge/InputRouter.swift`, Zeile 491): je Element eines `GCExtendedGamepad` ein Handler, der `steer`, `scrollWithStick` und die Aktionen der Knöpfe ruft; von dort geht es zu `PadFocus`. Zwei Wege ohne virtuelles HID-Gerät:
+  1. Die Rümpfe dieser Handler werden benannte Aktionen, die auch der Kanal vom Sender ruft.
+  2. Nightforge legt einen Controller im eigenen Prozess an (`GCController.withExtendedGamepad()`, ein „Snapshot“, dessen Elemente sich setzen lassen) und gibt ihn wie einen echten an `attach`. Ob seine Handler beim Setzen auslösen, ist ungeprüft.
+- Belegung als Vorschlag: linker Stick für die Richtung, A bestätigt, B geht zurück, X und Y wie am Pad, der Menüknopf links öffnet das Menü. Der Systemknopf rechts gehört der Quest.
+
+### Ungeprüft
+
+- Nightforges Fenster in eine IOSurface, ohne Freigabe „Bildschirmaufnahme“.
+- Ob die Leinwand ruhig im Raum steht, wenn der Sender sie selbst zeichnet (Verzögerung zwischen Kopfhaltung und Anzeige); das zeigt nur die Brille.
+- Der Snapshot-Controller als Eingang für `InputRouter`.
+- Wie Raum und Leinwand aussehen, legt Thomas fest, bevor es Produkt wird.
+
 ## Offen
 
 - **Abbrüche über WLAN:** Ursache finden (Ping-Mitschnitt der nächsten Runde).
 - **Ruckler:** Reserve schaffen, ohne Pixel zu streichen (Abschnitt „Wo die Leistung bleibt“), dann erneut messen. Der Strom bleibt nach einem Abbruch etwa eine Minute bei 50 Bildern/s; Grund offen.
+- **Messläufe ohne Brille** (`engine/vr/vr-load-rounds.sh`): trennen die Zeit nach `xrEndFrame` in DXMTs Übersetzen und die GPU, mit und ohne einen Durchgang für beide Augen. Stehen aus.
 - **Im Headset prüfen:** ausdrückliches Urteil zur Bildschärfe; Neuausrichten mit beiden Sticks.
 - **Im Headset prüfen, neu:** `STREAMER_ARGS="--foveation light --encoder-input nv12"` (dann `alvr`), ob die Ränder sauber entzerrt sind und die Farben stimmen; `VR_SINGLE_PASS=1`, ob Licht und Nebel beide Augen erreichen.
 - Der Strom nennt keine Farbangaben (BT.709, Videobereich), mit BGRA wie mit NV12. So war es schon vorher; ob der Client dann richtig rät, zeigt der Vergleich in der Brille.
