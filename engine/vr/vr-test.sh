@@ -202,7 +202,7 @@ request_download() {
 # carries Nightforge's Steam.
 #
 #   game <selftest|wired|wireless> <appid> <exe in the game's folder> [game arguments…]
-#   (streamer options in STREAMER_ARGS, frames for selftest in SELFTEST_FRAMES)
+#   (streamer options in STREAMER_ARGS, frames for selftest in SELFTEST_FRAMES, VR_SINGLE_PASS=1 below)
 NF_PREFIX="$HOME/Library/Application Support/Nightforge/Prefix"
 game() {
   local mode=$1 appid=$2 exe=$3; shift 3
@@ -290,6 +290,10 @@ json.dump({"config": [sys.argv[2]], "external_drivers": None, "jsonid": "vrpathr
   # at 60 instead of the headset's 72 (6.12.). The VR run reads its own file; Nightforge's stays as it is.
   print -r -- "# VR run (engine/vr/vr-test.sh): the OpenXR runtime paces frames at the headset's rate.
 d3d11.preferredMaxFrameRate = 0" > "$VR/dxmt-vr.conf"
+  # VR_SINGLE_PASS=1: Unity draws both eyes in one pass again (TrailBridge's DXMT patch turns that off,
+  # because in some games lighting and fog then reach one eye only). Half the draw calls where it works.
+  local -a single_pass=()
+  [[ -n ${VR_SINGLE_PASS:-} ]] && single_pass=(DXMT_BASALT_ARRAY_INDEX_FROM_ANY_SHADER=1) && print "single pass for both eyes"
   start_streamer "$LOGS/game-$appid-streamer-$stamp.log" $mode ${=STREAMER_ARGS:-}
   cd "$bin"
   print "starting ${exe:t} (log $LOGS/game-$appid-$stamp.log)"
@@ -299,11 +303,20 @@ d3d11.preferredMaxFrameRate = 0" > "$VR/dxmt-vr.conf"
     DXMT_SHADER_CACHE_PATH="$VR/dxmt-cache" DXMT_CONFIG_FILE="$(win_path "$VR/dxmt-vr.conf")" \
     SteamAppId=$appid SteamGameId=$appid \
     DXMT_BASALT_IOSURFACE=1 BASALT_CONTROL="$(win_path "$CONTROL")" \
-    BASALT_FRAME_TRACE="$(win_path "$LOGS/game-$appid-trace-$stamp.csv")" "${openvr[@]}" \
+    BASALT_FRAME_TRACE="$(win_path "$LOGS/game-$appid-trace-$stamp.csv")" "${openvr[@]}" "${single_pass[@]}" \
     "$WINE" "./${exe:t}" "$@" < /dev/null > "$LOGS/game-$appid-$stamp.log" 2>&1 &
   GAME_PID=$!
   # The player is in the headset, away from the Mac: display and Mac stay awake while the game runs.
   caffeinate -d -i -w $GAME_PID &
+  # Once a second: how busy the graphics unit is (IOAccelerator's own figure, readable without admin
+  # rights) and the CPU share of game and streamer. Tells a graphics unit at its limit from a game
+  # that waits somewhere else.
+  ( while kill -0 $GAME_PID 2>/dev/null; do
+      print -r -- "$(date +%H:%M:%S) gpu=$(ioreg -r -d 1 -c IOAccelerator | sed -n 's/.*"Device Utilization %"=\([0-9]*\).*/\1/p' | head -n 1)" \
+        "game_cpu=$(ps -o %cpu= -p $GAME_PID | tr -d ' ') streamer_cpu=$(ps -o %cpu= -p $STREAMER_PID 2>/dev/null | tr -d ' ')"
+      sleep 1
+    done > "$LOGS/game-$appid-load-$stamp.log" 2>&1 ) &
+  PINGS+=($!)
   if [[ $mode == wireless ]]; then
     # Four pings a second to the headset and to the router for the whole round: when the stream breaks
     # off, they tell a radio dropout (and on which side of the router) from an ALVR client that stalled.

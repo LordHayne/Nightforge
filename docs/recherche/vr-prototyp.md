@@ -144,10 +144,67 @@ Was die Zahlen zeigen:
   - Vor den Abbrüchen lief der Strom unauffällig mit 72 Bildern/s; die WLAN-Regelung des Senders hat nie eingegriffen. Ob die Funkverbindung weg war oder der ALVR-Client stand, ist vom Mac aus nicht zu sehen: Das Systemprotokoll des Mac ist ohne Administratorrechte nicht lesbar. `vr-test.sh game wireless` pingt deshalb jetzt Quest und Router viermal pro Sekunde und schreibt beides mit.
 - **Ruckler:** 1.826 von 62.192 Bildern kamen mehr als 20 ms nach dem vorigen (3 %). Sie häufen sich in der Minute nach einem Abbruch (14:51: 609, 14:56: 397; der Strom lief dort mit etwa 50 Bildern/s) und in zwei Spielminuten (15:02: 217, 15:03: 128).
   - In diesen Phasen wartet das Spiel auf die GPU, nicht auf den Kodierer: Die GPU gab ein Bild erst nach 19 bis 20 ms frei statt nach 13 bis 14, und der Sender nahm es danach in 1,5 ms ab. Die Kodierzeit blieb bei 12,2 ms.
-  - Die GPU-Zeit je Bild liegt bei dieser Auflösung an der Grenze: im Mittel 13,7 ms bei 13,9 ms Bildabstand, in leichten Szenen 9,8 ms. Für durchgehend 72 Bilder/s fehlt Reserve. Weniger Pixel je Auge (1512×1584 hat 81 %, 1344×1408 hat 64 % der Pixel) oder niedrigere Grafikeinstellungen im Spiel schaffen sie.
+  - Vom Abgeben eines Bildes bis es fertig ist vergehen im Mittel 13,7 ms bei 13,9 ms Bildabstand. Für durchgehend 72 Bilder/s fehlt Reserve. Dass die GPU selbst an der Grenze ist, folgt daraus nicht (nächster Abschnitt).
   - Warum der Strom nach einem Abbruch eine Minute lang bei etwa 50 Bildern/s bleibt, ist offen.
 - **Datenrate:** im Mittel 62 Mbit/s, in der Spitze 156. Die Obergrenze von 240 wird nicht erreicht.
 - **Neuausrichten mit beiden Sticks:** im Protokoll kein Neuausrichten. Ob Thomas es probiert hat, ist offen.
+
+### Wo die Leistung bleibt
+
+Nach der Runde vom 7.12. gemessen, ohne Brille. Thomas' Vorgabe: nicht weniger Pixel, sondern mehr aus dem M5 Pro holen.
+
+**Die Bildspur der Runde, aufgeteilt** (`engine/vr/trace-split.py`, 62.192 Bilder, ms):
+
+| Abschnitt | p10 | p50 | p90 |
+|---|---|---|---|
+| Bildabstand | 13,4 | 14,1 | 16,8 |
+| Spiel zeichnet (`xrBeginFrame` bis `xrEndFrame`) | 2,4 | 3,5 | 7,2 |
+| danach bis zum nächsten `xrWaitFrame` | 1,8 | 2,8 | 4,4 |
+| in `xrWaitFrame`: Schlaf bis zum Takt der Brille | 0,0 | 3,9 | 8,7 |
+| in `xrWaitFrame`: gebremst, weil zwei Bilder noch nicht abgenommen sind | 0,0 | 0,0 | 9,8 |
+| von `xrEndFrame` bis das Bild fertig ist | 11,9 | 13,7 | 16,1 |
+| Abnahme durch den Sender danach | 1,3 | 1,6 | 1,9 |
+
+- Das Spiel selbst braucht rund 6 von 14 ms und wartet den Rest. 44 % der Bilder werden gebremst, weil die Strecke dahinter nicht nachkommt.
+- Die Strecke nach `xrEndFrame` dauert fast immer 12 bis 14 ms, auch in leichten Szenen. In ihr stecken zwei Dinge: DXMT übersetzt die Zeichenbefehle des Bildes nach Metal (im Wine-Prozess, also unter Rosetta), und die GPU führt sie aus. Welcher Anteil wem gehört, ist nicht gemessen. „GPU an der Grenze“ war ein Schluss aus dieser Wartezeit.
+- DXMT zählt seine Übersetzungszeit je Bild schon mit (für seine Anzeige) und kann Start und Ende jedes Befehlspuffers auf der GPU lesen. Ein kleiner Patch, der beides einmal pro Sekunde ins Protokoll schreibt, trennt die Anteile.
+- Unity zeichnet bei uns jedes Auge in einem eigenen Durchgang: Der Patch `basalt-unity-multipass` meldet die dafür nötige Fähigkeit ab, weil sonst in manchen Spielen Licht und Nebel nur ein Auge erreichen. Das verdoppelt die Zeichenbefehle. `VR_SINGLE_PASS=1` vor `vr-test.sh game` schaltet auf einen Durchgang für beide Augen zurück; ob das Bild in Gunman Contracts dann stimmt, zeigt nur die Brille.
+- `vr-test.sh game` schreibt jetzt jede Sekunde die Auslastung der GPU (IOAccelerator, ohne Administratorrechte lesbar) und den CPU-Anteil von Spiel und Sender mit (`game-<appid>-load-<Zeit>.log`).
+- Der Mac bietet den Energiemodus „Hohe Leistung“; er ist aus (Batterie und Netzteil stehen auf „Automatisch“). Einstellung des Nutzers.
+- Das Spiel bringt DLSS mit und meldet „DLSS is not supported“. DXMT kann DLSS auf MetalFX abbilden, wenn sich die GPU als Nvidia ausgibt; dieser Weg ist für Nightforge bisher ausgeschlossen.
+
+**Der Kodierer allein** (`engine/vr/encbench.swift`: VideoToolbox mit den Einstellungen des Senders, bewegtes Testbild, kein Spiel läuft):
+
+| Bild | Eingabe | Kodierzeit p50 | höchste Rate |
+|---|---|---|---|
+| 3360×1760 HEVC (heute) | BGRA | 12,8 ms | 77/s |
+| 3360×1760 H.264 | BGRA | 12,0 ms | 81/s |
+| 3360×1760 HEVC | NV12 | 10,8 ms | 92/s |
+| 3360×1760 H.264 | NV12 | 9,9 ms | 99/s |
+| 3360×1760 HEVC, 10 Bit | BGRA | 14,4 ms (p95 47) | – |
+| 3360×1760 HEVC ohne Low-Latency-Regelung | BGRA | 16,0 ms | – |
+| 2× 1680×1760 HEVC nebeneinander | BGRA | 11,0 ms | 77/s |
+| 4128×2208 HEVC (Anzeige der Quest 3) | BGRA / NV12 | 18,3 / 16,2 ms | 54 / 61/s |
+| 2688×1408 HEVC | BGRA | 8,7 ms | – |
+| 2432×1152 HEVC | BGRA / NV12 | 7,2 / 5,5 ms | über 90/s |
+| 2432×1152 HEVC, 10 Bit | BGRA | 7,6 ms | – |
+| 1984×928 HEVC | BGRA | 6,2 ms | 127/s |
+
+- In der Runde brauchte der Kodierer 12,2 ms, allein 12,8 ms: Er läuft an seiner eigenen Grenze, das Spiel bremst ihn nicht. Bei der heutigen Größe sind höchstens 77 Bilder/s möglich, also weder 80 oder 90 Hz noch die Auflösung der Anzeige. Zwei Kodierer nebeneinander bringen nichts.
+- Während des Kodierens blieb die GPU-Auslastung auf Leerlaufniveau (12 bis 29 %). Der Kodierer nimmt dem Spiel keine GPU-Zeit.
+- **NV12 statt BGRA:** Der Sender setzt die Augenbilder mit Metal zusammen und gibt BGRA weiter; VideoToolbox wandelt dann selbst um. Schreibt die Zusammensetzung gleich NV12, steigt die Grenze von 77 auf 92 Bilder/s. Kein Pixel geht verloren.
+- **Foveated Encoding:** ALVRs Verfahren staucht vor dem Kodieren die Ränder und lässt die Mitte 1:1; der ALVR-Client auf der Quest entzerrt wieder. Der Client 20.14.1 kann es, TrailBridges Sender nicht („ALVR's foveated encoder transform is not implemented“). Mit ALVRs Voreinstellung werden aus 2064×2208 je Auge 2432×1152 für beide: 5,5 bis 7,2 ms statt 12,8, auch bei 90 Hz, und 10 Bit kostet dann kaum mehr. Der Kodierer trägt damit in der Bildmitte mehr Auflösung als heute, in etwa der halben Zeit; die Quest dekodiert entsprechend schneller.
+
+**Andere Projekte:**
+
+- TrailBridge VR 0.2.5 ist der neueste Stand; danach kam nur eine Änderung am README.
+- ALVR (Windows, Linux; Treiber für SteamVR): Foveated Encoding, 10 Bit, geregelte Datenrate. Kein Sender für den Mac.
+- WiVRn (Linux; eigene OpenXR-Laufzeit, eigene App auf der Brille): mehrere Kodierer für Bildteile nebeneinander, Foveation. Nur Linux.
+- Virtual Desktop hat einen Mac-Streamer, aber kein PC-VR auf dem Mac. Steam Link ebenso.
+- „OpenXR OSX“ wurde im Mai 2026 angekündigt (eigene Laufzeit, eigener Client); Stand nicht geprüft.
+- Auf dem Mac ist kein Projekt weiter. Was die anderen besser machen, betrifft den Sender, und der Client auf der Quest versteht es schon.
+
+**Reihenfolge:** erst messen (Anteile nach `xrEndFrame`, Auslastung), ein Durchgang für beide Augen im Headset vergleichen, NV12, Foveated Encoding, danach 10 Bit und mehr Hertz oder mehr Auflösung.
 
 ### OpenComposite für OpenVR-Spiele
 
@@ -168,9 +225,9 @@ Der Selbsttest ohne Brille (`game selftest`) zählt bei echten Spielen keine Bil
 ## Offen
 
 - **Abbrüche über WLAN:** Ursache finden (Ping-Mitschnitt der nächsten Runde).
-- **Ruckler:** GPU-Reserve schaffen (Auflösung oder Grafikeinstellungen), dann erneut messen. Der Strom bleibt nach einem Abbruch etwa eine Minute bei 50 Bildern/s; Grund offen.
+- **Ruckler:** Reserve schaffen, ohne Pixel zu streichen (Abschnitt „Wo die Leistung bleibt“), dann erneut messen. Der Strom bleibt nach einem Abbruch etwa eine Minute bei 50 Bildern/s; Grund offen.
 - **Im Headset prüfen:** ausdrückliches Urteil zur Bildschärfe; Neuausrichten mit beiden Sticks.
-- Wenn das Bild weiter unscharf ist: Schärfen und Supersampling der Quest (`--quest-sharpening`, `--quest-supersampling`), höhere Auflösung (die Anzeige der Quest 3 hat 2064×2208 je Auge; dafür ist HEVC beim Kodieren zu langsam, solange es nicht parallel läuft).
+- Wenn das Bild weiter unscharf ist: Schärfen und Supersampling der Quest (`--quest-sharpening`, `--quest-supersampling`), höhere Auflösung (die Anzeige der Quest 3 hat 2064×2208 je Auge; dafür ist der Kodierer ohne Foveated Encoding zu langsam).
 - OpenComposite mit Hold the door! im Headset testen.
 - Ton im Headset, Haptik.
 - Latenz senken: Voreinstellung „ultra“, Auflösung.
