@@ -729,6 +729,8 @@ final class GOGStore: ObservableObject, StoreProvider, AccountStore {
         } catch {
             return .skipped(.offline)
         }
+        updateProcess = process
+        defer { updateProcess = nil }
         var silent = 0
         while true {
             try? await Task.sleep(for: .seconds(1))
@@ -751,6 +753,13 @@ final class GOGStore: ObservableObject, StoreProvider, AccountStore {
                 return .skipped(.offline)
             }
         }
+    }
+
+    private var updateProcess: DetachedProcess?
+
+    /// The gogdl an update has running, ended at once (a quit during a background update).
+    func stopUpdateProcess() {
+        if let updateProcess { Legendary.stop(updateProcess.processIdentifier) }
     }
 
     /// What an update's log says once gogdl has ended.

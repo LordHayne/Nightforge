@@ -175,6 +175,8 @@ final class LibraryModel: ObservableObject {
     /// What Nightforge knows about installed games before starting them.
     @Published private(set) var insights: [GameID: GameInsight] = [:]
     private var analyses: [GameID: GameAnalysis] = [:]
+    /// Its files changed (an update): what they told is looked at again.
+    func filesChanged(of id: GameID) { analyses[id] = nil }
     /// The profile list at hand, for how well each game runs (Compatibility), by Steam app ID.
     @Published private(set) var profiles: [Int: GameProfile] = [:]
     /// What AppleGamingWiki says about games on a Mac (profiles/agw.json), the copy at hand.
@@ -303,6 +305,8 @@ final class LibraryModel: ObservableObject {
     let steam = SteamStore()
     let epic = EpicStore()
     let gog = GOGStore()
+    /// Epic's and GOG's updates while Nightforge is open (BackgroundUpdates).
+    let backgroundUpdates = BackgroundUpdater()
     let battleNet = BattleNetStore()
     var stores: [StoreProvider] { [steam, epic, gog, battleNet] }
 
@@ -453,6 +457,7 @@ final class LibraryModel: ObservableObject {
         Quit.closeModelSheets = { [weak self] in self?.closeAllSheets() }
         Quit.modelSheets = { [weak self] in self?.openSheets ?? [] }
         watchRunningGames()
+        watchForUpdates()
         beginWakeWatch()
         NotificationCenter.default.addObserver(forName: .NSProcessInfoPowerStateDidChange, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.lowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled }
@@ -5136,6 +5141,9 @@ final class LibraryModel: ObservableObject {
                 await restart.value
                 if Task.isCancelled { return }
             }
+            // An update in the background steps aside first: the stores' tools load one thing at a time.
+            await backgroundUpdates.stepAside()
+            if Task.isCancelled { return }
             // Epic: a waiting update comes first, like Steam's "Update & Play".
             if steps.epicUpdate {
                 guard await updateEpic(game) else { return }
@@ -6761,6 +6769,7 @@ final class LibraryModel: ObservableObject {
     private func uninstall(_ game: Game) async {
         uninstallingID = game.id
         defer { uninstallingID = nil }
+        await backgroundUpdates.stepAside()  // nothing writes into what goes
         do {
             try await store(for: game).uninstall(game)
             // Its copy from the store picked is gone: the card goes back to the store it's still installed in.

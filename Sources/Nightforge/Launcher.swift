@@ -36,6 +36,12 @@ enum Prefs {
         static let reduceMotion = "reduceMotion"
         static let largerText = "largerText"
         static let saveBattery = "saveBattery"
+        static let backgroundUpdates = "backgroundUpdates"
+    }
+
+    /// Epic's and GOG's games updated while Nightforge is open (BackgroundUpdates). Off until the player turns it on.
+    static var backgroundUpdates: Bool {
+        UserDefaults.standard.bool(forKey: Keys.backgroundUpdates)
     }
 
     /// On battery, games are capped at 30 FPS to last longer. Off by default: the player chooses it.

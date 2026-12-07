@@ -335,7 +335,10 @@ private struct HomeLevel: View {
                 ZStack(alignment: .leading) {
                     HomeStage()
                         .padding(.leading, geo.size.width * 0.36)
-                    LowSpaceNote()
+                    VStack(alignment: .leading, spacing: 8) {
+                        LowSpaceNote()
+                        UpdatesNote(updater: model.backgroundUpdates)
+                    }
                         .padding(.horizontal, Theme.gutter)
                         .padding(.top, 8)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
