@@ -1,9 +1,23 @@
 import Foundation
 
-/// The shaders translated for this Mac: Steam's caches in each Windows library (DXVK state, Vulkan
-/// pipelines), DXMT's and KosmicKrisp's own, and the Metal caches macOS keeps for games under Wine
-/// (D3DMetal, MoltenVK, KosmicKrisp). All of it rebuilds itself – the next start of each game just
+/// The shaders translated for this Mac: Steam's caches in each Windows library (Vulkan pipelines),
+/// DXMT's, DXVK's state caches and KosmicKrisp's own, and the Metal caches macOS keeps for games under
+/// Wine (D3DMetal, MoltenVK, KosmicKrisp). All of it rebuilds itself – the next start of each game just
 /// takes longer.
+///
+/// Where each engine keeps them, and what may take them (30.11.2026):
+/// - D3DMetal: `<DARWIN_USER_CACHE_DIR>/d3dm/<exe>/shaders.cache`, Metal's own cache inside; one folder per
+///   D3DMetal version (D3DMetalCaches). D3DMetal clears it itself when its version.bin differs, and that
+///   holds the macOS version too ("air64-apple-macosx27.2.1"): after a macOS update every game builds again.
+/// - DXMT: its translations in `Engine.shaderCache` (`DXMT_SHADER_CACHE_PATH`, one file per Metal version),
+///   Metal's compiled code in `<DARWIN_USER_CACHE_DIR>/dxmt/<exe>/com.apple.metal`. `limitTranslations`
+///   clears the file above 4 GB.
+/// - DXVK-macOS 1.10.3: its state cache in `Engine.dxvkStateCache` (`DXVK_STATE_CACHE_PATH`); DXVK 3.x keeps
+///   none. MoltenVK keeps nothing on disk; Metal caches what it compiles under the loader's bundle ID
+///   (`bundleIDs`) – Game Mode on or off is another folder.
+/// - KosmicKrisp: `Engine.mesaShaderCache`, once Mesa keeps one (scripts/kosmickrisp/proposed/0003).
+/// - WineD3D: nothing of its own; Apple's OpenGL caches under the loader's bundle ID, as MoltenVK.
+/// The `<DARWIN_USER_CACHE_DIR>` (/var/folders/…/C) outlasts a restart: d3dm of 21.11. was there after the one on 22.11.2026.
 enum ShaderCaches {
     /// Processes whose Metal caches are the games': the Game Mode bundle and Wine's loaders.
     static let bundleIDs = ["io.github.lordhayne.nightforge.game", "org.winehq.wine", "com.codeweavers.CrossOver.wineloader"]
@@ -55,7 +69,7 @@ enum ShaderCaches {
         let bytes = files.reduce(Int64(0)) { $0 + ((try? fm.attributesOfItem(atPath: $1.path))?[.size] as? Int64 ?? 0) }
         guard bytes > limit else { return 0 }
         for file in files { try? fm.removeItem(at: file) }
-        forgetPreparedGames(defaults)
+        LaunchPhase.forgetStarts(layer: .dxmt, defaults: defaults)  // the other layers' caches stay
         return bytes
     }
 
@@ -69,8 +83,9 @@ enum ShaderCaches {
     static func folders(steamapps: [URL],
                         dxmt: URL = Engine.shaderCache,
                         mesa: URL = Engine.mesaShaderCache,
+                        dxvk: URL = Engine.dxvkStateCache,
                         userCache: URL? = darwinUserCache) -> [URL] {
-        var folders = steamapps.map { $0.appendingPathComponent("shadercache", isDirectory: true) } + [dxmt, mesa]
+        var folders = steamapps.map { $0.appendingPathComponent("shadercache", isDirectory: true) } + [dxmt, mesa, dxvk]
         if let userCache {
             for id in bundleIDs {
                 folders += metalFolders.map { userCache.appendingPathComponent("\(id)/\($0)", isDirectory: true) }
@@ -78,6 +93,8 @@ enum ShaderCaches {
             // DXMT points Metal's cache to a folder per program, dxmt/<exe>/com.apple.metal
             // (Overwatch's held 25 MB on 7.11.); without it "Clear shaders" left those behind.
             folders.append(userCache.appendingPathComponent("dxmt", isDirectory: true))
+            // D3DMetal's own, one folder per version (D3DMetalCaches); emptied, the next start makes its folder again.
+            folders.append(userCache.appendingPathComponent(D3DMetalCaches.storeName, isDirectory: true))
         }
         return folders.filter { FileManager.default.fileExists(atPath: $0.path) }
     }
@@ -113,5 +130,83 @@ enum ShaderCaches {
         guard let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .totalFileAllocatedSizeKey]),
               values.isRegularFile == true else { return 0 }
         return Int64(values.totalFileAllocatedSize ?? 0)
+    }
+}
+
+/// D3DMetal's shader cache, kept per D3DMetal version (Wukong, 29.11.2026). D3DMetal 3.0 and 4.0b3 both keep
+/// it in `<DARWIN_USER_CACHE_DIR>/d3dm/<exe>/shaders.cache` and check a version.bin there: a start with the
+/// other version finds it doesn't match and clears the whole cache ("Cache version file contents mismatch",
+/// "Clearing shader cache"), so each change of version cost Wukong's 245 MB. The path is fixed – only the
+/// program's name could change it (D3DM_EXE_OVERRIDE), and D3DMetal picks its fixes per game by that name –
+/// so `d3dm` becomes a link to a folder of the version in the engine, `nightforge-d3dm/<version>`.
+enum D3DMetalCaches {
+    static let linkName = "d3dm"
+    static let storeName = "nightforge-d3dm"
+
+    /// The Mac's cache folder, only in the app: a test that installs a D3DMetal or starts a game leaves the real one alone.
+    static var appUserCache: URL? { CompleteRemoval.isTheApp ? ShaderCaches.darwinUserCache : nil }
+
+    /// The folder name for a version as `D3DMetalSupply.version(ofFramework:)` reads it ("3.0", "4.0b3").
+    static func folderName(_ version: String) -> String? {
+        let name = version.trimmingCharacters(in: .whitespaces)
+            .replacingOccurrences(of: #"[^A-Za-z0-9._-]"#, with: "_", options: .regularExpression)
+        return name.isEmpty || name.allSatisfy({ $0 == "." }) ? nil : name
+    }
+
+    /// What D3DMetal lays out in a new cache before there is a shader in it (EpicWebHelper's, 5.12.2026).
+    static let emptyCacheFile = 65_536
+
+    /// Whether D3DMetal `version` already keeps shaders for one of a game's `programs`:
+    /// `nightforge-d3dm/<version>/<exe>/shaders.cache/<GPU>/stage_cache.bin`, beyond its empty size.
+    static func holds(version: String?, programs: [String], userCache: URL? = appUserCache) -> Bool {
+        guard let userCache, let name = version.flatMap(folderName) else { return false }
+        let fm = FileManager.default
+        let store = userCache.appendingPathComponent(storeName, isDirectory: true).appendingPathComponent(name, isDirectory: true)
+        return programs.contains { program in
+            let cache = store.appendingPathComponent(program, isDirectory: true).appendingPathComponent("shaders.cache", isDirectory: true)
+            return ((try? fm.contentsOfDirectory(atPath: cache.path)) ?? []).contains { gpu in
+                let stages = cache.appendingPathComponent(gpu).appendingPathComponent("stage_cache.bin").path
+                return ((try? fm.attributesOfItem(atPath: stages))?[.size] as? Int ?? 0) > emptyCacheFile
+            }
+        }
+    }
+
+    /// Whether `d3dm` is the link this makes (into `nightforge-d3dm`).
+    static func isOwnLink(userCache: URL) -> Bool {
+        let link = userCache.appendingPathComponent(linkName).path
+        guard let target = try? FileManager.default.destinationOfSymbolicLink(atPath: link) else { return false }
+        return target.hasPrefix(storeName + "/")
+    }
+
+    /// Points `d3dm` at the cache of `version`, the D3DMetal the engine has. What D3DMetal kept in a plain
+    /// `d3dm` folder so far goes to `previous` (the version that wrote it; `version` when it's not known).
+    /// A link of someone else's stays as it is. Nothing happens for no version. Cheap when the link is right:
+    /// one readlink, and the folder made again when "Clear shaders" took it. True when `d3dm` is ours and points there.
+    @discardableResult
+    static func select(version: String?, previous: String? = nil, userCache: URL? = appUserCache) -> Bool {
+        guard let userCache, let name = version.flatMap(folderName) else { return false }
+        let fm = FileManager.default
+        let link = userCache.appendingPathComponent(linkName, isDirectory: false)
+        let store = userCache.appendingPathComponent(storeName, isDirectory: true)
+        let wanted = storeName + "/" + name
+        try? fm.createDirectory(at: store.appendingPathComponent(name, isDirectory: true), withIntermediateDirectories: true)
+        if let current = try? fm.destinationOfSymbolicLink(atPath: link.path) {
+            if current == wanted { return true }
+            guard current.hasPrefix(storeName + "/") else { return false }
+        } else if fm.fileExists(atPath: link.path) {
+            // The caches of before: to the version that wrote them, over an older copy of that version's.
+            let owner = store.appendingPathComponent(previous.flatMap(folderName) ?? name, isDirectory: true)
+            try? fm.removeItem(at: owner)
+            guard (try? fm.moveItem(at: link, to: owner)) != nil else { return false }
+            try? fm.createDirectory(at: store.appendingPathComponent(name, isDirectory: true), withIntermediateDirectories: true)
+        }
+        // A new link beside it, renamed over the old one: there's always a d3dm for a process that looks.
+        let staged = userCache.appendingPathComponent(".\(linkName)-\(UUID().uuidString)")
+        guard (try? fm.createSymbolicLink(atPath: staged.path, withDestinationPath: wanted)) != nil else { return false }
+        guard rename(staged.path, link.path) == 0 else {
+            try? fm.removeItem(at: staged)
+            return false
+        }
+        return true
     }
 }

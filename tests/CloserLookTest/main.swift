@@ -206,8 +206,8 @@ struct CloserLookTest {
 
         check(CloserLook.usualWineDebug == GameLog.wineDebug + ",+pid,+loaddll,+msgbox" && Engine.gameEnvironment["WINEDEBUG"] == CloserLook.usualWineDebug,
               "what Steam and every game start with")
-        // 12 since the network order (wrapper/network-order.c): bump it here too, so a forgotten bump shows.
-        check(Engine.steamConfigVersion == 12, "a Steam started before gets its one restart for them")
+        // 13 since DXVK's state cache has its place (Engine.dxvkStateCache): bump it here too, so a forgotten bump shows.
+        check(Engine.steamConfigVersion == 13, "a Steam started before gets its one restart for them")
         // With +pid every line of Wine's begins with the process: what reads the log for a start's failure
         // looks inside the line, not at its beginning.
         let pidLines = """

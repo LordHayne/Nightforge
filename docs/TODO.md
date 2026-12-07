@@ -838,7 +838,7 @@ daraus kommen in 0.3.4.
 - **Offen nach dem Release:**
   - [x] Landingpage und README: #46 und #47 gemergt und live angesehen; #48 „Geprüft auf dem Mac“ als eigene Seite mit Tab, ohne die „ehrlich“-Überschriften (main da92cae). Der Textdurchgang ist als #49 online (main 3bbadd0), live bei 1440, 900 und 390 px angesehen.
   - [ ] Der Nutzer prüft nach dem Update auf dem neuen MacBook Pro (Liste oben); Fehler → 0.3.4.
-  - [ ] `scripts/fetch-geforce-now.py` bekommt auf GitHub seit dem 20.11. HTTP 403, „Update game profiles“ ist rot,
+  - [x] `scripts/fetch-geforce-now.py` bekommt auf GitHub seit dem 20.11. HTTP 403, „Update game profiles“ ist rot,
     nächtlich und auf `main`. Ursache ansehen; kein Umgehen über einen fremden User-Agent.
     **22.11.:** Ursache: NVIDIA hat das Feld `apps` des GraphQL-Katalogs für anonyme Abfragen gesperrt (403
     „FORBIDDEN“). In staging-035 seit 2ee81de (556c52d): Der Katalog ist optional, ein Fehlschlag macht den Lauf nicht
@@ -847,6 +847,8 @@ daraus kommen in 0.3.4.
     Bedingungen verbieten automatische Abrufe auf ihren Seiten. **Entscheidung des Nutzers (16:27, über Heinzel):** „Wenn
     wir wenig Nutzen haben, dann brauchen wir es nicht.“ Also kein Merge, keine Anfrage bei NVIDIA, kein allgemeiner
     GeForce-Now-Hinweis in der Oberfläche.
+    **Erledigt, nachgesehen am 5.12.:** durch den Punkt darunter (5292e96a, auf `main`); Skript und Abruf gibt es nicht
+    mehr, „Update game profiles“ lief am 3., 4. und 5.12. auf `main` grün.
   - [x] **Den nächtlichen GraphQL-Abruf sauber abschalten** (Entscheidung des Nutzers, 22.11.): Kein automatischer Abruf
     bei NVIDIA mehr. Die GeForce-Now-IDs vom 15.11. bleiben in den Profilen.
     **Gebaut auf `claude/gfn-abruf-aus-035`:** Die IDs vom 15.11. liegen in einer festen Datei
@@ -882,7 +884,12 @@ und überholt (kennt Schritt E, den Vorhang nach der Regel und das Laufwerk nich
   `claude/sad-nightingale-196da3`, Tests grün, nicht live gesehen (Live-Anleitung Teil B, B9–B11).
 - [x] Shader-Hinweis nur beim ersten Mal: Kette auf `bb80f7f` grün (121 Reihen, 281 pytest), noch nicht eingespielt.
 - [ ] Erlebnis-Audit E9, E10 (Board), E11: Entscheidungen des Nutzers.
-- [ ] Ehrliche Zeile für D3DMetal („none possible on D3DMetal“) in `LibraryModel.swift`/`GameLog`/Kommentar `Engine.swift`.
+- [x] Ehrliche Zeile für D3DMetal („none possible on D3DMetal“) in `LibraryModel.swift`/`GameLog`/Kommentar `Engine.swift`.
+  **5.12.:** Seit 0.3.5 hält Nightforge das Limit auf D3DMetal selbst (`D3DMetalPace`), der Kommentar in `Engine.swift`
+  sagt das schon. Ohne Limit bleibt dort nur ein Spiel mit Cheat-Schutz: Dessen Startzeile heißt jetzt „Frame limit
+  of …: none …, none possible on D3DMetal with cheat protection (asked 60 FPS)“ statt „60 FPS“. Offen: Der
+  Spieletest und die Läuft-Liste behandeln D3DMetal noch ganz als „hält kein Limit“ (`GameTestMeasure.steady` und
+  „keins möglich“, `scripts/laeuft-liste.py` prüfen).
 
 **2. Live-Runde auf dem Endstand:**
 - Schon live gesehen: Fehlstart → Abhilfe → Bild (ABZU), Fenster des Spiels als Fehlstart, genauerer Blick, Zertifikat-Frage
@@ -980,6 +987,12 @@ gezielt geprüft; die Laufwerk-Übernahme ist nur für GOG live gesehen; vieles 
   Vorschlag: je Spiel alle gesehenen Kombinationen merken; der Hinweis kommt dann nur beim wirklich ersten Start einer
   Kombination. **Entschieden vom Nutzer (15.11.): „Ja, beheben“** – bei der Diagnose-Session. Die Testskripte stellten `shaders.*` nicht mit zurück: für ABZU (dxmt) und Alan Wake (wined3d) von
   Hand nachgeholt, 16:49.
+  **5.12. nachgezogen, Signatur nach dem Cache-Ort:** DXMT, DXVK und D3DMetal halten ihre Caches außerhalb der
+  Wine-Engine, die Signatur begann aber mit deren Pfad: Jedes Engine-Update brachte den Hinweis bei jedem Spiel. Jetzt
+  zählen Grafikweg und dessen Bausteine (D3DMetal: die Fassung in der Engine, wie der Cache-Ordner), nur WineD3D zählt
+  die Engine; alte Einträge gelten weiter. Liegt für D3DMetal-Fassung und Spielprogramm schon ein Cache
+  (`D3DMetalCaches.holds`), kommt kein Hinweis, auch ohne Eintrag. DXMTs 4-GB-Grenze vergisst nur noch DXMT-Starts,
+  nicht mehr alle. Live offen: docs/LIVETEST-SHADER-CACHE.md.
 
 **Vorhang nach der Regel, eingespielt und erster Live-Fall (15.11., Testbuild `9bda7de`, 16:36; ABZU 16:40 mit
 `gameTest.testFinding`):** „Curtain: "Noch ein Versuch …" – the game closed right away, Nightforge looks into it“,

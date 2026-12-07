@@ -172,10 +172,51 @@ enum LaunchPhase: Equatable {
 
     private static func shaderKey(_ game: GameID) -> String { "shaders.\(game.key)" }
 
-    /// What the shaders depend on: the engine, the layer and the graphics builds in the component list.
-    static func graphicsSignature(runner: String?, layer: GraphicsLayer, components: [Component]) -> String {
-        let builds = components.filter { $0.kind == .graphics }.map { "\($0.id)@\($0.version)" }.sorted()
-        return ([runner ?? "", layer.rawValue] + builds).joined(separator: "|")
+    /// The builds whose shaders a layer keeps: the controller support and the engine fixes (ntdll, audio) are
+    /// "graphics" in the component list but build none, and DXMT's caches don't care for a DXVK update.
+    static func shaderComponents(_ layer: GraphicsLayer) -> Set<String>? {
+        switch layer {
+        case .dxmt: return [Engine.graphicsID, Engine.upstreamGraphicsID]
+        case .dxvk: return [Engine.dxvkID, Engine.dxvkUpstreamID, Engine.moltenVKID, Engine.kosmicKrispID]
+        case .d3dmetal: return [Engine.d3dMetalID]
+        case .wined3d: return []
+        case .automatic: return nil
+        }
+    }
+
+    /// What a start's shader cache hangs on, as its folder does (ShaderCaches): the layer and the builds of it in the
+    /// component list, for D3DMetal the version in the engine (`Engine.deployedD3DMetalVersion`) – its caches are kept
+    /// per version (D3DMetalCaches), and one put in by hand isn't in the list. DXMT, DXVK and D3DMetal keep theirs
+    /// outside the engine, so the Wine build isn't part of it: up to 5.12.2026 every engine update said "Preparing
+    /// shaders …" at each game's next start, over caches that were still there. WineD3D has no cache of its own,
+    /// there the Wine build counts.
+    static func graphicsSignature(runner: String?, layer: GraphicsLayer, components: [Component], d3dMetal: String? = nil) -> String {
+        var builds = components.filter { $0.kind == .graphics }.map { "\($0.id)@\($0.version)" }
+        if let d3dMetal { builds.append("in-engine@\(d3dMetal)") }
+        return signature(runner: runner ?? "", layer: layer, builds: builds)
+    }
+
+    private static func signature(runner: String, layer: GraphicsLayer, builds: [String]) -> String {
+        let ids = shaderComponents(layer)
+        let noShaders: Set<String> = [Engine.gamepadID, Engine.engineFixID]
+        var kept = builds.filter { build in
+            let id = String(build.prefix { $0 != "@" })
+            return id != "in-engine" && (ids?.contains(id) ?? !noShaders.contains(id))
+        }.sorted()
+        // The version in the engine, where known, over the one in the list: it names the cache's folder.
+        if layer == .d3dmetal, let inEngine = builds.first(where: { $0.hasPrefix("in-engine@") }) {
+            kept = ["\(Engine.d3dMetalID)@" + inEngine.dropFirst("in-engine@".count)]
+        }
+        let ownCache = [GraphicsLayer.dxmt, .dxvk, .d3dmetal].contains(layer)
+        return ((ownCache ? [] : [runner]) + [layer.rawValue] + kept).joined(separator: "|")
+    }
+
+    /// A remembered signature in today's form. Up to 5.12.2026 it began with the Wine build (and up to 30.11.2026
+    /// held every graphics build): those starts count for the caches they filled.
+    static func currentForm(_ stored: String) -> String {
+        let parts = stored.components(separatedBy: "|")
+        guard parts.count >= 2, let layer = GraphicsLayer(rawValue: parts[1]) else { return stored }
+        return signature(runner: parts[0], layer: layer, builds: Array(parts.dropFirst(2)))
     }
 
     /// How many signatures a game keeps: the ways it changes between and back, and the engine and graphics updates.
@@ -184,15 +225,31 @@ enum LaunchPhase: Equatable {
     /// Every signature the game has started with, the newest last. An entry from before 15.11.2026 holds only the
     /// last one, as a string: it's taken over, so the update brings no "Preparing shaders …" at each game's next start.
     static func seenSignatures(_ game: GameID, defaults: UserDefaults = .standard) -> [String] {
-        let value = defaults.object(forKey: shaderKey(game))
-        if let list = value as? [String] { return list }
-        return (value as? String).map { [$0] } ?? []
+        // Several engines' starts are one cache today: each once, where it was seen last.
+        stored(shaderKey(game), defaults).map(currentForm).reversed().reduce(into: [String]()) { list, entry in
+            if !list.contains(entry) { list.insert(entry, at: 0) }
+        }
+    }
+
+    private static func stored(_ key: String, _ defaults: UserDefaults) -> [String] {
+        let value = defaults.object(forKey: key)
+        return (value as? [String]) ?? (value as? String).map { [$0] } ?? []
     }
 
     /// Shaders are built at a start with a signature the game never had. Kept was only the last one: MGS V, changing
     /// between D3DMetal and DXMT on 15.11.2026, said "Preparing shaders …" at almost every start.
-    static func isFirstStart(_ game: GameID, signature: String, defaults: UserDefaults = .standard) -> Bool {
-        !seenSignatures(game, defaults: defaults).contains(signature)
+    /// `cacheThere`: the cache itself is on disk (`D3DMetalCaches.holds`), whatever is remembered.
+    static func isFirstStart(_ game: GameID, signature: String, cacheThere: Bool = false, defaults: UserDefaults = .standard) -> Bool {
+        !cacheThere && !seenSignatures(game, defaults: defaults).contains(signature)
+    }
+
+    /// Forgets the starts on `layer`, whose cache went: each game's next one there builds again.
+    static func forgetStarts(layer: GraphicsLayer, defaults: UserDefaults = .standard) {
+        for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("shaders.") {
+            let kept = stored(key, defaults).map(currentForm)
+                .filter { !$0.components(separatedBy: "|").contains(layer.rawValue) }
+            if kept.isEmpty { defaults.removeObject(forKey: key) } else { defaults.set(kept, forKey: key) }
+        }
     }
 
     static func recordStart(_ game: GameID, signature: String, defaults: UserDefaults = .standard) {

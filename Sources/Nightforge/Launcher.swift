@@ -586,6 +586,7 @@ enum Launcher {
         let route = game.bottle.isBuiltIn ? SteamProgram.route(game, layer: layer, options: options, profile: profile) : .standard
         if game.bottle.isBuiltIn {
             ShaderCaches.limitTranslationsBeforeStart()
+            D3DMetalCaches.select(version: Engine.deployedD3DMetalVersion(wine: runner))
             Engine.writeGameConfigs(installDir: game.installDir,
                                     frameLimit: frameLimit,
                                     upscaling: options.effectiveUpscaling(profile: profile),
@@ -671,6 +672,7 @@ enum Launcher {
         }
         let runner = URL(fileURLWithPath: runnerPath)
         ShaderCaches.limitTranslationsBeforeStart()
+        D3DMetalCaches.select(version: Engine.deployedD3DMetalVersion(wine: runner))
         Engine.writeGameConfigs(installDir: game.installDir, frameLimit: frameLimit,
                                 upscaling: options.effectiveUpscaling(profile: profile),
                                 antiCheat: ShaderCaches.hasAntiCheat(profile: profile, block: game.antiCheatBlock, installDir: game.installDir),
