@@ -82,6 +82,8 @@ Merge, Komponentenliste signieren).
 - [ ] In einem D3DMetal- und einem DXMT-Spiel Kopfhörer oder AirPods verbinden und wieder trennen. **Sehen (hören):**
   Der Spielton wandert beide Male mit, ohne Neustart.
 - [ ] Danach Steam beenden. **Sehen:** In der Aktivitätsanzeige bleibt kein Wine-Prozess mit voller Last.
+- [ ] Nightforge beenden, während ein Spiel läuft, und wieder öffnen. **Sehen:** Zu dem Spiel steht kein „startet
+  nicht?“: Ohne wineserver endet ein Prozess jetzt mit Fehlercode 1, und das darf nicht als misslungener Start zählen.
 
 ### Die fertigen 0.4-Zweige
 
