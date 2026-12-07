@@ -168,6 +168,7 @@ struct ExperienceAuditTest {
         check(word(game(.installed), busy: true) == nil, "starting or being uninstalled: no word")
         check(word(game(.notInstalled) { $0.missingDrive = "Games" }) == nil, "on an unplugged drive: the press does nothing")
         check(word(game(.notInstalled) { $0.isVROnly = true }) == nil, "VR only: the press does nothing")
+        check(word(game(.installed) { $0.isVROnly = true }) == nil, "VR only, installed: no word either")
         let blocked = AntiCheatBlock(antiCheat: ["EAC"], geforceNow: nil)
         check(word(game(.installed) { $0.antiCheatBlock = blocked }) == nil, "anti-cheat with no way round: no word")
         check(word(game(.notInstalled) { $0.antiCheatBlock = blocked }) == nil, "the same, not downloaded")

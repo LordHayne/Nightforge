@@ -75,6 +75,7 @@ struct GameMenuMatrixTest {
         if list.contains(.play) { check(!state.running, "no Play on a game that runs: \(name)") }
         if list.contains(.switchToGame) { check(state.running, "no Switch to a game that doesn't run: \(name)") }
         if game.isVROnly { check(!list.contains(.download), "a VR-only game can't be downloaded here: \(name)") }
+        if game.isVROnly && !game.playsInCloud && !state.running { check(!list.contains(.play), "no Play for a headset game: \(list) – \(name)") }
         if game.antiCheatBlock != nil && !game.playsInCloud && !state.running {
             check(!list.contains(.play) && !list.contains(.download), "what anti-cheat stops has no Play or Download: \(list) – \(name)")
         }

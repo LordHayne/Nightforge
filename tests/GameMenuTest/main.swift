@@ -180,6 +180,7 @@ struct GameMenuTest {
         check(!list(game(8, "Soon", .notInstalled) { $0.antiCheatBlock = waiting; $0.missingDrive = "T7" }, notThere).contains(.tryAnyway),
               "not with its drive unplugged")
         check(!list(game(9, "VR", .notInstalled) { $0.isVROnly = true }, notThere).contains(.download), "VR only: no download")
+        check(!list(game(9, "VR", .installed) { $0.isVROnly = true }).contains(.play), "VR only, installed: no Play")
 
         check(list(installed).last?.destructive == true && list(installed).dropLast().allSatisfy { !$0.destructive }, "uninstall last, the only one set apart")
         check(list(downloading).last?.destructive == true, "cancelling a download too")

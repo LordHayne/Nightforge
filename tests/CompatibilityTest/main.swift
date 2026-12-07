@@ -56,7 +56,8 @@ struct CompatibilityTest {
         let streamable = AntiCheatBlock(antiCheat: ["BattlEye"], geforceNow: "42")
 
         // What stops a game.
-        check(level(Facts(vrOnly: true)) == .no, "VR only doesn't run")
+        check(level(Facts(vrOnly: true)) == .notYet, "a VR game waits for the headset, it isn't \"doesn't run\"")
+        check(Compatibility.rate(Facts(vrOnly: true)).note == L10n.t("VR game. Nightforge can't use a headset yet."), "…and says what is missing")
         check(level(Facts(antiCheatBlock: blocked)) == .no, "blocking anti-cheat doesn't run")
         let cloud = Compatibility.rate(Facts(antiCheatBlock: streamable))
         check(cloud.level == .no && cloud.note?.contains("GeForce Now") == true, "a streamable game points to GeForce Now")
@@ -78,7 +79,9 @@ struct CompatibilityTest {
               && !Compatibility.Level.great.stopsGame, "what stops a game, for good or not yet")
         check(Compatibility.Level.notYet.label != Compatibility.Level.no.label && Compatibility.Level.notYet.label == L10n.t("Doesn't start yet"),
               "not yet has words of its own, not \"doesn't run\"")
-        check(level(Facts(platform: .mac, vrOnly: true)) == .no, "VR only stays no, even on the Mac version")
+        check(level(Facts(platform: .mac, vrOnly: true)) == .notYet, "a VR game waits, even on the Mac version")
+        check(level(Facts(vrOnly: true, antiCheatBlock: blocked)) == .no, "what anti-cheat stops for good stays \"no\", headset or not")
+        check(level(Facts(vrOnly: true, antiCheatBlock: later)) == .notYet, "VR and not yet: not yet")
 
         // What a game needs.
         check(level(Facts(analysis: analysis([.d3d12]))) == .tweaks, "DirectX 12 only runs with tweaks")
@@ -111,7 +114,7 @@ struct CompatibilityTest {
         let issues = Compatibility.rate(Facts(platform: .mac, ownRating: choppy))
         check(issues.level == .tweaks && issues.note == L10n.t("You said: %@.", GameRating.Issue.stutters.label + ", " + GameRating.Issue.sound.label),
               "\"not well\" names its chips in their order, even for a Mac version: \(issues.note ?? "nil")")
-        check(level(Facts(antiCheatBlock: blocked, ownRating: well)) == .no && level(Facts(vrOnly: true, ownRating: well)) == .no,
+        check(level(Facts(antiCheatBlock: blocked, ownRating: well)) == .no && level(Facts(vrOnly: true, ownRating: well)) == .notYet,
               "what stops the game beats the player's word")
 
         // What counts as a fix: anything that changes how the game starts.
@@ -146,7 +149,7 @@ struct CompatibilityTest {
         var vr = Game(appID: 9_999_901, name: "VR", bottle: Engine.bottle, steamRoot: Engine.bottle.url, steamExeWindowsPath: "",
                       installDir: Engine.bottle.url, sizeOnDisk: 0)
         vr.isVROnly = true
-        check(Compatibility.of(vr, profile: nil, analysis: nil).level == .no, "a VR game in the library")
+        check(Compatibility.of(vr, profile: nil, analysis: nil).level == .notYet, "a VR game in the library")
         var macGame = vr
         macGame.isVROnly = false
         macGame.platform = .mac

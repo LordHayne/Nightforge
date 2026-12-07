@@ -3345,8 +3345,9 @@ final class LibraryModel: ObservableObject {
         // On a drive that's unplugged: plugging it in plays it; downloading would make a second copy.
         if game.install == .notInstalled && game.missingDrive != nil { return }
         switch game.install {
-        // What anti-cheat stops does nothing here (the button says why); a game that doesn't start yet has `tryAnyway`.
-        case .installed where game.antiCheatBlock != nil: break
+        // What anti-cheat stops and VR games do nothing here (the button says why); a game whose profile says
+        // "not yet" has `tryAnyway`.
+        case .installed where game.antiCheatBlock != nil || game.isVROnly: break
         case .installed: launchSelected()
         case .notInstalled where game.isVROnly || game.antiCheatBlock != nil: break
         case .notInstalled: downloadIfRoom(game)
