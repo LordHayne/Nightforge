@@ -47,3 +47,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+`dxmt-0.80-vr-load-log.patch` (ours, on DXMT, LGPL-2.1): with `DXMT_NF_LOAD_LOG=1` one log line a second with what a frame costs. Measuring only.
+
+`trailbridge-streamer-foveation-nv12.patch` (ours, changes TrailBridge VR's MIT code): ALVR-compatible foveated encoding (`--foveation`) and NV12 output of the compositor (`--encoder-input nv12`). The squeeze follows ALVR v20.14.1 (MIT): `CompressAxisAlignedPixelShader.hlsl` and `foveated_encoding_shader_constants`. Built, not yet run with a game or a headset.

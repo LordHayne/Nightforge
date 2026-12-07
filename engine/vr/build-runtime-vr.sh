@@ -18,8 +18,10 @@ if [[ ! -d $TRAILBRIDGE/.git ]]; then
 fi
 git -C "$TRAILBRIDGE" checkout -q "$TAG"
 [[ $(git -C "$TRAILBRIDGE" rev-parse HEAD) == $COMMIT ]] || { print -u2 "$TAG isn't $COMMIT any more"; exit 1; }
-# Our changes to the runtime (stage 2): recentering with both thumbsticks held, the head's height in the log.
-git -C "$TRAILBRIDGE" checkout -q -- runtime
+# Our changes: recentering with both thumbsticks held and the head's height in the log (runtime),
+# foveated encoding and NV12 from the compositor (streamer; --foveation, --encoder-input).
+git -C "$TRAILBRIDGE" checkout -q -- runtime streamer
+git -C "$TRAILBRIDGE" clean -q -f -- streamer/Sources
 for patch in "${0:A:h}"/patches/trailbridge-*.patch(N); do git -C "$TRAILBRIDGE" apply "$patch"; done
 
 # -static: Homebrew's mingw-w64 would otherwise leave basalt_openxr.dll needing libwinpthread-1.dll,

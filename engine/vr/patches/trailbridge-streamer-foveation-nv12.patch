@@ -1,0 +1,767 @@
+diff --git a/streamer/Sources/BasaltCore/AlvrControl.swift b/streamer/Sources/BasaltCore/AlvrControl.swift
+index 8719fd4..8a3e3cf 100644
+--- a/streamer/Sources/BasaltCore/AlvrControl.swift
++++ b/streamer/Sources/BasaltCore/AlvrControl.swift
+@@ -530,7 +530,8 @@ public enum AlvrControlProbe {
+         latencyPreset: StreamLatencyPreset = .balanced,
+         wired: Bool = false,
+         questSupersampling: QuestPostProcessingLevel = .off,
+-        questSharpening: QuestPostProcessingLevel = .off
++        questSharpening: QuestPostProcessingLevel = .off,
++        foveation: FoveatedEncodingConfig? = nil
+     ) async throws -> AlvrSessionHandshakeResult {
+         try await Task.detached(priority: .utility) {
+             try negotiateBlocking(host: host, port: port, timeoutSeconds: timeoutSeconds,
+@@ -540,7 +541,8 @@ public enum AlvrControlProbe {
+                                   latencyPreset: latencyPreset,
+                                   wired: wired,
+                                   questSupersampling: questSupersampling,
+-                                  questSharpening: questSharpening)
++                                  questSharpening: questSharpening,
++                                  foveation: foveation)
+         }.value
+     }
+ 
+@@ -559,7 +561,8 @@ public enum AlvrControlProbe {
+                                           latencyPreset: StreamLatencyPreset,
+                                           wired: Bool,
+                                           questSupersampling: QuestPostProcessingLevel,
+-                                          questSharpening: QuestPostProcessingLevel) throws
++                                          questSharpening: QuestPostProcessingLevel,
++                                          foveation: FoveatedEncodingConfig?) throws
+         -> AlvrSessionHandshakeResult {
+         let fd = try openSocket(host: host, port: port, timeoutSeconds: timeoutSeconds)
+         do {
+@@ -585,10 +588,17 @@ public enum AlvrControlProbe {
+             } else {
+                 settings = try AlvrNegotiatedSettings.beatSaberDefaults(for: capabilities)
+             }
++            // The compositor already squeezes the picture: a client that
++            // cannot stretch it back must not get it.
++            if foveation != nil, !capabilities.supportsFoveatedEncoding {
++                throw BasaltError("The headset's ALVR client does not support foveated encoding; "
++                                  + "start without --foveation")
++            }
+             let streamConfig = try AlvrStreamConfigEncoder.framedPacket(
+                 settings: settings, wired: wired,
+                 questSupersampling: questSupersampling,
+-                questSharpening: questSharpening)
++                questSharpening: questSharpening,
++                foveation: foveation)
+             do {
+                 try writeExactly(streamConfig, to: fd,
+                                  deadline: Date().addingTimeInterval(TimeInterval(timeoutSeconds)))
+diff --git a/streamer/Sources/BasaltCore/AlvrSession.swift b/streamer/Sources/BasaltCore/AlvrSession.swift
+index 066e31c..d251a15 100644
+--- a/streamer/Sources/BasaltCore/AlvrSession.swift
++++ b/streamer/Sources/BasaltCore/AlvrSession.swift
+@@ -64,9 +64,13 @@ public struct AlvrNegotiatedSettings: Equatable, Sendable {
+             throw BasaltError("Per-eye resolution \(requestedWidth)x\(requestedHeight) is outside "
+                               + "the supported \(dimensionRange.lowerBound)-\(dimensionRange.upperBound) range")
+         }
+-        guard requestedWidth <= capabilities.width, requestedHeight <= capabilities.height else {
++        // What the headset advertises is the size it recommends, not a
++        // limit: ALVR's own server scales it freely. Up to twice per axis
++        // (and never past dimensionRange) is accepted, for rendering above
++        // the recommendation when foveated encoding leaves the encoder room.
++        guard requestedWidth <= capabilities.width * 2, requestedHeight <= capabilities.height * 2 else {
+             throw BasaltError("Requested per-eye resolution \(requestedWidth)x\(requestedHeight) exceeds "
+-                              + "the headset maximum \(capabilities.width)x\(capabilities.height)")
++                              + "twice the headset's recommended \(capabilities.width)x\(capabilities.height)")
+         }
+         let validRates = capabilities.refreshRates.filter {
+             $0.isFinite && $0 >= Self.minimumRefreshRate && $0 <= 240
+@@ -115,7 +119,8 @@ public struct AlvrNegotiatedSettings: Equatable, Sendable {
+ public enum AlvrStreamConfigEncoder {
+     public static func payload(settings: AlvrNegotiatedSettings, wired: Bool = false,
+                                questSupersampling: QuestPostProcessingLevel = .off,
+-                               questSharpening: QuestPostProcessingLevel = .off) throws -> Data {
++                               questSharpening: QuestPostProcessingLevel = .off,
++                               foveation: FoveatedEncodingConfig? = nil) throws -> Data {
+         // ALVR v20's fuzzy merge requires the session_settings key. These
+         // values come from the selected, explicit latency preset; balanced is
+         // the validated baseline and low trims only 0.2 buffered frame.
+@@ -135,6 +140,12 @@ public enum AlvrStreamConfigEncoder {
+                 ],
+             ]
+         }
++        if let foveation {
++            // The client takes the six values from here and computes the
++            // same layout as FoveatedEncodingConfig.layout; the switch itself
++            // is "enable_foveated_encoding" below.
++            video["foveated_encoding"] = ["enabled": true, "content": foveation.alvrSessionContent]
++        }
+         let sessionObject: [String: Any] = ["session_settings": ["video": video]]
+         let session = try JSONSerialization.data(withJSONObject: sessionObject,
+                                                   options: [.sortedKeys])
+@@ -142,7 +153,7 @@ public enum AlvrStreamConfigEncoder {
+             "view_resolution": [settings.width, settings.height],
+             "refresh_rate_hint": settings.refreshRate,
+             "game_audio_sample_rate": settings.gameAudioSampleRate,
+-            "enable_foveated_encoding": settings.enableFoveatedEncoding,
++            "enable_foveated_encoding": settings.enableFoveatedEncoding || foveation != nil,
+             "use_multimodal_protocol": false,
+             "use_full_range": settings.useFullRange,
+             "encoding_gamma": settings.encodingGamma,
+@@ -160,10 +171,12 @@ public enum AlvrStreamConfigEncoder {
+     public static func framedPacket(settings: AlvrNegotiatedSettings,
+                                     wired: Bool = false,
+                                     questSupersampling: QuestPostProcessingLevel = .off,
+-                                    questSharpening: QuestPostProcessingLevel = .off) throws -> Data {
++                                    questSharpening: QuestPostProcessingLevel = .off,
++                                    foveation: FoveatedEncodingConfig? = nil) throws -> Data {
+         let payload = try payload(settings: settings, wired: wired,
+                                   questSupersampling: questSupersampling,
+-                                  questSharpening: questSharpening)
++                                  questSharpening: questSharpening,
++                                  foveation: foveation)
+         guard payload.count <= AlvrControlProbe.maximumPacketBytes else {
+             throw BasaltError("ALVR stream configuration is too large")
+         }
+diff --git a/streamer/Sources/BasaltCore/FoveatedEncoding.swift b/streamer/Sources/BasaltCore/FoveatedEncoding.swift
+new file mode 100644
+index 0000000..2ed5160
+--- /dev/null
++++ b/streamer/Sources/BasaltCore/FoveatedEncoding.swift
+@@ -0,0 +1,172 @@
++import Foundation
++import simd
++
++/// ALVR v20's foveated encoding: before encoding, the edges of each eye
++/// image are squeezed and the centre is kept at full scale; the ALVR client
++/// stretches them back after decoding. The values and their meaning are
++/// ALVR's (`FoveatedEncodingConfig` in alvr/session/src/settings.rs).
++public struct FoveatedEncodingConfig: Equatable, Sendable {
++    public let centerSizeX: Float
++    public let centerSizeY: Float
++    public let centerShiftX: Float
++    public let centerShiftY: Float
++    public let edgeRatioX: Float
++    public let edgeRatioY: Float
++
++    /// ALVR's own default.
++    public static let alvr = Self(
++        centerSizeX: 0.45, centerSizeY: 0.4, centerShiftX: 0.4, centerShiftY: 0.1,
++        edgeRatioX: 4, edgeRatioY: 5)
++    /// A larger centre and edges squeezed by two: about two thirds of the pixels.
++    public static let light = Self(
++        centerSizeX: 0.6, centerSizeY: 0.6, centerShiftX: 0.4, centerShiftY: 0.1,
++        edgeRatioX: 2, edgeRatioY: 2)
++
++    public init(centerSizeX: Float, centerSizeY: Float, centerShiftX: Float,
++                centerShiftY: Float, edgeRatioX: Float, edgeRatioY: Float) {
++        self.centerSizeX = centerSizeX
++        self.centerSizeY = centerSizeY
++        self.centerShiftX = centerShiftX
++        self.centerShiftY = centerShiftY
++        self.edgeRatioX = edgeRatioX
++        self.edgeRatioY = edgeRatioY
++    }
++
++    /// `off` (nil), `light`, `alvr`, or six numbers in ALVR's order:
++    /// centre width, centre height, shift x, shift y, edge ratio x, edge ratio y.
++    public static func parse(_ value: String) throws -> Self? {
++        switch value.lowercased() {
++        case "off": return nil
++        case "light": return .light
++        case "alvr": return .alvr
++        default:
++            let numbers = value.split(separator: ",").compactMap { Float($0) }
++            guard numbers.count == 6,
++                  (0.05...0.95).contains(numbers[0]), (0.05...0.95).contains(numbers[1]),
++                  (-1...1).contains(numbers[2]), (-1...1).contains(numbers[3]),
++                  (1...10).contains(numbers[4]), (1...10).contains(numbers[5]),
++                  numbers[4] == numbers[4].rounded(), numbers[5] == numbers[5].rounded() else {
++                throw BasaltError("--foveation expects off, light, alvr, or "
++                    + "centerW,centerH,shiftX,shiftY,edgeRatioX,edgeRatioY "
++                    + "(centre 0.05–0.95, shift -1–1, whole edge ratios 1–10)")
++            }
++            return Self(centerSizeX: numbers[0], centerSizeY: numbers[1],
++                        centerShiftX: numbers[2], centerShiftY: numbers[3],
++                        edgeRatioX: numbers[4], edgeRatioY: numbers[5])
++        }
++    }
++
++    /// The `content` of ALVR's `video.foveated_encoding` session setting.
++    public var alvrSessionContent: [String: Any] {
++        [
++            "force_enable": false,
++            "center_size_x": centerSizeX, "center_size_y": centerSizeY,
++            "center_shift_x": centerShiftX, "center_shift_y": centerShiftY,
++            "edge_ratio_x": edgeRatioX, "edge_ratio_y": edgeRatioY,
++        ]
++    }
++
++    /// Follows `foveated_encoding_shader_constants` in ALVR v20.14.1
++    /// (alvr/graphics/src/stream.rs) step by step and in 32-bit floats, as
++    /// the client computes it: both sides must arrive at the same numbers.
++    public func layout(viewWidth: Int, viewHeight: Int) -> FoveationLayout {
++        let viewResolution = SIMD2<Float>(Float(viewWidth), Float(viewHeight))
++        let centerSize = SIMD2<Float>(centerSizeX, centerSizeY)
++        let centerShift = SIMD2<Float>(centerShiftX, centerShiftY)
++        let edgeRatio = SIMD2<Float>(edgeRatioX, edgeRatioY)
++
++        let edgeSize = viewResolution - centerSize * viewResolution
++        let centerSizeAligned = SIMD2<Float>(repeating: 1)
++            - (edgeSize / (edgeRatio * 2)).rounded(.up) * (edgeRatio * 2) / viewResolution
++        let edgeSizeAligned = viewResolution - centerSizeAligned * viewResolution
++        let centerShiftAligned = (centerShift * edgeSizeAligned / (edgeRatio * 2)).rounded(.up)
++            * (edgeRatio * 2) / edgeSizeAligned
++        let foveationScale = centerSizeAligned
++            + (SIMD2<Float>(repeating: 1) - centerSizeAligned) / edgeRatio
++        let optimized = foveationScale * viewResolution
++        let optimizedAligned = (optimized / 32).rounded(.up) * 32
++        return FoveationLayout(
++            viewWidth: viewWidth, viewHeight: viewHeight,
++            encodedEyeWidth: Int(optimizedAligned.x), encodedEyeHeight: Int(optimizedAligned.y),
++            eyeSizeRatio: optimized / optimizedAligned,
++            centerSize: centerSizeAligned, centerShift: centerShiftAligned, edgeRatio: edgeRatio)
++    }
++}
++
++/// What the compositor needs to squeeze an eye image, and what the encoder
++/// needs to know about its size.
++public struct FoveationLayout: Equatable, Sendable {
++    public let viewWidth: Int
++    public let viewHeight: Int
++    /// Per-eye size of the encoded picture, a multiple of 32 as ALVR rounds it.
++    public let encodedEyeWidth: Int
++    public let encodedEyeHeight: Int
++    /// The part of the encoded eye image that carries picture; the rest is padding.
++    public let eyeSizeRatio: SIMD2<Float>
++    public let centerSize: SIMD2<Float>
++    public let centerShift: SIMD2<Float>
++    public let edgeRatio: SIMD2<Float>
++
++    /// The squeeze, as in ALVR's CompressAxisAlignedPixelShader.hlsl: a point
++    /// of the encoded eye image (0...1, the right eye mirrored) to the point
++    /// of the full eye image it shows.
++    public func sourcePoint(encoded: SIMD2<Float>) -> SIMD2<Float> {
++        let one = SIMD2<Float>(repeating: 1)
++        let eyeUV = encoded / eyeSizeRatio
++        let c0 = (one - centerSize) * 0.5
++        let c1 = (edgeRatio - one) * c0 * (centerShift + one) / edgeRatio
++        let c2 = (edgeRatio - one) * centerSize + one
++        let loBound = c0 * (centerShift + one) / c2
++        let hiBound = c0 * (centerShift - one) / c2 + one
++        let center = eyeUV * c2 / edgeRatio + c1
++        let d2 = eyeUV * c2
++        let d3 = (eyeUV - one) * c2 + one
++        let g1 = eyeUV / loBound
++        let g2 = (one - eyeUV) / (one - hiBound)
++        let leftEdge = g1 * center + (one - g1) * d2
++        let rightEdge = g2 * center + (one - g2) * d3
++        var result = center
++        for axis in 0..<2 {
++            if eyeUV[axis] < loBound[axis] { result[axis] = leftEdge[axis] }
++            if eyeUV[axis] > hiBound[axis] { result[axis] = rightEdge[axis] }
++        }
++        return result
++    }
++
++    /// The client's way back, as in ALVR v20.14.1's stream.wgsl with the
++    /// constants of `foveated_encoding_shader_constants`: a point of the full
++    /// eye image (0...1, the right eye mirrored) to the point of the encoded
++    /// eye image the client reads it from. Used to check `sourcePoint`.
++    public func encodedPoint(view: SIMD2<Float>) -> SIMD2<Float> {
++        let one = SIMD2<Float>(repeating: 1)
++        let c0 = (one - centerSize) * 0.5
++        let c1 = (edgeRatio - one) * c0 * (centerShift + one) / edgeRatio
++        let c2 = (edgeRatio - one) * centerSize + one
++        let loBound = c0 * (centerShift + one)
++        let hiBound = c0 * (centerShift - one) + one
++        let loBoundC = c0 * (centerShift + one) / c2
++        let hiBoundC = c0 * (centerShift - one) / c2 + one
++        let aLeft = c2 * (one - edgeRatio) / (edgeRatio * loBoundC)
++        let bLeft = (c1 + c2 * loBoundC) / loBoundC
++        let aRight = c2 * (edgeRatio - one) / (edgeRatio * (one - hiBoundC))
++        let bRightTop = c2 - edgeRatio * c1 - 2 * edgeRatio * c2
++            + c2 * edgeRatio * (one - hiBoundC) + edgeRatio
++        let bRight = bRightTop / (edgeRatio * (one - hiBoundC))
++        let cRight = (c2 * edgeRatio - c2) * (c1 - hiBoundC + c2 * hiBoundC)
++            / (edgeRatio * (one - hiBoundC) * (one - hiBoundC))
++
++        let center = (view - c1) * edgeRatio / c2
++        let leftEdge = (-bLeft + (bLeft * bLeft + 4 * aLeft * view).squareRoot()) / (2 * aLeft)
++        let rightEdge = (-bRight + (bRight * bRight - 4 * (cRight - aRight * view)).squareRoot())
++            / (2 * aRight)
++        var result = center
++        for axis in 0..<2 {
++            if view[axis] < loBound[axis] {
++                result[axis] = leftEdge[axis]
++            } else if view[axis] > hiBound[axis] {
++                result[axis] = rightEdge[axis]
++            }
++        }
++        return result * eyeSizeRatio
++    }
++}
+diff --git a/streamer/Sources/BasaltCore/Options.swift b/streamer/Sources/BasaltCore/Options.swift
+index ee393c5..102b85d 100644
+--- a/streamer/Sources/BasaltCore/Options.swift
++++ b/streamer/Sources/BasaltCore/Options.swift
+@@ -42,6 +42,10 @@ public struct StreamerOptions: Equatable {
+     public var lowLatencyRateControl = true
+     public var questSupersampling = QuestPostProcessingLevel.off
+     public var questSharpening = QuestPostProcessingLevel.off
++    /// Runtime mode only: squeeze the edges of each eye before encoding.
++    public var foveation: FoveatedEncodingConfig?
++    /// Runtime mode only: what the compositor hands to the encoder.
++    public var encoderInput = EncoderInputFormat.bgra
+     public var bindHost = "127.0.0.1"
+     public var discover = false
+     public var wired = false
+@@ -93,6 +97,15 @@ public struct StreamerOptions: Equatable {
+           --quest-sharpening <off|normal|quality>
+                         Quest compositor effects (default both off: omit key).
+                         off maps to ALVR Disabled when the other effect is on
++          --foveation <off|light|alvr|cw,ch,sx,sy,ex,ey>
++                        with --runtime: ALVR's foveated encoding. The centre
++                        of each eye keeps its scale, the edges are squeezed
++                        before encoding and stretched back by the headset
++                        (default off; light = centre 0.6, edges 1/2; alvr =
++                        ALVR's default, centre 0.45x0.4, edges 1/4 and 1/5)
++          --encoder-input <bgra|nv12>
++                        with --runtime: the compositor's output (default
++                        bgra; nv12 spares VideoToolbox the conversion)
+           --bind <ip>   address to listen on (default 127.0.0.1, i.e.
+                         this machine only; 0.0.0.0 accepts LAN clients
+                         and exposes your screen to the network)
+@@ -197,6 +210,13 @@ public struct StreamerOptions: Equatable {
+                 } else {
+                     options.questSharpening = level
+                 }
++            case "--foveation":
++                options.foveation = try FoveatedEncodingConfig.parse(nextValue(for: flag))
++            case "--encoder-input":
++                guard let format = EncoderInputFormat(rawValue: try nextValue(for: flag).lowercased()) else {
++                    throw BasaltError("\(flag) expects bgra or nv12")
++                }
++                options.encoderInput = format
+             case "--bind":
+                 let host = try nextValue(for: flag)
+                 guard IPv4Address(host) != nil || IPv6Address(host) != nil else {
+diff --git a/streamer/Sources/BasaltCore/RuntimeStereoComposer.swift b/streamer/Sources/BasaltCore/RuntimeStereoComposer.swift
+index 349a4f4..5e14221 100644
+--- a/streamer/Sources/BasaltCore/RuntimeStereoComposer.swift
++++ b/streamer/Sources/BasaltCore/RuntimeStereoComposer.swift
+@@ -3,6 +3,14 @@ import Foundation
+ import IOSurface
+ import Metal
+ 
++/// What the compositor hands to the encoder. `bgra` leaves the conversion to
++/// YCbCr to VideoToolbox, `nv12` does it in the compositor's own pass
++/// (BT.709, video range), which lifts the encoder's ceiling.
++public enum EncoderInputFormat: String, Sendable {
++    case bgra
++    case nv12
++}
++
+ /// Composes the OpenXR runtime's two per-eye images into ALVR's side-by-side
+ /// stereo layout. Unlike `StereoFrameComposer` (which centers a duplicated
+ /// desktop using IPD/FOV calibration), each game image already bakes its
+@@ -24,12 +32,24 @@ public final class RuntimeStereoComposer: @unchecked Sendable {
+         deinit { composer?.recycle(output) }
+     }
+ 
+-    /// A preallocated output and its Metal view, both made once at init.
++    /// A preallocated output and its Metal views (one for BGRA, luma and
++    /// chroma for NV12), all made once at init.
+     fileprivate struct Output {
+         let pixelBuffer: CVPixelBuffer
+-        /// Keeps `texture` valid; the texture cache does not retain it.
+-        let cvTexture: CVMetalTexture
+-        let texture: MTLTexture
++        /// Keep `textures` valid; the texture cache does not retain them.
++        let cvTextures: [CVMetalTexture]
++        let textures: [MTLTexture]
++    }
++
++    /// Mirrors `ComposeParams` in the Metal source below.
++    private struct ComposeParams {
++        var leftRect = SIMD4<Float>(0, 0, 0, 0)
++        var rightRect = SIMD4<Float>(0, 0, 0, 0)
++        var eyeSizeRatio = SIMD2<Float>(1, 1)
++        var centerSize = SIMD2<Float>(1, 1)
++        var centerShift = SIMD2<Float>(0, 0)
++        var edgeRatio = SIMD2<Float>(1, 1)
++        var foveated: UInt32 = 0
+     }
+ 
+     /// Retains the backing storage and, for BGRA, the CoreVideo texture view.
+@@ -42,9 +62,12 @@ public final class RuntimeStereoComposer: @unchecked Sendable {
+ 
+     public static let maximumFramesInFlight = 2
+ 
++    /// Per-eye size of the composed picture: with foveation the squeezed size.
+     public let perEyeWidth: Int
+     public let height: Int
+     public var outputWidth: Int { perEyeWidth * 2 }
++    public let foveation: FoveationLayout?
++    public let outputFormat: EncoderInputFormat
+ 
+     private let commandQueue: MTLCommandQueue
+     private let pipeline: MTLComputePipelineState
+@@ -55,12 +78,23 @@ public final class RuntimeStereoComposer: @unchecked Sendable {
+     /// Preallocated outputs not currently in composition or downstream use.
+     private var availableOutputs: [Output] = []
+ 
+-    public init(perEyeWidth: Int, height: Int) throws {
++    public init(perEyeWidth: Int, height: Int, foveation: FoveationLayout? = nil,
++                outputFormat: EncoderInputFormat = .bgra) throws {
+         guard perEyeWidth > 0, height > 0 else {
+             throw BasaltError("Invalid stereo output dimensions")
+         }
++        if let foveation {
++            guard foveation.encodedEyeWidth == perEyeWidth, foveation.encodedEyeHeight == height else {
++                throw BasaltError("Stereo output dimensions do not match the foveation layout")
++            }
++        }
++        guard outputFormat == .bgra || height.isMultiple(of: 2) else {
++            throw BasaltError("NV12 output needs an even height")
++        }
+         self.perEyeWidth = perEyeWidth
+         self.height = height
++        self.foveation = foveation
++        self.outputFormat = outputFormat
+         guard let device = MTLCreateSystemDefaultDevice(),
+               let commandQueue = device.makeCommandQueue() else {
+             throw BasaltError("Metal is unavailable for runtime stereo composition")
+@@ -69,43 +103,148 @@ public final class RuntimeStereoComposer: @unchecked Sendable {
+         #include <metal_stdlib>
+         using namespace metal;
+ 
+-        kernel void composeOpaqueStereo(
+-            texture2d<float, access::sample> left [[texture(0)]],
+-            texture2d<float, access::sample> right [[texture(1)]],
+-            texture2d<float, access::write> output [[texture(2)]],
+-            constant float4& leftRect [[buffer(0)]],
+-            constant float4& rightRect [[buffer(1)]],
+-            uint2 position [[thread_position_in_grid]])
+-        {
+-            if (position.x >= output.get_width() ||
+-                position.y >= output.get_height()) {
+-                return;
++        struct ComposeParams {
++            float4 leftRect;
++            float4 rightRect;
++            float2 eyeSizeRatio;
++            float2 centerSize;
++            float2 centerShift;
++            float2 edgeRatio;
++            uint foveated;
++        };
++
++        // ALVR v20's CompressAxisAlignedPixelShader.hlsl: a point of the
++        // encoded eye image (0...1, the right eye mirrored) to the point of
++        // the full eye image it shows. The centre keeps its scale, the edges
++        // are squeezed by edgeRatio.
++        static float2 foveate(float2 encoded, constant ComposeParams& p) {
++            const float2 eyeUV = encoded / p.eyeSizeRatio;
++            const float2 c0 = (1.0f - p.centerSize) * 0.5f;
++            const float2 c1 = (p.edgeRatio - 1.0f) * c0 * (p.centerShift + 1.0f) / p.edgeRatio;
++            const float2 c2 = (p.edgeRatio - 1.0f) * p.centerSize + 1.0f;
++            const float2 loBound = c0 * (p.centerShift + 1.0f) / c2;
++            const float2 hiBound = c0 * (p.centerShift - 1.0f) / c2 + 1.0f;
++            const float2 center = eyeUV * c2 / p.edgeRatio + c1;
++            const float2 d2 = eyeUV * c2;
++            const float2 d3 = (eyeUV - 1.0f) * c2 + 1.0f;
++            const float2 g1 = eyeUV / loBound;
++            const float2 g2 = (1.0f - eyeUV) / (1.0f - hiBound);
++            const float2 leftEdge = g1 * center + (1.0f - g1) * d2;
++            const float2 rightEdge = g2 * center + (1.0f - g2) * d3;
++            return select(select(center, leftEdge, eyeUV < loBound), rightEdge, eyeUV > hiBound);
++        }
++
++        // A point of one eye's part of the output (0...1) to the point of
++        // that eye's source image it shows.
++        static float2 eyeSource(float2 local, bool rightEye, constant ComposeParams& p) {
++            if (p.foveated == 0) {
++                return local;
+             }
++            // ALVR squeezes the right eye mirrored, so both centres sit
++            // towards the nose. The padding ALVR's rounding to 32 pixels
++            // leaves repeats the image's edge.
++            const float2 encoded = float2(rightEye ? 1.0f - local.x : local.x, local.y);
++            const float2 view = foveate(encoded, p);
++            return saturate(float2(rightEye ? 1.0f - view.x : view.x, view.y));
++        }
++
++        static float3 composedColor(
++            texture2d<float, access::sample> left,
++            texture2d<float, access::sample> right,
++            constant ComposeParams& p,
++            uint2 position, float2 outputSize)
++        {
+             constexpr sampler linearSampler(
+                 coord::normalized, address::clamp_to_edge, filter::linear);
+-            const uint eyeWidth = output.get_width() / 2;
+-            const bool rightEye = position.x >= eyeWidth;
+-            const uint localX = rightEye ? position.x - eyeWidth : position.x;
+-            const float2 localUv = float2(
+-                (float(localX) + 0.5f) / float(eyeWidth),
+-                (float(position.y) + 0.5f) / float(output.get_height()));
++            const float eyeWidth = outputSize.x * 0.5f;
++            const bool rightEye = float(position.x) >= eyeWidth;
++            const float2 origin = float2(
++                rightEye ? float(position.x) - eyeWidth : float(position.x), float(position.y));
++            const float2 eyeSize = float2(eyeWidth, outputSize.y);
+             // OpenXR gives each eye a pixel rect inside the submitted image (a
+             // UE4 title sends both eyes as one wide texture), so sample only
+             // that rect and stretch it to fill the eye. A negative extent
+             // flips that axis: the rect then starts at its far edge. A
+             // zero-sized rect means the view covers the whole image.
+-            const float4 rect = rightEye ? rightRect : leftRect;
++            const float4 rect = rightEye ? p.rightRect : p.leftRect;
+             const float2 sourceSize = rightEye
+                 ? float2(float(right.get_width()), float(right.get_height()))
+                 : float2(float(left.get_width()), float(left.get_height()));
+-            const float2 uv = (rect.z != 0.0f && rect.w != 0.0f)
+-                ? (rect.xy + localUv * rect.zw) / sourceSize
+-                : localUv;
+-            const float3 rgb = rightEye
+-                ? right.sample(linearSampler, uv).rgb
+-                : left.sample(linearSampler, uv).rgb;
++            const bool hasRect = rect.z != 0.0f && rect.w != 0.0f;
++            // Where the picture is squeezed, one output pixel covers several
++            // source pixels. One linear tap would skip most of them and the
++            // edges would shimmer, so they are averaged: one tap per two
++            // source pixels, at most three per axis.
++            uint2 taps = uint2(1, 1);
++            if (p.foveated != 0) {
++                const float2 from = eyeSource(origin / eyeSize, rightEye, p);
++                const float2 to = eyeSource((origin + 1.0f) / eyeSize, rightEye, p);
++                const float2 covered = abs(to - from) * (hasRect ? abs(rect.zw) : sourceSize);
++                taps = uint2(clamp(ceil(covered * 0.5f - 0.01f), 1.0f, 3.0f));
++            }
++            float3 sum = float3(0.0f);
++            for (uint j = 0; j < taps.y; ++j) {
++                for (uint i = 0; i < taps.x; ++i) {
++                    const float2 inPixel = (float2(float(i), float(j)) + 0.5f) / float2(taps);
++                    const float2 local = eyeSource((origin + inPixel) / eyeSize, rightEye, p);
++                    const float2 uv = hasRect ? (rect.xy + local * rect.zw) / sourceSize : local;
++                    sum += rightEye
++                        ? right.sample(linearSampler, uv).rgb
++                        : left.sample(linearSampler, uv).rgb;
++                }
++            }
++            return sum / float(taps.x * taps.y);
++        }
++
++        kernel void composeOpaqueStereo(
++            texture2d<float, access::sample> left [[texture(0)]],
++            texture2d<float, access::sample> right [[texture(1)]],
++            texture2d<float, access::write> output [[texture(2)]],
++            constant ComposeParams& params [[buffer(0)]],
++            uint2 position [[thread_position_in_grid]])
++        {
++            if (position.x >= output.get_width() ||
++                position.y >= output.get_height()) {
++                return;
++            }
++            const float3 rgb = composedColor(
++                left, right, params, position,
++                float2(float(output.get_width()), float(output.get_height())));
+             output.write(float4(rgb, 1.0f), position);
+         }
++
++        // The same picture as Y'CbCr 4:2:0 in two planes (NV12), BT.709,
++        // video range, so VideoToolbox does not have to convert. One thread
++        // per chroma sample: four luma samples and their mean chroma.
++        kernel void composeOpaqueStereoNV12(
++            texture2d<float, access::sample> left [[texture(0)]],
++            texture2d<float, access::sample> right [[texture(1)]],
++            texture2d<float, access::write> luma [[texture(2)]],
++            texture2d<float, access::write> chroma [[texture(3)]],
++            constant ComposeParams& params [[buffer(0)]],
++            uint2 block [[thread_position_in_grid]])
++        {
++            if (block.x >= chroma.get_width() || block.y >= chroma.get_height()) {
++                return;
++            }
++            const float2 outputSize = float2(float(luma.get_width()), float(luma.get_height()));
++            const float3 lumaWeights = float3(0.2126f, 0.7152f, 0.0722f);
++            float3 sum = float3(0.0f);
++            for (uint dy = 0; dy < 2; ++dy) {
++                for (uint dx = 0; dx < 2; ++dx) {
++                    const uint2 position = block * 2 + uint2(dx, dy);
++                    const float3 rgb = composedColor(left, right, params, position, outputSize);
++                    sum += rgb;
++                    const float y = (16.0f + 219.0f * dot(rgb, lumaWeights)) / 255.0f;
++                    luma.write(float4(y, 0.0f, 0.0f, 1.0f), position);
++                }
++            }
++            const float3 mean = sum * 0.25f;
++            const float meanLuma = dot(mean, lumaWeights);
++            const float cb = (128.0f + 224.0f * (mean.b - meanLuma) / 1.8556f) / 255.0f;
++            const float cr = (128.0f + 224.0f * (mean.r - meanLuma) / 1.5748f) / 255.0f;
++            chroma.write(float4(cb, cr, 0.0f, 1.0f), block);
++        }
+         """
+         let library: MTLLibrary
+         do {
+@@ -113,7 +252,8 @@ public final class RuntimeStereoComposer: @unchecked Sendable {
+         } catch {
+             throw BasaltError("Could not compile runtime stereo compositor: \(error)")
+         }
+-        guard let function = library.makeFunction(name: "composeOpaqueStereo") else {
++        let functionName = outputFormat == .nv12 ? "composeOpaqueStereoNV12" : "composeOpaqueStereo"
++        guard let function = library.makeFunction(name: functionName) else {
+             throw BasaltError("Runtime stereo compositor function is missing")
+         }
+         do {
+@@ -140,28 +280,55 @@ public final class RuntimeStereoComposer: @unchecked Sendable {
+         for _ in 0..<Self.maximumFramesInFlight {
+             var maybeOutput: CVPixelBuffer?
+             let outputStatus = CVPixelBufferCreate(
+-                nil, perEyeWidth * 2, height, kCVPixelFormatType_32BGRA,
++                nil, perEyeWidth * 2, height,
++                outputFormat == .nv12
++                    ? kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange : kCVPixelFormatType_32BGRA,
+                 attributes as CFDictionary, &maybeOutput)
+             guard outputStatus == kCVReturnSuccess, let output = maybeOutput else {
+                 throw BasaltError(
+                     "Could not preallocate stereo compositor output (\(outputStatus))")
+             }
+-            guard let (cvTexture, texture) = Self.metalTexture(for: output, in: textureCache) else {
+-                throw BasaltError("Could not create a Metal view of the compositor output")
++            var views: [(CVMetalTexture, MTLTexture)] = []
++            if outputFormat == .nv12 {
++                // The encoder writes what the buffer says into the stream, and
++                // the headset converts back by it: name the matrix the
++                // kernel used.
++                for (key, value) in [
++                    (kCVImageBufferYCbCrMatrixKey, kCVImageBufferYCbCrMatrix_ITU_R_709_2),
++                    (kCVImageBufferColorPrimariesKey, kCVImageBufferColorPrimaries_ITU_R_709_2),
++                    (kCVImageBufferTransferFunctionKey, kCVImageBufferTransferFunction_ITU_R_709_2),
++                ] {
++                    CVBufferSetAttachment(output, key, value, .shouldPropagate)
++                }
++                for (plane, format) in [(0, MTLPixelFormat.r8Unorm), (1, MTLPixelFormat.rg8Unorm)] {
++                    guard let view = Self.metalTexture(
++                        for: output, in: textureCache, plane: plane, format: format) else {
++                        throw BasaltError("Could not create a Metal view of the compositor output")
++                    }
++                    views.append(view)
++                }
++            } else {
++                guard let view = Self.metalTexture(for: output, in: textureCache) else {
++                    throw BasaltError("Could not create a Metal view of the compositor output")
++                }
++                views.append(view)
+             }
+-            availableOutputs.append(
+-                Output(pixelBuffer: output, cvTexture: cvTexture, texture: texture))
++            availableOutputs.append(Output(
++                pixelBuffer: output, cvTextures: views.map(\.0), textures: views.map(\.1)))
+         }
+     }
+ 
+     private static func metalTexture(
+-        for buffer: CVPixelBuffer, in cache: CVMetalTextureCache
++        for buffer: CVPixelBuffer, in cache: CVMetalTextureCache,
++        plane: Int = 0, format: MTLPixelFormat = .bgra8Unorm
+     ) -> (CVMetalTexture, MTLTexture)? {
++        let planar = CVPixelBufferIsPlanar(buffer)
+         var maybeTexture: CVMetalTexture?
+         let status = CVMetalTextureCacheCreateTextureFromImage(
+-            nil, cache, buffer, nil, .bgra8Unorm,
+-            CVPixelBufferGetWidth(buffer), CVPixelBufferGetHeight(buffer),
+-            0, &maybeTexture)
++            nil, cache, buffer, nil, format,
++            planar ? CVPixelBufferGetWidthOfPlane(buffer, plane) : CVPixelBufferGetWidth(buffer),
++            planar ? CVPixelBufferGetHeightOfPlane(buffer, plane) : CVPixelBufferGetHeight(buffer),
++            plane, &maybeTexture)
+         guard status == kCVReturnSuccess,
+               let cvTexture = maybeTexture,
+               let texture = CVMetalTextureGetTexture(cvTexture) else {
+@@ -265,18 +432,29 @@ public final class RuntimeStereoComposer: @unchecked Sendable {
+         encoder.setComputePipelineState(pipeline)
+         encoder.setTexture(left.texture, index: 0)
+         encoder.setTexture(right.texture, index: 1)
+-        encoder.setTexture(output.texture, index: 2)
+-        var leftRectValue = leftRect
+-        var rightRectValue = rightRect
+-        encoder.setBytes(
+-            &leftRectValue, length: MemoryLayout<SIMD4<Float>>.stride, index: 0)
+-        encoder.setBytes(
+-            &rightRectValue, length: MemoryLayout<SIMD4<Float>>.stride, index: 1)
++        for (index, texture) in output.textures.enumerated() {
++            encoder.setTexture(texture, index: 2 + index)
++        }
++        var params = ComposeParams()
++        params.leftRect = leftRect
++        params.rightRect = rightRect
++        if let foveation {
++            params.eyeSizeRatio = foveation.eyeSizeRatio
++            params.centerSize = foveation.centerSize
++            params.centerShift = foveation.centerShift
++            params.edgeRatio = foveation.edgeRatio
++            params.foveated = 1
++        }
++        encoder.setBytes(&params, length: MemoryLayout<ComposeParams>.stride, index: 0)
+         let threadWidth = pipeline.threadExecutionWidth
+         let threadHeight = max(
+             1, pipeline.maxTotalThreadsPerThreadgroup / threadWidth)
++        // NV12: one thread per chroma sample, which writes its four luma samples.
++        let grid = outputFormat == .nv12
++            ? MTLSize(width: outputWidth / 2, height: height / 2, depth: 1)
++            : MTLSize(width: outputWidth, height: height, depth: 1)
+         encoder.dispatchThreads(
+-            MTLSize(width: outputWidth, height: height, depth: 1),
++            grid,
+             threadsPerThreadgroup: MTLSize(
+                 width: threadWidth, height: threadHeight, depth: 1))
+         encoder.endEncoding()
+diff --git a/streamer/Sources/BasaltStreamer/App.swift b/streamer/Sources/BasaltStreamer/App.swift
+index 696f0b7..edd4647 100644
+--- a/streamer/Sources/BasaltStreamer/App.swift
++++ b/streamer/Sources/BasaltStreamer/App.swift
+@@ -136,11 +136,22 @@ struct BasaltStreamerApp {
+                                       contentScale: 0.84,
+                                       convergenceShiftPixels: 12)
+             : nil
++        // Foveated encoding squeezes the game's eye images before encoding:
++        // the game still renders the full view, the encoder gets less.
++        let foveationLayout = runtimeMode
++            ? options.foveation?.layout(viewWidth: previewPerEyeWidth, viewHeight: previewPerEyeHeight)
++            : nil
++        let encodedEyeWidth = foveationLayout?.encodedEyeWidth ?? previewPerEyeWidth
++        let encodedEyeHeight = foveationLayout?.encodedEyeHeight ?? previewPerEyeHeight
++        if let foveationLayout {
++            print("Foveated encoding: \(previewPerEyeWidth)x\(previewPerEyeHeight) per eye "
++                + "encoded as \(foveationLayout.encodedEyeWidth)x\(foveationLayout.encodedEyeHeight)")
++        }
+         let encodedWidth = runtimeMode
+-            ? previewPerEyeWidth * 2
++            ? encodedEyeWidth * 2
+             : (stereoComposer?.outputWidth ?? capture.width)
+         let encodedHeight = runtimeMode
+-            ? previewPerEyeHeight
++            ? encodedEyeHeight
+             : (stereoComposer?.height ?? capture.height)
+         let negotiateViewWidth = runtimeMode
+             ? previewPerEyeWidth
+@@ -262,7 +273,11 @@ struct BasaltStreamerApp {
+         var runtimeLink: RuntimeLink?
+         if let controlFile = options.runtimeControlFile {
+             let runtimeComposer = try RuntimeStereoComposer(
+-                perEyeWidth: previewPerEyeWidth, height: previewPerEyeHeight)
++                perEyeWidth: encodedEyeWidth, height: encodedEyeHeight,
++                foveation: foveationLayout, outputFormat: options.encoderInput)
++            if options.encoderInput != .bgra {
++                print("Compositor output: \(options.encoderInput.rawValue)")
++            }
+             let link = try RuntimeLink(
+                 controlFilePath: controlFile,
+                 recommendedViewSize: options.perEyeResolution,
+@@ -527,7 +542,8 @@ struct BasaltStreamerApp {
+             latencyPreset: options.latencyPreset,
+             wired: wired,
+             questSupersampling: options.questSupersampling,
+-            questSharpening: options.questSharpening)
++            questSharpening: options.questSharpening,
++            foveation: runtimeLink != nil ? options.foveation : nil)
+         var installed = false
+         defer { if !installed { handshake.stop() } }
+         try Task.checkCancellation()

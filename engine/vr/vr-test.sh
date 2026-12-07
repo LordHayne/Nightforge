@@ -300,7 +300,7 @@ d3d11.preferredMaxFrameRate = 0" > "$VR/dxmt-vr.conf"
   env WINEPREFIX="$NF_PREFIX" WINEMSYNC=1 WINEDEBUG=${GAME_WINEDEBUG:--all} \
     WINEDLLOVERRIDES="dxgi,d3d11,d3d10core,d3d12,d3d12core=n;physxupdateloader,physxupdateloader64=" \
     ROSETTA_ADVERTISE_AVX=1 CX_APPLEGPTK_LIBD3DSHARED_PATH="$WINE_ROOT/lib/external/libd3dshared.dylib" \
-    DXMT_SHADER_CACHE_PATH="$VR/dxmt-cache" DXMT_CONFIG_FILE="$(win_path "$VR/dxmt-vr.conf")" \
+    DXMT_SHADER_CACHE_PATH="$VR/dxmt-cache" DXMT_CONFIG_FILE="$(win_path "$VR/dxmt-vr.conf")" DXMT_NF_LOAD_LOG=1 \
     SteamAppId=$appid SteamGameId=$appid \
     DXMT_BASALT_IOSURFACE=1 BASALT_CONTROL="$(win_path "$CONTROL")" \
     BASALT_FRAME_TRACE="$(win_path "$LOGS/game-$appid-trace-$stamp.csv")" "${openvr[@]}" "${single_pass[@]}" \
