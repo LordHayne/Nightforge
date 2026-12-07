@@ -34,7 +34,7 @@ struct Game: Identifiable, Hashable {
     var lastPlayed: Date?
     var playtimeMinutes: Int?
     var install: InstallState = .installed
-    /// Needs a VR headset, which the Mac can't run.
+    /// Needs a VR headset, which Nightforge can't use yet.
     var isVROnly = false
     /// Steam stopped its download for lack of disk space: the space it needs for it (download and
     /// unpacking). Steam leaves such a download paused for good, so it waits for the player.

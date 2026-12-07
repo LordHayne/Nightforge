@@ -69,8 +69,10 @@ struct Compatibility: Equatable {
     /// Worst first: what stops the game, then what it needs, then what shows it runs.
     static func rate(_ facts: Facts) -> Compatibility {
         let profile = facts.profile
-        if facts.vrOnly {
-            return .init(level: .no, note: L10n.t("Needs a VR headset."))
+        // A headset: Nightforge can't use one yet – "not yet", not "no". What anti-cheat stops for good stays "no".
+        let blockedForGood = facts.platform == .windows && facts.antiCheatBlock != nil && facts.antiCheatBlock?.notYet == nil
+        if facts.vrOnly && !blockedForGood {
+            return .init(level: .notYet, note: L10n.t("VR game. Nightforge can't use a headset yet."))
         }
         // Not yet: the profile says so, tested on a Mac – with the block at hand or from the profile alone.
         if facts.platform == .windows, let reason = facts.antiCheatBlock?.notYet ?? profile?.notYet {

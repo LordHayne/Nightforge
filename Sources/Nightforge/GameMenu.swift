@@ -80,7 +80,7 @@ enum GameMenu {
         switch game.install {
         case _ where game.playsInCloud:
             list.append(.geforceNow)
-        case .installed where game.antiCheatBlock == nil || state.running:
+        case .installed where (game.antiCheatBlock == nil && !game.isVROnly) || state.running:
             list.append(state.running ? .switchToGame : .play)
         case .notInstalled where !game.isVROnly && game.antiCheatBlock == nil && game.missingDrive == nil:
             list.append(.download)
