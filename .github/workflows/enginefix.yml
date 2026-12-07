@@ -3,9 +3,11 @@ name: Build engine fixes (winecx)
 # Two of winecx's own Unix modules, rebuilt from the winecx commit the pinned runtime was built
 # from, with Nightforge's patches (engine/patches/winecx-*.patch):
 # - ntdll.so: under msync a thread that ended closed a file of the process that wasn't its own
-#   (winecx-ntdll-msync-alert-fd.patch),
+#   (winecx-ntdll-msync-alert-fd.patch), and threads spun on a core once the wineserver was gone
+#   (winecx-ntdll-msync-server-gone.patch),
 # - winecoreaudio.so: Wine 11.21's SpatialMixer downmix for 5.1/7.1 streams the device's layout
-#   doesn't match (winecx-winecoreaudio-spatialmixer.patch).
+#   doesn't match (winecx-winecoreaudio-spatialmixer.patch), and sound that moves to the new output
+#   device when headphones come or go (winecx-winecoreaudio-follow-default.patch).
 # scripts/build-enginefix.sh does the build; this checks the results against the runtime's own
 # files and runs them under Wine. Published as one release asset that components/manifest.json
 # points to ('enginefix') – from main only, so a run on another branch just checks that it builds.
@@ -100,8 +102,9 @@ jobs:
           cp winecx/LICENSE "$root/LICENSE-Wine.txt"
           printf '%s\n' \
             "ntdll.so and winecoreaudio.so: Wine (LGPL-2.1-or-later, COPYING-Wine.txt), built from https://github.com/dappermint/winecx at $WINECX_COMMIT" \
-            "with Nightforge's changes (patches/ in the source asset): ntdll.so no longer closes another file when a thread ends under" \
-            "msync, winecoreaudio.so mixes 5.1/7.1 down with Wine 11.21's SpatialMixer. For winecx runtime $RUNTIME only: originals.sha256" \
+            "with Nightforge's changes (patches/ in the source asset): under msync ntdll.so no longer closes another file when a thread" \
+            "ends, and ends the process when the wineserver is gone; winecoreaudio.so mixes 5.1/7.1 down with Wine 11.21's SpatialMixer" \
+            "and follows the default output device. For winecx runtime $RUNTIME only: originals.sha256" \
             "names the files of that runtime these replace, and Nightforge puts them in only over exactly those." \
             "Corresponding source: the release asset $root-source.tar.xz (untouched winecx, Nightforge's patches, the build script and workflow)." \
             > "$root/README.txt"
@@ -119,7 +122,9 @@ jobs:
           printf '%s\n' \
             "Nightforge changed these files of winecx $WINECX_COMMIT on $(date -u +%Y-%m-%d) (the patches in engine/patches/ say how and why):" \
             "  dlls/ntdll/unix/thread.c" \
-            "  dlls/winecoreaudio.drv/coreaudio.c (Wine 11.21's commits 199ae1d, d20f6c7, 3e29c36, 8cf6408, 0c61795)" \
+            "  dlls/ntdll/unix/msync.c (patch 0007 of dappermint/winecx-gptk, by Adam Franke)" \
+            "  dlls/winecoreaudio.drv/coreaudio.c (Wine 11.21's commits 199ae1d, d20f6c7, 3e29c36, 8cf6408, 0c61795;" \
+            "    patch 0005 of dappermint/winecx-gptk, by Adam Franke, with Nightforge's change)" \
             "To rebuild: unpack winecx-source.tar.xz, then scripts/build-enginefix.sh <that folder> <work folder> [the runtime's" \
             "lib/wine/x86_64-unix]; it applies the patches. .github/workflows/enginefix.yml is how Nightforge's release was built." \
             > "$source/NOTICE.txt"
@@ -144,4 +149,4 @@ jobs:
         run: |
           gh release create "enginefix-winecx$VERSION" "$ASSET" "$SOURCE" --repo "$GITHUB_REPOSITORY" --latest=false \
             --target "$GITHUB_SHA" --title "Engine fixes (winecx $VERSION)" \
-            --notes "ntdll.so (msync: a thread that ends no longer closes another file of the process) and winecoreaudio.so (Wine 11.21's SpatialMixer downmix) for winecx runtime $RUNTIME, built from dappermint/winecx $WINECX_COMMIT. Licence: Wine LGPL-2.1-or-later (texts inside the package). Corresponding source: $SOURCE (untouched winecx, Nightforge's patches, build script and workflow)."
+            --notes "ntdll.so (msync: a thread that ends no longer closes another file of the process; the process ends when the wineserver is gone) and winecoreaudio.so (Wine 11.21's SpatialMixer downmix; sound follows the default output device) for winecx runtime $RUNTIME, built from dappermint/winecx $WINECX_COMMIT. Licence: Wine LGPL-2.1-or-later (texts inside the package). Corresponding source: $SOURCE (untouched winecx, Nightforge's patches, build script and workflow)."
