@@ -305,13 +305,13 @@ struct GameInfo: Codable, Hashable {
 
     // MARK: - Helpers
 
-    private static func names(_ value: Any?) -> [String] {
+    static func names(_ value: Any?) -> [String] {
         orderedUnique((value as? [[String: Any]] ?? []).compactMap {
             ($0["name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
         }.filter { !$0.isEmpty })
     }
 
-    private static func orderedUnique(_ items: [String]) -> [String] {
+    static func orderedUnique(_ items: [String]) -> [String] {
         var seen = Set<String>()
         return items.filter { seen.insert($0).inserted }
     }

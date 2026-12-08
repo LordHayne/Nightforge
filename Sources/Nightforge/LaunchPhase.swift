@@ -47,6 +47,8 @@ enum LaunchPhase: Equatable {
     case signInInBattleNetWindow
     /// The client hasn't started the game and may be asking something: its window is open.
     case battleNetAsks
+    /// A waiting update the player starts in the client's window: Nightforge starts the game when it's through.
+    case updateInBattleNetWindow
     /// The player said yes to Steam's licence; the game starts now.
     case licenceAnswered
 
@@ -74,6 +76,7 @@ enum LaunchPhase: Equatable {
         case .startingBattleNet: return L10n.t("Starting Battle.net …")
         case .signInInBattleNetWindow: return L10n.t("Sign in in the Battle.net window")
         case .battleNetAsks: return L10n.t("Battle.net is waiting for you")
+        case .updateInBattleNetWindow: return L10n.t("Update in the Battle.net window")
         case .licenceAnswered: return L10n.t("Thanks. The game is starting …")
         }
     }
@@ -108,6 +111,7 @@ enum LaunchPhase: Equatable {
         case .startingBattleNet: return L10n.t("Blizzard's games start through Battle.net, which runs in the background.")
         case .signInInBattleNetWindow: return L10n.t("Battle.net needs you to sign in. Its window is open.")
         case .battleNetAsks: return L10n.t("Its window is open: answer there, or press Play in it.")
+        case .updateInBattleNetWindow: return L10n.t("Battle.net updates the game. It starts by itself when the update is done.")
         case .licenceAnswered: return L10n.t("Steam won't ask again.")
         }
     }
@@ -118,7 +122,7 @@ enum LaunchPhase: Equatable {
     /// What the phase is goes to the log (`kind`); the Play button keeps `title`.
     var curtainTitle: String? {
         switch self {
-        case .signInInSteamWindow, .signInAgain, .signInInBattleNetWindow, .battleNetAsks, .updating: return title
+        case .signInInSteamWindow, .signInAgain, .signInInBattleNetWindow, .battleNetAsks, .updateInBattleNetWindow, .updating: return title
         default: return nil
         }
     }
@@ -128,7 +132,7 @@ enum LaunchPhase: Equatable {
     var curtainSentence: String? {
         switch self {
         case .signInInSteamWindow, .signInAgain, .signInInBattleNetWindow: return L10n.t("Its window is open.")
-        case .battleNetAsks: return hint
+        case .battleNetAsks, .updateInBattleNetWindow: return hint
         default: return nil
         }
     }

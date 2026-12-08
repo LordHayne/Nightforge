@@ -144,6 +144,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         Engine.scheduleSteamShutdown(restart: Engine.restarting, gameAtQuit: gameAtQuit)
         let took = Date().timeIntervalSince(start)
         if took >= 2 { GameLog.note("Quit: handing Steam's shutdown to its script took \(Int(took)) s") }
+        // Battle.net's client, when the player turned that on and it has nothing under way (BattleNetTidy).
+        let battleNetGame = MacIntegration.model?.battleNetGameRunning ?? false
+        BattleNetTidy.quitClientIfIdle(gameRunning: battleNetGame)
         GameDisplay.quitting()
         GameOverlay.close()  // a game paused under the overlay runs on
         // Before Nightforge goes, not in a task that may not get to run: the Dock as the player had it.

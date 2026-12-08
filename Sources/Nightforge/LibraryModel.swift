@@ -304,6 +304,7 @@ final class LibraryModel: ObservableObject {
     let epic = EpicStore()
     let gog = GOGStore()
     let battleNet = BattleNetStore()
+    private let battleNetWatch = BattleNetWatch()
     var stores: [StoreProvider] { [steam, epic, gog, battleNet] }
 
     func store(for game: Game) -> StoreProvider {
@@ -718,23 +719,23 @@ final class LibraryModel: ObservableObject {
         }
     }
 
+    /// One of Battle.net's games is running (BattleNetTidy: the client stays while one is).
+    var battleNetGameRunning: Bool { allGames.contains { $0.provider == .battlenet && running[$0.id] != nil } }
+
     /// A Blizzard Mac game, through Blizzard's own client: Nightforge sees to it that the client is up
     /// and signed in, asks it to start the game, and follows the game like any other from there.
     private func launchBattleNetMac(_ game: Game) {
         let code = game.gameID.id
-        switch BattleNetStart.blocker(code: code, pendingUpdate: game.pendingUpdate != nil, clientThere: BattleNetClient.app != nil) {
+        let blocker = BattleNetStart.blocker(code: code, pendingUpdate: game.pendingUpdate != nil, clientThere: BattleNetClient.app != nil)
+        switch blocker {
         case .notAMacGame?:
             errorMessage = L10n.t("%@ can't start from Nightforge yet: start it in Battle.net.", game.name)
             return
         case .noClient?:
             errorMessage = L10n.t("%@ starts through Battle.net for Mac, which isn't on this Mac any more.", game.name)
             return
-        case .updateFirst?:
-            BattleNetClient.showGame(code: code)
-            errorMessage = L10n.t("%@ has an update waiting. Battle.net is open: update it there, then press Play here.", game.name)
-            return
-        case nil:
-            break
+        case .updateFirst?, nil:
+            break  // an update first is waited for below, under the curtain
         }
         guard let command = BattleNetStart.command(code: code) else { return }
         let number = beginLaunch(game)
@@ -743,9 +744,14 @@ final class LibraryModel: ObservableObject {
             defer { endLaunch(number) }
             awaitingSteam = true  // B or Esc calls the start off
             defer { awaitingSteam = false }
-            guard let log = await readyBattleNet(for: game) else { return }
-            BattleNetClient.hide()  // up from its sign-in, or open from before: the curtain has the screen
+            // The curtain at once, as Steam's: the client coming up and signing in happen under it, and it goes
+            // for what the player has to answer (`steamAsks`).
             raiseCurtain(for: game)
+            guard let log = await readyBattleNet(for: game) else { return }
+            if blocker == .updateFirst {
+                guard await updateInBattleNet(game) else { return }
+            }
+            BattleNetClient.hide()  // up from its sign-in, or open from before: the curtain has the screen
             // From before the command goes out: handing it over takes a moment, and what the client answers meanwhile counts.
             let follower = BattleNetStart.LogFollower(file: log)
             let sent = await Task.detached(priority: .userInitiated) { (try? BattleNetClient.send(command)) != nil }.value
@@ -768,6 +774,28 @@ final class LibraryModel: ObservableObject {
             await bringToFront(game)
             if !Task.isCancelled { stepBack(behind: game, behavior) }  // a new start has the curtain
         }
+    }
+
+    /// The game's page in the client, and a wait until the Agent says the update is through (product.db). False
+    /// when the start is off (it says why). The client's window is open meanwhile: the update is the player's to start there.
+    /// Assumption for the live check: the page's update button is how the update begins (docs/LIVETEST-0.3.8.md).
+    private func updateInBattleNet(_ game: Game) async -> Bool {
+        let code = game.gameID.id
+        GameLog.note("Battle.net: \(game.name) has an update waiting; its page is open, waiting for the Agent")
+        launchPhase = .updateInBattleNetWindow
+        BattleNetClient.showGame(code: code)
+        let outcome = await BattleNetUpdate.wait(code: code)
+        launchPhase = nil
+        if Task.isCancelled { return false }
+        switch outcome {
+        case .updated:
+            GameLog.note("Battle.net: the update of \(game.name) is through, starting it")
+            return true
+        case .gone: errorMessage = L10n.t("%@ isn't in Battle.net's list any more, so it didn't start.", game.name)
+        case .clientEnded: errorMessage = L10n.t("Battle.net closed before %@ started. Please try again.", game.name)
+        case .gaveUp: errorMessage = L10n.t("The update of %@ didn't finish. Press Play to try again.", game.name)
+        }
+        return false
     }
 
     /// The client up and signed in, its log to follow; nil when the start is off (it says why).
@@ -1091,7 +1119,10 @@ final class LibraryModel: ObservableObject {
             // Shorter is a start that didn't take (LaunchHealth deals with those).
             if game.provider == .epic { afterEpicSession(game, minutes: minutes) }
             if game.provider == .gog { afterGOGSession(game, minutes: minutes) }
-            if game.provider == .battlenet { battleNet.recordSession(game, minutes: minutes) }
+            if game.provider == .battlenet {
+                battleNet.recordSession(game, minutes: minutes)
+                if BattleNetTidy.isOn { BattleNetClient.hide() }  // behind a switch, off until seen live
+            }
             return minutes >= 1 ? SessionSummary(game: game, minutes: minutes, totalBefore: start.totalBefore,
                                                  endedAt: endedAt, way: game.platform == .mac ? "mac" : waysUsed[game.gameID]) : nil
         }
@@ -2166,6 +2197,7 @@ final class LibraryModel: ObservableObject {
 
     nonisolated static func startAsksPlayer(needsConfirmation: Bool, phase: LaunchPhase?, savesToChoose: Bool) -> Bool {
         needsConfirmation || savesToChoose || phase == .signInAgain || phase == .signInInSteamWindow || phase == .battleNetAsks
+            || phase == .signInInBattleNetWindow || phase == .updateInBattleNetWindow
     }
 
     enum SteamTurn: Equatable { case none, away, wait, back, over }
@@ -2895,6 +2927,8 @@ final class LibraryModel: ObservableObject {
                                action: .init(label: L10n.t("Cancel Download")) { [weak self] in self?.requestUninstall(game) })
         }
         watchDownloads()
+        // A Battle.net install or update shows on its card when the Agent writes it, not at the next scan.
+        battleNetWatch.run(connected: battleNet.isConnected) { [weak self] in self?.reload(quiet: true) }
         afterScan()
         fillGameInfo()
         if scanAgain {
@@ -3325,7 +3359,7 @@ final class LibraryModel: ObservableObject {
         guard let game = selected, uninstallingID != game.id else { return }
         if launchingID == game.id {
             if game.provider == .battlenet {
-                if launchPhase == .battleNetAsks || launchPhase == .signInInBattleNetWindow { BattleNetClient.show() }
+                if launchPhase == .battleNetAsks || launchPhase == .signInInBattleNetWindow || launchPhase == .updateInBattleNetWindow { BattleNetClient.show() }
             } else if launchNeedsConfirmation && game.platform == .mac {
                 MacSteam.show()
             } else if launchNeedsConfirmation && game.bottle.isBuiltIn {
@@ -3524,6 +3558,10 @@ final class LibraryModel: ObservableObject {
                     game.controllerKnown = true
                 }
                 game.playModes = info.modes
+                // Battle.net's own pictures (GamesDB); a game with a Steam twin has that one's.
+                if game.provider == .battlenet, game.art == nil, game.steamTwin == nil, info.cover != nil || info.hero != nil {
+                    game.art = StoreArt(info)
+                }
             } else {
                 if game.playModes.isEmpty { game.playModes = info.modes }
                 if game.art == nil, info.cover != nil || info.hero != nil { game.art = StoreArt(info) }

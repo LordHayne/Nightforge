@@ -179,6 +179,9 @@ wenn sie einer Version zugeordnet sind.
 - [ ] Battle.net: die offizielle App bleibt, Nightforge liest `product.db` und startet über `--exec`. Zuerst die
       Mac-Versionen (WoW, Hearthstone, StarCraft II, Diablo III), Windows-Titel über Steam
       (`docs/recherche/battlenet.md`, Phase 7).
+      - [x] Stufe 1 gebaut (8.12., `claude/battlenet-stufe1-038`, noch nicht live gesehen): Cover und Texte über GamesDB, Vorhang
+        ab dem Klick, wartendes Update mit Start danach, Aufräumen hinter dem Schalter `battleNetTidyClient` (aus), `product.db`
+        beobachtet. Live-Liste: `docs/LIVETEST-0.3.8.md`. Offen: Stufe 2 (Einrichten, Installieren aus Nightforge, Fenster rahmen).
 - [ ] Tab „Entdecken“: Angebote, Charts, Neu und Gratisspiele aus Steam, Epic und GOG, jedes Spiel mit der
       Einschätzung für diesen Mac. Gekauft wird im Store. Endpunkte vor dem Einbau live prüfen
       (`docs/recherche/entdecken.md`).

@@ -7,6 +7,21 @@ Umstieg auf winecx 4.7.3 mit D3DMetal (PR #7), dem Controller-Paket (PR #8) und 
 Neue Punkte unten in den passenden Abschnitt, Erledigtes löschen (die Geschichte steht im Git-Log).
 Jeder Punkt nennt, wo man anfängt.
 
+## Battle.net Stufe 1 (8.12., `claude/battlenet-stufe1-038`, Grundlage `docs/recherche/battlenet-integration.md`)
+
+- **Gebaut, nie live gesehen** (Liste: `docs/LIVETEST-0.3.8.md`): 1. Cover, Hintergrund und englische Texte über `gamesdb.gog.com` für `wow`, `wow_classic`,
+  `hsb`, `s2`, `d3`, `s1`, `w3`, `hero` (`BattleNetInfo.swift`, Aufruf in `GameInfoStore`); die übrigen Codes behalten die Kachel.
+  2. Vorhang ab dem Klick (`launchBattleNetMac`); die Anmeldung nimmt ihn wie bei Steam weg. 3. Wartendes Update: Spielseite im Client, Warten auf
+  `product.db` (`BattleNetUpdate`), danach Start von selbst; Knopf „In Battle.net aktualisieren“. 4. Aufräumen (`BattleNetTidy`) hinter dem Schalter
+  `battleNetTidyClient` (aus): Client nach dem Spiel verbergen, mit Nightforge beenden, wenn `product.db` keinen Vorgang zeigt und Nightforge ihn gestartet hat.
+  5. `product.db` beobachtet (`BattleNetWatch`): nur eine Änderung dessen, was die Karte zeigt, löst einen Scan aus.
+- **Annahmen, nur live zu klären:** der Agent zeigt `operation` update/repair während der Arbeit und danach nichts, mit `playable` und `updateComplete`;
+  der Update-Knopf auf der Spielseite genügt; `launch <Code>` bei offenem Update wurde nie probiert (darum startet Nightforge erst danach);
+  ob der Client nach dem Spielende ein Fenster zeigt; wie oft der Agent `product.db` schreibt (die Beobachtung fasst Ereignisse 2 s zusammen).
+- **Offen:** Stufe 2 (Einrichten, Installieren aus Nightforge, Fenster rahmen), Stufe 3 und 4 nicht. Texte der Spielseite sind englisch (GamesDB hat keine
+  anderen). Codes ohne Treffer (`wow_classic_era`, `osi`, `anbs`, `gryphon`, `w1r`, `w2r`) bräuchten ihre GamesDB-ID, vor dem Eintragen mit einem Abruf prüfen.
+  Die Hearthstone-Karte nennt im Client `hsb`, GamesDB `hs_beta`.
+
 ## Live-Runde 8.12. (0.3.7, Kandidat 40d9b46b)
 
 Die Pflichtpunkte aus [LIVETEST-0.3.7.md](LIVETEST-0.3.7.md) sind bestanden. Offen blieb:

@@ -1647,6 +1647,7 @@ extension PlayButton {
                    free: game.storeFree,
                    store: game.provider,
                    update: game.pendingUpdate,
+                   updateInClient: game.provider == .battlenet,
                    compact: compact) {
             model.primaryAction()
         }
@@ -1880,6 +1881,8 @@ private struct PlayButton: View {
     var store = Provider.steam
     /// An update Steam downloads first: its size, 0 when not known yet.
     var update: Int64?
+    /// The update is the client's to run (Battle.net): the button says so, and Nightforge starts the game after it.
+    var updateInClient = false
     /// Smaller, for the game bar.
     var compact = false
     let action: () -> Void
@@ -1900,6 +1903,7 @@ private struct PlayButton: View {
         if noSpace { return L10n.t("Continue Download") }
         switch install {
         case .installed where update != nil:
+            if updateInClient { return update! > 0 ? L10n.t("Update in Battle.net · %@", Format.bytes(update!)) : L10n.t("Update in Battle.net") }
             return update! > 0 ? L10n.t("Update & Play · %@", Format.bytes(update!)) : L10n.t("Update & Play")
         case .installed: return demo ? L10n.t("Play Demo") : L10n.t("Play")
         case .notInstalled: return demo ? L10n.t("Download Demo") : L10n.t("Download")

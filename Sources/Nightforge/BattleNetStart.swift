@@ -203,6 +203,7 @@ extension BattleNetClient {
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.activates = false
         configuration.hides = true
+        BattleNetTidy.noteStart()  // for ending it with Nightforge, if the player turned that on
         NSWorkspace.shared.openApplication(at: app, configuration: configuration)
     }
 
