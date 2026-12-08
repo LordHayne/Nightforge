@@ -26,6 +26,8 @@ Protokoll für alle Punkte: `~/Library/Application Support/Nightforge/Logs/wine.
    Spiele startet (A1 bis A4, A6, A7), dann A5 (neues Konto) und zuletzt A8 (Abmelden, Neustart).
 3. **Block B** (Pakete, die erst gebaut werden müssen): erst wenn die Pakete da sind (Push und Workflow, nur mit Thomas' OK).
 4. **Block C** und **D** sind Messrunden von je ein bis zwei Stunden und lassen sich auf eigene Tage legen.
+5. **Block E** (Entscheidungen am Tisch, ohne Testbau) passt an den Anfang oder in eine Pause: Was dort gewählt wird,
+   bestimmt, was als Nächstes gebaut wird.
 
 Immer zuerst `ps` auf ein zweites Nightforge prüfen und den Testbau über seinen Pfad öffnen (nicht über `open -b`).
 
