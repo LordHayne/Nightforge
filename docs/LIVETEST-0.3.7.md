@@ -14,19 +14,35 @@ Protokoll für alle Punkte: `~/Library/Application Support/Nightforge/Logs/wine.
 
 ## Pflicht
 
+**Gelaufen am 8.12.2026, 13:24 bis 14:30, mit dem Kandidaten 40d9b46b.** Alle vier Punkte sind gesehen.
+
+| Punkt | Ergebnis |
+|---|---|
+| GTFO, langer Lauf | DXMT, Bild nach 12 s, 4 min gespielt; der nächste Start nennt den Weg „it has worked on this Mac“ |
+| GTFO, kurzes Ende | nach 29 s über das Spielmenü beendet: „once: its proven way stays“ (ein Lauf davor endete über das Overlay und zählt nicht) |
+| Frostpunk | kein Hinweis; erster Start +1,3 MB Übersetzungen, zweiter Start nichts mehr |
+| Wukong Lauf 1, 3.0 | Absturz um 13:46:50, 125 s nach dem Start, `EXCEPTION_ILLEGAL_INSTRUCTION` |
+| Wukong Lauf 2, 3.0 | Ø 60, max 84, min 11, unteres Fünftel 57 |
+| Wukong Lauf 3, 4.0b3 | Ø 60, max 70, min 44, unteres Fünftel 57; Bild nach 74 s, weil 4.0b3 seinen eigenen Cache aufbaut |
+| Wukong Lauf 4, 3.0 | Ø 59, max 70, min 12, unteres Fünftel 58; `version.bin` vom 29.11. unverändert |
+
+In allen Läufen 1512×982, alles „Niedrig“, FSR 73, Sperre 60 FPS. Der Cache von 3.0 blieb über den Wechsel zu 4.0b3 und
+zurück liegen (`stage_cache.bin` 72,5 → 73,1 MB, nie von vorn). Die Entscheidung zu Wukongs Profil und was sonst offen
+blieb, steht in [TODO.md](TODO.md) unter „Live-Runde 8.12.“.
+
 ### 1. Kandidat einspielen (5 min)
 
-- [ ] Im Worktree von `claude/kandidat-037` (40d9b46b): `env -u SDKROOT ./build.sh --install`.
-- [ ] **Sehen:** Nightforge öffnet aus `~/Applications`, Steam startet einmal neu (neue Steam-Einstellungen) und meldet
+- [x] Im Worktree von `claude/kandidat-037` (40d9b46b): `env -u SDKROOT ./build.sh --install`.
+- [x] **Sehen:** Nightforge öffnet aus `~/Applications`, Steam startet einmal neu (neue Steam-Einstellungen) und meldet
   sich ohne Rückfrage an.
 
 Der Kandidat ersetzt den bisherigen Testbau samt dessen 0.4-Teilen (D3DMetal 4 je Spiel, Startoption, Blitzer).
 
 ### 2. GTFO und die Startregel (8 min)
 
-- [ ] GTFO starten, mindestens 2 Minuten im Spiel bleiben, beenden. **Sehen:** Bild kommt, `wine.log` nennt
+- [x] GTFO starten, mindestens 2 Minuten im Spiel bleiben, beenden. **Sehen:** Bild kommt, `wine.log` nennt
   „Start of GTFO: dxmt“.
-- [ ] GTFO noch einmal starten und innerhalb von 60 s nach dem ersten Bild **über das Spielmenü** beenden (nicht über
+- [x] GTFO noch einmal starten und innerhalb von 60 s nach dem ersten Bild **über das Spielmenü** beenden (nicht über
   Nightforges Overlay). **Sehen:** „GTFO ended … s after its picture, not quit through Nightforge – once: its proven way
   stays“.
 
@@ -35,7 +51,7 @@ den nächsten.
 
 ### 3. Shader-Cache mit DXMT (5 min)
 
-- [ ] „Spiel 2“ aus [LIVETEST-SHADER-CACHE.md](LIVETEST-SHADER-CACHE.md) (Frostpunk, zweimal). **Sehen:** beim zweiten
+- [x] „Spiel 2“ aus [LIVETEST-SHADER-CACHE.md](LIVETEST-SHADER-CACHE.md) (Frostpunk, zweimal). **Sehen:** beim zweiten
   Start kein „Shader werden vorbereitet“, die Dateien wachsen kaum.
 
 ### 4. Vier Wukong-Läufe (22 min)
@@ -43,12 +59,12 @@ den nächsten.
 Vor Lauf 1 und nach jedem Lauf den `stat`-Befehl aus „Spiel 1“ in [LIVETEST-SHADER-CACHE.md](LIVETEST-SHADER-CACHE.md)
 ausführen. Gewechselt wird unter Einstellungen › Grafik › DirectX 12 › „Ändern …“.
 
-- [ ] **Lauf 1, 3.0.** Vor „Spielen“ im Terminal `top -l 30 -s 2 -o cpu -n 10 -stats pid,command,cpu,time > ~/f4b-top.txt`
+- [x] **Lauf 1, 3.0.** Vor „Spielen“ im Terminal `top -l 30 -s 2 -o cpu -n 10 -stats pid,command,cpu,time > ~/f4b-top.txt`
   starten (Probe F4b in [TODO.md](TODO.md): wer rechnet, während Steam neu startet). **Sehen:** `d3dm` ist ein Link auf
   `nightforge-d3dm/3.0`, der Benchmark läuft durch.
-- [ ] **Lauf 2, 3.0.** **Sehen:** kein Shader-Hinweis, `version.bin` unverändert, flüssiger Einstieg.
-- [ ] **Lauf 3, 4.0b3** (die .dmg importieren). **Sehen:** Benchmark läuft; Ø FPS neben die 3.0-Läufe schreiben.
-- [ ] **Lauf 4, wieder 3.0.** **Sehen:** die 3.0-Shader sind noch da (kein Hinweis, gleiche Werte bei `stat`).
+- [x] **Lauf 2, 3.0.** **Sehen:** kein Shader-Hinweis, `version.bin` unverändert, flüssiger Einstieg.
+- [x] **Lauf 3, 4.0b3** (die .dmg importieren). **Sehen:** Benchmark läuft; Ø FPS neben die 3.0-Läufe schreiben.
+- [x] **Lauf 4, wieder 3.0.** **Sehen:** die 3.0-Shader sind noch da (kein Hinweis, gleiche Werte bei `stat`).
 - [ ] Stürzt ein 3.0-Lauf ab: Uhrzeit notieren, die Absturzdateien nicht löschen.
 - [ ] **Entscheiden:** Soll Wukongs Profil fest auf D3DMetal 4?
 

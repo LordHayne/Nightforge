@@ -7,6 +7,31 @@ Umstieg auf winecx 4.7.3 mit D3DMetal (PR #7), dem Controller-Paket (PR #8) und 
 Neue Punkte unten in den passenden Abschnitt, Erledigtes löschen (die Geschichte steht im Git-Log).
 Jeder Punkt nennt, wo man anfängt.
 
+## Live-Runde 8.12. (0.3.7, Kandidat 40d9b46b)
+
+Die Pflichtpunkte aus [LIVETEST-0.3.7.md](LIVETEST-0.3.7.md) sind bestanden. Offen blieb:
+
+- [ ] **Wukong stürzt mit D3DMetal 3.0 ab, `EXCEPTION_ILLEGAL_INSTRUCTION`.** 8.12. um 13:46:50, 125 s nach dem Start;
+  am 29.11. zweimal nach 32 und 46 s. Am 8.12. liefen danach zwei Läufe mit 3.0 und einer mit 4.0b3 durch. Der
+  Aufrufstapel in `CrashContext.runtime-xml` ist leer. Die drei Ordner `UECC-Windows-…` mit `UEMinidump.dmp` liegen in
+  `b1/Saved/Crashes` des Benchmarks und bleiben dort. Während des Laufs vom 8.12. lag zweimal eine andere App vorn.
+  Anfangen: Minidump lesen (welches Modul, welcher Befehl), dann prüfen, ob `ROSETTA_ADVERTISE_AVX` beteiligt ist.
+- [ ] **Entscheidung: Wukongs Profil auf D3DMetal 4?** Gemessen an der Sperre von 60 FPS: 3.0 Ø 60 und 59, Minimum 11
+  und 12, unteres Fünftel 57 und 58; 4.0b3 Ø 60, Minimum 44, unteres Fünftel 57. 4.0b3 hatte den einen tiefen Einbruch
+  nicht. Ein Lauf ist dafür zu wenig, und 4.0b3 muss jeder Spieler selbst von Apple laden. Nächster Schritt: je drei
+  Läufe ohne Sperre mit dem Messlauf (`claude/messlauf-04`).
+- [ ] **Wukong kompiliert nach einem Wechsel der D3DMetal-Fassung selbst neu.** Das Spiel führt einen eigenen Vorab-Cache
+  je gemeldeter Grafikkarte (`b1/Saved/D3DDriverByteCodeBlob_V<Hersteller>_D<Gerät>_….ushaderprecache`): 3.0 meldet mit
+  MetalFX 0x10DE/0x66AF, 4.0b3 0x10DE/0x2684. Nightforge hat darauf keinen Zugriff, der Cache von D3DMetal blieb liegen.
+  In „Bleibt außerhalb von Nightforge“ der Shader-Liste aufnehmen; offen, ob der Rückweg auf 3.0 noch einmal sichtbar
+  kompiliert.
+- [ ] **Zwei Neustarts von Steam kurz nach dem Öffnen, ohne Grund im Protokoll** (13:24:45 und 13:25:33). In der Zeit
+  wurde das externe Laufwerk eingesteckt, `libraryfolders.vdf` trägt 13:25:43. `Engine.restartSteamInBackground` nennt
+  keinen Grund. Anfangen: Grund als Parameter und eine Protokollzeile je Aufrufer (`DriveMoves`, `DriveTakeover`,
+  `Launchers`, `MacSteamPrep`, `LibraryModel`), dann prüfen, ob ein Laufwerk zwei Neustarts auslöst.
+- [ ] **Der Import einer D3DMetal-Fassung entfernt die mitgelieferte** („Wine session ends: D3DMetal is removed“,
+  `Components/d3dmetal` ist danach weg). Prüfen, ob der Rückweg auf 3.0 ohne Apples .dmg angeboten wird.
+
 ## Leistungs-Audit (8.12., `claude/leistung-audit-04`)
 
 Bericht: `docs/recherche/leistung-audit-2026-12.md` (Rangliste in Abschnitt 6). Messrunde: `docs/LIVETEST-0.4.md`, Block F.
@@ -710,6 +735,12 @@ oder ein Bildschirmfoto.
   starten, sofort in Nightforge „Spielen“. Danach lesen: die letzte „System startup time“ in Steams
   `logs/console_log.txt` und in `f4b-top.txt` die obersten Prozesse der ersten 20 s (`Nightforge`/`WindowServer` =
   Vorhang, `oahd-helper` = Rosetta, ein zweites `steam.exe` = der Vorgänger, nichts mit Last = Steam wartet; dann `sample`).
+  **Probe am 8.12. (Wukong nach Frostpunk, Neustart 13:44:09, „System startup time“ 17,26 s statt 5–6 s):** Steam
+  wartet nicht, es rechnet. `wine` lag die ganzen 20 s bei 70–140 % einer CPU, `WindowServer` bei 36–56 % (der Vorhang),
+  zeitweise `ecosystemd` und `ecosystemanalyticsd` bei 30–40 %; `oahd-helper` blieb unter 25 %. Vermutung, nicht
+  geprüft: Der Neustart für ein Spiel läuft mit niedrigerer Priorität auf den Effizienzkernen, das Verhältnis 2,5–3×
+  passt dazu. Anfangen: bei einem solchen Start Priorität und Kernwahl der Wine-Prozesse lesen (`ps -o pri,nice`,
+  `taskpolicy`), dazu ein `sample` von `steam.exe`.
 - [x] **F4 – Windows-Steam braucht auf dem neuen MacBook rund 40 s bis „Logged On“, auf dem Entwicklungs-Mac 6–9 s**
   **Stand 7.12.: behoben.** Die Ursache (Reihenfolge der Netzwerkgeräte, unten) ist seit 0.3.5 korrigiert. Aus
   `console_log`: bis 22.11. 15:14 jeder Start 25–45 s, heute 5,9 s. Die letzten drei Zeitüberschreitungen (23.11. 12:08,
