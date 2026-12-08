@@ -314,7 +314,10 @@ json.dump({"config": [sys.argv[2]], "external_drivers": None, "jsonid": "vrpathr
       PLACED+=("$vrpath")
     fi
   fi
-  mkdir -p "$VR/dxmt-cache"
+  # VR_DXMT_CACHE: another folder for DXMT's translated shaders, for a run whose DXMT translates them
+  # differently (DXMT_NF_MATH); the usual cache would hand back the usual translation.
+  local dxmt_cache=${VR_DXMT_CACHE:-$VR/dxmt-cache}
+  mkdir -p "$dxmt_cache"
   # Nightforge writes a dxmt.conf next to the game before each of its starts, with the player's frame
   # limit (60 FPS lock), MetalFX and shader preparation. Read in a VR run, the 60 held game and stream
   # at 60 instead of the headset's 72 (6.12.). The VR run reads its own file; Nightforge's stays as it is.
@@ -332,7 +335,7 @@ d3d11.preferredMaxFrameRate = 0" > "$VR/dxmt-vr.conf"
   env WINEPREFIX="$NF_PREFIX" WINEMSYNC=1 WINEDEBUG=${GAME_WINEDEBUG:--all} \
     WINEDLLOVERRIDES="dxgi,d3d11,d3d10core,d3d12,d3d12core=n;physxupdateloader,physxupdateloader64=" \
     ROSETTA_ADVERTISE_AVX=1 CX_APPLEGPTK_LIBD3DSHARED_PATH="$WINE_ROOT/lib/external/libd3dshared.dylib" \
-    DXMT_SHADER_CACHE_PATH="$VR/dxmt-cache" DXMT_CONFIG_FILE="$(win_path "$VR/dxmt-vr.conf")" DXMT_NF_LOAD_LOG=1 \
+    DXMT_SHADER_CACHE_PATH="$dxmt_cache" DXMT_CONFIG_FILE="$(win_path "$VR/dxmt-vr.conf")" DXMT_NF_LOAD_LOG=1 \
     SteamAppId=$appid SteamGameId=$appid \
     DXMT_BASALT_IOSURFACE=1 BASALT_CONTROL="$(win_path "$CONTROL")" \
     BASALT_FRAME_TRACE="$(win_path "$LOGS/game-$appid-trace-$stamp.csv")" "${openvr[@]}" "${single_pass[@]}" \

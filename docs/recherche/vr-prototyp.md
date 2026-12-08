@@ -17,6 +17,7 @@
 | Bild im Headset, Kopfbewegung | **bestanden** (6.12., Quest 3 per USB, von Thomas bestätigt) |
 | Messwerte Bildzeit, Kodierzeit, Latenz | gemessen, siehe [Headset-Runde](#headset-runde) |
 | Wo die Zeit eines Bildes bleibt (Spiel ohne Brille, 7. und 8.12.) | gemessen: GPU 15,9 ms, DXMT 1,4 ms je Bild, auf Akku wie am Netzteil; sie fällt mit der Pixelzahl, siehe [Messläufe ohne Brille](#messläufe-ohne-brille-am-712-die-gpu-ist-die-grenze) |
+| DXMTs Übersetzung der Shader (8.12.) | eins zu eins, aber mit strenger Rechnung; gelockert braucht die GPU 14,0 statt 15,9 ms je Bild, das Menü kommt von 63 auf 71 Bilder/s. Nur als Messschalter gebaut |
 
 ## Aufbau
 
@@ -330,11 +331,46 @@ Ein Bild hat 41 Durchgänge (40 Render, 1 Blit). Die teuren, in ms je Bild; die 
 - **Es ist Pixelarbeit, nicht Geometrie.** Die Vertex-Stufen aller Durchgänge brauchen zusammen 0,9 ms. Der Hauptdurchgang kostet 1,25 ms je Million gezeichneter Pixel, der Nebel 0,6.
 - **Das Spiel zeichnet schon beide Augen in einem Durchgang.** Jeder augengroße Durchgang hat zwei Ebenen. Deshalb ändert `VR_SINGLE_PASS=1` nichts, und die frühere Annahme, jedes Auge werde einzeln gezeichnet, war für dieses Spiel falsch.
 - **Auf unserer Seite ist nichts doppelt.** Keine zusätzlichen Kopien, das Fenster auf dem Mac kostet 0,07 ms, die Ausgabe in die Augenbilder 0,3 ms.
-- Offen bleibt, ob der übersetzte Shader des Hauptdurchgangs langsamer ist, als er sein müsste. Das ließe sich am ausgegebenen Shader prüfen; gemessen ist es nicht.
+- Ob der übersetzte Shader des Hauptdurchgangs langsamer ist, als er sein müsste, steht im nächsten Abschnitt.
+
+**Shader des Hauptdurchgangs und DXMTs Übersetzung:** 8. Dezember, 15:36 bis 15:47, drei Läufe im Hauptmenü am Netzteil. Das Durchgangs-Protokoll nennt jetzt zu jedem Durchgang die Zeichenaufrufe und ihre Shader. Der Patch `dxmt-0.80-vr-shader-probe.patch` schreibt den Direct3D-Code der Shader mit (`DXMT_NF_SHADER_DUMP`) und kann die Rechenweise der Pixel-Shader umstellen (`DXMT_NF_MATH`). Die Übersetzung stammt aus DXMTs Shader-Cache und ist mit `llvm-dis` gelesen; `engine/vr/shader-look.py` stellt beides nebeneinander.
+
+Was der Hauptdurchgang zeichnet:
+
+- 583 Zeichenaufrufe, bis auf einen alle mit demselben Pixel-Shader (`ps_eba02493`). Der Vorabdurchgang zeichnet dieselben 583 Objekte mit einem kleinen Shader, der Nebel-Durchgang hat 22 Aufrufe mit fünf Shadern.
+- Der Shader hat 1037 Direct3D-Anweisungen. 90 davon fragen eine Schattenkarte ab: weiche Schatten an drei Stellen (Hauptlicht und zwei Schleifen über weitere Lichter), jede mit Zweigen für 1, 4, 9 oder 16 Abfragen. Dazu kommen 10 Texturabfragen und 5 Schleifen. Wie viele Lichter und welche Güte im Menü laufen, zeigt der Code nicht.
+
+Wie DXMT ihn übersetzt:
+
+- **Eins zu eins.** 220 `mad` werden 220 `air.fma`, 90 `sample_c_lz` werden 90 `sample_compare_depth_2d` auf fester Stufe 0, 142 `mul` werden 142 `fmul`, 24 `dp3` werden 24 `air.dot`. Um die Abfragen steht nichts Zusätzliches, keine Prüfungen, kein Begrenzen.
+- Der Zwischencode hat 2982 Zeilen; die Hälfte davon sortiert nur Register um, was der Compiler der GPU auflöst.
+- Der Shader verwirft keine Pixel und schreibt keine eigene Tiefe. Die GPU kann verdeckte Flächen also aussortieren, bevor sie rechnet. Ob sie es tut, zeigt die Messung nicht: Diese GPU bietet als Zähler nur Zeitstempel, keine Zahl gerechneter Pixel.
+- **Der Unterschied liegt in der Rechenweise.** DXMT erlaubt dem Compiler der GPU, Rechnungen umzuformen (zusammenfassen, umsortieren, Kehrwert statt Division), wenn der Direct3D-Code das Kennzeichen `refactoringAllowed` trägt. 108 der 120 Shader, die das Spiel bis ins Menü anlegt, sind Shader Model 4.0 und tragen es nicht; die 12 mit Shader Model 5.0 tragen es alle. Die 108 übersetzt DXMT mit strenger Rechnung: Im Hauptshader hat keiner der 665 Rechenschritte eine Erlaubnis.
+
+Gemessen, je 30 s am Ende des Laufs, Zeiten in ms je Bild:
+
+| Lauf | Bilder/s | GPU | Hauptdurchgang | Nebel | alle Spannen |
+|---|---|---|---|---|---|
+| wie bisher, streng | 63,0 | 15,9 | 7,35 | 3,51 | 16,7 |
+| gelockert (`DXMT_NF_MATH=relaxed`) | 71,4 | 14,0 | 6,90 | 2,32 | 14,8 |
+| dazu „kein NaN, kein Unendlich“ (`fast`, Metals Voreinstellung) | 71,5 | 14,0 | 6,90 | 2,32 | 14,8 |
+
+- **1,9 ms je Bild weniger bei gleicher Pixelzahl**, 12 % der GPU-Zeit. Das Menü kommt damit von 63 auf 71 Bilder/s und liegt an der Grenze von 13,9 ms, nicht darunter: Die GPU bleibt zu 100 % belegt.
+- Der Nebel gewinnt ein Drittel (1,2 ms), der Hauptdurchgang 6 % (0,45 ms), der Rest zusammen 0,25 ms. „Gelockert“ sind die Erlaubnisse, die DXMT bei gekennzeichneten Shadern ohnehin setzt. Die Annahme „kein NaN, kein Unendlich“ bringt darüber hinaus nichts.
+- DXMTs Ausgabe ändert sich dabei kaum (2979 statt 2982 Zeilen, 654 von 662 Rechenschritten mit Erlaubnis). Den Gewinn holt der Compiler der GPU.
+- Das Bild aus dem Strom zeigt in allen drei Läufen dieselbe Szene mit gleichem Licht, Nebel und Glanz auf dem Boden. Pixel für Pixel ist es nicht verglichen: Die Testbewegung des Kopfes steht zum Zeitpunkt des Bildes jeweils woanders.
+- Umgestellt sind nur Pixel-Shader. Vertex-Shader rechnen wie bisher, damit Vorabdurchgang und Hauptdurchgang dieselbe Tiefe ergeben.
+
+Was das nicht trägt:
+
+- Gemessen ist das Hauptmenü, ohne Brille, an einem Spiel. Im Level können andere Shader zählen.
+- Ein Shader, der sich auf die genaue Rechnung verlässt (etwa Rauschen aus Nachkommastellen), kann gelockert anders aussehen. Gesehen wurde das hier nicht; geprüft ist nur diese eine Szene.
+- Warum die Shader-Model-4.0-Shader das Kennzeichen nicht tragen, ist nicht untersucht. Fehlt es bei 4.0 grundsätzlich, träfe die strenge Rechnung viele Unity-Spiele unter DXMT, auch außerhalb von VR. Das ist eine Vermutung aus diesem einen Spiel.
+- Mehr als diese 1,9 ms hat die Übersetzung nicht gezeigt. Die übrigen 6,9 ms des Hauptdurchgangs kommen nach diesem Befund aus dem, was das Spiel rechnen lässt: bis zu 16 Abfragen der Schattenkarte je Licht und Pixel.
 
 **Nebenwirkung der Messreihe, behoben:** Das Zurückspielen der Spieleinstellungen (`reg export`, danach `reg import`) hat vier Werte beschädigt. Unity legt Kommazahlen als 8 Byte unter dem Typ `REG_DWORD` ab; Wines `reg export` schreibt davon nur 4 Byte. Die vier Lautstärkeregler des Spiels standen danach auf dem kleinsten Wert. Der Vergleich „Wert für Wert“ hat das nicht gezeigt, weil auch `reg query` nur 4 Byte anzeigt.
 
-- Behoben: Die vier Werte `Slider_…Volume` sind entfernt, das Spiel nimmt beim nächsten Start seine Voreinstellung. Hatte Thomas eigene Lautstärken eingestellt, sind sie verloren und im Spiel neu zu setzen. Die gesicherten 4 Byte (alle null) passen zu glatten Werten wie 1,0 oder 0,5.
+- Behoben: Die vier Werte `Slider_…Volume` sind entfernt; beim nächsten Start (15:36) hat das Spiel sie selbst neu geschrieben, alle vier stehen auf 1,0. Hatte Thomas eigene Lautstärken eingestellt, sind sie verloren und im Spiel neu zu setzen. Die gesicherten 4 Byte (alle null) passen zu glatten Werten wie 1,0 oder 0,5.
 - Die Körpergröße (`SaveHVRHeight`) steht auf 1,60 m; das Spiel hat sie selbst neu geschrieben, und die gesicherten 4 Byte passen zu 1,60.
 - Die Messwerte berührt das nicht: Die Bilder aus dem Strom zeigen vor und nach dem Zurückspielen dieselbe Ansicht des Menüs.
 - Für künftige Läufe: Einstellungen eines Unity-Spiels nicht mit `reg export` und `reg import` sichern. Nur die ganzzahligen Werte merken, die ein Lauf ändert, und genau diese mit `reg add` zurücksetzen.
@@ -352,7 +388,8 @@ Was die Messung nicht trägt:
 
 **Hebel für die GPU-Zeit** (Netzteil, Energiemodus, das Fenster des Spiels und seine Einstellungen sind es nicht, siehe oben):
 
-- die beiden teuren Durchgänge billiger machen (Hauptdurchgang 7,4 ms, Nebel 3,5 ms): Dazu wäre zuerst der übersetzte Shader des Hauptdurchgangs anzusehen;
+- die Pixel-Shader gelockert rechnen lassen: 1,9 ms je Bild im Menü, gemessen, ohne einen Pixel zu streichen. Heute nur als Messschalter im Patch `dxmt-0.80-vr-shader-probe.patch`; als Einstellung bräuchte es einen eigenen Schalter in DXMT und den Blick in ein Level und in die Brille;
+- die beiden teuren Durchgänge sind danach weiter die teuren (Hauptdurchgang 6,9 ms, Nebel 2,3 ms). An der Übersetzung liegt das nicht mehr, sondern an den weichen Schatten und am Nebel des Spiels;
 - am Rand weniger Pixel zeichnen statt nur kodieren (Foveated Rendering): bis zu einem Drittel weniger GPU-Zeit, braucht aber Unterstützung in DXMT oder im Spiel, die es heute nicht gibt;
 - überall weniger Pixel zeichnen (1472×1536 je Auge hielte im Menü 72 Bilder/s), mit oder ohne Hochrechnen durch MetalFX: widerspricht Thomas' Vorgabe „nicht weniger Pixel“.
 
@@ -524,8 +561,8 @@ Der Kodierer ist damit der größte Posten: Das fast stehende Bild braucht 12,5 
 - **Abbrüche über WLAN:** Ursache finden (Ping-Mitschnitt der nächsten Runde).
 - **Ruckler:** Die GPU ist die Grenze ([Messläufe ohne Brille](#messläufe-ohne-brille-am-712-die-gpu-ist-die-grenze)). GPU-Arbeit je Bild senken, ohne Pixel zu streichen, dann erneut messen. Der Strom bleibt nach einem Abbruch etwa eine Minute bei 50 Bildern/s; Grund offen.
 - **Messläufe ohne Brille** (`engine/vr/vr-load-rounds.sh`): in einem Level statt im Hauptmenü wiederholen (Akku und Netzteil geben dasselbe). Mit `PASS_LOG=1` zeigt der Lauf dann auch, welche Durchgänge dort die Zeit nehmen. Für das Menü ist das gemessen: Hauptdurchgang 7,4 ms, Nebel 3,5 ms.
-- **Shader des Hauptdurchgangs:** prüfen, ob DXMTs Übersetzung ihn langsamer macht als nötig.
-- **Lautstärke in Gunman Contracts:** steht nach der Messreihe vom 8.12. auf der Voreinstellung des Spiels; bei Bedarf im Spiel neu setzen.
+- **Gelockerte Rechnung in den Pixel-Shadern** (`DXMT_NF_MATH=relaxed`, 1,9 ms je Bild im Menü): in einem Level und in der Brille ansehen, ob das Bild gleich bleibt. Danach entscheiden, ob daraus eine Einstellung von DXMT wird, für VR oder für alle Spiele ohne das Kennzeichen. Ein solcher Patch ändert DXMT (LGPL) und braucht vor dem Ausliefern Thomas' Ja.
+- **Lautstärke in Gunman Contracts:** steht nach der Messreihe vom 8.12. auf der Voreinstellung des Spiels (alle vier Regler 1,0); bei Bedarf im Spiel neu setzen.
 - **Im Headset prüfen:** ausdrückliches Urteil zur Bildschärfe; Neuausrichten mit beiden Sticks.
 - **Im Headset prüfen, neu:** `STREAMER_ARGS="--foveation light --encoder-input nv12"` (dann `alvr`), ob die Ränder sauber entzerrt sind und die Farben stimmen. `VR_SINGLE_PASS=1` entfällt: Der Schalter ändert an der Bildrate nichts.
 - Der Strom nennt keine Farbangaben (BT.709, Videobereich), mit BGRA wie mit NV12. So war es schon vorher; ob der Client dann richtig rät, zeigt der Vergleich in der Brille.

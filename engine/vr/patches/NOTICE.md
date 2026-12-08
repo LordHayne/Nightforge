@@ -77,5 +77,14 @@ Brille noch nicht. Das Muster der Namen: Die Patches werden in der Reihenfolge d
 `dxmt-0.80-vr-pass-log.patch` (für den Prototyp geschrieben, ändert DXMT, LGPL-2.1; nur zum
 Messen, wird nicht ausgeliefert): mit `DXMT_NF_PASS_LOG=1` bekommt jeder Render-, Compute- und Blit-Durchgang
 Zeitstempel der GPU an seinen Stufengrenzen, und alle fünf Sekunden steht im Protokoll, was jeder Durchgang
-eines Bildes gekostet hat. Alles liegt auf der Metal-Seite (`winemetal.so`). Geprüft mit `hello_xr` und mit
+eines Bildes gekostet hat. Eine zweite Zeile je Render-Durchgang nennt seine Zeichenaufrufe und die Shader,
+die sie benutzen. Alles liegt auf der Metal-Seite (`winemetal.so`). Geprüft mit `hello_xr` und mit
 einem Spiel ohne Brille.
+
+`dxmt-0.80-vr-shader-probe.patch` (für den Prototyp geschrieben, ändert DXMT, LGPL-2.1; nur zum
+Messen, wird nicht ausgeliefert): `DXMT_NF_SHADER_DUMP=<Ordner>` legt den Direct3D-Code jedes Shaders dort ab,
+benannt nach der SHA-1, nach der DXMT seine Metal-Funktionen benennt. `DXMT_NF_MATH=relaxed` gibt den
+Rechenschritten aller Pixel-Shader die Erlaubnisse, die DXMT sonst nur bei gekennzeichneten Shadern setzt
+(`fast` zusätzlich „kein NaN, kein Unendlich“). Ein solcher Lauf braucht einen eigenen Ordner für DXMTs
+Shader-Cache (`VR_DXMT_CACHE`), sonst kommt die gewohnte Übersetzung aus dem Cache. Geprüft mit einem Spiel
+ohne Brille.

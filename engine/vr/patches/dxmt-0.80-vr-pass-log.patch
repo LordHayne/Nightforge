@@ -3,15 +3,19 @@ Nightforge VR prototype: what each pass of a frame costs on the GPU
 With DXMT_NF_PASS_LOG=1 every render, compute and blit pass gets GPU timestamps at its stage
 boundaries (Metal counter sample buffers), and every five seconds the log gets one line per pass
 of a frame: its place in the frame (counted from the last Present), its target, and the time of
-its vertex and fragment stage. All of it sits on the Metal side (winemetal.so). Without the
-variable nothing changes. Measuring only; local testing. engine/vr/pass-lines.py reads the lines.
+its vertex and fragment stage. A second line per render pass gives its draw calls a frame and the
+shaders they use, by the names DXMT gives their Metal functions (vs_/ps_, the first eight digits
+of the SHA-1 of the Direct3D bytecode, the variant). All of it sits on the Metal side
+(winemetal.so). Without the variable nothing changes. Measuring only; local testing.
+engine/vr/pass-lines.py reads the lines.
 
 --- a/src/winemetal/unix/winemetal_unix.c
 +++ b/src/winemetal/unix/winemetal_unix.c
-@@ -15,6 +15,307 @@
+@@ -14,7 +14,390 @@
+ #define WINEMETAL_API
  #include "../winemetal_thunks.h"
  #include "../airconv_thunks.h"
- 
++
 +/*
 + * Nightforge VR pass log (measuring only, local testing): with DXMT_NF_PASS_LOG=1 every render,
 + * compute and blit pass gets GPU timestamps at its stage boundaries, and every five seconds the
@@ -27,6 +31,7 @@ variable nothing changes. Measuring only; local testing. engine/vr/pass-lines.py
 +#define NF_PASS_MAX 512      /* passes per command buffer */
 +#define NF_PASS_KEYS 1024
 +#define NF_PASS_POOL 32
++#define NF_PASS_USES 6       /* pipeline states told apart per pass */
 +
 +struct nf_pass { /* no padding: compared with memcmp */
 +  uint16_t ordinal;
@@ -36,9 +41,15 @@ variable nothing changes. Measuring only; local testing. engine/vr/pass-lines.py
 +  uint32_t width, height;
 +};
 +
++struct nf_pass_use {
++  const char *label; /* the pipeline state's shaders, kept for good */
++  uint64_t draws;
++};
++
 +struct nf_pass_sum {
 +  struct nf_pass pass;
-+  uint64_t count, vertex, fragment;
++  uint64_t count, vertex, fragment, draws;
++  struct nf_pass_use uses[NF_PASS_USES + 2];
 +};
 +
 +@interface NFPassLogState : NSObject {
@@ -47,12 +58,30 @@ variable nothing changes. Measuring only; local testing. engine/vr/pass-lines.py
 +  uint32_t used, count;
 +  struct nf_pass passes[NF_PASS_MAX];
 +  uint32_t first_sample[NF_PASS_MAX];
++  uint32_t draws[NF_PASS_MAX];
++  struct nf_pass_use uses[NF_PASS_MAX][NF_PASS_USES];
++}
++@end
++
++/* Goes with a render encoder: which pass its draws belong to, and the pipeline state in use. */
++@interface NFPassRef : NSObject {
++@public
++  NFPassLogState *state;
++  uint32_t index;
++  const char *label;
 +}
 +@end
 +
 +@implementation NFPassLogState
 +- (void)dealloc {
 +  [samples release];
++  [super dealloc];
++}
++@end
++
++@implementation NFPassRef
++- (void)dealloc {
++  [state release];
 +  [super dealloc];
 +}
 +@end
@@ -65,7 +94,38 @@ variable nothing changes. Measuring only; local testing. engine/vr/pass-lines.py
 +static uint64_t nf_unsampled, nf_bad, nf_window_wall, nf_window_gpu;
 +static _Atomic uint32_t nf_ordinal;
 +static _Atomic uint64_t nf_frames, nf_passes_total;
-+static char nf_state_key;
++static char nf_state_key, nf_ref_key, nf_pso_key;
++
++/* A pipeline state is told by its shaders: DXMT names a function after the hash of its Direct3D
++   bytecode (vs_<hash>_<variant>, ps_<hash>_<variant>). */
++static void
++nf_pass_log_name_pso(id pso, id<MTLFunction> vertex, id<MTLFunction> fragment) {
++  if (!pso)
++    return;
++  NSString *label = [NSString stringWithFormat:@"%@+%@", vertex.name ?: @"-", fragment.name ?: @"-"];
++  char *copy = strdup(label.UTF8String); /* never freed: the sums point at it */
++  objc_setAssociatedObject(pso, &nf_pso_key, [NSValue valueWithPointer:copy], OBJC_ASSOCIATION_RETAIN);
++}
++
++static void
++nf_pass_log_pso(NFPassRef *ref, id pso) {
++  NSValue *name = objc_getAssociatedObject(pso, &nf_pso_key);
++  ref->label = name ? (const char *)name.pointerValue : "unnamed";
++}
++
++static void
++nf_pass_log_draw(NFPassRef *ref) {
++  NFPassLogState *state = ref->state;
++  struct nf_pass_use *uses = state->uses[ref->index];
++  state->draws[ref->index]++;
++  for (unsigned i = 0; i < NF_PASS_USES; i++) {
++    if (!uses[i].label || uses[i].label == ref->label) {
++      uses[i].label = ref->label;
++      uses[i].draws++;
++      return;
++    }
++  }
++}
 +
 +static int
 +nf_pass_log_enabled(void) {
@@ -144,6 +204,16 @@ variable nothing changes. Measuring only; local testing. engine/vr/pass-lines.py
 +      sum->pass = state->passes[i];
 +    }
 +    sum->count++;
++    sum->draws += state->draws[i];
++    for (unsigned u = 0; u < NF_PASS_USES && state->uses[i][u].label; u++) {
++      for (unsigned v = 0; v < NF_PASS_USES + 2; v++) {
++        if (!sum->uses[v].label || sum->uses[v].label == state->uses[i][u].label) {
++          sum->uses[v].label = state->uses[i][u].label;
++          sum->uses[v].draws += state->uses[i][u].draws;
++          break;
++        }
++      }
++    }
 +    if (!stamps) {
 +      nf_bad++;
 +      continue;
@@ -176,7 +246,7 @@ variable nothing changes. Measuring only; local testing. engine/vr/pass-lines.py
 +      uint64_t frames = atomic_exchange(&nf_frames, 0), passes = atomic_exchange(&nf_passes_total, 0);
 +      double per = frames ? (double)frames : 1.0; /* a game that never presents: per period */
 +      double to_ms = tick_ns * 1e-6 / per;
-+      size_t room = 512 + 200 * (size_t)nf_sum_count;
++      size_t room = 512 + 1400 * (size_t)nf_sum_count;
 +      qsort(nf_sums, nf_sum_count, sizeof(nf_sums[0]), nf_pass_cmp);
 +      report = malloc(room);
 +      if (report) {
@@ -187,7 +257,7 @@ variable nothing changes. Measuring only; local testing. engine/vr/pass-lines.py
 +            seconds, (unsigned long long)frames, passes / per, (unsigned long long)nf_unsampled,
 +            (unsigned long long)nf_bad, tick_ns
 +        );
-+        for (uint32_t k = 0; k < nf_sum_count && room - length > 200; k++) {
++        for (uint32_t k = 0; k < nf_sum_count && room - length > 1400; k++) {
 +          const struct nf_pass_sum *sum = &nf_sums[k];
 +          const struct nf_pass *pass = &sum->pass;
 +          if (pass->kind == 0)
@@ -204,6 +274,17 @@ variable nothing changes. Measuring only; local testing. engine/vr/pass-lines.py
 +                report + length, room - length, "[nightforge-vr] pass %03u %s | %.2f a frame | %.3f ms\n",
 +                pass->ordinal, pass->kind == 1 ? "compute" : "blit", sum->count / per, sum->fragment * to_ms
 +            );
++          if (sum->draws) {
++            length += snprintf(
++                report + length, room - length, "[nightforge-vr] pass %03u draws %.1f a frame:", pass->ordinal,
++                sum->draws / per
++            );
++            for (unsigned v = 0; v < NF_PASS_USES + 2 && sum->uses[v].label; v++)
++              length += snprintf(
++                  report + length, room - length, " %.112s x%.1f", sum->uses[v].label, sum->uses[v].draws / per
++              );
++            length += snprintf(report + length, room - length, "\n");
++          }
 +        }
 +      }
 +    }
@@ -217,7 +298,7 @@ variable nothing changes. Measuring only; local testing. engine/vr/pass-lines.py
 +    }
 +  }
 +  os_unfair_lock_unlock(&nf_lock);
-+
+ 
 +  if (report) {
 +    (void)!write(2, report, length); /* one write: the block stays together in the log */
 +    free(report);
@@ -265,13 +346,13 @@ variable nothing changes. Measuring only; local testing. engine/vr/pass-lines.py
 +  return base;
 +}
 +
-+static void
++static NFPassRef *
 +nf_pass_log_render(id<MTLCommandBuffer> cmdbuf, MTLRenderPassDescriptor *descriptor) {
 +  NFPassLogState *state = nil;
 +  struct nf_pass *pass = NULL;
 +  uint32_t base = nf_pass_begin(cmdbuf, 4, &state, &pass);
 +  if (base == UINT32_MAX)
-+    return;
++    return nil;
 +  id<MTLTexture> target = nil;
 +  NSUInteger level = 0;
 +  for (unsigned i = 0; i < 8; i++) {
@@ -311,12 +392,17 @@ variable nothing changes. Measuring only; local testing. engine/vr/pass-lines.py
 +  attachment.endOfVertexSampleIndex = base + 1;
 +  attachment.startOfFragmentSampleIndex = base + 2;
 +  attachment.endOfFragmentSampleIndex = base + 3;
++  NFPassRef *ref = [[NFPassRef alloc] init];
++  ref->state = [state retain];
++  ref->index = state->count - 1;
++  ref->label = "unnamed";
++  return ref;
 +}
 +
  typedef int NTSTATUS;
  #define STATUS_SUCCESS 0
  #define STATUS_UNSUCCESSFUL 0xC0000001
-@@ -421,6 +722,22 @@
+@@ -421,6 +804,22 @@
  static NTSTATUS
  _MTLCommandBuffer_blitCommandEncoder(void *obj) {
    struct unixcall_generic_obj_obj_ret *params = obj;
@@ -339,7 +425,7 @@ variable nothing changes. Measuring only; local testing. engine/vr/pass-lines.py
    params->ret = (obj_handle_t)[(id<MTLCommandBuffer>)params->handle blitCommandEncoder];
    return STATUS_SUCCESS;
  }
-@@ -428,6 +745,23 @@
+@@ -428,6 +827,23 @@
  static NTSTATUS
  _MTLCommandBuffer_computeCommandEncoder(void *obj) {
    struct unixcall_generic_obj_uint64_obj_ret *params = obj;
@@ -363,17 +449,84 @@ variable nothing changes. Measuring only; local testing. engine/vr/pass-lines.py
    params->ret = (obj_handle_t)[(id<MTLCommandBuffer>)params->handle
        computeCommandEncoderWithDispatchType:params->arg ? MTLDispatchTypeConcurrent : MTLDispatchTypeSerial];
    return STATUS_SUCCESS;
-@@ -486,6 +820,9 @@
+@@ -486,7 +902,14 @@
      descriptor.tileHeight = info->tile_height;
    }
  
-+  if (nf_pass_log_enabled())
-+    nf_pass_log_render((id<MTLCommandBuffer>)params->handle, descriptor);
++  NFPassRef *nf_ref = nf_pass_log_enabled() ? nf_pass_log_render((id<MTLCommandBuffer>)params->handle, descriptor) : nil;
 +
    params->ret = (obj_handle_t)[(id<MTLCommandBuffer>)params->handle renderCommandEncoderWithDescriptor:descriptor];
++  if (nf_ref) {
++    if (params->ret)
++      objc_setAssociatedObject((id)params->ret, &nf_ref_key, nf_ref, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
++    [nf_ref release];
++  }
  
    [descriptor release];
-@@ -1228,6 +1565,8 @@
+   return STATUS_SUCCESS;
+@@ -594,6 +1017,8 @@
+                                                                                            reflection:nil
+                                                                                                 error:&err];
+   params->ret_error = (obj_handle_t)err;
++  if (nf_pass_log_enabled())
++    nf_pass_log_name_pso((id)params->ret_pso, descriptor.vertexFunction, descriptor.fragmentFunction);
+   if (!err && info->binary_archive_for_serialization) {
+     [(id<MTLBinaryArchive>)info->binary_archive_for_serialization addRenderPipelineFunctionsWithDescriptor:descriptor
+                                                                                                      error:&err];
+@@ -860,6 +1285,7 @@
+   struct unixcall_generic_obj_cmd_noret *params = obj;
+   const struct wmtcmd_base *next = params->cmd_head.ptr;
+   id<MTLRenderCommandEncoder> encoder = (id<MTLRenderCommandEncoder>)params->encoder;
++  NFPassRef *nf_ref = nf_pass_log_enabled() ? objc_getAssociatedObject(encoder, &nf_ref_key) : nil;
+   while (next) {
+     switch ((enum WMTRenderCommandType)next->type) {
+     default:
+@@ -946,6 +1372,8 @@
+     case WMTRenderCommandSetPSO: {
+       struct wmtcmd_render_setpso *body = (struct wmtcmd_render_setpso *)next;
+       [encoder setRenderPipelineState:(id<MTLRenderPipelineState>)body->pso];
++      if (nf_ref)
++        nf_pass_log_pso(nf_ref, (id)body->pso);
+       break;
+     }
+     case WMTRenderCommandSetDSSO: {
+@@ -967,6 +1395,8 @@
+     }
+     case WMTRenderCommandDraw: {
+       struct wmtcmd_render_draw *body = (struct wmtcmd_render_draw *)next;
++      if (nf_ref)
++        nf_pass_log_draw(nf_ref);
+       [encoder drawPrimitives:(MTLPrimitiveType)body->primitive_type
+                   vertexStart:body->vertex_start
+                   vertexCount:body->vertex_count
+@@ -976,6 +1406,8 @@
+     }
+     case WMTRenderCommandDrawIndexed: {
+       struct wmtcmd_render_draw_indexed *body = (struct wmtcmd_render_draw_indexed *)next;
++      if (nf_ref)
++        nf_pass_log_draw(nf_ref);
+       [encoder drawIndexedPrimitives:(MTLPrimitiveType)body->primitive_type
+                           indexCount:body->index_count
+                            indexType:(MTLIndexType)body->index_type
+@@ -988,6 +1420,8 @@
+     }
+     case WMTRenderCommandDrawIndirect: {
+       struct wmtcmd_render_draw_indirect *body = (struct wmtcmd_render_draw_indirect *)next;
++      if (nf_ref)
++        nf_pass_log_draw(nf_ref);
+       [encoder drawPrimitives:(MTLPrimitiveType)body->primitive_type
+                 indirectBuffer:(id<MTLBuffer>)body->indirect_args_buffer
+           indirectBufferOffset:body->indirect_args_offset];
+@@ -995,6 +1429,8 @@
+     }
+     case WMTRenderCommandDrawIndexedIndirect: {
+       struct wmtcmd_render_draw_indexed_indirect *body = (struct wmtcmd_render_draw_indexed_indirect *)next;
++      if (nf_ref)
++        nf_pass_log_draw(nf_ref);
+       [encoder drawIndexedPrimitives:(MTLPrimitiveType)body->primitive_type
+                            indexType:(MTLIndexType)body->index_type
+                          indexBuffer:(id<MTLBuffer>)body->index_buffer
+@@ -1228,6 +1664,8 @@
  static NTSTATUS
  _MTLCommandBuffer_presentDrawable(void *obj) {
    struct unixcall_generic_obj_obj_noret *params = obj;
@@ -382,7 +535,7 @@ variable nothing changes. Measuring only; local testing. engine/vr/pass-lines.py
    [(id<MTLCommandBuffer>)params->handle presentDrawable:(id<MTLDrawable>)params->arg];
    return STATUS_SUCCESS;
  }
-@@ -1235,6 +1574,8 @@
+@@ -1235,6 +1673,8 @@
  static NTSTATUS
  _MTLCommandBuffer_presentDrawableAfterMinimumDuration(void *obj) {
    struct unixcall_generic_obj_obj_double_noret *params = obj;

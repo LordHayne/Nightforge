@@ -13,6 +13,9 @@
 #   KEEP_VIDEO=1    keep the encoded streams (about 0.9 GB a run); otherwise one picture of each stays
 #   PASS_LOG=1      also what each pass of a frame costs on the graphics unit (DXMT_NF_PASS_LOG,
 #                   read by pass-lines.py)
+#   DXMT_NF_MATH=relaxed with VR_DXMT_CACHE=<empty folder>: the pixel shaders translated with relaxed
+#                   arithmetic; DXMT_NF_SHADER_DUMP=<folder> keeps the Direct3D bytecode of the game's
+#                   shaders (both dxmt-0.80-vr-shader-probe.patch)
 #
 # Needs Nightforge open (its Steam carries the game), the screen unlocked and the Mac on its power
 # adapter: behind the lock screen or on battery the times would not be the ones a player gets. It
@@ -23,7 +26,7 @@ HERE=${0:A:h}
 VR=${NF_VR:-$HOME/Library/Caches/nightforge-vr}
 LOGS=$VR/logs
 (( $# )) || set -- 2421750 GunmanContracts.exe -force-d3d11
-(( $# >= 2 )) || { sed -n '2,17p' "$0"; exit 2; }
+(( $# >= 2 )) || { sed -n '2,20p' "$0"; exit 2; }
 appid=$1
 seconds=${LOCAL_SECONDS:-120}
 rounds=(${=ROUNDS:-normal single})
