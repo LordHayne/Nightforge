@@ -398,6 +398,68 @@ Vom Spiel erfährt der Sender nur über den Steuerkanal:
 - Der Snapshot-Controller als Eingang für `InputRouter`.
 - Wie Raum und Leinwand aussehen, legt Thomas fest, bevor es Produkt wird.
 
+## Leinwand, Stufe L1
+
+Gebaut ist die Sender-Seite der Leinwand, geprüft ohne Brille (8.12.). Nightforges App ist nicht angefasst. Der Code steht im Patch `engine/vr/patches/trailbridge-streamer-l1-canvas.patch` (wird nach dem Foveation-Patch angewendet, siehe `NOTICE.md`).
+
+### Was es ist
+
+- **`--canvas`** am Sender (nur mit `--runtime`): Ohne den Schalter ändert sich nichts. Mit ihm zeichnet `CanvasSource` (`BasaltCore/CanvasSource.swift`) ein Bild als Rechteck in einem dunklen Raum, einmal je Auge, in zwei eigene IOSurfaces der Größe `perEyeResolution`, in der Bildrate der Brille und für die jeweils neueste Kopfhaltung (Zeitstempel dieser Haltung). Ein Metal-Kernel schneidet je Pixel den Sehstrahl mit der Ebene der Leinwand. Danach geht das Bild denselben Weg wie das eines Spiels: Der Rumpf von `link.onFrame` ist die Funktion `submitEyes` (Kompositor, Kodierer, Versand), die beide Quellen rufen.
+- **Wo die Leinwand steht:** 2,0 m vor dem Kopf, 2,4 m breit, Höhe nach dem Seitenverhältnis des Bildes, Mitte auf Augenhöhe, aufrecht und dem Kopf zugewandt; nur die Blickrichtung am Boden zählt, nicht die Neigung. Die Maße stehen an einer Stelle (`CanvasSource.Layout`). Sie stehen im Augenblick der ersten Kopfhaltung fest und werden bei jedem Wechsel zurück zur Leinwand neu genommen (nach einem Spiel sieht der Spieler sonst vielleicht in eine andere Richtung). Das Aussehen (Raumfarbe, Rand) ist vorläufig, schlicht und dunkel.
+- **Umschalten** (`SourceSwitch`): Leinwand bis zum ersten Spielbild; zurück bei `onTeardown`; zurück auch nach einer Sekunde ohne Spielbild. Beim Wechsel `encoder.forceKeyframe()`, die Seite, die den Schirm verliert, wird zurückgesetzt (zur Laufzeit `resetInputs()`, zur Leinwand die Zeile `reset`). Knöpfe der Brille gehen an die Laufzeit, solange das Spiel sichtbar ist, sonst als Zeilen auf den Kanal (`InputRoute`).
+- **Ersatz für Nightforges Fenster:** `basalt-streamer canvas-feed` legt eine globale IOSurface (BGRA, 1280x800) an und füllt sie mit 30 Hz: dunkle Fläche, Schriftzug, Bildzähler, farbige Ecken (rot oben links, grün oben rechts, blau unten links, weiß unten rechts: zeigen eine Spiegelung) und ein Balken, der das Bild zweimal in der Sekunde durchquert. Er nennt die Fläche einmal je Sekunde.
+
+### Zeilenprotokoll
+
+Eine Zeile UTF-8 je Nachricht, mit Zeilenvorschub (`CanvasChannel`).
+
+| Richtung | Zeile | Bedeutung |
+|---|---|---|
+| Eltern → Sender (Standardeingabe) | `surface <id> <breite> <höhe>` | Das Bild der Leinwand ist die globale IOSurface `<id>` (BGRA). Wiederholen ist harmlos; die Größe nimmt der Sender aus der Fläche |
+| | `surface none` | kein Bild |
+| | `test-button <pfad> <on\|off\|zahl>` | ein erdachter Knopf, nur mit `--test-head-pose`, für Läufe ohne Brille |
+| Sender → Eltern (Standardausgabe, zwischen den Protokollzeilen des Senders) | `NF-CANVAS session <canvas\|game>` | was die Brille jetzt zeigt |
+| | `NF-CANVAS button <pfad> <on\|off\|zahl>` | ein Eintrag aus der Knopfmeldung der Brille, solange die Leinwand sichtbar ist; `<pfad>` ist ALVRs Pfadnummer in Hex (Bedeutung: `runtime/pe/input.cpp`), die Zahl ein Abzug (0 bis 1) oder Stick (−1 bis 1) |
+| | `NF-CANVAS reset` | alle Knöpfe oben (die Leinwand hat die Eingaben verloren) |
+
+Fläche, Knopf und Sitzung sind damit abgedeckt. Haltung der Hände (Zeigestrahl) fehlt noch; sie käme als weitere Zeile.
+
+### Starten
+
+- Ohne Brille, alles zusammen: `engine/vr/vr-test.sh canvas` (nur Streamer, Wine mit hello_xr und ffmpeg; kein Steam, kein Spiel). Zeiten der Phasen über `CANVAS_A`, `CANVAS_B`, `CANVAS_C` (30, 15, 10 s), Sender-Optionen über `STREAMER_ARGS` (Voreinstellung `--fps 72 --codec hevc --resolution 1680x1760 --mbps 60`).
+- Mit Brille käme der Elternprozess so: `basalt-streamer --wireless --runtime <Steuerdatei> --canvas …`, dessen Standardeingabe die Zeilen aus der Tabelle bekommt (Nightforge, oder zum Probieren `canvas-feed` über eine Pipe).
+
+### Was der Selbsttest prüft
+
+Der Sender läuft mit erdachter Kopfhaltung und nimmt den kodierten Strom auf. Phase A: nur die Leinwand. Phase B: hello_xr schickt Bilder (ein Spielbild ohne Steam). Phase C: hello_xr ist beendet. Aus jeder Phase wird ein Bild des Stroms geholt (`engine/vr/canvas-check.py`; die Bilder liegen in `~/Library/Caches/nightforge-vr/logs/canvas-picture-*.png`) und je Auge geprüft, außerdem angesehen.
+
+Lauf vom 8.12. (Akku, `--fps 72 --codec hevc --resolution 1680x1760 --mbps 60`, ohne Foveation, BGRA):
+
+- Umschalten: `session canvas` beim Start, `session game` beim ersten Bild von hello_xr, `session canvas` nach dessen Ende (Grund: Sitzung beendet, Bild 2294 bis 3242 gehören dem Spiel).
+- Phase A und C: Die Leinwand ist in beiden Augen zu sehen (Hintergrund der Leinwand 14 bis 20 % der Pixel, Eckmarken da, richtig herum, Schrift lesbar, Rand und Verzerrung stimmen mit der Drehung des Kopfes). Phase B: nur hello_xrs Bild (Würfel auf grünlichem Grund), 0 % Leinwandpixel, in beiden Augen.
+- Knöpfe: in A und C kam die erdachte Zeile als `NF-CANVAS button` auf dem Kanal an, in B ging sie an die Laufzeit (Protokollzeile des Senders, nicht an der Gegenseite beobachtet); beim Wechsel zum Spiel kam `NF-CANVAS reset`.
+
+### Strombudget der Leinwand
+
+30 s nur Leinwand bei 72 Hz, 3360x1760 (zwei Augen zu 1680x1760), HEVC 60 Mbit/s, BGRA, Mittel über sechs Fünf-Sekunden-Fenster (der Sender druckt `canvas stats`):
+
+| | Mittel | Höchstwert im Fenster |
+|---|---|---|
+| Zeichnen der Leinwand (GPU, beide Augen) | 0,51 ms | 0,58 ms |
+| Kompositor je Bild (Aufruf bis fertig) | 1,4 ms | 1,9 ms |
+| Kodierer (Übergabe bis kodiertes Bild) | 12,5 ms | 13,5 ms (einmal 54 ms beim Anlaufen) |
+| CPU des Senders | 11 % eines Kerns | |
+| Bilder je Sekunde | 72,0 | |
+
+Der Kodierer ist damit der größte Posten: Das fast stehende Bild braucht 12,5 ms von der Übergabe bis zum kodierten Bild. Das ist die Laufzeit durch VideoToolbox, nicht Rechenzeit (die CPU des Senders bleibt bei einem Zehntel eines Kerns); ein Vergleich mit einem bewegten Bild bei gleichen Einstellungen wurde nicht gemacht. Die Leinwand braucht danach etwa 2 ms Grafikeinheit und 11 % eines Kerns je Bild bei 72 Hz. Der Kompositor liegt über der früheren Schätzung von 1 ms, weil das Zeichnen davor auf derselben GPU läuft und im Messwert mit steckt. Gemessen am Netzteil und mit Brille steht aus.
+
+### Ungeprüft
+
+- **Mit Brille:** ob die Leinwand ruhig im Raum steht (Verzögerung zwischen Kopfhaltung und Anzeige), ob die Größe und der Abstand passen, ob die Ränder bei `--foveation` stimmen (der Selbsttest lief ohne Foveation), die Leistung bei wirklicher Verbindung (`alvrVideo.hasSender`), das Umschalten mit echtem Spiel und echten Knöpfen.
+- **Nur gebaut, nicht gelaufen:** der Weg mit Brille (`connectHeadset`: Kopfhaltung, Sichtfeld und Knöpfe an die Leinwand, `resetAll` beim Abbruch) und ein Spiel mit Steam; getestet ist die Kopfhaltung aus `--test-head-pose`.
+- **App-Seite:** Nightforges Fenster in eine IOSurface ohne Freigabe „Bildschirmaufnahme“ (heute liefert nur `canvas-feed` ein Bild); `IOSurfaceIsGlobal` ist veraltet (Alternative Mach-Port); der Weg der Knopfzeilen nach `PadFocus`; Start des Senders als Kindprozess mit Überwachung des Elternprozesses (`ParentProcessWatch` ist im Sender nicht verdrahtet; beim Ende der Standardeingabe bleibt die letzte Leinwand stehen).
+- **Aussehen:** Raum, Rand, Größe und Abstand der Leinwand legt Thomas fest. Die Leinwand wird nicht kantengeglättet und nicht mit Mipmaps gesampelt; eine 1280x800-Fläche wirkt in der Brille vermutlich unscharf (Auflösung der Fläche, Schärfe).
+
 ## Offen
 
 - **Abbrüche über WLAN:** Ursache finden (Ping-Mitschnitt der nächsten Runde).
