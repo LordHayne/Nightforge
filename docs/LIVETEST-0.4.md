@@ -35,7 +35,7 @@ Geprüft mit `git merge-tree --write-tree` auf 0f7e8777, nacheinander gedacht; n
 
 **Ein Bau, konfliktfrei, in dieser Reihenfolge:** `startoption-zeile-04`, `blitzer-04`, `macos-fragen-04`, `powermenue-04`,
 `overlay-glasblatt-04`, `plan04-0712-04`, `ohne-live-0712-04`, `d3dmetal4-messen-04`, `start-schneller-04`,
-`overwatch-dxmt-04`, `profilweg-04`, `vr-prototyp-04-1a62b0`. `powermenue-04` und `vr-prototyp-04-1a62b0` bringen nur Dokumente, Proben
+`overwatch-dxmt-04`, `profilweg-04`, `vr-prototyp-04-1a62b0`, `speicher-vorbereiten-04`. `powermenue-04` und `vr-prototyp-04-1a62b0` bringen nur Dokumente, Proben
 und Werkzeuge, `ohne-live-0712-04` nur Workflow, Skript und Patches; kein Code unter `Sources`.
 
 | Zweig | berührt | Hinweis |
@@ -50,6 +50,7 @@ und Werkzeuge, `ohne-live-0712-04` nur Workflow, Skript und Patches; kein Code u
 | `start-schneller-04` | `Engine`, `Launcher`, `Detached`, `SteamOnDemand`, `wrapper/nightforge-helper.c`, neu `NextSteamGame.swift`, `SteamQoS.swift` | |
 | `overwatch-dxmt-04` | `graphics.yml`, `ShaderCaches`, ein Patch | wirkt erst mit neuem Grafik-Paket |
 | `profilweg-04` | `LaunchHealth`, `StartRules` | |
+| `speicher-vorbereiten-04` | je eine Zeile in `DriveMoves`, `SettingsView`; neu `DriveHints.swift`, `DrivePrepareRules.swift`, `DriveSpeed.swift` | |
 
 **Braucht eine Hand beim Zusammenführen** (Ort der Konflikte):
 
@@ -229,6 +230,33 @@ App aus `~/Applications`. Als Letztes in Block A, weil es abmeldet.
 **Wahlen für Thomas** (`docs/ENTWURF-KONSOLENSTART.md`, Abschnitt 6): Anfrage „Konsolenmodus“ mit dritter Taste „Auch beim
 Anmelden“ (A, Empfehlung), zweiter Frage (B) oder nur Hinweis (C); dazu die Zeile in den Einstellungen vorher/nachher.
 Offen auch: ob macOS die Anmeldung mit der selbst ausgestellten Signatur annimmt, aus `~/Applications` oder `/Applications`.
+
+### A9. Speicher: ein Laufwerk für Spiele vorbereiten (15 min, drei Sticks)
+
+Zweig `speicher-vorbereiten-04` (ebddeb59). Braucht den Testbau. Bereitlegen: ein leerer Stick (APFS oder exFAT), einer
+mit FAT32, ein USB-2-Hub oder ein altes USB-2-Laufwerk. Die Oberfläche und das Lesen der Anschlussart sind nur gebaut,
+nie gesehen; die Regeln deckt `tests/DrivePrepareTest`.
+
+- [ ] 1. Nightforge im Leerlauf, kein Spiel. Leeren Stick einstecken. **Sehen:** Toast „„Name“ eingesteckt“ mit Knopf
+  „Für Spiele vorbereiten“; mit dem Pad löst A ihn aus.
+- [ ] 2. Knopf drücken. **Sehen:** Einstellungen › Speicher, der Stick unter der Mac-Platte mit der Zeile „Noch nicht für
+  Spiele eingerichtet. Beim Vorbereiten kommt ein Ordner „Nightforge Games“ dazu; auf Name wird nichts verändert oder
+  gelöscht.“ und dem Knopf. Erreicht ihn das Pad, stimmt die Hinweisleiste?
+- [ ] 3. Knopf drücken. **Sehen:** Toast „„Name“ ist bereit für Spiele“, Zeile und Knopf verschwinden; im Finder liegt
+  auf dem Stick ein leerer Ordner `Nightforge Games`, sonst nichts Neues. Fragt macOS dabei nach „Wechselmedien“?
+- [ ] 4. Ein Spiel laden und den Stick als Ziel wählen. **Sehen:** Der Stick wird angeboten.
+- [ ] 5. Stick mit FAT32 einstecken. **Sehen:** kein Toast; in Speicher die bisherige Erklärung, kein Knopf.
+- [ ] 6. Den vorbereitbaren Stick über den USB-2-Hub stecken. **Sehen:** in Speicher die Zeile „Über USB 2 angeschlossen
+  – Spiele laden von Name langsam. Ein USB-3-Anschluss oder -Kabel ist schneller.“ Am USB-3-Anschluss fehlt sie, bei
+  „Games“ (USB4) auch.
+- [ ] 7. Nicht-Fälle: Einstecken, während ein Spiel startet oder läuft, und ein Laufwerk, das den Ordner schon hat:
+  kein Toast (das zweite übernimmt wie bisher die Frage zur Übernahme).
+- [ ] 8. Einen zweiten leeren Stick dreimal einstecken, ohne den Knopf zu drücken. **Sehen:** Der Toast kommt zweimal,
+  beim dritten Mal nicht mehr.
+
+**Wahlen für Thomas:** Der Toast lässt sich nicht wegklicken, darum kommt er je Laufwerk höchstens zweimal (einmal wäre
+eine Zahl). exFAT gilt wie bei Downloads als tauglich und bekommt den Hinweis. Wird ein Laufwerk während eines Spiels
+eingesteckt, holt Nightforge den Hinweis nicht nach; Speicher bietet die Aktion trotzdem an.
 
 ---
 
