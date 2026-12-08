@@ -169,7 +169,7 @@ Nach der Runde vom 7.12. gemessen, ohne Brille. Thomas' Vorgabe: nicht weniger P
 - Das Spiel selbst braucht rund 6 von 14 ms und wartet den Rest. 44 % der Bilder werden gebremst, weil die Strecke dahinter nicht nachkommt.
 - Die Strecke nach `xrEndFrame` dauert fast immer 12 bis 14 ms, auch in leichten Szenen. In ihr stecken zwei Dinge: DXMT übersetzt die Zeichenbefehle des Bildes nach Metal (im Wine-Prozess, also unter Rosetta), und die GPU führt sie aus. Welcher Anteil wem gehört, war hier noch nicht gemessen; „GPU an der Grenze“ war ein Schluss aus dieser Wartezeit. Die [Messläufe ohne Brille](#messläufe-ohne-brille-am-712-die-gpu-ist-die-grenze) zeigen: fast alles gehört der GPU.
 - DXMT zählt seine Übersetzungszeit je Bild schon mit (für seine Anzeige) und kann Start und Ende jedes Befehlspuffers auf der GPU lesen. Ein kleiner Patch, der beides einmal pro Sekunde ins Protokoll schreibt, trennt die Anteile.
-- Unity zeichnet bei uns jedes Auge in einem eigenen Durchgang: Der Patch `basalt-unity-multipass` meldet die dafür nötige Fähigkeit ab, weil sonst in manchen Spielen Licht und Nebel nur ein Auge erreichen. Das verdoppelt die Zeichenbefehle. `VR_SINGLE_PASS=1` vor `vr-test.sh game` schaltet auf einen Durchgang für beide Augen zurück; ob das Bild in Gunman Contracts dann stimmt, zeigt nur die Brille.
+- Unity zeichnet bei uns jedes Auge in einem eigenen Durchgang: Der Patch `basalt-unity-multipass` meldet die dafür nötige Fähigkeit ab, weil sonst in manchen Spielen Licht und Nebel nur ein Auge erreichen. Das verdoppelt die Zeichenbefehle. `VR_SINGLE_PASS=1` vor `vr-test.sh game` schaltet auf einen Durchgang für beide Augen zurück; ob das Bild in Gunman Contracts dann stimmt, zeigt nur die Brille. **Für Gunman Contracts trifft das nicht zu:** Die Messung je Durchgang vom 8.12. zeigt, dass es trotz des Patches beide Augen in einem Durchgang zeichnet.
 - `vr-test.sh game` schreibt jetzt jede Sekunde die Auslastung der GPU (IOAccelerator, ohne Administratorrechte lesbar) und den CPU-Anteil von Spiel und Sender mit (`game-<appid>-load-<Zeit>.log`).
 - Der Mac bietet den Energiemodus „Hohe Leistung“; er war am 7.12. aus (Batterie und Netzteil auf „Automatisch“). Einstellung des Nutzers. Am 8.12. stand er am Netzteil auf „Hohe Leistung“; an der Bildrate im Hauptmenü ändert das nichts (Messläufe unten).
 - Das Spiel bringt DLSS mit und meldet „DLSS is not supported“. DXMT kann DLSS auf MetalFX abbilden, wenn sich die GPU als Nvidia ausgibt; dieser Weg ist für Nightforge bisher ausgeschlossen.
@@ -274,7 +274,7 @@ Median der letzten 60 s (in Klammern p10 bis p90):
 - **Die Zeit nach `xrEndFrame` gehört der GPU.** DXMT übersetzt die Zeichenbefehle eines Bildes in 1,4 ms. Die GPU ist danach 15,9 ms damit beschäftigt und ohne Pause belegt. Das Spiel wartet in `xrWaitFrame` rund 12 ms je Bild darauf, dass sie fertig wird. Es wartet weder auf Rosetta noch auf den Kodierer.
 - **Im Hauptmenü reicht es für 63 statt 72 Bilder/s.** Für 72 müsste die GPU-Arbeit je Bild unter 13,9 ms fallen, also um mindestens 13 %.
 - Während des Ladens (19 Durchgänge je Bild, 5,5 ms auf der GPU, sie ist zu 36 % belegt) hält derselbe Lauf 71 bis 72 Bilder/s. Die Strecke vom Spiel zum Sender bremst nicht.
-- **Ein Durchgang für beide Augen ändert nichts.** Alle Zahlen sind gleich, auch die 39 Renderdurchgänge je Bild. Das spricht dafür, dass Unity in diesem Spiel mit dem Schalter genauso zeichnet wie ohne. Ob der Schalter im Spiel ankommt, zeigt das Protokoll nicht: Unity meldet in beiden Läufen „Render Mode: Single Pass Instanced“, das ist die Einstellung des Spiels. Ein Durchgang spart Zeichenbefehle, also CPU-Zeit, und die ist hier nicht knapp. Als Hebel für die Bildrate ist der Schalter damit erledigt, der Vergleich in der Brille entfällt.
+- **Ein Durchgang für beide Augen ändert nichts.** Alle Zahlen sind gleich, auch die 39 Renderdurchgänge je Bild. Das spricht dafür, dass Unity in diesem Spiel mit dem Schalter genauso zeichnet wie ohne. Ob der Schalter im Spiel ankommt, zeigt das Protokoll nicht: Unity meldet in beiden Läufen „Render Mode: Single Pass Instanced“, das ist die Einstellung des Spiels. Ein Durchgang spart Zeichenbefehle, also CPU-Zeit, und die ist hier nicht knapp. Als Hebel für die Bildrate ist der Schalter damit erledigt, der Vergleich in der Brille entfällt. Der Grund steht in der Messung je Durchgang weiter unten: Das Spiel zeichnet ohnehin beide Augen in einem Durchgang.
 - **Gestauchte Ränder und NV12 entlasten den Kodierer, nicht die GPU.** Sie senken Kodierzeit und Latenz und heben die Grenze des Kodierers. In Szenen, in denen die GPU länger als 13,9 ms braucht, bringen sie keine 72 Bilder/s.
 
 **Wiederholt am Netzteil:** 8. Dezember, 14:34 bis 14:39, derselbe Befehl ohne `LOAD_ROUNDS_ANYWAY`. Der Mac hing am Netzteil (Akku 80 %, lädt nicht), dort im Energiemodus „Hohe Leistung“; Thomas war am Mac. Wieder das Hauptmenü, wieder 39 Renderdurchgänge je Bild in beiden Läufen. Je Zelle: wie bisher / `VR_SINGLE_PASS=1`.
@@ -294,7 +294,7 @@ Median der letzten 60 s (in Klammern p10 bis p90):
 **Das Fenster des Spiels auf dem Mac:** 8. Dezember, 14:43 bis 14:45, ein Lauf mit `-screen-fullscreen 0 -screen-width 640 -screen-height 360`, sonst wie oben. Das Spiel lädt im Fenster und stellt im Hauptmenü selbst wieder Vollbild ein, diesmal mit 960×600 statt 1512×982, also 39 % der Pixel. Die Zahlen bleiben: 62,7 Bilder/s, GPU 16,0 ms je Bild (15,7–16,2), 100 % belegt, 39 Renderdurchgänge. **Das Fenster kostet nichts Messbares.**
 
 - Das Spiel hat dafür die Anzeige des Mac auf 960×600 gestellt (`Setting display mode` im Protokoll); nach dem Lauf stand sie wieder auf 3024×1964.
-- Unity merkt sich die Fenstergröße in der Registry des Präfix (`HKCU\Software\<Hersteller>\<Spiel>`, Werte `Screenmanager …`). Der Lauf hat vier davon geändert. Sie waren vorher gesichert und sind zurückgespielt; der Stand ist Wert für Wert der von vorher.
+- Unity merkt sich die Fenstergröße in der Registry des Präfix (`HKCU\Software\<Hersteller>\<Spiel>`, Werte `Screenmanager …`). Der Lauf hat vier davon geändert. Sie waren vorher gesichert und sind zurückgespielt (zur Nebenwirkung auf die Lautstärkeregler siehe unten).
 
 **Pixelzahl und Einstellungen des Spiels:** 8. Dezember, 14:50 bis 14:57, vier Läufe je 90 s am Netzteil, alle im Hauptmenü mit 39 Renderdurchgängen je Bild. Median der letzten 60 s.
 
@@ -308,8 +308,36 @@ Median der letzten 60 s (in Klammern p10 bis p90):
 - **Die GPU-Zeit fällt mit der Pixelzahl.** 64 % der Pixel brauchen 66 % der Zeit. Aus den beiden Punkten: rund 1 ms fest und 2,5 ms je Million Pixel. Heute sind es 5,9 Millionen für beide Augen. Mit 1552×1632 je Auge (86 % der Pixel) käme das Menü auf 13,8 ms, also genau an die Grenze; mit 1472×1536 (76 %) auf 12,5 ms und damit auf 72 Bilder/s mit 10 % Reserve. Das sind Rechenwerte aus zwei Messpunkten.
 - **Die Einstellungen des Spiels sind kein Hebel.** `UnityGraphicsQuality` setzt das Spiel beim Start selbst wieder auf 3. Texturqualität und anisotrope Filterung auf dem niedrigsten Wert ändern an der GPU-Zeit nichts; ob das Spiel sie beim Start übernimmt, ist nicht belegt. Eine eigene Einstellung für die Zeichenauflösung speichert das Spiel nicht.
 - **Was bleibt:** Die Zeit fehlt nicht bei CPU, DXMT oder Kodierer, sondern bei den gezeichneten Pixeln: 39 Durchgänge über 5,9 Millionen Pixel. Die Fassung `light` der gestauchten Ränder hat genau 1344×1408 je Auge. Könnte das Spiel schon so zeichnen, mit voller Schärfe in der Mitte und weniger Pixeln am Rand, hielte es 72 Bilder/s mit einem Viertel Reserve. Metal kann das (Rasterisierungsraten je Bildbereich); DXMT nutzt es nicht, und ein Spiel mit vielen Zwischenbildern macht es nicht einfach.
-- Welche der 39 Durchgänge die Zeit nehmen, ist nicht gemessen. Metal liefert die GPU-Zeit je Durchgang; das Lastprotokoll in DXMT ließe sich darum erweitern.
-- Die Einstellungen des Spiels waren vor der Reihe gesichert und sind zurückgespielt, Wert für Wert geprüft.
+
+**GPU-Zeit je Durchgang:** 8. Dezember, 15:07, ein Lauf von 90 s am Netzteil im Hauptmenü mit `PASS_LOG=1`. Der Patch `dxmt-0.80-vr-pass-log.patch` gibt jedem Render-, Compute- und Blit-Durchgang Zeitstempel der GPU an seinen Stufengrenzen; `engine/vr/pass-lines.py` mittelt die letzten 30 s (1898 Bilder). Die Messung bremst nicht: 63,3 Bilder/s und 15,8 ms GPU je Bild wie ohne sie.
+
+Ein Bild hat 41 Durchgänge (40 Render, 1 Blit). Die teuren, in ms je Bild; die Deutung folgt aus Ziel und Reihenfolge und ist nicht aus dem Spiel abgelesen:
+
+| Platz | Ziel | Zeit | Deutung |
+|---|---|---|---|
+| 10 | 1680×1760, zwei Ebenen, HDR-Farbe und Tiefe, frisch geleert | 7,4 | Hauptdurchgang: undurchsichtige Flächen mit Licht |
+| 18 | dasselbe Ziel, weitergezeichnet | 3,5 | Transparentes, hier der Nebel |
+| 6 | 1680×1760, zwei Ebenen, Normalen und Tiefe | 1,6 | Vorabdurchgang für Tiefe und Normalen |
+| 19 | 1680×1760, zwei Ebenen, HDR-Farbe ohne Tiefe | 0,9 | Vollbild-Schritt der Nachbearbeitung |
+| 7 bis 9 | 1680×1760, zwei Ebenen | 0,9 | weitere Vorabdurchgänge |
+| 20 bis 37 | Kette von 840×880 bis 26×27 und zurück | 0,8 | Bloom und Abschluss |
+| 13 bis 16 | 840×880, zwei Ebenen | 0,4 | Verdeckung in halber Größe |
+| 4 | 8192×4096, nur Tiefe | 0,3 | Schattenkarte |
+| 38 und 39 | Ausgabe in die beiden Augenbilder | 0,3 | |
+| 40 | 1512×982 | 0,07 | das Fenster auf dem Mac |
+
+- **Zwei Durchgänge nehmen zwei Drittel der GPU-Zeit:** der Hauptdurchgang mit dem Licht (7,4 ms) und der Nebel (3,5 ms). Mit dem Vorabdurchgang sind es drei Viertel. Alle Spannen zusammen ergeben 16,8 ms bei 15,8 ms Bildabstand; die Fragment-Stufen allein füllen die Zeit lückenlos.
+- **Es ist Pixelarbeit, nicht Geometrie.** Die Vertex-Stufen aller Durchgänge brauchen zusammen 0,9 ms. Der Hauptdurchgang kostet 1,25 ms je Million gezeichneter Pixel, der Nebel 0,6.
+- **Das Spiel zeichnet schon beide Augen in einem Durchgang.** Jeder augengroße Durchgang hat zwei Ebenen. Deshalb ändert `VR_SINGLE_PASS=1` nichts, und die frühere Annahme, jedes Auge werde einzeln gezeichnet, war für dieses Spiel falsch.
+- **Auf unserer Seite ist nichts doppelt.** Keine zusätzlichen Kopien, das Fenster auf dem Mac kostet 0,07 ms, die Ausgabe in die Augenbilder 0,3 ms.
+- Offen bleibt, ob der übersetzte Shader des Hauptdurchgangs langsamer ist, als er sein müsste. Das ließe sich am ausgegebenen Shader prüfen; gemessen ist es nicht.
+
+**Nebenwirkung der Messreihe, behoben:** Das Zurückspielen der Spieleinstellungen (`reg export`, danach `reg import`) hat vier Werte beschädigt. Unity legt Kommazahlen als 8 Byte unter dem Typ `REG_DWORD` ab; Wines `reg export` schreibt davon nur 4 Byte. Die vier Lautstärkeregler des Spiels standen danach auf dem kleinsten Wert. Der Vergleich „Wert für Wert“ hat das nicht gezeigt, weil auch `reg query` nur 4 Byte anzeigt.
+
+- Behoben: Die vier Werte `Slider_…Volume` sind entfernt, das Spiel nimmt beim nächsten Start seine Voreinstellung. Hatte Thomas eigene Lautstärken eingestellt, sind sie verloren und im Spiel neu zu setzen. Die gesicherten 4 Byte (alle null) passen zu glatten Werten wie 1,0 oder 0,5.
+- Die Körpergröße (`SaveHVRHeight`) steht auf 1,60 m; das Spiel hat sie selbst neu geschrieben, und die gesicherten 4 Byte passen zu 1,60.
+- Die Messwerte berührt das nicht: Die Bilder aus dem Strom zeigen vor und nach dem Zurückspielen dieselbe Ansicht des Menüs.
+- Für künftige Läufe: Einstellungen eines Unity-Spiels nicht mit `reg export` und `reg import` sichern. Nur die ganzzahligen Werte merken, die ein Lauf ändert, und genau diese mit `reg add` zurücksetzen.
 
 Was die Messung nicht trägt:
 
@@ -324,7 +352,7 @@ Was die Messung nicht trägt:
 
 **Hebel für die GPU-Zeit** (Netzteil, Energiemodus, das Fenster des Spiels und seine Einstellungen sind es nicht, siehe oben):
 
-- einzelne Durchgänge billiger machen: setzt voraus, dass die GPU-Zeit je Durchgang gemessen ist;
+- die beiden teuren Durchgänge billiger machen (Hauptdurchgang 7,4 ms, Nebel 3,5 ms): Dazu wäre zuerst der übersetzte Shader des Hauptdurchgangs anzusehen;
 - am Rand weniger Pixel zeichnen statt nur kodieren (Foveated Rendering): bis zu einem Drittel weniger GPU-Zeit, braucht aber Unterstützung in DXMT oder im Spiel, die es heute nicht gibt;
 - überall weniger Pixel zeichnen (1472×1536 je Auge hielte im Menü 72 Bilder/s), mit oder ohne Hochrechnen durch MetalFX: widerspricht Thomas' Vorgabe „nicht weniger Pixel“.
 
@@ -495,7 +523,9 @@ Der Kodierer ist damit der größte Posten: Das fast stehende Bild braucht 12,5 
 
 - **Abbrüche über WLAN:** Ursache finden (Ping-Mitschnitt der nächsten Runde).
 - **Ruckler:** Die GPU ist die Grenze ([Messläufe ohne Brille](#messläufe-ohne-brille-am-712-die-gpu-ist-die-grenze)). GPU-Arbeit je Bild senken, ohne Pixel zu streichen, dann erneut messen. Der Strom bleibt nach einem Abbruch etwa eine Minute bei 50 Bildern/s; Grund offen.
-- **Messläufe ohne Brille** (`engine/vr/vr-load-rounds.sh`): in einem Level statt im Hauptmenü wiederholen (Akku und Netzteil geben dasselbe). Danach die GPU-Zeit je Renderdurchgang messen (Lastprotokoll in DXMT erweitern), um zu sehen, welche der 39 Durchgänge die Zeit nehmen.
+- **Messläufe ohne Brille** (`engine/vr/vr-load-rounds.sh`): in einem Level statt im Hauptmenü wiederholen (Akku und Netzteil geben dasselbe). Mit `PASS_LOG=1` zeigt der Lauf dann auch, welche Durchgänge dort die Zeit nehmen. Für das Menü ist das gemessen: Hauptdurchgang 7,4 ms, Nebel 3,5 ms.
+- **Shader des Hauptdurchgangs:** prüfen, ob DXMTs Übersetzung ihn langsamer macht als nötig.
+- **Lautstärke in Gunman Contracts:** steht nach der Messreihe vom 8.12. auf der Voreinstellung des Spiels; bei Bedarf im Spiel neu setzen.
 - **Im Headset prüfen:** ausdrückliches Urteil zur Bildschärfe; Neuausrichten mit beiden Sticks.
 - **Im Headset prüfen, neu:** `STREAMER_ARGS="--foveation light --encoder-input nv12"` (dann `alvr`), ob die Ränder sauber entzerrt sind und die Farben stimmen. `VR_SINGLE_PASS=1` entfällt: Der Schalter ändert an der Bildrate nichts.
 - Der Strom nennt keine Farbangaben (BT.709, Videobereich), mit BGRA wie mit NV12. So war es schon vorher; ob der Client dann richtig rät, zeigt der Vergleich in der Brille.

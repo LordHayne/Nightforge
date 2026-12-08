@@ -11,6 +11,8 @@
 #   STREAMER_ARGS   as in the headset rounds (--fps 72 --codec hevc --resolution 1680x1760 --mbps 60)
 #   ROUNDS          which runs, in order (normal single)
 #   KEEP_VIDEO=1    keep the encoded streams (about 0.9 GB a run); otherwise one picture of each stays
+#   PASS_LOG=1      also what each pass of a frame costs on the graphics unit (DXMT_NF_PASS_LOG,
+#                   read by pass-lines.py)
 #
 # Needs Nightforge open (its Steam carries the game), the screen unlocked and the Mac on its power
 # adapter: behind the lock screen or on battery the times would not be the ones a player gets. It
@@ -27,6 +29,7 @@ seconds=${LOCAL_SECONDS:-120}
 rounds=(${=ROUNDS:-normal single})
 export STREAMER_ARGS=${STREAMER_ARGS:---fps 72 --codec hevc --resolution 1680x1760 --mbps 60}
 export LOCAL_SECONDS=$seconds
+[[ -n ${PASS_LOG:-} ]] && export DXMT_NF_PASS_LOG=1
 
 # Everything that would spoil the figures, said at once and before anything starts.
 problems=()
@@ -86,4 +89,9 @@ for round in $rounds; do
   print "== frame trace, $round"
   if [[ -s ${trace[$round]} ]]; then python3 -I "$HERE/trace-split.py" "${trace[$round]}" || true
   else print "no trace: the game began no frame"; fi
+  if [[ -n ${PASS_LOG:-} ]]; then
+    print
+    print "== passes of a frame, $round"
+    python3 -I "$HERE/pass-lines.py" "${game_log[$round]}" || true
+  fi
 done

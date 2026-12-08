@@ -73,3 +73,9 @@ Stufe L1 (`--canvas`): Nightforges Fensterbild als Rechteck in einem dunklen Rau
 liefert; Zeilenkanal zum Elternprozess, Umschalten zwischen Leinwand und Spiel, Weiterleitung der Knöpfe, ein
 Ersatz für Nightforges Fenster (`canvas-feed`) und Messwerte. Geprüft ohne Brille (`vr-test.sh canvas`); in der
 Brille noch nicht. Das Muster der Namen: Die Patches werden in der Reihenfolge der Dateinamen angewendet.
+
+`dxmt-0.80-vr-pass-log.patch` (für den Prototyp geschrieben, ändert DXMT, LGPL-2.1; nur zum
+Messen, wird nicht ausgeliefert): mit `DXMT_NF_PASS_LOG=1` bekommt jeder Render-, Compute- und Blit-Durchgang
+Zeitstempel der GPU an seinen Stufengrenzen, und alle fünf Sekunden steht im Protokoll, was jeder Durchgang
+eines Bildes gekostet hat. Alles liegt auf der Metal-Seite (`winemetal.so`). Geprüft mit `hello_xr` und mit
+einem Spiel ohne Brille.
