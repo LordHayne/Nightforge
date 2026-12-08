@@ -18,6 +18,8 @@ Protokoll für alle Punkte: `~/Library/Application Support/Nightforge/Logs/wine.
 - Für Block A5 ein frisches Benutzerkonto auf diesem Mac (Abmelden stört nichts, solange nichts läuft).
 - Für Block D: Quest 3, eigenes 6-GHz-Netz, die Spiele aus den Messlisten (Mafia II, Witcher 3, Red Dead Redemption 2,
   Palworld, 7 Days to Die) und Platz zum Laden, falls sie fehlen. Das Laden entscheidet Thomas.
+- Für Block F: das Netzteil des Macs (am 14-Zoll-Gerät 96 W oder mehr), ein externer Schirm ohne Retina (1080p, nicht
+  skaliert) für F5, ein Terminal neben dem Spiel für `ps` und `pmset -g therm`.
 
 ### Reihenfolge
 
@@ -28,6 +30,8 @@ Protokoll für alle Punkte: `~/Library/Application Support/Nightforge/Logs/wine.
 4. **Block C** und **D** sind Messrunden von je ein bis zwei Stunden und lassen sich auf eigene Tage legen.
 5. **Block E** (Entscheidungen am Tisch, ohne Testbau) passt an den Anfang oder in eine Pause: Was dort gewählt wird,
    bestimmt, was als Nächstes gebaut wird.
+6. **Block F** (Messrunde Leistung, gut drei Stunden, teilbar) geht mit dem Testbau aus Block A; F3 passt zu C1, F1 zu B2.
+   F4 braucht 45 Minuten am Stück am Netzteil und einen Mac, der vorher 10 Minuten geruht hat.
 
 Immer zuerst `ps` auf ein zweites Nightforge prüfen und den Testbau über seinen Pfad öffnen (nicht über `open -b`).
 
@@ -414,3 +418,102 @@ Zweig `menue-audit-04`, nur `docs/ENTWURF-MENUES.md`, kein Code. Gebaut wird ers
 - [ ] Die übrigen offenen Wahlen aus Abschnitt 5 (elf Punkte), darunter: Soll Nightforge bei Spielen mit Cheat-Schutz
   den Grafikweg nach einem Fehlstart nicht mehr von selbst wechseln? Eine solche Sperre gibt es heute nicht.
 - [ ] Die Namen der Platzhalter legt Thomas fest.
+
+---
+
+## Block F: Messrunde Leistung (gut drei Stunden, teilbar)
+
+Zweig `leistung-audit-04`, nur Dokumente: `docs/recherche/leistung-audit-2026-12.md`. Die Punkte stehen in der Reihenfolge
+der Rangliste dort (Abschnitt 6). Gebaut ist davon nichts; F0 bis F7 gehen mit dem Testbau aus Block A, F8 braucht einen
+eigenen. Jeder Punkt sagt, ab welchem Ergebnis sich das Bauen lohnt.
+
+Für alle Punkte: Netzteil, Stromsparmodus aus, der Mac 10 Minuten in Ruhe, andere Programme geschlossen, `caffeinate -d`.
+Vorher `defaults write … gameTest.measurePlay -bool true` (die Metal-HUD schreibt unsichtbar ins Protokoll), hinterher
+`defaults delete …`. Je Lauf dieselbe Strecke von 60 s nach 60 s Vorlauf, drei Läufe, der mittlere zählt. Spiele mit
+Cheat-Schutz (Overwatch) nur ansehen und von außen messen (`ps`), kein `sample`.
+
+### F0. Ausgangswerte (5 min)
+
+- [ ] Im Terminal: `pmset -g | grep powermode`, `pmset -g therm`, `sysctl kern.memorystatus_vm_pressure_level`,
+  `vm_stat | head -6`. **Messen:** Energiemodus (0 automatisch, 2 hohe Leistung), Wärmewarnung, Speicherdruck vor dem
+  ersten Start. Die Werte gehören zu jedem späteren Punkt dazu.
+
+### F1. Frühe Shader-Übersetzung: kommt sie an? (10 min, die Messung selbst ist B2)
+
+- [ ] Mit dem ausgelieferten Grafik-Paket (`11.18-dxmt0.80-17`) ein DXMT-Spiel ohne Cheat-Schutz zwei Minuten spielen
+  (OxyRail), dann `grep -c 'prepare:' wine.log`. **Messen:** 0 Zeilen heißt, die Option der App wird nicht gelesen (Befund
+  des Audits: Die Zeichenkette fehlt in `d3d11.dll`).
+- [ ] Dasselbe mit dem Paket aus Bot-PR #41 oder aus B2. **Sehen:** `prepare: on, level 1` im Protokoll. Danach die Runden
+  A und B aus B2; das Maß für den Gewinn steht dort.
+
+### F2. Bildtakt auf D3DMetal: 60 gegen 40 (20 min)
+
+- [ ] Black Myth: Wukong Benchmark Tool in einer Einstellung, in der es 60 nicht durchgehend hält, „Automatisch“ (Limit 60).
+  **Messen:** aus den Zeilen `metal-HUD:` der Anteil der Frame-Abstände bei 16,67 ms und über 33 ms; dazu die Zeile
+  `D3DMetal frame limit 60 FPS: …`.
+- [ ] Derselbe Lauf mit Expertenoptionen › FPS-Limit › 40. **Messen:** Anteil der Abstände bei 25 ms. **Sehen:** welcher
+  Lauf gleichmäßiger wirkt.
+- [ ] **Gewinn belegt**, wenn bei 40 mindestens 95 % der Abstände bei 25 ms liegen und bei 60 weniger als 90 % bei
+  16,67 ms: Dann lohnt es, `FramePacing` auf D3DMetal lernen zu lassen.
+
+### F3. Grafikweg nach Tempo (40 min, zusammen mit C1)
+
+- [ ] Zwei Spiele, die auf zwei Wegen starten (Kandidaten aus `docs/laeuft/LAEUFT.md`): ein Unreal-Spiel mit DirectX 11
+  über DXMT und DirectX 12 über D3DMetal, ein DirectX-11-Spiel über DXMT und über D3DMetal. Weg unter Expertenoptionen ›
+  Grafikweg, FPS-Limit „Aus“. **Messen:** je Weg Ø FPS, 1-%-Tief, längster Frame, GPU-Zeit. **Sehen:** Bildfehler.
+- [ ] Ins Profil (`graphics`) kommt ein Weg nur, wenn der Unterschied größer ist als die Streuung der drei Läufe und das
+  Bild auf dem schnelleren Weg sauber ist.
+
+### F4. Energiemodus und Wärme (45 min am Stück)
+
+- [ ] Wukong Benchmark Tool oder ein forderndes Spiel, „Am schnellsten“, 20 Minuten im Energiemodus „Automatisch“. Im
+  Terminal daneben `while true; do date; pmset -g therm; sleep 300; done`. **Messen:** Ø FPS der Minuten 1 bis 2 gegen 19
+  bis 20, Wärmewarnungen; den Lüfter nach Gehör.
+- [ ] 10 Minuten Ruhe, dann dasselbe mit „Hohe Leistung“ (Systemeinstellungen › Batterie › Energiemodus; stellt der
+  Nutzer um).
+- [ ] Wahlweise 20 Minuten mit „Automatisch“ und Limit 60: **Sehen:** bleibt die Rate über die ganze Zeit?
+- [ ] **Gewinn belegt**, wenn die Rate in „Automatisch“ von den ersten zu den letzten zwei Minuten um mehr als 5 % fällt
+  oder eine Wärmewarnung erscheint und in „Hohe Leistung“ nicht: Dann lohnt der Hinweis auf der Spielseite.
+
+### F5. Stellung B: frei gegen gedeckelt, MetalFX ohne Retina (25 min, externer 1080p-Schirm)
+
+- [ ] Ein D3DMetal-Spiel (Wukong Benchmark Tool, It Takes Two) mit „Am schnellsten“ und danach mit FPS-Limit 120.
+  **Messen:** Ø FPS (liegt sie frei über 120?), GPU-Zeit, `pmset -g therm` nach je 10 Minuten. **Sehen:** fühlt sich die
+  Steuerung anders an?
+- [ ] Ein DXMT-Spiel mit „Am schnellsten“. **Messen:** läuft es über 120 FPS oder hängt es am Schirm?
+- [ ] Am Schirm ohne Retina: OxyRail mit „Am schnellsten“ (MetalFX erzwungen) und danach mit Expertenoptionen › MetalFX
+  „Aus“. **Messen:** Ø FPS und GPU-Zeit beider Läufe. **Sehen:** mit sichtbarer Leistungsanzeige die Bildgröße in der
+  Metal-HUD (steht dort 3840×2160? DXMT schreibt die Zielgröße nicht ins Protokoll) und der Unterschied im Bild.
+- [ ] **Gewinn belegt**, wenn der Lauf ohne MetalFX mehr als 5 % schneller ist; beim Deckel, wenn der Mac gedeckelt kühler
+  bleibt und sich die Steuerung nicht schlechter anfühlt.
+
+### F6. Ruhe beim Spielen: Steam neben einem Epic- oder GOG-Spiel (20 min)
+
+- [ ] Ein Steam-Spiel starten und beenden, sodass Steam für Windows läuft; dann ein Epic- oder GOG-Spiel starten
+  (Frostpunk, Control). Im Terminal dreimal im Abstand von einer Minute
+  `ps -axo pcpu,rss,comm | grep -i -E 'steam|wine' | sort -rn | head -12`. **Messen:** CPU und Speicher von `steam.exe`
+  und `steamwebhelper` neben dem Spiel; Ø FPS und 1-%-Tief.
+- [ ] Derselbe Lauf ohne laufendes Steam (Nightforge frisch geöffnet, mit `ps` geprüft). **Messen:** dieselben Werte.
+- [ ] Speicher: Wukong Benchmark Tool einmal mit einem Browser mit vielen Tabs daneben, einmal ohne. **Messen:**
+  `sysctl kern.memorystatus_vm_pressure_level` während des Laufs, die Felder 2 und 3 der Zeile `metal-HUD:` (Grafik- und
+  Prozessspeicher), Ø FPS.
+- [ ] **Gewinn belegt**, wenn Steam neben dem Spiel mehr als 5 % eines Kerns oder mehr als 1 GB belegt, oder wenn die
+  Druckstufe über 1 steigt und die Rate dabei fällt.
+
+### F7. Direct und Game Mode je Spiel (15 min, mit sichtbarer Leistungsanzeige)
+
+- [ ] Einstellungen › Allgemein › „Leistungsanzeige in Spielen“ an. Jedes Spiel der Messrunde im Vollbild. **Sehen:**
+  „Direct“ oder „Composited“, „Game Mode On“ oder nicht; je Spiel mit Weg (DXMT, D3DMetal) und ob Vollbild oder Fenster
+  in Bildschirmgröße notieren.
+- [ ] Das Overlay öffnen und zurück ins Spiel. **Sehen:** steht danach noch „Direct“?
+- [ ] Das Ergebnis ist eine Tabelle Spiel, Weg, Direct, Game Mode für `docs/TODO.md`. Sie entscheidet, ob die Probe auf
+  `claude/direct-probe` fertig gebaut wird.
+
+### F8. Zwischenstufen 48 und 80 an 120 Hz (15 min, braucht einen eigenen Testbau)
+
+- [ ] Testbau mit 48 und 80 in `GameOptions.frameLimits`. Ein DXMT-Spiel, das über 80 hält (OxyRail), mit Limit 80; eines,
+  das um 50 liegt, mit Limit 48. **Messen:** Anteil der Abstände bei 12,5 ms und bei 20,83 ms. **Sehen:** gleichmäßig oder
+  ruckelnd; ob DXMT die Stufe annimmt (seine Anleitung verlangt einen Teiler der Bildwiederholrate).
+
+**Wahlen für den Nutzer:** Soll B bei der Bildwiederholrate gedeckelt werden? Soll Nightforge auf den Energiemodus
+hinweisen? Welche gemessenen Wege gehen in die Profile?

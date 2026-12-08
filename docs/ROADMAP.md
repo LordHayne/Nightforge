@@ -169,6 +169,11 @@ wenn sie einer Version zugeordnet sind.
       Leistungsprofile sollen eine einfache Wahl werden, „Ausgewogen“ entfällt. Bestand und Vorschlag stehen in
       `docs/ENTWURF-MENUES.md` (`claude/menue-audit-04`): 98 Punkte in der ersten Ebene heute, 63 nach dem Vorschlag, der
       Rest hinter einer zweiten Ebene. Nichts gebaut; der Nutzer wählt zuerst (Variante, Tabs, Namen), dann wird gebaut.
+- [ ] **Alles aus der Hardware holen** (Nutzer, 8.12.: „Ich will das nf wirklich alles rausholt aus der vorhandenen
+      Hardware“). Bestandsaufnahme in `docs/recherche/leistung-audit-2026-12.md` (`claude/leistung-audit-04`): neun Hebel,
+      je mit Stand im Code, Beleg, Aufwand und Messweg, und eine Rangliste. Vorn stehen die frühe Shader-Übersetzung (die
+      App bestellt sie, das ausgelieferte Grafik-Paket kennt sie nicht), ein Bildtakt, der auch auf D3DMetal lernt, und
+      der Grafikweg je Spiel aus einer Messung. Nichts gebaut; die Messrunde ist Block F in `docs/LIVETEST-0.4.md`.
 
 ### 0.5: „Mehr Stores“
 - [ ] Battle.net: die offizielle App bleibt, Nightforge liest `product.db` und startet über `--exec`. Zuerst die

@@ -7,6 +7,31 @@ Umstieg auf winecx 4.7.3 mit D3DMetal (PR #7), dem Controller-Paket (PR #8) und 
 Neue Punkte unten in den passenden Abschnitt, Erledigtes löschen (die Geschichte steht im Git-Log).
 Jeder Punkt nennt, wo man anfängt.
 
+## Leistungs-Audit (8.12., `claude/leistung-audit-04`)
+
+Bericht: `docs/recherche/leistung-audit-2026-12.md` (Rangliste in Abschnitt 6). Messrunde: `docs/LIVETEST-0.4.md`, Block F.
+Gebaut ist nichts.
+
+- [ ] Nutzer liest Kurzfassung und Rangliste und wählt, was gebaut wird; die Messrunde (Block F) mit ihm.
+- [ ] **Die frühe Shader-Übersetzung kommt bei Spielern nicht an.** Die App schreibt `d3d11.prepareShaders = 1`
+  (`Engine.swift:3150`), die `d3d11.dll` des ausgelieferten Pakets `11.18-dxmt0.80-17` kennt die Option nicht (`strings`,
+  8.12.; keine `prepare:`-Zeile im Protokoll). Anfang: Kurztest des gebauten Pakets (`ablauf.sh test`), Bot-PR #41, dann
+  Manifest und Signatur (Nutzer). Siehe unten „Der Merge hat ein Grafik-Paket …“.
+- [ ] `FramePacing` lernt auf D3DMetal nicht: Es liest nur die Zeilen `[nightforge-dxmt]` und `[nightforge-vulkan]`
+  (`FramePacing.swift:6, 77`). Anfang: `wrapper/d3dmetal-pace.m` schreibt dieselbe Zeile je Minute. Nie für Spiele mit
+  Cheat-Schutz. Erst nach F2.
+- [ ] „Am schnellsten“ erzwingt MetalFX auch ohne Retina-Schirm (`Launcher.swift:295, 303`); die Automatik prüft
+  `Hardware.current.retina` (`Launcher.swift:347`). Anfang: `GameOptions.resolved`. Erst nach F5.
+- [ ] Steam neben Epic- und GOG-Spielen: `SteamPriority.watch` läuft nur nach einem Start über Steam
+  (`LibraryModel.swift:5472`), und Steam schläft nie, solange ein Spiel läuft (`SteamOnDemand.swift:60`). Erst nach F6.
+- [ ] Energiemodus „Hohe Leistung“ und `ProcessInfo.thermalState` werden nicht gelesen. Ein Satz auf der Spielseite wie
+  beim Stromsparmodus (`LibraryView.swift:1473`); eine heiße Sitzung soll `FramePacing` nichts lehren
+  (`FramePacing.Context`). Erst nach F4.
+- [ ] Messlauf erweitern, hinter `gameTest.measurePlay`: Speicherfelder der HUD-Zeile (`GameTestMeasure.hudSample`
+  beginnt bei Feld 3), Wärmezustand, Energiemodus, GPU-Zeit; dazu ein Skript neben `scripts/laeuft-liste.py`, das zwei
+  Läufe vergleicht.
+- [ ] Wege je Spiel messen und ins Profil (`graphics`): 13 von 748 Profilen nennen einen Weg (F3, C1).
+
 ## Menü-Audit (8.12., `claude/menue-audit-04`)
 
 - [ ] Nutzer liest `docs/ENTWURF-MENUES.md` und wählt: Grafik je Spiel (Varianten 1–3), Tabs, Namen der Platzhalter,
@@ -111,7 +136,8 @@ Evidenz und Spieletest-Berichten, Messwerte im Spieletest; `site/` bleibt bei de
 Danach: ein Messabend mit dem Nutzer (Spieletest mit `gameTest.playSeconds` 200 über die geladenen Spiele).
 Zweck (der Nutzer, 14.11.): Spiele, die er nicht braucht, will er erst deinstallieren, wenn ein 100%iger Start gesehen
 ist und ein FPS-Wert in der Benchmark-Liste steht; die Werte sollen offen auf die Landingpage (mit ihren Bedingungen,
-„hält 60 FPS“ getrennt von Messungen ohne Limit). FPS misst heute nur der DXMT-Weg.
+„hält 60 FPS“ getrennt von Messungen ohne Limit). FPS misst heute nur der DXMT-Weg. (Stand 8.12.: Auch der eigene
+Vulkan-Layer schreibt Raten, `FramePacing.swift:6`; D3DMetal und WineD3D nur mit dem Testschalter `gameTest.measurePlay`.)
 
 **Erlebnis-Audit (der Nutzer, 14.11.):** eine Session sucht Fehler in Oberfläche und Logik entlang der Wege des Spielers,
 belegt sie mit Tests, behebt die klaren und listet den Rest in `docs/AUDIT-ERLEBNIS-0.3.3.md`. Die Dateien der beiden
@@ -206,8 +232,10 @@ Zeit am Netzteil, Last zu Beginn 4,6 bei 10 Kernen, keine Session arbeitete. 19 
 Befunde aus dem Lauf:
 
 - [ ] **D3DMetal hält das Frame-Limit nicht, in vier Spielen.** (**Gebaut seit 0.3.5**, Stand 8.12.: `wrapper/d3dmetal-pace.m` in
-  `hide-steam-dock.dylib` und `D3DMetalPace.swift`. Offen ist nur die Messung; sie steht in `docs/LIVETEST-0.3.7.md`
-  (Wukong-Läufe) und in `docs/LIVETEST-0.4.md`.) Limit 60 aufgezeichnet, gemessen Wukong Ø 201,
+  `hide-steam-dock.dylib` und `D3DMetalPace.swift`. Im Protokoll vom 29.11. (M5 Pro, Wukong Benchmark Tool, D3DMetal 3.0,
+  Limit 60 an 120 Hz) lagen 98,3 % von 2074 Frame-Abständen bei 16,67 ms: Dort hält die Sperre
+  (`docs/recherche/leistung-audit-2026-12.md`, 2.1). Offen sind die drei anderen Spiele und D3DMetal 4; das steht in
+  `docs/LIVETEST-0.3.7.md` (Wukong-Läufe) und in `docs/LIVETEST-0.4.md`, C1.) Limit 60 aufgezeichnet, gemessen Wukong Ø 201,
   Control Ø 113, Hogwarts Ø 102, It Takes Two Ø 74 (üblicher Frame bei Control 8 ms = 120 Hz). **Ursache
   gefunden: Apples D3DMetal in winecx 4.7.3 kennt `D3DM_MAX_FPS` gar nicht.** `strings` auf
   `lib/external/D3DMetal.framework/Versions/A/D3DMetal` zeigt 27 `D3DM_`-Schalter (darunter
@@ -2187,7 +2215,9 @@ Gelesen einmal pro App-Start, also danach Nightforge neu starten. Nur setzen, we
 ## DirectX 12 (D3DMetal)
 
 - **Echtes DX12-Spiel aus den Top 100 testen.** Gemessen ist bisher nur der Wukong-Benchmark
-  (D3DMetal 69 FPS im Schnitt). Kandidaten: Elden Ring (offline, ohne EAC),
+  (D3DMetal 69 FPS im Schnitt). Stand 8.12.: Gestartet und in den ersten Minuten aufgezeichnet sind laut der Liste vom 15.11. auch
+  Control, Hogwarts Legacy, It Takes Two, Guardians of the Galaxy und Rise of the Tomb Raider (`docs/laeuft/LAEUFT.md`);
+  einen im Spiel gemessenen Wert hat keines davon. Kandidaten: Elden Ring (offline, ohne EAC),
   Resident Evil 4, Monster Hunter Wilds, Street Fighter 6, Space Marine 2, Planet Zoo 2.
 - **Bekannte Stolpersteine** (Stand 1.11., der Wukong-Benchmark ist das Beispiel):
   - `ROSETTA_ADVERTISE_AVX=1` lässt Wukong abstürzen. Das Profil sagt `avx: false`; bei anderen Spielen lernt Nightforge es
@@ -2627,7 +2657,7 @@ Gebaut und getestet (`tests/GameMenuTest`), aber noch nie live gesehen. Die Akti
 ## Darstellung und Leistung
 
 - **Shader auf dem DXMT-Weg früher übersetzen** (Plan und Stand `docs/ENTWURF-SHADER.md`, für 0.3.3).
-  - Stufe 0 gemessen (7.11.): Die erste Runde ist die Lücke, die zweite fast sauber. Stufe 1 liegt als `engine/patches/dxmt-0.80-prepare-shaders.patch` auf dem Zweig, Standard aus, nicht gemessen.
+  - Stufe 0 gemessen (7.11.): Die erste Runde ist die Lücke, die zweite fast sauber. Stufe 1 (`engine/patches/dxmt-0.80-prepare-shaders.patch`) ist seit dem Merge auf `main`, und die App schreibt die Option ab Werk (`Engine.swift:3150`). Stand 8.12.: Das ausgelieferte Grafik-Paket `11.18-dxmt0.80-17` enthält den Patch nicht (kein `prepareShaders` in seiner `d3d11.dll`); bei Spielern wirkt Stufe 1 also noch nicht. Weiter nicht gemessen.
   - LGPL vom Nutzer freigegeben (8.11., `docs/ENTSCHEIDUNG-DXMT-LGPL.md`). App schreibt die Option für alle Spiele außer Overwatch und Spielen mit Anti-Cheat (`ShaderCaches.hasAntiCheat`). Offen: Kurztest vor dem Merge, Messung ABZU als späterer Beleg. Overwatch nur mit OK.
   - `ShaderCaches.folders` kennt `C/dxmt/<exe>/com.apple.metal` nicht: „Shader löschen“ lässt Metals Cache stehen.
 - **Die Optionen eines Steam-Spiels lesen `appinfo.vdf` auf dem Main-Thread** (Release-Review C4, für 0.3.2).
