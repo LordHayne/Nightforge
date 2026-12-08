@@ -66,3 +66,10 @@ Copyright (c) 2020-2024 alvr-org
 
 Der Lizenztext ist derselbe wie oben. Geprüft ohne Brille (Selbsttest, Lauf mit hello_xr); mit einem Spiel
 in der Brille noch nicht.
+
+`trailbridge-streamer-l1-canvas.patch` (für den Prototyp geschrieben, ändert TrailBridge VRs Streamer, MIT, Hinweis
+oben; setzt `trailbridge-streamer-foveation-nv12.patch` voraus und wird nach ihm angewendet): die Leinwand,
+Stufe L1 (`--canvas`): Nightforges Fensterbild als Rechteck in einem dunklen Raum, solange kein Spiel ein Bild
+liefert; Zeilenkanal zum Elternprozess, Umschalten zwischen Leinwand und Spiel, Weiterleitung der Knöpfe, ein
+Ersatz für Nightforges Fenster (`canvas-feed`) und Messwerte. Geprüft ohne Brille (`vr-test.sh canvas`); in der
+Brille noch nicht. Das Muster der Namen: Die Patches werden in der Reihenfolge der Dateinamen angewendet.
