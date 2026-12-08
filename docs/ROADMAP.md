@@ -165,6 +165,10 @@ wenn sie einer Version zugeordnet sind.
       - Möglichst wenige Freigaben von macOS (Neustart und Ausschalten brauchen Automation). Die Ad-hoc-Signatur
         verliert Freigaben nach Updates, also hängt das mit der Entscheidung zum Apple-Konto zusammen (Q1 2027).
       - Bewusst weglassen: Freunde/Chat, Store-Feeds, Videohintergründe, Umbelegung pro Spiel, Browser.
+- [ ] **Weniger Menüpunkte** (Nutzer, 8.12.: „Zu viele Menüpunkte sorgen nur für Verwirrung“). Grafikweg und
+      Leistungsprofile sollen eine einfache Wahl werden, „Ausgewogen“ entfällt. Bestand und Vorschlag stehen in
+      `docs/ENTWURF-MENUES.md` (`claude/menue-audit-04`): 98 Punkte in der ersten Ebene heute, 63 nach dem Vorschlag, der
+      Rest hinter einer zweiten Ebene. Nichts gebaut; der Nutzer wählt zuerst (Variante, Tabs, Namen), dann wird gebaut.
 
 ### 0.5: „Mehr Stores“
 - [ ] Battle.net: die offizielle App bleibt, Nightforge liest `product.db` und startet über `--exec`. Zuerst die

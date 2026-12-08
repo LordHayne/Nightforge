@@ -396,3 +396,19 @@ Programme nicht aus; Thomas startet die Skripte.
   von der Quest) mitschreiben.
 
 **Wahlen für Thomas:** wie Raum und Leinwand aussehen, bevor es Produkt wird.
+
+---
+
+## Block E: Entscheidungen am Tisch (ohne Testbau)
+
+### E1. Menüs vereinfachen (20 min, nur lesen und wählen)
+
+Zweig `menue-audit-04`, nur `docs/ENTWURF-MENUES.md`, kein Code. Gebaut wird erst nach Thomas' Wahl.
+
+- [ ] Abschnitt 1 (Kurzfassung) und 4 (Grafikweg und Leistungsprofile) lesen, daneben das Optionsblatt eines Spiels
+  offen haben. **Wählen:** Variante 1, 2 oder 3 für die eine Wahl je Spiel; „Ausgewogen“ entfällt in allen dreien.
+- [ ] Abschnitt 3.1 neben den Einstellungen: sechs Tabs oder vier; was hinter die zweite Ebene darf.
+- [ ] Abschnitt 3.3 neben einer Spielseite: sechs Rundknöpfe oder ein Menü.
+- [ ] Die übrigen offenen Wahlen aus Abschnitt 5 (elf Punkte), darunter: Soll Nightforge bei Spielen mit Cheat-Schutz
+  den Grafikweg nach einem Fehlstart nicht mehr von selbst wechseln? Eine solche Sperre gibt es heute nicht.
+- [ ] Die Namen der Platzhalter legt Thomas fest.

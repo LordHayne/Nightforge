@@ -507,8 +507,8 @@ liegt nur versteckter.
 #### Variante 3 – A und B als Wahl, „Verträglich“ als Handlung
 
 *Was der Spieler sieht.* Wie Variante 1, aber „Am verträglichsten“ ist kein Dauerzustand im Blatt, sondern der Knopf
-„Verträglicher starten“ (oben im Blatt und in „startet nicht?“). Er setzt für das Spiel die Stellung, die sich im Blatt als
-Zeile „Verträglich seit …“ mit „Zurück“ zeigt. Das zieht die drei heutigen Zugänge (Karte, „startet nicht?“, Willkommen
+‹Platzhalter L› (oben im Blatt und in „startet nicht?“). Er setzt für das Spiel die Stellung, die sich im Blatt als
+Zeile ‹Platzhalter M› mit „Zurück“ zeigt. Das zieht die drei heutigen Zugänge (Karte, „startet nicht?“, Willkommen
 zurück) auf einen zusammen.
 
 *Bestehende Einstellungen.* wie Variante 1; „Am verträglichsten“ gespeichert bleibt als Zeile sichtbar.
@@ -522,9 +522,9 @@ lässt sich später aufsetzen, wenn die Zugänge zu „Am verträglichsten“ zu
 ## 5. Offene Wahlen für den Nutzer
 
 1. **Grafik je Spiel:** Variante 1, 2 oder 3 (Abschnitt 4.3)? Empfehlung 1.
-2. **Namen** für ‹Platzhalter A› bis ‹Platzhalter K› (A/B: die zwei Stellungen; F: Home-Taste-Zeile; G: Maus-Zeile; H, I: Tab-Namen; J: „was startet“; K: „Optionen öffnen“).
+2. **Namen** für ‹Platzhalter A› bis ‹Platzhalter M› (A/B: die zwei Stellungen; F: Home-Taste-Zeile; G: Maus-Zeile; H, I: Tab-Namen; J: „was startet“; K: „Optionen öffnen“; L, M: Knopf und Zeile der Variante 3).
 3. **Einstellungen: 6 Tabs → 4** wie in 3.1, oder bei sechs bleiben und nur die Zeilen verschieben?
-4. **Spiele mit Anti-Cheat:** Sperre für den automatischen Grafikwegwechsel und „Erweitert“ im Optionsblatt (4.3, Variante 1)? Das trifft heute nur Spiele, die Nightforge überhaupt startet (z. B. Overwatch über Battle.net).
+4. **Spiele mit Anti-Cheat:** Sperre für den automatischen Grafikwegwechsel und „Erweitert“ im Optionsblatt (4.3, Variante 1)? Das trifft heute nur Spiele, die Nightforge überhaupt startet (z. B. Overwatch über Steam).
 5. **„Später spielen“ und „Anheften“** sind zwei Wege auf die Startseite: bleiben beide, oder nur einer?
 6. **„Akku sparen ohne Netzteil“:** weiter aus als Standard, oder an für MacBooks im Konsolenmodus?
 7. **„Mac wach halten“:** Standard „Schlafen wie gewohnt“, oder wach, solange der Konsolenmodus läuft?
