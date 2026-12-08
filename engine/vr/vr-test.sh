@@ -11,6 +11,10 @@
 #   engine/vr/vr-test.sh headset local [streamer options…]
 #                                          the same without a headset: the streamer composes and encodes
 #                                          for LOCAL_SECONDS (15) and keeps the encoded stream in the logs
+#   engine/vr/vr-test.sh canvas            the canvas without a headset (docs/recherche/vr-prototyp.md, "Leinwand, Stufe L1"):
+#                                          A canvas only (CANVAS_A s, 30), B hello_xr's picture (CANVAS_B s, 15),
+#                                          C canvas again (CANVAS_C s, 10); a picture of each phase from the encoded
+#                                          stream is checked in both eyes, made-up buttons must reach the right side
 #   engine/vr/vr-test.sh download <appid> <name> <installdir>
 #                                          a game from the library into Nightforge's Steam (next Steam start)
 #   engine/vr/vr-test.sh game <selftest|local|wired|wireless> <appid> <exe> [game arguments…]
@@ -22,6 +26,8 @@
 # is only read. Stage 2 (download, game) uses Nightforge's Steam and prefix: a download manifest, and for
 # the run of a game the VR Direct3D DLLs next to its .exe, taken away again at the end.
 set -euo pipefail
+
+HERE=${0:A:h}
 
 VR=${NF_VR:-$HOME/Library/Caches/nightforge-vr}
 ENGINE_SOURCE="$HOME/Library/Application Support/Nightforge/Components/winecx/4.7.3"
@@ -387,6 +393,93 @@ d3d11.preferredMaxFrameRate = 0" > "$VR/dxmt-vr.conf"
   fi
 }
 
+# The canvas without a headset. The streamer runs with --canvas and a made-up head pose; its standard
+# input is a FIFO that the test feed (basalt-streamer canvas-feed, standing in for Nightforge's window)
+# and this function write to. Phase A: only the canvas. Phase B: hello_xr submits frames (a game's
+# picture, no Steam needed). Phase C: hello_xr is gone, the canvas is back. In every phase a made-up
+# button line goes in: in A and C it must come out on the channel (NF-CANVAS button), in B it must go
+# to the runtime. One picture of each phase is taken from the recorded stream and checked.
+canvas() {
+  typeset -g control=$PROBES/control-canvas fifo=$PROBES/canvas-in
+  local stamp=$(date +%H%M%S)
+  local log=$LOGS/canvas-streamer-$stamp.log video=$LOGS/canvas-video-$stamp.bin
+  typeset -g feed_pid= hold_pid= fd=   # globals: cleanup runs after this function has returned
+  local -a streamer_args=(${=STREAMER_ARGS:---fps 72 --codec hevc --resolution 1680x1760 --mbps 60})
+  cleanup() {
+    [[ -n ${CLEANED:-} ]] && return; CLEANED=1
+    stop_streamer
+    [[ -n $feed_pid ]] && kill $feed_pid 2>/dev/null || true
+    [[ -n $hold_pid ]] && kill $hold_pid 2>/dev/null || true
+    [[ -n $fd ]] && exec {fd}>&- || true
+    stop_wine
+    rm -f "$control" "$fifo" "$PROBES/hello-xr-stdin"
+  }
+  CLEANED= CONTROL=$control STREAMER_PID=
+  trap cleanup EXIT
+  trap 'cleanup; exit 130' INT TERM
+  rm -f "$control" "$fifo"; mkfifo "$fifo"
+  "$STREAMER" canvas-feed > "$fifo" 2> "$LOGS/canvas-feed-$stamp.log" &
+  feed_pid=$!
+  "$STREAMER" --runtime "$control" --test-head-pose --canvas --record-video "$video" $streamer_args \
+    < "$fifo" > "$log" 2>&1 &
+  STREAMER_PID=$!
+  exec {fd}>"$fifo"   # a second writer for the made-up buttons
+  for _ in {1..100}; do [[ -s $control ]] && break; sleep 0.1; done
+  [[ -s $control ]] || { print -u2 "FAIL: the streamer wrote no control file"; exit 1; }
+  print "A: canvas only, ${CANVAS_A:-30} s"
+  sleep 3
+  print -u $fd -r -- "test-button 0x1234 on"
+  sleep $(( ${CANVAS_A:-30} - 3 ))
+  print "B: hello_xr, ${CANVAS_B:-15} s"
+  local stdin=$PROBES/hello-xr-stdin
+  rm -f "$stdin"; mkfifo "$stdin"
+  sleep 86400 > "$stdin" &
+  hold_pid=$!
+  ( sleep ${CANVAS_B:-15}; kill $hold_pid 2>/dev/null ) &
+  ( cd "$PROBES" && DXMT_BASALT_IOSURFACE=1 BASALT_CONTROL=$(win_path "$control") \
+      "$WINE" ./khr_hello_xr_d3d11.exe --graphics D3D11 --space Local --verbose \
+      < "$stdin" > "$LOGS/canvas-hello-xr-$stamp.log" 2>&1 ) &
+  local hello_pid=$!
+  sleep 8
+  print -u $fd -r -- "test-button 0x1234 off"
+  wait $hello_pid || true
+  hold_pid=
+  stop_wine
+  print "C: canvas again, ${CANVAS_C:-10} s"
+  sleep 3
+  print -u $fd -r -- "test-button 0x1234 on"
+  sleep $(( ${CANVAS_C:-10} - 3 ))
+  stop_streamer
+  for _ in {1..50}; do kill -0 $STREAMER_PID 2>/dev/null || break; sleep 0.1; done
+  STREAMER_PID=
+
+  # What happened, from the streamer's log.
+  local rc=0
+  print -r -- "--- switches"; grep -E '^NF-CANVAS session|^canvas: showing' "$log" || true
+  print -r -- "--- test buttons"; grep -E '^canvas: test button|^NF-CANVAS (button|reset)' "$log" || true
+  print -r -- "--- stats"; grep '^canvas stats' "$log" || true
+  # Frames encoded when the game appeared (a) and went away (b): the phases in the recording.
+  local a b total
+  a=$(sed -n 's/^canvas: showing game .*, \([0-9]*\) frames encoded so far$/\1/p' "$log" | head -n 1)
+  b=$(sed -n 's/^canvas: showing canvas .*, \([0-9]*\) frames encoded so far$/\1/p' "$log" | tail -n 1)
+  total=$(( $(wc -l < "$video.index.csv") - 2 ))
+  print "phases in the recording: canvas 0-${a:-?}, game ${a:-?}-${b:-?}, canvas ${b:-?}-$total"
+  if [[ -z $a || -z $b ]] || (( a >= b )); then print -u2 "FAIL: no switch to the game and back"; return 1; fi
+  local -a checks=("$((a / 2)) canvas A" "$(( (a + b) / 2 )) game B" "$(( b + (total - b) / 2 )) canvas C")
+  local entry
+  for entry in $checks; do
+    local frame=${entry%% *} want=${${entry#* }%% *} name=${entry##* }
+    ffmpeg -loglevel error -y -i "$video" -vf "select=eq(n\,$frame)" -frames:v 1 "$LOGS/canvas-picture-$name-$stamp.png" || true
+    print "picture $name: $LOGS/canvas-picture-$name-$stamp.png"
+    python3 -I "$HERE/canvas-check.py" "$video" $frame $want || rc=1
+  done
+  # Buttons: on in A and C on the channel, in B at the runtime.
+  [[ $(grep -c '^NF-CANVAS button 0x1234 on' "$log") == 2 ]] || { print "FAIL: buttons A/C not on the channel"; rc=1; }
+  grep -q '^canvas: test button goes to the game' "$log" || { print "FAIL: the button in B did not go to the runtime"; rc=1; }
+  (( rc == 0 )) && print "PASS: canvas, game, canvas; buttons on the right side" || print "FAIL: see above"
+  return $rc
+}
+
 # ALVR's client 20.14.1 from its GitHub release, checked against the digest GitHub lists for it.
 install_client() {
   local apk=$VR/alvr-client-20.14.1/alvr_client_android.apk
@@ -402,5 +495,6 @@ case ${1:-} in
   install-client) install_client ;;
   download) shift; request_download "$@" ;;
   game) shift; game "$@" ;;
-  *) sed -n '2,18p' "$0"; exit 2 ;;
+  canvas) canvas ;;
+  *) sed -n '2,22p' "$0"; exit 2 ;;
 esac
