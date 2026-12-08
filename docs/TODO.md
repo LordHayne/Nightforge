@@ -200,7 +200,9 @@ Zeit am Netzteil, Last zu Beginn 4,6 bei 10 Kernen, keine Session arbeitete. 19 
 
 Befunde aus dem Lauf:
 
-- [ ] **D3DMetal hält das Frame-Limit nicht, in vier Spielen.** Limit 60 aufgezeichnet, gemessen Wukong Ø 201,
+- [ ] **D3DMetal hält das Frame-Limit nicht, in vier Spielen.** (**Gebaut seit 0.3.5**, Stand 8.12.: `wrapper/d3dmetal-pace.m` in
+  `hide-steam-dock.dylib` und `D3DMetalPace.swift`. Offen ist nur die Messung; sie steht in `docs/LIVETEST-0.3.7.md`
+  (Wukong-Läufe) und in `docs/LIVETEST-0.4.md`.) Limit 60 aufgezeichnet, gemessen Wukong Ø 201,
   Control Ø 113, Hogwarts Ø 102, It Takes Two Ø 74 (üblicher Frame bei Control 8 ms = 120 Hz). **Ursache
   gefunden: Apples D3DMetal in winecx 4.7.3 kennt `D3DM_MAX_FPS` gar nicht.** `strings` auf
   `lib/external/D3DMetal.framework/Versions/A/D3DMetal` zeigt 27 `D3DM_`-Schalter (darunter
@@ -1174,7 +1176,9 @@ Punkte 10 bis 12) ist geprüft (GameTestTest grün) und im Testzweig (`35e3c1b`)
   der Session mit einem eigenen Metal-Programm belegt: nie gezeigtes Fenster, 360 Frames, 0 Zeilen). Der Vorhang
   hatte also recht: Das Spiel zeichnete, aber ohne sichtbares Fenster. Verlangt waren 40 FPS, DXMT zählte 50.
   Am 7.11. lief es. Offen, wer das klärt (nach Schritt E; kein sample, kein winedbg).
-- **D3DMetal auf 60 halten, drei Wege, nichts gebaut:** A Takt in `-[WineMetalLayer nextDrawable]` im
+- **D3DMetal auf 60 halten, drei Wege, nichts gebaut** (**Stand 8.12.: gebaut seit 0.3.5**, Weg A als Takt in
+  `hide-steam-dock.dylib` statt in `winemac.so`: `wrapper/d3dmetal-pace.m`, `D3DMetalPace.swift`, nicht für Spiele mit
+  Cheat-Schutz): A Takt in `-[WineMetalLayer nextDrawable]` im
   Mac-Treiber von Wine (Patch für `enginefix`, etwa ein Tag mit Engine-Build und Probe; empfohlen), B Bildschirm
   für die Dauer des Spiels auf 60 Hz (hält nur Spiele mit VSync: Control ja, Wukong nicht), C DXMT statt
   D3DMetal, wo ein Spiel dort läuft.
@@ -1182,7 +1186,7 @@ Punkte 10 bis 12) ist geprüft (GameTestTest grün) und im Testzweig (`35e3c1b`)
   Stunde den Quelltext von `WineMetalLayer` lesen (noch ungelesen), dann der Patch für `enginefix`, Engine-Build
   und Probe mit dem Wukong-Benchmark (Ø 201 ohne Sperre). Der Engine-Build braucht das OK des Nutzers für den
   Workflow; der Quelltext des Patches wird wie bei `enginefix` offen gelegt (LGPL).
-- Danach an die Reihe: die Protokollzeile „none possible on D3DMetal (asked 60 FPS)“ in `LibraryModel.swift`,
+- Danach an die Reihe (Protokollzeile erledigt 5.12., siehe „Ehrliche Zeile für D3DMetal“): die Protokollzeile „none possible on D3DMetal (asked 60 FPS)“ in `LibraryModel.swift`,
   `GameLog.d3dMetalStart` und der Kommentar in `Engine.swift` (erst nach Teil 2 von Schritt E, dieselben Dateien);
   Left 4 Dead 2 mit `-novid` über das Profil neu messen.
 
@@ -1265,7 +1269,7 @@ Als Nächstes (Anfang jeweils `docs/LAEUFT-LISTE.md`):
   Code ist vorbereitet, gesetzt ist die Flagge noch nirgends.
 - **WineD3D beim Spielen** (Punkt 15): heute `wineDebug` von Hand; empfohlen ist, dass der Schalter den fps-Kanal für
   WineD3D-Starts selbst setzt (`Engine.swift`, `LibraryModel.swift`, derselbe Bau wie für den Spieletest).
-- **D3DMetal auf 60 halten** (Abschnitt 9, Punkt 10; der Nutzer legt Wert auf die Sperre): Apples D3DMetal 3.0 hat
+- **D3DMetal auf 60 halten** (Stand 8.12.: gebaut seit 0.3.5 in `wrapper/d3dmetal-pace.m`, `D3DMetalPace.swift`; Abschnitt 9, Punkt 10; der Nutzer legt Wert auf die Sperre): Apples D3DMetal 3.0 hat
   keinen Schalter für die Bildrate. Empfohlen: Takt in `-[WineMetalLayer nextDrawable]` des Mac-Treibers
   (`winemac.so` aus dem winecx-Quelltext, in den Teil `enginefix`), vorher den Quelltext der Klasse lesen; daneben
   DXMT für Spiele, die dort belegt sind. Bis dahin: Protokollzeile in `LibraryModel.swift` und `GameLog.d3dMetalStart`
@@ -3731,6 +3735,13 @@ pixelgleich mit vorher, außer den Korrekturen unten. In der echten App prüfen:
     oder GOG-ID → GamesDB → Steam-App-ID, sonst ein genau gleicher Name.
 
 - **Echte Speicherverwaltung unter Einstellungen › Speicher** (Nutzer, 31.10.; noch nicht anfangen):
+  - **Stand 8.12.: teilweise gebaut.** Ein frisch eingesteckter, leerer Stick taucht inzwischen auf, mit Balken, Platz,
+    Format und Urteil, **oben** direkt unter der Mac-Platte (`ExternalDrive.withGames` in `ExternalDrives.swift`,
+    `DriveCheck.verdict`/`note`, `SettingsView.swift` › Speicher). Offen: der Toast beim Einstecken
+    („… eingesteckt · Für Spiele vorbereiten“, `DriveMoves.watchDrives` ruft nur `DriveTakeover.ask()`), die Aktion
+    „Vorbereiten“ mit dem Anlegen von `Nightforge Games` und dem Angebot APFS (löschen nur nach ausdrücklicher
+    Bestätigung), der Hinweis auf langsame Laufwerke. Ein Beleg für „Vorbereiten“ oder „langsam“ im Code gibt es nicht.
+  - Der Ausgangsbefund darunter ist damit zum Teil überholt:
   - Heute zeigt der Tab ein Laufwerk nur, wenn Spiele oder ein Ordner `Nightforge Games` darauf liegen
     (`StorageSettings.drives`). Ein frisch eingesteckter, leerer Stick taucht nicht auf.
   - Ziel:
