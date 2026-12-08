@@ -7,6 +7,11 @@ Umstieg auf winecx 4.7.3 mit D3DMetal (PR #7), dem Controller-Paket (PR #8) und 
 Neue Punkte unten in den passenden Abschnitt, Erledigtes löschen (die Geschichte steht im Git-Log).
 Jeder Punkt nennt, wo man anfängt.
 
+## Menü-Audit (8.12., `claude/menue-audit-04`)
+
+- [ ] Nutzer liest `docs/ENTWURF-MENUES.md` und wählt: Grafik je Spiel (Varianten 1–3), Tabs, Namen der Platzhalter,
+  Spiele mit Anti-Cheat; erst danach wird gebaut.
+
 ## Landingpage schlank (29.11., `claude/site-schlank-04`)
 
 - [ ] Thomas sieht `docs/SITE-SCHLANK-VORHER-NACHHER.md` und die Seite; Merge nach `main` (veröffentlicht sofort über
