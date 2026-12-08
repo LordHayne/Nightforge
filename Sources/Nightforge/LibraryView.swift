@@ -156,6 +156,7 @@ struct LibraryView: View {
         }) { provider in
             ManageLauncherSheet(provider: provider)
         }
+        .sheet(isPresented: $model.showsBattleNetInstall) { BattleNetInstallSheet() }
         // Esc closes it like Cancel: the setup stops.
         .sheet(item: Binding(get: { model.macSetup }, set: { if $0 == nil { model.closeMacSetup() } })) { setup in
             MacSteamSetupView(

@@ -88,6 +88,7 @@ private struct LauncherCard: View {
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
             button
+            BattleNetInstallButton(state: state)
         }
         .padding(24)
         .frame(maxWidth: .infinity, minHeight: 340, maxHeight: .infinity, alignment: .topLeading)

@@ -7,6 +7,22 @@ Umstieg auf winecx 4.7.3 mit D3DMetal (PR #7), dem Controller-Paket (PR #8) und 
 Neue Punkte unten in den passenden Abschnitt, Erledigtes löschen (die Geschichte steht im Git-Log).
 Jeder Punkt nennt, wo man anfängt.
 
+## Battle.net Stufe 2 (8.12., `claude/battlenet-stufe2-038`, auf Stufe 1 aufgesetzt)
+
+- **Gebaut, nie live gesehen** (Liste: `docs/LIVETEST-0.3.8.md`, Abschnitte 6 bis 9): 1. „Battle.net holen“ (`BattleNetSetup.swift`): Installer von
+  `downloader.battle.net/download/getInstallerForGame?os=mac&gameProgram=BATTLENET_APP&version=Live` (Blizzards Downloadseite verweist dorthin; HEAD zeigte
+  `application/zip`, 3,7 MB), Signaturprüfung mit `SecStaticCode` auf Team-ID `G847MC6JZ5` (vom installierten Client gelesen), bei Misserfolg Blizzards Seite
+  statt Öffnen. 2. Liste „Spiele installieren“ auf der Battle.net-Karte (`BattleNetInstall.swift`, `BattleNetStageViews.swift`): Mac-Titel, Spielseite
+  `battlenet://<Code>`, Bühne wie bei der Anmeldung, nach dem Download-Beginn tritt der Client zurück und `product.db` liefert den Fortschritt.
+  3. Overwatch „Über Steam laden“ über den Weg eines kostenlosen Steam-Spiels (`pendingDemoLicense`). 4. Fenster erkennen und rahmen
+  (`BattleNetWindow.swift`): auf der Bühne immer, auf dem Start-Vorhang hinter dem Schalter `battleNetFrame` (aus). Schalter `battleNetSetup` (aus) für 1 bis 3.
+  5. Stufe 1 nachgearbeitet: Hinweis der Update-Phase sagt „Drücke … auf Aktualisieren“.
+- **Annahmen, nur live zu klären:** der Installer trägt dieselbe Team-ID wie der Client; er legt Battle.net.app in `/Applications` ab und startet es;
+  `battlenet://<Code>` öffnet bei nicht installierten Spielen die Seite mit „Installieren“; ein erster Download steht in `product.db` als `operation` update
+  (so liest ihn schon die Bibliothekskarte); Blizzards Fenster gehört einem Prozess in `Battle.net.app` (oder dem Installer, dessen Prozess Nightforge selbst öffnet).
+- **Nicht gebaut:** Diablo IV, Overwatch aus Battle.net (Windows-Client, Stufe 4), Installieren und Aktualisieren über den Agent (Stufe 3, nicht empfohlen),
+  Abbrechen eines Downloads aus Nightforge, Auswahl des Installationsordners, Cover für Overwatch in der Liste.
+
 ## Battle.net Stufe 1 (8.12., `claude/battlenet-stufe1-038`, Grundlage `docs/recherche/battlenet-integration.md`)
 
 - **Gebaut, nie live gesehen** (Liste: `docs/LIVETEST-0.3.8.md`): 1. Cover, Hintergrund und englische Texte über `gamesdb.gog.com` für `wow`, `wow_classic`,
@@ -18,7 +34,7 @@ Jeder Punkt nennt, wo man anfängt.
 - **Annahmen, nur live zu klären:** der Agent zeigt `operation` update/repair während der Arbeit und danach nichts, mit `playable` und `updateComplete`;
   der Update-Knopf auf der Spielseite genügt; `launch <Code>` bei offenem Update wurde nie probiert (darum startet Nightforge erst danach);
   ob der Client nach dem Spielende ein Fenster zeigt; wie oft der Agent `product.db` schreibt (die Beobachtung fasst Ereignisse 2 s zusammen).
-- **Offen:** Stufe 2 (Einrichten, Installieren aus Nightforge, Fenster rahmen), Stufe 3 und 4 nicht. Texte der Spielseite sind englisch (GamesDB hat keine
+- **Offen:** Stufe 3 und 4 nicht (Stufe 2 siehe oben). Texte der Spielseite sind englisch (GamesDB hat keine
   anderen). Codes ohne Treffer (`wow_classic_era`, `osi`, `anbs`, `gryphon`, `w1r`, `w2r`) bräuchten ihre GamesDB-ID, vor dem Eintragen mit einem Abruf prüfen.
   Die Hearthstone-Karte nennt im Client `hsb`, GamesDB `hs_beta`.
 

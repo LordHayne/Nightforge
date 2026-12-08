@@ -369,7 +369,7 @@ extension LibraryModel {
         case .signIn, .signInAgain: connect(provider)
         case .retry: refreshStores(force: true)
         case .manage: managedLauncher = provider
-        case .getClient: NSWorkspace.shared.open(BattleNetClient.downloadPage)
+        case .getClient: setUpBattleNet()  // Blizzard's page itself unless `battleNetSetup` is on
         }
     }
 
@@ -407,7 +407,7 @@ extension LibraryModel {
     }
 
     /// Battle.net for Mac's own window. A client that's signed in already only has to be linked.
-    private func connectBattleNet() {
+    func connectBattleNet() {
         Task {
             let clients = await Engine.offMain { LauncherClients.read() }
             guard clients.battleNetInstalled else { return }
@@ -503,7 +503,13 @@ extension LibraryModel {
 
     /// Brings a client's own window forward again, over the curtain.
     func showSignInWindow(_ provider: Provider) {
-        if provider == .steam { setup.reopenSteam() } else { BattleNetClient.show() }
+        if provider == .steam {
+            setup.reopenSteam()
+        } else if BattleNetStage.shared.isActive {
+            showBattleNetStageWindow()
+        } else {
+            BattleNetClient.show()
+        }
     }
 
     /// Battle.net's games leave the library; the client stays as it is.

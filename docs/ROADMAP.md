@@ -181,7 +181,12 @@ wenn sie einer Version zugeordnet sind.
       (`docs/recherche/battlenet.md`, Phase 7).
       - [x] Stufe 1 gebaut (8.12., `claude/battlenet-stufe1-038`, noch nicht live gesehen): Cover und Texte über GamesDB, Vorhang
         ab dem Klick, wartendes Update mit Start danach, Aufräumen hinter dem Schalter `battleNetTidyClient` (aus), `product.db`
-        beobachtet. Live-Liste: `docs/LIVETEST-0.3.8.md`. Offen: Stufe 2 (Einrichten, Installieren aus Nightforge, Fenster rahmen).
+        beobachtet. Live-Liste: `docs/LIVETEST-0.3.8.md`.
+      - Der Nutzer hat am 8.12. die Stufen 0 bis 2 auf 0.3.8 vorgezogen („so viel wie möglich … soll sich nicht nach einem Workaround
+        anfühlen“); diese Reihe bleibt hier nur für 3 und 4 und für das, was die Live-Runde noch klärt.
+      - [x] Stufe 2 gebaut (8.12., `claude/battlenet-stufe2-038`, noch nicht live gesehen): „Battle.net holen“ mit Signaturprüfung (Schalter
+        `battleNetSetup`), Liste „Spiele installieren“ auf der Karte, Overwatch über Steam, Blizzards Fenster auf der Bühne gerahmt, auf dem
+        Vorhang hinter `battleNetFrame`. Offen: die Live-Runde, Stufe 3 (nicht empfohlen) und 4 (Diablo IV, später).
 - [ ] Tab „Entdecken“: Angebote, Charts, Neu und Gratisspiele aus Steam, Epic und GOG, jedes Spiel mit der
       Einschätzung für diesen Mac. Gekauft wird im Store. Endpunkte vor dem Einbau live prüfen
       (`docs/recherche/entdecken.md`).

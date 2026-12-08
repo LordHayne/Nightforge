@@ -217,7 +217,7 @@ enum L10n {
         "%@ can't start from Nightforge yet: start it in Battle.net.": "%@ startet noch nicht aus Nightforge: Bitte in Battle.net starten.",
         "%@ starts through Battle.net for Mac, which isn't on this Mac any more.": "%@ startet über Battle.net für den Mac, das auf diesem Mac nicht mehr da ist.",
         "Update in the Battle.net window": "Aktualisiere im Battle.net-Fenster",
-        "Battle.net updates the game. It starts by itself when the update is done.": "Battle.net aktualisiert das Spiel. Es startet von selbst, sobald das Update fertig ist.",
+        "Press Update in the Battle.net window. The game starts by itself afterwards.": "Drücke im Battle.net-Fenster auf Aktualisieren. Das Spiel startet danach von selbst.",
         "Update in Battle.net": "In Battle.net aktualisieren",
         "Update in Battle.net · %@": "In Battle.net aktualisieren · %@",
         "%@ isn't in Battle.net's list any more, so it didn't start.": "%@ steht nicht mehr in der Liste von Battle.net, darum ist es nicht gestartet.",
@@ -1727,6 +1727,24 @@ enum L10n {
         "Cancel, back to the launcher menu": "Abbrechen, zurück zum Launcher-Menü",
         "Opens and closes the launcher menu – in games it's the game's": "Öffnet und schließt das Launcher-Menü – in Spielen gehört sie dem Spiel",
         "Sign in to %@": "Bei %@ anmelden",
+
+        // Battle.net, stage 2: set up, install, frame
+        "Setting up Battle.net": "Battle.net wird eingerichtet",
+        "Nightforge gets Blizzard's installer and checks that it is Blizzard's.": "Nightforge lädt Blizzards Installer und prüft, dass er von Blizzard stammt.",
+        "Follow Blizzard's installer": "Folge Blizzards Installer",
+        "Its window is open. Nightforge carries on by itself once Battle.net is installed.": "Sein Fenster ist offen. Nightforge macht von selbst weiter, sobald Battle.net installiert ist.",
+        "Press Install in the Battle.net window": "Drücke im Battle.net-Fenster auf Installieren",
+        "%@'s page is open. Nightforge shows the progress once the download starts.": "Die Seite von %@ ist offen. Nightforge zeigt den Fortschritt, sobald der Download beginnt.",
+        "%@ is downloading": "%@ wird geladen",
+        "Battle.net downloads in the background. The game appears in your library when it's done.": "Battle.net lädt im Hintergrund. Das Spiel steht danach in deiner Bibliothek.",
+        "%@ is installed": "%@ ist installiert",
+        "The installer isn't signed by Blizzard, so Nightforge didn't open it. Blizzard's download page is open instead.": "Der Installer ist nicht von Blizzard signiert, darum hat Nightforge ihn nicht geöffnet. Stattdessen ist Blizzards Downloadseite offen.",
+        "Nightforge couldn't get Blizzard's installer. Blizzard's download page is open: get Battle.net from there.": "Nightforge konnte Blizzards Installer nicht laden. Blizzards Downloadseite ist geöffnet: Lade Battle.net dort herunter.",
+        "Install Games": "Spiele installieren",
+        "Install in Battle.net": "In Battle.net installieren",
+        "Get over Steam": "Über Steam laden",
+        "Everything on this list is on your Mac already.": "Alles auf dieser Liste ist schon auf deinem Mac.",
+        "Blizzard does the download in Battle.net. Overwatch has no Mac version: it comes over Steam.": "Blizzard lädt in Battle.net. Overwatch hat keine Mac-Version: Es kommt über Steam.",
 
         // Settings › Home
         "Pinned games": "Angeheftete Spiele",

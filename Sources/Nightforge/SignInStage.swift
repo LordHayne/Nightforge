@@ -9,6 +9,8 @@ import WebKit
 struct SignInStage: View {
     let provider: Provider
     @EnvironmentObject private var model: LibraryModel
+    /// Setting up Battle.net or installing a game from it uses this stage with words of its own (BattleNetStage).
+    @ObservedObject private var battleNet = BattleNetStage.shared
 
     private static let slotWidth: CGFloat = 440
     private static let slotHeight: CGFloat = 560
@@ -20,7 +22,8 @@ struct SignInStage: View {
             VStack(spacing: 0) {
                 HStack(spacing: gap) {
                     SignInStageWords(provider: provider, controller: model.controllerConnected, onPhone: model.phoneSignInShown,
-                                     confirm: model.padSymbols.confirm) { model.cancelSignIn() }
+                                     confirm: model.padSymbols.confirm,
+                                     words: provider == .battlenet ? BattleNetStage.words(kind: battleNet.kind, phase: battleNet.phase) : nil) { model.cancelSignIn() }
                         .frame(width: min(500, room - gap))
                     slot
                         .frame(width: Self.slotWidth, height: min(Self.slotHeight, geo.size.height - 120))
@@ -35,6 +38,7 @@ struct SignInStage: View {
             .background(background(geo.size))
         }
         .ignoresSafeArea()
+        .overlay { BattleNetWindowFrame(stage: battleNet).ignoresSafeArea() }
     }
 
     /// The canvas's `radial-gradient(circle at 34% 48%, slate, night 62%)`, to the farthest corner.
@@ -51,6 +55,8 @@ struct SignInStage: View {
             PhoneSignInSlot(phone: model.phoneSignIn)
         case .epic, .gog:
             StoreSignInSlot(provider: provider) { model.signInPageDone(provider, code: $0) }
+        case .battlenet where battleNet.isActive:
+            BattleNetStageSlot(stage: battleNet)
         case .steam, .battlenet:
             ClientWindowSlot(provider: provider)
         }
@@ -96,6 +102,8 @@ struct SignInStageWords: View {
     let controller: Bool
     let onPhone: Bool
     let confirm: String
+    /// Words of the stage's own where the sign-in's don't fit (BattleNetStage): a title and one line.
+    var words: (title: String, line: String)?
     let later: () -> Void
 
     var body: some View {
@@ -116,7 +124,7 @@ struct SignInStageWords: View {
                     .font(size: 13)
                     .foregroundStyle(Color(nsColor: BrandArt.tagline))
             }
-            Text(SignInWords.title(provider, controller: controller, onPhone: onPhone))
+            Text(words?.title ?? SignInWords.title(provider, controller: controller, onPhone: onPhone))
                 .displayFont(30)
                 .foregroundStyle(Theme.ink)
                 .padding(.top, 12)
@@ -124,13 +132,13 @@ struct SignInStageWords: View {
             if onPhone {
                 steps
             } else {
-                Text(SignInWords.line(provider, controller: controller))
+                Text(words?.line ?? SignInWords.line(provider, controller: controller))
                     .font(size: 15)
                     .lineSpacing(4)
                     .foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if SignInWords.saysKeyboard(provider, controller: controller) {
+            if words == nil, SignInWords.saysKeyboard(provider, controller: controller) {
                 Button(action: later) {
                     HStack(spacing: 7) {
                         Image(systemName: confirm)

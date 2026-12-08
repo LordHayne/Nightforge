@@ -281,10 +281,13 @@ final class LibraryModel: ObservableObject {
     var lastLauncher: Provider?
     /// "Manage" on a store's card.
     @Published var managedLauncher: Provider?
+    /// The list of games Battle.net can install (BattleNetInstallSheet).
+    @Published var showsBattleNetInstall = false
     /// The store signing in on the curtain (SignInStage).
     @Published var signingIn: Provider? {
         didSet {
             if signingIn != oldValue { refreshLaunchers() }
+            if signingIn == nil { BattleNetStage.shared.end() }  // its setup or install stage goes with the sign-in stage
             if oldValue == .gog, signingIn != .gog {
                 phoneSignIn.close()
                 signInOnPhone = false
@@ -1633,7 +1636,8 @@ final class LibraryModel: ObservableObject {
                     steamAsked = true
                     noProcessSince = nil  // the question's time isn't the game's
                     if GameOverlay.asksWayOut { GameOverlay.close() }
-                    if Self.steamAsksOnCurtain(savesToChoose: saveChoice != nil, battleNet: game.provider == .battlenet) {
+                    if Self.steamAsksOnCurtain(savesToChoose: saveChoice != nil, battleNet: game.provider == .battlenet,
+                                           battleNetFrames: BattleNetWindow.curtainFrames(switchOn: BattleNetWindow.framesOnCurtain)) {
                         steamWindowSeen = Date()
                         GameBackdrop.setSteamAsks(true, question: questionLook)
                         offerWayOut(game, reason: .steamAsks)
@@ -2209,8 +2213,11 @@ final class LibraryModel: ObservableObject {
     /// warning. A start that ended or went wrong meanwhile ends the watch; one that went wrong
     /// without a question is the watch's own business (`none`).
     /// The choice of saves is a sheet in Nightforge's own window, under the curtain, and Battle.net's question
-    /// stands in Battle.net's window, which `steamWindowsOnScreen` doesn't look for: only those take it away.
-    nonisolated static func steamAsksOnCurtain(savesToChoose: Bool, battleNet: Bool = false) -> Bool { !savesToChoose && !battleNet }
+    /// stands in Battle.net's window: those take the curtain away, unless the player turned on `battleNetFrame`
+    /// (`battleNetFrames`): then the curtain stays and frames Battle.net's window like Steam's.
+    nonisolated static func steamAsksOnCurtain(savesToChoose: Bool, battleNet: Bool = false, battleNetFrames: Bool = false) -> Bool {
+        !savesToChoose && (!battleNet || battleNetFrames)
+    }
 
     enum SteamOnCurtain: Equatable { case wait, lieUnder(Int), giveUp }
 
@@ -2231,6 +2238,10 @@ final class LibraryModel: ObservableObject {
     nonisolated static let licenceWindowPatience: TimeInterval = 30
 
     private func steamWindowsOnScreen(_ game: Game) async -> [Int] {
+        // Battle.net's own windows, framed on the curtain as Steam's are (off until seen: `battleNetFrame`).
+        if game.provider == .battlenet {
+            return await Engine.offMain { BattleNetWindow.onScreen().map(\.number) }
+        }
         if game.platform == .mac {
             let pids = MacSteam.windowPids
             return await Engine.offMain { GameProcesses.steamWindows(pids: pids) }
@@ -3850,6 +3861,7 @@ final class LibraryModel: ObservableObject {
         pendingSpace = nil
         pendingMove = nil
         managedLauncher = nil
+        showsBattleNetInstall = false
         if macSetup != nil { closeMacSetup() }
         errorMessage = nil
         rosettaQuestion = nil
@@ -3871,7 +3883,7 @@ final class LibraryModel: ObservableObject {
     /// here and in `closeAllSheets` (tests/ExperienceAuditTest reads the three against each other).
     var openSheets: [String] {
         [("showingOptions", showingOptions), ("showingSettings", showingSettings), ("pendingSpace", pendingSpace != nil),
-         ("pendingMove", pendingMove != nil), ("managedLauncher", managedLauncher != nil), ("macSetup", macSetup != nil),
+         ("pendingMove", pendingMove != nil), ("managedLauncher", managedLauncher != nil), ("showsBattleNetInstall", showsBattleNetInstall), ("macSetup", macSetup != nil),
          ("errorMessage", errorMessage != nil), ("rosettaQuestion", rosettaQuestion != nil), ("sessionSummary", sessionSummary != nil), ("failedLaunch", failedLaunch != nil),
          ("saveChoice", saveChoice != nil), ("pendingDemoLicense", pendingDemoLicense != nil), ("d3dMetalDialog", d3dMetalDialog != nil),
          ("pendingCloudGame", pendingCloudGame != nil), ("pendingUninstall", pendingUninstall != nil),

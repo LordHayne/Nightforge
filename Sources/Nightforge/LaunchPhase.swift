@@ -111,7 +111,7 @@ enum LaunchPhase: Equatable {
         case .startingBattleNet: return L10n.t("Blizzard's games start through Battle.net, which runs in the background.")
         case .signInInBattleNetWindow: return L10n.t("Battle.net needs you to sign in. Its window is open.")
         case .battleNetAsks: return L10n.t("Its window is open: answer there, or press Play in it.")
-        case .updateInBattleNetWindow: return L10n.t("Battle.net updates the game. It starts by itself when the update is done.")
+        case .updateInBattleNetWindow: return L10n.t("Press Update in the Battle.net window. The game starts by itself afterwards.")
         case .licenceAnswered: return L10n.t("Steam won't ask again.")
         }
     }
