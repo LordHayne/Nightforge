@@ -16,7 +16,7 @@
 | `hello_xr` unter winecx ohne Headset | läuft bis zur Sitzung (zwei 1680×1760-Swapchains, `SYNCHRONIZED`) |
 | Bild im Headset, Kopfbewegung | **bestanden** (6.12., Quest 3 per USB, von Thomas bestätigt) |
 | Messwerte Bildzeit, Kodierzeit, Latenz | gemessen, siehe [Headset-Runde](#headset-runde) |
-| Wo die Zeit eines Bildes bleibt (Spiel ohne Brille, 7. und 8.12.) | gemessen: GPU 15,9 ms, DXMT 1,4 ms je Bild, auf Akku wie am Netzteil, siehe [Messläufe ohne Brille](#messläufe-ohne-brille-am-712-die-gpu-ist-die-grenze) |
+| Wo die Zeit eines Bildes bleibt (Spiel ohne Brille, 7. und 8.12.) | gemessen: GPU 15,9 ms, DXMT 1,4 ms je Bild, auf Akku wie am Netzteil; sie fällt mit der Pixelzahl, siehe [Messläufe ohne Brille](#messläufe-ohne-brille-am-712-die-gpu-ist-die-grenze) |
 
 ## Aufbau
 
@@ -296,6 +296,21 @@ Median der letzten 60 s (in Klammern p10 bis p90):
 - Das Spiel hat dafür die Anzeige des Mac auf 960×600 gestellt (`Setting display mode` im Protokoll); nach dem Lauf stand sie wieder auf 3024×1964.
 - Unity merkt sich die Fenstergröße in der Registry des Präfix (`HKCU\Software\<Hersteller>\<Spiel>`, Werte `Screenmanager …`). Der Lauf hat vier davon geändert. Sie waren vorher gesichert und sind zurückgespielt; der Stand ist Wert für Wert der von vorher.
 
+**Pixelzahl und Einstellungen des Spiels:** 8. Dezember, 14:50 bis 14:57, vier Läufe je 90 s am Netzteil, alle im Hauptmenü mit 39 Renderdurchgängen je Bild. Median der letzten 60 s.
+
+| Lauf | Bilder/s | GPU je Bild | GPU belegt | gebremste Bilder |
+|---|---|---|---|---|
+| 1680×1760 je Auge (Vergleich, 14:34) | 62,4 | 16,0 ms | 100 % | 91 % |
+| 1344×1408 je Auge, 64 % der Pixel | 72,0 | 10,6 ms | 76 % | 1 % |
+| 1680×1760, `UnityGraphicsQuality` auf 0 | 62,6 | 16,0 ms | 100 % | 87 % |
+| 1680×1760, Texturqualität und anisotrope Filterung auf 0 | 62,8 | 15,9 ms | 100 % | 87 % |
+
+- **Die GPU-Zeit fällt mit der Pixelzahl.** 64 % der Pixel brauchen 66 % der Zeit. Aus den beiden Punkten: rund 1 ms fest und 2,5 ms je Million Pixel. Heute sind es 5,9 Millionen für beide Augen. Mit 1552×1632 je Auge (86 % der Pixel) käme das Menü auf 13,8 ms, also genau an die Grenze; mit 1472×1536 (76 %) auf 12,5 ms und damit auf 72 Bilder/s mit 10 % Reserve. Das sind Rechenwerte aus zwei Messpunkten.
+- **Die Einstellungen des Spiels sind kein Hebel.** `UnityGraphicsQuality` setzt das Spiel beim Start selbst wieder auf 3. Texturqualität und anisotrope Filterung auf dem niedrigsten Wert ändern an der GPU-Zeit nichts; ob das Spiel sie beim Start übernimmt, ist nicht belegt. Eine eigene Einstellung für die Zeichenauflösung speichert das Spiel nicht.
+- **Was bleibt:** Die Zeit fehlt nicht bei CPU, DXMT oder Kodierer, sondern bei den gezeichneten Pixeln: 39 Durchgänge über 5,9 Millionen Pixel. Die Fassung `light` der gestauchten Ränder hat genau 1344×1408 je Auge. Könnte das Spiel schon so zeichnen, mit voller Schärfe in der Mitte und weniger Pixeln am Rand, hielte es 72 Bilder/s mit einem Viertel Reserve. Metal kann das (Rasterisierungsraten je Bildbereich); DXMT nutzt es nicht, und ein Spiel mit vielen Zwischenbildern macht es nicht einfach.
+- Welche der 39 Durchgänge die Zeit nehmen, ist nicht gemessen. Metal liefert die GPU-Zeit je Durchgang; das Lastprotokoll in DXMT ließe sich darum erweitern.
+- Die Einstellungen des Spiels waren vor der Reihe gesichert und sind zurückgespielt, Wert für Wert geprüft.
+
 Was die Messung nicht trägt:
 
 - Sie zeigt nur das Hauptmenü. In der Runde im Headset dauerte die Strecke nach `xrEndFrame` 13,7 ms, in ruhigen Minuten kamen 72,0 Bilder/s an: Die Level liegen teils unter, teils über der Grenze.
@@ -307,12 +322,11 @@ Was die Messung nicht trägt:
 - **Abbrüche** folgen nicht aus der Last auf dem Mac. Auch bei voll belegter GPU nimmt der Sender jedes Bild in 1,6 ms ab und braucht 10 % eines Kerns. In der Runde lief der Strom vor jedem Abbruch mit 72 Bildern/s, und es fehlten die Pakete von der Quest. Es bleiben Funkstrecke und Client; der Ping-Mitschnitt der nächsten Runde über WLAN entscheidet.
 - **50 Bilder/s in der Minute nach einem Abbruch:** weiter offen. Ohne Brille lässt sich ein Abbruch nicht nachstellen.
 
-**Hebel für die GPU-Zeit**, keiner davon geprüft (Netzteil, Energiemodus und das Fenster des Spiels sind es nicht, siehe oben):
+**Hebel für die GPU-Zeit** (Netzteil, Energiemodus, das Fenster des Spiels und seine Einstellungen sind es nicht, siehe oben):
 
-- die Grafikeinstellungen des Spiels: eingestellt sind Qualitätsstufe 3 und Texturstufe 3 (Zählung des Spiels, Namen nicht erhoben), VSync aus; was die Stufen kosten, ist nicht gemessen;
-- ob die GPU-Zeit mit der Pixelzahl fällt, ist nicht gemessen; ein Lauf mit kleinerer Auflösung zeigt es und sagt damit, was Zeichnen mit weniger Pixeln am Rand brächte;
-- am Rand weniger Pixel zeichnen statt nur kodieren (Foveated Rendering): braucht Unterstützung im Spiel oder in der Laufzeit, die es heute nicht gibt;
-- weniger Pixel zeichnen und mit MetalFX hochrechnen: widerspricht Thomas' Vorgabe „nicht weniger Pixel“.
+- einzelne Durchgänge billiger machen: setzt voraus, dass die GPU-Zeit je Durchgang gemessen ist;
+- am Rand weniger Pixel zeichnen statt nur kodieren (Foveated Rendering): bis zu einem Drittel weniger GPU-Zeit, braucht aber Unterstützung in DXMT oder im Spiel, die es heute nicht gibt;
+- überall weniger Pixel zeichnen (1472×1536 je Auge hielte im Menü 72 Bilder/s), mit oder ohne Hochrechnen durch MetalFX: widerspricht Thomas' Vorgabe „nicht weniger Pixel“.
 
 Nach den Läufen beider Tage geprüft: kein Spielprozess übrig, im Spielordner keine eingelegten Dateien, der Eintrag `ActiveRuntime` wieder entfernt. Nightforge und sein Steam liefen weiter.
 
@@ -481,7 +495,7 @@ Der Kodierer ist damit der größte Posten: Das fast stehende Bild braucht 12,5 
 
 - **Abbrüche über WLAN:** Ursache finden (Ping-Mitschnitt der nächsten Runde).
 - **Ruckler:** Die GPU ist die Grenze ([Messläufe ohne Brille](#messläufe-ohne-brille-am-712-die-gpu-ist-die-grenze)). GPU-Arbeit je Bild senken, ohne Pixel zu streichen, dann erneut messen. Der Strom bleibt nach einem Abbruch etwa eine Minute bei 50 Bildern/s; Grund offen.
-- **Messläufe ohne Brille** (`engine/vr/vr-load-rounds.sh`): in einem Level statt im Hauptmenü wiederholen (Akku und Netzteil geben dasselbe). Danach die Hebel für die GPU-Zeit einzeln messen: die Grafikstufen des Spiels und ein Lauf mit kleinerer Auflösung als Diagnose.
+- **Messläufe ohne Brille** (`engine/vr/vr-load-rounds.sh`): in einem Level statt im Hauptmenü wiederholen (Akku und Netzteil geben dasselbe). Danach die GPU-Zeit je Renderdurchgang messen (Lastprotokoll in DXMT erweitern), um zu sehen, welche der 39 Durchgänge die Zeit nehmen.
 - **Im Headset prüfen:** ausdrückliches Urteil zur Bildschärfe; Neuausrichten mit beiden Sticks.
 - **Im Headset prüfen, neu:** `STREAMER_ARGS="--foveation light --encoder-input nv12"` (dann `alvr`), ob die Ränder sauber entzerrt sind und die Farben stimmen. `VR_SINGLE_PASS=1` entfällt: Der Schalter ändert an der Bildrate nichts.
 - Der Strom nennt keine Farbangaben (BT.709, Videobereich), mit BGRA wie mit NV12. So war es schon vorher; ob der Client dann richtig rät, zeigt der Vergleich in der Brille.
