@@ -444,7 +444,8 @@ enum L10n {
         "The Wine sandbox is switched on, but the Windows programs from before it are still running. Quit them, or restart the Mac, then start again.":
             "Die Wine-Sandbox ist eingeschaltet, aber die Windows-Programme von vorher laufen noch. Beende sie oder starte den Mac neu, dann starte noch einmal.",
 
-        "VR only": "Nur VR",
+        "No VR yet": "VR noch nicht",
+        "VR controllers": "VR-Controller",
         "Doesn't run on a Mac": "Läuft nicht auf dem Mac",
         "This game's anti-cheat (%@) stops it on a Mac: it needs Windows itself, and getting around it would get your account banned.":
             "Der Anti-Cheat dieses Spiels (%@) verhindert es auf dem Mac: Er braucht Windows selbst, und ihn zu umgehen würde deinen Account sperren lassen.",
@@ -470,7 +471,7 @@ enum L10n {
         "Play Anyway": "Trotzdem starten",
         "Overwatch hangs at the start in Nightforge (no window). Nightforge is looking into why.":
             "Overwatch hängt bei Nightforge noch beim Start (kein Bild). Nightforge untersucht die Ursache.",
-        "Needs a VR headset – this game can't be played on a Mac.": "Braucht eine VR-Brille – dieses Spiel läuft nicht auf dem Mac.",
+        "VR game. Nightforge can't use a headset yet.": "VR-Spiel. Nightforge kann die Brille noch nicht ansteuern.",
 
         // Search & library
         "Search": "Suchen",
@@ -1361,7 +1362,6 @@ enum L10n {
         "Runs great": "Läuft super",
         "Runs with tweaks": "Läuft mit Anpassungen",
         "Not tested yet": "Noch nicht getestet",
-        "Needs a VR headset.": "Braucht eine VR-Brille.",
         "Doesn't start yet": "Startet noch nicht",
         "Nightforge doesn't start them yet and is working on it. Some play on GeForce Now meanwhile.":
             "Nightforge startet sie noch nicht und arbeitet daran. Manche laufen solange über GeForce Now.",

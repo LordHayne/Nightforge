@@ -7,6 +7,31 @@ Umstieg auf winecx 4.7.3 mit D3DMetal (PR #7), dem Controller-Paket (PR #8) und 
 Neue Punkte unten in den passenden Abschnitt, Erledigtes löschen (die Geschichte steht im Git-Log).
 Jeder Punkt nennt, wo man anfängt.
 
+## Live-Runde 8.12. (0.3.7, Kandidat 40d9b46b)
+
+Die Pflichtpunkte aus [LIVETEST-0.3.7.md](LIVETEST-0.3.7.md) sind bestanden. Offen blieb:
+
+- [ ] **Wukong stürzt mit D3DMetal 3.0 ab, `EXCEPTION_ILLEGAL_INSTRUCTION`.** 8.12. um 13:46:50, 125 s nach dem Start;
+  am 29.11. zweimal nach 32 und 46 s. Am 8.12. liefen danach zwei Läufe mit 3.0 und einer mit 4.0b3 durch. Der
+  Aufrufstapel in `CrashContext.runtime-xml` ist leer. Die drei Ordner `UECC-Windows-…` mit `UEMinidump.dmp` liegen in
+  `b1/Saved/Crashes` des Benchmarks und bleiben dort. Während des Laufs vom 8.12. lag zweimal eine andere App vorn.
+  Anfangen: Minidump lesen (welches Modul, welcher Befehl), dann prüfen, ob `ROSETTA_ADVERTISE_AVX` beteiligt ist.
+- [ ] **Entscheidung: Wukongs Profil auf D3DMetal 4?** Gemessen an der Sperre von 60 FPS: 3.0 Ø 60 und 59, Minimum 11
+  und 12, unteres Fünftel 57 und 58; 4.0b3 Ø 60, Minimum 44, unteres Fünftel 57. 4.0b3 hatte den einen tiefen Einbruch
+  nicht. Ein Lauf ist dafür zu wenig, und 4.0b3 muss jeder Spieler selbst von Apple laden. Nächster Schritt: je drei
+  Läufe ohne Sperre mit dem Messlauf (`claude/messlauf-04`).
+- [ ] **Wukong kompiliert nach einem Wechsel der D3DMetal-Fassung selbst neu.** Das Spiel führt einen eigenen Vorab-Cache
+  je gemeldeter Grafikkarte (`b1/Saved/D3DDriverByteCodeBlob_V<Hersteller>_D<Gerät>_….ushaderprecache`): 3.0 meldet mit
+  MetalFX 0x10DE/0x66AF, 4.0b3 0x10DE/0x2684. Nightforge hat darauf keinen Zugriff, der Cache von D3DMetal blieb liegen.
+  In „Bleibt außerhalb von Nightforge“ der Shader-Liste aufnehmen; offen, ob der Rückweg auf 3.0 noch einmal sichtbar
+  kompiliert.
+- [ ] **Zwei Neustarts von Steam kurz nach dem Öffnen, ohne Grund im Protokoll** (13:24:45 und 13:25:33). In der Zeit
+  wurde das externe Laufwerk eingesteckt, `libraryfolders.vdf` trägt 13:25:43. `Engine.restartSteamInBackground` nennt
+  keinen Grund. Anfangen: Grund als Parameter und eine Protokollzeile je Aufrufer (`DriveMoves`, `DriveTakeover`,
+  `Launchers`, `MacSteamPrep`, `LibraryModel`), dann prüfen, ob ein Laufwerk zwei Neustarts auslöst.
+- [ ] **Der Import einer D3DMetal-Fassung entfernt die mitgelieferte** („Wine session ends: D3DMetal is removed“,
+  `Components/d3dmetal` ist danach weg). Prüfen, ob der Rückweg auf 3.0 ohne Apples .dmg angeboten wird.
+
 ## Landingpage schlank (29.11., `claude/site-schlank-04`)
 
 - [ ] Thomas sieht `docs/SITE-SCHLANK-VORHER-NACHHER.md` und die Seite; Merge nach `main` (veröffentlicht sofort über
@@ -664,7 +689,28 @@ oder ein Bildschirmfoto.
   Steam vorankommt (Prozess da, Protokolle bewegen sich); höchstens ein Neustart je Start; „Hängt es?“ zählt nicht in
   Phasen, die das Warten erklären; „Zurück“ beendet den Start; der Neustart heißt „Steam wird neu gestartet …“. Live am
   22.11.: Wukong startete nach dem Wechsel von Valheim von selbst, „ca 70 sekunden bis zum ersten bild“.
-- [ ] **F4 – Windows-Steam braucht auf dem neuen MacBook rund 40 s bis „Logged On“, auf dem Entwicklungs-Mac 6–9 s**
+- [ ] **F4b – ein Neustart von Steam für ein Spiel braucht oft 11–29 s statt 5–6 s** (7.12., nur aus den Protokollen
+  gelesen). Seit dem 24.11.: 38 Starts, 27 unter 8 s, 11 darüber, keiner mit „Timed out waiting for network“. In den
+  langsamen ist nicht ein Schritt lang, sondern alles gleichmäßig 2,5–3× langsamer (Verbindungstest nach 3–4 s statt 1–2,
+  Shader-Verzeichnisse fertig nach 9 s statt 4, „WaitingForNetwork“ nach 10–27 s statt 4; von dort bis zur Anmeldung wie
+  immer 1–2 s). Die meisten sind Neustarts während eines Spielstarts (Vorhang offen, „Steam wird für das Spiel
+  vorbereitet“), aber nicht alle. Netzteil oder Akku macht keinen Unterschied (beides schnell und langsam). Offen, ob
+  Rechenzeit fehlt (Vorhang, Rosetta-Übersetzung, Reste des vorigen Steam) oder Steam wartet. Kürzeste Probe, ein Start
+  (einer, für den Steam neu startet, etwa der Wukong-Benchmark nach einem anderen Spiel): im Terminal `top -l 30 -s 2 -o cpu -n 10 -stats pid,command,cpu,time > ~/f4b-top.txt`
+  starten, sofort in Nightforge „Spielen“. Danach lesen: die letzte „System startup time“ in Steams
+  `logs/console_log.txt` und in `f4b-top.txt` die obersten Prozesse der ersten 20 s (`Nightforge`/`WindowServer` =
+  Vorhang, `oahd-helper` = Rosetta, ein zweites `steam.exe` = der Vorgänger, nichts mit Last = Steam wartet; dann `sample`).
+  **Probe am 8.12. (Wukong nach Frostpunk, Neustart 13:44:09, „System startup time“ 17,26 s statt 5–6 s):** Steam
+  wartet nicht, es rechnet. `wine` lag die ganzen 20 s bei 70–140 % einer CPU, `WindowServer` bei 36–56 % (der Vorhang),
+  zeitweise `ecosystemd` und `ecosystemanalyticsd` bei 30–40 %; `oahd-helper` blieb unter 25 %. Vermutung, nicht
+  geprüft: Der Neustart für ein Spiel läuft mit niedrigerer Priorität auf den Effizienzkernen, das Verhältnis 2,5–3×
+  passt dazu. Anfangen: bei einem solchen Start Priorität und Kernwahl der Wine-Prozesse lesen (`ps -o pri,nice`,
+  `taskpolicy`), dazu ein `sample` von `steam.exe`.
+- [x] **F4 – Windows-Steam braucht auf dem neuen MacBook rund 40 s bis „Logged On“, auf dem Entwicklungs-Mac 6–9 s**
+  **Stand 7.12.: behoben.** Die Ursache (Reihenfolge der Netzwerkgeräte, unten) ist seit 0.3.5 korrigiert. Aus
+  `console_log`: bis 22.11. 15:14 jeder Start 25–45 s, heute 5,9 s. Die letzten drei Zeitüberschreitungen (23.11. 12:08,
+  19:17, 19:18) fielen in Sitzungen, die mit einer anderen `hide-steam-dock.dylib` liefen (um 19:17 lief laut `wine.log`
+  ein zweites Nightforge aus `/Applications`). Was an Startzeit bleibt: F4b.
   (gemessen 21./22.11.; dort M5 Pro, 24 GB, frisch eingerichtet). Das Netz ist es nicht (1 s vom ersten
   Verbindungsversuch bis zur Anmeldung); die cryptnet-Wiederholungen stehen hier genauso im Protokoll. Ursache offen.
   Der Wechsel von einer Mac-Version (Steam für Mac) zu einem Windows-Spiel kostet dort deshalb rund 70 s. Aufzeichnung
@@ -838,7 +884,7 @@ daraus kommen in 0.3.4.
 - **Offen nach dem Release:**
   - [x] Landingpage und README: #46 und #47 gemergt und live angesehen; #48 „Geprüft auf dem Mac“ als eigene Seite mit Tab, ohne die „ehrlich“-Überschriften (main da92cae). Der Textdurchgang ist als #49 online (main 3bbadd0), live bei 1440, 900 und 390 px angesehen.
   - [ ] Der Nutzer prüft nach dem Update auf dem neuen MacBook Pro (Liste oben); Fehler → 0.3.4.
-  - [ ] `scripts/fetch-geforce-now.py` bekommt auf GitHub seit dem 20.11. HTTP 403, „Update game profiles“ ist rot,
+  - [x] `scripts/fetch-geforce-now.py` bekommt auf GitHub seit dem 20.11. HTTP 403, „Update game profiles“ ist rot,
     nächtlich und auf `main`. Ursache ansehen; kein Umgehen über einen fremden User-Agent.
     **22.11.:** Ursache: NVIDIA hat das Feld `apps` des GraphQL-Katalogs für anonyme Abfragen gesperrt (403
     „FORBIDDEN“). In staging-035 seit 2ee81de (556c52d): Der Katalog ist optional, ein Fehlschlag macht den Lauf nicht
@@ -847,6 +893,8 @@ daraus kommen in 0.3.4.
     Bedingungen verbieten automatische Abrufe auf ihren Seiten. **Entscheidung des Nutzers (16:27, über Heinzel):** „Wenn
     wir wenig Nutzen haben, dann brauchen wir es nicht.“ Also kein Merge, keine Anfrage bei NVIDIA, kein allgemeiner
     GeForce-Now-Hinweis in der Oberfläche.
+    **Erledigt, nachgesehen am 5.12.:** durch den Punkt darunter (5292e96a, auf `main`); Skript und Abruf gibt es nicht
+    mehr, „Update game profiles“ lief am 3., 4. und 5.12. auf `main` grün.
   - [x] **Den nächtlichen GraphQL-Abruf sauber abschalten** (Entscheidung des Nutzers, 22.11.): Kein automatischer Abruf
     bei NVIDIA mehr. Die GeForce-Now-IDs vom 15.11. bleiben in den Profilen.
     **Gebaut auf `claude/gfn-abruf-aus-035`:** Die IDs vom 15.11. liegen in einer festen Datei
@@ -882,7 +930,12 @@ und überholt (kennt Schritt E, den Vorhang nach der Regel und das Laufwerk nich
   `claude/sad-nightingale-196da3`, Tests grün, nicht live gesehen (Live-Anleitung Teil B, B9–B11).
 - [x] Shader-Hinweis nur beim ersten Mal: Kette auf `bb80f7f` grün (121 Reihen, 281 pytest), noch nicht eingespielt.
 - [ ] Erlebnis-Audit E9, E10 (Board), E11: Entscheidungen des Nutzers.
-- [ ] Ehrliche Zeile für D3DMetal („none possible on D3DMetal“) in `LibraryModel.swift`/`GameLog`/Kommentar `Engine.swift`.
+- [x] Ehrliche Zeile für D3DMetal („none possible on D3DMetal“) in `LibraryModel.swift`/`GameLog`/Kommentar `Engine.swift`.
+  **5.12.:** Seit 0.3.5 hält Nightforge das Limit auf D3DMetal selbst (`D3DMetalPace`), der Kommentar in `Engine.swift`
+  sagt das schon. Ohne Limit bleibt dort nur ein Spiel mit Cheat-Schutz: Dessen Startzeile heißt jetzt „Frame limit
+  of …: none …, none possible on D3DMetal with cheat protection (asked 60 FPS)“ statt „60 FPS“. Offen: Der
+  Spieletest und die Läuft-Liste behandeln D3DMetal noch ganz als „hält kein Limit“ (`GameTestMeasure.steady` und
+  „keins möglich“, `scripts/laeuft-liste.py` prüfen).
 
 **2. Live-Runde auf dem Endstand:**
 - Schon live gesehen: Fehlstart → Abhilfe → Bild (ABZU), Fenster des Spiels als Fehlstart, genauerer Blick, Zertifikat-Frage
@@ -980,6 +1033,12 @@ gezielt geprüft; die Laufwerk-Übernahme ist nur für GOG live gesehen; vieles 
   Vorschlag: je Spiel alle gesehenen Kombinationen merken; der Hinweis kommt dann nur beim wirklich ersten Start einer
   Kombination. **Entschieden vom Nutzer (15.11.): „Ja, beheben“** – bei der Diagnose-Session. Die Testskripte stellten `shaders.*` nicht mit zurück: für ABZU (dxmt) und Alan Wake (wined3d) von
   Hand nachgeholt, 16:49.
+  **5.12. nachgezogen, Signatur nach dem Cache-Ort:** DXMT, DXVK und D3DMetal halten ihre Caches außerhalb der
+  Wine-Engine, die Signatur begann aber mit deren Pfad: Jedes Engine-Update brachte den Hinweis bei jedem Spiel. Jetzt
+  zählen Grafikweg und dessen Bausteine (D3DMetal: die Fassung in der Engine, wie der Cache-Ordner), nur WineD3D zählt
+  die Engine; alte Einträge gelten weiter. Liegt für D3DMetal-Fassung und Spielprogramm schon ein Cache
+  (`D3DMetalCaches.holds`), kommt kein Hinweis, auch ohne Eintrag. DXMTs 4-GB-Grenze vergisst nur noch DXMT-Starts,
+  nicht mehr alle. Live offen: docs/LIVETEST-SHADER-CACHE.md.
 
 **Vorhang nach der Regel, eingespielt und erster Live-Fall (15.11., Testbuild `9bda7de`, 16:36; ABZU 16:40 mit
 `gameTest.testFinding`):** „Curtain: "Noch ein Versuch …" – the game closed right away, Nightforge looks into it“,

@@ -26,6 +26,7 @@ struct ShaderCachesTest {
         let external = root.appendingPathComponent("T7/SteamLibrary/steamapps", isDirectory: true)
         let dxmt = root.appendingPathComponent("Caches/Nightforge/dxmt", isDirectory: true)
         let mesa = root.appendingPathComponent("Caches/Nightforge/mesa", isDirectory: true)
+        let dxvk = root.appendingPathComponent("Caches/Nightforge/dxvk", isDirectory: true)
         let userCache = root.appendingPathComponent("C", isDirectory: true)
 
         // Caches …
@@ -33,6 +34,7 @@ struct ShaderCachesTest {
         write(external.appendingPathComponent("shadercache/1623730/fozpipelinesv6/steamapp_pipeline_cache.foz"))
         write(dxmt.appendingPathComponent("ab/cd.bin"))
         write(mesa.appendingPathComponent("mesa_shader_cache_db/kosmickrisp/index"))
+        write(dxvk.appendingPathComponent("left4dead2.dxvk-cache"))
         write(userCache.appendingPathComponent("io.github.lordhayne.nightforge.game/com.apple.metal/16777235_339/functions.data"))
         write(userCache.appendingPathComponent("org.winehq.wine/com.apple.gpuarchiver/archive.bin"))
         write(userCache.appendingPathComponent("dxmt/Overwatch.exe/com.apple.metal/16777235_339/functions.data"))
@@ -44,16 +46,16 @@ struct ShaderCachesTest {
         for file in [game, manifest, appUICache, otherApp] { write(file) }
 
         let folders = ShaderCaches.folders(steamapps: [steamapps, external, root.appendingPathComponent("gone/steamapps")],
-                                           dxmt: dxmt, mesa: mesa, userCache: userCache)
-        check(folders.count == 7, "the seven cache folders that are there, nothing for a missing library: \(folders.map(\.lastPathComponent))")
-        check(ShaderCaches.size(folders) >= 7 * 4096, "their size: \(ShaderCaches.size(folders))")
+                                           dxmt: dxmt, mesa: mesa, dxvk: dxvk, userCache: userCache)
+        check(folders.count == 8, "the eight cache folders that are there, nothing for a missing library: \(folders.map(\.lastPathComponent))")
+        check(ShaderCaches.size(folders) >= 8 * 4096, "their size: \(ShaderCaches.size(folders))")
 
         let defaults = TestDefaults.suite("shaders")
         defaults.set("winecx|dxmt", forKey: "shaders.550")
         defaults.set(true, forKey: "library.hidden")
         let freed = ShaderCaches.clear(folders, defaults: defaults)
 
-        check(freed >= 7 * 4096, "freed what was there: \(freed)")
+        check(freed >= 8 * 4096, "freed what was there: \(freed)")
         check(ShaderCaches.size(folders) == 0, "the caches are empty")
         check(folders.allSatisfy(exists), "the folders themselves stay for whoever writes there next")
         check([game, manifest, appUICache, otherApp].allSatisfy(exists), "games, manifests, Nightforge's own UI cache and other apps stay")
@@ -96,19 +98,21 @@ struct ShaderCachesTest {
         // MARK: Upper limit
         let shared = root.appendingPathComponent("limit/dxmt", isDirectory: true)
         let limitDefaults = TestDefaults.suite("translation-limit")
-        limitDefaults.set(true, forKey: "shaders.550")
+        limitDefaults.set(["dxmt|dxmt@0.80"], forKey: "shaders.550")
+        limitDefaults.set(["dxmt|dxmt@0.80", "d3dmetal|d3dmetal@3.0"], forKey: "shaders.570")
         limitDefaults.set(true, forKey: "library.hidden")
         let database = shared.appendingPathComponent("shaders_320.db"), journal = shared.appendingPathComponent("shaders_320.db-wal")
         let lock = shared.appendingPathComponent("shaders_320.db-lock"), other = shared.appendingPathComponent("pipelines/recipe.json")
         write(database, bytes: 600); write(journal, bytes: 300); write(lock, bytes: 0); write(other, bytes: 5000)
         check(ShaderCaches.limitTranslations(in: shared, limit: 1000, defaults: limitDefaults) == 0, "under the limit nothing goes")
         check([database, journal, lock].allSatisfy(exists), "and the files stay")
-        check(limitDefaults.bool(forKey: "shaders.550"), "as does what the app remembers")
+        check(limitDefaults.object(forKey: "shaders.550") != nil, "as does what the app remembers")
         write(journal, bytes: 500)
         check(ShaderCaches.limitTranslations(in: shared, limit: 1000, defaults: limitDefaults) == 1100, "over the limit, journal counted: all of it")
         check(![database, journal, lock].contains(where: exists), "the file, its journal and its lock go together")
         check(exists(other), "anything else in the folder stays")
         check(limitDefaults.object(forKey: "shaders.550") == nil, "the next start says again that it prepares shaders")
+        check(limitDefaults.stringArray(forKey: "shaders.570") == ["d3dmetal|d3dmetal@3.0"], "D3DMetal's cache stayed, so does its start")
         check(limitDefaults.bool(forKey: "library.hidden"), "other settings stay")
         check(ShaderCaches.limitTranslations(in: root.appendingPathComponent("nowhere"), limit: 0, defaults: limitDefaults) == 0, "no folder, nothing to do")
         // The real limit, without writing gigabytes: a sparse file.
@@ -120,7 +124,79 @@ struct ShaderCachesTest {
         write(journal, bytes: 1)
         check(ShaderCaches.limitTranslations(in: shared, defaults: limitDefaults) == ShaderCaches.translationLimit + 1, "one byte more isn't")
 
+        // MARK: DXVK's state cache, one place for every game (30.11.2026)
+        let stateCache = Engine.gameEnvironment["DXVK_STATE_CACHE_PATH"]
+        check(stateCache == "Z:" + Engine.dxvkStateCache.path, "Steam and every game get DXVK's place as Windows opens it: \(stateCache ?? "none")")
+        check(Engine.dxvkStateCache.path.hasSuffix("/Library/Caches/Nightforge/dxvk"), "in Nightforge's caches, beside DXMT's: \(Engine.dxvkStateCache.path)")
+        check(Engine.windowsPath(URL(fileURLWithPath: "/Users/a b/Library/Caches/Nightforge/dxvk")) == "Z:/Users/a b/Library/Caches/Nightforge/dxvk",
+              "through Z:, forward slashes, spaces as they are")
+        check(ShaderCaches.folders(steamapps: [], dxmt: dxmt, mesa: mesa, dxvk: dxvk, userCache: nil).contains(dxvk), "\"Clear shaders\" reaches it")
+        // The places of the engines stay as they are between starts: nothing in them comes from the game or the start.
+        check(Engine.gameEnvironment["DXMT_SHADER_CACHE_PATH"] == Engine.shaderCache.path, "DXMT's translations in their one place")
+
+        d3dMetalCachesPerVersion(root.appendingPathComponent("d3dm-cache", isDirectory: true))
         print(failures == 0 ? "✓ ShaderCaches" : "\(failures) failed")
         exit(failures == 0 ? 0 : 1)
+    }
+
+    /// D3DMetal 3.0 and 4.0b3 clear each other's cache in d3dm (Wukong, 29.11.2026): d3dm follows the version.
+    static func d3dMetalCachesPerVersion(_ userCache: URL) {
+        let fm = FileManager.default
+        let link = userCache.appendingPathComponent("d3dm")
+        let wukong = "b1-Win64-Shipping.exe/shaders.cache/MTLGPUFamilyApple10_0/stage_cache.bin"
+        func target() -> String? { try? fm.destinationOfSymbolicLink(atPath: link.path) }
+
+        check(!D3DMetalCaches.select(version: "3.0", userCache: nil), "outside the app: no cache folder, nothing done")
+        check(!D3DMetalCaches.select(version: nil, userCache: userCache) && !exists(userCache), "no D3DMetal: nothing made")
+        check(D3DMetalCaches.appUserCache == nil, "a test never gets the Mac's real cache folder")
+
+        // What D3DMetal 3.0 wrote before Nightforge kept caches per version goes to 3.0.
+        write(link.appendingPathComponent(wukong))
+        check(D3DMetalCaches.select(version: "4.0b3", previous: "3.0", userCache: userCache), "the plain folder becomes the link")
+        check(target() == "nightforge-d3dm/4.0b3", "d3dm leads to 4.0b3's: \(target() ?? "no link")")
+        check(exists(userCache.appendingPathComponent("nightforge-d3dm/3.0/" + wukong)), "Wukong's 3.0 cache stays 3.0's")
+        check(!exists(link.appendingPathComponent(wukong)), "4.0b3 starts without it, so doesn't clear it")
+
+        // 4.0b3 writes its own, then 3.0 comes back: both stay.
+        write(link.appendingPathComponent(wukong), bytes: 8192)
+        check(D3DMetalCaches.select(version: "3.0", userCache: userCache) && target() == "nightforge-d3dm/3.0", "back to 3.0")
+        check(exists(link.appendingPathComponent(wukong)) && exists(userCache.appendingPathComponent("nightforge-d3dm/4.0b3/" + wukong)),
+              "3.0 finds its cache, 4.0b3's waits for it")
+        check(D3DMetalCaches.select(version: "3.0", userCache: userCache) && target() == "nightforge-d3dm/3.0", "the same again: as it was")
+        let left = (try? fm.contentsOfDirectory(atPath: userCache.path)) ?? []
+        check(Set(left) == ["d3dm", "nightforge-d3dm"], "no staged link left behind: \(left)")
+
+        // "Clear shaders" empties the versions; the next start has its folder again.
+        let folders = ShaderCaches.folders(steamapps: [], dxmt: userCache.appendingPathComponent("none"),
+                                           mesa: userCache.appendingPathComponent("none"),
+                                           dxvk: userCache.appendingPathComponent("none"), userCache: userCache)
+        check(folders.map(\.lastPathComponent) == ["nightforge-d3dm"], "Clear shaders reaches D3DMetal's caches: \(folders)")
+        ShaderCaches.clear(folders, defaults: TestDefaults.suite("d3dm-clear"))
+        check(!exists(userCache.appendingPathComponent("nightforge-d3dm/3.0")), "cleared")
+        check(D3DMetalCaches.select(version: "3.0", userCache: userCache) && exists(link), "the next start makes 3.0's folder again")
+
+        // A d3dm link of someone else's stays.
+        let other = userCache.appendingPathComponent("other", isDirectory: true)
+        try? fm.removeItem(at: link)
+        try? fm.createDirectory(at: other, withIntermediateDirectories: true)
+        try? fm.createSymbolicLink(atPath: link.path, withDestinationPath: other.path)
+        check(!D3DMetalCaches.select(version: "4.0b3", userCache: userCache) && target() == other.path, "someone else's link stays")
+        check(!D3DMetalCaches.isOwnLink(userCache: userCache), "and isn't taken for Nightforge's")
+        check(D3DMetalCaches.folderName("../x") == ".._x" && D3DMetalCaches.folderName("..") == nil && D3DMetalCaches.folderName("4.0b3") == "4.0b3",
+              "a version is one folder name")
+
+        // Whether a game's cache is there for the shaders line: this version's, one of its programs, with shaders in it.
+        let programs = ["launcher.exe", "b1-Win64-Shipping.exe"]
+        func holds(_ version: String?, _ programs: [String]) -> Bool {
+            D3DMetalCaches.holds(version: version, programs: programs, userCache: userCache)
+        }
+        let stages = userCache.appendingPathComponent("nightforge-d3dm/3.0/" + wukong)
+        write(stages, bytes: D3DMetalCaches.emptyCacheFile)
+        check(!holds("3.0", programs), "the size D3DMetal lays a new cache out in is no shader yet")
+        write(stages, bytes: D3DMetalCaches.emptyCacheFile + 1)
+        check(holds("3.0", programs), "Wukong's cache is there")
+        check(!holds("4.0b3", ["other.exe"]) && !holds("3.0", ["other.exe"]) && !holds("3.0", []), "not another program's")
+        check(!holds("5.0", programs) && !holds(nil, programs), "not another version's, none without a version")
+        check(!D3DMetalCaches.holds(version: "3.0", programs: programs, userCache: nil), "none outside the app")
     }
 }

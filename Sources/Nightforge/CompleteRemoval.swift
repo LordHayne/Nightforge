@@ -69,6 +69,14 @@ enum CompleteRemoval {
             targets += ShaderCaches.bundleIDs.filter { !$0.hasPrefix(places.bundleID) }.flatMap { id in
                 ShaderCaches.metalFolders.map { userCache.appendingPathComponent("\(id)/\($0)", isDirectory: true) }
             }
+            // D3DMetal's caches per version, and the link to them – before them, while it still leads somewhere.
+            // Another D3DMetal (CrossOver's) then makes its own d3dm again.
+            if D3DMetalCaches.isOwnLink(userCache: userCache) {
+                targets.append(userCache.appendingPathComponent(D3DMetalCaches.linkName, isDirectory: false))
+            }
+            targets.append(userCache.appendingPathComponent(D3DMetalCaches.storeName, isDirectory: true))
+            // DXMT's Metal caches, one folder per program ("Clear shaders" empties it too; up to 30.11.2026 they stayed).
+            targets.append(userCache.appendingPathComponent("dxmt", isDirectory: true))
         }
         return targets.filter { FileManager.default.fileExists(atPath: $0.path) }
     }

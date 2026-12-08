@@ -1419,7 +1419,9 @@ private struct GameDetail: View {
                 }
                 if game.install != .inStore || game.controller != .none {
                     // Epic and GOG games without the same game on Steam: nobody says.
-                    Stat(label: L10n.t("Controller"), value: game.knownController?.label ?? "–")
+                    // A VR game is played with the headset's own controllers; "Mouse & Keyboard" was wrong there.
+                    Stat(label: L10n.t("Controller"),
+                         value: game.isVROnly ? L10n.t("VR controllers") : game.knownController?.label ?? "–")
                 }
                 if !game.bottle.isBuiltIn && game.platform == .windows {  // only means something with several CrossOver bottles
                     Stat(label: L10n.t("Bottle"), value: game.bottle.name)
@@ -1428,7 +1430,7 @@ private struct GameDetail: View {
 
             if !compact {
                 CompatibilityNote(compatibility: model.compatibility(of: game),
-                                  reasonShownBelow: game.antiCheatBlock?.notYet != nil)
+                                  reasonShownBelow: game.antiCheatBlock?.notYet != nil || game.isVROnly)
             }
             if !compact, !game.addOns.isEmpty {
                 Label(AddOns.line(game.addOns), systemImage: "puzzlepiece.extension")
@@ -1438,7 +1440,7 @@ private struct GameDetail: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             if game.isVROnly {
-                Label(L10n.t("Needs a VR headset – this game can't be played on a Mac."), systemImage: "visionpro")
+                Label(L10n.t("VR game. Nightforge can't use a headset yet."), systemImage: "visionpro")
                     .font(size: 13, weight: .medium)
                     .foregroundStyle(Theme.muted)
             }
@@ -1650,17 +1652,18 @@ extension PlayButton {
         }
     }
 
-    /// Nothing a Mac can run (VR only, anti-cheat): the button says why instead.
+    /// Nothing Nightforge can start (anti-cheat, VR): the button says why instead.
     @MainActor private static func unavailable(_ game: Game, model: LibraryModel) -> Unavailable? {
         guard game.install == .notInstalled || game.install == .installed, !model.isRunning(game) else { return nil }
         if let drive = game.missingDrive, game.install == .notInstalled {
             return .init(title: L10n.t("Connect %@ to Play", drive), symbol: "externaldrive.badge.xmark")
         }
-        if game.isVROnly && game.install == .notInstalled { return .init(title: L10n.t("VR only"), symbol: "visionpro") }
         if let block = game.antiCheatBlock, !game.playsInCloud {
             return block.notYet != nil ? .init(title: L10n.t("Doesn't start on a Mac yet"), symbol: "hourglass")
                 : .init(title: L10n.t("Doesn't run on a Mac"), symbol: "shield.slash")
         }
+        // Installed too: Nightforge has no headset to give it yet.
+        if game.isVROnly && !game.playsInCloud { return .init(title: L10n.t("No VR yet"), symbol: "visionpro") }
         return nil
     }
 }
@@ -2353,7 +2356,7 @@ enum PrimaryHint {
         if game.playsInCloud { return L10n.t("Play") }
         switch game.install {
         case .installed:
-            return game.antiCheatBlock == nil ? L10n.t("Play") : nil
+            return game.antiCheatBlock == nil && !game.isVROnly ? L10n.t("Play") : nil
         case .notInstalled:
             return game.isVROnly || game.antiCheatBlock != nil || game.missingDrive != nil ? nil : L10n.t("Download")
         case .downloading:

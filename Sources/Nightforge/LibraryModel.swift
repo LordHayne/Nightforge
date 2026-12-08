@@ -3345,8 +3345,9 @@ final class LibraryModel: ObservableObject {
         // On a drive that's unplugged: plugging it in plays it; downloading would make a second copy.
         if game.install == .notInstalled && game.missingDrive != nil { return }
         switch game.install {
-        // What anti-cheat stops does nothing here (the button says why); a game that doesn't start yet has `tryAnyway`.
-        case .installed where game.antiCheatBlock != nil: break
+        // What anti-cheat stops and VR games do nothing here (the button says why); a game whose profile says
+        // "not yet" has `tryAnyway`.
+        case .installed where game.antiCheatBlock != nil || game.isVROnly: break
         case .installed: launchSelected()
         case .notInstalled where game.isVROnly || game.antiCheatBlock != nil: break
         case .notInstalled: downloadIfRoom(game)
@@ -5407,17 +5408,25 @@ final class LibraryModel: ObservableObject {
                     await Engine.offMain { Engine.applyRetinaMode(wine) }
                     launchPhase = nil
                 }
-                let shaders = LaunchPhase.graphicsSignature(runner: runner, layer: layer,
-                                                            components: ComponentStore.localManifest()?.components ?? [])
+                let installed = ComponentStore.localManifest()?.components ?? []
+                let inEngine = layer == .d3dmetal && game.bottle.isBuiltIn
+                    ? await Engine.offMain { [runner] in Engine.deployedD3DMetalVersion(wine: runner.map { URL(fileURLWithPath: $0) }) } : nil
+                let shaders = LaunchPhase.graphicsSignature(runner: runner, layer: layer, components: installed, d3dMetal: inEngine)
+                // Not remembered, but D3DMetal's cache for this version may be there all the same.
+                var cacheThere = false
+                if let inEngine, LaunchPhase.isFirstStart(game.gameID, signature: shaders) {
+                    let installDir = game.installDir
+                    cacheThere = await Engine.offMain { D3DMetalCaches.holds(version: inEngine, programs: Engine.executables(in: installDir)) }
+                }
                 // Starting it again another way, and the player pressed Play meanwhile: theirs has the curtain.
                 if Task.isCancelled { return }
-                launchBuildsShaders = game.bottle.isBuiltIn && LaunchPhase.isFirstStart(game.gameID, signature: shaders)
+                launchBuildsShaders = game.bottle.isBuiltIn && LaunchPhase.isFirstStart(game.gameID, signature: shaders, cacheThere: cacheThere)
                 GameLog.note(GameTest.startNote(game: game.name, way: way, engine: build?.engine))  // the ways a start took (GameTest)
                 // What this start is held to (GameTest.held reads it): the limit goes to DXMT, DXVK and D3DMetal,
-                // as MetalFX does – Wine's own Direct3D takes neither.
+                // as MetalFX does – Wine's own Direct3D takes neither, nor D3DMetal the limit under a cheat protection.
                 if game.bottle.isBuiltIn {
-                    GameLog.note(GameTest.limitNote(game: game.name, GameTest.Held(
-                        frameLimit: layer == .wined3d ? 0 : frameLimit, refreshRate: refreshRate,
+                    GameLog.note(GameTest.limitNote(game: game.name, GameTest.Held.starting(
+                        limit: frameLimit, layer: layer, handsOff: handsOff, refreshRate: refreshRate,
                         metalFX: layer.upscales && options.effectiveUpscaling(profile: profile), throttled: throttled)))
                     // Measuring play (the hidden switch gameTest.measurePlay): when the session began and under what.
                     if GameTest.measuresPlay(), !GameTest.active {

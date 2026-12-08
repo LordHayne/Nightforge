@@ -6,8 +6,9 @@ struct LibraryReveal: Identifiable, Equatable {
     var great = 0, tweaks = 0, untested = 0, no = 0
     /// Games that don't start on a Mac yet, and Nightforge is working on it (apart from `no`: anti-cheat that stays).
     var later = 0
-    /// Of the games that don't run, the ones GeForce Now streams, and the VR-only ones.
+    /// Of the games that don't run, the ones GeForce Now streams.
     var cloud = 0
+    /// Of the games that don't start yet, the ones that wait for a VR headset.
     var vr = 0
     /// Of all of them, the ones Nightforge plays as their Mac version (through Steam for Mac).
     var mac = 0
@@ -31,10 +32,12 @@ struct LibraryReveal: Identifiable, Equatable {
             case .great: great += 1
             case .tweaks: tweaks += 1
             case .untested: untested += 1
-            case .notYet: later += 1
+            case .notYet:
+                later += 1
+                if game.isVROnly { vr += 1 }
             case .no:
                 no += 1
-                if game.isVROnly { vr += 1 } else if game.playsInCloud { cloud += 1 }
+                if game.playsInCloud { cloud += 1 }
             }
         }
     }
@@ -187,25 +190,30 @@ struct LibraryRevealView: View {
                 }
                 if reveal.later > 0 {
                     GridRow {
-                        row(.notYet, reveal.later, L10n.t("Nightforge doesn't start them yet and is working on it. Some play on GeForce Now meanwhile."))
+                        row(.notYet, reveal.later, notStarting)
                     }
                 }
             }
         }
     }
 
-    /// Why: anti-cheat (some on GeForce Now instead) and VR headsets.
+    /// Why: anti-cheat (some on GeForce Now instead).
     private var notRunning: String {
+        reveal.cloud > 0
+            ? L10n.t("Their anti-cheat needs Windows itself – %ld of them play on GeForce Now instead.", reveal.cloud)
+            : L10n.t("Their anti-cheat needs Windows itself.")
+    }
+
+    /// Why not yet: what Nightforge works on, and the games that need a VR headset.
+    private var notStarting: String {
         var reasons: [String] = []
-        if reveal.no > reveal.vr {
-            reasons.append(reveal.cloud > 0
-                ? L10n.t("Their anti-cheat needs Windows itself – %ld of them play on GeForce Now instead.", reveal.cloud)
-                : L10n.t("Their anti-cheat needs Windows itself."))
+        if reveal.later > reveal.vr {
+            reasons.append(L10n.t("Nightforge doesn't start them yet and is working on it. Some play on GeForce Now meanwhile."))
         }
         if reveal.vr > 0 {
             reasons.append(reveal.vr == 1 ? L10n.t("1 needs a VR headset.") : L10n.t("%ld need a VR headset.", reveal.vr))
         }
-        return reasons.isEmpty ? L10n.t("Their anti-cheat needs Windows itself.") : reasons.joined(separator: " ")
+        return reasons.joined(separator: " ")
     }
 
     private var parts: [(level: Compatibility.Level, count: Int)] {
