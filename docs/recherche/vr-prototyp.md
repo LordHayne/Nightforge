@@ -17,7 +17,7 @@
 | Bild im Headset, Kopfbewegung | **bestanden** (6.12., Quest 3 per USB, von Thomas bestätigt) |
 | Messwerte Bildzeit, Kodierzeit, Latenz | gemessen, siehe [Headset-Runde](#headset-runde) |
 | Wo die Zeit eines Bildes bleibt (Spiel ohne Brille, 7. und 8.12.) | gemessen: GPU 15,9 ms, DXMT 1,4 ms je Bild, auf Akku wie am Netzteil; sie fällt mit der Pixelzahl, siehe [Messläufe ohne Brille](#messläufe-ohne-brille-am-712-die-gpu-ist-die-grenze) |
-| DXMTs Übersetzung der Shader (8.12.) | eins zu eins, aber mit strenger Rechnung; gelockert braucht die GPU 14,0 statt 15,9 ms je Bild, das Menü kommt von 63 auf 71 Bilder/s. Nur als Messschalter gebaut |
+| DXMTs Übersetzung der Shader (8.12.) | eins zu eins, aber mit strenger Rechnung; gelockert braucht die GPU 14,0 statt 15,9 ms je Bild, das Menü kommt von 63 auf 71 Bilder/s. Schalter `VR_RELAXED_MATH=1` im VR-Lauf, in der Brille noch nicht gesehen |
 
 ## Aufbau
 
@@ -361,6 +361,12 @@ Gemessen, je 30 s am Ende des Laufs, Zeiten in ms je Bild:
 - Das Bild aus dem Strom zeigt in allen drei Läufen dieselbe Szene mit gleichem Licht, Nebel und Glanz auf dem Boden. Pixel für Pixel ist es nicht verglichen: Die Testbewegung des Kopfes steht zum Zeitpunkt des Bildes jeweils woanders.
 - Umgestellt sind nur Pixel-Shader. Vertex-Shader rechnen wie bisher, damit Vorabdurchgang und Hauptdurchgang dieselbe Tiefe ergeben.
 
+**Als Schalter im VR-Lauf:** `VR_RELAXED_MATH=1` vor `engine/vr/vr-test.sh game …` schaltet die gelockerte Rechnung ein und gibt diesen Übersetzungen einen eigenen Shader-Cache (`dxmt-cache-relaxed`). `engine/vr/vr-load-rounds.sh` kennt dafür die Runde `relaxed` (`ROUNDS="normal relaxed"` stellt beide nebeneinander).
+
+- Geprüft am 8. Dezember, 15:57, 75 s im Hauptmenü: 71,8 Bilder/s, GPU 14,0 ms je Bild, Hauptdurchgang 6,99 ms, Nebel 2,19 ms. Das sind die Werte der Messläufe.
+- Der eigene Cache enthält bisher nur die Shader des Menüs. Die erste Runde in einem Level übersetzt dessen Shader neu, und die GPU kompiliert sie neu; das kann beim ersten Laden stocken. Ab der zweiten Runde liegt alles im Cache.
+- Ohne den Schalter läuft alles wie bisher, mit dem gewohnten Cache.
+
 Was das nicht trägt:
 
 - Gemessen ist das Hauptmenü, ohne Brille, an einem Spiel. Im Level können andere Shader zählen.
@@ -388,7 +394,7 @@ Was die Messung nicht trägt:
 
 **Hebel für die GPU-Zeit** (Netzteil, Energiemodus, das Fenster des Spiels und seine Einstellungen sind es nicht, siehe oben):
 
-- die Pixel-Shader gelockert rechnen lassen: 1,9 ms je Bild im Menü, gemessen, ohne einen Pixel zu streichen. Heute nur als Messschalter im Patch `dxmt-0.80-vr-shader-probe.patch`; als Einstellung bräuchte es einen eigenen Schalter in DXMT und den Blick in ein Level und in die Brille;
+- die Pixel-Shader gelockert rechnen lassen (`VR_RELAXED_MATH=1`): 1,9 ms je Bild im Menü, gemessen, ohne einen Pixel zu streichen. Es fehlt der Blick in ein Level und in die Brille;
 - die beiden teuren Durchgänge sind danach weiter die teuren (Hauptdurchgang 6,9 ms, Nebel 2,3 ms). An der Übersetzung liegt das nicht mehr, sondern an den weichen Schatten und am Nebel des Spiels;
 - am Rand weniger Pixel zeichnen statt nur kodieren (Foveated Rendering): bis zu einem Drittel weniger GPU-Zeit, braucht aber Unterstützung in DXMT oder im Spiel, die es heute nicht gibt;
 - überall weniger Pixel zeichnen (1472×1536 je Auge hielte im Menü 72 Bilder/s), mit oder ohne Hochrechnen durch MetalFX: widerspricht Thomas' Vorgabe „nicht weniger Pixel“.
@@ -561,10 +567,10 @@ Der Kodierer ist damit der größte Posten: Das fast stehende Bild braucht 12,5 
 - **Abbrüche über WLAN:** Ursache finden (Ping-Mitschnitt der nächsten Runde).
 - **Ruckler:** Die GPU ist die Grenze ([Messläufe ohne Brille](#messläufe-ohne-brille-am-712-die-gpu-ist-die-grenze)). GPU-Arbeit je Bild senken, ohne Pixel zu streichen, dann erneut messen. Der Strom bleibt nach einem Abbruch etwa eine Minute bei 50 Bildern/s; Grund offen.
 - **Messläufe ohne Brille** (`engine/vr/vr-load-rounds.sh`): in einem Level statt im Hauptmenü wiederholen (Akku und Netzteil geben dasselbe). Mit `PASS_LOG=1` zeigt der Lauf dann auch, welche Durchgänge dort die Zeit nehmen. Für das Menü ist das gemessen: Hauptdurchgang 7,4 ms, Nebel 3,5 ms.
-- **Gelockerte Rechnung in den Pixel-Shadern** (`DXMT_NF_MATH=relaxed`, 1,9 ms je Bild im Menü): in einem Level und in der Brille ansehen, ob das Bild gleich bleibt. Danach entscheiden, ob daraus eine Einstellung von DXMT wird, für VR oder für alle Spiele ohne das Kennzeichen. Ein solcher Patch ändert DXMT (LGPL) und braucht vor dem Ausliefern Thomas' Ja.
+- **Gelockerte Rechnung in den Pixel-Shadern** (`VR_RELAXED_MATH=1`, 1,9 ms je Bild im Menü): in der nächsten Runde mit Brille einschalten und in einem Level ansehen, ob das Bild gleich bleibt und die Ruckler seltener werden. Die erste Runde übersetzt die Shader der Level neu und kann beim ersten Laden stocken. Danach entscheiden, ob daraus eine Einstellung von DXMT wird, für VR oder für alle Spiele ohne das Kennzeichen. Ein solcher Patch ändert DXMT (LGPL) und braucht vor dem Ausliefern Thomas' Ja.
 - **Lautstärke in Gunman Contracts:** steht nach der Messreihe vom 8.12. auf der Voreinstellung des Spiels (alle vier Regler 1,0); bei Bedarf im Spiel neu setzen.
 - **Im Headset prüfen:** ausdrückliches Urteil zur Bildschärfe; Neuausrichten mit beiden Sticks.
-- **Im Headset prüfen, neu:** `STREAMER_ARGS="--foveation light --encoder-input nv12"` (dann `alvr`), ob die Ränder sauber entzerrt sind und die Farben stimmen. `VR_SINGLE_PASS=1` entfällt: Der Schalter ändert an der Bildrate nichts.
+- **Im Headset prüfen, neu:** `VR_RELAXED_MATH=1` (siehe oben) und `STREAMER_ARGS="--foveation light --encoder-input nv12"` (dann `alvr`), ob die Ränder sauber entzerrt sind und die Farben stimmen. `VR_SINGLE_PASS=1` entfällt: Der Schalter ändert an der Bildrate nichts.
 - Der Strom nennt keine Farbangaben (BT.709, Videobereich), mit BGRA wie mit NV12. So war es schon vorher; ob der Client dann richtig rät, zeigt der Vergleich in der Brille.
 - Wenn das Bild weiter unscharf ist: Schärfen und Supersampling der Quest (`--quest-sharpening`, `--quest-supersampling`), höhere Auflösung (die Anzeige der Quest 3 hat 2064×2208 je Auge; dafür ist der Kodierer ohne Foveated Encoding zu langsam).
 - OpenComposite mit Hold the door! im Headset testen.

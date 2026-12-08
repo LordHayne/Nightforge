@@ -86,5 +86,5 @@ Messen, wird nicht ausgeliefert): `DXMT_NF_SHADER_DUMP=<Ordner>` legt den Direct
 benannt nach der SHA-1, nach der DXMT seine Metal-Funktionen benennt. `DXMT_NF_MATH=relaxed` gibt den
 Rechenschritten aller Pixel-Shader die Erlaubnisse, die DXMT sonst nur bei gekennzeichneten Shadern setzt
 (`fast` zusätzlich „kein NaN, kein Unendlich“). Ein solcher Lauf braucht einen eigenen Ordner für DXMTs
-Shader-Cache (`VR_DXMT_CACHE`), sonst kommt die gewohnte Übersetzung aus dem Cache. Geprüft mit einem Spiel
-ohne Brille.
+Shader-Cache (`VR_DXMT_CACHE`), sonst kommt die gewohnte Übersetzung aus dem Cache. `VR_RELAXED_MATH=1` vor
+`vr-test.sh game …` setzt beides. Geprüft mit einem Spiel ohne Brille.

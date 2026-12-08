@@ -9,13 +9,12 @@
 #
 #   LOCAL_SECONDS   length of each run (120)
 #   STREAMER_ARGS   as in the headset rounds (--fps 72 --codec hevc --resolution 1680x1760 --mbps 60)
-#   ROUNDS          which runs, in order (normal single)
+#   ROUNDS          which runs, in order (normal single); "relaxed" is a run with VR_RELAXED_MATH=1:
+#                   the pixel shaders translated with relaxed arithmetic
 #   KEEP_VIDEO=1    keep the encoded streams (about 0.9 GB a run); otherwise one picture of each stays
 #   PASS_LOG=1      also what each pass of a frame costs on the graphics unit (DXMT_NF_PASS_LOG,
 #                   read by pass-lines.py)
-#   DXMT_NF_MATH=relaxed with VR_DXMT_CACHE=<empty folder>: the pixel shaders translated with relaxed
-#                   arithmetic; DXMT_NF_SHADER_DUMP=<folder> keeps the Direct3D bytecode of the game's
-#                   shaders (both dxmt-0.80-vr-shader-probe.patch)
+#   DXMT_NF_SHADER_DUMP=<folder>  keeps the Direct3D bytecode of the game's shaders, for shader-look.py
 #
 # Needs Nightforge open (its Steam carries the game), the screen unlocked and the Mac on its power
 # adapter: behind the lock screen or on battery the times would not be the ones a player gets. It
@@ -26,7 +25,7 @@ HERE=${0:A:h}
 VR=${NF_VR:-$HOME/Library/Caches/nightforge-vr}
 LOGS=$VR/logs
 (( $# )) || set -- 2421750 GunmanContracts.exe -force-d3d11
-(( $# >= 2 )) || { sed -n '2,20p' "$0"; exit 2; }
+(( $# >= 2 )) || { sed -n '2,19p' "$0"; exit 2; }
 appid=$1
 seconds=${LOCAL_SECONDS:-120}
 rounds=(${=ROUNDS:-normal single})
@@ -52,9 +51,10 @@ fi
 typeset -A game_log trace
 for round in $rounds; do
   case $round in
-    normal) unset VR_SINGLE_PASS ;;
-    single) export VR_SINGLE_PASS=1 ;;
-    *) print -u2 "unknown round: $round (normal, single)"; exit 2 ;;
+    normal) unset VR_SINGLE_PASS VR_RELAXED_MATH ;;
+    single) unset VR_RELAXED_MATH; export VR_SINGLE_PASS=1 ;;
+    relaxed) unset VR_SINGLE_PASS; export VR_RELAXED_MATH=1 ;;
+    *) print -u2 "unknown round: $round (normal, single, relaxed)"; exit 2 ;;
   esac
   print "== $round: $seconds s"
   out=$(mktemp -t vr-load-round)

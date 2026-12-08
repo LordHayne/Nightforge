@@ -227,7 +227,7 @@ request_download() {
 #
 #   game <selftest|local|wired|wireless> <appid> <exe in the game's folder> [game arguments…]
 #   (streamer options in STREAMER_ARGS, frames for selftest in SELFTEST_FRAMES, seconds for local in
-#   LOCAL_SECONDS, VR_SINGLE_PASS=1 below)
+#   LOCAL_SECONDS, VR_SINGLE_PASS=1 and VR_RELAXED_MATH=1 below)
 #
 # "local" runs the game without a headset: the streamer makes up a head pose, composes and encodes as
 # for a headset and keeps the encoded stream in the logs (about 4 MB a second at the default 30 Mbit/s).
@@ -317,6 +317,17 @@ json.dump({"config": [sys.argv[2]], "external_drivers": None, "jsonid": "vrpathr
   # VR_DXMT_CACHE: another folder for DXMT's translated shaders, for a run whose DXMT translates them
   # differently (DXMT_NF_MATH); the usual cache would hand back the usual translation.
   local dxmt_cache=${VR_DXMT_CACHE:-$VR/dxmt-cache}
+  # VR_RELAXED_MATH=1: DXMT lets the graphics unit's compiler rearrange the arithmetic of every pixel
+  # shader, not only of those whose bytecode says "refactoring allowed" (dxmt-0.80-vr-shader-probe.patch).
+  # Unity's Shader Model 4.0 shaders don't say it. Relaxed, the menu of Gunman Contracts needs 14.0
+  # instead of 15.9 ms a frame on the graphics unit (8.12.). These translations get a cache of their own;
+  # a game's first round with the switch translates and compiles its shaders anew.
+  local -a relaxed_math=()
+  if [[ -n ${VR_RELAXED_MATH:-} ]]; then
+    relaxed_math=(DXMT_NF_MATH=relaxed)
+    dxmt_cache=${VR_DXMT_CACHE:-$VR/dxmt-cache-relaxed}
+    print "pixel shaders with relaxed arithmetic"
+  fi
   mkdir -p "$dxmt_cache"
   # Nightforge writes a dxmt.conf next to the game before each of its starts, with the player's frame
   # limit (60 FPS lock), MetalFX and shader preparation. Read in a VR run, the 60 held game and stream
@@ -339,6 +350,7 @@ d3d11.preferredMaxFrameRate = 0" > "$VR/dxmt-vr.conf"
     SteamAppId=$appid SteamGameId=$appid \
     DXMT_BASALT_IOSURFACE=1 BASALT_CONTROL="$(win_path "$CONTROL")" \
     BASALT_FRAME_TRACE="$(win_path "$LOGS/game-$appid-trace-$stamp.csv")" "${openvr[@]}" "${single_pass[@]}" \
+    "${relaxed_math[@]}" \
     "$WINE" "./${exe:t}" "$@" < /dev/null > "$LOGS/game-$appid-$stamp.log" 2>&1 &
   GAME_PID=$!
   # The player is in the headset, away from the Mac: display and Mac stay awake while the game runs.
