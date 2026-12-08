@@ -304,7 +304,7 @@ ARM64).
   Start von internem und externem Laufwerk. Kein eigener Punkt in Block F.
 - **A und B:** für beide gleich. **Regeln:** gilt für alle Spiele, eigener Code, überlebt ARM64.
 
-### 3.9 Messen selbst (Entwurf, nichts gebaut)
+### 3.9 Messen selbst (Entwurf; Punkte 1, 3 und 4 gebaut auf `claude/messlauf-04`, in keinem Spiel gelaufen)
 
 - **Heute:** `gameTest.measurePlay` lässt die Metal-HUD unsichtbar ins Protokoll schreiben; den Schalter gibt es im
   fertigen Bau nicht (`GameTest.swift:54`, `#if NIGHTFORGE_RELEASE`). Je Start steht fest: Limit, Bildwiederholrate,
@@ -323,6 +323,10 @@ ARM64).
   3. Vergleich: ein Skript neben `laeuft-liste.py`, das zwei Läufe nebeneinanderstellt und den Unterschied nur nennt,
      wenn er größer ist als die Streuung der drei Läufe.
   4. Spiele mit Cheat-Schutz: nur von außen (`ps`, Wärmezustand), keine zusätzliche Variable, keine Bibliothek.
+- **Gebaut (`claude/messlauf-04`):** die Messzeile, der Zustand des Macs am Anfang und Ende, das Vergleichsskript
+  `scripts/messlauf-vergleich.py`. Die feste Strecke (Punkt 2) bleibt Handarbeit des Nutzers, die App lässt die ersten 60 s
+  weg. Nicht gefunden: ein verlässlicher Leseweg für „Direct oder Composited“ und für Game Mode. Spiele mit Cheat-Schutz
+  bekamen vor dem Zweig die HUD-Variablen in den Prozess; jetzt gilt Punkt 4. Aufruf: `docs/LIVETEST-0.4.md`, Block F.
 - **Gewinn:** keiner für den Spieler; ohne sie bleibt jeder andere Hebel eine Schätzung. **Aufwand:** nur App und
   Skript, hinter dem Testschalter. **Regeln:** kein Tracking im fertigen Bau; eigener Code; überlebt ARM64.
 
