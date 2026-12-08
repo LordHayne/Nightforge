@@ -1,7 +1,8 @@
 # Große Live-Sitzung zu 0.4 (Stand 8.12.2026)
 
 Alles, was für 0.4 gebaut ist und noch keine Runde am Mac gesehen hat. Basis ist `claude/livetest-04` auf 0f7e8777 (der Stand,
-aus dem 0.3.7 wird). Was dort schon läuft, steht in [LIVETEST-0.3.7.md](LIVETEST-0.3.7.md); die Pflichtrunde dort kommt zuerst.
+aus dem 0.3.7 wurde; 0.3.7 ist am 8.12.2026 veröffentlicht, der Zweig ist danach mit `main` zusammengeführt). Was dort läuft und
+bei der Live-Runde vom 8.12. gesehen wurde, steht in [LIVETEST-0.3.7.md](LIVETEST-0.3.7.md).
 Zeiten sind Schätzungen. Je Baustein: Zweig und letzter Commit, was er braucht, die Schritte, **Sehen:** und die offenen
 Wahlen für Thomas. Die Schritte sind aus den Unterlagen der Zweige übernommen (`docs/TODO.md`, `docs/ENTWURF-*.md`,
 `docs/probes/`), nichts davon ist hier neu erfunden.
@@ -23,7 +24,7 @@ Protokoll für alle Punkte: `~/Library/Application Support/Nightforge/Logs/wine.
 
 ### Reihenfolge
 
-1. Pflichtrunde aus der 0.3.7-Liste (Kandidat, GTFO, Shader-Cache, Wukong-Läufe), etwa 40 Minuten.
+1. Die Pflichtrunde der 0.3.7-Liste ist am 8.12. gelaufen; was offen blieb, steht in `docs/TODO.md` unter „Live-Runde 8.12.“ (Wukong-Absturz, Wahl D3DMetal 4).
 2. **Block A** mit einem Testbau (siehe „Testbau“), zusammen gut zwei Stunden. Innerhalb: erst alles, was Steam und
    Spiele startet (A1 bis A4, A6, A7), dann A5 (neues Konto) und zuletzt A8 (Abmelden, Neustart).
 3. **Block B** (Pakete, die erst gebaut werden müssen): erst wenn die Pakete da sind (Push und Workflow, nur mit Thomas' OK).
