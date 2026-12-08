@@ -123,7 +123,8 @@ wenn sie einer Version zugeordnet sind.
   - Spracheingabe (macOS-Diktat) erst später, wenn klar ist, ob das Mikrofon des Controllers am Mac geht.
   - Grundlage ist auch die Big-Picture-Recherche vom 1.11. (Tastaturen von Steam, Xbox, PlayStation).
 - [ ] Speicherverwaltung unter Einstellungen › Speicher: neue Laufwerke erkennen und vorbereiten, angesteckte
-      Laufwerke oben.
+      Laufwerke oben. Gebaut 8.12. auf `claude/speicher-vorbereiten-04` (Toast beim Einstecken, „Für Spiele
+      vorbereiten“ legt nur den Ordner an, Hinweis bei USB 2; `tests/DrivePrepareTest/`); wartet auf die Live-Runde.
 - [ ] Wine 7.7 abschalten, wenn alles auf winecx läuft (`docs/recherche/engines.md`).
 - [ ] **Konsolenmodus** (Idee des Nutzers, 1.11.): ein Mac mini am Schreibtisch-Monitor oder am TV als Konsole, wie Steams
       Big Picture. Ein Schalter in den Einstellungen:

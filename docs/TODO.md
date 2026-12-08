@@ -3730,7 +3730,15 @@ pixelgleich mit vorher, außer den Korrekturen unten. In der echten App prüfen:
     `compatibility(of:)` sucht Profile nur per Steam-App-ID. Die Lösung ist dasselbe Spiel auf Steam: Epic-AppName
     oder GOG-ID → GamesDB → Steam-App-ID, sonst ein genau gleicher Name.
 
-- **Echte Speicherverwaltung unter Einstellungen › Speicher** (Nutzer, 31.10.; noch nicht anfangen):
+- **Echte Speicherverwaltung unter Einstellungen › Speicher** (Nutzer, 31.10.; seit 8.12. freigegeben, gebaut auf
+  `claude/speicher-vorbereiten-04`, noch nicht live gesehen):
+  - Gebaut (8.12.): Toast „„<Name>“ eingesteckt“ mit Knopf „Für Spiele vorbereiten“ (`DriveHints.pluggedIn`, nur beim
+    Einstecken, höchstens zweimal je Laufwerk-Kennung, nicht bei Spiel/Ersteinrichtung, Netz, Abbild, Time Machine,
+    schreibgeschützt, FAT32, Laufwerken mit Ordner), Zeile mit Knopf „Für Spiele vorbereiten“ am Laufwerk in Speicher
+    (legt nur `Nightforge Games` an; nichts formatiert, gelöscht, umbenannt), Zeile bei USB 2 (`DriveSpeed`, ohne
+    Messlauf). Regeln in `DrivePrepareRules.swift`, Test `tests/DrivePrepareTest/`. Bewusst nicht gebaut: Umwandlung
+    nach APFS (bleibt Sache des Nutzers, Festplattendienstprogramm). Offen: live prüfen, USB-Erkennung an echtem Stick.
+  - Ursprünglicher Wunsch:
   - Heute zeigt der Tab ein Laufwerk nur, wenn Spiele oder ein Ordner `Nightforge Games` darauf liegen
     (`StorageSettings.drives`). Ein frisch eingesteckter, leerer Stick taucht nicht auf.
   - Ziel:

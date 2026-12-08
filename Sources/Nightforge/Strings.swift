@@ -143,6 +143,14 @@ enum L10n {
         "One Mac game on “%@” is waiting for Steam for Mac": "Ein Mac-Spiel auf „%@“ wartet auf Steam für Mac",
         "%ld Mac games on “%@” are waiting for Steam for Mac": "%ld Mac-Spiele auf „%@“ warten auf Steam für Mac",
         "Set Up": "Einrichten",
+        "“%@” plugged in": "„%@“ eingesteckt",
+        "Prepare for Games": "Für Spiele vorbereiten",
+        "“%@” is ready for games": "„%@“ ist bereit für Spiele",
+        "“%@” couldn't be prepared: %@": "„%1$@“ konnte nicht vorbereitet werden: %2$@",
+        "Not set up for games yet. Preparing adds a folder “Nightforge Games”; nothing on %@ is changed or erased.":
+            "Noch nicht für Spiele eingerichtet. Beim Vorbereiten kommt ein Ordner „Nightforge Games“ dazu; auf %@ wird nichts verändert oder gelöscht.",
+        "Connected through USB 2 – games load slowly from %@. A USB 3 port or cable is faster.":
+            "Über USB 2 angeschlossen – Spiele laden von %@ langsam. Ein USB-3-Anschluss oder -Kabel ist schneller.",
         "Forget Drive": "Laufwerk vergessen",
         "Forget %@?": "%@ vergessen?",
         "Its games count as not installed afterwards and can be downloaded again, onto your Mac or another drive. They stay in your store libraries, nothing is deleted on your Mac, and saves in the Windows environment stay. Plugged in again later, %@ brings its games back without a download.":

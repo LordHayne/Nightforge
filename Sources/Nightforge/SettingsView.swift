@@ -760,6 +760,7 @@ private struct StorageSettings: View {
                     if let note = drive.check.note(drive.name) {
                         Text(note).font(size: 10).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
+                    DrivePrepareRows(drive: drive)
                     // Games there that wait for a sign-in or Steam for Mac: one line each, with its button.
                     ForEach(takeover.lines(onDrives: [drive.url.path])) { line in DriveWaitRow(line: line, place: "storage") }
                     if games.isEmpty && takeover.lines(onDrives: [drive.url.path]).isEmpty {

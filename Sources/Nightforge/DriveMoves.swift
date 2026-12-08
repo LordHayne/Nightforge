@@ -307,6 +307,7 @@ extension LibraryModel {
                     self.reload(quiet: true)
                     guard name == NSWorkspace.didMountNotification, let volume else { return }
                     DriveTakeover.shared.ask()
+                    DriveHints.shared.pluggedIn(volume, model: self)
                     let steamapps = DriveLibrary.windowsSteam(on: volume).appendingPathComponent("steamapps", isDirectory: true)
                     if Engine.isSteamRunning, self.move == nil, !SteamLibraries.installedApps(in: steamapps).isEmpty,
                        Self.listHas(steamapps, in: LibraryScanner.libraryFolders(steamRoot: Engine.steamRoot, bottle: Engine.bottle)) {
