@@ -745,7 +745,7 @@ oder ein Bildschirmfoto.
   0,1 s fehl, ein Stillstand von rund 20 s wäre die typische Zeitüberschreitung einer Namensauflösung), und ob
   Nightforge unter Datenschutz › Lokales Netzwerk steht und erlaubt ist.
   **Ergebnis 22.11. 11:45–11:50:** Lokales Netzwerk auf beiden Macs freigegeben (Steam, Steam Helper, Nightforge Helper,
-  Nightforge Game). Rechnername dort „MacBook-Pro-von-Thomas.local“, in 0,00 s gefunden. Beides ist es nicht. Nächste
+  Nightforge Game). Rechnername dort (der lokale Name des anderen Macs, hier ausgelassen), in 0,00 s gefunden. Beides ist es nicht. Nächste
   Prüfung: Energiesparmodus (die Oberfläche lädt dort 3–4× langsamer); danach ein `sample` des Steam-Prozesses während
   der 20 stillen Sekunden, als Skript für den Nutzer (kein Anti-Cheat-Spiel beteiligt).
   **Ergebnis 22.11. ~12:00:** macOS 27.2.1 und Rosetta 1793943009 wie hier; Energiemodus dort `powermode 2` (hohe
