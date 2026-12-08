@@ -39,9 +39,11 @@ Immer zuerst `ps` auf ein zweites Nightforge prüfen und den Testbau über seine
 
 Geprüft mit `git merge-tree --write-tree` auf 0f7e8777, nacheinander gedacht; nichts wurde gemergt oder gebaut.
 
-**Ein Bau, konfliktfrei, in dieser Reihenfolge:** `startoption-zeile-04`, `blitzer-04`, `macos-fragen-04`, `powermenue-04`,
+**Ein Bau, konfliktfrei, in dieser Reihenfolge:** `livetest-04` (dieser Zweig, nur Dokumente, zuerst), `messlauf-04`,
+`startoption-zeile-04`, `blitzer-04`, `macos-fragen-04`, `powermenue-04`,
 `overlay-glasblatt-04`, `plan04-0712-04`, `ohne-live-0712-04`, `d3dmetal4-messen-04`, `start-schneller-04`,
-`overwatch-dxmt-04`, `profilweg-04`, `vr-prototyp-04-1a62b0`, `speicher-vorbereiten-04`. `powermenue-04` und `vr-prototyp-04-1a62b0` bringen nur Dokumente, Proben
+`overwatch-dxmt-04`, `profilweg-04`, `vr-prototyp-04-1a62b0`, `speicher-vorbereiten-04` (ab c37c4540, enthält die
+Dokumente dieses Zweigs). Stand der Probe: 8.12., 15 Zweige. `powermenue-04` und `vr-prototyp-04-1a62b0` bringen nur Dokumente, Proben
 und Werkzeuge, `ohne-live-0712-04` nur Workflow, Skript und Patches; kein Code unter `Sources`.
 
 | Zweig | berührt | Hinweis |
@@ -57,6 +59,7 @@ und Werkzeuge, `ohne-live-0712-04` nur Workflow, Skript und Patches; kein Code u
 | `overwatch-dxmt-04` | `graphics.yml`, `ShaderCaches`, ein Patch | wirkt erst mit neuem Grafik-Paket |
 | `profilweg-04` | `LaunchHealth`, `StartRules` | |
 | `speicher-vorbereiten-04` | je eine Zeile in `DriveMoves`, `SettingsView`; neu `DriveHints.swift`, `DrivePrepareRules.swift`, `DriveSpeed.swift` | |
+| `messlauf-04` | wenige Zeilen in `GameTest`, `GameTestMeasure`, `LibraryModel`; neu `PlayMeasure.swift`, `PlayMeasureNote.swift`, `scripts/messlauf-vergleich.py` | nur mit dem Testschalter `gameTest.measurePlay`; der Kopf von Block F mit Messzeile und Vergleich steht in diesem Zweig |
 
 **Braucht eine Hand beim Zusammenführen** (Ort der Konflikte):
 
