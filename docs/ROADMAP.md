@@ -91,6 +91,8 @@ wenn sie einer Version zugeordnet sind.
         live darauf). Stück C (Zweig `claude/engine-04-control`, braucht ein App-Release): DX12-Programm erkennen,
         Programmwahl als Profilfeld `executable` und in den Optionen (Epic, GOG), Profil für Control. Die Programmwahl für
         Steam folgt später.
+        **Stand 8.12.:** Das Profilfeld `executable` gibt es auf `main` (`Profiles.swift`), in `profiles/*.json` setzt es
+        noch kein Profil; die Programmwahl für Steam fehlt.
         Heute bietet Nightforge D3DMetal nur von selbst an, und nur für reine DX12-Spiele (`choosableLayers`,
         `onlyD3D12`). Epic startet bei Control `Control_DX11.exe`. Laut allen Mac-Quellen läuft Control aber nur über
         `Control_DX12.exe` mit D3DMetal (`docs/recherche/mac-kompatibilitaet.md`). Dafür braucht es die Wahl der
@@ -124,26 +126,54 @@ wenn sie einer Version zugeordnet sind.
   - Grundlage ist auch die Big-Picture-Recherche vom 1.11. (Tastaturen von Steam, Xbox, PlayStation).
 - [ ] Speicherverwaltung unter Einstellungen › Speicher: neue Laufwerke erkennen und vorbereiten, angesteckte
       Laufwerke oben.
+      **Stand 8.12.: teilweise.** Gebaut: Laufwerke unter der Mac-Platte mit Balken, Platz und Format, auch leere
+      (`ExternalDrive`, `DriveCheck`, `ExternalDrive.withGames` in `ExternalDrives.swift`; `SettingsView.swift` › Speicher),
+      Spiele je Laufwerk, Vergessen (`ForgetDrive.swift`, seit 0.3.0), Übernehmen (`DriveTakeover.swift`, seit 0.3.3).
+      Fehlt: der Hinweis beim Einstecken („… eingesteckt · Für Spiele vorbereiten“; `DriveMoves.watchDrives` ruft nur
+      `DriveTakeover.ask()`), die Aktion „Vorbereiten“ (Ordner `Nightforge Games` anlegen, APFS anbieten) und der Hinweis
+      auf langsame Laufwerke.
 - [ ] Wine 7.7 abschalten, wenn alles auf winecx läuft (`docs/recherche/engines.md`).
 - [ ] **Konsolenmodus** (Idee des Nutzers, 1.11.): ein Mac mini am Schreibtisch-Monitor oder am TV als Konsole, wie Steams
       Big Picture. Ein Schalter in den Einstellungen:
       - Nightforge startet beim Anmelden (Anmeldeobjekt über `SMAppService.mainApp`, die App selbst, kein Dienst).
-      - Es öffnet im Vollbild, ohne Dock und Menüleiste.
+        **Gebaut** (`LoginItem.swift`, Schalter in Einstellungen › Allgemein, seit 0.3.3). Dass es beim Anmelden gleich im
+        Konsolenmodus öffnet und vorne bleibt: Zweig `claude/konsolenstart-04` (498a9e53, `LoginStart.swift`), Live-Test
+        offen.
+      - Es öffnet im Vollbild, ohne Dock und Menüleiste. **Gebaut** (`ConsoleMode.swift`, `DockAutoHide.swift`, 0.3.5).
       - Nach jedem Spiel kommt es zurück.
-      - Der Controller weckt den Mac.
+      - Der Controller weckt den Mac. Siehe „Couch-Standby“ unten: gebaut als Display-Weckruf und als Option, den Mac
+        am Netzteil wach zu halten.
 
       Dazu die Bildschirm-Ablage pro Gerät aus dem TV-Zweig (`TVSettings`): Vollbild und Ton pro Bildschirm gemerkt. Ein
       Monitor startet beim ersten Mal im Fenster, weil man dort vielleicht nur kurz etwas testet.
+      **Gebaut** (`TVSettings` in `GameAudio.swift`, `GameDisplay.swift` mit `wantsFullScreen` und `place`,
+      `ConsoleMode.wantsFullScreen`; seit 0.3.0, mit dem Konsolenmodus 0.3.5).
       **Grundlage ist die Big-Picture-Recherche** (`docs/recherche/big-picture.md`):
       - Das smarte Menü hat zwei Ebenen. Ein kurzer Druck öffnet ein Schnellmenü als Seitenleiste: Fortsetzen, Spiel
         beenden, Lautstärke, Tonausgabe, Controller. Ein langer Druck öffnet das Ein/Aus-Menü: Ruhezustand,
         Nightforge neu starten oder beenden, Mac neu starten, ausschalten.
       - Auslöser ist sicher L3+R3. Die Home-/PS-Taste nur zusätzlich, weil macOS 26 sie für sich beansprucht.
+        Stand: L3+R3 öffnet das Overlay (Stufe 1, `OverlayView.swift`, seit 0.3.3). Der Schnellmenü-Teil mit Lautstärke,
+        Bildrate und Foto ist das große Overlay auf `claude/overlay-glasblatt-04`. Das kleine Menü oben rechts hat seit
+        0.3.3 „Mac schlafen legen“ und „Nightforge beenden“ (`PowerMenu.swift`, `LauncherViews.swift`); Neustart und
+        Ausschalten fehlen, sie brauchen die Erlaubnis „Automation“ für `loginwindow` (Probe auf `claude/powermenue-04`).
       - Den Mac per Controller aus dem echten Ruhezustand wecken geht laut Quellen nicht. Stattdessen ein
         „Couch-Standby“: Der Mac bleibt wach, das Display schläft, eine Pad-Eingabe weckt es.
+        **Gebaut** (seit 0.3.3): `IdleAwake.swift` („Mac wach halten“ in Einstellungen › Allgemein, 0 / 15 / 30 / 60 / 120
+        Minuten, nur am Netzteil, ab Werk aus), `DisplayWake.swift` (eine frische Pad-Taste weckt das schlafende
+        Display, `InputRouter.swift`), dazu `KeepAwake` in `Downloads.swift` (wach während eines Downloads).
       - Möglichst wenige Freigaben von macOS (Neustart und Ausschalten brauchen Automation). Die Ad-hoc-Signatur
         verliert Freigaben nach Updates, also hängt das mit der Entscheidung zum Apple-Konto zusammen (Q1 2027).
       - Bewusst weglassen: Freunde/Chat, Store-Feeds, Videohintergründe, Umbelegung pro Spiel, Browser.
+- [ ] **Weniger Menüpunkte** (Nutzer, 8.12.: „Zu viele Menüpunkte sorgen nur für Verwirrung“). Grafikweg und
+      Leistungsprofile sollen eine einfache Wahl werden, „Ausgewogen“ entfällt. Bestand und Vorschlag stehen in
+      `docs/ENTWURF-MENUES.md` (`claude/menue-audit-04`): 98 Punkte in der ersten Ebene heute, 63 nach dem Vorschlag, der
+      Rest hinter einer zweiten Ebene. Nichts gebaut; der Nutzer wählt zuerst (Variante, Tabs, Namen), dann wird gebaut.
+- [ ] **Alles aus der Hardware holen** (Nutzer, 8.12.: „Ich will das nf wirklich alles rausholt aus der vorhandenen
+      Hardware“). Bestandsaufnahme in `docs/recherche/leistung-audit-2026-12.md` (`claude/leistung-audit-04`): neun Hebel,
+      je mit Stand im Code, Beleg, Aufwand und Messweg, und eine Rangliste. Vorn stehen die frühe Shader-Übersetzung (die
+      App bestellt sie, das ausgelieferte Grafik-Paket kennt sie nicht), ein Bildtakt, der auch auf D3DMetal lernt, und
+      der Grafikweg je Spiel aus einer Messung. Nichts gebaut; die Messrunde ist Block F in `docs/LIVETEST-0.4.md`.
 
 ### 0.5: „Mehr Stores“
 - [ ] Battle.net: die offizielle App bleibt, Nightforge liest `product.db` und startet über `--exec`. Zuerst die

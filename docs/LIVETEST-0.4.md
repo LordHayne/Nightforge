@@ -1,0 +1,523 @@
+# Große Live-Sitzung zu 0.4 (Stand 8.12.2026)
+
+Alles, was für 0.4 gebaut ist und noch keine Runde am Mac gesehen hat. Basis ist `claude/livetest-04` auf 0f7e8777 (der Stand,
+aus dem 0.3.7 wurde; 0.3.7 ist am 8.12.2026 veröffentlicht, der Zweig ist danach mit `main` zusammengeführt). Was dort läuft und
+bei der Live-Runde vom 8.12. gesehen wurde, steht in [LIVETEST-0.3.7.md](LIVETEST-0.3.7.md).
+Zeiten sind Schätzungen. Je Baustein: Zweig und letzter Commit, was er braucht, die Schritte, **Sehen:** und die offenen
+Wahlen für Thomas. Die Schritte sind aus den Unterlagen der Zweige übernommen (`docs/TODO.md`, `docs/ENTWURF-*.md`,
+`docs/probes/`), nichts davon ist hier neu erfunden.
+
+Protokoll für alle Punkte: `~/Library/Application Support/Nightforge/Logs/wine.log`.
+
+## Was bereitzulegen ist
+
+- Netzteil, Bildschirm entsperrt (`caffeinate -d`), Laufwerk „Games“ eingehängt, DualSense geladen, Maus oder Trackpad.
+- Ein Fernseher oder AV-Receiver für „Aussehen aus 3 m“ und die Lautstärke über HDMI (Overlay, Block A3).
+- Installierte Spiele: Black Myth: Wukong Benchmark Tool, OxyRail, Overwatch (Overlay-Kosten, nur beobachten), je ein
+  Epic- und ein GOG-Spiel, dessen Update wirklich wartet (Block A6), Project Zomboid (Mac) optional.
+- Für Block C: „Game Porting Toolkit 4.0 beta 3“ als .dmg von Apple in „Downloads“ (Apple-Konto, wie in der 0.3.7-Liste).
+- Für Block A5 ein frisches Benutzerkonto auf diesem Mac (Abmelden stört nichts, solange nichts läuft).
+- Für Block D: Quest 3, eigenes 6-GHz-Netz, die Spiele aus den Messlisten (Mafia II, Witcher 3, Red Dead Redemption 2,
+  Palworld, 7 Days to Die) und Platz zum Laden, falls sie fehlen. Das Laden entscheidet Thomas.
+- Für Block F: das Netzteil des Macs (am 14-Zoll-Gerät 96 W oder mehr), ein externer Schirm ohne Retina (1080p, nicht
+  skaliert) für F5, ein Terminal neben dem Spiel für `ps` und `pmset -g therm`.
+
+### Reihenfolge
+
+1. Die Pflichtrunde der 0.3.7-Liste ist am 8.12. gelaufen; was offen blieb, steht in `docs/TODO.md` unter „Live-Runde 8.12.“ (Wukong-Absturz, Wahl D3DMetal 4).
+2. **Block A** mit einem Testbau (siehe „Testbau“), zusammen gut zwei Stunden. Innerhalb: erst alles, was Steam und
+   Spiele startet (A1 bis A4, A6, A7), dann A5 (neues Konto) und zuletzt A8 (Abmelden, Neustart).
+3. **Block B** (Pakete, die erst gebaut werden müssen): erst wenn die Pakete da sind (Push und Workflow, nur mit Thomas' OK).
+4. **Block C** und **D** sind Messrunden von je ein bis zwei Stunden und lassen sich auf eigene Tage legen.
+5. **Block E** (Entscheidungen am Tisch, ohne Testbau) passt an den Anfang oder in eine Pause: Was dort gewählt wird,
+   bestimmt, was als Nächstes gebaut wird.
+6. **Block F** (Messrunde Leistung, gut drei Stunden, teilbar) geht mit dem Testbau aus Block A; F3 passt zu C1, F1 zu B2.
+   F4 braucht 45 Minuten am Stück am Netzteil und einen Mac, der vorher 10 Minuten geruht hat.
+
+Immer zuerst `ps` auf ein zweites Nightforge prüfen und den Testbau über seinen Pfad öffnen (nicht über `open -b`).
+
+## Testbau
+
+Geprüft mit `git merge-tree --write-tree` auf 0f7e8777, nacheinander gedacht; nichts wurde gemergt oder gebaut.
+
+**Ein Bau, konfliktfrei, in dieser Reihenfolge:** `livetest-04` (dieser Zweig, nur Dokumente, zuerst), `messlauf-04`,
+`startoption-zeile-04`, `blitzer-04`, `macos-fragen-04`, `powermenue-04`,
+`overlay-glasblatt-04`, `plan04-0712-04`, `ohne-live-0712-04`, `d3dmetal4-messen-04`, `start-schneller-04`,
+`overwatch-dxmt-04`, `profilweg-04`, `vr-prototyp-04-1a62b0`, `speicher-vorbereiten-04` (ab c37c4540, enthält die
+Dokumente dieses Zweigs). Stand der Probe: 8.12., 15 Zweige. `powermenue-04` und `vr-prototyp-04-1a62b0` bringen nur Dokumente, Proben
+und Werkzeuge, `ohne-live-0712-04` nur Workflow, Skript und Patches; kein Code unter `Sources`.
+
+| Zweig | berührt | Hinweis |
+|---|---|---|
+| `startoption-zeile-04` | `LibraryModel`, `LibraryView`, `Launcher`, `ConsoleMode`, `SteamCatalog`, neu `SteamLaunchChoice*.swift` | enthält `steam-pad-wahl-main-04` |
+| `blitzer-04` | `InputRouter`, `LibraryModel`, `wrapper/hide-steam-dock.m` | |
+| `macos-fragen-04` | `LibraryModel`, `Setup`, `MacIntegration`, `wrapper/nightforge-helper.c`, neu `LocalNetworkQuestion.swift` | |
+| `overlay-glasblatt-04` | `GameOverlay`, `OverlayView`, `Glass`, `PadFocus`, neu `OverlaySeam.swift` | |
+| `plan04-0712-04` | `InputRouter`, `LibraryView`, `SettingsView`, neu `BackgroundUpdates*.swift`, `LetterJump.swift` | |
+| `ohne-live-0712-04` | `.github/workflows/enginefix.yml`, `scripts/build-enginefix.sh`, zwei Patches | braucht das Paket (Block B) |
+| `d3dmetal4-messen-04` | `Engine`, `LibraryModel`, `Launcher`, `SettingsViews`, neu `D3DMetalVersions.swift` | |
+| `start-schneller-04` | `Engine`, `Launcher`, `Detached`, `SteamOnDemand`, `wrapper/nightforge-helper.c`, neu `NextSteamGame.swift`, `SteamQoS.swift` | |
+| `overwatch-dxmt-04` | `graphics.yml`, `ShaderCaches`, ein Patch | wirkt erst mit neuem Grafik-Paket |
+| `profilweg-04` | `LaunchHealth`, `StartRules` | |
+| `speicher-vorbereiten-04` | je eine Zeile in `DriveMoves`, `SettingsView`; neu `DriveHints.swift`, `DrivePrepareRules.swift`, `DriveSpeed.swift` | |
+| `messlauf-04` | wenige Zeilen in `GameTest`, `GameTestMeasure`, `LibraryModel`; neu `PlayMeasure.swift`, `PlayMeasureNote.swift`, `scripts/messlauf-vergleich.py` | nur mit dem Testschalter `gameTest.measurePlay`; der Kopf von Block F mit Messzeile und Vergleich steht in diesem Zweig |
+
+**Braucht eine Hand beim Zusammenführen** (Ort der Konflikte):
+
+| Zweig | Konflikt | Mit wem |
+|---|---|---|
+| `konsolenstart-04` | `docs/TODO.md` | schon gegen 0f7e8777, nur Doku |
+| `shader-tempo-04` | `Sources/Nightforge/LibraryModel.swift` | `macos-fragen-04` |
+| | `.github/workflows/release.yml`, `tests/test_release_switches.py` | `start-schneller-04`, `vkd3d-kk-04` |
+| | `graphics.yml`, `Engine.swift`, `ShaderCaches.swift` | `overwatch-dxmt-04` |
+| `klassiker-bau-04` | `ShaderCaches.swift`, `tests/ShaderCachesTest/main.swift` | schon gegen 0f7e8777 (0.3.7 hat dort geändert) |
+| | `Engine.swift`; `components/sources.json` | `vkd3d-kk-04`; `ohne-live-0712-04` |
+| `vkd3d-kk-04` | `release.yml`, `test_release_switches.py`; `scripts/build-profiles.py` | `start-schneller-04`, `shader-tempo-04`; `d3dmetal4-messen-04` |
+| `wined3d-wow64-04` | `enginefix.yml`, `scripts/build-enginefix.sh` | `ohne-live-0712-04` |
+| `profile-top50-04`, `fix7-neu-pruefen-04` | `profiles/mac.json`, `profiles/profiles.json`, `docs/TODO.md` | schon gegen 0f7e8777: die Listen wurden seither neu erzeugt (`scripts/build-profiles.py`, dann `scripts/sign-lists.sh`, Thomas) |
+
+Folge: `shader-tempo-04` bekommt wie in der 0.3.7-Liste einen eigenen Testbau (dort ist der Bau für die
+Shader-Messung vorgesehen); `konsolenstart-04` ist ein Fall für eine Hand an `docs/TODO.md` und lässt sich dem Block A
+anschließen. Die Zweige von Block D brauchen je einen eigenen Bau oder die Listen-Neuerzeugung.
+
+---
+
+## Block A: ein Testbau, Steam und Oberfläche
+
+### A1. Startoption auf der Spielseite (8 min)
+
+Zweig `startoption-zeile-04` (b44a5662), baut auf `steam-pad-wahl-04`. Braucht den Testbau, Steam für Windows, Wukong
+Benchmark Tool und OxyRail; optional Project Zomboid (Mac).
+
+- [ ] Wukong Benchmark: auf der Spielseite steht die Zeile „Startoption … · Ändern …“. „Ändern …“ öffnet ein Glasblatt mit
+  einer Zeile je Option (Steuerkreuz wählt, Ⓐ übernimmt, Ⓑ zurück). `-saferender` wählen, Spielen. **Sehen:** keine Frage
+  von Steam, der Benchmark läuft mit der Option; im `wine.log` kein `ShowLaunchOption`.
+- [ ] OxyRail, „Repair Launch“ wählen. **Sehen:** Start ohne Frage; die Wahl bleibt beim nächsten Start.
+- [ ] Wieder die erste Option wählen. **Sehen:** nichts bleibt gemerkt; Spiele mit nur einer Option zeigen die Zeile nicht.
+- [ ] Nach einer Option mit anderem Programm als Steams erster: im `wine.log` steht „the chosen option starts X, not Steam's
+  first Y“; ein schwarzes Bild oder Absturz danach heißt, der Weg passt nicht zur Option (Messpunkt aus dem Entwurf).
+- [ ] Konsolenmodus-Frage zum ersten Mal beantworten (nur mit Pad, Erlaubnis „Bedienungshilfen“ noch nicht erteilt; sie kommt
+  nur, wo die Defaults `console.modeAsked` und `console.accessAsked` noch fehlen, etwa in einem neuen Konto).
+  **Sehen:** nach Ⓐ ein zweites Blatt „Auch in Steams Fenstern?“; Ⓑ „Später“ fragt nicht wieder. Ohne Erlaubnis und mit
+  Pad in der Hand sagt die Leiste bei einer Steam-Frage „Für den Controller einmal erlauben: Einstellungen › Controller“.
+
+**Wahlen für Thomas:** Punkt 2 (Probe „Weg B“ an einer Frage des Windows-Steam) und Punkt 5 (Tippen) in
+`docs/ENTWURF-STEAM-PAD.md` sind noch offen. Dort steht auch, dass der Vollbild-Schalter für Unity-Mac-Fassungen bei
+Steam für Mac eine Rückfrage auslöst (nicht in diesem Zweig geändert).
+
+### A2. Blitzer und Nachlauf (10 min)
+
+Zweig `blitzer-04` (93b16bb9). Braucht ein Steam-Spiel mit dem Pad, Wukong Benchmark. Der Zweig ändert `wrapper/hide-steam-dock.m`; ein Steam-Neustart beim ersten Start ist deshalb zu erwarten (nicht belegt).
+
+- [ ] Ein Steam-Spiel nur mit dem Pad starten. **Sehen:** kein Mauszeiger auf dem stehenden Vorhang, sobald das Spiel vorne
+  ist; fragt das Spiel, Steam oder macOS etwas, bleibt er.
+- [ ] Wukong normal beenden. **Sehen:** das Dock-Symbol ist etwa 10 s nach dem letzten Fenster weg; `wine.log`:
+  „no window left for 10 s“. Ein minimiertes Spiel behält es.
+- [ ] Optional, über den Koordinator: Probe `docs/probes/nachlauf-sample/` (nur lesend) für die 48 s, die Wukong nach dem
+  Fenster noch braucht.
+
+### A3. Großes Overlay, Glasblatt-Leiste (15 min)
+
+Zweig `overlay-glasblatt-04` (7aa38b1d). Braucht den Testbau, MacBook und Fernseher, Overwatch zum Beobachten der Kosten.
+
+- [ ] (a) L3+R3 am MacBook und am Fernseher. **Sehen:** Leiste rechts über die ganze Höhe, etwa ein Drittel der Breite,
+  aus 3 m lesbar, das Spiel links gedämpft sichtbar; die Naht an der Kante läuft und steht bei „Bewegung reduzieren“ still.
+- [ ] (b) Kosten: Metal-HUD oder `powermetrics` bei offenem Overlay über einem weiterlaufenden Online-Spiel (Overwatch), mit
+  und ohne Naht. **Sehen:** kein spürbarer Mehrverbrauch; der Entwurf nennt die Kosten als nicht gemessen.
+- [ ] (c) Lautstärke mit dem Pad: links/rechts ein Sechzehntel, Ⓐ stumm. **Sehen:** am MacBook ändert sie sich; am
+  AV-Receiver über HDMI fehlt die Karte (erwartet). Ein Klick auf die Karte ändert die Lautstärke nach der Seite, stumm bleibt Ⓐ.
+- [ ] (d) Bildrate 30 / 60 / ohne Grenze wählen, Spiel neu starten. **Sehen:** `wine.log` nennt die neue Grenze, die
+  Spieloptionen zeigen „Eigene“; die Karte fehlt bei Mac-Spielen, WineD3D und Spielen mit Cheat-Schutz auf D3DMetal.
+- [ ] (e) Foto mit und ohne die Freigabe „Bildschirmaufnahme“. **Sehen:** mit Freigabe eine Datei im Bildschirmfoto-Ordner
+  und eine Zeile in der Karte (4 s); ohne nur ein Satz, keine Abfrage von macOS.
+- [ ] (f) Download-Karte während eines Steam-Downloads. **Sehen:** Stand, Restzeit, wie viele noch.
+- [ ] Mit Pad: jede Karte erreichbar (OV1), die Lautstärkekarte fehlt, solange das Spiel woanders spielt (OV2).
+
+**Wahlen für Thomas:** keine offene Variante (Glasblatt-Leiste gewählt am 23.11.). Offen laut Entwurf: ob ein kurzer Klang
+nach dem Ändern der Lautstärke nötig ist (nicht gebaut); die Bildrate live im Spiel für D3DMetal ist nicht Teil dieses Zweigs.
+
+### A4. Power-Menü: Probe und Wahl (10 min)
+
+Zweig `powermenue-04` (6acd33f0), nur Proben und das Board `docs/entwuerfe/powermenue/`, kein App-Code. Braucht den Pad und
+Nightforge, Finder und ein Spiel zum Vordergrund; bei A4 kein Neustart des Mac.
+
+- [ ] `docs/probes/power-menu/run.sh home 300` im Terminal, Pad einschalten. Nightforge vorne: Home-Taste kurz, dann 2 s
+  halten. Dasselbe mit Finder vorne und mit einem Windows- und einem Mac-Spiel vorne. **Sehen:** was die Probe je Druck
+  meldet, ob eine App geholt wird, ob eine Hintergrund-App das Pad hört (Vergleich mit Ⓐ).
+- [ ] Nur mit Thomas' OK in den Systemeinstellungen den langen Druck auf „Nightforge öffnen“ bzw. „Aus“ stellen und die
+  drei Läufe wiederholen (die Probe ändert nichts).
+- [ ] Optional: Automation für `loginwindow` einmal echt beantworten (`askUserIfNeeded: true` nur für `rrst`, kein Ereignis
+  senden, danach erneut mit `false` abfragen, erwartet 0). Legt einen Eintrag in „Datenschutz & Sicherheit“ an.
+
+Bekannt aus der Probe vom 29.11.: Neustart und Ausschalten über `loginwindow` brauchen die Erlaubnis „Automation“
+(−1744), der Ruhezustand (`pmset sleepnow`, gibt es als Eintrag im kleinen Menü seit 0.3.3) nicht.
+
+**Wahlen für Thomas:** Blatt A (Mitte, Empfehlung), B (unter dem Knopf) oder C (große Kacheln); welche Zeilen nachfragen;
+Hinweis auf abgemeldete Stores L1 (Empfehlung), L2 oder L3. Erst danach wird gebaut. Dazu: `NSAppleEventsUsageDescription`
+fehlt in der Info.plist und müsste vor dem Bau mit einem Satz hinein.
+
+### A5. Fragen von macOS vorab (15 min, neues Benutzerkonto)
+
+Zweig `macos-fragen-04` (a70437eb). Braucht den Testbau im neuen Konto, nichts zurücksetzen (eine frische Frage zeigt macOS
+nur, wo noch nicht geantwortet wurde).
+
+- [ ] Erststart, „Los geht's“ mit der Maus. **Sehen:** „Nightforge Helper“ fragt nach dem lokalen Netzwerk bei der
+  Einrichtung; im Log „Local network: …“.
+- [ ] Einrichtung zu Ende, ein Windows-Spiel starten. **Sehen:** kommt noch eine Frage (für „Nightforge Game“), und wann?
+- [ ] Eine Mac-Version zum ersten Mal mit dem Pad starten. **Sehen:** die Ansage auf dem Vorhang; kommt eine Frage, liegt der
+  Zeiger in ihrem Fenster; kommt sie erst im Spiel: Hinweis oben, Zeiger im Fenster, das Spiel nicht verdreht.
+- [ ] Einen Download fertig werden lassen, während ein Spiel läuft und Mitteilungen noch nie beantwortet sind.
+  **Sehen:** keine Frage.
+
+**Wahlen für Thomas** (`docs/ENTWURF-MACOS-FRAGEN.md`, Abschnitt 4): A. Ansage auf dem Vorhang (A eingebaut, B, C keine);
+B. Mikrofon in der Ersteinrichtung abfragen (A, Empfehlung) oder lassen (B); C. Begründungssatz in macOS' Frage, deutsch
+und englisch, vorher/nachher steht dort.
+
+### A6. Hintergrund-Updates für Epic und GOG, Buchstaben-Sprung (30 min, mit wartendem Update)
+
+Zweig `plan04-0712-04` (956fe20f). Braucht den Testbau, ein Epic- oder GOG-Spiel mit **wirklich** wartendem Update, am
+Netzteil. Der Schalter „Epic- und GOG-Spiele aktuell halten“ in Einstellungen › Allgemein ist ab Werk aus.
+
+- [ ] (1) Schalter an: `wine.log` „Background update: … begins“, auf Home die Zeile „… wird im Hintergrund aktualisiert“, am
+  Ende „… wurde aktualisiert“.
+- [ ] (2) Während des Updates ein anderes Spiel starten. **Sehen:** „called off“, kein `legendary`/`gogdl` mehr in `ps`, das
+  Spiel startet normal.
+- [ ] (3) Genau das aktualisierende Spiel starten. **Sehen:** „Aktualisieren & spielen“ macht dort weiter, wo es stand.
+- [ ] (4) Währenddessen etwas herunterladen. **Sehen:** der Download beginnt nach wenigen Sekunden.
+- [ ] (5) Nightforge beenden. **Sehen:** kein `legendary`/`gogdl` bleibt übrig.
+- [ ] (6) Netzteil ziehen. **Sehen:** Pause.
+
+**Buchstaben-Sprung** (5 min), Bibliothek mit Sortierung „Name“:
+
+- [ ] R3 halten, Steuerkreuz oder linker Stick. **Sehen:** von Anfangsbuchstabe zu Anfangsbuchstabe, am rechten Rand die
+  Leiste „# A–Z“ (eigener Buchstabe in der Akzentfarbe, leere blass); (1) R3 halten geht am DualSense bequem und der rechte
+  Stick scrollt dabei nicht, (2) die Leiste ist im Fenster und am Fernseher lesbar, (3) die Hinweisleiste ist im kleinen
+  Fenster nicht zu voll, (4) L3+R3 öffnet im Spiel weiter das Overlay.
+
+**Wahlen für Thomas:** Soll der Schalter für Updates ab Werk an sein, wenn die Live-Punkte bestehen? Offenes Risiko: ein
+abgebrochenes Update und danach **offline** gestartet startet ohne Update, auch wenn schon Dateien getauscht sind; ob das
+Spiel dann läuft, ist nicht geprüft. Zu „The Forest“ unter T: „The“ zu überlesen hieße, auch die Sortierung zu ändern.
+Steam fehlt in diesem Zweig (siehe Bericht des Koordinators).
+
+### A7. Steam mit den Einstellungen des nächsten Spiels, Wukongs Nachlauf (20 min)
+
+Zweig `start-schneller-04` (75173e10). Braucht den Testbau, den Konsolenmodus an und ein Spiel unter „Weiterspielen“ vorne,
+dessen Einstellungen vom letzten Start bekannt sind (etwa Wukong Benchmark, D3DMetal ohne AVX).
+
+- [ ] Nightforge beenden (Steam endet), neu öffnen. **Sehen:** im Log „Console mode: Steam starts with the settings … had at
+  its last start, the game most likely next“. Dann Ⓐ auf diesem Spiel: **Sehen:** keine Zeile „Steam restarts for …“, der
+  Start spart die 20 bis 23 s.
+- [ ] Ein anderes Spiel mit anderen Einstellungen starten. **Sehen:** der Neustart wie bisher (Spiel lag nicht vorne).
+- [ ] Probe `docs/probes/wukong-nachlauf/run.sh <Ordner>` vor dem Ende des Wukong-Benchmarks starten, dann normal beenden.
+  **Sehen:** `watch.tsv` zeigt, ob der Prozess in den 48 s arbeitet (CPU), schreibt oder wartet. Ergebnis ohne Pfade mit
+  Benutzernamen ablegen.
+- [ ] Optional **QoS A/B** (60 bis 90 min, eigener Termin): vier Reihen zu je drei Starts (Netzteil aus/an, Akku aus/an) mit und
+  ohne `defaults write io.github.lordhayne.nightforge gameTest.steamUserInitiated -bool true`, Spiel ohne Anti-Cheat
+  (OxyRail oder Valheim), Zeiten aus „Start phases of …“; mit Schalter steht „Steam starts as user-initiated work (test
+  switch)“. Spart „an“ deutlich, wird es Nightforges Weg, sonst fliegt der Schalter heraus.
+
+**Wahlen für Thomas:** `docs/ENTWURF-SPIELWECHSEL.md`, Abschnitt 4: Weg 1 (Abfangen von `execve` in `steam.exe`, berührt
+Anti-Cheat-Prozesse, braucht vorher eine Probe mit Steam), Weg 2 breit (Steam startet neu, sobald man auf einer Spielseite
+bleibt; gebaut ist nur die schmale Form) oder Weg 3 (so lassen).
+
+### A8. Konsolenstart: Nightforge nach dem Anmelden im Vollbild (20 min, Ab- und Anmelden, ein Neustart)
+
+Zweig `konsolenstart-04` (d3e53aa6). Braucht den Testbau (die Zusammenführung braucht eine Hand an `docs/TODO.md`), die
+App aus `~/Applications`. Als Letztes in Block A, weil es abmeldet.
+
+- [ ] 1. Einstellungen › Allgemein › „Beim Anmelden öffnen“ einschalten. **Sehen:** der Schalter bleibt an, ohne „In den
+  Systemeinstellungen bestätigen …“; kommt die Mitteilung von macOS?
+- [ ] 2. Konsolenmodus an, Apfelmenü › Abmelden **ohne** „Beim nächsten Anmelden alle Fenster wieder öffnen“, anmelden.
+  **Sehen:** Nightforge im Vollbild vorne, kein Dock, keine Menüleiste; im Log „Opened at login, console mode on …“ und
+  „Login start: Nightforge is in front“.
+- [ ] 3. Controller erst jetzt einschalten. **Sehen:** die Bibliothek reagiert ohne Klick.
+- [ ] 4. Dasselbe **mit** „Fenster wieder öffnen“, während Nightforge läuft: ein Start, dieselben Zeilen.
+- [ ] 5. Mac neu starten (mit FileVault anmelden): wie 2.
+- [ ] 6. Konsolenmodus aus, ab- und anmelden: Fenster wie gewohnt, im Log „… console mode off“.
+- [ ] 7. Nightforge beenden und aus dem Dock öffnen: keine Zeile „Opened at login“.
+- [ ] 8. Notieren: Wie lange war der Schreibtisch zu sehen? Kam nach 15 s noch ein Fenster davor? Schalter am Ende wieder aus.
+
+**Wahlen für Thomas** (`docs/ENTWURF-KONSOLENSTART.md`, Abschnitt 6): Anfrage „Konsolenmodus“ mit dritter Taste „Auch beim
+Anmelden“ (A, Empfehlung), zweiter Frage (B) oder nur Hinweis (C); dazu die Zeile in den Einstellungen vorher/nachher.
+Offen auch: ob macOS die Anmeldung mit der selbst ausgestellten Signatur annimmt, aus `~/Applications` oder `/Applications`.
+
+### A9. Speicher: ein Laufwerk für Spiele vorbereiten (15 min, drei Sticks)
+
+Zweig `speicher-vorbereiten-04` (ebddeb59). Braucht den Testbau. Bereitlegen: ein leerer Stick (APFS oder exFAT), einer
+mit FAT32, ein USB-2-Hub oder ein altes USB-2-Laufwerk. Die Oberfläche und das Lesen der Anschlussart sind nur gebaut,
+nie gesehen; die Regeln deckt `tests/DrivePrepareTest`.
+
+- [ ] 1. Nightforge im Leerlauf, kein Spiel. Leeren Stick einstecken. **Sehen:** Toast „„Name“ eingesteckt“ mit Knopf
+  „Für Spiele vorbereiten“; mit dem Pad löst A ihn aus.
+- [ ] 2. Knopf drücken. **Sehen:** Einstellungen › Speicher, der Stick unter der Mac-Platte mit der Zeile „Noch nicht für
+  Spiele eingerichtet. Beim Vorbereiten kommt ein Ordner „Nightforge Games“ dazu; auf Name wird nichts verändert oder
+  gelöscht.“ und dem Knopf. Erreicht ihn das Pad, stimmt die Hinweisleiste?
+- [ ] 3. Knopf drücken. **Sehen:** Toast „„Name“ ist bereit für Spiele“, Zeile und Knopf verschwinden; im Finder liegt
+  auf dem Stick ein leerer Ordner `Nightforge Games`, sonst nichts Neues. Fragt macOS dabei nach „Wechselmedien“?
+- [ ] 4. Ein Spiel laden und den Stick als Ziel wählen. **Sehen:** Der Stick wird angeboten.
+- [ ] 5. Stick mit FAT32 einstecken. **Sehen:** kein Toast; in Speicher die bisherige Erklärung, kein Knopf.
+- [ ] 6. Den vorbereitbaren Stick über den USB-2-Hub stecken. **Sehen:** in Speicher die Zeile „Über USB 2 angeschlossen
+  – Spiele laden von Name langsam. Ein USB-3-Anschluss oder -Kabel ist schneller.“ Am USB-3-Anschluss fehlt sie, bei
+  „Games“ (USB4) auch.
+- [ ] 7. Nicht-Fälle: Einstecken, während ein Spiel startet oder läuft, und ein Laufwerk, das den Ordner schon hat:
+  kein Toast (das zweite übernimmt wie bisher die Frage zur Übernahme).
+- [ ] 8. Einen zweiten leeren Stick dreimal einstecken, ohne den Knopf zu drücken. **Sehen:** Der Toast kommt zweimal,
+  beim dritten Mal nicht mehr.
+
+**Wahlen für Thomas:** Der Toast lässt sich nicht wegklicken, darum kommt er je Laufwerk höchstens zweimal (einmal wäre
+eine Zahl). exFAT gilt wie bei Downloads als tauglich und bekommt den Hinweis. Wird ein Laufwerk während eines Spiels
+eingesteckt, holt Nightforge den Hinweis nicht nach; Speicher bietet die Aktion trotzdem an.
+
+---
+
+## Block B: Pakete bauen lassen (Push und Workflow nur mit Thomas' OK)
+
+### B1. Ton folgt dem Gerätewechsel, Leerlaufschleife (10 min)
+
+Zweig `ohne-live-0712-04` (7815b4aa). Braucht das neue `enginefix`-Paket (`enginefix.yml`, Merge, Liste signieren). Die
+Schritte stehen schon in der 0.3.7-Liste unter „Ton nach Kopfhörerwechsel“: Kopfhörer in einem D3DMetal- und einem
+DXMT-Spiel verbinden und trennen, danach Steam beenden (kein Wine-Prozess mit voller Last), Nightforge unter einem
+laufenden Spiel beenden und öffnen (kein „startet nicht?“). Der Entwurf nennt die Patches `winecx-winecoreaudio-follow-default`
+und `winecx-ntdll-msync-server-gone`.
+
+### B2. Shader-Tempo, kalt und warm (45 min)
+
+Zweig `shader-tempo-04` (b64c1fa5). Braucht einen eigenen Testbau und ein Grafik-Paket mit beiden DXMT-Patches
+(`gh workflow run graphics.yml --ref claude/shader-tempo-04` nach dem Push, oder lokal mit Apples Metal-Toolchain,
+Sache des Nutzers). Messanleitung in `docs/ENTWURF-SHADER.md` dort; Voraussetzung `defaults write
+io.github.lordhayne.nightforge gameTest.shaderLog -bool true`.
+
+- [ ] ABZU und ein zweites DXMT-Spiel (The Forest oder ein anderes D3D-11-Spiel), je dieselbe Strecke von 5 Minuten, Runden
+  A (kalt, Rezepte aus, „Shader löschen“), B (warm), C (kalt, lernt), D (warm mit Rezepten), wahlweise E (nur Metals Cache
+  gelöscht, wie nach einem macOS-Update). **Sehen:** nach jeder Runde die Zeile „Shader log of …“; auf dem Vorhang in D und
+  E „… von … Shadern“. **Gewinn belegt**, wenn in D höchstens ein Zehntel der Pipelines noch im Frame gebaut wird, die
+  Abschnitte über 50 ms in den ersten zwei Minuten mindestens halbiert sind und C gegenüber A nicht mehr als 20 % schlechter ist.
+
+**Wahlen für Thomas:** Soll der Vorhang bis zu einer Frist (10 s im Entwurf) auf die Rezepte warten (bewusst nicht gebaut)?
+Der Shader-Pack (fertige Pipelines im Speicher, bis 9,6 GB) nur, wenn die Messung ihn verlangt.
+
+### B3. Overwatch: DXMT gibt geparste Shader frei (30 min)
+
+Zweig `overwatch-dxmt-04` (2146ab4b). Braucht ein Grafik-Paket (Push, Merge löst das Graphics-Release aus: nur mit Thomas' Ja)
+und lokal Metal Toolchain und meson 1.10.0.
+
+- [ ] Zuerst OxyRail mit `defaults write … dxmtReleaseShaderIR -bool true`, gemessen nur über die `release-ir:`-Zeilen im
+  Protokoll und `gameTest.measurePlay`; erst danach Overwatch von außen gemessen (nur ansehen, kein `sample`). **Sehen:** der
+  Speicher fällt (Fork-Angabe: 13 auf 3,9 GB); kein Bildfehler.
+
+### B4. WineD3D unter 32 Bit: CS-Queue aus Wine 11.20 (30 min)
+
+Zweig `wined3d-wow64-04` (d983cb9f). Braucht das `enginefix`-Paket mit der 32-Bit-`wined3d.dll` (Push und Workflow, Hand
+an `enginefix.yml` beim Zusammenführen mit B1). Messliste in `docs/KOMPATIBILITAET-0.4.md` › Abschnitt 5, Mafia II als
+Fall (am 1.11. 230 bis 440 % CPU, Ton knackte). **Sehen:** CPU und Ton vorher/nachher; ob der Spiel-Thread in `wined3d_pause`
+nur wartet.
+
+---
+
+## Block C: Messrunden mit Thomas' Zutaten
+
+### C1. D3DMetal 4 gegen 3.0, je Spiel (40 min)
+
+Zweig `d3dmetal4-messen-04` (d7e380c4), im Testbau von Block A. Braucht die .dmg „Game Porting Toolkit 4.0 beta 3“.
+Messliste in `docs/ENTWURF-D3DMETAL4.md`.
+
+- [ ] Import: Einstellungen › Grafik › DirectX 12 › „Ändern …“ › „Datei wählen …“. **Sehen:** „D3DMetal 3.0, von Nightforge ·
+  D3DMetal 4.0 beta 3 für die Spiele, die es zulassen“. Je Messspiel Optionen › Expertenoptionen › „D3DMetal 4“ › „Zulassen“.
+- [ ] Vorher `defaults write io.github.lordhayne.nightforge gameTest.measurePlay -bool true` (Metal-HUD loggt unsichtbar),
+  hinterher `defaults delete …`; im Spiel mindestens 60 s spielen, am Netzteil, Sperre einmal „Aus“, einmal 60.
+- [ ] Wukong Benchmark (Ø FPS, 1 %-Tief, Startzeit, Nachlauf), Hogwarts Legacy (60 s durch Hogsmeade), Control (60 s im
+  Ältesten Haus, Raytracing aus und an), wahlweise The Caretaker Demo. Aus `wine.log` die Zeilen `D3DMetal for …` und
+  `D3DMetal 4, … after the curtain`.
+- [ ] Bildraten-Sperre unter 4.x: bei Sperre 60 muss `D3DMetal frame limit 60 FPS: …` im Log stehen und der Benchmark bei 60
+  bleiben. **Sehen:** hält sie unter 4.0b3, oder greift `D3DMetalPace` beim Metal-4-Backend nicht?
+- [ ] Zwischen einem 3.0- und einem 4.x-Spiel startet Steam neu (rund 20 s); das ist so gewollt.
+
+**Wahlen für Thomas:** Welche Spiele das Profil `d3dmetal4` bekommen; ein Angebot „D3DMetal 4 für dieses Spiel ausschalten“
+nach einem gescheiterten 4.x-Start fehlt noch.
+
+### C2. Klassiker und KosmicKrisp mit Plattencache (60 min)
+
+Zweig `klassiker-bau-04` (cdf78865). Braucht einen eigenen Bau (Konflikt in `ShaderCaches.swift` beim Zusammenführen),
+das KosmicKrisp-Testpaket mit Patch 0003 (`docs/LIVE-TEST-KOSMICKRISP-CACHE.md`, `scripts/kosmickrisp/proposed/0003`) und
+Mafia II aus GOG. Messliste `docs/MESSLISTE-KLASSIKER.md` (dort die Regeln: gleiche Strecke, zwei Läufe je Seite, Stopps
+über 100 ms und 1 s, DEP-Stopps getrennt).
+
+- [ ] 1a: WineD3D (A) gegen DXVK auf KosmicKrisp (B). B gewinnt, wenn die CPU deutlich sinkt und der Ton nicht mehr knackt.
+- [ ] 1b: DXVK auf KosmicKrisp (A) gegen dasselbe mit Patch 0003 (B). B gewinnt, wenn Lauf 2 deutlich weniger Stopps über 1 s hat.
+- [ ] Größe von `~/Library/Caches/Nightforge/mesa` nach Lauf 1 und 2.
+
+**Wahlen für Thomas:** D7VK ausliefern (Manifest); ein GOG-Spiel mit Direct3D 3 bis 8 als Testfall kaufen (Fall 2 und 3 der
+Messliste); der Mesa-Patch 0003 nach außen; der DEP-Patch `nx-compat-04` (LGPL, Fall 1c).
+
+### C3. Direct3D 12 über vkd3d-proton auf KosmicKrisp (40 min)
+
+Zweig `vkd3d-kk-04` (be5884ac), hinter einem versteckten Testschalter (nicht im Release-Bau). Braucht einen eigenen Bau
+und das vorbereitete `Application Support/Nightforge/Test/vkd3d` (`tests/vkd3d/stage.sh`). Messliste in
+`docs/ENTWURF-VKD3D-KK.md` Abschnitt 5, Wukong Benchmark (Steam 3132990).
+
+- [ ] Lauf A D3DMetal 3.0 (Bezug, zwei Durchgänge). Lauf B `defaults write … gameTest.dx12Way vkd3d`: erwartet lehnt Unreal 5
+  FL 11_1 / SM 6.0 ab; Ergebnis notieren. Lauf C zusätzlich `gameEnvironment.steam.3132990` mit `VKD3D_FEATURE_LEVEL 12_0`
+  und `VKD3D_SHADER_MODEL 6_6`.
+- [ ] Aufräumen: beide Schalter löschen, einen D3DMetal-Start machen, prüfen, dass in `b1/Binaries/Win64` keine
+  `d3d12.dll`/`dxgi.dll` mehr liegt. **Sehen:** die Suchworte der Tabelle im Entwurf (z. B. `through vkd3d-proton on
+  KosmicKrisp (test switch)`).
+
+**Wahlen für Thomas:** Patches an vkd3d-proton zurückgeben (fremdes Projekt, erst nach dem Live-Lauf).
+
+---
+
+## Block D: Profile, Spiele und Brille (nur wenn Zeit ist)
+
+### D1. Profile aus der Top-50-Liste
+
+Zweig `profile-top50-04` (c02d82de), dazu `profilweg-04` (d03eb362; ohne es nimmt `LaunchHealth` den Standardweg DXMT und
+übergeht `profile.graphics`, wenn DirectX 12 und Vulkan gefunden werden). Braucht die neu erzeugten Listen (Konflikt in
+`profiles/*.json`, Signatur durch Thomas) und die beiden Spiele.
+
+- [ ] Witcher 3: Welche Fassung startet ohne REDlauncher (DX11 oder DX12), welchen Weg nimmt Nightforge?
+- [ ] Red Dead Redemption 2: startet es mit Vulkan, bis in den Spieleinstellungen DirectX 12 gewählt ist? Auf die Zeile zum
+  Grafikweg achten. Vorschlag nach dem Test: `fileEdits` in `system.xml` (`kSettingAPI_Vulkan` → DX12).
+
+**Wahlen für Thomas:** der App-Text für ungetestete Profile (eigene Zeile statt „Community fix“); WARDOGS und EA FC 27
+als `"untested": true`; Helldivers 2 bleibt gesperrt (Easy Anti-Cheat seit 20.10.).
+
+### D2. Fix 7 auf winecx neu prüfen (je Spiel 16 Minuten Spielzeit)
+
+Zweig `fix7-neu-pruefen-04` (4da6195d). Braucht Palworld und 7 Days to Die (installiert sind sie nicht; Laden entscheidet
+Thomas), einen Testbau mit `gameTest.measurePlay`, in den Optionen Grafik „Automatisch“. Ablauf und erwartete Zeilen in
+`docs/MESSLISTE-FIX7.md`. **Sehen:** Startplan „now dxmt …“, gleichmäßige Bildrate über mindestens 16 Minuten Spiel (die
+ersten 5 und die letzte Minute zählen nicht); 7 Days to Die: Version „Windows“ wählen, `-forceeac off` oder die Option ohne
+Anti-Cheat.
+
+**Wahlen für Thomas:** die VAC-Frage (Left 4 Dead 2, Counter-Strike 2, Deadlock) in `docs/KOMPATIBILITAET-0.4.md`.
+
+### D3. VR: Leinwand im Headset, Stufe L1 (45 min)
+
+Zweig `vr-prototyp-04-1a62b0` (954dabe7), nur Werkzeuge und Dokumente (`engine/vr/`), kein App-Code. Braucht die Quest 3, das
+6-GHz-Netz, den ALVR-Client 20.14.1, die Spiele Gunman Contracts und Hold the door!. Sessions führen heruntergeladene
+Programme nicht aus; Thomas startet die Skripte.
+
+- [ ] Ohne Brille zuerst: `engine/vr/vr-test.sh canvas` (nur Sender, hello_xr, ffmpeg). **Sehen:** Phase A und C die
+  Leinwand in beiden Augen, Phase B nur das Spielbild.
+- [ ] Mit Brille: Sender mit `--canvas`, die Leinwand steht 2,0 m vor dem Kopf, 2,4 m breit. **Sehen:** sie steht ruhig im
+  Raum (Verzögerung zwischen Kopfhaltung und Anzeige), das Umschalten zum Spiel beim ersten Spielbild und zurück bei Ende.
+- [ ] Neu ausrichten mit beiden Sticks gedrückt (im Protokoll kam das noch nicht vor).
+- [ ] Wie bei den früheren Runden: HEVC, 1680×1760, bis 240 Mbit/s, die Abbrüche vom 7.12. (dreimal 5 bis 6,5 s ohne Paket
+  von der Quest) mitschreiben.
+
+**Wahlen für Thomas:** wie Raum und Leinwand aussehen, bevor es Produkt wird.
+
+---
+
+## Block E: Entscheidungen am Tisch (ohne Testbau)
+
+### E1. Menüs vereinfachen (20 min, nur lesen und wählen)
+
+Zweig `menue-audit-04`, nur `docs/ENTWURF-MENUES.md`, kein Code. Gebaut wird erst nach Thomas' Wahl.
+
+- [ ] Abschnitt 1 (Kurzfassung) und 4 (Grafikweg und Leistungsprofile) lesen, daneben das Optionsblatt eines Spiels
+  offen haben. **Wählen:** Variante 1, 2 oder 3 für die eine Wahl je Spiel; „Ausgewogen“ entfällt in allen dreien.
+- [ ] Abschnitt 3.1 neben den Einstellungen: sechs Tabs oder vier; was hinter die zweite Ebene darf.
+- [ ] Abschnitt 3.3 neben einer Spielseite: sechs Rundknöpfe oder ein Menü.
+- [ ] Die übrigen offenen Wahlen aus Abschnitt 5 (elf Punkte), darunter: Soll Nightforge bei Spielen mit Cheat-Schutz
+  den Grafikweg nach einem Fehlstart nicht mehr von selbst wechseln? Eine solche Sperre gibt es heute nicht.
+- [ ] Die Namen der Platzhalter legt Thomas fest.
+
+---
+
+## Block F: Messrunde Leistung (gut drei Stunden, teilbar)
+
+Zweig `leistung-audit-04`, nur Dokumente: `docs/recherche/leistung-audit-2026-12.md`. Die Punkte stehen in der Reihenfolge
+der Rangliste dort (Abschnitt 6). Gebaut ist davon nichts; F0 bis F7 gehen mit dem Testbau aus Block A, F8 braucht einen
+eigenen. Jeder Punkt sagt, ab welchem Ergebnis sich das Bauen lohnt.
+
+Für alle Punkte: Netzteil, Stromsparmodus aus, der Mac 10 Minuten in Ruhe, andere Programme geschlossen, `caffeinate -d`.
+Vorher `defaults write … gameTest.measurePlay -bool true` (die Metal-HUD schreibt unsichtbar ins Protokoll), hinterher
+`defaults delete …`. Je Lauf dieselbe Strecke von 60 s nach 60 s Vorlauf, drei Läufe, der mittlere zählt. Spiele mit
+Cheat-Schutz (Overwatch) nur ansehen und von außen messen (`ps`), kein `sample`.
+
+### F0. Ausgangswerte (5 min)
+
+- [ ] Im Terminal: `pmset -g | grep powermode`, `pmset -g therm`, `sysctl kern.memorystatus_vm_pressure_level`,
+  `vm_stat | head -6`. **Messen:** Energiemodus (0 automatisch, 2 hohe Leistung), Wärmewarnung, Speicherdruck vor dem
+  ersten Start. Die Werte gehören zu jedem späteren Punkt dazu.
+
+### F1. Frühe Shader-Übersetzung: kommt sie an? (10 min, die Messung selbst ist B2)
+
+- [ ] Mit dem ausgelieferten Grafik-Paket (`11.18-dxmt0.80-17`) ein DXMT-Spiel ohne Cheat-Schutz zwei Minuten spielen
+  (OxyRail), dann `grep -c 'prepare:' wine.log`. **Messen:** 0 Zeilen heißt, die Option der App wird nicht gelesen (Befund
+  des Audits: Die Zeichenkette fehlt in `d3d11.dll`).
+- [ ] Dasselbe mit dem Paket aus Bot-PR #41 oder aus B2. **Sehen:** `prepare: on, level 1` im Protokoll. Danach die Runden
+  A und B aus B2; das Maß für den Gewinn steht dort.
+
+### F2. Bildtakt auf D3DMetal: 60 gegen 40 (20 min)
+
+- [ ] Black Myth: Wukong Benchmark Tool in einer Einstellung, in der es 60 nicht durchgehend hält, „Automatisch“ (Limit 60).
+  **Messen:** aus den Zeilen `metal-HUD:` der Anteil der Frame-Abstände bei 16,67 ms und über 33 ms; dazu die Zeile
+  `D3DMetal frame limit 60 FPS: …`.
+- [ ] Derselbe Lauf mit Expertenoptionen › FPS-Limit › 40. **Messen:** Anteil der Abstände bei 25 ms. **Sehen:** welcher
+  Lauf gleichmäßiger wirkt.
+- [ ] **Gewinn belegt**, wenn bei 40 mindestens 95 % der Abstände bei 25 ms liegen und bei 60 weniger als 90 % bei
+  16,67 ms: Dann lohnt es, `FramePacing` auf D3DMetal lernen zu lassen.
+
+### F3. Grafikweg nach Tempo (40 min, zusammen mit C1)
+
+- [ ] Zwei Spiele, die auf zwei Wegen starten (Kandidaten aus `docs/laeuft/LAEUFT.md`): ein Unreal-Spiel mit DirectX 11
+  über DXMT und DirectX 12 über D3DMetal, ein DirectX-11-Spiel über DXMT und über D3DMetal. Weg unter Expertenoptionen ›
+  Grafikweg, FPS-Limit „Aus“. **Messen:** je Weg Ø FPS, 1-%-Tief, längster Frame, GPU-Zeit. **Sehen:** Bildfehler.
+- [ ] Ins Profil (`graphics`) kommt ein Weg nur, wenn der Unterschied größer ist als die Streuung der drei Läufe und das
+  Bild auf dem schnelleren Weg sauber ist.
+
+### F4. Energiemodus und Wärme (45 min am Stück)
+
+- [ ] Wukong Benchmark Tool oder ein forderndes Spiel, „Am schnellsten“, 20 Minuten im Energiemodus „Automatisch“. Im
+  Terminal daneben `while true; do date; pmset -g therm; sleep 300; done`. **Messen:** Ø FPS der Minuten 1 bis 2 gegen 19
+  bis 20, Wärmewarnungen; den Lüfter nach Gehör.
+- [ ] 10 Minuten Ruhe, dann dasselbe mit „Hohe Leistung“ (Systemeinstellungen › Batterie › Energiemodus; stellt der
+  Nutzer um).
+- [ ] Wahlweise 20 Minuten mit „Automatisch“ und Limit 60: **Sehen:** bleibt die Rate über die ganze Zeit?
+- [ ] **Gewinn belegt**, wenn die Rate in „Automatisch“ von den ersten zu den letzten zwei Minuten um mehr als 5 % fällt
+  oder eine Wärmewarnung erscheint und in „Hohe Leistung“ nicht: Dann lohnt der Hinweis auf der Spielseite.
+
+### F5. Stellung B: frei gegen gedeckelt, MetalFX ohne Retina (25 min, externer 1080p-Schirm)
+
+- [ ] Ein D3DMetal-Spiel (Wukong Benchmark Tool, It Takes Two) mit „Am schnellsten“ und danach mit FPS-Limit 120.
+  **Messen:** Ø FPS (liegt sie frei über 120?), GPU-Zeit, `pmset -g therm` nach je 10 Minuten. **Sehen:** fühlt sich die
+  Steuerung anders an?
+- [ ] Ein DXMT-Spiel mit „Am schnellsten“. **Messen:** läuft es über 120 FPS oder hängt es am Schirm?
+- [ ] Am Schirm ohne Retina: OxyRail mit „Am schnellsten“ (MetalFX erzwungen) und danach mit Expertenoptionen › MetalFX
+  „Aus“. **Messen:** Ø FPS und GPU-Zeit beider Läufe. **Sehen:** mit sichtbarer Leistungsanzeige die Bildgröße in der
+  Metal-HUD (steht dort 3840×2160? DXMT schreibt die Zielgröße nicht ins Protokoll) und der Unterschied im Bild.
+- [ ] **Gewinn belegt**, wenn der Lauf ohne MetalFX mehr als 5 % schneller ist; beim Deckel, wenn der Mac gedeckelt kühler
+  bleibt und sich die Steuerung nicht schlechter anfühlt.
+
+### F6. Ruhe beim Spielen: Steam neben einem Epic- oder GOG-Spiel (20 min)
+
+- [ ] Ein Steam-Spiel starten und beenden, sodass Steam für Windows läuft; dann ein Epic- oder GOG-Spiel starten
+  (Frostpunk, Control). Im Terminal dreimal im Abstand von einer Minute
+  `ps -axo pcpu,rss,comm | grep -i -E 'steam|wine' | sort -rn | head -12`. **Messen:** CPU und Speicher von `steam.exe`
+  und `steamwebhelper` neben dem Spiel; Ø FPS und 1-%-Tief.
+- [ ] Derselbe Lauf ohne laufendes Steam (Nightforge frisch geöffnet, mit `ps` geprüft). **Messen:** dieselben Werte.
+- [ ] Speicher: Wukong Benchmark Tool einmal mit einem Browser mit vielen Tabs daneben, einmal ohne. **Messen:**
+  `sysctl kern.memorystatus_vm_pressure_level` während des Laufs, die Felder 2 und 3 der Zeile `metal-HUD:` (Grafik- und
+  Prozessspeicher), Ø FPS.
+- [ ] **Gewinn belegt**, wenn Steam neben dem Spiel mehr als 5 % eines Kerns oder mehr als 1 GB belegt, oder wenn die
+  Druckstufe über 1 steigt und die Rate dabei fällt.
+
+### F7. Direct und Game Mode je Spiel (15 min, mit sichtbarer Leistungsanzeige)
+
+- [ ] Einstellungen › Allgemein › „Leistungsanzeige in Spielen“ an. Jedes Spiel der Messrunde im Vollbild. **Sehen:**
+  „Direct“ oder „Composited“, „Game Mode On“ oder nicht; je Spiel mit Weg (DXMT, D3DMetal) und ob Vollbild oder Fenster
+  in Bildschirmgröße notieren.
+- [ ] Das Overlay öffnen und zurück ins Spiel. **Sehen:** steht danach noch „Direct“?
+- [ ] Das Ergebnis ist eine Tabelle Spiel, Weg, Direct, Game Mode für `docs/TODO.md`. Sie entscheidet, ob die Probe auf
+  `claude/direct-probe` fertig gebaut wird.
+
+### F8. Zwischenstufen 48 und 80 an 120 Hz (15 min, braucht einen eigenen Testbau)
+
+- [ ] Testbau mit 48 und 80 in `GameOptions.frameLimits`. Ein DXMT-Spiel, das über 80 hält (OxyRail), mit Limit 80; eines,
+  das um 50 liegt, mit Limit 48. **Messen:** Anteil der Abstände bei 12,5 ms und bei 20,83 ms. **Sehen:** gleichmäßig oder
+  ruckelnd; ob DXMT die Stufe annimmt (seine Anleitung verlangt einen Teiler der Bildwiederholrate).
+
+**Wahlen für den Nutzer:** Soll B bei der Bildwiederholrate gedeckelt werden? Soll Nightforge auf den Energiemodus
+hinweisen? Welche gemessenen Wege gehen in die Profile?
