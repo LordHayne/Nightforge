@@ -2,7 +2,7 @@
 
 # PC-VR-Prototyp: erstes Bild im Headset (Stufe 1), ein Spiel aus Nightforges Steam (Stufe 2)
 
-*Stand 7. Dezember 2026. Grundlage: [vr-machbarkeit.md](vr-machbarkeit.md), Weg 2 auf dem MIT-Code von TrailBridge VR / BasaltVR.*
+*Stand 8. Dezember 2026. Grundlage: [vr-machbarkeit.md](vr-machbarkeit.md), Weg 2 auf dem MIT-Code von TrailBridge VR / BasaltVR.*
 
 ## Stand
 
@@ -16,7 +16,7 @@
 | `hello_xr` unter winecx ohne Headset | läuft bis zur Sitzung (zwei 1680×1760-Swapchains, `SYNCHRONIZED`) |
 | Bild im Headset, Kopfbewegung | **bestanden** (6.12., Quest 3 per USB, von Thomas bestätigt) |
 | Messwerte Bildzeit, Kodierzeit, Latenz | gemessen, siehe [Headset-Runde](#headset-runde) |
-| Wo die Zeit eines Bildes bleibt (Spiel ohne Brille, 7.12.) | gemessen: GPU 15,9 ms, DXMT 1,4 ms je Bild, siehe [Messläufe ohne Brille](#messläufe-ohne-brille-am-712-die-gpu-ist-die-grenze) |
+| Wo die Zeit eines Bildes bleibt (Spiel ohne Brille, 7. und 8.12.) | gemessen: GPU 15,9 ms, DXMT 1,4 ms je Bild, auf Akku wie am Netzteil, siehe [Messläufe ohne Brille](#messläufe-ohne-brille-am-712-die-gpu-ist-die-grenze) |
 
 ## Aufbau
 
@@ -171,7 +171,7 @@ Nach der Runde vom 7.12. gemessen, ohne Brille. Thomas' Vorgabe: nicht weniger P
 - DXMT zählt seine Übersetzungszeit je Bild schon mit (für seine Anzeige) und kann Start und Ende jedes Befehlspuffers auf der GPU lesen. Ein kleiner Patch, der beides einmal pro Sekunde ins Protokoll schreibt, trennt die Anteile.
 - Unity zeichnet bei uns jedes Auge in einem eigenen Durchgang: Der Patch `basalt-unity-multipass` meldet die dafür nötige Fähigkeit ab, weil sonst in manchen Spielen Licht und Nebel nur ein Auge erreichen. Das verdoppelt die Zeichenbefehle. `VR_SINGLE_PASS=1` vor `vr-test.sh game` schaltet auf einen Durchgang für beide Augen zurück; ob das Bild in Gunman Contracts dann stimmt, zeigt nur die Brille.
 - `vr-test.sh game` schreibt jetzt jede Sekunde die Auslastung der GPU (IOAccelerator, ohne Administratorrechte lesbar) und den CPU-Anteil von Spiel und Sender mit (`game-<appid>-load-<Zeit>.log`).
-- Der Mac bietet den Energiemodus „Hohe Leistung“; er ist aus (Batterie und Netzteil stehen auf „Automatisch“). Einstellung des Nutzers.
+- Der Mac bietet den Energiemodus „Hohe Leistung“; er war am 7.12. aus (Batterie und Netzteil auf „Automatisch“). Einstellung des Nutzers. Am 8.12. stand er am Netzteil auf „Hohe Leistung“; an der Bildrate im Hauptmenü ändert das nichts (Messläufe unten).
 - Das Spiel bringt DLSS mit und meldet „DLSS is not supported“. DXMT kann DLSS auf MetalFX abbilden, wenn sich die GPU als Nvidia ausgibt; dieser Weg ist für Nightforge bisher ausgeschlossen.
 
 **Der Kodierer allein** (`engine/vr/encbench.swift`: VideoToolbox mit den Einstellungen des Senders, bewegtes Testbild, kein Spiel läuft):
@@ -277,9 +277,22 @@ Median der letzten 60 s (in Klammern p10 bis p90):
 - **Ein Durchgang für beide Augen ändert nichts.** Alle Zahlen sind gleich, auch die 39 Renderdurchgänge je Bild. Das spricht dafür, dass Unity in diesem Spiel mit dem Schalter genauso zeichnet wie ohne. Ob der Schalter im Spiel ankommt, zeigt das Protokoll nicht: Unity meldet in beiden Läufen „Render Mode: Single Pass Instanced“, das ist die Einstellung des Spiels. Ein Durchgang spart Zeichenbefehle, also CPU-Zeit, und die ist hier nicht knapp. Als Hebel für die Bildrate ist der Schalter damit erledigt, der Vergleich in der Brille entfällt.
 - **Gestauchte Ränder und NV12 entlasten den Kodierer, nicht die GPU.** Sie senken Kodierzeit und Latenz und heben die Grenze des Kodierers. In Szenen, in denen die GPU länger als 13,9 ms braucht, bringen sie keine 72 Bilder/s.
 
+**Wiederholt am Netzteil:** 8. Dezember, 14:34 bis 14:39, derselbe Befehl ohne `LOAD_ROUNDS_ANYWAY`. Der Mac hing am Netzteil (Akku 80 %, lädt nicht), dort im Energiemodus „Hohe Leistung“; Thomas war am Mac. Wieder das Hauptmenü, wieder 39 Renderdurchgänge je Bild in beiden Läufen. Je Zelle: wie bisher / `VR_SINGLE_PASS=1`.
+
+| | Akku, „Automatisch“ (7.12.) | Netzteil, „Hohe Leistung“ (8.12.) |
+|---|---|---|
+| Bilder/s | 63,0 / 62,9 | 62,4 / 62,9 |
+| DXMT übersetzt nach Metal, ms je Bild | 1,4 / 1,4 | 1,3 / 1,1 |
+| GPU arbeitet, ms je Bild | 15,9 / 15,9 | 16,0 / 15,9 |
+| GPU belegt | 100 % / 100 % | 100 % / 100 % |
+| von `xrEndFrame` bis das Bild fertig ist, ms | 15,3 / 16,0 | 16,1 / 15,4 |
+| Spielprozess, CPU (Anteil eines Kerns) | 85 % / 85 % | 83 % / 89 % |
+
+- **Netzteil und „Hohe Leistung“ ändern nichts.** Die GPU braucht für das Hauptmenü 16 ms je Bild, auf Akku wie am Netzteil. Die Grenze ist die Arbeit, die das Spiel der GPU bei dieser Auflösung gibt, nicht die Stromversorgung.
+- Weil sich nichts bewegt hat, braucht es keinen weiteren Lauf, der Netzteil und Energiemodus trennt.
+
 Was die Messung nicht trägt:
 
-- Sie lief auf Akku. Ob die GPU am Netzteil schneller ist, ist nicht gemessen; derselbe Befehl am Netzteil klärt es in fünf Minuten.
 - Sie zeigt nur das Hauptmenü. In der Runde im Headset dauerte die Strecke nach `xrEndFrame` 13,7 ms, in ruhigen Minuten kamen 72,0 Bilder/s an: Die Level liegen teils unter, teils über der Grenze.
 - „Belegt“ ist die Zeit vom Beginn bis zum Ende der Befehlspuffer des Spiels auf der GPU. Das Fenster des Spiels auf dem Mac steckt darin (es wird in jedem Bild mitgezeichnet), und das Zusammensetzen im Sender (0,4 bis 0,7 ms je Bild) verzögert sie. Wie viel beides ausmacht, trennt die Messung nicht.
 
@@ -289,15 +302,14 @@ Was die Messung nicht trägt:
 - **Abbrüche** folgen nicht aus der Last auf dem Mac. Auch bei voll belegter GPU nimmt der Sender jedes Bild in 1,6 ms ab und braucht 10 % eines Kerns. In der Runde lief der Strom vor jedem Abbruch mit 72 Bildern/s, und es fehlten die Pakete von der Quest. Es bleiben Funkstrecke und Client; der Ping-Mitschnitt der nächsten Runde über WLAN entscheidet.
 - **50 Bilder/s in der Minute nach einem Abbruch:** weiter offen. Ohne Brille lässt sich ein Abbruch nicht nachstellen.
 
-**Hebel für die GPU-Zeit**, keiner davon geprüft:
+**Hebel für die GPU-Zeit**, keiner davon geprüft (Netzteil und Energiemodus sind es nicht, siehe oben):
 
-- am Netzteil messen; der Energiemodus „Hohe Leistung“ ist eine Einstellung des Nutzers;
 - die Grafikeinstellungen des Spiels (welche Stufe eingestellt ist, ist nicht erhoben);
 - das Fenster des Spiels auf dem Mac (63 `Present` je Sekunde): was es kostet, ist nicht gemessen;
 - am Rand weniger Pixel zeichnen statt nur kodieren (Foveated Rendering): braucht Unterstützung im Spiel oder in der Laufzeit, die es heute nicht gibt;
 - weniger Pixel zeichnen und mit MetalFX hochrechnen: widerspricht Thomas' Vorgabe „nicht weniger Pixel“.
 
-Nach den Läufen geprüft: kein Spielprozess übrig, im Spielordner keine eingelegten Dateien, der Eintrag `ActiveRuntime` wieder entfernt. Nightforge lief weiter, sein Steam ebenfalls (es schrieb bis 22:31 Protokoll).
+Nach den Läufen beider Tage geprüft: kein Spielprozess übrig, im Spielordner keine eingelegten Dateien, der Eintrag `ActiveRuntime` wieder entfernt. Nightforge und sein Steam liefen weiter.
 
 ### OpenComposite für OpenVR-Spiele
 
@@ -464,7 +476,7 @@ Der Kodierer ist damit der größte Posten: Das fast stehende Bild braucht 12,5 
 
 - **Abbrüche über WLAN:** Ursache finden (Ping-Mitschnitt der nächsten Runde).
 - **Ruckler:** Die GPU ist die Grenze ([Messläufe ohne Brille](#messläufe-ohne-brille-am-712-die-gpu-ist-die-grenze)). GPU-Arbeit je Bild senken, ohne Pixel zu streichen, dann erneut messen. Der Strom bleibt nach einem Abbruch etwa eine Minute bei 50 Bildern/s; Grund offen.
-- **Messläufe ohne Brille** (`engine/vr/vr-load-rounds.sh`): am Netzteil wiederholen (der Lauf vom 7.12. lief auf Akku), dann in einem Level statt im Hauptmenü. Danach die Hebel für die GPU-Zeit einzeln messen, zuerst das Fenster des Spiels auf dem Mac und die Grafikeinstellungen.
+- **Messläufe ohne Brille** (`engine/vr/vr-load-rounds.sh`): in einem Level statt im Hauptmenü wiederholen (Akku und Netzteil geben dasselbe). Danach die Hebel für die GPU-Zeit einzeln messen, zuerst das Fenster des Spiels auf dem Mac und die Grafikeinstellungen.
 - **Im Headset prüfen:** ausdrückliches Urteil zur Bildschärfe; Neuausrichten mit beiden Sticks.
 - **Im Headset prüfen, neu:** `STREAMER_ARGS="--foveation light --encoder-input nv12"` (dann `alvr`), ob die Ränder sauber entzerrt sind und die Farben stimmen. `VR_SINGLE_PASS=1` entfällt: Der Schalter ändert an der Bildrate nichts.
 - Der Strom nennt keine Farbangaben (BT.709, Videobereich), mit BGRA wie mit NV12. So war es schon vorher; ob der Client dann richtig rät, zeigt der Vergleich in der Brille.
