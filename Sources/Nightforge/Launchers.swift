@@ -445,7 +445,7 @@ extension LibraryModel {
             // As after the first start: Steam opens its big window now, and works in the background.
             Task {
                 guard let wine = await Engine.installedWine() else { return }
-                try? await Engine.restartSteamInBackground(wine)
+                try? await Engine.restartSteamInBackground(wine, reason: "Steam is signed in, so it goes to the background")
             }
         case .battlenet:
             battleNet.link()

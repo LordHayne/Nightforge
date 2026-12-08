@@ -152,7 +152,7 @@ final class SteamStore: StoreProvider {
         if context.busy {
             restartWhenIdle = true
         } else {
-            try await Engine.restartSteamInBackground(wine)
+            try await Engine.restartSteamInBackground(wine, reason: "a download was requested")
         }
     }
 

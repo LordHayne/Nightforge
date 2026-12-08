@@ -14,6 +14,9 @@ struct EpicGame: Codable, Equatable {
     var logo: URL?
     /// Epic keeps its saves in the cloud.
     var cloudSaves = false
+    /// Epic's "CanRunOffline" for it (legendary lists it under customAttributes); nil when Epic doesn't say, and in a
+    /// library.json from before it was kept.
+    var canRunOffline: Bool?
     /// Add-ons (DLCs) the player owns for it that come as files – they download with the game.
     /// Missing in a library.json from before add-ons were kept.
     var dlcs: [EpicDLC]?
@@ -61,6 +64,7 @@ struct EpicLibrary: Codable, Equatable {
             game.hero = images["DieselGameBox"] ?? images["OfferImageWide"]
             game.logo = images["DieselGameBoxLogo"]
             game.cloudSaves = attribute("CloudSaveFolder") != nil
+            game.canRunOffline = attribute("CanRunOffline").map { $0.lowercased() == "true" }
             game.dlcs = (item["dlcs"] as? [[String: Any]] ?? []).compactMap { dlc in
                 guard let appName = dlc["app_name"] as? String, GameID.isPlain(appName),
                       let title = dlc["app_title"] as? String, !title.isEmpty else { return nil }
@@ -70,6 +74,16 @@ struct EpicLibrary: Codable, Equatable {
             }
             return game
         }
+    }
+
+    /// Whether an "online only" anti-cheat entry (the game's anti-cheat only runs against its servers) stops an Epic
+    /// game: when Epic itself says the game doesn't run offline, as Steam's rule does (`Library.markAntiCheat`).
+    /// `installed`: what legendary says of the installed game (nil: not installed), `listed`: Epic's attribute in
+    /// the library list. Nothing known: no block, as before.
+    static func onlineOnlyBlocks(installed: Bool?, listed: Bool?) -> Bool {
+        if let installed { return !installed }
+        if let listed { return !listed }
+        return false
     }
 
     /// A folder legendary may create under the games folder: one level, no way out of it.
@@ -326,7 +340,10 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
             game.install = .notInstalled
             game.downloadSize = known?.download
         }
-        if let block = antiCheat[entry.namespace], !block.onlineOnly { game.antiCheatBlock = block }
+        if let block = antiCheat[entry.namespace],
+           !block.onlineOnly || EpicLibrary.onlineOnlyBlocks(installed: install?.canRunOffline, listed: entry.canRunOffline) {
+            game.antiCheatBlock = block
+        }
         // On a drive that's unplugged: "Connect <drive> to Play" until it's back.
         if game.isInstalled, let drive = LibraryScanner.missingVolume(forLibrary: folder.path, in: Engine.bottle) {
             game.install = .notInstalled

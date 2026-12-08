@@ -378,6 +378,17 @@ class AntiCheatTests(unittest.TestCase):
             "epic.0ad0": {"name": "Wildgate", "antiCheatOnline": ["Easy Anti-Cheat"], "steam": "3504780"},
         })
 
+    def test_an_epic_game_that_only_exists_online_stays_a_full_block(self):
+        # Fortnite is "Supported" with Easy Anti-Cheat now: online-only for a game with an offline mode, but Fortnite has none.
+        blocks = build_profiles.epic_anticheat_blocks([
+            {"name": "Fortnite", "status": "Supported", "anticheats": ["Easy Anti-Cheat"], "storeIds": {"epic": {"namespace": "fn"}}},
+            {"name": "Back 4 Blood", "status": "Supported", "anticheats": ["Easy Anti-Cheat"], "storeIds": {"epic": {"namespace": "57df"}}},
+        ])
+        self.assertEqual(blocks, {
+            "epic.fn": {"name": "Fortnite", "antiCheat": ["Easy Anti-Cheat"]},
+            "epic.57df": {"name": "Back 4 Blood", "antiCheatOnline": ["Easy Anti-Cheat"]},
+        })
+
     def test_running_loses_online_play_through_a_linux_module_too(self):
         # "Running" under Proton with Easy Anti-Cheat or BattlEye means through their Linux module as
         # well; "Planned" doesn't run there yet.

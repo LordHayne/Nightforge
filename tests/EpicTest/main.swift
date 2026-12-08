@@ -64,10 +64,13 @@ struct EpicTest {
                                  {"type": "DieselGameBoxLogo", "url": "https://cdn1.epicgames.com/logo.png"},
                                  {"type": "Thumbnail", "url": "http://insecure.example/thumb.jpg"}],
                    "customAttributes": {"FolderName": {"type": "STRING", "value": "rocketleague"},
-                                        "CloudSaveFolder": {"type": "STRING", "value": "{AppData}/RL"}}},
+                                        "CloudSaveFolder": {"type": "STRING", "value": "{AppData}/RL"},
+                                        "CanRunOffline": {"type": "STRING", "value": "true"}}},
       "dlcs": [{"app_name": "SugarDLC", "app_title": "Season Pass", "metadata": {"categories": [{"path": "addons"}, {"path": "addons/durable"}]}},
                {"app_name": "SugarOST", "app_title": "Soundtrack", "metadata": {"categories": [{"path": "addons"}, {"path": "digitalextras"}]}},
                {"app_name": "../evil", "app_title": "Evil", "metadata": {}}]},
+     {"app_name": "Net", "app_title": "Online Only Game",
+      "metadata": {"customAttributes": {"CanRunOffline": {"type": "STRING", "value": "false"}}}},
      {"app_name": "Ubi", "app_title": "Far Cry", "metadata": {"customAttributes": {"ThirdPartyManagedApp": {"value": "Uplay"}}}},
      {"app_name": "discord", "app_title": "Discord", "metadata": {"categories": [{"path": "applications"}, {"path": "software"}]}},
      {"app_name": "dsc", "app_title": "Death Stranding Content",
@@ -80,13 +83,20 @@ struct EpicTest {
 
     static func libraryList() {
         let games = EpicLibrary.games(fromList: Data(list.utf8)) ?? []
-        check(games.map(\.appName) == ["Sugar", "Odd"],
+        check(games.map(\.appName) == ["Sugar", "Net", "Odd"],
               "games another launcher runs, programs, extras and odd entries are left out: \(games.map(\.appName))")
         let rl = games.first
         check(rl?.title == "Rocket League" && rl?.namespace == "9773aa1aa54f4f7b80e44bef04986cea", "title and namespace")
         check(rl?.cover?.absoluteString == "https://cdn1.epicgames.com/tall.jpg", "the portrait cover is the tall box art")
         check(rl?.hero?.absoluteString == "https://cdn1.epicgames.com/wide.jpg" && rl?.logo != nil, "hero and logo")
         check(rl?.folder == "rocketleague" && rl?.cloudSaves == true, "its folder and that Epic keeps its saves")
+        check(rl?.canRunOffline == true && games.first { $0.appName == "Net" }?.canRunOffline == false
+              && games.last?.canRunOffline == nil, "Epic's say on offline play is read, nil where it says nothing")
+        check(EpicLibrary.onlineOnlyBlocks(installed: nil, listed: false), "not installed, Epic says online only: the block holds")
+        check(!EpicLibrary.onlineOnlyBlocks(installed: nil, listed: true), "not installed, Epic says offline works: no block")
+        check(!EpicLibrary.onlineOnlyBlocks(installed: nil, listed: nil), "nothing known: no block, as before")
+        check(EpicLibrary.onlineOnlyBlocks(installed: false, listed: true), "installed: legendary's own answer decides")
+        check(!EpicLibrary.onlineOnlyBlocks(installed: true, listed: false), "installed and can run offline: no block")
         check(games.last?.folder == "Odd", "a folder name that would climb out falls back to the app name")
         check(EpicLibrary.games(fromList: Data("not json".utf8)) == nil, "no list, no games (the old ones stay)")
         check(rl?.dlcs == [EpicDLC(appName: "SugarDLC", title: "Season Pass")],
@@ -626,7 +636,7 @@ struct EpicTest {
         check(store.isConnected && store.isSignedIn && store.accountName == "Player", "connected and signed in, as Player")
 
         let games = await store.library()
-        check(games.count == 3, "the library from last time is there at once: \(games.map(\.name))")
+        check(games.count == 4, "the library from last time is there at once: \(games.map(\.name))")
         let rl = games.first { $0.gameID == .epic("Sugar") }
         check(rl?.install == .installed && rl?.installDir.path == installPath && rl?.sizeOnDisk == 1000, "Rocket League is installed")
         check(rl?.pendingUpdate != nil, "and Epic has a newer build of it")
@@ -655,7 +665,7 @@ struct EpicTest {
         await store.refresh()
         check(store.sync.failed, "Epic not reached")
         check(store.sync.lastSuccess.map { abs($0.timeIntervalSince(threeDaysAgo)) < 1 } == true, "the library is from three days ago")
-        check(await store.library().count == 3, "and nothing has gone from it")
+        check(await store.library().count == 4, "and nothing has gone from it")
 
         // Epic ended the sign-in (legendary drops it): the games stay, and signing in again is the way out.
         try? fm.removeItem(at: Legendary.configDir.appendingPathComponent("user.json"))
@@ -671,7 +681,7 @@ struct EpicTest {
               "out of reach: how old the games are, and that they still play: \(away ?? "-")")
         check(StoreSyncText.text(provider: .epic, sync: StoreSync(state: .failed("x")))
               == L10n.t("%@ – your %@ games show up as soon as it answers.", "x", "Epic Games"), "never loaded: they come when Epic answers")
-        check(await store.library().count == 3, "and the games are still there")
+        check(await store.library().count == 4, "and the games are still there")
 
         store.recordSession(rl!, minutes: 42, endedAt: threeDaysAgo)
         let played = await store.library().first { $0.gameID == .epic("Sugar") }

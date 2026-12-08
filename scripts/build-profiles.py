@@ -94,6 +94,10 @@ STEAM_IDS_BY_SLUG = {
 # Games whose maker lets the player switch the anti-cheat off for the single player: Rockstar's own
 # BattlEye option for GTA V's story. Only online play is lost, so it's no block. Nightforge passes no
 # such switch for them (no "-nobattleye" in a profile): the player sets it.
+# Epic games (by catalog namespace) that only exist online, so an "online only" anti-cheat entry is a full block for
+# them. Nightforge from 0.3.8 asks Epic's own "CanRunOffline" for this, older versions ignore online-only entries on
+# Epic altogether: the list keeps them from offering the download. Fortnite: AreWeAntiCheatYet has it as Supported.
+EPIC_ONLINE_ONLY_GAMES = {"fn"}
 PLAYER_SWITCHES_ANTICHEAT_OFF = {"271590"}  # Grand Theft Auto V Legacy
 
 # Highball's curated list (gethighball.com/data/games.json, CC0-1.0): the graphics layer people ran a
@@ -556,6 +560,8 @@ def epic_anticheat_blocks(games, titles=None):
         block = anticheat_block(game)
         if not (namespace.isalnum() and block):
             continue
+        if namespace in EPIC_ONLINE_ONLY_GAMES and "antiCheatOnline" in block:
+            block = {"name": block["name"], "antiCheat": block["antiCheatOnline"]}
         steam = steam_app_id(game, titles)
         if steam.isdigit():
             block["steam"] = steam

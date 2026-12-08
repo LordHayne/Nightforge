@@ -3116,7 +3116,7 @@ enum Engine {
         }
         if isSteamRunning {
             guard !current, !busy else { return }
-            try await restartSteamInBackground(wine)
+            try await restartSteamInBackground(wine, reason: "Steam's session settings changed")
         } else {
             if !busy {
                 applySessionSettings(wine)
@@ -3335,8 +3335,10 @@ enum Engine {
         }
     }
 
-    /// Quits Steam politely (so it saves its state) and starts it again hidden.
-    static func restartSteamInBackground(_ wine: URL) async throws {
+    /// Quits Steam politely (so it saves its state) and starts it again hidden. `reason`: a short English
+    /// phrase for the log line, so every restart says why it happened.
+    static func restartSteamInBackground(_ wine: URL, reason: String) async throws {
+        GameLog.note("Steam restarts in the background: \(reason)")
         try await stopSteam(wine)
         applySessionSettings(wine)
         await waitForSteamToEnd()

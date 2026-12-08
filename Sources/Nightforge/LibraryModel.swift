@@ -911,7 +911,7 @@ final class LibraryModel: ObservableObject {
                 }
                 if steam.restartWhenIdle && found.isEmpty && !gameUnderWay && move == nil {
                     steam.restartWhenIdle = false
-                    if let wine = await Engine.installedWine() { try? await Engine.restartSteamInBackground(wine) }
+                    if let wine = await Engine.installedWine() { try? await Engine.restartSteamInBackground(wine, reason: "a download requested while a game ran, now idle") }
                 }
                 // Every few seconds while it matters (Nightforge in front, a game running or starting),
                 // otherwise less often: nothing waits on it then, and the Mac stays quieter. A game
@@ -3113,7 +3113,7 @@ final class LibraryModel: ObservableObject {
         steamStartup = Task {
             await previous?.value
             guard let wine = await Engine.installedWine(), !macSteamBusy, !gameUnderWay, Engine.isSteamRunning else { return }
-            try? await Engine.restartSteamInBackground(wine)
+            try? await Engine.restartSteamInBackground(wine, reason: "frame log off again after a game test")
         }
     }
 
@@ -3337,7 +3337,7 @@ final class LibraryModel: ObservableObject {
             } else if let freshSession {
                 try? await DockHider.restartSteam(wine, reason: freshSession)
             } else {
-                try? await Engine.restartSteamInBackground(wine)
+                try? await Engine.restartSteamInBackground(wine, reason: "Steam did not come up")
             }
         }
         steamStartup = restart
@@ -3774,7 +3774,7 @@ final class LibraryModel: ObservableObject {
                 MacSteam.start()
             } else if let wine = await Engine.installedWine() {
                 if !gameUnderWay {
-                    try? await Engine.restartSteamInBackground(wine)
+                    try? await Engine.restartSteamInBackground(wine, reason: "a download resumed after room was made")
                 } else {
                     steam.restartWhenIdle = true
                 }
@@ -6851,7 +6851,7 @@ final class LibraryModel: ObservableObject {
                 let wasRunning = Engine.isSteamRunning
                 try await Engine.stopSteam(wine, endWait: Engine.filesEndWait, leftovers: true)
                 if let still = await Engine.steamStillThere() { throw still }
-                defer { if wasRunning { Task { try? await Engine.restartSteamInBackground(wine) } } }
+                defer { if wasRunning { Task { try? await Engine.restartSteamInBackground(wine, reason: "a game was taken off a drive") } } }
                 try await Engine.offMain { _ = try SteamLibraries.forget(drive: name, appID: appID, steamRoot: steamRoot, bottle: bottle) }
             }
             if wantsMac {

@@ -247,7 +247,7 @@ final class MacSteamPrep: ObservableObject {
     /// Its sign-in signed the Windows Steam out (one session per account on one Mac).
     private func restartWindowsIfSignedOut() async {
         guard Engine.isSteamRunning, Engine.sessionReplaced(), let wine = await Engine.installedWine() else { return }
-        try? await Engine.restartSteamInBackground(wine)
+        try? await Engine.restartSteamInBackground(wine, reason: "Steam for Mac's sign-in replaced the Windows Steam's session")
     }
 
     private static func accountsWritten(since date: Date) -> Bool {

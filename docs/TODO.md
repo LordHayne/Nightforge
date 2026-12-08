@@ -38,6 +38,14 @@ Jeder Punkt nennt, wo man anfängt.
   anderen). Codes ohne Treffer (`wow_classic_era`, `osi`, `anbs`, `gryphon`, `w1r`, `w2r`) bräuchten ihre GamesDB-ID, vor dem Eintragen mit einem Abruf prüfen.
   Die Hearthstone-Karte nennt im Client `hsb`, GamesDB `hs_beta`.
 
+## Spielprofile, PR #40 (8.12.)
+
+- mains `profiles/agw.json` (erzeugt 2.11.) hat weder `directX` noch `runtimes`; die App liest beide daraus (`MacSources.swift`). Die Funktionen vom 9.11. (DirectX-12-Liste, Runtimes vor dem ersten Start) laufen bei den Spielern ohne Daten, bis ein signierter Vorschlag auf main kommt.
+- Die 52.000 Zeilen weniger in `pcgw.json` sind gewollt: das Skript nimmt seit d8af4063 nur das DRM der Steam-Fassung. Die App liest die Datei nie.
+- Fortnite (`epic.fn`) wechselt im Vorschlag von `antiCheat` auf `antiCheatOnline` (AreWeAntiCheatYet: Supported/Running). Die App ließ eine Nur-online-Sperre bei Epic bisher gar nicht gelten (auch 35 andere Epic-Spiele). Zweig `claude/kleinteile-038`: die App wendet sie bei Epic an, wenn Epic selbst „CanRunOffline“ verneint (installiert: legendarys `can_run_offline`, sonst `customAttributes.CanRunOffline` der Bibliotheksliste; nichts bekannt: keine Sperre), und `build-profiles.py` hält Fortnite über `EPIC_ONLINE_ONLY_GAMES` bei einer vollen Sperre, das schützt ältere Apps. **PR #40 erst nach diesem Zweig mergen.** Live offen: ob legendarys Liste `CanRunOffline` für nicht installierte Spiele wirklich liefert (Seite eines Epic-Spiels, das nur online läuft).
+- „Update components“ war am 8.12. einmal rot (eine Quelle nicht erreichbar), davor grün.
+- Jeder Steam-Neustart nennt seinen Grund: `Engine.restartSteamInBackground(_:reason:)` schreibt „Steam restarts in the background: <Grund>“ ins Protokoll (wine.log). Die zwei Neustarts der Live-Runde vom 8.12. sind beim nächsten Mal damit zu erklären.
+
 ## Live-Runde 8.12. (0.3.7, Kandidat 40d9b46b)
 
 Die Pflichtpunkte aus [LIVETEST-0.3.7.md](LIVETEST-0.3.7.md) sind bestanden. Offen blieb:
