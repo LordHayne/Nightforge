@@ -659,7 +659,7 @@ final class SetupModel: ObservableObject {
         // Steam opens its big main window after sign-in; from now on it only works in the background.
         Task {
             guard let wine = await Engine.installedWine() else { return }
-            try? await Engine.restartSteamInBackground(wine)
+            try? await Engine.restartSteamInBackground(wine, reason: "setup finished, Steam goes to the background")
         }
     }
 

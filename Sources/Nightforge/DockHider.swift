@@ -158,6 +158,6 @@ enum DockHider {
     static func restartSteam(_ wine: URL, reason: String) async throws {
         try await Engine.stopSteam(wine)
         Engine.stopAll(wine, reason: reason)
-        try await Engine.restartSteamInBackground(wine)
+        try await Engine.restartSteamInBackground(wine, reason: "fresh Wine session: \(reason)")
     }
 }

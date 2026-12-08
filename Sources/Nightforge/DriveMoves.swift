@@ -250,10 +250,10 @@ extension LibraryModel {
                                                              from: game.installDir.deletingLastPathComponent().deletingLastPathComponent(),
                                                              to: destination, steamRoot: Engine.steamRoot, bottle: Engine.bottle,
                                                              progress: progress) { Engine.steamMayBeRunning }
-                if wasRunning { try? await Engine.restartSteamInBackground(wine) }
+                if wasRunning { try? await Engine.restartSteamInBackground(wine, reason: "a game move to another drive ended") }
                 return left
             } catch {
-                if wasRunning { try? await Engine.restartSteamInBackground(wine) }
+                if wasRunning { try? await Engine.restartSteamInBackground(wine, reason: "a game move to another drive failed") }
                 throw error
             }
         }
@@ -343,7 +343,7 @@ extension SteamStore {
         if context.busy {
             restartWhenIdle = true
         } else {
-            try await Engine.restartSteamInBackground(wine)
+            try await Engine.restartSteamInBackground(wine, reason: "a download was requested for a game on a drive")
         }
     }
 }

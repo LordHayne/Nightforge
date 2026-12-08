@@ -427,10 +427,10 @@ extension LibraryModel {
                                           rootPath: Engine.windowsPath(of: Engine.steamRoot), bottle: Engine.bottle)
             }
         } catch {
-            if wasRunning { try? await Engine.restartSteamInBackground(wine) }
+            if wasRunning { try? await Engine.restartSteamInBackground(wine, reason: "taking a drive over failed") }
             throw error
         }
-        if wasRunning { try? await Engine.restartSteamInBackground(wine) }
+        if wasRunning { try? await Engine.restartSteamInBackground(wine, reason: "a drive was taken over") }
     }
 
     /// The same for Steam for Mac. One Nightforge started comes back hidden as it was; one the player
