@@ -72,6 +72,10 @@ struct EpicTest {
      {"app_name": "Net", "app_title": "Online Only Game",
       "metadata": {"customAttributes": {"CanRunOffline": {"type": "STRING", "value": "false"}}}},
      {"app_name": "Ubi", "app_title": "Far Cry", "metadata": {"customAttributes": {"ThirdPartyManagedApp": {"value": "Uplay"}}}},
+     {"app_name": "Wolf", "app_title": "Ship Game", "metadata": {"namespace": "ns-wolf", "categories": [{"path": "games"}],
+                   "customAttributes": {"ThirdPartyManagedProvider": {"value": "UbisoftConnect"}}}},
+     {"app_name": "Ea1", "app_title": "Racer", "metadata": {"customAttributes": {"ThirdPartyManagedApp": {"value": "Origin"}}}},
+     {"app_name": "Odd1", "app_title": "Strange", "metadata": {"customAttributes": {"ThirdPartyManagedProvider": {"value": "SomeLauncher"}}}},
      {"app_name": "discord", "app_title": "Discord", "metadata": {"categories": [{"path": "applications"}, {"path": "software"}]}},
      {"app_name": "dsc", "app_title": "Death Stranding Content",
       "metadata": {"categories": [{"path": "applications"}, {"path": "digitalextras"}, {"path": "games"}]}},
@@ -83,8 +87,16 @@ struct EpicTest {
 
     static func libraryList() {
         let games = EpicLibrary.games(fromList: Data(list.utf8)) ?? []
-        check(games.map(\.appName) == ["Sugar", "Net", "Odd"],
-              "games another launcher runs, programs, extras and odd entries are left out: \(games.map(\.appName))")
+        check(games.map(\.appName) == ["Sugar", "Net", "Ubi", "Wolf", "Ea1", "Odd1", "Odd"],
+              "programs, extras and odd entries are left out, games another launcher runs stay: \(games.map(\.appName))")
+        let managed = Dictionary(uniqueKeysWithValues: games.map { ($0.appName, $0.managedBy) })
+        check(managed["Ubi"] == .ubisoftConnect && managed["Wolf"] == .ubisoftConnect && managed["Ea1"] == .eaApp
+              && managed["Odd1"] == .other && managed["Sugar"] == .some(nil), "which launcher runs them: \(managed)")
+        check(OtherLauncher.from(app: nil, provider: nil) == nil && OtherLauncher.from(app: "EADesktop", provider: nil) == .eaApp
+              && OtherLauncher.from(app: "Uplay", provider: "UbisoftConnect") == .ubisoftConnect, "the launcher from either attribute")
+        check(OtherLauncher.ubisoftConnect.name == "Ubisoft Connect" && OtherLauncher.eaApp.name == "EA app" && OtherLauncher.other.name == nil
+              && OtherLauncher.ubisoftConnect.runsLine == L10n.t("Runs through %@", "Ubisoft Connect")
+              && OtherLauncher.other.runsLine == L10n.t("Runs through another launcher"), "the names and the card's line")
         let rl = games.first
         check(rl?.title == "Rocket League" && rl?.namespace == "9773aa1aa54f4f7b80e44bef04986cea", "title and namespace")
         check(rl?.cover?.absoluteString == "https://cdn1.epicgames.com/tall.jpg", "the portrait cover is the tall box art")
@@ -97,13 +109,14 @@ struct EpicTest {
         check(!EpicLibrary.onlineOnlyBlocks(installed: nil, listed: nil), "nothing known: no block, as before")
         check(EpicLibrary.onlineOnlyBlocks(installed: false, listed: true), "installed: legendary's own answer decides")
         check(!EpicLibrary.onlineOnlyBlocks(installed: true, listed: false), "installed and can run offline: no block")
-        check(games.last?.folder == "Odd", "a folder name that would climb out falls back to the app name")
+        check(games.last?.folder == "Odd" && games.last?.managedBy == nil, "a folder name that would climb out falls back to the app name")
         check(EpicLibrary.games(fromList: Data("not json".utf8)) == nil, "no list, no games (the old ones stay)")
         check(rl?.dlcs == [EpicDLC(appName: "SugarDLC", title: "Season Pass")],
               "its add-ons, without soundtracks and odd names: \(String(describing: rl?.dlcs))")
         let older = #"{"games": [{"appName": "X", "title": "Old", "namespace": "", "folder": "X", "cloudSaves": false}]}"#
         let decoded = try? JSONDecoder().decode(EpicLibrary.self, from: Data(older.utf8))
-        check(decoded?.games.first?.title == "Old" && decoded?.games.first?.dlcs == nil, "a library.json from before add-ons still loads")
+        check(decoded?.games.first?.title == "Old" && decoded?.games.first?.dlcs == nil
+              && decoded?.games.first?.managedBy == nil, "a library.json from before add-ons and launchers still loads")
     }
 
     static func installs() {
@@ -636,7 +649,7 @@ struct EpicTest {
         check(store.isConnected && store.isSignedIn && store.accountName == "Player", "connected and signed in, as Player")
 
         let games = await store.library()
-        check(games.count == 4, "the library from last time is there at once: \(games.map(\.name))")
+        check(games.count == 8, "the library from last time is there at once: \(games.map(\.name))")
         let rl = games.first { $0.gameID == .epic("Sugar") }
         check(rl?.install == .installed && rl?.installDir.path == installPath && rl?.sizeOnDisk == 1000, "Rocket League is installed")
         check(rl?.pendingUpdate != nil, "and Epic has a newer build of it")
@@ -661,11 +674,28 @@ struct EpicTest {
         check(games.first { $0.gameID == .epic("fn") }?.antiCheatBlock?.antiCheat == ["Easy Anti-Cheat"],
               "anti-cheat games are marked like Steam's")
 
+        // A game another launcher runs: a card with the launcher's name, nothing to download or start.
+        let wolf = games.first { $0.gameID == .epic("Wolf") }
+        check(wolf?.install == .notInstalled && wolf?.antiCheatBlock?.otherLauncher == .ubisoftConnect
+              && wolf?.antiCheatBlock?.antiCheat.isEmpty == true && wolf?.antiCheatBlock?.geforceNow == nil && wolf?.playsInCloud == false,
+              "Ubisoft's game shows as a card that says so, with no cloud button where no profile has one")
+        check(PrimaryHint.word(for: wolf!, running: false) == nil, "and no Download")
+        check(Compatibility.rate(.init(antiCheatBlock: wolf?.antiCheatBlock)).level.stopsGame, "it doesn't count as playable")
+        var wolfInstall = false
+        do { try await store.install(wolf!, context: StoreContext()); wolfInstall = true } catch {}
+        var wolfLaunch = false
+        do { _ = try await store.launchCommand(for: wolf!); wolfLaunch = true } catch {}
+        check(!wolfInstall && !wolfLaunch, "legendary is never asked to install or start it")
+        var onMac = LibraryFilters(); onMac.on = [.onMac]
+        var wolfHere = wolf!; wolfHere.install = .installed
+        check(!onMac.admits(wolfHere, level: { _ in .great }) && onMac.admits(rl!, level: { _ in .great }),
+              "installed some other way, it still isn't one to play")
+
         // Epic can't be reached: the games stay, and the store says since when they are.
         await store.refresh()
         check(store.sync.failed, "Epic not reached")
         check(store.sync.lastSuccess.map { abs($0.timeIntervalSince(threeDaysAgo)) < 1 } == true, "the library is from three days ago")
-        check(await store.library().count == 4, "and nothing has gone from it")
+        check(await store.library().count == 8, "and nothing has gone from it")
 
         // Epic ended the sign-in (legendary drops it): the games stay, and signing in again is the way out.
         try? fm.removeItem(at: Legendary.configDir.appendingPathComponent("user.json"))
@@ -681,7 +711,7 @@ struct EpicTest {
               "out of reach: how old the games are, and that they still play: \(away ?? "-")")
         check(StoreSyncText.text(provider: .epic, sync: StoreSync(state: .failed("x")))
               == L10n.t("%@ – your %@ games show up as soon as it answers.", "x", "Epic Games"), "never loaded: they come when Epic answers")
-        check(await store.library().count == 4, "and the games are still there")
+        check(await store.library().count == 8, "and the games are still there")
 
         store.recordSession(rl!, minutes: 42, endedAt: threeDaysAgo)
         let played = await store.library().first { $0.gameID == .epic("Sugar") }

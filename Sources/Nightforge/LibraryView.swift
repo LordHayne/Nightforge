@@ -208,7 +208,9 @@ struct LibraryView: View {
         }
         .sheet(item: $model.pendingCloudGame) { game in
             GlassQuestion(L10n.t("Play %@ on GeForce Now?", game.name),
-                          message: (game.antiCheatBlock?.notYet != nil
+                          message: (game.antiCheatBlock?.otherLauncher != nil
+                                    ? L10n.t("Nightforge can't start it from its launcher, so it runs on NVIDIA's servers and streams to your Mac – with the copy you own.")
+                                    : game.antiCheatBlock?.notYet != nil
                                     ? L10n.t("It doesn't start on a Mac yet, so it runs on NVIDIA's servers and streams to your Mac – with the copy you own on Steam.")
                                     : L10n.t("Its anti-cheat doesn't run on a Mac, so it runs on NVIDIA's servers and streams to your Mac – with the copy you own on Steam."))
                               + " " + L10n.t("The first time, sign in to GeForce Now with an NVIDIA account and link Steam there. Free play lasts an hour at a time, with ads and a queue; GeForce Now's paid plans lift that. GeForce Now forgets the game while you sign in: afterwards, press Play on GeForce Now here once more."),
@@ -1431,7 +1433,7 @@ private struct GameDetail: View {
 
             if !compact {
                 CompatibilityNote(compatibility: model.compatibility(of: game),
-                                  reasonShownBelow: game.antiCheatBlock?.notYet != nil || game.isVROnly)
+                                  reasonShownBelow: game.antiCheatBlock?.notYet != nil || game.antiCheatBlock?.otherLauncher != nil || game.isVROnly)
             }
             if !compact, !game.addOns.isEmpty {
                 Label(AddOns.line(game.addOns), systemImage: "puzzlepiece.extension")
@@ -1661,6 +1663,7 @@ extension PlayButton {
             return .init(title: L10n.t("Connect %@ to Play", drive), symbol: "externaldrive.badge.xmark")
         }
         if let block = game.antiCheatBlock, !game.playsInCloud {
+            if let launcher = block.otherLauncher { return .init(title: launcher.runsLine, symbol: "arrow.up.forward.app") }
             return block.notYet != nil ? .init(title: L10n.t("Doesn't start on a Mac yet"), symbol: "hourglass")
                 : .init(title: L10n.t("Doesn't run on a Mac"), symbol: "shield.slash")
         }
@@ -1815,7 +1818,9 @@ private struct AntiCheatNote: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if let reason = block.notYet {
+            if let launcher = block.otherLauncher {
+                Label(launcher.pageNote, systemImage: "arrow.up.forward.app")
+            } else if let reason = block.notYet {
                 Label(L10n.t("Doesn't start on a Mac yet: %@", L10n.t(reason)), systemImage: "hourglass")
             } else {
                 Label(L10n.t("This game's anti-cheat (%@) stops it on a Mac: it needs Windows itself, and getting around it would get your account banned.",
@@ -1823,7 +1828,9 @@ private struct AntiCheatNote: View {
                       systemImage: "shield.slash")
             }
             if block.geforceNow != nil {
-                Label(L10n.t("Nightforge plays it on GeForce Now, NVIDIA's cloud gaming, with your Steam copy (own NVIDIA account; free sessions last an hour)."),
+                Label(block.otherLauncher != nil
+                      ? L10n.t("Nightforge plays it on GeForce Now, NVIDIA's cloud gaming (own NVIDIA account; free sessions last an hour).")
+                      : L10n.t("Nightforge plays it on GeForce Now, NVIDIA's cloud gaming, with your Steam copy (own NVIDIA account; free sessions last an hour)."),
                       systemImage: "cloud")
             }
             // Not the big button, which is the cloud's or says why not: this one is for the curious.
@@ -2146,6 +2153,7 @@ struct CoverCard: View {
 
     /// What the badge of a cover held back by anti-cheat, or "not yet", says.
     private static func blockHelp(_ block: AntiCheatBlock) -> String {
+        if let launcher = block.otherLauncher { return launcher.runsLine }
         switch (block.notYet != nil, block.geforceNow != nil) {
         case (true, true): return L10n.t("Plays on GeForce Now – it doesn't start on a Mac yet")
         case (true, false): return L10n.t("Doesn't start on a Mac yet")
@@ -2188,7 +2196,8 @@ struct CoverCard: View {
                 Spacer()
                 if let block = game.antiCheatBlock {
                     // Instead of the download sign: this one won't run here, or only in the cloud.
-                    Image(systemName: block.geforceNow != nil ? "cloud" : block.notYet != nil ? "hourglass" : "shield.slash")
+                    Image(systemName: block.geforceNow != nil ? "cloud" : block.otherLauncher != nil ? "arrow.up.forward.app"
+                          : block.notYet != nil ? "hourglass" : "shield.slash")
                         .font(size: 14, weight: .bold, scales: false)
                         .foregroundStyle(Theme.ink)
                         .padding(.horizontal, 7)

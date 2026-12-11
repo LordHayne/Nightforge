@@ -86,3 +86,10 @@ Danach zurücksetzen:
 - Sehen: Vorhang bleibt, Zeile „Battle.net wartet auf dich“, Rahmen um Blizzards Fenster, Zeiger des Pads im Fenster; ohne Fenster nach 8 s geht der Vorhang wie bisher weg.
 - Protokoll: `Curtain stays for <Spiel>: Steam asks something, on the curtain` (der Text sagt Steam, gemeint ist hier Battle.net).
 - Klären: Gehört das Fenster einem Prozess in `Battle.net.app`? Wenn nicht, bleibt der Rahmen aus und der Vorhang geht nach 8 s weg.
+
+### 10. Epic-Spiel eines anderen Launchers (`OtherLauncher`)
+
+- Tun: Epic verbunden, Skull and Bones in der Epic-Bibliothek; Nightforge öffnen, Bibliothek ansehen, Karte öffnen. Dann Schnellmenü (Rechtsklick) und die Pad-Taste für das Spiel.
+- Sehen: Skull and Bones steht mit Cover als Karte, Abzeichen statt Download-Zeichen mit „Läuft über Ubisoft Connect“; auf der Seite derselbe Satz als große Zeile und „Nightforge kann Spiele aus Ubisoft Connect noch nicht starten.“; kein Laden-, kein Spielen-Knopf, im Schnellmenü weder Laden noch Spielen. Filter „Nur auf diesem Mac“ zeigt es nicht, auch wenn Dateien da sind.
+- Protokoll: keine Zeile von `legendary install` oder `legendary launch` für das Spiel.
+- Klären: Stehen `ThirdPartyManagedProvider` und `ThirdPartyManagedApp` bei anderen Spielen (EA) mit denselben Werten wie angenommen (`UbisoftConnect`, `Uplay`, `Origin`, `EA`)? Ein anderer Wert zeigt „Läuft über einen anderen Launcher“.

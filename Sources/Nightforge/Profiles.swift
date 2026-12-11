@@ -291,6 +291,9 @@ struct AntiCheatBlock: Hashable {
     /// Not for good: why it doesn't start on a Mac yet (`GameProfile.notYet`; `antiCheat` is empty then).
     /// Downloading and starting stay possible, GeForce Now is what the big button offers.
     var notYet: String?
+    /// Epic sells the game but another launcher (Ubisoft Connect, EA app) runs it: Nightforge can't start that
+    /// (`OtherLauncher`; `antiCheat` is empty then).
+    var otherLauncher: OtherLauncher?
 
     /// GeForce Now's deep link to the game's page, where it can be played
     /// (NVIDIA GeForce NOW SDK, doc/GfnSdk-Deep-Linking.md).

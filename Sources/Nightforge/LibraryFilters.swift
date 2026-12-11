@@ -94,6 +94,8 @@ struct LibraryFilters: Equatable {
             case .mac where game.platform != .mac: return false
             case .onMac:
                 switch game.shown.shelfState {
+                // Files on the Mac, but Nightforge can't start it: not a game that's here to play.
+                case .installed where game.shown.antiCheatBlock?.otherLauncher != nil: return false
                 case .installed, .downloading: break
                 case .notInstalled, .inStore: return false
                 }

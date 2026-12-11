@@ -46,6 +46,12 @@ Jeder Punkt nennt, wo man anfängt.
 - „Update components“ war am 8.12. einmal rot (eine Quelle nicht erreichbar), davor grün.
 - Jeder Steam-Neustart nennt seinen Grund: `Engine.restartSteamInBackground(_:reason:)` schreibt „Steam restarts in the background: <Grund>“ ins Protokoll (wine.log). Die zwei Neustarts der Live-Runde vom 8.12. sind beim nächsten Mal damit zu erklären.
 
+## Epic-Spiele anderer Launcher (11.12., 0.3.8)
+
+- Gebaut auf `claude/epic-fremdlauncher-038`: Spiele mit `ThirdPartyManagedApp`/`ThirdPartyManagedProvider` bleiben in Epics Liste (`EpicGame.managedBy`, `OtherLauncher.swift`), als Karte „Läuft über Ubisoft Connect“ / „… EA app“ / „… einen anderen Launcher“. Sie tragen einen `AntiCheatBlock` ohne Anti-Cheat (`otherLauncher`), darum greifen die Sperren von Karte, Schnellmenü, Pad und Warteschlange; `EpicStore.install` und `launchCommand` lehnen sie zusätzlich ab, `startNext` überspringt sie.
+- [ ] Skull and Bones bekommt keinen GeForce-NOW-Knopf: die Profile kennen es nur unter der Steam-ID 2853730, nicht unter einem Epic-Namespace (`epic.<namespace>`). Der Knopf kommt, sobald ein solcher Eintrag mit `geforceNow` existiert; eine Zuordnung über den Titel gibt es bewusst nicht.
+- [ ] Offen für später: Ubisoft Connect und EA app selbst starten (Stufe wie Battle.net); dann fällt die Sperre je Launcher.
+
 ## Live-Runde 8.12. (0.3.7, Kandidat 40d9b46b)
 
 Die Pflichtpunkte aus [LIVETEST-0.3.7.md](LIVETEST-0.3.7.md) sind bestanden. Offen blieb:

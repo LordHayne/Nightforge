@@ -20,6 +20,9 @@ struct EpicGame: Codable, Equatable {
     /// Add-ons (DLCs) the player owns for it that come as files – they download with the game.
     /// Missing in a library.json from before add-ons were kept.
     var dlcs: [EpicDLC]?
+    /// The launcher that runs it when Epic only sells it (Ubisoft Connect, EA app); nil for a game Epic runs, and in a
+    /// library.json from before it was kept. Such a game is shown, never downloaded or started.
+    var managedBy: OtherLauncher?
 }
 
 /// An add-on the player owns for a game; legendary installs it into the game's folder.
@@ -36,7 +39,8 @@ struct EpicLibrary: Codable, Equatable {
 
     /// `legendary list --json`: one object per game with its catalog data under "metadata". Games
     /// another launcher runs (EA app, Ubisoft Connect), programs (Discord: "software", no "games")
-    /// and extras that aren't a game of their own ("digitalextras") are left out. Each game's "dlcs"
+    /// and extras that aren't a game of their own ("digitalextras") are left out. Games another launcher runs (EA app,
+    /// Ubisoft Connect) stay, with `managedBy`. Each game's "dlcs"
     /// are the add-ons the player owns that have files (legendary lists only those); extras like
     /// soundtracks and art books aren't part of the game and stay out there too.
     static func games(fromList json: Data) -> [EpicGame]? {
@@ -48,7 +52,6 @@ struct EpicLibrary: Codable, Equatable {
             let metadata = item["metadata"] as? [String: Any] ?? [:]
             let attributes = metadata["customAttributes"] as? [String: Any] ?? [:]
             func attribute(_ name: String) -> String? { (attributes[name] as? [String: Any])?["value"] as? String }
-            if attribute("ThirdPartyManagedApp") != nil || attribute("ThirdPartyManagedProvider") != nil { return nil }
             let categories = Set((metadata["categories"] as? [[String: Any]] ?? []).compactMap { $0["path"] as? String })
             if !categories.isEmpty && (!categories.contains("games") || categories.contains("digitalextras")) { return nil }
             let images = (metadata["keyImages"] as? [[String: Any]] ?? []).reduce(into: [String: URL]()) { found, image in
@@ -58,6 +61,7 @@ struct EpicLibrary: Codable, Equatable {
             }
             var game = EpicGame(appName: appName, title: title)
             game.namespace = metadata["namespace"] as? String ?? ""
+            game.managedBy = OtherLauncher.from(app: attribute("ThirdPartyManagedApp"), provider: attribute("ThirdPartyManagedProvider"))
             let folder = attribute("FolderName") ?? appName
             game.folder = Self.isFolderName(folder) ? folder : appName
             game.cover = images["DieselGameBoxTall"] ?? images["OfferImageTall"]
@@ -308,7 +312,8 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
         let folder = install?.path ?? base(for: entry.appName).appendingPathComponent(entry.folder, isDirectory: true)
         let addOns = entry.dlcs ?? []
         // The game and its add-ons download as one, one part after the other.
-        let names = ([entry.appName] + addOns.map(\.appName)).filter(wanted.contains)
+        // (A game another launcher runs never downloads here, whatever an old downloads.json says.)
+        let names = entry.managedBy != nil ? [] : ([entry.appName] + addOns.map(\.appName)).filter(wanted.contains)
         let parts = names.map { part in
             JobPart(done: versions[part] != nil || progress[part]?.finished == true || isEmptyAddOn(part),
                     progress: progress[part], size: knownSize(part)?.download)
@@ -340,7 +345,9 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
             game.install = .notInstalled
             game.downloadSize = known?.download
         }
-        if let block = antiCheat[entry.namespace],
+        if let launcher = entry.managedBy {
+            game.antiCheatBlock = .other(launcher, geforceNow: antiCheat[entry.namespace]?.geforceNow)
+        } else if let block = antiCheat[entry.namespace],
            !block.onlineOnly || EpicLibrary.onlineOnlyBlocks(installed: install?.canRunOffline, listed: entry.canRunOffline) {
             game.antiCheatBlock = block
         }
@@ -382,6 +389,17 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
         }
         guard total > 0 else { return (parts.first { !$0.done }?.progress?.fraction, 0) }
         return (started ? min(done / Double(total), 1) : nil, total)
+    }
+
+    /// Another launcher runs this game (or the game this add-on belongs to): legendary never installs or starts it.
+    private func managedElsewhere(_ appName: String) -> Bool {
+        let owner = game(ofAddOn: appName) ?? appName
+        return catalog.games.first { $0.appName == owner }?.managedBy != nil
+    }
+
+    private func refuseOtherLauncher(_ appName: String) throws {
+        guard managedElsewhere(appName) else { return }
+        throw EpicError.failed(L10n.t("Nightforge can't start games from another launcher yet."))
     }
 
     /// An add-on's game, when it is one.
@@ -526,6 +544,7 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
     func install(_ game: Game, context: StoreContext) async throws {
         loadFromDisk()
         let appName = game.gameID.id
+        try refuseOtherLauncher(appName)
         guard !wanted.contains(appName) else { return }
         destinations[appName] = context.drive.map { DriveLibrary.epic(on: $0).path }
         save(destinations, to: Self.destinationsFile)
@@ -577,7 +596,7 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
         }
         guard isFree(running: running),
               let next = wanted.first(where: { part in
-                  versions[part] == nil && !isEmptyAddOn(part) && game(ofAddOn: part).map { versions[$0] != nil } ?? true
+                  versions[part] == nil && !isEmptyAddOn(part) && !managedElsewhere(part) && game(ofAddOn: part).map { versions[$0] != nil } ?? true
               })
         else { return }
         try? await startDownload(next)
@@ -825,6 +844,7 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
     /// Epic can't be reached – without one, as Epic's launcher does offline.
     func launchCommand(for game: Game) async throws -> Legendary.LaunchCommand {
         let appName = game.gameID.id
+        try refuseOtherLauncher(appName)
         let program = try await Legendary.program()
         let language = ["--language", Self.gameLanguage()]
         let online = try await Legendary.run(["launch", appName, "--json", "--no-wine", "--skip-version-check"] + language,

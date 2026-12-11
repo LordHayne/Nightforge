@@ -452,6 +452,15 @@ enum L10n {
         "No VR yet": "VR noch nicht",
         "VR controllers": "VR-Controller",
         "Doesn't run on a Mac": "Läuft nicht auf dem Mac",
+        "Runs through %@": "Läuft über %@",
+        "Runs through another launcher": "Läuft über einen anderen Launcher",
+        "Nightforge can't start games from %@ yet.": "Nightforge kann Spiele aus %@ noch nicht starten.",
+        "Nightforge can't start games from this launcher yet.": "Nightforge kann Spiele aus diesem Launcher noch nicht starten.",
+        "Nightforge can't start games from another launcher yet.": "Nightforge kann Spiele aus einem anderen Launcher noch nicht starten.",
+        "Nightforge plays it on GeForce Now, NVIDIA's cloud gaming (own NVIDIA account; free sessions last an hour).":
+            "Nightforge spielt es auf GeForce Now, NVIDIAs Cloud-Gaming (eigener NVIDIA-Account; kostenlose Sitzungen dauern eine Stunde).",
+        "Nightforge can't start it from its launcher, so it runs on NVIDIA's servers and streams to your Mac – with the copy you own.":
+            "Nightforge kann es nicht über seinen Launcher starten, darum läuft es auf NVIDIAs Servern und wird auf deinen Mac gestreamt – mit der Kopie, die dir gehört.",
         "This game's anti-cheat (%@) stops it on a Mac: it needs Windows itself, and getting around it would get your account banned.":
             "Der Anti-Cheat dieses Spiels (%@) verhindert es auf dem Mac: Er braucht Windows selbst, und ihn zu umgehen würde deinen Account sperren lassen.",
         "Nightforge plays it on GeForce Now, NVIDIA's cloud gaming, with your Steam copy (own NVIDIA account; free sessions last an hour).":

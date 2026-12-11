@@ -74,6 +74,10 @@ struct Compatibility: Equatable {
         if facts.vrOnly && !blockedForGood {
             return .init(level: .notYet, note: L10n.t("VR game. Nightforge can't use a headset yet."))
         }
+        // Another launcher runs it (Epic only sells it): Nightforge can't start that yet.
+        if let launcher = facts.antiCheatBlock?.otherLauncher {
+            return .init(level: .notYet, note: launcher.runsLine)
+        }
         // Not yet: the profile says so, tested on a Mac – with the block at hand or from the profile alone.
         if facts.platform == .windows, let reason = facts.antiCheatBlock?.notYet ?? profile?.notYet {
             let cloud = (facts.antiCheatBlock?.geforceNow ?? profile?.geforceNow) != nil
