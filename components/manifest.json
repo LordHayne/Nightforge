@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generated": "2026-12-05T21:43:57Z",
+  "generated": "2026-12-11T20:47:51Z",
   "components": [
     {
       "id": "wine",
@@ -35,10 +35,10 @@
     {
       "id": "gamepad",
       "kind": "graphics",
-      "version": "4.7.3-15",
-      "url": "https://github.com/LordHayne/Nightforge/releases/download/gamepad-winecx4.7.3-15/nightforge-gamepad-winecx-4.7.3-15.tar.gz",
-      "sha256": "621b6a66219cf22dbbe2ccbeb8ad33c9a68e03f9c3a45cd2a7b2cc8274f98660",
-      "size": 632469,
+      "version": "4.7.3-33",
+      "url": "https://github.com/LordHayne/Nightforge/releases/download/gamepad-winecx4.7.3-33/nightforge-gamepad-winecx-4.7.3-33.tar.gz",
+      "sha256": "f471283c3164a4e80b66e2bf9e146e43c2c686648877130a9c2ff75c1474fccb",
+      "size": 633030,
       "license": "LGPL-2.1-or-later AND Zlib",
       "source": "https://github.com/LordHayne/Nightforge"
     },
@@ -65,10 +65,10 @@
     {
       "id": "graphics",
       "kind": "graphics",
-      "version": "11.18-dxmt0.80-17",
-      "url": "https://github.com/LordHayne/Nightforge/releases/download/graphics-11.18-dxmt0.80-17/nightforge-graphics-11.18-dxmt0.80-17.tar.gz",
-      "sha256": "669aded6abd15d70695614c5fc11343701f8349adadbb4eb63fa925d2218907c",
-      "size": 19685676,
+      "version": "11.18-dxmt0.80-20",
+      "url": "https://github.com/LordHayne/Nightforge/releases/download/graphics-11.18-dxmt0.80-20/nightforge-graphics-11.18-dxmt0.80-20.tar.gz",
+      "sha256": "5a04f96a09cfe6b2164b37e62c85cd832286b835bbf17badf5c032ab5d8ca9af",
+      "size": 19694096,
       "license": "LGPL-2.1-or-later",
       "source": "https://github.com/LordHayne/Nightforge"
     },
@@ -85,10 +85,10 @@
     {
       "id": "dxvk",
       "kind": "graphics",
-      "version": "3.1.1",
-      "url": "https://github.com/doitsujin/dxvk/releases/download/v3.1.1/dxvk-3.1.1.tar.gz",
-      "sha256": "40565b4a724aadc4433fa4e010b4b23916d9b1f1baeee64e17186db94f54e608",
-      "size": 18041512,
+      "version": "3.2.1",
+      "url": "https://github.com/doitsujin/dxvk/releases/download/v3.2.1/dxvk-3.2.1.tar.gz",
+      "sha256": "18798917339c189a6b310f7f72a52fb85bbffc3b2c947b7934b5d271e522405c",
+      "size": 18671440,
       "license": "Zlib",
       "source": "https://github.com/doitsujin/dxvk"
     },
