@@ -21,8 +21,8 @@ enum GridGroup: CaseIterable {
     }
 }
 
-/// A search's quiet last line: Epic's store can't be searched from here (`StoreHits.epicSearch`), so
-/// its own search opens in the browser.
+/// A search's quiet last line: Epic's own search in the browser (`StoreHits.epicSearch`), for when Epic's
+/// store gave no hits here (`EpicSearch`, behind a switch).
 struct EpicSearchLink: View {
     @EnvironmentObject private var model: LibraryModel
 

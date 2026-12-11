@@ -67,7 +67,7 @@ protocol StoreProvider: AnyObject {
     /// Removes the game from the Mac (or the download that's under way).
     func uninstall(_ game: Game) async throws
     /// What the store sells under `term`, signed in or not. Nothing when it can't be reached – or,
-    /// like Epic's, can't be searched from here (`StoreHits.epicSearch`).
+    /// like Epic's without the switch `epicStoreSearch`, isn't searched from here (`StoreHits.epicSearch`).
     func search(_ term: String) async -> [StoreHit]
 }
 

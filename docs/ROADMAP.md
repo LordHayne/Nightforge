@@ -187,6 +187,7 @@ wenn sie einer Version zugeordnet sind.
       - [x] Stufe 2 gebaut (8.12., `claude/battlenet-stufe2-038`, noch nicht live gesehen): „Battle.net holen“ mit Signaturprüfung (Schalter
         `battleNetSetup`), Liste „Spiele installieren“ auf der Karte, Overwatch über Steam, Blizzards Fenster auf der Bühne gerahmt, auf dem
         Vorhang hinter `battleNetFrame`. Offen: die Live-Runde, Stufe 3 (nicht empfohlen) und 4 (Diablo IV, später).
+- [x] Epic in der Suche (12.12., `claude/epic-suche-038`, Schalter `epicStoreSearch`, noch nicht live gesehen): Treffer aus Epics Store neben Steam und GOG, über den Launcher-Host mit legendarys User-Agent und Token; die Browser-Zeile bleibt als Rückfall. Die Abfrage ist die Grundlage für „Entdecken“ unten.
 - [ ] Tab „Entdecken“: Angebote, Charts, Neu und Gratisspiele aus Steam, Epic und GOG, jedes Spiel mit der
       Einschätzung für diesen Mac. Gekauft wird im Store. Endpunkte vor dem Einbau live prüfen
       (`docs/recherche/entdecken.md`).

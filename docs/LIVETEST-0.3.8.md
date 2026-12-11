@@ -51,14 +51,15 @@ Protokoll: `~/Library/Application Support/Nightforge/Logs/wine.log`.
 
 Alle neuen Wege stehen hinter Schaltern, standardmäßig aus. Für die Runde alle an (Nightforge danach neu starten):
 
-`for k in battleNetSetup battleNetFrame battleNetTidyClient; do defaults write io.github.lordhayne.nightforge $k -bool true; done`
+`for k in battleNetSetup battleNetFrame battleNetTidyClient epicStoreSearch; do defaults write io.github.lordhayne.nightforge $k -bool true; done`
 
 Danach zurücksetzen:
 
-`for k in battleNetSetup battleNetFrame battleNetTidyClient; do defaults delete io.github.lordhayne.nightforge $k; done`
+`for k in battleNetSetup battleNetFrame battleNetTidyClient epicStoreSearch; do defaults delete io.github.lordhayne.nightforge $k; done`
 
 - `battleNetSetup`: „Battle.net holen“ richtet den Client ein; Karte zeigt „Spiele installieren“.
 - `battleNetFrame`: der Vorhang beim Start bleibt stehen, wenn Battle.net ein Fenster zeigt, und rahmt es wie bei Steam. Aus: Vorhang geht weg, wie bisher.
+- `epicStoreSearch`: die Suche zeigt Treffer aus Epics Store (Abschnitt 11). Aus: nur die Zeile „Epic Games im Browser durchsuchen“, wie bisher.
 
 ### 6. Battle.net einrichten (Mac ohne Client)
 
@@ -93,3 +94,15 @@ Danach zurücksetzen:
 - Sehen: Skull and Bones steht mit Cover als Karte, Abzeichen statt Download-Zeichen mit „Läuft über Ubisoft Connect“; auf der Seite derselbe Satz als große Zeile und „Nightforge kann Spiele aus Ubisoft Connect noch nicht starten.“; kein Laden-, kein Spielen-Knopf, im Schnellmenü weder Laden noch Spielen. Filter „Nur auf diesem Mac“ zeigt es nicht, auch wenn Dateien da sind.
 - Protokoll: keine Zeile von `legendary install` oder `legendary launch` für das Spiel.
 - Klären: Stehen `ThirdPartyManagedProvider` und `ThirdPartyManagedApp` bei anderen Spielen (EA) mit denselben Werten wie angenommen (`UbisoftConnect`, `Uplay`, `Origin`, `EA`)? Ein anderer Wert zeigt „Läuft über einen anderen Launcher“.
+
+### 11. Epic in der Suche (`epicStoreSearch`)
+
+- Tun: Schalter an (Zeile oben), Nightforge neu starten. Bibliothek, Suchfeld: „borderlands“, dann „fall guys“, dann ein Spiel, das du bei Epic schon hast. Einmal mit Epic verbunden (Anmeldung gilt), einmal abgemeldet oder nach einem Tag ohne Nightforge (Token abgelaufen).
+- Sehen: Nach kurzer Pause Treffer von Epic neben denen von Steam und GOG, mit Cover, Preis (kostenlos als „Kostenlos“) und Seite im Browser (`store.epicgames.com/<de|en-US>/p/…`); ein Spiel, das du bei Epic hast, erscheint als deine Karte, nicht als Treffer; ein Spiel bei zwei Stores ist eine Karte. Die Browser-Zeile bleibt darunter. Ohne Netz oder bei Abweisung: keine Epic-Treffer, nichts bricht.
+- Protokoll: keine Zeile mit dem Token; kein Abruf im Hintergrund, nur beim Suchen.
+- Klären: Antwortet `launcher.store.epicgames.com/graphql` auf den Launcher-User-Agent (`EpicGamesLauncher/14.0.8-22004686+++Portal+Release-Live`, aus legendarys `egs.py`), ohne Token und mit Token? Bei 403 oder Leere: stimmt die Version noch (Epics Launcher ist neuer)? Sind Preise im Format des Landes, Cover (`OfferImageTall`) da, öffnet der Link die Produktseite (auch bei Bundles unter `/bundles/`)? Kommen Add-ons oder Demos durch?
+
+### 12. GeForce-NOW-Knopf bei Epic-Spielen anderer Launcher
+
+- Tun: Skull and Bones in der Epic-Bibliothek; Karte, Schnellmenü, Pad-Taste für das Spiel.
+- Sehen: Neben „Läuft über Ubisoft Connect“ der Knopf „Play on GeForce Now“ (Seite `play.geforcenow.com`); er fehlt bei einem Epic-Spiel eines anderen Launchers, dessen Titel kein Profil mit `geforceNow` trifft.

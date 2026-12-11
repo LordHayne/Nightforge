@@ -203,6 +203,8 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
     private var sizeFailed: [String: Date] = [:]
     /// Anti-cheat by catalog namespace (profiles.json "epic.<namespace>").
     private var antiCheat: [String: AntiCheatBlock] = [:]
+    /// GeForce Now ids of games the profiles know under another store's ID, found by title (`GeforceNowTitles`).
+    private var geforceTitles: [(name: String, geforceNow: String)] = []
     private var loadedFromDisk = false
     private let profiles: ProfileStore
 
@@ -276,10 +278,16 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
 
     // MARK: - Library
 
+    /// Epic's store, behind the switch `epicStoreSearch` (`EpicSearch`).
+    func search(_ term: String) async -> [StoreHit] {
+        await EpicSearch.shared.search(term)
+    }
+
     func library() async -> [Game] {
         loadFromDisk()
         guard isConnected else { return [] }
         antiCheat = await profiles.epicAntiCheatBlocks()
+        geforceTitles = await profiles.geforceNowTitles()
         let config = Legendary.configDir
         let (installed, versions, latest) = await Engine.offMain {
             let installedJSON = (try? Data(contentsOf: config.appendingPathComponent("installed.json"))) ?? Data()
@@ -346,7 +354,8 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
             game.downloadSize = known?.download
         }
         if let launcher = entry.managedBy {
-            game.antiCheatBlock = .other(launcher, geforceNow: antiCheat[entry.namespace]?.geforceNow)
+            game.antiCheatBlock = .other(launcher, geforceNow: antiCheat[entry.namespace]?.geforceNow
+                                         ?? GeforceNowTitles.id(for: entry.title, in: geforceTitles))
         } else if let block = antiCheat[entry.namespace],
            !block.onlineOnly || EpicLibrary.onlineOnlyBlocks(installed: install?.canRunOffline, listed: entry.canRunOffline) {
             game.antiCheatBlock = block

@@ -407,6 +407,15 @@ actor ProfileStore {
         return (profiles ?? [:]).compactMapValues(Self.block(of:))
     }
 
+    /// Name and GeForce Now id of every profile that has one, from the list at hand (`GeforceNowTitles`).
+    func geforceNowTitles() -> [(name: String, geforceNow: String)] {
+        loadLocalIfNeeded()
+        return (profiles ?? [:]).values.compactMap { profile in
+            guard let name = profile.name, let id = profile.geforceNow, !id.isEmpty else { return nil }
+            return (name, id)
+        }
+    }
+
     /// Epic games whose anti-cheat stops them on a Mac, by catalog namespace (like `antiCheatBlocks`).
     func epicAntiCheatBlocks() -> [String: AntiCheatBlock] {
         loadLocalIfNeeded()

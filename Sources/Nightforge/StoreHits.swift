@@ -103,9 +103,10 @@ enum StoreHits {
         }
     }
 
-    /// Epic's store can't be asked from outside (`store.epicgames.com/graphql` turns honest clients
-    /// away at the door), and Nightforge doesn't pose as a browser or launcher: the player's own
-    /// browser opens Epic's search instead.
+    /// Epic's web store turns clients away at the door (`store.epicgames.com/graphql`, a browser check),
+    /// and Nightforge never poses as a browser: the player's own browser opens Epic's search. Behind
+    /// the switch `epicStoreSearch` Nightforge also asks Epic's launcher host as the launcher, like
+    /// legendary does (`EpicSearch`); this line stays under the hits for when that stays empty.
     static func epicSearch(_ term: String) -> URL? {
         var components = URLComponents(string: "https://store.epicgames.com/browse")!
         components.queryItems = [

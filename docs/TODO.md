@@ -49,8 +49,12 @@ Jeder Punkt nennt, wo man anfängt.
 ## Epic-Spiele anderer Launcher (11.12., 0.3.8)
 
 - Gebaut auf `claude/epic-fremdlauncher-038`: Spiele mit `ThirdPartyManagedApp`/`ThirdPartyManagedProvider` bleiben in Epics Liste (`EpicGame.managedBy`, `OtherLauncher.swift`), als Karte „Läuft über Ubisoft Connect“ / „… EA app“ / „… einen anderen Launcher“. Sie tragen einen `AntiCheatBlock` ohne Anti-Cheat (`otherLauncher`), darum greifen die Sperren von Karte, Schnellmenü, Pad und Warteschlange; `EpicStore.install` und `launchCommand` lehnen sie zusätzlich ab, `startNext` überspringt sie.
-- [ ] Skull and Bones bekommt keinen GeForce-NOW-Knopf: die Profile kennen es nur unter der Steam-ID 2853730, nicht unter einem Epic-Namespace (`epic.<namespace>`). Der Knopf kommt, sobald ein solcher Eintrag mit `geforceNow` existiert; eine Zuordnung über den Titel gibt es bewusst nicht.
+- Skull and Bones: Die Profile kennen es nur unter der Steam-ID 2853730. Fehlt der Epic-Eintrag (`epic.<namespace>`), sucht `EpicStore` mit `GeforceNowTitles` unter den Profilen mit `geforceNow` nach genau einem mit demselben Titel (Groß-/Kleinschreibung, Satzzeichen, ™ ® ©, Leerzeichen angeglichen, Editionen nicht); ein Treffer gibt den Knopf, null oder mehrere keinen. Zweig `claude/epic-suche-038`. Live offen: Knopf auf der Karte, im Schnellmenü und per Pad.
 - [ ] Offen für später: Ubisoft Connect und EA app selbst starten (Stufe wie Battle.net); dann fällt die Sperre je Launcher.
+
+## Epic-Suche (12.12., 0.3.8)
+
+- Gebaut auf `claude/epic-suche-038`, hinter dem Schalter `epicStoreSearch` (aus): `EpicSearch.swift` fragt `launcher.store.epicgames.com/graphql` als Epic-Launcher (User-Agent aus legendarys `egs.py`, legendarys Token aus `user.json`, wenn es noch gilt, sonst ohne), nur wenn der Spieler sucht, 8 s, Treffer als `StoreHit` (`.epic(<Angebots-ID>)`, Doppel-Logik über den Titel). Bei 403, Fehler oder leerer Antwort bleibt die Browser-Zeile. **Nie gegen Epics Server gelaufen.** Live offen: antwortet der Launcher-Host, mit und ohne Token (siehe `docs/LIVETEST-0.3.8.md`, Abschnitt 11); stimmt der User-Agent noch; Preise und Cover; Link `/p/<slug>` öffnet die Seite. Erst nach der Runde den Schalter standardmäßig an oder die Zeile ersetzen.
 
 ## Live-Runde 8.12. (0.3.7, Kandidat 40d9b46b)
 
