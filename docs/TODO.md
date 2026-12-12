@@ -70,13 +70,12 @@ Gebaut ist nichts.
   - Einstellungen: 6 → 4 Tabs (Allgemein mit Stores und Startseite · Controller · Speicher · Erweitert mit Wine,
     D3DMetal, Spielmodus, Leistungsanzeige, Mitteilungen, Wach halten, „Nach dem Start“, Über). Startseite ohne
     Schalter „Angeheftete Spiele“ und „Downloads in Arbeit“ (immer an).
-- [ ] **Menü-Umbau, was fehlt:** Controller-Tab (Konsolen-Gruppe mit „Beim Anmelden öffnen“, Tastensymbole und Vibration
-  hinter Erweitert, Maus-Schalter + Berechtigung zu einer Zeile, Home-Taste-Knöpfe zu einem); Speicher-Tab (⋯ je Spiel
-  statt drei Symbole; Shader-Caches, Neu starten, Entfernen nach Erweitert); „Schön & flüssig“ global unter Erweitert;
-  Spielseite mit ⋯-Menü (Wahl 10); Filterzeile 5 → 3 Chips; einmaliger Hinweis nach der Migration (der Zähler liegt schon
-  unter `menuMigration04.notice`, der Text ist übersetzt, die Anzeige fehlt); Sperre des automatischen Grafikwegwechsels
-  bei Anti-Cheat (`LaunchHealth`) nicht gebaut; Overlay-Kachel „Bildrate“ → Umschalter A/B erst mit dem Zweig
-  `overlay-glasblatt-04`. Der Nutzer benennt die Platzhalter am Mac.
+- [x] **Menü-Umbau, Rest** (12.12.): Sperre des automatischen Grafikwegwechsels bei Anti-Cheat oder eigenem Cheat-Schutz
+  (`LaunchHealth`, `locked`), Controller- und Speicher-Tab (Wartung und Feinschnitt hinter Erweitert), „⋯“ auf der
+  Spielseite, Filterzeile mit drei Chips, Einmal-Hinweis, Migration beachtet ein MetalFX-Verbot im Profil (Steam und GOG;
+  Epic-Profile gehen nach dem Namensraum, den der Schlüssel nicht trägt).
+- [ ] **Menü-Umbau, offen:** Overlay-Kachel „Bildrate“ → Umschalter A/B erst mit dem Zweig `overlay-glasblatt-04`. Der Nutzer
+  benennt die Platzhalter am Mac und geht Block G in `docs/LIVETEST-0.4.md` durch (nichts davon am Bildschirm gesehen).
 
 ## Landingpage schlank (29.11., `claude/site-schlank-04`)
 

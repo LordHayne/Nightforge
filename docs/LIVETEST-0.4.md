@@ -532,3 +532,15 @@ hinweisen? Welche gemessenen Wege gehen in die Profile?
 - [ ] Einstellungen: vier Tabs, mit L1/R1 durchzuschalten; im ersten Stores, Startseite (drei Schalter) und Grundlagen;
   im letzten Wine, D3DMetal, Spielmodus, Leistungsanzeige, Mitteilungen, Wach halten, „Über“. Das Pad erreicht jede Zeile.
 - [ ] „startet nicht?“: der Knopf heißt „Optionen öffnen …“ und öffnet das Blatt.
+- [ ] Einstellungen › Controller: eine Zeile für die Controller-Taste mit einem Knopf (erst Systemeinstellungen, dann die
+  Frage von macOS), „Konsolenmodus“ und „Beim Anmelden öffnen“ darunter, „Controller als Maus“ samt Berechtigung in einem.
+  Tastensymbole und Vibration stehen im letzten Tab. Das Pad erreicht alles.
+- [ ] Einstellungen › Speicher: je Spiel ein „⋯“, das Ordner, Verschieben und Deinstallieren aufklappt (Maus und Pad).
+  Shader-Caches, Neu starten und „Nightforge komplett entfernen …“ stehen im letzten Tab; die Rückfrage erscheint nur einmal
+  (abbrechen).
+- [ ] Spielseite: neben Play nur „Optionen“ und „⋯“. Das „⋯“ öffnet dieselbe Liste wie das Schnellmenü, neben dem Knopf;
+  mit dem Pad landet der Fokus auf dem ersten Eintrag, ○ schließt. „Zu den Programmen hinzufügen“ einmal probieren.
+- [ ] Bibliothek: drei Chips. „Später spielen“ und „Ausgeblendet“ sind Schalter im Filter-Blatt; „Später spielen“ steht,
+  solange an, als Chip in der Zeile, von den ausgeblendeten Spielen führt „Ausgeblendet“ oben rechts zurück.
+- [ ] Beim ersten Start nach dem Umbau, wenn ein Spiel auf „Ausgewogen“ stand: einmal unten der Hinweis, beim zweiten nicht.
+- [ ] Anti-Cheat (nur ansehen, falls ein Start ohnehin scheitert): im Protokoll kein Wechsel auf einen anderen Grafikweg.
