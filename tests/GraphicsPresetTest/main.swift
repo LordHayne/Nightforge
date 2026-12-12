@@ -193,9 +193,7 @@ struct GraphicsPresetTest {
             check(GameOptionsStore.migrated(o, sharpAndSmooth: true, retina: true, refreshRate: 120) == o, "\(kept.rawValue) is not touched")
         }
         // The stored side: a scratch defaults suite.
-        let suite = "io.github.lordhayne.nightforge.menutest.\(getpid())"
-        let scratch = UserDefaults(suiteName: suite)!
-        scratch.removePersistentDomain(forName: suite)
+        let scratch = TestDefaults.suite("menutest")
         let one = GameID.steam(999_999_911), two = GameID.steam(999_999_912), three = GameID.steam(999_999_913)
         let balancedData = (try? JSONEncoder().encode(balancedOptions())) ?? Data()
         var fast = GameOptions()
@@ -223,7 +221,6 @@ struct GraphicsPresetTest {
         GameOptionsStore.migrateBalanced(defaults: scratch, sharpAndSmooth: false, retina: true, refreshRate: 120,
                                          withoutMetalFX: { [one.key] })
         check(load(one)?.upscaling == .automatic && load(one)?.preset == .custom, "the stored migration heeds it too")
-        scratch.removePersistentDomain(forName: suite)
 
         print(failures == 0 ? "✓ all checks passed" : "\(failures) checks failed")
         exit(failures == 0 ? 0 : 1)
