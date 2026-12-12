@@ -15,6 +15,9 @@
 #                                          A canvas only (CANVAS_A s, 30), B hello_xr's picture (CANVAS_B s, 15),
 #                                          C canvas again (CANVAS_C s, 10); a picture of each phase from the encoded
 #                                          stream is checked in both eyes, made-up buttons must reach the right side
+#   engine/vr/vr-test.sh recenter          recentering without a headset: hello_xr, made-up stick clicks (a hold of
+#                                          1 s recenters, a short one and one stick do not) and a made-up
+#                                          recentering of the Quest's own view (Meta button held)
 #   engine/vr/vr-test.sh download <appid> <name> <installdir>
 #                                          a game from the library into Nightforge's Steam (next Steam start)
 #   engine/vr/vr-test.sh game <selftest|local|wired|wireless> <appid> <exe> [game arguments…]
@@ -495,6 +498,72 @@ canvas() {
   return $rc
 }
 
+# Recentering without a headset (patches/trailbridge-recenter-sticks-height-log.patch and
+# trailbridge-streamer-recenter-quest.patch): the streamer makes up a head pose and takes the stick
+# clicks as made-up buttons, the way ALVR's client sends them; hello_xr keeps a session on LOCAL.
+# Four holds: both 1 s (recenters), both 0.3 s (does not), the left alone 1 s (does not), both 1 s
+# again (recenters a second time). Then a made-up recentering of the Quest's own view, as ALVR's
+# PlayspaceSync reports it: the game recenters once more.
+recenter() {
+  typeset -g control=$PROBES/control-recenter fifo=$PROBES/recenter-in
+  local stamp=$(date +%H%M%S)
+  local log=$LOGS/recenter-streamer-$stamp.log xr=$LOGS/recenter-hello-xr-$stamp.log
+  typeset -g hold_pid= fd=
+  cleanup() {
+    [[ -n ${CLEANED:-} ]] && return; CLEANED=1
+    [[ -n $hold_pid ]] && kill $hold_pid 2>/dev/null || true
+    stop_streamer
+    [[ -n $fd ]] && exec {fd}>&- || true
+    stop_wine
+    rm -f "$control" "$fifo" "$PROBES/hello-xr-stdin"
+  }
+  CLEANED= CONTROL=$control STREAMER_PID=
+  trap cleanup EXIT
+  trap 'cleanup; exit 130' INT TERM
+  rm -f "$control" "$fifo"; mkfifo "$fifo"
+  # --canvas only for its input channel: made-up buttons come in on standard input.
+  "$STREAMER" --runtime "$control" --test-head-pose --canvas --fps 72 --codec hevc --resolution 1680x1760 \
+    < "$fifo" > "$log" 2>&1 &
+  STREAMER_PID=$!
+  exec {fd}>"$fifo"
+  for _ in {1..100}; do [[ -s $control ]] && break; sleep 0.1; done
+  [[ -s $control ]] || { print -u2 "FAIL: the streamer wrote no control file"; exit 1; }
+  local stdin=$PROBES/hello-xr-stdin
+  rm -f "$stdin"; mkfifo "$stdin"
+  sleep 86400 > "$stdin" &
+  hold_pid=$!
+  ( cd "$PROBES" && DXMT_BASALT_IOSURFACE=1 BASALT_CONTROL=$(win_path "$control") \
+      "$WINE" ./khr_hello_xr_d3d11.exe --graphics D3D11 --space Local --verbose \
+      < "$stdin" > "$xr" 2>&1 ) &
+  local hello_pid=$!
+  for _ in {1..300}; do grep -q '^canvas: showing game' "$log" && break; sleep 0.1; done
+  grep -q '^canvas: showing game' "$log" || { print -u2 "FAIL: hello_xr sent no frame within 30 s"; exit 1; }
+  sleep 2
+  local left=0xdfc8a61273cf2569 right=0x00ac9a92f4453d61   # ALVR's ids of the two stick clicks
+  hold() {   # hold <seconds> <path…>: press the paths one after the other, hold, let go
+    local seconds=$1 p; shift
+    for p in "$@"; do print -u $fd -r -- "test-button $p on"; sleep 0.1; done
+    sleep $seconds
+    for p in "$@"; do print -u $fd -r -- "test-button $p off"; done
+    sleep 1
+  }
+  local -a counts=()
+  print "both sticks 1 s";        hold 1 $left $right;   counts+=$(grep -c 'recentered LOCAL' "$xr" || true)
+  print "both sticks 0.3 s";      hold 0.3 $left $right; counts+=$(grep -c 'recentered LOCAL' "$xr" || true)
+  print "the left stick alone 1 s"; hold 1 $left;        counts+=$(grep -c 'recentered LOCAL' "$xr" || true)
+  print "both sticks 1 s again";  hold 1 $right $left;   counts+=$(grep -c 'recentered LOCAL' "$xr" || true)
+  print "the Quest recenters its view"; print -u $fd -r -- "test-recenter"; sleep 1.5
+  counts+=$(grep -c 'recentered LOCAL' "$xr" || true)
+  kill $hold_pid 2>/dev/null || true; hold_pid=
+  wait $hello_pid || true
+  print -r -- "--- runtime"; grep -E 'Basalt OpenXR: (recentered|.*thumbstick|right system|the Quest)' "$xr" || true
+  print -r -- "--- streamer"; grep -E '^input: |^canvas: test recentering' "$log" || true
+  local clicks=$(grep -c 'thumbstick click' "$xr" || true)
+  print "recenters after each step: ${(j:, :)counts} (want 1, 1, 1, 2, 3); stick clicks at the runtime: $clicks (want 14)"
+  [[ ${(j:,:)counts} == 1,1,1,2,3 && $clicks == 14 ]] && { print "PASS: recentering with both sticks and from the Quest"; return 0; }
+  print "FAIL: see above"; return 1
+}
+
 # ALVR's client 20.14.1 from its GitHub release, checked against the digest GitHub lists for it.
 install_client() {
   local apk=$VR/alvr-client-20.14.1/alvr_client_android.apk
@@ -511,5 +580,6 @@ case ${1:-} in
   download) shift; request_download "$@" ;;
   game) shift; game "$@" ;;
   canvas) canvas ;;
-  *) sed -n '2,22p' "$0"; exit 2 ;;
+  recenter) recenter ;;
+  *) sed -n '2,24p' "$0"; exit 2 ;;
 esac

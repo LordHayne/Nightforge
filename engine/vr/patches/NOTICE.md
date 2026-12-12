@@ -74,6 +74,14 @@ liefert; Zeilenkanal zum Elternprozess, Umschalten zwischen Leinwand und Spiel, 
 Ersatz für Nightforges Fenster (`canvas-feed`) und Messwerte. Geprüft ohne Brille (`vr-test.sh canvas`); in der
 Brille noch nicht. Das Muster der Namen: Die Patches werden in der Reihenfolge der Dateinamen angewendet.
 
+`trailbridge-streamer-recenter-quest.patch` (für den Prototyp geschrieben, ändert TrailBridge VRs Laufzeit und
+Streamer, MIT, Hinweis oben; wird nach `trailbridge-streamer-l1-canvas.patch` angewendet): Das Neuausrichten der
+Quest selbst (Meta-Taste halten) erreicht das Spiel. Der ALVR-Client meldet es als PlayspaceSync. Der Sender
+gibt jede Meldung nach der ersten an die Laufzeit weiter, die erste kommt mit dem Start des Stroms. Die
+Laufzeit richtet LOCAL 0,3 s später neu aus. Dazu stehen die Stick-Klicks und die rechte Systemtaste im
+Protokoll des Senders und die Stick-Klicks im Protokoll der Laufzeit. Geprüft ohne Brille
+(`vr-test.sh recenter`); in der Brille noch nicht.
+
 `dxmt-0.80-vr-pass-log.patch` (für den Prototyp geschrieben, ändert DXMT, LGPL-2.1; nur zum
 Messen, wird nicht ausgeliefert): mit `DXMT_NF_PASS_LOG=1` bekommt jeder Render-, Compute- und Blit-Durchgang
 Zeitstempel der GPU an seinen Stufengrenzen, und alle fünf Sekunden steht im Protokoll, was jeder Durchgang

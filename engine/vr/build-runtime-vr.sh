@@ -19,7 +19,9 @@ fi
 git -C "$TRAILBRIDGE" checkout -q "$TAG"
 [[ $(git -C "$TRAILBRIDGE" rev-parse HEAD) == $COMMIT ]] || { print -u2 "$TAG isn't $COMMIT any more"; exit 1; }
 # Our changes: recentering with both thumbsticks held and the head's height in the log (runtime),
-# foveated encoding and NV12 from the compositor (streamer; --foveation, --encoder-input).
+# foveated encoding and NV12 from the compositor (streamer; --foveation, --encoder-input), the canvas
+# (streamer; --canvas), the Quest's own recentering passed on to the game and the recentering buttons
+# in the logs (runtime and streamer).
 git -C "$TRAILBRIDGE" checkout -q -- runtime streamer
 git -C "$TRAILBRIDGE" clean -q -f -- streamer/Sources
 for patch in "${0:A:h}"/patches/trailbridge-*.patch(N); do git -C "$TRAILBRIDGE" apply "$patch"; done

@@ -98,7 +98,7 @@ Einordnung:
 | WLAN statt Kabel | **geht**, eigenes 6-GHz-Netz nur für Mac und Quest |
 | 72 Bilder/s über WLAN | **erreicht** in ruhigen Abschnitten (7.12.); über die ganze Runde 69,5 wegen Abbrüchen und Rucklern (siehe [Runde vom 7.12.](#runde-vom-712-wlan-ohne-60er-grenze)) |
 | Bildschärfe | über WLAN „extrem pixelig“ mit H.264, 1344×1408, 40 Mbit/s; mit HEVC, 1680×1760 und bis 240 Mbit/s kein Einwand mehr (Thomas: „hat gut funktioniert“), ein ausdrückliches Urteil zur Schärfe steht aus |
-| Neu ausrichten mit beiden Sticks | gebaut, im Headset noch nicht ausprobiert |
+| Neu ausrichten | beide Sticks: im Headset am 12.12. ohne Wirkung, ohne Brille geprüft; Meta-Taste halten: neu gebaut (12.12.), ohne Brille geprüft; beides zeichnet jetzt mit, was ankommt |
 | OpenComposite (OpenVR-Spiele) | gebaut; Hold the door! startet darüber eine OpenXR-Sitzung (ohne Brille geprüft), Bild im Headset steht aus |
 
 ### Wie ein Spiel startet
@@ -114,7 +114,9 @@ Einordnung:
 
 - Der ALVR-Client 20.14.1 meldet den Kopf relativ zum Boden der Quest (STAGE). Die Laufzeit übernimmt die Höhe unverändert. LOCAL, LOCAL_FLOOR und STAGE haben denselben Ursprung auf Bodenhöhe; Gunman Contracts legt VIEW, LOCAL und STAGE an.
 - Erster Eindruck im Headset: viel zu niedrig. Die Laufzeit schreibt jetzt alle 10 s die Kopfhöhe ins Protokoll: Die Quest meldete 0,4 bis 1,0 m über ihrem Boden. Nachdem Thomas Boden und Begrenzung der Quest neu eingerichtet hatte, waren es 1,6 m, und die Höhe passte. Der Fehler lag in der Bodeneinrichtung der Quest, nicht in der Laufzeit.
-- **Neu ausrichten:** TrailBridge richtet neu aus, wenn die Systemtaste rechts 600 ms gehalten wird. Die Quest behält diese Taste aber für sich. Neu ist deshalb: beide Sticks gleichzeitig gedrückt halten (Patch `trailbridge-recenter-sticks-height-log.patch`, angewendet von `build-runtime-vr.sh`). Im Headset noch nicht ausprobiert.
+- **Neu ausrichten:** TrailBridge richtet neu aus, wenn die Systemtaste rechts 600 ms gehalten wird. Die Quest behält diese Taste aber für sich. Neu ist deshalb: beide Sticks gleichzeitig gedrückt halten (Patch `trailbridge-recenter-sticks-height-log.patch`, angewendet von `build-runtime-vr.sh`). In der Runde vom 12.12. löste das nicht aus, siehe unten.
+- **Neu ausrichten wie auf der Quest gewohnt (12.12.):** Hält man die Meta-Taste, richtet die Quest ihre eigene Ansicht neu aus. Der ALVR-Client meldet den Kopf relativ zum Boden der Quest (STAGE). Bleibt STAGE dabei stehen, merkt das Spiel nichts davon; ob es stehen bleibt, ist nicht geprüft. Sicher ist: Der Client schickt dann eine Meldung (PlayspaceSync), und die verwarf der Sender bisher stillschweigend. Jetzt reicht er jede solche Meldung nach der ersten an die Laufzeit weiter, die erste kommt mit dem Start des Stroms. Die Laufzeit richtet LOCAL und STAGE 0,3 s später neu aus, damit noch unterwegs befindliche Kopfdaten aus der Zeit davor nicht mitzählen (`trailbridge-streamer-recenter-quest.patch`). Eine PlayspaceSync schickt der Client auch, wenn die Begrenzung neu eingerichtet wird; auch dann richtet sich das Spiel neu aus.
+- **Prüfung ohne Brille:** `engine/vr/vr-test.sh recenter` (Sender mit erdachter Kopfhaltung, `hello_xr`, kein Steam, kein Spiel, nimmt den Bildschirm nicht). Erdachte Stick-Klicks: zweimal beide 1 s gehalten richtet zweimal neu aus, beide 0,3 s und ein Stick allein nicht. Eine erdachte Neuausrichtung der Quest richtet ein drittes Mal neu aus. `hello_xr` bekam jedes Mal die Meldungen über den verschobenen Raum, für LOCAL und STAGE. Lauf vom 12.12., 14:49: bestanden.
 
 ### Bildrate und Bildschärfe
 
@@ -411,7 +413,7 @@ Nach den Läufen beider Tage geprüft: kein Spielprozess übrig, im Spielordner 
 - **Die GPU hatte Luft:** 9 bis 12 ms je Bild in den beiden Szenen. Nur 7 % der Bilder warteten auf das Bildbudget, im Menü ohne Brille waren es 90 %. Der Hauptdurchgang kostete 3,8 und 3,2 ms, etwa die Hälfte des Menüs.
 - **Was das für den Schalter heißt:** Beide Szenen sind leichter als das Menü. Nach dem Gewinn im Menü (12 %) hätten sie wohl auch ohne den Schalter 72 Bilder/s gehalten. Die Runde zeigt, dass der Schalter in der Brille läuft, aber nicht, wie viel er dort bringt. Die Ruckler vom 7.12. fielen vor allem in die Minuten nach Abbrüchen, und die gab es diesmal nicht.
 - Der eigene Shader-Cache wuchs von 86 auf 422 Übersetzungen. Die nächste Runde findet die Shader dieser Szenen vor.
-- **Neuausrichten mit beiden Sticks klappt nicht** (Thomas). Im Protokoll der Laufzeit steht kein Neuausrichten. Die Kennungen der Stick-Klicks, auf die die Laufzeit wartet, sind dieselben, die der ALVR-Client sendet (nachgerechnet wie in ALVR 20.14.1), und der Sender reicht alle Knöpfe an die Laufzeit weiter. Ob die Klicks dort ankommen, schreibt bisher nichts mit.
+- **Neuausrichten klappt nicht** (Thomas). Im Protokoll der Laufzeit steht kein Neuausrichten. Die Kennungen der Stick-Klicks, auf die die Laufzeit wartet, sind dieselben, die der ALVR-Client sendet (nachgerechnet wie in ALVR 20.14.1), und der Sender reicht alle Knöpfe an die Laufzeit weiter. Ohne Brille, mit erdachten Klicks auf demselben Weg, richtet die Laufzeit richtig neu aus (`vr-test.sh recenter`). Ob die Klicks der Quest ankamen, schrieb in dieser Runde nichts mit; das tun Sender und Laufzeit jetzt. Hielt Thomas die Meta-Taste, merkte das Spiel davon wahrscheinlich nichts; die Weitergabe ist jetzt gebaut (siehe [Höhe und Ausrichtung](#höhe-und-ausrichtung)).
 
 Nach der Runde geprüft: kein Spielprozess übrig, im Spielordner nichts eingelegt, `ActiveRuntime` entfernt. Nightforge und sein Steam liefen weiter.
 
@@ -534,6 +536,7 @@ Eine Zeile UTF-8 je Nachricht, mit Zeilenvorschub (`CanvasChannel`).
 | Eltern → Sender (Standardeingabe) | `surface <id> <breite> <höhe>` | Das Bild der Leinwand ist die globale IOSurface `<id>` (BGRA). Wiederholen ist harmlos; die Größe nimmt der Sender aus der Fläche |
 | | `surface none` | kein Bild |
 | | `test-button <pfad> <on\|off\|zahl>` | ein erdachter Knopf, nur mit `--test-head-pose`, für Läufe ohne Brille |
+| | `test-recenter` | ein erdachtes Neuausrichten der Quest (Meta-Taste gehalten), nur mit `--test-head-pose` |
 | Sender → Eltern (Standardausgabe, zwischen den Protokollzeilen des Senders) | `NF-CANVAS session <canvas\|game>` | was die Brille jetzt zeigt |
 | | `NF-CANVAS button <pfad> <on\|off\|zahl>` | ein Eintrag aus der Knopfmeldung der Brille, solange die Leinwand sichtbar ist; `<pfad>` ist ALVRs Pfadnummer in Hex (Bedeutung: `runtime/pe/input.cpp`), die Zahl ein Abzug (0 bis 1) oder Stick (−1 bis 1) |
 | | `NF-CANVAS reset` | alle Knöpfe oben (die Leinwand hat die Eingaben verloren) |
@@ -542,6 +545,7 @@ Fläche, Knopf und Sitzung sind damit abgedeckt. Haltung der Hände (Zeigestrahl
 
 ### Starten
 
+- Neuausrichten ohne Brille: `engine/vr/vr-test.sh recenter` (siehe [Höhe und Ausrichtung](#höhe-und-ausrichtung)); `test-recenter` auf dem Zeilenkanal steht für das Neuausrichten der Quest.
 - Ohne Brille, alles zusammen: `engine/vr/vr-test.sh canvas` (nur Streamer, Wine mit hello_xr und ffmpeg; kein Steam, kein Spiel). Zeiten der Phasen über `CANVAS_A`, `CANVAS_B`, `CANVAS_C` (30, 15, 10 s), Sender-Optionen über `STREAMER_ARGS` (Voreinstellung `--fps 72 --codec hevc --resolution 1680x1760 --mbps 60`).
 - Mit Brille käme der Elternprozess so: `basalt-streamer --wireless --runtime <Steuerdatei> --canvas …`, dessen Standardeingabe die Zeilen aus der Tabelle bekommt (Nightforge, oder zum Probieren `canvas-feed` über eine Pipe).
 
@@ -584,7 +588,7 @@ Der Kodierer ist damit der größte Posten: Das fast stehende Bild braucht 12,5 
 - **Gelockerte Rechnung in den Pixel-Shadern** (`VR_RELAXED_MATH=1`, 1,9 ms je Bild im Menü): lief am 12.12. in der Brille, ohne Abbruch und mit 72 Bildern/s. Offen sind Thomas' Urteil zum Bild und ein Level, das schwerer ist als das Menü; erst dort zeigt sich, was der Schalter in der Brille bringt. Danach entscheiden, ob daraus eine Einstellung von DXMT wird, für VR oder für alle Spiele ohne das Kennzeichen. Ein solcher Patch ändert DXMT (LGPL) und braucht vor dem Ausliefern Thomas' Ja.
 - **Lautstärke in Gunman Contracts:** steht nach der Messreihe vom 8.12. auf der Voreinstellung des Spiels (alle vier Regler 1,0); bei Bedarf im Spiel neu setzen.
 - **Im Headset prüfen:** ausdrückliches Urteil zur Bildschärfe.
-- **Neuausrichten mit beiden Sticks klappt nicht** (12.12.): die Stick-Klicks in der Laufzeit mitschreiben und ohne Brille nachstellen (erfundene Knöpfe wie im Leinwand-Test), dann erneut in der Brille.
+- **Neuausrichten in der Brille prüfen** (12.12. gebaut): Meta-Taste halten und beide Sticks 1 s halten. Danach im Protokoll des Senders die Zeilen `input: …` und `ALVR: the Quest changed its play space …`, im Spielprotokoll `Basalt OpenXR: … thumbstick click …` und `recentered LOCAL …`. Kommen die Stick-Klicks nicht an, liegt es vor dem Sender.
 - **Im Headset prüfen, neu:** `VR_RELAXED_MATH=1` (siehe oben) und `STREAMER_ARGS="--foveation light --encoder-input nv12"` (dann `alvr`), ob die Ränder sauber entzerrt sind und die Farben stimmen. `VR_SINGLE_PASS=1` entfällt: Der Schalter ändert an der Bildrate nichts.
 - Der Strom nennt keine Farbangaben (BT.709, Videobereich), mit BGRA wie mit NV12. So war es schon vorher; ob der Client dann richtig rät, zeigt der Vergleich in der Brille.
 - Wenn das Bild weiter unscharf ist: Schärfen und Supersampling der Quest (`--quest-sharpening`, `--quest-supersampling`), höhere Auflösung (die Anzeige der Quest 3 hat 2064×2208 je Auge; dafür ist der Kodierer ohne Foveated Encoding zu langsam).
