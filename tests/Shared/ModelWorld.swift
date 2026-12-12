@@ -67,6 +67,39 @@ enum ModelWorld {
         try? manifest.write(to: steamapps.appendingPathComponent("appmanifest_\(appID).acf"), atomically: true, encoding: .utf8)
     }
 
+    /// Launch options in Nightforge's Steam's appinfo.vdf (v29, keys in a string table): per app its Windows options as
+    /// (program, arguments, type, description), in Steam's order.
+    static func appinfo(_ apps: [(Int, [(executable: String, arguments: String, type: String, description: String)])]) {
+        func le32(_ value: UInt32) -> [UInt8] { withUnsafeBytes(of: value.littleEndian, Array.init) }
+        var table: [String] = []
+        func key(_ name: String) -> [UInt8] {
+            if let index = table.firstIndex(of: name) { return le32(UInt32(index)) }
+            table.append(name)
+            return le32(UInt32(table.count - 1))
+        }
+        func object(_ name: String, _ body: [UInt8]) -> [UInt8] { [0] + key(name) + body + [8] }
+        func string(_ name: String, _ value: String) -> [UInt8] { [1] + key(name) + Array(value.utf8) + [0] }
+        var body: [UInt8] = []
+        for (appID, options) in apps {
+            var launch: [UInt8] = []
+            for (index, option) in options.enumerated() {
+                launch += object("\(index)", string("executable", option.executable) + string("arguments", option.arguments)
+                                 + string("type", option.type) + string("description", option.description)
+                                 + object("config", string("oslist", "windows")))
+            }
+            let kv = object("appinfo", object("config", object("launch", launch))) + [8]
+            let header = [UInt8](repeating: 0, count: 60)
+            body += le32(UInt32(appID)) + le32(UInt32(header.count + kv.count)) + header + kv
+        }
+        body += le32(0)
+        var strings = le32(UInt32(table.count))
+        for name in table { strings += Array(name.utf8) + [0] }
+        let offset = UInt64(16 + body.count)
+        let file = Engine.steamRoot.appendingPathComponent("appcache/appinfo.vdf")
+        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? Data(le32(0x0756_4429) + le32(1) + withUnsafeBytes(of: offset.littleEndian, Array.init) + body + strings).write(to: file)
+    }
+
     /// Steam has forgotten it: manifest and folder gone.
     static func removeSteamGame(_ appID: Int, _ name: String) {
         try? FileManager.default.removeItem(at: steamapps.appendingPathComponent("appmanifest_\(appID).acf"))

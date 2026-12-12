@@ -189,6 +189,10 @@ final class LibraryModel: ObservableObject {
     @Published var pendingUninstall: Game?
     /// The request "Console mode?" is up (ConsoleMode.offers).
     @Published var offersConsoleMode = false
+    /// Its second sheet, "Also in Steam's windows?", is up (ConsoleMode.asksForAccess).
+    @Published var offersPointerAccess = false
+    /// "Launch option" on a Steam game's page, its choices open (SteamLaunchChoice, SteamLaunchChoiceFlow).
+    @Published var launchOptionQuestion: LaunchOptionQuestion?
     /// Console mode (ConsoleMode): full screen on every screen, the Dock away while games are played.
     @Published private(set) var consoleMode = ConsoleMode.isOn()
     /// The Windows game that stands at a question now: A and B answer it (PadAnswer).
@@ -1536,7 +1540,8 @@ final class LibraryModel: ObservableObject {
         let inHand = GCController.current?.extendedGamepad ?? GCController.controllers().compactMap(\.extendedGamepad).first
         let pad = SteamLicence.pad(inHandHasTouchpad: inHand.map { Touchpad($0) != nil })
         return GameBackdrop.QuestionLook(kind: SteamQuestion.kind(licence: launchAsksLicence, task: launchQuestionTask, phase: launchPhase),
-                                         answering: SteamLicence.answering(pad: pad, pointerOn: Prefs.padPointer, mayClick: PadPointerAccess.granted),
+                                         answering: SteamLicence.answering(pad: pad, pointerOn: Prefs.padPointer, mayClick: PadPointerAccess.granted,
+                                                                               allowedAfterRestart: PadPointerAccess.state == .afterRestart),
                                          click: PadPart.r2.name(padSymbols.layout))
     }
 
@@ -3881,6 +3886,10 @@ final class LibraryModel: ObservableObject {
         // Two it didn't know (14.11.): either one up, and no quit got past it.
         pendingPower = nil
         offersConsoleMode = false
+        // Closed by Nightforge (a start, a quit), not answered: asked again another time (audit 0.4, SP5).
+        if offersPointerAccess { pointerAccessClosedHere = true }
+        offersPointerAccess = false
+        launchOptionQuestion = nil
     }
 
     /// The sheets over the library that are up, each by the state that holds it: what wine.log names when
@@ -3893,7 +3902,8 @@ final class LibraryModel: ObservableObject {
          ("saveChoice", saveChoice != nil), ("pendingDemoLicense", pendingDemoLicense != nil), ("d3dMetalDialog", d3dMetalDialog != nil),
          ("pendingCloudGame", pendingCloudGame != nil), ("pendingUninstall", pendingUninstall != nil),
          ("pendingLeftoverRemoval", pendingLeftoverRemoval != nil), ("pendingPower", pendingPower != nil),
-         ("offersConsoleMode", offersConsoleMode)].filter(\.1).map(\.0)
+         ("offersConsoleMode", offersConsoleMode), ("offersPointerAccess", offersPointerAccess),
+         ("launchOptionQuestion", launchOptionQuestion != nil)].filter(\.1).map(\.0)
     }
 
     /// From the setup sheet: this game keeps to its Windows version.
@@ -4025,9 +4035,27 @@ final class LibraryModel: ObservableObject {
                         MacUnityScreen.look(installDir: installDir, playerArguments: arguments))
             }.value
             let launchType = SteamProgram.macLaunchType(macLaunch)
+            // The launch option the player chose before the start (SteamLaunchChoice): by its type, or Steam's first program
+            // with the chosen one's arguments. Nil: as without a choice.
+            let chosen = SteamLaunchChoice.wayForStart(macLaunch, steered: SteamLaunchChoice.steered(macLaunch, program: "", profileExecutable: nil,
+                                                                                                    profileArguments: []),
+                                                       remembered: SteamLaunchChoice.remembered(appID: appID, steam: .mac))
+            var chosenType: String?
+            var chosenArguments: [String]?
+            switch chosen {
+            case .type(let type)?: chosenType = type
+            case .firstWith(let extra)?: chosenArguments = extra
+            case .first?, nil: break
+            }
+            // The player's own arguments: not by the chosen option's type, which passes none (SteamLaunchChoice.keepsArguments).
+            if let dropped = SteamLaunchChoice.keepsArguments(chosen, arguments: Launcher.splitArguments(arguments)).dropped {
+                GameLog.note("Mac version of \(game.name): the launch option the player chose, \(dropped), would start without \(arguments)"
+                             + " – it starts Steam's first, as without a choice")
+                chosenType = nil
+            }
             // A Unity Mac version's first start in full screen (MacUnityScreen), where steam://run carries the switch:
             // not with several launch options, which go by steam://launch without arguments.
-            let carries = launchType == nil || !arguments.isEmpty
+            let carries = chosenType == nil && (chosenArguments != nil || launchType == nil || !arguments.isEmpty)
             if let note = MacUnityScreen.note(screen, game: game.name) {
                 GameLog.note(carries ? note : "Mac version of \(game.name): several launch options, Steam's own way – no switch")
             }
@@ -4042,15 +4070,23 @@ final class LibraryModel: ObservableObject {
             // first straight away; it passes no arguments. Arguments – the player's own or the full-screen
             // switch – go by -applaunch: by steam://run Steam asks whether to pass them (SteamProgram.macHandOver).
             let way = SteamProgram.macHandOver(macLaunch, arguments: withScreen)
-            let command: String
+            var command: String
             if case .launch(let type) = way { command = "launch/\(appID)/\(type)" } else { command = "run/\(appID)" + extra }
+            if let chosenType {
+                command = "launch/\(appID)/\(chosenType)"
+                GameLog.note("Mac version of \(game.name) starts the launch option the player chose, \(chosenType)")
+            }
             // -applaunch starts the first option and takes arguments. Tried once; with no Steam to take it, or a resend
             // (Steam didn't note it), it goes the old way, where Steam may ask.
-            var handOver = way == .applaunch
+            var handOver = chosenType == nil && (chosenArguments != nil || way == .applaunch)
+            // The chosen option's arguments go after Steam's first, and the switch with them (-applaunch takes arguments).
+            let handed = chosenArguments.map { $0 + Launcher.splitArguments(withScreen) } ?? Launcher.splitArguments(withScreen)
+            if let chosenArguments { GameLog.note("Mac version of \(game.name) starts the launch option the player chose: \(chosenArguments.joined(separator: " "))") }
             let run = {
-                if handOver {
+                // A resend keeps the chosen option's arguments: they only go by -applaunch (audit 0.4, SP3).
+                if handOver || chosenArguments != nil {
                     handOver = false
-                    if MacSteam.applaunch(appID, arguments: Launcher.splitArguments(withScreen)) { return }
+                    if MacSteam.applaunch(appID, arguments: handed) { return }
                 }
                 MacSteam.open(command)
             }
@@ -4380,10 +4416,46 @@ final class LibraryModel: ObservableObject {
 
     func askForHomeButton() { input.askForHomeButton() }
 
-    /// "Console Mode" in the request.
+    /// "Console Mode" in the request. Without macOS's Accessibility permission a second sheet follows, once the window is in
+    /// full screen: the pad's pointer can't click in Steam's windows without it (ConsoleMode.asksForAccess).
     func acceptConsoleMode() {
         offersConsoleMode = false
         setConsoleMode(true, by: "the request")
+        Task {
+            try? await Task.sleep(for: .seconds(ConsoleMode.accessSheetAfter))
+            guard self.consoleMode, NSApp.isActive, self.openSheets.isEmpty,
+                  ConsoleMode.asksForAccess(allowed: PadPointerAccess.state != .missing, pointerOn: Prefs.padPointer,
+                                            askedBefore: ConsoleMode.accessAsked(), starting: self.launchingID != nil,
+                                            gameOn: self.gameOnScreen) else { return }
+            GameLog.note("Console mode: asked about Accessibility, it's missing")
+            self.offersPointerAccess = true
+        }
+    }
+
+    /// "Allow …" on the second sheet: macOS's own question, or System Settings at the page (PadPointerAccess.ask, as in
+    /// Settings › Controller). Noted, so it isn't asked again by itself.
+    func allowPointerAccess() {
+        offersPointerAccess = false
+        UserDefaults.standard.set(true, forKey: ConsoleMode.accessAskedKey)
+        GameLog.note("Console mode: Accessibility – allow")
+        PadPointerAccess.ask()
+    }
+
+    /// The second sheet went, by B or Esc too: that counts as "Later". Not when Nightforge closed it (`closeSheets`).
+    func pointerAccessClosed() {
+        if pointerAccessClosedHere {
+            pointerAccessClosedHere = false
+            return
+        }
+        UserDefaults.standard.set(true, forKey: ConsoleMode.accessAskedKey)
+    }
+    private var pointerAccessClosedHere = false
+
+    /// "Later" on the second sheet: not asked again by itself; Settings › Controller keeps the line.
+    func laterPointerAccess() {
+        offersPointerAccess = false
+        UserDefaults.standard.set(true, forKey: ConsoleMode.accessAskedKey)
+        GameLog.note("Console mode: Accessibility – later")
     }
 
     /// "Not Now" in the request: not asked again by itself; the small menu and Settings › Controller have it.

@@ -647,6 +647,15 @@ enum Launcher {
         // The program GameProgram picks, as Steam reaches it: its own launch option or the LaunchOptions.
         let layer = options.graphics == .automatic ? (profile?.graphics ?? Engine.defaultGraphics) : options.graphics
         let route = game.bottle.isBuiltIn ? SteamProgram.route(game, layer: layer, options: options, profile: profile) : .standard
+        // The launch option the player chose before the start (SteamLaunchChoice), where Nightforge doesn't pick the program.
+        let chosen: SteamLaunchChoice.Way? = {
+            guard game.bottle.isBuiltIn, route == .standard else { return nil }
+            let entries = SteamCatalog.launchEntries(appID: game.appID, steamRoot: game.steamRoot)
+            let steered = SteamLaunchChoice.steered(entries, program: options.program, profileExecutable: profile?.executable,
+                                                    profileArguments: profile?.arguments ?? [])
+            return SteamLaunchChoice.wayForStart(entries, steered: steered,
+                                                 remembered: SteamLaunchChoice.remembered(appID: game.appID, steam: .windows))
+        }()
         if game.bottle.isBuiltIn {
             ShaderCaches.limitTranslationsBeforeStart()
             D3DMetalCaches.select(version: Engine.deployedD3DMetalVersion(wine: runner))
@@ -692,11 +701,32 @@ enum Launcher {
             gameArguments += recipe.arguments  // the profile's for this layer, the way's, the switch past its launcher window
         }
         gameArguments += splitArguments(options.extraArgs)
+        // The chosen option by its type would drop these: then Steam's first, as without a choice (SteamLaunchChoice.keepsArguments).
+        let kept = SteamLaunchChoice.keepsArguments(chosen, arguments: gameArguments)
+        if let dropped = kept.dropped {
+            GameLog.note("\(game.name): the launch option the player chose, \(dropped), would start without this start's arguments"
+                         + " (\(gameArguments.joined(separator: " "))) – it starts Steam's first, as without a choice")
+        }
         let name = { (path: String) in (path.replacingOccurrences(of: "\\", with: "/") as NSString).lastPathComponent }
         let standard = { name(SteamCatalog.launchExecutable(appID: game.appID, steamRoot: game.steamRoot) ?? "") }
         switch route {
         case .standard:
-            arguments += ["-silent", "-applaunch", String(game.appID)] + gameArguments
+            switch kept.way {
+            case .type(let type)?:
+                // The chosen launch option by its type: Steam starts it without asking, and passes no arguments.
+                arguments += ["-silent", SteamProgram.url(appID: game.appID, type: type)]
+                GameLog.note("\(game.name) starts the launch option the player chose, \(type)")
+                if let programs = SteamLaunchChoice.otherProgram(type: type, in: SteamCatalog.launchEntries(appID: game.appID, steamRoot: game.steamRoot)) {
+                    GameLog.note("\(game.name): the chosen option starts \(programs.chosen), not Steam's first \(programs.first);"
+                                 + " the graphics way \(layer.rawValue) was picked for \(programs.first)")
+                }
+            case .firstWith(let extra)?:
+                // The same program as Steam's first option, with the chosen one's arguments after the first's.
+                arguments += ["-silent", "-applaunch", String(game.appID)] + extra + gameArguments
+                GameLog.note("\(game.name) starts the launch option the player chose: \(standard()) \(extra.joined(separator: " "))")
+            case .first?, nil:
+                arguments += ["-silent", "-applaunch", String(game.appID)] + gameArguments
+            }
         case .option(let type, let executable):
             arguments += ["-silent", SteamProgram.url(appID: game.appID, type: type)]
             GameLog.note("\(game.name) starts Steam's launch option \(type) (\(name(executable))) instead of \(standard())"

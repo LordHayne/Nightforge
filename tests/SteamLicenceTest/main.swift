@@ -155,8 +155,15 @@ struct SteamLicenceTest {
         }
         check(how(.none) == .mouse, "no controller")
         check(how(.touchpad) == .touchpad && how(.stick) == .stick, "the pad there is")
-        check(how(.touchpad, click: false) == .mouse, "without Accessibility a click never arrives")
-        check(how(.stick, on: false) == .mouse, "the pointer switched off")
+        check(how(.touchpad, click: false) == .allowOnce && how(.stick, click: false) == .allowOnce,
+              "without Accessibility a click never arrives: the bar says where to allow it once (23.11.2026)")
+        check(how(.none, click: false) == .mouse, "no controller, no permission: the mouse, as before")
+        check(SteamLicence.answering(pad: .stick, pointerOn: true, mayClick: false, allowedAfterRestart: true) == .afterRestart,
+              "allowed while Nightforge runs: not \"allow it once\" again, but from the next start (SP4)")
+        check(SteamLicence.answering(pad: .touchpad, pointerOn: true, mayClick: true, allowedAfterRestart: true) == .touchpad,
+              "working now wins")
+        check(how(.stick, on: false) == .mouse && how(.touchpad, on: false, click: false) == .mouse,
+              "the pointer switched off: the mouse, nothing about a permission it wouldn't use")
     }
 
     static func seam() {

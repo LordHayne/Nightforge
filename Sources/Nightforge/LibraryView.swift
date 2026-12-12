@@ -253,6 +253,25 @@ struct LibraryView: View {
                     .padFocus("consoleMode.yes", cornerRadius: 21, preferred: true, activate: { model.acceptConsoleMode() })
             }
         }
+        .sheet(isPresented: $model.offersPointerAccess, onDismiss: { model.pointerAccessClosed() }) {
+            // B (the sheet's own way back) is "Later" too.
+            // After "Console Mode", only while macOS's Accessibility permission is missing (the user's choice of 23.11.2026):
+            // the pad's pointer can't click in Steam's windows without it. A opens macOS's question or System Settings.
+            GlassQuestion(L10n.t("Also in Steam's windows?"),
+                          message: L10n.t("So the controller can click there, it needs the Accessibility permission once. You give it with the mouse or trackpad."),
+                          id: "pointerAccess") {
+                Button(L10n.t("Later")) { model.laterPointerAccess() }
+                    .buttonStyle(GlassTextButtonStyle())
+                    .padFocus("pointerAccess.later", cornerRadius: 21, activate: { model.laterPointerAccess() })
+                Button(L10n.t("Allow …")) { model.allowPointerAccess() }
+                    .buttonStyle(GlassTextButtonStyle(prominent: true))
+                    .keyboardShortcut(.defaultAction)
+                    .padFocus("pointerAccess.allow", cornerRadius: 21, preferred: true, activate: { model.allowPointerAccess() })
+            }
+        }
+        .sheet(item: $model.launchOptionQuestion) { question in
+            LaunchOptionSheet(question: question)
+        }
         .sheet(item: $model.pendingUninstall) { game in
             GlassQuestion(game.isInstalled ? L10n.t("Uninstall %@?", game.name) : L10n.t("Cancel the download of %@?", game.name),
                           message: game.downloadRefused ? L10n.t("Nightforge takes the download request back from Steam. Nothing was downloaded.")
@@ -1311,7 +1330,8 @@ private struct NoResults: View {
 // MARK: - Selected game
 
 /// The selected game big: on Home what you need to press Play (`compact`), on its page everything.
-private struct GameDetail: View {
+/// Not private: ModelFlowsTest lays its page out off screen (the launch option row, 28.11.2026).
+struct GameDetail: View {
     let game: Game
     var compact = false
     /// On Home's stage: what the game is there (StarterPicks, HomeRail.stage).
@@ -1322,6 +1342,10 @@ private struct GameDetail: View {
     @State private var logo: NSImage?
     /// The Metacritic score the store gave when Steam's catalog on the Mac had none.
     @State private var askedScore: Int?
+    /// The Steam launch options its page offers (LaunchOptionRow), with the game they were read for; nil when there's no
+    /// choice. Read here, on the page's stack, not in the row: a row that is empty until they're read never appears, so a
+    /// task of its own never ran (the Wukong benchmark's page, 28.11.2026).
+    @State private var launchOptions: (game: Game.ID, options: LaunchOptionChoices)?
 
     static func openBatterySettings() {
         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Battery-Settings.extension")!)
@@ -1497,6 +1521,9 @@ private struct GameDetail: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
+            if !compact, game.provider == .steam, game.isInstalled, let launchOptions, launchOptions.game == game.id {
+                LaunchOptionRow(game: game, options: launchOptions.options)
+            }
             if !compact && game.providers.count > 1 {
                 if game.install == .inStore {
                     OtherStoresRow(game: game)
@@ -1573,6 +1600,11 @@ private struct GameDetail: View {
         }
         .task(id: game.id) {
             logo = await ArtworkStore.shared.image(for: game, kind: .logo)
+        }
+        .task(id: LaunchOptionRow.reading(game, compact: compact)) {
+            guard !compact, game.provider == .steam, game.isInstalled else { launchOptions = nil; return }
+            let id = game.id
+            launchOptions = await model.launchOptionChoices(for: game).map { (id, $0) }
         }
         .task(id: game.id) {
             guard !compact, let steam, game.install != .inStore, facts?.metascore == nil else { return }

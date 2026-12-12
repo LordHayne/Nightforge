@@ -946,6 +946,8 @@ enum L10n {
         "Esc takes you back to Nightforge": "Mit Esc zurück zu Nightforge",
         "Steam is asking something": "Steam fragt etwas",
         "Answer with the mouse or trackpad": "Antworten mit Maus oder Trackpad",
+        "To use the controller, allow it once: Settings › Controller": "Für den Controller einmal erlauben: Einstellungen › Controller",
+        "The controller answers here from Nightforge's next start, until then the mouse or trackpad": "Der Controller antwortet hier ab dem nächsten Start von Nightforge, bis dahin Maus oder Trackpad",
         "Steam will show the licence once. After that, never again.": "Steam zeigt gleich einmal die Lizenz. Danach nie wieder.",
         "The licence, just once": "Einmal die Lizenz",
         "Steam only asks this at the first start.": "Steam fragt das nur beim ersten Start.",
@@ -981,6 +983,14 @@ enum L10n {
         "Preparing shaders for the first start …": "Shader werden beim ersten Start vorbereitet …",
         "Full Screen": "Vollbild",
         "Console mode?": "Konsolenmodus?",
+        "Also in Steam's windows?": "Auch in Steams Fenstern?",
+        "So the controller can click there, it needs the Accessibility permission once. You give it with the mouse or trackpad.":
+            "Damit der Controller dort klicken kann, braucht es einmal die Erlaubnis „Bedienungshilfen“. Die gibst du mit Maus oder Trackpad.",
+        "How should it start?": "Wie soll es starten?",
+        "The next start takes it. It stays for this game until you change it here.":
+            "Der nächste Start nimmt sie. Sie gilt für dieses Spiel, bis du sie hier änderst.",
+        "Launch option": "Startoption",
+        "Choose": "Wählen",
         "Nightforge fills the screen and keeps the Dock away while you play, too.": "Nightforge füllt den Bildschirm und hält das Dock auch beim Spielen fern.",
         "Console Mode": "Konsolenmodus",
         "Leave Console Mode": "Konsolenmodus beenden",
