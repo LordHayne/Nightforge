@@ -646,6 +646,10 @@ final class InputRouter {
                 if pressed { self?.jump(toStart: false) }
             }
         }
+        // R3 held, in the library by name: the d-pad and left stick go from letter to letter (LetterJump).
+        pad.rightThumbstickButton?.pressedChangedHandler = { [weak self, weak pad] _, _, pressed in
+            MainActor.assumeIsolated { if let pad { self?.letterButton(pressed, on: pad) } }
+        }
         // Both sticks held for two seconds open the overlay over a game, and close it again.
         pad.valueChangedHandler = { [weak self] gamepad, _ in
             MainActor.assumeIsolated { self?.watchHold(gamepad) }
@@ -667,6 +671,7 @@ final class InputRouter {
         }
         wakeIfIdle(pad, now: now)
         if pad.buttonOptions?.isPressed == true && pad.buttonMenu.isPressed { viewChorded = true }
+        if Self.holdsChord(pad) { LetterJump.shared.cancel() }  // L3 + R3: the overlay's, not the letters'
         let pressed = OverlayHold.stillHeld(thisPad: Self.holdsChord(pad), holdUnderWay: overlayHold.since != nil,
                                             anyPad: GCController.controllers().compactMap(\.extendedGamepad).contains(where: Self.holdsChord))
         let held = overlayHold.since != nil
@@ -690,6 +695,17 @@ final class InputRouter {
                 self.watchHold(pad)
             }
         }
+    }
+
+    private func letterButton(_ pressed: Bool, on pad: GCExtendedGamepad) {
+        let id = ObjectIdentifier(pad)
+        guard pressed else { return LetterJump.shared.release(id) }
+        guard let model, levelsFree, !keyboardHasPad, model.offersLetterJump, pad.leftThumbstickButton?.isPressed != true
+        else { return }
+        PadFocus.shared.clear()  // from the buttons back to the games
+        scrolls.clear()
+        scrollWithStick(0)
+        LetterJump.shared.press(id)
     }
 
     /// A or B, when a Windows game stands at a question (PadAnswer).
@@ -1170,6 +1186,7 @@ final class InputRouter {
         setHeld(Step())
         scrollWithStick(0)
         menuHold.cancel()
+        LetterJump.shared.cancel()
         menuHoldTimer?.invalidate()
         menuHoldTimer = nil
     }
@@ -1179,6 +1196,7 @@ final class InputRouter {
     private func scrollWithStick(_ y: Float) {
         // In a game or over the overlay the stick isn't Nightforge's.
         stickScroll = reach == .app && model?.padKeyboard == nil && !curtainCovers ? Self.stickSpeed(y) : 0
+        if LetterJump.shared.isHeld { stickScroll = 0 }  // held down for the letters, which tilts it a little
         guard stickScroll != 0 else {
             stickRows = 0
             stickScrollTimer?.invalidate()
@@ -1266,6 +1284,11 @@ final class InputRouter {
     private func perform(_ step: Step) -> Bool {
         guard let model else { return false }
         if curtainCovers { return true }  // a direction held as the curtain comes stops here
+        // R3 held: up and left the letter before, down and right the one after; held on, letter by letter.
+        if LetterJump.shared.isHeld, levelsFree, model.offersLetterJump {
+            model.jumpLetter(step.dx + step.dy)
+            return false
+        }
         if model.signingIn != nil { return false }  // the store's page has nothing for the pad
         // A screenshot shown big: left and right go through the others.
         if model.lightbox != nil, padWindow == nil || padWindow === Self.mainWindow {
@@ -1404,6 +1427,8 @@ struct PadSymbols: Equatable {
     var view: String? = "rectangle.on.rectangle.circle.fill"
     /// The right stick: it scrolls.
     var scroll = "r.joystick.fill"
+    /// The right stick pressed (R3): held, the library's letters; nil on a pad without it.
+    var rightClick: String? = "r.joystick.press.down.fill"
     /// The overlay's buttons (GameOverlay): both sticks pressed, or ☰ and ⧉ on a pad without stick buttons.
     var overlayChord = ["l.joystick.press.down.fill", "r.joystick.press.down.fill"]
     /// L1 and R1 as the controller prints them, for the chips beside Home | Library.
@@ -1435,6 +1460,7 @@ struct PadSymbols: Equatable {
         stick = Self.filled(pad.leftThumbstick.sfSymbolsName) ?? stick
         view = pad.buttonOptions.map { Self.filled($0.sfSymbolsName) ?? "rectangle.on.rectangle.circle.fill" }
         scroll = Self.filled(pad.rightThumbstick.sfSymbolsName) ?? scroll
+        rightClick = pad.rightThumbstickButton.map { Self.filled($0.sfSymbolsName) ?? "r.joystick.press.down.fill" }
         layout = PadLayout(pad)
         if layout == .playstation { shoulders = ["L1", "R1"] }
         if let left = pad.leftThumbstickButton, let right = pad.rightThumbstickButton {

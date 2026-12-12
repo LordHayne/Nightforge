@@ -2770,6 +2770,17 @@ Gebaut und getestet (`tests/GameMenuTest`), aber noch nie live gesehen. Die Akti
   - Sprachsuche über das Mac-Mikrofon (Taste halten und Spielnamen sagen, `SFSpeechRecognizer`): bequem, braucht aber
     eine Freigabe von macOS. Eher später.
   - Empfehlung: Buchstaben-Sprung und Bildschirmtastatur zusammen, Sprache später.
+  - **Buchstaben-Sprung gebaut am 8.12.** (`claude/plan04-0712-04`, `LetterJump.swift`, `tests/LetterJumpTest`): In der
+    Bibliothek bei Sortierung „Name“ **R3 halten** (rechter Stick drücken), dann Steuerkreuz oder linker Stick: ↑/← zum
+    vorigen, ↓/→ zum nächsten Anfangsbuchstaben, gehalten geht es weiter. Am rechten Rand steht solange die Leiste
+    „# A–Z“, der eigene Buchstabe in der Akzentfarbe, Buchstaben ohne Spiel blass (sie werden übersprungen). Die
+    Hinweisleiste nennt „R3 Halten: A–Z“. Nicht bei einer Suche oder anderer Sortierung. R3 war allein frei (nur L3 + R3
+    öffnet das Overlay); kommt L3 dazu, verschwindet die Leiste.
+    - **Offene Wahl:** „The Forest“ steht unter T, weil das Raster so sortiert. „The“ zu überlesen hieße, auch die
+      Sortierung zu ändern.
+    - **Live prüfen:** (1) R3 halten geht am DualSense bequem, der rechte Stick scrollt dabei nicht. (2) Leiste im Fenster
+      und am Fernseher gut lesbar, verdeckt keine Cover störend. (3) Hinweisleiste im kleinen Fenster nicht zu voll.
+      (4) L3 + R3 öffnet im Spiel weiter das Overlay.
 
 ## Darstellung und Leistung
 
@@ -3947,6 +3958,24 @@ pixelgleich mit vorher, außer den Korrekturen unten. In der echten App prüfen:
   - Erst klären: Wie bringt man Steam zuverlässig zu einem sofortigen Update, ohne das Spiel zu starten?
     Kandidaten: Steams Update-Fenster in `config.vdf`, `ScheduledAutoUpdate`, Konsolenbefehl `app_update`.
     Mit Belegen, keine Experimente am echten Konto des Nutzers ohne Absprache.
+  - **Epic und GOG gebaut am 8.12.** (`claude/plan04-0712-04`; `BackgroundUpdates.swift` Planer und Läufer,
+    `BackgroundUpdatesModel.swift` Anbindung, `tests/BackgroundUpdatesTest`). Schalter in Einstellungen › Allgemein
+    „Epic- und GOG-Spiele aktuell halten“, **ab Werk aus**, bis der Nutzer es live gesehen hat.
+    - Fragt die Stores beim Einschalten bzw. Start und alle 6 h, aktualisiert eins nach dem anderen (zuletzt gespielt
+      zuerst) über dasselbe `update` wie „Aktualisieren & spielen“.
+    - Wartet bei: Spiel oder Start (danach 2 min), Download des Nutzers, Akku oder schwachem Netzteil, Stromsparmodus,
+      Hotspot/Datensparmodus/offline, offenen Optionen, Einstellungen oder Schnellmenü, Verschieben, Deinstallieren,
+      offener Spielseite desselben Stores. Unter 10 GB frei lädt es nichts. Beim Beenden endet das Update mit.
+    - Home: „… wird im Hintergrund aktualisiert“, danach „3 Spiele wurden aktualisiert“ bis zum nächsten Spiel.
+    - **Risiko, offen:** Wird ein Update abgebrochen und das Spiel dann **offline** gestartet, startet es wie bei
+      „Aktualisieren & spielen“ ohne Update, auch wenn schon Dateien getauscht sind. Ob ein halb aktualisiertes Spiel
+      dann läuft, ist nicht geprüft.
+    - Ein hängender Download (auch von Steam) hält die Updates an, solange er läuft.
+    - **Live prüfen** (nur mit wirklich wartendem Update): (1) Schalter an, Netzteil: im `wine.log` „Background
+      update: … begins“, auf Home die Zeile, am Ende „updated“. (2) Während des Updates ein Spiel starten: „called
+      off“, kein legendary/gogdl mehr in `ps`, das Spiel startet normal. (3) Genau das aktualisierende Spiel starten:
+      „Aktualisieren & spielen“ macht weiter, wo es stand. (4) Währenddessen etwas herunterladen: der Download beginnt
+      nach wenigen Sekunden. (5) Nightforge beenden: kein legendary/gogdl bleibt übrig. (6) Netzteil ziehen: Pause.
   - Später vielleicht Updates über Nacht bei geschlossenem Nightforge. Das braucht einen Hintergrunddienst; siehe auch
     Roadmap 4.4 (Reihenfolge, Pause, über Nacht).
 

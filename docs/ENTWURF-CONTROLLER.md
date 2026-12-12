@@ -16,6 +16,10 @@ Quellen: `InputRouter.swift`, `PadFocus.swift`, `LibraryModel.swift` (`move`, `m
 `back`, Route), `Navigation.swift`, `PadDrawing.swift` (Controller-Test), `GameOverlay.swift`, die `HintBar` in
 `LibraryView.swift`, alle `.padFocus`-Stellen, `docs/ROADMAP.md` (Phase 0 und 5) und `docs/TODO.md` (Controller).
 
+**Nachtrag 8.12.:** In der Bibliothek bei Sortierung „Name“ springt **R3 halten** + Steuerkreuz/linker Stick von
+Anfangsbuchstabe zu Anfangsbuchstabe (`LetterJump.swift`). R3 allein hatte vorher keine Aufgabe; L3 + R3 bleibt das
+Overlay.
+
 **Tasten:** Xbox-Namen, DualSense in Klammern: A (✕), B (○), X (□), Y (△), LB/RB (L1/R1), LT/RT (L2/R2),
 LS/RS (L3/R3), ☰ (Options), ⧉ Ansicht (Create), Xbox-Taste (PS). „Rahmen“ ist die Pad-Markierung von `PadFocus`.
 

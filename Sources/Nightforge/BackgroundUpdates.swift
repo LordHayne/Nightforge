@@ -1,0 +1,210 @@
+import Foundation
+
+/// Epic's and GOG's games kept up to date while Nightforge is open (docs/recherche/updates.md, sections 3, 4 and 8):
+/// when to look, what comes first, and when to wait. Only rules, no store and no clock of its own.
+struct UpdatePlanner {
+    /// The Mac and the player right now.
+    struct Conditions: Equatable {
+        var onBattery = false
+        /// A charger that can't keep up (ChargerCheck).
+        var weakCharger = false
+        var lowPower = false
+        /// A network that isn't a hotspot or in Low Data Mode, and there is one.
+        var network = true
+        /// A game runs, starts or is on its way back.
+        var gameOrStart = false
+        /// Something the player asked for downloads now.
+        var userDownload = false
+        /// The player changes what's installed where, or may be about to: options, Settings, a move, an uninstall.
+        var playerBusy = false
+        /// The game whose page is open. Its store is left alone: a store that loads counts as busy, and the page's
+        /// Move would be missing.
+        var open: GameID?
+    }
+
+    enum Pause: Equatable { case battery, charger, lowPower, network, game, justPlayed, download, busy }
+
+    /// A game with an update waiting.
+    struct Candidate: Equatable {
+        var id: GameID
+        var name: String
+        var lastPlayed: Date?
+        /// Free room where it's installed; nil when the Mac doesn't say.
+        var free: Int64?
+    }
+
+    /// The stores are asked for new versions this often.
+    static let checkEvery: TimeInterval = 6 * 3600
+    /// After a game, before anything loads again: the player may start the next one.
+    static let restAfterGame: TimeInterval = 120
+    /// Less room than this and nothing loads unasked; legendary and gogdl check the update itself.
+    static let minimumFree: Int64 = 10_000_000_000
+
+    private var checked: Date?
+    private var played: Date?
+    private var notBefore: [GameID: Date] = [:]
+
+    /// Every look: when a game was last on.
+    mutating func observe(_ conditions: Conditions, now: Date) {
+        if conditions.gameOrStart { played = now }
+    }
+
+    /// Why nothing loads now; nil: it may. A game first: it's what the player notices.
+    func pause(_ conditions: Conditions, now: Date) -> Pause? {
+        if conditions.gameOrStart { return .game }
+        if conditions.userDownload { return .download }
+        if conditions.playerBusy { return .busy }
+        if conditions.onBattery { return .battery }
+        if conditions.weakCharger { return .charger }
+        if conditions.lowPower { return .lowPower }
+        if !conditions.network { return .network }
+        if let played, now.timeIntervalSince(played) < Self.restAfterGame { return .justPlayed }
+        return nil
+    }
+
+    func wantsCheck(now: Date) -> Bool {
+        checked.map { now.timeIntervalSince($0) >= Self.checkEvery } ?? true
+    }
+
+    mutating func noteCheck(now: Date) { checked = now }
+
+    /// The next to update: played last comes first (what's likely played next), never played last, then by name.
+    func next(_ candidates: [Candidate], open: GameID?, now: Date) -> Candidate? {
+        candidates.filter { game in
+            game.id.provider != open?.provider && (notBefore[game.id] ?? .distantPast) <= now && (game.free ?? .max) >= Self.minimumFree
+        }.min { a, b in
+            let first = a.lastPlayed ?? .distantPast, second = b.lastPlayed ?? .distantPast
+            return first != second ? first > second : a.name.localizedStandardCompare(b.name) == .orderedAscending
+        }
+    }
+
+    /// How an update ended, and so when this game may have its turn again. One that was called off isn't
+    /// recorded: it carries on at the next chance.
+    mutating func record(_ outcome: StoreUpdate, of id: GameID, now: Date) {
+        let wait: TimeInterval
+        switch outcome {
+        case .updated, .addOnFailed, .failed: wait = Self.checkEvery  // done, or not to be tried over and over
+        case .skipped(.busy): wait = 5 * 60
+        case .skipped(.offline): wait = 30 * 60
+        }
+        notBefore[id] = now.addingTimeInterval(wait)
+    }
+}
+
+/// What the updater needs from the app: the real one drives legendary and gogdl (BackgroundUpdatesModel), the test's
+/// only writes down what was asked.
+@MainActor
+protocol UpdateWork: AnyObject {
+    /// The switch in Settings.
+    var updatesEnabled: Bool { get }
+    var updateConditions: UpdatePlanner.Conditions { get }
+    /// Asks the stores for new versions; the candidates follow.
+    func checkForUpdates() async
+    var updateCandidates: [UpdatePlanner.Candidate] { get }
+    /// Updates one game. Cancelled, it stops its tool; what's loaded stays for next time.
+    func runUpdate(_ id: GameID) async -> StoreUpdate
+    /// Waits until a called-off update's tool is really gone, so a start right after finds it free.
+    func updateStopped(_ id: GameID) async
+    /// The game's files changed.
+    func updateFinished(_ id: GameID)
+    /// The Mac stays awake while `name` loads; nil: it may sleep.
+    func keepAwake(updating name: String?)
+}
+
+/// Runs the plan: one update at a time, stepping aside whenever the planner says wait.
+@MainActor
+final class BackgroundUpdater: ObservableObject {
+    @Published private(set) var updating: UpdatePlanner.Candidate?
+    /// The games brought up to date since the last game was on, for Home's quiet line.
+    @Published private(set) var updated: [String] = []
+
+    weak var work: UpdateWork?
+    var now: () -> Date = Date.init
+    private var planner = UpdatePlanner()
+    private var job: Task<Void, Never>?
+    private var stopping: Task<Void, Never>?
+
+    /// One look, every few seconds.
+    func look() async {
+        guard let work else { return }
+        guard work.updatesEnabled else {
+            await stepAside()
+            if !updated.isEmpty { updated = [] }
+            return
+        }
+        let conditions = work.updateConditions
+        let time = now()
+        planner.observe(conditions, now: time)
+        if conditions.gameOrStart, !updated.isEmpty { updated = [] }  // seen by now
+        if planner.pause(conditions, now: time) != nil { return await stepAside() }
+        if let updating {
+            if updating.id.provider == conditions.open?.provider { await stepAside() }
+            return
+        }
+        if planner.wantsCheck(now: time) {
+            planner.noteCheck(now: time)
+            return await work.checkForUpdates()
+        }
+        guard job == nil, let next = planner.next(work.updateCandidates, open: conditions.open, now: time) else { return }
+        start(next)
+    }
+
+    private func start(_ game: UpdatePlanner.Candidate) {
+        updating = game
+        work?.keepAwake(updating: game.name)
+        job = Task { [weak self] in
+            guard !Task.isCancelled, let work = self?.work else { return }
+            let outcome = await work.runUpdate(game.id)
+            guard !Task.isCancelled else { return }  // called off: `stepAside` clears up
+            self?.ended(game, outcome)
+        }
+    }
+
+    private func ended(_ game: UpdatePlanner.Candidate, _ outcome: StoreUpdate) {
+        planner.record(outcome, of: game.id, now: now())
+        clear()
+        switch outcome {
+        case .updated, .addOnFailed:
+            if !updated.contains(game.name) { updated.append(game.name) }
+            work?.updateFinished(game.id)
+        case .failed:
+            work?.updateFinished(game.id)  // it may be half way: the library looks again
+        case .skipped:
+            break
+        }
+    }
+
+    private func clear() {
+        job = nil
+        updating = nil
+        work?.keepAwake(updating: nil)
+    }
+
+    /// Calls off the update under way and waits until it's really over: before a start, an uninstall, a move.
+    func stepAside() async {
+        if let stopping { return await stopping.value }
+        guard let job, let game = updating else { return }
+        let stop = Task {
+            job.cancel()
+            await job.value
+            await work?.updateStopped(game.id)
+            clear()
+            stopping = nil
+        }
+        stopping = stop
+        await stop.value
+    }
+
+    /// The one under way, for a quit that can't wait for `stepAside`.
+    var isUpdating: Bool { job != nil }
+
+    /// Home's line: what loads now, else what came in since the last game.
+    var note: String? {
+        if let updating { return L10n.t("%@ is updating in the background", updating.name) }
+        switch updated.count {
+        case 0: return nil
+        case 1: return L10n.t("%@ was updated", updated[0])
+        default: return L10n.t("%ld games were updated", updated.count)
+        }
+    }
+}

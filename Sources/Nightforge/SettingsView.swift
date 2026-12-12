@@ -204,6 +204,7 @@ private struct GeneralSettings: View {
     @AppStorage(Prefs.Keys.notifyDownloads) private var notifyDownloads = true
     @AppStorage(Prefs.Keys.keepAwakeMinutes) private var keepAwakeMinutes = 0
     @AppStorage(Prefs.Keys.saveBattery) private var saveBattery = false
+    @AppStorage(Prefs.Keys.backgroundUpdates) private var backgroundUpdates = false
     @AppStorage(Prefs.Keys.reduceMotion) private var reduceMotionSetting = ""
     @AppStorage(Prefs.Keys.largerText) private var largerText = false
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
@@ -259,6 +260,15 @@ private struct GeneralSettings: View {
                     }
                 }
                 .padFocus("settings.saveBattery", toggle: $saveBattery)
+                Toggle(isOn: $backgroundUpdates) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(L10n.t("Keep Epic and GOG games up to date"))
+                        Text(L10n.t("While Nightforge is open and the Mac is plugged in, updates load one after the other. They wait while you play or download something, and on a personal hotspot."))
+                            .font(size: 10)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .padFocus("settings.backgroundUpdates", toggle: $backgroundUpdates)
                 }
                 if part == .advanced {
                 Toggle(isOn: $performanceHUD) {

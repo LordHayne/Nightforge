@@ -877,6 +877,11 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
     private var updates: [String: DetachedProcess] = [:]
     private var updatingGame: String?
 
+    /// The legendaries an update has running, ended at once (a quit during a background update).
+    func stopUpdateProcesses() {
+        for process in updates.values { Legendary.stop(process.processIdentifier) }
+    }
+
     /// What brings an installed game up to date, in order: the game when Epic has a newer build,
     /// then its add-ons that are behind or not on the Mac yet (bought later, or a download that
     /// stopped) – except ones known to have nothing to download.
