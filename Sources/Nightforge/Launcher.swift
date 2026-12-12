@@ -365,7 +365,8 @@ enum GameOptionsStore {
     /// "Balanced" is no choice any more. Where it gave the same result as Automatic (Sharp & smooth on,
     /// a Retina screen) it becomes Automatic; otherwise Custom with what it did: MetalFX on and the even
     /// frame rate (left to the profile and the display while Sharp & smooth is on, fixed while it is off).
-    static func migrated(_ options: GameOptions, sharpAndSmooth: Bool, retina: Bool, refreshRate: Int) -> GameOptions {
+    static func migrated(_ options: GameOptions, sharpAndSmooth: Bool, retina: Bool, refreshRate: Int,
+                         metalFXAllowed: Bool = true) -> GameOptions {
         guard options.preset == .balanced else { return options }
         var result = options
         if sharpAndSmooth && retina {
@@ -373,7 +374,8 @@ enum GameOptionsStore {
         } else {
             result.preset = .custom
             result.graphics = .automatic
-            result.upscaling = .on
+            // A profile that rules MetalFX out held for Balanced too; Automatic is off here and follows the profile.
+            result.upscaling = metalFXAllowed ? .on : .automatic
             result.frameLimit = sharpAndSmooth ? nil : GameOptions.evenLimit(refreshRate)
         }
         return result
@@ -384,13 +386,16 @@ enum GameOptionsStore {
     /// games were converted.
     @discardableResult
     static func migrateBalanced(defaults: UserDefaults = .standard, sharpAndSmooth: Bool = Prefs.sharpAndSmooth,
-                                retina: Bool = Hardware.current.retina, refreshRate: Int = 60) -> Int {
+                                retina: Bool = Hardware.current.retina, refreshRate: Int = 60,
+                                withoutMetalFX: () -> Set<String> = { [] }) -> Int {
         guard !defaults.bool(forKey: migrationKey) else { return 0 }
         var converted = 0
+        let ruledOut = withoutMetalFX()  // asked only when there's something to migrate
         for (name, value) in defaults.dictionaryRepresentation() where name.hasPrefix("options.") && !name.hasPrefix(backupPrefix) {
             guard let data = value as? Data, let old = try? JSONDecoder().decode(GameOptions.self, from: data),
                   old.preset == .balanced else { continue }
-            let new = migrated(old, sharpAndSmooth: sharpAndSmooth, retina: retina, refreshRate: refreshRate)
+            let new = migrated(old, sharpAndSmooth: sharpAndSmooth, retina: retina, refreshRate: refreshRate,
+                               metalFXAllowed: !ruledOut.contains(String(name.dropFirst("options.".count))))
             guard let encoded = try? JSONEncoder().encode(new) else { continue }
             defaults.set(data, forKey: backupPrefix + name.dropFirst("options.".count))
             defaults.set(encoded, forKey: name)
@@ -399,6 +404,13 @@ enum GameOptionsStore {
         defaults.set(true, forKey: migrationKey)
         if converted > 0 { defaults.set(converted, forKey: migrationNoticeKey) }
         return converted
+    }
+
+    /// The migration's one-time hint: the sentence to show while it is due, then never again.
+    static func takeMigrationNotice(defaults: UserDefaults = .standard) -> String? {
+        guard defaults.integer(forKey: migrationNoticeKey) > 0 else { return nil }
+        defaults.removeObject(forKey: migrationNoticeKey)
+        return L10n.t("Your settings were moved to the new graphics choice.")
     }
 
     private static func key(_ game: GameID) -> String { "options.\(game.key)" }

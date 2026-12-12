@@ -285,6 +285,7 @@ struct LibraryView: View {
             model.startInput()
             if model.games.isEmpty { model.reload() }
             model.startBackgroundSteam()
+            if let notice = GameOptionsStore.takeMigrationNotice() { Toasts.shared.show(notice) }
             GameTestRun.watch(model)  // only ever its switch starts a game test
         }
     }

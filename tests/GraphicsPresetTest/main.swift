@@ -182,6 +182,11 @@ struct GraphicsPresetTest {
         let sharpOff = GameOptionsStore.migrated(balancedOptions(), sharpAndSmooth: false, retina: true, refreshRate: 120)
         check(sharpOff.preset == .custom && sharpOff.upscaling == .on && sharpOff.frameLimit == 60, "Sharp & smooth off: Custom, MetalFX on, the even 60")
         check(GameOptionsStore.migrated(sharpOff, sharpAndSmooth: true, retina: true, refreshRate: 120) == sharpOff, "other options pass through unchanged")
+        for (sharp, retina) in [(false, true), (true, false), (true, true)] {
+            let ruled = GameOptionsStore.migrated(balancedOptions(), sharpAndSmooth: sharp, retina: retina, refreshRate: 120,
+                                                  metalFXAllowed: false)
+            check(ruled.upscaling == .automatic, "a profile that rules MetalFX out is heeded (sharp \(sharp), Retina \(retina))")
+        }
         for kept in [GraphicsPreset.fastest, .compatible, .automatic] {
             var o = GameOptions()
             o.choose(kept)
@@ -211,6 +216,13 @@ struct GraphicsPresetTest {
         scratch.set(balancedData, forKey: "options.\(two.key)")
         check(GameOptionsStore.migrateBalanced(defaults: scratch, sharpAndSmooth: true, retina: true, refreshRate: 120) == 0
               && load(two)?.preset == .balanced, "it runs once")
+        check(GameOptionsStore.takeMigrationNotice(defaults: scratch) != nil, "the hint is shown")
+        check(GameOptionsStore.takeMigrationNotice(defaults: scratch) == nil, "… once")
+        scratch.removeObject(forKey: GameOptionsStore.migrationKey)
+        scratch.set(balancedData, forKey: "options.\(one.key)")
+        GameOptionsStore.migrateBalanced(defaults: scratch, sharpAndSmooth: false, retina: true, refreshRate: 120,
+                                         withoutMetalFX: { [one.key] })
+        check(load(one)?.upscaling == .automatic && load(one)?.preset == .custom, "the stored migration heeds it too")
         scratch.removePersistentDomain(forName: suite)
 
         print(failures == 0 ? "✓ all checks passed" : "\(failures) checks failed")
