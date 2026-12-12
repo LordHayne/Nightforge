@@ -57,7 +57,9 @@ struct SettingsView: View {
                 case .advanced:
                     Form {
                         GeneralSettings(part: .advanced)
+                        ControllerFineSettings()
                         StoresSettings(part: .advanced)
+                        MaintenanceSettings()
                         AboutSettings()
                     }
                     .frame(idealHeight: 480)  // the list of projects scrolls
@@ -201,7 +203,6 @@ private struct GeneralSettings: View {
     @AppStorage(Prefs.Keys.sharpAndSmooth) private var sharpAndSmooth = true
     @AppStorage(Prefs.Keys.notifyDownloads) private var notifyDownloads = true
     @AppStorage(Prefs.Keys.keepAwakeMinutes) private var keepAwakeMinutes = 0
-    @State private var loginItem = LoginItem.state(of: SMAppService.mainApp.status)
     @AppStorage(Prefs.Keys.saveBattery) private var saveBattery = false
     @AppStorage(Prefs.Keys.reduceMotion) private var reduceMotionSetting = ""
     @AppStorage(Prefs.Keys.largerText) private var largerText = false
@@ -214,12 +215,6 @@ private struct GeneralSettings: View {
         case let hours where hours % 60 == 0: return L10n.t("%ld hours", hours / 60)
         default: return L10n.t("%ld minutes", minutes)
         }
-    }
-
-    /// On while it's registered, also while macOS still waits for its OK.
-    private var startsAtLogin: Binding<Bool> {
-        Binding(get: { loginItem != .off },
-                set: { loginItem = LoginItem.set($0, service: SMAppService.mainApp, note: { GameLog.note($0) }) })
     }
 
     var body: some View {
@@ -285,24 +280,6 @@ private struct GeneralSettings: View {
                     }
                 }
                 .padFocus("settings.notify", toggle: $notifyDownloads)
-                }
-                if part == .basic {
-                Toggle(isOn: startsAtLogin) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(L10n.t("Open when you log in"))
-                        Text(L10n.t("Nightforge is there as soon as the Mac is. macOS tells you once that it's set."))
-                            .font(size: 10)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .padFocus("settings.loginItem", toggle: startsAtLogin)
-                .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-                    loginItem = LoginItem.state(of: SMAppService.mainApp.status)
-                }
-                if loginItem == .needsApproval {
-                    Button(L10n.t("Confirm in System Settings …")) { SMAppService.openSystemSettingsLoginItems() }
-                        .padFocus("settings.loginItemApprove", cornerRadius: 15, activate: { SMAppService.openSystemSettingsLoginItems() })
-                }
                 }
                 if part == .advanced {
                 VStack(alignment: .leading, spacing: 3) {
@@ -394,6 +371,37 @@ private struct GeneralSettings: View {
     }
 }
 
+// MARK: - Controller, the fine-tuning (in Advanced)
+
+private struct ControllerFineSettings: View {
+    @EnvironmentObject private var model: LibraryModel
+    @AppStorage(Prefs.Keys.padGlyphs) private var padGlyphs = PadSymbols.Style.automatic.rawValue
+    @AppStorage(Prefs.Keys.padHaptics) private var padHaptics = true
+
+    var body: some View {
+        Section {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(L10n.t("Button labels"))
+                Segmented(options: PadSymbols.Style.allCases.map { ($0.rawValue, $0.label, nil) }, selection: padGlyphs,
+                          id: "settings.padGlyphs") { padGlyphs = $0 }
+                    .onChange(of: padGlyphs) { _, _ in model.refreshPadSymbols() }
+            }
+            Toggle(isOn: $padHaptics) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(L10n.t("Vibration"))
+                    Text(L10n.t("A short tap when you confirm or start a game, and while the overlay's buttons are held."))
+                        .font(size: 10)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .padFocus("settings.padHaptics", toggle: $padHaptics)
+        } header: {
+            SectionTitle(L10n.t("Controller"))
+        }
+    }
+}
+
 // MARK: - Controller
 
 /// A button in Settings › Controller › Every button: its symbol (two with "+" for a chord), or its
@@ -424,8 +432,7 @@ private struct PadGuideGlyph: View {
 
 private struct ControllerSettings: View {
     @EnvironmentObject private var model: LibraryModel
-    @AppStorage(Prefs.Keys.padGlyphs) private var padGlyphs = PadSymbols.Style.automatic.rawValue
-    @AppStorage(Prefs.Keys.padHaptics) private var padHaptics = true
+    @State private var loginItem = LoginItem.state(of: SMAppService.mainApp.status)
     @AppStorage(Prefs.Keys.padPointer) private var padPointer = true
     /// Looked up again whenever Nightforge comes back, from System Settings for example.
     @State private var pointerAccess = PadPointerAccess.state
@@ -444,6 +451,12 @@ private struct ControllerSettings: View {
     @State private var homeButtonIsOurs = false
 
     private static let bluetoothSettings = URL(string: "x-apple.systempreferences:com.apple.BluetoothSettings")!
+
+    /// On while it's registered, also while macOS still waits for its OK.
+    private var startsAtLogin: Binding<Bool> {
+        Binding(get: { loginItem != .off },
+                set: { loginItem = LoginItem.set($0, service: SMAppService.mainApp, note: { GameLog.note($0) }) })
+    }
 
     var body: some View {
         let pads = GCController.controllers().filter { $0.extendedGamepad != nil }
@@ -474,42 +487,25 @@ private struct ControllerSettings: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            // macOS 27: the PS or Xbox button held opens Nightforge. Only the player can set that.
+            // macOS 27: the PS or Xbox button opens Nightforge. Only the player can set that, in two steps
+            // (System Settings for the held button, then macOS's question for the short press): one button.
             if HomeButtonSetup.exists, !pads.isEmpty {
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(L10n.t("Open Nightforge with the controller's button"))
                             .font(size: 12)
-                        Text(L10n.t("Hold the PS or Xbox button to open Nightforge. You choose that once in System Settings."))
+                        Text(L10n.t("Hold the PS or Xbox button to open Nightforge, press it briefly to go to Home while Nightforge is in front. Set up once: first in System Settings, then macOS asks whether Nightforge may have the button."))
                             .font(size: 10)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 0)
-                    if homeButton == .opensNightforge {
+                    if homeButton == .opensNightforge && homeButtonIsOurs {
                         Image(systemName: "checkmark.circle.fill")
                             .foregroundStyle(Theme.sodium)
                     } else {
-                        Button(L10n.t("Set Up …")) { HomeButtonSetup.openSettings() }
-                            .padFocus("settings.homeButton", cornerRadius: 15, activate: { HomeButtonSetup.openSettings() })
-                    }
-                }
-                HStack(spacing: 12) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(L10n.t("A short press goes to Home"))
-                            .font(size: 12)
-                        Text(L10n.t("While Nightforge is in front. macOS asks once whether Nightforge may have the button: choose Allow. In a game it stays with macOS."))
-                            .font(size: 10)
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    Spacer(minLength: 0)
-                    if homeButtonIsOurs {
-                        Image(systemName: "checkmark.circle.fill")
-                            .foregroundStyle(Theme.sodium)
-                    } else {
-                        Button(L10n.t("Set Up …")) { model.askForHomeButton() }
-                            .padFocus("settings.homeButtonShort", cornerRadius: 15, activate: { model.askForHomeButton() })
+                        Button(L10n.t("Set Up …"), action: setUpHomeButton)
+                            .padFocus("settings.homeButton", cornerRadius: 15, activate: setUpHomeButton)
                     }
                 }
                 .onAppear { readHomeButton() }
@@ -530,15 +526,25 @@ private struct ControllerSettings: View {
             .padFocus("settings.consoleMode", toggle: console)
             .padding(.top, 6)
 
-            SectionTitle(L10n.t("Button labels"))
-                .padding(.top, 6)
-            Segmented(options: PadSymbols.Style.allCases.map { ($0.rawValue, $0.label, nil) }, selection: padGlyphs,
-                      id: "settings.padGlyphs") { padGlyphs = $0 }
-                .onChange(of: padGlyphs) { _, _ in model.refreshPadSymbols() }
+            Toggle(isOn: startsAtLogin) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(L10n.t("Open when you log in"))
+                    Text(L10n.t("Nightforge is there as soon as the Mac is. macOS tells you once that it's set."))
+                        .font(size: 10)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .padFocus("settings.loginItem", toggle: startsAtLogin)
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                loginItem = LoginItem.state(of: SMAppService.mainApp.status)
+            }
+            if loginItem == .needsApproval {
+                Button(L10n.t("Confirm in System Settings …")) { SMAppService.openSystemSettingsLoginItems() }
+                    .padFocus("settings.loginItemApprove", cornerRadius: 15, activate: { SMAppService.openSystemSettingsLoginItems() })
+            }
 
             // What a mouse is otherwise needed for: Steam's windows, a question from macOS.
-            SectionTitle(L10n.t("As a mouse"))
-                .padding(.top, 6)
             Toggle(isOn: $padPointer) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(L10n.t("Controller as a mouse"))
@@ -552,8 +558,6 @@ private struct ControllerSettings: View {
             if padPointer {
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(L10n.t("Clicks in other windows"))
-                            .font(size: 12)
                         Text(pointerAccessText)
                             .font(size: 10)
                             .foregroundStyle(.secondary)
@@ -588,17 +592,6 @@ private struct ControllerSettings: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            Toggle(isOn: $padHaptics) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(L10n.t("Vibration"))
-                    Text(L10n.t("A short tap when you confirm or start a game, and while the overlay's buttons are held."))
-                        .font(size: 10)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            .padFocus("settings.padHaptics", toggle: $padHaptics)
-
             // Every button, to look up any time. Each row takes the pad's highlight, so ↓ walks the
             // list and it scrolls along.
             SectionTitle(L10n.t("Every button"))
@@ -630,6 +623,14 @@ private struct ControllerSettings: View {
             pointerAccess = PadPointerAccess.state
         }
         .onReceive(Timer.publish(every: 30, on: .main, in: .common).autoconnect()) { _ in refresh += 1 }
+    }
+
+    private func setUpHomeButton() {
+        if homeButton == .opensNightforge {
+            model.askForHomeButton()
+        } else {
+            HomeButtonSetup.openSettings()
+        }
     }
 
     private func readHomeButton() {
@@ -679,14 +680,11 @@ private struct ControllerSettings: View {
     }
 }
 
-// MARK: - Storage
+// MARK: - Maintenance (in Advanced)
 
-private struct StorageSettings: View {
+/// Shader caches, restart and complete removal.
+private struct MaintenanceSettings: View {
     @EnvironmentObject private var model: LibraryModel
-    @ObservedObject private var takeover = DriveTakeover.shared
-    /// Nightforge's own folder without the games in it (engine, Windows environment, Steam, caches);
-    /// nil while it's being measured.
-    @State private var ownSize: Int64?
     /// The shader caches' size; nil while measured or cleared.
     @State private var shaderSize: Int64?
     @State private var clearingShaders = false
@@ -696,8 +694,6 @@ private struct StorageSettings: View {
     @State private var removing = false
     @State private var removalPhase: CompleteRemoval.Phase?
     @State private var removalError: String?
-    /// A drive that isn't coming back: asking whether to forget it.
-    @State private var forgetting: String?
 
     private struct RemovalPlan: Identifiable {
         let id = UUID()
@@ -708,6 +704,178 @@ private struct StorageSettings: View {
         let ownSize: Int64
         let savesSize: Int64
     }
+
+    var body: some View {
+        Group {
+            Section {
+                LabeledContent {
+                    HStack(spacing: 8) {
+                        if let shaderSize {
+                            Text(Format.bytes(shaderSize)).monospacedDigit().foregroundStyle(.secondary)
+                        } else {
+                            GlassSpinner()
+                        }
+                        Button(L10n.t("Clear"), action: clearShaders)
+                            .disabled(!canClearShaders)
+                            .padFocus("storage.clearShaders", enabled: canClearShaders, activate: clearShaders)
+                    }
+                } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(L10n.t("Shader caches"))
+                        Text(gameBusy ? L10n.t("Quit the game first – it's using them.")
+                                      : L10n.t("Rebuilt by itself – the next start of each game takes a moment longer."))
+                            .font(size: 10)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            } header: {
+                SectionTitle(L10n.t("Caches"))
+            }
+            .task { await measureShaders() }
+
+            Section {
+                Button(L10n.t("Restart Nightforge")) { model.restartNightforge() }
+                    .disabled(gameBusy)
+                    .padFocus("storage.restart", enabled: !gameBusy, activate: { model.restartNightforge() })
+                Text(gameBusy ? L10n.t("Quit the game first, then restart Nightforge.")
+                              : L10n.t("Ends Steam, Wine and everything else Nightforge runs in the background, then starts Nightforge again. Helps when something hangs."))
+                    .font(size: 10)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Section {
+                HStack {
+                    Button(L10n.t("Remove Nightforge Completely …"), action: planRemoval)
+                        .disabled(gameBusy || measuringRemoval || removing)
+                        .padFocus("storage.removeAll", enabled: !gameBusy && !measuringRemoval && !removing, activate: planRemoval)
+                    if measuringRemoval || removing {
+                        GlassSpinner()
+                        Text(removing ? removalText : L10n.t("Measuring …")).font(size: 10).foregroundStyle(.secondary)
+                    }
+                }
+                // On a row, not on the Section: there they would be asked once per row.
+                .sheet(item: $removal) { plan in
+                    GlassQuestion(L10n.t("Remove Nightforge completely?"), message: removalMessage(plan), id: "removeAll") {
+                        // Return keeps everything; removing takes a deliberate click or a pad move first.
+                        Button(L10n.t("Cancel")) { removal = nil }
+                            .buttonStyle(GlassTextButtonStyle())
+                            .keyboardShortcut(.defaultAction)
+                            .padFocus("removeAll.cancel", cornerRadius: 21, preferred: true, activate: { removal = nil })
+                        Button(L10n.t("Remove Everything"), action: removeEverything)
+                            .buttonStyle(GlassTextButtonStyle(destructive: true))
+                            .padFocus("removeAll.confirm", cornerRadius: 21, activate: removeEverything)
+                    }
+                }
+                .sheet(item: DialogMessage.item($removalError)) { error in
+                    GlassQuestion(L10n.t("Nothing was removed"), message: error.text, id: "removeAllFailed") {
+                        Button(L10n.t("OK")) { removalError = nil }
+                            .buttonStyle(GlassTextButtonStyle(prominent: true))
+                            .keyboardShortcut(.defaultAction)
+                            .padFocus("removeAllFailed.ok", cornerRadius: 21, preferred: true, activate: { removalError = nil })
+                    }
+                }
+                Text(L10n.t("Deletes the game engine, the Windows environment with its games, the caches and the settings. Saves that are only on this Mac are copied to Documents first."))
+                    .font(size: 10)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    /// A game running or starting has its shaders open.
+    private var gameBusy: Bool { !model.running.isEmpty || model.launchingID != nil }
+
+    private var canClearShaders: Bool { !gameBusy && !clearingShaders && (shaderSize ?? 0) > 0 }
+
+    nonisolated private static var shaderFolders: [URL] {
+        ShaderCaches.folders(steamapps: LibraryScanner.libraryFolders(steamRoot: Engine.steamRoot, bottle: Engine.bottle))
+    }
+
+    private func measureShaders() async {
+        shaderSize = await Task.detached(priority: .utility) { ShaderCaches.size(Self.shaderFolders) }.value
+    }
+
+    private func clearShaders() {
+        guard canClearShaders else { return }
+        clearingShaders = true
+        shaderSize = nil
+        Task {
+            _ = await Task.detached(priority: .userInitiated) { ShaderCaches.clear(Self.shaderFolders) }.value
+            clearingShaders = false
+            await measureShaders()
+        }
+    }
+
+    private func planRemoval() {
+        guard !gameBusy else { return }
+        measuringRemoval = true
+        // Games on a drive aren't in Nightforge's folder: they stay there (`inNightforgeFolder`).
+        let games = model.allGames.filter { $0.inNightforgeFolder && $0.install != .notInstalled && $0.install != .inStore }
+        let gamesSize = games.reduce(Int64(0)) { $0 + $1.sizeOnDisk }
+        Task {
+            let (own, saves) = await Task.detached(priority: .userInitiated) {
+                let total = CompleteRemoval.targets().reduce(Int64(0)) { $0 + LibraryScanner.folderSize($1) }
+                let saves = CompleteRemoval.saveSources().reduce(Int64(0)) { $0 + LibraryScanner.folderSize($1.source) }
+                return (total, saves)
+            }.value
+            measuringRemoval = false
+            removal = RemovalPlan(games: games.count, gamesSize: gamesSize, stores: Set(games.map(\.provider)),
+                                  ownSize: max(0, own - gamesSize), savesSize: saves)
+        }
+    }
+
+    private func removalMessage(_ plan: RemovalPlan) -> String {
+        var parts: [String] = []
+        if let games = CompleteRemoval.gamesNote(count: plan.games, size: plan.gamesSize, stores: plan.stores) { parts.append(games) }
+        parts.append(L10n.t("The game engine, the Windows environment, caches and settings: %@.", Format.bytes(plan.ownSize)))
+        if plan.savesSize > 0 {
+            parts.append(L10n.t("Saves that are only on this Mac (%@) are copied to Documents › Nightforge Saves first.", Format.bytes(plan.savesSize)))
+        }
+        parts.append(L10n.t("Steam for Mac with its Mac games and your saves in your stores' clouds stay. Then Nightforge moves itself to the Bin and quits."))
+        return parts.joined(separator: "\n\n")
+    }
+
+    private func removeEverything() {
+        removal = nil
+        removing = true
+        removalPhase = nil
+        Task {
+            do {
+                try await CompleteRemoval.run { removalPhase = $0 }
+            } catch {
+                removing = false
+                removalPhase = nil
+                // The error says which of the two it was (CompleteRemoval.RemovalError).
+                removalError = error.localizedDescription
+            }
+        }
+    }
+
+    /// What the line under the button says while the job runs.
+    private var removalText: String {
+        switch removalPhase {
+        case .stopping: return L10n.t("Ending Steam and Wine …")
+        case .copyingSaves: return L10n.t("Copying saves …")
+        case .deleting: return L10n.t("Deleting files …")
+        case nil: return L10n.t("Removing …")
+        }
+    }
+}
+
+// MARK: - Storage
+
+private struct StorageSettings: View {
+    @EnvironmentObject private var model: LibraryModel
+    @ObservedObject private var takeover = DriveTakeover.shared
+    /// Nightforge's own folder without the games in it (engine, Windows environment, Steam, caches);
+    /// nil while it's being measured.
+    @State private var ownSize: Int64?
+    /// A drive that isn't coming back: asking whether to forget it.
+    @State private var forgetting: String?
+    /// The game (`Game.id`) whose entries are unfolded.
+    @State private var unfolded: String?
 
     private struct Disk {
         let name: String
@@ -835,70 +1003,6 @@ private struct StorageSettings: View {
                 }
             }
 
-            Section {
-                LabeledContent {
-                    HStack(spacing: 8) {
-                        if let shaderSize {
-                            Text(Format.bytes(shaderSize)).monospacedDigit().foregroundStyle(.secondary)
-                        } else {
-                            GlassSpinner()
-                        }
-                        Button(L10n.t("Clear"), action: clearShaders)
-                            .disabled(!canClearShaders)
-                            .padFocus("storage.clearShaders", enabled: canClearShaders, activate: clearShaders)
-                    }
-                } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(L10n.t("Shader caches"))
-                        Text(gameBusy ? L10n.t("Quit the game first – it's using them.")
-                                      : L10n.t("Rebuilt by itself – the next start of each game takes a moment longer."))
-                            .font(size: 10)
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-            } header: {
-                SectionTitle(L10n.t("Caches"))
-            }
-
-            Section {
-                Button(L10n.t("Restart Nightforge")) { model.restartNightforge() }
-                    .disabled(gameBusy)
-                    .padFocus("storage.restart", enabled: !gameBusy, activate: { model.restartNightforge() })
-                Text(gameBusy ? L10n.t("Quit the game first, then restart Nightforge.")
-                              : L10n.t("Ends Steam, Wine and everything else Nightforge runs in the background, then starts Nightforge again. Helps when something hangs."))
-                    .font(size: 10)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            Section {
-                HStack {
-                    Button(L10n.t("Remove Nightforge Completely …"), action: planRemoval)
-                        .disabled(gameBusy || measuringRemoval || removing)
-                        .padFocus("storage.removeAll", enabled: !gameBusy && !measuringRemoval && !removing, activate: planRemoval)
-                    if measuringRemoval || removing {
-                        GlassSpinner()
-                        Text(removing ? removalText : L10n.t("Measuring …")).font(size: 10).foregroundStyle(.secondary)
-                    }
-                }
-                Text(L10n.t("Deletes the game engine, the Windows environment with its games, the caches and the settings. Saves that are only on this Mac are copied to Documents first."))
-                    .font(size: 10)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .sheet(item: $removal) { plan in
-            GlassQuestion(L10n.t("Remove Nightforge completely?"), message: removalMessage(plan), id: "removeAll") {
-                // Return keeps everything; removing takes a deliberate click or a pad move first.
-                Button(L10n.t("Cancel")) { removal = nil }
-                    .buttonStyle(GlassTextButtonStyle())
-                    .keyboardShortcut(.defaultAction)
-                    .padFocus("removeAll.cancel", cornerRadius: 21, preferred: true, activate: { removal = nil })
-                Button(L10n.t("Remove Everything"), action: removeEverything)
-                    .buttonStyle(GlassTextButtonStyle(destructive: true))
-                    .padFocus("removeAll.confirm", cornerRadius: 21, activate: removeEverything)
-            }
         }
         .sheet(item: DialogMessage.item($forgetting)) { drive in
             GlassQuestion(L10n.t("Forget %@?", drive.text), message: L10n.t("Its games count as not installed afterwards and can be downloaded again, onto your Mac or another drive. They stay in your store libraries, nothing is deleted on your Mac, and saves in the Windows environment stay. Plugged in again later, %@ brings its games back without a download.", drive.text), id: "forgetDrive") {
@@ -912,15 +1016,6 @@ private struct StorageSettings: View {
                     .padFocus("forgetDrive.confirm", cornerRadius: 21, activate: { forgetDrive(drive.text) })
             }
         }
-        .sheet(item: DialogMessage.item($removalError)) { error in
-            GlassQuestion(L10n.t("Nothing was removed"), message: error.text, id: "removeAllFailed") {
-                Button(L10n.t("OK")) { removalError = nil }
-                    .buttonStyle(GlassTextButtonStyle(prominent: true))
-                    .keyboardShortcut(.defaultAction)
-                    .padFocus("removeAllFailed.ok", cornerRadius: 21, preferred: true, activate: { removalError = nil })
-            }
-        }
-        .task { await measureShaders() }
         .task(id: model.allGames.count) {
             let builtIn = model.allGames.filter { $0.inNightforgeFolder && $0.install != .notInstalled && $0.install != .inStore }
                 .reduce(Int64(0)) { $0 + $1.sizeOnDisk }
@@ -930,123 +1025,52 @@ private struct StorageSettings: View {
         }
     }
 
-    /// One game: its size, its folder, "Move to …" and "Uninstall …".
+    /// One game: its size, and behind "⋯" its folder, "Move to …" and "Uninstall …" (the quick menu's words).
+    /// The entries unfold under it: a Menu can't be opened with the controller.
     private func row(_ game: Game) -> some View {
-        LabeledContent {
-            HStack(spacing: 8) {
-                Text(Format.bytes(game.sizeOnDisk)).monospacedDigit().foregroundStyle(.secondary)
-                Button { reveal(game) } label: { Image(systemName: "folder") }
-                    .help(L10n.t("Show game folder in Finder"))
-                    .accessibilityLabel(L10n.t("Show game folder in Finder"))
-                    .padFocus("storage.reveal.\(game.id)", activate: { reveal(game) })
-                // An icon like the folder's: a long name keeps its row on one line.
-                if model.canMove(game) {
-                    Button { move(game) } label: { Image(systemName: "externaldrive") }
-                        .help(L10n.t("Move to …"))
-                        .accessibilityLabel(L10n.t("Move to …"))
-                        .padFocus("storage.move.\(game.id)", activate: { move(game) })
+        VStack(alignment: .leading, spacing: 8) {
+            LabeledContent {
+                HStack(spacing: 8) {
+                    Text(Format.bytes(game.sizeOnDisk)).monospacedDigit().foregroundStyle(.secondary)
+                    Button { toggleActions(game) } label: { Image(systemName: "ellipsis") }
+                        .accessibilityLabel(L10n.t("More"))
+                        .padFocus("storage.more.\(game.id)", activate: { toggleActions(game) })
                 }
-                if model.canUninstall(game) {
-                    Button(game.isInstalled ? L10n.t("Uninstall …") : L10n.t("Cancel Download")) { uninstall(game) }
-                        .padFocus("storage.uninstall.\(game.id)", activate: { uninstall(game) })
+            } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(game.name).lineLimit(1)
+                    Text(model.move?.game.id == game.id ? L10n.t("Moving …")
+                         : game.lastPlayed.map { L10n.t("Last played %@", Format.relative($0)) } ?? L10n.t("Never played"))
+                        .font(size: 10)
+                        .foregroundStyle(.secondary)
+                    if let note = game.moveNote {
+                        Text(note).font(size: 10).foregroundStyle(.secondary)
+                    }
                 }
             }
-        } label: {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(game.name).lineLimit(1)
-                Text(model.move?.game.id == game.id ? L10n.t("Moving …")
-                     : game.lastPlayed.map { L10n.t("Last played %@", Format.relative($0)) } ?? L10n.t("Never played"))
-                    .font(size: 10)
-                    .foregroundStyle(.secondary)
-                if let note = game.moveNote {
-                    Text(note).font(size: 10).foregroundStyle(.secondary)
+            if unfolded == game.id {
+                HStack(spacing: 8) {
+                    Spacer(minLength: 0)
+                    Button(GameAction.reveal.title(game)) { reveal(game) }
+                        .padFocus("storage.reveal.\(game.id)", activate: { reveal(game) })
+                    if model.canMove(game) {
+                        Button(GameAction.move.title(game)) { move(game) }
+                            .padFocus("storage.move.\(game.id)", activate: { move(game) })
+                    }
+                    if model.canUninstall(game) {
+                        Button(game.isInstalled ? L10n.t("Uninstall …") : L10n.t("Cancel Download")) { uninstall(game) }
+                            .padFocus("storage.uninstall.\(game.id)", activate: { uninstall(game) })
+                    }
                 }
             }
         }
     }
+
+    private func toggleActions(_ game: Game) { unfolded = unfolded == game.id ? nil : game.id }
 
     private func forgetDrive(_ name: String) {
         forgetting = nil
         Task { if await model.forgetDrive(name) { Toasts.shared.show(L10n.t("%@ is forgotten – its games can be downloaded again", name)) } }
-    }
-
-    /// A game running or starting has its shaders open.
-    private var gameBusy: Bool { !model.running.isEmpty || model.launchingID != nil }
-
-    private var canClearShaders: Bool { !gameBusy && !clearingShaders && (shaderSize ?? 0) > 0 }
-
-    nonisolated private static var shaderFolders: [URL] {
-        ShaderCaches.folders(steamapps: LibraryScanner.libraryFolders(steamRoot: Engine.steamRoot, bottle: Engine.bottle))
-    }
-
-    private func measureShaders() async {
-        shaderSize = await Task.detached(priority: .utility) { ShaderCaches.size(Self.shaderFolders) }.value
-    }
-
-    private func clearShaders() {
-        guard canClearShaders else { return }
-        clearingShaders = true
-        shaderSize = nil
-        Task {
-            _ = await Task.detached(priority: .userInitiated) { ShaderCaches.clear(Self.shaderFolders) }.value
-            clearingShaders = false
-            await measureShaders()
-        }
-    }
-
-    private func planRemoval() {
-        guard !gameBusy else { return }
-        measuringRemoval = true
-        // Games on a drive aren't in Nightforge's folder: they stay there (`inNightforgeFolder`).
-        let games = model.allGames.filter { $0.inNightforgeFolder && $0.install != .notInstalled && $0.install != .inStore }
-        let gamesSize = games.reduce(Int64(0)) { $0 + $1.sizeOnDisk }
-        Task {
-            let (own, saves) = await Task.detached(priority: .userInitiated) {
-                let total = CompleteRemoval.targets().reduce(Int64(0)) { $0 + LibraryScanner.folderSize($1) }
-                let saves = CompleteRemoval.saveSources().reduce(Int64(0)) { $0 + LibraryScanner.folderSize($1.source) }
-                return (total, saves)
-            }.value
-            measuringRemoval = false
-            removal = RemovalPlan(games: games.count, gamesSize: gamesSize, stores: Set(games.map(\.provider)),
-                                  ownSize: max(0, own - gamesSize), savesSize: saves)
-        }
-    }
-
-    private func removalMessage(_ plan: RemovalPlan) -> String {
-        var parts: [String] = []
-        if let games = CompleteRemoval.gamesNote(count: plan.games, size: plan.gamesSize, stores: plan.stores) { parts.append(games) }
-        parts.append(L10n.t("The game engine, the Windows environment, caches and settings: %@.", Format.bytes(plan.ownSize)))
-        if plan.savesSize > 0 {
-            parts.append(L10n.t("Saves that are only on this Mac (%@) are copied to Documents › Nightforge Saves first.", Format.bytes(plan.savesSize)))
-        }
-        parts.append(L10n.t("Steam for Mac with its Mac games and your saves in your stores' clouds stay. Then Nightforge moves itself to the Bin and quits."))
-        return parts.joined(separator: "\n\n")
-    }
-
-    private func removeEverything() {
-        removal = nil
-        removing = true
-        removalPhase = nil
-        Task {
-            do {
-                try await CompleteRemoval.run { removalPhase = $0 }
-            } catch {
-                removing = false
-                removalPhase = nil
-                // The error says which of the two it was (CompleteRemoval.RemovalError).
-                removalError = error.localizedDescription
-            }
-        }
-    }
-
-    /// What the line under the button says while the job runs.
-    private var removalText: String {
-        switch removalPhase {
-        case .stopping: return L10n.t("Ending Steam and Wine …")
-        case .copyingSaves: return L10n.t("Copying saves …")
-        case .deleting: return L10n.t("Deleting files …")
-        case nil: return L10n.t("Removing …")
-        }
     }
 
     private func legend(_ title: String, _ bytes: Int64, _ color: Color) -> some View {
