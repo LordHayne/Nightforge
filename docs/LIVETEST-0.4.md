@@ -38,47 +38,24 @@ Immer zuerst `ps` auf ein zweites Nightforge prüfen und den Testbau über seine
 
 ## Testbau
 
-Geprüft mit `git merge-tree --write-tree` auf 0f7e8777, nacheinander gedacht; nichts wurde gemergt oder gebaut.
+**Stand 12.12.2026:** Zweig `heinzel/testbau-04`, Code auf babeb833 (Grundlage `claude/epic-suche-038`, also 0.3.8 mit
+Battle.net Stufe 1 und 2, Epic-Fremdlaunchern und Epic-Suche, alles hinter Schaltern). Gebaut, nicht eingespielt, nicht am
+Bildschirm gesehen. Ergebnis der Kette: 141 Swift-Reihen und 383 Python-Tests grün.
 
-**Ein Bau, konfliktfrei, in dieser Reihenfolge:** `livetest-04` (dieser Zweig, nur Dokumente, zuerst), `messlauf-04`,
-`startoption-zeile-04`, `blitzer-04`, `macos-fragen-04`, `powermenue-04`,
-`overlay-glasblatt-04`, `plan04-0712-04`, `ohne-live-0712-04`, `d3dmetal4-messen-04`, `start-schneller-04`,
-`overwatch-dxmt-04`, `profilweg-04`, `vr-prototyp-04-1a62b0`, `speicher-vorbereiten-04` (ab c37c4540, enthält die
-Dokumente dieses Zweigs). Stand der Probe: 8.12., 15 Zweige. `powermenue-04` und `vr-prototyp-04-1a62b0` bringen nur Dokumente, Proben
-und Werkzeuge, `ohne-live-0712-04` nur Workflow, Skript und Patches; kein Code unter `Sources`.
+**Drin**, in dieser Reihenfolge zusammengeführt: `menue-umbau-04`, `messlauf-04`, `startoption-zeile-04`, `blitzer-04`,
+`macos-fragen-04`, `powermenue-04`, `overlay-glasblatt-04`, `plan04-0712-04`, `ohne-live-0712-04`, `d3dmetal4-messen-04`,
+`start-schneller-04`, `overwatch-dxmt-04`, `profilweg-04`, `vr-prototyp-04`, `speicher-vorbereiten-04`, `konsolenstart-04`.
 
-| Zweig | berührt | Hinweis |
-|---|---|---|
-| `startoption-zeile-04` | `LibraryModel`, `LibraryView`, `Launcher`, `ConsoleMode`, `SteamCatalog`, neu `SteamLaunchChoice*.swift` | enthält `steam-pad-wahl-main-04` |
-| `blitzer-04` | `InputRouter`, `LibraryModel`, `wrapper/hide-steam-dock.m` | |
-| `macos-fragen-04` | `LibraryModel`, `Setup`, `MacIntegration`, `wrapper/nightforge-helper.c`, neu `LocalNetworkQuestion.swift` | |
-| `overlay-glasblatt-04` | `GameOverlay`, `OverlayView`, `Glass`, `PadFocus`, neu `OverlaySeam.swift` | |
-| `plan04-0712-04` | `InputRouter`, `LibraryView`, `SettingsView`, neu `BackgroundUpdates*.swift`, `LetterJump.swift` | |
-| `ohne-live-0712-04` | `.github/workflows/enginefix.yml`, `scripts/build-enginefix.sh`, zwei Patches | braucht das Paket (Block B) |
-| `d3dmetal4-messen-04` | `Engine`, `LibraryModel`, `Launcher`, `SettingsViews`, neu `D3DMetalVersions.swift` | |
-| `start-schneller-04` | `Engine`, `Launcher`, `Detached`, `SteamOnDemand`, `wrapper/nightforge-helper.c`, neu `NextSteamGame.swift`, `SteamQoS.swift` | |
-| `overwatch-dxmt-04` | `graphics.yml`, `ShaderCaches`, ein Patch | wirkt erst mit neuem Grafik-Paket |
-| `profilweg-04` | `LaunchHealth`, `StartRules` | |
-| `speicher-vorbereiten-04` | je eine Zeile in `DriveMoves`, `SettingsView`; neu `DriveHints.swift`, `DrivePrepareRules.swift`, `DriveSpeed.swift` | |
-| `messlauf-04` | wenige Zeilen in `GameTest`, `GameTestMeasure`, `LibraryModel`; neu `PlayMeasure.swift`, `PlayMeasureNote.swift`, `scripts/messlauf-vergleich.py` | nur mit dem Testschalter `gameTest.measurePlay`; der Kopf von Block F mit Messzeile und Vergleich steht in diesem Zweig |
+**Fehlt, mit Absicht:** `shader-tempo-04` (eigener Testbau für die Shader-Messung), `klassiker-bau-04`, `vkd3d-kk-04`,
+`wined3d-wow64-04`, `profile-top50-04`, `fix7-neu-pruefen-04`.
 
-**Braucht eine Hand beim Zusammenführen** (Ort der Konflikte):
+**Wo die neuen Schalter nach dem Menü-Umbau liegen** (die Blöcke unten sind teils vorher geschrieben):
 
-| Zweig | Konflikt | Mit wem |
-|---|---|---|
-| `konsolenstart-04` | `docs/TODO.md` | schon gegen 0f7e8777, nur Doku |
-| `shader-tempo-04` | `Sources/Nightforge/LibraryModel.swift` | `macos-fragen-04` |
-| | `.github/workflows/release.yml`, `tests/test_release_switches.py` | `start-schneller-04`, `vkd3d-kk-04` |
-| | `graphics.yml`, `Engine.swift`, `ShaderCaches.swift` | `overwatch-dxmt-04` |
-| `klassiker-bau-04` | `ShaderCaches.swift`, `tests/ShaderCachesTest/main.swift` | schon gegen 0f7e8777 (0.3.7 hat dort geändert) |
-| | `Engine.swift`; `components/sources.json` | `vkd3d-kk-04`; `ohne-live-0712-04` |
-| `vkd3d-kk-04` | `release.yml`, `test_release_switches.py`; `scripts/build-profiles.py` | `start-schneller-04`, `shader-tempo-04`; `d3dmetal4-messen-04` |
-| `wined3d-wow64-04` | `enginefix.yml`, `scripts/build-enginefix.sh` | `ohne-live-0712-04` |
-| `profile-top50-04`, `fix7-neu-pruefen-04` | `profiles/mac.json`, `profiles/profiles.json`, `docs/TODO.md` | schon gegen 0f7e8777: die Listen wurden seither neu erzeugt (`scripts/build-profiles.py`, dann `scripts/sign-lists.sh`, Thomas) |
+- „Epic- und GOG-Spiele aktuell halten“: Einstellungen › Allgemein.
+- „Beim Anmelden öffnen“ (`konsolenstart-04`): Einstellungen › Controller.
+- D3DMetal 4 je Spiel: Optionen des Spiels › Erweitert.
 
-Folge: `shader-tempo-04` bekommt wie in der 0.3.7-Liste einen eigenen Testbau (dort ist der Bau für die
-Shader-Messung vorgesehen); `konsolenstart-04` ist ein Fall für eine Hand an `docs/TODO.md` und lässt sich dem Block A
-anschließen. Die Zweige von Block D brauchen je einen eigenen Bau oder die Listen-Neuerzeugung.
+**Braucht noch ein Paket:** `ohne-live-0712-04` und `overwatch-dxmt-04` wirken erst mit neu gebauten Paketen (Block B).
 
 ---
 

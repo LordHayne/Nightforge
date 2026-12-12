@@ -127,7 +127,8 @@ Gebaut ist nur der Messlauf (`claude/messlauf-04`); die Hebel selbst nicht.
   (`LaunchHealth`, `locked`), Controller- und Speicher-Tab (Wartung und Feinschnitt hinter Erweitert), „⋯“ auf der
   Spielseite, Filterzeile mit drei Chips, Einmal-Hinweis, Migration beachtet ein MetalFX-Verbot im Profil (Steam und GOG;
   Epic-Profile gehen nach dem Namensraum, den der Schlüssel nicht trägt).
-- [ ] **Menü-Umbau, offen:** Overlay-Kachel „Bildrate“ → Umschalter A/B erst mit dem Zweig `overlay-glasblatt-04`. Der Nutzer
+- [ ] **Menü-Umbau, offen:** Overlay-Kachel „Bildrate“ → Umschalter A/B (`overlay-glasblatt-04` ist im Testbau 0.4, der Umschalter
+  noch nicht gebaut). Der Nutzer
   benennt die Platzhalter am Mac und geht Block G in `docs/LIVETEST-0.4.md` durch (nichts davon am Bildschirm gesehen).
 
 ## Landingpage schlank (29.11., `claude/site-schlank-04`)
