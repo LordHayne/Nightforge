@@ -166,6 +166,23 @@ extension LibraryModel {
         }
     }
 
+    /// A Steam started for no game (Nightforge opening, Steam waking after its sleep) takes, in console mode, the settings of
+    /// the game first under "Continue playing" (NextSteamGame) instead of the last game's: Play then needs no restart for them.
+    func takeLikelyNextGamesSettings(_ wine: URL) async {
+        let rail = homeRail.compactMap { games.indices.contains($0) ? games[$0] : nil }
+            .map { NextSteamGame.Entry(key: $0.gameID.key, windowsSteam: $0.provider == .steam && $0.platform != .mac && $0.bottle.isBuiltIn) }
+        let continuing = NextSteamGame.continuing(rail: rail, startersFrom: homeStartersFrom)
+        guard let key = NextSteamGame.pick(consoleMode: consoleMode, continuing: continuing,
+                                           remembered: { Engine.rememberedLaunch(for: $0) != nil }),
+              await Engine.offMain({ NextSteamGame.mayTake(steamRunning: Engine.steamRunningKnown,
+                                                           windowsGameRunning: Engine.windowsGameRunningKnown) })
+        else { return }
+        guard !gameUnderWay, Engine.takeRememberedLaunch(for: key) else { return }  // a Play pressed meanwhile has its own (audit 0.4, SS1)
+        let name = allGames.first { $0.gameID.key == key }?.name ?? "the game first under Continue playing"
+        GameLog.note("Console mode: Steam starts with the settings \(name) had at its last start, the game most likely next")
+        await Engine.offMain { Engine.applySessionSettings(wine) }
+    }
+
     /// Steam back up if it's asleep: the player came back, or wants to play (`forStart`).
     /// `game`: the game (GameID.key, and its name for the log) it wakes for, whose settings Steam then starts with (F5).
     func wakeSteam(forStart: Bool = false, game: (key: String, name: String)? = nil) {
@@ -199,6 +216,8 @@ extension LibraryModel {
                     GameLog.note("Steam starts with the settings \(game.name) had at its last start")
                 }
                 await Engine.offMain { Engine.applySessionSettings(wine) }
+            } else if game == nil {
+                await takeLikelyNextGamesSettings(wine)
             }
             try? await Engine.ensureSteamRunning(wine, busy: gameUnderWay)
             watchWokenSteam(wine)

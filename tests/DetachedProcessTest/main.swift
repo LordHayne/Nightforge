@@ -101,6 +101,27 @@ struct DetachedProcessTest {
         check(text == "old\n/usr\nx=a b\nc y=unset\nerr\n", "output appended, cwd and environment: \(text.debugDescription)")
         try? handle?.close()
 
+        // A class of service (SteamQoS): through the helper as a variable it takes out again, the program never sees it.
+        check(DetachedProcess.spawnQoSVariable(nil) == nil && DetachedProcess.spawnQoSVariable(.default) == nil,
+              "no class asked for: no variable, the program starts as before")
+        check(DetachedProcess.spawnQoSVariable(.userInitiated) == "NIGHTFORGE_SPAWN_QOS=user-initiated", "user-initiated's variable")
+        let qosLog = home.appendingPathComponent("qos.log")
+        FileManager.default.createFile(atPath: qosLog.path, contents: nil)
+        let qosHandle = FileHandle(forWritingAtPath: qosLog.path)
+        let classed = sh(#"echo "${NIGHTFORGE_SPAWN_QOS-unset}"; ps -o pri= -p $$"#)
+        classed.environment = ["PATH": "/usr/bin:/bin", "NIGHTFORGE_SPAWN_QOS": "utility"]  // a stray one goes, too
+        classed.qualityOfService = .background
+        classed.standardOutput = qosHandle
+        try? classed.run()
+        classed.waitUntilExit()
+        try? qosHandle?.close()
+        let qosLines = ((try? String(contentsOf: qosLog, encoding: .utf8)) ?? "").split(separator: "\n").map {
+            $0.trimmingCharacters(in: .whitespaces)
+        }
+        check(qosLines.first == "unset", "the variable doesn't reach the program: \(qosLines)")
+        // Background work runs at macOS's lowest priority (4), well under the default's 31: the class arrived.
+        check(qosLines.count == 2 && (Int(qosLines[1]) ?? 99) < 20, "the program runs in the class asked for: \(qosLines)")
+
         // A program that runs on: not Nightforge's child, but the helper's (an app of its own).
         let ended = DispatchSemaphore(value: 0)
         let calls = Counter()
