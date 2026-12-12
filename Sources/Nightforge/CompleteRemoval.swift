@@ -405,7 +405,7 @@ enum CompleteRemoval {
             if let rules = await ProfileStore.shared.profile(for: appID)?.saves, !rules.isEmpty { profileRules[appID] = rules }
         }
         let saves = try await Task.detached(priority: .userInitiated) { [profileRules] in
-            try remove(profileRules: profileRules, login: SMAppService.mainApp, phase: { step in Task { @MainActor in phase(step) } })
+            try remove(profileRules: profileRules, login: LoginItem.service, phase: { step in Task { @MainActor in phase(step) } })
         }.value
         if let saves { NSWorkspace.shared.activateFileViewerSelecting([saves]) }
         // FileManager rather than NSWorkspace.recycle, which goes through the Finder. With its own

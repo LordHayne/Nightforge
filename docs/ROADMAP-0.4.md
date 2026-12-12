@@ -21,6 +21,8 @@ Dazu zwei neue Punkte für 0.4 (deine Wahl vom 23.11.). Gebaut wird nach dem Rel
   - Grenzen: Die Anmeldung selbst (Passwort, Touch ID, mit FileVault immer) bleibt bei macOS. Das Anmeldeobjekt meldet
     macOS mit einer Mitteilung, also gehört es in die Konsolenmodus-Anfrage, nie mitten ins Spielen.
   - Wie lange der Schreibtisch noch kurz zu sehen ist, zeigt erst ein Versuch.
+  - Stand 29.11.: gebaut auf `claude/konsolenstart-04` (`ENTWURF-KONSOLENSTART.md`). Offen: dein Live-Test mit Ab- und
+    Anmelden und deine Wahl zum Text der Anfrage.
 - **Sitzungsende wie bei einer Konsole, ein Power-Menü (deine Wahl vom 23.11., 19:54):** Auf der Startseite ersetzt ein
   dezenter Knopf mit Power-Symbol das Launcher-Menü. Die Launcher ziehen in die Einstellungen bzw. die Bibliothek, weil
   Nightforge sie ohnehin beim ersten Start einrichtet. Dahinter liegt ein Glasblatt: Mac schlafen legen, Nightforge neu

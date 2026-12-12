@@ -241,7 +241,7 @@ struct CompleteRemovalTest {
                   "everything gone: Nightforge no longer opens at login")
             let source = (try? String(contentsOfFile: "Sources/Nightforge/CompleteRemoval.swift", encoding: .utf8)) ?? ""
             let run = source.components(separatedBy: "static func run(phase:").last ?? ""
-            check(run.contains("login: SMAppService.mainApp") && run.range(of: "login: SMAppService.mainApp")!.lowerBound < run.range(of: "trashItem")!.lowerBound,
+            check(run.contains("login: LoginItem.service") && run.range(of: "login: LoginItem.service")!.lowerBound < run.range(of: "trashItem")!.lowerBound,
                   "the app's real entry goes, before the app itself is in the Bin")
         }
 

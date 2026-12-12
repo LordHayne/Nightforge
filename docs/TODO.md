@@ -140,6 +140,14 @@ Gebaut ist nur der Messlauf (`claude/messlauf-04`); die Hebel selbst nicht.
 - [ ] Bei jedem Release: Zeitleiste in `site/faq/` („Die letzten Versionen“) und die feste Versionsnummer in
   `site/index.html` und `site/faq/` nachziehen (`main.js` holt sie live, die feste Zahl ist der Rückfall).
 
+## B5: Start direkt in den Konsolenmodus (29.11., Zweig `claude/konsolenstart-04`)
+
+- [ ] Live-Test (Thomas), Schritte in `docs/ENTWURF-KONSOLENSTART.md` Abschnitt 8: Nimmt macOS das Anmeldeobjekt mit der
+  selbst ausgestellten Signatur an, kommt Nightforge nach der Anmeldung im Vollbild nach vorn, wie lange ist der
+  Schreibtisch zu sehen. Anfang: `LoginStart.swift`, `wine.log` „Opened at login“.
+- [ ] Entscheidung Thomas: Text der Anfrage „Konsolenmodus“ mit Anmeldeobjekt, Varianten A–C (Abschnitt 6), dazu die
+  Zeile in den Einstellungen. Danach bauen (`LibraryView`, `ConsoleMode.offers`, `LoginItem`).
+
 ## Nacht 23./24.11. (Befunde und offene Entscheidungen, je eine Zeile)
 
 - [ ] 47 s bis Steam nach Update oder schnellem Wieder-Öffnen: ein Steam beim Beenden wurde stehen gelassen. Fix auf

@@ -71,6 +71,17 @@ struct LoginItemTest {
         LoginItem.forget(service: stubborn)
         check(stubborn.unregistered == 1, "a refusal stops nothing")
 
+        // macOS's own login item only for the app itself: here, in a test program, there's none to register.
+        check(LoginItem.service is NoLoginService, "a test program gets no login item of macOS's")
+        let app = URL(fileURLWithPath: "/Applications/Nightforge.app")
+        check(LoginItem.service(bundleID: nil, bundle: app) is NoLoginService, "without a bundle identifier: none")
+        check(LoginItem.service(bundleID: "test", bundle: URL(fileURLWithPath: "/tmp/build")) is NoLoginService, "not an app: none")
+        // Only which object it is: nothing is asked of it.
+        check(LoginItem.service(bundleID: "test", bundle: app) is SMAppService, "the app: macOS's login item for it")
+        var why = ""
+        check(LoginItem.set(true, service: NoLoginService(), note: { why = $0 }) == .off && why.contains("turn it on"),
+              "turned on where there's none: stays off, with a line")
+
         print(failures == 0 ? "✓ LoginItem" : "\(failures) failed")
         exit(failures == 0 ? 0 : 1)
     }

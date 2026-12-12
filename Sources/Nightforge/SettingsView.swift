@@ -442,7 +442,7 @@ private struct PadGuideGlyph: View {
 
 private struct ControllerSettings: View {
     @EnvironmentObject private var model: LibraryModel
-    @State private var loginItem = LoginItem.state(of: SMAppService.mainApp.status)
+    @State private var loginItem = LoginItem.state(of: LoginItem.service.status)
     @AppStorage(Prefs.Keys.padPointer) private var padPointer = true
     /// Looked up again whenever Nightforge comes back, from System Settings for example.
     @State private var pointerAccess = PadPointerAccess.state
@@ -465,7 +465,7 @@ private struct ControllerSettings: View {
     /// On while it's registered, also while macOS still waits for its OK.
     private var startsAtLogin: Binding<Bool> {
         Binding(get: { loginItem != .off },
-                set: { loginItem = LoginItem.set($0, service: SMAppService.mainApp, note: { GameLog.note($0) }) })
+                set: { loginItem = LoginItem.set($0, service: LoginItem.service, note: { GameLog.note($0) }) })
     }
 
     var body: some View {
@@ -547,7 +547,7 @@ private struct ControllerSettings: View {
             }
             .padFocus("settings.loginItem", toggle: startsAtLogin)
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-                loginItem = LoginItem.state(of: SMAppService.mainApp.status)
+                loginItem = LoginItem.state(of: LoginItem.service.status)
             }
             if loginItem == .needsApproval {
                 Button(L10n.t("Confirm in System Settings …")) { SMAppService.openSystemSettingsLoginItems() }
