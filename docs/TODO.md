@@ -2223,6 +2223,15 @@ Eigene Unix-Module über die gepinnte Runtime 4.7.3, nach dem Vorbild von `gamep
   `engine/` ohnehin passiert.
 - **Live prüfen, sobald das Release da ist:** Steam-Anmeldung, ein DX12-Spiel auf D3DMetal (Wukong), ein DXMT-Spiel, ein
   32-Bit-Spiel, Overwatch. Dazu ein 5.1/7.1-Spiel am DENON, einmal mit „7.1 Wide“ und einmal mit Stereo: Ist der Hall weg?
+- [x] **Ton folgt dem Gerätewechsel, kein Heißlaufen ohne wineserver (7.12., `claude/ohne-live-0712-04`):**
+  `winecx-winecoreaudio-follow-default.patch` und `winecx-ntdll-msync-server-gone.patch` (0005 und 0007 aus
+  dappermint/winecx-gptk, LGPL). An 0005 eine Änderung: Der Zuhörer läuft auf einem Thread, den Wine nicht kennt; eine
+  Wine-Meldung von dort (etwa ein `FIXME` zur Lautsprecheranordnung) hätte das Spiel beendet. Lokal gebaut (ntdll.so,
+  winecoreaudio.so), exportierte Symbole, Bibliotheken und rpaths wie beim Original. Nicht unter Wine ausgeführt.
+- [ ] Zweig pushen (Sache des Nutzers): `enginefix.yml` baut und prüft; veröffentlicht wird erst von `main`, danach Bot-PR der
+  Komponentenliste und Signieren.
+- [ ] Live (`docs/LIVETEST-0.3.7.md`): im laufenden Spiel Kopfhörer verbinden und trennen, in einem 64-Bit-Spiel auf
+  D3DMetal und einem DXMT-Spiel; danach Steam beenden und prüfen, dass kein Wine-Prozess mit voller Last zurückbleibt.
 
 ### Engine-Tests (versteckte Schalter, ohne Knopf in der App)
 

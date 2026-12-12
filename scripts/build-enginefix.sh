@@ -1,6 +1,7 @@
 #!/bin/bash
-# Builds Nightforge's engine fixes for winecx: ntdll.so with the msync fix and winecoreaudio.so
-# with Wine 11.21's SpatialMixer downmix (engine/patches/winecx-*.patch), from the winecx commit
+# Builds Nightforge's engine fixes for winecx: ntdll.so with the two msync fixes and winecoreaudio.so
+# with Wine 11.21's SpatialMixer downmix and the move to a new default output device
+# (engine/patches/winecx-*.patch), from the winecx commit
 # the pinned runtime was built from, the way dappermint/winecx-gptk built it (its configure flags,
 # macOS 26.0 as the floor). .github/workflows/enginefix.yml runs it; it runs on a Mac as well:
 #
@@ -26,20 +27,29 @@ for tool in bison flex; do
   if prefix="$(brew --prefix "$tool" 2>/dev/null)" && [ -d "$prefix/bin" ]; then export PATH="$prefix/bin:$PATH"; fi
 done
 
-# The patches, once: a tree they're already in is taken as it is.
-for patch in "$PATCHES"/winecx-ntdll-*.patch "$PATCHES"/winecx-winecoreaudio-*.patch; do
-  if git -C "$SRC" apply --check "$patch" 2>/dev/null; then
-    echo "Applying $(basename "$patch")"
+# The patches, once, in this order: follow-default sits on the SpatialMixer's code. A tree they're
+# already in is taken as it is.
+fits() { git -C "$SRC" apply --check "$@" 2>/dev/null; }
+for name in winecx-ntdll-msync-alert-fd winecx-ntdll-msync-server-gone \
+            winecx-winecoreaudio-spatialmixer winecx-winecoreaudio-follow-default; do
+  patch="$PATCHES/$name.patch"
+  if fits "$patch"; then
+    echo "Applying $name.patch"
     git -C "$SRC" apply "$patch"
-  elif git -C "$SRC" apply --check --reverse "$patch" 2>/dev/null; then
-    echo "Already in: $(basename "$patch")"
+  elif fits --reverse "$patch"; then
+    echo "Already in: $name.patch"
+  # The SpatialMixer doesn't come off again from under follow-default, which changes its lines.
+  elif [ "$name" = winecx-winecoreaudio-spatialmixer ] && fits --reverse "$PATCHES/winecx-winecoreaudio-follow-default.patch"; then
+    echo "Already in: $name.patch"
   else
-    echo "$(basename "$patch") doesn't fit this tree" >&2
+    echo "$name.patch doesn't fit this tree" >&2
     exit 1
   fi
 done
 grep -q 'if (!do_msync()) close( data->alert_fd );' "$SRC/dlls/ntdll/unix/thread.c"
+grep -q 'if (mr == MACH_SEND_INVALID_DEST)' "$SRC/dlls/ntdll/unix/msync.c"
 grep -q 'kAudioUnitSubType_SpatialMixer' "$SRC/dlls/winecoreaudio.drv/coreaudio.c"
+grep -q 'follow_default_device(stream);' "$SRC/dlls/winecoreaudio.drv/coreaudio.c"
 
 COMMON=(--enable-archs=i386,x86_64 --disable-tests
         --without-x --without-wayland --without-oss --without-alsa --without-pulse --without-sane
@@ -104,5 +114,7 @@ for so in "$OUT"/*.so; do
   fi
   codesign -fs - "$so"
 done
-strings "$OUT/winecoreaudio.so" | grep -q "Couldn't create a SpatialMixer" || { echo "winecoreaudio.so without the mixer" >&2; exit 1; }
+grep -aqF "Couldn't create a SpatialMixer" "$OUT/winecoreaudio.so" || { echo "winecoreaudio.so without the mixer" >&2; exit 1; }
+grep -aqF "org.winehq.coreaudio.default-device" "$OUT/winecoreaudio.so" || { echo "winecoreaudio.so doesn't follow the default device" >&2; exit 1; }
+grep -aqF "wineserver is gone, exiting" "$OUT/ntdll.so" || { echo "ntdll.so without the exit when the wineserver is gone" >&2; exit 1; }
 ls -l "$OUT"
