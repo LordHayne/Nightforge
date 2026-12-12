@@ -15,6 +15,8 @@ enum MenuNames {
     static var grafikWahl: String { L10n.t("Graphics") }
     /// The fold-away part of the options (was "Expert options").
     static var erweitert: String { L10n.t("Advanced") }
+    /// H: the first settings tab, holding stores, Home and the basics (was "General"). The last tab is `erweitert`.
+    static var tabAllgemein: String { L10n.t("General") }
     /// K: "doesn't start?" button that opens the options (was "Choose graphics yourself …").
     static var optionenÖffnen: String { L10n.t("Open options …") }
 }

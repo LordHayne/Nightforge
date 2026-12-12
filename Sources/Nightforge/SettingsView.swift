@@ -6,17 +6,16 @@ import SwiftUI
 /// Settings in tabs: where the games come from, how they run, the controller, and what
 /// Nightforge is built on. The tabs are a row of buttons, so the pad reaches them too.
 struct SettingsView: View {
+    /// Four tabs (menu rebuild 0.4): the names are placeholders, kept in MenuNames.
     enum Tab: CaseIterable {
-        case stores, home, general, controller, storage, about
+        case general, controller, storage, advanced
 
         var label: String {
             switch self {
-            case .stores: return L10n.t("Stores")
-            case .home: return L10n.t("Home")
-            case .general: return L10n.t("General")
+            case .general: return MenuNames.tabAllgemein
             case .controller: return L10n.t("Controller")
             case .storage: return L10n.t("Storage")
-            case .about: return L10n.t("About")
+            case .advanced: return MenuNames.erweitert
             }
         }
     }
@@ -43,18 +42,25 @@ struct SettingsView: View {
                 .padding(.bottom, 2)
             Group {
                 switch tab {
-                case .stores: StoresSettings()
-                case .home:
-                    HomeSettingsForm(sources: model.homeSources, pinned: model.pinnedHomeGames, set: model.setHomeSource) {
-                        model.movePin($0, by: $1)
+                case .general:
+                    Form {
+                        StoresSettings(part: .basic)
+                        HomeSettingsForm(sources: model.homeSources, pinned: model.pinnedHomeGames, set: model.setHomeSource) {
+                            model.movePin($0, by: $1)
+                        }
+                        GeneralSettings(part: .basic)
                     }
-                case .general: GeneralSettings()
                 case .controller: ScrollView { ControllerSettings() }
                         .frame(idealHeight: 480)  // every button's row scrolls
                 case .storage: StorageSettings()
                         .frame(idealHeight: 480)  // the list of games scrolls
-                case .about: AboutSettings()
-                        .frame(idealHeight: 480)  // the list of projects scrolls
+                case .advanced:
+                    Form {
+                        GeneralSettings(part: .advanced)
+                        StoresSettings(part: .advanced)
+                        AboutSettings()
+                    }
+                    .frame(idealHeight: 480)  // the list of projects scrolls
                 }
             }
             .formStyle(.grouped)
@@ -82,9 +88,13 @@ struct SettingsView: View {
     }
 }
 
+/// Which half of a settings group a tab shows: the first level or what sits behind "Advanced".
+private enum SettingsPart { case basic, advanced }
+
 // MARK: - Stores
 
 private struct StoresSettings: View {
+    let part: SettingsPart
     @EnvironmentObject private var model: LibraryModel
     @ObservedObject private var takeover = DriveTakeover.shared
     @AppStorage(Prefs.Keys.bottlesRoot) private var bottlesRoot = ""
@@ -96,7 +106,8 @@ private struct StoresSettings: View {
     private enum OwnWineField { case bottles, wine }
 
     var body: some View {
-        Form {
+        Group {
+            if part == .basic {
             Section {
                 LabeledContent {
                     Button(L10n.t("Manage")) { model.openLaunchers() }
@@ -122,8 +133,10 @@ private struct StoresSettings: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            }
 
             // Only for players who bring their own Wine setup; Nightforge needs none of it.
+            if part == .advanced {
             Section {
                 Button { showsOwnWine.toggle() } label: {
                     HStack {
@@ -169,6 +182,7 @@ private struct StoresSettings: View {
                     .padFocus("settings.rescan", activate: { model.rescan() })
                 }
             }
+            }
         }
         .animation(.easeOut(duration: 0.2), value: showsOwnWine)
         .onAppear { showsOwnWine = !bottlesRoot.isEmpty || !runnerPath.isEmpty }
@@ -178,6 +192,7 @@ private struct StoresSettings: View {
 // MARK: - General
 
 private struct GeneralSettings: View {
+    let part: SettingsPart
     @EnvironmentObject private var model: LibraryModel
     @AppStorage(Prefs.Keys.afterLaunch) private var afterLaunch = AfterLaunch.hide.rawValue
     @AppStorage(AppLanguage.storageKey) private var language = AppLanguage.system.rawValue
@@ -208,14 +223,17 @@ private struct GeneralSettings: View {
     }
 
     var body: some View {
-        Form {
+        Group {
             Section {
+                if part == .basic {
                 Picker(L10n.t("Language"), selection: $language) {
                     ForEach(AppLanguage.allCases) { option in
                         Text(option.label).tag(option.rawValue)
                     }
                 }
                 .padFocus("settings.language", selection: $language, values: AppLanguage.allCases.map(\.rawValue))
+                }
+                if part == .advanced {
                 Toggle(isOn: $sharpAndSmooth) {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(L10n.t("Sharp & smooth"))
@@ -235,6 +253,8 @@ private struct GeneralSettings: View {
                 }
                 .onChange(of: gameMode) { _, _ in model.applySteamSettings() }
                 .padFocus("settings.gameMode", toggle: $gameMode)
+                }
+                if part == .basic {
                 Toggle(isOn: $saveBattery) {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(L10n.t("Save battery when unplugged"))
@@ -244,6 +264,8 @@ private struct GeneralSettings: View {
                     }
                 }
                 .padFocus("settings.saveBattery", toggle: $saveBattery)
+                }
+                if part == .advanced {
                 Toggle(isOn: $performanceHUD) {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(L10n.t("Performance HUD in games"))
@@ -263,6 +285,8 @@ private struct GeneralSettings: View {
                     }
                 }
                 .padFocus("settings.notify", toggle: $notifyDownloads)
+                }
+                if part == .basic {
                 Toggle(isOn: startsAtLogin) {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(L10n.t("Open when you log in"))
@@ -279,6 +303,8 @@ private struct GeneralSettings: View {
                     Button(L10n.t("Confirm in System Settings …")) { SMAppService.openSystemSettingsLoginItems() }
                         .padFocus("settings.loginItemApprove", cornerRadius: 15, activate: { SMAppService.openSystemSettingsLoginItems() })
                 }
+                }
+                if part == .advanced {
                 VStack(alignment: .leading, spacing: 3) {
                     Picker(L10n.t("Keep the Mac awake"), selection: $keepAwakeMinutes) {
                         ForEach(IdleAwake.choices, id: \.self) { Text(Self.keepAwakeLabel($0)).tag($0) }
@@ -295,8 +321,10 @@ private struct GeneralSettings: View {
                     }
                 }
                 .padFocus("settings.afterLaunch", selection: $afterLaunch, values: AfterLaunch.allCases.map(\.rawValue))
+                }
             }
 
+            if part == .advanced {
             Section {
                 LabeledContent {
                     HStack(spacing: 10) {
@@ -323,7 +351,9 @@ private struct GeneralSettings: View {
             } header: {
                 SectionTitle(L10n.t("Graphics"))
             }
+            }
 
+            if part == .basic {
             Section {
                 Toggle(isOn: reduceMotion) {
                     VStack(alignment: .leading, spacing: 3) {
@@ -345,6 +375,7 @@ private struct GeneralSettings: View {
                 .padFocus("settings.largerText", toggle: $largerText)
             } header: {
                 SectionTitle(L10n.t("Accessibility"))
+            }
             }
         }
     }
@@ -1078,7 +1109,7 @@ private struct AboutSettings: View {
     }
 
     var body: some View {
-        Form {
+        Group {
             Section {
                 Label {
                     VStack(alignment: .leading, spacing: 4) {

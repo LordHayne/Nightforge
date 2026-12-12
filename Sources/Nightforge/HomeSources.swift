@@ -29,6 +29,9 @@ struct HomeSources: Equatable {
         }
 
         fileprivate var byDefault: Bool { self != .later }
+        /// Pinned games and running downloads have no switch any more (menu rebuild 0.4): they show when
+        /// there is something to show, and unpinning is what takes a game off.
+        var isChoosable: Bool { self != .pinned && self != .downloads }
         static func key(_ source: Source) -> String { "home.source.\(source.rawValue)" }
     }
 
@@ -44,7 +47,7 @@ struct HomeSources: Equatable {
     static func load(from defaults: UserDefaults = .standard) -> HomeSources {
         var sources = HomeSources()
         for source in Source.allCases {
-            sources.set(source, defaults.object(forKey: Source.key(source)) as? Bool ?? source.byDefault)
+            sources.set(source, source.isChoosable ? defaults.object(forKey: Source.key(source)) as? Bool ?? source.byDefault : true)
         }
         return sources
     }

@@ -138,8 +138,9 @@ struct HomeSourcesTest {
     }
 
     static func thePage() {
-        check(SettingsView.Tab.allCases.prefix(2) == [.stores, .home], "the tab, beside Stores")
-        check(SettingsView.Tab.home.label == L10n.t("Home"), "named like the level")
+        check(SettingsView.Tab.allCases == [.general, .controller, .storage, .advanced], "four tabs, Home lives in the first")
+        check(!HomeSources.Source.pinned.isChoosable && !HomeSources.Source.downloads.isChoosable && HomeSources.Source.later.isChoosable,
+              "pinned games and downloads have no switch any more")
         let page = (try? String(contentsOfFile: "Sources/Nightforge/HomeSettings.swift", encoding: .utf8)) ?? ""
         check(page.contains(#".padFocus("settings.home.\(source.rawValue)", toggle:"#), "every switch on the pad's map")
         check(page.contains(#".padFocus("settings.home.pin.\(game.id)."#), "every arrow too, by the game: the highlight goes along")
