@@ -2,7 +2,7 @@
 
 # PC-VR-Prototyp: erstes Bild im Headset (Stufe 1), ein Spiel aus Nightforges Steam (Stufe 2)
 
-*Stand 8. Dezember 2026. Grundlage: [vr-machbarkeit.md](vr-machbarkeit.md), Weg 2 auf dem MIT-Code von TrailBridge VR / BasaltVR.*
+*Stand 12. Dezember 2026. Grundlage: [vr-machbarkeit.md](vr-machbarkeit.md), Weg 2 auf dem MIT-Code von TrailBridge VR / BasaltVR.*
 
 ## Stand
 
@@ -18,6 +18,7 @@
 | Messwerte Bildzeit, Kodierzeit, Latenz | gemessen, siehe [Headset-Runde](#headset-runde) |
 | Wo die Zeit eines Bildes bleibt (Spiel ohne Brille, 7. und 8.12.) | gemessen: GPU 15,9 ms, DXMT 1,4 ms je Bild, auf Akku wie am Netzteil; sie fällt mit der Pixelzahl, siehe [Messläufe ohne Brille](#messläufe-ohne-brille-am-712-die-gpu-ist-die-grenze) |
 | DXMTs Übersetzung der Shader (8.12.) | eins zu eins, aber mit strenger Rechnung; gelockert braucht die GPU 14,0 statt 15,9 ms je Bild, das Menü kommt von 63 auf 71 Bilder/s. Schalter `VR_RELAXED_MATH=1` im VR-Lauf, in der Brille noch nicht gesehen |
+| Runde mit gelockerter Rechnung (12.12., WLAN) | 72 Bilder/s fast durchgehend, keine Abbrüche; Neuausrichten mit beiden Sticks klappt nicht, siehe [Runde vom 12.12.](#runde-vom-1212-gelockerte-rechnung-in-der-brille) |
 
 ## Aufbau
 
@@ -401,6 +402,19 @@ Was die Messung nicht trägt:
 
 Nach den Läufen beider Tage geprüft: kein Spielprozess übrig, im Spielordner keine eingelegten Dateien, der Eintrag `ActiveRuntime` wieder entfernt. Nightforge und sein Steam liefen weiter.
 
+### Runde vom 12.12.: gelockerte Rechnung in der Brille
+
+12. Dezember, 14:10 bis 14:18, Gunman Contracts über WLAN wie am 7.12. (HEVC, 1680×1760, bis 240 Mbit/s), mit `VR_RELAXED_MATH=1` und `DXMT_NF_PASS_LOG=1`. Der Mac lief auf Akku (74 %). Das Spiel lief gut sieben Minuten, nach dem Laden in zwei Szenen.
+
+- **72 Bilder/s fast durchgehend.** Die Quest meldete nach der ersten Minute im Median 71,5 Bilder/s. Von 29.944 Bildern kamen 191 mehr als 20 ms nach dem vorigen (0,6 %; am 7.12. waren es 3 %). 112 davon fielen in die erste Minute, in der das Spiel lud und die Shader der Szenen zum ersten Mal übersetzt wurden; danach waren es 0,3 %.
+- **Keine Abbrüche.** Von 1.720 Pings an die Quest ging einer verloren, an den Router keiner; die längste Antwort kam nach 41 ms. Die Latenz lag im Median bei 80 ms (7.12.: 90 ms).
+- **Die GPU hatte Luft:** 9 bis 12 ms je Bild in den beiden Szenen. Nur 7 % der Bilder warteten auf das Bildbudget, im Menü ohne Brille waren es 90 %. Der Hauptdurchgang kostete 3,8 und 3,2 ms, etwa die Hälfte des Menüs.
+- **Was das für den Schalter heißt:** Beide Szenen sind leichter als das Menü. Nach dem Gewinn im Menü (12 %) hätten sie wohl auch ohne den Schalter 72 Bilder/s gehalten. Die Runde zeigt, dass der Schalter in der Brille läuft, aber nicht, wie viel er dort bringt. Die Ruckler vom 7.12. fielen vor allem in die Minuten nach Abbrüchen, und die gab es diesmal nicht.
+- Der eigene Shader-Cache wuchs von 86 auf 422 Übersetzungen. Die nächste Runde findet die Shader dieser Szenen vor.
+- **Neuausrichten mit beiden Sticks klappt nicht** (Thomas). Im Protokoll der Laufzeit steht kein Neuausrichten. Die Kennungen der Stick-Klicks, auf die die Laufzeit wartet, sind dieselben, die der ALVR-Client sendet (nachgerechnet wie in ALVR 20.14.1), und der Sender reicht alle Knöpfe an die Laufzeit weiter. Ob die Klicks dort ankommen, schreibt bisher nichts mit.
+
+Nach der Runde geprüft: kein Spielprozess übrig, im Spielordner nichts eingelegt, `ActiveRuntime` entfernt. Nightforge und sein Steam liefen weiter.
+
 ### OpenComposite für OpenVR-Spiele
 
 `engine/vr/build-opencomposite-vr.sh` baut OpenComposite (Commit `cff07db`) mit Homebrews mingw-w64 zu `vrclient_x64.dll`. Die Quellen sind für MSVC geschrieben. Nötig waren:
@@ -564,12 +578,13 @@ Der Kodierer ist damit der größte Posten: Das fast stehende Bild braucht 12,5 
 
 ## Offen
 
-- **Abbrüche über WLAN:** Ursache finden (Ping-Mitschnitt der nächsten Runde).
+- **Abbrüche über WLAN:** Ursache finden. In der Runde vom 12.12. gab es keinen, die Pings blieben sauber; erst eine Runde mit Abbruch zeigt, auf welcher Seite er liegt.
 - **Ruckler:** Die GPU ist die Grenze ([Messläufe ohne Brille](#messläufe-ohne-brille-am-712-die-gpu-ist-die-grenze)). GPU-Arbeit je Bild senken, ohne Pixel zu streichen, dann erneut messen. Der Strom bleibt nach einem Abbruch etwa eine Minute bei 50 Bildern/s; Grund offen.
 - **Messläufe ohne Brille** (`engine/vr/vr-load-rounds.sh`): in einem Level statt im Hauptmenü wiederholen (Akku und Netzteil geben dasselbe). Mit `PASS_LOG=1` zeigt der Lauf dann auch, welche Durchgänge dort die Zeit nehmen. Für das Menü ist das gemessen: Hauptdurchgang 7,4 ms, Nebel 3,5 ms.
-- **Gelockerte Rechnung in den Pixel-Shadern** (`VR_RELAXED_MATH=1`, 1,9 ms je Bild im Menü): in der nächsten Runde mit Brille einschalten und in einem Level ansehen, ob das Bild gleich bleibt und die Ruckler seltener werden. Die erste Runde übersetzt die Shader der Level neu und kann beim ersten Laden stocken. Danach entscheiden, ob daraus eine Einstellung von DXMT wird, für VR oder für alle Spiele ohne das Kennzeichen. Ein solcher Patch ändert DXMT (LGPL) und braucht vor dem Ausliefern Thomas' Ja.
+- **Gelockerte Rechnung in den Pixel-Shadern** (`VR_RELAXED_MATH=1`, 1,9 ms je Bild im Menü): lief am 12.12. in der Brille, ohne Abbruch und mit 72 Bildern/s. Offen sind Thomas' Urteil zum Bild und ein Level, das schwerer ist als das Menü; erst dort zeigt sich, was der Schalter in der Brille bringt. Danach entscheiden, ob daraus eine Einstellung von DXMT wird, für VR oder für alle Spiele ohne das Kennzeichen. Ein solcher Patch ändert DXMT (LGPL) und braucht vor dem Ausliefern Thomas' Ja.
 - **Lautstärke in Gunman Contracts:** steht nach der Messreihe vom 8.12. auf der Voreinstellung des Spiels (alle vier Regler 1,0); bei Bedarf im Spiel neu setzen.
-- **Im Headset prüfen:** ausdrückliches Urteil zur Bildschärfe; Neuausrichten mit beiden Sticks.
+- **Im Headset prüfen:** ausdrückliches Urteil zur Bildschärfe.
+- **Neuausrichten mit beiden Sticks klappt nicht** (12.12.): die Stick-Klicks in der Laufzeit mitschreiben und ohne Brille nachstellen (erfundene Knöpfe wie im Leinwand-Test), dann erneut in der Brille.
 - **Im Headset prüfen, neu:** `VR_RELAXED_MATH=1` (siehe oben) und `STREAMER_ARGS="--foveation light --encoder-input nv12"` (dann `alvr`), ob die Ränder sauber entzerrt sind und die Farben stimmen. `VR_SINGLE_PASS=1` entfällt: Der Schalter ändert an der Bildrate nichts.
 - Der Strom nennt keine Farbangaben (BT.709, Videobereich), mit BGRA wie mit NV12. So war es schon vorher; ob der Client dann richtig rät, zeigt der Vergleich in der Brille.
 - Wenn das Bild weiter unscharf ist: Schärfen und Supersampling der Quest (`--quest-sharpening`, `--quest-supersampling`), höhere Auflösung (die Anzeige der Quest 3 hat 2064×2208 je Auge; dafür ist der Kodierer ohne Foveated Encoding zu langsam).
