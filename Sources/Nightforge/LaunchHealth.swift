@@ -188,6 +188,14 @@ enum LaunchHealth {
         if analysis.onlyD3D12, d3dMetal {
             return [LaunchAttempt(graphics: .d3dmetal)]
         }
+        // DirectX 12 beside Vulkan or OpenGL and no DirectX 11 (Red Dead Redemption 2): a profile naming D3DMetal
+        // starts there, the one layer that draws its DirectX 12, with the way the files take behind it. Up to
+        // 29.11.2026 such a game took the default alone and the profile went unheard (worker A3b's finding). Only
+        // the profile: the files alone keep the default here, and a DirectX 11 layer in a profile has nothing to
+        // draw – Vulkan and OpenGL draw on MoltenVK and Apple's OpenGL whatever the layer.
+        if analysis.apis.contains(.d3d12), profile?.graphics == .d3dmetal, d3dMetal {
+            return [LaunchAttempt(graphics: .d3dmetal), LaunchAttempt(graphics: Engine.defaultGraphics)]
+        }
         // Vulkan, OpenGL and Direct3D 12 have one way each; there's nothing to switch.
         return [LaunchAttempt(graphics: Engine.defaultGraphics)]
     }
@@ -216,10 +224,37 @@ enum LaunchHealth {
     /// nor for what the files say since they decide. One still looking for its way (started before the
     /// hint came, on the first run) takes the new list. `hint` in the result: the layer the list put
     /// first for it, nil when it didn't follow one.
+    /// What decides the first start, strongest first: a profile tested on a Mac (`GameProfile.testedOnMac`), what
+    /// the game learned on this Mac (a way confirmed here), a profile from elsewhere, then reports and the files.
+    /// A tested profile is a start somebody watched draw on a Mac with this game: it stands even over a confirmed
+    /// way – a new profile is a fix for what that way did (It Takes Two's D3DMetal, 9.11.2026). An untested one
+    /// is somebody's guess for this game, better than a guess from its files, but a way this Mac saw draw beats
+    /// it: a confirmed way on the list without the profile stays (the same rule as for a hint).
     static func attempts(for analysis: GameAnalysis, profile: GameProfile?, hint: SourceHint?, game: GameID,
                          preset: GraphicsPreset, d3dMetal: Bool = Engine.d3dMetalReady,
                          vulkanLayer: Bool = Engine.vulkanLayerLoads,
                          kosmicKrisp: Bool = Engine.kosmicKrispReady) -> (attempts: [LaunchAttempt], hint: GraphicsLayer?) {
+        if let profile, profile.graphics != nil, !profile.testedOnMac {
+            var unheard = profile
+            unheard.graphics = nil
+            let own = byReports(analysis, profile: profile, hint: hint, game: game, preset: preset, d3dMetal: d3dMetal,
+                                vulkanLayer: vulkanLayer, kosmicKrisp: kosmicKrisp)
+            let learned = byReports(analysis, profile: unheard, hint: hint, game: game, preset: preset, d3dMetal: d3dMetal,
+                                   vulkanLayer: vulkanLayer, kosmicKrisp: kosmicKrisp)
+            let (ownLadder, learnedLadder) = (ladder(own.attempts, preset: preset, profile: profile),
+                                              ladder(learned.attempts, preset: preset, profile: unheard, hint: learned.hint))
+            if learnedLadder != ownLadder, peek(game, learnedLadder)?.confirmed == true, peek(game, ownLadder) == nil {
+                return learned
+            }
+            return own
+        }
+        return byReports(analysis, profile: profile, hint: hint, game: game, preset: preset, d3dMetal: d3dMetal,
+                         vulkanLayer: vulkanLayer, kosmicKrisp: kosmicKrisp)
+    }
+
+    private static func byReports(_ analysis: GameAnalysis, profile: GameProfile?, hint: SourceHint?, game: GameID,
+                                  preset: GraphicsPreset, d3dMetal: Bool, vulkanLayer: Bool,
+                                  kosmicKrisp: Bool) -> (attempts: [LaunchAttempt], hint: GraphicsLayer?) {
         let plain = attempts(for: analysis, profile: profile, d3dMetal: d3dMetal, vulkanLayer: vulkanLayer, kosmicKrisp: kosmicKrisp)
         let layer = profile?.graphics == nil ? hinted(hint, analysis: analysis, d3dMetal: d3dMetal) : nil
         let chosen = layer == nil ? plain : attempts(for: analysis, profile: profile, hint: hint, d3dMetal: d3dMetal,

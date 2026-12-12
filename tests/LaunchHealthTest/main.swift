@@ -78,6 +78,78 @@ struct LaunchHealthTest {
         check(ids(GameAnalysis(apis: [.d3d12]), #"{"graphics": "dxvk"}"#, d3dMetal: true) == ["d3dmetal"],
               "a DirectX 11 layer in a profile doesn't apply to a DirectX 12 game")
 
+        // MARK: The profile's way (docs/TODO, worker A3b's finding, 29.11.2026)
+        // DirectX 12 beside Vulkan and no DirectX 11 (Red Dead Redemption 2): a profile naming D3DMetal starts there,
+        // with the way the files would take behind it. Up to 29.11.2026 such a game took Engine.defaultGraphics alone.
+        let dx12Vulkan = GameAnalysis(apis: [.d3d12, .vulkan])
+        let testedD3DMetal = #"{"graphics": "d3dmetal", "source": "mac"}"#
+        let untestedD3DMetal = #"{"graphics": "d3dmetal", "source": "umu"}"#
+        check(ids(dx12Vulkan, testedD3DMetal, d3dMetal: true) == ["d3dmetal", "dxmt"],
+              "DirectX 12 and Vulkan with a tested profile for D3DMetal: D3DMetal first, the usual way after it")
+        check(ids(dx12Vulkan, untestedD3DMetal, d3dMetal: true) == ["d3dmetal", "dxmt"], "…an untested one outranks the files too")
+        check(ids(GameAnalysis(apis: [.d3d12, .openGL]), testedD3DMetal, d3dMetal: true) == ["d3dmetal", "dxmt"],
+              "…and beside OpenGL")
+        check(ids(dx12Vulkan, d3dMetal: true) == ["dxmt"], "without a profile it stays as it was: the files don't decide here")
+        check(ids(dx12Vulkan, testedD3DMetal, d3dMetal: false) == ["dxmt"], "DirectX 12 without D3DMetal imported: unchanged")
+        check(ids(dx12Vulkan, #"{"graphics": "dxvk", "source": "mac"}"#, d3dMetal: true) == ["dxmt"],
+              "a DirectX 11 layer in a profile has nothing to draw there: unchanged")
+        check(ids(GameAnalysis(apis: [.vulkan]), testedD3DMetal, d3dMetal: true) == ["dxmt"]
+              && ids(GameAnalysis(apis: [.vulkan]), #"{"graphics": "dxvk", "source": "mac"}"#, d3dMetal: true) == ["dxmt"]
+              && ids(GameAnalysis(apis: [.vulkan]), d3dMetal: true) == ["dxmt"],
+              "Vulkan games on MoltenVK: one way, whatever a profile names")
+        check(ids(GameAnalysis(apis: [.openGL]), testedD3DMetal, d3dMetal: true) == ["dxmt"], "OpenGL games: unchanged")
+        check(ids(GameAnalysis(apis: [.d3d12]), testedD3DMetal, d3dMetal: true) == ["d3dmetal"]
+              && ids(GameAnalysis(apis: [.d3d12]), testedD3DMetal, d3dMetal: false) == ["dxmt"], "DirectX 12 only: unchanged")
+        check(ids(GameAnalysis(apis: [.d3d9, .d3d12]), testedD3DMetal, d3dMetal: true) == ["dxvk", "wined3d"],
+              "DirectX 9 beside 12: its own ladder, as before")
+        check((try? JSONDecoder().decode(GameProfile.self, from: Data(testedD3DMetal.utf8)))?.testedOnMac == true
+              && (try? JSONDecoder().decode(GameProfile.self, from: Data(#"{"graphics": "dxmt", "source": "umu+mac"}"#.utf8)))?.testedOnMac == true
+              && (try? JSONDecoder().decode(GameProfile.self, from: Data(#"{"graphics": "dxmt", "source": "anticheat+mac"}"#.utf8)))?.testedOnMac == true
+              && (try? JSONDecoder().decode(GameProfile.self, from: Data(untestedD3DMetal.utf8)))?.testedOnMac == false
+              && (try? JSONDecoder().decode(GameProfile.self, from: Data(#"{"graphics": "dxmt"}"#.utf8)))?.testedOnMac == false
+              && (try? JSONDecoder().decode(GameProfile.self, from: Data(#"{"graphics": "dxmt", "source": "macsources"}"#.utf8)))?.testedOnMac == false,
+              "tested on a Mac: a source naming \"mac\"; umu, none or a name that only starts so: untested")
+
+        // What decides the first start: a tested profile, then what the game learned on this Mac (LaunchHealth's
+        // confirmed way), then an untested profile, then reports and the files.
+        func decided(_ analysis: GameAnalysis, _ profileJSON: String?, _ game: GameID) -> [String] {
+            let profile = profileJSON.flatMap { try? JSONDecoder().decode(GameProfile.self, from: Data($0.utf8)) }
+            return LaunchHealth.attempts(for: analysis, profile: profile, hint: nil, game: game, preset: .automatic, sort: [:],
+                                         d3dMetal: true, vulkanLayer: true).attempts.map(\.id)
+        }
+        let rdr = GameID.steam(990_011)
+        LaunchHealth.reset(rdr)
+        let rdrPlain = LaunchHealth.attempts(for: dx12Vulkan, profile: nil, d3dMetal: true, vulkanLayer: true)
+        check(decided(dx12Vulkan, testedD3DMetal, rdr) == ["d3dmetal", "dxmt"]
+              && decided(dx12Vulkan, untestedD3DMetal, rdr) == ["d3dmetal", "dxmt"], "a game not started yet: the profile's way")
+        LaunchHealth.confirm(rdr, rdrPlain)
+        check(decided(dx12Vulkan, testedD3DMetal, rdr) == ["d3dmetal", "dxmt"],
+              "a tested profile decides even over a way the game learned on this Mac")
+        check(decided(dx12Vulkan, untestedD3DMetal, rdr) == ["dxmt"], "an untested one gives way to what this Mac learned")
+        check(decided(dx12Vulkan, nil, rdr) == ["dxmt"], "without a profile the learned way stays")
+        LaunchHealth.reset(rdr)
+        LaunchHealth.recordStart(rdr, rdrPlain)
+        check(decided(dx12Vulkan, untestedD3DMetal, rdr) == ["d3dmetal", "dxmt"],
+              "a way only tried, never confirmed, is nothing learned: the untested profile goes first")
+        LaunchHealth.reset(rdr)
+        // The same for DirectX 11: an untested profile's DXVK over the files' DXMT, but not over a confirmed DXMT.
+        let dx11Game = GameID.steam(990_012)
+        LaunchHealth.reset(dx11Game)
+        let dx11Plain = LaunchHealth.attempts(for: GameAnalysis(apis: [.d3d11]), profile: nil, d3dMetal: true, vulkanLayer: true)
+        LaunchHealth.confirm(dx11Game, dx11Plain)
+        check(decided(GameAnalysis(apis: [.d3d11]), #"{"graphics": "dxvk", "source": "umu"}"#, dx11Game) == ["dxmt", "dxvk", "d3dmetal"],
+              "DirectX 11: an untested profile's layer doesn't undo a confirmed way")
+        check(decided(GameAnalysis(apis: [.d3d11]), #"{"graphics": "dxvk", "source": "mac"}"#, dx11Game) == ["dxvk", "dxmt", "d3dmetal"],
+              "…a tested one does")
+        LaunchHealth.reset(dx11Game)
+        check(decided(GameAnalysis(apis: [.d3d11]), #"{"graphics": "dxvk", "source": "umu"}"#, dx11Game) == ["dxvk", "dxmt", "d3dmetal"],
+              "…and with nothing learned the untested profile goes first")
+        // A game that has started on the untested profile's list keeps it: what it learned there is its own.
+        LaunchHealth.confirm(rdr, LaunchHealth.attempts(for: dx12Vulkan, profile: try? JSONDecoder().decode(GameProfile.self, from: Data(untestedD3DMetal.utf8)),
+                                                        d3dMetal: true, vulkanLayer: true))
+        check(decided(dx12Vulkan, untestedD3DMetal, rdr) == ["d3dmetal", "dxmt"], "confirmed on the profile's way, it stays there")
+        LaunchHealth.reset(rdr)
+
         // MARK: Hints from other sources (AppleGamingWiki)
         let d3dMetalHint = SourceHint(graphics: .d3dmetal, directX: "12")
         let both = GameAnalysis(apis: [.d3d11, .d3d12])  // Control: no DirectX 11 switch Nightforge knows
