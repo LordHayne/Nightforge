@@ -521,3 +521,14 @@ Cheat-Schutz (Overwatch) nur ansehen und von außen messen (`ps`), kein `sample`
 
 **Wahlen für den Nutzer:** Soll B bei der Bildwiederholrate gedeckelt werden? Soll Nightforge auf den Energiemodus
 hinweisen? Welche gemessenen Wege gehen in die Profile?
+
+### G. Menü-Umbau (heinzel/menue-umbau-04, 20 min)
+
+- [ ] Ein Spiel, dessen Optionen vor dem Umbau auf „Ausgewogen“ standen. **Sehen:** steht danach „Automatisch“ (oder
+  „Eigene“ mit MetalFX an, wenn Schön & flüssig aus ist) und spielt es gleich?
+- [ ] Optionen eines Spiels öffnen. **Sehen:** nur zwei Karten und „Erweitert“; darunter „Am verträglichsten“, Grafikweg,
+  FPS-Limit, MetalFX, HDR, Startparameter. Ein Spiel mit Anti-Cheat (Overwatch): kein „Erweitert“.
+- [ ] Stellung B an einem Shooter: kein FPS-Lock, MetalFX an; Stellung A: gleichmäßig, Auflösung unverändert.
+- [ ] Einstellungen: vier Tabs, mit L1/R1 durchzuschalten; im ersten Stores, Startseite (drei Schalter) und Grundlagen;
+  im letzten Wine, D3DMetal, Spielmodus, Leistungsanzeige, Mitteilungen, Wach halten, „Über“. Das Pad erreicht jede Zeile.
+- [ ] „startet nicht?“: der Knopf heißt „Optionen öffnen …“ und öffnet das Blatt.

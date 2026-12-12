@@ -168,7 +168,9 @@ wenn sie einer Version zugeordnet sind.
 - [ ] **Weniger Menüpunkte** (Nutzer, 8.12.: „Zu viele Menüpunkte sorgen nur für Verwirrung“). Grafikweg und
       Leistungsprofile sollen eine einfache Wahl werden, „Ausgewogen“ entfällt. Bestand und Vorschlag stehen in
       `docs/ENTWURF-MENUES.md` (`claude/menue-audit-04`): 98 Punkte in der ersten Ebene heute, 63 nach dem Vorschlag, der
-      Rest hinter einer zweiten Ebene. Nichts gebaut; der Nutzer wählt zuerst (Variante, Tabs, Namen), dann wird gebaut.
+      Rest hinter einer zweiten Ebene. **Teil gebaut** auf `heinzel/menue-umbau-04` (Variante 1): zwei Stellungen je Spiel samt
+      Migration, Optionsblatt 8 → 2, Einstellungen 6 → 4 Tabs; was fehlt, steht in `docs/TODO.md` (Menü-Umbau). Namen sind
+      Platzhalter in `MenuNames.swift`.
 - [ ] **Alles aus der Hardware holen** (Nutzer, 8.12.: „Ich will das nf wirklich alles rausholt aus der vorhandenen
       Hardware“). Bestandsaufnahme in `docs/recherche/leistung-audit-2026-12.md` (`claude/leistung-audit-04`): neun Hebel,
       je mit Stand im Code, Beleg, Aufwand und Messweg, und eine Rangliste. Vorn stehen die frühe Shader-Übersetzung (die

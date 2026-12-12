@@ -59,8 +59,24 @@ Gebaut ist nichts.
 
 ## Menü-Audit (8.12., `claude/menue-audit-04`)
 
-- [ ] Nutzer liest `docs/ENTWURF-MENUES.md` und wählt: Grafik je Spiel (Varianten 1–3), Tabs, Namen der Platzhalter,
-  Spiele mit Anti-Cheat; erst danach wird gebaut.
+- [x] **Menü-Umbau gebaut, Teile 1–3** (`heinzel/menue-umbau-04`, Variante 1, die elf Wahlen nach Empfehlung des Audits
+  vorbelegt; Namen sind Platzhalter an einer Stelle: `Sources/Nightforge/MenuNames.swift`):
+  - Grafik je Spiel: zwei Stellungen (A „Automatisch“, B „Am schnellsten“, kein FPS-Lock), „Ausgewogen“ entfällt;
+    „Am verträglichsten“, Grafikweg, FPS-Limit, MetalFX, HDR, Programm, Startparameter, Problem melden liegen in
+    „Erweitert“ des Optionsblatts. Spiele mit Anti-Cheat: kein „Erweitert“ im Blatt (Wahl 4).
+  - Migration (einmal, `GameOptionsStore.migrateBalanced`): gespeichertes „Ausgewogen“ wird „Automatisch“ (Schön & flüssig
+    an, Retina) oder „Eigene“ mit MetalFX an und dem geraden Anteil; der alte Wert bleibt unter `options.legacy04.<Spiel>`.
+    Test: `tests/GraphicsPresetTest`.
+  - Einstellungen: 6 → 4 Tabs (Allgemein mit Stores und Startseite · Controller · Speicher · Erweitert mit Wine,
+    D3DMetal, Spielmodus, Leistungsanzeige, Mitteilungen, Wach halten, „Nach dem Start“, Über). Startseite ohne
+    Schalter „Angeheftete Spiele“ und „Downloads in Arbeit“ (immer an).
+- [ ] **Menü-Umbau, was fehlt:** Controller-Tab (Konsolen-Gruppe mit „Beim Anmelden öffnen“, Tastensymbole und Vibration
+  hinter Erweitert, Maus-Schalter + Berechtigung zu einer Zeile, Home-Taste-Knöpfe zu einem); Speicher-Tab (⋯ je Spiel
+  statt drei Symbole; Shader-Caches, Neu starten, Entfernen nach Erweitert); „Schön & flüssig“ global unter Erweitert;
+  Spielseite mit ⋯-Menü (Wahl 10); Filterzeile 5 → 3 Chips; einmaliger Hinweis nach der Migration (der Zähler liegt schon
+  unter `menuMigration04.notice`, der Text ist übersetzt, die Anzeige fehlt); Sperre des automatischen Grafikwegwechsels
+  bei Anti-Cheat (`LaunchHealth`) nicht gebaut; Overlay-Kachel „Bildrate“ → Umschalter A/B erst mit dem Zweig
+  `overlay-glasblatt-04`. Der Nutzer benennt die Platzhalter am Mac.
 
 ## Landingpage schlank (29.11., `claude/site-schlank-04`)
 
