@@ -84,7 +84,7 @@ Die Pflichtpunkte aus [LIVETEST-0.3.7.md](LIVETEST-0.3.7.md) sind bestanden. Off
 ## Leistungs-Audit (8.12., `claude/leistung-audit-04`)
 
 Bericht: `docs/recherche/leistung-audit-2026-12.md` (Rangliste in Abschnitt 6). Messrunde: `docs/LIVETEST-0.4.md`, Block F.
-Gebaut ist nichts.
+Gebaut ist nur der Messlauf (`claude/messlauf-04`); die Hebel selbst nicht.
 
 - [ ] Nutzer liest Kurzfassung und Rangliste und wählt, was gebaut wird; die Messrunde (Block F) mit ihm.
 - [ ] **Die frühe Shader-Übersetzung kommt bei Spielern nicht an.** Die App schreibt `d3d11.prepareShaders = 1`
@@ -101,9 +101,13 @@ Gebaut ist nichts.
 - [ ] Energiemodus „Hohe Leistung“ und `ProcessInfo.thermalState` werden nicht gelesen. Ein Satz auf der Spielseite wie
   beim Stromsparmodus (`LibraryView.swift:1473`); eine heiße Sitzung soll `FramePacing` nichts lehren
   (`FramePacing.Context`). Erst nach F4.
-- [ ] Messlauf erweitern, hinter `gameTest.measurePlay`: Speicherfelder der HUD-Zeile (`GameTestMeasure.hudSample`
-  beginnt bei Feld 3), Wärmezustand, Energiemodus, GPU-Zeit; dazu ein Skript neben `scripts/laeuft-liste.py`, das zwei
-  Läufe vergleicht.
+- [x] Messlauf erweitert, hinter `gameTest.measurePlay` (gebaut auf `claude/messlauf-04`, Test und Kette grün, in keinem
+  Spiel gelaufen): eine Zeile `Play measure of …` je Lauf (`PlayMeasure.swift`, `PlayMeasureNote.swift`) mit Ø FPS,
+  1-%-Tief, Anteil über dem Doppelten des Solls, längstem Frame, GPU-Zeit, Speicher und dem Zustand des Macs am Anfang und
+  Ende; dazu `scripts/messlauf-vergleich.py`. Spiele mit Cheat-Schutz bekamen vorher die HUD-Variablen in den Prozess;
+  jetzt nicht mehr (`GameTest.logsFrames(handsOff:)`). Aufruf und Zeile: Kopf von Block F in `docs/LIVETEST-0.4.md`.
+- [ ] Messlauf, offen: erster Lauf in einem Spiel (zeigt, ob die Zeile ankommt und das Skript sie liest). „Direct oder
+  Composited“ und Game Mode je Lauf: kein verlässlicher Leseweg gefunden (die HUD-Zeile nennt beides nicht), nicht gebaut.
 - [ ] Wege je Spiel messen und ins Profil (`graphics`): 13 von 748 Profilen nennen einen Weg (F3, C1).
 
 ## Menü-Audit (8.12., `claude/menue-audit-04`)

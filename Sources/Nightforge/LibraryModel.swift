@@ -1130,6 +1130,7 @@ final class LibraryModel: ObservableObject {
                 battleNet.recordSession(game, minutes: minutes)
                 if BattleNetTidy.isOn { BattleNetClient.hide() }  // behind a switch, off until seen live
             }
+            if GameTest.measuresPlay() { Task { await PlayMeasureNote.ended(game: game.name) } }  // the measuring run's line
             return minutes >= 1 ? SessionSummary(game: game, minutes: minutes, totalBefore: start.totalBefore,
                                                  endedAt: endedAt, way: game.platform == .mac ? "mac" : waysUsed[game.gameID]) : nil
         }
@@ -5365,7 +5366,7 @@ final class LibraryModel: ObservableObject {
                 // A game test's starts have Apple's Metal HUD log their frames, a start by Play has it off again
                 // (GameTest.logsFrames). It comes as the channels do: through Steam from the Steam that starts it.
                 let frameLogBefore = Engine.frameLog
-                let frameLogChanged = game.bottle.isBuiltIn && Engine.setFrameLog(GameTest.logsFrames())
+                let frameLogChanged = game.bottle.isBuiltIn && Engine.setFrameLog(GameTest.logsFrames(handsOff: handsOff))
                 // DXVK's Direct3D 9 draws on KosmicKrisp under winecx – on a held build too: DXVK-macOS's
                 // d3d9 gets its device there as well (31.10.2026). Not with the engine test's loader on: that way wins.
                 let winecx = game.bottle.isBuiltIn && runner.map { Engine.isGPTKCapable(wine: URL(fileURLWithPath: $0)) } == true
@@ -5488,6 +5489,9 @@ final class LibraryModel: ObservableObject {
                     if GameTest.measuresPlay(), !GameTest.active {
                         GameLog.note(GameTest.playNote(game: game.name, onBattery: power.onBattery,
                                                        lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled, load: GameTest.Load.now))
+                        let installDir = game.installDir
+                        await PlayMeasureNote.began(game: game.name, programs: Set(await Engine.offMain { Engine.executables(in: installDir) }),
+                                                    handsOff: handsOff, way: way)
                     }
                 }
                 // Past the game's own launcher window where its program knows the switch: straight into the

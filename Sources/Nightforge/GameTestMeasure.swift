@@ -347,6 +347,9 @@ extension GameTest {
         /// Each frame's present interval and GPU time in milliseconds, in the log's order.
         var intervals: [Double]
         var gpuTimes: [Double]
+        /// The graphics and the process memory the HUD said each second, in megabytes (PlayMeasure takes the peak).
+        var graphicsMemory: [Double] = []
+        var processMemory: [Double] = []
     }
 
     /// The frames of the process that logged the most (the game; a launcher's window logs a few) – among
@@ -362,6 +365,8 @@ extension GameTest {
             let before = line[..<marker.lowerBound]
             let process = before.range(of: "[", options: .backwards).map { before[$0.upperBound...].prefix { $0.isNumber } }.map(String.init) ?? ""
             var sample = byProcess[process] ?? HUDSample(intervals: [], gpuTimes: [])
+            sample.graphicsMemory.append(values[1] ?? 0)
+            sample.processMemory.append(values[2] ?? 0)
             for index in stride(from: 3, to: values.count - 1, by: 2) {
                 sample.intervals.append(values[index] ?? 0)
                 sample.gpuTimes.append(values[index + 1] ?? 0)

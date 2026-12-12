@@ -176,7 +176,9 @@ wenn sie einer Version zugeordnet sind.
       Hardware“). Bestandsaufnahme in `docs/recherche/leistung-audit-2026-12.md` (`claude/leistung-audit-04`): neun Hebel,
       je mit Stand im Code, Beleg, Aufwand und Messweg, und eine Rangliste. Vorn stehen die frühe Shader-Übersetzung (die
       App bestellt sie, das ausgelieferte Grafik-Paket kennt sie nicht), ein Bildtakt, der auch auf D3DMetal lernt, und
-      der Grafikweg je Spiel aus einer Messung. Nichts gebaut; die Messrunde ist Block F in `docs/LIVETEST-0.4.md`.
+      der Grafikweg je Spiel aus einer Messung. Gebaut ist nur der Messlauf hinter dem Testschalter `gameTest.measurePlay`
+      (`claude/messlauf-04`: eine Messzeile je Lauf, Zustand des Macs am Anfang und Ende, `scripts/messlauf-vergleich.py`;
+      noch in keinem Spiel gelaufen); die Hebel nicht. Die Messrunde ist Block F in `docs/LIVETEST-0.4.md`.
 
 ### 0.5: „Mehr Stores“
 - [ ] Battle.net: die offizielle App bleibt, Nightforge liest `product.db` und startet über `--exec`. Zuerst die

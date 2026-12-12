@@ -428,13 +428,53 @@ Zweig `menue-audit-04`, nur `docs/ENTWURF-MENUES.md`, kein Code. Gebaut wird ers
 ## Block F: Messrunde Leistung (gut drei Stunden, teilbar)
 
 Zweig `leistung-audit-04`, nur Dokumente: `docs/recherche/leistung-audit-2026-12.md`. Die Punkte stehen in der Reihenfolge
-der Rangliste dort (Abschnitt 6). Gebaut ist davon nichts; F0 bis F7 gehen mit dem Testbau aus Block A, F8 braucht einen
-eigenen. Jeder Punkt sagt, ab welchem Ergebnis sich das Bauen lohnt.
+der Rangliste dort (Abschnitt 6). Gebaut ist davon nichts außer dem Messlauf (Zweig `claude/messlauf-04`, unten); F0 bis F7
+gehen mit dem Testbau aus Block A, wenn dieser den Messlauf enthält, F8 braucht einen eigenen. Jeder Punkt sagt, ab welchem
+Ergebnis sich das Bauen lohnt.
 
 Für alle Punkte: Netzteil, Stromsparmodus aus, der Mac 10 Minuten in Ruhe, andere Programme geschlossen, `caffeinate -d`.
 Vorher `defaults write … gameTest.measurePlay -bool true` (die Metal-HUD schreibt unsichtbar ins Protokoll), hinterher
 `defaults delete …`. Je Lauf dieselbe Strecke von 60 s nach 60 s Vorlauf, drei Läufe, der mittlere zählt. Spiele mit
 Cheat-Schutz (Overwatch) nur ansehen und von außen messen (`ps`), kein `sample`.
+
+**Der Messlauf (`claude/messlauf-04`, noch in keinem Spiel gelaufen).** Mit dem Schalter schreibt Nightforge am Ende jedes
+Laufs (die Prozesse des Spiels sind weg) eine Zeile ins Protokoll `~/Library/Application Support/Nightforge/Logs/wine.log`
+(bei mehr als 8 MB landet der ältere Teil in `wine.previous.log`). Sie wird aus den HUD-Zeilen seit dem Start gerechnet,
+ohne die ersten 60 s, und liest höchstens die letzten 4 MB des Protokolls (etwa eine Stunde). So sieht sie aus:
+
+```text
+Play measure of <Spiel>: 2026-12-08T20:10:29Z, way dxmt, nightforge 0.3.5, engine winecx@4.7.3+graphics@11.18-dxmt0.80-17, limit 60 FPS, refresh 120 Hz, MetalFX off, frames 2401 over 40 s after 60 s lead-in, avg 60.0, low1 60.0, target 16.67 ms, late 0.0 %, longest 16.7 ms, gpu 6.5 ms, gfx 1474 MB, proc 5219 MB, thermal nominal/fair, lowpower off/off, power mains/mains, adapter 96 W/96 W, mode automatic, pressure normal/normal
+```
+
+- `avg`, `low1`: Ø FPS und Rate am 99. Perzentil der Frame-Zeiten (1-%-Tief). `late`: Anteil der Frames über dem Doppelten des
+  Soll-Abstands `target` (Limit, sonst Bildwiederholrate; mit 1 % Zuschlag für die gerundeten HUD-Werte). `longest`: längster
+  Frame. `gpu`: Median der GPU-Zeit je Frame. `gfx`, `proc`: höchster Wert von Grafik- und Prozessspeicher der ganzen Sitzung.
+- Paare `a/b` sind Anfang/Ende: Wärmezustand (`ProcessInfo.thermalState`), Stromsparmodus, Stromquelle, Leistung des Netzteils,
+  Speicherdruck (`kern.memorystatus_vm_pressure_level`). `mode` (Energiemodus: `automatic`, `low-power`, `high-power`) steht
+  nur am Anfang: `pmset -g` läuft einmal beim Start des Laufs, nie im Takt. `?` heißt nicht gelesen.
+- Unter 30 s nach den 60 s Vorlauf steht `no frames`. **Nicht in der Zeile:** Direct oder Composited und Game Mode (die
+  HUD-Zeile nennt beides nicht, einen anderen verlässlichen Leseweg haben wir nicht gefunden), Takt und Last der GPU, Temperatur.
+- **Spiele mit Cheat-Schutz** (Overwatch): keine HUD-Variablen, nichts im Prozess. Die Zeile hat `outside only` und statt der
+  Frames die `ps`-Werte der Programme des Spiels (alle 30 s: `ps samples`, `cpu avg`, `cpu peak`, `rss peak`) und den Zustand
+  des Macs.
+
+Vergleich zweier Gruppen mit je drei Läufen, erst die drei der Gruppe A, dann die drei der Gruppe B (in einem Punkt von
+Block F unterscheidet sich zwischen A und B genau eine Sache):
+
+```sh
+LOGS="$HOME/Library/Application Support/Nightforge/Logs"
+grep -h 'Play measure of' "${LOGS}/wine.log" | tail -n 6 > /tmp/messlauf.txt
+head -n 3 /tmp/messlauf.txt > /tmp/gruppe-a.txt
+tail -n 3 /tmp/messlauf.txt > /tmp/gruppe-b.txt
+python3 scripts/messlauf-vergleich.py --a /tmp/gruppe-a.txt --b /tmp/gruppe-b.txt --label-a DXMT --label-b D3DMetal
+python3 scripts/messlauf-vergleich.py --a /tmp/gruppe-a.txt --b /tmp/gruppe-b.txt --markdown /tmp/vergleich.md
+```
+
+`--game "<Spiel>"` wählt ein Spiel, wenn die Zeilen mehrere nennen; `--markdown -` schreibt das Markdown statt der Tabelle auf
+den Schirm. Das Skript liest die Dateien nur. Die Tabelle nennt einen Unterschied nur, wenn er größer ist als die größere
+Streuung der beiden Gruppen (höchster minus niedrigster Lauf) und als ein Schritt der letzten Stelle; unter drei Läufen je
+Gruppe gibt es kein Urteil. Darunter steht, welche Bedingungen sich zwischen den Gruppen unterscheiden (es soll genau eine
+sein) und was einen Lauf verdirbt (Akku, Stromsparmodus, ein schon warmer Mac, Speicherdruck, unterschiedlich lange Strecke).
 
 ### F0. Ausgangswerte (5 min)
 

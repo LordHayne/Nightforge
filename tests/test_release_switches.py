@@ -72,5 +72,53 @@ class ReleaseSwitchTests(unittest.TestCase):
                 self.assertNotRegex(code(line), r"defaults\.|UserDefaults\.standard", f"{source.name}: {line.strip()}")
 
 
+class MeasuringRunTests(unittest.TestCase):
+    """The measuring run's Mac state and `ps` samples (PlayMeasureNote) are behind `gameTest.measurePlay` and not in a
+    release: a release has two empty calls, and the programs it would run – `pmset`, `ps` – and the system call it
+    would make stand in the part no release is built from."""
+    NOTE = ROOT / "Sources/Nightforge/PlayMeasureNote.swift"
+    READS = ("/usr/bin/pmset", "kern.memorystatus_vm_pressure_level", "ProcessList.listing", "Subprocess.run", "PowerSource.reading",
+             "thermalState", "Task.sleep")
+
+    def test_a_release_has_only_the_empty_calls(self):
+        release, other, _ = parts(self.NOTE.read_text())
+        text = "\n".join(code(line) for line in release)
+        self.assertIn("static func began(", text)
+        self.assertIn("static func ended(", text)
+        for word in self.READS:
+            self.assertNotIn(word, text)
+        self.assertEqual([line for line in release if "{" in line and "}" not in line and "enum" not in line], [])
+        self.assertIn("/usr/bin/pmset", "\n".join(other))
+
+    def test_nothing_else_reads_the_mac_for_it(self):
+        for source in SOURCES:
+            if source == self.NOTE:
+                continue
+            text = "\n".join(code(line) for line in source.read_text().splitlines())
+            # PowerMenu has its own `pmset sleepnow`; what is looked for is the reading of the settings.
+            self.assertNotIn('["-g"]', text, f"{source.name} reads pmset for the measuring run")
+            self.assertNotIn("kern.memorystatus_vm_pressure_level", text, f"{source.name} reads the memory pressure for the measuring run")
+
+    def test_every_call_stands_under_the_switch(self):
+        calls = 0
+        for source in SOURCES:
+            if source == self.NOTE:
+                continue
+            text = source.read_text()
+            for found in re.finditer(r"PlayMeasureNote\.(began|ended)\(", text):
+                calls += 1
+                self.assertIn("measuresPlay()", text[max(0, found.start() - 600):found.start()], f"{source.name}: {found.group(0)} without the switch")
+        self.assertEqual(calls, 2)
+
+    def test_no_new_switch_key_the_run_has_the_one_of_play_measuring(self):
+        for source in (ROOT / "Sources/Nightforge/PlayMeasure.swift", self.NOTE):
+            self.assertNotRegex(source.read_text(), r"UserDefaults|defaults\.(bool|object|string)")
+
+    def test_a_game_with_a_cheat_protection_gets_no_hud_variables(self):
+        model = (ROOT / "Sources/Nightforge/LibraryModel.swift").read_text()
+        self.assertIn("Engine.setFrameLog(GameTest.logsFrames(handsOff: handsOff))", model)
+        self.assertIn("!handsOff && (", (ROOT / "Sources/Nightforge/GameTest.swift").read_text())
+
+
 if __name__ == "__main__":
     unittest.main()

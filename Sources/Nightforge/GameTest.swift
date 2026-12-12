@@ -38,8 +38,12 @@ enum GameTest {
     /// test's, so that every way that presents through Metal gets a frame rate (GameTestMeasure) – and a
     /// start by Play only with the hidden switch for measuring play (`measuresPlay`). Without that switch no
     /// start by Play logs anything.
-    static func logsFrames(active: Bool = active, defaults: UserDefaults = .standard) -> Bool {
-        (active && defaults.object(forKey: Keys.frameLog) as? Bool != false) || measuresPlay(defaults: defaults)
+    ///
+    /// Never for a game with an anti-cheat or a cheat protection of its own (`handsOff`, NextStart.handsOff): the
+    /// HUD's variables are put into the game's process, and nothing of Nightforge's goes there. Such a game is
+    /// measured from outside only (PlayMeasure.Outside).
+    static func logsFrames(active: Bool = active, defaults: UserDefaults = .standard, handsOff: Bool = false) -> Bool {
+        !handsOff && ((active && defaults.object(forKey: Keys.frameLog) as? Bool != false) || measuresPlay(defaults: defaults))
     }
 
     /// The hidden switch for measuring while a game is played, for Nightforge's own tests: no entry in the
