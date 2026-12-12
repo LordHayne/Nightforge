@@ -1,0 +1,112 @@
+Nightforge VR prototype: two probes for looking at a game's shaders
+
+DXMT_NF_SHADER_DUMP=<folder> keeps the Direct3D bytecode of every shader the game creates in that
+folder, named after the SHA-1 DXMT names the shader's Metal functions after. With it a shader the
+pass log names (dxmt-0.80-vr-pass-log.patch) can be read next to its translation in DXMT's cache.
+
+DXMT_NF_MATH=relaxed gives the floating-point operations of every pixel shader the flags DXMT
+otherwise sets only where the bytecode carries "refactoring allowed" (reassociate, contract,
+reciprocal, approximate functions, no signed zeros). DXMT_NF_MATH=fast adds "no NaN, no infinity",
+which is what Metal's own compiler assumes by default. Vertex shaders stay as they are. The
+translated shaders differ from the usual ones under the same cache key: such a run needs a shader
+cache folder of its own (VR_DXMT_CACHE in engine/vr/vr-test.sh).
+
+Without the variables nothing changes. Measuring only; local testing. Applies after
+dxmt-0.80-vr-pass-log.patch.
+
+--- a/src/airconv/nt/dxbc_converter_base.cpp
++++ b/src/airconv/nt/dxbc_converter_base.cpp
+@@ -1,3 +1,5 @@
++#include <cstdlib>
++#include <cstring>
+ #include "dxbc_converter_base.hpp"
+ #include "../dxbc_converter.hpp"
+ #include "air_builder.hpp"
+@@ -2932,11 +2934,25 @@
+   return ir.CreateSelect(
+       ir.CreateICmpULT(Index, ir.CreateLShr(ByteLength, 2)), Addr, llvm::Constant::getNullValue(Addr->getType())
+   );
++}
++
++/* Nightforge VR probe, for measuring only: DXMT_NF_MATH=relaxed gives every pixel shader the flags DXMT
++   otherwise sets only where the bytecode allows refactoring; DXMT_NF_MATH=fast adds "no NaN, no infinity",
++   which is what Metal's own compiler assumes by default. */
++static int
++NFMathMode() {
++  static int Mode = -1;
++  if (Mode < 0) {
++    const char *Value = getenv("DXMT_NF_MATH");
++    Mode = !Value ? 0 : !strcmp(Value, "relaxed") ? 1 : !strcmp(Value, "fast") ? 2 : 0;
++  }
++  return Mode;
+ }
+ 
+ std::unique_ptr<llvm::IRBuilder<>::FastMathFlagGuard>
+ Converter::UseFastMath(bool OptOut) {
+-  if (OptOut)
++  int NFMode = ctx.shader_type == microsoft::D3D10_SB_PIXEL_SHADER ? NFMathMode() : 0;
++  if (OptOut && !NFMode)
+     return nullptr;
+   auto Guard = std::make_unique<llvm::IRBuilder<>::FastMathFlagGuard>(ir);
+   llvm::FastMathFlags FMF;
+@@ -2955,6 +2971,10 @@
+ 
+   FMF.setApproxFunc();
+   FMF.setNoSignedZeros();
++  if (NFMode == 2) {
++    FMF.setNoNaNs();
++    FMF.setNoInfs();
++  }
+   ir.setFastMathFlags(FMF);
+   return Guard;
+ }
+--- a/src/winemetal/unix/winemetal_unix.c
++++ b/src/winemetal/unix/winemetal_unix.c
+@@ -25,6 +25,8 @@
+ #include <os/lock.h>
+ #include <time.h>
+ #include <unistd.h>
++#include <fcntl.h>
++#include <CommonCrypto/CommonDigest.h>
+ 
+ #define NF_PASS_SAMPLES 2048 /* timestamps per command buffer: 16 KB, Metal allows 32 KB */
+ #define NF_PASS_MAX 512      /* passes per command buffer */
+@@ -2092,12 +2094,38 @@
+     pfn_macdrv_view_release_metal_view((macdrv_metal_view)params->handle);
+ 
+   return STATUS_SUCCESS;
++}
++
++/* Nightforge VR probe: DXMT_NF_SHADER_DUMP=<folder> keeps each shader's Direct3D bytecode there, named
++   after the SHA-1 DXMT names the shader's Metal functions after. */
++static void
++nf_shader_dump(const void *bytes, uint64_t size) {
++  static const char *folder;
++  static int known;
++  if (!known) {
++    folder = getenv("DXMT_NF_SHADER_DUMP");
++    known = 1;
++  }
++  if (!folder || !bytes || !size)
++    return;
++  unsigned char digest[CC_SHA1_DIGEST_LENGTH];
++  char path[1100], hex[2 * CC_SHA1_DIGEST_LENGTH + 1];
++  CC_SHA1(bytes, (CC_LONG)size, digest);
++  for (int i = 0; i < CC_SHA1_DIGEST_LENGTH; i++)
++    snprintf(hex + 2 * i, 3, "%02x", digest[i]);
++  snprintf(path, sizeof(path), "%.1000s/%s.dxbc", folder, hex);
++  int file = open(path, O_WRONLY | O_CREAT | O_EXCL, 0644);
++  if (file < 0)
++    return;
++  (void)!write(file, bytes, size);
++  close(file);
+ }
+ 
+ static NTSTATUS
+ thunk_SM50Initialize(void *args) {
+   struct sm50_initialize_params *params = args;
+ 
++  nf_shader_dump(params->bytecode, params->bytecode_size);
+   params->ret =
+       SM50Initialize(params->bytecode, params->bytecode_size, params->shader, params->reflection, params->error);
+ 

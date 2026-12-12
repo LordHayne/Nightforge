@@ -1,0 +1,111 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 17fd03e..29b02c0 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -513,7 +513,8 @@ endif ()
+ 
+ # Require that all symbols are defined on Linux - this is always done on Windows
+ # Also on Linux, put all the static libraries in a group to avoid ordering problems
+-if (NOT WIN32)
++# (GNU ld under mingw-w64 needs the group as well)
++if (NOT WIN32 OR MINGW)
+ 	target_link_libraries(OCOVR PRIVATE -Wl,--no-undefined)
+ 	target_link_libraries(OCOVR PUBLIC -Wl,--start-group OCCore DrvOpenXR -Wl,--end-group)
+ else ()
+diff --git a/OpenOVR/Reimpl/BaseClientCore.cpp b/OpenOVR/Reimpl/BaseClientCore.cpp
+index 5f06605..4221c78 100644
+--- a/OpenOVR/Reimpl/BaseClientCore.cpp
++++ b/OpenOVR/Reimpl/BaseClientCore.cpp
+@@ -18,7 +18,7 @@ using namespace vr;
+ static std::wstring_convert<std::codecvt_utf8<wchar_t>> CHAR_CONV;
+ 
+ #ifdef _WIN32
+-#define APISTR(str) (str)
++#define APISTR(str) (str).c_str()
+ #else
+ #define APISTR(str) (CHAR_CONV.to_bytes(str))
+ #endif
+diff --git a/OpenOVR/Reimpl/BaseInput.cpp b/OpenOVR/Reimpl/BaseInput.cpp
+index 1091a21..c4a014e 100644
+--- a/OpenOVR/Reimpl/BaseInput.cpp
++++ b/OpenOVR/Reimpl/BaseInput.cpp
+@@ -78,7 +78,7 @@ static bool ReadJson(const std::wstring& path, Json::Value& result)
+ #endif
+ 
+ #ifndef ANDROID
+-	std::ifstream in(real_path, std::ios::binary);
++	std::ifstream in(real_path.c_str(), std::ios::binary);
+ 	if (in) {
+ 		std::stringstream contents;
+ 		contents << in.rdbuf();
+diff --git a/OpenOVR/logging.cpp b/OpenOVR/logging.cpp
+index 11b88c5..e4d5f68 100644
+--- a/OpenOVR/logging.cpp
++++ b/OpenOVR/logging.cpp
+@@ -135,7 +135,13 @@ std::string GetEnv(const std::string& var)
+ #ifdef ANDROID
+ #include <android/log.h>
+ #else
+-static std::ofstream stream;
++// Constructed on first use: other static initialisers log before this file's globals exist when
++// GCC orders them differently from MSVC (mingw-w64 build for the Nightforge VR prototype).
++static std::ofstream& log_stream()
++{
++	static std::ofstream instance;
++	return instance;
++}
+ 
+ #ifdef __GLIBCXX__
+ #include <ext/stdio_filebuf.h>
+@@ -164,7 +170,7 @@ static FILE* cfile(std::ofstream& ofs)
+ 
+ static void init_stream()
+ {
+-	if (!stream.is_open()) {
++	if (!log_stream().is_open()) {
+ 		string outputFilePath = "opencomposite.log";
+ 
+ 		// Try and write to standard location
+@@ -188,9 +194,9 @@ static void init_stream()
+ 			outputFilePath = outputFolder + "/" + outputFilePath;
+ #endif
+ 
+-		stream.open(outputFilePath.c_str());
++		log_stream().open(outputFilePath.c_str());
+ #ifdef __GLIBCXX__
+-		stream_fd.store(fileno(cfile(stream)), std::memory_order::seq_cst);
++		stream_fd.store(fileno(cfile(log_stream())), std::memory_order::seq_cst);
+ #endif
+ 	}
+ }
+@@ -253,7 +259,7 @@ void oovr_log_raw(const char* file, long line, const char* func, const char* msg
+ 	__android_log_print(ANDROID_LOG_INFO, "OpenComposite", "%s:%d \t %s", func, line, msg);
+ #else
+ 	init_stream();
+-	stream << "[" << format_time() << "] " << func << ":" << line << "\t- " << (msg ? msg : "NULL") << std::endl;
++	log_stream() << "[" << format_time() << "] " << func << ":" << line << "\t- " << (msg ? msg : "NULL") << std::endl;
+ 
+ 	// Write it to stdout
+ 	// TODO on Windows, write it into the debug log
+@@ -305,7 +311,7 @@ OC_NORETURN void oovr_abort_raw_va(const char* file, long line, const char* func
+ #ifdef ANDROID
+ 	__android_log_print(ANDROID_LOG_ERROR, "OpenComposite", "ERROR: %s:%d \t %s", func, line, buff);
+ #else
+-	stream << std::flush;
++	log_stream() << std::flush;
+ #endif
+ 
+ 	OOVR_MESSAGE(buff, title);
+diff --git a/OpenOVR/logging.h b/OpenOVR/logging.h
+index bf95c4a..98c8efb 100644
+--- a/OpenOVR/logging.h
++++ b/OpenOVR/logging.h
+@@ -36,7 +36,7 @@ std::string GetEnv(const std::string& var);
+ 	} while (0)
+ #define OOVR_ABORTF(msg, ...)                                                        \
+ 	do {                                                                             \
+-		oovr_abort_raw(__FILE__, __LINE__, __FUNCTION__, msg, nullptr, __VA_ARGS__); \
++		oovr_abort_raw(__FILE__, __LINE__, __FUNCTION__, msg, nullptr __VA_OPT__(,) __VA_ARGS__); \
+ 	} while (0)
+ 
+ /**

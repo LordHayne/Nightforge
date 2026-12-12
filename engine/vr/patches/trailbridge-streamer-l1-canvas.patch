@@ -1,0 +1,1191 @@
+diff --git a/streamer/Sources/BasaltCore/CanvasSource.swift b/streamer/Sources/BasaltCore/CanvasSource.swift
+new file mode 100644
+index 0000000..ec3e4cf
+--- /dev/null
++++ b/streamer/Sources/BasaltCore/CanvasSource.swift
+@@ -0,0 +1,663 @@
++import CoreVideo
++import Foundation
++import IOSurface
++import Metal
++
++// The canvas: while no game submits a frame, the streamer draws an image a
++// parent process hands it (Nightforge's window) as a rectangle in a dark room,
++// once per eye, for the newest head pose, and sends it the way it sends a
++// game's frame. This file holds the line protocol with the parent, the switch
++// between canvas and game, the timing figures and the renderer.
++
++/// The line protocol between the streamer and its parent (`--canvas`). One
++/// line of UTF-8 per message, ended by a line feed.
++///
++/// Parent to streamer (standard input):
++///   `surface <id> <width> <height>`  the canvas image is the global IOSurface <id>
++///                                    (BGRA); repeating a line is harmless
++///   `surface none`                   no image
++///   `test-button <path> <on|off|n>`  a made-up headset button; only with
++///                                    `--test-head-pose`, for runs without a headset
++/// Streamer to parent (standard output, between the streamer's own log lines):
++///   `NF-CANVAS session <canvas|game>`  what the headset shows now
++///   `NF-CANVAS button <path> <on|off|n>`  one entry of the headset's button
++///                                    message, while the canvas is shown; <path> is
++///                                    ALVR's path number in hex, <n> a number
++///   `NF-CANVAS reset`                all buttons up (the canvas lost the inputs)
++public enum CanvasChannel {
++    public static let outputPrefix = "NF-CANVAS "
++
++    public enum Input: Equatable {
++        case surface(id: UInt32, width: Int, height: Int)
++        case noSurface
++        case testButton(AlvrButtonEntry)
++    }
++
++    public static func parse(_ line: String) -> Input? {
++        let words = line.split(separator: " ", omittingEmptySubsequences: true)
++        guard let command = words.first else { return nil }
++        switch command {
++        case "surface":
++            if words.count == 2, words[1] == "none" { return .noSurface }
++            guard words.count == 4, let id = UInt32(words[1]),
++                  let width = Int(words[2]), let height = Int(words[3]),
++                  width > 0, height > 0 else { return nil }
++            return .surface(id: id, width: width, height: height)
++        case "test-button":
++            guard words.count == 3, let path = parsePath(String(words[1])),
++                  let value = parseValue(String(words[2])) else { return nil }
++            return .testButton(AlvrButtonEntry(pathID: path, value: value))
++        default:
++            return nil
++        }
++    }
++
++    public static func buttonLine(_ entry: AlvrButtonEntry) -> String {
++        let value: String
++        switch entry.value {
++        case .binary(let on): value = on ? "on" : "off"
++        case .scalar(let number): value = String(format: "%.3f", number)
++        }
++        return outputPrefix + "button " + String(format: "0x%llx", entry.pathID) + " " + value
++    }
++
++    public static func sessionLine(_ visible: SourceSwitch.Visible) -> String {
++        outputPrefix + "session " + visible.rawValue
++    }
++
++    public static let resetLine = outputPrefix + "reset"
++
++    private static func parsePath(_ text: String) -> UInt64? {
++        let digits = text.hasPrefix("0x") ? String(text.dropFirst(2)) : text
++        return UInt64(digits, radix: 16)
++    }
++
++    private static func parseValue(_ text: String) -> AlvrButtonValue? {
++        switch text {
++        case "on": return .binary(true)
++        case "off": return .binary(false)
++        default:
++            guard let number = Float(text), number.isFinite else { return nil }
++            return .scalar(number)
++        }
++    }
++}
++
++/// Decides whether the headset shows the canvas or the game. The canvas shows
++/// until the first game frame; it comes back when the game's session ends
++/// (`teardown`) or when no game frame has come for a second (a loading
++/// pause, a game that closed its session without saying so).
++public final class SourceSwitch: @unchecked Sendable {
++    public enum Visible: String, Sendable {
++        case canvas, game
++    }
++
++    public static let gameFrameTimeoutNanoseconds: UInt64 = 1_000_000_000
++
++    /// Called with the lock held, so changes reach it in order. It must not
++    /// call back into the switch.
++    public var onChange: (@Sendable (_ to: Visible, _ reason: String) -> Void)?
++
++    private let lock = NSLock()
++    private let clock: @Sendable () -> UInt64
++    private let timeoutNanoseconds: UInt64
++    private var current = Visible.canvas
++    private var lastGameFrame: UInt64 = 0
++
++    public init(timeoutNanoseconds: UInt64 = SourceSwitch.gameFrameTimeoutNanoseconds,
++                clock: @escaping @Sendable () -> UInt64 = { DispatchTime.now().uptimeNanoseconds }) {
++        self.timeoutNanoseconds = timeoutNanoseconds
++        self.clock = clock
++    }
++
++    public var visible: Visible {
++        lock.lock()
++        defer { lock.unlock() }
++        return current
++    }
++
++    /// A game frame arrived: from now on the game is shown.
++    public func gameFrame() {
++        lock.lock()
++        defer { lock.unlock() }
++        lastGameFrame = clock()
++        change(to: .game, reason: "first game frame")
++    }
++
++    /// The game's OpenXR session ended or its connection broke.
++    public func teardown() {
++        lock.lock()
++        defer { lock.unlock() }
++        change(to: .canvas, reason: "game session ended")
++    }
++
++    /// Called at the display's rate: the canvas takes over when the game has
++    /// shown nothing for a second.
++    public func tick() {
++        lock.lock()
++        defer { lock.unlock() }
++        guard current == .game, clock() &- lastGameFrame > timeoutNanoseconds else { return }
++        change(to: .canvas, reason: "no game frame for a second")
++    }
++
++    private func change(to next: Visible, reason: String) {
++        guard next != current else { return }
++        current = next
++        onChange?(next, reason)
++    }
++}
++
++/// Sends the headset's buttons where the switch says: to the OpenXR runtime
++/// while the game is shown, to the parent as lines while the canvas is.
++public final class InputRoute: @unchecked Sendable {
++    private let sourceSwitch: SourceSwitch?
++    private let runtime: RuntimeLink?
++    /// Where lines for the parent go (standard output).
++    public var emit: @Sendable (String) -> Void = { print($0) }
++
++    public init(sourceSwitch: SourceSwitch?, runtime: RuntimeLink?) {
++        self.sourceSwitch = sourceSwitch
++        self.runtime = runtime
++    }
++
++    /// Where the buttons go now.
++    public var target: SourceSwitch.Visible { sourceSwitch?.visible ?? .game }
++
++    public func buttons(_ entries: [AlvrButtonEntry]) {
++        if target == .canvas {
++            for entry in entries { emit(CanvasChannel.buttonLine(entry)) }
++        } else {
++            runtime?.publishButtons(entries)
++        }
++    }
++
++    public func resetRuntime() { runtime?.resetInputs() }
++    public func resetCanvas() { if sourceSwitch != nil { emit(CanvasChannel.resetLine) } }
++
++    public func resetAll() {
++        resetRuntime()
++        resetCanvas()
++    }
++}
++
++/// What the canvas costs: the time to draw, to compose and to encode a frame,
++/// and the share of a core the streamer uses. Printed every five seconds
++/// while the canvas draws.
++public final class CanvasStats: @unchecked Sendable {
++    private let lock = NSLock()
++    private var draw: [Double] = []
++    private var compose: [Double] = []
++    private var encode: [Double] = []
++    private var encodeStarts: [UInt64: UInt64] = [:]
++    private var totalEncoded = 0
++    private var intervalStart = DispatchTime.now().uptimeNanoseconds
++    private var cpuAtStart = CanvasStats.cpuSeconds()
++    private let intervalNanoseconds: UInt64 = 5_000_000_000
++
++    public init() {}
++
++    /// Frames the encoder has finished, canvas and game together.
++    public var encodedFrames: Int {
++        lock.lock()
++        defer { lock.unlock() }
++        return totalEncoded
++    }
++
++    public func recordDraw(milliseconds: Double) {
++        lock.lock()
++        draw.append(milliseconds)
++        lock.unlock()
++    }
++
++    public func recordCompose(milliseconds: Double) {
++        lock.lock()
++        compose.append(milliseconds)
++        lock.unlock()
++    }
++
++    /// A canvas frame goes to the encoder.
++    public func encodeStarted(trackingTimestamp: UInt64) {
++        lock.lock()
++        if encodeStarts.count > 256 { encodeStarts.removeAll() }
++        encodeStarts[trackingTimestamp] = DispatchTime.now().uptimeNanoseconds
++        lock.unlock()
++    }
++
++    /// The encoder finished a frame (any source).
++    public func encoded(trackingTimestamp: UInt64?) {
++        let now = DispatchTime.now().uptimeNanoseconds
++        lock.lock()
++        totalEncoded += 1
++        if let trackingTimestamp, let start = encodeStarts.removeValue(forKey: trackingTimestamp) {
++            encode.append(Double(now &- start) / 1e6)
++        }
++        lock.unlock()
++    }
++
++    public func reportIfDue() {
++        let now = DispatchTime.now().uptimeNanoseconds
++        lock.lock()
++        guard now &- intervalStart >= intervalNanoseconds else { lock.unlock(); return }
++        let seconds = Double(now &- intervalStart) / 1e9
++        let cpu = CanvasStats.cpuSeconds()
++        let line: String?
++        if draw.isEmpty {
++            line = nil
++        } else {
++            func figure(_ values: [Double]) -> String {
++                guard !values.isEmpty else { return "-" }
++                return String(format: "%.2f/%.2f", values.reduce(0, +) / Double(values.count),
++                              values.max() ?? 0)
++            }
++            line = String(format: "canvas stats: %d frames in %.1f s (%.1f/s), draw ", draw.count, seconds,
++                          Double(draw.count) / seconds)
++                + figure(draw) + " ms, compose " + figure(compose) + " ms, encode " + figure(encode)
++                + String(format: " ms (avg/max), streamer cpu %.1f %% of a core", (cpu - cpuAtStart) / seconds * 100)
++        }
++        draw.removeAll(keepingCapacity: true)
++        compose.removeAll(keepingCapacity: true)
++        encode.removeAll(keepingCapacity: true)
++        intervalStart = now
++        cpuAtStart = cpu
++        lock.unlock()
++        if let line { print(line) }
++    }
++
++    private static func cpuSeconds() -> Double {
++        var usage = rusage()
++        getrusage(RUSAGE_SELF, &usage)
++        func seconds(_ value: timeval) -> Double { Double(value.tv_sec) + Double(value.tv_usec) / 1e6 }
++        return seconds(usage.ru_utime) + seconds(usage.ru_stime)
++    }
++}
++
++/// Draws the canvas: the parent's image as a rectangle in a dark room, once
++/// per eye into two IOSurfaces of the eye size, for the newest head pose, and
++/// hands them to `submit` (the path a game's frame takes from the
++/// compositor on). Where the canvas stands is set in `Layout`.
++public final class CanvasSource: @unchecked Sendable {
++    /// Where the canvas stands, in metres, in front of the head at the moment
++    /// the first head pose arrives (and again each time the canvas comes back
++    /// from a game). The room around it is a plain dark colour.
++    public enum Layout {
++        public static let distance: Float = 2.0
++        public static let width: Float = 2.4
++        /// Of the canvas's centre above the eyes.
++        public static let centerAboveEyes: Float = 0.0
++        /// The lit border around the rectangle.
++        public static let border: Float = 0.015
++    }
++
++    public typealias Submit = @Sendable (
++        _ left: IOSurfaceRef, _ right: IOSurfaceRef, _ trackingTimestamp: UInt64,
++        _ released: @escaping @Sendable () -> Void) -> Void
++
++    /// Mirrors `DrawParams` in the Metal source below.
++    private struct DrawParams {
++        var tangents = SIMD4<Float>(repeating: 0)   // left, right, up, down
++        var eyeOrigin = SIMD4<Float>(repeating: 0)
++        var headX = SIMD4<Float>(repeating: 0)
++        var headY = SIMD4<Float>(repeating: 0)
++        var headZ = SIMD4<Float>(repeating: 0)
++        var center = SIMD4<Float>(repeating: 0)
++        var axisU = SIMD4<Float>(repeating: 0)
++        var axisV = SIMD4<Float>(repeating: 0)
++        var normal = SIMD4<Float>(repeating: 0)
++        var halfSize = SIMD2<Float>(repeating: 0)
++        var border: Float = 0
++        var hasImage: UInt32 = 0
++    }
++
++    private struct Anchor {
++        let center: SIMD3<Float>
++        let right: SIMD3<Float>
++        let up: SIMD3<Float>
++        let normal: SIMD3<Float>
++    }
++
++    public let eyeWidth: Int
++    public let eyeHeight: Int
++    public var onTick: (@Sendable () -> Void)?
++    /// Asked before each frame: is anyone there to take it (a headset, a free encoder)?
++    public var canDraw: (@Sendable () -> Bool)?
++
++    private let device: MTLDevice
++    private let queue: MTLCommandQueue
++    private let pipeline: MTLComputePipelineState
++    private let eyeSurfaces: [IOSurfaceRef]
++    private let eyeTextures: [MTLTexture]
++    private let placeholder: MTLTexture
++    private let submit: Submit
++    private let stats: CanvasStats?
++    private let timerQueue = DispatchQueue(label: "basalt.canvas", qos: .userInteractive)
++    private let timer: DispatchSourceTimer
++    private let refreshRate: Double
++
++    private let lock = NSLock()
++    private var active = false
++    private var inFlight = false
++    private var pose: (timestamp: UInt64, pose: AlvrHeadPose)?
++    private var drawnTimestamp: UInt64?
++    private var views = CanvasSource.defaultViews
++    private var anchor: Anchor?
++    private var imageTexture: MTLTexture?
++    private var imageSurfaceID: UInt32?
++    private var started = false
++
++    /// Close to a Quest 3's, for the time before the headset has said its own.
++    private static let defaultViews = AlvrViewsConfig(ipdMeters: 0.064, fov: [
++        AlvrFov(left: -0.942, right: 0.698, up: 0.733, down: -0.942),
++        AlvrFov(left: -0.698, right: 0.942, up: 0.733, down: -0.942),
++    ])
++
++    public init(eyeWidth: Int, eyeHeight: Int, refreshRate: Double, stats: CanvasStats?,
++                submit: @escaping Submit) throws {
++        guard eyeWidth > 0, eyeHeight > 0, refreshRate > 0 else {
++            throw BasaltError("Invalid canvas dimensions")
++        }
++        guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue() else {
++            throw BasaltError("Metal is unavailable for the canvas")
++        }
++        let source = """
++        #include <metal_stdlib>
++        using namespace metal;
++
++        struct DrawParams {
++            float4 tangents;
++            float4 eyeOrigin;
++            float4 headX;
++            float4 headY;
++            float4 headZ;
++            float4 center;
++            float4 axisU;
++            float4 axisV;
++            float4 normal;
++            float2 halfSize;
++            float border;
++            uint hasImage;
++        };
++
++        // One thread per pixel of one eye: the ray from the eye through the
++        // pixel, cut with the canvas's plane. Inside the rectangle the image,
++        // in a thin border a light line, elsewhere the dark room.
++        kernel void drawCanvas(
++            texture2d<float, access::sample> image [[texture(0)]],
++            texture2d<float, access::write> output [[texture(1)]],
++            constant DrawParams& p [[buffer(0)]],
++            uint2 position [[thread_position_in_grid]])
++        {
++            if (position.x >= output.get_width() || position.y >= output.get_height()) {
++                return;
++            }
++            const float2 uv = (float2(position) + 0.5f) / float2(output.get_width(), output.get_height());
++            // OpenXR's eye space looks down -z; the field of view is linear in tangents.
++            const float tx = mix(p.tangents.x, p.tangents.y, uv.x);
++            const float ty = mix(p.tangents.z, p.tangents.w, uv.y);
++            const float3 local = normalize(float3(tx, ty, -1.0f));
++            const float3 dir = p.headX.xyz * local.x + p.headY.xyz * local.y + p.headZ.xyz * local.z;
++
++            float3 color = mix(float3(0.010f, 0.011f, 0.018f), float3(0.030f, 0.032f, 0.048f),
++                               saturate(dir.y * 0.5f + 0.5f));
++            const float denominator = dot(dir, p.normal.xyz);
++            if (abs(denominator) > 1e-5f) {
++                const float t = dot(p.center.xyz - p.eyeOrigin.xyz, p.normal.xyz) / denominator;
++                if (t > 0.0f) {
++                    const float3 offset = p.eyeOrigin.xyz + dir * t - p.center.xyz;
++                    const float x = dot(offset, p.axisU.xyz);
++                    const float y = dot(offset, p.axisV.xyz);
++                    const float2 extent = p.halfSize;
++                    if (abs(x) <= extent.x && abs(y) <= extent.y) {
++                        if (p.hasImage != 0) {
++                            constexpr sampler linearSampler(
++                                coord::normalized, address::clamp_to_edge, filter::linear);
++                            const float2 imageUV = float2(0.5f + 0.5f * x / extent.x, 0.5f - 0.5f * y / extent.y);
++                            color = image.sample(linearSampler, imageUV).rgb;
++                        } else {
++                            color = float3(0.05f, 0.055f, 0.075f);
++                        }
++                    } else if (abs(x) <= extent.x + p.border && abs(y) <= extent.y + p.border) {
++                        color = float3(0.22f, 0.24f, 0.32f);
++                    }
++                }
++            }
++            output.write(float4(color, 1.0f), position);
++        }
++        """
++        let library: MTLLibrary
++        do {
++            library = try device.makeLibrary(source: source, options: nil)
++        } catch {
++            throw BasaltError("Could not compile the canvas shader: \(error)")
++        }
++        guard let function = library.makeFunction(name: "drawCanvas") else {
++            throw BasaltError("The canvas shader function is missing")
++        }
++        do {
++            pipeline = try device.makeComputePipelineState(function: function)
++        } catch {
++            throw BasaltError("Could not create the canvas pipeline: \(error)")
++        }
++        var surfaces: [IOSurfaceRef] = []
++        var textures: [MTLTexture] = []
++        for _ in 0..<2 {
++            let properties: [CFString: Any] = [
++                kIOSurfaceWidth: eyeWidth, kIOSurfaceHeight: eyeHeight,
++                kIOSurfaceBytesPerElement: 4, kIOSurfacePixelFormat: kCVPixelFormatType_32BGRA,
++            ]
++            guard let surface = IOSurfaceCreate(properties as CFDictionary) else {
++                throw BasaltError("Could not create the canvas's eye image")
++            }
++            let descriptor = MTLTextureDescriptor.texture2DDescriptor(
++                pixelFormat: .bgra8Unorm, width: eyeWidth, height: eyeHeight, mipmapped: false)
++            descriptor.usage = [.shaderWrite, .shaderRead]
++            descriptor.storageMode = .shared
++            guard let texture = device.makeTexture(descriptor: descriptor, iosurface: surface, plane: 0) else {
++                throw BasaltError("Could not make a Metal texture of the canvas's eye image")
++            }
++            surfaces.append(surface)
++            textures.append(texture)
++        }
++        let dummy = MTLTextureDescriptor.texture2DDescriptor(
++            pixelFormat: .bgra8Unorm, width: 1, height: 1, mipmapped: false)
++        guard let placeholder = device.makeTexture(descriptor: dummy) else {
++            throw BasaltError("Could not make the canvas's placeholder texture")
++        }
++        self.device = device
++        self.queue = queue
++        self.eyeWidth = eyeWidth
++        self.eyeHeight = eyeHeight
++        self.eyeSurfaces = surfaces
++        self.eyeTextures = textures
++        self.placeholder = placeholder
++        self.submit = submit
++        self.stats = stats
++        self.refreshRate = refreshRate
++        timer = DispatchSource.makeTimerSource(queue: timerQueue)
++    }
++
++    /// Starts the clock in the display's rate. Nothing is drawn before `activate`.
++    public func start() {
++        lock.lock()
++        guard !started else { lock.unlock(); return }
++        started = true
++        lock.unlock()
++        timer.schedule(deadline: .now(), repeating: 1 / refreshRate, leeway: .microseconds(500))
++        timer.setEventHandler { [weak self] in self?.tick() }
++        timer.resume()
++    }
++
++    public func stop() {
++        timer.cancel()
++    }
++
++    /// The canvas is what the headset shows. It stands where the head looks
++    /// when the next head pose arrives.
++    public func activate() {
++        lock.lock()
++        active = true
++        anchor = nil
++        lock.unlock()
++    }
++
++    public func deactivate() {
++        lock.lock()
++        active = false
++        lock.unlock()
++    }
++
++    public func updateViews(_ config: AlvrViewsConfig) {
++        guard config.fov.count == 2 else { return }
++        lock.lock()
++        views = config
++        lock.unlock()
++    }
++
++    public func updateHeadPose(timestamp: UInt64, pose: AlvrHeadPose) {
++        lock.lock()
++        self.pose = (timestamp, pose)
++        lock.unlock()
++    }
++
++    /// The canvas image is the global IOSurface `id` (BGRA).
++    public func setSurface(id: UInt32) {
++        lock.lock()
++        let known = imageSurfaceID == id && imageTexture != nil
++        lock.unlock()
++        guard !known else { return }
++        guard let surface = IOSurfaceLookup(id) else {
++            fputs("canvas: no IOSurface \(id)\n", stderr)
++            return
++        }
++        guard IOSurfaceGetPixelFormat(surface) == kCVPixelFormatType_32BGRA else {
++            fputs("canvas: IOSurface \(id) is not BGRA\n", stderr)
++            return
++        }
++        let descriptor = MTLTextureDescriptor.texture2DDescriptor(
++            pixelFormat: .bgra8Unorm, width: IOSurfaceGetWidth(surface), height: IOSurfaceGetHeight(surface),
++            mipmapped: false)
++        descriptor.usage = .shaderRead
++        descriptor.storageMode = .shared
++        guard let texture = device.makeTexture(descriptor: descriptor, iosurface: surface, plane: 0) else {
++            fputs("canvas: no Metal texture for IOSurface \(id)\n", stderr)
++            return
++        }
++        lock.lock()
++        imageTexture = texture
++        imageSurfaceID = id
++        lock.unlock()
++        print("canvas: image is IOSurface \(id), \(texture.width)x\(texture.height)")
++    }
++
++    public func clearSurface() {
++        lock.lock()
++        imageTexture = nil
++        imageSurfaceID = nil
++        lock.unlock()
++    }
++
++    private func tick() {
++        onTick?()
++        drawFrame()
++    }
++
++    private func drawFrame() {
++        lock.lock()
++        guard active, !inFlight, let pose, pose.timestamp != drawnTimestamp else {
++            lock.unlock()
++            return
++        }
++        lock.unlock()
++        // Asked outside the lock: it looks at the encoder and the headset.
++        guard canDraw?() ?? true else { return }
++
++        lock.lock()
++        guard active, !inFlight else { lock.unlock(); return }
++        let image = imageTexture
++        let views = self.views
++        if anchor == nil { anchor = Self.makeAnchor(from: pose.pose) }
++        let anchor = self.anchor!
++        inFlight = true
++        drawnTimestamp = pose.timestamp
++        lock.unlock()
++
++        let rotation = Self.rotation(of: pose.pose)
++        let head = SIMD3<Float>(pose.pose.positionX, pose.pose.positionY, pose.pose.positionZ)
++        // The rectangle's height follows the image's proportions.
++        let aspect = image.map { Float($0.height) / Float($0.width) } ?? 0.625
++        guard let commandBuffer = queue.makeCommandBuffer(),
++              let encoder = commandBuffer.makeComputeCommandEncoder() else {
++            releaseFrame()
++            return
++        }
++        encoder.setComputePipelineState(pipeline)
++        let threadWidth = pipeline.threadExecutionWidth
++        let threadHeight = max(1, pipeline.maxTotalThreadsPerThreadgroup / threadWidth)
++        for eye in 0..<2 {
++            let fov = views.fov[eye]
++            var params = DrawParams()
++            params.tangents = SIMD4<Float>(tan(fov.left), tan(fov.right), tan(fov.up), tan(fov.down))
++            let side: Float = eye == 0 ? -0.5 : 0.5
++            params.eyeOrigin = SIMD4<Float>(head + rotation.x * (side * views.ipdMeters), 0)
++            params.headX = SIMD4<Float>(rotation.x, 0)
++            params.headY = SIMD4<Float>(rotation.y, 0)
++            params.headZ = SIMD4<Float>(rotation.z, 0)
++            params.center = SIMD4<Float>(anchor.center, 0)
++            params.axisU = SIMD4<Float>(anchor.right, 0)
++            params.axisV = SIMD4<Float>(anchor.up, 0)
++            params.normal = SIMD4<Float>(anchor.normal, 0)
++            params.halfSize = SIMD2<Float>(Layout.width / 2, Layout.width * aspect / 2)
++            params.border = Layout.border
++            params.hasImage = image == nil ? 0 : 1
++            encoder.setTexture(image ?? placeholder, index: 0)
++            encoder.setTexture(eyeTextures[eye], index: 1)
++            encoder.setBytes(&params, length: MemoryLayout<DrawParams>.stride, index: 0)
++            encoder.dispatchThreads(
++                MTLSize(width: eyeWidth, height: eyeHeight, depth: 1),
++                threadsPerThreadgroup: MTLSize(width: threadWidth, height: threadHeight, depth: 1))
++        }
++        encoder.endEncoding()
++        let timestamp = pose.timestamp
++        let surfaces = eyeSurfaces
++        commandBuffer.addCompletedHandler { [weak self] buffer in
++            guard let self else { return }
++            guard buffer.status == .completed else {
++                self.releaseFrame()
++                return
++            }
++            self.stats?.recordDraw(milliseconds: (buffer.gpuEndTime - buffer.gpuStartTime) * 1000)
++            self.submit(surfaces[0], surfaces[1], timestamp) { [weak self] in self?.releaseFrame() }
++        }
++        commandBuffer.commit()
++    }
++
++    private func releaseFrame() {
++        lock.lock()
++        inFlight = false
++        lock.unlock()
++    }
++
++    /// The head's axes in the room (columns of the rotation matrix of the quaternion).
++    private static func rotation(of pose: AlvrHeadPose) -> (x: SIMD3<Float>, y: SIMD3<Float>, z: SIMD3<Float>) {
++        var q = SIMD4<Float>(pose.orientationX, pose.orientationY, pose.orientationZ, pose.orientationW)
++        let length = (q * q).sum().squareRoot()
++        q = length > 0 ? q / length : SIMD4<Float>(0, 0, 0, 1)
++        let (x, y, z, w) = (q.x, q.y, q.z, q.w)
++        return (SIMD3<Float>(1 - 2 * (y * y + z * z), 2 * (x * y + w * z), 2 * (x * z - w * y)),
++                SIMD3<Float>(2 * (x * y - w * z), 1 - 2 * (x * x + z * z), 2 * (y * z + w * x)),
++                SIMD3<Float>(2 * (x * z + w * y), 2 * (y * z - w * x), 1 - 2 * (x * x + y * y)))
++    }
++
++    /// The canvas stands `Layout.distance` ahead of the head, upright, facing it; only
++    /// the direction the head looks along the floor counts, not its tilt.
++    private static func makeAnchor(from pose: AlvrHeadPose) -> Anchor {
++        let axes = rotation(of: pose)
++        var forward = -axes.z
++        forward.y = 0
++        let length = (forward * forward).sum().squareRoot()
++        forward = length > 1e-4 ? forward / length : SIMD3<Float>(0, 0, -1)
++        let head = SIMD3<Float>(pose.positionX, pose.positionY, pose.positionZ)
++        let center = head + forward * Layout.distance + SIMD3<Float>(0, Layout.centerAboveEyes, 0)
++        return Anchor(center: center, right: SIMD3<Float>(-forward.z, 0, forward.x),
++                      up: SIMD3<Float>(0, 1, 0), normal: -forward)
++    }
++}
+diff --git a/streamer/Sources/BasaltCore/Options.swift b/streamer/Sources/BasaltCore/Options.swift
+index cae6d8b..709a6f2 100644
+--- a/streamer/Sources/BasaltCore/Options.swift
++++ b/streamer/Sources/BasaltCore/Options.swift
+@@ -49,6 +49,9 @@ public struct StreamerOptions: Equatable {
+     /// Runtime mode without a headset: a head pose made up here, so that a
+     /// game renders and the whole path can be measured.
+     public var testHeadPose = false
++    /// Runtime mode: draw a canvas (an image from a global IOSurface the
++    /// parent names on standard input) while no game submits frames.
++    public var canvas = false
+     public var bindHost = "127.0.0.1"
+     public var discover = false
+     public var wired = false
+@@ -113,6 +116,10 @@ public struct StreamerOptions: Equatable {
+                         with --runtime and no headset: a made-up head pose
+                         (standing height, turning slowly), so that a game
+                         renders and the path can be measured without one
++          --canvas      with --runtime: while no game submits a frame, draw a
++                        canvas (an image a parent process names on standard
++                        input) in a dark room; the Quest's buttons go to the
++                        parent as lines on standard output then
+           --bind <ip>   address to listen on (default 127.0.0.1, i.e.
+                         this machine only; 0.0.0.0 accepts LAN clients
+                         and exposes your screen to the network)
+@@ -218,6 +225,7 @@ public struct StreamerOptions: Equatable {
+                     options.questSharpening = level
+                 }
+             case "--test-head-pose": options.testHeadPose = true
++            case "--canvas": options.canvas = true
+             case "--foveation":
+                 options.foveation = try FoveatedEncodingConfig.parse(nextValue(for: flag))
+             case "--encoder-input":
+@@ -259,6 +267,9 @@ public struct StreamerOptions: Equatable {
+             throw BasaltError("--mbps above \(options.codec.maximumMegabits) makes \(options.codec.label) "
+                 + "streams that decoders cannot read; use at most \(options.codec.maximumMegabits)")
+         }
++        guard !options.canvas || options.runtimeControlFile != nil else {
++            throw BasaltError("--canvas requires --runtime")
++        }
+         guard !(options.discover && options.wired) else {
+             throw BasaltError("--wireless and --wired cannot be used together")
+         }
+diff --git a/streamer/Sources/BasaltCore/TestHeadPose.swift b/streamer/Sources/BasaltCore/TestHeadPose.swift
+index 71826ff..0d0cef9 100644
+--- a/streamer/Sources/BasaltCore/TestHeadPose.swift
++++ b/streamer/Sources/BasaltCore/TestHeadPose.swift
+@@ -8,11 +8,17 @@ import Foundation
+ public final class TestHeadPose: @unchecked Sendable {
+     private let timer: DispatchSourceTimer
+ 
+-    public init(link: RuntimeLink, refreshRate: Double) {
+-        link.publishViewsConfig(AlvrViewsConfig(ipdMeters: 0.064, fov: [
++    /// `onViews` and `onPose` let a second consumer (the canvas) see what the
++    /// headset would have sent.
++    public init(link: RuntimeLink, refreshRate: Double,
++                onViews: ((AlvrViewsConfig) -> Void)? = nil,
++                onPose: (@Sendable (UInt64, AlvrHeadPose) -> Void)? = nil) {
++        let views = AlvrViewsConfig(ipdMeters: 0.064, fov: [
+             AlvrFov(left: -0.942, right: 0.698, up: 0.733, down: -0.942),
+             AlvrFov(left: -0.698, right: 0.942, up: 0.733, down: -0.942),
+-        ]))
++        ])
++        link.publishViewsConfig(views)
++        onViews?(views)
+         let started = DispatchTime.now().uptimeNanoseconds
+         timer = DispatchSource.makeTimerSource(queue: DispatchQueue(label: "basalt.test-head-pose"))
+         // ALVR's client sends tracking at three times the refresh rate.
+@@ -21,9 +27,11 @@ public final class TestHeadPose: @unchecked Sendable {
+             let now = DispatchTime.now().uptimeNanoseconds
+             let seconds = Double(now - started) / 1e9
+             let yaw = 0.35 * sin(seconds * 2 * .pi / 6)
+-            link?.publishHeadPose(timestampNanoseconds: now, pose: AlvrHeadPose(
++            let pose = AlvrHeadPose(
+                 orientationX: 0, orientationY: Float(sin(yaw / 2)), orientationZ: 0,
+-                orientationW: Float(cos(yaw / 2)), positionX: 0, positionY: 1.6, positionZ: 0))
++                orientationW: Float(cos(yaw / 2)), positionX: 0, positionY: 1.6, positionZ: 0)
++            link?.publishHeadPose(timestampNanoseconds: now, pose: pose)
++            onPose?(now, pose)
+         }
+         timer.resume()
+     }
+diff --git a/streamer/Sources/BasaltStreamer/App.swift b/streamer/Sources/BasaltStreamer/App.swift
+index 6abc606..c186cb7 100644
+--- a/streamer/Sources/BasaltStreamer/App.swift
++++ b/streamer/Sources/BasaltStreamer/App.swift
+@@ -42,6 +42,11 @@ struct BasaltStreamerApp {
+             await ComposerSelfTest.run(Array(CommandLine.arguments.dropFirst(2)))
+             return
+         }
++        if CommandLine.arguments.count >= 2,
++           CommandLine.arguments[1] == "canvas-feed" {
++            await CanvasFeed.run(Array(CommandLine.arguments.dropFirst(2)))
++            return
++        }
+         if CommandLine.arguments.count >= 2,
+            CommandLine.arguments[1] == "audio-loopback-selftest" {
+             AudioLoopbackSelfTest.run(Array(CommandLine.arguments.dropFirst(2)))
+@@ -206,6 +211,7 @@ struct BasaltStreamerApp {
+                 return nil
+             }
+         }
++        let canvasStats: CanvasStats? = options.canvas ? CanvasStats() : nil
+         let encoder = try VideoEncoder(
+             width: encodedWidth,
+             height: encodedHeight,
+@@ -216,6 +222,8 @@ struct BasaltStreamerApp {
+             lowLatencyRateControl: options.lowLatencyRateControl,
+             allowHEVCRateControlFallback: options.allowHEVCRateControlFallback) { annexB, isKeyframe, capturePTS in
+                 progress?.record(.encodedFrame)
++                canvasStats?.encoded(
++                    trackingTimestamp: VideoEncoder.questTrackingTimestampNanoseconds(from: capturePTS))
+                 if !runtimeMode {
+                     latencyReporter.recordEncoded(capturePTS: capturePTS)
+                 }
+@@ -276,6 +284,8 @@ struct BasaltStreamerApp {
+         }
+ 
+         var runtimeLink: RuntimeLink?
++        var canvasSource: CanvasSource?
++        var sourceSwitch: SourceSwitch?
+         if let controlFile = options.runtimeControlFile {
+             let runtimeComposer = try RuntimeStereoComposer(
+                 perEyeWidth: encodedEyeWidth, height: encodedEyeHeight,
+@@ -290,55 +300,46 @@ struct BasaltStreamerApp {
+                 // Wi-Fi drops out too (headset asleep, out of range); a game
+                 // that submits no frames during the gap needs the keep-alive.
+                 keepAliveWithoutTracking: true)
+-            link.onHello = { sessionId, renderer in
+-                progress?.runtimeConnected()
+-                print(RuntimeLink.connectedLogPrefix + "(session \(sessionId), \(renderer))")
+-                encoder.forceKeyframe()
+-            }
+-            link.onTeardown = {
+-                print("OpenXR runtime disconnected")
+-            }
+-            link.onProtocolError = { reason in
+-                fputs(RuntimeLink.connectionRefusedLogPrefix + reason + "\n", stderr)
+-            }
+-            link.onFrame = { frame, consumption in
+-                progress?.record(.gameFrame)
++            // Both sources, the game's frames and the canvas, go this way: compose
++            // the two eye images, encode, send. `released` runs once Metal has
++            // finished reading the eye images (or the frame was dropped), so that
++            // the source may reuse them.
++            let submitEyes: @Sendable (
++                _ left: IOSurfaceRef, _ right: IOSurfaceRef, _ leftRect: SIMD4<Float>,
++                _ rightRect: SIMD4<Float>, _ trackingTimestamp: UInt64, _ fromCanvas: Bool,
++                _ released: @escaping @Sendable () -> Void) -> Void = {
++                left, right, leftRect, rightRect, trackingTimestamp, fromCanvas, released in
+                 // No GPU read has been scheduled, so acknowledge immediately.
+                 // The runtime and game keep advancing while ALVR reconnects.
+                 guard !headsetMode || alvrVideo.hasSender else {
+-                    consumption.complete()
++                    released()
+                     return
+                 }
+                 guard encoder.canAcceptFrame else {
+                     droppedFrames.recordDroppedFrame(stage: "encoder busy (runtime)")
+-                    consumption.complete()
+-                    return
+-                }
+-                guard let firstView = frame.views.first,
+-                      let lastView = frame.views.last else {
+-                    consumption.complete()
++                    released()
+                     return
+                 }
+                 guard let pts = VideoEncoder.presentationTime(
+-                        questTrackingTimestampNanoseconds:
+-                            frame.questTrackingTimestampNanoseconds) else {
++                        questTrackingTimestampNanoseconds: trackingTimestamp) else {
+                     fputs("runtime supplied an invalid Quest tracking timestamp\n", stderr)
+-                    consumption.complete()
++                    released()
+                     return
+                 }
+-                // The runtime has checked each rect against its image; a
+-                // negative extent is a flipped axis.
+-                let leftRect = RuntimeStereoComposer.sourceRect(firstView.rect)
+-                let rightRect = RuntimeStereoComposer.sourceRect(lastView.rect)
++                let composeStart = DispatchTime.now().uptimeNanoseconds
+                 let scheduled = runtimeComposer.composeAsync(
+-                    left: firstView.surface, right: lastView.surface,
+-                    leftRect: leftRect, rightRect: rightRect) {
++                    left: left, right: right, leftRect: leftRect, rightRect: rightRect) {
+                     composed in
+                     // Metal has finished reading the runtime swapchains. Let
+                     // Beat Saber render its next frame before VideoToolbox
+                     // finishes with this compositor output.
+-                    consumption.complete()
++                    released()
+                     guard let composed else { return }
++                    if fromCanvas {
++                        canvasStats?.recordCompose(
++                            milliseconds: Double(DispatchTime.now().uptimeNanoseconds &- composeStart) / 1e6)
++                        canvasStats?.encodeStarted(trackingTimestamp: trackingTimestamp)
++                    }
+                     guard encoder.encode(
+                             composed.pixelBuffer, pts: pts,
+                             completion: { _ = composed }) else {
+@@ -348,9 +349,73 @@ struct BasaltStreamerApp {
+                 }
+                 guard scheduled else {
+                     droppedFrames.recordDroppedFrame(stage: "compositor busy (runtime)")
++                    released()
++                    return
++                }
++            }
++            if options.canvas {
++                let canvas = try CanvasSource(
++                    eyeWidth: previewPerEyeWidth, eyeHeight: previewPerEyeHeight,
++                    refreshRate: Double(options.fps), stats: canvasStats
++                ) { left, right, trackingTimestamp, released in
++                    submitEyes(left, right, SIMD4<Float>(0, 0, 0, 0), SIMD4<Float>(0, 0, 0, 0),
++                               trackingTimestamp, true, released)
++                }
++                canvas.canDraw = { (!headsetMode || alvrVideo.hasSender) && encoder.canAcceptFrame }
++                let switcher = SourceSwitch()
++                // The canvas is shown until the first game frame. Whoever loses the
++                // screen loses the buttons too (no button stays pressed), and the
++                // headset needs a picture it can decode from the first frame on.
++                switcher.onChange = { [weak link] visible, reason in
++                    print(CanvasChannel.sessionLine(visible))
++                    print("canvas: showing \(visible.rawValue) (\(reason)), "
++                        + "\(canvasStats?.encodedFrames ?? 0) frames encoded so far")
++                    if visible == .game {
++                        canvas.deactivate()
++                        print(CanvasChannel.resetLine)
++                    } else {
++                        link?.resetInputs()
++                        canvas.activate()
++                    }
++                    encoder.forceKeyframe()
++                }
++                canvas.onTick = {
++                    switcher.tick()
++                    canvasStats?.reportIfDue()
++                }
++                canvas.activate()
++                canvasSource = canvas
++                sourceSwitch = switcher
++                print(CanvasChannel.sessionLine(.canvas))
++            }
++            let liveSwitch = sourceSwitch
++            link.onHello = { sessionId, renderer in
++                progress?.runtimeConnected()
++                print(RuntimeLink.connectedLogPrefix + "(session \(sessionId), \(renderer))")
++                encoder.forceKeyframe()
++            }
++            link.onTeardown = {
++                print("OpenXR runtime disconnected")
++                liveSwitch?.teardown()
++            }
++            link.onProtocolError = { reason in
++                fputs(RuntimeLink.connectionRefusedLogPrefix + reason + "\n", stderr)
++            }
++            link.onFrame = { frame, consumption in
++                progress?.record(.gameFrame)
++                liveSwitch?.gameFrame()
++                guard let firstView = frame.views.first,
++                      let lastView = frame.views.last else {
+                     consumption.complete()
+                     return
+                 }
++                // The runtime has checked each rect against its image; a
++                // negative extent is a flipped axis.
++                submitEyes(
++                    firstView.surface, lastView.surface,
++                    RuntimeStereoComposer.sourceRect(firstView.rect),
++                    RuntimeStereoComposer.sourceRect(lastView.rect),
++                    frame.questTrackingTimestampNanoseconds, false) { consumption.complete() }
+             }
+             runtimeLink = link
+         }
+@@ -365,6 +430,8 @@ struct BasaltStreamerApp {
+         }
+         let wiredConnection = systemState.wiredConnection
+         let liveRuntimeLink = runtimeLink
++        let liveCanvas = canvasSource
++        let inputRoute = InputRoute(sourceSwitch: sourceSwitch, runtime: runtimeLink)
+         let reconnect = HeadsetReconnectController(wired: options.wired, refreshRate: Float(options.fps),
+             prepareWiredAttempt: {
+                 try await Task.detached(priority: .utility) {
+@@ -381,6 +448,7 @@ struct BasaltStreamerApp {
+                 onDisconnect: onDisconnect,
+                 stereoComposer: stereoComposer, options: options,
+                 alvrVideo: alvrVideo, runtimeLink: liveRuntimeLink,
++                canvas: liveCanvas, inputRoute: inputRoute,
+                 headsetLatencyReporter: headsetLatencyReporter,
+                 calibrationLogGate: calibrationLogGate,
+                 encoder: encoder, streamRecovery: streamRecovery,
+@@ -426,6 +494,8 @@ struct BasaltStreamerApp {
+         }
+         if let runtimeLink {
+             try await runtimeLink.start()
++            canvasSource?.start()
++            if let canvasSource { startCanvasChannel(canvas: canvasSource, route: inputRoute, options: options) }
+         } else {
+             try await capture.start()
+         }
+@@ -475,7 +545,12 @@ struct BasaltStreamerApp {
+             guard let runtimeLink, !headsetMode else {
+                 throw BasaltError("--test-head-pose needs --runtime and no --wired or --wireless")
+             }
+-            testHeadPose = TestHeadPose(link: runtimeLink, refreshRate: Double(options.fps))
++            testHeadPose = TestHeadPose(
++                link: runtimeLink, refreshRate: Double(options.fps),
++                onViews: { canvasSource?.updateViews($0) },
++                onPose: { [canvasSource] timestamp, pose in
++                    canvasSource?.updateHeadPose(timestamp: timestamp, pose: pose)
++                })
+             print("  test head pose: no headset, the head turns slowly at standing height")
+         }
+         defer { withExtendedLifetime(testHeadPose) {} }
+@@ -485,12 +560,34 @@ struct BasaltStreamerApp {
+         // SIGINT/SIGTERM, then tear down cleanly (stops the capture stream
+         // and closes client sockets instead of dying mid-write).
+         await shutdown.wait()
++        canvasSource?.stop()
+         await tearDown()
+         // Write the frames still queued and close the files; without this the
+         // end of a diagnostic recording is lost when the session stops.
+         videoRecorder?.finish()
+     }
+ 
++    /// Reads the parent's lines (`CanvasChannel`) from standard input on a thread of its own: the
++    /// image of the canvas, and in a run without a headset (`--test-head-pose`) made-up buttons,
++    /// which take the way a headset's buttons take.
++    private static func startCanvasChannel(canvas: CanvasSource, route: InputRoute, options: StreamerOptions) {
++        Thread.detachNewThread {
++            while let line = readLine(strippingNewline: true) {
++                switch CanvasChannel.parse(line) {
++                case .surface(let id, _, _): canvas.setSurface(id: id)
++                case .noSurface: canvas.clearSurface()
++                case .testButton(let entry):
++                    guard options.testHeadPose else { continue }
++                    print("canvas: test button goes to the \(route.target == .canvas ? "canvas" : "game")")
++                    route.buttons([entry])
++                case nil:
++                    fputs("canvas: unknown line from the parent: \(line.prefix(80))\n", stderr)
++                }
++            }
++            print("canvas: the parent closed standard input; the canvas keeps its last image")
++        }
++    }
++
+     /// Starts the Mac's own audio capture off the startup path: macOS may
+     /// show its System Audio Recording prompt while it starts. A failure
+     /// costs the game audio, never the VR session.
+@@ -541,6 +638,8 @@ struct BasaltStreamerApp {
+         options: StreamerOptions,
+         alvrVideo: AlvrVideoStreamRouter,
+         runtimeLink: RuntimeLink?,
++        canvas: CanvasSource?,
++        inputRoute: InputRoute,
+         headsetLatencyReporter: HeadsetLatencyReporter,
+         calibrationLogGate: CalibrationLogGate,
+         encoder: VideoEncoder,
+@@ -589,19 +688,20 @@ struct BasaltStreamerApp {
+         handshake.onViewsConfig { config in
+             stereoComposer?.updateViews(config)
+             runtimeLink?.publishViewsConfig(config)
++            canvas?.updateViews(config)
+             if calibrationLogGate.shouldLog(ipdMeters: config.ipdMeters) {
+                 let ipd = String(format: "%.1f", config.ipdMeters * 1_000)
+                 print("  calibrated desktop preview from headset IPD/FOV (IPD \(ipd) mm)")
+             }
+         }
+         handshake.onButtons { entries in
+-            runtimeLink?.publishButtons(entries)
++            inputRoute.buttons(entries)
+         }
+         handshake.onActiveInteractionProfile { deviceID, profileID in
+             runtimeLink?.publishInteractionProfile(deviceID: deviceID, profileID: profileID)
+         }
+         handshake.onDisconnect {
+-            runtimeLink?.resetInputs()
++            inputRoute.resetAll()
+             onDisconnect()
+         }
+         let transport: AlvrStreamTransport = wired ? .tcp : .udp
+@@ -630,7 +730,7 @@ struct BasaltStreamerApp {
+         }
+         videoSender.onError = { error in
+             fputs("ALVR stream send error: \(error.localizedDescription)\n", stderr)
+-            runtimeLink?.resetInputs()
++            inputRoute.resetAll()
+             onDisconnect()
+         }
+         videoSender.onFrameSent = { report in
+@@ -671,6 +771,7 @@ struct BasaltStreamerApp {
+             progress?.record(.tracking, attempt: attempt)
+             runtimeLink?.publishHeadPose(
+                 timestampNanoseconds: timestamp, pose: pose)
++            canvas?.updateHeadPose(timestamp: timestamp, pose: pose)
+         }
+         videoSender.onControllerMotion = { timestamp, hand, motion in
+             runtimeLink?.publishControllerMotion(
+@@ -729,7 +830,7 @@ struct BasaltStreamerApp {
+         return .init(refreshRate: streamRefreshRate, close: {
+             alvrVideo.uninstall(videoSender)
+             handshake.stop()
+-            runtimeLink?.resetInputs()
++            inputRoute.resetAll()
+         }, uplinkSilence: {
+             videoSender.uplinkSilenceNanoseconds(at: DispatchTime.now().uptimeNanoseconds)
+         })
+diff --git a/streamer/Sources/BasaltStreamer/CanvasFeed.swift b/streamer/Sources/BasaltStreamer/CanvasFeed.swift
+new file mode 100644
+index 0000000..0847eb0
+--- /dev/null
++++ b/streamer/Sources/BasaltStreamer/CanvasFeed.swift
+@@ -0,0 +1,108 @@
++import CoreGraphics
++import CoreText
++import Foundation
++import IOSurface
++import BasaltCore
++
++/// Stands in for Nightforge's window in a run without it: fills a global
++/// IOSurface with a test picture (a dark field, a title, a counter, coloured
++/// corners that show a flipped or mirrored picture, and a bar that crosses the
++/// picture twice a second) at 30 Hz, and says "surface <id> <w> <h>" on
++/// standard output once a second. Its standard output is the streamer's
++/// standard input (`--canvas`, see `CanvasChannel`).
++///
++/// Usage: basalt-streamer canvas-feed [--width N] [--height N] [--fps N] [--seconds N]
++enum CanvasFeed {
++    static func run(_ arguments: [String]) async {
++        var width = 1280, height = 800, fps = 30, seconds = 0
++        var remaining = arguments
++        while !remaining.isEmpty {
++            let flag = remaining.removeFirst()
++            guard !remaining.isEmpty, let value = Int(remaining.removeFirst()), value > 0 else {
++                fputs("usage: canvas-feed [--width N] [--height N] [--fps N] [--seconds N]\n", stderr)
++                exit(2)
++            }
++            switch flag {
++            case "--width": width = value
++            case "--height": height = value
++            case "--fps": fps = value
++            case "--seconds": seconds = value
++            default:
++                fputs("usage: canvas-feed [--width N] [--height N] [--fps N] [--seconds N]\n", stderr)
++                exit(2)
++            }
++        }
++        let properties: [CFString: Any] = [
++            kIOSurfaceWidth: width, kIOSurfaceHeight: height, kIOSurfaceBytesPerElement: 4,
++            kIOSurfacePixelFormat: 0x42475241,   // 'BGRA'
++            kIOSurfaceIsGlobal: true,
++        ]
++        guard let surface = IOSurfaceCreate(properties as CFDictionary) else {
++            fputs("canvas-feed: cannot create the IOSurface\n", stderr)
++            exit(1)
++        }
++        let id = IOSurfaceGetID(surface)
++        let timer = DispatchSource.makeTimerSource(queue: DispatchQueue(label: "canvas-feed"))
++        var frame = 0
++        timer.schedule(deadline: .now(), repeating: 1 / Double(fps))
++        timer.setEventHandler {
++            draw(into: surface, frame: frame, fps: fps)
++            frame += 1
++        }
++        timer.resume()
++        var elapsed = 0
++        while seconds == 0 || elapsed < seconds {
++            print("surface \(id) \(width) \(height)")
++            try? await Task.sleep(nanoseconds: 1_000_000_000)
++            elapsed += 1
++        }
++        timer.cancel()
++    }
++
++    private static func draw(into surface: IOSurfaceRef, frame: Int, fps: Int) {
++        guard IOSurfaceLock(surface, [], nil) == kIOReturnSuccess else { return }
++        defer { IOSurfaceUnlock(surface, [], nil) }
++        let width = IOSurfaceGetWidth(surface), height = IOSurfaceGetHeight(surface)
++        guard let context = CGContext(
++            data: IOSurfaceGetBaseAddress(surface), width: width, height: height, bitsPerComponent: 8,
++            bytesPerRow: IOSurfaceGetBytesPerRow(surface), space: CGColorSpace(name: CGColorSpace.sRGB)!,
++            bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
++        else { return }
++        let size = CGFloat(min(width, height))
++        context.setFillColor(CGColor(red: 0.07, green: 0.08, blue: 0.12, alpha: 1))
++        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
++        // Corners: red top left, green top right, blue bottom left, white bottom right
++        // (the context's y axis points up).
++        let marker = size * 0.12
++        for (color, x, y) in [
++            (CGColor(red: 1, green: 0, blue: 0, alpha: 1), 0.0, CGFloat(height) - marker),
++            (CGColor(red: 0, green: 1, blue: 0, alpha: 1), CGFloat(width) - marker, CGFloat(height) - marker),
++            (CGColor(red: 0, green: 0.3, blue: 1, alpha: 1), 0.0, 0.0),
++            (CGColor(red: 1, green: 1, blue: 1, alpha: 1), CGFloat(width) - marker, 0.0),
++        ] {
++            context.setFillColor(color)
++            context.fill(CGRect(x: x, y: y, width: marker, height: marker))
++        }
++        // The bar crosses the picture in half a second, 15 pictures at 30 Hz.
++        let period = max(1, fps / 2)
++        let barWidth = CGFloat(width) * 0.12
++        let progress = CGFloat(frame % period) / CGFloat(period)
++        context.setFillColor(CGColor(red: 1, green: 0.75, blue: 0.1, alpha: 1))
++        context.fill(CGRect(x: progress * (CGFloat(width) - barWidth), y: CGFloat(height) * 0.18,
++                            width: barWidth, height: CGFloat(height) * 0.08))
++        text("NIGHTFORGE", size: size * 0.16, at: CGPoint(x: CGFloat(width) * 0.17, y: CGFloat(height) * 0.55),
++             in: context)
++        text("canvas test picture, frame \(frame)", size: size * 0.05,
++             at: CGPoint(x: CGFloat(width) * 0.17, y: CGFloat(height) * 0.42), in: context)
++    }
++
++    private static func text(_ string: String, size: CGFloat, at point: CGPoint, in context: CGContext) {
++        let attributes: [NSAttributedString.Key: Any] = [
++            NSAttributedString.Key(kCTFontAttributeName as String): CTFontCreateWithName("Helvetica-Bold" as CFString, size, nil),
++            NSAttributedString.Key(kCTForegroundColorAttributeName as String): CGColor(red: 0.92, green: 0.93, blue: 0.97, alpha: 1),
++        ]
++        let line = CTLineCreateWithAttributedString(NSAttributedString(string: string, attributes: attributes))
++        context.textPosition = point
++        CTLineDraw(line, context)
++    }
++}

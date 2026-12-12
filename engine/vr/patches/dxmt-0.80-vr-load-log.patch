@@ -1,0 +1,138 @@
+Nightforge VR prototype: once a second, what a frame costs in DXMT
+
+With DXMT_NF_LOAD_LOG=1 the log gets one line a second: frames, the encode thread's time per
+frame (Direct3D commands to Metal), the GPU time of this game's command buffers, the waits of
+the game's thread (frame latency at Present, a full chunk ring, readbacks), render passes and
+command buffers per frame. Without the variable nothing changes. Measuring only; local testing.
+
+--- a/src/dxmt/dxmt_command_queue.cpp
++++ b/src/dxmt/dxmt_command_queue.cpp
+@@ -4,6 +4,7 @@
+ #include "util_env.hpp"
+ #include "util_win32_compat.h"
+ #include <atomic>
++#include <format>
+ 
+ #define ASYNC_ENCODING 1
+ 
+@@ -70,6 +71,12 @@
+   TRACE("Destructed command queue");
+ }
+ 
++bool
++CommandQueue::LoadLogEnabled() {
++  static const bool enabled = env::getEnvVar("DXMT_NF_LOAD_LOG") == "1";
++  return enabled;
++}
++
+ void
+ CommandQueue::CommitCurrentChunk() {
+   auto chunk_id = ready_for_encode.load(std::memory_order_relaxed);
+@@ -169,6 +176,10 @@
+   env::setThreadName("dxmt-finish-thread");
+   SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
+   uint64_t internal_seq = 1;
++  // Nightforge VR load log: GPU time of the command buffers since the last line. "busy" counts
++  // overlapping buffers once, "sum" adds every buffer's own span.
++  uint64_t load_gpu_sum = 0, load_gpu_busy = 0, load_gpu_last_end = 0, load_buffers = 0;
++  auto load_log_at = clock::now();
+   while (!stopped.load()) {
+     ready_for_commit.wait(internal_seq, std::memory_order_acquire);
+     if (stopped.load())
+@@ -186,6 +197,41 @@
+       }
+     }
+ 
++    if (LoadLogEnabled()) {
++      uint64_t start = chunk.attached_cmdbuf.gpuStartTime(), end = chunk.attached_cmdbuf.gpuEndTime();
++      load_buffers++;
++      if (end > start) {
++        load_gpu_sum += end - start;
++        load_gpu_busy += end - std::max(start, std::min(load_gpu_last_end, end));
++        load_gpu_last_end = std::max(load_gpu_last_end, end);
++      }
++      auto now = clock::now();
++      double seconds = std::chrono::duration<double>(now - load_log_at).count();
++      if (seconds >= 1.0) {
++        uint64_t frames = load_frames_.exchange(0);
++        double per_frame = 1e-6 / std::max<uint64_t>(frames, 1); // ns in the period -> ms per frame
++        double encode = (load_encode_ns_.exchange(0) - load_drawable_ns_.exchange(0)) * per_frame;
++        if (!frames) // a game that never presents a window: frames can't be told apart here
++          Logger::info(std::format(
++              "[nightforge-vr] no Present | {:.0f} buffers/s | GPU busy {:.0f} % (sum {:.0f} %)",
++              load_buffers / seconds, load_gpu_busy / (seconds * 1e7), load_gpu_sum / (seconds * 1e7)
++          ));
++        else
++        Logger::info(std::format(
++            "[nightforge-vr] {:.1f} frames/s | per frame: encode {:.1f} ms, GPU {:.1f} ms, waits: present {:.1f} "
++            "commit {:.1f} sync {:.1f} ms ({:.1f}x), {:.0f} passes, {:.1f} buffers | GPU busy {:.0f} % (sum {:.0f} %)",
++            frames / seconds, encode, load_gpu_busy * per_frame, load_present_ns_.exchange(0) * per_frame,
++            load_commit_ns_.exchange(0) * per_frame, load_sync_ns_.exchange(0) * per_frame,
++            double(load_syncs_.exchange(0)) / std::max<uint64_t>(frames, 1),
++            double(load_passes_.exchange(0)) / std::max<uint64_t>(frames, 1),
++            double(load_buffers) / std::max<uint64_t>(frames, 1),
++            load_gpu_busy / (seconds * 1e7), load_gpu_sum / (seconds * 1e7)
++        ));
++        load_log_at = now;
++        load_gpu_sum = load_gpu_busy = load_buffers = 0;
++      }
++    }
++
+     if (chunk.signal_frame_latency_fence_ != ~0ull)
+       frame_latency_fence_.signal(chunk.signal_frame_latency_fence_);
+ 
+--- a/src/dxmt/dxmt_command_queue.hpp
++++ b/src/dxmt/dxmt_command_queue.hpp
+@@ -152,6 +152,14 @@
+   uint64_t frame_count = 0;
+   uint32_t max_latency_ = 3;
+ 
++  /* Nightforge VR: with DXMT_NF_LOAD_LOG=1 the finish thread writes once a second what a frame
++     costs: the encode thread's time (Direct3D commands to Metal), the waits of the game's thread
++     and the time the GPU spent on this game's command buffers. Declared before the threads. */
++  std::atomic_uint64_t load_frames_ = 0, load_passes_ = 0, load_syncs_ = 0;
++  std::atomic_int64_t load_encode_ns_ = 0, load_drawable_ns_ = 0, load_sync_ns_ = 0, load_commit_ns_ = 0,
++      load_present_ns_ = 0;
++  static bool LoadLogEnabled();
++
+   dxmt::thread encodeThread;
+   dxmt::thread finishThread;
+   WMT::Device device;
+@@ -239,6 +247,23 @@
+   void
+   PresentBoundary() {
+     statistics.compute(frame_count);
++    if (LoadLogEnabled()) {
++      auto ns = [](clock::duration d) { return std::chrono::duration_cast<std::chrono::nanoseconds>(d).count(); };
++      // The frame that just ended has its waits complete. Its commands may still be in encoding, so
++      // the encode thread's figures are taken from four frames back.
++      auto &ended = statistics.at(frame_count);
++      load_frames_++;
++      load_syncs_ += ended.sync_count;
++      load_sync_ns_ += ns(ended.sync_interval);
++      load_commit_ns_ += ns(ended.commit_interval);
++      load_present_ns_ += ns(ended.present_latency_interval);
++      if (frame_count >= 4) {
++        auto &settled = statistics.at(frame_count - 4);
++        load_passes_ += settled.render_pass_count;
++        load_encode_ns_ += ns(settled.encode_prepare_interval + settled.encode_flush_interval);
++        load_drawable_ns_ += ns(settled.drawable_blocking_interval);
++      }
++    }
+     frame_count++;
+     statistics.at(frame_count).reset();
+     // After present N-th frame (N starts from 1), wait for (N - max_latency)-th frame to finish rendering 
+--- a/src/winemetal/Metal.hpp
++++ b/src/winemetal/Metal.hpp
+@@ -615,6 +615,11 @@
+   }
+ 
+   uint64_t
++  gpuStartTime() {
++    return MTLCommandBuffer_property(handle, WMTCommandBufferPropertyGPUStartTime);
++  }
++
++  uint64_t
+   gpuEndTime() {
+     return MTLCommandBuffer_property(handle, WMTCommandBufferPropertyGPUEndTime);
+   }

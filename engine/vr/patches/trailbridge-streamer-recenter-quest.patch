@@ -1,0 +1,273 @@
+Nightforge VR prototype (docs/recherche/vr-prototyp.md): the Quest's own recentering reaches the game,
+and the recentering buttons go to the logs. When the player holds the Meta button, the Quest moves
+its reference spaces and ALVR's client sends a PlayspaceSync; the streamer passes every one after the
+first (the stream's start) to the runtime as BASALT_MSG_RECENTER, and the runtime recenters LOCAL
+0.3 s later. The streamer logs the stick clicks and the right system button as they come from the
+headset, the runtime the stick clicks as they reach it. `test-recenter` on the canvas channel makes
+the Quest's recentering up for runs without a headset (engine/vr/vr-test.sh recenter).
+Applies after trailbridge-recenter-sticks-height-log.patch and trailbridge-streamer-l1-canvas.patch.
+
+diff --git a/runtime/pe/basalt_control_protocol.h b/runtime/pe/basalt_control_protocol.h
+index 0a7830b..6c52ed7 100644
+--- a/runtime/pe/basalt_control_protocol.h
++++ b/runtime/pe/basalt_control_protocol.h
+@@ -111,6 +111,9 @@ enum {
+     BASALT_MSG_VIEW_CONFIG = 15,
+     BASALT_MSG_CONTROLLER_MASK = 16,
+     BASALT_MSG_FRAME_CONSUMED = 17,
++    /* Nightforge VR prototype: the Quest recentered its own view (the player
++     * held the Meta button), so recenter LOCAL too. No payload. */
++    BASALT_MSG_RECENTER = 18,
+ };
+ 
+ enum {
+diff --git a/runtime/pe/control.cpp b/runtime/pe/control.cpp
+index 9d7cd50..e560722 100644
+--- a/runtime/pe/control.cpp
++++ b/runtime/pe/control.cpp
+@@ -57,6 +57,9 @@ constexpr size_t kInteractionProfilePayloadLength = 4 + 8;
+ constexpr XrDuration kHeadPoseFreshness = 500'000'000;
+ constexpr XrDuration kControllerPoseFreshness = 500'000'000;
+ constexpr XrDuration kSystemButtonRecenterHold = 600'000'000;
++// A recentering the Quest did itself waits this long: head poses still on
++// their way may be from before the Quest moved its spaces.
++constexpr XrDuration kQuestRecenterDelay = 300'000'000;
+ 
+ // Serialized FrameReady payload: header (8 + 8 + 8 + 4) plus per view
+ // (8 + 4 + 4 + 16 + 28 + 16).
+@@ -149,6 +152,8 @@ constexpr uint64_t kRightThumbstickClickPathId = 0x00ac9a92f4453d61ULL;
+ bool gLeftStickDown = false;
+ bool gRightStickDown = false;
+ XrTime gHeadHeightLogged = 0;
++// When the streamer said the Quest recentered its own view (0: not asked).
++XrTime gQuestRecenterTime = 0;
+ bool gSystemButtonRecentered = false;
+ ControllerInputRecord gControllerInputs[2]{};
+ ButtonInputRecord gButtonInputs[basalt::kControlButtonCapacity]{};
+@@ -457,7 +462,23 @@ bool parseHeadPose(
+         recenterLocalOriginLocked(changeTime, recenter);
+         gSystemButtonRecentered = true;
+         std::fprintf(stderr, "Basalt OpenXR: recentered LOCAL (system button or both thumbsticks held)\n");
++    } else if (gQuestRecenterTime > 0 && now >= gQuestRecenterTime &&
++               now - gQuestRecenterTime >= kQuestRecenterDelay) {
++        gQuestRecenterTime = 0;
++        const XrTime changeTime = gLatestPredictedDisplayTime >= now
++            ? gLatestPredictedDisplayTime + 1 : now;
++        recenterLocalOriginLocked(changeTime, recenter);
++        std::fprintf(stderr, "Basalt OpenXR: recentered LOCAL (the Quest recentered its view)\n");
++    }
++    return true;
++}
++
++bool parseRecenter(size_t payloadLength) {
++    if (payloadLength != 0) {
++        return false;
+     }
++    gQuestRecenterTime = monotonicTime();
++    std::fprintf(stderr, "Basalt OpenXR: the Quest recentered its view; LOCAL follows\n");
+     return true;
+ }
+ 
+@@ -548,7 +569,14 @@ bool parseButtonState(const uint8_t* payload, size_t payloadLength) {
+     }
+     if (pathId == kLeftThumbstickClickPathId || pathId == kRightThumbstickClickPathId) {
+         const bool down = basalt::controlButtonPressed(valueType, value);
+-        (pathId == kLeftThumbstickClickPathId ? gLeftStickDown : gRightStickDown) = down;
++        bool& stick = pathId == kLeftThumbstickClickPathId ? gLeftStickDown : gRightStickDown;
++        if (stick != down) {
++            // What reaches the runtime, for a run in the headset.
++            std::fprintf(stderr, "Basalt OpenXR: %s thumbstick click %s\n",
++                         pathId == kLeftThumbstickClickPathId ? "left" : "right",
++                         down ? "down" : "up");
++        }
++        stick = down;
+         if (gLeftStickDown && gRightStickDown) {
+             if (gSystemButtonPressTime == 0) {
+                 gSystemButtonPressTime = monotonicTime();
+@@ -746,6 +774,8 @@ DWORD WINAPI receiverThreadProc(LPVOID) {
+             accepted = parseInteractionProfile(payload, payloadLength);
+         } else if (type == BASALT_MSG_INPUT_RESET) {
+             accepted = parseInputReset(payloadLength);
++        } else if (type == BASALT_MSG_RECENTER) {
++            accepted = parseRecenter(payloadLength);
+         } else if (type == BASALT_MSG_VIEW_CONFIG) {
+             accepted = parseViewConfig(payload, payloadLength);
+         } else if (type == BASALT_MSG_CONTROLLER_MASK) {
+diff --git a/streamer/Sources/BasaltCore/AlvrControl.swift b/streamer/Sources/BasaltCore/AlvrControl.swift
+index 8a3e3cf..343befa 100644
+--- a/streamer/Sources/BasaltCore/AlvrControl.swift
++++ b/streamer/Sources/BasaltCore/AlvrControl.swift
+@@ -65,6 +65,31 @@ public struct AlvrButtonEntry: Equatable, Sendable {
+     }
+ }
+ 
++/// The buttons that recenter (Nightforge VR prototype): both thumbstick clicks
++/// held, or the right system button, which the Quest keeps for itself. Their
++/// changes go to the streamer's log, to see what reaches it from the headset.
++public enum AlvrRecenterButtons {
++    public static let leftThumbstickClick: UInt64 = 0xdfc8a61273cf2569
++    public static let rightThumbstickClick: UInt64 = 0x00ac9a92f4453d61
++    public static let rightSystemClick: UInt64 = 0x19729bd97073d474
++
++    public static func logLines(_ entries: [AlvrButtonEntry]) -> [String] {
++        entries.compactMap { entry in
++            let name: String
++            switch entry.pathID {
++            case leftThumbstickClick: name = "left thumbstick click"
++            case rightThumbstickClick: name = "right thumbstick click"
++            case rightSystemClick: name = "right system button"
++            default: return nil
++            }
++            switch entry.value {
++            case .binary(let down): return "input: \(name) \(down ? "down" : "up")"
++            case .scalar(let value): return "input: \(name) \(value)"
++            }
++        }
++    }
++}
++
+ public enum AlvrClientControlEvent: Equatable, Sendable {
+     case requestIDR
+     case viewsConfig(AlvrViewsConfig)
+@@ -150,6 +175,11 @@ public final class AlvrSessionHandshakeResult: @unchecked Sendable {
+     private var viewsConfigHandler: ((AlvrViewsConfig) -> Void)?
+     private var buttonsHandler: (([AlvrButtonEntry]) -> Void)?
+     private var interactionProfileHandler: ((_ deviceID: UInt64, _ profileID: UInt64) -> Void)?
++    /// ALVR's PlayspaceSync, counted from the connection: the client sends one
++    /// when its stream starts and another whenever the Quest changes its
++    /// reference spaces (the player held the Meta button, or a new boundary).
++    private var playspaceSyncHandler: ((_ count: Int) -> Void)?
++    private var playspaceSyncCount = 0
+     private var disconnectHandler: (() -> Void)?
+     private var disconnected = false
+     private var socketClosed = false
+@@ -243,6 +273,12 @@ public final class AlvrSessionHandshakeResult: @unchecked Sendable {
+         }
+     }
+ 
++    public func onPlayspaceSync(_ handler: @escaping (_ count: Int) -> Void) {
++        controlQueue.async { [weak self] in
++            self?.playspaceSyncHandler = handler
++        }
++    }
++
+     public func onActiveInteractionProfile(
+         _ handler: @escaping (_ deviceID: UInt64, _ profileID: UInt64) -> Void
+     ) {
+@@ -362,6 +398,9 @@ public final class AlvrSessionHandshakeResult: @unchecked Sendable {
+                 guard AlvrHand(alvrDeviceID: deviceID) != nil else { break }
+                 latestInteractionProfiles[deviceID] = profileID
+                 interactionProfileHandler?(deviceID, profileID)
++            case .other(variant: 0):
++                playspaceSyncCount += 1
++                playspaceSyncHandler?(playspaceSyncCount)
+             case .keepAlive, .other:
+                 break
+             }
+diff --git a/streamer/Sources/BasaltCore/CanvasSource.swift b/streamer/Sources/BasaltCore/CanvasSource.swift
+index ec3e4cf..f22158e 100644
+--- a/streamer/Sources/BasaltCore/CanvasSource.swift
++++ b/streamer/Sources/BasaltCore/CanvasSource.swift
+@@ -18,6 +18,8 @@ import Metal
+ ///   `surface none`                   no image
+ ///   `test-button <path> <on|off|n>`  a made-up headset button; only with
+ ///                                    `--test-head-pose`, for runs without a headset
++///   `test-recenter`                  a made-up recentering of the Quest's own view
++///                                    (Meta button held); only with `--test-head-pose`
+ /// Streamer to parent (standard output, between the streamer's own log lines):
+ ///   `NF-CANVAS session <canvas|game>`  what the headset shows now
+ ///   `NF-CANVAS button <path> <on|off|n>`  one entry of the headset's button
+@@ -31,6 +33,7 @@ public enum CanvasChannel {
+         case surface(id: UInt32, width: Int, height: Int)
+         case noSurface
+         case testButton(AlvrButtonEntry)
++        case testRecenter
+     }
+ 
+     public static func parse(_ line: String) -> Input? {
+@@ -47,6 +50,8 @@ public enum CanvasChannel {
+             guard words.count == 3, let path = parsePath(String(words[1])),
+                   let value = parseValue(String(words[2])) else { return nil }
+             return .testButton(AlvrButtonEntry(pathID: path, value: value))
++        case "test-recenter":
++            return words.count == 1 ? .testRecenter : nil
+         default:
+             return nil
+         }
+@@ -172,6 +177,8 @@ public final class InputRoute: @unchecked Sendable {
+     }
+ 
+     public func resetRuntime() { runtime?.resetInputs() }
++    /// The Quest recentered its own view: the game follows.
++    public func recenterRuntime() { runtime?.requestRecenter() }
+     public func resetCanvas() { if sourceSwitch != nil { emit(CanvasChannel.resetLine) } }
+ 
+     public func resetAll() {
+diff --git a/streamer/Sources/BasaltCore/RuntimeLink.swift b/streamer/Sources/BasaltCore/RuntimeLink.swift
+index 52a59d1..47b54b3 100644
+--- a/streamer/Sources/BasaltCore/RuntimeLink.swift
++++ b/streamer/Sources/BasaltCore/RuntimeLink.swift
+@@ -60,6 +60,8 @@ public final class RuntimeLink: @unchecked Sendable {
+         case viewConfig = 15
+         case controllerMask = 16
+         case frameConsumed = 17
++        /// Nightforge VR prototype: the Quest recentered its own view.
++        case recenter = 18
+     }
+ 
+     public static let protocolVersion: UInt16 = 9
+@@ -456,6 +458,16 @@ public final class RuntimeLink: @unchecked Sendable {
+     /// ordered after any already-submitted tracking/button writes and before
+     /// samples from a replacement session. Head tracking then becomes stale
+     /// naturally in the runtime; unsent head/controller samples are discarded.
++    /// The Quest recentered its own view (the player held the Meta button):
++    /// the runtime recenters LOCAL for the game too.
++    public func requestRecenter() {
++        queue.async {
++            if self.helloDone {
++                self.send(type: .recenter, payload: Data())
++            }
++        }
++    }
++
+     public func resetInputs() {
+         queue.async {
+             self.pendingHeadPose = nil
+diff --git a/streamer/Sources/BasaltStreamer/App.swift b/streamer/Sources/BasaltStreamer/App.swift
+index c186cb7..a47b54a 100644
+--- a/streamer/Sources/BasaltStreamer/App.swift
++++ b/streamer/Sources/BasaltStreamer/App.swift
+@@ -579,7 +579,12 @@ struct BasaltStreamerApp {
+                 case .testButton(let entry):
+                     guard options.testHeadPose else { continue }
+                     print("canvas: test button goes to the \(route.target == .canvas ? "canvas" : "game")")
++                    for line in AlvrRecenterButtons.logLines([entry]) { print(line) }
+                     route.buttons([entry])
++                case .testRecenter:
++                    guard options.testHeadPose else { continue }
++                    print("canvas: test recentering of the Quest's view; recentering the game")
++                    route.recenterRuntime()
+                 case nil:
+                     fputs("canvas: unknown line from the parent: \(line.prefix(80))\n", stderr)
+                 }
+@@ -695,8 +700,20 @@ struct BasaltStreamerApp {
+             }
+         }
+         handshake.onButtons { entries in
++            for line in AlvrRecenterButtons.logLines(entries) { print(line) }
+             inputRoute.buttons(entries)
+         }
++        handshake.onPlayspaceSync { count in
++            // The first comes with the stream's start. A later one means the
++            // Quest moved its reference spaces: the player held the Meta button
++            // to recenter, or set up a new boundary. The game follows.
++            guard count > 1 else {
++                print("ALVR: play space at the stream's start")
++                return
++            }
++            print("ALVR: the Quest changed its play space (Meta button held or a new boundary); recentering the game")
++            inputRoute.recenterRuntime()
++        }
+         handshake.onActiveInteractionProfile { deviceID, profileID in
+             runtimeLink?.publishInteractionProfile(deviceID: deviceID, profileID: profileID)
+         }
