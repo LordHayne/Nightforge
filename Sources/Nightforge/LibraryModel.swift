@@ -5177,7 +5177,9 @@ final class LibraryModel: ObservableObject {
             var options = GameOptionsStore.load(game.gameID).resolved(refreshRate: refreshRate, profile: profile)
             let automatic = game.bottle.isBuiltIn && options.graphics == .automatic
             let attempts = LaunchHealth.ladder(insight?.attempts ?? [], preset: options.preset, profile: profile, hint: insight?.hint)
-            if automatic { LaunchHealth.review(game.gameID, attempts, steamRoot: game.steamRoot) }
+            // With an anti-cheat the way never changes by itself (LaunchHealth.advance, `locked`).
+            let wayLocked = await waysLocked(game, profile: profile)
+            if automatic { LaunchHealth.review(game.gameID, attempts, steamRoot: game.steamRoot, locked: wayLocked) }
             if automatic, !attempts.isEmpty, let analysis {
                 let (index, confirmed) = LaunchHealth.current(game.gameID, attempts)
                 GameLog.note(LaunchHealth.plan(game.name, attempts: attempts, index: index, confirmed: confirmed, analysis: analysis,
@@ -5496,7 +5498,7 @@ final class LibraryModel: ObservableObject {
                 if firstSeconds != .ended {
                     if judging?.id == game.id { judging = nil }  // its end is a session's like any other
                     confirmOnceDrawing(game, attempts: automatic ? attempts : [], build: build, way: way, recipe: recipe, logMark: logMark,
-                                       startedAt: startedAt, wasConfirmed: wayConfirmed)
+                                       startedAt: startedAt, wasConfirmed: wayConfirmed, locked: wayLocked)
                     break
                 }
                 // Every start that was recorded gets its outcome in the record (StartEvidence.Event.ended).
@@ -5554,7 +5556,7 @@ final class LibraryModel: ObservableObject {
                         noteEnded("closed at a question of its own", picture: true)
                         return
                     }
-                    if recorded { briefEnd(game, attempts: attempts, way: way, pictureFor: pictureFor) }
+                    if recorded { briefEnd(game, attempts: attempts, way: way, pictureFor: pictureFor, locked: wayLocked) }
                     noteEnded("ended shortly after its first picture", picture: true)
                     return
                 }
@@ -5708,7 +5710,8 @@ final class LibraryModel: ObservableObject {
                                       canCarry: game.bottle.isBuiltIn && (!viaSteam || runningGame(.windows).map { $0.id == game.id } != false),
                                       lastWay: index + 1 >= attempts.count, proven: proven)
                 let next = NextStart.after(NextStart.Failed(
-                    ladder: onLadder ? attempts : [], index: index, proven: proven, learned: learned, recipe: recipe,
+                    // Locked: a ladder of the way it's on – nothing to move on to.
+                    ladder: !onLadder ? [] : wayLocked ? [attempts[index]] : attempts, index: wayLocked ? 0 : index, proven: proven, learned: learned, recipe: recipe,
                     found: decides, antiCheat: antiCheat,
                     againSoFar: sameWayAgain, filesFixed: filesFixed, look: look))
                 /// What the ladder's own steps – a closer look, the next way, giving up – put on record first.
@@ -5794,14 +5797,15 @@ final class LibraryModel: ObservableObject {
                     // On to the way that answers what the game said, or simply the next.
                     noteFailed()
                     if look == .nextWay { lookCloser("the next start carries Wine's debug channels") }
-                    LaunchHealth.advance(game.gameID, attempts, to: other)
+                    LaunchHealth.advance(game.gameID, attempts, to: other, locked: wayLocked)
                     continue
                 case .giveUp:
                     noteFailed()
                     // No way is left: the list starts over next time – with a way that showed a picture, if one did.
-                    LaunchHealth.advance(game.gameID, attempts, to: LaunchHealth.picturedWay(game.gameID, attempts) ?? 0)
+                    LaunchHealth.advance(game.gameID, attempts, to: LaunchHealth.picturedWay(game.gameID, attempts) ?? 0, locked: wayLocked)
                     // One way only (Vulkan, DirectX 12): what the game draws with says more than a layer.
-                    let tried = attempts.count > 1 ? attempts.map(\.label) : [analysis?.summary ?? attempts.first?.label ?? ""]
+                    let tried = wayLocked && !attempts.isEmpty ? [attempts[index].label]
+                        : attempts.count > 1 ? attempts.map(\.label) : [analysis?.summary ?? attempts.first?.label ?? ""]
                     StartEvidence.note(.gaveUp, game: game.gameID, way: way)
                     // The honest end, on the curtain a moment before the library and its sheet.
                     sayRepair(.gaveUp)
@@ -6239,7 +6243,7 @@ final class LibraryModel: ObservableObject {
     /// unconfirmed and is watched again next time; one that ends soon after its picture counts as such
     /// (LaunchHealth.endedBriefly).
     private func confirmOnceDrawing(_ game: Game, attempts: [LaunchAttempt], build: EngineBuild?, way: String, recipe: StartRecipe,
-                                    logMark: UInt64, startedAt: Date, wasConfirmed: Bool = false) {
+                                    logMark: UInt64, startedAt: Date, wasConfirmed: Bool = false, locked: Bool = false) {
         let folders = Self.processFolders([game])
         let installDir = game.installDir
         Task {
@@ -6276,7 +6280,7 @@ final class LibraryModel: ObservableObject {
                     if byPlayer {
                         playerQuitConfirms(game, attempts: attempts, build: build, way: way, recipe: recipe, startedAt: startedAt)
                     } else if shortly {
-                        if !attempts.isEmpty { briefEnd(game, attempts: attempts, way: way, pictureFor: stood) }
+                        if !attempts.isEmpty { briefEnd(game, attempts: attempts, way: way, pictureFor: stood, locked: locked) }
                     } else if wasConfirmed, !attempts.isEmpty {
                         // Past its first seconds: no evidence against a confirmed way (most layers log no
                         // frames), and no short start either.
@@ -6312,8 +6316,8 @@ final class LibraryModel: ObservableObject {
 
     /// A start that ended soon after its picture, not through Nightforge (LaunchHealth.endedBriefly), said
     /// in the log.
-    private func briefEnd(_ game: Game, attempts: [LaunchAttempt], way: String, pictureFor: TimeInterval?) {
-        let did = LaunchHealth.endedBriefly(game.gameID, attempts, way: way)
+    private func briefEnd(_ game: Game, attempts: [LaunchAttempt], way: String, pictureFor: TimeInterval?, locked: Bool) {
+        let did = LaunchHealth.endedBriefly(game.gameID, attempts, way: way, locked: locked)
         let ran = pictureFor.map { "\(Int($0)) s after its picture" } ?? "right after its first frames"
         let next: String
         switch did {
@@ -6589,9 +6593,16 @@ final class LibraryModel: ObservableObject {
         let options = GameOptionsStore.load(game.gameID).resolved(refreshRate: GameDisplay.screen?.maximumFramesPerSecond ?? 60,
                                                                   profile: profile)
         let attempts = LaunchHealth.ladder(insight.attempts, preset: options.preset, profile: profile, hint: insight.hint)
-        guard options.graphics == .automatic, attempts.count > 1 else { return false }
+        guard options.graphics == .automatic, attempts.count > 1, await !waysLocked(game, profile: profile) else { return false }
         _ = LaunchHealth.advance(game.gameID, attempts)
         return true
+    }
+
+    /// Whether the game's graphics way is never changed by itself: an anti-cheat, or a cheat protection of its
+    /// own (NextStart.handsOff). Looks into the game's folder.
+    private func waysLocked(_ game: Game, profile: GameProfile?) async -> Bool {
+        let block = game.antiCheatBlock, installDir = game.installDir
+        return await Engine.offMain { NextStart.handsOff(profile: profile, block: block, installDir: installDir) }
     }
 
     /// Opens the report form for how the game ran, filled in, in the browser (CompatReport).
