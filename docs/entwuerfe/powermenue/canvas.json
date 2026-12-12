@@ -1,0 +1,98 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-11-29T00:00:00Z"
+  },
+  "title": "Power-Menü",
+  "launch": {
+    "view": "canvas"
+  },
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1480,
+      "h": 1590,
+      "title": "Heute und die Zustände"
+    },
+    "VarianteA.dc.html": {
+      "x": 1560,
+      "y": 0,
+      "w": 1480,
+      "h": 1040,
+      "title": "A · Blatt in der Mitte (Empfehlung)"
+    },
+    "VarianteB.dc.html": {
+      "x": 3120,
+      "y": 0,
+      "w": 1480,
+      "h": 1030,
+      "title": "B · Unter dem Knopf"
+    },
+    "VarianteC.dc.html": {
+      "x": 4680,
+      "y": 0,
+      "w": 1480,
+      "h": 1030,
+      "title": "C · Große Kacheln"
+    },
+    "Launcher.dc.html": {
+      "x": 6240,
+      "y": 0,
+      "w": 1480,
+      "h": 1935,
+      "title": "Wohin die Launcher ziehen"
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "VarianteA.dc.html",
+    "VarianteB.dc.html",
+    "VarianteC.dc.html",
+    "Launcher.dc.html"
+  ],
+  "notes": {
+    "t1": {
+      "x": 0,
+      "y": -300,
+      "text": "Power-Menü: ein Knopf, ein Glasblatt",
+      "kind": "title1",
+      "maxW": 7720
+    },
+    "n1": {
+      "x": 1560,
+      "y": 1240,
+      "w": 1000,
+      "size": "m",
+      "fill": "blue",
+      "text": "Öffnen\n\nPower-Knopf oben rechts (Maus, Pad, Tastatur) und ⧉. Später dasselbe Blatt beim langen Druck auf Home bzw. Guide. Ob Nightforge den hört, ist noch nicht belegt: macOS 27 legt ihn auf „App öffnen“ bzw. sein Game Overlay (Teil 2, Probe). Der kurze Druck führt wie heute zur Startseite."
+    },
+    "n2": {
+      "x": 2640,
+      "y": 1240,
+      "w": 1000,
+      "size": "m",
+      "fill": "orange",
+      "text": "Was mit umzieht\n\nKonsolenmodus an und aus steht heute im kleinen Menü und bleibt im Blatt. Die Taste M (heute: kleines Menü) öffnet dann das Blatt. Der Hinweis unten heißt „Ein/Aus“ statt „Launcher“. Knopf wie heute die Pille: Startseite und Bibliothek, nicht im ersten Start."
+    },
+    "n3": {
+      "x": 3720,
+      "y": 1240,
+      "w": 1000,
+      "size": "m",
+      "fill": "yellow",
+      "text": "Zur Wahl\n\n1 Blatt und Knopf: A, B oder C?\n2 Welche Zeilen fragen nach? Heute auch der Ruhezustand. Vorschlag: der Ruhezustand nicht mehr (ein Tastendruck weckt den Mac wieder), alle anderen schon.\n3 Launcher: L1, L2 oder L3?"
+    }
+  },
+  "designSystems": [
+    {
+      "title": "Nightforge",
+      "namespace": "nightforge",
+      "artifact": "https://claude.ai/artifact/Ga8ea7631PdaJKhcTmNMj2",
+      "version": null,
+      "copiedAt": "2026-11-29T00:00:00Z"
+    }
+  ]
+}

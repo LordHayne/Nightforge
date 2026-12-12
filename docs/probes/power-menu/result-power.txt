@@ -1,0 +1,15 @@
+Probe 2026-11-29 09:05:51 +0000 pid 93672 bundle io.github.lordhayne.nightforge.power-probe
+AE com.apple.loginwindow aevt/rest kAERestart: -1744 errAEEventWouldRequireUserConsent (macOS würde fragen)
+AE com.apple.loginwindow aevt/shut kAEShutDown: -1744 errAEEventWouldRequireUserConsent (macOS würde fragen)
+AE com.apple.loginwindow aevt/slep kAESleep: -1744 errAEEventWouldRequireUserConsent (macOS würde fragen)
+AE com.apple.loginwindow aevt/rrst kAEShowRestartDialog: -1744 errAEEventWouldRequireUserConsent (macOS würde fragen)
+AE com.apple.loginwindow aevt/rsdn kAEShowShutdownDialog: -1744 errAEEventWouldRequireUserConsent (macOS würde fragen)
+AE com.apple.systemevents aevt/rest kAERestart: -600 procNotFound (Ziel läuft nicht)
+AE com.apple.systemevents aevt/shut kAEShutDown: -600 procNotFound (Ziel läuft nicht)
+AE com.apple.systemevents aevt/slep kAESleep: -600 procNotFound (Ziel läuft nicht)
+AE com.apple.systemevents aevt/rrst kAEShowRestartDialog: -600 procNotFound (Ziel läuft nicht)
+AE com.apple.systemevents aevt/rsdn kAEShowShutdownDialog: -600 procNotFound (Ziel läuft nicht)
+IOPMSleepEnabled: 1
+Assertion aktiv: EnableIdleSleep = 1
+Assertion aktiv: PreventUserIdleSystemSleep = 1
+IORegisterForSystemPower (Rechte für IOPMSleepSystem, ohne Aufruf): Anschluss bekommen
