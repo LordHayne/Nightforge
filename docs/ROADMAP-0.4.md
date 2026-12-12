@@ -46,7 +46,8 @@ KosmicKrisp, MoltenVK 1.4.2.
 
 1. **D3DMetal 4 (Metal 4):** 3.0 gegen 4.0b3 messen (Wukong-Benchmark und zwei, drei DirectX-12-Spiele). 4.x je Spiel
    zulassen, `D3DM_MTL4=0` als Notschalter. 3.0 bleibt Standard, bis Apples GPTK 4 fertig ist. Nightforge gibt nie eine
-   Beta weiter, 4.x kommt nur über den Import des Nutzers.
+   Beta weiter, 4.x kommt nur über den Import des Nutzers. Stand 23.11.: Weg B gebaut (Fassung gehört zur Sitzung,
+   Wechsel = Steam-Neustart), Zweig `claude/d3dmetal4-messen-04`, Messliste in `ENTWURF-D3DMETAL4.md`, Messung offen.
 2. **Startzeit und Nachlauf:** Steam beim Spielwechsel vorab passend starten (Weg 2, im Konsolenmodus, spart 20–23 s).
    Steam mit höherer Priorität starten, nach einer Messung am Netzteil und auf Akku. Prüfen, warum Wukong 48 s zum
    Beenden braucht.

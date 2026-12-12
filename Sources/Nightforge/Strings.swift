@@ -633,6 +633,15 @@ enum L10n {
         "Choose the Game Porting Toolkit you downloaded from Apple (the .dmg file, or the folder it opens to).":
             "Wähle das Game Porting Toolkit, das du bei Apple geladen hast (die .dmg-Datei oder den Ordner, in den sie sich öffnet).",
         "DirectX 12 is ready": "DirectX 12 ist bereit",
+        "D3DMetal %@ is ready for the games that allow it": "D3DMetal %@ ist bereit für die Spiele, die es zulassen",
+        "D3DMetal %@ is a beta. Nightforge only uses it beside the finished version: import Apple's toolkit %@ first.":
+            "D3DMetal %@ ist eine Vorabversion. Nightforge nutzt sie nur neben der fertigen Version. Importiere zuerst Apples Toolkit %@.",
+        "D3DMetal %@ for the games that allow it": "D3DMetal %@ für die Spiele, die es zulassen",
+        "D3DMetal 4": "D3DMetal 4",
+        "Allow": "Zulassen",
+        "Allowed": "Zugelassen",
+        "Apple's D3DMetal %@ instead of %@ for this game. Steam starts again when you switch between a game with it and one without.":
+            "Apples D3DMetal %@ statt %@ für dieses Spiel. Steam startet neu, wenn du zwischen einem Spiel mit und einem ohne wechselst.",
         "D3DMetal is ready and goes into the engine once no game is running. Close the game, then press Play again.":
             "D3DMetal ist bereit und kommt in die Engine, sobald kein Spiel mehr läuft. Beende das Spiel und klick dann noch einmal auf „Spielen“.",
         "D3DMetal didn't go into the engine. What was there before is still there. A problem report from the game's page helps.":

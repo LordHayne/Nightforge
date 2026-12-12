@@ -1410,9 +1410,37 @@ final class LibraryModel: ObservableObject {
     private var curtainWatches = 0
     /// When Play was pressed for a game (GameID.key), for the start's phases in the log (`notePhase`).
     private var playClock: (game: String, at: Date)?
+    /// A game on D3DMetal 4, 10 and 30 seconds after its curtain went: does it still work (D3DMetalVersions.afterCurtain)?
+    /// Read from outside, as HangWatch does; only lines in wine.log, nothing on screen.
+    private func noteAfterCurtain(_ name: String, pids: [pid_t]) {
+        Task.detached(priority: .utility) {
+            func cpu() -> TimeInterval? {
+                let each = pids.compactMap { HangWatch.usage($0)?.cpu }
+                return each.isEmpty ? nil : each.reduce(0, +)
+            }
+            var before = (at: Date(), cpu: cpu())
+            for seconds in [10, 30] {
+                try? await Task.sleep(for: .seconds(seconds == 10 ? 10 : 20))
+                if Task.isCancelled { return }
+                let now = (at: Date(), cpu: cpu())
+                let share = now.cpu.flatMap { after in before.cpu.map { (after - $0) / max(now.at.timeIntervalSince(before.at), 1) } }
+                let answers = pids.map { HangWatch.playsSound($0) }
+                let sound: Bool? = answers.contains(true) ? true : answers.contains(false) ? false : nil
+                let shown = GameProcesses.windowSize(Set(pids)) != nil
+                let verdict = D3DMetalVersions.afterCurtain(cpuShare: share, sound: sound, windowShown: shown)
+                GameLog.note(D3DMetalVersions.afterCurtainLine(game: name, seconds: seconds, verdict: verdict, cpuShare: share, sound: sound))
+                if verdict == .windowGone { return }
+                before = now
+            }
+        }
+    }
+
     /// What the curtain of a start goes by (`pictureSteadyNeeded`): the game, whether its way is proven on this Mac for this
     /// start, and whether it keeps an anti-cheat – known once the start chose its way, nil from each Play on.
     private var curtainProof: (game: String, proven: Bool, antiCheat: Bool)?
+    /// This start runs on an imported D3DMetal 4 (D3DMetalVersions): its curtain sinks as soon as it may, and the log
+    /// notes whether the game still works once it's down (`noteAfterCurtain`).
+    private var launchOnD3DMetal4 = false
     private var comingBackSince: Date?
 
     private var curtainOwners: CurtainEscape.Owners {
@@ -1954,7 +1982,8 @@ final class LibraryModel: ObservableObject {
                          macOSAsks: macOSAsks, fullScreen: fullScreenHint.map { $0.setting ?? "" }, announces: announces)
             pictureSince = here ? (pictureSince ?? Date()) : nil
             let proof = curtainProof.flatMap { $0.game == game.gameID.key ? $0 : nil }
-            let steadyNeeded = Self.pictureSteadyNeeded(game: game.gameID.key, proven: proof?.proven == true, antiCheat: proof?.antiCheat ?? true,
+            let steadyNeeded = Self.pictureSteadyNeeded(game: game.gameID.key, proven: proof?.proven == true || launchOnD3DMetal4,
+                                                        antiCheat: proof?.antiCheat ?? true,
                                                         firstPicture: firstPicture, picture: firstSizeKept ? pictureSize?.size : nil,
                                                         screen: GameDisplay.gameScreen?.frame.size)
             switch Self.curtainStep(lowered: loweredAt != nil, gameFront: gameFront, nightforgeFront: front == getpid(),
@@ -2000,6 +2029,7 @@ final class LibraryModel: ObservableObject {
                              + (steadyNeeded < Self.pictureSteady ? ", the short rest of a game proven here" : ""))
                 GameLog.note("  at \(GameLog.clock())")
                 notePhase(game, "curtain down")
+                if launchOnD3DMetal4 { noteAfterCurtain(game.name, pids: Array(pids)) }
                 // Down because it had stood long enough: going up again for the front would only flap.
                 if !gameFront { return end("its picture doesn't stay under the curtain, the stage watch has it") }
             case .raiseAgain:
@@ -5270,6 +5300,7 @@ final class LibraryModel: ObservableObject {
         // The clock for the start's phases (`notePhase`), with the test switch only: from here, the player's question
         // about D3DMetal aside.
         playClock = GameTest.notesStartPhases() ? (game.gameID.key, Date()) : nil
+        launchOnD3DMetal4 = false
         curtainProof = nil
         notePhase(game, "Play")
         let viaSteam = game.provider == .steam
@@ -5563,15 +5594,25 @@ final class LibraryModel: ObservableObject {
                                                  kosmicKrisp: Engine.kosmicKrispReady ? Engine.kosmicKrispNow : nil)
                 // A session has msync or doesn't: a game joining one that runs takes it as it is.
                 let msyncWanted = anyRunning(.windows) ? nil : Engine.msyncWanted(profile: profile)
+                // Its D3DMetal, part of the session as msync is (D3DMetalVersions): an imported D3DMetal 4 where the game
+                // allows it, else the standard one – and a game joining a session that runs takes the session's.
+                let d3dMetalPick = D3DMetalVersions.pick(allows: options.allowsD3DMetal4(profile: profile),
+                                                         imported: layer == .d3dmetal && winecx ? D3DMetalVersions.imported4() : nil)
+                let d3dMetalRuns = D3DMetalVersions.runsOn(wanted: d3dMetalPick.version, session: Engine.launchD3DMetal,
+                                                           windowsGameRunning: anyRunning(.windows))
+                let gameEnvironment = layer == .d3dmetal
+                    ? D3DMetalVersions.environment(GameEnvironment.wanted(for: game.gameID, profile: profile), runsOn: d3dMetalRuns)
+                    : GameEnvironment.wanted(for: game.gameID, profile: profile)
                 let settingsChanged = viaSteam && game.bottle.isBuiltIn &&
                    (Engine.prepareLaunchEnvironment(avx: recipe.avx, d3dMetal: layer == .d3dmetal,
                                                    frameLimit: frameLimit, upscaling: options.effectiveUpscaling(profile: profile),
                                                    retina: options.retina(profile: profile, layer: layer, analysis: analysis),
-                                                   environment: GameEnvironment.wanted(for: game.gameID, profile: profile),
+                                                   environment: gameEnvironment,
                                                    vulkan: vulkan,
                                                    vulkanLoader: Engine.vulkanLoaderEnvironment(layer: layer, d3d9: analysis?.usesD3D9 == true,
                                                                                                 wine: runner.map(URL.init(fileURLWithPath:))),
-                                                   msyncWanted: msyncWanted, antiCheat: handsOff))
+                                                   msyncWanted: msyncWanted, antiCheat: handsOff,
+                                                   d3dMetalVersion: d3dMetalRuns))
                 // By name, for the log: which of them the restart below is for (the cost of a switch between games).
                 let changedParts = Self.restartParts(settings: settingsChanged ? Engine.launchChanges : [], program: programChanged,
                                                      debug: debugChanged, frameLog: frameLogChanged)
@@ -5598,6 +5639,28 @@ final class LibraryModel: ObservableObject {
                 if viaSteam, game.bottle.isBuiltIn, layer == .d3dmetal {
                     GameLog.note(GameLog.d3dMetalStart(game.name, environment: Engine.steamEnvironment, retina: Engine.launchRetina))
                 }
+                // A store's game (Epic, GOG) starts on the engine's D3DMetal: the one it wants goes in with the session down,
+                // never under a Windows game that runs – then it takes the session's, and the line below says so.
+                if !viaSteam, game.bottle.isBuiltIn, layer == .d3dmetal, winecx, !anyRunning(.windows), let runner {
+                    Engine.launchD3DMetal = d3dMetalRuns
+                    let wine = URL(fileURLWithPath: runner)
+                    if await Engine.offMain({ Engine.d3dMetalSwapNeeded(wine) }) {
+                        launchPhase = .startingSteam
+                        try? await Engine.stopSteam(wine)
+                        _ = await Engine.offMain { Engine.applyD3DMetalVersion(wine) }
+                        launchPhase = nil
+                    }
+                }
+                if game.bottle.isBuiltIn, layer == .d3dmetal, winecx {
+                    let standard = D3DMetalSupply.current(manifest: ComponentStore.localManifest(), componentsRoot: ComponentStore.shared.root)
+                    let running = D3DMetalVersions.label(d3dMetalRuns, standard: standard?.version)
+                    let version = d3dMetalRuns ?? standard.map { $0.version.hasPrefix("apple-") ? String($0.version.dropFirst(6)) : $0.version } ?? "3.0"
+                    GameLog.note(D3DMetalVersions.logLine(game: game.name, pick: d3dMetalPick, running: running,
+                                                          backend: D3DMetalVersions.backend(version: version, mtl4: gameEnvironment["D3DM_MTL4"],
+                                                                                            macOSMajor: ProcessInfo.processInfo.operatingSystemVersion.majorVersion),
+                                                          kept: d3dMetalRuns != d3dMetalPick.version))
+                }
+                launchOnD3DMetal4 = layer == .d3dmetal && winecx && d3dMetalRuns.map { D3DMetalVersions.major($0) >= 4 } == true
                 // A store's game (Epic, GOG) starts a session of its own: msync as it wants it, before anything
                 // else of that session; Steam ended first, it would stay in the old one.
                 if !viaSteam, game.bottle.isBuiltIn, let msyncWanted, let runner {

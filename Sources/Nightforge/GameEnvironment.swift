@@ -41,6 +41,9 @@ enum GameEnvironment {
         "D3DM_DEVICE_ID": "the graphics card D3DMetal reports",
         // D3DMetal: DirectX ray tracing for a game that asks for it.
         "D3DM_SUPPORT_DXR": "DirectX ray tracing on D3DMetal",
+        // D3DMetal 4: "0" runs the game on its Metal 3 backend instead of Metal 4, the switch for a game Metal 4
+        // breaks (D3DMetalVersions). D3DMetal 3.0 doesn't read it.
+        "D3DM_MTL4": "D3DMetal 4's Metal 4 backend, 0 for Metal 3",
         // CW Hack 22434 (dlls/ntdll/unix/loader.c): winecx loads what this names, so "off" is all
         // that gets past `sanitized`.
         rosettaLibrary: "off: Windows modules aren't registered with Rosetta",

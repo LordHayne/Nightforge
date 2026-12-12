@@ -127,7 +127,7 @@ IGNORED_REGISTRY_PREFIXES = ("hklm\\system\\currentcontrolset\\services\\winebus
 # drops anything else. Never DYLD_* or paths: an environment variable can load code into a program.
 ENVIRONMENT_NAMES = {"WINE_SIMULATE_WRITECOPY", "CX_HACK_FILESYSTEM_TYPE", "CX_ACTIVE_GRAPHICS_BACKEND",
                      "CX_GRAPHICS_BACKEND", "WINE_LARGE_ADDRESS_AWARE", "D3DM_VENDOR_ID", "D3DM_DEVICE_ID",
-                     "D3DM_SUPPORT_DXR"}
+                     "D3DM_SUPPORT_DXR", "D3DM_MTL4"}
 ENVIRONMENT_VALUE = re.compile(r"[A-Za-z0-9._-]{1,32}")
 
 
