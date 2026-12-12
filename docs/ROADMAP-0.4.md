@@ -84,3 +84,4 @@ KosmicKrisp, MoltenVK 1.4.2.
 
 macOS' eigene Fragen (Rosetta-Passwort, „Bedienungshilfen“, Anmeldeobjekt, Bluetooth-Kopplung, Mitteilungen) gehen nicht mit dem Pad.
 Vorschlag aus mehreren Entwürfen: alle in die Ersteinrichtung bzw. die Konsolenmodus-Anfrage legen, nie mitten im Spielen.
+Bestandsaufnahme, Gebautes und offene Wahlen: `ENTWURF-MACOS-FRAGEN.md`.

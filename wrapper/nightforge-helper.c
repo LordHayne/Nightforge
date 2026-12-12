@@ -16,15 +16,25 @@
 //   status   from here, when it has ended: "exit <code>" or "signal <number>"; "error <errno>"
 //            when it couldn't start.
 //
+// nightforge-helper --local-network [--dry-run]
+//   Puts macOS' question "Local Network" for the helper before anything plays (LocalNetworkQuestion.swift,
+//   which has the helper start this as its program, so macOS holds the helper responsible). Prints how
+//   many addresses it tried; exit 0, or 2 without a network to ask with. --dry-run only counts them.
+//
 // Build (arm64, like Nightforge): clang -arch arm64 -mmacosx-version-min=14.0 -O2 -o nightforge-helper nightforge-helper.c
 
+#include <arpa/inet.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <ifaddrs.h>
+#include <net/if.h>
+#include <netinet/in.h>
 #include <signal.h>
 #include <spawn.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -60,7 +70,40 @@ static int failed(const char *dir, int error) {
     return 1;
 }
 
+// macOS has no call that asks for "Local Network" and none that says what was answered: the question
+// comes with the first use. Apple's way to bring it on (TN3179): connect a UDP socket to a local
+// address, which sends nothing. Made-up link-local addresses on every interface that can broadcast.
+static int ask_local_network(int dry) {
+    struct ifaddrs *interfaces;
+    if (getifaddrs(&interfaces) != 0) return 1;
+    int tried = 0;
+    for (struct ifaddrs *i = interfaces; i; i = i->ifa_next) {
+        if (!(i->ifa_flags & IFF_BROADCAST) || !i->ifa_addr || i->ifa_addr->sa_family != AF_INET6) continue;
+        struct sockaddr_in6 address;
+        memcpy(&address, i->ifa_addr, sizeof address);
+        if (!IN6_IS_ADDR_LINKLOCAL(&address.sin6_addr)) continue;
+        address.sin6_port = htons(9);  // "discard"
+        for (int n = 0; n < 3; n++) {
+            arc4random_buf(&address.sin6_addr.s6_addr[8], 8);
+            tried++;
+            if (dry) continue;
+            int fd = socket(AF_INET6, SOCK_DGRAM, 0);
+            if (fd < 0) continue;
+            connect(fd, (struct sockaddr *)&address, sizeof address);  // refused until the player says yes
+            close(fd);
+        }
+    }
+    freeifaddrs(interfaces);
+    printf("%d\n", tried);
+    fflush(stdout);
+    // macOS looks up who asked: still here while it does.
+    if (!dry && tried) sleep(5);
+    return tried ? 0 : 2;
+}
+
 int main(int argc, char **argv) {
+    if (argc >= 2 && strcmp(argv[1], "--local-network") == 0)
+        return ask_local_network(argc >= 3 && strcmp(argv[2], "--dry-run") == 0);
     // Launch Services may put its own -psn_ argument first.
     const char *dir = NULL;
     for (int i = 1; i < argc && !dir; i++)

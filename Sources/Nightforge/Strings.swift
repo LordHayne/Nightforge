@@ -850,6 +850,8 @@ enum L10n {
         "It doesn't run without the certificate.": "Ohne das Zertifikat läuft es nicht.",
         "macOS is asking for permission": "macOS fragt um Erlaubnis",
         "Answer with the mouse or trackpad.": "Antworte mit Maus oder Trackpad.",
+        "If macOS asks for permission at this first start, answer with the mouse or trackpad.":
+            "Falls macOS beim ersten Start um Erlaubnis fragt, antworte mit Maus oder Trackpad.",
         "The game is asking something": "Das Spiel fragt etwas",
         "Nightforge takes care of the rest.": "Nightforge kümmert sich um den Rest.",
         "Confirm": "Bestätigen",
