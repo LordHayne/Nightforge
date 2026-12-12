@@ -4008,14 +4008,15 @@ final class LibraryModel: ObservableObject {
     /// a quit waits for one (SwiftUI's sheet windows all go by one name). Every `.sheet` of LibraryView is
     /// here and in `closeAllSheets` (tests/ExperienceAuditTest reads the three against each other).
     var openSheets: [String] {
-        [("showingOptions", showingOptions), ("showingSettings", showingSettings), ("pendingSpace", pendingSpace != nil),
+        let sheets: [(String, Bool)] = [("showingOptions", showingOptions), ("showingSettings", showingSettings), ("pendingSpace", pendingSpace != nil),
          ("pendingMove", pendingMove != nil), ("managedLauncher", managedLauncher != nil), ("showsBattleNetInstall", showsBattleNetInstall), ("macSetup", macSetup != nil),
          ("errorMessage", errorMessage != nil), ("rosettaQuestion", rosettaQuestion != nil), ("sessionSummary", sessionSummary != nil), ("failedLaunch", failedLaunch != nil),
          ("saveChoice", saveChoice != nil), ("pendingDemoLicense", pendingDemoLicense != nil), ("d3dMetalDialog", d3dMetalDialog != nil),
          ("pendingCloudGame", pendingCloudGame != nil), ("pendingUninstall", pendingUninstall != nil),
          ("pendingLeftoverRemoval", pendingLeftoverRemoval != nil), ("pendingPower", pendingPower != nil),
          ("offersConsoleMode", offersConsoleMode), ("offersPointerAccess", offersPointerAccess),
-         ("launchOptionQuestion", launchOptionQuestion != nil)].filter(\.1).map(\.0)
+         ("launchOptionQuestion", launchOptionQuestion != nil)]
+        return sheets.filter(\.1).map(\.0)
     }
 
     /// From the setup sheet: this game keeps to its Windows version.
