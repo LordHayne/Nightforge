@@ -20,6 +20,8 @@ struct GameOptionsSheet: View {
     /// options are open: Steam's comes from appinfo.vdf, megabytes with a big library (release review C4).
     @State private var storeProgram: URL?
     @State private var programs: [String] = []
+    /// A game with an anti-cheat: no way to tinker with its graphics here (menu rebuild, choice 4).
+    @State private var antiCheat = false
 
     init(game: Game, insight: GameInsight?, report: @escaping () -> Void) {
         self.game = game
@@ -27,7 +29,7 @@ struct GameOptionsSheet: View {
         self.report = report
         let stored = GameOptionsStore.load(game.gameID)
         _options = State(initialValue: stored)
-        _expertOpen = State(initialValue: stored.preset == .custom)
+        _expertOpen = State(initialValue: stored.preset == .custom || stored.preset == .compatible)
         Hardware.refresh()  // so "Automatic (…)" shows what a start now would do
     }
 
@@ -52,19 +54,7 @@ struct GameOptionsSheet: View {
                         profileLine
                         if game.switchable { versionChoice }
                         if game.bottle.isBuiltIn { presets }
-                        if !game.bottle.isBuiltIn && game.platform == .windows {
-                            Toggle(isOn: $options.metalHUD) {
-                                switchLabel(L10n.t("Performance HUD in game"),
-                                            L10n.t("Shows frames per second, frame times and GPU load in the top left corner of the game."))
-                            }
-                            .toggleStyle(GlassSwitchStyle())
-                            .padFocus("options.hud", toggle: $options.metalHUD)
-                            .id("options.hud")
-                        }
-                        if game.bottle.isBuiltIn { expertSection }
-                        // A few programs side by side (Control's DirectX 11 and 12); more is a folder of tools.
-                        if (2...4).contains(programs.count) { programChoice }
-                        launchOptions
+                        if !antiCheat { advancedSection }
                     }
                     // Room for the pad's highlight, which reaches a little past each control.
                     .padding(.horizontal, 8)
@@ -86,12 +76,6 @@ struct GameOptionsSheet: View {
             }
 
             HStack(spacing: 8) {
-                if game.bottle.isBuiltIn {
-                    Button(L10n.t("Report problem …"), action: reportProblem)
-                        .buttonStyle(GlassTextButtonStyle())
-                        .help(L10n.t("Opens a problem report on GitHub, filled in with the game and its settings. GitHub gets that as the page opens; it's public only once you submit it. The error lines from the last start go on your clipboard, to paste if you want."))
-                        .padFocus("options.report", cornerRadius: 21, activate: reportProblem)
-                }
                 Spacer()
                 Button(L10n.t("Cancel")) { dismiss() }
                     .buttonStyle(GlassTextButtonStyle())
@@ -112,6 +96,12 @@ struct GameOptionsSheet: View {
             storeProgram = found.0
             programs = found.1
             if game.bottle.isBuiltIn || game.switchable { profile = await ProfileStore.shared.profile(for: game.gameID) }
+            if game.bottle.isBuiltIn {
+                let block = game.antiCheatBlock, dir = game.installDir, found = profile
+                antiCheat = await Task.detached(priority: .userInitiated) {
+                    ShaderCaches.hasAntiCheat(profile: found, block: block, installDir: dir)
+                }.value
+            }
         }
     }
 
@@ -169,18 +159,13 @@ private extension GameOptionsSheet {
         .id("options.version")
     }
 
-    /// The four presets as cards, two by two; none is lit while the expert options say otherwise.
+    /// The one graphics choice: two stellungen side by side; none is lit while the advanced options say otherwise.
     var presets: some View {
         VStack(alignment: .leading, spacing: 10) {
-            title(L10n.t("Graphics"))
+            title(MenuNames.grafikWahl)
             Grid(horizontalSpacing: 8, verticalSpacing: 8) {
                 GridRow {
-                    presetCard(.automatic)
-                    presetCard(.balanced)
-                }
-                GridRow {
-                    presetCard(.fastest)
-                    presetCard(.compatible)
+                    ForEach(GraphicsPreset.choices) { presetCard($0) }
                 }
             }
             if options.preset == .custom {
@@ -222,14 +207,14 @@ private extension GameOptionsSheet {
     }
 
     /// The single switches the presets stand for, folded away: changing one makes it "Custom".
-    var expertSection: some View {
+    var advancedSection: some View {
         VStack(alignment: .leading, spacing: 18) {
             Button(action: toggleExpert) {
                 HStack(spacing: 8) {
                     Image(systemName: "chevron.right")
                         .font(size: 11, weight: .bold)
                         .rotationEffect(.degrees(expertOpen ? 90 : 0))
-                    Text(L10n.t("Expert options"))
+                    Text(MenuNames.erweitert)
                         .font(size: 14, weight: .medium)
                     Spacer(minLength: 0)
                 }
@@ -242,8 +227,35 @@ private extension GameOptionsSheet {
             .id("options.expert")
 
             if expertOpen {
-                expertOptions
-                    .transition(.opacity)
+                VStack(alignment: .leading, spacing: 18) {
+                    if game.bottle.isBuiltIn {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Grid(horizontalSpacing: 8, verticalSpacing: 8) {
+                                GridRow { ForEach(GraphicsPreset.advancedChoices) { presetCard($0) } }
+                            }
+                        }
+                        expertOptions
+                    }
+                    if !game.bottle.isBuiltIn && game.platform == .windows {
+                        Toggle(isOn: $options.metalHUD) {
+                            switchLabel(L10n.t("Performance HUD in game"),
+                                        L10n.t("Shows frames per second, frame times and GPU load in the top left corner of the game."))
+                        }
+                        .toggleStyle(GlassSwitchStyle())
+                        .padFocus("options.hud", toggle: $options.metalHUD)
+                        .id("options.hud")
+                    }
+                    // A few programs side by side (Control's DirectX 11 and 12); more is a folder of tools.
+                    if (2...4).contains(programs.count) { programChoice }
+                    launchOptions
+                    if game.bottle.isBuiltIn {
+                        Button(L10n.t("Report problem …"), action: reportProblem)
+                            .buttonStyle(GlassTextButtonStyle())
+                            .help(L10n.t("Opens a problem report on GitHub, filled in with the game and its settings. GitHub gets that as the page opens; it's public only once you submit it. The error lines from the last start go on your clipboard, to paste if you want."))
+                            .padFocus("options.report", cornerRadius: 21, activate: reportProblem)
+                    }
+                }
+                .transition(.opacity)
             }
         }
     }

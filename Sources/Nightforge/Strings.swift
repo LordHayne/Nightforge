@@ -1184,11 +1184,13 @@ enum L10n {
         "Fastest": "Am schnellsten",
         "Most compatible": "Am verträglichsten",
         "Custom": "Eigene",
-        "What the profile for this game says and what Nightforge learns while you play – the best choice for most games.":
-            "Was das Profil für dieses Spiel sagt und was Nightforge beim Spielen lernt – für die meisten Spiele das Beste.",
+        "Beautiful and smooth: what the profile for this game says and what Nightforge learns while you play, MetalFX where it helps, an even frame rate. Your display's resolution stays as it is. The best choice for most games.":
+            "Schön und flüssig: was das Profil für dieses Spiel sagt und was Nightforge beim Spielen lernt, MetalFX, wo es hilft, und eine gleichmäßige Bildrate. Die Auflösung deines Bildschirms bleibt, wie sie ist. Für die meisten Spiele das Beste.",
         "MetalFX sharpness where the game can use it, and an even frame rate that fits your display (60 FPS on a 120 Hz screen).":
             "MetalFX-Schärfe, wo das Spiel sie nutzen kann, und eine gleichmäßige Bildrate passend zum Display (60 FPS auf einem 120-Hz-Bildschirm).",
-        "The highest frame rate: MetalFX upscaling, no frame limit.": "Die höchste Bildrate: MetalFX-Hochskalierung, kein FPS-Limit.",
+        "The highest frame rate for shooters and fast games: MetalFX upscaling, no frame limit.": "Die höchste Bildrate für Shooter und schnelle Spiele: MetalFX-Hochskalierung, kein FPS-Limit.",
+        "Open options …": "Optionen öffnen …",
+        "Your settings were moved to the new graphics choice.": "Deine Grafik-Einstellungen wurden in die neue Wahl übernommen.",
         "The slower, safest graphics path: no MetalFX, 60 FPS. For games that crash or show a black screen.":
             "Der langsamere, sicherste Grafikweg: ohne MetalFX, 60 FPS. Für Spiele, die abstürzen oder schwarz bleiben.",
         "Custom: your own choice in the expert options below.": "Eigene: deine eigene Wahl in den Expertenoptionen darunter.",

@@ -714,7 +714,7 @@ struct FailedLaunchSheet: View {
                         .padding(.horizontal, 4)
                     if hasLayers {
                         Button(action: chooseByHand) {
-                            Label(L10n.t("Choose Graphics by Hand …"), systemImage: "slider.horizontal.3")
+                            Label(MenuNames.optionenÖffnen, systemImage: "slider.horizontal.3")
                                 .frame(maxWidth: .infinity)
                         }
                         .buttonStyle(GlassTextButtonStyle())

@@ -314,6 +314,9 @@ final class LibraryModel: ObservableObject {
     private var inputStarted = false
 
     init() {
+        // 0.4: "Balanced" is no choice any more; saved ones become Automatic or Custom (old value kept).
+        Hardware.refresh()
+        GameOptionsStore.migrateBalanced(refreshRate: GameDisplay.screen?.maximumFramesPerSecond ?? 60)
         // The first start ends with how the library runs here, on Home in place of the games.
         setup.onFinished = { [weak self] in
             // Steam's sign-in window had the front; keys and the pad only reach the app in front.

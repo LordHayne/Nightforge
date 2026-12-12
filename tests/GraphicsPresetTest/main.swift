@@ -158,6 +158,61 @@ struct GraphicsPresetTest {
         check(caretaker == ["d3dmetal", "dxvk -dx11", "dxmt -dx11"], "D3DMetal tested: first, then the safest of the rest: \(caretaker)")
         check(Set(ids(unreal, .compatible)) == Set(ids(unreal, .automatic)), "the same ways, only in another order")
 
+        // MARK: 0.4 menu rebuild: two stellungen, "Balanced" migrated, nothing lost
+        check(GraphicsPreset.choices == [.automatic, .fastest], "the first level offers two stellungen")
+        check(GraphicsPreset.advancedChoices == [.compatible] && !GraphicsPreset.choices.contains(.balanced), "Most compatible is advanced, Balanced gone")
+        check(GraphicsPreset.automatic.label == MenuNames.stellungA && GraphicsPreset.fastest.label == MenuNames.stellungB
+              && GraphicsPreset.compatible.label == MenuNames.verträglich, "the names come from MenuNames only")
+        func balancedOptions() -> GameOptions {
+            var o = GameOptions()
+            o.choose(.balanced)
+            o.metalHUD = true
+            o.extraArgs = "-dx11"
+            o.hdr = true
+            o.program = "bin/game.exe"
+            return o
+        }
+        let sharpRetina = GameOptionsStore.migrated(balancedOptions(), sharpAndSmooth: true, retina: true, refreshRate: 120)
+        check(sharpRetina.preset == .automatic && sharpRetina.frameLimit == nil && sharpRetina.upscaling == .automatic,
+              "Balanced with Sharp & smooth on and a Retina screen becomes Automatic")
+        check(sharpRetina.metalHUD && sharpRetina.extraArgs == "-dx11" && sharpRetina.hdr && sharpRetina.program == "bin/game.exe",
+              "… with HUD, launch options, HDR and program kept")
+        let noRetina = GameOptionsStore.migrated(balancedOptions(), sharpAndSmooth: true, retina: false, refreshRate: 120)
+        check(noRetina.preset == .custom && noRetina.upscaling == .on && noRetina.frameLimit == nil, "no Retina screen: Custom, MetalFX on, limit as Automatic")
+        let sharpOff = GameOptionsStore.migrated(balancedOptions(), sharpAndSmooth: false, retina: true, refreshRate: 120)
+        check(sharpOff.preset == .custom && sharpOff.upscaling == .on && sharpOff.frameLimit == 60, "Sharp & smooth off: Custom, MetalFX on, the even 60")
+        check(GameOptionsStore.migrated(sharpOff, sharpAndSmooth: true, retina: true, refreshRate: 120) == sharpOff, "other options pass through unchanged")
+        for kept in [GraphicsPreset.fastest, .compatible, .automatic] {
+            var o = GameOptions()
+            o.choose(kept)
+            check(GameOptionsStore.migrated(o, sharpAndSmooth: true, retina: true, refreshRate: 120) == o, "\(kept.rawValue) is not touched")
+        }
+        // The stored side: a scratch defaults suite.
+        let suite = "io.github.lordhayne.nightforge.menutest.\(getpid())"
+        let scratch = UserDefaults(suiteName: suite)!
+        scratch.removePersistentDomain(forName: suite)
+        let one = GameID.steam(999_999_911), two = GameID.steam(999_999_912), three = GameID.steam(999_999_913)
+        let balancedData = (try? JSONEncoder().encode(balancedOptions())) ?? Data()
+        var fast = GameOptions()
+        fast.choose(.fastest)
+        let fastData = (try? JSONEncoder().encode(fast)) ?? Data()
+        scratch.set(balancedData, forKey: "options.\(one.key)")
+        scratch.set(fastData, forKey: "options.\(two.key)")
+        scratch.set(Data("not json".utf8), forKey: "options.\(three.key)")
+        let converted = GameOptionsStore.migrateBalanced(defaults: scratch, sharpAndSmooth: true, retina: true, refreshRate: 120)
+        func load(_ id: GameID) -> GameOptions? {
+            scratch.data(forKey: "options.\(id.key)").flatMap { try? JSONDecoder().decode(GameOptions.self, from: $0) }
+        }
+        check(converted == 1 && load(one)?.preset == .automatic, "the stored Balanced game became Automatic (\(converted))")
+        check(load(two)?.preset == .fastest, "a Fastest game stays")
+        check(scratch.data(forKey: "options.\(three.key)") == Data("not json".utf8), "unreadable data is left alone, not deleted")
+        check(scratch.data(forKey: GameOptionsStore.backupPrefix + one.key) == balancedData, "the old value is kept as a backup")
+        check(scratch.integer(forKey: GameOptionsStore.migrationNoticeKey) == 1, "one hint is due")
+        scratch.set(balancedData, forKey: "options.\(two.key)")
+        check(GameOptionsStore.migrateBalanced(defaults: scratch, sharpAndSmooth: true, retina: true, refreshRate: 120) == 0
+              && load(two)?.preset == .balanced, "it runs once")
+        scratch.removePersistentDomain(forName: suite)
+
         print(failures == 0 ? "✓ all checks passed" : "\(failures) checks failed")
         exit(failures == 0 ? 0 : 1)
     }
