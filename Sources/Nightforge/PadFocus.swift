@@ -146,7 +146,31 @@ final class PadFocus: ObservableObject {
             adjust(dx)
             return true
         }
-        // Nearest control in that direction; straying sideways costs more than distance.
+        guard let best = nearest(from: current, among: all, dx: dx, dy: dy) else { return false }
+        focused = best
+        return true
+    }
+
+    /// Up or down in a list that scrolls: the list moves first while it has more that way and the nearest control that
+    /// way lies outside it (PadRules.scrollsFirst), so every control in it comes into sight and reach. True when it moved
+    /// the list or the highlight.
+    @discardableResult
+    func moveRevealing(dx: Int, dy: Int, in window: NSWindow) -> Bool {
+        let all = entries(in: window)
+        if let current = all.first(where: { $0.id == focused }), current.item.adjust == nil || dx == 0,
+           let view = current.item.view, let scroll = PageScroll(view.enclosingScrollView), scroll.canScroll {
+            let target = nearest(from: current, among: all, dx: dx, dy: dy)
+                .map { id in items[id]?.view?.enclosingScrollView === scroll.scroll }
+            if PadRules.scrollsFirst(dy: dy, moreThatWay: scroll.hasMore(down: dy > 0), targetInList: target) {
+                return scroll.move(by: CGFloat(dy) * scroll.visibleHeight * 0.45, animated: true)
+            }
+        }
+        return move(dx: dx, dy: dy, in: window)
+    }
+
+    /// The nearest control from `current` in that direction; straying sideways costs more than distance.
+    private func nearest(from current: (id: String, item: Item, frame: CGRect), among all: [(id: String, item: Item, frame: CGRect)],
+                         dx: Int, dy: Int) -> String? {
         let from = current.frame
         let best = all.filter { $0.id != current.id }.compactMap { other -> (String, CGFloat)? in
             let along: CGFloat, across: CGFloat
@@ -161,9 +185,7 @@ final class PadFocus: ObservableObject {
             guard along > 4, dx == 0 || across < along else { return nil }
             return (other.id, along + across * 2)
         }.min { $0.1 < $1.1 }
-        guard let best else { return false }
-        focused = best.0
-        return true
+        return best?.0
     }
 }
 
@@ -303,6 +325,9 @@ struct PageScroll {
         let clamped = min(max(down, 0), range)
         return NSPoint(x: clip.bounds.origin.x, y: clip.isFlipped ? clamped : range - clamped)
     }
+
+    /// Whether there is more to see that way.
+    func hasMore(down: Bool) -> Bool { down ? self.down < range - 0.5 : self.down > 0.5 }
 
     /// False when it's at that end already.
     @discardableResult

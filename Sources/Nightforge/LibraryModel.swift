@@ -1009,6 +1009,9 @@ final class LibraryModel: ObservableObject {
     private var sessionStarts: [String: (date: Date, totalBefore: Int)] = [:]
     /// The way each Windows game's last start took (`LaunchAttempt.id`), for "How did it run?".
     private var waysUsed: [GameID: String] = [:]
+    /// What each game's last start held it to, and whether nothing of Nightforge's was in it (NextStart.handsOff):
+    /// for the overlay's frame-rate card.
+    private var startLimits: [GameID: (limit: Int, handsOff: Bool)] = [:]
     /// The "Welcome back" sheet after a real session (a minute or more).
     @Published var sessionSummary: SessionSummary?
     private var goneFor = 0
@@ -2788,12 +2791,30 @@ final class LibraryModel: ObservableObject {
         input.refreshBattery()  // otherwise read only while Nightforge is in front
         let runsOn = OverlayRules.runsOnIfSilent(platform: game.platform, onlineOnly: game.onlineOnly)
         // The one that runs on if our driver answers says what it does once that's known.
-        let context = OverlayContext(stillness: runsOn ? nil : stillness, startedAt: running[game.id].flatMap(GameProcesses.started),
+        var context = OverlayContext(stillness: runsOn ? nil : stillness, startedAt: running[game.id].flatMap(GameProcesses.started),
                                      pads: controllerStatuses, silencesPad: game.platform == .windows, runsOnIfSilent: runsOn)
+        context.platform = game.platform
+        // The layer the game runs with: what its start took (`LaunchAttempt.id`, the layer first).
+        let graphics = waysUsed[game.gameID].flatMap { GraphicsLayer(rawValue: String($0.split(separator: " ").first ?? "")) }
+        context.graphics = graphics
+        let refreshRate = GameDisplay.screen?.maximumFramesPerSecond ?? 60
+        let started = startLimits[game.gameID]
+        context.handsOff = started?.handsOff ?? false
+        context.startedLimit = started?.limit
+        // A preset's limit is what the game started with; Automatic and Custom say their own.
+        let options = GameOptionsStore.load(game.gameID)
+        context.frameLimit = options.preset == .automatic || options.preset == .custom ? options.frameLimit : started?.limit
+        // Not while a Windows game still plays to the device before (audit 0.4, OV2): the card would change one it isn't heard on.
+        if case .shown(let volume) = SystemVolume.tile(), !(game.platform == .windows && GameAudio.gameStillOn != nil) { context.volume = volume }
+        context.download = overlayDownload()
+        let looked = context
         Task {
             let pids = await Task.detached(priority: .userInitiated) {
                 GameProcesses.targets(windows: marker, mac: folder, in: GameProcesses.table())
             }.value
+            var context = looked
+            // Only looked at, never asked for: macOS's question can't be answered with a pad.
+            context.screenRecording = pids.isEmpty ? nil : CGPreflightScreenCaptureAccess()
             let actions = GameOverlay.Actions(
                 quit: {
                     LaunchHealth.playerQuit(game.gameID)
@@ -2810,11 +2831,26 @@ final class LibraryModel: ObservableObject {
                         GameProcesses.end(GameProcesses.targets(windows: marker, mac: folder, in: GameProcesses.table()))
                     }.value
                     await self?.startAgainWhenEnded(game)
+                },
+                setFrameLimit: { limit in
+                    var profile: GameProfile?
+                    if game.bottle.isBuiltIn { profile = await ProfileStore.shared.profile(for: game.gameID) }
+                    let next = OverlayRules.withFrameLimit(GameOptionsStore.load(game.gameID), limit, refreshRate: refreshRate,
+                                                           profile: profile, running: graphics)
+                    GameOptionsStore.save(next, for: game.gameID)
                 })
             GameOverlay.open(game.name, pids: pids, pause: pauses, on: GameDisplay.gameScreen, symbols: padSymbols,
                              soundStaysOn: game.platform == .windows ? GameAudio.gameStillOn : nil, context: context,
                              actions: actions)
         }
+    }
+
+    /// The first download under way, for the overlay's card: how far, how long still, how many more.
+    private func overlayDownload() -> OverlayDownload? {
+        let loading = downloads
+        guard let first = loading.first, let fraction = Self.downloadFraction(first.install) else { return nil }
+        let left = downloadRates[first.gameID]?.secondsLeft(total: Double(first.sizeOnDisk))
+        return OverlayDownload(name: first.name, fraction: fraction, secondsLeft: left, others: loading.count - 1)
     }
 
     /// A controller came after a Windows game started without one. Only games known to look for pads
@@ -5435,6 +5471,7 @@ final class LibraryModel: ObservableObject {
                     frameLimit = capped
                     learning = false
                 }
+                startLimits[game.gameID] = (frameLimit, handsOff)
                 // A limit set by a preset, by hand or by the battery says nothing about what the game
                 // holds, and mustn't wipe what was learned for Automatic.
                 if game.bottle.isBuiltIn, learning {

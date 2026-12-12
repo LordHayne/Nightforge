@@ -11,9 +11,15 @@ struct Glass: Equatable {
     var thick = false
     /// The tint's light falls around the glass – only the one main action.
     var glows = false
+    /// Frosted: what lies behind is blurred. Off over a running game, which the window server would have
+    /// to blur again for every frame it draws: tinted glass then, the game seen dimly through it.
+    var frosted = true
 
     static let regular = Glass()
     static let thick = Glass(thick: true)
+    /// The overlay's glass leaf over a game (OverlayView): the console-mode question's thick glass, without
+    /// the blur and without a shadow – it stands at the screen's edge.
+    static let leaf = Glass(thick: true, frosted: false)
 
     static func tinted(_ color: Color, glows: Bool = false) -> Glass {
         Glass(tint: color, glows: glows)
@@ -46,11 +52,15 @@ struct GlassBackground<S: InsettableShape>: View {
                 shape.fill(LinearGradient(colors: [.black.opacity(0), .black.opacity(hovering ? 0.04 : 0.1)],
                                           startPoint: .center, endPoint: .bottom))
             } else {
-                shape.fill(.ultraThinMaterial)
-                    .shadow(color: shadow.color, radius: shadow.radius, y: shadow.y)
-                // Thick glass is the design's night blue, lighter at the top, not the material's grey.
+                if glass.frosted {
+                    shape.fill(.ultraThinMaterial)
+                        .shadow(color: shadow.color, radius: shadow.radius, y: shadow.y)
+                }
+                // Thick glass is the design's night blue, lighter at the top, not the material's grey; unfrosted
+                // a little denser, as nothing behind it is blurred.
                 if glass.thick {
-                    shape.fill(LinearGradient(colors: [Theme.slate.opacity(0.85), Theme.night.opacity(0.9)],
+                    shape.fill(LinearGradient(colors: [Theme.slate.opacity(glass.frosted ? 0.85 : 0.86),
+                                                       Theme.night.opacity(glass.frosted ? 0.9 : 0.92)],
                                               startPoint: .top, endPoint: .bottom))
                 }
                 shape.fill(LinearGradient(colors: [.white.opacity(glass.thick ? 0.06 : hovering ? 0.16 : 0.09),
