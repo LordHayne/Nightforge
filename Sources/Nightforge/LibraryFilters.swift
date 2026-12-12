@@ -57,7 +57,7 @@ struct LibraryFilters: Equatable {
     /// The panel's switches that are on.
     var on: Set<Filter> = []
     var sort = Sort.recent
-    /// Only the games on the player's Play Later list: the chip of its own in the library's row.
+    /// Only the games on the player's Play Later list: a switch in the filter panel.
     var later = false
 
     /// Something leaves games out.
@@ -72,8 +72,8 @@ struct LibraryFilters: Equatable {
         filters.narrows || !Search.key(search).isEmpty
     }
 
-    /// The panel's "All filters off": the store and the list, which aren't in the panel, stay.
-    var switchesOff: LibraryFilters { LibraryFilters(store: store, sort: sort, later: later) }
+    /// The panel's "All filters off": the store, which isn't in the panel, stays.
+    var switchesOff: LibraryFilters { LibraryFilters(store: store, sort: sort) }
 
     func has(_ filter: Filter) -> Bool { on.contains(filter) }
 

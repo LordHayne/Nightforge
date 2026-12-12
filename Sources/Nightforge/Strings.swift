@@ -503,7 +503,6 @@ enum L10n {
         // Uninstall
         "Uninstall": "Deinstallieren",
         "Uninstall …": "Deinstallieren …",
-        "Uninstall (⌘⌫)": "Deinstallieren (⌘⌫)",
         "Uninstall %@?": "%@ deinstallieren?",
         "Uninstalling …": "Wird deinstalliert …",
         "Cancel Download": "Download abbrechen",
@@ -572,6 +571,7 @@ enum L10n {
         "Works – a short press goes to Home here, in a game it's macOS's": "Funktioniert – ein kurzer Druck führt hier zur Startseite, im Spiel gehört sie macOS",
         "Hold the PS or Xbox button to open Nightforge, press it briefly to go to Home while Nightforge is in front. Set up once: first in System Settings, then macOS asks whether Nightforge may have the button.": "PS- oder Xbox-Taste lange drücken öffnet Nightforge, kurz drücken führt zur Startseite, solange Nightforge vorn ist. Einmal einrichten: zuerst in den Systemeinstellungen, dann fragt macOS, ob Nightforge die Taste verwenden darf.",
         "More": "Mehr",
+        "Add to Applications": "Zu den Programmen hinzufügen",
         "Like my controller": "Wie mein Controller",
         "No account. No telemetry. No background service.": "Kein Konto. Keine Telemetrie. Kein Hintergrunddienst.",
         "Nightforge sends nothing by itself. A problem report opens on GitHub, filled in with the game and its settings – GitHub gets that as the page opens, it's public only once you submit it. Error lines stay on your clipboard until you paste them.":
@@ -918,7 +918,6 @@ enum L10n {
         "%@ is in Applications now – Spotlight finds it": "%@ ist jetzt in den Programmen – Spotlight findet es",
         "%@ couldn't be added to Applications: %@": "%@ konnte nicht zu den Programmen hinzugefügt werden: %@",
         "In Applications – show it": "In den Programmen – zeigen",
-        "Add to Applications – Spotlight and Launchpad find it": "Zu den Programmen hinzufügen – Spotlight und Launchpad finden es",
 
         // Welcome back
         "Welcome back": "Willkommen zurück",
@@ -1328,10 +1327,6 @@ enum L10n {
         "Hidden games": "Ausgeblendete Spiele",
         "Hide": "Ausblenden",
         "Show": "Einblenden",
-        "Hide from library (H)": "Aus der Bibliothek ausblenden (H)",
-        "Show in library again (H)": "Wieder in der Bibliothek zeigen (H)",
-        "Pin to Home – stays on the rail (P)": "An die Startseite heften – bleibt in der Leiste (P)",
-        "Unpin from Home (P)": "Von der Startseite lösen (P)",
         "Pinned to Home": "An die Startseite geheftet",
         "Pin to Home": "An die Startseite heften",
         "Remove from Home": "Von der Startseite nehmen",

@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 
 /// What can be done with a game from its card: one list for the right-click menu and the quick menu
 /// (GameMenuLayer), so mouse and controller can't drift apart. A new entry is a case here, its line
@@ -6,7 +6,7 @@ import Foundation
 enum GameAction: String, CaseIterable {
     case geforceNow, switchToGame, play, download, addForFree, storePage, tryAnyway
     case addLater, removeLater, pin, unpin, removeFromHome, move, reveal, hide, unhide
-    case uninstall, cancelDownload
+    case addShortcut, showShortcut, uninstall, cancelDownload
 
     func title(_ game: Game) -> String {
         let demo = game.demoOf != nil
@@ -27,6 +27,8 @@ enum GameAction: String, CaseIterable {
         case .reveal: return L10n.t("Show game folder in Finder")
         case .hide: return L10n.t("Hide from library")
         case .unhide: return L10n.t("Show in library again")
+        case .addShortcut: return L10n.t("Add to Applications")
+        case .showShortcut: return L10n.t("In Applications – show it")
         case .uninstall: return L10n.t("Uninstall …")
         case .cancelDownload: return L10n.t("Cancel Download")
         }
@@ -48,6 +50,8 @@ enum GameAction: String, CaseIterable {
         case .reveal: return "folder"
         case .hide: return "eye.slash"
         case .unhide: return "eye"
+        case .addShortcut: return "app.badge"
+        case .showShortcut: return "app.badge.checkmark"
         case .uninstall: return "trash"
         case .cancelDownload: return "xmark"
         }
@@ -71,6 +75,8 @@ enum GameMenu {
         var hidden = false
         var canMove = false
         var canUninstall = false
+        /// A shortcut in Applications is there (`hasShortcut`), or one can be made (an installed game).
+        var hasShortcut = false
     }
 
     /// The entries for `game`, each only where it applies: what the big button does first, the
@@ -106,6 +112,7 @@ enum GameMenu {
         if state.canMove { list.append(.move) }
         if game.hasFolder { list.append(.reveal) }
         if game.install != .inStore { list.append(state.hidden ? .unhide : .hide) }
+        if game.isInstalled { list.append(state.hasShortcut ? .showShortcut : .addShortcut) }
         if state.canUninstall { list.append(game.isInstalled ? .uninstall : .cancelDownload) }
         return list
     }
@@ -141,7 +148,8 @@ extension LibraryModel {
     func menuState(for game: Game) -> GameMenu.State {
         GameMenu.State(running: isRunning(game), later: isLater(game), canMarkLater: canMarkLater(game),
                        pinned: isPinned(game), canPin: canPin(game), onHome: route == .home && isOnHome(game), hidden: isHidden(game),
-                       canMove: canMove(game), canUninstall: canUninstall(game))
+                       canMove: canMove(game), canUninstall: canUninstall(game),
+                       hasShortcut: game.isInstalled && GameShortcut.exists(for: game))
     }
 
     func menuActions(for game: Game) -> [GameAction] { GameMenu.actions(for: game, menuState(for: game)) }
@@ -195,6 +203,8 @@ extension LibraryModel {
         case .removeFromHome: removeFromHome(game)
         case .move: requestMove(game)
         case .hide, .unhide: toggleHidden(game)
+        case .addShortcut: addShortcut(for: game)
+        case .showShortcut: NSWorkspace.shared.activateFileViewerSelecting([GameShortcut.appURL(for: game)])
         case .uninstall, .cancelDownload: requestUninstall(game)
         }
     }
