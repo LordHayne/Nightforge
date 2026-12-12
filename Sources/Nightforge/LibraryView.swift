@@ -288,6 +288,7 @@ struct LibraryView: View {
             model.startInput()
             if model.games.isEmpty { model.reload() }
             model.startBackgroundSteam()
+            if let notice = GameOptionsStore.takeMigrationNotice() { Toasts.shared.show(notice) }
             GameTestRun.watch(model)  // only ever its switch starts a game test
         }
     }
@@ -717,7 +718,7 @@ struct FailedLaunchSheet: View {
                         .padding(.horizontal, 4)
                     if hasLayers {
                         Button(action: chooseByHand) {
-                            Label(L10n.t("Choose Graphics by Hand …"), systemImage: "slider.horizontal.3")
+                            Label(MenuNames.optionenÖffnen, systemImage: "slider.horizontal.3")
                                 .frame(maxWidth: .infinity)
                         }
                         .buttonStyle(GlassTextButtonStyle())
@@ -1520,46 +1521,13 @@ private struct GameDetail: View {
                         model.showingOptions = true
                     }
                 }
-                if !compact && game.hasFolder {
-                    RoundIconButton(symbol: "folder", help: L10n.t("Show game folder in Finder")) {
-                        model.revealSelected()
-                    }
-                }
-                if !compact && model.canUninstall(game) {
-                    RoundIconButton(
-                        symbol: game.isInstalled ? "trash" : "xmark",
-                        help: game.isInstalled ? L10n.t("Uninstall (⌘⌫)") : L10n.t("Cancel Download")
-                    ) {
-                        model.requestUninstall(game)
-                    }
-                }
+                // Everything else the game can do: the quick menu's own list (GameMenu), beside this button.
                 if !compact && game.install != .inStore {
-                    let hidden = model.isHidden(game)
-                    RoundIconButton(symbol: hidden ? "eye" : "eye.slash",
-                                    help: hidden ? L10n.t("Show in library again (H)") : L10n.t("Hide from library (H)"),
-                                    focusID: "detail.hide") {
-                        model.toggleHidden(game)
+                    RoundIconButton(symbol: "ellipsis", help: L10n.t("More"), focusID: "detail.more") {
+                        guard let index = model.games.firstIndex(where: { $0.holds(game.id) }) else { return }
+                        model.openQuickMenu(at: index, byPad: PadFocus.shared.focused == "detail.more")
                     }
-                }
-                if !compact && game.isInstalled {
-                    let added = model.shortcutsChanged >= 0 && GameShortcut.exists(for: game)
-                    RoundIconButton(symbol: added ? "app.badge.checkmark" : "app.badge",
-                                    help: added ? L10n.t("In Applications – show it") : L10n.t("Add to Applications – Spotlight and Launchpad find it"),
-                                    focusID: "detail.shortcut") {
-                        if added {
-                            NSWorkspace.shared.activateFileViewerSelecting([GameShortcut.appURL(for: game)])
-                        } else {
-                            model.addShortcut(for: game)
-                        }
-                    }
-                }
-                if !compact && (model.canPin(game) || model.isPinned(game)) {
-                    let pinned = model.isPinned(game)
-                    RoundIconButton(symbol: pinned ? "pin.fill" : "pin",
-                                    help: pinned ? L10n.t("Unpin from Home (P)") : L10n.t("Pin to Home – stays on the rail (P)"),
-                                    focusID: "detail.pin") {
-                        model.togglePinned(game)
-                    }
+                    .anchorPreference(key: GameMenuAnchor.self, value: .bounds) { model.quickMenu.map(game.holds) == true ? $0 : nil }
                 }
             }
             // More than one screen: where the game opens, so the TV or the MacBook is no surprise.

@@ -1183,6 +1183,24 @@ struct LaunchHealthTest {
         check(GameAnalysis(apis: [.d3d11, .d3d12], engine: .unreal).preferD3D12Arguments == ["-dx12"]
               && GameAnalysis(apis: [.d3d11]).preferD3D12Arguments.isEmpty, "the switch to DirectX 12 only where both are")
 
+        // With an anti-cheat the way never changes by itself: not after a failed start, not after a short one.
+        let cheat = GameID.steam(900_777)
+        let ways = [LaunchAttempt(graphics: .dxmt), LaunchAttempt(graphics: .dxvk), LaunchAttempt(graphics: .d3dmetal)]
+        LaunchHealth.reset(cheat)
+        LaunchHealth.recordStart(cheat, ways)
+        check(!LaunchHealth.advance(cheat, ways, locked: true) && LaunchHealth.current(cheat, ways).index == 0,
+              "locked: a failed start keeps its way")
+        LaunchHealth.advance(cheat, ways, to: 2, locked: true)
+        check(LaunchHealth.current(cheat, ways).index == 0, "locked: nor is a way picked for it")
+        check(LaunchHealth.endedBriefly(cheat, ways, way: ways[0].id, locked: true) == .stays
+              && LaunchHealth.current(cheat, ways).index == 0, "locked: a picture that ended soon keeps the way")
+        LaunchHealth.advance(cheat, ways, to: 1)
+        LaunchHealth.confirm(cheat, ways)
+        check(!LaunchHealth.advance(cheat, ways, locked: true) && LaunchHealth.current(cheat, ways) == (1, false),
+              "locked: a proven way that failed loses its proof and stays")
+        check(LaunchHealth.advance(cheat, ways) && LaunchHealth.current(cheat, ways).index == 2, "unlocked it moves on")
+        LaunchHealth.reset(cheat)
+
         print(failures == 0 ? "✓ all checks passed" : "\(failures) checks failed")
         exit(failures == 0 ? 0 : 1)
     }

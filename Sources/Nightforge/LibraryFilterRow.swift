@@ -51,11 +51,10 @@ struct LibraryFilterRow: View {
                 ChoiceChip(symbol: "line.3.horizontal.decrease", title: L10n.t("Filter"),
                            badge: model.filters.on.isEmpty ? nil : model.filters.on.count, menu: .filters,
                            help: L10n.t("Only some games: running great, with a controller, two on one Mac …"))
-                // The Play Later list, one press away; the chip stays while it's on, to go back.
-                let later = model.laterCount
-                if later > 0 || model.filters.later {
-                    FilterToggle(title: L10n.t("Play Later"), symbol: "bookmark.fill", count: later, on: model.filters.later,
-                                 id: "library.later", help: L10n.t("Only the games you marked to play later")) {
+                // The Play Later list is a switch in the filter panel; while it's on it stands here, to go back.
+                if model.filters.later {
+                    FilterToggle(title: L10n.t("Play Later"), symbol: "bookmark.fill", count: model.laterCount, on: true,
+                                 id: "library.later.on", help: L10n.t("Only the games you marked to play later")) {
                         model.filters.later.toggle()
                     }
                 }
@@ -226,6 +225,41 @@ struct MenuGlass<Content: View>: View {
 private struct FilterPanel: View {
     @EnvironmentObject private var model: LibraryModel
 
+    private var anyOn: Bool { !model.filters.on.isEmpty || model.filters.later }
+
+    private func row(symbol: String, label: String, note: String?, count: Int, on: Bool, id: String,
+                     toggle: @escaping () -> Void) -> some View {
+        Button(action: toggle) {
+            HStack(spacing: 12) {
+                Image(systemName: symbol)
+                    .font(size: 13, weight: .semibold)
+                    .foregroundStyle(on ? Theme.ink : Theme.muted)
+                    .frame(width: 20)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(label)
+                        .font(size: 13.5, weight: .semibold)
+                        .foregroundStyle(Theme.ink)
+                    if let note {
+                        Text(note)
+                            .font(size: 11.5)
+                            .foregroundStyle(Theme.muted)
+                    }
+                }
+                Spacer(minLength: 12)
+                Text("\(count)")
+                    .font(size: 12.5, weight: .semibold).monospacedDigit()
+                    .foregroundStyle(Theme.muted)
+                GlassSwitch(isOn: on, toggle: toggle)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
+        .padFocus(id, cornerRadius: 12, activate: toggle)
+    }
+
     var body: some View {
         MenuGlass(width: 340) {
             SectionTitle(L10n.t("Filter"))
@@ -233,36 +267,20 @@ private struct FilterPanel: View {
                 .padding(.top, 4)
                 .padding(.bottom, 8)
             ForEach(LibraryFilters.Filter.allCases, id: \.self) { filter in
-                let on = model.filters.has(filter)
-                Button { model.filters.toggle(filter) } label: {
-                    HStack(spacing: 12) {
-                        Image(systemName: filter.symbol)
-                            .font(size: 13, weight: .semibold)
-                            .foregroundStyle(on ? Theme.ink : Theme.muted)
-                            .frame(width: 20)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(filter.label)
-                                .font(size: 13.5, weight: .semibold)
-                                .foregroundStyle(Theme.ink)
-                            if let note = filter.note {
-                                Text(note)
-                                    .font(size: 11.5)
-                                    .foregroundStyle(Theme.muted)
-                            }
-                        }
-                        Spacer(minLength: 12)
-                        Text("\(model.count(with: filter))")
-                            .font(size: 12.5, weight: .semibold).monospacedDigit()
-                            .foregroundStyle(Theme.muted)
-                        GlassSwitch(isOn: on) { model.filters.toggle(filter) }
-                    }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .contentShape(Rectangle())
+                row(symbol: filter.symbol, label: filter.label, note: filter.note, count: model.count(with: filter),
+                    on: model.filters.has(filter), id: "filter.\(filter)") { model.filters.toggle(filter) }
+            }
+            // The two lists of the player's own; they were chips in the row up to 0.3.
+            if model.laterCount > 0 || model.filters.later {
+                row(symbol: "bookmark.fill", label: L10n.t("Play Later"), note: L10n.t("Only the games you marked to play later"),
+                    count: model.laterCount, on: model.filters.later, id: "library.later") { model.filters.later.toggle() }
+            }
+            if !model.hiddenGames.isEmpty {
+                row(symbol: "eye.slash", label: L10n.t("Hidden"), note: L10n.t("Games you hid from your library"),
+                    count: model.hiddenCount, on: model.showingHidden, id: "library.showHidden") {
+                    model.libraryMenu = nil  // the row and its panel rest while the hidden games show
+                    model.toggleShowingHidden()
                 }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(on ? .isSelected : [])
-                .padFocus("filter.\(filter)", cornerRadius: 12) { model.filters.toggle(filter) }
             }
             Rectangle().fill(Color.white.opacity(0.1)).frame(height: 1)
                 .padding(.horizontal, 12)
@@ -271,9 +289,9 @@ private struct FilterPanel: View {
                 Button(L10n.t("All filters off")) { model.filters = model.filters.switchesOff }
                     .buttonStyle(.plain)
                     .font(size: 13, weight: .semibold)
-                    .foregroundStyle(model.filters.on.isEmpty ? Theme.muted : Theme.sodium)
-                    .disabled(model.filters.on.isEmpty)
-                    .padFocus("filter.off", enabled: !model.filters.on.isEmpty, cornerRadius: 8) {
+                    .foregroundStyle(anyOn ? Theme.sodium : Theme.muted)
+                    .disabled(!anyOn)
+                    .padFocus("filter.off", enabled: anyOn, cornerRadius: 8) {
                         model.filters = model.filters.switchesOff
                     }
                 Spacer()

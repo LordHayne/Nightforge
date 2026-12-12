@@ -116,9 +116,9 @@ struct GameMenuTest {
         let on = LibraryFilters(sort: .name, later: true)
         check(on.narrows && LibraryFilters.clearable(on, search: ""), "it narrows the games, so it can be cleared")
         check(on.cleared == LibraryFilters(sort: .name), "Clear filters takes it off")
-        check(LibraryFilters(store: .steam, on: [.mac], later: true).switchesOff == LibraryFilters(store: .steam, later: true),
-              "the panel's All filters off leaves it: it isn't in the panel")
-        check(!LibraryFilters.Filter.allCases.map(\.label).contains(L10n.t("Play Later")), "one place for it, the chip")
+        check(LibraryFilters(store: .steam, on: [.mac], later: true).switchesOff == LibraryFilters(store: .steam),
+              "the panel's All filters off takes it off: its switch is in the panel")
+        check(!LibraryFilters.Filter.allCases.map(\.label).contains(L10n.t("Play Later")), "one switch for it, not a filter of its own too")
     }
 
     static func entries() {
@@ -127,17 +127,21 @@ struct GameMenuTest {
         let installed = game(1, "Valheim", .installed)
         let missing = game(2, "Anno 2070", .notInstalled)
 
-        check(list(installed) == [.play, .addLater, .pin, .reveal, .hide, .uninstall], "installed: \(list(installed))")
+        check(list(installed) == [.play, .addLater, .pin, .reveal, .hide, .addShortcut, .uninstall], "installed: \(list(installed))")
         var onHome = usual
         onHome.onHome = true
-        check(list(installed, onHome) == [.play, .addLater, .removeFromHome, .reveal, .hide, .uninstall],
+        check(list(installed, onHome) == [.play, .addLater, .removeFromHome, .reveal, .hide, .addShortcut, .uninstall],
               "on Home: taking it off, not pinning it: \(list(installed, onHome))")
         onHome.pinned = true
-        check(list(installed, onHome) == [.play, .addLater, .removeFromHome, .reveal, .hide, .uninstall],
+        check(list(installed, onHome) == [.play, .addLater, .removeFromHome, .reveal, .hide, .addShortcut, .uninstall],
               "a pinned game on Home: the same one entry: \(list(installed, onHome))")
         var everything = usual
         everything.canMove = true
-        check(list(installed, everything) == [.play, .addLater, .pin, .move, .reveal, .hide, .uninstall], "the order: \(list(installed, everything))")
+        check(list(installed, everything) == [.play, .addLater, .pin, .move, .reveal, .hide, .addShortcut, .uninstall], "the order: \(list(installed, everything))")
+
+        var linked = usual
+        linked.hasShortcut = true
+        check(list(installed, linked).contains(.showShortcut) && !list(installed, linked).contains(.addShortcut), "a shortcut there: show it")
 
         var state = usual
         state.running = true
@@ -151,7 +155,7 @@ struct GameMenuTest {
         state.pinned = true
         check(list(installed, state).contains(.unpin) && !list(installed, state).contains(.pin), "pinned: unpin")
         state = GameMenu.State(hidden: true)
-        check(list(installed, state) == [.play, .reveal, .unhide], "hidden: bring it back, no marks: \(list(installed, state))")
+        check(list(installed, state) == [.play, .reveal, .unhide, .addShortcut], "hidden: bring it back, no marks: \(list(installed, state))")
 
         let notThere = GameMenu.State(canMarkLater: true)
         check(list(missing, notThere) == [.download, .addLater, .hide], "not installed: \(list(missing, notThere))")

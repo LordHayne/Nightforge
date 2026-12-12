@@ -182,27 +182,32 @@ enum GraphicsPreset: String, Codable, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    /// The ones to pick; Custom comes from changing an expert option.
-    static let choices: [GraphicsPreset] = [.automatic, .balanced, .fastest, .compatible]
+    /// The two stellungen of the first level (menu rebuild 0.4, ENTWURF-MENUES variant 1); Custom comes
+    /// from changing an expert option. Balanced is gone: `GameOptionsStore.migrateBalanced` turns a saved one
+    /// into Automatic or Custom, and it decodes (and resolves) as before should one slip through.
+    static let choices: [GraphicsPreset] = [.automatic, .fastest]
+
+    /// Behind "Advanced" in the options, and for "doesn't start?" and "Welcome back".
+    static let advancedChoices: [GraphicsPreset] = [.compatible]
 
     /// What "Most compatible" holds a game to.
     static let compatibleLimit = 60
 
     var label: String {
         switch self {
-        case .automatic: return L10n.t("Automatic")
+        case .automatic: return MenuNames.stellungA
         case .balanced: return L10n.t("Balanced")
-        case .fastest: return L10n.t("Fastest")
-        case .compatible: return L10n.t("Most compatible")
+        case .fastest: return MenuNames.stellungB
+        case .compatible: return MenuNames.verträglich
         case .custom: return L10n.t("Custom")
         }
     }
 
     var help: String {
         switch self {
-        case .automatic: return L10n.t("What the profile for this game says and what Nightforge learns while you play – the best choice for most games.")
+        case .automatic: return L10n.t("Beautiful and smooth: what the profile for this game says and what Nightforge learns while you play, MetalFX where it helps, an even frame rate. Your display's resolution stays as it is. The best choice for most games.")
         case .balanced: return L10n.t("MetalFX sharpness where the game can use it, and an even frame rate that fits your display (60 FPS on a 120 Hz screen).")
-        case .fastest: return L10n.t("The highest frame rate: MetalFX upscaling, no frame limit.")
+        case .fastest: return L10n.t("The highest frame rate for shooters and fast games: MetalFX upscaling, no frame limit.")
         case .compatible: return L10n.t("The slower, safest graphics path: no MetalFX, 60 FPS. For games that crash or show a black screen.")
         case .custom: return L10n.t("Custom: your own choice in the expert options below.")
         }
@@ -350,6 +355,64 @@ struct GameOptions: Codable, Equatable {
 }
 
 enum GameOptionsStore {
+    /// Set once the saved "Balanced" choices have been turned into the two stellungen (0.4).
+    static let migrationKey = "menuMigration04.done"
+    /// How many games the migration touched, for the one-time hint; cleared once shown.
+    static let migrationNoticeKey = "menuMigration04.notice"
+    /// The untouched saved value, kept under this prefix + the game's key, so nothing is lost.
+    static let backupPrefix = "options.legacy04."
+
+    /// "Balanced" is no choice any more. Where it gave the same result as Automatic (Sharp & smooth on,
+    /// a Retina screen) it becomes Automatic; otherwise Custom with what it did: MetalFX on and the even
+    /// frame rate (left to the profile and the display while Sharp & smooth is on, fixed while it is off).
+    static func migrated(_ options: GameOptions, sharpAndSmooth: Bool, retina: Bool, refreshRate: Int,
+                         metalFXAllowed: Bool = true) -> GameOptions {
+        guard options.preset == .balanced else { return options }
+        var result = options
+        if sharpAndSmooth && retina {
+            result.choose(.automatic)
+        } else {
+            result.preset = .custom
+            result.graphics = .automatic
+            // A profile that rules MetalFX out held for Balanced too; Automatic is off here and follows the profile.
+            result.upscaling = metalFXAllowed ? .on : .automatic
+            result.frameLimit = sharpAndSmooth ? nil : GameOptions.evenLimit(refreshRate)
+        }
+        return result
+    }
+
+    /// Runs once per Mac, before the library shows: every saved game option set is read, a "Balanced" one
+    /// converted (the old value kept under `backupPrefix`), everything else left as it is. Returns how many
+    /// games were converted.
+    @discardableResult
+    static func migrateBalanced(defaults: UserDefaults = .standard, sharpAndSmooth: Bool = Prefs.sharpAndSmooth,
+                                retina: Bool = Hardware.current.retina, refreshRate: Int = 60,
+                                withoutMetalFX: () -> Set<String> = { [] }) -> Int {
+        guard !defaults.bool(forKey: migrationKey) else { return 0 }
+        var converted = 0
+        let ruledOut = withoutMetalFX()  // asked only when there's something to migrate
+        for (name, value) in defaults.dictionaryRepresentation() where name.hasPrefix("options.") && !name.hasPrefix(backupPrefix) {
+            guard let data = value as? Data, let old = try? JSONDecoder().decode(GameOptions.self, from: data),
+                  old.preset == .balanced else { continue }
+            let new = migrated(old, sharpAndSmooth: sharpAndSmooth, retina: retina, refreshRate: refreshRate,
+                               metalFXAllowed: !ruledOut.contains(String(name.dropFirst("options.".count))))
+            guard let encoded = try? JSONEncoder().encode(new) else { continue }
+            defaults.set(data, forKey: backupPrefix + name.dropFirst("options.".count))
+            defaults.set(encoded, forKey: name)
+            converted += 1
+        }
+        defaults.set(true, forKey: migrationKey)
+        if converted > 0 { defaults.set(converted, forKey: migrationNoticeKey) }
+        return converted
+    }
+
+    /// The migration's one-time hint: the sentence to show while it is due, then never again.
+    static func takeMigrationNotice(defaults: UserDefaults = .standard) -> String? {
+        guard defaults.integer(forKey: migrationNoticeKey) > 0 else { return nil }
+        defaults.removeObject(forKey: migrationNoticeKey)
+        return L10n.t("Your settings were moved to the new graphics choice.")
+    }
+
     private static func key(_ game: GameID) -> String { "options.\(game.key)" }
 
     static func load(_ game: GameID) -> GameOptions {

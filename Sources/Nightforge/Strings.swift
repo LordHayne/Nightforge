@@ -517,7 +517,6 @@ enum L10n {
         // Uninstall
         "Uninstall": "Deinstallieren",
         "Uninstall …": "Deinstallieren …",
-        "Uninstall (⌘⌫)": "Deinstallieren (⌘⌫)",
         "Uninstall %@?": "%@ deinstallieren?",
         "Uninstalling …": "Wird deinstalliert …",
         "Cancel Download": "Download abbrechen",
@@ -583,10 +582,10 @@ enum L10n {
             "PlayStation: PS und Create halten, bis das Licht blinkt. Xbox: die Kopplungstaste oben halten, bis das Logo blinkt. Nintendo: die Sync-Taste halten. Dann in den Bluetooth-Einstellungen auswählen.",
         "Button labels": "Tastensymbole",
         "Open Nightforge with the controller's button": "Nightforge mit der Controller-Taste öffnen",
-        "A short press goes to Home": "Kurzer Druck führt zur Startseite",
-        "While Nightforge is in front. macOS asks once whether Nightforge may have the button: choose Allow. In a game it stays with macOS.": "Solange Nightforge vorn ist. macOS fragt einmal, ob Nightforge die Taste verwenden darf: Wähle „Erlauben“. Im Spiel bleibt sie bei macOS.",
         "Works – a short press goes to Home here, in a game it's macOS's": "Funktioniert – ein kurzer Druck führt hier zur Startseite, im Spiel gehört sie macOS",
-        "Hold the PS or Xbox button to open Nightforge. You choose that once in System Settings.": "PS- oder Xbox-Taste lange drücken öffnet Nightforge. Das wählst du einmal in den Systemeinstellungen.",
+        "Hold the PS or Xbox button to open Nightforge, press it briefly to go to Home while Nightforge is in front. Set up once: first in System Settings, then macOS asks whether Nightforge may have the button.": "PS- oder Xbox-Taste lange drücken öffnet Nightforge, kurz drücken führt zur Startseite, solange Nightforge vorn ist. Einmal einrichten: zuerst in den Systemeinstellungen, dann fragt macOS, ob Nightforge die Taste verwenden darf.",
+        "More": "Mehr",
+        "Add to Applications": "Zu den Programmen hinzufügen",
         "Like my controller": "Wie mein Controller",
         "No account. No telemetry. No background service.": "Kein Konto. Keine Telemetrie. Kein Hintergrunddienst.",
         "Nightforge sends nothing by itself. A problem report opens on GitHub, filled in with the game and its settings – GitHub gets that as the page opens, it's public only once you submit it. Error lines stay on your clipboard until you paste them.":
@@ -933,7 +932,6 @@ enum L10n {
         "%@ is in Applications now – Spotlight finds it": "%@ ist jetzt in den Programmen – Spotlight findet es",
         "%@ couldn't be added to Applications: %@": "%@ konnte nicht zu den Programmen hinzugefügt werden: %@",
         "In Applications – show it": "In den Programmen – zeigen",
-        "Add to Applications – Spotlight and Launchpad find it": "Zu den Programmen hinzufügen – Spotlight und Launchpad finden es",
 
         // Welcome back
         "Welcome back": "Willkommen zurück",
@@ -1198,11 +1196,13 @@ enum L10n {
         "Fastest": "Am schnellsten",
         "Most compatible": "Am verträglichsten",
         "Custom": "Eigene",
-        "What the profile for this game says and what Nightforge learns while you play – the best choice for most games.":
-            "Was das Profil für dieses Spiel sagt und was Nightforge beim Spielen lernt – für die meisten Spiele das Beste.",
+        "Beautiful and smooth: what the profile for this game says and what Nightforge learns while you play, MetalFX where it helps, an even frame rate. Your display's resolution stays as it is. The best choice for most games.":
+            "Schön und flüssig: was das Profil für dieses Spiel sagt und was Nightforge beim Spielen lernt, MetalFX, wo es hilft, und eine gleichmäßige Bildrate. Die Auflösung deines Bildschirms bleibt, wie sie ist. Für die meisten Spiele das Beste.",
         "MetalFX sharpness where the game can use it, and an even frame rate that fits your display (60 FPS on a 120 Hz screen).":
             "MetalFX-Schärfe, wo das Spiel sie nutzen kann, und eine gleichmäßige Bildrate passend zum Display (60 FPS auf einem 120-Hz-Bildschirm).",
-        "The highest frame rate: MetalFX upscaling, no frame limit.": "Die höchste Bildrate: MetalFX-Hochskalierung, kein FPS-Limit.",
+        "The highest frame rate for shooters and fast games: MetalFX upscaling, no frame limit.": "Die höchste Bildrate für Shooter und schnelle Spiele: MetalFX-Hochskalierung, kein FPS-Limit.",
+        "Open options …": "Optionen öffnen …",
+        "Your settings were moved to the new graphics choice.": "Deine Grafik-Einstellungen wurden in die neue Wahl übernommen.",
         "The slower, safest graphics path: no MetalFX, 60 FPS. For games that crash or show a black screen.":
             "Der langsamere, sicherste Grafikweg: ohne MetalFX, 60 FPS. Für Spiele, die abstürzen oder schwarz bleiben.",
         "Custom: your own choice in the expert options below.": "Eigene: deine eigene Wahl in den Expertenoptionen darunter.",
@@ -1341,10 +1341,6 @@ enum L10n {
         "Hidden games": "Ausgeblendete Spiele",
         "Hide": "Ausblenden",
         "Show": "Einblenden",
-        "Hide from library (H)": "Aus der Bibliothek ausblenden (H)",
-        "Show in library again (H)": "Wieder in der Bibliothek zeigen (H)",
-        "Pin to Home – stays on the rail (P)": "An die Startseite heften – bleibt in der Leiste (P)",
-        "Unpin from Home (P)": "Von der Startseite lösen (P)",
         "Pinned to Home": "An die Startseite geheftet",
         "Pin to Home": "An die Startseite heften",
         "Remove from Home": "Von der Startseite nehmen",
@@ -1567,10 +1563,8 @@ enum L10n {
         "Moves the pointer where a mouse is needed – in games it's the game's": "Bewegt den Mauszeiger, wo eine Maus nötig ist – im Spiel gehört es dem Spiel",
         "One click needs your OK first": "Dieser Klick braucht erst deine Erlaubnis",
         "Allow it once in Settings › Controller, with a mouse or trackpad.": "Erlaube es einmal unter Einstellungen › Controller, mit Maus oder Trackpad.",
-        "As a mouse": "Als Maus",
         "Controller as a mouse": "Controller als Maus",
         "Touchpad: one finger moves the pointer, press to click, two fingers scroll, press with two for a right click. Other controllers: right stick and R2 while another app is in front.": "Touchpad: Ein Finger bewegt den Zeiger, Drücken klickt, zwei Finger scrollen, mit zwei Fingern drücken ist der Rechtsklick. Andere Controller: rechter Stick und R2, solange ein anderes Programm vorn ist.",
-        "Clicks in other windows": "Klicks in anderen Fenstern",
         "Allowed. The controller reaches Steam's windows and questions from macOS.": "Erlaubt. Der Controller erreicht Steams Fenster und Fragen von macOS.",
         "Steam's windows and questions from macOS need the Accessibility permission. Turn it on once with a mouse or trackpad; after that it works from the sofa.": "Steams Fenster und Fragen von macOS brauchen das Recht „Bedienungshilfen“. Schalte es einmal mit Maus oder Trackpad ein, danach geht es vom Sofa aus.",
         "Allow …": "Erlauben …",

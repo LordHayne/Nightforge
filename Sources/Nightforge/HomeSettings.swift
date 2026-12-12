@@ -15,9 +15,9 @@ struct HomeSettingsForm: View {
     }
 
     var body: some View {
-        Form {
+        Group {
             Section {
-                ForEach(HomeSources.Source.allCases) { source in
+                ForEach(HomeSources.Source.allCases.filter(\.isChoosable)) { source in
                     Toggle(isOn: binding(source)) {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(source.title)

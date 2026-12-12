@@ -394,6 +394,24 @@ actor ProfileStore {
         return profiles ?? [:]
     }
 
+    /// The games (`GameID.key`) whose profile rules MetalFX out, from the lists at hand, without waiting:
+    /// for the one migration that runs before the library shows. Steam's and GOG's; Epic's profiles go by a
+    /// namespace the game's key doesn't carry.
+    nonisolated func gamesWithoutMetalFX() -> Set<String> {
+        let lists = [bundledURL.flatMap { try? Data(contentsOf: $0) },
+                     Signature.signedContents(of: Engine.supportDir.appendingPathComponent("profiles.json"), keys: keys)]
+        var games: Set<String> = []
+        for data in lists.compactMap({ $0 }) {
+            guard let document = try? JSONDecoder().decode(ProfileDocument.self, from: data),
+                  document.formatVersion <= Self.supportedFormat else { continue }
+            for (key, value) in document.games where value.profile?.metalFX == false {
+                if let appID = Int(key) { games.insert(GameID.steam(appID).key) }
+                if key.hasPrefix("gog.") { games.insert(key) }
+            }
+        }
+        return games
+    }
+
     /// Games whose profile keeps them on the Windows version, from the list at hand: the library
     /// scan doesn't wait for the online copy, the next scan picks it up.
     func preferWindows() -> Set<Int> {

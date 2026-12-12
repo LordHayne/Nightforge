@@ -427,12 +427,22 @@ enum LaunchHealth {
 
     /// Moves on to the next way – the next one that answers what the game said (`failure`), if there is
     /// one. False when no way is left: then the list starts over next time.
-    static func advance(_ game: GameID, _ attempts: [LaunchAttempt], answering failure: StartFailure? = nil) -> Bool {
+    ///
+    /// `locked`: a game with an anti-cheat or a cheat protection of its own (NextStart.handsOff) never changes
+    /// its way by itself – another graphics layer under it may look like tampering, and the player's account is
+    /// at stake (docs/ENTWURF-MENUES.md, choice 4). The way only loses its proof; false, nothing to move on to.
+    @discardableResult
+    static func advance(_ game: GameID, _ attempts: [LaunchAttempt], answering failure: StartFailure? = nil,
+                        locked: Bool = false) -> Bool {
         var state = load(game, attempts)
         state.startedAt = nil
         state.confirmed = false
         state.proof = nil
         state.recipe = nil
+        if locked {
+            save(game, state)
+            return false
+        }
         let following = Array(attempts.indices.dropFirst(state.index + 1))
         let next = following.first { failure?.answered(by: attempts[$0]) ?? true } ?? following.first
         // With no way left: back to one that at least showed a picture, if the game isn't on it.
@@ -446,8 +456,8 @@ enum LaunchHealth {
 
     /// Moves on to the way at `index`, picked by the caller (NextStart.Step.way) – what `advance` does with
     /// a way of its own choice. An index outside the list changes nothing.
-    static func advance(_ game: GameID, _ attempts: [LaunchAttempt], to index: Int) {
-        guard attempts.indices.contains(index) else { return }
+    static func advance(_ game: GameID, _ attempts: [LaunchAttempt], to index: Int, locked: Bool = false) {
+        guard !locked, attempts.indices.contains(index) else { return }
         var state = load(game, attempts)
         state.startedAt = nil
         state.confirmed = false
@@ -488,7 +498,7 @@ enum LaunchHealth {
     /// game that closes itself, a player who quits through the game's menu – and the game goes back to the
     /// first way that showed a picture, the best of the list that did, and stays there. It isn't confirmed
     /// until it stands past `briefPicture`; further short ends don't move it.
-    static func endedBriefly(_ game: GameID, _ attempts: [LaunchAttempt], way: String) -> BriefEnd {
+    static func endedBriefly(_ game: GameID, _ attempts: [LaunchAttempt], way: String, locked: Bool = false) -> BriefEnd {
         var state = load(game, attempts)
         guard attempts.indices.contains(state.index), attempts[state.index].id == way else { return .ignored }
         state.startedAt = nil
@@ -506,6 +516,10 @@ enum LaunchHealth {
         if outcome == .unconfirm {
             save(game, state)
             return .unconfirmed
+        }
+        if locked {
+            save(game, state)
+            return .stays
         }
         let from = state.index
         if let first = state.pictured, attempts.indices.contains(first) {
@@ -662,7 +676,7 @@ enum LaunchHealth {
     private static func pictureKey(_ game: GameID) -> String { "launchHealth.picture.\(game.key)" }
 
     /// Looks at how the last unconfirmed start went when Nightforge wasn't there to watch it.
-    static func review(_ game: GameID, _ attempts: [LaunchAttempt], steamRoot: URL) {
+    static func review(_ game: GameID, _ attempts: [LaunchAttempt], steamRoot: URL, locked: Bool = false) {
         let state = load(game, attempts)
         guard !state.trusted, let started = state.startedAt else { return }
         // Quit through Nightforge: the player's end, nothing against the way – and with a picture it ran (earlyEnd).
@@ -677,12 +691,12 @@ enum LaunchHealth {
         // Without Nightforge watching, Steam's log only says how long it ran (`drawingWindow`).
         if let shown = pictureDate(game, since: started) {
             if session.ended.timeIntervalSince(shown) < briefPicture, attempts.indices.contains(state.index) {
-                _ = endedBriefly(game, attempts, way: attempts[state.index].id)
+                _ = endedBriefly(game, attempts, way: attempts[state.index].id, locked: locked)
             } else if span >= drawingWindow {
                 confirm(game, attempts)
             }
         } else if span < failureWindow {
-            _ = advance(game, attempts)
+            advance(game, attempts, locked: locked)
         } else if span >= drawingWindow {
             confirm(game, attempts)
         }
