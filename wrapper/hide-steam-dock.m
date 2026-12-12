@@ -15,6 +15,12 @@
 // player saw three at once (27.10.2026). Its menu (Store, Friends, Exit) is nothing to click for a
 // Steam Nightforge runs in the background. Steam for Mac isn't a Wine process and keeps its own.
 //
+// A game's Dock icon goes with its last window: a game's process often runs on after it (Black Myth: Wukong 48 s on
+// 23.11.2026, saving and freeing what it held), and the icon stood in the Dock all that time, beside Nightforge come back.
+// With no window shown or in the Dock for as long as Nightforge waits before it takes the game as ending
+// (GameStage.endingPatience), the process becomes an accessory app again. A window of its coming later brings the icon
+// back: winemac's transformProcessToForeground asks for a regular app whenever a window shows and the app isn't one.
+//
 // Build (x86_64, like Wine): clang -arch x86_64 -dynamiclib -framework AppKit -o hide-steam-dock.dylib hide-steam-dock.m
 
 #import <AppKit/AppKit.h>
@@ -56,6 +62,41 @@ static NSStatusItem *nightforgeStatusItem(id self, SEL _cmd, CGFloat length) {
     return item;
 }
 
+// Seconds without a window before the icon goes: GameStage.endingPatience, longer than a game takes to build its window
+// anew (full screen on and off, a launcher handing over).
+static const int64_t noWindowPatience = 10;
+static unsigned long windowLook = 0;
+
+// A window the player sees or gets back from the Dock. Not menus or menu bar items: those aren't the game's picture.
+static BOOL showsAWindow(void) {
+    for (NSWindow *window in [NSApp windows]) {
+        NSString *kind = NSStringFromClass([window class]);
+        if ([kind containsString:@"StatusBar"] || [kind containsString:@"Menu"]) continue;
+        if ([window isVisible] || [window isMiniaturized]) return YES;
+    }
+    return NO;
+}
+
+// A window went: looked at again after the patience, only the last of several goings counts.
+static void windowWent(void) {
+    if (!wantsDock || isSteamProcess()) return;
+    unsigned long look = ++windowLook;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, noWindowPatience * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+        if (look != windowLook || [NSApp isHidden] || showsAWindow()) return;
+        if ([NSApp activationPolicy] != NSApplicationActivationPolicyRegular) return;
+        originalSetActivationPolicy(NSApp, @selector(setActivationPolicy:), NSApplicationActivationPolicyAccessory);
+        fprintf(stderr, "info:  [nightforge] no window left for %lld s: the game's Dock icon goes while its process ends\n",
+                (long long)noWindowPatience);
+    });
+}
+
+static void (*originalOrderOut)(id, SEL, id);
+
+static void nightforgeOrderOut(id self, SEL _cmd, id sender) {
+    originalOrderOut(self, _cmd, sender);
+    windowWent();
+}
+
 __attribute__((constructor)) static void install(void) {
     Method statusItem = class_getInstanceMethod([NSStatusBar class], @selector(statusItemWithLength:));
     if (statusItem) originalStatusItem = (void *)method_setImplementation(statusItem, (IMP)nightforgeStatusItem);
@@ -63,6 +104,12 @@ __attribute__((constructor)) static void install(void) {
     Method method = class_getInstanceMethod([NSApplication class], @selector(setActivationPolicy:));
     if (!method) return;
     originalSetActivationPolicy = (void *)method_setImplementation(method, (IMP)nightforgeSetActivationPolicy);
+
+    // winemac hides a window with orderOut: and destroys it with close, which needn't pass orderOut:.
+    Method orderOut = class_getInstanceMethod([NSWindow class], @selector(orderOut:));
+    if (orderOut) originalOrderOut = (void *)method_setImplementation(orderOut, (IMP)nightforgeOrderOut);
+    [[NSNotificationCenter defaultCenter] addObserverForName:NSWindowWillCloseNotification object:nil queue:nil
+                                                  usingBlock:^(NSNotification *note) { windowWent(); }];
 
     // Started from the bundle, every Wine process – Steam, explorer.exe, services – would be a Dock
     // app from the start. Make them accessory apps until Wine itself asks for a Dock icon, which it

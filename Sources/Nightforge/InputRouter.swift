@@ -854,9 +854,13 @@ final class InputRouter {
     /// without waiting for the next press.
     func parkPointerForGame() { parkPointerIfDue(padInUse: Self.padUsedLast, curtainGoing: true) }
 
+    /// The curtain still up, the game in front with its picture and nobody asking (LibraryModel.pointerUnderCurtain):
+    /// the pointer out of the picture as well, not left on the curtain until it sinks (23.11.2026).
+    func parkPointerUnderCurtain() { parkPointerIfDue(padInUse: Self.padUsedLast, curtainGoing: true) }
+
     /// The pad in use with a game in front: the pointer out of the picture (PointerParking). At most
     /// twice a second, as this runs beside a game: a stick reports hundreds of times. `curtainGoing`: the
-    /// curtain was just lowered and still fades (PointerParking.overGame).
+    /// curtain was just lowered and still fades, or stands over a game in front with its picture (PointerParking.overGame).
     private func parkPointerIfDue(padInUse: Bool, curtainGoing: Bool = false) {
         guard padInUse, let model else { return }
         let now = ProcessInfo.processInfo.systemUptime

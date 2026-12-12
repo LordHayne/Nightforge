@@ -154,9 +154,16 @@ Gebaut ist nur der Messlauf (`claude/messlauf-04`); die Hebel selbst nicht.
 - [ ] macOS' Frage „Lokales Netzwerk“ (Valheim, 23.11. 19:47) gehört der App: Nightforge kann sie nur auf dem Vorhang vorher
   ansagen, antworten geht nur mit Zeiger/Maus. Ziel 0.4 („der Mac als Konsole“).
 - [ ] Mauszeiger auf stehendem Vorhang (Abnahme 23.11.): Seit `zeiger-park-035` (3573765f) verschwindet er, sobald der
-  Vorhang fällt. Offen bleibt der Zeiger, solange der Vorhang steht und das Spiel schon vorne ist.
-- [ ] Dock-Symbol eines Spiels im Nachlauf (Wukong, 23.11. 19:08; Beenden dauerte 48 s): nur im Spielprozess lösbar, 0.4 mit
-  Probe vorweg (sample, nur lesend).
+  Vorhang fällt. Offen bleibt der Zeiger, solange der Vorhang steht und das Spiel schon vorne ist. **Gebaut auf
+  `claude/blitzer-04`:** Steht der Vorhang, hat das Spiel die Front und sein Bild ist da, parkt Nightforge den Zeiger am
+  unteren Rand (`pointerUnderCurtain` → `.park`). Das gilt nur für Pad-Spieler mit ruhender Maus. Fragt das Spiel, Steam
+  oder macOS etwas, bleibt er. Live mit Thomas prüfen: Steam-Spiel mit Pad starten, Zeiger auf dem Vorhang?
+- [ ] Dock-Symbol eines Spiels im Nachlauf (Wukong, 23.11. 19:08; Beenden dauerte 48 s). **Gebaut auf `claude/blitzer-04`:**
+  `hide-steam-dock.dylib` macht den Spielprozess 10 s nach seinem letzten Fenster zur Accessory-App (wie
+  `GameStage.endingPatience`), damit geht das Symbol. Ein neues Fenster holt es zurück (winemac). Ein minimiertes oder
+  versteckt geschaltetes Spiel behält es. Probe für die 48 s selbst: `docs/probes/nachlauf-sample` (sample, nur lesend),
+  Live-Lauf über den Koordinator. Live mit Thomas: Wukong beenden, Symbol nach etwa 10 s weg, wine.log „no window left
+  for 10 s“.
 - [ ] Steam-QoS messen: Steam 15–25 s bei 5 von 7 Starts am 23.11.; Testschalter `SteamQoS` auf `claude/start-schneller-04`
   (`docs/ENTWURF-SPIELWECHSEL.md`, Abschnitt „Steam mit eigener QoS“), Messung A/B steht aus.
 - [ ] Entscheidungen von Thomas, offen: D7VK ausliefern (`claude/klassiker-bau-04`, manifest), KosmicKrisp-Mesa-Patch nach außen

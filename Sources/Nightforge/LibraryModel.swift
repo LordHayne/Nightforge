@@ -1922,6 +1922,8 @@ final class LibraryModel: ObservableObject {
                     InputRouter.hidePointerOverGame()
                 case .fromNightforge:
                     InputRouter.hidePointerForGame()
+                case .park:
+                    input.parkPointerUnderCurtain()
                 case .leave:
                     break
                 }
@@ -2471,16 +2473,18 @@ final class LibraryModel: ObservableObject {
         return size.width < thinRatio * size.height || standing >= thinPatience
     }
 
-    enum PointerStep: Equatable { case leave, overGame, fromNightforge }
+    enum PointerStep: Equatable { case leave, overGame, fromNightforge, park }
 
     /// How the pointer is hidden under the curtain, when at all. Over a game without a picture yet the
     /// sheer panel may take its keys for 50 ms; Nightforge in front needs no panel. Any other app is
     /// left alone: the panel took the keys from Steam Helper – as its question came up (Drawful 2,
     /// 8.11.), five times on the way back – and from Claude, Chrome and Finder.
     /// The price: while such an app has the front, the pointer can show on the curtain.
+    /// The game in front with its picture: never its keys, but the pointer is moved out of the picture (`park`,
+    /// PointerParking: no event, no keys), as when the curtain sinks. It stood on the curtain until then (23.11.2026).
     nonisolated static func pointerUnderCurtain(gameFront: Bool, picture: Bool, frontForSecond: Bool, newFront: Bool,
                                                 nightforgeFront: Bool) -> PointerStep {
-        if gameFront { return !picture && frontForSecond ? .overGame : .leave }
+        if gameFront { return picture ? .park : frontForSecond ? .overGame : .leave }
         return newFront && nightforgeFront ? .fromNightforge : .leave
     }
 
