@@ -883,6 +883,15 @@ struct EngineLayoutTest {
         Engine.writeGameConfigs(installDir: overwatch, frameLimit: 60, upscaling: false, antiCheat: false)
         check(!dxmtConfig(overwatch).contains("prepareShaders"), "Overwatch doesn't get early translation")
         check(!dxmtConfig(overwatch.appendingPathComponent("_retail_")).contains("prepareShaders"), "nor next to its program")
+        check(dxmtConfig(overwatch).contains("d3d11.releaseShaderIR = True")
+              && dxmtConfig(overwatch.appendingPathComponent("_retail_")).contains("d3d11.releaseShaderIR = True"),
+              "Overwatch's DXMT drops its parsed shaders, also next to its program")
+        check(!dxmtConfig(configs).contains("releaseShaderIR"), "other games keep them")
+        let irOn = TestDefaults.suite("release-ir-on")
+        irOn.set(true, forKey: ShaderCaches.releaseIRKey)
+        Engine.writeGameConfigs(installDir: configs, frameLimit: 60, upscaling: false, antiCheat: false, defaults: irOn)
+        check(dxmtConfig(configs).contains("d3d11.releaseShaderIR = True") && dxmtConfig(configs).contains("d3d11.prepareShaders = 1"),
+              "the test switch gives any game the line, beside early translation")
 
         Engine.writeGameConfigs(installDir: configs, frameLimit: 60, upscaling: false, antiCheat: true)
         check(!dxmtConfig(configs).contains("prepareShaders") && dxmtConfig(configs).contains("preferredMaxFrameRate = 60"),

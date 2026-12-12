@@ -3222,6 +3222,7 @@ enum Engine {
         }
         let programs = executableFiles(in: installDir)
         if ShaderCaches.translatesEarly(programs: programs, antiCheat: antiCheat, defaults: defaults) { dxmt.append("d3d11.prepareShaders = 1") }
+        if ShaderCaches.releasesShaderIR(programs: programs, defaults: defaults) { dxmt.append("d3d11.releaseShaderIR = True") }
         // Read by Nightforge's Vulkan layer (wrapper/nightforge-vulkan-layer.c), for games that draw
         // through Vulkan themselves or via DXVK.
         var vulkan = vulkanSamplers.map { ["maxPerStageDescriptorSamplers = \($0)"] } ?? []

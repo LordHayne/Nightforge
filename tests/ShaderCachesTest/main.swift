@@ -76,6 +76,19 @@ struct ShaderCachesTest {
         early.set(true, forKey: ShaderCaches.earlyTranslationKey)
         check(ShaderCaches.translatesEarly(programs: programs(["Game.exe"]), antiCheat: false, defaults: early), "and on again")
 
+        // MARK: Releasing the shader IR
+        let ir = TestDefaults.suite("release-ir")
+        for name in ["Overwatch.exe", "OVERWATCH.EXE"] {
+            check(ShaderCaches.releasesShaderIR(programs: programs(["Launcher.exe", name]), defaults: ir), "on for \(name)")
+        }
+        check(!ShaderCaches.releasesShaderIR(programs: programs(["Game.exe"]), defaults: ir), "off for other games")
+        check(!ShaderCaches.releasesShaderIR(programs: [], defaults: ir), "and when no program was found")
+        check(!ShaderCaches.releasesShaderIR(programs: programs(["NotOverwatch.exe"]), defaults: ir), "only the program of that name")
+        ir.set(true, forKey: ShaderCaches.releaseIRKey)
+        check(ShaderCaches.releasesShaderIR(programs: programs(["OxyRail.exe"]), defaults: ir), "the test switch turns it on for any game")
+        ir.set(false, forKey: ShaderCaches.releaseIRKey)
+        check(!ShaderCaches.releasesShaderIR(programs: programs(["Overwatch.exe"]), defaults: ir), "and off even for Overwatch")
+
         // MARK: Anti-cheat
         early.removeObject(forKey: ShaderCaches.earlyTranslationKey)
         check(!ShaderCaches.translatesEarly(programs: programs(["Game.exe"]), antiCheat: true, defaults: early), "off with anti-cheat, even without a setting")

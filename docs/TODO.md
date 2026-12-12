@@ -380,6 +380,16 @@ Testreihen, 281 pytest. Nicht eingespielt, live nichts gesehen; Anleitung `close
   auf einen Namen über 15 Byte umstellen. (Erledigt 15.11. auf `claude/diagnose-start-033-92f729`: der Schalter heißt
   `gameTest.testFinding`, der Schritt „No test switches in a release“ prüft alle drei Schlüssel.)
 
+- [ ] **Overwatch: DXMT gibt geparste Shader frei (`d3d11.releaseShaderIR`, 28.11., Zweig `claude/overwatch-dxmt-04`).**
+  Patch `engine/patches/dxmt-0.80-release-shader-ir.patch` nach NerRobDogs Fork (dort 13 GB → 3,9 GB, Killcam 22–28 →
+  59,9 fps), auf v0.80 + `prepare-shaders` portiert. Er ist aus, solange `dxmt.conf` ihn nicht anfordert, Nightforge setzt ihn nur für
+  `overwatch.exe`, und `defaults write … dxmtReleaseShaderIR -bool true` setzt ihn für jedes Spiel. **Offen:** (a) lokaler
+  DXMT-Bau (die Metal Toolchain fehlt auf dem M5 Pro, `xcodebuild -runFirstLaunch` braucht sudo), (b) zuerst OxyRail
+  mit dem Schalter, gemessen nur über das Protokoll (`release-ir:`-Zeilen) und measurePlay, (c) erst dann Overwatch, von außen
+  gemessen, (d) Ausliefern nur mit Thomas' Ja (Merge löst das Graphics-Release aus).
+  Geprüft 28.11. abends: alle sieben `dxmt-*.patch` gehen der Reihe nach auf den Pin v0.80 (589adb7), die zwei geänderten
+  Dateien kompilieren mit mingw-g++ (`-fsyntax-only`), `handle()` wird nur in den Übersetzungsaufgaben gelesen. Ein
+  Graphics-Lauf auf dem Zweig braucht einen Push (nur mit OK), lokal fehlen Metal Toolchain und meson 1.10.0.
 - [ ] **Overwatch mit „Randloses Fenster“ im Spiel (vom Nutzer eingestellt, 15.11., 15:36–15:45, Testbuild `306c29f`,
   `overwatch-5/`): 3 von 3 mit Bild** (68, 82, 98 s), kein „Setting display mode“, keine Abschirmung („Displays at
   the start of Overwatch®: no shield, display 1 1512×982 at 120 Hz“), Limit 40 gehalten (40 / 39). Vorher mit
