@@ -128,12 +128,12 @@ wenn sie einer Version zugeordnet sind.
   - Grundlage ist auch die Big-Picture-Recherche vom 1.11. (Tastaturen von Steam, Xbox, PlayStation).
 - [ ] Speicherverwaltung unter Einstellungen › Speicher: neue Laufwerke erkennen und vorbereiten, angesteckte
       Laufwerke oben.
-      **Stand 8.12.: teilweise.** Gebaut: Laufwerke unter der Mac-Platte mit Balken, Platz und Format, auch leere
+      **Stand 8.12.:** Schon länger gebaut: Laufwerke unter der Mac-Platte mit Balken, Platz und Format, auch leere
       (`ExternalDrive`, `DriveCheck`, `ExternalDrive.withGames` in `ExternalDrives.swift`; `SettingsView.swift` › Speicher),
       Spiele je Laufwerk, Vergessen (`ForgetDrive.swift`, seit 0.3.0), Übernehmen (`DriveTakeover.swift`, seit 0.3.3).
-      Fehlt: der Hinweis beim Einstecken („… eingesteckt · Für Spiele vorbereiten“; `DriveMoves.watchDrives` ruft nur
-      `DriveTakeover.ask()`), die Aktion „Vorbereiten“ (Ordner `Nightforge Games` anlegen, APFS anbieten) und der Hinweis
-      auf langsame Laufwerke.
+      Gebaut am 8.12. auf `claude/speicher-vorbereiten-04`: Toast beim Einstecken, „Für Spiele vorbereiten“ legt nur den
+      Ordner an, Hinweis bei USB 2 (`tests/DrivePrepareTest/`); wartet auf die Live-Runde. Bewusst nicht gebaut: die
+      Umwandlung nach APFS.
 - [ ] Wine 7.7 abschalten, wenn alles auf winecx läuft (`docs/recherche/engines.md`).
 - [ ] **Konsolenmodus** (Idee des Nutzers, 1.11.): ein Mac mini am Schreibtisch-Monitor oder am TV als Konsole, wie Steams
       Big Picture. Ein Schalter in den Einstellungen:
