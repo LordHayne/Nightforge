@@ -64,7 +64,8 @@ wenn sie einer Version zugeordnet sind.
       Messwerkzeug `tests/StartGuessTest`: heute 14 von 22 belegten Spielen beim ersten Weg richtig, „immer WineD3D“ 5 von 22,
       mit den Regeln R1–R3 19, mit der DirectX-Angabe von PCGamingWiki 20. Sieben Worker-Pakete der Reihe nach (Erfolg richtig
       zählen, Diagnose → Leiter, Regeln als Daten, Erkennung, Vorhang, Migration, Starter), Live-Block H. Hat Vorrang vor neuen
-      Funktionen.
+      Funktionen. Paket 1 (Erfolg richtig zählen) fertig 13.12. auf `claude/smarter-start-p1-04`: ein Absturzbericht seit dem Start
+      verhindert das Bestätigen, die Erststart-Statistik zählt nur `worked`.
 - [ ] **Zuerst die Engine, mit voller Kraft** (Nutzer, 1.11.: „sobald das 0.3 draußen ist, geben wir richtig Gas mit
       Engine-Arbeit“). Anlass: Overwatch hängt beim Start (0 % CPU, kein Fenster). Die Ursache ist Blizzards Anti-Cheat
       unter Rosetta. Das läuft erst mit den Wine-Änderungen aus CrossOver 26.1 und macOS 26.5, unsere Engine winecx

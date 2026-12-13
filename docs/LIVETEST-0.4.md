@@ -572,7 +572,11 @@ Erst Spiele, die schon belegt sind, dann ein neues.
 ### H1. Dead Island 2: Absturz nach dem Bild (Paket 1, 10 min)
 
 - [ ] Dead Island 2 einmal von Hand auf D3DMetal starten und den Absturz abwarten (rund 21 s nach dem Bild), dann beenden.
-  **Sehen:** Im Protokoll „crash report since the start“, der Weg ist nicht bestätigt. Der nächste Play startet `dxmt -dx11`.
+  **Sehen:** Im Protokoll „Dead Island 2 ended with a crash report after its picture, not counted as working – its next start takes
+  dxmt -dx11“ (auch wenn das schwarze Fenster stand und du selbst beendet hast), in `start-evidence.jsonl` ein `ended` mit „crash report
+  after its first picture“ und kein `worked`. Der nächste Play startet `dxmt -dx11`.
+- [ ] Danach ein Spiel, das sauber läuft, nach Bild und ein paar Minuten selbst beenden. **Sehen:** wie bisher bestätigt, kein
+  Absturzbericht-Eintrag. (Prüft, dass die Regel nicht zu viel sperrt: ein alter Bericht von früher zählt nicht.)
 
 ### H2. REANIMAL auf D3DMetal (R1, 10 min)
 

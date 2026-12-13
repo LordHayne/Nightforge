@@ -13,9 +13,10 @@ Jeder Punkt nennt, wo man anfängt.
   ersten Weg nur aus den Dateien voraus, mit dem echten `LaunchHealth.attempts`. Heute 14 von 22, „immer WineD3D“ 5, mit R1–R3
   19, mit R2b 20. Der Test hält 14 und 19/20 fest. Jedes neu belegte Spiel zuerst in die Fixture, dann messen.
 - **Offen, der Reihe nach (je ein Worker, Plan § 8):**
-  1. Erfolg richtig zählen: Absturzberichte vor jedem Bestätigen, auch nach „quit by the player“ (`LibraryModel.playerQuitConfirms`,
-     `LaunchHealth.earlyEnd` Zeile 94). Schwarzbild nur mit zweitem Zeichen, `StartEvidence.summary` ohne `known`. Anlass: Dead
-     Island 2, D3DMetal stürzte 21 s nach dem Bild ab und galt als bestätigt.
+  1. ~~Erfolg richtig zählen~~ **erledigt 13.12., `claude/smarter-start-p1-04` (dcad1c1a):** Absturzbericht seit dem Start verhindert
+     jedes Bestätigen (`LaunchHealth.earlyEnd(crashReport:)`, `playerQuitConfirms`, `confirmOnceDrawing`, `review`), Schwarzbild nur mit
+     zweitem Zeichen (`StartConfirm.swift`), `StartEvidence.summary` ohne `known`, dazu `summary(_:since: sinceStrict)`. Live: H1.
+     Noch ohne Erkennung eines schwarzen Fensters selbst (nur die Regel); kommt, wenn ein Paket sie braucht.
   2. Diagnose → Leiter: eine genannte Ebene, die fehlt, kommt dazu (`NextStart.way(answering:)`, Zeile 140 springt heute still
      weiter). `GameLog.direct3D9Failed` nur für die Programme des Spiels. R3: WineD3D bei 32 Bit mit D3D9 neben 10/11.
      Anlass: Far Cry 3, Befund im Plan § 4 (ein Fehler in Nightforge, nicht die Handumstellung).

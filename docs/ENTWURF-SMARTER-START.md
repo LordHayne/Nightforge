@@ -365,7 +365,7 @@ Kette läuft am Ende jedes Pakets einmal.
 
 | # | Paket | Modell | Inhalt | Tests |
 |---|---|---|---|---|
-| 1 | **Erfolg richtig zählen** (3.3) | Sonnet | Absturzberichte vor jedem Bestätigen, auch nach Ende durch den Spieler. Schwarzbild nur mit zweitem Zeichen. `summary` ohne `known` | StartRulesTest: Dead Island 2 (Bild, Absturzbericht nach 21 s, Ende durch den Spieler nach 172 s → nicht bestätigt) |
+| 1 | **Erfolg richtig zählen** (3.3), **erledigt 13.12. (dcad1c1a)** | Sonnet | Absturzberichte vor jedem Bestätigen, auch nach Ende durch den Spieler. Schwarzbild nur mit zweitem Zeichen. `summary` ohne `known` | StartRulesTest: Dead Island 2 (Bild, Absturzbericht nach 21 s, Ende durch den Spieler nach 172 s → nicht bestätigt) |
 | 2 | **Diagnose → Leiter** (3.4, R3) | Sonnet | Leiter wächst um die genannte Ebene. `direct3D9Failed` nur für Spielprozesse. R3. Log-Zeile beim Hinzufügen | StartRulesTest/NextStart: Far Cry 3 (UplayWebCore-Zeilen zählen nicht, `farcry3.exe`-Fehler schon, WineD3D kommt dazu) |
 | 3 | **Regeln als Daten** (7, R1, R2b, R5, R6) | Opus | `way-rules.json`, Auswertung in `fromFiles`, Berichte unter die Regeln, Sortenlernen ab gleicher Version, `build-profiles.py`, StartGuessTest liest die Datei | StartGuessTest-Pin 20 von 22. Kein Spiel mit getestetem Profil ändert seinen Weg |
 | 4 | **Erkennung ausbauen** (3.1) | Sonnet | Ubisoft-32-Bit und Installer, `d3d12From` in `GameKind`, Probe `tests/StartGuessProbe` (keine Testreihe, nur lesen) zum Nachmessen auf dem Laufwerk | GameAnalysisTest mit Dateibäumen von Far Cry 3 und Guardians (nur Namen) |
