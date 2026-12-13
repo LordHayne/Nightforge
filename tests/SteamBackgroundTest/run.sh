@@ -35,6 +35,7 @@ dock_probe() { (DYLD_INSERT_LIBRARIES="$WORK/hide-steam-dock.dylib" exec -a 'C:\
 dock_probe ends & dock_probe again & dock_probe closes &
 steam="$(as_program 'C:\Program Files (x86)\Steam\steam.exe')"
 game="$(as_program 'C:\Games\Hades\Hades.exe')"
+explorer="$(as_program 'C:\windows\system32\explorer.exe')"
 if [ "$steam" = "no item" ] || [ "$game" = "no item" ]; then
   echo "– Steam's tray icon and a game's Dock icon: skipped, no menu bar here"
   wait
@@ -43,7 +44,8 @@ fi
 failed=0
 [ "$steam" = "hidden nightforge.steam-tray.0" ] || { echo "✗ Steam's tray icon should be hidden, under its own name: $steam"; failed=1; }
 [ "$game" = "shown Item-0" ] || { echo "✗ a game's tray icon should stay as it is: $game"; failed=1; }
-[ $failed = 0 ] && echo "✓ Steam's tray icon stays out of the menu bar, a game's stays"
+[ "$explorer" = "hidden nightforge.steam-tray.0" ] || { echo "✗ explorer.exe makes the item of a tray icon: it should be hidden: $explorer"; failed=1; }
+[ $failed = 0 ] && echo "✓ Steam's tray icon (made in explorer.exe) stays out of the menu bar, a game's own process keeps its"
 wait
 for want in "ends accessory" "again regular" "closes accessory"; do
   mode="${want% *}"; got="$(cat "$WORK/dock-$mode" 2>/dev/null || true)"

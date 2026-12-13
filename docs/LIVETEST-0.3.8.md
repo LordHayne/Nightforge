@@ -106,3 +106,43 @@ Danach zurücksetzen:
 
 - Tun: Skull and Bones in der Epic-Bibliothek; Karte, Schnellmenü, Pad-Taste für das Spiel.
 - Sehen: Neben „Läuft über Ubisoft Connect“ der Knopf „Play on GeForce Now“ (Seite `play.geforcenow.com`); er fehlt bei einem Epic-Spiel eines anderen Launchers, dessen Titel kein Profil mit `geforceNow` trifft.
+
+## Ergebnisse der Runde vom 12.12. (Nutzer am Mac)
+
+- **Epic-Suche (Abschnitt 11):** geht, Treffer von Epic erscheinen.
+- **GeForce-NOW-Knopf (Abschnitt 12):** „Über GeForce Now spielen“ ist bei Skull and Bones da.
+- **Cover für Battle.net (Abschnitt 1):** gehen.
+- **Fensterlage beim Anmelden (Abschnitt 6, 7):** Blizzards Fenster liegt von macOS mittig über der Bühne, deckt die linke Textspalte, der gestrichelte Platz rechts blieb leer.
+  Folge: Abschnitt 13.
+- **Befund 3:** StarCraft II lud in Battle.net (69 %); „Spielen“ in Nightforge fand „has an update waiting“ (Phase Update im Battle.net-Fenster), später startete das Spiel
+  mitten im Download und holte 605 MB selbst mit 5 KB/s („Preparing game data“). Das Fortschrittsfenster des Spiels (444×165) hieß auf dem Vorhang „Das Spiel fragt etwas“.
+  Folge: Abschnitt 14 und 15.
+- **Befund 4:** Ein Klick auf ein Steam-Symbol in der Menüleiste öffnete ein schwarzes, rahmenloses Fenster (~400×600 pt) oben links; Steam für Mac lief nicht. Folge: Abschnitt 16.
+
+## Nacharbeit (13.12., `claude/battlenet-nacharbeit-038`)
+
+### 13. Die Bühne folgt Blizzards Fenster
+
+- Tun: Schalter `battleNetSetup` an. Abmelden in Battle.net (oder Karte Battle.net › Verbinden), dann Nightforge › Launcher › Battle.net. Dasselbe bei „Battle.net holen“ (Installer) und bei „In Battle.net installieren“ (Spielseite offen). Fenster danach in Battle.net oder mit dem Mac verschieben (Nightforge verschiebt nichts).
+- Sehen: Goldener Rahmen genau um Blizzards Fenster, auch wenn es woanders liegt. Titel („Einmal anmelden“, „Folge Blizzards Installer“, „Drücke im Battle.net-Fenster auf Installieren“) und eine Zeile im freien Platz daneben (links oder rechts, bei sehr breitem Fenster darüber oder darunter), kein leerer Platzhalter, nichts unter der Fußzeile. Ohne Fenster (verborgen, Download läuft): die Bühne wie vorher.
+- Klären: Folgt der Rahmen dem Fenster, wenn es verschoben wird (alle 2 s bei der Anmeldung, jede Sekunde bei Installer und Seite)? Stimmt der Rahmen auf einem zweiten Bildschirm und bei Retina? Reicht der Platz auf einem kleinen Nightforge-Fenster?
+
+### 14. Kostenlose Blizzard-Spiele als Karten (`battleNetSetup`)
+
+- Tun: Battle.net verbunden, Hearthstone, StarCraft II und Heroes of the Storm nicht installiert (oder eines davon). Bibliothek öffnen.
+- Sehen: Drei Karten mit Cover (GamesDB), Knopf „In Battle.net installieren“ (auch im Schnellmenü). Drücken: Bühne mit der Spielseite, nach „Installieren“ Fortschritt, am Ende die normale Spielkarte statt der Platzhalterkarte. Filter „Battle.net“ zeigt sie, „Nur auf diesem Mac“ nicht. WoW, Diablo III, StarCraft Remastered und Warcraft III stehen nicht als Karten da. Schalter aus: keine Karten.
+- Klären: Zeigt das Cover aller drei? Bleibt eine Karte stehen, wenn das Spiel schon im Client geladen wird (dann sollte es die Karte „Lädt in Battle.net“ sein)?
+
+### 15. Erster Download ist kein Update
+
+- Tun: Ein Spiel in Battle.net zum ersten Mal installieren (nicht über Nightforge), Nightforge offen lassen.
+- Sehen: Die Karte steht auf „Lädt in Battle.net · NN %“ und lässt sich nicht drücken, das Spiel startet nicht von selbst; nach dem Ende ist es die normale Karte mit „Spielen“ (ohne „Update“-Zusatz).
+- Protokoll: keine Zeile „has an update waiting“ während des Downloads. Datei `~/Library/Application Support/Nightforge/BattleNet/seen-complete.json` führt die Codes fertiger Spiele.
+- Klären: Zeigt `product.db` den ersten Download als `operation` update bei `installed`/`playable` an und `updateComplete` aus? (So liest es die Karte seit dem 12.12.) Ein echtes Update eines bekannten Spiels bleibt „In Battle.net aktualisieren“. Der Vorhang schreibt zum Fortschrittsfenster des Spiels weiter „Das Spiel fragt etwas“ (nicht geändert, siehe TODO).
+
+### 16. Steam-Symbol in der Menüleiste
+
+- Tun: Steam für Mac nicht starten. Nightforge neu starten, ein Windows-Steam-Spiel oder Steam im Hintergrund laufen lassen (Wine-Sitzung beginnt neu, Zeile `hide-steam-dock.dylib … from this Wine session on`). Menüleiste ansehen.
+- Sehen: Kein Steam-Symbol des Windows-Steam in der Menüleiste; auch nach einem Steam-Neustart über Nightforge nicht. Steam für Mac behält, wenn es läuft, sein eigenes.
+- Klären: Bleibt doch eins stehen, dann den besitzenden Prozess lesen (`lsappinfo` oder `sample`), um zu sehen, ob es explorer.exe oder ein anderer Prozess ist.
+

@@ -20,15 +20,19 @@ struct SignInStage: View {
             let room = geo.size.width - 2 * Theme.gutter - Self.slotWidth
             let gap = min(96, max(32, room - 340))
             VStack(spacing: 0) {
-                HStack(spacing: gap) {
-                    SignInStageWords(provider: provider, controller: model.controllerConnected, onPhone: model.phoneSignInShown,
-                                     confirm: model.padSymbols.confirm,
-                                     words: provider == .battlenet ? BattleNetStage.words(kind: battleNet.kind, phase: battleNet.phase) : nil) { model.cancelSignIn() }
-                        .frame(width: min(500, room - gap))
-                    slot
-                        .frame(width: Self.slotWidth, height: min(Self.slotHeight, geo.size.height - 120))
+                if following {
+                    Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)  // the words stand beside Blizzard's window (BattleNetFollowWords)
+                } else {
+                    HStack(spacing: gap) {
+                        SignInStageWords(provider: provider, controller: model.controllerConnected, onPhone: model.phoneSignInShown,
+                                         confirm: model.padSymbols.confirm,
+                                         words: provider == .battlenet ? BattleNetStage.words(kind: battleNet.kind, phase: battleNet.phase) : nil) { model.cancelSignIn() }
+                            .frame(width: min(500, room - gap))
+                        slot
+                            .frame(width: Self.slotWidth, height: min(Self.slotHeight, geo.size.height - 120))
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 footer
             }
             .padding(.top, Theme.margins.top)
@@ -38,8 +42,19 @@ struct SignInStage: View {
             .background(background(geo.size))
         }
         .ignoresSafeArea()
-        .overlay { BattleNetWindowFrame(stage: battleNet).ignoresSafeArea() }
+        .overlay {
+            if provider == .battlenet {
+                ZStack {
+                    BattleNetWindowFrame(stage: battleNet)
+                    BattleNetFollowWords(stage: battleNet)
+                }
+                .ignoresSafeArea()
+            }
+        }
     }
+
+    /// Blizzard's window is up on the stage: the words go beside it, and no slot waits for it.
+    private var following: Bool { provider == .battlenet && battleNet.windowFrame != nil }
 
     /// The canvas's `radial-gradient(circle at 34% 48%, slate, night 62%)`, to the farthest corner.
     private func background(_ size: CGSize) -> some View {

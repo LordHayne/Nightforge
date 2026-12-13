@@ -7,6 +7,35 @@ Umstieg auf winecx 4.7.3 mit D3DMetal (PR #7), dem Controller-Paket (PR #8) und 
 Neue Punkte unten in den passenden Abschnitt, Erledigtes löschen (die Geschichte steht im Git-Log).
 Jeder Punkt nennt, wo man anfängt.
 
+## Battle.net Nacharbeit nach der Live-Runde (13.12., `claude/battlenet-nacharbeit-038`, auf `claude/epic-suche-038`)
+
+- **Gesehen am 12.12.:** Epic-Suche geht, „Über GeForce Now spielen“ bei Skull and Bones ist da, Cover für Battle.net gehen. Befunde und was daraus gebaut ist:
+  1. **Anmeldefenster liegt über der Bühne.** macOS zentriert Blizzards Fenster, es deckte die Textspalte ab, der Platzhalter rechts blieb leer. Jetzt folgt die
+     Bühne dem Fenster (`BattleNetStageFollow.swift`: `BattleNetStageLayout.placement`, `BattleNetFollowWords`): Rahmen um das echte Fenster, Titel und eine Zeile im
+     freien Platz (links, rechts, darüber oder darunter, je nach Lage), kein Platzhalter. Gilt für Anmelden (`watchClientSignIn` sieht jetzt auch nach dem Fenster),
+     Einrichten und Installieren (Seite offen); ohne Fenster wie vorher. Der Vorhang beim Start (Update, Anmeldung am Spiel) hat seinen Rahmen weiter hinter `battleNetFrame`.
+  2. **Kostenlose Blizzard-Spiele als Karten** (`BattleNetFree.swift`): Hearthstone, StarCraft II, Heroes of the Storm stehen bei verbundenem Battle.net und hinter
+     `battleNetSetup` auch nicht installiert in der Bibliothek, Knopf „In Battle.net installieren“ (Weg der Liste: Seite, Bühne, Fortschritt). Sobald `product.db` das
+     Spiel führt, ist es die echte Karte. Bezahltes nicht. Store-Filter „Battle.net“ zählt sie, „Nur auf diesem Mac“ nicht; die Liste „Spiele installieren“ bietet sie weiter an.
+  3. **Erstinstallation ist kein Update.** Ursache, wie der Code sie liest: Während des ersten Downloads führt der Agent das Produkt schon mit Ordner und Endgröße
+     (`totalBytes`, die Karte sagte 26,96 GB; deshalb kannte die Bibliothek s2 vor „installiert“), `installed`/`playable` an, `updateComplete` aus: dasselbe Bild wie
+     ein installiertes Spiel mit wartendem Update. Die Karte hatte Spielen, der Druck fand „Update wartet“ und das Spiel startete mitten im Download. Jetzt unterscheidet
+     `BattleNetFree.firstLoads`: nie vollständig gesehen (Datei `BattleNet/seen-complete.json`) und der Agent arbeitet daran (`operation` update/repair) = erster Download, die
+     Karte zeigt „Lädt in Battle.net · 69 %“ und lässt sich nicht drücken. Danach ist sie die normale Karte. **Nicht gebaut:** ein Start „von selbst“ nach dem Download
+     (ohne Druck gibt es nichts zu starten). Annahme, nur live zu klären: ein erster Download zeigt `operation` update; ein Spiel, das schon vor Nightforges erstem
+     Blick mitten im Update stand, gilt bis zu seinem ersten fertigen Stand als erster Download (harmlos: es wartet nur).
+  4. **Steam-Symbol in der Menüleiste** (schwarzes, rahmenloses Fenster ~400×600 pt beim Klick, Steam für Mac lief nicht): Das Symbol gehört dem Windows-Steam unter Wine.
+     `Shell_NotifyIcon` geht an explorer.exe, das jeden Eintrag an den Mac-Treiber gibt; das `NSStatusItem` entsteht also im Prozess von **explorer.exe**, nicht in steam.exe
+     (so schon im Eintrag „Mehrere Steam-Symbole“ weiter unten gelesen). `wrapper/hide-steam-dock.m` blendete aber nur Items aus, wenn `argv[0]` nach Steam aussah
+     (steam.exe, steamwebhelper, steamservice); die Probe testete nur diesen Fall. Das Menü ist ein CEF-Fenster des steamwebhelper, daher der schwarze Kasten. Jetzt blendet die
+     Bibliothek auch die Items von explorer.exe aus (`isExplorerProcess`, Probe in `SteamBackgroundTest` mit `explorer.exe` grün). Nebenwirkung: Tray-Symbole von Spielen,
+     die im selben Prefix laufen, sind ebenfalls weg. **Live offen:** dass das Item wirklich in explorer.exe entsteht (statisch aus winecx-Quelle gelesen, nicht gesehen):
+     neue Bibliothek gilt ab dem nächsten Wine-Sitzungsstart (Nightforge beendet die Sitzung selbst wegen der anderen Prüfsumme); zeigt die Menüleiste danach noch ein
+     Steam-Symbol, mit `sample`/`lsappinfo` den besitzenden Prozess lesen.
+- **Kleinigkeit, nicht gebaut:** Der Vorhang schreibt „Das Spiel fragt etwas“ zu einem reinen Fortschrittsfenster des Spiels (444×165, SC2 beim Vorbereiten der Daten).
+  `asks` kommt aus der Fenstergröße (`LibraryModel` bei „Curtain under a window of …“); ein Fortschrittsfenster lässt sich ohne Bedienungshilfen nicht sicher von einer Frage
+  trennen. Anfang: `curtainStep` und die Zeile „The game is asking something“; Größe plus „nach dem Download des Spiels“ als Merkmal prüfen.
+
 ## Battle.net Stufe 2 (8.12., `claude/battlenet-stufe2-038`, auf Stufe 1 aufgesetzt)
 
 - **Gebaut, nie live gesehen** (Liste: `docs/LIVETEST-0.3.8.md`, Abschnitte 6 bis 9): 1. „Battle.net holen“ (`BattleNetSetup.swift`): Installer von

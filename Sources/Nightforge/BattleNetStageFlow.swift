@@ -55,9 +55,15 @@ extension LibraryModel {
 
     /// What the list offers now: Mac titles not on this Mac yet, Overwatch when Steam's copy isn't in the library.
     var battleNetOffers: [BattleNetInstall.Offer] {
-        let installed = Set(allGames.filter { $0.provider == .battlenet }.map(\.gameID.id))
+        let installed = Set(allGames.filter { $0.provider == .battlenet && !$0.installsInBattleNet }.map(\.gameID.id))
         let steam = Set(allGames.filter { $0.provider == .steam }.compactMap(\.gameID.steamAppID))
         return BattleNetInstall.offers(installed: installed, steamAppIDs: steam)
+    }
+
+    /// "Install in Battle.net" on a free game's card: the same way as from the list.
+    func installInBattleNet(_ game: Game) {
+        guard let offer = BattleNetInstall.catalog.first(where: { $0.code == game.gameID.id }) else { return }
+        installFromBattleNet(offer)
     }
 
     func installFromBattleNet(_ offer: BattleNetInstall.Offer) {

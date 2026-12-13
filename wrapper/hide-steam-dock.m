@@ -37,6 +37,16 @@ static BOOL isSteamProcess(void) {
         || [program containsString:@"steamservice"];
 }
 
+// The process that makes the menu bar item of a tray icon is explorer.exe, not steam.exe: Shell_NotifyIcon goes
+// to explorer, which hands each icon to the Mac driver (programs/explorer/systray.c), so the item lives in
+// explorer's process. Its argv[0] is the Windows path of explorer, which isSteamProcess() never matches: the
+// item stayed, and its menu (a CEF window of the steamwebhelper) opened as a black window (12.12.2026).
+static BOOL isExplorerProcess(void) {
+    char **argv = *_NSGetArgv();
+    if (!argv || !argv[0]) return NO;
+    return [[@(argv[0]) lowercaseString] hasSuffix:@"\\explorer.exe"];
+}
+
 static BOOL (*originalSetActivationPolicy)(id, SEL, NSApplicationActivationPolicy);
 static BOOL wantsDock = NO;
 
@@ -51,11 +61,13 @@ static BOOL nightforgeSetActivationPolicy(id self, SEL _cmd, NSApplicationActiva
 static NSStatusItem *(*originalStatusItem)(id, SEL, CGFloat);
 static unsigned long steamItems = 0;
 
+// Steam's own or explorer's (which carries every tray icon of the prefix, a game's too: none of them has anything
+// to say in a menu bar, and Steam for Mac and the player's own apps are other processes).
 // Hidden under a name of its own: macOS keeps a hidden item's state by that name, in the defaults of
 // the Wine bundle Steam shares with the games – so it's never the name a game's first item gets.
 static NSStatusItem *nightforgeStatusItem(id self, SEL _cmd, CGFloat length) {
     NSStatusItem *item = originalStatusItem(self, _cmd, length);
-    if (item && isSteamProcess()) {
+    if (item && (isSteamProcess() || isExplorerProcess())) {
         item.autosaveName = [NSString stringWithFormat:@"nightforge.steam-tray.%lu", steamItems++];
         item.visible = NO;
     }
