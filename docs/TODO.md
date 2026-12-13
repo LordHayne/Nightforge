@@ -7,6 +7,21 @@ Umstieg auf winecx 4.7.3 mit D3DMetal (PR #7), dem Controller-Paket (PR #8) und 
 Neue Punkte unten in den passenden Abschnitt, Erledigtes löschen (die Geschichte steht im Git-Log).
 Jeder Punkt nennt, wo man anfängt.
 
+## Konsolenmodus am Fernseher (13.12., `claude/konsole-vollbild-04`, Befund Thomas am Fernseher 12./13.12.)
+
+- [x] **Gebaut, nicht am Fernseher gesehen:** (1) Vollbild nach Spielende: `FullScreen.verify` (aufgerufen von `GameDisplay.backFromGame`
+  nach 0,4/1,5/4 s, beim Nach-vorn-Kommen und nach Schirmänderungen) prüft den echten Zustand (`ConsoleMode.fullScreenIntact`) und setzt
+  Titelbalken, Darstellungsoptionen und Rahmen neu. Vermutete Ursache, nicht belegt: `FullScreen.isOn` hieß nur „Fenster wurde einmal
+  dorthin gesetzt“, und `showMenuBar` setzte die Optionen nicht neu, wenn `NSApp.presentationOptions` schon „verborgen“ las, obwohl
+  macOS sie während des Spiels fallen ließ. (2) „Keine Wirkung“: Die Frage kam nur einmal überhaupt (`console.modeAsked`), nie je
+  Fernseher; jetzt `ConsoleMode.onTVConnected`, `ConsoleTV.swift`, je Fernseher einmal (`TVSettings.consoleAsked`), Schalter
+  `console.startOnTV`. (3) Zeiger: `PointerParking` parkte einmal je Spiel und wusste nicht, wenn das Spiel (Wine) den Zeiger ohne
+  Mausereignis zurück ins Bild setzte; jetzt parkt er neu (`isParked`). Hinter dem Spielprozess ändert sich nichts.
+- [ ] **Offen:** Ob der Zeiger in Dead Island 2 wirklich so zurückkam (Ursache nicht belegt); wenn nicht, im Protokoll die
+  „Pointer: moved out …“-Zeilen zählen. Der Zeiger bleibt ein Parken am unteren Rand, kein Verstecken (macOS kennt keins für fremde Apps).
+- [ ] **Offen:** „Größere Schrift … keine Wirkung“ am Fernseher (eigene, größere TV-Stufe), Ton über HDMI im Konsolenmodus: nicht Teil
+  dieses Zweigs.
+
 ## Leistungsanzeige im laufenden Spiel (13.12., `claude/hud-schalter-04`, Befund Thomas am Fernseher 12./13.12.)
 
 - [x] **Gebaut, in keinem Spiel gesehen:** Karte „Leistungsanzeige“ im Controller-Menü (`OverlayHUDTile` in `HUDSwitch.swift`,

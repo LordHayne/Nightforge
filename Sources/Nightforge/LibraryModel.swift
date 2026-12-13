@@ -193,6 +193,8 @@ final class LibraryModel: ObservableObject {
     @Published var pendingUninstall: Game?
     /// The request "Console mode?" is up (ConsoleMode.offers).
     @Published var offersConsoleMode = false
+    /// The TV the request is about, while it's up for one (ConsoleTV); nil for the controller's request.
+    @Published var consoleOfferTV: String?
     /// Its second sheet, "Also in Steam's windows?", is up (ConsoleMode.asksForAccess).
     @Published var offersPointerAccess = false
     /// "Launch option" on a Steam game's page, its choices open (SteamLaunchChoice, SteamLaunchChoiceFlow).
@@ -490,6 +492,7 @@ final class LibraryModel: ObservableObject {
         }
         GameBackdrop.frontMoved = { [weak self] front in self?.frontMoved(to: front) }
         FullScreen.endConsoleMode = { [weak self] in self?.setConsoleMode(false, by: "the full-screen switch") }
+        watchTVs()
         watchConsoleFocus()  // console mode kept from the last session
         DarkWatch.shared.begin(with: self)
         // A screen plugged in or pulled: whether the lid matters changes with it.
@@ -4566,6 +4569,7 @@ final class LibraryModel: ObservableObject {
     /// full screen: the pad's pointer can't click in Steam's windows without it (ConsoleMode.asksForAccess).
     func acceptConsoleMode() {
         offersConsoleMode = false
+        noteTVAnswered()
         setConsoleMode(true, by: "the request")
         Task {
             try? await Task.sleep(for: .seconds(ConsoleMode.accessSheetAfter))
@@ -4608,6 +4612,7 @@ final class LibraryModel: ObservableObject {
     func declineConsoleMode() {
         offersConsoleMode = false
         UserDefaults.standard.set(true, forKey: ConsoleMode.askedKey)
+        noteTVAnswered()
         GameLog.note("Console mode: not now")
     }
 

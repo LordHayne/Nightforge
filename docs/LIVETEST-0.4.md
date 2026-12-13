@@ -702,3 +702,15 @@ kopieren (die Datei hat einen zweiten Namen in `Nightforge Game.app/Contents/Mac
   beim Start, an beim Start, an beim Start und per Overlay versteckt. **Messen:** Ø FPS, 1-%-Tief und GPU-Zeit. Beim versteckten Lauf
   können die `metal-HUD:`-Zeilen fehlen (der Modus „disabled“ schaltet vielleicht auch das Mitschreiben ab): notieren. Das Ergebnis
   beantwortet Thomas' offene Frage, ob jedes DXMT-Spiel das HUD versteckt mitladen soll (`docs/TODO.md`).
+
+## Block J: Konsolenmodus am Fernseher (`claude/konsole-vollbild-04`, gut 20 min, am Fernseher)
+
+- [ ] **J1. Vollbild nach Spielende (10 min, Konsolenmodus an, ein Spiel, das du beenden kannst).** Spiel starten, beenden. **Sehen:** Nightforge
+  füllt den Schirm, keine Menüleiste oben, kein Dock. Im Protokoll eventuell „Full screen: not whole after the game, put right again“
+  (fehlt, wenn es von selbst ganz war). Auch nach einem Spiel, das abstürzt oder als schwarzes Fenster stehen bleibt.
+- [ ] **J2. Fernseher verbinden (5 min, Konsolenmodus aus).** Fernseher abziehen, wieder anstecken. **Sehen:** einmal die Frage „Konsolenmodus?“
+  mit „Ein Fernseher ist verbunden …“, mit dem Pad bedienbar; „Nicht jetzt“ → beim nächsten Anstecken keine Frage. Anderer Fernseher: Frage.
+- [ ] **J3. Von selbst (3 min).** Einstellungen › Controller › „Konsolenmodus am Fernseher“ an, Fernseher abziehen und anstecken.
+  **Sehen:** Konsolenmodus startet ohne Frage; Protokoll „a TV is connected, it starts by itself“.
+- [ ] **J4. Zeiger (5 min, Dead Island 2 oder ein anderes Spiel mit gefangener Maus, nur Pad).** **Sehen:** kein Zeiger im Bild; Maus
+  bewegen → Zeiger da; Maus ruhen lassen, Pad benutzen → wieder weg. Protokoll „Pointer: moved out …“ nach jedem Zurückholen.

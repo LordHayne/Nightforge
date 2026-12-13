@@ -78,6 +78,19 @@ enum GameDisplay {
     private static var placing = false
     /// The screens are being rearranged (makeMain): the window's moves meanwhile say nothing.
     private static var rearranging = false
+    /// A TV that wasn't there before, or is there at the start: the screen's key (TVSettings), set by the model (ConsoleTV).
+    static var onTV: (@MainActor (String) -> Void)?
+    private static var knownTVs: Set<CGDirectDisplayID> = []
+
+    /// Tells `onTV` about each TV not seen yet; `first` at the start, where every one counts as new.
+    private static func lookForTVs() {
+        let tvs = candidates().filter { $0.isTV && !$0.builtIn }
+        for tv in tvs where !knownTVs.contains(tv.id) {
+            if let key = screenKey(tv.id, name: tv.name) { onTV?(key) }
+        }
+        knownTVs = Set(tvs.map(\.id))
+    }
+
     /// Nightforge put the window in full screen for a TV (so it leaves it when the TV goes).
     private static var madeFullScreen = false
 
@@ -96,6 +109,7 @@ enum GameDisplay {
             await place()
             followSound()
             showDestination()
+            lookForTVs()
         }
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
                                                object: nil, queue: .main) { _ in
@@ -116,6 +130,7 @@ enum GameDisplay {
                 GameBackdrop.keepOverShield()
                 followSound(plugged ? .plugged : nil)  // also when a TV goes, or mirroring starts or ends
                 Task { await leaveFullScreenOffTV() }
+                lookForTVs()
                 guard connected else { return }
                 UserDefaults.standard.removeObject(forKey: Keys.declined)  // plugged in again: try it
                 Task {
@@ -299,6 +314,15 @@ enum GameDisplay {
     static func backFromGame() {
         window?.makeKeyAndOrderFront(nil)
         leaveGame()
+        for delay in ConsoleMode.fullScreenLooks { verifyFullScreen("the game", after: delay) }
+    }
+
+    /// Console mode's look at the window's full screen a moment from now (FullScreen.verify).
+    static func verifyFullScreen(_ reason: String, after delay: TimeInterval) {
+        Task {
+            try? await Task.sleep(for: .seconds(delay))
+            FullScreen.verify(reason, consoleMode: ConsoleMode.isOn(), gameOn: running)
+        }
     }
 
     /// Nightforge's window is on the main display (or in its mirror set).

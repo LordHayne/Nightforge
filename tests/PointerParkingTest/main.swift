@@ -25,6 +25,22 @@ struct PointerParkingTest {
         check(!parks(&a, now: 102.5, mouse: 1), "right after the mouse: the pad doesn't take it away")
         check(parks(&a, now: 110, mouse: 8), "the mouse lay still and the pad is used: away again")
 
+
+        // A game that brings the pointer back into its picture without a mouse event (13.12.2026): parked again.
+        let display = CGRect(x: 0, y: 0, width: 1920, height: 1080)
+        check(PointerParking.isParked(at: PointerParking.place(on: display), on: display), "where it was put: parked")
+        check(!PointerParking.isParked(at: CGPoint(x: 960, y: 540), on: display), "in the middle of the picture: not parked")
+        var gone = PointerParking()
+        check(parks(&gone), "parked")
+        check(!gone.parksNow(padInUse: true, now: 101, mouseAgo: 61, pointerInUse: false, setting: true, overGame: true, question: false, stillParked: true),
+              "still where it was put: left")
+        check(gone.parksNow(padInUse: true, now: 102, mouseAgo: 62, pointerInUse: false, setting: true, overGame: true, question: false, stillParked: false),
+              "brought back by the game, the mouse still: away again")
+        var seen = PointerParking()
+        check(parks(&seen), "parked")
+        check(!seen.parksNow(padInUse: true, now: 101, mouseAgo: 1, pointerInUse: false, setting: true, overGame: true, question: false, stillParked: false),
+              "the mouse just used and the pointer elsewhere: the player's, not parked again")
+
         var b = PointerParking()
         check(!parks(&b, pad: false), "nobody on the pad: nothing")
         check(!parks(&b, mouse: 1), "the mouse just used: nothing")

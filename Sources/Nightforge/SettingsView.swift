@@ -447,6 +447,7 @@ private struct ControllerSettings: View {
     @EnvironmentObject private var model: LibraryModel
     @State private var loginItem = LoginItem.state(of: LoginItem.service.status)
     @AppStorage(Prefs.Keys.padPointer) private var padPointer = true
+    @AppStorage(ConsoleMode.tvAutoKey) private var consoleOnTV = false
     /// Looked up again whenever Nightforge comes back, from System Settings for example.
     @State private var pointerAccess = PadPointerAccess.state
     /// Bumped when a controller comes or goes, or its battery may have changed.
@@ -538,6 +539,17 @@ private struct ControllerSettings: View {
             }
             .padFocus("settings.consoleMode", toggle: console)
             .padding(.top, 6)
+
+            Toggle(isOn: $consoleOnTV) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(L10n.t("Console mode on a TV"))
+                    Text(L10n.t("Starts by itself when a TV is connected, without asking."))
+                        .font(size: 10)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .padFocus("settings.consoleOnTV", toggle: $consoleOnTV)
 
             Toggle(isOn: startsAtLogin) {
                 VStack(alignment: .leading, spacing: 3) {

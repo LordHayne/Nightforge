@@ -337,6 +337,13 @@ enum TVSettings {
         setFlag("fullScreen", on, screen, defaults)
     }
 
+    /// Whether console mode was asked about for this TV, answered either way: once per TV, not at every plug-in.
+    static func consoleAsked(_ screen: String, in defaults: UserDefaults = .standard) -> Bool { flag("consoleAsked", screen, defaults) == true }
+
+    static func setConsoleAsked(for screen: String, in defaults: UserDefaults = .standard) {
+        setFlag("consoleAsked", true, screen, defaults)
+    }
+
     private static func flag(_ name: String, _ screen: String, _ defaults: UserDefaults) -> Bool? {
         (defaults.dictionary(forKey: key)?[screen] as? [String: Any])?[name] as? Bool
     }

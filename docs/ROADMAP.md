@@ -147,6 +147,12 @@ wenn sie einer Version zugeordnet sind.
       Grafikpaket `dxmt-0.80-hud-toggle.patch` hat (Paket noch nicht gebaut); D3DMetal, DXVK, Mac-Fassungen und Spiele mit Anti-Cheat
       ab dem nächsten Start, WineD3D ohne Karte. Warum je Weg: `docs/TODO.md` › „Leistungsanzeige im laufenden Spiel“. Live: Block I in
       `docs/LIVETEST-0.4.md`.
+- [ ] **Konsolenmodus am Fernseher** (Befund Thomas, Nacht 12./13.12.). Gebaut auf `claude/konsole-vollbild-04`: (1) Im Konsolenmodus prüft
+      Nightforge nach jedem Spielende, beim Nach-vorn-Kommen und nach jedem Schirmwechsel, ob das Vollbild ganz ist (Fensterrahmen =
+      Schirm, kein Titelbalken, Menüleiste und Dock verborgen) und stellt es sonst wieder her, mit Protokollzeile „Full screen: not whole …“.
+      (2) Beim Verbinden eines neuen Fernsehers (und beim Start mit einem verbundenen) kommt die Frage „Konsolenmodus?“ einmal je Fernseher,
+      mit Pad wie mit Maus; Einstellungen › Controller hat den Schalter „Konsolenmodus am Fernseher“ (startet von selbst, Vorgabe aus).
+      (3) Der Mauszeiger parkt wieder, wenn das Spiel ihn ohne Mausbewegung zurück ins Bild geholt hat. Live: Block J in `docs/LIVETEST-0.4.md`.
 - [ ] **Suchen mit dem Controller** (Nutzer, 1.11.). Heute springt Y ins Suchfeld, getippt wird noch mit der Tastatur.
   - Eigene Bildschirmtastatur im Glas-Stil, unten eingeblendet: Steuerkreuz/Stick wählt, A tippt, X löscht, Y setzt ein
     Leerzeichen, B schließt.

@@ -1008,6 +1008,10 @@ enum L10n {
         "Preparing shaders for the first start …": "Shader werden beim ersten Start vorbereitet …",
         "Full Screen": "Vollbild",
         "Console mode?": "Konsolenmodus?",
+        "A TV is connected. Nightforge fills the screen and keeps the Dock away while you play.":
+            "Ein Fernseher ist verbunden. Nightforge füllt den Bildschirm und hält das Dock beim Spielen fern.",
+        "Console mode on a TV": "Konsolenmodus am Fernseher",
+        "Starts by itself when a TV is connected, without asking.": "Startet von selbst, sobald ein Fernseher verbunden ist, ohne Frage.",
         "Also in Steam's windows?": "Auch in Steams Fenstern?",
         "So the controller can click there, it needs the Accessibility permission once. You give it with the mouse or trackpad.":
             "Damit der Controller dort klicken kann, braucht es einmal die Erlaubnis „Bedienungshilfen“. Die gibst du mit Maus oder Trackpad.",

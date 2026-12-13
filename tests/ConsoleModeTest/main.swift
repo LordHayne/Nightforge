@@ -26,6 +26,45 @@ struct ConsoleModeTest {
         check(!offers(gameOn: true), "not with a game on")
         check(!offers(open: true), "not over a sheet, a menu or the keyboard")
 
+
+        // Full screen that is whole (13.12.2026: the menu bar above the window after a game, Nightforge counting itself as full screen).
+        let screen = CGRect(x: 0, y: 0, width: 1920, height: 1080)
+        func whole(window: CGRect? = nil, titled: Bool = false, hidden: Bool = true, peeking: Bool = false) -> Bool {
+            ConsoleMode.fullScreenIntact(window: window ?? screen, screen: screen, titled: titled, barHidden: hidden, peeking: peeking)
+        }
+        check(whole(), "the window over the screen, no title bar, the bars hidden: whole")
+        check(!whole(window: CGRect(x: 0, y: 0, width: 1920, height: 1055)), "the menu bar's strip left above: not whole")
+        check(!whole(window: CGRect(x: 0, y: 0, width: 1512, height: 982)), "another screen's size: not whole")
+        check(whole(window: CGRect(x: 0.4, y: -0.5, width: 1920.5, height: 1080)), "half a point off: whole")
+        check(!whole(titled: true), "a title bar: not whole")
+        check(!whole(hidden: false), "the menu bar and Dock showing without the pointer having brought them: not whole")
+        check(whole(hidden: false, peeking: true), "the pointer at the top edge brought them: whole")
+        func repairs(on: Bool = true, game: Bool = false, front: Bool = true, intact: Bool = false) -> Bool {
+            ConsoleMode.repairsFullScreen(consoleMode: on, gameOn: game, inFront: front, intact: intact)
+        }
+        check(repairs(), "console mode, no game, in front, not whole: put right")
+        check(!repairs(intact: true), "whole: left alone")
+        check(!repairs(on: false), "outside console mode: the player's own full screen is left")
+        check(!repairs(game: true) && !repairs(front: false), "not behind a game or another app")
+        check(ConsoleMode.fullScreenLooks.count >= 2 && ConsoleMode.fullScreenLooks == ConsoleMode.fullScreenLooks.sorted(),
+              "after a game it looks more than once, as macOS hands the screen back in steps")
+
+        // A TV connected.
+        func tv(on: Bool = false, auto: Bool = false, asked: Bool = false, firstStart: Bool = false, game: Bool = false, front: Bool = true,
+                open: Bool = false, up: Bool = false) -> ConsoleMode.TVConnect {
+            ConsoleMode.onTVConnected(consoleMode: on, auto: auto, askedThisTV: asked, firstStart: firstStart, gameOn: game, inFront: front,
+                                      somethingOpen: open, requestUp: up)
+        }
+        check(tv() == .ask, "a new TV, console mode off: the request, pad or mouse")
+        check(tv(asked: true) == .none, "asked for this TV before: not again")
+        check(tv(on: true) == .none && tv(on: true, auto: true) == .none, "console mode on already: nothing")
+        check(tv(auto: true) == .start && tv(auto: true, asked: true) == .start, "set to start by itself: it starts, asked or not")
+        check(tv(auto: true, game: true) == .wait && tv(auto: true, firstStart: true) == .wait, "not in a game's way or the first start's setup")
+        check(tv(front: false) == .wait && tv(open: true) == .wait && tv(game: true) == .wait && tv(firstStart: true) == .wait,
+              "the request waits for a quiet moment")
+        check(tv(up: true) == .wait, "one request at a time")
+        check(!ConsoleMode.tvAuto(UserDefaults(suiteName: "ConsoleModeTest.\(getpid())")!), "starting by itself is off by default")
+
         // The ways out.
         check(!ConsoleMode.escLeavesFullScreen(consoleMode: true) && ConsoleMode.escLeavesFullScreen(consoleMode: false),
               "Esc at the top never ends console mode; outside it, it leaves full screen as before")

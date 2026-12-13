@@ -886,7 +886,8 @@ final class InputRouter {
                                pointerInUse: pointer.isMouse || pointer.touchedRecently(now: now), setting: Prefs.parkPointer,
                                overGame: reach == .none && PointerParking.overGame(gameInFront: Self.gameHasTheFront(model), playing: model.gamePlaying,
                                                                                    curtainUp: GameBackdrop.isRaised, curtainGoing: curtainGoing),
-                               question: model.windowsQuestion != nil || model.overGame != nil || PadPointer.macOSAsks),
+                               question: model.windowsQuestion != nil || model.overGame != nil || PadPointer.macOSAsks,
+                               stillParked: Self.pointerIsParked()),
               let location = CGEvent(source: nil)?.location
         else { return }
         var display: CGDirectDisplayID = 0
@@ -894,6 +895,15 @@ final class InputRouter {
         guard CGGetDisplaysWithPoint(location, 1, &display, &count) == .success, count == 1 else { return }
         CGWarpMouseCursorPosition(PointerParking.place(on: CGDisplayBounds(display)))
         GameLog.note("Pointer: moved out of the game's picture, the pad is in use")
+    }
+
+    /// The pointer lies where PointerParking put it (a game may have moved it back into its picture).
+    private static func pointerIsParked() -> Bool {
+        guard let location = CGEvent(source: nil)?.location else { return true }
+        var display: CGDirectDisplayID = 0
+        var count: UInt32 = 0
+        guard CGGetDisplaysWithPoint(location, 1, &display, &count) == .success, count == 1 else { return true }
+        return PointerParking.isParked(at: location, on: CGDisplayBounds(display))
     }
 
     /// The app in front is a game, or the one Nightforge runs (a Mac game needn't say that it's one).

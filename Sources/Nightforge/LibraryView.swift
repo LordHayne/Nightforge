@@ -244,7 +244,9 @@ struct LibraryView: View {
             // Console mode, variant A (the user's choice of 22.11.2026): the glass question, with the pad A takes it, B is
             // Not Now (GlassQuestion's own way back).
             GlassQuestion(L10n.t("Console mode?"),
-                          message: L10n.t("Nightforge fills the screen and keeps the Dock away while you play, too."),
+                          message: model.consoleOfferTV == nil
+                              ? L10n.t("Nightforge fills the screen and keeps the Dock away while you play, too.")
+                              : L10n.t("A TV is connected. Nightforge fills the screen and keeps the Dock away while you play."),
                           id: "consoleMode") {
                 Button(L10n.t("Not Now")) { model.declineConsoleMode() }
                     .buttonStyle(GlassTextButtonStyle())

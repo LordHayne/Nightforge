@@ -22,6 +22,13 @@ struct PointerParking {
         CGPoint(x: display.maxX - 48, y: display.maxY - 1)
     }
 
+    /// Whether the pointer is still where `place` put it (within `slack` points). A game may warp it back into its picture
+    /// (a captured mouse, Wine centring it on the window) with no mouse event: then it's seen again and parks anew (13.12.2026).
+    static func isParked(at pointer: CGPoint, on display: CGRect, slack: CGFloat = 80) -> Bool {
+        let spot = place(on: display)
+        return abs(pointer.x - spot.x) <= slack && pointer.y >= display.maxY - slack
+    }
+
     /// Whether the pad's player looks at the game: a game in front of Nightforge, playing, and no curtain over it –
     /// or the curtain on its way down (`curtainGoing`: LibraryModel lowers it, then parks the pointer at once). The
     /// curtain counts as up for the 0.3 s it fades, and parking right after `lower()` never happened: the pointer the
@@ -34,8 +41,11 @@ struct PointerParking {
     /// was used. Once parked it stays so until the mouse is used, then the next use of the pad
     /// parks it again. `overGame` and `question` are looked up only when it would be parked.
     mutating func parksNow(padInUse: Bool, now: TimeInterval, mouseAgo: TimeInterval, pointerInUse: Bool, setting: Bool,
-                           overGame: @autoclosure () -> Bool, question: @autoclosure () -> Bool) -> Bool {
+                           overGame: @autoclosure () -> Bool, question: @autoclosure () -> Bool,
+                           stillParked: @autoclosure () -> Bool = true) -> Bool {
         if let parkedAt, now - parkedAt > mouseAgo { self.parkedAt = nil }  // the mouse moved since
+        // Brought back by the game itself, the mouse untouched: parked again, once it has lain still.
+        if parkedAt != nil, mouseAgo >= Self.mouseQuiet, !stillParked() { parkedAt = nil }
         guard setting, padInUse, parkedAt == nil, !pointerInUse, mouseAgo >= Self.mouseQuiet, overGame(), !question() else { return false }
         parkedAt = now
         return true
