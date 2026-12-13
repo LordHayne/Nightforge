@@ -731,5 +731,9 @@ kopieren (die Datei hat einen zweiten Namen in `Nightforge Game.app/Contents/Mac
   mit „Ein Fernseher ist verbunden …“, mit dem Pad bedienbar; „Nicht jetzt“ → beim nächsten Anstecken keine Frage. Anderer Fernseher: Frage.
 - [ ] **J3. Von selbst (3 min).** Einstellungen › Controller › „Konsolenmodus am Fernseher“ an, Fernseher abziehen und anstecken.
   **Sehen:** Konsolenmodus startet ohne Frage; Protokoll „a TV is connected, it starts by itself“.
+- [ ] **J5. Ton (`claude/konsole-ton-04`, 5 min, Kopfhörer per Bluetooth als Ausgabe gewählt, Fernseher/Receiver verbunden).** Konsolenmodus an.
+  **Hören/Sehen:** Ton kommt aus dem Fernseher, Hinweis „Ton kommt jetzt aus …“, Protokoll „Console mode: sound to the TV's output“.
+  Konsolenmodus aus: Kopfhörer wieder die Ausgabe („Console mode off: sound back to …“). Dann noch einmal an, im Modus selbst die
+  Kopfhörer im Menü wählen, Modus aus: bleibt auf den Kopfhörern. Schalter aus: nichts davon.
 - [ ] **J4. Zeiger (5 min, Dead Island 2 oder ein anderes Spiel mit gefangener Maus, nur Pad).** **Sehen:** kein Zeiger im Bild; Maus
   bewegen → Zeiger da; Maus ruhen lassen, Pad benutzen → wieder weg. Protokoll „Pointer: moved out …“ nach jedem Zurückholen.

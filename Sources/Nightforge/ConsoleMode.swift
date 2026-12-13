@@ -94,6 +94,11 @@ enum ConsoleMode {
     static let tvAutoKey = "console.startOnTV"
     static func tvAuto(_ defaults: UserDefaults = .standard) -> Bool { defaults.bool(forKey: tvAutoKey) }
 
+    /// The player's switch: in console mode on a TV the sound goes to the TV's output (HDMI, DisplayPort) from any other
+    /// output, headphones too, and back when console mode ends (GameAudio). On by default; unset counts as on.
+    static let soundOnTVKey = "console.soundOnTV"
+    static func soundOnTV(_ defaults: UserDefaults = .standard) -> Bool { defaults.object(forKey: soundOnTVKey) as? Bool ?? true }
+
     /// Where the pad's highlight goes at once in console mode, before any press (Heinzel for the user, 23.11.2026).
     enum FocusPlace: Equatable { case none, dialog, panel }
 

@@ -4633,6 +4633,7 @@ final class LibraryModel: ObservableObject {
             GameDisplay.fullScreenChosen(on, window)
         }
         if !on { DockAutoHide.run({ DockAutoHide.restore($0) }) }
+        GameDisplay.consoleModeChanged(on)
         watchConsoleFocus()
         Toasts.shared.show(on ? L10n.t("Console mode on. Leave it from the small menu at the top right.") : L10n.t("Console mode off."))
     }

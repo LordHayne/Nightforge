@@ -22,6 +22,18 @@ Jeder Punkt nennt, wo man anfängt.
 - [ ] **Offen:** „Größere Schrift … keine Wirkung“ am Fernseher (eigene, größere TV-Stufe), Ton über HDMI im Konsolenmodus: nicht Teil
   dieses Zweigs.
 
+## Ton im Konsolenmodus (13.12., `claude/konsole-ton-04`, Vorgabe Thomas 13.12. 00:13)
+
+- [x] **Gebaut, nicht am Fernseher gesehen:** Im Konsolenmodus am Fernseher geht der Ton über den HDMI-/DisplayPort-Ausgang des
+  Fernsehers (`GameAudio.decide`, Momente `.consoleOn`/`.consoleOff`, Schalter `console.soundOnTV`, Vorgabe an; Einstellungen › Controller
+  „Ton vom Fernseher im Konsolenmodus“), auch wenn Kopfhörer gewählt waren. Der Ausgang ist der bisherige (`GameAudio.output(for:in:)`:
+  der einzige HDMI-/DP-Ausgang, sonst der nach dem Bildschirm benannte, sonst keiner). Beim Verlassen kommt die gemerkte Ausgabe zurück,
+  nur wenn die Standardausgabe noch Nightforges Wahl ist und das Gerät noch da ist; wählt der Nutzer im Modus selbst, bleibt das. Kam
+  die Ausgabe vorher von den Mac-Lautsprechern, bleibt der Ton beim Verlassen am Fernseher (wie ohne Konsolenmodus) und geht beim Verlassen
+  des Fernsehers zurück. Im Modus gilt der Wunsch „Lautsprecher für diesen Fernseher“ nicht. Tests: `tests/ConsoleSoundTest`.
+- [ ] **Offen:** Live am Fernseher mit Kopfhörern (Block J5). Die Zuordnung Bildschirm → Ausgang ist weiter die über Namen/Einzigkeit, keine
+  EDID-/Display-ID-Zuordnung (öffentliche API gibt keine her); bei zwei Bildschirm-Ausgängen ohne Namenstreffer bleibt der Ton, wie er ist.
+
 ## Leistungsanzeige im laufenden Spiel (13.12., `claude/hud-schalter-04`, Befund Thomas am Fernseher 12./13.12.)
 
 - [x] **Gebaut, in keinem Spiel gesehen:** Karte „Leistungsanzeige“ im Controller-Menü (`OverlayHUDTile` in `HUDSwitch.swift`,

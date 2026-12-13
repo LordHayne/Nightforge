@@ -158,6 +158,9 @@ wenn sie einer Version zugeordnet sind.
       (2) Beim Verbinden eines neuen Fernsehers (und beim Start mit einem verbundenen) kommt die Frage „Konsolenmodus?“ einmal je Fernseher,
       mit Pad wie mit Maus; Einstellungen › Controller hat den Schalter „Konsolenmodus am Fernseher“ (startet von selbst, Vorgabe aus).
       (3) Der Mauszeiger parkt wieder, wenn das Spiel ihn ohne Mausbewegung zurück ins Bild geholt hat. Live: Block J in `docs/LIVETEST-0.4.md`.
+- [ ] **Ton im Konsolenmodus** (Vorgabe Thomas 13.12.): am Fernseher geht der Ton über dessen HDMI-Ausgang, auch von Kopfhörern, und beim
+      Verlassen zurück; eine eigene Wahl im Modus bleibt. Gebaut auf `claude/konsole-ton-04`, Schalter in Einstellungen › Controller
+      (Vorgabe an), Live: Block J5.
 - [ ] **Suchen mit dem Controller** (Nutzer, 1.11.). Heute springt Y ins Suchfeld, getippt wird noch mit der Tastatur.
   - Eigene Bildschirmtastatur im Glas-Stil, unten eingeblendet: Steuerkreuz/Stick wählt, A tippt, X löscht, Y setzt ein
     Leerzeichen, B schließt.

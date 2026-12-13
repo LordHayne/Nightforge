@@ -448,6 +448,7 @@ private struct ControllerSettings: View {
     @State private var loginItem = LoginItem.state(of: LoginItem.service.status)
     @AppStorage(Prefs.Keys.padPointer) private var padPointer = true
     @AppStorage(ConsoleMode.tvAutoKey) private var consoleOnTV = false
+    @AppStorage(ConsoleMode.soundOnTVKey) private var consoleSound = true
     /// Looked up again whenever Nightforge comes back, from System Settings for example.
     @State private var pointerAccess = PadPointerAccess.state
     /// Bumped when a controller comes or goes, or its battery may have changed.
@@ -550,6 +551,17 @@ private struct ControllerSettings: View {
                 }
             }
             .padFocus("settings.consoleOnTV", toggle: $consoleOnTV)
+
+            Toggle(isOn: $consoleSound) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(L10n.t("Sound from the TV in console mode"))
+                    Text(L10n.t("On a TV, the sound comes from the TV, also when headphones were chosen. After console mode it goes back."))
+                        .font(size: 10)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .padFocus("settings.consoleSound", toggle: $consoleSound)
 
             Toggle(isOn: startsAtLogin) {
                 VStack(alignment: .leading, spacing: 3) {

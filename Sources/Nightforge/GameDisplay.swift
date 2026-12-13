@@ -560,6 +560,9 @@ enum GameDisplay {
         return screen.builtIn ? "" : screen.name
     }
 
+    /// Console mode went on or off: the sound follows (GameAudio.Moment.consoleOn, .consoleOff).
+    static func consoleModeChanged(_ on: Bool) { followSound(on ? .consoleOn : .consoleOff) }
+
     /// `moment`: why (GameAudio.Moment); by default the window leaving a TV, or just a look.
     private static func followSound(_ moment: GameAudio.Moment? = nil) {
         guard let display = window?.screen.flatMap(id) else { return }

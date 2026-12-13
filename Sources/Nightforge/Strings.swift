@@ -1011,6 +1011,8 @@ enum L10n {
         "Console mode?": "Konsolenmodus?",
         "A TV is connected. Nightforge fills the screen and keeps the Dock away while you play.":
             "Ein Fernseher ist verbunden. Nightforge füllt den Bildschirm und hält das Dock beim Spielen fern.",
+        "Sound from the TV in console mode": "Ton vom Fernseher im Konsolenmodus",
+        "On a TV, the sound comes from the TV, also when headphones were chosen. After console mode it goes back.": "Am Fernseher kommt der Ton aus dem Fernseher, auch wenn Kopfhörer gewählt waren. Nach dem Konsolenmodus geht er zurück.",
         "Console mode on a TV": "Konsolenmodus am Fernseher",
         "Starts by itself when a TV is connected, without asking.": "Startet von selbst, sobald ein Fernseher verbunden ist, ohne Frage.",
         "Also in Steam's windows?": "Auch in Steams Fenstern?",
