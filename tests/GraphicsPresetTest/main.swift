@@ -219,8 +219,20 @@ struct GraphicsPresetTest {
         scratch.removeObject(forKey: GameOptionsStore.migrationKey)
         scratch.set(balancedData, forKey: "options.\(one.key)")
         GameOptionsStore.migrateBalanced(defaults: scratch, sharpAndSmooth: false, retina: true, refreshRate: 120,
-                                         withoutMetalFX: { [one.key] })
+                                         facts: { ([one.key], [:]) })
         check(load(one)?.upscaling == .automatic && load(one)?.preset == .custom, "the stored migration heeds it too")
+
+        // Package 6: an Epic game (profile by namespace, resolved to its key) keeps its profile's say.
+        let epicKey = GameID.epic("TestAppName").key
+        scratch.removeObject(forKey: GameOptionsStore.migrationKey)
+        scratch.set(balancedData, forKey: "options.\(epicKey)")
+        GameOptionsStore.migrateBalanced(defaults: scratch, sharpAndSmooth: false, retina: true, refreshRate: 120,
+                                         facts: { ([epicKey], [epicKey: 40]) })
+        let epicLoaded = scratch.data(forKey: "options.\(epicKey)").flatMap { try? JSONDecoder().decode(GameOptions.self, from: $0) }
+        check(epicLoaded?.preset == GraphicsPreset.custom && epicLoaded?.upscaling == Choice.automatic && epicLoaded?.frameLimit == 40,
+              "Epic game, profile without MetalFX, Sharp & smooth off: no MetalFX, the profile's limit kept")
+        let limited = GameOptionsStore.migrated(balancedOptions(), sharpAndSmooth: false, retina: true, refreshRate: 120, profileLimit: 45)
+        check(limited.frameLimit == 45 && limited.upscaling == .on, "the profile's limit beats the even one; MetalFX on without a ruling")
 
         print(failures == 0 ? "✓ all checks passed" : "\(failures) checks failed")
         exit(failures == 0 ? 0 : 1)

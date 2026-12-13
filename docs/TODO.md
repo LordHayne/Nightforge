@@ -43,9 +43,17 @@ Jeder Punkt nennt, wo man anfängt.
      gilt als Bild (`showsWindow(ownScreen:)`). Live: H4, H5, H6. **Offen:** der Hinweis „Das Vollbild verdeckt das Spiel“ darf ein
      laufendes Spiel auch sonst nicht nach vorn überdecken (Beobachtung der Nacht, hier nicht angefasst); die erste Zeile zählt nur
      Wege dieses Plays, nicht frühere Plays.
-  6. Migration (Befund aus dem Gegenlesen von `heinzel/menue-umbau-04`): `GameOptionsStore.migrated` setzt MetalFX `.on`, auch
-     wo das Profil es ausschließt, weil `ProfileStore.gamesWithoutMetalFX` keine Epic-Schlüssel kennt. Fix: `.automatic`, wenn
-     unbekannt; das Bildratenlimit des Profils nicht verlieren.
+  6. ~~Migration~~ **erledigt 13.12., `claude/smarter-start-p6-04`:** `GameOptionsStore.migrated` bekommt das Bildratenlimit des
+     Profils (`profileLimit`), `ProfileStore.migrationFacts` löst auch Epic-Profile (Katalog-Namensraum) über die Bibliothek zu
+     Spielschlüsseln auf (`EpicStore.appNames(ofNamespace:)`): Epic-Spiel mit „Ausgewogen“, Profil ohne MetalFX und „Scharf & flüssig“
+     aus bekommt kein MetalFX gegen sein Profil mehr. Epic-Spiele, deren Bibliothek noch nicht geladen ist, bleiben bei MetalFX an.
+  6a. ~~Plan 3.6, Grenze Anti-Cheat~~ **erledigt 13.12., `claude/smarter-start-p6-04`:** Counter-Strike 2 (App 730) bekommt die
+     Anti-Cheat-Markierung (Entscheidung 12.12.), per Ausnahme nach App-ID in `scripts/build-profiles.py` (`BLOCKED_DESPITE_VAC`), VAC
+     sonst weiter harmlos; wirkt erst, wenn der nächste Listenbau signiert ist (`profiles/profiles.json` nicht von Hand). Profil-Weg
+     steht bei Anti-Cheat schon vor allem anderen (`WayOrder.decide`); ohne ihn sagt die Spielseite vor dem ersten Start „Nightforge
+     probiert hier nur einen Weg.“, scheitert er, sagt der Vorhang, dass kein zweiter Versuch folgt (`AntiCheatWay.swift`,
+     `LaunchRepair.guarded`). Live: H10. **Offen:** ein D3DMetal-Profil für CS2 ist kein Eintrag, solange es nicht getestet ist
+     (nur das Bild zählt, Spielbarkeit nie bestätigt).
   7. Starter, die nicht zeichnen (Ubisoft Connect: d3d9 von Wine per AppDefaults, Writecopy): erst nach Live-Block H3.
 - **Fragen an Thomas** (Plan § 10): FileDetectionRuleSets (MIT) mit Hinweis ausliefern? (Berichte unter die Regeln und R1 sind
   seit Paket 3 gebaut.)

@@ -1047,6 +1047,15 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
         return namespace
     }
 
+    /// The games of the library (their app names) that belong to a catalog namespace.
+    nonisolated static func appNames(ofNamespace namespace: String) -> [String] {
+        struct Library: Decodable { let games: [EpicGame] }
+        let file = Engine.supportDir.appendingPathComponent("Epic/library.json")
+        guard let data = try? Data(contentsOf: file), let library = try? JSONDecoder().decode(Library.self, from: data)
+        else { return [] }
+        return library.games.filter { $0.namespace == namespace }.map(\.appName)
+    }
+
     /// Whether the game may start without Epic (legendary's installed.json).
     nonisolated static func executable(of appName: String) -> String? {
         let file = Legendary.configDir.appendingPathComponent("installed.json")

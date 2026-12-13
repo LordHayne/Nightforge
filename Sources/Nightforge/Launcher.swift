@@ -386,7 +386,7 @@ enum GameOptionsStore {
     /// a Retina screen) it becomes Automatic; otherwise Custom with what it did: MetalFX on and the even
     /// frame rate (left to the profile and the display while Sharp & smooth is on, fixed while it is off).
     static func migrated(_ options: GameOptions, sharpAndSmooth: Bool, retina: Bool, refreshRate: Int,
-                         metalFXAllowed: Bool = true) -> GameOptions {
+                         metalFXAllowed: Bool = true, profileLimit: Int? = nil) -> GameOptions {
         guard options.preset == .balanced else { return options }
         var result = options
         if sharpAndSmooth && retina {
@@ -396,7 +396,8 @@ enum GameOptionsStore {
             result.graphics = .automatic
             // A profile that rules MetalFX out held for Balanced too; Automatic is off here and follows the profile.
             result.upscaling = metalFXAllowed ? .on : .automatic
-            result.frameLimit = sharpAndSmooth ? nil : GameOptions.evenLimit(refreshRate)
+            // Balanced held the profile's own limit, if it had one, before the even one.
+            result.frameLimit = sharpAndSmooth ? nil : (profileLimit ?? GameOptions.evenLimit(refreshRate))
         }
         return result
     }
@@ -407,15 +408,16 @@ enum GameOptionsStore {
     @discardableResult
     static func migrateBalanced(defaults: UserDefaults = .standard, sharpAndSmooth: Bool = Prefs.sharpAndSmooth,
                                 retina: Bool = Hardware.current.retina, refreshRate: Int = 60,
-                                withoutMetalFX: () -> Set<String> = { [] }) -> Int {
+                                facts: () -> (withoutMetalFX: Set<String>, frameLimits: [String: Int]) = { ([], [:]) }) -> Int {
         guard !defaults.bool(forKey: migrationKey) else { return 0 }
         var converted = 0
-        let ruledOut = withoutMetalFX()  // asked only when there's something to migrate
+        let (ruledOut, limits) = facts()  // asked only when there's something to migrate
         for (name, value) in defaults.dictionaryRepresentation() where name.hasPrefix("options.") && !name.hasPrefix(backupPrefix) {
             guard let data = value as? Data, let old = try? JSONDecoder().decode(GameOptions.self, from: data),
                   old.preset == .balanced else { continue }
+            let gameKey = String(name.dropFirst("options.".count))
             let new = migrated(old, sharpAndSmooth: sharpAndSmooth, retina: retina, refreshRate: refreshRate,
-                               metalFXAllowed: !ruledOut.contains(String(name.dropFirst("options.".count))))
+                               metalFXAllowed: !ruledOut.contains(gameKey), profileLimit: limits[gameKey])
             guard let encoded = try? JSONEncoder().encode(new) else { continue }
             defaults.set(data, forKey: backupPrefix + name.dropFirst("options.".count))
             defaults.set(encoded, forKey: name)

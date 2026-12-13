@@ -114,6 +114,9 @@ SAME_STACK = re.compile(r"^x64-crossover26\.")
 
 # Anti-cheat that runs fine under Wine; it doesn't block a game.
 HARMLESS_ANTICHEATS = {"VAC"}
+# Steam apps where VAC counts anyway, by app ID: Counter-Strike 2 starts under Wine, but players can't join
+# a server (decision 12.12.: marked like the other blocked games). Every other VAC game stays harmless.
+BLOCKED_DESPITE_VAC = {"730"}
 # Anti-cheat that only a multiplayer server asks for (PunkBuster) or that only checks on the server
 # (FairFight): it never stops a game from starting. Where it's all a game has, a "Broken" or
 # "Denied" costs at most online play (Crysis, F.E.A.R. and their single player are fine).
@@ -544,6 +547,8 @@ def anticheat_blocks(games, titles=None):
         if not (game.get("storeIds") or {}).get("steam") and app_id in own:
             continue
         block = anticheat_block(game)
+        if not block and app_id in BLOCKED_DESPITE_VAC and "VAC" in (game.get("anticheats") or []):
+            block = {"name": game.get("name"), "antiCheat": ["VAC"]}
         if block and app_id in PLAYER_SWITCHES_ANTICHEAT_OFF and "antiCheat" in block:
             block = {"name": block["name"], "antiCheatOnline": block["antiCheat"]}
         # Two entries for one app (a renamed game): the other's full block doesn't shrink to online.

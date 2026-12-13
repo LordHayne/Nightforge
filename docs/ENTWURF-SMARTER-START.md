@@ -268,14 +268,14 @@ DXVKs Direct3D 9 und kein Gerät, weil MoltenVK Funktionen fehlen. Danach blieb 
 - Verschwindet das Fenster nach dem Bild, solange der Prozess lebt, kommt die dunkle Bühne statt der Bibliothek (heute 10 s, Thomas' Wahl; länger nur nach Messung H4 und seinem Ja).
 - Bei einer Mac-Fassung gilt ein eigenes Fenster in Schirmgröße auf der Ebene des eigenen Schirms als Bild.
 
-### 3.6 Grenze Anti-Cheat
+### 3.6 Grenze Anti-Cheat (erledigt 13.12., Paket 6, `claude/smarter-start-p6-04`)
 
 **Heute:**
 - Bei Anti-Cheat wechselt der Weg nie von selbst (`LibraryModel.swift:5423-5424`, `NextStart.handsOff`, `NextStart.swift:188`).
   Nightforge lädt dann nichts in den Prozess.
 - Den Hinweis vor dem Download gibt es für gesperrte Spiele.
-- CS2 bekommt die Markierung (Entscheidung vom 12.12., Ausnahme nach App-ID in `scripts/build-profiles.py`). Noch nicht gebaut,
-  das liegt beim Coordinator.
+- CS2 bekommt die Markierung (Entscheidung vom 12.12., Ausnahme nach App-ID in `scripts/build-profiles.py`). Gebaut in Paket 6
+  (`BLOCKED_DESPITE_VAC`), wirkt mit der nächsten signierten Liste.
 
 **Lücke:**
 - Ohne Wechsel zählt der erste Weg doppelt. CS2 bekäme aus den Dateien `dxmt`, und das scheitert.
@@ -425,7 +425,7 @@ Kette läuft am Ende jedes Pakets einmal.
 | 3 | **Regeln als Daten** (7, R1, R2b, R5, R6), **erledigt 13.12. (`claude/smarter-start-p3-04`)** | Opus | `way-rules.json`, Auswertung in `fromFiles`, Berichte unter die Regeln, Sortenlernen ab gleicher Version, `build-profiles.py`, StartGuessTest liest die Datei | StartGuessTest-Pin 20 von 22. Kein Spiel mit getestetem Profil ändert seinen Weg |
 | 4 | **Erkennung ausbauen** (3.1), **erledigt 13.12. (`claude/smarter-start-p4-04`)** | Sonnet | Ubisoft-32-Bit und Installer, `d3d12From` in `GameKind`, Probe `tests/StartGuessProbe` (keine Testreihe, nur lesen) zum Nachmessen auf dem Laufwerk | GameAnalysisTest mit Dateibäumen von Far Cry 3 und Guardians (nur Namen) |
 | 5 | **Vorhang** (3.5), **erledigt 13.12. (`claude/smarter-start-p5-04`)** | Sonnet | Zähler und laufende Zeit, „langer erster Start“, dunkle Bühne bei Fenster-Lücken, Schirmebene bei Mac-Fassungen | GameStage-Tests aus den Zeilen von Dying Light und Deliver Us Mars |
-| 6 | **Kleinpaket Migration** (Befund aus dem Gegenlesen) | Sonnet | `GameOptionsStore.migrated` (`Launcher.swift:388-402`): MetalFX `.automatic` statt `.on`, wenn kein Profil bekannt ist (Epic, `Profiles.swift:410` kennt nur Steam/GOG). Das Bildratenlimit des Profils nicht verlieren | MenuMigrationTest: Epic-Spiel mit „Ausgewogen“, Profil ohne MetalFX, Schön & flüssig aus |
+| 6 | **Kleinpaket Migration** (Befund aus dem Gegenlesen), **erledigt 13.12. (`claude/smarter-start-p6-04`)**, zusammen mit 3.6 | Sonnet | `GameOptionsStore.migrated` (`Launcher.swift:388-402`): MetalFX `.automatic` statt `.on`, wenn kein Profil bekannt ist (Epic, `Profiles.swift:410` kennt nur Steam/GOG). Das Bildratenlimit des Profils nicht verlieren | MenuMigrationTest: Epic-Spiel mit „Ausgewogen“, Profil ohne MetalFX, Schön & flüssig aus |
 | 7 | **Starter, die nicht zeichnen** (3.4a) | Opus | AppDefaults für die Prozesse von Ubisoft Connect, Writecopy | nur nach Live-Befund H3 |
 
 Paket 4 gebaut: Ubisoft Connect auch über die 32-Bit-Lader und die Installer (`GameAnalysis.launchers`, Merkmal `launcher`, in
@@ -442,6 +442,12 @@ hält die dunkle Bühne wie bisher 10 s (`GameStage.endingPatience`, Thomas' Wah
 misst H4, mehr nur mit seinem Ja); bei einer
 Mac-Fassung zählt ein Fenster in Schirmgröße auf der Ebene des eigenen Schirms als Bild (`GameProcesses.showsWindow(ownScreen:)`,
 aus `LibraryModel.ownScreenPicture`). Tests: `tests/GameStageTest` (Dying Light, Deliver Us Mars), `tests/CurtainCountTest`.
+
+Paket 6 gebaut: Migration (`GameOptionsStore.migrated(profileLimit:)`, `ProfileStore.migrationFacts` löst Epic-Profile auf); CS2 als Anti-Cheat-Spiel
+(`scripts/build-profiles.py`, Ausnahme nach App-ID, VAC sonst harmlos; die Liste ist nicht von Hand geändert, die Sperre wirkt mit der nächsten
+signierten); 3.6: ein Profil-Weg steht bei Anti-Cheat schon vor allem anderen (`WayOrder.decide`), ohne ihn sagt die Spielseite „Nightforge
+probiert hier nur einen Weg.“ (`AntiCheatWay`, vor dem ersten Start), und der Vorhang nennt am Ende, warum kein zweiter Versuch folgt
+(`LaunchRepair.guarded`). Tests: `tests/AntiCheatWayTest`, `tests/GraphicsPresetTest`, `tests/test_build_profiles.py`.
 
 Paket 3 vor 4 ist möglich, weil die Messung schon steht. Paket 7 wartet auf die Live-Runde.
 

@@ -331,7 +331,7 @@ final class LibraryModel: ObservableObject {
         // 0.4: "Balanced" is no choice any more; saved ones become Automatic or Custom (old value kept).
         Hardware.refresh()
         GameOptionsStore.migrateBalanced(refreshRate: GameDisplay.screen?.maximumFramesPerSecond ?? 60,
-                                         withoutMetalFX: { ProfileStore.shared.gamesWithoutMetalFX() })
+                                         facts: { ProfileStore.shared.migrationFacts() })
         // The first start ends with how the library runs here, on Home in place of the games.
         setup.onFinished = { [weak self] in
             // Steam's sign-in window had the front; keys and the pad only reach the app in front.
@@ -6075,7 +6075,9 @@ final class LibraryModel: ObservableObject {
                 }
                 // What the curtain says for it (LaunchRepair.after): the try that comes, or – a proven way keeping its
                 // place, no other way to try – that none does. Every way tried says so below, after its record.
-                if let repair = LaunchRepair.after(next), repair != .gaveUp { sayRepair(repair) }
+                if let repair = LaunchRepair.after(next, locked: wayLocked), repair != .gaveUp, !(repair == .guarded && next == .giveUp) {
+                    sayRepair(repair)
+                }
                 switch next {
                 case .again(let changed, let why):
                     // The same way once more: with what Wine said is missing installed, the settings file
@@ -6126,7 +6128,7 @@ final class LibraryModel: ObservableObject {
                         : attempts.count > 1 ? attempts.map(\.label) : [analysis?.summary ?? attempts.first?.label ?? ""]
                     StartEvidence.note(.gaveUp, game: game.gameID, way: way)
                     // The honest end, on the curtain a moment before the library and its sheet.
-                    sayRepair(.gaveUp)
+                    sayRepair(wayLocked ? .guarded : .gaveUp)  // an anti-cheat game says why no second way came
                     try? await Task.sleep(for: .seconds(LaunchRepair.endStands))
                     if Task.isCancelled { return }  // a new start has the curtain: no sheet over it
                     failedLaunch = FailedLaunch(game: game, tried: tried)

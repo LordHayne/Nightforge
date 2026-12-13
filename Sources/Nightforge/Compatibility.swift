@@ -166,7 +166,11 @@ extension Compatibility {
             facts.launch = LaunchHealth.peek(game.gameID, LaunchHealth.ladder(attempts, preset: GameOptionsStore.load(game.gameID).preset,
                                                                               profile: profile, hint: insight?.hint))
         }
-        return rate(facts)
+        // An anti-cheat game with no profile way gets one try: said before its first start (AntiCheatWay).
+        let locked = AntiCheatWay.locked(profile: profile, blocked: game.antiCheatBlock != nil,
+                                         filesAntiCheat: analysis?.antiCheat ?? [])
+        return AntiCheatWay.addingSentence(to: rate(facts), oneWay: game.platform == .windows
+            && AntiCheatWay.oneWayOnly(locked: locked, profileWay: profile?.graphics, started: facts.launch != nil))
     }
 }
 

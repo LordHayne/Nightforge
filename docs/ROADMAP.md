@@ -76,6 +76,10 @@ wenn sie einer Version zugeordnet sind.
       Paket 5 (Vorhang) fertig 13.12. auf `claude/smarter-start-p5-04`: „Versuch n von m“ beim Wegewechsel, die Zeit seit Play läuft
       sichtbar, „langer erster Start“ wird vorher gesagt, die dunkle Bühne hält Fenster-Lücken (10 s, länger erst nach Messung), Mac-Fassungen auf der
       Schirmebene gelten nicht mehr als verdeckt. Noch nicht live (Block H4–H6).
+      Paket 6 (Migration, Anti-Cheat) fertig 13.12. auf `claude/smarter-start-p6-04`: die Migration von „Ausgewogen“ kennt auch Epic-Profile
+      (kein MetalFX gegen das Profil, Bildratenlimit bleibt), Counter-Strike 2 ist als Anti-Cheat-Spiel markiert (mit der nächsten
+      signierten Liste), Anti-Cheat-Spiele ohne Profil-Weg sagen „Nightforge probiert hier nur einen Weg.“ und am Ende, warum kein
+      zweiter Versuch folgt. Noch nicht live (Block H10).
 - [ ] **Zuerst die Engine, mit voller Kraft** (Nutzer, 1.11.: „sobald das 0.3 draußen ist, geben wir richtig Gas mit
       Engine-Arbeit“). Anlass: Overwatch hängt beim Start (0 % CPU, kein Fenster). Die Ursache ist Blizzards Anti-Cheat
       unter Rosetta. Das läuft erst mit den Wine-Änderungen aus CrossOver 26.1 und macOS 26.5, unsere Engine winecx

@@ -895,6 +895,8 @@ enum L10n {
         "One more try …": "Noch ein Versuch …",
         "One more try, another way …": "Noch ein Versuch, auf anderem Weg …",
         "That didn't work.": "Das hat nicht geklappt.",
+        "A game with an anti-cheat gets only one try.": "Ein Spiel mit Anti-Cheat bekommt nur einen Versuch.",
+        "Nightforge tries only one way here.": "Nightforge probiert hier nur einen Weg.",
         "The game closed right away.": "Das Spiel ist gleich wieder zugegangen.",
         "Nightforge found the cause and starts the game once more.": "Nightforge hat die Ursache gefunden und startet das Spiel noch einmal.",
         "The game closed right away. Nightforge starts it once more.": "Das Spiel ist gleich wieder zugegangen. Nightforge startet es noch einmal.",

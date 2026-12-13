@@ -649,3 +649,14 @@ Für jedes Spiel, das hier zum ersten Mal startet und noch nicht in `tests/Start
   neuere aus `profiles/way-rules.json` des Testbaus und `wayRules` der signierten Liste).
 - [ ] **Danach:** `works`, `fails` und `proof` (Datum und Testbau) aus der Runde nachtragen, `bash tests/StartGuessTest/run.sh`.
   **Sehen:** die Zeile „blind: n/m“. Ein Spiel, aus dem danach eine Regel wird, wandert nach `games.json`.
+
+### H10. Anti-Cheat-Spiele: ein Weg (Paket 6, 10 min, ohne Spielstart)
+
+- [ ] Ein Spiel mit Anti-Cheat in den Dateien, ohne Profil-Weg, noch nie gestartet: **Sehen:** auf der Spielseite „Nightforge probiert hier
+  nur einen Weg.“ unter der Bewertung. Nach dem ersten bestätigten Start ist der Satz weg; bei einem Spiel mit Profil-Weg steht er nie da.
+- [ ] Scheitert der eine Weg: **Sehen:** der Vorhang sagt „Das hat nicht geklappt.“ und „Ein Spiel mit Anti-Cheat bekommt nur einen
+  Versuch.“, kein „Versuch 2 von …“. Nightforge wechselt nichts.
+- [ ] Nach der nächsten signierten Liste: Counter-Strike 2 zeigt „Anti-Cheat verhindert dieses Spiel auf dem Mac“ (wie andere gesperrte
+  Spiele), Team Fortress 2 und andere VAC-Spiele nicht. Die Liste baut der nächtliche Bot, signiert wird von Thomas.
+- [ ] Migration: Epic-Spiel mit gespeichertem „Ausgewogen“ und einem Profil ohne MetalFX, „Scharf & flüssig“ aus. **Sehen:** nach dem Start
+  der Version „Eigene“ ohne MetalFX, das Bildratenlimit des Profils (falls es eines hat).

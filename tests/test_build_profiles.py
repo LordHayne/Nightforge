@@ -544,7 +544,16 @@ class AntiCheatTests(unittest.TestCase):
         self.assertEqual(blocks, {
             "2183900": {"name": "Warhammer 40,000: Space Marine 2", "antiCheat": ["Easy Anti-Cheat"]},
             "3405690": {"name": "EA SPORTS FC™ 26", "antiCheat": ["EA anticheat"]},
+            "730": {"name": "Counter-Strike 2", "antiCheat": ["VAC"]},
         })
+
+    def test_only_counter_strike_2_is_marked_for_vac(self):
+        """VAC alone is harmless everywhere but Counter-Strike 2 (Steam app 730): there a player can't join a server."""
+        blocks = build_profiles.anticheat_blocks([
+            {"name": "Counter-Strike 2", "slug": "cs2", "status": "Supported", "anticheats": ["VAC"], "storeIds": {"steam": "730"}},
+            {"name": "Team Fortress 2", "slug": "tf2", "status": "Supported", "anticheats": ["VAC"], "storeIds": {"steam": "440"}},
+        ])
+        self.assertEqual(blocks, {"730": {"name": "Counter-Strike 2", "antiCheat": ["VAC"]}})
 
     def test_geforce_now_ids_come_from_the_file_kept_by_hand(self):
         good = {"from": "2026-11-15", "ids": {"1085660": "d176d1e5-2f3a-4b5c-8d9e-0123456789ab",

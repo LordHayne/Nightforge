@@ -132,8 +132,8 @@ struct SmallLogicTest {
     /// What the curtain says while Nightforge mends a start (LaunchRepair): one line, after the rule of 15.11.2026.
     static func repairs() {
         let all: [LaunchRepair] = [.looking, .again, .onceMore, .otherWay, .settingUp, .closerLook, .gaveUp, .rootAdded, .rootDeclined,
-                                   .keptPlace, .noOtherWay]
-        let ends: [LaunchRepair] = [.settingUp, .gaveUp, .rootDeclined, .keptPlace, .noOtherWay]
+                                   .keptPlace, .noOtherWay, .guarded]
+        let ends: [LaunchRepair] = [.settingUp, .gaveUp, .rootDeclined, .keptPlace, .noOtherWay, .guarded]
         for language in ["english", "german"] {
             UserDefaults.standard.set(language, forKey: AppLanguage.storageKey)
             for repair in all {

@@ -29,6 +29,8 @@ enum LaunchRepair: Equatable {
     case keptPlace
     /// Graphics chosen by hand, or nothing known about the game: no other way to try (NextStart.Step.noOtherWay).
     case noOtherWay
+    /// A game with an anti-cheat has had its one way (AntiCheatWay): no second try follows, and the curtain says why.
+    case guarded
 
     /// How long the honest end stands on the curtain before the library comes.
     static let endStands: TimeInterval = 3
@@ -38,7 +40,7 @@ enum LaunchRepair: Equatable {
         switch self {
         case .looking, .again, .onceMore, .otherWay, .closerLook, .rootAdded: return L10n.t("One more try …")
         case .settingUp: return L10n.t("Setting up …")
-        case .gaveUp, .keptPlace, .noOtherWay: return L10n.t("That didn't work.")
+        case .gaveUp, .keptPlace, .noOtherWay, .guarded: return L10n.t("That didn't work.")
         case .rootDeclined: return L10n.t("The game doesn't start this way.")
         }
     }
@@ -52,7 +54,7 @@ enum LaunchRepair: Equatable {
     /// (the coordinator's rule of 15.11.2026: "Sagt der Vorhang „Noch ein Versuch …“, muss einer kommen").
     var endsStart: Bool {
         switch self {
-        case .gaveUp, .rootDeclined, .keptPlace, .noOtherWay: return true
+        case .gaveUp, .rootDeclined, .keptPlace, .noOtherWay, .guarded: return true
         case .looking, .again, .onceMore, .otherWay, .settingUp, .closerLook, .rootAdded: return false
         }
     }
@@ -62,6 +64,7 @@ enum LaunchRepair: Equatable {
         case .settingUp: return L10n.t("Only the first time.")
         case .gaveUp, .keptPlace, .noOtherWay: return L10n.t("You'll be back in the library in a moment.")
         case .rootDeclined: return L10n.t("It doesn't run without the certificate.")
+        case .guarded: return L10n.t("A game with an anti-cheat gets only one try.")
         case .looking, .again, .onceMore, .otherWay, .closerLook, .rootAdded: return nil
         }
     }
@@ -80,6 +83,7 @@ enum LaunchRepair: Equatable {
         case .rootDeclined: return "the certificate isn't added, the start ends; asked again next time"
         case .keptPlace: return "a way that had worked ended without a picture again, it keeps its place; no further try, back to the library"
         case .noOtherWay: return "no other way to try (graphics chosen by hand, or nothing known about the game), back to the library"
+        case .guarded: return "a game with an anti-cheat has had its one way: no second try, back to the library"
         }
     }
 
@@ -98,16 +102,16 @@ enum LaunchRepair: Equatable {
     /// engine before has its own line (LaunchPhase.rollingBack). A proven way keeping its place and a way
     /// chosen by hand ended the start without a word up to 15.11.2026, right after "One more try …"
     /// (`looking`): they say the end now, as every way tried does.
-    static func after(_ step: NextStart.Step) -> LaunchRepair? {
+    static func after(_ step: NextStart.Step, locked: Bool = false) -> LaunchRepair? {
         switch step {
         case .again(_, let why):
             if why == [NextStart.engineBefore] { return nil }
             if why == [NextStart.closerLook] { return .closerLook }
             return why.contains("missing-runtime") ? .settingUp : .again
         case .way: return .otherWay
-        case .giveUp: return .gaveUp
+        case .giveUp: return locked ? .guarded : .gaveUp
         case .keepsItsPlace: return .keptPlace
-        case .noOtherWay: return .noOtherWay
+        case .noOtherWay: return locked ? .guarded : .noOtherWay
         }
     }
 }

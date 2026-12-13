@@ -416,22 +416,33 @@ actor ProfileStore {
         return profiles ?? [:]
     }
 
-    /// The games (`GameID.key`) whose profile rules MetalFX out, from the lists at hand, without waiting:
-    /// for the one migration that runs before the library shows. Steam's and GOG's; Epic's profiles go by a
-    /// namespace the game's key doesn't carry.
-    nonisolated func gamesWithoutMetalFX() -> Set<String> {
+    /// What the profiles say about the games, from the lists at hand, without waiting: for the one migration
+    /// that runs before the library shows. `withoutMetalFX` holds the games (`GameID.key`) whose profile rules
+    /// MetalFX out, `frameLimits` the ones with a limit of their own. Steam's, GOG's and Epic's: an Epic
+    /// profile goes by a catalog namespace, resolved here through the installed library's games.
+    nonisolated func migrationFacts() -> (withoutMetalFX: Set<String>, frameLimits: [String: Int]) {
         let lists = [bundledURL.flatMap { try? Data(contentsOf: $0) },
                      Signature.signedContents(of: Engine.supportDir.appendingPathComponent("profiles.json"), keys: keys)]
-        var games: Set<String> = []
+        var without: Set<String> = []
+        var limits: [String: Int] = [:]
         for data in lists.compactMap({ $0 }) {
             guard let document = try? JSONDecoder().decode(ProfileDocument.self, from: data),
                   document.formatVersion <= Self.supportedFormat else { continue }
-            for (key, value) in document.games where value.profile?.metalFX == false {
-                if let appID = Int(key) { games.insert(GameID.steam(appID).key) }
-                if key.hasPrefix("gog.") { games.insert(key) }
+            for (key, value) in document.games {
+                guard let profile = value.profile else { continue }
+                var gameKeys: [String] = []
+                if let appID = Int(key) { gameKeys = [GameID.steam(appID).key] }
+                if key.hasPrefix("gog.") { gameKeys = [key] }
+                if key.hasPrefix("epic.") {
+                    gameKeys = EpicStore.appNames(ofNamespace: String(key.dropFirst("epic.".count))).map { GameID.epic($0).key }
+                }
+                for gameKey in gameKeys {
+                    if profile.metalFX == false { without.insert(gameKey) }
+                    if let limit = profile.frameLimit { limits[gameKey] = limit }
+                }
             }
         }
-        return games
+        return (without, limits)
     }
 
     /// Games whose profile keeps them on the Windows version, from the list at hand: the library
