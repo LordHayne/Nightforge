@@ -49,7 +49,7 @@ final class PadFocus: ObservableObject {
         Dictionary(uniqueKeysWithValues: entries(in: window).map { ($0.id, $0.frame) })
     }
 
-    func hasItems(in window: NSWindow) -> Bool { !entries(in: window).isEmpty }
+    func hasItems(in window: NSWindow, zone: PadZone? = nil) -> Bool { !entries(in: window, zone: zone).isEmpty }
 
     /// The zone of the highlighted control when it's in `window`.
     func focusedZone(in window: NSWindow) -> PadZone? {
@@ -195,8 +195,9 @@ final class PadFocus: ObservableObject {
 }
 
 /// A part of a window the pad moves within: an open panel keeps the highlight to itself.
-/// `top` and `game` are Home's top bar and the selected game's buttons (PadRules.homeEntry).
-enum PadZone: Equatable { case panel, top, game }
+/// `top` and `game` are Home's top bar and the selected game's buttons (PadRules.homeEntry); `extra` is the card
+/// beside them (Epic's free game), reached sideways from the buttons (PadRules.homeSideways).
+enum PadZone: Equatable { case panel, top, game, extra }
 
 private struct PadReachableKey: EnvironmentKey { static let defaultValue = true }
 private struct PadZoneKey: EnvironmentKey { static let defaultValue: PadZone? = nil }

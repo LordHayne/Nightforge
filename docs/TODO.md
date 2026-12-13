@@ -12,7 +12,7 @@ Jeder Punkt nennt, wo man anfängt.
 - [x] **Gebaut, nicht live gesehen:** `EpicFreeGames.swift` (Auswertung als reine Funktion, Anfrage, Abrufregel), `EpicFreeCard.swift` (Modell mit
       Zwischenspeicher in Caches/Nightforge/EpicFree, Karte), eingehängt in `LibraryView` unten rechts ab 720 pt Fensterhöhe. Test: `tests/EpicFreeGamesTest/run.sh`
       (Fixture aus der Form in `docs/recherche/entdecken.md` 3.1, keine echte Anfrage). Schalter: `defaults write <Bundle-ID> epicFreeGames -bool false`.
-- [ ] Live prüfen (optional, `docs/LIVETEST-0.4.md`): echter Feed (Host ohne `-ipv4`, Land aus dem System), ob das Pad die Karte erreicht (sie liegt in keiner `padZone`),
+- [ ] Live prüfen (optional, `docs/LIVETEST-0.4.md`): echter Feed (Host ohne `-ipv4`, Land aus dem System), ob das Pad die Karte erreicht (Zone `.extra`: auf Home ↓ zu den Knöpfen des Spiels, dann → zur Karte, ← zurück, ↑ zu den Spielen; Reihenfolge ist in `PadRulesTest` geprüft, am Gerät nicht),
       Platz bei kleinen Fenstern und am Fernseher, Karte weg bei Flugmodus.
 - [ ] Danach ausbauen (Entdecken): „Nächste Woche“ als eigene Karte, Cover im Bildspeicher der Spiele statt eigener Datei.
 - [ ] build.sh --install: die App mit sauberer Umgebung öffnen (z. B. über open/launchd statt geerbter Shell-Umgebung). Bisher erbt Nightforge die Umgebung der aufrufenden

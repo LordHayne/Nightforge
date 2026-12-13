@@ -179,6 +179,14 @@ struct PadRulesTest {
         check(PadRules.homeLeaves(.game, dy: -1) && !PadRules.homeLeaves(.game, dy: 1), "up from the buttons back to the games, down stays")
         check(PadRules.homeLeaves(.top, dy: 1) && !PadRules.homeLeaves(.top, dy: -1), "down from the top bar back to the games, up stays")
         check(!PadRules.homeLeaves(.game, dy: 0) && !PadRules.homeLeaves(nil, dy: -1), "sideways stays; nothing else leaves")
+        // Epic's free game card at the foot of Home: right from the buttons, left back, up to the games.
+        check(PadRules.homeSideways(.game, dx: 1, cardThere: true) == .extra, "right from the buttons reaches the card")
+        check(PadRules.homeSideways(.game, dx: 1, cardThere: false) == nil, "no card, no step")
+        check(PadRules.homeSideways(.game, dx: -1, cardThere: true) == nil, "left from the buttons goes nowhere")
+        check(PadRules.homeSideways(.extra, dx: -1, cardThere: true) == .game, "left from the card back to the buttons")
+        check(PadRules.homeSideways(.extra, dx: 1, cardThere: true) == nil, "right from the card stays")
+        check(PadRules.homeSideways(nil, dx: 1, cardThere: true) == nil && PadRules.homeSideways(.top, dx: 1, cardThere: true) == nil, "the top bar and the games don't reach it")
+        check(PadRules.homeLeaves(.extra, dy: -1) && !PadRules.homeLeaves(.extra, dy: 1), "up from the card back to the games, down stays")
         // The overlay's cards in a list that scrolls (audit 0.4, OV1): a card below the edge is reached.
         check(PadRules.scrollsFirst(dy: 1, moreThatWay: true, targetInList: false),
               "down from the last card seen, more below, next control outside (Continue playing): the list moves first")

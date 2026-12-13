@@ -108,7 +108,15 @@ enum PadRules {
 
     /// A step that finds nothing more in its Home part: back to the games when it points at them.
     static func homeLeaves(_ zone: PadZone?, dy: Int) -> Bool {
-        (zone == .game && dy < 0) || (zone == .top && dy > 0)
+        (zone == .game && dy < 0) || (zone == .top && dy > 0) || (zone == .extra && dy < 0)
+    }
+
+    /// A sideways step the game's buttons have no more room for goes right to the card at the foot (Epic's free
+    /// game); from the card, left goes back to the buttons. nil: stays where it is.
+    static func homeSideways(_ zone: PadZone?, dx: Int, cardThere: Bool) -> PadZone? {
+        if zone == .game, dx > 0, cardThere { return .extra }
+        if zone == .extra, dx < 0 { return .game }
+        return nil
     }
 
     /// A step up or down from a control in a list that scrolls (the overlay's cards): the list moves first while it

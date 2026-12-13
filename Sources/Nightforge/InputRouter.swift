@@ -1332,9 +1332,15 @@ final class InputRouter {
             if model.route == .home, !model.showsFirstStart, !model.allGames.isEmpty {
                 if focus.focusedItem(in: window) != nil {
                     let zone = focus.focusedZone(in: window)
-                    if !focus.move(dx: step.dx, dy: step.dy, in: window, within: zone), PadRules.homeLeaves(zone, dy: step.dy) {
-                        focus.clear()
-                        return true
+                    if !focus.move(dx: step.dx, dy: step.dy, in: window, within: zone) {
+                        if let next = PadRules.homeSideways(zone, dx: step.dx, cardThere: focus.hasItems(in: window, zone: .extra)),
+                           focus.move(dx: 0, dy: -1, in: window, within: next) {
+                            return false
+                        }
+                        if PadRules.homeLeaves(zone, dy: step.dy) {
+                            focus.clear()
+                            return true
+                        }
                     }
                     return false
                 }

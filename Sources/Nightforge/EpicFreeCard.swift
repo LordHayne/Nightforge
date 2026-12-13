@@ -79,6 +79,7 @@ struct EpicFreeCard: View {
             }
         }
         .frame(width: 330, alignment: .leading)
+        .padZone(.extra)  // right from the game's buttons reaches it, left or up goes back (PadRules.homeSideways)
         .task { await free.refresh(gameRunning: !model.running.isEmpty) }
     }
 
