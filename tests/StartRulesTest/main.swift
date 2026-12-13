@@ -501,6 +501,65 @@ struct StartRulesTest {
         check(LaunchHealth.plan("New", attempts: first.attempts, index: 0, confirmed: true, analysis: unrealBoth, profile: nil, hint: nil, source: nil, sortGames: 2)
               .hasSuffix("it has worked on this Mac"), "its own proof is named before its sort's")
 
+        // Far Cry 3, 13.12.2026 (docs/ENTWURF-SMARTER-START.md 3.4, 4). Lines from the night's log, without paths of the player's.
+        let fc3 = "08b0:08b4:trace:loaddll:build_module Loaded L\"C:\\\\Program Files (x86)\\\\Ubisoft\\\\Ubisoft Game Launcher\\\\UplayWebCore.exe\" at 00400000: native\n"
+            + "04f4:04f8:trace:loaddll:build_module Loaded L\"Z:\\\\Games\\\\Far Cry 3\\\\bin\\\\farcry3.exe\" at 00400000: native\n"
+            + "08b0:08b4:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\d3d9.dll\" at 77DF0000: native\n"
+            + "[mvk-error] VK_ERROR_FEATURE_NOT_PRESENT: vkCreateDevice(): Requested physical device feature specified by the 5th flag\n"
+            + "err:   DxvkAdapter: Failed to create device\n"
+            + "08b0:08b4:trace:loaddll:free_modref Unloaded module L\"C:\\\\windows\\\\system32\\\\winevulkan.dll\" : builtin\n"
+        let work0 = folder()
+        defer { try? FileManager.default.removeItem(at: work0) }
+        let fcGame: Set<String> = ["farcry3.exe", "farcry3_d3d11.exe"]
+        check(GameLog.direct3D9Failed(in: fc3, layer: .dxmt), "no programs known: every line counts, as before")
+        check(!GameLog.direct3D9Failed(in: fc3, layer: .dxmt, programs: fcGame), "Far Cry 3: Ubisoft Connect's Chromium window's error isn't the game's")
+        check(!GameLog.direct3D9Failed(in: fc3, layer: .d3dmetal, programs: fcGame), "… nor on D3DMetal")
+        let fc3Game = fc3 + "04f4:04f8:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\d3d9.dll\" at 77DF0000: native\n"
+            + "err:   DxvkAdapter: Failed to create device\n"
+        check(GameLog.direct3D9Failed(in: fc3Game, layer: .dxmt, programs: fcGame), "the game's own error counts")
+        check(GameLog.direct3D9Failed(in: fc3Game, layer: .dxmt, programs: ["FarCry3.exe"]), "program names in any case")
+        check(!GameLog.direct3D9Failed(in: fc3Game, layer: .dxvk, programs: fcGame), "on DXVK's own way it's the layer failing, as before")
+        check(LogProcesses.lines(of: fcGame, in: noDevice) == noDevice, "a log without process ids stays whole")
+        check(LogProcesses.lines(of: [], in: fc3) == fc3, "nothing to filter by: the text stays")
+        let kept = LogProcesses.lines(of: fcGame, in: fc3)
+        check(!kept.contains("UplayWebCore") && kept.contains("farcry3.exe"), "the launcher's lines go, the game's stay")
+        let finding = StartDiagnosis.finding(logText: fc3, installDir: work0, gameFolder: "Far Cry 3", since: Date(), layer: .dxmt, hung: false,
+                                             prefix: work0.appendingPathComponent("none"), programs: fcGame)
+        check(!finding.direct3D9Failed, "the diagnosis of Far Cry 3's first start finds no Direct3D 9 failure")
+        let blamed = StartDiagnosis.finding(logText: fc3Game, installDir: work0, gameFolder: "Far Cry 3", since: Date(), layer: .dxmt, hung: false,
+                                            prefix: work0.appendingPathComponent("none"), programs: fcGame)
+        check(StartDiagnosis.diagnose(blamed).first?.remedy == .layer(.wined3d), "… with the game's error: WineD3D")
+
+        // The ladder grows by the layer the diagnosis names (LadderGrowth).
+        let farCry3 = GameAnalysis(apis: [.d3d9, .d3d10, .d3d11], is64Bit: false)
+        check(ids(farCry3, d3dMetal: true) == ["dxmt", "dxvk", "d3dmetal", "wined3d"], "R3: 32-bit with Direct3D 9 beside 10/11: WineD3D last")
+        check(ids(GameAnalysis(apis: [.d3d9, .d3d11], is64Bit: true), d3dMetal: true) == ["dxmt", "dxvk", "d3dmetal"], "R3: not for a 64-bit game")
+        check(ids(GameAnalysis(apis: [.d3d11], is64Bit: false), d3dMetal: true) == ["dxmt", "dxvk", "d3dmetal"], "R3: not without Direct3D 9")
+        check(ids(farCry3, d3dMetal: false) == ["dxmt", "dxvk", "wined3d"], "R3: without D3DMetal too")
+        let withoutWine = [LaunchAttempt(graphics: .dxmt), LaunchAttempt(graphics: .dxvk), LaunchAttempt(graphics: .d3dmetal)]
+        let named = StartDiagnosis.diagnose(StartFinding(direct3D9Failed: true, layer: .dxmt))
+        let grown = LadderGrowth.grown(ladder: withoutWine, index: 0, found: named, antiCheat: false, d3dMetal: true)
+        check(grown?.ladder.map(\.id) == ["dxmt", "dxvk", "d3dmetal", "wined3d"] && grown?.added.id == "wined3d", "the named way missing from the ladder comes on it")
+        check(grown.map { LadderGrowth.line("Far Cry 3", $0) }?.hasSuffix("added: the diagnosis named it (direct3d9)") == true, "the log line says it")
+        if let grown, case .way(let next, _) = NextStart.after(NextStart.Failed(ladder: grown.ladder, index: 0, found: named)) {
+            check(grown.ladder[next].graphics == .wined3d, "the next start is the added way, not DXVK")
+        } else {
+            check(false, "the next start is the added way, not DXVK")
+        }
+        check(LadderGrowth.grown(ladder: withoutWine, index: 0, found: named, antiCheat: true, d3dMetal: true) == nil, "a game with an anti-cheat never changes its way")
+        check(LadderGrowth.grown(ladder: withoutWine + [LaunchAttempt(graphics: .wined3d)], index: 0, found: named, antiCheat: false, d3dMetal: true) == nil,
+              "a way on the ladder isn't added twice")
+        check(LadderGrowth.grown(ladder: withoutWine, index: 0, found: [], antiCheat: false, d3dMetal: true) == nil, "nothing named: nothing added")
+        let noMetal = LadderGrowth.grown(ladder: [LaunchAttempt(graphics: .dxmt)], index: 0, found: [StartDiagnosis(id: "needs-d3d12", because: "", remedy: .layer(.d3dmetal))],
+                                         antiCheat: false, d3dMetal: false)
+        check(noMetal == nil, "D3DMetal isn't added where it isn't there")
+        let scratch = UserDefaults(suiteName: "start-rules-\(UUID().uuidString)")!
+        let fc3ID = GameID.steam(991_030)
+        check(LadderGrowth.applied(withoutWine, game: fc3ID, defaults: scratch) == withoutWine, "nothing kept: the ladder as it was")
+        LadderGrowth.keep(LaunchAttempt(graphics: .wined3d), for: fc3ID, defaults: scratch)
+        LadderGrowth.keep(LaunchAttempt(graphics: .wined3d), for: fc3ID, defaults: scratch)
+        check(LadderGrowth.applied(withoutWine, game: fc3ID, defaults: scratch).map(\.id) == ["dxmt", "dxvk", "d3dmetal", "wined3d"], "the next Play has it, once")
+
         if failures > 0 {
             print("\(failures) failed")
             exit(1)

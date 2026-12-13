@@ -5419,7 +5419,7 @@ final class LibraryModel: ObservableObject {
             // A preset fixes frame limit and MetalFX; "Most compatible" tries the safest way first.
             var options = GameOptionsStore.load(game.gameID).resolved(refreshRate: refreshRate, profile: profile)
             let automatic = game.bottle.isBuiltIn && options.graphics == .automatic
-            let attempts = LaunchHealth.ladder(insight?.attempts ?? [], preset: options.preset, profile: profile, hint: insight?.hint)
+            var attempts = LaunchHealth.ladder(insight?.attempts ?? [], preset: options.preset, profile: profile, hint: insight?.hint)
             // With an anti-cheat the way never changes by itself (LaunchHealth.advance, `locked`).
             let wayLocked = await waysLocked(game, profile: profile)
             if automatic {
@@ -5812,7 +5812,7 @@ final class LibraryModel: ObservableObject {
                 }.value
                 let drew = LaunchHealth.showedPicture(game.gameID, since: startedAt) || LaunchHealth.drewFrames(in: log, programs: programs)
                 // Direct3D 9 on a way whose Direct3D 9 is DXVK's: no way of the player's to answer that.
-                let direct3D9Failed = !drew && GameLog.direct3D9Failed(in: log, layer: layer)
+                let direct3D9Failed = !drew && GameLog.direct3D9Failed(in: log, layer: layer, programs: programs)
                 let crashed = wayConfirmed && !drew
                     && (GameLog.crashed(in: log) || !GameLog.crashReports(installDir: installDir, since: startedAt).isEmpty)
                 let pictureFor = LaunchHealth.pictureStood(game.gameID, since: startedAt, until: firstSecondsRunning[game.id])
@@ -5867,7 +5867,8 @@ final class LibraryModel: ObservableObject {
                     (found, endedAtBox) = await Task.detached(priority: .utility) {
                         guard !NextStart.handsOff(profile: profile, block: block, installDir: installDir) else { return (nil, nil) }
                         let finding = StartDiagnosis.finding(logText: log, installDir: installDir, gameFolder: folder,
-                                                             since: startedAt, layer: layer, hung: hung)
+                                                             since: startedAt, layer: layer, hung: hung,
+                                                             programs: Set(Engine.executables(in: installDir)))
                         // The test switch's finding comes on top here, past the anti-cheat's guard (StartDiagnosis.testFinding).
                         return (StartDiagnosis.withTestFinding(StartDiagnosis.diagnose(finding)), finding.reading.endedAtBox)
                     }.value
@@ -5994,6 +5995,13 @@ final class LibraryModel: ObservableObject {
                                       // one may still be on the list for a moment.
                                       canCarry: game.bottle.isBuiltIn && (!viaSteam || runningGame(.windows).map { $0.id == game.id } != false),
                                       lastWay: index + 1 >= attempts.count, proven: proven)
+                // The diagnosis names a layer the ladder lacks: it comes onto the ladder (LadderGrowth) instead of the
+                // next way being taken quietly. Kept for the game, so that the next Play has it too.
+                if onLadder, !wayLocked, let grown = LadderGrowth.grown(ladder: attempts, index: index, found: decides, antiCheat: antiCheat) {
+                    attempts = grown.ladder
+                    LadderGrowth.keep(grown.added, for: game.gameID)
+                    GameLog.note(LadderGrowth.line(game.name, grown))
+                }
                 let next = NextStart.after(NextStart.Failed(
                     // Locked: a ladder of the way it's on – nothing to move on to.
                     ladder: !onLadder ? [] : wayLocked ? [attempts[index]] : attempts, index: wayLocked ? 0 : index, proven: proven, learned: learned, recipe: recipe,

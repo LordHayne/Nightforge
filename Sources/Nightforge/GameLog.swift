@@ -275,8 +275,11 @@ enum GameLog {
     /// no device on MoltenVK – so the game draws with Direct3D 9 (Alan Wake on D3DMetal: "could not initialize
     /// your 3D graphics card", 11.11.2026). The log is shared: it counts once the start has failed anyway, never
     /// as a reason to end a game that runs.
-    static func direct3D9Failed(in text: String, layer: GraphicsLayer) -> Bool {
-        direct3D9IsDXVKs(on: layer) && graphicsFailed(in: text)
+    /// `programs`: the game's own programs (Engine.executables); only their lines count, not those of the launcher
+    /// the game hands over to – Far Cry 3's DXVK error came from Ubisoft Connect's Chromium window (LogProcesses).
+    /// Empty: every line, as before.
+    static func direct3D9Failed(in text: String, layer: GraphicsLayer, programs: Set<String> = []) -> Bool {
+        direct3D9IsDXVKs(on: layer) && graphicsFailed(in: LogProcesses.lines(of: programs, in: text))
     }
 
     /// The ways that aren't DXVK's and leave Direct3D 9 to it all the same.

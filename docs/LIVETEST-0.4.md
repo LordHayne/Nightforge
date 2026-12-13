@@ -585,8 +585,12 @@ Erst Spiele, die schon belegt sind, dann ein neues.
 
 ### H3. Far Cry 3 und Ubisoft Connect (Pakete 2 und 4, 20 min)
 
-- [ ] Far Cry 3 ohne gespeicherten Weg starten. **Sehen:** Die Leiter nennt WineD3D. Der Direct3D-9-Fehler von `UplayWebCore.exe`
-  zählt nicht als Fehler des Spiels.
+- [ ] Far Cry 3 ohne gespeicherten Weg starten. **Sehen:** Die Leiter nennt WineD3D als vierten Weg (Startplan-Zeile im Protokoll).
+  Der Direct3D-9-Fehler von `UplayWebCore.exe` zählt nicht als Fehler des Spiels: keine Diagnose-Zeile `direct3d9` allein
+  wegen seiner Zeilen. Kommt sie doch (Fehler aus `farcry3.exe`), steht im Protokoll „on to wined3d, added: the diagnosis named it“
+  nur, wenn WineD3D fehlte, und der nächste Play startet WineD3D statt DXVK.
+- [ ] Prüfen, dass die Zuordnung der Zeilen im echten Protokoll stimmt: Zeilen von `farcry3.exe` tragen vorn Prozess- und
+  Thread-Nummer, die DXVK-Zeilen ohne Nummer gehören zur Zeile davor.
 - [ ] Zeichnet das Fenster von Ubisoft Connect? Wenn nicht: ein Start mit d3d9 von Wine nur für die Ubisoft-Prozesse
   (Probe aus Paket 7). **Sehen:** Fenster, Anmeldung (die macht Thomas), danach startet das Spiel?
 

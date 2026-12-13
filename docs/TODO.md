@@ -17,9 +17,12 @@ Jeder Punkt nennt, wo man anfängt.
      jedes Bestätigen (`LaunchHealth.earlyEnd(crashReport:)`, `playerQuitConfirms`, `confirmOnceDrawing`, `review`), Schwarzbild nur mit
      zweitem Zeichen (`StartConfirm.swift`), `StartEvidence.summary` ohne `known`, dazu `summary(_:since: sinceStrict)`. Live: H1.
      Noch ohne Erkennung eines schwarzen Fensters selbst (nur die Regel); kommt, wenn ein Paket sie braucht.
-  2. Diagnose → Leiter: eine genannte Ebene, die fehlt, kommt dazu (`NextStart.way(answering:)`, Zeile 140 springt heute still
-     weiter). `GameLog.direct3D9Failed` nur für die Programme des Spiels. R3: WineD3D bei 32 Bit mit D3D9 neben 10/11.
-     Anlass: Far Cry 3, Befund im Plan § 4 (ein Fehler in Nightforge, nicht die Handumstellung).
+  2. ~~Diagnose → Leiter~~ **erledigt 13.12., `claude/smarter-start-p2-04`:** eine genannte Ebene, die fehlt, kommt ans Ende der
+     Leiter (`LadderGrowth.swift`, Aufruf in `LibraryModel` vor `NextStart.after`, Log „on to … added: the diagnosis named it“,
+     gemerkt je Spiel unter `launchHealth.added.<Spiel>`, nie bei Anti-Cheat). `GameLog.direct3D9Failed(programs:)` zählt nur Zeilen
+     der Spielprozesse (`LogProcesses.swift`: Prozess über die +pid-Zeilen und die geladene exe). R3 eingebaut (`LaunchHealth.attempts`,
+     `unknown`): WineD3D zuletzt bei 32 Bit mit D3D9 neben 10/11. Quote bleibt 14 von 22. Live: H3. Die Zeilen der Starter-Prozesse
+     zählen noch für nichts (Paket 7).
   3. Regeln als Daten (`profiles/way-rules.json` → `wayRules` in `profiles.json`): R1 (Unreal ab 4.26 mit DX12 → D3DMetal),
      R2b, Berichte unter die Regeln (R5), Sortenlernen ab gleicher Engine-Version (R6). Wartet auf Frage 2 und 3 an Thomas.
   4. Erkennung: Ubisoft Connect bei 32-Bit-Spielen (`upc_r1_loader.dll`, `UbisoftConnectInstaller.exe`), `d3d12From` in

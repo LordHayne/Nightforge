@@ -326,9 +326,9 @@ struct StartGuessTest {
         }
 
         // Far Cry 3: 32 bit, Direct3D 9 beside 10 and 11. Its ladder has no WineD3D today, so the diagnosis
-        // "Direct3D 9 failed, take WineD3D" had nowhere to go (13.12.2026); R3 gives it one.
+        // "Direct3D 9 failed, take WineD3D" had nowhere to go (13.12.2026); R3 gave it one, built in since package 2.
         if let farCry = fixture.games.first(where: { $0.key == "steam.220240" }) {
-            check(!files(farCry).contains { $0.graphics == .wined3d }, "Far Cry 3's ladder has WineD3D already: R3 has nothing to do")
+            check(files(farCry).last?.graphics == .wined3d && files(farCry).first?.graphics != .wined3d, "R3 is built in: WineD3D is Far Cry 3's last way, the first stays")
             check(ruled(["R3"])(farCry).contains { $0.graphics == .wined3d }, "R3 puts WineD3D on Far Cry 3's ladder")
         }
 

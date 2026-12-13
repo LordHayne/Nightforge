@@ -223,7 +223,7 @@ struct StartDiagnosis: Equatable {
     /// or a crash report's (Unreal catches it itself), as GameLog.illegalInstruction reads it. The caller
     /// leaves games with an anti-cheat out: their files aren't looked into.
     static func finding(logText: String, installDir: URL, gameFolder: String, since startedAt: Date, layer: GraphicsLayer,
-                        hung: Bool, prefix: URL = Engine.prefix) -> StartFinding {
+                        hung: Bool, prefix: URL = Engine.prefix, programs: Set<String> = []) -> StartFinding {
         let reading = CloserLook.read(logText, gameFolder: gameFolder)
         let reported = GameLog.crashReports(installDir: installDir, since: startedAt, prefix: prefix).contains {
             ((try? String(contentsOf: $0, encoding: .utf8)) ?? "").contains("EXCEPTION_ILLEGAL_INSTRUCTION")
@@ -233,7 +233,7 @@ struct StartDiagnosis: Equatable {
                      missingRuntimes: GameLog.missingRuntimes(in: logText, gameFolder: gameFolder),
                      illegalInstruction: GameLog.illegalInstruction(in: logText) || reported,
                      graphicsFailed: GameLog.graphicsFailed(in: logText, layer: layer),
-                     direct3D9Failed: GameLog.direct3D9Failed(in: logText, layer: layer),
+                     direct3D9Failed: GameLog.direct3D9Failed(in: logText, layer: layer, programs: programs),
                      hung: hung, layer: layer, reading: reading)
     }
 

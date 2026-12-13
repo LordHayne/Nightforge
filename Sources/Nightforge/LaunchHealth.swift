@@ -157,7 +157,8 @@ enum LaunchHealth {
         // A game whose files name no renderer may draw with Direct3D 9 after all: Wine's own Direct3D is its last
         // way then – without it no way could draw it (Alan Wake, 11.11.2026: D3DMetal, DXMT and DXVK, none of
         // which has a Direct3D 9 that gets a device here).
-        let unknown = analysis.apis.isEmpty ? [LaunchAttempt(graphics: .wined3d)] : []
+        // R3: a 32-bit game with Direct3D 9 beside 10/11 (Far Cry 3) may draw with 9 too: Wine's own Direct3D is on its ladder.
+        let unknown = analysis.apis.isEmpty || (analysis.is64Bit == false && analysis.usesD3D9) ? [LaunchAttempt(graphics: .wined3d)] : []
         // … and an older 32-bit one draws with Direct3D 9 far more often than with 11: its ways first.
         if analysis.apis.isEmpty, analysis.is64Bit == false, preferred == nil, filesDecide {
             let old: [GraphicsLayer] = vulkanLayer || kosmicKrisp ? [.dxvk, .wined3d] : [.wined3d]
@@ -296,8 +297,10 @@ enum LaunchHealth {
                          preset: GraphicsPreset, sort points: [String: Int], d3dMetal: Bool = Engine.d3dMetalReady,
                          vulkanLayer: Bool = Engine.vulkanLayerLoads,
                          kosmicKrisp: Bool = Engine.kosmicKrispReady) -> (attempts: [LaunchAttempt], hint: GraphicsLayer?, bySort: Bool) {
-        let base = attempts(for: analysis, profile: profile, hint: hint, game: game, preset: preset, d3dMetal: d3dMetal,
+        var base = attempts(for: analysis, profile: profile, hint: hint, game: game, preset: preset, d3dMetal: d3dMetal,
                             vulkanLayer: vulkanLayer, kosmicKrisp: kosmicKrisp)
+        // Ways the diagnosis named that the files' ladder lacked (LadderGrowth), kept at its end.
+        base.attempts = LadderGrowth.applied(base.attempts, game: game)
         guard profile?.graphics == nil, preset != .compatible, base.attempts.count > 1 else { return (base.attempts, base.hint, false) }
         if peek(game, base.attempts) != nil { return (base.attempts, base.hint, false) }
         let ids = base.attempts.map(\.id)
@@ -594,6 +597,7 @@ enum LaunchHealth {
 
     /// Choosing a layer by hand starts over: the player wants to try for themselves.
     static func reset(_ game: GameID) {
+        LadderGrowth.forget(game)
         UserDefaults.standard.removeObject(forKey: quitKey(game))
         UserDefaults.standard.removeObject(forKey: questionKey(game))
         UserDefaults.standard.removeObject(forKey: pictureKey(game))
