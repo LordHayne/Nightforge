@@ -7,6 +7,43 @@ Umstieg auf winecx 4.7.3 mit D3DMetal (PR #7), dem Controller-Paket (PR #8) und 
 Neue Punkte unten in den passenden Abschnitt, Erledigtes löschen (die Geschichte steht im Git-Log).
 Jeder Punkt nennt, wo man anfängt.
 
+## Leistungsanzeige im laufenden Spiel (13.12., `claude/hud-schalter-04`, Befund Thomas am Fernseher 12./13.12.)
+
+- [x] **Gebaut, in keinem Spiel gesehen:** Karte „Leistungsanzeige“ im Controller-Menü (`OverlayHUDTile` in `HUDSwitch.swift`,
+  A schaltet um, links Aus, rechts An, PadFocus `overlay.hud`), derselbe Zustand wie bisher: Nightforges Spiele und Mac-Fassungen
+  über den Schalter in Einstellungen › Erweitert (`Prefs.performanceHUD`), Spiele in CrossOver-Flaschen über ihre Option
+  (`options.metalHUD`). Die Regel der Optionen ist unverändert. Der Schalter in den Einstellungen wirkt während eines Spiels genauso
+  (`LibraryModel.hudSettingChanged`).
+- **Was live schaltet und warum (geprüft 13.12.):** Metal lädt Apples HUD nur, wenn das Spiel sein Gerät anlegt (`MTL_HUD_ENABLED`,
+  `MetalHudEnabled` im Info.plist oder `MetalForceHudEnabled` in den Defaults, die drei Schlüssel stehen in Metal nebeneinander);
+  später lädt es nichts mehr. Ein geladenes HUD zeigt oder versteckt `CAMetalLayer.developerHUDProperties` (`mode`), nur im
+  Spielprozess an der Ebene, die zeichnet (Test 8.11.). Daraus:
+  - **DXMT: ja**, wenn das Spiel mit HUD gestartet ist und das Grafikpaket den neuen Patch hat
+    (`engine/patches/dxmt-0.80-hud-toggle.patch`, nur `winemetal.so`): Nightforge setzt den Zustand der Darwin-Notification
+    `io.github.lordhayne.nightforge.hud` (1 an, 2 aus), DXMT übernimmt ihn mit dem nächsten Bild, ein angehaltenes Spiel beim
+    Weiterspielen. Die Spiele bekommen dafür `DXMT_HUD_TOGGLE=1` nur zusammen mit `MTL_HUD_ENABLED=1`; ohne HUD beim Start steht
+    nichts davon im Spiel. Ob das Paket den Patch hat, liest Nightforge am Namen in der `winemetal.so` der Engine
+    (`HUDSwitch.listens`, einmal je Datei). Steams Signatur heißt mit HUD jetzt `-hud2-`: ein Steam mit HUD startet einmal neu,
+    ohne HUD bleibt alles, `steamConfigVersion` bleibt 13.
+  - **D3DMetal, DXVK: nein, ab dem nächsten Start.** D3DMetal ist Apples geschlossene Bibliothek; DXVK zeichnet über MoltenVK auf
+    eine Ebene, die winecx' Mac-Treiber anlegt, und sein eigenes HUD liest `dxvk.conf` einmal. Ein Eingriff in `winemac.so` würde
+    beide erreichen, ist aber eine fremde Bibliothek mehr: nicht gebaut.
+  - **WineD3D:** OpenGL, das HUD zeigt dort nichts: keine Karte.
+  - **Mac-Fassungen:** `MetalForceHudEnabled` liest das Spiel beim Start (`MacGameHUD`): ab dem nächsten Start.
+  - **Anti-Cheat (NextStart.handsOff):** nie eine Bitte an das laufende Spiel; die Karte sagt „Bei Spielen mit Anti-Cheat ab dem
+    nächsten Start.“
+- [ ] **Grafikpaket mit dem Patch bauen:** `graphics.yml` (Push und Workflow nur mit Thomas' OK; der Merge nach `main` löst den
+  Lauf aus) oder lokal `scripts/build-dxmt-local.sh claude/hud-schalter-04`, das auf diesem Mac die Metal-Toolchain braucht
+  (`xcodebuild -downloadComponent MetalToolchain`, fehlt seit dem Umzug; Thomas' Wahl). Geprüft ist nur: alle acht DXMT-Patches
+  gehen der Reihe nach auf v0.80 (589adb7), `winemetal_unix.c` kompiliert ohne Warnung, der Kopf des Patches läuft in
+  `tests/HUDSwitchTest` gegen die App. Bis dahin sagt die Karte auch bei DXMT „ab dem nächsten Start“.
+- [ ] **Live:** Block I in `docs/LIVETEST-0.4.md`.
+- [ ] **Frage an Thomas:** Soll „An“ auch in einem Spiel sofort wirken, das ohne HUD gestartet ist? Das ginge nur, wenn jedes
+  DXMT-Spiel das HUD versteckt mitlädt. Für Steam-Spiele hieße das `MTL_HUD_ENABLED` in Steams Umgebung für alle Wege, und
+  D3DMetal, DXVK und Steams eigene Fenster zeigten es dann sichtbar. Vorher messen, was ein verstecktes HUD kostet (I9).
+- Der ungetestete Versuch `claude/dxmt-hud-toggle-033` (8.11.) ist damit überholt (anderer Name, setzte jede Ebene auch ohne Bitte).
+  Löschen des Zweigs nur durch Thomas.
+
 ## Smarter Start (13.12., `claude/smarter-start-plan-04`, Plan in `docs/ENTWURF-SMARTER-START.md`)
 
 - **Messung steht:** `tests/StartGuessTest` sagt für 22 belegte Spiele (Fixture `tests/StartGuessTest/fixtures/games.json`) den

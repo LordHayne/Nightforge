@@ -56,6 +56,8 @@ enum GameOverlay {
         var restart: (() async -> Void)? = nil
         /// Keeps the frame limit picked in the overlay for the game's next start (GameOptionsStore).
         var setFrameLimit: ((Int) async -> Void)? = nil
+        /// Keeps the performance HUD's switch where Settings or the game's options keep it (HUDSwitch.keep).
+        var setHUD: ((Bool) -> Void)? = nil
     }
 
     private static let state = State()
@@ -207,6 +209,20 @@ enum GameOverlay {
             await before?.value
             await keep(limit)
         }
+    }
+
+    /// The HUD's card: A turns it round (nil), left off, right on. Kept as Settings or the game's options keep it; where
+    /// the game's way listens (HUDSwitch.Reach.live), shown or hidden with its next frame – a stopped game's once it
+    /// runs on.
+    static func setHUD(_ wanted: Bool?) {
+        guard isOpen, let hud = state.context.hud, hud.reach != .none else { return }
+        let shown = wanted ?? !hud.shown
+        guard shown != hud.shown else { return }
+        state.context.hud?.shown = shown
+        let asked = hud.reach == .live && HUDSwitch.ask(shown: shown)
+        GameLog.note("Overlay: performance HUD \(shown ? "on" : "off") for \(state.game)"
+                     + (asked ? ", asked of the game at once" : ", from its next start"))
+        actions?.setHUD?(shown)
     }
 
     /// A on the screenshot card: the game's window where macOS keeps its screenshots, then a short line on the

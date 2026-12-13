@@ -1,0 +1,156 @@
+Nightforge: show or hide Apple's Metal HUD (Nightforge's "Performance HUD") while a game runs, from the controller
+menu or Settings, without a restart.
+
+Off unless the game starts with DXMT_HUD_TOGGLE=1. Nightforge sets that only together with MTL_HUD_ENABLED=1
+(Engine.gameEnvironment, Launcher.directEnvironment): Metal loads its HUD when it makes the device, and
+CAMetalLayer.developerHUDProperties can only show or hide a HUD that is there (a test program on macOS 27, x86_64
+under Rosetta, 8.11.2026). So a game started without the HUD gets it from its next start, and the app says so.
+Nightforge sets the state of the Darwin notification io.github.lordhayne.nightforge.hud and posts it (HUDSwitch.swift):
+1 shows, 2 hides. Each layer takes an ask once, on the main thread, keeping its other HUD properties; before the
+first ask nothing is touched. Per frame that costs one notify_check while nothing changes.
+
+Only winemetal.so changes. Local only: nothing is uploaded, nothing hooks the game, the HUD is Apple's own.
+Nightforge, December 2026; LGPL-2.1-or-later like the rest of the DXMT build (docs/ENTSCHEIDUNG-DXMT-LGPL.md).
+Checked: tests/HUDSwitchTest runs nightforge_hud.h against the app's side; winemetal_unix.c compiled with the
+patches on top of DXMT v0.80 (589adb7). Not yet seen in a game: docs/LIVETEST-0.4.md, block I.
+
+diff --git a/src/winemetal/unix/nightforge_hud.h b/src/winemetal/unix/nightforge_hud.h
+new file mode 100644
+index 0000000..e2dfddb
+--- /dev/null
++++ b/src/winemetal/unix/nightforge_hud.h
+@@ -0,0 +1,78 @@
++/* Changed by Nightforge, December 2026, to show or hide Apple's Metal HUD while a game runs (DXMT_HUD_TOGGLE);
++ * part of DXMT's build, LGPL-2.1-or-later. engine/patches/dxmt-0.80-hud-toggle.patch in Nightforge's repository.
++ *
++ * Off unless the game starts with DXMT_HUD_TOGGLE=1, which Nightforge sets only together with MTL_HUD_ENABLED=1:
++ * Metal loads its HUD when it makes the device, and a layer's developerHUDProperties can only show or hide a HUD
++ * that is there (a test program on macOS 27, x86_64 under Rosetta, 8.11.2026). Nightforge then sets the state of
++ * the Darwin notification below and posts it: 1 shows the HUD, 2 hides it, anything else is no ask. What was posted
++ * before this process listened is not taken: that state may be an earlier game's. By hand, while a game runs:
++ *
++ *   notifyutil -s io.github.lordhayne.nightforge.hud 2 -p io.github.lordhayne.nightforge.hud
++ *
++ * Plain C, so Nightforge's tests/HUDSwitchTest compiles this header as it is and runs it against the app. */
++#ifndef NIGHTFORGE_HUD_H
++#define NIGHTFORGE_HUD_H
++
++#include <notify.h>
++#include <stdatomic.h>
++#include <stdint.h>
++#include <string.h>
++
++#define NIGHTFORGE_HUD_NAME "io.github.lordhayne.nightforge.hud"
++#define NIGHTFORGE_HUD_FLAG "DXMT_HUD_TOGGLE"
++
++struct nightforge_hud {
++  /* NOTIFY_TOKEN_INVALID when it doesn't listen. */
++  int token;
++  /* How many asks it has taken; 0: none, and the layers stay as Metal made them. */
++  _Atomic uint64_t change;
++  /* What the last ask wants: 1 shown, 0 hidden. */
++  _Atomic int shown;
++};
++
++/* What a state asks for: 1 shows, 0 hides, -1 is no ask. */
++static inline int
++nightforge_hud_wanted(uint64_t state) {
++  return state == 1 ? 1 : state == 2 ? 0 : -1;
++}
++
++/* Once, before the first frame: listens only when `flag`, the variable's value, is "1". */
++static inline void
++nightforge_hud_listen(struct nightforge_hud *hud, const char *flag, const char *name) {
++  int first = 0;
++  hud->token = NOTIFY_TOKEN_INVALID;
++  atomic_store(&hud->change, 0);
++  atomic_store(&hud->shown, 1);
++  if (!flag || strcmp(flag, "1") != 0)
++    return;
++  if (notify_register_check(name, &hud->token) != NOTIFY_STATUS_OK) {
++    hud->token = NOTIFY_TOKEN_INVALID;
++    return;
++  }
++  /* The first check always says "changed". */
++  notify_check(hud->token, &first);
++}
++
++/* Each frame: the number of the ask in force, 0 while there is none, and in `shown` what it wants. While nothing
++ * changes this is one notify_check, a look at memory notifyd shares. The count is read before what it wants, which
++ * is written first: a frame never takes a new count with the old wish. */
++static inline uint64_t
++nightforge_hud_poll(struct nightforge_hud *hud, int *shown) {
++  int changed = 0;
++  uint64_t state = 0;
++  if (hud->token == NOTIFY_TOKEN_INVALID)
++    return 0;
++  if (notify_check(hud->token, &changed) == NOTIFY_STATUS_OK && changed &&
++      notify_get_state(hud->token, &state) == NOTIFY_STATUS_OK) {
++    int wanted = nightforge_hud_wanted(state);
++    if (wanted >= 0) {
++      atomic_store(&hud->shown, wanted);
++      atomic_fetch_add(&hud->change, 1);
++    }
++  }
++  uint64_t change = atomic_load(&hud->change);
++  *shown = atomic_load(&hud->shown);
++  return change;
++}
++
++#endif
+diff --git a/src/winemetal/unix/winemetal_unix.c b/src/winemetal/unix/winemetal_unix.c
+index 4744692..a697279 100644
+--- a/src/winemetal/unix/winemetal_unix.c
++++ b/src/winemetal/unix/winemetal_unix.c
+@@ -9,6 +9,9 @@
+ #include "objc/objc-runtime.h"
+ #include <bootstrap.h>
+ #include <mach/mach_port.h>
++/* Changed by Nightforge, December 2026, to show or hide Apple's Metal HUD while a game runs (DXMT_HUD_TOGGLE),
++ * LGPL-2.1-or-later: nightforge_hud.h and _MetalLayer_nextDrawable. */
++#include "nightforge_hud.h"
+ #define WINEMETAL_API
+ #include "../winemetal_thunks.h"
+ #include "../airconv_thunks.h"
+@@ -1490,9 +1493,41 @@ _MetalDrawable_texture(void *obj) {
+   return STATUS_SUCCESS;
+ }
+ 
++/* Nightforge: the HUD shown or hidden as Nightforge last asked (nightforge_hud.h). A layer takes each ask once and
++ * keeps its number; a new swapchain's layer takes the one in force. Nothing happens before the first ask. */
++static struct nightforge_hud nightforge_hud;
++static const char nightforge_hud_taken = 0;
++
++static void
++nightforge_hud_follow(CAMetalLayer *layer) {
++  static dispatch_once_t once;
++  dispatch_once(&once, ^{
++    nightforge_hud_listen(&nightforge_hud, getenv(NIGHTFORGE_HUD_FLAG), NIGHTFORGE_HUD_NAME);
++  });
++  int shown = 1;
++  uint64_t change = nightforge_hud_poll(&nightforge_hud, &shown);
++  if (!change)
++    return;
++  NSNumber *taken = objc_getAssociatedObject(layer, &nightforge_hud_taken);
++  if (taken && taken.unsignedLongLongValue == change)
++    return;
++  NSNumber *number = [[NSNumber alloc] initWithUnsignedLongLong:change];
++  objc_setAssociatedObject(layer, &nightforge_hud_taken, number, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
++  [number release];
++  /* On the main thread like the layer's other properties (_MetalLayer_setProps), but not waited for: this is the
++   * frame's thread. The block keeps the layer. What else the layer's HUD has set stays as it is. */
++  dispatch_async(dispatch_get_main_queue(), ^{
++    NSMutableDictionary *properties = [layer.developerHUDProperties mutableCopy] ?: [[NSMutableDictionary alloc] init];
++    properties[@"mode"] = shown ? @"default" : @"disabled";
++    layer.developerHUDProperties = properties;
++    [properties release];
++  });
++}
++
+ static NTSTATUS
+ _MetalLayer_nextDrawable(void *obj) {
+   struct unixcall_generic_obj_obj_ret *params = obj;
++  nightforge_hud_follow((CAMetalLayer *)params->handle);
+   params->ret = (obj_handle_t)[(CAMetalLayer *)params->handle nextDrawable];
+   return STATUS_SUCCESS;
+ }

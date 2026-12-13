@@ -40,6 +40,8 @@ struct OverlayContext: Equatable {
     var shotNote: String?
     /// A download under way, to look at.
     var download: OverlayDownload?
+    /// The performance HUD's switch (HUDSwitch); nil where it shows nothing.
+    var hud: OverlayHUD?
 }
 
 /// A download, as the overlay shows it: only looked at, steered later.
@@ -168,7 +170,7 @@ extension OverlayTile {
 enum OverlayTiles {
     static let all: [any OverlayTile] = [
         OverlayClockTile(), OverlayPadsTile(), OverlaySessionTile(),
-        OverlayVolumeTile(), OverlayFramesTile(), OverlayShotTile(), OverlayDownloadTile(),
+        OverlayVolumeTile(), OverlayFramesTile(), OverlayHUDTile(), OverlayShotTile(), OverlayDownloadTile(),
     ]
 
     /// The blocks to show, by zone; within one in the order of `tiles`.
@@ -517,7 +519,7 @@ private struct OverlayDownloadTile: OverlayTile {
 // MARK: - Pieces
 
 /// A card's title on the left, its value on the right.
-private struct OverlayCardLine: View {
+struct OverlayCardLine: View {
     let title: String
     let value: String?
     let metrics: OverlayMetrics
@@ -568,18 +570,19 @@ private struct OverlayLevel: View {
     }
 }
 
-/// 30 · 60 · no limit, the one chosen lit.
-private struct OverlaySegments: View {
+/// 30 · 60 · no limit, the one chosen lit; Off · On on the HUD's card (`label`).
+struct OverlaySegments: View {
     let values: [Int]
     let chosen: Int?
     let metrics: OverlayMetrics
+    var label: (Int) -> String = { $0 == 0 ? L10n.t("no limit") : "\($0)" }
 
     var body: some View {
         let m = metrics
         HStack(spacing: m(8)) {
             ForEach(values, id: \.self) { value in
                 let on = value == chosen
-                Text(value == 0 ? L10n.t("no limit") : "\(value)")
+                Text(label(value))
                     .font(size: m.text(24), weight: on ? .bold : .regular)
                     .foregroundStyle(on ? Theme.night : Theme.ink.opacity(0.8))
                     .lineLimit(1)

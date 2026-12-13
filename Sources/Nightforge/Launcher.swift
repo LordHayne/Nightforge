@@ -852,7 +852,7 @@ enum Launcher {
         }
         // With a closer look's channels when this start carries them (Engine.setCloserLook).
         environment["WINEDEBUG"] = Engine.wineDebug
-        if options.metalHUD { environment["MTL_HUD_ENABLED"] = "1" }
+        if options.metalHUD { environment.merge(HUDSwitch.environment(shown: true)) { _, hud in hud } }
         return environment
     }
 

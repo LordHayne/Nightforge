@@ -35,6 +35,8 @@ Protokoll für alle Punkte: `~/Library/Application Support/Nightforge/Logs/wine.
    F4 braucht 45 Minuten am Stück am Netzteil und einen Mac, der vorher 10 Minuten geruht hat.
 7. **Block H** (Smarter Start, gut 1,5 Stunden) erst, wenn die Pakete 1–5 aus `docs/ENTWURF-SMARTER-START.md` im Testbau sind;
    H7 startet nichts und geht jederzeit mit eingehängtem Laufwerk.
+8. **Block I** (Leistungsanzeige im laufenden Spiel, gut 30 min): I1 und I4 bis I8 gehen mit jedem Testbau dieses Zweigs, I2, I3 und I9
+   erst mit einer `winemetal.so`, die den neuen DXMT-Patch hat (wie Block B: bauen nur mit Thomas' OK).
 
 Immer zuerst `ps` auf ein zweites Nightforge prüfen und den Testbau über seinen Pfad öffnen (nicht über `open -b`).
 
@@ -660,3 +662,43 @@ Für jedes Spiel, das hier zum ersten Mal startet und noch nicht in `tests/Start
   Spiele), Team Fortress 2 und andere VAC-Spiele nicht. Die Liste baut der nächtliche Bot, signiert wird von Thomas.
 - [ ] Migration: Epic-Spiel mit gespeichertem „Ausgewogen“ und einem Profil ohne MetalFX, „Scharf & flüssig“ aus. **Sehen:** nach dem Start
   der Version „Eigene“ ohne MetalFX, das Bildratenlimit des Profils (falls es eines hat).
+
+## Block I: Leistungsanzeige im laufenden Spiel (`claude/hud-schalter-04`, gut 30 min)
+
+Gebaut am 13.12. nach Thomas' Befund am Fernseher: die Karte „Leistungsanzeige“ im Controller-Menü (beide Sticks 2 s halten) und der
+Schalter in Einstellungen › Erweitert wirken auf DXMT sofort, sonst ab dem nächsten Start. Warum je Weg: `docs/TODO.md` › „Leistungsanzeige
+im laufenden Spiel“.
+
+**Vorher:** Testbau dieses Zweigs. Für I2, I3 und I9 eine `winemetal.so` mit `dxmt-0.80-hud-toggle.patch`: aus einem `graphics.yml`-Lauf
+(Push und Workflow nur mit Thomas' OK) oder lokal mit `scripts/build-dxmt-local.sh claude/hud-schalter-04` (braucht die Metal-Toolchain,
+`xcodebuild -downloadComponent MetalToolchain`, Thomas' Wahl). Einspielen bei beendetem Steam und ohne laufendes Spiel: die Datei aus
+`<Bauordner>/out/claude_hud-schalter-04/x86_64-unix/` über `~/Library/Application Support/Nightforge/Components/winecx/4.7.3/Libraries/Wine/lib/wine/x86_64-unix/winemetal.so`
+kopieren (die Datei hat einen zweiten Namen in `Nightforge Game.app/Contents/MacOS/`, `cp` ändert beide). Rückweg: dieselbe Datei aus
+`Components/graphics/<Version>/graphics/x86_64-unix/`. Danach einmal prüfen, dass Steam startet.
+
+- [ ] **I1. Ohne neues Grafikpaket (5 min).** Leistungsanzeige an, ein DXMT-Spiel (OxyRail) starten, Overlay öffnen. **Sehen:** Karte
+  „Leistungsanzeige · An“ unter „Bildrate“ mit „Gilt ab dem nächsten Start.“; im Protokoll „Overlay blocks: … hud (next start)“.
+  Nichts verspricht ein sofortiges Umschalten, das die alte `winemetal.so` nicht kann.
+- [ ] **I2. DXMT, mit Anzeige gestartet (10 min).** Mit der neuen `winemetal.so`: Steam startet beim ersten Spielstart einmal neu (Signatur
+  `-hud2-`). Overlay öffnen: Karte ohne Satz darunter. A drücken, „Weiterspielen“. **Sehen:** Die Anzeige ist mit dem ersten Bild weg,
+  das Spiel ruckelt dabei nicht; im Protokoll „Overlay: performance HUD off for …, asked of the game at once“. Wieder an: gleiche Stelle,
+  gleiche Größe, gleiche Zeilen. Links und Rechts auf der Karte: Aus und An. Ein reines Online-Spiel, das unter dem Overlay weiterläuft:
+  Die Anzeige wechselt schon bei offenem Overlay.
+- [ ] **I3. Aus den Einstellungen während des Spiels (5 min).** Spiel läuft, „Zu Nightforge“, Einstellungen › Erweitert › „Leistungsanzeige
+  in Spielen“ umschalten, zurück ins Spiel. **Sehen:** Die Anzeige folgt; im Protokoll „Settings: performance HUD …, asked of … at once“;
+  kein Steam-Neustart, solange das Spiel läuft. Der neue Hilfetext unter dem Schalter passt in zwei Zeilen.
+- [ ] **I4. Mit ausgeschalteter Anzeige gestartet (5 min).** Overlay, An. **Sehen:** „Gilt ab dem nächsten Start.“, die Anzeige kommt
+  nicht; beim nächsten Start ist sie da (Steam startet dafür einmal neu, wie bisher).
+- [ ] **I5. D3DMetal und DXVK (5 min).** Wukong-Benchmark (D3DMetal) und ein Spiel auf DXVK: **Sehen:** „Gilt ab dem nächsten Start.“, der
+  Wechsel kommt mit dem nächsten Start. Auf D3DMetal 4.0 erscheint das HUD laut Notiz nicht (`docs/TODO.md`, „MTL_HUD erscheint unter
+  D3DMetal 4.0 nicht“): dort nur notieren.
+- [ ] **I6. Mac-Fassung (5 min, Valheim).** **Sehen:** „Gilt ab dem nächsten Start.“; beim nächsten Start Anzeige an bzw. aus
+  (`MetalForceHudEnabled`, noch nie live gesehen).
+- [ ] **I7. Anti-Cheat (2 min, Overwatch, nur das Overlay).** **Sehen:** „Bei Spielen mit Anti-Cheat ab dem nächsten Start.“, im Protokoll
+  kein „asked of the game“.
+- [ ] **I8. WineD3D (2 min, ein altes DirectX-9-Spiel auf WineD3D).** **Sehen:** keine Karte (auch „Bildrate“ fehlt dort);
+  das Pad springt von der Lautstärke zum Bildschirmfoto.
+- [ ] **I9. Kosten eines versteckten HUD (15 min, mit Block F).** Messlauf (`gameTest.measurePlay`) eines DXMT-Spiels dreimal: Anzeige aus
+  beim Start, an beim Start, an beim Start und per Overlay versteckt. **Messen:** Ø FPS, 1-%-Tief und GPU-Zeit. Beim versteckten Lauf
+  können die `metal-HUD:`-Zeilen fehlen (der Modus „disabled“ schaltet vielleicht auch das Mitschreiben ab): notieren. Das Ergebnis
+  beantwortet Thomas' offene Frage, ob jedes DXMT-Spiel das HUD versteckt mitladen soll (`docs/TODO.md`).

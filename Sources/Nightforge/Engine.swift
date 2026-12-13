@@ -98,8 +98,9 @@ enum Engine {
             "DXVK_STATE_CACHE_PATH": windowsPath(dxvkStateCache),
         ]
         // Apple's Metal HUD: DXMT draws with Metal directly, so this is its FPS display. Only an
-        // environment variable turns it on, and games get theirs from Steam, hence app-wide.
-        if Prefs.performanceHUD { env["MTL_HUD_ENABLED"] = "1" }
+        // environment variable turns it on, and games get theirs from Steam, hence app-wide. With it our DXMT
+        // listens, so the controller menu can hide and show it again while the game runs (HUDSwitch).
+        env.merge(HUDSwitch.environment(shown: Prefs.performanceHUD)) { _, hud in hud }
         if frameLog { env.merge(frameLogEnvironment(hudShown: Prefs.performanceHUD)) { _, log in log } }
         return env
     }
@@ -207,7 +208,9 @@ enum Engine {
         let launch = launchSettings.withLock { $0 }
         // The library's version: a new one restarts Steam, and that ends a session begun with the old (applyLibraryVersion).
         // Its content as well: another Nightforge may have put an older one into the data folder and started Steam with it.
-        return "\(steamConfigVersion)-lib\(DockHider.sessionVersion)\(DockHider.fingerprint().map { "." + $0 } ?? "")-hud\(Prefs.performanceHUD ? 1 : 0)-gamemode\(Prefs.gameMode ? 1 : 0)-"
+        // "-hud2": the HUD with our DXMT listening (HUDSwitch.variable). A Steam started with "-hud1" lacks the variable and
+        // restarts once; a player without the HUD keeps "-hud0", and steamConfigVersion stays, with the launches it remembers.
+        return "\(steamConfigVersion)-lib\(DockHider.sessionVersion)\(DockHider.fingerprint().map { "." + $0 } ?? "")-hud\(Prefs.performanceHUD ? 2 : 0)-gamemode\(Prefs.gameMode ? 1 : 0)-"
             + launch.environment.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: ",")
             + (launch.retina ? "-retina" : "") + (WineSandbox.enabled ? "-sandbox" : "")
             + (msync ? "" : "-nomsync") + (GameLog.extraWineDebug.map { "-debug" + $0 } ?? "")

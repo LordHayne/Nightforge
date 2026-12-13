@@ -1019,6 +1019,8 @@ final class LibraryModel: ObservableObject {
     /// What each game's last start held it to, and whether nothing of Nightforge's was in it (NextStart.handsOff):
     /// for the overlay's frame-rate card.
     private var startLimits: [GameID: (limit: Int, handsOff: Bool)] = [:]
+    /// What each Windows game in Nightforge's Wine had of the performance HUD at its last start (HUDSwitch.Start).
+    private var hudStarts: [GameID: HUDSwitch.Start] = [:]
     /// The "Welcome back" sheet after a real session (a minute or more).
     @Published var sessionSummary: SessionSummary?
     private var goneFor = 0
@@ -2858,6 +2860,9 @@ final class LibraryModel: ObservableObject {
         // Not while a Windows game still plays to the device before (audit 0.4, OV2): the card would change one it isn't heard on.
         if case .shown(let volume) = SystemVolume.tile(), !(game.platform == .windows && GameAudio.gameStillOn != nil) { context.volume = volume }
         context.download = overlayDownload()
+        context.hud = HUDSwitch.card(platform: game.platform, builtIn: game.bottle.isBuiltIn, reachesMac: MacGameHUD.reaches(game),
+                                     graphics: graphics, handsOff: context.handsOff, start: hudStarts[game.gameID],
+                                     kept: HUDSwitch.kept(platform: game.platform, builtIn: game.bottle.isBuiltIn, options: options))
         let looked = context
         Task {
             let pids = await Task.detached(priority: .userInitiated) {
@@ -2889,11 +2894,21 @@ final class LibraryModel: ObservableObject {
                     let next = OverlayRules.withFrameLimit(GameOptionsStore.load(game.gameID), limit, refreshRate: refreshRate,
                                                            profile: profile, running: graphics)
                     GameOptionsStore.save(next, for: game.gameID)
-                })
+                },
+                setHUD: { shown in HUDSwitch.keep(shown, for: game) })
             GameOverlay.open(game.name, pids: pids, pause: pauses, on: GameDisplay.gameScreen, symbols: padSymbols,
                              soundStaysOn: game.platform == .windows ? GameAudio.gameStillOn : nil, context: context,
                              actions: actions)
         }
+    }
+
+    /// Settings' HUD switch while a game runs: one that started with the HUD on a way that listens shows or hides it with
+    /// its next frame (HUDSwitch). Every other game takes it from its next start, as before.
+    func hudSettingChanged(_ shown: Bool) {
+        guard let game = allGames.first(where: { running[$0.id] != nil && hudStarts[$0.gameID]?.live == true }),
+              HUDSwitch.ask(shown: shown)
+        else { return }
+        GameLog.note("Settings: performance HUD \(shown ? "on" : "off"), asked of \(game.name) at once")
     }
 
     /// The first download under way, for the overlay's card: how far, how long still, how many more.
@@ -5541,6 +5556,14 @@ final class LibraryModel: ObservableObject {
                     learning = false
                 }
                 startLimits[game.gameID] = (frameLimit, handsOff)
+                if game.bottle.isBuiltIn, let runner {
+                    // A start straight (Epic, GOG) takes the game's own option too (Launcher.directEnvironment).
+                    let shown = Prefs.performanceHUD || (!viaSteam && options.metalHUD)
+                    let layer = options.graphics == .automatic ? Engine.defaultGraphics : options.graphics
+                    let wine = URL(fileURLWithPath: runner)
+                    let listens = shown && layer == .dxmt && !handsOff ? await Engine.offMain { HUDSwitch.dxmtListens(wine: wine) } : false
+                    hudStarts[game.gameID] = HUDSwitch.start(shown: shown, graphics: layer, handsOff: handsOff, dxmtListens: listens)
+                }
                 // A limit set by a preset, by hand or by the battery says nothing about what the game
                 // holds, and mustn't wipe what was learned for Automatic.
                 if game.bottle.isBuiltIn, learning {

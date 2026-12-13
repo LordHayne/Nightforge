@@ -274,12 +274,15 @@ private struct GeneralSettings: View {
                 Toggle(isOn: $performanceHUD) {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(L10n.t("Performance HUD in games"))
-                        Text(L10n.t("Shows frames per second and frame times while you play. Takes effect at the next game start."))
+                        Text(L10n.t("Shows frames per second and frame times while you play. Can also be switched in Nightforge's menu during a game; depending on the game it changes at once or from the next start."))
                             .font(size: 10)
                             .foregroundStyle(.secondary)
                     }
                 }
-                .onChange(of: performanceHUD) { _, _ in model.applySteamSettings() }
+                .onChange(of: performanceHUD) { _, shown in
+                    model.applySteamSettings()
+                    model.hudSettingChanged(shown)
+                }
                 .padFocus("settings.hud", toggle: $performanceHUD)
                 Toggle(isOn: $notifyDownloads) {
                     VStack(alignment: .leading, spacing: 3) {

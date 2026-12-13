@@ -141,6 +141,12 @@ wenn sie einer Version zugeordnet sind.
 - [ ] Spiele, die einen Fremd-Launcher brauchen, als Steam-Fassung ohne Launcher freischalten (Overwatch 2,
       Diablo IV, D2R). Danach Rockstar über Steam (nur Story), dann über Epic (`docs/recherche/launcher.md`).
 - [ ] Das große Controller-Overlay (heute die kleine Fassung mit L3+R3).
+- [ ] **Leistungsanzeige im laufenden Spiel umschalten** (Befund Thomas am Fernseher, 12./13.12.: ein Schalter im Controller-Menü,
+      der sofort wirkt, ebenso aus den Einstellungen). Gebaut auf `claude/hud-schalter-04`: Karte „Leistungsanzeige“ im Overlay,
+      gleicher Zustand wie Einstellungen und Optionen. Sofort wirkt sie auf DXMT, wenn das Spiel mit Anzeige gestartet ist und das
+      Grafikpaket `dxmt-0.80-hud-toggle.patch` hat (Paket noch nicht gebaut); D3DMetal, DXVK, Mac-Fassungen und Spiele mit Anti-Cheat
+      ab dem nächsten Start, WineD3D ohne Karte. Warum je Weg: `docs/TODO.md` › „Leistungsanzeige im laufenden Spiel“. Live: Block I in
+      `docs/LIVETEST-0.4.md`.
 - [ ] **Suchen mit dem Controller** (Nutzer, 1.11.). Heute springt Y ins Suchfeld, getippt wird noch mit der Tastatur.
   - Eigene Bildschirmtastatur im Glas-Stil, unten eingeblendet: Steuerkreuz/Stick wählt, A tippt, X löscht, Y setzt ein
     Leerzeichen, B schließt.

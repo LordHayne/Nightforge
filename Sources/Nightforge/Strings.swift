@@ -549,8 +549,8 @@ enum L10n {
             "Wie DirectX 10/11 zur Grafik des Mac kommt. DXMT übersetzt direkt nach Metal und ist meist schneller; DXVK nimmt den Umweg über Vulkan und läuft mit mehr Spielen.",
 
         "Performance HUD in games": "Leistungsanzeige in Spielen",
-        "Shows frames per second and frame times while you play. Takes effect at the next game start.":
-            "Zeigt Bilder pro Sekunde und Frametimes beim Spielen. Gilt ab dem nächsten Spielstart.",
+        "Shows frames per second and frame times while you play. Can also be switched in Nightforge's menu during a game; depending on the game it changes at once or from the next start.":
+            "Zeigt Bilder pro Sekunde und Frametimes beim Spielen. Lässt sich auch im Spiel in Nightforges Menü schalten; je nach Spiel wirkt es sofort oder ab dem nächsten Start.",
 
         "Game Mode": "Spielmodus",
         "Gives games priority on the CPU and graphics and halves Bluetooth latency for controllers and headphones. Turn it off if a game's sound crackles.":
@@ -1047,6 +1047,7 @@ enum L10n {
         "at most %ld": "höchstens %ld",
         "no limit": "ohne Grenze",
         "Applies from the next start.": "Gilt ab dem nächsten Start.",
+        "In games with anti-cheat, from the next start.": "Bei Spielen mit Anti-Cheat ab dem nächsten Start.",
         "Screenshot": "Bildschirmfoto",
         "Take Now": "Jetzt aufnehmen",
         "Needs the Screen Recording permission, given in System Settings with a mouse.":

@@ -265,8 +265,8 @@ struct GameOverlayTest {
         let clickAdjusts = Dictionary(uniqueKeysWithValues: OverlayTiles.all.compactMap { tile in
             tile.focus(in: full).map { (tile.id, $0.clickAdjusts && $0.adjust != nil) }
         })
-        check(clickAdjusts == ["volume": true, "frames": false, "shot": false],
-              "a click changes the volume by its side; on the frame rate and the picture it stays A (\(clickAdjusts))")
+        check(clickAdjusts == ["volume": true, "frames": false, "hud": false, "shot": false],
+              "a click changes the volume by its side; on the frame rate, the HUD and the picture it stays A (\(clickAdjusts))")
 
         MainActor.assumeIsolated {
             _ = NSApplication.shared
@@ -306,6 +306,7 @@ struct GameOverlayTest {
             state.context.platform = .windows
             state.context.volume = SystemVolume.State(volume: 0.5, muted: false, canMute: true)
             state.context.screenRecording = true
+            state.context.hud = OverlayHUD(shown: false, reach: .live)
             state.shown = true
             let window = NSWindow(contentRect: NSRect(x: -6_000, y: -6_000, width: 1512, height: 982), styleMask: [.borderless],
                                   backing: .buffered, defer: false)
@@ -335,7 +336,7 @@ struct GameOverlayTest {
             }
             var marked: Bool { light.animation(forKey: "marker") != nil }
             mark()
-            for id in ["overlay.volume", "overlay.frames", "overlay.shot", "overlay.continue", "overlay.quit", "overlay.volume"] {
+            for id in ["overlay.volume", "overlay.frames", "overlay.hud", "overlay.shot", "overlay.continue", "overlay.quit", "overlay.volume"] {
                 PadFocus.shared.focus(id)
                 settle(window)
                 check(PadFocus.shared.focusedItem(in: window) != nil, "\(id) is on the leaf")
@@ -344,6 +345,7 @@ struct GameOverlayTest {
             }
             state.context.volume?.volume = 0.5625
             state.context.frameLimit = 30
+            state.context.hud?.shown = true
             state.context.shotNote = "Saved"
             state.lateController = true
             settle(window)
