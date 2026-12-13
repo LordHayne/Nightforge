@@ -35,6 +35,10 @@ enum GameBackdrop {
         @Published var progress: Double?
         /// Steam's window stands on the curtain: the mark gives way, a bar at the bottom says what to do.
         @Published var steamAsks = false
+        /// "Try 2 of 3" once the start goes another way (CurtainCount); nil on the first.
+        @Published var tries: String?
+        /// When the player pressed Play: the line's time runs from there (CurtainCount.line). nil: no clock on this curtain.
+        @Published var playSince: Date?
         /// What it asks, said at the top, with a seam round its window (`seam`) and the way to answer (SteamQuestion).
         @Published var question: QuestionLook?
         /// Steam's window on the curtain, in the curtain's coordinates, once it's there.
@@ -107,8 +111,17 @@ enum GameBackdrop {
     }
 
     /// The curtain over the screen while `game` starts; `tip` for a curtain that comes up for it.
-    static func raise(_ game: String, on screen: NSScreen?, tip: LaunchTip? = nil, gameOn: @escaping @MainActor () -> Bool) {
-        put(game, on: screen, stage: .starting, tip: tip, gameOn: gameOn)
+    /// `clock`: the curtain of a Play, whose line counts the time since it (CurtainCount); not one that comes up again
+    /// for a hint after the game's start.
+    static func raise(_ game: String, on screen: NSScreen?, tip: LaunchTip? = nil, clock: Bool = false,
+                      gameOn: @escaping @MainActor () -> Bool) {
+        put(game, on: screen, stage: .starting, tip: tip, clock: clock, gameOn: gameOn)
+    }
+
+    /// The count of this try, as CurtainCount.tryText has it; nil on the first.
+    static func setTries(_ tries: String?) {
+        guard state.stage == .starting, state.tries != tries else { return }
+        state.tries = tries
     }
 
     /// What's happening: the step at once, the why once the curtain has been up a few seconds, so
@@ -373,7 +386,7 @@ enum GameBackdrop {
     /// game ends: asked again after half a second and after one and a half, not at every look.
     nonisolated static func asksFrontAgain(look: Int) -> Bool { look == 10 || look == 30 }
 
-    private static func put(_ game: String, on screen: NSScreen?, stage: Stage, tip: LaunchTip? = nil,
+    private static func put(_ game: String, on screen: NSScreen?, stage: Stage, tip: LaunchTip? = nil, clock: Bool = false,
                             gameOn: @escaping @MainActor () -> Bool) {
         guard let screen = screen ?? NSScreen.main else { return }
         hiding?.cancel()
@@ -385,6 +398,8 @@ enum GameBackdrop {
             state.tip = tip
             state.wayOut = nil
             state.progress = nil
+            state.tries = nil
+            state.playSince = clock ? Date() : nil
             state.buttons = []
             state.steamAsks = false
             state.question = nil
@@ -638,6 +653,7 @@ struct BackdropView: View {
                     .frame(maxWidth: 560)
                     .opacity(state.stage == .starting && state.detail != nil ? 1 : 0)
                     .animation(.easeInOut(duration: 0.5), value: state.detail)
+                CurtainRunLine(tries: state.stage == .starting ? state.tries : nil, since: state.stage == .starting ? state.playSince : nil)
                 if state.stage == .starting, !state.buttons.isEmpty {
                     // What to press now, each button with its word: where the player has to do something.
                     HStack(spacing: 22) {
@@ -678,6 +694,27 @@ struct BackdropView: View {
         switch state.stage {
         case .starting: return state.step ?? " "
         case .behind, .returning: return " "
+        }
+    }
+}
+
+/// The count of the try and the time since Play, in one quiet line that stands in a place that is there anyway: it ticks
+/// once a second, nothing else on the page moves with it (CurtainCount). The clock starts to show after 20 s.
+private struct CurtainRunLine: View {
+    let tries: String?
+    let since: Date?
+
+    var body: some View {
+        if let since {
+            TimelineView(.periodic(from: since.addingTimeInterval(1), by: 1)) { context in
+                Text(CurtainCount.line(tries: tries, elapsed: context.date.timeIntervalSince(since)) ?? " ")
+                    .monospacedDigit()
+                    .font(size: 14)
+                    .foregroundStyle(Theme.muted.opacity(0.75))
+                    .frame(height: 22)
+            }
+        } else {
+            Text(tries ?? " ").font(size: 14).foregroundStyle(Theme.muted.opacity(0.75)).frame(height: 22)
         }
     }
 }

@@ -856,6 +856,8 @@ enum L10n {
         "Getting Steam ready for the game …": "Steam wird für das Spiel vorbereitet …",
         "Steam starts again with the settings this game needs.": "Steam startet mit den Einstellungen neu, die dieses Spiel braucht.",
         "The first time takes a little longer.": "Beim ersten Mal dauert es etwas länger.",
+        "The first start of this game takes a few minutes.": "Der erste Start dieses Spiels dauert ein paar Minuten.",
+        "Try %lld of %lld": "Versuch %lld von %lld",
         "Steam needs you to sign in – its window is open.": "Steam möchte, dass du dich anmeldest – sein Fenster ist offen.",
         "Installing what the game needs from Windows. Only the first time.": "Installiert, was das Spiel von Windows braucht. Nur beim ersten Mal.",
         "Installing .NET, which this game needs. Only the first time.": "Installiert .NET, das dieses Spiel braucht. Nur beim ersten Mal.",

@@ -424,7 +424,7 @@ Kette läuft am Ende jedes Pakets einmal.
 | 2 | **Diagnose → Leiter** (3.4, R3), **erledigt 13.12. (`claude/smarter-start-p2-04`)** | Sonnet | Leiter wächst um die genannte Ebene. `direct3D9Failed` nur für Spielprozesse. R3. Log-Zeile beim Hinzufügen | StartRulesTest/NextStart: Far Cry 3 (UplayWebCore-Zeilen zählen nicht, `farcry3.exe`-Fehler schon, WineD3D kommt dazu) |
 | 3 | **Regeln als Daten** (7, R1, R2b, R5, R6), **erledigt 13.12. (`claude/smarter-start-p3-04`)** | Opus | `way-rules.json`, Auswertung in `fromFiles`, Berichte unter die Regeln, Sortenlernen ab gleicher Version, `build-profiles.py`, StartGuessTest liest die Datei | StartGuessTest-Pin 20 von 22. Kein Spiel mit getestetem Profil ändert seinen Weg |
 | 4 | **Erkennung ausbauen** (3.1), **erledigt 13.12. (`claude/smarter-start-p4-04`)** | Sonnet | Ubisoft-32-Bit und Installer, `d3d12From` in `GameKind`, Probe `tests/StartGuessProbe` (keine Testreihe, nur lesen) zum Nachmessen auf dem Laufwerk | GameAnalysisTest mit Dateibäumen von Far Cry 3 und Guardians (nur Namen) |
-| 5 | **Vorhang** (3.5) | Sonnet | Zähler und laufende Zeit, „langer erster Start“, dunkle Bühne bei Fenster-Lücken, Schirmebene bei Mac-Fassungen | GameStage-Tests aus den Zeilen von Dying Light und Deliver Us Mars |
+| 5 | **Vorhang** (3.5), **erledigt 13.12. (`claude/smarter-start-p5-04`)** | Sonnet | Zähler und laufende Zeit, „langer erster Start“, dunkle Bühne bei Fenster-Lücken, Schirmebene bei Mac-Fassungen | GameStage-Tests aus den Zeilen von Dying Light und Deliver Us Mars |
 | 6 | **Kleinpaket Migration** (Befund aus dem Gegenlesen) | Sonnet | `GameOptionsStore.migrated` (`Launcher.swift:388-402`): MetalFX `.automatic` statt `.on`, wenn kein Profil bekannt ist (Epic, `Profiles.swift:410` kennt nur Steam/GOG). Das Bildratenlimit des Profils nicht verlieren | MenuMigrationTest: Epic-Spiel mit „Ausgewogen“, Profil ohne MetalFX, Schön & flüssig aus |
 | 7 | **Starter, die nicht zeichnen** (3.4a) | Opus | AppDefaults für die Prozesse von Ubisoft Connect, Writecopy | nur nach Live-Befund H3 |
 
@@ -434,6 +434,13 @@ Paket 4 gebaut: Ubisoft Connect auch über die 32-Bit-Lader und die Installer (`
 (EA AntiCheat, nProtect GameGuard, XIGNCODE3; PunkBuster bewusst nicht, es zählt nur online und steht in den Listen als `antiCheatOnline`; kein Code und keine Daten aus FileDetectionRuleSets, Frage 1 bleibt offen),
 Probe `tests/StartGuessProbe/run.sh [--json] [Ordner …]` (liest nur, nennt Spiele nach Ordnername, kein Pfad). Die Quote bleibt
 20 von 22, blind 0/0. Tests: `tests/GameAnalysisTest` mit den Dateibäumen von Far Cry 3 und Guardians (nur Namen).
+
+Paket 5 gebaut: Zeile „Versuch n von m“ (ab dem zweiten Weg, nie bei festem Weg oder Anti-Cheat) und die Zeit seit Play, ab 20 s
+sekundenweise (`CurtainCount.swift`, eine kleine `TimelineView` in `GameBackdrop`); „Der erste Start dieses Spiels dauert ein paar
+Minuten.“ vorher, wenn die Dateien es sagen (32 Bit auf WineD3D oder Unreal 3, noch kein Bild auf diesem Weg); die Lücke ohne Fenster
+hält die dunkle Bühne 15 s (`GameStage.endingPatience` von 10 auf 15, die Entscheidung vom 22.11. gilt damit nicht mehr); bei einer
+Mac-Fassung zählt ein Fenster in Schirmgröße auf der Ebene des eigenen Schirms als Bild (`GameProcesses.showsWindow(ownScreen:)`,
+aus `LibraryModel.ownScreenPicture`). Tests: `tests/GameStageTest` (Dying Light, Deliver Us Mars), `tests/CurtainCountTest`.
 
 Paket 3 vor 4 ist möglich, weil die Messung schon steht. Paket 7 wartet auf die Live-Runde.
 

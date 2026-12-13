@@ -73,6 +73,9 @@ wenn sie einer Version zugeordnet sind.
       Paket 4 (Erkennung) fertig 13.12. auf `claude/smarter-start-p4-04`: Ubisoft Connect bei 32-Bit-Spielen und über die Installer,
       `d3d12From` in `GameKind`, vier weitere Anti-Cheat-Systeme nach Dateinamen, Probe `tests/StartGuessProbe` zum Nachmessen auf dem
       Laufwerk (liest nur). Quote unverändert 20 von 22.
+      Paket 5 (Vorhang) fertig 13.12. auf `claude/smarter-start-p5-04`: „Versuch n von m“ beim Wegewechsel, die Zeit seit Play läuft
+      sichtbar, „langer erster Start“ wird vorher gesagt, die dunkle Bühne hält Fenster-Lücken bis 15 s, Mac-Fassungen auf der
+      Schirmebene gelten nicht mehr als verdeckt. Noch nicht live (Block H4–H6).
 - [ ] **Zuerst die Engine, mit voller Kraft** (Nutzer, 1.11.: „sobald das 0.3 draußen ist, geben wir richtig Gas mit
       Engine-Arbeit“). Anlass: Overwatch hängt beim Start (0 % CPU, kein Fenster). Die Ursache ist Blizzards Anti-Cheat
       unter Rosetta. Das läuft erst mit den Wine-Änderungen aus CrossOver 26.1 und macOS 26.5, unsere Engine winecx

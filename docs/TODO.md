@@ -36,8 +36,13 @@ Jeder Punkt nennt, wo man anfängt.
      Live: H3, H7. **Offen:** `launcher` ist als Bedingung nutzbar, aber keine Regel nutzt es; eine Regel kommt erst mit einer Messung
      (H7). Die Fixture kennt `d3d12From` und `launcher` noch nicht: H7 trägt sie aus der Probe (`--json`) nach. Die breitere
      Anti-Cheat-Liste nach FileDetectionRuleSets hängt weiter an Frage 1.
-  5. Vorhang: „Versuch 2 von 3“ mit laufender Zeit, dunkle Bühne bei Fenster-Lücken (Deliver Us Mars), kein Fehlalarm bei
-     Mac-Fassungen auf der Schirmebene (Dying Light, `GameStage.hiddenByOwnFullScreen`).
+  5. ~~Vorhang~~ **erledigt 13.12., `claude/smarter-start-p5-04`:** „Versuch 2 von 3“ ab dem zweiten Weg (nie bei festem Weg oder
+     Anti-Cheat) und die Zeit seit Play ab 20 s sekundenweise (`CurtainCount.swift`, `CurtainRunLine` in `GameBackdrop`); „Der erste
+     Start dieses Spiels dauert ein paar Minuten.“ vorher bei 32 Bit auf WineD3D oder Unreal 3 (`curtainLongStart`); dunkle Bühne
+     15 s bei Fenster-Lücken (`GameStage.endingPatience` 10 → 15); Mac-Fassung: eigenes Fenster in Schirmgröße auf der Schirmebene
+     gilt als Bild (`showsWindow(ownScreen:)`). Live: H4, H5, H6. **Offen:** der Hinweis „Das Vollbild verdeckt das Spiel“ darf ein
+     laufendes Spiel auch sonst nicht nach vorn überdecken (Beobachtung der Nacht, hier nicht angefasst); die erste Zeile zählt nur
+     Wege dieses Plays, nicht frühere Plays.
   6. Migration (Befund aus dem Gegenlesen von `heinzel/menue-umbau-04`): `GameOptionsStore.migrated` setzt MetalFX `.on`, auch
      wo das Profil es ausschließt, weil `ProfileStore.gamesWithoutMetalFX` keine Epic-Schlüssel kennt. Fix: `.automatic`, wenn
      unbekannt; das Bildratenlimit des Profils nicht verlieren.

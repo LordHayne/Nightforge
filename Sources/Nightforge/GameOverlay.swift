@@ -883,17 +883,27 @@ enum GameProcesses {
     /// Whether one of `pids` shows a window of a game's size on screen (CGWindowList's entries):
     /// what the curtain waits for. Small ones – a splash, a launcher's dialog – don't count, nor
     /// does a captured display's black shield (`isShield`).
-    nonisolated static func showsWindow(_ windows: [[String: Any]], pids: Set<pid_t>) -> Bool {
+    ///
+    /// `ownScreen`: the screen's bounds, given for a Mac version of a game. Its window lies on the level of its own
+    /// capture's shield, sized like the screen (Dying Light on 13.12.2026: 1920×1080 on L2147483628, a game that
+    /// plays on): that one is its picture. A Windows game's shield is Wine's, never a picture (`isShield`).
+    nonisolated static func showsWindow(_ windows: [[String: Any]], pids: Set<pid_t>, ownScreen: CGRect? = nil) -> Bool {
         windows.contains { window in
             let level = (window[kCGWindowLayer as String] as? NSNumber)?.intValue ?? 0
             guard let owner = (window[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value, pids.contains(owner),
-                  level >= 0, !isShield(level: level),
+                  level >= 0, !isShield(level: level) || ownScreenPicture(window, ownScreen),
                   (window[kCGWindowAlpha as String] as? NSNumber)?.doubleValue ?? 1 > 0,
                   let bounds = window[kCGWindowBounds as String] as? [String: Any],
                   let width = (bounds["Width"] as? NSNumber)?.doubleValue, let height = (bounds["Height"] as? NSNumber)?.doubleValue
             else { return false }
             return width >= 640 && height >= 360
         }
+    }
+
+    /// A window on the shield's level that is a Mac version's own picture: it covers the screen shown (`ownScreen`).
+    nonisolated static func ownScreenPicture(_ window: [String: Any], _ ownScreen: CGRect?) -> Bool {
+        guard let ownScreen, let frame = bounds(window) else { return false }
+        return covers(window, ownScreen) && frame.width >= ownScreen.width * 0.95 && frame.height >= ownScreen.height * 0.95
     }
 
     /// A window of the game's that waits for an answer – a driver warning, an EULA, a launcher's
@@ -1092,26 +1102,26 @@ enum GameProcesses {
     /// On the Space shown, or (`anySpace`) wherever it is: a game's window opens in its own Space
     /// or the desktop's while Nightforge's full screen is shown, and only the list of all windows
     /// has it then.
-    nonisolated static func showsWindow(_ pids: Set<pid_t>, anySpace: Bool = false) -> Bool {
+    nonisolated static func showsWindow(_ pids: Set<pid_t>, anySpace: Bool = false, ownScreen: CGRect? = nil) -> Bool {
         let options: CGWindowListOption = anySpace ? [.optionAll, .excludeDesktopElements] : [.optionOnScreenOnly]
         guard !pids.isEmpty, let windows = CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[String: Any]]
         else { return false }
-        return showsWindow(windows, pids: pids)
+        return showsWindow(windows, pids: pids, ownScreen: ownScreen)
     }
 
     /// `pids` have a captured display's shield on the Space shown and no picture above it: the screen
     /// is black, whatever the game draws (`isShield`).
-    nonisolated static func onlyShield(_ windows: [[String: Any]], pids: Set<pid_t>) -> Bool {
-        !showsWindow(windows, pids: pids) && windows.contains { window in
+    nonisolated static func onlyShield(_ windows: [[String: Any]], pids: Set<pid_t>, ownScreen: CGRect? = nil) -> Bool {
+        !showsWindow(windows, pids: pids, ownScreen: ownScreen) && windows.contains { window in
             guard let owner = (window[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value, pids.contains(owner) else { return false }
             return isShield(level: (window[kCGWindowLayer as String] as? NSNumber)?.intValue ?? 0)
         }
     }
 
-    nonisolated static func onlyShield(_ pids: Set<pid_t>) -> Bool {
+    nonisolated static func onlyShield(_ pids: Set<pid_t>, ownScreen: CGRect? = nil) -> Bool {
         guard !pids.isEmpty, let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]]
         else { return false }
-        return onlyShield(windows, pids: pids)
+        return onlyShield(windows, pids: pids, ownScreen: ownScreen)
     }
 
     /// The game's own full screen hides its picture: the shield on the screen is its own capture's, its window of a
@@ -1136,11 +1146,11 @@ enum GameProcesses {
 
     /// What the stage watch needs to know of the game's windows; `page`: Nightforge's page behind it;
     /// `level`: the level of its window over the screen shown (`screen`), when it has one.
-    nonisolated static func onStage(_ pids: Set<pid_t>, page: Int?, screen: CGRect?) -> (here: Bool, anywhere: Bool, pageOver: Bool, level: Int?) {
+    nonisolated static func onStage(_ pids: Set<pid_t>, page: Int?, screen: CGRect?, ownScreen: CGRect? = nil) -> (here: Bool, anywhere: Bool, pageOver: Bool, level: Int?) {
         guard !pids.isEmpty, let shown = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]]
         else { return (false, false, false, nil) }
-        let here = showsWindow(shown, pids: pids)
-        return (here, here || showsWindow(pids, anySpace: true), page.map { pageCovers(shown, page: $0, pids: pids) } ?? false,
+        let here = showsWindow(shown, pids: pids, ownScreen: ownScreen)
+        return (here, here || showsWindow(pids, anySpace: true, ownScreen: ownScreen), page.map { pageCovers(shown, page: $0, pids: pids) } ?? false,
                 screen.flatMap { pictureLevel(shown, pids: pids, screen: $0) })
     }
 

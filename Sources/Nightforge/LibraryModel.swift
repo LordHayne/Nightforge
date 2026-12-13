@@ -142,6 +142,8 @@ final class LibraryModel: ObservableObject {
     @Published private(set) var updateSpeed: String?
     /// The start in progress is the game's first with these graphics: its shaders get built.
     @Published private(set) var launchBuildsShaders = false
+    /// The files say this start is a long first one (CurtainCount.longFirstStart): the curtain says so under its line.
+    private var curtainLongStart = false
 
     /// The line under the Play button while a game starts: why it takes a moment.
     var launchHint: String? {
@@ -1549,7 +1551,7 @@ final class LibraryModel: ObservableObject {
         comingBackSince = nil
         stagePids = []
         stageAskers = []
-        GameBackdrop.raise(game.name, on: GameDisplay.gameScreen, tip: tip) { [weak self] in self?.gameOnStage == true }
+        GameBackdrop.raise(game.name, on: GameDisplay.gameScreen, tip: tip, clock: true) { [weak self] in self?.gameOnStage == true }
         InputRouter.hidePointerForGame()  // Nightforge in front still
         curtainWatch = Task { await watchCurtain(game) }
         stageWatch?.cancel()
@@ -1882,9 +1884,11 @@ final class LibraryModel: ObservableObject {
             // its own) is the game's side too: no handing over, no curtain again.
             let gameFront = front.map(pids.contains) ?? false || companion
             frontSince = gameFront ? (frontSince ?? Date()) : nil
+            let ownScreen = Self.ownScreenPicture(of: game)
             let (here, anywhere, asking, windows, shieldOnly, size) = await Task.detached(priority: .utility) {
-                (GameProcesses.showsWindow(pids), GameProcesses.showsWindow(pids, anySpace: true), GameProcesses.questionWindow(pids),
-                 GameProcesses.windowList(pids), GameProcesses.onlyShield(pids), GameProcesses.windowSize(pids))
+                (GameProcesses.showsWindow(pids, ownScreen: ownScreen), GameProcesses.showsWindow(pids, anySpace: true, ownScreen: ownScreen),
+                 GameProcesses.questionWindow(pids), GameProcesses.windowList(pids), GameProcesses.onlyShield(pids, ownScreen: ownScreen),
+                 GameProcesses.windowSize(pids))
             }.value
             if here, let size {
                 if firstPicture == nil { firstPicture = size } else if size != firstPicture { firstSizeKept = false }
@@ -2096,7 +2100,10 @@ final class LibraryModel: ObservableObject {
             let page = GameBackdrop.pageNumber
             let known = pids
             let screen = GameDisplay.gameScreen.map { GameProcesses.cgRect($0.frame) }
-            let windows = await Task.detached(priority: .utility) { GameProcesses.onStage(known, page: page, screen: screen) }.value
+            let ownScreen = Self.ownScreenPicture(of: game)
+            let windows = await Task.detached(priority: .utility) {
+                GameProcesses.onStage(known, page: page, screen: screen, ownScreen: ownScreen)
+            }.value
             if windows.pageOver {
                 GameBackdrop.stepAside()
                 GameLog.note("Stage: the page lay over \(game.name)'s picture, it goes behind")
@@ -2156,7 +2163,7 @@ final class LibraryModel: ObservableObject {
             // Its own full screen hiding its picture after the curtain went (GameStage.hiddenByOwnFullScreen): one more
             // read of the window list, only while it's in front with no picture.
             let onlyOwnShield = gameFront && !windows.here
-                ? await Task.detached(priority: .utility) { GameProcesses.onlyShield(known) }.value : false
+                ? await Task.detached(priority: .utility) { GameProcesses.onlyShield(known, ownScreen: ownScreen) }.value : false
             if await fullScreenOnStage(game, hides: stage.hiddenByOwnFullScreen(stageLook, onlyOwnShield: onlyOwnShield),
                                        gameFront: gameFront, pictureHere: windows.here, pids: pids, handedBack: &handedBack) { continue }
             // Its picture gone with the game still in front (GameStage.wentDark): the curtain now, as when another app
@@ -2204,6 +2211,12 @@ final class LibraryModel: ObservableObject {
             InputRouter.bringPointer(into: frame)
             GameLog.note("Pointer: brought to macOS' question over \(game.name)")
         }
+    }
+
+    /// The screen's bounds for a Mac version, whose own window on the level of its capture's shield is its picture
+    /// (GameProcesses.showsWindow, `ownScreen`; Dying Light, 13.12.2026). nil for a Windows game: Wine's shield is none.
+    static func ownScreenPicture(of game: Game) -> CGRect? {
+        game.platform == .mac ? GameDisplay.gameScreen.map { GameProcesses.cgRect($0.frame) } : nil
     }
 
     /// The stage's part in the full-screen hint (GameStage.hiddenByOwnFullScreen), when the game's own full screen
@@ -2390,6 +2403,7 @@ final class LibraryModel: ObservableObject {
                                                   firstTime: launchingID != nil && phase == nil
                                                       && Self.longFirstTime(phase: launchPhase, repair: launchRepair, shaders: shaders && gameRuns,
                                                                             waited: GameBackdrop.upFor),
+                                                  longStart: launchingID != nil && phase == nil && curtainLongStart,
                                                   announcement: announces ? MacOSQuestionHelp.announcement : nil),
                                progress: progress,
                                buttons: Self.curtainButtons(asks: asks, errorBox: errorBox, macOSAsks: macOSAsks, pad: pad))
@@ -2476,11 +2490,13 @@ final class LibraryModel: ObservableObject {
     /// may ask at a first start (`announcement`), else that shaders are built only once (`shaders`). A question of
     /// macOS's the start doesn't wait for is in the look's line only.
     nonisolated static func curtainDetail(sentence: String?, asks: Bool, errorBox: Bool = false, pad: Bool = false,
-                                          macOSAsks: Bool = false, firstTime: Bool = false, announcement: String? = nil) -> String? {
+                                          macOSAsks: Bool = false, firstTime: Bool = false, longStart: Bool = false,
+                                          announcement: String? = nil) -> String? {
         if macOSAsks { return L10n.t("Answer with the mouse or trackpad.") }
         if asks, errorBox { return pad ? L10n.t("Nightforge takes care of the rest.") : L10n.t("Press OK – Nightforge takes care of the rest.") }
         if asks { return pad ? nil : L10n.t("Answer with the mouse or trackpad.") }
-        return sentence ?? announcement ?? (firstTime ? LaunchPhase.firstTimeSentence : nil)
+        return sentence ?? announcement ?? (longStart ? CurtainCount.longStartSentence : nil)
+            ?? (firstTime ? LaunchPhase.firstTimeSentence : nil)
     }
 
     /// The step the curtain names: a question on it – macOS's (`macOSAsks`) or the game's (`asks`) –
@@ -5239,6 +5255,7 @@ final class LibraryModel: ObservableObject {
         launchNeedsConfirmation = false
         launchPhase = nil
         launchBuildsShaders = false
+        curtainLongStart = false
         return launchNumber
     }
 
@@ -5250,6 +5267,7 @@ final class LibraryModel: ObservableObject {
         launchNeedsConfirmation = false
         launchPhase = nil
         launchBuildsShaders = false
+        curtainLongStart = false
     }
 
     /// The player left a start on the curtain. What it waits for may not be interruptible (Steam coming
@@ -5464,6 +5482,8 @@ final class LibraryModel: ObservableObject {
             // Starts of this Play that ended at a window of the game's own that says nothing Nightforge can read
             // (LaunchHealth.endedAtUnreadableWindow): the second such end is the player's choice.
             var unreadableEnds = 0
+            // The ways this Play has started on, for the curtain's count ("Try 2 of 3", CurtainCount).
+            var startedWays: [String] = []
             starts: while true {
                 // Another way after one that didn't take: the curtain stays up through all the next
                 // one needs first (an engine, runtimes, Steam restarted for its settings), saying so.
@@ -5553,6 +5573,11 @@ final class LibraryModel: ObservableObject {
                 let layer = options.graphics == .automatic ? (profile?.graphics ?? Engine.defaultGraphics) : options.graphics
                 // Watched once with each new engine build or way, so one the newest engine crashes is noticed.
                 let way = LaunchAttempt(graphics: layer, arguments: arguments).id
+                // The curtain's count from the second way on, and the word on a long first start before it begins.
+                let tryNumber = CurtainCount.note(&startedWays, way: way)
+                GameBackdrop.setTries(CurtainCount.tryText(number: tryNumber, total: CurtainCount.total(
+                    ladder: automatic ? attempts.count : 0, number: tryNumber, locked: wayLocked)))
+                curtainLongStart = CurtainCount.longFirstStart(analysis: analysis, graphics: layer, confirmed: wayConfirmed)
                 if let build, EngineRollback.shared.needsWatch(game.gameID, build: build, way: way) { watchFirstSeconds = true }
                 StartDiagnosis.remember([], for: game.gameID)  // an earlier start's
                 // Step C: this start's debug channels – on for a closer look or the engine test's switch, off

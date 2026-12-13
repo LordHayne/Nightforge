@@ -46,8 +46,10 @@ struct GameStage {
     /// game's own Quit comes well before its window closes.
     static let leftWithin: TimeInterval = 0.5
     /// How long the curtain raised for a picture that went stays with the game's process still there.
-    /// A game ending takes a few seconds; one still there after this runs on, and the stage has it.
-    static let endingPatience: TimeInterval = 10
+    /// A game ending takes a few seconds; one still there after this runs on, and the stage has it. Also the gap a
+    /// game leaves between two loading screens with its process alive (Deliver Us Mars, 13.12.2026: the library showed
+    /// between them): the dark stage holds for this long instead. 15 s since Smarter Start package 5 (10 s before).
+    static let endingPatience: TimeInterval = 15
 
     /// The game's picture went and another app has the front, nobody having asked for it: what a game
     /// looks like as it ends, its process lingering (ABZU at 16:05 on 8.11.: Steam's Wine in front, the

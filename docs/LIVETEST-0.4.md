@@ -613,15 +613,18 @@ Erst Spiele, die schon belegt sind, dann ein neues.
 ### H4. Deliver Us Mars: Lücke zwischen Ladebildschirmen (Paket 5, 10 min)
 
 - [ ] Vom Menü in das Spiel laden. **Sehen:** keine Bibliothek zwischen den Ladebildschirmen; im Protokoll die Fenster-Lücke mit Dauer.
+  Die dunkle Bühne hält jetzt bis 15 s (`Stage: … no window left`). Dauert eine Lücke länger, zeigt das Protokoll, wie lang.
 
 ### H5. Dying Light (Paket 5, 5 min)
 
-- [ ] Start bis ins Spiel. **Sehen:** kein „Das Vollbild verdeckt das Spiel“ beim Laden.
+- [ ] Start bis ins Spiel. **Sehen:** kein „Das Vollbild verdeckt das Spiel“ beim Laden; im Protokoll „picture here“ auch bei
+  1920×1080 auf der Ebene 2147483628 (Mac-Fassung). Ein Windows-Spiel auf der Schirmebene zählt weiter nicht als Bild (Overwatch).
 
 ### H6. Batman: Arkham Asylum, langer erster Start (Paket 5, 10 min)
 
-- [ ] Start auf WineD3D. **Sehen:** Der Vorhang sagt vorher, dass der erste Start dauert, und die Zeit läuft sichtbar. Fragt Steam
-  beim ersten Start etwas, und sieht man die Frage?
+- [ ] Start auf WineD3D. **Sehen:** Der Vorhang sagt vorher „Der erste Start dieses Spiels dauert ein paar Minuten.“, und ab
+  20 s läuft die Zeit sekundenweise (ruhig, ohne dass die Seite springt). Bei einem Wegewechsel steht „Versuch 2 von 3“ davor. Fragt
+  Steam beim ersten Start etwas, und sieht man die Frage?
 
 ### H7. Nachmessen auf dem Laufwerk (Paket 4, 20 min, nichts startet)
 

@@ -159,11 +159,11 @@ struct GameStageTest {
         check(GameStage.curtainEnds(cameBack: true, waited: 1), "back with its picture: the curtain goes at once")
         check(!GameStage.curtainEnds(cameBack: false, waited: GameStage.endingPatience - 1), "still ending: the curtain stays")
         check(GameStage.curtainEnds(cameBack: false, waited: GameStage.endingPatience), "not ending after all: never stuck")
-        // No window left after 10 s, only a process ending in its own time (the Wukong benchmark's helper, 22.11.2026):
-        // Nightforge comes back, the end is followed in the background.
-        check(GameStage.endingPatience == 10, "10 s, the user's choice")
+        // No window left after 15 s, only a process ending in its own time (the Wukong benchmark's helper, 22.11.2026):
+        // Nightforge comes back, the end is followed in the background. 15 s since Smarter Start package 5 (was 10).
+        check(GameStage.endingPatience == 15, "15 s: the gap between two loading screens is held by the dark stage")
         check(GameStage.endsInBackground(cameBack: false, windowAnywhere: false, waited: GameStage.endingPatience),
-              "no window anywhere after 10 s: back to Nightforge")
+              "no window anywhere after 15 s: back to Nightforge")
         check(!GameStage.endsInBackground(cameBack: false, windowAnywhere: false, waited: GameStage.endingPatience - 1),
               "before that the curtain stays")
         check(!GameStage.endsInBackground(cameBack: false, windowAnywhere: true, waited: 60),
@@ -251,7 +251,61 @@ struct GameStageTest {
         check(!back.wentDark(look(3.5, anywhere: false), onlyOwnShield: false), "its window back in between: the count starts again")
     }
 
+    /// Deliver Us Mars on 13.12.2026: the library showed between two loading screens, the process alive all along.
+    static func gap() {
+        // Its window goes after the first picture, another app (Nightforge) has the front.
+        var stage = playing()
+        check(stage.pictureWent(look(5, front: false, anywhere: false)), "window gone, another app in front, nobody asked: the dark stage")
+        // It holds for the whole gap up to 15 s, however the loading screens come and go.
+        for waited in [1.0, 5, 9.5, 10, 14.9] {
+            check(!GameStage.curtainEnds(cameBack: false, waited: waited), "after \(waited) s without a window: the dark stage stays")
+            check(!GameStage.endsInBackground(cameBack: false, windowAnywhere: false, waited: waited),
+                  "after \(waited) s Nightforge's library doesn't come")
+        }
+        check(GameStage.curtainEnds(cameBack: false, waited: 15), "15 s: never stuck")
+        check(GameStage.endsInBackground(cameBack: false, windowAnywhere: false, waited: 15), "15 s with no window at all: the way back")
+        check(GameStage.curtainEnds(cameBack: true, waited: 4), "the second loading screen's window is there: the dark stage goes behind it at once")
+        // A game that never showed a picture isn't this one's.
+        check(!GameStage().pictureWent(look(5, front: false, anywhere: false)), "no first picture yet: the start's own curtain")
+        // In front with no window: it takes 3 s, then the same dark stage.
+        var front = playing()
+        check(!front.wentDark(look(1, anywhere: false), onlyOwnShield: false) && front.wentDark(look(4, anywhere: false), onlyOwnShield: false),
+              "the game in front, its window gone: the dark stage after 3 s")
+    }
+
+    /// Dying Light's Mac version on 13.12.2026 (wine.log): its window 1920×1080 on L2147483628 – the level of its own
+    /// capture's shield – after 1920×1080 on L0. "Picture none" read it as hidden by its own full screen.
+    static func macOwnScreen() {
+        let screen = CGRect(x: 0, y: 0, width: 1920, height: 1080)
+        let pid: Int32 = 13268
+        let shield = Int(CGShieldingWindowLevel())
+        func window(_ level: Int, _ width: Double, _ height: Double, owner: Int32 = pid, alpha: Double = 1) -> [String: Any] {
+            [kCGWindowOwnerPID as String: NSNumber(value: owner), kCGWindowLayer as String: NSNumber(value: level),
+             kCGWindowAlpha as String: NSNumber(value: alpha),
+             kCGWindowBounds as String: ["X": 0, "Y": 0, "Width": width, "Height": height] as [String: Any]]
+        }
+        let own: Set<pid_t> = [pid]
+        // L0 as before: a picture without any help.
+        check(GameProcesses.showsWindow([window(0, 1920, 1080)], pids: own), "1920×1080 on L0: a picture")
+        // Dying Light's two windows at the stage's look: the thin bar L2147483628 clear, then 1920×1080 on L2147483628.
+        let atShield = [window(shield, 1920, 44, alpha: 0), window(shield, 1920, 1080)]
+        check(!GameProcesses.showsWindow(atShield, pids: own), "a Windows game: a window on the shield's level is the shield, not a picture")
+        check(GameProcesses.onlyShield(atShield, pids: own), "… and that is what 'only its shield' read as: the false alarm")
+        check(GameProcesses.showsWindow(atShield, pids: own, ownScreen: screen), "a Mac version: its own window in the screen's size on that level is its picture")
+        check(!GameProcesses.onlyShield(atShield, pids: own, ownScreen: screen), "… so there is no hiding by its own full screen")
+        check(!GameProcesses.showsWindow([window(shield, 1920, 44, alpha: 0)], pids: own, ownScreen: screen), "the clear thin bar alone is none")
+        check(!GameProcesses.showsWindow([window(shield, 800, 600)], pids: own, ownScreen: screen), "a small window on that level: not the screen's size")
+        check(!GameProcesses.showsWindow([window(shield, 1920, 1080, owner: 99)], pids: own, ownScreen: screen), "another process's shield: never")
+        // The stage with those values: here, so the hint never comes.
+        var stage = playing()
+        check(!stage.hiddenByOwnFullScreen(look(30, here: true), onlyOwnShield: false)
+              && !stage.hiddenByOwnFullScreen(look(30 + GameStage.hiddenPatience + 1, here: true), onlyOwnShield: false),
+              "Dying Light: its picture counts, 'Full screen is hiding the game' stays away")
+    }
+
     static func main() {
+        gap()
+        macOwnScreen()
         stage()
         page()
         underGame()
