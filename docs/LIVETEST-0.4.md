@@ -578,10 +578,22 @@ Erst Spiele, die schon belegt sind, dann ein neues.
 - [ ] Danach ein Spiel, das sauber läuft, nach Bild und ein paar Minuten selbst beenden. **Sehen:** wie bisher bestätigt, kein
   Absturzbericht-Eintrag. (Prüft, dass die Regel nicht zu viel sperrt: ein alter Bericht von früher zählt nicht.)
 
-### H2. REANIMAL auf D3DMetal (R1, 10 min)
+### H2. REANIMAL auf D3DMetal (R1, Paket 3, 10 min)
 
-- [ ] REANIMAL ohne gespeicherten Weg starten. **Sehen:** Mit R1 kommt D3DMetal zuerst. Bild und 3 min Spiel? Das Ergebnis kommt
-  in die Fixture (`tests/StartGuessTest/fixtures/games.json`), gleich wie es ausgeht.
+- [ ] REANIMAL ohne gespeicherten Weg starten. **Sehen:** Mit R1 kommt D3DMetal zuerst; die Planzeile im Protokoll endet auf
+  „now d3dmetal, its files match way rule R1“. Bild und 3 min Spiel? Das Ergebnis kommt in die Fixture
+  (`tests/StartGuessTest/fixtures/games.json`), gleich wie es ausgeht. Ein Fehlschlag kostet R1 ein Spiel: messen
+  (`bash tests/StartGuessTest/run.sh`), bevor die Grenze in `profiles/way-rules.json` verschoben wird.
+
+### H2a. Regeln als Daten (Paket 3, 15 min, zum Teil ohne Spiel)
+
+- [ ] Nach dem Signieren der nächsten Liste (mit `wayRules`): Nightforge neu starten. **Sehen:** Im Problembericht eines Spiels
+  ohne Profil, für das eine Regel gilt (Hogwarts Legacy oder Deliver Us Mars, ohne gespeicherten Weg), steht „… first by way
+  rule R1“. Ohne signierte Liste gilt die Datei im App-Paket, das Ergebnis ist dasselbe.
+- [ ] Ein Spiel, das auf einem alten Weg schon bestätigt ist (Deliver Us Mars, falls bestätigt auf `dxmt -dx11`): Play. **Sehen:**
+  Es startet weiter auf dem bestätigten Weg, die Regel ändert nichts.
+- [ ] Ein Spiel mit Anti-Cheat (Counter-Strike 2): **Sehen:** Weg und Hinweis wie in 0.3.8, keine Regel in der Planzeile.
+- [ ] Just Cause 4 oder Overwatch ohne gespeicherten Weg: **Sehen:** DXMT zuerst, „way rule R2b“ in der Planzeile.
 
 ### H3. Far Cry 3 und Ubisoft Connect (Pakete 2 und 4, 20 min)
 
@@ -616,4 +628,14 @@ Erst Spiele, die schon belegt sind, dann ein neues.
 ### H8. Ein neues Spiel ohne Profil (alle Pakete, 20 min)
 
 - [ ] Ein Spiel installieren, das Nightforge noch nie gestartet hat und für das es kein Profil gibt. Play drücken, sonst nichts.
-  **Sehen:** der erste Weg, „Versuch n von m“ beim Wechsel, Bild. Ergebnis mit Weg in die Fixture.
+  **Sehen:** der erste Weg, „Versuch n von m“ beim Wechsel, Bild. Ergebnis mit Weg in die Fixture, vorher die Vorhersage wie in H9.
+
+### H9. Blinder Teil der Messung (Paket 3, je Spiel 5 min neben H8)
+
+Für jedes Spiel, das hier zum ersten Mal startet und noch nicht in `tests/StartGuessTest/fixtures/games.json` steht:
+- [ ] **Vor dem Ergebnis:** die Planzeile des ersten Starts aus dem Protokoll lesen („Start plan for …; now <Weg>, …“). In
+  `tests/StartGuessTest/fixtures/blind.json` eintragen: `name`, `key`, `kind` (aus dem `start-evidence.jsonl`-Eintrag des Starts,
+  ohne persönliche Pfade), `predicted` (der Weg nach „now“), `predictedOn` (Datum) und `rulesChanged` (`changed` der geltenden Regeln: das
+  neuere aus `profiles/way-rules.json` des Testbaus und `wayRules` der signierten Liste).
+- [ ] **Danach:** `works`, `fails` und `proof` (Datum und Testbau) aus der Runde nachtragen, `bash tests/StartGuessTest/run.sh`.
+  **Sehen:** die Zeile „blind: n/m“. Ein Spiel, aus dem danach eine Regel wird, wandert nach `games.json`.

@@ -5432,7 +5432,7 @@ final class LibraryModel: ObservableObject {
                 let (index, confirmed) = LaunchHealth.current(game.gameID, attempts)
                 GameLog.note(LaunchHealth.plan(game.name, attempts: attempts, index: index, confirmed: confirmed, analysis: analysis,
                                                profile: profile, hint: insight?.hint, source: insight?.hintSource,
-                                               sortGames: insight?.sortGames ?? 0))
+                                               sortGames: insight?.sortGames ?? 0, rule: insight?.rule))
             }
             // Only knowledge (GameAnalysis.withoutNXCompat): a stall of a 32-bit game reads differently with it.
             if let line = insight?.analysis.depLine { GameLog.note("\(game.name): \(line)") }
@@ -6767,13 +6767,22 @@ final class LibraryModel: ObservableObject {
         // Highball's Mac database, what PCGamingWiki says it can draw with, then AppleGamingWiki's reports.
         let report = await ProfileStore.shared.reportedWay(steamAppID: game.steamAppID)
             ?? macSources.directXHint(steamAppID: game.steamAppID) ?? macSources.entry(for: game)?.weightedHint
-        // … after what games of its sort have proven on this Mac.
-        let sort = await Engine.offMain { StartEvidence.sortScores(for: analysis.kind, excluding: game.gameID.key) }
-        let (attempts, hint, _) = LaunchHealth.attempts(for: analysis, profile: profile, hint: report, game: game.gameID,
-                                                        preset: GameOptionsStore.load(game.gameID).preset, sort: sort.mapValues(\.points))
+        // The way rules over its files go before the reports, and the reports only where the files show nothing
+        // (docs/ENTWURF-SMARTER-START.md, R5) – not for a game whose way never changes by itself: it keeps the order it had.
+        let locked = WayRules.locked(analysis, profile: profile, blocked: game.antiCheatBlock != nil)
+        let rules = WayRules.forGame(await ProfileStore.shared.wayRules(), locked: locked)
+        let facts = GameFacts(pcgwDirectX: game.steamAppID.flatMap { macSources.directX[String($0)] })
+        // … then what games of its sort have proven on this Mac: of the same engine version and interfaces (R6).
+        let closest = rules == nil ? 1 : StartEvidence.closestKin
+        let sort = await Engine.offMain { StartEvidence.sortScores(for: analysis.kind, excluding: game.gameID.key, closest: closest) }
+        let ways = LaunchHealth.startWays(for: analysis, profile: profile, hint: report, game: game.gameID,
+                                          preset: GameOptionsStore.load(game.gameID).preset, sort: sort.mapValues(\.points),
+                                          rules: rules, facts: facts)
+        let (attempts, hint) = (ways.attempts, ways.hint)
         let insight = GameInsight(analysis: analysis, attempts: attempts, hint: hint,
                                   hintSource: hint == nil ? nil : report?.source,
-                                  sortGames: profile?.graphics == nil ? attempts.first.flatMap { sort[$0.id]?.games } ?? 0 : 0)
+                                  sortGames: profile?.graphics == nil ? attempts.first.flatMap { sort[$0.id]?.games } ?? 0 : 0,
+                                  rule: ways.rule)
         if insights[game.gameID] != insight { insights[game.gameID] = insight }
         return insight
     }

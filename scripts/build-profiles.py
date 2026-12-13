@@ -20,9 +20,12 @@ Sources, merged per Steam app ID:
   * profiles/mac.json: Nightforge's own profiles, tested on Macs. They win over upstream, and
     reach the GOG versions they name ("gog"). "notYet" is the reason a game doesn't start on a Mac
     yet (Nightforge is working on it): it gets a GeForce Now id like the anti-cheat games.
+  * profiles/way-rules.json: Nightforge's way rules (what a game's files show → the way its first start
+    takes), kept by hand and measured by tests/StartGuessTest. They go into the list as "wayRules", checked
+    the way the app reads them (way_rules_problems), so a rule change reaches players with the signed list.
 
 Usage: build-profiles.py <umu-protonfixes checkout> [--anticheat games.json] [--geforcenow profiles/geforce-now.json]
-                         [--out profiles/profiles.json]
+                         [--way-rules profiles/way-rules.json] [--out profiles/profiles.json]
 """
 
 import argparse
@@ -633,6 +636,113 @@ def merge_mac(games, mac_games):
                 games["gog." + str(product_id)] = merged
 
 
+# profiles/way-rules.json as the app reads it (WayRule.parse, WayRules.document in Sources/Nightforge/WayRules.swift; the
+# lists are compared by tests/test_build_profiles.py). The app leaves out a rule it can't read whole; here it fails the build.
+WAY_RULES_FORMAT = 1
+WAY_RULE_CONDITIONS = ["engine", "engineFrom", "engineBelow", "apisAll", "apisAny", "apisNone", "bits", "middleware",
+                       "launcher", "d3d12Program", "pcgwDirectX", "pcgwDirectXNot"]
+WAY_RULE_ACTIONS = ["first", "add"]
+WAY_RULE_LAYERS = {"dxmt", "dxvk", "d3dmetal", "wined3d"}
+WAY_RULE_ENGINES = {"unreal", "unity", "other"}
+WAY_RULE_APIS = {"legacy", "d3d9", "d3d10", "d3d11", "d3d12", "vulkan", "openGL"}
+WAY_RULE_ID = re.compile(r"[A-Za-z0-9._-]{1,32}")
+WAY_RULE_VERSION = re.compile(r"[0-9]{1,5}(\.[0-9]{1,5})?")
+STAMP = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z")
+MAX_WAY_RULES = 64
+
+
+def way_rule_text(value) -> bool:
+    return isinstance(value, str) and value != "" and len(value) <= 64 and plain_text(value, 64, newlines=False)
+
+
+def way_rule_texts(value, allowed=None) -> bool:
+    return isinstance(value, list) and len(value) > 0 and all(way_rule_text(v) and (allowed is None or v in allowed) for v in value)
+
+
+def way_rule_condition_problem(key, value):
+    """What's wrong with one condition of a rule, or None."""
+    if key == "engine":
+        ok = value in WAY_RULE_ENGINES
+    elif key in ("engineFrom", "engineBelow"):
+        ok = isinstance(value, str) and WAY_RULE_VERSION.fullmatch(value) is not None
+    elif key in ("apisAll", "apisAny", "apisNone"):
+        ok = way_rule_texts(value, WAY_RULE_APIS)
+    elif key == "bits":
+        ok = type(value) is int and value in (32, 64)
+    elif key in ("middleware", "pcgwDirectX", "pcgwDirectXNot"):
+        ok = way_rule_texts(value)
+    elif key == "launcher":
+        ok = way_rule_text(value)
+    elif key == "d3d12Program":
+        ok = type(value) is bool
+    else:
+        return f"a condition the app doesn't know ({key})"
+    return None if ok else f"{key} isn't what the app reads ({value!r})"
+
+
+def way_rules_problems(document):
+    """Why profiles/way-rules.json can't go out as it is: every rule must be one the app reads whole, with a condition and a
+    way; the format one the app reads; `changed` a stamp as `date -u` writes it. Empty when it can."""
+    if not isinstance(document, dict):
+        return ["not a JSON object"]
+    problems = []
+    version = document.get("formatVersion")
+    if type(version) is not int or version != WAY_RULES_FORMAT:
+        problems.append(f"formatVersion must be {WAY_RULES_FORMAT} ({version!r})")
+    if not (isinstance(document.get("changed"), str) and STAMP.fullmatch(document["changed"])):
+        problems.append("changed must be a stamp from date -u +%Y-%m-%dT%H:%M:%SZ")
+    if "about" in document and not plain_text(document["about"]):
+        problems.append("about must be text")
+    unknown = set(document) - {"about", "formatVersion", "changed", "rules"}
+    if unknown:
+        problems.append(f"fields the app doesn't read: {', '.join(sorted(unknown))}")
+    rules = document.get("rules")
+    if not isinstance(rules, list) or len(rules) > MAX_WAY_RULES:
+        return problems + [f"rules must be a list of at most {MAX_WAY_RULES}"]
+    seen = set()
+    for number, rule in enumerate(rules, 1):
+        name = f"rule {number}"
+        if not isinstance(rule, dict):
+            problems.append(f"{name}: not an object")
+            continue
+        rule_id = rule.get("id")
+        if not (isinstance(rule_id, str) and WAY_RULE_ID.fullmatch(rule_id)):
+            problems.append(f"{name}: id must be 1–32 letters, digits, '.', '_' or '-'")
+        else:
+            name = rule_id
+            if rule_id in seen:
+                problems.append(f"{name}: id twice")
+            seen.add(rule_id)
+        extra = set(rule) - {"id", "about", "when", "then", "measured"}
+        if extra:
+            problems.append(f"{name}: fields the app doesn't read: {', '.join(sorted(extra))}")
+        if "about" in rule and not plain_text(rule["about"]):
+            problems.append(f"{name}: about must be text")
+        when, then = rule.get("when"), rule.get("then")
+        if not isinstance(when, dict) or not when:
+            problems.append(f"{name}: no condition (when), it would hold for every game")
+        else:
+            problems += [f"{name}: {p}" for p in (way_rule_condition_problem(k, v) for k, v in when.items()) if p]
+            if "engineFrom" in when and "engineBelow" in when and all(isinstance(when[k], str) and WAY_RULE_VERSION.fullmatch(when[k])
+                                                                      for k in ("engineFrom", "engineBelow")):
+                bound = [tuple(int(p) for p in (when[k] + ".0").split(".")[:2]) for k in ("engineFrom", "engineBelow")]
+                if bound[0] >= bound[1]:
+                    problems.append(f"{name}: engineFrom isn't below engineBelow, it can never hold")
+        if not isinstance(then, dict) or not then:
+            problems.append(f"{name}: no way (then)")
+        else:
+            for key, value in then.items():
+                if key == "first":
+                    if value not in WAY_RULE_LAYERS:
+                        problems.append(f"{name}: first must be one of {', '.join(sorted(WAY_RULE_LAYERS))} ({value!r})")
+                elif key == "add":
+                    if not (isinstance(value, list) and value and all(v in WAY_RULE_LAYERS for v in value)):
+                        problems.append(f"{name}: add must list ways of {', '.join(sorted(WAY_RULE_LAYERS))} ({value!r})")
+                else:
+                    problems.append(f"{name}: a way the app doesn't know ({key})")
+    return problems
+
+
 def git_commit(path: pathlib.Path) -> str:
     try:
         return subprocess.run(["git", "-C", str(path), "rev-parse", "HEAD"],
@@ -650,6 +760,8 @@ def main() -> int:
     parser.add_argument("--highball", type=pathlib.Path, help="Highball's curated games.json (CC0-1.0)")
     parser.add_argument("--highball-reports", type=pathlib.Path, help="db/reports of Highball's database (CC0-1.0)")
     parser.add_argument("--mac", type=pathlib.Path, default=ROOT / "profiles" / "mac.json")
+    parser.add_argument("--way-rules", type=pathlib.Path, default=ROOT / "profiles" / "way-rules.json",
+                        help="Nightforge's way rules, kept by hand")
     parser.add_argument("--out", type=pathlib.Path, default=ROOT / "profiles" / "profiles.json")
     options = parser.parse_args()
 
@@ -722,6 +834,15 @@ def main() -> int:
         return 1
     merge_mac(games, mac.get("games", {}))
     link_geforce_now(games, cloud)
+    try:
+        way_rules = json.loads(options.way_rules.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        print(f"{options.way_rules} can't be read: {error}", file=sys.stderr)
+        return 1
+    problems = way_rules_problems(way_rules)
+    if problems:
+        print(f"{options.way_rules.name} breaks the rules for way rules:\n  " + "\n  ".join(problems), file=sys.stderr)
+        return 1
 
     document = {
         "formatVersion": FORMAT_VERSION,
@@ -730,6 +851,8 @@ def main() -> int:
         },
         # Steam app IDs by number, then the other stores' keys ("epic.<namespace>", "gog.<product ID>").
         "games": dict(sorted(games.items(), key=lambda item: (0, int(item[0]), "") if item[0].isdigit() else (1, 0, item[0]))),
+        # Read by Nightforge from 0.4 on (WayRules.inProfileList); older versions skip the key.
+        "wayRules": way_rules,
     }
     if options.highball:
         document["reported"] = highball_reports(json.loads(options.highball.read_text(encoding="utf-8")))

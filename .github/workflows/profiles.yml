@@ -1,7 +1,7 @@
 name: Update game profiles
 
 # Rebuilds profiles/profiles.json every night from umu-protonfixes, AreWeAntiCheatYet and Highball plus
-# profiles/mac.json and profiles/geforce-now.json, both kept by hand (see scripts/build-profiles.py; nothing
+# profiles/mac.json, profiles/geforce-now.json and profiles/way-rules.json, kept by hand (see scripts/build-profiles.py; nothing
 # is asked of NVIDIA, the maintainer's decision of 22.11.2026), and beside it
 # profiles/agw.json, what AppleGamingWiki says about games on a Mac (scripts/fetch-agw.py): a file of
 # its own under CC BY-NC-SA 3.0. When either changed it proposes them in a pull request (branch
@@ -21,6 +21,7 @@ on:
     branches: [main]
     paths:
       - "profiles/mac.json"
+      - "profiles/way-rules.json"
       - "scripts/build-profiles.py"
       - "scripts/fetch-agw.py"
       - "profiles/agw-notes.json"
@@ -121,6 +122,8 @@ jobs:
           assert blocked > 50, "suspiciously few anti-cheat games"
           cloud = sum(1 for game in doc["games"].values() if game.get("geforceNow"))
           assert cloud > 10, "suspiciously few GeForce Now games"
+          # The way rules (profiles/way-rules.json), each one the app reads whole (WayRule.parse).
+          assert "wayRules" not in doc or not build_profiles.way_rules_problems(doc["wayRules"]), build_profiles.way_rules_problems(doc["wayRules"])
           print("ok:", len(doc["games"]), "games,", blocked, "blocked by anti-cheat,", cloud, "on GeForce Now")
           PY
 
@@ -191,7 +194,7 @@ jobs:
           {
             echo "The nightly run rebuilt the game profiles (and AppleGamingWiki's list). Nothing reaches the app until this is signed and merged."
             echo
-            echo "1. Read the diff: profiles set Wine registry keys, DLL overrides, start arguments, winetricks verbs and game files."
+            echo "1. Read the diff: profiles set Wine registry keys, DLL overrides, start arguments, winetricks verbs and game files; the way rules (\`wayRules\`, from profiles/way-rules.json) pick the first way of games without a profile."
             echo "2. On the maintainer's Mac: \`scripts/sign-lists.sh $branch\` (asks for the Keychain password)."
             echo "3. Merge once the **Signatures** check is green, with the command the script prints."
             echo

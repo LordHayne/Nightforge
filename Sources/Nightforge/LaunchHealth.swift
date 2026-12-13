@@ -141,13 +141,21 @@ enum LaunchHealth {
     /// layer of its own.
     /// Without a profile or a report the game's files decide (`fromFiles`; `filesDecide: false`: the list
     /// from before they did, which ways already proven on it stay on).
+    /// `rules`: the way rules of 0.4 (WayRules) – a rule over the files goes before a report, and a report only where the
+    /// files show nothing (`decide`, WayOrder.swift). Nil: as up to 0.3.8, reports before the files and no way rules.
     /// A game with a DirectX 12 program of its own starts that one on D3DMetal (GameProgram, Control_DX12.exe).
     /// `kosmicKrisp`: under winecx DXVK's Direct3D 9 draws on KosmicKrisp (Engine.vulkanDriver).
-    static func attempts(for analysis: GameAnalysis, profile: GameProfile?, hint: SourceHint? = nil,
-                         d3dMetal: Bool = Engine.d3dMetalReady, vulkanLayer: Bool = Engine.vulkanLayerLoads,
-                         kosmicKrisp: Bool = Engine.kosmicKrispReady, filesDecide: Bool = true) -> [LaunchAttempt] {
-        let preferred = profile?.graphics ?? hinted(hint, analysis: analysis, d3dMetal: d3dMetal)
-            ?? (filesDecide ? fromFiles(analysis, d3dMetal: d3dMetal) : nil)
+    static func attempts(for analysis: GameAnalysis, profile: GameProfile?, hint: SourceHint? = nil, rules: WayRules? = nil,
+                         facts: GameFacts = GameFacts(), d3dMetal: Bool = Engine.d3dMetalReady,
+                         vulkanLayer: Bool = Engine.vulkanLayerLoads, kosmicKrisp: Bool = Engine.kosmicKrispReady,
+                         filesDecide: Bool = true) -> [LaunchAttempt] {
+        decide(for: analysis, profile: profile, hint: hint, rules: rules, facts: facts, d3dMetal: d3dMetal, vulkanLayer: vulkanLayer,
+               kosmicKrisp: kosmicKrisp, filesDecide: filesDecide).attempts
+    }
+
+    /// The ladder for a game whose first way `preferred` names (nil: none does), as the files' interfaces shape it.
+    static func ways(_ analysis: GameAnalysis, first preferred: GraphicsLayer?, profile: GameProfile?, d3dMetal: Bool,
+                     vulkanLayer: Bool, kosmicKrisp: Bool, filesDecide: Bool) -> [LaunchAttempt] {
         if analysis.usesD3D11, analysis.apis.contains(.d3d12), d3dMetal, preferred == .d3dmetal {
             // Measured to run better on DirectX 12 through D3DMetal than on DirectX 11: no -dx11 then.
             let arguments = analysis.preferD3D11Arguments
@@ -229,26 +237,45 @@ enum LaunchHealth {
 
     /// The ways for a game, with a source's hint where it fits – unless the game already runs on a
     /// confirmed way of a list without it: a way that works isn't given up for someone else's report,
-    /// nor for what the files say since they decide. One still looking for its way (started before the
+    /// nor for what the files say since they decide, nor for a way rule. One still looking for its way (started before the
     /// hint came, on the first run) takes the new list. `hint` in the result: the layer the list put
     /// first for it, nil when it didn't follow one.
     /// What decides the first start, strongest first: a profile tested on a Mac (`GameProfile.testedOnMac`), what
-    /// the game learned on this Mac (a way confirmed here), a profile from elsewhere, then reports and the files.
+    /// the game learned on this Mac (a way confirmed here), a profile from elsewhere, then the way rules, reports and the
+    /// files (`decide`; `rules` nil: reports before the files and no way rules, as up to 0.3.8).
     /// A tested profile is a start somebody watched draw on a Mac with this game: it stands even over a confirmed
     /// way – a new profile is a fix for what that way did (It Takes Two's D3DMetal, 9.11.2026). An untested one
     /// is somebody's guess for this game, better than a guess from its files, but a way this Mac saw draw beats
     /// it: a confirmed way on the list without the profile stays (the same rule as for a hint).
     static func attempts(for analysis: GameAnalysis, profile: GameProfile?, hint: SourceHint?, game: GameID,
-                         preset: GraphicsPreset, d3dMetal: Bool = Engine.d3dMetalReady,
-                         vulkanLayer: Bool = Engine.vulkanLayerLoads,
+                         preset: GraphicsPreset, rules: WayRules? = nil, facts: GameFacts = GameFacts(),
+                         d3dMetal: Bool = Engine.d3dMetalReady, vulkanLayer: Bool = Engine.vulkanLayerLoads,
                          kosmicKrisp: Bool = Engine.kosmicKrispReady) -> (attempts: [LaunchAttempt], hint: GraphicsLayer?) {
+        let chosen = choose(analysis, profile: profile, hint: hint, game: game, preset: preset, rules: rules, facts: facts,
+                            d3dMetal: d3dMetal, vulkanLayer: vulkanLayer, kosmicKrisp: kosmicKrisp)
+        return (chosen.attempts, chosen.hint)
+    }
+
+    /// The list `attempts(for:…game:…)` picks, and how its first way was decided: nil where the game keeps a list it had
+    /// before, for the way it proved on it.
+    private struct Chosen {
+        var attempts: [LaunchAttempt]
+        var hint: GraphicsLayer?
+        var decided: Decided?
+    }
+
+    private static func choose(_ analysis: GameAnalysis, profile: GameProfile?, hint: SourceHint?, game: GameID,
+                               preset: GraphicsPreset, rules: WayRules?, facts: GameFacts, d3dMetal: Bool, vulkanLayer: Bool,
+                               kosmicKrisp: Bool) -> Chosen {
+        func byReports(_ profile: GameProfile?) -> Chosen {
+            Self.byReports(analysis, profile: profile, hint: hint, game: game, preset: preset, rules: rules, facts: facts,
+                           d3dMetal: d3dMetal, vulkanLayer: vulkanLayer, kosmicKrisp: kosmicKrisp)
+        }
         if let profile, profile.graphics != nil, !profile.testedOnMac {
             var unheard = profile
             unheard.graphics = nil
-            let own = byReports(analysis, profile: profile, hint: hint, game: game, preset: preset, d3dMetal: d3dMetal,
-                                vulkanLayer: vulkanLayer, kosmicKrisp: kosmicKrisp)
-            let learned = byReports(analysis, profile: unheard, hint: hint, game: game, preset: preset, d3dMetal: d3dMetal,
-                                   vulkanLayer: vulkanLayer, kosmicKrisp: kosmicKrisp)
+            let own = byReports(profile)
+            let learned = byReports(unheard)
             let (ownLadder, learnedLadder) = (ladder(own.attempts, preset: preset, profile: profile),
                                               ladder(learned.attempts, preset: preset, profile: unheard, hint: learned.hint))
             if learnedLadder != ownLadder, peek(game, learnedLadder)?.confirmed == true, peek(game, ownLadder) == nil {
@@ -256,25 +283,30 @@ enum LaunchHealth {
             }
             return own
         }
-        return byReports(analysis, profile: profile, hint: hint, game: game, preset: preset, d3dMetal: d3dMetal,
-                         vulkanLayer: vulkanLayer, kosmicKrisp: kosmicKrisp)
+        return byReports(profile)
     }
 
+    /// The list `decide` gives – unless the game confirmed a way on a list it had before: the same without the report, the
+    /// list as up to 0.3.8 with and without it (before the way rules), or the one from before the files decided.
     private static func byReports(_ analysis: GameAnalysis, profile: GameProfile?, hint: SourceHint?, game: GameID,
-                                  preset: GraphicsPreset, d3dMetal: Bool, vulkanLayer: Bool,
-                                  kosmicKrisp: Bool) -> (attempts: [LaunchAttempt], hint: GraphicsLayer?) {
-        let plain = attempts(for: analysis, profile: profile, d3dMetal: d3dMetal, vulkanLayer: vulkanLayer, kosmicKrisp: kosmicKrisp)
-        let layer = profile?.graphics == nil ? hinted(hint, analysis: analysis, d3dMetal: d3dMetal) : nil
-        let chosen = layer == nil ? plain : attempts(for: analysis, profile: profile, hint: hint, d3dMetal: d3dMetal,
-                                                     vulkanLayer: vulkanLayer, kosmicKrisp: kosmicKrisp)
-        let before = attempts(for: analysis, profile: profile, d3dMetal: d3dMetal, vulkanLayer: vulkanLayer,
-                              kosmicKrisp: kosmicKrisp, filesDecide: false)
-        let after = ladder(chosen, preset: preset, profile: profile, hint: layer)
-        for list in [plain, before] where list != chosen {
-            let earlier = ladder(list, preset: preset, profile: profile)
-            if earlier != after, peek(game, earlier)?.confirmed == true, peek(game, after) == nil { return (list, nil) }
+                                  preset: GraphicsPreset, rules: WayRules?, facts: GameFacts, d3dMetal: Bool, vulkanLayer: Bool,
+                                  kosmicKrisp: Bool) -> Chosen {
+        func decided(_ hint: SourceHint?, _ rules: WayRules?, filesDecide: Bool = true) -> Decided {
+            decide(for: analysis, profile: profile, hint: hint, rules: rules, facts: facts, d3dMetal: d3dMetal,
+                   vulkanLayer: vulkanLayer, kosmicKrisp: kosmicKrisp, filesDecide: filesDecide)
         }
-        return (chosen, layer)
+        let chosen = decided(hint, rules)
+        let after = ladder(chosen.attempts, preset: preset, profile: profile, hint: chosen.report)
+        var earlier = [decided(nil, rules)]
+        if rules != nil { earlier += [decided(hint, nil), decided(nil, nil)] }
+        earlier.append(decided(nil, nil, filesDecide: false))
+        for list in earlier where list.attempts != chosen.attempts {
+            let old = ladder(list.attempts, preset: preset, profile: profile, hint: list.report)
+            if old != after, peek(game, old)?.confirmed == true, peek(game, after) == nil {
+                return Chosen(attempts: list.attempts, hint: list.report, decided: nil)
+            }
+        }
+        return Chosen(attempts: chosen.attempts, hint: chosen.report, decided: chosen)
     }
 
     /// The ways in the order the proofs of games of the same sort put them (StartEvidence.sortScores): more
@@ -289,28 +321,55 @@ enum LaunchHealth {
             .map(\.element)
     }
 
-    /// The ways for a game, with what games of its sort have proven on this Mac put first – after a profile and
-    /// the game's own state, before reports and files (docs/ENTWURF-STARTREZEPT.md, stage 4). A profile's layer
+    /// A game's ways as Nightforge starts them (`startWays`).
+    struct StartWays: Equatable {
+        var attempts: [LaunchAttempt]
+        var hint: GraphicsLayer?
+        /// Games of its sort ordered them.
+        var bySort: Bool
+        /// The way rule that put the first way first, for the log; nil where none did.
+        var rule: String?
+    }
+
+    /// The ways for a game, with what games of its sort have proven on this Mac ordering them – after a profile and
+    /// the game's own state (docs/ENTWURF-STARTREZEPT.md, stage 4), and with way rules below a rule, a report and the files:
+    /// only games of the same engine version and interfaces count then (R6, StartEvidence.closestKin), and where a rule, a
+    /// report or the files put the first way first it stays first (`Decided.keepsFirst`). A profile's layer
     /// stands; "Most compatible" has its own order; a game that has started on the list as it was keeps it; and
     /// one that has started on an order its sort gave it keeps that, whatever the sort has learned since.
-    static func attempts(for analysis: GameAnalysis, profile: GameProfile?, hint: SourceHint?, game: GameID,
-                         preset: GraphicsPreset, sort points: [String: Int], d3dMetal: Bool = Engine.d3dMetalReady,
-                         vulkanLayer: Bool = Engine.vulkanLayerLoads,
-                         kosmicKrisp: Bool = Engine.kosmicKrispReady) -> (attempts: [LaunchAttempt], hint: GraphicsLayer?, bySort: Bool) {
-        var base = attempts(for: analysis, profile: profile, hint: hint, game: game, preset: preset, d3dMetal: d3dMetal,
-                            vulkanLayer: vulkanLayer, kosmicKrisp: kosmicKrisp)
+    static func startWays(for analysis: GameAnalysis, profile: GameProfile?, hint: SourceHint?, game: GameID,
+                          preset: GraphicsPreset, sort points: [String: Int], rules: WayRules? = nil, facts: GameFacts = GameFacts(),
+                          d3dMetal: Bool = Engine.d3dMetalReady, vulkanLayer: Bool = Engine.vulkanLayerLoads,
+                          kosmicKrisp: Bool = Engine.kosmicKrispReady) -> StartWays {
+        var base = choose(analysis, profile: profile, hint: hint, game: game, preset: preset, rules: rules, facts: facts,
+                          d3dMetal: d3dMetal, vulkanLayer: vulkanLayer, kosmicKrisp: kosmicKrisp)
         // Ways the diagnosis named that the files' ladder lacked (LadderGrowth), kept at its end.
         base.attempts = LadderGrowth.applied(base.attempts, game: game)
-        guard profile?.graphics == nil, preset != .compatible, base.attempts.count > 1 else { return (base.attempts, base.hint, false) }
-        if peek(game, base.attempts) != nil { return (base.attempts, base.hint, false) }
-        let ids = base.attempts.map(\.id)
-        func keepsHint(_ list: [LaunchAttempt]) -> GraphicsLayer? { list.first?.graphics == base.attempts.first?.graphics ? base.hint : nil }
-        if let kept = savedLadder(game), kept != ids, kept.count == ids.count, Set(kept) == Set(ids) {
-            let list = kept.compactMap { id in base.attempts.first { $0.id == id } }
-            return (list, keepsHint(list), true)
+        let rule = base.decided?.rule
+        guard profile?.graphics == nil, preset != .compatible, base.attempts.count > 1 else {
+            return StartWays(attempts: base.attempts, hint: base.hint, bySort: false, rule: rule)
         }
-        let sorted = ordered(base.attempts, bySort: points)
-        return (sorted, keepsHint(sorted), sorted != base.attempts)
+        if peek(game, base.attempts) != nil { return StartWays(attempts: base.attempts, hint: base.hint, bySort: false, rule: rule) }
+        let ids = base.attempts.map(\.id)
+        func leads(_ list: [LaunchAttempt]) -> Bool { list.first?.graphics == base.attempts.first?.graphics }
+        func ways(_ list: [LaunchAttempt], bySort: Bool) -> StartWays {
+            StartWays(attempts: list, hint: leads(list) ? base.hint : nil, bySort: bySort, rule: leads(list) ? rule : nil)
+        }
+        if let kept = savedLadder(game), kept != ids, kept.count == ids.count, Set(kept) == Set(ids) {
+            return ways(kept.compactMap { id in base.attempts.first { $0.id == id } }, bySort: true)
+        }
+        let sorted = sorted(base.attempts, keepingFirst: base.decided?.keepsFirst ?? false, bySort: points)
+        return ways(sorted, bySort: sorted != base.attempts)
+    }
+
+    /// `startWays` as a tuple, for what asked before there were way rules.
+    static func attempts(for analysis: GameAnalysis, profile: GameProfile?, hint: SourceHint?, game: GameID,
+                         preset: GraphicsPreset, sort points: [String: Int], rules: WayRules? = nil, facts: GameFacts = GameFacts(),
+                         d3dMetal: Bool = Engine.d3dMetalReady, vulkanLayer: Bool = Engine.vulkanLayerLoads,
+                         kosmicKrisp: Bool = Engine.kosmicKrispReady) -> (attempts: [LaunchAttempt], hint: GraphicsLayer?, bySort: Bool) {
+        let ways = startWays(for: analysis, profile: profile, hint: hint, game: game, preset: preset, sort: points, rules: rules,
+                             facts: facts, d3dMetal: d3dMetal, vulkanLayer: vulkanLayer, kosmicKrisp: kosmicKrisp)
+        return (ways.attempts, ways.hint, ways.bySort)
     }
 
     /// The ways in the order a preset tries them. "Most compatible" starts with the safest: the

@@ -1,0 +1,21 @@
+{
+ "about": "Nightforge's way rules: what a game's files show (GameKind) -> the way its first start takes, where no profile names one (docs/ENTWURF-SMARTER-START.md, section 7). Kept by hand; bundled with the app and, through scripts/build-profiles.py, in the signed profile list as 'wayRules'. The app takes whichever copy changed last ('changed', from `date -u +%Y-%m-%dT%H:%M:%SZ`, never guessed). The first rule that holds wins; all conditions of a rule must hold. Conditions (when): engine (unreal|unity|other), engineFrom / engineBelow (version '4.26'), apisAll / apisAny / apisNone (legacy|d3d9|d3d10|d3d11|d3d12|vulkan|openGL), bits (32|64), middleware (all of them), launcher, d3d12Program (true|false), pcgwDirectX / pcgwDirectXNot (PCGamingWiki lists exactly / not exactly these DirectX versions). Ways (then): first (dxmt|dxvk|d3dmetal|wined3d), add (put on the ladder's end where missing). A condition or way an older Nightforge doesn't know keeps that rule out there; a newer formatVersion keeps the whole file out. Every change is measured first: bash tests/StartGuessTest/run.sh; a rule needs two documented games for it, none against it, and the quote must not drop. Games with an anti-cheat are never ruled: their way stays as it was.",
+ "formatVersion": 1,
+ "changed": "2026-12-13T13:55:28Z",
+ "rules": [
+  {
+   "id": "R1",
+   "about": "Unreal from 4.26 with DirectX 12: D3DMetal first, without -dx11. The bound 4.26 lies between Dead Island 2 (4.25, D3DMetal crashes) and It Takes Two (4.26); D3DMetal often draws Composited instead of Direct.",
+   "when": {"engine": "unreal", "engineFrom": "4.26", "apisAll": ["d3d12"]},
+   "then": {"first": "d3dmetal"},
+   "measured": {"on": "2026-12-13", "wins": ["Deliver Us Mars", "It Takes Two", "Black Myth: Wukong Benchmark Tool", "Hogwarts Legacy", "The Last Caretaker Demo"], "loses": ["REANIMAL (D3DMetal never tried)"]}
+  },
+  {
+   "id": "R2b",
+   "about": "An engine of its own with DirectX 11 and 12 and no DirectX 12 program of its own: DXMT first, unless PCGamingWiki lists DirectX 12 alone (Guardians of the Galaxy).",
+   "when": {"engine": "other", "apisAll": ["d3d11", "d3d12"], "d3d12Program": false, "pcgwDirectXNot": ["12"]},
+   "then": {"first": "dxmt"},
+   "measured": {"on": "2026-12-13", "wins": ["Just Cause 4", "Overwatch"], "loses": []}
+  }
+ ]
+}

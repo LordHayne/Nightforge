@@ -31,6 +31,8 @@ cp Resources/Info.plist "$OUT/Contents/Info.plist"
 cp components/manifest.json "$OUT/Contents/Resources/manifest.json"
 # Same for the per-game fixes (scripts/build-profiles.py).
 cp profiles/profiles.json "$OUT/Contents/Resources/profiles.json"
+# The way rules (Sources/Nightforge/WayRules.swift): the signed list's copy wins once it changed later.
+cp profiles/way-rules.json "$OUT/Contents/Resources/way-rules.json"
 # Licences travel with the app: Nightforge's own (GPL-3.0) and the ones for the fixes data.
 cp LICENSE "$OUT/Contents/Resources/LICENSE"
 cp profiles/LICENSE-umu-protonfixes "$OUT/Contents/Resources/LICENSE-umu-protonfixes"

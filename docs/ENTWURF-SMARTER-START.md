@@ -79,6 +79,12 @@ Weg selbst und zeigt, was gerade passiert. Das hat in 0.4 Vorrang vor neuen Funk
 | **R1 + R2b + R3** | **20/22 (91 %)** | 1 | 1 | 24 |
 | R1 + R2b + R3, Berichte davor (wie heute) | 15/22 (68 %) | 5 | 2 | 31 |
 | R1 + R2b + R3 + R4 | 21/22 (95 %) | 0 | 1 | 23 |
+| **0.4 wie gebaut (Paket 3): `way-rules.json` + R5 + R6** | **20/22 (91 %)** | 1 | 1 | 24 |
+
+Seit Paket 3 misst `tests/StartGuessTest` mit der echten `profiles/way-rules.json` und dem Weg der App (`LaunchHealth.decide`,
+`LaunchHealth.sorted`). Gehalten: bis 0.3.8 nur Dateien 14, Regeln ohne PCGamingWiki-Angabe 19, Regeln 20, die ganze App 20,
+die eingebauten Regeln 20. Jede Regel der Liste braucht dort zwei belegte Spiele für sich und keines gegen sich, und sie darf die
+Quote nicht senken.
 
 Die Berichte helfen heute im Saldo nicht: Sie retten fünf Spiele (Just Cause 4, Overwatch, Wukong, Hogwarts, Caretaker) und
 kosten fünf. Falsch lagen Highball bei Dead Island 2, It Takes Two und Control sowie AppleGamingWiki bei GTFO; bei MGS V
@@ -174,6 +180,9 @@ gleicher Engine-Version mitzählen. Neben R1 bleibt R6 vorsichtig: Sortenlernen 
 
 **Lücke:** Gemessen bringen die Berichte im Saldo nichts (2.2). Sie bestimmen heute den Weg, wo die Dateien es besser wüssten
 (Dead Island 2, Control, GTFO).
+
+**Gebaut (Paket 3, 13.12.):** R5 wie in 7. Ein Bericht bestimmt den ersten Weg nur noch, wo die Dateien keine Grafik-Schnittstelle
+zeigen. Punkt 2 (fehlende Wege aus Mac-Berichten auf die Leiter) und `verified-local` über einer Regel sind nicht gebaut.
 
 **Vorschlag:**
 - Die Berichte bestimmen mit, aber an zwei Stellen:
@@ -346,17 +355,63 @@ WineD3D für die Starter-Prozesse reicht, zeigt erst die Live-Runde (H3).
 | Batman AA (32 Bit, Unreal 3) | WineD3D zuerst (richtig), 2:20 min ohne Fenster, Vorhang still | Vorhang mit laufender Zeit, „langer erster Start“ vorher angesagt. Steams Frage unter dem Vorhang prüfen (live) |
 | Just Cause 4 (Epic) | DXMT beim ersten Versuch, aus dem Highball-Bericht | R2b: DXMT schon aus den Dateien, auch ohne Bericht |
 
-## 7. Regeln als Daten
+## 7. Regeln als Daten (gebaut in Paket 3, 13.12.)
 
-- Sie liegen in einem neuen Schlüssel `wayRules` in `profiles/profiles.json`, gebaut aus `profiles/way-rules.json` durch
-  `scripts/build-profiles.py`.
-- Alte Versionen lesen den Schlüssel nicht. `JSONDecoder` überspringt unbekannte Schlüssel, `formatVersion` bleibt.
-- Eine Regel: `id`, `when` (`engine`, `engineFrom`/`engineBelow`, `apisAll`/`apisNone`, `bits`, `middleware`, `launcher`,
-  `d3d12Program`, `pcgwDirectX`), `then` (`first`, `add`), `measured` (Datum, gewinnt/verliert).
-- `LaunchHealth.fromFiles` wertet die Regeln aus, eine kleine Auswertung ohne Skript-Sprache. Die erste passende gewinnt.
-  R1–R3 kommen zusätzlich als eingebaute Vorgabe, falls die Liste fehlt.
-- `tests/StartGuessTest` liest dieselbe Datei. Eine Regel, die die Quote senkt, macht die Kette rot, bevor sie signiert wird.
-- „Fehlerbild → Abhilfe“ bleibt in `StartDiagnosis`. Jede neue Abhilfe braucht einen Test aus einem Protokoll.
+**Datei und Weg zum Spieler**
+- `profiles/way-rules.json`, von Hand gepflegt: `formatVersion` 1, `changed` (Stempel aus `date -u +%Y-%m-%dT%H:%M:%SZ`, nie
+  geraten), `rules`. Eine Regel: `id`, `when`, `then`, dazu `about` und `measured` für Menschen.
+  - `when`, alle Bedingungen müssen gelten: `engine` (unreal, unity, other), `engineFrom` und `engineBelow` (Version „4.26“),
+    `apisAll`, `apisAny`, `apisNone`, `bits` (32, 64), `middleware`, `launcher`, `d3d12Program` (ja/nein), `pcgwDirectX` und
+    `pcgwDirectXNot` (PCGamingWiki nennt genau bzw. nicht genau diese DirectX-Versionen).
+  - `then`: `first` (dxmt, dxvk, d3dmetal, wined3d) und `add` (Wege, die ans Ende der Leiter kommen, wo sie fehlen).
+- Zwei Wege zum Spieler:
+  1. `build.sh` legt die Datei ins App-Paket (`Contents/Resources/way-rules.json`).
+  2. `scripts/build-profiles.py` prüft sie (`way_rules_problems`) und schreibt sie als `wayRules` in `profiles/profiles.json`.
+     Damit kommt sie mit der nächtlichen Liste und der Signatur des Maintainers. Eine Regel, die die App nicht ganz lesen
+     könnte, hält den Bau an. Der Workflow prüft `wayRules` noch einmal, bevor er etwas vorschlägt.
+- Welche Fassung gilt (`WayRules.pick`): die mit dem neueren `changed`, bei Gleichstand die der Liste. Ist keine lesbar, gelten R1
+  und R2b, in `WayRules.builtIn` eingebaut. R3 steht seit Paket 2 im Code der Leiter, nicht in der Datei. Eine leere `rules`-Liste
+  heißt: keine Regeln.
+- Alte Versionen überspringen den Schlüssel `wayRules`.
+  - Ein neueres `formatVersion` lässt die ganze Fassung aus, dann gilt die nächste.
+  - Eine Bedingung oder ein Weg, den diese Version nicht kennt, lässt nur diese Regel aus. Eine halbe Regel wäre eine andere Regel.
+- Code: `WayRules.swift` (Lesen, Prüfen, Auswahl, reine Funktionen), `WayOrder.swift` (`LaunchHealth.decide`, `sorted`). Tests:
+  `tests/WayRulesTest`, `tests/test_build_profiles.py` (`WayRuleTests`; die Listen der Bedingungen und Wege sind dieselben wie in
+  der App).
+
+**Reihenfolge, was den ersten Weg bestimmt** (`LaunchHealth.decide` und `startWays`)
+1. Ein auf einem Mac getestetes Profil (`source` „mac“).
+2. Ein auf diesem Mac belegter Weg: Eine bestätigte Leiter bleibt, auch wenn die Regeln heute eine andere bauen würden. Ein
+   angefangener, noch unbelegter Durchlauf behält seine Reihenfolge und seinen Stand.
+3. Ein ungetestetes Profil mit Weg.
+4. Die erste Datei-Regel, die gilt (R1, R2b). Eine Regel mit D3DMetal zuerst zählt nur, wo die Engine D3DMetal hat.
+5. Ein Bericht (Highball, PCGamingWiki nur DX12, AppleGamingWiki), nur wo die Dateien keine Grafik-Schnittstelle zeigen (R5).
+6. Der eingebaute Datei-Befund (`fromFiles`: DX12 ohne bekannten DX11-Schalter → D3DMetal).
+7. Die übliche Leiter.
+
+Sortenlernen (R6) zählt nur Spiele gleicher Engine-Version und gleicher APIs (`StartEvidence.closestKin` = 3). Es ordnet die Wege
+hinter dem ersten. Den ersten Weg wählt es nur, wo dieser bloß der übliche ist (7). In der Planzeile steht die Regel:
+„its files match way rule R1“. Im Problembericht steht „… first by way rule R1“.
+
+**Anti-Cheat:** Für ein Spiel mit Anti-Cheat (Dateien, Profil, Sperre) gibt es keine Regeln (`WayRules.locked`, `forGame`). Sein
+Weg, seine Berichte und sein Sortenlernen bleiben wie bis 0.3.8.
+
+**Messen:** `tests/StartGuessTest` liest dieselbe Datei. Eine Regel, die die Quote senkt, macht die Kette rot, bevor die Liste
+signiert wird.
+
+**Blinder Teil:** `tests/StartGuessTest/fixtures/blind.json` hält Spiele, deren ersten Weg die Regeln vorausgesagt haben, bevor
+jemand wusste, ob er geht. Die Messung zählt sie für sich („blind: n/m“). Eine leere Liste ist kein Fehler. So füllt sie die
+Live-Runde (H9):
+1. Beim ersten Play eines neuen Spiels steht im Protokoll die Zeile „Start plan for …; now <Weg>, …“. Ihr erster Weg kommt als
+   `predicted` in die Datei, mit `predictedOn` (Datum) und dem `changed` der Regeln (`rulesChanged`). Die Merkmale (`kind`) kommen
+   aus dem Eintrag in `start-evidence.jsonl`, ohne persönliche Pfade.
+2. Erst danach kommen `works`, `fails` und `proof` aus der Runde dazu.
+3. Ein Spiel, aus dem eine Regel abgeleitet wird, wechselt nach `games.json`.
+
+Die Messung prüft: Ein belegtes Spiel braucht eine vorher notierte Vorhersage. Kein Spiel steht in beiden Dateien. Offene
+Einträge zeigt sie mit der Vorhersage, die die Regeln heute treffen würden.
+
+„Fehlerbild → Abhilfe“ bleibt in `StartDiagnosis`. Jede neue Abhilfe braucht einen Test aus einem Protokoll.
 
 ## 8. Worker-Pakete
 
@@ -367,7 +422,7 @@ Kette läuft am Ende jedes Pakets einmal.
 |---|---|---|---|---|
 | 1 | **Erfolg richtig zählen** (3.3), **erledigt 13.12. (dcad1c1a)** | Sonnet | Absturzberichte vor jedem Bestätigen, auch nach Ende durch den Spieler. Schwarzbild nur mit zweitem Zeichen. `summary` ohne `known` | StartRulesTest: Dead Island 2 (Bild, Absturzbericht nach 21 s, Ende durch den Spieler nach 172 s → nicht bestätigt) |
 | 2 | **Diagnose → Leiter** (3.4, R3), **erledigt 13.12. (`claude/smarter-start-p2-04`)** | Sonnet | Leiter wächst um die genannte Ebene. `direct3D9Failed` nur für Spielprozesse. R3. Log-Zeile beim Hinzufügen | StartRulesTest/NextStart: Far Cry 3 (UplayWebCore-Zeilen zählen nicht, `farcry3.exe`-Fehler schon, WineD3D kommt dazu) |
-| 3 | **Regeln als Daten** (7, R1, R2b, R5, R6) | Opus | `way-rules.json`, Auswertung in `fromFiles`, Berichte unter die Regeln, Sortenlernen ab gleicher Version, `build-profiles.py`, StartGuessTest liest die Datei | StartGuessTest-Pin 20 von 22. Kein Spiel mit getestetem Profil ändert seinen Weg |
+| 3 | **Regeln als Daten** (7, R1, R2b, R5, R6), **erledigt 13.12. (`claude/smarter-start-p3-04`)** | Opus | `way-rules.json`, Auswertung in `fromFiles`, Berichte unter die Regeln, Sortenlernen ab gleicher Version, `build-profiles.py`, StartGuessTest liest die Datei | StartGuessTest-Pin 20 von 22. Kein Spiel mit getestetem Profil ändert seinen Weg |
 | 4 | **Erkennung ausbauen** (3.1) | Sonnet | Ubisoft-32-Bit und Installer, `d3d12From` in `GameKind`, Probe `tests/StartGuessProbe` (keine Testreihe, nur lesen) zum Nachmessen auf dem Laufwerk | GameAnalysisTest mit Dateibäumen von Far Cry 3 und Guardians (nur Namen) |
 | 5 | **Vorhang** (3.5) | Sonnet | Zähler und laufende Zeit, „langer erster Start“, dunkle Bühne bei Fenster-Lücken, Schirmebene bei Mac-Fassungen | GameStage-Tests aus den Zeilen von Dying Light und Deliver Us Mars |
 | 6 | **Kleinpaket Migration** (Befund aus dem Gegenlesen) | Sonnet | `GameOptionsStore.migrated` (`Launcher.swift:388-402`): MetalFX `.automatic` statt `.on`, wenn kein Profil bekannt ist (Epic, `Profiles.swift:410` kennt nur Steam/GOG). Das Bildratenlimit des Profils nicht verlieren | MenuMigrationTest: Epic-Spiel mit „Ausgewogen“, Profil ohne MetalFX, Schön & flüssig aus |
@@ -387,15 +442,18 @@ Paket 3 vor 4 ist möglich, weil die Messung schon steht. Paket 7 wartet auf die
 - H7: Laufwerk „Games“ einhängen, Probe laufen lassen. Die Fixture wächst auf 40 Spiele, die Quote wird neu gemessen.
   `d3d12From` bei Just Cause 4, Overwatch und Guardians.
 - H8: Ein neues Spiel ohne Profil, erster Start mit dem Testbau. Erststart-Statistik und Quote.
+- H9: Blinder Teil der Messung: Vorhersage aus der Planzeile notieren, dann spielen, dann eintragen (7).
 
 ## 10. Fragen an Thomas
 
 1. **FileDetectionRuleSets (MIT) ausliefern?** Die Anti-Cheat- und Starter-Regeln (rund 26 Muster) mit MIT-Hinweis in der
    Lizenzliste übernehmen? Sie erkennen 16 statt 2 Anti-Cheat-Systeme und Ubisoft Connect bei älteren Spielen. Ohne das Ja
    schreiben wir eine eigene, kleinere Liste.
-2. **Berichte unter die Datei-Regeln?** Gemessen trifft „Regeln zuerst, Berichte nur ohne Datei-Befund“ 20 von 22. Mit den
+2. **Berichte unter die Datei-Regeln?** (Entschieden 13.12.: ja, R5 gebaut in Paket 3. Ein auf diesem Mac belegter Weg und ein
+   getestetes Profil für genau dieses Spiel bleiben darüber.) Gemessen trifft „Regeln zuerst, Berichte nur ohne Datei-Befund“ 20 von 22. Mit den
    Berichten davor wie heute sind es 15 von 22. Die Berichte bestimmen dann mit, aber nicht mehr zuerst.
-3. **Bei Unreal ab 4.26 zuerst D3DMetal?** D3DMetal startet dort sicherer (5 Spiele mehr beim ersten Versuch), zeichnet aber
+3. **Bei Unreal ab 4.26 zuerst D3DMetal?** (R1 gebaut in Paket 3. Die Darstellung „Composited“ statt „Direct“ steht als eigener
+   Leistungspunkt in `docs/TODO.md`.) D3DMetal startet dort sicherer (5 Spiele mehr beim ersten Versuch), zeichnet aber
    oft „Composited“ statt „Direct“. Die Alternative: weiter DXMT `-dx11` zuerst, mit fünf Fehlgriffen in 22 und dem nächsten Weg
    erst nach dem Fehlstart.
 

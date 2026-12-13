@@ -10,8 +10,9 @@ Jeder Punkt nennt, wo man anfängt.
 ## Smarter Start (13.12., `claude/smarter-start-plan-04`, Plan in `docs/ENTWURF-SMARTER-START.md`)
 
 - **Messung steht:** `tests/StartGuessTest` sagt für 22 belegte Spiele (Fixture `tests/StartGuessTest/fixtures/games.json`) den
-  ersten Weg nur aus den Dateien voraus, mit dem echten `LaunchHealth.attempts`. Heute 14 von 22, „immer WineD3D“ 5, mit R1–R3
-  19, mit R2b 20. Der Test hält 14 und 19/20 fest. Jedes neu belegte Spiel zuerst in die Fixture, dann messen.
+  ersten Weg voraus, mit dem Weg der App (`LaunchHealth.decide`) und der echten `profiles/way-rules.json`. Bis 0.3.8 14 von 22,
+  „immer WineD3D“ 5, mit den Regeln ohne PCGamingWiki 19, mit 20, die ganze App 20. Der Test hält 14, 19 und 20 fest. Jedes neu
+  belegte Spiel zuerst in die Fixture, dann messen. Blinder Teil (`fixtures/blind.json`, „blind: n/m“): noch leer, füllt Live-Block H9.
 - **Offen, der Reihe nach (je ein Worker, Plan § 8):**
   1. ~~Erfolg richtig zählen~~ **erledigt 13.12., `claude/smarter-start-p1-04` (dcad1c1a):** Absturzbericht seit dem Start verhindert
      jedes Bestätigen (`LaunchHealth.earlyEnd(crashReport:)`, `playerQuitConfirms`, `confirmOnceDrawing`, `review`), Schwarzbild nur mit
@@ -23,8 +24,12 @@ Jeder Punkt nennt, wo man anfängt.
      der Spielprozesse (`LogProcesses.swift`: Prozess über die +pid-Zeilen und die geladene exe). R3 eingebaut (`LaunchHealth.attempts`,
      `unknown`): WineD3D zuletzt bei 32 Bit mit D3D9 neben 10/11. Quote bleibt 14 von 22. Live: H3. Die Zeilen der Starter-Prozesse
      zählen noch für nichts (Paket 7).
-  3. Regeln als Daten (`profiles/way-rules.json` → `wayRules` in `profiles.json`): R1 (Unreal ab 4.26 mit DX12 → D3DMetal),
-     R2b, Berichte unter die Regeln (R5), Sortenlernen ab gleicher Engine-Version (R6). Wartet auf Frage 2 und 3 an Thomas.
+  3. ~~Regeln als Daten~~ **erledigt 13.12., `claude/smarter-start-p3-04`:** `profiles/way-rules.json` (R1, R2b), im App-Paket und
+     über `build-profiles.py` als `wayRules` in der signierten Liste; die neuere Fassung (`changed`) gilt, sonst eingebaut
+     (`WayRules.swift`). Reihenfolge in `LaunchHealth.decide` (`WayOrder.swift`): getestetes Profil, belegter Weg, Profil, Datei-Regel,
+     Bericht nur ohne Datei-Befund (R5), Datei-Befund, Sortenlernen nur gleiche Engine-Version (R6). Anti-Cheat-Spiele ohne Regeln.
+     Planzeile nennt die Regel. Quote 20 von 22. Live: H2, H2a, H9. **Offen:** `wayRules` kommt erst mit der nächsten signierten Liste
+     zu den Spielern (Bot-PR „Update game profiles“ lesen und signieren); bis dahin gilt die Datei im App-Paket.
   4. Erkennung: Ubisoft Connect bei 32-Bit-Spielen (`upc_r1_loader.dll`, `UbisoftConnectInstaller.exe`), `d3d12From` in
      `GameKind`, Probe zum Nachmessen auf dem Laufwerk „Games“. Breitere Anti-Cheat-Liste nach Frage 1.
   5. Vorhang: „Versuch 2 von 3“ mit laufender Zeit, dunkle Bühne bei Fenster-Lücken (Deliver Us Mars), kein Fehlalarm bei
@@ -33,8 +38,8 @@ Jeder Punkt nennt, wo man anfängt.
      wo das Profil es ausschließt, weil `ProfileStore.gamesWithoutMetalFX` keine Epic-Schlüssel kennt. Fix: `.automatic`, wenn
      unbekannt; das Bildratenlimit des Profils nicht verlieren.
   7. Starter, die nicht zeichnen (Ubisoft Connect: d3d9 von Wine per AppDefaults, Writecopy): erst nach Live-Block H3.
-- **Fragen an Thomas** (Plan § 10): FileDetectionRuleSets (MIT) mit Hinweis ausliefern? Berichte unter die Datei-Regeln? Bei Unreal ab
-  4.26 zuerst D3DMetal?
+- **Fragen an Thomas** (Plan § 10): FileDetectionRuleSets (MIT) mit Hinweis ausliefern? (Berichte unter die Regeln und R1 sind
+  seit Paket 3 gebaut.)
 - `docs/ENTWURF-STARTREZEPT.md`: der Probelauf (Stufe 5) entfällt, vermerkt.
 
 ## Battle.net Nacharbeit nach der Live-Runde (13.12., `claude/battlenet-nacharbeit-038`, auf `claude/epic-suche-038`)
@@ -168,6 +173,12 @@ Gebaut ist nur der Messlauf (`claude/messlauf-04`); die Hebel selbst nicht.
 - [ ] Messlauf, offen: erster Lauf in einem Spiel (zeigt, ob die Zeile ankommt und das Skript sie liest). „Direct oder
   Composited“ und Game Mode je Lauf: kein verlässlicher Leseweg gefunden (die HUD-Zeile nennt beides nicht), nicht gebaut.
 - [ ] Wege je Spiel messen und ins Profil (`graphics`): 13 von 748 Profilen nennen einen Weg (F3, C1).
+- [ ] **Composited statt Direct bei D3DMetal (R1).** Seit Paket 3 von Smarter Start startet Unreal ab 4.26 mit DirectX 12 zuerst
+  auf D3DMetal (`profiles/way-rules.json`, R1): sicherer beim ersten Start, aber D3DMetal zeichnet oft „Composited“ statt
+  „Direct“ (Hogwarts Legacy, Guardians in KOMPATIBILITAET-0.4). Anfang: bei den R1-Spielen (Deliver Us Mars, It Takes Two,
+  Wukong, Hogwarts, Caretaker) im Metal-HUD Direct/Composited und FPS auf D3DMetal gegen `dxmt -dx11` messen (F7, C1). Zeigt
+  DXMT dort Direct und läuft stabil, ist der Weg ein Profil je Spiel oder eine engere Grenze in R1, gemessen mit
+  `tests/StartGuessTest`.
 
 ## Menü-Audit (8.12., `claude/menue-audit-04`)
 

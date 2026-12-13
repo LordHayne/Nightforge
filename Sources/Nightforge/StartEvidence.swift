@@ -221,16 +221,23 @@ enum StartEvidence {
         var games = 0
     }
 
+    /// The kinship from which a game's proof counts for another (R6, docs/ENTWURF-SMARTER-START.md 2.4): the same engine
+    /// version and interfaces. Every Unreal 4 counted alike up to 0.3.8, and the sort sent ABZU (4.12) and Dead Island 2
+    /// (4.25) to D3DMetal, where Deliver Us Mars (4.27) runs and they don't (13.12.2026). 1: every kin, as up to 0.3.8.
+    static let closestKin = 3
+
     /// The ways' scores for a game of `kind`, from every other game's proof: a way that worked counts twice a
     /// way that only reached a picture, each times the kinship. What failed for a kin doesn't count against a
     /// way: the cause is too often not the way (It Takes Two failed on DXMT and DXVK over PhysX's update loader,
     /// 10.11.2026), and an order built on that would keep the next game from a way that suits it.
-    static func sortScores(for kind: GameKind, excluding game: String, proofs: [String: Proof]) -> [String: SortScore] {
+    /// `closest`: the least kinship that counts.
+    static func sortScores(for kind: GameKind, excluding game: String, proofs: [String: Proof],
+                           closest: Int = closestKin) -> [String: SortScore] {
         var scores: [String: SortScore] = [:]
         for (other, proof) in proofs where other != game {
             guard let otherKind = proof.kind else { continue }
             let kin = kinship(kind, otherKind)
-            guard kin > 0 else { continue }
+            guard kin > 0, kin >= closest else { continue }
             for way in proof.worked {
                 scores[way, default: SortScore()].points += 2 * kin
                 scores[way, default: SortScore()].games += 1
@@ -244,9 +251,9 @@ enum StartEvidence {
     }
 
     /// … from this Mac's record, read again only when the file has changed.
-    static func sortScores(for kind: GameKind, excluding game: String, file: URL = url) -> [String: SortScore] {
+    static func sortScores(for kind: GameKind, excluding game: String, file: URL = url, closest: Int = closestKin) -> [String: SortScore] {
         guard kind.engine != "other" else { return [:] }
-        return sortScores(for: kind, excluding: game, proofs: knownProofs(file))
+        return sortScores(for: kind, excluding: game, proofs: knownProofs(file), closest: closest)
     }
 
     private static let cacheLock = NSLock()

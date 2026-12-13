@@ -356,17 +356,29 @@ actor ProfileStore {
     private var gogProfiles: [String: GameProfile] = [:]
     /// The layer others ran a game with on a Mac, by Steam app ID.
     private var reported: [Int: SourceHint] = [:]
+    /// The way rules the list brings (`wayRules`, profiles/way-rules.json); nil for a list from before them.
+    private var listedWayRules: WayRules?
+    private let appWayRules: WayRules?
     private var refreshed = false
 
     /// `bundledURL`: the copy that comes with the app, `remoteURL` the online one, `keys` the public
     /// keys its signature must come from; a test hands in its own.
+    /// `appWayRules`: the way rules the app brings (Contents/Resources/way-rules.json).
     init(bundledURL: URL? = Bundle.main.url(forResource: "profiles", withExtension: "json"),
          remoteURL: URL? = (Bundle.main.object(forInfoDictionaryKey: "NightforgeProfilesURL") as? String)
              .flatMap { $0.isEmpty ? nil : URL(string: $0) },
-         keys: [String] = SigningKeys.trusted) {
+         keys: [String] = SigningKeys.trusted, appWayRules: WayRules? = WayRules.inApp) {
         self.bundledURL = bundledURL
         self.remoteURL = remoteURL
         self.keys = keys
+        self.appWayRules = appWayRules
+    }
+
+    /// The way rules in use (WayRules.pick): the list's or the app's own, whichever changed last, else the built-in ones.
+    func wayRules() async -> WayRules {
+        if !refreshed { await refresh() }
+        loadLocalIfNeeded()
+        return WayRules.pick(list: listedWayRules, app: appWayRules)
     }
 
     func profile(for appID: Int) async -> GameProfile? {
@@ -481,6 +493,7 @@ actor ProfileStore {
         epicProfiles = Self.decodeEpic(data)
         gogProfiles = Self.decodeGOG(data)
         reported = Self.decodeReported(data)
+        listedWayRules = WayRules.inProfileList(data)
         return true
     }
 

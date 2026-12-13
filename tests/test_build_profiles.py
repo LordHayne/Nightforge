@@ -160,6 +160,112 @@ class SafetyTests(unittest.TestCase):
                 result = run(folder)
                 self.assertNotEqual(result.returncode, 0, "the workflow stops before anything is proposed")
                 self.assertIn("AssertionError", result.stderr)
+        for rules, stops in [(json.loads((ROOT / "profiles/way-rules.json").read_text()), False),
+                             ({"formatVersion": 1, "changed": "2026-12-13T13:55:28Z", "rules": [{"id": "x", "when": {}, "then": {"first": "dxmt"}}]}, True)]:
+            with self.subTest(way_rules=stops), tempfile.TemporaryDirectory() as folder:
+                folder = pathlib.Path(folder)
+                (folder / "scripts").mkdir()
+                (folder / "profiles").mkdir()
+                (folder / "scripts/build-profiles.py").write_text(SCRIPT.read_text())
+                doc = json.loads((ROOT / "profiles/profiles.json").read_text())
+                doc["wayRules"] = rules
+                (folder / "profiles/profiles.json").write_text(json.dumps(doc))
+                result = run(folder)
+                self.assertEqual(result.returncode != 0, stops, result.stdout + result.stderr)
+
+
+class WayRuleTests(unittest.TestCase):
+    """profiles/way-rules.json goes into the signed list only as the app reads it (WayRule.parse in WayRules.swift)."""
+
+    RULES = ROOT / "profiles" / "way-rules.json"
+
+    @staticmethod
+    def document(*rules, **fields):
+        return {"formatVersion": 1, "changed": "2026-12-13T13:55:28Z", "rules": list(rules)} | fields
+
+    @staticmethod
+    def rule(when, then=None, **fields):
+        return {"id": "x", "when": when, "then": {"first": "dxmt"} if then is None else then} | fields
+
+    def test_the_rules_in_the_repository_go_out(self):
+        document = json.loads(self.RULES.read_text())
+        self.assertEqual(build_profiles.way_rules_problems(document), [])
+        self.assertEqual([r["id"] for r in document["rules"]][:2], ["R1", "R2b"])
+        r1 = document["rules"][0]
+        self.assertEqual((r1["when"].get("engine"), r1["when"].get("engineFrom"), r1["then"]), ("unreal", "4.26", {"first": "d3dmetal"}),
+                         "R1's bound is data, changed by an update of the list")
+
+    def test_a_stamp_from_date_u(self):
+        stamp = json.loads(self.RULES.read_text())["changed"]
+        self.assertRegex(stamp, r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$")
+        for changed in ("13.12.2026", "2026-12-13", None, 20261213):
+            self.assertTrue(build_profiles.way_rules_problems(self.document(changed=changed)), changed)
+
+    def test_rules_the_app_reads(self):
+        good = [self.rule({"engine": "unreal", "engineFrom": "4.26", "engineBelow": "5", "apisAll": ["d3d12"]}, {"first": "d3dmetal"}),
+                self.rule({"apisAny": ["d3d10", "d3d11"], "apisNone": ["vulkan"], "bits": 32}, {"add": ["wined3d"]}),
+                self.rule({"middleware": ["physx3"], "launcher": "EA app", "d3d12Program": False, "pcgwDirectX": ["11", "12"]},
+                          {"first": "dxvk", "add": ["dxmt"]}, about="a note", measured={"wins": []}),
+                self.rule({"pcgwDirectXNot": ["12"]})]
+        self.assertEqual(build_profiles.way_rules_problems(self.document(*[dict(r, id=f"r{i}") for i, r in enumerate(good)])), [])
+        self.assertEqual(build_profiles.way_rules_problems(self.document()), [], "a list without rules")
+
+    def test_what_the_app_would_leave_out_stops_the_build(self):
+        for rule in [self.rule({}), self.rule({"engine": "unreal"}, {}),
+                     self.rule({"engine": "cryengine"}), self.rule({"engine": "unreal", "sourceEngine": 2}),
+                     self.rule({"engineFrom": "4.x"}), self.rule({"engineFrom": 4.26}), self.rule({"engineFrom": "5", "engineBelow": "4.26"}),
+                     self.rule({"apisAll": ["d3d13"]}), self.rule({"apisAll": []}), self.rule({"apisAny": "d3d11"}),
+                     self.rule({"bits": "64"}), self.rule({"bits": True}), self.rule({"bits": 16}),
+                     self.rule({"d3d12Program": 1}), self.rule({"middleware": [""]}), self.rule({"launcher": "x" * 65}),
+                     self.rule({"pcgwDirectXNot": []}),
+                     self.rule({"bits": 64}, {"first": "automatic"}), self.rule({"bits": 64}, {"first": "vkd3d"}),
+                     self.rule({"bits": 64}, {"add": []}), self.rule({"bits": 64}, {"add": ["dxmt", "metal4"]}),
+                     self.rule({"bits": 64}, {"first": "dxmt", "env": {"A": "1"}}),
+                     self.rule({"bits": 64}, script="rm -rf"), dict(self.rule({"bits": 64}), id="a b"), dict(self.rule({"bits": 64}), id=""),
+                     "R1"]:
+            with self.subTest(rule=str(rule)[:80]):
+                self.assertTrue(build_profiles.way_rules_problems(self.document(rule)))
+        twice = self.rule({"bits": 64})
+        self.assertTrue(build_profiles.way_rules_problems(self.document(twice, twice)), "an id twice")
+        for fields in ({"formatVersion": 2}, {"formatVersion": "1"}, {"formatVersion": True}, {"rules": {}}, {"extra": 1}):
+            with self.subTest(fields=fields):
+                self.assertTrue(build_profiles.way_rules_problems(self.document() | fields))
+        self.assertTrue(build_profiles.way_rules_problems([]))
+
+    def test_the_lists_are_the_apps(self):
+        source = (ROOT / "Sources/Nightforge/WayRules.swift").read_text()
+
+        def swift_list(name):
+            found = re.search(r"static let " + name + r"(?:: \[\w+\])? = \[(.*?)\]", source, re.S)
+            return re.findall(r'"?\.?([A-Za-z0-9]+)"?', found.group(1)) if found else None
+
+        self.assertEqual(swift_list("conditions"), build_profiles.WAY_RULE_CONDITIONS)
+        self.assertEqual(swift_list("actions"), build_profiles.WAY_RULE_ACTIONS)
+        self.assertEqual(set(swift_list("layers")), build_profiles.WAY_RULE_LAYERS)
+        self.assertIn(f"static let supportedFormat = {build_profiles.WAY_RULES_FORMAT}", source)
+        analysis = (ROOT / "Sources/Nightforge/GameAnalysis.swift").read_text()
+        apis = re.search(r"enum API: String.*?\{\s*case ([^\n]+)", analysis, re.S).group(1)
+        self.assertEqual({a.strip() for a in apis.split(",")}, build_profiles.WAY_RULE_APIS)
+        engines = re.search(r"enum GameEngine: String.*?\{\s*case ([^\n]+)", analysis, re.S).group(1)
+        self.assertEqual({e.strip() for e in engines.split(",")}, build_profiles.WAY_RULE_ENGINES)
+
+    def test_the_builder_puts_them_into_the_list_and_refuses_broken_ones(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = pathlib.Path(folder)
+            (root / "umu/gamefixes-steam").mkdir(parents=True)
+            (root / "mac.json").write_text(json.dumps({"games": {}}))
+            command = [sys.executable, "-I", str(SCRIPT), str(root / "umu"), "--mac", str(root / "mac.json"), "--out", str(root / "out.json")]
+            subprocess.run(command, check=True, capture_output=True)
+            self.assertEqual(json.loads((root / "out.json").read_text())["wayRules"], json.loads(self.RULES.read_text()),
+                             "profiles/way-rules.json as it is")
+            (root / "rules.json").write_text(json.dumps(self.document(self.rule({"engine": "unreal"}, {"first": "vkd3d"}))))
+            (root / "out.json").unlink()
+            result = subprocess.run(command + ["--way-rules", str(root / "rules.json")], capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("way rules", result.stderr)
+            self.assertFalse((root / "out.json").exists(), "nothing written")
+            (root / "rules.json").write_text("{")
+            self.assertNotEqual(subprocess.run(command + ["--way-rules", str(root / "rules.json")], capture_output=True).returncode, 0)
 
 
 class FileRuleTests(unittest.TestCase):

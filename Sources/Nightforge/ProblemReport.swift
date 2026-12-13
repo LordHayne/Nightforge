@@ -12,6 +12,8 @@ struct GameInsight: Equatable {
     var hintSource: String?
     /// How many games of its sort stand behind the first way with a picture on this Mac (StartEvidence.sortScores).
     var sortGames = 0
+    /// The way rule that put the first way first (WayRules), nil where none did.
+    var rule: String?
 }
 
 /// A game that ended right after starting with every way Nightforge knows.
@@ -61,6 +63,7 @@ enum ProblemReport {
             let (index, confirmed) = LaunchHealth.current(game.gameID, attempts)
             graphics += " → " + attempts[index].label + (confirmed ? "" : " (not confirmed yet)")
             if let hint = insight?.hint { graphics += " · \(hint.shortLabel) first from \(SourceHint.name(of: insight?.hintSource))" }
+            if let rule = insight?.rule, let first = insight?.attempts.first { graphics += " · \(first.shortLabel) first by way rule \(rule)" }
         }
         var detected = insight?.analysis.summary ?? "–"
         if let analysis = insight?.analysis {

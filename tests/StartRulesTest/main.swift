@@ -426,16 +426,20 @@ struct StartRulesTest {
         check(proofs["steam.11"] == StartEvidence.Proof(kind: ue427, worked: ["d3dmetal"], failed: ["dxmt -dx11"]), "a game's proof: what worked and what failed")
         check(proofs["steam.12"]?.worked == ["d3dmetal"] && proofs["steam.13"]?.picture == ["dxmt -dx11"] && proofs["steam.15"]?.kind == nil,
               "a proven way started again counts, a picture counts as one, a start without its sort has none")
-        let scores = StartEvidence.sortScores(for: ue427, excluding: "steam.99", proofs: proofs)
+        // Every kin, as up to 0.3.8 (and still for a game with an anti-cheat, whose ways the rules leave alone).
+        let scores = StartEvidence.sortScores(for: ue427, excluding: "steam.99", proofs: proofs, closest: 1)
         check(scores["d3dmetal"] == StartEvidence.SortScore(points: 12, games: 2), "D3DMetal: the same sort (2×4) and its generation (2×2) (\(String(describing: scores["d3dmetal"])))")
         check(scores["dxmt -dx11"] == StartEvidence.SortScore(points: 1, games: 1),
               "DXMT held to 11: a picture for a cousin (+1) – that it failed for the same sort doesn't count against it")
         check(scores["dxmt"] == nil && scores["dxvk -dx11"] == nil, "Unity's proof and one without a sort say nothing about it")
-        check(StartEvidence.sortScores(for: ue427, excluding: "steam.11", proofs: proofs)["d3dmetal"] == StartEvidence.SortScore(points: 4, games: 1),
+        check(StartEvidence.sortScores(for: ue427, excluding: "steam.11", proofs: proofs, closest: 1)["d3dmetal"] == StartEvidence.SortScore(points: 4, games: 1),
               "a game's own starts aren't its sort's")
+        // R6 (docs/ENTWURF-SMARTER-START.md 2.4): only the same engine version and interfaces count.
+        check(StartEvidence.sortScores(for: ue427, excluding: "steam.99", proofs: proofs) == ["d3dmetal": StartEvidence.SortScore(points: 8, games: 1)],
+              "the closest kin only: Hogwarts Legacy's 4.27, not the 4.26 or the 4.12 beside it")
         check(StartEvidence.sortScores(for: kind("other", nil, both), excluding: "x", proofs: proofs).isEmpty, "nothing for a game without a sort")
-        check(StartEvidence.sortScores(for: ue427, excluding: "steam.99", file: sorts) == scores
-              && StartEvidence.sortScores(for: ue427, excluding: "steam.99", file: sorts) == scores, "read from the record, and again from memory")
+        check(StartEvidence.sortScores(for: ue427, excluding: "steam.99", file: sorts, closest: 1) == scores
+              && StartEvidence.sortScores(for: ue427, excluding: "steam.99", file: sorts, closest: 1) == scores, "read from the record, and again from memory")
         StartEvidence.note(.started, game: .steam(16), way: "dxvk -dx11", known: true, kind: ue427, to: sorts)
         check(StartEvidence.sortScores(for: ue427, excluding: "steam.99", file: sorts)["dxvk -dx11"]?.games == 1, "a record that grew is read again")
 

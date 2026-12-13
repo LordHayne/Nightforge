@@ -1,0 +1,4 @@
+{
+ "about": "Blind part of the measure (tests/StartGuessTest): games whose first way the way rules named before anyone knew whether it works. 'predicted' is the first way of the start plan line ('Start plan for …; now <way>, …') of the game's first start in Nightforge's log, written here with 'predictedOn' and the 'changed' of profiles/way-rules.json it was made with ('rulesChanged') before the result is in. 'works' and 'fails' come afterwards, from the live round named in 'proof', as in games.json. Features ('kind') from start-evidence's 'kind' of that start, without personal paths. A game that taught a rule doesn't belong here: it goes to games.json. Empty is no failure. How a live round fills it: docs/LIVETEST-0.4.md, H9.",
+ "games": []
+}

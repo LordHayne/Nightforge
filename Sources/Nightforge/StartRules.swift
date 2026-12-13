@@ -92,21 +92,23 @@ extension LaunchHealth {
 
     /// The line for the log: the ways, the one now, and why that one.
     /// `sortGames`: how many games of its sort stand behind the first way with a picture on this Mac.
+    /// `rule`: the way rule that put the first way first (WayRules).
     static func plan(_ name: String, attempts: [LaunchAttempt], index: Int, confirmed: Bool, analysis: GameAnalysis,
-                     profile: GameProfile?, hint: GraphicsLayer?, source: String?, sortGames: Int = 0) -> String {
+                     profile: GameProfile?, hint: GraphicsLayer?, source: String?, sortGames: Int = 0, rule: String? = nil) -> String {
         let way = attempts[index]
         return "Start plan for \(name): \(attempts.map(\.id).joined(separator: ", ")); now \(way.id), "
             + why(way, index: index, confirmed: confirmed, analysis: analysis, profile: profile, hint: hint, source: source,
-                  sortGames: sortGames)
+                  sortGames: sortGames, rule: rule)
     }
 
     private static func why(_ way: LaunchAttempt, index: Int, confirmed: Bool, analysis: GameAnalysis, profile: GameProfile?,
-                            hint: GraphicsLayer?, source: String?, sortGames: Int) -> String {
+                            hint: GraphicsLayer?, source: String?, sortGames: Int, rule: String?) -> String {
         if confirmed { return "it has worked on this Mac" }
         if index > 0 { return "the ways before it didn't work" }
         if let profile, profile.graphics == way.graphics {
             return profile.testedOnMac ? "a profile tested on a Mac names it" : "a profile names it, not tested on a Mac"
         }
+        if let rule { return "its files match way rule \(rule)" }
         if sortGames > 0 {
             let sort = analysis.kind.generation ?? analysis.kind.engine
             return sortGames == 1 ? "a game of its sort (\(sort)) runs on it on this Mac" : "\(sortGames) games of its sort (\(sort)) run on it on this Mac"
