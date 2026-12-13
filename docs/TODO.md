@@ -39,7 +39,7 @@ Jeder Punkt nennt, wo man anfängt.
   5. ~~Vorhang~~ **erledigt 13.12., `claude/smarter-start-p5-04`:** „Versuch 2 von 3“ ab dem zweiten Weg (nie bei festem Weg oder
      Anti-Cheat) und die Zeit seit Play ab 20 s sekundenweise (`CurtainCount.swift`, `CurtainRunLine` in `GameBackdrop`); „Der erste
      Start dieses Spiels dauert ein paar Minuten.“ vorher bei 32 Bit auf WineD3D oder Unreal 3 (`curtainLongStart`); dunkle Bühne
-     15 s bei Fenster-Lücken (`GameStage.endingPatience` 10 → 15); Mac-Fassung: eigenes Fenster in Schirmgröße auf der Schirmebene
+     bei Fenster-Lücken wie bisher 10 s (`GameStage.endingPatience`, Thomas' Wahl; länger nur nach Messung H4 und seinem Ja); Mac-Fassung: eigenes Fenster in Schirmgröße auf der Schirmebene
      gilt als Bild (`showsWindow(ownScreen:)`). Live: H4, H5, H6. **Offen:** der Hinweis „Das Vollbild verdeckt das Spiel“ darf ein
      laufendes Spiel auch sonst nicht nach vorn überdecken (Beobachtung der Nacht, hier nicht angefasst); die erste Zeile zählt nur
      Wege dieses Plays, nicht frühere Plays.

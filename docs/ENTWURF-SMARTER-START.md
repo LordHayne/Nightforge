@@ -265,7 +265,7 @@ DXVKs Direct3D 9 und kein Gerät, weil MoltenVK Funktionen fehlen. Danach blieb 
 - Eine Zeile mit Zähler „Versuch 2 von 3“ und der Zeit seit Play, die sichtbar läuft. Keine Ebenen-Namen. Der Weg zurück zu
   Nightforge bleibt.
 - Sagen die Dateien „langer erster Start“ (32 Bit auf WineD3D, Unreal 3), sagt der Vorhang das vorher.
-- Verschwindet das Fenster nach dem Bild, solange der Prozess lebt, kommt für bis zu 15 s die dunkle Bühne statt der Bibliothek.
+- Verschwindet das Fenster nach dem Bild, solange der Prozess lebt, kommt die dunkle Bühne statt der Bibliothek (heute 10 s, Thomas' Wahl; länger nur nach Messung H4 und seinem Ja).
 - Bei einer Mac-Fassung gilt ein eigenes Fenster in Schirmgröße auf der Ebene des eigenen Schirms als Bild.
 
 ### 3.6 Grenze Anti-Cheat
@@ -438,7 +438,8 @@ Probe `tests/StartGuessProbe/run.sh [--json] [Ordner …]` (liest nur, nennt Spi
 Paket 5 gebaut: Zeile „Versuch n von m“ (ab dem zweiten Weg, nie bei festem Weg oder Anti-Cheat) und die Zeit seit Play, ab 20 s
 sekundenweise (`CurtainCount.swift`, eine kleine `TimelineView` in `GameBackdrop`); „Der erste Start dieses Spiels dauert ein paar
 Minuten.“ vorher, wenn die Dateien es sagen (32 Bit auf WineD3D oder Unreal 3, noch kein Bild auf diesem Weg); die Lücke ohne Fenster
-hält die dunkle Bühne 15 s (`GameStage.endingPatience` von 10 auf 15, die Entscheidung vom 22.11. gilt damit nicht mehr); bei einer
+hält die dunkle Bühne wie bisher 10 s (`GameStage.endingPatience`, Thomas' Wahl vom 22.11. bleibt; ob die Lücke bei Deliver Us Mars länger ist,
+misst H4, mehr nur mit seinem Ja); bei einer
 Mac-Fassung zählt ein Fenster in Schirmgröße auf der Ebene des eigenen Schirms als Bild (`GameProcesses.showsWindow(ownScreen:)`,
 aus `LibraryModel.ownScreenPicture`). Tests: `tests/GameStageTest` (Dying Light, Deliver Us Mars), `tests/CurtainCountTest`.
 

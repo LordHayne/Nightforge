@@ -159,11 +159,11 @@ struct GameStageTest {
         check(GameStage.curtainEnds(cameBack: true, waited: 1), "back with its picture: the curtain goes at once")
         check(!GameStage.curtainEnds(cameBack: false, waited: GameStage.endingPatience - 1), "still ending: the curtain stays")
         check(GameStage.curtainEnds(cameBack: false, waited: GameStage.endingPatience), "not ending after all: never stuck")
-        // No window left after 15 s, only a process ending in its own time (the Wukong benchmark's helper, 22.11.2026):
-        // Nightforge comes back, the end is followed in the background. 15 s since Smarter Start package 5 (was 10).
-        check(GameStage.endingPatience == 15, "15 s: the gap between two loading screens is held by the dark stage")
+        // No window left after 10 s, only a process ending in its own time (the Wukong benchmark's helper, 22.11.2026):
+        // Nightforge comes back, the end is followed in the background.
+        check(GameStage.endingPatience == 10, "10 s, the user's choice; also the gap between two loading screens")
         check(GameStage.endsInBackground(cameBack: false, windowAnywhere: false, waited: GameStage.endingPatience),
-              "no window anywhere after 15 s: back to Nightforge")
+              "no window anywhere after 10 s: back to Nightforge")
         check(!GameStage.endsInBackground(cameBack: false, windowAnywhere: false, waited: GameStage.endingPatience - 1),
               "before that the curtain stays")
         check(!GameStage.endsInBackground(cameBack: false, windowAnywhere: true, waited: 60),
@@ -256,14 +256,14 @@ struct GameStageTest {
         // Its window goes after the first picture, another app (Nightforge) has the front.
         var stage = playing()
         check(stage.pictureWent(look(5, front: false, anywhere: false)), "window gone, another app in front, nobody asked: the dark stage")
-        // It holds for the whole gap up to 15 s, however the loading screens come and go.
-        for waited in [1.0, 5, 9.5, 10, 14.9] {
+        // It holds for the whole gap up to 10 s, however the loading screens come and go.
+        for waited in [1.0, 5, 9.5, 9.9] {
             check(!GameStage.curtainEnds(cameBack: false, waited: waited), "after \(waited) s without a window: the dark stage stays")
             check(!GameStage.endsInBackground(cameBack: false, windowAnywhere: false, waited: waited),
                   "after \(waited) s Nightforge's library doesn't come")
         }
-        check(GameStage.curtainEnds(cameBack: false, waited: 15), "15 s: never stuck")
-        check(GameStage.endsInBackground(cameBack: false, windowAnywhere: false, waited: 15), "15 s with no window at all: the way back")
+        check(GameStage.curtainEnds(cameBack: false, waited: 10), "10 s: never stuck")
+        check(GameStage.endsInBackground(cameBack: false, windowAnywhere: false, waited: 10), "10 s with no window at all: the way back")
         check(GameStage.curtainEnds(cameBack: true, waited: 4), "the second loading screen's window is there: the dark stage goes behind it at once")
         // A game that never showed a picture isn't this one's.
         check(!GameStage().pictureWent(look(5, front: false, anywhere: false)), "no first picture yet: the start's own curtain")

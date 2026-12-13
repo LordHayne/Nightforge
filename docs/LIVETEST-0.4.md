@@ -613,7 +613,8 @@ Erst Spiele, die schon belegt sind, dann ein neues.
 ### H4. Deliver Us Mars: Lücke zwischen Ladebildschirmen (Paket 5, 10 min)
 
 - [ ] Vom Menü in das Spiel laden. **Sehen:** keine Bibliothek zwischen den Ladebildschirmen; im Protokoll die Fenster-Lücke mit Dauer.
-  Die dunkle Bühne hält jetzt bis 15 s (`Stage: … no window left`). Dauert eine Lücke länger, zeigt das Protokoll, wie lang.
+  Die dunkle Bühne hält wie bisher 10 s (`Stage: … no window left`). Dauert eine Lücke länger, zeigt das Protokoll, wie lang;
+  dann Thomas fragen, ob die Zeit steigen soll (seine Wahl vom 22.11.).
 
 ### H5. Dying Light (Paket 5, 5 min)
 
