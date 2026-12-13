@@ -553,7 +553,7 @@ struct StartRulesTest {
         let noMetal = LadderGrowth.grown(ladder: [LaunchAttempt(graphics: .dxmt)], index: 0, found: [StartDiagnosis(id: "needs-d3d12", because: "", remedy: .layer(.d3dmetal))],
                                          antiCheat: false, d3dMetal: false)
         check(noMetal == nil, "D3DMetal isn't added where it isn't there")
-        let scratch = UserDefaults(suiteName: "start-rules-\(UUID().uuidString)")!
+        let scratch = TestDefaults.suite("ladder-growth")
         let fc3ID = GameID.steam(991_030)
         check(LadderGrowth.applied(withoutWine, game: fc3ID, defaults: scratch) == withoutWine, "nothing kept: the ladder as it was")
         LadderGrowth.keep(LaunchAttempt(graphics: .wined3d), for: fc3ID, defaults: scratch)
