@@ -42,9 +42,19 @@ final class BattleNetStore: StoreProvider {
             func games(_ client: BattleNetLibrary.Client) -> [Game] {
                 BattleNetLibrary.read(client.database).map { BattleNetLibrary.games($0, client: client) } ?? []
             }
-            return BattleNetLibrary.merged(mac: games(.mac), windows: games(.windows(prefix: prefix)))
+            // The Mac client's list: what's on its first download, and what has been seen whole (kept for the next look).
+            var mac: [Game] = []
+            if let installs = BattleNetLibrary.read(BattleNetLibrary.Client.mac.database) {
+                let known = BattleNetFree.loadKnown()
+                let first = BattleNetFree.firstLoads(installs, known: known)
+                if first.known != known { BattleNetFree.save(known: first.known) }
+                mac = BattleNetLibrary.games(installs, client: .mac, firstLoads: first.loading)
+            }
+            return BattleNetLibrary.merged(mac: mac, windows: games(.windows(prefix: prefix)))
         }
-        return Self.withPlayTimes(found, loadPlayTimes())
+        // Blizzard's free games that aren't there yet, as cards with "Install in Battle.net" (behind `battleNetSetup`).
+        let free = BattleNetFree.cards(have: Set(found.map(\.gameID.id)), switchOn: BattleNetSetup.isOn, clientThere: BattleNetClient.isInstalled)
+        return Self.withPlayTimes(found + free, loadPlayTimes())
     }
 
     // MARK: Play time

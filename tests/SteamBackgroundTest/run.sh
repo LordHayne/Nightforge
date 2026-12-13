@@ -30,6 +30,7 @@ clang -arch x86_64 -mmacosx-version-min=11.0 -fobjc-arc -framework AppKit -Wall 
 as_program() { (DYLD_INSERT_LIBRARIES="$WORK/hide-steam-dock.dylib" exec -a "$1" "$WORK/$PROBE"); }
 steam="$(as_program 'C:\Program Files (x86)\Steam\steam.exe')"
 game="$(as_program 'C:\Games\Hades\Hades.exe')"
+explorer="$(as_program 'C:\windows\system32\explorer.exe')"
 if [ "$steam" = "no item" ] || [ "$game" = "no item" ]; then
   echo "– Steam's tray icon: skipped, no menu bar here"
   exit 0
@@ -37,5 +38,6 @@ fi
 failed=0
 [ "$steam" = "hidden nightforge.steam-tray.0" ] || { echo "✗ Steam's tray icon should be hidden, under its own name: $steam"; failed=1; }
 [ "$game" = "shown Item-0" ] || { echo "✗ a game's tray icon should stay as it is: $game"; failed=1; }
-[ $failed = 0 ] && echo "✓ Steam's tray icon stays out of the menu bar, a game's stays"
+[ "$explorer" = "hidden nightforge.steam-tray.0" ] || { echo "✗ explorer.exe makes the item of a tray icon: it should be hidden: $explorer"; failed=1; }
+[ $failed = 0 ] && echo "✓ Steam's tray icon (made in explorer.exe) stays out of the menu bar, a game's own process keeps its"
 exit $failed

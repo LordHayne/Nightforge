@@ -3644,6 +3644,7 @@ final class LibraryModel: ObservableObject {
 
     /// `drive`: onto that external drive instead of the Mac.
     func download(_ game: Game, drive: URL? = nil) {
+        if game.installsInBattleNet { return installInBattleNet(game) }  // Blizzard's download, in Battle.net
         if needsEpicSignIn(game) || needsGOGSignIn(game) { return }
         if game.demoNeedsLicense {
             pendingDemoLicense = game
@@ -3694,6 +3695,7 @@ final class LibraryModel: ObservableObject {
     /// GOG game whose size isn't known yet asks its store first; without an answer the download
     /// checks for itself.
     private func downloadIfRoom(_ game: Game) {
+        if game.installsInBattleNet { return installInBattleNet(game) }  // no room to ask for: Battle.net asks where it goes
         guard sizingID == nil else { return }  // a second press while the store is asked
         guard game.sizeOnDisk == 0, (game.provider == .epic && epic.isSignedIn) || (game.provider == .gog && gog.isSignedIn) else {
             downloadIfRoom(game, needed: game.sizeOnDisk)

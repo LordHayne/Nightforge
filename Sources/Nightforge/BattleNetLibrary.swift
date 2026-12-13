@@ -112,11 +112,19 @@ enum BattleNetLibrary {
     /// product.db can outlive an uninstall. On a drive that isn't plugged in, the game is only waiting
     /// for the drive, like Epic's and GOG's: it stays, to "Connect T7 to Play". A game the Windows
     /// client lists for a title that has a Mac version comes along too; `merged` decides between them.
-    static func games(_ installs: [ProductDB.Install], client: Client,
+    /// `firstLoads`: products on their first download (BattleNetFree): a card that downloads, not one with an update waiting.
+    static func games(_ installs: [ProductDB.Install], client: Client, firstLoads: Set<String> = [],
                       exists: (URL) -> Bool = { FileManager.default.fileExists(atPath: $0.path) }) -> [Game] {
         var seen = Set<String>()
         return installs.compactMap { install in
             guard let title = titles[install.code], let top = folder(install.installPath, client: client) else { return nil }
+            if firstLoads.contains(install.code) {
+                guard seen.insert(install.code).inserted else { return nil }
+                var loading = game(install, title, client: client, installDir: top)
+                loading.install = .downloading(install.progress.flatMap { $0 > 0 && $0.isFinite ? min($0, 1) : nil })
+                loading.pendingUpdate = nil
+                return loading
+            }
             guard install.installed || install.playable else {
                 // On its way down: everything in the list is still 0, the operation alone says so.
                 guard install.operation == .update, seen.insert(install.code).inserted else { return nil }
@@ -139,6 +147,18 @@ enum BattleNetLibrary {
             let installDir = variant.flatMap { exists($0) ? $0 : nil } ?? top
             return game(install, title, client: client, installDir: installDir)
         }
+    }
+
+    /// A free game's card before the first download: no folder, no size, "Install in Battle.net" (BattleNetFree).
+    static func placeholder(code: String) -> Game? {
+        guard let title = titles[code], title.macVersion else { return nil }
+        var install = ProductDB.Install()
+        install.code = code
+        let folder = Client.mac.bottle.url.appendingPathComponent(code, isDirectory: true)
+        var card = game(install, title, client: .mac, installDir: folder)
+        card.install = .notInstalled
+        card.pendingUpdate = nil
+        return card
     }
 
     private static func game(_ install: ProductDB.Install, _ title: Title, client: Client, installDir: URL) -> Game {

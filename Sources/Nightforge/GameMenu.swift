@@ -14,6 +14,7 @@ enum GameAction: String, CaseIterable {
         case .geforceNow: return L10n.t("Play on GeForce Now")
         case .switchToGame: return L10n.t("Switch to Game")
         case .play: return demo ? L10n.t("Play Demo") : L10n.t("Play")
+        case .download where game.installsInBattleNet: return L10n.t("Install in Battle.net")
         case .download: return demo ? L10n.t("Download Demo") : L10n.t("Download")
         case .addForFree: return L10n.t("Add for Free")
         case .storePage: return game.provider.viewInStore

@@ -426,6 +426,8 @@ extension LibraryModel {
         signInWatch?.cancel()
         signInWatch = Task { [weak self] in
             while !Task.isCancelled {
+                // Blizzard's window, where macOS put it: the stage frames it and moves its words aside (BattleNetStageFollow).
+                if provider == .battlenet, let self, self.signingIn == provider { await self.lookAtBattleNetWindow(BattleNetStage.shared) }
                 try? await Task.sleep(for: .seconds(2))
                 let clients = await Engine.offMain { LauncherClients.read() }
                 guard !Task.isCancelled, let self, self.signingIn == provider else { return }

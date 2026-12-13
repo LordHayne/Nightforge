@@ -1914,7 +1914,10 @@ private struct PlayButton: View {
             if updateInClient { return update! > 0 ? L10n.t("Update in Battle.net · %@", Format.bytes(update!)) : L10n.t("Update in Battle.net") }
             return update! > 0 ? L10n.t("Update & Play · %@", Format.bytes(update!)) : L10n.t("Update & Play")
         case .installed: return demo ? L10n.t("Play Demo") : L10n.t("Play")
+        case .notInstalled where updateInClient: return L10n.t("Install in Battle.net")
         case .notInstalled: return demo ? L10n.t("Download Demo") : L10n.t("Download")
+        case .downloading(let fraction?) where updateInClient: return L10n.t("Downloading in Battle.net · %ld %%", Int(fraction * 100))
+        case .downloading(nil) where updateInClient: return L10n.t("Downloading in Battle.net")
         case .downloading(let fraction?): return L10n.t("Downloading … %ld %%", Int(fraction * 100))
         case .downloading(nil): return L10n.t("Preparing download …")
         case .inStore: return free ? L10n.t("Add for Free") : store.viewInStore

@@ -65,12 +65,13 @@ struct BattleNetStageSlot: View {
 }
 
 /// A frame around Blizzard's window where it stands on the stage (BattleNetWindow.stageRect): the player sees which
-/// window is the stage's to use. It lies under the window, so only its edge shows.
+/// window is the stage's to use. It lies under the window, so only its edge shows. The stage's words move beside it
+/// (BattleNetFollowWords) while it's up.
 struct BattleNetWindowFrame: View {
     @ObservedObject var stage: BattleNetStage
 
     var body: some View {
-        if let rect = stage.windowFrame, stage.isActive {
+        if let rect = stage.windowFrame {
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .strokeBorder(Theme.sodium, lineWidth: 3)
                 .frame(width: rect.width, height: rect.height)
