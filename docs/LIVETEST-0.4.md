@@ -24,7 +24,7 @@ Fünf Pflichtpunkte, zusammen etwa eine Stunde. Alles andere steht darunter unte
    schwarzem Fenster in der Menüleiste ([LIVETEST-0.3.8.md](LIVETEST-0.3.8.md), Punkte 13 bis 16).
 
 **Optional:** Block H (Smarter Start, Far Cry 3, ein PunkBuster-Spiel, die blinde Quote H9 bis H11); die Leistungsanzeige „sofort“
-(I2, I3, I9, braucht ein neues Grafikpaket); VR (D3); Block A3 bis A9 und B bis G nach Zeit.
+(I2, I3, I9, braucht ein neues Grafikpaket); VR (D3); Epics Gratisspiel-Karte unten rechts auf der Startseite (Titel, „Gratis bis …“, Knopf öffnet die Epic-Seite, Pad erreicht sie, ohne Netz keine Karte); Block A3 bis A9 und B bis G nach Zeit.
 
 ## Was bereitzulegen ist
 

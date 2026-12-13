@@ -383,6 +383,13 @@ private struct HomeLevel: View {
                     .padding(.leading, Theme.gutter)
                     .padding(.bottom, 40)
                     .padZone(.game)  // ↓ from the games comes here, ↑ goes back (PadRules)
+                    // Epic's free game of the week, small, at the foot; only with room and when there is one.
+                    if geo.size.height >= 720 {
+                        EpicFreeCard()
+                            .padding(.trailing, Theme.gutter)
+                            .padding(.bottom, 20)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                    }
                 }
             }
         }

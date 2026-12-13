@@ -7,6 +7,17 @@ Umstieg auf winecx 4.7.3 mit D3DMetal (PR #7), dem Controller-Paket (PR #8) und 
 Neue Punkte unten in den passenden Abschnitt, Erledigtes löschen (die Geschichte steht im Git-Log).
 Jeder Punkt nennt, wo man anfängt.
 
+## Epics Gratisspiel auf der Startseite (14.12., `claude/epic-gratis-04`)
+
+- [x] **Gebaut, nicht live gesehen:** `EpicFreeGames.swift` (Auswertung als reine Funktion, Anfrage, Abrufregel), `EpicFreeCard.swift` (Modell mit
+      Zwischenspeicher in Caches/Nightforge/EpicFree, Karte), eingehängt in `LibraryView` unten rechts ab 720 pt Fensterhöhe. Test: `tests/EpicFreeGamesTest/run.sh`
+      (Fixture aus der Form in `docs/recherche/entdecken.md` 3.1, keine echte Anfrage). Schalter: `defaults write <Bundle-ID> epicFreeGames -bool false`.
+- [ ] Live prüfen (optional, `docs/LIVETEST-0.4.md`): echter Feed (Host ohne `-ipv4`, Land aus dem System), ob das Pad die Karte erreicht (sie liegt in keiner `padZone`),
+      Platz bei kleinen Fenstern und am Fernseher, Karte weg bei Flugmodus.
+- [ ] Danach ausbauen (Entdecken): „Nächste Woche“ als eigene Karte, Cover im Bildspeicher der Spiele statt eigener Datei.
+- [ ] build.sh --install: die App mit sauberer Umgebung öffnen (z. B. über open/launchd statt geerbter Shell-Umgebung). Bisher erbt Nightforge die Umgebung der aufrufenden
+      Sitzung, so kamen `CLAUDE_*`-Variablen bis in die Spiele. Gefunden am 14.12. beim Einspielen des Gesamtstands.
+
 ## Konsolenmodus am Fernseher (13.12., `claude/konsole-vollbild-04`, Befund Thomas am Fernseher 12./13.12.)
 
 - [x] **Gebaut, nicht am Fernseher gesehen:** (1) Vollbild nach Spielende: `FullScreen.verify` (aufgerufen von `GameDisplay.backFromGame`
