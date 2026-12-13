@@ -63,7 +63,7 @@ struct ConsoleModeTest {
         check(tv(front: false) == .wait && tv(open: true) == .wait && tv(game: true) == .wait && tv(firstStart: true) == .wait,
               "the request waits for a quiet moment")
         check(tv(up: true) == .wait, "one request at a time")
-        check(!ConsoleMode.tvAuto(UserDefaults(suiteName: "ConsoleModeTest.\(getpid())")!), "starting by itself is off by default")
+        check(!ConsoleMode.tvAuto(TestDefaults.suite("console-tv-auto")), "starting by itself is off by default")
 
         // The ways out.
         check(!ConsoleMode.escLeavesFullScreen(consoleMode: true) && ConsoleMode.escLeavesFullScreen(consoleMode: false),
