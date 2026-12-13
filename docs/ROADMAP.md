@@ -57,6 +57,14 @@ wenn sie einer Version zugeordnet sind.
         Listen auf `main` signieren, Test-Release.
 
 ### 0.4: „Wie eine Konsole“
+- [ ] **Smarter Start, Kernstück von 0.4** (Auftrag 13.12.; Thomas: „Wir müssen das anhand der Spieldateien hinbekommen“, „Das
+      wäre das echte Alleinstellungsmerkmal“). Ein neues Spiel startet ohne Profil und ohne Einstellung. Der Weg kommt vor dem
+      ersten Start aus den Spieldateien, über allgemeine Regeln „Merkmal → Weg“ als Daten in der signierten Liste. Nightforge
+      startet nie von sich aus ein Spiel, kein Probelauf. Plan: `docs/ENTWURF-SMARTER-START.md` (`claude/smarter-start-plan-04`).
+      Messwerkzeug `tests/StartGuessTest`: heute 14 von 22 belegten Spielen beim ersten Weg richtig, „immer WineD3D“ 5 von 22,
+      mit den Regeln R1–R3 19, mit der DirectX-Angabe von PCGamingWiki 20. Sieben Worker-Pakete der Reihe nach (Erfolg richtig
+      zählen, Diagnose → Leiter, Regeln als Daten, Erkennung, Vorhang, Migration, Starter), Live-Block H. Hat Vorrang vor neuen
+      Funktionen.
 - [ ] **Zuerst die Engine, mit voller Kraft** (Nutzer, 1.11.: „sobald das 0.3 draußen ist, geben wir richtig Gas mit
       Engine-Arbeit“). Anlass: Overwatch hängt beim Start (0 % CPU, kein Fenster). Die Ursache ist Blizzards Anti-Cheat
       unter Rosetta. Das läuft erst mit den Wine-Änderungen aus CrossOver 26.1 und macOS 26.5, unsere Engine winecx
@@ -110,6 +118,8 @@ wenn sie einer Version zugeordnet sind.
       und GOG selbst über legendary und gogdl. Pause im Spiel, nur am Netzteil, ruhig sichtbar auf der Startseite
       (`docs/recherche/updates.md`, Phase 4.4).
       **Epic und GOG gebaut am 8.12.** (`BackgroundUpdates.swift`), Schalter ab Werk aus, Live-Test offen. Steam fehlt noch.
+      **Entscheidung Thomas (13.12.):** Nightforge führt die Spiel-Updates selbst durch, Steam über `AutoUpdateBehavior`, Epic
+      und GOG über legendary und gogdl. Nur im Leerlauf und am Netzteil, nie während eines Spiels.
 - [ ] Ton am AV-Receiver: ein „Audio-Doktor“ vor dem Start, der warnt, wenn Wine „7.1 wide“ oder Stereo
       aushandelt, und eine Lösung anbietet. Vorher der DENON-Vergleich (a: wie jetzt, b: 2 Kanäle,
       c: „7.1 Rear Surround“), `docs/recherche/engines.md` › Audio.
@@ -174,6 +184,10 @@ wenn sie einer Version zugeordnet sind.
       Migration, Optionsblatt 8 → 2, Einstellungen 6 → 4 Tabs, „⋯“ auf der Spielseite, drei Chips in der Bibliothek, keine
       automatischen Grafikwegwechsel bei Anti-Cheat; offen nur die Overlay-Kachel (`docs/TODO.md`, Menü-Umbau). Namen sind
       Platzhalter in `MenuNames.swift`.
+- [ ] **VR schön verpackt** (Entscheidung Thomas, 13.12.): PC-VR auf der Quest 3 ohne Entwicklermodus, mit Koppeln und Start
+      aus der Brille, die Bedienung als „Leinwand im Headset“. Stand: Prototyp auf `claude/vr-prototyp-04-1a62b0` (im Testbau),
+      Stufe L1 ist Block D3 in `docs/LIVETEST-0.4.md`; Koppeln, Start aus der Brille und der Weg ohne Entwicklermodus sind
+      noch nicht geplant.
 - [ ] **Alles aus der Hardware holen** (Nutzer, 8.12.: „Ich will das nf wirklich alles rausholt aus der vorhandenen
       Hardware“). Bestandsaufnahme in `docs/recherche/leistung-audit-2026-12.md` (`claude/leistung-audit-04`): neun Hebel,
       je mit Stand im Code, Beleg, Aufwand und Messweg, und eine Rangliste. Vorn stehen die frühe Shader-Übersetzung (die

@@ -98,7 +98,8 @@ Eine Schleife ersetzt die 22 Ausgänge: Jeder Sonderzweig wird eine Zeile der Di
 Drei Auslöser, ein Ablauf:
 
 1. der Spieler drückt „Spielen“ (wie heute)
-2. der Probelauf nach dem Download (offen, Machbarkeit siehe 4)
+2. der Probelauf nach dem Download (offen, Machbarkeit siehe 4) – **entfällt** (Thomas, 13.12.2026: Nightforge startet nie von
+   sich aus ein Spiel; der Weg kommt aus den Spieldateien, siehe [ENTWURF-SMARTER-START.md](ENTWURF-SMARTER-START.md))
 3. der Nachttest (`GameTest`), der dann Evidenz schreibt statt nur einen Bericht
 
 ## 3. Stufen
@@ -111,7 +112,7 @@ Jede Stufe ist für sich nützlich und einzeln testbar.
 | 2 | Minidump-Leser und Diagnose-Tabelle; `StartFailure` zieht um. Befund steht im Protokoll und im Problembericht. | Fehlstarts erklären sich selbst; wir sehen neue Fehlerbilder ohne Handarbeit. | klein |
 | 3 | `StartRecipe` als Datensatz; Abhilfen aus der Tabelle ändern das Rezept, auch DLL-Schalter. Die Sonderzweige ziehen in die Tabelle. | It-Takes-Two-Fälle heilen beim ersten Start von selbst. | mittel: Umbau der Startschleife |
 | 4 | Planen nach Steckbrief: Beweise gleicher Sorte ordnen die Leiter. | Neue Spiele beginnen mit dem, was bei ihresgleichen lief. | mittel: falsche Verallgemeinerung, darum nur Reihenfolge, nie Ausschluss |
-| 5 | Nachttest und Probelauf fahren denselben Kreislauf. | Fehlversuche passieren, bevor der Spieler spielt. | Probelauf offen |
+| 5 | Nachttest und Probelauf fahren denselben Kreislauf. | Fehlversuche passieren, bevor der Spieler spielt. | Probelauf entfällt (13.12.2026), der Nachttest bleibt |
 | 6 | Rezepte teilen: aus bewiesenen Rezepten Vorschläge für `mac.json`, mit OK je Bericht. | Jeder Mac lernt von jedem. | Entscheidung des Nutzers, Datenschutz |
 
 Stufe 1 und 2 ändern keinen Start und können sofort gebaut werden. Stufe 3 ist der eigentliche Umbau.
@@ -579,7 +580,7 @@ unwahr.
 
 ## 4. Offene Fragen
 
-- **Probelauf nach dem Download:** Fenster unterdrücken? Denuvo-Aktivierungen? Spielzeit bei Steam? Erst prüfen.
+- ~~**Probelauf nach dem Download**~~: entfällt (13.12.2026), ENTWURF-SMARTER-START.md › Grundsätze.
 - **Steckbrief-Wissen und Engine-Stand:** Ein Beweis gilt für einen winecx-Stand. Verfällt er beim Engine-Wechsel
   oder wird er nur abgewertet?
 - **Wie viel Beweis verallgemeinert?** Vorschlag: ab zwei Spielen gleicher feiner Sorte, grob erst ab drei.

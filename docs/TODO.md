@@ -7,6 +7,32 @@ Umstieg auf winecx 4.7.3 mit D3DMetal (PR #7), dem Controller-Paket (PR #8) und 
 Neue Punkte unten in den passenden Abschnitt, Erledigtes löschen (die Geschichte steht im Git-Log).
 Jeder Punkt nennt, wo man anfängt.
 
+## Smarter Start (13.12., `claude/smarter-start-plan-04`, Plan in `docs/ENTWURF-SMARTER-START.md`)
+
+- **Messung steht:** `tests/StartGuessTest` sagt für 22 belegte Spiele (Fixture `tests/StartGuessTest/fixtures/games.json`) den
+  ersten Weg nur aus den Dateien voraus, mit dem echten `LaunchHealth.attempts`. Heute 14 von 22, „immer WineD3D“ 5, mit R1–R3
+  19, mit R2b 20. Der Test hält 14 und 19/20 fest. Jedes neu belegte Spiel zuerst in die Fixture, dann messen.
+- **Offen, der Reihe nach (je ein Worker, Plan § 8):**
+  1. Erfolg richtig zählen: Absturzberichte vor jedem Bestätigen, auch nach „quit by the player“ (`LibraryModel.playerQuitConfirms`,
+     `LaunchHealth.earlyEnd` Zeile 94). Schwarzbild nur mit zweitem Zeichen, `StartEvidence.summary` ohne `known`. Anlass: Dead
+     Island 2, D3DMetal stürzte 21 s nach dem Bild ab und galt als bestätigt.
+  2. Diagnose → Leiter: eine genannte Ebene, die fehlt, kommt dazu (`NextStart.way(answering:)`, Zeile 140 springt heute still
+     weiter). `GameLog.direct3D9Failed` nur für die Programme des Spiels. R3: WineD3D bei 32 Bit mit D3D9 neben 10/11.
+     Anlass: Far Cry 3, Befund im Plan § 4 (ein Fehler in Nightforge, nicht die Handumstellung).
+  3. Regeln als Daten (`profiles/way-rules.json` → `wayRules` in `profiles.json`): R1 (Unreal ab 4.26 mit DX12 → D3DMetal),
+     R2b, Berichte unter die Regeln (R5), Sortenlernen ab gleicher Engine-Version (R6). Wartet auf Frage 2 und 3 an Thomas.
+  4. Erkennung: Ubisoft Connect bei 32-Bit-Spielen (`upc_r1_loader.dll`, `UbisoftConnectInstaller.exe`), `d3d12From` in
+     `GameKind`, Probe zum Nachmessen auf dem Laufwerk „Games“. Breitere Anti-Cheat-Liste nach Frage 1.
+  5. Vorhang: „Versuch 2 von 3“ mit laufender Zeit, dunkle Bühne bei Fenster-Lücken (Deliver Us Mars), kein Fehlalarm bei
+     Mac-Fassungen auf der Schirmebene (Dying Light, `GameStage.hiddenByOwnFullScreen`).
+  6. Migration (Befund aus dem Gegenlesen von `heinzel/menue-umbau-04`): `GameOptionsStore.migrated` setzt MetalFX `.on`, auch
+     wo das Profil es ausschließt, weil `ProfileStore.gamesWithoutMetalFX` keine Epic-Schlüssel kennt. Fix: `.automatic`, wenn
+     unbekannt; das Bildratenlimit des Profils nicht verlieren.
+  7. Starter, die nicht zeichnen (Ubisoft Connect: d3d9 von Wine per AppDefaults, Writecopy): erst nach Live-Block H3.
+- **Fragen an Thomas** (Plan § 10): FileDetectionRuleSets (MIT) mit Hinweis ausliefern? Berichte unter die Datei-Regeln? Bei Unreal ab
+  4.26 zuerst D3DMetal?
+- `docs/ENTWURF-STARTREZEPT.md`: der Probelauf (Stufe 5) entfällt, vermerkt.
+
 ## Battle.net Nacharbeit nach der Live-Runde (13.12., `claude/battlenet-nacharbeit-038`, auf `claude/epic-suche-038`)
 
 - **Gesehen am 12.12.:** Epic-Suche geht, „Über GeForce Now spielen“ bei Skull and Bones ist da, Cover für Battle.net gehen. Befunde und was daraus gebaut ist:

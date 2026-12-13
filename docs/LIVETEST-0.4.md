@@ -33,6 +33,8 @@ Protokoll für alle Punkte: `~/Library/Application Support/Nightforge/Logs/wine.
    bestimmt, was als Nächstes gebaut wird.
 6. **Block F** (Messrunde Leistung, gut drei Stunden, teilbar) geht mit dem Testbau aus Block A; F3 passt zu C1, F1 zu B2.
    F4 braucht 45 Minuten am Stück am Netzteil und einen Mac, der vorher 10 Minuten geruht hat.
+7. **Block H** (Smarter Start, gut 1,5 Stunden) erst, wenn die Pakete 1–5 aus `docs/ENTWURF-SMARTER-START.md` im Testbau sind;
+   H7 startet nichts und geht jederzeit mit eingehängtem Laufwerk.
 
 Immer zuerst `ps` auf ein zweites Nightforge prüfen und den Testbau über seinen Pfad öffnen (nicht über `open -b`).
 
@@ -561,3 +563,49 @@ hinweisen? Welche gemessenen Wege gehen in die Profile?
   solange an, als Chip in der Zeile, von den ausgeblendeten Spielen führt „Ausgeblendet“ oben rechts zurück.
 - [ ] Beim ersten Start nach dem Umbau, wenn ein Spiel auf „Ausgewogen“ stand: einmal unten der Hinweis, beim zweiten nicht.
 - [ ] Anti-Cheat (nur ansehen, falls ein Start ohnehin scheitert): im Protokoll kein Wechsel auf einen anderen Grafikweg.
+
+## Block H: Smarter Start (nach den Worker-Paketen, Plan `docs/ENTWURF-SMARTER-START.md`)
+
+Braucht die Pakete 1–5 aus dem Plan in einem Testbau und das Laufwerk „Games“. Jeder Punkt nennt das Paket, das er prüft.
+Erst Spiele, die schon belegt sind, dann ein neues.
+
+### H1. Dead Island 2: Absturz nach dem Bild (Paket 1, 10 min)
+
+- [ ] Dead Island 2 einmal von Hand auf D3DMetal starten und den Absturz abwarten (rund 21 s nach dem Bild), dann beenden.
+  **Sehen:** Im Protokoll „crash report since the start“, der Weg ist nicht bestätigt. Der nächste Play startet `dxmt -dx11`.
+
+### H2. REANIMAL auf D3DMetal (R1, 10 min)
+
+- [ ] REANIMAL ohne gespeicherten Weg starten. **Sehen:** Mit R1 kommt D3DMetal zuerst. Bild und 3 min Spiel? Das Ergebnis kommt
+  in die Fixture (`tests/StartGuessTest/fixtures/games.json`), gleich wie es ausgeht.
+
+### H3. Far Cry 3 und Ubisoft Connect (Pakete 2 und 4, 20 min)
+
+- [ ] Far Cry 3 ohne gespeicherten Weg starten. **Sehen:** Die Leiter nennt WineD3D. Der Direct3D-9-Fehler von `UplayWebCore.exe`
+  zählt nicht als Fehler des Spiels.
+- [ ] Zeichnet das Fenster von Ubisoft Connect? Wenn nicht: ein Start mit d3d9 von Wine nur für die Ubisoft-Prozesse
+  (Probe aus Paket 7). **Sehen:** Fenster, Anmeldung (die macht Thomas), danach startet das Spiel?
+
+### H4. Deliver Us Mars: Lücke zwischen Ladebildschirmen (Paket 5, 10 min)
+
+- [ ] Vom Menü in das Spiel laden. **Sehen:** keine Bibliothek zwischen den Ladebildschirmen; im Protokoll die Fenster-Lücke mit Dauer.
+
+### H5. Dying Light (Paket 5, 5 min)
+
+- [ ] Start bis ins Spiel. **Sehen:** kein „Das Vollbild verdeckt das Spiel“ beim Laden.
+
+### H6. Batman: Arkham Asylum, langer erster Start (Paket 5, 10 min)
+
+- [ ] Start auf WineD3D. **Sehen:** Der Vorhang sagt vorher, dass der erste Start dauert, und die Zeit läuft sichtbar. Fragt Steam
+  beim ersten Start etwas, und sieht man die Frage?
+
+### H7. Nachmessen auf dem Laufwerk (Paket 4, 20 min, nichts startet)
+
+- [ ] Laufwerk „Games“ einhängen, die Probe aus Paket 4 laufen lassen (liest nur). **Sehen:** `GameKind` jedes installierten
+  Spiels, `d3d12From` bei Just Cause 4, Overwatch und Guardians. Die Fixture wächst, die Quote wird neu gemessen
+  (`bash tests/StartGuessTest/run.sh`).
+
+### H8. Ein neues Spiel ohne Profil (alle Pakete, 20 min)
+
+- [ ] Ein Spiel installieren, das Nightforge noch nie gestartet hat und für das es kein Profil gibt. Play drücken, sonst nichts.
+  **Sehen:** der erste Weg, „Versuch n von m“ beim Wechsel, Bild. Ergebnis mit Weg in die Fixture.

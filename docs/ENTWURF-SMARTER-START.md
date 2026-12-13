@@ -1,0 +1,407 @@
+# Entwurf: Smarter Start (0.4)
+
+Stand 13.12.2026, Zweig `claude/smarter-start-plan-04` auf `heinzel/testbau-04` (2996aea6). Baut auf
+[ENTWURF-STARTREZEPT.md](ENTWURF-STARTREZEPT.md) auf: Startrezept, Diagnose-Tabelle, Kreislauf und Sortenlernen sind dort
+beschrieben und gebaut (Stufen 1–4). Messwerkzeug: `tests/StartGuessTest/` (läuft in der Kette mit). Zeilenangaben gelten für
+2996aea6.
+
+Ziel (Auftrag vom 13.12.): Ein neu installiertes Spiel startet ohne Profil und ohne Einstellung des Spielers. Nightforge findet den
+Weg selbst und zeigt, was gerade passiert. Das hat in 0.4 Vorrang vor neuen Funktionen.
+
+## 0. Kurz
+
+1. Den Weg bestimmen vor dem ersten Start die Dateien des Spiels, über allgemeine Regeln „Merkmal → Weg“. Die Regeln kommen
+   als Daten über die signierte Profil-Liste. Nightforge startet dabei nie selbst ein Spiel.
+2. Jede Regel wird vorher an `tests/StartGuessTest` gemessen. Heute wählen die Dateien bei 14 von 22 belegten Spielen den
+   richtigen ersten Weg (64 %). „Immer WineD3D“, wie CrossOvers Auto ohne Datenbank-Eintrag, trifft 5 von 22. Drei neue Regeln
+   heben die Quote auf 19 von 22, mit der DirectX-Angabe von PCGamingWiki auf 20 von 22.
+3. Ein Start zählt erst als gelungen, wenn das Bild eine Weile steht und seit dem Start kein Absturzbericht liegt. Das gilt auch,
+   wenn der Spieler danach selbst beendet (Dead Island 2).
+4. Die Diagnose bestimmt den nächsten Weg. Fehlt der genannte Weg auf der Leiter, kommt er dazu, statt dass still der nächste
+   startet (Far Cry 3). Gezählt wird nur, was die Prozesse des Spiels melden.
+5. Der Vorhang bleibt von Play bis zum Spielbild und zählt beim Wegewechsel mit, ohne Technik-Namen. Bei Anti-Cheat wechselt
+   nichts von selbst, und Nightforge sagt das vor dem Start.
+
+## 1. Grundsätze
+
+- **Kein Start ohne den Spieler.** Kein Probelauf, auch nicht nach dem Download. Das ersetzt Stufe 5 und Abschnitt 2.5,
+  Punkt 2 in ENTWURF-STARTREZEPT.md. Die Rettung nach einem Fehlstart bleibt als Netz: innerhalb des Plays, das der Spieler
+  gedrückt hat, oder bei seinem nächsten.
+- **Reihenfolge der Entscheidung**, stärkste zuerst:
+  1. auf einem Mac getestetes Profil
+  2. auf diesem Mac belegter Weg
+  3. Datei-Regeln
+  4. Berichte (Highball, AppleGamingWiki, PCGamingWiki)
+  5. Sortenlernen
+  6. Vorgabe
+
+  Heute stehen die Berichte vor den Dateien: `LibraryModel.swift:6732-6735`, `LaunchHealth.swift:142-143`. Die Messung spricht
+  dagegen (2.2).
+- **Regeln sind Daten:** Bedingungen über die Felder von `GameKind` (Engine und Version, APIs, Bits, Middleware, Starter,
+  Anti-Cheat), dazu ein Weg. Sie kommen über `profiles.json` (signiert) wie die Profile. Beim Spieler gibt es keine KI und keine
+  Telemetrie, und nichts verlässt den Mac.
+- **Hürde für eine Regel:** Mindestens zwei belegte Spiele sprechen für sie, im Messsatz widerspricht ihr nichts, und die Quote
+  sinkt nicht. Der Test hält die Quote fest.
+
+## 2. Die erste gemessene Quote
+
+### 2.1 Was gemessen wird
+
+- `tests/StartGuessTest/fixtures/games.json` enthält 24 Spiele, je mit `GameKind` und den belegten Wegen, ohne persönliche Pfade.
+  Als Beleg gelten nur die Läuft-Liste (`docs/laeuft/`), `docs/KOMPATIBILITAET-0.4.md` und die Live-Runden. „Proven“ oder „has
+  worked on this Mac“ allein zählt nicht.
+- **Satz A, 13 Spiele:** das `GameKind`, das Nightforge beim Start auf dem Test-Mac aus den Dateien las (`kind` in
+  start-evidence). **Satz B, 9 Spiele:** Merkmale aus den Startplan-Zeilen und der Doku nachgebaut, also weniger sicher.
+- Das Laufwerk „Games“ war nicht eingehängt. Auf der internen Platte liegen nur zwei Steam-Spiele ohne Beleg.
+- **Gezählt wird der erste Weg.** Er kommt aus dem echten Code (`LaunchHealth.attempts`), unter winecx ohne Vulkan-Schicht und
+  ohne KosmicKrisp, ohne Profil, Berichte und Gelerntes zum Spiel.
+  - Treffer: der Weg ist belegt.
+  - Fehlgriff: der Weg ist als gescheitert belegt.
+  - Unbelegt: der Weg wurde nie probiert. Das zählt nicht als Treffer.
+  - Verglichen werden Ebene und DX11-Schalter. Das `-dx12` von It Takes Two gehört zum Rezept.
+- Nicht gezählt, aber gezeigt: Far Cry 3 (kein belegter Weg) und Counter-Strike 2 (Anti-Cheat).
+
+### 2.2 Ergebnis (13.12.2026)
+
+„Versuche bis Bild“: die Summe über die 22 Spiele, wie viele Wege bis zum ersten belegten zu starten wären (eine Obergrenze).
+
+| Wahl | Treffer | Fehlgriff | unbelegt | Versuche bis Bild |
+|---|---|---|---|---|
+| Messlatte „immer WineD3D“ (CrossOver Auto ohne Eintrag) | 5/22 (23 %) | 0 | 17 | 17 Spiele ohne Weg |
+| Messlatte „immer DXMT“ (`Engine.defaultGraphics`) | 9/22 (41 %) | 7 | 6 | 13 Spiele ohne Weg |
+| vor den Dateien (`filesDecide: false`, bis 11.11.) | 13/22 (59 %) | 6 | 3 | 40 |
+| **heute: nur Dateien** | **14/22 (64 %)** | 5 | 3 | 35 |
+| heute, Satz A / Satz B | 8/13 / 6/9 | 2 / 3 | 3 / 0 | 21 / 14 |
+| heute: Dateien + Berichte | 14/22 (64 %) | 5 | 3 | 33 |
+| heute: Dateien + Sortenlernen | 12/22 (55 %) | 5 | 5 | 32 |
+| Sortenlernen nur bei gleicher Engine-Version (R6) | 16/22 (73 %) | 4 | 2 | 31 |
+| **R1 + R2 + R3 (nur Dateien)** | **19/22 (86 %)** | 2 | 1 | 25 |
+| **R1 + R2b + R3** | **20/22 (91 %)** | 1 | 1 | 24 |
+| R1 + R2b + R3, Berichte davor (wie heute) | 15/22 (68 %) | 5 | 2 | 31 |
+| R1 + R2b + R3 + R4 | 21/22 (95 %) | 0 | 1 | 23 |
+
+Die Berichte helfen heute im Saldo nicht: Sie retten fünf Spiele (Just Cause 4, Overwatch, Wukong, Hogwarts, Caretaker) und
+kosten fünf. Falsch lagen Highball bei Dead Island 2, It Takes Two und Control sowie AppleGamingWiki bei GTFO; bei MGS V
+und REANIMAL nannten AppleGamingWiki und PCGamingWiki einen Weg, der nie belegt wurde. Über die Regeln gestellt, ziehen
+sie die Quote von 20 auf 15.
+
+### 2.3 Fehlgriffe heute und das Merkmal, das es verraten hätte
+
+| Spiel | heute zuerst | belegt | Merkmal in den Dateien |
+|---|---|---|---|
+| Deliver Us Mars | dxmt -dx11 (unbelegt) | d3dmetal | Unreal 4.27 mit DirectX 12 (R1) |
+| It Takes Two | dxmt -dx11 (Fehlgriff) | d3dmetal -dx12 | Unreal 4.26 mit DirectX 12 (R1) |
+| Black Myth: Wukong | dxmt -dx11 (unbelegt) | d3dmetal | Unreal 5.0 mit DirectX 12 (R1) |
+| Hogwarts Legacy | dxmt -dx11 (Fehlgriff) | d3dmetal | Unreal 4.27 mit DirectX 12 (R1) |
+| The Last Caretaker Demo | dxmt -dx11 (Fehlgriff) | d3dmetal | Unreal 5.7 mit DirectX 12 (R1) |
+| Just Cause 4 | d3dmetal (unbelegt) | dxmt | eigene Engine, DirectX 11 und 12, kein DX12-Programm (R2) |
+| Overwatch | d3dmetal (Fehlgriff) | dxmt | wie Just Cause 4 (R2) |
+| The Forest | dxmt (Fehlgriff) | dxvk | Unity 5 (R4, nur ein Spiel) |
+
+Dead Island 2 trifft heute schon: Unreal 4.25 bekommt `dxmt -dx11`. Die Antwort auf die Frage aus dem Auftrag lautet deshalb: Die
+Engine-Version trennt Dead Island 2 (4.25, D3DMetal stürzt ab) von Deliver Us Mars (4.27, D3DMetal läuft). Belegt ist das an
+den zwei Grenzspielen 4.25 und 4.26 (2.5).
+
+### 2.4 Regelvorschläge mit gemessener Wirkung
+
+| Regel | Merkmal → Weg | gewinnt | verliert | Wirkung |
+|---|---|---|---|---|
+| **R1** | Unreal ab 4.26 mit DirectX 12 → D3DMetal zuerst, ohne `-dx11` | Deliver Us Mars, It Takes Two, Wukong, Hogwarts, Caretaker | REANIMAL (5.4, D3DMetal nie probiert) | +5 / −1 |
+| **R2** | eigene Engine mit DirectX 11 und 12, kein eigenes DX12-Programm → DXMT zuerst | Just Cause 4, Overwatch | Guardians of the Galaxy (Fehlgriff) | +2 / −1 |
+| **R2b** | wie R2, außer PCGamingWiki nennt DirectX 12 als einzige Version (`profiles/pcgw.json`) | Just Cause 4, Overwatch | – | +2 / 0 |
+| **R3** | 32 Bit, Direct3D 9 neben 10/11 → WineD3D auf die Leiter | – (Far Cry 3 bekommt WineD3D als vierten Weg) | – | Leiter, nicht Quote |
+| R4 | Unity 5 mit DirectX 11 → DXVK zuerst | The Forest | – | +1, nur ein Spiel: wartet |
+| **R5** | Berichte nur, wo die Dateien keinen Renderer nennen | – | – | 15 → 20 neben R1–R3 |
+| R6 | Sortenlernen nur bei gleicher Engine-Version und gleichen APIs (`StartEvidence.kinship` ≥ 3) | Deliver Us Mars, Hogwarts (gegenseitig, beide 4.27); gegen das heutige Sortenlernen auch Dead Island 2, ABZU, REANIMAL | It Takes Two (nur gegen das heutige Sortenlernen) | 14 → 16; heutiges Sortenlernen 12 |
+
+Zu R2b: Die DirectX-Liste von PCGamingWiki ist eine Angabe über das Spiel, kein Bericht, wie es lief. Sie liegt schon in der
+signierten Liste (`MacSources.swift:166`). Ein reines Datei-Merkmal, das Guardians von Just Cause 4 und Overwatch trennt, fehlt
+heute. Kandidat: woher der DirectX-12-Befund stammt (Import, Programmtext, Agility SDK, eigenes Programm). `GameAnalysis.swift:140-216`
+liest alle vier, behält aber nur die Summe. Guardians kam über den Programmtext (`GameAnalysis.swift:207-209`), bei Just Cause 4
+und Overwatch ist die Quelle unbekannt. Mit eingehängtem Laufwerk messen (Paket 4).
+
+Zu R6: Heute zählt Sortenlernen jede Unreal-4-Version gleich (`StartEvidence.swift:206-212`, schon Stufe 1 bei gleicher
+Generation). So schickte die Sorte ABZU (4.12) und Dead Island 2 (4.25) auf D3DMetal (Fehlgriff bzw. unbelegt). Erst ab
+gleicher Engine-Version mitzählen. Neben R1 bleibt R6 vorsichtig: Sortenlernen ordnet nur, es wählt nicht.
+
+### 2.5 Was die Zahlen nicht sagen
+
+- 22 Spiele, und die Regeln sind aus denselben Spielen abgeleitet. Satz A mit 13 von 13 ist angepasst, nicht bewiesen. Jedes neu
+  belegte Spiel kommt zuerst in die Fixture, dann wird gemessen. Vor dem Release von 0.4 sollen es 40 sein (Laufwerk „Games“,
+  Live-Block H).
+- Die Grenze 4.26 in R1 liegt zwischen genau zwei Spielen (Dead Island 2 mit 4.25, It Takes Two mit 4.26). Highball stützt
+  Unreal 5 (4 von 4 auf D3DMetal), bei Unreal 4 ist es gemischt (2 D3DMetal, 2 DXMT, 2 DXVK). Prüfen: Liegt bei 4.26+ ein
+  Agility SDK bei, das DI2 fehlt? Das wäre ein Merkmal mit Ursache statt einer Zahl.
+- D3DMetal zeichnet oft „Composited“ statt „Direct“ (Hogwarts, Guardians in KOMPATIBILITAET-0.4). R1 setzt Startsicherheit
+  über die Darstellung. Das ist Frage 3.
+- REANIMAL (Unreal 5.4) läuft belegt auf `dxmt -dx11`. Unter R1 startet es auf D3DMetal, das nie probiert wurde. Live prüfen.
+- Satz B kommt aus Startplan-Zeilen. Ein falsch nachgebautes `apis` ändert dort den Weg. Paket 4 liest die Spiele neu ein.
+
+## 3. Die sechs Punkte
+
+### 3.1 Vorher untersuchen (32/64 Bit, DirectX, Engine, Starter, Anti-Cheat)
+
+**Heute:**
+- `GameAnalysis.analyze` (`GameAnalysis.swift:123-264`) liest Importe, Programmtext, Engine samt Version, Agility SDK,
+  DX12-Programm, Middleware und Bits. `GameKind` (`GameKind.swift:7`) hält das als Sorte.
+- `LaunchHealth.fromFiles` (`StartRules.swift:78-83`) und `LaunchHealth.attempts` (`LaunchHealth.swift:139-207`) machen
+  daraus die Leiter.
+
+**Lücken:**
+- **WineD3D fehlt bei 32-Bit-Spielen mit Direct3D 9 neben 10/11.** Der Zweig `usesD3D11` (`LaunchHealth.swift:160-178`)
+  hängt WineD3D nur an, wenn `apis` leer ist (`:153`). Far Cry 3 hat d3d9, d3d10 und d3d11 (`GameAnalysis.swift:218` fügt
+  d3d11 über `farcry3_d3d11.exe` hinzu), also: dxmt, dxvk, d3dmetal.
+- **Ubisoft Connect wird bei 32-Bit-Spielen nicht erkannt.** Die Starterliste (`GameAnalysis.swift:277-282`) kennt nur die
+  64-Bit-Lader (`upc_r1_loader64.dll` …). Far Cry 3 hat `bin/upc_r1_loader.dll` und `UbisoftConnectInstaller.exe`.
+- **Anti-Cheat aus den Dateien:** nur Easy Anti-Cheat und BattlEye (`GameAnalysis.swift:267`). Der Rest kommt über Profile und
+  Sperrlisten.
+- Woher der DirectX-12-Befund stammt, geht verloren (siehe R2b).
+
+**Vorschlag:**
+- R3 als Regel.
+- Die Starterliste um die 32-Bit-Namen und die Installer ergänzen (`upc_r1_loader.dll`, `upc_r2_loader.dll`,
+  `uplay_r1_loader.dll`, `UbisoftConnectInstaller.exe`, `UplayInstaller.exe`).
+- `GameKind` bekommt `d3d12From` (`import`, `text`, `agility`, `program`).
+- Anti-Cheat breiter erkennen: eigene Liste, oder die aus FileDetectionRuleSets (Frage 1).
+
+### 3.2 Fremdwissen nutzen
+
+**Heute:**
+- Berichte stehen vor den Dateien. Die Reihenfolge ist Highball (`reported`), dann PCGamingWiki DX12-only, dann
+  AppleGamingWiki (`LibraryModel.swift:6732-6735`).
+- `LaunchHealth.hinted` (`LaunchHealth.swift:210`) lässt einen Bericht vor den bekannten DX11-Schalter, wenn er nicht von
+  AppleGamingWiki kommt (`MacSources.swift:16`).
+
+**Lücke:** Gemessen bringen die Berichte im Saldo nichts (2.2). Sie bestimmen heute den Weg, wo die Dateien es besser wüssten
+(Dead Island 2, Control, GTFO).
+
+**Vorschlag:**
+- Die Berichte bestimmen mit, aber an zwei Stellen:
+  1. als erster Weg nur dort, wo keine Datei-Regel greift (R5);
+  2. als Hinweis, welche Wege überhaupt auf die Leiter kommen. Ein Weg, den ein Mac-Bericht nennt, kommt dazu, wenn er fehlt.
+- Highball-Einträge mit `verified-local` oder `same-stack` dürfen über einer Regel stehen, sobald die Messung das zeigt (heute zu
+  wenige für eine Aussage).
+- Die Berichte bekommen eine eigene Zeile in der Messung. So ist sichtbar, wenn eine Quelle besser wird.
+
+### 3.3 Erfolg richtig messen
+
+**Heute:**
+- `LaunchHealth.verdict` (`LaunchHealth.swift:53`): Bild und 60 s, oder 180 s Laufzeit mit Bild.
+- `LaunchHealth.earlyEnd` (`:92-105`) bestätigt bei einem Ende durch den Spieler jeden Weg, der ein Bild zeigte (`:94`).
+- `playerQuitConfirms` (`LibraryModel.swift:6586-6594`) liest dabei keinen Absturzbericht.
+- `crashed` wird nur ohne Bild bestimmt (`LibraryModel.swift:5811-5812`).
+- Ein Fenster ab 320×200 gilt als Bild (`StartRules.swift:67-70`), auch ein schwarzes.
+- Die Erststart-Statistik (`StartEvidence.summary`, `StartEvidence.swift:269`) zählt jeden späteren Start auf einem „known“-Weg
+  als gelungen.
+
+**Lücke:** Dead Island 2 stürzte auf D3DMetal zweimal rund 21 s nach dem Bild ab. Das schwarze Fenster blieb stehen, der
+Spieler beendete nach 172 s, und der Weg galt als bestätigt.
+
+**Vorschlag:**
+- Vor jedem Bestätigen, auch nach einem Ende durch den Spieler und auch solange der Prozess lebt, nach Absturzberichten seit
+  dem Start sehen: `GameLog.crashReports` und `GameLog.crashDumps` (`GameLog.swift:138`, `:151`). Dazu gehören Unreals
+  `Saved/Crashes`, `*.mdmp` neben der exe (wie bei CS2) und Unitys `Crash_*`.
+- Liegt einer da: nicht bestätigt, ein Kurzende, und der nächste Play nimmt den nächsten Weg.
+- **Schwarzbild nur mit einem zweiten Zeichen werten:** schwarzes Fenster plus Absturzbericht, oder plus keine Frames im Log,
+  oder plus Leerlauf der Prozesse (`PictureWatch`). Ein schwarzes Fenster allein ändert nichts. Ladebildschirme sind oft schwarz.
+- **„Läuft“** erst nach 3 min Spiel mit Bild (`drawingWindow`, wie heute für die Läuft-Liste). Ein Ende durch den Spieler davor
+  beweist das Bild, nicht den Weg.
+- `StartEvidence.summary` zählt einen Start nur bei `worked` aus `verdict`, nicht bei `known`. Die alten Zeilen bleiben, wie sie
+  sind, und die Statistik bekommt eine zweite Zahl „seit 0.4“.
+
+### 3.4 Die Diagnose steuert den nächsten Versuch
+
+**Heute:**
+- `StartDiagnosis` liefert die Abhilfe (die Regel `direct3d9` steht bei `StartDiagnosis.swift:135`).
+- `NextStart.after` (`NextStart.swift:74-107`) und `NextStart.way(answering:)` (`:129-141`) suchen den genannten Weg auf der
+  Leiter.
+- Fehlt er, startet still der nächste (`?? following.first`, `:140`).
+- `GameLog.direct3D9Failed` (`GameLog.swift:278-283`) liest das ganze Log seit dem Start, auch die Zeilen fremder Prozesse.
+
+**Lücke:**
+- Bei Far Cry 3 kam der DXVK-Fehler aus dem Chromium-Fenster von Ubisoft Connect, nicht aus dem Spiel.
+- Die Abhilfe nannte WineD3D, das nicht auf der Leiter stand.
+- Der Sprung auf DXVK stand nur in der Curtain-Zeile.
+
+**Vorschlag:**
+- **Die Leiter wächst:** Nennt eine Abhilfe eine Ebene, die fehlt, kommt sie als nächster Weg dazu. Das Log sagt es („on to
+  wined3d, added: the diagnosis named it“). Gilt nicht bei Anti-Cheat.
+- **Nur die Prozesse des Spiels zählen:** Die Zeilen werden nach den Programmen des Spiels gefiltert (`Engine.executables(in:)`,
+  wie `drewFrames`). Die Zeilen von Starter-Prozessen (`upc.exe`, `UplayWebCore.exe`, `EADesktop.exe`, `steamwebhelper.exe`)
+  zählen für eine eigene Regel „Starter zeichnet nicht“ mit eigener Abhilfe (3.4a).
+- Die Fehlerbilder bleiben im Code (`StartDiagnosis`). Neue Bilder kommen wie bisher mit Test aus dem Protokoll.
+
+**3.4a Starter, die nicht zeichnen.** Bei Far Cry 3 bekam das Chromium-Fenster von Ubisoft Connect auf DXMT und D3DMetal
+DXVKs Direct3D 9 und kein Gerät, weil MoltenVK Funktionen fehlen. Danach blieb das Spiel stehen. Vorschlag:
+- `HKCU\Software\Wine\AppDefaults\<exe>\DllOverrides` für die Starter-Prozesse: d3d9 von Wine, unabhängig vom Weg des Spiels.
+  Das Muster gibt es schon bei GTA V (KOMPATIBILITAET-0.4 §4: CEF lief nur per AppDefaults).
+- Dazu `WINE_SIMULATE_WRITECOPY` für `UplayWebCore.exe` (`docs/recherche/launcher.md:108`).
+- Highball zeichnet das Fenster mit `DXMT_ALLOW_CROSS_PROCESS_SWAPCHAIN`. Unser DXMT 0.80 kennt diesen Schalter nicht (in den
+  ausgelieferten DLLs nachgesehen).
+- Nur live prüfbar.
+
+### 3.5 Sichtbar
+
+**Heute:**
+- Der Vorhang sagt „Noch ein Versuch …“ bzw. „… auf anderem Weg …“ (`LaunchRepair.swift:39`), ohne Zähler.
+- `longFirstTime` (`LibraryModel.swift:2447`) kennt lange erste Starts.
+
+**Lücke:**
+- Batman lief 2:20 min ohne Fenster (bekannt sind 156 s bis zum Bild), und der Vorhang änderte sich in der Zeit nicht.
+- Bei Deliver Us Mars war zwischen zwei Ladebildschirmen die Bibliothek zu sehen.
+- Bei Dying Light kam „Das Vollbild verdeckt das Spiel“, obwohl das Spiel lief: Das Fenster der Mac-Fassung liegt auf der Ebene
+  des eigenen Schirms (L2147483628). `GameStage.hiddenByOwnFullScreen` (`GameStage.swift:117`) hält das für keinen Bildort.
+
+**Vorschlag:**
+- Eine Zeile mit Zähler „Versuch 2 von 3“ und der Zeit seit Play, die sichtbar läuft. Keine Ebenen-Namen. Der Weg zurück zu
+  Nightforge bleibt.
+- Sagen die Dateien „langer erster Start“ (32 Bit auf WineD3D, Unreal 3), sagt der Vorhang das vorher.
+- Verschwindet das Fenster nach dem Bild, solange der Prozess lebt, kommt für bis zu 15 s die dunkle Bühne statt der Bibliothek.
+- Bei einer Mac-Fassung gilt ein eigenes Fenster in Schirmgröße auf der Ebene des eigenen Schirms als Bild.
+
+### 3.6 Grenze Anti-Cheat
+
+**Heute:**
+- Bei Anti-Cheat wechselt der Weg nie von selbst (`LibraryModel.swift:5423-5424`, `NextStart.handsOff`, `NextStart.swift:188`).
+  Nightforge lädt dann nichts in den Prozess.
+- Den Hinweis vor dem Download gibt es für gesperrte Spiele.
+- CS2 bekommt die Markierung (Entscheidung vom 12.12., Ausnahme nach App-ID in `scripts/build-profiles.py`). Noch nicht gebaut,
+  das liegt beim Coordinator.
+
+**Lücke:**
+- Ohne Wechsel zählt der erste Weg doppelt. CS2 bekäme aus den Dateien `dxmt`, und das scheitert.
+- Ein Anti-Cheat, den Nightforge nicht kennt, sieht aus wie ein Spiel ohne.
+
+**Vorschlag:**
+- Bei Anti-Cheat-Spielen steht ein Profil-Weg vor allem anderen (CS2: D3DMetal).
+- Gibt es keinen, sagt die Spielseite vor dem ersten Start: „Nightforge probiert hier nur einen Weg.“ Scheitert er, steht im
+  Vorhang, warum kein zweiter kommt.
+- Breitere Erkennung siehe 3.1.
+
+## 4. Far Cry 3: Automatik oder Fehler?
+
+Befund aus dem Protokoll der Nacht (lokal gelesen) und dem Code: **Ein Fehler in Nightforge, keine Unterbrechung an der
+entscheidenden Stelle.**
+
+**Start 1, 00:26 auf DXMT.**
+- Erst Steams Lizenz, Update, DirectX- und VC-Pakete und der Ubisoft-Connect-Installer.
+- Der Spieler beendete über das Overlay (186 s).
+
+**Start 2, 00:30 auf DXMT, mit Startplan-Zeile.**
+- `farcry3_d3d11.exe` lud DXMTs d3d11 und zeichnete über D3D11.
+- Danach gab das Spiel an Ubisoft Connect ab (`upc.exe`, `UplayWebCore.exe`).
+- Dessen Chromium-Fenster lud d3d9, also DXVKs, und meldete „DxvkAdapter: Failed to create device“.
+- Um 00:31:06 nannte die Diagnose `direct3d9 → start on wined3d`.
+- WineD3D stand nicht auf der Leiter, darum startete Nightforge selbst DXVK.
+- Die Evidenz-Zeile sagt: dxmt gescheitert, mit dieser Diagnose.
+
+**Danach von Hand, ohne Startplan-Zeile.**
+- 00:32 dxmt, 00:33 d3dmetal: `farcry3.exe` (DX9) startete, Ubisoft Connect kam wieder, derselbe DXVK-Fehler.
+- 00:34 dxvk.
+
+**Die vier Fehler:**
+- (a) WineD3D fehlt auf der Leiter (3.1, R3).
+- (b) Der Direct3D-9-Fehler eines fremden Prozesses zählte für das Spiel (3.4).
+- (c) `NextStart.way` sprang still weiter (3.4).
+- (d) Ubisoft Connect wurde nicht erkannt (3.1).
+
+**Wahrscheinliche Ursache des Hängers:** Ubisoft Connect zeichnet sein Fenster nicht, darum startet es das Spiel nie neu. Ob
+WineD3D für die Starter-Prozesse reicht, zeigt erst die Live-Runde (H3).
+
+## 5. Quellen
+
+- **CrossOvers Auto ohne Eintrag = WineD3D:** als Messlatte. Bei uns trifft sie 5 von 22, nur die DX9-Spiele.
+- **SteamDatabase/FileDetectionRuleSets (MIT):** gelesen im Scratchpad, nichts im Repo.
+  - Inhalt: `rules.ini` mit Regex über Dateipfade, rund 129 Engines, 141 SDKs, 16 Anti-Cheat-Systeme, 10 Starter.
+  - **Für die Quote bringt es auf unserem Satz nichts.** Die Fehlgriffe liegen bei Unreal-Versionen und eigenen Engines (Just
+    Cause 4, Overwatch, Guardians), für die es keine Engine-Regel hat.
+  - **Es lohnt sich für Punkt 1 und 6:**
+    - Anti-Cheat aus den Dateien: Nightforge kennt dort 2, FDR 16 (unter anderem EA AntiCheat, nProtect, XIGNCODE3, PunkBuster,
+      Ricochet).
+    - Starter: Ubisoft über `UbisoftConnectInstaller.exe` hätte Far Cry 3 erkannt, dazu EA app, Rockstar, Paradox, Wargaming.
+    - Engine-Namen (Source 2, Frostbite, RE Engine …) als künftige Merkmale. „Source 2 → D3DMetal“ wäre ein Kandidat, ist aber nur
+      mit CS2 belegt.
+  - Ausliefern braucht einen MIT-Hinweis in der Lizenzliste: Frage 1.
+- **highball-db (CC0, Stand 12.12.):** ausgewertet.
+  - Bestand: 1 083 Spiele, 414 mit Weg, 1 625 Berichte.
+  - Datei-Merkmale gibt es nicht, nur `arch` bei 21 Spielen. Highball taugt deshalb nicht allein zum Ableiten von Regeln, aber
+    zum Prüfen ihrer Richtung. Verknüpft mit den DirectX-Angaben von PCGamingWiki (`profiles/pcgw.json`):
+    - nur DX12: 77 von 91 Spielen auf D3DMetal (85 %). Das stützt den heutigen PCGW-Hinweis.
+    - DX11 und DX12: 24 D3DMetal, 23 DXMT, 2 DXVK. Kein Signal, genau die Lücke von R2.
+    - ohne DX12: 372 von 559 auf DXMT (67 %).
+    - Engines in den Notizen: Unreal 5 4 von 4 auf D3DMetal, Unity 15 von 17 auf DXMT.
+  - Die Berichte kommen zu 76 % aus Sikarugir, nicht aus unserem Stapel. Der Filter `same-stack` bleibt richtig.
+  - Nutzen: mittel. Wir übernehmen ihn als Gegenprobe in der Messung, nicht als Regelquelle.
+  - Das Rezept für Ubisoft Connect ist ein Hinweis für 3.4a.
+
+## 6. Testfälle
+
+| Spiel | was heute passiert | was der Plan ändert |
+|---|---|---|
+| Dead Island 2 (Epic, Unreal 4.25) | Dateien: `dxmt -dx11`, Highball setzt D3DMetal davor. Absturz 21 s nach dem Bild, das Ende durch den Spieler bestätigt den Weg | R5: Dateien vor Highball, erster Start `dxmt -dx11`. Ein Absturzbericht seit dem Start verhindert die Bestätigung, der nächste Play nimmt den nächsten Weg |
+| Far Cry 3 (Steam, 32 Bit, Ubisoft Connect) | Leiter dxmt, dxvk, d3dmetal. Die Diagnose nennt WineD3D, es startet DXVK | R3: WineD3D auf der Leiter. Nur Spielprozesse zählen, die Abhilfe setzt WineD3D dazu. Ubisoft Connect wird erkannt, seine Prozesse bekommen d3d9 von Wine (live) |
+| Dying Light (Mac-Fassung) | „Das Vollbild verdeckt das Spiel“ beim Laden | Eigenes Fenster in Schirmgröße auf der Schirmebene gilt als Bild |
+| Deliver Us Mars (Epic, Unreal 4.27) | D3DMetal über das Sortenlernen. Bibliothek zwischen zwei Ladebildschirmen, MetalFX aus (Automatisch nur mit Retina, `Launcher.swift:372`) | R1 wählt D3DMetal aus den Dateien. Die dunkle Bühne überbrückt Fenster-Lücken. MetalFX ohne Retina entscheidet LIVETEST F5 |
+| Counter-Strike 2 | Rund 3 min Vorhang über drei Wege | Anti-Cheat-Markierung (Coordinator): ein Weg, Profil D3DMetal, Hinweis vorher |
+| Batman AA (32 Bit, Unreal 3) | WineD3D zuerst (richtig), 2:20 min ohne Fenster, Vorhang still | Vorhang mit laufender Zeit, „langer erster Start“ vorher angesagt. Steams Frage unter dem Vorhang prüfen (live) |
+| Just Cause 4 (Epic) | DXMT beim ersten Versuch, aus dem Highball-Bericht | R2b: DXMT schon aus den Dateien, auch ohne Bericht |
+
+## 7. Regeln als Daten
+
+- Sie liegen in einem neuen Schlüssel `wayRules` in `profiles/profiles.json`, gebaut aus `profiles/way-rules.json` durch
+  `scripts/build-profiles.py`.
+- Alte Versionen lesen den Schlüssel nicht. `JSONDecoder` überspringt unbekannte Schlüssel, `formatVersion` bleibt.
+- Eine Regel: `id`, `when` (`engine`, `engineFrom`/`engineBelow`, `apisAll`/`apisNone`, `bits`, `middleware`, `launcher`,
+  `d3d12Program`, `pcgwDirectX`), `then` (`first`, `add`), `measured` (Datum, gewinnt/verliert).
+- `LaunchHealth.fromFiles` wertet die Regeln aus, eine kleine Auswertung ohne Skript-Sprache. Die erste passende gewinnt.
+  R1–R3 kommen zusätzlich als eingebaute Vorgabe, falls die Liste fehlt.
+- `tests/StartGuessTest` liest dieselbe Datei. Eine Regel, die die Quote senkt, macht die Kette rot, bevor sie signiert wird.
+- „Fehlerbild → Abhilfe“ bleibt in `StartDiagnosis`. Jede neue Abhilfe braucht einen Test aus einem Protokoll.
+
+## 8. Worker-Pakete
+
+Ein Paket nach dem anderen, jedes im eigenen Zweig auf `heinzel/testbau-04`, mit Tests aus den Protokollen der Testfälle. Die
+Kette läuft am Ende jedes Pakets einmal.
+
+| # | Paket | Modell | Inhalt | Tests |
+|---|---|---|---|---|
+| 1 | **Erfolg richtig zählen** (3.3) | Sonnet | Absturzberichte vor jedem Bestätigen, auch nach Ende durch den Spieler. Schwarzbild nur mit zweitem Zeichen. `summary` ohne `known` | StartRulesTest: Dead Island 2 (Bild, Absturzbericht nach 21 s, Ende durch den Spieler nach 172 s → nicht bestätigt) |
+| 2 | **Diagnose → Leiter** (3.4, R3) | Sonnet | Leiter wächst um die genannte Ebene. `direct3D9Failed` nur für Spielprozesse. R3. Log-Zeile beim Hinzufügen | StartRulesTest/NextStart: Far Cry 3 (UplayWebCore-Zeilen zählen nicht, `farcry3.exe`-Fehler schon, WineD3D kommt dazu) |
+| 3 | **Regeln als Daten** (7, R1, R2b, R5, R6) | Opus | `way-rules.json`, Auswertung in `fromFiles`, Berichte unter die Regeln, Sortenlernen ab gleicher Version, `build-profiles.py`, StartGuessTest liest die Datei | StartGuessTest-Pin 20 von 22. Kein Spiel mit getestetem Profil ändert seinen Weg |
+| 4 | **Erkennung ausbauen** (3.1) | Sonnet | Ubisoft-32-Bit und Installer, `d3d12From` in `GameKind`, Probe `tests/StartGuessProbe` (keine Testreihe, nur lesen) zum Nachmessen auf dem Laufwerk | GameAnalysisTest mit Dateibäumen von Far Cry 3 und Guardians (nur Namen) |
+| 5 | **Vorhang** (3.5) | Sonnet | Zähler und laufende Zeit, „langer erster Start“, dunkle Bühne bei Fenster-Lücken, Schirmebene bei Mac-Fassungen | GameStage-Tests aus den Zeilen von Dying Light und Deliver Us Mars |
+| 6 | **Kleinpaket Migration** (Befund aus dem Gegenlesen) | Sonnet | `GameOptionsStore.migrated` (`Launcher.swift:388-402`): MetalFX `.automatic` statt `.on`, wenn kein Profil bekannt ist (Epic, `Profiles.swift:410` kennt nur Steam/GOG). Das Bildratenlimit des Profils nicht verlieren | MenuMigrationTest: Epic-Spiel mit „Ausgewogen“, Profil ohne MetalFX, Schön & flüssig aus |
+| 7 | **Starter, die nicht zeichnen** (3.4a) | Opus | AppDefaults für die Prozesse von Ubisoft Connect, Writecopy | nur nach Live-Befund H3 |
+
+Paket 3 vor 4 ist möglich, weil die Messung schon steht. Paket 7 wartet auf die Live-Runde.
+
+## 9. Nur live prüfbar (Block H in LIVETEST-0.4.md)
+
+- H1: Dead Island 2 auf D3DMetal mit Paket 1. Der Absturzbericht wird gefunden, der Weg nicht bestätigt, der nächste Play
+  nimmt `dxmt -dx11`.
+- H2: REANIMAL auf D3DMetal (R1 sagt das voraus, nie probiert).
+- H3: Far Cry 3 mit WineD3D, danach Ubisoft Connect mit d3d9 von Wine: Zeichnet das Fenster, startet das Spiel?
+- H4: Deliver Us Mars: Fenster-Lücke im Protokoll und die dunkle Bühne.
+- H5: Dying Light: kein Fehlalarm mehr.
+- H6: Batman: Vorhang mit laufender Zeit, und was Steam beim ersten Start fragt.
+- H7: Laufwerk „Games“ einhängen, Probe laufen lassen. Die Fixture wächst auf 40 Spiele, die Quote wird neu gemessen.
+  `d3d12From` bei Just Cause 4, Overwatch und Guardians.
+- H8: Ein neues Spiel ohne Profil, erster Start mit dem Testbau. Erststart-Statistik und Quote.
+
+## 10. Fragen an Thomas
+
+1. **FileDetectionRuleSets (MIT) ausliefern?** Die Anti-Cheat- und Starter-Regeln (rund 26 Muster) mit MIT-Hinweis in der
+   Lizenzliste übernehmen? Sie erkennen 16 statt 2 Anti-Cheat-Systeme und Ubisoft Connect bei älteren Spielen. Ohne das Ja
+   schreiben wir eine eigene, kleinere Liste.
+2. **Berichte unter die Datei-Regeln?** Gemessen trifft „Regeln zuerst, Berichte nur ohne Datei-Befund“ 20 von 22. Mit den
+   Berichten davor wie heute sind es 15 von 22. Die Berichte bestimmen dann mit, aber nicht mehr zuerst.
+3. **Bei Unreal ab 4.26 zuerst D3DMetal?** D3DMetal startet dort sicherer (5 Spiele mehr beim ersten Versuch), zeichnet aber
+   oft „Composited“ statt „Direct“. Die Alternative: weiter DXMT `-dx11` zuerst, mit fünf Fehlgriffen in 22 und dem nächsten Weg
+   erst nach dem Fehlstart.
+
+## 11. Was bewusst nicht kommt
+
+- Kein Probelauf, kein Start ohne Play.
+- Keine Liste je Spiel als Ersatz für Regeln. Profile bleiben für das, was keine Regel abdeckt.
+- Keine Übernahme fremder Daten ohne Lizenzklärung (FDR, CrossOvers Datenbank ist nicht offen).
+- Kein Lernen über Macs hinweg. Was ein Mac lernt, bleibt dort, außer es geht als Regel über die signierte Liste.
