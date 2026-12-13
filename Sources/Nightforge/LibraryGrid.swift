@@ -423,35 +423,47 @@ struct Segmented<Value: Hashable>: View {
     /// The pad starts on the chosen segment (Settings' tabs).
     var preferSelected = false
     let select: (Value) -> Void
+    @Environment(\.textScale) private var textScale
+
+    /// Each choice's height: 26 pt, taller as the text grows.
+    private var segmentHeight: CGFloat { 26 + 13 * (textScale - 1) * 1.25 }
 
     var body: some View {
-        HStack(spacing: 0) {
-            ForEach(Array(options.enumerated()), id: \.offset) { place, option in
-                let on = option.value == selection
-                Button { select(option.value) } label: {
-                    HStack(spacing: 6) {
-                        Text(option.title)
-                        if let count = option.count {
-                            Text("\(count)").monospacedDigit().foregroundStyle(on ? Theme.night.opacity(0.6) : Theme.muted)
-                        }
-                    }
-                    .font(size: 13, weight: .semibold)
-                    .foregroundStyle(on ? Theme.night : Theme.ink.opacity(0.8))
-                    .padding(.horizontal, 12)
-                    .frame(maxHeight: .infinity)
-                    .background(on ? Theme.ink : .clear, in: Capsule())
-                    .shadow(color: .black.opacity(on ? 0.3 : 0), radius: 4, y: 2)
-                    .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(on ? .isSelected : [])
-                .padFocus("\(id).\(place)", cornerRadius: 13, preferred: preferSelected && on, activate: { select(option.value) })
-            }
+        // One capsule when it fits; with larger text or in a narrow dialog the choices wrap onto lines
+        // of their own instead of reaching past the edge (the options' "Advanced" at 1080p on a TV).
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 0) { segments }
+                .padding(3)
+                .background(GlassBackground(glass: .regular, shape: Capsule()))
+                .fixedSize()
+            FlowRow(spacing: 6, lineSpacing: 6) { segments }
+                .padding(3)
+                .background(GlassBackground(glass: .regular, shape: RoundedRectangle(cornerRadius: 19, style: .continuous)))
         }
-        .padding(3)
-        .frame(height: 32)
-        .background(GlassBackground(glass: .regular, shape: Capsule()))
-        .fixedSize()
+    }
+
+    private var segments: some View {
+        ForEach(Array(options.enumerated()), id: \.offset) { place, option in
+            let on = option.value == selection
+            Button { select(option.value) } label: {
+                HStack(spacing: 6) {
+                    Text(option.title)
+                    if let count = option.count {
+                        Text("\(count)").monospacedDigit().foregroundStyle(on ? Theme.night.opacity(0.6) : Theme.muted)
+                    }
+                }
+                .font(size: 13, weight: .semibold)
+                .foregroundStyle(on ? Theme.night : Theme.ink.opacity(0.8))
+                .padding(.horizontal, 12)
+                .frame(height: segmentHeight)
+                .background(on ? Theme.ink : .clear, in: Capsule())
+                .shadow(color: .black.opacity(on ? 0.3 : 0), radius: 4, y: 2)
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(on ? .isSelected : [])
+            .padFocus("\(id).\(place)", cornerRadius: 13, preferred: preferSelected && on, activate: { select(option.value) })
+        }
     }
 }
 

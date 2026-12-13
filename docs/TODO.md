@@ -19,8 +19,22 @@ Jeder Punkt nennt, wo man anfängt.
   Mausereignis zurück ins Bild setzte; jetzt parkt er neu (`isParked`). Hinter dem Spielprozess ändert sich nichts.
 - [ ] **Offen:** Ob der Zeiger in Dead Island 2 wirklich so zurückkam (Ursache nicht belegt); wenn nicht, im Protokoll die
   „Pointer: moved out …“-Zeilen zählen. Der Zeiger bleibt ein Parken am unteren Rand, kein Verstecken (macOS kennt keins für fremde Apps).
-- [ ] **Offen:** „Größere Schrift … keine Wirkung“ am Fernseher (eigene, größere TV-Stufe), Ton über HDMI im Konsolenmodus: nicht Teil
-  dieses Zweigs.
+- [ ] **Offen:** Ton über HDMI im Konsolenmodus: nicht Teil dieses Zweigs. („Größere Schrift“ am Fernseher: siehe unten.)
+
+## Schrift am Fernseher (14.12., `claude/tv-schrift-04`, Befund Thomas 13.12. 00:09 und 00:32)
+
+- [x] **Gebaut.** Die Stufe ging schon durch die ganze App (Umgebungswert `\.textScale`, `AccessibilityFromSettings` an Hauptfenster, Overlay,
+  Hintergrund und Hinweis). Dass sie „nur im Controller-Menü“ wirkte, hatte drei Gründe: (1) Am Fernseher war sie mit 1,18 schon an
+  (`setting || onTV`), der Schalter änderte dort nichts. (2) 18 % reichen von der Couch nicht. (3) Breiten blieben fest (Glasblatt 520 pt,
+  Einstellungen 640 pt, Karte 310 pt); `Segmented` war `fixedSize` und lief bei größerer Schrift links wie rechts über das Blatt hinaus
+  (Far Cry 3, „Erweitert“, 1080p). Jetzt: `TextLevels` (Sources/Nightforge/TextLevels.swift, **eine Stelle**): Mac aus 1,0 / an 1,18 wie bisher,
+  Fernseher 1,35, Fernseher mit Schalter 1,6; reine Funktion `TextLevels.scale(setting:onTV:)`. Blätter, Einstellungen, Spielkarte und
+  Overlay wachsen mit der Schrift (`scaledWidth`, nie über das Fenster hinaus); `Segmented` bricht in Zeilen um, wenn es nicht passt.
+- [x] **Geprüft ohne Start:** `tests/TextScaleRenderTest` zeichnet Optionen mit „Erweitert“, die breitesten Zeilen, Einstellungen, Bibliothek
+  und Spielkarte bei 1920 × 1080 in allen vier Stufen offscreen und prüft, dass nichts über das Blatt hinausreicht (mit dem alten Code rot).
+  Bilder: `NIGHTFORGE_RENDER_OUT=<Ordner> tests/TextScaleRenderTest/run.sh`.
+- [ ] **Offen (live, LIVETEST-0.4 J6):** Werte 1,35 und 1,6 am Fernseher von der Couch bestätigen oder ändern. Steuerelemente von macOS selbst
+  (Auswahlmenü „Sprache“, Systemschalter) wachsen mit der Stufe nicht.
 
 ## Ton im Konsolenmodus (13.12., `claude/konsole-ton-04`, Vorgabe Thomas 13.12. 00:13)
 

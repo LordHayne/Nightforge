@@ -44,6 +44,11 @@ final class PadFocus: ObservableObject {
         }
     }
 
+    /// Where each usable control sits in `window`, by id, in window coordinates (y up): what a layout test measures.
+    func frames(in window: NSWindow) -> [String: CGRect] {
+        Dictionary(uniqueKeysWithValues: entries(in: window).map { ($0.id, $0.frame) })
+    }
+
     func hasItems(in window: NSWindow) -> Bool { !entries(in: window).isEmpty }
 
     /// The zone of the highlighted control when it's in `window`.

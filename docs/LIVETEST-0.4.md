@@ -9,6 +9,23 @@ Wahlen für Thomas. Die Schritte sind aus den Unterlagen der Zweige übernommen 
 
 Protokoll für alle Punkte: `~/Library/Application Support/Nightforge/Logs/wine.log`.
 
+## Kurzliste Montag 14.12.
+
+Fünf Pflichtpunkte, zusammen etwa eine Stunde. Alles andere steht darunter unter „Optional“.
+
+1. **Steam und ein Spiel starten.** Nach dem Einspielen: Steam startet aus Nightforge, ein Spiel startet wie gewohnt. Der Vorhang
+   darf „Versuch x von y“ zeigen, falls er auftaucht (Block A1, A7).
+2. **Konsolenmodus am Fernseher.** Frage beim Verbinden, Vollbild nach Spielende, Ton über HDMI und zurück (Block J1, J2, J5).
+3. **Schrift am Fernseher von der Couch.** Alles lesbar, der Schalter „Größere Schrift“ stuft sichtbar hoch, das Blatt „Erweitert“
+   eines Spiels (Far Cry 3) ist nicht abgeschnitten (Block J6).
+4. **Mauszeiger und Leistungsanzeige.** Dead Island 2 mit Pad: kein Zeiger im Bild (J4); der Schalter für die Leistungsanzeige im
+   Controller-Menü (Block I1).
+5. **Battle.net.** Kostenlose Spiele als Karten, ein StarCraft-II-Download wird nicht als Update gezeigt, kein Steam-Symbol mit
+   schwarzem Fenster in der Menüleiste ([LIVETEST-0.3.8.md](LIVETEST-0.3.8.md), Punkte 13 bis 16).
+
+**Optional:** Block H (Smarter Start, Far Cry 3, ein PunkBuster-Spiel, die blinde Quote H9 bis H11); die Leistungsanzeige „sofort“
+(I2, I3, I9, braucht ein neues Grafikpaket); VR (D3); Block A3 bis A9 und B bis G nach Zeit.
+
 ## Was bereitzulegen ist
 
 - Netzteil, Bildschirm entsperrt (`caffeinate -d`), Laufwerk „Games“ eingehängt, DualSense geladen, Maus oder Trackpad.
@@ -735,5 +752,11 @@ kopieren (die Datei hat einen zweiten Namen in `Nightforge Game.app/Contents/Mac
   **Hören/Sehen:** Ton kommt aus dem Fernseher, Hinweis „Ton kommt jetzt aus …“, Protokoll „Console mode: sound to the TV's output“.
   Konsolenmodus aus: Kopfhörer wieder die Ausgabe („Console mode off: sound back to …“). Dann noch einmal an, im Modus selbst die
   Kopfhörer im Menü wählen, Modus aus: bleibt auf den Kopfhörern. Schalter aus: nichts davon.
+- [ ] **J6. Schrift am Fernseher (`claude/tv-schrift-04`, 15 min, am Fernseher, 1920 × 1080, von der Couch).** Nightforge am Fernseher, Schalter
+  „Größere Schrift“ aus (Einstellungen › Erweitert). **Sehen:** Bibliothek, Spielseite, Einstellungen und Blätter lesbar von der Couch
+  (Grundstufe 1,35). Schalter an: sichtbar größer (1,6), nichts abgeschnitten. Dann das Blatt eines Spiels (Far Cry 3) › Optionen ›
+  „Erweitert“, bei Schalter aus und an: Titel, Karten, Grafikweg- und FPS-Zeilen, Umschalter links und rechts ganz sichtbar, lange
+  Zeilen laufen auf eine zweite Zeile um. **Wählen:** gefällt 1,35 und 1,6, oder lieber andere Werte (`TextLevels`, eine Stelle).
+  Am Mac-Schirm unverändert: aus = normal, an = etwas größer. Entwürfe der Bilder: `tests/TextScaleRenderTest` (`NIGHTFORGE_RENDER_OUT`).
 - [ ] **J4. Zeiger (5 min, Dead Island 2 oder ein anderes Spiel mit gefangener Maus, nur Pad).** **Sehen:** kein Zeiger im Bild; Maus
   bewegen → Zeiger da; Maus ruhen lassen, Pad benutzen → wieder weg. Protokoll „Pointer: moved out …“ nach jedem Zurückholen.

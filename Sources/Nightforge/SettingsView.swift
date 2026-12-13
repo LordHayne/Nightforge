@@ -72,7 +72,7 @@ struct SettingsView: View {
             .padding(.horizontal, 8)
             .padding(.bottom, 8)
         }
-        .frame(width: 640)
+        .scaledWidth(640)
         // Never past the window: the tab's form scrolls instead, under the title and the tabs.
         .frame(maxHeight: DialogRoom.height)
         .fixedSize(horizontal: false, vertical: true)

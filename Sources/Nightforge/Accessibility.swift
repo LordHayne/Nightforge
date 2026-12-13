@@ -35,7 +35,7 @@ struct AccessibilityFromSettings: ViewModifier {
         content
             // Text without a size of its own (Settings' rows, text fields) is macOS's 13 pt body.
             .font(size: 13)
-            .environment(\.textScale, TVRules.usesLargerText(setting: largerText, onTV: tv.isOn) ? TextScale.larger : 1)
+            .environment(\.textScale, TextLevels.scale(setting: largerText, onTV: tv.isOn))
             .environment(\.reduceMotion, Prefs.reduceMotion(system: system, stored: stored))
     }
 }
@@ -45,8 +45,8 @@ struct AccessibilityFromSettings: ViewModifier {
 /// macOS has no text size for other makers' apps to follow (its per-app one in Accessibility ›
 /// Display lists Apple's apps only), so it's a switch in Settings › General.
 enum TextScale {
-    /// 18 % larger: clearly bigger, and the layouts still hold.
-    static let larger: CGFloat = 1.18
+    /// 18 % larger: clearly bigger, and the layouts still hold. The other steps are in TextLevels.
+    static let larger: CGFloat = TextLevels.larger
 
     /// Titles from 20 pt on grow by 20 pt's step, as with Dynamic Type on iOS: they're big already,
     /// and the stage's and the dialogs' lines are set by them.
@@ -86,5 +86,20 @@ private struct ScaledFont: ViewModifier {
     func body(content: Content) -> some View {
         let size = scales ? TextScale.size(size, scale: scale) : size
         content.font(display ? Theme.display(size) : .system(size: size, weight: weight, design: design))
+    }
+}
+
+extension View {
+    /// A width that grows with the text size and never reaches past the window (TextLevels.width), for
+    /// panels and dialogs whose content is text: with a fixed one the larger text was cut off at the sides.
+    func scaledWidth(_ base: CGFloat) -> some View { modifier(ScaledWidth(base: base)) }
+}
+
+private struct ScaledWidth: ViewModifier {
+    @Environment(\.textScale) private var scale
+    let base: CGFloat
+
+    func body(content: Content) -> some View {
+        content.frame(width: TextLevels.width(base, scale: scale, window: DialogRoom.width))
     }
 }

@@ -19,9 +19,23 @@ struct TVRulesTest {
         check(TVRules.margins(onTV: true, screen: full) == .init(side: 96, top: 54, bottom: 54), "1080p TV: 5 % all round")
         check(TVRules.margins(onTV: true, screen: CGSize(width: 3840, height: 2160)).side == 192, "4K points: still 5 %")
         check(TVRules.margins(onTV: true, screen: CGSize(width: 800, height: 400)) == TVRules.normal, "never less than usual")
-        check(TVRules.usesLargerText(setting: false, onTV: true), "larger text comes by itself on a TV")
-        check(TVRules.usesLargerText(setting: true, onTV: false), "and stays the player's switch elsewhere")
-        check(!TVRules.usesLargerText(setting: false, onTV: false), "off otherwise")
+        // Which text size counts (TextLevels): the Mac as before, a TV by itself larger, the switch steps up on both.
+        check(TextLevels.scale(setting: false, onTV: false) == 1, "Mac, switch off: normal")
+        check(TextLevels.scale(setting: true, onTV: false) == 1.18, "Mac, switch on: 18 % larger as before")
+        check(TextLevels.scale(setting: false, onTV: true) == TextLevels.tv, "TV by itself: its own larger size")
+        check(TextLevels.scale(setting: true, onTV: true) == TextLevels.tvLarger, "TV, switch on: larger still")
+        check(TextLevels.tv > TextLevels.larger + 0.1, "a TV's size is clearly beyond the Mac's switch")
+        check(TextLevels.tvLarger > TextLevels.tv + 0.15, "and the switch is visible on a TV")
+        for onTV in [false, true] {
+            check(TextLevels.scale(setting: true, onTV: onTV) > TextLevels.scale(setting: false, onTV: onTV),
+                  "the switch makes it larger, TV \(onTV)")
+        }
+        // A dialog grows with the text but stays inside the window.
+        check(TextLevels.width(520, scale: 1, window: 1920) == 520, "dialog: normal width")
+        check(TextLevels.width(520, scale: 1.6, window: 1920) == 832, "dialog: grows with the text")
+        check(TextLevels.width(640, scale: 1.6, window: 980) == 900, "dialog: never past the window less 40 each side")
+        check(TextLevels.width(640, scale: 1.6, window: 400) == 384, "dialog: never narrower than 60 % of its width")
+        check(TextLevels.width(520, scale: 1.35, window: 0) == 520 * 1.35, "no window known: by the text alone")
         check(TVRules.ringWidth(onTV: true) > TVRules.ringWidth(onTV: false), "the highlight is thicker on a TV")
         print(failures == 0 ? "✓ TVRules" : "\(failures) failed")
         exit(failures == 0 ? 0 : 1)

@@ -37,7 +37,7 @@ struct ThisGameCard: View {
             footer(options)
         }
         .padding(20)
-        .frame(width: 310)
+        .scaledWidth(310)
         .background(GlassBackground(glass: .thick, shape: RoundedRectangle(cornerRadius: 24, style: .continuous)))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(L10n.t("Options for this game"))

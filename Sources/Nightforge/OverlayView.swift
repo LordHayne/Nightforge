@@ -178,7 +178,7 @@ struct OverlayView: View {
             .foregroundStyle(Theme.ink)
             .multilineTextAlignment(.center)
             .padding(36)
-            .frame(width: 440)
+            .scaledWidth(440)
             .background(RoundedRectangle(cornerRadius: 28, style: .continuous)
                 .fill(LinearGradient(colors: [Theme.slate, Theme.night], startPoint: .top, endPoint: .bottom)))
             .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(.white.opacity(0.14)))

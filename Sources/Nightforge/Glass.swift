@@ -263,7 +263,7 @@ struct GlassDialog<Content: View>: View {
             content
         }
         .padding(28)
-        .frame(width: width)
+        .scaledWidth(width)
         // Never past the window: a part that scrolls (DialogScroll) gives way.
         .frame(maxHeight: DialogRoom.height)
         .fixedSize(horizontal: false, vertical: true)
@@ -274,10 +274,20 @@ struct GlassDialog<Content: View>: View {
 /// How tall a dialog may be: Nightforge's window less a margin. A taller sheet pushes the window
 /// up and hangs out below it, so a dialog's long part scrolls within this instead.
 enum DialogRoom {
+    /// A window size to go by instead of the real one: the render test's 1920 × 1080.
+    nonisolated(unsafe) static var assumedWindow: CGSize?
+
     @MainActor static var height: CGFloat {
+        if let assumed = assumedWindow { return assumed.height - 40 }
         let window = NSApp.windows.first { $0.title == "Nightforge" }?.contentLayoutRect.height
             ?? NSScreen.main?.visibleFrame.height ?? 800
         return window - 40
+    }
+
+    /// How wide: the window's, 0 when there is none yet.
+    @MainActor static var width: CGFloat {
+        if let assumed = assumedWindow { return assumed.width }
+        return NSApp.windows.first { $0.title == "Nightforge" }?.contentLayoutRect.width ?? NSScreen.main?.visibleFrame.width ?? 0
     }
 }
 

@@ -6,5 +6,5 @@ cd "$(dirname "$0")/../.."
 . scripts/sdk-lib.sh && nightforge_pick_sdk
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT  # the test program goes with it
-swiftc -parse-as-library -o "$WORK/test" Sources/Nightforge/TVRules.swift tests/TVRulesTest/main.swift
+swiftc -parse-as-library -o "$WORK/test" Sources/Nightforge/TVRules.swift Sources/Nightforge/TextLevels.swift tests/TVRulesTest/main.swift
 "$WORK/test"
