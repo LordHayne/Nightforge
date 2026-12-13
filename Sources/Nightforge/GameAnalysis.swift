@@ -28,7 +28,8 @@ struct GameAnalysis: Codable, Equatable {
 
     var apis: Set<API> = []
     var engine = GameEngine.other
-    /// "Easy Anti-Cheat", "BattlEye": online play with them doesn't work on a Mac.
+    /// "Easy Anti-Cheat", "BattlEye": online play with them doesn't work on a Mac, and the game's way never changes by itself
+    /// (AntiCheatEffect.locksWay). Whether one stops the game is AntiCheatWay.fileBlock's, after the profile lists.
     var antiCheat: [String] = []
     /// A .NET program (or a .NET launcher in front of the game): it needs Wine Mono.
     var usesDotNet = false
@@ -62,6 +63,10 @@ struct GameAnalysis: Codable, Equatable {
     /// (docs/KOMPATIBILITAET-0.4.md, section 5). Only knowledge for the log and the game test: nothing changes at a start.
     /// nil: not looked at (a 64-bit game, or its width unknown).
     var withoutNXCompat: [String]?
+    /// "PunkBuster": anti-cheat that only matters online (AntiCheatEffect.onlinePlay). Said on the game's page; its way stays free.
+    var antiCheatOnline: [String]? = nil
+    /// Anti-cheat whose meaning on a Mac isn't set yet (AntiCheatEffect.unknown): only named in a problem report.
+    var antiCheatUnknown: [String]? = nil
 
     /// Direct3D 10/11 is what DXMT and DXVK translate.
     var usesD3D11: Bool { apis.contains(.d3d10) || apis.contains(.d3d11) }
@@ -128,7 +133,8 @@ extension GameAnalysis {
 
     /// Looks at the program Steam starts (`launchExecutable`, relative to the game folder), the
     /// engine binaries next to it and, for Unreal's small starter programs, the real game program.
-    static func analyze(installDir: URL, launchExecutable: String?) -> GameAnalysis {
+    /// `detection`: the anti-cheat and launcher rules from FileDetectionRuleSets (the app's own copy; a test hands in its own).
+    static func analyze(installDir: URL, launchExecutable: String?, detection: FileDetection? = FileDetection.inApp) -> GameAnalysis {
         let fm = FileManager.default
         var analysis = GameAnalysis()
         let contents = scan(installDir)
@@ -255,8 +261,16 @@ extension GameAnalysis {
             analysis.launcherSwitch = ProgramText.launcherSwitch(in: started)
         }
         analysis.d3d12From = analysis.apis.contains(.d3d12) ? d3d12Source(d3d12Found) : nil
-        analysis.antiCheat = antiCheatFiles.filter { contents.hasItem(named: $0.1) }.map(\.0)
-        analysis.launcher = launchers.first { $0.paths.contains(where: contents.has) }?.name
+        // Anti-cheat and launchers by the rule file and Nightforge's own names; the rule file's launcher first, the own list after.
+        let found = detection?.find(in: contents.ruleInput) ?? FileDetection.Found()
+        let cheats = AntiCheatSystem.found(ruleNames: found.antiCheat, has: contents.hasItem(named:))
+        analysis.antiCheat = cheats.filter(\.locksWay).map(\.name)
+        let online = cheats.filter { $0.effect == .onlinePlay }.map(\.name)
+        analysis.antiCheatOnline = online.isEmpty ? nil : online
+        let unknown = cheats.filter { $0.effect == .unknown }.map(\.name)
+        analysis.antiCheatUnknown = unknown.isEmpty ? nil : unknown
+        analysis.launcher = found.launchers.first.map(FileDetection.launcherName)
+            ?? launchers.first { $0.paths.contains(where: contents.has) }?.name
         analysis.usesWebView2 = contents.hasItem(named: "webview2loader.dll")
         analysis.usesDLSS = contents.hasItem(named: "nvngx_dlss.dll")
         // The game's sort (GameKind): what it brings along, its program's width, its engine's version.
@@ -286,24 +300,17 @@ extension GameAnalysis {
         return analysis
     }
 
-    /// Anti-cheat recognised by what it leaves in the game folder.
-    /// Beyond the two big ones, systems that leave a file of their own name (EA's service, GameGuard's module, XIGNCODE3's
-    /// module); names written for this list, not taken from another one. Not PunkBuster: it only matters online, the profile
-    /// lists carry it as `antiCheatOnline`, and a file alone mustn't keep an old game from its way rules (13.12.2026).
-    private static let antiCheatFiles = [
-        ("Easy Anti-Cheat", "easyanticheat"), ("BattlEye", "battleye"),
-        ("EA AntiCheat", "eaanticheat.gameservicelauncher.exe"),
-        ("nProtect GameGuard", "gameguard.des"), ("XIGNCODE3", "x3.xem"),
-    ]
-
-    /// Whether anti-cheat lies in the game folder, for a game no list knows about.
-    static func hasAntiCheatFiles(in installDir: URL) -> Bool {
+    /// Whether anti-cheat that fixes the game's way lies in its folder (AntiCheatEffect.locksWay; the rule file and
+    /// Nightforge's own names, AntiCheatSystem.ownFiles), for a game no list knows about. Not PunkBuster: it only matters
+    /// online, and a file alone mustn't keep an old game from its way rules (13.12.2026).
+    static func hasAntiCheatFiles(in installDir: URL, detection: FileDetection? = FileDetection.inApp) -> Bool {
         let contents = scan(installDir)
-        return antiCheatFiles.contains { contents.hasItem(named: $0.1) }
+        let found = detection?.find(in: contents.ruleInput).antiCheat ?? []
+        return AntiCheatSystem.found(ruleNames: found, has: contents.hasItem(named:)).contains(where: \.locksWay)
     }
 
     /// Launchers of other stores, recognised by files they leave in the game folder (paths are
-    /// relative to it; a bare name may be anywhere).
+    /// relative to it; a bare name may be anywhere). Nightforge's own names: the rule file's go first (FileDetection).
     private static let launchers: [(name: String, paths: [String])] = [
         // The 64-bit loaders, the 32-bit ones (Far Cry 3 has bin/upc_r1_loader.dll) and the installers Ubisoft's games leave
         // in their folder (UbisoftConnectInstaller.exe, UplayInstaller.exe).
@@ -351,6 +358,8 @@ extension GameAnalysis {
         var programs: [URL] = []
         /// Every file and folder, lower-cased and relative to the game folder.
         var paths = Set<String>()
+        /// The same in the folder's order, a folder's with "/" at its end: what the rule file's rules are asked about.
+        var ruleInput: [String] = []
         /// Unity's data file that begins with the engine's version (<Game>_Data/globalgamemanagers, or
         /// data.unity3d where the data is packed).
         var unityData: URL?
@@ -420,13 +429,14 @@ extension GameAnalysis {
     private static func scan(_ dir: URL) -> Contents {
         var contents = Contents()
         guard let files = FileManager.default.enumerator(
-            at: dir, includingPropertiesForKeys: [.fileSizeKey], options: [.skipsHiddenFiles, .skipsPackageDescendants]
+            at: dir, includingPropertiesForKeys: [.fileSizeKey, .isDirectoryKey], options: [.skipsHiddenFiles, .skipsPackageDescendants]
         ) else { return contents }
         let base = dir.standardizedFileURL.path.count + 1
         for case let file as URL in files {
             if files.level > 4 { files.skipDescendants(); continue }
             let path = String(file.standardizedFileURL.path.dropFirst(base)).lowercased()
             contents.paths.insert(path)
+            contents.ruleInput.append((try? file.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true ? path + "/" : path)
             let name = file.lastPathComponent.lowercased()
             let installers = path.hasPrefix("_commonredist") || path.hasPrefix("__installer")
             if name.hasSuffix(".exe"), !installers, !helpers.contains(where: name.contains) { contents.programs.append(file) }

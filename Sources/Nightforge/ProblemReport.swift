@@ -68,6 +68,9 @@ enum ProblemReport {
         var detected = insight?.analysis.summary ?? "–"
         if let analysis = insight?.analysis {
             detected += analysis.antiCheat.map { " · " + $0 }.joined()
+            detected += (analysis.antiCheatOnline ?? []).map { " · \($0) (online only)" }.joined()
+            // Found in the files, its meaning on a Mac not set yet (AntiCheatEffect.unknown): said here and nowhere else.
+            detected += (analysis.antiCheatUnknown ?? []).map { " · \($0) (anti-cheat, effect not set)" }.joined()
             if let launcher = analysis.launcher { detected += " · " + launcher }
             if analysis.usesWebView2 { detected += " · WebView2" }
         }

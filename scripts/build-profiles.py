@@ -577,6 +577,22 @@ def epic_anticheat_blocks(games, titles=None):
     return blocks
 
 
+def anticheat_listed(games, titles=None):
+    """Every game AreWeAntiCheatYet lists, whatever its status: Steam app IDs (`steam_app_id`) and "epic.<namespace>", sorted
+    like the list's games. The app's index (ProfileStore.antiCheatListed): what a game's own files show
+    (Sources/Nightforge/FileDetection.swift) blocks it only when the lists don't know it – and a game AreWeAntiCheatYet has
+    as running gets no profile, so without this the app couldn't tell it from one nobody looked at."""
+    keys = set()
+    for game in games:
+        app_id = steam_app_id(game, titles)
+        if app_id.isdigit():
+            keys.add(app_id)
+        namespace = str(((game.get("storeIds") or {}).get("epic") or {}).get("namespace") or "")
+        if namespace.isalnum():
+            keys.add("epic." + namespace)
+    return sorted(keys, key=lambda key: (0, int(key), "") if key.isdigit() else (1, 0, key))
+
+
 def steam_app_id(game, titles=None) -> str:
     """An AreWeAntiCheatYet game's Steam app ID: its own, else STEAM_IDS_BY_SLUG's, else the one
     `titles` (`steam_titles`) has for exactly its name; "" when none."""
@@ -799,6 +815,7 @@ def main() -> int:
         previous = json.loads(options.out.read_text(encoding="utf-8"))
     blocked = 0
     cloud, titles = {}, {}
+    listed = None
     if options.anticheat:
         geforce_now = read_geforce_now(options.geforcenow)
         if geforce_now is None:
@@ -830,6 +847,7 @@ def main() -> int:
             games[key] = profile
             blocked += 1
         sources["areweanticheatyet"] = {"url": "https://areweanticheatyet.com", "license": "MIT"}
+        listed = anticheat_listed(anticheat, titles)
 
     mac = json.loads(options.mac.read_text(encoding="utf-8"))
     # Nightforge's own profiles go into the signed list as they are: the same rules first.
@@ -859,6 +877,9 @@ def main() -> int:
         # Read by Nightforge from 0.4 on (WayRules.inProfileList); older versions skip the key.
         "wayRules": way_rules,
     }
+    if listed is not None:
+        # Every game AreWeAntiCheatYet knows, so a game's files don't block one it has as running (read from 0.4 on).
+        document["antiCheatListed"] = listed
     if options.highball:
         document["reported"] = highball_reports(json.loads(options.highball.read_text(encoding="utf-8")))
         if options.highball_reports:

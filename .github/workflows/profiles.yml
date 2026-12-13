@@ -122,6 +122,10 @@ jobs:
           assert blocked > 50, "suspiciously few anti-cheat games"
           cloud = sum(1 for game in doc["games"].values() if game.get("geforceNow"))
           assert cloud > 10, "suspiciously few GeForce Now games"
+          # AreWeAntiCheatYet's games, the app's index (ProfileStore.antiCheatListed): Steam app IDs and Epic namespaces.
+          listed = doc.get("antiCheatListed", [])
+          assert isinstance(listed, list) and all(isinstance(k, str) and re.fullmatch(r"[0-9]{1,10}|epic\.[A-Za-z0-9]{1,64}", k)
+                                                  for k in listed), "antiCheatListed"
           # The way rules (profiles/way-rules.json), each one the app reads whole (WayRule.parse).
           assert "wayRules" not in doc or not build_profiles.way_rules_problems(doc["wayRules"]), build_profiles.way_rules_problems(doc["wayRules"])
           print("ok:", len(doc["games"]), "games,", blocked, "blocked by anti-cheat,", cloud, "on GeForce Now")

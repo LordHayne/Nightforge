@@ -110,10 +110,10 @@ struct Compatibility: Equatable {
                 return .init(level: .tweaks, note: L10n.t("DirectX 12 only: it runs through Apple's D3DMetal, which not every game likes."),
                              testedOn: testedOn)
             }
-            // A Mac profile's empty list says the anti-cheat doesn't get in the way after all.
-            if !analysis.antiCheat.isEmpty, profile?.antiCheat?.isEmpty != true {
-                return .init(level: .tweaks, note: L10n.t("Online play with %@ doesn't work on a Mac.",
-                                                          analysis.antiCheat.joined(separator: ", ")),
+            // A Mac profile's empty list says the anti-cheat doesn't get in the way after all. PunkBuster too: only online.
+            let online = analysis.antiCheat + (analysis.antiCheatOnline ?? [])
+            if !online.isEmpty, profile?.antiCheat?.isEmpty != true {
+                return .init(level: .tweaks, note: L10n.t("Online play with %@ doesn't work on a Mac.", online.joined(separator: ", ")),
                              testedOn: testedOn)
             }
         }

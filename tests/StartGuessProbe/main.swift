@@ -18,6 +18,8 @@ struct StartGuessProbe {
         var rulesChanged: String
         var locked: Bool
         var pcgwDirectX: [String]?
+        /// Anti-cheat by name, as the rule file and Nightforge's own names found it, with what it means (AntiCheatEffect).
+        var antiCheatFound: [String]? = nil
     }
 
     /// Folders a library may be called, whose sub-folders are games.
@@ -96,6 +98,8 @@ struct StartGuessProbe {
             for library in inside.isEmpty ? [url] : inside where !libraries.contains(library) { libraries.append(library) }
         }
         let wiki = pcgwDirectX()
+        // The app's copy of the anti-cheat and launcher rules is the repository's (FileDetection, package 4b).
+        let detection = FileDetection.load(URL(fileURLWithPath: "profiles/file-detection.json"))
         var rows: [Row] = []
         for library in libraries {
             let ids = appIDs(in: library)
@@ -104,16 +108,19 @@ struct StartGuessProbe {
                 .filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true }
                 .sorted { $0.lastPathComponent.lowercased() < $1.lastPathComponent.lowercased() }
             for game in games {
-                let analysis = GameAnalysis.analyze(installDir: game, launchExecutable: nil)
+                let analysis = GameAnalysis.analyze(installDir: game, launchExecutable: nil, detection: detection)
                 guard !analysis.apis.isEmpty || analysis.engine != .other || analysis.launcher != nil || analysis.is64Bit != nil else { continue }
                 let appID = ids[game.lastPathComponent]
                 let facts = GameFacts(pcgwDirectX: appID.flatMap { wiki[String($0)] })
                 let locked = WayRules.locked(analysis, profile: nil, blocked: false)
                 let decided = LaunchHealth.decide(for: analysis, profile: nil, hint: nil, rules: WayRules.forGame(rules, locked: locked),
                                                   facts: facts, d3dMetal: true, vulkanLayer: false, kosmicKrisp: false, filesDecide: true)
+                let cheats = analysis.antiCheat.map { "\($0) (\(AntiCheatSystem.effect(ofName: $0).rawValue))" }
+                    + (analysis.antiCheatOnline ?? []).map { "\($0) (onlinePlay)" } + (analysis.antiCheatUnknown ?? []).map { "\($0) (unknown)" }
                 rows.append(Row(name: game.lastPathComponent, appID: appID, kind: analysis.kind, d3d12Program: analysis.d3d12Program != nil,
                                 predicted: decided.attempts.first?.id, rule: decided.rule, from: String(describing: decided.from),
-                                rulesChanged: rules.changed, locked: locked, pcgwDirectX: facts.pcgwDirectX))
+                                rulesChanged: rules.changed, locked: locked, pcgwDirectX: facts.pcgwDirectX,
+                                antiCheatFound: cheats.isEmpty ? nil : cheats))
             }
         }
         if asJSON {
@@ -126,7 +133,7 @@ struct StartGuessProbe {
         for row in rows {
             let kind = row.kind
             let engine = kind.engine + (kind.engineVersion.map { " " + $0 } ?? "")
-            let flags = [kind.launcher, kind.antiCheat ? "anti-cheat" : nil, row.d3d12Program ? "own DX12 program" : nil,
+            let flags = [kind.launcher, row.antiCheatFound?.joined(separator: ", "), row.d3d12Program ? "own DX12 program" : nil,
                          kind.d3d12From.map { "DX12 from \($0)" }].compactMap { $0 }
             print("\(row.name) | \(engine) | \(kind.bits.map { "\($0) bit" } ?? "?") | \(kind.apis.joined(separator: "+")) | "
                   + "\(row.predicted ?? "-")\(row.rule.map { " (rule \($0))" } ?? "") | \(flags.joined(separator: ", "))")

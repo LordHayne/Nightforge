@@ -1241,7 +1241,9 @@ private struct AboutSettings: View {
         return components.map { Credit(name: Self.name(of: $0), version: $0.version, role: Self.role(of: $0), license: $0.license) }
             + apple
             + [Credit(name: "umu-protonfixes", version: nil, role: L10n.t("Fixes for single games"), license: "BSD-2-Clause"),
-               Credit(name: "AreWeAntiCheatYet", version: nil, role: L10n.t("Which games' anti-cheat runs where"), license: "MIT")]
+               Credit(name: "AreWeAntiCheatYet", version: nil, role: L10n.t("Which games' anti-cheat runs where"), license: "MIT"),
+               Credit(name: "FileDetectionRuleSets (SteamDB)", version: nil, role: L10n.t("Anti-cheat and launchers by file name"),
+                      license: "MIT")]
     }
 
     private static func name(of component: Component) -> String {
@@ -1288,7 +1290,8 @@ private struct AboutSettings: View {
     }
 
     private func showLicences() {
-        let files = ["LICENSE", "LICENSE-umu-protonfixes", "LICENSE-areweanticheatyet", "Apple-GPTK-License.rtf"]
+        let files = ["LICENSE", "LICENSE-umu-protonfixes", "LICENSE-areweanticheatyet", "LICENSE-filedetectionrulesets",
+                     "Apple-GPTK-License.rtf"]
             .compactMap { Bundle.main.url(forResource: $0, withExtension: nil) }
         if files.isEmpty {
             NSWorkspace.shared.open(URL(string: "https://github.com/LordHayne/Nightforge")!)

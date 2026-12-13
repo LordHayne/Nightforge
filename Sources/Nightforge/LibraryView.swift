@@ -2613,9 +2613,10 @@ private struct GameInsightNotes: View {
                 note(L10n.t("Draws some windows (sign-in, news) with Microsoft WebView2, which can stay empty on a Mac."),
                      systemImage: "rectangle.dashed")
             }
-            if !insight.analysis.antiCheat.isEmpty && game.antiCheatBlock == nil {
-                note(L10n.t("Uses %@: online play with it doesn't work on a Mac, single player usually does.",
-                            insight.analysis.antiCheat.joined(separator: ", ")),
+            // What only costs online play (PunkBuster) is said the same way; its way stays free (AntiCheatEffect.onlinePlay).
+            let online = insight.analysis.antiCheat + (insight.analysis.antiCheatOnline ?? [])
+            if !online.isEmpty && game.antiCheatBlock == nil {
+                note(L10n.t("Uses %@: online play with it doesn't work on a Mac, single player usually does.", online.joined(separator: ", ")),
                      systemImage: "shield.lefthalf.filled")
             }
         }

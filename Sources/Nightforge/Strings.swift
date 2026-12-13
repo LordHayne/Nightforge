@@ -607,6 +607,7 @@ enum L10n {
         "Show Licence Files": "Lizenzdateien zeigen",
         "Fixes for single games": "Korrekturen für einzelne Spiele",
         "Which games' anti-cheat runs where": "Welches Anti-Cheat wo läuft",
+        "Anti-cheat and launchers by file name": "Anti-Cheat und Starter nach Dateinamen",
         "Wine with controller support": "Wine mit Controller-Unterstützung",
         "Wine with DXMT": "Wine mit DXMT",
         "Runs Windows games on the Mac": "Lässt Windows-Spiele auf dem Mac laufen",

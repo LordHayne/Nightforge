@@ -33,10 +33,13 @@ cp components/manifest.json "$OUT/Contents/Resources/manifest.json"
 cp profiles/profiles.json "$OUT/Contents/Resources/profiles.json"
 # The way rules (Sources/Nightforge/WayRules.swift): the signed list's copy wins once it changed later.
 cp profiles/way-rules.json "$OUT/Contents/Resources/way-rules.json"
+# Anti-cheat and launchers by file name (Sources/Nightforge/FileDetection.swift, scripts/build-file-detection.py).
+cp profiles/file-detection.json "$OUT/Contents/Resources/file-detection.json"
 # Licences travel with the app: Nightforge's own (GPL-3.0) and the ones for the fixes data.
 cp LICENSE "$OUT/Contents/Resources/LICENSE"
 cp profiles/LICENSE-umu-protonfixes "$OUT/Contents/Resources/LICENSE-umu-protonfixes"
 cp profiles/LICENSE-areweanticheatyet "$OUT/Contents/Resources/LICENSE-areweanticheatyet"
+cp profiles/LICENSE-filedetectionrulesets "$OUT/Contents/Resources/LICENSE-filedetectionrulesets"
 # Apple's licence for D3DMetal, which the dialog shows before anything of Apple's is set up.
 cp Resources/Apple-GPTK-License.rtf "$OUT/Contents/Resources/Apple-GPTK-License.rtf"
 # What else is inside the app (Vulkan headers in the layer, the mingw runtime in the wrapper) and

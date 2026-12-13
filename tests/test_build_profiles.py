@@ -547,6 +547,19 @@ class AntiCheatTests(unittest.TestCase):
             "730": {"name": "Counter-Strike 2", "antiCheat": ["VAC"]},
         })
 
+    def test_every_listed_game_is_in_the_index_whatever_its_status(self):
+        """The app's index (ProfileStore.antiCheatListed): a game AreWeAntiCheatYet has as running gets no profile, and its
+        files mustn't block it (AntiCheatWay.listsKnow). Steam by app ID, also by name; Epic by namespace."""
+        listed = build_profiles.anticheat_listed([
+            {"name": "Marvel Rivals", "status": "Running", "anticheats": ["NetEase Anti-Cheat Expert"], "storeIds": {"steam": "2767030"}},
+            {"name": "PUBG", "status": "Broken", "anticheats": ["BattlEye"], "storeIds": {"steam": "578080"}},
+            {"name": "Fortnite", "status": "Supported", "anticheats": ["Easy Anti-Cheat"],
+             "storeIds": {"epic": {"namespace": "fn", "slug": "fortnite"}}},
+            {"name": "Destiny 2", "status": "Denied", "anticheats": ["BattlEye"], "storeIds": {}},
+            {"name": "Nowhere", "status": "Running", "anticheats": ["EQU8"], "storeIds": {"epic": {"namespace": "../x"}}},
+        ], {"destiny 2": "1085660"})
+        self.assertEqual(listed, ["578080", "1085660", "2767030", "epic.fn"])
+
     def test_only_counter_strike_2_is_marked_for_vac(self):
         """VAC alone is harmless everywhere but Counter-Strike 2 (Steam app 730): there a player can't join a server."""
         blocks = build_profiles.anticheat_blocks([

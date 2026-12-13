@@ -304,6 +304,8 @@ struct AntiCheatBlock: Hashable {
     /// Epic sells the game but another launcher (Ubisoft Connect, EA app) runs it: Nightforge can't start that
     /// (`OtherLauncher`; `antiCheat` is empty then).
     var otherLauncher: OtherLauncher?
+    /// From the game's own files, for a game no list knows (AntiCheatWay.fileBlock): a list's word takes its place.
+    var fromFiles = false
 
     /// GeForce Now's deep link to the game's page, where it can be played
     /// (NVIDIA GeForce NOW SDK, doc/GfnSdk-Deep-Linking.md).
@@ -324,6 +326,8 @@ private struct ProfileDocument: Decodable {
     let games: [String: Lenient]
     /// What others ran games with on a Mac, by Steam app ID (Highball's database). A report, not a profile.
     var reported: [String: ReportedWay]?
+    /// Every game AreWeAntiCheatYet lists, whatever it says (Steam app IDs, "epic.<namespace>"); from 0.4 on.
+    var antiCheatListed: [String]?
 
     struct ReportedWay: Decodable {
         let graphics: String
@@ -358,6 +362,8 @@ actor ProfileStore {
     private var reported: [Int: SourceHint] = [:]
     /// The way rules the list brings (`wayRules`, profiles/way-rules.json); nil for a list from before them.
     private var listedWayRules: WayRules?
+    /// The games AreWeAntiCheatYet lists (`antiCheatListed`); nil for a list from before the index.
+    private var antiCheatListed: Set<String>?
     private let appWayRules: WayRules?
     private var refreshed = false
 
@@ -398,6 +404,17 @@ actor ProfileStore {
         if !refreshed { await refresh() }
         loadLocalIfNeeded()
         return epicNamespace.map { epicProfiles[$0] } ?? gogProfiles[game.id]
+    }
+
+    /// Whether AreWeAntiCheatYet lists the game at all, by its Steam app ID (an Epic or GOG copy by its Steam twin's) or its
+    /// Epic namespace: then the lists know its anti-cheat, and its files block nothing (AntiCheatWay.listsKnow). Nil for a
+    /// list from before the index: it can't say.
+    func antiCheatListed(steamAppID: Int?, epicNamespace: String?) async -> Bool? {
+        if !refreshed { await refresh() }
+        loadLocalIfNeeded()
+        return antiCheatListed.map { listed in
+            steamAppID.map { listed.contains(String($0)) } == true || epicNamespace.map { listed.contains("epic." + $0) } == true
+        }
     }
 
     /// The layer others ran the game with on a Mac (`reported` in the list), by its Steam app ID: an
@@ -505,6 +522,7 @@ actor ProfileStore {
         gogProfiles = Self.decodeGOG(data)
         reported = Self.decodeReported(data)
         listedWayRules = WayRules.inProfileList(data)
+        antiCheatListed = Self.decodeAntiCheatListed(data)
         return true
     }
 
@@ -542,6 +560,14 @@ actor ProfileStore {
             ways[appID] = SourceHint(graphics: layer, source: "highball")
         }
         return ways
+    }
+
+    /// AreWeAntiCheatYet's games in the list (`antiCheatListed`); nil when the list has no such index.
+    static func decodeAntiCheatListed(_ data: Data) -> Set<String>? {
+        guard let document = try? JSONDecoder().decode(ProfileDocument.self, from: data),
+              document.formatVersion <= supportedFormat
+        else { return nil }
+        return document.antiCheatListed.map(Set.init)
     }
 
     /// The entries keyed "epic.<namespace>" (older Nightforge versions skip them: not a number).

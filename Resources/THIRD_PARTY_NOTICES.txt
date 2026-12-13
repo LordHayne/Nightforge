@@ -18,6 +18,10 @@ Game fixes in profiles.json
   Derived from umu-protonfixes: BSD-2-Clause, LICENSE-umu-protonfixes.
   Anti-cheat status from AreWeAntiCheatYet: MIT, LICENSE-areweanticheatyet.
 
+Anti-cheat and launchers by file name in file-detection.json
+  The [AntiCheat] and [Launcher] sections of rules.ini from SteamDB's FileDetectionRuleSets
+  (https://github.com/SteamDatabase/FileDetectionRuleSets), unchanged: MIT, LICENSE-filedetectionrulesets.
+
 Downloaded by Nightforge (not inside the app)
 ----------------------------------------------
 

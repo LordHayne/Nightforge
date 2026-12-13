@@ -177,6 +177,9 @@ final class LibraryModel: ObservableObject {
     /// What Nightforge knows about installed games before starting them.
     @Published private(set) var insights: [GameID: GameInsight] = [:]
     private var analyses: [GameID: GameAnalysis] = [:]
+    /// Blocks from a game's own files (AntiCheatWay.fileBlock), for games no list knows: kept apart from the lists', put on
+    /// the library's entries like those (`withFileBlocks`), and given up once a list knows the game.
+    private var fileBlocks: [GameID: AntiCheatBlock] = [:]
     /// Its files changed (an update): what they told is looked at again.
     func filesChanged(of id: GameID) { analyses[id] = nil }
     /// The profile list at hand, for how well each game runs (Compatibility), by Steam app ID.
@@ -3062,7 +3065,7 @@ final class LibraryModel: ObservableObject {
         found = LibraryScanner.sorted(found)
         let wasDownloading = Set(allGames.filter { Self.isDownloading($0.install) }.map(\.id))
         let wasRefused = Set(allGames.filter(\.downloadRefused).map(\.id))
-        allGames = withGameInfo(withStorePrices(found))
+        allGames = withFileBlocks(withGameInfo(withStorePrices(found)))
         lastScan = Date()
         downloadLooks = 0
         measureDownloads()
@@ -3096,6 +3099,7 @@ final class LibraryModel: ObservableObject {
         battleNetWatch.run(connected: battleNet.isConnected) { [weak self] in self?.reload(quiet: true) }
         afterScan()
         fillGameInfo()
+        Task { await refreshFileBlocks() }  // a list read since may know a game now
         if scanAgain {
             scanAgain = false
             Task { await rescan() }
@@ -5443,6 +5447,12 @@ final class LibraryModel: ObservableObject {
             await macSourcesAtHand()
             let insight = await insight(of: game)
             let analysis = insight?.analysis
+            // Its files showed an anti-cheat that stops it, and no list knows the game (AntiCheatWay.fileBlock): Play came before
+            // that look. The start ends here; its page now says why, as for the lists' anti-cheat games.
+            if fileBlocks[game.gameID] != nil {
+                GameLog.note("\(game.name) isn't started: its anti-cheat stops it on a Mac (its files)")
+                return
+            }
             // A game with an anti-cheat or a cheat protection of its own (NextStart.handsOff): nothing of Nightforge's
             // in its process – no frame limit on D3DMetal either (D3DMetalPace), on any way it starts.
             let handsOff: Bool
@@ -6818,6 +6828,7 @@ final class LibraryModel: ObservableObject {
             analyses[game.gameID] = analysis
         }
         let profile = await ProfileStore.shared.profile(for: game.gameID)
+        await noteFileBlock(game, analysis: analysis, profile: profile)
         // What others ran it with orders the ways too, where it fits and no profile names a layer:
         // Highball's Mac database, what PCGamingWiki says it can draw with, then AppleGamingWiki's reports.
         let report = await ProfileStore.shared.reportedWay(steamAppID: game.steamAppID)
@@ -6840,6 +6851,56 @@ final class LibraryModel: ObservableObject {
                                   rule: ways.rule)
         if insights[game.gameID] != insight { insights[game.gameID] = insight }
         return insight
+    }
+
+    /// Whether a game's files block it (AntiCheatWay.fileBlock): its anti-cheat stops it on a Mac and no list knows the game.
+    /// Put on the library's entries at once, so its page says so and Play gives way to the reason, as for the lists' blocks.
+    private func noteFileBlock(_ game: Game, analysis: GameAnalysis, profile: GameProfile?) async {
+        guard game.platform == .windows, game.bottle.isBuiltIn else { return }
+        var block: AntiCheatBlock?
+        if !analysis.antiCheat.isEmpty {
+            let listBlock = game.antiCheatBlock?.fromFiles == true ? nil : game.antiCheatBlock
+            let gameID = game.gameID
+            let epic = game.provider == .epic ? await Engine.offMain { EpicStore.namespace(of: gameID.id) } : nil
+            let listed = await ProfileStore.shared.antiCheatListed(steamAppID: game.steamAppID, epicNamespace: epic)
+            if !AntiCheatWay.listsKnow(listBlock: listBlock, profile: profile, listed: listed) {
+                let (appID, steamRoot) = (game.appID, game.steamRoot)
+                let without = game.provider == .steam
+                    ? await Engine.offMain { !SteamCatalog.antiCheatOffArguments(appID: appID, steamRoot: steamRoot).isEmpty } : false
+                block = AntiCheatWay.fileBlock(antiCheat: analysis.antiCheat, listsKnow: false, onlineOnlyGame: game.onlineOnly,
+                                               startsWithout: without)
+            }
+        }
+        guard fileBlocks[game.gameID] != block else { return }
+        fileBlocks[game.gameID] = block
+        if let block {
+            GameLog.note("\(game.name): its files show \(block.antiCheat.joined(separator: ", ")) and no list knows the game: "
+                         + "blocked like the lists' anti-cheat games" + (block.onlineOnly ? " (no single player)" : ""))
+        }
+        allGames = withFileBlocks(allGames)
+        applyFilter()
+    }
+
+    /// The games looked at before, again: after a scan, whose list may know a game now.
+    private func refreshFileBlocks() async {
+        for game in allGames where game.platform == .windows && game.isInstalled {
+            guard let analysis = analyses[game.gameID], !analysis.antiCheat.isEmpty else { continue }
+            await noteFileBlock(game, analysis: analysis, profile: await ProfileStore.shared.profile(for: game.gameID))
+        }
+    }
+
+    /// `games` with the blocks from their files, where no list blocks them; a block from the files that no longer holds goes.
+    private func withFileBlocks(_ games: [Game]) -> [Game] {
+        games.map { game in
+            var game = game
+            let fromFiles = game.antiCheatBlock?.fromFiles == true
+            if let block = fileBlocks[game.gameID], game.platform == .windows, game.isInstalled, game.antiCheatBlock == nil || fromFiles {
+                game.antiCheatBlock = block
+            } else if fromFiles {
+                game.antiCheatBlock = nil
+            }
+            return game
+        }
     }
 
     /// How well it runs on a Mac, from the profile list and what this Mac learned about it.

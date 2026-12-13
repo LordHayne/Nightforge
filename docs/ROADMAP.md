@@ -80,6 +80,11 @@ wenn sie einer Version zugeordnet sind.
       (kein MetalFX gegen das Profil, Bildratenlimit bleibt), Counter-Strike 2 ist als Anti-Cheat-Spiel markiert (mit der nächsten
       signierten Liste), Anti-Cheat-Spiele ohne Profil-Weg sagen „Nightforge probiert hier nur einen Weg.“ und am Ende, warum kein
       zweiter Versuch folgt. Noch nicht live (Block H10).
+      Paket 4b (Anti-Cheat und Starter aus FileDetectionRuleSets, MIT, Thomas: „Ja, ausliefern“) fertig 13.12. auf
+      `claude/fdr-erkennung-04`: 16 Anti-Cheat-Systeme statt 5 und 10 Starter aus den Dateinamen, Wirkung je System als Tabelle
+      (sperrt, sperrt ohne Einzelspieler, nur online, harmlos, offen), Listen und Profile vor den Dateien, sichere Auswertung, Lizenz
+      in den Einstellungen. Sperren aus den Dateien erst mit der nächsten signierten Liste. Quote unverändert 20 von 22. Noch nicht
+      live (Block H11).
 - [ ] **Zuerst die Engine, mit voller Kraft** (Nutzer, 1.11.: „sobald das 0.3 draußen ist, geben wir richtig Gas mit
       Engine-Arbeit“). Anlass: Overwatch hängt beim Start (0 % CPU, kein Fenster). Die Ursache ist Blizzards Anti-Cheat
       unter Rosetta. Das läuft erst mit den Wine-Änderungen aus CrossOver 26.1 und macOS 26.5, unsere Engine winecx

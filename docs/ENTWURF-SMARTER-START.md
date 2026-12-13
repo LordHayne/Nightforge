@@ -168,7 +168,8 @@ gleicher Engine-Version mitzählen. Neben R1 bleibt R6 vorsichtig: Sortenlernen 
 - Die Starterliste um die 32-Bit-Namen und die Installer ergänzen (`upc_r1_loader.dll`, `upc_r2_loader.dll`,
   `uplay_r1_loader.dll`, `UbisoftConnectInstaller.exe`, `UplayInstaller.exe`).
 - `GameKind` bekommt `d3d12From` (`import`, `text`, `agility`, `program`).
-- Anti-Cheat breiter erkennen: eigene Liste, oder die aus FileDetectionRuleSets (Frage 1).
+- Anti-Cheat breiter erkennen: eigene Liste, oder die aus FileDetectionRuleSets (Frage 1). **Gebaut in Paket 4b** mit den Regeln
+  aus FileDetectionRuleSets (Thomas am 13.12.: „Ja, ausliefern“), siehe 8.
 
 ### 3.2 Fremdwissen nutzen
 
@@ -320,7 +321,8 @@ WineD3D für die Starter-Prozesse reicht, zeigt erst die Live-Runde (H3).
 ## 5. Quellen
 
 - **CrossOvers Auto ohne Eintrag = WineD3D:** als Messlatte. Bei uns trifft sie 5 von 22, nur die DX9-Spiele.
-- **SteamDatabase/FileDetectionRuleSets (MIT):** gelesen im Scratchpad, nichts im Repo.
+- **SteamDatabase/FileDetectionRuleSets (MIT):** seit Paket 4b im Repo, nur die Abschnitte `[AntiCheat]` und `[Launcher]` als
+  `profiles/file-detection.json` (Commit 243cf741, 2.4.2026, geholt 13.12.; MIT-Text in `profiles/LICENSE-filedetectionrulesets`).
   - Inhalt: `rules.ini` mit Regex über Dateipfade, rund 129 Engines, 141 SDKs, 16 Anti-Cheat-Systeme, 10 Starter.
   - **Für die Quote bringt es auf unserem Satz nichts.** Die Fehlgriffe liegen bei Unreal-Versionen und eigenen Engines (Just
     Cause 4, Overwatch, Guardians), für die es keine Engine-Regel hat.
@@ -330,7 +332,8 @@ WineD3D für die Starter-Prozesse reicht, zeigt erst die Live-Runde (H3).
     - Starter: Ubisoft über `UbisoftConnectInstaller.exe` hätte Far Cry 3 erkannt, dazu EA app, Rockstar, Paradox, Wargaming.
     - Engine-Namen (Source 2, Frostbite, RE Engine …) als künftige Merkmale. „Source 2 → D3DMetal“ wäre ein Kandidat, ist aber nur
       mit CS2 belegt.
-  - Ausliefern braucht einen MIT-Hinweis in der Lizenzliste: Frage 1.
+  - Ausliefern braucht einen MIT-Hinweis in der Lizenzliste: Frage 1, entschieden 13.12. („Ja, ausliefern“). Der Hinweis steht in
+    den Einstellungen (Mitwirkende, Lizenzen), in `THIRD_PARTY_NOTICES.txt` und im README.
 - **highball-db (CC0, Stand 12.12.):** ausgewertet.
   - Bestand: 1 083 Spiele, 414 mit Weg, 1 625 Berichte.
   - Datei-Merkmale gibt es nicht, nur `arch` bei 21 Spielen. Highball taugt deshalb nicht allein zum Ableiten von Regeln, aber
@@ -426,6 +429,7 @@ Kette läuft am Ende jedes Pakets einmal.
 | 4 | **Erkennung ausbauen** (3.1), **erledigt 13.12. (`claude/smarter-start-p4-04`)** | Sonnet | Ubisoft-32-Bit und Installer, `d3d12From` in `GameKind`, Probe `tests/StartGuessProbe` (keine Testreihe, nur lesen) zum Nachmessen auf dem Laufwerk | GameAnalysisTest mit Dateibäumen von Far Cry 3 und Guardians (nur Namen) |
 | 5 | **Vorhang** (3.5), **erledigt 13.12. (`claude/smarter-start-p5-04`)** | Sonnet | Zähler und laufende Zeit, „langer erster Start“, dunkle Bühne bei Fenster-Lücken, Schirmebene bei Mac-Fassungen | GameStage-Tests aus den Zeilen von Dying Light und Deliver Us Mars |
 | 6 | **Kleinpaket Migration** (Befund aus dem Gegenlesen), **erledigt 13.12. (`claude/smarter-start-p6-04`)**, zusammen mit 3.6 | Sonnet | `GameOptionsStore.migrated` (`Launcher.swift:388-402`): MetalFX `.automatic` statt `.on`, wenn kein Profil bekannt ist (Epic, `Profiles.swift:410` kennt nur Steam/GOG). Das Bildratenlimit des Profils nicht verlieren | MenuMigrationTest: Epic-Spiel mit „Ausgewogen“, Profil ohne MetalFX, Schön & flüssig aus |
+| 4b | **Anti-Cheat und Starter aus FileDetectionRuleSets** (3.1, 3.6, Frage 1), **erledigt 13.12. (`claude/fdr-erkennung-04`)** | Opus | `[AntiCheat]` und `[Launcher]` als Datei mit Herkunft und MIT-Text, sichere Auswertung, Wirkung je System als Tabelle, Listen vor Dateien | FileDetectionTest mit Namensbäumen je Wirkung, `test_build_file_detection.py`, StartGuessTest 20 von 22 |
 | 7 | **Starter, die nicht zeichnen** (3.4a) | Opus | AppDefaults für die Prozesse von Ubisoft Connect, Writecopy | nur nach Live-Befund H3 |
 
 Paket 4 gebaut: Ubisoft Connect auch über die 32-Bit-Lader und die Installer (`GameAnalysis.launchers`, Merkmal `launcher`, in
@@ -434,6 +438,31 @@ Paket 4 gebaut: Ubisoft Connect auch über die 32-Bit-Lader und die Installer (`
 (EA AntiCheat, nProtect GameGuard, XIGNCODE3; PunkBuster bewusst nicht, es zählt nur online und steht in den Listen als `antiCheatOnline`; kein Code und keine Daten aus FileDetectionRuleSets, Frage 1 bleibt offen),
 Probe `tests/StartGuessProbe/run.sh [--json] [Ordner …]` (liest nur, nennt Spiele nach Ordnername, kein Pfad). Die Quote bleibt
 20 von 22, blind 0/0. Tests: `tests/GameAnalysisTest` mit den Dateibäumen von Far Cry 3 und Guardians (nur Namen).
+
+Paket 4b gebaut (13.12., `claude/fdr-erkennung-04`): Die Abschnitte `[AntiCheat]` (16 Systeme, 22 Regeln) und `[Launcher]`
+(10 Starter, 11 Regeln) aus `rules.ini` von FileDetectionRuleSets, Commit 243cf741, unverändert als `profiles/file-detection.json`
+(`scripts/build-file-detection.py`, Formatversion 1, Herkunft in `source`), daneben `profiles/LICENSE-filedetectionrulesets`; beides
+liegt im App-Bundle. Ausgewertet in `FileDetection.swift`:
+- Nur ein kleiner Teil der Regex-Syntax gilt (Buchstaben, `^`, `$`, `(?:…)` mit `|`, `?`), kein `*`, `+`, `{}`, `.`, keine Klassen,
+  kein Lookaround: kein katastrophales Zurückspringen möglich. Dazu höchstens 64 Wege und 200 Zeichen je Muster, 200 Regeln, Pfade bis
+  400 Zeichen, 3 s je Spielordner. Eine kaputte, zu große oder neuere Datei heißt: keine Erkennung aus ihr, die eigenen Namen bleiben.
+- Wirkung je System (`AntiCheatSystem.table`, Zahlen aus AreWeAntiCheatYet gesperrt/online):
+  - sperrt: Treiber im Kern, EA AntiCheat, nProtect GameGuard, XIGNCODE3, Anti-Cheat Expert, Nexon Game Security (BlackCipher),
+    AhnLab HackShield, NetEase Anti-Cheat Expert, Ricochet, TenProtect, Fredaikis, Vanguard (ohne Regel); Weg fest.
+  - sperrt Spiele ohne Einzelspieler: Easy Anti-Cheat, BattlEye (wie heute); sonst der Hinweis; Weg fest.
+  - nur online: PunkBuster. Hinweis wie bei Easy Anti-Cheat, das Spiel startet, der Weg bleibt frei: PunkBuster läuft nur, wenn ein
+    Server es verlangt, und seine Server sind fast alle abgeschaltet. Alte Spiele wie Far Cry 3 brauchen die Leiter (R3, Paket 2).
+  - harmlos: VAC (CS2 bleibt die Ausnahme nach App-ID in `build-profiles.py`).
+  - noch offen: EQU8, AnyBrain, NetEase Yidun und jedes neue System. Keine Sperre, nur im Problembericht genannt.
+- Die Listen gehen vor: Eine Sperre aus den Dateien gibt es nur, wenn weder Sperrliste noch Profil (auch `antiCheat: []`,
+  `ownAntiCheat`, `notYet`) das Spiel kennt und AreWeAntiCheatYet es gar nicht führt. Dafür schreibt `build-profiles.py` den Index
+  `antiCheatListed` (alle Spiele von AreWeAntiCheatYet, jeder Status) in die Liste. Ohne ihn sperren die Dateien nichts; die Sperren
+  wirken also erst mit der nächsten signierten Liste. Startet Steam das Spiel ohne Anti-Cheat (`antiCheatOffArguments`), sperrt nichts.
+- Starter aus der Datei zuerst, die eigene Liste aus Paket 4 dahinter. Mehr Starter heißen wie bisher: kein Warten auf „Kein Bild“,
+  „braucht Internet“, eigenes Fenster im Vorhang.
+- Die Quote bleibt 20 von 22, blind 0/0. Die Probe (`tests/StartGuessProbe`) liest die Datei des Repos und nennt Anti-Cheat mit Wirkung.
+- Vorschlag: die Datei später über die signierte Liste nachliefern (wie `way-rules.json`), damit neue Regeln ohne App-Version kommen.
+  Nicht gebaut.
 
 Paket 5 gebaut: Zeile „Versuch n von m“ (ab dem zweiten Weg, nie bei festem Weg oder Anti-Cheat) und die Zeit seit Play, ab 20 s
 sekundenweise (`CurtainCount.swift`, eine kleine `TimelineView` in `GameBackdrop`); „Der erste Start dieses Spiels dauert ein paar
@@ -464,10 +493,12 @@ Paket 3 vor 4 ist möglich, weil die Messung schon steht. Paket 7 wartet auf die
   `d3d12From` bei Just Cause 4, Overwatch und Guardians.
 - H8: Ein neues Spiel ohne Profil, erster Start mit dem Testbau. Erststart-Statistik und Quote.
 - H9: Blinder Teil der Messung: Vorhersage aus der Planzeile notieren, dann spielen, dann eintragen (7).
+- H11: Anti-Cheat und Starter aus FileDetectionRuleSets (Paket 4b): Probe auf dem Laufwerk, Lizenz in den Einstellungen, Sperre erst
+  mit der Liste, die `antiCheatListed` trägt.
 
 ## 10. Fragen an Thomas
 
-1. **FileDetectionRuleSets (MIT) ausliefern?** Die Anti-Cheat- und Starter-Regeln (rund 26 Muster) mit MIT-Hinweis in der
+1. **FileDetectionRuleSets (MIT) ausliefern?** (Entschieden 13.12.: „Ja, ausliefern“, gebaut in Paket 4b.) Die Anti-Cheat- und Starter-Regeln (rund 26 Muster) mit MIT-Hinweis in der
    Lizenzliste übernehmen? Sie erkennen 16 statt 2 Anti-Cheat-Systeme und Ubisoft Connect bei älteren Spielen. Ohne das Ja
    schreiben wir eine eigene, kleinere Liste.
 2. **Berichte unter die Datei-Regeln?** (Entschieden 13.12.: ja, R5 gebaut in Paket 3. Ein auf diesem Mac belegter Weg und ein
@@ -482,5 +513,5 @@ Paket 3 vor 4 ist möglich, weil die Messung schon steht. Paket 7 wartet auf die
 
 - Kein Probelauf, kein Start ohne Play.
 - Keine Liste je Spiel als Ersatz für Regeln. Profile bleiben für das, was keine Regel abdeckt.
-- Keine Übernahme fremder Daten ohne Lizenzklärung (FDR, CrossOvers Datenbank ist nicht offen).
+- Keine Übernahme fremder Daten ohne Lizenzklärung (FDR geklärt und übernommen in Paket 4b; CrossOvers Datenbank ist nicht offen).
 - Kein Lernen über Macs hinweg. Was ein Mac lernt, bleibt dort, außer es geht als Regel über die signierte Liste.

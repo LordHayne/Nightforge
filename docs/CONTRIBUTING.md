@@ -131,6 +131,21 @@ Most checks on `mac.json` run in `scripts/build-profiles.py` itself: it stops wi
 
 The check doesn't look at every field. The app skips a field it can't read without a word – `"retina": "yes"` simply does nothing –, keeps `frameLimit` within 0–240 and `vulkanSamplers` within 1–128, and writes only `REG_SZ` and `REG_DWORD` registry values. So test the profile in the app as well.
 
+## Anti-cheat and launchers by file name
+
+`profiles/file-detection.json` is not a profile list and isn't rebuilt every night: it holds the `[AntiCheat]` and `[Launcher]` sections of
+`rules.ini` from SteamDB's [FileDetectionRuleSets](https://github.com/SteamDatabase/FileDetectionRuleSets) (MIT, licence text in
+`profiles/LICENSE-filedetectionrulesets`) and ships inside the app. To take newer rules, fetch `rules.ini` of one commit and rebuild it:
+
+```bash
+python3 -I scripts/build-file-detection.py /path/to/rules.ini --commit <full hash> --commit-date <the commit's date, ISO 8601> --fetched "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+python3 -m unittest tests/test_build_file_detection.py
+```
+
+Change the commit named in the licence file's first line with it. The builder refuses a rule outside the small part of the regex syntax
+the app accepts (no `*`, `+`, `{}`, `.`, classes or look-around). A new anti-cheat system gets its effect on a Mac in
+`AntiCheatSystem.table` (`Sources/Nightforge/FileDetection.swift`); until then it only shows in the problem report.
+
 ## New components and helpers
 
 Nightforge's Windows path runs under Rosetta, and macOS 28 limits Rosetta (`docs/ENTWURF-ARM64.md`). So nothing new

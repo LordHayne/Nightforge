@@ -30,4 +30,30 @@ enum AntiCheatWay {
         result.note = [rated.note, pageSentence].compactMap { $0 }.joined(separator: " ")
         return result
     }
+
+    // MARK: - What the files say, after the lists (docs/ENTWURF-SMARTER-START.md, package 4b)
+
+    /// Whether the lists know how the game's anti-cheat goes on a Mac, so that its files don't block it: a block of theirs
+    /// (`listBlock`, not one from the files), a profile's word on anti-cheat (an empty list too: "it runs after all"), its
+    /// own protection or "not yet", or AreWeAntiCheatYet listing the game at all (`listed`, the profile list's index) – a game
+    /// it has as running has no profile. A list from before that index (`listed` nil) can't say, so the files block nothing.
+    static func listsKnow(listBlock: AntiCheatBlock?, profile: GameProfile?, listed: Bool?) -> Bool {
+        listBlock != nil || profile?.antiCheat != nil || profile?.antiCheatOnline != nil || profile?.ownAntiCheat == true
+            || profile?.notYet != nil || listed != false
+    }
+
+    /// The block a game's own files call for (GameAnalysis.antiCheat, AntiCheatEffect), as the lists' blocks are: a full one
+    /// for a system that stops it, one for Easy Anti-Cheat or BattlEye only when Steam lists no single player for it. None
+    /// where the lists know the game, or where Steam offers to start it without its anti-cheat (LibraryScanner.markAntiCheat).
+    static func fileBlock(antiCheat: [String], listsKnow: Bool, onlineOnlyGame: Bool, startsWithout: Bool) -> AntiCheatBlock? {
+        guard !listsKnow, !startsWithout, !antiCheat.isEmpty else { return nil }
+        let effects = antiCheat.map(AntiCheatSystem.effect(ofName:))
+        if effects.contains(.stops) {
+            return AntiCheatBlock(antiCheat: antiCheat, geforceNow: nil, fromFiles: true)
+        }
+        if onlineOnlyGame, effects.contains(.stopsOnlineOnlyGames) {
+            return AntiCheatBlock(antiCheat: antiCheat, geforceNow: nil, onlineOnly: true, fromFiles: true)
+        }
+        return nil
+    }
 }

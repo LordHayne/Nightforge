@@ -600,8 +600,8 @@ Erst Spiele, die schon belegt sind, dann ein neues.
 ### H3. Far Cry 3 und Ubisoft Connect (Pakete 2 und 4, 20 min)
 
 - [ ] Vor dem Start: Far Cry 3 zeigt in der Probe (`tests/StartGuessProbe/run.sh <Ordner>`) „Ubisoft Connect“ und 32 bit; sonst fehlt
-  ein Dateiname in `GameAnalysis.launchers`. Anti-Cheat-Hinweis bei Spielen mit GameGuard, XIGNCODE3 oder EA AntiCheat (PunkBuster bewusst nicht):
-  erscheint er zu Recht („Online play with … doesn't work on a Mac“)?
+  ein Dateiname in `GameAnalysis.launchers`. Anti-Cheat-Hinweis bei Spielen mit GameGuard, XIGNCODE3 oder EA AntiCheat (seit Paket 4b auch
+  PunkBuster, dort ohne festen Weg): erscheint er zu Recht („Online play with … doesn't work on a Mac“)?
 
 - [ ] Far Cry 3 ohne gespeicherten Weg starten. **Sehen:** Die Leiter nennt WineD3D als vierten Weg (Startplan-Zeile im Protokoll).
   Der Direct3D-9-Fehler von `UplayWebCore.exe` zählt nicht als Fehler des Spiels: keine Diagnose-Zeile `direct3d9` allein
@@ -662,6 +662,25 @@ Für jedes Spiel, das hier zum ersten Mal startet und noch nicht in `tests/Start
   Spiele), Team Fortress 2 und andere VAC-Spiele nicht. Die Liste baut der nächtliche Bot, signiert wird von Thomas.
 - [ ] Migration: Epic-Spiel mit gespeichertem „Ausgewogen“ und einem Profil ohne MetalFX, „Scharf & flüssig“ aus. **Sehen:** nach dem Start
   der Version „Eigene“ ohne MetalFX, das Bildratenlimit des Profils (falls es eines hat).
+
+### H11. Anti-Cheat und Starter aus FileDetectionRuleSets (Paket 4b, `claude/fdr-erkennung-04`, 20 min, ohne Spielstart)
+
+- [ ] Laufwerk „Games“ einhängen, `bash tests/StartGuessProbe/run.sh` (liest nur). **Sehen:** In der letzten Spalte stehen Starter und
+  Anti-Cheat mit Wirkung in Klammern (`stops`, `stopsOnlineOnlyGames`, `onlinePlay`, `unknown`). Kein Spiel, von dem wir wissen, dass es
+  läuft, steht mit `stops` da; kein VAC-Spiel hat einen Eintrag. Treffer, die falsch aussehen, mit Spielname notieren.
+- [ ] Einstellungen → Mitwirkende: „FileDetectionRuleSets (SteamDB)“ mit „Anti-Cheat und Starter nach Dateinamen“, MIT. Unter Lizenzen
+  steht der Text von `LICENSE-filedetectionrulesets`.
+- [ ] Ein Spiel mit PunkBuster (alte Ubisoft- oder EA-Spiele, Crysis, F.E.A.R.), falls installiert: Spielseite zeigt „Uses PunkBuster:
+  online play with it doesn't work on a Mac, single player usually does.“ (deutsch entsprechend), die Bewertung „Läuft mit Anpassungen“,
+  Play bleibt, und der Weg wechselt bei einem Fehlstart wie bei jedem Spiel ohne Anti-Cheat.
+- [ ] Ein Spiel mit einem der neuen Starter (Paradox, Wargaming, EA app, Gaijin, MY.GAMES, Nexon, Glyph, Netmarble), falls installiert:
+  Spielseite nennt den Starter, „braucht Internet“, im Vorhang kein „Kein Bild“-Warten auf das Starterfenster.
+- [ ] Sperre aus den Dateien erst, wenn die signierte Liste `antiCheatListed` trägt (der nächtliche Bot baut sie, Thomas signiert).
+  Danach: ein Spiel, das AreWeAntiCheatYet als laufend führt (etwa Marvel Rivals), bleibt spielbar. Ein Spiel mit einem
+  sperrenden System, das keine Liste kennt, zeigt „Läuft nicht auf dem Mac“ wie die gesperrten Spiele, und im Protokoll steht
+  „its files show … and no list knows the game“.
+- [ ] Problembericht eines Spiels mit EQU8 (etwa Splitgate), falls installiert: die Zeile „Detected“ nennt „EQU8 (anti-cheat, effect
+  not set)“, und das Spiel startet wie bisher.
 
 ## Block I: Leistungsanzeige im laufenden Spiel (`claude/hud-schalter-04`, gut 30 min)
 
