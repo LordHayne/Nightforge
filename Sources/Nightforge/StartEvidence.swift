@@ -55,6 +55,9 @@ enum StartEvidence {
         var open = 0
     }
 
+    /// 13.12.2026: from here on only `worked` counts as a start that worked (`summary(_:since:)`).
+    static let sinceStrict = Date(timeIntervalSince1970: 1_797_120_000)
+
     static var url: URL { Engine.supportDir.appendingPathComponent("start-evidence.jsonl") }
 
     static func note(_ event: Event, game: GameID, way: String, engine: String? = nil, known: Bool? = nil,
@@ -264,9 +267,12 @@ enum StartEvidence {
     /// Only games whose first entry is a start on a way not yet proven: the ones logged after they already worked don't count.
     /// A way started again with its recipe changed (NextStart.Step.again) is still that way: a game that came up
     /// on its first way at the second start came up on its first way. A later start that found the way proven
-    /// (`known`) says it worked too: the player's Quit Game after a picture proves a way and goes on record as
-    /// an end.
-    static func summary(_ entries: [Entry]) -> Summary {
+    /// (`known`) doesn't count: the player's Quit Game after a picture used to prove a way and went on record
+    /// as an end, and Dead Island 2 crashed behind such a picture (13.12.2026). Only `worked` is a start that
+    /// worked. `since`: only lines from then on – `sinceStrict` is the day the rule above began, so that the
+    /// older lines, left as they are, don't mix into the number.
+    static func summary(_ entries: [Entry], since: Date? = nil) -> Summary {
+        let entries = since.map { date in entries.filter { $0.at >= date } } ?? entries
         var byGame: [String: [Entry]] = [:]
         for entry in entries { byGame[entry.game, default: []].append(entry) }
         var summary = Summary()
@@ -279,9 +285,8 @@ enum StartEvidence {
                     ways += 1
                     lastWay = entry.way
                 }
-                let proven = entry.event == .started && entry.known == true
-                if proven || entry.event == .worked || entry.event == .gaveUp {
-                    outcome = proven ? .worked : entry.event
+                if entry.event == .worked || entry.event == .gaveUp {
+                    outcome = entry.event
                     break
                 }
             }

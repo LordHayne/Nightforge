@@ -1273,6 +1273,36 @@ struct LaunchHealthTest {
         check(LaunchHealth.advance(cheat, ways) && LaunchHealth.current(cheat, ways).index == 2, "unlocked it moves on")
         LaunchHealth.reset(cheat)
 
+        // MARK: A crash report since the start stops the confirming (Dead Island 2, 13.12.2026)
+        // Picture, crash report 21 s later, the black window stayed, the player closed it after 172 s.
+        check(LaunchHealth.earlyEnd(trusted: false, graphicsFailed: false, crashed: false, drew: true, pictureFor: 172, playerQuit: true,
+                                    crashReport: true, shortEndsBefore: 0) == .nextStart,
+              "a way not proven, picture, crash report, the player quit: not confirmed, the next start takes the next way")
+        check(LaunchHealth.earlyEnd(trusted: false, graphicsFailed: false, crashed: false, drew: true, pictureFor: 172, crashReport: true,
+                                    shortEndsBefore: 0) == .nextStart, "… also when the game ended by itself after a minute of picture")
+        check(LaunchHealth.earlyEnd(trusted: true, graphicsFailed: false, crashed: false, drew: true, pictureFor: 172, playerQuit: true,
+                                    crashReport: true, shortEndsBefore: 0) == .unconfirm, "a proven way loses its proof on that")
+        check(LaunchHealth.earlyEnd(trusted: false, graphicsFailed: false, crashed: false, drew: true, pictureFor: 172, playerQuit: true,
+                                    shortEndsBefore: 0) == .confirm, "the player quit after a picture, no report: as before")
+        check(LaunchHealth.earlyEnd(trusted: false, graphicsFailed: false, crashed: false, drew: true, pictureFor: 90,
+                                    shortEndsBefore: 0) == .confirm, "an ordinary run with a picture, no report: confirmed as before")
+        check(LaunchHealth.earlyEnd(trusted: false, graphicsFailed: false, crashed: false, drew: false, playerQuit: true, crashReport: true,
+                                    shortEndsBefore: 0) == .keep, "no picture: the report changes nothing here (the diagnosis reads it)")
+        check(LaunchHealth.mayConfirm(crashReports: 0) && !LaunchHealth.mayConfirm(crashReports: 2), "confirming needs no crash report")
+        check(!LaunchHealth.blackPictureCounts(black: true, crashReport: false, noFrames: false, idle: false),
+              "a black window alone proves nothing: loading screens are black")
+        check(LaunchHealth.blackPictureCounts(black: true, crashReport: true, noFrames: false, idle: false)
+              && LaunchHealth.blackPictureCounts(black: true, crashReport: false, noFrames: true, idle: false)
+              && LaunchHealth.blackPictureCounts(black: true, crashReport: false, noFrames: false, idle: true), "… with a second sign it does")
+        check(!LaunchHealth.blackPictureCounts(black: false, crashReport: true, noFrames: true, idle: true), "no black window: no black picture")
+        // The state: the way keeps its place, then the next one is taken.
+        let dead = GameID.steam(900_778)
+        let deadWays = [LaunchAttempt(graphics: .dxmt, arguments: ["-dx11"]), LaunchAttempt(graphics: .d3dmetal)]
+        LaunchHealth.reset(dead)
+        check(LaunchHealth.endedBriefly(dead, deadWays, way: deadWays[0].id, crashReport: true) == .next(1)
+              && LaunchHealth.current(dead, deadWays).index == 1, "Dead Island 2: the report moves it on to the next way")
+        LaunchHealth.reset(dead)
+
         print(failures == 0 ? "✓ all checks passed" : "\(failures) checks failed")
         exit(failures == 0 ? 0 : 1)
     }

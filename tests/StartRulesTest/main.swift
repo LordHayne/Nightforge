@@ -138,6 +138,10 @@ struct StartRulesTest {
         check(GameLog.crashMessages(installDir: game, since: before, prefix: prefix) == [refused], "the report in AppData counts, the ensure doesn't")
         check(GameLog.crashReports(installDir: game, since: Date().addingTimeInterval(60), prefix: prefix).isEmpty, "an older report isn't this start's")
         crashReport("Crash", "in the game's folder", in: game.appendingPathComponent("Saved/Crashes/C"))
+        check(!LaunchHealth.mayConfirm(crashReports: GameLog.crashReports(installDir: game, since: Date().addingTimeInterval(-60), prefix: prefix).count),
+              "a report of this start: the way isn't confirmed")
+        check(LaunchHealth.mayConfirm(crashReports: GameLog.crashReports(installDir: game, since: Date().addingTimeInterval(60), prefix: prefix).count),
+              "a report from before the start: confirmed as before")
         check(GameLog.crashMessages(installDir: game, since: before, prefix: prefix).contains("in the game's folder"), "the game's own folder counts too")
         check(GameLog.crashContext("<CrashType>Assert</CrashType>").message == nil, "no message: nil")
         check(GameLog.crashContext("nothing").type == nil, "no report: nil")
@@ -366,8 +370,23 @@ struct StartRulesTest {
         check(briefProof?.picture == ["d3dmetal"] && briefProof?.worked.isEmpty == true, "a picture, no proof that it works")
         StartEvidence.note(.started, game: .steam(41), way: "d3dmetal", known: true, to: brief)
         check(StartEvidence.proofs(StartEvidence.load(from: brief))["steam.41"]?.worked == ["d3dmetal"]
-              && StartEvidence.summary(StartEvidence.load(from: brief)) == StartEvidence.Summary(firstWay: 1, laterWay: 0, noWay: 0, open: 0),
-              "found proven at the next start: it came up on its first way")
+              && StartEvidence.summary(StartEvidence.load(from: brief)) == StartEvidence.Summary(firstWay: 0, laterWay: 0, noWay: 0, open: 1),
+              "found proven at the next start: still no start that worked (only `worked` counts since 13.12.2026)")
+        // … and the second number: only lines from the day the rule began.
+        let oldDay = StartEvidence.Entry(at: StartEvidence.sinceStrict.addingTimeInterval(-86_400), game: "steam.50", event: .started, way: "dxmt")
+        let oldWorked = StartEvidence.Entry(at: StartEvidence.sinceStrict.addingTimeInterval(-86_000), game: "steam.50", event: .worked, way: "dxmt")
+        let newDay = StartEvidence.Entry(at: StartEvidence.sinceStrict.addingTimeInterval(60), game: "steam.51", event: .started, way: "dxmt")
+        let newWorked = StartEvidence.Entry(at: StartEvidence.sinceStrict.addingTimeInterval(120), game: "steam.51", event: .worked, way: "dxmt")
+        check(StartEvidence.summary([oldDay, oldWorked, newDay, newWorked]) == StartEvidence.Summary(firstWay: 2, laterWay: 0, noWay: 0, open: 0)
+              && StartEvidence.summary([oldDay, oldWorked, newDay, newWorked], since: StartEvidence.sinceStrict)
+                  == StartEvidence.Summary(firstWay: 1, laterWay: 0, noWay: 0, open: 0), "the number since 13.12.: older lines stay out")
+        // Dead Island 2: a picture, a crash report 21 s later, the player quit – on record an end, no start that worked.
+        let dead = file.deletingLastPathComponent().appendingPathComponent("dead-\(UUID().uuidString).jsonl")
+        defer { try? FileManager.default.removeItem(at: dead) }
+        StartEvidence.note(.started, game: .epic("deadisland2"), way: "d3dmetal", known: false, to: dead)
+        StartEvidence.note(.ended, game: .epic("deadisland2"), way: "d3dmetal", reason: "crash report after its first picture", picture: true, seconds: 172, to: dead)
+        StartEvidence.note(.started, game: .epic("deadisland2"), way: "d3dmetal", known: true, to: dead)
+        check(StartEvidence.summary(StartEvidence.load(from: dead)).firstWay == 0, "a later start on that way, found proven, doesn't make it a hit")
 
         // MARK: What a sort of game has proven (docs/ENTWURF-STARTREZEPT.md, stage 4)
         func kind(_ engine: String, _ version: String?, _ apis: [String], _ middleware: [String] = []) -> GameKind {

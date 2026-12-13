@@ -5422,7 +5422,12 @@ final class LibraryModel: ObservableObject {
             let attempts = LaunchHealth.ladder(insight?.attempts ?? [], preset: options.preset, profile: profile, hint: insight?.hint)
             // With an anti-cheat the way never changes by itself (LaunchHealth.advance, `locked`).
             let wayLocked = await waysLocked(game, profile: profile)
-            if automatic { LaunchHealth.review(game.gameID, attempts, steamRoot: game.steamRoot, locked: wayLocked) }
+            if automatic {
+                let reviewDir = game.installDir
+                LaunchHealth.review(game.gameID, attempts, steamRoot: game.steamRoot, locked: wayLocked) {
+                    !GameLog.crashReports(installDir: reviewDir, since: $0).isEmpty
+                }
+            }
             if automatic, !attempts.isEmpty, let analysis {
                 let (index, confirmed) = LaunchHealth.current(game.gameID, attempts)
                 GameLog.note(LaunchHealth.plan(game.name, attempts: attempts, index: index, confirmed: confirmed, analysis: analysis,
@@ -5793,7 +5798,7 @@ final class LibraryModel: ObservableObject {
                 if LaunchHealth.quitByPlayer(game.gameID, since: startedAt) {
                     noteEnded("quit by the player")
                     playerQuitConfirms(game, attempts: recorded ? attempts : [], build: build, way: way, recipe: recipe,
-                                       startedAt: startedAt)
+                                       startedAt: startedAt, locked: wayLocked)
                     return
                 }
                 // It ended within its first seconds – or a new start called this one off (Task.isCancelled).
@@ -5811,8 +5816,9 @@ final class LibraryModel: ObservableObject {
                 let crashed = wayConfirmed && !drew
                     && (GameLog.crashed(in: log) || !GameLog.crashReports(installDir: installDir, since: startedAt).isEmpty)
                 let pictureFor = LaunchHealth.pictureStood(game.gameID, since: startedAt, until: firstSecondsRunning[game.id])
+                let crashReport = drew && !GameLog.crashReports(installDir: installDir, since: startedAt).isEmpty
                 let outcome = LaunchHealth.earlyEnd(trusted: wayConfirmed, graphicsFailed: graphicsFailed, crashed: crashed, drew: drew,
-                                                    pictureFor: pictureFor,
+                                                    pictureFor: pictureFor, crashReport: crashReport,
                                                     shortEndsBefore: wayConfirmed ? LaunchHealth.shortEnds(game.gameID, attempts) : 0)
                 if outcome == .confirm {
                     // The game is gone; Nightforge comes back as after any game (watchForGameEnd).
@@ -5835,8 +5841,8 @@ final class LibraryModel: ObservableObject {
                         noteEnded("closed at a question of its own", picture: true)
                         return
                     }
-                    if recorded { briefEnd(game, attempts: attempts, way: way, pictureFor: pictureFor, locked: wayLocked) }
-                    noteEnded("ended shortly after its first picture", picture: true)
+                    if recorded { briefEnd(game, attempts: attempts, way: way, pictureFor: pictureFor, locked: wayLocked, crashReport: crashReport) }
+                    noteEnded(crashReport ? "crash report after its first picture" : "ended shortly after its first picture", picture: true)
                     return
                 }
                 // It ended without a picture: the curtain says Nightforge looks into it while it does
@@ -6546,6 +6552,16 @@ final class LibraryModel: ObservableObject {
                                                    pictureFor: stood)
                 switch LaunchHealth.afterFirstSeconds(verdict) {
                 case .confirm:
+                    // A crash report since the start: the picture proves no way, whether the process lives on
+                    // (a black window stays) or the player ends it later (Dead Island 2, 13.12.2026).
+                    if await Task.detached(priority: .utility, operation: { !GameLog.crashReports(installDir: installDir, since: startedAt).isEmpty }).value {
+                        if !attempts.isEmpty {
+                            briefEnd(game, attempts: attempts, way: way, pictureFor: stood, locked: locked, crashReport: true)
+                            StartEvidence.note(.ended, game: game.gameID, way: way, reason: "crash report after its first picture",
+                                               picture: true, seconds: Int(Date().timeIntervalSince(startedAt)))
+                        }
+                        return
+                    }
                     if !attempts.isEmpty {
                         LaunchHealth.confirm(game.gameID, attempts, recipe: recipe)  // proven for what it was made of (step E4)
                         if !wasConfirmed { StartEvidence.note(.worked, game: game.gameID, way: way) }
@@ -6557,7 +6573,8 @@ final class LibraryModel: ObservableObject {
                     let shortly = !byPlayer && stood.map { $0 < LaunchHealth.briefPicture } == true
                         && !LaunchHealth.endedAtOwnQuestion(game.gameID, since: startedAt)
                     if byPlayer {
-                        playerQuitConfirms(game, attempts: attempts, build: build, way: way, recipe: recipe, startedAt: startedAt)
+                        playerQuitConfirms(game, attempts: attempts, build: build, way: way, recipe: recipe, startedAt: startedAt,
+                                           locked: locked)
                     } else if shortly {
                         if !attempts.isEmpty { briefEnd(game, attempts: attempts, way: way, pictureFor: stood, locked: locked) }
                     } else if wasConfirmed, !attempts.isEmpty {
@@ -6583,9 +6600,15 @@ final class LibraryModel: ObservableObject {
 
     /// Quit through Nightforge after a picture: the player looked in (OxyRail, 1.11.2026), the way is confirmed
     /// for it. Not for a game test's own Quit Game, which learns nothing (GameTestRun).
+    /// Not when the game left a crash report since the start: then the way isn't confirmed and the next start takes
+    /// the next one (LaunchHealth.earlyEnd).
     private func playerQuitConfirms(_ game: Game, attempts: [LaunchAttempt], build: EngineBuild?, way: String,
-                                    recipe: StartRecipe, startedAt: Date) {
+                                    recipe: StartRecipe, startedAt: Date, locked: Bool = false) {
         guard !GameTest.active, LaunchHealth.showedPicture(game.gameID, since: startedAt) else { return }
+        if !GameLog.crashReports(installDir: game.installDir, since: startedAt).isEmpty {
+            if !attempts.isEmpty { briefEnd(game, attempts: attempts, way: way, pictureFor: nil, locked: locked, crashReport: true) }
+            return
+        }
         // Not where the game's way has moved on since this start (a watch from before a restart).
         if !attempts.isEmpty, attempts[LaunchHealth.current(game.gameID, attempts).index].id == way {
             LaunchHealth.confirm(game.gameID, attempts, recipe: recipe)
@@ -6595,9 +6618,11 @@ final class LibraryModel: ObservableObject {
 
     /// A start that ended soon after its picture, not through Nightforge (LaunchHealth.endedBriefly), said
     /// in the log.
-    private func briefEnd(_ game: Game, attempts: [LaunchAttempt], way: String, pictureFor: TimeInterval?, locked: Bool) {
-        let did = LaunchHealth.endedBriefly(game.gameID, attempts, way: way, locked: locked)
-        let ran = pictureFor.map { "\(Int($0)) s after its picture" } ?? "right after its first frames"
+    private func briefEnd(_ game: Game, attempts: [LaunchAttempt], way: String, pictureFor: TimeInterval?, locked: Bool,
+                          crashReport: Bool = false) {
+        let did = LaunchHealth.endedBriefly(game.gameID, attempts, way: way, locked: locked, crashReport: crashReport)
+        let ran = crashReport ? "with a crash report after its picture"
+            : pictureFor.map { "\(Int($0)) s after its picture" } ?? "right after its first frames"
         let next: String
         switch did {
         case .counted: next = "once: its proven way stays"
@@ -6607,7 +6632,8 @@ final class LibraryModel: ObservableObject {
         case .stays: next = "no other way to take: it stays"
         case .ignored: return
         }
-        GameLog.note("\(game.name) ended \(ran), not quit through Nightforge – \(next)")
+        GameLog.note(crashReport ? "\(game.name) ended \(ran), not counted as working – \(next)"
+                     : "\(game.name) ended \(ran), not quit through Nightforge – \(next)")
     }
 
     /// Whether the game is still running `LaunchHealth.failureWindow` seconds after it started.

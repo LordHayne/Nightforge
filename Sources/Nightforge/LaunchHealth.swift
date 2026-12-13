@@ -89,8 +89,15 @@ enum LaunchHealth {
     /// log or the second such short start in a row unconfirms it. One short start alone isn't evidence –
     /// Wine's own Direct3D, D3DMetal and DXVK on MoltenVK under winecx log no frames, and players start a
     /// game just to look (OxyRail, 22 s, 31.10.2026).
+    ///
+    /// `crashReport`: the game left a crash report since this start (`GameLog.crashReports`). A picture then
+    /// proves no way, however long it stood and whoever ended the game: Dead Island 2 on D3DMetal crashed 21 s
+    /// after its picture, its black window stayed, the player closed it after 172 s, and the way went into the
+    /// record as proven (13.12.2026). A way not confirmed takes the next one at its next start, a confirmed one
+    /// loses its confirmation.
     static func earlyEnd(trusted: Bool, graphicsFailed: Bool, crashed: Bool, drew: Bool, pictureFor: TimeInterval? = nil,
-                         playerQuit: Bool = false, shortEndsBefore: Int) -> Outcome {
+                         playerQuit: Bool = false, crashReport: Bool = false, shortEndsBefore: Int) -> Outcome {
+        if crashReport && drew { return graphicsFailed ? .nextWay : trusted ? .unconfirm : .nextStart }
         if playerQuit { return drew ? .confirm : .keep }
         if graphicsFailed { return .nextWay }
         if drew {
@@ -533,12 +540,13 @@ enum LaunchHealth {
     /// game that closes itself, a player who quits through the game's menu – and the game goes back to the
     /// first way that showed a picture, the best of the list that did, and stays there. It isn't confirmed
     /// until it stands past `briefPicture`; further short ends don't move it.
-    static func endedBriefly(_ game: GameID, _ attempts: [LaunchAttempt], way: String, locked: Bool = false) -> BriefEnd {
+    static func endedBriefly(_ game: GameID, _ attempts: [LaunchAttempt], way: String, locked: Bool = false,
+                             crashReport: Bool = false) -> BriefEnd {
         var state = load(game, attempts)
         guard attempts.indices.contains(state.index), attempts[state.index].id == way else { return .ignored }
         state.startedAt = nil
         let outcome = earlyEnd(trusted: state.trusted, graphicsFailed: false, crashed: false, drew: true,
-                               shortEndsBefore: state.shortEnds ?? 0)
+                               crashReport: crashReport, shortEndsBefore: state.shortEnds ?? 0)
         if outcome == .keep {
             state.shortEnds = (state.shortEnds ?? 0) + 1
             save(game, state)
@@ -711,12 +719,21 @@ enum LaunchHealth {
     private static func pictureKey(_ game: GameID) -> String { "launchHealth.picture.\(game.key)" }
 
     /// Looks at how the last unconfirmed start went when Nightforge wasn't there to watch it.
-    static func review(_ game: GameID, _ attempts: [LaunchAttempt], steamRoot: URL, locked: Bool = false) {
+    /// `crashReportSince`: whether the game left a crash report since that start (`GameLog.crashReports`); it
+    /// is asked only where a way is about to be confirmed (`mayConfirm`).
+    static func review(_ game: GameID, _ attempts: [LaunchAttempt], steamRoot: URL, locked: Bool = false,
+                       crashReportSince: (Date) -> Bool = { _ in false }) {
         let state = load(game, attempts)
         guard !state.trusted, let started = state.startedAt else { return }
-        // Quit through Nightforge: the player's end, nothing against the way – and with a picture it ran (earlyEnd).
+        // Quit through Nightforge: the player's end, nothing against the way – and with a picture it ran (earlyEnd),
+        // unless the game crashed meanwhile.
         if quitByPlayer(game, since: started) {
-            if showedPicture(game, since: started) { confirm(game, attempts) }
+            guard showedPicture(game, since: started) else { return }
+            if crashReportSince(started), attempts.indices.contains(state.index) {
+                _ = endedBriefly(game, attempts, way: attempts[state.index].id, locked: locked, crashReport: true)
+            } else {
+                confirm(game, attempts)
+            }
             return
         }
         guard !endedAtOwnQuestion(game, since: started), let appID = game.steamAppID,
@@ -728,11 +745,15 @@ enum LaunchHealth {
             if session.ended.timeIntervalSince(shown) < briefPicture, attempts.indices.contains(state.index) {
                 _ = endedBriefly(game, attempts, way: attempts[state.index].id, locked: locked)
             } else if span >= drawingWindow {
-                confirm(game, attempts)
+                if crashReportSince(started), attempts.indices.contains(state.index) {
+                    _ = endedBriefly(game, attempts, way: attempts[state.index].id, locked: locked, crashReport: true)
+                } else {
+                    confirm(game, attempts)
+                }
             }
         } else if span < failureWindow {
             advance(game, attempts, locked: locked)
-        } else if span >= drawingWindow {
+        } else if span >= drawingWindow, !crashReportSince(started) {
             confirm(game, attempts)
         }
     }
