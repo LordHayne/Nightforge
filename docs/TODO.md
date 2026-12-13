@@ -30,8 +30,12 @@ Jeder Punkt nennt, wo man anfängt.
      Bericht nur ohne Datei-Befund (R5), Datei-Befund, Sortenlernen nur gleiche Engine-Version (R6). Anti-Cheat-Spiele ohne Regeln.
      Planzeile nennt die Regel. Quote 20 von 22. Live: H2, H2a, H9. **Offen:** `wayRules` kommt erst mit der nächsten signierten Liste
      zu den Spielern (Bot-PR „Update game profiles“ lesen und signieren); bis dahin gilt die Datei im App-Paket.
-  4. Erkennung: Ubisoft Connect bei 32-Bit-Spielen (`upc_r1_loader.dll`, `UbisoftConnectInstaller.exe`), `d3d12From` in
-     `GameKind`, Probe zum Nachmessen auf dem Laufwerk „Games“. Breitere Anti-Cheat-Liste nach Frage 1.
+  4. ~~Erkennung~~ **erledigt 13.12., `claude/smarter-start-p4-04`:** Ubisoft Connect auch bei 32-Bit-Spielen und über die Installer
+     (`GameAnalysis.launchers`), `d3d12From` in `GameKind` (`import`, `text`, `agility`, `program`), vier weitere Anti-Cheat-Systeme
+     nach eigenen Dateinamen, Probe `tests/StartGuessProbe/run.sh [--json] [Ordner …]` (nur lesen). Quote bleibt 20 von 22, blind 0/0.
+     Live: H3, H7. **Offen:** `launcher` ist als Bedingung nutzbar, aber keine Regel nutzt es; eine Regel kommt erst mit einer Messung
+     (H7). Die Fixture kennt `d3d12From` und `launcher` noch nicht: H7 trägt sie aus der Probe (`--json`) nach. Die breitere
+     Anti-Cheat-Liste nach FileDetectionRuleSets hängt weiter an Frage 1.
   5. Vorhang: „Versuch 2 von 3“ mit laufender Zeit, dunkle Bühne bei Fenster-Lücken (Deliver Us Mars), kein Fehlalarm bei
      Mac-Fassungen auf der Schirmebene (Dying Light, `GameStage.hiddenByOwnFullScreen`).
   6. Migration (Befund aus dem Gegenlesen von `heinzel/menue-umbau-04`): `GameOptionsStore.migrated` setzt MetalFX `.on`, auch

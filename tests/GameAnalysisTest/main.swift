@@ -234,6 +234,60 @@ struct GameAnalysisTest {
         let paradox = try analyze("paradox", ["Game.exe": program(["d3d11.dll"]), "launcher/launcher-settings.json": empty])
         check(paradox.launcher == "Paradox Launcher", "the Paradox Launcher")
 
+        // Package 4 of docs/ENTWURF-SMARTER-START.md: file trees of Far Cry 3 and Guardians of the Galaxy (names only, the programs
+        // are small made-up ones), the other Ubisoft names, anti-cheat by file name, and where DirectX 12 showed.
+        let farCry3 = try analyze("farcry3", [
+            "bin/FarCry3.exe": program(["kernel32.dll", "d3d9.dll", "d3d10_1.dll"], is64: false),
+            "bin/FarCry3_d3d11.exe": program(["kernel32.dll", "d3d11.dll"], is64: false),
+            "bin/upc_r1_loader.dll": empty, "bin/uplay_r1_loader.dll": empty, "UbisoftConnectInstaller.exe": empty,
+            "Support/Redist/UplayInstaller.exe": empty,
+        ], launch: "bin/FarCry3.exe")
+        check(farCry3.launcher == "Ubisoft Connect", "Far Cry 3 (32 bit): Ubisoft Connect by its loader and installer: \(String(describing: farCry3.launcher))")
+        check(farCry3.kind.launcher == "Ubisoft Connect" && farCry3.kind.bits == 32, "… and as the game's sort: \(farCry3.kind)")
+        check(farCry3.apis == [.d3d9, .d3d10, .d3d11] && farCry3.d3d12From == nil && farCry3.kind.d3d12From == nil,
+              "Far Cry 3 has no DirectX 12: \(farCry3.apis) \(String(describing: farCry3.d3d12From))")
+        for (index, name) in ["upc_r1_loader.dll", "upc_r2_loader.dll", "uplay_r1_loader.dll", "uplay_r2_loader.dll",
+                              "UbisoftConnectInstaller.exe", "UplayInstaller.exe", "bin/upc_r2_loader64.dll"].enumerated() {
+            let found = try analyze("ubisoft-name-\(index)", ["Game.exe": program(["d3d11.dll"]), name: empty])
+            check(found.launcher == "Ubisoft Connect", "Ubisoft Connect by \(name)")
+        }
+        let notUbisoft = try analyze("ubisoft-not", ["Game.exe": program(["d3d11.dll"]), "upc_loader.dll": empty, "installer.exe": empty])
+        check(notUbisoft.launcher == nil, "a near name is no Ubisoft Connect")
+
+        // Guardians: its program links nothing that draws; its text names DirectX 11 and 12. Source: text.
+        func withText(_ text: String, is64: Bool = true) -> Data { program(["kernel32.dll"], is64: is64) + Data(text.utf8) }
+        let guardians = try analyze("guardians", [
+            "Gotg.exe": withText("D3D12CreateDevice D3D11CreateDevice"), "Binaries/steam_api64.dll": empty, "Content/Movies/intro.bk2": empty,
+        ], launch: "Gotg.exe")
+        check(guardians.apis == [.d3d11, .d3d12] && guardians.d3d12From == "text", "Guardians: DirectX 12 from its program's text: \(String(describing: guardians.d3d12From))")
+        check(guardians.kind.d3d12From == "text" && guardians.kind.bits == 64, "… kept in its sort")
+        // Overwatch (above): the Agility SDK beside a program that links DirectX 11. Source: agility.
+        check(overwatch.d3d12From == "agility", "Overwatch's tree: the Agility SDK: \(String(describing: overwatch.d3d12From))")
+        let directProgram = try analyze("d3d12-program", [
+            "Game.exe": program(["d3d11.dll"]), "Game_DX12.exe": program(["kernel32.dll"], size: 50_001),
+        ])
+        check(directProgram.d3d12From == "program", "a DirectX 12 program of its own: \(String(describing: directProgram.d3d12From))")
+        let linked12 = try analyze("d3d12-import", ["Game.exe": program(["d3d11.dll", "d3d12.dll"]), "D3D12/D3D12Core.dll": empty])
+        check(linked12.d3d12From == "import", "the import table first: \(String(describing: linked12.d3d12From))")
+        check(try analyze("d3d12-none", ["Game.exe": program(["d3d11.dll"])]).d3d12From == nil, "no DirectX 12, no source")
+        check(GameAnalysis.d3d12Source(["agility", "text"]) == "text" && GameAnalysis.d3d12Source(["program", "agility"]) == "agility"
+              && GameAnalysis.d3d12Source(["program", "import", "text"]) == "import" && GameAnalysis.d3d12Source([]) == nil,
+              "the order of the sources")
+        let olderKind = try JSONDecoder().decode(GameKind.self, from: Data(#"{"engine":"other","apis":["d3d11"],"middleware":[],"antiCheat":false}"#.utf8))
+        check(olderKind.d3d12From == nil, "a sort kept before the field reads without it")
+        let newKind = try JSONDecoder().decode(GameKind.self, from: JSONEncoder().encode(guardians.kind))
+        check(newKind == guardians.kind, "the sort with its source is kept and read back")
+
+        // Anti-cheat by the names of its files, only what the file names say.
+        let otherCheats = try analyze("cheats", [
+            "Game.exe": program(["d3d11.dll"]), "EAAntiCheat.GameServiceLauncher.exe": empty, "pb/pbsvc.exe": empty,
+            "GameGuard.des": empty, "x3.xem": empty,
+        ])
+        check(otherCheats.antiCheat == ["EA AntiCheat", "PunkBuster", "nProtect GameGuard", "XIGNCODE3"],
+              "more anti-cheat by file name: \(otherCheats.antiCheat)")
+        check(try analyze("cheats-none", ["Game.exe": program(["d3d11.dll"]), "pbsvc.txt": empty, "guard.des": empty]).antiCheat.isEmpty,
+              "no anti-cheat by a part of a name")
+
         // An empty folder, and one that isn't there.
         check(try analyze("empty", [:]) == GameAnalysis(), "an empty folder says nothing")
         check(GameAnalysis.analyze(installDir: root.appendingPathComponent("gone"), launchExecutable: "Game.exe") == GameAnalysis(),

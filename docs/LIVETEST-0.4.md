@@ -597,6 +597,10 @@ Erst Spiele, die schon belegt sind, dann ein neues.
 
 ### H3. Far Cry 3 und Ubisoft Connect (Pakete 2 und 4, 20 min)
 
+- [ ] Vor dem Start: Far Cry 3 zeigt in der Probe (`tests/StartGuessProbe/run.sh <Ordner>`) „Ubisoft Connect“ und 32 bit; sonst fehlt
+  ein Dateiname in `GameAnalysis.launchers`. Anti-Cheat-Hinweis bei Spielen mit PunkBuster, GameGuard, XIGNCODE3 oder EA AntiCheat:
+  erscheint er zu Recht („Online play with … doesn't work on a Mac“)?
+
 - [ ] Far Cry 3 ohne gespeicherten Weg starten. **Sehen:** Die Leiter nennt WineD3D als vierten Weg (Startplan-Zeile im Protokoll).
   Der Direct3D-9-Fehler von `UplayWebCore.exe` zählt nicht als Fehler des Spiels: keine Diagnose-Zeile `direct3d9` allein
   wegen seiner Zeilen. Kommt sie doch (Fehler aus `farcry3.exe`), steht im Protokoll „on to wined3d, added: the diagnosis named it“
@@ -621,7 +625,9 @@ Erst Spiele, die schon belegt sind, dann ein neues.
 
 ### H7. Nachmessen auf dem Laufwerk (Paket 4, 20 min, nichts startet)
 
-- [ ] Laufwerk „Games“ einhängen, die Probe aus Paket 4 laufen lassen (liest nur). **Sehen:** `GameKind` jedes installierten
+- [ ] Laufwerk „Games“ einhängen, die Probe aus Paket 4 laufen lassen (liest nur):
+  `bash tests/StartGuessProbe/run.sh` (ohne Ordner: Laufwerk „Games“ und die Steam-/Nightforge-Ordner dieses Macs, sonst Ordner angeben;
+  `--json` liefert Fixture-Einträge, das dauert bei großen Spielen). Die Ausgabe nennt Spiele nach Ordnername, keine Pfade. **Sehen:** `GameKind` jedes installierten
   Spiels, `d3d12From` bei Just Cause 4, Overwatch und Guardians. Die Fixture wächst, die Quote wird neu gemessen
   (`bash tests/StartGuessTest/run.sh`).
 

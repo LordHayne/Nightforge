@@ -70,6 +70,9 @@ wenn sie einer Version zugeordnet sind.
       Paket 3 (Regeln als Daten) fertig 13.12. auf `claude/smarter-start-p3-04`: `profiles/way-rules.json` mit R1 und R2b, im App-Paket
       und als `wayRules` in der signierten Liste; Berichte nur noch ohne Datei-Befund (R5), Sortenlernen nur bei gleicher
       Engine-Version (R6), Anti-Cheat-Spiele unberührt. Quote 20 von 22, gehalten in `tests/StartGuessTest`, dazu ein blinder Teil.
+      Paket 4 (Erkennung) fertig 13.12. auf `claude/smarter-start-p4-04`: Ubisoft Connect bei 32-Bit-Spielen und über die Installer,
+      `d3d12From` in `GameKind`, vier weitere Anti-Cheat-Systeme nach Dateinamen, Probe `tests/StartGuessProbe` zum Nachmessen auf dem
+      Laufwerk (liest nur). Quote unverändert 20 von 22.
 - [ ] **Zuerst die Engine, mit voller Kraft** (Nutzer, 1.11.: „sobald das 0.3 draußen ist, geben wir richtig Gas mit
       Engine-Arbeit“). Anlass: Overwatch hängt beim Start (0 % CPU, kein Fenster). Die Ursache ist Blizzards Anti-Cheat
       unter Rosetta. Das läuft erst mit den Wine-Änderungen aus CrossOver 26.1 und macOS 26.5, unsere Engine winecx

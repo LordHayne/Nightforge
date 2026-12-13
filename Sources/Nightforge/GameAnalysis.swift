@@ -51,6 +51,8 @@ struct GameAnalysis: Codable, Equatable {
     var engineVersion: String?
     /// The libraries the game brings along ("physx3", "steamworks", …; GameKind.middleware).
     var middleware: [String] = []
+    /// Where the files showed DirectX 12 (`d3d12Source`: "import", "text", "agility", "program"); nil without it.
+    var d3d12From: String?
     /// Its program is a 64-bit one; nil when its header wasn't read.
     var is64Bit: Bool?
     /// A 32-bit game's own modules without NX_COMPAT in their PE header (the started program and the libraries beside
@@ -118,6 +120,12 @@ struct GameAnalysis: Codable, Equatable {
 }
 
 extension GameAnalysis {
+    /// Which of the places that showed DirectX 12 counts: the order of the look – a program's imports, the program's
+    /// text, the Agility SDK, a program of its own (Just Cause 4 and Overwatch against Guardians, docs/ENTWURF-SMARTER-START.md 2.4).
+    static func d3d12Source(_ found: Set<String>) -> String? {
+        ["import", "text", "agility", "program"].first(where: found.contains)
+    }
+
     /// Looks at the program Steam starts (`launchExecutable`, relative to the game folder), the
     /// engine binaries next to it and, for Unreal's small starter programs, the real game program.
     static func analyze(installDir: URL, launchExecutable: String?) -> GameAnalysis {
@@ -144,12 +152,14 @@ extension GameAnalysis {
         // on D3DMetal alone, 1.11.2026).
         var agilitySDK = false
         var linked = Set<String>()
+        var d3d12Found = Set<String>()
         for (index, file) in targets.enumerated() where fm.fileExists(atPath: file.path) {
             if index == fallback, !analysis.apis.isEmpty || analysis.engine == .unity { break }
             guard let imports = PEImports.dlls(of: file) else { continue }
             linked.formUnion(imports)
             let folder = file.deletingLastPathComponent()
             analysis.apis.formUnion(imports.compactMap(api(forDLL:)))
+            if imports.contains(where: { api(forDLL: $0) == .d3d12 }) { d3d12Found.insert("import") }
             if imports.contains("mscoree.dll") { analysis.usesDotNet = true }
             // The game's own big libraries can be where it draws (Source's engine.dll and the like);
             // upscalers and SDKs link every graphics interface they support, so they don't count.
@@ -169,7 +179,9 @@ extension GameAnalysis {
             analysis.apis.subtract([.openGL])
         } else if analysis.apis.isEmpty {
             for library in engineLibraries.prefix(6) {
-                analysis.apis.formUnion((PEImports.dlls(of: library) ?? []).compactMap(api(forDLL:)))
+                let found = (PEImports.dlls(of: library) ?? []).compactMap(api(forDLL:))
+                analysis.apis.formUnion(found)
+                if found.contains(.d3d12) { d3d12Found.insert("import") }
             }
         }
         // Source games (Left 4 Dead 2, Team Fortress 2, …) load their renderer at run time from
@@ -191,13 +203,17 @@ extension GameAnalysis {
                 }
                 .sorted { $0.path < $1.path }
             for library in beside.prefix(64) {
-                analysis.apis.formUnion((PEImports.dlls(of: library) ?? []).compactMap(api(forDLL:)))
+                let found = (PEImports.dlls(of: library) ?? []).compactMap(api(forDLL:))
+                analysis.apis.formUnion(found)
+                if found.contains(.d3d12) { d3d12Found.insert("import") }
             }
             // … or what the small ones name in their text: a renderer loaded by name (d3d_f_Win32.dll holds
             // "D3D9.DLL" and "Direct3DCreate9", and links neither).
             if analysis.apis.isEmpty {
                 for library in beside.filter({ size($0) <= 8 << 20 }).prefix(24) {
-                    analysis.apis.formUnion(ProgramText.apis(in: library))
+                    let found = ProgramText.apis(in: library)
+                    analysis.apis.formUnion(found)
+                    if found.contains(.d3d12) { d3d12Found.insert("text") }
                 }
             }
         }
@@ -205,15 +221,21 @@ extension GameAnalysis {
         // time. The program's own text still names what it can draw with (Guardians of the Galaxy and
         // GTA V Enhanced, 9.11.2026: nothing detected, so they started on DXMT, which has no DirectX 12).
         if analysis.apis.isEmpty, analysis.engine != .unity, let largest {
-            analysis.apis.formUnion(ProgramText.apis(in: largest))
+            let found = ProgramText.apis(in: largest)
+            analysis.apis.formUnion(found)
+            if found.contains(.d3d12) { d3d12Found.insert("text") }
         }
-        if agilitySDK { analysis.apis.insert(.d3d12) }
+        if agilitySDK {
+            analysis.apis.insert(.d3d12)
+            d3d12Found.insert("agility")
+        }
         // Programs of its own for DirectX 11 and 12 beside the store's: the game draws each there,
         // whatever libraries hold its renderer (Control's sit in DLLs the look above doesn't reach).
         if let started = targets.first(where: { fm.fileExists(atPath: $0.path) }) {
             if let d3d12 = d3d12Program(near: started, in: installDir) {
                 analysis.d3d12Program = d3d12
                 analysis.apis.insert(.d3d12)
+                d3d12Found.insert("program")
             }
             if program(named: "dx11|d3d11", near: started, in: installDir) != nil { analysis.apis.insert(.d3d11) }
         }
@@ -232,6 +254,7 @@ extension GameAnalysis {
         if let started = targets.first(where: { fm.fileExists(atPath: $0.path) }) {
             analysis.launcherSwitch = ProgramText.launcherSwitch(in: started)
         }
+        analysis.d3d12From = analysis.apis.contains(.d3d12) ? d3d12Source(d3d12Found) : nil
         analysis.antiCheat = antiCheatFiles.filter { contents.hasItem(named: $0.1) }.map(\.0)
         analysis.launcher = launchers.first { $0.paths.contains(where: contents.has) }?.name
         analysis.usesWebView2 = contents.hasItem(named: "webview2loader.dll")
@@ -264,7 +287,13 @@ extension GameAnalysis {
     }
 
     /// Anti-cheat recognised by what it leaves in the game folder.
-    private static let antiCheatFiles = [("Easy Anti-Cheat", "easyanticheat"), ("BattlEye", "battleye")]
+    /// Beyond the two big ones, systems that leave a file of their own name (EA's service, PunkBuster's service, GameGuard's
+    /// module, XIGNCODE3's module); names written for this list, not taken from another one.
+    private static let antiCheatFiles = [
+        ("Easy Anti-Cheat", "easyanticheat"), ("BattlEye", "battleye"),
+        ("EA AntiCheat", "eaanticheat.gameservicelauncher.exe"), ("PunkBuster", "pbsvc.exe"),
+        ("nProtect GameGuard", "gameguard.des"), ("XIGNCODE3", "x3.xem"),
+    ]
 
     /// Whether anti-cheat lies in the game folder, for a game no list knows about.
     static func hasAntiCheatFiles(in installDir: URL) -> Bool {
@@ -275,7 +304,11 @@ extension GameAnalysis {
     /// Launchers of other stores, recognised by files they leave in the game folder (paths are
     /// relative to it; a bare name may be anywhere).
     private static let launchers: [(name: String, paths: [String])] = [
-        ("Ubisoft Connect", ["upc_r2_loader64.dll", "upc_r1_loader64.dll", "uplay_r1_loader64.dll", "uplay_r2_loader64.dll", "uplay_r164.dll"]),
+        // The 64-bit loaders, the 32-bit ones (Far Cry 3 has bin/upc_r1_loader.dll) and the installers Ubisoft's games leave
+        // in their folder (UbisoftConnectInstaller.exe, UplayInstaller.exe).
+        ("Ubisoft Connect", ["upc_r2_loader64.dll", "upc_r1_loader64.dll", "uplay_r1_loader64.dll", "uplay_r2_loader64.dll", "uplay_r164.dll",
+                             "upc_r2_loader.dll", "upc_r1_loader.dll", "uplay_r1_loader.dll", "uplay_r2_loader.dll",
+                             "ubisoftconnectinstaller.exe", "uplayinstaller.exe"]),
         ("EA app", ["__installer/installerdata.xml"]),
         ("Rockstar Games Launcher", ["playgtav.exe", "playrdr2.exe", "rockstar-games-launcher.exe"]),
         ("Paradox Launcher", ["launcher-settings.json"]),
