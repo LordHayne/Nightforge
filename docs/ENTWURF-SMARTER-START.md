@@ -430,8 +430,8 @@ Kette läuft am Ende jedes Pakets einmal.
 
 Paket 4 gebaut: Ubisoft Connect auch über die 32-Bit-Lader und die Installer (`GameAnalysis.launchers`, Merkmal `launcher`, in
 `way-rules.json` als Bedingung nutzbar; noch keine Regel), `d3d12From` in `GameKind` (`GameAnalysis.d3d12Source`, Vorrang
-`import`, `text`, `agility`, `program`; die Regeln lesen es nicht), vier weitere Anti-Cheat-Systeme nach eigenen Dateinamen
-(EA AntiCheat, PunkBuster, nProtect GameGuard, XIGNCODE3; kein Code und keine Daten aus FileDetectionRuleSets, Frage 1 bleibt offen),
+`import`, `text`, `agility`, `program`; die Regeln lesen es nicht), drei weitere Anti-Cheat-Systeme nach eigenen Dateinamen
+(EA AntiCheat, nProtect GameGuard, XIGNCODE3; PunkBuster bewusst nicht, es zählt nur online und steht in den Listen als `antiCheatOnline`; kein Code und keine Daten aus FileDetectionRuleSets, Frage 1 bleibt offen),
 Probe `tests/StartGuessProbe/run.sh [--json] [Ordner …]` (liest nur, nennt Spiele nach Ordnername, kein Pfad). Die Quote bleibt
 20 von 22, blind 0/0. Tests: `tests/GameAnalysisTest` mit den Dateibäumen von Far Cry 3 und Guardians (nur Namen).
 

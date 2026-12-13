@@ -598,7 +598,7 @@ Erst Spiele, die schon belegt sind, dann ein neues.
 ### H3. Far Cry 3 und Ubisoft Connect (Pakete 2 und 4, 20 min)
 
 - [ ] Vor dem Start: Far Cry 3 zeigt in der Probe (`tests/StartGuessProbe/run.sh <Ordner>`) „Ubisoft Connect“ und 32 bit; sonst fehlt
-  ein Dateiname in `GameAnalysis.launchers`. Anti-Cheat-Hinweis bei Spielen mit PunkBuster, GameGuard, XIGNCODE3 oder EA AntiCheat:
+  ein Dateiname in `GameAnalysis.launchers`. Anti-Cheat-Hinweis bei Spielen mit GameGuard, XIGNCODE3 oder EA AntiCheat (PunkBuster bewusst nicht):
   erscheint er zu Recht („Online play with … doesn't work on a Mac“)?
 
 - [ ] Far Cry 3 ohne gespeicherten Weg starten. **Sehen:** Die Leiter nennt WineD3D als vierten Weg (Startplan-Zeile im Protokoll).

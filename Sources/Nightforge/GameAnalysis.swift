@@ -287,11 +287,12 @@ extension GameAnalysis {
     }
 
     /// Anti-cheat recognised by what it leaves in the game folder.
-    /// Beyond the two big ones, systems that leave a file of their own name (EA's service, PunkBuster's service, GameGuard's
-    /// module, XIGNCODE3's module); names written for this list, not taken from another one.
+    /// Beyond the two big ones, systems that leave a file of their own name (EA's service, GameGuard's module, XIGNCODE3's
+    /// module); names written for this list, not taken from another one. Not PunkBuster: it only matters online, the profile
+    /// lists carry it as `antiCheatOnline`, and a file alone mustn't keep an old game from its way rules (13.12.2026).
     private static let antiCheatFiles = [
         ("Easy Anti-Cheat", "easyanticheat"), ("BattlEye", "battleye"),
-        ("EA AntiCheat", "eaanticheat.gameservicelauncher.exe"), ("PunkBuster", "pbsvc.exe"),
+        ("EA AntiCheat", "eaanticheat.gameservicelauncher.exe"),
         ("nProtect GameGuard", "gameguard.des"), ("XIGNCODE3", "x3.xem"),
     ]
 

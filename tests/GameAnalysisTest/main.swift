@@ -283,8 +283,8 @@ struct GameAnalysisTest {
             "Game.exe": program(["d3d11.dll"]), "EAAntiCheat.GameServiceLauncher.exe": empty, "pb/pbsvc.exe": empty,
             "GameGuard.des": empty, "x3.xem": empty,
         ])
-        check(otherCheats.antiCheat == ["EA AntiCheat", "PunkBuster", "nProtect GameGuard", "XIGNCODE3"],
-              "more anti-cheat by file name: \(otherCheats.antiCheat)")
+        check(otherCheats.antiCheat == ["EA AntiCheat", "nProtect GameGuard", "XIGNCODE3"],
+              "more anti-cheat by file name, PunkBuster not among them: \(otherCheats.antiCheat)")
         check(try analyze("cheats-none", ["Game.exe": program(["d3d11.dll"]), "pbsvc.txt": empty, "guard.des": empty]).antiCheat.isEmpty,
               "no anti-cheat by a part of a name")
 
