@@ -617,7 +617,7 @@ Erst Spiele, die schon belegt sind, dann ein neues.
 - [ ] Ein Spiel mit Anti-Cheat (Counter-Strike 2): **Sehen:** Weg und Hinweis wie in 0.3.8, keine Regel in der Planzeile.
 - [ ] Just Cause 4 oder Overwatch ohne gespeicherten Weg: **Sehen:** DXMT zuerst, „way rule R2b“ in der Planzeile.
 
-### H3. Far Cry 3 und Ubisoft Connect (Pakete 2 und 4, 20 min)
+### H3. Far Cry 3 und Ubisoft Connect (Pakete 2, 4 und 7, 35 min)
 
 - [ ] Vor dem Start: Far Cry 3 zeigt in der Probe (`tests/StartGuessProbe/run.sh <Ordner>`) „Ubisoft Connect“ und 32 bit; sonst fehlt
   ein Dateiname in `GameAnalysis.launchers`. Anti-Cheat-Hinweis bei Spielen mit GameGuard, XIGNCODE3 oder EA AntiCheat (seit Paket 4b auch
@@ -630,7 +630,25 @@ Erst Spiele, die schon belegt sind, dann ein neues.
 - [ ] Prüfen, dass die Zuordnung der Zeilen im echten Protokoll stimmt: Zeilen von `farcry3.exe` tragen vorn Prozess- und
   Thread-Nummer, die DXVK-Zeilen ohne Nummer gehören zur Zeile davor.
 - [ ] Zeichnet das Fenster von Ubisoft Connect? Wenn nicht: ein Start mit d3d9 von Wine nur für die Ubisoft-Prozesse
-  (Probe aus Paket 7). **Sehen:** Fenster, Anmeldung (die macht Thomas), danach startet das Spiel?
+  (Probe aus Paket 7, noch nicht gebaut). **Sehen:** Fenster, Anmeldung (die macht Thomas), danach startet das Spiel?
+
+**Seit Paket 7 (`claude/paket7-starter-04`, 15 min dazu):** Testbau mit Paket 7. Far Cry 3 auf seinem gespeicherten Weg starten.
+- [ ] **Übergabe.** `farcry3_d3d11.exe` endet, `upc.exe` läuft. **Sehen:** Vorhang bleibt, Zeile „Warte auf Ubisoft Connect …“,
+  nach ein paar Sekunden „Das Spiel startet, sobald Ubisoft Connect so weit ist.“; im Protokoll „Launcher of Far Cry 3: Ubisoft
+  Connect has the start“. Kein „on to …“, keine Diagnose-Zeile, der Weg in den Einstellungen bleibt.
+- [ ] **Anmeldung.** Zeigt Ubisoft Connect sein Fenster: **Sehen:** Vorhang liegt darunter, Zeiger da, Tastatur geht ins Fenster,
+  Zeile „Ubisoft Connect fragt etwas“; im Protokoll „a window of Ubisoft Connect's is up … the curtain makes way under it“. Im
+  Konsolenmodus: steht das Fenster auf dem Space des Vorhangs? Wenn nicht, Protokoll und Bildschirmfoto notieren.
+- [ ] **Spiel kommt.** Nach der Anmeldung startet das Spiel: **Sehen:** „the game runs again after … s – judged from here“, Vorhang
+  wie bei jedem Start, Bild, Weg bestätigt.
+- [ ] **Kein Fenster.** Zeichnet Ubisoft Connect nichts (wie am 13.12., `UplayWebCore.exe` startet immer wieder): nach 3 min
+  „Ubisoft Connect hat das Spiel nicht gestartet.“, dann die Spielseite mit „… Drücke noch einmal auf Spielen.“, im Protokoll „runs
+  on, but neither a window of its nor the game came in time … the way stays“. B oder Esc vorher: sofort zurück, die Leiste nennt es
+  nach 30 s.
+- [ ] **Danach.** Läuft `upc.exe` weiter, wenn Nightforge zurück ist? Zeigt Steam Far Cry 3 noch als laufend und verweigert der
+  nächste Play deshalb? Beides notieren: Thomas entscheidet dann, ob Nightforge übrig gebliebene Starter beendet.
+- [ ] **Gegenprobe ohne Starter.** Ein Spiel ohne Starter, das in den ersten Sekunden endet (oder ein Weg, der scheitert): wie bisher
+  der nächste Weg, ohne Warten. Im Protokoll keine Zeile „Launcher of …“.
 
 ### H4. Deliver Us Mars: Lücke zwischen Ladebildschirmen (Paket 5, 10 min)
 

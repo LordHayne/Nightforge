@@ -90,6 +90,10 @@ wenn sie einer Version zugeordnet sind.
       noch läuft; ein stehendes Bild zählt nur, wenn Fenster, Eingabe, GPU-Arbeit, Prozessorzeit und Frame-Zeilen zugleich dafür
       sprechen, nie bei Anti-Cheat und Mac-Fassungen. Beides schickt den nächsten Start auf den nächsten Weg; Nightforge beendet
       nichts selbst (Frage 4). Der Dying-Light-Fehlalarm „Vollbild verdeckt das Spiel“ ist geschlossen. Noch nicht live (H1, H5, H12).
+      Paket 7 (Starter, die nicht zeichnen) gebaut 14.12. auf `claude/paket7-starter-04`: Übergibt ein Spiel an Ubisoft Connect,
+      die EA app oder einen anderen Starter, wartet der Start auf das Spiel, statt einen Fehlstart zu zählen. Der Vorhang sagt
+      „Warte auf Ubisoft Connect …“ und macht einer Anmeldung Platz; Fehlerzeilen des Starters zählen nie für den Weg. Endet der
+      Starter ohne Spiel, kommt ein Wort und kein Wegwechsel. d3d9 von Wine für die Starter-Prozesse erst nach H3. Noch nicht live (H3).
 - [ ] **Zuerst die Engine, mit voller Kraft** (Nutzer, 1.11.: „sobald das 0.3 draußen ist, geben wir richtig Gas mit
       Engine-Arbeit“). Anlass: Overwatch hängt beim Start (0 % CPU, kein Fenster). Die Ursache ist Blizzards Anti-Cheat
       unter Rosetta. Das läuft erst mit den Wine-Änderungen aus CrossOver 26.1 und macOS 26.5, unsere Engine winecx

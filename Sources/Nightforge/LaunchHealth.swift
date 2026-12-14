@@ -476,6 +476,17 @@ enum LaunchHealth {
         save(game, state)
     }
 
+    /// The start went to another company's launcher (StarterWait, package 7): Steam's log at the next Play says nothing of
+    /// the way then – the launcher, not the game, ran or ended – so it isn't reviewed (`review`). A game the launcher starts
+    /// again is watched live, as at any start; the way stays where it is.
+    static func handedToStarter(_ game: GameID, _ attempts: [LaunchAttempt]) {
+        guard !attempts.isEmpty else { return }
+        var state = load(game, attempts)
+        guard state.startedAt != nil else { return }
+        state.startedAt = nil
+        save(game, state)
+    }
+
     /// `recipe`: what the start that proved the way was made of; without one what is kept stays.
     static func confirm(_ game: GameID, _ attempts: [LaunchAttempt], recipe: StartRecipe? = nil) {
         var state = load(game, attempts)

@@ -267,8 +267,11 @@ enum GameLog {
     /// The signs are DXVK's, so they count only for a start on DXVK: the log is shared, and on
     /// another way they aren't the game's renderer failing. A WineD3D start of Mafia II (1.11.2026)
     /// was ended over two such lines and moved on to DXVK, which never gets a device on MoltenVK.
+    /// Nor do another company's launcher's lines count (LogProcesses.withoutStarters): on DXVK, Ubisoft Connect's Chromium
+    /// window gets no device either, and the game it starts would be ended over it (package 7). Filtered only once a sign is
+    /// there: the first-seconds watch asks every second.
     static func graphicsFailed(in text: String, layer: GraphicsLayer) -> Bool {
-        layer == .dxvk && graphicsFailed(in: text)
+        layer == .dxvk && graphicsFailed(in: text) && graphicsFailed(in: LogProcesses.withoutStarters(text))
     }
 
     /// DXVK's signs on a start that isn't DXVK's: under D3DMetal and DXMT Direct3D 9 is still DXVK's, which gets
@@ -277,9 +280,10 @@ enum GameLog {
     /// as a reason to end a game that runs.
     /// `programs`: the game's own programs (Engine.executables); only their lines count, not those of the launcher
     /// the game hands over to – Far Cry 3's DXVK error came from Ubisoft Connect's Chromium window (LogProcesses).
-    /// Empty: every line, as before.
+    /// Empty: every line but a launcher's (LogProcesses.withoutStarters), which never counts.
     static func direct3D9Failed(in text: String, layer: GraphicsLayer, programs: Set<String> = []) -> Bool {
-        direct3D9IsDXVKs(on: layer) && graphicsFailed(in: LogProcesses.lines(of: programs, in: text))
+        direct3D9IsDXVKs(on: layer) && graphicsFailed(in: text)
+            && graphicsFailed(in: LogProcesses.withoutStarters(LogProcesses.lines(of: programs, in: text)))
     }
 
     /// The ways that aren't DXVK's and leave Direct3D 9 to it all the same.

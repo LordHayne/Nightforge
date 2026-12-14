@@ -712,6 +712,8 @@ enum GameProcesses {
         var pids: Set<pid_t>
         var companion: Bool
         var askers: Set<pid_t>
+        /// Another company's launcher's processes outside the game's folder, and whose they are (Starters).
+        var starters: [pid_t: String] = [:]
     }
 
     nonisolated static func curtainLook(marker: String?, folder: String?, front: pid_t?) -> CurtainLook? {
@@ -724,7 +726,7 @@ enum GameProcesses {
         let pids = Set(targets(windows: marker, mac: folder, in: table))
         if case .old = listing, pids.isEmpty { return nil }
         return CurtainLook(pids: pids, companion: marker != nil && front.map { windowsCompanion($0, in: table) } == true,
-                           askers: macOSAskers(in: table))
+                           askers: macOSAskers(in: table), starters: marker == nil ? [:] : Starters.processes(in: table, marker: marker))
     }
 
     /// A process's working folder (another user's, or one gone meanwhile: nil).
@@ -746,14 +748,17 @@ enum GameProcesses {
     /// Then its working folder tells: Wine gives a program its Windows working folder as its own
     /// (winecx, spawn_process), and on the Mac the game folder is the same folders by name (in the
     /// Windows environment, or Z:\Volumes\…\Nightforge Games on a drive). Not Windows' own programs,
-    /// nor Steam's, whose working folder may be a game's.
+    /// nor Steam's, whose working folder may be a game's, nor another company's launcher's (Starters): Ubisoft Connect,
+    /// started by the game, may have the game's folder as its working folder, and its window would pass for the game's
+    /// picture (package 7). A program in the game's folder is the game's, whatever its name.
     nonisolated static func runsFrom(_ folders: [String], command: String, cwd: String?) -> Bool {
         let command = command.lowercased()
         guard command.contains(".exe") else { return false }
         let folders = folders.map { $0.lowercased() }
         if folders.contains(where: command.contains) { return true }
         guard let cwd, !command.contains(#"c:\windows\"#), !command.contains("steamwebhelper"),
-              !(command.contains(#"\steam\"#) && !command.contains(#"\steamapps\"#))
+              !(command.contains(#"\steam\"#) && !command.contains(#"\steamapps\"#)),
+              Starters.family(ofCommand: command) == nil
         else { return false }
         let path = cwd.lowercased() + "/"
         return folders.contains { path.contains($0.replacingOccurrences(of: "\\", with: "/")) }
@@ -808,6 +813,8 @@ enum GameProcesses {
             let command = entry.command.lowercased()
             return entry.pid == me || entry.pid <= 1 || command.contains("wineserver") || command.contains(#"c:\windows\"#)
                 || command.contains(#"\steam\steam.exe"#) || command.contains("steamwebhelper") || command.contains("/steam.app/")
+                // Another company's launcher outside the game's folder: its own, not the game's (Starters).
+                || (marker.map { !command.contains($0.lowercased()) } == true && Starters.family(ofCommand: command) != nil)
         }
         func belongs(_ entry: Entry) -> Bool {
             if let marker { return runsFrom([marker], command: entry.command, cwd: entry.cwd) }

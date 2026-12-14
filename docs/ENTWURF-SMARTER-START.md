@@ -306,6 +306,7 @@ DXVKs Direct3D 9 und kein Gerät, weil MoltenVK Funktionen fehlen. Danach blieb 
 - Highball zeichnet das Fenster mit `DXMT_ALLOW_CROSS_PROCESS_SWAPCHAIN`. Unser DXMT 0.80 kennt diesen Schalter nicht (in den
   ausgelieferten DLLs nachgesehen).
 - Nur live prüfbar.
+- Gebaut in Paket 7 (14.12.): Starter zählen nie für den Weg, der Start wartet auf das Spiel (§ 8). Die AppDefaults oben nicht.
 
 ### 3.5 Sichtbar
 
@@ -487,7 +488,7 @@ Kette läuft am Ende jedes Pakets einmal.
 | 5 | **Vorhang** (3.5), **erledigt 13.12. (`claude/smarter-start-p5-04`)** | Sonnet | Zähler und laufende Zeit, „langer erster Start“, dunkle Bühne bei Fenster-Lücken, Schirmebene bei Mac-Fassungen | GameStage-Tests aus den Zeilen von Dying Light und Deliver Us Mars |
 | 6 | **Kleinpaket Migration** (Befund aus dem Gegenlesen), **erledigt 13.12. (`claude/smarter-start-p6-04`)**, zusammen mit 3.6 | Sonnet | `GameOptionsStore.migrated` (`Launcher.swift:388-402`): MetalFX `.automatic` statt `.on`, wenn kein Profil bekannt ist (Epic, `Profiles.swift:410` kennt nur Steam/GOG). Das Bildratenlimit des Profils nicht verlieren | MenuMigrationTest: Epic-Spiel mit „Ausgewogen“, Profil ohne MetalFX, Schön & flüssig aus |
 | 4b | **Anti-Cheat und Starter aus FileDetectionRuleSets** (3.1, 3.6, Frage 1), **erledigt 13.12. (`claude/fdr-erkennung-04`)** | Opus | `[AntiCheat]` und `[Launcher]` als Datei mit Herkunft und MIT-Text, sichere Auswertung, Wirkung je System als Tabelle, Listen vor Dateien | FileDetectionTest mit Namensbäumen je Wirkung, `test_build_file_detection.py`, StartGuessTest 20 von 22 |
-| 7 | **Starter, die nicht zeichnen** (3.4a) | Opus | AppDefaults für die Prozesse von Ubisoft Connect, Writecopy | nur nach Live-Befund H3 |
+| 7 | **Starter, die nicht zeichnen** (3.4a), **gebaut 14.12. (`claude/paket7-starter-04`)** | Opus | Prozesse und Zeilen eines fremden Starters zählen nie für den Weg; der Start wartet auf das Spiel, der Vorhang sagt es und macht dem Fenster des Starters Platz; Zeitgrenzen; ein Starter-Problem ändert nie den Weg. AppDefaults und Writecopy nicht gebaut (erst nach H3) | StarterWaitTest (Far Cry 3, Anmeldung, Update, Starter endet ohne Spiel, Spiel ohne Starter, Fenster, Prozesse, Steams Protokoll), StartRulesTest |
 | 8 | **Absturz und Standbild** (3.3a), **gebaut 14.12. (`claude/selbstheilung-04`)** | Opus | Absturzzeichen von Unity, Source, CryEngine, CrashRpt, echte macOS-Berichte; alle 20 s während der Beobachtung; Standbild aus GPU-Arbeit, Prozessorzeit, Frame-Zeilen und Fenster; Dying-Light-Fehlalarm geschlossen | SelfHealTest (Dateibäume, GPU-Proben, Standbild mit Treffer, Fehlalarmen, ohne Daten), GameStageTest (Protokollzeilen von Dying Light), LaunchHealthTest |
 
 Paket 4 gebaut: Ubisoft Connect auch über die 32-Bit-Lader und die Installer (`GameAnalysis.launchers`, Merkmal `launcher`, in
@@ -536,14 +537,36 @@ signierten); 3.6: ein Profil-Weg steht bei Anti-Cheat schon vor allem anderen (`
 probiert hier nur einen Weg.“ (`AntiCheatWay`, vor dem ersten Start), und der Vorhang nennt am Ende, warum kein zweiter Versuch folgt
 (`LaunchRepair.guarded`). Tests: `tests/AntiCheatWayTest`, `tests/GraphicsPresetTest`, `tests/test_build_profiles.py`.
 
-Paket 3 vor 4 ist möglich, weil die Messung schon steht. Paket 7 wartet auf die Live-Runde.
+Paket 3 vor 4 ist möglich, weil die Messung schon steht.
+
+Paket 7 gebaut (14.12., `claude/paket7-starter-04`): Ein Spiel, das an einen fremden Starter übergibt (Ubisoft Connect, EA app,
+Rockstar und die anderen aus der Starter-Erkennung), wird nicht mehr als Fehlstart gewertet, solange nur der Starter läuft.
+- Prozesse trennen (`StarterWait.swift`, `Starters`): Programme der Starter nach Ordner und Namen, nie eines im Spielordner. Sie zählen
+  nicht als Spielprozess (`GameProcesses.runsFrom`, auch wenn ihr Arbeitsordner der Spielordner ist), werden nicht mit dem Spiel beendet
+  (`targets`), und ihre Zeilen in wine.log zählen für keinen Grafikfehler (`LogProcesses.withoutStarters`, in `GameLog.graphicsFailed`,
+  `direct3D9Failed` und der Diagnose nach dem Fehlstart). Far Cry 3: der DXVK-Fehler von `UplayWebCore.exe` führt zu keinem Weg mehr.
+- Warten auf das Spiel (`LibraryModel.waitThroughStarter`, `StarterWait.look`): Ist das Spiel weg und hat ein Starter den Start (seit
+  Play gestartet, oder der Starter des Spiels zeigt ein Fenster), wartet der Start. Der Vorhang sagt „Warte auf Ubisoft Connect …“.
+  Zeigt der Starter ein Fenster (Anmeldung, Update), legt sich der Vorhang darunter, der Zeiger kommt, das Fenster bekommt den Fokus:
+  „Ubisoft Connect fragt etwas“. B oder Esc führen sofort zurück (`CurtainEscape.Reason.starterOpen`), die Leiste nennt es nach 30 s.
+  Kommt das Spiel wieder, wird es von da an gewertet wie jeder Start, mit Selbstheilung. Bei Spielen mit erkanntem Starter folgt der
+  Start dem Spiel bis zum Bild (`followsToPicture`, höchstens 10 min), damit eine späte Übergabe (Far Cry 3 nach Steams
+  Installationsskripten) auch erkannt wird. Fenster des Starters neben einem laufenden Spiel ohne Bild: der Vorhang macht Platz.
+- Zeitgrenzen (`StarterWait`): 15 s, bis der schon offene Starter des Spiels zeigen muss, dass er den Start hat; 3 min ohne Fenster
+  und ohne Spiel; 30 min mit Fenster; 20 s ganz weg (Neustart nach Update); 2 s Spielraum für „seit Play gestartet“.
+- Leiter: Ein Starter, der endet oder zu lange braucht, ergibt ein Wort auf dem Vorhang und auf der Spielseite, einen Eintrag „ended“
+  ohne Weg in der Statistik und keinen Wegwechsel; Steams kurze Sitzung beim nächsten Play zählt nicht (`LaunchHealth.handedToStarter`).
+  Scheitert das Spiel an eigenen Zeilen oder Dateien (Absturzbericht, eigener Grafikfehler), gilt wie bisher die Leiter.
+- Nicht gebaut: d3d9 von Wine für die Starter-Prozesse (AppDefaults) und Writecopy aus 3.4a. Erst wenn H3 zeigt, dass das Fenster von
+  Ubisoft Connect nicht zeichnet. Nightforge beendet keine Starter-Prozesse.
 
 ## 9. Nur live prüfbar (Block H in LIVETEST-0.4.md)
 
 - H1: Dead Island 2 auf D3DMetal mit Paket 1. Der Absturzbericht wird gefunden, der Weg nicht bestätigt, der nächste Play
   nimmt `dxmt -dx11`.
 - H2: REANIMAL auf D3DMetal (R1 sagt das voraus, nie probiert).
-- H3: Far Cry 3 mit WineD3D, danach Ubisoft Connect mit d3d9 von Wine: Zeichnet das Fenster, startet das Spiel?
+- H3: Far Cry 3 mit WineD3D, danach Ubisoft Connect mit d3d9 von Wine: Zeichnet das Fenster, startet das Spiel? Seit Paket 7 dazu:
+  der Vorhang wartet auf Ubisoft Connect statt auf einen anderen Weg, macht der Anmeldung Platz, und der Weg bleibt.
 - H4: Deliver Us Mars: Fenster-Lücke im Protokoll und die dunkle Bühne.
 - H5: Dying Light: kein Fehlalarm mehr.
 - H6: Batman: Vorhang mit laufender Zeit, und was Steam beim ersten Start fragt.

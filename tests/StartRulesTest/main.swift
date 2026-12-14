@@ -515,7 +515,8 @@ struct StartRulesTest {
         let work0 = folder()
         defer { try? FileManager.default.removeItem(at: work0) }
         let fcGame: Set<String> = ["farcry3.exe", "farcry3_d3d11.exe"]
-        check(GameLog.direct3D9Failed(in: fc3, layer: .dxmt), "no programs known: every line counts, as before")
+        check(!GameLog.direct3D9Failed(in: fc3, layer: .dxmt), "no programs known: a launcher's lines don't count either (package 7)")
+        check(GameLog.direct3D9Failed(in: noDevice, layer: .dxmt), "… every other line does, as before")
         check(!GameLog.direct3D9Failed(in: fc3, layer: .dxmt, programs: fcGame), "Far Cry 3: Ubisoft Connect's Chromium window's error isn't the game's")
         check(!GameLog.direct3D9Failed(in: fc3, layer: .d3dmetal, programs: fcGame), "… nor on D3DMetal")
         let fc3Game = fc3 + "04f4:04f8:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\d3d9.dll\" at 77DF0000: native\n"

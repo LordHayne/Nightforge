@@ -13,8 +13,11 @@ enum CurtainEscape {
         case ownUpdate, ownSaves
         /// Steam's question stands on the curtain: B goes back at once, the bar says so.
         case steamAsks
+        /// Another company's launcher has the start (StarterWait): B goes back at once – the launcher runs on and may
+        /// still start the game, which is followed then like any other. The bar names it after `openAfter`.
+        case starterOpen
 
-        var atOnce: Bool { self == .ownUpdate || self == .ownSaves || self == .steamAsks }
+        var atOnce: Bool { self == .ownUpdate || self == .ownSaves || self == .steamAsks || self == .starterOpen }
     }
 
     struct Words: Equatable {
@@ -69,14 +72,16 @@ enum CurtainEscape {
         switch reason(look) {
         case .storeQuiet?: return look.waited >= askAfter
         case .updateStuck?: return true
-        case .updating?, .ownUpdate?, .ownSaves?, .steamAsks?, nil: return false
+        case .updating?, .ownUpdate?, .ownSaves?, .steamAsks?, .starterOpen?, nil: return false
         }
     }
 
     /// Whether the curtain names the way out yet (`waited`: as in `Look`). Epic's and GOG's own work and
     /// Steam's question say it at once: B ends them at once, and the player has something to do there.
     static func tipShows(_ reason: Reason, waited: TimeInterval) -> Bool {
-        reason.atOnce || waited >= tipAfter
+        // A launcher's wait is calm at first: most hand the game back within half a minute.
+        if reason == .starterOpen { return waited >= openAfter }
+        return reason.atOnce || waited >= tipAfter
     }
 
     /// The line on the curtain: B on the controller drawn, or Esc without one.
@@ -86,7 +91,7 @@ enum CurtainEscape {
         case .ownUpdate:
             return LaunchTip(symbols: symbols, text: pad == nil ? L10n.t("Esc stops for now, the update carries on next time")
                                                                 : L10n.t("Stop for now, the update carries on next time"))
-        case .ownSaves, .steamAsks:
+        case .ownSaves, .steamAsks, .starterOpen:
             return LaunchTip(symbols: symbols, text: pad == nil ? L10n.t("Esc takes you back to Nightforge") : L10n.t("Back to Nightforge"))
         case .storeQuiet, .updating, .updateStuck:
             // No "Stuck?": nothing on the curtain says something's wrong while a start only takes its time (22.11.2026).
@@ -101,7 +106,7 @@ enum CurtainEscape {
 
     static func title(_ reason: Reason, game: String, store: String) -> String {
         switch reason {
-        case .storeQuiet, .ownUpdate, .ownSaves, .steamAsks: return L10n.t("%@ isn't answering", store)
+        case .storeQuiet, .ownUpdate, .ownSaves, .steamAsks, .starterOpen: return L10n.t("%@ isn't answering", store)
         case .updating: return L10n.t("Steam is updating %@", game)
         case .updateStuck: return L10n.t("The update of %@ isn't moving", game)
         }
@@ -109,7 +114,7 @@ enum CurtainEscape {
 
     static func text(_ reason: Reason, game: String) -> String {
         switch reason {
-        case .storeQuiet, .ownUpdate, .ownSaves, .steamAsks:
+        case .storeQuiet, .ownUpdate, .ownSaves, .steamAsks, .starterOpen:
             return L10n.t("Going back breaks nothing.")
         case .updating:
             return L10n.t("Steam keeps updating and starts the game afterwards.")

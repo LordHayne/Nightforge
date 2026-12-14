@@ -112,7 +112,7 @@ Jeder Punkt nennt, wo man anfängt.
      gemerkt je Spiel unter `launchHealth.added.<Spiel>`, nie bei Anti-Cheat). `GameLog.direct3D9Failed(programs:)` zählt nur Zeilen
      der Spielprozesse (`LogProcesses.swift`: Prozess über die +pid-Zeilen und die geladene exe). R3 eingebaut (`LaunchHealth.attempts`,
      `unknown`): WineD3D zuletzt bei 32 Bit mit D3D9 neben 10/11. Quote bleibt 14 von 22. Live: H3. Die Zeilen der Starter-Prozesse
-     zählen noch für nichts (Paket 7).
+     zählen seit Paket 7 für keinen Grafikfehler mehr, auf keinem Weg.
   3. ~~Regeln als Daten~~ **erledigt 13.12., `claude/smarter-start-p3-04`:** `profiles/way-rules.json` (R1, R2b), im App-Paket und
      über `build-profiles.py` als `wayRules` in der signierten Liste; die neuere Fassung (`changed`) gilt, sonst eingebaut
      (`WayRules.swift`). Reihenfolge in `LaunchHealth.decide` (`WayOrder.swift`): getestetes Profil, belegter Weg, Profil, Datei-Regel,
@@ -157,7 +157,17 @@ Jeder Punkt nennt, wo man anfängt.
      probiert hier nur einen Weg.“, scheitert er, sagt der Vorhang, dass kein zweiter Versuch folgt (`AntiCheatWay.swift`,
      `LaunchRepair.guarded`). Live: H10. **Offen:** ein D3DMetal-Profil für CS2 ist kein Eintrag, solange es nicht getestet ist
      (nur das Bild zählt, Spielbarkeit nie bestätigt).
-  7. Starter, die nicht zeichnen (Ubisoft Connect: d3d9 von Wine per AppDefaults, Writecopy): erst nach Live-Block H3.
+  7. ~~Starter, die nicht zeichnen~~ **gebaut 14.12., `claude/paket7-starter-04`:** Prozesse und wine.log-Zeilen fremder Starter
+     (`Starters` in `StarterWait.swift`: Ubisoft Connect, EA app, Rockstar, Paradox, Wargaming, Gaijin, Glyph, MY.GAMES, Netmarble, Nexon)
+     zählen nie als Spiel und nie als Grafikfehler (`runsFrom`, `targets`, `LogProcesses.withoutStarters` in `graphicsFailed`,
+     `direct3D9Failed` und der Diagnose). Geht das Spiel an einen Starter, wartet der Start (`waitThroughStarter`): „Warte auf … “, bei
+     einem Fenster des Starters macht der Vorhang Platz und gibt ihm den Fokus, B/Esc sofort zurück. Grenzen: 15 s Übergabe, 3 min
+     ohne Fenster, 30 min mit Fenster, 20 s weg. Endet der Starter ohne Spiel oder dauert zu lange: ein Wort, kein Wegwechsel, Steams
+     Sitzung zählt beim nächsten Play nicht. Tests: `tests/StarterWaitTest`, `StartRulesTest`. Live: H3 (erweitert).
+     **Offen:** d3d9 von Wine per AppDefaults und Writecopy für die Ubisoft-Prozesse erst, wenn H3 zeigt, dass ihr Fenster nicht
+     zeichnet. Ob Steam das Spiel als laufend sieht, solange der Starter offen ist (dann verweigert der nächste Play), und ob
+     Nightforge übrig gebliebene Starter-Prozesse je beenden soll: Thomas entscheidet nach H3. Der Starter-Warteschritt gilt nur für
+     automatische Wege, nicht bei einer von Hand gewählten Grafik.
   8. ~~Absturz und Standbild~~ **gebaut 14.12., `claude/selbstheilung-04`** (Thomas zu Dead Island: „genau das sollte nightforge
      alleine ermitteln“; Plan 3.3a mit der Signaltabelle): Absturzzeichen in `CrashSigns.swift` (Unreal wie bisher, Unity-Absturzordner,
      „Crash!!!“ in `Player.log`/`output_log.txt`, Minidumps im Spielordner für Source/Source 2/CryEngine, CrashRpt; macOS-Berichte nur

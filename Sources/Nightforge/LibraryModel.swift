@@ -1488,7 +1488,7 @@ final class LibraryModel: ObservableObject {
     func askAboutStuckStart() {
         if GameBackdrop.isRaised, curtainEscape == nil, !curtainOwners.anyone { return takeAwayOrphanCurtain("B or Esc") }
         guard let (game, reason) = curtainEscape, !GameOverlay.isOpen else { return }
-        if reason.atOnce { return leaveStuckStart(game, handedOver: reason == .steamAsks) }
+        if reason.atOnce { return leaveStuckStart(game, handedOver: reason == .steamAsks || reason == .starterOpen) }
         stuckAskedAt = Date()
         let actions = GameOverlay.Actions(quit: {}, nightforge: { [weak self] in self?.leaveStuckStart(game, handedOver: true) })
         GameOverlay.open(game.name, pids: [], pause: false, on: GameDisplay.gameScreen, symbols: padSymbols, step: .stuck,
@@ -1667,6 +1667,12 @@ final class LibraryModel: ObservableObject {
         var noProcessSince: Date?
         /// Steam's update: how far it was at the last move, and when that was.
         var updateProgress: (fraction: Double?, movedAt: Date)?
+        /// Another company's launcher beside the game (package 7): the one its files name, when this watch began, and the
+        /// window of its the curtain lies under and the one handed the front.
+        let knownStarter = analyses[game.gameID]?.launcher
+        let watchBegan = Date()
+        var starterWay: Int?
+        var starterHanded: Int?
         func end(_ why: String) { GameLog.note("Curtain watch for \(game.name) ends: \(why)") }
         /// The curtain over everything again – under macOS's questions on screen still, which have to show.
         func curtainUp() {
@@ -1781,7 +1787,7 @@ final class LibraryModel: ObservableObject {
             // this look – above all not that it is gone. The old list stands in for a while, but only to say the
             // game is there (GameProcesses.curtainLook); past three minutes without any, the curtain goes rather
             // than stay for good.
-            guard let (pids, companion, askers) = listing.map({ ($0.pids, $0.companion, $0.askers) }) else {
+            guard let (pids, companion, askers, starters) = listing.map({ ($0.pids, $0.companion, $0.askers, $0.starters) }) else {
                 blindLooks += 1
                 if blindLooks == 1 { GameLog.note("Curtain look at \(game.name): no process list (ps doesn't answer), nothing decided") }
                 if blindLooks > 360 {
@@ -1905,6 +1911,16 @@ final class LibraryModel: ObservableObject {
             } else {
                 pictureSize = nil
             }
+            // A window of the launcher's beside the game – a sign-in, an update – is the player's to answer, and the game
+            // waits for it: only the game's own launcher's, or one started since this curtain came (StarterWait.relevant).
+            let starterSeen: [StarterWait.Seen] = starters.isEmpty ? [] : await Task.detached(priority: .utility) {
+                let shown = GameProcesses.starterWindows(Set(starters.keys))
+                return starters.keys.sorted().map { pid in
+                    StarterWait.Seen(pid: pid, family: starters[pid] ?? "", started: GameProcesses.started(pid),
+                                     window: shown.first { $0.owner == pid }?.number)
+                }
+            }.value
+            let starterAsking = StarterWait(play: watchBegan, known: knownStarter).relevant(starterSeen).first { $0.window != nil }
             if let asking, asking.number != questionSeen?.number { questionSeen = (asking.number, Date()) }
             if asking == nil { questionSeen = nil }
             // Its own full screen hiding its picture: one more read, only while only its shield shows.
@@ -1959,9 +1975,34 @@ final class LibraryModel: ObservableObject {
                 + "windows \(windows), picture \(here ? "here" : anywhere ? "elsewhere" : "none"), asks \(asks ? "yes" : "no"), "
                 + "curtain \(loweredAt == nil ? (madeWay ? "under the question" : "up") : "down")"
                 + (macOSQuestions.isEmpty ? "" : ", macOS asks \(macOSAsks ? "now" : "from before")")
+                + (starterSeen.first.map { ", launcher \(starterAsking?.family ?? $0.family) \(starterAsking == nil ? "without a window" : "with a window")" } ?? "")
             if look != lastLook {
                 lastLook = look
                 GameLog.note("Curtain look at \(game.name): \(look)")
+            }
+            // The launcher's window under no picture of the game's: the curtain lies under it, the launcher gets the front once
+            // (a sign-in takes the keys), the line says who asks – and nothing else happens at this look. macOS's question first.
+            if let starter = starterAsking, let number = starter.window, loweredAt == nil, !here, !asks, !macOSAsks {
+                GameBackdrop.makeWay(under: number)  // again at each look: nothing gets between
+                if starterWay != number {
+                    starterWay = number
+                    InputRouter.showPointerOverGame()
+                    GameLog.note("Curtain under a window of \(starter.family)'s for \(game.name): it asks something, the game waits")
+                }
+                if starterHanded != number {
+                    starterHanded = number
+                    _ = await handFocus(to: [starter.pid])
+                }
+                askAt = Date().addingTimeInterval(Self.curtainPatience)  // no "Not starting?" over it
+                if let words = StarterWait.curtainWords(.asks(starter.family, window: number, owner: starter.pid)) {
+                    GameBackdrop.setStatus(words.line, detail: words.detail)
+                }
+                continue
+            }
+            if starterWay != nil {
+                starterWay = nil
+                if loweredAt == nil { curtainUp() }
+                GameLog.note("Curtain over \(game.name) again: the launcher's window went")
             }
             // Each app coming to the front brings the pointer back over the curtain (1.11.): another
             // one (Steam's, Nightforge handing over) hidden again at once, the game only while it shows
@@ -5849,8 +5890,63 @@ final class LibraryModel: ObservableObject {
                     noPicture = await waitForPicture(game, logMark: logMark, startedAt: startedAt)
                     if noPicture != nil { firstSeconds = .ended }
                 }
+                // Another company's launcher (package 7, StarterWait): the game's process going may be its hand-over to Ubisoft
+                // Connect, the EA app and the like, which sign in, update and start the game again. Then the start waits for the
+                // game, the curtain says so and makes way for the launcher's window, and only the game is judged – a launcher
+                // that ends or takes too long gets a word to the player, never another way (Far Cry 3, 13.12.2026).
+                var throughStarter = analysis?.launcher != nil
+                var endedLate = false
+                // The launcher has had its turn once it started the game again: the game's next end is its own.
+                var handedBack = false
+                starter: while game.platform == .windows {
+                    // Through a launcher the hand-over may come after the first seconds (Far Cry 3's first start ran Steam's
+                    // install scripts before the game): the start judges the game until its picture.
+                    if firstSeconds == .survived, throughStarter, !LaunchHealth.showedPicture(game.gameID, since: startedAt),
+                       !(await followsToPicture(game, startedAt: startedAt)) {
+                        firstSeconds = .ended
+                        endedLate = true
+                    }
+                    // Gone, not just without a picture (waitForPicture): a game that still runs is judged as before.
+                    let outcome: StarterWait.Outcome
+                    if firstSeconds == .ended, noPicture == nil, !handedBack, !Task.isCancelled,
+                       !LaunchHealth.quitByPlayer(game.gameID, since: startedAt) {
+                        outcome = await waitThroughStarter(game, startedAt: startedAt, known: analysis?.launcher, logMark: logMark,
+                                                           layer: layer, attempts: automatic ? attempts : [])
+                    } else {
+                        outcome = .notStarter
+                    }
+                    switch outcome {
+                    case .notStarter:
+                        // An end after its first seconds is recorded as before (confirmOnceDrawing), nothing against the way.
+                        if endedLate { firstSeconds = .survived }
+                        break starter
+                    case .gameBack:
+                        throughStarter = true
+                        handedBack = true
+                        endedLate = false
+                        noPicture = nil
+                        startedHere.insert(game.id)  // its session counts from here (watchForGameEnd)
+                        raiseCurtain(for: game)
+                        judging = (game.id, startedAt)
+                        firstSeconds = await survivesFirstSeconds(game, logMark: logMark, layer: layer, startedAt: startedAt)
+                    case .over(let end):
+                        if automatic, !attempts.isEmpty {
+                            StartEvidence.note(.ended, game: game.gameID, way: way, reason: end.record, picture: false,
+                                               seconds: Int(Date().timeIntervalSince(startedAt)))
+                        }
+                        if let words = StarterWait.curtainWords(.over(end)) { GameBackdrop.setStatus(words.line, detail: words.detail) }
+                        try? await Task.sleep(for: .seconds(LaunchRepair.endStands))
+                        if Task.isCancelled { return }  // a new start has the curtain: no word over it
+                        errorMessage = StarterWait.pageNote(end, game: game.name)
+                        return
+                    case .cancelled:
+                        return
+                    }
+                }
                 if firstSeconds != .ended {
-                    if judging?.id == game.id { judging = nil }  // its end is a session's like any other
+                    // Its end is a session's like any other – but one that ended already, past its first seconds, the start
+                    // held for a launcher: Nightforge comes back from here (finishJudging), its session counted already.
+                    if judging?.id == game.id, !endedLate { judging = nil }
                     confirmOnceDrawing(game, attempts: automatic ? attempts : [], build: build, way: way, recipe: recipe, logMark: logMark,
                                        startedAt: startedAt, wasConfirmed: wayConfirmed, locked: wayLocked)
                     break
@@ -5877,8 +5973,10 @@ final class LibraryModel: ObservableObject {
                 // (Mafia II on DXVK: "DxvkAdapter: Failed to create device", 31.10.2026) – LaunchHealth.earlyEnd.
                 let graphicsFailed = GameLog.graphicsFailed(since: logMark, layer: layer)
                 let installDir = game.installDir
+                // What the start left in the log, without another company's launcher's lines (package 7): Ubisoft Connect's
+                // Chromium window failing on Direct3D 9 sent Far Cry 3 to another way on 13.12.2026.
                 let (log, programs) = await Task.detached(priority: .utility) {
-                    (GameLog.text(since: logMark), Set(Engine.executables(in: installDir)))
+                    (LogProcesses.withoutStarters(GameLog.text(since: logMark)), Set(Engine.executables(in: installDir)))
                 }.value
                 let drew = LaunchHealth.showedPicture(game.gameID, since: startedAt) || LaunchHealth.drewFrames(in: log, programs: programs)
                 // Direct3D 9 on a way whose Direct3D 9 is DXVK's: no way of the player's to answer that.
@@ -6834,6 +6932,135 @@ final class LibraryModel: ObservableObject {
             }
         }
         return watch.verdictAtEnd
+    }
+
+    /// A game that starts through another company's launcher, past its first seconds without a picture (package 7): the
+    /// start follows it until its picture, so that a hand-over to the launcher now is the start's to tell (waitThroughStarter)
+    /// and not an end like any other. False once its processes are gone as the first seconds count it (FirstSecondsWatch);
+    /// true at its picture, after `StarterWait.followLimit` without one, or without a process list for long – then the
+    /// watch after its first seconds has it, as before (confirmOnceDrawing).
+    private func followsToPicture(_ game: Game, startedAt: Date) async -> Bool {
+        let folders = Self.processFolders([game])
+        let began = Date()
+        var watch = FirstSecondsWatch()
+        while !Task.isCancelled, Date().timeIntervalSince(began) < StarterWait.followLimit {
+            if LaunchHealth.showedPicture(game.gameID, since: startedAt) { return true }
+            try? await Task.sleep(for: .seconds(1))
+            let presence = await Task.detached(priority: .utility) { GameProcesses.presence(of: game.id, folders: folders) }.value
+            if case .running = presence { firstSecondsRunning[game.id] = Date() }
+            switch watch.look(presence) {
+            case .ended?: return false
+            case .unknown?: return true
+            case .survived?, nil: break
+            }
+        }
+        return true
+    }
+
+    /// The game's processes went without a picture: another company's launcher may have its start now (StarterWait, package 7).
+    /// A look a second until the game runs again – judged from there, as at any start – or the launcher ends or takes too long.
+    /// Meanwhile the curtain says one quiet line, makes way for the launcher's window and hands it the front (a sign-in takes
+    /// the keys), and B or Esc lead back to Nightforge. Nothing here touches the game's way: the game's own failure – a crash
+    /// report, its graphics layer's error in its own lines – makes its end its own, judged as before; the launcher's lines never
+    /// count (LogProcesses.withoutStarters).
+    private func waitThroughStarter(_ game: Game, startedAt: Date, known: String?, logMark: UInt64, layer: GraphicsLayer,
+                                    attempts: [LaunchAttempt]) async -> StarterWait.Outcome {
+        let marker = game.windowsFolderMarker
+        let folders = Self.processFolders([game])
+        let installDir = game.installDir
+        func lookNow() async -> StarterWait.Look? {
+            await Task.detached(priority: .utility) { () -> StarterWait.Look? in
+                guard let table = GameProcesses.lookup().freshValue else { return nil }
+                return StarterWait.Look(gameRuns: GameProcesses.running(folders, in: table)[game.id] != nil,
+                                        starters: GameProcesses.starterLook(in: table, marker: marker))
+            }.value
+        }
+        // The first look at once. A game whose files name no launcher, with none started since Play: judged as before, without
+        // a second's wait and without reading the log again.
+        var next = await lookNow()
+        if known == nil, let first = next, !first.starters.contains(where: StarterWait(play: startedAt, known: nil).startedSincePlay) {
+            return .notStarter
+        }
+        let failed = await Task.detached(priority: .utility) { () -> Bool in
+            let log = GameLog.text(since: logMark)
+            let programs = Set(Engine.executables(in: installDir))
+            return !CrashSigns.found(installDir: installDir, since: startedAt).isEmpty
+                || GameLog.graphicsFailed(in: LogProcesses.lines(of: programs, in: log), layer: layer)
+                || GameLog.direct3D9Failed(in: log, layer: layer, programs: programs)
+        }.value
+        var wait = StarterWait(play: startedAt, known: known, gameFailed: failed)
+        let began = Date()
+        var held = false
+        var madeWay: Int?
+        var handed: Int?
+        var blind = 0
+        defer {
+            if held { offerWayOut(game, reason: nil) }
+            // The curtain over everything again: the game, should it come, starts under it.
+            if madeWay != nil, GameBackdrop.isRaised {
+                GameBackdrop.raise(game.name, on: GameDisplay.gameScreen) { [weak self] in self?.gameOnStage == true }
+            }
+        }
+        var first = true
+        while true {
+            if !first {
+                try? await Task.sleep(for: .seconds(1))
+                if Task.isCancelled { return .cancelled }
+                next = await lookNow()
+            }
+            first = false
+            if Task.isCancelled { return .cancelled }
+            let look = next
+            // No process list: nothing is decided at this look; three minutes of none end the wait as the limit would.
+            guard let look else {
+                blind += 1
+                guard blind >= 180 else { continue }
+                GameLog.note("Launcher of \(game.name): no process list for three minutes")
+                return wait.holder.map { .over(.tooLong($0)) } ?? .notStarter
+            }
+            blind = 0
+            let step = wait.look(look, now: Date())
+            switch step {
+            case .notStarter:
+                if failed { GameLog.note("Launcher of \(game.name): the game's own lines or files say it failed – judged as before") }
+                return .notStarter
+            case .pending:
+                continue
+            case .gameBack:
+                if held { GameLog.note("Launcher of \(game.name): the game runs again after \(Int(Date().timeIntervalSince(began))) s, at \(GameLog.clock()) – judged from here") }
+                return .gameBack
+            case .over(let end):
+                GameLog.note(StarterWait.logLine(end, game: game.name, waited: Date().timeIntervalSince(began), programs: wait.programsSeen.count))
+                return .over(end)
+            case .opens, .asks:
+                if !held {
+                    held = true
+                    // The launcher may start the game: followed then like any game, and Steam's log at the next Play says
+                    // nothing of this start's way.
+                    startedHere.insert(game.id)
+                    LaunchHealth.handedToStarter(game.gameID, attempts)
+                    GameLog.note("Launcher of \(game.name): \(wait.holder ?? "a launcher") has the start, the game is judged once it runs again, at \(GameLog.clock())")
+                }
+                offerWayOut(game, reason: .starterOpen, waited: Date().timeIntervalSince(began))
+                if case .asks(let name, let window, let owner) = step {
+                    GameBackdrop.makeWay(under: window)  // again at each look: nothing gets between
+                    if madeWay != window {
+                        madeWay = window
+                        InputRouter.showPointerOverGame()
+                        GameLog.note("Launcher of \(game.name): a window of \(name)'s is up (\(GameProcesses.windowList([owner]))), the curtain makes way under it")
+                    }
+                    if handed != window {
+                        handed = window
+                        _ = await handFocus(to: [owner])
+                    }
+                } else if madeWay != nil {
+                    madeWay = nil
+                    GameBackdrop.raise(game.name, on: GameDisplay.gameScreen) { [weak self] in self?.gameOnStage == true }
+                    GameLog.note("Launcher of \(game.name): its window went, the curtain over everything again")
+                }
+                if let words = StarterWait.curtainWords(step) { GameBackdrop.setStatus(words.line, detail: words.detail) }
+            }
+        }
     }
 
     /// Ends what's left of a start that failed. Steam has to see it gone before the next way can start.
