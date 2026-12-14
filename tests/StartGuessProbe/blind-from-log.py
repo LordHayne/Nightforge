@@ -77,13 +77,15 @@ def read_plans(path):
 
 
 def known_keys(*paths):
+    """The games already in a fixture: its counted ones ("games") and those with a soft proof ("soft", games.json)."""
     keys = set()
     for path in paths:
         if path and pathlib.Path(path).exists():
             try:
-                keys.update(g.get("key") for g in json.loads(pathlib.Path(path).read_text(encoding="utf-8")).get("games", []))
+                document = json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
             except ValueError:
-                pass
+                continue
+            keys.update(g.get("key") for g in document.get("games", []) + document.get("soft", []))
     return keys
 
 

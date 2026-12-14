@@ -162,6 +162,16 @@ class BlindFromLogTest(unittest.TestCase):
         self.assertIn("2 clear", out.getvalue())
         self.assertNotIn(str(folder), out.getvalue())
 
+    def test_a_soft_proof_counts_as_known(self):
+        """games.json keeps games proven only before the strict count apart ("soft"); they aren't blind either."""
+        folder = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(lambda: __import__("shutil").rmtree(folder, ignore_errors=True))
+        games = folder / "games.json"
+        games.write_text('{"games": [{"key": "steam.1"}], "soft": [{"key": "steam.2"}]}', encoding="utf-8")
+        self.assertEqual(tool.known_keys(str(games), None), {"steam.1", "steam.2"})
+        self.assertIn("steam.2421750", tool.known_keys(str(ROOT / "tests/StartGuessTest/fixtures/games.json")),
+                      "Gunman Contracts, a soft proof, is known")
+
     def test_missing_evidence_file_is_an_error_not_a_crash(self):
         with contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(tool.main(["--evidence", "/nonexistent/none.jsonl"]), 1)

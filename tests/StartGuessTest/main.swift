@@ -9,7 +9,9 @@ import Foundation
 //
 // Pinned at the end: a rule change, or a change to the ladder, that picks fewer ways right fails this series – before the
 // list is signed. fixtures/blind.json holds games whose first way was written down from the rules before it was proven;
-// they count apart ("blind"), and an empty list is no failure.
+// they count apart ("blind"), and an empty list is no failure. The fixture's "soft" part holds games proven only by a start
+// before the strict count of 13.12.2026 (StartEvidence.sinceStrict): shown apart ("weicher Beleg"), outside the quote and
+// the sort learning, until a start by the strict count confirms them.
 
 @main
 struct StartGuessTest {
@@ -25,6 +27,8 @@ struct StartGuessTest {
     struct Fixture: Decodable {
         var measuredOn: String
         var games: [Game]
+        /// Proven only before the strict count (`softAbout` in games.json): measured apart, never in the quote.
+        var soft: [Game]?
     }
 
     struct Hint: Decodable {
@@ -49,6 +53,8 @@ struct StartGuessTest {
         var predicted: String?
         var predictedOn: String?
         var rulesChanged: String?
+        /// Soft games only: why the proof is soft (the date, the count it came by).
+        var softBecause: String?
 
         var counts: Bool { scored ?? true }
         var proven: Bool { !works.isEmpty || !fails.isEmpty }
@@ -256,7 +262,8 @@ struct StartGuessTest {
 
         print("Measured on: \(fixture.measuredOn)")
         print("Way rules: \(rulesPath), changed \(fileRules.changed): \(fileRules.rules.map(\.id).joined(separator: ", "))")
-        print("Games: \(scored.count) with a documented way (A, files read by Nightforge: \(setA.count); B, rebuilt from logs and docs: \(setB.count)); \(fixture.games.count - scored.count) shown, not counted")
+        let soft = fixture.soft ?? []
+        print("Games: \(scored.count) with a documented way (A, files read by Nightforge: \(setA.count); B, rebuilt from logs and docs: \(setB.count)); \(fixture.games.count - scored.count) shown, not counted; \(soft.count) with a soft proof, apart")
         print("")
         print("| Weg-Wahl | Treffer | Fehlgriff | unbelegt | Versuche bis Bild | kein Weg auf der Leiter |")
         print("|---|---|---|---|---|---|")
@@ -384,7 +391,7 @@ struct StartGuessTest {
             var tally = Tally(), open: [String] = []
             for game in blind.games {
                 checkShape(game)
-                check(!fixture.games.contains { $0.key == game.key }, "\(game.name): in games.json, so not blind")
+                check(!(fixture.games + (fixture.soft ?? [])).contains { $0.key == game.key }, "\(game.name): in games.json, so not blind")
                 let today = decided(game, report: true, rules: fileRules).attempts.first?.id ?? "–"
                 guard game.proven else {
                     open.append("\(game.name) (Vorhersage \(game.predicted ?? "fehlt, heute: " + today))")
@@ -407,17 +414,39 @@ struct StartGuessTest {
             check(false, "\(blindPath) unreadable")
         }
 
-        // Pinned (13.12.2026, raised 14.12.2026 with Gunman Contracts, a hit by the usual way): up to 0.3.8 the files alone picked
-        // 15 of 23; the rules from the files 20, with PCGamingWiki's DirectX fact 21, and so does the whole of 0.4 with the
-        // reports below the rules and the closer sort. A change that picks fewer fails here; one that picks more raises the pin.
+        // Soft proof: a way proven only before the strict count of 13.12.2026 (StartEvidence.sinceStrict). Shown with what
+        // the app picks today, never in the quote above nor in the sort learning, until a start by the strict count
+        // confirms it; then it moves to `games` and the pins rise (docs/ENTWURF-SMARTER-START.md, Nachmessung 14.12.).
+        var softTally = Tally()
+        var softRows: [String] = []
+        for game in soft {
+            checkShape(game)
+            check(!game.works.isEmpty && game.softBecause?.isEmpty == false, "\(game.name): a soft proof names its way and why it's soft")
+            check(!fixture.games.contains { $0.key == game.key }, "\(game.name): soft and counted at once")
+            let first = now(game).first?.id ?? "–"
+            switch outcome(first, game) {
+            case .hit: softTally.hits += 1
+            case .wrong: softTally.wrong += 1
+            case .unproven: softTally.unproven += 1
+            }
+            softRows.append("\(game.name): 0.4 \(first) (\(outcome(first, game).rawValue)), bis 0.3.8 \(legacy(game).first?.id ?? "–") – \(game.softBecause ?? "")")
+        }
+        print("")
+        print("weicher Beleg (zählt nicht in die Quote): \(softTally.hits)/\(softTally.total)" + (softRows.isEmpty ? "" : "; " + softRows.joined(separator: "; ")))
+
+        // Pinned (13.12.2026; Gunman Contracts, raised to 21 of 23 on 14.12., stays a soft proof below until a start by the
+        // strict count confirms it): up to 0.3.8 the files alone picked 14 of 22; the rules from the files 19, with
+        // PCGamingWiki's DirectX fact 20, and so does the whole of 0.4 with the reports below the rules and the closer sort.
+        // A change that picks fewer fails here; one that picks more raises the pin.
         let old = measured["bis 0.3.8: nur Dateien"]!
         let whole = measured["**0.4 wie in der App: way-rules.json + R5 + Sortenlernen R6**"]!
-        check(old.hits >= 15, "up to 0.3.8 the files alone picked \(old.hits), pinned 15 (still the way for games with an anti-cheat)")
-        check(measured["way-rules.json ohne PCGamingWiki-Angabe"]!.hits >= 20, "the rules without PCGamingWiki's fact picked \(measured["way-rules.json ohne PCGamingWiki-Angabe"]!.hits), pinned 20")
-        check(measured["way-rules.json"]!.hits >= 21, "the rules picked \(measured["way-rules.json"]!.hits), pinned 21")
-        check(whole.hits >= 21, "0.4 as the app starts picked \(whole.hits), pinned 21")
+        check(old.hits >= 14, "up to 0.3.8 the files alone picked \(old.hits), pinned 14 (still the way for games with an anti-cheat)")
+        check(measured["way-rules.json ohne PCGamingWiki-Angabe"]!.hits >= 19, "the rules without PCGamingWiki's fact picked \(measured["way-rules.json ohne PCGamingWiki-Angabe"]!.hits), pinned 19")
+        check(measured["way-rules.json"]!.hits >= 20, "the rules picked \(measured["way-rules.json"]!.hits), pinned 20")
+        check(whole.hits >= 20, "0.4 as the app starts picked \(whole.hits), pinned 20")
         check(whole.noWay == 0, "every counted game has a working way on its ladder")
-        check(measured["eingebaute Regeln (falls keine Liste lesbar), wie in der App"]!.hits >= 21, "the built-in rules pick as many")
+        check(measured["eingebaute Regeln (falls keine Liste lesbar), wie in der App"]!.hits >= 20, "the built-in rules pick as many")
+        check(soft.contains { $0.key == "steam.2421750" }, "Gunman Contracts stands apart as a soft proof (6.12.2026, before the strict count)")
         check(whole.hits > measured["Messlatte: immer WineD3D"]!.hits, "the rules beat WineD3D for everything")
         check(measured["way-rules.json + Berichte nur ohne Datei-Befund (R5)"]!.hits >= measured["way-rules.json, Berichte davor (wie bis 0.3.8)"]!.hits,
               "reports below the rules pick no fewer right than above them")

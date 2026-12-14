@@ -84,9 +84,6 @@
      "kind": {"antiCheat":false,"apis":["d3d11","d3d12"],"bits":64,"engine":"unreal","engineVersion":"5.7","middleware":[]}, "pcgwDirectX": ["12"],
      "hint": {"graphics": "d3dmetal", "source": "pcgw"},
      "works": ["d3dmetal"], "fails": ["dxmt -dx11", "dxvk -dx11"], "proof": "docs/KOMPATIBILITAET-0.4.md: DX12 on D3DMetal; DX11 fails on every way"},
-    {"name": "Gunman Contracts - Stand Alone", "key": "steam.2421750", "featuresFrom": "evidence",
-     "kind": {"antiCheat":false,"apis":["d3d11","d3d12"],"bits":64,"engine":"unity","engineVersion":"6000.0","middleware":["dlss","steamworks"]},
-     "works": ["dxmt -force-d3d11"], "fails": [], "proof": "start-evidence and log of this Mac, 6.12.2026 (0.3.6): first start on dxmt -force-d3d11, picture in the game's own window, confirmed by LaunchHealth (worked), second start on the same way; not in the Läuft list"},
     {"name": "Far Cry 3", "key": "steam.220240", "featuresFrom": "evidence", "scored": false,
      "kind": {"antiCheat":false,"apis":["d3d9","d3d10","d3d11","openGL"],"bits":32,"engine":"other","middleware":["bink"]},
      "works": [], "fails": ["dxmt", "dxvk", "d3dmetal"], "proof": "docs/KOMPATIBILITAET-0.4.md, Nachtrag 13.12.: no picture on DXMT, DXVK, D3DMetal; WineD3D never tried; waits for Ubisoft Connect"},
@@ -94,5 +91,12 @@
      "kind": {"antiCheat":false,"apis":["d3d11"],"bits":64,"engine":"other","middleware":["aftermath","steamworks"]},
      "hint": {"graphics": "dxmt", "source": "highball"},
      "works": ["d3dmetal"], "fails": ["dxmt", "dxvk"], "proof": "docs/KOMPATIBILITAET-0.4.md, Nachtrag 13.12.: picture on D3DMetal only; to be marked as an anti-cheat game (decision of 12.12.), so no way is tried by itself and it stays out of the quote"}
+  ],
+  "softAbout": "Soft proof: a way documented only by a start before StartEvidence.sinceStrict (13.12.2026), when a start counted as worked by rules since made stricter (the player's Quit Game after a picture, an end soon after it). Measured and shown apart, never in the quote, never taught to the sort learning. An entry moves to 'games' once a start after 13.12.2026 confirms the same first way by the strict count (start-evidence 'worked', no crash report since the start); then the pins rise.",
+  "soft": [
+    {"name": "Gunman Contracts - Stand Alone", "key": "steam.2421750", "featuresFrom": "evidence",
+     "kind": {"antiCheat":false,"apis":["d3d11","d3d12"],"bits":64,"engine":"unity","engineVersion":"6000.0","middleware":["dlss","steamworks"]},
+     "works": ["dxmt -force-d3d11"], "fails": [], "proof": "start-evidence and log of this Mac, 6.12.2026 (0.3.6): first start on dxmt -force-d3d11, picture in the game's own window, confirmed by LaunchHealth (worked), second start on the same way; not in the Läuft list",
+     "softBecause": "proven on 6.12.2026, before the strict count of 13.12.2026; no start since"}
   ]
 }

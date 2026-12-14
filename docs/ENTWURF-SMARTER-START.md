@@ -86,10 +86,15 @@ Seit Paket 3 misst `tests/StartGuessTest` mit der echten `profiles/way-rules.jso
 die eingebauten Regeln 20. Jede Regel der Liste braucht dort zwei belegte Spiele für sich und keines gegen sich, und sie darf die
 Quote nicht senken.
 
-**Nachmessung 14.12.2026 (`claude/quote-40-04`, 23 belegte Spiele statt 22):** Dazu kam Gunman Contracts (Unity 6, DX11 und DX12;
+**Nachmessung 14.12.2026 (`claude/quote-40-04`, berichtigt auf `claude/nachschub-04`):** Gunman Contracts (Unity 6, DX11 und DX12;
 erster Weg `dxmt -force-d3d11`, am 6.12. mit Bild bestätigt und ein zweiter Start auf demselben Weg; Beleg: Evidenz und
-Protokoll dieses Macs, nicht die Läuft-Liste). Quote **vorher 20/22 (91 %), nachher 21/23 (91 %)**, ein Treffer über den üblichen
-Weg, keine Regel beteiligt; bis 0.3.8 nur Dateien 15/23. Die Pins im Test stehen auf 15, 20, 21, 21. Blind unverändert **0/0**:
+Protokoll dieses Macs, nicht die Läuft-Liste) hätte die Quote auf 21/23 gebracht, ein Treffer über den üblichen Weg, keine Regel
+beteiligt. Der Beleg stammt aber von vor `StartEvidence.sinceStrict` (13.12.2026), als ein Start noch nach den alten, weicheren
+Regeln als gelungen galt. Darum steht das Spiel in der Fixture getrennt unter **`soft`** („weicher Beleg“, Begründung in `softAbout`
+und je Eintrag in `softBecause`): Die Messung zeigt es mit dem heutigen ersten Weg für sich („weicher Beleg (zählt nicht in die
+Quote): 1/1“), es zählt nicht in die Quote und lehrt das Sortenlernen nicht. **Die Quote bleibt 20/22 (91 %)**, die Pins bleiben
+14, 19, 20, 20 (eingebaute Regeln 20). Ein Eintrag wechselt nach `games`, sobald ein Start nach dem 13.12. denselben ersten Weg nach
+der strengen Zählung bestätigt (`worked` in der Evidenz, kein Absturzbericht seit dem Start); dann steigen die Pins. Blind unverändert **0/0**:
 In der Evidenz gibt es seit dem Einspielen am 14.12. 00:13 keinen Spielstart (letzter Eintrag 13.12. 00:56); das Werkzeug
 `tests/StartGuessProbe/blind-from-log.py` (Abschnitt 7) findet sie, sobald es sie gibt. 40 Spiele sind mit Belegen nicht
 erreichbar: Von den übrigen Spielen der Läuft-Liste und der Kompatibilitätsliste fehlt jedem ein bestätigter Weg auf winecx
@@ -486,8 +491,9 @@ Start sind, die Planzeile den ersten Weg bestätigt und das Ergebnis eindeutig i
 späterer Weg `worked`). Alles andere steht als „OPEN“ mit Grund da. Die Ausgabe (`--json`) ist ein Vorschlag für `blind.json`
 und wird nicht geschrieben. Test: `tests/test_blind_from_log.py`.
 
-Die Messung prüft: Ein belegtes Spiel braucht eine vorher notierte Vorhersage. Kein Spiel steht in beiden Dateien. Offene
-Einträge zeigt sie mit der Vorhersage, die die Regeln heute treffen würden.
+Die Messung prüft: Ein belegtes Spiel braucht eine vorher notierte Vorhersage. Kein Spiel steht in beiden Dateien, auch nicht im
+weichen Teil von `games.json`. Offene Einträge zeigt sie mit der Vorhersage, die die Regeln heute treffen würden. Das Werkzeug
+zählt Spiele aus `games` und `soft` als bekannt.
 
 „Fehlerbild → Abhilfe“ bleibt in `StartDiagnosis`. Jede neue Abhilfe braucht einen Test aus einem Protokoll.
 
@@ -588,7 +594,8 @@ Rockstar und die anderen aus der Starter-Erkennung), wird nicht mehr als Fehlsta
 - H5: Dying Light: kein Fehlalarm mehr.
 - H6: Batman: Vorhang mit laufender Zeit, und was Steam beim ersten Start fragt.
 - H7: Laufwerk „Games“ einhängen, Probe laufen lassen (`tests/StartGuessProbe/run.sh --json /Volumes/Games`). Die Fixture wächst nur um Spiele mit
-  belegtem Weg (14.12.: 24 Einträge, 23 gezählt; 40 ist nicht erreichbar), die Quote wird neu gemessen.
+  belegtem Weg (14.12.: 24 Einträge, 22 gezählt, dazu Gunman Contracts als weicher Beleg; 40 ist nicht erreichbar), die Quote wird
+  neu gemessen. Gunman Contracts einmal spielen: mit `worked` nach der strengen Zählung wechselt es von `soft` nach `games`.
   `d3d12From` bei Just Cause 4, Overwatch und Guardians.
 - H8: Ein neues Spiel ohne Profil, erster Start mit dem Testbau. Erststart-Statistik und Quote.
 - H9: Blinder Teil der Messung: Vorhersage aus der Planzeile notieren, dann spielen, dann eintragen (7). Nach dem Spielen:
