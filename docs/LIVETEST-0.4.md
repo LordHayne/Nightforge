@@ -9,6 +9,111 @@ Wahlen für Thomas. Die Schritte sind aus den Unterlagen der Zweige übernommen 
 
 Protokoll für alle Punkte: `~/Library/Application Support/Nightforge/Logs/wine.log`.
 
+## Vorab ohne Spiel (vor dem Einspielen bzw. direkt danach)
+
+Prüft, dass jede Komponente mit der sauberen Umgebung (`CleanEnvironment.swift`) noch startet und arbeitet, ohne dass ein Spiel
+startet. Es wird nichts gekauft, geladen oder abgemeldet. Alle Befehle lesen nur. Protokoll: `~/Library/Application Support/Nightforge/Logs/wine.log`
+(Nightforges eigene Zeilen beginnen mit `info:  [nightforge] `). Merke dir vor dem Öffnen die Zeilenzahl, dann zeigt `tail` nur Neues:
+
+```bash
+LOG="$HOME/Library/Application Support/Nightforge/Logs/wine.log"
+N=$(wc -l < "$LOG"); echo "$N"        # vor dem Öffnen von Nightforge
+tail -n +"$((N+1))" "$LOG" | grep '\[nightforge\]' | cut -c1-160    # danach
+```
+
+**Die Zeile „Environment: …“** (`CleanEnvironment.swift:94`, geschrieben von `App.swift:65` einmal je Nightforge-Start): sie erscheint
+nur, wenn Nightforge aus einer Shell gestartet wurde, und nennt Zahl und Namen der Variablen, die nicht weitergehen („CLAUDE_* (33)“),
+nie Werte. Aus dem Dock, per `build.sh --install` und per `scripts/install.sh` (beide öffnen jetzt mit `env -i`) fehlt sie. Fehlt sie nach
+dem Einspielen, ist das richtig. Steht dort noch `CLAUDE_*`, wurde Nightforge aus einer Sitzung geöffnet.
+
+```bash
+grep '\[nightforge\] Environment:' "$LOG" | tail -3 | cut -c1-200
+```
+
+**Ein Windows-Steam vom alten Stand behält seine alte Umgebung** bis zu seinem nächsten Neustart. Nightforge startet es wegen der
+Umgebung nicht neu: `steamConfigSignature` (`Engine.swift:207`) enthält sie nicht, und `ensureSteamRunning` (`Engine.swift:3181`) lässt ein
+laufendes Steam bei gleicher Signatur in Ruhe. Neu startet es nur, wenn sich eine Einstellung ändert („Steam restarts in the background:
+Steam's session settings changed“, `Engine.swift:3423`; ein beendetes laufendes Steam nennt „Steam ends: <Grund>“, `Engine.swift:3524`) oder
+bei den Gründen, die `restartSteamInBackground` und `stopSteam` nennen (Motorwechsel, Laufwerkszug, Spiel mit anderem msync/Retina/D3DMetal).
+Ob das Steam alt ist, sieht man an seiner Startzeit gegen den Einspielzeitpunkt: ist sie früher und steht nach dem Öffnen weder „The Windows
+Steam starts in the background“ noch „Steam ends“ im Protokoll, läuft es noch mit der alten Umgebung. Mit der neuen sicher: Steam einmal
+über Nightforge beenden lassen (zum Beispiel durch einen der Gründe oben) oder den Mac neu starten.
+
+```bash
+ps -axo lstart=,command= | grep -i '[s]team\\steam.exe' | cut -c1-60    # Startzeit des Windows-Steam
+grep -E '\[nightforge\] (Steam ends|Steam restarts)' "$LOG" | tail -5 | cut -c1-160
+```
+
+### Steam für Windows (unter Wine)
+
+1. **Handlung:** Nightforge öffnen. `startBackgroundSteam` (`LibraryModel.swift:3362`) ruft `ensureSteamRunning` auf; ohne laufendes Steam startet
+   es hier im Hintergrund (`-silent`). Liegt ein altes Steam schon da, passiert nichts (siehe oben). Kein Spiel.
+2. **Geklappt:** `The Windows Steam starts in the background at HH:MM:SS` (`Engine.swift:3795`), danach läuft `steam.exe` (der `ps`-Befehl oben), und
+   nach etwa zwei Minuten steht keine Zeile „Steam didn't come up …“ dazu. Ein ausdrückliches „Steam ist oben“ gibt es nicht.
+3. **Scheitern:** `Steam didn't come up on engine …` (`LibraryModel.swift:3469–3474`), `Steam's Wine session came up without Wine's network driver`
+   (`:3430`), `Steam isn't signed in after … s` (`:5470`, nur beim Spielstart). Im Bild: Wine-Fehlerfenster oder ein Steam, das nie als Prozess erscheint. Hält Steam für Mac das Konto, steht stattdessen `Steam switch: the Windows Steam waits …` (`Engine.swift:3792`): das ist kein Fehler.
+4. **Zusätzlich ohne Spiel:** Einstellungen › Launcher › Steam › Verwalten › „Open Steam“ zeigt das Windows-Steam-Fenster (`openSteam`, `LibraryModel.swift:7634`).
+
+```bash
+tail -n +"$((N+1))" "$LOG" | grep -E 'Windows Steam starts|Steam didn.t come up|Steam switch|network driver' | cut -c1-160
+```
+
+### Steam für Mac
+
+1. **Handlung:** Eine reine Prüfung ohne Spiel gibt es nicht. Nightforge startet Steam für Mac von selbst nur, wenn ein Mac-Download wartet
+   (`afterScan`, `LibraryModel.swift:3183`), und sonst beim Spielstart oder bei der Einrichtung. Ohne Mac-Download bleibt dieser Punkt offen.
+2. **Geklappt:** Ein Prozess `steam_osx` läuft, `~/Library/Application Support/Steam/logs/` bekommt neue Zeilen. Nightforge schreibt dazu nichts in
+   `wine.log`. Steam für Mac startet Nightforge über `NSWorkspace.openApplication` (`MacSteam.swift:256`), ohne Nightforges Umgebung: die saubere
+   Umgebung ändert an ihm nichts, nur an den Hilfsprogrammen (`MacSteam.run`).
+3. **Scheitern:** Steam öffnet nicht oder bleibt ohne Anmeldung; im Protokoll `Steam asks in a dialog of its own, its windows: …` (`MacSteam.swift:283`) nur,
+   wenn Nightforge sein Fenster nach vorn holt.
+
+```bash
+pgrep -lf steam_osx | cut -c1-80; ls -t "$HOME/Library/Application Support/Steam/logs" | head -3
+```
+
+### legendary (Epic)
+
+1. **Handlung:** Nightforge öffnen (oder wieder nach vorn holen, höchstens alle 15 Minuten, `LibraryModel.swift:523–546`): die Bibliothek wird mit
+   `legendary list --json --platform Windows` aktualisiert (`EpicStore.swift:449`). Sofort: Einstellungen › Launcher › Epic › Verwalten › „Try Again“
+   (nur sichtbar, wenn Epic „Nicht erreichbar“ zeigt). Kein Spiel, kein Download.
+2. **Geklappt:** Nightforge schreibt dazu keine `[nightforge]`-Zeile, und legendary schreibt kein Protokoll bei `list`. Erkennbar: Die Karte Epic zeigt „Angemeldet“ mit
+   Spielzahl, und `Epic/library.json` hat eine neue Änderungszeit.
+3. **Scheitern:** Die Karte zeigt „Nicht erreichbar“ mit „Couldn't reach Epic Games“ (`EpicStore.swift:459`) oder „Abgemeldet“. Ohne Netz ist das
+   Netz die Ursache, nicht die Umgebung; Gegenprobe: dieselbe Karte nach einem Neustart aus dem Dock.
+
+```bash
+ls -l "$HOME/Library/Application Support/Nightforge/Epic/library.json"; date
+```
+
+### gogdl (GOG)
+
+1. **Handlung:** dieselbe Aktualisierung wie bei Epic (`GOGStore.refresh`, `GOGStore.swift:240`). gogdl läuft dabei nur, wenn der gespeicherte Token abgelaufen
+   ist (`gogdl auth`, `GOGStore.swift:36`); sonst fragt Nightforge GOGs Schnittstelle selbst, ohne gogdl. Ein Lauf von gogdl ist also nicht
+   erzwingbar, ohne etwas herunterzuladen oder abzumelden; er kommt, sobald der Token (rund eine Stunde) abgelaufen ist und Nightforge aufgerufen wird.
+2. **Geklappt:** Karte GOG „Angemeldet“ mit Spielzahl, `GOG/library.json` neu. gogdl schreibt kein Protokoll, solange es klappt.
+3. **Scheitern:** „Nightforge's GOG helper didn't start“ (`GOGStore.swift:255`) auf der Karte; dazu schreibt Nightforge `GOG/Logs/auth.log`
+   (`GOGDL.swift:49`, ohne Tokens). Das ist das Zeichen, dass gogdl mit der sauberen Umgebung nicht anläuft. „Couldn't reach GOG“ ist das Netz.
+
+```bash
+ls -l "$HOME/Library/Application Support/Nightforge/GOG/library.json" "$HOME/Library/Application Support/Nightforge/GOG/Logs/auth.log" 2>&1 | cut -c1-140
+```
+
+### Battle.net (Mac-Client, `--exec`)
+
+1. **Handlung:** Einstellungen › Launcher › Battle.net › Verwalten › „Open Battle.net“ zeigt den Client (`BattleNetClient.show`, `Launchers.swift:254`). Den Client
+   startet Launch Services, nicht Nightforge; er trägt Nightforges Umgebung nicht. Mit Nightforges Umgebung läuft nur der zweite Start mit `--exec=launch …`
+   (`BattleNetStart.swift:216`, `DetachedProcess` mit der sauberen Umgebung), und den gibt es nur für einen Spielstart. Ohne Spiel ist `--exec` nicht prüfbar.
+2. **Geklappt (Client):** In `~/Library/Application Support/Battle.net/Logs/battle.net-*.log` stehen `Account manager state has changed to: Ready` (angemeldet)
+   und `GameController initialization complete` (bereit für Befehle). Nightforge schreibt dazu nichts in `wine.log`. Die Logs enthalten Mailadresse und Land: nur nach
+   diesen festen Zeilen suchen, nichts anderes anzeigen.
+3. **Scheitern:** Der Client öffnet sich nicht, oder es steht dort `UAuth: browser state changed: Login` zuletzt (dann will er die Anmeldung).
+
+```bash
+grep -h -o -E 'Account manager state has changed to: Ready|GameController initialization complete|Shutting down GameController' \
+  "$HOME/Library/Application Support/Battle.net/Logs/"battle.net-*.log 2>/dev/null | sort | uniq -c
+```
+
 ## Liste für heute Abend, Montag 14.12.
 
 Testbau `claude/testbau-abend-04` samt `claude/nachtrag-abend-04` (Stand siehe `docs/TODO.md`, Abschnitt „Testbau 14.12. abends“). Rückweg ist der Bau von

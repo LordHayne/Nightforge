@@ -4,6 +4,7 @@ gets it where it always did, and it quits a running copy first. Run against fold
 whose running apps are files. A real Nightforge is never asked or quit."""
 import pathlib
 import plistlib
+import re
 import subprocess
 import tempfile
 import unittest
@@ -216,3 +217,40 @@ class QuitTests(Folders):
         self.assertNotIn(f"quit {self.NIGHTFORGE}", self.log(), "Nightforge didn't run")
         self.assertFalse((self.user_apps / "Nachtschicht.app").exists())
         self.assertEqual(version(self.user_apps), "9.9")
+
+
+class OpenEnvironmentTests(Folders):
+    """The app is opened with what a Dock start gives it, not with the terminal's environment (14.12.2026: CLAUDE_*
+    from a coding session reached Wine). A stand-in for /usr/bin/open writes the environment it got to a file."""
+
+    def open_with(self, **extra):
+        stub = self.bin / "open-stub"
+        # STATE is not in the app's environment, so the stub carries its folder in its text.
+        stub.write_text(f'#!/bin/bash\nenv > "{self.state}/open-env"\necho "$@" > "{self.state}/open-args"\n')
+        stub.chmod(0o755)
+        self.install(NIGHTFORGE_NO_OPEN="", NIGHTFORGE_OPEN=str(stub), **extra)
+        environment = dict(line.split("=", 1) for line in (self.state / "open-env").read_text().splitlines() if "=" in line)
+        return environment, (self.state / "open-args").read_text().strip()
+
+    def test_the_app_is_opened_with_an_empty_base_environment(self):
+        environment, args = self.open_with(CLAUDECODE="1", CLAUDE_CODE_SESSION_ID="x", ANTHROPIC_BASE_URL="https://example.org",
+                                           PYTHONPATH="/tmp/py", DYLD_LIBRARY_PATH="/tmp/lib", USER="test", LANG="de_DE.UTF-8")
+        self.assertEqual(args, str(self.applications / "Nightforge.app"))
+        self.assertEqual(environment["PATH"], "/usr/bin:/bin:/usr/sbin:/sbin")
+        self.assertEqual(environment["HOME"], str(self.home))
+        self.assertEqual(environment["USER"], "test")
+        for name in ("CLAUDECODE", "CLAUDE_CODE_SESSION_ID", "ANTHROPIC_BASE_URL", "PYTHONPATH", "DYLD_LIBRARY_PATH", "LANG"):
+            self.assertNotIn(name, environment, name)
+
+    def test_the_names_are_the_ones_build_sh_hands_on(self):
+        build = (ROOT / "build.sh").read_text()
+        install = SCRIPT.read_text()
+        pattern = r"for name in ([A-Za-z_ ]+); do"
+        self.assertEqual(re.search(pattern, install).group(1), re.search(pattern, build).group(1))
+
+    def test_no_open_leaves_it_closed(self):
+        stub = self.bin / "open-stub"
+        stub.write_text(f'#!/bin/bash\ntouch "{self.state}/opened"\n')
+        stub.chmod(0o755)
+        self.install(NIGHTFORGE_OPEN=str(stub))
+        self.assertFalse((self.state / "opened").exists())

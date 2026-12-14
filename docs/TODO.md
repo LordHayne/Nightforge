@@ -45,8 +45,10 @@ directly through its full path“), und Nightforge reichte sie bei jedem Start d
 - [ ] **Live prüfen** (mit dem nächsten Testbau): nach dem Einspielen aus einer Sitzung in `wine.log` die Zeile „Environment: …“
   (sie nennt die `CLAUDE_*`); ein Spiel über Steam, eines über Epic und eines über GOG starten; die Zeile fehlt bei einem Start
   aus dem Dock. Ein Steam, das noch vom alten Stand läuft, behält seine alte Umgebung bis zu seinem nächsten Neustart.
-- [ ] Offen, nicht in diesem Zweig: `scripts/install.sh` öffnet die App am Ende mit `open` aus dem Terminal des Spielers. Die App
-  filtert seitdem selbst; nur ihre eigene Umgebung trägt dann noch die des Terminals.
+- [x] `scripts/install.sh` öffnet die App am Ende mit `open` aus dem Terminal des Spielers. Die App
+  filtert seitdem selbst; nur ihre eigene Umgebung trägt dann noch die des Terminals. Erledigt (15.12., `claude/testbau-dienstag-04`): `open_clean` in
+  `install.sh` öffnet mit `env -i` und derselben Liste wie `build.sh --install`; Tests `OpenEnvironmentTests` in `tests/test_install_script.py`.
+  Dazu der Abschnitt „Vorab ohne Spiel“ in `docs/LIVETEST-0.4.md`.
 
 ## Epics Gratisspiel auf der Startseite (14.12., `claude/epic-gratis-04`)
 

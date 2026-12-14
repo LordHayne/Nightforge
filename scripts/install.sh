@@ -174,6 +174,19 @@ install_target() {
 
 # Everything runs from here, called on the script's last line: a download cut short by `curl | bash`
 # then runs nothing at all instead of half the steps.
+# Opens the app with what an app gets from the Dock, not with this terminal's environment: `open` hands the app its own
+# ("Opened applications inherit environment variables just as if you had launched the application directly through its
+# full path", man open). Same list as build.sh --install; the app filters what it passes on as well
+# (Sources/Nightforge/CleanEnvironment.swift). NIGHTFORGE_OPEN is for the tests: a stand-in for /usr/bin/open.
+open_clean() {
+  local clean name
+  clean=(PATH=/usr/bin:/bin:/usr/sbin:/sbin HOME="$HOME" TMPDIR="${TMPDIR:-$(getconf DARWIN_USER_TEMP_DIR)}")
+  for name in USER LOGNAME SHELL SSH_AUTH_SOCK __CF_USER_TEXT_ENCODING COMMAND_MODE; do
+    [ -n "${!name:-}" ] && clean+=("$name=${!name}")
+  done
+  env -i "${clean[@]}" "${NIGHTFORGE_OPEN:-/usr/bin/open}" "$1"
+}
+
 main() {
   [ "$(uname -s)" = "Darwin" ] || fail "Nightforge runs on macOS only."
   [ "$(uname -m)" = "arm64" ] || fail "Nightforge needs a Mac with Apple silicon (M1 or newer)."
@@ -223,7 +236,7 @@ main() {
       echo "  An older copy is still in $other. It stays as it was; you can move it to the Bin."
     fi
   done
-  [ -n "${NIGHTFORGE_NO_OPEN:-}" ] || open "$target/$APP"
+  [ -n "${NIGHTFORGE_NO_OPEN:-}" ] || open_clean "$target/$APP"
 }
 
 main "$@"
