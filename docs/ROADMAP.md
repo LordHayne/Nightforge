@@ -69,8 +69,9 @@ wenn sie einer Version zugeordnet sind.
       `claude/smarter-start-p2-04`: die genannte Ebene kommt auf die Leiter, die Diagnose zählt nur Zeilen der Spielprozesse, R3 eingebaut.
       Paket 3 (Regeln als Daten) fertig 13.12. auf `claude/smarter-start-p3-04`: `profiles/way-rules.json` mit R1 und R2b, im App-Paket
       und als `wayRules` in der signierten Liste; Berichte nur noch ohne Datei-Befund (R5), Sortenlernen nur bei gleicher
-      Engine-Version (R6), Anti-Cheat-Spiele unberührt. Quote 20 von 22, gehalten in `tests/StartGuessTest`, dazu ein blinder Teil (14.12.: 21 von 23 mit Gunman Contracts, blind 0/0; Werkzeug
-      `tests/StartGuessProbe/blind-from-log.py` für die Einträge aus echten Starts).
+      Engine-Version (R6), Anti-Cheat-Spiele unberührt. Quote 20 von 22, gehalten in `tests/StartGuessTest`, dazu ein blinder Teil (blind 0/0; Werkzeug
+      `tests/StartGuessProbe/blind-from-log.py` für die Einträge aus echten Starts) und ein weicher Teil (14.12.: Gunman Contracts,
+      belegt vor der strengen Zählung, getrennt gezeigt, nicht in der Quote, bis ein Start nach dem 13.12. es bestätigt).
       Paket 4 (Erkennung) fertig 13.12. auf `claude/smarter-start-p4-04`: Ubisoft Connect bei 32-Bit-Spielen und über die Installer,
       `d3d12From` in `GameKind`, vier weitere Anti-Cheat-Systeme nach Dateinamen, Probe `tests/StartGuessProbe` zum Nachmessen auf dem
       Laufwerk (liest nur). Quote unverändert 20 von 22.
@@ -229,6 +230,15 @@ wenn sie einer Version zugeordnet sind.
       Migration, Optionsblatt 8 → 2, Einstellungen 6 → 4 Tabs, „⋯“ auf der Spielseite, drei Chips in der Bibliothek, keine
       automatischen Grafikwegwechsel bei Anti-Cheat; die Overlay-Kachel „Bildrate“ ist seit 14.12. (`claude/nachtrag-abend-04`) der Umschalter
       Automatisch / Am schnellsten (nicht am Bildschirm gesehen). Namen sind Platzhalter in `MenuNames.swift`.
+- [ ] **Nichts Fremdes erreicht die Spiele** (Befund 14.12. beim Einspielen: die `CLAUDE_*`-Variablen einer Sitzung kamen über
+      `open` und Nightforge bis in Wine und die Spiele). **Gebaut** auf `claude/nachschub-04`: `CleanEnvironment.swift` lässt nur
+      durch, was macOS jeder App gibt, Sprache und Test-Heim, dazu Nightforges eigene Familien (WINE*, DXMT_, D3DM_, …); DYLD_* nie,
+      außer Nightforges eigenem. Alle Startwege nehmen sie (Wine, Steam, Legendary, GOGDL, Flaschen, Helfer, Systemwerkzeuge);
+      `./build.sh --install` öffnet den Testbau mit `env -i` und der Grundliste. Tests `tests/CleanEnvironmentTest`,
+      `tests/test_install_environment.py`. Live noch nicht gesehen (`docs/TODO.md`, „Saubere Umgebung“).
+- [x] **Jeder Steam-Neustart nennt seinen Grund** (Live-Runde 8.12.: zwei Neustarts kurz nach dem Öffnen ohne Grund).
+      Erledigt 14.12. auf `claude/nachschub-04`: `Engine.stopSteam` verlangt einen Grund und schreibt „Steam ends: …“, alle
+      Neustarts schreiben „Steam restarts in the background: …“; das Protokoll seit 13.12. hat keinen Neustart ohne Grund.
 - [ ] **VR schön verpackt** (Entscheidung Thomas, 13.12.): PC-VR auf der Quest 3 ohne Entwicklermodus, mit Koppeln und Start
       aus der Brille, die Bedienung als „Leinwand im Headset“. Stand: Prototyp auf `claude/vr-prototyp-04-1a62b0` (im Testbau),
       Stufe L1 ist Block D3 in `docs/LIVETEST-0.4.md`; Koppeln, Start aus der Brille und der Weg ohne Entwicklermodus sind

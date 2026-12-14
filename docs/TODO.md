@@ -20,6 +20,34 @@ Kette fertig wird, kommt dazu; was nicht, bleibt draußen. Liste für den Abend:
 - [x] Enthalten: `claude/nachtrag-abend-04`: Overlay-Kachel „Grafik“ als Umschalter Automatisch / Am schnellsten (Menü-Umbau, siehe dort) und
   Epics Gratisspiel: Abruf nicht mehr an die Karte gebunden, eine Protokollzeile je Ausgang, nachsichtigere Auswertung.
 
+## Saubere Umgebung (14.12., `claude/nachschub-04`)
+
+Befund beim Einspielen am 14.12.: Nightforge gab die Umgebung der Shell, aus der es geöffnet wurde, an Wine und die Spiele weiter,
+so kamen die `CLAUDE_*`-Variablen einer Sitzung (mit Kennungen und einem Token) bis in die Spiele. `open` gibt seine Umgebung an
+die App weiter (`man open`: „Opened applications inherit environment variables just as if you had launched the application
+directly through its full path“), und Nightforge reichte sie bei jedem Start durch.
+- [x] **Gebaut:** `CleanEnvironment.swift` (reine Funktion `filtered`, Erlaubt-Liste mit Begründung je Name): was macOS jeder App
+  gibt (HOME, USER, LOGNAME, PATH, SHELL, TMPDIR, SSH_AUTH_SOCK, `__CF_USER_TEXT_ENCODING`, COMMAND_MODE, XPC_SERVICE_NAME,
+  XPC_FLAGS, `__CFBundleIdentifier`, LaunchInstanceID, SECURITYSESSIONID), Sprache (LANG, LANGUAGE, LC_*), CFFIXED_USER_HOME
+  (Test-Heim), dazu die Familien, die Nightforge selbst setzt (WINE*, CX_, D3DM_, DXMT_, DXVK_, VKD3D_, MVK_, MTL_, VK_, MESA_,
+  ROSETTA_, NIGHTFORGE_, DISABLE_NIGHTFORGE_). DYLD_* nie; Nightforges eigenes DYLD_INSERT_LIBRARIES (DockHider) kommt nach dem
+  Filter. Alles andere bleibt zurück. Alle Startwege nehmen `CleanEnvironment.inherited`: `Engine.environment(wine:)` (Wine,
+  wineserver, Steam, regedit, winetricks, Spiele), Legendary, GOGDL, `Launcher.launch` (CrossOver-Flaschen), `Subprocess.run` und
+  `DetachedProcess` ohne eigene Umgebung (Helfer, `/usr/bin/open`, Skripte, Steam für Mac per `steam_osx`, Battle.net, GOG-Mac-Spiele),
+  jeder eigene `Process` (Systemwerkzeuge). Starts über NSWorkspace bekamen Nightforges Umgebung nie (laut `NSWorkspace.h` nur die
+  der Konfiguration, sonst leer, plus die des Systems). Beim Start schreibt Nightforge eine Zeile „Environment: n variables
+  Nightforge was started with reach no program it starts: …“ (nur Namen, keine Werte), wenn etwas zurückblieb.
+- [x] **`./build.sh --install`** öffnet die App mit `env -i` und der Grundliste vor `/usr/bin/open` (PATH wie launchd ihn einer
+  App gibt), so hat der Testbau dieselbe Umgebung wie ein Start aus dem Dock.
+- [x] **Tests:** `tests/CleanEnvironmentTest` (erfundene Umgebung; Subprocess und DetachedProcess mit `/usr/bin/env`; Engines,
+  legendarys und gogdls Umgebung; Quelltext: kein anderer Lesezugriff auf die Umgebung, jeder `Process` setzt eine),
+  `tests/test_install_environment.py` (was `build.sh` der App gibt).
+- [ ] **Live prüfen** (mit dem nächsten Testbau): nach dem Einspielen aus einer Sitzung in `wine.log` die Zeile „Environment: …“
+  (sie nennt die `CLAUDE_*`); ein Spiel über Steam, eines über Epic und eines über GOG starten; die Zeile fehlt bei einem Start
+  aus dem Dock. Ein Steam, das noch vom alten Stand läuft, behält seine alte Umgebung bis zu seinem nächsten Neustart.
+- [ ] Offen, nicht in diesem Zweig: `scripts/install.sh` öffnet die App am Ende mit `open` aus dem Terminal des Spielers. Die App
+  filtert seitdem selbst; nur ihre eigene Umgebung trägt dann noch die des Terminals.
+
 ## Epics Gratisspiel auf der Startseite (14.12., `claude/epic-gratis-04`)
 
 - [x] **Gebaut, nicht live gesehen:** `EpicFreeGames.swift` (Auswertung als reine Funktion, Anfrage, Abrufregel), `EpicFreeCard.swift` (Modell mit
@@ -42,8 +70,6 @@ Kette fertig wird, kommt dazu; was nicht, bleibt draußen. Liste für den Abend:
 - [ ] Live prüfen (optional, `docs/LIVETEST-0.4.md`): in `wine.log` die Zeile „Epic free games: …“ kurz nach dem Start, danach der Ordner in Caches; echter Feed (Host ohne `-ipv4`, Land aus dem System), ob das Pad die Karte erreicht (Zone `.extra`: auf Home ↓ zu den Knöpfen des Spiels, dann → zur Karte, ← zurück, ↑ zu den Spielen; Reihenfolge ist in `PadRulesTest` geprüft, am Gerät nicht),
       Platz bei kleinen Fenstern und am Fernseher, Karte weg bei Flugmodus.
 - [ ] Danach ausbauen (Entdecken): „Nächste Woche“ als eigene Karte, Cover im Bildspeicher der Spiele statt eigener Datei.
-- [ ] build.sh --install: die App mit sauberer Umgebung öffnen (z. B. über open/launchd statt geerbter Shell-Umgebung). Bisher erbt Nightforge die Umgebung der aufrufenden
-      Sitzung, so kamen `CLAUDE_*`-Variablen bis in die Spiele. Gefunden am 14.12. beim Einspielen des Gesamtstands.
 
 ## Konsolenmodus am Fernseher (13.12., `claude/konsole-vollbild-04`, Befund Thomas am Fernseher 12./13.12.)
 
@@ -125,10 +151,13 @@ Kette fertig wird, kommt dazu; was nicht, bleibt draußen. Liste für den Abend:
 
 ## Smarter Start (13.12., `claude/smarter-start-plan-04`, Plan in `docs/ENTWURF-SMARTER-START.md`)
 
-- **Messung steht:** `tests/StartGuessTest` sagt für 23 belegte Spiele (Fixture `tests/StartGuessTest/fixtures/games.json`) den
-  ersten Weg voraus, mit dem Weg der App (`LaunchHealth.decide`) und der echten `profiles/way-rules.json`. Bis 0.3.8 15 von 23
-  (14.12.: Gunman Contracts dazu, vorher 14 von 22), „immer WineD3D“ 5, mit den Regeln ohne PCGamingWiki 20, mit 21, die ganze App 21 (91 %). Der Test hält 15, 20 und 21 fest. Jedes neu
-  belegte Spiel zuerst in die Fixture, dann messen. Blinder Teil (`fixtures/blind.json`, „blind: n/m“): noch leer (seit dem Einspielen am 14.12. 00:13 kein Spielstart in der Evidenz), füllt Live-Block H9 mit
+- **Messung steht:** `tests/StartGuessTest` sagt für 22 belegte Spiele (Fixture `tests/StartGuessTest/fixtures/games.json`) den
+  ersten Weg voraus, mit dem Weg der App (`LaunchHealth.decide`) und der echten `profiles/way-rules.json`. Bis 0.3.8 14 von 22,
+  „immer WineD3D“ 5, mit den Regeln ohne PCGamingWiki 19, mit 20, die ganze App 20 (91 %). Der Test hält 14, 19 und 20 fest. Jedes neu
+  belegte Spiel zuerst in die Fixture, dann messen. **Weicher Beleg** (14.12., `claude/nachschub-04`): Gunman Contracts (belegt am 6.12.,
+  vor der strengen Zählung `StartEvidence.sinceStrict`) steht getrennt unter `soft` in der Fixture, die Ausgabe nennt es für sich
+  („weicher Beleg (zählt nicht in die Quote): 1/1“), es zählt nicht in die Quote. Nach einem Start mit `worked` nach dem 13.12. wechselt
+  es nach `games`, dann 21 von 23 und die Pins steigen. Blinder Teil (`fixtures/blind.json`, „blind: n/m“): noch leer (seit dem Einspielen am 14.12. 00:13 kein Spielstart in der Evidenz), füllt Live-Block H9 mit
   `python3 tests/StartGuessProbe/blind-from-log.py` (schlägt klare Fälle vor, schreibt nichts). 40 Spiele sind nicht erreichbar: Rise of
   the Tomb Raider (Weg nicht bestätigt), Palworld, 7 Days to Die, Deadlock (nur Wine 11.18) brauchen erst einen Lauf auf winecx. Nach dem
   Einhängen von „Games“: `tests/StartGuessProbe/run.sh --json /Volumes/Games`, nur Spiele mit belegtem Weg in die Fixture.
@@ -282,7 +311,7 @@ Kette fertig wird, kommt dazu; was nicht, bleibt draußen. Liste für den Abend:
 - Die 52.000 Zeilen weniger in `pcgw.json` sind gewollt: das Skript nimmt seit d8af4063 nur das DRM der Steam-Fassung. Die App liest die Datei nie.
 - Fortnite (`epic.fn`) wechselt im Vorschlag von `antiCheat` auf `antiCheatOnline` (AreWeAntiCheatYet: Supported/Running). Die App ließ eine Nur-online-Sperre bei Epic bisher gar nicht gelten (auch 35 andere Epic-Spiele). Zweig `claude/kleinteile-038`: die App wendet sie bei Epic an, wenn Epic selbst „CanRunOffline“ verneint (installiert: legendarys `can_run_offline`, sonst `customAttributes.CanRunOffline` der Bibliotheksliste; nichts bekannt: keine Sperre), und `build-profiles.py` hält Fortnite über `EPIC_ONLINE_ONLY_GAMES` bei einer vollen Sperre, das schützt ältere Apps. **PR #40 erst nach diesem Zweig mergen.** Live offen: ob legendarys Liste `CanRunOffline` für nicht installierte Spiele wirklich liefert (Seite eines Epic-Spiels, das nur online läuft).
 - „Update components“ war am 8.12. einmal rot (eine Quelle nicht erreichbar), davor grün.
-- Jeder Steam-Neustart nennt seinen Grund: `Engine.restartSteamInBackground(_:reason:)` schreibt „Steam restarts in the background: <Grund>“ ins Protokoll (wine.log). Die zwei Neustarts der Live-Runde vom 8.12. sind beim nächsten Mal damit zu erklären.
+- Jeder Steam-Neustart nennt seinen Grund: `Engine.restartSteamInBackground(_:reason:)` und `restartHungSteam` schreiben „Steam restarts in the background: <Grund>“ ins Protokoll (wine.log), jedes Beenden eines laufenden Steam „Steam ends: <Grund>“ (`Engine.stopSteam(…, reason:)`, seit 14.12.). Die zwei Neustarts der Live-Runde vom 8.12. sind beim nächsten Mal damit zu erklären.
 
 ## Epic-Spiele anderer Launcher (11.12., 0.3.8)
 
@@ -312,10 +341,17 @@ Die Pflichtpunkte aus [LIVETEST-0.3.7.md](LIVETEST-0.3.7.md) sind bestanden. Off
   MetalFX 0x10DE/0x66AF, 4.0b3 0x10DE/0x2684. Nightforge hat darauf keinen Zugriff, der Cache von D3DMetal blieb liegen.
   In „Bleibt außerhalb von Nightforge“ der Shader-Liste aufnehmen; offen, ob der Rückweg auf 3.0 noch einmal sichtbar
   kompiliert.
-- [ ] **Zwei Neustarts von Steam kurz nach dem Öffnen, ohne Grund im Protokoll** (13:24:45 und 13:25:33). In der Zeit
-  wurde das externe Laufwerk eingesteckt, `libraryfolders.vdf` trägt 13:25:43. `Engine.restartSteamInBackground` nennt
-  keinen Grund. Anfangen: Grund als Parameter und eine Protokollzeile je Aufrufer (`DriveMoves`, `DriveTakeover`,
-  `Launchers`, `MacSteamPrep`, `LibraryModel`), dann prüfen, ob ein Laufwerk zwei Neustarts auslöst.
+- [x] **Zwei Neustarts von Steam kurz nach dem Öffnen, ohne Grund im Protokoll** (13:24:45 und 13:25:33, 8.12.). **Erledigt 14.12.
+  (`claude/nachschub-04`):** Alle Wege durchgesehen, die Steam beenden und wieder starten. Ohne Grund waren noch: jedes
+  `Engine.stopSteam` (das Beenden selbst schrieb nichts; `Engine.uninstall` startet Steam gleich danach neu, die Starts von Epic- und
+  GOG-Spielen beenden Steam für eine eigene Sitzung mit anderem D3DMetal, msync oder Retina, der Motorwechsel, Steam-Wechsel und
+  Laufwerke), `restartHungSteam` (nur „Wine session ends: …“), und `restartStuckSteam` schrieb „Steam did not come up“ auch, wenn ein
+  Spiel den Neustart für seine Einstellungen brauchte (so am 13.12. 00:32 bei Far Cry 3). Jetzt verlangt `stopSteam` einen Grund und
+  schreibt „Steam ends: <Grund>“, sobald es ein laufendes Steam beendet (nil nur, wo die Zeile davor schon steht: Neustart, „Steam
+  sleeps“, „Steam switch“); `restartHungSteam` schreibt dieselbe Neustartzeile wie `restartSteamInBackground`; `restartStuckSteam` nennt
+  je Aufrufer den Grund. Protokoll dieses Macs seit 13.12. (nur gelesen): sechs Starts von Steam im Hintergrund, keiner ohne Grund
+  davor (13.12. 00:33 nach „Steam restarts for Far Cry 3 …“, die übrigen fünf nach dem Öffnen von Nightforge). Steams eigener
+  Neustart nach einem Update bleibt ohne Zeile von Nightforge (Steam startet sich selbst). Test: `tests/SteamStopTest` (`stopReasons`).
 - [ ] **Der Import einer D3DMetal-Fassung entfernt die mitgelieferte** („Wine session ends: D3DMetal is removed“,
   `Components/d3dmetal` ist danach weg). Prüfen, ob der Rückweg auf 3.0 ohne Apples .dmg angeboten wird.
 
