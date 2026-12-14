@@ -239,6 +239,10 @@ wenn sie einer Version zugeordnet sind.
 - [x] **Jeder Steam-Neustart nennt seinen Grund** (Live-Runde 8.12.: zwei Neustarts kurz nach dem Öffnen ohne Grund).
       Erledigt 14.12. auf `claude/nachschub-04`: `Engine.stopSteam` verlangt einen Grund und schreibt „Steam ends: …“, alle
       Neustarts schreiben „Steam restarts in the background: …“; das Protokoll seit 13.12. hat keinen Neustart ohne Grund.
+- [x] **Zurück auf D3DMetal 3.0 ohne Apples .dmg** (Live-Runde 8.12.: nach 4.0 Beta 3 fehlte `Components/d3dmetal`). Geprüft
+      14.12. auf `claude/nachschub-04`, kein Code geändert: Weg war die 3.0 durch „Entfernen“ im D3DMetal-Blatt, nicht durch den
+      Import. Zurück geht es über „Von Nightforge laden“ im selben Blatt, und nach einem Entfernen holt eine importierte Beta die
+      3.0 der Liste von selbst mit. Test `tests/D3DMetalTest` (`wayBack`); Einzelheiten in `docs/TODO.md`.
 - [ ] **VR schön verpackt** (Entscheidung Thomas, 13.12.): PC-VR auf der Quest 3 ohne Entwicklermodus, mit Koppeln und Start
       aus der Brille, die Bedienung als „Leinwand im Headset“. Stand: Prototyp auf `claude/vr-prototyp-04-1a62b0` (im Testbau),
       Stufe L1 ist Block D3 in `docs/LIVETEST-0.4.md`; Koppeln, Start aus der Brille und der Weg ohne Entwicklermodus sind

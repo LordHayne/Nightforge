@@ -43,6 +43,7 @@ struct D3DMetalTest {
         engineFiles(work)
         unrealWarning(work)
         beside(work)
+        wayBack(work)
         perGame()
 
         print(failures == 0 ? "✓ D3DMetal" : "\(failures) failed")
@@ -251,6 +252,74 @@ struct D3DMetalTest {
               "only a beta stays beside, and only where there's a standard one")
         check(V.keptImports(chosen: "3.0", beside: "4.0b3") == ["3.0", "4.0b3"] && V.keptImports(chosen: nil, beside: nil).isEmpty,
               "kept imports")
+    }
+
+    // MARK: Back to 3.0 without Apple's disk image (live round 8.12.)
+
+    /// The live round of 8.12. went 3.0 → 4.0 beta 3 → 3.0, and `Components/d3dmetal` was gone afterwards. The log's
+    /// "Wine session ends: D3DMetal is removed" is the sheet's "Remove" (D3DMetalFlow.removeD3DMetal, its one caller):
+    /// an import never touches Nightforge's download. The way back to 3.0 needs no disk image from Apple – the download
+    /// the sheet offers while the list has one, and after a removal a beta's import brings it back by itself.
+    static func wayBack(_ work: URL) {
+        typealias V = D3DMetalVersions
+        guard let list = manifest(d3dmetal: "3.0"), let component = list.component("d3dmetal") else {
+            check(false, "way back: the test list holds D3DMetal 3.0")
+            return
+        }
+        let components = fresh(work, "wayback-components")
+        let folder = fresh(work, "wayback")
+        // Nightforge's 3.0 as ComponentStore leaves it: the package's lib/ under its folder, the list's SHA-256 beside it.
+        let download = components.appendingPathComponent("d3dmetal/3.0", isDirectory: true)
+        let laidOut = fresh(work, "wayback-package")
+        toolkit(at: laidOut, version: "3.0", marker: "list")
+        try? fm.createDirectory(at: download.appendingPathComponent("nightforge-d3dmetal-3.0", isDirectory: true), withIntermediateDirectories: true)
+        try? fm.moveItem(at: laidOut.appendingPathComponent("redist/lib"), to: download.appendingPathComponent("nightforge-d3dmetal-3.0/lib"))
+        write(component.sha256, to: download.appendingPathComponent(".sha256"))
+        func standard() -> D3DMetalSupply.Current? { Supply.current(manifest: list, componentsRoot: components, folder: folder) }
+        func fromThisMac() -> Bool { standard().flatMap { V.standardPayload($0, componentsRoot: components) } == download }
+
+        // Runs 1 and 2: Nightforge's 3.0, chosen in the sheet ("Download from Nightforge").
+        Supply.save(.init(source: .nightforge, version: nil, accepted: Date()), in: folder)
+        check(standard()?.origin == .download(component) && fromThisMac(), "way back: the list's 3.0 is the standard, its files on this Mac")
+
+        // Run 3: Apple's 4.0 beta 3 imported. It goes into the import folder and waits beside the standard one.
+        toolkit(at: fresh(work, "wayback-source-4"), version: "4.0b3")
+        let beta = try? Supply.importToolkit(from: work.appendingPathComponent("wayback-source-4"), into: folder, verify: { _ in true }, known: known())
+        check(beta == "4.0b3" && V.betaImport(standardThere: standard() != nil, inEngine: true, canDownload: Supply.canDownload(list)) == .beside,
+              "way back: the beta waits beside the standard one")
+        // What a finished setup prunes with Nightforge's download chosen (D3DMetalFlow.finishD3DMetal): imports only.
+        Supply.pruneImports(keeping: nil, in: folder)
+        check(fm.fileExists(atPath: download.appendingPathComponent(".sha256").path) && fromThisMac() && V.imported4(in: folder) == "4.0b3",
+              "way back: after the import the list's 3.0 is still on this Mac, the beta beside it")
+        // Run 4: a game on the standard one after a session on the beta. The engine takes the 3.0 back from this Mac.
+        check(V.needsSwap(wanted: nil, standard: standard()?.version, deployed: "apple-4.0b3") && V.label(nil, standard: standard()?.version) == "3.0",
+              "way back: after a session on the beta the engine swaps back to 3.0")
+
+        // The answer 0.3.7 left (an imported beta was every game's): the list's 3.0 comes back by itself.
+        Supply.save(.init(source: .apple, version: "4.0b3", accepted: Date()), in: folder)
+        check(standard()?.origin == .download(component) && fromThisMac(), "way back: an answer naming the beta takes the list's 3.0")
+
+        // Apple's own 3.0 imported, as on 8.12. at 14:25: the download stays, and the sheet's first button takes it again.
+        toolkit(at: fresh(work, "wayback-source-3"), version: "3.0")
+        _ = try? Supply.importToolkit(from: work.appendingPathComponent("wayback-source-3"), into: folder, verify: { _ in true }, known: known())
+        Supply.save(.init(source: .apple, version: "3.0", accepted: Date()), in: folder)
+        Supply.pruneImports(keeping: "3.0", in: folder)
+        check(standard()?.version == "apple-3.0" && fm.fileExists(atPath: download.appendingPathComponent(".sha256").path),
+              "way back: Apple's 3.0 is the standard, the list's 3.0 stays where it was")
+        Supply.save(.init(source: .nightforge, version: nil, accepted: Date()), in: folder)  // what downloadD3DMetal records
+        check(standard()?.origin == .download(component) && fromThisMac(), "way back: Download from Nightforge takes the 3.0 on this Mac, nothing to fetch")
+
+        // "Remove" takes every copy away, the list's 3.0 too – and only "Remove" does.
+        Supply.removeAll(componentsRoot: components, folder: folder)
+        check(!fm.fileExists(atPath: components.appendingPathComponent("d3dmetal").path) && standard() == nil,
+              "way back: removed, nothing left and nothing adopted")
+        check(Supply.canDownload(list), "way back: the sheet still offers Nightforge's download")
+        // A beta imported now makes Nightforge's download the standard again (D3DMetalFlow.importD3DMetal records that).
+        check(V.betaImport(standardThere: standard() != nil, inEngine: false, canDownload: Supply.canDownload(list)) == .downloadStandard,
+              "way back: a beta imported after the removal brings Nightforge's download along")
+        Supply.save(.init(source: .nightforge, version: nil, accepted: Date()), in: folder)
+        check(standard()?.origin == .download(component) && standard().flatMap { V.standardPayload($0, componentsRoot: components) } == nil,
+              "way back: the list's 3.0 again; ensureEngine fetches it, no disk image from Apple")
     }
 
     static func perGame() {

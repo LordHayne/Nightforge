@@ -352,8 +352,17 @@ Die Pflichtpunkte aus [LIVETEST-0.3.7.md](LIVETEST-0.3.7.md) sind bestanden. Off
   je Aufrufer den Grund. Protokoll dieses Macs seit 13.12. (nur gelesen): sechs Starts von Steam im Hintergrund, keiner ohne Grund
   davor (13.12. 00:33 nach „Steam restarts for Far Cry 3 …“, die übrigen fünf nach dem Öffnen von Nightforge). Steams eigener
   Neustart nach einem Update bleibt ohne Zeile von Nightforge (Steam startet sich selbst). Test: `tests/SteamStopTest` (`stopReasons`).
-- [ ] **Der Import einer D3DMetal-Fassung entfernt die mitgelieferte** („Wine session ends: D3DMetal is removed“,
-  `Components/d3dmetal` ist danach weg). Prüfen, ob der Rückweg auf 3.0 ohne Apples .dmg angeboten wird.
+- [x] **Der Import einer D3DMetal-Fassung entfernt die mitgelieferte** („Wine session ends: D3DMetal is removed“,
+  `Components/d3dmetal` ist danach weg). Prüfen, ob der Rückweg auf 3.0 ohne Apples .dmg angeboten wird. **Geprüft 14.12.
+  (`claude/nachschub-04`), kein Code geändert:** Nicht der Import hat die 3.0 entfernt, sondern „Entfernen“ im D3DMetal-Blatt.
+  Die Protokollzeile hat nur diesen einen Aufrufer (`D3DMetalFlow.removeD3DMetal`, nach der Rückfrage); am 8.12. stand sie um
+  13:55 zwischen Lauf 2 und 3, und `choice.json` trägt danach eine neue Zustimmung (12:55:42 UTC). Ein Import schreibt nur in
+  `D3DMetal/Apple/<Fassung>`, `pruneImports` räumt nur dort, und `Engine.removeUnusedComponents` behält die Fassung, die die
+  Komponentenliste nennt (3.0). Rückwege ohne .dmg, solange die Liste D3DMetal 3.0 hat: „Von Nightforge laden“ im selben Blatt
+  (nimmt die 3.0 vom Mac, wenn sie noch da ist, sonst lädt `ensureEngine` sie); eine Antwort, die eine Beta nennt (Stand 0.3.7),
+  fällt von selbst auf die 3.0 der Liste zurück; eine Beta, die nach dem Entfernen importiert wird, holt die 3.0 der Liste mit
+  (`downloadStandard`). Am 8.12. ging der Rückweg über Apples 3.0-.dmg (14:25), deshalb fehlt `Components/d3dmetal` auf diesem
+  Mac bis heute. Test: `tests/D3DMetalTest` (`wayBack`).
 
 ## Leistungs-Audit (8.12., `claude/leistung-audit-04`)
 
