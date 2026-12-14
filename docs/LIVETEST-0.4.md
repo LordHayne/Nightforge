@@ -39,7 +39,9 @@ mit AV-Receiver am Mac. Pflichtpunkte zuerst, je Spielstart sind mehrere Punkte 
 **Optional, nach Zeit:** ein Unity-Spiel (OxyRail oder GTFO) ohne Fehlalarm beim Beenden (H12); Ladebildschirm und Overlay je
 2 min ohne Eingabe, keine Zeile „shows a still picture“ (H12); Epics Gratisspiel-Karte unten rechts auf der Startseite, mit dem
 Pad erreichbar (↓ zu den Knöpfen, → zur Karte); ein PunkBuster-Spiel (H11); Deliver Us Mars (H4); Batman: Arkham Asylum (H6);
-Block A3 bis A9 und B bis G.
+Block A3 bis A9 und B bis G; Deliver Us Mars oder ein anderes
+DirectX-Spiel am Fernseher (1920×1080, ohne Skalierung): im Spiel-Blatt „Am schnellsten“ wählen, spielen. MetalFX bleibt aus
+(Protokoll: „MetalFX off“), die Bildrate ist nicht niedriger als vorher; am Mac-Schirm bleibt es bei „Am schnellsten“ an.
 
 Was Thomas danach entscheidet: ob 1,35 und 1,6 als Schriftgrößen passen; ob Nightforge nach einem erkannten Absturz selbst
 schließt und sofort den nächsten Weg startet (Plan § 10, Frage 4); ob Nightforge übrig gebliebene Starter beendet (H3).

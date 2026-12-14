@@ -1274,7 +1274,7 @@ enum L10n {
             "Schön und flüssig: was das Profil für dieses Spiel sagt und was Nightforge beim Spielen lernt, MetalFX, wo es hilft, und eine gleichmäßige Bildrate. Die Auflösung deines Bildschirms bleibt, wie sie ist. Für die meisten Spiele das Beste.",
         "MetalFX sharpness where the game can use it, and an even frame rate that fits your display (60 FPS on a 120 Hz screen).":
             "MetalFX-Schärfe, wo das Spiel sie nutzen kann, und eine gleichmäßige Bildrate passend zum Display (60 FPS auf einem 120-Hz-Bildschirm).",
-        "The highest frame rate for shooters and fast games: MetalFX upscaling, no frame limit.": "Die höchste Bildrate für Shooter und schnelle Spiele: MetalFX-Hochskalierung, kein FPS-Limit.",
+        "The highest frame rate for shooters and fast games: no frame limit, MetalFX upscaling where the screen can show it.": "Die höchste Bildrate für Shooter und schnelle Spiele: kein FPS-Limit, MetalFX-Hochskalierung, wo der Bildschirm sie zeigen kann.",
         "Open options …": "Optionen öffnen …",
         "Your settings were moved to the new graphics choice.": "Deine Grafik-Einstellungen wurden in die neue Wahl übernommen.",
         "The slower, safest graphics path: no MetalFX, 60 FPS. For games that crash or show a black screen.":

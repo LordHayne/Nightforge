@@ -16,6 +16,7 @@ Kette fertig wird, kommt dazu; was nicht, bleibt draußen. Liste für den Abend:
   unter 32 Bit (`claude/wined3d-wow64-04`, Engine-Bau), D7VK (`claude/klassiker-bau-04`), vkd3d auf KosmicKrisp (`claude/vkd3d-kk-04`,
   Komponente und Messrunde, Konflikt), Fix 7 (`claude/fix7-neu-pruefen-04`, `profiles.json` von Hand, Konflikt: über den Listenbau neu),
   Top-50- und GeForce-Now-Profile (wirken erst mit der nächsten signierten Liste).
+- [x] Enthalten: MetalFX bei „Am schnellsten“ nur mit Retina-Schirm (`claude/metalfx-schnell-04`, `MetalFXRule`); Deliver Us Mars geklärt (siehe unten).
 
 ## Epics Gratisspiel auf der Startseite (14.12., `claude/epic-gratis-04`)
 
@@ -312,8 +313,21 @@ Gebaut ist nur der Messlauf (`claude/messlauf-04`); die Hebel selbst nicht.
 - [ ] `FramePacing` lernt auf D3DMetal nicht: Es liest nur die Zeilen `[nightforge-dxmt]` und `[nightforge-vulkan]`
   (`FramePacing.swift:6, 77`). Anfang: `wrapper/d3dmetal-pace.m` schreibt dieselbe Zeile je Minute. Nie für Spiele mit
   Cheat-Schutz. Erst nach F2.
-- [ ] „Am schnellsten“ erzwingt MetalFX auch ohne Retina-Schirm (`Launcher.swift:295, 303`); die Automatik prüft
-  `Hardware.current.retina` (`Launcher.swift:347`). Anfang: `GameOptions.resolved`. Erst nach F5.
+- [x] „Am schnellsten“ und MetalFX ohne Retina-Schirm (14.12., `claude/metalfx-schnell-04`, nicht live gesehen). Die Zeilen im alten Befund
+  waren verrutscht: `GameOptions.resolved` (`Launcher.swift:327`) setzte MetalFX bei „Am schnellsten“ immer auf an, die Automatik
+  (`effectiveUpscaling`, `Launcher.swift:372`) prüfte `Hardware.current.retina`. Jetzt entscheidet die reine Funktion `MetalFXRule`
+  (`MetalFXRule.swift`): „Am schnellsten“ = an nur mit Retina-Schirm und ohne Profil-Verbot; „Automatisch“ = Schalter „Schön & flüssig“,
+  kein Verbot, Retina. Ein Profil-Verbot gilt immer. Grund: Ohne Retina hat das Fenster nicht mehr Pixel als das Spiel zeichnet, MetalFX
+  rechnet hoch und der Schirm wieder herunter (Audit 3.1, Patch rechnet mit Faktor 2); das kostet Bildrate und bringt kein schärferes Bild.
+  Von Hand auf „An“ gestelltes MetalFX („Eigene“) bleibt an. „Ausgewogen“ (nur noch gespeicherte Werte) bleibt, wie es war.
+  Test `tests/MetalFXRuleTest/run.sh`. Offen: an einem 1080p-Schirm B mit MetalFX an und aus messen (Block F5), erst dann ist der
+  Bildraten-Gewinn belegt (bisher aus dem Code gelesen).
+- [x] **Deliver Us Mars, MetalFX aus bei „Automatisch“ (13.12. 00:41), geklärt:** Das Spiel lief auf D3DMetal, der Schirm war 1920×1080 bei
+  60 Hz ohne Retina; kein Profil, kein Anti-Cheat, kein FramePacing-Eingriff, sondern die Retina-Prüfung der Automatik. Das ist richtig:
+  MetalFX hat dort nichts hochzurechnen, und auf D3DMetal kommt MetalFX ohnehin nur über das DLSS des Spiels (Retina-Modus nur mit
+  Profilfeld `dlss`). Die 92 % Grafikchip waren also nicht die Folge der Regel, sondern die Last des Spiels bei 1080p mit
+  Shader-Übersetzungen im ersten Start. Was hilft, ist eine andere Sache (Auflösung im Spiel senken, zweiter Start nach dem
+  Shader-Zwischenspeicher, Profil mit `dlss` prüfen), nicht MetalFX. Test: der Fall steht in `MetalFXRuleTest`.
 - [ ] Steam neben Epic- und GOG-Spielen: `SteamPriority.watch` läuft nur nach einem Start über Steam
   (`LibraryModel.swift:5472`), und Steam schläft nie, solange ein Spiel läuft (`SteamOnDemand.swift:60`). Erst nach F6.
 - [ ] Energiemodus „Hohe Leistung“ und `ProcessInfo.thermalState` werden nicht gelesen. Ein Satz auf der Spielseite wie
