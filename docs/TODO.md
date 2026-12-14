@@ -7,6 +7,16 @@ Umstieg auf winecx 4.7.3 mit D3DMetal (PR #7), dem Controller-Paket (PR #8) und 
 Neue Punkte unten in den passenden Abschnitt, Erledigtes löschen (die Geschichte steht im Git-Log).
 Jeder Punkt nennt, wo man anfängt.
 
+## Testbau 14.12. abends (`claude/testbau-abend-04`)
+
+Ein Zweig für Thomas' Test am Abend, auf dem eingespielten Stand `claude/epic-gratis-04` (fe01a590). Darin, der Reihe nach:
+Selbstheilung (`claude/selbstheilung-04`, c533d840) und Paket 7 (`claude/paket7-starter-04`, ad39f89b). Was bis 15:30 mit grüner
+Kette fertig wird, kommt dazu; was nicht, bleibt draußen. Liste für den Abend: oben in `docs/LIVETEST-0.4.md`.
+- [ ] Draußen, weil Thomas' Wahl aussteht oder ein Bau fehlt: Shader-Tempo (`claude/shader-tempo-04`, neues DXMT-Paket), WineD3D
+  unter 32 Bit (`claude/wined3d-wow64-04`, Engine-Bau), D7VK (`claude/klassiker-bau-04`), vkd3d auf KosmicKrisp (`claude/vkd3d-kk-04`,
+  Komponente und Messrunde, Konflikt), Fix 7 (`claude/fix7-neu-pruefen-04`, `profiles.json` von Hand, Konflikt: über den Listenbau neu),
+  Top-50- und GeForce-Now-Profile (wirken erst mit der nächsten signierten Liste).
+
 ## Epics Gratisspiel auf der Startseite (14.12., `claude/epic-gratis-04`)
 
 - [x] **Gebaut, nicht live gesehen:** `EpicFreeGames.swift` (Auswertung als reine Funktion, Anfrage, Abrufregel), `EpicFreeCard.swift` (Modell mit

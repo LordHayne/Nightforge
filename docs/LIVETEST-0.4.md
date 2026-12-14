@@ -9,22 +9,40 @@ Wahlen für Thomas. Die Schritte sind aus den Unterlagen der Zweige übernommen 
 
 Protokoll für alle Punkte: `~/Library/Application Support/Nightforge/Logs/wine.log`.
 
-## Kurzliste Montag 14.12.
+## Liste für heute Abend, Montag 14.12.
 
-Fünf Pflichtpunkte, zusammen etwa eine Stunde. Alles andere steht darunter unter „Optional“.
+Testbau `claude/testbau-abend-04` (Stand siehe `docs/TODO.md`, Abschnitt „Testbau 14.12. abends“). Rückweg ist der Bau von
+gestern Nacht (`claude/epic-gratis-04`, fe01a590). Vorher: Laufwerk „Games“ eingehängt, Netzteil, DualSense geladen, Fernseher
+mit AV-Receiver am Mac. Pflichtpunkte zuerst, je Spielstart sind mehrere Punkte gebündelt; zusammen gut eine Stunde.
 
-1. **Steam und ein Spiel starten.** Nach dem Einspielen: Steam startet aus Nightforge, ein Spiel startet wie gewohnt. Der Vorhang
-   darf „Versuch x von y“ zeigen, falls er auftaucht (Block A1, A7).
-2. **Konsolenmodus am Fernseher.** Frage beim Verbinden, Vollbild nach Spielende, Ton über HDMI und zurück (Block J1, J2, J5).
-3. **Schrift am Fernseher von der Couch.** Alles lesbar, der Schalter „Größere Schrift“ stuft sichtbar hoch, das Blatt „Erweitert“
-   eines Spiels (Far Cry 3) ist nicht abgeschnitten (Block J6).
-4. **Mauszeiger und Leistungsanzeige.** Dead Island 2 mit Pad: kein Zeiger im Bild (J4); der Schalter für die Leistungsanzeige im
-   Controller-Menü (Block I1).
-5. **Battle.net.** Kostenlose Spiele als Karten, ein StarCraft-II-Download wird nicht als Update gezeigt, kein Steam-Symbol mit
-   schwarzem Fenster in der Menüleiste ([LIVETEST-0.3.8.md](LIVETEST-0.3.8.md), Punkte 13 bis 16).
+**Pflicht**
 
-**Optional:** Block H (Smarter Start, Far Cry 3, ein PunkBuster-Spiel, die blinde Quote H9 bis H11, Absturz und Standbild H12); die Leistungsanzeige „sofort“
-(I2, I3, I9, braucht ein neues Grafikpaket); VR (D3); Epics Gratisspiel-Karte unten rechts auf der Startseite (Titel, „Gratis bis …“, Knopf öffnet die Epic-Seite, Pad erreicht sie: ↓ zu den Knöpfen, → zur Karte, ← zurück, ↑ zu den Spielen; ohne Netz keine Karte); Block A3 bis A9 und B bis G nach Zeit.
+1. **Ohne Spiel, am Fernseher (10 min).** Mac mit dem Fernseher verbinden, Nightforge vorn.
+   - Kommt die Frage nach dem Konsolenmodus, einmal für diesen Fernseher (J2)? „Konsolenmodus“ wählen.
+   - Wechselt der Ton auf den Fernseher, auch wenn Kopfhörer gewählt waren (J5)?
+   - Ist die Schrift von der Couch lesbar? Macht der Schalter „Größere Schrift“ sie sichtbar größer (J6)?
+   - Battle.net: kostenlose Spiele als Karten, StarCraft II nicht als Update; das Steam-Symbol in der Menüleiste öffnet kein
+     schwarzes Fenster ([LIVETEST-0.3.8.md](LIVETEST-0.3.8.md), Punkte 13 bis 16).
+2. **Far Cry 3 (Steam mit Ubisoft Connect, 20 min).** Erst das Grafik-Blatt des Spiels mit „Erweitert“ öffnen: nichts
+   abgeschnitten (J6). Dann „Spielen“: Startet Steam aus Nightforge? Der Vorhang wartet auf Ubisoft Connect, ein Anmeldefenster
+   lässt sich bedienen, der Grafikweg wechselt nicht wegen Ubisoft Connect (H3, Teil „Seit Paket 7“).
+3. **Dead Island 2 (Epic, mit Pad am Fernseher, 20 min).** Spielen, bis Bild da ist.
+   - Kein Mauszeiger im Bild, solange das Pad spielt (J4).
+   - Leistungsanzeige im Controller-Menü umschalten: wirkt ab dem nächsten Start (I1).
+   - Stürzt es ab oder bleibt das Bild schwarz: 1 min nichts drücken. Nightforge erkennt es (H1, H12), der nächste Start nimmt
+     einen anderen Weg.
+   - Danach: Nightforge wieder im Vollbild, ohne Menüleiste (J1).
+4. **Dying Light (Mac-Fassung, 5 min).** Starten, laden lassen. Kein Hinweis „Vollbild verdeckt das Spiel“ (H5).
+5. **Konsolenmodus verlassen (2 min).** Der Ton geht zurück auf die vorige Ausgabe. Hast du im Modus selbst Kopfhörer gewählt,
+   bleiben sie (J5).
+
+**Optional, nach Zeit:** ein Unity-Spiel (OxyRail oder GTFO) ohne Fehlalarm beim Beenden (H12); Ladebildschirm und Overlay je
+2 min ohne Eingabe, keine Zeile „shows a still picture“ (H12); Epics Gratisspiel-Karte unten rechts auf der Startseite, mit dem
+Pad erreichbar (↓ zu den Knöpfen, → zur Karte); ein PunkBuster-Spiel (H11); Deliver Us Mars (H4); Batman: Arkham Asylum (H6);
+Block A3 bis A9 und B bis G.
+
+Was Thomas danach entscheidet: ob 1,35 und 1,6 als Schriftgrößen passen; ob Nightforge nach einem erkannten Absturz selbst
+schließt und sofort den nächsten Weg startet (Plan § 10, Frage 4); ob Nightforge übrig gebliebene Starter beendet (H3).
 
 ## Was bereitzulegen ist
 
