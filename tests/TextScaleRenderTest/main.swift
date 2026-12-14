@@ -140,6 +140,45 @@ let levels: [(name: String, scale: CGFloat)] = [
     }
 }
 
+/// The switch grows with the text (a fixed 46 × 26 pt looked tiny beside a TV's 1.6-fold type), and Settings'
+/// choices (Language, After Launch) become a row of pad-reachable buttons on a TV, a pop-up menu on a Mac.
+@MainActor func controlSizes() async {
+    var heights: [String: CGFloat] = [:]
+    for level in levels {
+        let probe = HStack(spacing: 30) {
+            GlassSwitch(isOn: true, toggle: {}).padFocus("probe.switch", activate: {})
+            GlassSwitch(isOn: false, toggle: {}).padFocus("probe.switchOff", activate: {})
+            Toggle("Tick", isOn: .constant(true)).toggleStyle(GlassCheckboxStyle()).frame(width: 200).padFocus("probe.box", activate: {})
+        }
+        let result = await draw(probe, scale: level.scale, dialog: false, picture: "schalter-\(level.name)")
+        guard let height = result.controls["probe.switch"]?.height else { check(false, "the switch is there at \(level.name)"); continue }
+        heights[level.name] = height
+        check(abs(height - 26 * level.scale) < 1.5, "the switch at \(level.name) is 26 pt × the text size: \(height)")
+        if let box = result.controls["probe.box"] {
+            check(box.height >= 18 * level.scale - 1.5, "the tick box at \(level.name) grows with the text: \(box.height)")
+        }
+    }
+    if let small = heights["1.00"], let large = heights["tv-1.60"] {
+        check(large >= small * 1.5, "the switch at 1.6 is clearly larger than at 1.0: \(large) against \(small)")
+    }
+
+    let model = LibraryModel()
+    await ModelWorld.scan(model)
+    for level in levels {
+        let view = SettingsView(tab: .general).environmentObject(model)
+        let result = await draw(view, scale: level.scale, dialog: true, picture: "einstellungen-auswahl-\(level.name)")
+        let segments = result.controls.keys.filter { $0.hasPrefix("settings.language.") }
+        if level.scale > TextLevels.larger {
+            check(segments.count == AppLanguage.allCases.count, "Language is a row of buttons at \(level.name): \(segments.count)")
+            if let first = result.controls["settings.language.0"] {
+                check(first.height >= (26 + 13 * (level.scale - 1) * 1.25) - 1.5, "a Language button grows with the text at \(level.name): \(first.height)")
+            }
+        } else {
+            check(segments.isEmpty && result.controls.keys.contains("settings.language"), "Language stays a pop-up menu at \(level.name)")
+        }
+    }
+}
+
 @MainActor func library() async {
     let model = LibraryModel()
     for (id, name) in [(10, "Far Cry® 3"), (11, "Dead Island 2"), (12, "Valheim"), (13, "Overwatch 2")] {
@@ -168,6 +207,7 @@ let levels: [(name: String, scale: CGFloat)] = [
         await optionsSheet()
         await widestRows()
         await settings()
+        await controlSizes()
         await library()
         await MainActor.run {
             if failures == 0 { print("✓ Text sizes 1 – 1.6 at 1080p: nothing past its dialog") } else { print("✗ \(failures) failures") }

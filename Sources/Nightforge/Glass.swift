@@ -161,6 +161,8 @@ struct GlassSwitch: View {
     let toggle: () -> Void
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.reduceMotion) private var reduceMotion
+    /// The switch grows with the text, so it keeps its size beside larger type (a TV from the couch).
+    @Environment(\.textScale) private var textScale
 
     var body: some View {
         Capsule()
@@ -171,10 +173,10 @@ struct GlassSwitch: View {
                 Circle()
                     .fill(.white)
                     .shadow(color: .black.opacity(0.35), radius: 3, y: 2)
-                    .frame(width: 20, height: 20)
-                    .padding(3)
+                    .frame(width: 20 * textScale, height: 20 * textScale)
+                    .padding(3 * textScale)
             }
-            .frame(width: 46, height: 26)
+            .frame(width: 46 * textScale, height: 26 * textScale)
             .contentShape(Capsule())
             .onTapGesture { if isEnabled { toggle() } }
             .opacity(isEnabled ? 1 : 0.5)
@@ -434,28 +436,40 @@ extension View {
 /// The design's tick box, for picking several (games to make room with): sodium while ticked.
 struct GlassCheckboxStyle: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
+        GlassCheckboxRow(isOn: configuration.isOn, label: configuration.label) { configuration.isOn.toggle() }
+    }
+}
+
+/// The tick box and its label; the box grows with the text size like the switch.
+private struct GlassCheckboxRow<Label: View>: View {
+    let isOn: Bool
+    let label: Label
+    let toggle: () -> Void
+    @Environment(\.textScale) private var textScale
+
+    var body: some View {
         HStack(spacing: 12) {
-            RoundedRectangle(cornerRadius: 5, style: .continuous)
-                .fill(configuration.isOn ? Theme.sodium : .white.opacity(0.08))
-                .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous)
-                    .strokeBorder(.white.opacity(configuration.isOn ? 0.45 : 0.3)))
+            RoundedRectangle(cornerRadius: 5 * textScale, style: .continuous)
+                .fill(isOn ? Theme.sodium : .white.opacity(0.08))
+                .overlay(RoundedRectangle(cornerRadius: 5 * textScale, style: .continuous)
+                    .strokeBorder(.white.opacity(isOn ? 0.45 : 0.3)))
                 .overlay {
-                    if configuration.isOn {
+                    if isOn {
                         Image(systemName: "checkmark")
-                            .font(size: 10, weight: .heavy, scales: false)
+                            .font(size: 10 * textScale, weight: .heavy, scales: false)
                             .foregroundStyle(Theme.night)
                     }
                 }
-                .frame(width: 18, height: 18)
-            configuration.label
+                .frame(width: 18 * textScale, height: 18 * textScale)
+            label
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .contentShape(Rectangle())
-        .onTapGesture { configuration.isOn.toggle() }
+        .onTapGesture { toggle() }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isToggle)
-        .accessibilityValue(configuration.isOn ? L10n.t("On") : L10n.t("Off"))
-        .accessibilityAction { configuration.isOn.toggle() }
+        .accessibilityValue(isOn ? L10n.t("On") : L10n.t("Off"))
+        .accessibilityAction { toggle() }
     }
 }
 

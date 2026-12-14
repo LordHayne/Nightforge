@@ -97,8 +97,13 @@ directly through its full path“), und Nightforge reichte sie bei jedem Start d
 - [x] **Geprüft ohne Start:** `tests/TextScaleRenderTest` zeichnet Optionen mit „Erweitert“, die breitesten Zeilen, Einstellungen, Bibliothek
   und Spielkarte bei 1920 × 1080 in allen vier Stufen offscreen und prüft, dass nichts über das Blatt hinausreicht (mit dem alten Code rot).
   Bilder: `NIGHTFORGE_RENDER_OUT=<Ordner> tests/TextScaleRenderTest/run.sh`.
-- [ ] **Offen (live, LIVETEST-0.4 J6):** Werte 1,35 und 1,6 am Fernseher von der Couch bestätigen oder ändern. Steuerelemente von macOS selbst
-  (Auswahlmenü „Sprache“, Systemschalter) wachsen mit der Stufe nicht.
+- [x] **Steuerelemente wachsen mit (14.12., `claude/testbau-dienstag-04`):** Der Schalter `GlassSwitch` (alle ~20 `Toggle` der Einstellungen,
+  Optionen, Startseitenquellen laufen über `GlassSwitchStyle`) und das Kästchen `GlassCheckboxStyle` (LibraryView:943) wachsen mit `textScale`.
+  Die drei Auswahlmenüs der Einstellungen (Sprache, „Keep the Mac awake“, „After Launch“; SettingsView, `ChoiceRow`) sind über 1,18 (also am
+  Fernseher) eine `Segmented`-Zeile mit Pad-Fokus je Knopf, bei 1,0 und 1,18 wie bisher das Auswahlmenü. Sonst gibt es kein `Menu`, `Stepper`
+  oder `Slider` in der App. Test: `TextScaleRenderTest` › `controlSizes` (mit dem alten Code rot).
+- [ ] **Offen (live, LIVETEST-0.4 J6):** Werte 1,35 und 1,6 am Fernseher von der Couch bestätigen oder ändern; dazu Schalter und die
+  Auswahlzeilen mit dem Pad bedienen (A schaltet, links/rechts, Fokusring um die Zeile).
 
 ## Ton im Konsolenmodus (13.12., `claude/konsole-ton-04`, Vorgabe Thomas 13.12. 00:13)
 

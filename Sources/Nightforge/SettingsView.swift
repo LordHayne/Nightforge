@@ -222,12 +222,8 @@ private struct GeneralSettings: View {
         Group {
             Section {
                 if part == .basic {
-                Picker(L10n.t("Language"), selection: $language) {
-                    ForEach(AppLanguage.allCases) { option in
-                        Text(option.label).tag(option.rawValue)
-                    }
-                }
-                .padFocus("settings.language", selection: $language, values: AppLanguage.allCases.map(\.rawValue))
+                ChoiceRow(title: L10n.t("Language"), id: "settings.language", selection: $language,
+                          options: AppLanguage.allCases.map { ($0.rawValue, $0.label) })
                 }
                 if part == .advanced {
                 Toggle(isOn: $sharpAndSmooth) {
@@ -296,21 +292,15 @@ private struct GeneralSettings: View {
                 }
                 if part == .advanced {
                 VStack(alignment: .leading, spacing: 3) {
-                    Picker(L10n.t("Keep the Mac awake"), selection: $keepAwakeMinutes) {
-                        ForEach(IdleAwake.choices, id: \.self) { Text(Self.keepAwakeLabel($0)).tag($0) }
-                    }
-                    .padFocus("settings.keepAwake", selection: $keepAwakeMinutes, values: IdleAwake.choices)
+                    ChoiceRow(title: L10n.t("Keep the Mac awake"), id: "settings.keepAwake", selection: $keepAwakeMinutes,
+                              options: IdleAwake.choices.map { ($0, Self.keepAwakeLabel($0)) })
                     Text(L10n.t("Plugged in, the Mac stays awake this long after the last input, so the controller finds it ready. The screen may still go dark. Never on battery."))
                         .font(size: 10)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                Picker(L10n.t("After Launch"), selection: $afterLaunch) {
-                    ForEach(AfterLaunch.allCases) { option in
-                        Text(option.label).tag(option.rawValue)
-                    }
-                }
-                .padFocus("settings.afterLaunch", selection: $afterLaunch, values: AfterLaunch.allCases.map(\.rawValue))
+                ChoiceRow(title: L10n.t("After Launch"), id: "settings.afterLaunch", selection: $afterLaunch,
+                          options: AfterLaunch.allCases.map { ($0.rawValue, $0.label) })
                 }
             }
 
@@ -381,6 +371,30 @@ private struct GeneralSettings: View {
             get: { Prefs.reduceMotion(system: systemReduceMotion, stored: reduceMotionSetting) },
             set: { reduceMotionSetting = $0 == systemReduceMotion ? "" : ($0 ? "on" : "off") }
         )
+    }
+}
+
+/// A choice from a few values: the usual pop-up menu on a Mac screen, and on a TV (larger than the
+/// Mac's steps) a row of buttons that grows with the text and that the pad reaches segment by segment.
+private struct ChoiceRow<Value: Hashable>: View {
+    let title: String
+    let id: String
+    @Binding var selection: Value
+    let options: [(value: Value, label: String)]
+    @Environment(\.textScale) private var textScale
+
+    var body: some View {
+        if textScale > TextLevels.larger {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(title)
+                Segmented(options: options.map { ($0.value, $0.label, nil) }, selection: selection, id: id) { selection = $0 }
+            }
+        } else {
+            Picker(title, selection: $selection) {
+                ForEach(options, id: \.value) { Text($0.label).tag($0.value) }
+            }
+            .padFocus(id, selection: $selection, values: options.map(\.value))
+        }
     }
 }
 
