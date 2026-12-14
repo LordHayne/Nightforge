@@ -385,11 +385,11 @@ actor ProfileStore {
         self.appFileDetection = appFileDetection
     }
 
-    /// The anti-cheat and launcher rules in use: the list's, else the app's own, else nil (FileDetection).
+    /// The anti-cheat and launcher rules in use: the newer of the list's and the app's own (FileDetection.pick), else nil.
     func fileDetection() async -> FileDetection? {
         if !refreshed { await refresh() }
         loadLocalIfNeeded()
-        return listedFileDetection ?? appFileDetection
+        return FileDetection.pick(list: listedFileDetection, app: appFileDetection)
     }
 
     /// The way rules in use (WayRules.pick): the list's or the app's own, whichever changed last, else the built-in ones.
@@ -536,8 +536,8 @@ actor ProfileStore {
         listedWayRules = WayRules.inProfileList(data)
         antiCheatListed = Self.decodeAntiCheatListed(data)
         listedFileDetection = FileDetection.inProfileList(data)
-        let rules = listedFileDetection ?? appFileDetection
-        GameLog.note(FileDetection.sourceNote(rules))
+        let rules = FileDetection.pick(list: listedFileDetection, app: appFileDetection)
+        GameLog.note(FileDetection.sourceNote(rules, listed: listedFileDetection))
         // The look before a start (GameAnalysis.hasAntiCheatFiles) has no way to ask a store: it takes `FileDetection.current`.
         if self === ProfileStore.shared { FileDetection.setListed(listedFileDetection) }
         return true

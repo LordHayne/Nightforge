@@ -243,6 +243,38 @@ struct FileDetectionTest {
         check(FileDetection.inProfileList(Data(#"{"formatVersion": 1, "games": {}}"#.utf8)) == nil, "no field: nil")
         check(FileDetection.current?.commit == detection.commit || FileDetection.current == nil, "a test store doesn't touch what's in use")
 
+        // MARK: The newer rules count (FileDetection.pick, as WayRules.pick): by when their upstream commit was made
+        check(detection.commitDate == ISO8601DateFormatter().date(from: "2026-04-01T22:58:29Z"),
+              "the app's file says when its commit was made (git's %cI, with its offset)")
+        func dated(_ commit: String, _ date: String?) -> String {
+            let source = #""source": {"commit": "\#(commit)""# + (date.map { #", "commitDate": "\#($0)""# } ?? "") + "}, "
+            return guardRules.replacingOccurrences(of: #"{"formatVersion": 1, "#, with: #"{"formatVersion": 1, \#(source)"#)
+        }
+        let olderList = try await rulesOf(dated(String(repeating: "1", count: 40), "2025-06-01T12:00:00+02:00"))
+        check(olderList?.origin == .builtIn && olderList?.commit == detection.commit, "an older list than the app's copy: the app's rules")
+        let listedOlder = FileDetection.inProfileList(Data(#"{"formatVersion": 1, "games": {}, "fileDetection": \#(dated(String(repeating: "1", count: 40), "2025-06-01T12:00:00+02:00"))}"#.utf8))
+        check(listedOlder?.origin == .list && FileDetection.pick(list: listedOlder, app: detection)?.origin == .builtIn, "…as pick has it")
+        check(FileDetection.sourceNote(detection, listed: listedOlder) == "File detection: rules built in (33), newer than the profile list's",
+              "…and the log says why: \(FileDetection.sourceNote(detection, listed: listedOlder))")
+        let newerList = try await rulesOf(dated(String(repeating: "2", count: 40), "2026-11-30T09:00:00Z"))
+        check(newerList?.origin == .list && newerList?.commit == String(repeating: "2", count: 40), "a newer list: its rules")
+        let sameCommit = try await rulesOf(dated(detection.commit ?? "", "2026-04-02T00:58:29+02:00"))
+        check(sameCommit?.origin == .list, "the same commit: the list's")
+        let sameTime = try await rulesOf(dated(String(repeating: "3", count: 40), "2026-04-01T22:58:29Z"))
+        check(sameTime?.origin == .list, "another commit of the same time (another offset): the list's")
+        let undated = try await rulesOf(dated(String(repeating: "4", count: 40), nil))
+        check(undated?.origin == .list, "a list that doesn't say when: the list's, as before")
+        let unreadable = try await rulesOf(dated(String(repeating: "5", count: 40), "yesterday"))
+        check(unreadable?.origin == .list, "a date that can't be read: the list's")
+        let numbered = try await rulesOf(guardRules.replacingOccurrences(of: #"{"formatVersion": 1, "#,
+                                                                         with: #"{"formatVersion": 1, "source": {"commit": "6666666666666666666666666666666666666666", "commitDate": 20260402}, "#))
+        check(numbered?.origin == .list && numbered?.commitDate == nil, "a date that isn't text: the list's rules still count, undated")
+        let appUndated = FileDetection.parse(Data(guardRules.utf8))
+        check(appUndated?.commitDate == nil && FileDetection.pick(list: listedOlder, app: appUndated)?.origin == .list,
+              "an app copy that doesn't say when: the list's")
+        check(FileDetection.pick(list: nil, app: detection)?.origin == .builtIn && FileDetection.pick(list: listedOlder, app: nil)?.origin == .list
+              && FileDetection.pick(list: nil, app: nil) == nil, "one alone serves; neither: nil")
+
         print(failures == 0 ? "✓ FileDetection" : "\(failures) failed")
         exit(failures == 0 ? 0 : 1)
     }

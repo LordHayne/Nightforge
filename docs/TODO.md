@@ -14,8 +14,9 @@ Thomas testet erst Dienstag (Heinzel, 14.12. 22:35). Ein Zweig auf `claude/nachs
 mit grüner Kette: saubere Umgebung für alle Programmstarts und Gründe für jedes Steam-Ende (`claude/nachschub-04`), D3DMetal-Rückweg
 auf 3.0 geprüft (1493e68b), Wärme und Hohe Leistung für FramePacing (2d500a15, f8d508cb), Wege aus Mac-Berichten am Ende der Leiter
 (3f201e65, 41a98f41), Schalter und Auswahlen wachsen am Fernseher mit (7ace8b84), Erkennungsregeln über die signierte Liste
-(ec2f8eb9), `install.sh` öffnet mit sauberer Umgebung und eine Prüfung ohne Spiel je Launcher (ea902eb4). Liste für den Abend:
-oben in `docs/LIVETEST-0.4.md`.
+(ec2f8eb9), `install.sh` öffnet mit sauberer Umgebung und eine Prüfung ohne Spiel je Launcher (ea902eb4). Nach dem Gegenlesen
+(15.12.): ein Speicherplatz je Energiemodus für FramePacing, die Ordnung des Sortenlernens bleibt bei einem neuen Weg aus einem
+Bericht, die Erkennungsregeln nach Stand statt „Liste gewinnt“. Liste für den Abend: oben in `docs/LIVETEST-0.4.md`.
 - [ ] Vor Thomas' Runde: „Vorab ohne Spiel“ in `docs/LIVETEST-0.4.md` (Heinzel). Ein Windows-Steam vom alten Stand behält seine
   Umgebung bis zu seinem nächsten Neustart (`steamConfigSignature` enthält die Umgebung nicht, nicht gebaut).
 - [ ] Draußen wie am Montag (Thomas' Wahl oder ein Bau fehlt), siehe den Abschnitt darunter.
@@ -216,8 +217,11 @@ directly through its full path“), und Nightforge reichte sie bei jedem Start d
      blind 0/0. Tests: `tests/FileDetectionTest`, `tests/test_build_file_detection.py`, `test_build_profiles.py`. Live: H11.
      **Offen:** Sperren aus den Dateien wirken erst mit der nächsten signierten Liste, die `antiCheatListed` trägt (Bot-PR lesen und
      signieren). Wirkung von EQU8, AnyBrain und NetEase Yidun festlegen, sobald es Belege gibt. `file-detection.json` reist seit 14.12.
-     (`claude/testbau-dienstag-04`) auch als `fileDetection` in der signierten Liste (mit `fileDetectionLicense`); **offen:** das wirkt erst
-     mit der nächsten signierten Liste (Thomas signiert), bis dahin gilt die Datei im App-Paket. Regeln von FileDetectionRuleSets
+     (`claude/testbau-dienstag-04`) auch als `fileDetection` in der signierten Liste (mit `fileDetectionLicense`). Es gilt die neuere der
+     beiden Quellen nach dem Datum ihres Upstream-Commits (`source.commitDate`, `FileDetection.pick` wie `WayRules.pick`, seit 15.12.):
+     eine ältere Liste schlägt eine neuere App-Kopie nicht mehr; bei gleichem Stand oder ohne lesbares Datum die Liste. Gewinnt die
+     App-Kopie, steht „…, newer than the profile list's“ in der Protokollzeile. **Offen:** das wirkt erst mit der nächsten signierten
+     Liste (Thomas signiert), bis dahin gilt die Datei im App-Paket. Regeln von FileDetectionRuleSets
      nachziehen: `python3 -I scripts/build-file-detection.py rules.ini --commit … --commit-date … --fetched …` (CONTRIBUTING).
   5. ~~Vorhang~~ **erledigt 13.12., `claude/smarter-start-p5-04`:** „Versuch 2 von 3“ ab dem zweiten Weg (nie bei festem Weg oder
      Anti-Cheat) und die Zeit seit Play ab 20 s sekundenweise (`CurtainCount.swift`, `CurtainRunLine` in `GameBackdrop`); „Der erste

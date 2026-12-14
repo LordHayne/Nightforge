@@ -86,7 +86,8 @@ wenn sie einer Version zugeordnet sind.
       `claude/fdr-erkennung-04`: 16 Anti-Cheat-Systeme statt 5 und 10 Starter aus den Dateinamen, Wirkung je System als Tabelle
       (sperrt, sperrt ohne Einzelspieler, nur online, harmlos, offen), Listen und Profile vor den Dateien, sichere Auswertung, Lizenz
       in den Einstellungen. Sperren aus den Dateien erst mit der nächsten signierten Liste. Quote unverändert 20 von 22. Die Regeln reisen
-      auch mit der signierten Liste (`fileDetection` samt MIT-Text, Liste vor eingebauter Datei), gebaut 14.12. auf `claude/testbau-dienstag-04`.
+      auch mit der signierten Liste (`fileDetection` samt MIT-Text; die neuere von Liste und eingebauter Datei gilt, bei gleichem Stand die
+      Liste), gebaut 14.12. auf `claude/testbau-dienstag-04`.
       Noch nicht live (Block H11).
       Paket 8 (Absturz und Standbild, Thomas: „genau das sollte nightforge alleine ermitteln“) gebaut 14.12. auf
       `claude/selbstheilung-04`: Absturzberichte von Unreal, Unity, Source, CryEngine und CrashRpt zählen, auch während das Spiel

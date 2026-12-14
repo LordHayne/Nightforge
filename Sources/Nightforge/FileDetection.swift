@@ -10,8 +10,9 @@ import os
 /// before a punctuation mark, "^", "$", groups "(?:…)" with "|", and "?" after a character or a group. Without "*", "+" or
 /// "{n}" no rule can backtrack for long, and `maxBranches` bounds the ways through one. Paths longer than `maxPathLength`
 /// aren't asked, and a look ends after its time (`find`). A file broken anywhere, or of a newer format, isn't used at all:
-/// the next source serves – the signed profile list's `fileDetection` first (`inProfileList`, so new rules come without an app
-/// version), then the app's own copy, then GameAnalysis knows anti-cheat and launchers by its own short lists alone, as before. What a found anti-cheat means
+/// the next source serves. The sources: the signed profile list's `fileDetection` (`inProfileList`, so new rules come without
+/// an app version) and the app's own copy, the newer of the two by their upstream commit (`pick`); then GameAnalysis knows
+/// anti-cheat and launchers by its own short lists alone, as before. What a found anti-cheat means
 /// for a game is `AntiCheatSystem.table`'s, and the profile lists go first (AntiCheatWay.fileBlock).
 struct FileDetection: @unchecked Sendable {  // NSRegularExpression is immutable and safe to share
     static let formatVersion = 1
@@ -40,6 +41,9 @@ struct FileDetection: @unchecked Sendable {  // NSRegularExpression is immutable
     private let keys: Int
     /// The upstream commit the rules are from (`source.commit`).
     let commit: String?
+    /// When that commit was made (`source.commitDate`, as `git log --format=%cI` writes it); nil where the file doesn't say
+    /// or it can't be read. How new the rules are, for `pick`.
+    let commitDate: Date?
     /// Where they were read from.
     var origin = Origin.builtIn
 
@@ -64,8 +68,17 @@ struct FileDetection: @unchecked Sendable {  // NSRegularExpression is immutable
     /// The rules the profile list brought (`ProfileStore.use` puts them here); nil: none, the app's own count.
     private static let listed = OSAllocatedUnfairLock<FileDetection?>(initialState: nil)
 
-    /// The rules in use: the list's, else the app's own, else nil (own names only).
-    static var current: FileDetection? { listed.withLock { $0 } ?? inApp }
+    /// The rules in use: the newer of the list's and the app's own (`pick`), else nil (own names only).
+    static var current: FileDetection? { pick(list: listed.withLock { $0 }, app: inApp) }
+
+    /// The rules to use, chosen as WayRules.pick chooses the way rules: the newer of the signed list's and the app's own by
+    /// when their upstream commit was made (`commitDate`). The list's when both are from the same commit or the same time, or
+    /// when either doesn't say when (as before the comparison: the list first). One alone serves; neither: nil.
+    static func pick(list: FileDetection?, app: FileDetection?) -> FileDetection? {
+        guard let list, let app else { return list ?? app }
+        guard list.commit != app.commit, let listed = list.commitDate, let own = app.commitDate, own > listed else { return list }
+        return app
+    }
 
     static func setListed(_ rules: FileDetection?) { listed.withLock { $0 = rules } }
 
@@ -83,11 +96,12 @@ struct FileDetection: @unchecked Sendable {  // NSRegularExpression is immutable
         return parse(inner, origin: .list)
     }
 
-    /// The line the log gets when rules are chosen (once per load of a list): where they come from and how many there are.
-    static func sourceNote(_ rules: FileDetection?) -> String {
+    /// The line the log gets when rules are chosen (once per load of a list): where they come from and how many there are;
+    /// `listed`: the list's, when it brought some – the app's own then are newer (`pick`).
+    static func sourceNote(_ rules: FileDetection?, listed: FileDetection? = nil) -> String {
         switch rules?.origin {
         case .list?: return "File detection: rules from the profile list (\(rules?.rules.count ?? 0))"
-        case .builtIn?: return "File detection: rules built in (\(rules?.rules.count ?? 0))"
+        case .builtIn?: return "File detection: rules built in (\(rules?.rules.count ?? 0))" + (listed != nil ? ", newer than the profile list's" : "")
         case nil: return "File detection: no rule file, own names only"
         }
     }
@@ -98,7 +112,19 @@ struct FileDetection: @unchecked Sendable {  // NSRegularExpression is immutable
         let antiCheat: [Named]
         let launcher: [Named]
 
-        struct Source: Decodable { let commit: String? }
+        struct Source: Decodable {
+            let commit: String?
+            /// Read leniently: a date that isn't text leaves the rules undated (`pick`), it doesn't break the file.
+            let commitDate: String?
+
+            enum CodingKeys: String, CodingKey { case commit, commitDate }
+
+            init(from decoder: Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                commit = try container.decodeIfPresent(String.self, forKey: .commit)
+                commitDate = try? container.decodeIfPresent(String.self, forKey: .commitDate)
+            }
+        }
         struct Named: Decodable {
             let name: String
             let patterns: [String]
@@ -132,7 +158,8 @@ struct FileDetection: @unchecked Sendable {  // NSRegularExpression is immutable
             rules[index].key = numbers[key] ?? numbers.count
             numbers[key] = rules[index].key
         }
-        return FileDetection(rules: rules, keys: numbers.count, commit: document.source?.commit, origin: origin)
+        let date = document.source?.commitDate.flatMap { ISO8601DateFormatter().date(from: $0) }
+        return FileDetection(rules: rules, keys: numbers.count, commit: document.source?.commit, commitDate: date, origin: origin)
     }
 
     static func isName(_ name: String) -> Bool {

@@ -611,9 +611,11 @@ liegt im App-Bundle. Ausgewertet in `FileDetection.swift`:
   schreibt sie als `"fileDetection"` in die Liste, geprüft mit `file_detection_problems` aus `build-file-detection.py` (Format, Größe,
   Grenzen, sichere Muster; eine ungültige Datei bricht den Bau ab), dazu den MIT-Text als `"fileDetectionLicense"`. Die App nimmt die
   Regeln der Liste, wenn sie dort alle gelten (`FileDetection.inProfileList`, dieselbe Prüfung wie für die eigene Datei, eine neuere
-  Formatversion wird verworfen); sonst gilt die Datei im App-Paket, sonst die eigenen Namen. Rangfolge: Liste, eingebaut, eigene Namen.
-  Ins Protokoll kommt eine Zeile je Laden („File detection: rules from the profile list (n)“ bzw. „… built in (n)“). Wirkt erst mit der
-  nächsten signierten Liste.
+  Formatversion wird verworfen); sonst gilt die Datei im App-Paket, sonst die eigenen Namen. Haben beide Regeln, gilt wie bei den
+  Wegregeln (`WayRules.pick`) die neuere: verglichen wird das Datum des Upstream-Commits (`source.commitDate`, `FileDetection.pick`).
+  Bei gleichem Stand und ohne lesbares Datum gilt die Liste (seit 15.12.; vorher gewann die Liste immer, auch eine ältere).
+  Ins Protokoll kommt eine Zeile je Laden („File detection: rules from the profile list (n)“ bzw. „… built in (n)“, mit „, newer than
+  the profile list's“, wenn die Liste ältere hat). Wirkt erst mit der nächsten signierten Liste.
 
 Paket 5 gebaut: Zeile „Versuch n von m“ (ab dem zweiten Weg, nie bei festem Weg oder Anti-Cheat) und die Zeit seit Play, ab 20 s
 sekundenweise (`CurtainCount.swift`, eine kleine `TimelineView` in `GameBackdrop`); „Der erste Start dieses Spiels dauert ein paar
