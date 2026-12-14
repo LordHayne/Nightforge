@@ -761,6 +761,15 @@ Prüft die neuen Zeichen nach dem Bild. Nightforge beendet nie etwas und sagt de
 - [ ] Ein Spiel mit Anti-Cheat (etwa Elden Ring offline): nichts außer höchstens einer Zeile „… nothing changes for its way“.
 - [ ] Overlay öffnen und 1 min offen lassen. **Sehen:** keine Zeile „shows a still picture“ (das Spiel ist unter dem Overlay angehalten).
 
+### H13. Wege aus Berichten auf der Leiter (Plan 3.2, `claude/testbau-dienstag-04`, 10 min, zum Teil ohne Spielstart)
+
+- [ ] Ein Spiel mit DirectX 12 neben Vulkan oder OpenGL und ohne DirectX 11 (etwa Red Dead Redemption 2), ohne Profil und ohne
+  gespeicherten Weg, für das Highball, PCGamingWiki oder AppleGamingWiki D3DMetal nennt: Play. **Sehen:** In der Planzeile steht
+  D3DMetal als letzter Weg, der erste ist derselbe wie ohne Bericht. Darunter „… d3dmetal on its ladder as a later way, added: … names
+  it“. Im Problembericht „· D3DMetal at the end from …“.
+- [ ] Ein Spiel der Messung mit Bericht (Dead Island 2, Hogwarts Legacy, GTFO): **Sehen:** keine solche Zeile, die Planzeile wie vorher.
+- [ ] Ein Spiel mit Anti-Cheat und ein Spiel mit Profil-Ebene: **Sehen:** keine solche Zeile.
+
 ## Block I: Leistungsanzeige im laufenden Spiel (`claude/hud-schalter-04`, gut 30 min)
 
 Gebaut am 13.12. nach Thomas' Befund am Fernseher: die Karte „Leistungsanzeige“ im Controller-Menü (beide Sticks 2 s halten) und der

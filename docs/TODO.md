@@ -240,6 +240,18 @@ directly through its full path“), und Nightforge reichte sie bei jedem Start d
      `tests/SelfHealTest`, `tests/GameStageTest` (Protokollzeilen beider Dying-Light-Läufe), `tests/LaunchHealthTest`. Live: H1, H5, H12.
      **Offen:** Frage 4 (selbst beenden und gleich den nächsten Weg?); Schwellen des Standbilds nach H12 prüfen; Wines Zeilen werden
      erst mit `+pid` einem Prozess zuzuordnen sein.
+  9. ~~Plan 3.2, Wege aus Mac-Berichten auf die Leiter~~ **gebaut 14.12., `claude/testbau-dienstag-04`:** Nennt Highball,
+     PCGamingWiki (nur DX12) oder AppleGamingWiki einen Weg, der der Leiter fehlt, kommt er ans Ende (`LaunchHealth.withReports`,
+     `WayOrder.swift`); nur wo er zeichnen kann, was die Dateien zeigen (`reportFits`), nie bei Anti-Cheat, Profil-Ebene oder
+     Mac-Fassung. Ein Spiel, das auf so einer Leiter schon gestartet ist, behält den Weg, auch wenn der Bericht verschwindet (`held`).
+     Eigene Tabelle „Bericht“ in `tests/StartGuessTest`: allein träfen Highball 6/11, AppleGamingWiki 0/2, PCGamingWiki 2/3, alle 8/16
+     (die App bei denselben 15/16); auf dem Messsatz kommt kein Weg dazu. Quote 20/22, 24 Versuche bis Bild, alle Pins gleich. Tests:
+     `tests/WayRulesTest` (anhängen, nicht doppelt, Anti-Cheat, erster Weg bleibt, Stand bleibt).
+     - [ ] **Live prüfen (H13 in `docs/LIVETEST-0.4.md`):** ein Spiel mit DirectX 12 neben Vulkan oder OpenGL ohne DirectX 11 und einem
+       D3DMetal-Bericht (etwa Red Dead Redemption 2): D3DMetal als letzter Weg, der erste unverändert, Zeile „… on its ladder as a
+       later way“ im Protokoll; bei den Spielen der Messung keine solche Zeile.
+     - [ ] **Offen:** `verified-local` und `same-stack` von Highball über einer Regel: nicht gebaut, zu wenige Belege (in der Messung
+       kein `verified-local`); die App liest den Stand aus `reported` heute nicht.
 - **Fragen an Thomas** (Plan § 10): Frage 4 offen (nach Absturz oder Standbild selbst beenden und gleich den nächsten Weg nehmen?
   Vorschlag: erst nach H12, dann zuerst nur bei Absturzberichten). FileDetectionRuleSets ausliefern: entschieden 13.12. („Ja,
   ausliefern“), gebaut in Paket 4b. Berichte unter die Regeln und R1 sind seit Paket 3 gebaut.

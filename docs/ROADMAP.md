@@ -96,6 +96,9 @@ wenn sie einer Version zugeordnet sind.
       die EA app oder einen anderen Starter, wartet der Start auf das Spiel, statt einen Fehlstart zu zählen. Der Vorhang sagt
       „Warte auf Ubisoft Connect …“ und macht einer Anmeldung Platz; Fehlerzeilen des Starters zählen nie für den Weg. Endet der
       Starter ohne Spiel, kommt ein Wort und kein Wegwechsel. d3d9 von Wine für die Starter-Prozesse erst nach H3. Noch nicht live (H3).
+      Plan 3.2 gebaut 14.12. auf `claude/testbau-dienstag-04`: Ein Weg, den ein Mac-Bericht nennt und der der Leiter fehlt, kommt ans
+      Ende, nie an den ersten Platz; die Berichte haben in `tests/StartGuessTest` eine eigene Tabelle (allein 8 von 16 richtig, die App
+      bei denselben Spielen 15 von 16), die Quote bleibt 20 von 22. Noch nicht live (H13).
 - [ ] **Zuerst die Engine, mit voller Kraft** (Nutzer, 1.11.: „sobald das 0.3 draußen ist, geben wir richtig Gas mit
       Engine-Arbeit“). Anlass: Overwatch hängt beim Start (0 % CPU, kein Fenster). Die Ursache ist Blizzards Anti-Cheat
       unter Rosetta. Das läuft erst mit den Wine-Änderungen aus CrossOver 26.1 und macOS 26.5, unsere Engine winecx

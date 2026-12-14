@@ -198,7 +198,66 @@ gleicher Engine-Version mitzählen. Neben R1 bleibt R6 vorsichtig: Sortenlernen 
 (Dead Island 2, Control, GTFO).
 
 **Gebaut (Paket 3, 13.12.):** R5 wie in 7. Ein Bericht bestimmt den ersten Weg nur noch, wo die Dateien keine Grafik-Schnittstelle
-zeigen. Punkt 2 (fehlende Wege aus Mac-Berichten auf die Leiter) und `verified-local` über einer Regel sind nicht gebaut.
+zeigen.
+
+**Gebaut (14.12., `claude/testbau-dienstag-04`): Punkt 2 des Vorschlags, fehlende Wege aus Mac-Berichten kommen auf die Leiter.**
+- Nennt ein Bericht einen Weg, den die Leiter des Spiels nicht hat, kommt er **ans Ende**: hinter die Wege der Dateien, der
+  Regeln und der Diagnose (`LaunchHealth.withReports`, `WayOrder.swift`, Aufruf in `LaunchHealth.startWays`). Er nimmt nie den
+  ersten Platz und schiebt keinen Datei-Weg nach hinten. Auch das Sortenlernen (R6) ordnet ihn nicht nach vorn, es ordnet nur
+  die Wege davor.
+- Alle drei Quellen zählen, nicht nur die erste: Highball (`reported`), PCGamingWiki nur DX12, AppleGamingWiki
+  (`LibraryModel.insight`). Jeder Weg kommt einmal, mit der ersten Quelle, die ihn nennt.
+- Nur wo der Weg zeichnen kann, was die Dateien zeigen (`reportFits`):
+  - D3DMetal bei Direct3D 10 bis 12, wenn die Engine es hat;
+  - DXMT und DXVK bei Direct3D 10 und 11;
+  - bei Dateien ohne Befund alle drei.
+  - Nie bei reinem Direct3D 9. Unter winecx lassen DXMT und D3DMetal Direct3D 9 bei DXVK, das ohne Vulkan-Schicht kein Gerät
+    bekommt (`Engine.layerOverrides`). Highballs DXMT für Left 4 Dead 2 und Dishonored heißt dort WineD3Ds Direct3D 9.
+  - Nie WineD3D: Kein Bericht nennt es, und „Am verträglichsten“ würde damit beginnen.
+- Praktisch betrifft das Spiele mit DirectX 12 neben Vulkan oder OpenGL ohne DirectX 11 (Art Red Dead Redemption 2). Ihre Leiter
+  hat sonst nur den üblichen Weg, D3DMetal kommt als zweiter dazu. DirectX-11-Leitern haben DXMT, DXVK und D3DMetal ohnehin.
+- Grenzen:
+  - Anti-Cheat: Für diese Spiele gibt es keine Regeln (`WayRules.forGame`), also kommt nichts dazu.
+  - Ein Profil mit Ebene, getestet oder nicht: Seine Leiter bleibt, wie sie ist.
+  - Mac-Fassungen bekommen keine Berichte und haben keine Leiter.
+  - Ein auf diesem Mac belegter Weg bleibt. Die Leiter wächst nur am Ende, darum gilt der gespeicherte Stand weiter
+    (`LaunchHealth.saved`).
+  - Nennt kein Bericht den Weg mehr, bleibt er auf der Leiter eines Spiels, das schon auf ihr gestartet ist (`held`), solange er
+    passt. Sonst finge das Spiel von vorn an, auch wenn es auf diesem Weg schon lief.
+- Protokoll: neben der Planzeile, die unverändert bleibt (`blind-from-log.py` liest sie), steht
+  „<Spiel>: d3dmetal on its ladder as a later way, added: Highball names it“. Im Problembericht steht „· D3DMetal at the end from
+  Highball“. Sichtbare Texte gibt es keine neuen.
+
+**Messung (14.12., `tests/StartGuessTest`, eigene Tabelle „Bericht“):**
+
+| Bericht | Spiele mit Bericht | träfe allein den ersten Weg | Fehlgriff | unbelegt | passt nicht zu den Dateien | 0.4 trifft bei denselben | Weg ans Ende gesetzt | belegter Weg erst so auf der Leiter |
+|---|---|---|---|---|---|---|---|---|
+| Highball | 11 | 6 | 3 | 0 | 2 (Dishonored, Left 4 Dead 2) | 11 | 0 | 0 |
+| AppleGamingWiki | 2 | 0 | 1 | 1 | 0 | 2 | 0 | 0 |
+| PCGamingWiki (nur DirectX 12) | 3 | 2 | 0 | 1 | 0 | 2 | 0 | 0 |
+| alle Berichte | 16 | 8 | 4 | 2 | 2 | 15 | 0 | 0 |
+
+- „Träfe allein“ heißt: die Ebene des Berichts zuerst, mit dem DX11-Schalter, den die Leiter der Dateien ihr gibt.
+- **Warum ans Ende und nicht direkt hinter den ersten Weg:**
+  - Wo der erste Weg danebenliegt (REANIMAL, The Forest), ist der zweite Weg der Leiter beide Male der belegte. Der Weg eines
+    Berichts ist es keinmal.
+  - Ein Bericht allein trifft 8 von 16, die Leiter der App bei denselben Spielen 15 von 16.
+  - Die Zeile „Weg aus dem Bericht direkt hinter dem ersten (verworfen)“ gewinnt nichts: 20/22, 24 Versuche bis Bild, wie am Ende.
+  - Am Ende bleibt jeder gespeicherte Stand gültig. Direkt hinter dem ersten verwürfe er jeden Stand, der schon über den ersten
+    Weg hinaus war, auch einen bestätigten.
+- Quote und Pins bleiben: 0.4 wie in der App 20/22 (91 %), 1 Fehlgriff, 1 unbelegt, 24 Versuche bis Bild, kein Spiel ohne Weg auf
+  der Leiter. Gehalten sind dazu 14, 19, 20 und die eingebauten Regeln mit 20, blind 0/0, weicher Beleg 1/1. Neu gehalten: Ein Weg
+  aus einem Bericht ändert bei keinem Spiel den ersten Weg und kostet keinen Versuch.
+- Auf dem Messsatz kommt kein Weg dazu. Die 14 Spiele mit Bericht und DirectX 11 haben die genannte Ebene schon, die zwei mit reinem
+  Direct3D 9 passen nicht. Die Spalten „Weg ans Ende gesetzt“ und „belegter Weg erst so auf der Leiter“ zeigen es, sobald ein Spiel
+  dazukommt, bei dem ein Bericht den fehlenden Weg nennt. Bis dahin ist der Nutzen nur in `tests/WayRulesTest` belegt, nicht live.
+
+**Weiter offen: `verified-local` (und `same-stack`) über einer Regel, nicht gebaut.** Es gibt weiter zu wenige Belege:
+- Unter den Highball-Spielen der Messung mit Steam-Schlüssel ist keines `verified-local`.
+- `same-stack` sind Overwatch (DXMT, deckt sich mit R2b), Left 4 Dead 2 (passt nicht zu Direct3D 9) und Counter-Strike 2 (DXMT
+  gescheitert, nicht gezählt).
+- Die Liste hat 15 `verified-local` und 63 `same-stack` von 383 Einträgen. Die App liest den Stand heute nicht:
+  `ProfileStore.decodeReported` behält nur `graphics`.
 
 **Vorschlag:**
 - Die Berichte bestimmen mit, aber an zwei Stellen:
@@ -469,6 +528,9 @@ Sortenlernen (R6) zählt nur Spiele gleicher Engine-Version und gleicher APIs (`
 hinter dem ersten. Den ersten Weg wählt es nur, wo dieser bloß der übliche ist (7). In der Planzeile steht die Regel:
 „its files match way rule R1“. Im Problembericht steht „… first by way rule R1“.
 
+Seit 14.12. (3.2): Ein Weg, den ein Bericht nennt und den die Leiter nicht hat, kommt hinter alle anderen Wege
+(`LaunchHealth.withReports`), auch hinter die Ordnung des Sortenlernens, nicht bei Anti-Cheat und nicht bei einem Profil mit Ebene.
+
 **Anti-Cheat:** Für ein Spiel mit Anti-Cheat (Dateien, Profil, Sperre) gibt es keine Regeln (`WayRules.locked`, `forGame`). Sein
 Weg, seine Berichte und sein Sortenlernen bleiben wie bis 0.3.8.
 
@@ -604,6 +666,8 @@ Rockstar und die anderen aus der Starter-Erkennung), wird nicht mehr als Fehlsta
   mit der Liste, die `antiCheatListed` trägt.
 - H12: Absturz und Standbild (Paket 8): Unity ohne Fehlalarm, Dead Island 2 im laufenden Spiel erkannt, keine Standbild-Zeile bei
   Ladebildschirm, Zwischensequenz, Menü, Overlay und Anti-Cheat. H1 und H5 haben dazu je einen Punkt.
+- H13: Wege aus Berichten auf der Leiter (3.2): ein Spiel mit DirectX 12 neben Vulkan oder OpenGL ohne DirectX 11 und einem
+  Bericht für D3DMetal bekommt D3DMetal als letzten Weg, der erste bleibt; bei den Spielen der Messung kommt nichts dazu.
 
 ## 10. Fragen an Thomas
 
