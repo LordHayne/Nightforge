@@ -333,6 +333,8 @@ enum LaunchHealth {
         var bySort: Bool
         /// The way rule that put the first way first, for the log; nil where none did.
         var rule: String?
+        /// Ways Mac reports put at the ladder's end, which it lacked (`withReports`).
+        var reported: [ReportedWay] = []
     }
 
     /// The ways for a game, with what games of its sort have proven on this Mac ordering them – after a profile and
@@ -341,7 +343,9 @@ enum LaunchHealth {
     /// report or the files put the first way first it stays first (`Decided.keepsFirst`). A profile's layer
     /// stands; "Most compatible" has its own order; a game that has started on the list as it was keeps it; and
     /// one that has started on an order its sort gave it keeps that, whatever the sort has learned since.
-    static func startWays(for analysis: GameAnalysis, profile: GameProfile?, hint: SourceHint?, game: GameID,
+    /// `reports`: every Mac report for the game, in the order of the sources (nil: `hint` alone). A way one of them names that
+    /// the ladder lacks goes at its end (`withReports`), with way rules only and where no profile names a layer.
+    static func startWays(for analysis: GameAnalysis, profile: GameProfile?, hint: SourceHint?, reports: [SourceHint]? = nil, game: GameID,
                           preset: GraphicsPreset, sort points: [String: Int], rules: WayRules? = nil, facts: GameFacts = GameFacts(),
                           d3dMetal: Bool = Engine.d3dMetalReady, vulkanLayer: Bool = Engine.vulkanLayerLoads,
                           kosmicKrisp: Bool = Engine.kosmicKrispReady) -> StartWays {
@@ -349,21 +353,33 @@ enum LaunchHealth {
                           d3dMetal: d3dMetal, vulkanLayer: vulkanLayer, kosmicKrisp: kosmicKrisp)
         // Ways the diagnosis named that the files' ladder lacked (LadderGrowth), kept at its end.
         base.attempts = LadderGrowth.applied(base.attempts, game: game)
-        let rule = base.decided?.rule
-        guard profile?.graphics == nil, preset != .compatible, base.attempts.count > 1 else {
-            return StartWays(attempts: base.attempts, hint: base.hint, bySort: false, rule: rule)
+        // … and behind them the ways Mac reports name that it lacks (docs/ENTWURF-SMARTER-START.md 3.2), behind what games of
+        // its sort order too: a report's way never comes before one of the files'. Not for a game whose way never changes by
+        // itself (no rules for it), nor where a profile names a layer: as for the reports' first way.
+        var reported: [ReportedWay] = []
+        if rules != nil, profile?.graphics == nil {
+            reported = withReports(base.attempts, reports: reports ?? hint.map { [$0] } ?? [], saved: savedLadder(game),
+                                   analysis: analysis, d3dMetal: d3dMetal).added
         }
-        if peek(game, base.attempts) != nil { return StartWays(attempts: base.attempts, hint: base.hint, bySort: false, rule: rule) }
-        let ids = base.attempts.map(\.id)
+        let extra = reported.map(\.attempt)
+        let full = base.attempts + extra
+        let rule = base.decided?.rule
+        guard profile?.graphics == nil, preset != .compatible, full.count > 1 else {
+            return StartWays(attempts: full, hint: base.hint, bySort: false, rule: rule, reported: reported)
+        }
+        if peek(game, full) != nil {
+            return StartWays(attempts: full, hint: base.hint, bySort: false, rule: rule, reported: reported)
+        }
+        let ids = full.map(\.id)
         func leads(_ list: [LaunchAttempt]) -> Bool { list.first?.graphics == base.attempts.first?.graphics }
         func ways(_ list: [LaunchAttempt], bySort: Bool) -> StartWays {
-            StartWays(attempts: list, hint: leads(list) ? base.hint : nil, bySort: bySort, rule: leads(list) ? rule : nil)
+            StartWays(attempts: list, hint: leads(list) ? base.hint : nil, bySort: bySort, rule: leads(list) ? rule : nil, reported: reported)
         }
         if let kept = savedLadder(game), kept != ids, kept.count == ids.count, Set(kept) == Set(ids) {
-            return ways(kept.compactMap { id in base.attempts.first { $0.id == id } }, bySort: true)
+            return ways(kept.compactMap { id in full.first { $0.id == id } }, bySort: true)
         }
-        let sorted = sorted(base.attempts, keepingFirst: base.decided?.keepsFirst ?? false, bySort: points)
-        return ways(sorted, bySort: sorted != base.attempts)
+        let sorted = sorted(base.attempts, keepingFirst: base.decided?.keepsFirst ?? false, bySort: points) + extra
+        return ways(sorted, bySort: sorted != full)
     }
 
     /// `startWays` as a tuple, for what asked before there were way rules.

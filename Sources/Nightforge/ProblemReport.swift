@@ -14,6 +14,8 @@ struct GameInsight: Equatable {
     var sortGames = 0
     /// The way rule that put the first way first (WayRules), nil where none did.
     var rule: String?
+    /// Ways Mac reports put at the end of `attempts`, which the ladder lacked (LaunchHealth.withReports).
+    var reported: [LaunchHealth.ReportedWay] = []
 }
 
 /// A game that ended right after starting with every way Nightforge knows.
@@ -64,6 +66,9 @@ enum ProblemReport {
             graphics += " → " + attempts[index].label + (confirmed ? "" : " (not confirmed yet)")
             if let hint = insight?.hint { graphics += " · \(hint.shortLabel) first from \(SourceHint.name(of: insight?.hintSource))" }
             if let rule = insight?.rule, let first = insight?.attempts.first { graphics += " · \(first.shortLabel) first by way rule \(rule)" }
+            for way in insight?.reported ?? [] {
+                graphics += " · \(way.attempt.shortLabel) at the end" + (way.source.map { " from \(SourceHint.name(of: $0))" } ?? ", kept from a report")
+            }
         }
         var detected = insight?.analysis.summary ?? "–"
         if let analysis = insight?.analysis {

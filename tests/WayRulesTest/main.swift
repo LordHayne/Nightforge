@@ -259,6 +259,88 @@ struct WayRulesTest {
               && asBefore.attempts.first?.id == "dxmt -dx11" && asBefore.rule == nil, "a locked game's ways stay as they were, report first")
         LaunchHealth.reset(guarded)
 
+        // MARK: Ways from Mac reports on the ladder (docs/ENTWURF-SMARTER-START.md 3.2)
+        // Red Dead Redemption 2's sort: DirectX 12 beside Vulkan, no DirectX 11. Its files keep the usual way alone; D3DMetal,
+        // the one layer that draws its DirectX 12, comes on only where a report names it.
+        let rdr = GameAnalysis(apis: [.d3d12, .vulkan], is64Bit: true)
+        let pcgwMetal = SourceHint(graphics: .d3dmetal, directX: "12", source: "pcgw"), agwMetal = SourceHint(graphics: .d3dmetal)
+        let reportGame = GameID.steam(992_003)
+        LaunchHealth.reset(reportGame)
+        check(ids(decide(rdr, hint: highballMetal)) == ["dxmt"], "the files alone: the usual way, and the report doesn't lead (R5)")
+        let rdrWays = ways(rdr, reportGame, hint: highballMetal)
+        check(rdrWays.attempts.map(\.id) == ["dxmt", "d3dmetal"]
+              && rdrWays.reported == [LaunchHealth.ReportedWay(attempt: LaunchAttempt(graphics: .d3dmetal), source: "highball")],
+              "a way a report names that the ladder lacks goes at its end")
+        check(LaunchHealth.reportedLine("Red Dead", rdrWays.reported[0]) == "Red Dead: d3dmetal on its ladder as a later way, added: Highball names it",
+              "…and the log says which report")
+        let several = LaunchHealth.startWays(for: rdr, profile: nil, hint: highballDXMT, reports: [highballDXMT, pcgwMetal, agwMetal], game: reportGame,
+                                             preset: .automatic, sort: [:], rules: WayRules.builtIn, d3dMetal: true, vulkanLayer: false, kosmicKrisp: false)
+        check(several.attempts.map(\.id) == ["dxmt", "d3dmetal"] && several.reported.map(\.source) == ["pcgw"],
+              "every report counts, each way once, named by the first source that has it")
+        // One the ladder has is not put on twice.
+        let deadIslandWays = ways(deadIsland, reportGame, hint: highballMetal)
+        check(deadIslandWays.attempts == decide(deadIsland, hint: highballMetal).attempts && deadIslandWays.reported.isEmpty
+              && deadIslandWays.attempts.filter { $0.graphics == .d3dmetal }.count == 1, "Dead Island 2: Highball's D3DMetal is on its ladder already")
+        check(LaunchHealth.reportedWays([highballMetal, agwMetal], missingFrom: [LaunchAttempt(graphics: .dxmt)], analysis: rdr, d3dMetal: true).count == 1,
+              "two reports naming one way: once")
+        // The files' first way stays first, a rule's too.
+        let wineFirst = WayRules(changed: "2026-12-13T13:55:28Z", rules: [WayRule(id: "old", engine: "unity", first: .wined3d)], origin: .app)
+        let unity11 = GameAnalysis(apis: [.d3d11], engine: .unity, engineVersion: "2019.4", is64Bit: true)
+        let ruled = ways(unity11, reportGame, hint: SourceHint(graphics: .dxvk, source: "highball"), rules: wineFirst)
+        check(ruled.attempts.map(\.id) == ["wined3d", "dxmt", "d3dmetal", "dxvk"] && ruled.rule == "old",
+              "a rule's first way stays first; the report's DXVK goes behind every way of the files")
+        check(ways(rdr, reportGame, hint: highballMetal, sort: ["d3dmetal": 20]).attempts.map(\.id) == ["dxmt", "d3dmetal"],
+              "…and what games of its sort proved doesn't move it up: the usual first way stays")
+        let dx9and12 = GameAnalysis(apis: [.d3d9, .d3d12], is64Bit: true)
+        check(ways(dx9and12, reportGame, hint: highballMetal).attempts.map(\.id) == ["wined3d", "d3dmetal"], "…WineD3D first for its Direct3D 9, D3DMetal behind it")
+        // Where it doesn't fit, nothing comes on.
+        let leftForDead = GameAnalysis(apis: [.d3d9], is64Bit: false)
+        check(ways(leftForDead, reportGame, hint: highballDXMT).attempts.map(\.id) == ["wined3d"] && ways(leftForDead, reportGame, hint: highballDXMT).reported.isEmpty,
+              "Left 4 Dead 2: Highball's DXMT has no Direct3D 9 of its own here (DXVK's, no device)")
+        check(ways(rdr, reportGame, hint: SourceHint(graphics: .dxvk, source: "highball")).attempts.map(\.id) == ["dxmt"], "DXVK: no Direct3D 12")
+        check(LaunchHealth.startWays(for: rdr, profile: nil, hint: highballMetal, game: reportGame, preset: .automatic, sort: [:], rules: WayRules.builtIn,
+                                     d3dMetal: false, vulkanLayer: false, kosmicKrisp: false).attempts.map(\.id) == ["dxmt"], "D3DMetal only where the engine has it")
+        check(!LaunchHealth.reportFits(.wined3d, GameAnalysis(apis: [.d3d11]), d3dMetal: true) && !LaunchHealth.reportFits(.automatic, GameAnalysis(), d3dMetal: true),
+              "WineD3D and Automatic never: no report picks them")
+        // A profile's layer and an anti-cheat: the ladder stays as it was.
+        for json in [#"{"graphics": "dxmt", "source": "mac"}"#, #"{"graphics": "dxmt", "source": "umu"}"#] {
+            check(ways(rdr, reportGame, profile: json, hint: highballMetal).attempts.map(\.id) == ["dxmt"] && ways(rdr, reportGame, profile: json, hint: highballMetal).reported.isEmpty,
+                  "a profile naming a layer: no way from a report (\(json))")
+        }
+        check(ways(rdr, reportGame, profile: #"{"dllOverrides": {"dinput8": "native,builtin"}}"#, hint: highballMetal).attempts.map(\.id) == ["dxmt", "d3dmetal"],
+              "…one without a layer: the reports' ways come on")
+        let lockedWays = ways(rdr, guarded, hint: highballMetal, rules: WayRules.forGame(WayRules.builtIn, locked: true))
+        check(lockedWays.attempts.map(\.id) == ["dxmt"] && lockedWays.reported.isEmpty, "an anti-cheat game: nothing from a report")
+        LaunchHealth.reset(guarded)
+        // Behind the ways the diagnosis added (LadderGrowth): what a game started on keeps its place.
+        LadderGrowth.keep(LaunchAttempt(graphics: .wined3d), for: reportGame)
+        check(ways(rdr, reportGame, hint: highballMetal).attempts.map(\.id) == ["dxmt", "wined3d", "d3dmetal"], "after the diagnosis' WineD3D")
+        LaunchHealth.reset(reportGame)
+        // What the game proved stays: a report coming, a report going.
+        let filesOnly = ways(rdr, reportGame).attempts
+        LaunchHealth.recordStart(reportGame, filesOnly)
+        LaunchHealth.confirm(reportGame, filesOnly)
+        let withReport = ways(rdr, reportGame, hint: highballMetal).attempts
+        check(withReport.map(\.id) == ["dxmt", "d3dmetal"] && LaunchHealth.current(reportGame, withReport) == (0, true),
+              "a report that comes later: the way confirmed on the ladder before stays confirmed")
+        LaunchHealth.reset(reportGame)
+        LaunchHealth.recordStart(reportGame, withReport)
+        _ = LaunchHealth.advance(reportGame, withReport)
+        LaunchHealth.confirm(reportGame, withReport)
+        let reportGone = ways(rdr, reportGame)
+        check(reportGone.attempts == withReport && LaunchHealth.current(reportGame, reportGone.attempts) == (1, true)
+              && reportGone.reported == [LaunchHealth.ReportedWay(attempt: LaunchAttempt(graphics: .d3dmetal), source: nil)],
+              "a report that goes: D3DMetal, proven here, stays on the ladder and confirmed")
+        check(LaunchHealth.reportedLine("Red Dead", reportGone.reported[0]).hasSuffix("kept: a report named it when the game started on it"), "…and the log says so")
+        check(LaunchHealth.startWays(for: rdr, profile: nil, hint: nil, game: reportGame, preset: .automatic, sort: [:], rules: WayRules.builtIn,
+                                     d3dMetal: false, vulkanLayer: false, kosmicKrisp: false).attempts.map(\.id) == ["dxmt"],
+              "…unless the engine has no D3DMetal any more")
+        check(LaunchHealth.held(["dxmt", "wined3d"], beyond: [LaunchAttempt(graphics: .dxmt)], analysis: rdr, d3dMetal: true).isEmpty
+              && LaunchHealth.held(["d3dmetal", "dxmt"], beyond: [LaunchAttempt(graphics: .dxmt)], analysis: rdr, d3dMetal: true).map(\.id) == ["d3dmetal"]
+              && LaunchHealth.held(["dxvk", "dxmt"], beyond: [LaunchAttempt(graphics: .dxmt)], analysis: rdr, d3dMetal: true).isEmpty,
+              "held: only what a report could have put there, wherever the saved order had it")
+        LaunchHealth.reset(reportGame)
+
         // MARK: The rules the profile store hands out
         let folder = TestDefaults.folder
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

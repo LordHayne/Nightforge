@@ -12,6 +12,10 @@ import Foundation
 // they count apart ("blind"), and an empty list is no failure. The fixture's "soft" part holds games proven only by a start
 // before the strict count of 13.12.2026 (StartEvidence.sinceStrict): shown apart ("weicher Beleg"), outside the quote and
 // the sort learning, until a start by the strict count confirms them.
+//
+// The reports have a table of their own (3.2, 14.12.2026): per source, how often the report alone would pick the documented
+// first way, and how often the documented way is on the ladder only because a report put a missing way at its end. Not
+// pinned, so that a source getting better shows; pinned is that a report's way never changes the first way nor costs a try.
 
 @main
 struct StartGuessTest {
@@ -135,6 +139,27 @@ struct StartGuessTest {
         return SourceHint(graphics: layer, source: hint.source)
     }
 
+    /// The ways the game's report names that its ladder lacks (LaunchHealth.withReports, 3.2): the app puts them at the end,
+    /// behind the order what games of its sort proved gives the rest (`LaunchHealth.startWays`).
+    static func reportWays(_ made: LaunchHealth.Decided, _ game: Game) -> [LaunchAttempt] {
+        LaunchHealth.withReports(made.attempts, reports: sourceHint(game).map { [$0] } ?? [], analysis: analysis(game), d3dMetal: true)
+            .added.map(\.attempt)
+    }
+
+    /// The first way the report alone would give: its layer first on the ladder the files shape (`LaunchHealth.ways`), with the
+    /// DirectX 11 switch that ladder gives it. Nil where the files leave it no first place (Direct3D 9 alone: Highball's DXMT
+    /// for Left 4 Dead 2 and Dishonored).
+    static func reportAlone(_ game: Game) -> LaunchAttempt? {
+        guard let hint = sourceHint(game) else { return nil }
+        let ladder = LaunchHealth.ways(analysis(game), first: hint.graphics, profile: nil, d3dMetal: true, vulkanLayer: false,
+                                       kosmicKrisp: false, filesDecide: true)
+        return ladder.first?.graphics == hint.graphics ? ladder.first : nil
+    }
+
+    static func sourceName(_ source: String) -> String {
+        source == "pcgw" ? "PCGamingWiki (nur DirectX 12)" : SourceHint.name(of: source)
+    }
+
     /// What games of the same sort teach, each game left out of its own lesson: their documented working ways as proofs
     /// (StartEvidence.sortScores). A way that worked only with a profile's arguments (It Takes Two's -dx12) proves the recipe,
     /// not the way, and is left out, as StartEvidence.speaksForItsWay does. `closest`: the least kinship that counts.
@@ -246,13 +271,24 @@ struct StartGuessTest {
         let scored = fixture.games.filter(\.counts)
         let setA = scored.filter { $0.featuresFrom == "evidence" }
         let setB = scored.filter { $0.featuresFrom != "evidence" }
-        func app(_ rules: WayRules, report: Bool = true, facts: Bool = true, sort: Bool = true) -> (Game) -> [LaunchAttempt] {
+        /// `reportWays`: the ways the report names that the ladder lacks go at its end (3.2), as in the app.
+        func app(_ rules: WayRules, report: Bool = true, facts: Bool = true, sort: Bool = true, reportWays: Bool = false) -> (Game) -> [LaunchAttempt] {
             { game in
                 let made = decided(game, report: report, rules: rules, facts: facts)
-                return sort ? bySort(made, game, scored) : made.attempts
+                return (sort ? bySort(made, game, scored) : made.attempts) + (report && reportWays ? Self.reportWays(made, game) : [])
             }
         }
-        let now = app(fileRules)
+        let now = app(fileRules, reportWays: true)
+        let beforeReportWays = app(fileRules)
+        /// The rejected place: the report's way right behind the first – moved there where the ladder has it further back,
+        /// put there where it lacks it.
+        func reportSecond(_ game: Game) -> [LaunchAttempt] {
+            let ladder = beforeReportWays(game)
+            guard let way = reportAlone(game), ladder.count > 1, ladder.first?.graphics != way.graphics,
+                  LaunchHealth.reportFits(way.graphics, analysis(game), d3dMetal: true) else { return ladder }
+            let rest = ladder.dropFirst().filter { $0.graphics != way.graphics }
+            return [ladder[0], ladder.first { $0.graphics == way.graphics } ?? LaunchAttempt(graphics: way.graphics, arguments: way.graphics == .d3dmetal ? [] : analysis(game).preferD3D11Arguments)] + rest
+        }
         func legacy(_ game: Game) -> [LaunchAttempt] { decided(game).attempts }
         /// The reports first where they fit, as up to 0.3.8; the rules where none does.
         func reportsFirst(_ game: Game) -> [LaunchAttempt] {
@@ -282,8 +318,10 @@ struct StartGuessTest {
             ("way-rules.json, Set A", setA, app(fileRules, report: false, sort: false)),
             ("way-rules.json, Berichte davor (wie bis 0.3.8)", scored, reportsFirst),
             ("way-rules.json + Berichte nur ohne Datei-Befund (R5)", scored, app(fileRules, sort: false)),
-            ("**0.4 wie in der App: way-rules.json + R5 + Sortenlernen R6**", scored, now),
-            ("eingebaute Regeln (falls keine Liste lesbar), wie in der App", scored, app(WayRules.builtIn)),
+            ("way-rules.json + R5 + Sortenlernen R6, ohne Wege aus Berichten (bis 14.12.)", scored, beforeReportWays),
+            ("Weg aus dem Bericht direkt hinter dem ersten (verworfen)", scored, reportSecond),
+            ("**0.4 wie in der App: way-rules.json + R5 + Sortenlernen R6 + Wege aus Berichten am Ende**", scored, now),
+            ("eingebaute Regeln (falls keine Liste lesbar), wie in der App", scored, app(WayRules.builtIn, reportWays: true)),
         ]
         var measured: [String: Tally] = [:]
         for (name, games, ladder) in variants {
@@ -291,6 +329,49 @@ struct StartGuessTest {
             measured[name] = result
             print(line(name, result))
         }
+
+        // The reports apart (docs/ENTWURF-SMARTER-START.md 3.2): how often each source alone would pick the documented first way,
+        // and how often the documented way is on the ladder only because a report put it there. Not pinned: here it shows
+        // when a source gets better.
+        struct ReportTally {
+            var games: [String] = [], unfit: [String] = [], added: [String] = [], onlyThus: [String] = []
+            var alone = Tally(), app = 0
+        }
+        var bySource: [(String, ReportTally)] = []
+        for source in ["highball", "agw", "pcgw", ""] {
+            var count = ReportTally()
+            for game in scored {
+                guard let hint = sourceHint(game), source.isEmpty || hint.source == source else { continue }
+                count.games.append(game.name)
+                if let way = reportAlone(game) {
+                    switch outcome(way.id, game) {
+                    case .hit: count.alone.hits += 1
+                    case .wrong: count.alone.wrong += 1
+                    case .unproven: count.alone.unproven += 1
+                    }
+                } else {
+                    count.unfit.append(game.name)
+                }
+                if outcome(now(game).first?.id ?? "", game) == .hit { count.app += 1 }
+                let (without, with) = (beforeReportWays(game), now(game))
+                if with.count > without.count { count.added.append(game.name) }
+                if tries(without, game) == nil, tries(with, game) != nil { count.onlyThus.append(game.name) }
+            }
+            bySource.append((source.isEmpty ? "alle Berichte" : sourceName(source), count))
+        }
+        print("")
+        print("| Bericht | Spiele mit Bericht | träfe allein den ersten Weg | Fehlgriff | unbelegt | passt nicht zu den Dateien | 0.4 trifft bei denselben | Weg ans Ende gesetzt | belegter Weg erst so auf der Leiter |")
+        print("|---|---|---|---|---|---|---|---|---|")
+        func names(_ list: [String]) -> String { list.isEmpty ? "0" : "\(list.count) (\(list.joined(separator: ", ")))" }
+        for (name, count) in bySource {
+            print("| \(name) | \(count.games.count) | \(count.alone.hits)/\(count.games.count) | \(count.alone.wrong) | \(count.alone.unproven) | \(names(count.unfit)) | \(count.app)/\(count.games.count) | \(names(count.added)) | \(names(count.onlyThus)) |")
+        }
+        // Where the report's way goes: where the first way misses, is the files' second way the documented one, or the report's?
+        let misses = scored.filter { outcome(beforeReportWays($0).first?.id ?? "", $0) != .hit }
+        let secondRight = misses.filter { game in beforeReportWays(game).dropFirst().first.map { outcome($0.id, game) == .hit } ?? false }
+        let reportRight = misses.filter { game in reportAlone(game).map { outcome($0.id, game) == .hit } ?? false }
+        print("")
+        print("Wo der erste Weg danebenliegt (\(misses.count): \(misses.map(\.name).joined(separator: ", "))): der zweite Weg der Leiter ist belegt bei \(secondRight.count), der Weg eines Berichts bei \(reportRight.count)")
 
         // What each rule of the list brings, measured against the list without it; and the bar every rule has to clear
         // (docs/ENTWURF-SMARTER-START.md 1): two documented games for it, none against it.
@@ -439,7 +520,15 @@ struct StartGuessTest {
         // PCGamingWiki's DirectX fact 20, and so does the whole of 0.4 with the reports below the rules and the closer sort.
         // A change that picks fewer fails here; one that picks more raises the pin.
         let old = measured["bis 0.3.8: nur Dateien"]!
-        let whole = measured["**0.4 wie in der App: way-rules.json + R5 + Sortenlernen R6**"]!
+        let whole = measured["**0.4 wie in der App: way-rules.json + R5 + Sortenlernen R6 + Wege aus Berichten am Ende**"]!
+        // A way from a report only ever goes at the end (3.2): the first way stays, and no way of the files is pushed back.
+        let withoutReportWays = measured["way-rules.json + R5 + Sortenlernen R6, ohne Wege aus Berichten (bis 14.12.)"]!
+        for game in fixture.games + soft {
+            let (with, without) = (now(game), beforeReportWays(game))
+            check(Array(with.prefix(without.count)) == without, "\(game.name): the ways from its report only go at the end of the ladder")
+        }
+        check(whole.hits == withoutReportWays.hits && whole.tries <= withoutReportWays.tries && whole.noWay <= withoutReportWays.noWay,
+              "the ways from reports change no first way and cost no try")
         check(old.hits >= 14, "up to 0.3.8 the files alone picked \(old.hits), pinned 14 (still the way for games with an anti-cheat)")
         check(measured["way-rules.json ohne PCGamingWiki-Angabe"]!.hits >= 19, "the rules without PCGamingWiki's fact picked \(measured["way-rules.json ohne PCGamingWiki-Angabe"]!.hits), pinned 19")
         check(measured["way-rules.json"]!.hits >= 20, "the rules picked \(measured["way-rules.json"]!.hits), pinned 20")
