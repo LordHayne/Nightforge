@@ -279,7 +279,7 @@ extension LibraryModel {
         d3dMetalRun.task?.cancel()
         d3dMetalRun.task = Task {
             if let wine = await Engine.installedWine() {
-                try? await Engine.stopSteam(wine)
+                try? await Engine.stopSteam(wine, reason: "D3DMetal is removed")
                 await Engine.offMain { Engine.stopAll(wine, reason: "D3DMetal is removed") }
                 await Engine.offMain { Engine.removeD3DMetal(from: wine) }
             }

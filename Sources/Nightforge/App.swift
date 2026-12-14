@@ -61,6 +61,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         NSApp.setActivationPolicy(.regular)
         NSApp.activate()
         GameDisplay.follow()
+        // Started from a shell: which of its variables stay behind (CleanEnvironment), by name.
+        CleanEnvironment.noteAtStart()
         startedByMacOS(atLogin: atLogin)
         TVLayout.shared.start()
         GameOverlay.resumeLeftovers()

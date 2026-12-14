@@ -80,9 +80,9 @@ enum TestSteam {
         let process = DetachedProcess()
         process.executableURL = executable
         process.arguments = arguments
-        // Spelled out: started without the helper (a test), a program would get none, and the
-        // stand-in has to know the test home.
-        process.environment = ProcessInfo.processInfo.environment
+        // Spelled out: the stand-in has to know the test home (HOME, CFFIXED_USER_HOME) and the test's
+        // NIGHTFORGE_TEST_STEAM_* switches, which CleanEnvironment lets through.
+        process.environment = CleanEnvironment.inherited
         try? process.run()
     }
 

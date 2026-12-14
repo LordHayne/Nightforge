@@ -56,7 +56,7 @@ enum Legendary {
     /// Its own folder for its settings and Epic's tokens, the Windows environment for the paths of
     /// saves, and it runs from what was unpacked once.
     static func environment(program: URL) -> [String: String] {
-        var env = ProcessInfo.processInfo.environment
+        var env = CleanEnvironment.inherited
         env["LEGENDARY_CONFIG_PATH"] = configDir.path
         env["WINEPREFIX"] = Engine.prefix.path
         // No colours or progress bars meant for a terminal.

@@ -342,10 +342,10 @@ final class SteamSwitch {
         windowsStopped = true
         GameLog.note("Steam switch: the Windows Steam makes way for Steam for Mac at \(GameLog.clock())")
         if Engine.steamSignedIn || Engine.sessionReplaced() {
-            Task { try? await Engine.stopSteam(wine) }
+            Task { try? await Engine.stopSteam(wine, reason: nil) }  // "Steam switch: …" just above
         } else {
             phase(.startingSteamForMac)
-            try? await Engine.stopSteam(wine)
+            try? await Engine.stopSteam(wine, reason: nil)  // "Steam switch: …" just above
         }
     }
 
@@ -355,7 +355,7 @@ final class SteamSwitch {
         windowsStopped = true
         Task {
             guard let wine = await Engine.installedWine() else { return }
-            try? await Engine.stopSteam(wine)
+            try? await Engine.stopSteam(wine, reason: "a download for Steam for Mac takes its turn")
         }
     }
 

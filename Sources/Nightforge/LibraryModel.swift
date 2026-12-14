@@ -1381,7 +1381,7 @@ final class LibraryModel: ObservableObject {
     /// The Windows Steam starts again in the background, queued like any of its starts, and signs in.
     private func restartWindowsSteam() async {
         guard let wine = await Engine.installedWine() else { return }
-        _ = await restartStuckSteam(wine)
+        _ = await restartStuckSteam(wine, reason: "the Windows Steam signs in again after Steam for Mac")
     }
 
     /// Steam can be signed in on one client at a time, so starting the other Steam would sign out
@@ -3535,8 +3535,10 @@ final class LibraryModel: ObservableObject {
     /// Not up again because of its engine (steamStartFailed), it starts once more on the previous
     /// one when nothing waits on it; a start under way gets the previous engine with its next try.
     /// `freshSession`: with a new Wine session, for the reason it names (the log line of the session's end); nil: none.
-    /// With `hung`, the reason its session ends for.
-    private func restartStuckSteam(_ wine: URL, freshSession: String? = nil, hung: Bool = false, again: Bool = true) async -> Bool {
+    /// With `hung`, the reason its session ends for. `reason`: why, for "Steam restarts in the background: …" of a restart
+    /// with neither – "Steam did not come up" was the only one, also for a restart a game's settings asked for (13.12.2026).
+    private func restartStuckSteam(_ wine: URL, freshSession: String? = nil, hung: Bool = false, again: Bool = true,
+                                   reason: String = "Steam did not come up") async -> Bool {
         let previous = steamStartup
         let began = Date()
         let restart = Task {
@@ -3546,7 +3548,7 @@ final class LibraryModel: ObservableObject {
             } else if let freshSession {
                 try? await DockHider.restartSteam(wine, reason: freshSession)
             } else {
-                try? await Engine.restartSteamInBackground(wine, reason: "Steam did not come up")
+                try? await Engine.restartSteamInBackground(wine, reason: reason)
             }
         }
         steamStartup = restart
@@ -5432,7 +5434,7 @@ final class LibraryModel: ObservableObject {
             // game starts without its cloud saves.
             if steps.windowsSteam, Engine.sessionReplaced(), let wine = await Engine.installedWine() {
                 launchPhase = .signingInAgain
-                _ = await restartStuckSteam(wine)
+                _ = await restartStuckSteam(wine, reason: "Steam for Mac's sign-in replaced the Windows Steam's session")
                 launchPhase = nil
             }
             // A Steam that is still signing in starts the game offline ("Steam is currently in
@@ -5653,7 +5655,7 @@ final class LibraryModel: ObservableObject {
                         _ = await restartStuckSteam(wine, freshSession: "the screens changed since the session began")
                     } else {
                         // A store's game starts its own session; Steam comes back when it's needed.
-                        try? await Engine.stopSteam(wine)
+                        try? await Engine.stopSteam(wine, reason: "the screens changed since the session began")
                         await Engine.offMain { Engine.stopAll(wine, reason: "the screens changed since the session began") }
                     }
                     launchPhase = nil
@@ -5754,7 +5756,7 @@ final class LibraryModel: ObservableObject {
                     // Its session without Wine's network driver ends with it – only with no Windows game in it.
                     let newSession = steamSessionBroken ? await Engine.offMain { Engine.windowsGameRunningKnown == false } : false
                     _ = await restartStuckSteam(URL(fileURLWithPath: runner), freshSession: newSession ? Self.brokenSessionReason : nil,
-                                                hung: newSession)
+                                                hung: newSession, reason: steamStuck ? "it got stuck signing in" : "for \(game.name)'s start")
                     steamStuck = false  // restarted: the next way of this start finds it fresh
                     steamSessionBroken = false
                     launchPhase = nil
@@ -5770,7 +5772,7 @@ final class LibraryModel: ObservableObject {
                     let wine = URL(fileURLWithPath: runner)
                     if await Engine.offMain({ Engine.d3dMetalSwapNeeded(wine) }) {
                         launchPhase = .startingSteam
-                        try? await Engine.stopSteam(wine)
+                        try? await Engine.stopSteam(wine, reason: "\(game.name) starts on another D3DMetal, in a session of its own")
                         _ = await Engine.offMain { Engine.applyD3DMetalVersion(wine) }
                         launchPhase = nil
                     }
@@ -5792,7 +5794,7 @@ final class LibraryModel: ObservableObject {
                     if Engine.msyncSessionDiffers() {
                         launchPhase = .startingSteam
                         let wine = URL(fileURLWithPath: runner)
-                        try? await Engine.stopSteam(wine)
+                        try? await Engine.stopSteam(wine, reason: "\(game.name) starts with msync \(msyncWanted ? "on" : "off"), in a session of its own")
                         await Engine.offMain { Engine.applyMsyncMode(wine) }
                         launchPhase = nil
                     }
@@ -5803,7 +5805,7 @@ final class LibraryModel: ObservableObject {
                 if !viaSteam, game.bottle.isBuiltIn, Engine.retinaModeApplied != retina, !anyRunning(.windows), let runner {
                     launchPhase = .startingSteam
                     let wine = URL(fileURLWithPath: runner)
-                    try? await Engine.stopSteam(wine)
+                    try? await Engine.stopSteam(wine, reason: "\(game.name) starts with Retina mode \(retina ? "on" : "off"), in a session of its own")
                     Engine.launchRetina = retina
                     await Engine.offMain { Engine.applyRetinaMode(wine) }
                     launchPhase = nil
@@ -6529,7 +6531,7 @@ final class LibraryModel: ObservableObject {
                    totalSeconds % 5 == 0, running.isEmpty, let runner, Engine.steamLooksStuck(quietFor: 30) {
                     retriedAfterRestart = true
                     launchPhase = .restartingSteam
-                    if await restartStuckSteam(URL(fileURLWithPath: runner)) {
+                    if await restartStuckSteam(URL(fileURLWithPath: runner), reason: "Steam took no start request and went quiet") {
                         watcher = LaunchWatcher(steamRoot: game.steamRoot, appID: game.appID)
                         sentAt = Date()
                         client = try? await Task.detached(priority: .userInitiated) {
@@ -7559,7 +7561,7 @@ final class LibraryModel: ObservableObject {
         do {
             if wantsWindows, let wine = await Engine.installedWine() {
                 let wasRunning = Engine.isSteamRunning
-                try await Engine.stopSteam(wine, endWait: Engine.filesEndWait, leftovers: true)
+                try await Engine.stopSteam(wine, endWait: Engine.filesEndWait, leftovers: true, reason: "a game is taken off a drive")
                 if let still = await Engine.steamStillThere() { throw still }
                 defer { if wasRunning { Task { try? await Engine.restartSteamInBackground(wine, reason: "a game was taken off a drive") } } }
                 try await Engine.offMain { _ = try SteamLibraries.forget(drive: name, appID: appID, steamRoot: steamRoot, bottle: bottle) }

@@ -22,6 +22,7 @@ enum PowerMenu {
     static func sleepMac() throws {
         let process = Process()
         process.executableURL = sleepCommand
+        process.environment = CleanEnvironment.inherited
         process.arguments = sleepArguments
         try process.run()
     }

@@ -84,7 +84,7 @@ enum GOGDL {
     /// Its own folder for its settings and the Windows environment for saves; it runs from what
     /// was unpacked once.
     static func environment(program: URL) -> [String: String] {
-        var env = ProcessInfo.processInfo.environment
+        var env = CleanEnvironment.inherited
         env["GOGDL_CONFIG_PATH"] = configDir.path
         env["WINEPREFIX"] = Engine.prefix.path
         env["NO_COLOR"] = "1"

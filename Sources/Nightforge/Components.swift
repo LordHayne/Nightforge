@@ -433,6 +433,7 @@ actor ComponentStore {
     private static func untar(_ archive: URL, into dir: URL) throws -> Int32 {
         let tar = Process()
         tar.executableURL = URL(fileURLWithPath: "/usr/bin/tar")
+        tar.environment = CleanEnvironment.inherited
         tar.arguments = ["-xf", archive.path, "-C", dir.path]
         tar.standardOutput = FileHandle.nullDevice
         tar.standardError = FileHandle.nullDevice

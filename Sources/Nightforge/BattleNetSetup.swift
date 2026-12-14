@@ -123,6 +123,7 @@ enum BattleNetSetup {
     nonisolated private static func run(_ tool: String, _ arguments: String...) -> Int32 {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: tool)
+        process.environment = CleanEnvironment.inherited
         process.arguments = arguments
         guard (try? process.run()) != nil else { return -1 }
         process.waitUntilExit()

@@ -673,6 +673,7 @@ final class GameTestRun {
     nonisolated private static func sampled(_ pid: pid_t, to file: URL) -> String? {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/sample")
+        process.environment = CleanEnvironment.inherited
         process.arguments = [String(pid), "5", "-mayDie", "-file", file.path]
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice

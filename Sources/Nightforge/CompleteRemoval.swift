@@ -397,7 +397,7 @@ enum CompleteRemoval {
         try requireApp()  // before anything is stopped
         phase(.stopping)
         await stop(polite: {
-            if let wine = await Engine.installedWine() { try? await Engine.stopSteam(wine) }
+            if let wine = await Engine.installedWine() { try? await Engine.stopSteam(wine, reason: "Nightforge is removed completely") }
         })
         // The saves the online profiles name for the games in the prefix (some keep theirs next to the program).
         var profileRules: [Int: [SaveRule]] = [:]

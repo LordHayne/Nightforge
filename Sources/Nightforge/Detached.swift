@@ -17,7 +17,7 @@ import Foundation
 final class DetachedProcess: @unchecked Sendable {
     var executableURL: URL?
     var arguments: [String]?
-    /// nil: Nightforge's own.
+    /// nil: Nightforge's own, as far as it goes on (CleanEnvironment.inherited).
     var environment: [String: String]?
     var currentDirectoryURL: URL?
     /// Files only (their path is handed on, output is appended); nil is /dev/null.
@@ -74,7 +74,7 @@ final class DetachedProcess: @unchecked Sendable {
         let folder = Self.runs.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let command = [executableURL.path] + (arguments ?? [])
-        let variables = (environment ?? ProcessInfo.processInfo.environment).filter { $0.key != Self.spawnQoSName }
+        let variables = (environment ?? CleanEnvironment.inherited).filter { $0.key != Self.spawnQoSName }
             .map { "\($0.key)=\($0.value)" } + [Self.spawnQoSVariable(qualityOfService)].compactMap { $0 }
         let fields = [currentDirectoryURL?.path ?? "", Self.path(standardInput), Self.path(standardOutput),
                       Self.path(standardError), String(command.count)] + command + [String(variables.count)] + variables
@@ -195,7 +195,7 @@ final class DetachedProcess: @unchecked Sendable {
         let process = Process()
         process.executableURL = executableURL
         process.arguments = arguments ?? []  // nil would be an exception, not "none"
-        process.environment = environment
+        process.environment = environment ?? CleanEnvironment.inherited
         process.currentDirectoryURL = currentDirectoryURL
         if let qualityOfService { process.qualityOfService = qualityOfService }
         process.standardInput = standardInput ?? FileHandle.nullDevice

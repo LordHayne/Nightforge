@@ -196,5 +196,14 @@ if [ "${1:-}" = "--install" ]; then
   rm -rf "$HOME/Applications/Nachtschicht.app"
   cp -R "$OUT" "$HOME/Applications/"
   echo "✓ Installed: ~/Applications/$APP.app"
-  open "$HOME/Applications/$APP.app"
+  # Opened with what an app gets from the Dock, not with this shell's environment: `open` hands the app its own ("Opened
+  # applications inherit environment variables just as if you had launched the application directly through its full path",
+  # man open), and from a coding session's shell CLAUDE_* reached Wine and the games (14.12.2026). The app filters what it
+  # passes on as well (Sources/Nightforge/CleanEnvironment.swift); this keeps the test build's own environment like the
+  # release's. PATH as launchd gives it to an app; the rest only where this shell has it.
+  clean=(PATH=/usr/bin:/bin:/usr/sbin:/sbin HOME="$HOME" TMPDIR="${TMPDIR:-$(getconf DARWIN_USER_TEMP_DIR)}")
+  for name in USER LOGNAME SHELL SSH_AUTH_SOCK __CF_USER_TEXT_ENCODING COMMAND_MODE; do
+    [ -n "${!name:-}" ] && clean+=("$name=${!name}")
+  done
+  env -i "${clean[@]}" /usr/bin/open "$HOME/Applications/$APP.app"
 fi

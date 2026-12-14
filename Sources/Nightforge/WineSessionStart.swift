@@ -20,7 +20,7 @@ enum WineSessionStart {
             rest = Array(arguments.dropFirst(2))
         }
         guard let wine, winePrograms.contains(wine.lastPathComponent), !sessionRunning() else { return nil }
-        let avx = (environment ?? ProcessInfo.processInfo.environment)["ROSETTA_ADVERTISE_AVX"] == "1"
+        let avx = (environment ?? CleanEnvironment.inherited)["ROSETTA_ADVERTISE_AVX"] == "1"
         return "Wine session begins with \(programName(wine: wine, arguments: rest)), AVX \(avx ? "on" : "off")"
     }
 

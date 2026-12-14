@@ -129,7 +129,7 @@ struct SteamStopTest {
         check(waiting.count == 4 && waiting.allSatisfy { $0.contains("endWait: Engine.filesEndWait") },
               "the four stops before Steam's files are touched wait for the rest of Steam (\(waiting.count))")
         let engineText = (try? String(contentsOfFile: "Sources/Nightforge/Engine.swift", encoding: .utf8)) ?? ""
-        check(engineText.contains("static func stopSteam(_ wine: URL, endWait: Int = 20, leftovers: Bool = false)")
+        check(engineText.contains("static func stopSteam(_ wine: URL, endWait: Int = 20, leftovers: Bool = false, reason: String?)")
               && engineText.contains("leftovers: { leftovers ? steamLeftovers : [] }"), "every other stop goes on once steam.exe is gone")
 
         // Every start of Steam in the background after one ended – by "-shutdown", with its session (stopAll, a new
@@ -167,6 +167,51 @@ struct SteamStopTest {
         check(reasons.allSatisfy { !$0.isEmpty && !$0.contains("\\(") && !$0.contains("/") }, "a reason is a name: no value, no path")
         let engine = (try? String(contentsOfFile: "Sources/Nightforge/Engine.swift", encoding: .utf8)) ?? ""
         check(engine.contains(#"GameLog.note("Wine session ends: \(reason)")"#), "and stopAll writes it down first")
+    }
+
+    /// Every stop of a running Steam says why ("Steam ends: …"), and every restart ("Steam restarts in the background: …"):
+    /// on 8.12.2026 Steam restarted twice soon after Nightforge opened, and nothing in the log said why. A Steam started
+    /// again after a stop has its cause in the line before.
+    static func stopReasons() async {
+        func stop(_ steam: FakeSteam, reason: String?) async -> [String] {
+            var log: [String] = []
+            try? await Engine.stopSteam(URL(fileURLWithPath: "/nonexistent/wine"), running: steam.running, installing: steam.installing,
+                                        shutdown: { _ in steam.shutdown() }, hardStop: { _ in steam.hardStop() },
+                                        pause: .milliseconds(1), reason: reason, log: { log.append($0) })
+            return log
+        }
+        check(await stop(FakeSteam(), reason: "a drive is taken over") == ["Steam ends: a drive is taken over"],
+              "a running Steam asked to end: the reason, once, before its -shutdown")
+        check(await stop(FakeSteam(lifetime: 0), reason: "a drive is taken over").isEmpty, "none running: no line, as nothing ends")
+        check(await stop(FakeSteam(installFor: 100, goneAfterInstallAsks: 3), reason: "x").isEmpty,
+              "gone while its update went in: no line either")
+        check(await stop(FakeSteam(), reason: nil).isEmpty, "nil: the caller has said it already")
+
+        // Every call names its reason; nil only beside a line of its own, said on that line.
+        let folder = URL(fileURLWithPath: "Sources/Nightforge")
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        var calls = 0, without: [String] = [], silent: [String] = []
+        for file in files where file.pathExtension == "swift" {
+            let lines = ((try? String(contentsOf: file, encoding: .utf8)) ?? "").components(separatedBy: "\n")
+            // The public stopSteam's own call of the steps (`running:`) hands its reason on, on a line further down.
+            for line in lines where line.contains("stopSteam(") && !line.contains("func stopSteam") && !line.contains("running:")
+                && !line.trimmingCharacters(in: .whitespaces).hasPrefix("//") {
+                calls += 1
+                if !line.contains("reason: ") { without.append(file.lastPathComponent + ": " + line.trimmingCharacters(in: .whitespaces)) }
+                if line.contains("reason: nil") && !line.contains("//") { silent.append(file.lastPathComponent) }
+            }
+        }
+        check(calls >= 18 && without.isEmpty, "every stop of Steam names its reason (\(calls) calls; without: \(without))")
+        check(silent.isEmpty, "a stop without its own reason says on its line where the reason stands (\(silent))")
+        let engine = (try? String(contentsOfFile: "Sources/Nightforge/Engine.swift", encoding: .utf8)) ?? ""
+        let restartLine = #"GameLog.note("Steam restarts in the background: \(reason)")"#
+        check(engine.components(separatedBy: restartLine).count == 3,
+              "restartSteamInBackground and restartHungSteam write the same line, with their reason")
+        check(engine.contains(#"if let reason { log("Steam ends: \(reason)") }"#), "stopSteam writes its line itself")
+        let model = (try? String(contentsOfFile: "Sources/Nightforge/LibraryModel.swift", encoding: .utf8)) ?? ""
+        check(model.contains("try? await Engine.restartSteamInBackground(wine, reason: reason)")
+              && !model.contains("restartSteamInBackground(wine, reason: \"Steam did not come up\")"),
+              "a restart for a game's settings no longer says \"Steam did not come up\" (13.12.2026)")
     }
 
     /// Steam that didn't end after "-shutdown" (Engine.hardStopSteam): the session ends only with no game in it.
@@ -327,6 +372,7 @@ struct SteamStopTest {
         await leftovers()
         await endingSteamRule()
         sessionEndReasons()
+        await stopReasons()
         hardStopRule()
         await waitToEndRule()
         brokenSessionRule()
@@ -397,7 +443,7 @@ struct SteamStopTest {
         }.joined()
         check(!sources.contains("guard !Engine.steamMayBeRunning else { throw DriveError.steamStarted }"),
               "no move throws \"started again\" from one look right after the stop")
-        check(sources.components(separatedBy: "Engine.stopSteam(wine, endWait: Engine.filesEndWait, leftovers: true)\n").count == 4
+        check(sources.components(separatedBy: "Engine.stopSteam(wine, endWait: Engine.filesEndWait, leftovers: true, reason: \"").count == 4
               && sources.components(separatedBy: "if let still = await Engine.steamStillThere() { throw still }").count == 4,
               "the three Windows Steam paths (move, drive download, forget) stop with filesEndWait, wait for the rest of Steam and ask steamStillThere")
 

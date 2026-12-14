@@ -653,7 +653,7 @@ enum Launcher {
         // If Steam isn't running yet, this call starts it, so it needs the same game settings.
         var environment = game.bottle.isBuiltIn
             ? Engine.environment(wine: runner).merging(Engine.steamEnvironment) { _, new in new }
-            : ProcessInfo.processInfo.environment
+            : CleanEnvironment.inherited
         var arguments: [String] = []
         // This start begins Steam: judged by SteamStartCheck once it really started (review B5).
         var startsSteam = false

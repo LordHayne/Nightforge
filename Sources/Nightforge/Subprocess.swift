@@ -25,14 +25,14 @@ enum Subprocess {
     /// Runs `executable` with `arguments` and returns when it has ended, or `timeout` seconds
     /// (plus at most `grace` + 2) have gone by. `capture`: what it writes to stdout comes back in
     /// `output`; otherwise it, and stderr, go nowhere. Its stdin is empty. `environment`: nil is
-    /// Nightforge's own.
+    /// Nightforge's own, as far as it goes on (CleanEnvironment.inherited).
     @discardableResult
     static func run(_ executable: String, _ arguments: [String] = [], environment: [String: String]? = nil,
                     capture: Bool = false, timeout: TimeInterval, grace: TimeInterval = 2) -> Outcome {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: executable)
         process.arguments = arguments
-        if let environment { process.environment = environment }
+        process.environment = environment ?? CleanEnvironment.inherited
         process.standardInput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
         let pipe = capture ? Pipe() : nil

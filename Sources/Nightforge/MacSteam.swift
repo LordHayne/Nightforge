@@ -634,6 +634,7 @@ enum MacSteam {
     private static func run(_ tool: String, _ arguments: String...) -> Int32 {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: tool)
+        process.environment = CleanEnvironment.inherited
         process.arguments = arguments
         process.standardInput = FileHandle.nullDevice
         process.standardOutput = FileHandle.nullDevice

@@ -156,7 +156,7 @@ enum DockHider {
     /// process from them. For a moment when nothing needs Steam (LibraryModel.watchDockHider).
     /// `reason`: for the log line of the session's end.
     static func restartSteam(_ wine: URL, reason: String) async throws {
-        try await Engine.stopSteam(wine)
+        try await Engine.stopSteam(wine, reason: "fresh Wine session: \(reason)")
         Engine.stopAll(wine, reason: reason)
         try await Engine.restartSteamInBackground(wine, reason: "fresh Wine session: \(reason)")
     }

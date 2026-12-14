@@ -100,6 +100,7 @@ enum DockAutoHide {
             // launchd starts the Dock again at once.
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/usr/bin/killall")
+            process.environment = CleanEnvironment.inherited
             process.arguments = ["Dock"]
             process.standardOutput = FileHandle.nullDevice
             process.standardError = FileHandle.nullDevice

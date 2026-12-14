@@ -875,6 +875,7 @@ enum Engine {
         // Rosetta is what runs Wine's x86_64 code; `arch -x86_64` fails without it.
         let probe = Process()
         probe.executableURL = URL(fileURLWithPath: "/usr/bin/arch")
+        probe.environment = CleanEnvironment.inherited
         probe.arguments = ["-x86_64", "/usr/bin/true"]
         probe.standardOutput = FileHandle.nullDevice
         probe.standardError = FileHandle.nullDevice
@@ -1586,7 +1587,7 @@ enum Engine {
                 return (session, held?.build ?? (root(session) == root(newest) ? history.current : nil), held)
             }
             await switching()
-            try? await stopSteam(session)
+            try? await stopSteam(session, reason: "engine switch")
             await offMain { stopAll(session, reason: "engine switch") }
         }
         let (wine, held) = (target.wine, target.held)
@@ -2705,6 +2706,7 @@ enum Engine {
         if fm.fileExists(atPath: legacy.path) {
             let unregister = Process()
             unregister.executableURL = lsregister
+            unregister.environment = CleanEnvironment.inherited
             unregister.arguments = ["-u", legacy.path]
             if (try? RosettaSupport.run(unregister)) != nil { unregister.waitUntilExit() }
             try? fm.removeItem(at: legacy)
@@ -2771,6 +2773,7 @@ enum Engine {
         // Let Launch Services read the game category now rather than whenever it gets round to it.
         let register = Process()
         register.executableURL = lsregister
+        register.environment = CleanEnvironment.inherited
         register.arguments = ["-f", bundle.path]
         if (try? RosettaSupport.run(register)) != nil { register.waitUntilExit() }
         return macOS.appendingPathComponent("wine")
@@ -3031,7 +3034,8 @@ enum Engine {
     }
 
     static func environment(wine: URL) -> [String: String] {
-        var env = ProcessInfo.processInfo.environment
+        // Only what Wine and the games need of Nightforge's own environment (CleanEnvironment); Nightforge's below.
+        var env = CleanEnvironment.inherited
         // Keeps Steam's own processes out of the Dock (wrapper/hide-steam-dock.m); games are untouched.
         // Orders the network interfaces Wine sees, so Steam's sign-in finds the connected one (wrapper/network-order.c).
         // From the data folder: Steam passes this on for days, and Nightforge.app may move meanwhile.
@@ -3417,7 +3421,7 @@ enum Engine {
     /// phrase for the log line, so every restart says why it happened.
     static func restartSteamInBackground(_ wine: URL, reason: String) async throws {
         GameLog.note("Steam restarts in the background: \(reason)")
-        try await stopSteam(wine)
+        try await stopSteam(wine, reason: nil)  // said just above
         applySessionSettings(wine)
         await waitForSteamToEnd()
         try startSteam(wine, arguments: ["-silent"])
@@ -3428,6 +3432,7 @@ enum Engine {
     /// ends with its Wine session instead – the caller makes sure no game runs in it – and starts
     /// again in the background. A client update going in finishes first.
     static func restartHungSteam(_ wine: URL, reason: String = "Steam stopped taking commands") async throws {
+        GameLog.note("Steam restarts in the background: \(reason)")
         var waited = 0
         while waited < 120, SteamBootstrap(steamRoot: steamRoot) == .installing {
             try await Task.sleep(for: .seconds(1))
@@ -3471,11 +3476,14 @@ enum Engine {
     /// `leftovers`: whether the rest of Steam has to end too (`waitForSteamLeftovers`), where its files are touched
     /// after. A Steam that starts again waits for it anyway (`waitForSteamToEnd`), and a stop that the session's end
     /// or Steam for Mac follows doesn't need it: up to 15 s the player would see as the curtain for nothing (S3).
-    static func stopSteam(_ wine: URL, endWait: Int = 20, leftovers: Bool = false) async throws {
+    /// `reason`: why, for the line "Steam ends: <reason>", written only when a running Steam is asked to end – a Steam
+    /// started again after it then has its cause in the log (two restarts without one on 8.12.2026). Nil only where the
+    /// caller has just written its own line ("Steam restarts in the background: …", "Steam sleeps: …").
+    static func stopSteam(_ wine: URL, endWait: Int = 20, leftovers: Bool = false, reason: String?) async throws {
         try await stopSteam(wine, running: { isSteamRunning }, leftovers: { leftovers ? steamLeftovers : [] },
                             installing: { SteamBootstrap(steamRoot: steamRoot) == .installing },
                             shutdown: { try startSteam(sessionWine() ?? $0, arguments: ["-shutdown"]) },
-                            hardStop: { hardStopSteam($0, gameRunning: windowsGameRunningKnown) }, endWait: endWait)
+                            hardStop: { hardStopSteam($0, gameRunning: windowsGameRunningKnown) }, endWait: endWait, reason: reason)
     }
 
     /// Steam that didn't end after "-shutdown": `wineserver -k` ends everything in the session – never with a game in it,
@@ -3503,7 +3511,7 @@ enum Engine {
     static func stopSteam(_ wine: URL, running: () -> Bool, leftovers: () -> [String]? = { [] }, installing: () -> Bool,
                           shutdown: (URL) throws -> Void, hardStop: (URL) -> Void, pause: Duration = .seconds(1),
                           installWait: Int = 120, endWait: Int = 20, goneWait: Int = 10, leftoverWait: Int = steamLeftoverWait,
-                          serviceWait: Int = steamServiceWait, log: (String) -> Void = GameLog.note) async throws {
+                          serviceWait: Int = steamServiceWait, reason: String? = nil, log: (String) -> Void = GameLog.note) async throws {
         guard running() else { return }
         // A client update going in finishes first (up to 2 min): cut off, Steam would start it over.
         var waited = 0
@@ -3513,6 +3521,7 @@ enum Engine {
         }
         // It may have ended meanwhile (the update's restart, the player): a "-shutdown" would start a new one.
         guard running() else { return }
+        if let reason { log("Steam ends: \(reason)") }
         try shutdown(wine)
         for _ in 0..<endWait {
             guard running() else {
@@ -3625,7 +3634,7 @@ enum Engine {
     /// its manifest and files go, and Steam simply finds it not installed when it starts again.
     /// The game stays in the Steam library, and saves outside the game folder are untouched.
     static func uninstall(appID: Int, installDir: URL, wine: URL) async throws {
-        try await stopSteam(wine)
+        try await stopSteam(wine, reason: "a game is removed, Steam starts again after it")
         defer { try? startSteam(wine, arguments: ["-silent"]) }
         // The game's own library folder (steamapps/common/<folder>), which may be an extra one.
         let library = installDir.deletingLastPathComponent().deletingLastPathComponent()

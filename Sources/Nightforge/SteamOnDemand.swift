@@ -161,7 +161,7 @@ extension LibraryModel {
             steamStartup = Task {
                 await previous?.value
                 guard let wine = await Engine.installedWine() else { return }
-                try? await Engine.stopSteam(wine, endWait: Engine.filesEndWait)
+                try? await Engine.stopSteam(wine, endWait: Engine.filesEndWait, reason: nil)  // "Steam sleeps: …" above
             }
         }
     }
