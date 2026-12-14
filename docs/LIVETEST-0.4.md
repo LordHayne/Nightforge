@@ -114,18 +114,23 @@ grep -h -o -E 'Account manager state has changed to: Ready|GameController initia
   "$HOME/Library/Application Support/Battle.net/Logs/"battle.net-*.log 2>/dev/null | sort | uniq -c
 ```
 
-## Liste für heute Abend, Montag 14.12.
+## Liste für Dienstag, 15.12.
 
-Testbau `claude/testbau-abend-04` samt `claude/nachtrag-abend-04` (Stand siehe `docs/TODO.md`, Abschnitt „Testbau 14.12. abends“). Rückweg ist der Bau von
-gestern Nacht (`claude/epic-gratis-04`, fe01a590). Vorher: Laufwerk „Games“ eingehängt, Netzteil, DualSense geladen, Fernseher
-mit AV-Receiver am Mac. Pflichtpunkte zuerst, je Spielstart sind mehrere Punkte gebündelt; zusammen gut eine Stunde.
+Testbau `claude/testbau-dienstag-04` (Stand siehe `docs/TODO.md`, Abschnitt „Testbau Dienstag 15.12.“). Er enthält den Bau von
+Montag (`claude/epic-filter-04`, 3dd0de61, eingespielt, nicht getestet) und dazu die saubere Umgebung, die Wärme-Regel, Wege aus
+Mac-Berichten, mitwachsende Schalter am Fernseher und die Erkennungsregeln über die Liste. Rückweg ist 3dd0de61. Vor Thomas'
+Runde prüft Heinzel ohne Spiel, dass Steam, Epic, GOG und Battle.net laufen (Abschnitt „Vorab ohne Spiel“ oben). Vorher:
+Laufwerk „Games“ eingehängt, Netzteil, DualSense geladen, Fernseher mit AV-Receiver am Mac. Pflichtpunkte zuerst, je Spielstart
+sind mehrere Punkte gebündelt; zusammen gut eine Stunde.
 
 **Pflicht**
 
 1. **Ohne Spiel, am Fernseher (10 min).** Mac mit dem Fernseher verbinden, Nightforge vorn.
    - Kommt die Frage nach dem Konsolenmodus, einmal für diesen Fernseher (J2)? „Konsolenmodus“ wählen.
    - Wechselt der Ton auf den Fernseher, auch wenn Kopfhörer gewählt waren (J5)?
-   - Ist die Schrift von der Couch lesbar? Macht der Schalter „Größere Schrift“ sie sichtbar größer (J6)?
+   - Ist die Schrift von der Couch lesbar? Macht der Schalter „Größere Schrift“ sie sichtbar größer (J6)? In den Einstellungen
+     wachsen die Schalter mit, und „Sprache“, „Mac wach halten“ und „Nach dem Start“ sind am Fernseher Knopfreihen: mit dem Pad
+     erreichbar, links/rechts wählt, A schaltet einen Schalter (J6).
    - Battle.net: kostenlose Spiele als Karten, StarCraft II nicht als Update; das Steam-Symbol in der Menüleiste öffnet kein
      schwarzes Fenster ([LIVETEST-0.3.8.md](LIVETEST-0.3.8.md), Punkte 13 bis 16).
 2. **Far Cry 3 (Steam mit Ubisoft Connect, 20 min).** Erst das Grafik-Blatt des Spiels mit „Erweitert“ öffnen: nichts
@@ -153,8 +158,15 @@ Block A3 bis A9 und B bis G; Deliver Us Mars oder ein anderes
 DirectX-Spiel am Fernseher (1920×1080, ohne Skalierung): im Spiel-Blatt „Am schnellsten“ wählen, spielen. MetalFX bleibt aus
 (Protokoll: „MetalFX off“), die Bildrate ist nicht niedriger als vorher; am Mac-Schirm bleibt es bei „Am schnellsten“ an.
 
+Neu seit Montag, nur nachsehen (je 1 min, ohne eigenen Spielstart): im Protokoll nach dem Öffnen „File detection: rules built
+in (n)“ (H11); bei einem Spiel mit DirectX 12 neben Vulkan oder OpenGL und einem D3DMetal-Bericht die Zeile „… on its ladder as a
+later way, added: …“ (H13); D3DMetal-Blatt in den Einstellungen: „Von Nightforge laden“ ist da (nicht drücken). Wird der Mac
+beim Spielen sehr warm, steht auf der Spielseite „Dein Mac ist gerade sehr warm. Spiele laufen dann langsamer.“, und beim nächsten
+Start „Frame pacing: the last session ran hot, not learned from“.
+
 Was Thomas danach entscheidet: ob 1,35 und 1,6 als Schriftgrößen passen; ob Nightforge nach einem erkannten Absturz selbst
-schließt und sofort den nächsten Weg startet (Plan § 10, Frage 4); ob Nightforge übrig gebliebene Starter beendet (H3).
+schließt und sofort den nächsten Weg startet (Plan § 10, Frage 4); ob Nightforge übrig gebliebene Starter beendet (H3); ob
+Nightforge für „Hohe Leistung“ im Release je Spielstart einmal `pmset -g` lesen darf (`docs/TODO.md`).
 
 ## Was bereitzulegen ist
 

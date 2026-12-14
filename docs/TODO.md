@@ -7,6 +7,19 @@ Umstieg auf winecx 4.7.3 mit D3DMetal (PR #7), dem Controller-Paket (PR #8) und 
 Neue Punkte unten in den passenden Abschnitt, Erledigtes löschen (die Geschichte steht im Git-Log).
 Jeder Punkt nennt, wo man anfängt.
 
+## Testbau Dienstag 15.12. (`claude/testbau-dienstag-04`)
+
+Thomas testet erst Dienstag (Heinzel, 14.12. 22:35). Ein Zweig auf `claude/nachschub-04` (f8d508cb), der den Bau von Montag
+(`claude/epic-filter-04`, 3dd0de61, eingespielt, Rückweg) und `claude/quote-40-04` enthält. Darin, der Reihe nach, jeder Schritt
+mit grüner Kette: saubere Umgebung für alle Programmstarts und Gründe für jedes Steam-Ende (`claude/nachschub-04`), D3DMetal-Rückweg
+auf 3.0 geprüft (1493e68b), Wärme und Hohe Leistung für FramePacing (2d500a15, f8d508cb), Wege aus Mac-Berichten am Ende der Leiter
+(3f201e65, 41a98f41), Schalter und Auswahlen wachsen am Fernseher mit (7ace8b84), Erkennungsregeln über die signierte Liste
+(ec2f8eb9), `install.sh` öffnet mit sauberer Umgebung und eine Prüfung ohne Spiel je Launcher (ea902eb4). Liste für den Abend:
+oben in `docs/LIVETEST-0.4.md`.
+- [ ] Vor Thomas' Runde: „Vorab ohne Spiel“ in `docs/LIVETEST-0.4.md` (Heinzel). Ein Windows-Steam vom alten Stand behält seine
+  Umgebung bis zu seinem nächsten Neustart (`steamConfigSignature` enthält die Umgebung nicht, nicht gebaut).
+- [ ] Draußen wie am Montag (Thomas' Wahl oder ein Bau fehlt), siehe den Abschnitt darunter.
+
 ## Testbau 14.12. abends (`claude/testbau-abend-04`)
 
 Ein Zweig für Thomas' Test am Abend, auf dem eingespielten Stand `claude/epic-gratis-04` (fe01a590). Darin, der Reihe nach:
