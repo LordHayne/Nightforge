@@ -149,39 +149,45 @@ struct GameOverlayTest {
         check(OverlayRules.volumeStep(volume, dx: 0) == nil, "up and down don't touch it")
         check(OverlayRules.volumeLabel(volume) == "50 %" && OverlayRules.volumeLabel(muted) == L10n.t("Sound off"), "its value beside its title")
 
-        // The frame limit's values.
-        func next(_ choice: Int?, _ started: Int?, _ dx: Int, wrap: Bool = false) -> Int {
-            OverlayRules.nextFrameLimit(choice: choice, started: started, dx: dx, wrap: wrap)
+        // The graphics choice: the options sheet's two stellungen.
+        check(OverlayRules.modeChoices == [.automatic, .fastest], "the card switches between Automatic and Fastest, as the sheet has them")
+        check(OverlayRules.nextMode(.automatic, dx: 1) == .fastest && OverlayRules.nextMode(.fastest, dx: -1) == .automatic,
+              "right to Fastest, left back to Automatic")
+        check(OverlayRules.nextMode(.automatic, dx: -1) == nil && OverlayRules.nextMode(.fastest, dx: 1) == nil
+              && OverlayRules.nextMode(.automatic, dx: 0) == nil, "… and they stop at the ends")
+        check(OverlayRules.nextMode(.automatic, dx: 1, wrap: true) == .fastest && OverlayRules.nextMode(.fastest, dx: 1, wrap: true) == .automatic,
+              "A turns it round")
+        for other in [GraphicsPreset.custom, .compatible, .balanced] {
+            check(OverlayRules.nextMode(other, dx: 1) == nil && OverlayRules.nextMode(other, dx: -1) == nil
+                  && OverlayRules.nextMode(other, dx: 1, wrap: true) == nil && !OverlayRules.canSwitchMode(other)
+                  && OverlayRules.modeSegment(other) == nil && OverlayRules.modeNote(other) != nil,
+                  "\(other): shown, never switched, none lit, with its line")
         }
-        check(next(30, nil, 1) == 60 && next(60, nil, 1) == 0 && next(0, nil, -1) == 60 && next(60, nil, -1) == 30,
-              "left and right along 30 – 60 – no limit")
-        check(next(30, nil, -1) == 30 && next(0, nil, 1) == 0, "… and they stop at the ends")
-        check(next(0, nil, 1, wrap: true) == 30, "A goes round")
-        check(next(nil, 60, 1) == 0 && next(nil, 60, -1) == 30, "automatic, started at 60: from 60 either way")
-        check(next(40, nil, 1) == 60 && next(40, nil, -1) == 30, "40 (Low Power Mode): to its nearest one that way")
-        check(next(120, nil, 1) == 0 && next(120, nil, -1) == 60, "120: between 60 and no limit")
-        check(next(nil, nil, 1) == 0, "nothing known: as from 60")
-        check(OverlayRules.frameLimitLabel(60, started: nil) == L10n.t("at most %ld", 60)
-              && OverlayRules.frameLimitLabel(0, started: 60) == L10n.t("no limit"), "its value as words")
-        check(OverlayRules.frameLimitLabel(nil, started: 60) == L10n.t("Automatic (%@)", "60")
-              && OverlayRules.frameLimitLabel(nil, started: nil) == L10n.t("Automatic"), "automatic, with what it started at where known")
+        check(OverlayRules.modeLabel(.automatic) == MenuNames.stellungA && OverlayRules.modeLabel(.fastest) == MenuNames.stellungB
+              && OverlayRules.modeLabel(.custom) == L10n.t("Custom"), "the sheet's names")
+        check(OverlayRules.modeSegment(.automatic) == 0 && OverlayRules.modeSegment(.fastest) == 1
+              && OverlayRules.modeNote(.automatic) == nil && OverlayRules.modeNote(.fastest) == nil, "one of the two lit, no extra line")
 
-        // Kept as the options sheet keeps it.
-        var automatic = GameOptions()
-        automatic.upscaling = .on
-        let picked = OverlayRules.withFrameLimit(automatic, 30, refreshRate: 120, profile: nil, running: .dxmt)
-        check(picked.frameLimit == 30 && picked.preset == .custom && picked.upscaling == .on && picked.graphics == .automatic,
-              "from Automatic: Custom with the limit, the rest as it was")
-        var balanced = GameOptions()
-        balanced.choose(.balanced)
-        let fromBalanced = OverlayRules.withFrameLimit(balanced, 0, refreshRate: 120, profile: nil, running: .dxmt)
-        check(fromBalanced.preset == .custom && fromBalanced.frameLimit == 0 && fromBalanced.upscaling == .on && fromBalanced.graphics == .automatic,
-              "from Balanced: Custom with Balanced's MetalFX, the limit picked")
+        // Kept as the options sheet keeps it (GameOptions.choose).
+        let plain = GameOptions()
+        let toFastest = OverlayRules.withMode(plain, .fastest)
+        var expected = GameOptions()
+        expected.choose(.fastest)
+        check(toFastest == expected && toFastest?.preset == .fastest && toFastest?.frameLimit == nil && toFastest?.graphics == .automatic,
+              "Automatic to Fastest: what the sheet saves")
+        check(toFastest.flatMap { OverlayRules.withMode($0, .automatic) } == plain, "and back: the options as they were")
+        check(OverlayRules.withMode(plain, .automatic) == nil, "the same choice: nothing to save")
+        var own = GameOptions()
+        own.frameLimit = 40
+        own.upscaling = .on
+        own.graphics = .dxvk
+        own.preset = .custom
+        check(OverlayRules.withMode(own, .fastest) == nil && OverlayRules.withMode(own, .automatic) == nil,
+              "Custom: the player's own values are never overwritten")
         var compatible = GameOptions()
         compatible.choose(.compatible)
-        let fromCompatible = OverlayRules.withFrameLimit(compatible, 30, refreshRate: 60, profile: nil, running: .wined3d)
-        check(fromCompatible.graphics == .wined3d && fromCompatible.upscaling == .off && fromCompatible.frameLimit == 30,
-              "from Most compatible: the layer it runs with now stays, no MetalFX")
+        check(OverlayRules.withMode(compatible, .fastest) == nil, "Most compatible stays as it is")
+        check(OverlayRules.withMode(plain, .custom) == nil && OverlayRules.withMode(plain, .compatible) == nil, "the card only ever picks the two")
 
         // The picture: never macOS's question.
         check(OverlayRules.shotAvailability(nil) == .hidden, "no game window to take: no card")
@@ -344,7 +350,7 @@ struct GameOverlayTest {
                 if !marked { mark() }
             }
             state.context.volume?.volume = 0.5625
-            state.context.frameLimit = 30
+            state.context.preset = .fastest
             state.context.hud?.shown = true
             state.context.shotNote = "Saved"
             state.lateController = true

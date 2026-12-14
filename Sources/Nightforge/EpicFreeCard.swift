@@ -1,9 +1,10 @@
 import AppKit
 import SwiftUI
 
-/// What the card on Home shows, and the one place that asks Epic. It asks when Home appears, not while a game
-/// runs, not more often than `EpicFreeGames.refreshEvery`, and keeps the answer and the cover in the caches
-/// folder. Offline, an error, a wrong answer: no card, no word about it.
+/// What the card on Home shows, and the one place that asks Epic. The library model calls `refresh` at the start, when
+/// Nightforge comes forward and when Home is reached – never the card, which may not be on screen (a small window, no
+/// offer yet). It asks not while a game runs and not more often than `EpicFreeGames.refreshEvery`, and keeps the answer
+/// and the cover in the caches folder. Offline, an error, a wrong answer: no card; each outcome is one line in the log.
 @MainActor
 final class EpicFreeModel: ObservableObject {
     static let shared = EpicFreeModel()
@@ -13,6 +14,8 @@ final class EpicFreeModel: ObservableObject {
 
     private var loaded = false
     private var fetching = false
+    /// The last line written, so a refresh that skips for the same reason again says nothing twice.
+    private var lastLine = ""
 
     private static var folder: URL {
         FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
@@ -20,24 +23,46 @@ final class EpicFreeModel: ObservableObject {
     }
     private static var answerFile: URL { folder.appendingPathComponent("freeGamesPromotions.json") }
 
+    private func note(_ outcome: EpicFreeGames.Outcome) {
+        let line = EpicFreeGames.logLine(outcome)
+        guard line != lastLine else { return }
+        lastLine = line
+        GameLog.note(line)
+    }
+
     /// Shows the cached answer at once, then asks if it's time and no game is running.
     func refresh(gameRunning: Bool) async {
-        guard EpicFreeGames.isOn else { deals = .init(); return }
+        guard EpicFreeGames.isOn else { deals = .init(); note(.skipped(.switchedOff)); return }
         if !loaded {
             loaded = true
             if let data = try? Data(contentsOf: Self.answerFile) { show(data) }
         }
         let last = (try? Self.answerFile.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
-        guard !gameRunning, !fetching, EpicFreeGames.shouldFetch(lastFetch: last, shown: deals) else { return }
+        if let skip = EpicFreeGames.skip(on: true, gameRunning: gameRunning, fetching: fetching, lastFetch: last, shown: deals) {
+            note(.skipped(skip))
+            return
+        }
         fetching = true
         defer { fetching = false }
-        guard let (data, response) = try? await URLSession(configuration: .ephemeral).data(for: EpicFreeGames.request()),
-              (response as? HTTPURLResponse)?.statusCode == 200,
-              let json = try? JSONSerialization.jsonObject(with: data), EpicFreeGames.deals(json) != nil
-        else { return }
+        let request = EpicFreeGames.request()
+        let data: Data, response: URLResponse
+        do { (data, response) = try await URLSession(configuration: .ephemeral).data(for: request) } catch {
+            note(.failed(EpicFreeGames.failureKind(error)))
+            return
+        }
+        guard let status = (response as? HTTPURLResponse)?.statusCode, status == 200 else {
+            note(.status((response as? HTTPURLResponse)?.statusCode ?? 0))
+            return
+        }
+        guard let json = try? JSONSerialization.jsonObject(with: data), let found = EpicFreeGames.deals(json) else {
+            note(.notUnderstood)
+            return
+        }
         try? FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
         try? data.write(to: Self.answerFile, options: .atomic)
         show(data)
+        lastLine = ""  // an answer is always said, even twice in a row
+        note(.asked(country: EpicFreeGames.country(request), now: found.now.count, next: found.next.count))
     }
 
     private func show(_ data: Data) {
@@ -69,7 +94,6 @@ final class EpicFreeModel: ObservableObject {
 /// A small card at the foot of Home: the week's free game, with its end and a button to its page. Not there
 /// when there is no offer.
 struct EpicFreeCard: View {
-    @EnvironmentObject private var model: LibraryModel
     @ObservedObject private var free = EpicFreeModel.shared
 
     var body: some View {
@@ -80,7 +104,6 @@ struct EpicFreeCard: View {
         }
         .frame(width: 330, alignment: .leading)
         .padZone(.extra)  // right from the game's buttons reaches it, left or up goes back (PadRules.homeSideways)
-        .task { await free.refresh(gameRunning: !model.running.isEmpty) }
     }
 
     private func card(_ offer: EpicFreeGames.Offer) -> some View {

@@ -226,8 +226,8 @@ wenn sie einer Version zugeordnet sind.
       `docs/ENTWURF-MENUES.md` (`claude/menue-audit-04`): 98 Punkte in der ersten Ebene heute, 63 nach dem Vorschlag, der
       Rest hinter einer zweiten Ebene. **Gebaut, ungesehen** auf `heinzel/menue-umbau-04` (Variante 1): zwei Stellungen je Spiel samt
       Migration, Optionsblatt 8 → 2, Einstellungen 6 → 4 Tabs, „⋯“ auf der Spielseite, drei Chips in der Bibliothek, keine
-      automatischen Grafikwegwechsel bei Anti-Cheat; offen nur die Overlay-Kachel (`docs/TODO.md`, Menü-Umbau). Namen sind
-      Platzhalter in `MenuNames.swift`.
+      automatischen Grafikwegwechsel bei Anti-Cheat; die Overlay-Kachel „Bildrate“ ist seit 14.12. (`claude/nachtrag-abend-04`) der Umschalter
+      Automatisch / Am schnellsten (nicht am Bildschirm gesehen). Namen sind Platzhalter in `MenuNames.swift`.
 - [ ] **VR schön verpackt** (Entscheidung Thomas, 13.12.): PC-VR auf der Quest 3 ohne Entwicklermodus, mit Koppeln und Start
       aus der Brille, die Bedienung als „Leinwand im Headset“. Stand: Prototyp auf `claude/vr-prototyp-04-1a62b0` (im Testbau),
       Stufe L1 ist Block D3 in `docs/LIVETEST-0.4.md`; Koppeln, Start aus der Brille und der Weg ohne Entwicklermodus sind
@@ -256,7 +256,7 @@ wenn sie einer Version zugeordnet sind.
         Blizzards Fenster, Hearthstone, StarCraft II und Heroes of the Storm als Karten vor der Installation, erster Download ist kein Update, das Menüleisten-Symbol
         des Windows-Steam (explorer.exe) bleibt aus. Einzelheiten und Annahmen: `docs/TODO.md`, Prüfpunkte: `docs/LIVETEST-0.3.8.md` Abschnitte 13 bis 16.
 - [x] Epic in der Suche (12.12., `claude/epic-suche-038`, Schalter `epicStoreSearch`, noch nicht live gesehen): Treffer aus Epics Store neben Steam und GOG, über den Launcher-Host mit legendarys User-Agent und Token; die Browser-Zeile bleibt als Rückfall. Die Abfrage ist die Grundlage für „Entdecken“ unten.
-- [x] Epics Gratisspiel der Woche, erster Schritt für „Entdecken“ (14.12., `claude/epic-gratis-04`, Schalter `epicFreeGames`, Vorgabe an, nicht live gesehen): kleine Karte unten rechts auf der Startseite (Cover, Titel, „Gratis bis …“, Knopf zur Epic-Seite, optional „Danach: …“), Abruf von `freeGamesPromotions` höchstens alle 6 h, nie beim Spielen; ohne Antwort keine Karte. Nightforge holt nichts ab.
+- [x] Epics Gratisspiel der Woche, erster Schritt für „Entdecken“ (14.12., `claude/epic-gratis-04`, Schalter `epicFreeGames`, Vorgabe an, nicht live gesehen): kleine Karte unten rechts auf der Startseite (Cover, Titel, „Gratis bis …“, Knopf zur Epic-Seite, optional „Danach: …“), Abruf von `freeGamesPromotions` höchstens alle 6 h, nie beim Spielen; ohne Antwort keine Karte. Nightforge holt nichts ab. Nachtrag 14.12. abends (`claude/nachtrag-abend-04`): der Abruf hing am `.task` der Karte und kam so nie in Gang; er läuft jetzt vom `LibraryModel` aus (Start, Zurückkehren, Home), mit einer Protokollzeile „Epic free games: …“ je Ausgang.
 - [ ] Tab „Entdecken“: Angebote, Charts, Neu und Gratisspiele aus Steam, Epic und GOG, jedes Spiel mit der
       Einschätzung für diesen Mac. Gekauft wird im Store. Endpunkte vor dem Einbau live prüfen
       (`docs/recherche/entdecken.md`).

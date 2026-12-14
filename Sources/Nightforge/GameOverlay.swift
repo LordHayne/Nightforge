@@ -54,8 +54,8 @@ enum GameOverlay {
         var nightforge: () async -> Void
         /// Ends the game and starts it again; nil where the overlay offers no restart.
         var restart: (() async -> Void)? = nil
-        /// Keeps the frame limit picked in the overlay for the game's next start (GameOptionsStore).
-        var setFrameLimit: ((Int) async -> Void)? = nil
+        /// Keeps the graphics choice made in the overlay for the game's next start (GameOptionsStore).
+        var setMode: ((GraphicsPreset) async -> Void)? = nil
         /// Keeps the performance HUD's switch where Settings or the game's options keep it (HUDSwitch.keep).
         var setHUD: ((Bool) -> Void)? = nil
     }
@@ -78,7 +78,7 @@ enum GameOverlay {
     /// The pictures taken, so a note goes only if no newer one came.
     private static var shots = 0
     /// The frame limits picked, kept one after the other.
-    private static var keepingLimit: Task<Void, Never>?
+    private static var keepingMode: Task<Void, Never>?
     private static var pausedKey: String { "overlayPaused" }
 
     static var isOpen: Bool { panel?.isVisible == true }
@@ -195,19 +195,19 @@ enum GameOverlay {
         if case .shown(let now) = SystemVolume.tile() { state.context.volume = now } else { state.context.volume = nil }
     }
 
-    /// Left or right on the frame-rate card (A: on, round), for the game's next start.
-    static func chooseFrameLimit(by dx: Int, wrap: Bool = false) {
+    /// Left or right on the graphics card (A: the other one), for the game's next start. A game on Custom or another
+    /// choice is left as it is (OverlayRules.nextMode).
+    static func chooseMode(by dx: Int, wrap: Bool = false) {
         let context = state.context
         guard isOpen, OverlayRules.frameAvailability(platform: context.platform, graphics: context.graphics,
-                                                     handsOff: context.handsOff) != .hidden else { return }
-        let limit = OverlayRules.nextFrameLimit(choice: context.frameLimit, started: context.startedLimit, dx: dx, wrap: wrap)
-        guard limit != context.frameLimit, let keep = actions?.setFrameLimit else { return }
-        state.context.frameLimit = limit
-        GameLog.note("Overlay: frame limit \(limit == 0 ? "none" : String(limit)) for \(state.game) from its next start")
-        let before = keepingLimit
-        keepingLimit = Task {
+                                                     handsOff: context.handsOff) != .hidden,
+              let mode = OverlayRules.nextMode(context.preset, dx: dx, wrap: wrap), let keep = actions?.setMode else { return }
+        state.context.preset = mode
+        GameLog.note("Overlay: graphics \(mode.rawValue) for \(state.game) from its next start")
+        let before = keepingMode
+        keepingMode = Task {
             await before?.value
-            await keep(limit)
+            await keep(mode)
         }
     }
 

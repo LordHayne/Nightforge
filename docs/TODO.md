@@ -17,13 +17,21 @@ Kette fertig wird, kommt dazu; was nicht, bleibt draußen. Liste für den Abend:
   Komponente und Messrunde, Konflikt), Fix 7 (`claude/fix7-neu-pruefen-04`, `profiles.json` von Hand, Konflikt: über den Listenbau neu),
   Top-50- und GeForce-Now-Profile (wirken erst mit der nächsten signierten Liste).
 - [x] Enthalten: MetalFX bei „Am schnellsten“ nur mit Retina-Schirm (`claude/metalfx-schnell-04`, `MetalFXRule`); Deliver Us Mars geklärt (siehe unten).
+- [x] Enthalten: `claude/nachtrag-abend-04`: Overlay-Kachel „Grafik“ als Umschalter Automatisch / Am schnellsten (Menü-Umbau, siehe dort) und
+  Epics Gratisspiel: Abruf nicht mehr an die Karte gebunden, eine Protokollzeile je Ausgang, nachsichtigere Auswertung.
 
 ## Epics Gratisspiel auf der Startseite (14.12., `claude/epic-gratis-04`)
 
 - [x] **Gebaut, nicht live gesehen:** `EpicFreeGames.swift` (Auswertung als reine Funktion, Anfrage, Abrufregel), `EpicFreeCard.swift` (Modell mit
       Zwischenspeicher in Caches/Nightforge/EpicFree, Karte), eingehängt in `LibraryView` unten rechts ab 720 pt Fensterhöhe. Test: `tests/EpicFreeGamesTest/run.sh`
       (Fixture aus der Form in `docs/recherche/entdecken.md` 3.1, keine echte Anfrage). Schalter: `defaults write <Bundle-ID> epicFreeGames -bool false`.
-- [ ] Live prüfen (optional, `docs/LIVETEST-0.4.md`): echter Feed (Host ohne `-ipv4`, Land aus dem System), ob das Pad die Karte erreicht (Zone `.extra`: auf Home ↓ zu den Knöpfen des Spiels, dann → zur Karte, ← zurück, ↑ zu den Spielen; Reihenfolge ist in `PadRulesTest` geprüft, am Gerät nicht),
+- [x] **Fehler behoben** (14.12., `claude/nachtrag-abend-04`): nach dem Einspielen entstand kein Ordner `Caches/Nightforge/EpicFree`. Ursache: der Abruf
+      lief nur im `.task` der Karte, und die hängt nur auf Home bei ≥ 720 pt Höhe; ohne Angebot war ihr Inhalt leer. Jetzt ruft das
+      `LibraryModel` ihn beim Start, beim Zurückkommen in die App und beim Wechsel auf Home auf (`refreshEpicFree`). Je Ausgang eine Zeile
+      „Epic free games: …“ im Protokoll (gefragt mit Land und Zahlen, Status oder Fehlerart, nicht verstanden, übersprungen mit Grund;
+      dieselbe Überspringzeile nicht zweimal hintereinander). Auswertung nachsichtiger (`promotions: null`, fehlende Bilder, kein Objekt
+      in der Liste, Zahlen als Dezimal oder Text). Nicht live gesehen, keine echte Anfrage aus der Sitzung.
+- [ ] Live prüfen (optional, `docs/LIVETEST-0.4.md`): in `wine.log` die Zeile „Epic free games: …“ kurz nach dem Start, danach der Ordner in Caches; echter Feed (Host ohne `-ipv4`, Land aus dem System), ob das Pad die Karte erreicht (Zone `.extra`: auf Home ↓ zu den Knöpfen des Spiels, dann → zur Karte, ← zurück, ↑ zu den Spielen; Reihenfolge ist in `PadRulesTest` geprüft, am Gerät nicht),
       Platz bei kleinen Fenstern und am Fernseher, Karte weg bei Flugmodus.
 - [ ] Danach ausbauen (Entdecken): „Nächste Woche“ als eigene Karte, Cover im Bildspeicher der Spiele statt eigener Datei.
 - [ ] build.sh --install: die App mit sauberer Umgebung öffnen (z. B. über open/launchd statt geerbter Shell-Umgebung). Bisher erbt Nightforge die Umgebung der aufrufenden
@@ -365,9 +373,13 @@ Gebaut ist nur der Messlauf (`claude/messlauf-04`); die Hebel selbst nicht.
   (`LaunchHealth`, `locked`), Controller- und Speicher-Tab (Wartung und Feinschnitt hinter Erweitert), „⋯“ auf der
   Spielseite, Filterzeile mit drei Chips, Einmal-Hinweis, Migration beachtet ein MetalFX-Verbot im Profil (Steam und GOG;
   Epic-Profile gehen nach dem Namensraum, den der Schlüssel nicht trägt).
-- [ ] **Menü-Umbau, offen:** Overlay-Kachel „Bildrate“ → Umschalter A/B (`overlay-glasblatt-04` ist im Testbau 0.4, der Umschalter
-  noch nicht gebaut). Der Nutzer
-  benennt die Platzhalter am Mac und geht Block G in `docs/LIVETEST-0.4.md` durch (nichts davon am Bildschirm gesehen).
+- [x] **Menü-Umbau, Overlay-Kachel gebaut** (14.12., `claude/nachtrag-abend-04`, nicht am Bildschirm gesehen): „Bildrate“ (30 / 60 / ohne Grenze)
+  ist jetzt „Grafik“ mit den zwei Stellungen des Optionsblatts (`OverlayRules.nextMode`, `withMode`, Kachel in `OverlayTiles.swift`).
+  Gleiche Namen (`MenuNames`) und gleiche Wirkung wie das Blatt (`GameOptions.choose`), ab dem nächsten Start; gleiche Verfügbarkeit
+  wie die alte Kachel (nur Windows-Spiele, nicht WineD3D, nicht D3DMetal mit Anti-Cheat). Steht das Spiel auf „Eigene“ (oder
+  „Am verträglichsten“), zeigt die Kachel das samt Zeile „Im Optionsblatt des Spiels eingestellt.“, keine Stellung leuchtet, ein
+  Druck tut nichts; eigene Werte werden nie überschrieben. Akku sparen unverändert. Der Nutzer benennt die Platzhalter am Mac und geht
+  Block G in `docs/LIVETEST-0.4.md` durch.
 
 ## Landingpage schlank (29.11., `claude/site-schlank-04`)
 

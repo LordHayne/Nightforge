@@ -42,6 +42,8 @@ struct EpicFreeGamesTest {
         TestDefaults.useWorkFolder()
         reading()
         wrong()
+        lenient()
+        logging()
         request()
         refresh()
         switchKey()
@@ -89,6 +91,64 @@ struct EpicFreeGamesTest {
         check(EpicFreeGames.deals(odd, now: now, german: false)?.isEmpty == true, "odd elements are skipped")
         let badDates = feed([offer("D", id: "d", slug: "d", now: [("nope", "2026-12-18T16:00:00.000Z", 0)])])
         check(EpicFreeGames.deals(badDates, now: now, german: false)?.isEmpty == true, "bad date skipped")
+    }
+
+    /// The real feed's small deviations (entdecken.md 3.1): the answer is still read, nothing is thrown away.
+    static func lenient() {
+        var mystery = offer("Mystery Game", id: "m1", slug: nil, now: [thisWeek])
+        mystery["promotions"] = NSNull()
+        var noPromotions = offer("Plain", id: "m2", slug: "plain", discount: 1999)
+        noPromotions.removeValue(forKey: "promotions")
+        var noImages = offer("No Pictures", id: "m3", slug: "no-pictures", now: [thisWeek])
+        noImages.removeValue(forKey: "keyImages")
+        var noPage = offer("No Slug", id: "m4", slug: nil, now: [thisWeek])
+        noPage["offerMappings"] = NSNull()
+        var nullWindows = offer("Null Windows", id: "m5", slug: "nw")
+        nullWindows["promotions"] = ["promotionalOffers": NSNull(), "upcomingPromotionalOffers": NSNull()]
+        var decimals = offer("Decimals", id: "m6", slug: "decimals", now: [thisWeek])
+        decimals["price"] = ["totalPrice": ["discountPrice": 0.0, "originalPrice": "1999"]]
+        let json = feed([mystery, noPromotions, noImages, noPage, nullWindows, decimals,
+                         offer("Free One", id: "a1", slug: "free-one", now: [thisWeek])])
+        let deals = EpicFreeGames.deals(json, now: now, german: false)
+        check(deals != nil, "placeholders and gaps don't void the answer")
+        check(deals?.now.map(\.title).sorted() == ["Decimals", "Free One", "No Pictures"], "what is free is kept: \(String(describing: deals?.now.map(\.title)))")
+        check(deals?.now.first { $0.title == "No Pictures" }?.image == nil, "no picture: an offer without a cover")
+        // An element that isn't an object, a missing `errors` and a feed of only noise.
+        var mixed = feed([offer("Free One", id: "a1", slug: "free-one", now: [thisWeek])])
+        var data = mixed["data"] as! [String: Any]
+        var catalog = data["Catalog"] as! [String: Any]
+        var store = catalog["searchStore"] as! [String: Any]
+        store["elements"] = [NSNull(), "x", 7] + (store["elements"] as! [Any])
+        catalog["searchStore"] = store
+        data["Catalog"] = catalog
+        mixed["data"] = data
+        mixed.removeValue(forKey: "errors")
+        check(EpicFreeGames.deals(mixed, now: now, german: false)?.now.map(\.title) == ["Free One"], "a stray non-object element is skipped")
+        check(EpicFreeGames.deals(feed([]), now: now)?.isEmpty == true, "an empty list is an answer: no offer, kept")
+        // Decoded as the app does it, with JSON null in the text.
+        let text = #"{"data":{"Catalog":{"searchStore":{"elements":[{"id":"q","title":"Q","offerType":"BASE_GAME","productSlug":"q","promotions":null,"price":{"totalPrice":{"discountPrice":0,"originalPrice":999}}}]}}},"errors":null}"#
+        let parsed = try? JSONSerialization.jsonObject(with: Data(text.utf8))
+        check(EpicFreeGames.deals(parsed, now: now, german: false)?.isEmpty == true, "promotions: null in real JSON: read, no offer")
+    }
+
+    static func logging() {
+        let hour = 3600.0
+        func skip(on: Bool = true, running: Bool = false, fetching: Bool = false, ago: Double? = nil) -> EpicFreeGames.Skip? {
+            EpicFreeGames.skip(on: on, gameRunning: running, fetching: fetching, lastFetch: ago.map { now.addingTimeInterval(-$0) }, shown: nil, now: now)
+        }
+        check(skip(ago: nil) == nil && skip(ago: 7 * hour) == nil, "never asked or long ago: asks")
+        check(skip(ago: 2 * hour) == .tooSoon, "2 h ago: too soon")
+        check(skip(running: true) == .gameRunning && skip(on: false) == .switchedOff && skip(fetching: true) == .alreadyAsking, "the other reasons")
+        check(skip(on: false, running: true) == .switchedOff, "the switch is named first")
+        check(EpicFreeGames.logLine(.skipped(.gameRunning)) == "Epic free games: skipped, a game is running", "line: game running")
+        check(EpicFreeGames.logLine(.skipped(.tooSoon)) == "Epic free games: skipped, asked less than 6 h ago", "line: too soon")
+        check(EpicFreeGames.logLine(.asked(country: "DE", now: 1, next: 2)) == "Epic free games: asked (country DE), 1 free now, 2 next", "line: asked")
+        check(EpicFreeGames.logLine(.status(503)) == "Epic free games: no answer, status 503", "line: status")
+        check(EpicFreeGames.logLine(.failed("offline")) == "Epic free games: no answer, offline", "line: failed")
+        check(EpicFreeGames.logLine(.notUnderstood).hasPrefix("Epic free games: answer not understood"), "line: not understood")
+        check(EpicFreeGames.failureKind(URLError(.notConnectedToInternet)) == "offline" && EpicFreeGames.failureKind(URLError(.timedOut)) == "timed out"
+              && EpicFreeGames.failureKind(NSError(domain: "x", code: 1)) == "failed", "kinds of failure, in words")
+        check(EpicFreeGames.country(EpicFreeGames.request(region: "de", german: true)) == "DE", "the country from the request")
     }
 
     static func request() {

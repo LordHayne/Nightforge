@@ -510,10 +510,17 @@ final class LibraryModel: ObservableObject {
                 self?.reload(quiet: true)
                 self?.refreshStores()
                 self?.refreshLaunchers()
+                self?.refreshEpicFree()
             }
         }
         refreshStores()
         refreshLaunchers()
+        refreshEpicFree()
+    }
+
+    /// Epic's free game of the week: asked from here, whether or not the card is on screen (EpicFreeModel).
+    func refreshEpicFree() {
+        Task { await EpicFreeModel.shared.refresh(gameRunning: !running.isEmpty) }
     }
 
     // MARK: - Stores
@@ -2903,13 +2910,10 @@ final class LibraryModel: ObservableObject {
         // The layer the game runs with: what its start took (`LaunchAttempt.id`, the layer first).
         let graphics = waysUsed[game.gameID].flatMap { GraphicsLayer(rawValue: String($0.split(separator: " ").first ?? "")) }
         context.graphics = graphics
-        let refreshRate = GameDisplay.screen?.maximumFramesPerSecond ?? 60
         let started = startLimits[game.gameID]
         context.handsOff = started?.handsOff ?? false
-        context.startedLimit = started?.limit
-        // A preset's limit is what the game started with; Automatic and Custom say their own.
         let options = GameOptionsStore.load(game.gameID)
-        context.frameLimit = options.preset == .automatic || options.preset == .custom ? options.frameLimit : started?.limit
+        context.preset = options.preset
         // Not while a Windows game still plays to the device before (audit 0.4, OV2): the card would change one it isn't heard on.
         if case .shown(let volume) = SystemVolume.tile(), !(game.platform == .windows && GameAudio.gameStillOn != nil) { context.volume = volume }
         context.download = overlayDownload()
@@ -2941,11 +2945,9 @@ final class LibraryModel: ObservableObject {
                     }.value
                     await self?.startAgainWhenEnded(game)
                 },
-                setFrameLimit: { limit in
-                    var profile: GameProfile?
-                    if game.bottle.isBuiltIn { profile = await ProfileStore.shared.profile(for: game.gameID) }
-                    let next = OverlayRules.withFrameLimit(GameOptionsStore.load(game.gameID), limit, refreshRate: refreshRate,
-                                                           profile: profile, running: graphics)
+                setMode: { mode in
+                    // Looked up again as the press is kept: a game that has gone to Custom since keeps its own values.
+                    guard let next = OverlayRules.withMode(GameOptionsStore.load(game.gameID), mode) else { return }
                     GameOptionsStore.save(next, for: game.gameID)
                 },
                 setHUD: { shown in HUDSwitch.keep(shown, for: game) })
@@ -4836,6 +4838,7 @@ final class LibraryModel: ObservableObject {
         guard route != .home else { return }
         rememberSelection()
         route = .home
+        refreshEpicFree()
         showingHidden = false
         applyFilter()  // without the library's filters
         if !searchText.isEmpty { searchText = "" }  // Home is the whole collection

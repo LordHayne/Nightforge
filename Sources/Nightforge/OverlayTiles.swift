@@ -28,10 +28,9 @@ struct OverlayContext: Equatable {
     var graphics: GraphicsLayer?
     /// Started with nothing of Nightforge's in its process (an anti-cheat, NextStart.handsOff).
     var handsOff = false
-    /// The game's own frame-limit choice (GameOptions.frameLimit): nil automatic, 0 none.
-    var frameLimit: Int?
-    /// The limit it was started with (0 none); nil where that isn't known.
-    var startedLimit: Int?
+    /// The game's graphics choice as its options sheet has it (GameOptions.preset): Automatic, Fastest, or
+    /// something else (Custom, Most compatible), which the card shows and doesn't change.
+    var preset = GraphicsPreset.automatic
     /// The Mac's volume; nil where the output has none in software (often HDMI).
     var volume: SystemVolume.State?
     /// Whether Screen Recording is given; nil where there is no game window to take.
@@ -278,12 +277,12 @@ enum OverlayRules {
         return next == volume.volume && !volume.muted ? nil : next
     }
 
-    // MARK: Frame limit
+    // MARK: Graphics choice (the two stellungen of the options sheet)
 
-    /// The choices: at most 30, at most 60, no limit (0).
-    nonisolated static let frameLimits = [30, 60, 0]
+    /// The two values the card switches between, as the options sheet has them (`GraphicsPreset.choices`).
+    nonisolated static let modeChoices: [GraphicsPreset] = GraphicsPreset.choices
 
-    /// Where the frame limit can be chosen. Not for a Mac version, whose frame rate is the game's own; not on
+    /// Where the choice can be made. Not for a Mac version, whose frame rate is the game's own; not on
     /// WineD3D, which no limit reaches; not on D3DMetal in a game that starts with nothing of Nightforge's in
     /// it, where the limit is never set (D3DMetalPace). Everywhere else from the next start: DXVK and DXMT
     /// read it once, when the game makes its device. Live on D3DMetal waits for its probe.
@@ -292,37 +291,36 @@ enum OverlayRules {
         return .nextStart(L10n.t("Applies from the next start."))
     }
 
-    /// One press: left and right go along 30 – 60 – no limit and stop at the ends; from a limit not on that
-    /// line (automatic, 40, 120) to its nearest one that way. `wrap`: A, which goes round.
-    nonisolated static func nextFrameLimit(choice: Int?, started: Int?, dx: Int, wrap: Bool = false) -> Int {
-        let base = choice ?? started ?? 60
-        // 30 is 0, 60 is 1, no limit 2; what lies between sits between.
-        let at: Double = base == 0 ? 2 : base < 30 ? -0.5 : base <= 60 ? Double(base - 30) / 30 : 1.5
-        var index = dx > 0 ? Int(at.rounded(.down)) + 1 : Int(at.rounded(.up)) - 1
-        if wrap, index > 2 { index = 0 }
-        return frameLimits[min(max(index, 0), 2)]
+    /// Whether the card may change the choice: only from one of the two stellungen. Custom (the player's own
+    /// expert values), Most compatible and a saved Balanced are shown and left alone; the options sheet changes them.
+    nonisolated static func canSwitchMode(_ preset: GraphicsPreset) -> Bool { modeChoices.contains(preset) }
+
+    /// One press: left and right go between the two and stop at the ends; `wrap` (A) turns it round. nil where the
+    /// press changes nothing, and always for a choice the card doesn't switch.
+    nonisolated static func nextMode(_ preset: GraphicsPreset, dx: Int, wrap: Bool = false) -> GraphicsPreset? {
+        guard let at = modeChoices.firstIndex(of: preset) else { return nil }
+        let index = wrap ? (at + 1) % modeChoices.count : at + (dx > 0 ? 1 : dx < 0 ? -1 : 0)
+        guard modeChoices.indices.contains(index), index != at else { return nil }
+        return modeChoices[index]
     }
 
-    /// "at most 60", "no limit", "Automatic (60)".
-    nonisolated static func frameLimitLabel(_ choice: Int?, started: Int?) -> String {
-        switch choice {
-        case nil: return started.map { L10n.t("Automatic (%@)", $0 == 0 ? L10n.t("no limit") : "\($0)") } ?? L10n.t("Automatic")
-        case 0?: return L10n.t("no limit")
-        case let limit?: return L10n.t("at most %ld", limit)
-        }
+    /// "Automatic", "Fastest", "Custom", "Most compatible": the name the options sheet gives it.
+    nonisolated static func modeLabel(_ preset: GraphicsPreset) -> String { preset.label }
+
+    /// The segment lit on the card: 0 or 1 along `modeChoices`; none for a choice the card doesn't switch.
+    nonisolated static func modeSegment(_ preset: GraphicsPreset) -> Int? { modeChoices.firstIndex(of: preset) }
+
+    /// The line under a choice the card leaves alone; nil for the two it switches.
+    nonisolated static func modeNote(_ preset: GraphicsPreset) -> String? {
+        canSwitchMode(preset) ? nil : L10n.t("Set in the game's options.")
     }
 
-    /// The game's options with `limit` chosen in the overlay, as the options sheet does it: a preset becomes
-    /// Custom with what it set, and "Most compatible" keeps the layer the game runs with now.
-    nonisolated static func withFrameLimit(_ options: GameOptions, _ limit: Int, refreshRate: Int, profile: GameProfile?,
-                                           running: GraphicsLayer?) -> GameOptions {
+    /// The game's options with `preset` chosen in the overlay, as the options sheet does it (`GameOptions.choose`).
+    /// nil for a game that stands on Custom or another choice: its own values are never overwritten here.
+    nonisolated static func withMode(_ options: GameOptions, _ preset: GraphicsPreset) -> GameOptions? {
+        guard canSwitchMode(options.preset), canSwitchMode(preset), options.preset != preset else { return nil }
         var next = options
-        if options.preset != .automatic, options.preset != .custom {
-            next = options.resolved(refreshRate: refreshRate, profile: profile)
-            if options.preset == .compatible, let running, running != .automatic { next.graphics = running }
-        }
-        next.frameLimit = limit
-        next.preset = .custom
+        next.choose(preset)
         return next
     }
 
@@ -448,25 +446,33 @@ private struct OverlayVolumeTile: OverlayTile {
     }
 }
 
-/// The frame limit for the game's next start: 30, 60 or none.
+/// The graphics choice for the game's next start: the options sheet's two stellungen, Automatic and Fastest. A game
+/// on Custom or another choice shows it and keeps it: a press does nothing (its values are the player's own).
 private struct OverlayFramesTile: OverlayTile {
     let id = "frames"
     let zone = OverlayZone.control
-    var title: String { L10n.t("Frame rate") }
+    var title: String { MenuNames.grafikWahl }
 
     func availability(in context: OverlayContext) -> OverlayAvailability {
         OverlayRules.frameAvailability(platform: context.platform, graphics: context.graphics, handsOff: context.handsOff)
     }
 
     func focus(in context: OverlayContext) -> OverlayFocus? {
-        OverlayFocus(id: "overlay.frames", activate: { MainActor.assumeIsolated { GameOverlay.chooseFrameLimit(by: 1, wrap: true) } },
-                     adjust: { dx in MainActor.assumeIsolated { GameOverlay.chooseFrameLimit(by: dx) } })
+        OverlayFocus(id: "overlay.frames", activate: { MainActor.assumeIsolated { GameOverlay.chooseMode(by: 1, wrap: true) } },
+                     adjust: { dx in MainActor.assumeIsolated { GameOverlay.chooseMode(by: dx) } })
     }
 
     @MainActor func view(in context: OverlayContext, metrics m: OverlayMetrics) -> AnyView {
         AnyView(VStack(alignment: .leading, spacing: m(14)) {
-            OverlayCardLine(title: title, value: OverlayRules.frameLimitLabel(context.frameLimit, started: context.startedLimit), metrics: m)
-            OverlaySegments(values: OverlayRules.frameLimits, chosen: context.frameLimit, metrics: m)
+            OverlayCardLine(title: title, value: OverlayRules.modeLabel(context.preset), metrics: m)
+            OverlaySegments(values: Array(OverlayRules.modeChoices.indices), chosen: OverlayRules.modeSegment(context.preset), metrics: m,
+                            label: { OverlayRules.modeLabel(OverlayRules.modeChoices[$0]) })
+            if let note = OverlayRules.modeNote(context.preset) {
+                Text(note)
+                    .font(size: m.text(24))
+                    .foregroundStyle(Theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         })
     }
 }
@@ -570,7 +576,7 @@ private struct OverlayLevel: View {
     }
 }
 
-/// 30 · 60 · no limit, the one chosen lit; Off · On on the HUD's card (`label`).
+/// Automatic · Fastest, the one chosen lit; Off · On on the HUD's card (`label`).
 struct OverlaySegments: View {
     let values: [Int]
     let chosen: Int?

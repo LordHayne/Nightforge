@@ -11,7 +11,7 @@ Protokoll für alle Punkte: `~/Library/Application Support/Nightforge/Logs/wine.
 
 ## Liste für heute Abend, Montag 14.12.
 
-Testbau `claude/testbau-abend-04` (Stand siehe `docs/TODO.md`, Abschnitt „Testbau 14.12. abends“). Rückweg ist der Bau von
+Testbau `claude/testbau-abend-04` samt `claude/nachtrag-abend-04` (Stand siehe `docs/TODO.md`, Abschnitt „Testbau 14.12. abends“). Rückweg ist der Bau von
 gestern Nacht (`claude/epic-gratis-04`, fe01a590). Vorher: Laufwerk „Games“ eingehängt, Netzteil, DualSense geladen, Fernseher
 mit AV-Receiver am Mac. Pflichtpunkte zuerst, je Spielstart sind mehrere Punkte gebündelt; zusammen gut eine Stunde.
 
@@ -29,6 +29,10 @@ mit AV-Receiver am Mac. Pflichtpunkte zuerst, je Spielstart sind mehrere Punkte 
 3. **Dead Island 2 (Epic, mit Pad am Fernseher, 20 min).** Spielen, bis Bild da ist.
    - Kein Mauszeiger im Bild, solange das Pad spielt (J4).
    - Leistungsanzeige im Controller-Menü umschalten: wirkt ab dem nächsten Start (I1).
+   - Großes Overlay öffnen: die Kachel „Grafik“ zeigt „Automatisch“ und „Am schnellsten“. Umschalten (links/rechts oder A):
+     die Zeile „Gilt ab dem nächsten Start.“ steht da, das Spiel läuft unverändert weiter. Nach dem Schließen zeigt das
+     Optionsblatt des Spiels dieselbe Wahl. Steht das Spiel auf „Eigene“, zeigt die Kachel „Eigene“ mit einer Zeile dazu und
+     ein Druck ändert nichts.
    - Stürzt es ab oder bleibt das Bild schwarz: 1 min nichts drücken. Nightforge erkennt es (H1, H12), der nächste Start nimmt
      einen anderen Weg.
    - Danach: Nightforge wieder im Vollbild, ohne Menüleiste (J1).
@@ -37,8 +41,9 @@ mit AV-Receiver am Mac. Pflichtpunkte zuerst, je Spielstart sind mehrere Punkte 
    bleiben sie (J5).
 
 **Optional, nach Zeit:** ein Unity-Spiel (OxyRail oder GTFO) ohne Fehlalarm beim Beenden (H12); Ladebildschirm und Overlay je
-2 min ohne Eingabe, keine Zeile „shows a still picture“ (H12); Epics Gratisspiel-Karte unten rechts auf der Startseite, mit dem
-Pad erreichbar (↓ zu den Knöpfen, → zur Karte); ein PunkBuster-Spiel (H11); Deliver Us Mars (H4); Batman: Arkham Asylum (H6);
+2 min ohne Eingabe, keine Zeile „shows a still picture“ (H12); Epics Gratisspiel: kurz nach dem Start steht in `wine.log` eine Zeile „Epic free games: …“
+(gefragt, keine Antwort, nicht verstanden oder übersprungen) und, wenn gefragt, entsteht `Caches/Nightforge/EpicFree`; die Karte
+unten rechts auf der Startseite ist mit dem Pad erreichbar (↓ zu den Knöpfen, → zur Karte); ein PunkBuster-Spiel (H11); Deliver Us Mars (H4); Batman: Arkham Asylum (H6);
 Block A3 bis A9 und B bis G; Deliver Us Mars oder ein anderes
 DirectX-Spiel am Fernseher (1920×1080, ohne Skalierung): im Spiel-Blatt „Am schnellsten“ wählen, spielen. MetalFX bleibt aus
 (Protokoll: „MetalFX off“), die Bildrate ist nicht niedriger als vorher; am Mac-Schirm bleibt es bei „Am schnellsten“ an.
