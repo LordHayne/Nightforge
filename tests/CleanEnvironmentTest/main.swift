@@ -153,7 +153,7 @@ struct CleanEnvironmentTest {
         let subprocessText = files.first { $0.name == "Subprocess.swift" }?.text ?? ""
         check(subprocessText.contains("process.environment = environment ?? CleanEnvironment.inherited"), "Subprocess: nil is CleanEnvironment.inherited")
         let app = (try? String(contentsOfFile: "Sources/Nightforge/App.swift", encoding: .utf8)) ?? ""
-        check(app.contains("CleanEnvironment.noteAtStart()"), "the start says what stayed behind")
+        check(app.contains("CleanEnvironment.noteAtStart { GameLog.note($0) }"), "the start says what stayed behind")
 
         print(failures == 0 ? "✓ CleanEnvironment" : "\(failures) failed")
         exit(failures == 0 ? 0 : 1)

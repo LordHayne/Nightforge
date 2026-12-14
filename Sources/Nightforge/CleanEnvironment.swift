@@ -100,8 +100,9 @@ enum CleanEnvironment {
         return String(name[...underscore])
     }
 
-    /// Once, as Nightforge starts: the line, if anything stayed behind.
-    static func noteAtStart() {
-        if let line = line(leftOut: leftOut(ProcessInfo.processInfo.environment)) { GameLog.note(line) }
+    /// Once, as Nightforge starts: the line, if anything stayed behind. The log is handed in, so this file needs no other
+    /// (test series that compile a few files with one of the starters below build it alone).
+    static func noteAtStart(_ note: (String) -> Void) {
+        if let line = line(leftOut: leftOut(ProcessInfo.processInfo.environment)) { note(line) }
     }
 }
