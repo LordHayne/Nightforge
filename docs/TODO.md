@@ -125,10 +125,13 @@ Kette fertig wird, kommt dazu; was nicht, bleibt draußen. Liste für den Abend:
 
 ## Smarter Start (13.12., `claude/smarter-start-plan-04`, Plan in `docs/ENTWURF-SMARTER-START.md`)
 
-- **Messung steht:** `tests/StartGuessTest` sagt für 22 belegte Spiele (Fixture `tests/StartGuessTest/fixtures/games.json`) den
-  ersten Weg voraus, mit dem Weg der App (`LaunchHealth.decide`) und der echten `profiles/way-rules.json`. Bis 0.3.8 14 von 22,
-  „immer WineD3D“ 5, mit den Regeln ohne PCGamingWiki 19, mit 20, die ganze App 20. Der Test hält 14, 19 und 20 fest. Jedes neu
-  belegte Spiel zuerst in die Fixture, dann messen. Blinder Teil (`fixtures/blind.json`, „blind: n/m“): noch leer, füllt Live-Block H9.
+- **Messung steht:** `tests/StartGuessTest` sagt für 23 belegte Spiele (Fixture `tests/StartGuessTest/fixtures/games.json`) den
+  ersten Weg voraus, mit dem Weg der App (`LaunchHealth.decide`) und der echten `profiles/way-rules.json`. Bis 0.3.8 15 von 23
+  (14.12.: Gunman Contracts dazu, vorher 14 von 22), „immer WineD3D“ 5, mit den Regeln ohne PCGamingWiki 20, mit 21, die ganze App 21 (91 %). Der Test hält 15, 20 und 21 fest. Jedes neu
+  belegte Spiel zuerst in die Fixture, dann messen. Blinder Teil (`fixtures/blind.json`, „blind: n/m“): noch leer (seit dem Einspielen am 14.12. 00:13 kein Spielstart in der Evidenz), füllt Live-Block H9 mit
+  `python3 tests/StartGuessProbe/blind-from-log.py` (schlägt klare Fälle vor, schreibt nichts). 40 Spiele sind nicht erreichbar: Rise of
+  the Tomb Raider (Weg nicht bestätigt), Palworld, 7 Days to Die, Deadlock (nur Wine 11.18) brauchen erst einen Lauf auf winecx. Nach dem
+  Einhängen von „Games“: `tests/StartGuessProbe/run.sh --json /Volumes/Games`, nur Spiele mit belegtem Weg in die Fixture.
 - **Offen, der Reihe nach (je ein Worker, Plan § 8):**
   1. ~~Erfolg richtig zählen~~ **erledigt 13.12., `claude/smarter-start-p1-04` (dcad1c1a):** Absturzbericht seit dem Start verhindert
      jedes Bestätigen (`LaunchHealth.earlyEnd(crashReport:)`, `playerQuitConfirms`, `confirmOnceDrawing`, `review`), Schwarzbild nur mit

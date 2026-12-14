@@ -69,7 +69,8 @@ wenn sie einer Version zugeordnet sind.
       `claude/smarter-start-p2-04`: die genannte Ebene kommt auf die Leiter, die Diagnose zählt nur Zeilen der Spielprozesse, R3 eingebaut.
       Paket 3 (Regeln als Daten) fertig 13.12. auf `claude/smarter-start-p3-04`: `profiles/way-rules.json` mit R1 und R2b, im App-Paket
       und als `wayRules` in der signierten Liste; Berichte nur noch ohne Datei-Befund (R5), Sortenlernen nur bei gleicher
-      Engine-Version (R6), Anti-Cheat-Spiele unberührt. Quote 20 von 22, gehalten in `tests/StartGuessTest`, dazu ein blinder Teil.
+      Engine-Version (R6), Anti-Cheat-Spiele unberührt. Quote 20 von 22, gehalten in `tests/StartGuessTest`, dazu ein blinder Teil (14.12.: 21 von 23 mit Gunman Contracts, blind 0/0; Werkzeug
+      `tests/StartGuessProbe/blind-from-log.py` für die Einträge aus echten Starts).
       Paket 4 (Erkennung) fertig 13.12. auf `claude/smarter-start-p4-04`: Ubisoft Connect bei 32-Bit-Spielen und über die Installer,
       `d3d12From` in `GameKind`, vier weitere Anti-Cheat-Systeme nach Dateinamen, Probe `tests/StartGuessProbe` zum Nachmessen auf dem
       Laufwerk (liest nur). Quote unverändert 20 von 22.
