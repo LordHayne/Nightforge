@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// Anti-cheat and other stores' launchers by the paths of a game's files: the sections [AntiCheat] and [Launcher] of SteamDB's
 /// FileDetectionRuleSets (MIT, profiles/LICENSE-filedetectionrulesets), kept as profiles/file-detection.json
@@ -9,7 +10,8 @@ import Foundation
 /// before a punctuation mark, "^", "$", groups "(?:…)" with "|", and "?" after a character or a group. Without "*", "+" or
 /// "{n}" no rule can backtrack for long, and `maxBranches` bounds the ways through one. Paths longer than `maxPathLength`
 /// aren't asked, and a look ends after its time (`find`). A file broken anywhere, or of a newer format, isn't used at all:
-/// GameAnalysis then knows anti-cheat and launchers by its own short lists alone, as before. What a found anti-cheat means
+/// the next source serves – the signed profile list's `fileDetection` first (`inProfileList`, so new rules come without an app
+/// version), then the app's own copy, then GameAnalysis knows anti-cheat and launchers by its own short lists alone, as before. What a found anti-cheat means
 /// for a game is `AntiCheatSystem.table`'s, and the profile lists go first (AntiCheatWay.fileBlock).
 struct FileDetection: @unchecked Sendable {  // NSRegularExpression is immutable and safe to share
     static let formatVersion = 1
@@ -38,6 +40,15 @@ struct FileDetection: @unchecked Sendable {  // NSRegularExpression is immutable
     private let keys: Int
     /// The upstream commit the rules are from (`source.commit`).
     let commit: String?
+    /// Where they were read from.
+    var origin = Origin.builtIn
+
+    enum Origin: String {
+        /// The signed profile list, online or kept (`fileDetection`).
+        case list
+        /// The app's own copy (Contents/Resources/file-detection.json).
+        case builtIn
+    }
 
     /// What a look found: names as the file has them, each once, in the file's order. `complete` is false when its time ran out
     /// before every path was asked.
@@ -50,8 +61,35 @@ struct FileDetection: @unchecked Sendable {  // NSRegularExpression is immutable
     /// The app's own copy, read once; nil when it isn't there or can't be used.
     static let inApp: FileDetection? = Bundle.main.url(forResource: "file-detection", withExtension: "json").flatMap(load)
 
+    /// The rules the profile list brought (`ProfileStore.use` puts them here); nil: none, the app's own count.
+    private static let listed = OSAllocatedUnfairLock<FileDetection?>(initialState: nil)
+
+    /// The rules in use: the list's, else the app's own, else nil (own names only).
+    static var current: FileDetection? { listed.withLock { $0 } ?? inApp }
+
+    static func setListed(_ rules: FileDetection?) { listed.withLock { $0 = rules } }
+
     static func load(_ url: URL) -> FileDetection? {
-        (try? Data(contentsOf: url)).flatMap(parse)
+        (try? Data(contentsOf: url)).flatMap { parse($0) }
+    }
+
+    /// The `fileDetection` of a profile list (scripts/build-profiles.py), checked like the app's own file: size, format,
+    /// names, patterns. Nil when the list has none (one from before it) or one this Nightforge can't read whole – a newer
+    /// format too – and then the next source serves.
+    static func inProfileList(_ data: Data) -> FileDetection? {
+        guard let list = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any], let object = list["fileDetection"],
+              JSONSerialization.isValidJSONObject(object), let inner = try? JSONSerialization.data(withJSONObject: object)
+        else { return nil }
+        return parse(inner, origin: .list)
+    }
+
+    /// The line the log gets when rules are chosen (once per load of a list): where they come from and how many there are.
+    static func sourceNote(_ rules: FileDetection?) -> String {
+        switch rules?.origin {
+        case .list?: return "File detection: rules from the profile list (\(rules?.rules.count ?? 0))"
+        case .builtIn?: return "File detection: rules built in (\(rules?.rules.count ?? 0))"
+        case nil: return "File detection: no rule file, own names only"
+        }
     }
 
     private struct Document: Decodable {
@@ -69,7 +107,7 @@ struct FileDetection: @unchecked Sendable {  // NSRegularExpression is immutable
 
     /// The rules of a file as scripts/build-file-detection.py writes it; nil for one that is too big, of another format, or has a
     /// single name or pattern beyond the bounds – then none of it counts.
-    static func parse(_ data: Data) -> FileDetection? {
+    static func parse(_ data: Data, origin: Origin = .builtIn) -> FileDetection? {
         guard data.count <= maxFileSize, let document = try? JSONDecoder().decode(Document.self, from: data),
               document.formatVersion == formatVersion
         else { return nil }
@@ -94,7 +132,7 @@ struct FileDetection: @unchecked Sendable {  // NSRegularExpression is immutable
             rules[index].key = numbers[key] ?? numbers.count
             numbers[key] = rules[index].key
         }
-        return FileDetection(rules: rules, keys: numbers.count, commit: document.source?.commit)
+        return FileDetection(rules: rules, keys: numbers.count, commit: document.source?.commit, origin: origin)
     }
 
     static func isName(_ name: String) -> Bool {

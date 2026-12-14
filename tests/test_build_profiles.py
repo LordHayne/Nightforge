@@ -268,6 +268,60 @@ class WayRuleTests(unittest.TestCase):
             self.assertNotEqual(subprocess.run(command + ["--way-rules", str(root / "rules.json")], capture_output=True).returncode, 0)
 
 
+class FileDetectionListTests(unittest.TestCase):
+    """profiles/file-detection.json goes into the signed list as "fileDetection", checked as the app reads it (FileDetection.parse)."""
+
+    FILE = ROOT / "profiles" / "file-detection.json"
+
+    def command(self, root):
+        (root / "umu/gamefixes-steam").mkdir(parents=True)
+        (root / "mac.json").write_text(json.dumps({"games": {}}))
+        return [sys.executable, "-I", str(SCRIPT), str(root / "umu"), "--mac", str(root / "mac.json"), "--out", str(root / "out.json")]
+
+    def test_the_file_in_the_repository_goes_out(self):
+        self.assertEqual(build_profiles.file_detection_problems(json.loads(self.FILE.read_text())), [])
+
+    def test_the_builder_puts_it_into_the_list_with_its_licence(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = pathlib.Path(folder)
+            subprocess.run(self.command(root), check=True, capture_output=True)
+            made = json.loads((root / "out.json").read_text())
+            self.assertEqual(made["fileDetection"], json.loads(self.FILE.read_text()), "profiles/file-detection.json as it is")
+            licence = (ROOT / "profiles/LICENSE-filedetectionrulesets").read_text()
+            self.assertEqual(made["fileDetectionLicense"], licence)
+            self.assertIn("MIT License", made["fileDetectionLicense"])
+            self.assertEqual(made["sources"]["file-detection"]["license"], "MIT")
+
+    def test_what_the_app_would_refuse_stops_the_build(self):
+        good = json.loads(self.FILE.read_text())
+        broken = {
+            "unsafe pattern": lambda d: d["antiCheat"][0].update(patterns=["(a+)+$"]),
+            "newer format": lambda d: d.update(formatVersion=2),
+            "too many rules": lambda d: d["antiCheat"].extend({"name": f"G{i}", "patterns": [f"x{i}"]} for i in range(201)),
+            "name twice": lambda d: d["antiCheat"].append(dict(d["antiCheat"][0])),
+            "bad name": lambda d: d["launcher"][0].update(name="a b"),
+            "no patterns": lambda d: d["launcher"][0].update(patterns=[]),
+            "section missing": lambda d: d.pop("launcher"),
+            "too big": lambda d: d.update(pad="x" * (256 << 10)),
+            "no commit": lambda d: d["source"].update(commit="main"),
+        }
+        for what, change in broken.items():
+            with self.subTest(what), tempfile.TemporaryDirectory() as folder:
+                root = pathlib.Path(folder)
+                document = json.loads(json.dumps(good))
+                change(document)
+                self.assertTrue(build_profiles.file_detection_problems(document), what)
+                (root / "fd.json").write_text(json.dumps(document))
+                result = subprocess.run(self.command(root) + ["--file-detection", str(root / "fd.json")], capture_output=True, text=True)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("file detection", result.stderr)
+                self.assertFalse((root / "out.json").exists(), "nothing written")
+        with tempfile.TemporaryDirectory() as folder:
+            root = pathlib.Path(folder)
+            (root / "fd.json").write_text("{")
+            self.assertNotEqual(subprocess.run(self.command(root) + ["--file-detection", str(root / "fd.json")], capture_output=True).returncode, 0)
+
+
 class FileRuleTests(unittest.TestCase):
     """The game's own files: fileEdits, iniSettings, resolution and saves (review of 3.11.2026)."""
 

@@ -7143,11 +7143,14 @@ final class LibraryModel: ObservableObject {
             analysis = known
         } else {
             // Scrolling through the covers asks again before the first look is done: one look per game.
+            // The rules come from the profile list when it brings them (FileDetection), the app's own copy otherwise.
             let running = analyzing[game.gameID] ?? Task.detached(priority: .utility) {
-                GameAnalysis.analyze(installDir: game.installDir,
+                let detection = await ProfileStore.shared.fileDetection()
+                return GameAnalysis.analyze(installDir: game.installDir,
                                      launchExecutable: game.provider == .epic ? EpicStore.executable(of: game.gameID.id)
                                          : game.provider == .gog ? GOGStore.executable(of: game.gameID.id, in: game.installDir)
-                                         : SteamCatalog.launchExecutable(appID: game.appID, steamRoot: game.steamRoot))
+                                         : SteamCatalog.launchExecutable(appID: game.appID, steamRoot: game.steamRoot),
+                                     detection: detection)
             }
             analyzing[game.gameID] = running
             analysis = await running.value

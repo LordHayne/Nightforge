@@ -365,6 +365,9 @@ actor ProfileStore {
     /// The games AreWeAntiCheatYet lists (`antiCheatListed`); nil for a list from before the index.
     private var antiCheatListed: Set<String>?
     private let appWayRules: WayRules?
+    /// The file detection rules the list brings (`fileDetection`); nil for a list from before them or one that can't be read.
+    private var listedFileDetection: FileDetection?
+    private let appFileDetection: FileDetection?
     private var refreshed = false
 
     /// `bundledURL`: the copy that comes with the app, `remoteURL` the online one, `keys` the public
@@ -373,11 +376,20 @@ actor ProfileStore {
     init(bundledURL: URL? = Bundle.main.url(forResource: "profiles", withExtension: "json"),
          remoteURL: URL? = (Bundle.main.object(forInfoDictionaryKey: "NightforgeProfilesURL") as? String)
              .flatMap { $0.isEmpty ? nil : URL(string: $0) },
-         keys: [String] = SigningKeys.trusted, appWayRules: WayRules? = WayRules.inApp) {
+         keys: [String] = SigningKeys.trusted, appWayRules: WayRules? = WayRules.inApp,
+         appFileDetection: FileDetection? = FileDetection.inApp) {
         self.bundledURL = bundledURL
         self.remoteURL = remoteURL
         self.keys = keys
         self.appWayRules = appWayRules
+        self.appFileDetection = appFileDetection
+    }
+
+    /// The anti-cheat and launcher rules in use: the list's, else the app's own, else nil (FileDetection).
+    func fileDetection() async -> FileDetection? {
+        if !refreshed { await refresh() }
+        loadLocalIfNeeded()
+        return listedFileDetection ?? appFileDetection
     }
 
     /// The way rules in use (WayRules.pick): the list's or the app's own, whichever changed last, else the built-in ones.
@@ -523,6 +535,11 @@ actor ProfileStore {
         reported = Self.decodeReported(data)
         listedWayRules = WayRules.inProfileList(data)
         antiCheatListed = Self.decodeAntiCheatListed(data)
+        listedFileDetection = FileDetection.inProfileList(data)
+        let rules = listedFileDetection ?? appFileDetection
+        GameLog.note(FileDetection.sourceNote(rules))
+        // The look before a start (GameAnalysis.hasAntiCheatFiles) has no way to ask a store: it takes `FileDetection.current`.
+        if self === ProfileStore.shared { FileDetection.setListed(listedFileDetection) }
         return true
     }
 

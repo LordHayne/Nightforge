@@ -733,6 +733,8 @@ Für jedes Spiel, das hier zum ersten Mal startet und noch nicht in `tests/Start
 - [ ] Laufwerk „Games“ einhängen, `bash tests/StartGuessProbe/run.sh` (liest nur). **Sehen:** In der letzten Spalte stehen Starter und
   Anti-Cheat mit Wirkung in Klammern (`stops`, `stopsOnlineOnlyGames`, `onlinePlay`, `unknown`). Kein Spiel, von dem wir wissen, dass es
   läuft, steht mit `stops` da; kein VAC-Spiel hat einen Eintrag. Treffer, die falsch aussehen, mit Spielname notieren.
+- [ ] Protokoll: eine Zeile „File detection: rules built in (n)“ mit der App-Datei; nach der ersten signierten Liste mit `fileDetection`
+  „File detection: rules from the profile list (n)“. Fehlt die Zeile oder steht dort „no rule file“, Protokoll und Liste notieren.
 - [ ] Einstellungen → Mitwirkende: „FileDetectionRuleSets (SteamDB)“ mit „Anti-Cheat und Starter nach Dateinamen“, MIT. Unter Lizenzen
   steht der Text von `LICENSE-filedetectionrulesets`.
 - [ ] Ein Spiel mit PunkBuster (alte Ubisoft- oder EA-Spiele, Crysis, F.E.A.R.), falls installiert: Spielseite zeigt „Uses PunkBuster:

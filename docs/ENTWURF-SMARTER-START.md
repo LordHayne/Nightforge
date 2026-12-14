@@ -605,8 +605,13 @@ liegt im App-Bundle. Ausgewertet in `FileDetection.swift`:
 - Starter aus der Datei zuerst, die eigene Liste aus Paket 4 dahinter. Mehr Starter heißen wie bisher: kein Warten auf „Kein Bild“,
   „braucht Internet“, eigenes Fenster im Vorhang.
 - Die Quote bleibt 20 von 22, blind 0/0. Die Probe (`tests/StartGuessProbe`) liest die Datei des Repos und nennt Anti-Cheat mit Wirkung.
-- Vorschlag: die Datei später über die signierte Liste nachliefern (wie `way-rules.json`), damit neue Regeln ohne App-Version kommen.
-  Nicht gebaut.
+- Die Datei kommt auch über die signierte Liste (wie `way-rules.json`), damit neue Regeln ohne App-Version kommen: `build-profiles.py`
+  schreibt sie als `"fileDetection"` in die Liste, geprüft mit `file_detection_problems` aus `build-file-detection.py` (Format, Größe,
+  Grenzen, sichere Muster; eine ungültige Datei bricht den Bau ab), dazu den MIT-Text als `"fileDetectionLicense"`. Die App nimmt die
+  Regeln der Liste, wenn sie dort alle gelten (`FileDetection.inProfileList`, dieselbe Prüfung wie für die eigene Datei, eine neuere
+  Formatversion wird verworfen); sonst gilt die Datei im App-Paket, sonst die eigenen Namen. Rangfolge: Liste, eingebaut, eigene Namen.
+  Ins Protokoll kommt eine Zeile je Laden („File detection: rules from the profile list (n)“ bzw. „… built in (n)“). Wirkt erst mit der
+  nächsten signierten Liste.
 
 Paket 5 gebaut: Zeile „Versuch n von m“ (ab dem zweiten Weg, nie bei festem Weg oder Anti-Cheat) und die Zeit seit Play, ab 20 s
 sekundenweise (`CurtainCount.swift`, eine kleine `TimelineView` in `GameBackdrop`); „Der erste Start dieses Spiels dauert ein paar

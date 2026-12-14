@@ -200,8 +200,9 @@ directly through its full path“), und Nightforge reichte sie bei jedem Start d
      (neuer Index `antiCheatListed` aus `build-profiles.py`). Starter aus der Datei zuerst, die eigenen dahinter. Quote 20 von 22,
      blind 0/0. Tests: `tests/FileDetectionTest`, `tests/test_build_file_detection.py`, `test_build_profiles.py`. Live: H11.
      **Offen:** Sperren aus den Dateien wirken erst mit der nächsten signierten Liste, die `antiCheatListed` trägt (Bot-PR lesen und
-     signieren). Wirkung von EQU8, AnyBrain und NetEase Yidun festlegen, sobald es Belege gibt. Vorschlag: `file-detection.json` später
-     über die signierte Liste nachliefern (wie `wayRules`), damit neue Regeln ohne App-Version kommen. Regeln von FileDetectionRuleSets
+     signieren). Wirkung von EQU8, AnyBrain und NetEase Yidun festlegen, sobald es Belege gibt. `file-detection.json` reist seit 14.12.
+     (`claude/testbau-dienstag-04`) auch als `fileDetection` in der signierten Liste (mit `fileDetectionLicense`); **offen:** das wirkt erst
+     mit der nächsten signierten Liste (Thomas signiert), bis dahin gilt die Datei im App-Paket. Regeln von FileDetectionRuleSets
      nachziehen: `python3 -I scripts/build-file-detection.py rules.ini --commit … --commit-date … --fetched …` (CONTRIBUTING).
   5. ~~Vorhang~~ **erledigt 13.12., `claude/smarter-start-p5-04`:** „Versuch 2 von 3“ ab dem zweiten Weg (nie bei festem Weg oder
      Anti-Cheat) und die Zeit seit Play ab 20 s sekundenweise (`CurtainCount.swift`, `CurtainRunLine` in `GameBackdrop`); „Der erste

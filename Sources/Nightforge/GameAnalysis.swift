@@ -133,8 +133,8 @@ extension GameAnalysis {
 
     /// Looks at the program Steam starts (`launchExecutable`, relative to the game folder), the
     /// engine binaries next to it and, for Unreal's small starter programs, the real game program.
-    /// `detection`: the anti-cheat and launcher rules from FileDetectionRuleSets (the app's own copy; a test hands in its own).
-    static func analyze(installDir: URL, launchExecutable: String?, detection: FileDetection? = FileDetection.inApp) -> GameAnalysis {
+    /// `detection`: the anti-cheat and launcher rules from FileDetectionRuleSets (the profile list's, else the app's own copy; a test hands in its own).
+    static func analyze(installDir: URL, launchExecutable: String?, detection: FileDetection? = FileDetection.current) -> GameAnalysis {
         let fm = FileManager.default
         var analysis = GameAnalysis()
         let contents = scan(installDir)
@@ -303,7 +303,7 @@ extension GameAnalysis {
     /// Whether anti-cheat that fixes the game's way lies in its folder (AntiCheatEffect.locksWay; the rule file and
     /// Nightforge's own names, AntiCheatSystem.ownFiles), for a game no list knows about. Not PunkBuster: it only matters
     /// online, and a file alone mustn't keep an old game from its way rules (13.12.2026).
-    static func hasAntiCheatFiles(in installDir: URL, detection: FileDetection? = FileDetection.inApp) -> Bool {
+    static func hasAntiCheatFiles(in installDir: URL, detection: FileDetection? = FileDetection.current) -> Bool {
         let contents = scan(installDir)
         let found = detection?.find(in: contents.ruleInput).antiCheat ?? []
         return AntiCheatSystem.found(ruleNames: found, has: contents.hasItem(named:)).contains(where: \.locksWay)

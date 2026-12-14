@@ -22,6 +22,8 @@ on:
     paths:
       - "profiles/mac.json"
       - "profiles/way-rules.json"
+      - "profiles/file-detection.json"
+      - "scripts/build-file-detection.py"
       - "scripts/build-profiles.py"
       - "scripts/fetch-agw.py"
       - "profiles/agw-notes.json"
@@ -128,6 +130,9 @@ jobs:
                                                   for k in listed), "antiCheatListed"
           # The way rules (profiles/way-rules.json), each one the app reads whole (WayRule.parse).
           assert "wayRules" not in doc or not build_profiles.way_rules_problems(doc["wayRules"]), build_profiles.way_rules_problems(doc["wayRules"])
+          # The file detection rules (profiles/file-detection.json) with their licence, each pattern one the app takes whole.
+          assert "fileDetection" not in doc or (not build_profiles.file_detection_problems(doc["fileDetection"])
+                                                and "MIT License" in doc.get("fileDetectionLicense", "")), "fileDetection"
           print("ok:", len(doc["games"]), "games,", blocked, "blocked by anti-cheat,", cloud, "on GeForce Now")
           PY
 

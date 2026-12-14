@@ -23,14 +23,18 @@ Sources, merged per Steam app ID:
   * profiles/way-rules.json: Nightforge's way rules (what a game's files show → the way its first start
     takes), kept by hand and measured by tests/StartGuessTest. They go into the list as "wayRules", checked
     the way the app reads them (way_rules_problems), so a rule change reaches players with the signed list.
+  * profiles/file-detection.json: anti-cheat and launchers by file name (SteamDB's FileDetectionRuleSets, MIT), built by
+    scripts/build-file-detection.py. They go into the list as "fileDetection", checked by that script's
+    file_detection_problems (the app's bounds), with the licence text as "fileDetectionLicense".
 
 Usage: build-profiles.py <umu-protonfixes checkout> [--anticheat games.json] [--geforcenow profiles/geforce-now.json]
-                         [--way-rules profiles/way-rules.json] [--out profiles/profiles.json]
+                         [--way-rules profiles/way-rules.json] [--file-detection profiles/file-detection.json] [--out profiles/profiles.json]
 """
 
 import argparse
 import ast
 import datetime
+import importlib.util
 import json
 import pathlib
 import re
@@ -672,6 +676,15 @@ STAMP = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z")
 MAX_WAY_RULES = 64
 
 
+def file_detection_problems(document):
+    """profiles/file-detection.json as the app reads it (FileDetection.parse): scripts/build-file-detection.py checks it."""
+    path = pathlib.Path(__file__).resolve().parent / "build-file-detection.py"
+    spec = importlib.util.spec_from_file_location("build_file_detection", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.file_detection_problems(document)
+
+
 def way_rule_text(value) -> bool:
     return isinstance(value, str) and value != "" and len(value) <= 64 and plain_text(value, 64, newlines=False)
 
@@ -783,6 +796,9 @@ def main() -> int:
     parser.add_argument("--mac", type=pathlib.Path, default=ROOT / "profiles" / "mac.json")
     parser.add_argument("--way-rules", type=pathlib.Path, default=ROOT / "profiles" / "way-rules.json",
                         help="Nightforge's way rules, kept by hand")
+    parser.add_argument("--file-detection", type=pathlib.Path, default=ROOT / "profiles" / "file-detection.json",
+                        help="anti-cheat and launchers by file name, from scripts/build-file-detection.py")
+    parser.add_argument("--file-detection-license", type=pathlib.Path, default=ROOT / "profiles" / "LICENSE-filedetectionrulesets")
     parser.add_argument("--out", type=pathlib.Path, default=ROOT / "profiles" / "profiles.json")
     options = parser.parse_args()
 
@@ -867,15 +883,33 @@ def main() -> int:
         print(f"{options.way_rules.name} breaks the rules for way rules:\n  " + "\n  ".join(problems), file=sys.stderr)
         return 1
 
+    try:
+        file_detection = json.loads(options.file_detection.read_text(encoding="utf-8"))
+        file_detection_license = options.file_detection_license.read_text(encoding="utf-8")
+    except (OSError, ValueError) as error:
+        print(f"{options.file_detection} or its licence can't be read: {error}", file=sys.stderr)
+        return 1
+    problems = file_detection_problems(file_detection)
+    if not file_detection_license.strip():
+        problems.append("the licence file is empty")
+    if problems:
+        print(f"{options.file_detection.name} breaks the rules for file detection:\n  " + "\n  ".join(problems), file=sys.stderr)
+        return 1
+
     document = {
         "formatVersion": FORMAT_VERSION,
         "sources": sources | {
+            "file-detection": {"url": "https://github.com/SteamDatabase/FileDetectionRuleSets", "license": "MIT"},
             "mac": {"url": "https://github.com/LordHayne/Nightforge/blob/main/profiles/mac.json"},
         },
         # Steam app IDs by number, then the other stores' keys ("epic.<namespace>", "gog.<product ID>").
         "games": dict(sorted(games.items(), key=lambda item: (0, int(item[0]), "") if item[0].isdigit() else (1, 0, item[0]))),
         # Read by Nightforge from 0.4 on (WayRules.inProfileList); older versions skip the key.
         "wayRules": way_rules,
+        # Read by Nightforge from 0.4 on (FileDetection.inProfileList); older versions skip the key. The MIT licence of
+        # the rules goes with them: a copy of the list carries its notice.
+        "fileDetection": file_detection,
+        "fileDetectionLicense": file_detection_license,
     }
     if listed is not None:
         # Every game AreWeAntiCheatYet knows, so a game's files don't block one it has as running (read from 0.4 on).

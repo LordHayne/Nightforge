@@ -212,6 +212,37 @@ struct FileDetectionTest {
         check(ProfileStore.decodeAntiCheatListed(Data(#"{"formatVersion": 2, "games": {}, "antiCheatListed": ["1"]}"#.utf8)) == nil,
               "a newer list isn't read")
 
+        // MARK: The list brings the rules (`fileDetection`): the list's, else the app's own, else Nightforge's names
+        let guardRules = #"{"formatVersion": 1, "antiCheat": [{"name": "Listed_Guard", "patterns": ["(?:^|/)listedguard\\.sys$"]}], "#
+            + #""launcher": [{"name": "Some", "patterns": ["(?:^|/)some\\.exe$"]}]}"#
+        func listWith(_ field: String?) throws -> URL {
+            try list(field.map { #", "fileDetection": "# + $0 } ?? "")
+        }
+        func rulesOf(_ field: String?) async throws -> FileDetection? {
+            await ProfileStore(bundledURL: try listWith(field), remoteURL: nil, keys: [], appWayRules: nil, appFileDetection: detection).fileDetection()
+        }
+        let fromList = try await rulesOf(guardRules)
+        check(fromList?.origin == .list && fromList?.find(in: ["x/listedguard.sys"]).antiCheat == ["Listed_Guard"], "a list with good rules: its rules")
+        check(fromList?.find(in: ["battleye/beservice.exe"]).antiCheat.isEmpty == true, "… and not the app's")
+        check(FileDetection.sourceNote(fromList) == "File detection: rules from the profile list (2)", "its log line: \(FileDetection.sourceNote(fromList))")
+        let own = try await rulesOf(nil)
+        check(own?.origin == .builtIn && own?.commit == detection.commit, "a list without the field: the app's own")
+        check(FileDetection.sourceNote(own).hasPrefix("File detection: rules built in ("), "its log line: \(FileDetection.sourceNote(own))")
+        check(FileDetection.sourceNote(nil) == "File detection: no rule file, own names only", "no file at all")
+        for (what, field) in [("a bad pattern", guardRules.replacingOccurrences(of: "(?:^|/)listedguard", with: "(a+)+")),
+                              ("a newer format", guardRules.replacingOccurrences(of: #""formatVersion": 1"#, with: #""formatVersion": 2"#)),
+                              ("not an object", "[1, 2]"), ("a string", #""rules""#), ("empty", "{}"),
+                              ("too many rules", #"{"formatVersion": 1, "antiCheat": [\#(many)], "launcher": [{"name": "Some", "patterns": ["x"]}]}"#),
+                              ("too big", String(guardRules.dropLast()) + #", "pad": ""# + String(repeating: "x", count: FileDetection.maxFileSize) + #""}"#)] {
+            let used = try await rulesOf(field)
+            check(used?.origin == .builtIn && used?.commit == detection.commit, "\(what) in the list: the app's own file counts")
+        }
+        let nothing = await ProfileStore(bundledURL: try listWith(#"{"formatVersion": 2}"#), remoteURL: nil, keys: [], appWayRules: nil,
+                                         appFileDetection: nil).fileDetection()
+        check(nothing == nil, "no good rules anywhere: nil, GameAnalysis has its own names")
+        check(FileDetection.inProfileList(Data(#"{"formatVersion": 1, "games": {}}"#.utf8)) == nil, "no field: nil")
+        check(FileDetection.current?.commit == detection.commit || FileDetection.current == nil, "a test store doesn't touch what's in use")
+
         print(failures == 0 ? "✓ FileDetection" : "\(failures) failed")
         exit(failures == 0 ? 0 : 1)
     }

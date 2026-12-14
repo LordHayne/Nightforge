@@ -171,6 +171,51 @@ def read_rules(text):
     return found
 
 
+MAX_FILE_SIZE = 256 << 10  # FileDetection.maxFileSize
+
+
+def file_detection_problems(document):
+    """Why profiles/file-detection.json can't go out as it is (build-profiles.py puts it into the signed list as
+    "fileDetection"): the checks of FileDetection.parse – format, size, names, number of patterns, every pattern in the accepted
+    part of the syntax, the rule count. Empty when the app takes it whole."""
+    if not isinstance(document, dict):
+        return ["not an object"]
+    problems = []
+    version = document.get("formatVersion")
+    if type(version) is not int or version != FORMAT_VERSION:
+        problems.append(f"formatVersion must be {FORMAT_VERSION} ({version!r})")
+    if len(json.dumps(document, ensure_ascii=False).encode("utf-8")) > MAX_FILE_SIZE:
+        problems.append(f"more than {MAX_FILE_SIZE} bytes")
+    source = document.get("source")
+    if not isinstance(source, dict) or not re.fullmatch(r"[0-9a-f]{40}", str(source.get("commit", ""))):
+        problems.append("source.commit: 40 hex digits")
+    total = 0
+    for key in SECTIONS.values():
+        entries = document.get(key)
+        if not isinstance(entries, list) or not entries:
+            problems.append(f"{key}: a list with at least one name")
+            continue
+        names = set()
+        for entry in entries:
+            name = entry.get("name") if isinstance(entry, dict) else None
+            patterns = entry.get("patterns") if isinstance(entry, dict) else None
+            if not isinstance(name, str) or not NAME.fullmatch(name):
+                problems.append(f"{key}: a name that isn't one: {name!r}")
+                continue
+            if name in names:
+                problems.append(f"{key}: {name} twice")
+            names.add(name)
+            if not isinstance(patterns, list) or not 1 <= len(patterns) <= MAX_PATTERNS_PER_NAME:
+                problems.append(f"{key}/{name}: 1 to {MAX_PATTERNS_PER_NAME} patterns")
+                continue
+            total += len(patterns)
+            problems += [f"{key}/{name}: pattern beyond what the app accepts: {pattern!r}"
+                         for pattern in patterns if check_pattern(pattern) is None]
+    if total > MAX_RULES:
+        problems.append(f"more than {MAX_RULES} rules ({total})")
+    return problems
+
+
 def document(rules, commit, commit_date, fetched):
     """The file as the app reads it (FileDetection.parse)."""
     return {
