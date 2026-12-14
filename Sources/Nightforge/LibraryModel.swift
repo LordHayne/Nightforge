@@ -274,6 +274,8 @@ final class LibraryModel: ObservableObject {
     private var chargerCheck = ChargerCheck()
     /// macOS Low Power Mode: CPU and graphics run much slower, and so do games.
     @Published private(set) var lowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled
+    /// The Mac is very hot (thermal state serious or critical): games run slower, the game page says so.
+    @Published private(set) var thermalHot = FramePacing.isHot(ProcessInfo.processInfo.thermalState)
 
     /// The first start: the setup of Nightforge's own Steam, the library check and the reveal.
     let setup = SetupModel()
@@ -480,6 +482,16 @@ final class LibraryModel: ObservableObject {
         beginWakeWatch()
         NotificationCenter.default.addObserver(forName: .NSProcessInfoPowerStateDidChange, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.lowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled }
+        }
+        // No timer: the system says when the thermal state changes. A game running through heat teaches FramePacing nothing.
+        NotificationCenter.default.addObserver(forName: ProcessInfo.thermalStateDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                let hot = FramePacing.isHot(ProcessInfo.processInfo.thermalState)
+                if hot != self.thermalHot { self.thermalHot = hot }
+                guard hot else { return }
+                for game in self.allGames where game.bottle.isBuiltIn && self.isRunning(game) { FramePacing.noteHot(game: game.gameID) }
+            }
         }
         Task {
             try? await Task.sleep(for: .seconds(3))  // after the window and Steam got going
@@ -5613,6 +5625,9 @@ final class LibraryModel: ObservableObject {
                 let startedAt = Date()
                 if controllerConnected { padlessStarts.remove(game.id) } else { padlessStarts.insert(game.id) }
                 LearnedFixes.setLastLaunch(game.gameID, logMark: logMark)
+                // High Power mode: one `pmset` per start, off the main thread (macOS has no public call for it).
+                let energyMode = await Engine.offMain { MacState.read(withEnergyMode: true).energyMode }
+                Hardware.setHighPower(energyMode == 2)
                 var (frameLimit, learning) = FramePacing.automaticLimit(game: game.gameID, options: options,
                                                                          profile: profile, refreshRate: refreshRate)
                 // On battery with "Save battery" on: 30 FPS, and nothing learned from a capped session.

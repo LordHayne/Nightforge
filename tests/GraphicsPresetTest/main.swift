@@ -139,6 +139,35 @@ struct GraphicsPresetTest {
             UserDefaults.standard.removeObject(forKey: pacingKey)
         }
 
+        // A hot session teaches FramePacing nothing; High Power mode has its own limit.
+        do {
+            let ctx = FramePacing.Context(refreshRate: 120, upscaling: true, graphics: nil)
+            let slow = [30.0, 30, 31, 30]  // would move a limit of 60 down
+            var held = FramePacing.State(context: ctx, limit: 40, heldSessions: 2, mark: 5, ranWith: 40)
+            let normal = FramePacing.next(held, rates: slow, standard: 60)
+            check(normal.limit != 40 || normal.heldSessions != 2, "a normal session still learns")
+            let calm = FramePacing.next(FramePacing.State(context: ctx, limit: 40, heldSessions: 1, mark: 5, ranWith: 40), rates: [40, 40, 40, 40], standard: 60)
+            check(calm.heldSessions == 2, "a session that held counts")
+            held.ranHot = true
+            let hot = FramePacing.next(held, rates: slow, standard: 60)
+            check(hot.limit == 40 && hot.heldSessions == 2 && hot.trying == false && hot.waitBeforeTrying == 3, "a hot session changes neither limit nor counter")
+            check(FramePacing.next(held, rates: [40, 40, 40, 40], standard: 60).heldSessions == 2, "a hot session that held doesn't count either")
+            check(FramePacing.isHot(.serious) && FramePacing.isHot(.critical) && !FramePacing.isHot(.fair) && !FramePacing.isHot(.nominal),
+                  "serious and critical are hot, fair isn't")
+
+            // States saved before the new fields still decode; a missing field reads as not hot.
+            let old = #"{"context":{"refreshRate":120,"upscaling":true,"lowPower":true},"limit":40,"heldSessions":1,"waitBeforeTrying":3,"trying":false,"mark":7,"ranWith":40}"#
+            let decoded = try? JSONDecoder().decode(FramePacing.State.self, from: Data(old.utf8))
+            check(decoded?.ranHot == nil && decoded?.limit == 40 && decoded?.context.highPower == nil, "an old saved state decodes")
+            let plain = FramePacing.Context(refreshRate: 120, upscaling: true, graphics: nil, lowPower: true)
+            check(decoded?.context == plain, "an old context matches a start without High Power")
+            var high = plain
+            high.highPower = true
+            check(high != plain && decoded?.context != high, "a High Power context doesn't match one without")
+            let roundTrip = (try? JSONEncoder().encode(plain)).flatMap { String(data: $0, encoding: .utf8) } ?? ""
+            check(!roundTrip.contains("highPower"), "no High Power: the field isn't written")
+        }
+
         // MARK: The order "Most compatible" tries the ways in
         let d3d11 = GameAnalysis(apis: [.d3d11])
         check(ids(d3d11, .automatic) == ["dxmt", "dxvk"], "Automatic: DXMT first")

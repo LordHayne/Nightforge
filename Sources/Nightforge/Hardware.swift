@@ -9,6 +9,8 @@ enum Hardware {
     struct State: Equatable {
         var retina = true
         var lowPower = false
+        /// Energy mode "High Power" (pmset, read once per start – `setHighPower`): a game holds more then.
+        var highPower = false
     }
 
     private static let lock = NSLock()
@@ -18,7 +20,12 @@ enum Hardware {
 
     @MainActor static func refresh() {
         set(State(retina: (GameDisplay.screen?.backingScaleFactor ?? 2) >= 2,
-                  lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled))
+                  lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled, highPower: current.highPower))
+    }
+
+    /// The energy mode a start just read (MacState.energyMode: 2 = high power).
+    static func setHighPower(_ on: Bool) {
+        lock.withLock { state.highPower = on }
     }
 
     /// For refresh and tests.

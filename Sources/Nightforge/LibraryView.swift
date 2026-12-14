@@ -1522,6 +1522,11 @@ struct GameDetail: View {
                         .padFocus("detail.battery", activate: Self.openBatterySettings)
                 }
             }
+            if model.thermalHot && game.install != .inStore {
+                Label(L10n.t("Your Mac is very warm right now. Games run slower then."), systemImage: "thermometer.high")
+                    .font(size: 13, weight: .medium)
+                    .foregroundStyle(Theme.muted)
+            }
             if !compact {
                 VersionNotes(game: game)
             }

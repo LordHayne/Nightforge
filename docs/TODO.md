@@ -394,9 +394,14 @@ Gebaut ist nur der Messlauf (`claude/messlauf-04`); die Hebel selbst nicht.
   Shader-Zwischenspeicher, Profil mit `dlss` prüfen), nicht MetalFX. Test: der Fall steht in `MetalFXRuleTest`.
 - [ ] Steam neben Epic- und GOG-Spielen: `SteamPriority.watch` läuft nur nach einem Start über Steam
   (`LibraryModel.swift:5472`), und Steam schläft nie, solange ein Spiel läuft (`SteamOnDemand.swift:60`). Erst nach F6.
-- [ ] Energiemodus „Hohe Leistung“ und `ProcessInfo.thermalState` werden nicht gelesen. Ein Satz auf der Spielseite wie
-  beim Stromsparmodus (`LibraryView.swift:1473`); eine heiße Sitzung soll `FramePacing` nichts lehren
-  (`FramePacing.Context`). Erst nach F4.
+- [x] Hitze und Energiemodus „Hohe Leistung“ (gebaut auf `claude/nachschub-04`, Kette siehe Commit): Erreicht
+  `ProcessInfo.thermalState` während einer Sitzung `.serious`/`.critical` (Benachrichtigung
+  `thermalStateDidChangeNotification` in `LibraryModel`, dazu ein Blick beim Start in `FramePacing.recordStart`, kein
+  Timer), merkt sich `State.ranHot`, dass diese Sitzung nichts lehrt; `learn` verwirft sie mit einer Protokollzeile.
+  `Context.highPower` (nur `true`, sonst nil) trennt die Limits; gelesen wird `pmset -g` einmal je Start abseits des
+  Main-Threads. Auf der Spielseite ein ruhiger Satz bei Hitze, ohne Knopf. Test: `tests/GraphicsPresetTest` („a hot
+  session changes neither limit nor counter“, „an old saved state decodes“, „a High Power context doesn't match one
+  without“). Noch offen: im Spiel erlebt (heißer Mac, Hohe Leistung) ist es nicht.
 - [x] Messlauf erweitert, hinter `gameTest.measurePlay` (gebaut auf `claude/messlauf-04`, Test und Kette grün, in keinem
   Spiel gelaufen): eine Zeile `Play measure of …` je Lauf (`PlayMeasure.swift`, `PlayMeasureNote.swift`) mit Ø FPS,
   1-%-Tief, Anteil über dem Doppelten des Solls, längstem Frame, GPU-Zeit, Speicher und dem Zustand des Macs am Anfang und

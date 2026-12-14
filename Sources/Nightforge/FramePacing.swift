@@ -17,6 +17,9 @@ enum FramePacing {
         /// Low Power Mode (true, else nil so contexts saved before it still match): a game holds
         /// much less then, and must not teach the limit for normal play.
         var lowPower: Bool?
+        /// Energy mode High Power (true, else nil, like `lowPower`): a game holds more then, and a limit
+        /// learned there doesn't fit normal play – nor the other way round.
+        var highPower: Bool?
     }
 
     struct State: Codable, Equatable {
@@ -33,6 +36,20 @@ enum FramePacing {
         /// player chose one, which says nothing about what the game holds).
         var mark: UInt64?
         var ranWith: Int?
+        /// The Mac got very hot (thermal state serious or critical) while that session ran: what a
+        /// throttled game held says nothing about the game, so the session isn't learned from. nil
+        /// in states saved before this.
+        var ranHot: Bool?
+    }
+
+    /// Whether the Mac is hot enough that it holds games back.
+    static func isHot(_ state: ProcessInfo.ThermalState) -> Bool { state == .serious || state == .critical }
+
+    /// The context of a start now.
+    private static func context(options: GameOptions, profile: GameProfile?, refreshRate: Int) -> Context {
+        Context(refreshRate: refreshRate, upscaling: options.effectiveUpscaling(profile: profile),
+                graphics: options.graphics, lowPower: Hardware.current.lowPower ? true : nil,
+                highPower: Hardware.current.highPower ? true : nil)
     }
 
     /// The automatic frame limit for a start, and whether it's Nightforge's to learn (nothing
@@ -43,8 +60,7 @@ enum FramePacing {
         guard options.frameLimit == nil, Prefs.sharpAndSmooth, profile?.frameLimit == nil, standard > 0 else {
             return (standard, false)
         }
-        let context = Context(refreshRate: refreshRate, upscaling: options.effectiveUpscaling(profile: profile),
-                              graphics: options.graphics, lowPower: Hardware.current.lowPower ? true : nil)
+        let context = context(options: options, profile: profile, refreshRate: refreshRate)
         guard let state = load(game), state.context == context, let learned = state.limit else { return (standard, true) }
         return (min(learned, standard), true)
     }
@@ -52,27 +68,41 @@ enum FramePacing {
     /// Remembers a start, so its session can be read at the next one.
     static func recordStart(game: GameID, options: GameOptions, profile: GameProfile?, refreshRate: Int,
                             logMark: UInt64, limit: Int, learning: Bool) {
-        let context = Context(refreshRate: refreshRate, upscaling: options.effectiveUpscaling(profile: profile),
-                              graphics: options.graphics, lowPower: Hardware.current.lowPower ? true : nil)
+        let context = context(options: options, profile: profile, refreshRate: refreshRate)
         var state = load(game).flatMap { $0.context == context ? $0 : nil } ?? State(context: context)
         state.mark = logMark
         state.ranWith = learning ? limit : nil
+        state.ranHot = isHot(ProcessInfo.processInfo.thermalState) ? true : nil  // the look at the start
+        save(game, state)
+    }
+
+    /// The Mac got hot while the game ran (ProcessInfo.thermalStateDidChangeNotification): its running
+    /// session isn't learned from. Not for a game that isn't running – its last session is over.
+    static func noteHot(game: GameID) {
+        guard var state = load(game), state.mark != nil, state.ranHot != true else { return }
+        state.ranHot = true
         save(game, state)
     }
 
     /// Reads the game's last session from the log and learns from it (once per session).
     static func learn(game: GameID, installDir: URL) {
         guard var state = load(game), let mark = state.mark else { return }
-        let rates = rates(in: GameLog.text(since: mark), programs: Set(Engine.executables(in: installDir)))
-        state = next(state, rates: rates,
-                     standard: GameOptions.standardFrameLimit(state.context.refreshRate, lowPower: state.context.lowPower == true))
+        if state.ranHot == true {
+            GameLog.note("Frame pacing: the last session ran hot, not learned from")
+        } else {
+            let rates = rates(in: GameLog.text(since: mark), programs: Set(Engine.executables(in: installDir)))
+            state = next(state, rates: rates,
+                         standard: GameOptions.standardFrameLimit(state.context.refreshRate, lowPower: state.context.lowPower == true))
+        }
         state.mark = nil
+        state.ranHot = nil
         save(game, state)
     }
 
     /// The decision after a session with these frame rates (one per minute of steady play).
     static func next(_ state: State, rates: [Double], standard: Int) -> State {
         var state = state
+        if state.ranHot == true { return state }  // a hot session teaches nothing (also when called directly)
         // A few minutes of play at least: menus and loading alone say little.
         guard rates.count >= 3, let ranWith = state.ranWith, ranWith > 0 else { return state }
         let sorted = rates.sorted()
