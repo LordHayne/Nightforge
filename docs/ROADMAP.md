@@ -85,6 +85,11 @@ wenn sie einer Version zugeordnet sind.
       (sperrt, sperrt ohne Einzelspieler, nur online, harmlos, offen), Listen und Profile vor den Dateien, sichere Auswertung, Lizenz
       in den Einstellungen. Sperren aus den Dateien erst mit der nächsten signierten Liste. Quote unverändert 20 von 22. Noch nicht
       live (Block H11).
+      Paket 8 (Absturz und Standbild, Thomas: „genau das sollte nightforge alleine ermitteln“) gebaut 14.12. auf
+      `claude/selbstheilung-04`: Absturzberichte von Unreal, Unity, Source, CryEngine und CrashRpt zählen, auch während das Spiel
+      noch läuft; ein stehendes Bild zählt nur, wenn Fenster, Eingabe, GPU-Arbeit, Prozessorzeit und Frame-Zeilen zugleich dafür
+      sprechen, nie bei Anti-Cheat und Mac-Fassungen. Beides schickt den nächsten Start auf den nächsten Weg; Nightforge beendet
+      nichts selbst (Frage 4). Der Dying-Light-Fehlalarm „Vollbild verdeckt das Spiel“ ist geschlossen. Noch nicht live (H1, H5, H12).
 - [ ] **Zuerst die Engine, mit voller Kraft** (Nutzer, 1.11.: „sobald das 0.3 draußen ist, geben wir richtig Gas mit
       Engine-Arbeit“). Anlass: Overwatch hängt beim Start (0 % CPU, kein Fenster). Die Ursache ist Blizzards Anti-Cheat
       unter Rosetta. Das läuft erst mit den Wine-Änderungen aus CrossOver 26.1 und macOS 26.5, unsere Engine winecx

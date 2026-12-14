@@ -23,7 +23,7 @@ Fünf Pflichtpunkte, zusammen etwa eine Stunde. Alles andere steht darunter unte
 5. **Battle.net.** Kostenlose Spiele als Karten, ein StarCraft-II-Download wird nicht als Update gezeigt, kein Steam-Symbol mit
    schwarzem Fenster in der Menüleiste ([LIVETEST-0.3.8.md](LIVETEST-0.3.8.md), Punkte 13 bis 16).
 
-**Optional:** Block H (Smarter Start, Far Cry 3, ein PunkBuster-Spiel, die blinde Quote H9 bis H11); die Leistungsanzeige „sofort“
+**Optional:** Block H (Smarter Start, Far Cry 3, ein PunkBuster-Spiel, die blinde Quote H9 bis H11, Absturz und Standbild H12); die Leistungsanzeige „sofort“
 (I2, I3, I9, braucht ein neues Grafikpaket); VR (D3); Epics Gratisspiel-Karte unten rechts auf der Startseite (Titel, „Gratis bis …“, Knopf öffnet die Epic-Seite, Pad erreicht sie: ↓ zu den Knöpfen, → zur Karte, ← zurück, ↑ zu den Spielen; ohne Netz keine Karte); Block A3 bis A9 und B bis G nach Zeit.
 
 ## Was bereitzulegen ist
@@ -596,6 +596,9 @@ Erst Spiele, die schon belegt sind, dann ein neues.
   after its first picture“ und kein `worked`. Der nächste Play startet `dxmt -dx11`.
 - [ ] Danach ein Spiel, das sauber läuft, nach Bild und ein paar Minuten selbst beenden. **Sehen:** wie bisher bestätigt, kein
   Absturzbericht-Eintrag. (Prüft, dass die Regel nicht zu viel sperrt: ein alter Bericht von früher zählt nicht.)
+- [ ] Mit `claude/selbstheilung-04`: dasselbe, aber das schwarze Fenster stehen lassen und nichts drücken. **Sehen:** binnen 20 s nach
+  dem Absturz „Dead Island 2 left a crash report after its picture (unreal: CrashContext.runtime-xml)“ und „… ended with a crash report
+  after its picture, not counted as working“, während das Spiel noch läuft. Nightforge beendet nichts und zeigt nichts (Frage 4 im Plan).
 
 ### H2. REANIMAL auf D3DMetal (R1, Paket 3, 10 min)
 
@@ -639,6 +642,8 @@ Erst Spiele, die schon belegt sind, dann ein neues.
 
 - [ ] Start bis ins Spiel. **Sehen:** kein „Das Vollbild verdeckt das Spiel“ beim Laden; im Protokoll „picture here“ auch bei
   1920×1080 auf der Ebene 2147483628 (Mac-Fassung). Ein Windows-Spiel auf der Schirmebene zählt weiter nicht als Bild (Overwatch).
+- [ ] Mit `claude/selbstheilung-04` auch am Fernseher als zweitem Schirm (Nightforge auf dem MacBook, das Spiel auf dem Fernseher) und
+  nach ⌘-Tab zurück ins Spiel: **Sehen:** nie „Vollbild verdeckt das Spiel“, weder auf der Bühne noch unter dem Vorhang.
 
 ### H6. Batman: Arkham Asylum, langer erster Start (Paket 5, 10 min)
 
@@ -698,6 +703,20 @@ Für jedes Spiel, das hier zum ersten Mal startet und noch nicht in `tests/Start
   „its files show … and no list knows the game“.
 - [ ] Problembericht eines Spiels mit EQU8 (etwa Splitgate), falls installiert: die Zeile „Detected“ nennt „EQU8 (anti-cheat, effect
   not set)“, und das Spiel startet wie bisher.
+
+### H12. Absturz und Standbild erkennen (`claude/selbstheilung-04`, 30 min, Plan 3.3a)
+
+Prüft die neuen Zeichen nach dem Bild. Nightforge beendet nie etwas und sagt dem Spieler nichts; alles steht im Protokoll.
+- [ ] Ein Unity-Spiel (OxyRail oder GTFO) normal spielen und über sein Menü beenden. **Sehen:** keine Zeile „left a crash report“,
+  der Weg bestätigt wie bisher (der leere `Crashes`-Ordner zählt nicht).
+- [ ] Dead Island 2 auf D3DMetal (wie H1), schwarzes Fenster stehen lassen, 1 min nichts drücken. **Sehen:** zuerst die Zeile des
+  Absturzberichts. Wird der Bericht einmal nicht gefunden: „… shows a still picture – in front over the whole screen, no GPU work
+  for 45 s …“ und „… runs on with its picture standing still, not counted as working“.
+- [ ] Fehlalarme, je 2 min ohne Eingabe, Pad weggelegt: ein Ladebildschirm (Dying Light Windows oder Deliver Us Mars), eine
+  Zwischensequenz, das Hauptmenü eines Spiels, das kaum zeichnet. **Sehen:** keine Zeile „shows a still picture“. Steht doch eine da: die Zeile
+  mit ihren Zahlen (GPU vorher, Prozessor, Mac) notieren.
+- [ ] Ein Spiel mit Anti-Cheat (etwa Elden Ring offline): nichts außer höchstens einer Zeile „… nothing changes for its way“.
+- [ ] Overlay öffnen und 1 min offen lassen. **Sehen:** keine Zeile „shows a still picture“ (das Spiel ist unter dem Overlay angehalten).
 
 ## Block I: Leistungsanzeige im laufenden Spiel (`claude/hud-schalter-04`, gut 30 min)
 

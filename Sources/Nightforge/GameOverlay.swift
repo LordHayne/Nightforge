@@ -916,10 +916,33 @@ enum GameProcesses {
         }
     }
 
-    /// A window on the shield's level that is a Mac version's own picture: it covers the screen shown (`ownScreen`).
-    nonisolated static func ownScreenPicture(_ window: [String: Any], _ ownScreen: CGRect?) -> Bool {
+    /// A window on the shield's level that is a Mac version's own picture: it covers the screen shown (`ownScreen`), or the
+    /// display it lies on – a Mac version may take another screen than Nightforge's (`displays`: those to measure it by; nil:
+    /// the one under the window's middle).
+    nonisolated static func ownScreenPicture(_ window: [String: Any], _ ownScreen: CGRect?, displays: [CGRect]? = nil) -> Bool {
         guard let ownScreen, let frame = bounds(window) else { return false }
-        return covers(window, ownScreen) && frame.width >= ownScreen.width * 0.95 && frame.height >= ownScreen.height * 0.95
+        let screens = [ownScreen] + (displays ?? screenUnder(frame).map { [$0] } ?? [])
+        return screens.contains { screen in
+            covers(window, screen) && frame.width >= screen.width * 0.95 && frame.height >= screen.height * 0.95
+        }
+    }
+
+    /// The bounds of the display under a frame's middle, in CGWindowList's terms (from the main display's top left).
+    nonisolated static func screenUnder(_ frame: CGRect) -> CGRect? {
+        var display: CGDirectDisplayID = 0
+        var count: UInt32 = 0
+        guard CGGetDisplaysWithPoint(CGPoint(x: frame.midX, y: frame.midY), 1, &display, &count) == .success, count > 0 else { return nil }
+        return CGDisplayBounds(display)
+    }
+
+    /// Whether a window of `pids` of a picture's size covers nearly all of `screen` (StillPicture: "over the whole screen"),
+    /// a Mac version's on the shield's level too (`ownScreen`).
+    nonisolated static func fillsScreen(_ windows: [[String: Any]], pids: Set<pid_t>, screen: CGRect, ownScreen: CGRect? = nil) -> Bool {
+        windows.contains { window in
+            guard showsWindow([window], pids: pids, ownScreen: ownScreen), let frame = bounds(window) else { return false }
+            let overlap = frame.intersection(screen)
+            return !overlap.isNull && overlap.width * overlap.height >= screen.width * screen.height * 0.9
+        }
     }
 
     /// A window of the game's that waits for an answer – a driver warning, an EULA, a launcher's

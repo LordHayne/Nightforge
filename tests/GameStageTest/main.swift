@@ -303,9 +303,91 @@ struct GameStageTest {
               "Dying Light: its picture counts, 'Full screen is hiding the game' stays away")
     }
 
+    /// The game's windows as a "Curtain look" line in wine.log lists them ("1920×44 L2147483628 clear, 1920×1080 L2147483628,
+    /// 6 hidden"): those on the screen, at `origin`, owned by `pid`. The hidden ones aren't on the screen.
+    static func listed(_ text: String, pid: Int32, origin: CGPoint = .zero) -> [[String: Any]] {
+        text.components(separatedBy: ", ").compactMap { part in
+            let fields = part.split(separator: " ")
+            let size = fields.first?.split(separator: "×") ?? []
+            guard fields.count >= 2, fields[1].hasPrefix("L"), let level = Int(fields[1].dropFirst()), size.count == 2,
+                  let width = Double(size[0]), let height = Double(size[1])
+            else { return nil }
+            return [kCGWindowOwnerPID as String: NSNumber(value: pid), kCGWindowLayer as String: NSNumber(value: level),
+                    kCGWindowAlpha as String: NSNumber(value: fields.contains("clear") ? 0 : 1),
+                    kCGWindowBounds as String: ["X": origin.x, "Y": origin.y, "Width": width, "Height": height] as [String: Any]]
+        }
+    }
+
+    /// Dying Light's Mac version on 13.12.2026, both runs (00:19:42 and 00:20:28), from the lines of wine.log: the curtain sank
+    /// over its picture on L0, a second later the same windows lay on the shield's level, and ten seconds on the curtain said
+    /// "Full screen is hiding the game" over a game that played. Replayed look by look as the stage sees them.
+    static func dyingLightFromLog() {
+        let shieldLevel = Int(CGShieldingWindowLevel())
+        check(shieldLevel == 2_147_483_628, "the level in the log is the shield's: \(shieldLevel)")
+        let tv = CGRect(x: 0, y: 0, width: 1920, height: 1080)  // "display 3 1920×1080 at 60 Hz", the main one then
+        for pid: Int32 in [12998, 13268] {
+            let own: Set<pid_t> = [pid]
+            let down = listed("1920×44 L0 clear, 1920×1080 L0, 6 hidden", pid: pid)
+            let raised = listed("1920×44 L2147483628 clear, 1920×1080 L2147483628, 6 hidden", pid: pid)
+            check(down.count == 2 && raised.count == 2, "both lines read: two windows on the screen each")
+            check(GameProcesses.showsWindow(down, pids: own), "\(pid): curtain down over 1920×1080 on L0")
+            // The cause: before package 5 a window on the shield's level was never a picture, so only the shield stood.
+            check(!GameProcesses.showsWindow(raised, pids: own) && GameProcesses.onlyShield(raised, pids: own),
+                  "\(pid): read as a Windows game's, the raised picture is 'only its shield' – the false alarm's cause")
+            var before = playing()
+            var saidBefore = false
+            for second in 0...30 {
+                let here = GameProcesses.showsWindow(raised, pids: own)
+                saidBefore = saidBefore || before.hiddenByOwnFullScreen(look(Double(second), here: here),
+                                                                        onlyOwnShield: GameProcesses.onlyShield(raised, pids: own))
+            }
+            check(saidBefore, "\(pid): so the stage said it within 30 s, as at 00:19:53 and 00:20:39")
+            // Now: the Mac version's picture counts on that level, and the hint never comes for a Mac version at all.
+            var stage = playing()
+            var said = false
+            for second in 0...60 {
+                let here = GameProcesses.showsWindow(raised, pids: own, ownScreen: tv)
+                said = said || stage.hiddenByOwnFullScreen(look(Double(second), here: here),
+                                                           onlyOwnShield: GameProcesses.onlyShield(raised, pids: own, ownScreen: tv),
+                                                           macVersion: true)
+            }
+            check(!said, "\(pid): a minute of it, the hint stays away")
+            var unknownScreen = playing()
+            var saidUnknown = false
+            for second in 0...60 {
+                // Nightforge's screen unknown, the picture read as only the shield again: the Mac version still gets no hint.
+                saidUnknown = saidUnknown || unknownScreen.hiddenByOwnFullScreen(look(Double(second)), onlyOwnShield: true, macVersion: true)
+            }
+            check(!saidUnknown, "\(pid): even where its picture isn't recognised, a Mac version gets no hint")
+            check(GameProcesses.fillsScreen(raised, pids: own, screen: tv, ownScreen: tv)
+                  && !GameProcesses.fillsScreen(raised, pids: own, screen: tv), "over the whole screen: as a Mac version, not as a Windows game")
+        }
+        // Under the curtain the same: never for a Mac version.
+        check(LibraryModel.fullScreenHidesPicture(hides: true, gameFront: true, broughtBack: 2, hiddenFor: 20),
+              "a Windows game hidden by its own capture: said under the curtain, as for Overwatch")
+        check(!LibraryModel.fullScreenHidesPicture(hides: true, gameFront: true, broughtBack: 2, hiddenFor: 20, macVersion: true),
+              "a Mac version: never")
+        // Overwatch-like: a Windows game with only its shield still gets the hint on the stage.
+        var overwatch = playing()
+        let shieldOnly = listed("1512×982 L2147483628", pid: 7)
+        check(GameProcesses.onlyShield(shieldOnly, pids: [7]), "a Windows game's shield alone")
+        check(!overwatch.hiddenByOwnFullScreen(look(30), onlyOwnShield: true)
+              && overwatch.hiddenByOwnFullScreen(look(30 + GameStage.hiddenPatience), onlyOwnShield: true),
+              "a Windows game: the hint as before")
+        // The Mac version on another screen than Nightforge's: measured by the display it lies on.
+        let macBook = CGRect(x: 0, y: 0, width: 1512, height: 982)
+        let onTV = listed("1920×1080 L2147483628", pid: 5, origin: CGPoint(x: 1512, y: 0))[0]
+        check(!GameProcesses.ownScreenPicture(onTV, macBook, displays: []), "measured by Nightforge's screen alone: not its picture")
+        check(GameProcesses.ownScreenPicture(onTV, macBook, displays: [CGRect(x: 1512, y: 0, width: 1920, height: 1080)]),
+              "by the display it lies on: its picture")
+        check(!GameProcesses.ownScreenPicture(onTV, nil, displays: [CGRect(x: 1512, y: 0, width: 1920, height: 1080)]),
+              "a Windows game (no own screen): never")
+    }
+
     static func main() {
         gap()
         macOwnScreen()
+        dyingLightFromLog()
         stage()
         page()
         underGame()

@@ -95,9 +95,13 @@ enum LaunchHealth {
     /// after its picture, its black window stayed, the player closed it after 172 s, and the way went into the
     /// record as proven (13.12.2026). A way not confirmed takes the next one at its next start, a confirmed one
     /// loses its confirmation.
+    ///
+    /// `stillPicture`: its picture stood still while it ran (StillPicture, LaunchHealth.stillPictureCounts) – the same as a
+    /// crash report after the picture.
     static func earlyEnd(trusted: Bool, graphicsFailed: Bool, crashed: Bool, drew: Bool, pictureFor: TimeInterval? = nil,
-                         playerQuit: Bool = false, crashReport: Bool = false, shortEndsBefore: Int) -> Outcome {
-        if crashReport && drew { return graphicsFailed ? .nextWay : trusted ? .unconfirm : .nextStart }
+                         playerQuit: Bool = false, crashReport: Bool = false, stillPicture: Bool = false,
+                         shortEndsBefore: Int) -> Outcome {
+        if (crashReport || stillPicture) && drew { return graphicsFailed ? .nextWay : trusted ? .unconfirm : .nextStart }
         if playerQuit { return drew ? .confirm : .keep }
         if graphicsFailed { return .nextWay }
         if drew {
@@ -603,12 +607,12 @@ enum LaunchHealth {
     /// first way that showed a picture, the best of the list that did, and stays there. It isn't confirmed
     /// until it stands past `briefPicture`; further short ends don't move it.
     static func endedBriefly(_ game: GameID, _ attempts: [LaunchAttempt], way: String, locked: Bool = false,
-                             crashReport: Bool = false) -> BriefEnd {
+                             crashReport: Bool = false, stillPicture: Bool = false) -> BriefEnd {
         var state = load(game, attempts)
         guard attempts.indices.contains(state.index), attempts[state.index].id == way else { return .ignored }
         state.startedAt = nil
         let outcome = earlyEnd(trusted: state.trusted, graphicsFailed: false, crashed: false, drew: true,
-                               crashReport: crashReport, shortEndsBefore: state.shortEnds ?? 0)
+                               crashReport: crashReport, stillPicture: stillPicture, shortEndsBefore: state.shortEnds ?? 0)
         if outcome == .keep {
             state.shortEnds = (state.shortEnds ?? 0) + 1
             save(game, state)

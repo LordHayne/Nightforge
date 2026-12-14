@@ -1289,12 +1289,13 @@ struct LaunchHealthTest {
         check(LaunchHealth.earlyEnd(trusted: false, graphicsFailed: false, crashed: false, drew: false, playerQuit: true, crashReport: true,
                                     shortEndsBefore: 0) == .keep, "no picture: the report changes nothing here (the diagnosis reads it)")
         check(LaunchHealth.mayConfirm(crashReports: 0) && !LaunchHealth.mayConfirm(crashReports: 2), "confirming needs no crash report")
-        check(!LaunchHealth.blackPictureCounts(black: true, crashReport: false, noFrames: false, idle: false),
-              "a black window alone proves nothing: loading screens are black")
-        check(LaunchHealth.blackPictureCounts(black: true, crashReport: true, noFrames: false, idle: false)
-              && LaunchHealth.blackPictureCounts(black: true, crashReport: false, noFrames: true, idle: false)
-              && LaunchHealth.blackPictureCounts(black: true, crashReport: false, noFrames: false, idle: true), "… with a second sign it does")
-        check(!LaunchHealth.blackPictureCounts(black: false, crashReport: true, noFrames: true, idle: true), "no black window: no black picture")
+        check(LaunchHealth.mayConfirm(crashReports: 0, still: .none) && !LaunchHealth.mayConfirm(crashReports: 0, still: .suspect),
+              "nor while its picture may be standing still (StillPicture; the signs themselves in SelfHealTest)")
+        // A still picture after the picture counts like a crash report there (14.12.2026).
+        check(LaunchHealth.earlyEnd(trusted: false, graphicsFailed: false, crashed: false, drew: true, pictureFor: 90, stillPicture: true,
+                                    shortEndsBefore: 0) == .nextStart, "a still picture: not confirmed, the next start takes the next way")
+        check(LaunchHealth.earlyEnd(trusted: true, graphicsFailed: false, crashed: false, drew: true, pictureFor: 90, stillPicture: true,
+                                    shortEndsBefore: 0) == .unconfirm, "… a proven way loses its proof")
         // The state: the way keeps its place, then the next one is taken.
         let dead = GameID.steam(900_778)
         let deadWays = [LaunchAttempt(graphics: .dxmt, arguments: ["-dx11"]), LaunchAttempt(graphics: .d3dmetal)]

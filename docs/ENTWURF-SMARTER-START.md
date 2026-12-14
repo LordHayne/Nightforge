@@ -219,6 +219,63 @@ Spieler beendete nach 172 s, und der Weg galt als bestätigt.
 - `StartEvidence.summary` zählt einen Start nur bei `worked` aus `verdict`, nicht bei `known`. Die alten Zeilen bleiben, wie sie
   sind, und die Statistik bekommt eine zweite Zahl „seit 0.4“.
 
+### 3.3a Signale für Absturz und Schwarzbild (14.12., `claude/selbstheilung-04`)
+
+Auftrag nach Dead Island 2 (13.12., 00:11): Nightforge soll Absturz und schwarzes Bild selbst erkennen. Ein Fehlalarm ist teurer
+als ein verpasster Fall. Bildschirmaufnahme und andere neue Rechte sind ausgeschlossen, in den Spielprozess wird nichts geladen.
+„Gebaut“ heißt: das Signal zählt für den Weg. „Protokoll“ heißt: nur eine Zeile in wine.log, keine Folge.
+
+| Signal | Quelle | neue Rechte | Engines | Fehlalarm-Risiko | Beleg | Stand |
+|---|---|---|---|---|---|---|
+| Unreal-Absturzbericht (`Saved/Crashes/…/CrashContext.runtime-xml`, Spielordner und `AppData/Local`) | Datei | nein | Unreal 4/5 | gering, Ensure zählt nicht | Dead Island 2, 13.12.: zwei Berichte 00:03 und 00:08, rund 21 s nach dem Bild | gebaut (Paket 1), jetzt auch alle 20 s während des Spiels |
+| Unity-Absturzordner (`Temp/<Firma>/<Produkt>/Crashes/<Absturz>/crash.dmp`, `error.log`) | Datei | nein | Unity (Windows) | gering: der Unterordner entsteht nur beim Absturz, der leere `Crashes` beim Start zählt nicht | OxyRail: leerer `Crashes`-Ordner ohne Absturz | gebaut |
+| Unity-Protokoll mit „Crash!!!“ (`LocalLow/<Firma>/<Produkt>/Player.log`, alt `<Spiel>_Data/output_log.txt`) | Datei | nein | Unity, alle Versionen | gering: die Zeile schreibt nur Unitys Absturzbehandlung, die Datei muss seit dem Start geschrieben sein | Unitys Absturzausgabe; kein Absturz auf diesem Mac | gebaut |
+| Minidump im Spielordner (`*.dmp`, `*.mdmp` bis Tiefe 5, nicht in einem Unreal-Berichtsordner) | Datei | nein | Source und Source 2 (CS2 neben der exe), CryEngine (`error.dmp`), eigene Absturzbehandlungen | gering bis mittel: ein Spiel könnte bei einem Hänger einen Dump schreiben und weiterlaufen; Unreals Ensure-Dumps ausgenommen | CS2 (12.12.) | gebaut |
+| CrashRpt (`AppData/Local/CrashRpt/UnsentCrashReports/…/*.dmp`) | Datei | nein | Spiele mit CrashRpt (u. a. ältere CryEngine) | gering: der Ordner entsteht nur beim Absturz | Aufbau der Bibliothek, kein Fall hier | gebaut |
+| Frostbite-Dumps | Datei | nein | Frostbite | unbekannt | kein Pfad belegt, fast alle Spiele haben EA AntiCheat (gesperrt) | verworfen |
+| macOS-Absturzbericht (`~/Library/Logs/DiagnosticReports/<Prozess>-….ips`) | Datei | nein (Ordner des Nutzers) | alle Mac-Fassungen | gering, wenn nur `bug_type` 309 ohne `is_simulated` zählt | 13.12. 00:19: `ExcUserFault_steam_osx…` mit `is_simulated`, kein Absturz | gebaut (Rückfall auf Windows in den ersten Sekunden, jetzt nur echte Abstürze) |
+| Wines „Unhandled exception“ / „Unhandled page fault“ | wine.log | nein | Windows-Spiele, nicht Unreal (fängt selbst) | mittel bis hoch: das Protokoll teilen sich Steam, steamwebhelper und andere Wine-Programme, ohne `+pid` nicht zuzuordnen | Dead Island 2: keine solche Zeile | Protokoll; wie bisher ein Zeichen nur ohne Bild |
+| Prozessende kurz nach dem Bild | Prozessliste | nein | alle | mittel: Spieler beendet über das Menü des Spiels | GTFO, 5.12. | gebaut seit 0.3.8 (`endedBriefly`) |
+| Exit-Code | – | – | – | – | Steam startet die Spiele, Nightforge ist nicht ihr Elternprozess; Wine gibt Windows-Ausnahmen nicht verlässlich als Code weiter | verworfen |
+| Gezählte Frames (`[nightforge-dxmt]`, `[nightforge-vulkan]`) | wine.log | nein | DXMT, DXVK über die Vulkan-Schicht; nicht D3DMetal, WineD3D, Mac-Fassungen | allein hoch: die Zeile kommt nur mit einem Bild, in den ersten 2 min alle 10 s, danach jede Minute | – | gebaut als Gegenprobe: eine neue Zeile hebt ein Standbild auf; fehlt die Zeile ganz, zählt sie nicht |
+| GPU-Arbeit je Prozess (IORegistry, `AppUsage` der Metal-Geräte: `accumulatedGPUTime`, `lastSubmittedTime`) | IOKit | nein (am 14.12. ohne Rechte gelesen) | alle Wege, auch D3DMetal, weil alles über Metal läuft | gering, wenn es heißt „gar keine GPU-Arbeit“, nachdem es welche gab; Rest: ein Spiel hält im Vordergrund an, ohne zu zeichnen | – | gebaut als Zeichen des Standbilds |
+| GPU-Auslastung gesamt (`Device Utilization %`) | IOKit | nein | alle | hoch: Nightforge, WindowServer, andere Apps | – | verworfen |
+| GPU-Neustart (`recoveryCount`) | IOKit | nein | alle | mittel: gilt für das ganze Gerät | – | Protokoll |
+| Prozessorzeit der Spielprozesse und des ganzen Macs | `proc_pidinfo`, `host_statistics` | nein | alle | – | – | gebaut als Gegenprobe: Ladebildschirm und Shader-Übersetzung (auch im `MTLCompilerService`) beschäftigen die CPU |
+| Fensterliste: vorn, bildschirmfüllend, Ebene | CGWindowList | nein (Titel bräuchten Bildschirmaufnahme und werden nicht gelesen) | alle | allein hoch: Ladebildschirme sind schwarz | Dying Light, 13.12. (Ebene des eigenen Schirms) | Vorbedingung, kein Zeichen |
+| Bildinhalt (Pixel schwarz) | Bildschirmaufnahme | ja | – | – | – | ausgeschlossen |
+| Eingabe des Spielers (Tasten, Maus, Pad) | `CGEventSource`, Pad | nein | alle | – | – | Gegenprobe: Eingabe in den letzten 10 s hebt alles auf |
+| „Reagiert nicht“ (Beachball) | nur private Schnittstellen | – | – | – | – | verworfen |
+
+**Standbild** (`StillPicture`, gebaut). Zählt nur, wenn alles zugleich gilt, 45 s lang (lang genug, dass ein Titelbild vor einem Spieler, der kurz weg ist, selten so weit kommt; kurz genug für die drei Minuten der Beobachtung):
+- Vorbedingung: das Spiel hat die Front, sein Fenster füllt den Schirm, kein Vorhang, kein Overlay, keine Frage, kein fremdes
+  Fenster darüber, der Schirm schläft nicht, das Spiel ist nicht angehalten, keine Eingabe in den letzten 10 s.
+- Seine Prozesse reichen der GPU nichts ein, nachdem sie es getan hatten (mindestens 0,1 s GPU-Zeit vorher).
+- Seine Prozesse brauchen unter 5 % eines Kerns, der ganze Mac unter einem Kern.
+- Wo die Ebene Frames zählt: keine neue Zeile.
+
+Ein Signal allein zählt nie. Fehlen Daten (kein Metal-Gerät der Spielprozesse, keine Prozessorzeit), zählt nichts. Die Folge ist
+dieselbe wie beim Absturzbericht nach dem Bild (`earlyEnd`): ein unbestätigter Weg bleibt unbestätigt, und der nächste Start nimmt den
+nächsten Weg; ein bestätigter verliert seine Bestätigung. Nightforge beendet nichts und sagt dem Spieler nichts (Frage 4). Gilt nur
+für Windows-Spiele auf der Leiter, nur in der Beobachtung nach dem Bild bis zu ihrem Urteil (60 s Bild mit Frames, sonst drei
+Minuten nach Play; Absturzberichte darin alle 20 s), nie bei Anti-Cheat
+(dort nur die Protokollzeile) und nicht für Mac-Fassungen: Sie haben keine Leiter, und ein Video über AVFoundation zeichnet der
+WindowServer, nicht das Spiel.
+
+**Dying Light, Ursache des Fehlalarms (13.12., 00:19 und 00:20).** Die Mac-Fassung zeigte ihr Bild zuerst auf L0 (Vorhang sank),
+eine Sekunde später lagen dieselben Fenster (gleiche Zahl, „6 hidden“) auf L2147483628, der Ebene des Schirmschutzes
+(`CGShieldingWindowLevel`). So legen Mac-Spiele ihr Vollbild ohne eigenen Space; der Modus blieb 1920×1080 bei 60 Hz.
+`GameProcesses.showsWindow` zählte ein Fenster auf dieser Ebene nie als Bild, weil es bei Wine der schwarze Schutz ist. `onlyShield`
+sah darum nur den Schutz, und nach 10 s meldete `GameStage.hiddenByOwnFullScreen` das verdeckende Vollbild. Paket 5 (fb923861)
+zählt ein schirmgroßes Fenster einer Mac-Fassung auf dieser Ebene als Bild, aber nur gegen den Hauptschirm. Dazu kommen jetzt:
+- Der Hinweis „Vollbild verdeckt das Spiel“ kommt bei einer Mac-Fassung nie, weder auf der Bühne noch unter dem Vorhang. Er
+  beschreibt Wines Verhalten (Fenster versteckt unter dem eigenen Schutz, zurück erst mit ⌘-Tab).
+- Das Bild zählt auf jedem aktiven Schirm, nicht nur auf dem Hauptschirm.
+- Auch der Blick beim Wechsel der Front (`frontMoved`) kennt die Ebene der Mac-Fassung.
+
+Test: `tests/GameStageTest` liest die Protokollzeilen beider Läufe ein (Fensterlisten wie „1920×44 L2147483628 clear,
+1920×1080 L2147483628, 6 hidden“) und spielt sie durch.
+
 ### 3.4 Die Diagnose steuert den nächsten Versuch
 
 **Heute:**
@@ -431,6 +488,7 @@ Kette läuft am Ende jedes Pakets einmal.
 | 6 | **Kleinpaket Migration** (Befund aus dem Gegenlesen), **erledigt 13.12. (`claude/smarter-start-p6-04`)**, zusammen mit 3.6 | Sonnet | `GameOptionsStore.migrated` (`Launcher.swift:388-402`): MetalFX `.automatic` statt `.on`, wenn kein Profil bekannt ist (Epic, `Profiles.swift:410` kennt nur Steam/GOG). Das Bildratenlimit des Profils nicht verlieren | MenuMigrationTest: Epic-Spiel mit „Ausgewogen“, Profil ohne MetalFX, Schön & flüssig aus |
 | 4b | **Anti-Cheat und Starter aus FileDetectionRuleSets** (3.1, 3.6, Frage 1), **erledigt 13.12. (`claude/fdr-erkennung-04`)** | Opus | `[AntiCheat]` und `[Launcher]` als Datei mit Herkunft und MIT-Text, sichere Auswertung, Wirkung je System als Tabelle, Listen vor Dateien | FileDetectionTest mit Namensbäumen je Wirkung, `test_build_file_detection.py`, StartGuessTest 20 von 22 |
 | 7 | **Starter, die nicht zeichnen** (3.4a) | Opus | AppDefaults für die Prozesse von Ubisoft Connect, Writecopy | nur nach Live-Befund H3 |
+| 8 | **Absturz und Standbild** (3.3a), **gebaut 14.12. (`claude/selbstheilung-04`)** | Opus | Absturzzeichen von Unity, Source, CryEngine, CrashRpt, echte macOS-Berichte; alle 20 s während der Beobachtung; Standbild aus GPU-Arbeit, Prozessorzeit, Frame-Zeilen und Fenster; Dying-Light-Fehlalarm geschlossen | SelfHealTest (Dateibäume, GPU-Proben, Standbild mit Treffer, Fehlalarmen, ohne Daten), GameStageTest (Protokollzeilen von Dying Light), LaunchHealthTest |
 
 Paket 4 gebaut: Ubisoft Connect auch über die 32-Bit-Lader und die Installer (`GameAnalysis.launchers`, Merkmal `launcher`, in
 `way-rules.json` als Bedingung nutzbar; noch keine Regel), `d3d12From` in `GameKind` (`GameAnalysis.d3d12Source`, Vorrang
@@ -495,6 +553,8 @@ Paket 3 vor 4 ist möglich, weil die Messung schon steht. Paket 7 wartet auf die
 - H9: Blinder Teil der Messung: Vorhersage aus der Planzeile notieren, dann spielen, dann eintragen (7).
 - H11: Anti-Cheat und Starter aus FileDetectionRuleSets (Paket 4b): Probe auf dem Laufwerk, Lizenz in den Einstellungen, Sperre erst
   mit der Liste, die `antiCheatListed` trägt.
+- H12: Absturz und Standbild (Paket 8): Unity ohne Fehlalarm, Dead Island 2 im laufenden Spiel erkannt, keine Standbild-Zeile bei
+  Ladebildschirm, Zwischensequenz, Menü, Overlay und Anti-Cheat. H1 und H5 haben dazu je einen Punkt.
 
 ## 10. Fragen an Thomas
 
@@ -508,6 +568,12 @@ Paket 3 vor 4 ist möglich, weil die Messung schon steht. Paket 7 wartet auf die
    Leistungspunkt in `docs/TODO.md`.) D3DMetal startet dort sicherer (5 Spiele mehr beim ersten Versuch), zeichnet aber
    oft „Composited“ statt „Direct“. Die Alternative: weiter DXMT `-dx11` zuerst, mit fünf Fehlgriffen in 22 und dem nächsten Weg
    erst nach dem Fehlstart.
+
+4. **Nach Absturz oder Standbild selbst neu starten?** (Offen, 14.12., 3.3a.) Heute zählt ein Absturzbericht oder ein Standbild nach
+   dem Bild nur für den nächsten Start: Nightforge beendet nichts, der Spieler sieht das schwarze Fenster, bis er es schließt, und erst
+   sein nächstes Play nimmt den nächsten Weg. Die Alternative: Nightforge beendet das Spiel selbst und startet sofort den nächsten Weg,
+   der Vorhang zeigt „Versuch 2 von 3“. Schneller für den Spieler, aber ein Fehlalarm kostet dann einen laufenden Spielstand. Vorschlag:
+   erst nach H12 entscheiden, und wenn ja, zuerst nur bei Absturzberichten (kein Fehlalarm bisher), nicht beim Standbild.
 
 ## 11. Was bewusst nicht kommt
 

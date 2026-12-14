@@ -117,8 +117,14 @@ struct GameStage {
     /// Not a game in proper full screen: its window lies over its shield (windowHere). Not one the player sent away:
     /// it isn't in front then, and a ⌘ or a click starts the count again. Not while the curtain's watch still
     /// guards the front, which says it itself, nor under the overlay or a question.
-    mutating func hiddenByOwnFullScreen(_ look: Look, onlyOwnShield: Bool) -> Bool {
-        guard sawPicture, look.gameFront, !look.windowHere, onlyOwnShield, !look.handsOff, !look.playerActed, !look.guarded else {
+    ///
+    /// Never for a Mac version (`macVersion`): what this says is Wine's doing – its window hidden under its own capture until
+    /// Wine's ⌘-Tab gives the display back. A Mac version lays its own window on the shield's level (Dying Light on 13.12.2026:
+    /// 1920×1080 on L2147483628 a second after L0, playing on) or draws on a captured display itself; either way the screen
+    /// shows the game. The curtain said "Full screen is hiding the game" over it twice that night.
+    mutating func hiddenByOwnFullScreen(_ look: Look, onlyOwnShield: Bool, macVersion: Bool = false) -> Bool {
+        guard sawPicture, look.gameFront, !look.windowHere, onlyOwnShield, !macVersion, !look.handsOff, !look.playerActed,
+              !look.guarded else {
             shieldOnlySince = nil
             return false
         }

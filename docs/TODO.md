@@ -106,7 +106,7 @@ Jeder Punkt nennt, wo man anfängt.
   1. ~~Erfolg richtig zählen~~ **erledigt 13.12., `claude/smarter-start-p1-04` (dcad1c1a):** Absturzbericht seit dem Start verhindert
      jedes Bestätigen (`LaunchHealth.earlyEnd(crashReport:)`, `playerQuitConfirms`, `confirmOnceDrawing`, `review`), Schwarzbild nur mit
      zweitem Zeichen (`StartConfirm.swift`), `StartEvidence.summary` ohne `known`, dazu `summary(_:since: sinceStrict)`. Live: H1.
-     Noch ohne Erkennung eines schwarzen Fensters selbst (nur die Regel); kommt, wenn ein Paket sie braucht.
+     Die Erkennung des stehenden Bildes selbst kam mit Paket 8.
   2. ~~Diagnose → Leiter~~ **erledigt 13.12., `claude/smarter-start-p2-04`:** eine genannte Ebene, die fehlt, kommt ans Ende der
      Leiter (`LadderGrowth.swift`, Aufruf in `LibraryModel` vor `NextStart.after`, Log „on to … added: the diagnosis named it“,
      gemerkt je Spiel unter `launchHealth.added.<Spiel>`, nie bei Anti-Cheat). `GameLog.direct3D9Failed(programs:)` zählt nur Zeilen
@@ -158,8 +158,22 @@ Jeder Punkt nennt, wo man anfängt.
      `LaunchRepair.guarded`). Live: H10. **Offen:** ein D3DMetal-Profil für CS2 ist kein Eintrag, solange es nicht getestet ist
      (nur das Bild zählt, Spielbarkeit nie bestätigt).
   7. Starter, die nicht zeichnen (Ubisoft Connect: d3d9 von Wine per AppDefaults, Writecopy): erst nach Live-Block H3.
-- **Fragen an Thomas** (Plan § 10): keine offen. FileDetectionRuleSets ausliefern: entschieden 13.12. („Ja, ausliefern“), gebaut in
-  Paket 4b. Berichte unter die Regeln und R1 sind seit Paket 3 gebaut.
+  8. ~~Absturz und Standbild~~ **gebaut 14.12., `claude/selbstheilung-04`** (Thomas zu Dead Island: „genau das sollte nightforge
+     alleine ermitteln“; Plan 3.3a mit der Signaltabelle): Absturzzeichen in `CrashSigns.swift` (Unreal wie bisher, Unity-Absturzordner,
+     „Crash!!!“ in `Player.log`/`output_log.txt`, Minidumps im Spielordner für Source/Source 2/CryEngine, CrashRpt; macOS-Berichte nur
+     `bug_type` 309 ohne `is_simulated`). Die Beobachtung nach dem Bild sucht sie alle 20 s, während das Spiel noch läuft, und vor
+     jedem Bestätigen, auch im Zweig „beendet“. Standbild (`StillPicture.swift`): 45 s vorn und bildschirmfüllend, keine Eingabe seit
+     10 s, keine GPU-Arbeit der Spielprozesse (IORegistry `AppUsage`, ohne Rechte) nach mindestens 0,1 s davor, Spiel unter 5 % eines
+     Kerns, Mac unter einem Kern, keine neue Frame-Zeile; Folge wie ein Absturzbericht nach dem Bild, nur auf der Leiter, nie bei
+     Anti-Cheat und Mac-Fassungen (dort nur Protokoll). Wine „Unhandled exception“ und GPU-Neustart: nur je eine Protokollzeile.
+     Dying-Light-Fehlalarm geschlossen: nie „Vollbild verdeckt das Spiel“ bei einer Mac-Fassung (Bühne und Vorhang), Bild zählt auf
+     jedem Schirm, `frontMoved` kennt die Schirmebene. Nightforge beendet nichts, sagt dem Spieler nichts, keine neuen Texte. Tests:
+     `tests/SelfHealTest`, `tests/GameStageTest` (Protokollzeilen beider Dying-Light-Läufe), `tests/LaunchHealthTest`. Live: H1, H5, H12.
+     **Offen:** Frage 4 (selbst beenden und gleich den nächsten Weg?); Schwellen des Standbilds nach H12 prüfen; Wines Zeilen werden
+     erst mit `+pid` einem Prozess zuzuordnen sein.
+- **Fragen an Thomas** (Plan § 10): Frage 4 offen (nach Absturz oder Standbild selbst beenden und gleich den nächsten Weg nehmen?
+  Vorschlag: erst nach H12, dann zuerst nur bei Absturzberichten). FileDetectionRuleSets ausliefern: entschieden 13.12. („Ja,
+  ausliefern“), gebaut in Paket 4b. Berichte unter die Regeln und R1 sind seit Paket 3 gebaut.
 - `docs/ENTWURF-STARTREZEPT.md`: der Probelauf (Stufe 5) entfällt, vermerkt.
 
 ## Battle.net Nacharbeit nach der Live-Runde (13.12., `claude/battlenet-nacharbeit-038`, auf `claude/epic-suche-038`)

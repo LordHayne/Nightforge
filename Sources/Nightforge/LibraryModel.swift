@@ -1188,6 +1188,8 @@ final class LibraryModel: ObservableObject {
     private var pictureWentAt: Date?
     /// The game on stage as of the stage watch's last list.
     private var stagePids = Set<pid_t>()
+    /// The screen a Mac version's own window on the shield's level counts as a picture on (ownScreenPicture); nil for a Windows game.
+    private var stageOwnScreen: CGRect?
     private var stageAskers = Set<pid_t>()
     /// Another app's window over the game's picture, as of the stage watch's last look.
     private(set) var overGame: PadPointerRules.OverGame?
@@ -1218,7 +1220,8 @@ final class LibraryModel: ObservableObject {
         guard !onlyEndingUnseen, pictureWentAt == nil, stageHintSince == nil, !stagePids.isEmpty,
               CurtainEscape.mayRaiseForEnd(gamePlaying: !playing.isEmpty, comingBack: comingBackSince != nil)
         else { return }
-        let look = GameStage.Look(gameFront: stagePids.contains(front), windowHere: GameProcesses.showsWindow(stagePids), windowAnywhere: false,
+        let look = GameStage.Look(gameFront: stagePids.contains(front), windowHere: GameProcesses.showsWindow(stagePids, ownScreen: stageOwnScreen),
+                                  windowAnywhere: false,
                                   handsOff: GameOverlay.isOpen || stageAskers.contains(front) || overGame != nil,
                                   playerActed: Self.playerActed(within: GameStage.leftWithin) || GameBackdrop.spaceJustChanged,
                                   guarded: curtainGuards, now: Date())
@@ -1237,6 +1240,7 @@ final class LibraryModel: ObservableObject {
         stageHintSince = nil
         fullScreenHint = nil
         stagePids = []
+        stageOwnScreen = nil
         stageAskers = []
         MacSteam.hide()
         Task {
@@ -1324,14 +1328,10 @@ final class LibraryModel: ObservableObject {
         return URL(fileURLWithPath: String(cString: buffer)).lastPathComponent
     }
 
-    /// macOS wrote a crash report for `program` since `date` (~/Library/Logs/DiagnosticReports).
+    /// macOS wrote a crash report for `program` since `date` (~/Library/Logs/DiagnosticReports): a real crash, not one it
+    /// only simulated for a resource report (CrashSigns.macReports).
     nonisolated private static func crashed(_ program: String, since date: Date) -> Bool {
-        let reports = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/DiagnosticReports")
-        let files = (try? FileManager.default.contentsOfDirectory(at: reports, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
-        return files.contains { file in
-            ["ips", "crash"].contains(file.pathExtension) && file.lastPathComponent.hasPrefix(program)
-                && ((try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast) >= date
-        }
+        !CrashSigns.macReports(programs: [program], since: date).isEmpty
     }
 
     /// From any of its stores: a card plays one copy at a time.
@@ -1558,6 +1558,7 @@ final class LibraryModel: ObservableObject {
         stuckAskedAt = nil
         comingBackSince = nil
         stagePids = []
+        stageOwnScreen = nil
         stageAskers = []
         GameBackdrop.raise(game.name, on: GameDisplay.gameScreen, tip: tip, clock: true) { [weak self] in self?.gameOnStage == true }
         InputRouter.hidePointerForGame()  // Nightforge in front still
@@ -1911,7 +1912,8 @@ final class LibraryModel: ObservableObject {
                 ? await Task.detached(priority: .utility) { GameProcesses.ownCaptureHides(pids) }.value : false
             hiddenByFullScreen = ownCapture ? (hiddenByFullScreen ?? Date()) : nil
             if !fullScreenSaid, Self.fullScreenHidesPicture(hides: ownCapture, gameFront: gameFront, broughtBack: broughtBack,
-                                                            hiddenFor: hiddenByFullScreen.map { Date().timeIntervalSince($0) } ?? 0) {
+                                                            hiddenFor: hiddenByFullScreen.map { Date().timeIntervalSince($0) } ?? 0,
+                                                            macVersion: game.platform == .mac) {
                 fullScreenSaid = true
                 let capture = await Engine.offMain { GameProcesses.captureNote() }
                 let setting = await ProfileStore.shared.profile(for: game.gameID)?.fullscreenHint(german: AppLanguage.current.resolved == .german)
@@ -2109,6 +2111,7 @@ final class LibraryModel: ObservableObject {
             let known = pids
             let screen = GameDisplay.gameScreen.map { GameProcesses.cgRect($0.frame) }
             let ownScreen = Self.ownScreenPicture(of: game)
+            stageOwnScreen = ownScreen
             let windows = await Task.detached(priority: .utility) {
                 GameProcesses.onStage(known, page: page, screen: screen, ownScreen: ownScreen)
             }.value
@@ -2172,7 +2175,8 @@ final class LibraryModel: ObservableObject {
             // read of the window list, only while it's in front with no picture.
             let onlyOwnShield = gameFront && !windows.here
                 ? await Task.detached(priority: .utility) { GameProcesses.onlyShield(known, ownScreen: ownScreen) }.value : false
-            if await fullScreenOnStage(game, hides: stage.hiddenByOwnFullScreen(stageLook, onlyOwnShield: onlyOwnShield),
+            if await fullScreenOnStage(game, hides: stage.hiddenByOwnFullScreen(stageLook, onlyOwnShield: onlyOwnShield,
+                                                                                macVersion: game.platform == .mac),
                                        gameFront: gameFront, pictureHere: windows.here, pids: pids, handedBack: &handedBack) { continue }
             // Its picture gone with the game still in front (GameStage.wentDark): the curtain now, as when another app
             // comes forward; after `endingPatience` with no window Nightforge comes back (endsInBackground above).
@@ -2668,8 +2672,10 @@ final class LibraryModel: ObservableObject {
     /// fetched back `maxBroughtBack` times, and it has stood so `fullScreenHidesFor`. In Overwatch's starts with a
     /// picture the window was off for a moment only (15.11.2026); in those without, it never came back. What the
     /// curtain says then waits for the player's pick on the board "Vollbild verdeckt das Spiel".
-    nonisolated static func fullScreenHidesPicture(hides: Bool, gameFront: Bool, broughtBack: Int, hiddenFor: TimeInterval) -> Bool {
-        hides && gameFront && broughtBack >= maxBroughtBack && hiddenFor >= fullScreenHidesFor
+    /// Never for a Mac version (`macVersion`, GameStage.hiddenByOwnFullScreen): its window on the shield's level is its picture.
+    nonisolated static func fullScreenHidesPicture(hides: Bool, gameFront: Bool, broughtBack: Int, hiddenFor: TimeInterval,
+                                                   macVersion: Bool = false) -> Bool {
+        hides && !macVersion && gameFront && broughtBack >= maxBroughtBack && hiddenFor >= fullScreenHidesFor
     }
 
     nonisolated static let fullScreenHidesFor: TimeInterval = 10
@@ -5474,7 +5480,7 @@ final class LibraryModel: ObservableObject {
             if automatic {
                 let reviewDir = game.installDir
                 LaunchHealth.review(game.gameID, attempts, steamRoot: game.steamRoot, locked: wayLocked) {
-                    !GameLog.crashReports(installDir: reviewDir, since: $0).isEmpty
+                    !CrashSigns.found(installDir: reviewDir, since: $0).isEmpty
                 }
             }
             if automatic, !attempts.isEmpty, let analysis {
@@ -5878,9 +5884,9 @@ final class LibraryModel: ObservableObject {
                 // Direct3D 9 on a way whose Direct3D 9 is DXVK's: no way of the player's to answer that.
                 let direct3D9Failed = !drew && GameLog.direct3D9Failed(in: log, layer: layer, programs: programs)
                 let crashed = wayConfirmed && !drew
-                    && (GameLog.crashed(in: log) || !GameLog.crashReports(installDir: installDir, since: startedAt).isEmpty)
+                    && (GameLog.crashed(in: log) || !CrashSigns.found(installDir: installDir, since: startedAt).isEmpty)
                 let pictureFor = LaunchHealth.pictureStood(game.gameID, since: startedAt, until: firstSecondsRunning[game.id])
-                let crashReport = drew && !GameLog.crashReports(installDir: installDir, since: startedAt).isEmpty
+                let crashReport = drew && !CrashSigns.found(installDir: installDir, since: startedAt).isEmpty
                 let outcome = LaunchHealth.earlyEnd(trusted: wayConfirmed, graphicsFailed: graphicsFailed, crashed: crashed, drew: drew,
                                                     pictureFor: pictureFor, crashReport: crashReport,
                                                     shortEndsBefore: wayConfirmed ? LaunchHealth.shortEnds(game.gameID, attempts) : 0)
@@ -5948,7 +5954,7 @@ final class LibraryModel: ObservableObject {
                 // went into the record as the player's choice on 11.11.2026. Then the start failed, and what
                 // comes after a failed start comes below.
                 if let end = LaunchHealth.ownQuestionEnd(game.gameID), end >= startedAt {
-                    let crashedAtAll = GameLog.crashed(in: log) || !GameLog.crashReports(installDir: installDir, since: startedAt).isEmpty
+                    let crashedAtAll = GameLog.crashed(in: log) || !CrashSigns.found(installDir: installDir, since: startedAt).isEmpty
                     let cannotDraw = automatic && !wayConfirmed && LaunchHealth.layerCannotDraw(analysis, layer: layer)
                     let stands = Self.ownQuestionEndStands(end: end, startedAt: startedAt, lastRunning: firstSecondsRunning[game.id],
                                                            graphicsFailed: graphicsFailed || cannotDraw || direct3D9Failed, crashed: crashedAtAll)
@@ -6601,40 +6607,84 @@ final class LibraryModel: ObservableObject {
     /// in the background from the end of its first seconds. One that ends without a frame stays
     /// unconfirmed and is watched again next time; one that ends soon after its picture counts as such
     /// (LaunchHealth.endedBriefly).
+    ///
+    /// While it runs and the watch hasn't decided yet, it looks for what says the start failed after its picture
+    /// (docs/ENTWURF-SMARTER-START.md, 3.3a): a crash report every 20 s (CrashSigns – Dead Island 2 crashed 21 s after its
+    /// picture on 13.12.2026, and its black window stood until the player closed it), and a picture standing still
+    /// (StillPicture). Either counts like a crash report after the picture: not confirmed, the next start takes the next way.
+    /// Nothing is ended and nothing is said to the player. A still picture counts only on the ladder of a game with no
+    /// anti-cheat (LaunchHealth.stillPictureCounts); elsewhere it's a line in the log.
     private func confirmOnceDrawing(_ game: Game, attempts: [LaunchAttempt], build: EngineBuild?, way: String, recipe: StartRecipe,
                                     logMark: UInt64, startedAt: Date, wasConfirmed: Bool = false, locked: Bool = false) {
         let folders = Self.processFolders([game])
         let installDir = game.installDir
+        let stillCounts = LaunchHealth.stillPictureCounts(onLadder: !attempts.isEmpty, locked: locked, macVersion: game.platform == .mac)
         Task {
             let programs = await Task.detached(priority: .utility) { Set(Engine.executables(in: installDir)) }.value
             var absent = 0
             // The last look that saw it run: how long its picture stood (LaunchHealth.pictureStood).
             var lastSeen = firstSecondsRunning[game.id].flatMap { $0 >= startedAt ? $0 : nil }
+            var still = StillPicture()
+            var stillSaid = false
+            var looks = 0
+            var notes = SelfHealNotes(recoveries: await Task.detached(priority: .utility) { GPUWork.recoveries() }.value)
             while true {
-                let (text, running) = await Task.detached(priority: .utility) {
+                let (text, running, table) = await Task.detached(priority: .utility) {
                     // Without a process list – or with an old one that doesn't show the game – it counts as running:
-                    // its absence would end the watch and mark the way as failed.
-                    (GameLog.text(since: logMark), GameProcesses.presence(of: game.id, folders: folders).mayBeRunning)
+                    // its absence would end the watch and mark the way as failed. One `ps` for this and the still picture's look.
+                    let listing = GameProcesses.lookup(allowOld: true)
+                    return (GameLog.text(since: logMark), GameProcesses.presence(of: game.id, folders: folders, in: listing).mayBeRunning,
+                            listing.freshValue)
                 }.value
                 // Gone for two looks (10 s): a launcher handing over leaves a shorter gap.
                 absent = running ? 0 : absent + 1
                 if running { lastSeen = Date() }
+                looks += 1
                 let stood = LaunchHealth.pictureStood(game.gameID, since: startedAt, until: lastSeen)
-                let verdict = LaunchHealth.verdict(drewFrames: LaunchHealth.drewFrames(in: text, programs: programs),
-                                                   showedPicture: LaunchHealth.showedPicture(game.gameID, since: startedAt),
+                let showed = LaunchHealth.showedPicture(game.gameID, since: startedAt)
+                let periods = FramePacing.periods(in: text, programs: programs)
+                let verdict = LaunchHealth.verdict(drewFrames: periods.contains { $0.fps > 0 }, showedPicture: showed,
                                                    running: absent < 2, ranFor: Date().timeIntervalSince(startedAt),
                                                    pictureFor: stood)
-                switch LaunchHealth.afterFirstSeconds(verdict) {
-                case .confirm:
-                    // A crash report since the start: the picture proves no way, whether the process lives on
-                    // (a black window stays) or the player ends it later (Dead Island 2, 13.12.2026).
-                    if await Task.detached(priority: .utility, operation: { !GameLog.crashReports(installDir: installDir, since: startedAt).isEmpty }).value {
+                // What Wine and the GPU say meanwhile, once each: for the log only.
+                let recoveries = await Task.detached(priority: .utility) { GPUWork.recoveries() }.value
+                for line in notes.lines(game: game.name, wineCrashed: GameLog.crashed(in: text), recoveries: recoveries) { GameLog.note(line) }
+                // Its picture standing still while it runs, after the curtain sank for it.
+                var stillVerdict = StillPicture.Verdict.none
+                if running, showed, !stillSaid, let table {
+                    stillVerdict = still.look(await stillLook(game, table: table, frameLines: periods.isEmpty ? nil : periods.count))
+                }
+                // A crash report since the start: every 20 s while it runs, and before anything is decided.
+                if showed || verdict == .working, verdict != .watching || looks % 4 == 0 || stillVerdict != .none {
+                    let signs = await Task.detached(priority: .utility) { CrashSigns.found(installDir: installDir, since: startedAt) }.value
+                    if !signs.isEmpty {
+                        GameLog.note(LaunchHealth.pictureFailedLine(game.name, crash: CrashSigns.describe(signs), still: nil,
+                                                                    counts: !attempts.isEmpty))
                         if !attempts.isEmpty {
                             briefEnd(game, attempts: attempts, way: way, pictureFor: stood, locked: locked, crashReport: true)
                             StartEvidence.note(.ended, game: game.gameID, way: way, reason: "crash report after its first picture",
                                                picture: true, seconds: Int(Date().timeIntervalSince(startedAt)))
                         }
                         return
+                    }
+                }
+                if case .still(let finding) = stillVerdict {
+                    stillSaid = true
+                    GameLog.note(LaunchHealth.pictureFailedLine(game.name, crash: nil, still: finding, counts: stillCounts))
+                    if stillCounts {
+                        briefEnd(game, attempts: attempts, way: way, pictureFor: stood, locked: locked, stillPicture: true)
+                        StartEvidence.note(.ended, game: game.gameID, way: way, reason: "still picture after its first picture",
+                                           picture: true, seconds: Int(Date().timeIntervalSince(startedAt)))
+                        return
+                    }
+                    stillVerdict = .none
+                }
+                switch LaunchHealth.afterFirstSeconds(verdict) {
+                case .confirm:
+                    // Not while its picture may be standing still: its stretch runs out first.
+                    guard LaunchHealth.mayConfirm(crashReports: 0, still: stillVerdict) else {
+                        try? await Task.sleep(for: .seconds(5))
+                        continue
                     }
                     if !attempts.isEmpty {
                         LaunchHealth.confirm(game.gameID, attempts, recipe: recipe)  // proven for what it was made of (step E4)
@@ -6672,6 +6722,30 @@ final class LibraryModel: ObservableObject {
         }
     }
 
+    /// One look at a running game for StillPicture: its windows, GPU work and processor time off the main thread; the
+    /// front, the input and what holds the player's attention here. Only the window list, the IORegistry and the process
+    /// table – nothing at the game's processes, so it holds for a game with an anti-cheat too.
+    private func stillLook(_ game: Game, table: [GameProcesses.Entry], frameLines: Int?) async -> StillPicture.Look {
+        let marker = game.platform == .mac ? nil : game.windowsFolderMarker
+        let folder = game.platform == .mac ? game.installDir.path : nil
+        let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
+        let screen = GameDisplay.gameScreen.map { GameProcesses.cgRect($0.frame) }
+        let ownScreen = Self.ownScreenPicture(of: game)
+        let elsewhere = GameOverlay.isOpen || GameBackdrop.isRaised || overGame != nil || windowsQuestion != nil
+            || launchNeedsConfirmation || saveChoice != nil || stageHintSince != nil || CGDisplayIsAsleep(CGMainDisplayID()) != 0
+        let idle = InputRouter.secondsSinceUse
+        let seen = await Task.detached(priority: .utility) { () -> StillPicture.Seen in
+            let pids = Set(GameProcesses.targets(windows: marker, mac: folder, in: table))
+            let shown = pids.isEmpty ? [] : CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+            return StillPicture.Seen(pids: pids, fills: screen.map { GameProcesses.fillsScreen(shown, pids: pids, screen: $0, ownScreen: ownScreen) } ?? false,
+                                     gpu: GPUWork.sample(pids: pids), cpu: GameProcesses.cpuSeconds(Array(pids)), macCPU: HostLoad.seconds(),
+                                     stopped: pids.contains(where: GameProcesses.stopped))
+        }.value
+        return StillPicture.Look(now: Date(), onScreen: front.map(seen.pids.contains) == true && seen.fills,
+                                 handsOff: elsewhere || seen.stopped, idleFor: idle, gpu: seen.gpu, cpu: seen.cpu,
+                                 macCPU: seen.macCPU, frameLines: frameLines)
+    }
+
     /// Quit through Nightforge after a picture: the player looked in (OxyRail, 1.11.2026), the way is confirmed
     /// for it. Not for a game test's own Quit Game, which learns nothing (GameTestRun).
     /// Not when the game left a crash report since the start: then the way isn't confirmed and the next start takes
@@ -6679,7 +6753,7 @@ final class LibraryModel: ObservableObject {
     private func playerQuitConfirms(_ game: Game, attempts: [LaunchAttempt], build: EngineBuild?, way: String,
                                     recipe: StartRecipe, startedAt: Date, locked: Bool = false) {
         guard !GameTest.active, LaunchHealth.showedPicture(game.gameID, since: startedAt) else { return }
-        if !GameLog.crashReports(installDir: game.installDir, since: startedAt).isEmpty {
+        if !CrashSigns.found(installDir: game.installDir, since: startedAt).isEmpty {
             if !attempts.isEmpty { briefEnd(game, attempts: attempts, way: way, pictureFor: nil, locked: locked, crashReport: true) }
             return
         }
@@ -6693,9 +6767,10 @@ final class LibraryModel: ObservableObject {
     /// A start that ended soon after its picture, not through Nightforge (LaunchHealth.endedBriefly), said
     /// in the log.
     private func briefEnd(_ game: Game, attempts: [LaunchAttempt], way: String, pictureFor: TimeInterval?, locked: Bool,
-                          crashReport: Bool = false) {
-        let did = LaunchHealth.endedBriefly(game.gameID, attempts, way: way, locked: locked, crashReport: crashReport)
-        let ran = crashReport ? "with a crash report after its picture"
+                          crashReport: Bool = false, stillPicture: Bool = false) {
+        let did = LaunchHealth.endedBriefly(game.gameID, attempts, way: way, locked: locked, crashReport: crashReport,
+                                            stillPicture: stillPicture)
+        let ran = crashReport ? "with a crash report after its picture" : stillPicture ? "its picture standing still"
             : pictureFor.map { "\(Int($0)) s after its picture" } ?? "right after its first frames"
         let next: String
         switch did {
@@ -6706,7 +6781,8 @@ final class LibraryModel: ObservableObject {
         case .stays: next = "no other way to take: it stays"
         case .ignored: return
         }
-        GameLog.note(crashReport ? "\(game.name) ended \(ran), not counted as working – \(next)"
+        GameLog.note(stillPicture ? "\(game.name) runs on with \(ran), not counted as working – \(next)"
+                     : crashReport ? "\(game.name) ended \(ran), not counted as working – \(next)"
                      : "\(game.name) ended \(ran), not quit through Nightforge – \(next)")
     }
 
@@ -6738,7 +6814,7 @@ final class LibraryModel: ObservableObject {
             looks += 1
             if let startedAt, looks % 2 == 0, !LaunchHealth.showedPicture(game.gameID, since: startedAt) {
                 let crashed = await Task.detached(priority: .utility) {
-                    !GameLog.crashReports(installDir: installDir, since: startedAt).isEmpty
+                    !CrashSigns.found(installDir: installDir, since: startedAt, dumps: false).isEmpty
                 }.value
                 if crashed {
                     GameLog.note("\(game.name) left a crash report in its first seconds, at \(GameLog.clock())")
