@@ -265,9 +265,12 @@ directly through its full path“), und Nightforge reichte sie bei jedem Start d
      PCGamingWiki (nur DX12) oder AppleGamingWiki einen Weg, der der Leiter fehlt, kommt er ans Ende (`LaunchHealth.withReports`,
      `WayOrder.swift`); nur wo er zeichnen kann, was die Dateien zeigen (`reportFits`), nie bei Anti-Cheat, Profil-Ebene oder
      Mac-Fassung. Ein Spiel, das auf so einer Leiter schon gestartet ist, behält den Weg, auch wenn der Bericht verschwindet (`held`).
+     Ein Spiel, das auf einer Ordnung des Sortenlernens gestartet ist, behält sie auch, wenn ein Bericht danach einen Weg anhängt
+     (15.12. nach dem Gegenlesen: vorher fing es dann neu an, ein bestätigter Weg ging verloren; `startWays` vergleicht die
+     Vertauschung ohne die Wege aus Berichten und hängt diese hinten an).
      Eigene Tabelle „Bericht“ in `tests/StartGuessTest`: allein träfen Highball 6/11, AppleGamingWiki 0/2, PCGamingWiki 2/3, alle 8/16
      (die App bei denselben 15/16); auf dem Messsatz kommt kein Weg dazu. Quote 20/22, 24 Versuche bis Bild, alle Pins gleich. Tests:
-     `tests/WayRulesTest` (anhängen, nicht doppelt, Anti-Cheat, erster Weg bleibt, Stand bleibt).
+     `tests/WayRulesTest` (anhängen, nicht doppelt, Anti-Cheat, erster Weg bleibt, Stand bleibt, Ordnung des Sortenlernens bleibt).
      - [ ] **Live prüfen (H13 in `docs/LIVETEST-0.4.md`):** ein Spiel mit DirectX 12 neben Vulkan oder OpenGL ohne DirectX 11 und einem
        D3DMetal-Bericht (etwa Red Dead Redemption 2): D3DMetal als letzter Weg, der erste unverändert, Zeile „… on its ladder as a
        later way“ im Protokoll; bei den Spielen der Messung keine solche Zeile.

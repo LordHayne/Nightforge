@@ -530,6 +530,8 @@ hinter dem ersten. Den ersten Weg wählt es nur, wo dieser bloß der übliche is
 
 Seit 14.12. (3.2): Ein Weg, den ein Bericht nennt und den die Leiter nicht hat, kommt hinter alle anderen Wege
 (`LaunchHealth.withReports`), auch hinter die Ordnung des Sortenlernens, nicht bei Anti-Cheat und nicht bei einem Profil mit Ebene.
+Ein Spiel, das auf einer Ordnung des Sortenlernens gestartet ist, behält sie (Punkt 2), auch wenn ein Bericht danach einen Weg
+anhängt: `startWays` erkennt die Vertauschung an den Wegen ohne Bericht und hängt die Wege aus Berichten dahinter (seit 15.12.).
 
 **Anti-Cheat:** Für ein Spiel mit Anti-Cheat (Dateien, Profil, Sperre) gibt es keine Regeln (`WayRules.locked`, `forGame`). Sein
 Weg, seine Berichte und sein Sortenlernen bleiben wie bis 0.3.8.

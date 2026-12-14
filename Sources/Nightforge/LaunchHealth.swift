@@ -342,7 +342,8 @@ enum LaunchHealth {
     /// only games of the same engine version and interfaces count then (R6, StartEvidence.closestKin), and where a rule, a
     /// report or the files put the first way first it stays first (`Decided.keepsFirst`). A profile's layer
     /// stands; "Most compatible" has its own order; a game that has started on the list as it was keeps it; and
-    /// one that has started on an order its sort gave it keeps that, whatever the sort has learned since.
+    /// one that has started on an order its sort gave it keeps that, whatever the sort has learned since and whatever
+    /// way a report has put at its end since.
     /// `reports`: every Mac report for the game, in the order of the sources (nil: `hint` alone). A way one of them names that
     /// the ladder lacks goes at its end (`withReports`), with way rules only and where no profile names a layer.
     static func startWays(for analysis: GameAnalysis, profile: GameProfile?, hint: SourceHint?, reports: [SourceHint]? = nil, game: GameID,
@@ -375,8 +376,15 @@ enum LaunchHealth {
         func ways(_ list: [LaunchAttempt], bySort: Bool) -> StartWays {
             StartWays(attempts: list, hint: leads(list) ? base.hint : nil, bySort: bySort, rule: leads(list) ? rule : nil, reported: reported)
         }
-        if let kept = savedLadder(game), kept != ids, kept.count == ids.count, Set(kept) == Set(ids) {
-            return ways(kept.compactMap { id in full.first { $0.id == id } }, bySort: true)
+        // The order the game started on: its own ways (the files', the rules', the diagnosis') in another order, behind them
+        // the reports' ways it had then (`held`, first in `extra`) or none. A report's way that came on since goes behind them
+        // all, so the game keeps its order and how far it got, a way confirmed on it too.
+        let baseIDs = base.attempts.map(\.id)
+        if let kept = savedLadder(game), kept != ids, kept.count >= baseIDs.count {
+            let head = Array(kept.prefix(baseIDs.count)), tail = Array(kept.dropFirst(baseIDs.count))
+            if Set(head) == Set(baseIDs), extra.map(\.id).starts(with: tail) {
+                return ways(head.compactMap { id in base.attempts.first { $0.id == id } } + extra, bySort: true)
+            }
         }
         let sorted = sorted(base.attempts, keepingFirst: base.decided?.keepsFirst ?? false, bySort: points) + extra
         return ways(sorted, bySort: sorted != full)

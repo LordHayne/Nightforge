@@ -340,6 +340,24 @@ struct WayRulesTest {
               && LaunchHealth.held(["dxvk", "dxmt"], beyond: [LaunchAttempt(graphics: .dxmt)], analysis: rdr, d3dMetal: true).isEmpty,
               "held: only what a report could have put there, wherever the saved order had it")
         LaunchHealth.reset(reportGame)
+        // Started on the order its sort gave it ([b, a]) and confirmed on its first way; a report puts a way at the end later and
+        // the sort says [a, b] by then: the game keeps [b, a] with the report's way behind it, and its confirmed way.
+        LadderGrowth.keep(LaunchAttempt(graphics: .wined3d), for: reportGame)
+        let sortOrder = ways(rdr, reportGame, sort: ["wined3d": 20])
+        check(sortOrder.attempts.map(\.id) == ["wined3d", "dxmt"] && sortOrder.bySort, "its sort put WineD3D first")
+        LaunchHealth.recordStart(reportGame, sortOrder.attempts)
+        LaunchHealth.confirm(reportGame, sortOrder.attempts)
+        let reportLater = ways(rdr, reportGame, hint: highballMetal)
+        check(reportLater.attempts.map(\.id) == ["wined3d", "dxmt", "d3dmetal"] && reportLater.bySort
+              && LaunchHealth.current(reportGame, reportLater.attempts) == (0, true),
+              "a report's way after a sort's order: the order stays, the report's way behind it, WineD3D still confirmed")
+        let noReport = ways(rdr, reportGame)
+        check(noReport.attempts.map(\.id) == ["wined3d", "dxmt"] && noReport.bySort && LaunchHealth.current(reportGame, noReport.attempts) == (0, true),
+              "…and without a report as before: the order it started on")
+        LaunchHealth.recordStart(reportGame, reportLater.attempts)
+        check(ways(rdr, reportGame, hint: highballMetal, sort: ["dxmt": 30]).attempts.map(\.id) == ["wined3d", "dxmt", "d3dmetal"]
+              && LaunchHealth.current(reportGame, reportLater.attempts) == (0, true), "started with the report's way too: all of it stays")
+        LaunchHealth.reset(reportGame)
 
         // MARK: The rules the profile store hands out
         let folder = TestDefaults.folder
