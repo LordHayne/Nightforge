@@ -402,6 +402,11 @@ Gebaut ist nur der Messlauf (`claude/messlauf-04`); die Hebel selbst nicht.
   Main-Threads. Auf der Spielseite ein ruhiger Satz bei Hitze, ohne Knopf. Test: `tests/GraphicsPresetTest` („a hot
   session changes neither limit nor counter“, „an old saved state decodes“, „a High Power context doesn't match one
   without“). Noch offen: im Spiel erlebt (heißer Mac, Hohe Leistung) ist es nicht.
+- [ ] **Vor einem Release: Thomas' Ja zu `pmset -g` im Release.** `Hardware.readEnergyMode` (f8d508cb) ruft `pmset -g` einmal
+  je Spielstart auch im Release-Bau; `tests/test_release_switches.py` nimmt dafür `Hardware.swift` von der Prüfung „nichts
+  außer dem Messlauf liest pmset“ aus. In einem Testbau ist das in Ordnung (Heinzel, 14.12. 22:35), für ein Release erst
+  nach Thomas' Ja. Ohne Ja: `Context.highPower` und `readEnergyMode` wieder heraus, die Ausnahme im Test zurück; der
+  Wärme-Teil braucht keinen Programmaufruf und bleibt.
 - [x] Messlauf erweitert, hinter `gameTest.measurePlay` (gebaut auf `claude/messlauf-04`, Test und Kette grün, in keinem
   Spiel gelaufen): eine Zeile `Play measure of …` je Lauf (`PlayMeasure.swift`, `PlayMeasureNote.swift`) mit Ø FPS,
   1-%-Tief, Anteil über dem Doppelten des Solls, längstem Frame, GPU-Zeit, Speicher und dem Zustand des Macs am Anfang und
