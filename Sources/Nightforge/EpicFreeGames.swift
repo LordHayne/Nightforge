@@ -9,6 +9,12 @@ import Foundation
 /// country is an error there). Nightforge claims nothing: the card opens the game's page in the browser.
 /// Reading is a pure function of the answer and the time, so every odd answer (other shape, placeholders,
 /// bundles, add-ons, ended offers) comes out as "no offer".
+///
+/// What counts as a game: `offerType` BASE_GAME, BUNDLE, EDITION, and OTHERS when Epic files it under `games`
+/// (the holiday offers are OTHERS, code-redemption editions). Everything else (ADD_ON, DLC, DEMO, SUBSCRIPTION,
+/// in-game items ...) stays out. What counts as free: a running window with `discountPercentage` 0 (Epic's number is
+/// the part still to pay, 0 means free) and `discountPrice` 0. `originalPrice` is 0 on code-redemption offers, so a
+/// price of 0 is only accepted for Epic's own `freegames` category; ordinary free-to-play games with a price of 0 never count.
 enum EpicFreeGames {
     static let switchKey = "epicFreeGames"
     static var isOn: Bool { UserDefaults.standard.object(forKey: switchKey) as? Bool ?? true }
@@ -23,10 +29,13 @@ enum EpicFreeGames {
     struct Offer: Equatable {
         let id: String
         let title: String
-        let page: URL
+        /// Nil on a placeholder with no store page yet (Epic's "Mystery Game"): never a button, never shown by its dummy title.
+        let page: URL?
         let image: URL?
         let start: Date
         let end: Date
+        /// What the card says for "Next:": the title, or a calm "a surprise game" for a placeholder.
+        var label: String { page == nil ? L10n.t("a surprise game") : title }
     }
 
     struct Deals: Equatable {
@@ -48,16 +57,17 @@ enum EpicFreeGames {
         var seen = Set<String>()
         for element in elements {
             guard let id = element["id"] as? String, seen.insert(id).inserted,
-                  let type = element["offerType"] as? String, ["BASE_GAME", "BUNDLE", "EDITION"].contains(type),
+                  let type = element["offerType"] as? String, isGame(type, categories: element["categories"]),
                   let title = element["title"] as? String, !title.isEmpty,
-                  let page = EpicSearch.page(element, german: german),
-                  let total = (element["price"] as? [String: Any])?["totalPrice"] as? [String: Any],
-                  (whole(total["originalPrice"]) ?? 0) > 0
+                  let total = (element["price"] as? [String: Any])?["totalPrice"] as? [String: Any]
             else { continue }
+            let original = whole(total["originalPrice"]) ?? 0
+            guard original > 0 || categories(element["categories"]).contains("freegames") else { continue }
+            let page = EpicSearch.page(element, german: german)
             // `promotions` is null on placeholders and missing on some elements: no offer then, not a broken answer.
             let promotions = element["promotions"] as? [String: Any]
             let image = image(element)
-            if whole(total["discountPrice"]) == 0,
+            if whole(total["discountPrice"]) == 0, page != nil,
                let window = freeWindow(promotions?["promotionalOffers"], now: now, running: true) {
                 deals.now.append(Offer(id: id, title: title, page: page, image: image, start: window.start, end: window.end))
             } else if let window = freeWindow(promotions?["upcomingPromotionalOffers"], now: now, running: false),
@@ -68,6 +78,14 @@ enum EpicFreeGames {
         deals.now.sort { ($0.end, $0.title) < ($1.end, $1.title) }
         deals.next.sort { ($0.start, $0.title) < ($1.start, $1.title) }
         return deals
+    }
+
+    private static func categories(_ any: Any?) -> Set<String> {
+        Set((any as? [Any] ?? []).compactMap { ($0 as? [String: Any])?["path"] as? String })
+    }
+
+    private static func isGame(_ type: String, categories any: Any?) -> Bool {
+        ["BASE_GAME", "BUNDLE", "EDITION"].contains(type) || (type == "OTHERS" && categories(any).contains("games"))
     }
 
     /// The window of a 100 % discount (`discountPercentage` 0 means nothing left to pay): the one that is on

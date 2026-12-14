@@ -129,15 +129,17 @@ struct EpicFreeCard: View {
                     .font(size: 12, weight: .medium)
                     .foregroundStyle(Theme.muted)
                 if let next = free.deals.next.first {
-                    Text(L10n.t("Next: %@", next.title))
+                    Text(L10n.t("Next: %@", next.label))
                         .font(size: 11, weight: .medium)
                         .foregroundStyle(Theme.muted)
                         .lineLimit(1)
                 }
-                Button(L10n.t("Open in Epic Store")) { NSWorkspace.shared.open(offer.page) }
-                    .buttonStyle(GlassTextButtonStyle(small: true))
-                    .padFocus("home.epicFree", cornerRadius: 17, activate: { NSWorkspace.shared.open(offer.page) })
-                    .padding(.top, 2)
+                if let page = offer.page {
+                    Button(L10n.t("Open in Epic Store")) { NSWorkspace.shared.open(page) }
+                        .buttonStyle(GlassTextButtonStyle(small: true))
+                        .padFocus("home.epicFree", cornerRadius: 17, activate: { NSWorkspace.shared.open(page) })
+                        .padding(.top, 2)
+                }
             }
             Spacer(minLength: 0)
         }

@@ -31,6 +31,14 @@ Kette fertig wird, kommt dazu; was nicht, bleibt draußen. Liste für den Abend:
       „Epic free games: …“ im Protokoll (gefragt mit Land und Zahlen, Status oder Fehlerart, nicht verstanden, übersprungen mit Grund;
       dieselbe Überspringzeile nicht zweimal hintereinander). Auswertung nachsichtiger (`promotions: null`, fehlende Bilder, kein Objekt
       in der Liste, Zahlen als Dezimal oder Text). Nicht live gesehen, keine echte Anfrage aus der Sitzung.
+- [x] **Filter berichtigt** (14.12. nachmittags, `claude/epic-filter-04`): Epics echte Antwort vom 14.12. ergab „0 free now, 0 next“. Ursachen: beide
+      Feiertagsangebote haben `offerType` OTHERS (der Filter ließ nur BASE_GAME/BUNDLE/EDITION zu) und `originalPrice` 0 (Code-Einlösung; der Filter
+      verlangte > 0). Jetzt: OTHERS zählt, wenn Epic es unter `games` führt; Preis 0 nur mit Kategorie `freegames`; gratis heißt Fenster mit
+      `discountPercentage` 0 (Epic nennt den Rest, der zu zahlen bleibt) und `discountPrice` 0. ADD_ON, DLC, DEMO, Abos, Spielinhalte bleiben draußen.
+      Platzhalter ohne Store-Seite („Mystery Game 2“, `productSlug` „[]“) hat keinen Knopf; als nächstes Angebot steht „Danach: ein Überraschungsspiel“
+      statt des Dummy-Titels, als aktuelles Angebot erscheint er nie. Test mit der gekürzten echten Antwort (`tests/EpicFreeGamesTest/freeGamesPromotions-2026-12-14.json`):
+      1 gratis (Skull and Bones Deluxe Edition, bis 17.12. 16:00 UTC, Cover, Seite `/p/skull-and-bones--deluxe-edition`), 1 danach. Ob die Seite bei Epic
+      wirklich öffnet, ist nicht geprüft (keine Anfrage aus der Sitzung).
 - [ ] Live prüfen (optional, `docs/LIVETEST-0.4.md`): in `wine.log` die Zeile „Epic free games: …“ kurz nach dem Start, danach der Ordner in Caches; echter Feed (Host ohne `-ipv4`, Land aus dem System), ob das Pad die Karte erreicht (Zone `.extra`: auf Home ↓ zu den Knöpfen des Spiels, dann → zur Karte, ← zurück, ↑ zu den Spielen; Reihenfolge ist in `PadRulesTest` geprüft, am Gerät nicht),
       Platz bei kleinen Fenstern und am Fernseher, Karte weg bei Flugmodus.
 - [ ] Danach ausbauen (Entdecken): „Nächste Woche“ als eigene Karte, Cover im Bildspeicher der Spiele statt eigener Datei.

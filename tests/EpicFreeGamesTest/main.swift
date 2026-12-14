@@ -41,6 +41,7 @@ struct EpicFreeGamesTest {
     static func main() async {
         TestDefaults.useWorkFolder()
         reading()
+        realAnswer()
         wrong()
         lenient()
         logging()
@@ -66,11 +67,11 @@ struct EpicFreeGamesTest {
         check(deals.now.map(\.title) == ["Free One"], "only the real free game counts as now: \(deals.now.map(\.title))")
         check(deals.next.map(\.title) == ["Next One"], "soon: \(deals.next.map(\.title))")
         let first = deals.now.first
-        check(first?.page.absoluteString == "https://store.epicgames.com/en-US/p/free-one", "page: \(String(describing: first?.page))")
+        check(first?.page?.absoluteString == "https://store.epicgames.com/en-US/p/free-one", "page: \(String(describing: first?.page))")
         check(first?.end == EpicFreeGames.date("2026-12-18T16:00:00.000Z"), "end date")
         check(first?.image?.lastPathComponent == "tall.jpg", "tall cover first")
         let german = EpicFreeGames.deals(json, now: now, german: true)
-        check(german?.now.first?.page.absoluteString == "https://store.epicgames.com/de/p/free-one", "German page")
+        check(german?.now.first?.page?.absoluteString == "https://store.epicgames.com/de/p/free-one", "German page")
         check(!(EpicFreeGames.deals(json, now: now)?.isEmpty ?? true), "default language works")
         // After the window the offer is gone.
         let later = EpicFreeGames.date("2026-12-18T16:00:00.000Z")!
@@ -79,7 +80,42 @@ struct EpicFreeGamesTest {
         let foreign = feed([offer("X", id: "x1", slug: "x", now: [thisWeek], image: "http://evil.example/a.jpg")])
         check(EpicFreeGames.deals(foreign, now: now, german: false)?.now.first?.image?.lastPathComponent == "wide.jpg", "foreign image refused, the next one is taken")
         let bundle = feed([offer("Pack", id: "p1", type: "BUNDLE", slug: "pack", now: [thisWeek])])
-        check(EpicFreeGames.deals(bundle, now: now, german: false)?.now.first?.page.path.contains("/bundles/") == true, "bundle path")
+        check(EpicFreeGames.deals(bundle, now: now, german: false)?.now.first?.page?.path.contains("/bundles/") == true, "bundle path")
+    }
+
+    /// Epic's answer of 14.12.2026 (trimmed): both holiday offers are OTHERS with a list price of 0 and a 0 % window.
+    static func realAnswer() {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("freeGamesPromotions-2026-12-14.json")
+        guard let data = try? Data(contentsOf: file), let json = try? JSONSerialization.jsonObject(with: data) else { return check(false, "fixture not read") }
+        let day = EpicFreeGames.date("2026-12-14T10:00:00.000Z")!
+        guard let deals = EpicFreeGames.deals(json, now: day, german: true) else { return check(false, "real answer not read") }
+        check(deals.now.map(\.title) == ["Skull and Bones Deluxe Edition"], "real: free now: \(deals.now.map(\.title))")
+        check(deals.next.count == 1, "real: one next: \(deals.next.map(\.title))")
+        let free = deals.now.first
+        check(free?.end == EpicFreeGames.date("2026-12-17T16:00:00.000Z"), "real: free until 17.12. 16:00 UTC")
+        check(free?.page?.absoluteString == "https://store.epicgames.com/de/p/skull-and-bones--deluxe-edition", "real: store page: \(String(describing: free?.page))")
+        check(free?.image?.lastPathComponent.hasPrefix("EGST_StorePortrait") == true, "real: tall cover")
+        let surprise = deals.next.first
+        check(surprise?.page == nil && surprise?.label == "ein Überraschungsspiel", "real: the placeholder is a surprise game, no link: \(String(describing: surprise?.label))")
+        check(surprise?.start == EpicFreeGames.date("2026-12-17T16:00:00.000Z"), "real: starts 17.12.")
+        // The same answer a minute before the second window: still one next; after the first ends: the placeholder is free but has no page, so no card.
+        check(EpicFreeGames.deals(json, now: EpicFreeGames.date("2026-12-17T16:00:00.000Z")!, german: true)?.now.isEmpty == true, "real: after the first window nothing is offered as a game")
+        // Not a game, even as OTHERS: a DLC, and OTHERS outside `games`; a price of 0 outside `freegames`.
+        var element = (((json as! [String: Any])["data"] as! [String: Any])["Catalog"] as! [String: Any])["searchStore"] as! [String: Any]
+        var list = element["elements"] as! [[String: Any]]
+        var other = list[1]
+        other["id"] = "x"
+        other["categories"] = [["path": "addons"]]
+        var free0 = list[1]
+        free0["id"] = "y"
+        free0["categories"] = [["path": "games"]]
+        var dlc = list[1]
+        dlc["id"] = "z"
+        dlc["offerType"] = "DLC"
+        list = [other, free0, dlc]
+        element["elements"] = list
+        let odd: [String: Any] = ["data": ["Catalog": ["searchStore": element]]]
+        check(EpicFreeGames.deals(odd, now: day, german: true)?.isEmpty == true, "OTHERS outside games, price 0 outside freegames, DLC: no offer")
     }
 
     static func wrong() {

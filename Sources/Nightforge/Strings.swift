@@ -569,6 +569,7 @@ enum L10n {
         "Free on Epic": "Gratis bei Epic",
         "Free until %@": "Gratis bis %@",
         "Next: %@": "Danach: %@",
+        "a surprise game": "ein Überraschungsspiel",
         "Open in Epic Store": "Im Epic Store öffnen",
         "All %ld games": "Alle %ld Spiele",
         "Your game": "Dein Spiel",

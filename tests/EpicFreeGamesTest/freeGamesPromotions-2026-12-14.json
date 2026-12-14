@@ -1,0 +1,129 @@
+{
+ "data": {
+  "Catalog": {
+   "searchStore": {
+    "elements": [
+     {
+      "id": "b5d4165634b946f2a40e5162a7b6288f",
+      "title": "Mystery Game 2 - Holiday Sale 2026",
+      "offerType": "OTHERS",
+      "productSlug": "[]",
+      "urlSlug": "holidaysale-mysterygame2-2026",
+      "keyImages": [
+       {
+        "type": "OfferImageTall",
+        "url": "https://cdn1.epicgames.com/offer/d5241c76f178492ea1540fce45616757/free-games-teaser-1200x1600_1200x1600-a148525911534c89b68b79a95df09121"
+       },
+       {
+        "type": "OfferImageWide",
+        "url": "https://cdn1.epicgames.com/offer/d5241c76f178492ea1540fce45616757/free-games-teaser-2560x1440_2560x1440-22f2e717cf57489bb6d4ec544532dcf5"
+       }
+      ],
+      "categories": [
+       {
+        "path": "freegames/vaulted"
+       },
+       {
+        "path": "freegames"
+       },
+       {
+        "path": "games"
+       },
+       {
+        "path": "applications"
+       }
+      ],
+      "catalogNs": {
+       "mappings": []
+      },
+      "offerMappings": [],
+      "promotions": {
+       "promotionalOffers": [],
+       "upcomingPromotionalOffers": [
+        {
+         "promotionalOffers": [
+          {
+           "startDate": "2026-12-17T16:00:00.000Z",
+           "endDate": "2026-12-18T16:00:00.000Z",
+           "discountSetting": {
+            "discountType": "PERCENTAGE",
+            "discountPercentage": 0
+           }
+          }
+         ]
+        }
+       ]
+      },
+      "price": {
+       "totalPrice": {
+        "discountPrice": 0,
+        "originalPrice": 0,
+        "currencyCode": "EUR"
+       }
+      }
+     },
+     {
+      "id": "641526672f1141f68b0c0d2ae293e523",
+      "title": "Skull and Bones Deluxe Edition",
+      "offerType": "OTHERS",
+      "productSlug": "skull-and-bones--deluxe-edition",
+      "urlSlug": "holidaysale-mysterygame1-2026",
+      "keyImages": [
+       {
+        "type": "OfferImageTall",
+        "url": "https://cdn1.epicgames.com/offer/0c05e0889c3e42a4be1d81077d6e653a/EGST_StorePortrait_1200x1600_1200x1600-a4d44d021eb64dff871dc2cdb10c390a"
+       },
+       {
+        "type": "OfferImageWide",
+        "url": "https://cdn1.epicgames.com/offer/0c05e0889c3e42a4be1d81077d6e653a/EGST_Edition_Thumbnail_1920X1080_1920x1080-2d37d0c820514baa97ee137291b9b4c9"
+       }
+      ],
+      "categories": [
+       {
+        "path": "freegames/vaulted"
+       },
+       {
+        "path": "freegames"
+       },
+       {
+        "path": "games"
+       },
+       {
+        "path": "applications"
+       }
+      ],
+      "catalogNs": {
+       "mappings": []
+      },
+      "offerMappings": [],
+      "promotions": {
+       "promotionalOffers": [
+        {
+         "promotionalOffers": [
+          {
+           "startDate": "2026-12-10T16:00:00.000Z",
+           "endDate": "2026-12-17T16:00:00.000Z",
+           "discountSetting": {
+            "discountType": "PERCENTAGE",
+            "discountPercentage": 0
+           }
+          }
+         ]
+        }
+       ],
+       "upcomingPromotionalOffers": []
+      },
+      "price": {
+       "totalPrice": {
+        "discountPrice": 0,
+        "originalPrice": 0,
+        "currencyCode": "EUR"
+       }
+      }
+     }
+    ]
+   }
+  }
+ },
+ "errors": []
+}
