@@ -23,6 +23,15 @@ enum Hardware {
                   lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled, highPower: current.highPower))
     }
 
+    /// pmset's energy mode (2 = high power), nil where it doesn't say or the call fails (then: normal mode). FramePacing
+    /// reads `pmset -g` once per game start, also in a release build (PlayMeasureNote's switch has nothing to do with it);
+    /// nothing is kept but the context's High Power flag. Off the main thread: it runs a program.
+    static func readEnergyMode() -> Int? {
+        let result = Subprocess.run("/usr/bin/pmset", ["-g"], capture: true, timeout: 2)
+        guard result.launched, !result.timedOut else { return nil }
+        return MacState.energyMode(fromPmset: result.text)
+    }
+
     /// The energy mode a start just read (MacState.energyMode: 2 = high power).
     static func setHighPower(_ on: Bool) {
         lock.withLock { state.highPower = on }

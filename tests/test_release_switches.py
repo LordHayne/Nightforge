@@ -96,7 +96,9 @@ class MeasuringRunTests(unittest.TestCase):
                 continue
             text = "\n".join(code(line) for line in source.read_text().splitlines())
             # PowerMenu has its own `pmset sleepnow`; what is looked for is the reading of the settings.
-            self.assertNotIn('["-g"]', text, f"{source.name} reads pmset for the measuring run")
+            # Hardware.readEnergyMode is FramePacing's own once-per-start read of the energy mode (also in a release).
+            if source.name != "Hardware.swift":
+                self.assertNotIn('["-g"]', text, f"{source.name} reads pmset for the measuring run")
             self.assertNotIn("kern.memorystatus_vm_pressure_level", text, f"{source.name} reads the memory pressure for the measuring run")
 
     def test_every_call_stands_under_the_switch(self):

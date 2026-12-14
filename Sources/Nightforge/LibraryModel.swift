@@ -5626,7 +5626,7 @@ final class LibraryModel: ObservableObject {
                 if controllerConnected { padlessStarts.remove(game.id) } else { padlessStarts.insert(game.id) }
                 LearnedFixes.setLastLaunch(game.gameID, logMark: logMark)
                 // High Power mode: one `pmset` per start, off the main thread (macOS has no public call for it).
-                let energyMode = await Engine.offMain { MacState.read(withEnergyMode: true).energyMode }
+                let energyMode = await Engine.offMain { Hardware.readEnergyMode() }
                 Hardware.setHighPower(energyMode == 2)
                 var (frameLimit, learning) = FramePacing.automaticLimit(game: game.gameID, options: options,
                                                                          profile: profile, refreshRate: refreshRate)
