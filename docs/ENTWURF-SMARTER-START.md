@@ -86,6 +86,16 @@ Seit Paket 3 misst `tests/StartGuessTest` mit der echten `profiles/way-rules.jso
 die eingebauten Regeln 20. Jede Regel der Liste braucht dort zwei belegte Spiele für sich und keines gegen sich, und sie darf die
 Quote nicht senken.
 
+**Nachmessung 14.12.2026 (`claude/quote-40-04`, 23 belegte Spiele statt 22):** Dazu kam Gunman Contracts (Unity 6, DX11 und DX12;
+erster Weg `dxmt -force-d3d11`, am 6.12. mit Bild bestätigt und ein zweiter Start auf demselben Weg; Beleg: Evidenz und
+Protokoll dieses Macs, nicht die Läuft-Liste). Quote **vorher 20/22 (91 %), nachher 21/23 (91 %)**, ein Treffer über den üblichen
+Weg, keine Regel beteiligt; bis 0.3.8 nur Dateien 15/23. Die Pins im Test stehen auf 15, 20, 21, 21. Blind unverändert **0/0**:
+In der Evidenz gibt es seit dem Einspielen am 14.12. 00:13 keinen Spielstart (letzter Eintrag 13.12. 00:56); das Werkzeug
+`tests/StartGuessProbe/blind-from-log.py` (Abschnitt 7) findet sie, sobald es sie gibt. 40 Spiele sind mit Belegen nicht
+erreichbar: Von den übrigen Spielen der Läuft-Liste und der Kompatibilitätsliste fehlt jedem ein bestätigter Weg auf winecx
+(Rise of the Tomb Raider: Bild, Weg „noch nicht bestätigt“; Palworld, 7 Days to Die, Deadlock: nur auf Wine 11.18 gemessen;
+GTA V: startet nicht). Sie kommen erst nach einem Lauf dazu.
+
 Die Berichte helfen heute im Saldo nicht: Sie retten fünf Spiele (Just Cause 4, Overwatch, Wukong, Hogwarts, Caretaker) und
 kosten fünf. Falsch lagen Highball bei Dead Island 2, It Takes Two und Control sowie AppleGamingWiki bei GTFO; bei MGS V
 und REANIMAL nannten AppleGamingWiki und PCGamingWiki einen Weg, der nie belegt wurde. Über die Regeln gestellt, ziehen
@@ -469,6 +479,13 @@ Live-Runde (H9):
 2. Erst danach kommen `works`, `fails` und `proof` aus der Runde dazu.
 3. Ein Spiel, aus dem eine Regel abgeleitet wird, wechselt nach `games.json`.
 
+**Werkzeug:** `tests/StartGuessProbe/blind-from-log.py [--since ISO] [--json]` liest `start-evidence.jsonl` (hat die Zeiten, die
+das Protokoll nicht hat) und die Zeilen „Start plan for …“ aus `wine.log`, nur lesend. Klar ist ein Spiel, wenn sein erster
+Eintrag ein Start nach `--since` ist (Standard 14.12. 00:13), weder `known` noch `profiled`, die Regeln (`changed`) älter als der
+Start sind, die Planzeile den ersten Weg bestätigt und das Ergebnis eindeutig ist (erster Weg `worked`, oder `failed` und ein
+späterer Weg `worked`). Alles andere steht als „OPEN“ mit Grund da. Die Ausgabe (`--json`) ist ein Vorschlag für `blind.json`
+und wird nicht geschrieben. Test: `tests/test_blind_from_log.py`.
+
 Die Messung prüft: Ein belegtes Spiel braucht eine vorher notierte Vorhersage. Kein Spiel steht in beiden Dateien. Offene
 Einträge zeigt sie mit der Vorhersage, die die Regeln heute treffen würden.
 
@@ -570,10 +587,12 @@ Rockstar und die anderen aus der Starter-Erkennung), wird nicht mehr als Fehlsta
 - H4: Deliver Us Mars: Fenster-Lücke im Protokoll und die dunkle Bühne.
 - H5: Dying Light: kein Fehlalarm mehr.
 - H6: Batman: Vorhang mit laufender Zeit, und was Steam beim ersten Start fragt.
-- H7: Laufwerk „Games“ einhängen, Probe laufen lassen. Die Fixture wächst auf 40 Spiele, die Quote wird neu gemessen.
+- H7: Laufwerk „Games“ einhängen, Probe laufen lassen (`tests/StartGuessProbe/run.sh --json /Volumes/Games`). Die Fixture wächst nur um Spiele mit
+  belegtem Weg (14.12.: 24 Einträge, 23 gezählt; 40 ist nicht erreichbar), die Quote wird neu gemessen.
   `d3d12From` bei Just Cause 4, Overwatch und Guardians.
 - H8: Ein neues Spiel ohne Profil, erster Start mit dem Testbau. Erststart-Statistik und Quote.
-- H9: Blinder Teil der Messung: Vorhersage aus der Planzeile notieren, dann spielen, dann eintragen (7).
+- H9: Blinder Teil der Messung: Vorhersage aus der Planzeile notieren, dann spielen, dann eintragen (7). Nach dem Spielen:
+  `python3 tests/StartGuessProbe/blind-from-log.py` und die klaren Fälle prüfen.
 - H11: Anti-Cheat und Starter aus FileDetectionRuleSets (Paket 4b): Probe auf dem Laufwerk, Lizenz in den Einstellungen, Sperre erst
   mit der Liste, die `antiCheatListed` trägt.
 - H12: Absturz und Standbild (Paket 8): Unity ohne Fehlalarm, Dead Island 2 im laufenden Spiel erkannt, keine Standbild-Zeile bei

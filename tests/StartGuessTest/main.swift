@@ -407,17 +407,17 @@ struct StartGuessTest {
             check(false, "\(blindPath) unreadable")
         }
 
-        // Pinned (13.12.2026): up to 0.3.8 the files alone picked 14 of 22; the rules from the files 19, with PCGamingWiki's
-        // DirectX fact 20, and so does the whole of 0.4 with the reports below the rules and the closer sort. A change that
-        // picks fewer fails here; one that picks more raises the pin.
+        // Pinned (13.12.2026, raised 14.12.2026 with Gunman Contracts, a hit by the usual way): up to 0.3.8 the files alone picked
+        // 15 of 23; the rules from the files 20, with PCGamingWiki's DirectX fact 21, and so does the whole of 0.4 with the
+        // reports below the rules and the closer sort. A change that picks fewer fails here; one that picks more raises the pin.
         let old = measured["bis 0.3.8: nur Dateien"]!
         let whole = measured["**0.4 wie in der App: way-rules.json + R5 + Sortenlernen R6**"]!
-        check(old.hits >= 14, "up to 0.3.8 the files alone picked \(old.hits), pinned 14 (still the way for games with an anti-cheat)")
-        check(measured["way-rules.json ohne PCGamingWiki-Angabe"]!.hits >= 19, "the rules without PCGamingWiki's fact picked \(measured["way-rules.json ohne PCGamingWiki-Angabe"]!.hits), pinned 19")
-        check(measured["way-rules.json"]!.hits >= 20, "the rules picked \(measured["way-rules.json"]!.hits), pinned 20")
-        check(whole.hits >= 20, "0.4 as the app starts picked \(whole.hits), pinned 20")
+        check(old.hits >= 15, "up to 0.3.8 the files alone picked \(old.hits), pinned 15 (still the way for games with an anti-cheat)")
+        check(measured["way-rules.json ohne PCGamingWiki-Angabe"]!.hits >= 20, "the rules without PCGamingWiki's fact picked \(measured["way-rules.json ohne PCGamingWiki-Angabe"]!.hits), pinned 20")
+        check(measured["way-rules.json"]!.hits >= 21, "the rules picked \(measured["way-rules.json"]!.hits), pinned 21")
+        check(whole.hits >= 21, "0.4 as the app starts picked \(whole.hits), pinned 21")
         check(whole.noWay == 0, "every counted game has a working way on its ladder")
-        check(measured["eingebaute Regeln (falls keine Liste lesbar), wie in der App"]!.hits >= 20, "the built-in rules pick as many")
+        check(measured["eingebaute Regeln (falls keine Liste lesbar), wie in der App"]!.hits >= 21, "the built-in rules pick as many")
         check(whole.hits > measured["Messlatte: immer WineD3D"]!.hits, "the rules beat WineD3D for everything")
         check(measured["way-rules.json + Berichte nur ohne Datei-Befund (R5)"]!.hits >= measured["way-rules.json, Berichte davor (wie bis 0.3.8)"]!.hits,
               "reports below the rules pick no fewer right than above them")
