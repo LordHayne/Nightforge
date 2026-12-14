@@ -139,6 +139,108 @@ struct GraphicsPresetTest {
             UserDefaults.standard.removeObject(forKey: pacingKey)
         }
 
+        // Each energy mode keeps its own limit (FramePacing.key): normal play under the game's key as before, Low Power Mode and
+        // High Power beside it. A start in one never wipes what another learned, and a session is learned from where its start
+        // put it, whatever the mode at the next start.
+        if Prefs.sharpAndSmooth {
+            let before = Hardware.current
+            func mode(low: Bool = false, high: Bool = false) {
+                var state = before
+                state.lowPower = low
+                state.highPower = high
+                Hardware.set(state)
+            }
+            let highKey = pacingKey + ".highPower", lowKey = pacingKey + ".lowPower"
+            func stored(_ key: String) -> FramePacing.State? {
+                UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode(FramePacing.State.self, from: $0) }
+            }
+            func put(_ key: String, _ state: FramePacing.State) { UserDefaults.standard.set(try? JSONEncoder().encode(state), forKey: key) }
+            func limit() -> Int { FramePacing.automaticLimit(game: paced, options: automatic, profile: nil, refreshRate: 120).limit }
+            func start(_ mark: UInt64) {
+                FramePacing.recordStart(game: paced, options: automatic, profile: nil, refreshRate: 120, logMark: mark, limit: limit(), learning: true)
+                // The Mac may be warm while the tests run: the start's look at the heat isn't what this checks.
+                for key in [pacingKey, highKey, lowKey] where stored(key)?.ranHot == true {
+                    var cool = stored(key)!
+                    cool.ranHot = nil
+                    put(key, cool)
+                }
+            }
+            let folder = FileManager.default.temporaryDirectory.appendingPathComponent("pacing-\(UUID().uuidString)")
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            FileManager.default.createFile(atPath: folder.appendingPathComponent("Game.exe").path, contents: Data())
+            defer { try? FileManager.default.removeItem(at: folder) }
+            func session(_ fps: Double) -> (UInt64) -> String {
+                return { _ in String(repeating: "info:  [nightforge-dxmt] Game: \(fps) FPS over 60 s, frames 20 ms on average, slowest 30 ms\n", count: 4) }
+            }
+            func clean() { for key in [pacingKey, highKey, lowKey] { UserDefaults.standard.removeObject(forKey: key) } }
+
+            clean()
+            mode()
+            let normal = FramePacing.Context(refreshRate: 120, upscaling: automatic.effectiveUpscaling(), graphics: automatic.graphics)
+            check(FramePacing.key(paced, normal) == pacingKey, "normal play: the game's key, as before")
+            put(pacingKey, FramePacing.State(context: normal, limit: 40, heldSessions: 2))
+            check(limit() == 40, "a state under the old key still counts for normal play")
+            // Normal → High Power → normal.
+            mode(high: true)
+            check(limit() == 60, "High Power: nothing learned there yet, the even rate")
+            start(21)
+            check(stored(pacingKey)?.limit == 40 && stored(pacingKey)?.heldSessions == 2 && stored(pacingKey)?.mark == nil,
+                  "a High Power start leaves normal play's limit and counter")
+            check(stored(highKey)?.mark == 21 && stored(highKey)?.ranWith == 60 && stored(highKey)?.context.highPower == true,
+                  "…and is noted in its own place")
+            mode()
+            check(limit() == 40, "back to normal: its 40 again")
+            // The next start is in normal mode: its learn reads the High Power session where that start put it.
+            FramePacing.learn(game: paced, installDir: folder, log: session(33))
+            check(stored(highKey)?.limit == 30 && stored(highKey)?.mark == nil, "High Power learns its own: 30 from a session at 33")
+            check(stored(pacingKey)?.limit == 40 && stored(pacingKey)?.heldSessions == 2, "…normal play's 40 untouched")
+            mode(high: true)
+            check(limit() == 30, "High Power again: its 30")
+            mode()
+            check(limit() == 40, "normal again: its 40")
+            start(31)
+            check(stored(pacingKey)?.limit == 40 && stored(pacingKey)?.mark == 31 && stored(highKey)?.limit == 30,
+                  "a normal start keeps its 40 and leaves High Power's 30")
+            // Two starts in one Play, the mode changed between them: the first's session is over, only the second's is read.
+            mode(high: true)
+            start(41)
+            check(stored(pacingKey)?.mark == nil && stored(highKey)?.mark == 41, "a start in another mode ends the session not read yet")
+            mode()
+            FramePacing.learn(game: paced, installDir: folder, log: session(60))
+            check(stored(highKey)?.mark == nil && stored(highKey)?.limit == 30 && stored(highKey)?.heldSessions == 1
+                  && stored(pacingKey)?.limit == 40 && stored(pacingKey)?.heldSessions == 2, "…learned in High Power's place alone")
+
+            // Low Power Mode the same.
+            mode(low: true)
+            check(limit() == 40, "Low Power Mode: its own even rate, 40 on 120 Hz")
+            start(51)
+            check(stored(lowKey)?.mark == 51 && stored(lowKey)?.context.lowPower == true && stored(pacingKey)?.limit == 40
+                  && stored(highKey)?.limit == 30, "a Low Power start goes to its own place, the others keep theirs")
+            mode()
+            FramePacing.learn(game: paced, installDir: folder, log: session(33))
+            check(stored(lowKey)?.limit == 30 && stored(lowKey)?.mark == nil && stored(pacingKey)?.limit == 40 && stored(highKey)?.limit == 30,
+                  "learned in Low Power's place after switching back")
+            check(limit() == 40, "normal play: still its 40")
+            mode(low: true)
+            check(limit() == 30, "Low Power Mode again: its 30")
+
+            // Saved in Low Power Mode before the places: under the game's key. It counts for Low Power Mode, not for normal play,
+            // and the next start or learn moves it to its place, unread session and all.
+            clean()
+            var lowContext = normal
+            lowContext.lowPower = true
+            put(pacingKey, FramePacing.State(context: lowContext, limit: 30, mark: 61, ranWith: 30))
+            mode(low: true)
+            check(limit() == 30, "an old Low Power state under the game's key: Low Power Mode's")
+            mode()
+            check(limit() == 60, "…not normal play's")
+            FramePacing.learn(game: paced, installDir: folder, log: session(30))
+            check(stored(pacingKey) == nil && stored(lowKey)?.limit == 30 && stored(lowKey)?.heldSessions == 1 && stored(lowKey)?.mark == nil,
+                  "…moved to its place, its session learned there")
+            clean()
+            Hardware.set(before)
+        }
+
         // A hot session teaches FramePacing nothing; High Power mode has its own limit.
         do {
             let ctx = FramePacing.Context(refreshRate: 120, upscaling: true, graphics: nil)

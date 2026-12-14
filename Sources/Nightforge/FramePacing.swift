@@ -7,6 +7,8 @@ import Foundation
 /// rate to wine.log; at the game's next start Nightforge reads its last session and moves the
 /// automatic limit down when it didn't hold. After a few sessions that held, it tries the next
 /// higher limit again – less often each time that fails.
+/// Each energy mode keeps a limit of its own (`key`): a start in Low Power Mode or High Power never
+/// wipes what normal play learned, nor the other way round.
 enum FramePacing {
     /// What the measurements depend on; a change starts over.
     struct Context: Codable, Equatable {
@@ -15,10 +17,10 @@ enum FramePacing {
         /// The layer the game draws through: DXMT and D3DMetal hold very different rates.
         var graphics: GraphicsLayer?
         /// Low Power Mode (true, else nil so contexts saved before it still match): a game holds
-        /// much less then, and must not teach the limit for normal play.
+        /// much less then, and must not teach the limit for normal play. Kept in a place of its own (`key`).
         var lowPower: Bool?
         /// Energy mode High Power (true, else nil, like `lowPower`): a game holds more then, and a limit
-        /// learned there doesn't fit normal play – nor the other way round.
+        /// learned there doesn't fit normal play – nor the other way round. Kept in a place of its own (`key`).
         var highPower: Bool?
     }
 
@@ -61,42 +63,53 @@ enum FramePacing {
             return (standard, false)
         }
         let context = context(options: options, profile: profile, refreshRate: refreshRate)
-        guard let state = load(game), state.context == context, let learned = state.limit else { return (standard, true) }
+        guard let state = load(game, context), state.context == context, let learned = state.limit else { return (standard, true) }
         return (min(learned, standard), true)
     }
 
-    /// Remembers a start, so its session can be read at the next one.
+    /// Remembers a start, so its session can be read at the next one. In the place of its energy mode (`key`): what the
+    /// other modes learned stays as it is.
     static func recordStart(game: GameID, options: GameOptions, profile: GameProfile?, refreshRate: Int,
                             logMark: UInt64, limit: Int, learning: Bool) {
+        settle(game)
         let context = context(options: options, profile: profile, refreshRate: refreshRate)
-        var state = load(game).flatMap { $0.context == context ? $0 : nil } ?? State(context: context)
+        var state = load(game, context).flatMap { $0.context == context ? $0 : nil } ?? State(context: context)
         state.mark = logMark
         state.ranWith = learning ? limit : nil
         state.ranHot = isHot(ProcessInfo.processInfo.thermalState) ? true : nil  // the look at the start
         save(game, state)
+        // A session not read yet in another mode is over (a second start in the same Play): this start's lines follow its part
+        // of the log, and read from its mark they'd count as its own. As a start in the same mode writes over its mark.
+        endSessions(game, except: key(game, context))
     }
 
     /// The Mac got hot while the game ran (ProcessInfo.thermalStateDidChangeNotification): its running
     /// session isn't learned from. Not for a game that isn't running – its last session is over.
     static func noteHot(game: GameID) {
-        guard var state = load(game), state.mark != nil, state.ranHot != true else { return }
-        state.ranHot = true
-        save(game, state)
+        settle(game)
+        guard var session = lastSession(game), session.state.ranHot != true else { return }
+        session.state.ranHot = true
+        store(session.key, session.state)
     }
 
-    /// Reads the game's last session from the log and learns from it (once per session).
-    static func learn(game: GameID, installDir: URL) {
-        guard var state = load(game), let mark = state.mark else { return }
+    /// Reads the game's last session from the log and learns from it (once per session). It lies where its start put it
+    /// (`recordStart`: the place of the energy mode then, which may not be the mode now), the place with a mark. `log`: the
+    /// log's text from a mark on (GameLog.text; a test hands in its own).
+    static func learn(game: GameID, installDir: URL, log: (UInt64) -> String = { GameLog.text(since: $0) }) {
+        settle(game)
+        guard let session = lastSession(game), let mark = session.state.mark else { return }
+        var state = session.state
         if state.ranHot == true {
             GameLog.note("Frame pacing: the last session ran hot, not learned from")
         } else {
-            let rates = rates(in: GameLog.text(since: mark), programs: Set(Engine.executables(in: installDir)))
+            let rates = rates(in: log(mark), programs: Set(Engine.executables(in: installDir)))
             state = next(state, rates: rates,
                          standard: GameOptions.standardFrameLimit(state.context.refreshRate, lowPower: state.context.lowPower == true))
         }
         state.mark = nil
         state.ranHot = nil
-        save(game, state)
+        store(session.key, state)
+        endSessions(game, except: session.key)
     }
 
     /// The decision after a session with these frame rates (one per minute of steady play).
@@ -166,13 +179,70 @@ enum FramePacing {
         return lower.hasSuffix(".exe") ? String(lower.dropLast(4)) : lower
     }
 
-    private static func key(_ game: GameID) -> String { "framePacing.\(game.key)" }
-
-    private static func load(_ game: GameID) -> State? {
-        UserDefaults.standard.data(forKey: key(game)).flatMap { try? JSONDecoder().decode(State.self, from: $0) }
+    /// Where a game's state for a context is kept: normal play under the game's key, as before the energy modes had places
+    /// of their own (so what it learned stays), Low Power Mode and High Power beside it (`framePacing.<game>.lowPower`,
+    /// `.highPower`). A state's own context names its place, so it always goes back where it came from. A change of
+    /// display, upscaling or layer starts over in the same place, as before.
+    static func key(_ game: GameID, _ context: Context) -> String {
+        let base = "framePacing.\(game.key)"
+        if context.lowPower == true { return base + ".lowPower" }
+        if context.highPower == true { return base + ".highPower" }
+        return base
     }
 
+    /// Every place a game's states may lie, normal play first.
+    private static func keys(_ game: GameID) -> [String] {
+        let base = "framePacing.\(game.key)"
+        return [base, base + ".highPower", base + ".lowPower"]
+    }
+
+    private static func stored(_ key: String) -> State? {
+        UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode(State.self, from: $0) }
+    }
+
+    /// The state kept for the energy mode of `context` (`key`), nil when it has none yet. One from before the places,
+    /// saved in Low Power Mode or High Power under the game's key, counts for its own mode until `settle` moves it.
+    private static func load(_ game: GameID, _ context: Context) -> State? {
+        let place = key(game, context), base = keys(game)[0]
+        if let state = stored(place), key(game, state.context) == place { return state }
+        if place != base, let old = stored(base), key(game, old.context) == place { return old }
+        return nil
+    }
+
+    /// The session started last and not read yet: the place with a mark. `recordStart` leaves one; should there be more
+    /// (an older Nightforge started in between writes only under the game's key), the latest start's.
+    private static func lastSession(_ game: GameID) -> (key: String, state: State)? {
+        keys(game).compactMap { key in stored(key).flatMap { $0.mark != nil ? (key, $0) : nil } }
+            .max { ($0.state.mark ?? 0) < ($1.state.mark ?? 0) }
+    }
+
+    /// Ends the sessions not read yet in the places other than `key`, without learning from them.
+    private static func endSessions(_ game: GameID, except key: String) {
+        for other in keys(game) where other != key {
+            guard var state = stored(other), state.mark != nil else { continue }
+            state.mark = nil
+            state.ranHot = nil
+            store(other, state)
+        }
+    }
+
+    /// A state of Low Power Mode or High Power under the game's key (saved before the places, or by an older Nightforge
+    /// started in between) moves to its own place, so the key is normal play's again. It's the newer one there: an older
+    /// Nightforge writes nowhere else.
+    private static func settle(_ game: GameID) {
+        let base = keys(game)[0]
+        guard let state = stored(base), key(game, state.context) != base else { return }
+        save(game, state)
+        UserDefaults.standard.removeObject(forKey: base)
+    }
+
+    /// Into the place its context names.
     private static func save(_ game: GameID, _ state: State) {
-        if let data = try? JSONEncoder().encode(state) { UserDefaults.standard.set(data, forKey: key(game)) }
+        store(key(game, state.context), state)
+    }
+
+    /// Back where it was read.
+    private static func store(_ key: String, _ state: State) {
+        if let data = try? JSONEncoder().encode(state) { UserDefaults.standard.set(data, forKey: key) }
     }
 }

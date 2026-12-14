@@ -431,10 +431,18 @@ Gebaut ist nur der Messlauf (`claude/messlauf-04`); die Hebel selbst nicht.
   `ProcessInfo.thermalState` während einer Sitzung `.serious`/`.critical` (Benachrichtigung
   `thermalStateDidChangeNotification` in `LibraryModel`, dazu ein Blick beim Start in `FramePacing.recordStart`, kein
   Timer), merkt sich `State.ranHot`, dass diese Sitzung nichts lehrt; `learn` verwirft sie mit einer Protokollzeile.
-  `Context.highPower` (nur `true`, sonst nil) trennt die Limits; gelesen wird `pmset -g` einmal je Start abseits des
+  `Context.highPower` (nur `true`, sonst nil) unterscheidet den Modus; gelesen wird `pmset -g` einmal je Start abseits des
   Main-Threads. Auf der Spielseite ein ruhiger Satz bei Hitze, ohne Knopf. Test: `tests/GraphicsPresetTest` („a hot
   session changes neither limit nor counter“, „an old saved state decodes“, „a High Power context doesn't match one
   without“). Noch offen: im Spiel erlebt (heißer Mac, Hohe Leistung) ist es nicht.
+  **Richtiggestellt 15.12.:** Bis dahin gab es einen Speicherplatz je Spiel (`framePacing.<Spiel>`), und ein Start in einem
+  anderen Modus überschrieb ihn: Hohe Leistung am Netzteil löschte die im Akku gelernte 40 samt Zählern, ebenso der
+  Stromsparmodus (schon länger). Jetzt hat jeder Modus seinen Platz (`FramePacing.key`): normal wie bisher `framePacing.<Spiel>`
+  (vorhandene Zustände gelten weiter), daneben `.highPower` und `.lowPower`. Ein Wechsel von Bildwiederholrate, Upscaling oder
+  Grafikschicht fängt wie gewollt im selben Platz neu an. `learn` liest die Sitzung dort, wo ihr Start sie angelegt hat (der
+  Platz mit `mark`), auch wenn der Modus beim nächsten Start ein anderer ist; ein zweiter Start im selben Play in einem anderen
+  Modus beendet die ungelesene Sitzung des ersten. Ein alter Stromspar- oder Hohe-Leistung-Zustand unter dem Spielschlüssel
+  zieht beim nächsten Start in seinen Platz um. Test: `tests/GraphicsPresetTest` („Each energy mode keeps its own limit“).
 - [ ] **Vor einem Release: Thomas' Ja zu `pmset -g` im Release.** `Hardware.readEnergyMode` (f8d508cb) ruft `pmset -g` einmal
   je Spielstart auch im Release-Bau; `tests/test_release_switches.py` nimmt dafür `Hardware.swift` von der Prüfung „nichts
   außer dem Messlauf liest pmset“ aus. In einem Testbau ist das in Ordnung (Heinzel, 14.12. 22:35), für ein Release erst
@@ -3187,7 +3195,7 @@ Gebaut und getestet (`tests/GameMenuTest`), aber noch nie live gesehen. Die Akti
   An einem externen Monitor ohne Retina muss MetalFX in den Optionen „Automatisch (Aus)“ zeigen, das Spiel ohne
   Hochskalieren starten (im Log keine `MetalFX`-Zeile bzw. kein `metalSpatialUpscale` in `dxmt.conf`) und am
   MacBook-Bildschirm wieder mit. Im Stromsparmodus muss das Bildraten-Limit bei 40 (120 Hz) starten und die
-  gelernte Grenze für normales Spielen unverändert bleiben (`framePacing.*` mit `"lowPower":true` getrennt).
+  gelernte Grenze für normales Spielen unverändert bleiben (eigener Platz `framePacing.<Spiel>.lowPower`, seit 15.12.).
 - **DXMT-Shader-Cache über einen Neustart** (`~/Library/Caches/Nightforge/dxmt`, PR #1): Der Cache füllt sich
   (4,9 MB nach OxyRail), aber seit dem 26.10. hat der Mac nicht neu gestartet. Nach dem nächsten Neustart prüfen,
   dass `shaders_320.db` noch da ist und die erste Spielminute weniger hakt.
