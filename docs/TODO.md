@@ -17,6 +17,7 @@ durchgespielt mit fünf geschlossenen Lücken (50d1f0a7), fünf Funde eines frem
 aus dem Nachtpaket gelesen), und solange die Bibliothek eines Laufwerks in Steam für Mac eingetragen wird, startet nichts anderes
 dieses Steam (99b38a3c). Damit steht nichts mehr an, was ohne Live-Test und ohne Entscheidung baubar wäre.
 - [ ] Live: H14, A6b und F2b in `docs/LIVETEST-0.4.md`, dazu die Blöcke des Nachtpakets.
+- [ ] Testrunde ab 21.12. (Bau 8f21be40): Kurzliste oben in `docs/LIVETEST-0.4.md`, ausführlich in `docs/TESTRUNDE-21-12.md`.
 
 ## Nachtpaket 20.12. (`claude/nachtpaket-04`)
 

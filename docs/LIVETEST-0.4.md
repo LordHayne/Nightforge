@@ -1,5 +1,51 @@
 # Große Live-Sitzung zu 0.4 (Stand 8.12.2026)
 
+## Testrunde ab 21.12., Bau 8f21be40
+
+Für alles: „Games“, Netzteil, Pad. Knapp 2 Stunden. **Nur 30–45 min:** Block 1 und 2.
+**Immer:** Bild steht still oder bleibt schwarz: 1 min warten, Controller-Menü › „Spiel beenden“, neu Spielen (nicht in Block 4).
+Was Claude aus den Protokollen liest: [TESTRUNDE-21-12.md](TESTRUNDE-21-12.md).
+
+**1. REANIMAL · 15 min**
+- Optionen › Erweitert › Grafikweg fest wählen, Sichern; zurück auf „Automatisch“, Sichern.
+- Spielen, nach 15 s „Spiel beenden“. Wieder Spielen; ist das Bild da: „Spiel neu starten“, 3 min spielen.
+- Fragt es „startet nicht?“: „Spiel beenden“, wieder Spielen.
+- Achten: Bildfehler? „Spiel neu starten“ ohne lange Pause?
+
+**2. OxyRail, Wukong Benchmark, Overwatch · 30 min**
+- OxyRail starten, „Zurück zu Nightforge“, Wukong starten. Beide beenden, OxyRail über sein Menü.
+- Wukong auf hoher Grafik laufen lassen, dann mit FPS-Limit 40 (Optionen › Erweitert). Dabei Einstellungen › Erweitert › „Leistungsanzeige in Spielen“ an.
+- Wukong noch einmal (FPS-Limit „Automatisch“), beenden, Leistungsanzeige aus. Overwatch bis ins Menü.
+- Achten: Läuft 40 gleichmäßiger als 60?
+
+**3. Deliver Us Mars · 15 min · gleich nach 2**
+- Startseite: Epic-Karte unten rechts mit Bild, darunter „Nächste Woche“? Mit dem Pad ↓ und → erreichbar?
+- Spielen, im Hauptmenü nach 10 s „Spiel beenden“, wieder Spielen.
+- Pad je 1–2 min weglegen: im Menü, in einer Zwischensequenz, bei offenem Controller-Menü.
+- Achten: Blitzt zwischen zwei Ladebildschirmen die Bibliothek auf?
+
+**4. My Time at Sandrock, erster Start · 15 min** · vorher [SANDROCK-VORAB.md](SANDROCK-VORAB.md)
+- Nur Spielen drücken und warten, bis du im Spiel bist; nichts beenden. „Startet nicht?“: „Weiter warten“.
+- 10 min mit dem Pad spielen. Achten: Bild, Ton, Pad in Ordnung?
+
+**5. Dead Island 2 am Fernseher · 20 min**
+- Fernseher anschließen, Konsolenmodus annehmen. Ton vom Fernseher? Schrift von der Couch lesbar, mit „Größere Schrift“ (Einstellungen › Erweitert) deutlich größer?
+- Optionen › Erweitert › Grafikweg „D3DMetal“, Sichern, Spielen. Nach dem Absturz 1 min warten, „Spiel beenden“.
+- Grafikweg „Automatisch“, Sichern, Spielen, ein paar Minuten nur mit Pad.
+- Achten: Mauszeiger im Bild? Nightforge danach ganz im Vollbild, ohne Menüleiste?
+
+**6. Far Cry 3 · 15 min**
+- Spielen. Zeigt Ubisoft Connect ein Anmeldefenster: anmelden. Kurz spielen, beenden, noch einmal Spielen.
+- Achten: Fenster mit Zeiger und Tastatur bedienbar? Sagt Steam beim zweiten Mal, das Spiel laufe noch?
+
+**Optional**
+- Am Fernseher Dying Light: Kommt „Das Vollbild verdeckt das Spiel“? Danach Konsolenmodus aus: Ton zurück?
+- Far Cry 3 › Optionen › Erweitert am Fernseher, „Größere Schrift“ an und aus: etwas abgeschnitten?
+- Lädt Hogwarts Legacy im Hintergrund: Spielen. Macht das Update dort weiter?
+- Danach den Mac ein paar Stunden am Netzteil stehen lassen, Nightforge offen, „Games“ dran.
+
+---
+
 Alles, was für 0.4 gebaut ist und noch keine Runde am Mac gesehen hat. Basis ist `claude/livetest-04` auf 0f7e8777 (der Stand,
 aus dem 0.3.7 wurde; 0.3.7 ist am 8.12.2026 veröffentlicht, der Zweig ist danach mit `main` zusammengeführt). Was dort läuft und
 bei der Live-Runde vom 8.12. gesehen wurde, steht in [LIVETEST-0.3.7.md](LIVETEST-0.3.7.md).
