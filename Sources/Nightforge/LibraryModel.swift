@@ -4403,9 +4403,8 @@ final class LibraryModel: ObservableObject {
         let macDir = platform == .mac ? started : nil
         let profileRules = await ProfileStore.shared.profile(for: appID)?.saves ?? []
         let (rules, places, newer) = await Task.detached(priority: .userInitiated) {
-            let macCatalog = MacSteam.root.appendingPathComponent("appcache/appinfo.vdf")
             let rules = SteamCatalog.saveRules(
-                appID: appID, steamRoot: FileManager.default.fileExists(atPath: macCatalog.path) ? MacSteam.root : Engine.steamRoot)
+                appID: appID, steamRoot: SteamCatalog.hasAppInfo(steamRoot: MacSteam.root) ? MacSteam.root : Engine.steamRoot)
                 + profileRules
             var places = SaveTransfer.Places()
             places.windowsInstall = windowsDir

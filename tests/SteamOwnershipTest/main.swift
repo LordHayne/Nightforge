@@ -52,16 +52,26 @@ struct SteamOwnershipTest {
         return out + [8]
     }
 
+    /// One app's KeyValues in appinfo: a game or a demo (which names its game as "parent"), its folder and,
+    /// for a game named "… Launches", one launch option starting "<name without spaces>.exe".
+    static func appinfoKV(_ app: (id: Int, name: String, demoOf: Int?), table: inout [String]?) -> [UInt8] {
+        var common: [(String, KV)] = [("name", .string(app.name)), ("type", .string(app.demoOf == nil ? "Game" : "Demo")),
+                                      ("oslist", .string("windows"))]
+        if let parent = app.demoOf { common.append(("parent", .string(String(parent)))) }
+        var config: [(String, KV)] = [("installdir", .string(app.name))]
+        if app.name.hasSuffix("Launches") {
+            config.append(("launch", .object([("0", .object([("executable", .string(app.name.filter { $0 != " " } + ".exe")),
+                                                              ("type", .string("default"))]))])))
+        }
+        return encode([("appinfo", .object([("common", .object(common)), ("config", .object(config))]))], table: &table)
+    }
+
     /// appinfo.vdf v29: games and demos (a demo names its game as "parent").
     static func appinfo(_ apps: [(id: Int, name: String, demoOf: Int?)]) -> Data {
         var table: [String]? = []
         var body: [UInt8] = []
         for app in apps {
-            var common: [(String, KV)] = [("name", .string(app.name)), ("type", .string(app.demoOf == nil ? "Game" : "Demo")),
-                                          ("oslist", .string("windows"))]
-            if let parent = app.demoOf { common.append(("parent", .string(String(parent)))) }
-            let kv = encode([("appinfo", .object([("common", .object(common)),
-                                                  ("config", .object([("installdir", .string(app.name))]))]))], table: &table)
+            let kv = appinfoKV(app, table: &table)
             let header = [UInt8](repeating: 0, count: 60)
             body += le32(UInt32(app.id)) + le32(UInt32(header.count + kv.count)) + header + kv
         }
@@ -69,6 +79,34 @@ struct SteamOwnershipTest {
         var strings = le32(UInt32(table!.count))
         for key in table! { strings += Array(key.utf8) + [0] }
         return Data(le32(0x0756_4429) + le32(1) + le64(UInt64(16 + body.count)) + body + strings)
+    }
+
+    /// appinfo v30, as the Windows client writes it since 17.12.2026: one of its 256 shards
+    /// (appcache/appinfo/appinfo_00.vdf … _ff.vdf). A header with sizes and two CRC32s, an index entry per
+    /// app (ID, place and size of its record, the rest as SteamDB's SteamAppInfo lists it; for the apps in
+    /// `wide` with additional content and countries, which make the entry longer than 80 bytes), the
+    /// shard's own key names, then each record: the SHA-1 of its KeyValues (zeros: Nightforge doesn't
+    /// weigh it) and the KeyValues.
+    static func appinfoShard(_ number: Int, _ apps: [(id: Int, name: String, demoOf: Int?)], wide: Set<Int> = []) -> Data {
+        var table: [String]? = []
+        var index: [UInt8] = []
+        var data: [UInt8] = []
+        for app in apps {
+            let record = [UInt8](repeating: 0, count: 20) + appinfoKV(app, table: &table)
+            let additional: [UInt32] = wide.contains(app.id) ? [UInt32(app.id) + 1, UInt32(app.id) + 2] : []
+            index += le32(UInt32(app.id)) + le32(UInt32(data.count)) + le32(UInt32(record.count))
+                + le32(64) + le32(0) + le32(0) + le64(0) + [0]          // summary size, change, last change, token, prerelease
+                + [UInt8](repeating: 0, count: 20) + le32(1) + le32(0) + [0]  // SHA-1, type, parent, flags
+                + le32(UInt32(additional.count)) + additional.flatMap(le32)
+                + le32(4) + le32(0) + le32(4) + [0] + Array((wide.contains(app.id) ? "de,at" : "").utf8) + [0]
+            data += record
+        }
+        let strings: [UInt8] = table!.flatMap { Array($0.utf8) + [0] }
+        var header = le32(0x0756_442A) + le32(1) + le32(UInt32(number)) + le32(256) + le32(UInt32(apps.count))
+            + le32(UInt32(index.count)) + le32(UInt32(table!.count)) + le32(UInt32(strings.count)) + le32(UInt32(data.count))
+            + le32(SteamCatalog.crc32(index + strings))
+        header += le32(SteamCatalog.crc32(header))
+        return Data(header + index + strings + data)
     }
 
     /// packageinfo.vdf with the given packages and their apps.
@@ -232,6 +270,64 @@ struct SteamOwnershipTest {
               "the demo instead of the game, ready to download: \(String(describing: library[1005]))")
         check(library[1007]?.isInstalled == true && library[1007]?.demoOf == 1006,
               "an installed demo is still a demo: \(String(describing: library[1007]?.demoOf))")
+
+        // MARK: Steam's catalog in shards (v30, the Windows client since 17.12.2026)
+        // The library showed only the installed games for three days: appinfo.vdf was gone, the shards unread (20.12.).
+        let shardPrefix = steam.appendingPathComponent("sharded", isDirectory: true)
+        let shardRoot = shardPrefix.appendingPathComponent("drive_c/Program Files (x86)/Steam", isDirectory: true)
+        let shards = shardRoot.appendingPathComponent("appcache/appinfo", isDirectory: true)
+        try? fm.createDirectory(at: shards, withIntermediateDirectories: true)
+        try? fm.createDirectory(at: shardRoot.appendingPathComponent("steamapps"), withIntermediateDirectories: true)
+        try? fm.createDirectory(at: shardRoot.appendingPathComponent("userdata/\(account)/config"), withIntermediateDirectories: true)
+        try? Data().write(to: shardRoot.appendingPathComponent("steam.exe"))
+        let shard = { (number: Int) in shards.appendingPathComponent(String(format: "appinfo_%02x.vdf", number)) }
+        try? appinfoShard(0x00, [(1001, "Bought", nil), (1004, "Has A Demo", nil), (1005, "Has A Demo Demo", 1004),
+                                 (1011, "Bought Too Launches", nil)], wide: [1004]).write(to: shard(0x00))
+        try? appinfoShard(0x01, []).write(to: shard(0x01))  // as many are: Steam spreads few apps over 256
+        try? packageinfo([10: [1001], 98: [1004], 60: [1005], 80: [1011], 90: [1013]])
+            .write(to: shardRoot.appendingPathComponent("appcache/packageinfo.vdf"))
+        try? Data(licensecache([(10, 0), (60, 0), (80, 0), (90, 0)], accountID: account))
+            .write(to: shardRoot.appendingPathComponent("userdata/\(account)/config/licensecache"))
+        let shardOwned = { ids(SteamCatalog.ownedGames(steamRoot: shardRoot)) }
+
+        check(SteamCatalog.hasAppInfo(steamRoot: shardRoot) && !SteamCatalog.hasAppInfo(steamRoot: steam.appendingPathComponent("none")),
+              "shards are a catalog, nothing isn't")
+        check(shardOwned() == [1001, 1011], "owned games from the shards, past an index entry longer than 80 bytes: \(shardOwned())")
+        check(SteamCatalog.unownedGames(steamRoot: shardRoot).map(\.appID) == [1005], "a demo from them too")
+        check(SteamCatalog.launchExecutable(appID: 1011, steamRoot: shardRoot) == "BoughtTooLaunches.exe",
+              "a game's launch option from its shard: \(String(describing: SteamCatalog.launchExecutable(appID: 1011, steamRoot: shardRoot)))")
+        let shardLibrary = Dictionary(LibraryScanner.scan(bottle: Bottle(name: "Test", url: shardPrefix, isBuiltIn: true)).map { ($0.appID, $0) },
+                                      uniquingKeysWith: { a, _ in a })
+        check(shardLibrary[1001]?.install == .notInstalled && shardLibrary[1011]?.install == .notInstalled,
+              "Nightforge's own Steam shows its games to download again: \(shardLibrary.keys.sorted())")
+
+        // Steam writes a shard anew: the cache goes by the shards' dates, not only by appinfo.vdf's.
+        try? appinfoShard(0x01, [(1013, "Bought Later", nil)]).write(to: shard(0x01))
+        try? fm.setAttributes([.modificationDate: Date().addingTimeInterval(5)], ofItemAtPath: shard(0x01).path)
+        check(shardOwned() == [1001, 1011, 1013], "a shard written anew is read anew: \(shardOwned())")
+
+        // A shard caught mid-write and one of a version to come fall away alone, each said once in the log.
+        var torn = [UInt8](appinfoShard(0x02, [(1002, "Free Weekend Over", nil)]))
+        torn[44] ^= 0x01
+        try? Data(torn).write(to: shard(0x02))
+        var future = [UInt8](appinfoShard(0x03, [(1003, "Store Page Opened", nil)]))
+        future[0] = 0x2B
+        try? Data(future).write(to: shard(0x03))
+        try? fm.setAttributes([.modificationDate: Date().addingTimeInterval(10)], ofItemAtPath: shard(0x03).path)
+        check(shardOwned() == [1001, 1011, 1013], "the other shards still count: \(shardOwned())")
+        check(SteamCatalog.noted.contains { $0.contains("appinfo_02.vdf can't be read") }
+              && SteamCatalog.noted.contains { $0.contains("0x0756442B, 1 of 4 files") && $0.contains("the Windows Steam") },
+              "both said in the log: \(SteamCatalog.noted.sorted())")
+        check(!SteamCatalog.noted.contains { $0.contains("/") }, "no path in those lines, they go into problem reports")
+
+        // An appinfo.vdf left behind: the form Steam wrote last counts.
+        try? appinfo([(1001, "Bought", nil)]).write(to: shardRoot.appendingPathComponent("appcache/appinfo.vdf"))
+        try? fm.setAttributes([.modificationDate: Date().addingTimeInterval(-3600)],
+                              ofItemAtPath: shardRoot.appendingPathComponent("appcache/appinfo.vdf").path)
+        check(shardOwned() == [1001, 1011, 1013], "an older appinfo.vdf beside the shards is left: \(shardOwned())")
+        try? fm.setAttributes([.modificationDate: Date().addingTimeInterval(60)],
+                              ofItemAtPath: shardRoot.appendingPathComponent("appcache/appinfo.vdf").path)
+        check(shardOwned() == [1001], "a newer one is read: \(shardOwned())")
 
         // MARK: A download Steam won't fetch
         typealias Scanner = LibraryScanner

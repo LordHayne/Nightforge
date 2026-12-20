@@ -7,6 +7,22 @@ Umstieg auf winecx 4.7.3 mit D3DMetal (PR #7), dem Controller-Paket (PR #8) und 
 Neue Punkte unten in den passenden Abschnitt, Erledigtes löschen (die Geschichte steht im Git-Log).
 Jeder Punkt nennt, wo man anfängt.
 
+## Steam-Bibliothek nur mit den installierten Spielen (Befund Thomas 20.12. 23:56, `claude/steam-appinfo-04`)
+
+Der Filter „Steam“ zeigte nur noch die zwei Spiele auf diesem Mac; die gekauften zum Laden und die auf dem Laufwerk „Games“ (sonst mit
+„Schließ Games an“) fehlten. Ursache: Steams Windows-Client vom 17.12. schreibt kein `appcache/appinfo.vdf` mehr, sondern 256 Teile
+`appcache/appinfo/appinfo_00.vdf` … `_ff.vdf` (Version 30, Magic 0x0756442A, bei SteamDBs SteamAppInfo „v42“; Aufbau im Kommentar von
+`SteamCatalog.appInfoShard`). `SteamCatalog` las nur die eine Datei und gab ohne sie still einen leeren Katalog zurück: keine gekauften
+Spiele, und `markMissingDrives` hatte nichts zu markieren. Abhilfe: `SteamCatalog.appInfoSource` nimmt die Datei oder die Teile (liegen
+beide da, die zuletzt geschriebene); der Zwischenspeicher zählt die Teile und ihren Ordner mit; ein Teil, das sich nicht lesen lässt
+(Prüfsumme, unbekannte Version), fällt allein weg; ein unbekanntes Magic, ein fehlender Katalog und eine unbekannte packageinfo-Version
+stehen einmal je Lauf in wine.log („Steam catalog: …“, ohne Pfad). Alle Leser gehen über denselben Weg: Besitz, Demos, Mac-Fassungen,
+Startoptionen, Spielstand-Regeln, Lizenzen und die Frage in `LibraryModel`, ob Steam für Mac (noch Version 29) einen Katalog hat. Test in
+`tests/SteamOwnershipTest` (zwei Teile, eines leer, ein Indexeintrag länger als 80 Byte; ohne die Änderung 9 Prüfungen rot); lokal gegen
+den echten Ordner gelesen, alle 256 Teile lesbar.
+- [ ] Live: Nightforge neu starten; Bibliothek › Steam zeigt wieder alle gekauften Spiele, die nicht installierten mit Download-Pfeil,
+  die auf „Games“ mit „Schließ Games an“. In wine.log keine Zeile „Steam catalog:“.
+
 ## Backlog 20.12. (`claude/backlog-04`)
 
 Auf dem Nachtpaket (0c335af0), alles ohne Live-Test gebaut und in keinem Spiel gesehen. Alle offenen Kästchen dieser Datei sind geprüft
