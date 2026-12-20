@@ -18,8 +18,11 @@ Spiels, das neben einem anderen startete (81d4ec09; dieser Commit ist nach dem G
 - [x] Entschieden (Thomas, 20.12.): bleibt so. Startet ein Spiel mit Cheat-Schutz neben einem laufenden D3DMetal-Spiel oder aus Steams
   eigenem Fenster, erbt es die Variable `NIGHTFORGE_D3DMETAL_PACE`. Ohne Erlaubnisdatei greift und zählt dort nichts, die Bibliothek
   sieht nur nach, ob D3DMetal geladen wird. Solche Starts werden nicht abgelehnt.
-- [ ] Rest einer Lücke: Die Erlaubnisdatei geht beim Spielende und beim Start von Nightforge weg. Endet das Spiel, während Nightforge zu
-  ist, bleibt sie bis zum nächsten Öffnen liegen.
+- [x] Rest einer Lücke: Die Erlaubnisdatei geht beim Spielende und beim Start von Nightforge weg. Endet das Spiel, während Nightforge zu
+  ist, bleibt sie bis zum nächsten Öffnen liegen. Erledigt 20.12. (`claude/backlog-b-04`): das Beenden-Skript nimmt sie mit
+  (`drop_permit` in `Engine.steamShutdownScript`, Dateiname `D3DMetalPace.permitName`) – vor dem Öffnen von Nightforge nach dem Spielende,
+  vor dem Beenden der Sitzung und in `finish`; nie bei `reopened`, einem laufenden Spiel oder einem `ps`, das nichts sagt. Test in
+  `tests/QuitScriptTest`. Nicht live gesehen.
 
 ## Testbau Dienstag 15.12. (`claude/testbau-dienstag-04`)
 
@@ -31,7 +34,7 @@ auf 3.0 geprüft (1493e68b), Wärme und Hohe Leistung für FramePacing (2d500a15
 (ec2f8eb9), `install.sh` öffnet mit sauberer Umgebung und eine Prüfung ohne Spiel je Launcher (ea902eb4). Nach dem Gegenlesen
 (15.12.): ein Speicherplatz je Energiemodus für FramePacing, die Ordnung des Sortenlernens bleibt bei einem neuen Weg aus einem
 Bericht, die Erkennungsregeln nach Stand statt „Liste gewinnt“. Liste für den Abend: oben in `docs/LIVETEST-0.4.md`.
-- [ ] Vor Thomas' Runde: „Vorab ohne Spiel“ in `docs/LIVETEST-0.4.md` (Heinzel). Ein Windows-Steam vom alten Stand behält seine
+- [ ] Vor Thomas' Runde: „Vorab ohne Spiel“ in `docs/LIVETEST-0.4.md` (Heinzel). (Verworfen 20.12.: die Signatur um „-cleanenv“ zu erweitern kostete jeden Spieler einen Neustart ohne Nutzen; es betrifft nur Test-Macs mit einem Stand vor dem 14.12. und ist nach deren nächstem Steam-Neustart erledigt.) Ein Windows-Steam vom alten Stand behält seine
   Umgebung bis zu seinem nächsten Neustart (`steamConfigSignature` enthält die Umgebung nicht, nicht gebaut).
 - [ ] Draußen wie am Montag (Thomas' Wahl oder ein Bau fehlt), siehe den Abschnitt darunter.
 
@@ -456,9 +459,12 @@ Gebaut sind der Messlauf (`claude/messlauf-04`) und das Lernen des Bildtakts auf
   der Notiz gehen wie die des F5-Gedächtnisses nie in einen Problembericht. Tests: `EngineLayoutTest` (`besideARunningGame`,
   `besideAStoresGame`).
 - [ ] Live-Rest dazu: Block F2a in `docs/LIVETEST-0.4.md`.
-- [ ] Wer Leistungsanzeige oder Game Mode umschaltet, während ein Spiel läuft, bekommt sie erst mit Steams nächstem Start:
-  `applySteamSettings` wartet dann nicht auf das Spielende, und ein Spielstart vergleicht diese beiden nicht (20.12. gelesen, nicht
-  gebaut). Anfang: `Engine.SteamBegan` um beide ergänzen.
+- [x] Wer Leistungsanzeige oder Game Mode umschaltet, während ein Spiel läuft, bekommt sie erst mit Steams nächstem Start:
+  `applySteamSettings` wartet dann nicht auf das Spielende, und ein Spielstart verglich diese beiden nicht. Gebaut 20.12.
+  (`claude/backlog-b-04`, nicht live gesehen): `Engine.SteamBegan` trägt `hud` und `gameMode` (optional, eine alte Notiz gilt wie
+  vorher); `prepareLaunchEnvironment` hält beide gegen die Notiz, der nächste Spielstart bei laufendem, unbeschäftigtem Steam
+  startet es einmal neu (Protokoll: `Steam restarts for <Spiel>: … (performanceHUD)` bzw. `(gameMode)`), unter einem Spiel nie. Test
+  `displaySwitchedDuringAGame` in `tests/EngineLayoutTest`; live: `docs/LIVETEST-0.4.md` F2b.
 - [x] „Am schnellsten“ und MetalFX ohne Retina-Schirm (14.12., `claude/metalfx-schnell-04`, nicht live gesehen). Die Zeilen im alten Befund
   waren verrutscht: `GameOptions.resolved` (`Launcher.swift:327`) setzte MetalFX bei „Am schnellsten“ immer auf an, die Automatik
   (`effectiveUpscaling`, `Launcher.swift:372`) prüfte `Hardware.current.retina`. Jetzt entscheidet die reine Funktion `MetalFXRule`

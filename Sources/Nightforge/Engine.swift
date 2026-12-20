@@ -415,6 +415,7 @@ enum Engine {
                                          vulkan: VulkanDriver? = nil, vulkanLoader: [String: String] = [:],
                                          msyncWanted: Bool? = nil, antiCheat: Bool = false,
                                          d3dMetalVersion: String? = nil, steamRuns: Bool = true,
+                                         hud: Bool = Prefs.performanceHUD, gameMode: Bool = Prefs.gameMode,
                                          defaults: UserDefaults = .standard) -> Bool {
         var launch = launchSettings.withLock { $0 }
         // A D3DMetal start says which D3DMetal (nil: the standard one); any other start leaves the session's as it is.
@@ -472,6 +473,13 @@ enum Engine {
         // marker. A game with an anti-cheat, or one on D3DMetal, has it put right – and for an anti-cheat the settings here
         // count beside the note: a marker in either one costs the restart.
         if antiCheat, markerHere, !changed.contains(D3DMetalPace.marker) { changed.append(D3DMetalPace.marker) }
+        // The performance display and Game Mode switched while a game ran: only Steam's next start has them, and
+        // `applySteamSettings` could not restart it then. Held against the note here too, so this start asks (never under a game,
+        // that's the caller's rule). Where that restart already happened, the note has them and nothing differs.
+        if steamRuns, let began = steamBegan(defaults: defaults) {
+            if let beganHUD = began.hud, beganHUD != hud { changed.append("performanceHUD") }
+            if let beganMode = began.gameMode, beganMode != gameMode { changed.append("gameMode") }
+        }
         if d3dMetal || antiCheat, !changed.contains(D3DMetalPace.marker),
            let began = steamBeganWithPace(defaults: defaults), began != (wanted[D3DMetalPace.marker] != nil) {
             changed.append(D3DMetalPace.marker)
@@ -493,6 +501,10 @@ enum Engine {
         var signature: String
         var launch: RememberedLaunch
         var frameLog: Bool
+        /// The performance display and Game Mode as that Steam began (HUDSwitch.variable, the Game Mode loader): both are
+        /// Steam's own start, no game's environment. Nil in a note from before they were noted: held as it was.
+        var hud: Bool? = nil
+        var gameMode: Bool? = nil
     }
 
     static let steamBeganKey = "steamBegan"
@@ -511,13 +523,14 @@ enum Engine {
 
     /// What a Steam started now begins with. Its Retina mode is the prefix's, not the wish: beside a running game
     /// `applyRetinaMode` leaves it alone. Where regedit failed it's the wish: restarting Steam at every start won't help.
-    static func steamBeginsNow(defaults: UserDefaults = .standard) -> SteamBegan {
+    static func steamBeginsNow(defaults: UserDefaults = .standard, hud: Bool = Prefs.performanceHUD,
+                               gameMode: Bool = Prefs.gameMode) -> SteamBegan {
         let launch = launchSettings.withLock { $0 }
         let retina = retinaImportFailed.withLock { $0 } ? launch.retina : defaults.bool(forKey: "retinaMode")
         return SteamBegan(signature: steamConfigSignature,
                           launch: RememberedLaunch(version: steamConfigVersion, environment: launch.environment, retina: retina,
                                                    msync: launch.msync, d3dMetal: launchD3DMetal),
-                          frameLog: frameLog)
+                          frameLog: frameLog, hud: hud, gameMode: gameMode)
     }
 
     /// What `prepareLaunchEnvironment` changed last time, by name only (for "Steam restarts for …").

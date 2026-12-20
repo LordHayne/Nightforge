@@ -927,6 +927,7 @@ struct EngineLayoutTest {
         paceUnderAnotherGame()
         paceFromOldSettings()
         besideARunningGame()
+        displaySwitchedDuringAGame()
         besideAStoresGame()
         finish()
     }
@@ -1122,6 +1123,40 @@ struct EngineLayoutTest {
     static func steamBegins(_ defaults: UserDefaults, gameRuns: Bool = false) {
         if !gameRuns { defaults.set(Engine.launchRetina, forKey: "retinaMode") }
         Engine.noteSteamBegan(Engine.steamBeginsNow(defaults: defaults), defaults: defaults)
+    }
+
+    /// The performance display and Game Mode switched while a game ran: Steam's own start has them, and no restart was possible then.
+    /// The next start of a game, with Steam idle, asks for the one restart – by the note of what Steam began with.
+    static func displaySwitchedDuringAGame() {
+        func start(_ defaults: UserDefaults, hud: Bool, gameMode: Bool, steamRuns: Bool = true) -> Bool {
+            Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, upscaling: false, msyncWanted: true, steamRuns: steamRuns,
+                                            hud: hud, gameMode: gameMode, defaults: defaults)
+        }
+        func begins(_ defaults: UserDefaults, hud: Bool, gameMode: Bool) {
+            defaults.set(Engine.launchRetina, forKey: "retinaMode")
+            Engine.noteSteamBegan(Engine.steamBeginsNow(defaults: defaults, hud: hud, gameMode: gameMode), defaults: defaults)
+        }
+        paceStarts("display-switch") { steam in
+            let defaults = steam.defaults
+            Engine.msync = true
+            _ = start(defaults, hud: false, gameMode: true)
+            begins(defaults, hud: false, gameMode: true)
+            check(!start(defaults, hud: false, gameMode: true), "the display and Game Mode as Steam began: no restart")
+            check(start(defaults, hud: true, gameMode: true) && Engine.launchChanges == ["performanceHUD"], "the display switched on during a game: the next start restarts, by name")
+            check(start(defaults, hud: true, gameMode: true), "… and again, until Steam has begun anew")
+            check(!start(defaults, hud: true, gameMode: true, steamRuns: false), "no Steam running: nothing to restart")
+            check(start(defaults, hud: false, gameMode: false) && Engine.launchChanges == ["gameMode"], "Game Mode switched off: the restart, by name")
+            check(start(defaults, hud: true, gameMode: false) && Set(Engine.launchChanges) == ["gameMode", "performanceHUD"],
+                  "both switched: one restart naming both: \(Engine.launchChanges)")
+            begins(defaults, hud: true, gameMode: false)
+            check(!start(defaults, hud: true, gameMode: false) && Engine.launchChanges.isEmpty, "Steam begun with the new switches: no restart")
+            // A note from before they were noted holds as it did.
+            var old = Engine.steamBeginsNow(defaults: defaults, hud: true, gameMode: false)
+            old.hud = nil
+            old.gameMode = nil
+            Engine.noteSteamBegan(old, defaults: defaults)
+            check(!start(defaults, hud: false, gameMode: true), "a note without the switches: held as before, no restart")
+        }
     }
 
     /// Game A runs in Steam, B starts beside it: Steam can't restart, so it never gets B's settings. B's next start, alone,
