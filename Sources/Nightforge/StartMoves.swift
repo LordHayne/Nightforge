@@ -56,28 +56,66 @@ extension LaunchHealth {
         case quit
         /// It ended soon after its picture.
         case brief
+        /// It ended soon – within `drawingWindow` – and never came to a picture.
+        case endedWithoutPicture
         /// It ended before it counted as working, with nothing against its way.
         case ended
     }
 
-    static func watched(_ verdict: Verdict, still: StillPicture.Verdict, byPlayer: Bool, stood: TimeInterval?,
-                        atOwnQuestion: Bool) -> Watched {
+    /// `standsStill`: StillPicture.stands, whatever the player's hands do.
+    static func watched(_ verdict: Verdict, still: StillPicture.Verdict, standsStill: Bool = false, byPlayer: Bool, stood: TimeInterval?,
+                        ranFor: TimeInterval, atOwnQuestion: Bool) -> Watched {
         // Not while its picture may be standing still: its stretch runs out first.
-        if afterFirstSeconds(verdict) == .confirm { return mayConfirm(crashReports: 0, still: still) ? .confirm : .goOn }
+        if afterFirstSeconds(verdict) == .confirm { return mayConfirm(crashReports: 0, still: still) && !standsStill ? .confirm : .goOn }
         guard verdict == .ended else { return .goOn }
         if byPlayer { return .quit }
-        return stood.map { $0 < briefPicture } == true && !atOwnQuestion ? .brief : .ended
+        if atOwnQuestion { return .ended }
+        guard let stood else { return ranFor < drawingWindow ? .endedWithoutPicture : .ended }
+        return stood < briefPicture ? .brief : .ended
     }
 
     /// What an end through Nightforge (Quit Game, Restart) says about the way.
     enum QuitEnd: Equatable {
+        /// The player's end and no more: the way keeps its standing.
         case nothing
         /// The game left a crash report meanwhile: like any crash after the picture (`endedBriefly`).
         case crashed
+        /// Its picture had stopped moving: like a still picture that stood its time.
+        case stoodStill
+        /// No picture, and the player said so at the curtain's question (`endedWithoutPicture`).
+        case notStarted
         case confirm
     }
 
-    static func quitEnd(showedPicture: Bool, crashReport: Bool) -> QuitEnd {
-        !showedPicture ? .nothing : crashReport ? .crashed : .confirm
+    /// A picture that stood less than `briefPicture` proves the picture, not the way (docs/ENTWURF-SMARTER-START.md 3.3): up to
+    /// 20.12.2026 a black screen quit after ten seconds was confirmed for it and started that way for good.
+    static func quitEnd(showedPicture: Bool, pictureFor: TimeInterval?, crashReport: Bool, standsStill: Bool = false,
+                        saidNotStarting: Bool = false) -> QuitEnd {
+        guard showedPicture else { return saidNotStarting ? .notStarted : .nothing }
+        if crashReport { return .crashed }
+        if standsStill { return .stoodStill }
+        return earlyEnd(trusted: false, graphicsFailed: false, crashed: false, drew: true, pictureFor: pictureFor, playerQuit: true,
+                        shortEndsBefore: 0) == .confirm ? .confirm : .nothing
+    }
+
+    /// What comes next within this Play, once each way has had its start in it (`started`, CurtainCount.note). The ladder is
+    /// gone down from where the Play began; the last way's failure isn't the end while a way before that, or one a finding
+    /// passed over, had none (`leftToTry`) – and none has a second turn. Up to 20.12.2026 such a Play ended with "every way
+    /// tried", for a player who had left a running game through its menu within a minute too (tests/StartJourneyTest).
+    static func within(_ started: [String], next: NextStart.Step, _ game: GameID, _ attempts: [LaunchAttempt], locked: Bool) -> NextStart.Step {
+        switch next {
+        case .giveUp: break
+        case .way(let index, _) where attempts.indices.contains(index) && started.contains(attempts[index].id): break
+        default: return next
+        }
+        return leftToTry(game, attempts, started: started, locked: locked).map { .way($0, why: nil) } ?? .giveUp
+    }
+
+    /// The way that showed a picture in an earlier Play, or the first that had no start in this one; nil with none left, and
+    /// for a game whose way never changes by itself.
+    static func leftToTry(_ game: GameID, _ attempts: [LaunchAttempt], started: [String], locked: Bool) -> Int? {
+        guard !locked else { return nil }
+        let left = attempts.indices.filter { !started.contains(attempts[$0].id) }
+        return picturedWay(game, attempts).flatMap { left.contains($0) ? $0 : nil } ?? left.first
     }
 }

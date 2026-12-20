@@ -85,8 +85,39 @@ struct StillPicture {
 
     /// The first look of the stretch the signs agree in.
     private var first: Look?
+    /// The same without asking for the player's hands: its first look, and how long it lasted when the game was last in front.
+    private var quiet: Look?
+    private var quietFor: TimeInterval = 0
+
+    /// The game has handed the GPU nothing for `quietInput` while it was in front, and the processor is as quiet as for a still
+    /// picture – whatever the player does: who sits before a black screen moves the mouse and presses keys. Not enough to
+    /// count against the way while it runs; but nothing is confirmed meanwhile, and a player who quits then quits a picture
+    /// that stood still (LaunchHealth.quitEnd). What was seen last holds while the overlay is open: quitting goes through it.
+    var stands: Bool { quietFor >= Self.quietInput }
+
+    private mutating func noteQuiet(_ look: Look) {
+        guard look.onScreen, !look.handsOff, let gpu = look.gpu, gpu.busy >= Self.workBefore else {
+            quiet = nil
+            return
+        }
+        guard let first = quiet, let before = first.gpu, Self.sameWork(before, gpu), !Self.newFrames(first.frameLines, look.frameLines),
+              Self.idles(from: first, to: look) else {
+            quiet = look
+            quietFor = 0
+            return
+        }
+        quietFor = look.now.timeIntervalSince(first.now)
+    }
+
+    /// Neither the game's processes nor the Mac had work between two looks; false without the processor's side.
+    private static func idles(from first: Look, to look: Look) -> Bool {
+        let seconds = look.now.timeIntervalSince(first.now)
+        guard seconds > 0, let cpuFrom = first.cpu, let cpuTo = look.cpu, let macFrom = first.macCPU, let macTo = look.macCPU else { return false }
+        return max(0, cpuTo - cpuFrom) / seconds < gameCPU && max(0, macTo - macFrom) / seconds < macCPU
+    }
 
     mutating func look(_ look: Look) -> Verdict {
+        noteQuiet(look)
         guard Self.agrees(look), let gpu = look.gpu else {
             first = nil
             return .none
