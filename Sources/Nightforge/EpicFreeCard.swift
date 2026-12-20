@@ -4,7 +4,7 @@ import SwiftUI
 /// What the card on Home shows, and the one place that asks Epic. The library model calls `refresh` at the start, when
 /// Nightforge comes forward and when Home is reached – never the card, which may not be on screen (a small window, no
 /// offer yet). It asks not while a game runs and not more often than `EpicFreeGames.refreshEvery`, and keeps the answer
-/// and the cover in the caches folder. Offline, an error, a wrong answer: no card; each outcome is one line in the log.
+/// in the caches folder, the covers in the games' art store. Offline, an error, a wrong answer: no card; each outcome is one line in the log.
 @MainActor
 final class EpicFreeModel: ObservableObject {
     static let shared = EpicFreeModel()
@@ -22,6 +22,12 @@ final class EpicFreeModel: ObservableObject {
             .appendingPathComponent("Nightforge/EpicFree", isDirectory: true)
     }
     private static var answerFile: URL { folder.appendingPathComponent("freeGamesPromotions.json") }
+
+    /// For the drawing in tests/EpicCardsRenderTest: cards without asking anyone.
+    func showForTest(_ deals: EpicFreeGames.Deals, covers: [String: NSImage]) {
+        self.deals = deals
+        self.covers = covers
+    }
 
     private func note(_ outcome: EpicFreeGames.Outcome) {
         let line = EpicFreeGames.logLine(outcome)
@@ -61,62 +67,122 @@ final class EpicFreeModel: ObservableObject {
         try? FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
         try? data.write(to: Self.answerFile, options: .atomic)
         show(data)
+        Self.removeOldCovers()
         lastLine = ""  // an answer is always said, even twice in a row
         note(.asked(country: EpicFreeGames.country(request), now: found.now.count, next: found.next.count))
     }
 
     private func show(_ data: Data) {
         deals = (try? JSONSerialization.jsonObject(with: data)).flatMap { EpicFreeGames.deals($0) } ?? .init()
-        for offer in deals.now { Task { await loadCover(offer) } }
+        Task { await loadCovers() }
+    }
+
+    /// The covers live in the games' art store (ArtworkStore): small, on disk and in memory like theirs.
+    nonisolated static let coverPrefix = "epicfree."
+    nonisolated static func coverKey(_ offer: EpicFreeGames.Offer) -> String {
+        coverPrefix + String(offer.id.filter { $0.isLetter || $0.isNumber }.prefix(40)) + "_cover"
+    }
+
+    /// Covers are asked for the offers free now and the one with its own card; whatever has run out leaves the store.
+    private func loadCovers() async {
+        let shown = deals.now + [EpicFreeGames.upcomingCard(deals)].compactMap { $0 }
+        await ArtworkStore.shared.removeCovers(prefix: Self.coverPrefix, keeping: Set(shown.map(Self.coverKey)))
+        for offer in shown { await loadCover(offer) }
     }
 
     private func loadCover(_ offer: EpicFreeGames.Offer) async {
-        guard covers[offer.id] == nil, let url = offer.image else { return }
-        let file = Self.folder.appendingPathComponent("cover-" + String(offer.id.filter { $0.isLetter || $0.isNumber }.prefix(40)) + ".jpg")
-        var data = try? Data(contentsOf: file)
-        if data == nil {
-            var request = URLRequest(url: url, timeoutInterval: EpicFreeGames.timeout)
-            request.httpShouldHandleCookies = false
-            if let (body, response) = try? await URLSession(configuration: .ephemeral).data(for: request),
-               (response as? HTTPURLResponse)?.statusCode == 200 {
-                try? FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
-                if let small = ArtworkStore.decode(body, maxPixelSize: 360), let tiff = small.tiffRepresentation,
-                   let jpeg = NSBitmapImageRep(data: tiff)?.representation(using: .jpeg, properties: [.compressionFactor: 0.85]) {
-                    try? jpeg.write(to: file, options: .atomic)
-                    data = jpeg
-                }
-            }
+        // The same hosts as before: https on Epic's own (EpicFreeGames.image already chose the address by that).
+        guard covers[offer.id] == nil, let url = offer.image, url.scheme == "https", (url.host ?? "").hasSuffix(".epicgames.com") else { return }
+        if let image = await ArtworkStore.shared.remoteCover(url, key: Self.coverKey(offer), maxPixelSize: 360, timeout: EpicFreeGames.timeout) {
+            covers[offer.id] = image
         }
-        if let data, let image = NSImage(data: data) { covers[offer.id] = image }
+    }
+
+    /// The first version kept its covers in its own folder; the file is named, nothing else is looked at.
+    private static func removeOldCovers() {
+        let fm = FileManager.default
+        for name in (try? fm.contentsOfDirectory(atPath: folder.path)) ?? [] where name.hasPrefix("cover-") && name.hasSuffix(".jpg") {
+            try? fm.removeItem(at: folder.appendingPathComponent(name))
+        }
     }
 }
 
-/// A small card at the foot of Home: the week's free game, with its end and a button to its page. Not there
-/// when there is no offer.
+/// Where the cards may stand on Home, as plain functions of the window and the text size. The stage's covers end at
+/// `top + height` (HomeStage), its title lies under them; the cards stand at the foot on the right and never run into them.
+enum EpicFreeLayout {
+    static let width: CGFloat = 330
+    static let bottomMargin: CGFloat = 20
+    static let spacing: CGFloat = 8
+    /// Both cards with the gap between them are 218 pt high at text size 1 and grow by up to 290 pt per unit of text size
+    /// (wrapped lines): measured at 1, 1.18, 1.35 and 1.6 with tests/EpicCardsRenderTest, which keeps this a ceiling.
+    static func stackHeight(textScale: CGFloat) -> CGFloat { 218 + 290 * (max(textScale, 1) - 1) }
+
+    /// Where the stage's covers end, and its title (arrows and a label centred at 0.64 of the window).
+    static func stageBottom(windowHeight: CGFloat) -> CGFloat {
+        let height = max(240, min(480, windowHeight - 150))
+        return max(16, (windowHeight - height - 110) / 2) + height
+    }
+    /// The line under the covers: arrows and a label, about 320 pt wide, 34 high, centred at 0.64 of the window, 62 pt under the covers.
+    static func titleBottom(windowHeight: CGFloat) -> CGFloat { stageBottom(windowHeight: windowHeight) + 62 + 17 }
+
+    /// Home shows no card in a window lower than this.
+    static let minimumWindowHeight: CGFloat = 720
+
+    /// Whether the second card has room above the first. Not in a small window nor with large text (a TV's 1.35 / 1.6):
+    /// then the first card alone stays, with its "Next:" line.
+    static func showsSecond(window: CGSize, textScale: CGFloat, gutter: CGFloat = Theme.gutter) -> Bool {
+        guard window.height >= minimumWindowHeight else { return false }
+        let top = window.height - bottomMargin - stackHeight(textScale: textScale)
+        // The title under the covers only matters where the cards reach under it.
+        let cardLeft = window.width - gutter - width
+        let titleRight = window.width * 0.64 + 160
+        let limit = titleRight > cardLeft ? titleBottom(windowHeight: window.height) : stageBottom(windowHeight: window.height)
+        return top >= limit + 8
+    }
+
+    /// The pad's ids, from the top: the first card is where the highlight starts (`preferred`).
+    static let firstID = "home.epicFree"
+    static let nextID = "home.epicFree.next"
+    static func padIDs(second: Bool) -> [String] { second ? [firstID, nextID] : [firstID] }
+}
+
+/// Small cards at the foot of Home: the week's free game with its end and a button to its page; under it, when there is
+/// room, the next offer, quieter. Not there when there is no offer.
 struct EpicFreeCard: View {
     @ObservedObject private var free = EpicFreeModel.shared
+    @Environment(\.textScale) private var textScale
+    var window: CGSize
+    /// Only for the drawings in tests/EpicCardsRenderTest: decides instead of the rule.
+    var forceSecond: Bool?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        let upcoming = EpicFreeGames.upcomingCard(free.deals)
+        let second = upcoming != nil && (forceSecond ?? EpicFreeLayout.showsSecond(window: window, textScale: textScale))
+        VStack(alignment: .leading, spacing: EpicFreeLayout.spacing) {
             if let offer = free.deals.now.first {
-                card(offer)
+                card(offer, next: EpicFreeGames.nextLine(free.deals, secondCardShown: second))
+                if second, let upcoming { upcomingCard(upcoming) }
             }
         }
-        .frame(width: 330, alignment: .leading)
+        .frame(width: EpicFreeLayout.width, alignment: .leading)
         .padZone(.extra)  // right from the game's buttons reaches it, left or up goes back (PadRules.homeSideways)
     }
 
-    private func card(_ offer: EpicFreeGames.Offer) -> some View {
-        HStack(spacing: 12) {
-            Group {
-                if let cover = free.covers[offer.id] {
-                    Image(nsImage: cover).resizable().scaledToFill()
-                } else {
-                    Color.white.opacity(0.06)
-                }
+    private func cover(_ offer: EpicFreeGames.Offer, width: CGFloat, height: CGFloat) -> some View {
+        Group {
+            if let cover = free.covers[offer.id] {
+                Image(nsImage: cover).resizable().scaledToFill()
+            } else {
+                Color.white.opacity(0.06)
             }
-            .frame(width: 54, height: 72)
-            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        }
+        .frame(width: width, height: height)
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+    }
+
+    private func card(_ offer: EpicFreeGames.Offer, next: EpicFreeGames.Offer?) -> some View {
+        HStack(spacing: 12) {
+            cover(offer, width: 54, height: 72)
             VStack(alignment: .leading, spacing: 3) {
                 Text(L10n.t("Free on Epic"))
                     .font(size: 11, weight: .semibold)
@@ -128,7 +194,7 @@ struct EpicFreeCard: View {
                 Text(L10n.t("Free until %@", Self.day(offer.end)))
                     .font(size: 12, weight: .medium)
                     .foregroundStyle(Theme.muted)
-                if let next = free.deals.next.first {
+                if let next {
                     Text(L10n.t("Next: %@", next.label))
                         .font(size: 11, weight: .medium)
                         .foregroundStyle(Theme.muted)
@@ -137,7 +203,7 @@ struct EpicFreeCard: View {
                 if let page = offer.page {
                     Button(L10n.t("Open in Epic Store")) { NSWorkspace.shared.open(page) }
                         .buttonStyle(GlassTextButtonStyle(small: true))
-                        .padFocus("home.epicFree", cornerRadius: 17, activate: { NSWorkspace.shared.open(page) })
+                        .padFocus(EpicFreeLayout.firstID, cornerRadius: 17, preferred: true, activate: { NSWorkspace.shared.open(page) })
                         .padding(.top, 2)
                 }
             }
@@ -146,6 +212,40 @@ struct EpicFreeCard: View {
         .padding(10)
         .background(GlassBackground(glass: .regular, shape: RoundedRectangle(cornerRadius: 16, style: .continuous)))
         .accessibilityElement(children: .contain)
+    }
+
+    /// The next offer: the same look, quieter (a smaller cover, no price pressure), and always with the day it starts.
+    private func upcomingCard(_ offer: EpicFreeGames.Offer) -> some View {
+        HStack(spacing: 10) {
+            cover(offer, width: 40, height: 54)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(Self.heading(for: offer))
+                    .font(size: 11, weight: .semibold)
+                    .foregroundStyle(Theme.muted)
+                Text(offer.title)
+                    .font(size: 13, weight: .semibold)
+                    .foregroundStyle(Theme.ink.opacity(0.85))
+                    .lineLimit(2)
+                Text(L10n.t("Free from %@", Self.day(offer.start)))
+                    .font(size: 11, weight: .medium)
+                    .foregroundStyle(Theme.muted)
+                if let page = offer.page {
+                    Button(L10n.t("Open in Epic Store")) { NSWorkspace.shared.open(page) }
+                        .buttonStyle(GlassTextButtonStyle(small: true))
+                        .padFocus(EpicFreeLayout.nextID, cornerRadius: 17, activate: { NSWorkspace.shared.open(page) })
+                        .padding(.top, 2)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(8)
+        .background(GlassBackground(glass: .regular, shape: RoundedRectangle(cornerRadius: 14, style: .continuous)))
+        .opacity(0.92)
+        .accessibilityElement(children: .contain)
+    }
+
+    static func heading(for offer: EpicFreeGames.Offer, now: Date = Date()) -> String {
+        EpicFreeGames.upcomingHeading(start: offer.start, now: now) == .nextWeek ? L10n.t("Next week") : L10n.t("Free soon")
     }
 
     /// "Thursday, 17 December", in the app's language.

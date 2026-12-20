@@ -48,8 +48,72 @@ struct EpicFreeGamesTest {
         request()
         refresh()
         switchKey()
+        upcoming()
         print(failures == 0 ? "✓ EpicFreeGames" : "\(failures) failed")
         exit(failures == 0 ? 0 : 1)
+    }
+
+    /// The second card: which offer, the heading by calendar week, the date, the room, the line in the first card.
+    static func upcoming() {
+        let cal = Calendar(identifier: .iso8601)
+        let sunday = EpicFreeGames.date("2026-12-20T10:00:00.000Z")!  // Sunday: next week starts tomorrow
+        func heading(_ start: String, _ at: Date = sunday) -> EpicFreeGames.UpcomingHeading { EpicFreeGames.upcomingHeading(start: EpicFreeGames.date(start)!, now: at, calendar: cal) }
+        check(heading("2026-12-24T16:00:00.000Z") == .nextWeek, "Thursday of the following week: next week")
+        check(heading("2026-12-21T05:00:00.000Z") == .nextWeek && heading("2026-12-27T12:00:00.000Z") == .nextWeek, "Monday to Sunday of the following week")
+        check(heading("2026-12-28T12:00:00.000Z") == .soon && heading("2026-12-20T20:00:00.000Z") == .soon, "later or still this week: soon")
+        // Over the holidays the change is daily: a start tomorrow, on a Monday, is next week; on Thursday, tomorrow is this week.
+        let thursday = EpicFreeGames.date("2026-12-17T10:00:00.000Z")!
+        check(heading("2026-12-18T16:00:00.000Z", thursday) == .soon, "tomorrow in the same week is only soon, with its date")
+        check(heading("2026-12-24T16:00:00.000Z", thursday) == .nextWeek && heading("2026-12-21T00:30:00.000Z", thursday) == .nextWeek, "from Thursday: the coming Monday to Sunday are next week")
+        check(heading("2026-12-22T16:00:00.000Z", thursday) == .nextWeek, "Tuesday after: next week")
+
+        // The offer: the earliest, real only.
+        let early = "2026-12-18T16:00:00.000Z", late = "2026-12-20T16:00:00.000Z"
+        let json = feed([
+            offer("Free Now", id: "n1", slug: "free-now", now: [thisWeek]),
+            offer("Later One", id: "n3", slug: "later", discount: 1999, soon: [(late, "2026-12-31T16:00:00.000Z", 0)]),
+            offer("Earlier One", id: "n2", slug: "earlier", discount: 1999, soon: [(early, "2026-12-26T16:00:00.000Z", 0)]),
+        ])
+        let deals = EpicFreeGames.deals(json, now: now, german: false)!
+        check(deals.next.map(\.title) == ["Earlier One", "Later One"], "next ones by start: \(deals.next.map(\.title))")
+        check(EpicFreeGames.upcomingCard(deals)?.title == "Earlier One", "several next: only the earliest gets a card")
+        check(EpicFreeGames.upcomingCard(deals)?.page?.absoluteString == "https://store.epicgames.com/en-US/p/earlier", "its button goes to its page")
+        check(EpicFreeGames.nextLine(deals, secondCardShown: false)?.title == "Earlier One", "no second card: the line stays")
+        check(EpicFreeGames.nextLine(deals, secondCardShown: true) == nil, "second card shown: the line is gone")
+        // A placeholder (no page) never gets a card, the line says "a surprise game".
+        let mystery = feed([offer("Free Now", id: "n1", slug: "free-now", now: [thisWeek]),
+                            offer("Mystery Game", id: "m1", slug: nil, discount: 1999, soon: [(early, "2026-12-31T16:00:00.000Z", 0)])])
+        let surprise = EpicFreeGames.deals(mystery, now: now, german: false)!
+        check(EpicFreeGames.upcomingCard(surprise) == nil, "a placeholder gets no card")
+        check(EpicFreeGames.nextLine(surprise, secondCardShown: false)?.label == L10n.t("a surprise game"), "its line stays: \(String(describing: EpicFreeGames.nextLine(surprise, secondCardShown: false)?.label))")
+        check(EpicFreeGames.upcomingCard(.init()) == nil, "nothing next: no card")
+        // A placeholder first, a real one later: the earliest rules, so no card.
+        let both = feed([offer("Free Now", id: "n1", slug: "free-now", now: [thisWeek]),
+                         offer("Mystery Game", id: "m1", slug: nil, discount: 1999, soon: [(early, "2026-12-31T16:00:00.000Z", 0)]),
+                         offer("Real Later", id: "r1", slug: "real", discount: 1999, soon: [(late, "2026-12-31T16:00:00.000Z", 0)])])
+        check(EpicFreeGames.upcomingCard(EpicFreeGames.deals(both, now: now, german: false)!) == nil, "the earliest is a placeholder: the line, no card")
+        // The real answer of 14.12.: the next one is a placeholder.
+        if let data = try? Data(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("freeGamesPromotions-2026-12-14.json")),
+           let real = (try? JSONSerialization.jsonObject(with: data)).flatMap({ EpicFreeGames.deals($0, now: now, german: true) }) {
+            check(EpicFreeGames.upcomingCard(real) == nil && EpicFreeGames.nextLine(real, secondCardShown: false)?.label == "ein Überraschungsspiel", "real answer: the surprise stays a line")
+        } else { check(false, "fixture not read") }
+
+        // The date in the app's language.
+        check(EpicFreeCard.day(EpicFreeGames.date("2026-12-24T16:00:00.000Z")!, german: true).hasPrefix("Donnerstag, 24. Dezember"), "German date: \(EpicFreeCard.day(EpicFreeGames.date("2026-12-24T16:00:00.000Z")!, german: true))")
+        check(EpicFreeCard.day(EpicFreeGames.date("2026-12-24T16:00:00.000Z")!, german: false).contains("Thursday") , "English date")
+
+        // The room: a threshold as a function of window and text size.
+        func room(_ w: CGFloat, _ h: CGFloat, _ scale: CGFloat) -> Bool { EpicFreeLayout.showsSecond(window: CGSize(width: w, height: h), textScale: scale, gutter: 56) }
+        check(room(1920, 1080, 1), "1920 × 1080: both")
+        check(room(1920, 1080, TextLevels.larger) && room(1920, 1080, TextLevels.tv), "1080 with larger text and a TV's 1.35: both")
+        check(!room(1920, 1080, TextLevels.tvLarger), "1080 at 1.6: one card")
+        check(!room(1440, 900, 1), "1440 × 900: the title under the covers reaches the card's place, one card")
+        check(room(1440, 1080, 1), "taller window: both")
+        check(!room(1440, 700, 1) && !room(1920, 719, 1), "below the first card's own minimum: none")
+        check(room(2560, 1440, TextLevels.tvLarger), "a big screen at 1.6: both")
+        check(EpicFreeLayout.stackHeight(textScale: 1.6) > EpicFreeLayout.stackHeight(textScale: 1), "taller with larger text")
+        check(EpicFreeLayout.padIDs(second: true) == ["home.epicFree", "home.epicFree.next"] && EpicFreeLayout.padIDs(second: false) == ["home.epicFree"], "the pad's ids, first card first")
+        check(EpicFreeModel.coverKey(.init(id: "ab-12_x", title: "t", page: nil, image: nil, start: now, end: now)) == "epicfree.ab12x_cover", "cover key")
     }
 
     static func reading() {

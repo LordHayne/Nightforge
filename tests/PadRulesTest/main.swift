@@ -187,6 +187,11 @@ struct PadRulesTest {
         check(PadRules.homeSideways(.extra, dx: 1, cardThere: true) == nil, "right from the card stays")
         check(PadRules.homeSideways(nil, dx: 1, cardThere: true) == nil && PadRules.homeSideways(.top, dx: 1, cardThere: true) == nil, "the top bar and the games don't reach it")
         check(PadRules.homeLeaves(.extra, dy: -1) && !PadRules.homeLeaves(.extra, dy: 1), "up from the card back to the games, down stays")
+        // With a second card under the first (next week's offer): the pad starts on the first, down goes to the second, up back
+        // and then out to the games; left from either goes back to the buttons.
+        check(EpicFreeLayout.padIDs(second: true) == ["home.epicFree", "home.epicFree.next"], "both cards on the pad, the free one first")
+        check(PadRules.homeSideways(.extra, dx: -1, cardThere: true) == .game && !PadRules.homeLeaves(.extra, dy: 1) && PadRules.homeLeaves(.extra, dy: -1),
+              "from the second card: left back, down stays, up goes on (the nearest control above is the first card, then out)")
         // The overlay's cards in a list that scrolls (audit 0.4, OV1): a card below the edge is reached.
         check(PadRules.scrollsFirst(dy: 1, moreThatWay: true, targetInList: false),
               "down from the last card seen, more below, next control outside (Continue playing): the list moves first")

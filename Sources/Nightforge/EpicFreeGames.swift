@@ -126,6 +126,30 @@ enum EpicFreeGames {
         return formatter.date(from: text)
     }
 
+    // MARK: - The second card
+
+    /// The offer that gets a card of its own: the earliest of the next ones, and only a real game. A placeholder
+    /// ("a surprise game") has nothing to show, so it stays a line in the first card.
+    static func upcomingCard(_ deals: Deals) -> Offer? {
+        guard let first = deals.next.first, first.page != nil else { return nil }
+        return first
+    }
+
+    /// What the first card's "Next:" line names: nothing while the second card shows that offer.
+    static func nextLine(_ deals: Deals, secondCardShown: Bool) -> Offer? {
+        secondCardShown ? nil : deals.next.first
+    }
+
+    enum UpcomingHeading: Equatable { case nextWeek, soon }
+
+    /// "Next week" only when the start lies in the calendar week after today's (Monday to Sunday); over the holidays
+    /// Epic changes the offer every day, then it is "Free soon" with the date.
+    static func upcomingHeading(start: Date, now: Date = Date(), calendar: Calendar = Calendar(identifier: .iso8601)) -> UpcomingHeading {
+        guard let thisWeek = calendar.dateInterval(of: .weekOfYear, for: now),
+              let following = calendar.dateInterval(of: .weekOfYear, for: thisWeek.end.addingTimeInterval(1)) else { return .soon }
+        return following.contains(start) ? .nextWeek : .soon
+    }
+
     // MARK: - The request
 
     /// `GET /freeGamesPromotions?locale=de-DE&country=DE&allowCountries=DE`: country and language, nothing else.
