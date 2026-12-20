@@ -963,6 +963,20 @@ Prüft die neuen Zeichen nach dem Bild. Nightforge beendet nie etwas und sagt de
 - [ ] Ein Spiel der Messung mit Bericht (Dead Island 2, Hogwarts Legacy, GTFO): **Sehen:** keine solche Zeile, die Planzeile wie vorher.
 - [ ] Ein Spiel mit Anti-Cheat und ein Spiel mit Profil-Ebene: **Sehen:** keine solche Zeile.
 
+### H14. Selbstheilung über mehrere Plays (`claude/backlog-a-04`, 20 min, Plan 2.6)
+
+Die Simulation kennt weder den Vorhang noch echte Standbilder. Alles steht im Protokoll, der Spieler sieht keine neuen Texte.
+- [ ] Dead Island 2 ohne gespeicherten Weg, zweimal oder dreimal Play, jedes Mal das schwarze Fenster über das Overlay beenden (mit
+  bewegter Maus, einmal nach 15 s, einmal nach 1 min). **Sehen:** nach 15 s keine Zeile zum Weg, und der nächste Play nimmt denselben.
+  Nach 1 min „… left a crash report after its picture“ oder „… was quit by the player … s after its picture, that picture standing
+  still, not counted as working – its next start takes …“. Nie „Läuft“ auf D3DMetal.
+- [ ] Ein Spiel, das läuft, nach 10 s Bild über das Overlay beenden, dann noch einmal Play. **Sehen:** derselbe Weg. Ein bewiesener
+  bleibt bewiesen; ein neuer wird beim zweiten Play wieder bis zum Bild beobachtet.
+- [ ] Wenn ein Start ohne Bild hängt: die Frage „… startet nicht?“ abwarten, „Spiel beenden“. **Sehen:** „… quit by the player without
+  a picture, it "isn't starting" – its next start takes …“, bei einem bewiesenen Weg „once: its proven way stays“.
+- [ ] Fehlalarm: ein Spiel mit ruhigem Menü (zeichnet kaum), im Menü 20 s warten, über das Overlay beenden. **Sehen:** keine Zeile „that
+  picture standing still“. Steht doch eine da: Spiel und Zeile notieren.
+
 ## Block I: Leistungsanzeige im laufenden Spiel (`claude/hud-schalter-04`, gut 30 min)
 
 Gebaut am 13.12. nach Thomas' Befund am Fernseher: die Karte „Leistungsanzeige“ im Controller-Menü (beide Sticks 2 s halten) und der

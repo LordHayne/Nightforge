@@ -230,6 +230,24 @@ struct SelfHealTest {
         // The player is at it.
         let playing = run(until: 120) { at in look(at, gpu: 9.6, last: 500, cpu: 2, mac: 100, idle: Double(Int(at) % 20)) }
         check(!playing.contains(where: isStill), "input every 20 s: never")
+        // … but a black screen before a player who moves the mouse stands all the same (`stands`): no verdict while it runs, what it
+        // says counts where the player quits it (LaunchHealth.quitEnd) and keeps the way from being confirmed.
+        func stands(until: TimeInterval, _ make: (TimeInterval) -> StillPicture.Look) -> Bool {
+            var watch = StillPicture()
+            for at in stride(from: 0.0, through: until, by: 5) { _ = watch.look(make(at)) }
+            return watch.stands
+        }
+        check(stands(until: 10) { at in look(at, gpu: 9.6, last: 500, cpu: 2, mac: 100, idle: 0) }, "no GPU work for 10 s, the mouse moving: it stands")
+        check(!stands(until: 5) { at in look(at, gpu: 9.6, last: 500, cpu: 2, mac: 100, idle: 0) }, "5 s of it: not yet")
+        check(stands(until: 40) { at in at <= 20 ? look(at, gpu: 9.6, last: 500, cpu: 2, mac: 100, idle: 0)
+                : look(at, gpu: 9.6, last: 500, cpu: 2, mac: 100, handsOff: true) }, "the overlay opened over it, to quit: what was seen last holds")
+        check(!stands(until: 60) { at in look(at, gpu: 9.6 + max(0, at - 30), last: 500 + UInt64(max(0, at - 30)), cpu: 2, mac: 100, idle: 0) },
+              "it draws again: no more")
+        check(!stands(until: 60) { at in look(at, gpu: 6, last: 700, cpu: 10 + at * 1.2, mac: 100 + at * 2, idle: 0) }
+              && !stands(until: 60) { at in look(at, gpu: 6, last: 700, cpu: 1, mac: 100 + at * 4, idle: 0) }
+              && !stands(until: 60) { at in look(at, gpu: 0.01, last: 700, cpu: 1, mac: 100, idle: 0) }
+              && !stands(until: 60) { at in look(at, gpu: 9.6, last: 500, cpu: 2, mac: 100, onScreen: false) },
+              "a busy processor, a busy Mac, a game that never drew, one not in front: never")
         // The overlay is open (the game stopped under it), the curtain up, a question: not the game's moment.
         check(!run { at in look(at, gpu: 9.6, last: 500, cpu: 2, mac: 100, handsOff: true) }.contains(where: isStill), "handsOff: never")
         check(!run { at in look(at, gpu: 9.6, last: 500, cpu: 2, mac: 100, onScreen: false) }.contains(where: isStill),

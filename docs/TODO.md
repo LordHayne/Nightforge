@@ -298,7 +298,18 @@ directly through its full path“), und Nightforge reichte sie bei jedem Start d
        later way“ im Protokoll; bei den Spielen der Messung keine solche Zeile.
      - [ ] **Offen:** `verified-local` und `same-stack` von Highball über einer Regel: nicht gebaut, zu wenige Belege (in der Messung
        kein `verified-local`); die App liest den Stand aus `reported` heute nicht.
-- **Fragen an Thomas** (Plan § 10): Frage 4 offen (nach Absturz oder Standbild selbst beenden und gleich den nächsten Weg nehmen?
+  10. ~~Kommt die Selbstheilung an?~~ **geprüft und nachgebessert 20.12., `claude/backlog-a-04`** (Plan 2.6): `tests/StartJourneyTest`
+     spielt 44 Fälle mit elf Arten zu scheitern und drei Arten Spieler Play für Play durch, mit den Entscheidungen der App
+     (`StartMoves.swift` hält die kleinen, die in `LibraryModel` steckten). Vorher kam ein Spiel, das nur auf seinem dritten Weg läuft,
+     dort nie an (9 von 44 je Art, nach dem Bild zu scheitern), jetzt immer: im Mittel nach 1 bis 2 Plays, spätestens nach 6. Geändert: jeder Weg
+     bekommt seinen Start; ein schnelles Ende über Nightforge beweist nichts mehr (erst ab 60 s Bild), ein Standbild nie; „startet
+     nicht?“ mit „Spiel beenden“ zählt; ein bewiesener Weg, der hängt, wird nach zwei Plays neu geprüft; ein Play versucht auch die Wege
+     vor dem, auf dem er begann; ein bewiesener Weg bleibt, wenn D3DMetal, KosmicKrisp, ein Bericht oder ein ungetestetes Profil
+     dazukommt. Pins von `StartGuessTest` gleich (14, 19, 20, 20).
+     - [ ] **Live prüfen (H14 in `docs/LIVETEST-0.4.md`).**
+     - [ ] **Offen:** wer ein schwarzes Bild jedes Mal in den ersten rund 45 s nach dem Start beendet, kommt nicht weiter (Frage 5); dreimal früh
+       über das Menü beendet kostet einen bewiesenen Weg seinen Platz (Frage 6).
+- **Fragen an Thomas** (Plan § 10): Fragen 5 und 6 offen (siehe Punkt 10), Frage 4 offen (nach Absturz oder Standbild selbst beenden und gleich den nächsten Weg nehmen?
   Vorschlag: erst nach H12, dann zuerst nur bei Absturzberichten). FileDetectionRuleSets ausliefern: entschieden 13.12. („Ja,
   ausliefern“), gebaut in Paket 4b. Berichte unter die Regeln und R1 sind seit Paket 3 gebaut.
 - `docs/ENTWURF-STARTREZEPT.md`: der Probelauf (Stufe 5) entfällt, vermerkt.

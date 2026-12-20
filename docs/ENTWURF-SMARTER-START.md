@@ -158,6 +158,71 @@ gleicher Engine-Version mitzählen. Neben R1 bleibt R6 vorsichtig: Sortenlernen 
 - REANIMAL (Unreal 5.4) läuft belegt auf `dxmt -dx11`. Unter R1 startet es auf D3DMetal, das nie probiert wurde. Live prüfen.
 - Satz B kommt aus Startplan-Zeilen. Ein falsch nachgebautes `apis` ändert dort den Weg. Paket 4 liest die Spiele neu ein.
 
+### 2.6 Kommt die Selbstheilung an? (20.12., `claude/backlog-a-04`, `tests/StartJourneyTest`)
+
+2.2 misst nur den ersten Weg. `tests/StartJourneyTest` spielt Spiele Play für Play durch, bis eines auf einem bewiesenen Weg läuft:
+die belegten Spiele der Fixture und erfundene Leitern, bei denen nur genau ein Weg läuft (44 Fälle), elf Arten zu scheitern, drei Arten
+Spieler (wartet und spielt lange; jedes Mal anders; immer gleich), dazu Ereignisse zwischen den Plays. Uhr, Spiel und Spieler sind
+simuliert, jede Entscheidung trifft der Code der App. Kein Spiel startet. Rund 10.000 Reisen in 17 s, feste Zufallssaat.
+Mit `JOURNEY_SEED=1` bis `20` auch andere Welten gespielt: alle Eigenschaften halten, der schlechteste Fall des geduldigen Spielers ist
+dort der 10. Play statt des 6.
+
+**Plays, bis das Spiel läuft** (geduldiger Spieler; „nie“: auch nach 12 Plays nicht; vorher mit derselben Simulation auf dem Stand vor
+den Änderungen gemessen):
+
+| Die anderen Wege … | Reisen | vorher: Plays Ø / max | nie | nachher: Plays Ø / max | nie | Starts Ø / max |
+|---|---|---|---|---|---|---|
+| scheitern vor dem Bild (Fehler, Absturz, stilles Ende, Hänger) | je 44 | 1,00 / 1 | 0 | 1,00 / 1 | 0 | 1,68 / 4 |
+| stürzen 21 s nach dem Bild ab (Dead Island 2) | 44 | 1,26 / 2 | 9 | 1,68 / 4 | 0 | 1,68 / 4 |
+| sind 14 s nach dem Bild weg (GTFO) | 44 | 1,26 / 2 | 9 | 1,95 / 6 | 0 | 1,95 / 6 |
+| zeigen ein schwarzes Standbild | 44 | 1,26 / 2 | 9 | 1,68 / 4 | 0 | 1,68 / 4 |
+| stehen an einem kleinen Fenster | 44 | 1,00 / 1 | 18 | 1,68 / 4 | 0 | 1,68 / 4 |
+| gemischt | 132 | 1,27 / 2 | 17 | 1,49 / 5 | 0 | 2,81 / 10 |
+
+Ein Spieler, der jedes Mal anders ist (zwei von fünf Malen nur kurz hineinschaut, schwarze Bilder manchmal nach Sekunden beendet),
+erreicht den laufenden Weg jetzt immer, im Mittel nach 1,0 bis 2,2 Plays, spätestens nach 11; vorher nie in 138 von 1.527 Reisen. Bis
+der Weg auch bewiesen ist, braucht er im Mittel 1,7 bis 4,5 Plays, im schlechtesten Fall 29.
+
+**Was die Simulation gefunden hat, alles behoben:**
+1. **Der dritte Weg kam nie dran.** Enden zwei Wege kurz nach dem Bild, blieb das Spiel für immer auf dem ersten (`endedBriefly`).
+   Beleg: Unreal 4.20, nur D3DMetal läuft: `dxmt -dx11`, `dxvk -dx11`, dann `dxmt -dx11` bei jedem weiteren Play. Jetzt bekommt jeder
+   Weg seinen Start, dazwischen geht es weiter zurück zum ersten mit Bild. Nach Absturzbericht oder Standbild gibt es kein Zurück.
+2. **Ein kaputter Weg galt als bewiesen,** wenn der Spieler ein schwarzes Bild nach Sekunden über Nightforge beendete (2.570 Mal).
+   Ein Ende über Nightforge beweist den Weg jetzt erst ab 60 s Bild (`quitEnd`, wie in 3.3 geplant); früher ändert es nichts. Steht
+   das Bild seit 10 s ohne GPU-Arbeit, beweist auch die Zeit nichts, und das Beenden zählt als Standbild, auch wenn der Spieler die
+   Maus bewegt (`StillPicture.stands`).
+3. **Ein bewiesener Weg, der nach einem Update hängt oder erst nach den ersten Sekunden endet, wurde nie verlassen.** Jetzt zählt die
+   Antwort „Spiel beenden“ auf die Frage „startet nicht?“ im Vorhang, ebenso ein Ende ohne Bild in den ersten drei Minuten: zweimal in
+   Folge, und der Weg muss sich neu beweisen (`endedWithoutPicture`). Auf einem unbewiesenen Weg führt dieselbe Antwort sofort weiter.
+4. **Ein Play, der unten auf der Leiter begann, gab auf, ohne die Wege darüber zu versuchen.** Jetzt kommen sie im selben Play dran,
+   keiner zweimal (`LaunchHealth.within`).
+5. **Ein bewiesener Weg ging verloren, wenn die Leiter sich änderte:** D3DMetal oder KosmicKrisp kommt dazu, ein Profil ohne Mac-Test
+   nennt einen Weg (bei einem Spiel mit Wegen aus Berichten oder Sortenlernen), oder der Spieler verlässt das Spiel nach einem neuen
+   Rezept früh über sein Menü. 125 von 4.636 Ereignissen, jetzt 0 von 8.280 (`byReports`, `ranOn`, `recipeChanged`).
+
+**Ein bewiesener Weg geht kaputt:** Das Spiel läuft nach 1 (Grafikfehler), 2 (Ende oder Absturz vor dem Bild), 3 (Hänger, spätes
+Ende), im Mittel 3,5 (Absturz nach dem Bild, Standbild) oder 5 Plays (weg nach 14 s) auf einem anderen Weg, spätestens nach 8.
+
+**Wenn kein Weg läuft,** ist der Zustand klar:
+- Scheitern alle vor dem Bild, geht jeder Play die ganze Leiter einmal durch (im Mittel 3,1 Starts, höchstens 4), der Vorhang sagt am
+  Ende wie bisher „Das hat nicht geklappt.“, und der nächste Play beginnt wieder beim ersten.
+- Scheitern sie nach dem Bild, ist es ein Start je Play, reihum durch alle Wege. Ohne Absturzbericht oder Standbild bleibt das Spiel
+  einen Play länger auf dem ersten Weg mit Bild, dann beginnt die Runde neu. Als bewiesen gilt keiner.
+
+**Nie von selbst** ändert sich der Weg bei Anti-Cheat, bei einer vom Spieler gewählten Grafik und mit einem Starter davor; die
+Mac-Fassung hat keine Wege. Alle vier sind Teil der Reihe.
+
+**Grenzen, bekannt und so gelassen:**
+- Wer ein schwarzes Bild jedes Mal beendet, bevor rund 45 s seit dem Start um sind, kommt nicht weiter: Bis dahin unterscheidet
+  nichts das Bild von einem Ladebildschirm (22 von 132 Reisen des immer gleichen Spielers). Frage 5.
+- Ein schwarzes Bild, hinter dem das Spiel weiter zeichnet, sieht wie ein laufendes Spiel aus.
+- Beendet der Spieler Nightforge während des Spiels, sagt Steams Protokoll nur, wie lange es lief: Drei Minuten schwarzes Bild gelten
+  dann als gespielt (5 Reisen). Der nächste beobachtete Play rückt es gerade.
+- Dreimal in Folge nach 20 s über das Menü des Spiels beendet: Das kostet einen bewiesenen Weg weiter seinen Platz (Absicht seit GTFO),
+  das Spiel ist nach höchstens 2 Plays zurück. Frage 6.
+- Nicht simuliert: Vorhang und sein Sinken, Neustarts von Steam und Engine, `EngineRollback`, die Zertifikat-Frage, eigene Fenster des
+  Spiels, die der Spieler schließt, das Warten auf einen Starter (`StarterWaitTest`) und ein Spiel, das sich nicht beenden lässt.
+
 ## 3. Die sechs Punkte
 
 ### 3.1 Vorher untersuchen (32/64 Bit, DirectX, Engine, Starter, Anti-Cheat)
@@ -696,6 +761,12 @@ Rockstar und die anderen aus der Starter-Erkennung), wird nicht mehr als Fehlsta
    sein nächstes Play nimmt den nächsten Weg. Die Alternative: Nightforge beendet das Spiel selbst und startet sofort den nächsten Weg,
    der Vorhang zeigt „Versuch 2 von 3“. Schneller für den Spieler, aber ein Fehlalarm kostet dann einen laufenden Spielstand. Vorschlag:
    erst nach H12 entscheiden, und wenn ja, zuerst nur bei Absturzberichten (kein Fehlalarm bisher), nicht beim Standbild.
+
+5. **Mehrmals schnell über Nightforge beendet: weiter zum nächsten Weg?** (Offen, 20.12., 2.6.) Wer ein Spiel dreimal in Folge
+   kurz nach dem Start über Nightforge beendet, sieht vielleicht jedes Mal ein schwarzes Bild, oder er schaut nur kurz hinein. Heute
+   ändert das nichts. Vorschlag: so lassen, bis H14 zeigt, ob es vorkommt.
+6. **Dreimal früh über das Menü des Spiels beendet:** Soll das einen bewiesenen Weg weiter seinen Platz kosten? Es fängt Spiele, die
+   nach einem Update von selbst enden (GTFO), trifft aber auch, wer dreimal nur kurz hineinschaut. Vorschlag: so lassen.
 
 ## 11. Was bewusst nicht kommt
 
