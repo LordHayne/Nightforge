@@ -7,6 +7,20 @@ Umstieg auf winecx 4.7.3 mit D3DMetal (PR #7), dem Controller-Paket (PR #8) und 
 Neue Punkte unten in den passenden Abschnitt, Erledigtes löschen (die Geschichte steht im Git-Log).
 Jeder Punkt nennt, wo man anfängt.
 
+## Nachtpaket 20.12. (`claude/nachtpaket-04`)
+
+Auf dem Testbau Dienstag (895c26c7, der für Thomas' Test unverändert bleibt), ohne Live-Test gebaut, jeder Schritt mit grüner Kette:
+FramePacing lernt auch auf D3DMetal (2ce59883), Steams Browser tritt neben Epic-, GOG- und Battle.net-Spielen zurück (aaaceacb), Epics
+nächstes Gratisspiel als eigene Karte (7d7c09cc), der Wine-Test läuft aus einer eigenen Engine-Kopie (fc0863b6, c8b187db), ein anderes
+Frame-Limit auf D3DMetal kostet keinen Steam-Neustart (60961da6), sieben Funde aus dem Gegenlesen (47b49aa6), Einstellungen eines
+Spiels, das neben einem anderen startete (81d4ec09; dieser Commit ist nach dem Gegenlesen entstanden und nur vom Koordinator gelesen).
+- [ ] Live: F2, F2a, F6 und die Epic-Karte in `docs/LIVETEST-0.4.md`.
+- [ ] Frage an Thomas: Startet ein Spiel mit Cheat-Schutz neben einem laufenden D3DMetal-Spiel oder aus Steams eigenem Fenster, erbt es
+  die Variable `NIGHTFORGE_D3DMETAL_PACE`. Ohne Erlaubnisdatei greift und zählt dort nichts, die Bibliothek sieht aber nach, ob D3DMetal
+  geladen wird. Reicht das, oder soll Nightforge so einen Start neben einem laufenden Spiel ablehnen?
+- [ ] Rest einer Lücke: Die Erlaubnisdatei geht beim Spielende und beim Start von Nightforge weg. Endet das Spiel, während Nightforge zu
+  ist, bleibt sie bis zum nächsten Öffnen liegen.
+
 ## Testbau Dienstag 15.12. (`claude/testbau-dienstag-04`)
 
 Thomas testet erst Dienstag (Heinzel, 14.12. 22:35). Ein Zweig auf `claude/nachschub-04` (f8d508cb), der den Bau von Montag
