@@ -7,13 +7,23 @@ Umstieg auf winecx 4.7.3 mit D3DMetal (PR #7), dem Controller-Paket (PR #8) und 
 Neue Punkte unten in den passenden Abschnitt, Erledigtes löschen (die Geschichte steht im Git-Log).
 Jeder Punkt nennt, wo man anfängt.
 
+## Backlog 20.12. (`claude/backlog-04`)
+
+Auf dem Nachtpaket (0c335af0), alles ohne Live-Test gebaut und in keinem Spiel gesehen. Alle offenen Kästchen dieser Datei sind geprüft
+und eingeteilt (`docs/BACKLOG-2026-12-20.md`); was übrig ist, braucht ein Spiel, eine Wahl von Thomas oder Push und Paketbau. Gebaut:
+das Beenden-Skript nimmt die Erlaubnisdatei des Frame-Limits mit (dfe39240), Leistungsanzeige und Game Mode gelten beim nächsten
+Spielstart (d27714f7), Steam-Spiele aktualisieren im Hintergrund, Schalter ab Werk aus (86c9e3a6), die Selbstreparatur über viele Plays
+durchgespielt mit fünf geschlossenen Lücken (50d1f0a7), fünf Funde eines fremden Gegenlesens behoben (41ee78eb; es hat auch 81d4ec09
+aus dem Nachtpaket gelesen).
+- [ ] Live: H14, A6b und F2b in `docs/LIVETEST-0.4.md`, dazu die Blöcke des Nachtpakets.
+
 ## Nachtpaket 20.12. (`claude/nachtpaket-04`)
 
 Auf dem Testbau Dienstag (895c26c7, der für Thomas' Test unverändert bleibt), ohne Live-Test gebaut, jeder Schritt mit grüner Kette:
 FramePacing lernt auch auf D3DMetal (2ce59883), Steams Browser tritt neben Epic-, GOG- und Battle.net-Spielen zurück (aaaceacb), Epics
 nächstes Gratisspiel als eigene Karte (7d7c09cc), der Wine-Test läuft aus einer eigenen Engine-Kopie (fc0863b6, c8b187db), ein anderes
 Frame-Limit auf D3DMetal kostet keinen Steam-Neustart (60961da6), sieben Funde aus dem Gegenlesen (47b49aa6), Einstellungen eines
-Spiels, das neben einem anderen startete (81d4ec09; dieser Commit ist nach dem Gegenlesen entstanden und nur vom Koordinator gelesen).
+Spiels, das neben einem anderen startete (81d4ec09; nach dem Gegenlesen entstanden, am 20.12. beim Gegenlesen von `claude/backlog-04` mitgelesen).
 - [ ] Live: F2, F2a, F6 und die Epic-Karte in `docs/LIVETEST-0.4.md`.
 - [x] Entschieden (Thomas, 20.12.): bleibt so. Startet ein Spiel mit Cheat-Schutz neben einem laufenden D3DMetal-Spiel oder aus Steams
   eigenem Fenster, erbt es die Variable `NIGHTFORGE_D3DMETAL_PACE`. Ohne Erlaubnisdatei greift und zählt dort nichts, die Bibliothek
