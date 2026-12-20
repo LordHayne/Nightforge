@@ -14,7 +14,8 @@ und eingeteilt (`docs/BACKLOG-2026-12-20.md`); was übrig ist, braucht ein Spiel
 das Beenden-Skript nimmt die Erlaubnisdatei des Frame-Limits mit (dfe39240), Leistungsanzeige und Game Mode gelten beim nächsten
 Spielstart (d27714f7), Steam-Spiele aktualisieren im Hintergrund, Schalter ab Werk aus (86c9e3a6), die Selbstreparatur über viele Plays
 durchgespielt mit fünf geschlossenen Lücken (50d1f0a7), fünf Funde eines fremden Gegenlesens behoben (41ee78eb; es hat auch 81d4ec09
-aus dem Nachtpaket gelesen).
+aus dem Nachtpaket gelesen), und solange die Bibliothek eines Laufwerks in Steam für Mac eingetragen wird, startet nichts anderes
+dieses Steam (99b38a3c). Damit steht nichts mehr an, was ohne Live-Test und ohne Entscheidung baubar wäre.
 - [ ] Live: H14, A6b und F2b in `docs/LIVETEST-0.4.md`, dazu die Blöcke des Nachtpakets.
 
 ## Nachtpaket 20.12. (`claude/nachtpaket-04`)
