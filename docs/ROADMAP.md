@@ -287,6 +287,7 @@ wenn sie einer Version zugeordnet sind.
 ### Daneben, mit Fristen
 - [ ] DirectX-9-Spiele flüssig (Mafia II, Left 4 Dead 2): DXVK auf KosmicKrisp mit Cache, async als Zwischenschritt.
       Zweig `claude/quirky-clarke-81fd65`.
+- [ ] Steams Browser neben Epic-, GOG- und Battle.net-Spielen auf die Effizienzkerne (`SteamPriority.plan`, gebaut auf `claude/nachtpaket-04`, Live-Messung F6); dass Steam neben einem Spiel nie schläft, bleibt bis nach F6.
 - [ ] Plan für die Zeit nach Rosetta: Ab macOS 28 (Herbst 2027) bleibt nur ein Spiele-Subset. Natives ARM64-Wine,
       FEX und D3DMetal für arm64 beobachten (`docs/recherche/engines.md`).
 - [ ] Bis etwa Q1 2027: Apple Developer Program ja oder nein. Damit gäbe es ein notarisiertes DMG und danach

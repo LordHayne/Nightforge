@@ -693,6 +693,9 @@ sein) und was einen Lauf verdirbt (Akku, Stromsparmodus, ein schon warmer Mac, S
   (Frostpunk, Control). Im Terminal dreimal im Abstand von einer Minute
   `ps -axo pcpu,rss,comm | grep -i -E 'steam|wine' | sort -rn | head -12`. **Messen:** CPU und Speicher von `steam.exe`
   und `steamwebhelper` neben dem Spiel; Ø FPS und 1-%-Tief.
+- [ ] **Priorität (gebaut, `SteamPriority`):** Neben dem Epic- oder GOG-Spiel `ps -axo pid,pri,command | grep -i -E 'steamwebhelper|Steam Helper' | grep -v grep`:
+  die Browser-Prozesse stehen auf Priorität 4, `steam.exe` nicht. Nach dem Spielende sind sie wieder bei etwa 31.
+  Ohne laufendes Steam beim Start läuft kein `steam-priority.sh` (`pgrep -fl steam-priority`).
 - [ ] Derselbe Lauf ohne laufendes Steam (Nightforge frisch geöffnet, mit `ps` geprüft). **Messen:** dieselben Werte.
 - [ ] Speicher: Wukong Benchmark Tool einmal mit einem Browser mit vielen Tabs daneben, einmal ohne. **Messen:**
   `sysctl kern.memorystatus_vm_pressure_level` während des Laufs, die Felder 2 und 3 der Zeile `metal-HUD:` (Grafik- und

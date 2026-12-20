@@ -440,8 +440,16 @@ Gebaut sind der Messlauf (`claude/messlauf-04`) und das Lernen des Bildtakts auf
   Profilfeld `dlss`). Die 92 % Grafikchip waren also nicht die Folge der Regel, sondern die Last des Spiels bei 1080p mit
   Shader-Übersetzungen im ersten Start. Was hilft, ist eine andere Sache (Auflösung im Spiel senken, zweiter Start nach dem
   Shader-Zwischenspeicher, Profil mit `dlss` prüfen), nicht MetalFX. Test: der Fall steht in `MetalFXRuleTest`.
-- [ ] Steam neben Epic- und GOG-Spielen: `SteamPriority.watch` läuft nur nach einem Start über Steam
-  (`LibraryModel.swift:5472`), und Steam schläft nie, solange ein Spiel läuft (`SteamOnDemand.swift:60`). Erst nach F6.
+- [ ] Steam neben Epic- und GOG-Spielen: **Browser-Teil gebaut** (`claude/nachtpaket-04`): `SteamPriority.plan` entscheidet rein
+  (Muster, Helfer, starten ja/nein), `watchBesideStore` ruft es nach dem Start eines Epic- oder GOG-Spiels in Nightforges
+  Umgebung (`startDirect`, Aufruf in `launch`), einer Mac-Fassung von GOG (`launchGOGMac`) und eines Battle.net-Mac-Spiels. Muster:
+  `\Epic Games\<Ordner>\` bzw. `\GOG Games\<Ordner>\` (wie `windowsFolderMarker`, die Regel der Spielerkennung), bei
+  Mac-Fassungen der Installationsordner. Beide Helferlisten (Wine-Steam und Steam für Mac). Nur wenn eines der beiden Steams
+  läuft: `SteamOnDemand` weckt Steam nicht unter einem Spiel (`gameBusy`), ohne Steam bliebe das Skript ein `ps` alle 10 s
+  ohne Wirkung. Zeilen von `legendary` und `gogdl` zählen nicht als Spiel; nie für CrossOver-Flaschen; `steam.exe` bleibt
+  unberührt; am Spiel ändert sich nichts (Cheat-Schutz-Spiele gleich). Test: `tests/SteamPriorityTest` (Entscheidung je Startweg,
+  Skript gegen gestelltes `ps`). **Offen:** F6 (Messung live, `ps -axo pri,comm` zeigt 4 für die Browser), und Steam
+  schläft neben einem Spiel weiterhin nie (`SteamOnDemand.swift`): dieser Teil erst nach F6.
 - [x] Hitze und Energiemodus „Hohe Leistung“ (gebaut auf `claude/nachschub-04`, Kette siehe Commit): Erreicht
   `ProcessInfo.thermalState` während einer Sitzung `.serious`/`.critical` (Benachrichtigung
   `thermalStateDidChangeNotification` in `LibraryModel`, dazu ein Blick beim Start in `FramePacing.recordStart`, kein

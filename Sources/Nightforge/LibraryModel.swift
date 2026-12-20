@@ -755,6 +755,7 @@ final class LibraryModel: ObservableObject {
                 return
             }
             gog.recordStart(game)
+            await SteamPriority.watchBesideStore(game)
             launchingID = nil
             startedHere.insert(game.id)
             await bringToFront(game)
@@ -812,6 +813,7 @@ final class LibraryModel: ObservableObject {
             awaitingSteam = false
             launchingID = nil
             battleNet.recordStart(game)
+            await SteamPriority.watchBesideStore(game)
             startedHere.insert(game.id)
             BattleNetClient.hide()  // the game has the stage now
             await bringToFront(game)
@@ -5897,6 +5899,8 @@ final class LibraryModel: ObservableObject {
                     // Steam took the start: it runs on this build (EngineRollback).
                     if let build { EngineRollback.shared.recordSteamStarted(build) }
                 }
+                // An Epic or GOG game in Nightforge's own environment: Steam's browser, if one runs, steps aside too.
+                if !viaSteam, game.bottle.isBuiltIn { await SteamPriority.watchBesideStore(game) }
                 startedHere.insert(game.id)
                 judging = watchFirstSeconds ? (game.id, startedAt) : nil
                 await bringToFront(game)

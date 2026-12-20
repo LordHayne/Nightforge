@@ -9,15 +9,62 @@ enum SteamPriority {
     private static let windowsHelpers = ["steamwebhelper"]
     private static let macHelpers = ["/Steam.AppBundle/Steam/Contents/Frameworks/Steam Helper.app/"]
 
+    static var windowsHelpersForTest: [String] { windowsHelpers }
+    static var macHelpersForTest: [String] { macHelpers }
+
+    /// What to watch: the text a game's processes carry in `ps` and Steam's browsers to put back and forth.
+    struct Plan: Equatable {
+        let pattern: String
+        let helpers: [String]
+    }
+
+    /// The decision, free of processes. `viaSteam`: Steam started the game (as always before; its browsers are
+    /// running, and the game's start decided which of the two Steams). Any other start (Epic, GOG, Battle.net) puts
+    /// Steam's browser back only where one runs: nothing starts Steam under a game (SteamOnDemand wakes it only
+    /// when no game is busy), so a script beside a game with no Steam would only call `ps` every 10 s for nothing.
+    /// Both Steams count there, the Windows one under Wine and Steam for Mac. Never for a game in the player's own
+    /// bottle (CrossOver). Only the browser's priority changes, never the game's: an anti-cheat sees no difference.
+    static func plan(_ game: Game, viaSteam: Bool, windowsSteamRunning: Bool, macSteamRunning: Bool) -> Plan? {
+        if game.platform == .mac {
+            let folder = game.installDir.path
+            guard folder.count > 1 else { return nil }
+            if viaSteam { return Plan(pattern: folder + "/", helpers: macHelpers) }
+            guard windowsSteamRunning || macSteamRunning else { return nil }
+            return Plan(pattern: folder + "/", helpers: windowsHelpers + macHelpers)
+        }
+        guard game.bottle.isBuiltIn, !game.installDirName.isEmpty else { return nil }
+        if viaSteam { return Plan(pattern: "\\steamapps\\common\\\(game.installDirName)\\", helpers: windowsHelpers) }
+        guard game.provider != .steam, windowsSteamRunning || macSteamRunning else { return nil }
+        return Plan(pattern: game.windowsFolderMarker, helpers: windowsHelpers + macHelpers)
+    }
+
+    /// After a start through Steam.
+    static func watch(_ game: Game) {
+        if let plan = plan(game, viaSteam: true, windowsSteamRunning: true, macSteamRunning: true) { watch(plan) }
+    }
+
+    /// After the start of an Epic, GOG or Battle.net game.
+    static func watchBesideStore(_ game: Game) async {
+        let windows = await Engine.offMain { Engine.isSteamRunning }
+        if let plan = plan(game, viaSteam: false, windowsSteamRunning: windows, macSteamRunning: MacSteam.isRunning) { watch(plan) }
+    }
+
     /// Follows the running game in a small detached script (Nightforge usually quits right after a
     /// launch), which puts Steam's browser back once the game has ended.
-    static func watch(_ game: Game) {
-        let pattern = game.platform == .mac
-            ? game.installDir.path + "/"
-            : "\\steamapps\\common\\\(game.installDirName)\\"
-        let helpers = game.platform == .mac ? macHelpers : windowsHelpers
+    static func watch(_ plan: Plan) {
         let script = Engine.supportDir.appendingPathComponent("steam-priority.sh")
-        let text = #"""
+        let text = scriptText
+        guard (try? text.write(to: script, atomically: true, encoding: .utf8)) != nil else { return }
+        let process = DetachedProcess()
+        process.executableURL = URL(fileURLWithPath: "/bin/bash")
+        process.arguments = [script.path, Engine.supportDir.appendingPathComponent("steam-priority.pid").path, plan.pattern] + plan.helpers
+        process.standardInput = FileHandle.nullDevice
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        try? process.run()  // keeps running after Nightforge has quit
+    }
+
+    static let scriptText = #"""
         #!/bin/bash
         # Written by Nightforge when a game starts: while it runs, Steam's browser processes wait on
         # the efficiency cores. Ends with the game and puts them back.
@@ -41,8 +88,9 @@ enum SteamPriority {
         absent=0
         while [ $absent -lt 2 ]; do      # a launcher handing over to the game leaves a short gap
           list="$(ps -axo pid=,pri=,command=)"
-          # Not this script, whose own command line names the game's folder too.
-          if printf '%s\n' "$list" | grep -iF -- "$GAME" | grep -viqF -e crashhandler -e "$0" || from_folder "$list"; then
+          # Not this script, whose own command line names the game's folder too; not legendary or gogdl,
+          # which carry a game's folder in an update or a download and are no game.
+          if printf '%s\n' "$list" | grep -iF -- "$GAME" | grep -viqF -e crashhandler -e "$0" -e '/legendary ' -e '/gogdl ' || from_folder "$list"; then
             absent=0
             # Priority 4 is the background state; only new helpers need it.
             helpers "$list" | awk '$2 != 4 { print $1 }' | while read -r pid; do taskpolicy -b -p "$pid" 2>/dev/null; done
@@ -54,13 +102,4 @@ enum SteamPriority {
         helpers "$(ps -axo pid=,pri=,command=)" | awk '{ print $1 }' | while read -r pid; do taskpolicy -B -p "$pid" 2>/dev/null; done
         [ "$(cat "$PIDFILE" 2>/dev/null)" = "$$" ] && rm -f "$PIDFILE"
         """#
-        guard (try? text.write(to: script, atomically: true, encoding: .utf8)) != nil else { return }
-        let process = DetachedProcess()
-        process.executableURL = URL(fileURLWithPath: "/bin/bash")
-        process.arguments = [script.path, Engine.supportDir.appendingPathComponent("steam-priority.pid").path, pattern] + helpers
-        process.standardInput = FileHandle.nullDevice
-        process.standardOutput = FileHandle.nullDevice
-        process.standardError = FileHandle.nullDevice
-        try? process.run()  // keeps running after Nightforge has quit
-    }
 }
