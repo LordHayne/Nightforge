@@ -534,8 +534,14 @@ Gebaut sind der Messlauf (`claude/messlauf-04`) und das Lernen des Bildtakts auf
 
 - [ ] 47 s bis Steam nach Update oder schnellem Wieder-Öffnen: ein Steam beim Beenden wurde stehen gelassen. Fix auf
   `claude/update-start-04` 230931cf (wartet bis 20 s, dann Start; build.sh wartet auf das Beenden-Skript), Kette grün, Vorschlag 0.3.6, live beim nächsten Einspielen.
-- [ ] Nur Entwickler-Macs: `Engine.ownProcesses` zählt die Wine-Prozesse der Testreihen mit (gleicher Components-Ordner);
-  `applyLibraryVersion`/`killLeftovers` können dann Test-Wine beenden („Killed: 9“ vom 23.11. abends). Anfang: `Engine.own(in:under:)`.
+- [x] Nur Entwickler-Macs: `Engine.ownProcesses` zählte die Wine-Prozesse der Testreihen mit (gleicher Components-Ordner;
+  „Killed: 9“ vom 23.11. abends). Behoben im Test, nicht im Code, der Prozesse beendet: `tests/WineLibraryTest` startet Wine
+  aus einem APFS-Klon der Engine in `build/engine-cache/` (`scripts/engine-copy-lib.sh`, benannt nach Version und Stand,
+  erst als `.partial-…`, dann umbenannt; Ablage ohne `cp -c` → Test überspringt mit Grund) und prüft per `lsof -a -d txt`, dass
+  kein Prozess der Sitzung seine Programmdatei unter `~/Library/Application Support/Nightforge` hat (mit dem alten Aufruf rot).
+  Laufzeit unverändert (~19,5 s warm, ~40 s beim ersten Mal). Von Hand gestartete Skripte, die noch aus Components starten:
+  `tests/UnityDialogTest/dialog.sh`, `tests/kosmickrisp/probe-d3d9.sh`, `tests/laufwerke/probe-zugriff.sh` (nur laufen lassen,
+  wenn Nightforge nicht läuft, oder mit `WINE=` auf die Kopie zeigen).
 - [ ] Langes Vibrieren nach „Console mode on (the small menu)“ (23.11. 20:07), winexinput.sys kurz davor: vermutlich Wine/SDL.
   DualSense, gut 3 s, hörte von selbst auf (Thomas). Probe mit Thomas: a) Pad einschalten ohne Drücken, b) Konsolenmodus
   3× an/aus. Abnahme 23.11.
