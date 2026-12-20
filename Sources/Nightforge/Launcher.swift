@@ -657,6 +657,7 @@ enum Launcher {
         var arguments: [String] = []
         // This start begins Steam: judged by SteamStartCheck once it really started (review B5).
         var startsSteam = false
+        var steamRan: Bool? = true, steamBegins: Engine.SteamBegan?
 
         if game.bottle.isBuiltIn {
             environment["WINEDLLOVERRIDES"] = Engine.steamDLLOverrides
@@ -693,7 +694,7 @@ enum Launcher {
             // Before regedit: it would join what's left of a session with msync the other way.
             if Engine.steamRunningKnown == false { Engine.applyMsyncMode(runner) }
             Engine.applyGameSettings(options.graphics, profile: profile, installDir: game.installDir, wine: runner, recipe: recipe)
-            GameResolution.fit(game, profile: profile, retina: Engine.launchRetina, wine: runner)
+            GameResolution.fit(game, profile: profile, retina: Engine.retinaModeForStart, wine: runner)
             // The game's Wine switches come with Steam's environment (Engine.prepareLaunchEnvironment).
             let switches = Engine.launchEnvironment.filter { GameEnvironment.allowed[$0.key] != nil && !$0.value.isEmpty }
             if !switches.isEmpty { GameLog.note("\(game.name) starts with \(GameEnvironment.describe(switches)) through Steam") }
@@ -704,8 +705,10 @@ enum Launcher {
             // This call starts Steam when it isn't running: in the Retina mode the game wants, with
             // the Guide button left to Nightforge (SteamGuideButton) and the game's LaunchOptions.
             // Only for a Steam that is known not to run: its files are written here, and Wine's session may end.
-            if Engine.steamRunningKnown == false {
+            steamRan = Engine.steamRunningKnown
+            if steamRan == false {
                 Engine.applyRetinaMode(runner)
+                steamBegins = Engine.steamBeginsNow()
                 SteamGuideButton.turnOff(steamRoot: Engine.steamRoot)
                 SteamProgram.apply(steamRoot: Engine.steamRoot)
                 startsSteam = true
@@ -777,6 +780,7 @@ enum Launcher {
         process.standardError = log ?? FileHandle.nullDevice
         try RosettaSupport.run(process)
         if startsSteam { Engine.lastSteamStart = (runner, Date()) }
+        if let steamBegins { Engine.noteSteamBegan(steamBegins) } else if steamRan == nil { Engine.forgetSteamBegan() }
         // Unity's configuration window, should the game show it (only for Nightforge's own Steam).
         UnityDialog.start(for: game, profile: profile, wine: runner)
         return process

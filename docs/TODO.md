@@ -431,10 +431,20 @@ Gebaut sind der Messlauf (`claude/messlauf-04`) und das Lernen des Bildtakts auf
   werden beim Lesen übersetzt. Tests: `EngineLayoutTest` (`antiCheatPace`, `paceAcrossGames`, `paceUnderAnotherGame`,
   `paceFromOldSettings`), `D3DMetalPaceTest`.
 - [ ] Live-Rest dazu: der letzte Schritt von Block F2 (zwei D3DMetal-Spiele nacheinander, kein „Steam restarts for …“ wegen des Limits).
-- [ ] **Startet ein Spiel, während ein anderes in Steam läuft, merkt sich Nightforge Einstellungen, die dieses Steam nie bekam.**
-  Steam kann dann nicht neu starten, `prepareLaunchEnvironment` hält seine Werte aber für gesetzt, und der nächste Start desselben
-  Spiels fragt keinen Neustart mehr an. Für die D3DMetal-Marke ist das behoben (`Engine.steamBeganWithPace` liest, womit Steam
-  wirklich startete), für AVX, MetalFX, den Vulkan-Treiber und Retina nicht. Anfang: dieselbe Probe für alle Namen.
+- [x] **Verglichen wird mit dem, womit das laufende Steam wirklich begann** (20.12., `claude/nachtpaket-04`, in keinem Spiel gesehen).
+  Startete ein Spiel neben einem laufenden, merkte sich Nightforge Einstellungen, die dieses Steam nie bekam, und der nächste Start
+  desselben Spiels fragte keinen Neustart an. Jetzt schreiben beide Stellen, die Steam frisch starten (`Engine.startSteam`,
+  `Launcher.launch`), die Notiz `Engine.SteamBegan`: Umgebung, Retina-Modus der Sitzung, msync, D3DMetal-Fassung, Frame-Protokoll.
+  `prepareLaunchEnvironment`, `setCloserLook` und `setFrameLog` vergleichen damit, auch nach einem Neuöffnen von Nightforge. Fehlt die
+  Notiz oder passt sie nicht zur Signatur, gilt das alte Verhalten. Was ein Spiel lässt, wie es ist (D3DMetals Werte auf einer anderen
+  Schicht, der Vulkan-Treiber), ist dabei das des laufenden Steam: Hin und Her kostet weiter keinen Neustart. Ein Spiel neben einem
+  laufenden bekommt seine Auflösung jetzt nach dem Retina-Modus der Sitzung statt nach seinem Wunsch (`retinaModeForStart`). Die Pfade
+  der Notiz gehen wie die des F5-Gedächtnisses nie in einen Problembericht. Tests: `EngineLayoutTest` (`besideARunningGame`,
+  `besideAStoresGame`).
+- [ ] Live-Rest dazu: Block F2a in `docs/LIVETEST-0.4.md`.
+- [ ] Wer Leistungsanzeige oder Game Mode umschaltet, während ein Spiel läuft, bekommt sie erst mit Steams nächstem Start:
+  `applySteamSettings` wartet dann nicht auf das Spielende, und ein Spielstart vergleicht diese beiden nicht (20.12. gelesen, nicht
+  gebaut). Anfang: `Engine.SteamBegan` um beide ergänzen.
 - [x] „Am schnellsten“ und MetalFX ohne Retina-Schirm (14.12., `claude/metalfx-schnell-04`, nicht live gesehen). Die Zeilen im alten Befund
   waren verrutscht: `GameOptions.resolved` (`Launcher.swift:327`) setzte MetalFX bei „Am schnellsten“ immer auf an, die Automatik
   (`effectiveUpscaling`, `Launcher.swift:372`) prüfte `Hardware.current.retina`. Jetzt entscheidet die reine Funktion `MetalFXRule`

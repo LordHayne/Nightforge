@@ -671,6 +671,18 @@ sein) und was einen Lauf verdirbt (Akku, Stromsparmodus, ein schon warmer Mac, S
 - [ ] **Gegenprobe:** Bei einem Spiel mit Cheat-Schutz auf D3DMetal und bei „Am schnellsten“ steht weder `D3DMetal frame limit …`
   noch eine Zeile `[nightforge-d3dmetal]`.
 
+### F2a. Ein Spiel neben einem laufenden, danach allein (10 min)
+
+- [ ] Zwei Steam-Spiele ohne Cheat-Schutz auf D3DMetal, A mit Expertenoptionen › MetalFX an, B mit aus. A starten, B daneben starten,
+  beide beenden, B noch einmal starten und beenden, B ein drittes Mal starten.
+
+  ```bash
+  grep -E 'Steam restarts for|starts beside a running game' "$HOME/Library/Application Support/Nightforge/Logs/wine.log" | tail -6
+  ```
+
+  **Sehen:** beim Start neben A `<B> starts beside a running game: Steam can't restart for its settings now (D3DM_ENABLE_METALFX)`, A
+  läuft weiter; beim zweiten Start `Steam restarts for <B>: … (D3DM_ENABLE_METALFX)`; beim dritten keine der beiden Zeilen.
+
 ### F3. Grafikweg nach Tempo (40 min, zusammen mit C1)
 
 - [ ] Zwei Spiele, die auf zwei Wegen starten (Kandidaten aus `docs/laeuft/LAEUFT.md`): ein Unreal-Spiel mit DirectX 11

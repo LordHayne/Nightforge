@@ -3331,8 +3331,7 @@ final class LibraryModel: ObservableObject {
     }
 
     /// After a game test: the Steam its starts gave the HUD's frame log (Engine.setFrameLog) starts again
-    /// without it, so the next game by Play has the environment it had before. Not left to Steam's signature:
-    /// a Steam that a game's own start began has none noted.
+    /// without it, so the next game by Play has the environment it had before.
     func endFrameLog() {
         guard Engine.setFrameLog(false), SetupModel.isComplete else { return }
         let previous = steamStartup
@@ -5763,7 +5762,7 @@ final class LibraryModel: ObservableObject {
                                                    vulkanLoader: Engine.vulkanLoaderEnvironment(layer: layer, d3d9: analysis?.usesD3D9 == true,
                                                                                                 wine: runner.map(URL.init(fileURLWithPath:))),
                                                    msyncWanted: msyncWanted, antiCheat: handsOff,
-                                                   d3dMetalVersion: d3dMetalRuns))
+                                                   d3dMetalVersion: d3dMetalRuns, steamRuns: Engine.isSteamRunning))
                 // By name, for the log: which of them the restart below is for (the cost of a switch between games).
                 let changedParts = Self.restartParts(settings: settingsChanged ? Engine.launchChanges : [], program: programChanged,
                                                      debug: debugChanged, frameLog: frameLogChanged)
@@ -5785,10 +5784,13 @@ final class LibraryModel: ObservableObject {
                     steamStuck = false  // restarted: the next way of this start finds it fresh
                     steamSessionBroken = false
                     launchPhase = nil
+                } else if viaSteam, game.bottle.isBuiltIn, environmentChanged, anyRunning(.windows), Engine.isSteamRunning {
+                    // Never a restart under a game. The next start of this one asks for it again (Engine.steamBegan).
+                    GameLog.note("\(game.name) starts beside a running game: Steam can't restart for its settings now (\(changedParts.joined(separator: ", ")))")
                 }
                 if Task.isCancelled { return }
                 if viaSteam, game.bottle.isBuiltIn, layer == .d3dmetal {
-                    GameLog.note(GameLog.d3dMetalStart(game.name, environment: Engine.steamEnvironment, retina: Engine.launchRetina))
+                    GameLog.note(GameLog.d3dMetalStart(game.name, environment: Engine.steamEnvironment, retina: Engine.retinaModeForStart))
                 }
                 // A store's game (Epic, GOG) starts on the engine's D3DMetal: the one it wants goes in with the session down,
                 // never under a Windows game that runs – then it takes the session's, and the line below says so.

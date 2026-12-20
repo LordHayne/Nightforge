@@ -124,15 +124,15 @@ enum Engine {
 
     /// Kept like a closer look's channels (`setCloserLook`): in `gameEnvironment`, so a game started straight
     /// has it from its own start, and in `steamConfigSignature`, since a game through Steam takes it from the
-    /// Steam that starts it. True when it changed: that Steam has to restart – on, and off again at the next
-    /// start without it or at the game test's end.
+    /// Steam that starts it. True when the running Steam began the other way (`steamBegan`; without that note, when it
+    /// changed here): that Steam has to restart – on, and off again at the next start without it or at the game test's end.
     @discardableResult
-    static func setFrameLog(_ on: Bool) -> Bool {
-        frameLogSetting.withLock { current in
-            guard current != on else { return false }
-            current = on
-            return true
+    static func setFrameLog(_ on: Bool, defaults: UserDefaults = .standard) -> Bool {
+        let before = frameLogSetting.withLock { current in
+            defer { current = on }
+            return current
         }
+        return (steamBegan(defaults: defaults)?.frameLog ?? before) != on
     }
 
     private static let frameLogSetting = LockedValue(false)
@@ -253,17 +253,19 @@ enum Engine {
 
     /// Whether the start about to happen carries a closer look's channels (CloserLook, step C of
     /// docs/ENTWURF-STARTREZEPT.md). Kept in `launchEnvironment`, so `steamEnvironment` and
-    /// `steamConfigSignature` say it too, and `prepareLaunchEnvironment` leaves it as it is. True when it
-    /// changed: a game through Steam takes WINEDEBUG from the Steam that starts it, so that Steam has to
-    /// restart – on, and off again at the next start without it.
+    /// `steamConfigSignature` say it too, and `prepareLaunchEnvironment` leaves it as it is. True when the
+    /// running Steam began with others (`steamBegan`; without that note, when it changed here): a game through
+    /// Steam takes WINEDEBUG from the Steam that starts it, so that Steam has to restart – on, and off again at
+    /// the next start without it.
     @discardableResult
-    static func setCloserLook(_ on: Bool) -> Bool {
-        launchSettings.withLock { settings in
-            let wanted = on ? CloserLook.wineDebug : nil
-            guard settings.environment["WINEDEBUG"] != wanted else { return false }
-            settings.environment["WINEDEBUG"] = wanted
-            return true
+    static func setCloserLook(_ on: Bool, defaults: UserDefaults = .standard) -> Bool {
+        let wanted = on ? CloserLook.wineDebug : nil
+        let before = launchSettings.withLock { settings in
+            defer { settings.environment["WINEDEBUG"] = wanted }
+            return settings.environment["WINEDEBUG"]
         }
+        guard let began = steamBegan(defaults: defaults) else { return before != wanted }
+        return began.launch.environment["WINEDEBUG"] != wanted
     }
 
     /// All of them, under one lock: prepareLaunchEnvironment sets them on the main actor, a Steam start reads
@@ -312,13 +314,14 @@ enum Engine {
         defaults.data(forKey: launchMemoryKey).flatMap { try? JSONDecoder().decode(LaunchMemory.self, from: $0) } ?? LaunchMemory()
     }
 
-    /// The paths the memory holds that can carry something of the player's (values and the parts of a list with ":"),
-    /// for GameLog.outbound to take out of whatever leaves the Mac (audit L1): under the home folder, /Users/,
-    /// /Volumes/ (a drive's name) or /private/ (an account's temp folder). System paths (/usr/lib, /System/…) stay
-    /// readable: taking them out would cost a report its use and protect nothing. The memory itself stays in the
-    /// settings and never goes into wine.log (`changedParts` names variables only).
+    /// The paths the memory and the note of Steam's start (`steamBegan`) hold that can carry something of the player's
+    /// (values and the parts of a list with ":"), for GameLog.outbound to take out of whatever leaves the Mac (audit L1):
+    /// under the home folder, /Users/, /Volumes/ (a drive's name) or /private/ (an account's temp folder). System paths
+    /// (/usr/lib, /System/…) stay readable: taking them out would cost a report its use and protect nothing. Both stay in
+    /// the settings and never go into wine.log (`changedParts` names variables only).
     static func launchMemoryPaths(defaults: UserDefaults = .standard, home: String = NSHomeDirectory()) -> [String] {
-        let values = launchMemory(defaults).games.values.flatMap { $0.environment.values }
+        let kept = launchMemory(defaults).games.values + (notedSteamBegan(defaults).map { [$0.launch] } ?? [])
+        let values = kept.flatMap { $0.environment.values }
         return Array(Set(values.flatMap { value in [value] + value.split(separator: ":").map(String.init) }
             .filter { mayBePrivate($0, home: home) }))
     }
@@ -403,15 +406,26 @@ enum Engine {
     /// to it (`kosmicKrispReady`). Once its switch is off, what it left in the session goes too, unless
     /// the game's own switches set it. `msyncWanted`: nil leaves the session as it is, as a game
     /// joining a running one has to. True when the running Steam has to restart.
+    ///
+    /// `steamRuns`: then all of it is held against what that Steam began with (`steamBegan`), not against what the start
+    /// before this one wanted: a start beside a running game can't restart Steam, so its settings never got there.
+    /// "Leaves as it is" means that Steam's as well. Without the note, or without a Steam: the settings as they are here.
     static func prepareLaunchEnvironment(avx: Bool, d3dMetal: Bool, upscaling: Bool,
                                          retina: Bool = false, environment: [String: String] = [:],
                                          vulkan: VulkanDriver? = nil, vulkanLoader: [String: String] = [:],
                                          msyncWanted: Bool? = nil, antiCheat: Bool = false,
-                                         d3dMetalVersion: String? = nil,
+                                         d3dMetalVersion: String? = nil, steamRuns: Bool = true,
                                          defaults: UserDefaults = .standard) -> Bool {
-        let launch = launchSettings.withLock { $0 }
+        var launch = launchSettings.withLock { $0 }
         // A D3DMetal start says which D3DMetal (nil: the standard one); any other start leaves the session's as it is.
-        let d3dMetalBefore = launchD3DMetal
+        var d3dMetalBefore = launchD3DMetal
+        let markerHere = launch.environment[D3DMetalPace.marker]?.isEmpty == false
+        if steamRuns, let began = steamBegan(defaults: defaults) {
+            let channels = launch.environment["WINEDEBUG"]  // this start's own, and `setCloserLook` told of them
+            launch = (began.launch.environment, began.launch.retina, began.launch.msync)
+            launch.environment["WINEDEBUG"] = channels
+            if d3dMetal { d3dMetalBefore = began.launch.d3dMetal }
+        }
         if d3dMetal { launchD3DMetal = d3dMetalVersion }
         var wanted = launch.environment
         wanted["ROSETTA_ADVERTISE_AVX"] = avx ? nil : ""
@@ -454,8 +468,10 @@ enum Engine {
         var changed = changedParts(environment: launch.environment, to: wanted, retina: launch.retina, to: retina,
                                    msync: launch.msync, to: session)
             + (launchD3DMetal != d3dMetalBefore ? ["d3dmetal"] : [])
-        // A start that came while another game ran in Steam couldn't restart it: these settings say otherwise, but that
-        // Steam still has the marker, or still lacks it. A game with an anti-cheat, or one on D3DMetal, has it put right.
+        // A Steam begun by a Nightforge without the note (`steamBegan`) still tells by its signature whether it has the
+        // marker. A game with an anti-cheat, or one on D3DMetal, has it put right – and for an anti-cheat the settings here
+        // count beside the note: a marker in either one costs the restart.
+        if antiCheat, markerHere, !changed.contains(D3DMetalPace.marker) { changed.append(D3DMetalPace.marker) }
         if d3dMetal || antiCheat, !changed.contains(D3DMetalPace.marker),
            let began = steamBeganWithPace(defaults: defaults), began != (wanted[D3DMetalPace.marker] != nil) {
             changed.append(D3DMetalPace.marker)
@@ -467,6 +483,41 @@ enum Engine {
     /// Whether the Steam started last began with D3DMetalPace's marker, by the signature noted at its start; nil without one.
     static func steamBeganWithPace(defaults: UserDefaults = .standard) -> Bool? {
         defaults.string(forKey: "steamConfigSignature").map { $0.contains(D3DMetalPace.marker + "=1") }
+    }
+
+    /// What the Steam that runs began with (`noteSteamBegan`): its games get this environment, whatever the starts since
+    /// have wanted. Kept in the settings, since Nightforge can be opened again while that Steam runs. Its values can carry
+    /// paths with the user's name: never into the log or a problem report (`launchMemoryPaths`).
+    struct SteamBegan: Codable, Equatable {
+        /// Steam's signature at that start (`steamConfigSignature`).
+        var signature: String
+        var launch: RememberedLaunch
+        var frameLog: Bool
+    }
+
+    static let steamBeganKey = "steamBegan"
+
+    private static func notedSteamBegan(_ defaults: UserDefaults) -> SteamBegan? {
+        defaults.data(forKey: steamBeganKey).flatMap { try? JSONDecoder().decode(SteamBegan.self, from: $0) }
+    }
+
+    /// The note, if it's about the Steam started last: nil from another version's settings, and where the signature says
+    /// otherwise – a Nightforge without this note started Steam since. Then only the settings here are known, as before.
+    static func steamBegan(defaults: UserDefaults = .standard) -> SteamBegan? {
+        guard let began = notedSteamBegan(defaults), began.launch.version == steamConfigVersion,
+              began.signature == defaults.string(forKey: "steamConfigSignature") else { return nil }
+        return began
+    }
+
+    /// What a Steam started now begins with. Its Retina mode is the prefix's, not the wish: beside a running game
+    /// `applyRetinaMode` leaves it alone. Where regedit failed it's the wish: restarting Steam at every start won't help.
+    static func steamBeginsNow(defaults: UserDefaults = .standard) -> SteamBegan {
+        let launch = launchSettings.withLock { $0 }
+        let retina = retinaImportFailed.withLock { $0 } ? launch.retina : defaults.bool(forKey: "retinaMode")
+        return SteamBegan(signature: steamConfigSignature,
+                          launch: RememberedLaunch(version: steamConfigVersion, environment: launch.environment, retina: retina,
+                                                   msync: launch.msync, d3dMetal: launchD3DMetal),
+                          frameLog: frameLog)
     }
 
     /// What `prepareLaunchEnvironment` changed last time, by name only (for "Steam restarts for …").
@@ -491,13 +542,25 @@ enum Engine {
         // Noted only once the prefix has it: a regedit that failed or ran out of time leaves the note as it was,
         // and the next start tries again (review B2).
         guard importRegistry("[HKEY_CURRENT_USER\\Software\\Wine\\Mac Driver]\n\"RetinaMode\"=" + (launchRetina ? "\"y\"" : "-"),
-                             wine: wine) else { return }
+                             wine: wine) else { return retinaImportFailed.withLock { $0 = true } }
+        retinaImportFailed.withLock { $0 = false }
         stopAll(wine, reason: "Retina mode changes")
         defaults.set(launchRetina, forKey: key)
     }
 
+    /// The last try to change Retina mode failed in regedit (`steamBeginsNow`).
+    private static let retinaImportFailed = LockedValue(false)
+
     /// Wine's Retina mode as the prefix has it now: what `applyRetinaMode` put there last.
     static var retinaModeApplied: Bool { UserDefaults.standard.bool(forKey: "retinaMode") }
+
+    /// The Retina mode a game started through Steam now finds: the one it wants where Steam's start still puts it in,
+    /// else the prefix's – a game joining a session that runs gets that session's.
+    static var retinaModeForStart: Bool {
+        let wanted = launchRetina, applied = retinaModeApplied
+        guard wanted != applied else { return applied }
+        return steamRunningKnown == false && windowsGameRunningKnown == false ? wanted : applied
+    }
 
     /// What a game started straight by Nightforge (not through Steam) gets on top of `gameEnvironment`:
     /// the same as `prepareLaunchEnvironment` hands Steam ("" takes a variable away). D3DMetalPace's marker only with a
@@ -3810,12 +3873,14 @@ enum Engine {
         installWebHelperWrapper()
         var wine = wine
         // Only for a Steam that is known not to run: its files are written here (LaunchOptions too).
-        let fresh = steamRunningKnown == false
+        let ran = steamRunningKnown
+        let fresh = ran == false
         if fresh {
             SteamGuideButton.turnOff(steamRoot: steamRoot)
             SteamProgram.apply(steamRoot: steamRoot)
             wine = steamEngine(wine)
         }
+        let began = fresh ? steamBeginsNow() : nil  // as the process below takes them, not as they are once it runs
         do {
             let loader = loader(for: wine)
             let launch = steamLaunch(wine: wine, loader: loader, clientInstalled: SteamBootstrap.clientInstalled(steamRoot: steamRoot),
@@ -3838,13 +3903,23 @@ enum Engine {
         }
         if fresh {
             lastSteamStart = (wine, Date())
-            noteSteamBegan(signature: steamConfigSignature)
+            if let began { noteSteamBegan(began) }
+        } else if ran == nil {
+            forgetSteamBegan()
         }
     }
 
-    /// The one place that says with which settings Steam began (`steamBeganWithPace` and `ensureSteamRunning` read it):
-    /// where Steam is really started afresh, whoever asked – the window, an uninstall, a store's own start. Not for a
-    /// Steam that already ran: it keeps the settings it began with.
+    /// The one place that says with which settings Steam began (`steamBegan` and `ensureSteamRunning` read it):
+    /// where Steam is really started afresh, whoever asked – the window, an uninstall, a store's own start, a game's own
+    /// start with no Steam there (`Launcher.launch`). Not for a Steam that already ran: it keeps the settings it began with.
+    static func noteSteamBegan(_ began: SteamBegan, defaults: UserDefaults = .standard) {
+        if let data = try? JSONEncoder().encode(began) { defaults.set(data, forKey: steamBeganKey) }
+        noteSteamBegan(signature: began.signature, defaults: defaults)
+    }
+
+    /// A start that may have begun a Steam or reached one (no process list): what the Steam that runs has isn't known.
+    static func forgetSteamBegan(defaults: UserDefaults = .standard) { defaults.removeObject(forKey: steamBeganKey) }
+
     static func noteSteamBegan(signature: String, defaults: UserDefaults = .standard) {
         defaults.set(signature, forKey: "steamConfigSignature")
     }

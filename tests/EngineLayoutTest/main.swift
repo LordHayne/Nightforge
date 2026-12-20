@@ -926,6 +926,8 @@ struct EngineLayoutTest {
         paceAcrossGames()
         paceUnderAnotherGame()
         paceFromOldSettings()
+        besideARunningGame()
+        besideAStoresGame()
         finish()
     }
 
@@ -1112,6 +1114,189 @@ struct EngineLayoutTest {
             check(Engine.prepareLaunchEnvironment(avx: true, d3dMetal: true, upscaling: true, antiCheat: true, defaults: steam.defaults)
                   && Engine.steamEnvironment[D3DMetalPace.marker] == nil && Engine.steamEnvironment["D3DM_MAX_FPS"] == nil,
                   "one that has a cheat protection since: Steam restarts with neither")
+        }
+    }
+
+    /// A Steam (re)started as Nightforge does it: the session's Retina mode first (applySessionSettings), then the note.
+    /// `gameRuns`: beside a running game Retina mode stays as it is.
+    static func steamBegins(_ defaults: UserDefaults, gameRuns: Bool = false) {
+        if !gameRuns { defaults.set(Engine.launchRetina, forKey: "retinaMode") }
+        Engine.noteSteamBegan(Engine.steamBeginsNow(defaults: defaults), defaults: defaults)
+    }
+
+    /// Game A runs in Steam, B starts beside it: Steam can't restart, so it never gets B's settings. B's next start, alone,
+    /// has to ask for the restart again – held against what Steam began with, not against what B wanted last time.
+    static func besideARunningGame() {
+        let kosmicKrisp = fm.temporaryDirectory.appendingPathComponent("beside-kk-\(UUID().uuidString)", isDirectory: true)
+        defer { try? fm.removeItem(at: kosmicKrisp) }
+        for file in ["libvulkan.1.dylib", "kosmickrisp_icd.json"] { write(Data("x".utf8), kosmicKrisp.appendingPathComponent(file)) }
+        typealias Start = (UserDefaults) -> Bool
+        // A, B, and a game on another layer that minds nothing of what sets the two apart.
+        let cases: [(name: String, a: Start, b: Start, other: Start, changes: [String])] = [
+            ("AVX",
+             { Engine.prepareLaunchEnvironment(avx: true, d3dMetal: true, upscaling: true, msyncWanted: true, defaults: $0) },
+             { Engine.prepareLaunchEnvironment(avx: false, d3dMetal: true, upscaling: true, msyncWanted: true, defaults: $0) },
+             { Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, upscaling: false, msyncWanted: true, defaults: $0) },
+             ["ROSETTA_ADVERTISE_AVX"]),
+            ("MetalFX",
+             { Engine.prepareLaunchEnvironment(avx: true, d3dMetal: true, upscaling: true, msyncWanted: true, defaults: $0) },
+             { Engine.prepareLaunchEnvironment(avx: true, d3dMetal: true, upscaling: false, msyncWanted: true, defaults: $0) },
+             { Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, upscaling: false, msyncWanted: true, defaults: $0) },
+             ["D3DM_ENABLE_METALFX"]),
+            ("Retina",
+             { Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, upscaling: true, msyncWanted: true, defaults: $0) },
+             { Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, upscaling: true, retina: true, msyncWanted: true, defaults: $0) },
+             { Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, upscaling: false, vulkan: .moltenVK, msyncWanted: true, defaults: $0) },
+             ["retina"]),
+            ("the Vulkan driver",
+             { Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, upscaling: true, vulkan: .moltenVK, msyncWanted: true, defaults: $0) },
+             { Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, upscaling: true, vulkan: .kosmicKrisp(kosmicKrisp), msyncWanted: true, defaults: $0) },
+             { Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, upscaling: false, msyncWanted: true, defaults: $0) },
+             ["CX_ACTIVE_GRAPHICS_BACKEND", "CX_LIBVULKAN", "MESA_SHADER_CACHE_DIR", "VK_DRIVER_FILES"]),
+            ("a game's own Wine switch",
+             { Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, upscaling: true, msyncWanted: true, defaults: $0) },
+             { Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, upscaling: true, environment: ["WINE_SIMULATE_WRITECOPY": "1"],
+                                               msyncWanted: true, defaults: $0) },
+             { Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, upscaling: false, vulkan: .moltenVK, msyncWanted: true, defaults: $0) },
+             ["WINE_SIMULATE_WRITECOPY"]),
+        ]
+        for (index, game) in cases.enumerated() {
+            let name = game.name
+            paceStarts("beside-\(index)") { steam in
+                let defaults = steam.defaults
+                Engine.msync = true
+                check(Engine.steamBegan(defaults: defaults) == nil, "\(name): no Steam started yet, nothing noted")
+                _ = game.a(defaults)
+                steamBegins(defaults)
+                let signature = Engine.steamConfigSignature
+                check(!game.a(defaults), "\(name): A in the Steam begun for it, no restart")
+                check(game.b(defaults) && Engine.launchChanges == game.changes, "\(name): B beside it wants other settings, by name")
+                check(Engine.steamConfigSignature != signature, "… and they are what the next Steam begins with")
+                Engine.rememberLaunch(for: "steam:b", defaults: defaults)
+                check(game.b(defaults) && Engine.launchChanges == game.changes, "\(name): B again, alone: Steam never got them, so it restarts")
+                // Nightforge opened again while that Steam runs: it begins with the last game's settings (F5), B's.
+                Engine.launchEnvironment = [:]
+                Engine.launchRetina = false
+                check(Engine.takeRememberedLaunch(for: "steam:b", defaults: defaults), "\(name): what's noted for B (F5) is what B wants")
+                check(game.b(defaults) && Engine.launchChanges == game.changes, "\(name): … Nightforge opened again since: the same restart")
+                steamBegins(defaults)
+                check(!game.b(defaults) && Engine.launchChanges.isEmpty && !game.b(defaults), "\(name): … once, B twice more needs none")
+
+                // B beside A again, then a game on another layer: it minds none of it, and Steam stays as it is.
+                check(game.a(defaults), "\(name): A after it has Steam restart for its own")
+                steamBegins(defaults)
+                _ = game.b(defaults)
+                check(!game.other(defaults) && Engine.launchChanges.isEmpty, "\(name): B beside A, then a game on another layer: no restart")
+                check(Engine.steamConfigSignature == signature, "\(name): … and the settings are that Steam's again, nothing for ensureSteamRunning to restart")
+                check(game.b(defaults) && Engine.launchChanges == game.changes, "\(name): … B after it: the restart it needs")
+                check(!game.a(defaults), "\(name): B beside A, then A alone: Steam still has A's settings, no restart")
+
+                // Without the note (begun by an older Nightforge): as it was before.
+                _ = game.a(defaults)
+                defaults.removeObject(forKey: Engine.steamBeganKey)
+                check(game.b(defaults) && !game.b(defaults), "\(name): no note of Steam's start: held against the last start, as before")
+            }
+        }
+    }
+
+    /// What else the note of Steam's start decides: a Steam begun beside a store's game, the start's debug channels and
+    /// frame log, the D3DMetal version, the cheat protection's marker – and when it doesn't count.
+    static func besideAStoresGame() {
+        func dxmt(_ defaults: UserDefaults, retina: Bool = false, msync: Bool? = nil, antiCheat: Bool = false, steamRuns: Bool = true) -> Bool {
+            Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, upscaling: false, retina: retina, msyncWanted: msync,
+                                            antiCheat: antiCheat, steamRuns: steamRuns, defaults: defaults)
+        }
+        paceStarts("beside-store") { steam in
+            let defaults = steam.defaults
+            // Epic's game runs in a session without Retina mode; Steam starts beside it for a game that wants it.
+            _ = dxmt(defaults, retina: true, steamRuns: false)
+            steamBegins(defaults, gameRuns: true)
+            check(Engine.steamBegan(defaults: defaults)?.launch.retina == false, "Steam begun beside a store's game: noted with the session's Retina mode, not the wish")
+            check(dxmt(defaults, retina: true) && Engine.launchChanges == ["retina"], "… the game again, alone: Steam restarts for Retina mode")
+            steamBegins(defaults)
+            check(!dxmt(defaults, retina: true), "… once")
+
+            // The last Steam is gone: what it began with says nothing about the next one's session.
+            Engine.launchRetina = false
+            _ = Engine.prepareLaunchEnvironment(avx: true, d3dMetal: true, upscaling: true, msyncWanted: true, defaults: defaults)
+            steamBegins(defaults)
+            Engine.launchEnvironment = [:]
+            Engine.msync = false
+            check(!dxmt(defaults, steamRuns: false) && !Engine.msync && Engine.launchEnvironment.isEmpty,
+                  "no Steam runs: the settings here count, msync as the session of the game that runs has it")
+            Engine.msync = false
+            check(!dxmt(defaults) && Engine.msync && Engine.launchEnvironment["D3DM_ENABLE_METALFX"] == "1",
+                  "a Steam runs: what a start leaves as it is, is that Steam's")
+
+            // The note counts for the Steam it was written for only.
+            defaults.set("13-another", forKey: "steamConfigSignature")
+            check(Engine.steamBegan(defaults: defaults) == nil, "another Nightforge started Steam since: the note doesn't count")
+            var old = Engine.steamBeginsNow(defaults: defaults)
+            old.launch.version -= 1
+            Engine.noteSteamBegan(old, defaults: defaults)
+            check(Engine.steamBegan(defaults: defaults) == nil, "a note from another version's settings doesn't either")
+            defaults.set(Data("nonsense".utf8), forKey: Engine.steamBeganKey)
+            check(Engine.steamBegan(defaults: defaults) == nil, "… nor an unreadable one")
+
+            // Its paths stay on the Mac, as the F5 memory's do.
+            Engine.launchEnvironment = ["CX_LIBVULKAN": "/Users/jane/kk/libvulkan.1.dylib"]
+            steamBegins(defaults)
+            let kept = Engine.launchMemoryPaths(defaults: defaults, home: "/Users/jane")
+            check(kept == ["/Users/jane/kk/libvulkan.1.dylib"]
+                  && GameLog.outbound("loads /Users/jane/kk/libvulkan.1.dylib now", home: "/nowhere", user: "", machine: [], kept: kept) == "loads <setting> now",
+                  "the note's paths: out of whatever leaves the Mac")
+        }
+        paceStarts("beside-switches") { steam in
+            let defaults = steam.defaults
+            Engine.msync = true
+            defer { Engine.setCloserLook(false, defaults: defaults); Engine.setFrameLog(false, defaults: defaults); Engine.launchD3DMetal = nil }
+            steamBegins(defaults)
+            check(!Engine.setCloserLook(false, defaults: defaults) && !Engine.setFrameLog(false, defaults: defaults), "a start by Play in a quiet Steam: nothing")
+            check(Engine.setCloserLook(true, defaults: defaults) && Engine.setCloserLook(true, defaults: defaults),
+                  "a closer look beside a running game, and again alone: the channels still aren't there, Steam restarts")
+            check(Engine.setFrameLog(true, defaults: defaults) && Engine.setFrameLog(true, defaults: defaults), "the frame log the same")
+            check(!dxmt(defaults) && Engine.wineDebug == CloserLook.wineDebug, "preparing the start leaves the channels, and doesn't count them twice")
+            check(!Engine.setCloserLook(false, defaults: defaults) && !Engine.setFrameLog(false, defaults: defaults),
+                  "a start without them instead: that Steam never had them, no restart")
+            Engine.setCloserLook(true, defaults: defaults)
+            Engine.setFrameLog(true, defaults: defaults)
+            steamBegins(defaults)
+            check(!Engine.setCloserLook(true, defaults: defaults) && !Engine.setFrameLog(true, defaults: defaults), "a Steam begun with both: the next such start needs none")
+            check(Engine.setCloserLook(false, defaults: defaults) && Engine.setCloserLook(false, defaults: defaults)
+                  && Engine.setFrameLog(false, defaults: defaults) && Engine.setFrameLog(false, defaults: defaults),
+                  "… and one without them asks until Steam began without them")
+            steamBegins(defaults)
+            check(!Engine.setCloserLook(false, defaults: defaults) && !Engine.setFrameLog(false, defaults: defaults), "… then no more")
+
+            let imported = { Engine.prepareLaunchEnvironment(avx: true, d3dMetal: true, upscaling: true, d3dMetalVersion: "4.0b3", defaults: defaults) }
+            _ = Engine.prepareLaunchEnvironment(avx: true, d3dMetal: true, upscaling: true, defaults: defaults)
+            steamBegins(defaults)
+            check(imported() && Engine.launchChanges == ["d3dmetal"] && imported() && Engine.launchChanges == ["d3dmetal"],
+                  "another D3DMetal: asked for until Steam's session began with it")
+            check(!dxmt(defaults), "… a DXMT game in between doesn't mind")
+            steamBegins(defaults)
+            check(!imported(), "… then no more")
+        }
+        // Both places that start a Steam write the note: one that doesn't would leave the last Steam's, and every start after
+        // it would be held against a Steam that's gone.
+        for (file, line) in [("Engine", "if let began { noteSteamBegan(began) }"), ("Launcher", "if let steamBegins { Engine.noteSteamBegan(steamBegins) }")] {
+            let source = (try? String(contentsOfFile: "Sources/Nightforge/\(file).swift", encoding: .utf8)) ?? ""
+            check(source.contains(line), "\(file).swift notes what a Steam it starts begins with")
+        }
+        // A cheat protection: no marker, whatever the note says.
+        paceStarts("beside-protected") { steam in
+            let defaults = steam.defaults
+            steamBegins(defaults)
+            _ = Engine.prepareLaunchEnvironment(avx: true, d3dMetal: true, upscaling: false, defaults: defaults)
+            check(dxmt(defaults, antiCheat: true) && Engine.launchChanges == [D3DMetalPace.marker] && Engine.steamEnvironment[D3DMetalPace.marker] == nil,
+                  "a marker in the settings here, none in the note: Steam restarts for a protected game all the same")
+            check(!dxmt(defaults, antiCheat: true), "… once")
+            _ = Engine.prepareLaunchEnvironment(avx: true, d3dMetal: true, upscaling: false, defaults: defaults)
+            steamBegins(defaults)
+            check(dxmt(defaults, antiCheat: true) && dxmt(defaults, antiCheat: true) && Engine.launchChanges == [D3DMetalPace.marker],
+                  "a Steam begun with the marker: asked for until it began without")
+            steamBegins(defaults)
+            check(!dxmt(defaults, antiCheat: true), "… then no more")
         }
     }
 
