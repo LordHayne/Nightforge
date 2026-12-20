@@ -38,7 +38,7 @@ struct CleanEnvironmentTest {
         "CFFIXED_USER_HOME": "/tmp/home",
         "WINE": "/opt/wine", "WINEDEBUG": "+loaddll", "WINEPREFIX": "/tmp/prefix", "WINE_LARGE_ADDRESS_AWARE": "1",
         "WINEDLLOVERRIDES": "d3d11=n", "DXVK_HUD": "fps", "DXMT_SHADER_CACHE_PATH": "/tmp/dxmt", "MTL_HUD_ENABLED": "1",
-        "D3DM_MAX_FPS": "60", "MVK_CONFIG_LOG_LEVEL": "1", "VKD3D_CONFIG": "dxr", "CX_APPLEGPTK_LIBD3DSHARED_PATH": "off",
+        "D3DM_ENABLE_METALFX": "1", "MVK_CONFIG_LOG_LEVEL": "1", "VKD3D_CONFIG": "dxr", "CX_APPLEGPTK_LIBD3DSHARED_PATH": "off",
         "VK_DRIVER_FILES": "/tmp/icd.json", "MESA_SHADER_CACHE_DIR": "/tmp/mesa", "ROSETTA_ADVERTISE_AVX": "1",
         "NIGHTFORGE_QUIT_LIMIT": "5", "NIGHTFORGE_TEST_STEAM_SECONDS": "1", "NIGHTFORGE_SPAWN_QOS": "utility",
         "DISABLE_NIGHTFORGE_VULKAN_LAYER": "1",
@@ -67,6 +67,9 @@ struct CleanEnvironmentTest {
               "no DYLD_* from the environment Nightforge was started with")
         check(!CleanEnvironment.ownPrefixes.keys.contains { "DYLD_X".hasPrefix($0) } && CleanEnvironment.system.keys.allSatisfy { !$0.hasPrefix("DYLD_") },
               "no family and no name on the list could let one through")
+        // The marker that lets Nightforge's library hold a frame limit on D3DMetal: only a start's own decision sets it, never
+        // the environment Nightforge was started with – a game with an anti-cheat would have it as well.
+        check(!CleanEnvironment.keeps(D3DMetalPace.marker) && CleanEnvironment.keeps("NIGHTFORGE_QUIT_LIMIT"), "no marker for the frame limit from outside")
         // Lower case is another name: npm's and proxies' variables are no family of Nightforge's.
         check(!CleanEnvironment.keeps("wineprefix") && !CleanEnvironment.keeps("lc_all"), "the families are upper case")
         check(CleanEnvironment.system.values.allSatisfy { !$0.isEmpty } && CleanEnvironment.ownPrefixes.values.allSatisfy { !$0.isEmpty },

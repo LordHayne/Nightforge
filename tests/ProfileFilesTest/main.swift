@@ -200,14 +200,14 @@ struct ProfileFilesTest {
         // MARK: Retina mode starts a new Steam session
         Engine.launchEnvironment = [:]
         Engine.launchRetina = false
-        _ = Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, frameLimit: 60, upscaling: true)
+        _ = Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, upscaling: true)
         let plain = Engine.steamConfigSignature
-        check(Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, frameLimit: 60, upscaling: true, retina: true),
+        check(Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, upscaling: true, retina: true),
               "a game that wants Retina restarts a Steam without it")
         check(Engine.launchRetina && Engine.steamConfigSignature == plain + "-retina", "and Steam's signature says so")
-        check(!Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, frameLimit: 60, upscaling: true, retina: true),
+        check(!Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, upscaling: true, retina: true),
               "the next Retina game keeps it")
-        check(Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, frameLimit: 60, upscaling: true),
+        check(Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, upscaling: true),
               "a game without it restarts it again")
         check(!Engine.launchRetina && Engine.steamConfigSignature == plain, "and the signature is as before Retina")
 
@@ -219,16 +219,16 @@ struct ProfileFilesTest {
         check(!Engine.msyncWanted(profile: profile(#"{"msync": false}"#)), "the profile's no counts")
         check(!Engine.msyncWanted(profile: profile(#"{"msync": true}"#), switchedOn: false)
               && !Engine.msyncWanted(profile: nil, switchedOn: false), "the engine test's off stands for every game")
-        check(!Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, frameLimit: 60, upscaling: true, msyncWanted: true),
+        check(!Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, upscaling: true, msyncWanted: true),
               "a game that keeps msync restarts nothing")
-        check(Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, frameLimit: 60, upscaling: true, msyncWanted: false),
+        check(Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, upscaling: true, msyncWanted: false),
               "a game without it restarts Steam")
         check(!Engine.msync && Engine.steamConfigSignature == plain + "-nomsync"
               && Engine.environment(wine: URL(fileURLWithPath: "/nowhere/bin/wine"))["WINEMSYNC"] == "0",
               "and the session's programs and Steam's signature say so")
-        check(!Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, frameLimit: 60, upscaling: true, msyncWanted: nil) && !Engine.msync,
+        check(!Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, upscaling: true, msyncWanted: nil) && !Engine.msync,
               "a game joining that session leaves it as it is")
-        check(Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, frameLimit: 60, upscaling: true, msyncWanted: true)
+        check(Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, upscaling: true, msyncWanted: true)
               && Engine.msync && Engine.steamConfigSignature == plain, "the next game with it starts afresh, signature as before")
 
         gameRegistryRecord(temp)

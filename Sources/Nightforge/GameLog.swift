@@ -58,10 +58,11 @@ enum GameLog {
         return String(format: "%02d:%02d:%02d.%d", parts.tm_hour, parts.tm_min, parts.tm_sec, tenth)
     }
 
-    /// What a start on D3DMetal goes with, by name and 1/0: MetalFX for the game's DLSS, a frame limit,
+    /// What a start on D3DMetal goes with, by name and 1/0: MetalFX for the game's DLSS, whether Nightforge may hold a
+    /// frame limit (D3DMetalPace; which one stands in "Frame limit of …", and in the library's own line once it holds it),
     /// another GPU's identity, ray tracing, and Wine's Retina mode – so a live test can tell what was on.
     static func d3dMetalStart(_ game: String, environment: [String: String], retina: Bool) -> String {
-        let names = ["D3DM_ENABLE_METALFX", "D3DM_MAX_FPS", "D3DM_VENDOR_ID", "D3DM_DEVICE_ID", "D3DM_SUPPORT_DXR"]
+        let names = ["D3DM_ENABLE_METALFX", D3DMetalPace.marker, "D3DM_VENDOR_ID", "D3DM_DEVICE_ID", "D3DM_SUPPORT_DXR"]
         let settings = names.map { "\($0)=\(environment[$0]?.isEmpty == false ? 1 : 0)" } + ["retina=\(retina ? 1 : 0)"]
         return "\(game) starts on D3DMetal: " + settings.joined(separator: " ")
     }

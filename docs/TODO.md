@@ -423,9 +423,18 @@ Gebaut sind der Messlauf (`claude/messlauf-04`) und das Lernen des Bildtakts auf
   Spieletest lesen sie mit. Test `tests/D3DMetalPaceTest` (C-Regeln gegen den Swift-Leser, Takt, Pause, Lernen wie auf DXMT).
 - [ ] Live-Rest dazu: Block F2 in `docs/LIVETEST-0.4.md` (Zeilen im Protokoll, 60 → 40 beim nächsten Start). Wirkt 40 dort nicht
   gleichmäßiger als 60, das Lernen auf D3DMetal wieder abschalten (Anfang: `FramePacing.automaticLimit`).
-- [ ] Ein neu gelerntes Limit kostet auf D3DMetal einen Steam-Neustart, ebenso der Wechsel zwischen zwei D3DMetal-Spielen mit
-  verschiedenem Limit: `D3DM_MAX_FPS` steht in Steams Umgebung (`Engine.prepareLaunchEnvironment`). Bei DXMT steht das Limit in
-  `dxmt.conf`. Ohne Neustart ginge es nur mit Weg 1 in `docs/ENTWURF-SPIELWECHSEL.md` (Abschnitt 4), der auf eine Entscheidung wartet.
+- [x] **Das Limit auf D3DMetal kostet keinen Steam-Neustart mehr** (20.12., `claude/nachtpaket-04`, in keinem Spiel gesehen). Steams
+  Umgebung trägt nur noch die gleichbleibende Marke `NIGHTFORGE_D3DMETAL_PACE=1` (`D3DMetalPace.marker`), das Limit steht allein in der
+  Erlaubnisdatei, die jeder Start neu schreibt oder löscht. `D3DM_MAX_FPS` gibt es nicht mehr; D3DMetal 3.0 kannte den Namen nie. Ein
+  neu gelerntes Limit, zwei D3DMetal-Spiele mit 60 und 40 und der Wechsel zwischen mit und ohne Limit brauchen keinen Neustart.
+  Spiele mit Cheat-Schutz bekommen die Marke nie, Steam startet für sie neu wie bisher. Gemerkte Einstellungen mit der alten Variable
+  werden beim Lesen übersetzt. Tests: `EngineLayoutTest` (`antiCheatPace`, `paceAcrossGames`, `paceUnderAnotherGame`,
+  `paceFromOldSettings`), `D3DMetalPaceTest`.
+- [ ] Live-Rest dazu: der letzte Schritt von Block F2 (zwei D3DMetal-Spiele nacheinander, kein „Steam restarts for …“ wegen des Limits).
+- [ ] **Startet ein Spiel, während ein anderes in Steam läuft, merkt sich Nightforge Einstellungen, die dieses Steam nie bekam.**
+  Steam kann dann nicht neu starten, `prepareLaunchEnvironment` hält seine Werte aber für gesetzt, und der nächste Start desselben
+  Spiels fragt keinen Neustart mehr an. Für die D3DMetal-Marke ist das behoben (`Engine.steamBeganWithPace` liest, womit Steam
+  wirklich startete), für AVX, MetalFX, den Vulkan-Treiber und Retina nicht. Anfang: dieselbe Probe für alle Namen.
 - [x] „Am schnellsten“ und MetalFX ohne Retina-Schirm (14.12., `claude/metalfx-schnell-04`, nicht live gesehen). Die Zeilen im alten Befund
   waren verrutscht: `GameOptions.resolved` (`Launcher.swift:327`) setzte MetalFX bei „Am schnellsten“ immer auf an, die Automatik
   (`effectiveUpscaling`, `Launcher.swift:372`) prüfte `Hardware.current.retina`. Jetzt entscheidet die reine Funktion `MetalFXRule`
@@ -3217,7 +3226,7 @@ Gebaut und getestet (`tests/GameMenuTest`), aber noch nie live gesehen. Die Akti
     die Größenangaben und liest nur den einen Eintrag.
 - **MetalFX im Vulkan-Layer** (Retina für Vulkan-Spiele, PR #1): Die Metal-Seite ist geprüft, in einem Spiel noch nicht.
 - **MoltenVK 1.4.2** (PR #1) ist in keinem Spiel getestet. 1.4.0 scheiterte an Shadern von No Man's Sky.
-- **D3DM_MAX_FPS** wirkt jetzt über Steams Start-Umgebung. Ob die gelernte Bildratengrenze
+- **Bildratengrenze auf D3DMetal:** Das Limit steht seit 20.12. in der Erlaubnisdatei, nicht mehr in Steams Umgebung. Ob die gelernte Grenze
   (FramePacing) auch für D3DMetal-Spiele greift, prüft Block F2 in `docs/LIVETEST-0.4.md` (gebaut auf
   `claude/nachtpaket-04`). Für DXMT arbeitet sie: OxyRail schreibt seine Bildrate ins Log, hält 60 und bleibt deshalb bei 60 (28.10.). Ein Spiel, das 60 nicht hält, ist noch nicht durchgelaufen
   (es braucht mindestens drei volle Spielminuten am Stück, bevor das Limit auf 40 geht).

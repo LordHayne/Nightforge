@@ -352,8 +352,9 @@ enum Engine {
                                  msyncAllowed: Bool = msyncSwitch,
                                  exists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }) -> RememberedLaunch? {
         let memory = launchMemory(defaults)
-        guard let key = game ?? memory.order.last, let remembered = memory.games[key],
+        guard let key = game ?? memory.order.last, var remembered = memory.games[key],
               remembered.version == steamConfigVersion, !remembered.msync || msyncAllowed else { return nil }
+        remembered.environment = D3DMetalPace.carriedOver(remembered.environment)
         for (name, value) in remembered.environment where value.hasPrefix("/") && !name.hasSuffix("CACHE_DIR") && !name.hasSuffix("CACHE_PATH") {
             if !exists(value) { return nil }
         }
@@ -392,9 +393,9 @@ enum Engine {
 
     /// Sets what a game needs from Steam's environment: Rosetta's AVX hint, and D3DMetal's
     /// settings, which it only takes from there (Apple's readme): D3DM_ENABLE_METALFX hands DLSS to MetalFX.
-    /// D3DM_MAX_FPS is Nightforge's own: D3DMetal 3.0 doesn't know it, hide-steam-dock.dylib holds the limit with
-    /// it (D3DMetalPace), never for a game with an anti-cheat (`antiCheat`). A game on another layer leaves D3DMetal's as they
-    /// are, so going back and forth costs no restart. `retina`: Wine's Retina mode, which the
+    /// Nightforge's marker beside it (D3DMetalPace) lets hide-steam-dock.dylib hold the frame limit, never in a game with an
+    /// anti-cheat (`antiCheat`); the limit itself goes into the start's permit, so it isn't asked for here. A game on
+    /// another layer leaves both as they are, so going back and forth costs no restart. `retina`: Wine's Retina mode, which the
     /// session has to start with as well. `environment`: the game's own Wine switches
     /// (GameEnvironment), which the game before it may have had others of. `vulkan`: the driver its
     /// Vulkan goes to (`vulkanDriver`), nil leaves the one Steam has. `vulkanLoader`: the engine
@@ -402,7 +403,7 @@ enum Engine {
     /// to it (`kosmicKrispReady`). Once its switch is off, what it left in the session goes too, unless
     /// the game's own switches set it. `msyncWanted`: nil leaves the session as it is, as a game
     /// joining a running one has to. True when the running Steam has to restart.
-    static func prepareLaunchEnvironment(avx: Bool, d3dMetal: Bool, frameLimit: Int, upscaling: Bool,
+    static func prepareLaunchEnvironment(avx: Bool, d3dMetal: Bool, upscaling: Bool,
                                          retina: Bool = false, environment: [String: String] = [:],
                                          vulkan: VulkanDriver? = nil, vulkanLoader: [String: String] = [:],
                                          msyncWanted: Bool? = nil, antiCheat: Bool = false,
@@ -416,13 +417,14 @@ enum Engine {
         wanted["ROSETTA_ADVERTISE_AVX"] = avx ? nil : ""
         for name in GameEnvironment.allowed.keys { wanted[name] = environment[name] ?? "" }
         if d3dMetal {
-            wanted["D3DM_MAX_FPS"] = frameLimit > 0 ? String(frameLimit) : ""
+            // Also without a limit: the next D3DMetal game has one, and Steam can stay.
+            wanted[D3DMetalPace.marker] = "1"
             wanted["D3DM_ENABLE_METALFX"] = upscaling ? "1" : ""
         }
         // The frame limit on D3DMetal is held by Nightforge's library in the game's process (D3DMetalPace): a game
-        // with an anti-cheat or a cheat protection of its own never gets the variable that lets it in, whatever its
+        // with an anti-cheat or a cheat protection of its own never gets the marker that lets it in, whatever its
         // layer – a Steam that has it from the game before restarts.
-        if antiCheat { wanted["D3DM_MAX_FPS"] = "" }
+        if antiCheat { wanted[D3DMetalPace.marker] = "" }
         switch vulkan {
         case .kosmicKrisp(let folder):
             wanted.merge(kosmicKrispEnvironment(folder)) { _, new in new }
@@ -449,11 +451,22 @@ enum Engine {
         wanted = wanted.filter { name, value in (value.isEmpty ? nil : value) != gameEnvironment[name] }
         let session = msyncWanted ?? launch.msync
         launchSettings.withLock { [wanted] in $0 = (wanted, retina, session) }
-        let changed = changedParts(environment: launch.environment, to: wanted, retina: launch.retina, to: retina,
+        var changed = changedParts(environment: launch.environment, to: wanted, retina: launch.retina, to: retina,
                                    msync: launch.msync, to: session)
             + (launchD3DMetal != d3dMetalBefore ? ["d3dmetal"] : [])
+        // A start that came while another game ran in Steam couldn't restart it: these settings say otherwise, but that
+        // Steam still has the marker, or still lacks it. A game with an anti-cheat, or one on D3DMetal, has it put right.
+        if d3dMetal || antiCheat, !changed.contains(D3DMetalPace.marker),
+           let began = steamBeganWithPace(defaults: defaults), began != (wanted[D3DMetalPace.marker] != nil) {
+            changed.append(D3DMetalPace.marker)
+        }
         lastLaunchChanges.withLock { $0 = changed }
         return !changed.isEmpty
+    }
+
+    /// Whether the Steam started last began with D3DMetalPace's marker, by the signature noted at its start; nil without one.
+    static func steamBeganWithPace(defaults: UserDefaults = .standard) -> Bool? {
+        defaults.string(forKey: "steamConfigSignature").map { $0.contains(D3DMetalPace.marker + "=1") }
     }
 
     /// What `prepareLaunchEnvironment` changed last time, by name only (for "Steam restarts for …").
@@ -487,14 +500,15 @@ enum Engine {
     static var retinaModeApplied: Bool { UserDefaults.standard.bool(forKey: "retinaMode") }
 
     /// What a game started straight by Nightforge (not through Steam) gets on top of `gameEnvironment`:
-    /// the same as `prepareLaunchEnvironment` hands Steam ("" takes a variable away).
+    /// the same as `prepareLaunchEnvironment` hands Steam ("" takes a variable away). D3DMetalPace's marker only with a
+    /// limit: no other game starts in this environment.
     static func directLaunchEnvironment(avx: Bool, d3dMetal: Bool, frameLimit: Int, upscaling: Bool,
                                         vulkan: VulkanDriver? = nil, antiCheat: Bool = false) -> [String: String] {
         var environment = gameEnvironment
         if !avx { environment["ROSETTA_ADVERTISE_AVX"] = nil }
         if d3dMetal {
             // Never for a game with an anti-cheat (D3DMetalPace).
-            if frameLimit > 0, !antiCheat { environment["D3DM_MAX_FPS"] = String(frameLimit) }
+            if frameLimit > 0, !antiCheat { environment[D3DMetalPace.marker] = "1" }
             if upscaling { environment["D3DM_ENABLE_METALFX"] = "1" }
         }
         if case .kosmicKrisp(let folder) = vulkan { environment.merge(kosmicKrispEnvironment(folder)) { _, new in new } }

@@ -16,8 +16,9 @@ enum DockHider {
     static let name = "hide-steam-dock.dylib"
     /// Raised when a change of the library has to reach a session that runs already: Steam restarts, and
     /// the session it ran in ends (Engine.applyLibraryVersion, which since 0.3.5 goes by `fingerprint()` as well). 1: the network order (wrapper/network-order.c).
-    /// 2: the frame limit on D3DMetal (wrapper/d3dmetal-pace.m). 3: that one's frame rate in wine.log. The number alone
-    /// brings nothing over any more, the content does; it's there for wine.log, which names it.
+    /// 2: the frame limit on D3DMetal (wrapper/d3dmetal-pace.m). 3: that one's frame rate in wine.log,
+    /// its limit from the permit alone. The number alone brings nothing over any more, the content does; it's there for
+    /// wine.log, which names it.
     static let sessionVersion = 3
     private static let lock = NSLock()
     /// The library put in place from `bundled`, and the file it left in the data folder: once per run of Nightforge,

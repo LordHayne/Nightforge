@@ -118,8 +118,11 @@ struct D3DMetalPaceTest {
         check(play(loading, .d3dmetal, lines([(30, 170)])) == 60, "under three full minutes: nothing learned")
         let handsOff = GameID.steam(999_999_924)
         check(D3DMetalPace.permit(limit: 60, gameFolder: #"C:\Games\Test"#, handsOff: true, d3dMetal: true) == nil
-              && Engine.directLaunchEnvironment(avx: true, d3dMetal: true, frameLimit: 60, upscaling: false, antiCheat: true)["D3DM_MAX_FPS"] == nil,
-              "a game with a cheat protection: neither permit nor variable, so no hook and no line")
+              && Engine.directLaunchEnvironment(avx: true, d3dMetal: true, frameLimit: 60, upscaling: false, antiCheat: true)[D3DMetalPace.marker] == nil,
+              "a game with a cheat protection: neither permit nor marker, so no hook and no line")
+        // The app sets the variable the library reads.
+        let header = (try? String(contentsOfFile: "wrapper/d3dmetal-pace.h", encoding: .utf8)) ?? ""
+        check(header.contains("#define NIGHTFORGE_PACE_MARKER \"\(D3DMetalPace.marker)\"\n"), "one name for the marker, in the app and in the library")
         check(play(handsOff, .d3dmetal, "info:  [nightforge] Start of Game: d3dmetal on winecx@4.7.3\n") == 60 && state(handsOff)?.heldSessions == 0,
               "… and nothing learned for it")
         // What D3DMetal learned is D3DMetal's: the same game on DXMT starts over (Context.graphics).

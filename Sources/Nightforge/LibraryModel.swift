@@ -5751,7 +5751,7 @@ final class LibraryModel: ObservableObject {
                     : GameEnvironment.wanted(for: game.gameID, profile: profile)
                 let settingsChanged = viaSteam && game.bottle.isBuiltIn &&
                    (Engine.prepareLaunchEnvironment(avx: recipe.avx, d3dMetal: layer == .d3dmetal,
-                                                   frameLimit: frameLimit, upscaling: options.effectiveUpscaling(profile: profile),
+                                                   upscaling: options.effectiveUpscaling(profile: profile),
                                                    retina: options.retina(profile: profile, layer: layer, analysis: analysis),
                                                    environment: gameEnvironment,
                                                    vulkan: vulkan,
@@ -5874,6 +5874,7 @@ final class LibraryModel: ObservableObject {
                 // 21.11.2026 the game started seconds after the player had gone back (F3).
                 if Task.isCancelled { return }
                 // The permit for Nightforge's frame limit on D3DMetal: this game's start only, never one with an anti-cheat.
+                // The limit is said nowhere else, so every start writes the permit or takes it away.
                 if game.bottle.isBuiltIn {
                     let installDir = game.installDir, d3dMetal = layer == .d3dmetal
                     await Engine.offMain { D3DMetalPace.prepare(limit: frameLimit, installDir: installDir, handsOff: handsOff, d3dMetal: d3dMetal) }

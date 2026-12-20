@@ -56,10 +56,14 @@ enum CleanEnvironment {
         "DISABLE_NIGHTFORGE_": "the switch that keeps Nightforge's Vulkan layer out",
     ]
 
+    /// Of those families, what only a game's start may set: the marker for the frame limit on D3DMetal (D3DMetalPace.marker,
+    /// the same name by CleanEnvironmentTest) – a game with an anti-cheat must never have it.
+    static let startsOnly: Set<String> = ["NIGHTFORGE_D3DMETAL_PACE"]
+
     /// Whether a variable of the environment Nightforge was started with goes on to what it starts. DYLD_* never: it loads
-    /// code into every program (Nightforge's own library comes after the filter).
+    /// code into every program (Nightforge's own library comes after the filter). Nor `startsOnly`.
     static func keeps(_ name: String) -> Bool {
-        if name.hasPrefix("DYLD_") { return false }
+        if name.hasPrefix("DYLD_") || startsOnly.contains(name) { return false }
         return system[name] != nil || name.hasPrefix(localePrefix) || ownPrefixes.keys.contains { name.hasPrefix($0) }
     }
 

@@ -122,36 +122,40 @@ int main(int argc, char **argv) {
     }
     const char *permit = "60\nC:\\Program Files (x86)\\Steam\\steamapps\\common\\Black Myth\n";
     const char *game = "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Black Myth\\b1\\Binaries\\Win64\\b1.exe";
-    check(nightforge_pace_limit("60", permit, game) == 60, "limit, permit and the game's program agree: 60");
-    check(nightforge_pace_limit("60", permit, "c:/program files (x86)/steam/steamapps/common/black myth/b1.exe") == 60,
+    check(nightforge_pace_limit("1", permit, game) == 60, "marker, permit and the game's program agree: the permit's 60");
+    check(nightforge_pace_limit("1", permit, "c:/program files (x86)/steam/steamapps/common/black myth/b1.exe") == 60,
           "case and slashes don't count");
-    check(nightforge_pace_limit("60", "60\nC:\\Program Files (x86)\\Steam\\steamapps\\common\\Black Myth\\\n", game) == 60,
+    check(nightforge_pace_limit("1", "60\nC:\\Program Files (x86)\\Steam\\steamapps\\common\\Black Myth\\\n", game) == 60,
           "a folder with a backslash at its end");
-    check(nightforge_pace_limit("60", "60\nZ:\\Volumes\\Games\\common\\Black Myth\n",
+    check(nightforge_pace_limit("1", "60\nZ:\\Volumes\\Games\\common\\Black Myth\n",
                                 "Z:\\Volumes\\Games\\common\\Black Myth\\b1.exe") == 60, "a game on a drive (Z:)");
 
     // Anything missing or not agreeing: no limit, nothing hooked.
-    check(nightforge_pace_limit(NULL, permit, game) == 0, "no D3DM_MAX_FPS: nothing");
-    check(nightforge_pace_limit("", permit, game) == 0, "an empty D3DM_MAX_FPS: nothing");
-    check(nightforge_pace_limit("60", NULL, game) == 0, "no permit (a game with an anti-cheat, or none written): nothing");
-    check(nightforge_pace_limit("60", "", game) == 0, "an empty permit: nothing");
-    check(nightforge_pace_limit("60", permit, NULL) == 0, "no program name: nothing");
-    check(nightforge_pace_limit("60", "30\nC:\\Program Files (x86)\\Steam\\steamapps\\common\\Black Myth\n", game) == 0,
-          "the permit names another limit (a start before this one): nothing");
-    check(nightforge_pace_limit("60", permit, "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Overwatch\\Overwatch.exe") == 0,
-          "another game than the permit's (Steam's environment from the game before): nothing");
-    check(nightforge_pace_limit("60", permit, "C:\\Program Files (x86)\\Steam\\steam.exe") == 0, "Steam itself: nothing");
-    check(nightforge_pace_limit("60", permit, "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Black Myth 2\\b2.exe") == 0,
+    check(nightforge_pace_limit(NULL, permit, game) == 0, "no marker (a game with an anti-cheat): nothing, whatever the permit says");
+    check(nightforge_pace_limit("", permit, game) == 0, "an empty marker: nothing");
+    check(nightforge_pace_limit("0", permit, game) == 0 && nightforge_pace_limit("60", permit, game) == 0
+          && nightforge_pace_limit("1 ", permit, game) == 0, "a marker that isn't \"1\": nothing");
+    check(nightforge_pace_marked("1") && !nightforge_pace_marked(NULL) && !nightforge_pace_marked("") && !nightforge_pace_marked("11"),
+          "only \"1\" is the marker: without it the process doesn't even watch for D3DMetal");
+    check(nightforge_pace_limit("1", NULL, game) == 0, "no permit (a game with an anti-cheat, or none written): nothing");
+    check(nightforge_pace_limit("1", "", game) == 0, "an empty permit: nothing");
+    check(nightforge_pace_limit("1", permit, NULL) == 0, "no program name: nothing");
+    check(nightforge_pace_limit("1", "40\nC:\\Program Files (x86)\\Steam\\steamapps\\common\\Black Myth\n", game) == 40,
+          "the next start's permit, the same environment: its limit");
+    check(nightforge_pace_limit("1", permit, "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Overwatch\\Overwatch.exe") == 0,
+          "another game than the permit's: nothing");
+    check(nightforge_pace_limit("1", permit, "C:\\Program Files (x86)\\Steam\\steam.exe") == 0, "Steam itself: nothing");
+    check(nightforge_pace_limit("1", permit, "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Black Myth 2\\b2.exe") == 0,
           "a folder whose name only begins like the permit's: nothing");
-    check(nightforge_pace_limit("60", permit, "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Black Myth") == 0,
+    check(nightforge_pace_limit("1", permit, "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Black Myth") == 0,
           "the folder itself is no program: nothing");
-    check(nightforge_pace_limit("60", "60\nC:\\\n", "C:\\anything.exe") == 0, "a whole drive as the folder: nothing");
-    check(nightforge_pace_limit("60", "60\nGames\n", "Games\\x.exe") == 0, "a folder without a drive: nothing");
-    check(nightforge_pace_limit("0", "0\nC:\\Games\\X\n", "C:\\Games\\X\\x.exe") == 0, "limit 0: nothing");
-    check(nightforge_pace_limit("1001", "1001\nC:\\Games\\X\n", "C:\\Games\\X\\x.exe") == 0, "past 1000: nothing");
-    check(nightforge_pace_limit("60x", "60\nC:\\Games\\X\n", "C:\\Games\\X\\x.exe") == 0, "not a number: nothing");
-    check(nightforge_pace_limit("60", "60 C:\\Games\\X\n", "C:\\Games\\X\\x.exe") == 0, "a permit in another shape: nothing");
-    check(nightforge_pace_limit("99999999999999999999", "60\nC:\\Games\\X\n", "C:\\Games\\X\\x.exe") == 0, "a huge number: nothing");
+    check(nightforge_pace_limit("1", "60\nC:\\\n", "C:\\anything.exe") == 0, "a whole drive as the folder: nothing");
+    check(nightforge_pace_limit("1", "60\nGames\n", "Games\\x.exe") == 0, "a folder without a drive: nothing");
+    check(nightforge_pace_limit("1", "0\nC:\\Games\\X\n", "C:\\Games\\X\\x.exe") == 0, "limit 0: nothing");
+    check(nightforge_pace_limit("1", "1001\nC:\\Games\\X\n", "C:\\Games\\X\\x.exe") == 0, "past 1000: nothing");
+    check(nightforge_pace_limit("1", "60x\nC:\\Games\\X\n", "C:\\Games\\X\\x.exe") == 0, "not a number: nothing");
+    check(nightforge_pace_limit("1", "60 C:\\Games\\X\n", "C:\\Games\\X\\x.exe") == 0, "a permit in another shape: nothing");
+    check(nightforge_pace_limit("1", "99999999999999999999\nC:\\Games\\X\n", "C:\\Games\\X\\x.exe") == 0, "a huge number: nothing");
 
     check(nightforge_is_d3dmetal("/x/Wine/lib/external/D3DMetal.framework/Versions/A/D3DMetal"), "D3DMetal.framework is D3DMetal");
     check(!nightforge_is_d3dmetal("/x/graphics/x86_64-unix/winemetal.so"), "DXMT's winemetal.so isn't");
@@ -161,14 +165,13 @@ int main(int argc, char **argv) {
     // Every limit FramePacing may come to on any screen passes (25 on 50 Hz in Low Power Mode, up to a fast screen's rate).
     int every = 1;
     for (int limit = 20; limit <= 480; limit++) {
-        char wanted[16], text[64];
-        snprintf(wanted, sizeof wanted, "%d", limit);
+        char text[64];
         snprintf(text, sizeof text, "%d\nC:\\Games\\X\n", limit);
-        every = every && nightforge_pace_limit(wanted, text, "C:\\Games\\X\\x.exe") == limit;
+        every = every && nightforge_pace_limit("1", text, "C:\\Games\\X\\x.exe") == limit;
     }
     check(every, "every limit from 20 to 480 is taken as it is");
 
     counting();
-    printf(failures ? "%d rule check(s) failed\n" : "✓ the rules: limit, permit and program have to agree; the frame rate's rhythm, a pause, the line\n", failures);
+    printf(failures ? "%d rule check(s) failed\n" : "✓ the rules: marker, permit and program have to agree; the frame rate's rhythm, a pause, the line\n", failures);
     return failures ? 1 : 0;
 }

@@ -89,7 +89,7 @@ Wukong Benchmark Tool (D3DMetal, ohne Anti-Cheat), Sperre 60, Messung über die 
 ## Gebaut (Weg A)
 
 - `wrapper/d3dmetal-pace.m` (+ Regeln in `d3dmetal-pace-rules.c`, in `hide-steam-dock.dylib`): Der Prozess beobachtet
-  das Laden nur, wenn `D3DM_MAX_FPS` gesetzt ist. Er hängt sich ein, wenn D3DMetal.framework lädt, die Freigabedatei
+  das Laden nur, wenn `D3DM_MAX_FPS` gesetzt ist (seit 20.12. die Marke, siehe unten). Er hängt sich ein, wenn D3DMetal.framework lädt, die Freigabedatei
   `~/Library/Application Support/Nightforge/d3dmetal-pace` („<Limit>\n<Windows-Ordner des Spiels>“) dasselbe Limit
   nennt, `argv[0]` (Wines Windows-Pfad des Programms) in diesem Ordner liegt und `_MTLCommandBuffer`
   `presentDrawable:` sowie `presentDrawable:afterMinimumDuration:` hat. Sonst ändert sich nichts, auch nicht der Sync.
@@ -104,6 +104,29 @@ Wukong Benchmark Tool (D3DMetal, ohne Anti-Cheat), Sperre 60, Messung über die 
   mit Bild unter D3DMetals Namen; sieben Fälle) und `EngineLayoutTest.antiCheatPace` (alle Wege und die Freigabe).
 - Bleibt: `GameTestMeasure` und die Läuft-Liste zählen D3DMetal weiter als „hält kein Limit“, bis die Messung zeigt,
   dass die Sperre hält. A2 (vorher auf der CPU warten) ist eine Notiz für nach der Messung.
+
+## Das Limit nur in der Erlaubnisdatei (`claude/nachtpaket-04`, 20.12.)
+
+Bis hierher stand das Limit zweimal: als `D3DM_MAX_FPS` in Steams Umgebung und in der Erlaubnisdatei. Die Umgebung kostete bei jedem anderen
+Limit einen Steam-Neustart (5–29 s). Jetzt trägt sie nur die Marke `NIGHTFORGE_D3DMETAL_PACE=1`, das Limit steht allein in der Datei.
+
+- **Name:** D3DMetal 3.0 kennt `D3DM_MAX_FPS` nicht (`grep -a` über alle Dateien der Fassung: 28 `D3DM_`-Namen, keiner für die
+  Bildrate). Eine 4.x-Fassung lag nicht vor; mit eigenem Namen ist es gleich, ob sie den alten kennt.
+- **Wer die Marke bekommt:** jedes D3DMetal-Spiel ohne Cheat-Schutz über Steam, auch ohne Limit, damit das nächste mit Limit keinen Neustart
+  braucht. Im Direktstart (Epic, GOG) nur mit Limit, dort erbt sie kein anderes Spiel. Nie ein Spiel mit `NextStart.handsOff`: Steam startet
+  dafür neu. Aus der Umgebung, mit der Nightforge selbst gestartet wurde, kommt sie nicht durch (`CleanEnvironment`).
+- **Kann Steam nicht neu starten**, weil ein anderes Spiel darin läuft, hält die fehlende Erlaubnis die Bibliothek draußen. Der nächste
+  Start auf D3DMetal oder mit Cheat-Schutz holt den Neustart nach (`Engine.steamBeganWithPace`).
+- **Was der Vergleich beider Limits abfing:** (1) ein Spiel mit neuem Limit in einem Steam, das nicht neu starten konnte: früher ohne Limit,
+  jetzt mit dem richtigen; (2) ein Start an Nightforge vorbei aus Steams eigenem Fenster. Dort gilt die Datei des letzten Starts über
+  Nightforge, also nur für genau dieses Spiel und mit dem Limit, das es zuletzt hatte. Das war bisher auch so, solange Steam sein Limit noch
+  trug. Andere Spiele scheitern am Ordner. Nach einem Absturz von Nightforge gilt dasselbe bis zum nächsten Start.
+- **Neustart durch den Launcher des Spiels:** Die Datei bleibt bis zum nächsten Start über Nightforge liegen, das Limit gilt also weiter.
+- **Kosten der Marke:** Ein Prozess mit ihr sieht beim Start einmal alle geladenen Bibliotheken durch, gemessen 1,1 ms (x86_64 unter
+  Rosetta, M5 Pro, Median aus 60 Starts). Neu betrifft das nur Steam-Sitzungen, deren letztes D3DMetal-Spiel ohne Limit lief.
+- **Ältere Einstellungen:** Gemerkte Umgebungen mit `D3DM_MAX_FPS` werden beim Lesen zur Marke (`D3DMetalPace.carriedOver`). Eine ohne Limit
+  gemerkte D3DMetal-Umgebung hat nichts zum Übersetzen und kostet einmal einen Neustart.
+- `DockHider.sessionVersion` bleibt 3: noch nicht ausgeliefert, und ob eine Sitzung endet, entscheidet der Inhalt der Bibliothek.
 
 ## Die Bildrate im Protokoll (`claude/nachtpaket-04`)
 

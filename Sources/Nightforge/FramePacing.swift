@@ -8,8 +8,8 @@ import Foundation
 /// start Nightforge reads its last session and moves the automatic limit down when it didn't hold. After a
 /// few sessions that held, it tries the next higher limit again – less often each time that fails.
 /// On D3DMetal a game with an anti-cheat or a cheat protection of its own gets neither limit nor line
-/// (D3DMetalPace), so nothing is learned for it. There a limit that moved comes with Steam's environment
-/// (D3DM_MAX_FPS): the start after it restarts Steam once, as for any of D3DMetal's settings.
+/// (D3DMetalPace), so nothing is learned for it. There a limit that moved comes with the start's permit, as it does
+/// with dxmt.conf on DXMT: no Steam restart for it.
 /// Each energy mode keeps a limit of its own (`key`): a start in Low Power Mode or High Power never
 /// wipes what normal play learned, nor the other way round.
 enum FramePacing {

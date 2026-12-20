@@ -72,20 +72,29 @@ run() {
   esac
 }
 
+# What Steam hands every game it starts; the same for all of them, so no restart between two.
+MARKER="$(sed -n 's/^#define NIGHTFORGE_PACE_MARKER "\(.*\)"$/\1/p' wrapper/d3dmetal-pace.h)"
+[ -n "$MARKER" ] || { echo "✗ no marker in wrapper/d3dmetal-pace.h"; exit 1; }
 printf '60\nC:\\Program Files (x86)\\Steam\\steamapps\\common\\Test Game\n' > "$PERMIT"
-run "D3DMetal, limit, permit and the game's program" "redirected 3 sync 1" "$GAME" "$D3DMETAL" D3DM_MAX_FPS=60
-run "no D3DMetal loaded (DXMT, DXVK, Steam)" "redirected 0 sync 0" "$GAME" "$WORK/other/winemetal.so" D3DM_MAX_FPS=60
-run "nothing loaded" "redirected 0 sync 0" "$GAME" "-" D3DM_MAX_FPS=60
-run "no D3DM_MAX_FPS (an anti-cheat game's environment)" "redirected 0 sync 0" "$GAME" "$D3DMETAL"
-run "another game than the permit's (Steam's environment from the game before)" "redirected 0 sync 0" \
-  'C:\Program Files (x86)\Steam\steamapps\common\Overwatch\Overwatch.exe' "$D3DMETAL" D3DM_MAX_FPS=60
-run "a limit other than the permit's" "redirected 0 sync 0" "$GAME" "$D3DMETAL" D3DM_MAX_FPS=30
+run "D3DMetal, marker, permit and the game's program" "redirected 3 sync 1" "$GAME" "$D3DMETAL" "$MARKER=1"
+run "no D3DMetal loaded (DXMT, DXVK, Steam)" "redirected 0 sync 0" "$GAME" "$WORK/other/winemetal.so" "$MARKER=1"
+run "nothing loaded" "redirected 0 sync 0" "$GAME" "-" "$MARKER=1"
+run "no marker (an anti-cheat game's environment), the permit there" "redirected 0 sync 0" "$GAME" "$D3DMETAL"
+run "a marker that isn't 1" "redirected 0 sync 0" "$GAME" "$D3DMETAL" "$MARKER=0"
+run "the variable a Steam of an older Nightforge has, no marker" "redirected 0 sync 0" "$GAME" "$D3DMETAL" D3DM_MAX_FPS=60
+run "another game than the permit's" "redirected 0 sync 0" \
+  'C:\Program Files (x86)\Steam\steamapps\common\Overwatch\Overwatch.exe' "$D3DMETAL" "$MARKER=1"
 # Metal handing on to presentDrawable: from inside afterMinimumDuration: Metal's own, once – no loop, no crash (S1).
-run "Metal calls presentDrawable: back from inside" "redirected 3 sync 1" "$GAME" "$D3DMETAL" D3DM_MAX_FPS=60 NIGHTFORGE_TEST_REENTER=1
+run "Metal calls presentDrawable: back from inside" "redirected 3 sync 1" "$GAME" "$D3DMETAL" "$MARKER=1" NIGHTFORGE_TEST_REENTER=1
 printf '40\nC:\\Program Files (x86)\\Steam\\steamapps\\common\\Test Game\n' > "$PERMIT"
-run "the limit FramePacing goes down to: 1/40 s" "redirected 3 sync 1" "$GAME" "$D3DMETAL" D3DM_MAX_FPS=40 NIGHTFORGE_TEST_LIMIT=40
+run "the next start's permit in the same Steam, the limit FramePacing goes down to: 1/40 s" "redirected 3 sync 1" "$GAME" "$D3DMETAL" \
+  "$MARKER=1" NIGHTFORGE_TEST_LIMIT=40
+OTHER='C:\Program Files (x86)\Steam\steamapps\common\Other Game\game.exe'
+printf '60\nC:\\Program Files (x86)\\Steam\\steamapps\\common\\Other Game\n' > "$PERMIT"
+run "another game after it in the same Steam, at 60" "redirected 3 sync 1" "$OTHER" "$D3DMETAL" "$MARKER=1"
+run "the game before, started past Nightforge now: the permit isn't its" "redirected 0 sync 0" "$GAME" "$D3DMETAL" "$MARKER=1"
 rm -f "$PERMIT"
-run "no permit (Nightforge took it away for a game with an anti-cheat)" "redirected 0 sync 0" "$GAME" "$D3DMETAL" D3DM_MAX_FPS=60
+run "no permit (a start without a limit, or of a game with an anti-cheat)" "redirected 0 sync 0" "$GAME" "$D3DMETAL" "$MARKER=1"
 
-if [ $failed = 0 ]; then echo "✓ the library: hooks D3DMetal's presents and counts them only where limit, permit, program and D3DMetal agree"; fi
+if [ $failed = 0 ]; then echo "✓ the library: hooks D3DMetal's presents and counts them only where marker, permit, program and D3DMetal agree"; fi
 exit $failed

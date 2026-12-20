@@ -260,6 +260,7 @@ wenn sie einer Version zugeordnet sind.
       (`claude/messlauf-04`: eine Messzeile je Lauf, Zustand des Macs am Anfang und Ende, `scripts/messlauf-vergleich.py`;
       noch in keinem Spiel gelaufen) und, seit 20.12., der Bildtakt auf D3DMetal (`claude/nachtpaket-04`: Nightforges Bibliothek
       schreibt dort die Bildrate ins Protokoll, `FramePacing` lernt daraus wie auf DXMT; live offen, F2); die übrigen Hebel nicht.
+      Ein anderes Limit auf D3DMetal startet Steam nicht mehr neu, weil es nur noch in der Erlaubnisdatei des Starts steht.
       Die Messrunde ist Block F in `docs/LIVETEST-0.4.md`.
 
 ### 0.5: „Mehr Stores“

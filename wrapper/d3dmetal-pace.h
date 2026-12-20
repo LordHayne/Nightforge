@@ -5,13 +5,21 @@
 #include <stddef.h>
 #include <stdint.h>
 
+// The marker in a process's environment, "1" where its Steam (or a store game's own start) may hold a limit on D3DMetal
+// (D3DMetalPace.marker in the app). Never there for a game with an anti-cheat or a cheat protection of its own. It says
+// nothing of the limit, so Steam keeps it from one D3DMetal game to the next.
+#define NIGHTFORGE_PACE_MARKER "NIGHTFORGE_D3DMETAL_PACE"
+
+// Whether `marker`, the variable's value or NULL, is that "1".
+int nightforge_pace_marked(const char *marker);
+
 // The limit a process gets, 0 for none. Three things have to agree, each from a different place:
-// `limit` – D3DM_MAX_FPS from the environment the process inherited (1…1000);
+// `marker` – NIGHTFORGE_PACE_MARKER from the environment the process inherited;
 // `permit` – the text of Nightforge's permit file, written for one start only and never for a game with an
-//   anti-cheat or a cheat protection of its own: "<limit>\n<Windows folder of the game>\n";
+//   anti-cheat or a cheat protection of its own: "<limit>\n<Windows folder of the game>\n", the limit 1…1000;
 // `program` – the process's argv[0], which Wine sets to the Windows path of the program it runs.
-// The program has to lie in the permit's folder (case and slashes aside), and the permit has to name the same limit.
-int nightforge_pace_limit(const char *limit, const char *permit, const char *program);
+// The program has to lie in the permit's folder (case and slashes aside).
+int nightforge_pace_limit(const char *marker, const char *permit, const char *program);
 
 // Whether `image` (a path dyld loads) is Apple's D3DMetal.framework.
 int nightforge_is_d3dmetal(const char *image);

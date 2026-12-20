@@ -4,10 +4,11 @@
 // process gets that too: each frame is shown no sooner than 1/limit seconds after the one before, on the
 // display's beat. For that beat to count, the layer's display sync stays on.
 //
-// Only in a process that loads D3DMetal.framework, with D3DM_MAX_FPS in its environment, a permit file that
-// Nightforge wrote for this one game's start (never for one with an anti-cheat or a cheat protection of its own),
-// and Metal's class and methods there. Anything missing: nothing is changed, not even the sync. One line in the
-// log when it takes hold. docs/ENTWURF-D3DMETAL-FPS.md.
+// Only in a process that loads D3DMetal.framework, with Nightforge's marker in its environment (d3dmetal-pace.h), a
+// permit file that Nightforge wrote for this one game's start (neither ever for a game with an anti-cheat or a cheat
+// protection of its own), and Metal's class and methods there. The limit stands in the permit alone, read once when D3DMetal loads.
+// Anything missing: nothing is changed, not even the sync. One line in the log when it takes hold.
+// docs/ENTWURF-D3DMETAL-FPS.md.
 //
 // The same frames are counted on their way through, and their rate goes to the log every 10 s for two minutes, then every
 // minute – the line DXMT and Nightforge's Vulkan layer write, so FramePacing.swift learns on D3DMetal too which limit the
@@ -92,7 +93,7 @@ static char *permitText(void) {
 static void takeHold(void) {
     char **argv = *_NSGetArgv();
     char *permit = permitText();
-    int limit = nightforge_pace_limit(getenv("D3DM_MAX_FPS"), permit, argv ? argv[0] : NULL);
+    int limit = nightforge_pace_limit(getenv(NIGHTFORGE_PACE_MARKER), permit, argv ? argv[0] : NULL);
     free(permit);
     if (!limit) return;
     if (!dlopen("/System/Library/Frameworks/Metal.framework/Metal", RTLD_NOW | RTLD_NOLOAD)
@@ -121,7 +122,8 @@ static void imageAdded(const struct mach_header *header, intptr_t slide) {
 }
 
 __attribute__((constructor)) static void watchForD3DMetal(void) {
-    // Not in a process without a limit to hold: Steam and every game on another layer go without even the watch.
-    if (!getenv("D3DM_MAX_FPS")) return;
+    // Not in a process without the marker – a game with an anti-cheat, a Steam no D3DMetal game was played in yet:
+    // those go without even the watch.
+    if (!nightforge_pace_marked(getenv(NIGHTFORGE_PACE_MARKER))) return;
     _dyld_register_func_for_add_image(imageAdded);
 }

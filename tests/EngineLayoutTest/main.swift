@@ -52,35 +52,35 @@ struct EngineLayoutTest {
         Engine.launchEnvironment = [:]
         Engine.launchRetina = false
         Engine.msync = true
-        // Black Myth: Wukong on D3DMetal, limit 60 and MetalFX, after nothing.
-        check(Engine.prepareLaunchEnvironment(avx: true, d3dMetal: true, frameLimit: 60, upscaling: true)
-              && Engine.launchChanges == ["D3DM_ENABLE_METALFX", "D3DM_MAX_FPS"], "a D3DMetal game: its two variables, sorted")
-        check(!Engine.prepareLaunchEnvironment(avx: true, d3dMetal: true, frameLimit: 60, upscaling: true) && Engine.launchChanges.isEmpty,
+        // Black Myth: Wukong on D3DMetal with MetalFX, after nothing.
+        check(Engine.prepareLaunchEnvironment(avx: true, d3dMetal: true, upscaling: true)
+              && Engine.launchChanges == ["D3DM_ENABLE_METALFX", D3DMetalPace.marker], "a D3DMetal game: its two variables, sorted")
+        check(!Engine.prepareLaunchEnvironment(avx: true, d3dMetal: true, upscaling: true) && Engine.launchChanges.isEmpty,
               "the same game again: nothing, no restart")
         // A DXMT game without AVX: D3DMetal's variables stay (they do nothing there), AVX goes.
-        check(Engine.prepareLaunchEnvironment(avx: false, d3dMetal: false, frameLimit: 60, upscaling: false)
+        check(Engine.prepareLaunchEnvironment(avx: false, d3dMetal: false, upscaling: false)
               && Engine.launchChanges == ["ROSETTA_ADVERTISE_AVX"], "a DXMT game without AVX after it: only Rosetta's AVX")
-        check(Engine.prepareLaunchEnvironment(avx: false, d3dMetal: false, frameLimit: 60, upscaling: false,
+        check(Engine.prepareLaunchEnvironment(avx: false, d3dMetal: false, upscaling: false,
                                               retina: true, environment: ["WINE_SIMULATE_WRITECOPY": "1"], msyncWanted: false)
               && Engine.launchChanges == ["WINE_SIMULATE_WRITECOPY", "retina", "msync"], "a profile's switch, Retina and msync: by name")
-        check(Engine.prepareLaunchEnvironment(avx: false, d3dMetal: false, frameLimit: 60, upscaling: false, retina: true,
+        check(Engine.prepareLaunchEnvironment(avx: false, d3dMetal: false, upscaling: false, retina: true,
                                               vulkan: .kosmicKrisp(URL(fileURLWithPath: "/Users/someone/kk")), msyncWanted: false)
               && Engine.launchChanges.contains("CX_LIBVULKAN") && Engine.launchChanges.contains("WINE_SIMULATE_WRITECOPY")
               && !Engine.launchChanges.contains { $0.contains("/") || $0.contains("someone") },
               "KosmicKrisp: the variables' names, never their paths")
-        // A game with a cheat protection after a D3DMetal game: the limit's variable goes, and the line says so.
-        _ = Engine.prepareLaunchEnvironment(avx: true, d3dMetal: true, frameLimit: 60, upscaling: true, retina: true, msyncWanted: false)
-        check(Engine.prepareLaunchEnvironment(avx: true, d3dMetal: true, frameLimit: 60, upscaling: true, retina: true, msyncWanted: false,
-                                              antiCheat: true) && Engine.launchChanges == ["D3DM_MAX_FPS"],
-              "a game with a cheat protection after it: D3DM_MAX_FPS goes, by name")
+        // A game with a cheat protection after a D3DMetal game: the frame limit's marker goes, and the line says so.
+        _ = Engine.prepareLaunchEnvironment(avx: true, d3dMetal: true, upscaling: true, retina: true, msyncWanted: false)
+        check(Engine.prepareLaunchEnvironment(avx: true, d3dMetal: true, upscaling: true, retina: true, msyncWanted: false,
+                                              antiCheat: true) && Engine.launchChanges == [D3DMetalPace.marker],
+              "a game with a cheat protection after it: the frame limit's marker goes, by name")
 
         check(Engine.changedParts(environment: ["A": "1", "B": "x"], to: ["B": "y", "C": "2"], retina: false, to: false, msync: true, to: true)
               == ["A", "B", "C"], "gone, changed, new: each once, sorted")
         check(Engine.changedParts(environment: [:], to: [:], retina: true, to: true, msync: false, to: false).isEmpty, "nothing changed: nothing")
-        check(LibraryModel.restartParts(settings: ["D3DM_MAX_FPS"], program: true, debug: true, frameLog: true)
-              == ["D3DM_MAX_FPS", "program", "debug", "framelog"], "the program, a closer look and the frame log after the settings")
-        check(LibraryModel.restartReason(stuck: false, parts: ["D3DM_MAX_FPS", "retina"])
-              == ": the game's settings come with its environment (D3DM_MAX_FPS, retina)", "the line names them")
+        check(LibraryModel.restartParts(settings: ["D3DM_ENABLE_METALFX"], program: true, debug: true, frameLog: true)
+              == ["D3DM_ENABLE_METALFX", "program", "debug", "framelog"], "the program, a closer look and the frame log after the settings")
+        check(LibraryModel.restartReason(stuck: false, parts: ["D3DM_ENABLE_METALFX", "retina"])
+              == ": the game's settings come with its environment (D3DM_ENABLE_METALFX, retina)", "the line names them")
         check(LibraryModel.restartReason(stuck: true, parts: ["program"])
               == ": it got stuck signing in, and the game's settings come with its environment (program)", "… after a stuck sign-in")
         check(LibraryModel.restartReason(stuck: true, parts: []) == ": it got stuck signing in" && LibraryModel.restartReason(stuck: false, parts: []).isEmpty,
@@ -639,7 +639,7 @@ struct EngineLayoutTest {
             check(Engine.vulkanLoader(for: wine, defaults: switches) == nil, "a path that isn't there: off")
             let before = Engine.launchEnvironment
             Engine.launchEnvironment = [:]
-            check(Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, frameLimit: 60, upscaling: false,
+            check(Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, upscaling: false,
                                                   environment: ["CX_ACTIVE_GRAPHICS_BACKEND": "dxmt"], vulkanLoader: env)
                   && Engine.steamEnvironment["CX_LIBVULKAN"] == loader.path && Engine.steamEnvironment["CX_ACTIVE_GRAPHICS_BACKEND"] == "wined3d",
                   "through Steam: the loader's variables, and wined3d over a profile's backend")
@@ -648,25 +648,25 @@ struct EngineLayoutTest {
             switchedOn.set(loader.path, forKey: "vulkanLoader")
             check(Engine.vulkanLoaderSwitchedOn(defaults: switchedOn) && !Engine.vulkanLoaderSwitchedOn(defaults: switchedOff)
                   && !Engine.vulkanLoaderSwitchedOn(defaults: switches), "the switch: on with a loader that's there, off without one")
-            check(!Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, frameLimit: 60, upscaling: false, defaults: switchedOn)
+            check(!Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, upscaling: false, defaults: switchedOn)
                   && Engine.steamEnvironment["CX_LIBVULKAN"] == loader.path && Engine.steamEnvironment["CX_ACTIVE_GRAPHICS_BACKEND"] == "wined3d",
                   "a game without Vulkan after it (DXMT), the switch on: no restart, the loader stays")
-            check(Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, frameLimit: 60, upscaling: false,
+            check(Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, upscaling: false,
                                                   environment: ["CX_ACTIVE_GRAPHICS_BACKEND": "dxmt"], defaults: switchedOff)
                   && Engine.vulkanLoaderNames.allSatisfy { Engine.steamEnvironment[$0] == nil }
                   && Engine.steamEnvironment["CX_ACTIVE_GRAPHICS_BACKEND"] == "dxmt",
                   "the switch off: Steam restarts without the loader's variables; a game's own backend switch stays")
             let kosmicKrisp = URL(fileURLWithPath: "/kk")
-            check(Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, frameLimit: 60, upscaling: false, vulkan: .kosmicKrisp(kosmicKrisp))
+            check(Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, upscaling: false, vulkan: .kosmicKrisp(kosmicKrisp))
                   && Engine.steamEnvironment["CX_LIBVULKAN"] == "/kk/libvulkan.1.dylib"
                   && Engine.steamEnvironment["VK_DRIVER_FILES"] == "/kk/kosmickrisp_icd.json"
                   && Engine.steamEnvironment["MESA_SHADER_CACHE_DIR"] == Engine.mesaShaderCache.path
                   && Engine.steamEnvironment["VK_ADD_IMPLICIT_LAYER_PATH"] == nil,
                   "KosmicKrisp after it, the loader off: its own variables, none of the loader's left")
-            check(Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, frameLimit: 60, upscaling: false, vulkan: .moltenVK, vulkanLoader: env)
+            check(Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, upscaling: false, vulkan: .moltenVK, vulkanLoader: env)
                   && Engine.steamEnvironment["CX_LIBVULKAN"] == loader.path && Engine.steamEnvironment["MESA_SHADER_CACHE_DIR"] == nil,
                   "the loader again (it wins over KosmicKrisp): its variables, KosmicKrisp's cache folder gone")
-            check(Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, frameLimit: 60, upscaling: false, vulkan: .moltenVK)
+            check(Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, upscaling: false, vulkan: .moltenVK)
                   && Engine.vulkanLoaderNames.allSatisfy { Engine.steamEnvironment[$0] == nil }
                   && Engine.steamEnvironment["CX_ACTIVE_GRAPHICS_BACKEND"] == nil,
                   "a DirectX 11 game on DXVK (MoltenVK) after it: Steam restarts without them")
@@ -685,7 +685,7 @@ struct EngineLayoutTest {
                 }
             }
             for round in 0..<2000 {
-                _ = Engine.prepareLaunchEnvironment(avx: round % 2 == 0, d3dMetal: true, frameLimit: round % 120,
+                _ = Engine.prepareLaunchEnvironment(avx: round % 2 == 0, d3dMetal: true,
                                                     upscaling: round % 3 == 0, retina: round % 5 == 0)
             }
             stop.withLock { $0 = true }
@@ -695,13 +695,13 @@ struct EngineLayoutTest {
         }
         let launchBefore = Engine.launchEnvironment
         Engine.launchEnvironment = [:]
-        _ = Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, frameLimit: 60, upscaling: false)
-        check(Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, frameLimit: 60, upscaling: false,
+        _ = Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, upscaling: false)
+        check(Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, upscaling: false,
                                               environment: ["WINE_SIMULATE_WRITECOPY": "1"])
               && Engine.steamEnvironment["WINE_SIMULATE_WRITECOPY"] == "1", "a game with a switch: Steam restarts with it")
-        check(Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, frameLimit: 60, upscaling: false)
+        check(Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, upscaling: false)
               && Engine.steamEnvironment["WINE_SIMULATE_WRITECOPY"] == nil, "the next game without it: Steam restarts without it")
-        check(!Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, frameLimit: 60, upscaling: false),
+        check(!Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, upscaling: false),
               "and one more game without it: no restart")
         // A closer look's debug channels (CloserLook, step C): one place sets them for the start about to happen.
         let quietSignature = Engine.steamConfigSignature
@@ -732,21 +732,21 @@ struct EngineLayoutTest {
                   "… Steam's games and a game started straight both get it")
             check(Engine.steamConfigSignature != before && Engine.steamConfigSignature.contains("-framelog"), "… and Steam's signature says so")
             check(!Engine.setFrameLog(true), "the next start of the run: no restart")
-            check(!Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, frameLimit: 60, upscaling: false)
+            check(!Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, upscaling: false)
                   && Engine.steamEnvironment["MTL_HUD_LOG_ENABLED"] == "1" && Engine.wineDebug == CloserLook.wineDebug,
                   "preparing a start leaves it on, beside a closer look's channels, and asks for no restart of its own")
             check(Engine.setFrameLog(false) && Engine.gameEnvironment == quiet && Engine.steamConfigSignature == before,
                   "the run's end, or the next start by Play: the environment and the signature are what they were")
         }
-        check(!Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, frameLimit: 60, upscaling: false)
+        check(!Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, upscaling: false)
               && Engine.wineDebug == CloserLook.wineDebug, "preparing a start leaves them on, and asks for no restart of its own")
-        check(Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, frameLimit: 60, upscaling: false,
+        check(Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, upscaling: false,
                                               environment: ["WINE_SIMULATE_WRITECOPY": "1"])
               && Engine.wineDebug == CloserLook.wineDebug && Engine.steamEnvironment["WINE_SIMULATE_WRITECOPY"] == "1",
               "… also beside a game's own switch")
         check(Engine.setCloserLook(false) && Engine.wineDebug == CloserLook.usualWineDebug && Engine.steamEnvironment["WINEDEBUG"] == CloserLook.usualWineDebug,
               "a start without them again: Steam restarts once more, quiet as before")
-        check(Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, frameLimit: 60, upscaling: false)
+        check(Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, upscaling: false)
               && Engine.wineDebug == CloserLook.usualWineDebug && Engine.steamConfigSignature == quietSignature,
               "preparing a start doesn't bring them back, and the signature is as before")
         Engine.launchEnvironment = launchBefore
@@ -788,36 +788,37 @@ struct EngineLayoutTest {
 
         // MARK: Steam's environment
         Engine.launchEnvironment = [:]
-        check(!Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, frameLimit: 60, upscaling: true),
+        check(!Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, upscaling: true),
               "a DXMT game with AVX needs no restart")
-        check(Engine.prepareLaunchEnvironment(avx: true, d3dMetal: true, frameLimit: 60, upscaling: true)
-              && Engine.steamEnvironment["D3DM_MAX_FPS"] == "60" && Engine.steamEnvironment["D3DM_ENABLE_METALFX"] == "1",
-              "a D3DMetal game brings its frame limit and MetalFX into Steam's environment")
-        check(!Engine.prepareLaunchEnvironment(avx: true, d3dMetal: true, frameLimit: 60, upscaling: true),
+        check(Engine.prepareLaunchEnvironment(avx: true, d3dMetal: true, upscaling: true)
+              && Engine.steamEnvironment[D3DMetalPace.marker] == "1" && Engine.steamEnvironment["D3DM_ENABLE_METALFX"] == "1",
+              "a D3DMetal game brings the frame limit's marker and MetalFX into Steam's environment")
+        check(!Engine.prepareLaunchEnvironment(avx: true, d3dMetal: true, upscaling: true),
               "the next D3DMetal game with the same settings needs no restart")
-        check(!Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, frameLimit: 40, upscaling: false),
+        check(!Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, upscaling: false),
               "a DXMT game in between leaves D3DMetal's settings alone")
-        check(Engine.prepareLaunchEnvironment(avx: false, d3dMetal: true, frameLimit: 60, upscaling: true)
+        check(Engine.prepareLaunchEnvironment(avx: false, d3dMetal: true, upscaling: true)
               && Engine.steamEnvironment["ROSETTA_ADVERTISE_AVX"] == nil, "a game without AVX gets a Steam without the hint")
-        check(Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, frameLimit: 60, upscaling: true)
+        check(Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, upscaling: true)
               && Engine.steamEnvironment["ROSETTA_ADVERTISE_AVX"] == "1", "…and the next one gets it back")
-        check(Engine.steamConfigSignature.contains("D3DM_MAX_FPS=60"), "Steam restarts when these change")
+        check(Engine.steamConfigSignature.contains("D3DM_ENABLE_METALFX=1") && Engine.steamConfigSignature.contains(D3DMetalPace.marker + "=1"),
+              "Steam restarts when these change")
         Engine.launchEnvironment = [:]
 
         // MARK: KosmicKrisp for DXVK's Direct3D 9 (winecx)
         let kk = URL(fileURLWithPath: "/kk")
-        check(Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, frameLimit: 60, upscaling: true, vulkan: .kosmicKrisp(kk))
+        check(Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, upscaling: true, vulkan: .kosmicKrisp(kk))
               && Engine.steamEnvironment["CX_ACTIVE_GRAPHICS_BACKEND"] == "wined3d"
               && Engine.steamEnvironment["CX_LIBVULKAN"] == "/kk/libvulkan.1.dylib"
               && Engine.steamEnvironment["VK_DRIVER_FILES"] == "/kk/kosmickrisp_icd.json"
               && Engine.steamEnvironment["MESA_SHADER_CACHE_DIR"] == Engine.mesaShaderCache.path,
               "a DirectX 9 game on DXVK brings KosmicKrisp into Steam's environment")
         check(Engine.steamConfigSignature.contains("CX_LIBVULKAN=/kk/libvulkan.1.dylib"), "Steam restarts for it")
-        check(!Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, frameLimit: 60, upscaling: true, vulkan: .kosmicKrisp(kk)),
+        check(!Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, upscaling: true, vulkan: .kosmicKrisp(kk)),
               "the next one needs no restart")
-        check(!Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, frameLimit: 40, upscaling: false)
+        check(!Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, upscaling: false)
               && Engine.steamEnvironment["CX_LIBVULKAN"] != nil, "a game without Vulkan in between (DXMT) leaves it alone")
-        check(Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, frameLimit: 60, upscaling: true, vulkan: .moltenVK)
+        check(Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, upscaling: true, vulkan: .moltenVK)
               && Engine.kosmicKrispVariables.allSatisfy { Engine.steamEnvironment[$0] == nil },
               "a game on MoltenVK gets a Steam without it")
         Engine.launchEnvironment = [:]
@@ -922,49 +923,55 @@ struct EngineLayoutTest {
 
         launchMemory()
         antiCheatPace()
+        paceAcrossGames()
+        paceUnderAnotherGame()
+        paceFromOldSettings()
         finish()
     }
 
     /// Nightforge's frame limit on D3DMetal (D3DMetalPace): a game with an anti-cheat or a cheat protection of its own
-    /// never runs with D3DM_MAX_FPS, on any way – straight, through a Steam started for it, through a Steam with the
+    /// never runs with the marker that lets the library in, on any way – straight, through a Steam started for it, through a Steam with the
     /// remembered settings (F5), after a game with a limit – and never gets the permit.
     static func antiCheatPace() {
         let defaults = TestDefaults.suite("pace-memory")
         let before = (Engine.launchEnvironment, Engine.launchRetina, Engine.msync)
         defer { (Engine.launchEnvironment, Engine.launchRetina, Engine.msync) = before }
-        func limited() -> Bool { Engine.steamEnvironment["D3DM_MAX_FPS"] != nil }
+        func limited() -> Bool { Engine.steamEnvironment[D3DMetalPace.marker] != nil }
 
         // Straight (Epic, GOG).
-        check(Engine.directLaunchEnvironment(avx: true, d3dMetal: true, frameLimit: 60, upscaling: false)["D3DM_MAX_FPS"] == "60",
-              "straight on D3DMetal: the limit")
-        check(Engine.directLaunchEnvironment(avx: true, d3dMetal: true, frameLimit: 60, upscaling: false, antiCheat: true)["D3DM_MAX_FPS"] == nil,
-              "straight, an anti-cheat game on D3DMetal: no limit")
+        let straight = Engine.directLaunchEnvironment(avx: true, d3dMetal: true, frameLimit: 60, upscaling: false)
+        check(straight[D3DMetalPace.marker] == "1" && !straight.values.contains("60"), "straight on D3DMetal: the marker, the limit only in the permit")
+        check(Engine.directLaunchEnvironment(avx: true, d3dMetal: true, frameLimit: 60, upscaling: false, antiCheat: true)[D3DMetalPace.marker] == nil,
+              "straight, an anti-cheat game on D3DMetal: no marker")
+        check(Engine.directLaunchEnvironment(avx: true, d3dMetal: true, frameLimit: 0, upscaling: false)[D3DMetalPace.marker] == nil
+              && Engine.directLaunchEnvironment(avx: true, d3dMetal: false, frameLimit: 60, upscaling: false)[D3DMetalPace.marker] == nil,
+              "straight without a limit, or on another layer: no marker, the library doesn't even watch")
 
         // Through Steam: the anti-cheat game on D3DMetal itself, and one on DXMT after a D3DMetal game with a limit.
         Engine.launchEnvironment = [:]
-        _ = Engine.prepareLaunchEnvironment(avx: true, d3dMetal: true, frameLimit: 60, upscaling: false, antiCheat: true)
-        check(!limited(), "through Steam, an anti-cheat game on D3DMetal: no limit in Steam's environment")
-        check(Engine.prepareLaunchEnvironment(avx: true, d3dMetal: true, frameLimit: 60, upscaling: false) && limited(),
-              "a D3DMetal game with a limit after it: Steam restarts with it")
+        _ = Engine.prepareLaunchEnvironment(avx: true, d3dMetal: true, upscaling: false, antiCheat: true)
+        check(!limited(), "through Steam, an anti-cheat game on D3DMetal: no marker in Steam's environment")
+        check(Engine.prepareLaunchEnvironment(avx: true, d3dMetal: true, upscaling: false) && limited(),
+              "a D3DMetal game after it: Steam restarts with the marker")
         Engine.rememberLaunch(for: "steam:limited", defaults: defaults)
-        check(Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, frameLimit: 60, upscaling: false, antiCheat: true) && !limited(),
-              "an anti-cheat game on DXMT after it: Steam restarts without the limit (where a game without one keeps it)")
+        check(Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, upscaling: false, antiCheat: true) && !limited(),
+              "an anti-cheat game on DXMT after it: Steam restarts without the marker (where a game without one keeps it)")
         check(LibraryModel.restartsSteamForStart(environmentChanged: true, stuck: false, running: true, gamesRunning: false),
               "… and that restart happens while no game runs in Steam")
         Engine.rememberLaunch(for: "steam:protected", defaults: defaults)
-        check(Engine.rememberedLaunch(for: "steam:protected", defaults: defaults)?.environment["D3DM_MAX_FPS"] == nil,
-              "what's noted for the anti-cheat game has no limit")
+        check(Engine.rememberedLaunch(for: "steam:protected", defaults: defaults).map { $0.environment[D3DMetalPace.marker] == nil } == true,
+              "what's noted for the anti-cheat game has no marker")
 
-        // F5: a Steam that starts with the remembered settings – the last game's (with a limit), or the anti-cheat game's own.
+        // F5: a Steam that starts with the remembered settings – the last game's (with the marker), or the anti-cheat game's own.
         Engine.launchEnvironment = Engine.rememberedLaunch(for: "steam:limited", defaults: defaults)?.environment ?? [:]
-        check(limited(), "a Steam begun with the last game's settings has its limit")
-        check(Engine.prepareLaunchEnvironment(avx: true, d3dMetal: true, frameLimit: 60, upscaling: false, antiCheat: true) && !limited(),
-              "the anti-cheat game started in it: Steam restarts without the limit")
+        check(limited(), "a Steam begun with the last game's settings has the marker")
+        check(Engine.prepareLaunchEnvironment(avx: true, d3dMetal: true, upscaling: false, antiCheat: true) && !limited(),
+              "the anti-cheat game started in it: Steam restarts without the marker")
         Engine.launchEnvironment = Engine.rememberedLaunch(for: "steam:limited", defaults: defaults)?.environment ?? [:]
         check(Engine.takeRememberedLaunch(for: "steam:protected", defaults: defaults) && !limited(),
-              "Steam woken for the anti-cheat game takes its own settings: no limit")
-        check(!Engine.prepareLaunchEnvironment(avx: true, d3dMetal: true, frameLimit: 60, upscaling: false, antiCheat: true) && !limited(),
-              "… and its start finds them so: no restart, no limit")
+              "Steam woken for the anti-cheat game takes its own settings: no marker")
+        check(!Engine.prepareLaunchEnvironment(avx: true, d3dMetal: true, upscaling: false, antiCheat: true) && !limited(),
+              "… and its start finds them so: no restart, no marker")
 
         // The permit: for this one start of a game without an anti-cheat, on D3DMetal, with a limit – else none.
         check(D3DMetalPace.permit(limit: 60, gameFolder: #"C:\Games\Test"#, handsOff: false, d3dMetal: true) == "60\nC:\\Games\\Test\n",
@@ -989,6 +996,119 @@ struct EngineLayoutTest {
         check(!fm.fileExists(atPath: file.path), "a start on another layer takes it away too")
     }
 
+    /// Starts as LibraryModel.launch makes them, Steam's settings first and then the permit: whether Steam has to restart,
+    /// and the permit the game finds. `defaults`: where the signature of the Steam that runs is noted.
+    struct PaceStarts {
+        let defaults: UserDefaults
+        let file: URL
+
+        func start(_ game: String, limit: Int, d3dMetal: Bool = true, handsOff: Bool = false) -> (restart: Bool, permit: String?) {
+            let restart = Engine.prepareLaunchEnvironment(avx: true, d3dMetal: d3dMetal, upscaling: false, antiCheat: handsOff, defaults: defaults)
+            D3DMetalPace.prepare(limit: limit, installDir: Engine.prefix.appendingPathComponent("drive_c/Games/\(game)", isDirectory: true),
+                                 handsOff: handsOff, d3dMetal: d3dMetal, file: file)
+            return (restart, try? String(contentsOf: file, encoding: .utf8))
+        }
+
+        /// Steam (re)started: it has the settings as they are now.
+        func steamStarts() { defaults.set(Engine.steamConfigSignature, forKey: "steamConfigSignature") }
+    }
+
+    static func paceStarts(_ name: String, _ body: (PaceStarts) -> Void) {
+        let before = (Engine.launchEnvironment, Engine.launchRetina, Engine.msync)
+        let folder = fm.temporaryDirectory.appendingPathComponent("\(name)-\(UUID().uuidString)", isDirectory: true)
+        defer {
+            (Engine.launchEnvironment, Engine.launchRetina, Engine.msync) = before
+            try? fm.removeItem(at: folder)
+        }
+        Engine.launchEnvironment = [:]
+        Engine.launchRetina = false
+        body(PaceStarts(defaults: TestDefaults.suite(name), file: folder.appendingPathComponent("d3dmetal-pace")))
+    }
+
+    /// The limit stands in the permit alone: going from one D3DMetal game to the next, whatever their limits, restarts no
+    /// Steam (a restart is 5–29 s) – and a game with a cheat protection after them has it restart without the marker.
+    static func paceAcrossGames() {
+        paceStarts("pace-games") { steam in
+            let first = steam.start("A", limit: 60)
+            check(first.restart && first.permit == "60\nC:\\Games\\A\n", "the first D3DMetal game: Steam restarts with the marker, the permit says 60")
+            steam.steamStarts()
+            let signature = Engine.steamConfigSignature
+            let second = steam.start("B", limit: 40)
+            check(!second.restart && second.permit == "40\nC:\\Games\\B\n", "another D3DMetal game at 40 after it: no restart, its own permit")
+            let free = steam.start("B", limit: 0)
+            check(!free.restart && free.permit == nil, "the same without a limit: no restart, no permit")
+            let learned = steam.start("A", limit: 40)
+            check(!learned.restart && learned.permit == "40\nC:\\Games\\A\n", "the first one at a limit it learned: no restart, the permit says 40")
+            let dxmt = steam.start("C", limit: 60, d3dMetal: false)
+            check(!dxmt.restart && dxmt.permit == nil, "a DXMT game in between: no restart, no permit left of the game before")
+            check(Engine.steamConfigSignature == signature && !signature.contains("D3DM_MAX_FPS"), "Steam's signature is the same through all of them")
+
+            let protected = steam.start("P", limit: 60, d3dMetal: false, handsOff: true)
+            check(protected.restart && Engine.launchChanges == [D3DMetalPace.marker] && protected.permit == nil
+                  && Engine.steamEnvironment[D3DMetalPace.marker] == nil,
+                  "a game with a cheat protection after them: Steam restarts for the marker alone, and there's no permit")
+            steam.steamStarts()
+            check(!steam.start("P", limit: 60, handsOff: true).restart && Engine.steamEnvironment[D3DMetalPace.marker] == nil,
+                  "… again, on D3DMetal itself: no restart, no marker")
+            // The first D3DMetal game of a Steam may be one without a limit: the next one with a limit finds the marker.
+            check(steam.start("B", limit: 0).restart, "a D3DMetal game without a limit after it: Steam restarts with the marker")
+            steam.steamStarts()
+            let limited = steam.start("A", limit: 60)
+            check(!limited.restart && limited.permit != nil, "… and the next one with a limit needs no restart")
+        }
+    }
+
+    /// Another game runs in Steam, so a start can't restart it: the settings then say what that Steam doesn't have. The next
+    /// start that minds the marker has it put right; one on another layer doesn't mind.
+    static func paceUnderAnotherGame() {
+        paceStarts("pace-beside") { steam in
+            check(Engine.steamBeganWithPace(defaults: steam.defaults) == nil, "no Steam started yet: nothing known")
+            steam.steamStarts()
+            check(Engine.steamBeganWithPace(defaults: steam.defaults) == false, "a Steam started for no D3DMetal game")
+            check(steam.start("A", limit: 60).restart, "a D3DMetal game while another game runs in that Steam: it can't restart")
+            check(!steam.start("C", limit: 60, d3dMetal: false).restart, "then a DXMT game: no restart for the marker")
+            check(steam.start("B", limit: 40).restart && Engine.launchChanges == [D3DMetalPace.marker],
+                  "then a D3DMetal game: Steam still lacks the marker, so it restarts")
+            steam.steamStarts()
+            check(!steam.start("A", limit: 60).restart, "… once")
+
+            let beside = steam.start("P", limit: 60, d3dMetal: false, handsOff: true)
+            check(beside.restart && beside.permit == nil, "a game with a cheat protection beside a D3DMetal game: no restart possible, but no permit either")
+            check(steam.start("P", limit: 60, d3dMetal: false, handsOff: true).restart && Engine.launchChanges == [D3DMetalPace.marker]
+                  && Engine.steamEnvironment[D3DMetalPace.marker] == nil,
+                  "that game again, alone now: Steam still has the marker, so it restarts without it")
+            steam.steamStarts()
+            check(!steam.start("P", limit: 60, d3dMetal: false, handsOff: true).restart, "… once")
+        }
+    }
+
+    /// Settings noted while the limit itself stood in Steam's environment (F5, until 20.12.2026).
+    static func paceFromOldSettings() {
+        paceStarts("pace-old-settings") { steam in
+            let noted: (String) -> [String: Any] = {
+                ["version": Engine.steamConfigVersion, "environment": ["D3DM_MAX_FPS": $0, "D3DM_ENABLE_METALFX": "1"], "retina": false, "msync": Engine.msync]
+            }
+            let old: [String: Any] = ["games": ["steam:limited": noted("60"), "steam:emptied": noted("")], "order": ["steam:emptied", "steam:limited"]]
+            steam.defaults.set(try? JSONSerialization.data(withJSONObject: old), forKey: Engine.launchMemoryKey)
+            check(Engine.rememberedLaunch(for: "steam:limited", defaults: steam.defaults)?.environment
+                  == [D3DMetalPace.marker: "1", "D3DM_ENABLE_METALFX": "1"], "a limit noted there reads as the marker, the rest as it was")
+            check(Engine.rememberedLaunch(for: nil, defaults: steam.defaults)?.environment["D3DM_MAX_FPS"] == nil, "… also for the game started last")
+            check(Engine.rememberedLaunch(for: "steam:emptied", defaults: steam.defaults)?.environment == ["D3DM_ENABLE_METALFX": "1"],
+                  "an emptied one (a game with a cheat protection): neither the variable nor the marker")
+            check(Engine.takeRememberedLaunch(for: "steam:limited", defaults: steam.defaults), "Steam woken for the game takes them")
+            steam.steamStarts()
+            check(!Engine.prepareLaunchEnvironment(avx: true, d3dMetal: true, upscaling: true, defaults: steam.defaults)
+                  && Engine.steamEnvironment["D3DM_MAX_FPS"] == nil, "… and its start finds them as it wants them: no restart, no old variable")
+            Engine.rememberLaunch(for: "steam:limited", defaults: steam.defaults)
+            check(steam.defaults.data(forKey: Engine.launchMemoryKey).flatMap { String(data: $0, encoding: .utf8) }?.contains(D3DMetalPace.marker) == true,
+                  "noted again with the marker")
+            // A game noted with a limit that counts as protected since: its Steam restarts without the marker.
+            check(Engine.prepareLaunchEnvironment(avx: true, d3dMetal: true, upscaling: true, antiCheat: true, defaults: steam.defaults)
+                  && Engine.steamEnvironment[D3DMetalPace.marker] == nil && Engine.steamEnvironment["D3DM_MAX_FPS"] == nil,
+                  "one that has a cheat protection since: Steam restarts with neither")
+        }
+    }
+
     /// F5: Steam starts with what a game had at its last start, so that start needs no second Steam start.
     static func launchMemory() {
         let defaults = TestDefaults.suite("launch-memory")
@@ -1001,14 +1121,14 @@ struct EngineLayoutTest {
         Engine.launchRetina = false
         Engine.msync = true
         let prepare = {
-            Engine.prepareLaunchEnvironment(avx: true, d3dMetal: true, frameLimit: 60, upscaling: true, retina: true,
+            Engine.prepareLaunchEnvironment(avx: true, d3dMetal: true, upscaling: true, retina: true,
                                             environment: ["WINE_SIMULATE_WRITECOPY": "1"], msyncWanted: true)
         }
         check(prepare(), "the game's first start this run: its settings differ from Steam's")
         Engine.setCloserLook(true)
         Engine.rememberLaunch(for: "steam:1", defaults: defaults)
         let noted = Engine.rememberedLaunch(for: "steam:1", defaults: defaults, msyncAllowed: true)
-        check(noted?.environment["D3DM_MAX_FPS"] == "60" && noted?.environment["WINE_SIMULATE_WRITECOPY"] == "1"
+        check(noted?.environment[D3DMetalPace.marker] == "1" && noted?.environment["WINE_SIMULATE_WRITECOPY"] == "1"
               && noted?.retina == true && noted?.msync == true, "noted: its environment, Retina and msync")
         check(noted?.environment["WINEDEBUG"] == nil, "… without a closer look's channels")
         Engine.setCloserLook(false)

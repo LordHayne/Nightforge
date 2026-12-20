@@ -651,8 +651,22 @@ sein) und was einen Lauf verdirbt (Akku, Stromsparmodus, ein schon warmer Mac, S
   Die Rate muss zu den Zeilen `metal-HUD:` derselben Zeit passen (± 1 FPS). Im Lauf mit 40 stehen dort 40. Fehlen die Zeilen,
   obwohl `D3DMetal frame limit …` dasteht, gibt dieses D3DMetal seine Bilder auf einem anderen Weg ab (bei 4.x möglich).
 - [ ] **Sehen, gelernt:** auf „Automatisch“ mindestens sechs Minuten am Stück bei etwa 45 bis 55 FPS spielen (drei volle Minuten zählen),
-  beenden, wieder starten. Dann nennt `Frame limit of <Spiel>: …` 40 statt 60, und Steam startet davor einmal neu (`Steam restarts for
-  <Spiel>: the game's settings come with its environment (D3DM_MAX_FPS)`). Nach drei Sitzungen, die 40 halten, versucht es wieder 60.
+  beenden, wieder starten. Dann nennen `Frame limit of <Spiel>: …` und `D3DMetal frame limit …` 40 statt 60, und Steam startet davor
+  **nicht** neu. Nach drei Sitzungen, die 40 halten, versucht es wieder 60.
+- [ ] **Sehen, zwei D3DMetal-Spiele nacheinander ohne Steam-Neustart** (5 min): ein Spiel auf D3DMetal mit 60 starten und beenden, dann ein
+  zweites mit Expertenoptionen › FPS-Limit › 40, MetalFX und alles andere gleich. Beide über Steam, beide ohne Cheat-Schutz.
+
+  ```bash
+  grep -E 'Steam restarts for|starts on D3DMetal|D3DMetal frame limit' "$HOME/Library/Application Support/Nightforge/Logs/wine.log" | tail -12
+  ```
+
+  Je Spiel steht `<Spiel> starts on D3DMetal: … NIGHTFORGE_D3DMETAL_PACE=1 …` und danach `D3DMetal frame limit 60 FPS: …` oder
+  `… 40 FPS: …`. Zwischen den beiden steht kein `Steam restarts for …`. Kommt doch eines, nennt die Klammer den Grund:
+  `D3DM_ENABLE_METALFX`, `ROSETTA_ADVERTISE_AVX`, `retina`, `program` oder `d3dmetal` sind andere Einstellungen der Spiele. Steht dort
+  `NIGHTFORGE_D3DMETAL_PACE`, obwohl direkt davor ein D3DMetal-Spiel ohne Cheat-Schutz lief, ist es ein Fehler. Auch „Am
+  schnellsten“ zeigt `NIGHTFORGE_D3DMETAL_PACE=1`: Ob ein Limit gilt, sagen `Frame limit of …` und `D3DMetal frame limit …`.
+- [ ] **Gegenprobe Cheat-Schutz:** danach ein Spiel mit Cheat-Schutz (Overwatch) starten. **Sehen:** `Steam restarts for <Spiel>: …
+  (NIGHTFORGE_D3DMETAL_PACE)`, und die Datei `~/Library/Application Support/Nightforge/d3dmetal-pace` ist weg.
 - [ ] **Gegenprobe:** Bei einem Spiel mit Cheat-Schutz auf D3DMetal und bei „Am schnellsten“ steht weder `D3DMetal frame limit …`
   noch eine Zeile `[nightforge-d3dmetal]`.
 
