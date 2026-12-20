@@ -1575,7 +1575,8 @@ machen und bugs suchen und beheben“; Bericht: Abschnitte „Zweite Runde“ un
   eingespielte Datei ist die gebaute. Damit ist der Stand für die Live-Runde auf dem Mac.
 - Für die Live-Runde: in den echten Einstellungen steht kein Testschalter, kein Spiel hat etwas gelernt. Die Liste,
   worauf bei welchem Punkt zu achten ist, steht im Bericht unter „Für die Live-Runde“.
-- Weiter offen (nur beschrieben): Z2 Übernahme für Steam für Mac ohne Warteschlange (Vermutung), Z3 Laufwerk weg mitten
+- Z2 Übernahme für Steam für Mac (B3, erledigt auf `claude/backlog-b3-04`): `macTakeoverRunning` hält Hintergrundstarts zurück, ein Spielen wartet höchstens 45 s darauf; live nur mit externem Laufwerk zu sehen.
+- Weiter offen (nur beschrieben): Z3 Laufwerk weg mitten
   im Start (langer Vorhang, B führt heraus), N1 (Entscheidung des Nutzers).
 
 **3a. Frühere Fassung dieses Punktes:** Audit- und Testrunde über alles seit dem 8.11.: Start-Rezept und Schritt E, Laufwerk-Übernahme (fasst Steams

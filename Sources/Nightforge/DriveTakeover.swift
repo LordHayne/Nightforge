@@ -24,6 +24,15 @@ enum DriveTakeoverRules {
         asked || (waited && state != last)
     }
 
+    /// How long a player's Play of a Mac version waits for a drive's library to be written into Steam for Mac's
+    /// list; after that the game starts anyway.
+    static let launchWaitLimit: TimeInterval = 45
+    /// Whether a start of Steam for Mac still waits for the takeover: it never refuses the start, and never
+    /// waits for ever.
+    static func launchWaits(takeoverRunning: Bool, waited: TimeInterval) -> Bool {
+        takeoverRunning && waited < launchWaitLimit
+    }
+
     /// How often one game is offered to legendary before it's left alone until Nightforge starts again
     /// or the drive comes back: once more after a refusal (Epic not reachable just then).
     static let epicTries = 2
@@ -439,6 +448,10 @@ extension LibraryModel {
         guard !takeoverBusy else { throw DriveError.busy("a game, a download or a move is under way") }
         let wasRunning = MacSteam.isRunning
         if wasRunning, !MacSteam.startedByNightforge { throw DriveError.busy("Steam for Mac is open") }
+        // Declared first so it ends last, after Steam is started again: a Play waits for that, and so does every
+        // start in the background (macSteamBusy).
+        macTakeoverRunning = true
+        defer { macTakeoverRunning = false }
         if wasRunning { await MacSteam.quit() }
         defer {
             if wasRunning {

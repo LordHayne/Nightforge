@@ -1371,7 +1371,8 @@ final class LibraryModel: ObservableObject {
     /// out of the way then – signing in, it would sign Steam for Mac out (one sign-in per account),
     /// and the game's saves would no longer reach Steam Cloud.
     var macSteamBusy: Bool {
-        anyRunning(.mac) || allGames.contains { $0.id == launchingID && $0.platform == .mac && $0.provider == .steam }
+        anyRunning(.mac) || macTakeoverRunning
+            || allGames.contains { $0.id == launchingID && $0.platform == .mac && $0.provider == .steam }
     }
 
     private func runningGame(_ platform: Platform) -> Game? {
@@ -3186,7 +3187,7 @@ final class LibraryModel: ObservableObject {
         let macDownload = allGames.contains { game in
             (game.platform == .mac && game.provider == .steam && Self.isDownloading(game.install)) || Self.isDownloading(game.macPending)
         }
-        if !macSteamPrewarmed, macDownload, MacSteam.isReady, !anyRunning(.windows), launchingID == nil {
+        if !macSteamPrewarmed, macDownload, MacSteam.isReady, !anyRunning(.windows), launchingID == nil, !macTakeoverRunning {
             macSteamPrewarmed = true
             if !MacSteam.isRunning { MacSteam.start() }
         }
@@ -4212,6 +4213,15 @@ final class LibraryModel: ObservableObject {
             // The Windows Steam goes (one sign-in per account on a Mac), once its last game's save is up.
             await steamSwitch.makeWayForMac(facts: steamFacts, phase: { self.launchPhase = $0 })
             if Task.isCancelled { return }  // the player went back: no Steam for Mac started for it
+            // A drive's library is being written into Steam's list: the start waits for its end (never refused),
+            // for a while at most, and the player can still go back meanwhile.
+            var held: TimeInterval = 0
+            while DriveTakeoverRules.launchWaits(takeoverRunning: macTakeoverRunning, waited: held), !Task.isCancelled {
+                if held == 0 { GameLog.note("Start of \(game.name) waits for a drive's library to be taken over") }
+                try? await Task.sleep(for: .milliseconds(500))
+                held += 0.5
+            }
+            if Task.isCancelled { return }
             let steamStarted = Date()
             if !MacSteam.isRunning {
                 launchPhase = .startingSteamForMac
@@ -5317,6 +5327,9 @@ final class LibraryModel: ObservableObject {
 
     /// While Nightforge waits for Steam to start the game (not while it watches a running game's first seconds).
     private(set) var awaitingSteam = false
+    /// Steam for Mac is quit, its list of libraries written and it's started again (takeOverMacSteamLibrary).
+    /// Nothing else starts it meanwhile: a start in between would have Steam write the old list over the new one.
+    var macTakeoverRunning = false
 
     /// Stops waiting for a game Steam hasn't started yet. A game that already runs isn't touched.
     func cancelLaunch() {

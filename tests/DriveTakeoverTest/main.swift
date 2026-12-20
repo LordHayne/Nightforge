@@ -353,5 +353,14 @@ struct DriveTakeoverTest {
         finds = DriveFinds.look(drive: drive, contents: contents, known: KnownInstalls(epic: EpicStore().knownInstalls()))
         check(finds.epic.map(\.appName) == ["Heron", "Stubborn"], "taken over: ABZÛ is nothing new any more, the other two still are: \(finds.epic.map(\.appName))")
         check(snapshot(drive) == before, "nothing on the drive changed")
+
+        // A Play of a Mac version while Steam for Mac's list is written (Z2): it waits, is never refused, and
+        // never waits for ever. Without the takeover running nothing waits.
+        check(DriveTakeoverRules.launchWaits(takeoverRunning: true, waited: 0), "a Play waits while the takeover runs")
+        check(DriveTakeoverRules.launchWaits(takeoverRunning: true, waited: DriveTakeoverRules.launchWaitLimit - 0.5),
+              "...up to its limit")
+        check(!DriveTakeoverRules.launchWaits(takeoverRunning: true, waited: DriveTakeoverRules.launchWaitLimit),
+              "...and then the game starts anyway")
+        check(!DriveTakeoverRules.launchWaits(takeoverRunning: false, waited: 0), "no wait without a takeover")
     }
 }
