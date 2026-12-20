@@ -21,7 +21,8 @@ fi
 # lies in there for its own and may end it (scripts/engine-copy-lib.sh).
 # shellcheck source=scripts/engine-copy-lib.sh
 . scripts/engine-copy-lib.sh
-WINE_DIR="$(nightforge_engine_copy)"
+nightforge_engine_copy
+WINE_DIR="$NIGHTFORGE_ENGINE_COPY"
 MINGW="$(command -v x86_64-w64-mingw32-gcc || true)"
 if [ -z "$WINE_DIR" ] || [ -z "$MINGW" ] || ! /usr/bin/arch -x86_64 /usr/bin/true 2>/dev/null; then
   echo "– real Wine with the library: skipped (needs the installed winecx engine, mingw-w64 and Rosetta${NIGHTFORGE_ENGINE_COPY_WHY:+; $NIGHTFORGE_ENGINE_COPY_WHY})"
@@ -47,10 +48,13 @@ LIBRARY="$OUT/Contents/Resources/hide-steam-dock.dylib"
 
 export WINEPREFIX="$PREFIX" WINEMSYNC=0 WINEDEBUG=-all,err+font WINEDLLOVERRIDES="mscoree,mshtml="
 unset DYLD_INSERT_LIBRARIES
-"$WINE_DIR/wine" wineboot -i >/dev/null 2>&1 || true
-# The proof the copy is worth it: while the session is up (-p keeps its wineserver), every process started from the engine's
-# folder has its program file outside Nightforge's folder. Engine.own(in:under:) goes by exactly that file.
-"$WINE_DIR/wineserver" -p || true
+# The server comes first and stays 5 s after its last program, so there is something to look at below. Started after
+# wineboot it could be one no program ever talks to: that one never ends, and -w would wait for it for good. For the
+# same reason a wineboot that fails ends the session; the look below is red then.
+"$WINE_DIR/wineserver" -p5
+"$WINE_DIR/wine" wineboot -i >/dev/null 2>&1 || "$WINE_DIR/wineserver" -k || true
+# The proof the copy is worth it: every process started from the engine's folder has its program file outside
+# Nightforge's folder. Engine.own(in:under:) goes by exactly that file.
 SUPPORT="$HOME/Library/Application Support/Nightforge"
 pids="$(ps -axo pid=,command= | grep -F -- "${WINE_DIR%/Libraries/Wine/bin}/" | grep -v grep | awk '{print $1}' || true)"
 if [ -z "$pids" ]; then

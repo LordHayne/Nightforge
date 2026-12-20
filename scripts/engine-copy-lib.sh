@@ -4,11 +4,13 @@
 # So the series run a copy of the installed engine in build/engine-cache, named after the engine version and the state of its
 # wine binary. cp -Rc is an APFS clone: no space, hardly any time, and the same files at the same stand, so Rosetta keeps
 # what it translated. The source is only read.
-#   . scripts/engine-copy-lib.sh && nightforge_engine_copy      # prints the copy's Libraries/Wine/bin, empty if none
-#   $NIGHTFORGE_ENGINE_COPY_WHY says why there is none.
+#   . scripts/engine-copy-lib.sh && nightforge_engine_copy
+#   $NIGHTFORGE_ENGINE_COPY is the copy's Libraries/Wine/bin, empty if there is none; $NIGHTFORGE_ENGINE_COPY_WHY says why.
+# Not printed: called as "$(…)" the reason would stay behind in the subshell.
 NIGHTFORGE_ENGINE_SOURCE_ROOT="${NIGHTFORGE_ENGINE_SOURCE_ROOT:-$HOME/Library/Application Support/Nightforge/Components/winecx}"
 
 nightforge_engine_copy() {
+  NIGHTFORGE_ENGINE_COPY=""
   NIGHTFORGE_ENGINE_COPY_WHY=""
   local root cache src ver stamp name target tmp bad
   root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -52,5 +54,6 @@ nightforge_engine_copy() {
     [ "$old" = "$target" ] && continue
     case "$old" in "$cache"/*) rm -rf "$old" ;; esac
   done
-  echo "$target/Libraries/Wine/bin"
+  # shellcheck disable=SC2034
+  NIGHTFORGE_ENGINE_COPY="$target/Libraries/Wine/bin"
 }
