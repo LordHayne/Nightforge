@@ -37,7 +37,9 @@ enum D3DMetalPace {
         return environment
     }
 
-    static var permitFile: URL { Engine.supportDir.appendingPathComponent("d3dmetal-pace") }
+    /// Beside the quit script too (`Engine.steamShutdownScript` takes the permit away once the last game has ended).
+    static let permitName = "d3dmetal-pace"
+    static var permitFile: URL { Engine.supportDir.appendingPathComponent(permitName) }
 
     /// What the permit says, nil for none: the limit and the game's folder as Wine names it ("C:\…", "Z:\Volumes\…").
     static func permit(limit: Int, gameFolder: String, handsOff: Bool, d3dMetal: Bool) -> String? {

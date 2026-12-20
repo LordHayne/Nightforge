@@ -499,6 +499,47 @@ struct QuitScriptTest {
             check(result.calls.last == "wineserver -k", "… and when Steam stays, the wineserver is ended: \(result.calls)")
         }
 
+        // The frame limit's permit (D3DMetalPace) beside the script: gone once the script knows no game runs and no Nightforge is
+        // open – when it ends the session, when a game's end opens Nightforge – and never otherwise.
+        do {
+            let permitName = D3DMetalPace.permitName
+            func permit(_ world: World) -> URL { world.root.appendingPathComponent(permitName) }
+            func leave(_ world: World) { QuitScriptTest.write("60\nC:\\Games\\Some Game\n", to: permit(world)) }
+            let game = #"C:\Program Files (x86)\Steam\steamapps\common\Some Game\game.exe"#
+            func exists(_ world: World) -> Bool { FileManager.default.fileExists(atPath: permit(world).path) }
+            do {   // the session ends: gone
+                let world = World(); defer { world.cleanUp() }
+                world.processes([(200, steam)]); leave(world)
+                _ = world.run()
+                check(!exists(world), "the session ended: the permit is taken away")
+            }
+            do {   // a game ends, Nightforge opens: gone
+                let world = World(); defer { world.cleanUp() }
+                world.processes([(200, steam), (500, game)])
+                QuitScriptTest.write("200\t\(steam)\n", to: world.later); leave(world)
+                let result = world.run(switchAfter: 3)
+                check(result.calls == ["open \(world.app)"] && !exists(world), "a game's end opens Nightforge: the permit is gone first: \(result.calls)")
+            }
+            do {   // a game still runs at the limit: stays
+                let world = World(); defer { world.cleanUp() }
+                world.processes([(200, steam), (500, game)]); leave(world)
+                _ = world.run(limit: -1)
+                check(exists(world), "a game runs, limit reached: the permit stays")
+            }
+            do {   // Nightforge opened again: stays
+                let world = World(); defer { world.cleanUp() }
+                world.processes([(200, steam), (400, world.app + "/Contents/MacOS/Nightforge")]); leave(world)
+                _ = world.run()
+                check(exists(world), "Nightforge open again: the permit stays")
+            }
+            do {   // a ps that answers nothing for too long: stays
+                let world = World(); defer { world.cleanUp() }
+                world.processes([]); leave(world)
+                _ = world.run(psLimit: 0)
+                check(exists(world), "no process list: the permit stays")
+            }
+        }
+
         print(failures == 0 ? "✓ QuitScript" : "\(failures) failed")
         exit(failures == 0 ? 0 : 1)
     }

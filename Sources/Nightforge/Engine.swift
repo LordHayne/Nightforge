@@ -1390,7 +1390,7 @@ enum Engine {
         # and at 06:56 on 23.11.2026 such a process opened the Nightforge that had just been quit (a coordinator's
         # install). Missing (a script from before): 1, as it was.
         GAME_AT_QUIT="${12:-1}"
-        finish() { [ "$RESTART" = 1 ] && [ -n "$APP" ] && open "$APP"; exit 0; }
+        finish() { drop_permit; [ "$RESTART" = 1 ] && [ -n "$APP" ] && open "$APP"; exit 0; }
         # A Windows program of the session: steam.exe lies in the prefix, which programs in the sandbox can
         # change, so with the switch on it runs inside too, as every other Wine start does. Switched on
         # without the helper, nothing of Windows starts; the session still ends below (wineserver -k).
@@ -1417,6 +1417,11 @@ enum Engine {
         late() { [ "$SECONDS" -gt "$LIMIT" ]; }
         # Where "Remove Nightforge completely" finds this script, without asking ps (CompleteRemoval.endScripts).
         PIDFILE="${0%/*}/steam-shutdown.pid"
+        # The frame limit's permit (D3DMetalPace) is taken away at Nightforge's start and when its games end; a game that
+        # ends while Nightforge is shut would leave it for a game started past Nightforge. Only where it is sure that no
+        # game runs (a ps that doesn't answer counts as one) and no Nightforge is open.
+        PERMIT="${0%/*}/\#(D3DMetalPace.permitName)"
+        drop_permit() { reopened && return 0; game_running && return 0; rm -f "$PERMIT" 2>/dev/null; return 0; }
         echo $$ > "$PIDFILE" 2>/dev/null
         trap '[ "$(cat "$PIDFILE" 2>/dev/null)" = "$$" ] && rm -f "$PIDFILE"' EXIT
         # A ps that doesn't answer, or answers nothing (it always lists this script), is "unknown", not
@@ -1560,6 +1565,7 @@ enum Engine {
             sleep 2
             if game_running; then gone=0; else gone=$((gone + 1)); fi
           done
+          drop_permit
           open "$APP"
           exit 0
         fi
@@ -1610,6 +1616,7 @@ enum Engine {
           [ "$RESTART" = 1 ] && break
           game_running || break
         done
+        drop_permit
         "$(dirname "$WINE")/wineserver" -k
         sleep 2
         # Wine helpers that outlive the server, recognisable by their working directory in the prefix –
