@@ -9,6 +9,11 @@ enum SteamPriority {
     private static let windowsHelpers = ["steamwebhelper"]
     private static let macHelpers = ["/Steam.AppBundle/Steam/Contents/Frameworks/Steam Helper.app/"]
 
+    /// Always both lists: a second script takes over from the first without putting anything back, so a browser the
+    /// first one put down (a Mac "Steam Helper" beside an Epic game) would stay down under a game that names only the
+    /// other list. A helper that doesn't run is simply not found.
+    private static let both = windowsHelpers + macHelpers
+
     static var windowsHelpersForTest: [String] { windowsHelpers }
     static var macHelpersForTest: [String] { macHelpers }
 
@@ -28,14 +33,14 @@ enum SteamPriority {
         if game.platform == .mac {
             let folder = game.installDir.path
             guard folder.count > 1 else { return nil }
-            if viaSteam { return Plan(pattern: folder + "/", helpers: macHelpers) }
+            if viaSteam { return Plan(pattern: folder + "/", helpers: both) }
             guard windowsSteamRunning || macSteamRunning else { return nil }
-            return Plan(pattern: folder + "/", helpers: windowsHelpers + macHelpers)
+            return Plan(pattern: folder + "/", helpers: both)
         }
         guard game.bottle.isBuiltIn, !game.installDirName.isEmpty else { return nil }
-        if viaSteam { return Plan(pattern: "\\steamapps\\common\\\(game.installDirName)\\", helpers: windowsHelpers) }
+        if viaSteam { return Plan(pattern: "\\steamapps\\common\\\(game.installDirName)\\", helpers: both) }
         guard game.provider != .steam, windowsSteamRunning || macSteamRunning else { return nil }
-        return Plan(pattern: game.windowsFolderMarker, helpers: windowsHelpers + macHelpers)
+        return Plan(pattern: game.windowsFolderMarker, helpers: both)
     }
 
     /// After a start through Steam.
@@ -76,7 +81,8 @@ enum SteamPriority {
         [ -n "$OLD" ] && ps -p "$OLD" -o command= 2>/dev/null | grep -qF steam-priority.sh && kill "$OLD" 2>/dev/null
         echo $$ > "$PIDFILE"
         # -F: Windows paths are full of backslashes; game processes live under steamapps and never count as Steam.
-        helpers() { printf '%s\n' "$1" | grep -iF "${HELPERS[@]}" | grep -viF steamapps; }
+        # Not this script either: its own command line carries the helper names as arguments.
+        helpers() { printf '%s\n' "$1" | grep -iF "${HELPERS[@]}" | grep -viF -e steamapps -e "$0"; }
         # A Windows game a launcher started by its bare name shows no folder; Wine gives it the game's
         # as its working folder. Not Windows' or Steam's own programs.
         from_folder() {

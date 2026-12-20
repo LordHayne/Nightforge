@@ -3836,6 +3836,16 @@ enum Engine {
             if fresh { lastSteamStart = nil }
             throw error
         }
-        if fresh { lastSteamStart = (wine, Date()) }
+        if fresh {
+            lastSteamStart = (wine, Date())
+            noteSteamBegan(signature: steamConfigSignature)
+        }
+    }
+
+    /// The one place that says with which settings Steam began (`steamBeganWithPace` and `ensureSteamRunning` read it):
+    /// where Steam is really started afresh, whoever asked – the window, an uninstall, a store's own start. Not for a
+    /// Steam that already ran: it keeps the settings it began with.
+    static func noteSteamBegan(signature: String, defaults: UserDefaults = .standard) {
+        defaults.set(signature, forKey: "steamConfigSignature")
     }
 }

@@ -39,6 +39,7 @@ final class EpicFreeModel: ObservableObject {
     /// Shows the cached answer at once, then asks if it's time and no game is running.
     func refresh(gameRunning: Bool) async {
         guard EpicFreeGames.isOn else { deals = .init(); note(.skipped(.switchedOff)); return }
+        objectWillChange.send()  // the card is measured against the clock when it draws: coming back redraws it
         if !loaded {
             loaded = true
             if let data = try? Data(contentsOf: Self.answerFile) { show(data) }
@@ -156,11 +157,13 @@ struct EpicFreeCard: View {
     var forceSecond: Bool?
 
     var body: some View {
-        let upcoming = EpicFreeGames.upcomingCard(free.deals)
+        // Against the clock at the time of drawing: an ended offer is not shown as free, a started one is.
+        let deals = EpicFreeGames.current(free.deals)
+        let upcoming = EpicFreeGames.upcomingCard(deals)
         let second = upcoming != nil && (forceSecond ?? EpicFreeLayout.showsSecond(window: window, textScale: textScale))
         VStack(alignment: .leading, spacing: EpicFreeLayout.spacing) {
-            if let offer = free.deals.now.first {
-                card(offer, next: EpicFreeGames.nextLine(free.deals, secondCardShown: second))
+            if let offer = deals.now.first {
+                card(offer, next: EpicFreeGames.nextLine(deals, secondCardShown: second))
                 if second, let upcoming { upcomingCard(upcoming) }
             }
         }

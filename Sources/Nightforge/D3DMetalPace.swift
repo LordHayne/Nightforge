@@ -9,12 +9,16 @@ import Foundation
 /// counts the frames and writes their rate to wine.log, which FramePacing learns from.
 ///
 /// A game with an anti-cheat or a cheat protection of its own (NextStart.handsOff: Overwatch) gets nothing loaded
-/// or changed in its process, and no frame counted there – the user's rule. So it never gets the marker (`Engine.prepareLaunchEnvironment`,
-/// `directLaunchEnvironment`), and its start takes the permit away. A Steam that still has the marker from the game
-/// before restarts for it; where it can't (another game runs in it), the missing permit keeps the library out.
+/// or changed in its process, and no frame counted there – the user's rule. Its own start never gives it the marker
+/// (`Engine.prepareLaunchEnvironment`, `directLaunchEnvironment`) and takes the permit away. The marker can still reach
+/// such a game from outside: a Steam that began with it passes it on to a game started beside a running one or from
+/// Steam's own window. Then the missing permit is what keeps the library out: no hook, no counting.
 ///
 /// The permit is the last start's by Nightforge. A game started past it – in Steam's own window – gets a limit only if
 /// it's that same game, the one it last had; a game its own launcher starts again keeps its limit the same way.
+/// It does not outlast the play: at Nightforge's start and when the games it started have ended, `clear` takes it away
+/// (a game that has got a cheat protection since must not find a permit left from before). The cost: a game started
+/// past Nightforge afterwards has no limit any more.
 enum D3DMetalPace {
     /// The variable that lets the library in, "1" or not there (NIGHTFORGE_PACE_MARKER in wrapper/d3dmetal-pace.h). Only a
     /// start's own decision sets it: from the environment Nightforge was started with it never passes (CleanEnvironment).
@@ -41,6 +45,14 @@ enum D3DMetalPace {
               gameFolder.dropFirst().first == ":" else { return nil }
         let folder = gameFolder.hasSuffix("\\") ? String(gameFolder.dropLast()) : gameFolder
         return "\(limit)\n\(folder)\n"
+    }
+
+    /// Takes the permit away – this file only. Not from a test program with the player's real home (TestGuard).
+    /// Called at Nightforge's start (a running game has read it long ago) and once the games it started have ended,
+    /// never while another start is under way.
+    static func clear(file: URL = permitFile) {
+        guard !TestGuard.keepsOut(file.path) else { return }
+        try? FileManager.default.removeItem(at: file)
     }
 
     /// Before every start of a Windows game in Nightforge's prefix: the permit for this one, or none.

@@ -6,7 +6,9 @@
 #include <stdint.h>
 
 // The marker in a process's environment, "1" where its Steam (or a store game's own start) may hold a limit on D3DMetal
-// (D3DMetalPace.marker in the app). Never there for a game with an anti-cheat or a cheat protection of its own. It says
+// (D3DMetalPace.marker in the app). Nightforge's own start never sets it for a game with an anti-cheat or a cheat
+// protection of its own, but such a game can inherit it (from a Steam that began with it, when it starts beside a running
+// game or from Steam's own window): then the permit is missing, and there is no hook and no counting. It says
 // nothing of the limit, so Steam keeps it from one D3DMetal game to the next.
 #define NIGHTFORGE_PACE_MARKER "NIGHTFORGE_D3DMETAL_PACE"
 

@@ -62,7 +62,9 @@ if [ -z "$pids" ]; then
   failed=1
 fi
 for pid in $pids; do
-  if lsof -a -d txt -p "$pid" -Fn 2>/dev/null | grep -qF -- "$SUPPORT"; then
+  # into a variable first: grep -q ends early and, under pipefail, lsof's SIGPIPE could hide a find
+  files="$(lsof -a -d txt -p "$pid" -Fn 2>/dev/null || true)"
+  if printf '%s\n' "$files" | grep -qF -- "$SUPPORT"; then
     echo "✗ a process of this test (pid $pid) has its program file under Nightforge's folder: a running Nightforge would count it as its own"
     failed=1
   fi

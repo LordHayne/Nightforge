@@ -43,16 +43,33 @@ nightforge_engine_copy() {
       NIGHTFORGE_ENGINE_COPY_WHY="the engine has a link back into Nightforge's folder ($bad)"
       return 0
     fi
-    touch "$tmp/.complete"
-    rm -rf "$target"
-    mv "$tmp" "$target"
+    if [ -x "$target/Libraries/Wine/bin/wine" ] && [ -e "$target/.complete" ]; then
+      # a second run in this worktree was faster: its copy may already be in use, so the target stays and only our own goes
+      rm -rf "$tmp"
+    else
+      touch "$tmp/.complete"
+      rm -rf "$target"
+      mv "$tmp" "$target"
+    fi
   fi
-  # older versions and stands, and leftovers of aborted runs, in the cache's own folder only
-  local old
+  # older versions and stands, and leftovers of aborted runs, in the cache's own folder only: a partial copy only
+  # when the run named in it (the number at its end) is gone, an older engine only when no process runs from it
+  local old pid running
+  running="$(ps -axo command= 2>/dev/null || true)"
   for old in "$cache"/winecx-* "$cache"/.partial-*; do
     [ -e "$old" ] || continue
     [ "$old" = "$target" ] && continue
-    case "$old" in "$cache"/*) rm -rf "$old" ;; esac
+    case "$old" in "$cache"/*) ;; *) continue ;; esac
+    case "$(basename "$old")" in
+      .partial-*)
+        pid="${old##*-}"
+        case "$pid" in ''|*[!0-9]*) ;; *) kill -0 "$pid" 2>/dev/null && continue ;; esac
+        ;;
+      *)
+        printf '%s\n' "$running" | grep -qF -- "$old/" && continue
+        ;;
+    esac
+    rm -rf "$old"
   done
   # shellcheck disable=SC2034
   NIGHTFORGE_ENGINE_COPY="$target/Libraries/Wine/bin"

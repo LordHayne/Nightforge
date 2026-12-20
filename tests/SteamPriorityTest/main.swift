@@ -35,10 +35,10 @@ struct SteamPriorityTest {
         // Steam's own start: as before, whichever Steam runs.
         let steamWin = game(.steam(1), dir: "Hades")
         check(SteamPriority.plan(steamWin, viaSteam: true, windowsSteamRunning: false, macSteamRunning: false)
-              == .init(pattern: "\\steamapps\\common\\Hades\\", helpers: win), "a Steam game under Wine: its steamapps folder, the Windows browser")
+              == .init(pattern: "\\steamapps\\common\\Hades\\", helpers: win + mac), "a Steam game under Wine: its steamapps folder, both browsers (a script takes over without putting back)")
         let steamMac = game(.steam(2), dir: "Mac Game", mac: true)
         check(SteamPriority.plan(steamMac, viaSteam: true, windowsSteamRunning: false, macSteamRunning: false)
-              == .init(pattern: "/Games/Mac Game/", helpers: mac), "a Steam Mac game: its folder, Steam for Mac's browser")
+              == .init(pattern: "/Games/Mac Game/", helpers: win + mac), "a Steam Mac game: its folder, both browsers")
         // Epic and GOG in Nightforge's environment: the folder as Wine shows it, both browsers.
         let epic = game(.epic("abc"), dir: "Hades")
         check(SteamPriority.plan(epic, viaSteam: false, windowsSteamRunning: true, macSteamRunning: false)
@@ -79,8 +79,10 @@ struct SteamPriorityTest {
             try? text.write(to: url, atomically: true, encoding: .utf8)
             if executable { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path) }
         }
-        write("ps.now", before)
-        write("ps.after", after)
+        // "@SCRIPT@": the script's own line in ps (it carries the helper names as arguments).
+        let scriptPath = dir.appendingPathComponent("script.sh").path
+        write("ps.now", before.replacingOccurrences(of: "@SCRIPT@", with: scriptPath))
+        write("ps.after", after.replacingOccurrences(of: "@SCRIPT@", with: scriptPath))
         write("bin/ps", "#!/bin/bash\nfor a in \"$@\"; do [ \"$a\" = -p ] && exit 1; done\ncat \"$FAKE/ps.now\"\n", executable: true)
         write("bin/lsof", "#!/bin/bash\nexit 1\n", executable: true)
         write("bin/taskpolicy", "#!/bin/bash\necho \"$@\" >> \"$FAKE/policy.log\"\n", executable: true)
@@ -106,6 +108,10 @@ struct SteamPriorityTest {
         let ended = "\(helper.replacingOccurrences(of: "202 31", with: "202 4"))\n\(macHelper.replacingOccurrences(of: "303 31", with: "303 4"))\n"
         let log = run(pattern: "\\Epic Games\\Hades\\", helpers: helpers, before: "\(gameLine)\n\(helper)\n\(macHelper)\n", after: ended)
         check(log == ["-b -p 202", "-b -p 303", "-B -p 202", "-B -p 303"], "Epic game: both browsers down while it runs, back after: \(log)")
+        // The script's own line names the helpers as its arguments: it is no browser and never gets a policy.
+        let own = "909 31 /bin/bash @SCRIPT@ /x/pid \\Epic Games\\Hades\\ \(helpers.joined(separator: " "))"
+        let withOwn = run(pattern: "\\Epic Games\\Hades\\", helpers: helpers, before: "\(gameLine)\n\(helper)\n\(own)\n", after: "\(own)\n")
+        check(!withOwn.contains { $0.hasSuffix(" 909") } && withOwn.contains("-b -p 202"), "the script itself isn't a helper: \(withOwn)")
         // Only a legendary or gogdl line names the folder, a Steam game's browser carries steamapps: no game, nothing changes.
         let noGame = "401 31 /opt/legendary launch Hades --base-path C:\\Program Files\\Epic Games\\Hades\\\n"
             + "402 31 /opt/gogdl download C:\\Program Files\\Epic Games\\Hades\\\n"

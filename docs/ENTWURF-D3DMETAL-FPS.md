@@ -115,6 +115,12 @@ Limit einen Steam-Neustart (5–29 s). Jetzt trägt sie nur die Marke `NIGHTFORG
 - **Wer die Marke bekommt:** jedes D3DMetal-Spiel ohne Cheat-Schutz über Steam, auch ohne Limit, damit das nächste mit Limit keinen Neustart
   braucht. Im Direktstart (Epic, GOG) nur mit Limit, dort erbt sie kein anderes Spiel. Nie ein Spiel mit `NextStart.handsOff`: Steam startet
   dafür neu. Aus der Umgebung, mit der Nightforge selbst gestartet wurde, kommt sie nicht durch (`CleanEnvironment`).
+- **Die Datei bleibt nicht liegen:** `D3DMetalPace.clear()` löscht sie beim Start von Nightforge (vor jedem Spielstart, ohne Blick auf laufende
+  Spiele, ein laufendes hat sie längst gelesen) und wenn die von Nightforge gestarteten Spiele geendet haben, nicht aber, solange ein anderer
+  Start läuft oder dasselbe Spiel neu gestartet wird. Grund: ein Spiel, das inzwischen einen Cheat-Schutz bekommen hat und aus Steams eigenem
+  Fenster startet, soll keine Erlaubnis von früher finden. Kosten: Starts an Nightforge vorbei haben danach kein Limit mehr. Die Marke kann ein
+  geschütztes Spiel trotzdem erben (Steam begann mit ihr; Start neben einem laufenden Spiel oder aus Steams Fenster): dann fehlt die Erlaubnis,
+  und es gibt weder Haken noch Zählung.
 - **Kann Steam nicht neu starten**, weil ein anderes Spiel darin läuft, hält die fehlende Erlaubnis die Bibliothek draußen. Der nächste
   Start auf D3DMetal oder mit Cheat-Schutz holt den Neustart nach (`Engine.steamBeganWithPace`).
 - **Was der Vergleich beider Limits abfing:** (1) ein Spiel mit neuem Limit in einem Steam, das nicht neu starten konnte: früher ohne Limit,

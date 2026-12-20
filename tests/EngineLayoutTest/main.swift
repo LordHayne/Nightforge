@@ -1079,6 +1079,12 @@ struct EngineLayoutTest {
                   "that game again, alone now: Steam still has the marker, so it restarts without it")
             steam.steamStarts()
             check(!steam.start("P", limit: 60, d3dMetal: false, handsOff: true).restart, "… once")
+
+            // Wherever Steam really starts afresh (the window, an uninstall), the signature is noted in that one place.
+            Engine.noteSteamBegan(signature: "x-" + D3DMetalPace.marker + "=1", defaults: steam.defaults)
+            check(Engine.steamBeganWithPace(defaults: steam.defaults) == true, "a Steam begun with the marker by any start: noted")
+            Engine.noteSteamBegan(signature: "x-other", defaults: steam.defaults)
+            check(Engine.steamBeganWithPace(defaults: steam.defaults) == false, "…and one begun without it")
         }
     }
 

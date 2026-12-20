@@ -55,11 +55,20 @@ struct EpicFreeGamesTest {
 
     /// The second card: which offer, the heading by calendar week, the date, the room, the line in the first card.
     static func upcoming() {
-        let cal = Calendar(identifier: .iso8601)
+        var cal = Calendar(identifier: .iso8601)
+        cal.timeZone = TimeZone(identifier: "UTC")!
         let sunday = EpicFreeGames.date("2026-12-20T10:00:00.000Z")!  // Sunday: next week starts tomorrow
         func heading(_ start: String, _ at: Date = sunday) -> EpicFreeGames.UpcomingHeading { EpicFreeGames.upcomingHeading(start: EpicFreeGames.date(start)!, now: at, calendar: cal) }
         check(heading("2026-12-24T16:00:00.000Z") == .nextWeek, "Thursday of the following week: next week")
-        check(heading("2026-12-21T05:00:00.000Z") == .nextWeek && heading("2026-12-27T12:00:00.000Z") == .nextWeek, "Monday to Sunday of the following week")
+        check(heading("2026-12-22T05:00:00.000Z") == .nextWeek && heading("2026-12-27T12:00:00.000Z") == .nextWeek, "Tuesday to Sunday of the following week from a Sunday")
+        check(heading("2026-12-21T05:00:00.000Z") == .soon, "on a Sunday, tomorrow's offer is soon, not next week")
+        // Over New Year's: the ISO week of 28.12.2026 to 3.1.2027 is the current one on 30.12.
+        let wednesday = EpicFreeGames.date("2026-12-30T10:00:00.000Z")!
+        check(heading("2027-01-01T16:00:00.000Z", wednesday) == .soon && heading("2027-01-04T05:00:00.000Z", wednesday) == .nextWeek,
+              "across the year's end: 1 January is this week, 4 January next week")
+        let newYearsSunday = EpicFreeGames.date("2027-01-03T10:00:00.000Z")!
+        check(heading("2027-01-04T05:00:00.000Z", newYearsSunday) == .soon && heading("2027-01-05T05:00:00.000Z", newYearsSunday) == .nextWeek,
+              "Sunday 3 January: Monday is soon, Tuesday next week")
         check(heading("2026-12-28T12:00:00.000Z") == .soon && heading("2026-12-20T20:00:00.000Z") == .soon, "later or still this week: soon")
         // Over the holidays the change is daily: a start tomorrow, on a Monday, is next week; on Thursday, tomorrow is this week.
         let thursday = EpicFreeGames.date("2026-12-17T10:00:00.000Z")!
@@ -271,6 +280,30 @@ struct EpicFreeGamesTest {
                                                     start: now.addingTimeInterval(-9 * 24 * hour), end: now.addingTimeInterval(-60))])
         check(EpicFreeGames.shouldFetch(lastFetch: now.addingTimeInterval(-2 * hour), shown: ended, now: now), "shown offer ended: asks")
         check(!EpicFreeGames.shouldFetch(lastFetch: now.addingTimeInterval(-600), shown: ended, now: now), "but not twice within the hour")
+        // A restart at the change: nothing free is shown, and the answer on disk is not yet 6 h old.
+        let empty = EpicFreeGames.Deals()
+        check(EpicFreeGames.shouldFetch(lastFetch: now.addingTimeInterval(-2 * hour), shown: empty, now: now), "nothing free shown: asks after an hour")
+        check(!EpicFreeGames.shouldFetch(lastFetch: now.addingTimeInterval(-600), shown: empty, now: now), "…but not twice within the hour")
+        func offer(_ id: String, start: TimeInterval, end: TimeInterval) -> EpicFreeGames.Offer {
+            .init(id: id, title: id, page: URL(string: "https://store.epicgames.com/p/\(id)")!, image: nil,
+                  start: now.addingTimeInterval(start), end: now.addingTimeInterval(end))
+        }
+        let running = EpicFreeGames.Deals(now: [offer("a", start: -hour, end: 5 * hour)], next: [offer("b", start: -60, end: 7 * 24 * hour)])
+        check(EpicFreeGames.shouldFetch(lastFetch: now.addingTimeInterval(-2 * hour), shown: running, now: now), "a shown next offer has begun: asks")
+        let waiting = EpicFreeGames.Deals(now: [offer("a", start: -hour, end: 5 * hour)], next: [offer("b", start: hour, end: 7 * 24 * hour)])
+        check(!EpicFreeGames.shouldFetch(lastFetch: now.addingTimeInterval(-2 * hour), shown: waiting, now: now), "everything still holds: no")
+
+        // The clock at the time of drawing (`current`): no ask, no timer.
+        let both = EpicFreeGames.Deals(now: [offer("a", start: -7 * 24 * hour, end: -60), offer("c", start: -hour, end: 3 * hour)],
+                                       next: [offer("b", start: -30, end: 7 * 24 * hour), offer("d", start: 2 * hour, end: 8 * 24 * hour)])
+        let shown = EpicFreeGames.current(both, now: now)
+        check(shown.now.map(\.id) == ["c", "b"], "an ended offer is gone, one that started moves up (by its end): \(shown.now.map(\.id))")
+        check(shown.next.map(\.id) == ["d"], "only what still lies ahead stays 'next': \(shown.next.map(\.id))")
+        let over = EpicFreeGames.current(EpicFreeGames.Deals(now: [offer("a", start: -hour, end: -1)], next: [offer("b", start: -10, end: -5)]), now: now)
+        check(over.now.isEmpty && over.next.isEmpty, "all over: nothing, no stale card")
+        let placeholder = EpicFreeGames.Offer(id: "m", title: "Mystery", page: nil, image: nil, start: now.addingTimeInterval(-60), end: now.addingTimeInterval(hour))
+        check(EpicFreeGames.current(.init(now: [], next: [placeholder]), now: now).now.isEmpty, "a started placeholder (no page) is no free game")
+        check(EpicFreeGames.current(running, now: now.addingTimeInterval(-3 * hour)).now.map(\.id) == ["a"], "before: as read")
     }
 
     static func switchKey() {

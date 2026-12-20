@@ -666,7 +666,8 @@ sein) und was einen Lauf verdirbt (Akku, Stromsparmodus, ein schon warmer Mac, S
   `NIGHTFORGE_D3DMETAL_PACE`, obwohl direkt davor ein D3DMetal-Spiel ohne Cheat-Schutz lief, ist es ein Fehler. Auch „Am
   schnellsten“ zeigt `NIGHTFORGE_D3DMETAL_PACE=1`: Ob ein Limit gilt, sagen `Frame limit of …` und `D3DMetal frame limit …`.
 - [ ] **Gegenprobe Cheat-Schutz:** danach ein Spiel mit Cheat-Schutz (Overwatch) starten. **Sehen:** `Steam restarts for <Spiel>: …
-  (NIGHTFORGE_D3DMETAL_PACE)`, und die Datei `~/Library/Application Support/Nightforge/d3dmetal-pace` ist weg.
+  (NIGHTFORGE_D3DMETAL_PACE)`, und die Datei `~/Library/Application Support/Nightforge/d3dmetal-pace` ist weg. Sie ist auch nach dem Spielende weg
+  (und nach einem Neustart von Nightforge); ein Start aus Steams eigenem Fenster danach hat kein Limit mehr (F2).
 - [ ] **Gegenprobe:** Bei einem Spiel mit Cheat-Schutz auf D3DMetal und bei „Am schnellsten“ steht weder `D3DMetal frame limit …`
   noch eine Zeile `[nightforge-d3dmetal]`.
 

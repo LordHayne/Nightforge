@@ -120,6 +120,17 @@ struct D3DMetalPaceTest {
         check(D3DMetalPace.permit(limit: 60, gameFolder: #"C:\Games\Test"#, handsOff: true, d3dMetal: true) == nil
               && Engine.directLaunchEnvironment(avx: true, d3dMetal: true, frameLimit: 60, upscaling: false, antiCheat: true)[D3DMetalPace.marker] == nil,
               "a game with a cheat protection: neither permit nor marker, so no hook and no line")
+        // The permit doesn't outlast the play: `clear` takes this file away and nothing else beside it.
+        let permitDir = FileManager.default.temporaryDirectory.appendingPathComponent("pace-clear-\(UUID().uuidString)")
+        try? FileManager.default.createDirectory(at: permitDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: permitDir) }
+        let permitCopy = permitDir.appendingPathComponent("d3dmetal-pace"), neighbour = permitDir.appendingPathComponent("other")
+        try? "60\nC:\\Games\\Test\n".write(to: permitCopy, atomically: true, encoding: .utf8)
+        try? "x".write(to: neighbour, atomically: true, encoding: .utf8)
+        D3DMetalPace.clear(file: permitCopy)
+        check(!FileManager.default.fileExists(atPath: permitCopy.path) && FileManager.default.fileExists(atPath: neighbour.path),
+              "clear: the permit is gone, its neighbour stays")
+        D3DMetalPace.clear(file: permitCopy)  // none there: no harm
         // The app sets the variable the library reads.
         let header = (try? String(contentsOfFile: "wrapper/d3dmetal-pace.h", encoding: .utf8)) ?? ""
         check(header.contains("#define NIGHTFORGE_PACE_MARKER \"\(D3DMetalPace.marker)\"\n"), "one name for the marker, in the app and in the library")

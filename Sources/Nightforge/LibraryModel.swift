@@ -335,6 +335,8 @@ final class LibraryModel: ObservableObject {
     private var inputStarted = false
 
     init() {
+        // A permit for the frame limit left from the last play doesn't outlast it: before any game can start.
+        D3DMetalPace.clear()
         // 0.4: "Balanced" is no choice any more; saved ones become Automatic or Custom (old value kept).
         Hardware.refresh()
         GameOptionsStore.migrateBalanced(refreshRate: GameDisplay.screen?.maximumFramesPerSecond ?? 60,
@@ -1153,6 +1155,9 @@ final class LibraryModel: ObservableObject {
         playing = []
         goneFor = 0
         endingUnseen.subtract(ended)
+        // The games Nightforge started are over: no permit stays for a start past it, unless another start is under way
+        // or this one's launcher is to start it again (restartAfterEnd).
+        if launchingID == nil, restartAfterEnd == nil { D3DMetalPace.clear() }
         if unseen { GameLog.note("The rest of the game ended in the background, at \(GameLog.clock())") }
         GameOverlay.gameEnded()
         // The processes went a moment ago; a margin for the save Steam is still writing.

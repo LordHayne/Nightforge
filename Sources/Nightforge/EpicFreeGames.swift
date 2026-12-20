@@ -126,6 +126,25 @@ enum EpicFreeGames {
         return formatter.date(from: text)
     }
 
+    // MARK: - What is true at this moment
+
+    /// `deals` were sorted into "now" and "next" when the answer was read; this is the same list against the clock
+    /// at the time of drawing: an offer that has ended is gone, one that has started moves up to "now" (its end is
+    /// known, since only offers with a window get here, and it needs a store page like every free offer), and "next"
+    /// keeps only what still lies ahead. A plain function, no timer: it is recomputed when the view draws anyway and
+    /// when Nightforge comes forward.
+    static func current(_ deals: Deals, now: Date = Date()) -> Deals {
+        var result = Deals()
+        result.now = deals.now.filter { $0.end > now }
+        for offer in deals.next {
+            if offer.start > now { result.next.append(offer) }
+            else if offer.end > now, offer.page != nil, !result.now.contains(where: { $0.id == offer.id }) { result.now.append(offer) }
+        }
+        result.now.sort { ($0.end, $0.title) < ($1.end, $1.title) }
+        result.next.sort { ($0.start, $0.title) < ($1.start, $1.title) }
+        return result
+    }
+
     // MARK: - The second card
 
     /// The offer that gets a card of its own: the earliest of the next ones, and only a real game. A placeholder
@@ -142,12 +161,14 @@ enum EpicFreeGames {
 
     enum UpcomingHeading: Equatable { case nextWeek, soon }
 
-    /// "Next week" only when the start lies in the calendar week after today's (Monday to Sunday); over the holidays
-    /// Epic changes the offer every day, then it is "Free soon" with the date.
+    /// "Next week" only when the start lies in the calendar week after today's (Monday to Sunday) and at least two
+    /// calendar days away (on a Sunday, tomorrow's offer is "soon", not "next week"); over the holidays Epic changes
+    /// the offer every day, then it is "Free soon" with the date.
     static func upcomingHeading(start: Date, now: Date = Date(), calendar: Calendar = Calendar(identifier: .iso8601)) -> UpcomingHeading {
         guard let thisWeek = calendar.dateInterval(of: .weekOfYear, for: now),
               let following = calendar.dateInterval(of: .weekOfYear, for: thisWeek.end.addingTimeInterval(1)) else { return .soon }
-        return following.contains(start) ? .nextWeek : .soon
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: start)).day ?? 0
+        return following.contains(start) && days >= 2 ? .nextWeek : .soon
     }
 
     // MARK: - The request
@@ -176,8 +197,11 @@ enum EpicFreeGames {
     /// Ask again when the last answer is old, or when the offer it showed has ended (then a new one is due).
     static func shouldFetch(lastFetch: Date?, shown: Deals?, now: Date = Date()) -> Bool {
         guard let lastFetch, now.timeIntervalSince(lastFetch) >= 0, now.timeIntervalSince(lastFetch) < refreshEvery else { return true }
-        // Within the hours: only when what is shown has ended since (and not again within the hour).
-        return now.timeIntervalSince(lastFetch) > 3600 && (shown?.now.contains { $0.end <= now } ?? false)
+        // Within the hours, and not again within the hour: when what is shown has ended since, when nothing is shown
+        // (a restart at the change leaves the free list empty), or when a shown "next" offer has begun.
+        guard now.timeIntervalSince(lastFetch) > 3600 else { return false }
+        return shown?.now.isEmpty == true || (shown?.now.contains { $0.end <= now } ?? false)
+            || (shown?.next.contains { $0.start <= now } ?? false)
     }
 
     // MARK: - What the log says
