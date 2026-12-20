@@ -15,9 +15,9 @@ nächstes Gratisspiel als eigene Karte (7d7c09cc), der Wine-Test läuft aus eine
 Frame-Limit auf D3DMetal kostet keinen Steam-Neustart (60961da6), sieben Funde aus dem Gegenlesen (47b49aa6), Einstellungen eines
 Spiels, das neben einem anderen startete (81d4ec09; dieser Commit ist nach dem Gegenlesen entstanden und nur vom Koordinator gelesen).
 - [ ] Live: F2, F2a, F6 und die Epic-Karte in `docs/LIVETEST-0.4.md`.
-- [ ] Frage an Thomas: Startet ein Spiel mit Cheat-Schutz neben einem laufenden D3DMetal-Spiel oder aus Steams eigenem Fenster, erbt es
-  die Variable `NIGHTFORGE_D3DMETAL_PACE`. Ohne Erlaubnisdatei greift und zählt dort nichts, die Bibliothek sieht aber nach, ob D3DMetal
-  geladen wird. Reicht das, oder soll Nightforge so einen Start neben einem laufenden Spiel ablehnen?
+- [x] Entschieden (Thomas, 20.12.): bleibt so. Startet ein Spiel mit Cheat-Schutz neben einem laufenden D3DMetal-Spiel oder aus Steams
+  eigenem Fenster, erbt es die Variable `NIGHTFORGE_D3DMETAL_PACE`. Ohne Erlaubnisdatei greift und zählt dort nichts, die Bibliothek
+  sieht nur nach, ob D3DMetal geladen wird. Solche Starts werden nicht abgelehnt.
 - [ ] Rest einer Lücke: Die Erlaubnisdatei geht beim Spielende und beim Start von Nightforge weg. Endet das Spiel, während Nightforge zu
   ist, bleibt sie bis zum nächsten Öffnen liegen.
 
