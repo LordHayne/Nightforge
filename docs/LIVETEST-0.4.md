@@ -214,7 +214,7 @@ Bildschirm gesehen. Ergebnis der Kette: 141 Swift-Reihen und 383 Python-Tests gr
 
 **Wo die neuen Schalter nach dem Menü-Umbau liegen** (die Blöcke unten sind teils vorher geschrieben):
 
-- „Epic- und GOG-Spiele aktuell halten“: Einstellungen › Allgemein.
+- „Epic-, GOG- und Steam-Spiele aktuell halten“: Einstellungen › Allgemein.
 - „Beim Anmelden öffnen“ (`konsolenstart-04`): Einstellungen › Controller.
 - D3DMetal 4 je Spiel: Optionen des Spiels › Erweitert.
 
@@ -316,7 +316,7 @@ und englisch, vorher/nachher steht dort.
 ### A6. Hintergrund-Updates für Epic und GOG, Buchstaben-Sprung (30 min, mit wartendem Update)
 
 Zweig `plan04-0712-04` (956fe20f). Braucht den Testbau, ein Epic- oder GOG-Spiel mit **wirklich** wartendem Update, am
-Netzteil. Der Schalter „Epic- und GOG-Spiele aktuell halten“ in Einstellungen › Allgemein ist ab Werk aus.
+Netzteil. Der Schalter „Epic-, GOG- und Steam-Spiele aktuell halten“ in Einstellungen › Allgemein ist ab Werk aus.
 
 - [ ] (1) Schalter an: `wine.log` „Background update: … begins“, auf Home die Zeile „… wird im Hintergrund aktualisiert“, am
   Ende „… wurde aktualisiert“.
@@ -326,6 +326,22 @@ Netzteil. Der Schalter „Epic- und GOG-Spiele aktuell halten“ in Einstellunge
 - [ ] (4) Währenddessen etwas herunterladen. **Sehen:** der Download beginnt nach wenigen Sekunden.
 - [ ] (5) Nightforge beenden. **Sehen:** kein `legendary`/`gogdl` bleibt übrig.
 - [ ] (6) Netzteil ziehen. **Sehen:** Pause.
+
+**A6b. Steam-Spiele im Hintergrund (T1 aus `docs/recherche/updates.md`, 20 min plus Wartezeit).** Zweig `claude/backlog-b-04`.
+Braucht ein Steam-Spiel im Prefix, das selten gespielt wurde (Steam zeigt „Update delayed“) und ein wartendes Update hat.
+- [ ] (1) Schalter an (Einstellungen › Allgemein), Steam beenden lassen (oder Nightforge neu öffnen). **Sehen:** in `wine.log` vor dem
+  Start „Updates: N Steam games set to update at once, before Steam starts“; in `…/Prefix/drive_c/Program Files (x86)/Steam/steamapps/appmanifest_<id>.acf`
+  steht `AutoUpdateBehavior "2"` (vorher „0“; ein Spiel, das du in Steam selbst auf „1“ oder „3“ gestellt hast, bleibt so).
+- [ ] (2) Netzteil, nichts spielen, 2 min warten. **Sehen:** in `content_log.txt` des Steam-Ordners „AppID … scheduler update“ und
+  „update started“ **ohne** langes „(Update delayed for … secs)“, das Manifest geht über `StateFlags` 6/1030 zu 4, `buildid` = `TargetBuildID`.
+  Das ist T1: bei „2“ lädt Steam sofort, bei „0“ hätte es Stunden oder Tage gewartet.
+- [ ] (3) Steam schlafen lassen (30 min ohne Eingabe, `wine.log`: „Steam sleeps“), dann abwarten, bis die Nachschau fällig ist
+  (6 h; zum Testen hilft ein wartendes Update). **Sehen:** „Updates: Steam wakes to look for game updates and load them“, danach
+  nach höchstens 10 min ohne Update „Updates: Steam's look is over, nothing waits“ und später „Steam sleeps“.
+- [ ] (4) Während der Runde ein Spiel starten. **Sehen:** „Updates: Steam's round ends (game)“, das Spiel startet ohne Verzögerung,
+  Steam wird nicht beendet. Netzteil ziehen: „round ends (battery)“, Steam schläft nach der gewöhnlichen Regel.
+- [ ] (5) Steam für Mac öffnen, dann (3) wiederholen. **Sehen:** der Windows-Steam wird nicht geweckt.
+- [ ] (6) Schalter aus, Steam neu starten lassen. **Sehen:** kein Manifest wird mehr geändert.
 
 **Buchstaben-Sprung** (5 min), Bibliothek mit Sortierung „Name“:
 

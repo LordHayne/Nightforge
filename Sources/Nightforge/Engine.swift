@@ -3898,6 +3898,7 @@ enum Engine {
         if fresh {
             SteamGuideButton.turnOff(steamRoot: steamRoot)
             SteamProgram.apply(steamRoot: steamRoot)
+            SteamAutoUpdate.applyBeforeStart(steamRoot: steamRoot, bottle: bottle, steamRunning: false)  // with the switch on
             wine = steamEngine(wine)
         }
         let began = fresh ? steamBeginsNow() : nil  // as the process below takes them, not as they are once it runs

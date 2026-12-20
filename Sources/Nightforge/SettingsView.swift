@@ -258,7 +258,7 @@ private struct GeneralSettings: View {
                 .padFocus("settings.saveBattery", toggle: $saveBattery)
                 Toggle(isOn: $backgroundUpdates) {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(L10n.t("Keep Epic and GOG games up to date"))
+                        Text(L10n.t("Keep Epic, GOG and Steam games up to date"))
                         Text(L10n.t("While Nightforge is open and the Mac is plugged in, updates load one after the other. They wait while you play or download something, and on a personal hotspot."))
                             .font(size: 10)
                             .foregroundStyle(.secondary)

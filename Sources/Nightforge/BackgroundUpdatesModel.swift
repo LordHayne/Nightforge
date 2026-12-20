@@ -3,7 +3,8 @@ import Network
 import SwiftUI
 
 /// The background updates on the real Mac: Epic's games through legendary, GOG's through gogdl, with the same
-/// `update` as "Update & Play". Steam's games are Steam's to update.
+/// `update` as "Update & Play". Steam's games are Steam's to update: Nightforge sets them to update at once before it
+/// starts Steam and gives it the time (SteamAutoUpdate, SteamUpdateRound).
 extension LibraryModel: UpdateWork {
     /// Looks for as long as Nightforge is open; off in Settings, a look costs nothing.
     func watchForUpdates() {
@@ -69,6 +70,23 @@ extension LibraryModel: UpdateWork {
     }
 
     func keepAwake(updating name: String?) { UpdateAwake.hold(name) }
+
+    func steamUpdateFacts() async -> SteamUpdateFacts? {
+        guard SetupModel.isComplete else { return nil }
+        let seen = await Engine.offMain {
+            (waiting: SteamAutoUpdate.updateWaiting(in: SteamAutoUpdate.ownLibraries(steamRoot: Engine.steamRoot, bottle: Engine.bottle)),
+             macOpen: MacSteam.isRunning)
+        }
+        return SteamUpdateFacts(asleep: steamOnDemand.asleep, macOpen: seen.macOpen || macSteamBusy || macDownloading, waiting: seen.waiting)
+    }
+
+    /// Steam for Mac is checked again here: it may have been opened since the look. Woken like any of its wakes, queued
+    /// behind a start under way.
+    func wakeSteamForUpdates() async -> Bool {
+        guard !macSteamBusy, !macDownloading, await Engine.offMain({ !MacSteam.isRunning }) else { return false }
+        wakeSteam()
+        return true
+    }
 
     /// Quitting: nothing loads once Nightforge is gone, unlike a download the player asked for.
     func stopBackgroundUpdateForQuit() {

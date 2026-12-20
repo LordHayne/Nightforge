@@ -153,7 +153,9 @@ wenn sie einer Version zugeordnet sind.
 - [ ] Spiele im Hintergrund aktuell halten: Steam über `AutoUpdateBehavior` und die Zeit, in der Steam läuft, Epic
       und GOG selbst über legendary und gogdl. Pause im Spiel, nur am Netzteil, ruhig sichtbar auf der Startseite
       (`docs/recherche/updates.md`, Phase 4.4).
-      **Epic und GOG gebaut am 8.12.** (`BackgroundUpdates.swift`), Schalter ab Werk aus, Live-Test offen. Steam fehlt noch.
+      **Epic und GOG gebaut am 8.12.** (`BackgroundUpdates.swift`), Schalter ab Werk aus, Live-Test offen.
+      **Steam (Windows) gebaut am 20.12.** (`SteamUpdates.swift`, `claude/backlog-b-04`): Manifeste vor Nightforges Steam-Start auf
+      `AutoUpdateBehavior 2`, Runde im Tor des Planers; Live-Test (T1) und Steam für Mac offen.
       **Entscheidung Thomas (13.12.):** Nightforge führt die Spiel-Updates selbst durch, Steam über `AutoUpdateBehavior`, Epic
       und GOG über legendary und gogdl. Nur im Leerlauf und am Netzteil, nie während eines Spiels.
 - [ ] Ton am AV-Receiver: ein „Audio-Doktor“ vor dem Start, der warnt, wenn Wine „7.1 wide“ oder Stereo

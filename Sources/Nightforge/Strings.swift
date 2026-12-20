@@ -1429,7 +1429,7 @@ enum L10n {
         "Quick menu": "Schnellmenü",
         "Hold: Quick menu": "Halten: Schnellmenü",
         "Hold: A–Z": "Halten: A–Z",
-        "Keep Epic and GOG games up to date": "Epic- und GOG-Spiele aktuell halten",
+        "Keep Epic, GOG and Steam games up to date": "Epic-, GOG- und Steam-Spiele aktuell halten",
         "While Nightforge is open and the Mac is plugged in, updates load one after the other. They wait while you play or download something, and on a personal hotspot.": "Solange Nightforge offen ist und der Mac am Netzteil hängt, laden Updates nacheinander. Sie warten, während du spielst oder etwas lädst, und am persönlichen Hotspot.",
         "%@ is updating in the background": "%@ wird im Hintergrund aktualisiert",
         "%@ was updated": "%@ wurde aktualisiert",

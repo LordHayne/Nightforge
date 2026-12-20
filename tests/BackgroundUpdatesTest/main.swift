@@ -31,6 +31,14 @@ final class FakeWork: UpdateWork {
     func updateFinished(_ id: GameID) { asked.append("finished \(id.id)") }
     func keepAwake(updating name: String?) { awake = name }
 
+    var steam: SteamUpdateFacts?
+    var wakeAnswer = true
+    func steamUpdateFacts() async -> SteamUpdateFacts? { steam }
+    func wakeSteamForUpdates() async -> Bool {
+        asked.append("wake steam")
+        return wakeAnswer
+    }
+
     func finish(_ with: StoreUpdate) { outcome = with }
 }
 
@@ -174,9 +182,160 @@ struct BackgroundUpdatesTest {
         check(work.asked.count == before, "and not tried again at once")
     }
 
+    static func manifest(_ id: Int, behavior: String?, eol: String = "\n", flags: Int = 4, target: Int = 100, build: Int = 100) -> String {
+        var lines = ["\"AppState\"", "{", "\t\"appid\"\t\t\"\(id)\"", "\t\"StateFlags\"\t\t\"\(flags)\"",
+                     "\t\"buildid\"\t\t\"\(build)\"", "\t\"TargetBuildID\"\t\t\"\(target)\""]
+        if let behavior { lines.append("\t\"AutoUpdateBehavior\"\t\t\"\(behavior)\"") }
+        lines += ["\t\"ScheduledAutoUpdate\"\t\t\"0\"", "}"]
+        return lines.joined(separator: eol) + eol
+    }
+
+    static func manifests() throws {
+        let zero = manifest(11, behavior: "0")
+        check(SteamAutoUpdate.immediate(zero) == manifest(11, behavior: "2"), "0 becomes 2, nothing else changes")
+        check(SteamAutoUpdate.immediate(manifest(11, behavior: "0", eol: "\r\n")) == manifest(11, behavior: "2", eol: "\r\n"), "CRLF stays")
+        check(SteamAutoUpdate.immediate(manifest(11, behavior: "1")) == nil, "1 (only at the start) is the player's")
+        check(SteamAutoUpdate.immediate(manifest(11, behavior: "3")) == nil, "3 is left")
+        check(SteamAutoUpdate.immediate(manifest(11, behavior: "2")) == nil, "2 stays 2")
+        check(SteamAutoUpdate.immediate(manifest(11, behavior: nil)) == nil, "no key: unchanged")
+        check(SteamAutoUpdate.immediate(String(zero.dropLast(12))) == nil, "a cut-off file: unchanged")
+        check(SteamAutoUpdate.immediate("not a manifest \"AutoUpdateBehavior\" \"0\"") == nil, "garbage: unchanged")
+        check(SteamAutoUpdate.immediate(zero.replacingOccurrences(of: "\t\"ScheduledAutoUpdate\"\t\t\"0\"", with: "\t\"AutoUpdateBehavior\"\t\t\"0\"")) == nil,
+              "the key twice: not told which, unchanged")
+        let spaced = zero.replacingOccurrences(of: "\t\"AutoUpdateBehavior\"\t\t\"0\"", with: "    \"AutoUpdateBehavior\"  \"0\"")
+        check(SteamAutoUpdate.immediate(spaced) == spaced.replacingOccurrences(of: "\"0\"\n\t\"Sched", with: "\"2\"\n\t\"Sched"), "indentation as it was")
+
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("steamupdates-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let lib = root.appendingPathComponent("steamapps"), other = root.appendingPathComponent("second/steamapps")
+        for folder in [lib, other] { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
+        func put(_ folder: URL, _ id: Int, _ text: String) throws { try text.write(to: folder.appendingPathComponent("appmanifest_\(id).acf"), atomically: true, encoding: .utf8) }
+        func read(_ folder: URL, _ id: Int) -> String? { try? String(contentsOf: folder.appendingPathComponent("appmanifest_\(id).acf"), encoding: .utf8) }
+        try put(lib, 1, zero); try put(lib, 2, manifest(2, behavior: "1")); try put(other, 3, manifest(3, behavior: "0", eol: "\r\n"))
+        try put(lib, 4, String(zero.dropLast(12))); try put(lib, 5, zero)
+        try FileManager.default.setAttributes([.posixPermissions: 0o444], ofItemAtPath: lib.appendingPathComponent("appmanifest_5.acf").path)
+        try Data([0xFF, 0xFE, 0x22]).write(to: lib.appendingPathComponent("appmanifest_6.acf"))
+        try "x".write(to: lib.appendingPathComponent("other.txt"), atomically: true, encoding: .utf8)
+
+        check(SteamAutoUpdate.apply(to: [lib, other], steamRunning: true) == 0 && read(lib, 1) == zero, "Steam runs: nothing written")
+        let off = UserDefaults.standard.bool(forKey: "backgroundUpdates")
+        check(!off, "the switch is off by default")
+        SteamAutoUpdate.applyBeforeStart(steamRoot: root, bottle: Bottle(name: "t", url: root), steamRunning: false, enabled: false)
+        check(read(lib, 1) == zero, "switch off: nothing written")
+        check(SteamAutoUpdate.apply(to: [lib, other], steamRunning: false) == 2, "two libraries: two changed")
+        check(read(lib, 1) == manifest(11, behavior: "2") && read(other, 3) == manifest(3, behavior: "2", eol: "\r\n"), "set, line ends kept")
+        check(read(lib, 2) == manifest(2, behavior: "1") && read(lib, 4) == String(zero.dropLast(12)), "1 and a broken file stay")
+        check(read(lib, 5) == zero, "a read-only file stays")
+        check(SteamAutoUpdate.apply(to: [lib, other], steamRunning: false) == 0, "a second time: nothing to do")
+
+        let own = [lib], mac = [lib, other]
+        check(SteamAutoUpdate.libraries(windows: [lib, other], mac: mac).isEmpty && SteamAutoUpdate.libraries(windows: own, mac: [other]) == own,
+              "a library Steam for Mac lists too isn't touched")
+
+        check(!SteamAutoUpdate.updateWaiting(in: [lib]), "nothing waits")
+        try put(lib, 7, manifest(7, behavior: "2", flags: 6))
+        check(SteamAutoUpdate.updateWaiting(in: [lib]), "StateFlags & 2: waits")
+        try FileManager.default.removeItem(at: lib.appendingPathComponent("appmanifest_7.acf"))
+        try put(lib, 8, manifest(8, behavior: "2", target: 200, build: 100))
+        check(SteamAutoUpdate.updateWaiting(in: [lib]), "another target build: waits")
+        try put(lib, 8, manifest(8, behavior: "2", target: 0, build: 100))
+        check(!SteamAutoUpdate.updateWaiting(in: [lib]), "target 0: nothing")
+    }
+
+    static func steamRound() {
+        var round = SteamUpdateRound()
+        check(round.needsFacts(now: start), "never looked: needs the facts")
+        check(round.look(now: start, asleep: true, macOpen: true, waiting: true) == .none, "Steam for Mac open: the sleeping Steam isn't woken")
+        check(round.look(now: start, asleep: true, macOpen: false, waiting: false) == .wake, "asleep, never looked: wake")
+        check(round.look(now: start.addingTimeInterval(300), asleep: false, macOpen: false, waiting: false) == .hold, "held for its look")
+        check(round.look(now: start.addingTimeInterval(SteamUpdateRound.lookFor), asleep: false, macOpen: false, waiting: false) == .over(waiting: false),
+              "nothing waits: over after the look")
+        check(round.look(now: start.addingTimeInterval(3600), asleep: false, macOpen: false, waiting: false) == .none, "not again within six hours")
+        check(round.look(now: start.addingTimeInterval(UpdatePlanner.checkEvery + 700), asleep: false, macOpen: false, waiting: false) == .begin,
+              "after six hours: a look, Steam being up")
+        var loading = SteamUpdateRound()
+        _ = loading.look(now: start, asleep: false, macOpen: false, waiting: true)
+        check(loading.look(now: start.addingTimeInterval(3 * 3600), asleep: false, macOpen: false, waiting: true) == .hold, "an update waits: held on")
+        check(loading.look(now: start.addingTimeInterval(SteamUpdateRound.longest), asleep: false, macOpen: false, waiting: true) == .over(waiting: true),
+              "not for ever")
+        check(loading.look(now: start.addingTimeInterval(SteamUpdateRound.longest + 60), asleep: false, macOpen: false, waiting: true) == .none, "then rested")
+        check(loading.look(now: start.addingTimeInterval(SteamUpdateRound.longest + 3600), asleep: false, macOpen: false, waiting: true) == .begin,
+              "a waiting update: again after an hour")
+        check(loading.release(now: start) && !loading.holding && !loading.release(now: start), "the gate closes: released once")
+    }
+
+    @MainActor static func steamRunner() async {
+        let work = FakeWork()
+        let updater = BackgroundUpdater()
+        var lines: [String] = []
+        updater.work = work
+        updater.log = { lines.append($0) }
+        var time = start
+        updater.now = { time }
+        work.steam = SteamUpdateFacts(asleep: true, macOpen: false, waiting: false)
+        await updater.look()  // the stores are asked first
+        await updater.look()
+        check(work.asked == ["check", "wake steam"] && updater.holdsSteam && lines.count == 1 && lines[0].hasPrefix("Updates: Steam wakes"), "asleep: woken, written down")
+
+        work.steam = SteamUpdateFacts(asleep: false, macOpen: false, waiting: true)
+        await updater.look()
+        check(work.awake == "Steam" && updater.holdsSteam, "an update waits: the Mac stays awake")
+
+        work.updateCandidates = [game("a", "Anno")]
+        await updater.look()
+        await settle()
+        check(!updater.isUpdating, "one at a time: Epic waits for Steam's round")
+
+        work.updateConditions.gameOrStart = true
+        await updater.look()
+        check(!updater.holdsSteam && work.awake == nil && lines.last?.contains("round ends (game)") == true, "a game starts: the round ends, nothing is quit")
+        check(!work.asked.contains("stopped a"), "and no hard stop")
+
+        work.updateConditions.gameOrStart = false
+        work.steam = SteamUpdateFacts(asleep: false, macOpen: false, waiting: false)
+        time = start.addingTimeInterval(SteamUpdateRound.longest)
+        await updater.look()  // the stores are asked again after six hours
+        await updater.look()
+        await settle()
+        check(updater.isUpdating, "the gate open and Steam rested: Epic goes on")
+        work.finish(.updated)
+        await settle()
+
+        var battery = FakeWork()
+        battery = FakeWork()
+        let second = BackgroundUpdater()
+        second.work = battery
+        second.log = { _ in }
+        second.now = { start }
+        battery.steam = SteamUpdateFacts(asleep: true, macOpen: false, waiting: true)
+        battery.updateConditions.onBattery = true
+        await second.look()
+        await second.look()
+        check(!battery.asked.contains("wake steam") && !second.holdsSteam, "battery: Steam isn't woken")
+
+        battery.updateConditions.onBattery = false
+        battery.wakeAnswer = false
+        await second.look()
+        await second.look()
+        check(battery.asked.filter { $0 == "wake steam" }.count == 1 && !second.holdsSteam, "something keeps Steam down: no round, tried again in an hour")
+        await second.look()
+        check(battery.asked.filter { $0 == "wake steam" }.count == 1, "not at the next look")
+
+        let third = BackgroundUpdater(), off = FakeWork()
+        third.work = off
+        third.log = { _ in }
+        off.updatesEnabled = false
+        off.steam = SteamUpdateFacts(asleep: true, macOpen: false, waiting: true)
+        await third.look()
+        check(off.asked.isEmpty && !third.holdsSteam, "switch off: nothing")
+    }
+
     static func main() async {
         planner()
         await runner()
+        try? manifests()
+        steamRound()
+        await steamRunner()
         print(failures == 0 ? "✓ BackgroundUpdatesTest" : "\(failures) failures")
         exit(failures == 0 ? 0 : 1)
     }

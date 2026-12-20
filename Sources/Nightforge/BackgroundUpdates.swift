@@ -109,6 +109,15 @@ protocol UpdateWork: AnyObject {
     func updateFinished(_ id: GameID)
     /// The Mac stays awake while `name` loads; nil: it may sleep.
     func keepAwake(updating name: String?)
+    /// The Windows Steam of Nightforge's own, which loads its games' updates itself; nil: none to see to.
+    func steamUpdateFacts() async -> SteamUpdateFacts?
+    /// Brings a sleeping Steam up for an update round; false when something keeps it down.
+    func wakeSteamForUpdates() async -> Bool
+}
+
+extension UpdateWork {
+    func steamUpdateFacts() async -> SteamUpdateFacts? { nil }
+    func wakeSteamForUpdates() async -> Bool { false }
 }
 
 /// Runs the plan: one update at a time, stepping aside whenever the planner says wait.
@@ -121,6 +130,11 @@ final class BackgroundUpdater: ObservableObject {
     weak var work: UpdateWork?
     var now: () -> Date = Date.init
     private var planner = UpdatePlanner()
+    private var steamRound = SteamUpdateRound()
+    /// Steam's round goes on: its sleep rule (SteamOnDemand) waits for it.
+    var holdsSteam: Bool { steamRound.holding }
+    /// Where the decisions are written down ("Updates: …").
+    var log: (String) -> Void = GameLog.note
     private var job: Task<Void, Never>?
     private var stopping: Task<Void, Never>?
 
@@ -129,6 +143,7 @@ final class BackgroundUpdater: ObservableObject {
         guard let work else { return }
         guard work.updatesEnabled else {
             await stepAside()
+            releaseSteam(because: "the switch is off")
             if !updated.isEmpty { updated = [] }
             return
         }
@@ -136,7 +151,10 @@ final class BackgroundUpdater: ObservableObject {
         let time = now()
         planner.observe(conditions, now: time)
         if conditions.gameOrStart, !updated.isEmpty { updated = [] }  // seen by now
-        if planner.pause(conditions, now: time) != nil { return await stepAside() }
+        if let pause = planner.pause(conditions, now: time) {
+            releaseSteam(because: "\(pause)")
+            return await stepAside()
+        }
         if let updating {
             if updating.id.provider == conditions.open?.provider { await stepAside() }
             return
@@ -145,8 +163,53 @@ final class BackgroundUpdater: ObservableObject {
             planner.noteCheck(now: time)
             return await work.checkForUpdates()
         }
-        guard job == nil, let next = planner.next(work.updateCandidates, open: conditions.open, now: time) else { return }
-        start(next)
+        guard job == nil else { return }
+        // One at a time: Steam's round, once begun, is left to finish before Epic's or GOG's turn.
+        if steamRound.holding, await lookAtSteam(time) { return }
+        if let next = planner.next(work.updateCandidates, open: conditions.open, now: time) { return start(next) }
+        _ = await lookAtSteam(time)
+    }
+
+    /// Steam's turn: it loads by itself once it's up and its games are set to update at once (`SteamAutoUpdate`, written
+    /// before Nightforge starts it); here it's woken, held awake, and let go. True while the round holds.
+    private func lookAtSteam(_ time: Date) async -> Bool {
+        guard let work, steamRound.needsFacts(now: time) else { return false }
+        guard let facts = await work.steamUpdateFacts() else {
+            releaseSteam(because: "no Steam of Nightforge's")
+            return false
+        }
+        switch steamRound.look(now: time, asleep: facts.asleep, macOpen: facts.macOpen, waiting: facts.waiting) {
+        case .none:
+            return false
+        case .wake:
+            guard await work.wakeSteamForUpdates() else {
+                steamRound.failed(now: time)
+                log("Updates: Steam stays asleep, something keeps it down; the next look is in an hour")
+                return false
+            }
+            log("Updates: Steam wakes to look for game updates and load them")
+            work.keepAwake(updating: facts.waiting ? "Steam" : nil)
+            return true
+        case .begin:
+            log("Updates: Steam is up and stays up to look for game updates and load them")
+            work.keepAwake(updating: facts.waiting ? "Steam" : nil)
+            return true
+        case .hold:
+            work.keepAwake(updating: facts.waiting ? "Steam" : nil)
+            return true
+        case .over(let waiting):
+            log("Updates: Steam's look is over, \(waiting ? "an update is still waiting, the next look is in an hour" : "nothing waits"); it sleeps by its usual rule")
+            work.keepAwake(updating: nil)
+            return false
+        }
+    }
+
+    /// The gate closed, or the switch went off: Steam's round ends. Nothing is cut off – a game's start pauses Steam's
+    /// own loading, and on battery Steam goes by its usual rule – and Steam isn't asked to quit.
+    private func releaseSteam(because reason: String) {
+        guard steamRound.release(now: now()) else { return }
+        log("Updates: Steam's round ends (\(reason)); Steam goes by its usual rule")
+        if job == nil { work?.keepAwake(updating: nil) }
     }
 
     private func start(_ game: UpdatePlanner.Candidate) {

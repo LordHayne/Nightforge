@@ -4434,6 +4434,30 @@ pixelgleich mit vorher, außer den Korrekturen unten. In der echten App prüfen:
       off“, kein legendary/gogdl mehr in `ps`, das Spiel startet normal. (3) Genau das aktualisierende Spiel starten:
       „Aktualisieren & spielen“ macht weiter, wo es stand. (4) Währenddessen etwas herunterladen: der Download beginnt
       nach wenigen Sekunden. (5) Nightforge beenden: kein legendary/gogdl bleibt übrig. (6) Netzteil ziehen: Pause.
+  - **Steam (Windows) gebaut am 20.12.** (`claude/backlog-b-04`; `SteamUpdates.swift`, Anbindung in `BackgroundUpdates.swift`,
+    `BackgroundUpdatesModel.swift`, Test `tests/BackgroundUpdatesTest`), nur mit eingeschaltetem Schalter (der heißt jetzt
+    „Epic-, GOG- und Steam-Spiele aktuell halten“, ab Werk aus):
+    - `SteamAutoUpdate.immediate`: ersetzt in einem Manifest nur den Wert „0“ von `AutoUpdateBehavior` durch „2“, kein anderes
+      Byte; „1“, „2“, „3“, fehlender oder doppelter Schlüssel, nicht sauber lesbare Datei, schreibgeschützte Datei: unverändert.
+    - Angewendet in `Engine.startSteam`, nur im Zweig „Steam läuft sicher nicht“ (neben `SteamProgram.apply`), auf alle Bibliotheken
+      aus `libraryfolders.vdf` ohne die von Steam für Mac, atomar. Kein eigener Neustart. `requestDownload` schreibt weiter „0“
+      (bei ausgeschaltetem Schalter wie vorher; bei eingeschaltetem setzt der nächste Start es auf „2“).
+    - Das Wann: `BackgroundUpdater` gibt Steam nach dem Tor des Planers (`UpdatePlanner.pause`, wie Epic/GOG) eine Runde
+      (`SteamUpdateRound`): schläft Steam (SteamOnDemand), wird es geweckt (`wakeSteam`), 10 min für seine eigene Nachschau gehalten,
+      bei wartendem Update (Manifest: `StateFlags & 2` oder `TargetBuildID` ≠ `buildid` und ≠ 0) bis höchstens 6 h; Nachschau alle
+      6 h, bei wartendem Update stündlich. Epic/GOG kommen erst, wenn Steams Runde zu ist (immer nur einer). Schließt das Tor, endet
+      die Runde, Steam geht nach der gewöhnlichen Schlafregel, nichts wird beendet. Steam für Mac offen oder ein Mac-Spiel/-Download:
+      Windows-Steam wird nicht geweckt. Protokoll: Zeilen „Updates: Steam …“.
+    - **Befund aus `content_log.txt` (20.12., dieser Mac):** Steam verzögert Updates bei „0“ tatsächlich lange: 105 Zeilen „Update
+      delayed for N secs“, N bis 878 817 s (10 Tage), viele 2–10 Tage; in der Planerzeile steht „Priority Auto Update“ (47×)
+      oder „Priority First“ (38×, nach Spielen oder Wunsch), „update started“ 39×, meist Minuten nach einer solchen Zeile, auch
+      mit noch laufender Verzögerungsanzeige. Alle drei Manifeste dort haben „0“; **ein Manifest mit anderem Wert gibt es nicht,
+      die Wirkung von „2“ ist also hier nicht belegt** (nur der UI-Text und Forenberichte). Der Plan ist durch das Protokoll
+      nicht widerlegt, aber T1 aus `updates.md` bleibt zu tun (`docs/LIVETEST-0.4.md`, A6).
+    - **Offen:** Steam für Mac bleibt außen vor (zwei Steams, eine Anmeldung; strikt abwechselnd wäre eine eigene Arbeit). config.vdf
+      `AllowDownloadsDuringGameplay`/`AutoUpdateWindowEnabled` nicht angefasst. Eine Steam-Runde zeigt auf Home nichts (kein
+      „wird aktualisiert“), nur die Protokollzeilen. Läuft Steam schon mit „0“ im Speicher, gilt „2“ erst beim nächsten Start
+      von Steam (kein Neustart extra). Nicht live gesehen.
   - Später vielleicht Updates über Nacht bei geschlossenem Nightforge. Das braucht einen Hintergrunddienst; siehe auch
     Roadmap 4.4 (Reihenfolge, Pause, über Nacht).
 
