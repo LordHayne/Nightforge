@@ -154,7 +154,7 @@ should depend on x86_64 without need: a new entry in `components/sources.json` s
 
 ## Test before you open the pull request
 
-1. **Try the setting by hand.** In Nightforge, open the game's options and try the graphics route, arguments and the frame limit there, without a profile, then play for a few minutes. DXMT writes the frame rate to `~/Library/Application Support/Nightforge/Logs/wine.log` every so often, in lines like `[nightforge-dxmt] Game: 58.2 FPS over 60 s, …`; D3DMetal writes none. Compare with the game on Automatic.
+1. **Try the setting by hand.** In Nightforge, open the game's options and try the graphics route, arguments and the frame limit there, without a profile, then play for a few minutes. DXMT writes the frame rate to `~/Library/Application Support/Nightforge/Logs/wine.log` every so often, in lines like `[nightforge-dxmt] Game: 58.2 FPS over 60 s, …`; on D3DMetal Nightforge writes the same (`[nightforge-d3dmetal]`) while it holds a frame limit, and none without one. Compare with the game on Automatic.
 2. **Build the list the way the check does**, from the repository's folder:
 
    ```bash

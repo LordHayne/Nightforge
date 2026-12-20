@@ -407,16 +407,24 @@ Die Pflichtpunkte aus [LIVETEST-0.3.7.md](LIVETEST-0.3.7.md) sind bestanden. Off
 ## Leistungs-Audit (8.12., `claude/leistung-audit-04`)
 
 Bericht: `docs/recherche/leistung-audit-2026-12.md` (Rangliste in Abschnitt 6). Messrunde: `docs/LIVETEST-0.4.md`, Block F.
-Gebaut ist nur der Messlauf (`claude/messlauf-04`); die Hebel selbst nicht.
+Gebaut sind der Messlauf (`claude/messlauf-04`) und das Lernen des Bildtakts auf D3DMetal (`claude/nachtpaket-04`); die übrigen Hebel nicht.
 
 - [ ] Nutzer liest Kurzfassung und Rangliste und wählt, was gebaut wird; die Messrunde (Block F) mit ihm.
 - [ ] **Die frühe Shader-Übersetzung kommt bei Spielern nicht an.** Die App schreibt `d3d11.prepareShaders = 1`
   (`Engine.swift:3150`), die `d3d11.dll` des ausgelieferten Pakets `11.18-dxmt0.80-17` kennt die Option nicht (`strings`,
   8.12.; keine `prepare:`-Zeile im Protokoll). Anfang: Kurztest des gebauten Pakets (`ablauf.sh test`), Bot-PR #41, dann
   Manifest und Signatur (Nutzer). Siehe unten „Der Merge hat ein Grafik-Paket …“.
-- [ ] `FramePacing` lernt auf D3DMetal nicht: Es liest nur die Zeilen `[nightforge-dxmt]` und `[nightforge-vulkan]`
-  (`FramePacing.swift:6, 77`). Anfang: `wrapper/d3dmetal-pace.m` schreibt dieselbe Zeile je Minute. Nie für Spiele mit
-  Cheat-Schutz. Erst nach F2.
+- [x] **`FramePacing` lernt auch auf D3DMetal** (`claude/nachtpaket-04`, gebaut, in keinem Spiel gesehen). Die Bibliothek, die dort
+  das Limit hält (`wrapper/d3dmetal-pace.m`), zählt die abgegebenen Bilder und schreibt `[nightforge-d3dmetal] <Programm>: 58.2 FPS
+  over 60 s, …` wie DXMTs Patch: alle 10 s in den ersten zwei Minuten, danach jede Minute. Kein neuer Haken: gezählt wird nur, wo sie das
+  Limit hält, also nie bei Spielen mit Cheat-Schutz und nie ohne Limit („Am schnellsten“). `LaunchHealth` zählt die Zeilen nicht als
+  Beleg für einen Weg (Dead Island 2 zeichnete auf D3DMetal 21 s und stand dann schwarz), das Standbild (`StillPicture`) und der
+  Spieletest lesen sie mit. Test `tests/D3DMetalPaceTest` (C-Regeln gegen den Swift-Leser, Takt, Pause, Lernen wie auf DXMT).
+- [ ] Live-Rest dazu: Block F2 in `docs/LIVETEST-0.4.md` (Zeilen im Protokoll, 60 → 40 beim nächsten Start). Wirkt 40 dort nicht
+  gleichmäßiger als 60, das Lernen auf D3DMetal wieder abschalten (Anfang: `FramePacing.automaticLimit`).
+- [ ] Ein neu gelerntes Limit kostet auf D3DMetal einen Steam-Neustart, ebenso der Wechsel zwischen zwei D3DMetal-Spielen mit
+  verschiedenem Limit: `D3DM_MAX_FPS` steht in Steams Umgebung (`Engine.prepareLaunchEnvironment`). Bei DXMT steht das Limit in
+  `dxmt.conf`. Ohne Neustart ginge es nur mit Weg 1 in `docs/ENTWURF-SPIELWECHSEL.md` (Abschnitt 4), der auf eine Entscheidung wartet.
 - [x] „Am schnellsten“ und MetalFX ohne Retina-Schirm (14.12., `claude/metalfx-schnell-04`, nicht live gesehen). Die Zeilen im alten Befund
   waren verrutscht: `GameOptions.resolved` (`Launcher.swift:327`) setzte MetalFX bei „Am schnellsten“ immer auf an, die Automatik
   (`effectiveUpscaling`, `Launcher.swift:372`) prüfte `Hardware.current.retina`. Jetzt entscheidet die reine Funktion `MetalFXRule`
@@ -3194,9 +3202,9 @@ Gebaut und getestet (`tests/GameMenuTest`), aber noch nie live gesehen. Die Akti
     die Größenangaben und liest nur den einen Eintrag.
 - **MetalFX im Vulkan-Layer** (Retina für Vulkan-Spiele, PR #1): Die Metal-Seite ist geprüft, in einem Spiel noch nicht.
 - **MoltenVK 1.4.2** (PR #1) ist in keinem Spiel getestet. 1.4.0 scheiterte an Shadern von No Man's Sky.
-- **D3DM_MAX_FPS** wirkt jetzt über Steams Start-Umgebung. Prüfen, ob die gelernte Bildratengrenze
-  (FramePacing) auch für D3DMetal-Spiele greift. Für DXMT arbeitet sie: OxyRail schreibt seine Bildrate ins
-  Log, hält 60 und bleibt deshalb bei 60 (28.10.). Ein Spiel, das 60 nicht hält, ist noch nicht durchgelaufen
+- **D3DM_MAX_FPS** wirkt jetzt über Steams Start-Umgebung. Ob die gelernte Bildratengrenze
+  (FramePacing) auch für D3DMetal-Spiele greift, prüft Block F2 in `docs/LIVETEST-0.4.md` (gebaut auf
+  `claude/nachtpaket-04`). Für DXMT arbeitet sie: OxyRail schreibt seine Bildrate ins Log, hält 60 und bleibt deshalb bei 60 (28.10.). Ein Spiel, das 60 nicht hält, ist noch nicht durchgelaufen
   (es braucht mindestens drei volle Spielminuten am Stück, bevor das Limit auf 40 geht).
 - **Automatik nach Hardware im Spiel prüfen** (`Hardware.swift`, PR #31): Nur mit Tests geprüft.
   An einem externen Monitor ohne Retina muss MetalFX in den Optionen „Automatisch (Aus)“ zeigen, das Spiel ohne

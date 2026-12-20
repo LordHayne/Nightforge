@@ -3,10 +3,13 @@ import Foundation
 /// The frame limit a game holds on this Mac. "Sharp & smooth" starts every game at an even share of
 /// the display's refresh rate (60 on 120 Hz). A game that can't keep that up stutters, while a
 /// lower even share it does hold (40 on 120 Hz: every frame lasts three refreshes) looks smooth.
-/// DXMT (engine/patches/dxmt-0.80-frame-log.patch) and Nightforge's Vulkan layer write the frame
-/// rate to wine.log; at the game's next start Nightforge reads its last session and moves the
-/// automatic limit down when it didn't hold. After a few sessions that held, it tries the next
-/// higher limit again – less often each time that fails.
+/// DXMT (engine/patches/dxmt-0.80-frame-log.patch), Nightforge's Vulkan layer and, on D3DMetal, the library
+/// that holds the limit there (wrapper/d3dmetal-pace.m) write the frame rate to wine.log; at the game's next
+/// start Nightforge reads its last session and moves the automatic limit down when it didn't hold. After a
+/// few sessions that held, it tries the next higher limit again – less often each time that fails.
+/// On D3DMetal a game with an anti-cheat or a cheat protection of its own gets neither limit nor line
+/// (D3DMetalPace), so nothing is learned for it. There a limit that moved comes with Steam's environment
+/// (D3DM_MAX_FPS): the start after it restarts Steam once, as for any of D3DMetal's settings.
 /// Each energy mode keeps a limit of its own (`key`): a start in Low Power Mode or High Power never
 /// wipes what normal play learned, nor the other way round.
 enum FramePacing {
@@ -155,21 +158,30 @@ enum FramePacing {
         periods(in: text, programs: programs).filter { $0.seconds >= 50 }.map(\.fps)
     }
 
-    /// Every period the given programs logged: "[nightforge-dxmt] Game: 58.2 FPS over 60 s, …"
-    /// (DXMT names the program without ".exe"); every 10 s from the first frame for two minutes,
-    /// then every minute.
+    /// Every period the given programs logged, without the layer that did (`logged`).
     static func periods(in text: String, programs: Set<String>) -> [(fps: Double, seconds: Double)] {
+        logged(in: text, programs: programs).map { ($0.fps, $0.seconds) }
+    }
+
+    /// The name D3DMetal's lines carry, "[nightforge-d3dmetal]" (wrapper/d3dmetal-pace-rules.c).
+    static let d3dMetal = "d3dmetal"
+
+    /// Every period the given programs logged: "[nightforge-dxmt] Game: 58.2 FPS over 60 s, …"
+    /// (DXMT and D3DMetal's name the program without ".exe"); every 10 s from the first frame for two
+    /// minutes, then every minute. `layer`: who logged it, "dxmt", "vulkan" or "d3dmetal".
+    static func logged(in text: String, programs: Set<String>) -> [(layer: String, fps: Double, seconds: Double)] {
         let names = Set(programs.map(baseName))
-        var periods: [(fps: Double, seconds: Double)] = []
-        for line in text.split(whereSeparator: \.isNewline) where line.contains("[nightforge-") {
-            guard let tag = line.range(of: "] "), let colon = line.range(of: ": ", range: tag.upperBound..<line.endIndex),
+        var periods: [(layer: String, fps: Double, seconds: Double)] = []
+        for line in text.split(whereSeparator: \.isNewline) {
+            guard let open = line.range(of: "[nightforge-"), let tag = line.range(of: "] ", range: open.upperBound..<line.endIndex),
+                  let colon = line.range(of: ": ", range: tag.upperBound..<line.endIndex),
                   names.contains(baseName(String(line[tag.upperBound..<colon.lowerBound])))
             else { continue }
             let fields = line[colon.upperBound...].split(separator: " ")
             guard fields.count >= 5, fields[1] == "FPS", fields[2] == "over",
                   let fps = Double(fields[0]), let seconds = Double(fields[3])
             else { continue }
-            periods.append((fps, seconds))
+            periods.append((String(line[open.upperBound..<tag.lowerBound]), fps, seconds))
         }
         return periods
     }

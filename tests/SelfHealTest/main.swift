@@ -199,6 +199,13 @@ struct SelfHealTest {
         // On DXMT the same, the frame lines stopped.
         let dxmt = run { at in look(at, gpu: 9.6, last: 500, cpu: 2, mac: 100, frames: 3) }
         check(dxmt.contains(where: isStill), "DXMT's lines stopped too: a still picture")
+        // On D3DMetal with a limit of Nightforge's the same: it logged frames up to the crash (LibraryModel hands their count in).
+        let crashed = (0..<2).map { _ in "info:  [nightforge-d3dmetal] DeadIsland-Win64-Shipping: 58.0 FPS over 10 s, frames 17.2 ms on average, slowest 80 ms" }
+        let counts = FramePacing.logged(in: crashed.joined(separator: "\n"), programs: ["DeadIsland-Win64-Shipping.exe"]).count
+        let limited = run { at in look(at, gpu: 9.6, last: 500, cpu: 2, mac: 100, frames: counts) }
+        check(counts == 2 && limited.firstIndex(where: isStill) == 9, "D3DMetal's lines stopped: a still picture after the same 45 s")
+        check(!run(until: 120) { at in look(at, gpu: 9.6, last: 500, cpu: 2, mac: 100, frames: counts + Int(at / 10)) }.contains(where: isStill),
+              "they go on: never")
         check(StillPicture.span == 45 && StillPicture.quietInput == 10, "the times the doc names (3.3a)")
 
         // False alarms.

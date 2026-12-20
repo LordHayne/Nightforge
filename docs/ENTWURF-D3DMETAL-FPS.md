@@ -104,3 +104,21 @@ Wukong Benchmark Tool (D3DMetal, ohne Anti-Cheat), Sperre 60, Messung über die 
   mit Bild unter D3DMetals Namen; sieben Fälle) und `EngineLayoutTest.antiCheatPace` (alle Wege und die Freigabe).
 - Bleibt: `GameTestMeasure` und die Läuft-Liste zählen D3DMetal weiter als „hält kein Limit“, bis die Messung zeigt,
   dass die Sperre hält. A2 (vorher auf der CPU warten) ist eine Notiz für nach der Messung.
+
+## Die Bildrate im Protokoll (`claude/nachtpaket-04`)
+
+Wo die Bibliothek das Limit hält, zählt sie die Bilder, die ohnehin durch ihren Haken gehen, und schreibt sie wie DXMTs
+Patch (`dxmt-0.80-frame-log.patch`) nach `wine.log`: alle 10 s ab dem ersten Bild, nach zwei Minuten jede Minute.
+`info:  [nightforge-d3dmetal] <Programm>: 58.2 FPS over 60 s, frames 17.2 ms on average, slowest 76 ms`.
+
+- **Kosten je Bild:** ein Blick auf die Uhr, ein Zähler und vier Vergleiche, zusammen etwa 19 ns (x86_64 unter Rosetta, M5 Pro, ohne
+  Optimierung wie in `build.sh`). Kein Thread, kein Timer, keine Allokation, kein Warten: Geben zwei Threads im selben Moment ein Bild
+  ab, bleibt das zweite ungezählt.
+- **Ladepause:** wie bei DXMT. Ohne Bilder kommt keine Zeile; das erste Bild danach schließt die Periode, deren Rate über die ganze
+  Zeit gerechnet ist, und die nächste beginnt frisch. `FramePacing` nimmt das untere Viertel der Minuten, eine Pause allein senkt nichts.
+- **Wer sie liest:** `FramePacing` (lernt das Limit), `StillPicture` (eine neue Zeile heißt: das Bild steht nicht), `GameTestMeasure`
+  (nur wenn das HUD-Protokoll fehlt). **Nicht** `LaunchHealth.drewFrames`: Ein Weg auf D3DMetal ist weiter erst mit Bild und drei
+  Minuten belegt.
+- **Cheat-Schutz:** kein Limit, kein Haken, keine Zeile, kein Lernen.
+- Offen: live sehen (`docs/LIVETEST-0.4.md`, F2). Unter D3DMetal 4 fehlt die Zeile, falls das Metal-4-Backend nicht über
+  `presentDrawable:` abgibt; dann lernt `FramePacing` dort nichts.

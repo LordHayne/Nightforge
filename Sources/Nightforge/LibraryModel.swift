@@ -6763,8 +6763,8 @@ final class LibraryModel: ObservableObject {
                 looks += 1
                 let stood = LaunchHealth.pictureStood(game.gameID, since: startedAt, until: lastSeen)
                 let showed = LaunchHealth.showedPicture(game.gameID, since: startedAt)
-                let periods = FramePacing.periods(in: text, programs: programs)
-                let verdict = LaunchHealth.verdict(drewFrames: periods.contains { $0.fps > 0 }, showedPicture: showed,
+                let periods = FramePacing.logged(in: text, programs: programs)
+                let verdict = LaunchHealth.verdict(drewFrames: LaunchHealth.drewFrames(periods), showedPicture: showed,
                                                    running: absent < 2, ranFor: Date().timeIntervalSince(startedAt),
                                                    pictureFor: stood)
                 // What Wine and the GPU say meanwhile, once each: for the log only.

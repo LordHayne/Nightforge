@@ -9,6 +9,11 @@
 // and Metal's class and methods there. Anything missing: nothing is changed, not even the sync. One line in the
 // log when it takes hold. docs/ENTWURF-D3DMETAL-FPS.md.
 //
+// The same frames are counted on their way through, and their rate goes to the log every 10 s for two minutes, then every
+// minute – the line DXMT and Nightforge's Vulkan layer write, so FramePacing.swift learns on D3DMetal too which limit the
+// game holds on this Mac. Only where the limit holds: nothing more is hooked for it, and a process that gets no limit is
+// left alone as before. Per frame it's one look at the clock and a few comparisons; no thread, no timer, nothing waits.
+//
 // Metal and QuartzCore aren't linked: the library is in every Wine process, and one without D3DMetal – Steam, its web
 // helpers, a game with an anti-cheat – loads neither for it (docs/AUDIT-0.3.5.md, M1). They're opened here, in a
 // process that has D3DMetal (which has them already), and their classes looked up by name.
@@ -20,9 +25,11 @@
 #import <objc/message.h>
 #import <objc/runtime.h>
 #include <dlfcn.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include "d3dmetal-pace.h"
 
 static int paceLimit;
@@ -34,6 +41,25 @@ static void (*originalSetDisplaySync)(id, SEL, BOOL);
 /// (docs/AUDIT-0.3.5.md, S1).
 static _Thread_local int insidePaced;
 
+/// Once every 10 s or minute: apart, so a frame in between carries nothing of it.
+static __attribute__((noinline)) void logPeriod(const nightforge_pace_period *ended) {
+    char line[1280];
+    char **argv = *_NSGetArgv();  // Wine has put the program's Windows path there
+    if (nightforge_pace_line(line, sizeof line, argv ? argv[0] : NULL, ended)) fputs(line, stderr);
+}
+
+/// A frame the game handed over. Should two threads present at the very same moment, the second one's frame goes
+/// uncounted rather than having it wait.
+static void countFrame(void) {
+    static atomic_flag counting = ATOMIC_FLAG_INIT;
+    static nightforge_pace_count count;
+    nightforge_pace_period ended;
+    if (atomic_flag_test_and_set_explicit(&counting, memory_order_acquire)) return;
+    int due = nightforge_pace_frame(&count, clock_gettime_nsec_np(CLOCK_UPTIME_RAW), &ended);
+    atomic_flag_clear_explicit(&counting, memory_order_release);
+    if (due) logPeriod(&ended);
+}
+
 static void pacedPresent(id self, SEL _cmd, id drawable) {
     if (insidePaced) {
         originalPresent(self, _cmd, drawable);
@@ -43,6 +69,7 @@ static void pacedPresent(id self, SEL _cmd, id drawable) {
     ((void (*)(id, SEL, id, CFTimeInterval))objc_msgSend)(self, @selector(presentDrawable:afterMinimumDuration:),
                                                           drawable, 1.0 / paceLimit);
     insidePaced = 0;
+    countFrame();
 }
 
 static void syncedSetDisplaySync(id self, SEL _cmd, BOOL enabled) {

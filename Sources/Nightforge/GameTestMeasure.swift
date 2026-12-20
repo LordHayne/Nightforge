@@ -17,7 +17,7 @@ extension GameTest {
         var seconds: Double
         /// The slowest single frame in it, in milliseconds; nil where the line doesn't say.
         var slowest: Double?
-        /// The layer that logged it: "dxmt", "vulkan".
+        /// The layer that logged it: "dxmt", "vulkan", "d3dmetal".
         var source: String
     }
 
@@ -139,7 +139,8 @@ extension GameTest {
     /// report hangs on the HUD's frame log (`frameLog`, Engine.setFrameLog): with it, all that present through
     /// Metal – D3DMetal and DXVK on MoltenVK too – and not Wine's own Direct3D (OpenGL) or a Mac version;
     /// without it, DXMT and DXVK only (DXVK's frames come from Nightforge's Vulkan layer, under winecx only
-    /// where KosmicKrisp draws). Wine's own Direct3D reports with Wine's fps channel on (`wineFps`).
+    /// where KosmicKrisp draws) – D3DMetal only where Nightforge holds a limit on it, so without the HUD
+    /// its silence stays the way's, no fault of the log. Wine's own Direct3D reports with Wine's fps channel on (`wineFps`).
     enum NoFrames: String {
         case wayReportsNone, noneInLog
 

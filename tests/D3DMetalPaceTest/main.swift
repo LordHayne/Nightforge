@@ -1,0 +1,138 @@
+// The frame rates Nightforge's library writes on D3DMetal (wrapper/d3dmetal-pace-rules.c), as the app reads them: the lines
+// come from the C rules themselves (rules lines …), so the two can't drift apart. And what FramePacing makes of them – the
+// same as of DXMT's: tests/D3DMetalPaceTest/run.sh
+import Foundation
+
+@main
+struct D3DMetalPaceTest {
+    static var failures = 0
+
+    static func check(_ condition: Bool, _ message: String) {
+        if !condition {
+            failures += 1
+            print("✗ " + message)
+        }
+    }
+
+    /// What a session writes: stretches of (FPS, seconds), 0 FPS for a pause.
+    static func lines(_ stretches: [(fps: Double, seconds: Double)], program: String = #"C:\Games\Test\bin\Game.exe"#) -> String {
+        let process = Process(), pipe = Pipe()
+        process.executableURL = URL(fileURLWithPath: CommandLine.arguments[1])
+        process.arguments = ["lines", program] + stretches.flatMap { [String($0.fps), String($0.seconds)] }
+        process.standardOutput = pipe
+        try? process.run()
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    static func main() {
+        TestDefaults.useWorkFolder()
+        reading()
+        learning()
+        guard failures == 0 else {
+            print("\(failures) check(s) failed")
+            exit(1)
+        }
+        print("✓ the app: reads D3DMetal's lines, learns the limit from them as from DXMT's")
+    }
+
+    static func reading() {
+        let steady = lines([(50, 310)])
+        let periods = FramePacing.logged(in: steady, programs: ["Game.exe", "Launcher.exe"])
+        check(periods.map(\.seconds) == Array(repeating: 10, count: 11) + [60, 60, 60], "every 10 s for two minutes, then every minute: \(periods.map(\.seconds))")
+        check(periods.allSatisfy { abs($0.fps - 50) <= 0.2 && $0.layer == FramePacing.d3dMetal }, "50 FPS each, by D3DMetal: \(periods)")
+        check(FramePacing.rates(in: steady, programs: ["game.EXE"]).count == 3, "the full minutes are what FramePacing learns from")
+        check(FramePacing.periods(in: steady, programs: ["Other.exe"]).isEmpty, "another game's lines don't count")
+        // Beside the lines the same process and the other layers write.
+        let log = "info:  [nightforge] D3DMetal frame limit 60 FPS: each frame shown no sooner than 16.67 ms after the last, as DXMT does\n" + steady
+        check(FramePacing.periods(in: log, programs: ["Game.exe"]).count == 14, "the line that the limit took hold is no frame rate")
+        let test = GameTest.periods(in: steady, programs: ["Game.exe"])
+        check(test.count == 14 && test.allSatisfy { $0.source == "d3dmetal" && $0.slowest == 20 }, "a game test reads them too, the slowest frame with them")
+
+        // 45 s of loading: one minute of the session is longer and slower, the others say what the game holds.
+        let paused = FramePacing.logged(in: lines([(60, 200), (0, 45), (60, 250)]), programs: ["Game.exe"])
+        check(paused.filter { $0.fps < 55 }.map(\.seconds) == [75] && paused.filter { $0.fps >= 55 }.allSatisfy { abs($0.fps - 60) <= 0.2 },
+              "a pause stays in its own period: \(paused)")
+
+        // For FramePacing and the still picture, not for proving a way.
+        check(!LaunchHealth.drewFrames(in: steady, programs: ["Game.exe"]), "D3DMetal's frames don't confirm a way (LaunchHealth.drewFrames)")
+        check(LaunchHealth.drewFrames(in: steady.replacingOccurrences(of: "[nightforge-d3dmetal]", with: "[nightforge-dxmt]"), programs: ["Game.exe"]),
+              "DXMT's do, as before")
+    }
+
+    static func learning() {
+        guard Prefs.sharpAndSmooth else { return check(false, "\"Sharp & smooth\" is on by default") }
+        let before = Hardware.current
+        defer { Hardware.set(before) }
+        var plain = before
+        plain.lowPower = false
+        plain.highPower = false
+        Hardware.set(plain)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("d3dmetal-pacing-\(UUID().uuidString)")
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        FileManager.default.createFile(atPath: folder.appendingPathComponent("Game.exe").path, contents: Data())
+        defer { try? FileManager.default.removeItem(at: folder) }
+
+        func options(_ layer: GraphicsLayer) -> GameOptions {
+            var options = GameOptions().resolved(refreshRate: 120, profile: nil)
+            options.graphics = layer  // as LibraryModel.launch has it for the way it starts on
+            return options
+        }
+        func state(_ game: GameID) -> FramePacing.State? {
+            UserDefaults.standard.data(forKey: "framePacing.\(game.key)").flatMap { try? JSONDecoder().decode(FramePacing.State.self, from: $0) }
+        }
+        func limit(_ game: GameID, _ layer: GraphicsLayer) -> Int {
+            let pacing = FramePacing.automaticLimit(game: game, options: options(layer), profile: nil, refreshRate: 120)
+            check(pacing.learning, "\(layer.rawValue): the automatic limit is FramePacing's to learn")
+            return pacing.limit
+        }
+        /// One start and its session, read at the next start; the limit that one gets.
+        func play(_ game: GameID, _ layer: GraphicsLayer, _ text: String) -> Int {
+            FramePacing.recordStart(game: game, options: options(layer), profile: nil, refreshRate: 120, logMark: 1, limit: limit(game, layer), learning: true)
+            // The Mac may be warm while the tests run: the start's look at the heat isn't what this checks.
+            if var cool = state(game), cool.ranHot == true {
+                cool.ranHot = nil
+                UserDefaults.standard.set(try? JSONEncoder().encode(cool), forKey: "framePacing.\(game.key)")
+            }
+            FramePacing.learn(game: game, installDir: folder, log: { _ in text })
+            return limit(game, layer)
+        }
+
+        // 50 FPS under 60: down to 40. Three sessions that hold it: 60 again, which fails: 40, and six sessions until the next try.
+        let sessions: [(fps: Double, next: Int)] = [(50, 40), (40, 40), (40, 40), (40, 60), (50, 40), (40, 40), (40, 40), (40, 40), (40, 40),
+                                                    (40, 40), (40, 60), (60, 60), (33, 30)]
+        let apple = GameID.steam(999_999_921), dxmt = GameID.steam(999_999_922)
+        check(limit(apple, .d3dmetal) == 60, "a game on D3DMetal starts at 60 on 120 Hz")
+        for (index, session) in sessions.enumerated() {
+            let text = lines([(session.fps, 600)])
+            let next = play(apple, .d3dmetal, text)
+            check(next == session.next, "session \(index + 1) at \(Int(session.fps)) FPS: the next start at \(session.next), not \(next)")
+            let same = play(dxmt, .dxmt, text.replacingOccurrences(of: "[nightforge-d3dmetal]", with: "[nightforge-dxmt]"))
+            check(next == same, "… as on DXMT (\(same))")
+        }
+        // A level loading for a minute in a session that holds its limit doesn't bring it down.
+        let loading = GameID.steam(999_999_923)
+        check(play(loading, .d3dmetal, lines([(60, 400), (0, 60), (60, 400)])) == 60, "a pause in a session at 60: still 60")
+        // A short look, and a game without lines: with an anti-cheat the library isn't in (D3DMetalPace), so nothing is ever learned.
+        check(play(loading, .d3dmetal, lines([(30, 170)])) == 60, "under three full minutes: nothing learned")
+        let handsOff = GameID.steam(999_999_924)
+        check(D3DMetalPace.permit(limit: 60, gameFolder: #"C:\Games\Test"#, handsOff: true, d3dMetal: true) == nil
+              && Engine.directLaunchEnvironment(avx: true, d3dMetal: true, frameLimit: 60, upscaling: false, antiCheat: true)["D3DM_MAX_FPS"] == nil,
+              "a game with a cheat protection: neither permit nor variable, so no hook and no line")
+        check(play(handsOff, .d3dmetal, "info:  [nightforge] Start of Game: d3dmetal on winecx@4.7.3\n") == 60 && state(handsOff)?.heldSessions == 0,
+              "… and nothing learned for it")
+        // What D3DMetal learned is D3DMetal's: the same game on DXMT starts over (Context.graphics).
+        check(limit(apple, .d3dmetal) == 30 && limit(apple, .dxmt) == 60, "another layer: its own")
+
+        // Whatever limit it comes to on any screen, the library can be told to hold it.
+        for rate in [50, 60, 75, 90, 100, 120, 144, 165, 240] {
+            for lowPower in [false, true] {
+                let candidates = FramePacing.candidates(refreshRate: rate, upTo: GameOptions.standardFrameLimit(rate, lowPower: lowPower))
+                check(!candidates.isEmpty && candidates.allSatisfy { (20...480).contains($0)
+                    && D3DMetalPace.permit(limit: $0, gameFolder: #"C:\Games\Test"#, handsOff: false, d3dMetal: true) == "\($0)\nC:\\Games\\Test\n" },
+                      "\(rate) Hz: every step has a permit: \(candidates)")
+            }
+        }
+    }
+}

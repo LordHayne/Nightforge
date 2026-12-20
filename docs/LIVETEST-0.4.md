@@ -638,7 +638,23 @@ sein) und was einen Lauf verdirbt (Akku, Stromsparmodus, ein schon warmer Mac, S
 - [ ] Derselbe Lauf mit Expertenoptionen › FPS-Limit › 40. **Messen:** Anteil der Abstände bei 25 ms. **Sehen:** welcher
   Lauf gleichmäßiger wirkt.
 - [ ] **Gewinn belegt**, wenn bei 40 mindestens 95 % der Abstände bei 25 ms liegen und bei 60 weniger als 90 % bei
-  16,67 ms: Dann lohnt es, `FramePacing` auf D3DMetal lernen zu lassen.
+  16,67 ms: Dann lohnt es, dass `FramePacing` auf D3DMetal lernt. Gebaut ist das schon (`claude/nachtpaket-04`); zeigt der
+  Vergleich das Gegenteil, kommt es wieder heraus.
+- [ ] **Sehen, im Protokoll:** ab 10 s nach dem ersten Bild Zeilen wie
+  `info:  [nightforge-d3dmetal] b1-Win64-Shipping: 58.2 FPS over 10 s, frames 17.2 ms on average, slowest 76 ms`, elf im
+  Abstand von 10 s, danach eine je Minute (`over 60 s`):
+
+  ```bash
+  grep -F '[nightforge-d3dmetal]' "$HOME/Library/Application Support/Nightforge/Logs/wine.log" | tail -20
+  ```
+
+  Die Rate muss zu den Zeilen `metal-HUD:` derselben Zeit passen (± 1 FPS). Im Lauf mit 40 stehen dort 40. Fehlen die Zeilen,
+  obwohl `D3DMetal frame limit …` dasteht, gibt dieses D3DMetal seine Bilder auf einem anderen Weg ab (bei 4.x möglich).
+- [ ] **Sehen, gelernt:** auf „Automatisch“ mindestens sechs Minuten am Stück bei etwa 45 bis 55 FPS spielen (drei volle Minuten zählen),
+  beenden, wieder starten. Dann nennt `Frame limit of <Spiel>: …` 40 statt 60, und Steam startet davor einmal neu (`Steam restarts for
+  <Spiel>: the game's settings come with its environment (D3DM_MAX_FPS)`). Nach drei Sitzungen, die 40 halten, versucht es wieder 60.
+- [ ] **Gegenprobe:** Bei einem Spiel mit Cheat-Schutz auf D3DMetal und bei „Am schnellsten“ steht weder `D3DMetal frame limit …`
+  noch eine Zeile `[nightforge-d3dmetal]`.
 
 ### F3. Grafikweg nach Tempo (40 min, zusammen mit C1)
 

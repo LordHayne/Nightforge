@@ -1,6 +1,7 @@
 // A program like a Wine process on D3DMetal: loads an image named like D3DMetal.framework (argv[1], "-" for none),
 // presents through a command buffer and sets its layer's display sync off, and says what Metal was asked:
-// "redirected <n> sync <0|1>" – n presents that went to presentDrawable:afterMinimumDuration:. With
+// "redirected <n> sync <0|1>" – n presents that went to presentDrawable:afterMinimumDuration: with 1/60 s, or with
+// 1/NIGHTFORGE_TEST_LIMIT s where that is set. With
 // NIGHTFORGE_TEST_REENTER set, that one hands on to presentDrawable: itself, as a later Metal might: the library has
 // to take Metal's own then, not loop.
 #import <Metal/Metal.h>
@@ -15,10 +16,11 @@
 
 static int redirected = 0;
 static int reenter = 0;
+static double wanted = 1.0 / 60;
 static void (*originalAfter)(id, SEL, id, CFTimeInterval);
 
 static void countedAfter(id self, SEL _cmd, id drawable, CFTimeInterval duration) {
-    if (duration > 0.016 && duration < 0.017) redirected++;  // 1/60
+    if (duration > wanted - 0.0001 && duration < wanted + 0.0001) redirected++;
     if (reenter) {
         ((void (*)(id, SEL, id))objc_msgSend)(self, @selector(presentDrawable:), drawable);
         return;
@@ -32,6 +34,7 @@ int main(int argc, char **argv) {
         if (!after) { printf("no-class\n"); return 0; }
         originalAfter = (void *)method_setImplementation(after, (IMP)countedAfter);
         reenter = getenv("NIGHTFORGE_TEST_REENTER") != NULL;
+        if (getenv("NIGHTFORGE_TEST_LIMIT")) wanted = 1.0 / atoi(getenv("NIGHTFORGE_TEST_LIMIT"));
         if (argc > 1 && strcmp(argv[1], "-") != 0 && !dlopen(argv[1], RTLD_NOW)) { printf("dlopen failed\n"); return 2; }
         usleep(500000);  // the library takes hold after dyld is done
         id<MTLDevice> device = MTLCreateSystemDefaultDevice();

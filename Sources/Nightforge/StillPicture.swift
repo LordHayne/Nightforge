@@ -28,7 +28,9 @@ struct StillPicture {
         var cpu: TimeInterval?
         /// The whole Mac's processor time so far, every core.
         var macCPU: TimeInterval?
-        /// The game's frame-rate lines in the log so far; nil where its layer writes none (D3DMetal, WineD3D).
+        /// The game's frame-rate lines in the log so far; nil where its layer writes none (WineD3D, D3DMetal without a limit of
+        /// Nightforge's). D3DMetal's count here, though they prove no way (LaunchHealth.drewFrames): a new line only ever
+        /// says that the picture isn't standing still.
         var frameLines: Int?
     }
 

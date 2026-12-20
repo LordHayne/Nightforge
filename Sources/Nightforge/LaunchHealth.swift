@@ -34,14 +34,14 @@ enum LaunchHealth {
     /// page said "Runs great"). A way is confirmed once the game has drawn frames: DXMT and
     /// Nightforge's Vulkan layer (DXVK and Vulkan games) log the frame rate 10 s after the first
     /// one – the layer only where a Vulkan loader runs: Gcenx's engine, and under winecx
-    /// KosmicKrisp's (DXVK's Direct3D 9). Where nothing logs frames (Wine's own Direct3D, D3DMetal,
-    /// DXVK on MoltenVK under winecx), a game still running after this long counts – once it has
-    /// shown a picture (`showedPicture`, the curtain sank for its window). Without one it's still
-    /// being watched: Overwatch sat there without a window at 0 % CPU on D3DMetal, and three
-    /// minutes of that confirmed the way (1.11.2026). One that ends before, without a frame, stays
-    /// unconfirmed – on the same way: what stopped it needn't be the graphics. And neither frames nor the
-    /// three minutes count while the picture is younger than `briefPicture`: DXMT's first frame line comes
-    /// 10 s after the first frame, before an end like GTFO's at 14 s.
+    /// KosmicKrisp's (DXVK's Direct3D 9). Where nothing logs frames (Wine's own Direct3D, DXVK on
+    /// MoltenVK under winecx) or they don't count here (D3DMetal, `drewFrames`), a game still running
+    /// after this long counts – once it has shown a picture (`showedPicture`, the curtain sank for its
+    /// window). Without one it's still being watched: Overwatch sat there without a window at 0 % CPU on
+    /// D3DMetal, and three minutes of that confirmed the way (1.11.2026). One that ends before, without a
+    /// frame, stays unconfirmed – on the same way: what stopped it needn't be the graphics. And neither
+    /// frames nor the three minutes count while the picture is younger than `briefPicture`: DXMT's first
+    /// frame line comes 10 s after the first frame, before an end like GTFO's at 14 s.
     static let drawingWindow: TimeInterval = 180
 
     enum Verdict: Equatable {
@@ -87,8 +87,8 @@ enum LaunchHealth {
     ///
     /// Without a picture a way not confirmed yet moves on, a confirmed one only on evidence: a crash in the
     /// log or the second such short start in a row unconfirms it. One short start alone isn't evidence –
-    /// Wine's own Direct3D, D3DMetal and DXVK on MoltenVK under winecx log no frames, and players start a
-    /// game just to look (OxyRail, 22 s, 31.10.2026).
+    /// Wine's own Direct3D and DXVK on MoltenVK under winecx log no frames, D3DMetal's don't count, and
+    /// players start a game just to look (OxyRail, 22 s, 31.10.2026).
     ///
     /// `crashReport`: the game left a crash report since this start (`GameLog.crashReports`). A picture then
     /// proves no way, however long it stood and whoever ended the game: Dead Island 2 on D3DMetal crashed 21 s
@@ -135,7 +135,17 @@ enum LaunchHealth {
 
     /// A frame-rate line from one of the game's programs: it has drawn.
     static func drewFrames(in log: String, programs: Set<String>) -> Bool {
-        FramePacing.periods(in: log, programs: programs).contains { $0.fps > 0 }
+        drewFrames(FramePacing.logged(in: log, programs: programs))
+    }
+
+    /// Not D3DMetal's lines (wrapper/d3dmetal-pace.m), which are there for FramePacing. They come only where Nightforge
+    /// holds a limit: the same game would prove its way after a minute with one and after three without. And a game that
+    /// crashed keeps the frames it drew before. Dead Island 2 on D3DMetal drew for 21 s, then its black window stood until
+    /// the player closed it after 172 s (13.12.2026): such a crash without a report would pass after the first minute while
+    /// the player moves the mouse (StillPicture says nothing then). So D3DMetal keeps the curtain's picture and
+    /// `drawingWindow`, as before it logged any.
+    static func drewFrames(_ logged: [(layer: String, fps: Double, seconds: Double)]) -> Bool {
+        logged.contains { $0.fps > 0 && $0.layer != FramePacing.d3dMetal }
     }
 
     /// The ways to try, in order. `d3dMetal`: the engine carries Apple's D3DMetal, the one way
@@ -538,7 +548,7 @@ enum LaunchHealth {
     /// (`recorded`, StartEvidence.Proof.workedWith), else the recipe of the start about to happen
     /// (`starting`). It Takes Two on 15.11.2026: proven before recipes were kept here, started with a profile
     /// that changed its DLLs, and taken for proven – a start of 40 s with a picture confirms nothing on
-    /// D3DMetal, which logs no frames, so no recipe ever came. A way not confirmed, or one with a recipe
+    /// D3DMetal, whose frames don't count (`drewFrames`), so no recipe ever came. A way not confirmed, or one with a recipe
     /// already, stays as it is.
     static func adoptRecipe(_ game: GameID, _ attempts: [LaunchAttempt], recorded: StartRecipe?, starting: StartRecipe) {
         var state = load(game, attempts)

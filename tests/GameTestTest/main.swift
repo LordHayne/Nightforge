@@ -339,7 +339,7 @@ struct GameTestTest {
         let periods = FramePacing.periods(in: log, programs: ["b1-Win64-Shipping.exe"])
         let frames = GameTest.frames(periods)
         check(frames == GameTest.Frames(average: 57.5, low: 50, periods: 2), "frames by length, the game's own: \(String(describing: frames))")
-        check(GameTest.frames([]) == nil, "D3DMetal logs none")
+        check(GameTest.frames([]) == nil, "no periods, no frames")
 
         // LibraryModel's other "Start of <game>: …" note is no way (Alan Wake, 11.11.2026).
         let asked = """
@@ -369,6 +369,10 @@ struct GameTestTest {
               "the slowest frame of all and of a usual period: \(String(describing: full))")
         let layer = GameTest.periods(in: measured, programs: ["TheForest.exe"])
         check(layer.count == 1 && layer.first?.source == "vulkan" && layer.first?.slowest == 31, "the Vulkan layer's line, its program with .exe")
+        // D3DMetal's, where Nightforge holds a limit on it (wrapper/d3dmetal-pace.m): only what the HUD's frame log doesn't say.
+        let apple = GameTest.measuredFrames(GameTest.periods(
+            in: "info:  [nightforge-d3dmetal] b1-Win64-Shipping: 58.2 FPS over 60 s, frames 17.2 ms on average, slowest 76 ms", programs: ["b1-Win64-Shipping.exe"]))
+        check(apple?.average == 58.2 && apple?.slowestFrame == 76 && apple?.source == "d3dmetal", "D3DMetal's line: \(String(describing: apple))")
         let plain = GameTest.measuredFrames(GameTest.periods(in: log, programs: ["b1-Win64-Shipping.exe"]))
         check(plain?.average == 57.5 && plain?.slowestFrame == nil && plain?.slowestTypical == nil, "a line without frame times: no slowest frame")
         check(GameTest.measuredFrames([]) == nil, "no periods: not measured")

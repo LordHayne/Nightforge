@@ -809,6 +809,7 @@ struct LaunchHealthTest {
         check(FramePacing.rates(in: paceLog, programs: ["Game.exe"]) == [52.5, 55.0],
               "frame rates: full minutes of the game's own programs, DXMT without .exe")
         check(FramePacing.periods(in: paceLog, programs: ["Game.exe"]).map(\.seconds) == [10, 60, 60], "every period of the game, 10 s ones too")
+        check(FramePacing.logged(in: paceLog, programs: ["Game.exe"]).map(\.layer) == ["dxmt", "dxmt", "vulkan"], "… and who logged it")
 
         // MARK: Confirmed once it draws
         // Mafia II behind "PhysX SDK not initialized" for a minute (31.10.2026): its whole part of wine.log.
@@ -820,6 +821,17 @@ struct LaunchHealthTest {
                                       programs: ["Overcooked2.exe"]), "DXMT: drawing")
         check(!LaunchHealth.drewFrames(in: "info:  [nightforge-dxmt] Overcooked2: 55.0 FPS over 10 s, frames 18.2 ms on average, slowest 788 ms",
                                        programs: ["mafia2.exe"]), "another game's frames don't count")
+        // D3DMetal's lines (tests/D3DMetalPaceTest) are FramePacing's: a way on D3DMetal is proven by its picture and three minutes,
+        // whether Nightforge held a limit there (then it logs frames) or not.
+        let onD3DMetal = "info:  [nightforge-d3dmetal] DeadIsland-Win64-Shipping: 58.0 FPS over 10 s, frames 17.2 ms on average, slowest 80 ms\n"
+            + "info:  [nightforge-d3dmetal] DeadIsland-Win64-Shipping: 59.1 FPS over 10 s, frames 16.9 ms on average, slowest 34 ms"
+        let island: Set<String> = ["DeadIsland-Win64-Shipping.exe"]
+        check(FramePacing.periods(in: onD3DMetal, programs: island).count == 2 && !LaunchHealth.drewFrames(in: onD3DMetal, programs: island),
+              "D3DMetal's frames before a crash: read, but no proof")
+        check(LaunchHealth.verdict(drewFrames: LaunchHealth.drewFrames(in: onD3DMetal, programs: island), showedPicture: true, running: true,
+                                   ranFor: 100, pictureFor: 90) == .watching, "its black window after 90 s: still watching, not proven")
+        check(LaunchHealth.drewFrames(in: onD3DMetal + "\ninfo:  [nightforge-dxmt] DeadIsland-Win64-Shipping: 41.0 FPS over 10 s, frames 24.4 ms on average, slowest 60 ms",
+                                      programs: island), "a line of DXMT's beside them counts")
         check(LaunchHealth.verdict(drewFrames: true, showedPicture: false, running: true, ranFor: 35) == .working, "frames: confirmed")
         // DXMT's first frame line comes 10 s after the first frame: not before the picture has stood (GTFO's 14 s).
         check(LaunchHealth.verdict(drewFrames: true, showedPicture: true, running: true, ranFor: 35, pictureFor: 14) == .watching,

@@ -1,6 +1,9 @@
 // The rules of d3dmetal-pace.m, apart so a test can run them on made-up values (tests/D3DMetalPaceTest).
 #include <ctype.h>
+#include <stdio.h>
 #include <string.h>
+#include <strings.h>
+#include <xlocale.h>
 #include "d3dmetal-pace.h"
 
 static int parseLimit(const char *text, const char **end) {
@@ -33,4 +36,35 @@ int nightforge_pace_limit(const char *limit, const char *permit, const char *pro
 
 int nightforge_is_d3dmetal(const char *image) {
     return image && strstr(image, "/D3DMetal.framework/") != NULL;
+}
+
+#define SECOND 1000000000ull
+
+int nightforge_pace_frame(nightforge_pace_count *count, uint64_t now, nightforge_pace_period *ended) {
+    if (!count->started) count->started = count->period_start = count->last = now;
+    if (now - count->last > count->slowest) count->slowest = now - count->last;
+    count->last = now;
+    count->frames++;
+    if (now - count->period_start < (now - count->started < 120 * SECOND ? 10 : 60) * SECOND) return 0;
+    ended->length = now - count->period_start;
+    ended->slowest = count->slowest;
+    ended->frames = count->frames;
+    count->period_start = now;
+    count->slowest = 0;
+    count->frames = 0;
+    return 1;
+}
+
+int nightforge_pace_line(char *line, size_t size, const char *program, const nightforge_pace_period *ended) {
+    if (!program || !ended->length || !ended->frames) return 0;
+    const char *name = program;
+    for (const char *c = program; *c; c++) if (*c == '\\' || *c == '/') name = c + 1;
+    size_t length = strlen(name);
+    if (length > 4 && !strcasecmp(name + length - 4, ".exe")) length -= 4;
+    if (!length || length > 1024) return 0;
+    double seconds = ended->length / 1e9;
+    // In the C locale whatever the game's process has set: "58,2" wouldn't read back.
+    int written = snprintf_l(line, size, NULL, "info:  [nightforge-d3dmetal] %.*s: %.1f FPS over %.0f s, frames %.1f ms on average, slowest %.0f ms\n",
+                             (int)length, name, ended->frames / seconds, seconds, seconds * 1000 / ended->frames, ended->slowest / 1e6);
+    return written > 0 && (size_t)written < size;
 }

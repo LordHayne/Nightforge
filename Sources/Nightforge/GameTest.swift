@@ -548,7 +548,7 @@ enum GameTest {
         var slowestFrame: Double?
         /// The slowest frame of a usual period: the median of the periods' slowest, in milliseconds.
         var slowestTypical: Double?
-        /// Who logged them: "dxmt", "vulkan" (a layer, by period), "metal-hud" (Apple's HUD, frame by frame) or
+        /// Who logged them: "dxmt", "vulkan", "d3dmetal" (a layer, by period), "metal-hud" (Apple's HUD, frame by frame) or
         /// "wine-fps" (Wine's own Direct3D through its fps channel: rates only, no single frames).
         var source: String?
         /// Only from the Metal HUD's frames: the rate at the 99th percentile of the frame times (99 of 100
@@ -558,8 +558,8 @@ enum GameTest {
     }
 
     /// The frame rates the game logged (FramePacing.periods): DXMT does, every 10 s from its first
-    /// frame. D3DMetal, WineD3D, DXVK on winecx and Mac versions log none. `measuredFrames` adds the
-    /// slowest frames.
+    /// frame, and D3DMetal where Nightforge holds a limit on it. WineD3D, DXVK on winecx and Mac versions
+    /// log none. `measuredFrames` adds the slowest frames.
     static func frames(_ periods: [(fps: Double, seconds: Double)]) -> Frames? {
         let periods = periods.filter { $0.fps > 0 && $0.seconds > 0 }
         guard !periods.isEmpty else { return nil }

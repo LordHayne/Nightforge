@@ -1,6 +1,17 @@
-// The rules of wrapper/d3dmetal-pace.m on made-up values: when a process gets Nightforge's frame limit on D3DMetal.
+// The rules of wrapper/d3dmetal-pace.m on made-up values: when a process gets Nightforge's frame limit on D3DMetal, and
+// when it writes its frame rate to the log.
+//   rules                                          the checks
+//   rules lines <program> <fps> <seconds> […]      what a session like that writes, for main.swift: stretches one after
+//                                                  the other, 0 FPS for a pause
+#include <locale.h>
+#include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 #include "d3dmetal-pace.h"
+
+#define MILLISECOND 1000000ull
+#define SECOND (1000 * MILLISECOND)
 
 static int failures = 0;
 
@@ -11,7 +22,104 @@ static void check(int condition, const char *message) {
     }
 }
 
-int main(void) {
+/// Plays stretches of frames ("60 FPS for 130 s") through the counter from a clock of its own, and hands each period on.
+static void play(int count, const double *stretches, void (*period)(const nightforge_pace_period *, uint64_t at, void *), void *with) {
+    nightforge_pace_count counter = {0};
+    nightforge_pace_period ended;
+    uint64_t began = 7777 * SECOND, now = began;
+    for (int i = 0; i < count; i++) {
+        double fps = stretches[2 * i];
+        uint64_t until = now + (uint64_t)(stretches[2 * i + 1] * 1e9), from = now;
+        for (uint64_t frame = 0; fps > 0; frame++) {
+            uint64_t at = from + (uint64_t)(frame * 1e9 / fps);
+            if (at >= until) break;
+            if (nightforge_pace_frame(&counter, at, &ended)) period(&ended, at - began, with);
+        }
+        now = until;
+    }
+}
+
+struct seen { int count; nightforge_pace_period periods[64]; uint64_t at[64]; };
+
+static void note(const nightforge_pace_period *ended, uint64_t at, void *with) {
+    struct seen *seen = with;
+    if (seen->count < 64) {
+        seen->periods[seen->count] = *ended;
+        seen->at[seen->count++] = at;
+    }
+}
+
+static int about(double value, double wanted, double off) { return fabs(value - wanted) <= off; }
+static double seconds(uint64_t time) { return time / 1e9; }
+static double rate(const nightforge_pace_period *period) { return period->frames / seconds(period->length); }
+
+static void printLine(const nightforge_pace_period *ended, uint64_t at, void *with) {
+    (void)at;
+    char line[1280];
+    if (nightforge_pace_line(line, sizeof line, with, ended)) fputs(line, stdout);
+}
+
+static void counting(void) {
+    // The rhythm of DXMT's patch: every 10 s from the first frame, every minute once two minutes have passed – which is so
+    // when the twelfth period of 10 s would end, so the first minute runs from 110 s on.
+    struct seen steady = {0};
+    play(1, (double[]){60, 310}, note, &steady);
+    int rhythm = steady.count == 14;
+    for (int i = 0; i < steady.count; i++) rhythm = rhythm && about(seconds(steady.at[i]), i < 11 ? 10 * (i + 1) : 110 + 60 * (i - 10), 0.3);
+    check(rhythm, "310 s of play: eleven periods of 10 s, then one each minute");
+    int right = 1;
+    for (int i = 0; i < steady.count; i++) right = right && about(rate(&steady.periods[i]), 60, 0.2) && about(steady.periods[i].slowest / 1e6, 16.7, 0.1);
+    check(right, "60 FPS in each of them, the slowest frame 16.7 ms");
+
+    // No frames for 45 s (loading): nothing is written meanwhile, the period it falls into is as long as it was and says the
+    // pause as its slowest frame, and the next one knows nothing of it.
+    struct seen paused = {0};
+    play(3, (double[]){60, 200, 0, 45, 60, 130}, note, &paused);
+    int during = 0, with = 0;
+    for (int i = 0; i < paused.count; i++) {
+        if (paused.at[i] > 200 * SECOND && paused.at[i] < 245 * SECOND) during++;
+        if (paused.periods[i].slowest > 40 * SECOND) with++;
+    }
+    check(during == 0 && with == 1, "a pause of 45 s: no line meanwhile, and one period holds it");
+    const nightforge_pace_period *pause = &paused.periods[12], *after = &paused.periods[13];
+    check(paused.count == 15 && about(seconds(pause->length), 75, 0.5) && about(rate(pause), 60 * 30 / 75.0, 0.5),
+          "its rate is over the 75 s it really took");
+    check(about(rate(after), 60, 0.2) && about(seconds(after->length), 60, 0.3) && after->slowest < 20 * MILLISECOND, "the period after it: 60 FPS again");
+
+    // A single frame, then nothing: no line. The first one after a long wait closes the period.
+    nightforge_pace_count counter = {0};
+    nightforge_pace_period ended;
+    check(!nightforge_pace_frame(&counter, 5 * SECOND, &ended), "the first frame writes nothing");
+    check(nightforge_pace_frame(&counter, 305 * SECOND, &ended) && ended.length == 300 * SECOND && ended.frames == 2 && ended.slowest == 300 * SECOND,
+          "the second one five minutes later: those five minutes");
+    check(counter.frames == 0 && counter.slowest == 0 && counter.period_start == 305 * SECOND && counter.started == 5 * SECOND, "and a fresh period");
+
+    // The line itself.
+    char line[1280];
+    nightforge_pace_period minute = {60 * SECOND, 76 * MILLISECOND, 3492};
+    const char *expected = "info:  [nightforge-d3dmetal] b1-Win64-Shipping: 58.2 FPS over 60 s, frames 17.2 ms on average, slowest 76 ms\n";
+    check(nightforge_pace_line(line, sizeof line, "C:\\Games\\Wukong\\b1\\b1-Win64-Shipping.exe", &minute) && !strcmp(line, expected), "the line, as DXMT writes it");
+    check(nightforge_pace_line(line, sizeof line, "z:/volumes/games/b1-Win64-Shipping.EXE", &minute) && !strcmp(line, expected), "slashes and .EXE");
+    check(nightforge_pace_line(line, sizeof line, "b1-Win64-Shipping", &minute) && !strcmp(line, expected), "a name without folder and .exe");
+    if (setlocale(LC_ALL, "de_DE.UTF-8")) {
+        check(nightforge_pace_line(line, sizeof line, "b1-Win64-Shipping.exe", &minute) && !strcmp(line, expected), "a process in German: still 58.2");
+        setlocale(LC_ALL, "C");
+    }
+    check(!nightforge_pace_line(line, 40, "C:\\Games\\Game.exe", &minute), "no room for the whole line: none");
+    check(!nightforge_pace_line(line, sizeof line, NULL, &minute) && !nightforge_pace_line(line, sizeof line, "C:\\Games\\", &minute), "no program: none");
+    char name[1600] = "C:\\";
+    memset(name + 3, 'x', 1500);
+    check(!nightforge_pace_line(line, sizeof line, name, &minute), "a name longer than any file's: none");
+}
+
+int main(int argc, char **argv) {
+    if (argc > 4 && !strcmp(argv[1], "lines")) {
+        double stretches[64];
+        int values = 0;
+        for (int i = 3; i < argc && values < 64; i++) stretches[values++] = atof(argv[i]);
+        play(values / 2, stretches, printLine, argv[2]);
+        return 0;
+    }
     const char *permit = "60\nC:\\Program Files (x86)\\Steam\\steamapps\\common\\Black Myth\n";
     const char *game = "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Black Myth\\b1\\Binaries\\Win64\\b1.exe";
     check(nightforge_pace_limit("60", permit, game) == 60, "limit, permit and the game's program agree: 60");
@@ -50,6 +158,17 @@ int main(void) {
     check(!nightforge_is_d3dmetal("/System/Library/Frameworks/Metal.framework/Versions/A/Metal"), "Metal isn't");
     check(!nightforge_is_d3dmetal(NULL), "no path isn't");
 
-    printf(failures ? "%d rule check(s) failed\n" : "✓ the rules: limit, permit and program have to agree\n", failures);
+    // Every limit FramePacing may come to on any screen passes (25 on 50 Hz in Low Power Mode, up to a fast screen's rate).
+    int every = 1;
+    for (int limit = 20; limit <= 480; limit++) {
+        char wanted[16], text[64];
+        snprintf(wanted, sizeof wanted, "%d", limit);
+        snprintf(text, sizeof text, "%d\nC:\\Games\\X\n", limit);
+        every = every && nightforge_pace_limit(wanted, text, "C:\\Games\\X\\x.exe") == limit;
+    }
+    check(every, "every limit from 20 to 480 is taken as it is");
+
+    counting();
+    printf(failures ? "%d rule check(s) failed\n" : "✓ the rules: limit, permit and program have to agree; the frame rate's rhythm, a pause, the line\n", failures);
     return failures ? 1 : 0;
 }
