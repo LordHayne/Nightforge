@@ -468,6 +468,9 @@ enum LaunchHealth {
         /// The way was confirmed made of something else (`recipeChanged`): one end that says little is counted as for a
         /// confirmed way, not answered with the next one.
         var stood: Bool?
+        /// When the player last said "isn't starting" on this way, not proven, while the game was still at work: the next such
+        /// word counts (`endedWithoutPicture`).
+        var notStarting: Date?
         /// When the current, unconfirmed way was last started.
         var startedAt: Date?
         /// What the way was made of when it was confirmed (step E4 of docs/ENTWURF-STARTREZEPT.md 3.3): its
@@ -561,14 +564,18 @@ enum LaunchHealth {
     }
 
     /// `recipe`: what the start that proved the way was made of; without one what is kept stays.
-    static func confirm(_ game: GameID, _ attempts: [LaunchAttempt], recipe: StartRecipe? = nil) {
+    /// `way`: the way that start was on: nothing is proven once the game's way has moved on since, by a newer start or a
+    /// layer chosen by hand. Nil: the one the game is on.
+    static func confirm(_ game: GameID, _ attempts: [LaunchAttempt], way: String? = nil, recipe: StartRecipe? = nil) {
         var state = load(game, attempts)
+        if let way, !attempts.indices.contains(state.index) || attempts[state.index].id != way { return }
         state.confirmed = true
         state.proof = proof
         state.shortEnds = nil
         state.pictured = nil
         state.tried = nil
         state.stood = nil
+        state.notStarting = nil
         state.startedAt = nil
         if let recipe { state.recipe = recipe }
         save(game, state)
@@ -597,6 +604,10 @@ enum LaunchHealth {
         state.recipe = recorded ?? starting
         save(game, state)
     }
+
+    /// Whether an end without a word against the way is judged as a proven one's: it is proven, or was until its recipe
+    /// changed (`recipeChanged`).
+    static func counts(_ game: GameID, _ attempts: [LaunchAttempt]) -> Bool { load(game, attempts).counts }
 
     /// How many starts of the confirmed way in a row ended early without a picture or an error.
     static func shortEnds(_ game: GameID, _ attempts: [LaunchAttempt]) -> Int { load(game, attempts).shortEnds ?? 0 }
@@ -645,6 +656,7 @@ enum LaunchHealth {
         state.proof = nil
         state.recipe = nil
         state.stood = nil
+        state.notStarting = nil
         if locked {
             save(game, state)
             return false
@@ -673,6 +685,7 @@ enum LaunchHealth {
         state.shortEnds = nil
         state.recipe = nil
         state.stood = nil
+        state.notStarting = nil
         if state.pictured == state.index { state.pictured = nil }
         state.hadItsStart(state.index)
         state.index = index
@@ -688,7 +701,7 @@ enum LaunchHealth {
 
     /// What a start that ended soon after its picture did to the game's ways (`endedBriefly`).
     enum BriefEnd: Equatable {
-        /// A confirmed way's first such end: noted, nothing changes.
+        /// A confirmed way's first such end, or a first "isn't starting" with the game still at work: noted, nothing changes.
         case counted
         /// Its second in a row: not confirmed any more, watched again on the same way.
         case unconfirmed
@@ -719,6 +732,7 @@ enum LaunchHealth {
         var state = load(game, attempts)
         guard attempts.indices.contains(state.index), attempts[state.index].id == way else { return .ignored }
         state.startedAt = nil
+        state.notStarting = nil
         let failed = crashReport || stillPicture, shortEnds = (state.shortEnds ?? 0) + 1
         let outcome = earlyEnd(trusted: state.trusted || (state.counts && !failed), graphicsFailed: false, crashed: false, drew: true,
                                crashReport: crashReport, stillPicture: stillPicture, shortEndsBefore: shortEnds - 1)
@@ -770,17 +784,32 @@ enum LaunchHealth {
     /// (`waitsForPicture`) – ended soon without one. As in the first seconds (`earlyEnd`): a way not proven gives its place
     /// to the next, a proven one loses its proof at the second such end in a row. Up to 20.12.2026 neither said anything
     /// about the way, and a proven way that hung after an update was started again and again.
-    static func endedWithoutPicture(_ game: GameID, _ attempts: [LaunchAttempt], way: String, locked: Bool = false) -> BriefEnd {
-        let now = load(game, attempts)
+    ///
+    /// `stillWorking`: the player's word, with nothing seen that says the game stood (PictureWatch.idles). The curtain asks
+    /// after a minute, and a game that builds its shaders has taken 156 s to its first picture: on a way not proven the first
+    /// such word is only noted, the second in a row on it counts. A picture between them starts that over.
+    static func endedWithoutPicture(_ game: GameID, _ attempts: [LaunchAttempt], way: String, locked: Bool = false,
+                                    stillWorking: Bool = false) -> BriefEnd {
+        var now = load(game, attempts)
         guard attempts.indices.contains(now.index), attempts[now.index].id == way else { return .ignored }
+        let word = stillWorking ? UserDefaults.standard.object(forKey: notStartingKey(game)) as? Date : nil
         switch earlyEnd(trusted: now.counts, graphicsFailed: false, crashed: false, drew: false, shortEndsBefore: now.shortEnds ?? 0) {
         case .keep:
             noteStart(game, attempts, short: true)
             return .counted
         case .unconfirm:
             unconfirm(game, attempts)
+            // Not proven from here, and the player has said it on this way before: the next word counts.
+            now = load(game, attempts)
+            now.notStarting = word
+            save(game, now)
             return .unconfirmed
         case .confirm, .nextWay, .nextStart:
+            if let word, now.notStarting.map({ pictureDate(game, since: $0) != nil }) ?? true {
+                now.notStarting = word
+                save(game, now)
+                return .counted
+            }
             // Past the last one: first a way the starts passed over, the diagnosis having named a later one.
             let passedOver = now.index + 1 < attempts.count || now.pictured != nil ? nil
                 : attempts.indices.first { $0 != now.index && now.tried?.contains($0) != true }
@@ -813,6 +842,7 @@ enum LaunchHealth {
         UserDefaults.standard.removeObject(forKey: notStartingKey(game))
         UserDefaults.standard.removeObject(forKey: questionKey(game))
         UserDefaults.standard.removeObject(forKey: pictureKey(game))
+        UserDefaults.standard.removeObject(forKey: stillKey(game))
         UserDefaults.standard.removeObject(forKey: key(game))
         UserDefaults.standard.removeObject(forKey: "health.dxmtFailed.\(game.key)")
     }
@@ -949,21 +979,40 @@ enum LaunchHealth {
 
     private static func pictureKey(_ game: GameID) -> String { "launchHealth.picture.\(game.key)" }
 
+    /// The picture of the start that began at `start` stands still (StillPicture.stands), or moves again. Kept like the
+    /// picture's own mark: Nightforge may be gone before the game is, and Steam's log only says how long that ran (`review`).
+    static func noteStill(_ game: GameID, _ stands: Bool, since start: Date, at date: Date = Date()) {
+        guard stands != stoodStill(game, since: start) else { return }
+        if stands { UserDefaults.standard.set(date, forKey: stillKey(game)) } else { UserDefaults.standard.removeObject(forKey: stillKey(game)) }
+    }
+
+    /// Whether the picture stood still when the start that began at `start` was last looked at.
+    static func stoodStill(_ game: GameID, since start: Date) -> Bool {
+        guard let still = UserDefaults.standard.object(forKey: stillKey(game)) as? Date else { return false }
+        return still >= start
+    }
+
+    private static func stillKey(_ game: GameID) -> String { "launchHealth.still.\(game.key)" }
+
     /// Looks at how the last unconfirmed start went when Nightforge wasn't there to watch it.
     /// `crashReportSince`: whether the game left a crash report since that start (`GameLog.crashReports`); it
-    /// is asked only where a way is about to be confirmed (`mayConfirm`).
+    /// is asked only where a way is about to be confirmed (`mayConfirm`). Nor does a picture that stood still when it was last
+    /// looked at confirm one (`stoodStill`), whoever saw the game's end.
     static func review(_ game: GameID, _ attempts: [LaunchAttempt], steamRoot: URL, locked: Bool = false,
                        crashReportSince: (Date) -> Bool = { _ in false }) {
         let state = load(game, attempts)
         guard !state.trusted, let started = state.startedAt else { return }
+        let still = stoodStill(game, since: started)
         // Quit through Nightforge: the player's end, nothing against the way – and with a picture that stood it ran (quitEnd),
         // unless the game crashed meanwhile.
         if quitByPlayer(game, since: started) {
             let showed = showedPicture(game, since: started)
             let quit = quitEnd(showedPicture: showed, pictureFor: pictureStood(game, since: started, until: quitDate(game)),
-                               crashReport: showed && crashReportSince(started))
-            if quit == .crashed, attempts.indices.contains(state.index) {
-                _ = endedBriefly(game, attempts, way: attempts[state.index].id, locked: locked, crashReport: true)
+                               crashReport: showed && crashReportSince(started), standsStill: still,
+                               saidNotStarting: saidNotStarting(game, since: started))
+            if quit == .crashed || quit == .stoodStill, attempts.indices.contains(state.index) {
+                _ = endedBriefly(game, attempts, way: attempts[state.index].id, locked: locked, crashReport: quit == .crashed,
+                                 stillPicture: quit == .stoodStill && !state.counts)
             } else if quit == .confirm {
                 confirm(game, attempts)
             }
@@ -977,7 +1026,7 @@ enum LaunchHealth {
         if let shown = pictureDate(game, since: started) {
             if session.ended.timeIntervalSince(shown) < briefPicture, attempts.indices.contains(state.index) {
                 _ = endedBriefly(game, attempts, way: attempts[state.index].id, locked: locked)
-            } else if span >= drawingWindow {
+            } else if span >= drawingWindow, !still {
                 if crashReportSince(started), attempts.indices.contains(state.index) {
                     _ = endedBriefly(game, attempts, way: attempts[state.index].id, locked: locked, crashReport: true)
                 } else {

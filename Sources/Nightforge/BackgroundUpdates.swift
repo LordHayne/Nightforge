@@ -172,6 +172,8 @@ final class BackgroundUpdater: ObservableObject {
 
     /// Steam's turn: it loads by itself once it's up and its games are set to update at once (`SteamAutoUpdate`, written
     /// before Nightforge starts it); here it's woken, held awake, and let go. True while the round holds.
+    /// The Mac is held awake only while Steam loads, never for an update that waits. KeepAwake doesn't see to that: to it an
+    /// installed game has no download (`KeepAwake.downloads`), and were it to hold for one, the planner would step aside for it.
     private func lookAtSteam(_ time: Date) async -> Bool {
         guard let work, steamRound.needsFacts(now: time) else { return false }
         guard let facts = await work.steamUpdateFacts() else {
@@ -188,14 +190,13 @@ final class BackgroundUpdater: ObservableObject {
                 return false
             }
             log("Updates: Steam wakes to look for game updates and load them")
-            work.keepAwake(updating: facts.waiting ? "Steam" : nil)
             return true
         case .begin:
             log("Updates: Steam is up and stays up to look for game updates and load them")
-            work.keepAwake(updating: facts.waiting ? "Steam" : nil)
+            work.keepAwake(updating: facts.updates == .loading ? "Steam" : nil)
             return true
         case .hold:
-            work.keepAwake(updating: facts.waiting ? "Steam" : nil)
+            work.keepAwake(updating: facts.updates == .loading ? "Steam" : nil)
             return true
         case .over(let waiting):
             log("Updates: Steam's look is over, \(waiting ? "an update is still waiting, the next look is in an hour" : "nothing waits"); it sleeps by its usual rule")

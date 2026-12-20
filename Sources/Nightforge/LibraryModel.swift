@@ -5542,6 +5542,7 @@ final class LibraryModel: ObservableObject {
             var attempts = LaunchHealth.ladder(insight?.attempts ?? [], preset: options.preset, profile: profile, hint: insight?.hint)
             // With an anti-cheat the way never changes by itself (LaunchHealth.advance, `locked`).
             let wayLocked = await waysLocked(game, profile: profile)
+            await endStartWatch(of: game)
             if automatic {
                 let reviewDir = game.installDir
                 LaunchHealth.review(game.gameID, attempts, steamRoot: game.steamRoot, locked: wayLocked) {
@@ -5921,10 +5922,11 @@ final class LibraryModel: ObservableObject {
                 // A way not proven yet hasn't started until there's a picture. Not for what starts through another
                 // launcher or with an anti-cheat, whose hand-overs and sign-ins take as long as they take.
                 var noPicture: String?
+                var idled = false
                 if firstSeconds == .survived, !GameTest.active,
                    LaunchHealth.waitsForPicture(onLadder: automatic && !attempts.isEmpty, proven: wayConfirmed,
                                                 ownLauncher: analysis?.launcher != nil, antiCheat: analysis?.antiCheat.isEmpty == false) {
-                    noPicture = await waitForPicture(game, logMark: logMark, startedAt: startedAt)
+                    (noPicture, idled) = await waitForPicture(game, logMark: logMark, startedAt: startedAt)
                     if noPicture != nil { firstSeconds = .ended }
                 }
                 // Another company's launcher (package 7, StarterWait): the game's process going may be its hand-over to Ubisoft
@@ -5986,7 +5988,7 @@ final class LibraryModel: ObservableObject {
                     if judging?.id == game.id, !endedLate { judging = nil }
                     confirmOnceDrawing(game, attempts: automatic ? attempts : [], build: build, way: way, recipe: recipe, logMark: logMark,
                                        startedAt: startedAt, wasConfirmed: wayConfirmed, locked: wayLocked,
-                                       throughStarter: analysis?.launcher != nil)
+                                       throughStarter: throughStarter)
                     break
                 }
                 // Every start that was recorded gets its outcome in the record (StartEvidence.Event.ended).
@@ -6002,7 +6004,7 @@ final class LibraryModel: ObservableObject {
                 if LaunchHealth.quitByPlayer(game.gameID, since: startedAt) {
                     noteEnded("quit by the player")
                     playerQuitEnds(game, attempts: recorded ? attempts : [], build: build, way: way, recipe: recipe,
-                                   startedAt: startedAt, wasConfirmed: wayConfirmed, locked: wayLocked)
+                                   startedAt: startedAt, locked: wayLocked, idled: idled, throughStarter: throughStarter)
                     return
                 }
                 // It ended within its first seconds – or a new start called this one off (Task.isCancelled).
@@ -6031,7 +6033,7 @@ final class LibraryModel: ObservableObject {
                 if ended == .worked {
                     // The game is gone; Nightforge comes back as after any game (watchForGameEnd).
                     if automatic, !attempts.isEmpty {
-                        LaunchHealth.confirm(game.gameID, attempts, recipe: recipe)
+                        LaunchHealth.confirm(game.gameID, attempts, way: way, recipe: recipe)
                         if !wayConfirmed { StartEvidence.note(.worked, game: game.gameID, way: way) }
                     }
                     if let build { EngineRollback.shared.recordGood(game.gameID, build: build, way: way) }
@@ -6750,20 +6752,25 @@ final class LibraryModel: ObservableObject {
     /// (StillPicture). Either counts like a crash report after the picture: not confirmed, the next start takes the next way.
     /// Nothing is ended and nothing is said to the player. A still picture counts only on the ladder of a game with no
     /// anti-cheat (LaunchHealth.stillPictureCounts); elsewhere it's a line in the log.
-    /// `throughStarter`: it starts through another company's launcher, where an end without a picture says nothing of the way.
+    /// `throughStarter`: it starts through another company's launcher, where an end without a picture says nothing of the way –
+    /// named by its files, or one that had this start.
+    /// It ends with the game, or with the player's next Play of it (`endStartWatch`).
     private func confirmOnceDrawing(_ game: Game, attempts: [LaunchAttempt], build: EngineBuild?, way: String, recipe: StartRecipe,
-                                    logMark: UInt64, startedAt: Date, wasConfirmed: Bool = false, locked: Bool = false,
-                                    throughStarter: Bool = false) {
+                                    logMark: UInt64, startedAt: Date, wasConfirmed: Bool, locked: Bool, throughStarter: Bool) {
+        // Called off by the player's next Play of the same game, which is under way: that one looks at how this start went.
+        guard launchingID != game.id else { return }
         let folders = Self.processFolders([game])
         let installDir = game.installDir
         let stillCounts = LaunchHealth.stillPictureCounts(onLadder: !attempts.isEmpty, locked: locked, macVersion: game.platform == .mac)
-        Task {
+        startWatches[game.gameID] = Task {
             let programs = await Task.detached(priority: .utility) { Set(Engine.executables(in: installDir)) }.value
             var absent = 0
             // The last look that saw it run: how long its picture stood (LaunchHealth.pictureStood).
             var lastSeen = firstSecondsRunning[game.id].flatMap { $0 >= startedAt ? $0 : nil }
             var still = StillPicture()
             var stillSaid = false
+            // Before its picture – a window too small for one, a curtain that hasn't sunk: whether it works (`idled`).
+            var work = PictureWatch()
             var looks = 0
             var notes = SelfHealNotes(recoveries: await Task.detached(priority: .utility) { GPUWork.recoveries() }.value)
             while true {
@@ -6774,23 +6781,31 @@ final class LibraryModel: ObservableObject {
                     return (GameLog.text(since: logMark), GameProcesses.presence(of: game.id, folders: folders, in: listing).mayBeRunning,
                             listing.freshValue)
                 }.value
-                // Gone for two looks (10 s): a launcher handing over leaves a shorter gap.
+                // Gone for two looks (10 s) – or the player plays it again: what runs now is that start's.
+                let nextPlay = Task.isCancelled
                 absent = running ? 0 : absent + 1
-                if running { lastSeen = Date() }
+                let gone = LaunchHealth.looksGone(absent: absent, nextPlay: nextPlay)
+                if running, !nextPlay { lastSeen = Date() }
                 looks += 1
                 let stood = LaunchHealth.pictureStood(game.gameID, since: startedAt, until: lastSeen)
                 let showed = LaunchHealth.showedPicture(game.gameID, since: startedAt)
                 let periods = FramePacing.logged(in: text, programs: programs)
                 let verdict = LaunchHealth.verdict(drewFrames: LaunchHealth.drewFrames(periods), showedPicture: showed,
-                                                   running: absent < 2, ranFor: Date().timeIntervalSince(startedAt),
+                                                   running: !gone, ranFor: Date().timeIntervalSince(startedAt),
                                                    pictureFor: stood)
                 // What Wine and the GPU say meanwhile, once each: for the log only.
                 let recoveries = await Task.detached(priority: .utility) { GPUWork.recoveries() }.value
                 for line in notes.lines(game: game.name, wineCrashed: GameLog.crashed(in: text), recoveries: recoveries) { GameLog.note(line) }
                 // Its picture standing still while it runs, after the curtain sank for it.
                 var stillVerdict = StillPicture.Verdict.none
-                if running, showed, !stillSaid, let table {
+                if running, !nextPlay, showed, !stillSaid, let table {
                     stillVerdict = still.look(await stillLook(game, table: table, frameLines: periods.isEmpty ? nil : periods.count))
+                } else if running, !nextPlay, !showed, stillCounts, let table {
+                    let marker = game.windowsFolderMarker
+                    let cpu = await Task.detached(priority: .utility) {
+                        GameProcesses.cpuSeconds(GameProcesses.targets(windows: marker, mac: nil, in: table))
+                    }.value
+                    _ = work.look(span: 5, cpu: cpu, playerAsked: asksPlayer(game))
                 }
                 // A crash report since the start: every 20 s while it runs, and before anything is decided.
                 if LaunchHealth.looksForCrash(showed: showed, verdict: verdict, look: looks, still: stillVerdict) {
@@ -6818,7 +6833,8 @@ final class LibraryModel: ObservableObject {
                     stillVerdict = .none
                 }
                 let standsStill = stillCounts && still.stands
-                let watched = LaunchHealth.watched(verdict, still: stillVerdict, standsStill: standsStill,
+                if stillCounts { LaunchHealth.noteStill(game.gameID, standsStill, since: startedAt) }
+                let watched = LaunchHealth.watched(verdict, running: !gone, still: stillVerdict, standsStill: standsStill,
                                                    byPlayer: LaunchHealth.quitByPlayer(game.gameID, since: startedAt), stood: stood,
                                                    ranFor: Date().timeIntervalSince(startedAt),
                                                    atOwnQuestion: LaunchHealth.endedAtOwnQuestion(game.gameID, since: startedAt))
@@ -6828,14 +6844,14 @@ final class LibraryModel: ObservableObject {
                     continue
                 case .confirm:
                     if !attempts.isEmpty {
-                        LaunchHealth.confirm(game.gameID, attempts, recipe: recipe)  // proven for what it was made of (step E4)
+                        LaunchHealth.confirm(game.gameID, attempts, way: way, recipe: recipe)  // proven for what it was made of (step E4)
                         if !wasConfirmed { StartEvidence.note(.worked, game: game.gameID, way: way) }
                     }
                     if let build { EngineRollback.shared.recordGood(game.gameID, build: build, way: way) }
                     return
                 case .quit:
                     playerQuitEnds(game, attempts: attempts, build: build, way: way, recipe: recipe, startedAt: startedAt,
-                                   wasConfirmed: wasConfirmed, locked: locked, standsStill: standsStill, throughStarter: throughStarter)
+                                   locked: locked, standsStill: standsStill, idled: work.idles, throughStarter: throughStarter)
                 case .brief:
                     if !attempts.isEmpty { briefEnd(game, attempts: attempts, way: way, pictureFor: stood, locked: locked) }
                 case .endedWithoutPicture where wasConfirmed && !attempts.isEmpty && !locked && !throughStarter:
@@ -6856,6 +6872,19 @@ final class LibraryModel: ObservableObject {
                 return
             }
         }
+    }
+
+    /// The watch of each game's last start past its first seconds (confirmOnceDrawing).
+    private var startWatches: [GameID: Task<Void, Never>] = [:]
+
+    /// A Play of a game whose last start is still watched: it ended a moment ago – the overlay's Restart Game starts it again
+    /// within seconds – and the watch waits two looks to be sure. That start is judged now, once, by what was seen of it,
+    /// before this one looks at how it went (LaunchHealth.review) and begins. Up to 20.12.2026 the watch could go on into the
+    /// new start, take its picture for its own and confirm the way with the old start's recipe.
+    private func endStartWatch(of game: Game) async {
+        guard let watch = startWatches.removeValue(forKey: game.gameID) else { return }
+        watch.cancel()
+        await watch.value
     }
 
     /// One look at a running game for StillPicture: its windows, GPU work and processor time off the main thread; the
@@ -6886,11 +6915,12 @@ final class LibraryModel: ObservableObject {
     /// less proves nothing and costs the way nothing – the player looked in (OxyRail, 1.11.2026). Not for a game test's own Quit
     /// Game, which learns nothing (GameTestRun).
     /// Not when the game left a crash report since the start, or its picture had stopped moving (`standsStill`): then the way
-    /// isn't confirmed and the next start takes the next one (LaunchHealth.earlyEnd) – a proven one only at the second in a row
-    /// where nothing but the stillness speaks against it.
+    /// isn't confirmed and the next start takes the next one (LaunchHealth.earlyEnd) – a way that counts (proven, or proven
+    /// until its recipe changed) only at the second in a row where nothing but the stillness speaks against it.
+    /// `idled`: without a picture, the game did no work when it was last seen (PictureWatch.idles).
     private func playerQuitEnds(_ game: Game, attempts: [LaunchAttempt], build: EngineBuild?, way: String,
-                                recipe: StartRecipe, startedAt: Date, wasConfirmed: Bool, locked: Bool = false,
-                                standsStill: Bool = false, throughStarter: Bool = false) {
+                                recipe: StartRecipe, startedAt: Date, locked: Bool, standsStill: Bool = false, idled: Bool,
+                                throughStarter: Bool) {
         guard !GameTest.active else { return }
         let showed = LaunchHealth.showedPicture(game.gameID, since: startedAt)
         let pictureFor = LaunchHealth.pictureStood(game.gameID, since: startedAt, until: LaunchHealth.quitDate(game.gameID))
@@ -6903,28 +6933,30 @@ final class LibraryModel: ObservableObject {
             if !attempts.isEmpty { briefEnd(game, attempts: attempts, way: way, pictureFor: nil, locked: locked, crashReport: true) }
             return
         case .stoodStill:
-            if !attempts.isEmpty { briefEnd(game, attempts: attempts, way: way, pictureFor: pictureFor, locked: locked, stillPicture: !wasConfirmed, quit: true) }
+            if !attempts.isEmpty {
+                briefEnd(game, attempts: attempts, way: way, pictureFor: pictureFor, locked: locked,
+                         stillPicture: !LaunchHealth.counts(game.gameID, attempts), quit: true)
+            }
             return
         case .notStarted:
             if !attempts.isEmpty, !locked, !throughStarter {
-                endedWithoutPicture(game, attempts: attempts, way: way, locked: locked, "quit by the player without a picture, it \"isn't starting\"")
+                endedWithoutPicture(game, attempts: attempts, way: way, locked: locked, stillWorking: !idled,
+                                    "quit by the player without a picture, it \"isn't starting\"" + (idled ? " (it did no work)" : " (it may still be at work)"))
             }
             return
         case .confirm:
             break
         }
-        // Not where the game's way has moved on since this start (a watch from before a restart).
-        if !attempts.isEmpty, attempts[LaunchHealth.current(game.gameID, attempts).index].id == way {
-            LaunchHealth.confirm(game.gameID, attempts, recipe: recipe)
-        }
+        if !attempts.isEmpty { LaunchHealth.confirm(game.gameID, attempts, way: way, recipe: recipe) }
         if let build { EngineRollback.shared.recordGood(game.gameID, build: build, way: way) }
     }
 
     /// A start that never came to a picture, judged after its first seconds (LaunchHealth.endedWithoutPicture), said in the log.
-    private func endedWithoutPicture(_ game: Game, attempts: [LaunchAttempt], way: String, locked: Bool, _ what: String) {
-        let next: String
-        switch LaunchHealth.endedWithoutPicture(game.gameID, attempts, way: way, locked: locked) {
-        case .counted: next = "once: its proven way stays"
+    private func endedWithoutPicture(_ game: Game, attempts: [LaunchAttempt], way: String, locked: Bool, stillWorking: Bool = false,
+                                     _ what: String) {
+        let next: String, proven = LaunchHealth.counts(game.gameID, attempts)
+        switch LaunchHealth.endedWithoutPicture(game.gameID, attempts, way: way, locked: locked, stillWorking: stillWorking) {
+        case .counted: next = proven ? "once: its proven way stays" : "once: its next start takes the same way"
         case .unconfirmed: next = "a second time in a row: its way isn't proven any more"
         case .next(let index): next = "its next start takes \(attempts[index].label)"
         case .back, .stays: next = "no other way to take: it stays"
@@ -7147,8 +7179,8 @@ final class LibraryModel: ObservableObject {
     }
 
     /// Waits for the first picture of a way not proven yet. Nil once there is one, or the wait is called off;
-    /// otherwise why it didn't start: gone without one, or hung (PictureWatch).
-    private func waitForPicture(_ game: Game, logMark: UInt64, startedAt: Date) async -> String? {
+    /// otherwise why it didn't start: gone without one, or hung (PictureWatch). `idled`: it did no work when last seen.
+    private func waitForPicture(_ game: Game, logMark: UInt64, startedAt: Date) async -> (why: String?, idled: Bool) {
         let installDir = game.installDir
         let marker = game.platform == .mac ? nil : game.windowsFolderMarker
         let folder = game.platform == .mac ? game.installDir.path : nil
@@ -7158,29 +7190,32 @@ final class LibraryModel: ObservableObject {
         var absent = 0
         while true {
             try? await Task.sleep(for: .seconds(5))
-            if Task.isCancelled { return nil }
-            if LaunchHealth.showedPicture(game.gameID, since: startedAt) { return nil }
+            if Task.isCancelled { return (nil, false) }
+            if LaunchHealth.showedPicture(game.gameID, since: startedAt) { return (nil, false) }
             let seen = await Task.detached(priority: .utility) {
                 let pids = GameProcesses.lookup().freshValue.map { GameProcesses.targets(windows: marker, mac: folder, in: $0) } ?? []
                 return (log: GameLog.text(since: logMark), presence: GameProcesses.presence(of: game.id, folders: folders),
                         window: GameProcesses.windowSize(Set(pids)), cpu: GameProcesses.cpuSeconds(pids))
             }.value
-            if LaunchHealth.drewFrames(in: seen.log, programs: programs) || PictureWatch.isPicture(windowSize: seen.window) { return nil }
+            if LaunchHealth.drewFrames(in: seen.log, programs: programs) || PictureWatch.isPicture(windowSize: seen.window) { return (nil, false) }
             if case .running = seen.presence { firstSecondsRunning[game.id] = Date() }
             absent = seen.presence == .gone ? absent + 1 : 0
             if absent >= 2 {  // two looks: a launcher handing over leaves a shorter gap
                 GameLog.note("\(game.name) ended without a picture, at \(GameLog.clock())")
-                return "ended without a picture"
+                return ("ended without a picture", watch.idles)
             }
-            let asked = windowsQuestion?.id == game.id || launchNeedsConfirmation || saveChoice != nil
-                || (GameOverlay.isOpen && !GameOverlay.asksAboutStart)
-            if watch.look(span: 5, cpu: seen.cpu, playerAsked: asked) == .hung {
+            if watch.look(span: 5, cpu: seen.cpu, playerAsked: asksPlayer(game)) == .hung {
                 GameLog.note("\(game.name) shows no picture and doesn't get anywhere: the next way, at \(GameLog.clock())")
                 if GameOverlay.asksAboutStart { GameOverlay.close() }
                 await endWhatsLeft(of: game, folders: folders)
-                return "hung without a picture"
+                return ("hung without a picture", true)
             }
         }
+    }
+
+    /// A question stands, or the player has the overlay open, which pauses the game: no work then says nothing (PictureWatch).
+    private func asksPlayer(_ game: Game) -> Bool {
+        windowsQuestion?.id == game.id || launchNeedsConfirmation || saveChoice != nil || (GameOverlay.isOpen && !GameOverlay.asksAboutStart)
     }
 
     /// What a game's files reveal (read once per game and app run) and the ways to start it.

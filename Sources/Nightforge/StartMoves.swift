@@ -62,17 +62,24 @@ extension LaunchHealth {
         case ended
     }
 
+    /// `running`: as `verdict` had it, false once the game is gone for sure (`looksGone`).
     /// `standsStill`: StillPicture.stands, whatever the player's hands do.
-    static func watched(_ verdict: Verdict, still: StillPicture.Verdict, standsStill: Bool = false, byPlayer: Bool, stood: TimeInterval?,
-                        ranFor: TimeInterval, atOwnQuestion: Bool) -> Watched {
-        // Not while its picture may be standing still: its stretch runs out first.
-        if afterFirstSeconds(verdict) == .confirm { return mayConfirm(crashReports: 0, still: still) && !standsStill ? .confirm : .goOn }
-        guard verdict == .ended else { return .goOn }
+    static func watched(_ verdict: Verdict, running: Bool, still: StillPicture.Verdict, standsStill: Bool = false, byPlayer: Bool,
+                        stood: TimeInterval?, ranFor: TimeInterval, atOwnQuestion: Bool) -> Watched {
+        // Not while its picture may be standing still: its stretch runs out first. With the game gone nothing runs out any
+        // more: then it's an end like any other, and no proof. Frames drawn before say "working" for good, and up to
+        // 20.12.2026 such a watch never ended; the next Play's `review` proved the way for the black screen.
+        if afterFirstSeconds(verdict) == .confirm, mayConfirm(crashReports: 0, still: still), !standsStill { return .confirm }
+        guard !running else { return .goOn }
         if byPlayer { return .quit }
         if atOwnQuestion { return .ended }
         guard let stood else { return ranFor < drawingWindow ? .endedWithoutPicture : .ended }
         return stood < briefPicture ? .brief : .ended
     }
+
+    /// Whether the watch takes the game for gone: two looks in a row without it (a launcher handing over leaves a shorter gap),
+    /// or at once when the player's next Play of it has begun – that start's game is never this watch's.
+    static func looksGone(absent: Int, nextPlay: Bool) -> Bool { absent >= 2 || nextPlay }
 
     /// What an end through Nightforge (Quit Game, Restart) says about the way.
     enum QuitEnd: Equatable {
@@ -88,12 +95,14 @@ extension LaunchHealth {
     }
 
     /// A picture that stood less than `briefPicture` proves the picture, not the way (docs/ENTWURF-SMARTER-START.md 3.3): up to
-    /// 20.12.2026 a black screen quit after ten seconds was confirmed for it and started that way for good.
+    /// 20.12.2026 a black screen quit after ten seconds was confirmed for it and started that way for good. Nor does one prove
+    /// it that the player quit at the curtain's "isn't starting?" (the curtain came up again after the picture).
     static func quitEnd(showedPicture: Bool, pictureFor: TimeInterval?, crashReport: Bool, standsStill: Bool = false,
                         saidNotStarting: Bool = false) -> QuitEnd {
         guard showedPicture else { return saidNotStarting ? .notStarted : .nothing }
         if crashReport { return .crashed }
         if standsStill { return .stoodStill }
+        if saidNotStarting { return .nothing }
         return earlyEnd(trusted: false, graphicsFailed: false, crashed: false, drew: true, pictureFor: pictureFor, playerQuit: true,
                         shortEndsBefore: 0) == .confirm ? .confirm : .nothing
     }

@@ -289,6 +289,14 @@ struct StartRulesTest {
         var result = PictureWatch.Step.wait
         for _ in 0..<200 where result == .wait { result = unknown.look(span: 5, cpu: nil, playerAsked: false) }
         check(result == .wait, "no process to ask: nothing is ended")
+        // What the player's "isn't starting" is judged by: no work when it was last seen, also once it's gone.
+        var still = PictureWatch()
+        check(run(&still, seconds: 15, cpuPerLook: 0) == .wait && !still.idles && run(&still, seconds: 5, cpuPerLook: 0) == .wait && still.idles,
+              "15 s without work after the first look: it stands")
+        _ = still.look(span: 5, cpu: nil, playerAsked: false)
+        check(still.idles, "gone: what was seen last holds")
+        check(run(&still, seconds: 5, cpuPerLook: 4) == .wait && !still.idles, "it works again")
+        check(run(&still, seconds: 30, cpuPerLook: 0, asked: true) == .wait && !still.idles, "a question stands: that's no standing")
         check(PictureWatch.isPicture(windowSize: "1512×982") && PictureWatch.isPicture(windowSize: "790×445"), "a window that size is a picture")
         check(!PictureWatch.isPicture(windowSize: "98×108") && !PictureWatch.isPicture(windowSize: nil), "It Takes Two's speck isn't")
         check(GameProcesses.cpuSeconds([]) == nil, "no process: no figure")

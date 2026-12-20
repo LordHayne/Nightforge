@@ -8,6 +8,8 @@ enum Laws {
         print("")
         kept(cases + StartJourneyTest.onlyTheDiagnosisKnows(cases))
         broken(cases)
+        stoodStill(cases)
+        notStarting(cases)
         noWay(cases)
         unwatched(cases)
         locked()
@@ -35,6 +37,7 @@ enum Laws {
         case leaves = "früh beendet über das Menü"
         case hiccup = "ein Start endet still"
         case hangs = "ein Start hängt"
+        case black = "ein Start bleibt schwarz, beendet über Nightforge"
         case report = "Bericht kommt dazu oder geht"
         case sort = "die Sorte lernt"
         case recipe = "neues Rezept"
@@ -56,6 +59,9 @@ enum Laws {
         case .hangs:
             journey.once = [.hangs]
             journey.play(Player(nerve: Double.random(in: 62...400, using: &random)))
+        case .black:
+            journey.once = [.black]
+            journey.play(Player(patience: Double.random(in: 40...240, using: &random), fidgets: true))
         case .report:
             let source = SourceHint(graphics: [.dxmt, .dxvk, .d3dmetal, .wined3d].randomElement(using: &random)!, source: ["highball", "pcgw", "agw"].randomElement(using: &random)!)
             if journey.reports.isEmpty || random.chance(0.6) { journey.reports.insert(source, at: random.chance(0.5) ? 0 : journey.reports.count) }
@@ -90,7 +96,8 @@ enum Laws {
         // All of it in a row. Never twice running an end the way has to answer for – two in a row take its proof by design
         // (GTFO, 5.12.2026), and what comes then is the journey's matter; a Play nobody watched between them doesn't part them.
         // Nor a start that fails right after a new recipe: the way was proven for the old one (step E4).
-        let speaksAgainst: Set<Event> = [.leaves, .hiccup, .hangs]
+        // One that says little – the player left, a picture that stood still as they quit – costs it nothing even then.
+        let speaksAgainst: Set<Event> = [.leaves, .hiccup, .hangs, .black], saysLittle: Set<Event> = [.leaves, .black]
         var lost = 0, plays = 0
         for round in 0..<3 {
             for one in cases {
@@ -100,7 +107,7 @@ enum Laws {
                 var last = Event.plays
                 for _ in 0..<40 {
                     var event = Event.allCases.randomElement(using: &random)!
-                    if speaksAgainst.contains(event), speaksAgainst.contains(last) || last == .recipe && event != .leaves { event = .plays }
+                    if speaksAgainst.contains(event), speaksAgainst.contains(last) || last == .recipe && !saysLittle.contains(event) { event = .plays }
                     if speaksAgainst.contains(event) || event == .plays { last = event }
                     if [.recipe, .profile].contains(event), last == .plays { last = .recipe }
                     if event == .plays { journey.play() }
@@ -164,6 +171,98 @@ enum Laws {
             }
             func text(_ list: [Int]) -> String { list.isEmpty ? "–" : String(format: "%.2f/%d", Double(list.reduce(0, +)) / Double(list.count), list.max()!) }
             print("  " + kind.label.padding(toLength: 32, withPad: " ", startingAt: 0) + text(patient) + "   " + text(same))
+        }
+    }
+
+    // MARK: - A picture that stands still
+
+    /// Frames drawn before it stood still prove nothing (DXMT logs them): the end of such a start never proves its way, whoever
+    /// ends it and whether Nightforge still runs then – and the watch ends with the game, also under the player's next Play of it.
+    static func stoodStill(_ cases: [StartJourneyTest.Case]) {
+        let picture = 12.0, frozen = 52.0
+        // Quit by a player who moves the mouse, gone by itself, and Nightforge quit in between: 18 s after it stood still, the
+        // game running on black for half an hour.
+        let ends: [(way: Way, player: Player)] = [
+            (.freezes, Player(patience: 20, fidgets: true)), (.freezes, Player(patience: 200, fidgets: true)),
+            (.freezes, Player(patience: 20, fidgets: true, again: true)), (.freezes, Player(patience: 200, fidgets: true, again: true)),
+            (.freezesAndGoes, Player(patience: 900, fidgets: true)), (.freezesAndGoes, Player(patience: 900, fidgets: true, again: true)),
+            (.freezes, Player(patience: 1800, fidgets: true, nightforgeQuits: frozen - picture + 18)),
+            (.black, Player(patience: 1800, fidgets: true, nightforgeQuits: 60)),
+        ]
+        for one in cases {
+            for end in ends {
+                let journey = one.make()
+                journey.otherwise = end.way
+                for _ in 1...4 {
+                    journey.play(end.player)
+                    journey.review(journey.ladder())  // what the next Play does first
+                    check(!journey.now.confirmed, "Ein Weg, dessen Bild stillstand, gilt durch dieses Ende als bewiesen", journey)
+                }
+                // On the way it was proven on: no new proof either, and the way that works now is found.
+                guard let proven = proven(one, bad: .endsSilently) else { continue }
+                let was = proven.now.way
+                guard let other = proven.ladder().map(\.id).first(where: { $0 != was }) else { continue }
+                proven.ways = [was: end.way, other: .works]
+                for _ in 1...3 { proven.play(end.player) }
+                proven.review(proven.ladder())
+                check(end.player.nightforgeQuits != nil || end.way == .freezesAndGoes || !(proven.now.way == was && proven.now.confirmed),
+                      "Ein bewiesener Weg, dessen Bild dreimal stillstand, gilt weiter als bewiesen", proven)
+            }
+        }
+        // A picture that only paused – a loading screen, the player gone for a moment – and moves on costs nothing: in Nightforge's
+        // watch (StillPicture.stands goes), and so in the mark it leaves.
+        let game = StartJourneyTest.journey(StartJourneyTest.games[0]), began = game.clock
+        LaunchHealth.noteStill(game.id, true, since: began, at: began.addingTimeInterval(40))
+        check(LaunchHealth.stoodStill(game.id, since: began) && !LaunchHealth.stoodStill(game.id, since: began.addingTimeInterval(60)),
+              "Das Zeichen vom Stillstand gilt nicht nur für seinen Start")
+        LaunchHealth.noteStill(game.id, false, since: began, at: began.addingTimeInterval(50))
+        check(!LaunchHealth.stoodStill(game.id, since: began), "Ein Bild, das weiterläuft, gilt weiter als still")
+    }
+
+    // MARK: - "Isn't starting?", answered with Quit Game
+
+    /// The curtain asks after a minute, and a game that builds its shaders may take longer: on a way not proven the first such
+    /// answer moves nothing while the game works, the second in a row does – and the first where the game stood idle.
+    static func notStarting(_ cases: [StartJourneyTest.Case]) {
+        let hasty = Player(nerve: 70)
+        for one in cases where one.make().ladder().count > 1 {
+            func first(_ way: Way) -> Journey {
+                let journey = one.make()
+                journey.otherwise = way
+                return journey
+            }
+            let late = first(.worksLate), way = late.now.way
+            late.play(hasty)
+            check(late.now.way == way, "Das erste „startet nicht“ nimmt einem Weg, auf dem das Spiel noch arbeitet, den Platz", late)
+            check(late.play().confirmed && late.now.way == way, "Nach einem „startet nicht“ wird der Weg, der läuft, nicht bewiesen", late)
+            let busy = first(.hangsBusy)
+            busy.play(hasty)
+            busy.play(hasty)
+            check(busy.now.way != way, "Das zweite „startet nicht“ in Folge führt nicht weiter", busy)
+            // … in a row: a picture between the two starts that over.
+            let apart = first(.hangsBusy)
+            apart.play(hasty)
+            apart.once = [.works]
+            apart.play(Player(stays: 10, end: .nightforge))
+            apart.play(hasty)
+            check(apart.now.way == way, "Zwei „startet nicht“ mit einem Bild dazwischen gelten als zwei in Folge", apart)
+            for kind in [Way.hangs, .standsAtBox] {
+                let idle = first(kind)
+                idle.play(hasty)
+                check(idle.now.way != way, "„Startet nicht“ an einem Spiel, das nichts tut, führt nicht gleich weiter: \(kind.label)", idle)
+            }
+            // After a new recipe the way stands as a proven one's: a black picture, then "isn't starting", each once, and both in a
+            // row take its proof, not its place.
+            guard let journey = proven(one, bad: .endsSilently) else { continue }
+            let was = journey.now.way
+            var random = Seeded(state: 5)
+            journey.profile = try? JSONDecoder().decode(GameProfile.self, from: Data(#"{"winetricks": ["dotnet48"]}"#.utf8))
+            happen(.black, journey, &random)
+            check(journey.now.way == was, "Nach einem neuen Rezept kostet ein Standbild beim Beenden den Weg seinen Platz", journey)
+            journey.once = [.hangsBusy]
+            journey.play(hasty)
+            check(journey.now.way == was, "Standbild und „startet nicht“ nach einem neuen Rezept kosten den Weg seinen Platz", journey)
+            check(journey.play().confirmed && journey.now.way == was, "Nach Standbild, „startet nicht“ und neuem Rezept läuft der Weg nicht weiter", journey)
         }
     }
 

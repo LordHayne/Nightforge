@@ -423,6 +423,27 @@ struct LaunchHealthTest {
         LaunchHealth.review(app, ladder, steamRoot: steam)
         check(LaunchHealth.current(app, ladder) == (1, false), "a picture from a start before doesn't count: 6 s moves on")
         LaunchHealth.reset(app)
+        // Its picture stood still when it was last looked at; Nightforge was gone before the game, or the watch let it go.
+        func frozen(_ still: Date?, quit: TimeInterval? = nil, moves: Bool = false, said: Bool = false) -> (index: Int, confirmed: Bool) {
+            LaunchHealth.reset(app)
+            LaunchHealth.recordStart(app, ladder, at: now)
+            session(seconds: 250, startedAt: now)
+            LaunchHealth.pictureShown(app, at: now.addingTimeInterval(20))
+            if let still { LaunchHealth.noteStill(app, true, since: now, at: still) }
+            if moves { LaunchHealth.noteStill(app, false, since: now) }
+            if let quit { LaunchHealth.playerQuit(app, at: now.addingTimeInterval(quit)) }
+            if said { LaunchHealth.saidNotStarting(app, at: now.addingTimeInterval(quit ?? 0)) }
+            LaunchHealth.review(app, ladder, steamRoot: steam)
+            return LaunchHealth.current(app, ladder)
+        }
+        let froze = now.addingTimeInterval(70)
+        check(frozen(nil) == (0, true) && frozen(froze) == (0, false), "four minutes of Steam's log prove no way whose picture stood still")
+        check(frozen(nil, quit: 200) == (0, true) && frozen(froze, quit: 200) == (1, false), "quit by the player on a picture that stood still: the next way")
+        check(frozen(froze, moves: true) == (0, true) && frozen(now.addingTimeInterval(-5)) == (0, true),
+              "one that moved again, or stood still in a start before: as any other")
+        check(frozen(nil, quit: 200, said: true) == (0, false), "quit at the curtain's \"isn't starting?\": no proof, whatever stood before")
+        LaunchHealth.reset(app)
+        check(!LaunchHealth.stoodStill(app, since: now), "reset forgets the still picture")
 
         // MARK: Confirmations from before frames counted (Mafia II's, as it stood in the defaults on 31.10.2026)
         let mafia = GameID.gog("1816059595")
@@ -639,6 +660,42 @@ struct LaunchHealthTest {
               "a proven one: the second in a row takes its proof, not its place")
         LaunchHealth.reset(gtfo)
         check(!LaunchHealth.saidNotStarting(gtfo, since: asked.addingTimeInterval(-60)), "reset forgets it")
+        // The same word with the game still at work, as far as anyone saw: on a way not proven the second in a row counts.
+        func notStarting(at date: Date) -> LaunchHealth.BriefEnd {
+            LaunchHealth.saidNotStarting(gtfo, at: date)
+            return LaunchHealth.endedWithoutPicture(gtfo, gtfoWays, way: gtfoWays[LaunchHealth.current(gtfo, gtfoWays).index].id, stillWorking: true)
+        }
+        check(notStarting(at: asked) == .counted && LaunchHealth.current(gtfo, gtfoWays) == (0, false), "\"isn't starting\" once, at work: the way stays")
+        check(notStarting(at: asked.addingTimeInterval(300)) == .next(1), "the second in a row: the next way")
+        check(notStarting(at: asked.addingTimeInterval(600)) == .counted, "which has a first time of its own")
+        LaunchHealth.pictureShown(gtfo, at: asked.addingTimeInterval(700))
+        check(notStarting(at: asked.addingTimeInterval(900)) == .counted && notStarting(at: asked.addingTimeInterval(1200)) == .next(2),
+              "a picture in between starts it over")
+        LaunchHealth.reset(gtfo)
+        LaunchHealth.confirm(gtfo, gtfoWays)
+        check(notStarting(at: asked) == .counted && notStarting(at: asked.addingTimeInterval(300)) == .unconfirmed
+              && notStarting(at: asked.addingTimeInterval(600)) == .next(1), "a proven way keeps its rule: noted, its proof, its place")
+
+        // MARK: A way that was proven until its recipe changed
+        LaunchHealth.reset(gtfo)
+        check(!LaunchHealth.counts(gtfo, gtfoWays), "a new way doesn't count")
+        LaunchHealth.confirm(gtfo, gtfoWays)
+        LaunchHealth.recipeChanged(gtfo, gtfoWays)
+        check(LaunchHealth.current(gtfo, gtfoWays) == (0, false) && LaunchHealth.counts(gtfo, gtfoWays), "after a new recipe: not proven, but it counts")
+        func quitStill() -> LaunchHealth.BriefEnd {
+            LaunchHealth.endedBriefly(gtfo, gtfoWays, way: "d3dmetal", stillPicture: !LaunchHealth.counts(gtfo, gtfoWays))
+        }
+        check(quitStill() == .counted && LaunchHealth.current(gtfo, gtfoWays).index == 0, "quit on a picture that stood still: once, it stays")
+        check(quitStill() == .unconfirmed && quitStill() == .next(1), "the second takes its standing, the third its place")
+
+        // MARK: A start of an earlier way proves nothing for the one now
+        LaunchHealth.reset(gtfo)
+        LaunchHealth.advance(gtfo, gtfoWays, to: 1)
+        LaunchHealth.confirm(gtfo, gtfoWays, way: "d3dmetal")
+        check(LaunchHealth.current(gtfo, gtfoWays) == (1, false), "the watch of a start on another way confirms nothing")
+        LaunchHealth.confirm(gtfo, gtfoWays, way: "dxmt")
+        check(LaunchHealth.current(gtfo, gtfoWays) == (1, true), "… of one on this way does")
+        LaunchHealth.reset(gtfo)
 
         // MARK: What an end through Nightforge says
         func quit(_ pictureFor: TimeInterval?, crash: Bool = false, still: Bool = false, said: Bool = false) -> LaunchHealth.QuitEnd {
@@ -646,13 +703,26 @@ struct LaunchHealthTest {
         }
         check(quit(10) == .nothing && quit(59) == .nothing && quit(60) == .confirm, "its picture proves the way once it stood a minute")
         check(quit(600, crash: true) == .crashed && quit(600, still: true) == .stoodStill, "a crash report or a picture standing still: no proof")
+        check(quit(600, said: true) == .nothing && quit(600, still: true, said: true) == .stoodStill, "nor one quit at the curtain's question")
         check(quit(nil) == .nothing && quit(nil, said: true) == .notStarted, "without a picture only the player's word at the curtain counts")
-        func watched(_ verdict: LaunchHealth.Verdict, stands: Bool = false, stood: TimeInterval? = nil, ranFor: TimeInterval = 50) -> LaunchHealth.Watched {
-            LaunchHealth.watched(verdict, still: .none, standsStill: stands, byPlayer: false, stood: stood, ranFor: ranFor, atOwnQuestion: false)
+        func watched(_ verdict: LaunchHealth.Verdict, running: Bool? = nil, stands: Bool = false, byPlayer: Bool = false, stood: TimeInterval? = nil,
+                     ranFor: TimeInterval = 50) -> LaunchHealth.Watched {
+            LaunchHealth.watched(verdict, running: running ?? (verdict != .ended), still: .none, standsStill: stands, byPlayer: byPlayer, stood: stood,
+                                 ranFor: ranFor, atOwnQuestion: false)
         }
         check(watched(.working, stood: 200) == .confirm && watched(.working, stands: true, stood: 200) == .goOn, "nothing is confirmed while its picture stands still")
         check(watched(.ended) == .endedWithoutPicture && watched(.ended, ranFor: 200) == .ended && watched(.ended, stood: 14) == .brief
               && watched(.ended, stood: 70) == .ended, "ended soon without a picture, later, right after one, after one that stood")
+        // Frames logged before say "working" for good (`verdict`): gone with its picture standing still, the watch ends all the same.
+        check(LaunchHealth.verdict(drewFrames: true, showedPicture: true, running: false, ranFor: 100, pictureFor: 80) == .working,
+              "frames and a picture that stood: working, also once it's gone")
+        check(watched(.working, running: false, stands: true, byPlayer: true, stood: 80) == .quit
+              && watched(.working, running: false, stands: true, stood: 80) == .ended
+              && watched(.working, running: false, stands: true, stood: 40) == .brief, "gone with its picture standing still: an end, no proof, and no more looks")
+        check(watched(.working, running: false, stood: 80) == .confirm && watched(.working, running: false, byPlayer: true, stood: 80) == .confirm,
+              "gone after a picture that moved to the end: it worked")
+        check(watched(.watching, stood: 20) == .goOn && !LaunchHealth.looksGone(absent: 1, nextPlay: false) && LaunchHealth.looksGone(absent: 2, nextPlay: false)
+              && LaunchHealth.looksGone(absent: 0, nextPlay: true), "gone: not seen twice, or the next Play of it has begun")
 
         // MARK: Before a Play gives up
         check(LaunchHealth.leftToTry(gtfo, gtfoWays, started: ["dxvk"], locked: false) == 0

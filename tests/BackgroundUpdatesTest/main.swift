@@ -182,10 +182,12 @@ struct BackgroundUpdatesTest {
         check(work.asked.count == before, "and not tried again at once")
     }
 
-    static func manifest(_ id: Int, behavior: String?, eol: String = "\n", flags: Int = 4, target: Int = 100, build: Int = 100) -> String {
+    static func manifest(_ id: Int, behavior: String?, eol: String = "\n", flags: Int = 4, target: Int = 100, build: Int = 100,
+                         result: Int? = nil) -> String {
         var lines = ["\"AppState\"", "{", "\t\"appid\"\t\t\"\(id)\"", "\t\"StateFlags\"\t\t\"\(flags)\"",
                      "\t\"buildid\"\t\t\"\(build)\"", "\t\"TargetBuildID\"\t\t\"\(target)\""]
         if let behavior { lines.append("\t\"AutoUpdateBehavior\"\t\t\"\(behavior)\"") }
+        if let result { lines.append("\t\"UpdateResult\"\t\t\"\(result)\"") }
         lines += ["\t\"ScheduledAutoUpdate\"\t\t\"0\"", "}"]
         return lines.joined(separator: eol) + eol
     }
@@ -232,14 +234,28 @@ struct BackgroundUpdatesTest {
         check(SteamAutoUpdate.libraries(windows: [lib, other], mac: mac).isEmpty && SteamAutoUpdate.libraries(windows: own, mac: [other]) == own,
               "a library Steam for Mac lists too isn't touched")
 
-        check(!SteamAutoUpdate.updateWaiting(in: [lib]), "nothing waits")
+        check(SteamAutoUpdate.standing(in: [lib]) == .nothing, "nothing waits")
         try put(lib, 7, manifest(7, behavior: "2", flags: 6))
-        check(SteamAutoUpdate.updateWaiting(in: [lib]), "StateFlags & 2: waits")
+        check(SteamAutoUpdate.standing(in: [lib]) == .waiting, "StateFlags & 2: waits")
         try FileManager.default.removeItem(at: lib.appendingPathComponent("appmanifest_7.acf"))
         try put(lib, 8, manifest(8, behavior: "2", target: 200, build: 100))
-        check(SteamAutoUpdate.updateWaiting(in: [lib]), "another target build: waits")
+        check(SteamAutoUpdate.standing(in: [lib]) == .waiting, "another target build: waits")
+        // 1030: Steam loads it (started, installed, update required). The game stays installed meanwhile: KeepAwake sees no download.
+        try put(other, 9, manifest(9, behavior: "2", flags: 1030, target: 200))
+        check(SteamAutoUpdate.standing(in: [lib, other]) == .loading && SteamAutoUpdate.standing(in: [other, lib]) == .loading, "one loads: that counts")
         try put(lib, 8, manifest(8, behavior: "2", target: 0, build: 100))
-        check(!SteamAutoUpdate.updateWaiting(in: [lib]), "target 0: nothing")
+        check(SteamAutoUpdate.standing(in: [lib]) == .nothing, "target 0: nothing")
+        // What Steam doesn't load by itself is nothing to wait for, or a round would hold it for six hours, hour after hour.
+        for (id, text, what) in [(20, manifest(20, behavior: "2", flags: 518, target: 200), "paused (512)"),
+                                 (21, manifest(21, behavior: "2", flags: 1542, target: 200), "paused while loading"),
+                                 (22, manifest(22, behavior: "2", flags: 6, target: 200, result: 12), "out of room"),
+                                 (23, manifest(23, behavior: "1", flags: 6, target: 200), "only when the game starts"),
+                                 (24, manifest(24, behavior: "2", flags: 1026, target: 200), "not installed yet")] {
+            try put(lib, id, text)
+            check(SteamAutoUpdate.standing(in: [lib]) == .nothing, "\(what): not waited for")
+        }
+        try put(lib, 25, manifest(25, behavior: "2", flags: 6, target: 200, result: 0))
+        check(SteamAutoUpdate.standing(in: [lib]) == .waiting, "beside them one that Steam will load: waits")
     }
 
     static func steamRound() {
@@ -272,14 +288,22 @@ struct BackgroundUpdatesTest {
         updater.log = { lines.append($0) }
         var time = start
         updater.now = { time }
-        work.steam = SteamUpdateFacts(asleep: true, macOpen: false, waiting: false)
+        work.steam = SteamUpdateFacts(asleep: true, macOpen: false, updates: .nothing)
         await updater.look()  // the stores are asked first
         await updater.look()
         check(work.asked == ["check", "wake steam"] && updater.holdsSteam && lines.count == 1 && lines[0].hasPrefix("Updates: Steam wakes"), "asleep: woken, written down")
 
-        work.steam = SteamUpdateFacts(asleep: false, macOpen: false, waiting: true)
+        work.steam = SteamUpdateFacts(asleep: false, macOpen: false, updates: .waiting)
         await updater.look()
-        check(work.awake == "Steam" && updater.holdsSteam, "an update waits: the Mac stays awake")
+        check(work.awake == nil && updater.holdsSteam, "an update waits, nothing loads: Steam stays up, the Mac may sleep")
+        work.steam?.updates = .loading
+        await updater.look()
+        check(work.awake == "Steam" && updater.holdsSteam, "Steam loads it: the Mac stays awake")
+        work.steam?.updates = .waiting
+        await updater.look()
+        check(work.awake == nil && updater.holdsSteam, "it stopped loading: the Mac may sleep")
+        work.steam?.updates = .loading
+        await updater.look()
 
         work.updateCandidates = [game("a", "Anno")]
         await updater.look()
@@ -292,7 +316,7 @@ struct BackgroundUpdatesTest {
         check(!work.asked.contains("stopped a"), "and no hard stop")
 
         work.updateConditions.gameOrStart = false
-        work.steam = SteamUpdateFacts(asleep: false, macOpen: false, waiting: false)
+        work.steam = SteamUpdateFacts(asleep: false, macOpen: false, updates: .nothing)
         time = start.addingTimeInterval(SteamUpdateRound.longest)
         await updater.look()  // the stores are asked again after six hours
         await updater.look()
@@ -307,7 +331,7 @@ struct BackgroundUpdatesTest {
         second.work = battery
         second.log = { _ in }
         second.now = { start }
-        battery.steam = SteamUpdateFacts(asleep: true, macOpen: false, waiting: true)
+        battery.steam = SteamUpdateFacts(asleep: true, macOpen: false, updates: .waiting)
         battery.updateConditions.onBattery = true
         await second.look()
         await second.look()
@@ -325,7 +349,7 @@ struct BackgroundUpdatesTest {
         third.work = off
         third.log = { _ in }
         off.updatesEnabled = false
-        off.steam = SteamUpdateFacts(asleep: true, macOpen: false, waiting: true)
+        off.steam = SteamUpdateFacts(asleep: true, macOpen: false, updates: .waiting)
         await third.look()
         check(off.asked.isEmpty && !third.holdsSteam, "switch off: nothing")
     }

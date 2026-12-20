@@ -103,6 +103,7 @@ wenn sie einer Version zugeordnet sind.
       bei denselben Spielen 15 von 16), die Quote bleibt 20 von 22. Noch nicht live (H13).
       Selbstheilung über mehrere Plays simuliert und nachgebessert 20.12. auf `claude/backlog-a-04` (`tests/StartJourneyTest`, Plan 2.6):
       Läuft ein Weg der Leiter, findet ihn ein geduldiger Spieler nach 1 bis 2 Plays, spätestens nach 6. Noch nicht live (H14).
+      Nach fremdem Gegenlesen nachgebessert (`claude/backlog-funde-04`): eingefrorenes Bild, langes Laden, neues Rezept.
 - [ ] **Zuerst die Engine, mit voller Kraft** (Nutzer, 1.11.: „sobald das 0.3 draußen ist, geben wir richtig Gas mit
       Engine-Arbeit“). Anlass: Overwatch hängt beim Start (0 % CPU, kein Fenster). Die Ursache ist Blizzards Anti-Cheat
       unter Rosetta. Das läuft erst mit den Wine-Änderungen aus CrossOver 26.1 und macOS 26.5, unsere Engine winecx

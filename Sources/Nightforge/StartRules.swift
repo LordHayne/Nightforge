@@ -43,12 +43,18 @@ struct PictureWatch {
     /// Seconds without work, and seconds altogether, on top of the first half minute already watched.
     static let idleLimit: TimeInterval = 90
     static let totalLimit: TimeInterval = 270
+    /// Without work for this long right up to its last look, a game stands rather than loads: what the player's "isn't
+    /// starting" is judged by (LaunchHealth.endedWithoutPicture), long before `idleLimit` ends it unasked.
+    static let idleSeen: TimeInterval = 15
     /// Less of a core than this is nothing going on.
     static let busyShare = 0.05
 
     private var counted: TimeInterval = 0
     private var idle: TimeInterval = 0
     private var lastCPU: TimeInterval?
+
+    /// The game did no work when it was last seen.
+    var idles: Bool { idle >= Self.idleSeen }
 
     /// A look `span` seconds after the last. `cpu`: the processor time the game's processes have used,
     /// nil when that can't be told. `playerAsked`: a question stands, or the player has a menu open.

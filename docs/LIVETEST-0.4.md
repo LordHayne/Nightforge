@@ -340,6 +340,8 @@ Braucht ein Steam-Spiel im Prefix, das selten gespielt wurde (Steam zeigt „Upd
   nach höchstens 10 min ohne Update „Updates: Steam's look is over, nothing waits“ und später „Steam sleeps“.
 - [ ] (4) Während der Runde ein Spiel starten. **Sehen:** „Updates: Steam's round ends (game)“, das Spiel startet ohne Verzögerung,
   Steam wird nicht beendet. Netzteil ziehen: „round ends (battery)“, Steam schläft nach der gewöhnlichen Regel.
+  Während der Runde `pmset -g assertions`: eine Sperre von Nightforge nur, solange Steam ein Update lädt (`StateFlags` 1030), keine bei
+  einem, das nur wartet. Ein in Steam angehaltenes Update hält die Runde nicht: nach 10 min „nothing waits“.
 - [ ] (5) Steam für Mac öffnen, dann (3) wiederholen. **Sehen:** der Windows-Steam wird nicht geweckt.
 - [ ] (6) Schalter aus, Steam neu starten lassen. **Sehen:** kein Manifest wird mehr geändert.
 
@@ -973,7 +975,14 @@ Die Simulation kennt weder den Vorhang noch echte Standbilder. Alles steht im Pr
 - [ ] Ein Spiel, das läuft, nach 10 s Bild über das Overlay beenden, dann noch einmal Play. **Sehen:** derselbe Weg. Ein bewiesener
   bleibt bewiesen; ein neuer wird beim zweiten Play wieder bis zum Bild beobachtet.
 - [ ] Wenn ein Start ohne Bild hängt: die Frage „… startet nicht?“ abwarten, „Spiel beenden“. **Sehen:** „… quit by the player without
-  a picture, it "isn't starting" – its next start takes …“, bei einem bewiesenen Weg „once: its proven way stays“.
+  a picture, it "isn't starting" (it did no work) – its next start takes …“, bei einem bewiesenen Weg „once: its proven way stays“.
+- [ ] Dieselbe Frage bei einem Spiel, das noch lädt (lange Shader-Vorbereitung, neuer Weg), „Spiel beenden“. **Sehen:** „… (it may still
+  be at work) – once: its next start takes the same way“, der nächste Play nimmt denselben Weg. Beim zweiten Mal in Folge „its next
+  start takes …“.
+- [ ] Ein Spiel auf DXMT oder DXVK, dessen Bild einfriert: 1 min warten, über das Overlay beenden, noch einmal Play. **Sehen:** eine Zeile
+  „… that picture standing still, not counted as working“, der nächste Play nimmt den nächsten Weg, nie „Läuft“ auf dem eingefrorenen.
+- [ ] „Spiel neu starten“ im Overlay eines laufenden Spiels auf einem neuen Weg. **Sehen:** das Spiel startet wie bisher, ohne spürbare Pause;
+  je Start eine eigene Beobachtung.
 - [ ] Fehlalarm: ein Spiel mit ruhigem Menü (zeichnet kaum), im Menü 20 s warten, über das Overlay beenden. **Sehen:** keine Zeile „that
   picture standing still“. Steht doch eine da: Spiel und Zeile notieren.
 

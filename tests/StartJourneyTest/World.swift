@@ -56,6 +56,8 @@ enum Way: Hashable {
     case needsInterfaceOff
     /// … or a runtime installed.
     case needsRuntime
+    /// Works, and builds its shaders for 156 s before its picture.
+    case worksLate
     /// The graphics layer says it can't draw.
     case layerFails
     /// It draws with Direct3D 9, which on this way is DXVK's and gets no device (Alan Wake).
@@ -73,13 +75,17 @@ enum Way: Hashable {
     case goneAfterPicture
     /// A picture that never moves: no GPU work, no crash report.
     case black
+    /// Draws for 40 s, its layer counting the frames, then its picture stands still for good: no crash report.
+    case freezes
+    /// The same, and its processes go by themselves a minute and a half later.
+    case freezesAndGoes
     case hangs
     /// Hangs with the processor busy.
     case hangsBusy
     /// Stands at a window of its own, too small for a picture (an error box, a launcher's window): a question to the player.
     case standsAtBox
 
-    var good: Bool { [.works, .secondTry, .needsInterfaceOff, .needsRuntime].contains(self) }
+    var good: Bool { [.works, .secondTry, .needsInterfaceOff, .needsRuntime, .worksLate].contains(self) }
 
     /// The ways to fail, for the tables and the random worlds.
     static let failures: [Way] = [.layerFails, .endsSilently, .endsLate, .crashes, .crashesAfterPicture, .goneAfterPicture, .black,
@@ -91,6 +97,7 @@ enum Way: Hashable {
         case .secondTry: return "läuft beim zweiten Anlauf"
         case .needsInterfaceOff: return "läuft ohne NVIDIA-Schnittstelle"
         case .needsRuntime: return "läuft mit Laufzeit"
+        case .worksLate: return "läuft, Bild nach 156 s"
         case .layerFails: return "Grafikfehler vor dem Bild"
         case .direct3D9: return "Direct3D 9 ohne Gerät"
         case .refusesSwitch: return "lehnt Schalter ab"
@@ -100,6 +107,8 @@ enum Way: Hashable {
         case .crashesAfterPicture: return "Absturz 21 s nach dem Bild"
         case .goneAfterPicture: return "weg 14 s nach dem Bild"
         case .black: return "schwarzes Standbild"
+        case .freezes: return "friert nach 40 s Bild ein"
+        case .freezesAndGoes: return "friert ein und endet"
         case .hangs: return "hängt ohne Bild"
         case .hangsBusy: return "hängt ohne Bild, rechnet"
         case .standsAtBox: return "steht an einem kleinen Fenster"
@@ -122,6 +131,8 @@ struct Show {
     var report = Double.infinity
     /// Its graphics layer says it can't draw.
     var layerFails = Double.infinity
+    /// When a player sees that nothing moves any more; nil: at its picture.
+    var freezes: Double?
     var busy = false
     var finding = StartFinding()
 
@@ -141,6 +152,10 @@ struct Show {
         case .works, .secondTry, .needsInterfaceOff, .needsRuntime:
             good = true
             picture = 12
+        case .worksLate:
+            good = true
+            picture = 156
+            busy = true
         case .layerFails:
             layerFails = 4
             finding.graphicsFailed = true
@@ -167,6 +182,11 @@ struct Show {
         case .black:
             picture = 12
             drawsUntil = 13
+        case .freezes, .freezesAndGoes:
+            picture = 12
+            drawsUntil = 52
+            freezes = 52
+            if way == .freezesAndGoes { ends = 142 }
         case .hangs: break
         case .hangsBusy: busy = true
         case .standsAtBox: box = true
@@ -188,6 +208,8 @@ struct Player {
     var fidgets = false
     /// Nightforge is quit this long after the picture (or the start, without one) while the game runs on: nobody watches.
     var nightforgeQuits: Double?
+    /// Plays it again the moment it's gone: the last start's watch is ended by that Play (LibraryModel.endStartWatch).
+    var again = false
 
     static let patient = Player()
 
@@ -200,6 +222,11 @@ struct Player {
         player.fidgets = random.chance(0.5)
         return player
     }
+
+    /// When it's quit through Nightforge without a picture.
+    var asked: Double { max(nerve, 62) }
+    /// Waits long enough for its picture.
+    func sees(_ show: Show) -> Bool { show.picture.map { $0 < asked } ?? false }
 
     /// Leaves every game within a minute.
     var justLooks: Bool { stays < 60 }
@@ -346,16 +373,18 @@ final class Journey {
             let kind = once.isEmpty ? kind(way) : once.removeFirst()
             let show = Show(kind, start: startsOn[way]!, recipe: recipe)
             played.starts.append(.init(way: way, kind: kind, good: show.good))
-            played.good = show.good
+            played.good = show.good && player.sees(show)
             let start = Start(journey: self, show: show, layer: attempt.graphics, player: player)
 
             // Its first seconds, and the wait for its picture on a way not proven.
             var firstSeconds = start.firstSeconds()
-            var hung = false
+            var hung = false, idled = false
             if firstSeconds == .survived,
                LaunchHealth.waitsForPicture(onLadder: automatic && !attempts.isEmpty, proven: proven, ownLauncher: analysis.launcher != nil,
                                             antiCheat: !analysis.antiCheat.isEmpty) {
-                switch start.waitForPicture() {
+                let waited = start.waitForPicture()
+                idled = waited.idled
+                switch waited.end {
                 case .picture: break
                 case .gone: firstSeconds = .ended
                 case .hung: (firstSeconds, hung) = (.ended, true)
@@ -368,7 +397,7 @@ final class Journey {
             }
             start.over()
             if start.byPlayer {
-                start.playerQuit(attempts: automatic ? attempts : [], way: way, recipe: recipe, wasConfirmed: proven, locked: locked)
+                start.playerQuit(attempts: automatic ? attempts : [], way: way, recipe: recipe, locked: locked, idled: idled)
                 return played
             }
             // What comes after it, in the loop's order.
@@ -378,7 +407,7 @@ final class Journey {
                                                 shortEndsBefore: proven ? LaunchHealth.shortEnds(id, attempts) : 0)
             switch LaunchHealth.endedStart(outcome, drew: drew, graphicsFailed: graphicsFailed, atOwnQuestion: false) {
             case .worked:
-                if automatic { LaunchHealth.confirm(id, attempts, recipe: recipe) }
+                if automatic { LaunchHealth.confirm(id, attempts, way: way, recipe: recipe) }
                 return played
             case .brief, .ownQuestion:
                 if automatic { _ = LaunchHealth.endedBriefly(id, attempts, way: way, locked: locked, crashReport: crashReport) }
@@ -492,11 +521,11 @@ final class Journey {
         init(journey: Journey, show: Show, layer: GraphicsLayer, player: Player) {
             (self.journey, self.show, self.layer, self.player, began) = (journey, show, layer, player, journey.clock)
             gone = show.ends
-            if let picture = show.picture {
+            if let picture = show.picture, player.sees(show) {
                 if show.good, player.end == .menu { gone = min(gone, picture + player.stays) }
-                else { quitAt = picture + (show.good ? player.stays : player.patience) }
+                else { quitAt = show.good ? picture + player.stays : (show.freezes ?? picture) + player.patience }
             } else {
-                quitAt = max(player.nerve, 62)
+                quitAt = player.asked
             }
             if quitAt < gone { gone = quitAt } else { quitAt = .infinity }
         }
@@ -551,17 +580,20 @@ final class Journey {
             return watch.verdictAtEnd
         }
 
+        /// The processor time of the game's processes; nil with none there.
+        private var cpu: Double? { running ? (show.busy ? t : 1) : nil }
+
         /// LibraryModel.waitForPicture.
-        func waitForPicture() -> Wait {
+        func waitForPicture() -> (end: Wait, idled: Bool) {
             var watch = PictureWatch(), absent = 0
             while true {
                 pass(5)
-                if showed || frameLines > 0 || PictureWatch.isPicture(windowSize: running && show.box ? "420×300" : nil) { return .picture }
+                if showed || frameLines > 0 || PictureWatch.isPicture(windowSize: running && show.box ? "420×300" : nil) { return (.picture, false) }
                 absent = running ? 0 : absent + 1
-                if absent >= 2 { return .gone }
-                if watch.look(span: 5, cpu: show.busy ? t : 1, playerAsked: false) == .hung {
+                if absent >= 2 { return (.gone, watch.idles) }
+                if watch.look(span: 5, cpu: cpu, playerAsked: false) == .hung {
                     end()
-                    return .hung
+                    return (.hung, true)
                 }
             }
         }
@@ -569,14 +601,21 @@ final class Journey {
         /// LibraryModel.confirmOnceDrawing.
         func watch(attempts: [LaunchAttempt], way: String, recipe: StartRecipe, wasConfirmed: Bool, locked: Bool) {
             let stillCounts = LaunchHealth.stillPictureCounts(onLadder: !attempts.isEmpty, locked: locked, macVersion: false)
-            var still = StillPicture(), stillSaid = false, absent = 0, looks = 0
+            var still = StillPicture(), stillSaid = false, absent = 0, looks = 0, work = PictureWatch()
             while true {
                 if unwatched { return }
                 absent = running ? 0 : absent + 1
+                // Half a minute after its end: no look to come would see anything new.
+                guard absent < 6 else {
+                    StartJourneyTest.check(false, "Eine Beobachtung endet nicht, obwohl das Spiel weg ist", journey)
+                    return
+                }
+                let gone = LaunchHealth.looksGone(absent: absent, nextPlay: player.again && !running)
                 looks += 1
-                let verdict = LaunchHealth.verdict(drewFrames: frameLines > 0, showedPicture: showed, running: absent < 2, ranFor: t, pictureFor: stood)
+                let verdict = LaunchHealth.verdict(drewFrames: frameLines > 0, showedPicture: showed, running: !gone, ranFor: t, pictureFor: stood)
                 var stillVerdict = StillPicture.Verdict.none
                 if running, showed, !stillSaid { stillVerdict = still.look(look()) }
+                else if running, !showed, stillCounts { _ = work.look(span: 5, cpu: cpu, playerAsked: false) }
                 if LaunchHealth.looksForCrash(showed: showed, verdict: verdict, look: looks, still: stillVerdict), crashReport {
                     if !attempts.isEmpty { _ = LaunchHealth.endedBriefly(id, attempts, way: way, locked: locked, crashReport: true) }
                     return
@@ -590,15 +629,16 @@ final class Journey {
                     stillVerdict = .none
                 }
                 let standsStill = stillCounts && still.stands
-                switch LaunchHealth.watched(verdict, still: stillVerdict, standsStill: standsStill, byPlayer: byPlayer, stood: stood, ranFor: t,
+                if stillCounts { LaunchHealth.noteStill(id, standsStill, since: began, at: journey.clock) }
+                switch LaunchHealth.watched(verdict, running: !gone, still: stillVerdict, standsStill: standsStill, byPlayer: byPlayer, stood: stood, ranFor: t,
                                             atOwnQuestion: false) {
                 case .goOn:
                     pass(5)
                     continue
                 case .confirm:
-                    if !attempts.isEmpty { LaunchHealth.confirm(id, attempts, recipe: recipe) }
+                    if !attempts.isEmpty { LaunchHealth.confirm(id, attempts, way: way, recipe: recipe) }
                 case .quit:
-                    playerQuit(attempts: attempts, way: way, recipe: recipe, wasConfirmed: wasConfirmed, locked: locked, standsStill: standsStill)
+                    playerQuit(attempts: attempts, way: way, recipe: recipe, locked: locked, standsStill: standsStill, idled: work.idles)
                 case .brief:
                     if !attempts.isEmpty { _ = LaunchHealth.endedBriefly(id, attempts, way: way, locked: locked) }
                 case .endedWithoutPicture where wasConfirmed && !attempts.isEmpty && !locked && journey.analysis.launcher == nil:
@@ -618,17 +658,18 @@ final class Journey {
         }
 
         /// LibraryModel.playerQuitEnds.
-        func playerQuit(attempts: [LaunchAttempt], way: String, recipe: StartRecipe, wasConfirmed: Bool, locked: Bool, standsStill: Bool = false) {
+        func playerQuit(attempts: [LaunchAttempt], way: String, recipe: StartRecipe, locked: Bool, standsStill: Bool = false, idled: Bool) {
             guard !attempts.isEmpty else { return }
             switch LaunchHealth.quitEnd(showedPicture: showed, pictureFor: LaunchHealth.pictureStood(id, since: began, until: LaunchHealth.quitDate(id)),
                                         crashReport: crashReport, standsStill: standsStill,
                                         saidNotStarting: LaunchHealth.saidNotStarting(id, since: began)) {
             case .nothing: return
             case .crashed: _ = LaunchHealth.endedBriefly(id, attempts, way: way, locked: locked, crashReport: true)
-            case .stoodStill: _ = LaunchHealth.endedBriefly(id, attempts, way: way, locked: locked, stillPicture: !wasConfirmed)
-            case .notStarted: if !locked, journey.analysis.launcher == nil { _ = LaunchHealth.endedWithoutPicture(id, attempts, way: way, locked: locked) }
-            case .confirm:
-                if attempts[LaunchHealth.current(id, attempts).index].id == way { LaunchHealth.confirm(id, attempts, recipe: recipe) }
+            case .stoodStill: _ = LaunchHealth.endedBriefly(id, attempts, way: way, locked: locked, stillPicture: !LaunchHealth.counts(id, attempts))
+            case .notStarted:
+                guard !locked, journey.analysis.launcher == nil else { return }
+                _ = LaunchHealth.endedWithoutPicture(id, attempts, way: way, locked: locked, stillWorking: !idled)
+            case .confirm: LaunchHealth.confirm(id, attempts, way: way, recipe: recipe)
             }
         }
 

@@ -76,21 +76,45 @@ enum SteamAutoUpdate {
         if changed > 0 { GameLog.note("Updates: \(changed) Steam game\(changed == 1 ? "" : "s") set to update at once, before Steam starts") }
     }
 
-    /// Whether a manifest of these libraries has an update waiting (`UpdateState.isPending`).
-    static func updateWaiting(in steamapps: [URL], fileManager: FileManager = .default) -> Bool {
+    /// What Steam does by itself about an installed game's update, by its manifest.
+    enum Standing: Equatable {
+        /// Nothing to wait for: no update (`UpdateState.isPending`) – or one Steam doesn't load by itself: paused (StateFlags
+        /// 512, by the player or by Steam), out of room (UpdateResult 12, as with a download: Steam leaves it paused), or of a
+        /// game the player set to update only when it starts (AutoUpdateBehavior 1). Not yet installed games are downloads of
+        /// the player's (flag 4 missing).
+        case nothing
+        /// Steam has it to load, sooner or later.
+        case waiting
+        /// Steam is at it now.
+        case loading
+    }
+
+    static func standing(_ state: VDF) -> Standing {
+        func text(_ key: String) -> String? { state[key]?.string }
+        func number(_ key: String) -> Double { text(key).flatMap { Double($0) } ?? 0 }
+        let flags = text("StateFlags").flatMap { Int($0) } ?? 0
+        let update = UpdateState(flags: flags, toDownload: number("BytesToDownload"), downloaded: number("BytesDownloaded"),
+                                 targetBuild: text("TargetBuildID"), build: text("buildid"))
+        guard flags & 4 != 0, update.isPending, flags & 512 == 0, text("UpdateResult") != "12", text("AutoUpdateBehavior") != "1"
+        else { return .nothing }
+        return update.isRunning ? .loading : .waiting
+    }
+
+    /// The most that goes on in these libraries: one update loading, else one waiting.
+    static func standing(in steamapps: [URL], fileManager: FileManager = .default) -> Standing {
+        var most = Standing.nothing
         for folder in steamapps {
             let files = (try? fileManager.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
             for file in files where file.lastPathComponent.hasPrefix("appmanifest_") && file.pathExtension == "acf" {
                 guard let state = VDF.parse(contentsOf: file)?["AppState"] else { continue }
-                let number = { (key: String) in state[key]?.string.flatMap { Double($0) } ?? 0 }
-                let update = UpdateState(flags: Int(state["StateFlags"]?.string ?? "") ?? 0, toDownload: number("BytesToDownload"),
-                                         downloaded: number("BytesDownloaded"), targetBuild: state["TargetBuildID"]?.string,
-                                         build: state["buildid"]?.string)
-                // Not yet installed games are downloads of the player's (flag 4 missing).
-                if update.flags & 4 != 0, update.isPending { return true }
+                switch standing(state) {
+                case .loading: return .loading
+                case .waiting: most = .waiting
+                case .nothing: break
+                }
             }
         }
-        return false
+        return most
     }
 }
 
@@ -100,8 +124,10 @@ struct SteamUpdateFacts: Equatable {
     var asleep = false
     /// Steam for Mac is open: one sign-in at a time, so the Windows Steam stays where it is.
     var macOpen = false
-    /// A game of it has an update waiting, by its manifest.
-    var waiting = false
+    /// What its games' manifests say about updates.
+    var updates = SteamAutoUpdate.Standing.nothing
+    /// One waits or loads.
+    var waiting: Bool { updates != .nothing }
 }
 
 /// One round in which Steam is given the time to look for updates and load them, when the planner's gate is open: it is
@@ -111,7 +137,7 @@ struct SteamUpdateRound {
     static let lookFor: TimeInterval = 10 * 60
     /// The longest one round holds Steam for loading.
     static let longest: TimeInterval = 6 * 3600
-    /// A waiting update that Steam doesn't load (paused, no room) is looked at again this often.
+    /// An update still waiting after a round (Steam has put it off) is looked at again this often.
     static let retryEvery: TimeInterval = 3600
 
     enum Step: Equatable {

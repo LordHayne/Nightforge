@@ -98,8 +98,9 @@ struct StartJourneyTest {
     // MARK: - The way there
 
     /// Plays a journey may take to the proof of a way that works. A player who is another one at every Play leaves two games in
-    /// five within a minute, now and then just when it's on that way, and black screens too soon to tell: `unsteady`.
-    static let limit = 12, unsteady = 40
+    /// five within a minute, now and then just when it's on that way, and black screens too soon to tell: `unsteady`. It bounds
+    /// that player's bad luck, not the app: in one world of sixty (JOURNEY_SEED) one of 1,500 such journeys took more than 40.
+    static let limit = 12, unsteady = 60
 
     struct Score {
         var plays: [Int] = [], starts: [Int] = [], proven: [Int] = [], missed = 0, unproven = 0
@@ -163,7 +164,7 @@ struct StartJourneyTest {
         for who in Who.allCases {
             print("\n– Der Spieler: \(who.rawValue)")
             print(Score.head)
-            for bad in Way.failures.map(Optional.some) + [.standsAtBox, .direct3D9, nil] {
+            for bad in Way.failures.map(Optional.some) + [.standsAtBox, .direct3D9, nil, .freezes] {
                 var random = Seeded(state: 20_261_220 + seed), score = Score()
                 for _ in 0..<(who == .patient && bad != nil ? 1 : 3) {
                     for one in bad == .direct3D9 ? onlyTheDiagnosisKnows(cases) : cases {
@@ -185,6 +186,26 @@ struct StartJourneyTest {
         }
     }
 
+    /// The way that works builds its shaders for 156 s before its picture: a player who gives up at the curtain's question
+    /// now and then mustn't lose it at the first time. How often it's played to its proof depends on how often that player waits.
+    static func measureLate(_ cases: [Case]) {
+        print("\n– Der Weg, der läuft, zeigt sein Bild erst nach 156 s; der Spieler ist jedes Mal anders")
+        print(Score.head)
+        for bad in [Way.endsSilently, .hangs, .hangsBusy, .black] {
+            var random = Seeded(state: 20_261_221 + seed), score = Score()
+            for _ in 0..<3 {
+                for one in cases {
+                    let journey = one.make()
+                    world(journey, one, good: .worksLate, bad: bad)
+                    let before = score.missed
+                    travel(journey, into: &score, within: unsteady) { .any(&random) }
+                    check(score.missed == before, "Ein Weg, der lange lädt, wird nie erreicht", journey)
+                }
+            }
+            print(score.row("  " + bad.label))
+        }
+    }
+
     static func main() {
         MemoryDefaults.use()
         try? FileManager.default.createDirectory(at: Journey.steam.appendingPathComponent("logs"), withIntermediateDirectories: true)
@@ -201,6 +222,7 @@ struct StartJourneyTest {
         let began = Date()
         let cases = cases()
         measureJourneys(cases)
+        measureLate(cases)
         Laws.run(cases)
 
         print(String(format: "\n%d Reisen, %.1f s", Journey.count, Date().timeIntervalSince(began)))

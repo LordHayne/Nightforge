@@ -163,9 +163,9 @@ gleicher Engine-Version mitzählen. Neben R1 bleibt R6 vorsichtig: Sortenlernen 
 2.2 misst nur den ersten Weg. `tests/StartJourneyTest` spielt Spiele Play für Play durch, bis eines auf einem bewiesenen Weg läuft:
 die belegten Spiele der Fixture und erfundene Leitern, bei denen nur genau ein Weg läuft (44 Fälle), elf Arten zu scheitern, drei Arten
 Spieler (wartet und spielt lange; jedes Mal anders; immer gleich), dazu Ereignisse zwischen den Plays. Uhr, Spiel und Spieler sind
-simuliert, jede Entscheidung trifft der Code der App. Kein Spiel startet. Rund 10.000 Reisen in 17 s, feste Zufallssaat.
-Mit `JOURNEY_SEED=1` bis `20` auch andere Welten gespielt: alle Eigenschaften halten, der schlechteste Fall des geduldigen Spielers ist
-dort der 10. Play statt des 6.
+simuliert, jede Entscheidung trifft der Code der App. Kein Spiel startet. Rund 12.000 Reisen in 18 s, feste Zufallssaat.
+Mit `JOURNEY_SEED=1` bis `60` auch andere Welten gespielt: alle Eigenschaften halten, der schlechteste Fall des geduldigen Spielers ist
+dort der 11. Play statt des 6.
 
 **Plays, bis das Spiel läuft** (geduldiger Spieler; „nie“: auch nach 12 Plays nicht; vorher mit derselben Simulation auf dem Stand vor
 den Änderungen gemessen):
@@ -190,15 +190,35 @@ der Weg auch bewiesen ist, braucht er im Mittel 1,7 bis 4,5 Plays, im schlechtes
 2. **Ein kaputter Weg galt als bewiesen,** wenn der Spieler ein schwarzes Bild nach Sekunden über Nightforge beendete (2.570 Mal).
    Ein Ende über Nightforge beweist den Weg jetzt erst ab 60 s Bild (`quitEnd`, wie in 3.3 geplant); früher ändert es nichts. Steht
    das Bild seit 10 s ohne GPU-Arbeit, beweist auch die Zeit nichts, und das Beenden zählt als Standbild, auch wenn der Spieler die
-   Maus bewegt (`StillPicture.stands`).
+   Maus bewegt (`StillPicture.stands`). Das gilt auch, wenn die Ebene vorher Frames gezählt hat, und für den nächsten Play
+   (Nachtrag unten).
 3. **Ein bewiesener Weg, der nach einem Update hängt oder erst nach den ersten Sekunden endet, wurde nie verlassen.** Jetzt zählt die
    Antwort „Spiel beenden“ auf die Frage „startet nicht?“ im Vorhang, ebenso ein Ende ohne Bild in den ersten drei Minuten: zweimal in
-   Folge, und der Weg muss sich neu beweisen (`endedWithoutPicture`). Auf einem unbewiesenen Weg führt dieselbe Antwort sofort weiter.
+   Folge, und der Weg muss sich neu beweisen (`endedWithoutPicture`). Auf einem unbewiesenen Weg führt dieselbe Antwort weiter:
+   sofort, wenn das Spiel zuletzt 15 s nichts getan hat (`PictureWatch.idles`), sonst erst beim zweiten Mal in Folge. Ein Bild
+   dazwischen fängt neu an.
 4. **Ein Play, der unten auf der Leiter begann, gab auf, ohne die Wege darüber zu versuchen.** Jetzt kommen sie im selben Play dran,
    keiner zweimal (`LaunchHealth.within`).
 5. **Ein bewiesener Weg ging verloren, wenn die Leiter sich änderte:** D3DMetal oder KosmicKrisp kommt dazu, ein Profil ohne Mac-Test
    nennt einen Weg (bei einem Spiel mit Wegen aus Berichten oder Sortenlernen), oder der Spieler verlässt das Spiel nach einem neuen
    Rezept früh über sein Menü. 125 von 4.636 Ereignissen, jetzt 0 von 8.280 (`byReports`, `ranOn`, `recipeChanged`).
+
+**Nachtrag, 20.12. (`claude/backlog-funde-04`), nach fremdem Gegenlesen:**
+- **Stillstand und Beenden.** Auf einem Weg, dessen Ebene Frames zählt (DXMT, DXVK), endete die Beobachtung nie, wenn das Bild nach
+  mehr als 10 s einfror und der Spieler nach mehr als 60 s Bild beendete; der nächste Play bestätigte dann den schwarzen Weg. Jetzt
+  endet jede Beobachtung mit dem Spiel (`watched`, `looksGone`): vom Spieler beendet zählt es als Standbild, von selbst geendet ist es
+  ein Ende ohne Beweis. Der Stillstand steht auch in den Einstellungen (`noteStill`), damit der nächste Play ihn kennt, wenn
+  Nightforge inzwischen beendet war. Beginnt der nächste Play, bevor die Beobachtung fertig ist, urteilt sie noch einmal über ihren
+  Start und endet (`endStartWatch`); bestätigt wird nur der Weg, auf dem der Start lief (`confirm(way:)`).
+- **„Startet nicht?“ bei der Arbeit.** Die Frage kommt nach 60 s, ein Spiel kann aber 156 s bis zum ersten Bild brauchen. Darum die
+  Regel oben in Punkt 3. In der Simulation behält ein Weg, der erst nach 156 s ein Bild zeigt, beim ersten „startet nicht“ seinen
+  Platz; bis er läuft, sind es im Mittel 3,0 statt 4,2 Starts, höchstens 14 statt 22 (die anderen Wege enden still). Der Preis:
+  Rechnet ein kaputter Weg, ohne je ein Bild zu zeigen, kostet er einen ungeduldigen Spieler einen Start mehr (jedes Mal anders:
+  im Mittel 1,92 statt 1,68 Starts, höchstens 6 statt 4; immer gleich: 1,99, höchstens 7). Für den geduldigen ändert sich nichts.
+- **Neues Rezept.** Ein Weg, der bis zur Änderung bewiesen war, verliert durch ein erstes Standbild beim Beenden nicht mehr seinen
+  Platz (`counts`, dieselbe Regel wie beim frühen Ende).
+- Die Reisen kennen dazu: Bild friert nach 40 s ein (auch mit Ende von selbst und mit beendetem Nightforge), langes Laden, Stillstand
+  und „startet nicht“ nach einem neuen Rezept.
 
 **Ein bewiesener Weg geht kaputt:** Das Spiel läuft nach 1 (Grafikfehler), 2 (Ende oder Absturz vor dem Bild), 3 (Hänger, spätes
 Ende), im Mittel 3,5 (Absturz nach dem Bild, Standbild) oder 5 Plays (weg nach 14 s) auf einem anderen Weg, spätestens nach 8.
@@ -216,8 +236,11 @@ Mac-Fassung hat keine Wege. Alle vier sind Teil der Reihe.
 - Wer ein schwarzes Bild jedes Mal beendet, bevor rund 45 s seit dem Start um sind, kommt nicht weiter: Bis dahin unterscheidet
   nichts das Bild von einem Ladebildschirm (22 von 132 Reisen des immer gleichen Spielers). Frage 5.
 - Ein schwarzes Bild, hinter dem das Spiel weiter zeichnet, sieht wie ein laufendes Spiel aus.
-- Beendet der Spieler Nightforge während des Spiels, sagt Steams Protokoll nur, wie lange es lief: Drei Minuten schwarzes Bild gelten
-  dann als gespielt (5 Reisen). Der nächste beobachtete Play rückt es gerade.
+- Beendet der Spieler Nightforge während des Spiels, bevor das Bild 10 s stand, sagt Steams Protokoll nur, wie lange es lief: Drei
+  Minuten schwarzes Bild gelten dann als gespielt (1 Reise, vorher 5). Der nächste beobachtete Play rückt es gerade.
+- Ein Bild, das sich eine Minute lang bewegt hat, beweist den Weg. Friert es danach ein, zählt das wie ein Fehler nach einem Update.
+- Friert das Bild ein und endet das Spiel danach von selbst, während der Spieler die ganze Zeit die Maus bewegt, bleibt der Weg
+  unbewiesen, aber auch derselbe: Dem Ende allein sieht man nicht an, ob der Spieler das Spiel über sein Menü verlassen hat.
 - Dreimal in Folge nach 20 s über das Menü des Spiels beendet: Das kostet einen bewiesenen Weg weiter seinen Platz (Absicht seit GTFO),
   das Spiel ist nach höchstens 2 Plays zurück. Frage 6.
 - Nicht simuliert: Vorhang und sein Sinken, Neustarts von Steam und Engine, `EngineRollback`, die Zertifikat-Frage, eigene Fenster des

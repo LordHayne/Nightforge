@@ -306,6 +306,9 @@ directly through its full path“), und Nightforge reichte sie bei jedem Start d
      nicht?“ mit „Spiel beenden“ zählt; ein bewiesener Weg, der hängt, wird nach zwei Plays neu geprüft; ein Play versucht auch die Wege
      vor dem, auf dem er begann; ein bewiesener Weg bleibt, wenn D3DMetal, KosmicKrisp, ein Bericht oder ein ungetestetes Profil
      dazukommt. Pins von `StartGuessTest` gleich (14, 19, 20, 20).
+     Nachgebessert 20.12. nach fremdem Gegenlesen (`claude/backlog-funde-04`, Plan 2.6 „Nachtrag“): ein eingefrorenes Bild auf DXMT oder
+     DXVK beweist auch beim nächsten Play nichts, und die Beobachtung endet mit dem Spiel; „startet nicht?“ kostet einen neuen Weg erst
+     beim zweiten Mal in Folge seinen Platz, wenn das Spiel noch arbeitet; ein Weg mit neuem Rezept behält seinen beim ersten Standbild.
      - [ ] **Live prüfen (H14 in `docs/LIVETEST-0.4.md`).**
      - [ ] **Offen:** wer ein schwarzes Bild jedes Mal in den ersten rund 45 s nach dem Start beendet, kommt nicht weiter (Frage 5); dreimal früh
        über das Menü beendet kostet einen bewiesenen Weg seinen Platz (Frage 6).
@@ -4456,7 +4459,9 @@ pixelgleich mit vorher, außer den Korrekturen unten. In der echten App prüfen:
     - Das Wann: `BackgroundUpdater` gibt Steam nach dem Tor des Planers (`UpdatePlanner.pause`, wie Epic/GOG) eine Runde
       (`SteamUpdateRound`): schläft Steam (SteamOnDemand), wird es geweckt (`wakeSteam`), 10 min für seine eigene Nachschau gehalten,
       bei wartendem Update (Manifest: `StateFlags & 2` oder `TargetBuildID` ≠ `buildid` und ≠ 0) bis höchstens 6 h; Nachschau alle
-      6 h, bei wartendem Update stündlich. Epic/GOG kommen erst, wenn Steams Runde zu ist (immer nur einer). Schließt das Tor, endet
+      6 h, bei wartendem Update stündlich. Nicht als wartend zählt, was Steam nicht von selbst lädt: angehalten (`StateFlags` 512),
+      kein Platz (`UpdateResult` 12), „nur beim Start“ (`AutoUpdateBehavior` 1). Den Mac hält die Runde nur wach, solange Steam
+      lädt (`SteamAutoUpdate.standing`, 20.12., `claude/backlog-funde-04`). Epic/GOG kommen erst, wenn Steams Runde zu ist (immer nur einer). Schließt das Tor, endet
       die Runde, Steam geht nach der gewöhnlichen Schlafregel, nichts wird beendet. Steam für Mac offen oder ein Mac-Spiel/-Download:
       Windows-Steam wird nicht geweckt. Protokoll: Zeilen „Updates: Steam …“.
     - **Befund aus `content_log.txt` (20.12., dieser Mac):** Steam verzögert Updates bei „0“ tatsächlich lange: 105 Zeilen „Update
