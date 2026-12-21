@@ -1,5 +1,5 @@
 {
-  "about": "For every rule of StartDiagnosis.rules: what in a game's files lets the app give its remedy before the first start ('file': the feature and where the code reads it), or that it gives it to every game ('everyGame'), or why there is no such feature ('none'). From the stocktaking of 21.12.2026 (docs/TODO.md, 'Vorab-Erkennung für alle Spiele'). tests/StartGuessTest reads the rule ids from the code and fails when one is missing here or one here no longer exists, and when a 'file' entry's symbol is no longer in its file. A new remedy comes with its entry: the feature, or the reason there is none, and a test.",
+  "about": "For every rule of StartDiagnosis.rules: what in a game's files lets the app give its remedy before the first start ('file': the feature and where the code reads it), or that it gives it to every game ('everyGame'), or why there is no such feature ('none'). From the stocktaking of 21.12.2026 (docs/TODO.md, 'Vorab-Erkennung für alle Spiele'). tests/StartGuessTest reads the rule ids from the code and fails when one is missing here or one here no longer exists, and when a 'file' entry's symbol is no longer in its file. A new remedy comes with its entry: the feature, or the reason there is none, and a test. 'ownRemedies': the remedies the app gives on its own, without a diagnosis rule (StartRecipe.ownRemedies), checked the same way against the code.",
   "rules": [
     {"id": "refused-switch", "ahead": "none",
      "because": "The text 'mutually exclusive' stands in all 5 Unreal programs that were read (Hogwarts, Dead Island 2, Deliver Us Mars, Wukong, It Takes Two) and only Hogwarts refuses the switch: the file doesn't tell them apart. One documented game."},
@@ -14,8 +14,8 @@
      "because": "The loader comes with the PhysX System Software in the prefix, not with the game, so no game file shows it; it is off for every game.",
      "file": "Sources/Nightforge/Engine.swift", "symbol": "physXUpdateLoaderOff"},
     {"id": "nvidia-interface", "ahead": "none",
-     "because": "Overwatch is the one game: its files may not be read (anti-cheat), and its profile carries the remedy. Other DLSS games (Gunman Contracts, Control, Guardians of the Galaxy) run with nvapi64 loaded, so the DLSS library says nothing."},
-    {"id": "nvidia-reflex", "ahead": "file", "feature": "Unity's Reflex module GfxPluginNVIDIAReflex.dll in the game's folder",
+     "because": "Overwatch is the one game: its files may not be read (cheat protection of its own), and its profile carries the remedy. The DLSS library says nothing: Control and Guardians of the Galaxy ran on D3DMetal with nvapi64 loaded, Gunman Contracts on DXMT didn't load it (logs read 21.12.2026). On DXMT and DXVK under winecx every game without an anti-cheat or a profile's word on the DLLs has them out from its first start anyway (apple-nvapi, ownRemedies)."},
+    {"id": "nvidia-reflex", "ahead": "file", "feature": "Unity's Reflex module GfxPluginNVIDIAReflex.dll in the game's folder; on DXMT and DXVK under winecx apple-nvapi (ownRemedies) gives the same remedy to every game",
      "file": "profiles/way-rules.json", "symbol": "reflex-module"},
     {"id": "illegal-instruction", "ahead": "none",
      "because": "Nothing reads AVX instructions in a program; only Wukong is documented (its profile says avx false). A guess would take AVX from games that run on it."},
@@ -31,5 +31,10 @@
      "because": "Imports of msvcp, vcruntime, mfc or d3dx against what Wine and the prefix hold could show it, but no start is documented with this rule (every recipe has runtimes []) and the prefix on the test Mac holds Microsoft's own libraries: a test on a fresh prefix first."},
     {"id": "hung", "ahead": "none",
      "because": "A start that runs without a picture or work is run-time behaviour (The Forest on DXMT, It Takes Two with -dx11, Overwatch on D3DMetal)."}
+  ],
+  "ownRemedies": [
+    {"id": "apple-nvapi", "ahead": "everyGame",
+     "because": "Apple's nvapi64 and nvngx are D3DMetal's builtins in winecx, which Wine loads before DXMT's copy in system32 when nothing names them. Every logged start on DXMT or DXVK whose game loaded them ended without a picture (My Time at Sandrock 3, Counter-Strike 2 2), 22 starts of 10 games that didn't load them ran without such an end (logs read 21.12.2026). A matter of the engine, not of a game's files: out on DXMT and DXVK under winecx for every game without an anti-cheat or a profile's word on the DLLs, a proven way untouched; never on D3DMetal, WineD3D or Gcenx's engine.",
+     "file": "Sources/Nightforge/StartRecipe.swift", "symbol": "static let appleNVAPI"}
   ]
 }

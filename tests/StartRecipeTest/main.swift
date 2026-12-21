@@ -128,13 +128,16 @@ struct StartRecipeTest {
         check(jumpOnMetal == .giveUp, "a Reflex jump on D3DMetal itself, the last way: the end, no start again (\(jumpOnMetal))")
         // MARK: The way rules' remedies before the first start (StartRecipe.ahead; the Reflex rule of profiles/way-rules.json)
         let reflexRule = WayRules.builtIn.rules.first { $0.id == "reflex-module" }!
-        func aheadOf(_ layer: GraphicsLayer = .dxmt, rules: [WayRule]? = nil, handsOff: Bool = false, profile: GameProfile? = nil,
-                     proven: Bool = false, provenRecipe: StartRecipe? = nil) -> StartRecipe.Ahead {
-            StartRecipe.ahead(rules: rules ?? [reflexRule], layer: layer, handsOff: handsOff, profile: profile, proven: proven, provenRecipe: provenRecipe)
+        // `winecx`: the engine whose builtins are D3DMetal's, where the app's own remedy (StartRecipe.appleNVAPI) comes first.
+        // The checks of the rules alone take Gcenx's engine, which has none of its own (section 9 checks the two together).
+        func aheadOf(_ layer: GraphicsLayer = .dxmt, rules: [WayRule]? = nil, winecx: Bool = false, handsOff: Bool = false,
+                     profile: GameProfile? = nil, proven: Bool = false, provenRecipe: StartRecipe? = nil) -> StartRecipe.Ahead {
+            StartRecipe.ahead(rules: rules ?? [reflexRule], layer: layer, d3dMetalEngine: winecx, handsOff: handsOff, profile: profile,
+                              proven: proven, provenRecipe: provenRecipe)
         }
-        func ahead(_ layer: GraphicsLayer = .dxmt, rules: [WayRule]? = nil, handsOff: Bool = false, profile: GameProfile? = nil,
-                   proven: Bool = false, provenRecipe: StartRecipe? = nil) -> Bool {
-            !aheadOf(layer, rules: rules, handsOff: handsOff, profile: profile, proven: proven, provenRecipe: provenRecipe).applied.isEmpty
+        func ahead(_ layer: GraphicsLayer = .dxmt, rules: [WayRule]? = nil, winecx: Bool = false, handsOff: Bool = false,
+                   profile: GameProfile? = nil, proven: Bool = false, provenRecipe: StartRecipe? = nil) -> Bool {
+            !aheadOf(layer, rules: rules, winecx: winecx, handsOff: handsOff, profile: profile, proven: proven, provenRecipe: provenRecipe).applied.isEmpty
         }
         // 1. DXMT and DXVK: both DLLs out, the very recipe the learned rule makes, so nothing is doubled once it was learned.
         check(ahead(.dxmt) && ahead(.dxvk), "the rule holds: DXMT and DXVK keep nvapi64 and nvngx out")
@@ -199,6 +202,90 @@ struct StartRecipeTest {
         other.dllsOff = ["physxupdateloader64", "nvapi64"]
         let together = aheadOf(rules: [reflexRule, other, avxRule])
         check(together.dllsOff == ["nvapi64", "nvngx", "physxupdateloader64"] && together.noAVX && together.applied.count == 3, "three rules, one start: all of them, each DLL once")
+        // 9. The app's own remedy (StartRecipe.appleNVAPI, 21.12.2026): Apple's nvapi64 and nvngx out of every start on DXMT and
+        // DXVK under winecx, behind the bars of the rules; each bar has its red proof here.
+        func own(_ layer: GraphicsLayer = .dxmt, winecx: Bool = true, handsOff: Bool = false, profile: GameProfile? = nil,
+                 proven: Bool = false, provenRecipe: StartRecipe? = nil) -> StartRecipe.Ahead {
+            aheadOf(layer, rules: [], winecx: winecx, handsOff: handsOff, profile: profile, proven: proven, provenRecipe: provenRecipe)
+        }
+        check(own(.dxmt).applied.map(\.rule) == ["apple-nvapi"] && own(.dxvk).applied.map(\.rule) == ["apple-nvapi"]
+              && own(.dxmt).dllsOff == ["nvapi64", "nvngx"] && !own(.dxmt).noAVX,
+              "winecx, DXMT and DXVK, no rule at all: nvapi64 and nvngx stay out (\(own(.dxmt).applied.map(\.rule)))")
+        let ownOnDXMT = StartRecipe.of(way: dxmtWay, learned: none, profile: nil, d3dMetalEngine: true, ahead: own(.dxmt))
+        let ownOnDXVK = StartRecipe.of(way: dxvkWay, learned: none, profile: nil, d3dMetalEngine: true, ahead: own(.dxvk))
+        check(ownOnDXMT.dllOverrides["nvapi64"] == "" && ownOnDXMT.dllOverrides["nvngx"] == "" && ownOnDXMT.dllOverrides["dxgi"] == "native"
+              && ownOnDXMT.steps == nil && ownOnDXMT.startsLike(reflexOnDXMT) && ownOnDXVK.startsLike(reflexOnDXVK),
+              "… in the recipe, the Direct3D DLLs as the layer has them: the same start as the Reflex remedy's (\(ownOnDXMT.dllOverrides))")
+        check(own(.dxmt).lines(game: "OxyRail", layer: .dxmt, learned: none)
+              == ["OxyRail keeps D3DMetal's NVIDIA libraries out (remedy apple-nvapi): nvapi64, nvngx stay unloaded on dxmt"],
+              "one log line per start, with its id (\(own(.dxmt).lines(game: "OxyRail", layer: .dxmt, learned: none)))")
+        check(own(.dxmt).lines(game: "G", layer: .dxmt, learned: reflexOff).isEmpty, "learned already: no line")
+        let withReflex = aheadOf(.dxmt, winecx: true)
+        check(withReflex.applied.map(\.rule) == ["apple-nvapi", "reflex-module"] && withReflex.dllsOff == ["nvapi64", "nvngx"]
+              && StartRecipe.of(way: dxmtWay, learned: none, profile: nil, d3dMetalEngine: true, ahead: withReflex) == ownOnDXMT
+              && withReflex.lines(game: "G", layer: .dxmt, learned: none).count == 2,
+              "with the Reflex rule: both named, a line each, each DLL once, the same recipe")
+        // Red proofs, one per bar.
+        check(own(.d3dmetal).applied.isEmpty && own(.wined3d).applied.isEmpty && own(.automatic).applied.isEmpty,
+              "D3DMetal and WineD3D: never (D3DMetal's nvapi64 has its counterpart there)")
+        check(StartRecipe.of(way: d3dmetal, learned: none, profile: nil, d3dMetalEngine: true, ahead: own(.d3dmetal)) == plain,
+              "… a D3DMetal recipe stays as it is, character for character")
+        check(own(.dxmt, winecx: false).applied.isEmpty && own(.dxvk, winecx: false).applied.isEmpty,
+              "Gcenx's engine: never (its nvapi64 is DXMT's own builtin, D3DMetal isn't in it)")
+        check(own(handsOff: true).applied.isEmpty && own(.dxvk, handsOff: true).applied.isEmpty && aheadOf(.dxmt, winecx: true, handsOff: true).applied.isEmpty,
+              "an anti-cheat game: never, with or without a rule")
+        check(own(profile: profile(#"{"dllOverrides": {"nvapi64": "", "nvngx": ""}}"#)).applied.isEmpty
+              && own(profile: profile(#"{"dllOverrides": {"nvngx.dll": "builtin"}}"#)).applied.isEmpty,
+              "a profile that names nvapi64 or nvngx (Overwatch's): the profile")
+        check(own(profile: profile(#"{"dllOverrides": {"xaudio2_9": "native"}}"#)).applied.map(\.rule) == ["apple-nvapi"],
+              "a profile about other DLLs doesn't stop it")
+        check(own(proven: true, provenRecipe: nil).applied.isEmpty, "proven, no recipe on record: no")
+        check(own(proven: true, provenRecipe: provenPlain).applied.isEmpty && own(proven: true, provenRecipe: provenHalf).applied.isEmpty,
+              "proven with nvapi64 loaded, or with only one of them out: no")
+        check(own(proven: true, provenRecipe: reflexOnDXMT).applied.map(\.rule) == ["apple-nvapi"], "proven with both out already: the same recipe again")
+        // The proven ways of this Mac, with the recipes start-evidence keeps for them (copied 21.12.2026). OxyRail (profile: DXMT,
+        // nothing about DLLs), proven on dxmt and on dxmt -force-d3d11 with nvapi64 not named: each starts as it was proven,
+        // so no "proven with another recipe" and no new watch.
+        func recorded(_ json: String) -> StartRecipe { try! JSONDecoder().decode(StartRecipe.self, from: Data(json.utf8)) }
+        let oxyRailProfile = profile(#"{"name": "OxyRail", "graphics": "dxmt", "source": "mac"}"#)
+        for (way, json) in [(dxmtWay, #"{"arguments": [], "avx": true, "dllOverrides": {"d3d10core": "native", "d3d11": "native", "d3d12": "native", "d3d12core": "native", "dxgi": "native", "physxupdateloader": "", "physxupdateloader64": ""}, "graphics": "dxmt", "runtimes": []}"#),
+                            (LaunchAttempt(graphics: .dxmt, arguments: ["-force-d3d11"]), #"{"arguments": ["-force-d3d11"], "avx": true, "dllOverrides": {"d3d10core": "native", "d3d11": "native", "d3d12": "native", "d3d12core": "native", "dxgi": "native", "physxupdateloader": "", "physxupdateloader64": ""}, "graphics": "dxmt", "runtimes": []}"#)] {
+            let proof = recorded(json)
+            let now = StartRecipe.of(way: way, learned: none, profile: oxyRailProfile, d3dMetalEngine: true,
+                                     ahead: aheadOf(.dxmt, rules: [], winecx: true, profile: oxyRailProfile, proven: true, provenRecipe: proof))
+            check(now == proof, "OxyRail on \(way.id): the recipe it was proven with, character for character (\(now.dllOverrides))")
+            let unproven = StartRecipe.of(way: way, learned: none, profile: oxyRailProfile, d3dMetalEngine: true,
+                                          ahead: aheadOf(.dxmt, rules: [], winecx: true, profile: oxyRailProfile))
+            check(!unproven.startsLike(proof), "red: without the bar of the proven way it would start otherwise (\(way.id))")
+        }
+        // My Time at Sandrock, proven on dxmt with both out (21.12.2026): its own remedy and the Reflex rule give that recipe again.
+        let sandrockProof = recorded(#"{"arguments": [], "avx": true, "dllOverrides": {"d3d10core": "native", "d3d11": "native", "d3d12": "native", "d3d12core": "native", "dxgi": "native", "nvapi64": "", "nvngx": "", "physxupdateloader": "", "physxupdateloader64": ""}, "graphics": "dxmt", "runtimes": []}"#)
+        let sandrockAhead = aheadOf(.dxmt, winecx: true, proven: true, provenRecipe: sandrockProof)
+        check(sandrockAhead.applied.map(\.rule) == ["apple-nvapi", "reflex-module"]
+              && StartRecipe.of(way: dxmtWay, learned: none, profile: nil, d3dMetalEngine: true, ahead: sandrockAhead) == sandrockProof
+              && StartRecipe.of(way: dxmtWay, learned: reflexOff, profile: nil, d3dMetalEngine: true, ahead: sandrockAhead).startsLike(sandrockProof),
+              "Sandrock: the recipe it was proven with, learned or not")
+        // Counter-Strike 2 by its app ID (ProfileStore.blockedDespiteVAC): the list of 5.12.2026 has no block for it; the app makes
+        // one, and with it the game is handsOff – nothing of the app's nor of a rule changes what it loads.
+        let emptyFolder = FileManager.default.temporaryDirectory.appendingPathComponent("start-recipe-\(UUID().uuidString)", isDirectory: true)
+        try? FileManager.default.createDirectory(at: emptyFolder, withIntermediateDirectories: true)
+        let cs2Block = ProfileStore.withBuiltInBlocks([:], profiles: [:])[730]
+        let cs2HandsOff = NextStart.handsOff(profile: nil, block: cs2Block, installDir: emptyFolder)
+        check(cs2Block?.antiCheat == ["VAC"] && cs2Block?.geforceNow == nil && !(cs2Block?.onlineOnly ?? true) && cs2Block?.notYet == nil && cs2HandsOff,
+              "Counter-Strike 2: blocked by its app ID with no list's word, so handsOff")
+        check(aheadOf(.dxmt, winecx: true, handsOff: cs2HandsOff).applied.isEmpty && aheadOf(.dxvk, winecx: true, handsOff: cs2HandsOff).applied.isEmpty,
+              "… and its starts keep what they load")
+        check(!NextStart.handsOff(profile: nil, block: nil, installDir: emptyFolder)
+              && !aheadOf(.dxmt, winecx: true, handsOff: NextStart.handsOff(profile: nil, block: nil, installDir: emptyFolder)).applied.isEmpty,
+              "red: without the block it would be a game like any other, and get the remedy")
+        try? FileManager.default.removeItem(at: emptyFolder)
+        let listBlock = AntiCheatBlock(antiCheat: ["VAC"], geforceNow: "gfn")
+        check(ProfileStore.withBuiltInBlocks([730: listBlock], profiles: [:])[730] == listBlock, "a list that blocks it: the list's word")
+        check(ProfileStore.withBuiltInBlocks([:], profiles: [730: profile(#"{"geforceNow": "gfn-id"}"#)!])[730]?.geforceNow == "gfn-id",
+              "a profile's GeForce Now id goes with the app's block")
+        check(Set(ProfileStore.withBuiltInBlocks([:], profiles: [:]).keys) == ProfileStore.blockedDespiteVAC
+              && ProfileStore.withBuiltInBlocks([:], profiles: [440: profile("{}")!])[440] == nil,
+              "only the set's games (Team Fortress 2's VAC stays harmless)")
         // Nothing doubled in the next start's decision: a crash on a recipe that has them out goes on to the next way.
         let crashAfterAhead = NextStart.after(NextStart.Failed(ladder: [dxmtWay, dxvkWay, d3dmetal], index: 0, learned: none, recipe: aheadOnDXMT,
                                                                found: [found("nvidia-reflex", .dllsOff(["nvapi64", "nvngx"]))]))

@@ -405,7 +405,10 @@ struct ProfileFilesTest {
         check(ProfileStore.decodeEpic(Data(list.replacingOccurrences(of: #""formatVersion": 1"#, with: #""formatVersion": 2"#).utf8)).isEmpty
               && ProfileStore.decodeEpic(Data("not json".utf8)).isEmpty, "nor its Epic entries, nor a broken file")
         keep(Data("{".utf8))
-        check(await ProfileStore(keys: keys).antiCheatBlocks().isEmpty, "a broken file: nothing stopped")
+        // Only the app's own block by app ID stays (ProfileStore.blockedDespiteVAC: Counter-Strike 2, decision of 12.12.2026), as for
+        // a list from before the set; with a list that blocks it, its word counted above (geforceNow "g730").
+        check(await ProfileStore(keys: keys).antiCheatBlocks() == [730: AntiCheatBlock(antiCheat: ["VAC"], geforceNow: nil)],
+              "a broken file: nothing of a list stopped, Counter-Strike 2 by its app ID")
 
         // The list bundled with the app against the one fetched before: the one built later counts.
         let bundled = Engine.supportDir.appendingPathComponent("bundled.json")

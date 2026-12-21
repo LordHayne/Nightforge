@@ -222,6 +222,8 @@ struct StartGuessTest {
             var symbol: String?
         }
         var rules: [Entry]
+        /// The app's own remedies, which no diagnosis rule gives (StartRecipe.ownRemedies): each with where the code holds it.
+        var ownRemedies: [Entry]?
     }
 
     /// StartDiagnosis.rules and the table in `path` say the same ids; each entry names its feature and where the code reads it,
@@ -254,9 +256,20 @@ struct StartGuessTest {
             }
         }
         let ahead = table.rules.filter { $0.ahead == "file" }.count
+        // The app's own remedies, apart from the table's rules: the same ids as StartRecipe.ownRemedies, each with its reason and
+        // the place the code holds it.
+        let ownCoded = StartRecipe.ownRemedies(d3dMetalEngine: true).map(\.id), ownWritten = (table.ownRemedies ?? []).map(\.id)
+        check(Set(ownWritten) == Set(ownCoded) && ownWritten.count == ownCoded.count,
+              "\(path): ownRemedies list the app's own remedies (\(ownWritten) against \(ownCoded))")
+        check(Set(ownWritten).isDisjoint(with: coded), "\(path): an own remedy isn't a rule of StartDiagnosis")
+        for entry in table.ownRemedies ?? [] {
+            check(entry.ahead == "everyGame" && entry.because?.isEmpty == false, "\(entry.id): an own remedy holds for every game on its ways and says why")
+            let text = entry.file.flatMap { try? String(contentsOfFile: $0, encoding: .utf8) } ?? ""
+            check(entry.symbol.map(text.contains) == true, "\(entry.id): \(entry.symbol ?? "its symbol") is in \(entry.file ?? "its file")")
+        }
         print("")
         print("Regeln mit Abhilfe: \(coded.count); vorab am Dateimerkmal \(ahead), für jedes Spiel \(table.rules.filter { $0.ahead == "everyGame" }.count), "
-              + "kein Merkmal \(table.rules.filter { $0.ahead == "none" }.count)")
+              + "kein Merkmal \(table.rules.filter { $0.ahead == "none" }.count); eigene Abhilfen der App: \(ownWritten.count) (\(ownWritten.joined(separator: ", ")))")
     }
 
     // MARK: - Remedies before the first start
@@ -264,25 +277,52 @@ struct StartGuessTest {
     /// Remedies that go into every start whatever the game (Engine.physXUpdateLoaderOff; the roots WindowsRoots puts into every
     /// prefix): they are in the prediction, and never counted as too many.
     static let forEveryGame: Set<String> = ["physx-update-loader", "untrusted-root"]
+    /// The app's own remedies (StartRecipe.ownRemedies: Apple's nvapi64 and nvngx out on DXMT and DXVK under winecx): in every
+    /// start on those ways of a game without an anti-cheat or a profile's word on the DLLs. In the prediction where they hold,
+    /// and like `forEveryGame` never counted as too many (21.12.2026).
+    static let ownRemedies = Set(StartRecipe.ownRemedies(d3dMetalEngine: true).map(\.id))
 
     /// The way rules the remedies are read from (profiles/way-rules.json, set once in `main`).
     nonisolated(unsafe) static var remedyRules = WayRules.builtIn
 
-    /// The rules whose remedy the app puts into the first start of `game` on `way`: the recipe it builds (StartRecipe.of with the
-    /// way, the game's profile and no lesson yet), with the way rules' remedies from StartRecipe.ahead – the place the app decides.
-    static func remedies(_ game: Game, way: LaunchAttempt, profile: GameProfile?) -> Set<String> {
+    /// The first start of `game` on `way` as the app makes it under winecx: the remedies StartRecipe.ahead gives (the place the app
+    /// decides; `rules` the way rules', the app's own before them) and the recipe (StartRecipe.of with the way, the game's profile
+    /// and no lesson yet). An anti-cheat or a cheat protection of its own as WayRules.locked reads it (the analysis, the profile,
+    /// a block by app ID: ProfileStore.blockedDespiteVAC).
+    static func firstStart(_ game: Game, way: LaunchAttempt, profile: GameProfile?, rules: WayRules) -> (ahead: StartRecipe.Ahead, recipe: StartRecipe) {
         let found = analysis(game)
-        let ahead = StartRecipe.ahead(rules: remedyRules.remedies(found, facts: game.facts), layer: way.graphics,
-                                      handsOff: !found.antiCheat.isEmpty, profile: profile, proven: false, provenRecipe: nil)
+        let appID = game.key.hasPrefix("steam.") ? Int(game.key.dropFirst(6)) : nil
+        let locked = WayRules.locked(found, profile: profile, blocked: appID.map(ProfileStore.blockedDespiteVAC.contains) == true)
+        let ahead = StartRecipe.ahead(rules: rules.remedies(found, facts: game.facts), layer: way.graphics, d3dMetalEngine: true,
+                                      handsOff: locked, profile: profile, proven: false, provenRecipe: nil)
         let recipe = StartRecipe.of(way: way, learned: StartRecipe.Learned(), profile: profile, launcherSwitch: nil,
                                     d3dMetalEngine: true, ahead: ahead)
-        let reflex = ahead.applied.contains { $0.dllsOff.contains("nvapi64") && $0.dllsOff.contains("nvngx") }
-        var rules = forEveryGame
+        return (ahead, recipe)
+    }
+
+    /// The rules whose remedy the app puts into the first start of `game` on `way` (`firstStart`), by name: the app's own by its
+    /// id, a rule of the list that keeps nvapi64 and nvngx out as the Reflex rule's, the two kept out by the profile alone as
+    /// "nvidia-interface".
+    static func remedies(_ game: Game, way: LaunchAttempt, profile: GameProfile?) -> Set<String> {
+        let (ahead, recipe) = firstStart(game, way: way, profile: profile, rules: remedyRules)
+        let own = Set(ahead.applied.map(\.rule)).intersection(ownRemedies)
+        let reflex = ahead.applied.contains { !ownRemedies.contains($0.rule) && $0.dllsOff.contains("nvapi64") && $0.dllsOff.contains("nvngx") }
+        var rules = forEveryGame.union(own)
         if reflex { rules.insert(StartDiagnosis.reflexRule) }
-        if !reflex, ["nvapi64", "nvngx"].contains(where: { recipe.dllOverrides[$0] == "" }) { rules.insert("nvidia-interface") }
+        if !reflex, own.isEmpty, ["nvapi64", "nvngx"].contains(where: { recipe.dllOverrides[$0] == "" }) { rules.insert("nvidia-interface") }
         if !recipe.avx { rules.insert("illegal-instruction") }
         if !recipe.runtimes.isEmpty { rules.insert("missing-runtime") }
         return rules
+    }
+
+    /// Where nvapi64 and nvngx being out of the first start come from: the profile, a rule of the list, the app's own remedy.
+    /// Empty when they aren't out.
+    static func nvapiOffBy(_ game: Game, way: LaunchAttempt, profile: GameProfile?, rules: WayRules) -> [String] {
+        let (ahead, recipe) = firstStart(game, way: way, profile: profile, rules: rules)
+        guard ["nvapi64", "nvngx"].allSatisfy({ recipe.dllOverrides[$0] == "" }) else { return [] }
+        let named = Set((profile?.dllOverrides ?? [:]).filter { $0.value.isEmpty }.keys.map(StartRecipe.Learned.dllName))
+        return (named.isSuperset(of: ["nvapi64", "nvngx"]) ? ["Profil"] : [])
+            + ahead.applied.filter { $0.dllsOff.contains("nvapi64") && $0.dllsOff.contains("nvngx") }.map(\.rule)
     }
 
     // MARK: - Counting
@@ -439,7 +479,8 @@ struct StartGuessTest {
         func fixes(_ games: [Game], _ name: String) -> FixTally {
             var tally = FixTally()
             print("")
-            print("Abhilfe vorab, \(name) (für jedes Spiel in der Vorhersage: \(forEveryGame.sorted().joined(separator: ", "))):")
+            print("Abhilfe vorab, \(name) (für jedes Spiel in der Vorhersage: \(forEveryGame.sorted().joined(separator: ", ")); "
+                  + "auf dxmt und dxvk ohne Cheat-Schutz, nie überflüssig: \(ownRemedies.sorted().joined(separator: ", "))):")
             print("| Spiel | Weg | Abhilfe vorhergesagt | belegt nötig | Urteil |")
             print("|---|---|---|---|---|")
             for game in games {
@@ -447,7 +488,7 @@ struct StartGuessTest {
                 tally.games += 1
                 let given = remedies(game, way: way, profile: profile(of: game))
                 let own = given.subtracting(forEveryGame)
-                let missing = Set(needs).subtracting(given), extra = own.subtracting(needs)
+                let missing = Set(needs).subtracting(given), extra = own.subtracting(needs).subtracting(ownRemedies)
                 let wayRight = outcome(way.id, game) == .hit || (game.worksWithNeeds ?? []).map(wayClass).contains(wayClass(way.id))
                 if wayRight && missing.isEmpty && extra.isEmpty { tally.both += 1 }
                 if wayRight { tally.wayOnly += 1 }
@@ -656,6 +697,24 @@ struct StartGuessTest {
         }
         print("")
         print("weicher Beleg (zählt nicht in die Quote): \(softTally.hits)/\(softTally.total)" + (softRows.isEmpty ? "" : "; " + softRows.joined(separator: "; ")))
+
+        // nvapi64 and nvngx out, and from where (21.12.2026): every game documented to need them out (nvidia-interface,
+        // nvidia-reflex) whose first way is DXMT or DXVK, with the list's rules and without them. Overwatch's come from its profile
+        // (a game with a cheat protection of its own: the app's own remedy stays out), Sandrock's from the Reflex rule and the app's own.
+        let noRules = WayRules(changed: fileRules.changed, rules: [], origin: .app)
+        var nvapiRows: [String] = []
+        for game in scored + (read(Blind.self, blindPath)?.0.games ?? []) {
+            guard let needs = game.needs, !Set(needs).isDisjoint(with: ["nvidia-interface", StartDiagnosis.reflexRule]),
+                  let way = now(game).first, [.dxmt, .dxvk].contains(way.graphics) else { continue }
+            let with = nvapiOffBy(game, way: way, profile: profile(of: game), rules: fileRules)
+            let without = nvapiOffBy(game, way: way, profile: profile(of: game), rules: noRules)
+            nvapiRows.append("\(game.name) auf \(way.id): \(with.isEmpty ? "nicht aus" : with.joined(separator: ", "))"
+                             + " (ohne Datei-Regeln: \(without.isEmpty ? "nicht aus" : without.joined(separator: ", ")))")
+            check(!with.isEmpty && !without.isEmpty, "\(game.name): nvapi64 and nvngx out of its first start on \(way.id), with the list's rules and without")
+        }
+        print("")
+        print("nvapi64/nvngx aus im ersten Start, woher: " + (nvapiRows.isEmpty ? "–" : nvapiRows.joined(separator: "; ")))
+        check(nvapiRows.count >= 2, "Overwatch and Sandrock are both counted where nvapi64 and nvngx must be out (\(nvapiRows.count))")
 
         // Pinned (13.12.2026; Gunman Contracts, raised to 21 of 23 on 14.12., stays a soft proof below until a start by the
         // strict count confirms it): up to 0.3.8 the files alone picked 14 of 22; the rules from the files 19, with

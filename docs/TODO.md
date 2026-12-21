@@ -135,8 +135,8 @@ beiden nvapi-Tabellen: „unsere nvapi kennt es nicht“ stimmt nicht.
   was on record“, mit der Zeit des Starts selbst (wann er endete, ist unbekannt); nicht, solange eine zweite Nightforge läuft. Den Wortlaut aus dem Auftrag („… before the start was judged“)
   habe ich geändert, weil er für die alten offenen Starts nicht stimmt: 25 waren gute Starts auf bestätigtem Weg, also beurteilt, nur nicht aufgeschrieben.
 - [x] Ende je Ausgang: abgebrochen oder nicht gestartet `ended` ohne Bild; Starter-Wartezeit abgebrochen, von neuem Start abgebrochen, „läuft noch oder hängt“ `ended` mit dem Bild,
-  das es gab; vorige Engine und derselbe Weg nach reparierter Einstellungsdatei `failed` (wie die anderen Leiterschritte, und `laeuft-liste` soll das nicht für einen sauberen Start
-  halten); nicht beurteilt (App-Start, neuerer Start, `defer`, nicht beobachtet) `ended` ohne `picture`.
+  das es gab; vorige Engine `failed` (wie die anderen Leiterschritte, und `laeuft-liste` soll das nicht für einen sauberen Start
+  halten); derselbe Weg nach reparierter Einstellungsdatei `ended` ohne Bild (Koordinator, 37c5713c: der Weg hat nichts falsch gemacht und soll bei Spielen derselben Sorte nicht als gescheitert zählen); nicht beurteilt (App-Start, neuerer Start, `defer`, nicht beobachtet) `ended` ohne `picture`.
 - [x] **Bestätigter Weg, guter Start:** `ended` mit `picture: true`, Grund „counted as working on its proven way“, nicht ein zweites `worked`. Grund: `summary` zählt jedes `worked`
   als Start, der lief, und machte so aus einem ersten Start, der nie lief, einen „ersten Start sitzt“ (Rotbeweis in `tests/StartEndTest`). `proofs` hat den Weg schon über `known`
   am `started` als `worked`; das Bild fügt dort nichts hinzu (`picture` ⊂ `worked`, `sortScores` gleich). `scripts/laeuft-liste.py` liest den Grund nach einem bekannten Start als
@@ -177,6 +177,41 @@ ebenso Steams DirectX- und VC-Pakete, gut zwei Minuten vor dem Spiel.
 - [ ] Offen: Programme, die ein Spiel nach dem Start selbst als Einrichtung aufruft, sind abgedeckt, aber nicht belegt (kein Fall im Protokoll). EasyAntiCheat-Setup
   (`EasyAntiCheat_Setup.exe`) steht bewusst nicht in der Liste (Cheat-Schutz-Spiele, eigener Weg).
 - [ ] Nicht live gesehen: kein Spiel gestartet. Prüfpunkt in `docs/LIVETEST-0.4.md` (H6a).
+**Apples nvapi64 auf DXMT und DXVK aus, für alle Spiele (21.12., `claude/nvapi-aus-04`):** Grundlage ist die Prüfung der Fehlstarts vom 21.12. (nur gelesen, Fragen 4 und 1).
+Auf winecx nennt `Engine.layerOverrides` für dxmt und dxvk weder nvapi64 noch nvngx. Wine nimmt dann den Baustein der Engine, und das ist Apples aus D3DMetal (64 KB, gleich der Fassung, die winecx selbst mitbringt), nicht DXMTs Datei im Prefix.
+Alle 5 protokollierten Starts, in denen ein Spiel sie dort lud (Sandrock 3, Counter-Strike 2 2), endeten ohne Bild; 22 Starts von 10 Spielen ohne Laden endeten nicht so; ein Gegenbeispiel gibt es nicht.
+- [x] **Feste Abhilfe `apple-nvapi`** (`StartRecipe.appleNVAPI`, `StartRecipe.ownRemedies`): nvapi64 und nvngx bleiben bei jedem Start auf dxmt oder dxvk unter winecx ungeladen. Entschieden wird in `StartRecipe.ahead`, vor den Regeln der Liste und mit denselben Schranken:
+  nie bei Cheat-Schutz (`handsOff` und Analyse), nie gegen ein Profil, das eine der DLLs nennt (Overwatch), nie auf einem bestätigten Weg, dessen gemerktes Rezept sie nicht schon aus hat. OxyRail und die anderen bestätigten dxmt-Spiele starten also wie vorher; Sandrock ist mit beiden aus bestätigt und bekommt dasselbe Rezept.
+  Nie auf D3DMetal oder WineD3D. Nie auf Gcenx' Engine: Dort legt `installGraphics` DXMTs eigene nvapi64 und nvngx (1,9 und 1,6 MB) als Bausteine in die Engine, und D3DMetal ist dort nicht. Eine Protokollzeile je Start: „OxyRail keeps D3DMetal's NVIDIA libraries out (remedy apple-nvapi): nvapi64, nvngx stay unloaded on dxmt“.
+- **Warum im Code und nicht in der Liste:** Die Liste nimmt absichtlich keine Regel ohne Bedingung (`WayRule.parse`). Eine Scheinbedingung (`bits: 64`, oder eine neue wie „engine-Feld fehlt“) würde eine Regel für alle Spiele als bedingt ausgeben.
+  Sie gälte außerdem nur für Spiele mit Analyse (`insight?.remedies`), und die Liste kann nicht sagen, unter welcher Wine-Engine sie gilt: `engine` meint die Spiel-Engine. Die Ursache ist der Aufbau unserer Engine (welcher Baustein für nvapi64 in ihr liegt), kein Merkmal eines Spiels.
+  Sie ändert sich mit der Engine (siehe Test „DXMTs nvapi64 als native“ unten), also mit einem App-Update. Das ist die Ausnahme von der festen Regel „Abhilfen als Regel der Liste“, die für Merkmale eines Spiels gilt.
+- [x] **Counter-Strike 2 nach App-ID auch in der App** (`ProfileStore.blockedDespiteVAC = [730]`, `withBuiltInBlocks`): dieselbe Menge wie `BLOCKED_DESPITE_VAC` im Skript, `tests/test_build_profiles.py` vergleicht beide Seiten.
+  Sagt die Liste nichts über das Spiel, sperrt die App es selbst, so wie die Liste es schreiben wird („antiCheat": ["VAC"], die GeForce-Now-Kennung aus dem Profil; für 730 gibt es keine). Das Wort der Liste geht vor. Auch ohne lesbare Liste bleibt die Sperre.
+  **Was sich für CS2 sichtbar ändert (gewollt, Entscheidung vom 12.12.):** Die Seite sagt „This game's anti-cheat (VAC) stops it on a Mac …“, der große Knopf „Doesn't run on a Mac“, die Einstufung „no“ („Its anti-cheat needs Windows itself.“).
+  Die Windows-Fassung startet nicht mehr aus Nightforge, auch nicht über „Play Anyway“ (das gibt es nur bei „notYet“). Hintergrund-Updates entfallen (`BackgroundUpdatesModel`). Es gibt keinen GeForce-Now-Hinweis, weil `profiles/geforce-now.json` keine Kennung für 730 hat.
+  Wegwechsel, Wines Debug-Kanäle und das Lesen nach dem Absturz entfallen, weil Nightforge das Spiel nicht mehr startet. Die `nightforge-vulkan.conf` vom 12.12. neben `cs2.exe` bleibt liegen, nichts räumt sie weg (nur der Name gelesen).
+  Nicht geprüft: ob Steams Startoptionen für CS2 eine Fassung ohne Anti-Cheat anbieten (`SteamCatalog.antiCheatOffArguments`, dann gäbe es keine Sperre). Steams appinfo ist nicht gelesen; die Marker (`-noeac` und andere) passen nicht auf VAC.
+- [x] **Messung** (`tests/StartGuessTest`): `apple-nvapi` steht in `remedy-features.json` unter dem neuen Schlüssel `ownRemedies` (der Test vergleicht mit `StartRecipe.ownRemedies` und prüft das Symbol). Es zählt wie `physx-update-loader`: in der Vorhersage, wo es greift, nie überflüssig.
+  Die Schranke Cheat-Schutz baut der Test jetzt wie `WayRules.locked` (Profil, Analyse, Sperre nach App-ID), vorher nur aus der Analyse. Der erste Weg ändert sich nirgends (alle Wegzeilen Zeichen für Zeichen gleich):
+
+  | Zahl | vorher | nachher |
+  |---|---|---|
+  | erster Weg, hart | 20/22 | 20/22 |
+  | Weg und Abhilfe richtig, belegte Spiele | 11/11, fehlend 0, überflüssig 0 | 11/11, fehlend 0, überflüssig 0 |
+  | blind, Vorhersage von heute (Sandrock) | 1/1 (`nvidia-reflex`) | 1/1 (`apple-nvapi`, `nvidia-reflex`) |
+  | blind wie aufgeschrieben | 0/1 | 0/1 |
+  | `apple-nvapi` in der Vorhersage | – | 7 Erststarts auf dxmt: Dead Island 2, Just Cause 4, Frostpunk, Metal Gear Solid V, OxyRail, GTFO, Sandrock |
+
+  Bei OxyRail zählt der Test einen ersten Start; in der App bleibt sein bestätigter Weg beim gemerkten Rezept.
+  Neue Zeile „woher nvapi64/nvngx aus sind“: Overwatch durch das Profil (Cheat-Schutz: die neue Abhilfe greift dort nicht, `nvidia-interface` ist also weiter nur durch das Profil vorab abgedeckt). Sandrock durch `apple-nvapi` und `reflex-module`, ohne die Datei-Regel durch `apple-nvapi` allein.
+  Berichtigt: `nvidia-interface` in `remedy-features.json` sagte, Gunman Contracts, Control und Guardians liefen mit geladenem nvapi64. Control und Guardians liefen auf D3DMetal, Gunman Contracts lud auf DXMT kein nvapi64.
+- [x] **Rotbeweise:** In einer Kopie der Quellen alle Schranken abgeschaltet, `tests/StartRecipeTest` dagegen: 31 Prüfungen rot, darunter für jede Schranke ihre eigene. Cheat-Schutz: „an anti-cheat game: never, with or without a rule“.
+  CS2 nach App-ID (Sperre aus der Menge genommen): „Counter-Strike 2: blocked by its app ID …, so handsOff“ und „… its starts keep what they load“. Profil: „a profile that names nvapi64 or nvngx“. Bestätigter Weg: „proven, no recipe on record“, „proven with nvapi64 loaded …“ und OxyRail mit beiden gemerkten Rezepten.
+  D3DMetal (`on` um D3DMetal erweitert): „D3DMetal and WineD3D: never“ und „a D3DMetal recipe stays as it is“. Gcenx' Engine: „Gcenx's engine: never“. `tests/test_build_profiles.py` mit der Menge 731 in der App: rot.
+  `tests/StartGuessTest` mit `apple-nvapi` als überflüssig gezählt und ohne `ownRemedies` in der Datei: 3 rot (Weg und Abhilfe 5/11 statt 11/11, blind 0/1, `ownRemedies` fehlt).
+- [x] Reihen einzeln: StartRecipeTest, LaunchHealthTest, ProfileFilesTest, StartGuessTest grün, `python3 -m unittest tests/test_build_profiles.py` 55 grün; `./build.sh` rc 0. Keine volle Kette.
+- Wirkt bei Spielern mit dem nächsten App-Bau, ohne neue Liste. Die Datei-Regel `reflex-module` bleibt, sie schadet nicht und gilt weiter, wo die feste Abhilfe nicht greift (sie hat dieselben Schranken und dieselben Wege; heute also ein Sonderfall).
 
 **Offen:**
 - [ ] **Starts mit von Hand gewählter Grafik** stehen nicht im Startprotokoll (`automatic`, `StartEvidence.begin` nur auf der Leiter). Bewusst nicht geändert: Sie würden die Quote der
@@ -186,8 +221,11 @@ ebenso Steams DirectX- und VC-Pakete, gut zwei Minuten vor dem Spiel.
   offen im Protokoll steht, bleibt der alte ohne Ende (der Speicher kennt ihn nicht). Selten; eine Lösung wäre, `begin` das Protokoll des Spiels lesen zu lassen.
 - [ ] `runtimes` als Wirkung einer Regel: bewusst nicht gebaut (es installiert etwas) und ohne Beleg; erst nach einem Test auf frischem Prefix.
 - [ ] Fehlende Laufzeiten vorab (`missing-runtime`): Importe von msvcp, vcruntime, mfc, d3dx gegen Spielordner, Wine-Baustein und Prefix. Kein Beleg (kein belegter Start mit dieser Regel, alle Rezepte `runtimes: []`); erst ein Test auf frischem Prefix, denn der Prefix dieses Macs hat echte Microsoft-Laufzeiten.
-- [ ] Streamline `sl.reflex.dll` (Unreal: Deliver Us Mars, Hogwarts, Wukong, REANIMAL) auf DXMT und DXVK: nie dort gestartet; ein Spieltest zeigt, ob es das Unity-Problem gibt.
-- [ ] Welche `nvapi64` auf dem DXMT-Weg geladen wird: im Protokoll vom 21.12. 14:41 steht „builtin“, im Prefix liegt DXMTs eigene (1,9 MB). Klären, ob DXMTs Fassung Reflex trägt; die Absturzzeilen sprechen von D3DMetals.
+- [ ] Streamline `sl.reflex.dll` (Unreal: Deliver Us Mars, Hogwarts, Wukong, REANIMAL) auf DXMT und DXVK: nie dort gestartet; ein Spieltest zeigt, ob es das Unity-Problem gibt. Seit `apple-nvapi` ist nvapi64 dort ohnehin aus; zu sehen bleibt, ob Streamline ohne nvapi64 ruhig startet.
+- [x] Welche `nvapi64` auf dem DXMT-Weg geladen wird: Apples aus D3DMetal (der Baustein der Engine), nie DXMTs aus dem Prefix (Prüfung vom 21.12., Frage 4). Abhilfe `apple-nvapi` oben.
+- [ ] Live (`docs/LIVETEST-0.4.md`, Block 0a, Spielstarts nur auf Thomas' Wort): ein Unity-Spiel mit Reflex-Modul ohne Datei-Regel auf DXMT; OxyRail wie vorher (kein „proven with another recipe“); im Protokoll lädt auf dxmt und dxvk kein `nvapi64`.
+- [ ] Test für später: DXMTs eigene nvapi64 und nvngx als „native“ statt aus, auf dxmt (Sandrock ohne Mittel, kein Cheat-Schutz). Erst wenn es Bild hat und nichts anderes bricht, für DXMT „native“ statt „aus“; für DXVK bleibt „aus“ (keine passende Fassung).
+- [ ] Gcenx' Engine mit dxvk: Dort ist nvapi64 DXMTs Baustein, auf einem DXVK-Gerät. Nicht belegt, nicht angefasst (Gcenx' Engine ist nur noch Rückfall).
 - [ ] Far Cry 3 und Ubisoft Connect: nichts zu bauen, bis der Live-Test H3 gelaufen ist (`docs/LIVETEST-0.4.md`). Vorher im Grafik-Blatt des Spiels auf „Automatisch“ stellen lassen: Auf diesem Mac ist seit dem 13.12. von Hand DXVK gewählt, sonst prüft der Test nicht den Weg der Automatik.
 - [ ] Kingdom Come: erster Weg wechselt von D3DMetal auf DXMT, beides unbelegt; beim nächsten echten Start prüfen.
 

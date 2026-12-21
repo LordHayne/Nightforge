@@ -643,6 +643,15 @@ class AntiCheatTests(unittest.TestCase):
         ])
         self.assertEqual(blocks, {"730": {"name": "Counter-Strike 2", "antiCheat": ["VAC"]}})
 
+    def test_the_app_blocks_the_same_vac_games(self):
+        """The app keeps the same set (ProfileStore.blockedDespiteVAC) for a list that came before it (the one of 5.12.2026
+        doesn't block Counter-Strike 2): both sides say the same app IDs, and the block it makes is the list's ("VAC")."""
+        source = (ROOT / "Sources/Nightforge/Profiles.swift").read_text()
+        found = re.search(r"static let blockedDespiteVAC: Set<Int> = \[([^\]]*)\]", source)
+        self.assertIsNotNone(found, "ProfileStore.blockedDespiteVAC is no longer in Profiles.swift")
+        self.assertEqual(set(re.findall(r"\d+", found.group(1))), build_profiles.BLOCKED_DESPITE_VAC)
+        self.assertIn('AntiCheatBlock(antiCheat: ["VAC"]', source)
+
     def test_geforce_now_ids_come_from_the_file_kept_by_hand(self):
         good = {"from": "2026-11-15", "ids": {"1085660": "d176d1e5-2f3a-4b5c-8d9e-0123456789ab",
                                               "epic.abc": "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"},

@@ -481,10 +481,29 @@ actor ProfileStore {
         return Set((profiles ?? [:]).filter { $0.value.preferWindows == true }.keys)
     }
 
-    /// Games whose anti-cheat stops them on a Mac, from the list at hand (like `preferWindows`).
+    /// Games whose anti-cheat stops them on a Mac, from the list at hand (like `preferWindows`), and the app's own
+    /// (`blockedDespiteVAC`) where the list says nothing of them.
     func antiCheatBlocks() -> [Int: AntiCheatBlock] {
         loadLocalIfNeeded()
-        return (profiles ?? [:]).compactMapValues(Self.block(of:))
+        let profiles = profiles ?? [:]
+        return Self.withBuiltInBlocks(profiles.compactMapValues(Self.block(of:)), profiles: profiles)
+    }
+
+    /// Steam games whose VAC counts as an anti-cheat after all, by app ID: the same set as BLOCKED_DESPITE_VAC in
+    /// scripts/build-profiles.py (tests/test_build_profiles.py compares). Counter-Strike 2 starts under Wine, but players
+    /// can't join a server (decision of 12.12.2026: marked like the other blocked games). The signed list of 5.12.2026
+    /// came before the set and doesn't block it; until a list does, the app does it itself, so the game is one with an
+    /// anti-cheat everywhere – its page, NextStart.handsOff, WayRules.locked, StartRecipe.ahead.
+    static let blockedDespiteVAC: Set<Int> = [730]
+
+    /// `blocks` with one for every game of `blockedDespiteVAC` the list doesn't block, as the list writes it
+    /// ("antiCheat": ["VAC"]) with the profile's GeForce Now id. The list's own word about a game goes first.
+    static func withBuiltInBlocks(_ blocks: [Int: AntiCheatBlock], profiles: [Int: GameProfile]) -> [Int: AntiCheatBlock] {
+        var blocks = blocks
+        for appID in blockedDespiteVAC where blocks[appID] == nil {
+            blocks[appID] = AntiCheatBlock(antiCheat: ["VAC"], geforceNow: profiles[appID]?.geforceNow)
+        }
+        return blocks
     }
 
     /// Name and GeForce Now id of every profile that has one, from the list at hand (`GeforceNowTitles`).
