@@ -25,6 +25,7 @@ struct GameOverlayTest {
         targets()
         presence()
         firstSeconds()
+        steamSetup()
         windows()
         curtain()
         wayBack()
@@ -687,6 +688,125 @@ struct GameOverlayTest {
         for _ in 0..<8 { _ = watch.look(gone) }
         check(watch.continues(after: LaunchHealth.failureWindow + 5), "… until it has lasted ten looks")
         check(watch.look(gone) == .ended && !watch.continues(after: LaunchHealth.failureWindow + 5), "ten looks: over")
+    }
+
+    /// Steam's first-start setup in a game's folder (SteamSetup) isn't the game: Batman: Arkham Asylum on 12./13.12.2026 ran
+    /// only Steam's DXSETUP.exe and its infinst.exe, which counted as the game (the process table masked from that evening's log).
+    static func steamSetup() {
+        let marker = #"\steamapps\common\Batman Arkham Asylum GOTY\"#
+        let folders = [marker.lowercased(): "steam.35140"]
+        let windowsGame = #"Z:\Volumes\Drive\Nightforge Games\steamapps\common\Batman Arkham Asylum GOTY\"#
+        let macGame = "/Volumes/Drive/Nightforge Games/steamapps/common/Batman Arkham Asylum GOTY"
+        func entry(_ pid: pid_t, _ command: String, parent: pid_t = 1, cwd: String? = nil) -> GameProcesses.Entry {
+            GameProcesses.Entry(pid: pid, parent: parent, command: command, cwd: cwd)
+        }
+        let steam = entry(300, #"C:\Program Files (x86)\Steam\steam.exe -silent -nofriendsui"#)
+        let dxsetup = entry(2020, windowsGame + #"redist\DirectX\DXSETUP.exe /silent"#, parent: 300, cwd: macGame + "/redist/DirectX")
+        let infinst = entry(2069, #"C:\users\player\AppData\Local\Temp\DX1234.tmp\infinst.exe /s"#, cwd: macGame + "/redist/DirectX")
+        let regsvr = entry(2070, #"C:\windows\system32\regsvr32.exe /s xactengine3_7.dll"#, cwd: macGame + "/redist/DirectX")
+        let launcher = entry(332, windowsGame + #"Binaries\BmLauncher.exe"#, parent: 300, cwd: macGame + "/Binaries")
+        let game = entry(2400, windowsGame + #"Binaries\ShippingPC-BmGame.exe"#, cwd: macGame + "/Binaries")
+        let setupOnly = [steam, dxsetup, infinst, regsvr]
+
+        // Which programs: names no game has, folders past the game's own.
+        let names = ["DXSETUP.exe", "infinst.exe", "dxwebsetup.exe", "oalinst.exe", "vcredist_x64.exe", "vcredist2010_x86.exe", "VC_redist.x64.exe",
+                     "dotNetFx40_Full_x86_x64.exe", "NDP472-KB4054530-x86-x64-AllOS-ENU.exe", "PhysX_9.13.0604_SystemSoftware.exe",
+                     "UE4PrereqSetup_x64.exe", "UEPrereqSetup_x64.exe"]
+        for name in names {
+            check(SteamSetup.isSetup(command: windowsGame + name, marker: marker), "\(name) in the game's folder is Steam's setup")
+            check(SteamSetup.isSetup(command: name + " /q", cwd: "/tmp", marker: marker), "\(name) by its bare name too")
+        }
+        check(SteamSetup.isSetup(command: #"C:\windows\system32\msiexec.exe /i "# + windowsGame + #"_CommonRedist\XNA\4.0\xnafx40_redist.msi /q"#,
+                                 marker: marker), "Windows' installer with a package of the game's (XNA)")
+        for path in [#"_CommonRedist\DirectX\Jun2010\Installer.exe"#, #"redist\Something.exe"#, #"__Installer\Touchup.exe"#] {
+            check(SteamSetup.isSetup(command: windowsGame + path, marker: marker), "\(path): a folder of redistributables in the game's")
+        }
+        check(SteamSetup.isSetup(command: "Installer.exe", cwd: macGame + "/_CommonRedist/XNA", marker: marker),
+              "started by its bare name in such a folder: by its working folder")
+        // What stays the game's: a program called "setup", a game folder or drive called "Redist", anything else.
+        let theSetup = #"\steamapps\common\The Setup\"#
+        let setupGame = #"C:\Program Files (x86)\Steam\steamapps\common\The Setup\Setup.exe"#
+        check(!SteamSetup.isSetup(command: setupGame, marker: theSetup), "a game whose program is called Setup.exe stays the game")
+        check(!SteamSetup.isSetup(command: #"C:\Program Files (x86)\Steam\steamapps\common\The Setup\SetupGame.exe"#, marker: theSetup),
+              "… and one with setup in its name")
+        check(!SteamSetup.isSetup(command: #"C:\Program Files (x86)\Steam\steamapps\common\Redist\Redist.exe"#, marker: #"\steamapps\common\Redist\"#),
+              "a game folder called Redist")
+        check(!SteamSetup.isSetup(command: #"Z:\Volumes\Redist\Nightforge Games\steamapps\common\Batman Arkham Asylum GOTY\Binaries\BmLauncher.exe"#,
+                                  marker: marker), "a drive called Redist says nothing")
+        check(!SteamSetup.isSetup(command: "ShippingPC-BmGame.exe", cwd: macGame + "/Binaries", marker: marker), "the game by its bare name")
+        for name in ["ndpcontrol.exe", "PhysXDemo.exe", "vcrun.exe", "Installer.exe", "Setup.exe", "redist.exe"] {
+            check(!SteamSetup.isSetupName(name), "\(name): not a redistributable by its name alone")
+        }
+        check(!SteamSetup.isSetup(command: #"C:\Program Files (x86)\Ubisoft\Ubisoft Game Launcher\upc.exe"#, marker: marker)
+              && Starters.family(ofCommand: dxsetup.command) == nil, "another company's launcher is no setup, nor the setup a launcher")
+
+        // DXSETUP and infinst, no process of the game's: it waits, it doesn't run.
+        check(GameProcesses.running(folders, in: setupOnly).isEmpty, "Steam's setup alone: the game isn't running")
+        check(GameProcesses.settingUp(folders, in: setupOnly) == ["steam.35140": 2020], "… its setup runs: DXSETUP")
+        let all = Set(GameProcesses.targets(windows: marker, mac: nil, in: setupOnly, me: 401))
+        check(all == [2020, 2069], "Quit Game still ends the setup: DXSETUP and infinst, not regsvr32 (Windows') nor Steam (\(all.sorted()))")
+        check(GameProcesses.setup(among: all, marker: marker, in: setupOnly) == all, "… all of it Steam's setup")
+        if let look = GameProcesses.curtainLook(marker: marker, folder: nil, front: nil, in: .fresh(setupOnly)) {
+            check(look.pids.isEmpty && look.setup == [2020, 2069], "the curtain: no process of the game's, the setup's two (\(look.pids), \(look.setup))")
+        } else {
+            check(false, "the curtain has a look")
+        }
+        FakeProcesses.install { [FakeProcesses.Row(pid: 300, command: steam.command), FakeProcesses.Row(pid: 2020, command: dxsetup.command)] }
+        check(GameProcesses.presence(of: "steam.35140", folders: folders) == .settingUp(2020), "where it stands: setting up")
+        check(GameProcesses.presence(of: "steam.35140", folders: folders).mayBeRunning, "… which may still bring the game: not gone")
+        FakeProcesses.install { [FakeProcesses.Row(pid: 300, command: steam.command)] }
+        check(GameProcesses.presence(of: "steam.35140", folders: folders) == .gone, "the setup over, no game: gone")
+        FakeProcesses.installEmpty()
+
+        // Then the game's launcher and the game: they are the game's processes, the setup beside them still isn't.
+        check(GameProcesses.running(folders, in: setupOnly + [launcher]) == ["steam.35140": 332], "BmLauncher.exe: the game runs")
+        check(GameProcesses.running(folders, in: [steam, dxsetup, game]) == ["steam.35140": 2400],
+              "ShippingPC-BmGame.exe is the game's process, DXSETUP listed before it or not")
+        if let look = GameProcesses.curtainLook(marker: marker, folder: nil, front: nil, in: .fresh([steam, dxsetup, infinst, game])) {
+            check(look.pids == [2400] && look.setup == [2020, 2069], "the curtain judges the game's own, the setup aside (\(look.pids))")
+        }
+        let theSetupRuns = [steam, entry(5000, setupGame, parent: 300)]
+        check(GameProcesses.running([theSetup.lowercased(): "steam.1"], in: theSetupRuns) == ["steam.1": 5000]
+              && GameProcesses.settingUp([theSetup.lowercased(): "steam.1"], in: theSetupRuns).isEmpty, "the game called Setup runs, it isn't set up")
+
+        // The first seconds: the setup's looks are neither the game there nor gone, and its time isn't the game's.
+        typealias Verdict = FirstSecondsWatch.Verdict
+        let setup = GameProcesses.Presence.settingUp(2020), running = GameProcesses.Presence.running(2400), gone = GameProcesses.Presence.gone
+        var watch = FirstSecondsWatch()
+        var verdicts: [Verdict] = []
+        for _ in 0..<150 { if let verdict = watch.look(setup) { verdicts.append(verdict) } }
+        check(verdicts.isEmpty, "two and a half minutes of setup: no verdict")
+        check(watch.continues(after: 150 + LaunchHealth.failureWindow - 1) && !watch.continues(after: 150 + LaunchHealth.failureWindow),
+              "the window counts without the setup's time")
+        _ = watch.look(running)
+        check(watch.verdictAtEnd == .survived, "the game after it, still there at the window's end: survived")
+        var after = FirstSecondsWatch()
+        for _ in 0..<60 { _ = after.look(setup) }
+        for _ in 0..<9 { _ = after.look(gone) }
+        check(after.look(gone) == .ended, "the setup over and no game for ten looks: ended, as before")
+        var long = FirstSecondsWatch()
+        for _ in 0..<Int(SteamSetup.patience) + 100 { _ = long.look(setup) }
+        check(!long.continues(after: SteamSetup.patience + 100 + LaunchHealth.failureWindow) && long.verdictAtEnd == .unknown,
+              "past the setup's patience the watch ends, learning nothing")
+        var gap = FirstSecondsWatch()
+        for look in [running, gone, gone, setup, setup] + Array(repeating: gone, count: 9) { _ = gap.look(look) }
+        check(gap.absentLooks == 9, "the setup between ends an absence that had begun")
+
+        // The way out while it runs: B from half a minute on, named after a minute and a half, never a question by itself.
+        func look(waited: TimeInterval, runs: Bool = false) -> CurtainEscape.Look {
+            CurtainEscape.Look(gameRuns: runs, startGoesOn: true, waited: waited, settingUp: true)
+        }
+        check(CurtainEscape.reason(look(waited: CurtainEscape.openAfter - 1)) == nil, "its first half minute: nothing to offer yet")
+        check(CurtainEscape.reason(look(waited: CurtainEscape.openAfter)) == .settingUp, "then B leads back")
+        check(CurtainEscape.Reason.settingUp.atOnce, "… at once: the setup runs on, the game it brings is followed")
+        check(!CurtainEscape.asks(look(waited: 3600)), "an hour of setup never asks by itself")
+        check(CurtainEscape.reason(look(waited: 600, runs: true)) == nil, "the game's own process there: B is the game's")
+        check(!CurtainEscape.tipShows(.settingUp, waited: CurtainEscape.tipAfter - 1) && CurtainEscape.tipShows(.settingUp, waited: CurtainEscape.tipAfter),
+              "the curtain names it only after a minute and a half, as any start that takes its time")
+        check(CurtainEscape.tip(.settingUp, pad: nil).text == L10n.t("Esc takes you back to Nightforge"), "the words there are: no new line")
+        // Its line on the Play button and the curtain's one sentence are those of setting a game up.
+        check(LaunchPhase.settingUp.curtainTitle == nil && LaunchPhase.settingUp.onlyTheFirstTime && LibraryModel.phaseExplainsWait(.settingUp),
+              "no line of its own on the curtain, the first time's sentence after a minute")
     }
 
     static func windows() {

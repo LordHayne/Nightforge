@@ -137,6 +137,10 @@ struct StartEndTest {
             Way(name: "not watched (4)", end: .notWatched, event: .ended, reason: Reason.notWatched, picture: nil),
             Way(name: "launcher wait called off (5)", end: .calledOffAtLauncher(picture: false, seconds: 30), event: .ended,
                 reason: Reason.calledOffAtLauncher, picture: false),
+            // Steam's setup before the game (SteamSetup, Batman 12./13.12.2026): the player's end there, its way not tried.
+            Way(name: "quit while Steam set it up", end: .quitInSetup(seconds: 145), event: .ended, reason: Reason.quitInSetup, picture: nil),
+            Way(name: "called off while Steam set it up", end: .calledOffInSetup(seconds: 57), event: .ended,
+                reason: Reason.calledOffInSetup, picture: nil),
             Way(name: "called off by a new start (6, 8)", end: .calledOffByNewStart(picture: false, seconds: 12), event: .ended,
                 reason: Reason.calledOffByNewStart, picture: false),
             Way(name: "may still run or hang (6)", end: .mayStillRun(picture: false, seconds: 60), event: .ended, reason: Reason.mayStillRun, picture: false),
@@ -304,9 +308,11 @@ struct StartEndTest {
         // Each way out, by the end it writes (`exits`), as often as it's there: 3 the cancel checks before the game is handed
         // over and `guard started`; 4 `guard watchFirstSeconds`; 5 the launcher wait called off; 6 called off by a new start
         // after a start without a picture (twice) and a game that may still run; 7 the engine before; 8 the watch not begun;
-        // 2 a proven way's start that counted as working, in the first seconds and in the watch.
+        // 2 a proven way's start that counted as working, in the first seconds and in the watch; at `guard started` the player's
+        // end while Steam set the game up, quit or called off (SteamSetup).
         let uses: [(String, Int)] = [
             ("closeStart(.notStarted(calledOff: true", 3), ("closeStart(.notStarted(calledOff: Task.isCancelled", 1), ("closeStart(.notWatched)", 1),
+            ("closeStart(.quitInSetup(", 1), ("closeStart(.calledOffInSetup(", 1),
             ("closeStart(.calledOffAtLauncher(", 1), ("closeStart(.calledOffByNewStart(", 2), ("closeStart(.mayStillRun(", 1),
             ("closeStart(.engineBefore(", 1), ("closeStart(.worked(proven: wayConfirmed", 1),
             ("StartEvidence.close(open, .worked(proven: wasConfirmed", 1), ("StartEvidence.close(open, .calledOffByNewStart(", 1),

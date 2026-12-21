@@ -683,6 +683,9 @@ enum GameProcesses {
     /// and `unknown` for one that wasn't, which may have started since. `unknown` decides nothing.
     enum Presence: Equatable {
         case running(pid_t)
+        /// No process of the game's own, but Steam's setup in its folder runs (SteamSetup): the game waits for it – neither
+        /// running nor gone.
+        case settingUp(pid_t)
         case gone
         case unknown
 
@@ -692,9 +695,12 @@ enum GameProcesses {
 
     /// `id`'s standing by `listing`; `folders` as for `running` (marker → id).
     nonisolated static func presence(of id: String, folders: [String: String], in listing: ProcessListing<[Entry]>) -> Presence {
+        func standing(_ table: [Entry]) -> Presence? {
+            running(folders, in: table)[id].map(Presence.running) ?? settingUp(folders, in: table)[id].map(Presence.settingUp)
+        }
         switch listing {
-        case .fresh(let table): return running(folders, in: table)[id].map(Presence.running) ?? .gone
-        case .old(let table): return running(folders, in: table)[id].map(Presence.running) ?? .unknown
+        case .fresh(let table): return standing(table) ?? .gone
+        case .old(let table): return standing(table) ?? .unknown
         case .unavailable: return .unknown
         }
     }
@@ -714,6 +720,9 @@ enum GameProcesses {
         var askers: Set<pid_t>
         /// Another company's launcher's processes outside the game's folder, and whose they are (Starters).
         var starters: [pid_t: String] = [:]
+        /// Steam's setup in the game's folder (SteamSetup): not in `pids` – neither the game running nor its picture – but
+        /// its questions are the player's to answer, and the wait is its.
+        var setup: Set<pid_t> = []
     }
 
     nonisolated static func curtainLook(marker: String?, folder: String?, front: pid_t?) -> CurtainLook? {
@@ -723,10 +732,12 @@ enum GameProcesses {
     nonisolated static func curtainLook(marker: String?, folder: String?, front: pid_t?,
                                         in listing: ProcessListing<[Entry]>) -> CurtainLook? {
         guard let table = listing.value else { return nil }
-        let pids = Set(targets(windows: marker, mac: folder, in: table))
-        if case .old = listing, pids.isEmpty { return nil }
-        return CurtainLook(pids: pids, companion: marker != nil && front.map { windowsCompanion($0, in: table) } == true,
-                           askers: macOSAskers(in: table), starters: marker == nil ? [:] : Starters.processes(in: table, marker: marker))
+        let all = Set(targets(windows: marker, mac: folder, in: table))
+        if case .old = listing, all.isEmpty { return nil }
+        let setup = Self.setup(among: all, marker: marker, in: table)
+        return CurtainLook(pids: all.subtracting(setup), companion: marker != nil && front.map { windowsCompanion($0, in: table) } == true,
+                           askers: macOSAskers(in: table), starters: marker == nil ? [:] : Starters.processes(in: table, marker: marker),
+                           setup: setup)
     }
 
     /// A process's working folder (another user's, or one gone meanwhile: nil).
@@ -769,7 +780,8 @@ enum GameProcesses {
     /// handler and similar helpers live in the same folder; the game's own process is the first
     /// program there that isn't one of those. A Mac version's program itself runs from the folder
     /// ("/…/steamapps/common/Game/Game.app/Contents/MacOS/Game"); a script that merely names the
-    /// folder doesn't count.
+    /// folder doesn't count. Nor does Steam's setup there (SteamSetup: DXSETUP.exe, vcredist …): while only it runs, the
+    /// game isn't running yet (`settingUp`).
     nonisolated static func running(_ folders: [String: String], in table: [Entry]) -> [String: pid_t] {
         var result: [String: pid_t] = [:]
         for entry in table {
@@ -778,6 +790,7 @@ enum GameProcesses {
             for (folder, id) in folders where result[id] == nil {
                 let matches = folder.hasPrefix("/") ? command.hasPrefix(folder.lowercased())
                                                     : runsFrom([folder], command: command, cwd: entry.cwd)
+                                                        && !SteamSetup.isSetup(command: command, cwd: entry.cwd, marker: folder)
                 if matches { result[id] = entry.pid }
             }
         }
@@ -806,7 +819,8 @@ enum GameProcesses {
     /// in Wine's command line (`Game.windowsFolderMarker`) or as its working folder (`runsFrom`: Wine
     /// starts a program with launchd as its parent, so what a launcher started isn't found below it),
     /// a Mac game by its folder. Never the Wine
-    /// session (wineserver and Windows' own programs), Steam or Nightforge, which other games share.
+    /// session (wineserver and Windows' own programs), Steam or Nightforge, which other games share. Steam's setup in the
+    /// game's folder is here too (SteamSetup): ending the game ends it; what judges the game takes it out (`setup(among:)`).
     nonisolated static func targets(windows marker: String?, mac folder: String?, in table: [Entry],
                                     me: pid_t = getpid()) -> [pid_t] {
         func spared(_ entry: Entry) -> Bool {

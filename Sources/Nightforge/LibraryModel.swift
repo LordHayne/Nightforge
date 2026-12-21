@@ -139,6 +139,11 @@ final class LibraryModel: ObservableObject {
             GameLog.note("Start phase: \(launchPhase.kind) – \"\(launchPhase.title)\": \(launchPhase.hint)")
         }
     }
+    /// The game whose start Steam sets up now: its install script, which runs the redistributables in the game's folder
+    /// (SteamSetup), by Steam's log (LaunchWatcher.runningInstallScript). The curtain's way out and the start's end know it.
+    private var steamSettingUp: String?
+    /// The game whose start the player quit while Steam set it up (the overlay, "Not starting?"): its end says so.
+    private var quitInSteamSetup: String?
     /// A start Nightforge mends after one that ended without a picture (LaunchRepair): said on the curtain
     /// while no phase of its own (a Steam restart, an update) has the line.
     @Published private(set) var launchRepair: LaunchRepair?
@@ -967,19 +972,23 @@ final class LibraryModel: ObservableObject {
                 if curtainOrphan.look(raised: GameBackdrop.isRaised && !CurtainPreview.isUp, owners: curtainOwners, now: Date()) { takeAwayOrphanCurtain("nobody came") }
                 let loaded = libraryLoaded
                 let folders = Self.processFolders(allGames)
-                let known = await Task.detached(priority: .utility) { Self.runningGamesKnown(folders) }.value
+                let known = await Task.detached(priority: .utility) { Self.gamesAndSetupKnown(folders) }.value
                 // No process list at all (ps doesn't answer, GameProcesses.lookup): nothing is concluded from
                 // "no games" – no game ended, no play time stopped, no idle Steam restarted.
-                guard let found = known else {
+                guard let (found, settingUp) = known else {
                     nap = Task { try? await Task.sleep(for: .seconds(3)) }
                     await nap?.value
                     continue
                 }
-                if found != running { running = found }
+                // A game Steam sets up (SteamSetup) is under way: in the list of what runs, so that the overlay's Quit ends its
+                // setup and nothing restarts Steam or the engine meanwhile – but not as the game, whose session and end go by
+                // its own processes (watchForGameEnd).
+                let busy = found.merging(settingUp) { own, _ in own }
+                if busy != running { running = busy }
                 if !found.isEmpty { Engine.noteGameActivity() }
                 if loaded { runningScanned = true }  // only a look with the games known counts
                 await Task.detached(priority: .utility) { GameDisplay.observeWineSession() }.value
-                watchForGameEnd(found)
+                watchForGameEnd(found, settingUp: settingUp)
                 // Behind the hidden test switch only: a line in wine.log when a game in front looks hung (HangWatch).
                 if GameTest.watchesHangs() { await hangWatch.look(hangWatchGames(found)) }
                 if found.isEmpty, launchingID == nil, playing.isEmpty, judging == nil { idleLooks += 1 } else { idleLooks = 0 }
@@ -1152,7 +1161,7 @@ final class LibraryModel: ObservableObject {
         })
     }
 
-    private func watchForGameEnd(_ found: [String: pid_t]) {
+    private func watchForGameEnd(_ found: [String: pid_t], settingUp: [String: pid_t] = [:]) {
         for id in startedHere.intersection(found.keys) where sessionStarts[id] == nil {
             sessionStarts[id] = (Date(), allGames.first { $0.id == id }?.playtimeMinutes ?? 0)
         }
@@ -1163,6 +1172,14 @@ final class LibraryModel: ObservableObject {
             if goneFor > 0 || raisedForExit { GameBackdrop.playing() }  // a launcher handed over to the game after all
             goneFor = 0
             raisedForExit = false
+            return
+        }
+        // Steam's setup in its folder runs (SteamSetup): the game waits for it and hasn't ended. A curtain that came for its
+        // end stays until the game's own process takes it away, as after a launcher's hand-over; the setup's end counts the
+        // game's absence afresh.
+        if playing.contains(where: { settingUp[$0] != nil }) {
+            if goneFor > 0 { raisedForExit = true }
+            goneFor = 0
             return
         }
         // A start whose first seconds are still judged: its end is the start's to tell, under the
@@ -1370,6 +1387,15 @@ final class LibraryModel: ObservableObject {
         runningGamesKnown(folders) ?? [:]
     }
 
+    /// The games running – by their own processes – and those whose Steam setup runs (SteamSetup), from one list; nil when
+    /// no process list is to be had (as `runningGamesKnown`).
+    nonisolated private static func gamesAndSetupKnown(_ folders: [String: String]) -> (running: [String: pid_t], settingUp: [String: pid_t])? {
+        guard !folders.isEmpty else { return ([:], [:]) }
+        return GameProcesses.lookup(allowOld: true).value.map {
+            (GameProcesses.running(folders, in: $0), GameProcesses.settingUp(folders, in: $0))
+        }
+    }
+
     /// The same, nil when no process list is to be had (GameProcesses.runningNow): for what decides from a
     /// game's absence – its end, a start that failed – which mustn't at such a time.
     nonisolated private static func runningGamesKnown(_ folders: [String: String]) -> [String: pid_t]? {
@@ -1549,7 +1575,8 @@ final class LibraryModel: ObservableObject {
     func askAboutStuckStart() {
         if GameBackdrop.isRaised, curtainEscape == nil, !curtainOwners.anyone { return takeAwayOrphanCurtain("B or Esc") }
         guard let (game, reason) = curtainEscape, !GameOverlay.isOpen else { return }
-        if reason.atOnce { return leaveStuckStart(game, handedOver: reason == .steamAsks || reason == .starterOpen) }
+        // Steam's question, another company's launcher or Steam's setup may still start the game: it's followed then.
+        if reason.atOnce { return leaveStuckStart(game, handedOver: reason == .steamAsks || reason == .starterOpen || reason == .settingUp) }
         stuckAskedAt = Date()
         let actions = GameOverlay.Actions(quit: {}, nightforge: { [weak self] in self?.leaveStuckStart(game, handedOver: true) })
         GameOverlay.open(game.name, pids: [], pause: false, on: GameDisplay.gameScreen, symbols: padSymbols, step: .stuck,
@@ -1848,7 +1875,7 @@ final class LibraryModel: ObservableObject {
             // this look – above all not that it is gone. The old list stands in for a while, but only to say the
             // game is there (GameProcesses.curtainLook); past three minutes without any, the curtain goes rather
             // than stay for good.
-            guard let (pids, companion, askers, starters) = listing.map({ ($0.pids, $0.companion, $0.askers, $0.starters) }) else {
+            guard let (pids, companion, askers, starters, setup) = listing.map({ ($0.pids, $0.companion, $0.askers, $0.starters, $0.setup) }) else {
                 blindLooks += 1
                 if blindLooks == 1 { GameLog.note("Curtain look at \(game.name): no process list (ps doesn't answer), nothing decided") }
                 if blindLooks > 360 {
@@ -1914,8 +1941,11 @@ final class LibraryModel: ObservableObject {
             await helpWithMacOSQuestion(macOSQuestions, game: game, curtainUp: loweredAt == nil,
                                         askerFront: front.map(askers.contains) ?? false)
             let macOSAsks = turn == .makeWay
+            // Steam's setup in the game's folder (SteamSetup, or its install script by its log): not the game, and the wait is its
+            // – B leads back from `openAfter`, as for an update, and nothing asks by itself (CurtainEscape.Reason.settingUp).
+            let settingUp = pids.isEmpty && (!setup.isEmpty || steamSettingUp == game.id)
             // Nightforge's own work explains the wait (Steam signing in or restarting, setting up): "Stuck?" counts from its end.
-            noProcessSince = pids.isEmpty && loweredAt == nil && !Self.phaseExplainsWait(launchPhase) ? (noProcessSince ?? Date()) : nil
+            noProcessSince = pids.isEmpty && loweredAt == nil && (settingUp || !Self.phaseExplainsWait(launchPhase)) ? (noProcessSince ?? Date()) : nil
             if case .updating(let fraction)? = launchPhase {
                 if updateProgress == nil || updateProgress?.fraction != fraction { updateProgress = (fraction, Date()) }
             } else {
@@ -1927,7 +1957,7 @@ final class LibraryModel: ObservableObject {
                                            updating: !ownStore && updateProgress != nil, ownUpdate: ownStore && updateProgress != nil,
                                            ownSaves: ownStore && launchPhase == .syncingSaves,
                                            updateStillFor: updateProgress.flatMap { $0.fraction == nil ? nil : Date().timeIntervalSince($0.movedAt) },
-                                           askedAgo: stuckAskedAt.map { Date().timeIntervalSince($0) })
+                                           askedAgo: stuckAskedAt.map { Date().timeIntervalSince($0) }, settingUp: settingUp)
             let stuckReason = CurtainEscape.reason(stuck)
             offerWayOut(game, reason: stuckReason, waited: stuck.waited)
             if stuckReason == nil, GameOverlay.asksWayOut { GameOverlay.close() }
@@ -1935,8 +1965,9 @@ final class LibraryModel: ObservableObject {
             if pids.isEmpty {
                 sayOnCurtain(gameRuns: false, shaders: buildsShaders, macOSAsks: macOSAsks, announces: announces)
             }
-            // Started and gone again, nothing starting any more: the start flow says what happened.
-            if pids.isEmpty, seenOnce || launchingID == nil, !playing.contains(game.id) {
+            // Started and gone again, nothing starting any more: the start flow says what happened. Not while Steam's setup
+            // runs: the game waits for it.
+            if pids.isEmpty, setup.isEmpty, seenOnce || launchingID == nil, !playing.contains(game.id) {
                 // The start judges its first seconds: it tells what's next, under this curtain.
                 // Closed at a question of its own – Unity's configuration window, Quit (The Forest, 3.11.): the
                 // player's choice, not a way that failed (LaunchHealth.endedAtOwnQuestion). Gone together with
@@ -1961,10 +1992,11 @@ final class LibraryModel: ObservableObject {
             let gameFront = front.map(pids.contains) ?? false || companion
             frontSince = gameFront ? (frontSince ?? Date()) : nil
             let ownScreen = Self.ownScreenPicture(of: game)
+            // The picture is the game's own; a question may be its setup's too (an installer's box, SteamSetup).
             let (here, anywhere, asking, windows, shieldOnly, size) = await Task.detached(priority: .utility) {
                 (GameProcesses.showsWindow(pids, ownScreen: ownScreen), GameProcesses.showsWindow(pids, anySpace: true, ownScreen: ownScreen),
-                 GameProcesses.questionWindow(pids), GameProcesses.windowList(pids), GameProcesses.onlyShield(pids, ownScreen: ownScreen),
-                 GameProcesses.windowSize(pids))
+                 GameProcesses.questionWindow(pids.union(setup)), GameProcesses.windowList(pids.union(setup)),
+                 GameProcesses.onlyShield(pids, ownScreen: ownScreen), GameProcesses.windowSize(pids))
             }.value
             if here, let size {
                 if firstPicture == nil { firstPicture = size } else if size != firstPicture { firstSizeKept = false }
@@ -2032,7 +2064,7 @@ final class LibraryModel: ObservableObject {
                 lastAsked = nil
             }
             let frontName = front.flatMap { NSRunningApplication(processIdentifier: $0)?.localizedName } ?? "nobody"
-            let look = "\(pids.count) processes, in front \(frontName) (\(front.map(String.init) ?? "-"), \(gameFront ? "the game's" : "not the game's")), "
+            let look = "\(pids.count) processes\(setup.isEmpty ? "" : " and \(setup.count) of Steam's setup"), in front \(frontName) (\(front.map(String.init) ?? "-"), \(gameFront ? "the game's" : "not the game's")), "
                 + "windows \(windows), picture \(here ? "here" : anywhere ? "elsewhere" : "none"), asks \(asks ? "yes" : "no"), "
                 + "curtain \(loweredAt == nil ? (madeWay ? "under the question" : "up") : "down")"
                 + (macOSQuestions.isEmpty ? "" : ", macOS asks \(macOSAsks ? "now" : "from before")")
@@ -2161,6 +2193,8 @@ final class LibraryModel: ObservableObject {
             case .done:
                 return end(front == getpid() ? "Nightforge in front" : "the game kept the front")
             }
+            // Not over Steam's setup: the game waits for it, and its patience counts from the setup's end.
+            if !setup.isEmpty { askAt = max(askAt, Date().addingTimeInterval(Self.curtainPatience)) }
             if loweredAt == nil, !pids.isEmpty, Date() >= askAt, !GameOverlay.isOpen {
                 askAt = Date().addingTimeInterval(Self.curtainPatience)
                 askAboutStart(game)
@@ -5985,7 +6019,18 @@ final class LibraryModel: ObservableObject {
                 // restart, where one left on here would pass for Steam's own.
                 if !viaSteam, frameLogChanged { Engine.setFrameLog(frameLogBefore) }
                 guard started else {
-                    closeStart(.notStarted(calledOff: Task.isCancelled, seconds: secondsSoFar()))
+                    // The player's end while Steam set the game up (SteamSetup): its way wasn't tried, an end of its own.
+                    let quitInSetup = quitInSteamSetup == game.id
+                    let calledOffInSetup = !quitInSetup && Task.isCancelled && steamSettingUp == game.id
+                    quitInSteamSetup = nil
+                    if steamSettingUp == game.id { steamSettingUp = nil }
+                    if quitInSetup {
+                        closeStart(.quitInSetup(seconds: secondsSoFar()))
+                    } else if calledOffInSetup {
+                        closeStart(.calledOffInSetup(seconds: secondsSoFar()))
+                    } else {
+                        closeStart(.notStarted(calledOff: Task.isCancelled, seconds: secondsSoFar()))
+                    }
                     return
                 }
                 if game.bottle.isBuiltIn { LaunchPhase.recordStart(game.gameID, signature: shaders) }
@@ -6491,6 +6536,11 @@ final class LibraryModel: ObservableObject {
             && Engine.startupFinished(steamRoot: Engine.steamRoot)
         var client: DetachedProcess?
         var sentAt = Date()
+        let began = Date()
+        /// Steam ran the game's install script during this start (SteamSetup).
+        var setUpSeen = false
+        steamSettingUp = nil
+        quitInSteamSetup = nil
         notePhase(game, "to Steam")
         do {
             // Off the main thread: it reads Steam's app catalog and writes the registry, which
@@ -6532,6 +6582,35 @@ final class LibraryModel: ObservableObject {
         while Self.followsSteam(quietSeconds: quietSeconds, seconds: totalSeconds, onPlayerSeconds: onPlayerSeconds) {
             try? await Task.sleep(for: .seconds(1))
             if Task.isCancelled { return false }
+            // Quit Game while Steam set it up (the overlay, "Not starting?"), which ended its setup too (GameProcesses.targets):
+            // Steam goes on and starts the game seconds later, with nobody watching (Batman, 13.12.2026). The player's quit
+            // stands: Nightforge comes back at once (Quit Game held the curtain for an end that won't come), what Steam starts
+            // now is ended as well, and the start ends here, its way not tried. Not "Restart Game": that starts it again.
+            if setUpSeen, game.platform == .windows, restartAfterEnd?.id != game.id, LaunchHealth.quitByPlayer(game.gameID, since: began) {
+                quitInSteamSetup = game.id
+                steamSettingUp = nil
+                if launchPhase == .settingUp { launchPhase = nil }
+                GameLog.note("\(game.name) was quit by the player while Steam set it up, at \(GameLog.clock()): what Steam starts after it is ended too")
+                if GameBackdrop.isRaised {
+                    GameBackdrop.returning()
+                    if game.inLibrary, reveal(game), !route.isDetail { openDetail() }
+                    comeBack(to: route)
+                }
+                let marker = game.windowsFolderMarker
+                for _ in 0..<Int(SteamSetup.afterQuit) {
+                    try? await Task.sleep(for: .seconds(1))
+                    if Task.isCancelled { break }
+                    guard case .running? = watcher.poll() else { continue }
+                    let ended = await Task.detached(priority: .userInitiated) { () -> Int in
+                        let pids = GameProcesses.targets(windows: marker, mac: nil, in: GameProcesses.table())
+                        GameProcesses.end(pids)
+                        return pids.count
+                    }.value
+                    GameLog.note("Steam started \(game.name) after the player's quit: \(ended) of its processes ended too, at \(GameLog.clock())")
+                    break
+                }
+                return false
+            }
             // Steam updates the game first ("Update & Play"): that's no silence, however long it takes.
             if let update = await Task.detached(priority: .utility, operation: { LibraryScanner.updateState(of: game) }).value,
                update.isRunning {
@@ -6556,6 +6635,21 @@ final class LibraryModel: ObservableObject {
                 }
             }
             let event = watcher.poll()
+            // Steam's install script: the redistributables in the game's folder (SteamSetup) – DirectX, Visual C++ … – before
+            // the game, minutes at a first start. The start waits for it (quietSeconds below, within followsSteam's limit),
+            // its line is the one for setting a game up, and the curtain doesn't take it for the game.
+            if watcher.runningInstallScript {
+                setUpSeen = true
+                if steamSettingUp != game.id {
+                    steamSettingUp = game.id
+                    GameLog.note("Steam sets up \(game.name) (its install script), at \(GameLog.clock())")
+                }
+                if launchPhase == nil || launchPhase == .licenceAnswered { launchPhase = .settingUp }
+            } else if steamSettingUp == game.id {
+                steamSettingUp = nil
+                if launchPhase == .settingUp { launchPhase = nil }
+                GameLog.note("Steam's setup of \(game.name) is over, at \(GameLog.clock())")
+            }
             if watcher.licenceAsked, !startedAgainAfterLicence, !watcher.wentOnAfterLicence, !answerStored {
                 let open = await Task.detached(priority: .utility) { SteamLicenceFiles.openInConfig(entries: licences, steamRoot: root) }.value
                 licenceOpenWhenAsked = licenceOpenWhenAsked ?? open
@@ -7308,14 +7402,21 @@ final class LibraryModel: ObservableObject {
         let programs = await Task.detached(priority: .utility) { Set(Engine.executables(in: installDir)) }.value
         var watch = PictureWatch()
         var absent = 0
+        var setupSince: Date?
+        var setupNoted = false
         while true {
             try? await Task.sleep(for: .seconds(5))
             if Task.isCancelled { return (nil, false) }
             if LaunchHealth.showedPicture(game.gameID, since: startedAt) { return (nil, false) }
+            // Steam's setup in the game's folder (SteamSetup) is the game's to end, not its picture: a window of an
+            // installer's isn't the game's. Its work counts as the start's – the game waits for it meanwhile.
             let seen = await Task.detached(priority: .utility) {
-                let pids = GameProcesses.lookup().freshValue.map { GameProcesses.targets(windows: marker, mac: folder, in: $0) } ?? []
+                let table = GameProcesses.lookup().freshValue
+                let pids = table.map { GameProcesses.targets(windows: marker, mac: folder, in: $0) } ?? []
+                let setup = table.map { GameProcesses.setup(among: Set(pids), marker: marker, in: $0) } ?? []
                 return (log: GameLog.text(since: logMark), presence: GameProcesses.presence(of: game.id, folders: folders),
-                        window: GameProcesses.windowSize(Set(pids)), cpu: GameProcesses.cpuSeconds(pids))
+                        window: GameProcesses.windowSize(Set(pids).subtracting(setup)), cpu: GameProcesses.cpuSeconds(pids),
+                        settingUp: !setup.isEmpty)
             }.value
             if LaunchHealth.drewFrames(in: seen.log, programs: programs) || PictureWatch.isPicture(windowSize: seen.window) { return (nil, false) }
             if case .running = seen.presence { firstSecondsRunning[game.id] = Date() }
@@ -7323,6 +7424,20 @@ final class LibraryModel: ObservableObject {
             if absent >= 2 {  // two looks: a launcher handing over leaves a shorter gap
                 GameLog.note("\(game.name) ended without a picture, at \(GameLog.clock())")
                 return ("ended without a picture", watch.idles)
+            }
+            // While it runs no work of the game's says nothing: an installer waits on Windows' own (msiexec), and the game
+            // on it. Not a hang, and its time isn't the game's (FirstSecondsWatch).
+            if seen.settingUp {
+                if !setupNoted {
+                    setupNoted = true
+                    GameLog.note("\(game.name) waits for Steam's setup in its folder, at \(GameLog.clock()) – not judged meanwhile")
+                }
+                if Date().timeIntervalSince(setupSince ?? Date()) < SteamSetup.patience {
+                    setupSince = setupSince ?? Date()
+                    continue
+                }
+            } else {
+                setupSince = nil
             }
             if watch.look(span: 5, cpu: seen.cpu, playerAsked: asksPlayer(game)) == .hung {
                 GameLog.note("\(game.name) shows no picture and doesn't get anywhere: the next way, at \(GameLog.clock())")
@@ -7610,7 +7725,7 @@ final class LibraryModel: ObservableObject {
             // Only a list asked for just now says it is gone; a look without an answer counts for neither.
             switch presence {
             case .gone: absent += 1
-            case .running: absent = 0
+            case .running, .settingUp: absent = 0  // Steam's setup: the game waits for it
             case .unknown: break
             }
             if absent >= 10 { return }  // gone again: it crashed before showing a window

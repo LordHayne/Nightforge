@@ -1176,7 +1176,9 @@ enum LearnedFixes {
 /// having ended – and only one seen in a list asked for just now. A look without an answer (no list, or
 /// an old one from before the start that doesn't know the game: GameProcesses.Presence) counts for
 /// neither side; a watch that gets none for long says `unknown`, which learns nothing – not that the
-/// game ended, which would start it again another way, nor that it survived.
+/// game ended, which would start it again another way, nor that it survived. Steam's setup in the game's
+/// folder (SteamSetup) is neither: the game waits for it, and its time isn't the game's – the failure
+/// window counts without it, up to `SteamSetup.patience`.
 struct FirstSecondsWatch {
     enum Verdict: Equatable { case survived, ended, unknown }
 
@@ -1188,14 +1190,17 @@ struct FirstSecondsWatch {
     private var absent = 0
     private var silent = 0
     private var sawRunning = false
+    /// Looks at Steam's setup with no process of the game's (a look a second).
+    private var setupLooks = 0
 
     /// Looks in a row at an absent game so far.
     var absentLooks: Int { absent }
 
-    /// Whether the watch goes on `elapsed` seconds in: for the failure window, and beyond it for an
-    /// absence that has begun and isn't over yet.
+    /// Whether the watch goes on `elapsed` seconds in: for the failure window – without the setup's time – and beyond it
+    /// for an absence that has begun and isn't over yet.
     func continues(after elapsed: TimeInterval) -> Bool {
-        elapsed < LaunchHealth.failureWindow || (absent > 0 && absent < Self.goneLooks)
+        let setup = min(TimeInterval(setupLooks), SteamSetup.patience)
+        return elapsed - setup < LaunchHealth.failureWindow || (absent > 0 && absent < Self.goneLooks)
     }
 
     /// Takes a look; the verdict when it settles the watch.
@@ -1205,6 +1210,10 @@ struct FirstSecondsWatch {
             absent = 0
             silent = 0
             sawRunning = true
+        case .settingUp:
+            absent = 0
+            silent = 0
+            setupLooks += 1
         case .gone:
             absent += 1
             silent = 0

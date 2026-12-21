@@ -16,8 +16,12 @@ enum CurtainEscape {
         /// Another company's launcher has the start (StarterWait): B goes back at once – the launcher runs on and may
         /// still start the game, which is followed then like any other. The bar names it after `openAfter`.
         case starterOpen
+        /// Steam sets the game up (its install script: DirectX, Visual C++ … in the game's folder, SteamSetup): B goes back
+        /// at once – the setup runs on, and the game Steam starts after it is followed like any other. Nothing asks by itself:
+        /// it takes as long as it takes, and nothing went wrong.
+        case settingUp
 
-        var atOnce: Bool { self == .ownUpdate || self == .ownSaves || self == .steamAsks || self == .starterOpen }
+        var atOnce: Bool { self == .ownUpdate || self == .ownSaves || self == .steamAsks || self == .starterOpen || self == .settingUp }
     }
 
     struct Words: Equatable {
@@ -42,6 +46,8 @@ enum CurtainEscape {
         var updateStillFor: TimeInterval?
         /// When the player was last asked, whether by this or by pressing B.
         var askedAgo: TimeInterval?
+        /// Steam's setup runs, and no process of the game's (`Reason.settingUp`).
+        var settingUp = false
     }
 
     /// From here on B and Esc lead out: a cold Steam takes about this long.
@@ -62,6 +68,7 @@ enum CurtainEscape {
         if look.ownUpdate { return .ownUpdate }
         if look.ownSaves { return .ownSaves }
         guard look.waited >= openAfter else { return nil }
+        if look.settingUp { return .settingUp }
         guard look.updating else { return .storeQuiet }
         return (look.updateStillFor ?? 0) >= updateStuckAfter ? .updateStuck : .updating
     }
@@ -72,7 +79,7 @@ enum CurtainEscape {
         switch reason(look) {
         case .storeQuiet?: return look.waited >= askAfter
         case .updateStuck?: return true
-        case .updating?, .ownUpdate?, .ownSaves?, .steamAsks?, .starterOpen?, nil: return false
+        case .updating?, .ownUpdate?, .ownSaves?, .steamAsks?, .starterOpen?, .settingUp?, nil: return false
         }
     }
 
@@ -81,6 +88,8 @@ enum CurtainEscape {
     static func tipShows(_ reason: Reason, waited: TimeInterval) -> Bool {
         // A launcher's wait is calm at first: most hand the game back within half a minute.
         if reason == .starterOpen { return waited >= openAfter }
+        // Steam's setup is calm as any start that takes its time: B works from `openAfter`, the line comes at `tipAfter`.
+        if reason == .settingUp { return waited >= tipAfter }
         return reason.atOnce || waited >= tipAfter
     }
 
@@ -91,7 +100,7 @@ enum CurtainEscape {
         case .ownUpdate:
             return LaunchTip(symbols: symbols, text: pad == nil ? L10n.t("Esc stops for now, the update carries on next time")
                                                                 : L10n.t("Stop for now, the update carries on next time"))
-        case .ownSaves, .steamAsks, .starterOpen:
+        case .ownSaves, .steamAsks, .starterOpen, .settingUp:
             return LaunchTip(symbols: symbols, text: pad == nil ? L10n.t("Esc takes you back to Nightforge") : L10n.t("Back to Nightforge"))
         case .storeQuiet, .updating, .updateStuck:
             // No "Stuck?": nothing on the curtain says something's wrong while a start only takes its time (22.11.2026).
@@ -106,7 +115,7 @@ enum CurtainEscape {
 
     static func title(_ reason: Reason, game: String, store: String) -> String {
         switch reason {
-        case .storeQuiet, .ownUpdate, .ownSaves, .steamAsks, .starterOpen: return L10n.t("%@ isn't answering", store)
+        case .storeQuiet, .ownUpdate, .ownSaves, .steamAsks, .starterOpen, .settingUp: return L10n.t("%@ isn't answering", store)
         case .updating: return L10n.t("Steam is updating %@", game)
         case .updateStuck: return L10n.t("The update of %@ isn't moving", game)
         }
@@ -114,7 +123,7 @@ enum CurtainEscape {
 
     static func text(_ reason: Reason, game: String) -> String {
         switch reason {
-        case .storeQuiet, .ownUpdate, .ownSaves, .steamAsks, .starterOpen:
+        case .storeQuiet, .ownUpdate, .ownSaves, .steamAsks, .starterOpen, .settingUp:
             return L10n.t("Going back breaks nothing.")
         case .updating:
             return L10n.t("Steam keeps updating and starts the game afterwards.")

@@ -157,6 +157,18 @@ enum StartEvidence {
             End(event: .ended, reason: Reason.calledOffAtLauncher, picture: picture, seconds: seconds)
         }
 
+        /// The player quit while Steam set the game up – its install script, the redistributables in its folder (SteamSetup) –
+        /// before the game came: its way wasn't tried, so not judged.
+        static func quitInSetup(seconds: Int) -> End {
+            End(event: .ended, reason: Reason.quitInSetup, seconds: seconds)
+        }
+
+        /// The player went back to Nightforge, or a new Play came, while Steam set the game up: its way wasn't tried. Steam's
+        /// setup runs on, and the game it starts after it is followed like any other.
+        static func calledOffInSetup(seconds: Int) -> End {
+            End(event: .ended, reason: Reason.calledOffInSetup, seconds: seconds)
+        }
+
         /// Called off by a new start: how it would have gone isn't known.
         static func calledOffByNewStart(picture: Bool, seconds: Int, diagnosis: [String]? = nil) -> End {
             End(event: .ended, reason: Reason.calledOffByNewStart, diagnosis: diagnosis, picture: picture, seconds: seconds)
@@ -197,6 +209,8 @@ enum StartEvidence {
         static let newerStart = "a newer start of the game began before its end was on record"
         static let noJudgement = "its start's turn ended with no end on record"
         static let settingsFixed = "ended before its picture: the game's settings file was fixed, the same way starts again"
+        static let quitInSetup = "quit by the player while Steam set the game up"
+        static let calledOffInSetup = "called off while Steam set the game up"
     }
 
     private static let openLock = NSLock()
