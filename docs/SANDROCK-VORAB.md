@@ -57,4 +57,4 @@ also aus dem, was installiert wurde, nicht aus dem Laufwerk. Version, Programmko
 - Unity ist **2021.3**, nicht 2019.4; Zwischenware eos, steamworks, wwise; d3d11, 64 Bit, kein Anti-Cheat. Geladen wurde auch auf dem DXMT-Weg
   D3DMetals `nvapi64.dll`, das Reflex-Modul des Spiels springt dort auf 0.
 - Folge: die Regel „nvidia-reflex“ greift bei diesem Sprung (nvapi64 und nvngx aus, derselbe Weg noch einmal), auf DXMT und DXVK, **nie auf D3DMetal**:
-  dort bleibt das Rezept wie in dem Lauf, der trug. **Nicht belegt**, dass Sandrock damit auf DXMT läuft; dafür fehlt der Lauf. Bild, Ton und Pad auf D3DMetal sind ungeprüft.
+  dort bleibt das Rezept wie in dem Lauf, der trug. Am 21.12. um 14:42 belegt: Mit dem Mittel läuft Sandrock auf DXMT (Bild 7 s nach dem zweiten Start, fest 60 FPS), Einzelheiten in `docs/TODO.md`. Bild, Ton und Pad auf D3DMetal sind ungeprüft.

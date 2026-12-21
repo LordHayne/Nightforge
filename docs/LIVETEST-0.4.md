@@ -28,7 +28,7 @@ Was Claude aus den Protokollen liest: [TESTRUNDE-21-12.md](TESTRUNDE-21-12.md).
 
 **4. My Time at Sandrock, erster Start · 15 min** · vorher [SANDROCK-VORAB.md](SANDROCK-VORAB.md)
 - Nur Spielen drücken und warten, bis du im Spiel bist; nichts beenden. „Startet nicht?“: „Weiter warten“.
-- Stand nach dem Nachtlauf: dxmt und dxvk stürzen ab (Sprung auf 0 aus `GfxPluginNVIDIAReflex.dll`), d3dmetal läuft (58 FPS). Das neue Mittel („nvidia-reflex“, nvapi64 und nvngx aus, nur auf DXMT und DXVK) prüft der Koordinator nach dem Einspielen selbst mit dem Spieletest; **ob es trägt, ist nicht belegt**. Für dich bleibt hier nur das Spielen auf D3DMetal.
+- Stand nach dem Nachtlauf: dxmt und dxvk stürzen ab (Sprung auf 0 aus `GfxPluginNVIDIAReflex.dll`), d3dmetal läuft (58 FPS). Das neue Mittel („nvidia-reflex“, nvapi64 und nvngx aus, nur auf DXMT und DXVK) trägt: Am 21.12. um 14:42 kam im Spieletest nach einem Absturz das Bild auf dxmt, danach fest 60 FPS. Für dich bleibt das Spielen auf DXMT: Bild, Ton und Controller.
 - 10 min mit dem Pad spielen. Achten: Bild, Ton, Pad in Ordnung?
 
 **5. Dead Island 2 am Fernseher · 20 min**

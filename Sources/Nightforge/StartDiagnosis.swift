@@ -133,8 +133,8 @@ struct StartDiagnosis: Equatable {
             }.map { ($0.summary, .dllsOff(["nvapi64", "nvngx"])) }
         }),
         // Unity's Reflex module jumping to 0 (My Time at Sandrock, 21.12.2026, on DXMT and on DXVK, with D3DMetal's
-        // nvapi64 loaded): the same remedy, tried on that evidence – NOT proven to carry the game: no start with
-        // nvapi64 off has been seen there yet (docs/LIVETEST-0.4.md). Its own name, so that what was learned says
+        // nvapi64 loaded): the same remedy. It carries the game: a game test of 21.12.2026 had a picture on DXMT with
+        // nvapi64 off, right after the same crash (docs/TODO.md). Its own name, so that what was learned says
         // where it came from: on D3DMetal it is never applied (StartRecipe.Learned.dllsOff(on:), NextStart.after).
         // Only this module and only a jump to 0; a crash elsewhere in the module stays without a remedy.
         (reflexRule, { finding in
