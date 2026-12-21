@@ -364,8 +364,8 @@ und englisch, vorher/nachher steht dort.
 Zweig `plan04-0712-04` (956fe20f). Braucht den Testbau, ein Epic- oder GOG-Spiel mit **wirklich** wartendem Update, am
 Netzteil. Der Schalter „Epic-, GOG- und Steam-Spiele aktuell halten“ in Einstellungen › Allgemein ist ab Werk aus.
 
-- [ ] (1) Schalter an: `wine.log` „Background update: … begins“, auf Home die Zeile „… wird im Hintergrund aktualisiert“, am
-  Ende „… wurde aktualisiert“.
+- [ ] (1) Schalter an: `wine.log` „Background update: … begins“, oben in der Kopfleiste der Ring mit der Zahl der offenen
+  Updates, in seiner Liste das Spiel mit Prozent; ist es durch, steht es unter „Fertig“, solange noch ein anderes offen ist.
 - [ ] (2) Während des Updates ein anderes Spiel starten. **Sehen:** „called off“, kein `legendary`/`gogdl` mehr in `ps`, das
   Spiel startet normal.
 - [ ] (3) Genau das aktualisierende Spiel starten. **Sehen:** „Aktualisieren & spielen“ macht dort weiter, wo es stand.
@@ -414,6 +414,13 @@ Hintergrund-Updates aus.
 - [ ] (6) Nach dem nächsten Steam-Start: „Updates: … has its own update behaviour back (2 → 0)“ im Protokoll und `AutoUpdateBehavior "0"`.
 - [ ] (7) Epic oder GOG: wie (1) und (2), ohne Steam. Einmal ohne Netz drücken: der Knopf wird „Spielen“, eine Zeile sagt warum.
 - [ ] (8) Alles einmal nur mit dem Controller (Ⓐ auf dem Knopf).
+- [ ] (9) Der Ring neben „Launcher n/n“. **Sehen:** auf Startseite, Bibliothek, Spielseite und Launcher-Seite dieselbe Zahl wie Spiele mit
+  offenem Update; ohne offenes Update kein Ring. Klick oder Ⓐ öffnet die Liste, Ⓑ schließt sie, Ⓐ auf einer Zeile öffnet die Spielseite.
+- [ ] (10) Während Steam lädt, Liste offen lassen. **Sehen:** Prozent und Ring laufen mit, unter dem Bild des Spiels nur der Strich am Fuß;
+  „Steam lädt nacheinander“ steht da, sobald zwei Steam-Updates offen sind. Eine Steam-Meldung im Protokoll gibt es dafür nicht.
+- [ ] (11) Ein eigenes, noch wartendes Update in der Liste mit „Abbrechen“ zurücknehmen. **Sehen:** es steht wieder ohne „Abbrechen“ unter
+  „Warten“, der Knopf auf der Spielseite heißt wieder „Aktualisieren“.
+- [ ] (12) Am Fernseher mit großer Schrift: nichts in der Kopfleiste oder der Liste ist abgeschnitten, die Liste rollt mit dem Steuerkreuz.
 
 **Buchstaben-Sprung** (5 min), Bibliothek mit Sortierung „Name“:
 

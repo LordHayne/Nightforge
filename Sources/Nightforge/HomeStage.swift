@@ -89,7 +89,8 @@ struct HomeStage: View {
                 let index = model.homeRail[item.place]
                 let game = model.games[index]
                 StageCover(game: game, front: front, width: width, shade: Self.shades[step], facts: TypoCover.line(model.info(for: game)),
-                           progress: { if case .downloading(let fraction) = game.shown.install { return fraction ?? 0 } else { return nil } }())
+                           progress: { if case .downloading(let fraction) = game.shown.install { return fraction ?? 0 } else { return nil } }(),
+                           updates: model.updatesBoard)
                     .modifier(CardMenuButton(shown: front) { model.openQuickMenu(at: index) })
                     .modifier(GameCardMenu(game: game))
             } else {
@@ -161,6 +162,7 @@ private struct StageCover: View {
     let facts: String?
     /// A download's progress, along the bottom edge.
     let progress: Double?
+    let updates: UpdatesBoard
     @State private var cover: NSImage?
 
     var body: some View {
@@ -202,13 +204,9 @@ private struct StageCover: View {
         }
         .overlay(alignment: .bottom) {
             if front, let progress {
-                GeometryReader { geo in
-                    ZStack(alignment: .leading) {
-                        Rectangle().fill(Theme.night.opacity(0.75))
-                        Rectangle().fill(Theme.sodium).frame(width: geo.size.width * progress)
-                    }
-                }
-                .frame(height: 8)
+                CoverBar(fraction: progress, height: 8)
+            } else if front, game.pendingUpdate != nil {
+                UpdateCoverBar(id: game.gameID, board: updates)
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))

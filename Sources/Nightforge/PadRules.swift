@@ -13,6 +13,7 @@ enum PadRules {
         var lightbox = false
         /// The list a library chip opened.
         var list = false
+        /// The panel under the top bar: the downloads, or the open updates.
         var downloads = false
         var options = false
         /// A control highlighted in the main window.
@@ -109,6 +110,13 @@ enum PadRules {
     /// A step that finds nothing more in its Home part: back to the games when it points at them.
     static func homeLeaves(_ zone: PadZone?, dy: Int) -> Bool {
         (zone == .game && dy < 0) || (zone == .top && dy > 0) || (zone == .extra && dy < 0)
+    }
+
+    /// The launcher page: its cards are all the pad has there, and up from the topmost goes to the updates' ring in the top
+    /// bar while there is one; from the ring any way down leads back. nil: the step stays among the cards.
+    static func cardsLeave(_ zone: PadZone?, dy: Int, ring: Bool) -> PadZone? {
+        if zone == .top { return dy > 0 ? .panel : nil }
+        return ring && dy < 0 ? .top : nil
     }
 
     /// A sideways step the game's buttons have no more room for goes right to the card at the foot (Epic's free

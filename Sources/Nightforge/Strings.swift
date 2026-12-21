@@ -1131,6 +1131,13 @@ enum L10n {
         "An update is waiting": "Ein Update wartet",
         "Installed, update waiting": "Installiert, Update wartet",
 
+        // The updates' ring and list (UpdatesPanel)
+        "Updates": "Updates",
+        "Updates – loading: %ld, waiting: %ld": "Updates – lädt: %ld, wartet: %ld",
+        "Steam loads one after the other": "Steam lädt nacheinander",
+        "Waiting": "Warten",
+        "waiting": "wartet",
+
         // Update: it only loads (PlayerUpdates)
         "Update · %@": "Aktualisieren · %@",
         "Update": "Aktualisieren",
@@ -1451,9 +1458,7 @@ enum L10n {
         "Hold: A–Z": "Halten: A–Z",
         "Keep Epic, GOG and Steam games up to date": "Epic-, GOG- und Steam-Spiele aktuell halten",
         "While Nightforge is open and the Mac is plugged in, updates load one after the other. They wait while you play or download something, and on a personal hotspot.": "Solange Nightforge offen ist und der Mac am Netzteil hängt, laden Updates nacheinander. Sie warten, während du spielst oder etwas lädst, und am persönlichen Hotspot.",
-        "%@ is updating in the background": "%@ wird im Hintergrund aktualisiert",
         "%@ was updated": "%@ wurde aktualisiert",
-        "%ld games were updated": "%ld Spiele wurden aktualisiert",
         "Options · Hold: Quick menu": "Optionen · Halten: Schnellmenü",
         "Play Later": "Später spielen",
         "Add to Play Later": "Zu „Später spielen“ hinzufügen",

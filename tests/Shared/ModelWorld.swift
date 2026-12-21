@@ -33,6 +33,9 @@ enum ModelWorld {
         TestDefaults.useWorkFolder()
         TestDrives.none()  // no drive, whatever is plugged into this Mac or mounted by another series meanwhile
         URLProtocol.registerClass(NoNetwork.self)
+        // Epic's free game of the week is asked with a session of its own, which NoNetwork doesn't see: a test that draws the
+        // whole LibraryView (it calls startInput) would really ask Epic. Off for every test here, only in memory.
+        UserDefaults.standard.register(defaults: [EpicFreeGames.switchKey: false])
         _ = NSApplication.shared  // the model asks NSApp whether it's in front; no window, no Dock icon without run()
         try? FileManager.default.createDirectory(at: steamapps, withIntermediateDirectories: true)
         FileManager.default.createFile(atPath: Engine.steamRoot.appendingPathComponent("steam.exe").path, contents: Data())

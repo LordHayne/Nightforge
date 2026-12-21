@@ -187,8 +187,8 @@ final class InputRouter {
         }
         if model.quickMenu != nil || model.launcherMenuOpen { return handleMenuKey(code, in: window, model) }
         if window.firstResponder is NSText { return false }
-        if model.showsLauncherCards, handleCardKey(code, in: window, model) { return true }
-        if PadRules.panelHasKeys(downloads: model.showingDownloads, list: model.libraryMenu != nil, lightbox: model.lightbox != nil) {
+        if model.showsLauncherCards, !model.topPanelOpen, handleCardKey(code, in: window, model) { return true }
+        if PadRules.panelHasKeys(downloads: model.topPanelOpen, list: model.libraryMenu != nil, lightbox: model.lightbox != nil) {
             return handlePanelKey(code, chars, in: window, model)
         }
 
@@ -207,7 +207,7 @@ final class InputRouter {
             return true
         case 53:                                         // Esc
             if model.lightbox != nil { model.lightbox = nil; return true }
-            if model.showingDownloads { model.showingDownloads = false; return true }
+            if model.topPanelOpen { (model.showingDownloads, model.showingUpdates) = (false, false); return true }
             if let menu = model.libraryMenu { model.closeLibraryMenu(menu); return true }
             if model.awaitingSteam { model.cancelLaunch(); return true }
             if model.back() { return true }
@@ -250,27 +250,38 @@ final class InputRouter {
     /// The four launcher cards: ←/→ between them (↑/↓ reach "Continue"), Return on the one selected,
     /// Esc back. False for the keys they leave alone.
     private func handleCardKey(_ code: UInt16, in window: NSWindow, _ model: LibraryModel) -> Bool {
-        let focus = PadFocus.shared
         switch code {
-        case 123: focus.move(dx: -1, dy: 0, in: window, within: .panel)
-        case 124: focus.move(dx: 1, dy: 0, in: window, within: .panel)
-        case 125: focus.move(dx: 0, dy: 1, in: window, within: .panel)
-        case 126: focus.move(dx: 0, dy: -1, in: window, within: .panel)
-        case 36, 76: focus.focusedItem(in: window)?.activate()
+        case 123: moveAmongCards(-1, 0, in: window, model)
+        case 124: moveAmongCards(1, 0, in: window, model)
+        case 125: moveAmongCards(0, 1, in: window, model)
+        case 126: moveAmongCards(0, -1, in: window, model)
+        case 36, 76: PadFocus.shared.focusedItem(in: window)?.activate()
         case 53: model.back()
         default: return false
         }
         return true
     }
 
-    /// The open downloads panel or a chip's list has the keys, as it has the pad (`perform`): the arrows
+    /// A step on the launcher page: among its cards, and up from them to the updates' ring (PadRules.cardsLeave).
+    private func moveAmongCards(_ dx: Int, _ dy: Int, in window: NSWindow, _ model: LibraryModel) {
+        let focus = PadFocus.shared
+        let zone = focus.focusedZone(in: window)
+        if zone != .top, focus.move(dx: dx, dy: dy, in: window, within: .panel) { return }
+        switch PadRules.cardsLeave(zone, dy: dy, ring: model.updatesBoard.list.open > 0) {
+        case .top: focus.focus(UpdatesButton.id)
+        case .panel: model.focusLauncherCards()
+        default: break
+        }
+    }
+
+    /// The open downloads panel, the updates' or a chip's list has the keys, as it has the pad (`perform`): the arrows
     /// between its controls, Return on the one highlighted, Esc closes it, and D the downloads as it
     /// opened them. Nothing reaches the games behind it.
     private func handlePanelKey(_ code: UInt16, _ chars: String, in window: NSWindow, _ model: LibraryModel) -> Bool {
         let focus = PadFocus.shared
         switch code {
         case 53:
-            if model.showingDownloads { model.showingDownloads = false } else if let menu = model.libraryMenu { model.closeLibraryMenu(menu) }
+            if model.topPanelOpen { (model.showingDownloads, model.showingUpdates) = (false, false) } else if let menu = model.libraryMenu { model.closeLibraryMenu(menu) }
         case 123: focus.move(dx: -1, dy: 0, in: window, within: .panel)
         case 124: focus.move(dx: 1, dy: 0, in: window, within: .panel)
         case 125: focus.move(dx: 0, dy: 1, in: window, within: .panel)
@@ -372,7 +383,7 @@ final class InputRouter {
     /// panel, nor to the library's search field under the pointer.
     private func mayGesture(_ event: NSEvent) -> Bool {
         guard let model, let main = Self.mainWindow, event.window === main, dialog == nil, !panelOpen,
-              !model.showingDownloads, !model.showingOptions, model.quickMenu == nil, model.macSetup == nil else { return false }
+              !model.topPanelOpen, !model.showingOptions, model.quickMenu == nil, model.macSetup == nil else { return false }
         return !(model.route == .library && SwipeStage.shared.pointer(Self.topLeft(event), isOn: .search))
     }
 
@@ -579,7 +590,7 @@ final class InputRouter {
                 // One press, one level: the innermost thing open goes first.
                 let open = PadRules.Open(overlay: self.reach == .overlay, sheet: self.dialog != nil, modal: NSApp.modalWindow != nil,
                                          lightbox: model.lightbox != nil, list: model.libraryMenu != nil,
-                                         downloads: model.showingDownloads, options: model.showingOptions, highlight: highlight,
+                                         downloads: model.topPanelOpen, options: model.showingOptions, highlight: highlight,
                                          gamePage: model.route.isDetail || model.showsLauncherCards, awaitingSteam: model.awaitingSteam,
                                          curtain: GameBackdrop.isRaised, curtainEscape: model.curtainEscapeOpen, quickMenu: model.quickMenu != nil,
                                          launcherMenu: model.launcherMenuOpen, signIn: model.signingIn != nil)
@@ -590,7 +601,7 @@ final class InputRouter {
                 case .launcherMenu: model.closeLauncherMenu()
                 case .lightbox: model.lightbox = nil
                 case .list: model.libraryMenu.map(model.closeLibraryMenu)
-                case .downloads: model.closeDownloads()
+                case .downloads: model.closeTopPanel()
                 case .highlight: PadFocus.shared.clear()  // from the buttons back to the games
                 case .options: model.showingOptions = false
                 case .sheet:
@@ -793,7 +804,7 @@ final class InputRouter {
         }
         defer { viewChorded = false }
         guard let model, reach == .app, model.signingIn == nil else { return }
-        let others = dialog != nil || model.showingDownloads || model.libraryMenu != nil || model.quickMenu != nil || model.lightbox != nil
+        let others = dialog != nil || model.topPanelOpen || model.libraryMenu != nil || model.quickMenu != nil || model.lightbox != nil
             || keyboardHasPad || curtainCovers
         switch PadRules.viewButton(menuOpen: model.launcherMenuOpen, levelsFree: !others && reach == .app,
                                    firstStart: model.showsFirstStart, cards: model.showsLauncherCards, chorded: viewChorded) {
@@ -1165,7 +1176,7 @@ final class InputRouter {
     /// a game's quick menu, a big screenshot, the launcher menus, a store's sign-in, the curtain.
     private var panelOpen: Bool {
         guard let model else { return false }
-        return model.showingDownloads || model.libraryMenu != nil || model.quickMenu != nil || model.lightbox != nil
+        return model.topPanelOpen || model.libraryMenu != nil || model.quickMenu != nil || model.lightbox != nil
             || model.launcherMenuOpen || model.showsLauncherCards || model.signingIn != nil || model.padKeyboard != nil
             || curtainCovers
     }
@@ -1247,7 +1258,7 @@ final class InputRouter {
     private func primary() {
         guard let model, !model.showingOptions, model.macSetup == nil, model.signingIn == nil else { return }
         // A menu the mouse opened has no highlight yet: the first press shows where you are.
-        if model.quickMenu != nil || model.launcherMenuOpen {
+        if model.quickMenu != nil || model.launcherMenuOpen || model.topPanelOpen {
             if let main = Self.mainWindow { PadFocus.shared.move(dx: 0, dy: 1, in: main, within: .panel) }
             return
         }
@@ -1305,9 +1316,13 @@ final class InputRouter {
             if step.dx != 0 { model.lightbox?.step(step.dx) }
             return true
         }
-        // An open panel (downloads, a chip's list, a quick menu, the launcher menus) keeps the pad: its
+        if model.showsLauncherCards, !model.topPanelOpen, !model.launcherMenuOpen, let main = Self.mainWindow, padWindow === main {
+            moveAmongCards(step.dx, step.dy, in: main, model)
+            return false
+        }
+        // An open panel (downloads, updates, a chip's list, a quick menu, the launcher menus) keeps the pad: its
         // controls only, entering it from wherever the highlight was.
-        if model.showingDownloads || model.libraryMenu != nil || model.quickMenu != nil || model.launcherMenuOpen || model.showsLauncherCards,
+        if model.topPanelOpen || model.libraryMenu != nil || model.quickMenu != nil || model.launcherMenuOpen || model.showsLauncherCards,
            let main = Self.mainWindow, padWindow === main {
             PadFocus.shared.move(dx: step.dx, dy: step.dy, in: main, within: .panel)
             return false

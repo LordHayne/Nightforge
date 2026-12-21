@@ -315,7 +315,7 @@ struct DarkProofLine: View {
 
     var body: some View {
         ZStack(alignment: .topTrailing) {
-            if let proof = watch.line, !model.gameOnScreen, !model.showingDownloads {
+            if let proof = watch.line, !model.gameOnScreen, !model.topPanelOpen {
                 line(proof)
                     .padding(.top, Theme.margins.top + 48)  // below the top bar, under the ring
                     .padding(.trailing, Theme.gutter)

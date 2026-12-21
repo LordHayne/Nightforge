@@ -10,6 +10,7 @@ final class LibraryModel: ObservableObject {
         didSet {
             ownedGames = nil
             mergeCards()
+            refreshUpdates()
         }
     }
     /// One card per game: `allGames` with a game from several stores merged (DuplicateGames).
@@ -76,6 +77,7 @@ final class LibraryModel: ObservableObject {
             lightbox = nil
             launcherMenuOpen = false
             launcherMenuReturn = nil
+            showingUpdates = false
             // The pad's highlight stays with the level it was on (a chip kept behind a game's page).
             PadFocus.shared.clear()
         }
@@ -90,7 +92,9 @@ final class LibraryModel: ObservableObject {
     /// On Home, the "All games" tile after the rail is selected instead of a game.
     @Published private(set) var homeOnAllGames = false
     /// Games hidden from the library, pinned to Home and on the Play Later list (GameMarks).
-    @Published private(set) var hiddenGames = GameMarks.load(.hidden)
+    @Published private(set) var hiddenGames = GameMarks.load(.hidden) {
+        didSet { refreshUpdates() }
+    }
     @Published private(set) var pinnedGames = GameMarks.load(.pinned)
     /// Taken off Home until played again (HomeRemovals).
     @Published private(set) var offHome = HomeRemovals.load()
@@ -222,8 +226,19 @@ final class LibraryModel: ObservableObject {
 
     /// The downloads panel under the top bar's ring (D).
     @Published var showingDownloads = false {
-        didSet { if showingDownloads && !oldValue { refreshLowSpace() } }
+        didSet {
+            guard showingDownloads, !oldValue else { return }
+            showingUpdates = false
+            refreshLowSpace()
+        }
     }
+    /// The list of open updates under its ring beside it (UpdatesPanel).
+    @Published var showingUpdates = false {
+        didSet { if showingUpdates && !oldValue { showingDownloads = false } }
+    }
+    /// What that ring and the list show.
+    let updatesBoard = UpdatesBoard()
+    var updatesFollowed: AnyCancellable?
     /// What Steam is downloading now, in the library's order.
     var downloads: [Game] { allGames.filter { Self.isDownloading($0.install) } }
     /// Speed and time left of each download.
@@ -374,6 +389,7 @@ final class LibraryModel: ObservableObject {
                         gog.objectWillChange.sink { [weak self] _ in self?.storeChanged() }]
         epic.changed = { [weak self] in self?.reload(quiet: true) }
         watchDrives()
+        followUpdates()
         epic.downloadFailed = { [weak self] name, reason, addOn in
             self?.errorMessage = addOn
                 ? L10n.t("The add-on %@ didn't download: %@. Its game is ready – the add-on follows with its next Update & Play.", name, reason)
@@ -483,6 +499,7 @@ final class LibraryModel: ObservableObject {
         Quit.modelSheets = { [weak self] in self?.openSheets ?? [] }
         watchRunningGames()
         watchForUpdates()
+        watchSteamLoads()
         beginWakeWatch()
         NotificationCenter.default.addObserver(forName: .NSProcessInfoPowerStateDidChange, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.lowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled }

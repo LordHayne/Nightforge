@@ -25,6 +25,17 @@ lang nicht, bietet der Knopf wieder „Aktualisieren & spielen“ an. Ist Epic o
   Nightforge nicht. Battle.net bleibt, wie es ist.
 - [ ] Beim Beenden von Nightforge hält ein Epic- oder GOG-Update an und macht beim nächsten Druck dort weiter (ein Download läuft weiter).
 
+**Der Ring für alle offenen Updates** (Thomas' Wahl: Variante B, der Ring neben „Launcher n/n“). Kopfleiste auf jeder Seite, alle Stores: ein
+Ring mit der Zahl (lädt + wartet), nichts offen = kein Ring. Klick oder Ⓐ öffnet die Liste: lädt (Größe und Prozent), wartet, fertig;
+Wartende nach dem Alphabet, weil niemand weiß, in welcher Reihenfolge die Stores sie nehmen. Eine Zeile führt zur Seite des Spiels, wo
+„Aktualisieren“ es vorzieht. Er ersetzt die Zeile auf der Startseite (`UpdatesNote`). Regeln in `UpdatesBoard.swift`, Oberfläche in
+`UpdatesPanel.swift`: eigenes Objekt neben dem LibraryModel, damit ein Prozent mehr nur Ring, offene Liste und die Karte des Spiels neu
+zeichnet. Was Steam von selbst lädt, sagen seine Manifeste (alle 3 bis 30 s, nur die der offenen Updates); eines, das 5 min kein Byte
+weiterkommt, zählt wieder als wartend. „Fertig“ gilt, bis nichts mehr offen ist, und beginnt nach einem Neustart leer. In einer engen
+Kopfleiste weicht der Schriftzug „Nightforge“ seinem Zeichen.
+- [ ] Ⓨ öffnet die Liste nicht: Ⓨ ist überall die Suche. Wahl für Thomas, ob eine andere Taste dafür frei werden soll.
+- [ ] Live: Block A6c, Punkte 9 bis 12.
+
 ## Steam-Bibliothek nur mit den installierten Spielen (Befund Thomas 20.12. 23:56, `claude/steam-appinfo-04`)
 
 Der Filter „Steam“ zeigte nur noch die zwei Spiele auf diesem Mac; die gekauften zum Laden und die auf dem Laufwerk „Games“ (sonst mit
@@ -4485,7 +4496,7 @@ pixelgleich mit vorher, außer den Korrekturen unten. In der echten App prüfen:
     - Wartet bei: Spiel oder Start (danach 2 min), Download des Nutzers, Akku oder schwachem Netzteil, Stromsparmodus,
       Hotspot/Datensparmodus/offline, offenen Optionen, Einstellungen oder Schnellmenü, Verschieben, Deinstallieren,
       offener Spielseite desselben Stores. Unter 10 GB frei lädt es nichts. Beim Beenden endet das Update mit.
-    - Home: „… wird im Hintergrund aktualisiert“, danach „3 Spiele wurden aktualisiert“ bis zum nächsten Spiel.
+    - Zu sehen im Ring der Kopfleiste und seiner Liste (seit 21.12., vorher eine Zeile auf der Startseite).
     - **Risiko, offen:** Wird ein Update abgebrochen und das Spiel dann **offline** gestartet, startet es wie bei
       „Aktualisieren & spielen“ ohne Update, auch wenn schon Dateien getauscht sind. Ob ein halb aktualisiertes Spiel
       dann läuft, ist nicht geprüft.

@@ -49,6 +49,7 @@ struct LibraryView: View {
                         EmptyView()
                     case .launchers:
                         LauncherPage()
+                            .padReachable(!model.topPanelOpen)  // its cards are a panel to the pad, as that one is
                             .transition(.opacity)
                     }
                 }
@@ -59,17 +60,13 @@ struct LibraryView: View {
                     .padding(.bottom, Theme.margins.bottom)
             }
 
-            if model.showingDownloads {
+            if model.topPanelOpen {
                 // A click beside the panel closes it, like a popover.
                 Color.black.opacity(0.001)
                     .ignoresSafeArea()
                     .contentShape(Rectangle())
-                    .onTapGesture { model.showingDownloads = false }
-                DownloadsPanel()
-                    .padZone(.panel)
-                    .padding(.top, Theme.margins.top + 48)  // below the top bar (its margin + 38), right under the downloads ring
-                    .padding(.trailing, Theme.gutter)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                    .onTapGesture { (model.showingDownloads, model.showingUpdates) = (false, false) }
+                TopPanel()
                     .transition(.opacity.combined(with: .offset(y: -8)))
             }
 
@@ -133,6 +130,7 @@ struct LibraryView: View {
         .animation(.easeOut(duration: 0.16), value: model.libraryMenu)
         .animation(.easeOut(duration: 0.14), value: model.quickMenu)
         .animation(.easeOut(duration: 0.18), value: model.showingDownloads)
+        .animation(.easeOut(duration: 0.18), value: model.showingUpdates)
         .animation(.easeOut(duration: 0.28), value: model.heroGame?.id)
         .animation(.easeOut(duration: 0.22), value: model.route)
         // A changed version moves the game to another Steam: scan again.
@@ -360,10 +358,7 @@ private struct HomeLevel: View {
                 ZStack(alignment: .leading) {
                     HomeStage()
                         .padding(.leading, geo.size.width * 0.36)
-                    VStack(alignment: .leading, spacing: 8) {
-                        LowSpaceNote()
-                        UpdatesNote(updater: model.backgroundUpdates)
-                    }
+                    LowSpaceNote()
                         .padding(.horizontal, Theme.gutter)
                         .padding(.top, 8)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -1160,19 +1155,42 @@ private struct Backdrop: View {
 
 // MARK: - Top bar
 
-private struct TopBar: View {
+/// What a ring in the top bar opened: the downloads, or the open updates.
+struct TopPanel: View {
+    @EnvironmentObject private var model: LibraryModel
+
+    var body: some View {
+        Group {
+            if model.showingUpdates { UpdatesPanel(board: model.updatesBoard) } else { DownloadsPanel() }
+        }
+        .padZone(.panel)
+        .padding(.top, Theme.margins.top + 48)  // below the top bar (its margin + 38), right under the rings
+        .padding(.trailing, Theme.gutter)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+    }
+}
+
+struct TopBar: View {
     @EnvironmentObject private var model: LibraryModel
 
     var body: some View {
         HStack(spacing: 12) {
-            HStack(spacing: 8) {
+            // A tight bar (small window, larger text, a pad's L1 and R1, the battery, both rings): the name goes, its sign stays.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    NightforgeMark()
+                        .frame(height: 17)
+                    Text("Nightforge")
+                        .displayFont(15)
+                        .foregroundStyle(Theme.ink)
+                        .fixedSize()
+                }
                 NightforgeMark()
                     .frame(height: 17)
-                Text("Nightforge")
-                    .displayFont(15)
-                    .foregroundStyle(Theme.ink)
             }
-            .accessibilityElement(children: .combine)
+            .layoutPriority(1)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Nightforge")
             if !model.allGames.isEmpty {
                 SectionSwitch()
                     .fixedSize()
@@ -1229,6 +1247,7 @@ private struct TopBar: View {
             } else if let warning = model.chargerWarning {
                 ChargerPill(warning: warning, power: model.power)
             }
+            UpdatesButton(board: model.updatesBoard)
             // Downloads and settings share one piece of glass. No rescan button: the library refreshes
             // by itself (each time Nightforge comes forward); ⌘R and the menu stay for the rare miss (8.11.).
             HStack(spacing: 2) {
@@ -1992,6 +2011,8 @@ private struct PlayButton: View {
                 Text(title)
                     .displayFont(compact ? 14 : 17)
                     .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)  // in large text it gets smaller before its size or percent is cut off
             }
             .foregroundStyle(Theme.night)
             .padding(.horizontal, compact ? 20 : 32)
@@ -2050,6 +2071,7 @@ struct CoverCard: View {
     var width = CoverSize.regular.width
     /// The line under the name on a cover without art (TypoCover.line).
     var facts: String?
+    let updates: UpdatesBoard
     let openMenu: () -> Void
     @State private var cover: NSImage?
     @Environment(\.reduceMotion) private var reduceMotion
@@ -2209,15 +2231,7 @@ struct CoverCard: View {
     @ViewBuilder private var installBadge: some View {
         switch shown.install {
         case .installed where game.pendingUpdate != nil:
-            HStack {
-                Spacer()
-                Image(systemName: "arrow.triangle.2.circlepath.circle.fill")
-                    .font(size: 20, weight: .semibold, scales: false)
-                    .foregroundStyle(Theme.ink, Theme.night.opacity(0.7))
-                    .padding(8)
-                    .help(L10n.t("An update is waiting"))
-            }
-            .frame(maxHeight: .infinity, alignment: .bottom)
+            UpdateBadge(id: game.gameID, board: updates)
         case .installed:
             EmptyView()
         case .notInstalled where shown.onUnpluggedDrive:
@@ -2257,16 +2271,7 @@ struct CoverCard: View {
             }
             .frame(maxHeight: .infinity, alignment: .bottom)
         case .downloading(let fraction):
-            VStack(spacing: 0) {
-                Spacer()
-                GeometryReader { geo in
-                    ZStack(alignment: .leading) {
-                        Rectangle().fill(Theme.night.opacity(0.75))
-                        Rectangle().fill(Theme.sodium).frame(width: geo.size.width * (fraction ?? 0))
-                    }
-                }
-                .frame(height: 6)
-            }
+            CoverBar(fraction: fraction ?? 0)
         }
     }
 }
@@ -2304,7 +2309,7 @@ private struct HintBar: View {
             }
             if model.showsLauncherCards {
                 LauncherHints()
-            } else if model.launcherMenuOpen {
+            } else if model.launcherMenuOpen || model.topPanelOpen {
                 Hint(controller ? .pad(pad.confirm) : .key("↵"), text: L10n.t("Select"))
                 Hint(controller ? .pad(pad.stick) : .key("↑ ↓"), text: L10n.t("Move"))
                 Hint(controller ? .pad(pad.back) : .key("esc"), text: L10n.t("Close"))
@@ -2388,7 +2393,7 @@ private struct HintBar: View {
     /// Where B goes with a control highlighted: an open panel closes, a game's page goes back, Home
     /// and the library go back to their games.
     private var backWithHighlight: String {
-        if model.showingDownloads || model.libraryMenu != nil || model.quickMenu != nil { return L10n.t("Close") }
+        if model.topPanelOpen || model.libraryMenu != nil || model.quickMenu != nil { return L10n.t("Close") }
         switch model.route {
         case .detail(_, let from): return from == .home ? L10n.t("Home") : L10n.t("Library")
         case .home, .library, .launchers: return L10n.t("To the games")

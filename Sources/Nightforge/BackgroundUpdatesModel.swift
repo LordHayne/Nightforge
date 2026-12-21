@@ -139,20 +139,3 @@ final class NetworkCost: @unchecked Sendable {
         return free.withLock { $0 }
     }
 }
-
-/// Home's one quiet line about updates in the background; nothing when there's nothing to say.
-struct UpdatesNote: View {
-    @ObservedObject var updater: BackgroundUpdater
-
-    var body: some View {
-        if let text = updater.note {
-            Label(text, systemImage: updater.updating == nil ? "checkmark.circle" : "arrow.down.circle")
-                .font(size: 12, weight: .medium)
-                .foregroundStyle(Theme.muted)
-                .lineLimit(1)
-                .padding(.horizontal, 12)
-                .frame(height: 30)
-                .background(GlassBackground(glass: .regular, shape: Capsule()))
-        }
-    }
-}

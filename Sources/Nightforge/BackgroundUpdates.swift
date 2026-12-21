@@ -124,8 +124,8 @@ extension UpdateWork {
 @MainActor
 final class BackgroundUpdater: ObservableObject {
     @Published private(set) var updating: UpdatePlanner.Candidate?
-    /// The games brought up to date since the last game was on, for Home's quiet line.
-    @Published private(set) var updated: [String] = []
+    /// How far that one is, in whole percent; nil until its store says.
+    @Published private(set) var percent: Int?
 
     weak var work: UpdateWork?
     var now: () -> Date = Date.init
@@ -153,13 +153,11 @@ final class BackgroundUpdater: ObservableObject {
         guard work.updatesEnabled else {
             await stepAside()
             releaseSteam(because: "the switch is off")
-            if !updated.isEmpty { updated = [] }
             return
         }
         let conditions = work.updateConditions
         let time = now()
         planner.observe(conditions, now: time)
-        if conditions.gameOrStart, !updated.isEmpty { updated = [] }  // seen by now
         if let pause = planner.pause(conditions, now: time) {
             releaseSteam(because: "\(pause)")
             return await stepAside()
@@ -227,6 +225,10 @@ final class BackgroundUpdater: ObservableObject {
         work?.keepAwake(updating: game.name)
         let ear = Ear()
         self.ear = ear
+        ear.hear = { [weak self] fraction in
+            let percent = PlayerUpdateRules.percent(fraction)
+            if self?.percent != percent { self?.percent = percent }
+        }
         let load = Task { [weak self] () -> StoreUpdate in
             guard !Task.isCancelled, let work = self?.work else { return .skipped(.offline) }
             return await work.runUpdate(game.id) { fraction in
@@ -246,31 +248,26 @@ final class BackgroundUpdater: ObservableObject {
     /// updater is out of it. Nil when it isn't that one, or it's just being called off.
     func handOver(_ id: GameID, progress: @escaping @MainActor (Double?) -> Void) -> Task<StoreUpdate, Never>? {
         guard stopping == nil, updating?.id == id, let load else { return nil }
-        ear.hear = progress
-        progress(ear.last)
         job?.cancel()
         clear()
+        ear.hear = progress
+        progress(ear.last)
         return load
     }
 
     private func ended(_ game: UpdatePlanner.Candidate, _ outcome: StoreUpdate) {
         planner.record(outcome, of: game.id, now: now())
         clear()
-        switch outcome {
-        case .updated, .addOnFailed:
-            if !updated.contains(game.name) { updated.append(game.name) }
-            work?.updateFinished(game.id)
-        case .failed:
-            work?.updateFinished(game.id)  // it may be half way: the library looks again
-        case .skipped:
-            break
-        }
+        if case .skipped = outcome { return }
+        work?.updateFinished(game.id)  // also after a failure: it may be half way, the library looks again
     }
 
     private func clear() {
         job = nil
         load = nil
+        ear.hear = nil  // unless the player's update has it now (`handOver` sets it after this)
         updating = nil
+        percent = nil
         work?.keepAwake(updating: nil)
     }
 
@@ -292,14 +289,4 @@ final class BackgroundUpdater: ObservableObject {
 
     /// The one under way, for a quit that can't wait for `stepAside`.
     var isUpdating: Bool { job != nil }
-
-    /// Home's line: what loads now, else what came in since the last game.
-    var note: String? {
-        if let updating { return L10n.t("%@ is updating in the background", updating.name) }
-        switch updated.count {
-        case 0: return nil
-        case 1: return L10n.t("%@ was updated", updated[0])
-        default: return L10n.t("%ld games were updated", updated.count)
-        }
-    }
 }

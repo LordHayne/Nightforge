@@ -17,6 +17,7 @@ final class FakeWork: UpdateWork {
     func runUpdate(_ id: GameID, progress: @escaping @MainActor (Double?) -> Void) async -> StoreUpdate {
         asked.append("update \(id.id)")
         outcome = nil
+        progress(0.425)
         while outcome == nil {
             if Task.isCancelled {
                 asked.append("cancelled \(id.id)")
@@ -122,14 +123,14 @@ struct BackgroundUpdatesTest {
         check(work.asked == ["check"], "first the stores are asked")
         await updater.look()
         await settle()
-        check(work.asked.last == "update a" && work.awake == "Anno" && updater.note != nil, "then one game, the Mac awake")
+        check(work.asked.last == "update a" && work.awake == "Anno" && updater.updating?.id == .epic("a") && updater.percent == 42, "then one game, the Mac awake")
         await updater.look()
         await settle()
         check(work.asked.filter { $0.hasPrefix("update") }.count == 1, "one at a time")
 
         work.finish(.updated)
         await settle()
-        check(updater.updated == ["Anno"] && work.asked.last == "finished a" && work.awake == nil, "done: counted, the Mac may sleep")
+        check(updater.updating == nil && updater.percent == nil && work.asked.last == "finished a" && work.awake == nil, "done: the library looks again, the Mac may sleep")
 
         await updater.look()
         await settle()
@@ -137,7 +138,7 @@ struct BackgroundUpdatesTest {
         work.updateConditions.gameOrStart = true
         await updater.look()
         check(Array(work.asked.suffix(2)) == ["cancelled b", "stopped b"], "a game starts: called off, and waited for")
-        check(!updater.isUpdating && updater.updated.isEmpty && work.awake == nil, "nothing under way, the line is gone")
+        check(!updater.isUpdating && updater.updating == nil && work.awake == nil, "nothing under way")
 
         work.updateConditions.gameOrStart = false
         time = start.addingTimeInterval(60)
@@ -175,7 +176,7 @@ struct BackgroundUpdatesTest {
         await settle()
         work.finish(.skipped(.offline))
         await settle()
-        check(updater.updated.isEmpty && !updater.isUpdating, "nothing fetched isn't counted")
+        check(!updater.isUpdating && !work.asked.suffix(1).contains("finished b"), "nothing fetched: no look at the library")
         let before = work.asked.count
         await updater.look()
         await settle()
