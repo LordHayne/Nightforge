@@ -52,6 +52,68 @@ den echten Ordner gelesen, alle 256 Teile lesbar.
 - [ ] Live: Nightforge neu starten; Bibliothek › Steam zeigt wieder alle gekauften Spiele, die nicht installierten mit Download-Pfeil,
   die auf „Games“ mit „Schließ Games an“. In wine.log keine Zeile „Steam catalog:“.
 
+## Vorab-Erkennung für alle Spiele (21.12., `claude/offen-1221-04`)
+
+Grundlage: die Bestandsaufnahme vom 21.12. (25 gefundene Spiele, nur gelesen, nichts gestartet).
+
+**Was die Machbarkeitsprobe ergab:** Ein Abgleich „Importe und Texte eines Spiels gegen die Exporte unserer Wege“ trägt nicht. Von 20 belegten
+Fehlstarts sagte er keinen mit der richtigen Ursache voraus (0/20), und bei 13 bis 15 von 18 nachweislich laufenden Paaren schlug er Alarm. Die
+Fehlstarts sind Laufzeitverhalten (DXVK-D3D9 ohne Gerät, D3DMetal-Absturz nach dem Bild, Zustand von nvapi), keine fehlenden Exporte; Wines Bausteine haben
+viele ungenutzte Lücken, die Spiele auf jedem Weg nicht stören (Hogwarts importiert `CreateDirect3D11SurfaceFromDXGISurface`, das keine Fassung hat,
+und läuft). Text-Namen beliebiger DLLs sind Rauschen (3 bis 212 „fehlende“ DLLs je Spiel). Verworfen. Auch Sandrocks Reflex-Kennungen stehen alle in
+beiden nvapi-Tabellen: „unsere nvapi kennt es nicht“ stimmt nicht.
+
+**Gebaut (3 Stücke, je ein Commit):**
+- [x] Stück 1, DirectX aus Nachbardateien (`GameAnalysis.apisBeside`): Zeigt nach allen bisherigen Schritten nichts DirectX, liest die Analyse die Programme und Bausteine
+  im selben Ordner wie das Startprogramm (nicht tiefer; höchstens 48 Dateien, Text nur in Dateien bis 64 MB und zusammen höchstens 128 MB). Es zählt, was dem Spiel
+  gehört: nicht, was `middleware` schon nennt (EOS, Steam, Shader-Compiler, DLSS, …: sie binden alle Schnittstellen ein, die sie können), nicht Overlays, Absturzmelder,
+  Installer und Werkzeuge (`ShaderCompileWorker`, Editor), nicht die Grafik-DLLs selbst. Zeigt Direct3D 9 in einer Datei und 10/11/12 in einer anderen, keine mit beidem,
+  gibt es keinen Befund (ein Spiel mit Fassung je Startprogramm). Wo das Startprogramm etwas zeigt, ändert sich nichts.
+  Messung `tests/StartGuessProbe/run.sh --json` (neu: `--launch` gibt der Analyse das Startprogramm aus Steams appinfo und Legendarys installed.json mit, wie die App;
+  `--time` zeigt die Zeit je Spiel): der erste Weg ändert sich nur bei Spielen mit vorher leeren `apis`:
+
+  | Spiel | vorher | nachher | erster Weg |
+  |---|---|---|---|
+  | Kingdom Come: Deliverance (`WHGame.dll`, 47 MB, nennt d3d9/10/11 nur als Text) | leer | d3d11 | d3dmetal → dxmt (beides unbelegt) |
+  | Batman: Arkham Asylum (nur mit Startprogramm: Steam startet `BmLauncher.exe`, das Spiel ist `ShippingPC-BmGame.exe` daneben) | leer | d3d9 | wined3d → wined3d |
+  | Far Cry 3 | unverändert (siehe unten) | | |
+
+  Die übrigen 22 Spiele sind Zeichen für Zeichen gleich (`kind` und erster Weg, mit und ohne `--launch`). Die Analyse aller 31 gefundenen Ordner dauert 3,9 s vorher,
+  4,2 s nachher; Kingdom Come braucht jetzt etwa 0,2 s statt 0,01 s (ein Durchlauf durch 47 MB), Batman wie vorher (0,27 s). Bestätigte Wege (`LaunchHealth.provenWith`)
+  und gemerkte Rezepte hängen am Spiel, nicht an der Sorte: unberührt. Der Sortenschlüssel (`GameKind`) ändert sich bei Batman (`unreal3|d3d9` statt `unreal3|`): damit
+  zählt der belegte Weg von Dishonored (gleiche Engine-Fassung, gleiche Schnittstelle, Verwandtschaft 3) auch für Batman, nämlich wined3d, wie belegt. `fixtures/games.json`
+  führt Batman jetzt mit `d3d9`; die Quote bleibt 20/22.
+  **Far Cry 3, anders als in der Bestandsaufnahme:** Die leeren `apis` kamen vom Probenlauf ohne Startprogramm (er nimmt das größte Programm, dort ein Installer unter `Support/`).
+  Die App kennt Steams Startprogramm (`bin/FC3UpdaterSteam.exe`) und findet mit dem bisherigen Schritt „Bausteine neben dem Startprogramm“ schon heute `FC3.dll` (d3d9) und
+  `FC3_d3d11.dll` (d3d11): `apis` = d3d9+d3d10+d3d11, erster Weg dxmt. Das ist das falsche DX11, vor dem der Auftrag warnt, und es besteht heute, nicht durch diese Änderung (belegt: dxmt,
+  dxvk und d3dmetal ohne Bild, WineD3D nie versucht). Nicht geändert, weil der Auftrag nur bisher leere `apis` anfasst. Saubere Regel, falls gewollt: das Programm, das Spiel startet,
+  nennt seinen Baustein im Text (`farcry3.exe` enthält `FC3.dll`, `farcry3_d3d11.exe` enthält `FC3_d3d11.dll`); nur der genannte Baustein zählt. Das müsste auch den Schritt davor ändern und würde Far Cry 3 auf wined3d legen.
+- [x] Stück 2, Messung von Weg und Abhilfe (`tests/StartGuessTest`): `games.json` und `blind.json` haben je Spiel `needs` (Regel-Kennungen der belegt nötigen Abhilfen, `[]` = belegt ohne; fehlt es: nicht belegt),
+  `needsFrom`, `worksWithNeeds` (Wege, die erst mit der Abhilfe tragen) und `reflexModule` (Dateimerkmal). Belegt sind 11 Spiele und Sandrock. Der Test baut das Rezept wie die App (`StartRecipe.of`, `reflexAhead`, Profil aus `profiles/mac.json`) und zählt
+  neben den bisherigen Zeilen: Weg und Abhilfe richtig, fehlende, überflüssige Abhilfe. Für jedes Spiel stehen `physx-update-loader` und `untrusted-root` in der Vorhersage (Engine.physXUpdateLoaderOff, Wurzeln in jedem Prefix) und zählen nie als zu viel.
+
+  | Zahl | vorher | nachher |
+  |---|---|---|
+  | erster Weg, hart (Treffer) | 20/22 | 20/22 |
+  | Set A | 13/13 | 13/13 |
+  | weich | 1/1 | 1/1 |
+  | blind (Weg wie vorher aufgeschrieben) | 0/1 | 0/1 |
+  | Weg und Abhilfe richtig, belegte Spiele | nicht gemessen | 11/11, fehlend 0, überflüssig 0 |
+  | blind, was die App heute vorhersagt (Sandrock) | nicht gemessen | dxmt mit `nvidia-reflex`: richtig 1/1 |
+
+  Das 11/11 ist schwächer, als es aussieht: die Abhilfen von Overwatch (`nvidia-interface`) und Wukong (`illegal-instruction`) stehen im Profil, das aus genau diesen Beobachtungen geschrieben wurde; echte Vorab-Erkennung ist nur
+  Sandrocks Reflex-Modul (ein Spiel). Sandrocks blinder Fehlschlag (`blind: 0/1`) bleibt stehen: der erste Start trug nicht, das Mittel kam erst danach.
+- [x] Stück 3, die feste Regel (`tests/StartGuessTest/fixtures/remedy-features.json`): zu jeder der 14 Regeln aus `StartDiagnosis.rules` entweder das Dateimerkmal samt Stelle im Code (4: needs-d3d12, nvidia-reflex, direct3d9, loads-direct3d9),
+  „für jedes Spiel“ (2: physx-update-loader, untrusted-root) oder der Grund, warum es keines gibt (8). Der Test liest die Kennungen aus dem Code und wird rot, wenn eine fehlt, eine nicht mehr existiert oder das genannte Symbol nicht mehr in seiner Datei steht
+  (Rotbeweis: Eintrag „hung“ entfernt und „ghost“ ergänzt: 2 Fehler). **Feste Regel: Jede neue Abhilfe kommt mit ihrem Dateimerkmal oder dem Grund, warum es keines gibt, und mit einem Test.**
+
+**Offen:**
+- [ ] Fehlende Laufzeiten vorab (`missing-runtime`): Importe von msvcp, vcruntime, mfc, d3dx gegen Spielordner, Wine-Baustein und Prefix. Kein Beleg (kein belegter Start mit dieser Regel, alle Rezepte `runtimes: []`); erst ein Test auf frischem Prefix, denn der Prefix dieses Macs hat echte Microsoft-Laufzeiten.
+- [ ] Streamline `sl.reflex.dll` (Unreal: Deliver Us Mars, Hogwarts, Wukong, REANIMAL) auf DXMT und DXVK: nie dort gestartet; ein Spieltest zeigt, ob es das Unity-Problem gibt.
+- [ ] Welche `nvapi64` auf dem DXMT-Weg geladen wird: im Protokoll vom 21.12. 14:41 steht „builtin“, im Prefix liegt DXMTs eigene (1,9 MB). Klären, ob DXMTs Fassung Reflex trägt; die Absturzzeilen sprechen von D3DMetals.
+- [ ] Far Cry 3: falsches DX11 durch Nachbarbausteine (siehe oben), Entscheidung ob die Regel „Startprogramm nennt seinen Baustein“ gebaut wird.
+- [ ] Kingdom Come: erster Weg wechselt von D3DMetal auf DXMT, beides unbelegt; beim nächsten echten Start prüfen.
+
 ## Eingespielt am 21.12. um 18:04: d2fb3e56 (`claude/reflex-vorab-04`)
 
 Enthält bb388954 (unten) und die Vorab-Erkennung des Reflex-Moduls. Geprüft: Steam meldet sich nach 9 s an, die Bibliothek zeigt wie vorher 136 Spiele, kein Absturz; Sandrocks Erststart steht unten bei „Den einen Absturz beim ersten Start vermeiden“.
