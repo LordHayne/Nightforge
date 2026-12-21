@@ -332,6 +332,43 @@ struct GameAnalysisTest {
         let named = try analyze("named", ["Game.exe": program(["d3d11.dll"]), "old_d3d9.dll": program(["d3d9.dll"])])
         check(named.apis == [.d3d11], "what the program itself links stands: the libraries beside it aren't asked")
 
+        // MARK: Programs and libraries beside the started one (Batman, Kingdom Come, Far Cry 3; 21.12.2026)
+        // A launcher that links nothing, the game's program beside it.
+        let launcherBeside = try analyze("beside-exe", [
+            "Binaries/Launcher.exe": program(["kernel32.dll"]), "Binaries/Game-Shipping.exe": program(["d3d9.dll"], is64: false),
+            "Binaries/ShaderCompileWorker.exe": program(["d3dx10_41.dll"]), "Binaries/EOSSDK-Win32-Shipping.dll": program(["d3d11.dll"]),
+        ], launch: "Binaries/Launcher.exe")
+        check(launcherBeside.apis == [.d3d9], "the program beside a launcher; tools and bundled SDKs don't count: \(launcherBeside.apis)")
+        // A big library that only names its interfaces.
+        let named3 = try analyze("beside-text", [
+            "bin/Game.exe": program(["kernel32.dll"]),
+            "bin/Core.dll": program(["kernel32.dll"], size: 12 << 20) + Data("d3d9.dll d3d10.dll d3d11.dll".utf8),
+        ], launch: "bin/Game.exe")
+        check(named3.apis == [.d3d11], "a library over 8 MB that names Direct3D 11: \(named3.apis)")
+        // A build for each: no guess.
+        let twoBuilds = try analyze("beside-two", [
+            "bin/game.exe": program(["kernel32.dll"]), "bin/game_d3d11.exe": program(["kernel32.dll"]),
+            "bin/Game.dll": program(["d3d9.dll"]), "bin/Game_d3d11.dll": program(["d3d11.dll"]),
+        ], launch: "bin/game.exe")
+        check(twoBuilds.apis == [.d3d9, .d3d11], "libraries are the old look's, unchanged (\(twoBuilds.apis))")
+        let twoPrograms = try analyze("beside-two-exe", [
+            "bin/Launcher.exe": program(["kernel32.dll"], size: 90_000), "bin/Game9.exe": program(["d3d9.dll"]), "bin/Game11.exe": program(["d3d11.dll"]),
+        ], launch: "bin/Launcher.exe")
+        check(twoPrograms.apis.isEmpty, "Direct3D 9 in one program and 11 in another, none with both: no claim (\(twoPrograms.apis))")
+        let both = try analyze("beside-both", [
+            "bin/Launcher.exe": program(["kernel32.dll"], size: 90_000), "bin/Game.exe": program(["d3d9.dll", "d3d11.dll"]),
+        ], launch: "bin/Launcher.exe")
+        check(both.apis == [.d3d9, .d3d11], "one program with both: both (\(both.apis))")
+        let deeper = try analyze("beside-deeper", [
+            "bin/Launcher.exe": program(["kernel32.dll"], size: 90_000), "bin/sub/Game.exe": program(["d3d9.dll"]),
+        ], launch: "bin/Launcher.exe")
+        check(deeper.apis.isEmpty, "not a folder deeper (\(deeper.apis))")
+        let limit = GameAnalysis.besideFileLimit
+        var many: [String: Data] = ["bin/Launcher.exe": program(["kernel32.dll"], size: 90_000)]
+        for index in 0..<limit { many[String(format: "bin/a%03d.dll", index)] = program(["kernel32.dll"]) }
+        many["bin/z.dll"] = program(["d3d9.dll"])
+        check(try analyze("beside-many", many, launch: "bin/Launcher.exe").apis.isEmpty, "at most \(limit) files are opened")
+
         // MARK: Unreal Engine 3 (Batman: Arkham Asylum, Dishonored; 11.11.2026)
         let batman = try analyze("batman", [
             "Binaries/ShippingPC-BmGame.exe": program(["d3d9.dll", "physxloader.dll"], is64: false),

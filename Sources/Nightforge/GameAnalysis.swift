@@ -237,6 +237,16 @@ extension GameAnalysis {
             analysis.apis.formUnion(found)
             if found.contains(.d3d12) { d3d12Found.insert("text") }
         }
+        // Still nothing: the programs and libraries beside the started one. The store may start a launcher that links
+        // nothing (Batman: BmLauncher.exe, the game is ShippingPC-BmGame.exe beside it), and a renderer can sit in a big
+        // library that only names its interfaces (Kingdom Come: WHGame.dll, 47 MB).
+        if analysis.apis.isEmpty, analysis.engine != .unity {
+            let folders = Set(targets.filter { fm.fileExists(atPath: $0.path) }.map { $0.deletingLastPathComponent() })
+            if let (found, source) = apisBeside(folders) {
+                analysis.apis.formUnion(found)
+                if found.contains(.d3d12) { d3d12Found.insert(source) }
+            }
+        }
         if agilitySDK {
             analysis.apis.insert(.d3d12)
             d3d12Found.insert("agility")
@@ -378,6 +388,62 @@ extension GameAnalysis {
 
     /// Programs that aren't the game, by a part of their name: installers, crash reporters, anti-cheat services.
     private static let helpers = ["crash", "redist", "dxsetup", "vcredist", "setup", "installer", "unins", "easyanticheat", "beservice", "report"]
+
+    /// Tools that lie beside a game's program and link other DirectX than it draws with (UE3ShaderCompileWorker.exe links d3dx10).
+    private static let tools = ["overlay", "worker", "compile", "editor"]
+
+    /// The most files `apisBeside` opens, and the most bytes of text it reads (the analysis runs at the app's start).
+    static let besideFileLimit = 48
+    static let besideTextLimit = 128 << 20
+
+    /// What DirectX the game's own programs and libraries show that lie straight in `folders` (not deeper): their imports
+    /// first, else the interface names in their text. A file counts unless it is one the game brings along (`middleware`
+    /// – EOS, Steam, the shader compiler, DLSS and the like link every interface they support – overlays, crash
+    /// reporters, installers) or one of the graphics DLLs themselves. nil when nothing shows – or when the files
+    /// disagree: Direct3D 9 in one and 10/11/12 in another, no file with both, is a game that ships a build for each
+    /// (Far Cry 3: FC3.dll and FC3_d3d11.dll, picked by the program), and claiming either would be a guess.
+    /// `source` says where it showed: "import" or "text".
+    static func apisBeside(_ folders: Set<URL>) -> (found: Set<API>, source: String)? {
+        let fm = FileManager.default
+        var files: [URL] = []
+        for folder in folders.sorted(by: { $0.path < $1.path }) {
+            files += ((try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [])
+                .filter { file in
+                    let name = file.lastPathComponent.lowercased()
+                    return ["exe", "dll"].contains(file.pathExtension.lowercased())
+                        && !middleware.contains(where: name.hasPrefix) && !name.hasPrefix("api-ms-")
+                        && !tools.contains(where: name.contains) && !helpers.contains(where: name.contains) && api(forDLL: name) == nil && !graphicsLayerDLLs.contains(name)
+                }
+                .sorted { $0.lastPathComponent.lowercased() < $1.lastPathComponent.lowercased() }
+        }
+        files = Array(files.prefix(besideFileLimit))
+        // Each file's own set; the files that say nothing leave no entry.
+        func settled(_ sets: [Set<API>]) -> Set<API>? {
+            let sets = sets.filter { !$0.isEmpty }
+            let all = sets.reduce(into: Set<API>()) { $0.formUnion($1) }
+            guard !all.isEmpty else { return nil }
+            let newer = all.subtracting([.d3d9, .legacy, .openGL, .vulkan])
+            if all.contains(.d3d9), !newer.isEmpty, !sets.contains(where: { $0.contains(.d3d9) && !$0.isDisjoint(with: newer) }) {
+                return nil
+            }
+            return all
+        }
+        let imported = files.map { Set((PEImports.dlls(of: $0) ?? []).compactMap(api(forDLL:))) }
+        if imported.contains(where: { !$0.isEmpty }) {
+            // Only the Direct3D family counts here; OpenGL or Vulkan beside a game's own DirectX is for tools.
+            let sets = imported.map { $0.isDisjoint(with: [.legacy, .d3d9, .d3d10, .d3d11, .d3d12]) ? $0 : $0.subtracting([.openGL, .vulkan]) }
+            return settled(sets).map { ($0, "import") }
+        }
+        var spent = 0
+        var texts: [Set<API>] = []
+        for file in files {
+            guard let size = (try? file.resourceValues(forKeys: [.fileSizeKey]))?.fileSize, size <= 64 << 20,
+                  spent + size <= besideTextLimit else { continue }
+            spent += size
+            texts.append(ProgramText.apis(in: file))
+        }
+        return settled(texts).map { ($0, "text") }
+    }
 
     /// The game's programs beside `program` (the one the store starts), relative to the game folder,
     /// by name – what a player can pick to start instead (GameOptions.program). Not installers and

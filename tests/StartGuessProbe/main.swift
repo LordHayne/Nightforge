@@ -1,5 +1,5 @@
 // Reads installed games and says what their files show and which way the way rules would start them on first:
-// tests/StartGuessProbe/run.sh [--json] [folder ...]   (docs/ENTWURF-SMARTER-START.md, package 4)
+// tests/StartGuessProbe/run.sh [--json] [--launch] [--time] [folder ...]   (docs/ENTWURF-SMARTER-START.md, package 4)
 // Only reads (GameAnalysis.analyze looks at file names and program headers); nothing is started, nothing is written.
 // The output names a game by its folder's name, never by a path.
 import Foundation
@@ -20,6 +20,8 @@ struct StartGuessProbe {
         var pcgwDirectX: [String]?
         /// Anti-cheat by name, as the rule file and Nightforge's own names found it, with what it means (AntiCheatEffect).
         var antiCheatFound: [String]? = nil
+        /// With --launch: the program the store starts, relative to the game's folder (no path of this Mac).
+        var launch: String? = nil
     }
 
     /// Folders a library may be called, whose sub-folders are games.
@@ -77,7 +79,14 @@ struct StartGuessProbe {
         TestDefaults.useWorkFolder()
         var arguments = Array(CommandLine.arguments.dropFirst())
         let asJSON = arguments.contains("--json")
-        arguments.removeAll { $0 == "--json" }
+        // --launch: hand the analysis the program Steam starts (appinfo), as the app does; without it the analysis picks the
+        // game's biggest program, which is not always the game's (Far Cry 3: an installer).
+        let withLaunch = arguments.contains("--launch")
+        // --time: the analysis's time per game on stderr (milliseconds, folder name).
+        let withTime = arguments.contains("--time")
+        arguments.removeAll { $0 == "--json" || $0 == "--launch" || $0 == "--time" }
+        let epic = EpicInstall.all(fromJSON: (try? Data(contentsOf: Legendary.configDir.appendingPathComponent("installed.json"))) ?? Data())
+        let steamRoot = URL(fileURLWithPath: NSHomeDirectory() + "/Library/Application Support/Steam", isDirectory: true)
         guard let rulesData = FileManager.default.contents(atPath: "profiles/way-rules.json"),
               let rules = WayRules.decode(rulesData, origin: .app) else {
             print("profiles/way-rules.json isn't a list this Nightforge reads (run from the repository)")
@@ -108,7 +117,14 @@ struct StartGuessProbe {
                 .filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true }
                 .sorted { $0.lastPathComponent.lowercased() < $1.lastPathComponent.lowercased() }
             for game in games {
-                let analysis = GameAnalysis.analyze(installDir: game, launchExecutable: nil, detection: detection)
+                let launch = !withLaunch ? nil
+                    : ids[game.lastPathComponent].flatMap { SteamCatalog.launchExecutable(appID: $0, steamRoot: steamRoot) }
+                        ?? epic.values.first { $0.path.lastPathComponent == game.lastPathComponent && !$0.executable.isEmpty }?.executable
+                let began = Date()
+                let analysis = GameAnalysis.analyze(installDir: game, launchExecutable: launch, detection: detection)
+                if withTime {
+                    FileHandle.standardError.write(Data("time \(Int(Date().timeIntervalSince(began) * 1000)) ms \(game.lastPathComponent)\n".utf8))
+                }
                 guard !analysis.apis.isEmpty || analysis.engine != .other || analysis.launcher != nil || analysis.is64Bit != nil else { continue }
                 let appID = ids[game.lastPathComponent]
                 let facts = GameFacts(pcgwDirectX: appID.flatMap { wiki[String($0)] })
@@ -120,7 +136,7 @@ struct StartGuessProbe {
                 rows.append(Row(name: game.lastPathComponent, appID: appID, kind: analysis.kind, d3d12Program: analysis.d3d12Program != nil,
                                 predicted: decided.attempts.first?.id, rule: decided.rule, from: String(describing: decided.from),
                                 rulesChanged: rules.changed, locked: locked, pcgwDirectX: facts.pcgwDirectX,
-                                antiCheatFound: cheats.isEmpty ? nil : cheats))
+                                antiCheatFound: cheats.isEmpty ? nil : cheats, launch: launch))
             }
         }
         if asJSON {
