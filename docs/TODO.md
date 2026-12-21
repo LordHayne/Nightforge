@@ -177,6 +177,36 @@ ebenso Steams DirectX- und VC-Pakete, gut zwei Minuten vor dem Spiel.
 - [ ] Offen: Programme, die ein Spiel nach dem Start selbst als Einrichtung aufruft, sind abgedeckt, aber nicht belegt (kein Fall im Protokoll). EasyAntiCheat-Setup
   (`EasyAntiCheat_Setup.exe`) steht bewusst nicht in der Liste (Cheat-Schutz-Spiele, eigener Weg).
 - [ ] Nicht live gesehen: kein Spiel gestartet. Prüfpunkt in `docs/LIVETEST-0.4.md` (H6a).
+
+**REANIMAL nach Steams Update unbeobachtet gestartet (22.12., `claude/update-abbruch-04`):** Der Auftrag nahm an, der Spieler habe während des Updates
+„Spiel beenden“ gewählt. **Das stimmt nicht.** `wine.previous.log` 68544–69409 und Steams Protokolle (`content_log`, `console_log`, `gameprocess_log`) zeigen:
+Steam lud das Update von 02:22:06 bis 02:27:00 und war um 02:27:02 fertig. Im selben Blick schlug der Vorhang von „updating“ auf „storeQuiet“ um, und die Frage „Steam antwortet nicht“
+kam **von selbst** („Overlay up (stuck)“ direkt nach dem Wechsel). Der Grund: Die Wartezeit des Vorhangs lief durch die 5 min des Updates (`phaseExplainsWait` kennt
+`.updating` nicht, damit B während des Updates geht), und „storeQuiet“ fragt ab 90 s. Um 02:27:27 wählte der Spieler „Zurück zu Nightforge“. Steam führte von 02:27:02 bis
+02:27:31 noch das Installationsskript aus (`RunningInstallScript`), um 02:27:33 kam das Spiel.
+- [x] Heute bei B (und „Zurück zu Nightforge“ auf der Frage) während eines Updates: `leaveStuckStart(handedOver: true)` setzt `startedHere`, das Spiel nach dem Update wird
+  verfolgt und Nightforge kommt nach seinem Ende zurück. Das war auch bei REANIMAL so: „Epic free games: skipped, a game is running“, dann „Back to Nightforge at 02:31:45“,
+  nachdem der Absturzmelder des Spiels zu war. Nicht geändert. Im Startprotokoll steht seit dem Beweisbuch „called off before the game started“ (der Bau vom 20.12.
+  schrieb noch kein Ende).
+- [x] „Spiel beenden“ während eines Updates gibt es nicht: Jede Stelle, die es anbietet, braucht einen Prozess des Spiels. Die Frage auf dem Vorhang (`.stuck`) kennt nur
+  „Weiter warten“ und „Zurück zu Nightforge“, „Startet nicht?“ kommt nur bei `!pids.isEmpty`, das Overlay mit beiden Sticks nur bei `running[game.id]`. Der Spieletest beendet
+  ebenfalls nur bei Prozessen. Während Steams Update läuft nichts aus dem Spielordner. Deshalb ist nichts gebaut, was Steams Start nach dem Update beendet. Der Block aus
+  0a5acc04 („was quit by the player while Steam set it up“) bleibt, wie er ist. Bei der Einrichtung gibt es den Fall: DXSETUP & Co. laufen im Spielordner, `running` führt das Spiel weiter.
+  Eine Verallgemeinerung auf „Steam bereitet vor“ hätte für das Update keinen Auslöser.
+- [x] Die gemeinsame Stelle für „Steam bereitet vor (Update oder Einrichtung)“ ist die Frage, die von selbst kommt: `CurtainEscape.Look.preparedAgo` (neu). Das ist die Zeit,
+  seit der Vorhang zuletzt Steams Update oder Einrichtung sah (Epic und GOG mit ihrem eigenen Update eingeschlossen). „storeQuiet“ fragt erst 90 s danach (`asks`). B geht
+  unverändert, die Worte auch, keine neue Zeile auf dem Vorhang. Mit dem heutigen Code hätte REANIMALs Installationsskript nach dem Update schon „settingUp“
+  geheißen. Offen blieben zwei Lücken. Die erste liegt zwischen Update-Ende und Skript, falls Steams Protokollzeile nach dem Manifest kommt: Der Start liest beides jede
+  Sekunde, der Vorhang schaut alle 0,5 s. Ob das vorkommt, ist nicht belegt; bei REANIMAL tragen beide 02:27:02. Die zweite liegt zwischen Skript und Spiel, 2 s (02:27:31 bis
+  02:27:33). In beiden wäre die Frage aufgegangen, weil dann schon 5 min „Wartezeit“ zählten. Beide Lücken sind jetzt zu.
+- [x] Tests: `tests/GameOverlayTest` (`wayOut`, 9 Fälle: direkt nach dem Update, 29 s Skript, 89/90 s, ohne Vorbereitung wie bisher, eigene Wartezeit, gerade beantwortet,
+  hängendes Update fragt weiter), `tests/PadAndCurtainFuzzTest` (neue Achse `preparedAgo`, 122 880 Zustände; Regel: „storeQuiet“ fragt nur 90 s nach Steams Arbeit).
+  Rotbeweise: die Eigenschaft ohne Wirkung ergab 3 Fehler in GameOverlayTest, die Regel zurückgedreht ergab 80 Fehler im Fuzz-Test (alle aus der neuen Regel).
+- [ ] Offen bleibt der Absturz selbst (Punkt „REANIMAL auf D3DMetal“ unter „Nachtlauf 21.12.“). Nächster Schritt: Spieltest „REANIMAL auf D3DMetal mit AVX aus“.
+- [ ] Nicht live gesehen: kein Spiel gestartet. Prüfpunkt in `docs/LIVETEST-0.4.md` (A6d, beim nächsten Update eines Windows-Spiels, zusammen mit A6c).
+- [ ] Auffällig, nicht geändert: `LaunchHealth.review` strich den D3DMetal-Weg nach Steams Protokoll (18 s < 30 s), obwohl Nightforge diesen Start nicht beobachtet hatte
+  und der Absturz im Netzwerkteil des Herausgebers lag. Ob ein Start, der nach „Zurück zu Nightforge“ kommt, den Weg beurteilen soll, ist offen.
+
 **Apples nvapi64 auf DXMT und DXVK aus, für alle Spiele (21.12., `claude/nvapi-aus-04`):** Grundlage ist die Prüfung der Fehlstarts vom 21.12. (nur gelesen, Fragen 4 und 1).
 Auf winecx nennt `Engine.layerOverrides` für dxmt und dxvk weder nvapi64 noch nvngx. Wine nimmt dann den Baustein der Engine, und das ist Apples aus D3DMetal (64 KB, gleich der Fassung, die winecx selbst mitbringt), nicht DXMTs Datei im Prefix.
 Alle 5 protokollierten Starts, in denen ein Spiel sie dort lud (Sandrock 3, Counter-Strike 2 2), endeten ohne Bild; 22 Starts von 10 Spielen ohne Laden endeten nicht so; ein Gegenbeispiel gibt es nicht.
@@ -282,6 +312,9 @@ Ohne Zuschauer gefahren: Bildfehler, Ton und Pad sind ungeprüft. Protokoll aus 
   App vorne, die Ursache des zweiten (letzte 10 s vor dem Beenden) ist offen. Kein Vergleichswert für die Leistung.
   **Unbelegt:** Ob andere Unity-Spiele mit diesem Modul dasselbe brauchen, ist nicht gesehen.
 - [ ] **REANIMAL auf D3DMetal:** Absturz nach 13 s (02:27, `EXCEPTION_ILLEGAL_INSTRUCTION`, WS2_32 ← THQGDSCore ← REANIMAL.exe, Steam: exit code 3), Netzwerkteil des Herausgebers, Ursache offen; D3DMetal gilt dort nicht als gescheitert (`fixtures/games.json`). Neuer Lauf nötig.
+  Dass dieser Start unbeobachtet lief, ist erledigt (22.12., „REANIMAL nach Steams Update unbeobachtet gestartet“ oben): Der Spieler wählte „Zurück zu Nightforge“, weil
+  „Steam antwortet nicht“ im Moment des Update-Endes von selbst kam. Diese Frage wartet jetzt 90 s nach Steams Arbeit. Offen bleibt der Absturz: Spieltest
+  „REANIMAL auf D3DMetal mit AVX aus“.
 - [ ] **`steam.exe` auf Priorität 4** neben Spielen. **Ursache (21.12., macOS-Protokoll, nicht App Nap):** Nightforge trägt die Kategorie „Spiele“, macOS hielt es für ein Spiel; sobald der Vorhang oder der Konsolenmodus im Vollbild stand, begann eine „Full screen gaming session“, „Game mode enabled“, und `launchservicesd` setzte alle anderen Programme auf die Rolle „Background“ (Priorität 4, Effizienzkerne). Belege: Steam-Starts Background 11,6 / 12,4 / 12,2 s, UserInteractive 3,5 / 3,3 s; Sandrock 18:06:35–18:06:55 auf Background; Nightforge nach vorne → 0,1 s später Steam auf Background, anderes Programm vorne → zurück. Probe mit Mini-Apps: Kategorie Spiele = erkannt, mit `LSSupportsGameMode` false = nicht erkannt. Zweite Probe im Vollbild: ein Bündel wie „Nightforge Game“ (true) bekommt den Spielmodus durch sein eigenes Vollbild-Fenster, es braucht Nightforges Sitzung nicht. **Gebaut:** `LSSupportsGameMode` = false in `Resources/Info.plist` (Kategorie bleibt, `InputRouter.frontAppIsGame` liest sie); „Nightforge Game.app“ (`Engine.swift`, der Lader, gewählt über `Prefs.gameMode`) behält true, also gilt der Schalter „Spielmodus“ weiter für das laufende Spiel; Verknüpfungs-Programme (`GameShortcut`, ohne Fenster, nur Übergabe) und der Helper (ohne Kategorie) bleiben unverändert. Test `tests/test_game_mode_plist.py`. **Offen bis live gezeigt:** Spielstart hinter dem Vorhang, `ps -o pri` von `steam.exe` und Spiel über 31, Zeiten vorher/nachher; im Spiel meldet macOS „Game mode status is now on“ (mit Schalter aus nicht); Pad im Konsolenmodus wie bisher.
 - [x] **`tests/TextScaleRenderTest` zeichnet die ganze `LibraryView`** und startet damit über `startInput()` die Wächter der App. Laut Code kann
   einer davon ein Steam für Mac beenden, das während der Kette geöffnet wird (gelesen am 21.12., nicht gesehen). Die Abfrage von Epics

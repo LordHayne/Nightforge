@@ -440,6 +440,14 @@ Hintergrund-Updates aus.
   „Warten“, der Knopf auf der Spielseite heißt wieder „Aktualisieren“.
 - [ ] (12) Am Fernseher mit großer Schrift: nichts in der Kopfleiste oder der Liste ist abgeschnitten, die Liste rollt mit dem Steuerkreuz.
 
+**A6d. Nach Steams Update kommt keine Frage von selbst (5 min, zusammen mit A6c).** Zweig `claude/update-abbruch-04`. Ein Windows-Steam-Spiel mit
+wartendem Update über „Aktualisieren & spielen“ starten (nicht „Aktualisieren“ wie in A6c) und nichts drücken.
+- [ ] **Sehen:** Während des Updates bleibt der Vorhang ruhig. Wenn es fertig ist, kommt **keine** Frage „Steam antwortet nicht“, auch nicht kurz. Führt Steam danach sein
+  Installationsskript aus, bleibt der Vorhang genauso ruhig, und das Spiel kommt unter dem Vorhang. **In `wine.log`:** zwischen „Start phase: updating“ und „Steam started
+  its process“ kein „Overlay up (stuck)“. Eventuell steht dort „Steam sets up … (its install script)“.
+- [ ] **B während des Updates** (zweiter Versuch, falls noch ein Spiel ein Update hat): Die Frage zeigt „Steam aktualisiert …“, dann „Zurück zu Nightforge“. Steam lädt weiter,
+  das Spiel nach dem Update wird verfolgt: Nightforge kommt nach seinem Ende zurück. Im Startprotokoll steht „called off before the game started“, kein `failed`.
+
 **Buchstaben-Sprung** (5 min), Bibliothek mit Sortierung „Name“:
 
 - [ ] R3 halten, Steuerkreuz oder linker Stick. **Sehen:** von Anfangsbuchstabe zu Anfangsbuchstabe, am rechten Rand die
