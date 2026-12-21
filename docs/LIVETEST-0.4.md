@@ -13,12 +13,14 @@ Was Claude aus den Protokollen liest: [TESTRUNDE-21-12.md](TESTRUNDE-21-12.md).
 - Zeiten gegen vorher: „System startup time“ in Steams `console_log.txt` (bisher hinter dem Vorhang 11,6–12,4 s, sonst 3,3–3,8 s), Sandrock bis zum Bild (bisher 27 s).
 - Im laufenden Spiel meldet macOS „Game mode status is now on“ (`log show`, Prozess `gamepolicyd`), mit Schalter „Spielmodus“ aus nicht. Bleibt es im Spiel aus, obwohl der Schalter an ist, kommt der Eintrag wieder heraus.
 - Konsolenmodus: Pad, Ton und Animationen wie bisher.
+- **Ergebnis 22.12. 00:36–00:50 (Bau 1bfe4910, Spieletests des Koordinators, niemand am Mac):** Steam-Neustarts hinter dem Vorhang „System startup time“ 3,45 s (OxyRail) und 3,79 s (REANIMAL), vorher 11,6–12,4 s. Sandrock bis zum Bild 19,2 s (vorher 27 s). macOS meldet im laufenden Spiel „Game mode status is now on“ (Sandrock 00:36:39, OxyRail 00:39:26, REANIMAL 00:47:57) und „paused“, sobald Nightforge vorne ist; Nightforge selbst wird nicht mehr als Spiel erkannt. Solange der Vorhang stand, hatten `steam.exe` und das Spiel bei `runningboardd` die Rolle UserInteractive, nicht Background; Steam kam erst auf Background, als das Spiel vorne war und der Spielmodus an. **Offen:** derselbe Start mit Schalter „Spielmodus“ aus (der Bildschirm war danach wieder gesperrt), Pad im Konsolenmodus.
 
 **0a. Apples nvapi64 aus (`apple-nvapi`, macht der Koordinator, erst nach dem Einspielen von `claude/nvapi-aus-04`, jeder Spielstart nur auf Thomas' Wort, 10 min)**
 - Ein Unity-Spiel mit Reflex-Modul ohne Datei-Regel auf DXMT: ein Testbau, dessen Liste `reflex-module` nicht hat (oder Sandrock mit gelöschtem Gedächtnis des Spiels und ohne die Regel). Erwartet: Erststart ohne Absturz auf dxmt im Bild, im Protokoll „keeps D3DMetal's NVIDIA libraries out (remedy apple-nvapi)“ und keine Zeile „(rule reflex-module)“.
 - OxyRail wie vorher: Spielen, im Protokoll kein „its way was proven with another recipe“, keine Zeile „remedy apple-nvapi“ (der Weg ist mit geladenem Baustein bestätigt und bleibt so), Bild wie gewohnt.
 - Auf dxmt und dxvk lädt kein Spiel mehr `system32\nvapi64.dll … builtin` (in `wine.log` nach den Ladezeilen sehen), auf d3dmetal unverändert.
 - Counter-Strike 2, ohne Spielstart: Seite „This game's anti-cheat (VAC) stops it on a Mac …“, großer Knopf „Doesn't run on a Mac“, kein GeForce-Now-Hinweis.
+- **Ergebnis 22.12. (Bau 1bfe4910):** OxyRail wie vorher, Bild nach 25,6 s, keine der beiden Zeilen im Protokoll. Kein Spiel lud `nvapi64.dll` (Sandrock und Far Cry 3 auf dxmt, OxyRail auf dxmt mit bestätigtem Weg). Geladen haben ihn nur Steams eigene Programme (`steam.exe`, `steamsysinfo.exe`, `steamwebhelper_real.exe`), als Steam mit OxyRails Umgebung neu startete, in der das Mittel nicht gilt; so war es schon vorher, ohne Absturz. Sandrock: „rule reflex-module“ und „remedy apple-nvapi“ im Protokoll, kein Absturz. **Offen:** der erste Punkt (Unity mit Reflex-Modul ohne Regel).
 - **Für später, eigener Test:** DXMTs eigene nvapi64 und nvngx als „native“ statt aus (Sandrock ohne Mittel, kein Cheat-Schutz). Erst wenn es Bild hat und nichts anderes bricht, wird das für DXMT der Weg statt „aus“.
 
 **1. REANIMAL · 15 min**
@@ -26,6 +28,7 @@ Was Claude aus den Protokollen liest: [TESTRUNDE-21-12.md](TESTRUNDE-21-12.md).
 - Spielen, nach 15 s „Spiel beenden“. Wieder Spielen; ist das Bild da: „Spiel neu starten“, 3 min spielen.
 - Fragt es „startet nicht?“: „Spiel beenden“, wieder Spielen.
 - Achten: Bildfehler? „Spiel neu starten“ ohne lange Pause?
+- **Koordinator 22.12. 00:47 (Bau 1bfe4910):** D3DMetal mit AVX aus (Steam startete dafür ohne `ROSETTA_ADVERTISE_AVX` neu): Bild nach 16,9 s, Absturz 6 s später, wieder `EXCEPTION_ILLEGAL_INSTRUCTION`. Laut Minidump liegt die Stelle nicht im Spiel, sondern in macOS: `os_unfair_lock_assert_owner` in `libsystem_platform.dylib` (Adresse mit `vmmap`/`atos` gegen einen laufenden Wine-Prozess derselben Sitzung benannt). Das ist eine absichtliche Notbremse: Ein Programmteil prüft, ob sein Faden eine Sperre hält, und er hält sie nicht. AVX spielt keine Rolle. Wer sie auslöst, ist offen (vermutlich D3DMetal oder Metal, weil es nur auf D3DMetal geschieht). Der Stapel im Absturzbericht des Spiels (diesmal `WaitForSingleObject`, am 21.12. THQGDSCore) ist der wartende Berichtsfaden, nicht die Fehlerstelle. Auf DXMT lief REANIMAL am 21.12.; deine Punkte oben bleiben.
 
 **2. OxyRail, Wukong Benchmark, Overwatch · 30 min**
 - OxyRail starten, „Zurück zu Nightforge“, Wukong starten. Beide beenden, OxyRail über sein Menü.
@@ -45,6 +48,7 @@ Was Claude aus den Protokollen liest: [TESTRUNDE-21-12.md](TESTRUNDE-21-12.md).
 - Neu und bestätigt (21.12. 18:06, Bau d2fb3e56): Nightforge erkennt `GfxPluginNVIDIAReflex.dll` vor dem ersten Start und hält nvapi64 und nvngx auf DXMT und DXVK gleich draußen. Mit leerem Gedächtnis des Spiels kam der Erststart ohne den einen Absturz nach 27 s auf dxmt ins Bild, im Protokoll steht „brings Unity's Reflex module“. Ein Spiel, dessen Weg schon trägt, startet unverändert.
 - Nach dem Einspielen der Regel-Fassung (Abhilfe als Regel der Liste, `claude/offen-1221-04`): Sandrock startet wie vorher, dasselbe Rezept, kein „its way was proven with another recipe“ im Protokoll; die Zeile lautet jetzt „… brings GfxPluginNVIDIAReflex.dll (rule reflex-module): nvapi64, nvngx stay unloaded on dxmt“ (macht der Koordinator).
 - 10 min mit dem Pad spielen. Achten: Bild, Ton, Pad in Ordnung?
+- **Bestätigt 22.12. 00:36 (Bau 1bfe4910, Spieletest des Koordinators):** dasselbe Rezept, dxmt, Bild nach 19,2 s, kein Absturz, „rule reflex-module“ und „remedy apple-nvapi“ im Protokoll, kein „proven with another recipe“.
 
 **5. Dead Island 2 am Fernseher · 20 min**
 - Fernseher anschließen, Konsolenmodus annehmen. Ton vom Fernseher? Schrift von der Couch lesbar, mit „Größere Schrift“ (Einstellungen › Erweitert) deutlich größer?
@@ -55,6 +59,7 @@ Was Claude aus den Protokollen liest: [TESTRUNDE-21-12.md](TESTRUNDE-21-12.md).
 **6. Far Cry 3 · 15 min**
 - Spielen. Zeigt Ubisoft Connect ein Anmeldefenster: anmelden. Kurz spielen, beenden, noch einmal Spielen.
 - Achten: Fenster mit Zeiger und Tastatur bedienbar? Sagt Steam beim zweiten Mal, das Spiel laufe noch?
+- **Koordinator 22.12. 00:41 (Grafikweg kurz auf „Automatisch“, danach zurück auf DXVK):** Die Automatik wählt dxmt, `nvapi` bleibt draußen. Ubisoft Connect startet, meldet sich selbst über Steam an (eigenes Protokoll: „Login Type: ticket, platform: Steam“), zeigt ein Fenster von 714×454 und startet das Spiel nicht. Nach knapp 3½ min habe ich Ubisoft Connect beendet; Nightforge schrieb „its launcher ended without starting it“, der Weg bleibt. Am 13.12. mit DXVK endet Ubisoft Connects Protokoll an derselben Stelle, es liegt also nicht am Grafikweg. Was das Fenster will, kann nur Thomas sehen: das ist dieser Punkt.
 
 **Optional**
 - Am Fernseher Dying Light: Kommt „Das Vollbild verdeckt das Spiel“? Danach Konsolenmodus aus: Ton zurück?
