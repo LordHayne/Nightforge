@@ -4482,7 +4482,8 @@ pixelgleich mit vorher, außer den Korrekturen unten. In der echten App prüfen:
     - `SteamAutoUpdate.immediate`: ersetzt in einem Manifest nur den Wert „0“ von `AutoUpdateBehavior` durch „2“, kein anderes
       Byte; „1“, „2“, „3“, fehlender oder doppelter Schlüssel, nicht sauber lesbare Datei, schreibgeschützte Datei: unverändert.
     - `SteamAutoUpdate.undated` (21.12., `claude/steam-appinfo-04`): setzt dazu einen noch kommenden Termin in `ScheduledAutoUpdate`
-      auf „0“, wenn das Spiel gerade auf „2“ gestellt wird oder schon auf „2“ steht und ein Update offen hat. Ein abgelaufener Termin,
+      auf „0“ bei jedem Spiel auf „2“, auch ohne offenes Update (der Termin überlebt sein Update und hält das nächste auf; `justSet`
+      entfällt). Ein abgelaufener Termin,
       „1“, „3“ und angehaltene Spiele (`StateFlags` 512, auch ihr `AutoUpdateBehavior`) bleiben, wie sie sind. Protokoll:
       „Updates: Steam's later update date set to 0 for N games, before Steam starts“.
     - Angewendet in `Engine.startSteam`, nur im Zweig „Steam läuft sicher nicht“ (neben `SteamProgram.apply`), auf alle Bibliotheken
@@ -4490,9 +4491,12 @@ pixelgleich mit vorher, außer den Korrekturen unten. In der echten App prüfen:
       (bei ausgeschaltetem Schalter wie vorher; bei eingeschaltetem setzt der nächste Start es auf „2“).
     - Das Wann: `BackgroundUpdater` gibt Steam nach dem Tor des Planers (`UpdatePlanner.pause`, wie Epic/GOG) eine Runde
       (`SteamUpdateRound`): schläft Steam (SteamOnDemand), wird es geweckt (`wakeSteam`), 10 min für seine eigene Nachschau gehalten,
-      bei wartendem Update (Manifest: `StateFlags & 2` oder `TargetBuildID` ≠ `buildid` und ≠ 0) bis höchstens 6 h; Nachschau alle
-      6 h, bei wartendem Update stündlich. Nicht als wartend zählt, was Steam nicht von selbst lädt: angehalten (`StateFlags` 512),
-      kein Platz (`UpdateResult` 12), „nur beim Start“ (`AutoUpdateBehavior` 1). Den Mac hält die Runde nur wach, solange Steam
+      solange Steam wirklich lädt (Manifest `StateFlags` 1030) bis höchstens 6 h – eine Lücke von unter 10 min zwischen zwei Spielen
+      reißt die Runde nicht ab; ein Update, das nur wartet, hält sie nicht länger als die 10 min (21.12., `claude/steam-appinfo-04`;
+      vorher hielt eines, das Steam auf den 24.12. verschoben hatte, sechs Stunden und sperrte Epic/GOG). Nachschau alle 6 h, bei
+      wartendem Update stündlich. Nicht als wartend zählt, was Steam nicht von selbst lädt: angehalten (`StateFlags` 512),
+      kein Platz (`UpdateResult` 12), „nur beim Start“ (`AutoUpdateBehavior` 1), auf einen noch kommenden Termin
+      (`ScheduledAutoUpdate`) verschoben. Den Mac hält die Runde nur wach, solange Steam
       lädt (`SteamAutoUpdate.standing`, 20.12., `claude/backlog-funde-04`). Epic/GOG kommen erst, wenn Steams Runde zu ist (immer nur einer). Schließt das Tor, endet
       die Runde, Steam geht nach der gewöhnlichen Schlafregel, nichts wird beendet. Steam für Mac offen oder ein Mac-Spiel/-Download:
       Windows-Steam wird nicht geweckt. Protokoll: Zeilen „Updates: Steam …“.
@@ -4511,8 +4515,9 @@ pixelgleich mit vorher, außer den Korrekturen unten. In der echten App prüfen:
     - [ ] **Live, unbewiesen:** Ob Steam ein offenes Update mit `ScheduledAutoUpdate "0"` und „2“ beim nächsten Start sofort lädt oder
       einen neuen Termin setzt. Schalter an, Steam aus, Steam-Start durch Nightforge; dann in `wine.log` die Zeile oben, in
       `content_log.txt` „scheduler update“ ohne „(Update delayed for … secs)“ für das Spiel, dessen Termin am 30.12. liegt.
-    - Offen gelassen: Steht ein Spiel schon auf „2“, hat aber gerade kein Update offen, bleibt sein alter Termin stehen. Findet Steam
-      im Lauf ein neues, wartet es bis zum Termin oder bis zum nächsten Steam-Start durch Nightforge.
+    - Erledigt (21.12.): Ein Spiel auf „2“ ohne offenes Update verliert seinen künftigen Termin jetzt auch (vorher „Offen gelassen“).
+      Findet Steam im Lauf ein neues Update und setzt einen Termin, wartet es bis dahin oder bis zum nächsten Steam-Start durch
+      Nightforge; die Runde hält dafür nicht mehr.
     - **Offen:** Steam für Mac bleibt außen vor (zwei Steams, eine Anmeldung; strikt abwechselnd wäre eine eigene Arbeit). config.vdf
       `AllowDownloadsDuringGameplay`/`AutoUpdateWindowEnabled` nicht angefasst. Eine Steam-Runde zeigt auf Home nichts (kein
       „wird aktualisiert“), nur die Protokollzeilen. Läuft Steam schon mit „0“ im Speicher, gilt „2“ erst beim nächsten Start

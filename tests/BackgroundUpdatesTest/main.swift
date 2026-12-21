@@ -257,13 +257,25 @@ struct BackgroundUpdatesTest {
         }
         try put(lib, 25, manifest(25, behavior: "2", flags: 6, target: 200, result: 0))
         check(SteamAutoUpdate.standing(in: [lib]) == .waiting, "beside them one that Steam will load: waits")
+
+        // A date Steam put an update off to: it loads nothing before, so nothing is waited for (20.12.: nine hours held for one).
+        let now = Date(), future = "\(Int(now.timeIntervalSince1970) + 290_264)", past = "\(Int(now.timeIntervalSince1970) - 5)"
+        for id in [7, 8, 9, 20, 21, 22, 23, 24, 25] { try? FileManager.default.removeItem(at: lib.appendingPathComponent("appmanifest_\(id).acf")) }
+        try? FileManager.default.removeItem(at: other.appendingPathComponent("appmanifest_9.acf"))
+        func standing(_ scheduled: String?, flags: Int = 6) -> SteamAutoUpdate.Standing {
+            try? put(lib, 30, manifest(30, behavior: "2", flags: flags, target: 200, scheduled: scheduled))
+            return SteamAutoUpdate.standing(in: [lib], now: now)
+        }
+        check(standing(future) == .nothing, "put off to a date to come: nothing to wait for")
+        check(standing(past) == .waiting && standing("0") == .waiting && standing(nil) == .waiting, "a date that's over, 0, none: waits")
+        check(standing(future, flags: 1030) == .loading, "loading now: loading, whatever the date")
     }
 
     /// A date Steam put an update off to before holds under "2" as well (21.12., content_log), so it goes too.
     static func dates() throws {
         let now = start, soon = "\(Int(start.timeIntervalSince1970) + 1)", late = "\(Int(start.timeIntervalSince1970) + 780_000)"
         let over = "\(Int(start.timeIntervalSince1970) - 1)"
-        func undated(_ text: String, justSet: Bool = false) -> String? { SteamAutoUpdate.undated(text, justSet: justSet, now: now) }
+        func undated(_ text: String) -> String? { SteamAutoUpdate.undated(text, now: now) }
         func waiting(_ behavior: String?, _ scheduled: String?, eol: String = "\n", flags: Int = 6, result: Int? = nil) -> String {
             manifest(31, behavior: behavior, eol: eol, flags: flags, target: 200, result: result, scheduled: scheduled)
         }
@@ -273,15 +285,14 @@ struct BackgroundUpdatesTest {
               "a date that's over, none, no key: unchanged")
         check(undated(waiting("2", "later")) == nil && undated(waiting("2", "")) == nil, "no number: unchanged")
         for behavior in ["0", "1", "3", nil] {
-            check(undated(waiting(behavior, late)) == nil && undated(waiting(behavior, late), justSet: true) == nil,
+            check(undated(waiting(behavior, late)) == nil,
                   "\(behavior ?? "no key"): its date stays")
         }
-        check(undated(waiting("2", late, flags: 518)) == nil && undated(waiting("2", late, flags: 518), justSet: true) == nil
+        check(undated(waiting("2", late, flags: 518)) == nil
               && SteamAutoUpdate.immediate(waiting("0", late, flags: 518)) == nil, "paused (512): not touched at all")
-        check(undated(waiting("2", late, result: 12)) == nil, "out of room: Steam doesn't load it by itself")
         let idle = manifest(31, behavior: "2", scheduled: late)
-        check(undated(idle) == nil, "on 2 with no update open: the date stays")
-        check(undated(idle, justSet: true) == manifest(31, behavior: "2"), "just set to 2: the date goes with it")
+        check(undated(idle) == manifest(31, behavior: "2"), "on 2 with no update open: the date goes too (it would hold the next one)")
+        check(undated(manifest(31, behavior: "2", scheduled: over)) == nil, "no update open, a date that's over: stays")
         check(undated(waiting("2", late).replacingOccurrences(of: "\t\"appid\"", with: "\t\"ScheduledAutoUpdate\"\t\t\"\(late)\"\n\t\"appid\"")) == nil,
               "the date twice: not told which, unchanged")
         check(undated(String(waiting("2", late).dropLast(3))) == nil, "a cut-off file: unchanged")
@@ -300,9 +311,10 @@ struct BackgroundUpdatesTest {
         check(SteamAutoUpdate.apply(to: [lib], steamRunning: true, now: now) == .init() && texts.allSatisfy { read($0.key) == $0.value },
               "Steam runs: no date touched")
         let applied = SteamAutoUpdate.apply(to: [lib], steamRunning: false, now: now)
-        check(applied == .init(atOnce: 2, undated: 2), "two set to 2, two dates gone: \(applied)")
-        check(read(1) == waiting("2", "0") && read(2) == waiting("2", "0") && read(3) == waiting("2", "0"), "both in one go, or the one that's due")
-        check([4, 5, 6, 7, 8, 9].allSatisfy { read($0) == texts[$0] }, "1, 3, paused, nothing open and read-only stay byte for byte")
+        check(applied == .init(atOnce: 2, undated: 3), "two set to 2, three dates gone: \(applied)")
+        check(read(1) == waiting("2", "0") && read(2) == waiting("2", "0") && read(3) == waiting("2", "0") && read(8) == manifest(31, behavior: "2"),
+              "both in one go, the one that's due, and the one with no update open")
+        check([4, 5, 6, 7, 9].allSatisfy { read($0) == texts[$0] }, "1, 3, paused and read-only stay byte for byte")
         check(SteamAutoUpdate.apply(to: [lib], steamRunning: false, now: now) == .init(), "a second time: nothing to do")
 
         check(SteamAutoUpdate.Applied().lines.isEmpty, "nothing done: no line")
@@ -313,25 +325,44 @@ struct BackgroundUpdatesTest {
     }
 
     static func steamRound() {
-        var round = SteamUpdateRound()
+        typealias Round = SteamUpdateRound
+        func look(_ round: inout Round, _ seconds: TimeInterval, _ standing: SteamAutoUpdate.Standing, asleep: Bool = false, macOpen: Bool = false) -> Round.Step {
+            round.look(now: start.addingTimeInterval(seconds), asleep: asleep, macOpen: macOpen, standing: standing)
+        }
+        var round = Round()
         check(round.needsFacts(now: start), "never looked: needs the facts")
-        check(round.look(now: start, asleep: true, macOpen: true, waiting: true) == .none, "Steam for Mac open: the sleeping Steam isn't woken")
-        check(round.look(now: start, asleep: true, macOpen: false, waiting: false) == .wake, "asleep, never looked: wake")
-        check(round.look(now: start.addingTimeInterval(300), asleep: false, macOpen: false, waiting: false) == .hold, "held for its look")
-        check(round.look(now: start.addingTimeInterval(SteamUpdateRound.lookFor), asleep: false, macOpen: false, waiting: false) == .over(waiting: false),
-              "nothing waits: over after the look")
-        check(round.look(now: start.addingTimeInterval(3600), asleep: false, macOpen: false, waiting: false) == .none, "not again within six hours")
-        check(round.look(now: start.addingTimeInterval(UpdatePlanner.checkEvery + 700), asleep: false, macOpen: false, waiting: false) == .begin,
-              "after six hours: a look, Steam being up")
-        var loading = SteamUpdateRound()
-        _ = loading.look(now: start, asleep: false, macOpen: false, waiting: true)
-        check(loading.look(now: start.addingTimeInterval(3 * 3600), asleep: false, macOpen: false, waiting: true) == .hold, "an update waits: held on")
-        check(loading.look(now: start.addingTimeInterval(SteamUpdateRound.longest), asleep: false, macOpen: false, waiting: true) == .over(waiting: true),
-              "not for ever")
-        check(loading.look(now: start.addingTimeInterval(SteamUpdateRound.longest + 60), asleep: false, macOpen: false, waiting: true) == .none, "then rested")
-        check(loading.look(now: start.addingTimeInterval(SteamUpdateRound.longest + 3600), asleep: false, macOpen: false, waiting: true) == .begin,
-              "a waiting update: again after an hour")
-        check(loading.release(now: start) && !loading.holding && !loading.release(now: start), "the gate closes: released once")
+        check(look(&round, 0, .waiting, asleep: true, macOpen: true) == .none, "Steam for Mac open: the sleeping Steam isn't woken")
+        check(look(&round, 0, .nothing, asleep: true) == .wake, "asleep, never looked: wake")
+        check(look(&round, 300, .nothing) == .hold, "held for its look")
+        check(look(&round, Round.lookFor, .nothing) == .over(waiting: false), "nothing waits: over after the look")
+        check(look(&round, 3600, .nothing) == .none, "not again within six hours")
+        check(look(&round, UpdatePlanner.checkEvery + 700, .nothing) == .begin, "after six hours: a look, Steam being up")
+
+        // Waiting alone holds nothing: Steam isn't loading, so the look is over after ten minutes.
+        var waits = Round()
+        _ = look(&waits, 0, .waiting)
+        check(look(&waits, Round.lookFor - 1, .waiting) == .hold, "an update waits: the look goes on for ten minutes")
+        check(look(&waits, Round.lookFor, .waiting) == .over(waiting: true), "waiting, never loading: over after ten minutes")
+        check(look(&waits, Round.lookFor + 60, .waiting) == .none, "then rested")
+        check(look(&waits, Round.retryEvery + Round.lookFor, .waiting) == .begin, "a waiting update: again after an hour")
+        check(waits.release(now: start) && !waits.holding && !waits.release(now: start), "the gate closes: released once")
+
+        // Loading holds, up to the longest; the gap between two games doesn't end it.
+        var loading = Round()
+        _ = look(&loading, 0, .loading)
+        check(look(&loading, 3 * 3600, .loading) == .hold, "Steam loads: held on")
+        check(look(&loading, 3 * 3600 + 5 * 60, .waiting) == .hold, "the next game waits a few minutes: held")
+        check(look(&loading, 3 * 3600 + 8 * 60, .loading) == .hold, "and loads: held")
+        check(look(&loading, Round.longest, .loading) == .over(waiting: true), "not for ever")
+        check(look(&loading, Round.longest + 60, .loading) == .none, "then rested")
+        var gap = Round()
+        _ = look(&gap, 0, .loading)
+        check(look(&gap, 60, .loading) == .hold && look(&gap, 60 + Round.lookFor, .waiting) == .over(waiting: true),
+              "loading stopped for ten minutes: over")
+        var delayed = Round()
+        _ = look(&delayed, 0, .nothing)
+        check(look(&delayed, 3 * 60, .nothing) == .hold && look(&delayed, Round.lookFor, .nothing) == .over(waiting: false),
+              "an update put off to a date to come: nothing waits, a look of ten minutes")
     }
 
     @MainActor static func steamRunner() async {
@@ -377,6 +408,25 @@ struct BackgroundUpdatesTest {
         await settle()
         check(updater.isUpdating, "the gate open and Steam rested: Epic goes on")
         work.finish(.updated)
+        await settle()
+
+        // An update Steam put off to a date to come stands as nothing: the round is a look of ten minutes, then Epic and GOG are on.
+        let late = FakeWork(), lateUpdater = BackgroundUpdater()
+        var lateTime = start
+        lateUpdater.work = late
+        lateUpdater.log = { _ in }
+        lateUpdater.now = { lateTime }
+        late.steam = SteamUpdateFacts(asleep: false, macOpen: false, updates: .nothing)
+        await lateUpdater.look()  // the stores are asked first
+        await lateUpdater.look()
+        late.updateCandidates = [game("z", "Zeta")]
+        await lateUpdater.look()
+        check(lateUpdater.holdsSteam && !lateUpdater.isUpdating, "a delayed update: the look begins, Epic waits")
+        lateTime = start.addingTimeInterval(SteamUpdateRound.lookFor)
+        await lateUpdater.look()
+        await settle()
+        check(!lateUpdater.holdsSteam && lateUpdater.isUpdating, "and after ten minutes Epic is on, hours before the date")
+        late.finish(.updated)
         await settle()
 
         var battery = FakeWork()

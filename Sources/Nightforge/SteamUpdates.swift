@@ -17,12 +17,11 @@ enum SteamAutoUpdate {
     }
 
     /// The manifest's text with a date still to come in "ScheduledAutoUpdate" set to "0", every other byte as it was; nil
-    /// when there is nothing to change. Only for a game on "2": with an update Steam has to load, or `justSet` to "2" (a date
-    /// outlives its update, and Steam put the next one off to it as well: content_log, 14. to 20.12.). A date that's over
+    /// when there is nothing to change. Only for a game on "2" that isn't paused, with or without an update open: a date
+    /// outlives its update, and Steam put the next one off to it as well (content_log, 14. to 20.12.). A date that's over
     /// holds nothing up and stays.
-    static func undated(_ text: String, justSet: Bool, now: Date) -> String? {
+    static func undated(_ text: String, now: Date) -> String? {
         guard balanced(text), let state = VDF.parse(text)?["AppState"], state["AutoUpdateBehavior"]?.string == "2", !paused(state),
-              justSet || standing(state) != .nothing,
               let date = state["ScheduledAutoUpdate"]?.string, let seconds = Int64(date), Double(seconds) > now.timeIntervalSince1970
         else { return nil }
         return replacing("ScheduledAutoUpdate", date, with: "0", in: text)
@@ -86,7 +85,7 @@ enum SteamAutoUpdate {
                 guard fileManager.isWritableFile(atPath: file.path), let data = try? Data(contentsOf: file),
                       let text = String(data: data, encoding: .utf8) else { continue }
                 let set = immediate(text)
-                let sooner = undated(set ?? text, justSet: set != nil, now: now)
+                let sooner = undated(set ?? text, now: now)
                 guard let new = sooner ?? set, (try? Data(new.utf8).write(to: file, options: .atomic)) != nil else { continue }
                 if set != nil { applied.atOnce += 1 }
                 if sooner != nil { applied.undated += 1 }
@@ -117,8 +116,9 @@ enum SteamAutoUpdate {
     /// What Steam does by itself about an installed game's update, by its manifest.
     enum Standing: Equatable {
         /// Nothing to wait for: no update (`UpdateState.isPending`) – or one Steam doesn't load by itself: paused (StateFlags
-        /// 512, by the player or by Steam), out of room (UpdateResult 12, as with a download: Steam leaves it paused), or of a
-        /// game the player set to update only when it starts (AutoUpdateBehavior 1). Not yet installed games are downloads of
+        /// 512, by the player or by Steam), out of room (UpdateResult 12, as with a download: Steam leaves it paused), of a
+        /// game the player set to update only when it starts (AutoUpdateBehavior 1), or put off by Steam to a date still to
+        /// come (ScheduledAutoUpdate; it doesn't load before, 20.12.: one stood nine hours at "delayed for 290264 secs"). Not yet installed games are downloads of
         /// the player's (flag 4 missing).
         case nothing
         /// Steam has it to load, sooner or later.
@@ -127,7 +127,7 @@ enum SteamAutoUpdate {
         case loading
     }
 
-    static func standing(_ state: VDF) -> Standing {
+    static func standing(_ state: VDF, now: Date) -> Standing {
         func text(_ key: String) -> String? { state[key]?.string }
         func number(_ key: String) -> Double { text(key).flatMap { Double($0) } ?? 0 }
         let flags = text("StateFlags").flatMap { Int($0) } ?? 0
@@ -135,17 +135,19 @@ enum SteamAutoUpdate {
                                  targetBuild: text("TargetBuildID"), build: text("buildid"))
         guard flags & 4 != 0, update.isPending, flags & 512 == 0, text("UpdateResult") != "12", text("AutoUpdateBehavior") != "1"
         else { return .nothing }
-        return update.isRunning ? .loading : .waiting
+        if update.isRunning { return .loading }
+        if let date = text("ScheduledAutoUpdate").flatMap({ Int64($0) }), Double(date) > now.timeIntervalSince1970 { return .nothing }
+        return .waiting
     }
 
     /// The most that goes on in these libraries: one update loading, else one waiting.
-    static func standing(in steamapps: [URL], fileManager: FileManager = .default) -> Standing {
+    static func standing(in steamapps: [URL], now: Date = Date(), fileManager: FileManager = .default) -> Standing {
         var most = Standing.nothing
         for folder in steamapps {
             let files = (try? fileManager.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
             for file in files where file.lastPathComponent.hasPrefix("appmanifest_") && file.pathExtension == "acf" {
                 guard let state = VDF.parse(contentsOf: file)?["AppState"] else { continue }
-                switch standing(state) {
+                switch standing(state, now: now) {
                 case .loading: return .loading
                 case .waiting: most = .waiting
                 case .nothing: break
@@ -169,7 +171,8 @@ struct SteamUpdateFacts: Equatable {
 }
 
 /// One round in which Steam is given the time to look for updates and load them, when the planner's gate is open: it is
-/// woken if it sleeps, held awake while an update waits (and for a short look at first), then left to its usual sleep.
+/// woken if it sleeps, held awake for a short look at first and as long as it loads (gaps of up to the look's length
+/// between two games count as loading), then left to its usual sleep. An update that merely waits holds nothing.
 struct SteamUpdateRound {
     /// How long Steam gets for its own look when nothing is waiting.
     static let lookFor: TimeInterval = 10 * 60
@@ -191,6 +194,8 @@ struct SteamUpdateRound {
 
     private(set) var began: Date?
     private var checked: Date?
+    /// When Steam was last seen loading in this round.
+    private var loaded: Date?
     var holding: Bool { began != nil }
 
     /// Whether `look` needs to be told what's waiting.
@@ -198,11 +203,15 @@ struct SteamUpdateRound {
         holding || checked.map { now.timeIntervalSince($0) >= Self.retryEvery } ?? true
     }
 
-    mutating func look(now: Date, asleep: Bool, macOpen: Bool, waiting: Bool) -> Step {
+    mutating func look(now: Date, asleep: Bool, macOpen: Bool, standing: SteamAutoUpdate.Standing) -> Step {
+        let waiting = standing != .nothing
         if let began {
+            if standing == .loading { loaded = now }
             let age = now.timeIntervalSince(began)
-            if age < (waiting ? Self.longest : Self.lookFor) { return .hold }
+            let quiet = now.timeIntervalSince(loaded ?? began)
+            if age < Self.longest, quiet < Self.lookFor { return .hold }
             self.began = nil
+            loaded = nil
             checked = now
             return .over(waiting: waiting)
         }
@@ -210,18 +219,20 @@ struct SteamUpdateRound {
         guard age == nil || age! >= UpdatePlanner.checkEvery || (waiting && age! >= Self.retryEvery) else { return .none }
         guard !(asleep && macOpen) else { return .none }  // not woken under Steam for Mac; asked again at the next look
         began = now
+        loaded = standing == .loading ? now : nil
         return asleep ? .wake : .begin
     }
 
     /// The wake didn't happen: something keeps Steam down; the next try is an hour away.
     mutating func failed(now: Date) {
         began = nil
+        loaded = nil
         checked = now
     }
 
     /// The gate closed: the round ends, and Steam goes by its usual rule. True if one was under way.
     mutating func release(now: Date) -> Bool {
-        defer { began = nil }
+        defer { began = nil; loaded = nil }
         if began != nil { checked = now }
         return began != nil
     }

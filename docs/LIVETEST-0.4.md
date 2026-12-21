@@ -333,7 +333,9 @@ Braucht ein Steam-Spiel im Prefix, das selten gespielt wurde (Steam zeigt „Upd
   Start „Updates: N Steam games set to update at once, before Steam starts“; in `…/Prefix/drive_c/Program Files (x86)/Steam/steamapps/appmanifest_<id>.acf`
   steht `AutoUpdateBehavior "2"` (vorher „0“; ein Spiel, das du in Steam selbst auf „1“ oder „3“ gestellt hast, bleibt so).
   Hatte Steam ein Update schon auf später gelegt, dazu „Updates: Steam's later update date set to 0 for N games, before Steam starts“
-  und im Manifest `ScheduledAutoUpdate "0"`. Ob Steam es daraufhin sofort lädt, zeigt (2); das ist noch nicht belegt.
+  und im Manifest `ScheduledAutoUpdate "0"` (auch bei einem Spiel auf „2“ ohne offenes Update). Ob Steam es daraufhin sofort lädt,
+  zeigt (2); das ist noch nicht belegt. Liegt ein Termin noch in der Zukunft (Steam hat das Update verschoben), hält er die Runde nicht:
+  nach 10 min „Steam's look is over, nothing waits“, danach kommen Epic und GOG („Background update: …“) dran.
 - [ ] (2) Netzteil, nichts spielen, 2 min warten. **Sehen:** in `content_log.txt` des Steam-Ordners „AppID … scheduler update“ und
   „update started“ **ohne** langes „(Update delayed for … secs)“, das Manifest geht über `StateFlags` 6/1030 zu 4, `buildid` = `TargetBuildID`.
   Das ist T1: bei „2“ lädt Steam sofort, bei „0“ hätte es Stunden oder Tage gewartet.
@@ -343,7 +345,8 @@ Braucht ein Steam-Spiel im Prefix, das selten gespielt wurde (Steam zeigt „Upd
 - [ ] (4) Während der Runde ein Spiel starten. **Sehen:** „Updates: Steam's round ends (game)“, das Spiel startet ohne Verzögerung,
   Steam wird nicht beendet. Netzteil ziehen: „round ends (battery)“, Steam schläft nach der gewöhnlichen Regel.
   Während der Runde `pmset -g assertions`: eine Sperre von Nightforge nur, solange Steam ein Update lädt (`StateFlags` 1030), keine bei
-  einem, das nur wartet. Ein in Steam angehaltenes Update hält die Runde nicht: nach 10 min „nothing waits“.
+  einem, das nur wartet. Ein in Steam angehaltenes oder auf später gelegtes Update hält die Runde nicht: nach 10 min „nothing waits“.
+  Lädt Steam nacheinander mehrere Spiele, bleibt die Runde bis zum Ende (höchstens 6 h) und endet 10 min nach dem letzten Laden.
 - [ ] (5) Steam für Mac öffnen, dann (3) wiederholen. **Sehen:** der Windows-Steam wird nicht geweckt.
 - [ ] (6) Schalter aus, Steam neu starten lassen. **Sehen:** kein Manifest wird mehr geändert.
 
