@@ -83,11 +83,9 @@ beiden nvapi-Tabellen: „unsere nvapi kennt es nicht“ stimmt nicht.
   und gemerkte Rezepte hängen am Spiel, nicht an der Sorte: unberührt. Der Sortenschlüssel (`GameKind`) ändert sich bei Batman (`unreal3|d3d9` statt `unreal3|`): damit
   zählt der belegte Weg von Dishonored (gleiche Engine-Fassung, gleiche Schnittstelle, Verwandtschaft 3) auch für Batman, nämlich wined3d, wie belegt. `fixtures/games.json`
   führt Batman jetzt mit `d3d9`; die Quote bleibt 20/22.
-  **Far Cry 3, anders als in der Bestandsaufnahme:** Die leeren `apis` kamen vom Probenlauf ohne Startprogramm (er nimmt das größte Programm, dort ein Installer unter `Support/`).
-  Die App kennt Steams Startprogramm (`bin/FC3UpdaterSteam.exe`) und findet mit dem bisherigen Schritt „Bausteine neben dem Startprogramm“ schon heute `FC3.dll` (d3d9) und
-  `FC3_d3d11.dll` (d3d11): `apis` = d3d9+d3d10+d3d11, erster Weg dxmt. Das ist das falsche DX11, vor dem der Auftrag warnt, und es besteht heute, nicht durch diese Änderung (belegt: dxmt,
-  dxvk und d3dmetal ohne Bild, WineD3D nie versucht). Nicht geändert, weil der Auftrag nur bisher leere `apis` anfasst. Saubere Regel, falls gewollt: das Programm, das Spiel startet,
-  nennt seinen Baustein im Text (`farcry3.exe` enthält `FC3.dll`, `farcry3_d3d11.exe` enthält `FC3_d3d11.dll`); nur der genannte Baustein zählt. Das müsste auch den Schritt davor ändern und würde Far Cry 3 auf wined3d legen.
+  **Far Cry 3, berichtigt am Abend des 21.12.:** Das erkannte DirectX 11 ist richtig. Steams Startprogramm (`bin/FC3UpdaterSteam.exe`) nahm von selbst `farcry3_d3d11.exe`, und das zeichnete am 13.12. über DXMTs d3d11; ob der Spieler ein Bild sah, ist nicht belegt
+  (`docs/ENTWURF-SMARTER-START.md`, Abschnitt 4). Die Diagnose „direct3d9“ in den Startbelegen kam vom Chromium-Fenster von Ubisoft Connect (`UplayWebCore.exe`), nicht vom Spiel. Seit Paket 7 zählen fremde Starter
+  nicht mehr als Fehler des Spiels (`Starters`, `LogProcesses.withoutStarters`). Eine Regel „nur der genannte Baustein zählt“ hätte das Spiel auf das falsche Programm (DirectX 9, WineD3D) gelegt: verworfen, nichts gebaut.
 - [x] Stück 2, Messung von Weg und Abhilfe (`tests/StartGuessTest`): `games.json` und `blind.json` haben je Spiel `needs` (Regel-Kennungen der belegt nötigen Abhilfen, `[]` = belegt ohne; fehlt es: nicht belegt),
   `needsFrom`, `worksWithNeeds` (Wege, die erst mit der Abhilfe tragen) und `files` (Dateinamen, die eine Regel fragen darf; vorher `reflexModule`). Belegt sind 11 Spiele und Sandrock. Der Test baut das Rezept wie die App (`StartRecipe.of`, `StartRecipe.ahead`, Profil aus `profiles/mac.json`) und zählt
   neben den bisherigen Zeilen: Weg und Abhilfe richtig, fehlende, überflüssige Abhilfe. Für jedes Spiel stehen `physx-update-loader` und `untrusted-root` in der Vorhersage (Engine.physXUpdateLoaderOff, Wurzeln in jedem Prefix) und zählen nie als zu viel.
@@ -126,7 +124,7 @@ beiden nvapi-Tabellen: „unsere nvapi kennt es nicht“ stimmt nicht.
 - [ ] Fehlende Laufzeiten vorab (`missing-runtime`): Importe von msvcp, vcruntime, mfc, d3dx gegen Spielordner, Wine-Baustein und Prefix. Kein Beleg (kein belegter Start mit dieser Regel, alle Rezepte `runtimes: []`); erst ein Test auf frischem Prefix, denn der Prefix dieses Macs hat echte Microsoft-Laufzeiten.
 - [ ] Streamline `sl.reflex.dll` (Unreal: Deliver Us Mars, Hogwarts, Wukong, REANIMAL) auf DXMT und DXVK: nie dort gestartet; ein Spieltest zeigt, ob es das Unity-Problem gibt.
 - [ ] Welche `nvapi64` auf dem DXMT-Weg geladen wird: im Protokoll vom 21.12. 14:41 steht „builtin“, im Prefix liegt DXMTs eigene (1,9 MB). Klären, ob DXMTs Fassung Reflex trägt; die Absturzzeilen sprechen von D3DMetals.
-- [ ] Far Cry 3: falsches DX11 durch Nachbarbausteine (siehe oben), Entscheidung ob die Regel „Startprogramm nennt seinen Baustein“ gebaut wird.
+- [ ] Far Cry 3 und Ubisoft Connect: nichts zu bauen, bis der Live-Test H3 gelaufen ist (`docs/LIVETEST-0.4.md`). Vorher im Grafik-Blatt des Spiels auf „Automatisch“ stellen lassen: Auf diesem Mac ist seit dem 13.12. von Hand DXVK gewählt, sonst prüft der Test nicht den Weg der Automatik.
 - [ ] Kingdom Come: erster Weg wechselt von D3DMetal auf DXMT, beides unbelegt; beim nächsten echten Start prüfen.
 
 ## Eingespielt am 21.12. um 18:04: d2fb3e56 (`claude/reflex-vorab-04`)

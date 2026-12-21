@@ -97,7 +97,7 @@
      "works": ["d3dmetal"], "fails": ["dxmt -dx11", "dxvk -dx11"], "proof": "docs/KOMPATIBILITAET-0.4.md: DX12 on D3DMetal; DX11 fails on every way"},
     {"name": "Far Cry 3", "key": "steam.220240", "featuresFrom": "evidence", "scored": false,
      "kind": {"antiCheat":false,"apis":["d3d9","d3d10","d3d11","openGL"],"bits":32,"engine":"other","middleware":["bink"]},
-     "works": [], "fails": ["dxmt", "dxvk", "d3dmetal"], "proof": "docs/KOMPATIBILITAET-0.4.md, Nachtrag 13.12.: no picture on DXMT, DXVK, D3DMetal; WineD3D never tried; waits for Ubisoft Connect"},
+     "works": [], "fails": [], "proof": "docs/ENTWURF-SMARTER-START.md, section 4: no way judged. farcry3_d3d11.exe drew over DXMT's d3d11, then handed over to Ubisoft Connect, whose Chromium window failed on Direct3D 9 (DXVK) and was taken for the game; waits for the live test H3"},
     {"name": "Counter-Strike 2", "key": "steam.730", "featuresFrom": "evidence", "scored": false,
      "kind": {"antiCheat":false,"apis":["d3d11"],"bits":64,"engine":"other","middleware":["aftermath","steamworks"]},
      "hint": {"graphics": "dxmt", "source": "highball"},
