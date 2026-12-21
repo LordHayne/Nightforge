@@ -213,6 +213,51 @@ struct StartDiagnosisTest {
         let nvidia = CrashDump.read(MadeDump(modules: modules, stack: [nvapi + 0x1120, game + 0x500]).data())!
         check(StartDiagnosis.diagnose(StartFinding(dumps: [nvidia])).map(\.remedy) == [.dllsOff(["nvapi64", "nvngx"])],
               "a crash out of nvapi64 without the loader: NVIDIA's interface stays out")
+        // My Time at Sandrock, 21.12.2026 (DXMT and DXVK): a jump to 0 out of Unity's Reflex module, called by
+        // unityplayer.dll, with the real chain from the log.
+        let reflexBase: UInt64 = 0x6FFF_E4E6_0000, unityBase: UInt64 = 0x1_8000_0000
+        let reflexModules: [(path: String, base: UInt64, size: UInt32)] = [
+            ("Z:\\Games\\MyTimeAtSandrock\\Sandrock.exe", game, 0x800_0000),
+            ("Z:\\Games\\MyTimeAtSandrock\\Sandrock_Data\\Plugins\\x86_64\\GfxPluginNVIDIAReflex.dll", reflexBase, 0x10_0000),
+            ("Z:\\Games\\MyTimeAtSandrock\\UnityPlayer.dll", unityBase, 0x2000_0000),
+            ("C:\\windows\\system32\\nvapi64.dll", nvapi, 0x20_0000),
+            ("C:\\windows\\system32\\ntdll.dll", ntdll, 0x10_0000),
+        ]
+        let sandrockStack: [UInt64] = [reflexBase + 0xB168, unityBase + 0x1B2_89F0, reflexBase + 0x1D80, unityBase + 0x1B2_89F0]
+        let reflex = CrashDump.read(MadeDump(modules: reflexModules, stack: sandrockStack).data())!
+        check(reflex.chain == ["gfxpluginnvidiareflex.dll", "unityplayer.dll", "gfxpluginnvidiareflex.dll", "unityplayer.dll"],
+              "the Sandrock chain is read as in the log (\(reflex.chain))")
+        let reflexDiagnosis = StartDiagnosis.diagnose(StartFinding(dumps: [reflex]))
+        check(reflexDiagnosis.map(\.id) == ["nvidia-reflex"] && reflexDiagnosis.first?.remedy == .dllsOff(["nvapi64", "nvngx"]),
+              "a jump to 0 out of Unity's Reflex module: its own rule, NVIDIA's interface stays out (\(reflexDiagnosis.map(\.id)))")
+        // Counter-checks: another module in front, an address that isn't 0, another code, a crash in the module itself.
+        let notFirst = CrashDump.read(MadeDump(modules: reflexModules, stack: [unityBase + 0x10, reflexBase + 0xB168]).data())!
+        check(ids(StartFinding(dumps: [notFirst])) == ["crash"], "Reflex only further up the chain: no remedy")
+        let elsewhere = CrashDump.read(MadeDump(modules: reflexModules, address: reflexBase + 0xB168, stack: [unityBase + 0x10]).data())!
+        check(ids(StartFinding(dumps: [elsewhere])) == ["crash"], "a crash inside the module, not a jump to 0: no remedy")
+        let otherAddress = CrashDump.read(MadeDump(modules: reflexModules, address: 0x10, stack: sandrockStack).data())!
+        check(ids(StartFinding(dumps: [otherAddress])) == ["crash"], "an access violation at another address: no remedy")
+        let otherCode = CrashDump.read(MadeDump(modules: reflexModules, code: CrashDump.illegalInstruction, stack: sandrockStack).data())!
+        check(!ids(StartFinding(dumps: [otherCode])).contains("nvidia-reflex"), "another exception code: not the Reflex rule")
+        check(ids(StartFinding(dumps: [nvidia])) == ["nvidia-interface"], "a crash out of nvapi64 keeps its rule, as before")
+        // The PhysX loader in the chain stays its own rule's.
+        let withLoader = CrashDump.read(MadeDump(modules: reflexModules + [modules[2]], stack: sandrockStack + [loader + 0x10]).data())!
+        check(ids(StartFinding(dumps: [withLoader])) == ["crash"], "with the PhysX loader up the chain the Reflex rule keeps out too")
+        // The table's answer reaches the recipe, for a game without an anti-cheat; with one it never does.
+        let free = NextStart.after(NextStart.Failed(found: reflexDiagnosis))
+        check(free == .again(StartRecipe.Learned(dllsOff: ["nvapi64", "nvngx"], steps: ["nvidia-reflex"]), why: ["nvidia-reflex"]),
+              "the same way once more without nvapi64 and nvngx (\(free))")
+        // On D3DMetal itself the same start again would change nothing: no remedy, the next way (or the end).
+        let onMetal = NextStart.after(NextStart.Failed(ladder: [LaunchAttempt(graphics: .d3dmetal)], index: 0, found: reflexDiagnosis))
+        check(onMetal == .giveUp, "a Reflex jump on D3DMetal: no start again, the ladder goes on (\(onMetal))")
+        let metalRecipe = StartRecipe.of(way: LaunchAttempt(graphics: .d3dmetal), learned: StartRecipe.Learned(), profile: nil, d3dMetalEngine: true)
+        let onMetalByRecipe = NextStart.after(NextStart.Failed(recipe: metalRecipe, found: reflexDiagnosis))
+        check(onMetalByRecipe == .noOtherWay, "… also known by the recipe alone (\(onMetalByRecipe))")
+        let ladder = [LaunchAttempt(graphics: .dxmt), LaunchAttempt(graphics: .dxvk), LaunchAttempt(graphics: .d3dmetal)]
+        let fromDXMT = NextStart.after(NextStart.Failed(ladder: ladder, index: 0, found: reflexDiagnosis))
+        check(fromDXMT == .again(StartRecipe.Learned(dllsOff: ["nvapi64", "nvngx"], steps: ["nvidia-reflex"]), why: ["nvidia-reflex"]), "on DXMT the remedy still acts (\(fromDXMT))")
+        let guarded = NextStart.after(NextStart.Failed(found: reflexDiagnosis, antiCheat: true))
+        check(guarded == .noOtherWay, "a game with an anti-cheat: the remedy is never applied (\(guarded))")
         let graphics = CrashDump.read(MadeDump(modules: modules, address: d3d11 + 0x77, stack: [game + 0x500]).data())!
         check(StartDiagnosis.diagnose(StartFinding(dumps: [graphics])).map(\.remedy) == [.nextLayer], "a crash inside d3d11.dll: another layer")
         check(ids(StartFinding(dumps: [old32!])) == ["graphics-crash"], "… and inside d3d9.dll")

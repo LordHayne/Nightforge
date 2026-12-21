@@ -82,6 +82,13 @@ class BlindFromLogTest(unittest.TestCase):
         self.assertEqual(set(plans), {"Alpha", "Beta", "Delta"})
         self.assertEqual(tool.read_plans(None), {})
 
+    def test_plan_lines_are_read_from_the_log_before_the_roll_over_too(self):
+        older = self.log("info:  [nightforge] Start plan for Omega: dxmt, dxvk; now dxmt, the usual first way for DirectX 11\n")
+        newer = self.log(PLAN_LINES)
+        plans = tool.read_plans([older, newer, older.parent / "missing.log"])
+        self.assertEqual(plans["Omega"], [("dxmt", "the usual first way for DirectX 11")])
+        self.assertEqual(plans["Alpha"][0][0], "dxmt")
+
     def test_hit_and_miss_are_clear(self):
         clear, _ = self.propose()
         by_name = {entry["name"]: (entry, note) for entry, note in clear}

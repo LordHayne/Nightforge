@@ -76,7 +76,7 @@
     {"name": "REANIMAL", "key": "steam.2129530", "featuresFrom": "log+doc",
      "kind": {"antiCheat":false,"apis":["d3d11","d3d12"],"bits":64,"engine":"unreal","engineVersion":"5.4","middleware":[]}, "pcgwDirectX": ["12"],
      "hint": {"graphics": "d3dmetal", "source": "pcgw"},
-     "works": ["dxmt -dx11"], "fails": [], "proof": "docs/laeuft/LAEUFT.md (Läuft, 3 of 3); docs/KOMPATIBILITAET-0.4.md"},
+     "works": ["dxmt -dx11"], "fails": [], "proof": "docs/laeuft/LAEUFT.md (Läuft, 3 of 3); docs/KOMPATIBILITAET-0.4.md; 21.12.2026 night run: dxmt -dx11 fine again (60 FPS); d3dmetal earlier that day showed a picture, then crashed after 13 s in the publisher's network module (WS2_32 <- THQGDSCore), cause open: not counted as failed"},
     {"name": "The Forest", "key": "steam.242760", "featuresFrom": "log+doc",
      "kind": {"antiCheat":false,"apis":["d3d11"],"bits":64,"engine":"unity","engineVersion":"5.6","middleware":[]},
      "works": ["dxvk"], "fails": ["dxmt"], "proof": "docs/KOMPATIBILITAET-0.4.md: DXVK; on DXMT it hung without a picture"},

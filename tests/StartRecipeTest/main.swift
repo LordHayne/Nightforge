@@ -97,6 +97,35 @@ struct StartRecipeTest {
               && withoutNvidia.dllOverrides["d3d11"] == "builtin" && withoutNvidia.dllOverrides["dxgi"] == "builtin",
               "what was learned goes over the layer's own DLLs; its Direct3D stays (\(withoutNvidia.dllOverrides))")
         check(withoutNvidia.steps == ["nvidia-interface"] && !withoutNvidia.startsLike(plain), "the recipe names the rule, and it is another start")
+        // The Reflex rule's remedy (unproven, My Time at Sandrock): on DXMT and DXVK as any other, never on D3DMetal.
+        let reflexOff = none.applying(.dllsOff(["nvapi64", "nvngx"]), rule: "nvidia-reflex")!
+        let dxmtWay = LaunchAttempt(graphics: .dxmt), dxvkWay = LaunchAttempt(graphics: .dxvk)
+        let reflexOnDXMT = StartRecipe.of(way: dxmtWay, learned: reflexOff, profile: nil, d3dMetalEngine: true)
+        let reflexOnDXVK = StartRecipe.of(way: dxvkWay, learned: reflexOff, profile: nil, d3dMetalEngine: true)
+        let reflexOnMetal = StartRecipe.of(way: d3dmetal, learned: reflexOff, profile: nil, d3dMetalEngine: true)
+        check(reflexOnDXMT.dllOverrides["nvapi64"] == "" && reflexOnDXMT.dllOverrides["nvngx"] == ""
+              && reflexOnDXVK.dllOverrides["nvapi64"] == "", "the Reflex remedy: nvapi64 and nvngx off on DXMT and DXVK")
+        check(reflexOnMetal.dllOverrides["nvapi64"] == "builtin" && reflexOnMetal.dllOverrides["nvngx"] == "builtin"
+              && reflexOnMetal.startsLike(plain), "… on D3DMetal the recipe starts like one without it (\(reflexOnMetal.dllOverrides))")
+        let reflexAndInterface = StartRecipe.Learned(dllsOff: ["nvapi64", "nvngx"], steps: ["nvidia-reflex", "nvidia-interface"])
+        check(StartRecipe.of(way: d3dmetal, learned: reflexAndInterface, profile: nil, d3dMetalEngine: true).dllOverrides["nvapi64"] == "",
+              "asked for by 'nvidia-interface' too: off everywhere, D3DMetal included")
+        let mixed = reflexOff.applying(.dllsOff(["physxupdateloader"]), rule: "physx-update-loader")!
+        let mixedMetal = StartRecipe.of(way: d3dmetal, learned: mixed, profile: nil, d3dMetalEngine: true)
+        check(mixedMetal.dllOverrides["nvapi64"] == "builtin" && mixedMetal.dllOverrides["physxupdateloader"] == "", "other learned DLLs stay off on D3DMetal")
+        // The ladder of Sandrock: DXMT crashes, DXMT again without nvapi64, DXVK, D3DMetal as it was.
+        let afterCrash = NextStart.after(NextStart.Failed(ladder: [dxmtWay, dxvkWay, d3dmetal], index: 0,
+                                                          found: [found("nvidia-reflex", .dllsOff(["nvapi64", "nvngx"]))]))
+        check(afterCrash == .again(reflexOff, why: ["nvidia-reflex"]), "DXMT: the same way once more without nvapi64 (\(afterCrash))")
+        let againOnDXMT = NextStart.after(NextStart.Failed(ladder: [dxmtWay, dxvkWay, d3dmetal], index: 0, learned: reflexOff, recipe: reflexOnDXMT,
+                                                           found: [found("nvidia-reflex", .dllsOff(["nvapi64", "nvngx"]))], againSoFar: 1))
+        check(againOnDXMT == .way(1, why: nil), "DXMT crashes again without it: on to DXVK (\(againOnDXMT))")
+        let againOnDXVK = NextStart.after(NextStart.Failed(ladder: [dxmtWay, dxvkWay, d3dmetal], index: 1, learned: reflexOff, recipe: reflexOnDXVK,
+                                                           found: [found("nvidia-reflex", .dllsOff(["nvapi64", "nvngx"]))], againSoFar: 1))
+        check(againOnDXVK == .way(2, why: nil), "… and DXVK to D3DMetal (\(againOnDXVK))")
+        let jumpOnMetal = NextStart.after(NextStart.Failed(ladder: [dxmtWay, dxvkWay, d3dmetal], index: 2, learned: reflexOff, recipe: reflexOnMetal,
+                                                           found: [found("nvidia-reflex", .dllsOff(["nvapi64", "nvngx"]))], againSoFar: 1))
+        check(jumpOnMetal == .giveUp, "a Reflex jump on D3DMetal itself, the last way: the end, no start again (\(jumpOnMetal))")
         var renamed = withoutNvidia
         renamed.steps = nil
         renamed.runtimes = renamed.runtimes.reversed()

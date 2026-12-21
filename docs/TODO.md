@@ -52,6 +52,29 @@ den echten Ordner gelesen, alle 256 Teile lesbar.
 - [ ] Live: Nightforge neu starten; Bibliothek › Steam zeigt wieder alle gekauften Spiele, die nicht installierten mit Download-Pfeil,
   die auf „Games“ mit „Schließ Games an“. In wine.log keine Zeile „Steam catalog:“.
 
+## Nachtlauf 21.12. (03:37–04:11, Bau 8f21be40, `claude/startbefunde-04`)
+
+Ohne Zuschauer gefahren: Bildfehler, Ton und Pad sind ungeprüft. Protokoll aus `wine.previous.log` und `wine.log` (Wechsel um 03:48).
+
+| Spiel | Weg | Bild nach | FPS Ø / tiefste 10 s | Ergebnis |
+|---|---|---|---|---|
+| My Time at Sandrock (erster Start) | dxmt → dxvk → d3dmetal | 77 s | 58 / 49 | läuft auf D3DMetal, zwei Abstürze davor |
+| Deliver Us Mars, 10 s | d3dmetal | 20 s | – | beendet, Weg blieb |
+| REANIMAL, 15 s | dxmt -dx11 | 13 s | – | beendet, Weg blieb |
+| Wukong Benchmark | d3dmetal | 56 s | 55 / 18, danach fest 60 | gut |
+| OxyRail | dxmt -force-d3d11 | 36 s | 59 / 51 | gut |
+| REANIMAL | dxmt -dx11 | 13 s | 60 / 57 | gut |
+| Dead Island 2 | dxmt -dx11 | 15 s | 65 / 60 (kein Limit) | gut |
+| Deliver Us Mars, 10 min | d3dmetal | 13 s | 60 / 45 (beim Laden) | gut, kein „still picture“ |
+
+- [x] H8, H9 (Sandrock als erstes Spiel ohne Profil): Vorhersage dxmt, getragen hat d3dmetal, `blind: 0/1`, der Fehlschlag bleibt stehen. Unity 2021.3, nicht 2019.4.
+- [x] F6, soweit ohne Augen prüfbar: `steamwebhelper` steht neben Epic-Spielen auf Priorität 4. Neu: `steam.exe` stand dort auch oft auf 4 (Epic, Wukong, 04:13 ganz ohne Spiel), bei OxyRail und REANIMAL auf 46. Das Skript fasst `steam.exe` nicht an; Vermutung App Nap, nicht belegt.
+- [x] Aus H14: das kurze Beenden (10 s, 15 s) lässt den Weg stehen; keine Fehlalarme „still picture“ bei Deliver Us Mars (10 min) und im ruhigen Menü. Offen aus H14 bleibt der Rest (Standbild, „startet nicht?“, „Spiel neu starten“).
+- [x] Sandrock: Absturz auf Adresse 0 aus `GfxPluginNVIDIAReflex.dll` (Unity-Reflex) auf DXMT und DXVK, geladen war D3DMetals `nvapi64`. Eine eigene Regel „nvidia-reflex“ (`StartDiagnosis.isReflexJump`, nur dieses Modul und nur der Sprung auf 0; „nvidia-interface“ bleibt wie für Overwatch) schaltet nvapi64 und nvngx aus, derselbe Weg noch einmal; ist der Absturz gleich, geht es auf der Leiter weiter. Das Mittel wird für das Spiel gemerkt (`LearnedFixes`, `steps` nennt „nvidia-reflex“), **gilt aber nie auf D3DMetal** (`Learned.dllsOff(on:)`): dort bleibt das Rezept wie ohne das Mittel, es sei denn „nvidia-interface“ hat die DLLs auch verlangt. Ein Reflex-Sprung auf D3DMetal selbst löst keinen gleichen Start mehr aus (`NextStart.after`), sondern den nächsten Weg oder das Ende. Der Weg, der trug, bleibt damit unberührt; bei Cheat-Schutz greift nichts.
+- [ ] **Sandrock auf DXMT mit dem Mittel ist NICHT belegt.** Live: Block 4 in `docs/LIVETEST-0.4.md`. Trägt es, gehört der Lauf als Beleg in die Fixture. Erst danach erwägen: das Modul schon vor dem Start an der Datei `GfxPluginNVIDIAReflex.dll` erkennen und nvapi64 auf DXMT und DXVK gleich ausschalten (nicht gebaut). Der frühere Zweifel, das gemerkte Mittel könne D3DMetal bei Sandrock schaden, ist erledigt (siehe oben).
+- [ ] **REANIMAL auf D3DMetal:** Absturz nach 13 s (02:27, `EXCEPTION_ILLEGAL_INSTRUCTION`, WS2_32 ← THQGDSCore ← REANIMAL.exe, Steam: exit code 3), Netzwerkteil des Herausgebers, Ursache offen; D3DMetal gilt dort nicht als gescheitert (`fixtures/games.json`). Neuer Lauf nötig.
+- [ ] **`steam.exe` auf Priorität 4** neben Spielen: Ursache klären (App Nap?), dann entscheiden, ob das Skript etwas tun soll.
+
 ## Backlog 20.12. (`claude/backlog-04`)
 
 Auf dem Nachtpaket (0c335af0), alles ohne Live-Test gebaut und in keinem Spiel gesehen. Alle offenen Kästchen dieser Datei sind geprüft
@@ -61,7 +84,7 @@ Spielstart (d27714f7), Steam-Spiele aktualisieren im Hintergrund, Schalter ab We
 durchgespielt mit fünf geschlossenen Lücken (50d1f0a7), fünf Funde eines fremden Gegenlesens behoben (41ee78eb; es hat auch 81d4ec09
 aus dem Nachtpaket gelesen), und solange die Bibliothek eines Laufwerks in Steam für Mac eingetragen wird, startet nichts anderes
 dieses Steam (99b38a3c). Damit steht nichts mehr an, was ohne Live-Test und ohne Entscheidung baubar wäre.
-- [ ] Live: H14, A6b und F2b in `docs/LIVETEST-0.4.md`, dazu die Blöcke des Nachtpakets.
+- [ ] Live: H14, A6b und F2b in `docs/LIVETEST-0.4.md`, dazu die Blöcke des Nachtpakets. Aus H14 sind das kurze Beenden und die Fehlalarme bei ruhigem Menü seit dem Nachtlauf 21.12. erledigt (siehe dort), der Rest offen.
 - [ ] Testrunde ab 21.12. (Bau 8f21be40): Kurzliste oben in `docs/LIVETEST-0.4.md`, ausführlich in `docs/TESTRUNDE-21-12.md`.
 
 ## Nachtpaket 20.12. (`claude/nachtpaket-04`)
@@ -253,7 +276,7 @@ directly through its full path“), und Nightforge reichte sie bei jedem Start d
   belegte Spiel zuerst in die Fixture, dann messen. **Weicher Beleg** (14.12., `claude/nachschub-04`): Gunman Contracts (belegt am 6.12.,
   vor der strengen Zählung `StartEvidence.sinceStrict`) steht getrennt unter `soft` in der Fixture, die Ausgabe nennt es für sich
   („weicher Beleg (zählt nicht in die Quote): 1/1“), es zählt nicht in die Quote. Nach einem Start mit `worked` nach dem 13.12. wechselt
-  es nach `games`, dann 21 von 23 und die Pins steigen. Blinder Teil (`fixtures/blind.json`, „blind: n/m“): noch leer (seit dem Einspielen am 14.12. 00:13 kein Spielstart in der Evidenz), füllt Live-Block H9 mit
+  es nach `games`, dann 21 von 23 und die Pins steigen. Blinder Teil (`fixtures/blind.json`, „blind: n/m“): 21.12. My Time at Sandrock (vorhergesagt dxmt, getragen d3dmetal: ein Fehlschlag, `blind: 0/1`; Quote sonst unverändert 20/22), füllt Live-Block H9 mit
   `python3 tests/StartGuessProbe/blind-from-log.py` (schlägt klare Fälle vor, schreibt nichts). 40 Spiele sind nicht erreichbar: Rise of
   the Tomb Raider (Weg nicht bestätigt), Palworld, 7 Days to Die, Deadlock (nur Wine 11.18) brauchen erst einen Lauf auf winecx. Nach dem
   Einhängen von „Games“: `tests/StartGuessProbe/run.sh --json /Volumes/Games`, nur Spiele mit belegtem Weg in die Fixture.
@@ -559,7 +582,7 @@ Gebaut sind der Messlauf (`claude/messlauf-04`) und das Lernen des Bildtakts auf
   läuft: `SteamOnDemand` weckt Steam nicht unter einem Spiel (`gameBusy`), ohne Steam bliebe das Skript ein `ps` alle 10 s
   ohne Wirkung. Zeilen von `legendary` und `gogdl` zählen nicht als Spiel; nie für CrossOver-Flaschen; `steam.exe` bleibt
   unberührt; am Spiel ändert sich nichts (Cheat-Schutz-Spiele gleich). Test: `tests/SteamPriorityTest` (Entscheidung je Startweg,
-  Skript gegen gestelltes `ps`). **Offen:** F6 (Messung live, `ps -axo pri,comm` zeigt 4 für die Browser), und Steam
+  Skript gegen gestelltes `ps`). **Offen:** F6 (im Nachtlauf 21.12. gemessen: die Browser stehen neben Epic-Spielen auf 4, `steam.exe` oft auch, siehe „Nachtlauf 21.12.“; erledigt, soweit ohne Augen prüfbar), und Steam
   schläft neben einem Spiel weiterhin nie (`SteamOnDemand.swift`): dieser Teil erst nach F6.
 - [x] Hitze und Energiemodus „Hohe Leistung“ (gebaut auf `claude/nachschub-04`, Kette siehe Commit): Erreicht
   `ProcessInfo.thermalState` während einer Sitzung `.serious`/`.critical` (Benachrichtigung

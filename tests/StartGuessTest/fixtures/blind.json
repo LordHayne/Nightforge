@@ -1,4 +1,35 @@
 {
  "about": "Blind part of the measure (tests/StartGuessTest): games whose first way the way rules named before anyone knew whether it works. 'predicted' is the first way of the start plan line ('Start plan for …; now <way>, …') of the game's first start in Nightforge's log, written here with 'predictedOn' and the 'changed' of profiles/way-rules.json it was made with ('rulesChanged') before the result is in. 'works' and 'fails' come afterwards, from the live round named in 'proof', as in games.json. Features ('kind') from start-evidence's 'kind' of that start, without personal paths. A game that taught a rule doesn't belong here: it goes to games.json. Empty is no failure. How a live round fills it: docs/LIVETEST-0.4.md, H9.",
- "games": []
+ "games": [
+  {
+   "fails": [
+    "dxmt",
+    "dxvk"
+   ],
+   "featuresFrom": "evidence",
+   "key": "epic.674b8fb570594e5db2f986a4fddc4de9",
+   "kind": {
+    "antiCheat": false,
+    "apis": [
+     "d3d11"
+    ],
+    "bits": 64,
+    "engine": "unity",
+    "engineVersion": "2021.3",
+    "middleware": [
+     "eos",
+     "steamworks",
+     "wwise"
+    ]
+   },
+   "name": "My Time at Sandrock",
+   "predicted": "dxmt",
+   "predictedOn": "2026-12-21",
+   "proof": "start-evidence of 2026-12-21 on this Mac, first start on 'dxmt' (plan: the usual first way for DirectX 11 · Unity), result by LaunchHealth; Unity 2021.3, dxmt and dxvk both crashed with a jump to 0 out of GfxPluginNVIDIAReflex.dll (nightly run 21.12.2026, unattended: no picture checked)",
+   "rulesChanged": "2026-12-13T13:55:28Z",
+   "works": [
+    "d3dmetal"
+   ]
+  }
+ ]
 }
