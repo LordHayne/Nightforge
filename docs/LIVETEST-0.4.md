@@ -14,6 +14,13 @@ Was Claude aus den Protokollen liest: [TESTRUNDE-21-12.md](TESTRUNDE-21-12.md).
 - Im laufenden Spiel meldet macOS „Game mode status is now on“ (`log show`, Prozess `gamepolicyd`), mit Schalter „Spielmodus“ aus nicht. Bleibt es im Spiel aus, obwohl der Schalter an ist, kommt der Eintrag wieder heraus.
 - Konsolenmodus: Pad, Ton und Animationen wie bisher.
 
+**0a. Apples nvapi64 aus (`apple-nvapi`, macht der Koordinator, erst nach dem Einspielen von `claude/nvapi-aus-04`, jeder Spielstart nur auf Thomas' Wort, 10 min)**
+- Ein Unity-Spiel mit Reflex-Modul ohne Datei-Regel auf DXMT: ein Testbau, dessen Liste `reflex-module` nicht hat (oder Sandrock mit gelöschtem Gedächtnis des Spiels und ohne die Regel). Erwartet: Erststart ohne Absturz auf dxmt im Bild, im Protokoll „starts without D3DMetal (remedy apple-nvapi)“ und keine Zeile „(rule reflex-module)“.
+- OxyRail wie vorher: Spielen, im Protokoll kein „its way was proven with another recipe“, keine Zeile „remedy apple-nvapi“ (der Weg ist mit geladenem Baustein bestätigt und bleibt so), Bild wie gewohnt.
+- Auf dxmt und dxvk lädt kein Spiel mehr `system32\nvapi64.dll … builtin` (in `wine.log` nach den Ladezeilen sehen), auf d3dmetal unverändert.
+- Counter-Strike 2, ohne Spielstart: Seite „This game's anti-cheat (VAC) stops it on a Mac …“, großer Knopf „Doesn't run on a Mac“, kein GeForce-Now-Hinweis.
+- **Für später, eigener Test:** DXMTs eigene nvapi64 und nvngx als „native“ statt aus (Sandrock ohne Mittel, kein Cheat-Schutz). Erst wenn es Bild hat und nichts anderes bricht, wird das für DXMT der Weg statt „aus“.
+
 **1. REANIMAL · 15 min**
 - Optionen › Erweitert › Grafikweg fest wählen, Sichern; zurück auf „Automatisch“, Sichern.
 - Spielen, nach 15 s „Spiel beenden“. Wieder Spielen; ist das Bild da: „Spiel neu starten“, 3 min spielen.

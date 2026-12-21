@@ -95,7 +95,11 @@ wenn sie einer Version zugeordnet sind.
       Vorab-Erkennung für alle Spiele (21.12., `claude/offen-1221-04`): DirectX auch aus den Programmen und Bausteinen neben dem Startprogramm, wenn sonst nichts zeigt (`GameAnalysis.apisBeside`);
       `tests/StartGuessTest` misst zusätzlich Weg und Abhilfe (Quote des Wegs unverändert 20 von 22, blind 0 von 1). Der Abgleich von Importen gegen Exporte trägt nicht (0 von 20 Fehlstarts
       mit richtiger Ursache) und ist verworfen; Zahlen in `docs/TODO.md`.
+      Apples nvapi64 aus (21.12., `claude/nvapi-aus-04`): Auf dxmt und dxvk unter winecx bleiben nvapi64 und nvngx bei jedem Start ungeladen (`apple-nvapi`, `StartRecipe.appleNVAPI`, entschieden in `StartRecipe.ahead`
+      mit den Schranken der Regeln: kein Cheat-Schutz, das Profil zuerst, ein tragender Weg bleibt). Wine nahm dort Apples Fassung aus D3DMetal; alle 5 Starts, die sie luden, blieben ohne Bild (Sandrock, Counter-Strike 2).
+      Nicht auf D3DMetal, WineD3D und Gcenx' Engine. Counter-Strike 2 ist jetzt auch in der App nach App-ID gesperrt (`ProfileStore.blockedDespiteVAC`, gleich `BLOCKED_DESPITE_VAC` im Skript). Noch nicht live (`docs/LIVETEST-0.4.md`, Block 0a).
       **Feste Regel: Abhilfen kommen als Regel in die signierte Liste (`profiles/way-rules.json`: `files`, `dllsOff` mit `on`, `avx`), nicht fest in den Code; nur mit Beleg (`measured`).**
+      Ausnahme: was am Aufbau unserer Engine hängt und für jedes Spiel gilt, nicht an einem Merkmal des Spiels (`apple-nvapi`); die Liste nimmt keine Regel ohne Bedingung und kennt die Wine-Engine nicht.
       **Feste Regel für Startregeln: Jede neue Abhilfe kommt mit ihrem Dateimerkmal oder dem Grund, warum es keines gibt, und mit einem Test**
       (`tests/StartGuessTest/fixtures/remedy-features.json`: der Test wird rot, wenn eine Regel aus `StartDiagnosis.rules` dort fehlt).
       Paket 8 (Absturz und Standbild, Thomas: „genau das sollte nightforge alleine ermitteln“) gebaut 14.12. auf
