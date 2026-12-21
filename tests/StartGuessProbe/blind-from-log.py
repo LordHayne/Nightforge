@@ -16,7 +16,7 @@ A game is a clear case when
 A start that only `ended` (the player quit, no verdict), an open one, or a game that is already in games.json or blind.json is listed
 as "OPEN" with the reason, not proposed.
 
-    blind-from-log.py [--since ISO] [--evidence FILE] [--log FILE] [--rules FILE] [--games FILE] [--blind FILE] [--json]
+    blind-from-log.py [--since ISO] [--evidence FILE] [--log FILE ...] [--rules FILE] [--games FILE] [--blind FILE] [--json]
 
 Without --json: readable lines. With --json: the entries for blind.json's "games" list (clear cases only), to paste after a look.
 No personal path is ever printed; games are named by the name Nightforge recorded.
@@ -60,19 +60,23 @@ def read_evidence(path):
     return sorted(lines, key=lambda e: e["_at"])
 
 
-def read_plans(path):
-    """{game name: [(now way, why or None), ...]} from the "Start plan for" lines, in file order."""
+def read_plans(paths):
+    """{game name: [(now way, why or None), ...]} from the "Start plan for" lines, in file order. `paths`: one log or
+    several, oldest first (the log rolls over to wine.previous.log, and a plan can lie in either)."""
     plans = {}
-    if not path or not pathlib.Path(path).exists():
+    if not paths:
         return plans
-    with open(path, encoding="utf-8", errors="replace") as handle:
-        for raw in handle:
-            at = raw.find("[nightforge] Start plan for ")
-            if at < 0:
-                continue
-            match = PLAN.search(raw[at + len("[nightforge] "):].rstrip("\n"))
-            if match:
-                plans.setdefault(match["name"], []).append((match["now"].strip(), (match["why"] or "").strip() or None))
+    for path in ([paths] if isinstance(paths, (str, os.PathLike)) else paths):
+        if not path or not pathlib.Path(path).exists():
+            continue
+        with open(path, encoding="utf-8", errors="replace") as handle:
+            for raw in handle:
+                at = raw.find("[nightforge] Start plan for ")
+                if at < 0:
+                    continue
+                match = PLAN.search(raw[at + len("[nightforge] "):].rstrip("\n"))
+                if match:
+                    plans.setdefault(match["name"], []).append((match["now"].strip(), (match["why"] or "").strip() or None))
     return plans
 
 
@@ -163,7 +167,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="Proposes blind.json entries from start-evidence.jsonl and wine.log (read only).")
     parser.add_argument("--since", default=DEFAULT_SINCE)
     parser.add_argument("--evidence", default=str(SUPPORT / "start-evidence.jsonl"))
-    parser.add_argument("--log", default=str(SUPPORT / "Logs" / "wine.log"))
+    parser.add_argument("--log", action="append",
+                        help="a Wine log with the plan lines; repeat for several, oldest first (default: wine.previous.log, wine.log)")
     parser.add_argument("--rules", default=str(ROOT / "profiles" / "way-rules.json"))
     parser.add_argument("--games", default=str(ROOT / "tests/StartGuessTest/fixtures/games.json"))
     parser.add_argument("--blind", default=str(ROOT / "tests/StartGuessTest/fixtures/blind.json"))
@@ -173,8 +178,9 @@ def main(argv=None):
     if not pathlib.Path(args.evidence).exists():
         print("no start-evidence.jsonl there", file=sys.stderr)
         return 1
+    logs = args.log or [str(SUPPORT / "Logs" / "wine.previous.log"), str(SUPPORT / "Logs" / "wine.log")]
     rules = json.loads(pathlib.Path(args.rules).read_text(encoding="utf-8")).get("changed")
-    clear, open_ = propose(read_evidence(args.evidence), read_plans(args.log), since, rules, known_keys(args.games, args.blind))
+    clear, open_ = propose(read_evidence(args.evidence), read_plans(logs), since, rules, known_keys(args.games, args.blind))
     if args.json:
         print(json.dumps([entry for entry, _ in clear], indent=1, ensure_ascii=False, sort_keys=True))
         return 0

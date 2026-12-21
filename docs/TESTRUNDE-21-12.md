@@ -185,3 +185,12 @@ Prefix). Die Spiele auf „Games“ kommen beim nächsten Steam-Start mit eingeh
 - **Cheat-Schutz:** A3 (b) (Kosten des Overlays über Overwatch mit `powermetrics`): An Spielen mit Cheat-Schutz wird nichts gemessen.
 - **Aus Zeitgründen nicht aufgenommen** (im Bau, an jeden Start anzuhängen): A1 Startoption, A3 (a, c bis f), der Buchstaben-Sprung
   aus A6, I1 und I4 bis I8, Block G, H2a.
+
+## Nachtrag 21.12., Nachtlauf 03:37–04:11 (ohne Zuschauer)
+
+Der Koordinator hat die Blöcke 1 bis 4 teilweise allein gefahren (Auswertung: `docs/TODO.md`, „Nachtlauf 21.12.“). Gesehen: Wukong, OxyRail,
+REANIMAL (dxmt -dx11) und Deliver Us Mars laufen; kurzes Beenden nach 10 s und 15 s lässt den Weg stehen; Deliver Us Mars 10 min ohne Fehlalarm
+„still picture“. **Sandrock: Vorhersage gegen Wirklichkeit.** Vorhergesagt dxmt (DirectX 11 · Unity), getragen hat d3dmetal (58 FPS, Bild nach
+77 s); dxmt und dxvk stürzten gleich ab (Sprung auf 0 aus `GfxPluginNVIDIAReflex.dll`): ein Fehlschlag im blinden Teil, `blind: 0/1`. Unity ist
+2021.3, nicht 2019.4. Bild, Ton und Pad sind ungeprüft, niemand saß davor. REANIMAL auf D3DMetal (02:27) stürzte nach 13 s im Netzwerkteil des
+Herausgebers ab; die Ursache ist offen.

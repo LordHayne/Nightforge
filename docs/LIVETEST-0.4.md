@@ -6,6 +6,8 @@ Für alles: „Games“, Netzteil, Pad. Knapp 2 Stunden. **Nur 30–45 min:** Bl
 **Immer:** Bild steht still oder bleibt schwarz: 1 min warten, Controller-Menü › „Spiel beenden“, neu Spielen (nicht in Block 4).
 Was Claude aus den Protokollen liest: [TESTRUNDE-21-12.md](TESTRUNDE-21-12.md).
 
+**Schon erledigt im Nachtlauf 21.12. (03:37–04:11, niemand davor, Auswertung in `docs/TODO.md`, „Nachtlauf 21.12.“):** das kurze Beenden von REANIMAL und Deliver Us Mars (Weg blieb, kein Urteil), OxyRail, Wukong und REANIMAL starten und laufen (Wukong 55/18 FPS, danach 60), Deliver Us Mars 10 min ohne Fehlalarm „still picture“, Sandrock erster Start ohne Eingriff. **Bleibt für dich, weil es Augen, Ohren oder Pad braucht:** Bildfehler und Ton überall, Pad, Fernseher (Block 5), Far Cry 3 (Block 6), FPS-Limit 40 und Leistungsanzeige (Block 2), Epic-Karte (Block 3), „Spiel neu starten“ und „startet nicht?“ (Block 1). **Block 4 (Sandrock) nur noch: läuft es auf D3DMetal, sind Bild, Ton und Pad in Ordnung?**
+
 **1. REANIMAL · 15 min**
 - Optionen › Erweitert › Grafikweg fest wählen, Sichern; zurück auf „Automatisch“, Sichern.
 - Spielen, nach 15 s „Spiel beenden“. Wieder Spielen; ist das Bild da: „Spiel neu starten“, 3 min spielen.
@@ -26,6 +28,7 @@ Was Claude aus den Protokollen liest: [TESTRUNDE-21-12.md](TESTRUNDE-21-12.md).
 
 **4. My Time at Sandrock, erster Start · 15 min** · vorher [SANDROCK-VORAB.md](SANDROCK-VORAB.md)
 - Nur Spielen drücken und warten, bis du im Spiel bist; nichts beenden. „Startet nicht?“: „Weiter warten“.
+- Stand nach dem Nachtlauf: dxmt und dxvk stürzen ab (Sprung auf 0 aus `GfxPluginNVIDIAReflex.dll`), d3dmetal läuft (58 FPS). Mit dem neuen Mittel (nvapi64 und nvngx aus) soll DXMT noch einmal kommen; **ob das trägt, ist nicht belegt**. Erst Wege zurücksetzen (Optionen › Erweitert), dann Spielen und auf die Zeile `nvidia-interface` im Protokoll achten.
 - 10 min mit dem Pad spielen. Achten: Bild, Ton, Pad in Ordnung?
 
 **5. Dead Island 2 am Fernseher · 20 min**
@@ -802,7 +805,7 @@ sein) und was einen Lauf verdirbt (Akku, Stromsparmodus, ein schon warmer Mac, S
   `ps -axo pcpu,rss,comm | grep -i -E 'steam|wine' | sort -rn | head -12`. **Messen:** CPU und Speicher von `steam.exe`
   und `steamwebhelper` neben dem Spiel; Ø FPS und 1-%-Tief.
 - [ ] **Priorität (gebaut, `SteamPriority`):** Neben dem Epic- oder GOG-Spiel `ps -axo pid,pri,command | grep -i -E 'steamwebhelper|Steam Helper' | grep -v grep`:
-  die Browser-Prozesse stehen auf Priorität 4, `steam.exe` nicht. Nach dem Spielende sind sie wieder bei etwa 31.
+  die Browser-Prozesse stehen auf Priorität 4. `steam.exe` fasst das Skript nicht an, es stand im Nachtlauf (21.12.) aber auch oft auf 4 (neben Epic-Spielen, neben Wukong, um 04:13 ganz ohne Spiel) und bei OxyRail und REANIMAL auf 46; Vermutung App Nap, nicht belegt. „`steam.exe` nicht“ gilt also nicht. Nach dem Spielende sind sie wieder bei etwa 31.
   Ohne laufendes Steam beim Start läuft kein `steam-priority.sh` (`pgrep -fl steam-priority`).
 - [ ] Derselbe Lauf ohne laufendes Steam (Nightforge frisch geöffnet, mit `ps` geprüft). **Messen:** dieselben Werte.
 - [ ] Speicher: Wukong Benchmark Tool einmal mit einem Browser mit vielen Tabs daneben, einmal ohne. **Messen:**
