@@ -52,6 +52,10 @@ den echten Ordner gelesen, alle 256 Teile lesbar.
 - [ ] Live: Nightforge neu starten; Bibliothek › Steam zeigt wieder alle gekauften Spiele, die nicht installierten mit Download-Pfeil,
   die auf „Games“ mit „Schließ Games an“. In wine.log keine Zeile „Steam catalog:“.
 
+## Eingespielt am 21.12. um 18:04: d2fb3e56 (`claude/reflex-vorab-04`)
+
+Enthält bb388954 (unten) und die Vorab-Erkennung des Reflex-Moduls. Geprüft: Steam meldet sich nach 9 s an, die Bibliothek zeigt wie vorher 136 Spiele, kein Absturz; Sandrocks Erststart steht unten bei „Den einen Absturz beim ersten Start vermeiden“.
+
 ## Eingespielt am 21.12. um 14:31: bb388954 (`claude/befunde-1221-04`)
 
 - [x] **Nach dem Einspielen geprüft (14:31–14:40):** Steam nach 6 s angemeldet, kein Absturz. Die Bibliothek zeigt 136 Spiele, mit dem
@@ -86,7 +90,7 @@ Ohne Zuschauer gefahren: Bildfehler, Ton und Pad sind ungeprüft. Protokoll aus 
   ein Bild (50 s nach dem ersten Start). Ø 59 FPS, tiefste 10 s 53 (nur beim Laden), dann fest 60 mit höchstens 21 ms je Frame; auf D3DMetal waren es 58 / 49.
   Gemerkt ist jetzt dxmt mit dem Mittel. Bild, Ton und Pad hat niemand beurteilt. `fixtures/blind.json` bleibt bei `blind: 0/1`: Der allererste
   Start auf dem vorhergesagten Weg trug nicht, das Mittel kam erst danach.
-- [x] **Den einen Absturz beim ersten Start vermeiden** (gebaut 21.12. auf `claude/reflex-vorab-04`, kein Livestart): Bringt ein Spiel die Datei
+- [x] **Den einen Absturz beim ersten Start vermeiden** (gebaut 21.12. auf `claude/reflex-vorab-04`, live bestätigt am selben Tag um 18:06): Bringt ein Spiel die Datei
   `GfxPluginNVIDIAReflex.dll` mit (genau sie, Groß-/Kleinschreibung egal; `GameAnalysis.usesReflexModule`, eigenes Feld, `GameKind` und die
   Sortenschlüssel bleiben unberührt; eine ältere Analyse ohne das Feld liest sich als „nicht gesehen“), hält `StartRecipe.reflexAhead` nvapi64 und nvngx
   schon beim ersten Start auf DXMT und DXVK draußen. Das ist die einzige Stelle, die das entscheidet; Rezept, gemerktes Rezept und Protokollzeile
@@ -95,8 +99,12 @@ Ohne Zuschauer gefahren: Bildfehler, Ton und Pad sind ungeprüft. Protokoll aus 
   `recipeChanged`, ohne gemerktes Rezept oder mit geladenem nvapi64 bleibt das Rezept, wie es war, also kein `recipeChanged`, keine neue Beobachtung;
   trägt er mit beiden draußen, ist es dasselbe Rezept). Nichts kommt in `LearnedFixes`; die Regel nach dem Absturz bleibt als Netz für Spiele, deren Datei
   nicht gefunden wird (Dateien tiefer als vier Ordner sieht die Analyse nicht). Ein Absturz mit dem Sprung auf einem Start, der die DLLs schon draußen
-  hatte, geht auf den nächsten Weg statt auf denselben Start noch einmal. **Unbelegt:** der Erststart von Sandrock mit der Erkennung (siehe `LIVETEST-0.4.md`, Punkt 4);
-  ob andere Unity-Spiele mit diesem Modul dasselbe brauchen, ist nicht gesehen.
+  hatte, geht auf den nächsten Weg statt auf denselben Start noch einmal. **Beleg (Spieletest 21.12. 18:06–18:08, Bau d2fb3e56, gemerkter Stand
+  samt gelernter Mittel vorher gelöscht):** Sandrock kam auf dxmt gleich im ersten Anlauf ins Bild, 27 s nach dem Start (mittags mit dem einen Absturz 50 s), die
+  Protokollzeile steht da, weder nvapi64 noch nvngx wurde geladen, das Mittel nach einem Absturz wurde nicht gebraucht. Bildrate über nur 90 s im Akkubetrieb:
+  Ø 55, tiefste 10 s 44. Die ersten 40 s (Laden) gleichen dem Lauf vom Mittag, dann 60; danach zwei Hänger von 1,0 und 1,3 s. Beim ersten war kurz eine andere
+  App vorne, die Ursache des zweiten (letzte 10 s vor dem Beenden) ist offen. Kein Vergleichswert für die Leistung.
+  **Unbelegt:** Ob andere Unity-Spiele mit diesem Modul dasselbe brauchen, ist nicht gesehen.
 - [ ] **REANIMAL auf D3DMetal:** Absturz nach 13 s (02:27, `EXCEPTION_ILLEGAL_INSTRUCTION`, WS2_32 ← THQGDSCore ← REANIMAL.exe, Steam: exit code 3), Netzwerkteil des Herausgebers, Ursache offen; D3DMetal gilt dort nicht als gescheitert (`fixtures/games.json`). Neuer Lauf nötig.
 - [ ] **`steam.exe` auf Priorität 4** neben Spielen: Ursache klären (App Nap?), dann entscheiden, ob das Skript etwas tun soll.
 - [ ] **`tests/TextScaleRenderTest` zeichnet die ganze `LibraryView`** und startet damit über `startInput()` die Wächter der App. Laut Code kann

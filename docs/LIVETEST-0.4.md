@@ -29,7 +29,7 @@ Was Claude aus den Protokollen liest: [TESTRUNDE-21-12.md](TESTRUNDE-21-12.md).
 **4. My Time at Sandrock, erster Start · 15 min** · vorher [SANDROCK-VORAB.md](SANDROCK-VORAB.md)
 - Nur Spielen drücken und warten, bis du im Spiel bist; nichts beenden. „Startet nicht?“: „Weiter warten“.
 - Stand nach dem Nachtlauf: dxmt und dxvk stürzen ab (Sprung auf 0 aus `GfxPluginNVIDIAReflex.dll`), d3dmetal läuft (58 FPS). Das neue Mittel („nvidia-reflex“, nvapi64 und nvngx aus, nur auf DXMT und DXVK) trägt: Am 21.12. um 14:42 kam im Spieletest nach einem Absturz das Bild auf dxmt, danach fest 60 FPS. Für dich bleibt das Spielen auf DXMT: Bild, Ton und Controller.
-- Neu (21.12., nur gebaut): Nightforge erkennt `GfxPluginNVIDIAReflex.dll` vor dem ersten Start und hält nvapi64 und nvngx auf DXMT und DXVK gleich draußen. Beleg (macht der Koordinator, mit leerem Gedächtnis des Spiels): Der Erststart kommt ohne den einen Absturz auf dxmt ins Bild, im Protokoll steht „brings Unity's Reflex module“. Ein Spiel, dessen Weg schon trägt, startet unverändert.
+- Neu und bestätigt (21.12. 18:06, Bau d2fb3e56): Nightforge erkennt `GfxPluginNVIDIAReflex.dll` vor dem ersten Start und hält nvapi64 und nvngx auf DXMT und DXVK gleich draußen. Mit leerem Gedächtnis des Spiels kam der Erststart ohne den einen Absturz nach 27 s auf dxmt ins Bild, im Protokoll steht „brings Unity's Reflex module“. Ein Spiel, dessen Weg schon trägt, startet unverändert.
 - 10 min mit dem Pad spielen. Achten: Bild, Ton, Pad in Ordnung?
 
 **5. Dead Island 2 am Fernseher · 20 min**

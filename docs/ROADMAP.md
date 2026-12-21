@@ -91,7 +91,7 @@ wenn sie einer Version zugeordnet sind.
       Noch nicht live (Block H11).
       Startregel vorab (21.12., `claude/reflex-vorab-04`): bringt ein Unity-Spiel `GfxPluginNVIDIAReflex.dll` mit, bleiben nvapi64 und nvngx auf DXMT und DXVK
       schon beim ersten Start draußen (`StartRecipe.reflexAhead`; nie D3DMetal, nie Cheat-Schutz, nie gegen ein Profil, nie an einem tragenden Weg). Die Regel nach
-      dem Absturz bleibt als Netz. Noch kein Livestart (`LIVETEST-0.4.md`, Punkt 4).
+      dem Absturz bleibt als Netz. Live bestätigt am 21.12. um 18:06: Sandrocks Erststart kam ohne Absturz auf dxmt ins Bild, nach 27 s.
       Paket 8 (Absturz und Standbild, Thomas: „genau das sollte nightforge alleine ermitteln“) gebaut 14.12. auf
       `claude/selbstheilung-04`: Absturzberichte von Unreal, Unity, Source, CryEngine und CrashRpt zählen, auch während das Spiel
       noch läuft; ein stehendes Bild zählt nur, wenn Fenster, Eingabe, GPU-Arbeit, Prozessorzeit und Frame-Zeilen zugleich dafür
