@@ -15,7 +15,7 @@ Was Claude aus den Protokollen liest: [TESTRUNDE-21-12.md](TESTRUNDE-21-12.md).
 - Konsolenmodus: Pad, Ton und Animationen wie bisher.
 
 **0a. Apples nvapi64 aus (`apple-nvapi`, macht der Koordinator, erst nach dem Einspielen von `claude/nvapi-aus-04`, jeder Spielstart nur auf Thomas' Wort, 10 min)**
-- Ein Unity-Spiel mit Reflex-Modul ohne Datei-Regel auf DXMT: ein Testbau, dessen Liste `reflex-module` nicht hat (oder Sandrock mit gelöschtem Gedächtnis des Spiels und ohne die Regel). Erwartet: Erststart ohne Absturz auf dxmt im Bild, im Protokoll „starts without D3DMetal (remedy apple-nvapi)“ und keine Zeile „(rule reflex-module)“.
+- Ein Unity-Spiel mit Reflex-Modul ohne Datei-Regel auf DXMT: ein Testbau, dessen Liste `reflex-module` nicht hat (oder Sandrock mit gelöschtem Gedächtnis des Spiels und ohne die Regel). Erwartet: Erststart ohne Absturz auf dxmt im Bild, im Protokoll „keeps D3DMetal's NVIDIA libraries out (remedy apple-nvapi)“ und keine Zeile „(rule reflex-module)“.
 - OxyRail wie vorher: Spielen, im Protokoll kein „its way was proven with another recipe“, keine Zeile „remedy apple-nvapi“ (der Weg ist mit geladenem Baustein bestätigt und bleibt so), Bild wie gewohnt.
 - Auf dxmt und dxvk lädt kein Spiel mehr `system32\nvapi64.dll … builtin` (in `wine.log` nach den Ladezeilen sehen), auf d3dmetal unverändert.
 - Counter-Strike 2, ohne Spielstart: Seite „This game's anti-cheat (VAC) stops it on a Mac …“, großer Knopf „Doesn't run on a Mac“, kein GeForce-Now-Hinweis.
