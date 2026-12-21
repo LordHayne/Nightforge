@@ -14,7 +14,8 @@ A game is a clear case when
   - the way rules the start used are older than the start (`changed` of --rules is before it), and
   - the result is plain: the first way `worked` (hit), or it `failed` and a later way `worked` (miss), before anything else.
 A start that only `ended` (the player quit, no verdict), an open one, or a game that is already in games.json or blind.json is listed
-as "OPEN" with the reason, not proposed.
+as "OPEN" with the reason, not proposed. An `ended` without `picture` (not judged: Nightforge ended first, or a newer start began)
+counts as no end at all.
 
     blind-from-log.py [--since ISO] [--evidence FILE] [--log FILE ...] [--rules FILE] [--games FILE] [--blind FILE] [--json]
 
@@ -116,6 +117,10 @@ def classify(events, since, rules_changed, plans, already):
     works, fails = [], []
     for event in events[1:]:
         way = event.get("way")
+        # An end without `picture` wasn't judged – Nightforge ended first, or a newer start began (StartEvidence.End.picture):
+        # it says nothing, as no end did before 21.12.2026.
+        if event["event"] == "ended" and event.get("picture") is None:
+            continue
         if event["event"] == "worked" and way:
             works.append(way)
             break

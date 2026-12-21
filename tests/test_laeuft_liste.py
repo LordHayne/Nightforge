@@ -780,6 +780,15 @@ class ChecklistTests(unittest.TestCase):
         self.assertEqual(start(*early, since="2026-11-11T20:00:00Z"), (True, "ok", "evidence"))
         another = dict(started("steam.35140", "wined3d", "2026-11-16T12:08:12Z"), engine="winecx@5.0")
         self.assertEqual(start(another, event("steam.35140", "worked", "wined3d", "2026-11-16T12:11:13Z")), (False, "never", None))
+        # From 21.12.2026 (StartEvidence.End): a proven way's start that counted as working ends with its picture and its
+        # reason – a clean start however soon it counted; an end without `picture` wasn't judged: no outcome, as none.
+        again = event("steam.35140", "ended", "wined3d", "2026-11-16T12:09:00Z", picture=True, seconds=40, reason=liste.WORKED_AGAIN)
+        self.assertEqual(start(known, again), (True, "ok", "evidence"))
+        self.assertEqual(start(known, dict(again, reason="quit by the player")), (False, "tooShort", "evidence"))
+        left = event("steam.35140", "ended", "wined3d", "2026-11-16T12:08:12Z", reason="Nightforge ended before the start's end was on record")
+        self.assertEqual(start(begun, left), (False, "noOutcome", "evidence"))
+        self.assertEqual(start(known, left), (False, "noOutcome", "evidence"))
+        self.assertEqual(start(begun, dict(left, picture=False)), (False, "endedEarly", "evidence"))  # red proof: judged, it says so
 
     def test_a_start_that_names_its_build_counts_on_that_build_only(self):
         stock = self.stock(("steam.35140", "windows", None, 8471095333))
@@ -969,6 +978,10 @@ class ChecklistTests(unittest.TestCase):
         self.assertEqual(liste.launch_verdict(launch(ended={"picture": False, "seconds": 20})), ("endedEarly", False))
         self.assertEqual(liste.launch_verdict(launch(ended={"picture": True, "seconds": 600})), ("tooShort", False))  # not confirmed before: 600 s prove nothing more
         self.assertEqual(liste.launch_verdict(launch(known=True, ended={"picture": True, "seconds": 179})), ("tooShort", False))
+        self.assertEqual(liste.launch_verdict(launch(known=True, ended={"picture": True, "seconds": 30, "reason": liste.WORKED_AGAIN})), ("ok", True))
+        self.assertEqual(liste.launch_verdict(launch(ended={"picture": True, "seconds": 30, "reason": liste.WORKED_AGAIN})), ("tooShort", False))
+        self.assertEqual(liste.launch_verdict(launch(ended={"picture": None, "seconds": None})), ("noOutcome", False))
+        self.assertEqual(liste.WORKED_AGAIN, "counted as working on its proven way")  # StartEvidence.Reason.workedAgain, word for word
 
 
 class OutputTests(unittest.TestCase):

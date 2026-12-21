@@ -45,9 +45,9 @@ EVIDENCE = [
     # Gamma: a known way (it had proven itself): not a prediction
     start("2026-12-14T11:00:00Z", "steam.3", "Gamma", "dxmt", known=True),
     end("2026-12-14T11:03:00Z", "steam.3", "worked", "dxmt"),
-    # Delta: only ended, no verdict
+    # Delta: only ended, no verdict (an end Nightforge judged always says whether it had a picture)
     start("2026-12-14T12:00:00Z", "steam.4", "Delta", "dxmt"),
-    end("2026-12-14T12:01:00Z", "steam.4", "ended", "dxmt", reason="quit by the player"),
+    end("2026-12-14T12:01:00Z", "steam.4", "ended", "dxmt", reason="quit by the player", picture=False),
     # Epsilon: seen before the build
     start("2026-12-10T12:00:00Z", "steam.5", "Epsilon", "dxmt"),
     end("2026-12-14T13:00:00Z", "steam.5", "worked", "dxmt"),
@@ -114,6 +114,24 @@ class BlindFromLogTest(unittest.TestCase):
         self.assertIn("Zeta: the first start was known or shaped by a profile", text)
         self.assertIn("Eta: already in games.json or blind.json", text)
         self.assertIn("Theta: no way has worked yet", text)
+
+    def test_an_end_not_judged_counts_as_no_end(self):
+        # StartEvidence.End.picture: an `ended` without `picture` – Nightforge ended first (closeLeftOpen, with the start's own
+        # time), or a newer start began – reads as no end at all: Theta stays "no way has worked yet", and a start called off
+        # unjudged before the next one worked takes nothing from that worked.
+        closed = end("2026-12-14T16:00:00Z", "steam.8", "ended", "dxmt", reason="Nightforge ended before the start's end was on record")
+        clear, open_ = self.propose(EVIDENCE + [closed])
+        self.assertIn("Theta: no way has worked yet", "\n".join(open_))
+        self.assertEqual(len(clear), 2)
+        kappa = [start("2026-12-14T17:00:00Z", "steam.10", "Kappa", "dxmt"),
+                 end("2026-12-14T17:01:00Z", "steam.10", "ended", "dxmt", reason="a newer start of the game began before its end was on record"),
+                 start("2026-12-14T17:01:00Z", "steam.10", "Kappa", "dxmt"), end("2026-12-14T17:04:00Z", "steam.10", "worked", "dxmt")]
+        clear, open_ = self.propose(EVIDENCE + kappa)
+        self.assertEqual([entry["name"] for entry, _ in clear if entry["name"] == "Kappa"], ["Kappa"])
+        # Red proof: the same end with a picture is one: Kappa's first start only ended.
+        judged = [dict(kappa[1], picture=False) if index == 1 else one for index, one in enumerate(kappa)]
+        clear, open_ = self.propose(EVIDENCE + judged)
+        self.assertIn("Kappa: the first start only ended", "\n".join(open_))
 
     def test_a_game_untouched_since_the_build_is_not_mentioned(self):
         old = [start("2026-12-01T09:00:00Z", "steam.9", "Iota", "dxmt"), end("2026-12-01T09:03:00Z", "steam.9", "worked", "dxmt")]
