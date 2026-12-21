@@ -332,6 +332,8 @@ Braucht ein Steam-Spiel im Prefix, das selten gespielt wurde (Steam zeigt „Upd
 - [ ] (1) Schalter an (Einstellungen › Allgemein), Steam beenden lassen (oder Nightforge neu öffnen). **Sehen:** in `wine.log` vor dem
   Start „Updates: N Steam games set to update at once, before Steam starts“; in `…/Prefix/drive_c/Program Files (x86)/Steam/steamapps/appmanifest_<id>.acf`
   steht `AutoUpdateBehavior "2"` (vorher „0“; ein Spiel, das du in Steam selbst auf „1“ oder „3“ gestellt hast, bleibt so).
+  Hatte Steam ein Update schon auf später gelegt, dazu „Updates: Steam's later update date set to 0 for N games, before Steam starts“
+  und im Manifest `ScheduledAutoUpdate "0"`. Ob Steam es daraufhin sofort lädt, zeigt (2); das ist noch nicht belegt.
 - [ ] (2) Netzteil, nichts spielen, 2 min warten. **Sehen:** in `content_log.txt` des Steam-Ordners „AppID … scheduler update“ und
   „update started“ **ohne** langes „(Update delayed for … secs)“, das Manifest geht über `StateFlags` 6/1030 zu 4, `buildid` = `TargetBuildID`.
   Das ist T1: bei „2“ lädt Steam sofort, bei „0“ hätte es Stunden oder Tage gewartet.

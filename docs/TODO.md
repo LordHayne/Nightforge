@@ -4481,6 +4481,10 @@ pixelgleich mit vorher, außer den Korrekturen unten. In der echten App prüfen:
     „Epic-, GOG- und Steam-Spiele aktuell halten“, ab Werk aus):
     - `SteamAutoUpdate.immediate`: ersetzt in einem Manifest nur den Wert „0“ von `AutoUpdateBehavior` durch „2“, kein anderes
       Byte; „1“, „2“, „3“, fehlender oder doppelter Schlüssel, nicht sauber lesbare Datei, schreibgeschützte Datei: unverändert.
+    - `SteamAutoUpdate.undated` (21.12., `claude/steam-appinfo-04`): setzt dazu einen noch kommenden Termin in `ScheduledAutoUpdate`
+      auf „0“, wenn das Spiel gerade auf „2“ gestellt wird oder schon auf „2“ steht und ein Update offen hat. Ein abgelaufener Termin,
+      „1“, „3“ und angehaltene Spiele (`StateFlags` 512, auch ihr `AutoUpdateBehavior`) bleiben, wie sie sind. Protokoll:
+      „Updates: Steam's later update date set to 0 for N games, before Steam starts“.
     - Angewendet in `Engine.startSteam`, nur im Zweig „Steam läuft sicher nicht“ (neben `SteamProgram.apply`), auf alle Bibliotheken
       aus `libraryfolders.vdf` ohne die von Steam für Mac, atomar. Kein eigener Neustart. `requestDownload` schreibt weiter „0“
       (bei ausgeschaltetem Schalter wie vorher; bei eingeschaltetem setzt der nächste Start es auf „2“).
@@ -4498,6 +4502,17 @@ pixelgleich mit vorher, außer den Korrekturen unten. In der echten App prüfen:
       mit noch laufender Verzögerungsanzeige. Alle drei Manifeste dort haben „0“; **ein Manifest mit anderem Wert gibt es nicht,
       die Wirkung von „2“ ist also hier nicht belegt** (nur der UI-Text und Forenberichte). Der Plan ist durch das Protokoll
       nicht widerlegt, aber T1 aus `updates.md` bleibt zu tun (`docs/LIVETEST-0.4.md`, A6).
+    - **Befund live (21.12., `content_log.txt` und Manifeste, nur gelesen):** „2“ hebt einen Termin nicht auf, den Steam schon
+      eingetragen hat. Nach dem Steam-Start um 01:31 standen zwei Spiele auf „2“ mit offenem Update und künftigem Termin; beide lud
+      Steam nicht. Das eine kam 3 s nach seinem Termin von selbst (Termin 01:53:33, „scheduler update : Priority First“ 01:53:36), das
+      andere (Termin 30.12.) wartet weiter. Ein drittes ohne Termin, dessen Update erst bei diesem Start auffiel, lud sofort. Der
+      Termin überlebt außerdem sein Update: einer vom 14.12. galt am 20.12. auch für das nächste. Einzelheiten in
+      `docs/recherche/updates.md`, 1.4.
+    - [ ] **Live, unbewiesen:** Ob Steam ein offenes Update mit `ScheduledAutoUpdate "0"` und „2“ beim nächsten Start sofort lädt oder
+      einen neuen Termin setzt. Schalter an, Steam aus, Steam-Start durch Nightforge; dann in `wine.log` die Zeile oben, in
+      `content_log.txt` „scheduler update“ ohne „(Update delayed for … secs)“ für das Spiel, dessen Termin am 30.12. liegt.
+    - Offen gelassen: Steht ein Spiel schon auf „2“, hat aber gerade kein Update offen, bleibt sein alter Termin stehen. Findet Steam
+      im Lauf ein neues, wartet es bis zum Termin oder bis zum nächsten Steam-Start durch Nightforge.
     - **Offen:** Steam für Mac bleibt außen vor (zwei Steams, eine Anmeldung; strikt abwechselnd wäre eine eigene Arbeit). config.vdf
       `AllowDownloadsDuringGameplay`/`AutoUpdateWindowEnabled` nicht angefasst. Eine Steam-Runde zeigt auf Home nichts (kein
       „wird aktualisiert“), nur die Protokollzeilen. Läuft Steam schon mit „0“ im Speicher, gilt „2“ erst beim nächsten Start
