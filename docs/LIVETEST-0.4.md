@@ -975,6 +975,19 @@ Erst Spiele, die schon belegt sind, dann ein neues.
   20 s läuft die Zeit sekundenweise (ruhig, ohne dass die Seite springt). Bei einem Wegewechsel steht „Versuch 2 von 3“ davor. Fragt
   Steam beim ersten Start etwas, und sieht man die Frage?
 
+### H6a. Steams Ersteinrichtung beim ersten Start (`claude/vorab-rest-04`, 10 min)
+
+Beim nächsten **ersten** Start eines Steam-Spiels, das Steam vorher einrichtet (DirectX, Visual C++ aus `_CommonRedist` oder `redist`; Batman und Far Cry 3
+haben das, solange Steam die Einrichtung nicht als fertig vermerkt hat):
+- [ ] **Sehen:** Der Vorhang bleibt ruhig, keine Frage „Startet nicht?“, nach 60 s der Satz „Beim ersten Mal dauert es etwas länger.“; ab 30 s führt B zurück,
+  ab 90 s steht das unten. Danach kommt das Spiel unter dem Vorhang.
+- [ ] **In `wine.log`:** „Steam sets up … (its install script)“, „Start phase: settingUp“, die Vorhang-Blicke mit „… and N of Steam's setup“ (nicht als Prozesse des
+  Spiels), dann „Steam's setup of … is over“. Kein „ended without a picture“, kein Wegwechsel während der Einrichtung.
+- [ ] **Beenden während der Einrichtung** (Overlay, beide Sticks): Nightforge kommt sofort zurück; startet Steam das Spiel danach, steht „Steam started … after the
+  player's quit: … ended too“, und es bleibt kein Spielfenster offen. Im Startprotokoll: „quit by the player while Steam set the game up“, kein `failed`.
+- [ ] **B während der Einrichtung:** zurück in Nightforge, die Einrichtung läuft weiter, das Spiel danach wird verfolgt (Rückkehr nach seinem Ende);
+  im Startprotokoll „called off while Steam set the game up“.
+
 ### H7. Nachmessen auf dem Laufwerk (Paket 4, 20 min, nichts startet)
 
 - [ ] Laufwerk „Games“ einhängen, die Probe aus Paket 4 laufen lassen (liest nur):

@@ -101,6 +101,9 @@ wenn sie einer Version zugeordnet sind.
       Beweisbuch (21.12., `claude/vorab-rest-04`): Jeder aufgezeichnete Start bekommt genau ein Ende im Startprotokoll (`StartEvidence.begin`/`close`,
       offene Starts schließt der nächste App-Start als „nicht beurteilt“); ein guter Start auf bestätigtem Weg endet als `ended` mit Bild, nicht als zweites
       `worked`, damit „erster Start sitzt“ gleich zählt. Leser zählen auf dem Protokoll dieses Macs vorher und nachher gleich; Einzelheiten in `docs/TODO.md`.
+      Steams Ersteinrichtung (21.12., `claude/vorab-rest-04`): DXSETUP, vcredist & Co. im Spielordner zählen nicht mehr als Spielprozess, Bild oder Ende (`SteamSetup`);
+      der Start wartet mit der vorhandenen Zeile „Setting up the game …“, B führt zurück, ein Ende des Spielers dort steht mit eigenem Grund im Startprotokoll (Batman geklärt).
+      Offen: Vorhang-Zeile „Steam richtet ein“ nach Entwurf, Livetest H6a.
       Paket 8 (Absturz und Standbild, Thomas: „genau das sollte nightforge alleine ermitteln“) gebaut 14.12. auf
       `claude/selbstheilung-04`: Absturzberichte von Unreal, Unity, Source, CryEngine und CrashRpt zählen, auch während das Spiel
       noch läuft; ein stehendes Bild zählt nur, wenn Fenster, Eingabe, GPU-Arbeit, Prozessorzeit und Frame-Zeilen zugleich dafür

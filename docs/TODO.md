@@ -151,6 +151,33 @@ beiden nvapi-Tabellen: „unsere nvapi kennt es nicht“ stimmt nicht.
 - [ ] Nicht live gesehen: Kein Spiel gestartet. Beim nächsten echten Start prüfen, dass jede `started`-Zeile genau ein Ende danach hat und der App-Start die 5 alten offenen Starts schließt
   (Zeile „Start evidence: 5 start(s) left without an end, closed as not judged“ in `wine.log`).
 
+**Steams Ersteinrichtung ist nicht das Spiel (21.12., `claude/vorab-rest-04`):** Batman ist geklärt (`vorab-alle/URSACHEN.md`): Beide Starte am 12./13.12.
+liefen nur in Steams Installationsskript (`redist\DirectX\DXSETUP.exe`, 42-mal `infinst.exe`, laut Steams Protokoll 50 s und 22 s bis zum Beenden durch den Spieler), das Spiel kam nie. DXSETUP liegt
+im Spielordner und zählte als Spielprozess; der Spieler beendete über das Overlay, Steam startete drei Sekunden später `BmLauncher.exe` ohne Vorhang. Far Cry 3, erster Start:
+ebenso Steams DirectX- und VC-Pakete, gut zwei Minuten vor dem Spiel.
+- [x] Eine Stelle, `SteamSetup` (neu): Programme nach ganzem Namen (`dxsetup.exe`, `infinst.exe`, `dxwebsetup.exe`, `oalinst.exe`, `msiexec.exe`), nach Namensanfang
+  (`vcredist`, `vc_redist`, `dotnetfx`, `ue4prereqsetup`, `ueprereqsetup`; `ndp` mit Ziffer; `physx` mit `systemsoftware` oder `setup`) und alles unter `\_CommonRedist\`,
+  `\redist\`, `\__Installer\` **innerhalb** des Spielordners (ein Laufwerk oder Spielordner namens „Redist“ zählt nicht). Kein „setup“ oder „installer“ allein: ein Spiel
+  darf `Setup.exe` heißen (`GameAnalysis.helpers` ist zum Wählen eines Programms da, nicht zum Unterscheiden von Prozessen).
+- [x] Benutzt von `GameProcesses.running` (überspringt sie), `settingUp` und `Presence.settingUp` (neu: das Spiel wartet), `curtainLook` (`pids` ohne sie, `setup` daneben:
+  nur ihre Fragen zählen), der Bildwache (`waitForPicture`: ihr Fenster ist kein Bild, ihre Arbeit zählt, ein Hänger wird während der Einrichtung nicht beurteilt, höchstens
+  `SteamSetup.patience` = 15 min) und `FirstSecondsWatch` (das Fenster von 30 s zählt ohne die Zeit der Einrichtung). `targets` bleibt: „Spiel beenden“ beendet die Einrichtung mit.
+  Die Liste der laufenden Spiele (`running` im Modell) führt ein Spiel in Einrichtung weiter, damit das Overlay es beenden kann und nichts Steam oder die Engine neu startet;
+  Sitzung und Ende gehen nach den eigenen Prozessen (`watchForGameEnd`).
+- [x] Während Steams Installationsskript (`LaunchWatcher.runningInstallScript`): die vorhandene Phase `settingUp` („Setting up the game …“, auf dem Vorhang keine Zeile, nach
+  60 s der vorhandene Satz „The first time takes a little longer.“), die Wartezeit läuft nicht ab (wie bisher `quietSeconds` 0, Grenze 15 min), B führt ab 30 s zurück
+  (`CurtainEscape.Reason.settingUp`, Hinweis ab 90 s, keine Frage von selbst; die Einrichtung läuft weiter, das Spiel danach wird verfolgt), kein „Startet nicht?“ darüber.
+- [x] Ende des Spielers während der Einrichtung im Startprotokoll mit eigenem Grund, ohne `picture` (Weg nicht versucht, nicht beurteilt): „quit by the player while Steam set the
+  game up“ (Overlay) und „called off while Steam set the game up“ (B, neues Play). Nach dem Beenden kommt Nightforge sofort zurück, und was Steam in den nächsten 20 s startet,
+  wird mit beendet (Batman: `BmLauncher.exe` 3 s nach dem Beenden). „Spiel neu starten“ ist davon ausgenommen.
+- [x] Tests: `tests/GameOverlayTest` (`steamSetup`, Batman-Prozesstabelle maskiert), `tests/StartEndTest` (zwei Ausgänge), `tests/PadAndCurtainFuzzTest` (Bit für die Einrichtung).
+  Rotbeweise: die sechs Stellen zurückgedreht (`running`, `curtainLook`, `presence`, `FirstSecondsWatch`, `CurtainEscape`, Ordnerregel nach dem Spielordner): 13 Fehler in
+  GameOverlayTest, 320 im Fuzz-Test; Grund ohne `picture` und Ausgang `calledOffInSetup` zurückgedreht: 3 Fehler in StartEndTest.
+- [ ] Offen: Vorhang-Zeile „Steam richtet ein“ nach Entwurf (Textvorschlag im Bericht an den Koordinator; bis dahin nur der vorhandene Satz nach 60 s).
+- [ ] Offen: Programme, die ein Spiel nach dem Start selbst als Einrichtung aufruft, sind abgedeckt, aber nicht belegt (kein Fall im Protokoll). EasyAntiCheat-Setup
+  (`EasyAntiCheat_Setup.exe`) steht bewusst nicht in der Liste (Cheat-Schutz-Spiele, eigener Weg).
+- [ ] Nicht live gesehen: kein Spiel gestartet. Prüfpunkt in `docs/LIVETEST-0.4.md` (H6a).
+
 **Offen:**
 - [ ] **Starts mit von Hand gewählter Grafik** stehen nicht im Startprotokoll (`automatic`, `StartEvidence.begin` nur auf der Leiter). Bewusst nicht geändert: Sie würden die Quote der
   Automatik verfälschen (`summary` zählt jedes Spiel, dessen erster Eintrag ein Start ist, `proofs` nähme den Weg als Beleg der Sorte). Besser ein eigenes Feld am `started`
