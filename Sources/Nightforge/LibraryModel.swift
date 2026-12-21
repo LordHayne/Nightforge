@@ -6375,11 +6375,17 @@ final class LibraryModel: ObservableObject {
                         if proven { lookedAtProven = way }
                         lookCloser("it starts once more on this way with Wine's debug channels")
                     } else {
-                        if changed != learned { LearnedFixes.keep(changed, for: game.gameID) }
-                        // This one failed, on record: with the recipe changed, so that the way's proof is told apart by
-                        // what it was started with (StartEvidence.Proof.failedWith); with only the settings file fixed,
-                        // so that it has its end all the same – up to 21.12.2026 it had none.
-                        noteFailed()
+                        if changed != learned {
+                            LearnedFixes.keep(changed, for: game.gameID)
+                            // The recipe changes: this one failed, on record, so that the way's proof is told apart by
+                            // what it was started with (StartEvidence.Proof.failedWith).
+                            noteFailed()
+                        } else {
+                            // Only the game's settings file was fixed: the start ended, but not through its way – no failure
+                            // of the way on record (it would count against the way for games of its sort), an end all the same.
+                            closeStart(StartEvidence.End(event: .ended, reason: StartEvidence.Reason.settingsFixed, picture: false,
+                                                         seconds: secondsSoFar()))
+                        }
                         GameLog.note("\(game.name) starts once more on the same way: \(why.joined(separator: ", "))")
                     }
                     continue

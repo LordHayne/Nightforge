@@ -196,6 +196,7 @@ enum StartEvidence {
         static let leftOpen = "Nightforge ended before the start's end was on record"
         static let newerStart = "a newer start of the game began before its end was on record"
         static let noJudgement = "its start's turn ended with no end on record"
+        static let settingsFixed = "ended before its picture: the game's settings file was fixed, the same way starts again"
     }
 
     private static let openLock = NSLock()
