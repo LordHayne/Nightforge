@@ -1755,6 +1755,9 @@ final class LibraryModel: ObservableObject {
         var noProcessSince: Date?
         /// Steam's update: how far it was at the last move, and when that was.
         var updateProgress: (fraction: Double?, movedAt: Date)?
+        /// When the store's own work before the game – Steam's update or setup, Epic's or GOG's update – was last seen
+        /// (CurtainEscape.Look.preparedAgo).
+        var preparedAt: Date?
         /// Another company's launcher beside the game (package 7): the one its files name, when this watch began, and the
         /// window of its the curtain lies under and the one handed the front.
         let knownStarter = analyses[game.gameID]?.launcher
@@ -1951,13 +1954,17 @@ final class LibraryModel: ObservableObject {
             } else {
                 updateProgress = nil
             }
+            // The store's own work seen at this look: a question that comes by itself counts from its end. The update's end and
+            // Steam's install script after it are a second apart in its log, and Steam goes on to the game right after.
+            if settingUp || updateProgress != nil { preparedAt = Date() }
             let ownStore = game.provider != .steam
             let stuck = CurtainEscape.Look(gameRuns: noProcessSince == nil, startGoesOn: launchingID == game.id, questionUp: macOSAsks,
                                            waited: noProcessSince.map { Date().timeIntervalSince($0) } ?? 0,
                                            updating: !ownStore && updateProgress != nil, ownUpdate: ownStore && updateProgress != nil,
                                            ownSaves: ownStore && launchPhase == .syncingSaves,
                                            updateStillFor: updateProgress.flatMap { $0.fraction == nil ? nil : Date().timeIntervalSince($0.movedAt) },
-                                           askedAgo: stuckAskedAt.map { Date().timeIntervalSince($0) }, settingUp: settingUp)
+                                           askedAgo: stuckAskedAt.map { Date().timeIntervalSince($0) }, settingUp: settingUp,
+                                           preparedAgo: preparedAt.map { Date().timeIntervalSince($0) })
             let stuckReason = CurtainEscape.reason(stuck)
             offerWayOut(game, reason: stuckReason, waited: stuck.waited)
             if stuckReason == nil, GameOverlay.asksWayOut { GameOverlay.close() }

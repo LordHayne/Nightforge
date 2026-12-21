@@ -283,9 +283,10 @@ func curtainEscape() {
         for waited in [0.0, 29.9, 30, 89.9, 90, 500] {
             for still in [nil, 0.0, 179.9, 180, 900] as [Double?] {
                 for asked in [nil, 0.0, 119.9, 120] as [Double?] {
+                for prepared in [nil, 0.0, 89.9, 90] as [Double?] {
                     let look = CurtainEscape.Look(gameRuns: on(0), startGoesOn: on(1), questionUp: on(2), waited: waited, updating: on(3),
                                                   ownUpdate: on(4), ownSaves: on(5), updateStillFor: still, askedAgo: asked,
-                                                  settingUp: on(7))
+                                                  settingUp: on(7), preparedAgo: prepared)
                     states += 1
                     let reason = CurtainEscape.reason(look)
                     let label = "\(look)"
@@ -300,6 +301,8 @@ func curtainEscape() {
                         check(reason != nil && reason?.atOnce == false, "the question only for a store's start: \(label)")
                         check((asked ?? .infinity) >= CurtainEscape.askAgainAfter, "and not again right after: \(label)")
                         check(reason != .updating, "an update that moves doesn't ask: \(label)")
+                        // Steam goes on to the game right after its update or setup: silence counts from there (REANIMAL, 21.12.).
+                        if reason == .storeQuiet { check((prepared ?? .infinity) >= CurtainEscape.askAfter, "silent only after Steam's own work: \(label)") }
                     }
                     if let reason {
                         for pad in [nil, PadSymbols()] as [PadSymbols?] {
@@ -311,10 +314,11 @@ func curtainEscape() {
                         check(!words.title.isEmpty && !words.text.isEmpty, "the question has words: \(reason)")
                     }
                 }
+                }
             }
         }
     }
-    check(states == 256 * 6 * 5 * 4, "every state seen: \(states)")
+    check(states == 256 * 6 * 5 * 4 * 4, "every state seen: \(states)")
     check(!LibraryModel.exitRaisesCurtain(curtainUp: true, sawPicture: true, judged: false, othersRunning: false), "a curtain that's up isn't raised again")
     check(!LibraryModel.exitRaisesCurtain(curtainUp: false, sawPicture: false, judged: false, othersRunning: false), "before the first picture the start tells")
     check(!LibraryModel.exitRaisesCurtain(curtainUp: false, sawPicture: true, judged: false, othersRunning: true), "another game still runs")

@@ -48,6 +48,10 @@ enum CurtainEscape {
         var askedAgo: TimeInterval?
         /// Steam's setup runs, and no process of the game's (`Reason.settingUp`).
         var settingUp = false
+        /// How long ago the store's own work before the game – Steam's update or setup, Epic's or GOG's update – was last seen
+        /// during this start; nil when none came. Steam goes on to the game right after it: REANIMAL's update ended at 02:27:02
+        /// on 21.12.2026, its install script ran until 02:27:31, the game came at 02:27:33.
+        var preparedAgo: TimeInterval?
     }
 
     /// From here on B and Esc lead out: a cold Steam takes about this long.
@@ -73,11 +77,14 @@ enum CurtainEscape {
         return (look.updateStillFor ?? 0) >= updateStuckAfter ? .updateStuck : .updating
     }
 
-    /// Whether the question comes up by itself. An update that moves doesn't ask: B is there for that.
+    /// Whether the question comes up by itself. An update that moves doesn't ask: B is there for that. A silent Steam is
+    /// silent only from the end of its own work before the game (`Look.preparedAgo`): on 21.12.2026 the curtain had stood
+    /// 5 min through REANIMAL's update, "Steam isn't answering" came the second it ended, the player went back, and Steam
+    /// started the game 31 s later with nobody watching.
     static func asks(_ look: Look) -> Bool {
         guard (look.askedAgo ?? .infinity) >= askAgainAfter else { return false }
         switch reason(look) {
-        case .storeQuiet?: return look.waited >= askAfter
+        case .storeQuiet?: return look.waited >= askAfter && (look.preparedAgo ?? .infinity) >= askAfter
         case .updateStuck?: return true
         case .updating?, .ownUpdate?, .ownSaves?, .steamAsks?, .starterOpen?, .settingUp?, nil: return false
         }

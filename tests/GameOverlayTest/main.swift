@@ -1370,6 +1370,22 @@ struct GameOverlayTest {
         check(!CurtainEscape.asks(look(waited: 3600, updating: true)), "nor one without figures, there's nothing to say it hangs")
         check(CurtainEscape.asks(look(waited: 600, updating: true, still: CurtainEscape.updateStuckAfter)), "a stuck update asks")
         check(CurtainEscape.askAfter < 120, "before Nightforge's own limit gives up on Steam")
+        // Steam's update or setup over, the game not there yet: Steam goes on to it within seconds. REANIMAL, 21.12.2026: the
+        // curtain had stood 5 min through the update, "Steam isn't answering" came by itself the second it ended, the player went
+        // back – and Steam started the game 31 s later with nobody watching. The question counts from the end of Steam's work.
+        func prepared(_ ago: TimeInterval?, waited: TimeInterval = 300, asked: TimeInterval? = nil) -> L {
+            L(gameRuns: false, startGoesOn: true, waited: waited, askedAgo: asked, preparedAgo: ago)
+        }
+        check(CurtainEscape.reason(prepared(1)) == .storeQuiet, "right after the update B still leads out: the player's choice")
+        check(!CurtainEscape.asks(prepared(1)), "but the question doesn't come by itself the moment the update ends")
+        check(!CurtainEscape.asks(prepared(29)), "nor while Steam's install script after it ran half a minute")
+        check(!CurtainEscape.asks(prepared(CurtainEscape.askAfter - 1)), "a minute and a half after it: not yet")
+        check(CurtainEscape.asks(prepared(CurtainEscape.askAfter)), "silent that long after Steam's own work: it comes")
+        check(CurtainEscape.asks(prepared(nil)), "no update or setup in this start: as before")
+        check(!CurtainEscape.asks(prepared(600, waited: CurtainEscape.askAfter - 1)), "the curtain's own wait still counts")
+        check(!CurtainEscape.asks(prepared(600, asked: CurtainEscape.askAgainAfter - 1)), "just answered: not again at once")
+        check(CurtainEscape.asks(L(gameRuns: false, startGoesOn: true, waited: 600, updating: true, updateStillFor: CurtainEscape.updateStuckAfter,
+                                   preparedAgo: 0)), "an update that stopped moving still asks, though it's seen at every look")
 
         var pad = PadSymbols()
         pad.back = "b.circle.fill"
