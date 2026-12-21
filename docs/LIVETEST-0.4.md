@@ -8,6 +8,12 @@ Was Claude aus den Protokollen liest: [TESTRUNDE-21-12.md](TESTRUNDE-21-12.md).
 
 **Schon erledigt im Nachtlauf 21.12. (03:37–04:11, niemand davor, Auswertung in `docs/TODO.md`, „Nachtlauf 21.12.“):** das kurze Beenden von REANIMAL und Deliver Us Mars (Weg blieb, kein Urteil), OxyRail, Wukong und REANIMAL starten und laufen (Wukong 55/18 FPS, danach 60), Deliver Us Mars 10 min ohne Fehlalarm „still picture“, Sandrock erster Start ohne Eingriff. **Bleibt für dich, weil es Augen, Ohren oder Pad braucht:** Bildfehler und Ton überall, Pad, Fernseher (Block 5), Far Cry 3 (Block 6), FPS-Limit 40 und Leistungsanzeige (Block 2), Epic-Karte (Block 3), „Spiel neu starten“ und „startet nicht?“ (Block 1). **Block 4 (Sandrock) nur noch: sind Bild, Ton und Pad in Ordnung?**
 
+**0. Spielmodus nur noch für das Spiel (macht der Koordinator, ein Spielstart, 5 min, erst nach dem Einspielen von `claude/offen-1221-04`)**
+- Ein Spiel starten, für das Steam neu startet, und eines aus Epic. Solange der Vorhang steht: `ps -axo pri,command` zeigt `steam.exe` und das Spiel über 31, nicht auf 4.
+- Zeiten gegen vorher: „System startup time“ in Steams `console_log.txt` (bisher hinter dem Vorhang 11,6–12,4 s, sonst 3,3–3,8 s), Sandrock bis zum Bild (bisher 27 s).
+- Im laufenden Spiel meldet macOS „Game mode status is now on“ (`log show`, Prozess `gamepolicyd`), mit Schalter „Spielmodus“ aus nicht. Bleibt es im Spiel aus, obwohl der Schalter an ist, kommt der Eintrag wieder heraus.
+- Konsolenmodus: Pad, Ton und Animationen wie bisher.
+
 **1. REANIMAL · 15 min**
 - Optionen › Erweitert › Grafikweg fest wählen, Sichern; zurück auf „Automatisch“, Sichern.
 - Spielen, nach 15 s „Spiel beenden“. Wieder Spielen; ist das Bild da: „Spiel neu starten“, 3 min spielen.
@@ -832,7 +838,7 @@ sein) und was einen Lauf verdirbt (Akku, Stromsparmodus, ein schon warmer Mac, S
   `ps -axo pcpu,rss,comm | grep -i -E 'steam|wine' | sort -rn | head -12`. **Messen:** CPU und Speicher von `steam.exe`
   und `steamwebhelper` neben dem Spiel; Ø FPS und 1-%-Tief.
 - [ ] **Priorität (gebaut, `SteamPriority`):** Neben dem Epic- oder GOG-Spiel `ps -axo pid,pri,command | grep -i -E 'steamwebhelper|Steam Helper' | grep -v grep`:
-  die Browser-Prozesse stehen auf Priorität 4. `steam.exe` fasst das Skript nicht an, es stand im Nachtlauf (21.12.) aber auch oft auf 4 (neben Epic-Spielen, neben Wukong, um 04:13 ganz ohne Spiel) und bei OxyRail und REANIMAL auf 46; Vermutung App Nap, nicht belegt. „`steam.exe` nicht“ gilt also nicht. Nach dem Spielende sind sie wieder bei etwa 31.
+  die Browser-Prozesse stehen auf Priorität 4. `steam.exe` fasst das Skript nicht an, es stand im Nachtlauf (21.12.) aber auch oft auf 4 (neben Epic-Spielen, neben Wukong, um 04:13 ganz ohne Spiel) und bei OxyRail und REANIMAL auf 46; Ursache ist der Spielmodus von macOS (`docs/TODO.md`, „`steam.exe` auf Priorität 4“), nicht das Skript: Im Spiel setzt er alle anderen Programme zurück. Nach dem Spielende sind sie wieder bei etwa 31.
   Ohne laufendes Steam beim Start läuft kein `steam-priority.sh` (`pgrep -fl steam-priority`).
 - [ ] Derselbe Lauf ohne laufendes Steam (Nightforge frisch geöffnet, mit `ps` geprüft). **Messen:** dieselben Werte.
 - [ ] Speicher: Wukong Benchmark Tool einmal mit einem Browser mit vielen Tabs daneben, einmal ohne. **Messen:**
