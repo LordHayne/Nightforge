@@ -16,6 +16,9 @@ struct GameInsight: Equatable {
     var rule: String?
     /// Ways Mac reports put at the end of `attempts`, which the ladder lacked (LaunchHealth.withReports).
     var reported: [LaunchHealth.ReportedWay] = []
+    /// The way rules that bring a remedy before the first start and hold for its files (WayRules.remedies); none for a game
+    /// whose way never changes by itself.
+    var remedies: [WayRule] = []
 }
 
 /// A game that ended right after starting with every way Nightforge knows.

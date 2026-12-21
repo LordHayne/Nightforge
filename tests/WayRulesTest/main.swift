@@ -373,6 +373,86 @@ struct WayRulesTest {
         let bare = await ProfileStore(bundledURL: without, remoteURL: nil, appWayRules: nil).wayRules()
         check(bare == WayRules.builtIn, "neither: the built-in ones")
 
+        // MARK: Remedies before the first start (files, dllsOff, on, avx)
+        let reflexJSON = #"{"id": "reflex-module", "when": {"files": ["GfxPluginNVIDIAReflex.dll"]}, "then": {"dllsOff": ["nvapi64", "nvngx"], "on": ["dxmt", "dxvk"]}}"#
+        let reflex = rule(reflexJSON)
+        check(reflex == WayRule(id: "reflex-module", files: ["GfxPluginNVIDIAReflex.dll"], dllsOff: ["nvapi64", "nvngx"], on: [.dxmt, .dxvk])
+              && reflex?.picksWay == false && reflex?.isRemedy == true, "the Reflex rule as the list writes it")
+        check(WayRules.builtIn.rules.first { $0.id == "reflex-module" } == reflex, "…and as it is built in")
+        check(rule(#"{"id": "x", "when": {"files": ["a.dll"]}, "then": {"avx": false}}"#)?.noAVX == true, "avx false alone is a remedy")
+        check(rule(#"{"id": "x", "when": {"files": ["a.dll"]}, "then": {"first": "dxvk", "dllsOff": ["nvapi"], "on": ["dxvk"], "avx": false}}"#)
+              .map { $0.picksWay && $0.isRemedy } == true, "a rule may pick a way and bring a remedy")
+        for (json, why) in [
+            (#"{"id": "x", "when": {"files": []}, "then": {"avx": false}}"#, "no file names"),
+            (#"{"id": "x", "when": {"files": "a.dll"}, "then": {"avx": false}}"#, "a text for a list"),
+            (#"{"id": "x", "when": {"files": ["a.dll", 3]}, "then": {"avx": false}}"#, "a number among the names"),
+            (#"{"id": "x", "when": {"files": ["plugins/a.dll"]}, "then": {"avx": false}}"#, "a path"),
+            (#"{"id": "x", "when": {"files": ["*.dll"]}, "then": {"avx": false}}"#, "a pattern"),
+            (#"{"id": "x", "when": {"files": ["a?.dll"]}, "then": {"avx": false}}"#, "a pattern with ?"),
+            (#"{"id": "x", "when": {"files": ["a[1].dll"]}, "then": {"avx": false}}"#, "a pattern with brackets"),
+            (#"{"id": "x", "when": {"files": ["a\\b.dll"]}, "then": {"avx": false}}"#, "a Windows path"),
+            (#"{"id": "x", "when": {"files": ["\#(String(repeating: "x", count: 65))"]}, "then": {"avx": false}}"#, "a name over 64 characters"),
+            (#"{"id": "x", "when": {"files": ["1","2","3","4","5","6","7","8","9"]}, "then": {"avx": false}}"#, "nine names"),
+            (#"{"id": "x", "when": {"bits": 64}, "then": {"dllsOff": ["nvapi64"]}}"#, "DLLs off without the layers"),
+            (#"{"id": "x", "when": {"bits": 64}, "then": {"dllsOff": ["nvapi64"], "on": []}}"#, "DLLs off for no layer"),
+            (#"{"id": "x", "when": {"bits": 64}, "then": {"dllsOff": ["nvapi64"], "on": ["dxmt", "metal4"]}}"#, "a layer it doesn't have"),
+            (#"{"id": "x", "when": {"bits": 64}, "then": {"on": ["dxmt"], "avx": false}}"#, "layers without DLLs"),
+            (#"{"id": "x", "when": {"bits": 64}, "then": {"dllsOff": ["d3d11"], "on": ["dxmt"]}}"#, "a Direct3D DLL"),
+            (#"{"id": "x", "when": {"bits": 64}, "then": {"dllsOff": ["dxgi"], "on": ["dxmt"]}}"#, "DXGI"),
+            (#"{"id": "x", "when": {"bits": 64}, "then": {"dllsOff": ["nvapi64", "kernel32"], "on": ["dxmt"]}}"#, "one system file among the allowed ones"),
+            (#"{"id": "x", "when": {"bits": 64}, "then": {"dllsOff": ["NVAPI64"], "on": ["dxmt"]}}"#, "not the exact name"),
+            (#"{"id": "x", "when": {"bits": 64}, "then": {"dllsOff": ["nvapi64.dll"], "on": ["dxmt"]}}"#, "with an ending"),
+            (#"{"id": "x", "when": {"bits": 64}, "then": {"dllsOff": [], "on": ["dxmt"]}}"#, "an empty list of DLLs"),
+            (#"{"id": "x", "when": {"bits": 64}, "then": {"avx": true}}"#, "AVX on"),
+            (#"{"id": "x", "when": {"bits": 64}, "then": {"avx": 0}}"#, "AVX as a number"),
+            (#"{"id": "x", "when": {"bits": 64}, "then": {"avx": "false"}}"#, "AVX as text"),
+            (#"{"id": "x", "when": {"bits": 64}, "then": {"runtimes": ["vcrun2019"]}}"#, "runtimes: they install something"),
+            (#"{"id": "x", "when": {"bits": 64}, "then": {"avx": false, "runtimes": ["vcrun2019"]}}"#, "runtimes beside a known remedy: the whole rule goes"),
+            (#"{"id": "x", "when": {"bits": 64}, "then": {"avx": false, "env": {"A": "1"}}}"#, "an effect it doesn't know beside a known one"),
+        ] {
+            check(rule(json) == nil, "left out whole: \(why)")
+        }
+        for dll in WayRule.remedyDlls {
+            check(rule(#"{"id": "x", "when": {"bits": 64}, "then": {"dllsOff": ["\#(dll)"], "on": ["dxvk"]}}"#) != nil, "allowed: \(dll)")
+        }
+        check(WayRule.remedyDlls.allSatisfy { !StartDiagnosis.graphicsModules.contains($0 + ".dll") && !$0.hasPrefix("d3d") && !$0.hasPrefix("dxgi") },
+              "no allowed DLL is a graphics module")
+        // The condition `files`: all the names, any case, only where the analysis has them.
+        var sandrock = GameAnalysis(apis: [.d3d11], engine: .unity, is64Bit: true)
+        sandrock.fileNames = ["gameassembly.dll", "gfxpluginnvidiareflex.dll", "unityplayer.dll"]
+        var noModule = sandrock
+        noModule.fileNames = ["gameassembly.dll", "unityplayer.dll"]
+        var unknownNames = sandrock
+        unknownNames.fileNames = nil
+        check(reflex!.holds(for: sandrock, facts: GameFacts()), "the module is among its files: the rule holds")
+        check(!reflex!.holds(for: noModule, facts: GameFacts()), "…not without it")
+        check(!reflex!.holds(for: unknownNames, facts: GameFacts()), "…and not for an analysis without file names (kept before they were recorded)")
+        let twoFiles = rule(#"{"id": "x", "when": {"files": ["UnityPlayer.dll", "gfxpluginnvidiareflex.DLL"]}, "then": {"avx": false}}"#)!
+        check(twoFiles.holds(for: sandrock, facts: GameFacts()) && !twoFiles.holds(for: noModule, facts: GameFacts()), "every name must be there, whatever its case")
+        let withEngine = rule(#"{"id": "x", "when": {"files": ["gfxpluginnvidiareflex.dll"], "engine": "unreal"}, "then": {"avx": false}}"#)!
+        check(!withEngine.holds(for: sandrock, facts: GameFacts()), "the other conditions still count beside the names")
+        // Remedies add up from every rule that holds; a rule with only a remedy never takes a way rule's place.
+        let remedyList = WayRules(changed: "2026-12-21T00:00:00Z", rules: [reflex!, twoFiles, WayRules.builtIn.rules[0]], origin: .app)
+        check(remedyList.remedies(sandrock, facts: GameFacts()).map(\.id) == ["reflex-module", "x"], "both remedy rules hold for it")
+        check(remedyList.remedies(noModule, facts: GameFacts()).isEmpty, "none holds without the module")
+        var unrealDX12 = GameAnalysis(apis: [.d3d12], engine: .unreal, engineVersion: "4.27", is64Bit: true)
+        unrealDX12.fileNames = ["gfxpluginnvidiareflex.dll", "unityplayer.dll"]
+        check(remedyList.match(unrealDX12, facts: GameFacts(), d3dMetal: true)?.id == "R1", "R1 still decides the way behind a remedy rule in front of it")
+        check(remedyList.match(sandrock, facts: GameFacts(), d3dMetal: true) == nil, "a remedy rule alone picks no way")
+        let decidedWith = decide(unrealDX12, rules: remedyList)
+        check(ids(decidedWith).first == "d3dmetal", "the ladder is the way rule's, with the remedy rules in front (\(ids(decidedWith)))")
+        check(ids(decide(sandrock, rules: remedyList)) == ids(decide(sandrock, rules: WayRules(changed: "2026-12-21T00:00:00Z", rules: [WayRules.builtIn.rules[0]], origin: .app))),
+              "a remedy rule leaves a game's ladder as it was")
+        // Which list counts: a newer list's remedy rule beats the built-in ones; an older list leaves the app's.
+        let newerList = WayRules(changed: "2027-01-10T00:00:00Z", rules: [reflex!, rule(#"{"id": "later", "when": {"files": ["a.dll"]}, "then": {"avx": false}}"#)!], origin: .list)
+        check(WayRules.pick(list: newerList, app: WayRules.builtIn).rules.map(\.id) == ["reflex-module", "later"], "a newer list's remedy rules come in")
+        let olderList = WayRules(changed: "2026-12-01T00:00:00Z", rules: [rule(#"{"id": "stale", "when": {"files": ["a.dll"]}, "then": {"avx": false}}"#)!], origin: .list)
+        let appCopy = WayRules(changed: WayRules.builtIn.changed, rules: WayRules.builtIn.rules, origin: .app)
+        check(WayRules.pick(list: olderList, app: appCopy) == appCopy, "an older list doesn't replace the app's own rules: its remedy rule stays out")
+        // The list as the signed profile list carries it: a rule an older version can't read costs only itself.
+        let inList = WayRules.inProfileList(Data(#"{"formatVersion": 1, "games": {}, "wayRules": \#(document(r1 + ", " + reflexJSON + #", {"id": "future", "when": {"files": ["a.dll"]}, "then": {"runtimes": ["x"]}}"#))}"#.utf8))
+        check(inList?.rules.map(\.id) == ["R1", "reflex-module"], "a rule with an effect this version doesn't know is left out, the others stay (\(inList?.rules.map(\.id) ?? []))")
+
         print(failures == 0 ? "WayRulesTest: all checks passed" : "WayRulesTest: \(failures) failed")
         exit(failures == 0 ? 0 : 1)
     }

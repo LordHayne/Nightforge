@@ -34,7 +34,7 @@
   "worksWithNeeds": [
     "dxmt"
   ],
-  "reflexModule": true,
+  "files": ["GfxPluginNVIDIAReflex.dll"],
   "works": [
     "d3dmetal"
    ]

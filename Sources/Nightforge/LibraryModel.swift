@@ -5771,17 +5771,16 @@ final class LibraryModel: ObservableObject {
                 // Step E1: all this start is made of, as one value (StartRecipe) – the way, the profile and what
                 // was learned. Its record, the prefix's settings for the game's programs, its arguments and
                 // Rosetta's AVX are all read from it, so what is recorded is what started.
-                // Unity's Reflex module in the game's folder: nvapi64 and nvngx stay unloaded from the first start, before
-                // a crash shows it (StartRecipe.reflexAhead – the one place that decides; a way that carries isn't touched).
+                // The way rules' remedies for what the game's files show (Unity's Reflex module: nvapi64 and nvngx stay unloaded
+                // from the first start, before a crash shows it) – StartRecipe.ahead is the one place that decides; a way that
+                // carries isn't touched.
                 let provenWay = attempts.isEmpty ? (counts: false, recipe: nil as StartRecipe?) : LaunchHealth.provenWith(game.gameID, attempts)
-                let reflexAhead = StartRecipe.reflexAhead(module: analysis?.usesReflexModule, layer: layer,
-                                                          handsOff: handsOff || analysis?.antiCheat.isEmpty == false, profile: profile,
-                                                          proven: provenWay.counts, provenRecipe: provenWay.recipe)
+                let ahead = StartRecipe.ahead(rules: insight?.remedies ?? [], layer: layer,
+                                              handsOff: handsOff || analysis?.antiCheat.isEmpty == false, profile: profile,
+                                              proven: provenWay.counts, provenRecipe: provenWay.recipe)
                 let recipe = StartRecipe.of(way: LaunchAttempt(graphics: layer, arguments: arguments), learned: learned, profile: profile,
-                                            launcherSwitch: analysis?.launcherSwitch, d3dMetalEngine: winecx, reflexAhead: reflexAhead)
-                if reflexAhead, !StartRecipe.reflexDlls.allSatisfy(learned.dllsOff(on: layer).contains) {
-                    GameLog.note("\(game.name) brings Unity's Reflex module: nvapi64, nvngx stay unloaded on \(layer.rawValue)")
-                }
+                                            launcherSwitch: analysis?.launcherSwitch, d3dMetalEngine: winecx, ahead: ahead)
+                for line in ahead.lines(game: game.name, layer: layer, learned: learned) { GameLog.note(line) }
                 // Step E4: a way is proven for what it was started with (LaunchHealth.holds). Made of something
                 // else now – its profile changed, a start taught something, another engine's DLLs – it counts
                 // as not proven for this start: watched to its picture again, and confirmed anew with this recipe.
@@ -7334,7 +7333,8 @@ final class LibraryModel: ObservableObject {
         let insight = GameInsight(analysis: analysis, attempts: attempts, hint: hint,
                                   hintSource: hint == nil ? nil : report?.source,
                                   sortGames: profile?.graphics == nil ? attempts.first.flatMap { sort[$0.id]?.games } ?? 0 : 0,
-                                  rule: ways.rule, reported: ways.reported)
+                                  rule: ways.rule, reported: ways.reported,
+                                  remedies: rules?.remedies(analysis, facts: facts) ?? [])
         if insights[game.gameID] != insight { insights[game.gameID] = insight }
         return insight
     }

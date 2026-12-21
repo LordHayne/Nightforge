@@ -190,7 +190,11 @@ class WayRuleTests(unittest.TestCase):
     def test_the_rules_in_the_repository_go_out(self):
         document = json.loads(self.RULES.read_text())
         self.assertEqual(build_profiles.way_rules_problems(document), [])
-        self.assertEqual([r["id"] for r in document["rules"]][:2], ["R1", "R2b"])
+        self.assertEqual([r["id"] for r in document["rules"]][:3], ["R1", "R2b", "reflex-module"])
+        reflex = document["rules"][2]
+        self.assertEqual((reflex["when"], reflex["then"]), ({"files": ["GfxPluginNVIDIAReflex.dll"]},
+                                                           {"dllsOff": ["nvapi64", "nvngx"], "on": ["dxmt", "dxvk"]}))
+        self.assertTrue(reflex["measured"]["on"] and reflex["about"], "a remedy rule only with its evidence")
         r1 = document["rules"][0]
         self.assertEqual((r1["when"].get("engine"), r1["when"].get("engineFrom"), r1["then"]), ("unreal", "4.26", {"first": "d3dmetal"}),
                          "R1's bound is data, changed by an update of the list")
@@ -206,7 +210,10 @@ class WayRuleTests(unittest.TestCase):
                 self.rule({"apisAny": ["d3d10", "d3d11"], "apisNone": ["vulkan"], "bits": 32}, {"add": ["wined3d"]}),
                 self.rule({"middleware": ["physx3"], "launcher": "EA app", "d3d12Program": False, "pcgwDirectX": ["11", "12"]},
                           {"first": "dxvk", "add": ["dxmt"]}, about="a note", measured={"wins": []}),
-                self.rule({"pcgwDirectXNot": ["12"]})]
+                self.rule({"pcgwDirectXNot": ["12"]}),
+                self.rule({"files": ["GfxPluginNVIDIAReflex.dll"]}, {"dllsOff": ["nvapi64", "nvngx"], "on": ["dxmt", "dxvk"]}),
+                self.rule({"files": ["a.dll", "b.dll"], "engine": "unity"}, {"avx": False}),
+                self.rule({"bits": 64}, {"first": "dxvk", "dllsOff": ["nvapi"], "on": ["dxvk"], "avx": False})]
         self.assertEqual(build_profiles.way_rules_problems(self.document(*[dict(r, id=f"r{i}") for i, r in enumerate(good)])), [])
         self.assertEqual(build_profiles.way_rules_problems(self.document()), [], "a list without rules")
 
@@ -221,6 +228,18 @@ class WayRuleTests(unittest.TestCase):
                      self.rule({"bits": 64}, {"first": "automatic"}), self.rule({"bits": 64}, {"first": "vkd3d"}),
                      self.rule({"bits": 64}, {"add": []}), self.rule({"bits": 64}, {"add": ["dxmt", "metal4"]}),
                      self.rule({"bits": 64}, {"first": "dxmt", "env": {"A": "1"}}),
+                     self.rule({"files": []}, {"avx": False}), self.rule({"files": "a.dll"}, {"avx": False}),
+                     self.rule({"files": ["Plugins/a.dll"]}, {"avx": False}), self.rule({"files": ["*.dll"]}, {"avx": False}),
+                     self.rule({"files": ["a\\b.dll"]}, {"avx": False}), self.rule({"files": ["a.dll"] * 9}, {"avx": False}),
+                     self.rule({"files": ["x" * 65]}, {"avx": False}),
+                     self.rule({"bits": 64}, {"dllsOff": ["nvapi64"]}), self.rule({"bits": 64}, {"dllsOff": ["nvapi64"], "on": []}),
+                     self.rule({"bits": 64}, {"dllsOff": ["nvapi64"], "on": ["metal4"]}),
+                     self.rule({"bits": 64}, {"dllsOff": ["d3d11"], "on": ["dxmt"]}), self.rule({"bits": 64}, {"dllsOff": ["dxgi"], "on": ["dxmt"]}),
+                     self.rule({"bits": 64}, {"dllsOff": ["kernel32"], "on": ["dxmt"]}), self.rule({"bits": 64}, {"dllsOff": ["NVAPI64"], "on": ["dxmt"]}),
+                     self.rule({"bits": 64}, {"dllsOff": ["nvapi64.dll"], "on": ["dxmt"]}), self.rule({"bits": 64}, {"dllsOff": [], "on": ["dxmt"]}),
+                     self.rule({"bits": 64}, {"on": ["dxmt"]}), self.rule({"bits": 64}, {"first": "dxmt", "on": ["dxmt"]}),
+                     self.rule({"bits": 64}, {"avx": True}), self.rule({"bits": 64}, {"avx": 0}), self.rule({"bits": 64}, {"avx": "false"}),
+                     self.rule({"bits": 64}, {"runtimes": ["vcrun2019"]}), self.rule({"bits": 64}, {"avx": False, "runtimes": ["vcrun2019"]}),
                      self.rule({"bits": 64}, script="rm -rf"), dict(self.rule({"bits": 64}), id="a b"), dict(self.rule({"bits": 64}), id=""),
                      "R1"]:
             with self.subTest(rule=str(rule)[:80]):
@@ -242,6 +261,8 @@ class WayRuleTests(unittest.TestCase):
         self.assertEqual(swift_list("conditions"), build_profiles.WAY_RULE_CONDITIONS)
         self.assertEqual(swift_list("actions"), build_profiles.WAY_RULE_ACTIONS)
         self.assertEqual(set(swift_list("layers")), build_profiles.WAY_RULE_LAYERS)
+        self.assertEqual(swift_list("remedyDlls"), build_profiles.WAY_RULE_REMEDY_DLLS)
+        self.assertIn(f"static let maxFiles = {build_profiles.WAY_RULE_MAX_FILES}", source)
         self.assertIn(f"static let supportedFormat = {build_profiles.WAY_RULES_FORMAT}", source)
         analysis = (ROOT / "Sources/Nightforge/GameAnalysis.swift").read_text()
         apis = re.search(r"enum API: String.*?\{\s*case ([^\n]+)", analysis, re.S).group(1)

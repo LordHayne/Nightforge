@@ -89,7 +89,7 @@ beiden nvapi-Tabellen: „unsere nvapi kennt es nicht“ stimmt nicht.
   dxvk und d3dmetal ohne Bild, WineD3D nie versucht). Nicht geändert, weil der Auftrag nur bisher leere `apis` anfasst. Saubere Regel, falls gewollt: das Programm, das Spiel startet,
   nennt seinen Baustein im Text (`farcry3.exe` enthält `FC3.dll`, `farcry3_d3d11.exe` enthält `FC3_d3d11.dll`); nur der genannte Baustein zählt. Das müsste auch den Schritt davor ändern und würde Far Cry 3 auf wined3d legen.
 - [x] Stück 2, Messung von Weg und Abhilfe (`tests/StartGuessTest`): `games.json` und `blind.json` haben je Spiel `needs` (Regel-Kennungen der belegt nötigen Abhilfen, `[]` = belegt ohne; fehlt es: nicht belegt),
-  `needsFrom`, `worksWithNeeds` (Wege, die erst mit der Abhilfe tragen) und `reflexModule` (Dateimerkmal). Belegt sind 11 Spiele und Sandrock. Der Test baut das Rezept wie die App (`StartRecipe.of`, `reflexAhead`, Profil aus `profiles/mac.json`) und zählt
+  `needsFrom`, `worksWithNeeds` (Wege, die erst mit der Abhilfe tragen) und `files` (Dateinamen, die eine Regel fragen darf; vorher `reflexModule`). Belegt sind 11 Spiele und Sandrock. Der Test baut das Rezept wie die App (`StartRecipe.of`, `StartRecipe.ahead`, Profil aus `profiles/mac.json`) und zählt
   neben den bisherigen Zeilen: Weg und Abhilfe richtig, fehlende, überflüssige Abhilfe. Für jedes Spiel stehen `physx-update-loader` und `untrusted-root` in der Vorhersage (Engine.physXUpdateLoaderOff, Wurzeln in jedem Prefix) und zählen nie als zu viel.
 
   | Zahl | vorher | nachher |
@@ -107,7 +107,22 @@ beiden nvapi-Tabellen: „unsere nvapi kennt es nicht“ stimmt nicht.
   „für jedes Spiel“ (2: physx-update-loader, untrusted-root) oder der Grund, warum es keines gibt (8). Der Test liest die Kennungen aus dem Code und wird rot, wenn eine fehlt, eine nicht mehr existiert oder das genannte Symbol nicht mehr in seiner Datei steht
   (Rotbeweis: Eintrag „hung“ entfernt und „ghost“ ergänzt: 2 Fehler). **Feste Regel: Jede neue Abhilfe kommt mit ihrem Dateimerkmal oder dem Grund, warum es keines gibt, und mit einem Test.**
 
+**Abhilfen als Regeln der Liste (21.12., `claude/offen-1221-04`, Thomas: „Ja, bauen“):** Eine Abhilfe, die wir einmal im Test finden, geht künftig mit der signierten Spieleliste an alle, ohne App-Update. Gebaut:
+- [x] Bedingung `files` (`WayRule.files`): bis zu 8 genaue Dateinamen, Groß-/Kleinschreibung egal, alle müssen im Spielordner liegen (gleiche Suchtiefe wie die ganze Analyse: vier Ebenen). Kein Muster, kein Pfad (`/ \ * ? [ ]` verboten), höchstens 64 Zeichen je Name.
+  **Wie die Regel zu einer neueren Liste passt:** Eine Analyse lebt, solange die App läuft (`LibraryModel.analyses`, nicht gespeichert; gelöscht, wenn sich die Dateien ändern), eine Regel kann aus einer Liste kommen, die erst später eintrifft. Deshalb merkt sich die Analyse alle Dateinamen
+  (`GameAnalysis.fileNames`, klein geschrieben, ohne Ordner, nur Dateien; höchstens 50 000, sonst und bei leerem Ordner `nil`), und jede Regel wird bei jedem Aufruf von `insight(of:)` gegen diese Namen gefragt, ohne den Ordner neu zu lesen. Eine Analyse ohne Namen (`nil`, z. B. aus einer älteren Fassung) beantwortet `files` nie mit „ja“.
+- [x] Wirkungen in `then`: `dllsOff` (nur `nvapi`, `nvapi64`, `nvngx`, `physxupdateloader`, `physxupdateloader64`; nie Direct3D, DXGI oder Systemdatei) mit Pflichtfeld `on` (Grafikschichten), und `avx: false`. `runtimes` gibt es absichtlich nicht (siehe Offen).
+  Eine Regel mit unbekannter Bedingung, Wirkung oder Wert fällt ganz weg. Wegeregeln: die erste gültige gewinnt (`first`/`add`); Abhilfen sammeln sich aus allen gültigen Regeln (`WayRules.remedies`), eine reine Abhilfe-Regel verdrängt keine Wegeregel (`WayRules.match` überspringt sie).
+- [x] Die Reflex-Regel steht als `reflex-module` in `profiles/way-rules.json` (mit `about` und `measured`: My Time at Sandrock, 21.12.) und in `WayRules.builtIn`. `GameAnalysis.usesReflexModule` und `StartRecipe.reflexAhead` sind weg: `StartRecipe.ahead` entscheidet an einer Stelle, `StartRecipe.of(…ahead:)` baut das Rezept, `Ahead.lines` die Protokollzeile
+  („My Time at Sandrock brings GfxPluginNVIDIAReflex.dll (rule reflex-module): nvapi64, nvngx stay unloaded on dxmt“).
+- [x] Die Grenzen von vorher gelten für jede Abhilfe-Regel, je mit Rotbeweis in `tests/StartRecipeTest` und `tests/WayRulesTest`: nie bei Cheat-Schutz, nie gegen ein Profil mit derselben DLL (oder irgendeiner AVX-Angabe), nie auf einem Weg, der schon trägt (außer das gemerkte Rezept hat es schon), D3DMetal nur, wenn `on` es nennt; nichts davon in `LearnedFixes`. Sandrock startet damit mit demselben Rezept (`LaunchHealthTest`: kein `recipeChanged`).
+- [x] `scripts/build-profiles.py` (`way_rules_problems`) prüft dieselben Felder wie die App; `tests/test_build_profiles.py` vergleicht die Listen (`conditions`, `actions`, `remedyDlls`, `maxFiles`). `profiles/profiles.json` ist nicht neu gebaut: Die Liste signiert Thomas.
+- **Ältere App, neue Liste:** Die alte `WayRule.parse` lässt jede Regel weg, deren `when` oder `then` einen unbekannten Schlüssel hat; die Liste selbst (`formatVersion` 1) liest sie weiter. Eine ältere App verliert also nur die neuen Regeln (geprüft mit dem Stand davor, siehe Bericht).
+- **Eine Abhilfe-Regel eintragen:** nur mit Beleg: ein gemessener Start, bei dem das Mittel den Unterschied machte (`measured`: Spiel, Datum, Starts mit und ohne), und ein Dateiname, der den Bedarf zeigt (`files`); `about` sagt in einem Satz, was passiert. Dann `changed` aus `date -u`, `bash tests/StartGuessTest/run.sh` (Zahlen müssen gleich bleiben) und die Zeile in `tests/StartGuessTest/fixtures/remedy-features.json`.
+- Wirkt bei Spielern erst mit der nächsten signierten Liste und einer App, die diesen Stand hat.
+
 **Offen:**
+- [ ] `runtimes` als Wirkung einer Regel: bewusst nicht gebaut (es installiert etwas) und ohne Beleg; erst nach einem Test auf frischem Prefix.
 - [ ] Fehlende Laufzeiten vorab (`missing-runtime`): Importe von msvcp, vcruntime, mfc, d3dx gegen Spielordner, Wine-Baustein und Prefix. Kein Beleg (kein belegter Start mit dieser Regel, alle Rezepte `runtimes: []`); erst ein Test auf frischem Prefix, denn der Prefix dieses Macs hat echte Microsoft-Laufzeiten.
 - [ ] Streamline `sl.reflex.dll` (Unreal: Deliver Us Mars, Hogwarts, Wukong, REANIMAL) auf DXMT und DXVK: nie dort gestartet; ein Spieltest zeigt, ob es das Unity-Problem gibt.
 - [ ] Welche `nvapi64` auf dem DXMT-Weg geladen wird: im Protokoll vom 21.12. 14:41 steht „builtin“, im Prefix liegt DXMTs eigene (1,9 MB). Klären, ob DXMTs Fassung Reflex trägt; die Absturzzeilen sprechen von D3DMetals.
@@ -153,8 +168,7 @@ Ohne Zuschauer gefahren: Bildfehler, Ton und Pad sind ungeprüft. Protokoll aus 
   Gemerkt ist jetzt dxmt mit dem Mittel. Bild, Ton und Pad hat niemand beurteilt. `fixtures/blind.json` bleibt bei `blind: 0/1`: Der allererste
   Start auf dem vorhergesagten Weg trug nicht, das Mittel kam erst danach.
 - [x] **Den einen Absturz beim ersten Start vermeiden** (gebaut 21.12. auf `claude/reflex-vorab-04`, live bestätigt am selben Tag um 18:06): Bringt ein Spiel die Datei
-  `GfxPluginNVIDIAReflex.dll` mit (genau sie, Groß-/Kleinschreibung egal; `GameAnalysis.usesReflexModule`, eigenes Feld, `GameKind` und die
-  Sortenschlüssel bleiben unberührt; eine ältere Analyse ohne das Feld liest sich als „nicht gesehen“), hält `StartRecipe.reflexAhead` nvapi64 und nvngx
+  `GfxPluginNVIDIAReflex.dll` mit (genau sie, Groß-/Kleinschreibung egal; seit dem Umbau auf Regeln siehe „Abhilfen als Regeln der Liste“: `GameAnalysis.fileNames`, die Regel `reflex-module` in `profiles/way-rules.json`), hält `StartRecipe.ahead` nvapi64 und nvngx
   schon beim ersten Start auf DXMT und DXVK draußen. Das ist die einzige Stelle, die das entscheidet; Rezept, gemerktes Rezept und Protokollzeile
   („… brings Unity's Reflex module: nvapi64, nvngx stay unloaded on dxmt“) folgen ihr. Es gilt nie auf D3DMetal, nie bei Cheat-Schutz (`handsOff` und
   Analyse), nie, wenn das Profil nvapi64 oder nvngx nennt, und nie für einen Weg, der schon trägt (`LaunchHealth.provenWith`: bestätigt oder war es bis

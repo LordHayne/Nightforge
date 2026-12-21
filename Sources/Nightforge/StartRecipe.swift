@@ -36,37 +36,70 @@ struct StartRecipe: Codable, Equatable {
     /// `launcherSwitch`: the switch past the game's own launcher window (ProgramText.launcherSwitch), which
     /// goes with every start and isn't part of the way. What was learned goes over the profile's and the
     /// layer's DLLs: it answers a failure seen in this game on this Mac.
-    /// `reflexAhead`: StartRecipe.reflexAhead said yes – nvapi64 and nvngx stay unloaded from the first start on.
+    /// `ahead`: the remedies the way rules bring before the first start (`StartRecipe.ahead`).
     static func of(way: LaunchAttempt, learned: Learned, profile: GameProfile?, launcherSwitch: String? = nil,
-                   d3dMetalEngine: Bool, reflexAhead: Bool = false) -> StartRecipe {
+                   d3dMetalEngine: Bool, ahead: Ahead = Ahead()) -> StartRecipe {
         var recipe = of(layer: way.graphics, arguments: pastLauncher(way.arguments, switch: launcherSwitch), profile: profile,
                         learnedRuntimes: learned.runtimes,
-                        avx: profile?.avx != false && !learned.noAVX, d3dMetalEngine: d3dMetalEngine)
+                        avx: profile?.avx != false && !learned.noAVX && !ahead.noAVX, d3dMetalEngine: d3dMetalEngine)
         for dll in learned.dllsOff(on: way.graphics) { recipe.dllOverrides[dll] = "" }
-        if reflexAhead && way.graphics != .d3dmetal { for dll in reflexDlls { recipe.dllOverrides[dll] = "" } }
+        for dll in ahead.dllsOff { recipe.dllOverrides[dll] = "" }
         recipe.steps = learned.steps.isEmpty ? nil : learned.steps
         return recipe
     }
 
-    /// The DLLs Unity's Reflex module's jump needs kept out (StartDiagnosis.reflexRule's remedy).
-    static let reflexDlls = ["nvapi64", "nvngx"]
-
-    /// Whether this start keeps nvapi64 and nvngx unloaded because the game brings Unity's Reflex module
-    /// (GameAnalysis.usesReflexModule), before any crash showed it: the one place that decides; the recipe
-    /// (`of(way:…reflexAhead:)`), the record and the log all follow it. Never on D3DMetal, whose recipe stays as it is;
-    /// never for a game that is handsOff (anti-cheat) or whose profile says anything about nvapi64 or nvngx; and never
-    /// for a way that ran here (`proven`) unless its recorded recipe has them off already – what carries isn't touched.
-    /// `provenRecipe`: the recipe it was proven with, nil where none is on record.
-    static func reflexAhead(module: Bool?, layer: GraphicsLayer, handsOff: Bool, profile: GameProfile?,
-                            proven: Bool, provenRecipe: StartRecipe?) -> Bool {
-        guard module == true, layer == .dxmt || layer == .dxvk, !handsOff else { return false }
-        let named = (profile?.dllOverrides ?? [:]).keys.map(Learned.dllName)
-        guard !reflexDlls.contains(where: named.contains) else { return false }
-        if proven {
-            guard let provenRecipe else { return false }
-            return reflexDlls.allSatisfy { provenRecipe.dllOverrides[$0] == "" }
+    /// What the way rules (profiles/way-rules.json, the signed list's or the app's own) change about a start before any
+    /// failure showed it: the DLLs kept unloaded, Rosetta's AVX kept from the game, which rules asked and for which file.
+    struct Ahead: Equatable {
+        struct Applied: Equatable {
+            var rule: String
+            var files: [String]
+            var dllsOff: [String]
+            var noAVX: Bool
         }
-        return true
+
+        var applied: [Applied] = []
+        var dllsOff: [String] { applied.reduce(into: [String]()) { list, rule in list += rule.dllsOff.filter { !list.contains($0) } } }
+        var noAVX: Bool { applied.contains(where: \.noAVX) }
+
+        /// For the log, one line per rule: "My Time at Sandrock brings GfxPluginNVIDIAReflex.dll (rule reflex-module): nvapi64,
+        /// nvngx stay unloaded on dxmt". Nothing for a rule whose remedy the game's lessons carry already (`learned`).
+        func lines(game: String, layer: GraphicsLayer, learned: Learned) -> [String] {
+            let known = Set(learned.dllsOff(on: layer))
+            return applied.compactMap { rule in
+                let missing = rule.dllsOff.filter { !known.contains($0) }
+                let avx = rule.noAVX && !learned.noAVX
+                guard !missing.isEmpty || avx else { return nil }
+                let effects = (missing.isEmpty ? [] : [missing.joined(separator: ", ") + " stay unloaded on \(layer.rawValue)"])
+                    + (avx ? ["Rosetta's AVX stays off"] : [])
+                let what = rule.files.isEmpty ? "matches" : "brings " + rule.files.joined(separator: ", ")
+                return "\(game) \(what) (rule \(rule.rule)): " + effects.joined(separator: "; ")
+            }
+        }
+    }
+
+    /// The remedies of the way rules that hold for the game (`rules`, from WayRules.remedies) on this start: the one place
+    /// that decides; the recipe, the record and the log all follow it. A rule's DLLs only on the layers it names (`on`; D3DMetal
+    /// only where a rule says so); never for a game that is handsOff (anti-cheat); never against a profile that names one of
+    /// its DLLs or says anything about AVX; and never for a way that ran here (`proven`) unless its recorded recipe has the
+    /// remedy already – what carries isn't touched. `provenRecipe`: the recipe it was proven with, nil where none is on record.
+    static func ahead(rules: [WayRule], layer: GraphicsLayer, handsOff: Bool, profile: GameProfile?,
+                      proven: Bool, provenRecipe: StartRecipe?) -> Ahead {
+        guard !handsOff else { return Ahead() }
+        let named = (profile?.dllOverrides ?? [:]).keys.map(Learned.dllName)
+        var ahead = Ahead()
+        for rule in rules where rule.isRemedy {
+            if !rule.dllsOff.isEmpty {
+                guard rule.on.contains(layer), !rule.dllsOff.contains(where: named.contains) else { continue }
+            }
+            if rule.noAVX, profile?.avx != nil { continue }
+            if proven {
+                guard let provenRecipe, rule.dllsOff.allSatisfy({ provenRecipe.dllOverrides[$0] == "" }),
+                      !rule.noAVX || !provenRecipe.avx else { continue }
+            }
+            ahead.applied.append(Ahead.Applied(rule: rule.id, files: rule.files, dllsOff: rule.dllsOff, noAVX: rule.noAVX))
+        }
+        return ahead
     }
 
     /// A start's arguments with the switch past the game's own launcher window, once: straight into the

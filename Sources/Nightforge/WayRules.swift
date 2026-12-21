@@ -49,14 +49,34 @@ struct WayRule: Equatable {
     /// The way to try first, and ways put at the end of the ladder where it lacks them.
     var first: GraphicsLayer?
     var add: [GraphicsLayer] = []
+    /// Exact file names (as written; case is ignored, any folder of the look at the game folder) that must all be there: what a game brings
+    /// along that no other condition shows (Unity's Reflex module). No pattern, no path.
+    var files: [String] = []
+    /// A remedy before the first start: DLLs kept unloaded on the layers in `on` (only `remedyDlls`), and Rosetta's AVX
+    /// kept from the game. Every rule that holds adds its remedy; one rule never keeps another out.
+    var dllsOff: [String] = []
+    var on: [GraphicsLayer] = []
+    var noAVX = false
 
     /// What a rule may ask and do; scripts/build-profiles.py keeps the same lists (tests/test_build_profiles.py compares).
     static let conditions = ["engine", "engineFrom", "engineBelow", "apisAll", "apisAny", "apisNone", "bits", "middleware",
-                             "launcher", "d3d12Program", "pcgwDirectX", "pcgwDirectXNot"]
-    static let actions = ["first", "add"]
+                             "launcher", "d3d12Program", "pcgwDirectX", "pcgwDirectXNot", "files"]
+    static let actions = ["first", "add", "dllsOff", "on", "avx"]
+    /// The only DLLs a rule may keep unloaded: NVIDIA's interface and upscaler, PhysX's update loader – never a Direct3D,
+    /// DXGI or system file.
+    static let remedyDlls = ["nvapi", "nvapi64", "nvngx", "physxupdateloader", "physxupdateloader64"]
+    static let maxFiles = 8
     static let layers: [GraphicsLayer] = [.dxmt, .dxvk, .d3dmetal, .wined3d]
 
+    /// A rule that picks a way (`first`, `add`), against one that only brings a remedy.
+    var picksWay: Bool { first != nil || !add.isEmpty }
+    var isRemedy: Bool { !dllsOff.isEmpty || noAVX }
+
     func holds(for analysis: GameAnalysis, facts: GameFacts) -> Bool {
+        if !files.isEmpty {
+            // An analysis without the names (kept from before they were recorded, or too many files) can't answer.
+            guard let names = analysis.fileNames, files.allSatisfy({ names.contains($0.lowercased()) }) else { return false }
+        }
         if let engine, analysis.engine.rawValue != engine { return false }
         let version = Version(analysis.engineVersion)
         if let engineFrom, !(version.map { $0 >= engineFrom } ?? false) { return false }
@@ -97,6 +117,7 @@ struct WayRule: Equatable {
             case "d3d12Program": rule.d3d12Program = Read.bool(value)
             case "pcgwDirectX": rule.pcgwDirectX = Read.texts(value).map(Set.init)
             case "pcgwDirectXNot": rule.pcgwDirectXNot = Read.texts(value).map(Set.init)
+            case "files": rule.files = Read.fileNames(value) ?? []
             default: return nil
             }
             // A value of the wrong kind leaves its condition empty: the rule doesn't count.
@@ -112,7 +133,23 @@ struct WayRule: Equatable {
             guard layers.count == list.count else { return nil }
             rule.add = layers
         }
-        return rule.first != nil || !rule.add.isEmpty ? rule : nil
+        if let off = then["dllsOff"] {
+            guard let names = Read.texts(off), names.allSatisfy(remedyDlls.contains) else { return nil }
+            rule.dllsOff = names
+            // The layers it is for: a remedy that installs nothing and has no layer named would reach every way.
+            guard let layers = then["on"] as? [Any], !layers.isEmpty else { return nil }
+            let list = layers.compactMap(Read.layer)
+            guard list.count == layers.count else { return nil }
+            rule.on = list
+        } else if then["on"] != nil {
+            return nil
+        }
+        if let avx = then["avx"] {
+            // Only "without AVX": the game gets what it gets today where a rule says nothing.
+            guard Read.bool(avx) == false else { return nil }
+            rule.noAVX = true
+        }
+        return rule.picksWay || rule.isRemedy ? rule : nil
     }
 
     /// Whether the condition named `key` came through parsing.
@@ -130,6 +167,7 @@ struct WayRule: Equatable {
         case "d3d12Program": return d3d12Program != nil
         case "pcgwDirectX": return pcgwDirectX?.isEmpty == false
         case "pcgwDirectXNot": return pcgwDirectXNot?.isEmpty == false
+        case "files": return !files.isEmpty
         default: return false
         }
     }
@@ -144,6 +182,14 @@ struct WayRule: Equatable {
             guard let list = value as? [Any], !list.isEmpty else { return nil }
             let texts = list.compactMap(text)
             return texts.count == list.count ? texts : nil
+        }
+
+        /// Up to `maxFiles` plain file names: no folder, no pattern.
+        static func fileNames(_ value: Any) -> [String]? {
+            guard let names = texts(value), names.count <= WayRule.maxFiles,
+                  names.allSatisfy({ name in !name.contains(where: { "/\\*?[]".contains($0) }) })
+            else { return nil }
+            return names
         }
 
         static func bool(_ value: Any) -> Bool? {
@@ -191,7 +237,12 @@ struct WayRules: Equatable {
     /// The first rule that holds for the game and can be followed here: one that names D3DMetal first only where the
     /// engine has it. Nil: no rule speaks for it.
     func match(_ analysis: GameAnalysis, facts: GameFacts, d3dMetal: Bool) -> WayRule? {
-        rules.first { rule in rule.holds(for: analysis, facts: facts) && (rule.first != .d3dmetal || d3dMetal) }
+        rules.first { rule in rule.picksWay && rule.holds(for: analysis, facts: facts) && (rule.first != .d3dmetal || d3dMetal) }
+    }
+
+    /// The rules that bring a remedy before the first start and hold for the game: all of them, in the list's order.
+    func remedies(_ analysis: GameAnalysis, facts: GameFacts) -> [WayRule] {
+        rules.filter { $0.isRemedy && $0.holds(for: analysis, facts: facts) }
     }
 
     /// A way-rules.json document. Nil when it isn't one, or is of a format newer than this Nightforge reads: then the
@@ -252,10 +303,11 @@ struct WayRules: Equatable {
             || !analysis.antiCheat.isEmpty
     }
 
-    /// R1 and R2b as of 13.12.2026, for an app whose own copy can't be read and whose list brings none
+    /// R1, R2b and the Reflex rule, for an app whose own copy can't be read and whose list brings none
     /// (docs/ENTWURF-SMARTER-START.md 2.4). R3 is part of the ladder itself (LaunchHealth.attempts).
-    static let builtIn = WayRules(changed: "2026-12-13T13:55:28Z", rules: [
+    static let builtIn = WayRules(changed: "2026-12-21T18:15:56Z", rules: [
         WayRule(id: "R1", engine: "unreal", engineFrom: WayRule.Version("4.26"), apisAll: [.d3d12], first: .d3dmetal),
         WayRule(id: "R2b", engine: "other", apisAll: [.d3d11, .d3d12], d3d12Program: false, pcgwDirectXNot: ["12"], first: .dxmt),
+        WayRule(id: "reflex-module", files: ["GfxPluginNVIDIAReflex.dll"], dllsOff: ["nvapi64", "nvngx"], on: [.dxmt, .dxvk]),
     ], origin: .builtIn)
 }

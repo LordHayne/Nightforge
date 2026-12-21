@@ -16,7 +16,7 @@
     {"id": "nvidia-interface", "ahead": "none",
      "because": "Overwatch is the one game: its files may not be read (anti-cheat), and its profile carries the remedy. Other DLSS games (Gunman Contracts, Control, Guardians of the Galaxy) run with nvapi64 loaded, so the DLSS library says nothing."},
     {"id": "nvidia-reflex", "ahead": "file", "feature": "Unity's Reflex module GfxPluginNVIDIAReflex.dll in the game's folder",
-     "file": "Sources/Nightforge/StartRecipe.swift", "symbol": "reflexAhead"},
+     "file": "profiles/way-rules.json", "symbol": "reflex-module"},
     {"id": "illegal-instruction", "ahead": "none",
      "because": "Nothing reads AVX instructions in a program; only Wukong is documented (its profile says avx false). A guess would take AVX from games that run on it."},
     {"id": "graphics-crash", "ahead": "none",

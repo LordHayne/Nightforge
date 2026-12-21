@@ -665,8 +665,11 @@ def merge_mac(games, mac_games):
 # lists are compared by tests/test_build_profiles.py). The app leaves out a rule it can't read whole; here it fails the build.
 WAY_RULES_FORMAT = 1
 WAY_RULE_CONDITIONS = ["engine", "engineFrom", "engineBelow", "apisAll", "apisAny", "apisNone", "bits", "middleware",
-                       "launcher", "d3d12Program", "pcgwDirectX", "pcgwDirectXNot"]
-WAY_RULE_ACTIONS = ["first", "add"]
+                       "launcher", "d3d12Program", "pcgwDirectX", "pcgwDirectXNot", "files"]
+WAY_RULE_ACTIONS = ["first", "add", "dllsOff", "on", "avx"]
+# The only DLLs a rule may keep unloaded (WayRule.remedyDlls): never a Direct3D, DXGI or system file.
+WAY_RULE_REMEDY_DLLS = ["nvapi", "nvapi64", "nvngx", "physxupdateloader", "physxupdateloader64"]
+WAY_RULE_MAX_FILES = 8
 WAY_RULE_LAYERS = {"dxmt", "dxvk", "d3dmetal", "wined3d"}
 WAY_RULE_ENGINES = {"unreal", "unity", "other"}
 WAY_RULE_APIS = {"legacy", "d3d9", "d3d10", "d3d11", "d3d12", "vulkan", "openGL"}
@@ -707,6 +710,9 @@ def way_rule_condition_problem(key, value):
         ok = way_rule_texts(value)
     elif key == "launcher":
         ok = way_rule_text(value)
+    elif key == "files":
+        # Exact file names: no folder, no pattern (WayRule.Read.fileNames).
+        ok = way_rule_texts(value) and len(value) <= WAY_RULE_MAX_FILES and not any(c in v for v in value for c in "/\\*?[]")
     elif key == "d3d12Program":
         ok = type(value) is bool
     else:
@@ -772,8 +778,21 @@ def way_rules_problems(document):
                 elif key == "add":
                     if not (isinstance(value, list) and value and all(v in WAY_RULE_LAYERS for v in value)):
                         problems.append(f"{name}: add must list ways of {', '.join(sorted(WAY_RULE_LAYERS))} ({value!r})")
+                elif key == "dllsOff":
+                    if not (way_rule_texts(value, WAY_RULE_REMEDY_DLLS)):
+                        problems.append(f"{name}: dllsOff must list DLLs of {', '.join(WAY_RULE_REMEDY_DLLS)} ({value!r})")
+                    if not way_rule_texts(then.get("on"), WAY_RULE_LAYERS):
+                        problems.append(f"{name}: dllsOff needs on, the layers it is for ({then.get('on')!r})")
+                elif key == "on":
+                    if "dllsOff" not in then:
+                        problems.append(f"{name}: on belongs to dllsOff")
+                elif key == "avx":
+                    if value is not False:
+                        problems.append(f"{name}: avx can only be false ({value!r})")
                 else:
                     problems.append(f"{name}: a way the app doesn't know ({key})")
+            if not any(k in then for k in ("first", "add", "dllsOff", "avx")):
+                problems.append(f"{name}: no way and no remedy (then)")
     return problems
 
 

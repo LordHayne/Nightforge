@@ -1,7 +1,7 @@
 {
- "about": "Nightforge's way rules: what a game's files show (GameKind) -> the way its first start takes, where no profile names one (docs/ENTWURF-SMARTER-START.md, section 7). Kept by hand; bundled with the app and, through scripts/build-profiles.py, in the signed profile list as 'wayRules'. The app takes whichever copy changed last ('changed', from `date -u +%Y-%m-%dT%H:%M:%SZ`, never guessed). The first rule that holds wins; all conditions of a rule must hold. Conditions (when): engine (unreal|unity|other), engineFrom / engineBelow (version '4.26'), apisAll / apisAny / apisNone (legacy|d3d9|d3d10|d3d11|d3d12|vulkan|openGL), bits (32|64), middleware (all of them), launcher, d3d12Program (true|false), pcgwDirectX / pcgwDirectXNot (PCGamingWiki lists exactly / not exactly these DirectX versions). Ways (then): first (dxmt|dxvk|d3dmetal|wined3d), add (put on the ladder's end where missing). A condition or way an older Nightforge doesn't know keeps that rule out there; a newer formatVersion keeps the whole file out. Every change is measured first: bash tests/StartGuessTest/run.sh; a rule needs two documented games for it, none against it, and the quote must not drop. Games with an anti-cheat are never ruled: their way stays as it was.",
+ "about": "Nightforge's way rules: what a game's files show (GameKind) -> the way its first start takes, where no profile names one (docs/ENTWURF-SMARTER-START.md, section 7). Kept by hand; bundled with the app and, through scripts/build-profiles.py, in the signed profile list as 'wayRules'. The app takes whichever copy changed last ('changed', from `date -u +%Y-%m-%dT%H:%M:%SZ`, never guessed). The first rule that holds wins; all conditions of a rule must hold. Conditions (when): engine (unreal|unity|other), engineFrom / engineBelow (version '4.26'), apisAll / apisAny / apisNone (legacy|d3d9|d3d10|d3d11|d3d12|vulkan|openGL), bits (32|64), middleware (all of them), launcher, d3d12Program (true|false), pcgwDirectX / pcgwDirectXNot (PCGamingWiki lists exactly / not exactly these DirectX versions). Ways (then): first (dxmt|dxvk|d3dmetal|wined3d), add (put on the ladder's end where missing). Remedies before the first start (then): dllsOff (nvapi|nvapi64|nvngx|physxupdateloader|physxupdateloader64, never a Direct3D, DXGI or system file) with the layers it is for in on, and avx false; with the condition files (up to 8 exact file names, any case, anywhere in the game folder as deep as the look goes, no pattern, no path). The first rule that holds still wins for first/add; remedies add up from every rule that holds, and a rule with only a remedy never takes a way rule's place. Never for a game with an anti-cheat, never against a profile that names the same DLL or AVX, never on a way that already runs here. To add a remedy rule: only with a measured start where it made the difference (measured: game, date, starts with and without it), a rule per file that shows the need; runtimes are not offered on purpose (they install something). A condition or way an older Nightforge doesn't know keeps that rule out there. A condition or way an older Nightforge doesn't know keeps that rule out there; a newer formatVersion keeps the whole file out. Every change is measured first: bash tests/StartGuessTest/run.sh; a rule needs two documented games for it, none against it, and the quote must not drop. Games with an anti-cheat are never ruled: their way stays as it was.",
  "formatVersion": 1,
- "changed": "2026-12-13T13:55:28Z",
+ "changed": "2026-12-21T18:15:56Z",
  "rules": [
   {
    "id": "R1",
@@ -16,6 +16,13 @@
    "when": {"engine": "other", "apisAll": ["d3d11", "d3d12"], "d3d12Program": false, "pcgwDirectXNot": ["12"]},
    "then": {"first": "dxmt"},
    "measured": {"on": "2026-12-13", "wins": ["Just Cause 4", "Overwatch"], "loses": []}
+  },
+  {
+   "id": "reflex-module",
+   "about": "Unity's NVIDIA Reflex module (GfxPluginNVIDIAReflex.dll) jumps to address 0 while nvapi64 is loaded: nvapi64 and nvngx stay unloaded on DXMT and DXVK from the first start. Not on D3DMetal, whose recipe stays as it is.",
+   "when": {"files": ["GfxPluginNVIDIAReflex.dll"]},
+   "then": {"dllsOff": ["nvapi64", "nvngx"], "on": ["dxmt", "dxvk"]},
+   "measured": {"on": "2026-12-21", "wins": ["My Time at Sandrock (two good starts on DXMT with both out, after three crashes out of the module)"], "loses": []}
   }
  ]
 }

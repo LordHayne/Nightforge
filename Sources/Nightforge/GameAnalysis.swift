@@ -41,12 +41,12 @@ struct GameAnalysis: Codable, Equatable {
     /// to MetalFX (D3DM_ENABLE_METALFX); four folders deep at most, like everything here, so Unreal's
     /// DLSS plugin further down isn't seen.
     var usesDLSS = false
-    /// Unity's NVIDIA Reflex module (GfxPluginNVIDIAReflex.dll, under <Name>_Data/Plugins/ or beside it): it jumps to 0
-    /// while D3DMetal's nvapi64 is loaded (StartDiagnosis.reflexRule, StartRecipe.reflexAhead). Exactly this file; nil in
-    /// what was kept before it was looked for, so an older analysis reads as it did.
-    var usesReflexModule: Bool? = nil
-    /// The module as the game's folder holds it (lower case, the way `scan` keeps names).
-    static let reflexModuleFile = "gfxpluginnvidiareflex.dll"
+    /// The names of the files in the game folder, lower case, without their folders, as deep as the look goes (four
+    /// levels). A way rule's `files` condition asks these (WayRule.files): a rule can come with a newer list than this
+    /// analysis, which is kept for the app's run, so the names are answered from here and the folder isn't read at every
+    /// start. nil in what was kept before they were recorded, and for a folder with no files or with more than `fileNamesLimit` of them.
+    var fileNames: Set<String>? = nil
+    static let fileNamesLimit = 50_000
     /// The game's own DirectX 12 program beside the one the store starts, relative to the game
     /// folder (Control: Control.exe hands over to Control_DX11.exe, Control_DX12.exe lies beside
     /// it). D3DMetal starts it (GameProgram); the other layers have no DirectX 12 and keep the store's.
@@ -289,7 +289,7 @@ extension GameAnalysis {
             ?? launchers.first { $0.paths.contains(where: contents.has) }?.name
         analysis.usesWebView2 = contents.hasItem(named: "webview2loader.dll")
         analysis.usesDLSS = contents.hasItem(named: "nvngx_dlss.dll")
-        if contents.hasItem(named: Self.reflexModuleFile) { analysis.usesReflexModule = true }
+        analysis.fileNames = !contents.fileNames.isEmpty && contents.fileNames.count <= fileNamesLimit ? contents.fileNames : nil
         // The game's sort (GameKind): what it brings along, its program's width, its engine's version.
         analysis.middleware = GameKind.middleware(in: linked.union(contents.paths.map { ($0 as NSString).lastPathComponent }))
         let program = largest ?? targets.first { fm.fileExists(atPath: $0.path) }
@@ -375,6 +375,8 @@ extension GameAnalysis {
         var programs: [URL] = []
         /// Every file and folder, lower-cased and relative to the game folder.
         var paths = Set<String>()
+        /// The names of its files (not folders), lower-cased.
+        var fileNames = Set<String>()
         /// The same in the folder's order, a folder's with "/" at its end: what the rule file's rules are asked about.
         var ruleInput: [String] = []
         /// Unity's data file that begins with the engine's version (<Game>_Data/globalgamemanagers, or
@@ -509,7 +511,9 @@ extension GameAnalysis {
             if files.level > 4 { files.skipDescendants(); continue }
             let path = String(file.standardizedFileURL.path.dropFirst(base)).lowercased()
             contents.paths.insert(path)
-            contents.ruleInput.append((try? file.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true ? path + "/" : path)
+            let isFolder = (try? file.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
+            contents.ruleInput.append(isFolder ? path + "/" : path)
+            if !isFolder, contents.fileNames.count <= fileNamesLimit { contents.fileNames.insert(file.lastPathComponent.lowercased()) }
             let name = file.lastPathComponent.lowercased()
             let installers = path.hasPrefix("_commonredist") || path.hasPrefix("__installer")
             if name.hasSuffix(".exe"), !installers, !helpers.contains(where: name.contains) { contents.programs.append(file) }

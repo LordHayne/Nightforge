@@ -65,8 +65,9 @@ struct StartGuessTest {
         var needsFrom: String?
         /// Ways that run once `needs` are in place, where without them they failed (My Time at Sandrock: DXMT with the Reflex remedy).
         var worksWithNeeds: [String]?
-        /// The game's folder holds Unity's Reflex module (GameAnalysis.usesReflexModule), a fact from its files.
-        var reflexModule: Bool?
+        /// File names in the game's folder that a rule of profiles/way-rules.json may ask (GameAnalysis.fileNames), as far as
+        /// the fixture knows them: only the ones that matter for a documented remedy. nil: the names weren't looked at.
+        var files: [String]?
 
         var counts: Bool { scored ?? true }
         var proven: Bool { !works.isEmpty || !fails.isEmpty }
@@ -98,7 +99,7 @@ struct StartGuessTest {
         analysis.antiCheat = game.kind.antiCheat ? ["anti-cheat"] : []
         analysis.is64Bit = game.kind.bits.map { $0 == 64 }
         analysis.usesDLSS = game.kind.middleware.contains("dlss")
-        if game.reflexModule == true { analysis.usesReflexModule = true }
+        analysis.fileNames = game.files.map { Set($0.map { $0.lowercased() }) }
         if game.d3d12Program == true { analysis.d3d12Program = "DX12.exe" }
         return analysis
     }
@@ -264,17 +265,21 @@ struct StartGuessTest {
     /// prefix): they are in the prediction, and never counted as too many.
     static let forEveryGame: Set<String> = ["physx-update-loader", "untrusted-root"]
 
+    /// The way rules the remedies are read from (profiles/way-rules.json, set once in `main`).
+    nonisolated(unsafe) static var remedyRules = WayRules.builtIn
+
     /// The rules whose remedy the app puts into the first start of `game` on `way`: the recipe it builds (StartRecipe.of with the
-    /// way, the game's profile and no lesson yet), with the Reflex remedy from StartRecipe.reflexAhead – the place the app decides.
+    /// way, the game's profile and no lesson yet), with the way rules' remedies from StartRecipe.ahead – the place the app decides.
     static func remedies(_ game: Game, way: LaunchAttempt, profile: GameProfile?) -> Set<String> {
         let found = analysis(game)
-        let reflex = StartRecipe.reflexAhead(module: found.usesReflexModule, layer: way.graphics, handsOff: !found.antiCheat.isEmpty,
-                                             profile: profile, proven: false, provenRecipe: nil)
+        let ahead = StartRecipe.ahead(rules: remedyRules.remedies(found, facts: game.facts), layer: way.graphics,
+                                      handsOff: !found.antiCheat.isEmpty, profile: profile, proven: false, provenRecipe: nil)
         let recipe = StartRecipe.of(way: way, learned: StartRecipe.Learned(), profile: profile, launcherSwitch: nil,
-                                    d3dMetalEngine: true, reflexAhead: reflex)
+                                    d3dMetalEngine: true, ahead: ahead)
+        let reflex = ahead.applied.contains { $0.dllsOff.contains("nvapi64") && $0.dllsOff.contains("nvngx") }
         var rules = forEveryGame
-        if reflex && StartRecipe.reflexDlls.allSatisfy({ recipe.dllOverrides[$0] == "" }) { rules.insert(StartDiagnosis.reflexRule) }
-        if !reflex, StartRecipe.reflexDlls.contains(where: { recipe.dllOverrides[$0] == "" }) { rules.insert("nvidia-interface") }
+        if reflex { rules.insert(StartDiagnosis.reflexRule) }
+        if !reflex, ["nvapi64", "nvngx"].contains(where: { recipe.dllOverrides[$0] == "" }) { rules.insert("nvidia-interface") }
         if !recipe.avx { rules.insert("illegal-instruction") }
         if !recipe.runtimes.isEmpty { rules.insert("missing-runtime") }
         return rules
@@ -342,6 +347,7 @@ struct StartGuessTest {
             print("FAIL: \(rulesPath) isn't a way-rules list this Nightforge reads")
             exit(1)
         }
+        remedyRules = fileRules
         checkPublic(fixtureData, fixturePath)
         for game in fixture.games {
             checkShape(game)
@@ -507,7 +513,7 @@ struct StartGuessTest {
         print("")
         print("| Regel | Merkmal → Weg | greift bei | gewinnt | verliert |")
         print("|---|---|---|---|---|")
-        for rule in fileRules.rules {
+        for rule in fileRules.rules where rule.picksWay {
             var without = fileRules
             without.rules.removeAll { $0.id == rule.id }
             var gains: [String] = [], losses: [String] = []
@@ -672,7 +678,17 @@ struct StartGuessTest {
         check(whole.noWay == 0, "every counted game has a working way on its ladder")
         check(measured["eingebaute Regeln (falls keine Liste lesbar), wie in der App"]!.hits >= 20, "the built-in rules pick as many")
         // Way and remedy (21.12.2026): of the games with a documented need, every one gets its remedy and none gets one too many;
-        // Overwatch's and Wukong's come from their profiles, Sandrock's from the Reflex module's file name (StartRecipe.reflexAhead).
+        // Overwatch's and Wukong's come from their profiles, Sandrock's from the Reflex module's file name (the rule reflex-module in profiles/way-rules.json).
+        // A remedy rule (way-rules.json: dllsOff, avx) clears its own bar: at least one game documented to need the remedy that it
+        // holds for, none documented to run without one (needs [] – not counted where nothing is documented).
+        let allGames = fixture.games + soft + (read(Blind.self, blindPath)?.0.games ?? [])
+        for rule in fileRules.rules where rule.isRemedy {
+            let held = allGames.filter { rule.holds(for: analysis($0), facts: $0.facts) }
+            let needing = held.filter { !($0.needs ?? []).isEmpty }, running = held.filter { $0.needs?.isEmpty == true }
+            print("Abhilfe-Regel \(rule.id): greift bei \(held.map(\.name).joined(separator: ", ")); belegt nötig bei \(needing.count), belegt ohne bei \(running.count)")
+            check(needing.count >= 1, "\(rule.id): at least one game documented to need its remedy (\(needing.count))")
+            check(running.isEmpty, "\(rule.id): no game documented to run without it (\(running.map(\.name).joined(separator: ", ")))")
+        }
         check(fixedHard.games >= 11 && fixedHard.both == fixedHard.games && fixedHard.missing.isEmpty && fixedHard.extra.isEmpty,
               "way and remedy: \(fixedHard.both)/\(fixedHard.games) right, missing \(fixedHard.missing), too many \(fixedHard.extra), pinned 11/11")
         check(blindFixes.games >= 1 && blindFixes.both == blindFixes.games && blindFixes.missing.isEmpty,

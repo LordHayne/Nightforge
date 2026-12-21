@@ -517,23 +517,26 @@ struct LaunchHealthTest {
         check(LaunchHealth.holds(twoGame, twoWays, for: withLoader), "nor after the list started over")
         LaunchHealth.reset(twoGame)
 
-        // The detection of Unity's Reflex module leaves a way that carries alone (StartRecipe.reflexAhead).
+        // The detection of Unity's Reflex module leaves a way that carries alone (StartRecipe.ahead with the Reflex rule).
         let sandrock = GameID.steam(1_084_600)
         let sandrockWays = [LaunchAttempt(graphics: .dxmt), LaunchAttempt(graphics: .dxvk)]
-        func reflexFor(_ layer: GraphicsLayer) -> Bool {
+        let reflexRule = WayRules.builtIn.rules.first { $0.id == "reflex-module" }!
+        func aheadFor(_ layer: GraphicsLayer) -> StartRecipe.Ahead {
             let proven = LaunchHealth.provenWith(sandrock, sandrockWays)
-            return StartRecipe.reflexAhead(module: true, layer: layer, handsOff: false, profile: nil, proven: proven.counts, provenRecipe: proven.recipe)
+            return StartRecipe.ahead(rules: [reflexRule], layer: layer, handsOff: false, profile: nil, proven: proven.counts, provenRecipe: proven.recipe)
         }
+        func reflexFor(_ layer: GraphicsLayer) -> Bool { !aheadFor(layer).applied.isEmpty }
         let sandrockPlain = StartRecipe.of(way: sandrockWays[0], learned: nothing, profile: nil, d3dMetalEngine: true)
         LaunchHealth.reset(sandrock)
         check(reflexFor(.dxmt), "a game never started: the detection applies")
         LaunchHealth.confirm(sandrock, sandrockWays, recipe: sandrockPlain)
         check(LaunchHealth.provenWith(sandrock, sandrockWays).counts && !reflexFor(.dxmt), "confirmed on DXMT with nvapi64 loaded: the detection stays out")
-        let startsAs = StartRecipe.of(way: sandrockWays[0], learned: nothing, profile: nil, d3dMetalEngine: true, reflexAhead: reflexFor(.dxmt))
+        let startsAs = StartRecipe.of(way: sandrockWays[0], learned: nothing, profile: nil, d3dMetalEngine: true, ahead: aheadFor(.dxmt))
         check(LaunchHealth.holds(sandrock, sandrockWays, for: startsAs), "… so its proof still holds for the start: no recipeChanged, no new watch")
-        let sandrockAhead = StartRecipe.of(way: sandrockWays[0], learned: nothing, profile: nil, d3dMetalEngine: true, reflexAhead: true)
+        let sandrockAhead = StartRecipe.of(way: sandrockWays[0], learned: nothing, profile: nil, d3dMetalEngine: true,
+                                           ahead: StartRecipe.ahead(rules: [reflexRule], layer: .dxmt, handsOff: false, profile: nil, proven: false, provenRecipe: nil))
         LaunchHealth.confirm(sandrock, sandrockWays, recipe: sandrockAhead)
-        check(reflexFor(.dxmt) && LaunchHealth.holds(sandrock, sandrockWays, for: StartRecipe.of(way: sandrockWays[0], learned: nothing, profile: nil, d3dMetalEngine: true, reflexAhead: reflexFor(.dxmt))),
+        check(reflexFor(.dxmt) && LaunchHealth.holds(sandrock, sandrockWays, for: StartRecipe.of(way: sandrockWays[0], learned: nothing, profile: nil, d3dMetalEngine: true, ahead: aheadFor(.dxmt))),
               "confirmed with both out: the next start is that recipe again, held")
         LaunchHealth.reset(sandrock)
         LaunchHealth.confirm(sandrock, sandrockWays)
