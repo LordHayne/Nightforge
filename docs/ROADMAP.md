@@ -98,6 +98,9 @@ wenn sie einer Version zugeordnet sind.
       **Feste Regel: Abhilfen kommen als Regel in die signierte Liste (`profiles/way-rules.json`: `files`, `dllsOff` mit `on`, `avx`), nicht fest in den Code; nur mit Beleg (`measured`).**
       **Feste Regel für Startregeln: Jede neue Abhilfe kommt mit ihrem Dateimerkmal oder dem Grund, warum es keines gibt, und mit einem Test**
       (`tests/StartGuessTest/fixtures/remedy-features.json`: der Test wird rot, wenn eine Regel aus `StartDiagnosis.rules` dort fehlt).
+      Beweisbuch (21.12., `claude/vorab-rest-04`): Jeder aufgezeichnete Start bekommt genau ein Ende im Startprotokoll (`StartEvidence.begin`/`close`,
+      offene Starts schließt der nächste App-Start als „nicht beurteilt“); ein guter Start auf bestätigtem Weg endet als `ended` mit Bild, nicht als zweites
+      `worked`, damit „erster Start sitzt“ gleich zählt. Leser zählen auf dem Protokoll dieses Macs vorher und nachher gleich; Einzelheiten in `docs/TODO.md`.
       Paket 8 (Absturz und Standbild, Thomas: „genau das sollte nightforge alleine ermitteln“) gebaut 14.12. auf
       `claude/selbstheilung-04`: Absturzberichte von Unreal, Unity, Source, CryEngine und CrashRpt zählen, auch während das Spiel
       noch läuft; ein stehendes Bild zählt nur, wenn Fenster, Eingabe, GPU-Arbeit, Prozessorzeit und Frame-Zeilen zugleich dafür

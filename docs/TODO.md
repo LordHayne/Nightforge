@@ -119,7 +119,44 @@ beiden nvapi-Tabellen: „unsere nvapi kennt es nicht“ stimmt nicht.
 - **Eine Abhilfe-Regel eintragen:** nur mit Beleg: ein gemessener Start, bei dem das Mittel den Unterschied machte (`measured`: Spiel, Datum, Starts mit und ohne), und ein Dateiname, der den Bedarf zeigt (`files`); `about` sagt in einem Satz, was passiert. Dann `changed` aus `date -u`, `bash tests/StartGuessTest/run.sh` (Zahlen müssen gleich bleiben) und die Zeile in `tests/StartGuessTest/fixtures/remedy-features.json`.
 - Wirkt bei Spielern erst mit der nächsten signierten Liste und einer App, die diesen Stand hat.
 
+**Beweisbuch: jeder Start ein Ende (21.12., `claude/vorab-rest-04`):** `StartEvidence.Event` versprach jedem aufgezeichneten Start ein Ende; im Protokoll dieses Macs
+(114 Zeilen) hatten 34 von 74 Starts keins, 25 davon auf bestätigtem Weg. Die acht Stellen aus `vorab-alle/URSACHEN.md` (Frage 2), einzeln geprüft:
+- [x] 1 App beendet während der Beobachtung: bestätigt, niemand schloss offene Starts. 2 Bestätigter Weg und guter Start (`worked` nur bei `!wayConfirmed`, beide Stellen): bestätigt.
+  3 Abbruch vor dem Spielstart (drei `Task.isCancelled`, `guard started`): bestätigt. 4 `guard watchFirstSeconds`: verworfen, jeder aufgezeichnete Start wird beobachtet
+  (`watchFirstSeconds = true` unter derselben Bedingung `automatic && !attempts.isEmpty`); trotzdem geschlossen (`End.notWatched`), falls sich das ändert. 5 Starter-Wartezeit
+  abgebrochen (`.cancelled`): bestätigt. 6 Ohne Bild und abgebrochen (zwei `Task.isCancelled`) und „läuft noch oder hängt“: bestätigt; nur der Rücksprung im `quietly`-Zweig hatte
+  sein Ende schon (erstes kurzes Ende auf bestätigtem Weg), dort verworfen. 7 Zurück auf die vorige Engine: bestätigt. 8 Beobachtung beginnt nicht, weil ein neues Play läuft: bestätigt.
+  Dazu gefunden: derselbe Weg noch einmal, wenn nur die Einstellungsdatei repariert wurde (`.again` ohne Rezeptänderung), schrieb kein Ende; `.noOtherWay` auf der Leiter (praktisch nie)
+  ebenso; und die Frage nach einer Wurzel schrieb bei Starts mit von Hand gewählter Grafik ein `failed` ohne `started` davor (jetzt nicht mehr).
+- [x] Gebaut: `StartEvidence.begin` schreibt `started` und hält den Start offen (Spiel, Weg, Beginn, Protokoll), `close` schreibt sein Ende genau einmal; ein zweites Ende für denselben
+  Start und das späte Ende eines Starts, den ein neuerer Start desselben Spiels schon geschlossen hat, werden nicht geschrieben. Jeder Ausgang der Startschleife und der Beobachtung
+  schließt mit eigenem Grund (`StartEvidence.End`, `Reason`), und je ein `defer` schließt, was ein übersehener Ausgang offen ließe, als „nicht beurteilt“.
+  Beim App-Start (`App.init`, `closeLeftOpenAtLaunch`) wird der letzte Start jedes Spiels ohne Ende als `ended` ohne `picture` geschlossen, Grund „Nightforge ended before the start's end
+  was on record“, mit der Zeit des Starts selbst (wann er endete, ist unbekannt); nicht, solange eine zweite Nightforge läuft. Den Wortlaut aus dem Auftrag („… before the start was judged“)
+  habe ich geändert, weil er für die alten offenen Starts nicht stimmt: 25 waren gute Starts auf bestätigtem Weg, also beurteilt, nur nicht aufgeschrieben.
+- [x] Ende je Ausgang: abgebrochen oder nicht gestartet `ended` ohne Bild; Starter-Wartezeit abgebrochen, von neuem Start abgebrochen, „läuft noch oder hängt“ `ended` mit dem Bild,
+  das es gab; vorige Engine und derselbe Weg nach reparierter Einstellungsdatei `failed` (wie die anderen Leiterschritte, und `laeuft-liste` soll das nicht für einen sauberen Start
+  halten); nicht beurteilt (App-Start, neuerer Start, `defer`, nicht beobachtet) `ended` ohne `picture`.
+- [x] **Bestätigter Weg, guter Start:** `ended` mit `picture: true`, Grund „counted as working on its proven way“, nicht ein zweites `worked`. Grund: `summary` zählt jedes `worked`
+  als Start, der lief, und machte so aus einem ersten Start, der nie lief, einen „ersten Start sitzt“ (Rotbeweis in `tests/StartEndTest`). `proofs` hat den Weg schon über `known`
+  am `started` als `worked`; das Bild fügt dort nichts hinzu (`picture` ⊂ `worked`, `sortScores` gleich). `scripts/laeuft-liste.py` liest den Grund nach einem bekannten Start als
+  sauberen Start, auch wenn er vor 180 s bestätigt wurde; ein Ende ohne `picture` liest es wie kein Ende („Ausgang nicht aufgezeichnet“), `blind-from-log.py` überspringt es.
+- [x] **Leser vorher und nachher auf einer Kopie des Protokolls dieses Macs** (Testordner, das echte nie geändert; 5 offene Starts geschlossen, die übrigen 29 ohne Ende bleiben,
+  weil nichts umgeschrieben wird): `proofs` 15 Spiele gleich, `sortScores` gleich, `summary` 8 / 2 / 0 / 5 (erster Weg, späterer, keiner, offen) gleich, ab der strengen Zählung
+  1 / 2 / 0 / 0 gleich; `laeuft-liste` 68 Starts: ok 13, ohne Ausgang 33, zu kurz 14, vor dem Bild beendet 4, mehrere Wege 4, gleich (mit der alten Fassung wären 4 Starts von „ohne
+  Ausgang“ zu „vor dem Bild beendet“ gekippt); `blind-from-log` 0 klar / 5 offen (Standard-`since`) und 0 / 15 (seit 1.1.2026), Zeile für Zeile gleich.
+  Prüfen: `NIGHTFORGE_EVIDENCE_COPY=<Kopie> scripts/run-tests.sh StartEndTest`.
+- [x] Tests: `tests/StartEndTest` (neu), `tests/test_laeuft_liste.py`, `tests/test_blind_from_log.py`; Rotbeweise: Besitzprüfung in `close` entfernt, Startzeit beim Schließen durch
+  „jetzt“ ersetzt, `worked` auf bestätigtem Weg, `defer` der Schleife entfernt: 11 Fehler; `laeuft-liste` und `blind-from-log` ohne die neue Lesart: je rot.
+- [ ] Nicht live gesehen: Kein Spiel gestartet. Beim nächsten echten Start prüfen, dass jede `started`-Zeile genau ein Ende danach hat und der App-Start die 5 alten offenen Starts schließt
+  (Zeile „Start evidence: 5 start(s) left without an end, closed as not judged“ in `wine.log`).
+
 **Offen:**
+- [ ] **Starts mit von Hand gewählter Grafik** stehen nicht im Startprotokoll (`automatic`, `StartEvidence.begin` nur auf der Leiter). Bewusst nicht geändert: Sie würden die Quote der
+  Automatik verfälschen (`summary` zählt jedes Spiel, dessen erster Eintrag ein Start ist, `proofs` nähme den Weg als Beleg der Sorte). Besser ein eigenes Feld am `started`
+  (etwa `chosen: true`), das `summary`, `proofs`, `laeuft-liste` und `blind-from-log` auslassen.
+- [ ] Zwei Nightforge zugleich (Release und Testbau teilen das Protokoll): Der App-Start schließt dann nichts. Beginnt in dieser Zeit ein Start eines Spiels, dessen alter Start
+  offen im Protokoll steht, bleibt der alte ohne Ende (der Speicher kennt ihn nicht). Selten; eine Lösung wäre, `begin` das Protokoll des Spiels lesen zu lassen.
 - [ ] `runtimes` als Wirkung einer Regel: bewusst nicht gebaut (es installiert etwas) und ohne Beleg; erst nach einem Test auf frischem Prefix.
 - [ ] Fehlende Laufzeiten vorab (`missing-runtime`): Importe von msvcp, vcruntime, mfc, d3dx gegen Spielordner, Wine-Baustein und Prefix. Kein Beleg (kein belegter Start mit dieser Regel, alle Rezepte `runtimes: []`); erst ein Test auf frischem Prefix, denn der Prefix dieses Macs hat echte Microsoft-Laufzeiten.
 - [ ] Streamline `sl.reflex.dll` (Unreal: Deliver Us Mars, Hogwarts, Wukong, REANIMAL) auf DXMT und DXVK: nie dort gestartet; ein Spieltest zeigt, ob es das Unity-Problem gibt.
