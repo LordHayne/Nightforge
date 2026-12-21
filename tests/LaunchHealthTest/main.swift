@@ -517,6 +517,32 @@ struct LaunchHealthTest {
         check(LaunchHealth.holds(twoGame, twoWays, for: withLoader), "nor after the list started over")
         LaunchHealth.reset(twoGame)
 
+        // The detection of Unity's Reflex module leaves a way that carries alone (StartRecipe.reflexAhead).
+        let sandrock = GameID.steam(1_084_600)
+        let sandrockWays = [LaunchAttempt(graphics: .dxmt), LaunchAttempt(graphics: .dxvk)]
+        func reflexFor(_ layer: GraphicsLayer) -> Bool {
+            let proven = LaunchHealth.provenWith(sandrock, sandrockWays)
+            return StartRecipe.reflexAhead(module: true, layer: layer, handsOff: false, profile: nil, proven: proven.counts, provenRecipe: proven.recipe)
+        }
+        let sandrockPlain = StartRecipe.of(way: sandrockWays[0], learned: nothing, profile: nil, d3dMetalEngine: true)
+        LaunchHealth.reset(sandrock)
+        check(reflexFor(.dxmt), "a game never started: the detection applies")
+        LaunchHealth.confirm(sandrock, sandrockWays, recipe: sandrockPlain)
+        check(LaunchHealth.provenWith(sandrock, sandrockWays).counts && !reflexFor(.dxmt), "confirmed on DXMT with nvapi64 loaded: the detection stays out")
+        let startsAs = StartRecipe.of(way: sandrockWays[0], learned: nothing, profile: nil, d3dMetalEngine: true, reflexAhead: reflexFor(.dxmt))
+        check(LaunchHealth.holds(sandrock, sandrockWays, for: startsAs), "… so its proof still holds for the start: no recipeChanged, no new watch")
+        let sandrockAhead = StartRecipe.of(way: sandrockWays[0], learned: nothing, profile: nil, d3dMetalEngine: true, reflexAhead: true)
+        LaunchHealth.confirm(sandrock, sandrockWays, recipe: sandrockAhead)
+        check(reflexFor(.dxmt) && LaunchHealth.holds(sandrock, sandrockWays, for: StartRecipe.of(way: sandrockWays[0], learned: nothing, profile: nil, d3dMetalEngine: true, reflexAhead: reflexFor(.dxmt))),
+              "confirmed with both out: the next start is that recipe again, held")
+        LaunchHealth.reset(sandrock)
+        LaunchHealth.confirm(sandrock, sandrockWays)
+        check(!reflexFor(.dxmt), "confirmed without a recipe on record: the detection stays out")
+        UserDefaults.standard.set(Data(#"{"ladder":["dxmt","dxvk"],"confirmed":false,"proof":2,"index":0,"stood":true}"#.utf8), forKey: "launchHealth.steam.1084600")
+        check(LaunchHealth.provenWith(sandrock, sandrockWays).counts && !reflexFor(.dxmt),
+              "a way that was proven until its recipe changed (recipeChanged) counts as one that ran: no new change")
+        LaunchHealth.reset(sandrock)
+
         // A way confirmed without a recipe takes one at its next start: what the record says it worked with, else
         // that start's own. It Takes Two, 15.11.: proven long before, started with a profile that changed its DLLs.
         LaunchHealth.confirm(twoGame, twoWays)

@@ -126,6 +126,53 @@ struct StartRecipeTest {
         let jumpOnMetal = NextStart.after(NextStart.Failed(ladder: [dxmtWay, dxvkWay, d3dmetal], index: 2, learned: reflexOff, recipe: reflexOnMetal,
                                                            found: [found("nvidia-reflex", .dllsOff(["nvapi64", "nvngx"]))], againSoFar: 1))
         check(jumpOnMetal == .giveUp, "a Reflex jump on D3DMetal itself, the last way: the end, no start again (\(jumpOnMetal))")
+        // MARK: Unity's Reflex module seen before the first start (StartRecipe.reflexAhead)
+        func ahead(_ layer: GraphicsLayer = .dxmt, module: Bool? = true, handsOff: Bool = false, profile: GameProfile? = nil,
+                   proven: Bool = false, provenRecipe: StartRecipe? = nil) -> Bool {
+            StartRecipe.reflexAhead(module: module, layer: layer, handsOff: handsOff, profile: profile, proven: proven, provenRecipe: provenRecipe)
+        }
+        // 1. DXMT and DXVK: both DLLs out, the very recipe the learned rule makes, so nothing is doubled once it was learned.
+        check(ahead(.dxmt) && ahead(.dxvk), "the module is there: DXMT and DXVK keep nvapi64 and nvngx out")
+        let aheadOnDXMT = StartRecipe.of(way: dxmtWay, learned: none, profile: nil, d3dMetalEngine: true, reflexAhead: true)
+        check(aheadOnDXMT.dllOverrides["nvapi64"] == "" && aheadOnDXMT.dllOverrides["nvngx"] == "" && aheadOnDXMT.steps == nil,
+              "… in the recipe, with no rule written into it (\(aheadOnDXMT.dllOverrides))")
+        check(aheadOnDXMT.startsLike(reflexOnDXMT) && StartRecipe.of(way: dxvkWay, learned: none, profile: nil, d3dMetalEngine: true, reflexAhead: true).startsLike(reflexOnDXVK),
+              "… the same start as the one the learned Reflex rule makes")
+        check(StartRecipe.of(way: dxmtWay, learned: reflexOff, profile: nil, d3dMetalEngine: true, reflexAhead: true) == reflexOnDXMT,
+              "Sandrock today (learned, then detected): the recipe is the learned one, nothing doubled")
+        // 2. Never on D3DMetal.
+        check(!ahead(.d3dmetal) && !ahead(.wined3d) && !ahead(.automatic), "other layers than DXMT and DXVK: no")
+        check(StartRecipe.of(way: d3dmetal, learned: none, profile: nil, d3dMetalEngine: true, reflexAhead: true) == plain,
+              "even asked for, a D3DMetal recipe stays as it is, character for character")
+        check(StartRecipe.of(way: d3dmetal, learned: reflexOff, profile: nil, d3dMetalEngine: true, reflexAhead: true) == reflexOnMetal,
+              "… with the learned Reflex rule too")
+        // 3. Never with an anti-cheat.
+        check(!ahead(handsOff: true), "a game that is handsOff: no")
+        // 4. A way that carries isn't touched.
+        check(!ahead(proven: true, provenRecipe: nil), "proven, no recipe on record: no (it holds for whatever, and adopts none of ours)")
+        let provenPlain = StartRecipe.of(way: dxmtWay, learned: none, profile: nil, d3dMetalEngine: true)
+        check(!ahead(proven: true, provenRecipe: provenPlain), "proven with nvapi64 loaded: no")
+        let provenHalf = StartRecipe.of(way: dxmtWay, learned: none.applying(.dllsOff(["nvapi64"]), rule: "nvidia-interface")!, profile: nil, d3dMetalEngine: true)
+        check(!ahead(proven: true, provenRecipe: provenHalf), "proven with only one of them out: no")
+        check(ahead(proven: true, provenRecipe: reflexOnDXMT), "proven with both out already: the same recipe again")
+        check(StartRecipe.of(way: dxmtWay, learned: none, profile: nil, d3dMetalEngine: true, reflexAhead: ahead(proven: true, provenRecipe: provenPlain)) == provenPlain,
+              "a proven recipe comes out as it was proven")
+        // 5. The profile.
+        check(!ahead(profile: profile(#"{"dllOverrides": {"nvapi64": "builtin"}}"#)) && !ahead(profile: profile(#"{"dllOverrides": {"nvngx.dll": ""}}"#)),
+              "the profile says something about nvapi64 or nvngx: the profile")
+        check(ahead(profile: profile(#"{"dllOverrides": {"xaudio2_9": "native"}}"#)), "a profile about other DLLs doesn't stop it")
+        // 6. Only the module.
+        check(!ahead(module: nil) && !ahead(module: false), "no module: no")
+        // Nothing doubled in the next start's decision: a crash on a recipe that has them out goes on to the next way.
+        let crashAfterAhead = NextStart.after(NextStart.Failed(ladder: [dxmtWay, dxvkWay, d3dmetal], index: 0, learned: none, recipe: aheadOnDXMT,
+                                                               found: [found("nvidia-reflex", .dllsOff(["nvapi64", "nvngx"]))]))
+        check(crashAfterAhead == .way(1, why: nil), "a Reflex jump on a start that had them out: the next way, not the same start again (\(crashAfterAhead))")
+        let netStays = NextStart.after(NextStart.Failed(ladder: [dxmtWay, dxvkWay, d3dmetal], index: 0, learned: none, recipe: provenPlain,
+                                                        found: [found("nvidia-reflex", .dllsOff(["nvapi64", "nvngx"]))]))
+        check(netStays == .again(reflexOff, why: ["nvidia-reflex"]), "the net stays: a game whose file wasn't found learns it after the crash (\(netStays))")
+        let noDllsForCheat = NextStart.after(NextStart.Failed(ladder: [dxmtWay, dxvkWay, d3dmetal], index: 0, learned: none, recipe: provenPlain,
+                                                              found: [found("nvidia-reflex", .dllsOff(["nvapi64", "nvngx"]))], antiCheat: true))
+        check(noDllsForCheat != .again(reflexOff, why: ["nvidia-reflex"]), "an anti-cheat game: no DLL off after a crash either")
         var renamed = withoutNvidia
         renamed.steps = nil
         renamed.runtimes = renamed.runtimes.reversed()

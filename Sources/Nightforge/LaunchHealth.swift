@@ -591,6 +591,13 @@ enum LaunchHealth {
         return with.startsLike(recipe)
     }
 
+    /// What a start decides by that touches no proof: whether the way ran here (`counts`: proven, or was until its recipe
+    /// changed) and the recipe it was proven with (nil: none on record). Reads only.
+    static func provenWith(_ game: GameID, _ attempts: [LaunchAttempt]) -> (counts: Bool, recipe: StartRecipe?) {
+        let state = load(game, attempts)
+        return (state.counts, state.recipe)
+    }
+
     /// A confirmed way with no recipe on record takes one, so that `holds` means something from its next
     /// start on, not only after a start that confirms it again: what the start record says it worked with
     /// (`recorded`, StartEvidence.Proof.workedWith), else the recipe of the start about to happen

@@ -86,8 +86,17 @@ Ohne Zuschauer gefahren: Bildfehler, Ton und Pad sind ungeprüft. Protokoll aus 
   ein Bild (50 s nach dem ersten Start). Ø 59 FPS, tiefste 10 s 53 (nur beim Laden), dann fest 60 mit höchstens 21 ms je Frame; auf D3DMetal waren es 58 / 49.
   Gemerkt ist jetzt dxmt mit dem Mittel. Bild, Ton und Pad hat niemand beurteilt. `fixtures/blind.json` bleibt bei `blind: 0/1`: Der allererste
   Start auf dem vorhergesagten Weg trug nicht, das Mittel kam erst danach.
-- [ ] **Den einen Absturz beim ersten Start vermeiden:** die Datei `GfxPluginNVIDIAReflex.dll` schon vor dem Start erkennen und nvapi64 und nvngx auf DXMT
-  und DXVK gleich ausschalten, nie auf D3DMetal, nie bei Cheat-Schutz. Belegt ist es bisher an einem Spiel. Nicht gebaut, wartet auf Thomas' Ja.
+- [x] **Den einen Absturz beim ersten Start vermeiden** (gebaut 21.12. auf `claude/reflex-vorab-04`, kein Livestart): Bringt ein Spiel die Datei
+  `GfxPluginNVIDIAReflex.dll` mit (genau sie, Groß-/Kleinschreibung egal; `GameAnalysis.usesReflexModule`, eigenes Feld, `GameKind` und die
+  Sortenschlüssel bleiben unberührt; eine ältere Analyse ohne das Feld liest sich als „nicht gesehen“), hält `StartRecipe.reflexAhead` nvapi64 und nvngx
+  schon beim ersten Start auf DXMT und DXVK draußen. Das ist die einzige Stelle, die das entscheidet; Rezept, gemerktes Rezept und Protokollzeile
+  („… brings Unity's Reflex module: nvapi64, nvngx stay unloaded on dxmt“) folgen ihr. Es gilt nie auf D3DMetal, nie bei Cheat-Schutz (`handsOff` und
+  Analyse), nie, wenn das Profil nvapi64 oder nvngx nennt, und nie für einen Weg, der schon trägt (`LaunchHealth.provenWith`: bestätigt oder war es bis
+  `recipeChanged`, ohne gemerktes Rezept oder mit geladenem nvapi64 bleibt das Rezept, wie es war, also kein `recipeChanged`, keine neue Beobachtung;
+  trägt er mit beiden draußen, ist es dasselbe Rezept). Nichts kommt in `LearnedFixes`; die Regel nach dem Absturz bleibt als Netz für Spiele, deren Datei
+  nicht gefunden wird (Dateien tiefer als vier Ordner sieht die Analyse nicht). Ein Absturz mit dem Sprung auf einem Start, der die DLLs schon draußen
+  hatte, geht auf den nächsten Weg statt auf denselben Start noch einmal. **Unbelegt:** der Erststart von Sandrock mit der Erkennung (siehe `LIVETEST-0.4.md`, Punkt 4);
+  ob andere Unity-Spiele mit diesem Modul dasselbe brauchen, ist nicht gesehen.
 - [ ] **REANIMAL auf D3DMetal:** Absturz nach 13 s (02:27, `EXCEPTION_ILLEGAL_INSTRUCTION`, WS2_32 ← THQGDSCore ← REANIMAL.exe, Steam: exit code 3), Netzwerkteil des Herausgebers, Ursache offen; D3DMetal gilt dort nicht als gescheitert (`fixtures/games.json`). Neuer Lauf nötig.
 - [ ] **`steam.exe` auf Priorität 4** neben Spielen: Ursache klären (App Nap?), dann entscheiden, ob das Skript etwas tun soll.
 - [ ] **`tests/TextScaleRenderTest` zeichnet die ganze `LibraryView`** und startet damit über `startInput()` die Wächter der App. Laut Code kann

@@ -36,14 +36,37 @@ struct StartRecipe: Codable, Equatable {
     /// `launcherSwitch`: the switch past the game's own launcher window (ProgramText.launcherSwitch), which
     /// goes with every start and isn't part of the way. What was learned goes over the profile's and the
     /// layer's DLLs: it answers a failure seen in this game on this Mac.
+    /// `reflexAhead`: StartRecipe.reflexAhead said yes – nvapi64 and nvngx stay unloaded from the first start on.
     static func of(way: LaunchAttempt, learned: Learned, profile: GameProfile?, launcherSwitch: String? = nil,
-                   d3dMetalEngine: Bool) -> StartRecipe {
+                   d3dMetalEngine: Bool, reflexAhead: Bool = false) -> StartRecipe {
         var recipe = of(layer: way.graphics, arguments: pastLauncher(way.arguments, switch: launcherSwitch), profile: profile,
                         learnedRuntimes: learned.runtimes,
                         avx: profile?.avx != false && !learned.noAVX, d3dMetalEngine: d3dMetalEngine)
         for dll in learned.dllsOff(on: way.graphics) { recipe.dllOverrides[dll] = "" }
+        if reflexAhead && way.graphics != .d3dmetal { for dll in reflexDlls { recipe.dllOverrides[dll] = "" } }
         recipe.steps = learned.steps.isEmpty ? nil : learned.steps
         return recipe
+    }
+
+    /// The DLLs Unity's Reflex module's jump needs kept out (StartDiagnosis.reflexRule's remedy).
+    static let reflexDlls = ["nvapi64", "nvngx"]
+
+    /// Whether this start keeps nvapi64 and nvngx unloaded because the game brings Unity's Reflex module
+    /// (GameAnalysis.usesReflexModule), before any crash showed it: the one place that decides; the recipe
+    /// (`of(way:…reflexAhead:)`), the record and the log all follow it. Never on D3DMetal, whose recipe stays as it is;
+    /// never for a game that is handsOff (anti-cheat) or whose profile says anything about nvapi64 or nvngx; and never
+    /// for a way that ran here (`proven`) unless its recorded recipe has them off already – what carries isn't touched.
+    /// `provenRecipe`: the recipe it was proven with, nil where none is on record.
+    static func reflexAhead(module: Bool?, layer: GraphicsLayer, handsOff: Bool, profile: GameProfile?,
+                            proven: Bool, provenRecipe: StartRecipe?) -> Bool {
+        guard module == true, layer == .dxmt || layer == .dxvk, !handsOff else { return false }
+        let named = (profile?.dllOverrides ?? [:]).keys.map(Learned.dllName)
+        guard !reflexDlls.contains(where: named.contains) else { return false }
+        if proven {
+            guard let provenRecipe else { return false }
+            return reflexDlls.allSatisfy { provenRecipe.dllOverrides[$0] == "" }
+        }
+        return true
     }
 
     /// A start's arguments with the switch past the game's own launcher window, once: straight into the

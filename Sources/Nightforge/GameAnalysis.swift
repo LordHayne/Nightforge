@@ -41,6 +41,12 @@ struct GameAnalysis: Codable, Equatable {
     /// to MetalFX (D3DM_ENABLE_METALFX); four folders deep at most, like everything here, so Unreal's
     /// DLSS plugin further down isn't seen.
     var usesDLSS = false
+    /// Unity's NVIDIA Reflex module (GfxPluginNVIDIAReflex.dll, under <Name>_Data/Plugins/ or beside it): it jumps to 0
+    /// while D3DMetal's nvapi64 is loaded (StartDiagnosis.reflexRule, StartRecipe.reflexAhead). Exactly this file; nil in
+    /// what was kept before it was looked for, so an older analysis reads as it did.
+    var usesReflexModule: Bool? = nil
+    /// The module as the game's folder holds it (lower case, the way `scan` keeps names).
+    static let reflexModuleFile = "gfxpluginnvidiareflex.dll"
     /// The game's own DirectX 12 program beside the one the store starts, relative to the game
     /// folder (Control: Control.exe hands over to Control_DX11.exe, Control_DX12.exe lies beside
     /// it). D3DMetal starts it (GameProgram); the other layers have no DirectX 12 and keep the store's.
@@ -273,6 +279,7 @@ extension GameAnalysis {
             ?? launchers.first { $0.paths.contains(where: contents.has) }?.name
         analysis.usesWebView2 = contents.hasItem(named: "webview2loader.dll")
         analysis.usesDLSS = contents.hasItem(named: "nvngx_dlss.dll")
+        if contents.hasItem(named: Self.reflexModuleFile) { analysis.usesReflexModule = true }
         // The game's sort (GameKind): what it brings along, its program's width, its engine's version.
         analysis.middleware = GameKind.middleware(in: linked.union(contents.paths.map { ($0 as NSString).lastPathComponent }))
         let program = largest ?? targets.first { fm.fileExists(atPath: $0.path) }

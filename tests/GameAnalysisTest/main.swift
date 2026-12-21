@@ -415,6 +415,25 @@ struct GameAnalysisTest {
         let older = try JSONDecoder().decode(GameAnalysis.self, from: Data(#"{"apis":["d3d9"],"engine":"other","antiCheat":[],"usesDotNet":false,"usesWebView2":false,"usesDLSS":false,"middleware":[]}"#.utf8))
         check(older.withoutNXCompat == nil, "an analysis kept before the field reads as not looked at")
 
+        // MARK: Unity's Reflex module, seen before the first start (StartRecipe.reflexAhead)
+        let unityGame = ["Game.exe": program(["d3d11.dll"]), "Game_Data/globalgamemanagers": empty]
+        let withReflex = try analyze("reflex1", unityGame.merging(["Game_Data/Plugins/x86_64/GfxPluginNVIDIAReflex.dll": empty]) { $1 })
+        check(withReflex.usesReflexModule == true, "the module under Plugins/x86_64, in any case: seen")
+        let oldPlace = try analyze("reflex2", unityGame.merging(["Game_Data/Plugins/gfxpluginnvidiareflex.dll": empty]) { $1 })
+        check(oldPlace.usesReflexModule == true, "older Unity: directly under Plugins/")
+        let otherFiles = try analyze("reflex3", unityGame.merging(["Game_Data/Plugins/x86_64/com.nvidia.reflex.Runtime.dll": empty,
+                                                                   "Game_Data/Plugins/x86_64/GfxPluginNVIDIAReflexStub.dll": empty,
+                                                                   "NvReflex.dll": empty]) { $1 })
+        check(otherFiles.usesReflexModule == nil, "other files with Reflex in their name set nothing (\(String(describing: otherFiles.usesReflexModule)))")
+        let withoutReflex = try analyze("reflex4", unityGame)
+        check(withoutReflex.usesReflexModule == nil, "no module: nil")
+        check(withReflex.kind == withoutReflex.kind && withReflex.middleware == withoutReflex.middleware,
+              "the module changes neither the game's sort nor its middleware (\(withReflex.kind.fine))")
+        let keptReflex = try JSONDecoder().decode(GameAnalysis.self, from: JSONEncoder().encode(withReflex))
+        check(keptReflex == withReflex && keptReflex.usesReflexModule == true, "kept and read back with the field")
+        let beforeReflex = try JSONDecoder().decode(GameAnalysis.self, from: Data(#"{"apis":["d3d11"],"engine":"unity","antiCheat":[],"usesDotNet":false,"usesWebView2":false,"usesDLSS":false,"middleware":[]}"#.utf8))
+        check(beforeReflex.usesReflexModule == nil && beforeReflex.engine == .unity, "an analysis kept before the field reads on, nothing dropped")
+
         try? fm.removeItem(at: root)
         print(failures == 0 ? "✓ GameAnalysis" : "\(failures) failed")
         exit(failures == 0 ? 0 : 1)
