@@ -48,8 +48,9 @@ struct StartRecipe: Codable, Equatable {
         return recipe
     }
 
-    /// What the way rules (profiles/way-rules.json, the signed list's or the app's own) change about a start before any
-    /// failure showed it: the DLLs kept unloaded, Rosetta's AVX kept from the game, which rules asked and for which file.
+    /// What the way rules (profiles/way-rules.json, the signed list's or the app's own) and the app's own remedy (`appleNVAPI`)
+    /// change about a start before any failure showed it: the DLLs kept unloaded, Rosetta's AVX kept from the game, which
+    /// rules asked and for which file.
     struct Ahead: Equatable {
         struct Applied: Equatable {
             var rule: String
@@ -63,7 +64,8 @@ struct StartRecipe: Codable, Equatable {
         var noAVX: Bool { applied.contains(where: \.noAVX) }
 
         /// For the log, one line per rule: "My Time at Sandrock brings GfxPluginNVIDIAReflex.dll (rule reflex-module): nvapi64,
-        /// nvngx stay unloaded on dxmt". Nothing for a rule whose remedy the game's lessons carry already (`learned`).
+        /// nvngx stay unloaded on dxmt"; the app's own remedy as "OxyRail starts without D3DMetal (remedy apple-nvapi): …".
+        /// Nothing for a rule whose remedy the game's lessons carry already (`learned`).
         func lines(game: String, layer: GraphicsLayer, learned: Learned) -> [String] {
             let known = Set(learned.dllsOff(on: layer))
             return applied.compactMap { rule in
@@ -72,23 +74,46 @@ struct StartRecipe: Codable, Equatable {
                 guard !missing.isEmpty || avx else { return nil }
                 let effects = (missing.isEmpty ? [] : [missing.joined(separator: ", ") + " stay unloaded on \(layer.rawValue)"])
                     + (avx ? ["Rosetta's AVX stays off"] : [])
+                if rule.rule == StartRecipe.appleNVAPI.id {
+                    return "\(game) starts without D3DMetal (remedy \(rule.rule)): " + effects.joined(separator: "; ")
+                }
                 let what = rule.files.isEmpty ? "matches" : "brings " + rule.files.joined(separator: ", ")
                 return "\(game) \(what) (rule \(rule.rule)): " + effects.joined(separator: "; ")
             }
         }
     }
 
-    /// The remedies of the way rules that hold for the game (`rules`, from WayRules.remedies) on this start: the one place
-    /// that decides; the recipe, the record and the log all follow it. A rule's DLLs only on the layers it names (`on`; D3DMetal
-    /// only where a rule says so); never for a game that is handsOff (anti-cheat); never against a profile that names one of
-    /// its DLLs or says anything about AVX; and never for a way that ran here (`proven`) unless its recorded recipe has the
-    /// remedy already – what carries isn't touched. `provenRecipe`: the recipe it was proven with, nil where none is on record.
-    static func ahead(rules: [WayRule], layer: GraphicsLayer, handsOff: Bool, profile: GameProfile?,
+    /// Apple's nvapi64 and nvngx stay out of every start on DXMT and DXVK under winecx (21.12.2026). They are D3DMetal's:
+    /// winecx carries them as its builtins (installD3DMetal; Engine.layerOverrides names them only for D3DMetal), and with no
+    /// word about them Wine takes the builtin before DXMT's copy in system32. Without D3DMetal running they have nothing to
+    /// answer them: every logged start on DXMT or DXVK whose game loaded them ended without a picture (My Time at Sandrock 3,
+    /// Counter-Strike 2 2: a jump to 0, the crash reporter), 22 starts of 10 games that didn't load them ran without such an
+    /// end, none ran with them loaded. They take nothing away there: DXMT's own NVIDIA extension needs DXMT_ENABLE_NVEXT, which
+    /// Nightforge doesn't set, and Apple's DLSS works only on D3DMetal. A game without nvapi64 takes the card for one without
+    /// NVIDIA's interface, as under Proton by default.
+    /// Not a rule of the way-rules list: it holds for every game, and the list takes no rule without a condition on purpose
+    /// (WayRule.parse); what it answers is the engine's own make-up, which the list can't name. Not on Gcenx's engine: there
+    /// DXMT's own nvapi64 and nvngx are the builtins (installGraphics) and D3DMetal isn't in it. D3DMetal and WineD3D keep
+    /// what they have. It passes the same bars as the rules (`ahead`): no anti-cheat, the profile first, a proven way untouched.
+    static let appleNVAPI = WayRule(id: "apple-nvapi", dllsOff: ["nvapi64", "nvngx"], on: [.dxmt, .dxvk])
+
+    /// The remedies the app gives on its own, before the rules (`ahead`): Apple's nvapi64 where it is the builtin.
+    static func ownRemedies(d3dMetalEngine: Bool) -> [WayRule] {
+        d3dMetalEngine ? [appleNVAPI] : []
+    }
+
+    /// The remedies of the way rules that hold for the game (`rules`, from WayRules.remedies) on this start, after the app's
+    /// own (`ownRemedies`: Apple's nvapi64 under winecx, `d3dMetalEngine`): the one place that decides; the recipe, the record
+    /// and the log all follow it. A rule's DLLs only on the layers it names (`on`; D3DMetal only where a rule says so); never
+    /// for a game that is handsOff (anti-cheat); never against a profile that names one of its DLLs or says anything about AVX;
+    /// and never for a way that ran here (`proven`) unless its recorded recipe has the remedy already – what carries isn't
+    /// touched. `provenRecipe`: the recipe it was proven with, nil where none is on record.
+    static func ahead(rules: [WayRule], layer: GraphicsLayer, d3dMetalEngine: Bool, handsOff: Bool, profile: GameProfile?,
                       proven: Bool, provenRecipe: StartRecipe?) -> Ahead {
         guard !handsOff else { return Ahead() }
         let named = (profile?.dllOverrides ?? [:]).keys.map(Learned.dllName)
         var ahead = Ahead()
-        for rule in rules where rule.isRemedy {
+        for rule in ownRemedies(d3dMetalEngine: d3dMetalEngine) + rules where rule.isRemedy {
             if !rule.dllsOff.isEmpty {
                 guard rule.on.contains(layer), !rule.dllsOff.contains(where: named.contains) else { continue }
             }

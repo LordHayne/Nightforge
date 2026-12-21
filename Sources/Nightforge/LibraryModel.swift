@@ -5772,10 +5772,11 @@ final class LibraryModel: ObservableObject {
                 // was learned. Its record, the prefix's settings for the game's programs, its arguments and
                 // Rosetta's AVX are all read from it, so what is recorded is what started.
                 // The way rules' remedies for what the game's files show (Unity's Reflex module: nvapi64 and nvngx stay unloaded
-                // from the first start, before a crash shows it) – StartRecipe.ahead is the one place that decides; a way that
+                // from the first start, before a crash shows it), and the app's own: Apple's nvapi64 and nvngx stay out of DXMT
+                // and DXVK under winecx (StartRecipe.appleNVAPI) – StartRecipe.ahead is the one place that decides; a way that
                 // carries isn't touched.
                 let provenWay = attempts.isEmpty ? (counts: false, recipe: nil as StartRecipe?) : LaunchHealth.provenWith(game.gameID, attempts)
-                let ahead = StartRecipe.ahead(rules: insight?.remedies ?? [], layer: layer,
+                let ahead = StartRecipe.ahead(rules: insight?.remedies ?? [], layer: layer, d3dMetalEngine: winecx,
                                               handsOff: handsOff || analysis?.antiCheat.isEmpty == false, profile: profile,
                                               proven: provenWay.counts, provenRecipe: provenWay.recipe)
                 let recipe = StartRecipe.of(way: LaunchAttempt(graphics: layer, arguments: arguments), learned: learned, profile: profile,
