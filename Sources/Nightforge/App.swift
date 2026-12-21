@@ -171,7 +171,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         // Battle.net's client, when the player turned that on and it has nothing under way (BattleNetTidy).
         let battleNetGame = MacIntegration.model?.battleNetGameRunning ?? false
         BattleNetTidy.quitClientIfIdle(gameRunning: battleNetGame)
-        MacIntegration.model?.stopBackgroundUpdateForQuit()
+        MacIntegration.model?.stopUpdatesForQuit()
         GameDisplay.quitting()
         GameOverlay.close()  // a game paused under the overlay runs on
         // Before Nightforge goes, not in a task that may not get to run: the Dock as the player had it.

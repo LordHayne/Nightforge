@@ -191,7 +191,7 @@ extension LibraryModel {
         switch action {
         case .geforceNow, .switchToGame, .play, .download, .addForFree:
             pick()
-            primaryAction()
+            primaryAction(wantsPlay: action == .play)
         case .tryAnyway:
             pick()
             tryAnyway()

@@ -138,7 +138,8 @@ extension LibraryModel {
                                         macDownload: macDownloading,
                                         gameRanRecently: Engine.gameRanRecently,
                                         otherWork: move != nil || uninstallingID != nil || GameTest.active || !SetupModel.isComplete
-                                            || macSteamBusy || backgroundUpdates.holdsSteam,  // its round of updates (SteamAutoUpdate)
+                                            || macSteamBusy || backgroundUpdates.holdsSteam  // its round of updates (SteamAutoUpdate)
+                                            || playerUpdates.holdsSteam,
                                         macBusy: macSteamBusy)
         let engine = await Engine.offMain {
             (running: Engine.isSteamRunning, kept: Engine.steamSignedIn && OfflineReadiness.accountRemembered(steamRoot: Engine.steamRoot),

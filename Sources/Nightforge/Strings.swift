@@ -1128,8 +1128,28 @@ enum L10n {
         "Steam updates the game first – it starts by itself when the update is done.": "Steam aktualisiert das Spiel zuerst – es startet von selbst, sobald das Update fertig ist.",
         "%@ – Steam updates the game first, it starts by itself when the update is done.":
             "%@ – Steam aktualisiert das Spiel zuerst, es startet von selbst, sobald das Update fertig ist.",
-        "An update is waiting – Steam downloads it before the game starts": "Ein Update wartet – Steam lädt es, bevor das Spiel startet",
+        "An update is waiting": "Ein Update wartet",
         "Installed, update waiting": "Installiert, Update wartet",
+
+        // Update: it only loads (PlayerUpdates)
+        "Update · %@": "Aktualisieren · %@",
+        "Update": "Aktualisieren",
+        "Updating · %ld %%": "Wird aktualisiert · %ld %%",
+        "Update waiting": "Update wartet",
+        "Press again to start it afterwards.": "Noch einmal drücken: startet danach.",
+        "Starts afterwards. Press again to take that back.": "Startet danach. Noch einmal drücken nimmt es zurück.",
+        "Waiting for Steam.": "Wartet auf Steam.",
+        "%@ is loading something else first.": "%@ lädt zuerst noch etwas anderes.",
+        "Loads once the running game is closed.": "Lädt, sobald das laufende Spiel beendet ist.",
+        "Loads once Steam for Mac is done.": "Lädt, sobald Steam für Mac fertig ist.",
+        "%@ can't be reached. “Play” starts it without the update.": "%@ ist nicht erreichbar. „Spielen“ startet es ohne das Update.",
+        "Steam wants you to sign in again. “Update & Play” takes you there.": "Steam will eine neue Anmeldung. „Aktualisieren & spielen“ führt dich hin.",
+        "Steam didn't load the update by itself. “Update & Play” loads it right before the start.":
+            "Steam hat das Update nicht von selbst geladen. „Aktualisieren & spielen“ lädt es direkt vor dem Start.",
+        "There isn't enough space for the update of %@: it needs %@, %@ is free.": "Für das Update von %@ ist zu wenig Platz: Es braucht %@, frei sind %@.",
+        "The update of %@ stopped: %@. Press Update to carry on where it stopped.":
+            "Das Update von %@ wurde unterbrochen: %@. Drück auf Aktualisieren, dann geht es dort weiter.",
+        "The add-on %@ didn't update: %@": "Der Zusatzinhalt %@ wurde nicht aktualisiert: %@",
 
         // Downloads
         "Nightforge is downloading %@": "Nightforge lädt %@",
@@ -1523,7 +1543,6 @@ enum L10n {
             "Ein anderer Epic-Download läuft – %@ startet jetzt und wird beim nächsten Mal aktualisiert.",
         "The update of %@ stopped: %@. Press Play again to carry on where it stopped.":
             "Das Update von %@ wurde unterbrochen: %@. Drück noch einmal auf Spielen, dann geht es dort weiter.",
-        "An update is waiting – it comes from %@ before the game starts": "Ein Update wartet – es kommt von %@, bevor das Spiel startet",
         // Epic: add-ons (DLCs)
         "The add-on %@ didn't download: %@. Its game is ready – the add-on follows with its next Update & Play.":
             "Der Zusatzinhalt %@ wurde nicht geladen: %@. Das Spiel ist bereit – der Zusatzinhalt kommt mit dem nächsten „Aktualisieren & spielen“.",

@@ -378,7 +378,7 @@ extension LibraryModel {
     /// stops for its list), a download in any store, a move, an uninstall, the first setup, a game test.
     var takeoverBusy: Bool {
         gameUnderWay || awaitingSteam || launchNeedsConfirmation || macSteamBusy || move != nil || uninstallingID != nil
-            || !downloads.isEmpty || epic.isBusy || gog.isBusy || GameTest.active || setup.isActive
+            || !downloads.isEmpty || epic.isBusy || gog.isBusy || playerUpdates.isActive || GameTest.active || setup.isActive
     }
 
     /// The few facts another look depends on (DriveTakeoverRules.due).

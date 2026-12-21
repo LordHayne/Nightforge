@@ -323,6 +323,8 @@ final class LibraryModel: ObservableObject {
     let gog = GOGStore()
     /// Epic's and GOG's updates while Nightforge is open (BackgroundUpdates).
     let backgroundUpdates = BackgroundUpdater()
+    /// The updates the player asked for with "Update" on a game's button.
+    let playerUpdates = PlayerUpdater()
     let battleNet = BattleNetStore()
     private let battleNetWatch = BattleNetWatch()
     var stores: [StoreProvider] { [steam, epic, gog, battleNet] }
@@ -678,7 +680,7 @@ final class LibraryModel: ObservableObject {
     /// Before a GOG game starts: a waiting update first (Update & Play), then the newest save from
     /// GOG's cloud. False when the start is off (called off, or the update stopped halfway).
     private func beforeGOGStart(_ game: Game) async -> Bool {
-        if game.pendingUpdate != nil, gog.isSignedIn {
+        if game.pendingUpdate != nil, gog.isSignedIn, !launchSkipsUpdate {
             launchPhase = .updating(nil)
             awaitingSteam = true
             let outcome = await gog.update(game, speed: { [weak self] in self?.showUpdateSpeed($0) }) { [weak self] fraction in
@@ -1399,7 +1401,7 @@ final class LibraryModel: ObservableObject {
     }
 
     /// The Windows Steam starts again in the background, queued like any of its starts, and signs in.
-    private func restartWindowsSteam() async {
+    func restartWindowsSteam() async {
         guard let wine = await Engine.installedWine() else { return }
         _ = await restartStuckSteam(wine, reason: "the Windows Steam signs in again after Steam for Mac")
     }
@@ -3596,8 +3598,9 @@ final class LibraryModel: ObservableObject {
         return false
     }
 
-    /// The big button: play when installed, otherwise ask Steam to download it.
-    func primaryAction() {
+    /// The big button: play when installed – "Update" with an update waiting, which only loads it –, otherwise ask Steam to
+    /// download it. `wantsPlay`: pressed as "Play" somewhere else; an update then loads first, and the game starts after it.
+    func primaryAction(wantsPlay: Bool = false) {
         guard let game = selected, uninstallingID != game.id else { return }
         if launchingID == game.id {
             if game.provider == .battlenet {
@@ -3624,7 +3627,7 @@ final class LibraryModel: ObservableObject {
         // What anti-cheat stops and VR games do nothing here (the button says why); a game whose profile says
         // "not yet" has `tryAnyway`.
         case .installed where game.antiCheatBlock != nil || game.isVROnly: break
-        case .installed: launchSelected()
+        case .installed: playOrUpdate(game, wantsPlay: wantsPlay)
         case .notInstalled where game.isVROnly || game.antiCheatBlock != nil: break
         case .notInstalled: downloadIfRoom(game)
         case .downloading: if game.downloadNeedsSpace != nil { resumeDownload(game) }
@@ -5038,7 +5041,7 @@ final class LibraryModel: ObservableObject {
             chooseStore(game.provider, for: card)
         }
         guard reveal(game) else { return }
-        primaryAction()
+        primaryAction(wantsPlay: true)
     }
 
     /// Selects the game where it's shown – on Home when a search or filter hides it in the library.
@@ -5316,7 +5319,11 @@ final class LibraryModel: ObservableObject {
     }
 
     func launchSelected() {
-        guard let game = selected else { return }
+        if let game = selected { startFromButton(game) }
+    }
+
+    /// A start the player pressed for, now or while the game's update still loaded.
+    func startFromButton(_ game: Game) {
         input.feel(.gameStart)
         launch(game)
     }
@@ -5341,6 +5348,10 @@ final class LibraryModel: ObservableObject {
         launchTask?.cancel()
     }
 
+    /// The player's update of the game couldn't load a moment ago (its store out of reach) and the button said "Play": the
+    /// start doesn't try it again (Epic, GOG; Steam's own start of a game loads it whatever we say).
+    private var launchSkipsUpdate = false
+
     /// The start in progress is Nightforge's own: the game again another way after a start that didn't take.
     private var startsAgain = false
     /// Each start's number: one called off by a newer start leaves that one's state alone when it ends.
@@ -5355,6 +5366,7 @@ final class LibraryModel: ObservableObject {
     /// A start begins: its number, and nothing left of the one before.
     private func beginLaunch(_ game: Game) -> Int {
         launchNumber += 1
+        launchSkipsUpdate = playerUpdates.takeGaveUp(game.gameID) != nil
         launchingID = game.id
         lookNow()
         callOffWakeUpdate()
@@ -5449,7 +5461,8 @@ final class LibraryModel: ObservableObject {
             raiseCurtain(for: game)
             await leftStartEnded()
             if Task.isCancelled { return }
-            let steps = Self.startSteps(provider: game.provider, builtIn: game.bottle.isBuiltIn, pendingUpdate: game.pendingUpdate != nil)
+            let steps = Self.startSteps(provider: game.provider, builtIn: game.bottle.isBuiltIn,
+                                        pendingUpdate: game.pendingUpdate != nil && !launchSkipsUpdate)
             if steps.windowsSteam {
                 await steamSwitch.makeWayForWindows(facts: steamFacts, phase: { self.launchPhase = $0 },
                                                     restartWindows: { await self.restartWindowsSteam() })
@@ -5505,7 +5518,9 @@ final class LibraryModel: ObservableObject {
                 await restart.value
                 if Task.isCancelled { return }
             }
-            // An update in the background steps aside first: the stores' tools load one thing at a time.
+            // An update in the background steps aside first: the stores' tools load one thing at a time. The player's own of
+            // this game too: the start has it from here.
+            await playerUpdates.callOff(game.gameID)
             await backgroundUpdates.stepAside()
             if Task.isCancelled { return }
             // Epic: a waiting update comes first, like Steam's "Update & Play".
@@ -7643,7 +7658,8 @@ final class LibraryModel: ObservableObject {
     private func uninstall(_ game: Game) async {
         uninstallingID = game.id
         defer { uninstallingID = nil }
-        await backgroundUpdates.stepAside()  // nothing writes into what goes
+        await playerUpdates.callOff(game.gameID)  // nothing writes into what goes
+        await backgroundUpdates.stepAside()
         do {
             try await store(for: game).uninstall(game)
             // Its copy from the store picked is gone: the card goes back to the store it's still installed in.
@@ -7660,7 +7676,7 @@ final class LibraryModel: ObservableObject {
     /// Nothing runs, downloads, moves or uninstalls: the lists of what's installed where can change.
     var canForgetDrive: Bool {
         move == nil && uninstallingID == nil && launchingID == nil && !anyRunning(.windows) && !anyRunning(.mac)
-            && !epic.isBusy && !gog.isBusy && downloads.isEmpty
+            && !epic.isBusy && !gog.isBusy && downloads.isEmpty && !playerUpdates.isActive
     }
 
     /// Settings › Storage's "Forget Drive": `name` isn't unplugged for a while, it's gone. Its games count

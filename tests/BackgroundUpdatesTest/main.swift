@@ -14,7 +14,7 @@ final class FakeWork: UpdateWork {
 
     func checkForUpdates() async { asked.append("check") }
 
-    func runUpdate(_ id: GameID) async -> StoreUpdate {
+    func runUpdate(_ id: GameID, progress: @escaping @MainActor (Double?) -> Void) async -> StoreUpdate {
         asked.append("update \(id.id)")
         outcome = nil
         while outcome == nil {

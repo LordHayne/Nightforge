@@ -1576,6 +1576,7 @@ struct GameDetail: View {
                     .anchorPreference(key: GameMenuAnchor.self, value: .bounds) { model.quickMenu.map(game.holds) == true ? $0 : nil }
                 }
             }
+            PlayerUpdateNote(game: game, updater: model.playerUpdates)
             // More than one screen: where the game opens, so the TV or the MacBook is no surprise.
             if game.isInstalled, let screen = destination.name {
                 Label(L10n.t("Plays on: %@", screen), systemImage: "display")
@@ -1670,6 +1671,7 @@ extension PlayButton {
                    store: game.provider,
                    update: game.pendingUpdate,
                    updateInClient: game.provider == .battlenet,
+                   gameID: game.gameID, updatesAlone: model.updatesAlone(game), updater: model.playerUpdates,
                    compact: compact) {
             model.primaryAction()
         }
@@ -1910,9 +1912,19 @@ private struct PlayButton: View {
     var update: Int64?
     /// The update is the client's to run (Battle.net): the button says so, and Nightforge starts the game after it.
     var updateInClient = false
+    let gameID: GameID
+    /// Pressed, the update only loads (LibraryModel.playOrUpdate) – not "Update & Play", as for Steam for Mac's games.
+    var updatesAlone = false
+    /// Watched here, not through the model: only the button changes with each percent.
+    @ObservedObject var updater: PlayerUpdater
     /// Smaller, for the game bar.
     var compact = false
     let action: () -> Void
+
+    /// The update the player asked for, while the button is its: it says how far it is and takes the next press.
+    private var loading: PlayerUpdate? {
+        install == .installed && !busy && !isRunning ? updater.update(of: gameID) : nil
+    }
 
     private var busy: Bool {
         if isLaunching || unavailable != nil || isUninstalling { return true }
@@ -1928,7 +1940,12 @@ private struct PlayButton: View {
         if let unavailable { return unavailable.title }
         if cloud { return L10n.t("Play on GeForce Now") }
         if noSpace { return L10n.t("Continue Download") }
+        if let loading { return PlayerUpdateText.button(loading.phase) }
         switch install {
+        case .installed where update != nil && updatesAlone && updater.gaveUp[gameID] == nil:
+            return update! > 0 ? L10n.t("Update · %@", Format.bytes(update!)) : L10n.t("Update")
+        case .installed where updatesAlone && gameID.provider != .steam:
+            return L10n.t("Play")  // the update couldn't load: it starts as it is
         case .installed where update != nil:
             if updateInClient { return update! > 0 ? L10n.t("Update in Battle.net · %@", Format.bytes(update!)) : L10n.t("Update in Battle.net") }
             return update! > 0 ? L10n.t("Update & Play · %@", Format.bytes(update!)) : L10n.t("Update & Play")
@@ -1961,7 +1978,11 @@ private struct PlayButton: View {
                     ProgressView()
                         .controlSize(.small)
                         .environment(\.colorScheme, .light)
-                } else if install == .installed && update != nil {
+                } else if let loading {
+                    // Nothing that turns: it may stand here for an hour.
+                    Image(systemName: loading.phase.isWaiting ? "clock" : "arrow.down")
+                        .font(size: 15, weight: .bold)
+                } else if install == .installed && update != nil && !(updatesAlone && gameID.provider != .steam && updater.gaveUp[gameID] != nil) {
                     Image(systemName: "arrow.triangle.2.circlepath")
                         .font(size: 15, weight: .bold)
                 } else {
@@ -1977,7 +1998,7 @@ private struct PlayButton: View {
             .frame(height: compact ? 40 : 52)
             .animation(.easeOut(duration: 0.4), value: install)
         }
-        .buttonStyle(GlassButtonStyle(glass: .tinted(Theme.sodium, glows: true), shape: Capsule(), dimmed: busy,
+        .buttonStyle(GlassButtonStyle(glass: .tinted(Theme.sodium, glows: true), shape: Capsule(), dimmed: busy || loading != nil,
                                       progress: progress, fadesWhenDisabled: false))
         .disabled(busy && !(isLaunching && needsConfirmation))  // then it brings Steam's window up
     }
@@ -1985,6 +2006,7 @@ private struct PlayButton: View {
     /// How far a download is, filled into the button.
     private var progress: Double? {
         if case .downloading(let fraction?) = install, !noSpace { return fraction }
+        if case .loading(let percent?)? = loading?.phase { return Double(percent) / 100 }
         return nil
     }
 
@@ -2193,8 +2215,7 @@ struct CoverCard: View {
                     .font(size: 20, weight: .semibold, scales: false)
                     .foregroundStyle(Theme.ink, Theme.night.opacity(0.7))
                     .padding(8)
-                    .help(game.provider != .steam ? L10n.t("An update is waiting – it comes from %@ before the game starts", game.provider.label)
-                          : L10n.t("An update is waiting – Steam downloads it before the game starts"))
+                    .help(L10n.t("An update is waiting"))
             }
             .frame(maxHeight: .infinity, alignment: .bottom)
         case .installed:
@@ -2304,9 +2325,7 @@ private struct HintBar: View {
                 case .home:
                     if let game = model.heroGame {
                         // The big button's word, as on the game's page: a start to download isn't "Play".
-                        if let word = primaryWord(game) {
-                            Hint(controller ? .pad(pad.confirm) : .key("↵"), text: word)
-                        }
+                        primaryHint(game, controller ? .pad(pad.confirm) : .key("↵"))
                         Hint(controller ? .pad(pad.details) : .key("I"), text: L10n.t("Details"))
                         if controller {
                             Hint(.pad(pad.menu), text: Self.menuHint(game))
@@ -2341,9 +2360,7 @@ private struct HintBar: View {
                 case .detail(_, let from):
                     if let game = model.selected, game.install != .inStore {
                         // What Return does here: the big button's word, short – nothing when it only says why not.
-                        if let word = primaryWord(game) {
-                            Hint(controller ? .pad(pad.confirm) : .key("↵"), text: word)
-                        }
+                        primaryHint(game, controller ? .pad(pad.confirm) : .key("↵"))
                         Hint(controller ? .pad(pad.menu) : .key("O"), text: L10n.t("Options"))
                         if !controller {
                             Hint(.key("H"), text: model.isHidden(game) ? L10n.t("Show") : L10n.t("Hide"))
@@ -2361,10 +2378,11 @@ private struct HintBar: View {
         .opacity(model.games.isEmpty && !model.showsFirstStart && !model.showsLauncherCards ? 0 : 1)
     }
 
-    private func primaryWord(_ game: Game) -> String? {
-        PrimaryHint.word(for: game, running: model.isRunning(game),
-                         busy: model.launchingID == game.id || model.sizingID == game.id || model.uninstallingID == game.id
-                             || model.waitsForMove(game))
+    private func primaryHint(_ game: Game, _ glyph: Hint.Glyph) -> some View {
+        PrimaryKeyHint(glyph: glyph, game: game, running: model.isRunning(game),
+                       busy: model.launchingID == game.id || model.sizingID == game.id || model.uninstallingID == game.id
+                           || model.waitsForMove(game),
+                       updatesAlone: model.updatesAlone(game), updater: model.playerUpdates)
     }
 
     /// Where B goes with a control highlighted: an open panel closes, a game's page goes back, Home
@@ -2383,19 +2401,38 @@ private struct HintBar: View {
     }
 }
 
+/// The hint for Return and A on the selected game. With an update waiting it's "Update"; while that loads the line under
+/// the button says what a press does.
+private struct PrimaryKeyHint: View {
+    let glyph: Hint.Glyph
+    let game: Game
+    let running: Bool
+    let busy: Bool
+    let updatesAlone: Bool
+    @ObservedObject var updater: PlayerUpdater
+
+    var body: some View {
+        if let word = PrimaryHint.word(for: game, running: running, busy: busy || updater.update(of: game.gameID) != nil,
+                                       updates: updatesAlone && updater.gaveUp[game.gameID] == nil) {
+            Hint(glyph, text: word)
+        }
+    }
+}
+
 /// What Return and A do on the selected game, in a word for the hint bar: the big button's, short
 /// (LibraryModel.primaryAction). Nil where that button only says why not or how far something is – the
 /// hint names nothing the press wouldn't do. Home's stage holds games still to download (the first
 /// starts of a new library, the Play Later list) and ones downloading: "Play" stood under all of them.
 enum PrimaryHint {
     /// `busy`: it's starting, being uninstalled or waits for a move – the press does nothing new.
-    static func word(for game: Game, running: Bool, busy: Bool = false) -> String? {
+    /// `updates`: the press only loads the waiting update.
+    static func word(for game: Game, running: Bool, busy: Bool = false, updates: Bool = false) -> String? {
         if busy { return nil }
         if running { return L10n.t("Switch to Game") }
         if game.playsInCloud { return L10n.t("Play") }
         switch game.install {
         case .installed:
-            return game.antiCheatBlock == nil && !game.isVROnly ? L10n.t("Play") : nil
+            return game.antiCheatBlock == nil && !game.isVROnly ? updates ? L10n.t("Update") : L10n.t("Play") : nil
         case .notInstalled:
             return game.isVROnly || game.antiCheatBlock != nil || game.missingDrive != nil ? nil : L10n.t("Download")
         case .downloading:

@@ -25,7 +25,7 @@ extension LibraryModel: UpdateWork {
             onBattery: power.onBattery, weakCharger: chargerWarning != nil,
             lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled, network: NetworkCost.shared.isFree,
             gameOrStart: gameOnScreen || GameBackdrop.isRaised,
-            userDownload: KeepAwake.isHolding,  // something the player asked for is being fetched
+            userDownload: KeepAwake.isHolding || playerUpdates.isActive,  // something the player asked for is being fetched
             playerBusy: showsFirstStart || showingOptions || showingSettings || quickMenu != nil || move != nil
                 || pendingMove != nil || uninstallingID != nil,
             open: route.isDetail ? selected?.gameID : nil)
@@ -46,10 +46,10 @@ extension LibraryModel: UpdateWork {
         }
     }
 
-    func runUpdate(_ id: GameID) async -> StoreUpdate {
+    func runUpdate(_ id: GameID, progress: @escaping @MainActor (Double?) -> Void) async -> StoreUpdate {
         guard let game = allGames.first(where: { $0.gameID == id }) else { return .skipped(.offline) }
         GameLog.note("Background update: \(game.name) begins")
-        let outcome = game.provider == .epic ? await epic.update(game) { _ in } : await gog.update(game) { _ in }
+        let outcome = game.provider == .epic ? await epic.update(game, progress: progress) : await gog.update(game, progress: progress)
         GameLog.note("Background update: \(game.name) \(Task.isCancelled ? "called off" : "\(outcome)")")
         return outcome
     }
@@ -69,7 +69,7 @@ extension LibraryModel: UpdateWork {
         reload(quiet: true)
     }
 
-    func keepAwake(updating name: String?) { UpdateAwake.hold(name) }
+    func keepAwake(updating name: String?) { UpdateAwake.hold(name, for: .background) }
 
     func steamUpdateFacts() async -> SteamUpdateFacts? {
         guard SetupModel.isComplete else { return nil }
@@ -88,20 +88,27 @@ extension LibraryModel: UpdateWork {
         return true
     }
 
-    /// Quitting: nothing loads once Nightforge is gone, unlike a download the player asked for.
-    func stopBackgroundUpdateForQuit() {
-        guard backgroundUpdates.isUpdating else { return }
+    /// Quitting: no update loads once Nightforge is gone, unlike a download the player asked for – neither the background's
+    /// nor the player's own (GOG's record of it and a start afterwards need Nightforge). What's loaded stays for next time.
+    func stopUpdatesForQuit() {
+        guard backgroundUpdates.isUpdating || playerUpdates.runsTools else { return }
         epic.stopUpdateProcesses()
         gog.stopUpdateProcess()
     }
 }
 
 /// Like a download's hold (KeepAwake), apart from it: that one is set from every look at the library.
-private enum UpdateAwake {
+@MainActor
+enum UpdateAwake {
+    enum Owner { case background, player }
+
     private static var assertion: IOPMAssertionID = 0
     private static var holding = false
+    private static var names: [Owner: String] = [:]
 
-    static func hold(_ name: String?) {
+    static func hold(_ name: String?, for owner: Owner) {
+        names[owner] = name
+        let name = names[.player] ?? names[.background]
         if let name, !holding {
             holding = IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleSystemSleep as CFString, IOPMAssertionLevel(kIOPMAssertionLevelOn),
                                                   L10n.t("Nightforge is downloading %@", name) as CFString, &assertion) == kIOReturnSuccess

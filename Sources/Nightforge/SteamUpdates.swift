@@ -27,6 +27,44 @@ enum SteamAutoUpdate {
         return replacing("ScheduledAutoUpdate", date, with: "0", in: text)
     }
 
+    /// A manifest written so that Steam loads its game's update at its next start: what `asked` did to it.
+    struct Asked: Equatable {
+        var text: String
+        /// Its "AutoUpdateBehavior" before: written back afterwards (SteamUpdateWishes).
+        var before: String
+        /// For the log: what was changed, so a live test sees what Steam was given.
+        var changes: [String]
+    }
+
+    /// The manifest's text for an update the player wants now: "AutoUpdateBehavior" "2" whatever it was, a date still to come
+    /// off, and – unlike `immediate`, which leaves both alone – the pause and Steam's last failure too, as with a download
+    /// carried on (Engine.unpauseDownload): the player just pressed "Update". Every other byte as it was; nil when it isn't
+    /// a clean manifest with that key.
+    static func asked(_ text: String, now: Date) -> Asked? {
+        guard balanced(text), let state = VDF.parse(text)?["AppState"], let before = state["AutoUpdateBehavior"]?.string else { return nil }
+        var asked = Asked(text: text, before: before, changes: [])
+        func set(_ key: String, _ old: String, _ new: String, _ what: String) -> Bool {
+            guard let text = replacing(key, old, with: new, in: asked.text) else { return false }
+            asked.text = text
+            asked.changes.append(what)
+            return true
+        }
+        if before != "2", !set("AutoUpdateBehavior", before, "2", "update behaviour \(before) → 2") { return nil }
+        if let date = state["ScheduledAutoUpdate"]?.string, let seconds = Int64(date), Double(seconds) > now.timeIntervalSince1970,
+           !set("ScheduledAutoUpdate", date, "0", "later date \(date) → 0") { return nil }
+        if let flags = state["StateFlags"]?.string, let value = Int(flags), value & 512 != 0,
+           !set("StateFlags", flags, "\(value & ~512)", "pause taken off") { return nil }
+        if let result = state["UpdateResult"]?.string, result != "0", !set("UpdateResult", result, "0", "last result \(result) → 0") { return nil }
+        return asked
+    }
+
+    /// The manifest's text with the player's own "AutoUpdateBehavior" back; nil when there's nothing to put back, as when they
+    /// have set another since.
+    static func restored(_ text: String, to before: String) -> String? {
+        guard before != "2", balanced(text), VDF.parse(text)?["AppState"]?["AutoUpdateBehavior"]?.string == "2" else { return nil }
+        return replacing("AutoUpdateBehavior", "2", with: before, in: text)
+    }
+
     /// Paused, by the player or by Steam (StateFlags 512).
     private static func paused(_ state: VDF) -> Bool {
         (state["StateFlags"]?.string.flatMap { Int($0) } ?? 0) & 512 != 0
@@ -155,6 +193,98 @@ enum SteamAutoUpdate {
             }
         }
         return most
+    }
+}
+
+/// The Steam updates the player asked for with "Update", from the press to the start of Steam that takes them: only then may
+/// their manifests be written (Engine.startSteam). What a manifest had before outlives Nightforge, and goes back at the
+/// first start of Steam after the update – also with the switch for background updates off, and for a game the player set
+/// to "only when it starts".
+enum SteamUpdateWishes {
+    private struct State {
+        var wanted: Set<Int> = []
+        /// When each one's manifest was written, just before a start of Steam.
+        var asked: [Int: Date] = [:]
+    }
+
+    private static let state = LockedValue(State())
+    static let beforeKey = "steamUpdateBefore"
+
+    static func want(_ appID: Int, _ wanted: Bool) {
+        state.withLock {
+            if wanted { $0.wanted.insert(appID) } else { $0.wanted.remove(appID) }
+            $0.asked[appID] = nil
+        }
+    }
+
+    static func askedAt(_ appID: Int) -> Date? { state.withLock { $0.asked[appID] } }
+    /// One of them hasn't had a start of Steam yet.
+    static var needsStart: Bool { state.withLock { !$0.wanted.isSubset(of: $0.asked.keys) } }
+
+    /// Just before Nightforge starts its Steam, which isn't running, and before `SteamAutoUpdate.applyBeforeStart`.
+    static func applyBeforeStart(steamRoot: URL, bottle: Bottle, now: Date = Date()) {
+        let wanted = state.withLock { $0.wanted }
+        guard !wanted.isEmpty || !(UserDefaults.standard.dictionary(forKey: beforeKey) ?? [:]).isEmpty else { return }  // the usual start
+        apply(wanted, in: SteamAutoUpdate.ownLibraries(steamRoot: steamRoot, bottle: bottle), now: now).forEach { GameLog.note($0) }
+        // One that couldn't be written had its start too: another would change nothing.
+        state.withLock { state in wanted.forEach { state.asked[$0] = now } }
+    }
+
+    /// Writes the wanted games' manifests in these libraries, and puts the others' own setting back. `background`: the switch
+    /// for background updates, under which a "0" is "2" anyway (SteamAutoUpdate.immediate). The answer is what to log.
+    static func apply(_ wanted: Set<Int>, in steamapps: [URL], now: Date, background: Bool = Prefs.backgroundUpdates,
+                      defaults: UserDefaults = .standard) -> [String] {
+        var before = defaults.dictionary(forKey: beforeKey) as? [String: String] ?? [:]
+        var lines: [String] = []
+        for appID in wanted.union(before.keys.compactMap { Int($0) }).sorted() {
+            // Not there: on a drive that's unplugged, say. Its setting waits.
+            guard let file = steamapps.map({ $0.appendingPathComponent("appmanifest_\(appID).acf") })
+                .first(where: { FileManager.default.isWritableFile(atPath: $0.path) }),
+                  let data = try? Data(contentsOf: file), let text = String(data: data, encoding: .utf8) else { continue }
+            let name = VDF.parse(text)?["AppState"]?["name"]?.string ?? "\(appID)"
+            if wanted.contains(appID) {
+                guard let new = SteamAutoUpdate.asked(text, now: now) else {
+                    lines.append("Updates: \(name)'s manifest can't be set for its update, it stays as it is")
+                    continue
+                }
+                // Kept before the manifest is written: whatever happens then, it can go back.
+                if new.before != "2", before["\(appID)"] == nil {
+                    before["\(appID)"] = new.before
+                    defaults.set(before, forKey: beforeKey)
+                }
+                guard (try? Data(new.text.utf8).write(to: file, options: .atomic)) != nil else { continue }
+                lines.append("Updates: \(name) is to load at this start of Steam, as the player asked ("
+                             + (new.changes.isEmpty ? "its manifest had it so already" : new.changes.joined(separator: ", ")) + ")")
+            } else if let old = before["\(appID)"] {
+                if !(old == "0" && background), let new = SteamAutoUpdate.restored(text, to: old) {
+                    guard (try? Data(new.utf8).write(to: file, options: .atomic)) != nil else { continue }
+                    lines.append("Updates: \(name) has its own update behaviour back (2 → \(old))")
+                }
+                before["\(appID)"] = nil
+                defaults.set(before, forKey: beforeKey)
+            }
+        }
+        return lines
+    }
+
+    /// What Steam's manifests say for an update the player wants: the game's own state, whether Steam ran out of room, and
+    /// how much Steam has loaded of the others it's loading (nil: of none; not looked at while this one loads).
+    static func look(_ game: Game, in steamapps: [URL]) -> (update: UpdateState?, noRoom: Bool, others: Int64?) {
+        let own = "appmanifest_\(game.appID).acf"
+        let update = LibraryScanner.updateState(of: game)
+        let noRoom = VDF.parse(contentsOf: LibraryScanner.steamapps(of: game).appendingPathComponent(own))?["AppState"]?["UpdateResult"]?.string == "12"
+        if let update, update.isRunning, update.flags & 512 == 0 { return (update, noRoom, nil) }
+        var others: Int64?
+        for folder in steamapps {
+            let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+            for file in files where file.lastPathComponent.hasPrefix("appmanifest_") && file.pathExtension == "acf" && file.lastPathComponent != own {
+                guard let state = VDF.parse(contentsOf: file)?["AppState"], let flags = state["StateFlags"]?.string.flatMap({ Int($0) }),
+                      flags & 512 == 0, UpdateState(flags: flags, toDownload: 0, downloaded: 0).isRunning else { continue }
+                let staged = state["appid"]?.string.flatMap { Int($0) }.map { LibraryScanner.stagedSoFar($0, in: folder) } ?? 0
+                others = (others ?? 0) + max(state["BytesDownloaded"]?.string.flatMap { Double($0) }?.clampedBytes ?? 0, staged)
+            }
+        }
+        return (update, noRoom, others)
     }
 }
 

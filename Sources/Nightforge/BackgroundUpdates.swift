@@ -102,7 +102,7 @@ protocol UpdateWork: AnyObject {
     func checkForUpdates() async
     var updateCandidates: [UpdatePlanner.Candidate] { get }
     /// Updates one game. Cancelled, it stops its tool; what's loaded stays for next time.
-    func runUpdate(_ id: GameID) async -> StoreUpdate
+    func runUpdate(_ id: GameID, progress: @escaping @MainActor (Double?) -> Void) async -> StoreUpdate
     /// Waits until a called-off update's tool is really gone, so a start right after finds it free.
     func updateStopped(_ id: GameID) async
     /// The game's files changed.
@@ -137,6 +137,15 @@ final class BackgroundUpdater: ObservableObject {
     var log: (String) -> Void = GameLog.note
     private var job: Task<Void, Never>?
     private var stopping: Task<Void, Never>?
+    /// The store's own part of `job`, which goes on without the updater once the player's update takes it over.
+    private var load: Task<StoreUpdate, Never>?
+    private var ear = Ear()
+
+    /// Who hears how far a load is: the updater, then the player's update once it has taken it over.
+    private final class Ear {
+        var last: Double?
+        var hear: (@MainActor (Double?) -> Void)?
+    }
 
     /// One look, every few seconds.
     func look() async {
@@ -216,12 +225,32 @@ final class BackgroundUpdater: ObservableObject {
     private func start(_ game: UpdatePlanner.Candidate) {
         updating = game
         work?.keepAwake(updating: game.name)
+        let ear = Ear()
+        self.ear = ear
+        let load = Task { [weak self] () -> StoreUpdate in
+            guard !Task.isCancelled, let work = self?.work else { return .skipped(.offline) }
+            return await work.runUpdate(game.id) { fraction in
+                ear.last = fraction
+                ear.hear?(fraction)
+            }
+        }
+        self.load = load
         job = Task { [weak self] in
-            guard !Task.isCancelled, let work = self?.work else { return }
-            let outcome = await work.runUpdate(game.id)
-            guard !Task.isCancelled else { return }  // called off: `stepAside` clears up
+            let outcome = await load.value
+            guard !Task.isCancelled else { return }  // called off: `stepAside` clears up; or taken over
             self?.ended(game, outcome)
         }
+    }
+
+    /// The player pressed "Update" on the very game that loads here: the load goes on as theirs, `progress` hears it, and the
+    /// updater is out of it. Nil when it isn't that one, or it's just being called off.
+    func handOver(_ id: GameID, progress: @escaping @MainActor (Double?) -> Void) -> Task<StoreUpdate, Never>? {
+        guard stopping == nil, updating?.id == id, let load else { return nil }
+        ear.hear = progress
+        progress(ear.last)
+        job?.cancel()
+        clear()
+        return load
     }
 
     private func ended(_ game: UpdatePlanner.Candidate, _ outcome: StoreUpdate) {
@@ -240,6 +269,7 @@ final class BackgroundUpdater: ObservableObject {
 
     private func clear() {
         job = nil
+        load = nil
         updating = nil
         work?.keepAwake(updating: nil)
     }
@@ -249,6 +279,7 @@ final class BackgroundUpdater: ObservableObject {
         if let stopping { return await stopping.value }
         guard let job, let game = updating else { return }
         let stop = Task {
+            load?.cancel()
             job.cancel()
             await job.value
             await work?.updateStopped(game.id)

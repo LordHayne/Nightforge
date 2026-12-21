@@ -396,6 +396,25 @@ Braucht ein Steam-Spiel im Prefix, das selten gespielt wurde (Steam zeigt „Upd
 - [ ] (5) Steam für Mac öffnen, dann (3) wiederholen. **Sehen:** der Windows-Steam wird nicht geweckt.
 - [ ] (6) Schalter aus, Steam neu starten lassen. **Sehen:** kein Manifest wird mehr geändert.
 
+**A6c. „Aktualisieren“ lädt nur (20 min, mit wartenden Updates).** Zweig `claude/befunde-1221-04`. Braucht ein Windows-Steam-Spiel mit
+wartendem Update (am besten eines, das Steam auf später gelegt hat) und, wenn da, eines von Epic oder GOG. Schalter für
+Hintergrund-Updates aus.
+- [ ] (1) Steam-Spiel, Knopf „Aktualisieren · … GB“ drücken. **Sehen:** kein Vorhang; „Update wartet“, Steam startet einmal neu, dann „Wird
+  aktualisiert · N %“, am Ende „Spielen“, das Spiel startet nicht. `wine.log`: „Update of … : the player wants it now, no start“,
+  „Updates: Steam starts for …“, „Updates: … is to load at this start of Steam, as the player asked (update behaviour 0 → 2, …)“,
+  „Update of … : Steam loads it, N s after the start for it“. **Das ist der unbelegte Teil:** Kommt stattdessen nach 5 min „Steam didn't
+  begin“ und der Knopf „Aktualisieren & spielen“, reicht der gelöschte Termin nicht; dann `content_log.txt` aufheben.
+- [ ] (2) Während es lädt noch einmal drücken. **Sehen:** „Startet danach. …“ unter dem Knopf; wieder drücken nimmt es zurück; mit
+  gesetztem Wunsch startet das Spiel nach dem Update von selbst, der Vorhang kommt erst dann.
+- [ ] (3) Dasselbe Spiel über sein eigenes Programm (Dock/Launchpad) öffnen, während ein Update wartet. **Sehen:** lädt ohne Vorhang,
+  startet danach.
+- [ ] (4) Ein Spiel starten, dann bei einem anderen „Aktualisieren“ drücken. **Sehen:** „Lädt, sobald das laufende Spiel beendet ist.“, Steam
+  bleibt stehen, nach dem Spielende geht es los.
+- [ ] (5) Ein in Steam angehaltenes Update: „Aktualisieren“. **Sehen:** im Protokoll „pause taken off“, dann lädt Steam es (unbelegt).
+- [ ] (6) Nach dem nächsten Steam-Start: „Updates: … has its own update behaviour back (2 → 0)“ im Protokoll und `AutoUpdateBehavior "0"`.
+- [ ] (7) Epic oder GOG: wie (1) und (2), ohne Steam. Einmal ohne Netz drücken: der Knopf wird „Spielen“, eine Zeile sagt warum.
+- [ ] (8) Alles einmal nur mit dem Controller (Ⓐ auf dem Knopf).
+
 **Buchstaben-Sprung** (5 min), Bibliothek mit Sortierung „Name“:
 
 - [ ] R3 halten, Steuerkreuz oder linker Stick. **Sehen:** von Anfangsbuchstabe zu Anfangsbuchstabe, am rechten Rand die

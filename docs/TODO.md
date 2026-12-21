@@ -7,6 +7,24 @@ Umstieg auf winecx 4.7.3 mit D3DMetal (PR #7), dem Controller-Paket (PR #8) und 
 Neue Punkte unten in den passenden Abschnitt, Erledigtes löschen (die Geschichte steht im Git-Log).
 Jeder Punkt nennt, wo man anfängt.
 
+## „Aktualisieren“ lädt nur (Befund Thomas 21.12. 02:23, `claude/befunde-1221-04`)
+
+Ein Druck auf „Aktualisieren“ zeigte sofort den Startbildschirm; ein Update ohne Spielstart gab es nicht. Jetzt lädt der Knopf nur
+(`PlayerUpdates.swift` Regeln und Ablauf, `PlayerUpdatesModel.swift` Anschluss): kein Vorhang, kein Start, der Knopf zeigt „Wird
+aktualisiert · 38 %“ und danach „Spielen“. Noch einmal drücken heißt „startet danach“, wieder drücken nimmt es zurück. „Spielen“ aus dem
+Dock, einer Mitteilung, dem Schnellmenü oder dem eigenen Programm des Spiels lädt ohne Vorhang und startet danach. Ein Update je Store
+zugleich, Steam neben Epic und GOG; ein Hintergrund-Update desselben Spiels wird übernommen (`BackgroundUpdater.handOver`).
+Steam (Windows, eigener Prefix): vor dem nächsten Steam-Start bekommt genau dieses Manifest `AutoUpdateBehavior 2`, ein künftiger Termin
+wird „0“, eine Pause (512) und das letzte Ergebnis gehen weg (`SteamUpdateWishes`); dafür startet Steam neu, aber nie unter einem Spiel,
+einem anderen Download, einem Umzug, einem Spielstand auf dem Weg in die Cloud oder während Steam für Mac das Konto hat – dann wartet
+das Update sichtbar. Der alte Wert kommt beim nächsten Steam-Start danach zurück (gemerkt in `steamUpdateBefore`). Beginnt Steam 5 min
+lang nicht, bietet der Knopf wieder „Aktualisieren & spielen“ an. Ist Epic oder GOG nicht erreichbar, wird er „Spielen“ (ohne Update).
+- [ ] Live: Block A6c in `docs/LIVETEST-0.4.md`. Unbelegt sind zwei Annahmen: dass Steam ein schon offenes Update mit einem von Hand auf
+  „0“ gesetzten Termin beim Start sofort lädt, und dass ein pausiertes nach dem Löschen von 512 weiterlädt.
+- [ ] Mac-Fassungen über Steam für Mac und Spiele in fremden Flaschen behalten „Aktualisieren & spielen“: ihre Manifeste schreibt
+  Nightforge nicht. Battle.net bleibt, wie es ist.
+- [ ] Beim Beenden von Nightforge hält ein Epic- oder GOG-Update an und macht beim nächsten Druck dort weiter (ein Download läuft weiter).
+
 ## Steam-Bibliothek nur mit den installierten Spielen (Befund Thomas 20.12. 23:56, `claude/steam-appinfo-04`)
 
 Der Filter „Steam“ zeigte nur noch die zwei Spiele auf diesem Mac; die gekauften zum Laden und die auf dem Laufwerk „Games“ (sonst mit

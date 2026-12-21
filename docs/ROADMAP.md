@@ -161,6 +161,8 @@ wenn sie einer Version zugeordnet sind.
       `AutoUpdateBehavior 2`, Runde im Tor des Planers; Live-Test (T1) und Steam für Mac offen. 21.12.: Ein Termin, den Steam vorher
       eingetragen hat, gilt auch bei „2“ weiter; Nightforge setzt ihn jetzt mit auf „0“ (`claude/steam-appinfo-04`). Ob das wirkt,
       ist noch nicht gesehen.
+      **„Aktualisieren“ ohne Spielstart gebaut am 21.12.** (`PlayerUpdates.swift`, `claude/befunde-1221-04`): der Knopf lädt nur, noch
+      ein Druck startet das Spiel danach. Live-Test (A6c) offen.
       **Entscheidung Thomas (13.12.):** Nightforge führt die Spiel-Updates selbst durch, Steam über `AutoUpdateBehavior`, Epic
       und GOG über legendary und gogdl. Nur im Leerlauf und am Netzteil, nie während eines Spiels.
 - [ ] Ton am AV-Receiver: ein „Audio-Doktor“ vor dem Start, der warnt, wenn Wine „7.1 wide“ oder Stereo
