@@ -52,6 +52,16 @@ den echten Ordner gelesen, alle 256 Teile lesbar.
 - [ ] Live: Nightforge neu starten; Bibliothek › Steam zeigt wieder alle gekauften Spiele, die nicht installierten mit Download-Pfeil,
   die auf „Games“ mit „Schließ Games an“. In wine.log keine Zeile „Steam catalog:“.
 
+## Eingespielt am 21.12. um 14:31: bb388954 (`claude/befunde-1221-04`)
+
+- [x] **Nach dem Einspielen geprüft (14:31–14:40):** Steam nach 6 s angemeldet, kein Absturz. Die Bibliothek zeigt 136 Spiele, mit dem
+  Steam-Filter 65 (18 installiert); dazu kommen 39 ausgeblendete Steam-Spiele, zusammen 104 bei 103 gekauften plus kostenlosen Titeln. Der Ring
+  zeigt das eine offene Update, seine Liste öffnet, und ein Klick auf die Zeile führt zur Seite des Spiels.
+- [x] **Gelöschter Termin:** Beim Start um 14:31 stand der Termin von „Steamworks Common Redistributables“ auf „0“, und Steam las die Datei ohne
+  Fehler ein. Das Paket war schon aktuell, das beweist also noch nicht, dass Steam danach sofort lädt.
+- [ ] **„Aktualisieren lädt nur“ mit einem echten Update (LIVETEST A6c):** Am 21.12. war bei keinem Windows-Spiel eines offen. Das wartende
+  Valheim (178 MB) gehört zu Steam für Mac, dort bleibt „Aktualisieren & spielen“. Warten, bis das nächste Windows-Update da ist.
+
 ## Nachtlauf 21.12. (03:37–04:11, Bau 8f21be40, `claude/startbefunde-04`)
 
 Ohne Zuschauer gefahren: Bildfehler, Ton und Pad sind ungeprüft. Protokoll aus `wine.previous.log` und `wine.log` (Wechsel um 03:48).
