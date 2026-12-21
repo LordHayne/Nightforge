@@ -84,6 +84,12 @@ struct StartDiagnosis: Equatable {
     /// NVIDIA's interface, which D3DMetal answers for the card it stands in for.
     static let nvidiaModules: Set<String> = ["nvapi64.dll", "nvapi.dll", "nvngx.dll", "_nvngx.dll"]
 
+    /// Unity's NVIDIA Reflex plugin (GfxPluginNVIDIAReflex.dll) as the first module of the chain, and a jump to
+    /// address 0 with an access violation: it called a function of NVIDIA's interface that isn't there.
+    static func isReflexJump(_ dump: CrashDump) -> Bool {
+        dump.code == CrashDump.accessViolation && dump.address == 0 && dump.chain.first == "gfxpluginnvidiareflex.dll"
+    }
+
     /// The table. Each rule looks at the whole finding and answers with what it saw, or nil. In order:
     /// the more exact a rule, the earlier.
     static let rules: [(id: String, read: (StartFinding) -> (because: String, remedy: StartRemedy?)?)] = [
@@ -119,9 +125,14 @@ struct StartDiagnosis: Equatable {
             }.map { ($0.summary, .dllsOff(["physxupdateloader", "physxupdateloader64"])) }
         }),
         // Overwatch, 7.11.2026: it ran once nvapi64 and nvngx stayed out.
+        // Also Unity's Reflex module jumping to 0 (My Time at Sandrock, 21.12.2026, on DXMT and on DXVK, with
+        // D3DMetal's nvapi64 loaded): the same remedy, tried on that evidence – NOT proven to carry the game:
+        // no start with nvapi64 off has been seen there yet (docs/LIVETEST-0.4.md). Only this module and only a
+        // jump to 0; a crash elsewhere in the module stays without a remedy until one is seen.
         ("nvidia-interface", { finding in
             finding.dumps.first { dump in
-                dump.chain.first.map(nvidiaModules.contains) == true && !dump.chain.prefix(6).contains { $0.hasPrefix("physxupdateloader") }
+                (dump.chain.first.map(nvidiaModules.contains) == true || isReflexJump(dump))
+                    && !dump.chain.prefix(6).contains { $0.hasPrefix("physxupdateloader") }
             }.map { ($0.summary, .dllsOff(["nvapi64", "nvngx"])) }
         }),
         ("illegal-instruction", { finding in
