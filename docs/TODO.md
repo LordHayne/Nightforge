@@ -74,6 +74,9 @@ Ohne Zuschauer gefahren: Bildfehler, Ton und Pad sind ungeprüft. Protokoll aus 
 - [ ] **Sandrock auf DXMT mit dem Mittel ist NICHT belegt.** Live: Block 4 in `docs/LIVETEST-0.4.md`. Trägt es, gehört der Lauf als Beleg in die Fixture. Erst danach erwägen: das Modul schon vor dem Start an der Datei `GfxPluginNVIDIAReflex.dll` erkennen und nvapi64 auf DXMT und DXVK gleich ausschalten (nicht gebaut). Der frühere Zweifel, das gemerkte Mittel könne D3DMetal bei Sandrock schaden, ist erledigt (siehe oben).
 - [ ] **REANIMAL auf D3DMetal:** Absturz nach 13 s (02:27, `EXCEPTION_ILLEGAL_INSTRUCTION`, WS2_32 ← THQGDSCore ← REANIMAL.exe, Steam: exit code 3), Netzwerkteil des Herausgebers, Ursache offen; D3DMetal gilt dort nicht als gescheitert (`fixtures/games.json`). Neuer Lauf nötig.
 - [ ] **`steam.exe` auf Priorität 4** neben Spielen: Ursache klären (App Nap?), dann entscheiden, ob das Skript etwas tun soll.
+- [ ] **`tests/TextScaleRenderTest` zeichnet die ganze `LibraryView`** und startet damit über `startInput()` die Wächter der App. Laut Code kann
+  einer davon ein Steam für Mac beenden, das während der Kette geöffnet wird (gelesen am 21.12., nicht gesehen). Die Abfrage von Epics
+  Gratisspiel ist seit dem 21.12. in `tests/Shared/ModelWorld.swift` abgeschaltet; die Wächter brauchen dasselbe.
 
 ## Backlog 20.12. (`claude/backlog-04`)
 

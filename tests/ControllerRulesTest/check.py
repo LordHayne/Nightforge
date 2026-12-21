@@ -32,6 +32,7 @@ NO_PAD_NEEDED = {
     ("SignInStage.swift", "Button(title) { model.switchSignInWay() }"): "only without a controller: with one, it's the hint that X presses",
     ("PadKeyboardView.swift", "Button(action: close)"): "the X for the mouse; B closes the keyboard (InputRouter)",
     ("PhoneSignInView.swift", 'L10n.t("New Code")'): "A asks for it once the old code has run out (InputRouter, checked below)",
+    ("UpdatesPanel.swift", "Button { model.openUpdate(row.id) }"): "inside the row, whose own .padFocus runs the same action (checked below)",
 }
 
 # A pad name used by two controls that can't be on screen together (they're different pages or branches).
@@ -69,6 +70,11 @@ for start in options:
         problems.append(f"LibraryView.swift:{view[:start].count(chr(10)) + 1}: SaveChoice.option() without .padFocus")
 if len(options) != 2:
     problems.append(f"expected 2 calls of option(title:) in LibraryView.swift, found {len(options)}: check its .padFocus")
+
+# The updates' list: the focus sits on the whole row, "Cancel" included, not on the button in it.
+if not re.search(r"\.padFocus\(Self\.rowID\(row\.id\)[^\n]*activate: \{ model\.openUpdate\(row\.id\) \}",
+                 blank_comments((root / "Sources/Nightforge/UpdatesPanel.swift").read_text())):
+    problems.append("UpdatesPanel.swift: the list's rows have no .padFocus that opens the game's page")
 
 names = {}
 for path in sorted((root / "Sources/Nightforge").glob("*.swift")):
