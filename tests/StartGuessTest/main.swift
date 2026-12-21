@@ -59,6 +59,14 @@ struct StartGuessTest {
         var rulesChanged: String?
         /// Soft games only: why the proof is soft (the date, the count it came by).
         var softBecause: String?
+        /// The remedies (rule ids of StartDiagnosis) the game is documented to need for its way to run, `needsFrom` the source;
+        /// [] where it is documented to run without one, nil where that isn't documented (not counted, "nicht belegt").
+        var needs: [String]?
+        var needsFrom: String?
+        /// Ways that run once `needs` are in place, where without them they failed (My Time at Sandrock: DXMT with the Reflex remedy).
+        var worksWithNeeds: [String]?
+        /// The game's folder holds Unity's Reflex module (GameAnalysis.usesReflexModule), a fact from its files.
+        var reflexModule: Bool?
 
         var counts: Bool { scored ?? true }
         var proven: Bool { !works.isEmpty || !fails.isEmpty }
@@ -90,6 +98,7 @@ struct StartGuessTest {
         analysis.antiCheat = game.kind.antiCheat ? ["anti-cheat"] : []
         analysis.is64Bit = game.kind.bits.map { $0 == 64 }
         analysis.usesDLSS = game.kind.middleware.contains("dlss")
+        if game.reflexModule == true { analysis.usesReflexModule = true }
         if game.d3d12Program == true { analysis.d3d12Program = "DX12.exe" }
         return analysis
     }
@@ -198,6 +207,79 @@ struct StartGuessTest {
         },
     ]
 
+    // MARK: - The fixed rule: every remedy with its file feature, or the reason there is none
+
+    struct RemedyFeatures: Decodable {
+        struct Entry: Decodable {
+            var id: String
+            /// "file": a feature in the game's files, read by `file`'s `symbol`; "everyGame": the remedy is in every start;
+            /// "none": no feature, `because` says why.
+            var ahead: String
+            var feature: String?
+            var because: String?
+            var file: String?
+            var symbol: String?
+        }
+        var rules: [Entry]
+    }
+
+    /// StartDiagnosis.rules and the table in `path` say the same ids; each entry names its feature and where the code reads it,
+    /// or says why there is none (docs/ROADMAP.md, Startregeln: a new remedy comes with this entry and a test).
+    static func checkRemedyFeatures(_ path: String) {
+        guard let (table, data) = read(RemedyFeatures.self, path) else {
+            check(false, "\(path) unreadable")
+            return
+        }
+        checkPublic(data, path)
+        let coded = StartDiagnosis.rules.map(\.id)
+        let written = table.rules.map(\.id)
+        check(Set(written).count == written.count, "\(path): a rule is listed twice")
+        for id in coded where !written.contains(id) { check(false, "rule \(id) has no entry in \(path): its file feature, or why there is none") }
+        for id in written where !coded.contains(id) { check(false, "\(path) lists \(id), which StartDiagnosis.rules no longer has") }
+        for entry in table.rules {
+            switch entry.ahead {
+            case "file":
+                check(entry.feature?.isEmpty == false, "\(entry.id): a file feature is named")
+            case "everyGame", "none":
+                check(entry.because?.isEmpty == false, "\(entry.id): says why (\(entry.ahead))")
+            default:
+                check(false, "\(entry.id): ahead is file, everyGame or none")
+            }
+            if let file = entry.file, let symbol = entry.symbol {
+                let text = (try? String(contentsOfFile: file, encoding: .utf8)) ?? ""
+                check(text.contains(symbol), "\(entry.id): \(symbol) is no longer in \(file)")
+            } else {
+                check(entry.ahead == "none", "\(entry.id): names the file and the symbol where the code reads it")
+            }
+        }
+        let ahead = table.rules.filter { $0.ahead == "file" }.count
+        print("")
+        print("Regeln mit Abhilfe: \(coded.count); vorab am Dateimerkmal \(ahead), für jedes Spiel \(table.rules.filter { $0.ahead == "everyGame" }.count), "
+              + "kein Merkmal \(table.rules.filter { $0.ahead == "none" }.count)")
+    }
+
+    // MARK: - Remedies before the first start
+
+    /// Remedies that go into every start whatever the game (Engine.physXUpdateLoaderOff; the roots WindowsRoots puts into every
+    /// prefix): they are in the prediction, and never counted as too many.
+    static let forEveryGame: Set<String> = ["physx-update-loader", "untrusted-root"]
+
+    /// The rules whose remedy the app puts into the first start of `game` on `way`: the recipe it builds (StartRecipe.of with the
+    /// way, the game's profile and no lesson yet), with the Reflex remedy from StartRecipe.reflexAhead – the place the app decides.
+    static func remedies(_ game: Game, way: LaunchAttempt, profile: GameProfile?) -> Set<String> {
+        let found = analysis(game)
+        let reflex = StartRecipe.reflexAhead(module: found.usesReflexModule, layer: way.graphics, handsOff: !found.antiCheat.isEmpty,
+                                             profile: profile, proven: false, provenRecipe: nil)
+        let recipe = StartRecipe.of(way: way, learned: StartRecipe.Learned(), profile: profile, launcherSwitch: nil,
+                                    d3dMetalEngine: true, reflexAhead: reflex)
+        var rules = forEveryGame
+        if reflex && StartRecipe.reflexDlls.allSatisfy({ recipe.dllOverrides[$0] == "" }) { rules.insert(StartDiagnosis.reflexRule) }
+        if !reflex, StartRecipe.reflexDlls.contains(where: { recipe.dllOverrides[$0] == "" }) { rules.insert("nvidia-interface") }
+        if !recipe.avx { rules.insert("illegal-instruction") }
+        if !recipe.runtimes.isEmpty { rules.insert("missing-runtime") }
+        return rules
+    }
+
     // MARK: - Counting
 
     struct Tally {
@@ -251,6 +333,7 @@ struct StartGuessTest {
         let rulesPath = paths.count > 1 ? paths[1] : "profiles/way-rules.json"
         let blindPath = paths.count > 2 ? paths[2] : "tests/StartGuessTest/fixtures/blind.json"
         let macPath = paths.count > 3 ? paths[3] : "profiles/mac.json"
+        let featuresPath = paths.count > 4 ? paths[4] : "tests/StartGuessTest/fixtures/remedy-features.json"
         guard let (fixture, fixtureData) = read(Fixture.self, fixturePath) else {
             print("FAIL: \(fixturePath) unreadable")
             exit(1)
@@ -262,6 +345,7 @@ struct StartGuessTest {
         checkPublic(fixtureData, fixturePath)
         for game in fixture.games {
             checkShape(game)
+            check(game.needs == nil || game.needsFrom?.isEmpty == false, "\(game.name): needs come with their source")
             check(game.counts ? !game.works.isEmpty : true, "\(game.name): scored without a documented working way")
         }
         // Every rule in the list is one this Nightforge reads whole: one it can't would go out and do nothing.
@@ -329,6 +413,51 @@ struct StartGuessTest {
             measured[name] = result
             print(line(name, result))
         }
+
+        // Way and remedy together (21.12.2026): what the app puts into the first start besides the way – the recipe's remedies –
+        // against what the game is documented to need (`needs`; nil: not documented, not counted). The lines above stay as they
+        // were: they count the way alone. Here a way that fails only for want of a remedy the app also gives counts as right
+        // (`worksWithNeeds`), and a remedy missing or too many is counted apart.
+        let macProfiles: [String: GameProfile] = {
+            guard let (mac, _) = read(MacList.self, macPath) else { return [:] }
+            return Dictionary(uniqueKeysWithValues: mac.games.compactMap { key, value in
+                value.profile.map { profile in var profile = profile; profile.source = "mac"; return (key.lowercased(), profile) }
+            })
+        }()
+        func profile(of game: Game) -> GameProfile? {
+            macProfiles[game.key.hasPrefix("steam.") ? String(game.key.dropFirst(6)) : game.key.lowercased()]
+        }
+        struct FixTally {
+            var games = 0, both = 0, wayOnly = 0, missing: [String] = [], extra: [String] = []
+        }
+        func fixes(_ games: [Game], _ name: String) -> FixTally {
+            var tally = FixTally()
+            print("")
+            print("Abhilfe vorab, \(name) (für jedes Spiel in der Vorhersage: \(forEveryGame.sorted().joined(separator: ", "))):")
+            print("| Spiel | Weg | Abhilfe vorhergesagt | belegt nötig | Urteil |")
+            print("|---|---|---|---|---|")
+            for game in games {
+                guard let needs = game.needs, let way = now(game).first else { continue }
+                tally.games += 1
+                let given = remedies(game, way: way, profile: profile(of: game))
+                let own = given.subtracting(forEveryGame)
+                let missing = Set(needs).subtracting(given), extra = own.subtracting(needs)
+                let wayRight = outcome(way.id, game) == .hit || (game.worksWithNeeds ?? []).map(wayClass).contains(wayClass(way.id))
+                if wayRight && missing.isEmpty && extra.isEmpty { tally.both += 1 }
+                if wayRight { tally.wayOnly += 1 }
+                if !missing.isEmpty { tally.missing.append(game.name) }
+                if !extra.isEmpty { tally.extra.append(game.name) }
+                let verdict = [wayRight ? "Weg ok" : "Weg falsch", missing.isEmpty ? nil : "fehlt: " + missing.sorted().joined(separator: ", "),
+                               extra.isEmpty ? nil : "überflüssig: " + extra.sorted().joined(separator: ", ")].compactMap { $0 }.joined(separator: "; ")
+                print("| \(game.name) | \(way.id) | \(own.isEmpty ? "–" : own.sorted().joined(separator: ", ")) | "
+                      + "\(needs.isEmpty ? "–" : needs.joined(separator: ", ")) | \(verdict) |")
+            }
+            print("Weg und Abhilfe richtig: \(tally.both)/\(tally.games); Weg richtig (mit der Abhilfe): \(tally.wayOnly)/\(tally.games); "
+                  + "fehlende Abhilfe: \(tally.missing.count)\(tally.missing.isEmpty ? "" : " (" + tally.missing.joined(separator: ", ") + ")"); "
+                  + "überflüssige Abhilfe: \(tally.extra.count)\(tally.extra.isEmpty ? "" : " (" + tally.extra.joined(separator: ", ") + ")")")
+            return tally
+        }
+        let fixedHard = fixes(scored, "Spiele mit belegtem Weg")
 
         // The reports apart (docs/ENTWURF-SMARTER-START.md 3.2): how often each source alone would pick the documented first way,
         // and how often the documented way is on the ladder only because a report put it there. Not pinned: here it shows
@@ -465,6 +594,7 @@ struct StartGuessTest {
             check(false, "\(macPath) unreadable")
         }
 
+        var blindFixes = FixTally()
         // Blind: games whose first way the rules gave before anyone knew whether it works. Written down from the start plan
         // line of their first start, proven afterwards; they never taught a rule (docs/LIVETEST-0.4.md, H9).
         if let (blind, blindData) = read(Blind.self, blindPath) {
@@ -491,6 +621,12 @@ struct StartGuessTest {
             print("")
             print("blind: \(tally.hits)/\(tally.total)" + (tally.total == 0 ? " (noch kein Spiel belegt)" : ", \(tally.wrong) Fehlgriff, \(tally.unproven) unbelegt")
                   + (open.isEmpty ? "" : "; offen: " + open.joined(separator: ", ")))
+            // What today's app predicts for them – beside, never instead of, the blind line above.
+            let blindFixed = fixes(blind.games, "blind (Vorhersage von heute, nicht die von damals)")
+            blindFixes = blindFixed
+            for game in blind.games {
+                check(game.needs == nil || game.needsFrom?.isEmpty == false, "\(game.name): needs come with their source")
+            }
         } else {
             check(false, "\(blindPath) unreadable")
         }
@@ -535,10 +671,18 @@ struct StartGuessTest {
         check(whole.hits >= 20, "0.4 as the app starts picked \(whole.hits), pinned 20")
         check(whole.noWay == 0, "every counted game has a working way on its ladder")
         check(measured["eingebaute Regeln (falls keine Liste lesbar), wie in der App"]!.hits >= 20, "the built-in rules pick as many")
+        // Way and remedy (21.12.2026): of the games with a documented need, every one gets its remedy and none gets one too many;
+        // Overwatch's and Wukong's come from their profiles, Sandrock's from the Reflex module's file name (StartRecipe.reflexAhead).
+        check(fixedHard.games >= 11 && fixedHard.both == fixedHard.games && fixedHard.missing.isEmpty && fixedHard.extra.isEmpty,
+              "way and remedy: \(fixedHard.both)/\(fixedHard.games) right, missing \(fixedHard.missing), too many \(fixedHard.extra), pinned 11/11")
+        check(blindFixes.games >= 1 && blindFixes.both == blindFixes.games && blindFixes.missing.isEmpty,
+              "blind games' remedies as today's app gives them: \(blindFixes.both)/\(blindFixes.games), missing \(blindFixes.missing)")
         check(soft.contains { $0.key == "steam.2421750" }, "Gunman Contracts stands apart as a soft proof (6.12.2026, before the strict count)")
         check(whole.hits > measured["Messlatte: immer WineD3D"]!.hits, "the rules beat WineD3D for everything")
         check(measured["way-rules.json + Berichte nur ohne Datei-Befund (R5)"]!.hits >= measured["way-rules.json, Berichte davor (wie bis 0.3.8)"]!.hits,
               "reports below the rules pick no fewer right than above them")
+
+        checkRemedyFeatures(featuresPath)
 
         print("")
         print(failures == 0 ? "StartGuessTest: all checks passed" : "StartGuessTest: \(failures) failed")

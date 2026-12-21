@@ -14,4 +14,4 @@ SOURCES=$(ls Sources/Nightforge/*.swift | grep -v '/App.swift$')
 # shellcheck disable=SC2086
 swiftc -parse-as-library -o "$OUT" $SOURCES tests/Shared/TestDefaults.swift tests/StartGuessTest/main.swift
 env HOME="$WORK/home" CFFIXED_USER_HOME="$WORK/home" "$OUT" tests/StartGuessTest/fixtures/games.json profiles/way-rules.json \
-  tests/StartGuessTest/fixtures/blind.json profiles/mac.json
+  tests/StartGuessTest/fixtures/blind.json profiles/mac.json tests/StartGuessTest/fixtures/remedy-features.json

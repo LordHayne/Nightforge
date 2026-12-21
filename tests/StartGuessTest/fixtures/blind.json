@@ -27,7 +27,15 @@
    "predictedOn": "2026-12-21",
    "proof": "start-evidence of 2026-12-21 on this Mac, first start on 'dxmt' (plan: the usual first way for DirectX 11 · Unity), result by LaunchHealth; Unity 2021.3, dxmt and dxvk both crashed with a jump to 0 out of GfxPluginNVIDIAReflex.dll (nightly run 21.12.2026, unattended: no picture checked)",
    "rulesChanged": "2026-12-13T13:55:28Z",
-   "works": [
+   "needs": [
+    "nvidia-reflex"
+  ],
+  "needsFrom": "docs/TODO.md and start-evidence of 2026-12-21: two starts on DXMT with nvapi64 and nvngx kept out ran well after three crashes out of GfxPluginNVIDIAReflex.dll",
+  "worksWithNeeds": [
+    "dxmt"
+  ],
+  "reflexModule": true,
+  "works": [
     "d3dmetal"
    ]
   }
