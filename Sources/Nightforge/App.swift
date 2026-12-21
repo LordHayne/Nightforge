@@ -14,6 +14,8 @@ struct NightforgeApp: App {
     init() {
         LegacyMigration.run()  // before anything reads settings or the data folder
         GameIDMigration.run()  // settings kept per game: from Steam app IDs to store and ID
+        // A start the last session left without its end gets one, before anything starts (StartEvidence.closeLeftOpen).
+        StartEvidence.closeLeftOpenAtLaunch()
         // macOS's "Enter Full Screen" out of the View menu: Nightforge's own takes ⌃⌘F (FullScreen).
         UserDefaults.standard.register(defaults: ["NSFullScreenMenuItemEverywhere": false])
     }

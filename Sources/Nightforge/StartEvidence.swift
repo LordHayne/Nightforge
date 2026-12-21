@@ -7,8 +7,10 @@ import Foundation
 enum StartEvidence {
     enum Event: String, Codable {
         /// `ended`: the start came to an end that is neither: the player quit, closed the game's own question, or
-        /// it ended before it counted as working – with `picture` when it had drawn one. Every start that was
-        /// recorded gets one of worked, failed or ended, so that what's learned by sort isn't learned from half.
+        /// it ended before it counted as working – with `picture` when it had drawn one, without it when the start
+        /// wasn't judged (`End.picture`). Every start that was recorded gets exactly one of worked, failed or ended
+        /// (`begin`, `close`, `closeLeftOpen`), so that what's learned by sort isn't learned from half. `gaveUp`
+        /// follows the last way's `failed`: it's the Play's end, not a start's.
         case started, worked, failed, gaveUp, ended
     }
 
@@ -29,7 +31,8 @@ enum StartEvidence {
         var recipe: StartRecipe?
         /// With a failure: what the diagnosis made of it (StartDiagnosis.line).
         var diagnosis: [String]?
-        /// With an end: whether the game had drawn a picture, and how long the start had run.
+        /// With an end: whether the game had drawn a picture, and how long the start had run. An `ended` without
+        /// `picture` wasn't judged: Nightforge ended first, or a newer start of the game began (`End.picture`).
         var picture: Bool?
         var seconds: Int?
         /// With a start: a profile shaped it (GameProfile.shapesStart) – what it proves is the profile's, not its sort's.
@@ -104,6 +107,186 @@ enum StartEvidence {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         return text.split(whereSeparator: \.isNewline).compactMap { try? decoder.decode(Entry.self, from: Data($0.utf8)) }
+    }
+
+    // MARK: - One end for every start
+
+    /// A recorded start whose end isn't on record yet (`begin`): the game, its way, when it began and the record it's in.
+    /// Every way out of the start closes it (`close`): the first writes the end, a second one for the same start isn't
+    /// written. Up to 21.12.2026 a start could go without an end: Nightforge quit while it watched, a proven way's start
+    /// that counted as working, one called off before the game came up, the engine before taking over (docs/TODO.md,
+    /// "Beweisbuch: jeder Start ein Ende").
+    struct OpenStart: Equatable {
+        let id: UUID
+        let game: GameID
+        let way: String
+        let at: Date
+        let file: URL
+    }
+
+    /// What a way out of a start puts on record: `worked`, `failed` or `ended`, and what it says.
+    struct End: Equatable {
+        var event: Event
+        var reason: String?
+        var diagnosis: [String]?
+        /// With `ended`: whether it drew a picture. nil: the start wasn't judged – its readers take it as no outcome
+        /// (scripts/laeuft-liste.py, tests/StartGuessProbe/blind-from-log.py), and the proofs as nothing (`proofs`).
+        var picture: Bool?
+        var seconds: Int?
+
+        /// It counted as working (LaunchHealth.confirm). A way not proven before: `worked`. A way proven before
+        /// (`known` at its start): an end with its picture, not a second `worked` – `summary` counts every `worked`
+        /// as a start that worked, and one on a proven way would turn a game's first start that never worked into
+        /// one that did; the proofs (`proofs`) took the way as worked from the start's `known` already, so its
+        /// picture adds nothing there; scripts/laeuft-liste.py reads the end by its reason as a clean start.
+        static func worked(proven: Bool, seconds: Int) -> End {
+            proven ? End(event: .ended, reason: Reason.workedAgain, picture: true, seconds: seconds) : End(event: .worked)
+        }
+
+        /// Called off – the player went back, a new Play – or Steam or the store didn't start it: the game never came up.
+        static func notStarted(calledOff: Bool, seconds: Int) -> End {
+            End(event: .ended, reason: calledOff ? Reason.calledOffBeforeStart : Reason.notStarted, picture: false, seconds: seconds)
+        }
+
+        /// Started, and not watched past that. Never for a recorded start today (every one is watched): only so that
+        /// the way out has its end, should that change.
+        static let notWatched = End(event: .ended, reason: Reason.notWatched)
+
+        /// Called off while the start waited for another company's launcher to start the game again (StarterWait).
+        static func calledOffAtLauncher(picture: Bool, seconds: Int) -> End {
+            End(event: .ended, reason: Reason.calledOffAtLauncher, picture: picture, seconds: seconds)
+        }
+
+        /// Called off by a new start: how it would have gone isn't known.
+        static func calledOffByNewStart(picture: Bool, seconds: Int, diagnosis: [String]? = nil) -> End {
+            End(event: .ended, reason: Reason.calledOffByNewStart, diagnosis: diagnosis, picture: picture, seconds: seconds)
+        }
+
+        /// Ended without a picture as far as Nightforge can tell, and may still run or hang: not started again, nothing
+        /// against the way.
+        static func mayStillRun(picture: Bool, seconds: Int, diagnosis: [String]? = nil) -> End {
+            End(event: .ended, reason: Reason.mayStillRun, diagnosis: diagnosis, picture: picture, seconds: seconds)
+        }
+
+        /// It failed on the newest engine and ran well this way on the one before (EngineRollback): the start failed,
+        /// as the ladder's own steps put it on record.
+        static func engineBefore(diagnosis: [String]) -> End {
+            End(event: .failed, reason: Reason.engineBefore, diagnosis: diagnosis)
+        }
+
+        /// Not judged: Nightforge ended before its end was on record (`closeLeftOpen`).
+        static let leftOpen = End(event: .ended, reason: Reason.leftOpen)
+        /// Not judged: a newer start of the game began first (`begin`) – a start called off whose task hadn't wound down.
+        static let newerStart = End(event: .ended, reason: Reason.newerStart)
+        /// Not judged: a way out of the start or its watch that put nothing on record – what closes it at the end of
+        /// the start's turn in LibraryModel's loop and of its watch, should a way out be missed.
+        static let noJudgement = End(event: .ended, reason: Reason.noJudgement)
+    }
+
+    /// The reasons of the ends above, by their exact words: scripts/laeuft-liste.py reads `workedAgain` by them.
+    enum Reason {
+        static let workedAgain = "counted as working on its proven way"
+        static let calledOffBeforeStart = "called off before the game started"
+        static let notStarted = "the game never started"
+        static let notWatched = "not watched past its start"
+        static let calledOffAtLauncher = "called off while it waited for the game's launcher"
+        static let calledOffByNewStart = "called off by a new start"
+        static let mayStillRun = "may still run or hang: not started again"
+        static let engineBefore = "failed on the newest engine: started on the one before"
+        static let leftOpen = "Nightforge ended before the start's end was on record"
+        static let newerStart = "a newer start of the game began before its end was on record"
+        static let noJudgement = "its start's turn ended with no end on record"
+    }
+
+    private static let openLock = NSLock()
+    /// Each game's start whose end isn't on record yet, per record ("<path>\n<game>"): one at a time.
+    private static var openStarts: [String: OpenStart] = [:]
+
+    private static func openKey(_ game: String, _ file: URL) -> String { file.path + "\n" + game }
+
+    /// The game's start this Nightforge holds open in `file`, if any.
+    static func openStart(of game: GameID, in file: URL = url) -> OpenStart? {
+        openLock.withLock { openStarts[openKey(game.key, file)] }
+    }
+
+    /// Notes the start and holds it open until its end (`close`). One of the same game still open – a start called off
+    /// whose task hasn't wound down yet – is closed first, not judged (`End.newerStart`), so that its end comes before
+    /// this start's line: an end after it would be read as this start's.
+    static func begin(game: GameID, way: String, engine: String? = nil, known: Bool, kind: GameKind? = nil,
+                      recipe: StartRecipe? = nil, profiled: Bool? = nil, closerLook: Bool? = nil, name: String? = nil,
+                      parts: [String]? = nil, to file: URL = url) -> OpenStart {
+        if let earlier = openStart(of: game, in: file) { close(earlier, .newerStart) }
+        note(.started, game: game, way: way, engine: engine, known: known, kind: kind, recipe: recipe, profiled: profiled,
+             closerLook: closerLook, name: name, parts: parts, to: file)
+        let start = OpenStart(id: UUID(), game: game, way: way, at: Date(), file: file)
+        openLock.withLock { openStarts[openKey(game.key, file)] = start }
+        return start
+    }
+
+    /// Puts the start's end on record – once. False, writing nothing, when it has one already: another way out wrote
+    /// it, or a newer start of the game closed it (`begin`).
+    @discardableResult
+    static func close(_ start: OpenStart, _ end: End) -> Bool {
+        guard end.event != .started, end.event != .gaveUp else { return false }
+        let key = openKey(start.game.key, start.file)
+        let mine = openLock.withLock { () -> Bool in
+            guard openStarts[key] == start else { return false }
+            openStarts[key] = nil
+            return true
+        }
+        guard mine else { return false }
+        note(end.event, game: start.game, way: start.way, reason: end.reason, diagnosis: end.diagnosis,
+             picture: end.picture, seconds: end.seconds, to: start.file)
+        return true
+    }
+
+    /// … in the words of the record's events.
+    @discardableResult
+    static func close(_ start: OpenStart, _ event: Event, reason: String? = nil, diagnosis: [String]? = nil,
+                      picture: Bool? = nil, seconds: Int? = nil) -> Bool {
+        close(start, End(event: event, reason: reason, diagnosis: diagnosis, picture: picture, seconds: seconds))
+    }
+
+    /// Each game's last start in `entries` with no end after it (worked, failed, ended, gaveUp), in the order they began.
+    static func leftOpen(_ entries: [Entry]) -> [Entry] {
+        var last: [String: Entry] = [:]
+        for entry in entries {
+            switch entry.event {
+            case .started: last[entry.game] = entry
+            case .worked, .failed, .ended, .gaveUp: last[entry.game] = nil
+            }
+        }
+        return last.values.sorted { ($0.at, $0.game) < ($1.at, $1.game) }
+    }
+
+    /// At Nightforge's start: each game's last start without an end – Nightforge ended while it was under way or watched
+    /// (and up to 21.12.2026 a way out that wrote none) – is closed as not judged (`End.leftOpen`). Its line carries the
+    /// start's own time: when it really ended isn't known, and the record claims nothing of the game after it – its
+    /// readers that go by a game's last time (scripts/laeuft-liste.py, tests/StartGuessProbe/blind-from-log.py) read
+    /// the record as before. Never a start this Nightforge holds open. How many it closed.
+    @discardableResult
+    static func closeLeftOpen(in file: URL = url) -> Int {
+        let held = openLock.withLock { Set(openStarts.values.filter { $0.file == file }.map(\.game.key)) }
+        var closed = 0
+        for start in leftOpen(load(from: file)) where !held.contains(start.game) {
+            var end = Entry(at: start.at, game: start.game, event: .ended, way: start.way)
+            end.reason = End.leftOpen.reason
+            append(end, to: file)
+            closed += 1
+        }
+        return closed
+    }
+
+    /// `closeLeftOpen` for this Mac's record, as Nightforge starts – not while another copy of it runs (the release in
+    /// /Applications beside a test build share the record), which may be watching a start of its own: the next start
+    /// of Nightforge without one closes them.
+    static func closeLeftOpenAtLaunch(otherCopies: [String] = Engine.otherNightforgeCopies(), file: URL = url) {
+        guard otherCopies.isEmpty else {
+            GameLog.note("Start evidence: starts left without an end stay open – another Nightforge runs (\(otherCopies.joined(separator: ", ")))")
+            return
+        }
+        let closed = closeLeftOpen(in: file)
+        if closed > 0 { GameLog.note("Start evidence: \(closed) start(s) left without an end, closed as not judged") }
     }
 
     // MARK: - What a sort of game has proven

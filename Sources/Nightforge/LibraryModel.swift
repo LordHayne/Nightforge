@@ -5796,11 +5796,20 @@ final class LibraryModel: ObservableObject {
                     LaunchHealth.recordStart(game.gameID, attempts)
                     wayConfirmed = false
                 }
-                if automatic, !attempts.isEmpty {
-                    StartEvidence.note(.started, game: game.gameID, way: way, engine: build?.engine, known: wayConfirmed,
-                                       kind: analysis?.kind, recipe: recipe, profiled: profile?.shapesStart, closerLook: closerLook,
-                                       name: game.name, parts: build?.parts)
-                }
+                // The start on record, open until its end (StartEvidence.begin): every way out of it below puts one there,
+                // once – and one that doesn't is closed at the end of this turn, not judged. The watch past its first
+                // seconds closes its own (confirmOnceDrawing, `watchHasIt`).
+                let open = automatic && !attempts.isEmpty
+                    ? StartEvidence.begin(game: game.gameID, way: way, engine: build?.engine, known: wayConfirmed,
+                                          kind: analysis?.kind, recipe: recipe, profiled: profile?.shapesStart, closerLook: closerLook,
+                                          name: game.name, parts: build?.parts)
+                    : nil
+                var watchHasIt = false
+                defer { if let open, !watchHasIt { StartEvidence.close(open, .noJudgement) } }
+                /// This start's end, once (StartEvidence.close).
+                func closeStart(_ end: StartEvidence.End) { if let open { StartEvidence.close(open, end) } }
+                func secondsSoFar() -> Int { Int(Date().timeIntervalSince(startedAt)) }
+                func shown() -> Bool { LaunchHealth.showedPicture(game.gameID, since: startedAt) }
                 // The curtain over a game proven here may sink after a shorter rest (pictureSteadyNeeded).
                 curtainProof = (game.gameID.key, wayConfirmed, handsOff)
                 // Another program in the game's LaunchOptions also comes with the Steam that starts it (SteamProgram).
@@ -5857,7 +5866,10 @@ final class LibraryModel: ObservableObject {
                     // Never a restart under a game. The next start of this one asks for it again (Engine.steamBegan).
                     GameLog.note("\(game.name) starts beside a running game: Steam can't restart for its settings now (\(changedParts.joined(separator: ", ")))")
                 }
-                if Task.isCancelled { return }
+                if Task.isCancelled {
+                    closeStart(.notStarted(calledOff: true, seconds: secondsSoFar()))
+                    return
+                }
                 if viaSteam, game.bottle.isBuiltIn, layer == .d3dmetal {
                     GameLog.note(GameLog.d3dMetalStart(game.name, environment: Engine.steamEnvironment, retina: Engine.retinaModeForStart))
                 }
@@ -5917,7 +5929,10 @@ final class LibraryModel: ObservableObject {
                     cacheThere = await Engine.offMain { D3DMetalCaches.holds(version: inEngine, programs: Engine.executables(in: installDir)) }
                 }
                 // Starting it again another way, and the player pressed Play meanwhile: theirs has the curtain.
-                if Task.isCancelled { return }
+                if Task.isCancelled {
+                    closeStart(.notStarted(calledOff: true, seconds: secondsSoFar()))
+                    return
+                }
                 launchBuildsShaders = game.bottle.isBuiltIn && LaunchPhase.isFirstStart(game.gameID, signature: shaders, cacheThere: cacheThere)
                 GameLog.note(GameTest.startNote(game: game.name, way: way, engine: build?.engine))  // the ways a start took (GameTest)
                 // What this start is held to (GameTest.held reads it): the limit goes to DXMT, DXVK and D3DMetal,
@@ -5948,7 +5963,10 @@ final class LibraryModel: ObservableObject {
                 }
                 // "Back to Nightforge" while Steam came up ends the start here: nothing goes to Steam after it. Up to
                 // 21.11.2026 the game started seconds after the player had gone back (F3).
-                if Task.isCancelled { return }
+                if Task.isCancelled {
+                    closeStart(.notStarted(calledOff: true, seconds: secondsSoFar()))
+                    return
+                }
                 // The permit for Nightforge's frame limit on D3DMetal: this game's start only, never one with an anti-cheat.
                 // The limit is said nowhere else, so every start writes the permit or takes it away.
                 if game.bottle.isBuiltIn {
@@ -5966,7 +5984,10 @@ final class LibraryModel: ObservableObject {
                 // … and the frame log is back at what Steam has: the next game through Steam then asks for its
                 // restart, where one left on here would pass for Steam's own.
                 if !viaSteam, frameLogChanged { Engine.setFrameLog(frameLogBefore) }
-                guard started else { return }
+                guard started else {
+                    closeStart(.notStarted(calledOff: Task.isCancelled, seconds: secondsSoFar()))
+                    return
+                }
                 if game.bottle.isBuiltIn { LaunchPhase.recordStart(game.gameID, signature: shaders) }
                 launchBuildsShaders = false
                 launchingID = nil
@@ -5981,7 +6002,10 @@ final class LibraryModel: ObservableObject {
                 startedHere.insert(game.id)
                 judging = watchFirstSeconds ? (game.id, startedAt) : nil
                 await bringToFront(game)
-                guard watchFirstSeconds else { break }
+                guard watchFirstSeconds else {
+                    closeStart(.notWatched)
+                    break
+                }
 
                 // The first start with this way: is the game still there after its first seconds? Not known
                 // (no process list): nothing learned either way – only a picture confirms it then (confirmOnceDrawing).
@@ -6036,16 +6060,14 @@ final class LibraryModel: ObservableObject {
                         judging = (game.id, startedAt)
                         firstSeconds = await survivesFirstSeconds(game, logMark: logMark, layer: layer, startedAt: startedAt)
                     case .over(let end):
-                        if automatic, !attempts.isEmpty {
-                            StartEvidence.note(.ended, game: game.gameID, way: way, reason: end.record, picture: false,
-                                               seconds: Int(Date().timeIntervalSince(startedAt)))
-                        }
+                        closeStart(StartEvidence.End(event: .ended, reason: end.record, picture: false, seconds: secondsSoFar()))
                         if let words = StarterWait.curtainWords(.over(end)) { GameBackdrop.setStatus(words.line, detail: words.detail) }
                         try? await Task.sleep(for: .seconds(LaunchRepair.endStands))
                         if Task.isCancelled { return }  // a new start has the curtain: no word over it
                         errorMessage = StarterWait.pageNote(end, game: game.name)
                         return
                     case .cancelled:
+                        closeStart(.calledOffAtLauncher(picture: shown(), seconds: secondsSoFar()))
                         return
                     }
                 }
@@ -6053,18 +6075,19 @@ final class LibraryModel: ObservableObject {
                     // Its end is a session's like any other – but one that ended already, past its first seconds, the start
                     // held for a launcher: Nightforge comes back from here (finishJudging), its session counted already.
                     if judging?.id == game.id, !endedLate { judging = nil }
-                    confirmOnceDrawing(game, attempts: automatic ? attempts : [], build: build, way: way, recipe: recipe, logMark: logMark,
-                                       startedAt: startedAt, wasConfirmed: wayConfirmed, locked: wayLocked,
+                    // The watch has the start from here, and its end (also when it doesn't begin).
+                    watchHasIt = true
+                    confirmOnceDrawing(game, attempts: automatic ? attempts : [], open: open, build: build, way: way, recipe: recipe,
+                                       logMark: logMark, startedAt: startedAt, wasConfirmed: wayConfirmed, locked: wayLocked,
                                        throughStarter: throughStarter)
                     break
                 }
                 // Every start that was recorded gets its outcome in the record (StartEvidence.Event.ended).
                 let recorded = automatic && !attempts.isEmpty
                 func noteEnded(_ reason: String, diagnosis: [String] = [], picture: Bool = false) {
-                    guard recorded else { return }
-                    StartEvidence.note(.ended, game: game.gameID, way: way, reason: reason, diagnosis: diagnosis,
-                                       picture: picture || LaunchHealth.showedPicture(game.gameID, since: startedAt),
-                                       seconds: Int(Date().timeIntervalSince(startedAt)))
+                    closeStart(StartEvidence.End(event: .ended, reason: reason, diagnosis: diagnosis,
+                                                 picture: picture || shown(),
+                                                 seconds: secondsSoFar()))
                 }
                 // Quit Game in the overlay: the player's end, nothing learned against the way – and with a picture
                 // it ran (LaunchHealth.earlyEnd). In the record it stays an end, not a start that worked.
@@ -6101,7 +6124,8 @@ final class LibraryModel: ObservableObject {
                     // The game is gone; Nightforge comes back as after any game (watchForGameEnd).
                     if automatic, !attempts.isEmpty {
                         LaunchHealth.confirm(game.gameID, attempts, way: way, recipe: recipe)
-                        if !wayConfirmed { StartEvidence.note(.worked, game: game.gameID, way: way) }
+                        // A proven way's start that counted as working gets its end too (StartEvidence.End.worked).
+                        closeStart(.worked(proven: wayConfirmed, seconds: secondsSoFar()))
                     }
                     if let build { EngineRollback.shared.recordGood(game.gameID, build: build, way: way) }
                     return
@@ -6111,7 +6135,7 @@ final class LibraryModel: ObservableObject {
                 if ended != .failed {
                     // Called off by a new start: how it ended isn't known – the next Play reads Steam's log (review).
                     if Task.isCancelled {
-                        noteEnded("called off by a new start", picture: true)
+                        noteEnded(StartEvidence.Reason.calledOffByNewStart, picture: true)
                         return
                     }
                     if ended == .ownQuestion {
@@ -6189,7 +6213,10 @@ final class LibraryModel: ObservableObject {
                 }
                 // Called off by a new start: that one has the curtain, nothing here starts again, and
                 // a game gone only a moment (a launcher handing over) isn't judged.
-                if Task.isCancelled { return }
+                if Task.isCancelled {
+                    closeStart(.calledOffByNewStart(picture: shown(), seconds: secondsSoFar(), diagnosis: diagnosis))
+                    return
+                }
                 let quietly = wayConfirmed && LaunchHealth.startsAgainQuietly(outcome, alreadyAgain: startedQuietlyAgain,
                                                                               ownLauncher: analysis?.launcher != nil,
                                                                               antiCheat: analysis?.antiCheat.isEmpty == false)
@@ -6210,9 +6237,13 @@ final class LibraryModel: ObservableObject {
                 // Running", Control, 1.11.2026). Every other way below starts it again.
                 let folders = Self.processFolders([game])
                 let presence = await Task.detached(priority: .utility) { GameProcesses.presence(of: game.id, folders: folders) }.value
-                if Task.isCancelled { return }
+                if Task.isCancelled {
+                    closeStart(.calledOffByNewStart(picture: shown(), seconds: secondsSoFar(), diagnosis: diagnosis))
+                    return
+                }
                 if quietly {
-                    // Not sure it's gone: as before, Nightforge stays in front and says nothing.
+                    // Not sure it's gone: as before, Nightforge stays in front and says nothing. Its end is on record
+                    // (above: a proven way's first short end).
                     if presence.mayBeRunning { return }
                     startedQuietlyAgain = true
                     GameLog.note("\(game.name) ended in its first seconds without a picture on its proven way: started once more on it")
@@ -6222,6 +6253,7 @@ final class LibraryModel: ObservableObject {
                 // Not known (no process list, or an old one from before the start) counts as running too.
                 if presence.mayBeRunning {
                     if presence == .unknown { GameLog.note("\(game.name): no process list to tell if it still runs – not started again") }
+                    closeStart(.mayStillRun(picture: shown(), seconds: secondsSoFar(), diagnosis: diagnosis))
                     errorMessage = L10n.t("%@ is still running, or it hangs. Quit it first, then press Play again.", game.name)
                     return
                 }
@@ -6232,6 +6264,7 @@ final class LibraryModel: ObservableObject {
                 // broke it, so it starts with the one before – the way stays (EngineRollback holds it).
                 if let build, case .rollBack = EngineRollback.shared.afterFailedStart(game.gameID, build: build, way: way) {
                     if case .again = NextStart.after(NextStart.Failed(engineBefore: true)) {
+                        closeStart(.engineBefore(diagnosis: diagnosis))
                         launchPhase = .rollingBack
                         continue
                     }
@@ -6283,10 +6316,12 @@ final class LibraryModel: ObservableObject {
                     found: decides, antiCheat: antiCheat,
                     againSoFar: sameWayAgain, filesFixed: filesFixed, look: look))
                 if onLadder { next = LaunchHealth.within(startedWays, next: next, game.gameID, attempts, locked: wayLocked) }
-                /// What the ladder's own steps – a closer look, the next way, giving up – put on record first.
+                /// What the ladder's own steps – a closer look, the next way, giving up – put on record first: the start's
+                /// end. A start not on record (graphics chosen by hand) has none: up to 21.12.2026 the question about a root
+                /// wrote a `failed` for it all the same, with no start before it.
                 func noteFailed() {
                     if let said = crashTexts.first { GameLog.note("\(game.name) says: \(GameLog.redacted(String(said.prefix(200))))") }
-                    StartEvidence.note(.failed, game: game.gameID, way: way, reason: crashTexts.first ?? noPicture, diagnosis: diagnosis)
+                    closeStart(StartEvidence.End(event: .failed, reason: crashTexts.first ?? noPicture, diagnosis: diagnosis))
                 }
                 /// The start to come carries the closer look's channels (step C).
                 func lookCloser(_ how: String) {
@@ -6340,12 +6375,11 @@ final class LibraryModel: ObservableObject {
                         if proven { lookedAtProven = way }
                         lookCloser("it starts once more on this way with Wine's debug channels")
                     } else {
-                        if changed != learned {
-                            LearnedFixes.keep(changed, for: game.gameID)
-                            // The recipe changes: this one failed, on record, so that the way's proof is told
-                            // apart by what it was started with (StartEvidence.Proof.failedWith).
-                            if onLadder { noteFailed() }
-                        }
+                        if changed != learned { LearnedFixes.keep(changed, for: game.gameID) }
+                        // This one failed, on record: with the recipe changed, so that the way's proof is told apart by
+                        // what it was started with (StartEvidence.Proof.failedWith); with only the settings file fixed,
+                        // so that it has its end all the same – up to 21.12.2026 it had none.
+                        noteFailed()
                         GameLog.note("\(game.name) starts once more on the same way: \(why.joined(separator: ", "))")
                     }
                     continue
@@ -6354,14 +6388,15 @@ final class LibraryModel: ObservableObject {
                     // "One more try …" while Nightforge looked (`looking`), so it says that none comes, a moment before
                     // the page (LaunchRepair.noOtherWay). The game is gone: nothing to step back behind, as the loop's
                     // end did up to 15.11.2026 – with "Quit launcher" that quit Nightforge after a start that failed.
+                    // Only a start not on record comes here; should one on record, it failed as at the ladder's end.
+                    noteFailed()
                     try? await Task.sleep(for: .seconds(LaunchRepair.endStands))
                     return
                 case .keepsItsPlace:
                     // A way that worked before and ended without a graphics error keeps its place:
                     // watched again at the next start. Nightforge stays in front, after the curtain said so
                     // (LaunchRepair.keptPlace).
-                    StartEvidence.note(.failed, game: game.gameID, way: way, reason: "a proven way ended in its first seconds again",
-                                       diagnosis: diagnosis)
+                    closeStart(StartEvidence.End(event: .failed, reason: "a proven way ended in its first seconds again", diagnosis: diagnosis))
                     try? await Task.sleep(for: .seconds(LaunchRepair.endStands))
                     return
                 case .way(let other, _):
@@ -6376,7 +6411,7 @@ final class LibraryModel: ObservableObject {
                     // One way only (Vulkan, DirectX 12): what the game draws with says more than a layer.
                     let tried = wayLocked && !attempts.isEmpty ? [attempts[index].label]
                         : attempts.count > 1 ? attempts.map(\.label) : [analysis?.summary ?? attempts.first?.label ?? ""]
-                    StartEvidence.note(.gaveUp, game: game.gameID, way: way)
+                    if open != nil { StartEvidence.note(.gaveUp, game: game.gameID, way: way) }
                     // The honest end, on the curtain a moment before the library and its sheet.
                     sayRepair(wayLocked ? .guarded : .gaveUp)  // an anti-cheat game says why no second way came
                     try? await Task.sleep(for: .seconds(LaunchRepair.endStands))
@@ -6822,14 +6857,24 @@ final class LibraryModel: ObservableObject {
     /// `throughStarter`: it starts through another company's launcher, where an end without a picture says nothing of the way –
     /// named by its files, or one that had this start.
     /// It ends with the game, or with the player's next Play of it (`endStartWatch`).
-    private func confirmOnceDrawing(_ game: Game, attempts: [LaunchAttempt], build: EngineBuild?, way: String, recipe: StartRecipe,
-                                    logMark: UInt64, startedAt: Date, wasConfirmed: Bool, locked: Bool, throughStarter: Bool) {
+    /// `open`: the start on record, whose end this puts there – every way out of it, once (StartEvidence.close).
+    private func confirmOnceDrawing(_ game: Game, attempts: [LaunchAttempt], open: StartEvidence.OpenStart?, build: EngineBuild?,
+                                    way: String, recipe: StartRecipe, logMark: UInt64, startedAt: Date, wasConfirmed: Bool,
+                                    locked: Bool, throughStarter: Bool) {
         // Called off by the player's next Play of the same game, which is under way: that one looks at how this start went.
-        guard launchingID != game.id else { return }
+        guard launchingID != game.id else {
+            if let open {
+                StartEvidence.close(open, .calledOffByNewStart(picture: LaunchHealth.showedPicture(game.gameID, since: startedAt),
+                                                               seconds: Int(Date().timeIntervalSince(startedAt))))
+            }
+            return
+        }
         let folders = Self.processFolders([game])
         let installDir = game.installDir
         let stillCounts = LaunchHealth.stillPictureCounts(onLadder: !attempts.isEmpty, locked: locked, macVersion: game.platform == .mac)
         startWatches[game.gameID] = Task {
+            // A way out of the watch that says nothing of the start: closed here, not judged.
+            defer { if let open { StartEvidence.close(open, .noJudgement) } }
             let programs = await Task.detached(priority: .utility) { Set(Engine.executables(in: installDir)) }.value
             var absent = 0
             // The last look that saw it run: how long its picture stood (LaunchHealth.pictureStood).
@@ -6880,10 +6925,10 @@ final class LibraryModel: ObservableObject {
                     if !signs.isEmpty {
                         GameLog.note(LaunchHealth.pictureFailedLine(game.name, crash: CrashSigns.describe(signs), still: nil,
                                                                     counts: !attempts.isEmpty))
-                        if !attempts.isEmpty {
-                            briefEnd(game, attempts: attempts, way: way, pictureFor: stood, locked: locked, crashReport: true)
-                            StartEvidence.note(.ended, game: game.gameID, way: way, reason: "crash report after its first picture",
-                                               picture: true, seconds: Int(Date().timeIntervalSince(startedAt)))
+                        if !attempts.isEmpty { briefEnd(game, attempts: attempts, way: way, pictureFor: stood, locked: locked, crashReport: true) }
+                        if let open {
+                            StartEvidence.close(open, .ended, reason: "crash report after its first picture", picture: true,
+                                                seconds: Int(Date().timeIntervalSince(startedAt)))
                         }
                         return
                     }
@@ -6893,8 +6938,10 @@ final class LibraryModel: ObservableObject {
                     GameLog.note(LaunchHealth.pictureFailedLine(game.name, crash: nil, still: finding, counts: stillCounts))
                     if stillCounts {
                         briefEnd(game, attempts: attempts, way: way, pictureFor: stood, locked: locked, stillPicture: true)
-                        StartEvidence.note(.ended, game: game.gameID, way: way, reason: "still picture after its first picture",
-                                           picture: true, seconds: Int(Date().timeIntervalSince(startedAt)))
+                        if let open {
+                            StartEvidence.close(open, .ended, reason: "still picture after its first picture", picture: true,
+                                                seconds: Int(Date().timeIntervalSince(startedAt)))
+                        }
                         return
                     }
                     stillVerdict = .none
@@ -6912,8 +6959,9 @@ final class LibraryModel: ObservableObject {
                 case .confirm:
                     if !attempts.isEmpty {
                         LaunchHealth.confirm(game.gameID, attempts, way: way, recipe: recipe)  // proven for what it was made of (step E4)
-                        if !wasConfirmed { StartEvidence.note(.worked, game: game.gameID, way: way) }
                     }
+                    // A proven way's start that counted as working gets its end too (StartEvidence.End.worked).
+                    if let open { StartEvidence.close(open, .worked(proven: wasConfirmed, seconds: Int(Date().timeIntervalSince(startedAt)))) }
                     if let build { EngineRollback.shared.recordGood(game.gameID, build: build, way: way) }
                     return
                 case .quit:
@@ -6929,12 +6977,11 @@ final class LibraryModel: ObservableObject {
                     if wasConfirmed, !attempts.isEmpty { LaunchHealth.noteStart(game.gameID, attempts, short: false) }
                 }
                 // Its outcome for the record: ended before it counted as working, with or without a picture.
-                if !attempts.isEmpty {
+                if let open {
                     let reason = watched == .quit ? "quit by the player"
                         : watched == .brief ? "ended shortly after its first picture" : "ended before it counted as working"
-                    StartEvidence.note(.ended, game: game.gameID, way: way, reason: reason,
-                                       picture: LaunchHealth.showedPicture(game.gameID, since: startedAt),
-                                       seconds: Int(Date().timeIntervalSince(startedAt)))
+                    StartEvidence.close(open, .ended, reason: reason, picture: LaunchHealth.showedPicture(game.gameID, since: startedAt),
+                                        seconds: Int(Date().timeIntervalSince(startedAt)))
                 }
                 return
             }
