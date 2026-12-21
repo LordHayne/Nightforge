@@ -257,6 +257,7 @@ wenn sie einer Version zugeordnet sind.
 - [x] **Jeder Steam-Neustart nennt seinen Grund** (Live-Runde 8.12.: zwei Neustarts kurz nach dem Öffnen ohne Grund).
       Erledigt 14.12. auf `claude/nachschub-04`: `Engine.stopSteam` verlangt einen Grund und schreibt „Steam ends: …“, alle
       Neustarts schreiben „Steam restarts in the background: …“; das Protokoll seit 13.12. hat keinen Neustart ohne Grund.
+- [ ] **Steams Start und das startende Spiel liefen auf Priorität 4, solange Nightforge vorne war** (21.12.): macOS hielt Nightforge wegen der Kategorie „Spiele“ für ein Spiel und setzte im Vollbild des Vorhangs alle anderen Programme auf die Rolle „Background“ (Effizienzkerne). Das erklärt die Steam-Starts mit 11–29 s statt 5–6 s. Gebaut: `LSSupportsGameMode` = false in `Resources/Info.plist` (Kategorie bleibt, die Eingabe liest sie); „Nightforge Game.app“ behält true, das Spiel bekommt den Spielmodus durch sein eigenes Vollbild-Fenster. Offen bis zum Livetest (Zeiten vorher/nachher).
 - [x] **Zurück auf D3DMetal 3.0 ohne Apples .dmg** (Live-Runde 8.12.: nach 4.0 Beta 3 fehlte `Components/d3dmetal`). Geprüft
       14.12. auf `claude/nachschub-04`, kein Code geändert: Weg war die 3.0 durch „Entfernen“ im D3DMetal-Blatt, nicht durch den
       Import. Zurück geht es über „Von Nightforge laden“ im selben Blatt, und nach einem Entfernen holt eine importierte Beta die
