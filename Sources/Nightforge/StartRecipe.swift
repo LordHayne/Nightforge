@@ -41,7 +41,7 @@ struct StartRecipe: Codable, Equatable {
         var recipe = of(layer: way.graphics, arguments: pastLauncher(way.arguments, switch: launcherSwitch), profile: profile,
                         learnedRuntimes: learned.runtimes,
                         avx: profile?.avx != false && !learned.noAVX, d3dMetalEngine: d3dMetalEngine)
-        for dll in learned.dllsOff { recipe.dllOverrides[dll] = "" }
+        for dll in learned.dllsOff(on: way.graphics) { recipe.dllOverrides[dll] = "" }
         recipe.steps = learned.steps.isEmpty ? nil : learned.steps
         return recipe
     }
@@ -73,6 +73,14 @@ struct StartRecipe: Codable, Equatable {
         var noAVX = false
         /// The rules that asked for a change, each once, in the order they came.
         var steps: [String] = []
+
+        /// The DLLs kept unloaded on `layer`. On D3DMetal nvapi64 and nvngx stay as the layer has them when only the
+        /// Reflex rule (an unproven remedy, tried on DXMT and DXVK) asked for them off: the way that carried the game
+        /// must not be changed by a guess. Where "nvidia-interface" asked too, they stay off everywhere.
+        func dllsOff(on layer: GraphicsLayer) -> [String] {
+            guard layer == .d3dmetal, steps.contains(StartDiagnosis.reflexRule), !steps.contains("nvidia-interface") else { return dllsOff }
+            return dllsOff.filter { !["nvapi64", "nvngx"].contains($0) }
+        }
 
         /// With what `remedy` asks for, noted as `rule`'s. nil when the remedy isn't a change to the recipe
         /// on the same way – another layer, other arguments and the next way are the ladder's

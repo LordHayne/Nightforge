@@ -6,7 +6,7 @@ Für alles: „Games“, Netzteil, Pad. Knapp 2 Stunden. **Nur 30–45 min:** Bl
 **Immer:** Bild steht still oder bleibt schwarz: 1 min warten, Controller-Menü › „Spiel beenden“, neu Spielen (nicht in Block 4).
 Was Claude aus den Protokollen liest: [TESTRUNDE-21-12.md](TESTRUNDE-21-12.md).
 
-**Schon erledigt im Nachtlauf 21.12. (03:37–04:11, niemand davor, Auswertung in `docs/TODO.md`, „Nachtlauf 21.12.“):** das kurze Beenden von REANIMAL und Deliver Us Mars (Weg blieb, kein Urteil), OxyRail, Wukong und REANIMAL starten und laufen (Wukong 55/18 FPS, danach 60), Deliver Us Mars 10 min ohne Fehlalarm „still picture“, Sandrock erster Start ohne Eingriff. **Bleibt für dich, weil es Augen, Ohren oder Pad braucht:** Bildfehler und Ton überall, Pad, Fernseher (Block 5), Far Cry 3 (Block 6), FPS-Limit 40 und Leistungsanzeige (Block 2), Epic-Karte (Block 3), „Spiel neu starten“ und „startet nicht?“ (Block 1). **Block 4 (Sandrock) nur noch: läuft es auf D3DMetal, sind Bild, Ton und Pad in Ordnung?**
+**Schon erledigt im Nachtlauf 21.12. (03:37–04:11, niemand davor, Auswertung in `docs/TODO.md`, „Nachtlauf 21.12.“):** das kurze Beenden von REANIMAL und Deliver Us Mars (Weg blieb, kein Urteil), OxyRail, Wukong und REANIMAL starten und laufen (Wukong 55/18 FPS, danach 60), Deliver Us Mars 10 min ohne Fehlalarm „still picture“, Sandrock erster Start ohne Eingriff. **Bleibt für dich, weil es Augen, Ohren oder Pad braucht:** Bildfehler und Ton überall, Pad, Fernseher (Block 5), Far Cry 3 (Block 6), FPS-Limit 40 und Leistungsanzeige (Block 2), Epic-Karte (Block 3), „Spiel neu starten“ und „startet nicht?“ (Block 1). **Block 4 (Sandrock) nur noch: sind Bild, Ton und Pad in Ordnung?**
 
 **1. REANIMAL · 15 min**
 - Optionen › Erweitert › Grafikweg fest wählen, Sichern; zurück auf „Automatisch“, Sichern.
@@ -28,7 +28,7 @@ Was Claude aus den Protokollen liest: [TESTRUNDE-21-12.md](TESTRUNDE-21-12.md).
 
 **4. My Time at Sandrock, erster Start · 15 min** · vorher [SANDROCK-VORAB.md](SANDROCK-VORAB.md)
 - Nur Spielen drücken und warten, bis du im Spiel bist; nichts beenden. „Startet nicht?“: „Weiter warten“.
-- Stand nach dem Nachtlauf: dxmt und dxvk stürzen ab (Sprung auf 0 aus `GfxPluginNVIDIAReflex.dll`), d3dmetal läuft (58 FPS). Mit dem neuen Mittel (nvapi64 und nvngx aus) soll DXMT noch einmal kommen; **ob das trägt, ist nicht belegt**. Erst Wege zurücksetzen (Optionen › Erweitert), dann Spielen und auf die Zeile `nvidia-interface` im Protokoll achten.
+- Stand nach dem Nachtlauf: dxmt und dxvk stürzen ab (Sprung auf 0 aus `GfxPluginNVIDIAReflex.dll`), d3dmetal läuft (58 FPS). Das neue Mittel („nvidia-reflex“, nvapi64 und nvngx aus, nur auf DXMT und DXVK) prüft der Koordinator nach dem Einspielen selbst mit dem Spieletest; **ob es trägt, ist nicht belegt**. Für dich bleibt hier nur das Spielen auf D3DMetal.
 - 10 min mit dem Pad spielen. Achten: Bild, Ton, Pad in Ordnung?
 
 **5. Dead Island 2 am Fernseher · 20 min**

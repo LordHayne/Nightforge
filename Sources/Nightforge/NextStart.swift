@@ -42,6 +42,12 @@ enum NextStart {
         var filesFixed = false
         /// What a closer look asks for (CloserLook.step).
         var look = CloserLook.Step.none
+
+        /// The failed start was on D3DMetal: by its recipe, else by the way it was on.
+        var isOnD3DMetal: Bool {
+            if let recipe { return recipe.graphics == GraphicsLayer.d3dmetal.rawValue }
+            return ladder.indices.contains(index) && ladder[index].graphics == .d3dmetal
+        }
     }
 
     enum Step: Equatable {
@@ -82,6 +88,9 @@ enum NextStart {
         for diagnosis in failed.found {
             guard var remedy = diagnosis.remedy else { continue }
             if failed.antiCheat, case .dllsOff = remedy { continue }
+            // A jump out of the Reflex module on D3DMetal itself: the remedy is never applied there, so the same
+            // start again would change nothing – on to the next way.
+            if diagnosis.id == StartDiagnosis.reflexRule, failed.isOnD3DMetal { continue }
             if remedy == .noAVX, failed.recipe?.avx == false { continue }
             // A DLL the failed start had off already – its profile's, or Nightforge's for every game – isn't
             // what a start without it would change.

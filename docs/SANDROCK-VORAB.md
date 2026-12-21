@@ -56,5 +56,5 @@ also aus dem, was installiert wurde, nicht aus dem Laufwerk. Version, Programmko
   `unityplayer.dll`), `d3dmetal` trug (58 Ø FPS, tiefste 10 s 49, Bild nach 77 s). Ein Fehlschlag, er steht so in `fixtures/blind.json`.
 - Unity ist **2021.3**, nicht 2019.4; Zwischenware eos, steamworks, wwise; d3d11, 64 Bit, kein Anti-Cheat. Geladen wurde auch auf dem DXMT-Weg
   D3DMetals `nvapi64.dll`, das Reflex-Modul des Spiels springt dort auf 0.
-- Folge: die Regel „nvidia-interface“ greift jetzt auch bei diesem Sprung (nvapi64 und nvngx aus, derselbe Weg noch einmal). **Nicht belegt**, dass
-  Sandrock damit auf DXMT läuft; dafür fehlt der Lauf. Bild, Ton und Pad auf D3DMetal sind ungeprüft.
+- Folge: die Regel „nvidia-reflex“ greift bei diesem Sprung (nvapi64 und nvngx aus, derselbe Weg noch einmal), auf DXMT und DXVK, **nie auf D3DMetal**:
+  dort bleibt das Rezept wie in dem Lauf, der trug. **Nicht belegt**, dass Sandrock damit auf DXMT läuft; dafür fehlt der Lauf. Bild, Ton und Pad auf D3DMetal sind ungeprüft.
