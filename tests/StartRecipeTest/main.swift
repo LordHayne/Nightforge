@@ -217,7 +217,7 @@ struct StartRecipeTest {
               && ownOnDXMT.steps == nil && ownOnDXMT.startsLike(reflexOnDXMT) && ownOnDXVK.startsLike(reflexOnDXVK),
               "… in the recipe, the Direct3D DLLs as the layer has them: the same start as the Reflex remedy's (\(ownOnDXMT.dllOverrides))")
         check(own(.dxmt).lines(game: "OxyRail", layer: .dxmt, learned: none)
-              == ["OxyRail starts without D3DMetal (remedy apple-nvapi): nvapi64, nvngx stay unloaded on dxmt"],
+              == ["OxyRail keeps D3DMetal's NVIDIA libraries out (remedy apple-nvapi): nvapi64, nvngx stay unloaded on dxmt"],
               "one log line per start, with its id (\(own(.dxmt).lines(game: "OxyRail", layer: .dxmt, learned: none)))")
         check(own(.dxmt).lines(game: "G", layer: .dxmt, learned: reflexOff).isEmpty, "learned already: no line")
         let withReflex = aheadOf(.dxmt, winecx: true)

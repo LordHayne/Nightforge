@@ -64,7 +64,7 @@ struct StartRecipe: Codable, Equatable {
         var noAVX: Bool { applied.contains(where: \.noAVX) }
 
         /// For the log, one line per rule: "My Time at Sandrock brings GfxPluginNVIDIAReflex.dll (rule reflex-module): nvapi64,
-        /// nvngx stay unloaded on dxmt"; the app's own remedy as "OxyRail starts without D3DMetal (remedy apple-nvapi): …".
+        /// nvngx stay unloaded on dxmt"; the app's own remedy as "OxyRail keeps D3DMetal's NVIDIA libraries out (remedy apple-nvapi): …".
         /// Nothing for a rule whose remedy the game's lessons carry already (`learned`).
         func lines(game: String, layer: GraphicsLayer, learned: Learned) -> [String] {
             let known = Set(learned.dllsOff(on: layer))
@@ -75,7 +75,7 @@ struct StartRecipe: Codable, Equatable {
                 let effects = (missing.isEmpty ? [] : [missing.joined(separator: ", ") + " stay unloaded on \(layer.rawValue)"])
                     + (avx ? ["Rosetta's AVX stays off"] : [])
                 if rule.rule == StartRecipe.appleNVAPI.id {
-                    return "\(game) starts without D3DMetal (remedy \(rule.rule)): " + effects.joined(separator: "; ")
+                    return "\(game) keeps D3DMetal's NVIDIA libraries out (remedy \(rule.rule)): " + effects.joined(separator: "; ")
                 }
                 let what = rule.files.isEmpty ? "matches" : "brings " + rule.files.joined(separator: ", ")
                 return "\(game) \(what) (rule \(rule.rule)): " + effects.joined(separator: "; ")
