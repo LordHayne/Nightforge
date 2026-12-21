@@ -349,7 +349,12 @@ final class LibraryModel: ObservableObject {
     }
 
     private lazy var input = InputRouter()
-    private var inputStarted = false
+    /// True once the watchers of the app are going (startInput); a drawn view in a test never starts them.
+    private(set) var inputStarted = false
+    /// Set only by the tests' ModelWorld (no key, no setting: nothing in a build reaches it). A LibraryView drawn
+    /// for a picture then starts no watcher, no input, no Steam, no update check and no game test, whatever
+    /// this Mac is running: the processes of the test are real, only its home is not.
+    static var watchersOff = false
 
     init() {
         // A permit for the frame limit left from the last play doesn't outlast it: before any game can start.
@@ -483,8 +488,18 @@ final class LibraryModel: ObservableObject {
         input.refreshConnected()
     }
 
+    /// What the library's first appearance sets going: the one place a test's switch is looked at.
+    func libraryAppeared() {
+        guard !Self.watchersOff else { return }
+        startInput()
+        if games.isEmpty { reload() }
+        startBackgroundSteam()
+        if let notice = GameOptionsStore.takeMigrationNotice() { Toasts.shared.show(notice) }
+        GameTestRun.watch(self)  // only ever its switch starts a game test
+    }
+
     func startInput() {
-        guard !inputStarted else { return }
+        guard !inputStarted, !Self.watchersOff else { return }
         inputStarted = true
         MacIntegration.model = self
         // Left over from an earlier run whose Steam for Mac has ended since: a Steam the player

@@ -189,6 +189,9 @@ let levels: [(name: String, scale: CGFloat)] = [
         let view = LibraryView().environmentObject(model)
         let result = await draw(view, scale: level.scale, dialog: false, picture: "bibliothek-\(level.name)")
         check(!result.controls.isEmpty, "library at \(level.name): there are controls")
+        // The drawn view's onAppear started none of the app's watchers (they'd go on to this Mac's real processes).
+        check(!model.inputStarted, "library at \(level.name): no input, no watcher started by drawing it")
+        check(model.steamStartup == nil, "library at \(level.name): no Steam start begun by drawing it")
     }
     // A game's page, with the card beside the title.
     if let game = model.allGames.first {

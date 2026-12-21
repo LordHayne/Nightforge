@@ -305,13 +305,7 @@ struct LibraryView: View {
                     .padFocus("leftover.confirm", cornerRadius: 21, activate: { model.confirmLeftoverRemoval() })
             }
         }
-        .onAppear {
-            model.startInput()
-            if model.games.isEmpty { model.reload() }
-            model.startBackgroundSteam()
-            if let notice = GameOptionsStore.takeMigrationNotice() { Toasts.shared.show(notice) }
-            GameTestRun.watch(model)  // only ever its switch starts a game test
-        }
+        .onAppear { model.libraryAppeared() }
     }
 
     private var keepsLibrary: Bool { model.route.level == .library }

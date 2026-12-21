@@ -4,7 +4,9 @@
 //
 // Never from here: launch, startInput, connecting a store, anything with Steam for Mac. The model would go on to
 // the real processes of this Mac. The run.sh sets HOME and CFFIXED_USER_HOME; `begin` stops the test if it's the
-// real home all the same.
+// real home all the same. A LibraryView drawn here would start the app's watchers in its onAppear (startInput, Steam,
+// the update check): `begin` sets LibraryModel.watchersOff, which libraryAppeared and startInput look at, and
+// `startedNothing` is what a test asks afterwards.
 import AppKit
 import Foundation
 
@@ -30,6 +32,7 @@ enum ModelWorld {
             print("✗ the run.sh didn't give the test a home of its own")
             exit(1)
         }
+        LibraryModel.watchersOff = true
         TestDefaults.useWorkFolder()
         TestDrives.none()  // no drive, whatever is plugged into this Mac or mounted by another series meanwhile
         URLProtocol.registerClass(NoNetwork.self)

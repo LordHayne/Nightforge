@@ -107,9 +107,12 @@ Ohne Zuschauer gefahren: Bildfehler, Ton und Pad sind ungeprüft. Protokoll aus 
   **Unbelegt:** Ob andere Unity-Spiele mit diesem Modul dasselbe brauchen, ist nicht gesehen.
 - [ ] **REANIMAL auf D3DMetal:** Absturz nach 13 s (02:27, `EXCEPTION_ILLEGAL_INSTRUCTION`, WS2_32 ← THQGDSCore ← REANIMAL.exe, Steam: exit code 3), Netzwerkteil des Herausgebers, Ursache offen; D3DMetal gilt dort nicht als gescheitert (`fixtures/games.json`). Neuer Lauf nötig.
 - [ ] **`steam.exe` auf Priorität 4** neben Spielen: Ursache klären (App Nap?), dann entscheiden, ob das Skript etwas tun soll.
-- [ ] **`tests/TextScaleRenderTest` zeichnet die ganze `LibraryView`** und startet damit über `startInput()` die Wächter der App. Laut Code kann
+- [x] **`tests/TextScaleRenderTest` zeichnet die ganze `LibraryView`** und startet damit über `startInput()` die Wächter der App. Laut Code kann
   einer davon ein Steam für Mac beenden, das während der Kette geöffnet wird (gelesen am 21.12., nicht gesehen). Die Abfrage von Epics
   Gratisspiel ist seit dem 21.12. in `tests/Shared/ModelWorld.swift` abgeschaltet; die Wächter brauchen dasselbe.
+  **Gebaut:** `ModelWorld.begin()` setzt `LibraryModel.watchersOff`; `LibraryModel.libraryAppeared()` (statt des `onAppear`-Blocks in `LibraryView`)
+  und `startInput()` tun dann nichts. Kein Schlüssel, keine Einstellung, nur die Tests setzen es (`tests/test_library_watchers.py`); die Render-Reihe
+  prüft `inputStarted` (ohne den Schalter rot, Bilder gleich).
 
 ## Backlog 20.12. (`claude/backlog-04`)
 
