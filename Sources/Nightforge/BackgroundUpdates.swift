@@ -180,7 +180,7 @@ final class BackgroundUpdater: ObservableObject {
             releaseSteam(because: "no Steam of Nightforge's")
             return false
         }
-        switch steamRound.look(now: time, asleep: facts.asleep, macOpen: facts.macOpen, waiting: facts.waiting) {
+        switch steamRound.look(now: time, asleep: facts.asleep, macOpen: facts.macOpen, standing: facts.updates) {
         case .none:
             return false
         case .wake:

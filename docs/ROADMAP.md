@@ -158,7 +158,9 @@ wenn sie einer Version zugeordnet sind.
       (`docs/recherche/updates.md`, Phase 4.4).
       **Epic und GOG gebaut am 8.12.** (`BackgroundUpdates.swift`), Schalter ab Werk aus, Live-Test offen.
       **Steam (Windows) gebaut am 20.12.** (`SteamUpdates.swift`, `claude/backlog-b-04`): Manifeste vor Nightforges Steam-Start auf
-      `AutoUpdateBehavior 2`, Runde im Tor des Planers; Live-Test (T1) und Steam für Mac offen.
+      `AutoUpdateBehavior 2`, Runde im Tor des Planers; Live-Test (T1) und Steam für Mac offen. 21.12.: Ein Termin, den Steam vorher
+      eingetragen hat, gilt auch bei „2“ weiter; Nightforge setzt ihn jetzt mit auf „0“ (`claude/steam-appinfo-04`). Ob das wirkt,
+      ist noch nicht gesehen.
       **Entscheidung Thomas (13.12.):** Nightforge führt die Spiel-Updates selbst durch, Steam über `AutoUpdateBehavior`, Epic
       und GOG über legendary und gogdl. Nur im Leerlauf und am Netzteil, nie während eines Spiels.
 - [ ] Ton am AV-Receiver: ein „Audio-Doktor“ vor dem Start, der warnt, wenn Wine „7.1 wide“ oder Stereo

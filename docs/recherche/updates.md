@@ -94,6 +94,12 @@ Ich habe nur gelesen und gesucht. Am Nightforge-Repo ist nichts geändert, es ga
 - Manifeste nur bei beendetem Steam ändern. Steam hält sie im Speicher und schreibt sie beim Beenden zurück [Forum/Code]. Nightforge macht das bereits so (Engine.restartSteamInBackground).
 - `AutoUpdateBehavior` ist eine UI-Einstellung und bleibt erhalten. In Foren heißt es, sie werde gelegentlich nach Client-Updates überschrieben. Nightforge sollte sie daher bei jedem Steam-Start prüfen.
 - `StateFlags`, `UpdateResult`, `ScheduledAutoUpdate` und `Bytes*` verwaltet Steam selbst. Handänderungen sind nirgends dokumentiert.
+- **Nachtrag 21.12.2026, am eigenen Mac beobachtet** (`content_log.txt` und Manifeste, Windows-Client 1797451042, nur gelesen): `ScheduledAutoUpdate` ist der Termin als Unix-Zeit.
+  - Er ist genau die Zeit der Zeile „(Update delayed for N secs)“ plus N (an drei Einträgen nachgerechnet, auf die Sekunde).
+  - `AutoUpdateBehavior "2"` hebt ihn nicht auf: Zwei Spiele mit „2“, offenem Update und künftigem Termin lud Steam nach dem Start um 01:31 nicht. Eines kam 3 s nach dem Termin (01:53:33, „scheduler update : Priority First“ um 01:53:36), das andere wartet auf den 30.12.
+  - Drei Spiele lud Steam bei diesem Start sofort. Bei zweien war der Termin schon abgelaufen, sie belegen nichts für „2“. Beim dritten zeigt das Protokoll keinen Termin, sein Update fiel erst bei diesem Start auf. Am 8.12., bevor Nightforge „2“ setzte, hatte dasselbe Spiel für ein neues Update noch 53 132 s Aufschub bekommen. Das spricht dafür, dass „2“ neue Updates nicht mehr aufschiebt, ist aber ein Einzelfall.
+  - Ein Termin kann sein Update überleben: Der vom 14.12. (für den 24.12.) stand nach dem Update vom 17.12. noch da und galt am 20.12. für das nächste. Bei den Spielen, die der Planer selbst lud, steht danach „0“.
+  - **Unbewiesen:** ob eine von Hand gesetzte „0“ ein schon offenes Update auslöst. Nightforge setzt sie seit dem 21.12. zusammen mit der „2“, bei beendetem Steam (`SteamAutoUpdate.undated`). Der Live-Test steht aus (`docs/TODO.md`).
 - config.vdf: Die Einstellungen sind offiziell (UI), das Dateiformat nicht. Auch hier nur bei beendetem Steam schreiben.
 - CEF: -cef-enable-debugging geht bei Steams Selbst-Neustart verloren, die Markerdatei bleibt. Beides ist ohnehin rot.
 

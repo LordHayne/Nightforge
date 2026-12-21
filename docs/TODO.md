@@ -7,6 +7,22 @@ Umstieg auf winecx 4.7.3 mit D3DMetal (PR #7), dem Controller-Paket (PR #8) und 
 Neue Punkte unten in den passenden Abschnitt, Erledigtes löschen (die Geschichte steht im Git-Log).
 Jeder Punkt nennt, wo man anfängt.
 
+## Steam-Bibliothek nur mit den installierten Spielen (Befund Thomas 20.12. 23:56, `claude/steam-appinfo-04`)
+
+Der Filter „Steam“ zeigte nur noch die zwei Spiele auf diesem Mac; die gekauften zum Laden und die auf dem Laufwerk „Games“ (sonst mit
+„Schließ Games an“) fehlten. Ursache: Steams Windows-Client vom 17.12. schreibt kein `appcache/appinfo.vdf` mehr, sondern 256 Teile
+`appcache/appinfo/appinfo_00.vdf` … `_ff.vdf` (Version 30, Magic 0x0756442A, bei SteamDBs SteamAppInfo „v42“; Aufbau im Kommentar von
+`SteamCatalog.appInfoShard`). `SteamCatalog` las nur die eine Datei und gab ohne sie still einen leeren Katalog zurück: keine gekauften
+Spiele, und `markMissingDrives` hatte nichts zu markieren. Abhilfe: `SteamCatalog.appInfoSource` nimmt die Datei oder die Teile (liegen
+beide da, die zuletzt geschriebene); der Zwischenspeicher zählt die Teile und ihren Ordner mit; ein Teil, das sich nicht lesen lässt
+(Prüfsumme, unbekannte Version), fällt allein weg; ein unbekanntes Magic, ein fehlender Katalog und eine unbekannte packageinfo-Version
+stehen einmal je Lauf in wine.log („Steam catalog: …“, ohne Pfad). Alle Leser gehen über denselben Weg: Besitz, Demos, Mac-Fassungen,
+Startoptionen, Spielstand-Regeln, Lizenzen und die Frage in `LibraryModel`, ob Steam für Mac (noch Version 29) einen Katalog hat. Test in
+`tests/SteamOwnershipTest` (zwei Teile, eines leer, ein Indexeintrag länger als 80 Byte; ohne die Änderung 9 Prüfungen rot); lokal gegen
+den echten Ordner gelesen, alle 256 Teile lesbar.
+- [ ] Live: Nightforge neu starten; Bibliothek › Steam zeigt wieder alle gekauften Spiele, die nicht installierten mit Download-Pfeil,
+  die auf „Games“ mit „Schließ Games an“. In wine.log keine Zeile „Steam catalog:“.
+
 ## Backlog 20.12. (`claude/backlog-04`)
 
 Auf dem Nachtpaket (0c335af0), alles ohne Live-Test gebaut und in keinem Spiel gesehen. Alle offenen Kästchen dieser Datei sind geprüft
@@ -4466,14 +4482,22 @@ pixelgleich mit vorher, außer den Korrekturen unten. In der echten App prüfen:
     „Epic-, GOG- und Steam-Spiele aktuell halten“, ab Werk aus):
     - `SteamAutoUpdate.immediate`: ersetzt in einem Manifest nur den Wert „0“ von `AutoUpdateBehavior` durch „2“, kein anderes
       Byte; „1“, „2“, „3“, fehlender oder doppelter Schlüssel, nicht sauber lesbare Datei, schreibgeschützte Datei: unverändert.
+    - `SteamAutoUpdate.undated` (21.12., `claude/steam-appinfo-04`): setzt dazu einen noch kommenden Termin in `ScheduledAutoUpdate`
+      auf „0“ bei jedem Spiel auf „2“, auch ohne offenes Update (der Termin überlebt sein Update und hält das nächste auf; `justSet`
+      entfällt). Ein abgelaufener Termin,
+      „1“, „3“ und angehaltene Spiele (`StateFlags` 512, auch ihr `AutoUpdateBehavior`) bleiben, wie sie sind. Protokoll:
+      „Updates: Steam's later update date set to 0 for N games, before Steam starts“.
     - Angewendet in `Engine.startSteam`, nur im Zweig „Steam läuft sicher nicht“ (neben `SteamProgram.apply`), auf alle Bibliotheken
       aus `libraryfolders.vdf` ohne die von Steam für Mac, atomar. Kein eigener Neustart. `requestDownload` schreibt weiter „0“
       (bei ausgeschaltetem Schalter wie vorher; bei eingeschaltetem setzt der nächste Start es auf „2“).
     - Das Wann: `BackgroundUpdater` gibt Steam nach dem Tor des Planers (`UpdatePlanner.pause`, wie Epic/GOG) eine Runde
       (`SteamUpdateRound`): schläft Steam (SteamOnDemand), wird es geweckt (`wakeSteam`), 10 min für seine eigene Nachschau gehalten,
-      bei wartendem Update (Manifest: `StateFlags & 2` oder `TargetBuildID` ≠ `buildid` und ≠ 0) bis höchstens 6 h; Nachschau alle
-      6 h, bei wartendem Update stündlich. Nicht als wartend zählt, was Steam nicht von selbst lädt: angehalten (`StateFlags` 512),
-      kein Platz (`UpdateResult` 12), „nur beim Start“ (`AutoUpdateBehavior` 1). Den Mac hält die Runde nur wach, solange Steam
+      solange Steam wirklich lädt (Manifest `StateFlags` 1030) bis höchstens 6 h – eine Lücke von unter 10 min zwischen zwei Spielen
+      reißt die Runde nicht ab; ein Update, das nur wartet, hält sie nicht länger als die 10 min (21.12., `claude/steam-appinfo-04`;
+      vorher hielt eines, das Steam auf den 24.12. verschoben hatte, sechs Stunden und sperrte Epic/GOG). Nachschau alle 6 h, bei
+      wartendem Update stündlich. Nicht als wartend zählt, was Steam nicht von selbst lädt: angehalten (`StateFlags` 512),
+      kein Platz (`UpdateResult` 12), „nur beim Start“ (`AutoUpdateBehavior` 1), auf einen noch kommenden Termin
+      (`ScheduledAutoUpdate`) verschoben. Den Mac hält die Runde nur wach, solange Steam
       lädt (`SteamAutoUpdate.standing`, 20.12., `claude/backlog-funde-04`). Epic/GOG kommen erst, wenn Steams Runde zu ist (immer nur einer). Schließt das Tor, endet
       die Runde, Steam geht nach der gewöhnlichen Schlafregel, nichts wird beendet. Steam für Mac offen oder ein Mac-Spiel/-Download:
       Windows-Steam wird nicht geweckt. Protokoll: Zeilen „Updates: Steam …“.
@@ -4483,6 +4507,18 @@ pixelgleich mit vorher, außer den Korrekturen unten. In der echten App prüfen:
       mit noch laufender Verzögerungsanzeige. Alle drei Manifeste dort haben „0“; **ein Manifest mit anderem Wert gibt es nicht,
       die Wirkung von „2“ ist also hier nicht belegt** (nur der UI-Text und Forenberichte). Der Plan ist durch das Protokoll
       nicht widerlegt, aber T1 aus `updates.md` bleibt zu tun (`docs/LIVETEST-0.4.md`, A6).
+    - **Befund live (21.12., `content_log.txt` und Manifeste, nur gelesen):** „2“ hebt einen Termin nicht auf, den Steam schon
+      eingetragen hat. Nach dem Steam-Start um 01:31 standen zwei Spiele auf „2“ mit offenem Update und künftigem Termin; beide lud
+      Steam nicht. Das eine kam 3 s nach seinem Termin von selbst (Termin 01:53:33, „scheduler update : Priority First“ 01:53:36), das
+      andere (Termin 30.12.) wartet weiter. Ein drittes ohne Termin, dessen Update erst bei diesem Start auffiel, lud sofort. Der
+      Termin überlebt außerdem sein Update: einer vom 14.12. galt am 20.12. auch für das nächste. Einzelheiten in
+      `docs/recherche/updates.md`, 1.4.
+    - [ ] **Live, unbewiesen:** Ob Steam ein offenes Update mit `ScheduledAutoUpdate "0"` und „2“ beim nächsten Start sofort lädt oder
+      einen neuen Termin setzt. Schalter an, Steam aus, Steam-Start durch Nightforge; dann in `wine.log` die Zeile oben, in
+      `content_log.txt` „scheduler update“ ohne „(Update delayed for … secs)“ für das Spiel, dessen Termin am 30.12. liegt.
+    - Erledigt (21.12.): Ein Spiel auf „2“ ohne offenes Update verliert seinen künftigen Termin jetzt auch (vorher „Offen gelassen“).
+      Findet Steam im Lauf ein neues Update und setzt einen Termin, wartet es bis dahin oder bis zum nächsten Steam-Start durch
+      Nightforge; die Runde hält dafür nicht mehr.
     - **Offen:** Steam für Mac bleibt außen vor (zwei Steams, eine Anmeldung; strikt abwechselnd wäre eine eigene Arbeit). config.vdf
       `AllowDownloadsDuringGameplay`/`AutoUpdateWindowEnabled` nicht angefasst. Eine Steam-Runde zeigt auf Home nichts (kein
       „wird aktualisiert“), nur die Protokollzeilen. Läuft Steam schon mit „0“ im Speicher, gilt „2“ erst beim nächsten Start
