@@ -154,13 +154,15 @@ class BlindFromLogTest(unittest.TestCase):
         log = self.log(PLAN_LINES)
         empty = folder / "none.json"
         empty.write_text('{"games": [{"key": "steam.7"}]}', encoding="utf-8")
+        # Rules of their own, from before every start above: the repository's get a new date with every rule.
+        rules = folder / "way-rules.json"
+        rules.write_text('{"changed": "2026-12-13T13:55:28Z"}', encoding="utf-8")
         argv = ["--evidence", str(evidence), "--log", str(log), "--games", str(empty), "--blind", str(empty),
-                "--rules", str(ROOT / "profiles" / "way-rules.json")]
+                "--rules", str(rules)]
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             self.assertEqual(tool.main(argv + ["--json"]), 0)
         entries = json.loads(out.getvalue())
-        # the repository's rules are from 13.12., before every start above
         self.assertEqual([e["name"] for e in entries], ["Alpha", "Beta"])
         self.assertNotIn(str(folder), out.getvalue())
         out = io.StringIO()
@@ -168,6 +170,12 @@ class BlindFromLogTest(unittest.TestCase):
             self.assertEqual(tool.main(argv), 0)
         self.assertIn("2 clear", out.getvalue())
         self.assertNotIn(str(folder), out.getvalue())
+        # Rules newer than the starts: none of them can count as blind.
+        rules.write_text('{"changed": "2099-01-01T00:00:00Z"}', encoding="utf-8")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(tool.main(argv + ["--json"]), 0)
+        self.assertEqual(json.loads(out.getvalue()), [])
 
     def test_a_soft_proof_counts_as_known(self):
         """games.json keeps games proven only before the strict count apart ("soft"); they aren't blind either."""
