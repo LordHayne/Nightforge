@@ -180,19 +180,25 @@ enum SteamAutoUpdate {
 
     /// The most that goes on in these libraries: one update loading, else one waiting.
     static func standing(in steamapps: [URL], now: Date = Date(), fileManager: FileManager = .default) -> Standing {
-        var most = Standing.nothing
+        open(in: steamapps, now: now, fileManager: fileManager).most
+    }
+
+    /// The same with the games' names, the loading ones first.
+    static func open(in steamapps: [URL], now: Date = Date(), fileManager: FileManager = .default) -> (most: Standing, names: [String]) {
+        var loading: [String] = [], waiting: [String] = []
         for folder in steamapps {
             let files = (try? fileManager.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
             for file in files where file.lastPathComponent.hasPrefix("appmanifest_") && file.pathExtension == "acf" {
                 guard let state = VDF.parse(contentsOf: file)?["AppState"] else { continue }
+                let name = state["name"]?.string ?? state["appid"]?.string ?? "?"
                 switch standing(state, now: now) {
-                case .loading: return .loading
-                case .waiting: most = .waiting
+                case .loading: loading.append(name)
+                case .waiting: waiting.append(name)
                 case .nothing: break
                 }
             }
         }
-        return most
+        return (loading.isEmpty ? waiting.isEmpty ? .nothing : .waiting : .loading, loading.sorted() + waiting.sorted())
     }
 }
 

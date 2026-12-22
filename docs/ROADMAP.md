@@ -193,6 +193,8 @@ wenn sie einer Version zugeordnet sind.
       `UpdatesPanel.swift`). Live-Test (A6c) offen.
       **Entscheidung Thomas (13.12.):** Nightforge führt die Spiel-Updates selbst durch, Steam über `AutoUpdateBehavior`, Epic
       und GOG über legendary und gogdl. Nur im Leerlauf und am Netzteil, nie während eines Spiels.
+      **Steam für Mac gebaut am 22.12.** (`MacUpdates.swift`, `claude/mac-updates-04`): Ist 5 min niemand am Mac, startet Nightforge
+      Steam für Mac unsichtbar, lässt es fällige Updates laden und stellt danach das Windows-Steam wieder her. Live-Test offen.
 - [ ] Ton am AV-Receiver: ein „Audio-Doktor“ vor dem Start, der warnt, wenn Wine „7.1 wide“ oder Stereo
       aushandelt, und eine Lösung anbietet. Vorher der DENON-Vergleich (a: wie jetzt, b: 2 Kanäle,
       c: „7.1 Rear Surround“), `docs/recherche/engines.md` › Audio.

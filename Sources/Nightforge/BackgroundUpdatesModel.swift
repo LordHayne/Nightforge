@@ -88,6 +88,75 @@ extension LibraryModel: UpdateWork {
         return true
     }
 
+    var nobodyAtTheMac: Bool { IdleRest.nobodyThere(idle: InputRouter.secondsSinceUse) }
+
+    var lastMacUpdates: MacUpdateRound.Last? {
+        get { MacUpdateRound.Last(defaults: .standard) }
+        set { newValue?.keep(in: .standard) }
+    }
+
+    func macUpdateFacts() async -> MacUpdateFacts? {
+        let games = allGames.filter { $0.platform == .mac && $0.provider == .steam && $0.isInstalled }
+        guard SetupModel.isComplete, !games.isEmpty, MacSteam.isInstalled else { return nil }
+        var facts = MacUpdateFacts(busy: macUpdatesInTheWay || Engine.gameRanRecently, nobodyThere: nobodyAtTheMac)
+        let began = steamSwitch.macUpdatesBegan
+        let seen = await Engine.offMain { () -> MacUpdateFacts in
+            var seen = MacUpdateFacts()
+            let updates = SteamAutoUpdate.open(in: LibraryScanner.libraryFolders(steamRoot: MacSteam.root, bottle: MacSteam.bottle))
+            (seen.updates, seen.names) = (updates.most, updates.names)
+            (seen.running, seen.signedIn) = (MacSteam.isRunning, MacSteam.signedIn)
+            func written(_ log: String) -> Date? {
+                (try? FileManager.default.attributesOfItem(atPath: MacSteam.root.appendingPathComponent("logs/\(log)").path))?[.modificationDate] as? Date
+            }
+            if let began {
+                seen.asksForSignIn = !seen.signedIn && MacSteam.waitingForCredentials(since: began)
+                seen.lastSign = written("content_log.txt")
+                // Its updater writes several lines a second while it's at it, and none once the client runs.
+                seen.updatingItself = !seen.signedIn && (written("bootstrap_log.txt").map { $0 >= began && Date().timeIntervalSince($0) < 60 } ?? false)
+                return seen
+            }
+            let account = MacSteam.account, windows = SteamLogin.rememberedAccount(steamRoot: Engine.steamRoot)
+            seen.ready = account != nil && (windows == nil || windows == account) && OfflineReadiness.accountRemembered(steamRoot: MacSteam.root)
+                // A drive that's unplugged: Steam for Mac isn't started without its games.
+                && games.allSatisfy { FileManager.default.fileExists(atPath: LibraryScanner.steamapps(of: $0).appendingPathComponent("appmanifest_\($0.appID).acf").path) }
+                && games.allSatisfy { ExternalDrive.free(at: $0.installDir) >= UpdatePlanner.minimumFree }
+            // The Windows Steam at something of its own: coming up, updating itself, loading a game's update.
+            seen.busy = Engine.isSteamRunning && (!Engine.steamSignedIn && !Engine.sessionReplaced()
+                || SteamBootstrap(steamRoot: Engine.steamRoot) == .installing
+                || SteamAutoUpdate.standing(in: SteamAutoUpdate.ownLibraries(steamRoot: Engine.steamRoot, bottle: Engine.bottle)) == .loading)
+            return seen
+        }
+        facts.busy = facts.busy || seen.busy
+        (facts.ready, facts.running, facts.signedIn) = (seen.ready, seen.running, seen.signedIn)
+        (facts.asksForSignIn, facts.updatingItself) = (seen.asksForSignIn, seen.updatingItself)
+        (facts.updates, facts.names, facts.lastSign) = (seen.updates, seen.names, seen.lastSign)
+        if facts.signedIn { steamSwitch.macUpdatesSignedIn() }
+        return facts
+    }
+
+    private var macUpdatesInTheWay: Bool {
+        gameUnderWay || awaitingSteam || launchNeedsConfirmation || macSteamBusy || macDownloading || move != nil
+            || uninstallingID != nil || GameTest.active || playerUpdates.holdsSteam
+            || MacUpdateRound.makesRoom(windowsDownload: downloads.contains { SteamSwitch.usesWindowsSteam($0) }, nobodyThere: nobodyAtTheMac)
+    }
+
+    func beginMacUpdates() async -> Bool {
+        // The player may be reading in a window of the Windows Steam's, without touching anything.
+        guard await !SteamWindow.isOpen(), await Engine.offMain({ !MacSteam.isRunning }) else { return false }
+        guard !macUpdatesInTheWay, nobodyAtTheMac else { return false }  // looked at last: it may have changed meanwhile
+        await steamSwitch.beginMacUpdates().value
+        return true
+    }
+
+    func endMacUpdates() {
+        steamSwitch.endMacUpdates(facts: { [self] in
+            var facts = steamFacts
+            facts.moving = facts.moving || uninstallingID != nil
+            return facts
+        }, restartWindows: { await self.restartWindowsSteam() })
+        reload(quiet: true)
+    }
+
     /// Quitting: no update loads once Nightforge is gone, unlike a download the player asked for – neither the background's
     /// nor the player's own (GOG's record of it and a start afterwards need Nightforge). What's loaded stays for next time.
     func stopUpdatesForQuit() {

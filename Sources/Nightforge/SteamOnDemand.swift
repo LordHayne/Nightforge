@@ -30,7 +30,7 @@ struct SteamOnDemand {
         var gameBusy = false
         /// One of Nightforge's Steam's games is downloading.
         var downloading = false
-        /// A Mac version downloads through Steam for Mac, which this Steam signing in would sign out.
+        /// A Mac version downloads or updates through Steam for Mac, which this Steam signing in would sign out.
         var macDownload = false
         /// A game within the last five minutes: Steam may still be uploading its cloud saves.
         var gameRanRecently = false
@@ -135,7 +135,7 @@ extension LibraryModel {
         var facts = SteamOnDemand.Facts(onBattery: power.onBattery, inFront: NSApp.isActive, nobodyThere: nobodyThere,
                                         gameBusy: gameUnderWay || awaitingSteam || launchNeedsConfirmation,
                                         downloading: downloads.contains { $0.provider == .steam && $0.platform == .windows },
-                                        macDownload: macDownloading,
+                                        macDownload: macDownloading || steamSwitch.macUpdating,
                                         gameRanRecently: Engine.gameRanRecently,
                                         otherWork: move != nil || uninstallingID != nil || GameTest.active || !SetupModel.isComplete
                                             || macSteamBusy || backgroundUpdates.holdsSteam  // its round of updates (SteamAutoUpdate)
@@ -197,7 +197,8 @@ extension LibraryModel {
             await previous?.value
             guard let wine = await Engine.installedWine() else { return }
             let facts = steamFacts
-            switch SteamOnDemand.wakeWay(macGameBusy: macSteamBusy, macDownload: facts.macDownload, macRunning: facts.macSteamRunning,
+            switch SteamOnDemand.wakeWay(macGameBusy: macSteamBusy, macDownload: facts.macDownload || steamSwitch.macUpdating,
+                                         macRunning: facts.macSteamRunning,
                                          macOurs: facts.macSteamOurs, forStart: forStart) {
             case .stay:
                 steamOnDemand.stayAsleep()

@@ -203,6 +203,10 @@ final class SteamSwitch {
         didSet { Engine.windowsSteamHeldBack = macHasAccount }
     }
     private var afterMac: Task<Void, Never>?
+    /// Steam for Mac has its turn to bring its games up to date, with nobody at the Mac (MacUpdateRound), since then.
+    private(set) var macUpdatesBegan: Date?
+    var macUpdating: Bool { macUpdatesBegan != nil }
+    private var macUpdatesStart: Task<Void, Never>?
     /// The switch back has got to starting the Windows Steam: a start waits for that to finish
     /// rather than calling it off halfway (settle).
     private var restartingWindows = false
@@ -329,7 +333,7 @@ final class SteamSwitch {
     /// would sign in after it and sign it out. A signed-in (or already signed-out) one goes
     /// alongside: Steam for Mac signing in signs it out anyway, and nothing waits for it.
     func makeWayForMac(facts: Facts, phase: (LaunchPhase) -> Void) async {
-        if afterMac != nil { phase(.startingSteamForMac) }  // a switch back under way: no wait without a word
+        if afterMac != nil || macUpdating { phase(.startingSteamForMac) }  // a switch back under way: no wait without a word
         await settle()
         macTakesAccount()
         var facts = facts
@@ -359,13 +363,78 @@ final class SteamSwitch {
         }
     }
 
+    /// Steam for Mac's turn to update its games: the Windows Steam goes, then Steam for Mac starts out of sight – with its
+    /// windows held back even if its sign-in has run out. The account is its own from the first line on, before any wait:
+    /// a start that comes meanwhile finds it so (`settle`).
+    func beginMacUpdates(stopWindows: @escaping () async -> Bool = SteamSwitch.stopWindowsForMacUpdates) -> Task<Void, Never> {
+        macUpdatesBegan = Date()
+        macTakesAccount()
+        let back = afterMac  // a switch back still under way finishes first
+        let start = Task {
+            await back?.value
+            guard !Task.isCancelled else { return }
+            macTakesAccount()  // the switch back gave it back
+            if await stopWindows() { windowsStopped = true }
+            guard !Task.isCancelled else { return }
+            MacSteam.hold(true)
+            MacSteam.start()
+            // Until macOS lists it: a start that takes over now has to find it running, or it would be there twice.
+            for _ in 0..<40 where !MacSteam.isRunning { try? await Task.sleep(for: .milliseconds(250)) }
+        }
+        macUpdatesStart = start
+        return start
+    }
+
+    /// True when it was running, and so has to come back afterwards.
+    nonisolated static func stopWindowsForMacUpdates() async -> Bool {
+        guard Engine.isSteamRunning, let wine = await Engine.installedWine() else { return false }
+        try? await Engine.stopSteam(wine, reason: "Steam for Mac gets its turn to update its games")
+        return true
+    }
+
+    /// Signed in, its windows are the window guard's to hide again, which lets the player call them up.
+    func macUpdatesSignedIn() {
+        if macUpdating { MacSteam.hold(false) }
+    }
+
+    /// The updates' turn is over: Steam for Mac quits and the Windows Steam starts again if it ran before – as after a Mac
+    /// version (`switchesBackAfterMac`), so not when a game or a download needs Steam for Mac by now. Nothing to do when a
+    /// start has taken over (`settle`).
+    func endMacUpdates(facts: @escaping () -> Facts, restartWindows: @escaping () async -> Void) {
+        guard macUpdating else { return }
+        let start = macUpdatesStart
+        start?.cancel()
+        macUpdatesOver()
+        afterMac = Task {
+            await start?.value
+            while facts().moving, !Task.isCancelled { try? await Task.sleep(for: .seconds(1)) }  // it stops and starts its Steam itself
+            guard !Task.isCancelled else { return }
+            let now = facts()
+            if now.macSteamRunning {
+                guard Self.switchesBackAfterMac(now) else { return }
+                await Task { await MacSteam.quit() }.value
+            }
+            guard !Task.isCancelled else { return }
+            restartingWindows = true
+            defer { restartingWindows = false }
+            await restartWindowsIfNeeded(restartWindows)
+        }
+    }
+
+    private func macUpdatesOver() {
+        (macUpdatesBegan, macUpdatesStart) = (nil, nil)
+        MacSteam.hold(false)
+        macGivesAccountBack()
+    }
+
     /// Before a Windows game starts through Nightforge's Steam, or the Windows downloads get their
     /// turn: Steam for Mac goes when it should (its last game's save first), and a Windows Steam
     /// that Nightforge quit or Steam for Mac signed out starts again – `restartWindows`, which
     /// returns once it has signed in.
     func makeWayForWindows(facts: Facts, phase: (LaunchPhase) -> Void, restartWindows: () async -> Void) async {
-        if afterMac != nil { phase(.startingSteam) }  // a switch back under way: no wait without a word
-        await settle()
+        if afterMac != nil || macUpdating { phase(.startingSteam) }  // a switch back under way: no wait without a word
+        var facts = facts
+        if await settle() { (facts.macSteamRunning, facts.macSteamOurs) = (MacSteam.isRunning, MacSteam.startedByNightforge) }
         macGivesAccountBack()
         if Self.quitsMacForWindows(facts) {
             GameLog.note("Steam switch: Steam for Mac makes way for the Windows Steam at \(GameLog.clock())")
@@ -386,12 +455,23 @@ final class SteamSwitch {
 
     /// A switch back under way: called off while it waits for a save, waited for once it quits
     /// Steam for Mac, and to the end once it starts the Windows Steam – called off then, that Steam
-    /// would come up behind the start's back.
-    private func settle() async {
-        guard let task = afterMac else { return }
+    /// would come up behind the start's back. Steam for Mac's turn to update its games ends here too: it's left running, for
+    /// the start to use or to quit. True then.
+    @discardableResult
+    private func settle() async -> Bool {
+        let updating = macUpdating
+        if updating {
+            GameLog.note("Steam switch: a start takes over from Steam for Mac's updates at \(GameLog.clock())")
+            let start = macUpdatesStart
+            start?.cancel()
+            await start?.value
+            if macUpdating { macUpdatesOver() }
+        }
+        guard let task = afterMac else { return updating }
         if !restartingWindows { task.cancel() }
         await task.value
         afterMac = nil
+        return updating
     }
 
     func macTakesAccount() { macHasAccount = true }

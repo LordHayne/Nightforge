@@ -113,11 +113,26 @@ protocol UpdateWork: AnyObject {
     func steamUpdateFacts() async -> SteamUpdateFacts?
     /// Brings a sleeping Steam up for an update round; false when something keeps it down.
     func wakeSteamForUpdates() async -> Bool
+    /// Nobody has touched the Mac for a while: only then does Steam for Mac get its turn.
+    var nobodyAtTheMac: Bool { get }
+    /// Steam for Mac and its games; nil: none to see to.
+    func macUpdateFacts() async -> MacUpdateFacts?
+    /// Its last round.
+    var lastMacUpdates: MacUpdateRound.Last? { get set }
+    /// The Windows Steam goes, Steam for Mac starts out of sight; false when something is in the way.
+    func beginMacUpdates() async -> Bool
+    /// And back: Steam for Mac quits, unless something needs it by now, and the Windows Steam is as it was.
+    func endMacUpdates()
 }
 
 extension UpdateWork {
     func steamUpdateFacts() async -> SteamUpdateFacts? { nil }
     func wakeSteamForUpdates() async -> Bool { false }
+    var nobodyAtTheMac: Bool { false }
+    func macUpdateFacts() async -> MacUpdateFacts? { nil }
+    var lastMacUpdates: MacUpdateRound.Last? { get { nil } set {} }
+    func beginMacUpdates() async -> Bool { false }
+    func endMacUpdates() {}
 }
 
 /// Runs the plan: one update at a time, stepping aside whenever the planner says wait.
@@ -131,6 +146,7 @@ final class BackgroundUpdater: ObservableObject {
     var now: () -> Date = Date.init
     private var planner = UpdatePlanner()
     private var steamRound = SteamUpdateRound()
+    private var macRound = MacUpdateRound()
     /// Steam's round goes on: its sleep rule (SteamOnDemand) waits for it.
     var holdsSteam: Bool { steamRound.holding }
     /// Where the decisions are written down ("Updates: …").
@@ -153,6 +169,7 @@ final class BackgroundUpdater: ObservableObject {
         guard work.updatesEnabled else {
             await stepAside()
             releaseSteam(because: "the switch is off")
+            releaseMac()
             return
         }
         let conditions = work.updateConditions
@@ -160,6 +177,9 @@ final class BackgroundUpdater: ObservableObject {
         planner.observe(conditions, now: time)
         if let pause = planner.pause(conditions, now: time) {
             releaseSteam(because: "\(pause)")
+            // The player looks at Settings or a game's options: that needs no Steam, and Steam for Mac loads on (a move or
+            // an uninstall does need it, which its own facts say).
+            if pause != .busy || !macRound.holding { releaseMac() } else { _ = await lookAtMac(time) }
             return await stepAside()
         }
         if let updating {
@@ -171,10 +191,56 @@ final class BackgroundUpdater: ObservableObject {
             return await work.checkForUpdates()
         }
         guard job == nil else { return }
-        // One at a time: Steam's round, once begun, is left to finish before Epic's or GOG's turn.
+        // One at a time: Steam's round, once begun, is left to finish before Epic's or GOG's turn. So is Steam for Mac's.
+        if macRound.holding, await lookAtMac(time) { return }
         if steamRound.holding, await lookAtSteam(time) { return }
         if let next = planner.next(work.updateCandidates, open: conditions.open, now: time) { return start(next) }
-        _ = await lookAtSteam(time)
+        if await lookAtSteam(time) { return }
+        _ = await lookAtMac(time)
+    }
+
+    /// Steam for Mac's turn, last of all: with nobody at the Mac it's started out of sight, given the time, and quit again
+    /// (MacUpdateRound). True while the round holds.
+    private func lookAtMac(_ time: Date) async -> Bool {
+        guard let work, macRound.holding || work.nobodyAtTheMac && MacUpdateRound.mayBegin(after: work.lastMacUpdates, waiting: true, now: time)
+        else { return false }
+        guard let facts = await work.macUpdateFacts() else {
+            releaseMac()
+            return false
+        }
+        switch macRound.look(facts, last: work.lastMacUpdates, now: time) {
+        case .none:
+            return false
+        case .begin:
+            guard await work.beginMacUpdates() else {
+                _ = macRound.release()
+                work.lastMacUpdates = .init(at: time, end: .busy)
+                log("Updates: Steam for Mac isn't started, something is in the way; the next try is in an hour")
+                return false
+            }
+            log("Updates: Steam for Mac starts out of sight, nobody is at the Mac; "
+                + (facts.names.isEmpty ? "it looks for updates" : "waiting: \(facts.names.joined(separator: ", "))"))
+            return true
+        case .hold:
+            work.keepAwake(updating: facts.updates == .loading ? facts.names.first ?? "Steam" : nil)
+            return true
+        case .over(let end):
+            macOver(end)
+            return false
+        }
+    }
+
+    private func macOver(_ end: MacUpdateRound.End) {
+        guard let work else { return }
+        work.lastMacUpdates = .init(at: now(), end: end)
+        log("Updates: Steam for Mac's round is over: \(end.words)")
+        if job == nil { work.keepAwake(updating: nil) }
+        work.endMacUpdates()
+    }
+
+    /// The gate closed, or the switch went off: Steam for Mac's round ends.
+    private func releaseMac() {
+        if macRound.release() { macOver(.gate) }
     }
 
     /// Steam's turn: it loads by itself once it's up and its games are set to update at once (`SteamAutoUpdate`, written

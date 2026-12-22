@@ -40,6 +40,21 @@ final class FakeWork: UpdateWork {
         return wakeAnswer
     }
 
+    var nobodyAtTheMac = true
+    var mac: MacUpdateFacts?
+    var lastMacUpdates: MacUpdateRound.Last?
+    var beginAnswer = true
+    var macLooks = 0
+    func macUpdateFacts() async -> MacUpdateFacts? {
+        macLooks += 1
+        return mac
+    }
+    func beginMacUpdates() async -> Bool {
+        asked.append("begin mac")
+        return beginAnswer
+    }
+    func endMacUpdates() { asked.append("end mac") }
+
     func finish(_ with: StoreUpdate) { outcome = with }
 }
 
@@ -459,17 +474,256 @@ struct BackgroundUpdatesTest {
         check(off.asked.isEmpty && !third.holdsSteam, "switch off: nothing")
     }
 
+    // MARK: - Steam for Mac's turn
+
+    typealias Mac = MacUpdateRound
+
+    /// One look at a round, `seconds` after the start; the facts of a Steam for Mac that is up and signed in, changed by `change`.
+    static func macLook(_ round: inout Mac, _ seconds: TimeInterval, last: Mac.Last? = nil, _ change: (inout MacUpdateFacts) -> Void = { _ in }) -> Mac.Step {
+        var facts = MacUpdateFacts(ready: true, running: true, nobodyThere: true, signedIn: true)
+        change(&facts)
+        return round.look(facts, last: last, now: start.addingTimeInterval(seconds))
+    }
+
+    static func macBegun(_ change: (inout MacUpdateFacts) -> Void = { _ in }) -> Mac {
+        var round = Mac()
+        let step = macLook(&round, 0) { ($0.running, $0.signedIn) = (false, false); change(&$0) }
+        check(step == .begin && round.holding, "it begins")
+        return round
+    }
+
+    static func macRound() {
+        // When it may begin.
+        let off: (inout MacUpdateFacts) -> Void = { ($0.running, $0.signedIn) = (false, false) }
+        let hindrances: [(String, (inout MacUpdateFacts) -> Void)] = [
+            ("not set up, signed out or no room", { $0.ready = false }), ("somebody at the Mac", { $0.nobodyThere = false }),
+            ("a game or a download", { $0.busy = true }), ("open by the player's hand", { $0.running = true }),
+        ]
+        for (name, change) in hindrances {
+            var round = Mac()
+            check(macLook(&round, 0, { off(&$0); $0.updates = .waiting; change(&$0) }) == .none && !round.holding, "\(name): not begun")
+        }
+        func may(_ end: Mac.End, _ hours: Double, waiting: Bool) -> Bool {
+            Mac.mayBegin(after: .init(at: start, end: end), waiting: waiting, now: start.addingTimeInterval(hours * 3600))
+        }
+        check(Mac.mayBegin(after: nil, waiting: false, now: start), "never looked: it may")
+        check(!may(.through, 23.9, waiting: false) && may(.through, 24, waiting: false), "nothing waits: once a day")
+        check(!may(.through, 5.9, waiting: true) && may(.through, 6, waiting: true), "an update is due: six hours after the last round")
+        check(!may(.waiting, 5.9, waiting: true) && may(.stuck, 6, waiting: true), "not loaded: again after six hours")
+        check([.playerBack, .busy, .gone, .gate].allSatisfy { !may($0, 0.9, waiting: true) && may($0, 1, waiting: false) }, "cut off: made up for after an hour")
+        check(!may(.signIn, 23.9, waiting: true) && may(.signIn, 24, waiting: true), "it asks for a sign-in: a day, whatever waits")
+        check(may(.through, -1, waiting: false), "the clock was set back: it may")
+
+        // Valheim, 13.12.2026: up at 00:19:08, signed in 5 s later, the update's date long over by now: it loads at once.
+        var valheim = macBegun { ($0.updates, $0.names) = (.waiting, ["Valheim"]) }
+        check(macLook(&valheim, 2, { $0.signedIn = false; $0.updates = .waiting }) == .hold, "coming up")
+        check(macLook(&valheim, 15, { $0.updates = .loading; $0.lastSign = start.addingTimeInterval(14) }) == .hold, "loads")
+        check(macLook(&valheim, 60, { $0.updates = .loading; $0.lastSign = start.addingTimeInterval(14); $0.nobodyThere = false }) == .hold,
+              "the player comes back: it loads on")
+        check(macLook(&valheim, 90, { $0.nobodyThere = false }) == .hold, "done, another may follow")
+        check(macLook(&valheim, 121, { $0.nobodyThere = false }) == .over(.through) && !valheim.holding, "nothing followed: over")
+
+        // The same day as it was: the update found and put off by four hours – to Nightforge nothing to wait for (`standing`).
+        var putOff = macBegun()
+        check(macLook(&putOff, 5) == .hold && macLook(&putOff, 5 + Mac.lookFor - 1) == .hold, "it gets three minutes from its sign-in on")
+        check(macLook(&putOff, 5 + Mac.lookFor) == .over(.through), "then it's quit")
+
+        // Nobody back, an update due and not loaded.
+        var idle = macBegun()
+        _ = macLook(&idle, 5) { $0.updates = .waiting }
+        check(macLook(&idle, 5 + Mac.lookFor, { $0.updates = .waiting }) == .over(.waiting), "due, and it doesn't load: over, it still waits")
+        // The player is back before anything loads.
+        var back = macBegun()
+        _ = macLook(&back, 5)
+        check(macLook(&back, 30, { $0.nobodyThere = false }) == .hold, "a due one begins within seconds: a minute is left to it")
+        check(macLook(&back, 65, { $0.nobodyThere = false }) == .over(.playerBack), "then it makes room")
+        var backWaiting = macBegun()
+        _ = macLook(&backWaiting, 5)
+        check(macLook(&backWaiting, 65, { $0.nobodyThere = false; $0.updates = .waiting }) == .over(.playerBack), "also with one waiting: made up for in an hour")
+
+        // Two games one after the other; the pause between them.
+        var two = macBegun()
+        _ = macLook(&two, 5) { $0.updates = .loading }
+        check(macLook(&two, 1000, { $0.updates = .loading; $0.lastSign = start.addingTimeInterval(980) }) == .hold
+              && macLook(&two, 1000 + Mac.lookFor - 1, { $0.updates = .waiting }) == .hold
+              && macLook(&two, 1200, { $0.updates = .loading; $0.lastSign = start.addingTimeInterval(1190) }) == .hold, "the next one loads: held")
+        // Loading without a line in its log.
+        check(macLook(&two, 1190 + Mac.stall - 1, { $0.updates = .loading; $0.lastSign = start.addingTimeInterval(1190) }) == .hold
+              && macLook(&two, 1190 + Mac.stall, { $0.updates = .loading; $0.lastSign = start.addingTimeInterval(1190) }) == .over(.stuck), "stuck for twenty minutes: over")
+        var old = macBegun()
+        check(macLook(&old, 5, { $0.updates = .loading; $0.lastSign = start.addingTimeInterval(-9 * 86400) }) == .hold,
+              "a log nine days old at the start isn't a stall")
+        var long = macBegun()
+        _ = macLook(&long, 5) { $0.updates = .loading }
+        check(macLook(&long, Mac.longest, { $0.updates = .loading; $0.lastSign = start.addingTimeInterval(Mac.longest) }) == .over(.tooLong), "six hours at most")
+
+        // Its sign-in.
+        var asks = macBegun()
+        check(macLook(&asks, 10, { $0.signedIn = false; $0.asksForSignIn = true }) == .over(.signIn), "it asks for a sign-in: over at once")
+        var never = macBegun()
+        check(macLook(&never, Mac.signInFor - 1, { $0.signedIn = false }) == .hold
+              && macLook(&never, Mac.signInFor, { $0.signedIn = false }) == .over(.signIn), "it never signs in: three minutes")
+        var itself = macBegun()
+        check(macLook(&itself, 170, { $0.signedIn = false; $0.updatingItself = true }) == .hold
+              && macLook(&itself, 200, { ($0.running, $0.signedIn, $0.updatingItself) = (false, false, true) }) == .hold
+              && macLook(&itself, 200 + Mac.signInFor - 1, { $0.signedIn = false }) == .hold, "it updates itself and starts again: the time counts from there")
+        check(macLook(&itself, 390) == .hold && macLook(&itself, 390 + Mac.lookFor) == .over(.through), "and it gets its look")
+
+        // It goes away, or something needs a Steam.
+        var gone = macBegun()
+        check(macLook(&gone, 30, off) == .hold && macLook(&gone, 60, off) == .over(.gone), "it never came up: over after a minute")
+        var quit = macBegun()
+        _ = macLook(&quit, 5)
+        check(macLook(&quit, 20, off) == .over(.gone), "quit while it looked: over")
+        var signedOut = macBegun()
+        _ = macLook(&signedOut, 5)
+        check(macLook(&signedOut, 20, { $0.signedIn = false }) == .over(.gone), "signed out by the other Steam: over")
+        var game = macBegun()
+        _ = macLook(&game, 5) { $0.updates = .loading }
+        check(macLook(&game, 20, { $0.updates = .loading; $0.busy = true }) == .over(.busy), "a game: over, though it loads")
+
+        check(Mac.makesRoom(windowsDownload: true, nobodyThere: false), "the player downloads a Windows game: the update makes room")
+        check(!Mac.makesRoom(windowsDownload: true, nobodyThere: true), "a paused one with nobody there keeps nothing back")
+        check(!Mac.makesRoom(windowsDownload: false, nobodyThere: false), "no download, no reason")
+
+        // A second round knows nothing of the first.
+        check(macLook(&game, 7200, last: .init(at: start, end: .busy), off) == .begin
+              && macLook(&game, 7200 + 5, { $0.updates = .nothing }) == .hold && macLook(&game, 7200 + 5 + Mac.lookFor - 1) == .hold, "a new round, a full look")
+
+        // Kept across Nightforge's starts.
+        let defaults = TestDefaults.suite("macupdates")
+        check(Mac.Last(defaults: defaults) == nil, "nothing kept yet")
+        Mac.Last(at: start, end: .waiting).keep(in: defaults)
+        check(Mac.Last(defaults: defaults) == Mac.Last(at: start, end: .waiting), "kept and read back")
+        defaults.set(["at": start, "end": "whatever"], forKey: Mac.Last.key)
+        check(Mac.Last(defaults: defaults) == nil, "an end it doesn't know: as if never looked")
+    }
+
+    @MainActor static func macRunner() async {
+        let work = FakeWork(), updater = BackgroundUpdater()
+        var lines: [String] = [], time = start
+        updater.work = work
+        updater.log = { lines.append($0) }
+        updater.now = { time }
+        work.nobodyAtTheMac = false
+        work.mac = MacUpdateFacts(ready: true, nobodyThere: true, updates: .waiting, names: ["Valheim"])
+        await updater.look()  // the stores are asked first
+        await updater.look()
+        check(work.asked == ["check"] && work.macLooks == 0, "somebody at the Mac: not even looked at")
+        work.nobodyAtTheMac = true
+        await updater.look()
+        check(work.asked == ["check", "begin mac"] && lines.last == "Updates: Steam for Mac starts out of sight, nobody is at the Mac; waiting: Valheim", "nobody there: begun, \(lines)")
+
+        work.steam = SteamUpdateFacts(asleep: true, macOpen: false, updates: .waiting)
+        work.updateCandidates = [game("a", "Anno")]
+        work.mac = MacUpdateFacts(ready: true, running: true, nobodyThere: true, signedIn: true, updates: .loading, names: ["Valheim"])
+        time += 15
+        await updater.look()
+        await settle()
+        check(work.awake == "Valheim" && !work.asked.contains("wake steam") && !updater.isUpdating, "it loads: the Mac stays awake, the others wait")
+        work.nobodyAtTheMac = false
+        work.mac?.nobodyThere = false
+        work.updateConditions.playerBusy = true
+        time += 15
+        await updater.look()
+        check(work.awake == "Valheim" && !work.asked.contains("end mac"), "the player is back and opens Settings: it loads on")
+        work.updateConditions.playerBusy = false
+        work.mac = MacUpdateFacts(ready: true, running: true, signedIn: true)
+        time += 15
+        await updater.look()
+        check(work.awake == nil && !work.asked.contains("end mac"), "through: the Mac may sleep, another game may follow")
+        time += Mac.gap
+        await updater.look()
+        await settle()
+        check(work.asked.contains("end mac") && work.lastMacUpdates == .init(at: time, end: .through) && lines.contains { $0.hasSuffix("round is over: nothing is left to load") },
+              "nothing followed: back to the Windows Steam, written down")
+        check(updater.isUpdating, "and Epic's turn in the same look")
+        work.finish(.updated)
+        await settle()
+
+        // The gate closes.
+        let play = FakeWork(), second = BackgroundUpdater()
+        second.work = play
+        second.log = { _ in }
+        var secondTime = start
+        second.now = { secondTime }
+        play.mac = MacUpdateFacts(ready: true, nobodyThere: true)
+        await second.look()
+        await second.look()
+        play.mac = MacUpdateFacts(ready: true, running: true, nobodyThere: true, signedIn: true, updates: .loading)
+        await second.look()
+        check(play.awake == "Steam", "no name known: Steam's")
+        play.updateConditions.gameOrStart = true
+        await second.look()
+        check(play.asked == ["check", "begin mac", "end mac"] && play.lastMacUpdates?.end == .gate && play.awake == nil, "a game starts: over at once")
+        play.updateConditions.gameOrStart = false
+        play.mac = MacUpdateFacts(ready: true, nobodyThere: true, updates: .waiting)
+        secondTime = start.addingTimeInterval(Mac.cutRetry - 1)
+        let looks = play.macLooks
+        await second.look()
+        check(play.macLooks == looks, "not looked at again before the hour is over")
+        secondTime = start.addingTimeInterval(Mac.cutRetry)
+        await second.look()
+        check(play.asked.filter { $0 == "begin mac" }.count == 2, "then made up for")
+        play.updatesEnabled = false
+        await second.look()
+        check(play.asked.last == "end mac", "the switch goes off: over")
+
+        // Something in the way of the start; and Windows' round before it.
+        let blocked = FakeWork(), third = BackgroundUpdater()
+        third.work = blocked
+        third.log = { _ in }
+        third.now = { start }
+        blocked.mac = MacUpdateFacts(ready: true, nobodyThere: true)
+        blocked.beginAnswer = false
+        await third.look()
+        await third.look()
+        await third.look()
+        check(blocked.asked == ["check", "begin mac"] && blocked.lastMacUpdates?.end == .busy, "in the way: not begun, nothing to end, an hour's pause")
+        let both = FakeWork(), fourth = BackgroundUpdater()
+        fourth.work = both
+        fourth.log = { _ in }
+        fourth.now = { start }
+        both.steam = SteamUpdateFacts(asleep: false, macOpen: false, updates: .nothing)
+        both.mac = MacUpdateFacts(ready: true, nobodyThere: true, updates: .waiting)
+        await fourth.look()
+        await fourth.look()
+        await fourth.look()
+        check(fourth.holdsSteam && !both.asked.contains("begin mac"), "the Windows Steam looks first")
+    }
+
+    static func openNames() throws {
+        let lib = FileManager.default.temporaryDirectory.appendingPathComponent("macopen-\(UUID().uuidString)/steamapps")
+        defer { try? FileManager.default.removeItem(at: lib.deletingLastPathComponent()) }
+        try FileManager.default.createDirectory(at: lib, withIntermediateDirectories: true)
+        func put(_ id: Int, _ name: String, _ text: String) throws {
+            try text.replacingOccurrences(of: "\t\"appid\"", with: "\t\"name\"\t\t\"\(name)\"\n\t\"appid\"")
+                .write(to: lib.appendingPathComponent("appmanifest_\(id).acf"), atomically: true, encoding: .utf8)
+        }
+        let over = "\(Int(start.timeIntervalSince1970) - 9 * 86400)", later = "\(Int(start.timeIntervalSince1970) + 14874)"
+        try put(1, "Dying Light", manifest(1, behavior: "0"))
+        try put(2, "Tomb Raider", manifest(2, behavior: "0", flags: 6, target: 200, scheduled: later))
+        check(SteamAutoUpdate.open(in: [lib], now: start) == (.nothing, []), "none, and one put off to a date to come: nothing to start Steam for")
+        try put(892970, "Valheim", manifest(892970, behavior: "0", flags: 6, scheduled: over))
+        check(SteamAutoUpdate.open(in: [lib], now: start) == (.waiting, ["Valheim"]), "Valheim as it stood on 22.12.: its date is over, it's due")
+        try put(4, "Asphalt", manifest(4, behavior: "0", flags: 6 | 1024))
+        check(SteamAutoUpdate.open(in: [lib], now: start) == (.loading, ["Asphalt", "Valheim"]), "one loads: it comes first")
+    }
+
     static func main() async {
         planner()
         await runner()
         do {
             try manifests()
             try dates()
+            try openNames()
         } catch {
             check(false, "the test's own files: \(error)")
         }
         steamRound()
         await steamRunner()
+        macRound()
+        await macRunner()
         print(failures == 0 ? "✓ BackgroundUpdatesTest" : "\(failures) failures")
         exit(failures == 0 ? 0 : 1)
     }

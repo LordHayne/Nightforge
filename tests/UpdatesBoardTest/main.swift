@@ -103,6 +103,33 @@ func after(_ seconds: TimeInterval) -> Date { start.addingTimeInterval(seconds) 
     check(PadRules.back(.init(downloads: true, highlight: true)) == .downloads, "B closes the open list first")
 }
 
+// MARK: - Steam for Mac's own load
+
+/// Its manifest says how far it is only once it pauses or ends; what it has received says it meanwhile.
+@MainActor func macLoads() {
+    let root = URL(fileURLWithPath: "/nowhere/Steam", isDirectory: true)
+    var game = Game(appID: 892970, name: "Valheim", bottle: Bottle(name: "Steam for Mac", url: root), steamRoot: root, steamExeWindowsPath: "",
+                    installDir: root.appendingPathComponent("steamapps/common/Valheim", isDirectory: true), sizeOnDisk: 0)
+    let state = UpdateState(flags: 1030, toDownload: 1_000_000_000, downloaded: 0)
+    let begun = Date(timeIntervalSince1970: 1_800_000_000)
+    func percents(_ done: (Double) -> Double?) -> [Int??] {
+        var loads = SteamLoads()
+        return [0, 200, 400, 600].map { seconds in
+            loads.look([game.gameID: LibraryModel.macProgress(game, state, fraction: { _ in done(seconds) })], running: { _ in true }, now: begun.addingTimeInterval(seconds))[game.gameID]
+        }
+    }
+    game.platform = .mac
+    let moving = percents { $0 / 1000 }
+    check(moving == [.some(.some(0)), .some(.some(20)), .some(.some(40)), .some(.some(60))], "ten minutes of loading, its manifest silent: \(moving)")
+    check(percents { _ in 0.3 }.last! == nil, "nothing comes in for five minutes: it waits again")
+    check(LibraryModel.macProgress(game, state, fraction: { _ in nil }) == state, "not known: as the manifest says")
+    var waits = state
+    waits = UpdateState(flags: 6, toDownload: 1_000_000_000, downloaded: 0)
+    check(LibraryModel.macProgress(game, waits, fraction: { _ in 0.5 }) == waits, "one that waits isn't asked about")
+    game.platform = .windows
+    check(LibraryModel.macProgress(game, state, fraction: { _ in 0.5 }) == state, "nor a Windows game")
+}
+
 // MARK: - The real model
 
 /// What the scan leaves running comes in first: the launchers' cards (read off main, then a moment later) and the look at
@@ -362,6 +389,7 @@ struct UpdatesBoardTest {
         check(!EpicFreeGames.isOn, "nothing here asks a store")
         rules()
         steamLoads()
+        macLoads()
         pad()
         await model()
         await layout()

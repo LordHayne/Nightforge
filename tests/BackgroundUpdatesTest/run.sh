@@ -8,5 +8,5 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT  # the test program goes with it
 SOURCES=$(ls Sources/Nightforge/*.swift | grep -v '/App.swift$')
 # shellcheck disable=SC2086
-swiftc -parse-as-library -o "$WORK/test" $SOURCES tests/BackgroundUpdatesTest/main.swift
+swiftc -parse-as-library -o "$WORK/test" $SOURCES tests/Shared/TestDefaults.swift tests/BackgroundUpdatesTest/main.swift
 "$WORK/test"

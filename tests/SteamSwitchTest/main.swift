@@ -169,6 +169,95 @@ struct SteamSwitchTest {
         print(arguments.contains("--test-home") ? "✓ Steam for Mac stays in a test home" : "✓ SteamSwitch")
     }
 
+    /// Steam for Mac's turn to update its games, with the stand-in: what each way out leaves behind.
+    @MainActor static func macUpdates() async {
+        func facts(_ change: (inout SteamSwitch.Facts) -> Void = { _ in }) -> SteamSwitch.Facts {
+            var facts = SteamSwitch.Facts(macSteamRunning: MacSteam.isRunning, macSteamOurs: MacSteam.startedByNightforge)
+            change(&facts)
+            return facts
+        }
+        func wait(_ what: String, _ done: () -> Bool) async {
+            let deadline = Date().addingTimeInterval(20)
+            while !done(), Date() < deadline { try? await Task.sleep(for: .milliseconds(50)) }
+            check(done(), what)
+        }
+        var restarts = 0
+        let restart: () async -> Void = { restarts += 1 }
+
+        // Through: the Windows Steam ran, so it comes back.
+        let through = SteamSwitch()
+        await through.beginMacUpdates(stopWindows: { true }).value
+        check(MacSteam.isRunning && MacSteam.startedByNightforge && through.macUpdating && through.macHasAccount && through.windowsStopped,
+              "its turn: it runs, started by Nightforge, and has the account")
+        await wait("it signs in by itself") { MacSteam.signedIn }
+        through.macUpdatesSignedIn()
+        check(MacSteam.isRunning && through.macUpdating, "signed in, it goes on")
+        through.endMacUpdates(facts: { facts() }, restartWindows: restart)
+        check(!through.macUpdating && !through.macHasAccount, "over: the account is free at once")
+        await wait("it's quit, and the Windows Steam starts again") { !MacSteam.isRunning && restarts == 1 }
+        through.endMacUpdates(facts: { facts() }, restartWindows: restart)
+        try? await Task.sleep(for: .milliseconds(200))
+        check(restarts == 1 && !through.windowsStopped, "a second end does nothing")
+
+        // The Windows Steam slept: it sleeps on.
+        let slept = SteamSwitch()
+        await slept.beginMacUpdates(stopWindows: { false }).value
+        slept.endMacUpdates(facts: { facts() }, restartWindows: restart)
+        await wait("quit") { !MacSteam.isRunning }
+        try? await Task.sleep(for: .milliseconds(200))
+        check(restarts == 1, "it wasn't running before: it isn't started")
+
+        // Play of a Windows game: the facts are from before Steam for Mac was up.
+        let windows = SteamSwitch()
+        let before = facts()
+        await windows.beginMacUpdates(stopWindows: { true }).value
+        await windows.makeWayForWindows(facts: before, phase: { _ in }, restartWindows: restart)
+        check(!MacSteam.isRunning && restarts == 2 && !windows.macUpdating && !windows.macHasAccount, "a Windows game starts: Steam for Mac goes, the Windows Steam comes")
+        windows.endMacUpdates(facts: { facts() }, restartWindows: restart)
+        try? await Task.sleep(for: .milliseconds(200))
+        check(restarts == 2, "the updater's own end comes late: nothing more happens")
+
+        // Play while the Windows Steam is still going: Steam for Mac isn't started at all.
+        let early = SteamSwitch()
+        let stopping = early.beginMacUpdates(stopWindows: { try? await Task.sleep(for: .milliseconds(400)); return true })
+        check(early.macHasAccount && early.macUpdating, "the account is taken from the first moment, before anything waits")
+        try? await Task.sleep(for: .milliseconds(50))
+        await early.makeWayForWindows(facts: before, phase: { _ in }, restartWindows: restart)
+        await stopping.value
+        check(!MacSteam.isRunning && restarts == 3 && !early.macHasAccount, "called off before it began: only the Windows Steam comes back")
+
+        // Play of a Mac version: Steam for Mac is there already.
+        let mac = SteamSwitch()
+        await mac.beginMacUpdates(stopWindows: { true }).value
+        await mac.makeWayForMac(facts: facts { $0.macGameBusy = true }, phase: { _ in })
+        check(MacSteam.isRunning && mac.macHasAccount && !mac.macUpdating, "a Mac version starts: it stays up and keeps the account")
+        mac.endMacUpdates(facts: { facts { $0.macGameBusy = true } }, restartWindows: restart)
+        try? await Task.sleep(for: .seconds(2))
+        check(MacSteam.isRunning && mac.macHasAccount && restarts == 3, "and the updater's own end doesn't take either away")
+        mac.macGivesAccountBack()
+        await MacSteam.quit()
+
+        // The gate closes before the start has got to the Steams.
+        let gate = SteamSwitch()
+        await gate.beginMacUpdates(stopWindows: { true }).value
+        gate.endMacUpdates(facts: { facts { $0.macGameBusy = true } }, restartWindows: restart)
+        try? await Task.sleep(for: .seconds(2))  // the stand-in takes a second to quit, if it's told to
+        check(MacSteam.isRunning && restarts == 3 && gate.windowsStopped, "a Mac version is starting: Steam for Mac stays, the Windows Steam is known to be owed")
+        await gate.makeWayForWindows(facts: facts(), phase: { _ in }, restartWindows: restart)
+        check(!MacSteam.isRunning && restarts == 4, "and comes back with the next Windows game")
+
+        // A game moves to another drive: that stops and starts its Steam itself.
+        let moving = SteamSwitch()
+        await moving.beginMacUpdates(stopWindows: { true }).value
+        var move = true
+        moving.endMacUpdates(facts: { facts { $0.moving = move } }, restartWindows: restart)
+        try? await Task.sleep(for: .milliseconds(300))
+        check(MacSteam.isRunning && restarts == 4, "a move: it's left alone")
+        move = false
+        await wait("and quit after it") { !MacSteam.isRunning && restarts == 5 }
+        check(!Engine.windowsSteamHeldBack, "nothing holds the Windows Steam back any more")
+    }
+
     /// Run in a home of its own (HOME and CFFIXED_USER_HOME): the player's Steam for Mac – in
     /// /Applications on the dev Mac, maybe running – is none of its business, and Valve's never runs
     /// there: it would start itself again in the real home (TestSteam). The stand-in goes through a
@@ -249,6 +338,7 @@ struct SteamSwitchTest {
         check(console.contains("ExecuteSteamURL: \"steam://run/275850\""), "a steam:// command reaches the running one")
         await MacSteam.quit()
         check(!MacSteam.isRunning, "it quits")
+        await macUpdates()
 
         // MARK: Nothing of the real Steam for Mac meanwhile
         let leaked = TestSteam.leaks(TestSteam.processes(), since: began, realHome: TestSteam.realHome, testHome: path(home))

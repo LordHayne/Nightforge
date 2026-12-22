@@ -44,7 +44,7 @@ extension LibraryModel {
             return
         }
         let seen = await Engine.offMain { () -> (states: [GameID: UpdateState], windows: Bool) in
-            let states = Dictionary(games.compactMap { game in LibraryScanner.updateState(of: game).map { (game.gameID, $0) } },
+            let states = Dictionary(games.compactMap { game in LibraryScanner.updateState(of: game).map { (game.gameID, Self.macProgress(game, $0)) } },
                                     uniquingKeysWith: { first, _ in first })
             return (states, states.values.contains(where: \.isRunning) && Engine.isSteamRunning)
         }
@@ -55,6 +55,16 @@ extension LibraryModel {
         if !over.isSubset(of: updatesBoard.through) { reload(quiet: true) }
         updatesBoard.through = over
         refreshUpdates()
+    }
+
+    /// Steam for Mac writes how far it is only when it pauses or ends: by the manifest alone its update stood still, and after
+    /// five minutes the list said it waits (SteamLoads.stall). What it has received says it, as for its downloads.
+    nonisolated static func macProgress(_ game: Game, _ state: UpdateState,
+                                        fraction: (Int) -> Double? = { MacSteamProgress.fraction(appID: $0) }) -> UpdateState {
+        guard game.platform == .mac, state.isRunning, state.toDownload > 0, let done = fraction(game.appID) else { return state }
+        var state = state
+        (state.toStage, state.staged) = (state.toDownload, done * state.toDownload)
+        return state
     }
 
     /// The ring: a click, or A with the pad, whose highlight then goes into the list.
