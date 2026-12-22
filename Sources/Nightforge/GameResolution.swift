@@ -79,15 +79,14 @@ enum GameResolution {
             notes.append("\(key.split(separator: "\\").last ?? ""): \(unitySize(values).map { "\($0) → " } ?? "")\(size)")
         }
         // Eidos-Montréal's and Crystal Dynamics' games: Fullscreen, FullscreenWidth, FullscreenHeight.
-        let fitted = screenKeysFitted()
         for key in screenKeys(inRegistry: registry, gameName: game.name) {
-            let mark = game.gameID.key + "|" + key.lowercased()
-            let values = dwordValues(inRegistry: registry, key: key)
-            let changes = screenKeyChanges(values, size: size, firstFit: !fitted.contains(mark))
-            if !changes.isEmpty, !Engine.importRegistry(registryImport(key: key, values: changes), wine: wine) { continue }
-            noteScreenKeyFitted(mark)
-            guard !changes.isEmpty else { continue }
-            notes.append("\(key.split(separator: "\\").last ?? ""): \(changes.keys.contains { $0.caseInsensitiveCompare("Fullscreen") == .orderedSame } ? "window → " : "")\(size)")
+            let mark = screenMark(game.gameID, key: key), known = screenKnown(mark)
+            let plan = screenPlan(dwordValues(inRegistry: registry, key: key), size: size, known: known)
+            if !plan.changes.isEmpty, !Engine.importRegistry(registryImport(key: key, values: plan.changes), wine: wine) { continue }
+            noteScreen(mark, plan.next)
+            guard !plan.changes.isEmpty else { continue }
+            notes.append("\(key.split(separator: "\\").last ?? ""): "
+                         + (known == .waiting ? "no picture since the last time, again → " : plan.wasWindow ? "window → " : "") + "\(size)")
         }
         // A game whose profile says where it keeps its resolution (its own format).
         if let saved = profile?.resolution, let file = savedFile(saved, installDir: game.installDir, places: places),
@@ -462,32 +461,73 @@ enum GameResolution {
     /// Letters and digits, lower case: "Marvel's Guardians of the Galaxy" → "marvelsguardiansofthegalaxy".
     static func plainName(_ name: String) -> String { String(name.lowercased().filter { $0.isLetter || $0.isNumber }) }
 
-    /// What makes such a key full screen at `size`. One set to a window stays one – the player's – except
-    /// the first time Nightforge sees it: the game sets its first window itself (Guardians of the Galaxy:
-    /// 1280×720 at its first start, 9.11.2026). Exclusive or not stays the game's.
-    static func screenKeyChanges(_ values: [String: UInt32], size: Size, firstFit: Bool) -> [String: UInt32] {
+    /// What Nightforge knows of such a key from the starts before.
+    enum ScreenKnown: String {
+        /// Full screen when the game last started, no picture since. A window found now is the game's own: its
+        /// start on DXMT failed for want of Direct3D 12 and put its first window back within five seconds
+        /// (Guardians of the Galaxy, 22.12.2026), and that window then passed for the player's at every start.
+        case waiting
+        /// A picture came since: from then on a window is the player's, who had a menu to pick it in.
+        case seen
+        /// Fitted by a Nightforge up to 22.12.2026, which noted it before the start had shown anything.
+        case before
+    }
+
+    /// The window Guardians of the Galaxy sets itself (9.11. and 22.12.2026).
+    static let firstWindow = Size(width: 1280, height: 720)
+
+    /// What to write so that the game starts in full screen at `size`, and what is known of the key once that's done.
+    /// A window stays one when it's the player's (`ScreenKnown.seen`). One an older Nightforge left can't be told: at the
+    /// game's own size it's taken for the game's, once; at another the player picked it. Exclusive or not stays the game's.
+    /// After a start without a picture everything is written again, whatever the file says: user.reg lags the
+    /// wineserver's copy by up to half a minute, and the next way starts sooner than that.
+    static func screenPlan(_ values: [String: UInt32], size: Size,
+                           known: ScreenKnown?) -> (changes: [String: UInt32], next: ScreenKnown?, wasWindow: Bool) {
         func name(_ wanted: String) -> String? { values.keys.sorted().first { $0.caseInsensitiveCompare(wanted) == .orderedSame } }
-        guard let mode = name("Fullscreen"), size.width > 0, size.height > 0 else { return [:] }
-        if values[mode] == 0, !firstFit { return [:] }
-        var changes: [String: UInt32] = [:]
-        if values[mode] == 0 { changes[mode] = 1 }
-        for (wanted, value) in [("FullscreenWidth", UInt32(size.width)), ("FullscreenHeight", UInt32(size.height))] {
-            let key = name(wanted) ?? wanted
-            if values[key] != value { changes[key] = value }
+        guard let mode = name("Fullscreen"), size.width > 0, size.height > 0 else { return ([:], known, false) }
+        let width = name("FullscreenWidth") ?? "FullscreenWidth", height = name("FullscreenHeight") ?? "FullscreenHeight"
+        let isWindow = values[mode] == 0
+        if isWindow {
+            let own = values[width] == UInt32(firstWindow.width) && values[height] == UInt32(firstWindow.height)
+            if known == .seen || known == .before && !own { return ([:], .seen, true) }
         }
-        return changes
+        var wanted = [width: UInt32(size.width), height: UInt32(size.height)]
+        if isWindow || known == .waiting { wanted[mode] = isWindow ? 1 : values[mode] }
+        return (known == .waiting ? wanted : wanted.filter { values[$0.key] != $0.value }, .waiting, isWindow)
     }
 
-    /// The keys Nightforge has fitted once ("<game>|<key>"): from then on a window in them is the player's.
-    static func screenKeysFitted(_ defaults: UserDefaults = .standard) -> Set<String> {
-        Set(defaults.stringArray(forKey: "resolutionScreenKeysFitted") ?? [])
+    private static let screensKey = "resolutionScreens"
+    /// `fit` runs beside the main thread, a picture is noted on it.
+    private static let screensLock = NSLock()
+
+    /// "<game>|<key>", as the notes name it.
+    static func screenMark(_ game: GameID, key: String) -> String { game.key + "|" + key.lowercased() }
+
+    static func screenKnown(_ mark: String, _ defaults: UserDefaults = .standard) -> ScreenKnown? {
+        if let noted = (defaults.dictionary(forKey: screensKey)?[mark] as? String).flatMap(ScreenKnown.init) { return noted }
+        return (defaults.stringArray(forKey: "resolutionScreenKeysFitted") ?? []).contains(mark) ? .before : nil
     }
 
-    static func noteScreenKeyFitted(_ mark: String, _ defaults: UserDefaults = .standard) {
-        var marks = defaults.stringArray(forKey: "resolutionScreenKeysFitted") ?? []
-        guard !marks.contains(mark) else { return }
-        marks.append(mark)
-        defaults.set(marks, forKey: "resolutionScreenKeysFitted")
+    static func noteScreen(_ mark: String, _ known: ScreenKnown?, _ defaults: UserDefaults = .standard) {
+        guard let known, known != .before else { return }
+        screensLock.withLock {
+            var noted = defaults.dictionary(forKey: screensKey) ?? [:]
+            guard noted[mark] as? String != known.rawValue else { return }
+            noted[mark] = known.rawValue
+            defaults.set(noted, forKey: screensKey)
+        }
+    }
+
+    /// The game showed its picture, or ran long enough to count as working (LaunchHealth): what its keys say when it
+    /// ends may be the player's choice.
+    static func screenSeen(_ game: GameID, _ defaults: UserDefaults = .standard) {
+        screensLock.withLock {
+            guard var noted = defaults.dictionary(forKey: screensKey) else { return }
+            let waiting = noted.filter { $0.key.hasPrefix(game.key + "|") && $0.value as? String == ScreenKnown.waiting.rawValue }
+            guard !waiting.isEmpty else { return }
+            for mark in waiting.keys { noted[mark] = ScreenKnown.seen.rawValue }
+            defaults.set(noted, forKey: screensKey)
+        }
     }
 
     /// Games whose resolution Nightforge leaves alone, by GameID key: for live tries with a settings

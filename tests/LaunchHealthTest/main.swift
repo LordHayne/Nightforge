@@ -46,6 +46,22 @@ struct LaunchHealthTest {
 
     static func main() {
         TestDefaults.useWorkFolder()
+        // MARK: The game's own screen settings (GameResolution): a picture, or a start that worked, settles them
+        let framed = GameID(key: "epic.Framed")!, settings = GameResolution.screenMark(framed, key: "Software\\Square Enix\\Framed")
+        let framedWays = [LaunchAttempt(graphics: .dxmt)]
+        GameResolution.noteScreen(settings, .waiting)
+        LaunchHealth.recordStart(framed, framedWays)
+        LaunchHealth.reset(framed)
+        check(GameResolution.screenKnown(settings) == .waiting, "a start and a layer chosen by hand say nothing of the screen")
+        LaunchHealth.pictureShown(framed)
+        LaunchHealth.reset(framed)
+        check(GameResolution.screenKnown(settings) == .seen, "its picture came: kept, also when the player chooses a layer afterwards")
+        GameResolution.noteScreen(settings, .waiting)
+        LaunchHealth.confirm(framed, framedWays, way: "another")
+        check(GameResolution.screenKnown(settings) == .waiting, "a start on a way the game has left proves nothing")
+        LaunchHealth.confirm(framed, framedWays)
+        check(GameResolution.screenKnown(settings) == .seen, "a start that worked counts without the curtain's word")
+
         // MARK: Ladders
         check(ids(GameAnalysis(apis: [.d3d11])) == ["dxmt", "dxvk"], "DirectX 11: DXMT, then DXVK")
         check(ids(GameAnalysis(apis: [.d3d11]), #"{"graphics": "dxvk"}"#) == ["dxvk", "dxmt"], "a profile's layer goes first")

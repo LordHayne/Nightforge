@@ -575,6 +575,7 @@ enum LaunchHealth {
     static func confirm(_ game: GameID, _ attempts: [LaunchAttempt], way: String? = nil, recipe: StartRecipe? = nil) {
         var state = load(game, attempts)
         if let way, !attempts.indices.contains(state.index) || attempts[state.index].id != way { return }
+        GameResolution.screenSeen(game)  // also where the curtain never sank for it
         state.confirmed = true
         state.drew(on: state.index)
         state.proof = proof
@@ -1016,6 +1017,7 @@ enum LaunchHealth {
     /// the watch off.
     static func pictureShown(_ game: GameID, at date: Date = Date()) {
         UserDefaults.standard.set(date, forKey: pictureKey(game))
+        GameResolution.screenSeen(game)
     }
 
     /// Whether the curtain sank for the game since `start`.
