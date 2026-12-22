@@ -150,7 +150,24 @@ struct StartDiagnosisTest {
         check(named(noAdapter, on: .d3dmetal, started: ["d3dmetal"]) == nil, "on D3DMetal itself")
         // No start would follow on that layer.
         check(named(noAdapter, started: ["d3dmetal", "dxmt"]) == nil, "D3DMetal had its start in this Play")
-        check(named(noAdapter, NextStart.Failed(ladder: [d3dmetal, dxmt, dxvk], index: 1)) == nil, "D3DMetal came before it on the ladder")
+        let before = NextStart.Failed(ladder: [d3dmetal, dxmt, dxvk], index: 1)
+        check(named(noAdapter, before) == "d3dmetal", "D3DMetal came before it on the ladder, without a start in this Play: it is the next one")
+        check(named(noAdapter, before, started: ["d3dmetal", "dxmt"]) == nil, "… with one: the player's")
+        check(named(noAdapter, NextStart.Failed(ladder: [d3dmetal, dxmt, dxvk], index: 2), on: .dxvk, started: ["dxvk"]) == "d3dmetal", "… from the last way as well")
+
+        // What a cause rules out – and what it only doesn't point to.
+        func out(_ ids: [String], _ ladder: [LaunchAttempt], at index: Int = 0) -> [Int] {
+            NextStart.ruledOut(by: ids.map { StartDiagnosis(id: $0, because: "", remedy: nil) }, in: ladder, at: index)
+        }
+        let wined3d = LaunchAttempt(graphics: .wined3d), dx11 = LaunchAttempt(graphics: .dxmt, arguments: ["-dx11"]), dx11k = LaunchAttempt(graphics: .dxvk, arguments: ["-dx11"])
+        check(out(["needs-d3d12"], [dxmt, dxvk, d3dmetal, wined3d]) == [0, 1, 3], "DirectX 12 needed: every way but D3DMetal")
+        check(out(["refused-switch"], [dx11, dx11k, d3dmetal, dxmt]) == [0, 1], "a switch refused: every way that has it")
+        check(out(["refused-switch"], [dx11, LaunchAttempt(graphics: .dxvk, arguments: ["-nolauncher"])]) == [0], "… not one with another")
+        check(out(["direct3d9"], [d3dmetal, dxmt, dxvk, wined3d]) == [0, 1] && out(["loads-direct3d9"], [d3dmetal, dxmt, dxvk, wined3d]) == [0, 1],
+              "Direct3D 9 without a device: D3DMetal and DXMT, not DXVK's own way")
+        check(out(["graphics-crash", "graphics-failed", "illegal-instruction", "said", "missing-runtime"], [dxmt, dxvk, d3dmetal]).isEmpty && out([], [dxmt, dxvk]).isEmpty,
+              "a crash, or an end without a word, rules out nothing")
+        check(out(["needs-d3d12"], []).isEmpty, "no ladder, nothing on it")
         check(named(noAdapter, NextStart.Failed()) == nil, "a layer chosen by hand: no ladder, no other way")
         check(named(noAdapter, NextStart.Failed(ladder: [dxmt, dxvk])) == "d3dmetal"
               && named(noAdapter, NextStart.Failed(ladder: [dxmt, dxvk]), ready: false) == nil, "a ladder without it: only where D3DMetal is to be had")

@@ -149,6 +149,21 @@ enum NextStart {
         return answers.flatMap { answers in following.first { answers(ladder[$0]) } } ?? following.first
     }
 
+    /// The ways a failed start's cause rules out for this game, whatever comes next: not the ones it merely doesn't point to.
+    /// Without DirectX 12 none can answer a game that needs it, a switch the game refused is refused on every way that has it,
+    /// and Direct3D 9 that got no device is the same DXVK's on D3DMetal and DXMT – DXVK's own way isn't meant by that. A
+    /// crash in a graphics DLL or an end without a word rules out nothing.
+    static func ruledOut(by found: [StartDiagnosis], in ladder: [LaunchAttempt], at index: Int) -> [Int] {
+        guard ladder.indices.contains(index) else { return [] }
+        let causes = Set(found.map(\.id)), switches = Set(ladder[index].arguments)
+        return ladder.indices.filter { place in
+            let way = ladder[place]
+            return causes.contains("needs-d3d12") && way.graphics != .d3dmetal
+                || causes.contains("refused-switch") && !switches.isDisjoint(with: way.arguments)
+                || !causes.isDisjoint(with: ["direct3d9", "loads-direct3d9"]) && GameLog.direct3D9IsDXVKs(on: way.graphics)
+        }
+    }
+
     // MARK: - An error box Nightforge presses OK in
 
     /// The way an error box of the game's names by itself, before the start has ended: the one case in which Nightforge
@@ -166,10 +181,17 @@ enum NextStart {
         if let grown = LadderGrowth.grown(ladder: asked.ladder, index: asked.index, found: asked.found, antiCheat: false, d3dMetal: d3dMetal) {
             asked.ladder = grown.ladder
         }
-        // The very decision that follows a failed start: what it wouldn't start next isn't promised here.
-        guard case .way(let index, _?) = after(asked), asked.ladder.indices.contains(index) else { return nil }
-        let way = asked.ladder[index]
-        return way.graphics == named && !started.contains(way.id) ? way : nil
+        // The very decision that follows a failed start: what it wouldn't start next isn't promised here. The ways that don't
+        // have the layer are ruled out, so that one before this way on the ladder comes next too (LaunchHealth.within).
+        let ruledOut = ruledOut(by: asked.found, in: asked.ladder, at: asked.index)
+        switch after(asked) {
+        case .way(let index, _): if asked.ladder.indices.contains(index), asked.ladder[index].graphics != named, !ruledOut.contains(index) { return nil }
+        case .giveUp: break
+        default: return nil
+        }
+        return asked.ladder.enumerated().first { place, way in
+            way.graphics == named && !ruledOut.contains(place) && !started.contains(way.id)
+        }?.element
     }
 
     /// Nightforge's OK in such a box, from look to look of the curtain's watch: once per window, and the curtain stays over

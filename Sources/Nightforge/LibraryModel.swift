@@ -6429,7 +6429,8 @@ final class LibraryModel: ObservableObject {
                     ladder: !onLadder ? [] : wayLocked ? [attempts[index]] : attempts, index: wayLocked ? 0 : index, proven: proven, learned: learned, recipe: recipe,
                     found: decides, antiCheat: antiCheat,
                     againSoFar: sameWayAgain, filesFixed: filesFixed, look: look))
-                if onLadder { next = LaunchHealth.within(startedWays, next: next, game.gameID, attempts, locked: wayLocked) }
+                let ruledOut = onLadder && !wayLocked ? NextStart.ruledOut(by: decides, in: attempts, at: index) : []
+                if onLadder { next = LaunchHealth.within(startedWays, next: next, game.gameID, attempts, ruledOut: ruledOut, locked: wayLocked) }
                 /// What the ladder's own steps – a closer look, the next way, giving up – put on record first: the start's
                 /// end. A start not on record (graphics chosen by hand) has none: up to 21.12.2026 the question about a root
                 /// wrote a `failed` for it all the same, with no start before it.
@@ -6523,7 +6524,10 @@ final class LibraryModel: ObservableObject {
                     // On to the way that answers what the game said, or simply the next.
                     noteFailed()
                     if look == .nextWay { lookCloser("the next start carries Wine's debug channels") }
-                    LaunchHealth.advance(game.gameID, attempts, to: other, locked: wayLocked)
+                    if !ruledOut.isEmpty {
+                        GameLog.note("\(game.name): its failed start rules out " + ruledOut.map { attempts[$0].label }.joined(separator: ", "))
+                    }
+                    LaunchHealth.advance(game.gameID, attempts, to: other, ruledOut: ruledOut, locked: wayLocked)
                     continue
                 case .giveUp:
                     noteFailed()

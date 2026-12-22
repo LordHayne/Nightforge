@@ -62,6 +62,8 @@ enum Way: Hashable {
     case layerFails
     /// It draws with Direct3D 9, which on this way is DXVK's and gets no device (Alan Wake).
     case direct3D9
+    /// Its box names DirectX 12, which this way doesn't have (Guardians of the Galaxy, 22.12.2026).
+    case namesDirectX12
     /// It won't take the switch (Hogwarts Legacy).
     case refusesSwitch
     case endsSilently
@@ -100,6 +102,7 @@ enum Way: Hashable {
         case .worksLate: return "läuft, Bild nach 156 s"
         case .layerFails: return "Grafikfehler vor dem Bild"
         case .direct3D9: return "Direct3D 9 ohne Gerät"
+        case .namesDirectX12: return "verlangt DirectX 12"
         case .refusesSwitch: return "lehnt Schalter ab"
         case .endsSilently: return "endet still nach 5 s"
         case .endsLate: return "endet still nach 50 s"
@@ -162,6 +165,9 @@ struct Show {
         case .direct3D9:
             ends = 6
             finding.direct3D9Failed = true
+        case .namesDirectX12:
+            ends = 5
+            finding.messages = ["Kein geeigneter D3D12 Adapter gefunden. Bitte prüfe die minimalen Voraussetzungen auf der Verkaufsseite."]
         case .refusesSwitch:
             ends = 6
             finding.messages = ["-d3d12, -d3d11, -vulkan, -opengl mutually exclusive"]
@@ -445,7 +451,8 @@ final class Journey {
             var next = NextStart.after(NextStart.Failed(ladder: !automatic ? [] : locked ? [attempts[index]] : attempts, index: locked ? 0 : index,
                                                         proven: wasProven, learned: learned, recipe: recipe, found: decides, antiCheat: antiCheat,
                                                         againSoFar: sameWayAgain, look: look))
-            if automatic { next = LaunchHealth.within(played.ways, next: next, id, attempts, locked: locked) }
+            let ruledOut = automatic && !locked ? NextStart.ruledOut(by: decides, in: attempts, at: index) : []
+            if automatic { next = LaunchHealth.within(played.ways, next: next, id, attempts, ruledOut: ruledOut, locked: locked) }
             switch next {
             case .again(let changed, let why):
                 sameWayAgain += 1
@@ -463,7 +470,7 @@ final class Journey {
                     looksCloser = true
                     CloserLook.noteTaken(id, engine: engine)
                 }
-                LaunchHealth.advance(id, attempts, to: other, locked: locked)
+                LaunchHealth.advance(id, attempts, to: other, ruledOut: ruledOut, locked: locked)
             case .giveUp:
                 LaunchHealth.startOver(id, attempts, locked: locked)
                 played.gaveUp = true

@@ -713,6 +713,82 @@ struct LaunchHealthTest {
         LaunchHealth.reset(gtfo)
         check(LaunchHealth.endedBriefly(gtfo, Array(gtfoWays.prefix(1)), way: "d3dmetal") == .stays, "a game with one way stays on it")
 
+        // MARK: Ways the cause of a failed start rules out
+        // Guardians of the Galaxy, 22.12.2026: DXMT failed for want of DirectX 12, D3DMetal ran, the player left after 58 s –
+        // and the next start was to be DXVK's.
+        let guardians = GameID.steam(1_088_850)
+        let guardiansWays = [LaunchAttempt(graphics: .dxmt), LaunchAttempt(graphics: .dxvk), LaunchAttempt(graphics: .d3dmetal)]
+        func at() -> Int { LaunchHealth.current(guardians, guardiansWays).index }
+        func brief(_ way: String, crash: Bool = false) -> LaunchHealth.BriefEnd {
+            LaunchHealth.endedBriefly(guardians, guardiansWays, way: way, crashReport: crash)
+        }
+        LaunchHealth.reset(guardians)
+        LaunchHealth.advance(guardians, guardiansWays, to: 2)
+        check(brief("d3dmetal") == .next(1), "nothing known against DXVK: it gets its start, as before")
+        for crash in [false, true] {
+            LaunchHealth.reset(guardians)
+            LaunchHealth.advance(guardians, guardiansWays, to: 2, ruledOut: [0, 1])
+            check((1..<LaunchHealth.doubt).allSatisfy { _ in brief("d3dmetal", crash: crash) == .stays && at() == 2 },
+                  "ruled out: the game stays where it drew\(crash ? ", crash report or not" : "")")
+            check(brief("d3dmetal", crash: crash) == .next(1) && at() == 1, "the \(LaunchHealth.doubt)th in a row: the way that never had a start gets one")
+            LaunchHealth.advance(guardians, guardiansWays, to: 2, ruledOut: [0, 1])
+            check(brief("d3dmetal", crash: crash) == .stays, "… and once that failed for the same cause, the count begins again")
+        }
+        // Proven in between, and then two that end soon: the cause still holds.
+        LaunchHealth.confirm(guardians, guardiansWays)
+        check(brief("d3dmetal") == .counted && brief("d3dmetal") == .unconfirmed && brief("d3dmetal") == .stays && at() == 2, "a proof in between doesn't forget the cause")
+        // A way that draws isn't ruled out, whatever was read.
+        LaunchHealth.reset(guardians)
+        LaunchHealth.advance(guardians, guardiansWays, to: 1, ruledOut: [0, 1])
+        check(brief("dxvk") == .next(2) && brief("d3dmetal") == .back(1) && brief("dxvk") == .stays && brief("dxvk") == .next(2),
+              "one that drew all the same: the cause was read wrongly, and the wandering is the one of any game")
+        LaunchHealth.reset(guardians)
+        check(brief("dxmt") == .next(1), "DXMT drew …")
+        LaunchHealth.advance(guardians, guardiansWays, to: 2, ruledOut: [0, 1])
+        check(brief("d3dmetal") == .back(0), "… and stays one to go back to after DXVK's failure")
+        LaunchHealth.reset(guardians)
+        _ = brief("dxmt")
+        LaunchHealth.advance(guardians, guardiansWays, to: 2, ruledOut: [0, 1])
+        LaunchHealth.confirm(guardians, guardiansWays)
+        check(brief("d3dmetal") == .counted && brief("d3dmetal") == .unconfirmed && brief("d3dmetal") == .next(0),
+              "… a cause that would rule out a way that drew rules out nothing, after D3DMetal's proof either")
+        // Seen on the way ruled out itself: proven there, or only drawn.
+        LaunchHealth.reset(guardians)
+        LaunchHealth.advance(guardians, guardiansWays, to: 1, ruledOut: [0, 1])
+        LaunchHealth.confirm(guardians, guardiansWays)
+        check(brief("dxvk") == .counted && brief("dxvk") == .unconfirmed && brief("dxvk") == .next(2) && brief("d3dmetal") == .back(1)
+              && brief("dxvk") == .next(0), "proven on a way ruled out: DXMT isn't any more either")
+        let four = guardiansWays + [LaunchAttempt(graphics: .wined3d)]
+        LaunchHealth.reset(guardians)
+        LaunchHealth.advance(guardians, four, to: 1, ruledOut: [0, 1, 3])
+        check(LaunchHealth.endedBriefly(guardians, four, way: "dxvk") == .next(2) && LaunchHealth.endedBriefly(guardians, four, way: "d3dmetal") == .back(1)
+              && LaunchHealth.endedBriefly(guardians, four, way: "dxvk") == .next(3), "drawn on a way ruled out: Wine's own Direct3D isn't any more either")
+        check(LaunchHealth.doubt == 4, "a player who looks in three times running stays on the way that runs")
+        // Some ruled out, one open: that one, and the round goes on among the open ones.
+        LaunchHealth.reset(guardians)
+        LaunchHealth.advance(guardians, guardiansWays, to: 2, ruledOut: [0])
+        check(brief("d3dmetal") == .next(1), "only the way ruled out is passed over")
+        // Without a picture every way counts, as before.
+        LaunchHealth.reset(guardians)
+        LaunchHealth.advance(guardians, guardiansWays, to: 2, ruledOut: [0, 1])
+        check(!LaunchHealth.advance(guardians, guardiansWays) && at() == 0, "the player says it didn't start: round to the first")
+        check(brief("dxmt") == .next(1), "… and nothing is ruled out any more")
+        // What was saved before 22.12.2026 knows nothing of it and is read as it was.
+        UserDefaults.standard.set(Data(#"{"confirmed":false,"tried":[0],"ladder":["dxmt","dxvk","d3dmetal"],"index":2}"#.utf8), forKey: "launchHealth.\(guardians.key)")
+        check(at() == 2 && brief("d3dmetal") == .next(1), "a state without it")
+        // Within one Play: the finding's own word, a way before this one on the ladder too.
+        let firstWays = [LaunchAttempt(graphics: .d3dmetal), LaunchAttempt(graphics: .dxmt), LaunchAttempt(graphics: .dxvk)]
+        func inPlay(_ started: [String], _ next: NextStart.Step, _ out: [Int], locked: Bool = false) -> NextStart.Step {
+            LaunchHealth.within(started, next: next, guardians, firstWays, ruledOut: out, locked: locked)
+        }
+        LaunchHealth.reset(guardians)
+        check(inPlay(["dxmt"], .way(2, why: "needs-d3d12"), [1, 2]) == .way(0, why: nil), "DXMT's box: to D3DMetal before it, not to DXVK")
+        check(inPlay(["dxmt"], .giveUp, [1, 2]) == .way(0, why: nil), "… nor to the end")
+        check(inPlay(["d3dmetal", "dxmt"], .way(2, why: "needs-d3d12"), [1, 2]) == .way(2, why: "needs-d3d12"), "D3DMetal had its start in this Play: DXVK after all, as before")
+        check(inPlay(["dxmt"], .way(2, why: nil), []) == .way(2, why: nil), "nothing ruled out: as before")
+        check(inPlay(["dxmt"], .way(2, why: nil), [1, 2], locked: true) == .way(2, why: nil), "a game whose way never changes: nothing picked for it")
+        LaunchHealth.reset(guardians)
+
         // MARK: A start that never came to a picture, past its first seconds
         LaunchHealth.reset(gtfo)
         let asked = Date()

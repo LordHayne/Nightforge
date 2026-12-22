@@ -12,7 +12,46 @@ enum Laws {
         notStarting(cases)
         noWay(cases)
         unwatched(cases)
+        ruledOut(cases)
         locked()
+    }
+
+    // MARK: - What the cause of a failed start rules out
+
+    /// A game that needs DirectX 12 and says so: the player sees that box at most once, however often they only look in –
+    /// and a cause read wrongly doesn't hide the way that runs for good.
+    static func ruledOut(_ cases: [StartJourneyTest.Case]) {
+        var boxes: [Int] = [], reached: [Int] = []
+        for one in cases {
+            for end in [Player.End.menu, .nightforge] {
+                let journey = one.make()
+                guard journey.ladder().contains(where: { $0.graphics == .d3dmetal }) else { continue }
+                for way in journey.ladder() { journey.ways[way.id] = way.graphics == .d3dmetal ? .works : .namesDirectX12 }
+                journey.otherwise = .namesDirectX12
+                var seen = 0
+                for play in 1...LaunchHealth.doubt {
+                    let played = journey.play(Player(stays: 20, end: end))
+                    StartJourneyTest.bounded(played, journey)
+                    seen += played.starts.filter { $0.kind == .namesDirectX12 }.count
+                    check(played.good, "Ein Spiel, das DirectX 12 verlangt, kommt in einem Play nicht auf D3DMetal (Play \(play))", journey)
+                }
+                check(seen <= 1, "Ein ausgeschlossener Weg bekommt noch einen Start", journey)
+                boxes.append(seen)
+                // Now for long: proven, and that stays.
+                check(journey.play().confirmed && journey.now.way.hasPrefix("d3dmetal"), "Nach kurzen Blicken wird der Weg nicht bewiesen", journey)
+            }
+            // The box was wrong about it: D3DMetal goes 14 s after its picture, another way runs.
+            for good in [GraphicsLayer.dxmt, .dxvk, .wined3d] {
+                let journey = one.make(), ladder = journey.ladder()
+                guard ladder.contains(where: { $0.graphics == .d3dmetal }), let runs = ladder.last(where: { $0.graphics == good }) else { continue }
+                for way in ladder { journey.ways[way.id] = way.graphics == .d3dmetal ? .goneAfterPicture : way.id == runs.id ? .works : .namesDirectX12 }
+                let play = (1...16).first { _ in journey.play().good }
+                check(play != nil, "Ein zu Unrecht ausgeschlossener Weg wird nie erreicht", journey)
+                if let play { reached.append(play) }
+            }
+        }
+        check(!boxes.isEmpty && !reached.isEmpty, "Kein Spiel zu ausgeschlossenen Wegen")
+        print("Ausgeschlossen: \(boxes.count) Spiele, das Fenster höchstens \(boxes.max() ?? 0)×; zu Unrecht: erreicht nach höchstens \(reached.max() ?? 0) Plays (\(reached.count) Spiele)")
     }
 
     /// A journey whose way that works is proven.

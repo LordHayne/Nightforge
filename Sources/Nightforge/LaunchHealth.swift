@@ -465,6 +465,10 @@ enum LaunchHealth {
         /// The ways that had their start since the last one that ran: ended soon after a picture, or failed. What
         /// `endedBriefly` still has to try is every other.
         var tried: [Int]?
+        /// The ways the cause of a failed start rules out (NextStart.ruledOut): `endedBriefly` passes them over. Guardians of
+        /// the Galaxy, 22.12.2026: it had just said that it needs DirectX 12, ran on D3DMetal, was left after 58 s – and its next
+        /// start was to be DXVK's.
+        var ruledOut: [Int]?
         /// The way was confirmed made of something else (`recipeChanged`): one end that says little is counted as for a
         /// confirmed way, not answered with the next one.
         var stood: Bool?
@@ -483,6 +487,8 @@ enum LaunchHealth {
         var counts: Bool { trusted || stood == true }
 
         mutating func hadItsStart(_ way: Int) { tried = Set(tried ?? []).union([way]).sorted() }
+        /// `way` showed a picture: ruled out all the same, the cause was read wrongly, and none is any more.
+        mutating func drew(on way: Int) { if ruledOut?.contains(way) == true { ruledOut = nil } }
     }
 
     /// The kind of confirmation that counts (since 31.10.2026).
@@ -570,6 +576,7 @@ enum LaunchHealth {
         var state = load(game, attempts)
         if let way, !attempts.indices.contains(state.index) || attempts[state.index].id != way { return }
         state.confirmed = true
+        state.drew(on: state.index)
         state.proof = proof
         state.shortEnds = nil
         state.pictured = nil
@@ -680,15 +687,21 @@ enum LaunchHealth {
         // The way that showed a picture failed without one now: it's no way to go back to.
         if state.pictured == state.index { state.pictured = nil }
         // Round to the first: every way had its start.
-        if next == nil, back == nil { state.tried = nil } else { state.hadItsStart(state.index) }
+        if next == nil, back == nil {
+            state.tried = nil
+            state.ruledOut = nil
+        } else {
+            state.hadItsStart(state.index)
+        }
         state.index = next ?? back ?? 0
         save(game, state)
         return next != nil
     }
 
     /// Moves on to the way at `index`, picked by the caller (NextStart.Step.way) – what `advance` does with
-    /// a way of its own choice. An index outside the list changes nothing.
-    static func advance(_ game: GameID, _ attempts: [LaunchAttempt], to index: Int, locked: Bool = false) {
+    /// a way of its own choice. An index outside the list changes nothing. `ruledOut`: the ways the failed start's cause
+    /// rules out (NextStart.ruledOut), kept with those known before.
+    static func advance(_ game: GameID, _ attempts: [LaunchAttempt], to index: Int, ruledOut: [Int] = [], locked: Bool = false) {
         guard !locked, attempts.indices.contains(index) else { return }
         var state = load(game, attempts)
         state.startedAt = nil
@@ -700,6 +713,10 @@ enum LaunchHealth {
         state.notStarting = nil
         if state.pictured == state.index { state.pictured = nil }
         state.hadItsStart(state.index)
+        // Among them one that showed a picture: the cause was read wrongly (`State.drew`), it rules out nothing.
+        if !ruledOut.isEmpty, state.pictured.map(ruledOut.contains) != true {
+            state.ruledOut = Set(state.ruledOut ?? []).union(ruledOut).sorted()
+        }
         state.index = index
         save(game, state)
     }
@@ -710,6 +727,9 @@ enum LaunchHealth {
         let state = load(game, attempts)
         return state.pictured.flatMap { $0 != state.index && attempts.indices.contains($0) ? $0 : nil }
     }
+
+    /// How many ends in a row soon after a picture, on the one way not ruled out, until the others get a start all the same.
+    static let doubt = 4
 
     /// What a start that ended soon after its picture did to the game's ways (`endedBriefly`).
     enum BriefEnd: Equatable {
@@ -739,12 +759,17 @@ enum LaunchHealth {
     ///
     /// A crash report or a still picture is the way's own failure, no player's choice: such a way is none to go back to,
     /// the next one without a start yet follows, and with every way tried the round begins again at once.
+    ///
+    /// Ways the cause of an earlier failed start rules out (`State.ruledOut`) are passed over. With no other left the game
+    /// stays where it drew – crash report or not, there is nowhere better – until the `doubt`th such end in a row: the round
+    /// that begins then has every way again, so that a cause read wrongly isn't the last word.
     static func endedBriefly(_ game: GameID, _ attempts: [LaunchAttempt], way: String, locked: Bool = false,
                              crashReport: Bool = false, stillPicture: Bool = false) -> BriefEnd {
         var state = load(game, attempts)
         guard attempts.indices.contains(state.index), attempts[state.index].id == way else { return .ignored }
         state.startedAt = nil
         state.notStarting = nil
+        state.drew(on: state.index)
         let failed = crashReport || stillPicture, shortEnds = (state.shortEnds ?? 0) + 1
         let outcome = earlyEnd(trusted: state.trusted || (state.counts && !failed), graphicsFailed: false, crashed: false, drew: true,
                                crashReport: crashReport, stillPicture: stillPicture, shortEndsBefore: shortEnds - 1)
@@ -776,11 +801,17 @@ enum LaunchHealth {
         }
         // The ways after it first, then those before it: a proven way that stopped working has some.
         let others = Array(attempts.indices.dropFirst(from + 1)) + Array(attempts.indices.prefix(from))
-        var next = others.first { state.tried?.contains($0) != true }
+        let open = others.filter { state.ruledOut?.contains($0) != true }, onlyRuledOut = open.isEmpty && !others.isEmpty
+        var next = open.first { state.tried?.contains($0) != true }
         if next == nil {
-            if failed || shortEnds >= 2 {
-                state.tried = [from]
-                next = others.first
+            if onlyRuledOut ? shortEnds >= doubt : failed || shortEnds >= 2 {
+                // One passed over that had no start yet comes first, one each time: only its start can tell.
+                next = others.first { state.tried?.contains($0) != true }
+                if next == nil {
+                    state.tried = [from]
+                    next = open.first ?? others.first
+                }
+                state.ruledOut = nil
             } else {
                 state.shortEnds = shortEnds
             }

@@ -521,6 +521,7 @@ ihr Board, die Vorlagen dafür stehen unter der Liste.
   **Seit 22.12.2026 mit einer Ausnahme (Thomas: „Ja, selbst schließen“):** Nennt der Text den nächsten Weg selbst (heute
   nur DirectX 12 → D3DMetal), drückt Nightforge OK und startet gleich auf diesem Weg (`NextStart.wayNamed`). Der Vorhang
   bleibt dabei oben. Für jedes andere Fenster gilt weiter die Wahl vom 15.11.
+  Der nächste Weg darf auch vor dem gescheiterten in der Liste stehen, solange er in diesem „Spielen“ keinen Start hatte.
 - *Frage zur Wurzel:* in der Mitte des Bildschirms über dem Vorhang (`GameOverlay`, Schritt `.trustRoot`), mit Pad,
   Tastatur und Maus; jeder Weg hinaus ist ein Nein. Nur für Wurzeln in `WindowsRoots.onRequest` – die Liste ist leer,
   jede Wurzel dort braucht das OK des Nutzers. Ja gilt für alle Windows-Spiele (der Prefix ist geteilt). Ein Nein wird

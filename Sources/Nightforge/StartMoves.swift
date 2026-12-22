@@ -111,20 +111,28 @@ extension LaunchHealth {
     /// gone down from where the Play began; the last way's failure isn't the end while a way before that, or one a finding
     /// passed over, had none (`leftToTry`) – and none has a second turn. Up to 20.12.2026 such a Play ended with "every way
     /// tried", for a player who had left a running game through its menu within a minute too (tests/StartJourneyTest).
-    static func within(_ started: [String], next: NextStart.Step, _ game: GameID, _ attempts: [LaunchAttempt], locked: Bool) -> NextStart.Step {
+    /// `ruledOut`: the ways this failure's cause rules out (NextStart.ruledOut) – any other left goes before them, one before
+    /// this way on the ladder too.
+    static func within(_ started: [String], next: NextStart.Step, _ game: GameID, _ attempts: [LaunchAttempt], ruledOut: [Int] = [],
+                       locked: Bool) -> NextStart.Step {
         switch next {
         case .giveUp: break
         case .way(let index, _) where attempts.indices.contains(index) && started.contains(attempts[index].id): break
+        case .way(let index, _) where ruledOut.contains(index):
+            let open = leftToTry(game, attempts, started: started, ruledOut: ruledOut, locked: locked)
+            return open.flatMap { ruledOut.contains($0) ? nil : .way($0, why: nil) } ?? next
         default: return next
         }
-        return leftToTry(game, attempts, started: started, locked: locked).map { .way($0, why: nil) } ?? .giveUp
+        return leftToTry(game, attempts, started: started, ruledOut: ruledOut, locked: locked).map { .way($0, why: nil) } ?? .giveUp
     }
 
     /// The way that showed a picture in an earlier Play, or the first that had no start in this one; nil with none left, and
-    /// for a game whose way never changes by itself.
-    static func leftToTry(_ game: GameID, _ attempts: [LaunchAttempt], started: [String], locked: Bool) -> Int? {
+    /// for a game whose way never changes by itself. One of `ruledOut` only with no other left.
+    static func leftToTry(_ game: GameID, _ attempts: [LaunchAttempt], started: [String], ruledOut: [Int] = [], locked: Bool) -> Int? {
         guard !locked else { return nil }
-        let left = attempts.indices.filter { !started.contains(attempts[$0].id) }
+        var left = attempts.indices.filter { !started.contains(attempts[$0].id) }
+        let open = left.filter { !ruledOut.contains($0) }
+        if !open.isEmpty { left = open }
         return picturedWay(game, attempts).flatMap { left.contains($0) ? $0 : nil } ?? left.first
     }
 }
