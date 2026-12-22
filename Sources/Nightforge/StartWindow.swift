@@ -11,7 +11,8 @@ import Foundation
 /// - The game had loaded no Direct3D when it came up, though its files say it draws with one. In the 98 starts kept until
 ///   22.12.2026 with Wine's log of libraries, every window that was the game's picture had one loaded, Gunman Contracts'
 ///   960×632 too; Kingdom Come's start picture had none.
-/// - The game works: a window waiting for a click uses next to no processor, a game that loads does.
+/// - The game works, or has loaded Direct3D since: a window waiting for a click does neither. A game that loads pauses too:
+///   Kingdom Come did nothing for 5.4 s behind its picture, then loaded Direct3D and signed in to Epic (22.12.2026, 22:25).
 /// - The player hasn't clicked, and nothing asks (the curtain lies under a question as ever).
 /// - It hasn't stood for `patience`.
 struct StartWindow {
@@ -41,7 +42,9 @@ struct StartWindow {
     /// For a game whose start window stood longer than `patience` and then went after all, from its next start on.
     static let slowPatience: TimeInterval = 40
     /// Without work for this long, a game waits for the player. What counts as work is PictureWatch's share of a core.
-    static let idleSpan: TimeInterval = 3
+    static let idleSpan: TimeInterval = 8
+    /// Quiet for this long, whether it has Direct3D by now is worth a read of the log.
+    static let quietSpan: TimeInterval = 3
     static let smallShare = 0.5
 
     /// How long this start waits; 0 where the game's small window is all there is (`stays`).
@@ -51,31 +54,37 @@ struct StartWindow {
     /// Decided at the first picture: nothing to wait for, or no longer.
     private var over = false
     private var worked: (at: Date, cpu: TimeInterval)?
+    /// Direct3D came while the window stood: the game is on its way, and a pause of its is no waiting for the player.
+    private(set) var onItsWay = false
 
     init(patience: TimeInterval = StartWindow.patience) { self.patience = patience }
 
     /// The curtain stays up over the window now shown.
     var waits: Bool { began != nil && !over }
-    /// The first picture is small and decides: whether the game has Direct3D by then is worth a read of the log.
-    func undecided(_ size: String?, screen: CGSize?) -> Bool {
-        began == nil && !over && patience > 0 && size.map { Self.isSmall($0, screen: screen) } == true
+    /// Whether the game has Direct3D by now is worth a read of the log: at the first picture, when it's small, and when the
+    /// game has gone quiet behind it.
+    func readsLog(_ size: String?, screen: CGSize?, now: Date) -> Bool {
+        guard !over, patience > 0, size.map({ Self.isSmall($0, screen: screen) }) == true else { return false }
+        return began == nil || !onItsWay && worked.map { now.timeIntervalSince($0.at) >= Self.quietSpan } == true
     }
 
-    /// Whether the curtain waits, after this look. `drawsNothingYet`: read at the first picture when it's small (`undecided`).
-    mutating func look(_ look: Look, drawsNothingYet: Bool) -> Bool {
+    /// Whether the curtain waits, after this look. `draws`: what the log says of the game's Direct3D (`readsLog`), nil when
+    /// it wasn't read or doesn't say.
+    mutating func look(_ look: Look, draws: Bool?) -> Bool {
         guard !over else { return false }
         // The start window goes a moment before the game's comes: no picture then, and the wait goes on.
         guard let size = look.size else { return waits }
         guard Self.isSmall(size, screen: look.screen) else { return finish(began == nil ? nil : .grew) }
         guard let began else {
-            guard patience > 0, drawsNothingYet else { return finish(nil) }
+            guard patience > 0, draws == false else { return finish(nil) }
             self.began = look.now
             worked = look.cpu.map { (look.now, $0) }
             return true
         }
         if look.playerActed { return finish(.player) }
         if look.now.timeIntervalSince(began) >= patience { return finish(.patience) }
-        if let cpu = look.cpu {
+        if draws == true { onItsWay = true }
+        if let cpu = look.cpu, !onItsWay {
             let since = worked ?? (look.now, cpu), span = look.now.timeIntervalSince(since.at)
             if worked == nil || cpu - since.cpu >= PictureWatch.busyShare * max(span, 1) { worked = (look.now, cpu) }
             else if span >= Self.idleSpan { return finish(.idle) }
@@ -102,11 +111,11 @@ struct StartWindow {
         return !analysis.apis.isDisjoint(with: [.legacy, .d3d9, .d3d10, .d3d11, .d3d12])
     }
 
-    /// Whether the log since the start says that the game runs and has no Direct3D loaded yet. False when it doesn't say
-    /// (no line of the game's libraries): the curtain goes by the window alone then, as before.
-    static func drawsNothingYet(_ reading: CloserLook.Reading) -> Bool {
-        reading.channelsOn && !reading.lastLibraries.isEmpty
-            && !reading.graphics.contains { $0.hasPrefix("d3d") || $0 == "ddraw.dll" }
+    /// Whether the game has loaded Direct3D, by the log since its start. Nil when that doesn't say (no line of the game's
+    /// libraries): the curtain goes by the window alone then, as before.
+    static func draws(_ reading: CloserLook.Reading) -> Bool? {
+        guard reading.channelsOn, !reading.lastLibraries.isEmpty else { return nil }
+        return reading.graphics.contains { $0.hasPrefix("d3d") || $0 == "ddraw.dll" }
     }
 
     // MARK: - Learned

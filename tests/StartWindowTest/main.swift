@@ -40,7 +40,12 @@ struct StartWindowTest {
 
     /// A stretch of a start: how long, the window, whether the game works, whether the player clicked in it.
     struct Stretch {
+        /// Direct3D comes in it.
+        var draws = false
         var seconds: Double, size: String?, busy = true, click = false, question = false
+        init(seconds: Double, size: String?, busy: Bool = true, click: Bool = false, question: Bool = false, draws: Bool = false) {
+            (self.seconds, self.size, self.busy, self.click, self.question, self.draws) = (seconds, size, busy, click, question, draws)
+        }
     }
 
     struct Outcome: Equatable {
@@ -50,10 +55,12 @@ struct StartWindowTest {
 
     /// Plays a start through StartWindow and curtainStep, a look each half second as watchCurtain does it.
     static func play(_ course: [Stretch], draws: Bool = false, patience: TimeInterval = StartWindow.patience, screen: CGSize = macBook,
-                     cpuKnown: Bool = true) -> Outcome {
+                     cpuKnown: Bool = true, logSays: Bool = true) -> Outcome {
         var window = StartWindow(patience: patience), now = Date(timeIntervalSince1970: 0), cpu = 0.0, elapsed = 0.0
         var steady: (size: String, since: Date)?, pictureSince: Date?, frontSince: Date?, madeWay: Double?
+        var hasDirect3D = draws
         for stretch in course {
+            hasDirect3D = hasDirect3D || stretch.draws
             for look in 0..<Int(stretch.seconds * 2) {
                 now += 0.5
                 elapsed += 0.5
@@ -61,9 +68,9 @@ struct StartWindowTest {
                 let here = stretch.size != nil
                 frontSince = here || stretch.question ? (frontSince ?? now) : nil
                 if let size = stretch.size { if steady?.size != size { steady = (size, now) } } else { steady = nil }
-                let nothingYet = window.undecided(stretch.size, screen: screen) && !draws
+                let read = window.readsLog(stretch.size, screen: screen, now: now) && logSays ? hasDirect3D : nil
                 _ = window.look(StartWindow.Look(now: now, size: stretch.size, screen: screen, cpu: cpuKnown ? cpu : nil,
-                                                 playerActed: stretch.click && look == 0), drawsNothingYet: nothingYet)
+                                                 playerActed: stretch.click && look == 0), draws: read)
                 let picture = here && !window.waits, asks = stretch.question && !picture
                 pictureSince = picture ? (pictureSince ?? now) : nil
                 let step = LibraryModel.curtainStep(lowered: false, gameFront: true, nightforgeFront: false,
@@ -89,8 +96,21 @@ struct StartWindowTest {
         check(seen.sank == 18, "two seconds after the game's own window, as ever (\(seen))")
         check(play(kingdom, patience: 0).size == "812×416", "without the wait it sank over the start picture")
         check(play(kingdom, cpuKnown: false).size == "1512×982", "no processor time known: the wait holds all the same")
+        check(play(kingdom, logSays: false) == play(kingdom, patience: 0), "the log says nothing of the game: as before (\(play(kingdom, logSays: false)))")
         // Straight from one window to the next, no gap.
         check(play([Stretch(seconds: 8, size: "812×416"), Stretch(seconds: 5, size: "1920×1080")], screen: tv).size == "1920×1080", "on a TV")
+
+        // The same game the same day at 22:25, second by second from its own log and the system's: work, 5.5 s of nothing,
+        // Direct3D, the sign-in to Epic, work, the whole screen. The curtain had gone in the first pause.
+        func evening(pause: Double = 5.5, signIn: Double = 3) -> [Stretch] {
+            [Stretch(seconds: 2, size: nil), Stretch(seconds: 1.5, size: "812×416"), Stretch(seconds: pause, size: "812×416", busy: false),
+             Stretch(seconds: 1, size: "812×416", draws: true), Stretch(seconds: signIn, size: "812×416", busy: false),
+             Stretch(seconds: 2.5, size: "812×416"), Stretch(seconds: 10, size: "1512×982")]
+        }
+        check(play(evening()).size == "1512×982" && play(evening()).end == .grew, "Kingdom Come at 22:25: not in its pause either (\(play(evening())))")
+        check(play(evening(signIn: 9)).size == "1512×982", "Direct3D is there: a slow sign-in isn't waiting for the player (\(play(evening(signIn: 9))))")
+        check(play(evening(pause: 12)).end == .idle, "twelve seconds of nothing and no Direct3D: the player sees it")
+        check(play(evening(signIn: 40)).end == .patience, "and with Direct3D never longer than the wait")
 
         // Gunman Contracts, 21.12.2026: it draws in its small window from the start.
         let gunman = play([Stretch(seconds: 30, size: "960×632")], draws: true)
@@ -105,8 +125,8 @@ struct StartWindowTest {
 
         // A window that waits for the player: a launcher's Play, a licence. The game does nothing meanwhile.
         let launcher = play([Stretch(seconds: 2, size: "930×668"), Stretch(seconds: 60, size: "930×668", busy: false)])
-        check(launcher.end == .idle && (launcher.sank ?? 99) <= 6, "a window that waits for a click shows within seconds (\(launcher))")
-        check(play([Stretch(seconds: 60, size: "700×500", busy: false)]).sank.map { $0 <= 4.5 } == true, "idle from the start: within 4.5 s")
+        check(launcher.end == .idle && (launcher.sank ?? 99) <= 11, "a window that waits for a click shows within seconds (\(launcher))")
+        check(play([Stretch(seconds: 60, size: "700×500", busy: false)]).sank.map { $0 <= 9.5 } == true, "idle from the start: within 9.5 s")
         // Busy behind it – a launcher with a film: the player sees it after the wait at the latest.
         let film = play([Stretch(seconds: 90, size: "1028×600")])
         check(film.end == .patience && film.sank == 20.5, "never longer than the wait (\(film))")
@@ -126,10 +146,19 @@ struct StartWindowTest {
         // Once over, it's over: a small window later (a game that shrinks) isn't waited for again.
         var window = StartWindow()
         func look(_ at: Double, _ size: String?) -> Bool {
-            window.look(StartWindow.Look(now: Date(timeIntervalSince1970: at), size: size, screen: macBook, cpu: at, playerActed: false), drawsNothingYet: true)
+            window.look(StartWindow.Look(now: Date(timeIntervalSince1970: at), size: size, screen: macBook, cpu: at, playerActed: false), draws: false)
         }
         check(!look(0, nil) && look(1, "812×416") && look(2, nil) && !look(3, "1512×982") && !look(4, "812×416") && !window.waits, "waited for once a start")
-        check(!window.undecided("812×416", screen: macBook), "and the log isn't read again")
+        check(!window.readsLog("812×416", screen: macBook, now: Date(timeIntervalSince1970: 60)), "and the log isn't read again")
+        // The log is read at the first picture and in a pause, not at every look.
+        var quiet = StartWindow()
+        func reads(_ at: Double) -> Bool { quiet.readsLog("812×416", screen: macBook, now: Date(timeIntervalSince1970: at)) }
+        func still(_ at: Double, draws: Bool?) { _ = quiet.look(StartWindow.Look(now: Date(timeIntervalSince1970: at), size: "812×416", screen: macBook, cpu: 1, playerActed: false), draws: draws) }
+        check(reads(0) && !quiet.readsLog("1512×982", screen: macBook, now: Date(timeIntervalSince1970: 0)), "read at a small first picture only")
+        still(0, draws: false)
+        check(!reads(2.5) && reads(3), "then once the game is quiet for 3 s")
+        still(3, draws: true)
+        check(!reads(8), "and no more once Direct3D is there")
     }
 
     static func questions() {
@@ -142,18 +171,20 @@ struct StartWindowTest {
         func loaded(_ pid: String, _ path: String) -> String {
             "\(pid):0714:trace:loaddll:build_module Loaded L\"\(path.replacingOccurrences(of: "\\", with: "\\\\"))\" at 00006FFFE4F50000: native"
         }
-        func nothingYet(_ lines: [String]) -> Bool {
-            StartWindow.drawsNothingYet(CloserLook.read(lines.joined(separator: "\n"), gameFolder: "KingdomComeDeliverance"))
+        func draws(_ lines: [String]) -> Bool? {
+            StartWindow.draws(CloserLook.read(lines.joined(separator: "\n"), gameFolder: "KingdomComeDeliverance"))
         }
+        func nothingYet(_ lines: [String]) -> Bool { draws(lines) == false }
         let game = loaded("0708", #"Z:\Volumes\Games\Epic Games\KingdomComeDeliverance\Bin\Win64\KingdomCome.exe"#)
         let dxgi = loaded("0708", #"C:\windows\system32\dxgi.dll"#), gl = loaded("0708", #"C:\windows\system32\opengl32.dll"#)
         check(nothingYet([game, gl, dxgi]), "Kingdom Come at its start picture, 07:17:15: DXGI and OpenGL, no Direct3D")
         for library in ["d3d8", "d3d9", "d3d10core", "d3d11", "d3d12", "ddraw"] {
             check(!nothingYet([game, dxgi, loaded("0708", "C:\\windows\\system32\\\(library).dll")]), "\(library) loaded: the game draws")
+            check(draws([game, dxgi, loaded("0708", "C:\\windows\\system32\\\(library).dll")]) == true, "\(library): said so")
         }
         check(nothingYet([loaded("0300", #"C:\Program Files (x86)\Steam\steam.exe"#), loaded("0300", #"C:\windows\system32\d3d11.dll"#), game, dxgi]),
               "Steam's Direct3D isn't the game's")
-        check(!nothingYet([]) && !nothingYet([loaded("0300", #"C:\windows\system32\dxgi.dll"#)]), "no line of the game's: nothing known, no wait")
+        check(draws([]) == nil && draws([loaded("0300", #"C:\windows\system32\dxgi.dll"#)]) == nil, "no line of the game's: nothing known, no wait")
     }
 
     static func kinds() {

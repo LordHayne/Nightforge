@@ -2029,16 +2029,20 @@ final class LibraryModel: ObservableObject {
             let onScreen = GameDisplay.gameScreen?.frame.size
             if loweredAt == nil {
                 let shown = here ? size : nil, waited = startWindow.waits
-                var nothingYet = false
-                if startWindow.undecided(shown, screen: onScreen) {
+                var draws: Bool?
+                if startWindow.readsLog(shown, screen: onScreen, now: Date()) {
                     let mark = LearnedFixes.lastLaunchMark(game.gameID) ?? 0, gameFolder = game.installDirName
-                    nothingYet = await Task.detached(priority: .utility) {
-                        StartWindow.drawsNothingYet(CloserLook.read(GameLog.text(since: mark), gameFolder: gameFolder))
+                    draws = await Task.detached(priority: .utility) {
+                        StartWindow.draws(CloserLook.read(GameLog.text(since: mark), gameFolder: gameFolder))
                     }.value
                 }
                 let now = Date(), cpu = waited ? await Task.detached(priority: .utility) { GameProcesses.cpuSeconds(Array(pids)) }.value : nil
+                let wasOnItsWay = startWindow.onItsWay
                 let waits = startWindow.look(StartWindow.Look(now: now, size: shown, screen: onScreen, cpu: cpu, playerActed: Self.playerActed()),
-                                             drawsNothingYet: nothingYet)
+                                             draws: draws)
+                if startWindow.onItsWay, !wasOnItsWay {
+                    GameLog.note("Curtain: \(game.name) has Direct3D now behind its small window, a pause of its is no waiting, at \(GameLog.clock())")
+                }
                 if waits, !waited {
                     GameLog.note("Curtain stays over \(game.name)'s small window (\(size ?? "?")): the game draws nothing yet, at \(GameLog.clock())")
                 } else if waited, let end = startWindow.end, let began = startWindow.began {
