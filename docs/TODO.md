@@ -33,7 +33,7 @@ Wartende nach dem Alphabet, weil niemand weiß, in welcher Reihenfolge die Store
 zeichnet. Was Steam von selbst lädt, sagen seine Manifeste (alle 3 bis 30 s, nur die der offenen Updates); eines, das 5 min kein Byte
 weiterkommt, zählt wieder als wartend. „Fertig“ gilt, bis nichts mehr offen ist, und beginnt nach einem Neustart leer. In einer engen
 Kopfleiste weicht der Schriftzug „Nightforge“ seinem Zeichen.
-- [ ] Ⓨ öffnet die Liste nicht: Ⓨ ist überall die Suche. Wahl für Thomas, ob eine andere Taste dafür frei werden soll.
+- [x] Ⓨ öffnet die Liste (Entscheidung Thomas 22.12. 03:10, `claude/entscheide-1222-04`): `PadRules.yButton`: Solange Updates offen sind (der Ring steht da) oder die Liste offen ist, öffnet und schließt Ⓨ die Liste (`toggleUpdates(byPad: true)`, Highlight in die Liste); ohne offene Updates bleibt Ⓨ die Suche. Zurückhaltende Lesart, weil der Auftrag nicht sagte, was aus der Suche wird: Die Suche bleibt über das Suchfeld (A) und ⌘F erreichbar. Test in `tests/PadRulesTest`. **Offen:** Pad-Hilfe und Hinweiszeile sagen weiter „Suche“ für Ⓨ; nicht live gesehen.
 - [ ] Live: Block A6c, Punkte 9 bis 12.
 
 ## Steam-Bibliothek nur mit den installierten Spielen (Befund Thomas 20.12. 23:56, `claude/steam-appinfo-04`)
@@ -173,7 +173,7 @@ ebenso Steams DirectX- und VC-Pakete, gut zwei Minuten vor dem Spiel.
 - [x] Tests: `tests/GameOverlayTest` (`steamSetup`, Batman-Prozesstabelle maskiert), `tests/StartEndTest` (zwei Ausgänge), `tests/PadAndCurtainFuzzTest` (Bit für die Einrichtung).
   Rotbeweise: die sechs Stellen zurückgedreht (`running`, `curtainLook`, `presence`, `FirstSecondsWatch`, `CurtainEscape`, Ordnerregel nach dem Spielordner): 13 Fehler in
   GameOverlayTest, 320 im Fuzz-Test; Grund ohne `picture` und Ausgang `calledOffInSetup` zurückgedreht: 3 Fehler in StartEndTest.
-- [ ] Offen: Vorhang-Zeile „Steam richtet ein“ nach Entwurf (Textvorschlag im Bericht an den Koordinator; bis dahin nur der vorhandene Satz nach 60 s).
+- [x] Vorhang-Zeile während Steams Einrichtung: „Steam bereitet das Spiel vor …“ (Entscheidung Thomas 22.12. 03:10, `claude/entscheide-1222-04`). Neue Phase `LaunchPhase.steamPreparing` (englisch „Steam is getting the game ready …“), gesetzt, solange Steams Installationsskript läuft (statt `.settingUp`, das Nightforges eigene Vorarbeit behält und still bleibt); sie hat eine Vorhangzeile (`curtainTitle`), zählt als „erste Mal“ und erklärt die Wartezeit wie `.settingUp`. Test in `tests/SmallLogicTest`; nicht live gesehen (H6a).
 - [ ] Offen: Programme, die ein Spiel nach dem Start selbst als Einrichtung aufruft, sind abgedeckt, aber nicht belegt (kein Fall im Protokoll). EasyAntiCheat-Setup
   (`EasyAntiCheat_Setup.exe`) steht bewusst nicht in der Liste (Cheat-Schutz-Spiele, eigener Weg).
 - [ ] Nicht live gesehen: kein Spiel gestartet. Prüfpunkt in `docs/LIVETEST-0.4.md` (H6a).
@@ -206,6 +206,7 @@ kam **von selbst** („Overlay up (stuck)“ direkt nach dem Wechsel). Der Grund
 - [ ] Nicht live gesehen: kein Spiel gestartet. Prüfpunkt in `docs/LIVETEST-0.4.md` (A6d, beim nächsten Update eines Windows-Spiels, zusammen mit A6c).
 - [ ] Auffällig, nicht geändert: `LaunchHealth.review` strich den D3DMetal-Weg nach Steams Protokoll (18 s < 30 s), obwohl Nightforge diesen Start nicht beobachtet hatte
   und der Absturz im Netzwerkteil des Herausgebers lag. Ob ein Start, der nach „Zurück zu Nightforge“ kommt, den Weg beurteilen soll, ist offen.
+  **Entschieden 22.12. 03:10 (`claude/entscheide-1222-04`): nein.** `LaunchHealth.leftForNightforge` wird gesetzt, wenn der Spieler auf dem Vorhang „Zurück zu Nightforge“ wählt (`leaveStuckStart`); `review` beurteilt diesen Start dann weder als Erfolg noch als Fehlschlag, auch nicht nach Steams Protokoll. Das gilt für den ganzen Start, auch wenn das Spiel danach läuft und der Spieler es über das Overlay beendet (zurückhaltend: nichts wird gewertet, was Nightforge nicht beobachtet hat). Test in `tests/LaunchHealthTest` (kurze und lange Sitzung). Die Beurteilung im laufenden Nightforge (Folgebegleitung nach dem Zurück) wurde nicht angefasst.
 
 **Apples nvapi64 auf DXMT und DXVK aus, für alle Spiele (21.12., `claude/nvapi-aus-04`):** Grundlage ist die Prüfung der Fehlstarts vom 21.12. (nur gelesen, Fragen 4 und 1).
 Auf winecx nennt `Engine.layerOverrides` für dxmt und dxvk weder nvapi64 noch nvngx. Wine nimmt dann den Baustein der Engine, und das ist Apples aus D3DMetal (64 KB, gleich der Fassung, die winecx selbst mitbringt), nicht DXMTs Datei im Prefix.

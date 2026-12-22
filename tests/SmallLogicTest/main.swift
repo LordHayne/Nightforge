@@ -53,7 +53,7 @@ struct SmallLogicTest {
 
     static func phases() {
         let all: [LaunchPhase] = [.startingSteam, .startingSteamForMac, .signingIn, .signingInAgain, .steamCloudSync, .signInInSteamWindow, .signInAgain,
-                                  .savingToCloud, .settingUp, .settingUpDotNet, .restartingSteam, .restartingSteamForGame, .steamNotResponding,
+                                  .savingToCloud, .settingUp, .steamPreparing, .settingUpDotNet, .restartingSteam, .restartingSteamForGame, .steamNotResponding,
                                   .retrying("DXVK"), .updating(0.42), .updating(nil), .signingInEpic, .syncingSaves,
                                   .rollingBack, .heldEngine, .settingUpWindowsParts(nil), .settingUpWindowsParts("vcredist")]
         for language in ["english", "german"] {
@@ -71,7 +71,7 @@ struct SmallLogicTest {
         // do, and an update's figures.
         let silent: [LaunchPhase] = all.filter {
             switch $0 {
-            case .signInInSteamWindow, .signInAgain, .updating: return false
+            case .signInInSteamWindow, .signInAgain, .updating, .steamPreparing: return false
             default: return true
             }
         } + [.licenceAnswered, .startingBattleNet]
@@ -81,6 +81,11 @@ struct SmallLogicTest {
         for phase in [LaunchPhase.signInInSteamWindow, .signInAgain, .signInInBattleNetWindow, .battleNetAsks] {
             check(phase.curtainTitle == phase.title && phase.curtainSentence != nil, "\(phase): the player acts, the curtain says where")
         }
+        check(LaunchPhase.steamPreparing.curtainTitle == "Steam is getting the game ready …" && LaunchPhase.steamPreparing.onlyTheFirstTime
+              && LibraryModel.phaseExplainsWait(.steamPreparing), "Steam's setup says so on the curtain")
+        UserDefaults.standard.set("german", forKey: AppLanguage.storageKey)
+        check(LaunchPhase.steamPreparing.curtainTitle == "Steam bereitet das Spiel vor …", "in German: \(LaunchPhase.steamPreparing.curtainTitle ?? "nil")")
+        UserDefaults.standard.set("english", forKey: AppLanguage.storageKey)
         check(LaunchPhase.updating(0.42).curtainTitle == "Updating … 42 %" && LaunchPhase.updating(nil).curtainTitle == "Updating …",
               "an update keeps its figures")
         check([LaunchPhase.settingUp, .settingUpDotNet, .settingUpWindowsParts("vcredist"), .settingUpWindowsParts(nil)].allSatisfy(\.onlyTheFirstTime)

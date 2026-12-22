@@ -848,6 +848,7 @@ enum LaunchHealth {
         UserDefaults.standard.removeObject(forKey: quitKey(game))
         UserDefaults.standard.removeObject(forKey: notStartingKey(game))
         UserDefaults.standard.removeObject(forKey: questionKey(game))
+        UserDefaults.standard.removeObject(forKey: leftKey(game))
         UserDefaults.standard.removeObject(forKey: pictureKey(game))
         UserDefaults.standard.removeObject(forKey: stillKey(game))
         UserDefaults.standard.removeObject(forKey: key(game))
@@ -907,6 +908,21 @@ enum LaunchHealth {
         guard let ended = UserDefaults.standard.object(forKey: questionKey(game)) as? Date else { return false }
         return ended >= start
     }
+
+    /// The player chose "Back to Nightforge" on the curtain: Nightforge stopped watching that start (22.12.2026, REANIMAL: the way
+    /// was struck from Steam's log although the crash lay in the publisher's network part). The start is judged neither
+    /// as a success nor as a failure, whatever Steam's log says later.
+    static func leftForNightforge(_ game: GameID, at date: Date = Date()) {
+        UserDefaults.standard.set(date, forKey: leftKey(game))
+    }
+
+    /// Whether the player went back to Nightforge from the start of `start` on.
+    static func leftForNightforge(_ game: GameID, since start: Date) -> Bool {
+        guard let left = UserDefaults.standard.object(forKey: leftKey(game)) as? Date else { return false }
+        return left >= start
+    }
+
+    private static func leftKey(_ game: GameID) -> String { "launchHealth.leftForNightforge.\(game.key)" }
 
     private static func questionKey(_ game: GameID) -> String { "launchHealth.ownQuestion.\(game.key)" }
 
@@ -1009,6 +1025,8 @@ enum LaunchHealth {
                        crashReportSince: (Date) -> Bool = { _ in false }) {
         let state = load(game, attempts)
         guard !state.trusted, let started = state.startedAt else { return }
+        // Back to Nightforge from the curtain: Nightforge didn't watch this start, so it doesn't judge the way.
+        if leftForNightforge(game, since: started) { return }
         let still = stoodStill(game, since: started)
         // Quit through Nightforge: the player's end, nothing against the way – and with a picture that stood it ran (quitEnd),
         // unless the game crashed meanwhile.

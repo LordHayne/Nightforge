@@ -369,6 +369,24 @@ struct LaunchHealthTest {
         LaunchHealth.reset(app)
         check(!LaunchHealth.endedAtOwnQuestion(app, since: now), "reset forgets it")
 
+        // Back to Nightforge from the curtain (22.12.2026): not judged, neither a failure (a short session) nor a success (a long one).
+        LaunchHealth.recordStart(app, ladder, at: now)
+        session(seconds: 6, startedAt: now)
+        check(!LaunchHealth.leftForNightforge(app, since: now), "not left yet")
+        LaunchHealth.leftForNightforge(app, at: now.addingTimeInterval(3))
+        check(LaunchHealth.leftForNightforge(app, since: now) && !LaunchHealth.leftForNightforge(app, since: now.addingTimeInterval(60)), "left 3 s in; an earlier one doesn't count for a later start")
+        LaunchHealth.review(app, ladder, steamRoot: steam)
+        check(LaunchHealth.current(app, ladder) == (0, false), "a 6 s session after going back: the way isn't struck")
+        LaunchHealth.reset(app)
+        check(!LaunchHealth.leftForNightforge(app, since: now), "reset forgets it")
+        LaunchHealth.recordStart(app, ladder, at: now)
+        session(seconds: 400, startedAt: now)
+        LaunchHealth.pictureShown(app, at: now.addingTimeInterval(4))
+        LaunchHealth.leftForNightforge(app, at: now.addingTimeInterval(3))
+        LaunchHealth.review(app, ladder, steamRoot: steam)
+        check(LaunchHealth.current(app, ladder) == (0, false), "a long session after going back: the way isn't confirmed either")
+        LaunchHealth.reset(app)
+
         // The curtain sank, then the player quit through Nightforge a few seconds in (OxyRail on 1.11., started again
         // on DXVK): looked in. Nothing against the way, and no proof of it: the picture may have been black.
         LaunchHealth.recordStart(app, ladder, at: now)

@@ -63,6 +63,15 @@ enum PadRules {
     /// and not where the four cards or the first start are anyway.
     enum ViewButton: Equatable { case open, close, nothing }
 
+    enum YButton: Equatable { case search, updates }
+
+    /// Y: the library's search, as everywhere – except while updates are open (the ring is there) or their list is showing: then the
+    /// list (opens, and closes again). Without open updates Y stays the search (Thomas, 22.12.2026; the restrained reading:
+    /// Y keeps its place where there's nothing to show).
+    static func yButton(openUpdates: Int, listShowing: Bool) -> YButton {
+        openUpdates > 0 || listShowing ? .updates : .search
+    }
+
     static func viewButton(menuOpen: Bool, levelsFree: Bool, firstStart: Bool, cards: Bool, chorded: Bool) -> ViewButton {
         if chorded { return .nothing }
         if menuOpen { return .close }

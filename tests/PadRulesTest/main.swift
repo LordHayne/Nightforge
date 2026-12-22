@@ -147,6 +147,9 @@ struct PadRulesTest {
         check(PadRules.back(Open(highlight: true, gamePage: true)) == .level, "the four cards go back at once, as a game's page")
 
         // ⧉: the small launcher menu.
+        check(PadRules.yButton(openUpdates: 2, listShowing: false) == .updates, "Y with open updates: their list")
+        check(PadRules.yButton(openUpdates: 0, listShowing: true) == .updates, "Y with the list showing: it closes (the last update just finished)")
+        check(PadRules.yButton(openUpdates: 0, listShowing: false) == .search, "Y without updates: the search, as before")
         check(PadRules.viewButton(menuOpen: false, levelsFree: true, firstStart: false, cards: false, chorded: false) == .open,
               "⧉ opens the launcher menu on Home and in the library")
         check(PadRules.viewButton(menuOpen: true, levelsFree: false, firstStart: false, cards: false, chorded: false) == .close,

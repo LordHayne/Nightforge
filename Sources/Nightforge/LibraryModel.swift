@@ -1593,6 +1593,7 @@ final class LibraryModel: ObservableObject {
     /// already and may still start it.
     private func leaveStuckStart(_ game: Game, handedOver: Bool) {
         GameLog.note("Curtain over \(game.name): the player went back to Nightforge, at \(GameLog.clock())")
+        LaunchHealth.leftForNightforge(game.gameID)  // this start's way is judged neither way (LaunchHealth.review)
         curtainWatch?.cancel()
         stageWatch?.cancel()
         abandonLaunch()
@@ -3617,7 +3618,7 @@ final class LibraryModel: ObservableObject {
     /// update, which has its own way out, nor Epic's and GOG's saves, which B stops at once (CurtainEscape).
     nonisolated static func phaseExplainsWait(_ phase: LaunchPhase?) -> Bool {
         switch phase {
-        case .startingSteam?, .startingSteamForMac?, .signingIn?, .signingInAgain?, .steamCloudSync?, .savingToCloud?, .settingUp?,
+        case .startingSteam?, .startingSteamForMac?, .signingIn?, .signingInAgain?, .steamCloudSync?, .savingToCloud?, .settingUp?, .steamPreparing?,
              .settingUpDotNet?, .restartingSteam?, .restartingSteamForGame?,
              .steamNotResponding?, .signingInEpic?, .settingUpWindowsParts?, .startingBattleNet?:
             return true
@@ -6614,7 +6615,7 @@ final class LibraryModel: ObservableObject {
             if setUpSeen, game.platform == .windows, restartAfterEnd?.id != game.id, LaunchHealth.quitByPlayer(game.gameID, since: began) {
                 quitInSteamSetup = game.id
                 steamSettingUp = nil
-                if launchPhase == .settingUp { launchPhase = nil }
+                if launchPhase == .steamPreparing { launchPhase = nil }
                 GameLog.note("\(game.name) was quit by the player while Steam set it up, at \(GameLog.clock()): what Steam starts after it is ended too")
                 if GameBackdrop.isRaised {
                     GameBackdrop.returning()
@@ -6669,10 +6670,10 @@ final class LibraryModel: ObservableObject {
                     steamSettingUp = game.id
                     GameLog.note("Steam sets up \(game.name) (its install script), at \(GameLog.clock())")
                 }
-                if launchPhase == nil || launchPhase == .licenceAnswered { launchPhase = .settingUp }
+                if launchPhase == nil || launchPhase == .licenceAnswered { launchPhase = .steamPreparing }
             } else if steamSettingUp == game.id {
                 steamSettingUp = nil
-                if launchPhase == .settingUp { launchPhase = nil }
+                if launchPhase == .steamPreparing { launchPhase = nil }
                 GameLog.note("Steam's setup of \(game.name) is over, at \(GameLog.clock())")
             }
             if watcher.licenceAsked, !startedAgainAfterLicence, !watcher.wentOnAfterLicence, !answerStored {

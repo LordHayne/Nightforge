@@ -18,6 +18,8 @@ enum LaunchPhase: Equatable {
     /// The other Steam is still putting the last game's save into the Steam Cloud (SteamSwitch).
     case savingToCloud
     case settingUp
+    /// Steam's own install script (DirectX, Visual C++ …) before the game: the curtain says so (Thomas, 22.12.2026).
+    case steamPreparing
     case settingUpDotNet
     /// Steam got stuck starting or signing in: it's restarted.
     case restartingSteam
@@ -61,6 +63,7 @@ enum LaunchPhase: Equatable {
         case .signInInSteamWindow, .signInAgain: return L10n.t("Sign in in the Steam window")
         case .savingToCloud: return L10n.t("Saving to Steam Cloud …")
         case .settingUp: return L10n.t("Setting up the game …")
+        case .steamPreparing: return L10n.t("Steam is getting the game ready …")
         case .settingUpDotNet: return L10n.t("Setting up .NET for the game …")
         case .restartingSteam: return L10n.t("Restarting Steam …")
         case .restartingSteamForGame: return L10n.t("Getting Steam ready for the game …")
@@ -92,6 +95,7 @@ enum LaunchPhase: Equatable {
         case .signInAgain: return L10n.t("Steam asks you to sign in again – it does that every few months. Its window is open.")
         case .savingToCloud: return L10n.t("The last game's save goes up to Steam Cloud first, so it's there wherever you play next.")
         case .settingUp: return L10n.t("Installing what the game needs from Windows. Only the first time.")
+        case .steamPreparing: return L10n.t("Steam installs what the game needs from Windows. Only the first time.")
         case .settingUpDotNet: return L10n.t("Installing .NET, which this game needs. Only the first time.")
         case .restartingSteam: return L10n.t("Steam got stuck while starting – a fresh start fixes that.")
         case .restartingSteamForGame: return L10n.t("Steam starts again with the settings this game needs.")
@@ -122,7 +126,7 @@ enum LaunchPhase: Equatable {
     /// What the phase is goes to the log (`kind`); the Play button keeps `title`.
     var curtainTitle: String? {
         switch self {
-        case .signInInSteamWindow, .signInAgain, .signInInBattleNetWindow, .battleNetAsks, .updateInBattleNetWindow, .updating: return title
+        case .signInInSteamWindow, .signInAgain, .signInInBattleNetWindow, .battleNetAsks, .updateInBattleNetWindow, .updating, .steamPreparing: return title
         default: return nil
         }
     }
@@ -141,7 +145,7 @@ enum LaunchPhase: Equatable {
     /// curtain says quietly that the first time takes longer.
     var onlyTheFirstTime: Bool {
         switch self {
-        case .settingUp, .settingUpDotNet, .settingUpWindowsParts: return true
+        case .settingUp, .steamPreparing, .settingUpDotNet, .settingUpWindowsParts: return true
         default: return false
         }
     }

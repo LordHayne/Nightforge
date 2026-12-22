@@ -451,6 +451,8 @@ enum L10n {
 
         "Confirm in the Steam window": "Bestätige im Steam-Fenster",
         "Setting up the game …": "Spiel wird eingerichtet …",
+        "Steam is getting the game ready …": "Steam bereitet das Spiel vor …",
+        "Steam installs what the game needs from Windows. Only the first time.": "Steam installiert, was das Spiel von Windows braucht. Nur beim ersten Mal.",
         "Restarting Steam …": "Steam wird neu gestartet …",
         "Steam starts its window again …": "Steam startet sein Fenster neu …",
         "Steam couldn't start %@.": "Steam konnte %@ nicht starten.",

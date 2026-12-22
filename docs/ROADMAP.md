@@ -107,10 +107,11 @@ wenn sie einer Version zugeordnet sind.
       `worked`, damit „erster Start sitzt“ gleich zählt. Leser zählen auf dem Protokoll dieses Macs vorher und nachher gleich; Einzelheiten in `docs/TODO.md`.
       Steams Ersteinrichtung (21.12., `claude/vorab-rest-04`): DXSETUP, vcredist & Co. im Spielordner zählen nicht mehr als Spielprozess, Bild oder Ende (`SteamSetup`);
       der Start wartet mit der vorhandenen Zeile „Setting up the game …“, B führt zurück, ein Ende des Spielers dort steht mit eigenem Grund im Startprotokoll (Batman geklärt).
-      Offen: Vorhang-Zeile „Steam richtet ein“ nach Entwurf, Livetest H6a.
+      Vorhang-Zeile „Steam bereitet das Spiel vor …“ entschieden und gebaut (22.12., `claude/entscheide-1222-04`, Phase `steamPreparing`). Offen: Livetest H6a.
       Nach Steams Update (22.12., `claude/update-abbruch-04`): Die Frage „Steam antwortet nicht“ kommt erst 90 s nach Steams Update oder Einrichtung von selbst, nicht schon im Moment
       ihres Endes (`CurtainEscape.Look.preparedAgo`). REANIMAL geklärt: „Zurück zu Nightforge“ auf dieser Frage, nicht „Spiel beenden“, das Spiel danach war verfolgt.
       Offen: der Absturz selbst, Livetest A6d.
+      Entscheidungen Thomas 22.12. (`claude/entscheide-1222-04`): Ein Start, nach dem der Spieler „Zurück zu Nightforge“ wählt, beurteilt den Grafikweg nicht (`LaunchHealth.leftForNightforge`); Ⓨ öffnet die Liste der Updates, solange welche offen sind (sonst bleibt Ⓨ die Suche). Nicht in einem Spiel gesehen.
       Kleine Befunde aus den Läufen vom 22.12. (`claude/kleine-befunde-04`): Der Spieletest zählt einen Absturzbericht nach dem Bild als Absturz („crashAfterPicture“, nicht „good“);
       die Meldung eines Spiels geht weg, wenn ein anderes startet; ein Trap in macOS' eigenen Bibliotheken (REANIMAL) gibt kein „ohne AVX“ mehr und steht im Protokoll als „in macOS' own libraries“ (Einzelheiten in `docs/TODO.md`). Nicht in einem Spiel gesehen.
       Paket 8 (Absturz und Standbild, Thomas: „genau das sollte nightforge alleine ermitteln“) gebaut 14.12. auf

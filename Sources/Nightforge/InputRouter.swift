@@ -619,11 +619,15 @@ final class InputRouter {
                 }
             }
         }
-        // Y: search, in the library's header (from Home too).
+        // Y: the list of open updates while there are some (or it is open), else search, in the library's header (from Home too).
         pad.buttonY.pressedChangedHandler = { [weak self, weak pad] _, _, pressed in
             guard pressed else { return }
             MainActor.assumeIsolated {
-                guard self?.levelsFree == true, self?.model?.showsFirstStart == false, let pad else { return }
+                guard self?.levelsFree == true, let model = self?.model, !model.showsFirstStart, let pad else { return }
+                if PadRules.yButton(openUpdates: model.updatesBoard.list.open, listShowing: model.showingUpdates) == .updates {
+                    model.toggleUpdates(byPad: true)
+                    return
+                }
                 self?.openKeyboard(pad)
             }
         }
