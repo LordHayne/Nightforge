@@ -24,6 +24,18 @@ enum StartFailure: Equatable {
         return d3d12.contains(where: text.contains) ? .needsD3D12 : nil
     }
 
+    /// The first message that names DirectX 12 and no other Direct3D, whatever its language. On a way without DirectX 12
+    /// that is the game missing it: Marvel's Guardians of the Galaxy on DXMT, "Kein geeigneter D3D12 Adapter gefunden"
+    /// (22.12.2026) – none of the phrases above, so the next way was DXVK, with the same window again. A text that names
+    /// DirectX 11 or older too ("a DirectX 11 or 12 graphics card") doesn't say which one is missing.
+    static func namesOnlyD3D12(_ messages: [String]) -> String? {
+        messages.first { message in
+            let text = message.lowercased().replacingOccurrences(of: " ", with: "").replacingOccurrences(of: "\u{a0}", with: "")
+            func names(_ version: String) -> Bool { ["directx", "direct3d", "d3d", "dx"].contains { text.contains($0 + version) } }
+            return names("12") && !["9", "10", "11"].contains(where: names)
+        }
+    }
+
     func answered(by attempt: LaunchAttempt) -> Bool {
         switch self {
         case .refusedSwitch: return attempt.arguments.isEmpty

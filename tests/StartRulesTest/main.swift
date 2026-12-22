@@ -102,6 +102,16 @@ struct StartRulesTest {
         check(StartFailure.read(["This game requires DirectX 12."]) == .needsD3D12, "a game that says it needs DirectX 12")
         check(StartFailure.read(["Access violation at 0x0"]) == nil, "other crashes say nothing about the way")
         check(StartFailure.read([]) == nil, "nothing said")
+        // Marvel's Guardians of the Galaxy on DXMT, 22.12.2026, in this Mac's language: no phrase to know, but the name.
+        let noAdapter = "Kein geeigneter D3D12 Adapter gefunden. Bitte prüfe die minimalen Voraussetzungen auf der Verkaufsseite."
+        check(StartFailure.read([noAdapter]) == nil && StartFailure.namesOnlyD3D12([noAdapter]) == noAdapter, "Guardians' window names DirectX 12 alone")
+        check(StartFailure.namesOnlyD3D12(["Something else", "DirectX\u{a0}12 n’est pas pris en charge."]) != nil
+              && StartFailure.namesOnlyD3D12(["Direct3D 12 device creation failed"]) != nil && StartFailure.namesOnlyD3D12(["DX12 is not supported"]) != nil,
+              "… however it is spelled, in any message")
+        check(StartFailure.namesOnlyD3D12(["Your graphics card must support DirectX 11 or DirectX 12."]) == nil
+              && StartFailure.namesOnlyD3D12(["A D3D11-compatible GPU (Feature Level 11.0) is required"]) == nil
+              && StartFailure.namesOnlyD3D12(["Failed to create D3D9 device, dx12 not tried"]) == nil && StartFailure.namesOnlyD3D12([]) == nil,
+              "another Direct3D named too, or DirectX 12 not at all: it doesn't say which is missing")
         // Direct3D 9 on a way whose Direct3D 9 is DXVK's.
         let noDevice = "[mvk-error] VK_ERROR_FEATURE_NOT_PRESENT: vkCreateDevice()\nerr:   DxvkAdapter: Failed to create device\n"
         check(GameLog.direct3D9Failed(in: noDevice, layer: .d3dmetal) && GameLog.direct3D9Failed(in: noDevice, layer: .dxmt),

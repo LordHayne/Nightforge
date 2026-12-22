@@ -263,6 +263,15 @@ struct StartDiagnosisTest {
         check(ids(StartFinding(dumps: [old32!])) == ["graphics-crash"], "… and inside d3d9.dll")
         let illegal = CrashDump.read(MadeDump(modules: modules, code: CrashDump.illegalInstruction, address: game + 0x10).data())!
         check(StartDiagnosis.diagnose(StartFinding(dumps: [illegal])).map(\.remedy) == [.noAVX], "an illegal instruction: without AVX")
+        // Guardians of the Galaxy, 22.12.2026: its window names DirectX 12 in German; on a way without it, D3DMetal is next.
+        let noAdapter = "Kein geeigneter D3D12 Adapter gefunden. Bitte prüfe die minimalen Voraussetzungen auf der Verkaufsseite."
+        for layer in [GraphicsLayer.dxmt, .dxvk, .wined3d] {
+            let found = StartDiagnosis.diagnose(StartFinding(messages: [noAdapter], layer: layer))
+            check(found.map(\.id) == ["needs-d3d12"] && found.first?.remedy == .layer(.d3dmetal) && StartDiagnosis.sawFailure(found),
+                  "\(layer.rawValue): a window that names DirectX 12 alone leads to D3DMetal")
+        }
+        check(ids(StartFinding(messages: [noAdapter], layer: .d3dmetal)) == ["said"] && ids(StartFinding(messages: [noAdapter])) == ["said"],
+              "on D3DMetal itself, or on a way not told, the name alone moves nothing")
         check(ids(StartFinding(illegalInstruction: true)) == ["illegal-instruction"], "… also when only Wine's log says so")
         // REANIMAL, 22.12.2026: a trap in macOS' own libraries (os_unfair_lock_assert_owner), found by hand-made dumps only.
         let macAddress: UInt64 = 0x7FF8_128F_DE0F

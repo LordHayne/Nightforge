@@ -100,7 +100,10 @@ struct StartDiagnosis: Equatable {
             StartFailure.read(finding.messages) == .refusedSwitch ? (said(finding, "mutually exclusive"), .dropArguments) : nil
         }),
         ("needs-d3d12", { finding in
-            StartFailure.read(finding.messages) == .needsD3D12 ? (finding.messages.first ?? "", .layer(.d3dmetal)) : nil
+            if StartFailure.read(finding.messages) == .needsD3D12 { return (finding.messages.first ?? "", .layer(.d3dmetal)) }
+            // In any language, on a way that has no DirectX 12 (Marvel's Guardians of the Galaxy on DXMT, 22.12.2026).
+            guard let layer = finding.layer, layer != .d3dmetal else { return nil }
+            return StartFailure.namesOnlyD3D12(finding.messages).map { ($0, .layer(.d3dmetal)) }
         }),
         // Metal Gear Solid V, 11.11.2026: it checks steam_api64.dll's signature (Valve, 2015), whose root macOS
         // no longer carries, and says "Failed to load SteamAPI". Seen only by a start with the channels on.
