@@ -1719,6 +1719,10 @@ final class LibraryModel: ObservableObject {
         /// The size of its first picture on the Space shown, and whether every picture since had it (`pictureSteadyNeeded`).
         var firstPicture: String?
         var firstSizeKept = true
+        /// The small window some games show while they load: the curtain waits for it to go.
+        var startWindow = StartWindow(patience: StartWindow.canBe(windows: game.platform == .windows, analysis: analyses[game.gameID])
+                                      ? StartWindow.patience(for: game.gameID) : 0)
+        var grewAfterWait = false
         /// The game's time in front the pointer was hidden for, and the app in front at the last look.
         var pointerHidden: Date?
         var pointerFront: pid_t? = getpid()  // raiseCurtain hid it with Nightforge in front
@@ -2022,6 +2026,31 @@ final class LibraryModel: ObservableObject {
             } else {
                 pictureSize = nil
             }
+            let onScreen = GameDisplay.gameScreen?.frame.size
+            if loweredAt == nil {
+                let shown = here ? size : nil, waited = startWindow.waits
+                var nothingYet = false
+                if startWindow.undecided(shown, screen: onScreen) {
+                    let mark = LearnedFixes.lastLaunchMark(game.gameID) ?? 0, gameFolder = game.installDirName
+                    nothingYet = await Task.detached(priority: .utility) {
+                        StartWindow.drawsNothingYet(CloserLook.read(GameLog.text(since: mark), gameFolder: gameFolder))
+                    }.value
+                }
+                let now = Date(), cpu = waited ? await Task.detached(priority: .utility) { GameProcesses.cpuSeconds(Array(pids)) }.value : nil
+                let waits = startWindow.look(StartWindow.Look(now: now, size: shown, screen: onScreen, cpu: cpu, playerActed: Self.playerActed()),
+                                             drawsNothingYet: nothingYet)
+                if waits, !waited {
+                    GameLog.note("Curtain stays over \(game.name)'s small window (\(size ?? "?")): the game draws nothing yet, at \(GameLog.clock())")
+                } else if waited, let end = startWindow.end, let began = startWindow.began {
+                    GameLog.note("Curtain: \(StartWindow.line(end, game: game.name, size: size, seconds: now.timeIntervalSince(began))), at \(GameLog.clock())")
+                }
+            } else if startWindow.end == .patience, !grewAfterWait, here, let size, !StartWindow.isSmall(size, screen: onScreen) {
+                grewAfterWait = true
+                StartWindow.learn(game.gameID, grewLater: true)
+                GameLog.note("Curtain: \(game.name)'s start window went after all, the next start waits longer for it")
+            }
+            // Its start window is no picture of the game's, and nothing hides a question that comes with it.
+            let picture = here && !startWindow.waits
             // A window of the launcher's beside the game – a sign-in, an update – is the player's to answer, and the game
             // waits for it: only the game's own launcher's, or one started since this curtain came (StarterWait.relevant).
             let starterSeen: [StarterWait.Seen] = starters.isEmpty ? [] : await Task.detached(priority: .utility) {
@@ -2053,7 +2082,7 @@ final class LibraryModel: ObservableObject {
             // "asking" for a moment on 3.11.): taken as one once it has stood a while. So is Unity's
             // window while the helper is about to press Play! in it (UnityDialog.isPressing).
             let helperPresses = UnityDialog.isPressing(for: game)
-            let stands = loweredAt == nil && !here
+            let stands = loweredAt == nil && !picture
                 && asking.map { Self.takenAsQuestion($0.size, standing: Date().timeIntervalSince(questionSeen?.since ?? Date()),
                                                      helperPresses: helperPresses) } == true
             // A message box that reports an error (CloserLook.errorNotice): said so on the curtain around it, and
@@ -2097,7 +2126,7 @@ final class LibraryModel: ObservableObject {
             let frontName = front.flatMap { NSRunningApplication(processIdentifier: $0)?.localizedName } ?? "nobody"
             let look = "\(pids.count) processes\(setup.isEmpty ? "" : " and \(setup.count) of Steam's setup"), in front \(frontName) (\(front.map(String.init) ?? "-"), \(gameFront ? "the game's" : "not the game's")), "
                 + "windows \(windows), picture \(here ? "here" : anywhere ? "elsewhere" : "none"), asks \(asks ? "yes" : pressed ? "no, OK pressed" : "no"), "
-                + "curtain \(loweredAt == nil ? (madeWay ? "under the question" : "up") : "down")"
+                + "curtain \(loweredAt == nil ? (madeWay ? "under the question" : startWindow.waits ? "up over its start window" : "up") : "down")"
                 + (macOSQuestions.isEmpty ? "" : ", macOS asks \(macOSAsks ? "now" : "from before")")
                 + (starterSeen.first.map { ", launcher \(starterAsking?.family ?? $0.family) \(starterAsking == nil ? "without a window" : "with a window")" } ?? "")
             if look != lastLook {
@@ -2106,7 +2135,7 @@ final class LibraryModel: ObservableObject {
             }
             // The launcher's window under no picture of the game's: the curtain lies under it, the launcher gets the front once
             // (a sign-in takes the keys), the line says who asks – and nothing else happens at this look. macOS's question first.
-            if let starter = starterAsking, let number = starter.window, loweredAt == nil, !here, !asks, !macOSAsks {
+            if let starter = starterAsking, let number = starter.window, loweredAt == nil, !picture, !asks, !macOSAsks {
                 GameBackdrop.makeWay(under: number)  // again at each look: nothing gets between
                 if starterWay != number {
                     starterWay = number
@@ -2153,13 +2182,13 @@ final class LibraryModel: ObservableObject {
                 }
             }
             // Its question answered, no picture yet: the curtain over everything again until there is one.
-            if madeWay, !asks, !here, loweredAt == nil {
+            if madeWay, !asks, !picture, loweredAt == nil {
                 madeWay = false
                 curtainUp()
             }
             sayOnCurtain(gameRuns: !pids.isEmpty, shaders: buildsShaders, asks: stands, errorBox: reportsError, pressed: pressed,
                          macOSAsks: macOSAsks, fullScreen: fullScreenHint.map { $0.setting ?? "" }, announces: announces)
-            pictureSince = here ? (pictureSince ?? Date()) : nil
+            pictureSince = picture ? (pictureSince ?? Date()) : nil
             let proof = curtainProof.flatMap { $0.game == game.gameID.key ? $0 : nil }
             let steadyNeeded = Self.pictureSteadyNeeded(game: game.gameID.key, proven: proof?.proven == true || launchOnD3DMetal4,
                                                         antiCheat: proof?.antiCheat ?? true,
@@ -2167,13 +2196,14 @@ final class LibraryModel: ObservableObject {
                                                         screen: GameDisplay.gameScreen?.frame.size)
             switch Self.curtainStep(lowered: loweredAt != nil, gameFront: gameFront, nightforgeFront: front == getpid(),
                                     macOSAsks: macOSAsks || front.map(askers.contains) ?? false,
-                                    windowHere: here, windowAnywhere: anywhere, asks: asks,
+                                    windowHere: asks ? picture : here, windowAnywhere: anywhere, asks: asks,
                                     frontFor: frontSince.map { Date().timeIntervalSince($0) } ?? 0,
                                     settle: raisedAgain == 0 ? 1 : Self.settleAgain,
                                     guardOver: loweredAt.map { Date().timeIntervalSince($0) > Self.focusGuard } ?? false,
                                     pictureFor: pictureSince.map { Date().timeIntervalSince($0) } ?? 0,
                                     broughtBack: broughtBack, playerActed: Self.playerActed(), shieldOnly: shieldOnly,
-                                    steadyFor: pictureSize.map { Date().timeIntervalSince($0.since) } ?? 0, steadyNeeded: steadyNeeded) {
+                                    steadyFor: pictureSize.map { Date().timeIntervalSince($0.since) } ?? 0,
+                                    steadyNeeded: startWindow.waits ? .infinity : steadyNeeded) {
             case .wait:
                 break
             case .handOver:
@@ -2222,6 +2252,8 @@ final class LibraryModel: ObservableObject {
                 raisedAgain += 1
                 GameLog.note("Curtain up again for \(game.name): \(front.flatMap { NSRunningApplication(processIdentifier: $0)?.localizedName } ?? "nobody") in front")
             case .done:
+                // It stood through the whole wait and long after: this small window is all there is, no wait next time.
+                if startWindow.end == .patience, !grewAfterWait, gameFront, here { StartWindow.learn(game.gameID, grewLater: false) }
                 return end(front == getpid() ? "Nightforge in front" : "the game kept the front")
             }
             // Not over Steam's setup: the game waits for it, and its patience counts from the setup's end.
@@ -7697,6 +7729,7 @@ final class LibraryModel: ObservableObject {
     /// of a remedy that was learned and didn't help. What went is in the log.
     private func beginAnew(_ game: Game) {
         LaunchHealth.reset(game.gameID)
+        StartWindow.forget(game.gameID)
         let had = LearnedFixes.forget(game.gameID)
         if had != StartRecipe.Learned() {
             GameLog.note("\(game.name) starts over: what earlier starts taught is forgotten – \(had.summary)")
