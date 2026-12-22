@@ -231,6 +231,10 @@ enum StartEvidence {
                       recipe: StartRecipe? = nil, profiled: Bool? = nil, closerLook: Bool? = nil, name: String? = nil,
                       parts: [String]? = nil, to file: URL = url) -> OpenStart {
         if let earlier = openStart(of: game, in: file) { close(earlier, .newerStart) }
+        // An older start of the game that stands open in the record itself – another Nightforge's (the release beside a
+        // test build share it, and the launch closes nothing then, `closeLeftOpenAtLaunch`) – is closed first, not judged,
+        // as `closeLeftOpen` does, so that its end comes before this start's line.
+        if let old = leftOpen(load(from: file)).first(where: { $0.game == game.key }) { closeAsLeftOpen(old, in: file) }
         note(.started, game: game, way: way, engine: engine, known: known, kind: kind, recipe: recipe, profiled: profiled,
              closerLook: closerLook, name: name, parts: parts, to: file)
         let start = OpenStart(id: UUID(), game: game, way: way, at: Date(), file: file)
@@ -284,12 +288,17 @@ enum StartEvidence {
         let held = openLock.withLock { Set(openStarts.values.filter { $0.file == file }.map(\.game.key)) }
         var closed = 0
         for start in leftOpen(load(from: file)) where !held.contains(start.game) {
-            var end = Entry(at: start.at, game: start.game, event: .ended, way: start.way)
-            end.reason = End.leftOpen.reason
-            append(end, to: file)
+            closeAsLeftOpen(start, in: file)
             closed += 1
         }
         return closed
+    }
+
+    /// The end of a start left open: not judged, at the start's own time.
+    private static func closeAsLeftOpen(_ start: Entry, in file: URL) {
+        var end = Entry(at: start.at, game: start.game, event: .ended, way: start.way)
+        end.reason = End.leftOpen.reason
+        append(end, to: file)
     }
 
     /// `closeLeftOpen` for this Mac's record, as Nightforge starts – not while another copy of it runs (the release in

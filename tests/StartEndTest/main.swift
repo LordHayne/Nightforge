@@ -268,6 +268,22 @@ struct StartEndTest {
         check(lines(shared).count == 1, "with another Nightforge running nothing is closed")
         StartEvidence.closeLeftOpenAtLaunch(otherCopies: [], file: shared)
         check(lines(shared).count == 2 && StartEvidence.load(from: shared).last?.reason == Reason.leftOpen, "alone it closes")
+
+        // … and a start of a game whose last line there is an open `started` (another Nightforge's, which the launch left
+        // alone): `begin` reads the record, closes the old one as not judged, then writes its own.
+        let twoCopies = record("left-open-begin")
+        write([line(0, "steam.9", .started, "dxmt", known: false), line(5, "steam.4", .started, "dxvk", known: false),
+               line(6, "steam.4", .ended, "dxvk", picture: false)], to: twoCopies)
+        let fresh = StartEvidence.begin(game: .steam(9), way: "dxvk", known: false, to: twoCopies)
+        let seen = StartEvidence.load(from: twoCopies)
+        check(seen.count == 5 && seen[3].game == "steam.9" && seen[3].event == .ended && seen[3].reason == Reason.leftOpen
+              && seen[3].way == "dxmt" && seen[3].at == seen[0].at && seen[4].event == .started && seen[4].way == "dxvk",
+              "begin closes the game's old open start in the record first, then writes its own (\(seen.map { "\($0.game) \($0.event)" }))")
+        check(StartEvidence.leftOpen(seen).map(\.game) == ["steam.9"] && StartEvidence.close(fresh, .notStarted(calledOff: true, seconds: 1)),
+              "only the new one is open, and it gets its end")
+        let ended = StartEvidence.begin(game: .steam(4), way: "dxvk", known: false, to: twoCopies)
+        check(StartEvidence.load(from: twoCopies).filter { $0.reason == Reason.leftOpen }.count == 1, "a game whose last start has an end: nothing closed")
+        _ = ended
     }
 
     /// The record as it is on this Mac, copied into a test folder (NIGHTFORGE_EVIDENCE_COPY): closed in place, its readers
