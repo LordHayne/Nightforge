@@ -361,12 +361,26 @@ final class GameTestRun {
 
         // A picture: it runs on a while, for its frame rates.
         var endedWhilePlaying = false
+        var secondsToCrash: Double?
+        let installForCrash = game.installDir
+        // Crash reports since the start: the time of the first one after the picture (the crash reporter's own process
+        // would keep the game "running" for the whole play time).
+        func crashAfterPicture(dumps: Bool) async -> Double? {
+            let times = await Task.detached(priority: .utility) {
+                CrashSigns.found(installDir: installForCrash, since: started, dumps: dumps).compactMap { CrashSigns.writtenAt($0.file) }
+            }.value
+            return GameTest.crashAfterPicture(reports: times, pictureAt: pictureAt)
+        }
         if seen.picture {
             let until = Date().addingTimeInterval(settings.playSeconds)
             var gone = 0
             var playTakers: [String] = []
             while Date() < until {
                 try? await Task.sleep(for: .seconds(2))
+                if let crash = await crashAfterPicture(dumps: false) {
+                    secondsToCrash = crash
+                    break
+                }
                 // Without a process list nothing counts: a game isn't gone because ps doesn't say.
                 if let pids = await processes(of: game) { gone = pids.isEmpty ? gone + 1 : 0 }
                 if gone >= 3 {
@@ -379,6 +393,11 @@ final class GameTestRun {
                     if !playTakers.contains(name) { playTakers.append(name) }
                     model.switchToGame(game)
                 }
+            }
+            if secondsToCrash == nil { secondsToCrash = await crashAfterPicture(dumps: true) }
+            if let crash = secondsToCrash {
+                notes.append("Absturzbericht \(Int(crash.rounded())) s nach dem Bild")
+                GameLog.note("Game test: \(game.name) left a crash report \(crash) s after its picture")
             }
             if !playTakers.isEmpty {
                 notes.append("während des Spiels war vorne: \(playTakers.joined(separator: ", ")) – das Spiel wieder nach vorn geholt")
@@ -432,7 +451,9 @@ final class GameTestRun {
                                              held: GameTest.held(of: game.name, in: log), frameLog: report.frameLog == true,
                                              wineFps: report.wineFps == true)
         }
-        entry.issues = GameTest.issues(endedWhilePlaying: endedWhilePlaying, frames: frames, steady: GameTest.steady(entry))
+        entry.issues = GameTest.issues(endedWhilePlaying: endedWhilePlaying, frames: frames, steady: GameTest.steady(entry),
+                                      crashReport: secondsToCrash != nil)
+        entry.secondsToCrash = secondsToCrash
         entry.result = GameTest.result(outcome, issues: entry.issues)
         entry.startedAt = started
         entry.load = load
@@ -448,7 +469,7 @@ final class GameTestRun {
             notes.append("letzter Blick des Vorhangs: " + GameTest.reportLook(look, game: game.name))
         }
         if GameTest.helperPressedPlay(in: log) { notes.append("der Play-Helfer drückte „Play!“ in Unitys Startfenster") }
-        if outcome != .picture || endedWhilePlaying {
+        if outcome != .picture || endedWhilePlaying || secondsToCrash != nil {
             let errors = GameLog.errors(in: log, limit: 20)
             entry.errors = errors.isEmpty ? nil : errors
             let name = GameTest.fileName(game.gameID.key, "log")

@@ -156,6 +156,11 @@ enum CrashSigns {
         (try? FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)) ?? []
     }
 
+    /// When a sign's file was written, nil when it can't be read.
+    static func writtenAt(_ file: URL) -> Date? {
+        (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+    }
+
     static func written(_ file: URL, since date: Date) -> Bool {
         ((try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate).map { $0 >= date } ?? false
     }

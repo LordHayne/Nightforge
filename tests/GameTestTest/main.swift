@@ -766,6 +766,22 @@ struct GameTestTest {
         var crashed = clean
         crashed.issues = ["crashed"]
         check(check2(crashed)?.start == "endedByItself", "ended by itself while playing")
+        // REANIMAL 22.12.2026: a picture, a crash report 6 s later, the crash reporter's window counted as the game.
+        let shown = Date(timeIntervalSince1970: 1_000_000)
+        check(GameTest.crashAfterPicture(reports: [shown.addingTimeInterval(6)], pictureAt: shown) == 6, "a report 6 s after the picture")
+        check(GameTest.crashAfterPicture(reports: [shown.addingTimeInterval(-3)], pictureAt: shown) == nil, "a report from before the picture isn't one after it")
+        check(GameTest.crashAfterPicture(reports: [], pictureAt: shown) == nil && GameTest.crashAfterPicture(reports: [shown], pictureAt: nil) == nil,
+              "no report, or no picture: nothing")
+        check(GameTest.crashAfterPicture(reports: [shown.addingTimeInterval(40), shown.addingTimeInterval(6.04)], pictureAt: shown) == 6, "the first one counts")
+        var reanimal = clean
+        reanimal.secondsToCrash = 6
+        reanimal.issues = GameTest.issues(endedWhilePlaying: false, frames: reanimal.frames, crashReport: true)
+        reanimal.result = GameTest.result(reanimal.outcome, issues: reanimal.issues)
+        check(reanimal.issues == ["crashed"] && reanimal.result == "problems", "a crash report after the picture: not good")
+        check(check2(reanimal)?.start == "crashAfterPicture" && check2(reanimal)?.done == false, "… and no clean start")
+        var runsOn = clean
+        runsOn.issues = GameTest.issues(endedWhilePlaying: false, frames: runsOn.frames, crashReport: false)
+        check(GameTest.result(runsOn.outcome, issues: runsOn.issues) == "good" && check2(runsOn)?.start == "ok", "a game that runs to the end stays good")
         check(check2(clean, battery: true)?.fps == "throttled" && check2(clean, lowPower: true)?.fps == "throttled", "battery and Low Power Mode: no frame rate that counts")
         var capped = clean
         capped.measure = GameTest.Measure(frameLimit: 30, throttled: "battery")

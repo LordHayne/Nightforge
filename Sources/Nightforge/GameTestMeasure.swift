@@ -420,7 +420,7 @@ extension GameTest {
     /// What a run saw of the two things a game needs before it's done with ("fertig, darf weg",
     /// docs/LAEUFT-LISTE.md): a clean start and a frame rate that counts. "ok", or what is missing.
     struct Check: Codable, Equatable {
-        /// ok · neededPlayer · noPicture · severalWays · endedByItself · tooShort
+        /// ok · neededPlayer · noPicture · severalWays · endedByItself · crashAfterPicture · tooShort
         var start: String
         /// ok · noPicture · wayReportsNone · noneInLog · throttled · loadHigh · steady
         var fps: String
@@ -459,6 +459,8 @@ extension GameTest {
             start = "noPicture"
         } else if entry.ways.count > 1 {
             start = "severalWays"
+        } else if entry.secondsToCrash != nil {
+            start = "crashAfterPicture"
         } else if entry.issues.contains("crashed") {
             start = "endedByItself"
         } else if entry.frames == nil, playSeconds < LaunchHealth.drawingWindow {
@@ -485,7 +487,8 @@ extension GameTest {
 
     static let checkWords: [String: String] = [
         "ok": "ja", "neededPlayer": "brauchte den Spieler", "noPicture": "kein Bild", "severalWays": "brauchte mehrere Wege",
-        "endedByItself": "endete von selbst", "tooShort": "Bild, aber unter 180 s beobachtet und keine Frames gezählt",
+        "endedByItself": "endete von selbst", "crashAfterPicture": "stürzte nach dem Bild ab (Absturzbericht)",
+        "tooShort": "Bild, aber unter 180 s beobachtet und keine Frames gezählt",
         "wayReportsNone": "der Weg meldet keine", "noneInLog": "keine im Log", "throttled": "auf Akku oder gedrosselt gemessen",
         "loadHigh": "Last war hoch", "steady": "starrer Wert, kein Leistungswert (Film oder Sperre des Spiels)",
     ]

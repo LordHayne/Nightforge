@@ -34,6 +34,9 @@ extension GameTest {
         var startedAt: Date?
         var secondsToProcess: Double?
         var secondsToPicture: Double?
+        /// With a picture: seconds from it to a crash report the game left (`GameTest.crashAfterPicture`). Such a start
+        /// has issues "crashed", so its result isn't "good", and its check.start says "crashAfterPicture".
+        var secondsToCrash: Double?
         var frames: Frames?
         /// With a picture, since format 2: the size it drew at, the limit it was held to, why no frames (GameTestMeasure).
         var measure: Measure?
@@ -325,7 +328,9 @@ extension GameTest {
         case .needsPlayer: text = "abgebrochen: " + (entry.skip?.german ?? "brauchte den Spieler")
         case .skipped: text = "nicht gestartet: " + (entry.skip?.german ?? "–")
         }
-        if entry.issues.contains("crashed") { text += ", danach von selbst beendet" }
+        if let crash = entry.secondsToCrash {
+            text += ", \(decimal(crash)) s nach dem Bild abgestürzt (Absturzbericht)"
+        } else if entry.issues.contains("crashed") { text += ", danach von selbst beendet" }
         if entry.issues.contains("lowFrameRate") { text += ", wenig FPS" }
         if entry.notYet == true { text += " (laut Profil „noch nicht“)" }
         return text

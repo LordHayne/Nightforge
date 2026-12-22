@@ -491,14 +491,23 @@ enum GameTest {
         return seen.process ? .noWindow : .noStart
     }
 
+    /// Seconds from a game's picture to the first crash report written after it (REANIMAL, 22.12.2026: the report came 6 s
+    /// after the picture, the crash reporter's own window then counted as the game's). Nil: no report after the picture
+    /// (a report from before it belongs to an earlier start or a crash the game survived). Rounded to tenths.
+    static func crashAfterPicture(reports: [Date], pictureAt: Date?) -> Double? {
+        guard let pictureAt else { return nil }
+        guard let first = reports.filter({ $0 >= pictureAt }).min() else { return nil }
+        return (first.timeIntervalSince(pictureAt) * 10).rounded() / 10
+    }
+
     /// Below this a picture counts as a low frame rate (GameRating's lowFrameRate).
     static let lowFrameRate: Double = 25
 
     /// GameRating.Issue's words: it ended by itself while it was played, its frames stayed low. A rate that
     /// hardly moved (`steady`) is a film's or a lock's pace, not the game running badly.
-    static func issues(endedWhilePlaying: Bool, frames: Frames?, steady: Bool = false) -> [String] {
+    static func issues(endedWhilePlaying: Bool, frames: Frames?, steady: Bool = false, crashReport: Bool = false) -> [String] {
         var issues: [String] = []
-        if endedWhilePlaying { issues.append("crashed") }
+        if endedWhilePlaying || crashReport { issues.append("crashed") }
         if let frames, frames.average < lowFrameRate, !steady { issues.append("lowFrameRate") }
         return issues
     }
