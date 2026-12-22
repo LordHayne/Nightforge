@@ -112,7 +112,7 @@ wenn sie einer Version zugeordnet sind.
       ihres Endes (`CurtainEscape.Look.preparedAgo`). REANIMAL geklärt: „Zurück zu Nightforge“ auf dieser Frage, nicht „Spiel beenden“, das Spiel danach war verfolgt.
       Offen: der Absturz selbst, Livetest A6d.
       Kleine Befunde aus den Läufen vom 22.12. (`claude/kleine-befunde-04`): Der Spieletest zählt einen Absturzbericht nach dem Bild als Absturz („crashAfterPicture“, nicht „good“);
-      die Meldung eines Spiels geht weg, wenn ein anderes startet; ein Trap in macOS' eigenen Bibliotheken (REANIMAL) gibt kein „ohne AVX“ mehr und wird im Protokoll benannt (Einzelheiten in `docs/TODO.md`). Nicht in einem Spiel gesehen.
+      die Meldung eines Spiels geht weg, wenn ein anderes startet; ein Trap in macOS' eigenen Bibliotheken (REANIMAL) gibt kein „ohne AVX“ mehr und steht im Protokoll als „in macOS' own libraries“ (Einzelheiten in `docs/TODO.md`). Nicht in einem Spiel gesehen.
       Paket 8 (Absturz und Standbild, Thomas: „genau das sollte nightforge alleine ermitteln“) gebaut 14.12. auf
       `claude/selbstheilung-04`: Absturzberichte von Unreal, Unity, Source, CryEngine und CrashRpt zählen, auch während das Spiel
       noch läuft; ein stehendes Bild zählt nur, wenn Fenster, Eingabe, GPU-Arbeit, Prozessorzeit und Frame-Zeilen zugleich dafür
