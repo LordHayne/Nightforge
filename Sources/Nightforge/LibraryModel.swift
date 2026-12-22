@@ -216,6 +216,10 @@ final class LibraryModel: ObservableObject {
     /// The Windows game that stands at a question now: A and B answer it (PadAnswer).
     private(set) var windowsQuestion: Game?
     private var padAnswered: Date?
+    /// The start the loop follows to its picture, while it does: what an error box of the game's is held against
+    /// (NextStart.wayNamed). nil where no other way would follow by itself: a layer chosen by hand, a way proven or
+    /// locked, a game through another company's launcher or with a cheat protection, a game test.
+    private var followedStart: (game: String, startedAt: Date, layer: GraphicsLayer, failed: NextStart.Failed, started: [String])?
     /// Sleeping the Mac or quitting, waiting for its "are you sure" (PowerMenu).
     @Published var pendingPower: PowerMenu.Entry?
     /// Waiting for the user to confirm removing the Windows version of a game that now runs its Mac one.
@@ -1725,6 +1729,8 @@ final class LibraryModel: ObservableObject {
         /// That window's text, when it's one of Windows' message boxes (Wine's +msgbox, which every start
         /// carries): read for each window, a few looks long until Wine has printed it.
         var boxRead: (number: Int, text: String?, looks: Int)?
+        /// Nightforge's OK in an error box that names the way to come.
+        var boxPress = NextStart.BoxPress()
         var lastAsked: Date?
         /// When that question went, answered by the player – a click or key press just before.
         var answeredAt: Date?
@@ -2047,13 +2053,12 @@ final class LibraryModel: ObservableObject {
             // "asking" for a moment on 3.11.): taken as one once it has stood a while. So is Unity's
             // window while the helper is about to press Play! in it (UnityDialog.isPressing).
             let helperPresses = UnityDialog.isPressing(for: game)
-            let asks = loweredAt == nil && !here
+            let stands = loweredAt == nil && !here
                 && asking.map { Self.takenAsQuestion($0.size, standing: Date().timeIntervalSince(questionSeen?.since ?? Date()),
                                                      helperPresses: helperPresses) } == true
-            windowsQuestion = asks && game.bottle.isBuiltIn ? game : nil
             // A message box that reports an error (CloserLook.errorNotice): said so on the curtain around it, and
             // that Nightforge takes it from there (board "Vorhang bei Fehlstart", way 1, the player's pick of 15.11.2026).
-            if asks, let question, game.platform == .windows,
+            if stands, let question, game.platform == .windows,
                boxRead?.number != question || (boxRead?.text == nil && (boxRead?.looks ?? 0) < 3) {
                 let mark = LearnedFixes.lastLaunchMark(game.gameID) ?? 0, gameFolder = game.installDirName
                 let text = await Task.detached(priority: .utility) {
@@ -2064,7 +2069,21 @@ final class LibraryModel: ObservableObject {
                     GameLog.note("Curtain under a window of \(game.name)'s: a message box that reports an error – \"\(GameLog.redacted(String(text.prefix(160))))\"")
                 }
             }
-            let reportsError = asks && boxRead?.number == question && boxRead?.text.map(CloserLook.errorNotice) == true
+            // It names the way to come: Nightforge presses OK itself (NextStart.wayNamed), and the start goes on from there.
+            // At each look, not only as the box is read: a quick one can stand before the loop has begun to follow the start.
+            if stands, let question, boxPress.window != question, boxRead?.number == question, let text = boxRead?.text,
+               let followed = followedStart, followed.game == game.id, PadAnswerRun.available,
+               let way = NextStart.wayNamed(byBox: text, layer: followed.layer, followed.failed, started: followed.started),
+               boxPress.takes(question) {
+                GameLog.note("Curtain: the error box of \(game.name) names the way to come (\(way.id)) – Nightforge presses OK in it")
+                pressOK(for: game)
+            }
+            // Pressed by Nightforge, it's no question of the player's: the curtain stays over it. Still there after a while,
+            // it is theirs as before.
+            let pressed = stands && boxPress.waits(for: question)
+            let asks = stands && !pressed
+            windowsQuestion = asks && game.bottle.isBuiltIn ? game : nil
+            let reportsError = stands && boxRead?.number == question && boxRead?.text.map(CloserLook.errorNotice) == true
             if asks {
                 if lastAsked == nil { askedSince = Date() }
                 lastAsked = Date()
@@ -2077,7 +2096,7 @@ final class LibraryModel: ObservableObject {
             }
             let frontName = front.flatMap { NSRunningApplication(processIdentifier: $0)?.localizedName } ?? "nobody"
             let look = "\(pids.count) processes\(setup.isEmpty ? "" : " and \(setup.count) of Steam's setup"), in front \(frontName) (\(front.map(String.init) ?? "-"), \(gameFront ? "the game's" : "not the game's")), "
-                + "windows \(windows), picture \(here ? "here" : anywhere ? "elsewhere" : "none"), asks \(asks ? "yes" : "no"), "
+                + "windows \(windows), picture \(here ? "here" : anywhere ? "elsewhere" : "none"), asks \(asks ? "yes" : pressed ? "no, OK pressed" : "no"), "
                 + "curtain \(loweredAt == nil ? (madeWay ? "under the question" : "up") : "down")"
                 + (macOSQuestions.isEmpty ? "" : ", macOS asks \(macOSAsks ? "now" : "from before")")
                 + (starterSeen.first.map { ", launcher \(starterAsking?.family ?? $0.family) \(starterAsking == nil ? "without a window" : "with a window")" } ?? "")
@@ -2138,7 +2157,7 @@ final class LibraryModel: ObservableObject {
                 madeWay = false
                 curtainUp()
             }
-            sayOnCurtain(gameRuns: !pids.isEmpty, shaders: buildsShaders, asks: asks, errorBox: reportsError,
+            sayOnCurtain(gameRuns: !pids.isEmpty, shaders: buildsShaders, asks: stands, errorBox: reportsError, pressed: pressed,
                          macOSAsks: macOSAsks, fullScreen: fullScreenHint.map { $0.setting ?? "" }, announces: announces)
             pictureSince = here ? (pictureSince ?? Date()) : nil
             let proof = curtainProof.flatMap { $0.game == game.gameID.key ? $0 : nil }
@@ -2540,8 +2559,8 @@ final class LibraryModel: ObservableObject {
     nonisolated static func hidesBattleNetWindow(messageUp: Bool) -> Bool { !messageUp }
 
     /// The curtain's lines at a look (`curtainStatus`, `curtainDetail`); once it's down they wait for the next start.
-    private func sayOnCurtain(gameRuns: Bool, shaders: Bool, asks: Bool = false, errorBox: Bool = false, macOSAsks: Bool = false,
-                              fullScreen: String? = nil, announces: Bool = false) {
+    private func sayOnCurtain(gameRuns: Bool, shaders: Bool, asks: Bool = false, errorBox: Bool = false, pressed: Bool = false,
+                              macOSAsks: Bool = false, fullScreen: String? = nil, announces: Bool = false) {
         // The game's own full screen hides its picture: what the player can do, and the pad's Restart. A question of
         // its own or of macOS's comes first.
         if let fullScreen, !asks, !macOSAsks {
@@ -2558,7 +2577,7 @@ final class LibraryModel: ObservableObject {
         GameBackdrop.setStatus(Self.curtainStatus(phase: phase, shaders: shaders, gameRuns: gameRuns,
                                                   asks: asks, errorBox: errorBox, macOSAsks: macOSAsks),
                                detail: Self.curtainDetail(sentence: Self.curtainHint(progress: progress, speed: updateSpeed, launchHint: sentence),
-                                                  asks: asks, errorBox: errorBox && !macOSAsks, pad: pad != nil,
+                                                  asks: asks, errorBox: errorBox && !macOSAsks, pad: pad != nil, pressed: pressed,
                                                   macOSAsks: macOSAsks,
                                                   firstTime: launchingID != nil && phase == nil
                                                       && Self.longFirstTime(phase: launchPhase, repair: launchRepair, shaders: shaders && gameRuns,
@@ -2566,7 +2585,7 @@ final class LibraryModel: ObservableObject {
                                                   longStart: launchingID != nil && phase == nil && curtainLongStart,
                                                   announcement: announces ? MacOSQuestionHelp.announcement : nil),
                                progress: progress,
-                               buttons: Self.curtainButtons(asks: asks, errorBox: errorBox, macOSAsks: macOSAsks, pad: pad))
+                               buttons: Self.curtainButtons(asks: asks && !pressed, errorBox: errorBox, macOSAsks: macOSAsks, pad: pad))
     }
 
     /// What the curtain says when the game's own full screen hides its picture (fullScreenHidesPicture), with the
@@ -2646,14 +2665,14 @@ final class LibraryModel: ObservableObject {
 
     /// The curtain's second line: how to answer macOS (`macOSAsks`); none under a question of the game's it waits
     /// for (`asks`) – under its error box (`errorBox`) what to press and that Nightforge goes on from there, with the
-    /// pad's button (`padOK`) where one answers it –; else the start's sentence (`curtainSentence`), else what macOS
-    /// may ask at a first start (`announcement`), else that shaders are built only once (`shaders`). A question of
-    /// macOS's the start doesn't wait for is in the look's line only.
-    nonisolated static func curtainDetail(sentence: String?, asks: Bool, errorBox: Bool = false, pad: Bool = false,
+    /// pad's button (`padOK`) where one answers it, nothing to press once Nightforge pressed it itself (`pressed`) –; else
+    /// the start's sentence (`curtainSentence`), else what macOS may ask at a first start (`announcement`), else that
+    /// shaders are built only once (`shaders`). A question of macOS's the start doesn't wait for is in the look's line only.
+    nonisolated static func curtainDetail(sentence: String?, asks: Bool, errorBox: Bool = false, pad: Bool = false, pressed: Bool = false,
                                           macOSAsks: Bool = false, firstTime: Bool = false, longStart: Bool = false,
                                           announcement: String? = nil) -> String? {
         if macOSAsks { return L10n.t("Answer with the mouse or trackpad.") }
-        if asks, errorBox { return pad ? L10n.t("Nightforge takes care of the rest.") : L10n.t("Press OK – Nightforge takes care of the rest.") }
+        if asks, errorBox { return pad || pressed ? L10n.t("Nightforge takes care of the rest.") : L10n.t("Press OK – Nightforge takes care of the rest.") }
         if asks { return pad ? nil : L10n.t("Answer with the mouse or trackpad.") }
         return sentence ?? announcement ?? (longStart ? CurtainCount.longStartSentence : nil)
             ?? (firstTime ? LaunchPhase.firstTimeSentence : nil)
@@ -4870,6 +4889,20 @@ final class LibraryModel: ObservableObject {
         }
     }
 
+    /// Nightforge's own OK in an error box that names the way to come (NextStart.wayNamed): the pad's helper presses it,
+    /// and only in a dialog of the game's. Not noted as the player's answer – the start failed.
+    private func pressOK(for game: Game) {
+        Task {
+            var engine = Engine.lastSteamStart?.wine
+            if engine == nil { engine = await Engine.installedWine() }
+            guard let wine = engine else { return }
+            let name = game.name
+            PadAnswerRun.send(.ok, wine: wine) { status in
+                GameLog.note("Nightforge pressed OK in the error box of \(name): exit \(status)" + (status == 0 ? "" : " – it stays the player's"))
+            }
+        }
+    }
+
     /// The keyboard for the controller, over the library: the hits show above it.
     func openPadKeyboard() -> PadKeyboardSession? {
         guard !allGames.isEmpty else { return nil }
@@ -6078,6 +6111,16 @@ final class LibraryModel: ObservableObject {
                     break
                 }
 
+                // While the loop follows it to its picture, an error box that names the way to come is closed (followedStart).
+                if !GameTest.active, !wayLocked, !handsOff, game.bottle.isBuiltIn, game.platform == .windows,
+                   LaunchHealth.waitsForPicture(onLadder: automatic && !attempts.isEmpty, proven: wayConfirmed,
+                                                ownLauncher: analysis?.launcher != nil, antiCheat: analysis?.antiCheat.isEmpty == false) {
+                    followedStart = (game.id, startedAt, layer,
+                                     NextStart.Failed(ladder: attempts, index: LaunchHealth.current(game.gameID, attempts).index,
+                                                      proven: wayConfirmed, learned: learned, recipe: recipe), startedWays)
+                }
+                // Over with this turn of the loop, unless a new start has its own there already.
+                defer { if followedStart?.startedAt == startedAt { followedStart = nil } }
                 // The first start with this way: is the game still there after its first seconds? Not known
                 // (no process list): nothing learned either way – only a picture confirms it then (confirmOnceDrawing).
                 var firstSeconds = await survivesFirstSeconds(game, logMark: logMark, layer: layer, startedAt: startedAt)

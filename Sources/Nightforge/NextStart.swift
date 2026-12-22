@@ -149,6 +149,55 @@ enum NextStart {
         return answers.flatMap { answers in following.first { answers(ladder[$0]) } } ?? following.first
     }
 
+    // MARK: - An error box Nightforge presses OK in
+
+    /// The way an error box of the game's names by itself, before the start has ended: the one case in which Nightforge
+    /// presses OK in the game's window (the user's decision of 22.12.2026, after Marvel's Guardians of the Galaxy on DXMT:
+    /// "Kein geeigneter D3D12 Adapter gefunden"). Up to then the player pressed it, as chosen on 15.11.2026 – and still
+    /// does in every other box: one that asks, one whose text names no layer, one after which no start would follow on
+    /// just that layer – because it had its start in this Play (`started`) or isn't to be had here –, on a way that
+    /// had worked before, and in any box of a game with an anti-cheat. nil: the box is the player's.
+    static func wayNamed(byBox text: String, layer: GraphicsLayer, _ failed: Failed, started: [String],
+                         d3dMetal: Bool = Engine.d3dMetalReady) -> LaunchAttempt? {
+        guard !failed.antiCheat, !failed.proven, CloserLook.errorNotice(text) else { return nil }
+        var asked = failed
+        asked.found = StartDiagnosis.diagnose(StartFinding(messages: [text], layer: layer))
+        guard let pointer = pointer(in: asked.found), case .layer(let named)? = pointer.remedy, named != layer else { return nil }
+        if let grown = LadderGrowth.grown(ladder: asked.ladder, index: asked.index, found: asked.found, antiCheat: false, d3dMetal: d3dMetal) {
+            asked.ladder = grown.ladder
+        }
+        // The very decision that follows a failed start: what it wouldn't start next isn't promised here.
+        guard case .way(let index, _?) = after(asked), asked.ladder.indices.contains(index) else { return nil }
+        let way = asked.ladder[index]
+        return way.graphics == named && !started.contains(way.id) ? way : nil
+    }
+
+    /// Nightforge's OK in such a box, from look to look of the curtain's watch: once per window, and the curtain stays over
+    /// it meanwhile. A window that still stands after `patience` is the player's as before, and so is every one past `most`
+    /// – a game that puts its box up again and again isn't answered for ever.
+    struct BoxPress: Equatable {
+        static let patience: TimeInterval = 8
+        static let most = 3
+        private(set) var window: Int?
+        private(set) var pressedAt: Date?
+        private(set) var presses = 0
+
+        /// Whether `window` gets its press now.
+        mutating func takes(_ window: Int, at now: Date = Date()) -> Bool {
+            guard window != self.window, presses < Self.most else { return false }
+            self.window = window
+            pressedAt = now
+            presses += 1
+            return true
+        }
+
+        /// Whether `window` was pressed just now and has its time to go.
+        func waits(for window: Int?, at now: Date = Date()) -> Bool {
+            guard let window, window == self.window, let pressedAt else { return false }
+            return now.timeIntervalSince(pressedAt) < Self.patience
+        }
+    }
+
     // MARK: - A root the player is asked about
 
     // Step E6, the player's decision of 14.11.2026: "untrusted-root" becomes a question, for a root

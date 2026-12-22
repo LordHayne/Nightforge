@@ -126,6 +126,50 @@ func madeProgram(version: [UInt16]?, is64: Bool = true) -> Data {
 struct StartDiagnosisTest {
     static var failures = 0
 
+    /// The one box Nightforge presses OK in itself (the user's decision of 22.12.2026): its text names the layer the next
+    /// start is on. Every other one stays the player's.
+    static func errorBoxNightforgeCloses(_ noAdapter: String) {
+        let dxmt = LaunchAttempt(graphics: .dxmt), dxvk = LaunchAttempt(graphics: .dxvk), d3dmetal = LaunchAttempt(graphics: .d3dmetal)
+        let guardians = NextStart.Failed(ladder: [dxmt, dxvk, d3dmetal])
+        func named(_ text: String, _ failed: NextStart.Failed? = nil, on layer: GraphicsLayer = .dxmt, started: [String] = ["dxmt"], ready: Bool = true) -> String? {
+            NextStart.wayNamed(byBox: text, layer: layer, failed ?? guardians, started: started, d3dMetal: ready)?.id
+        }
+        check(named(noAdapter) == "d3dmetal", "Guardians on DXMT: its box names D3DMetal, past DXVK")
+        let english = "DirectX 12 is not supported on your system. Try running without the -dx12 or -d3d12 command line argument."
+        check(named(english) == "d3dmetal", "an English one as well")
+        check(named(english, on: .d3dmetal, started: ["d3dmetal"]) == nil, "… and on D3DMetal itself no box is closed for it")
+        // What follows is the decision that comes after the end, not one of its own.
+        var ended = guardians
+        ended.found = StartDiagnosis.diagnose(StartFinding(messages: [noAdapter], layer: .dxmt))
+        check(NextStart.after(ended) == .way(2, why: "needs-d3d12"), "the same way the failed start goes to")
+        // The player's boxes.
+        check(named("DirectX 12 verwenden?") == nil && named("Kein D3D12 Adapter gefunden. Trotzdem starten?") == nil, "a box that asks")
+        check(named("Kein D3D12 Adapter gefunden. Das Spiel startet mit DirectX 11.") == nil, "one that names DirectX 11 as well")
+        check(named("Failed to load SteamAPI") == nil && named("Fatal error!") == nil && named("") == nil, "one that names no layer")
+        check(named("The game is already running.") == nil && named("Your graphics driver is older than recommended.") == nil, "one that only says something")
+        check(named(noAdapter, on: .d3dmetal, started: ["d3dmetal"]) == nil, "on D3DMetal itself")
+        // No start would follow on that layer.
+        check(named(noAdapter, started: ["d3dmetal", "dxmt"]) == nil, "D3DMetal had its start in this Play")
+        check(named(noAdapter, NextStart.Failed(ladder: [d3dmetal, dxmt, dxvk], index: 1)) == nil, "D3DMetal came before it on the ladder")
+        check(named(noAdapter, NextStart.Failed()) == nil, "a layer chosen by hand: no ladder, no other way")
+        check(named(noAdapter, NextStart.Failed(ladder: [dxmt, dxvk])) == "d3dmetal"
+              && named(noAdapter, NextStart.Failed(ladder: [dxmt, dxvk]), ready: false) == nil, "a ladder without it: only where D3DMetal is to be had")
+        check(named(noAdapter, NextStart.Failed(ladder: [dxmt, d3dmetal], proven: true)) == nil, "a way that had worked before")
+        check(named(noAdapter, NextStart.Failed(ladder: [dxmt, d3dmetal], antiCheat: true)) == nil, "never a game with an anti-cheat")
+
+        // Once per window, with a time to go, and not for ever.
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        var press = NextStart.BoxPress()
+        check(!press.waits(for: 7, at: start) && !press.waits(for: nil, at: start), "nothing pressed: nothing waited for")
+        check(press.takes(7, at: start) && !press.takes(7, at: start.addingTimeInterval(60)), "one press per window")
+        check(press.waits(for: 7, at: start.addingTimeInterval(NextStart.BoxPress.patience - 0.1))
+              && !press.waits(for: 7, at: start.addingTimeInterval(NextStart.BoxPress.patience)), "still there after its time: the player's")
+        check(!press.waits(for: 8, at: start) && !press.waits(for: nil, at: start), "another window isn't meant")
+        check(press.takes(8, at: start) && press.takes(9, at: start) && !press.takes(10, at: start) && press.presses == NextStart.BoxPress.most,
+              "a game that puts it up again and again: the player's from the fourth on")
+        check(!press.waits(for: 10, at: start), "… which has no time to wait")
+    }
+
     static func check(_ condition: Bool, _ message: String) {
         if !condition {
             failures += 1
@@ -272,6 +316,7 @@ struct StartDiagnosisTest {
         }
         check(ids(StartFinding(messages: [noAdapter], layer: .d3dmetal)) == ["said"] && ids(StartFinding(messages: [noAdapter])) == ["said"],
               "on D3DMetal itself, or on a way not told, the name alone moves nothing")
+        errorBoxNightforgeCloses(noAdapter)
         check(ids(StartFinding(illegalInstruction: true)) == ["illegal-instruction"], "… also when only Wine's log says so")
         // REANIMAL, 22.12.2026: a trap in macOS' own libraries (os_unfair_lock_assert_owner), found by hand-made dumps only.
         let macAddress: UInt64 = 0x7FF8_128F_DE0F

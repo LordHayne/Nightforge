@@ -237,6 +237,8 @@ struct SmallLogicTest {
         check(LibraryModel.curtainStatus(phase: nil, shaders: false, gameRuns: true, asks: true, errorBox: true) == "Das Spiel meldet einen Fehler"
               && LibraryModel.curtainDetail(sentence: nil, asks: true, errorBox: true) == "Drück OK – Nightforge kümmert sich um den Rest.",
               "the board's words")
+        check(LibraryModel.curtainDetail(sentence: nil, asks: true, errorBox: true, pressed: true) == "Nightforge kümmert sich um den Rest.",
+              "pressed by Nightforge itself: nothing for the player to press (22.12.2026)")
         UserDefaults.standard.set("english", forKey: AppLanguage.storageKey)
         // A question, macOS's question, or no box read: as before.
         check(LibraryModel.curtainStatus(phase: nil, shaders: false, gameRuns: true, asks: true)?.contains("asking") == true
