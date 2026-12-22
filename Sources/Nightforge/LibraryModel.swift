@@ -5833,8 +5833,8 @@ final class LibraryModel: ObservableObject {
                 // The way rules' remedies for what the game's files show (Unity's Reflex module: nvapi64 and nvngx stay unloaded
                 // from the first start, before a crash shows it), and the app's own: Apple's nvapi64 and nvngx stay out of DXMT
                 // and DXVK under winecx (StartRecipe.appleNVAPI) – StartRecipe.ahead is the one place that decides; a way that
-                // carries isn't touched.
-                let provenWay = attempts.isEmpty ? (counts: false, recipe: nil as StartRecipe?) : LaunchHealth.provenWith(game.gameID, attempts)
+                // carries isn't touched. Only that very way: one chosen by hand beside it gets the remedies.
+                let provenWay = LaunchHealth.provenWith(game.gameID, attempts, way: way)
                 let ahead = StartRecipe.ahead(rules: insight?.remedies ?? [], layer: layer, d3dMetalEngine: winecx,
                                               handsOff: handsOff || analysis?.antiCheat.isEmpty == false, profile: profile,
                                               proven: provenWay.counts, provenRecipe: provenWay.recipe)

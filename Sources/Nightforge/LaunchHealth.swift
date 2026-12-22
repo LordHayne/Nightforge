@@ -592,9 +592,14 @@ enum LaunchHealth {
     }
 
     /// What a start decides by that touches no proof: whether the way ran here (`counts`: proven, or was until its recipe
-    /// changed) and the recipe it was proven with (nil: none on record). Reads only.
-    static func provenWith(_ game: GameID, _ attempts: [LaunchAttempt]) -> (counts: Bool, recipe: StartRecipe?) {
+    /// changed) and the recipe it was proven with (nil: none on record). `way`: the way this start is on
+    /// (LaunchAttempt.id). A layer chosen by hand may be another than the one the list proved, and that proof says nothing
+    /// of it: Deliver Us Mars, proven on D3DMetal, was chosen on DXMT, kept Apple's nvapi64 and hung in Streamline's
+    /// start (22.12.2026). Reads only.
+    static func provenWith(_ game: GameID, _ attempts: [LaunchAttempt], way: String) -> (counts: Bool, recipe: StartRecipe?) {
+        guard !attempts.isEmpty else { return (false, nil) }
         let state = load(game, attempts)
+        guard attempts.indices.contains(state.index), attempts[state.index].id == way else { return (false, nil) }
         return (state.counts, state.recipe)
     }
 

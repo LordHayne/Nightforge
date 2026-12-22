@@ -541,7 +541,7 @@ struct LaunchHealthTest {
         let sandrockWays = [LaunchAttempt(graphics: .dxmt), LaunchAttempt(graphics: .dxvk)]
         let reflexRule = WayRules.builtIn.rules.first { $0.id == "reflex-module" }!
         func aheadFor(_ layer: GraphicsLayer) -> StartRecipe.Ahead {
-            let proven = LaunchHealth.provenWith(sandrock, sandrockWays)
+            let proven = LaunchHealth.provenWith(sandrock, sandrockWays, way: LaunchAttempt(graphics: layer).id)
             return StartRecipe.ahead(rules: [reflexRule], layer: layer, d3dMetalEngine: true, handsOff: false, profile: nil,
                                      proven: proven.counts, provenRecipe: proven.recipe)
         }
@@ -550,9 +550,10 @@ struct LaunchHealthTest {
         LaunchHealth.reset(sandrock)
         check(reflexFor(.dxmt) && aheadFor(.dxmt).applied.map(\.rule) == ["apple-nvapi", "reflex-module"], "a game never started: the detection applies")
         LaunchHealth.confirm(sandrock, sandrockWays, recipe: sandrockPlain)
-        check(LaunchHealth.provenWith(sandrock, sandrockWays).counts && !reflexFor(.dxmt), "confirmed on DXMT with nvapi64 loaded: the detection stays out")
+        check(LaunchHealth.provenWith(sandrock, sandrockWays, way: "dxmt").counts && !reflexFor(.dxmt), "confirmed on DXMT with nvapi64 loaded: the detection stays out")
         let startsAs = StartRecipe.of(way: sandrockWays[0], learned: nothing, profile: nil, d3dMetalEngine: true, ahead: aheadFor(.dxmt))
         check(LaunchHealth.holds(sandrock, sandrockWays, for: startsAs), "… so its proof still holds for the start: no recipeChanged, no new watch")
+        check(reflexFor(.dxvk), "… DXVK chosen by hand beside it isn't the way that was proven: the detection applies there")
         let sandrockAhead = StartRecipe.of(way: sandrockWays[0], learned: nothing, profile: nil, d3dMetalEngine: true,
                                            ahead: StartRecipe.ahead(rules: [reflexRule], layer: .dxmt, d3dMetalEngine: true, handsOff: false,
                                                                     profile: nil, proven: false, provenRecipe: nil))
@@ -563,9 +564,29 @@ struct LaunchHealthTest {
         LaunchHealth.confirm(sandrock, sandrockWays)
         check(!reflexFor(.dxmt), "confirmed without a recipe on record: the detection stays out")
         UserDefaults.standard.set(Data(#"{"ladder":["dxmt","dxvk"],"confirmed":false,"proof":2,"index":0,"stood":true}"#.utf8), forKey: "launchHealth.steam.1084600")
-        check(LaunchHealth.provenWith(sandrock, sandrockWays).counts && !reflexFor(.dxmt),
+        check(LaunchHealth.provenWith(sandrock, sandrockWays, way: "dxmt").counts && !reflexFor(.dxmt),
               "a way that was proven until its recipe changed (recipeChanged) counts as one that ran: no new change")
         LaunchHealth.reset(sandrock)
+
+        // Deliver Us Mars, 22.12.2026: proven on D3DMetal, chosen by hand on DXMT. D3DMetal's proof kept the remedy away from
+        // DXMT, Apple's nvapi64 was loaded and the game hung at "Initializing Streamline"; with it out the picture came in 7 s.
+        let mars = GameID.epic("mars-test")
+        let marsWays = [LaunchAttempt(graphics: .d3dmetal), LaunchAttempt(graphics: .dxmt, arguments: ["-dx11"]),
+                        LaunchAttempt(graphics: .dxvk, arguments: ["-dx11"])]
+        func marsRemedies(_ way: LaunchAttempt) -> [String] {
+            let proven = LaunchHealth.provenWith(mars, marsWays, way: way.id)
+            return StartRecipe.ahead(rules: [], layer: way.graphics, d3dMetalEngine: true, handsOff: false, profile: nil,
+                                     proven: proven.counts, provenRecipe: proven.recipe).applied.map(\.rule)
+        }
+        LaunchHealth.reset(mars)
+        LaunchHealth.confirm(mars, marsWays, recipe: StartRecipe.of(way: marsWays[0], learned: nothing, profile: nil, d3dMetalEngine: true))
+        check(LaunchHealth.provenWith(mars, marsWays, way: "d3dmetal").counts && marsRemedies(marsWays[0]).isEmpty,
+              "proven on D3DMetal: that way counts and stays as it is")
+        check(!LaunchHealth.provenWith(mars, marsWays, way: "dxmt -dx11").counts && marsRemedies(marsWays[1]) == ["apple-nvapi"]
+              && marsRemedies(marsWays[2]) == ["apple-nvapi"], "DXMT or DXVK chosen by hand beside it: Apple's nvapi64 stays out")
+        check(LaunchHealth.current(mars, marsWays) == (0, true), "… and D3DMetal's proof is untouched by asking")
+        check(!LaunchHealth.provenWith(mars, [], way: "dxmt").counts, "no list of ways: nothing is proven")
+        LaunchHealth.reset(mars)
 
         // A way confirmed without a recipe takes one at its next start: what the record says it worked with, else
         // that start's own. It Takes Two, 15.11.: proven long before, started with a profile that changed its DLLs.
