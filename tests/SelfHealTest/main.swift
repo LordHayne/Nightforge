@@ -274,6 +274,10 @@ struct SelfHealTest {
         check(!LaunchHealth.stillPictureCounts(onLadder: false, locked: false, macVersion: false), "a way of the player's: a line in the log only")
         check(LaunchHealth.pictureFailedLine("Dead Island 2", crash: "unreal: CrashContext.runtime-xml", still: nil, counts: true)
               == "Dead Island 2 left a crash report after its picture (unreal: CrashContext.runtime-xml)", "the crash's line")
+        check(LaunchHealth.pictureFailedLine("Dead Island 2", crash: "unreal: CrashContext.runtime-xml", still: nil, counts: true,
+                                             dump: "0xc000001d at 0x7ff8128fde0f, in macOS' own libraries")
+              == "Dead Island 2 left a crash report after its picture (unreal: CrashContext.runtime-xml), its dump: 0xc000001d at 0x7ff8128fde0f, in macOS' own libraries",
+              "the dump's summary in it")
         check(LaunchHealth.pictureFailedLine("Game", crash: nil, still: StillPicture.Finding(seconds: 30, gpuBefore: 2, gameCPU: 0, macCPU: 0.1,
                                                                                             framesCounted: true), counts: false)
               .hasSuffix(": nothing changes for its way (anti-cheat, Mac version or a way of the player's)"), "… and where it changes nothing")

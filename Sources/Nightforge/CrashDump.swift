@@ -22,6 +22,23 @@ struct CrashDump: Equatable {
     var stack: [Frame]
     /// Every loaded module's file name, lower-cased.
     var modules: [String]
+    /// What `address` is in macOS' own libraries, when it could be named (`name(address:…)`): only from a dump of this
+    /// session read by a Nightforge running as x86_64, and only where the code there is a trap.
+    var macCode: MacCode?
+
+    /// A function of one of macOS' libraries ("libsystem_platform.dylib", "os_unfair_lock_assert_owner").
+    struct MacCode: Equatable {
+        var library: String
+        var function: String?
+    }
+
+    /// Where macOS keeps the libraries every x86_64 process shares, from mach/shared_region.h of the SDK
+    /// (SHARED_REGION_BASE_X86_64 and SHARED_REGION_SIZE_X86_64). An address in it belongs to no Windows module:
+    /// it is macOS' own code, under Wine as under any program.
+    static let macLibraries: Range<UInt64> = 0x0000_7FF8_0000_0000..<(0x0000_7FF8_0000_0000 + 0x0000_0007_FE00_0000)
+
+    /// The crash happened in macOS' own libraries, not in a module of the game or of Wine.
+    var inMacLibraries: Bool { module == nil && Self.macLibraries.contains(address) }
 
     static let accessViolation: UInt32 = 0xC000_0005
     static let illegalInstruction: UInt32 = 0xC000_001D
@@ -42,7 +59,70 @@ struct CrashDump: Equatable {
         for frame in frames where seen.last?.module != frame.module { seen.append(frame) }
         frames = Array(seen.prefix(4))
         let path = frames.map { "\($0.module)+\(hex($0.offset))" }.joined(separator: " ← ")
-        return "\(hex(UInt64(code))) at \(hex(address))" + (path.isEmpty ? "" : (module == nil ? ", from " : ", in ") + path)
+        let head = "\(hex(UInt64(code))) at \(hex(address))"
+        if inMacLibraries {
+            let where_ = macCode.map { "in macOS " + $0.library + ($0.function.map { " (\($0))" } ?? "") } ?? "in macOS' own libraries"
+            return head + ", " + where_ + (path.isEmpty ? "" : ", from " + path)
+        }
+        return head + (path.isEmpty ? "" : (module == nil ? ", from " : ", in ") + path)
+    }
+
+    // MARK: - Naming a place in macOS' libraries
+
+    /// The Mac's last start. Nil when it can't be read.
+    static func bootTime() -> Date? {
+        var time = timeval()
+        var size = MemoryLayout<timeval>.size
+        guard sysctlbyname("kern.boottime", &time, &size, nil, 0) == 0, time.tv_sec > 0 else { return nil }
+        return Date(timeIntervalSince1970: TimeInterval(time.tv_sec))
+    }
+
+    /// Whether the bytes at an address begin with an instruction that is a trap on purpose: UD2, UD1 or UD0
+    /// (0F 0B, 0F B9, 0F FF), after at most two prefixes. macOS puts them behind its failed checks (os_unfair_lock).
+    static func isTrap(_ bytes: [UInt8]) -> Bool {
+        var index = 0
+        while index < 2, index < bytes.count, [0x66, 0x67, 0xF2, 0xF3, 0x2E, 0x3E].contains(bytes[index]) || (0x40...0x4F).contains(bytes[index]) {
+            index += 1
+        }
+        guard index + 1 < bytes.count, bytes[index] == 0x0F else { return false }
+        return [0x0B, 0xB9, 0xFF].contains(bytes[index + 1])
+    }
+
+    /// The library and function of `address`, or nil – never a guess. All x86_64 processes of a session share the
+    /// libraries' place, but a later session (or the same one, after the last x86_64 process ended: the dumps of
+    /// REANIMAL, 21.12. and 22.12.2026, written after the same start of the Mac, lay 0xB2F0000 apart) may have
+    /// moved it. So it is named only when (1) the dump was written after the Mac's start, and (2) the code at the
+    /// address, in this process, is the trap an illegal instruction needs: a moved place would rarely have one.
+    /// `read` and `symbol` are the process' own memory and dladdr; Nightforge as x86_64 gives them (`inThisProcess`).
+    static func name(address: UInt64, code: UInt32, written: Date?, booted: Date?, read: (UInt64) -> [UInt8]?,
+                     symbol: (UInt64) -> MacCode?) -> MacCode? {
+        guard macLibraries.contains(address), code == illegalInstruction, let written, let booted, written > booted,
+              let bytes = read(address), isTrap(bytes), let found = symbol(address)
+        else { return nil }
+        return found
+    }
+
+    /// `name` with this process' memory – only where Nightforge runs as x86_64 itself, whose libraries lie where Wine's do.
+    static func nameInThisProcess(address: UInt64, code: UInt32, written: Date?) -> MacCode? {
+        #if arch(x86_64)
+        return name(address: address, code: code, written: written, booted: bootTime(), read: { address in
+            var buffer = [UInt8](repeating: 0, count: 4)
+            var count: mach_vm_size_t = 0
+            let result = buffer.withUnsafeMutableBytes {
+                mach_vm_read_overwrite(mach_task_self_, mach_vm_address_t(address), 4, mach_vm_address_t(UInt(bitPattern: $0.baseAddress)), &count)
+            }
+            return result == KERN_SUCCESS && count == 4 ? buffer : nil
+        }, symbol: { address in
+            var info = Dl_info()
+            guard let pointer = UnsafeRawPointer(bitPattern: UInt(address)), dladdr(pointer, &info) != 0, let path = info.dli_fname else { return nil }
+            let library = String(cString: path).split(separator: "/").last.map(String.init) ?? String(cString: path)
+            // "os_unfair_lock_assert_owner.cold.1": the function's rarely run part.
+            let function = info.dli_sname.map { String(cString: $0) }.map { $0.components(separatedBy: ".cold.")[0] }
+            return MacCode(library: library, function: function)
+        })
+        #else
+        return nil
+        #endif
     }
 
     /// Dumps beyond this are full-memory ones: not read.
@@ -52,7 +132,12 @@ struct CrashDump: Equatable {
         guard let size = (try? file.resourceValues(forKeys: [.fileSizeKey]))?.fileSize, size <= sizeLimit,
               let data = try? Data(contentsOf: file, options: .mappedIfSafe)
         else { return nil }
-        return read(data)
+        guard var dump = read(data) else { return nil }
+        if dump.inMacLibraries {
+            let written = (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+            dump.macCode = nameInThisProcess(address: dump.address, code: dump.code, written: written)
+        }
+        return dump
     }
 
     static func read(_ data: Data) -> CrashDump? {

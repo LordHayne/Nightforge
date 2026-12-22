@@ -22,8 +22,8 @@ extension LaunchHealth {
     }
 
     /// What wine.log says of a crash or a still picture found while the game runs, and what follows for its way.
-    static func pictureFailedLine(_ game: String, crash: String?, still: StillPicture.Finding?, counts: Bool) -> String {
-        let what = crash.map { "left a crash report after its picture (\($0))" } ?? still.map { "shows a still picture – \($0.line)" } ?? "–"
+    static func pictureFailedLine(_ game: String, crash: String?, still: StillPicture.Finding?, counts: Bool, dump: String? = nil) -> String {
+        let what = crash.map { "left a crash report after its picture (\($0))" + (dump.map { ", its dump: \($0)" } ?? "") } ?? still.map { "shows a still picture – \($0.line)" } ?? "–"
         return "\(game) \(what)" + (counts ? "" : ": nothing changes for its way (anti-cheat, Mac version or a way of the player's)")
     }
 }

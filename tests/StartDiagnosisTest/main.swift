@@ -264,6 +264,44 @@ struct StartDiagnosisTest {
         let illegal = CrashDump.read(MadeDump(modules: modules, code: CrashDump.illegalInstruction, address: game + 0x10).data())!
         check(StartDiagnosis.diagnose(StartFinding(dumps: [illegal])).map(\.remedy) == [.noAVX], "an illegal instruction: without AVX")
         check(ids(StartFinding(illegalInstruction: true)) == ["illegal-instruction"], "… also when only Wine's log says so")
+        // REANIMAL, 22.12.2026: a trap in macOS' own libraries (os_unfair_lock_assert_owner), found by hand-made dumps only.
+        let macAddress: UInt64 = 0x7FF8_128F_DE0F
+        var inMac = CrashDump.read(MadeDump(modules: modules, code: CrashDump.illegalInstruction, address: macAddress, stack: [game + 0x500]).data())!
+        check(inMac.module == nil && inMac.inMacLibraries && inMac.macCode == nil, "an address in macOS' library area belongs to no Windows module")
+        check(!CrashDump.read(MadeDump(modules: modules, code: CrashDump.illegalInstruction, address: 0x7FF8_0000_0000 - 1).data())!.inMacLibraries
+              && !CrashDump.read(MadeDump(modules: modules, code: CrashDump.illegalInstruction, address: 0x7FF8_0000_0000 + 0x7_FE00_0000).data())!.inMacLibraries
+              && CrashDump.read(MadeDump(modules: modules, code: CrashDump.illegalInstruction, address: 0x7FF8_0000_0000).data())!.inMacLibraries,
+              "the area's edges, from the SDK's shared_region.h")
+        check(inMac.summary.hasPrefix("0xc000001d at 0x7ff8128fde0f, in macOS' own libraries"), "unnamed: \(inMac.summary)")
+        check(StartDiagnosis.diagnose(StartFinding(dumps: [inMac])).map(\.remedy) == [nil], "a trap of macOS' own: no AVX remedy")
+        check(StartDiagnosis.diagnose(StartFinding(dumps: [inMac], illegalInstruction: true)).map(\.id) == ["illegal-instruction"]
+              && StartDiagnosis.diagnose(StartFinding(dumps: [inMac], illegalInstruction: true)).first?.remedy == nil,
+              "… also with the crash report's or Wine's word of an illegal instruction")
+        check(StartDiagnosis.sawFailure(StartDiagnosis.diagnose(StartFinding(dumps: [inMac]))), "… and still a failure seen")
+        inMac.macCode = CrashDump.MacCode(library: "libsystem_platform.dylib", function: "os_unfair_lock_assert_owner")
+        check(inMac.summary.contains("0x7ff8128fde0f, in macOS libsystem_platform.dylib (os_unfair_lock_assert_owner), from ittakestwo.exe+0x500"), "named: \(inMac.summary)")
+        // Naming: only for a dump written after the Mac's start, on a trap, with a symbol.
+        let booted = Date(timeIntervalSince1970: 1000)
+        let trap: (UInt64) -> [UInt8]? = { _ in [0x67, 0x0F, 0xB9, 0x80] }
+        let known: (UInt64) -> CrashDump.MacCode? = { _ in CrashDump.MacCode(library: "libsystem_platform.dylib", function: "os_unfair_lock_assert_owner") }
+        func named(address: UInt64 = macAddress, code: UInt32 = CrashDump.illegalInstruction, written: Date? = Date(timeIntervalSince1970: 2000),
+                   booted: Date? = booted, read: (UInt64) -> [UInt8]? = trap) -> CrashDump.MacCode? {
+            CrashDump.name(address: address, code: code, written: written, booted: booted, read: read, symbol: known)
+        }
+        check(named()?.function == "os_unfair_lock_assert_owner", "a dump of this session on a trap: named")
+        check(named(written: Date(timeIntervalSince1970: 500)) == nil, "a dump from before the Mac's start: not named")
+        check(named(written: nil) == nil && named(booted: nil) == nil, "no date, no start time: not named")
+        check(named(read: { _ in [0x00, 0x00, 0x00, 0x00] }) == nil && named(read: { _ in nil }) == nil, "no trap there (another place after a move): not named")
+        check(named(address: game + 0x10) == nil && named(code: CrashDump.accessViolation) == nil, "not in the area, or not an illegal instruction: not named")
+        check(CrashDump.isTrap([0x0F, 0x0B]) && CrashDump.isTrap([0x48, 0x0F, 0xB9, 0x00]) && !CrashDump.isTrap([0x90, 0x0F, 0x0B]) && !CrashDump.isTrap([0x0F])
+              && !CrashDump.isTrap([]), "UD2 and UD1, one prefix at most")
+        #if arch(x86_64)
+        // Only as x86_64 can this process' own memory answer: a function of libsystem_platform, named through dladdr.
+        if let function = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "os_unfair_lock_assert_owner") {
+            let found = CrashDump.nameInThisProcess(address: UInt64(UInt(bitPattern: function)), code: CrashDump.illegalInstruction, written: Date())
+            check(found == nil || found?.library == "libsystem_platform.dylib", "dladdr of an address in this process (a function isn't a trap: usually nil)")
+        }
+        #endif
         let own = CrashDump.read(MadeDump(modules: modules, address: game + 0x4242, stack: [game + 0x500, ntdll + 0x10]).data())!
         let unknown = StartDiagnosis.diagnose(StartFinding(messages: ["Fatal error!"], dumps: [own]))
         check(unknown.map(\.id) == ["crash"] && unknown.first?.remedy == nil, "a crash in the game's own code: said, nothing known to answer it")

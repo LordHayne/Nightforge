@@ -7046,10 +7046,13 @@ final class LibraryModel: ObservableObject {
                 }
                 // A crash report since the start: every 20 s while it runs, and before anything is decided.
                 if LaunchHealth.looksForCrash(showed: showed, verdict: verdict, look: looks, still: stillVerdict) {
-                    let signs = await Task.detached(priority: .utility) { CrashSigns.found(installDir: installDir, since: startedAt) }.value
+                    let (signs, dump) = await Task.detached(priority: .utility) {
+                        (CrashSigns.found(installDir: installDir, since: startedAt),
+                         GameLog.crashDumps(installDir: installDir, since: startedAt).lazy.compactMap { CrashDump.read($0) }.first?.summary)
+                    }.value
                     if !signs.isEmpty {
                         GameLog.note(LaunchHealth.pictureFailedLine(game.name, crash: CrashSigns.describe(signs), still: nil,
-                                                                    counts: !attempts.isEmpty))
+                                                                    counts: !attempts.isEmpty, dump: dump))
                         if !attempts.isEmpty { briefEnd(game, attempts: attempts, way: way, pictureFor: stood, locked: locked, crashReport: true) }
                         if let open {
                             StartEvidence.close(open, .ended, reason: "crash report after its first picture", picture: true,

@@ -143,7 +143,11 @@ struct StartDiagnosis: Equatable {
             }.map { ($0.summary, .dllsOff(["nvapi64", "nvngx"])) }
         }),
         ("illegal-instruction", { finding in
-            if let dump = finding.dumps.first(where: { $0.code == CrashDump.illegalInstruction }) { return (dump.summary, .noAVX) }
+            // REANIMAL, 22.12.2026: a trap in macOS' own libraries (os_unfair_lock_assert_owner) – AVX off didn't help. Said
+            // without a remedy; Wine's or the crash report's word of an illegal instruction doesn't bring .noAVX then either.
+            let illegal = finding.dumps.filter { $0.code == CrashDump.illegalInstruction }
+            if let dump = illegal.first(where: { !$0.inMacLibraries }) { return (dump.summary, .noAVX) }
+            if let dump = illegal.first { return (dump.summary, nil) }
             return finding.illegalInstruction ? ("Wine reports an illegal instruction", .noAVX) : nil
         }),
         ("graphics-crash", { finding in
