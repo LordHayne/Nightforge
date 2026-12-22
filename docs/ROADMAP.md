@@ -110,6 +110,7 @@ wenn sie einer Version zugeordnet sind.
       Steams Ersteinrichtung (21.12., `claude/vorab-rest-04`): DXSETUP, vcredist & Co. im Spielordner zählen nicht mehr als Spielprozess, Bild oder Ende (`SteamSetup`);
       der Start wartet mit der vorhandenen Zeile „Setting up the game …“, B führt zurück, ein Ende des Spielers dort steht mit eigenem Grund im Startprotokoll (Batman geklärt).
       Vorhang-Zeile „Steam bereitet das Spiel vor …“ entschieden und gebaut (22.12., `claude/entscheide-1222-04`, Phase `steamPreparing`). Offen: Livetest H6a.
+      Vorhang bleibt groß, wenn ein Spiel den Bildschirm kurz umstellt (Kingdom Come, 23.12., `claude/vorhang-bleibt-gross-04`). Offen: Live-Blick nach dem Einspielen.
       Nach Steams Update (22.12., `claude/update-abbruch-04`): Die Frage „Steam antwortet nicht“ kommt erst 90 s nach Steams Update oder Einrichtung von selbst, nicht schon im Moment
       ihres Endes (`CurtainEscape.Look.preparedAgo`). REANIMAL geklärt: „Zurück zu Nightforge“ auf dieser Frage, nicht „Spiel beenden“, das Spiel danach war verfolgt.
       Offen: der Absturz selbst, Livetest A6d.

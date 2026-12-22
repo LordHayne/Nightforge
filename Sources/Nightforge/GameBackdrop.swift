@@ -48,6 +48,9 @@ enum GameBackdrop {
         /// Some of the page is on the screen (its window's occlusion state): behind a game in full screen it isn't, and
         /// nothing on it moves then.
         @Published var seen = false
+        /// The part of the page that shows, from its top left, while a game has the screen smaller than the page
+        /// (`cover`); nil: all of it.
+        @Published var room: CGSize?
     }
 
     /// What the curtain says about Steam's question: its kind at the top, the way to answer in the bar.
@@ -204,15 +207,79 @@ enum GameBackdrop {
     /// 1512×982 Mac; the mode restored as it ends): the page keeps to the screen, or it covers only
     /// a corner of it, as the overlay did on 4.11. before it followed.
     static func followScreen() {
-        guard let window, let screen = GameDisplay.gameScreen ?? NSScreen.main else { return }
-        let frame = currentFrame(of: screen)
-        guard shouldFollow(visible: window.isVisible, frame: window.frame, screen: frame) else { return }
-        GameLog.note("The page follows the screen: \(Int(frame.width))×\(Int(frame.height))")
-        window.setFrame(frame, display: true)
+        guard let window, window.isVisible, let screen = GameDisplay.gameScreen ?? NSScreen.main else { return }
+        cover(window, on: screen)
     }
 
-    nonisolated static func shouldFollow(visible: Bool, frame: CGRect, screen: CGRect) -> Bool {
-        visible && frame != screen
+    /// The page over all of `screen`. Once up it only grows there: a page made small with the screen covers a corner of it
+    /// as the game switches back, with the desktop beside it until the page has followed. Kingdom Come (23.12.2026 00:17)
+    /// went to 960×600 and back within 63 ms, and the user saw the desktop flash. So the window stays, larger than the
+    /// screen, and what's on it moves into the part that shows (`State.room`).
+    private static func cover(_ window: NSWindow, on screen: NSScreen) {
+        guard window.isVisible, let display = GameDisplay.id(screen) else {
+            roomLater = nil
+            state.room = nil
+            window.setFrame(currentFrame(of: screen), display: true)
+            return
+        }
+        let bounds = CGDisplayBounds(display), page = standing(window)
+        if let page, covers(page, bounds, others: otherDisplays(than: display)) { return makeRoom(bounds.size, on: page.size) }
+        roomLater = nil
+        state.room = nil
+        GameLog.note("The page follows the screen: \(Int(bounds.width))×\(Int(bounds.height))")
+        window.setFrame(currentFrame(of: screen), display: true)
+    }
+
+    /// Whether the page may stay where it stands, over a display at `bounds` (both in Core Graphics' coordinates): it
+    /// covers all of it from the same corner, and reaches onto no other display.
+    nonisolated static func covers(_ page: CGRect, _ bounds: CGRect, others: [CGRect]) -> Bool {
+        page.origin == bounds.origin && page.contains(bounds) && !others.contains { $0.intersects(page) }
+    }
+
+    /// Where the page really stands, by the window server: AppKit's frame turns at the main display's height, which it
+    /// learns a moment after the display has its new mode.
+    private static func standing(_ window: NSWindow) -> CGRect? {
+        let info = CGWindowListCopyWindowInfo([.optionIncludingWindow], CGWindowID(window.windowNumber)) as? [[String: Any]]
+        return (info?.first?[kCGWindowBounds as String] as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0) }
+    }
+
+    /// The other displays' places; one that mirrors `display` shows the same and is none.
+    private static func otherDisplays(than display: CGDirectDisplayID) -> [CGRect] {
+        var ids = [CGDirectDisplayID](repeating: 0, count: 16), count: UInt32 = 0
+        guard CGGetActiveDisplayList(16, &ids, &count) == .success else { return [] }
+        let own = CGDisplayBounds(display)
+        return ids.prefix(Int(count)).filter { $0 != display }.map(CGDisplayBounds).filter { $0 != own }
+    }
+
+    private static var roomLater: Task<Void, Never>? { didSet { oldValue?.cancel() } }
+    /// The size `roomLater` waits with; a change of the screen is told twice (`listenToDisplays`, NSScreen's notification).
+    private static var roomComing: CGSize?
+    /// How long a smaller screen has to last before the page's content moves: a game that only tries a mode moves nothing.
+    nonisolated static let roomAfter: TimeInterval = 1
+
+    private static func makeRoom(_ shown: CGSize, on page: CGSize) {
+        let room = shown == page ? nil : shown
+        guard roomLater == nil || roomComing != room else { return }
+        roomLater = nil
+        guard state.room != room else { return }
+        let set = {
+            state.room = room
+            GameLog.note("The page shows its \(Int(shown.width))×\(Int(shown.height)) of \(Int(page.width))×\(Int(page.height))")
+        }
+        guard waits(for: shown, laidOut: state.room ?? page) else { return set() }
+        GameLog.note("The page stays over the smaller screen: \(Int(shown.width))×\(Int(shown.height))")
+        roomComing = room
+        roomLater = Task {
+            try? await Task.sleep(for: .seconds(roomAfter))
+            guard !Task.isCancelled else { return }
+            roomLater = nil
+            set()
+        }
+    }
+
+    /// Less shows than the page is laid out for: that waits. More at once.
+    nonisolated static func waits(for shown: CGSize, laidOut: CGSize) -> Bool {
+        shown.width < laidOut.width || shown.height < laidOut.height
     }
 
     /// A display's place in AppKit's coordinates from its bounds in Core Graphics' (y down, the main
@@ -456,7 +523,7 @@ enum GameBackdrop {
             }
         }
         let appearing = !window.isVisible
-        window.setFrame(currentFrame(of: screen), display: true)
+        cover(window, on: screen)
         settle(window, at: appearing ? 0 : 1)
         arrange(window)
         // Faded in where it wasn't up; from behind the game it's there at once, as it covers its end.
@@ -611,6 +678,9 @@ struct BackdropView: View {
         }
         .animation(.easeInOut(duration: 0.4), value: state.steamAsks)
         .clipped()
+        .frame(width: state.room?.width, height: state.room?.height)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Theme.night)
         .ignoresSafeArea()
     }
 
