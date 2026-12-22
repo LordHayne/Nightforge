@@ -158,6 +158,13 @@ gleicher Engine-Version mitzählen. Neben R1 bleibt R6 vorsichtig: Sortenlernen 
 - REANIMAL (Unreal 5.4) läuft belegt auf `dxmt -dx11`. Unter R1 startet es auf D3DMetal, das nie probiert wurde. Live prüfen.
 - Satz B kommt aus Startplan-Zeilen. Ein falsch nachgebautes `apis` ändert dort den Weg. Paket 4 liest die Spiele neu ein.
 
+**Nachmessung 22.12.2026 (`claude/startregeln-1222-04`):** Blind 1 von 2: Kingdom Come (vorhergesagt dxmt, läuft), My Time at
+Sandrock (Fehlgriff, seitdem Abhilfe-Regel). REANIMAL zählt jetzt als Fehlgriff von R1, es stürzte auf D3DMetal in drei von drei
+Starts ab. Die Quote bleibt 20 von 22. Eine Regel darf ein solches Gegenbeispiel nur haben, wenn ein geprüftes Profil das Spiel auf
+einen belegten Weg schickt (`profiles/mac.json`) und mindestens dreimal so viele Spiele für sie sprechen; `StartGuessTest` prüft
+beides. **Draußen gelten 19 von 22**, solange die DirectX-Liste nicht signiert ist (R2b ohne PCGamingWiki). Kandidat R7 (Shader im
+Unreal-Paket) steht in `docs/TODO.md`, „Erster Start nie gestarteter Spiele“.
+
 ### 2.6 Kommt die Selbstheilung an? (20.12., `claude/backlog-a-04`, `tests/StartJourneyTest`)
 
 2.2 misst nur den ersten Weg. `tests/StartJourneyTest` spielt Spiele Play für Play durch, bis eines auf einem bewiesenen Weg läuft:

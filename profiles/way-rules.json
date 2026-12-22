@@ -8,7 +8,7 @@
    "about": "Unreal from 4.26 with DirectX 12: D3DMetal first, without -dx11. The bound 4.26 lies between Dead Island 2 (4.25, D3DMetal crashes) and It Takes Two (4.26); D3DMetal often draws Composited instead of Direct.",
    "when": {"engine": "unreal", "engineFrom": "4.26", "apisAll": ["d3d12"]},
    "then": {"first": "d3dmetal"},
-   "measured": {"on": "2026-12-13", "wins": ["Deliver Us Mars", "It Takes Two", "Black Myth: Wukong Benchmark Tool", "Hogwarts Legacy", "The Last Caretaker Demo"], "loses": ["REANIMAL (D3DMetal never tried)"]}
+   "measured": {"on": "2026-12-13", "wins": ["Deliver Us Mars", "It Takes Two", "Black Myth: Wukong Benchmark Tool", "Hogwarts Legacy", "The Last Caretaker Demo"], "loses": ["REANIMAL (crashes on D3DMetal, 21. and 22.12.2026; its tested profile names DXMT)"]}
   },
   {
    "id": "R2b",

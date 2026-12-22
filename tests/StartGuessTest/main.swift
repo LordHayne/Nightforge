@@ -569,7 +569,15 @@ struct StartGuessTest {
             let way = (rule.first.map { "\($0.rawValue) zuerst" } ?? "") + rule.add.map { " + \($0.rawValue)" }.joined()
             print("| \(rule.id) | → \(way) | \(ruled.map(\.name).joined(separator: ", ")) | \(gains.isEmpty ? "–" : gains.joined(separator: ", ")) | \(losses.isEmpty ? "–" : losses.joined(separator: ", ")) |")
             check(hits.count >= 2, "\(rule.id): at least two documented games speak for it (\(hits.count))")
-            check(against.isEmpty, "\(rule.id): nothing in the measure against it (\(against.map(\.name).joined(separator: ", ")))")
+            // A game the rule sends the wrong way needs a tested profile (profiles/mac.json) that names a way documented to
+            // work: REANIMAL, 22.12.2026, crashes on D3DMetal and carries one for DXMT. Without one the rule falls.
+            let uncovered = against.filter { game in
+                guard let layer = profile(of: game)?.graphics else { return true }
+                return !game.works.contains { $0.split(separator: " ").first.map(String.init) == layer.rawValue }
+            }
+            if !against.isEmpty { print("  \(rule.id), Ausnahme mit geprüftem Profil: \(against.filter { game in !uncovered.contains { $0.key == game.key } }.map(\.name).joined(separator: ", "))") }
+            check(uncovered.isEmpty, "\(rule.id): nothing in the measure against it without a tested profile (\(uncovered.map(\.name).joined(separator: ", ")))")
+            check(against.count * 3 <= hits.count, "\(rule.id): an exception stays one – \(against.count) against, \(hits.count) for it")
             check(gains.count >= losses.count, "\(rule.id): it doesn't lower the quote")
         }
 

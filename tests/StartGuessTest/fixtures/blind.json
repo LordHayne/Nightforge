@@ -29,15 +29,44 @@
    "rulesChanged": "2026-12-13T13:55:28Z",
    "needs": [
     "nvidia-reflex"
-  ],
-  "needsFrom": "docs/TODO.md and start-evidence of 2026-12-21: two starts on DXMT with nvapi64 and nvngx kept out ran well after three crashes out of GfxPluginNVIDIAReflex.dll",
-  "worksWithNeeds": [
+   ],
+   "needsFrom": "docs/TODO.md and start-evidence of 2026-12-21: two starts on DXMT with nvapi64 and nvngx kept out ran well after three crashes out of GfxPluginNVIDIAReflex.dll",
+   "worksWithNeeds": [
     "dxmt"
-  ],
-  "files": ["GfxPluginNVIDIAReflex.dll"],
-  "works": [
+   ],
+   "files": [
+    "GfxPluginNVIDIAReflex.dll"
+   ],
+   "works": [
     "d3dmetal"
    ]
+  },
+  {
+   "fails": [],
+   "featuresFrom": "evidence",
+   "key": "epic.Eel",
+   "kind": {
+    "antiCheat": false,
+    "apis": [
+     "d3d11"
+    ],
+    "bits": 64,
+    "engine": "other",
+    "middleware": [
+     "eos",
+     "fmod"
+    ]
+   },
+   "name": "Kingdom Come Deliverance",
+   "predicted": "dxmt",
+   "predictedOn": "2026-12-22",
+   "proof": "start-evidence of 2026-12-22 on this Mac, first start on 'dxmt' (plan: the usual first way for DirectX 11), result by LaunchHealth; game test 07:17: 60 FPS over 110 s, no crash report (docs/TODO.md)",
+   "rulesChanged": "2026-12-21T18:15:56Z",
+   "works": [
+    "dxmt"
+   ],
+   "needs": [],
+   "needsFrom": "start-evidence of 2026-12-22: the start carried no remedy besides those every game gets"
   }
  ]
 }

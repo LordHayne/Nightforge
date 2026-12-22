@@ -217,6 +217,9 @@ struct SmallLogicTest {
         let wake = "Alan Wake could not initialize your 3D graphics card. Technical: DEVICE_CREATE_ERROR - Not available"
         check(CloserLook.errorNotice(wake) && CloserLook.errorNotice("Failed to load SteamAPI")
               && CloserLook.errorNotice("Das Spiel konnte nicht gestartet werden."), "a box that reports a failure and asks nothing")
+        check(CloserLook.errorNotice("Kein geeigneter D3D12 Adapter gefunden. Bitte prüfe die minimalen Voraussetzungen auf der Verkaufsseite.")
+              && !CloserLook.errorNotice("Willkommen! DirectX 11 oder DirectX 12 wählst du in den Optionen.") && !CloserLook.errorNotice("DirectX 12 verwenden?"),
+              "one that names DirectX 12 alone and asks nothing says it is missing (Guardians of the Galaxy, 22.12.2026)")
         check(!CloserLook.errorNotice("Fatal error! Would you like to send a crash report?") && !CloserLook.errorNotice("Start in safe mode?")
               && !CloserLook.errorNotice("Your graphics driver is older than recommended.") && !CloserLook.errorNotice(""),
               "one that asks, even after a failure, or only says something: not one")

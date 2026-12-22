@@ -52,6 +52,11 @@
    "graphics": "dxmt",
    "note": "Tested 2026-12-05 on M5, macOS 27.2, winecx 4.7.3 (Unity 2019.4.21, DirectX 11): on D3DMetal 3.0 it showed its picture for 14 s and was gone, without a Wine exception or a crash report of Unity's or macOS's. On DXMT it runs steadily at 60 FPS."
   },
+  "1088850": {
+   "name": "Marvel's Guardians of the Galaxy",
+   "graphics": "d3dmetal",
+   "note": "Tested 2026-11-14 on M5 with the Epic version on winecx 4.7.3: picture on D3DMetal, ~50 FPS. DirectX 12 only: on DXMT it stops at its own window, \"Kein geeigneter D3D12 Adapter gefunden\" (seen again 2026-12-22 on M5 Pro)."
+  },
   "1422450": {
    "name": "Deadlock",
    "graphics": "dxvk",
@@ -76,6 +81,11 @@
     "Elytra Anti-Cheat"
    ],
    "note": "Online-only PvP. Since its Early Access launch (10.09.2026) it uses Elytra Anti-Cheat, which doesn't run under Proton: GamingOnLinux's anti-cheat list says Broken since 2026-09-09 (gamingonlinux.com/anticheat/updates); players report being kicked from the official servers. Not in AreWeAntiCheatYet. The developers said in August 2026 they are working on Proton support; look again when that changes. Not tested on a Mac."
+  },
+  "2129530": {
+   "name": "REANIMAL",
+   "graphics": "dxmt",
+   "note": "Tested 2026-12-21 and 2026-12-22 on M5 Pro, winecx 4.7.3 (Unreal 5.4): on DXMT with -dx11 a picture after 7 s and ~57-60 FPS. On D3DMetal every start crashed 6-13 s after its picture, with Rosetta's AVX on and off alike: a trap in macOS' own libraries (os_unfair_lock_assert_owner)."
   },
   "2357570": {
    "name": "Overwatch",
@@ -216,6 +226,11 @@
     "EA anticheat"
    ],
    "note": "EA Javelin Anticheat, as FC 26 (AreWeAntiCheatYet: Denied). GamingOnLinux's anti-cheat list says Broken (gamingonlinux.com/anticheat/vendor/ea-javelin-anticheat, last update 2026-07-24); EA's Javelin doesn't support Linux or Proton. Not in AreWeAntiCheatYet. Not tested on a Mac."
+  },
+  "epic.2a09fb19b47f46dfb11ebd382f132a8f": {
+   "name": "Marvel's Guardians of the Galaxy",
+   "graphics": "d3dmetal",
+   "note": "Tested 2026-11-14 on M5 with the Epic version on winecx 4.7.3: picture on D3DMetal, ~50 FPS. DirectX 12 only: on DXMT it stops at its own window, \"Kein geeigneter D3D12 Adapter gefunden\" (seen again 2026-12-22 on M5 Pro)."
   },
   "epic.45e7cf3c49054f2fb20b673d9b0ae69e": {
    "name": "Sonic Mania",

@@ -78,6 +78,8 @@ wenn sie einer Version zugeordnet sind.
       Paket 5 (Vorhang) fertig 13.12. auf `claude/smarter-start-p5-04`: „Versuch n von m“ beim Wegewechsel, die Zeit seit Play läuft
       sichtbar, „langer erster Start“ wird vorher gesagt, die dunkle Bühne hält Fenster-Lücken (10 s, länger erst nach Messung), Mac-Fassungen auf der
       Schirmebene gelten nicht mehr als verdeckt. Noch nicht live (Block H4–H6).
+      Nachgeprüft 22.12. auf `claude/startregeln-1222-04`: alle 25 installierten Spiele erkannt, ein Fehlerfenster zu DirectX 12 führt in jeder
+      Sprache zu D3DMetal, Handwahl bekommt die Abhilfen, Profile für REANIMAL und Guardians. Offen: PR 40 signieren (DirectX-Liste), Kandidat R7.
       Paket 6 (Migration, Anti-Cheat) fertig 13.12. auf `claude/smarter-start-p6-04`: die Migration von „Ausgewogen“ kennt auch Epic-Profile
       (kein MetalFX gegen das Profil, Bildratenlimit bleibt), Counter-Strike 2 ist als Anti-Cheat-Spiel markiert (mit der nächsten
       signierten Liste), Anti-Cheat-Spiele ohne Profil-Weg sagen „Nightforge probiert hier nur einen Weg.“ und am Ende, warum kein
