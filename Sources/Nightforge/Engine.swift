@@ -2772,31 +2772,12 @@ enum Engine {
     /// Game.app" next to it: the loader's folder hard-linked into Contents/MacOS, everything else it
     /// finds relative to itself linked back to the engine. Wine starts every Windows program with
     /// the loader it was started with, so Steam run from here hands it to its games.
-    /// Rebuilt when a file was replaced since (graphics), which breaks its hard link.
+    /// A file replaced since (graphics) is linked anew; what's right stays untouched (GameBundle says why).
     @discardableResult
     static func installGameBundle(wine: URL) -> URL? {
         let fm = FileManager.default
         let root = wine.deletingLastPathComponent().deletingLastPathComponent()  // …/Resources/wine
-        let unix = root.appendingPathComponent("lib/wine/\(WineFolders.unix)", isDirectory: true)
         let bundle = root.appendingPathComponent(gameBundleName, isDirectory: true)
-        let macOS = bundle.appendingPathComponent("Contents/MacOS", isDirectory: true)
-        let resources = bundle.appendingPathComponent("Contents/Resources", isDirectory: true)
-
-        func inode(_ path: String) -> Int? { (try? fm.attributesOfItem(atPath: path))?[.systemFileNumber] as? Int }
-        let files = (try? fm.contentsOfDirectory(atPath: unix.path)) ?? []
-        let vulkanDriver = resources.appendingPathComponent("vulkan/icd.d/MoltenVK_icd.json")
-        let current = fm.fileExists(atPath: vulkanDriver.path)
-            && files.allSatisfy { name in
-                let original = unix.appendingPathComponent(name).path
-                var isDirectory: ObjCBool = false
-                fm.fileExists(atPath: original, isDirectory: &isDirectory)
-                return isDirectory.boolValue || inode(original) == inode(macOS.appendingPathComponent(name).path)
-            }
-        // Steam may be running from it; leave a bundle that's still right alone.
-        if current {
-            installVulkanLayer(resources: resources)
-            return macOS.appendingPathComponent("wine")
-        }
 
         // The bundle's name under Nightforge's old name; Launch Services should forget it too.
         let legacy = root.appendingPathComponent("Nachtschicht Game.app", isDirectory: true)
@@ -2809,71 +2790,42 @@ enum Engine {
             try? fm.removeItem(at: legacy)
         }
 
-        do {
-            try? fm.removeItem(at: bundle)
-            try fm.createDirectory(at: macOS, withIntermediateDirectories: true)
-            try fm.createDirectory(at: resources, withIntermediateDirectories: true)
-            for file in try fm.contentsOfDirectory(at: unix, includingPropertiesForKeys: [.isDirectoryKey]) {
-                let name = file.lastPathComponent
-                let target = macOS.appendingPathComponent(name)
-                if (try? file.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true {
-                    try fm.createSymbolicLink(atPath: target.path, withDestinationPath: "../../../lib/wine/\(WineFolders.unix)/\(name)")
-                } else {
-                    try fm.linkItem(at: file, to: target)
-                }
-            }
-            // Wine looks for its other folders next to the loader's.
-            try fm.createSymbolicLink(atPath: macOS.appendingPathComponent(WineFolders.unix).path, withDestinationPath: ".")
-            for arch in [WineFolders.windows, WineFolders.windows32] {
-                try fm.createSymbolicLink(atPath: macOS.appendingPathComponent(arch).path, withDestinationPath: "../../../lib/wine/\(arch)")
-            }
-            // Libraries are found at @loader_path/../../, i.e. the bundle folder itself.
-            for name in ["bin", "share"] {
-                try fm.createSymbolicLink(atPath: bundle.appendingPathComponent(name).path, withDestinationPath: "../\(name)")
-            }
-            for lib in try fm.contentsOfDirectory(atPath: root.appendingPathComponent("lib").path) where lib != "wine" {
-                try fm.createSymbolicLink(atPath: bundle.appendingPathComponent(lib).path, withDestinationPath: "../lib/\(lib)")
-            }
-            // Inside an app bundle the Vulkan loader looks for drivers in Contents/Resources only.
-            // Without MoltenVK there, Steam's browser loops on failing to draw and never takes
-            // a game launch.
-            try fm.createDirectory(at: vulkanDriver.deletingLastPathComponent(), withIntermediateDirectories: true)
-            let driver: [String: Any] = [
-                "file_format_version": "1.0.0",
-                "ICD": [
-                    "library_path": root.appendingPathComponent("lib/libMoltenVK.dylib").path,
-                    "api_version": "1.4.0",
-                    "is_portability_driver": true,
-                ],
-            ]
-            try JSONSerialization.data(withJSONObject: driver, options: .prettyPrinted).write(to: vulkanDriver)
-            if let icon = Bundle.main.url(forResource: "AppIcon", withExtension: "icns") {
-                try fm.copyItem(at: icon, to: resources.appendingPathComponent("AppIcon.icns"))
-            }
-            let info: [String: Any] = [
-                "CFBundleExecutable": "wine",
-                "CFBundleIdentifier": gameBundleID,
-                "CFBundleName": "Nightforge Game",
-                "CFBundleIconFile": "AppIcon",
-                "CFBundlePackageType": "APPL",
-                "LSApplicationCategoryType": "public.app-category.games",
-                "LSSupportsGameMode": true,
-                "NSHighResolutionCapable": true,
-            ]
-            let plist = try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
-            try plist.write(to: bundle.appendingPathComponent("Contents/Info.plist"))
-        } catch {
-            try? fm.removeItem(at: bundle)
-            return nil
+        let info: [String: Any] = [
+            "CFBundleExecutable": "wine",
+            "CFBundleIdentifier": gameBundleID,
+            "CFBundleName": "Nightforge Game",
+            "CFBundleIconFile": "AppIcon",
+            "CFBundlePackageType": "APPL",
+            "LSApplicationCategoryType": "public.app-category.games",
+            "LSSupportsGameMode": true,
+            "NSHighResolutionCapable": true,
+        ]
+        func lay() throws -> [String] {
+            try GameBundle.lay(root: root, name: gameBundleName, info: info, icon: Bundle.main.url(forResource: "AppIcon", withExtension: "icns"))
         }
-        installVulkanLayer(resources: resources)
+        let changed: [String]
+        do {
+            changed = try lay()
+        } catch {
+            // Something in it is in the way: once more from nothing.
+            try? fm.removeItem(at: bundle)
+            guard let laid = try? lay() else {
+                try? fm.removeItem(at: bundle)
+                return nil
+            }
+            changed = laid
+        }
+        if !changed.isEmpty {
+            GameLog.note("Game bundle: \(changed.count) pieces laid anew (\(changed.prefix(4).joined(separator: ", "))\(changed.count > 4 ? ", …" : ""))")
+        }
+        installVulkanLayer(resources: bundle.appendingPathComponent("Contents/Resources", isDirectory: true))
         // Let Launch Services read the game category now rather than whenever it gets round to it.
         let register = Process()
         register.executableURL = lsregister
         register.environment = CleanEnvironment.inherited
         register.arguments = ["-f", bundle.path]
         if (try? RosettaSupport.run(register)) != nil { register.waitUntilExit() }
-        return macOS.appendingPathComponent("wine")
+        return bundle.appendingPathComponent("Contents/MacOS/wine")
     }
 
     /// Games that draw with Vulkan themselves get Nightforge's layer (wrapper/nightforge-vulkan-layer.c)
