@@ -199,6 +199,9 @@ struct PadKeyboard {
         return events
     }
 
+    /// The pad as it is when the keyboard opens: what's held then isn't a press.
+    mutating func arrive(_ input: Input) { last = input }
+
     mutating func feed(_ input: Input) -> [Event] {
         var events: [Event] = []
         let elapsed = CGFloat(min(max(input.now - last.now, 0), 0.1))

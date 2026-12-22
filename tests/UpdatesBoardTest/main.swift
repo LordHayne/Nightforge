@@ -105,6 +105,14 @@ func after(_ seconds: TimeInterval) -> Date { start.addingTimeInterval(seconds) 
 
 // MARK: - The real model
 
+/// What the scan leaves running comes in first: the launchers' cards (read off main, then a moment later) and the look at
+/// the selected game's files. Each draws the model once, and on a busy Mac that lands in the middle of what's counted here.
+@MainActor func scanSettled(_ model: LibraryModel) async {
+    await model.launcherRefresh?.value
+    while let update = model.launcherUpdate { await update.value }
+    if let game = model.selected { _ = await model.insight(of: game) }
+}
+
 /// The player's updates with nothing behind them: no store asked, no Steam started.
 @MainActor final class Idle: PlayerUpdateWork {
     func storeBusy(_ provider: Provider) -> Bool { false }
@@ -139,6 +147,7 @@ func after(_ seconds: TimeInterval) -> Date { start.addingTimeInterval(seconds) 
     model.playerUpdates.begin(.steam(10), name: "Waits", startsAfter: false)
     await model.playerUpdates.lookAtSteam()
     await ModelWorld.settle()
+    await scanSettled(model)
     check(board.list.loading.map(\.percent) == [25] && board.list.waiting.map(\.name) == ["Also waits"], "the player's update loads: \(board.list)")
     (redrawn, modelRedrawn) = (0, 0)
     for step in 0..<20 {

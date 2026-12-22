@@ -1651,7 +1651,7 @@ enum L10n {
         "Left stick": "Linker Stick",
         "Right stick": "Rechter Stick",
         "Presses what's highlighted – without a highlight, Home starts the game": "Drückt, was markiert ist – ohne Markierung startet die Startseite das Spiel",
-        "Searches your library": "Sucht in deiner Bibliothek",
+        "Searches your library – while updates are open, shows their list": "Sucht in deiner Bibliothek – sind Updates offen, zeigt es deren Liste",
         "Back, one level up – like Esc": "Zurück, eine Ebene hoch – wie Esc",
         "Opens the selected game's page": "Öffnet die Seite des gewählten Spiels",
         "Options for the selected game – held, its quick menu": "Optionen des gewählten Spiels – gehalten sein Schnellmenü",
@@ -1693,10 +1693,10 @@ enum L10n {
         "Games whose anti-cheat needs Windows itself stream through GeForce Now – with your copy from Steam.":
             "Spiele, deren Anti-Cheat Windows selbst braucht, streamt Nightforge über GeForce Now – mit deinem Steam-Spiel.",
         "Your controller in Nightforge": "Dein Controller in Nightforge",
-        "The Options button opens a game's options, △ searches, L1 and R1 go to Home and the library, ○ goes back one step. Every button: Settings › Controller.":
-            "Die Options-Taste öffnet die Optionen eines Spiels, △ sucht, L1 und R1 wechseln zwischen Startseite und Bibliothek, ○ geht einen Schritt zurück. Alle Tasten: Einstellungen › Controller.",
-        "The Menu button opens a game's options, Y searches, LB and RB go to Home and the library, B goes back one step. Every button: Settings › Controller.":
-            "Die Menütaste öffnet die Optionen eines Spiels, Y sucht, LB und RB wechseln zwischen Startseite und Bibliothek, B geht einen Schritt zurück. Alle Tasten: Einstellungen › Controller.",
+        "The Options button opens a game's options, △ searches (or shows open updates), L1 and R1 go to Home and the library, ○ goes back one step. Every button: Settings › Controller.":
+            "Die Options-Taste öffnet die Optionen eines Spiels, △ sucht (oder zeigt offene Updates), L1 und R1 wechseln zwischen Startseite und Bibliothek, ○ geht einen Schritt zurück. Alle Tasten: Einstellungen › Controller.",
+        "The Menu button opens a game's options, Y searches (or shows open updates), LB and RB go to Home and the library, B goes back one step. Every button: Settings › Controller.":
+            "Die Menütaste öffnet die Optionen eines Spiels, Y sucht (oder zeigt offene Updates), LB und RB wechseln zwischen Startseite und Bibliothek, B geht einen Schritt zurück. Alle Tasten: Einstellungen › Controller.",
         "Nightforge's menu in a game": "Nightforges Menü im Spiel",
         "Hold %@ – both sticks pressed – for 2 seconds: continue, quit the game (also one that hangs) or go to Nightforge.":
             "%@ – beide Sticks gedrückt – 2 Sekunden halten: weiterspielen, das Spiel beenden (auch wenn es hängt) oder zu Nightforge.",

@@ -23,7 +23,7 @@ enum PadPart: String, CaseIterable {
         case .a: return L10n.t("Presses what's highlighted – without a highlight, Home starts the game")
         case .b: return L10n.t("Back, one level up – like Esc")
         case .x: return L10n.t("Opens the selected game's page")
-        case .y: return L10n.t("Searches your library")
+        case .y: return L10n.t("Searches your library – while updates are open, shows their list")
         case .start: return L10n.t("Options for the selected game – held, its quick menu")
         case .l1: return L10n.t("Goes to Home")
         case .r1: return L10n.t("Goes to the library")

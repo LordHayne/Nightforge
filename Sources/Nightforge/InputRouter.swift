@@ -567,7 +567,11 @@ final class InputRouter {
                     self?.model?.lightbox = nil  // A on a big screenshot: back to the page
                 } else if let key = GameOverlay.window ?? NSApp.keyWindow, let item = PadFocus.shared.focusedItem(in: key) {
                     if key === GameOverlay.window { GameLog.note("Overlay: A on \(PadFocus.shared.focused ?? "?")") }
-                    item.activate()
+                    if PadRules.confirmOpensKeyboard(highlight: PadFocus.shared.focused), key === Self.mainWindow, let pad {
+                        self?.openKeyboard(pad)
+                    } else {
+                        item.activate()
+                    }
                 } else if let window = self?.padWindow, window !== Self.mainWindow {
                     // Nothing highlighted yet: the first press shows where you are, it doesn't save.
                     if window === GameOverlay.window { GameLog.note("Overlay: A with no button highlighted") }
@@ -735,6 +739,7 @@ final class InputRouter {
         guard let model, model.openPadKeyboard() != nil else { return }
         letGo()
         keyboardPad = pad
+        model.padKeyboard?.arrive(Self.keyboardInput(pad))  // the A that opened it is still down: it types nothing
         let timer = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.lookAtKeyboardPad() }
         }
@@ -1453,7 +1458,7 @@ struct PadSymbols: Equatable {
     var back = "b.circle.fill"
     /// X: the selected game's page.
     var details = "x.circle.fill"
-    /// Y: search.
+    /// Y: search, or the open updates (PadRules.yButton).
     var search = "y.circle.fill"
     /// ☰: the selected game's options. On a PlayStation pad the drawn capsule (PadGlyph).
     var menu = "line.3.horizontal.circle.fill"

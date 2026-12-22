@@ -25,6 +25,9 @@ final class PadKeyboardSession: ObservableObject {
         show()
     }
 
+    /// The pad as it is when the keyboard opens (PadKeyboard.arrive).
+    func arrive(_ input: PadKeyboard.Input) { board.arrive(input) }
+
     /// A key clicked with the mouse. Done closes.
     func tap(_ id: String) -> [PadKeyboard.Event] {
         let events = board.tap(id)

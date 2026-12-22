@@ -24,7 +24,7 @@ Entscheidung 1 des Nutzers (22.11.): „Controller-only ist hart: alles muss ein
 
 | Bildschirm | Erreichen | Aktionen | Textfelder | Nur Maus/System | Beleg |
 |---|---|---|---|---|---|
-| Startseite, Bibliothek, Filter, Sortierung | ✅ | ✅ Ⓐ, ☰, L1/R1, Ⓑ eine Ebene | Suche ✅ (Ⓨ, Pad-Tastatur) | Pfeile der Bühne, Punkte der Tipps: Maus, Pad hat Steuerkreuz bzw. Wechsel von selbst | `HomeStage.swift:269`, `SetupTips.swift:107` |
+| Startseite, Bibliothek, Filter, Sortierung | ✅ | ✅ Ⓐ, ☰, L1/R1, Ⓑ eine Ebene | Suche ✅ (Ⓨ oder Ⓐ aufs Suchfeld, Pad-Tastatur; bei offenen Updates zeigt Ⓨ deren Liste) | Pfeile der Bühne, Punkte der Tipps: Maus, Pad hat Steuerkreuz bzw. Wechsel von selbst | `HomeStage.swift:269`, `SetupTips.swift:107` |
 | Spielkarte: Rechtsklick-Menü, „…“ beim Überfahren | ✅ über das Schnellmenü (☰ halten), gleiche Einträge (`menuActions`) | ✅ | – | Rechtsklick und Überfahren sind nur der Mausweg | `GameMenuViews.swift:20`, `:67`, `GameMenu.swift:147` |
 | Spielseite, „Dieses Spiel“, Versionen, Bilder | ✅ | ✅ | – | – | `ThisGameCard.swift`, `GameAbout.swift` |
 | Spieloptionen | ✅ | ✅ | ⚠️ Startoptionen: Ⓐ setzt den Cursor, tippen nur mit Tastatur | – | `SettingsViews.swift:315` |
@@ -49,7 +49,7 @@ Entscheidung 1 des Nutzers (22.11.): „Controller-only ist hart: alles muss ein
 
 - `SettingsView.swift:150`, `:159`: `.padFocus("settings.bottlesRoot")` und `.padFocus("settings.runnerPath")` mit
   `@FocusState`, wie `GlassTextField`.
-- `tests/test_pad_reach.py`: jedes `TextField` mit `.padFocus` (Ausnahme: die Suche, dort öffnet Ⓨ die Pad-Tastatur), jedes
+- `tests/test_pad_reach.py`: jedes `TextField` mit `.padFocus` (Ausnahme: die Suche, dort öffnet Ⓨ die Pad-Tastatur; seit 22.12. auch Ⓐ auf dem Suchfeld), jedes
   `.sheet` mit etwas, das Esc nimmt. Ohne den Bau oben schlägt der Test an beiden Feldern an (geprüft).
 
 Sonst fand sich nichts der Art „fehlender Fokus, Taste ohne Aktion, Blatt schließt nicht mit Ⓑ“.

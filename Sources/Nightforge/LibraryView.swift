@@ -2344,7 +2344,11 @@ private struct HintBar: View {
                     Hint(controller ? .pad(pad.confirm) : .key("↵"), text: L10n.t("Open"))
                     Hint(controller ? .pad(pad.stick) : .key("← ↑ →"),
                          text: L10n.t("Select"))
-                    Hint(controller ? .pad(pad.search) : .key("⌘F"), text: L10n.t("Search"))
+                    if controller {
+                        PadYHint(glyph: .pad(pad.search), board: model.updatesBoard)  // Y: the search, or the open updates
+                    } else {
+                        Hint(.key("⌘F"), text: L10n.t("Search"))
+                    }
                     if controller, model.offersLetterJump, let click = pad.rightClick {
                         Hint(.pad(click), text: L10n.t("Hold: A–Z"))
                     }
@@ -2397,6 +2401,16 @@ private struct HintBar: View {
     /// What ☰ does on a selected card: a store hit has no options, only the menu.
     private static func menuHint(_ game: Game) -> String {
         game.install == .inStore ? L10n.t("Hold: Quick menu") : L10n.t("Options · Hold: Quick menu")
+    }
+}
+
+/// The hint for Y. It watches the updates by itself: their count doesn't redraw the model (UpdatesBoard).
+private struct PadYHint: View {
+    let glyph: Hint.Glyph
+    @ObservedObject var board: UpdatesBoard
+
+    var body: some View {
+        Hint(glyph, text: PadRules.yButton(openUpdates: board.list.open, listShowing: false).hint)
     }
 }
 

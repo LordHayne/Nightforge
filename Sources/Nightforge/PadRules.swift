@@ -63,7 +63,12 @@ enum PadRules {
     /// and not where the four cards or the first start are anyway.
     enum ViewButton: Equatable { case open, close, nothing }
 
-    enum YButton: Equatable { case search, updates }
+    enum YButton: Equatable {
+        case search, updates
+
+        /// The hint bar's word for it.
+        var hint: String { self == .search ? L10n.t("Search") : L10n.t("Updates") }
+    }
 
     /// Y: the library's search, as everywhere – except while updates are open (the ring is there) or their list is showing: then the
     /// list (opens, and closes again). Without open updates Y stays the search (Thomas, 22.12.2026; the restrained reading:
@@ -71,6 +76,10 @@ enum PadRules {
     static func yButton(openUpdates: Int, listShowing: Bool) -> YButton {
         openUpdates > 0 || listShowing ? .updates : .search
     }
+
+    /// A on the search field opens the pad's keyboard: with open updates Y no longer does, and the field's cursor alone
+    /// is no use without a keyboard.
+    static func confirmOpensKeyboard(highlight: String?) -> Bool { highlight == "library.search" }
 
     static func viewButton(menuOpen: Bool, levelsFree: Bool, firstStart: Bool, cards: Bool, chorded: Bool) -> ViewButton {
         if chorded { return .nothing }

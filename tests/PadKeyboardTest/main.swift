@@ -22,10 +22,25 @@ struct PadKeyboardTest {
         typing()
         sticks()
         dpad()
+        arriving()
         geometry()
         searchBar()
         print(failures == 0 ? "✓ PadKeyboard" : "\(failures) failed")
         exit(failures == 0 ? 0 : 1)
+    }
+
+    /// Opened with A on the search field: that A is still down at the first look.
+    static func arriving() {
+        var pad = Input(now: 1)
+        pad.a = true
+        var board = PadKeyboard()
+        board.arrive(pad)
+        pad.now = 1.016
+        check(board.feed(pad).isEmpty && board.text.isEmpty, "the A that opened it types nothing")
+        pad.a = false
+        _ = board.feed(pad)
+        pad.a = true
+        check(!board.feed(pad).isEmpty && board.text == "j", "the next one types")
     }
 
     /// The key under the pad position that lands in the middle of `id`, on its half.
