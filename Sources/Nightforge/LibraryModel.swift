@@ -275,6 +275,10 @@ final class LibraryModel: ObservableObject {
     /// Games whose Windows process is running right now, with that process's pid.
     @Published private(set) var running: [String: pid_t] = [:]
     @Published var errorMessage: String?
+    /// The game whose start `errorMessage` is about, with the text (`gameMessage`): another game's start takes it away
+    /// (REANIMAL's start still showed Far Cry 3's "Ubisoft Connect wurde beendet", 22.12.2026). A message of no game
+    /// (a full disk, Rosetta) isn't tied to one and stays.
+    private var errorOwner: (game: String, text: String)?
     @Published var controllerConnected = false
     /// The buttons of the controller in use, as that controller labels them (InputRouter).
     @Published var padSymbols = PadSymbols()
@@ -814,10 +818,10 @@ final class LibraryModel: ObservableObject {
         let blocker = BattleNetStart.blocker(code: code, pendingUpdate: game.pendingUpdate != nil, clientThere: BattleNetClient.app != nil)
         switch blocker {
         case .notAMacGame?:
-            errorMessage = L10n.t("%@ can't start from Nightforge yet: start it in Battle.net.", game.name)
+            gameMessage(L10n.t("%@ can't start from Nightforge yet: start it in Battle.net.", game.name), for: game)
             return
         case .noClient?:
-            errorMessage = L10n.t("%@ starts through Battle.net for Mac, which isn't on this Mac any more.", game.name)
+            gameMessage(L10n.t("%@ starts through Battle.net for Mac, which isn't on this Mac any more.", game.name), for: game)
             return
         case .updateFirst?, nil:
             break  // an update first is waited for below, under the curtain
@@ -877,9 +881,9 @@ final class LibraryModel: ObservableObject {
         case .updated:
             GameLog.note("Battle.net: the update of \(game.name) is through, starting it")
             return true
-        case .gone: errorMessage = L10n.t("%@ isn't in Battle.net's list any more, so it didn't start.", game.name)
-        case .clientEnded: errorMessage = L10n.t("Battle.net closed before %@ started. Please try again.", game.name)
-        case .gaveUp: errorMessage = L10n.t("The update of %@ didn't finish. Press Play to try again.", game.name)
+        case .gone: gameMessage(L10n.t("%@ isn't in Battle.net's list any more, so it didn't start.", game.name), for: game)
+        case .clientEnded: gameMessage(L10n.t("Battle.net closed before %@ started. Please try again.", game.name), for: game)
+        case .gaveUp: gameMessage(L10n.t("The update of %@ didn't finish. Press Play to try again.", game.name), for: game)
         }
         return false
     }
@@ -908,10 +912,10 @@ final class LibraryModel: ObservableObject {
             look = await Task.detached(priority: .userInitiated) { BattleNetClient.lookAtClient() }.value
         }
         if asked {
-            errorMessage = L10n.t("Battle.net isn't signed in, so %@ didn't start. Sign in there and press Play again.", game.name)
+            gameMessage(L10n.t("Battle.net isn't signed in, so %@ didn't start. Sign in there and press Play again.", game.name), for: game)
         } else {
             BattleNetClient.show()
-            errorMessage = L10n.t("Battle.net didn't get ready, so %@ didn't start. Please try again.", game.name)
+            gameMessage(L10n.t("Battle.net didn't get ready, so %@ didn't start. Please try again.", game.name), for: game)
         }
         return nil
     }
@@ -947,17 +951,17 @@ final class LibraryModel: ObservableObject {
         switch failure {
         case .refused:
             BattleNetClient.showGame(code: game.gameID.id)
-            errorMessage = L10n.t("Battle.net couldn't start %@. Its window says why.", game.name)
+            gameMessage(L10n.t("Battle.net couldn't start %@. Its window says why.", game.name), for: game)
         case .calledOff:
             BattleNetClient.showGame(code: game.gameID.id)
-            errorMessage = L10n.t("Battle.net called off the start of %@. Press Play again to try once more.", game.name)
+            gameMessage(L10n.t("Battle.net called off the start of %@. Press Play again to try once more.", game.name), for: game)
         case .clientEnded:
-            errorMessage = L10n.t("Battle.net closed before %@ started. Please try again.", game.name)
+            gameMessage(L10n.t("Battle.net closed before %@ started. Please try again.", game.name), for: game)
         case .noAnswer:
             // Started by hand now, it still counts as a game started here.
             startedHere.insert(game.id)
             BattleNetClient.showGame(code: game.gameID.id)
-            errorMessage = L10n.t("Battle.net didn't start %@. Press Play in its window: Nightforge notices the game by itself.", game.name)
+            gameMessage(L10n.t("Battle.net didn't start %@. Press Play in its window: Nightforge notices the game by itself.", game.name), for: game)
         }
     }
 
@@ -4410,7 +4414,7 @@ final class LibraryModel: ObservableObject {
             case .cancelled:
                 return
             case .noSignOfLife:
-                errorMessage = L10n.t("Steam didn't respond, so %@ didn't start. Please try again.", game.name)
+                gameMessage(L10n.t("Steam didn't respond, so %@ didn't start. Please try again.", game.name), for: game)
                 return
             case .processSeen, .steamSaysRunning:
                 gameStarted = true
@@ -5481,12 +5485,25 @@ final class LibraryModel: ObservableObject {
     }
 
     /// `d3dMetalChecked`: the question about D3DMetal is answered (or isn't needed) – D3DMetalFlow starts it again.
+    /// A message about one game's start, remembered with its game.
+    func gameMessage(_ text: String, for game: Game) {
+        errorMessage = text
+        errorOwner = (game.id, text)
+    }
+
+    /// Whether a message tied to `owner` is gone when `starting` starts: only a message of another game, still the one showing.
+    nonisolated static func staleMessage(_ message: String?, owner: (game: String, text: String)?, starting: String) -> Bool {
+        guard let message, let owner else { return false }
+        return owner.text == message && owner.game != starting
+    }
+
     func launch(_ game: Game, d3dMetalChecked: Bool = false) {
         guard game.isInstalled, Self.mayStart(launching: launchingID != nil, startsAgain: startsAgain) else { return }
+        if Self.staleMessage(errorMessage, owner: errorOwner, starting: game.id) { errorMessage = nil }
         // The Windows client can't be asked yet: nothing below knows it, and Steam's or Epic's way
         // would start the wrong thing. The Mac client's games go below (launchBattleNetMac).
         if game.provider == .battlenet, game.platform != .mac {
-            errorMessage = L10n.t("%@ can't start from Nightforge yet: start it in Battle.net.", game.name)
+            gameMessage(L10n.t("%@ can't start from Nightforge yet: start it in Battle.net.", game.name), for: game)
             return
         }
         // What the start before still does – watch its game's first seconds, start it again another
@@ -6117,7 +6134,7 @@ final class LibraryModel: ObservableObject {
                         if let words = StarterWait.curtainWords(.over(end)) { GameBackdrop.setStatus(words.line, detail: words.detail) }
                         try? await Task.sleep(for: .seconds(LaunchRepair.endStands))
                         if Task.isCancelled { return }  // a new start has the curtain: no word over it
-                        errorMessage = StarterWait.pageNote(end, game: game.name)
+                        gameMessage(StarterWait.pageNote(end, game: game.name), for: game)
                         return
                     case .cancelled:
                         closeStart(.calledOffAtLauncher(picture: shown(), seconds: secondsSoFar()))
@@ -6307,7 +6324,7 @@ final class LibraryModel: ObservableObject {
                 if presence.mayBeRunning {
                     if presence == .unknown { GameLog.note("\(game.name): no process list to tell if it still runs – not started again") }
                     closeStart(.mayStillRun(picture: shown(), seconds: secondsSoFar(), diagnosis: diagnosis))
-                    errorMessage = L10n.t("%@ is still running, or it hangs. Quit it first, then press Play again.", game.name)
+                    gameMessage(L10n.t("%@ is still running, or it hangs. Quit it first, then press Play again.", game.name), for: game)
                     return
                 }
                 // Step E2: what comes after this start is one decision (NextStart.after), where the loop had a
@@ -6726,7 +6743,7 @@ final class LibraryModel: ObservableObject {
             case .cancelled?:
                 return false
             case .failed?:
-                errorMessage = L10n.t("Steam couldn't start %@.", game.name)
+                gameMessage(L10n.t("Steam couldn't start %@.", game.name), for: game)
                 return false
             case nil:
                 // A Steam that was ready and hasn't taken the command has stopped taking any – also
@@ -6809,7 +6826,7 @@ final class LibraryModel: ObservableObject {
             }
         }
         // No sign of life for two minutes: say so instead of quietly turning back into Play.
-        errorMessage = L10n.t("Steam didn't respond, so %@ didn't start. Please try again.", game.name)
+        gameMessage(L10n.t("Steam didn't respond, so %@ didn't start. Please try again.", game.name), for: game)
         return false
     }
 

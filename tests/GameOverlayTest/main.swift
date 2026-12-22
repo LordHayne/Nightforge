@@ -849,6 +849,12 @@ struct GameOverlayTest {
         check(LibraryModel.startWentWrong(message: "Steam couldn't start it", hint: nil, failed: false), "a real error: the curtain goes")
         check(LibraryModel.startWentWrong(message: nil, hint: nil, failed: true), "a start that failed: the curtain goes")
         check(!LibraryModel.startWentWrong(message: "It starts anyway", hint: "It starts anyway", failed: false), "a word to the player: the curtain stays")
+        // REANIMAL 22.12.2026 still showed Far Cry 3's "Ubisoft Connect wurde beendet".
+        let farCry = (game: "steam:220240", text: "Ubisoft Connect closed")
+        check(LibraryModel.staleMessage("Ubisoft Connect closed", owner: farCry, starting: "steam:1"), "another game starts: its word of the game before goes")
+        check(!LibraryModel.staleMessage("Ubisoft Connect closed", owner: farCry, starting: "steam:220240"), "the same game: the word stays until its start")
+        check(!LibraryModel.staleMessage("Not enough space", owner: farCry, starting: "steam:1"), "a message of no game (or another text) stays")
+        check(!LibraryModel.staleMessage(nil, owner: farCry, starting: "steam:1") && !LibraryModel.staleMessage("x", owner: nil, starting: "steam:1"), "nothing to take away")
         check(LibraryModel.startWentWrong(message: "Steam couldn't start it", hint: "It starts anyway", failed: false), "an error after a word: the curtain goes")
         check(!LibraryModel.startWentWrong(message: nil, hint: "It starts anyway", failed: false), "the word read and gone: nothing")
         check([10, 30].allSatisfy(GameBackdrop.asksFrontAgain) && !GameBackdrop.asksFrontAgain(look: 0) && !GameBackdrop.asksFrontAgain(look: 11),
