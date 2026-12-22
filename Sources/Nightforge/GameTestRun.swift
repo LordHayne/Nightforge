@@ -375,9 +375,13 @@ final class GameTestRun {
             let until = Date().addingTimeInterval(settings.playSeconds)
             var gone = 0
             var playTakers: [String] = []
+            var looks = 0
             while Date() < until {
                 try? await Task.sleep(for: .seconds(2))
-                if let crash = await crashAfterPicture(dumps: false) {
+                looks += 1
+                // The folders are scanned every 10 s, not at every look: frames may be measured meanwhile, and the
+                // seconds to the crash come from the report's file date anyway.
+                if looks % 5 == 0, let crash = await crashAfterPicture(dumps: false) {
                     secondsToCrash = crash
                     break
                 }
