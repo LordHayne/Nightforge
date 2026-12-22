@@ -280,17 +280,17 @@ struct StartDiagnosisTest {
         check(StartDiagnosis.sawFailure(StartDiagnosis.diagnose(StartFinding(dumps: [inMac]))), "… and still a failure seen")
         inMac.macCode = CrashDump.MacCode(library: "libsystem_platform.dylib", function: "os_unfair_lock_assert_owner")
         check(inMac.summary.contains("0x7ff8128fde0f, in macOS libsystem_platform.dylib (os_unfair_lock_assert_owner), from ittakestwo.exe+0x500"), "named: \(inMac.summary)")
-        // Naming: only for a dump written after the Mac's start, on a trap, with a symbol.
-        let booted = Date(timeIntervalSince1970: 1000)
+        // Naming: only for a dump written after this process started (it held the library area then), on a trap, with a symbol.
+        let sinceStart = Date(timeIntervalSince1970: 1000)
         let trap: (UInt64) -> [UInt8]? = { _ in [0x67, 0x0F, 0xB9, 0x80] }
         let known: (UInt64) -> CrashDump.MacCode? = { _ in CrashDump.MacCode(library: "libsystem_platform.dylib", function: "os_unfair_lock_assert_owner") }
         func named(address: UInt64 = macAddress, code: UInt32 = CrashDump.illegalInstruction, written: Date? = Date(timeIntervalSince1970: 2000),
-                   booted: Date? = booted, read: (UInt64) -> [UInt8]? = trap) -> CrashDump.MacCode? {
-            CrashDump.name(address: address, code: code, written: written, booted: booted, read: read, symbol: known)
+                   holdingSince: Date? = sinceStart, read: (UInt64) -> [UInt8]? = trap) -> CrashDump.MacCode? {
+            CrashDump.name(address: address, code: code, written: written, holdingSince: holdingSince, read: read, symbol: known)
         }
         check(named()?.function == "os_unfair_lock_assert_owner", "a dump of this session on a trap: named")
-        check(named(written: Date(timeIntervalSince1970: 500)) == nil, "a dump from before the Mac's start: not named")
-        check(named(written: nil) == nil && named(booted: nil) == nil, "no date, no start time: not named")
+        check(named(written: Date(timeIntervalSince1970: 500)) == nil, "a dump from before this Nightforge started (the area may have been another): not named")
+        check(named(written: nil) == nil && named(holdingSince: nil) == nil, "no date, no process start: not named")
         check(named(read: { _ in [0x00, 0x00, 0x00, 0x00] }) == nil && named(read: { _ in nil }) == nil, "no trap there (another place after a move): not named")
         check(named(address: game + 0x10) == nil && named(code: CrashDump.accessViolation) == nil, "not in the area, or not an illegal instruction: not named")
         check(CrashDump.isTrap([0x0F, 0x0B]) && CrashDump.isTrap([0x48, 0x0F, 0xB9, 0x00]) && !CrashDump.isTrap([0x90, 0x0F, 0x0B]) && !CrashDump.isTrap([0x0F])

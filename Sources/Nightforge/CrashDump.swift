@@ -69,12 +69,16 @@ struct CrashDump: Equatable {
 
     // MARK: - Naming a place in macOS' libraries
 
-    /// The Mac's last start. Nil when it can't be read.
-    static func bootTime() -> Date? {
-        var time = timeval()
-        var size = MemoryLayout<timeval>.size
-        guard sysctlbyname("kern.boottime", &time, &size, nil, 0) == 0, time.tv_sec > 0 else { return nil }
-        return Date(timeIntervalSince1970: TimeInterval(time.tv_sec))
+    /// When this process started, from the kernel's process record (kinfo_proc.kp_proc.p_starttime, sysctl KERN_PROC_PID
+    /// with its own PID). Nil when it can't be read.
+    static func processStart() -> Date? {
+        var info = kinfo_proc()
+        var size = MemoryLayout<kinfo_proc>.size
+        var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid()]
+        guard sysctl(&mib, UInt32(mib.count), &info, &size, nil, 0) == 0, size > 0 else { return nil }
+        let start = info.kp_proc.p_un.__p_starttime
+        guard start.tv_sec > 0 else { return nil }
+        return Date(timeIntervalSince1970: TimeInterval(start.tv_sec) + TimeInterval(start.tv_usec) / 1_000_000)
     }
 
     /// Whether the bytes at an address begin with an instruction that is a trap on purpose: UD2, UD1 or UD0
@@ -88,15 +92,17 @@ struct CrashDump: Equatable {
         return [0x0B, 0xB9, 0xFF].contains(bytes[index + 1])
     }
 
-    /// The library and function of `address`, or nil – never a guess. All x86_64 processes of a session share the
-    /// libraries' place, but a later session (or the same one, after the last x86_64 process ended: the dumps of
-    /// REANIMAL, 21.12. and 22.12.2026, written after the same start of the Mac, lay 0xB2F0000 apart) may have
-    /// moved it. So it is named only when (1) the dump was written after the Mac's start, and (2) the code at the
-    /// address, in this process, is the trap an illegal instruction needs: a moved place would rarely have one.
-    /// `read` and `symbol` are the process' own memory and dladdr; Nightforge as x86_64 gives them (`inThisProcess`).
-    static func name(address: UInt64, code: UInt32, written: Date?, booted: Date?, read: (UInt64) -> [UInt8]?,
+    /// The library and function of `address`, or nil – never a guess. The area of the shared libraries (vm_shared_region
+    /// in XNU) is counted: while an x86_64 process holds it, all x86_64 processes keep its place; when the last one ends it
+    /// is taken down and the next gets a new place. That is how the two REANIMAL dumps (21.12. and 22.12.2026, 0xB2F0000
+    /// apart, written after the same start of the Mac) are explained, not measured: Nightforge was started twice between
+    /// them, and the taking down hasn't been seen. So an address is named only when (1) this process – an x86_64 Nightforge –
+    /// has been running since before the dump was written (`holdingSince`: its start), so that it held the area then, and
+    /// (2) the code at the address, in this process, is the trap an illegal instruction needs: a moved place would rarely
+    /// have one. `read` and `symbol` are the process' own memory and dladdr (`nameInThisProcess`).
+    static func name(address: UInt64, code: UInt32, written: Date?, holdingSince: Date?, read: (UInt64) -> [UInt8]?,
                      symbol: (UInt64) -> MacCode?) -> MacCode? {
-        guard macLibraries.contains(address), code == illegalInstruction, let written, let booted, written > booted,
+        guard macLibraries.contains(address), code == illegalInstruction, let written, let holdingSince, written > holdingSince,
               let bytes = read(address), isTrap(bytes), let found = symbol(address)
         else { return nil }
         return found
@@ -105,7 +111,7 @@ struct CrashDump: Equatable {
     /// `name` with this process' memory – only where Nightforge runs as x86_64 itself, whose libraries lie where Wine's do.
     static func nameInThisProcess(address: UInt64, code: UInt32, written: Date?) -> MacCode? {
         #if arch(x86_64)
-        return name(address: address, code: code, written: written, booted: bootTime(), read: { address in
+        return name(address: address, code: code, written: written, holdingSince: processStart(), read: { address in
             var buffer = [UInt8](repeating: 0, count: 4)
             var count: mach_vm_size_t = 0
             let result = buffer.withUnsafeMutableBytes {
