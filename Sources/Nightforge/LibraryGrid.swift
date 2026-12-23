@@ -398,7 +398,8 @@ private struct LibrarySearchField: View {
         .modifier(SwipeArea(kind: .search))  // two fingers over the field never swipe
         .opacity(model.searchBarFloats ? 0 : 1)  // the bar over the keyboard is this field, moved (PadSearchBar)
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(PadSearchBar.space)) } action: { model.searchFieldFrame = $0 }
-        .padFocus("library.search", cornerRadius: 19, activate: { focused = true })
+        // No highlight here while the field floats over the keyboard: it stood alone, an empty frame (Thomas, 24.12.2026).
+        .padFocus("library.search", cornerRadius: 19, ring: !model.searchBarFloats, activate: { focused = true })
         .onChange(of: model.searchFocusRequest) { _, _ in takeFocus() }
         // The library stays behind a game's page it opened: the field mustn't keep the keys there
         // (Esc would clear the search instead of going back, letters would type into it).

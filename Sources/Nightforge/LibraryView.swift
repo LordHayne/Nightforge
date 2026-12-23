@@ -3,6 +3,7 @@ import SwiftUI
 
 struct LibraryView: View {
     @EnvironmentObject private var model: LibraryModel
+    @ObservedObject private var tv = TVLayout.shared
 
     var body: some View {
         ZStack {
@@ -29,6 +30,7 @@ struct LibraryView: View {
                     // a game's page shows the grid through.
                     if keepsLibrary {
                         LibraryLevel()
+                            .modifier(PageFoot())
                             .modifier(SwipeLevel(route: .library, shown: model.showingLibrary))
                             .allowsHitTesting(model.showingLibrary)
                             .accessibilityHidden(!model.showingLibrary)
@@ -42,6 +44,7 @@ struct LibraryView: View {
                     case .detail:
                         if let game = model.selected {
                             DetailLevel(game: game)
+                                .modifier(PageFoot())
                                 .modifier(SwipeLevel(route: model.route))
                                 .transition(.opacity)
                         }
@@ -49,6 +52,7 @@ struct LibraryView: View {
                         EmptyView()
                     case .launchers:
                         LauncherPage()
+                            .modifier(PageFoot())
                             .padReachable(!model.topPanelOpen)  // its cards are a panel to the pad, as that one is
                             .transition(.opacity)
                     }
@@ -57,7 +61,7 @@ struct LibraryView: View {
 
                 HintBar()
                     .padding(.horizontal, Theme.gutter)
-                    .padding(.bottom, Theme.margins.bottom)
+                    .padding(.bottom, TVRules.footEdge(Theme.margins, onTV: tv.isOn))
             }
 
             if model.topPanelOpen {
@@ -596,6 +600,25 @@ private struct SoftTopEdge: ViewModifier {
         } else {
             content
         }
+    }
+}
+
+/// A page that scrolls ends above the hint bar, as far from it as the bar is from the window's edge, and fades out into that
+/// room instead of being cut on a line. Home needs none of it: nothing there runs under the bar.
+private struct PageFoot: ViewModifier {
+    @ObservedObject private var tv = TVLayout.shared
+    static let fade: CGFloat = 24
+
+    func body(content: Content) -> some View {
+        content
+            .mask {
+                VStack(spacing: 0) {
+                    Rectangle()
+                    LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: Self.fade)
+                }
+                .ignoresSafeArea()
+            }
+            .padding(.bottom, max(TVRules.footEdge(Theme.margins, onTV: tv.isOn) - Self.fade / 2, 0))
     }
 }
 

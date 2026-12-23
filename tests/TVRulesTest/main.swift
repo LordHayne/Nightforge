@@ -46,6 +46,10 @@ struct TVRulesTest {
         check(TextLevels.width(640, scale: 1.6, window: 980) == 900, "dialog: never past the window less 40 each side")
         check(TextLevels.width(640, scale: 1.6, window: 400) == 384, "dialog: never narrower than 60 % of its width")
         check(TextLevels.width(520, scale: 1.35, window: 0) == 520 * 1.35, "no window known: by the text alone")
+        let couchRoom = TVRules.margins(onTV: true, screen: full)
+        check(TVRules.footEdge(TVRules.normal, onTV: false) == TVRules.normal.bottom, "a window's foot stays")
+        check(TVRules.footEdge(couchRoom, onTV: true) < couchRoom.bottom && TVRules.footEdge(couchRoom, onTV: true) >= full.height * 0.035,
+              "a TV's foot: lower, but inside what every TV shows")
         check(TVRules.ringWidth(onTV: true) > TVRules.ringWidth(onTV: false), "the highlight is thicker on a TV")
         print(failures == 0 ? "✓ TVRules" : "\(failures) failed")
         exit(failures == 0 ? 0 : 1)

@@ -422,16 +422,6 @@ private extension GameOptionsSheet {
         return FramePacing.automaticLimit(game: game.gameID, options: automatic, profile: profile, refreshRate: refreshRate).limit
     }
 
-    /// The options a start on Automatic hands to FramePacing: with the layer of its way in them, under which the learned
-    /// limit is kept. Asked with "Automatic" itself, the row said 60 while the game ran at the 30 it had learned (God of
-    /// War Ragnarök, 24.12.2026). `way`: nil where the game has no list of ways, and the start says Automatic too.
-    static func asStarted(_ options: GameOptions, way: LaunchAttempt?) -> GameOptions {
-        var started = options
-        started.frameLimit = nil
-        if started.graphics == .automatic, let way { started.graphics = way.graphics }
-        return started
-    }
-
     func automaticLabel(_ value: String) -> String { L10n.t("Automatic (%@)", value) }
 
     /// The version "Automatic" would play (VersionChoice), from what the entry knows about both.
@@ -537,6 +527,18 @@ private struct PresetCardStyle: ButtonStyle {
                 .animation(.easeOut(duration: 0.15), value: hovering)
                 .animation(.easeOut(duration: 0.15), value: on)
         }
+    }
+}
+
+extension GameOptionsSheet {
+    /// The options a start on Automatic hands to FramePacing: with the layer of its way in them, under which the learned
+    /// limit is kept. Asked with "Automatic" itself, the row said 60 while the game ran at the 30 it had learned (God of
+    /// War Ragnarök, 24.12.2026). `way`: nil where the game has no list of ways, and the start says Automatic too.
+    static func asStarted(_ options: GameOptions, way: LaunchAttempt?) -> GameOptions {
+        var started = options
+        started.frameLimit = nil
+        if started.graphics == .automatic, let way { started.graphics = way.graphics }
+        return started
     }
 }
 

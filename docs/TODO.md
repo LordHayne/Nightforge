@@ -100,8 +100,8 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
 - [ ] Offen: eine Seite, auf die ein Spiel schon vor seinem ersten Bild wartet. Der Vorhang bleibt dann oben, die Zeile kommt erst danach.
 
 **Automatisch macht es richtig** (Thomas 24.12. 00:15, für 0.4.0): Nightforge wählt ohne Gebastel den besten und schönsten Weg, kein Schalter dafür.
-- [ ] **FPS-Limit:** Die neue Regel ist eingespielt (116371e2). Geschrieben, noch nicht übersetzt: Eine nach der alten Regel gelernte Hälfte (60 auf 30) wird
-      einmal vergessen (`FramePacing.renewed`), die Spiel-Einstellungen zeigen das Limit, das der nächste Start wirklich nimmt.
+- [x] **FPS-Limit:** Die neue Regel ist eingespielt (116371e2). Dazu: Eine nach der alten Regel gelernte Hälfte (60 auf 30) wird einmal vergessen
+      (`FramePacing.renewed`), die Spiel-Einstellungen zeigen das Limit, das der nächste Start wirklich nimmt (`GraphicsPresetTest`).
 - [ ] **DLSS über MetalFX, erst messen:** `D3DM_ENABLE_METALFX` ist am Fernseher aus. God of War sieht so „AMD Compatibility Mode“ und bietet nur `SMS_TAA`,
       `AMD_FSR3` und `INTEL_XESS` an (die Liste steht als Kommentar in seiner `settings.ini`). Einmal mit eingeschaltetem MetalFX starten und die Liste
       wieder lesen. Kommt `DLSS` dazu: gleiche Stelle gegen FSR 3 vergleichen, Bildrate und Bild. Nur wenn es besser ist, schaltet „Automatisch“ es für Spiele
@@ -112,6 +112,18 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
       Unreal später eine Regel.
 - [ ] **Auswahl ging verloren** (24.12. 00:15): Thomas wählte in den Spiel-Einstellungen 60, gespeichert war nichts, der Start lief mit 30. ○ verwirft ohne
       Nachfrage, „Sichern“ ist leicht zu übersehen. Vorschlag für Thomas: sofort speichern wie in den Einstellungen, ohne „Sichern“ und „Abbrechen“.
+
+**Oberfläche am Fernseher** (Thomas 24.12. 00:20 bis 00:28; Linie: klein und elegant vor effektvoll):
+- [x] Obere Leiste „eine Nuance größer“: 12 %, Symbole 30 % (dort wuchs bisher nur die Schrift). Am Mac unverändert (`BarSize`, `TextLevels.bar`).
+- [ ] Fußleiste klebte an der Bilderreihe: Sie steht jetzt in der Mitte ihres Streifens, Spielseite, Bibliothek und Launcher enden mit Abstand darüber
+      und laufen weich aus (`PageFoot`, `TVRules.footEdge`). Nach dem Einspielen in allen Ansichten ansehen.
+- [ ] Leerer oranger Rahmen oben rechts bei offener Tastatur: Der Auswahlrahmen des Suchfelds blieb stehen, während das Feld über der Tastatur lag.
+      Behoben, live ansehen.
+- [ ] Tastatur: 15 % flachere Tasten, weniger Abstand, Glas mit Unschärfe und feinem hellen Rand, Tastensymbole wie in der Fußleiste. Die Lichtnaht
+      bleibt. Erst ein Vorher/Nachher-Bild, Thomas wählt; Leistung der Unschärfe messen.
+- [ ] **Hogwarts Legacy: Treiberwarnung** (24.12. 00:24): Der Schalter `r.WarnOfBadDrivers=0` stand nur unter `Config/Windows`, das Spiel liest
+      `WindowsNoEditor`. Der Ordner `Config` bestand schon seit dem 22.12. durch einen Absturzmelder, darum galt der Start nicht als erster. Jetzt bekommen am
+      Ort des Spielers immer beide Ordner den Schalter (`D3DMetalTest`). Beim nächsten Start ansehen.
 
 **God of War Ragnarök, Stand 23.12. 23:00:** Mit `SteamDeck=1` (845fe790) ist Sonys Fehler weg, das Spiel zeichnet mit 60 Bildern pro Sekunde. Dafür
 verlangt es einmal die Verknüpfung von Steam und PlayStation im Browser und zeigt nach Berichten immer Xbox-Zeichen (Proton-Eintrag 8107).
@@ -134,10 +146,7 @@ verlangt es einmal die Verknüpfung von Steam und PlayStation im Browser und zei
 - [x] **30 Bilder nach dem Neustart um 23:40 (Nightforges eigene Regel):** `FramePacing` nahm das untere Viertel der Minuten. Vier
       Minuten „Hoch/Nativ“ mit 40 Bildern genügten, und an 60 Hz ist die nächste gerade Stufe die Hälfte. Neu: Wo es auf die Hälfte ginge,
       muss das Spiel das Limit die meiste Zeit verfehlen (`LaunchHealthTest` mit den Zahlen dieses Abends).
-- [ ] **Die Spiel-Einstellungen zeigten „Automatisch (60)“, gelaufen ist es mit 30** (24.12. 00:11): Der gelernte Wert liegt unter dem Grafikweg und dem
-      Energiemodus des Starts. Die Zeile fragte mit „Automatisch“ und, vor dem ersten Start seit dem Öffnen, ohne „Hohe Leistung“. Geschrieben
-      (`GameOptionsSheet.asStarted`, Test in `GraphicsPresetTest`), noch nicht übersetzt.
-- [ ] **Absturzmelder unter „Programm“** (`crs-handler`, `crs-uploader`): geschrieben, sie fallen aus der Liste (`GameAnalysis.programs(near:)`).
+- [x] **Absturzmelder unter „Programm“** (`crs-handler`, `crs-uploader`): fallen aus der Liste (`GameAnalysis.programs(near:)`).
 - [ ] Offen dazu: Ein Spiel, das an 60 Hz dauernd 40 bis 55 Bilder schafft, geht weiter auf ruhige 30, ohne dass der Spieler es erfährt.
       Soll Nightforge das sagen, oder am Fernseher lieber nie unter 60 halten? Entscheidung für Thomas.
 - [ ] **Leistung (23.12., aus `wine.log`):** „Niedrig“ hält 60. „Hoch“ mit FSR 3 „Nativ“ 39 bis 42 Bilder, mit „Qualität“ 55: Die Grafik bremst.

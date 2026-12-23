@@ -989,6 +989,13 @@ struct D3DMetalTest {
         check(["Windows", "WindowsNoEditor"].allSatisfy {
             text(firstLocal.appendingPathComponent("HogwartsLegacy/Saved/Config/\($0)/Engine.ini")) == "[SystemSettings]\nr.WarnOfBadDrivers=0\n"
         }, "a first start gets both folders")
+        // A Config folder without the game's own yet (its crash reporter's, 24.12.2026) says nothing about Unreal 4 or 5: both.
+        let reporter = fresh(work, "unreal-prefix-reporter")
+        let reporterConfig = reporter.appendingPathComponent("drive_c/users/player/AppData/Local/HogwartsLegacy/Saved/Config")
+        write("x", to: reporterConfig.appendingPathComponent("CrashReportClient/log.txt"))
+        Engine.clearUnrealDriverDenyList(installDir: hogwarts, prefix: reporter)
+        check(["Windows", "WindowsNoEditor"].allSatisfy { text(reporterConfig.appendingPathComponent("\($0)/Engine.ini"))?.contains("r.WarnOfBadDrivers=0") == true },
+              "a Config folder the game hasn't written to: both folders")
         let noUser = fresh(work, "unreal-prefix-none")
         Engine.clearUnrealDriverDenyList(installDir: hogwarts, prefix: noUser)
         check(!fm.fileExists(atPath: noUser.appendingPathComponent("drive_c").path), "a prefix without the user's folder gets nothing")

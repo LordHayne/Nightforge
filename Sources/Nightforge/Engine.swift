@@ -2627,8 +2627,9 @@ enum Engine {
     /// the files when it quits.
     /// Most shipped games read the player's files from the prefix's AppData/Local/<Name>/Saved/Config,
     /// not from the game folder: there the warning came on regardless (Hogwarts Legacy, 9.11.2026), so
-    /// both get it (`prefix`). Before a game's first start Nightforge can't tell Unreal 4 from 5: there
-    /// both folders.
+    /// both get it (`prefix`). Until the game has written there itself Nightforge can't tell Unreal 4 from 5, and a Config
+    /// folder says nothing yet: Hogwarts Legacy's had one, from a crash reporter, without WindowsNoEditor, so only the folder
+    /// it never reads got the switch and the warning came (24.12.2026). The player's place always gets both.
     static func clearUnrealDriverDenyList(installDir: URL, prefix: URL? = nil) {
         let fm = FileManager.default
         let lists = Dictionary(uniqueKeysWithValues: unrealDriverLists.map { ($0, "ClearArray") })
@@ -2636,8 +2637,7 @@ enum Engine {
             let user = prefix.map { unrealUserConfigs(project: project, prefix: $0) } ?? []
             for config in [project.appendingPathComponent("Saved/Config", isDirectory: true)] + user {
                 // Unreal 5 keeps its saved files under Windows, Unreal 4 under WindowsNoEditor (once it has run).
-                let firstStart = user.contains(config) && !fm.fileExists(atPath: config.path)
-                let platforms = ["Windows"] + (firstStart || fm.fileExists(atPath: config.appendingPathComponent("WindowsNoEditor").path) ? ["WindowsNoEditor"] : [])
+                let platforms = ["Windows"] + (user.contains(config) || fm.fileExists(atPath: config.appendingPathComponent("WindowsNoEditor").path) ? ["WindowsNoEditor"] : [])
                 for platform in platforms {
                     let folder = config.appendingPathComponent(platform, isDirectory: true)
                     mergeIniFile(folder.appendingPathComponent("Hardware.ini"), unrealDriverSections.map { ($0, lists) })

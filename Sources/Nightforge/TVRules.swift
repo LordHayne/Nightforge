@@ -20,6 +20,11 @@ enum TVRules {
                        bottom: max(normal.bottom, (screen.height * 0.05).rounded()))
     }
 
+    /// The hint bar at the foot stands in the middle of its strip: as far from the window's edge as from a page that is cut
+    /// above it (God of War's page on a TV, 24.12.2026: the screenshots ended on the bar's own edge, with 54 pt free under
+    /// it). A TV's margin gives up a fifth for that; what a TV may still cut off is less (EBU R 95: 3.5 %).
+    static func footEdge(_ margins: Margins, onTV: Bool) -> CGFloat { onTV ? (margins.bottom * 0.8).rounded() : margins.bottom }
+
     /// The pad's highlight, in points.
     static func ringWidth(onTV: Bool) -> CGFloat { onTV ? 5 : 3 }
 }
