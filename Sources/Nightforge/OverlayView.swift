@@ -292,13 +292,6 @@ private struct OverlayCards: View {
     let tiles: [any OverlayTile]
     let metrics: OverlayMetrics
     @ObservedObject private var padFocus = PadFocus.shared
-    /// Whether there is more above and below what shows: the cards fade out there instead of being cut off.
-    @State private var more = More()
-
-    struct More: Equatable {
-        var above = false
-        var below = false
-    }
 
     var body: some View {
         let m = metrics
@@ -314,21 +307,44 @@ private struct OverlayCards: View {
         }
         .scrollIndicators(.never)
         .scrollBounceBehavior(.basedOnSize)
-        .onScrollGeometryChange(for: More.self) { geometry in
-            More(above: geometry.visibleRect.minY > 1, below: geometry.visibleRect.maxY < geometry.contentSize.height - 1)
-        } action: { more = $1 }
-        .mask {
-            VStack(spacing: 0) {
-                LinearGradient(colors: [.black.opacity(more.above ? 0 : 1), .black], startPoint: .top, endPoint: .bottom).frame(height: fade)
-                Color.black
-                LinearGradient(colors: [.black, .black.opacity(more.below ? 0 : 1)], startPoint: .top, endPoint: .bottom).frame(height: fade)
-            }
-        }
+        .modifier(OverlayFade(height: fade))
         .padding(-m(10))
         .frame(maxHeight: .infinity, alignment: .top)
         .onChange(of: padFocus.focused) { _, id in
             // Clear of the fade, or the highlighted card would stand half in it.
             if let id, tiles.contains(where: { $0.focus(in: state.context)?.id == id }) { padFocus.reveal(id, top: fade, bottom: fade) }
+        }
+    }
+}
+
+/// Where there is more above or below what shows, the cards fade out instead of being cut off. From macOS 15 on, which says
+/// how far a list is scrolled; before, the edge is a plain one.
+private struct OverlayFade: ViewModifier {
+    let height: CGFloat
+    @State private var more = More()
+
+    struct More: Equatable {
+        var above = false
+        var below = false
+    }
+
+    func body(content: Content) -> some View {
+        if #available(macOS 15, *) {
+            content
+                .onScrollGeometryChange(for: More.self) { geometry in
+                    More(above: geometry.visibleRect.minY > 1, below: geometry.visibleRect.maxY < geometry.contentSize.height - 1)
+                } action: { more = $1 }
+                .mask {
+                    VStack(spacing: 0) {
+                        LinearGradient(colors: [.black.opacity(more.above ? 0 : 1), .black], startPoint: .top, endPoint: .bottom)
+                            .frame(height: height)
+                        Color.black
+                        LinearGradient(colors: [.black, .black.opacity(more.below ? 0 : 1)], startPoint: .top, endPoint: .bottom)
+                            .frame(height: height)
+                    }
+                }
+        } else {
+            content
         }
     }
 }

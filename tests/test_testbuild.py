@@ -134,6 +134,20 @@ class ShortWay(World):
         self.assertFalse([call for call in self.calls() if call.startswith("swiftc -c")])
 
 
+class OldestMacOS(World):
+    def test_the_app_is_compiled_for_the_oldest_macos_it_runs_on(self) -> None:
+        self.write("Package.swift", "platforms: [.macOS(.v14)],\n")
+        self.assertEqual(self.prepare().returncode, 0)
+        [app] = [call for call in self.calls() if call.startswith("swiftc -c ")]
+        self.assertRegex(app, r" -target \S+-apple-macos14\.0 ")
+
+    def test_another_oldest_macos_gets_new_objects(self) -> None:
+        self.write("Package.swift", "platforms: [.macOS(.v14)],\n")
+        first = self.prepare().stdout.strip()
+        self.write("Package.swift", "platforms: [.macOS(.v15)],\n")
+        self.assertNotEqual(self.prepare().stdout.strip(), first)
+
+
 class NoOldObjects(World):
     def test_a_changed_file_gets_new_objects(self) -> None:
         self.prepare()
