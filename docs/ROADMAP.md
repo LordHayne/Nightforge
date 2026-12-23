@@ -57,6 +57,8 @@ wenn sie einer Version zugeordnet sind.
         Listen auf `main` signieren, Test-Release.
 
 ### 0.4: „Wie eine Konsole“
+- [ ] **Fehlermails von GitHub nur noch bei echten Fehlern** (Nutzer, 23.12.): Ursachen der roten Läufe behoben, alle Actions auf Node 24.
+      Zweig `claude/github-laeufe-04`, Einzelheiten in `docs/TODO.md` › Rote Läufe auf GitHub.
 - [ ] **Zuerst die Engine, mit voller Kraft** (Nutzer, 1.11.: „sobald das 0.3 draußen ist, geben wir richtig Gas mit
       Engine-Arbeit“). Anlass: Overwatch hängt beim Start (0 % CPU, kein Fenster). Die Ursache ist Blizzards Anti-Cheat
       unter Rosetta. Das läuft erst mit den Wine-Änderungen aus CrossOver 26.1 und macOS 26.5, unsere Engine winecx

@@ -11,6 +11,8 @@ import os
 import pathlib
 import re
 import subprocess
+import tempfile
+import textwrap
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -57,6 +59,105 @@ def is_executable(relative: str) -> bool:
     if listed.returncode == 0 and listed.stdout.strip():
         return listed.stdout.split()[0] == "100755"
     return os.access(ROOT / relative, os.X_OK)
+
+
+def run_block(workflow: str, step: str) -> str:
+    """The shell script of a step, as the runner gets it."""
+    lines = (WORKFLOWS / workflow).read_text(encoding="utf-8").split(f"- name: {step}\n", 1)[1].split("        run: |\n", 1)[1].splitlines()
+    body = []
+    for line in lines:
+        if line.strip() and not line.startswith(" " * 10):
+            break
+        body.append(line)
+    return textwrap.dedent("\n".join(body))
+
+
+class Steps(unittest.TestCase):
+    """Steps that decide between red, a warning and another try, run against stand-ins for every program they call."""
+
+    def outcome(self, script: str, programs: dict[str, str], **environment) -> tuple[int, str, str]:
+        """Exit code, what it said, and the stand-ins called one per line."""
+        with tempfile.TemporaryDirectory() as folder:
+            root = pathlib.Path(folder)
+            (root / "scripts").mkdir()
+            for name, body in programs.items():
+                path = root / (name if "/" in name else f"bin/{name}")
+                path.parent.mkdir(exist_ok=True)
+                path.write_text(f'#!/bin/bash\necho "{path.name} $*" >> "$CALLS"\n{body}\n')
+                path.chmod(0o755)
+            done = subprocess.run(["bash", "-e", "-c", script], cwd=root, capture_output=True, text=True, timeout=30, env={
+                "PATH": f"{root}/bin:/usr/bin:/bin", "CALLS": str(root / "calls"), "RUNNER_TEMP": folder, "GITHUB_OUTPUT": str(root / "output"), **environment})
+            written = (root / "output").read_text() if (root / "output").exists() else ""
+            return done.returncode, done.stdout + written, (root / "calls").read_text()
+
+    def signatures(self, event: str, signed_at: int):
+        """`signed_at`: the look at which the signature is there."""
+        check = f'[ "$(grep -c check-signatures "$CALLS")" -ge {signed_at} ]'
+        return self.outcome(run_block("signatures.yml", "Online lists are signed"),
+                            {"scripts/check-signatures.sh": check, "sleep": "", "git": ""}, GITHUB_EVENT_NAME=event)
+
+    def test_a_push_to_main_waits_half_an_hour_for_its_signature(self):
+        status, _, calls = self.signatures("push", 1)
+        self.assertEqual((status, calls.count("sleep 60")), (0, 0))
+        status, _, calls = self.signatures("push", 5)
+        self.assertEqual((status, calls.count("sleep 60"), calls.count("git fetch --quiet --depth 1 origin main")), (0, 4, 4))
+        status, _, calls = self.signatures("push", 99)
+        self.assertEqual((status, calls.count("sleep 60")), (1, 30))
+
+    def test_a_pull_request_without_a_signature_is_red_at_once(self):
+        for event in ("pull_request", "workflow_dispatch"):
+            status, _, calls = self.signatures(event, 99)
+            self.assertEqual((status, calls.count("sleep"), calls.count("check-signatures.sh")), (1, 0, 1), event)
+        self.assertIn("check-signatures.sh pull-request", self.signatures("pull_request", 1)[2])
+
+    def fetched(self, event: str, weekday: int, answers_at: int):
+        curl = f'[ "$(grep -c "^curl.*highball" "$CALLS")" -ge {answers_at} ] || [[ "$*" != *highball* ]]'
+        return self.outcome(run_block("profiles.yml", "Fetch umu-protonfixes, the anti-cheat list and Highball"),
+                            {"curl": curl, "git": "", "sleep": "", "date": f"echo {weekday}"}, GITHUB_EVENT_NAME=event)
+
+    def test_a_profile_source_that_does_not_answer_is_a_warning_at_night_and_red_on_mondays(self):
+        self.assertEqual(self.fetched("schedule", 2, 1)[:2], (0, "complete=true\n"))
+        self.assertEqual(self.fetched("schedule", 2, 3)[:2], (0, "complete=true\n"))
+        status, said, _ = self.fetched("schedule", 2, 99)
+        self.assertEqual(status, 0)
+        self.assertIn("::warning::", said)
+        self.assertNotIn("complete=true", said, "nothing is built or proposed from half the sources")
+        for event, weekday in (("schedule", 1), ("pull_request", 2), ("push", 2)):
+            status, said, _ = self.fetched(event, weekday, 99)
+            self.assertEqual(status, 1, event)
+            self.assertIn("::error::", said)
+
+    def test_nothing_after_an_incomplete_fetch_runs(self):
+        build = (WORKFLOWS / "profiles.yml").read_text(encoding="utf-8").split("        id: fetch\n", 1)[1]
+        steps, propose = build.split("\n  propose:\n")
+        for step in steps.split("      - name: ")[1:]:
+            self.assertIn("steps.fetch.outputs.complete == 'true'", step.split("run: ")[0], step.splitlines()[0])
+        self.assertIn("needs.build.outputs.complete == 'true'", propose.split("steps:")[0])
+
+
+class Triggers(unittest.TestCase):
+    def test_no_workflow_waits_for_an_event_github_blocks(self):
+        """Public repositories don't get pull_request_target any more: the run ends before it starts (since 5.12.2026)."""
+        for workflow in sorted(WORKFLOWS.glob("*.yml")):
+            self.assertNotRegex(workflow.read_text(encoding="utf-8"), r"(?m)^  pull_request_target:", workflow.name)
+
+    def test_a_pull_request_is_checked_with_the_tools_of_main(self):
+        steps = (WORKFLOWS / "signatures.yml").read_text(encoding="utf-8").split("    steps:\n", 1)[1]
+        first, second = steps.split("uses: actions/checkout@")[1:3]
+        self.assertIn("ref: ${{ github.base_ref || github.sha }}", first)
+        self.assertNotIn("path:", first.split("- name:")[0])
+        self.assertIn("ref: ${{ github.event.pull_request.head.sha }}", second)
+        self.assertIn("path: pull-request", second)
+
+    def test_a_push_with_paths_names_its_branches(self):
+        """GitHub doesn't look at `paths` for a tag: every release built three packages again (until 23.12.2026)."""
+        seen = 0
+        for workflow in sorted(WORKFLOWS.glob("*.yml")):
+            push = re.search(r"^  push:\n((?:(?: {4,}.*)?\n)+)", workflow.read_text(encoding="utf-8"), re.M)
+            if push and "    paths:" in push[1]:
+                seen += 1
+                self.assertIn("    branches:", push[1], workflow.name)
+        self.assertGreater(seen, 5, "the triggers are found at all")
 
 
 class WorkflowScripts(unittest.TestCase):
