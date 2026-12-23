@@ -105,10 +105,12 @@ enum SteamProgram {
     /// steam://launch/<id>/<type>, for Steam's command line.
     static func url(appID: Int, type: String) -> String { "steam://launch/\(appID)/\(type)" }
 
-    /// What the game's LaunchOptions say for `route`: the program before Steam's command, or nil.
-    static func launchOptions(_ route: Route, installDir: URL) -> String? {
-        guard case .program(let relative) = route else { return nil }
-        return "\"" + Engine.windowsPath(of: file(relative, in: installDir)) + "\" %command%"
+    /// What the game's LaunchOptions say for `route`: the program before Steam's command, or nil. `variables`: what this game
+    /// alone is to see (GameStarter), whichever program starts.
+    static func launchOptions(_ route: Route, installDir: URL, variables: [String: String] = [:]) -> String? {
+        let starter = GameStarter.words(variables) ?? ""
+        guard case .program(let relative) = route else { return starter.isEmpty ? nil : starter + "%command%" }
+        return starter + "\"" + Engine.windowsPath(of: file(relative, in: installDir)) + "\" %command%"
     }
 
     private static func file(_ relative: String, in installDir: URL) -> URL {
@@ -120,13 +122,24 @@ enum SteamProgram {
     /// What the game about to start needs in its LaunchOptions until Steam next starts (apply): app ID
     /// → the value, "" for none of Nightforge's.
     private static var wanted: [Int: String] = [:]
+    /// The variables of a game's own (`prepare`), for the later looks at the same start.
+    private static var variables: [Int: [String: String]] = [:]
     private static let lock = NSLock()
 
     /// Notes what `game`'s LaunchOptions should say for a start by `route`. True when the running Steam
-    /// has to restart for it: an account's file says otherwise, and it isn't the player's own.
+    /// has to restart for it: an account's file says otherwise, and it isn't the player's own. `variables`: what this game
+    /// alone is to see; nil for those of the start's first look.
     @discardableResult
-    static func prepare(_ game: Game, route: Route) -> Bool {
-        prepare(appID: game.appID, value: launchOptions(route, installDir: game.installDir), steamRoot: game.steamRoot)
+    static func prepare(_ game: Game, route: Route, variables: [String: String]? = nil) -> Bool {
+        var own = lock.withLock {
+            if let variables { Self.variables[game.appID] = variables }
+            return Self.variables[game.appID] ?? [:]
+        }
+        if !own.isEmpty, !GameStarter.install() {
+            GameLog.note("\(game.name) starts without \(GameEnvironment.describe(own)): game-start.exe isn't there")
+            own = [:]
+        }
+        return prepare(appID: game.appID, value: launchOptions(route, installDir: game.installDir, variables: own), steamRoot: game.steamRoot)
     }
 
     static func prepare(appID: Int, value: String?, steamRoot: URL, record: URL = SteamProgram.record) -> Bool {

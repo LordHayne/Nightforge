@@ -670,7 +670,7 @@ final class GameTestRun {
         let marker = game.platform == .mac ? nil : game.windowsFolderMarker
         let folder = game.platform == .mac ? game.installDir.path : nil
         await Task.detached(priority: .userInitiated) {
-            GameProcesses.end(GameProcesses.targets(windows: marker, mac: folder, in: GameProcesses.table()))
+            GameProcesses.endGame(windows: marker, mac: folder)
         }.value
         return true
     }

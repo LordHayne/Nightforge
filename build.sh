@@ -112,6 +112,21 @@ else
   echo "▸ No way-check.exe yet: this build doesn't look at the graphics ways by itself."
 fi
 
+# Starts a game with variables of its own, past Steam (wrapper/game-start.c, GameStarter.swift). As above: a release stops
+# without it, as a game that needs it would just not start.
+if [ -n "$MINGW" ]; then
+  "$MINGW" -O2 -Wall -Wextra -municode -mwindows -static \
+    -o "$OUT/Contents/Resources/game-start.exe" wrapper/game-start.c
+elif [ -f wrapper/game-start.exe ] && (cd wrapper && shasum -a 256 -c -s game-start.exe.sha256); then
+  cp wrapper/game-start.exe "$OUT/Contents/Resources/game-start.exe"
+elif [ -n "${NIGHTFORGE_RELEASE:-}" ]; then
+  echo "✗ wrapper/game-start.exe is missing or doesn't match wrapper/game-start.exe.sha256: no release without it." >&2
+  echo "  game-start.yml proposes it (branch bot/game-start) once wrapper/game-start.c is on main: merge that first." >&2
+  exit 1
+else
+  echo "▸ No game-start.exe yet: God of War Ragnarök doesn't start with this build."
+fi
+
 # Keeps the background Steam out of the Dock, gives Wine the network interfaces in an order Steam's
 # sign-in finds the connected one in (wrapper/network-order.c), holds the frame limit on D3DMetal
 # (wrapper/d3dmetal-pace.m) and keeps macOS's locks whole there (wrapper/d3dmetal-registers.c). x86_64, loaded into Wine processes.

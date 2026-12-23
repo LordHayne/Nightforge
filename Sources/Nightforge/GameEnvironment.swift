@@ -47,22 +47,23 @@ enum GameEnvironment {
         // CW Hack 22434 (dlls/ntdll/unix/loader.c): winecx loads what this names, so "off" is all
         // that gets past `sanitized`.
         rosettaLibrary: "off: Windows modules aren't registered with Rosetta",
-        // Read by games, not by Wine (`byFiles`).
-        sayingWine: "the game may know it runs under Wine",
     ]
 
     static let rosettaLibrary = "CX_APPLEGPTK_LIBD3DSHARED_PATH"
 
+    /// What a game's own files ask for: variables the game reads, not Wine. Not beside an anti-cheat.
+    ///
     /// Sony's games for Windows bring the PlayStation PC SDK along, whose runtime doesn't start under Wine: God of War
-    /// Ragnarök stopped at "scePsPcInitialize failed 0x8a800111" on every way (23.12.2026). The game has an answer of its
-    /// own: with a variable of this name, or on a Steam Deck, it leaves the runtime out ("not initialized the PSPC sdk
-    /// since are running on steamdeck or wine", GoWR.exe; its getenv at two places). Nothing of Sony's is changed for it.
-    static let sayingWine = "WINE"
-
-    /// What a game's own files ask for, before its profile's word. Not beside an anti-cheat.
+    /// Ragnarök stopped at "scePsPcInitialize failed 0x8a800111" on every way (23.12.2026). The game leaves the runtime out
+    /// by itself on a Steam Deck, which it asks Steam's library in its own process (ISteamUtils::IsSteamRunningOnSteamDeck,
+    /// which reads "SteamDeck" from the environment); at the second of its two places "WINE" does as well, at the first – the
+    /// one that stops the game – it doesn't. Nothing of Sony's is changed for it. Players on Linux start it the same way.
+    ///
+    /// Only the game may see "SteamDeck": Steam reads the name too and would become the Steam Deck's client. So a game from
+    /// Steam gets these past Steam (GameStarter), never with its environment; a store game's own start hands them over.
     static func byFiles(_ analysis: GameAnalysis?) -> [String: String] {
         guard let analysis, analysis.antiCheat.isEmpty, analysis.bringsPlayStationSDK else { return [:] }
-        return [sayingWine: "1"]
+        return ["SteamDeck": "1", "WINE": "1"]
     }
 
     /// The variables of `raw` that count: allowed names with values of letters, digits, '.', '_'

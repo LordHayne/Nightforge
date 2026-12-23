@@ -1284,6 +1284,17 @@ final class LibraryModel: ObservableObject {
         let endedAt = Date().addingTimeInterval(-10)
         let endedGames = allGames.filter { ended.contains($0.id) }
         for game in endedGames { steamSwitch.ended(game, at: endedAt) }
+        // A built-in browser's helpers can outlive their game (GameProcesses.leftBehind), and Steam would count it as running.
+        let markers = endedGames.filter { $0.platform != .mac }.map(\.windowsFolderMarker), since = goneSince
+        if !markers.isEmpty {
+            Task.detached(priority: .utility) {
+                let table = GameProcesses.table()
+                let left = markers.flatMap { GameProcesses.leftBehind(windows: $0, before: since, in: table) }
+                guard !left.isEmpty else { return }
+                GameProcesses.end(left)
+                GameLog.note("Ended with the game: \(left.count) of its browser's helper\(left.count == 1 ? "" : "s"), left behind")
+            }
+        }
         if endedGames.contains(where: { $0.platform == .mac && $0.provider == .steam }) {
             steamSwitch.afterMacGame(facts: { [weak self] in self?.steamFacts ?? SteamSwitch.Facts() },
                                      restartWindows: { [weak self] in await self?.restartWindowsSteam() })
@@ -1704,6 +1715,7 @@ final class LibraryModel: ObservableObject {
     /// minute gets the overlay's "Not starting?".
     private func raiseCurtain(for game: Game) {
         curtainWatch?.cancel()
+        input.gameStarts()
         // The tip for new players on a curtain that comes up for this start, not again for each way it tries.
         let tip = GameBackdrop.isRaised ? nil : LaunchTip.take(padSymbols)
         if !GameBackdrop.isRaised { macOSQuestionsBefore = nil }
@@ -2749,7 +2761,7 @@ final class LibraryModel: ObservableObject {
         restartAfterEnd = game
         Task {
             await Task.detached(priority: .userInitiated) {
-                GameProcesses.end(GameProcesses.targets(windows: marker, mac: folder, in: GameProcesses.table()))
+                GameProcesses.endGame(windows: marker, mac: folder)
             }.value
             await startAgainWhenEnded(game)
         }
@@ -3136,7 +3148,7 @@ final class LibraryModel: ObservableObject {
                 LaunchHealth.playerQuit(game.gameID)
                 LaunchHealth.saidNotStarting(game.gameID)
                 await Task.detached(priority: .userInitiated) {
-                    GameProcesses.end(GameProcesses.targets(windows: marker, mac: folder, in: GameProcesses.table()))
+                    GameProcesses.endGame(windows: marker, mac: folder)
                 }.value
             },
             nightforge: { [weak self] in
@@ -3195,7 +3207,7 @@ final class LibraryModel: ObservableObject {
                     LaunchHealth.playerQuit(game.gameID)
                     // Looked up again: the game may have started more processes since.
                     await Task.detached(priority: .userInitiated) {
-                        GameProcesses.end(GameProcesses.targets(windows: marker, mac: folder, in: GameProcesses.table()))
+                        GameProcesses.endGame(windows: marker, mac: folder)
                     }.value
                 },
                 nightforge: { [weak self] in await self?.leaveGame(Set(pids)) },
@@ -3203,7 +3215,7 @@ final class LibraryModel: ObservableObject {
                     LaunchHealth.playerQuit(game.gameID)
                     self?.restartAfterEnd = game
                     await Task.detached(priority: .userInitiated) {
-                        GameProcesses.end(GameProcesses.targets(windows: marker, mac: folder, in: GameProcesses.table()))
+                        GameProcesses.endGame(windows: marker, mac: folder)
                     }.value
                     await self?.startAgainWhenEnded(game)
                 },
@@ -6089,12 +6101,18 @@ final class LibraryModel: ObservableObject {
                 func shown() -> Bool { LaunchHealth.showedPicture(game.gameID, since: startedAt) }
                 // The curtain over a game proven here may sink after a shorter rest (pictureSteadyNeeded).
                 curtainProof = (game.gameID.key, wayConfirmed, handsOff)
-                // Another program in the game's LaunchOptions also comes with the Steam that starts it (SteamProgram).
+                // Another program in the game's LaunchOptions also comes with the Steam that starts it (SteamProgram), as do
+                // the variables this game alone is to see (GameStarter): Steam itself never gets them.
+                let switchesByFiles = GameEnvironment.byFiles(analysis)
                 let programChanged = viaSteam && game.bottle.isBuiltIn
                     ? await Engine.offMain { [options] in
-                        SteamProgram.prepare(game, route: SteamProgram.route(game, layer: layer, options: options, profile: profile))
+                        SteamProgram.prepare(game, route: SteamProgram.route(game, layer: layer, options: options, profile: profile),
+                                             variables: switchesByFiles)
                     }
                     : false
+                if viaSteam, !switchesByFiles.isEmpty {
+                    GameLog.note("\(game.name) gets \(GameEnvironment.describe(switchesByFiles)) for itself, past Steam (LaunchOptions)")
+                }
                 let vulkan = Engine.vulkanDriver(layer: layer, analysis: analysis, winecx: winecx,
                                                  kosmicKrisp: Engine.kosmicKrispReady ? Engine.kosmicKrispNow : nil)
                 // A session has msync or doesn't: a game joining one that runs takes it as it is.
@@ -6105,8 +6123,7 @@ final class LibraryModel: ObservableObject {
                                                          imported: layer == .d3dmetal && winecx ? D3DMetalVersions.imported4() : nil)
                 let d3dMetalRuns = D3DMetalVersions.runsOn(wanted: d3dMetalPick.version, session: Engine.launchD3DMetal,
                                                            windowsGameRunning: anyRunning(.windows))
-                let switchesByFiles = GameEnvironment.byFiles(analysis)
-                let switches = GameEnvironment.wanted(for: game.gameID, profile: profile, byFiles: switchesByFiles)
+                let switches = GameEnvironment.wanted(for: game.gameID, profile: profile, byFiles: viaSteam ? [:] : switchesByFiles)
                 let gameEnvironment = layer == .d3dmetal ? D3DMetalVersions.environment(switches, runsOn: d3dMetalRuns) : switches
                 let settingsChanged = viaSteam && game.bottle.isBuiltIn &&
                    (Engine.prepareLaunchEnvironment(avx: recipe.avx, d3dMetal: layer == .d3dmetal,

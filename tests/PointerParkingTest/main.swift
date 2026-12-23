@@ -25,8 +25,8 @@ struct PointerParkingTest {
         check(!parks(&a, now: 102.5, mouse: 1), "right after the mouse: the pad doesn't take it away")
         check(parks(&a, now: 110, mouse: 8), "the mouse lay still and the pad is used: away again")
 
-
-        // A game that brings the pointer back into its picture without a mouse event (13.12.2026): parked again.
+        // A game brings the pointer back into its picture without a mouse event: at the curtain that is its window coming up,
+        // and it goes again (13.12.2026); with the pad in the game it's the game's own, which clicks with it (REANIMAL, 23.12.2026).
         let display = CGRect(x: 0, y: 0, width: 1920, height: 1080)
         check(PointerParking.isParked(at: PointerParking.place(on: display), on: display), "where it was put: parked")
         check(!PointerParking.isParked(at: CGPoint(x: 960, y: 540), on: display), "in the middle of the picture: not parked")
@@ -34,8 +34,16 @@ struct PointerParkingTest {
         check(parks(&gone), "parked")
         check(!gone.parksNow(padInUse: true, now: 101, mouseAgo: 61, pointerInUse: false, setting: true, overGame: true, question: false, stillParked: true),
               "still where it was put: left")
-        check(gone.parksNow(padInUse: true, now: 102, mouseAgo: 62, pointerInUse: false, setting: true, overGame: true, question: false, stillParked: false),
-              "brought back by the game, the mouse still: away again")
+        check(gone.parksNow(padInUse: true, now: 102, mouseAgo: 62, pointerInUse: false, setting: true, overGame: true, question: false,
+                            curtain: true, stillParked: false) && !gone.gameSteers, "brought back at the curtain, the mouse still: away again")
+        check(!gone.parksNow(padInUse: true, now: 103, mouseAgo: 63, pointerInUse: false, setting: true, overGame: true, question: false,
+                             stillParked: false) && gone.gameSteers, "brought back while the pad is used: the game steers it, ✕ is a click there")
+        check(!parks(&gone, now: 104, mouse: 64) && !gone.parksNow(padInUse: true, now: 105, mouseAgo: 65, pointerInUse: false, setting: true,
+                                                                  overGame: true, question: false, curtain: true, stillParked: false),
+              "from then on it's left alone, at the curtain of the same game too")
+        check(!parks(&gone, now: 120, mouse: 9), "after the mouse was used as well")
+        gone.gameStarts()
+        check(!gone.gameSteers && parks(&gone, now: 130, mouse: 90), "another game: it shows anew")
         var seen = PointerParking()
         check(parks(&seen), "parked")
         check(!seen.parksNow(padInUse: true, now: 101, mouseAgo: 1, pointerInUse: false, setting: true, overGame: true, question: false, stillParked: false),

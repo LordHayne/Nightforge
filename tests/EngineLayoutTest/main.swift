@@ -572,12 +572,15 @@ struct EngineLayoutTest {
                   == ["WINE_SIMULATE_WRITECOPY": "0", "CX_HACK_FILESYSTEM_TYPE": "1", "CX_ACTIVE_GRAPHICS_BACKEND": "dxmt"],
                   "the test switch wins over the profile, numbers as `defaults` writes them count, the rest stays out")
             check(GameEnvironment.wanted(for: .steam(550), profile: nil, defaults: test).isEmpty, "another game gets none of it")
-            // What a game's files ask for (God of War Ragnarök leaves Sony's runtime out where it finds "WINE").
+            // What a game's files ask for (God of War Ragnarök leaves Sony's runtime out where Steam says it's on a Deck).
             var sony = GameAnalysis()
             sony.fileNames = ["gowr.exe", "pspcsdkruntimeinstaller.msi"]
             let ragnarok = GameID.steam(2322010), asked = GameEnvironment.byFiles(sony)
-            check(asked == ["WINE": "1"] && GameEnvironment.sanitized(asked) == asked, "a game with Sony's SDK may know it runs under Wine")
-            check(GameEnvironment.wanted(for: ragnarok, profile: nil, byFiles: asked, defaults: test) == ["WINE": "1"], "… and starts with it")
+            check(asked == ["SteamDeck": "1", "WINE": "1"], "a game with Sony's SDK hears the answer it has for a Steam Deck and for Wine")
+            check(asked.keys.allSatisfy { GameEnvironment.allowed[$0] == nil } && GameEnvironment.sanitized(asked).isEmpty,
+                  "names no profile and no test switch can put into Steam's environment")
+            check(GameEnvironment.wanted(for: ragnarok, profile: nil, defaults: test).isEmpty, "Steam's environment has nothing of it")
+            check(GameEnvironment.wanted(for: ragnarok, profile: nil, byFiles: asked, defaults: test) == asked, "a store game's own start hands them over")
             check(GameEnvironment.wanted(for: overwatch, profile: withSwitches, byFiles: asked, defaults: test)["CX_ACTIVE_GRAPHICS_BACKEND"] == "dxmt",
                   "beside its profile's switches")
             sony.antiCheat = ["nProtect GameGuard"]

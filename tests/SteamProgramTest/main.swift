@@ -390,6 +390,27 @@ struct SteamProgramTest {
         check(SteamProgram.launchOptions(.standard, installDir: dir) == nil
               && SteamProgram.launchOptions(.option(type: "Option1", executable: "a.exe"), installDir: dir) == nil,
               "no LaunchOptions for Steam's own options")
+        // Variables for this game alone (GameStarter): before Steam's command, and before another program.
+        let starter = "\"C:\\Program Files\\Nightforge\\game-start.exe\" SteamDeck=1 WINE=1 -- "
+        let own = ["WINE": "1", "SteamDeck": "1"]
+        check(SteamProgram.launchOptions(.standard, installDir: dir, variables: own) == starter + "%command%",
+              "Nightforge's starter, the variables in order, Steam's command: \(SteamProgram.launchOptions(.standard, installDir: dir, variables: own) ?? "nil")")
+        check(SteamProgram.launchOptions(.program("Control_DX12.exe"), installDir: dir, variables: own) == starter + (value ?? "nil"), "with another program as well")
+        for odd in [["A B": "1"], ["A": "1 2"], ["A": "\"1\""], ["A": ""], [:]] {
+            check(GameStarter.words(odd) == nil, "nothing in it that Steam or Windows would take apart: \(odd)")
+        }
+        let line = "\t\"LaunchOptions\"\t\t" + (try! String(data: JSONEncoder().encode([starter + "%command%"]), encoding: .utf8)!).dropFirst().dropLast()
+        let set = SteamProgram.edited("\"UserLocalConfigStore\"\n{\n}\n", appID: control, value: starter + "%command%", ours: [])
+        check(set?.contains(line.trimmingCharacters(in: .whitespaces)) == true, "quoted for Steam's file: \(set ?? "nil")")
+
+        // Its place in the Windows environment: put there once, a newer build over it, and none without the program.
+        let source = temp.appendingPathComponent("game-start.exe"), place = temp.appendingPathComponent("drive/Program Files/Nightforge/game-start.exe")
+        check(!GameStarter.install(nil, at: place), "a build without it")
+        try! Data("one".utf8).write(to: source)
+        check(GameStarter.install(source, at: place) && (try? Data(contentsOf: place)) == Data("one".utf8), "put in place")
+        try! Data("two".utf8).write(to: source)
+        check(GameStarter.install(source, at: place) && (try? Data(contentsOf: place)) == Data("two".utf8), "a newer build over it")
+        check((try? FileManager.default.contentsOfDirectory(atPath: place.deletingLastPathComponent().path)) == ["game-start.exe"], "nothing left beside it")
     }
 
     // A localconfig.vdf as Steam writes it (cut down): JSON values with escaped quotes and

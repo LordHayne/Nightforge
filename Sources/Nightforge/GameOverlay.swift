@@ -774,7 +774,7 @@ enum GameProcesses {
     /// picture (package 7). A program in the game's folder is the game's, whatever its name.
     nonisolated static func runsFrom(_ folders: [String], command: String, cwd: String?) -> Bool {
         let command = command.lowercased()
-        guard command.contains(".exe") else { return false }
+        guard command.contains(".exe"), !GameStarter.isStarter(command: command) else { return false }
         let folders = folders.map { $0.lowercased() }
         if folders.contains(where: command.contains) { return true }
         guard let cwd, !command.contains(#"c:\windows\"#), !command.contains("steamwebhelper"),
@@ -791,12 +791,12 @@ enum GameProcesses {
     /// program there that isn't one of those. A Mac version's program itself runs from the folder
     /// ("/…/steamapps/common/Game/Game.app/Contents/MacOS/Game"); a script that merely names the
     /// folder doesn't count. Nor does Steam's setup there (SteamSetup: DXSETUP.exe, vcredist …): while only it runs, the
-    /// game isn't running yet (`settingUp`).
+    /// game isn't running yet (`settingUp`). Nor a built-in browser's helper (`isBrowserHelper`), which may outlive the game.
     nonisolated static func running(_ folders: [String: String], in table: [Entry]) -> [String: pid_t] {
         var result: [String: pid_t] = [:]
         for entry in table {
             let command = entry.command.lowercased()
-            guard !command.contains("crashhandler"), !command.contains("unitycrash") else { continue }
+            guard !command.contains("crashhandler"), !command.contains("unitycrash"), !isBrowserHelper(command) else { continue }
             for (folder, id) in folders where result[id] == nil {
                 let matches = folder.hasPrefix("/") ? command.hasPrefix(folder.lowercased())
                                                     : runsFrom([folder], command: command, cwd: entry.cwd)
@@ -805,6 +805,14 @@ enum GameProcesses {
             }
         }
         return result
+    }
+
+    /// A helper process of a browser built into a game (Chromium's: "--type=gpu-process", "renderer", "utility"): never the
+    /// game itself. REANIMAL's, EpicWebHelper.exe, stayed behind after the quit, and the game counted as running for good (23.12.2026).
+    nonisolated static func isBrowserHelper(_ command: String) -> Bool {
+        let command = command.lowercased()
+        guard let end = command.range(of: ".exe") else { return false }
+        return command[end.upperBound...].contains(" --type=")
     }
 
     /// ps's `pid ppid command` lines.
@@ -855,6 +863,25 @@ enum GameProcesses {
             }
         }
         return found.sorted()
+    }
+
+    /// Ends a game: its processes, and then those that came while they went. A built-in browser starts its helper again when
+    /// that ends first, a moment before it ends itself, and the new one was on nobody's list (REANIMAL, 23.12.2026).
+    nonisolated static func endGame(windows marker: String?, mac folder: String?, looks: Int = 3,
+                                    table: () -> [Entry] = { GameProcesses.table() }, end: ([pid_t]) -> Void = { GameProcesses.end($0) }) {
+        for look in 0..<looks {
+            if look > 0 { Thread.sleep(forTimeInterval: 0.2) }
+            let pids = targets(windows: marker, mac: folder, in: table())
+            if pids.isEmpty { return }
+            end(pids)
+        }
+    }
+
+    /// What a built-in browser left behind of a game that has ended by itself: its helpers from before the end.
+    nonisolated static func leftBehind(windows marker: String, before end: Date, in table: [Entry],
+                                       started: (pid_t) -> Date? = { GameProcesses.started($0) }) -> [pid_t] {
+        let helpers = Set(table.filter { isBrowserHelper($0.command) }.map(\.pid))
+        return targets(windows: marker, mac: nil, in: table).filter { helpers.contains($0) && started($0).map { $0 < end } == true }
     }
 
     /// Ends `pids`: woken (a stopped process takes no other signal), asked to end, and after

@@ -904,6 +904,9 @@ final class InputRouter {
         parkPointerIfDue(padInUse: true)
     }
 
+    /// The curtain comes up for a game's start (LibraryModel.raiseCurtain).
+    func gameStarts() { parking.gameStarts() }
+
     /// The curtain went down on the game and the pad was used last: the pointer leaves the picture
     /// without waiting for the next press.
     func parkPointerForGame() { parkPointerIfDue(padInUse: Self.padUsedLast, curtainGoing: true) }
@@ -920,12 +923,14 @@ final class InputRouter {
         let now = ProcessInfo.processInfo.systemUptime
         guard now - parkingLook >= 0.5 else { return }
         parkingLook = now
+        let steered = parking.gameSteers
+        defer { if parking.gameSteers, !steered { GameLog.note("Pointer: the game sets it itself, left to it") } }
         guard parking.parksNow(padInUse: true, now: now, mouseAgo: Self.mouseIdle,
                                pointerInUse: pointer.isMouse || pointer.touchedRecently(now: now), setting: Prefs.parkPointer,
                                overGame: reach == .none && PointerParking.overGame(gameInFront: Self.gameHasTheFront(model), playing: model.gamePlaying,
                                                                                    curtainUp: GameBackdrop.isRaised, curtainGoing: curtainGoing),
                                question: model.windowsQuestion != nil || model.crashReportUp || model.overGame != nil || PadPointer.macOSAsks,
-                               stillParked: Self.pointerIsParked()),
+                               curtain: curtainGoing, stillParked: Self.pointerIsParked()),
               let location = CGEvent(source: nil)?.location
         else { return }
         var display: CGDirectDisplayID = 0

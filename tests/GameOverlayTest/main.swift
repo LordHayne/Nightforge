@@ -811,6 +811,33 @@ struct GameOverlayTest {
                         "GoWR.exe", "", "crashreportclient"] {
             check(!GameProcesses.isCrashReporter(command), "none: \(command)")
         }
+
+        // A built-in browser's helper isn't the game: REANIMAL's stayed behind after the quit, "running" for good (23.12.2026).
+        // As ps showed it, with the game's folder only in its working folder.
+        let reanimal = #"\steamapps\common\REANIMAL\"#, reanimalHome = "/Volumes/Games/Nightforge Games/steamapps/common/REANIMAL/Everholm/Binaries/Win64"
+        let browser = "Z:/Volumes/Games/Nightforge Games/steamapps/common/REANIMAL/Engine/Binaries/Win64/EpicWebHelper.exe"
+        let reanimalGame = GameProcesses.Entry(pid: 7000, parent: 1, command: #"Z:\Volumes\Games\Nightforge Games\steamapps\common\REANIMAL\Everholm\Binaries\Win64\REANIMAL.exe"#, cwd: reanimalHome)
+        let web = GameProcesses.Entry(pid: 7001, parent: 1, command: browser + " --lang=en", cwd: reanimalHome)
+        let gpu = GameProcesses.Entry(pid: 7002, parent: 1, command: browser + " --type=gpu-process --field-trial-handle=2052", cwd: reanimalHome)
+        check(GameProcesses.isBrowserHelper(gpu.command) && !GameProcesses.isBrowserHelper(web.command) && !GameProcesses.isBrowserHelper("game --type=x"),
+              "the browser's helper by its --type")
+        check(GameProcesses.running([reanimal: "r"], in: [gpu]).isEmpty, "the helper alone: the game has ended")
+        check(GameProcesses.running([reanimal: "r"], in: [gpu, reanimalGame]) == ["r": 7000], "beside the game: the game's own process")
+        check(GameProcesses.targets(windows: reanimal, mac: nil, in: [reanimalGame, web, gpu], me: 401) == [7000, 7001, 7002], "a quit ends all of them")
+        // The quit: the helper that came while the others went is ended as well, and nothing is asked again once all are gone.
+        var tables = [[reanimalGame, web, gpu], [GameProcesses.Entry(pid: 7003, parent: 1, command: gpu.command, cwd: reanimalHome)], []]
+        var endedPids: [[pid_t]] = []
+        GameProcesses.endGame(windows: reanimal, mac: nil, table: { tables.isEmpty ? [reanimalGame] : tables.removeFirst() }, end: { endedPids.append($0) })
+        check(endedPids == [[7000, 7001, 7002], [7003]], "ended: \(endedPids)")
+        let over = Date()
+        check(GameProcesses.leftBehind(windows: reanimal, before: over, in: [web, gpu], started: { _ in over.addingTimeInterval(-60) }) == [7002],
+              "left behind by a game that ended by itself: the helper, no program of its own")
+        check(GameProcesses.leftBehind(windows: reanimal, before: over, in: [gpu], started: { _ in over.addingTimeInterval(1) }).isEmpty,
+              "one of the next start's stays")
+        // Nightforge's own starter (GameStarter) names the game's program and has its working folder: neither the game nor its picture.
+        let starter = GameProcesses.Entry(pid: 7010, parent: 1, command: #"C:\Program Files\Nightforge\game-start.exe SteamDeck=1 -- "# + reanimalGame.command, cwd: reanimalHome)
+        check(GameProcesses.running([reanimal: "r"], in: [starter]).isEmpty && GameProcesses.targets(windows: reanimal, mac: nil, in: [starter, reanimalGame], me: 401) == [7000],
+              "the starter isn't the game")
         let reporter = entry(2500, #"\steamapps\common\Batman\crs-handler.exe"#, parent: 2400)
         if let marked = marker as String?, let look = GameProcesses.curtainLook(marker: marked, folder: nil, front: nil,
                                                                               in: .fresh([steam, game, entry(2500, "C:" + marked + "crs-handler.exe", parent: 2400)])) {
