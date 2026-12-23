@@ -358,6 +358,9 @@ enum MacSteam {
         }
     }
 
+    /// One of them on screen, large enough to be seen.
+    private static var showsWindow: Bool { steamWindows().contains { $0.onScreen && $0.width > 120 && $0.height > 80 } }
+
     /// Until when Nightforge wants Steam's window up although Steam doesn't log that it waits.
     private static let visibleLock = NSLock()
     private static var visibleUntil = Date.distantPast
@@ -421,7 +424,7 @@ enum MacSteam {
         while !Task.isCancelled {
             // By a window on screen for the web view: it may not be hideable at all, and then
             // `waitingForPlayer` (two logs read) would run every second for nothing.
-            let shows = clientApps.contains { !$0.isHidden } || (isRunning && steamWindows().contains { $0.onScreen && $0.width > 120 && $0.height > 80 })
+            let shows = clientApps.contains { !$0.isHidden } || (isRunning && showsWindow)
             if shows, !allowedVisible, isHeld || (hasSignedIn && !waitingForPlayer) {
                 hide()
             }
@@ -510,6 +513,15 @@ enum MacSteam {
     static func quit() async {
         if isTestHome { return await TestSteam.quit() }
         let apps = running
+        // Out of sight, it goes out of sight: told to quit, Steam puts its windows up once more (its main window and a small one,
+        // over a second, after its updates' round of 23.12.2026), and the window guard looks once a second only.
+        let shade = showsWindow ? nil : Task {
+            while !Task.isCancelled {
+                if showsWindow { hide() }
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+        }
+        defer { shade?.cancel() }
         for app in apps { app.terminate() }
         // NSRunningApplication's pid can read -1 (`clientPID`): then the client's own.
         var pids = apps.map(\.processIdentifier).filter { $0 > 0 }
