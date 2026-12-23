@@ -714,9 +714,16 @@ final class InputRouter {
         if overlayHold.update(pressed: pressed, now: now) {
             haptics.stopHold()
             feel(.overlayOpens, on: pad.controller)
-            if GameOverlay.isOpen { GameOverlay.resume() } else { openOverlay() }
+            if GameOverlay.isOpen {
+                GameOverlay.resume()
+            } else if GamePageNote.isShown {
+                model?.showGamePage()
+            } else {
+                openOverlay()
+            }
         } else if !held, overlayHold.since != nil {
             feel(.overlayHold, on: pad.controller)
+            GamePageNote.holdBegan()
         } else if held, overlayHold.since == nil {
             haptics.stopHold()
         }

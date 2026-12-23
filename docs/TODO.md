@@ -94,9 +94,10 @@ Thomas hat die Karte oben rechts gewählt (22:54, `docs/ENTWURF-OVERLAY.md` Absc
 **Ein Spiel öffnet eine Webseite** (God of War, 23.12. 22:55): Das Spiel öffnete die PlayStation-Seite in Chrome und wartete darauf. Nightforge hielt
 Chrome für eine App, die sich vordrängt, hob den Vorhang und holte nach 5 Sekunden das Spiel zurück. Am Fernseher sah man kurz den Schreibtisch und
 danach nur „Auf Antwort des Authentifizierungsservers warten“.
-- [ ] Ein Browser, der ohne Zutun des Spielers nach vorn kommt, während ein Spiel läuft, hat eine Seite des Spiels: nicht verdecken, sondern sagen.
-      Vorschlag für Thomas (erst Bild, dann Bau): eine Zeile über dem Spiel, „God of War Ragnarök hat eine Seite im Browser geöffnet“, mit „Seite
-      zeigen“ und „Weiterspielen“.
+- [ ] Geschrieben am 24.12. nach Thomas' Wahl (Tafel B, `GamePages.swift`), noch nicht übersetzt: Das Spiel kommt sofort und ohne Vorhang zurück, unten
+      steht acht Sekunden lang „God of War Ragnarök hat eine Seite geöffnet“, mit Controller dazu „L3 + R3 Seite zeigen“. Danach öffnen die Tasten
+      wieder das Menü. Klick, ⌘ oder Wechsel des Schreibtischs kurz davor: die Seite gehört dem Spieler, nichts holt das Spiel zurück.
+- [ ] Offen: eine Seite, auf die ein Spiel schon vor seinem ersten Bild wartet. Der Vorhang bleibt dann oben, die Zeile kommt erst danach.
 
 **God of War Ragnarök, Stand 23.12. 23:00:** Mit `SteamDeck=1` (845fe790) ist Sonys Fehler weg, das Spiel zeichnet mit 60 Bildern pro Sekunde. Dafür
 verlangt es einmal die Verknüpfung von Steam und PlayStation im Browser und zeigt nach Berichten immer Xbox-Zeichen (Proton-Eintrag 8107).

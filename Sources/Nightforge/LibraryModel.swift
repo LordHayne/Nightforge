@@ -570,7 +570,9 @@ final class LibraryModel: ObservableObject {
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] note in
             let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
             MainActor.assumeIsolated {
-                if PurchaseWatch.isBrowser(app) { self?.browserInFront = Date() }
+                guard PurchaseWatch.isBrowser(app) else { return }
+                self?.browserInFront = Date()
+                self?.browserCame(app)
             }
         }
         NotificationCenter.default.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
@@ -1374,6 +1376,9 @@ final class LibraryModel: ObservableObject {
     /// Another app came to the front over the page: if the game's picture went with it and nobody asked
     /// for that, the curtain comes this moment (`GameStage.pictureWent`).
     private func frontMoved(to front: pid_t) {
+        // A page the game opened: the game comes back from it, its picture hasn't gone.
+        let app = NSRunningApplication(processIdentifier: front)
+        if !stagePids.contains(front), PurchaseWatch.isBrowser(app), browserCame(app) { return }
         guard !onlyEndingUnseen, pictureWentAt == nil, stageHintSince == nil, !stagePids.isEmpty,
               CurtainEscape.mayRaiseForEnd(gamePlaying: !playing.isEmpty, comingBack: comingBackSince != nil)
         else { return }
@@ -1386,6 +1391,69 @@ final class LibraryModel: ObservableObject {
         pictureWentAt = Date()
         GameLog.note("The game's picture went, the front moved on: the curtain comes at once, at \(GameLog.clock())")
         GameBackdrop.returning()
+    }
+
+    /// The pages this start's game opened in the browser (GamePages), and the browser the last one waits in.
+    private var gamePages = GamePages()
+    private var gamePage: NSRunningApplication?
+    private var pageFetch: Task<Void, Never>?
+    private var pageFetchedAt = Date.distantPast
+    /// The game is being brought back from a page of its own, or was a moment ago: the curtain stays down for it.
+    private var fetchingFromPage: Bool { pageFetch != nil || Date().timeIntervalSince(pageFetchedAt) < 2 }
+
+    /// A browser came to the front. True when that's a page the running game opened, and the game is on its way back.
+    @discardableResult
+    private func browserCame(_ app: NSRunningApplication?) -> Bool {
+        if fetchingFromPage { return true }
+        guard let app, let game = allGames.first(where: { running[$0.id] != nil }) else { return false }
+        let ending = GameBackdrop.isReturning || comingBackSince != nil || pictureWentAt != nil || onlyEndingUnseen
+        let acted = Self.playerActed() || GameBackdrop.spaceJustChanged || (!InputRouter.padUsedLast && Self.keyPressed())
+        switch gamePages.browserCame(.init(curtainUp: GameBackdrop.isRaised && !curtainGuards, ending: ending, sawPicture: stage.sawPicture,
+                                           left: stage.left, handsOff: GameOverlay.isOpen || overGame != nil, playerActed: acted)) {
+        case .leave:
+            return false
+        case .later:
+            gamePage = app
+            GameLog.note("\(game.name) opened a page in \(app.localizedName ?? "the browser") under the curtain: said once it has sunk")
+            return false
+        case .fetch:
+            fetchFromPage(game, in: app)
+            return true
+        }
+    }
+
+    private func fetchFromPage(_ game: Game, in app: NSRunningApplication) {
+        GameLog.note("\(game.name) opened a page in \(app.localizedName ?? "the browser"): the game comes back, a line says so")
+        gamePage = app
+        let marker = game.platform == .mac ? nil : game.windowsFolderMarker
+        let folder = game.platform == .mac ? game.installDir.path : nil
+        pageFetch = Task {
+            defer { (pageFetch, pageFetchedAt) = (nil, Date()) }
+            let pids = await Task.detached(priority: .userInitiated) {
+                Set(GameProcesses.targets(windows: marker, mac: folder, in: GameProcesses.table()))
+            }.value
+            guard await handFocus(to: pids, again: true) else {
+                GameLog.note("\(game.name) didn't come back from its page, the page stays in front")
+                return
+            }
+            sayPageOpened(by: game)
+        }
+    }
+
+    private func sayPageOpened(by game: Game) {
+        GamePageNote.show(game: game.name, pad: controllerConnected && InputRouter.padUsedLast ? padSymbols : nil, on: GameDisplay.gameScreen)
+    }
+
+    /// L3 + R3 held while the line shows (InputRouter): the page the game opened. The game runs on behind it, and the
+    /// stage leaves it there until the browser's window has gone, or the player asks for the game.
+    func showGamePage() {
+        GamePageNote.hide()
+        guard let app = gamePage, !app.isTerminated else { return openOverlay() }
+        gamePage = nil
+        curtainWatch?.cancel()
+        stage.playerLeft()
+        GameLog.note("The page the game opened comes to the front, in \(app.localizedName ?? "the browser")")
+        Task { await giveFront(to: app) }
     }
 
     /// `page`: the page the player comes back to, set already. `then`: once the curtain is gone.
@@ -2330,8 +2398,14 @@ final class LibraryModel: ObservableObject {
                 GameLog.note("  at \(GameLog.clock())")
                 notePhase(game, "curtain down")
                 if launchOnD3DMetal4 { noteAfterCurtain(game.name, pids: Array(pids)) }
+                // A page it opened meanwhile (GamePages): the game back from it, or only the line.
+                if let page = gamePage {
+                    if front == page.processIdentifier { fetchFromPage(game, in: page) } else { sayPageOpened(by: game) }
+                }
                 // Down because it had stood long enough: going up again for the front would only flap.
                 if !gameFront { return end("its picture doesn't stay under the curtain, the stage watch has it") }
+            case .raiseAgain where fetchingFromPage:
+                break  // from a page of its own, without the curtain
             case .raiseAgain:
                 if raisedAgain >= Self.maxRaisedAgain { return end("the front doesn't stay with it, the curtain stays down") }
                 // Another app took the front from the game – Unity builds its window anew for full
@@ -2364,12 +2438,15 @@ final class LibraryModel: ObservableObject {
         let marker = game.platform == .mac ? nil : game.windowsFolderMarker
         let folder = game.platform == .mac ? game.installDir.path : nil
         stage = GameStage()
+        (gamePages, gamePage) = (GamePages(), nil)
         // Over with the game. Left standing, the next finger on the touchpad would give that window's app
         // the front, with the player back in Nightforge.
         defer {
             overGame = nil
             overGameFront = false
             overGameHanded = nil
+            gamePage = nil
+            GamePageNote.hide()
         }
         var pids = Set<pid_t>()
         var companion = false
@@ -3009,6 +3086,11 @@ final class LibraryModel: ObservableObject {
             .map { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: $0) }.min() ?? .infinity <= seconds
     }
 
+    /// A key within `seconds`: without a pad, a page may be what it asked for.
+    nonisolated static func keyPressed(within seconds: TimeInterval = 1.5) -> Bool {
+        CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown) <= seconds
+    }
+
     /// How long after the curtain sinks the game's front is still watched.
     private static let focusGuard: TimeInterval = 8
     /// How often the curtain comes up again for one start: a game that can't be given the front
@@ -3083,21 +3165,24 @@ final class LibraryModel: ObservableObject {
         else { return }
         overGameHanded = over.number
         GameLog.note("Stage: \(app.localizedName ?? "another app")'s window stands over the game, it gets the front")
-        Task {
-            GameBackdrop.handingOver = true  // the page stays while Nightforge has the front for this
-            defer { GameBackdrop.handingOver = false }
-            if !NSApp.isActive {
-                NSApp.activate(ignoringOtherApps: true)
-                for _ in 0..<6 where !NSApp.isActive { try? await Task.sleep(for: .milliseconds(50)) }
-                if !NSApp.isActive, NSApplication.opensItself {  // macOS ignores `activate` from behind (handFocus)
-                    let configuration = NSWorkspace.OpenConfiguration()
-                    configuration.activates = true
-                    _ = try? await NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: configuration)
-                }
+        Task { await giveFront(to: app) }
+    }
+
+    /// The front to another app than the game: Nightforge takes it first, only the app in front can pass it on.
+    private func giveFront(to app: NSRunningApplication) async {
+        GameBackdrop.handingOver = true  // the page stays while Nightforge has the front for this
+        defer { GameBackdrop.handingOver = false }
+        if !NSApp.isActive {
+            NSApp.activate(ignoringOtherApps: true)
+            for _ in 0..<6 where !NSApp.isActive { try? await Task.sleep(for: .milliseconds(50)) }
+            if !NSApp.isActive, NSApplication.opensItself {  // macOS ignores `activate` from behind (handFocus)
+                let configuration = NSWorkspace.OpenConfiguration()
+                configuration.activates = true
+                _ = try? await NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: configuration)
             }
-            NSApp.yieldActivation(to: app)
-            app.activate(from: .current, options: [.activateAllWindows])
         }
+        NSApp.yieldActivation(to: app)
+        app.activate(from: .current, options: [.activateAllWindows])
     }
 
     /// A game to be fetched back (`again`) needs a real change of the active app, and Nightforge's own
@@ -3171,6 +3256,7 @@ final class LibraryModel: ObservableObject {
               let game = allGames.first(where: { playing.contains($0.id) && running[$0.id] != nil })
                 ?? allGames.first(where: { running[$0.id] != nil })
         else { return }
+        GamePageNote.hide()
         let marker = game.platform == .mac ? nil : game.windowsFolderMarker
         let folder = game.platform == .mac ? game.installDir.path : nil
         let stillness = OverlayRules.stillness(platform: game.platform, onlineOnly: game.onlineOnly)

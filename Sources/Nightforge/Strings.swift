@@ -897,6 +897,8 @@ enum L10n {
         "%@ closed before %@ started. Press Play to try again.": "%@ wurde beendet, bevor %@ gestartet ist. Drücke noch einmal auf Spielen.",
         "%@ hasn't started %@. Press Play to try again.": "%@ hat %@ nicht gestartet. Drücke noch einmal auf Spielen.",
         "It doesn't run without the certificate.": "Ohne das Zertifikat läuft es nicht.",
+        "%@ opened a page": "%@ hat eine Seite geöffnet",
+        "Show page": "Seite zeigen",
         "macOS is asking for permission": "macOS fragt um Erlaubnis",
         "Answer with the mouse or trackpad.": "Antworte mit Maus oder Trackpad.",
         "If macOS asks for permission at this first start, answer with the mouse or trackpad.":

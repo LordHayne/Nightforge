@@ -26,7 +26,7 @@ enum GameHint {
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: work)
     }
 
-    private static func make() -> NSPanel {
+    static func make() -> NSPanel {
         let panel = HintPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         // Over the game's full screen, like the overlay, but it lets every click through.
         panel.level = .screenSaver
