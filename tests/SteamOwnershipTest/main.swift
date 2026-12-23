@@ -236,6 +236,59 @@ struct SteamOwnershipTest {
         check(ids(SteamCatalog.ownedGames(steamRoot: steam)) == [1001, 1006] && SteamCatalog.owns(1001, steamRoot: steam) == nil,
               "an unreadable licence list falls back: \(ids(SteamCatalog.ownedGames(steamRoot: steam)))")
 
+        // MARK: Bought while Steam for Mac was the one signed in
+        // One sign-in per account: the Windows Steam is signed out then and doesn't hear of it (23.12.2026).
+        func steamFolder(_ name: String, _ licences: [(package: Int, flags: Int)], account: UInt32, age: TimeInterval,
+                         packages: [Int: [Int]], apps: [(id: Int, name: String, demoOf: Int?)]) -> URL {
+            let root = steam.appendingPathComponent(name, isDirectory: true)
+            let config = root.appendingPathComponent("userdata/\(account)/config", isDirectory: true)
+            try? fm.createDirectory(at: root.appendingPathComponent("appcache"), withIntermediateDirectories: true)
+            try? fm.createDirectory(at: config, withIntermediateDirectories: true)
+            try? appinfo(apps).write(to: root.appendingPathComponent("appcache/appinfo.vdf"))
+            try? packageinfo(packages).write(to: root.appendingPathComponent("appcache/packageinfo.vdf"))
+            let list = config.appendingPathComponent("licensecache")
+            try? Data(licensecache(licences, accountID: account)).write(to: list)
+            try? fm.setAttributes([.modificationDate: Date().addingTimeInterval(-age)], ofItemAtPath: list.path)
+            return root
+        }
+        let windowsApps = apps, macApps = apps + [(id: 1020, name: "Just Bought", demoOf: nil)]
+        let windowsSteam = steamFolder("two-windows", [(10, 0)], account: account, age: 1_000,
+                                       packages: [10: [1001], 99: [1003], 98: [1004], 60: [1005]], apps: windowsApps)
+        let bought: [(package: Int, flags: Int)] = [(10, 0), (99, 0), (98, 0), (90, 0), (40, 32)]
+        let macPackages = [10: [1001], 99: [1003], 98: [1004], 90: [1020], 40: [1008]]
+        let macSteam = steamFolder("two-mac", bought, account: account, age: 10, packages: macPackages, apps: macApps)
+        let both = SteamCatalog.library(steamRoot: windowsSteam, beside: macSteam)
+        check(ids(both.filter { $0.owned && $0.demoOf == nil }) == [1001, 1003, 1004, 1020],
+              "what either Steam knows to be bought is owned: \(ids(both.filter { $0.owned && $0.demoOf == nil }))")
+        check(ids(both) == Array(Set(ids(both))).sorted(), "each game once: \(ids(both))")
+        check(!both.contains { $0.appID == 1005 }, "the demo of a game bought since goes")
+        check(!both.contains { $0.appID == 1008 }, "a game given back isn't bought")
+        check(both.first { $0.appID == 1020 }?.name == "Just Bought", "with its name, which only Steam for Mac's catalog has")
+        check(SteamCatalog.owns(1020, steamRoot: windowsSteam) == false && SteamCatalog.owns(1020, steamRoot: windowsSteam, beside: macSteam) == true
+              && SteamCatalog.owns(1008, steamRoot: windowsSteam, beside: macSteam) == false,
+              "its download isn't taken for one Steam refuses")
+        let alone = ids(SteamCatalog.library(steamRoot: windowsSteam, beside: windowsSteam))
+        check(alone == ids(SteamCatalog.ownedGames(steamRoot: windowsSteam) + SteamCatalog.unownedGames(steamRoot: windowsSteam)),
+              "with one Steam all is as before: \(alone)")
+        let someoneElse = steamFolder("two-other", bought, account: other, age: 10, packages: macPackages, apps: macApps)
+        check(ids(SteamCatalog.library(steamRoot: windowsSteam, beside: someoneElse)) == alone, "another account's purchases stay its own")
+        let older = steamFolder("two-older", bought, account: account, age: 5_000, packages: macPackages, apps: macApps)
+        check(ids(SteamCatalog.library(steamRoot: windowsSteam, beside: older)) == alone, "an older list says nothing new")
+        let none = steam.appendingPathComponent("two-none", isDirectory: true)
+        check(ids(SteamCatalog.library(steamRoot: windowsSteam, beside: none)) == alone, "without Steam for Mac all is as before")
+        check(SteamCatalog.owns(1001, steamRoot: none, beside: macSteam) == nil, "no list of its own: nothing is known, as before")
+
+        // The date PurchaseWatch looks at moves with each file a purchase changes, of either Steam.
+        let roots = [windowsSteam, macSteam]
+        for (index, file) in ["two-mac/userdata/\(account)/config/licensecache", "two-mac/appcache/packageinfo.vdf", "two-mac/appcache/appinfo.vdf",
+                              "two-windows/userdata/\(account)/config/licensecache"].enumerated() {
+            let before = SteamCatalog.lastChange(steamRoots: roots)
+            try? fm.setAttributes([.modificationDate: Date().addingTimeInterval(TimeInterval(100 * (index + 1)))],
+                                  ofItemAtPath: steam.appendingPathComponent(file).path)
+            check(SteamCatalog.lastChange(steamRoots: roots) > before, "a new \(file) is seen")
+        }
+        check(SteamCatalog.lastChange(steamRoots: [none]) == .distantPast, "no Steam, no change")
+
         // MARK: The library Nightforge's own Steam shows
         let prefix = steam.appendingPathComponent("prefix", isDirectory: true)
         let root = prefix.appendingPathComponent("drive_c/Program Files (x86)/Steam", isDirectory: true)

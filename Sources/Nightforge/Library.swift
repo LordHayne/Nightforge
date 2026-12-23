@@ -278,7 +278,7 @@ enum LibraryScanner {
         }
     }
 
-    static func scan(bottle: Bottle) -> [Game] {
+    static func scan(bottle: Bottle, macSteam: URL = MacSteam.root) -> [Game] {
         let fm = FileManager.default
         let candidates: [(folder: String, exe: String)] = [
             ("Program Files (x86)", #"C:\Program Files (x86)\Steam\steam.exe"#),
@@ -305,11 +305,12 @@ enum LibraryScanner {
                     found.append((game, manifest))
                 }
             }
-            result += markRefused(found, steamRoot: steamRoot)
+            result += markRefused(found, steamRoot: steamRoot, beside: bottle.isBuiltIn ? macSteam : steamRoot)
 
             // What Steam knows about each game: VR only, a Mac version. Games the account doesn't own
             // (an expired free weekend, a store page looked at) come as their demo or from the store.
-            let catalog = SteamCatalog.ownedGames(steamRoot: steamRoot) + SteamCatalog.unownedGames(steamRoot: steamRoot)
+            // Nightforge's own Steam shares the account with Steam for Mac, which may know of a purchase first.
+            let catalog = SteamCatalog.library(steamRoot: steamRoot, beside: bottle.isBuiltIn ? macSteam : steamRoot)
             let known = Dictionary(catalog.map { ($0.appID, $0) }, uniquingKeysWith: { first, _ in first })
             for index in result.indices {
                 guard let app = known[result[index].appID] else { continue }
@@ -366,14 +367,14 @@ enum LibraryScanner {
                 found.append((game, manifest))
             }
         }
-        return markRefused(found, steamRoot: root)
+        return markRefused(found, steamRoot: root, beside: root)
     }
 
     // MARK: - Downloads Steam won't fetch
 
     /// Requested downloads (Engine.requestDownload) Steam won't fetch become store entries
     /// (`downloadRefused`) instead of sitting at "Preparing download …" for good.
-    private static func markRefused(_ found: [(game: Game, manifest: URL)], steamRoot: URL) -> [Game] {
+    private static func markRefused(_ found: [(game: Game, manifest: URL)], steamRoot: URL, beside other: URL) -> [Game] {
         let waiting = found.filter { $0.game.install == .downloading(nil) }
         guard !waiting.isEmpty else { return found.map(\.game) }
         let signedIn = Engine.signedIn(steamRoot: steamRoot)
@@ -383,7 +384,7 @@ enum LibraryScanner {
             let modified = (try? manifest.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? Date()
             let lastOwner = VDF.parse(contentsOf: manifest)?["appstate"]?["lastowner"]?.string
             guard downloadRefused(lastOwner: lastOwner, unchangedFor: Date().timeIntervalSince(modified),
-                                  owned: SteamCatalog.owns(game.appID, steamRoot: steamRoot),
+                                  owned: SteamCatalog.owns(game.appID, steamRoot: steamRoot, beside: other),
                                   signedIn: signedIn, otherDownloadRunning: busy)
             else { return game }
             var refused = game

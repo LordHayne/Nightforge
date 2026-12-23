@@ -7,6 +7,17 @@ Umstieg auf winecx 4.7.3 mit D3DMetal (PR #7), dem Controller-Paket (PR #8) und 
 Neue Punkte unten in den passenden Abschnitt, Erledigtes löschen (die Geschichte steht im Git-Log).
 Jeder Punkt nennt, wo man anfängt.
 
+## Gekauftes Spiel sofort in der Bibliothek (Thomas 23.12.: „muss immer sofort auftauchen egale von welchem store“, `claude/kauf-sofort-04`)
+
+God of War Ragnarök, 23.12. 18:36 im Browser bei Steam gekauft, fehlte. Steam erlaubt eine Anmeldung je Konto: Steam für Mac hatte das
+Windows-Steam um 18:33 abgemeldet („Session Replaced“), und nur dessen Lizenzliste las Nightforge. Epic und GOG wurden höchstens alle
+15 Minuten gefragt. Jetzt zählt, was eines der beiden Steams kennt (`SteamCatalog.library`), Steams Dateien werden im Vordergrund alle 2 s,
+nach drei Minuten alle 10 s angesehen, Epic und GOG bei jeder Rückkehr aus einem Browser gefragt, dann nach 15 und 45 s, sonst alle
+5 Minuten (`PurchaseWatch`). An den echten Daten von 18:36 gezeigt: genau dieses Spiel kommt dazu.
+- [ ] Live: nach dem Einspielen etwas Kostenloses im Browser holen (je Steam, Epic, GOG) und zurückwechseln. Es steht nach wenigen Sekunden da.
+- [ ] Live: ein Spiel laden, das nur Steam für Mac als gekauft kennt. Das Windows-Steam meldet sich dafür neu an.
+- Battle.net sagt ohne Web-Anmeldung niemandem, was gekauft ist (`BattleNetLibrary`). Dort erscheint ein Spiel weiter erst, wenn es installiert wird.
+
 ## Selbsttest der Grafikwege ohne Spiel (Thomas 23.12.: „nf soll so smart wie möglich sein“, `claude/selbsttest-04`)
 
 Plan, Messwerte und Grenzen: `docs/ENTWURF-SELBSTTEST.md`. Programm `wrapper/way-check.c`, Ablauf `WayCheck.swift`, Reihe `WayCheckTest`.

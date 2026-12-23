@@ -94,11 +94,52 @@ enum SteamCatalog {
         catalog(steamRoot: steamRoot).licensed?.contains(appID)
     }
 
+    /// The same, asking the other Steam on this Mac as well (`boughtSince`).
+    static func owns(_ appID: Int, steamRoot: URL, beside other: URL) -> Bool? {
+        owns(appID, steamRoot: steamRoot).map { $0 || boughtSince(steamRoot: steamRoot, beside: other).contains { $0.appID == appID } }
+    }
+
+    /// Everything to show for a Steam: what the account owns, then what it doesn't (`unownedGames`). `other` is the second
+    /// Steam on this Mac: a game only that one knows to be bought counts as owned.
+    static func library(steamRoot: URL, beside other: URL) -> [CatalogApp] {
+        let bought = boughtSince(steamRoot: steamRoot, beside: other)
+        let new = Set(bought.map(\.appID))
+        return ownedGames(steamRoot: steamRoot) + bought
+            + unownedGames(steamRoot: steamRoot).filter { !new.contains($0.appID) && !new.contains($0.demoOf ?? 0) }
+    }
+
+    /// Games the other Steam on this Mac knows the account to own, and this one doesn't yet. An account is signed in on one
+    /// Steam at a time: with Steam for Mac open, the Windows Steam is signed out and never hears of a purchase (23.12.2026).
+    /// Only with the same account signed in last on both, and only from the newer licence list: the older one may still name a
+    /// game that was given back.
+    private static func boughtSince(steamRoot: URL, beside other: URL) -> [CatalogApp] {
+        guard steamRoot.standardizedFileURL != other.standardizedFileURL,
+              let mine = licenseFile(steamRoot: steamRoot), let theirs = licenseFile(steamRoot: other),
+              mine.accountID == theirs.accountID, theirs.modified > mine.modified,
+              let known = catalog(steamRoot: steamRoot).licensed
+        else { return [] }
+        let there = catalog(steamRoot: other)
+        return there.licensed == nil ? [] : there.owned.filter { !known.contains($0.appID) }
+    }
+
+    /// When the files the catalogs come from last changed, of any of these Steams: what's owned is read again when this
+    /// moves on (PurchaseWatch).
+    static func lastChange(steamRoots: [URL]) -> Date {
+        steamRoots.map {
+            changed(appInfo: appInfoSource(steamRoot: $0), packageinfo: $0.appendingPathComponent("appcache/packageinfo.vdf"),
+                    licenses: licenseFile(steamRoot: $0)?.modified)
+        }.max() ?? .distantPast
+    }
+
+    private static func changed(appInfo: AppInfoSource?, packageinfo: URL, licenses: Date?) -> Date {
+        [appInfo?.modified, modificationDate(packageinfo), licenses].compactMap { $0 }.max() ?? .distantPast
+    }
+
     private static func catalog(steamRoot: URL) -> Catalog {
         let appinfo = appInfoSource(steamRoot: steamRoot)
         let packageinfo = steamRoot.appendingPathComponent("appcache/packageinfo.vdf")
         let licenses = licenseFile(steamRoot: steamRoot)
-        let modified = [appinfo?.modified, modificationDate(packageinfo), licenses?.modified].compactMap { $0 }.max() ?? .distantPast
+        let modified = changed(appInfo: appinfo, packageinfo: packageinfo, licenses: licenses?.modified)
 
         lock.lock()
         defer { lock.unlock() }

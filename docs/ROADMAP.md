@@ -57,6 +57,8 @@ wenn sie einer Version zugeordnet sind.
         Listen auf `main` signieren, Test-Release.
 
 ### 0.4: „Wie eine Konsole“
+- [ ] **Gekauftes Spiel sofort da, egal aus welchem Store** (Thomas 23.12., `claude/kauf-sofort-04`): gebaut, live offen. Zwei Steams als
+  Quelle, Epic und GOG gleich nach der Rückkehr aus dem Browser gefragt (`PurchaseWatch`, TODO oben).
 - [ ] **Selbsttest der Grafikwege, ohne Spiel** (Thomas 23.12., `claude/selbsttest-04`): Ein eigenes kleines Programm prüft DXMT,
       D3DMetal und DXVK im Hintergrund auf Start, Bild, Shader und Sperren, wenn sich macOS oder die Engine geändert hat. Ein kaputter Weg steht bei nie
       gestarteten Spielen hinten. Erste Fassung gebaut, live noch nicht gezeigt: `docs/ENTWURF-SELBSTTEST.md`.

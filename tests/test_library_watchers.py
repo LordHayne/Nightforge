@@ -26,6 +26,25 @@ class LibraryWatcherTests(unittest.TestCase):
             self.assertIn(call, appeared)
         self.assertIn("guard !Self.watchersOff else { return }", appeared)
 
+    def test_purchases_are_looked_for_from_each_return_on(self):
+        """A game bought in the browser shows at once (Thomas, 23.12.2026): the watch begins when Nightforge comes to the
+        front, before the stores are asked, ends when it leaves, and reads again when either Steam's files move on."""
+        begin = MODEL.index("self?.watchPurchases()")
+        self.assertLess(MODEL.rindex("didBecomeActiveNotification", 0, begin), begin)
+        self.assertLess(begin, MODEL.index("self?.refreshStores()", begin))
+        self.assertIn("if purchaseWatch == nil, NSApp.isActive { watchPurchases() }", body(MODEL, "func libraryAppeared()"))
+        watch = body(MODEL, "private func watchPurchases()")
+        self.assertIn("guard !Self.watchersOff else { return }", watch)
+        self.assertLess(watch.index("fromBrowser = browserInFront > returnedAt"), watch.index("returnedAt = Date()"))
+        look = body(MODEL, "private func lookForPurchases()")
+        self.assertLess(look.index("guard PurchaseWatch.looks("), look.index("refreshStores()"))
+        self.assertIn("reload(quiet: true)", look)
+        self.assertIn("[Engine.steamRoot, MacSteam.root]", MODEL)
+        scan = body(MODEL, "private func rescan() async")
+        self.assertLess(scan.index("steamCatalogSeen = "), scan.index("await store.library()"))
+        gone = MODEL.index("self?.stopWatchingPurchases()")
+        self.assertIn("didResignActiveNotification", MODEL[gone - 250:gone])
+
     def test_input_itself_looks_at_the_switch(self):
         self.assertIn("guard !inputStarted, !Self.watchersOff else { return }", MODEL)
 

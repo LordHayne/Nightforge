@@ -507,6 +507,7 @@ final class LibraryModel: ObservableObject {
         startInput()
         if games.isEmpty { reload() }
         startBackgroundSteam()
+        if purchaseWatch == nil, NSApp.isActive { watchPurchases() }  // opened in front: no return tells of it
         if let notice = GameOptionsStore.takeMigrationNotice() { Toasts.shared.show(notice) }
         GameTestRun.watch(self)  // only ever its switch starts a game test
     }
@@ -563,9 +564,19 @@ final class LibraryModel: ObservableObject {
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.refreshDownloadStanding() }
         }
-        // Back from buying in the browser (or from Steam): pick up newly owned games.
+        // Back from buying in the browser (or from Steam): pick up newly owned games (PurchaseWatch).
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] note in
+            let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            MainActor.assumeIsolated {
+                if PurchaseWatch.isBrowser(app) { self?.browserInFront = Date() }
+            }
+        }
+        NotificationCenter.default.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.stopWatchingPurchases() }
+        }
         NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
+                self?.watchPurchases()
                 self?.lookNow()
                 self?.wakeSteam()
                 self?.reload(quiet: true)
@@ -590,12 +601,53 @@ final class LibraryModel: ObservableObject {
     /// asked again at every switch back to Nightforge.
     private var storeAsked: [Provider: Date] = [:]
 
-    /// Asks the stores whose library was loaded a while ago again, in the background; what's on
-    /// the Mac shows meanwhile. `force`: "Try again".
+    /// When a browser was last in front, when Nightforge came back last, and whether a browser was in front in between
+    /// (PurchaseWatch): Finder or a chat on the way back changes nothing.
+    private var browserInFront = Date.distantPast
+    private var returnedAt = Date.distantPast
+    private var fromBrowser = false
+    private var purchaseWatch: Task<Void, Never>?
+    /// How new Steam's files were at the last scan.
+    private var steamCatalogSeen: Date?
+
+    /// Looks for new purchases while Nightforge is in front, from each return on.
+    private func watchPurchases() {
+        guard !Self.watchersOff else { return }
+        fromBrowser = browserInFront > returnedAt
+        returnedAt = Date()
+        purchaseWatch?.cancel()
+        purchaseWatch = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self else { return }
+                await self.lookForPurchases()
+                try? await Task.sleep(for: .seconds(PurchaseWatch.pause(sinceReturn: Date().timeIntervalSince(self.returnedAt))))
+            }
+        }
+    }
+
+    private func stopWatchingPurchases() {
+        purchaseWatch?.cancel()
+        purchaseWatch = nil
+    }
+
+    private func lookForPurchases() async {
+        guard PurchaseWatch.looks(gameUnderWay: gameUnderWay, nobodyThere: IdleRest.nobodyThere(idle: InputRouter.secondsSinceUse)) else { return }
+        refreshStores()
+        guard let seen = steamCatalogSeen else { return }  // the first scan is still to come
+        let roots = Self.steamRoots
+        guard await Engine.offMain({ SteamCatalog.lastChange(steamRoots: roots) }) > seen, !Task.isCancelled else { return }
+        reload(quiet: true)
+    }
+
+    /// The two Steams that share the player's account.
+    private static var steamRoots: [URL] { [Engine.steamRoot, MacSteam.root] }
+
+    /// Asks the stores whose library was loaded a while ago again, in the background, sooner after a visit to the
+    /// browser (PurchaseWatch.askDue); what's on the Mac shows meanwhile. `force`: "Try again".
     func refreshStores(force: Bool = false) {
         for store in stores where store.isConnected && store.sync.state != .syncing {
             let asked = storeAsked[store.provider] ?? .distantPast
-            guard force || Date().timeIntervalSince(asked) > 15 * 60 else { continue }
+            guard force || PurchaseWatch.askDue(lastAsked: asked, returned: returnedAt, fromBrowser: fromBrowser, now: Date()) else { continue }
             storeAsked[store.provider] = Date()
             Task { await store.refresh() }
         }
@@ -3229,7 +3281,7 @@ final class LibraryModel: ObservableObject {
     }
 
     /// The player asked to rescan (⌘R, the button): the stores are asked again too, not only once
-    /// their 15 minutes are up – a sign-in that ran out or came back shows at once.
+    /// it's their time (PurchaseWatch) – a sign-in that ran out or came back shows at once.
     func rescan() {
         refreshStores(force: true)
         reload()
@@ -3266,6 +3318,8 @@ final class LibraryModel: ObservableObject {
         profiles = await ProfileStore.shared.knownProfiles()
         let sources = await AGWStore.shared.current()
         if sources != macSources { macSources = sources }
+        let roots = Self.steamRoots
+        steamCatalogSeen = await Engine.offMain { SteamCatalog.lastChange(steamRoots: roots) }  // before reading: a change meanwhile counts as new
         var found: [Game] = []
         for store in stores {
             found += await store.library()
