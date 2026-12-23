@@ -39,6 +39,10 @@ final class GameTestRun {
     private var stopAsked = false
     /// The wait for a process list ran out once and ps hasn't answered since (`knownProcesses`).
     private var processListGone = false
+    /// Of the game being tested, the ways Nightforge itself ended for hanging (`lookAtHung`).
+    private var hungLooks: [HangLook] = []
+    /// When the last of them was looked at: the run doesn't give the start up while Nightforge ends that way.
+    private var hungAt: Date?
     /// The games the run started so far: none of them may still run when the next one starts.
     private var startedGames: [Game] = []
 
@@ -59,6 +63,7 @@ final class GameTestRun {
 
     private func run() async {
         GameTest.active = true
+        model.beforeHungEnds = { [weak self] game in await self?.lookAtHung(game) }
         // The screen stays on, as for a video: asleep or locked, no game gets the front, and no curtain sinks.
         var awake: IOPMAssertionID = 0
         let holding = IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString,
@@ -67,6 +72,7 @@ final class GameTestRun {
                                                   &awake) == kIOReturnSuccess
         defer {
             GameTest.active = false
+            model.beforeHungEnds = nil
             if holding { IOPMAssertionRelease(awake) }
         }
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -220,6 +226,7 @@ final class GameTestRun {
         var startWindowSince: Date?
         var logLooked = Date()
         model.sessionSummary = nil  // "Welcome back" for the game before, set once its curtain had gone
+        (hungLooks, hungAt) = ([], nil)
         let load = GameTest.Load.now
         model.launch(game)
         watching: while true {
@@ -321,8 +328,10 @@ final class GameTestRun {
             }
             let gaveUp = model.failedLaunch?.game.id == game.id
             switch GameTest.look(picture: LaunchHealth.showedPicture(game.gameID, since: started), running: !pids.isEmpty,
-                                 waited: appeared.map { now.timeIntervalSince($0) } ?? 0,
-                                 idle: gaveUp ? GameTest.endGrace : idleSince.map { now.timeIntervalSince($0) } ?? 0,
+                                 waited: GameTest.endsHung(since: hungAt.map { now.timeIntervalSince($0) }) ? 0
+                                     : appeared.map { now.timeIntervalSince($0) } ?? 0,
+                                 idle: gaveUp ? GameTest.judgedGrace : idleSince.map { now.timeIntervalSince($0) } ?? 0,
+                                 judged: model.judgesStart(of: game),
                                  total: now.timeIntervalSince(started), settings: settings) {
             case .wait: continue
             case .picture:
@@ -407,27 +416,11 @@ final class GameTestRun {
                 notes.append("während des Spiels war vorne: \(playTakers.joined(separator: ", ")) – das Spiel wieder nach vorn geholt")
             }
         }
-        var files: [String] = []
-        var stack: [String]?
-        var noSample: String?
-        // The game's own process, not a launcher waiting for it (2.11.: Wukong's b1_benchmark.exe, 4 threads).
-        if seen.stillRunning, !seen.smallWindow, let pid = await Task.detached(priority: .utility, operation: { [pids] in
-            GameProcesses.biggest(pids)
-        }).value {
-            let name = GameTest.fileName(game.gameID.key, "sample.txt")
-            let file = folder.appendingPathComponent(name)
-            // Not of a game with a cheat protection: nothing attaches to its process.
-            let taken = await GameTest.hangSample(handsOff: await handsOff(game)) { await Self.sample(pid, to: file) }
-            if let why = taken.skipped {
-                noSample = why
-                GameLog.note("Game test: no sample of \(game.name) (\(why))")
-            } else if let sample = taken.sample {
-                stack = GameTest.topOfStack(in: sample)
-                files.append(name)
-            } else {
-                notes.append("sample konnte den Prozess nicht lesen")
-            }
-        }
+        // The ways that hung first, each as it stood before Nightforge ended it; then the one that hangs now.
+        var hangs = hungLooks
+        if seen.stillRunning, !seen.smallWindow { hangs.append(await hangLook(game, pids, "sample.txt")) }
+        notes += hangs.flatMap(\.notes)
+        var files = hangs.compactMap(\.file)
         if await !quit(game) {
             seen.unknown = true
             notes.append("keine Prozessliste (ps antwortet nicht): das Spiel wurde nicht beendet, sein Ende ist unbekannt")
@@ -439,6 +432,7 @@ final class GameTestRun {
              !GameLog.unrealCrashes(in: installDir, since: started).isEmpty)
         }
         seen.crashSigns = GameLog.crashed(in: log) || unrealCrash
+        seen.hung = GameTest.hung(game.name, in: log)
         let outcome = GameTest.outcome(seen)
         // Apple's HUD frame by frame where its logging is on, else the layer's periods, else what Wine's own
         // Direct3D says of its rate where Wine's fps channel is on.
@@ -464,8 +458,8 @@ final class GameTestRun {
         entry.secondsToProcess = processAt.map { ($0.timeIntervalSince(started) * 10).rounded() / 10 }
         entry.secondsToPicture = pictureAt.map { ($0.timeIntervalSince(started) * 10).rounded() / 10 }
         entry.check = GameTest.check(entry, playSeconds: settings.playSeconds, onBattery: report.onBattery == true, lowPower: report.lowPower == true)
-        entry.stack = stack
-        entry.noSample = noSample
+        entry.stack = outcome == .picture ? nil : hangs.last { $0.stack != nil }?.stack
+        entry.noSample = hangs.compactMap(\.skipped).last
         let learned = LearnedFixes.winetricks(game.gameID).filter { !learnedBefore.contains($0) }
         if !learned.isEmpty { notes.append("laut Log fehlen Laufzeiten, im Test nicht installiert: " + learned.joined(separator: ", ")) }
         if log.contains("Curtain under a window of \(game.name)'s") { notes.append("das Spiel zeigte vor dem Bild ein Fenster mit einer Frage") }
@@ -487,6 +481,41 @@ final class GameTestRun {
         GameLog.note("Game test: \(game.name) – \(outcome.rawValue) on \(entry.way ?? "-")"
                      + (entry.secondsToPicture.map { ", picture after \(Int($0)) s" } ?? ""))
         return entry
+    }
+
+    /// What the report keeps of a game that hangs: its sample's file and heaviest frames, or why there is none.
+    private struct HangLook {
+        var file: String?
+        var stack: [String]?
+        var skipped: String?
+        var notes: [String] = []
+    }
+
+    /// The game's own process, not a launcher waiting for it (2.11.: Wukong's b1_benchmark.exe, 4 threads).
+    private func hangLook(_ game: Game, _ pids: [pid_t], _ ending: String) async -> HangLook {
+        guard let pid = await Task.detached(priority: .utility, operation: { GameProcesses.biggest(pids) }).value else { return HangLook() }
+        let name = GameTest.fileName(game.gameID.key, ending)
+        let file = folder.appendingPathComponent(name)
+        // Not of a game with a cheat protection: nothing attaches to its process.
+        let taken = await GameTest.hangSample(handsOff: await handsOff(game)) { await Self.sample(pid, to: file) }
+        if let why = taken.skipped {
+            GameLog.note("Game test: no sample of \(game.name) (\(why))")
+            return HangLook(skipped: why)
+        }
+        guard let sample = taken.sample else { return HangLook(notes: ["sample konnte den Prozess nicht lesen"]) }
+        return HangLook(file: name, stack: GameTest.topOfStack(in: sample))
+    }
+
+    /// Nightforge is about to end a way that hangs and to take the next, as it does for the player: what only a look at the
+    /// standing game says is taken now, its windows with it – one too small for a picture may be a question nobody saw.
+    private func lookAtHung(_ game: Game) async {
+        let pids = await processes(of: game) ?? []
+        guard !pids.isEmpty else { return }
+        hungAt = Date()
+        let windows = await Task.detached(priority: .utility) { GameProcesses.windowList(Set(pids)) }.value
+        var look = await hangLook(game, pids, "hang\(hungLooks.count + 1).sample.txt")
+        look.notes.insert("Weg \(hungLooks.count + 1) hing ohne Bild, Nightforge beendete ihn (Fenster: \(windows))", at: 0)
+        hungLooks.append(look)
     }
 
     /// Nightforge in front before each start: only from there does the curtain hand the front to the
@@ -649,7 +678,7 @@ final class GameTestRun {
     /// Back in Nightforge as after any game, and what it shows for the player put away.
     private func comeBack(from game: Game) async {
         for _ in 0..<90 {
-            if model.launchingID == nil, model.running[game.id] == nil, !GameBackdrop.isRaised { break }
+            if model.launchingID == nil, !model.judgesStart(of: game), model.running[game.id] == nil, !GameBackdrop.isRaised { break }
             try? await Task.sleep(for: .seconds(1))
         }
         if model.launchingID != nil { model.callOffLaunch() }

@@ -326,14 +326,20 @@ enum GameTest {
     /// Long enough for the ladder: its first seconds' watch counts a game gone after 10 s, then
     /// Steam has to see it gone before the next way starts.
     static let endGrace: TimeInterval = 25
+    /// … and while the start is still judged (LibraryModel.judgesStart): a way followed to its picture counts as ended only
+    /// after two looks 5 s apart, and then its log and crash reports are read before the next one starts.
+    static let judgedGrace: TimeInterval = 60
+    /// Nightforge ends a way that hung `ago` seconds ago: its sample takes up to a minute, its end up to 15 s. One that still
+    /// stands after that is a hang to the run too.
+    static func endsHung(since ago: TimeInterval?) -> Bool { ago.map { $0 < 90 } ?? false }
     /// Steam's own wait for a start ends after 15 minutes (LibraryModel.start); then something hangs.
     static let longestStart: TimeInterval = 20 * 60
 
-    static func look(picture: Bool, running: Bool, waited: TimeInterval, idle: TimeInterval, total: TimeInterval,
-                     settings: Settings) -> Look {
+    static func look(picture: Bool, running: Bool, waited: TimeInterval, idle: TimeInterval, judged: Bool = false,
+                     total: TimeInterval, settings: Settings) -> Look {
         if picture { return .picture }
         if running, waited >= settings.pictureWait { return .hang }
-        if !running, idle >= endGrace { return .ended }
+        if !running, idle >= (judged ? judgedGrace : endGrace) { return .ended }
         return total >= longestStart ? .tooLong : .wait
     }
 
@@ -458,6 +464,8 @@ enum GameTest {
         var startWindow = false
         /// `blindLooks` looks in a row without a process list.
         var unknown = false
+        /// Nightforge ended its last way for hanging without a picture (`hung`), and had no other left.
+        var hung = false
     }
 
     /// Looks in a row without a process list (one a second) before the run gives up on a start.
@@ -487,6 +495,7 @@ enum GameTest {
         if seen.unknown { return .unknown }
         if seen.startWindow { return .startWindow }
         if seen.stillRunning { return seen.smallWindow ? .dialog : .hang }
+        if seen.hung { return .hang }  // ended by Nightforge: what the log says of its end is no crash of its own
         if seen.crashSigns { return .crash }
         return seen.process ? .noWindow : .noStart
     }
@@ -623,11 +632,20 @@ enum GameTest {
         var outcome: Outcome
     }
 
+    /// What LibraryModel.waitForPicture notes of a way that hangs, before it ends it and takes the next.
+    static let hungWords = "shows no picture and doesn't get anywhere"
+
+    /// Whether the last way `log` tells of ended that way.
+    static func hung(_ game: String, in log: String) -> Bool {
+        starts(of: game, in: log).last?.log.contains("\(game) \(hungWords)") == true
+    }
+
     static func ways(of game: String, in log: String, last: Outcome) -> [Way] {
         let starts = starts(of: game, in: log)
         return starts.enumerated().map { index, start in
             Way(way: start.way, engine: start.engine,
-                outcome: index == starts.count - 1 ? last : GameLog.crashed(in: start.log) ? .crash : .noWindow)
+                outcome: index == starts.count - 1 ? last : start.log.contains("\(game) \(hungWords)") ? .hang
+                    : GameLog.crashed(in: start.log) ? .crash : .noWindow)
         }
     }
 

@@ -1122,6 +1122,9 @@ final class LibraryModel: ObservableObject {
     /// start is still judged – gone already, maybe about to start again another way.
     private var gameOnStage: Bool { !playing.isEmpty || judging != nil }
 
+    /// The game's start is still judged: gone, it may be about to start again another way (GameTestRun).
+    func judgesStart(of game: Game) -> Bool { judging?.id == game.id }
+
     /// Whether the end of the game being played is the start's to tell (`judging`).
     private func startJudgesEnd() -> Bool {
         guard let judging, playing.contains(judging.id), let game = allGames.first(where: { $0.id == judging.id }) else { return false }
@@ -6148,7 +6151,7 @@ final class LibraryModel: ObservableObject {
                 }
 
                 // While the loop follows it to its picture, an error box that names the way to come is closed (followedStart).
-                if !GameTest.active, !wayLocked, !handsOff, game.bottle.isBuiltIn, game.platform == .windows,
+                if !wayLocked, !handsOff, game.bottle.isBuiltIn, game.platform == .windows,
                    LaunchHealth.waitsForPicture(onLadder: automatic && !attempts.isEmpty, proven: wayConfirmed,
                                                 ownLauncher: analysis?.launcher != nil, antiCheat: analysis?.antiCheat.isEmpty == false) {
                     followedStart = (game.id, startedAt, layer,
@@ -6164,7 +6167,7 @@ final class LibraryModel: ObservableObject {
                 // launcher or with an anti-cheat, whose hand-overs and sign-ins take as long as they take.
                 var noPicture: String?
                 var idled = false
-                if firstSeconds == .survived, !GameTest.active,
+                if firstSeconds == .survived,
                    LaunchHealth.waitsForPicture(onLadder: automatic && !attempts.isEmpty, proven: wayConfirmed,
                                                 ownLauncher: analysis?.launcher != nil, antiCheat: analysis?.antiCheat.isEmpty == false) {
                     (noPicture, idled) = await waitForPicture(game, logMark: logMark, startedAt: startedAt)
@@ -7494,6 +7497,9 @@ final class LibraryModel: ObservableObject {
         }
     }
 
+    /// The game test's look at a game that hangs without a picture, before it's ended for the next way (GameTestRun).
+    var beforeHungEnds: ((Game) async -> Void)?
+
     /// Ends what's left of a start that failed. Steam has to see it gone before the next way can start.
     private func endWhatsLeft(of game: Game, folders: [String: String]) async {
         for _ in 0..<15 {
@@ -7552,8 +7558,9 @@ final class LibraryModel: ObservableObject {
                 setupSince = nil
             }
             if watch.look(span: 5, cpu: seen.cpu, playerAsked: asksPlayer(game)) == .hung {
-                GameLog.note("\(game.name) shows no picture and doesn't get anywhere: the next way, at \(GameLog.clock())")
+                GameLog.note("\(game.name) \(GameTest.hungWords): the next way, at \(GameLog.clock())")
                 if GameOverlay.asksAboutStart { GameOverlay.close() }
+                if let look = beforeHungEnds { await look(game) }
                 await endWhatsLeft(of: game, folders: folders)
                 return ("hung without a picture", true)
             }
