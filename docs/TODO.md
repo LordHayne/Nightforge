@@ -116,6 +116,18 @@ verlangt es einmal die Verknüpfung von Steam und PlayStation im Browser und zei
       das Spiel mit der Voreinstellung für das Steam Deck beginnen, und die groben Stufen für Nebel und Licht sieht man als Kästchen. Probe ohne Bau:
       im Spiel die Voreinstellung auf „High“ stellen und dieselbe Stelle ansehen. Bleiben sie, D3DMetal prüfen (Tiefengrenzen fehlen dort laut einem
       Bericht in Apples Forum, Thread 820469; dann D3DMetal 4 dagegenhalten).
+- [x] **30 Bilder nach dem Neustart um 23:40 (Nightforges eigene Regel):** `FramePacing` nahm das untere Viertel der Minuten. Vier
+      Minuten „Hoch/Nativ“ mit 40 Bildern genügten, und an 60 Hz ist die nächste gerade Stufe die Hälfte. Neu: Wo es auf die Hälfte ginge,
+      muss das Spiel das Limit die meiste Zeit verfehlen (`LaunchHealthTest` mit den Zahlen dieses Abends).
+- [ ] Offen dazu: Ein Spiel, das an 60 Hz dauernd 40 bis 55 Bilder schafft, geht weiter auf ruhige 30, ohne dass der Spieler es erfährt.
+      Soll Nightforge das sagen, oder am Fernseher lieber nie unter 60 halten? Entscheidung für Thomas.
+- [ ] **Leistung (23.12., aus `wine.log`):** „Niedrig“ hält 60. „Hoch“ mit FSR 3 „Nativ“ 39 bis 42 Bilder, mit „Qualität“ 55: Die Grafik bremst.
+      Zu messen: „Ausgewogen“, dann MetalFX (`D3DM_ENABLE_METALFX`, das Spiel bringt `nvngx_dlss.dll` mit) gegen FSR 3 bei gleicher Stufe.
+      Sieht man DLSS über MetalFX arbeiten, bekommt das Profil `dlss: true`.
+- [x] Shader: D3DMetals Cache (`C/d3dm/GoWR.exe`, 1,9 GB) bleibt über Neustarts und wächst weiter. Die Hänger von 0,2 bis 5,3 s kamen mit dem Wechsel auf
+      „Hoch“ um 23:26, nach dem nächsten Start keine über 0,05 s.
+- [ ] Nach einem macOS-Update verwirft D3DMetal den Cache. Vor dem ersten Start danach sagen, dass er länger dauert (prüfen, ob der Hinweis „bereitet
+      Shader vor“ das schon abdeckt).
 - [ ] Stimmt die Vermutung, soll Nightforge das selbst richten: Ein Spiel, das wegen `SteamDeck=1` niedrig startet, bekommt vor dem ersten Start eine
       Stufe, die zum Mac passt. Nie über Werte, die der Spieler selbst gewählt hat.
 - [ ] Entscheidung für Thomas: Sonys Laufzeit richtig installieren (dann ist die Anmeldung laut Sony freiwillig). Ihr Installer sucht nach Wine und
@@ -132,7 +144,9 @@ verlangt es einmal die Verknüpfung von Steam und PlayStation im Browser und zei
 - [ ] Metal lädt Apples Anzeige nur, wenn das Spiel sein Gerät anlegt. Ein- und ausblenden geht danach jederzeit, aber nur im Prozess des
       Spiels (`developerHUDProperties` der Metal-Ebene). Nightforges eigene Bibliothek läuft dort schon (`hide-steam-dock.dylib`). Plan: Sie lässt die
       Anzeige beim Start versteckt laden und schaltet sie auf Zuruf, gleich für DXMT, D3DMetal und DXVK. Vorher messen, was die versteckte
-      Anzeige kostet. Nie bei Spielen mit Anti-Cheat. Geht es nicht, zeichnet Nightforge selbst eine schmale Zeile mit Bildern pro Sekunde.
+      Anzeige kostet. Gemessen am 23.12. (Probe unter Rosetta, 60 Bilder): rund 0,5 ms Rechenzeit je Bild mehr, versteckt so viel wie sichtbar,
+      die Grafik spürt nichts. Geladen wird sie auf allen drei Wegen (Variable, Vorgabe, Argument); ob das Umschalten sichtbar wirkt, zeigte die Probe
+      noch nicht. Nie bei Spielen mit Anti-Cheat. Geht es nicht, zeichnet Nightforge selbst eine schmale Zeile mit Bildern pro Sekunde.
 
 ## Audit der Anzeigen (Thomas 23.12.: „einen kompletten audit … um solche kleine fehler zu finden“, `claude/ein-aus-04`)
 
@@ -3353,13 +3367,15 @@ Eigene Unix-Module über die gepinnte Runtime 4.7.3, nach dem Vorbild von `gamep
     mit hinteren Lautsprechern). Wines `ca_channel_layout_to_channel_mask` kennt Rls und Rrs (Labels 33 und 34) nicht,
     lässt sie weg und rundet auf 8 Kanäle mit Maske 0xFF, das alte „7.1 wide“. So steht es in `system.reg`.
   - Vermutung, nicht belegt: Die Tontechnik des Spiels kennt 0xFF nicht und fällt auf Stereo zurück.
-  - Patch geschrieben, **nicht gebaut**: `engine/patches/winecx-winecoreaudio-home-theater-71.patch`. Mit hinterem Paar
-    werden Ls und Rs die seitlichen Lautsprecher, die Maske ist 0x63F. Ein Strom mit dieser Maske bekommt CoreAudios
-    Anordnung `WAVE_7_1`. 5.1 und Stereo bleiben, wie sie sind. Gilt für jedes Windows-Spiel an so einem Gerät.
+  - Patch `engine/patches/winecx-winecoreaudio-home-theater-71.patch`, am 23.12. lokal gebaut (`scripts/build-enginefix.sh`
+    gegen die Originale der Runtime: Bibliotheken, rpaths und Symbole gleich), noch in keinem Spiel gehört. Mit hinterem
+    Paar werden Ls und Rs die seitlichen Lautsprecher, die Maske ist 0x63F. Ströme mit seitlichen Lautsprechern bekommen
+    CoreAudios Anordnung `WAVE_7_1` oder `MPEG_5_1_A`. 5.1 seitlich (0x60F) geht auf ein 5.1-Gerät ohne Mischer. Gezählt
+    werden nur Kanäle mit Lautsprecher: acht Kanäle, auf 5.1 oder Stereo gestellt, gelten als 5.1 oder Stereo.
+  - Thomas hat 5.1 und zwei Deckenlautsprecher. Er hat den DENON am 23.12. auf 6 Kanäle und „5.1 Surround“ gestellt; macOS
+    meldet dann L R LFE C Ls Rs, Wine macht daraus auch ohne den Patch richtiges 5.1 (0x3F).
   - Nach dem Bau prüfen: SpatialMixer und HALOutput nehmen `WAVE_7_1` an (kleine Probe), jeder Kanal kommt aus dem
     richtigen Lautsprecher, 5.1-Ton landet nicht nur vorne. Hören kann das nur Thomas.
-  - Offen: Was meldet macOS, wenn für 8 Kanäle „5.1 Surround“ eingestellt ist? Bleiben es 8 Beschreibungen, zwei davon
-    unbenutzt, rundet Wine auch das auf 0xFF. Dann nur die benutzten Kanäle zählen.
   - Auslieferung wie jede Änderung am `enginefix` (LGPL): erst mit Thomas' Ja.
 - [ ] Live (`docs/LIVETEST-0.3.7.md`): im laufenden Spiel Kopfhörer verbinden und trennen, in einem 64-Bit-Spiel auf
   D3DMetal und einem DXMT-Spiel; danach Steam beenden und prüfen, dass kein Wine-Prozess mit voller Last zurückbleibt.

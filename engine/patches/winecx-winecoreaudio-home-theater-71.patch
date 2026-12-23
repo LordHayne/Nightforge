@@ -4,13 +4,17 @@ An AV receiver on HDMI has the layout L R LFE C Ls Rs Rls Rrs (read from a DENON
 doesn't know Rls and Rrs (RearSurroundLeft/Right, labels 33 and 34), drops them and rounds what's left with its eight
 channels to 0xFF: two speakers beside the center instead of the side pair. Windows retired that layout with Vista, and
 games whose sound engine doesn't know it can fall back to stereo (God of War Ragnarok, not proven). Now the mask is 0x63F.
-A stream with that mask gets CoreAudio's layout for it, WAVE_7_1: as a bitmap its side pair would be the "surround direct"
-speakers, which the device's layout doesn't have. 5.1 and stereo stay as they were.
+
+- A stream with side speakers gets CoreAudio's own layout, WAVE_7_1 or MPEG_5_1_A: as a bitmap the side pair would be the
+  "surround direct" speakers, which the device's layout doesn't have.
+- 5.1 with side speakers (0x60F) on a 5.1 device (0x3F) goes there as it is, without the SpatialMixer: it's the same six.
+- Only channels with a speaker count: eight channels set to 5.1 or stereo are 5.1 or stereo, not "7.1 wide".
+
 Goes on top of winecx-winecoreaudio-spatialmixer.patch and -follow-default.patch; dlls/winecoreaudio.drv/coreaudio.c only.
 Nightforge, December 2026; LGPL-2.1-or-later like Wine.
 
 diff --git a/dlls/winecoreaudio.drv/coreaudio.c b/dlls/winecoreaudio.drv/coreaudio.c
-index 8aef4d8813e01c78d19d4013fa22c7408b1ce674..8e475cac96e46dca705b656f83002b71d520d7f1 100644
+index 8aef4d8813e01c78d19d4013fa22c7408b1ce674..0c064ff6e50fe734bea5c07c533673a053b86004 100644
 --- a/dlls/winecoreaudio.drv/coreaudio.c
 +++ b/dlls/winecoreaudio.drv/coreaudio.c
 @@ -700,6 +700,15 @@ static UINT ca_channel_layout_to_channel_mask(const AudioChannelLayout *layout)
@@ -43,19 +47,105 @@ index 8aef4d8813e01c78d19d4013fa22c7408b1ce674..8e475cac96e46dca705b656f83002b71
              case kAudioChannelLabel_LFEScreen: mask |= SPEAKER_LOW_FREQUENCY; break;
              case kAudioChannelLabel_LeftSurroundDirect: mask |= SPEAKER_SIDE_LEFT; break;
              case kAudioChannelLabel_RightSurroundDirect: mask |= SPEAKER_SIDE_RIGHT; break;
-@@ -851,6 +862,21 @@ static DWORD get_format_channel_mask(const WAVEFORMATEX *fmt)
+@@ -741,9 +752,17 @@ static void ca_get_layout_channel_mask(const AudioChannelLayout *ca_layout, WORD
+                                        DWORD *channel_mask)
+ {
+     UINT ca_mask = ca_channel_layout_to_channel_mask(ca_layout);
++    UINT i, used = 0;
+ 
+     TRACE("Got channel mask for CA: 0x%x\n", ca_mask);
+ 
++    /* Nightforge: an HDMI device can have eight channels and speakers on two or six of them. */
++    for (i = 0; i < ca_layout->mNumberChannelDescriptions; ++i)
++        if (ca_layout->mChannelDescriptions[i].mChannelLabel != kAudioChannelLabel_Unknown &&
++                ca_layout->mChannelDescriptions[i].mChannelLabel != kAudioChannelLabel_Unused)
++            ++used;
++    if (!used) used = ca_layout->mNumberChannelDescriptions;
++
+     if (ca_layout->mNumberChannelDescriptions == 1)
+     {
+         *n_channels = 1;
+@@ -754,7 +773,7 @@ static void ca_get_layout_channel_mask(const AudioChannelLayout *ca_layout, WORD
+     /* compare against known configurations and find smallest configuration
+      * which is a superset of the given speakers */
+ 
+-    if (ca_layout->mNumberChannelDescriptions <= 2 &&
++    if (used <= 2 &&
+             (ca_mask & ~KSAUDIO_SPEAKER_STEREO) == 0)
+     {
+         *n_channels = 2;
+@@ -762,7 +781,7 @@ static void ca_get_layout_channel_mask(const AudioChannelLayout *ca_layout, WORD
+         return;
+     }
+ 
+-    if (ca_layout->mNumberChannelDescriptions <= 4 &&
++    if (used <= 4 &&
+             (ca_mask & ~KSAUDIO_SPEAKER_QUAD) == 0)
+     {
+         *n_channels = 4;
+@@ -770,7 +789,7 @@ static void ca_get_layout_channel_mask(const AudioChannelLayout *ca_layout, WORD
+         return;
+     }
+ 
+-    if (ca_layout->mNumberChannelDescriptions <= 4 &&
++    if (used <= 4 &&
+             (ca_mask & ~KSAUDIO_SPEAKER_SURROUND) == 0)
+     {
+         *n_channels = 4;
+@@ -778,7 +797,7 @@ static void ca_get_layout_channel_mask(const AudioChannelLayout *ca_layout, WORD
+         return;
+     }
+ 
+-    if (ca_layout->mNumberChannelDescriptions <= 6 &&
++    if (used <= 6 &&
+             (ca_mask & ~KSAUDIO_SPEAKER_5POINT1) == 0)
+     {
+         *n_channels = 6;
+@@ -786,7 +805,7 @@ static void ca_get_layout_channel_mask(const AudioChannelLayout *ca_layout, WORD
+         return;
+     }
+ 
+-    if (ca_layout->mNumberChannelDescriptions <= 6 &&
++    if (used <= 6 &&
+             (ca_mask & ~KSAUDIO_SPEAKER_5POINT1_SURROUND) == 0)
+     {
+         *n_channels = 6;
+@@ -794,7 +813,7 @@ static void ca_get_layout_channel_mask(const AudioChannelLayout *ca_layout, WORD
+         return;
+     }
+ 
+-    if (ca_layout->mNumberChannelDescriptions <= 8 &&
++    if (used <= 8 &&
+             (ca_mask & ~KSAUDIO_SPEAKER_7POINT1) == 0)
+     {
+         *n_channels = 8;
+@@ -802,7 +821,7 @@ static void ca_get_layout_channel_mask(const AudioChannelLayout *ca_layout, WORD
+         return;
+     }
+ 
+-    if (ca_layout->mNumberChannelDescriptions <= 8 &&
++    if (used <= 8 &&
+             (ca_mask & ~KSAUDIO_SPEAKER_7POINT1_SURROUND) == 0)
+     {
+         *n_channels = 8;
+@@ -851,6 +870,26 @@ static DWORD get_format_channel_mask(const WAVEFORMATEX *fmt)
      return get_channel_mask(fmt->nChannels);
  }
  
 +/* The layout of a stream with this channel mask, for an audio unit. AudioChannelBitmap and dwChannelMask conveniently
 + * have identical positions.
-+ * Nightforge: but not for 7.1 with side speakers. The bitmap's side bits are the "surround direct" speakers, which
-+ * a home theater's layout doesn't have; CoreAudio's name for Windows' order (L R C LFE, rear pair, side pair) is WAVE_7_1. */
++ * Nightforge: but not for the side speakers of 5.1 and 7.1. The bitmap's side bits are the "surround direct" speakers,
++ * which a home theater's layout doesn't have. CoreAudio's names for Windows' order are MPEG_5_1_A (L R C LFE, surround
++ * pair) and WAVE_7_1 (L R C LFE, rear pair, side pair). */
 +static void ca_layout_from_channel_mask(AudioChannelLayout *layout, DWORD channel_mask)
 +{
 +    memset(layout, 0, sizeof(*layout));
 +    if(channel_mask == KSAUDIO_SPEAKER_7POINT1_SURROUND){
 +        layout->mChannelLayoutTag = kAudioChannelLayoutTag_WAVE_7_1;
++        return;
++    }
++    if(channel_mask == KSAUDIO_SPEAKER_5POINT1_SURROUND){
++        layout->mChannelLayoutTag = kAudioChannelLayoutTag_MPEG_5_1_A;
 +        return;
 +    }
 +    layout->mChannelLayoutTag = kAudioChannelLayoutTag_UseChannelBitmap;
@@ -65,7 +155,18 @@ index 8aef4d8813e01c78d19d4013fa22c7408b1ce674..8e475cac96e46dca705b656f83002b71
  static HRESULT get_device_channel_mask(AudioDeviceID dev_id, EDataFlow flow, WORD *n_channels,
                                         DWORD *channel_mask)
  {
-@@ -1056,9 +1082,7 @@ static HRESULT ca_setup_audiounit(AudioDeviceID dev_id, EDataFlow dataflow, AUDC
+@@ -933,6 +972,10 @@ static BOOL use_mixer(AUDCLNT_SHAREMODE share, const WAVEFORMATEX *fmt, DWORD de
+     if(get_format_channel_mask(fmt) == dev_channel_mask || fmt->nChannels <= 2)
+         return FALSE;
+ 
++    /* Nightforge: 5.1 has one surround pair, whether a game calls it the side or the back speakers. */
++    if(get_format_channel_mask(fmt) == KSAUDIO_SPEAKER_5POINT1_SURROUND && dev_channel_mask == KSAUDIO_SPEAKER_5POINT1)
++        return FALSE;
++
+     /* Other formats are not supported in convert_to_canonical() */
+     if(fmt->wFormatTag == WAVE_FORMAT_PCM || (fmt->wFormatTag == WAVE_FORMAT_EXTENSIBLE &&
+        IsEqualGUID(&fmtex->SubFormat, &KSDATAFORMAT_SUBTYPE_PCM))){
+@@ -1056,9 +1099,7 @@ static HRESULT ca_setup_audiounit(AudioDeviceID dev_id, EDataFlow dataflow, AUDC
                  goto mixer_failed;
              }
  
@@ -76,7 +177,7 @@ index 8aef4d8813e01c78d19d4013fa22c7408b1ce674..8e475cac96e46dca705b656f83002b71
              sc = AudioUnitSetProperty(*mixer_unit, kAudioUnitProperty_AudioChannelLayout,
                                        kAudioUnitScope_Input, 0, &mixer_in_layout, sizeof(mixer_in_layout));
              if(sc != noErr){
-@@ -1075,9 +1099,7 @@ static HRESULT ca_setup_audiounit(AudioDeviceID dev_id, EDataFlow dataflow, AUDC
+@@ -1075,9 +1116,7 @@ static HRESULT ca_setup_audiounit(AudioDeviceID dev_id, EDataFlow dataflow, AUDC
                  goto mixer_failed;
              }
  
@@ -87,7 +188,7 @@ index 8aef4d8813e01c78d19d4013fa22c7408b1ce674..8e475cac96e46dca705b656f83002b71
              sc = AudioUnitSetProperty(*mixer_unit, kAudioUnitProperty_AudioChannelLayout,
                                        kAudioUnitScope_Output, 0, &mixer_out_layout, sizeof(mixer_out_layout));
              if(sc != noErr){
-@@ -1138,10 +1160,7 @@ mixer_failed:
+@@ -1138,10 +1177,7 @@ mixer_failed:
                  return osstatus_to_hresult(sc);
              }
  
