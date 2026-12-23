@@ -24,9 +24,9 @@ Nightforge sets up everything a game needs on your Mac and then gets out of the 
 
 ## What Nightforge does
 
-### Start games without tinkering
+### Nightforge Smart Start
 
-Nightforge reads from a game's files what a Windows game needs on a Mac – its engine, its DirectX version – and picks graphics and launch options before the first start. If a game ends right away, it looks for the reason in the log, takes the next way and remembers which one worked. A game database adds the community fixes behind Proton and our own profiles tested on Macs, rebuilt every night.
+Smart Start reads from a game's files what a Windows game needs on a Mac – its engine, its DirectX version – and picks graphics and launch options before the first start. If a game ends right away, it looks for the reason in the log, takes the next way and remembers which one worked. A game database adds the community fixes behind Proton and our own profiles tested on Macs, rebuilt every night.
 
 ### VR on the Meta Quest (in the works for 0.4)
 

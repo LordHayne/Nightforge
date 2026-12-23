@@ -93,16 +93,16 @@ def filled(page, games):
 
 
 def main():
-    games = json.loads((SITE / "geprueft/spiele.json").read_text())
+    games = json.loads((SITE / "geprueft/spiele.json").read_text(encoding="utf-8"))
     check_data(games)
     stale = []
     for path in sorted(SITE.rglob("index.html")):
-        old = path.read_text()
+        old = path.read_text(encoding="utf-8")
         new = filled(old, games)
         if new != old:
             stale.append(str(path.relative_to(SITE.parent)))
             if "--check" not in sys.argv[1:]:
-                path.write_text(new)
+                path.write_text(new, encoding="utf-8")
     if stale:
         print(("out of date, run scripts/site-games.py: " if "--check" in sys.argv[1:] else "written: ") + ", ".join(stale))
     return 1 if stale and "--check" in sys.argv[1:] else 0
