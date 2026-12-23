@@ -23,7 +23,8 @@ Absturzbericht. Hängt es, beendet es sich spätestens nach 16 s, danach beendet
 
 - Nur wenn Steam für Windows gerade hochgekommen ist, danach 30 s Ruhe, kein Spiel läuft oder startet und kein Umzug.
 - Nur wenn sich etwas geändert hat: macOS (Build), Wine, D3DMetal, Nightforges Bibliothek, die DLLs der Wege, das Prüfprogramm.
-- Mit niedriger Priorität. „Spielen“ beendet es sofort, es versucht es im nächsten ruhigen Moment noch einmal.
+- Mit niedriger Priorität. „Spielen“ beendet es sofort, es versucht es im nächsten ruhigen Moment noch einmal. Das gilt ab dem Augenblick,
+  in dem es nach Ruhe sieht: Bis zum 23.12. ging ein „Spielen“ kurz vor dem ersten Lauf verloren, und die Prüfung lief neben dem Spielstart.
 - Ohne Antwort (abgebrochen, kein Shader-Übersetzer) höchstens dreimal je Stand.
 - Ausschalten: `defaults write io.github.lordhayne.nightforge wayCheckOff -bool true`.
 
@@ -83,14 +84,21 @@ Die Szene läuft deshalb nicht mit, sonst fielen beide Wege immer durch. Von Han
 
 - Es findet nur, wonach es sucht. Fehler in einem Spiel selbst (Dead Island 2 auf D3DMetal) sieht es nicht. Das zweite Netz, ein anderer
   Weg nach einem Absturz, bleibt.
-- Wer Windows-Spiele nur über Epic oder GOG spielt und Steam nie startet, bekommt noch keine Prüfung.
+- Wer Windows-Spiele nur über Epic oder GOG spielt und Steam nie startet, bekommt noch keine Prüfung (0.4.1, Abschnitt 8).
 - Hat ein Spiel nur einen eigenen Weg, bleibt der vorn, auch wenn die Prüfung ihn kaputt findet: Ein Weg aus einem Bericht führt nie.
 - Ein Weg, den ein Spiel schon bewiesen hat, bleibt auch nach einem macOS-Update vorn, selbst wenn die Prüfung ihn jetzt kaputt findet.
   Offen, ob die Prüfung dann mehr gelten soll.
 
-## 7. Später
+## 7. Das Programm im Release
 
-- Shader, wie Engines sie wirklich ausliefern (auch SM6), Ton ohne hörbaren Laut, D3DMetal auch mit DirectX 11.
+`way-check.exe` wird wie die anderen Windows-Helfer auf GitHub gebaut (`.github/workflows/way-check.yml`) und kommt mit ihrer SHA-256 über
+einen Bot-PR (`bot/way-check`) ins Repo. Fehlt sie oder passt die Summe nicht, bricht ein Release-Bau ab (`build.sh` mit
+`NIGHTFORGE_RELEASE=1`), und `scripts/release-check.sh` meldet es schon vorher. Ein Testbau geht ohne sie weiter und sagt es. Vor dem Release
+also: Zweig auf `main`, den Bot-PR ansehen und mergen, dann erst der Tag.
+
+## 8. Später
+
+- 0.4.1, gebaut auf `claude/selbsttest-041-04`, unter Wine noch nicht gelaufen: Prüfung ohne Steam in einer eigenen Wine-Sitzung, Ton als
+  stiller Lauf. Beschrieben ist dort auch, was Shader Model 6 braucht.
+- D3DMetal auch mit DirectX 11.
 - Jeder Fehler der Technik, den ein Spiel zeigt, wird ein weiterer Schritt.
-- Vor einem Release: `way-check.exe` braucht wie `pad-answer.exe` einen Bau auf GitHub oder eine eingecheckte Datei mit SHA-256. Ohne
-  mingw-w64 baut `build.sh` die App ohne die Prüfung.

@@ -61,7 +61,9 @@ wenn sie einer Version zugeordnet sind.
   Quelle, Epic und GOG gleich nach der Rückkehr aus dem Browser gefragt (`PurchaseWatch`, TODO oben).
 - [ ] **Selbsttest der Grafikwege, ohne Spiel** (Thomas 23.12., `claude/selbsttest-04`): Ein eigenes kleines Programm prüft DXMT,
       D3DMetal und DXVK im Hintergrund auf Start, Bild, Shader und Sperren, wenn sich macOS oder die Engine geändert hat. Ein kaputter Weg steht bei nie
-      gestarteten Spielen hinten. Erste Fassung gebaut, live noch nicht gezeigt: `docs/ENTWURF-SELBSTTEST.md`.
+      gestarteten Spielen hinten. Erste Fassung live gezeigt am 23.12. (alle drei Wege in Ordnung, 5,6 s): `docs/ENTWURF-SELBSTTEST.md`.
+      Für 0.4.0 dazu: `way-check.exe` für den Release von GitHub, und „Spielen“ kurz vor der Prüfung geht nicht mehr verloren.
+      0.4.1: Prüfung ohne Steam und Ton (`claude/selbsttest-041-04`), Shader Model 6 wartet auf eine Entscheidung über `dxc`.
 - [ ] **Smarter Start, Kernstück von 0.4** (Auftrag 13.12.; Thomas: „Wir müssen das anhand der Spieldateien hinbekommen“, „Das
       wäre das echte Alleinstellungsmerkmal“). Ein neues Spiel startet ohne Profil und ohne Einstellung. Der Weg kommt vor dem
       ersten Start aus den Spieldateien, über allgemeine Regeln „Merkmal → Weg“ als Daten in der signierten Liste. Nightforge

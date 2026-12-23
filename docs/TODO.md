@@ -50,14 +50,18 @@ Fertig: Start, Bild, sechs Shader-Szenen und Sperren für DXMT, D3DMetal und DXV
 - [x] Live 23.12. 19:44 (0ac85827, neben einem Download): „Way check without a game: dxmt fine, d3dmetal fine, dxvk fine, 5.6 s“.
 - [ ] Live: „Spielen“ mitten in der Prüfung startet das Spiel ohne Verzögerung.
 - [ ] Entscheiden: Soll ein bewiesener Weg nach einem macOS-Update weichen, wenn die Prüfung ihn kaputt findet? Heute bleibt er vorn.
-- [ ] Prüfung auch ohne Steam-Start (nur Epic oder GOG).
-- [ ] Ton als Schritt, dazu Shader, wie Engines sie ausliefern (SM6).
+- [ ] 0.4.1: Prüfung ohne Steam-Start (nur Epic oder GOG) und Ton als stiller Lauf, gebaut auf `claude/selbsttest-041-04`. Vor dem Merge fehlt
+  ein Lauf unter Wine, die Befehle stehen dort in `docs/ENTWURF-SELBSTTEST.md`, Abschnitte 6 und 7.
+- [ ] 0.4.1, entscheiden: Shader Model 6 braucht Microsofts `dxc` (Abschnitt 8 im Entwurf auf demselben Zweig).
 - [ ] **Tessellation: DXMT 0.80 zeichnet nichts, D3DMetal 3.0 stürzt ab, DXVK zeichnet richtig** (Fund des Selbsttests, 23.12., Abschnitt 5 im
   Entwurf). **DXMT 0.81 zeichnet sie richtig**, gemessen 23.12. 18:31 mit 0.80 aus demselben Bau als Gegenprobe. Alle acht Patches passen auf 0.81,
   `dxmt-0.80-metalfx-config.patch` in der Fassung von `claude/dxmt-081-test`. Offen: Spiele auf 0.81 testen (`scripts/build-dxmt-local.sh`),
   dann Thomas' Ja zum Wechsel, denn ab 0.81 ist DXMT LGPL statt MIT. D3DMetal stürzt weiter ab. Zweig `claude/dxmt-081-04`, mit allen acht
   Patches gebaut am 23.12. 19:42 (64 und 32 Bit); Bild, Shader-Szenen samt Tessellation und Sperren in Ordnung (64 Bit gemessen).
-- [ ] Vor dem Release: `way-check.exe` auf GitHub bauen oder einchecken (mit SHA-256), sonst fehlt die Prüfung im Release.
+- [ ] Vor dem Release: nach dem Merge auf `main` den Bot-PR `bot/way-check` (`way-check.yml`) ansehen und mergen. Ohne `wrapper/way-check.exe`
+  mit passender SHA-256 bricht der Release-Bau ab.
+- [ ] `pad-answer.yml` schlägt seine erste Datei nie vor: `git diff --quiet` sieht eine neue Datei nicht. Der Lauf vom 21.11. war grün, einen PR gab
+  es nicht, deshalb fehlt `pad-answer.exe` seit 0.3.3. Abhilfe steht in `way-check.yml` (erst `git add`, dann `git diff --cached --quiet`).
 
 ## „Aktualisieren“ lädt nur (Befund Thomas 21.12. 02:23, `claude/befunde-1221-04`)
 

@@ -17,6 +17,46 @@ struct WayCheckTest {
     typealias Verdict = WayCheck.Verdict
     typealias Record = WayCheck.Record
 
+    /// A Play between the look for a quiet moment and the check's first program: the check must not run beside the game's start.
+    @MainActor static func playJustBefore() async {
+        let fm = FileManager.default, root = fm.temporaryDirectory.appendingPathComponent("way-check-\(getpid())", isDirectory: true)
+        defer { try? fm.removeItem(at: root) }
+        // A Wine that only notes that it was started.
+        let wine = root.appendingPathComponent("Libraries/Wine/bin/wine"), started = root.appendingPathComponent("started")
+        let program = root.appendingPathComponent("way-check.exe")
+        do {
+            try fm.createDirectory(at: wine.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try "#!/bin/sh\necho x >> '\(started.path)'\nprintf 'ok start\\nok picture\\nok shaders\\nok locks\\ndone\\n'\n".write(to: wine, atomically: true, encoding: .utf8)
+            try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: wine.path)
+            try PropertyListSerialization.data(fromPropertyList: ["gptkCapable": true], format: .xml, options: 0)
+                .write(to: root.appendingPathComponent("Libraries/WhiskyWineVersion.plist"))
+            try Data("MZ".utf8).write(to: program)
+        } catch { return check(false, "the stand-in Wine is laid out: \(error)") }
+        WayCheck.program = program
+        WayCheck.record = nil
+
+        var answers: [Bool] = [], asked = 0
+        WayCheck.whenQuiet(every: .milliseconds(5), busy: { false }, engine: { wine }, quiet: {
+            // Play, while the process list is read – the first time.
+            if await MainActor.run(body: { asked += 1; return asked == 1 }) { WayCheck.stop() }
+            return true
+        }, check: { wine, since in
+            let done = await WayCheck.run(wine: wine, since: since)
+            await MainActor.run { answers.append(done) }
+            return done
+        })
+        let end = Date().addingTimeInterval(20)
+        while answers.isEmpty, Date() < end { try? await Task.sleep(for: .milliseconds(1)) }
+        let first = answers.first
+        while answers.count < 2, Date() < end { try? await Task.sleep(for: .milliseconds(5)) }
+        let starts = ((try? String(contentsOf: started, encoding: .utf8)) ?? "").split(separator: "\n").count
+        check(first == false, "a Play while the quiet moment was looked for calls the check off")
+        check(answers == [false, true] && starts == 1 && WayCheck.record?.fine == ["dxmt"] && WayCheck.record?.tries == 1,
+              "…nothing was started then, no try used up, and it has its turn at the next quiet moment (\(answers), \(starts) started)")
+        WayCheck.record = nil
+        WayCheck.program = nil
+    }
+
     static func main() async {
         TestDefaults.useWorkFolder()
 
@@ -83,6 +123,8 @@ struct WayCheckTest {
         check(run?.tries == 2, "another try on the same stamp")
         run = await looked([:], before: Record(stamp: "z", at: Date(), tries: 3))
         check(run?.tries == 1, "…counted anew after a change")
+
+        await playJustBefore()
 
         // MARK: What it says for a start
         let bad = Record(stamp: "a", at: Date(), fine: ["dxmt"], failed: ["d3dmetal": "locks crash 0xc000001d"])
