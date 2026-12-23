@@ -102,6 +102,15 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
 verlangt es einmal die Verknüpfung von Steam und PlayStation im Browser und zeigt nach Berichten immer Xbox-Zeichen (Proton-Eintrag 8107).
 - [x] Das Pad steuert das Spiel einwandfrei, es läuft stabil (Thomas 23:18). Der Vorspann war schon Spielgrafik, kein Video. Vorhersage d3dmetal
       war richtig (`tests/StartGuessTest/fixtures/blind.json`).
+- [ ] **Ⓑ/○ ohne Wirkung am Anfang** (Thomas 23:20, danach Tod und Kontrollpunkt). Vermutlich ein Fehler des Spiels: In Steams Forum hängen Spieler an
+      Freyas Verfolgung des Schlittens, sie packt Kratos, ○ tut nichts, auch auf Windows (Diskussion 632295902087753662). Einem half eine Grenze
+      für die Bildrate **in den Einstellungen des Spiels** (dort steht `FrameRateLimit=0`; unsere 60 kommt von außen, das Spiel weiß davon nichts), ein anderer rät,
+      die Belegung auf Standard zu setzen. Im Protokoll steht kein Tastendruck, Nightforge zeichnet keine auf; ein Overlay oder eine Sperre war nicht offen.
+      Gegenprobe: Geht ○ an anderer Stelle (Menü zurück, Truhe öffnen), liegt es nicht am Weg der Tasten.
+- [ ] Hilft die Grenze im Spiel, setzt Nightforge sie dort künftig mit (`FrameRateLimit` in der `settings.ini`), solange der Spieler nichts gewählt hat.
+- [ ] **PlayStation-Zeichen:** Das Spiel sieht einen Xbox-Controller, weil Nightforge jeden Controller so an Windows-Spiele gibt (winebus-Patch mit 045E:028E,
+      `DisableHidraw=1`), nicht wegen Steam Input. Echte Zeichen verlangen hier zweierlei: den DualSense unverändert im Prefix und Sonys `libScePad.dll`,
+      die nur mit Sonys Laufzeit kommt (sucht nach Wine, siehe unten). Einen Schalter im Spiel gibt es nach den Berichten nicht. Siehe „DualSense als PlayStation-Pad“.
 - [ ] **Kästchen im Hintergrund bei hellen Lichtquellen** (Thomas 23:16). Weg: D3DMetal 3.0, 1080p, 60 FPS, MetalFX aus, kein Upscaler (`SMS_TAA`,
       Native). In der `settings.ini` des Spiels steht aber **alles auf „Low“**, auch Licht, Atmosphäre und Texturen. Vermutung: `SteamDeck=1` lässt
       das Spiel mit der Voreinstellung für das Steam Deck beginnen, und die groben Stufen für Nebel und Licht sieht man als Kästchen. Probe ohne Bau:
@@ -111,6 +120,13 @@ verlangt es einmal die Verknüpfung von Steam und PlayStation im Browser und zei
       Stufe, die zum Mac passt. Nie über Werte, die der Spieler selbst gewählt hat.
 - [ ] Entscheidung für Thomas: Sonys Laufzeit richtig installieren (dann ist die Anmeldung laut Sony freiwillig). Ihr Installer sucht nach Wine und
       bricht dort nach Berichten ab. Nicht ohne sein Ja. Ein vorgetäuschtes PlayStation-Konto (PsPcSdkEmulator) kommt nicht in Nightforge.
+
+**DualSense als PlayStation-Pad** (Wunsch Thomas 23.12.: PS5-Zeichen in Spielen, die sie kennen):
+- [ ] Heute bekommt jedes Windows-Spiel einen Xbox-360-Controller. Das macht die Tasten überall verlässlich (Unity blieb mit Sonys Kennung stumm), kostet aber
+      die Zeichen, Trigger-Effekte und das Touchpad.
+- [ ] Zu klären: je Spiel umschalten statt für alle; welche Spiele den DualSense selbst lesen (Steamworks-Angabe, `libScePad`, eigenes HID, SDL); ob das
+      über Bluetooth geht (macOS hält ihn dort im erweiterten Modus 0x31, Berichte aus Steams Forum nennen nur Kabel); keine doppelten Eingaben, wenn beide Wege da sind.
+- [ ] Größe: eigenes Stück nach 0.4.0, braucht einen neuen `winebus` und Tests je Spiel. In 0.4.0 bleibt der Xbox-Weg.
 
 **Leistungsanzeige sofort im Spiel** (Thomas zum zweiten Mal, zuerst 13.12.):
 - [ ] Metal lädt Apples Anzeige nur, wenn das Spiel sein Gerät anlegt. Ein- und ausblenden geht danach jederzeit, aber nur im Prozess des
