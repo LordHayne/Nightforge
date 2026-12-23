@@ -246,9 +246,12 @@ Alle 5 protokollierten Starts, in denen ein Spiel sie dort lud (Sandrock 3, Coun
 - Wirkt bei Spielern mit dem nächsten App-Bau, ohne neue Liste. Die Datei-Regel `reflex-module` bleibt, sie schadet nicht und gilt weiter, wo die feste Abhilfe nicht greift (sie hat dieselben Schranken und dieselben Wege; heute also ein Sonderfall).
 
 **Offen:**
-- [ ] **Starts mit von Hand gewählter Grafik** stehen nicht im Startprotokoll (`automatic`, `StartEvidence.begin` nur auf der Leiter). Bewusst nicht geändert: Sie würden die Quote der
+- [x] **Starts mit von Hand gewählter Grafik** stehen nicht im Startprotokoll (`automatic`, `StartEvidence.begin` nur auf der Leiter). Bewusst nicht geändert: Sie würden die Quote der
   Automatik verfälschen (`summary` zählt jedes Spiel, dessen erster Eintrag ein Start ist, `proofs` nähme den Weg als Beleg der Sorte). Besser ein eigenes Feld am `started`
   (etwa `chosen: true`), das `summary`, `proofs`, `laeuft-liste` und `blind-from-log` auslassen.
+  **Geprüft und weggelassen (23.12.):** Diese vier sind alle Leser des Protokolls. Müssten sie den Eintrag auslassen, läse ihn niemand, und jeder künftige Leser könnte die
+  Ausnahme vergessen. Womit ein solcher Start lief, steht schon in `wine.log` („Start of Dead Island 2: dxmt -dx11 on …“, für jeden Start). Lohnend wird das Feld erst mit
+  einem Leser dafür, etwa einer Zeile „läuft mit eigener Wahl“ in der Läuft-Liste oder einem Hinweis, dass ein Weg von Hand besser lief als die Automatik.
 - [x] (gebaut `fa6a5ea9`: `StartEvidence.begin` liest das Protokoll und schließt einen offenen `started` des Spiels zuerst als nicht beurteilt; Test in `tests/StartEndTest`, nicht live gesehen) Zwei Nightforge zugleich (Release und Testbau teilen das Protokoll): Der App-Start schließt dann nichts. Beginnt in dieser Zeit ein Start eines Spiels, dessen alter Start
   offen im Protokoll steht, bleibt der alte ohne Ende (der Speicher kennt ihn nicht). Selten; eine Lösung wäre, `begin` das Protokoll des Spiels lesen zu lassen.
 - [ ] `runtimes` als Wirkung einer Regel: bewusst nicht gebaut (es installiert etwas) und ohne Beleg; erst nach einem Test auf frischem Prefix.
