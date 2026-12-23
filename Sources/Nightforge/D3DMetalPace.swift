@@ -5,7 +5,9 @@ import Foundation
 /// the last, as DXMT does. It takes hold only where three things agree: the `marker` in the process's environment
 /// (Steam's, or a store game's own start), D3DMetal loaded, and the permit written here for this one start.
 /// The limit stands in the permit alone: the marker is the same for every D3DMetal game, with a limit or without, so
-/// going from one to the next, or to a limit FramePacing learned, restarts no Steam. Where it holds the limit it also
+/// going from one to the next, or to a limit FramePacing learned, restarts no Steam. A start without a limit has a permit
+/// too, saying 0: the library then only keeps a thread's macOS block after a signal (wrapper/d3dmetal-registers.c), without
+/// which a game on D3DMetal crashes sooner or later. Where it holds the limit it also
 /// counts the frames and writes their rate to wine.log, which FramePacing learns from.
 ///
 /// A game with an anti-cheat or a cheat protection of its own (NextStart.handsOff: Overwatch) gets nothing loaded
@@ -41,9 +43,10 @@ enum D3DMetalPace {
     static let permitName = "d3dmetal-pace"
     static var permitFile: URL { Engine.supportDir.appendingPathComponent(permitName) }
 
-    /// What the permit says, nil for none: the limit and the game's folder as Wine names it ("C:\…", "Z:\Volumes\…").
+    /// What the permit says, nil for none: the limit (0 for a start without one, which still needs the library:
+    /// wrapper/d3dmetal-registers.c keeps macOS's locks whole on D3DMetal) and the game's folder as Wine names it ("C:\…", "Z:\Volumes\…").
     static func permit(limit: Int, gameFolder: String, handsOff: Bool, d3dMetal: Bool) -> String? {
-        guard !handsOff, d3dMetal, (1...1000).contains(limit), gameFolder.count >= 4,
+        guard !handsOff, d3dMetal, (0...1000).contains(limit), gameFolder.count >= 4,
               gameFolder.dropFirst().first == ":" else { return nil }
         let folder = gameFolder.hasSuffix("\\") ? String(gameFolder.dropLast()) : gameFolder
         return "\(limit)\n\(folder)\n"

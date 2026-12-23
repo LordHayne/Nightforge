@@ -576,15 +576,15 @@ enum Engine {
     }
 
     /// What a game started straight by Nightforge (not through Steam) gets on top of `gameEnvironment`:
-    /// the same as `prepareLaunchEnvironment` hands Steam ("" takes a variable away). D3DMetalPace's marker only with a
-    /// limit: no other game starts in this environment.
-    static func directLaunchEnvironment(avx: Bool, d3dMetal: Bool, frameLimit: Int, upscaling: Bool,
+    /// the same as `prepareLaunchEnvironment` hands Steam ("" takes a variable away). The frame limit isn't said here: it
+    /// stands in the start's permit (D3DMetalPace).
+    static func directLaunchEnvironment(avx: Bool, d3dMetal: Bool, upscaling: Bool,
                                         vulkan: VulkanDriver? = nil, antiCheat: Bool = false) -> [String: String] {
         var environment = gameEnvironment
         if !avx { environment["ROSETTA_ADVERTISE_AVX"] = nil }
         if d3dMetal {
             // Never for a game with an anti-cheat (D3DMetalPace).
-            if frameLimit > 0, !antiCheat { environment[D3DMetalPace.marker] = "1" }
+            if !antiCheat { environment[D3DMetalPace.marker] = "1" }
             if upscaling { environment["D3DM_ENABLE_METALFX"] = "1" }
         }
         if case .kosmicKrisp(let folder) = vulkan { environment.merge(kosmicKrispEnvironment(folder)) { _, new in new } }

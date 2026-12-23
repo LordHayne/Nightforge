@@ -97,12 +97,12 @@ else
 fi
 
 # Keeps the background Steam out of the Dock, gives Wine the network interfaces in an order Steam's
-# sign-in finds the connected one in (wrapper/network-order.c), and holds the frame limit on D3DMetal
-# (wrapper/d3dmetal-pace.m). x86_64, loaded into Wine processes.
+# sign-in finds the connected one in (wrapper/network-order.c), holds the frame limit on D3DMetal
+# (wrapper/d3dmetal-pace.m) and keeps macOS's locks whole there (wrapper/d3dmetal-registers.c). x86_64, loaded into Wine processes.
 # Metal and QuartzCore not linked: d3dmetal-pace.m opens them in a process that has D3DMetal, no other loads them for it.
 clang -arch x86_64 -mmacosx-version-min=11.0 -dynamiclib -framework AppKit -Wall \
   -o "$OUT/Contents/Resources/hide-steam-dock.dylib" wrapper/hide-steam-dock.m wrapper/network-order.c \
-  wrapper/d3dmetal-pace.m wrapper/d3dmetal-pace-rules.c
+  wrapper/d3dmetal-pace.m wrapper/d3dmetal-pace-rules.c wrapper/d3dmetal-registers.c
 
 # Starts Wine inside a macOS sandbox when that's switched on (wrapper/nightforge-sandbox.c; x86_64
 # like Wine, for hide-steam-dock.dylib, which reaches it through DYLD_INSERT_LIBRARIES).

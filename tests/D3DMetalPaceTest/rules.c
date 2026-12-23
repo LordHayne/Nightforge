@@ -1,5 +1,5 @@
 // The rules of wrapper/d3dmetal-pace.m on made-up values: when a process gets Nightforge's frame limit on D3DMetal, and
-// when it writes its frame rate to the log.
+// when it writes its frame rate to the log; and of wrapper/d3dmetal-registers.c.
 //   rules                                          the checks
 //   rules lines <program> <fps> <seconds> […]      what a session like that writes, for main.swift: stretches one after
 //                                                  the other, 0 FPS for a pause
@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "d3dmetal-pace.h"
+#include "d3dmetal-registers.h"
 
 #define MILLISECOND 1000000ull
 #define SECOND (1000 * MILLISECOND)
@@ -112,6 +113,31 @@ static void counting(void) {
     check(!nightforge_pace_line(line, sizeof line, name, &minute), "a name longer than any file's: none");
 }
 
+/// wrapper/d3dmetal-registers.c: what gs is to point at, and a fault that goes round and round.
+static void registers(void) {
+    void *teb[16] = {0}, *own[16] = {0};
+    teb[6] = teb;  // a TEB names itself at 0x30
+    own[6] = teb;  // macOS's block has the TEB there
+    check(nightforge_is_windows_block(teb), "a block that names itself at 0x30 is a TEB");
+    check(!nightforge_is_windows_block(own), "macOS's own block, with the TEB's address there, isn't");
+    check(!nightforge_is_windows_block(NULL), "nothing isn't");
+
+    uint64_t note = 0, now = 5000000;
+    int first = 0;
+    for (int i = 1; i <= 1024 && !first; i++) if (nightforge_returns_stuck(&note, now += 100)) first = i;
+    check(first == 1024, "returns 100 µs apart: the first one counts from nothing, 1023 more are a loop");
+    int second = 0;
+    for (int i = 1; i <= 1023 && !second; i++) if (nightforge_returns_stuck(&note, now += 3)) second = i;
+    check(second == 1023, "… after which it counts anew");
+    int any = 0;
+    note = 0;
+    for (int i = 0; i < 5000; i++) any |= nightforge_returns_stuck(&note, now += 101);
+    check(!any, "5000 returns 101 µs apart are no loop");
+    note = 0;
+    for (int i = 0; i < 5000; i++) any |= nightforge_returns_stuck(&note, now += i % 1000 == 999 ? 101 : 1);
+    check(!any, "a pause after every 999 of them, neither");
+}
+
 int main(int argc, char **argv) {
     if (argc > 4 && !strcmp(argv[1], "lines")) {
         double stretches[64];
@@ -151,7 +177,15 @@ int main(int argc, char **argv) {
           "the folder itself is no program: nothing");
     check(nightforge_pace_limit("1", "60\nC:\\\n", "C:\\anything.exe") == 0, "a whole drive as the folder: nothing");
     check(nightforge_pace_limit("1", "60\nGames\n", "Games\\x.exe") == 0, "a folder without a drive: nothing");
-    check(nightforge_pace_limit("1", "0\nC:\\Games\\X\n", "C:\\Games\\X\\x.exe") == 0, "limit 0: nothing");
+    check(nightforge_pace_limit("1", "0\nC:\\Games\\X\n", "C:\\Games\\X\\x.exe") == 0, "limit 0: no frame limit");
+    check(nightforge_pace_permitted("1", "0\nC:\\Games\\X\n", "C:\\Games\\X\\x.exe") == 0, "… but the library is let in");
+    check(nightforge_pace_permitted("1", permit, game) == 60, "a permit with a limit lets it in as well");
+    check(nightforge_pace_permitted(NULL, "0\nC:\\Games\\X\n", "C:\\Games\\X\\x.exe") == -1
+          && nightforge_pace_permitted("1", NULL, game) == -1 && nightforge_pace_permitted("1", permit, NULL) == -1
+          && nightforge_pace_permitted("1", "0\nC:\\Games\\X\n", "C:\\Games\\Y\\y.exe") == -1
+          && nightforge_pace_permitted("1", "x\nC:\\Games\\X\n", "C:\\Games\\X\\x.exe") == -1
+          && nightforge_pace_permitted("1", "1001\nC:\\Games\\X\n", "C:\\Games\\X\\x.exe") == -1,
+          "no marker, no permit, no program, another game, not a number, past 1000: not let in");
     check(nightforge_pace_limit("1", "1001\nC:\\Games\\X\n", "C:\\Games\\X\\x.exe") == 0, "past 1000: nothing");
     check(nightforge_pace_limit("1", "60x\nC:\\Games\\X\n", "C:\\Games\\X\\x.exe") == 0, "not a number: nothing");
     check(nightforge_pace_limit("1", "60 C:\\Games\\X\n", "C:\\Games\\X\\x.exe") == 0, "a permit in another shape: nothing");
@@ -172,6 +206,7 @@ int main(int argc, char **argv) {
     check(every, "every limit from 20 to 480 is taken as it is");
 
     counting();
+    registers();
     printf(failures ? "%d rule check(s) failed\n" : "✓ the rules: marker, permit and program have to agree; the frame rate's rhythm, a pause, the line\n", failures);
     return failures ? 1 : 0;
 }

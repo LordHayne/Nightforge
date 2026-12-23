@@ -1,6 +1,7 @@
 // Nightforge's frame limit for games on Apple's D3DMetal (d3dmetal-pace.m, part of hide-steam-dock.dylib).
 #ifndef NIGHTFORGE_D3DMETAL_PACE_H
 #define NIGHTFORGE_D3DMETAL_PACE_H
+// The marker and the permit let the library's other work on D3DMetal in as well (d3dmetal-registers.c).
 
 #include <stddef.h>
 #include <stdint.h>
@@ -15,12 +16,16 @@
 // Whether `marker`, the variable's value or NULL, is that "1".
 int nightforge_pace_marked(const char *marker);
 
-// The limit a process gets, 0 for none. Three things have to agree, each from a different place:
+// Whether Nightforge's library may do anything in a process on D3DMetal: the limit the permit says, 0 where the start has
+// none, -1 where it may not. Three things have to agree, each from a different place:
 // `marker` – NIGHTFORGE_PACE_MARKER from the environment the process inherited;
 // `permit` – the text of Nightforge's permit file, written for one start only and never for a game with an
-//   anti-cheat or a cheat protection of its own: "<limit>\n<Windows folder of the game>\n", the limit 1…1000;
+//   anti-cheat or a cheat protection of its own: "<limit>\n<Windows folder of the game>\n", the limit 0…1000;
 // `program` – the process's argv[0], which Wine sets to the Windows path of the program it runs.
 // The program has to lie in the permit's folder (case and slashes aside).
+int nightforge_pace_permitted(const char *marker, const char *permit, const char *program);
+
+// The frame limit a process gets, 0 for none: that of nightforge_pace_permitted.
 int nightforge_pace_limit(const char *marker, const char *permit, const char *program);
 
 // Whether `image` (a path dyld loads) is Apple's D3DMetal.framework.

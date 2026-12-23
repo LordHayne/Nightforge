@@ -6,32 +6,38 @@
 #include <xlocale.h>
 #include "d3dmetal-pace.h"
 
+/// 0…1000, -1 for anything else.
 static int parseLimit(const char *text, const char **end) {
-    if (!text || !isdigit((unsigned char)*text)) return 0;
+    if (!text || !isdigit((unsigned char)*text)) return -1;
     long value = 0;
     while (isdigit((unsigned char)*text) && value <= 1000) value = value * 10 + (*text++ - '0');
     *end = text;
-    return value >= 1 && value <= 1000 ? (int)value : 0;
+    return value <= 1000 ? (int)value : -1;
 }
 
 static char folded(char c) { return c == '/' ? '\\' : (char)tolower((unsigned char)c); }
 
 int nightforge_pace_marked(const char *marker) { return marker && !strcmp(marker, "1"); }
 
-int nightforge_pace_limit(const char *marker, const char *permit, const char *program) {
-    if (!nightforge_pace_marked(marker) || !permit || !program) return 0;
+int nightforge_pace_permitted(const char *marker, const char *permit, const char *program) {
+    if (!nightforge_pace_marked(marker) || !permit || !program) return -1;
     const char *rest = NULL;
     int limit = parseLimit(permit, &rest);
-    if (!limit || *rest != '\n') return 0;
+    if (limit < 0 || *rest != '\n') return -1;
     const char *folder = rest + 1;
     size_t length = strcspn(folder, "\n");
     while (length > 0 && (folder[length - 1] == '\\' || folder[length - 1] == '/' || folder[length - 1] == '\r')) length--;
     // A drive and a folder at the least ("C:\x"): never a whole drive.
-    if (length < 4 || folder[1] != ':') return 0;
+    if (length < 4 || folder[1] != ':') return -1;
     for (size_t i = 0; i < length; i++) {
-        if (!program[i] || folded(program[i]) != folded(folder[i])) return 0;
+        if (!program[i] || folded(program[i]) != folded(folder[i])) return -1;
     }
-    return program[length] == '\\' || program[length] == '/' ? limit : 0;
+    return program[length] == '\\' || program[length] == '/' ? limit : -1;
+}
+
+int nightforge_pace_limit(const char *marker, const char *permit, const char *program) {
+    int limit = nightforge_pace_permitted(marker, permit, program);
+    return limit > 0 ? limit : 0;
 }
 
 int nightforge_is_d3dmetal(const char *image) {

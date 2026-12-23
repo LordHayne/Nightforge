@@ -6981,7 +6981,7 @@ final class LibraryModel: ObservableObject {
         launchPhase = nil
         guard !Task.isCancelled else { return false }
         let environment = Engine.directLaunchEnvironment(avx: recipe.avx, d3dMetal: layer == .d3dmetal,
-                                                         frameLimit: frameLimit, upscaling: options.effectiveUpscaling(profile: profile),
+                                                         upscaling: options.effectiveUpscaling(profile: profile),
                                                          vulkan: vulkan, antiCheat: handsOff)
         if layer == .d3dmetal {
             let switches = GameEnvironment.wanted(for: game.gameID, profile: profile)

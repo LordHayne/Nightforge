@@ -728,7 +728,7 @@ struct EngineLayoutTest {
             check(Engine.setFrameLog(true) && Engine.frameLog, "a game test's start: it changes, Steam has to restart")
             check(Engine.gameEnvironment["MTL_HUD_LOG_ENABLED"] == "1" && Engine.gameEnvironment["MTL_HUD_ENABLED"] == "1"
                   && Engine.steamEnvironment["MTL_HUD_LOG_ENABLED"] == "1"
-                  && Engine.directLaunchEnvironment(avx: true, d3dMetal: false, frameLimit: 0, upscaling: false)["MTL_HUD_LOG_ENABLED"] == "1",
+                  && Engine.directLaunchEnvironment(avx: true, d3dMetal: false, upscaling: false)["MTL_HUD_LOG_ENABLED"] == "1",
                   "… Steam's games and a game started straight both get it")
             check(Engine.steamConfigSignature != before && Engine.steamConfigSignature.contains("-framelog"), "… and Steam's signature says so")
             check(!Engine.setFrameLog(true), "the next start of the run: no restart")
@@ -822,11 +822,11 @@ struct EngineLayoutTest {
               && Engine.kosmicKrispVariables.allSatisfy { Engine.steamEnvironment[$0] == nil },
               "a game on MoltenVK gets a Steam without it")
         Engine.launchEnvironment = [:]
-        let direct = Engine.directLaunchEnvironment(avx: true, d3dMetal: false, frameLimit: 60, upscaling: true, vulkan: .kosmicKrisp(kk))
+        let direct = Engine.directLaunchEnvironment(avx: true, d3dMetal: false, upscaling: true, vulkan: .kosmicKrisp(kk))
         check(direct["VK_DRIVER_FILES"] == "/kk/kosmickrisp_icd.json" && direct["DXVK_ASYNC"] == "1",
               "GOG and Epic games get it straight, on top of the game environment")
         check(Engine.kosmicKrispVariables.allSatisfy {
-            Engine.directLaunchEnvironment(avx: true, d3dMetal: false, frameLimit: 60, upscaling: true, vulkan: .moltenVK)[$0] == nil
+            Engine.directLaunchEnvironment(avx: true, d3dMetal: false, upscaling: true, vulkan: .moltenVK)[$0] == nil
         }, "…and on MoltenVK nothing of it")
 
         let d3d9 = GameAnalysis(apis: [.d3d9])
@@ -942,13 +942,12 @@ struct EngineLayoutTest {
         func limited() -> Bool { Engine.steamEnvironment[D3DMetalPace.marker] != nil }
 
         // Straight (Epic, GOG).
-        let straight = Engine.directLaunchEnvironment(avx: true, d3dMetal: true, frameLimit: 60, upscaling: false)
+        let straight = Engine.directLaunchEnvironment(avx: true, d3dMetal: true, upscaling: false)
         check(straight[D3DMetalPace.marker] == "1" && !straight.values.contains("60"), "straight on D3DMetal: the marker, the limit only in the permit")
-        check(Engine.directLaunchEnvironment(avx: true, d3dMetal: true, frameLimit: 60, upscaling: false, antiCheat: true)[D3DMetalPace.marker] == nil,
+        check(Engine.directLaunchEnvironment(avx: true, d3dMetal: true, upscaling: false, antiCheat: true)[D3DMetalPace.marker] == nil,
               "straight, an anti-cheat game on D3DMetal: no marker")
-        check(Engine.directLaunchEnvironment(avx: true, d3dMetal: true, frameLimit: 0, upscaling: false)[D3DMetalPace.marker] == nil
-              && Engine.directLaunchEnvironment(avx: true, d3dMetal: false, frameLimit: 60, upscaling: false)[D3DMetalPace.marker] == nil,
-              "straight without a limit, or on another layer: no marker, the library doesn't even watch")
+        check(Engine.directLaunchEnvironment(avx: true, d3dMetal: false, upscaling: false)[D3DMetalPace.marker] == nil,
+              "straight on another layer: no marker, the library doesn't even watch")
 
         // Through Steam: the anti-cheat game on D3DMetal itself, and one on DXMT after a D3DMetal game with a limit.
         Engine.launchEnvironment = [:]
@@ -976,7 +975,7 @@ struct EngineLayoutTest {
         check(!Engine.prepareLaunchEnvironment(avx: true, d3dMetal: true, upscaling: false, antiCheat: true) && !limited(),
               "… and its start finds them so: no restart, no marker")
 
-        // The permit: for this one start of a game without an anti-cheat, on D3DMetal, with a limit – else none.
+        // The permit: for this one start of a game without an anti-cheat, on D3DMetal, with a limit or without – else none.
         check(D3DMetalPace.permit(limit: 60, gameFolder: #"C:\Games\Test"#, handsOff: false, d3dMetal: true) == "60\nC:\\Games\\Test\n",
               "the permit: the limit and the game's folder")
         check(D3DMetalPace.permit(limit: 60, gameFolder: #"C:\Games\Test\"#, handsOff: false, d3dMetal: true) == "60\nC:\\Games\\Test\n",
@@ -984,7 +983,12 @@ struct EngineLayoutTest {
         check(D3DMetalPace.permit(limit: 60, gameFolder: #"C:\Games\Test"#, handsOff: true, d3dMetal: true) == nil,
               "an anti-cheat game: no permit")
         check(D3DMetalPace.permit(limit: 60, gameFolder: #"C:\Games\Test"#, handsOff: false, d3dMetal: false) == nil, "another layer: no permit")
-        check(D3DMetalPace.permit(limit: 0, gameFolder: #"C:\Games\Test"#, handsOff: false, d3dMetal: true) == nil, "no limit: no permit")
+        check(D3DMetalPace.permit(limit: 0, gameFolder: #"C:\Games\Test"#, handsOff: false, d3dMetal: true) == "0\nC:\\Games\\Test\n",
+              "no limit: a permit that says 0, so macOS's locks stay whole there too (wrapper/d3dmetal-registers.c)")
+        check(D3DMetalPace.permit(limit: 0, gameFolder: #"C:\Games\Test"#, handsOff: true, d3dMetal: true) == nil
+              && D3DMetalPace.permit(limit: 0, gameFolder: #"C:\Games\Test"#, handsOff: false, d3dMetal: false) == nil,
+              "no limit, an anti-cheat game or another layer: no permit")
+        check(D3DMetalPace.permit(limit: -1, gameFolder: #"C:\Games\Test"#, handsOff: false, d3dMetal: true) == nil, "below 0: no permit")
         check(D3DMetalPace.permit(limit: 60, gameFolder: #"C:\"#, handsOff: false, d3dMetal: true) == nil, "a whole drive: no permit")
         let folder = fm.temporaryDirectory.appendingPathComponent("pace-\(UUID().uuidString)", isDirectory: true)
         defer { try? fm.removeItem(at: folder) }
@@ -1039,7 +1043,7 @@ struct EngineLayoutTest {
             let second = steam.start("B", limit: 40)
             check(!second.restart && second.permit == "40\nC:\\Games\\B\n", "another D3DMetal game at 40 after it: no restart, its own permit")
             let free = steam.start("B", limit: 0)
-            check(!free.restart && free.permit == nil, "the same without a limit: no restart, no permit")
+            check(!free.restart && free.permit == "0\nC:\\Games\\B\n", "the same without a limit: no restart, the permit says 0")
             let learned = steam.start("A", limit: 40)
             check(!learned.restart && learned.permit == "40\nC:\\Games\\A\n", "the first one at a limit it learned: no restart, the permit says 40")
             let dxmt = steam.start("C", limit: 60, d3dMetal: false)

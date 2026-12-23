@@ -118,7 +118,7 @@ struct D3DMetalPaceTest {
         check(play(loading, .d3dmetal, lines([(30, 170)])) == 60, "under three full minutes: nothing learned")
         let handsOff = GameID.steam(999_999_924)
         check(D3DMetalPace.permit(limit: 60, gameFolder: #"C:\Games\Test"#, handsOff: true, d3dMetal: true) == nil
-              && Engine.directLaunchEnvironment(avx: true, d3dMetal: true, frameLimit: 60, upscaling: false, antiCheat: true)[D3DMetalPace.marker] == nil,
+              && Engine.directLaunchEnvironment(avx: true, d3dMetal: true, upscaling: false, antiCheat: true)[D3DMetalPace.marker] == nil,
               "a game with a cheat protection: neither permit nor marker, so no hook and no line")
         // The permit doesn't outlast the play: `clear` takes this file away and nothing else beside it.
         let permitDir = FileManager.default.temporaryDirectory.appendingPathComponent("pace-clear-\(UUID().uuidString)")

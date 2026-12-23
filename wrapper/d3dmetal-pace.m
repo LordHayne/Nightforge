@@ -6,7 +6,8 @@
 //
 // Only in a process that loads D3DMetal.framework, with Nightforge's marker in its environment (d3dmetal-pace.h), a
 // permit file that Nightforge wrote for this one game's start (neither ever for a game with an anti-cheat or a cheat
-// protection of its own), and Metal's class and methods there. The limit stands in the permit alone, read once when D3DMetal loads.
+// protection of its own), and Metal's class and methods there. The limit stands in the permit alone, read once when D3DMetal
+// loads; 0 is a start without one. The same permit has d3dmetal-registers.c called from here.
 // Anything missing: nothing is changed, not even the sync. One line in the log when it takes hold.
 // docs/ENTWURF-D3DMETAL-FPS.md.
 //
@@ -32,6 +33,7 @@
 #include <string.h>
 #include <time.h>
 #include "d3dmetal-pace.h"
+#include "d3dmetal-registers.h"
 
 static int paceLimit;
 static void (*originalPresent)(id, SEL, id);
@@ -93,8 +95,12 @@ static char *permitText(void) {
 static void takeHold(void) {
     char **argv = *_NSGetArgv();
     char *permit = permitText();
-    int limit = nightforge_pace_limit(getenv(NIGHTFORGE_PACE_MARKER), permit, argv ? argv[0] : NULL);
+    int limit = nightforge_pace_permitted(getenv(NIGHTFORGE_PACE_MARKER), permit, argv ? argv[0] : NULL);
     free(permit);
+    if (limit < 0) return;
+    // With a limit or without one: a game on D3DMetal crashes without it (d3dmetal-registers.c).
+    if (nightforge_keep_thread_blocks())
+        fputs("info:  [nightforge] D3DMetal: a thread keeps macOS's block after a signal, so macOS's locks stay whole\n", stderr);
     if (!limit) return;
     if (!dlopen("/System/Library/Frameworks/Metal.framework/Metal", RTLD_NOW | RTLD_NOLOAD)
         && !dlopen("/System/Library/Frameworks/Metal.framework/Metal", RTLD_NOW)) return;
