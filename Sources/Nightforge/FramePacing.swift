@@ -122,8 +122,12 @@ enum FramePacing {
         // A few minutes of play at least: menus and loading alone say little.
         guard rates.count >= 3, let ranWith = state.ranWith, ranWith > 0 else { return state }
         let sorted = rates.sorted()
-        let low = sorted[sorted.count / 4]  // what the game kept up three quarters of the time
         let limits = candidates(refreshRate: state.context.refreshRate, upTo: standard)
+        // What the game kept up three quarters of the time. Where the next lower step is only half (60 → 30 on a 60 Hz TV),
+        // half the time is enough: a stretch with heavier settings tried out must not halve a game that mostly holds the
+        // limit (God of War Ragnarök, 23.12.2026: 60 for ten minutes, 40 for four, and 30 at the next start).
+        let halves = (limits.first { $0 < ranWith } ?? 0) * 2 <= ranWith
+        let low = sorted[halves ? sorted.count / 2 : sorted.count / 4]
         if low < Double(ranWith) * 0.95 {
             if state.trying { state.waitBeforeTrying *= 2 }  // the higher limit failed again
             let lower = limits.first { Double($0) <= low * 0.97 } ?? limits.last ?? ranWith

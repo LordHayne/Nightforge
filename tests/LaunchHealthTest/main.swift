@@ -1181,6 +1181,12 @@ struct LaunchHealthTest {
         var steady = FramePacing.State(context: context, ranWith: 60)
         steady = FramePacing.next(steady, rates: [59.6, 60, 60, 45], standard: 60)
         check(steady.limit == nil, "a short dip doesn't lower the limit")
+        // A 60 Hz TV has nothing between 60 and 30: only a game that misses 60 most of the time goes there.
+        let television = FramePacing.State(context: FramePacing.Context(refreshRate: 60, upscaling: false), ranWith: 60)
+        let godOfWar = [60, 60, 60, 60, 59.7, 59.8, 60, 59.7, 59.6, 47.4, 52.5, 55.7, 42, 41.6, 39.2, 40.1, 55.1, 19.5]
+        let evening = FramePacing.next(television, rates: godOfWar, standard: 60)
+        check(evening.limit == nil && evening.heldSessions == 1, "60 Hz: a stretch at 40 FPS doesn't halve a game that mostly holds 60")
+        check(FramePacing.next(television, rates: [40, 41, 42, 60], standard: 60).limit == 30, "60 Hz: a game that mostly misses 60 gets an even 30")
         steady = FramePacing.next(FramePacing.State(context: context, ranWith: 60), rates: [33, 34, 35], standard: 60)
         check(steady.limit == 30, "far below 40 → 30")
 
