@@ -121,6 +121,13 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
       Behoben, live ansehen.
 - [ ] Tastatur: 15 % flachere Tasten, weniger Abstand, Glas mit Unschärfe und feinem hellen Rand, Tastensymbole wie in der Fußleiste. Die Lichtnaht
       bleibt. Erst ein Vorher/Nachher-Bild, Thomas wählt; Leistung der Unschärfe messen.
+- [ ] **Design-Durchsicht „mehr Glas“** (24.12. 00:29, dunkel und dezent, Lichtnaht bleibt; Thomas wählt nach Bildern, dann bauen):
+      1. Tastatur (A ruhiges Glas, B Tasten aus Glas). 2. Dialoge: heute zu 85 bis 90 % deckend, künftig schimmert das Bild durch, helle statt schwarzer
+      Flächen (`GlassBackground` thick, `glassWell`), die schwarzen Ecken des Blatts weg. 3. Zeichen auf den Covern als Plättchen mit heller Kante, ohne
+      Unschärfe (zu viele auf einmal), Controller weiß. 4. Tastenhinweise rechts unten in demselben Glas wie der Controller links. 5. Spielseite: der Satz
+      „das nicht jedes Spiel mag“ und „Läuft mit Anpassungen“ bleiben bei DirectX 12 auch nach bestandenem Start (`Compatibility.rate`, `onlyD3D12`): weg,
+      sobald das Spiel lief; „Dieses Spiel“ ohne leere Zeilen. 6. Einstellungen: Zeilen bündig zum Titel, Nebentexte am Fernseher größer, Blatt dort höher.
+      7. Spiel-Einstellungen: mehr Platz um die Auswahl (der Rahmen liegt auf „Grafik“ und der Nachbarkarte), kürzere Erklärungen.
 - [ ] **Hogwarts Legacy: Treiberwarnung** (24.12. 00:24): Der Schalter `r.WarnOfBadDrivers=0` stand nur unter `Config/Windows`, das Spiel liest
       `WindowsNoEditor`. Der Ordner `Config` bestand schon seit dem 22.12. durch einen Absturzmelder, darum galt der Start nicht als erster. Jetzt bekommen am
       Ort des Spielers immer beide Ordner den Schalter (`D3DMetalTest`). Beim nächsten Start ansehen.
