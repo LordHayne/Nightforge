@@ -398,6 +398,31 @@ struct GameAnalysisTest {
         check(sort.kind.coarse == "unreal|d3d11" && sort.kind.fine == "unreal|d3d11|bink+dlss+physx3+steamworks", "its sort (\(sort.kind.fine))")
         let old32 = try analyze("sort32", ["Game.exe": program(["d3d9.dll", "physxloader.dll"], is64: false)])
         check(old32.is64Bit == false && old32.middleware == ["physx2"] && old32.kind.bits == 32, "a 32-bit game with PhysX 2")
+        // The biggest program in a game folder may be an installer the store runs before the first start (Batman: Arkham
+        // Asylum's redist/PhysX_…_SystemSoftware.exe, Far Cry 3's Support/dotNetFramework/…/netfx35_ia64.exe, 23.12.2026).
+        // It says nothing about the game: its width, its version and its text aren't the game's.
+        let besideInstallers = try analyze("installers32", [
+            "Game.exe": program(["d3d9.dll", "d3d11.dll"], is64: false),
+            "Redist/PhysX_9.12_SystemSoftware.exe": program(["kernel32.dll"], size: big),
+            "Support/dotNetFramework/dotnetfx35/netfx35_x64.exe": program(["kernel32.dll", "d3d12.dll"], size: big + 64),
+        ])
+        check(besideInstallers.is64Bit == false && besideInstallers.kind.bits == 32,
+              "a 32-bit game beside bigger 64-bit installers stays a 32-bit game (\(String(describing: besideInstallers.is64Bit)))")
+        check(besideInstallers.apis == [.d3d9, .d3d11], "… and an installer's DirectX isn't the game's (\(besideInstallers.apis))")
+        // … also where the game hides behind a small starter and shows no DirectX itself: the biggest program that is
+        // no installer is the game, a 64-bit one here. Taken for a 32-bit game it would start on the ways of an old
+        // DirectX 9 game instead of D3DMetal (LaunchHealth.fromFiles, LaunchHealth.ways).
+        let behindStarter = try analyze("installers64", [
+            "Game.exe": program(["kernel32.dll"], is64: false),
+            "Bin/RealGame.exe": program(["kernel32.dll"], size: big),
+            "DirectX/dotNetFx40_Full_x86_x64.exe": program(["kernel32.dll"], is64: false, size: big * 2),
+        ])
+        check(behindStarter.is64Bit == true && behindStarter.apis.isEmpty,
+              "a 64-bit game behind a starter, a 32-bit installer bigger than both: 64 bit (\(String(describing: behindStarter.is64Bit)))")
+        // A folder that only sounds alike holds a game: "Redistribution" isn't "Redist".
+        let alike = try analyze("installers-alike", ["Game.exe": program(["kernel32.dll"], is64: false),
+                                                     "Redistribution/Big.exe": program(["d3d11.dll"], size: big)])
+        check(alike.is64Bit == true && alike.apis == [.d3d11], "a folder that merely sounds like an installer's still counts (\(alike.apis))")
         func unityData(_ version: String) -> Data { Data([0, 0, 0, 0, 0, 0, 0, 22]) + Data((version + "\0").utf8) + Data(count: 64) }
         let forest = try analyze("forest", [
             "TheForest.exe": program(["kernel32.dll"]), "UnityPlayer.dll": program(["d3d11.dll"]),
@@ -405,6 +430,21 @@ struct GameAnalysisTest {
             "TheForestVR_Data/globalgamemanagers": unityData("2017.4.30f1"),
         ], launch: "TheForest.exe")
         check(forest.engine == .unity && forest.engineVersion == "5.6", "Unity's version from the started program's own data (\(forest.engineVersion ?? "–"))")
+        // Unity before 2017.2 has no UnityPlayer.dll: the engine is inside the program, which links OpenGL and loads
+        // Direct3D at run time. Its own data folder says what it is ("hold-the-door" read as engine "other" with OpenGL
+        // alone, 23.12.2026) – and with it Unity's Direct3D 11, its version and its configuration window are known.
+        let oldUnity = try analyze("unity-old", [
+            "Old.exe": program(["kernel32.dll", "opengl32.dll"]),
+            "Old_Data/globalgamemanagers": unityData("5.5.4p4"),
+        ], launch: "Old.exe")
+        check(oldUnity.engine == .unity && oldUnity.apis == [.d3d11] && oldUnity.engineVersion == "5.5",
+              "Unity without UnityPlayer.dll, by the program's own data folder (\(oldUnity.engine) \(oldUnity.apis) \(oldUnity.engineVersion ?? "–"))")
+        // Another program's data folder says nothing about the one that starts.
+        let besideUnity = try analyze("unity-beside", [
+            "Game.exe": program(["kernel32.dll", "d3d9.dll"], size: big),
+            "Tool_Data/globalgamemanagers": unityData("5.5.4p4"),
+        ])
+        check(besideUnity.engine == .other && besideUnity.apis == [.d3d9], "a data folder of another program doesn't make a game Unity (\(besideUnity.engine))")
         let packed = try analyze("packed", [
             "Game.exe": program(["kernel32.dll"]), "UnityPlayer.dll": program(["d3d11.dll"]),
             "Other_Data/data.unity3d": Data("UnityFS\0\0\0\0\u{8}5.x.x\06000.3.10f1\0".utf8),

@@ -581,6 +581,45 @@ struct StartGuessTest {
             check(gains.count >= losses.count, "\(rule.id): it doesn't lower the quote")
         }
 
+        // Every game without itself (23.12.2026). The quote above counts the rules on the very games they were made from,
+        // so it says how well they describe those games, not how well they guess a new one. Here a rule decides a game's
+        // way only where it would stand in the list had nobody ever seen that game: two other counted games it sends a
+        // documented way (the bar above), and a version boundary (`engineFrom`) no lower than the lowest version among
+        // them. The sort learning already leaves the game itself out. A new rule that fits only the games it was read
+        // from raises the quote above and leaves this one where it is.
+        func withoutItself(_ game: Game) -> WayRules {
+            var rules = fileRules
+            rules.rules = fileRules.rules.compactMap { rule in
+                guard rule.picksWay else { return rule }
+                let others = scored.filter { other in
+                    other.key != game.key && fileRules.match(analysis(other), facts: other.facts, d3dMetal: true)?.id == rule.id
+                        && outcome(now(other).first?.id ?? "", other) == .hit
+                }
+                guard others.count >= 2 else { return nil }
+                var rule = rule
+                if let from = rule.engineFrom, let lowest = others.compactMap({ WayRule.Version($0.kind.engineVersion) }).min(), lowest > from {
+                    rule.engineFrom = lowest
+                }
+                return rule
+            }
+            return rules
+        }
+        func unseen(_ game: Game) -> [LaunchAttempt] { app(withoutItself(game), reportWays: true)(game) }
+        let withoutItselfTally = tally(scored, unseen)
+        let fallen = scored.filter { outcome(now($0).first?.id ?? "", $0) == .hit && outcome(unseen($0).first?.id ?? "", $0) != .hit }
+        print("")
+        print("| Weg-Wahl | Treffer | Fehlgriff | unbelegt | Versuche bis Bild | kein Weg auf der Leiter |")
+        print("|---|---|---|---|---|---|")
+        print(line("0.4 wie in der App, jedes Spiel ohne sich selbst (Regel nur mit zwei anderen Spielen, Versionsgrenze beim niedrigsten davon)", withoutItselfTally))
+        print("ohne sich selbst kein Treffer mehr: " + (fallen.isEmpty ? "–" : fallen.map { game in
+            let first = unseen(game).first?.id ?? "–"
+            return "\(game.name) (\(first), \(outcome(first, game).rawValue))"
+        }.joined(separator: ", ")))
+        let withItself = tally(scored, now)
+        check(withoutItselfTally.hits <= withItself.hits, "a game never fares better without itself (\(withoutItselfTally.hits) against \(withItself.hits))")
+        check(withoutItselfTally.noWay == 0, "without itself every counted game still has a working way on its ladder")
+        check(withoutItselfTally.hits >= 18, "every game without itself: the rules picked \(withoutItselfTally.hits), pinned 18")
+
         // Candidates for the list, measured on top of today's ladder: not in the list until they clear the bar.
         print("")
         print("| Kandidat | Merkmal | gewinnt | verliert |")
@@ -660,7 +699,13 @@ struct StartGuessTest {
                 check(!(fixture.games + (fixture.soft ?? [])).contains { $0.key == game.key }, "\(game.name): in games.json, so not blind")
                 let today = decided(game, report: true, rules: fileRules).attempts.first?.id ?? "–"
                 guard game.proven else {
-                    open.append("\(game.name) (Vorhersage \(game.predicted ?? "fehlt, heute: " + today))")
+                    // An open prediction: written down whole before anyone starts the game, and it stays as written when
+                    // the rules change – the line says where today's rules would pick another way.
+                    check(game.predicted != nil && game.predictedOn != nil && game.rulesChanged != nil,
+                          "\(game.name): an open prediction is written down whole (predicted, predictedOn, rulesChanged)")
+                    let predicted = game.predicted ?? "fehlt"
+                    open.append("\(game.name) (\(predicted), vorhergesagt am \(game.predictedOn ?? "?")"
+                                + (wayClass(predicted) == wayClass(today) ? ")" : ", heute wäre es \(today))"))
                     continue
                 }
                 guard let predicted = game.predicted, game.predictedOn != nil, game.rulesChanged != nil else {
@@ -676,6 +721,8 @@ struct StartGuessTest {
             print("")
             print("blind: \(tally.hits)/\(tally.total)" + (tally.total == 0 ? " (noch kein Spiel belegt)" : ", \(tally.wrong) Fehlgriff, \(tally.unproven) unbelegt")
                   + (open.isEmpty ? "" : "; offen: " + open.joined(separator: ", ")))
+            check(tally.total >= 3 && tally.hits >= 2, "blind: three games proven after their prediction, two of them hits (\(tally.hits) of \(tally.total))")
+            check(open.count >= 1 || tally.total >= 8, "blind: predictions wait for games nobody has started yet (\(open.count) open)")
             // What today's app predicts for them – beside, never instead of, the blind line above.
             let blindFixed = fixes(blind.games, "blind (Vorhersage von heute, nicht die von damals)")
             blindFixes = blindFixed

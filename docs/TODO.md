@@ -142,6 +142,38 @@ den echten Ordner gelesen, alle 256 Teile lesbar.
 - [ ] Live: Nightforge neu starten; Bibliothek › Steam zeigt wieder alle gekauften Spiele, die nicht installierten mit Download-Pfeil,
   die auf „Games“ mit „Schließ Games an“. In wine.log keine Zeile „Steam catalog:“.
 
+## Erster Weg aus den Dateien: Stand und Lücken (23.12., `smart-start-04`)
+
+Auftrag: Ein nie gestartetes Windows-Spiel soll allein anhand seiner Dateien beim ersten Mal richtig starten. Beschreibung, Belege und
+Entwurf: `docs/ENTWURF-SMARTER-START.md`, Abschnitt 12. Nichts wurde dafür gestartet; gemessen über die 26 installierten Spiele.
+
+- [x] **Zählung „jedes Spiel ohne sich selbst“** in `tests/StartGuessTest`: 18 von 22 gegen 21 von 22 in der gewohnten Zählung. Es
+  fallen Just Cause 4 und Overwatch (R2b ruht auf genau diesen beiden) und It Takes Two (die Grenze 4.26 in R1). Untergrenze 18.
+- [x] **Offene Vorhersagen für nie gestartete Spiele** in `fixtures/blind.json`: ASTRONEER, Palworld, God of War Ragnarök, Anno 2070,
+  Die Siedler 7. Hydroneer als belegter blinder Treffer (d3dmetal, 22.12.). Blind jetzt 2 von 3.
+- [x] **Messspiele veralten nicht mehr unbemerkt:** `tests/StartGuessProbe/drift.py` hält die Fixtures gegen die installierten Spiele.
+  OxyRail (DirectX 11 und 12 seit 21.12., Weg `dxmt -force-d3d11`), REANIMAL und Far Cry 3 nachgeführt.
+- [x] **Installationsprogramme zählen nicht als Spielprogramm** (`GameAnalysis.inInstallerFolder`). Bei Batman und Far Cry 3 war eines
+  das größte Programm im Ordner; Breite und Engine-Version wären von dort gekommen.
+- [x] **Unity ohne `UnityPlayer.dll`** (vor 2017.2) am Datenordner erkannt (`GameAnalysis.hasUnityData`). „Hold the door!“ stand als
+  „other“ mit OpenGL da.
+- [ ] **Live, in dieser Reihenfolge** (Vorhersagen stehen schon in `blind.json`, nach dem Start nur `works`, `fails`, `proof` eintragen):
+  Palworld (d3dmetal nach R1, danach `dxmt -dx11` für R7), God of War Ragnarök (d3dmetal), Just Cause 4 auf dxmt mit Blick ins Bild
+  (Tessellation, siehe unten), ASTRONEER (d3dmetal; vorher Steams Lizenzfenster annehmen, Thomas), Gunman Contracts (macht den weichen
+  Beleg hart).
+- [ ] **Just Cause 4 bringt Shader für Tessellation mit** (7 Hull-, 29 Domain-, 10 Geometrie-Shader in `ShadersDX11_F.shader_bundle`,
+  gelesen ohne Start). DXMT 0.80 zeichnet Tessellation im Selbsttest nicht, D3DMetal 3.0 stürzt dabei ab. Ob im Spiel Flächen fehlen, hat
+  niemand angesehen. Das ist das erste Spiel für die Frage, wie dringend DXMT 0.81 ist.
+- [ ] **Selbsttest und Dateien abgleichen** (Entwurf 12.3): Der Selbsttest meldet Fähigkeiten je Weg, die Dateien Bedarf nur, wo er
+  bewiesen ist; ein Weg ohne nötigen Teil steht hinten. Wartet auf `WayCheck.swift` (andere Session). Hebt die Erststart-Quote heute
+  nicht: Shader sind bei 1 von 24 Spielen lesbar, kein belegter Fehlstart hängt an einem Shader-Merkmal.
+- [ ] **Unity vor 5.5 (`mainData`)** bleibt unerkannt: Diese Spiele können DirectX 9 zeichnen, die Dateien zeigen es nicht. Braucht ein
+  installiertes Beispiel.
+- [ ] **Sorte „other“:** 11 von 26 Spielen ohne erkannte Engine, für sie gibt es nur R2b und die übliche Leiter. Kandidaten für eine
+  Erkennung nach Dateinamen: CryEngine (Kingdom Come: `Engine/shadercache.pak`), Dunia, Fox Engine. Erst sinnvoll mit zwei belegten
+  Spielen je Engine.
+- [ ] `tests/StartGuessProbe/drift.py` vor jeder neuen Regel laufen lassen (braucht die installierten Spiele, darum nicht in der Kette).
+
 ## Vorab-Erkennung für alle Spiele (21.12., `claude/offen-1221-04`)
 
 Grundlage: die Bestandsaufnahme vom 21.12. (25 gefundene Spiele, nur gelesen, nichts gestartet).

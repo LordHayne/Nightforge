@@ -6,6 +6,8 @@
 # one: it is searched for steamapps/common and the like. With none given: /Volumes/Games if mounted and the Steam and
 # Nightforge folders of this Mac. Only reads; nothing is started. Not a series: scripts/run-tests.sh runs tests/*Test only.
 # Output without personal paths: the game's folder name, never a path. --json: entries for tests/StartGuessTest/fixtures.
+# To hold the measure's fixtures against it (features the app no longer reads, a first way nothing documents):
+#   tests/StartGuessProbe/run.sh --json --launch <library folders> > probe.json && tests/StartGuessProbe/drift.py probe.json
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 # shellcheck source=scripts/sdk-lib.sh
