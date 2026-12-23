@@ -266,9 +266,8 @@ enum WayCheck {
 }
 
 extension LaunchHealth {
-    /// `attempts` with the ways on these layers at the end, in their order; as they were where no way would be left in front.
+    /// `attempts` with the ways on these layers at the end, in their order.
     static func avoiding(_ layers: Set<GraphicsLayer>, _ attempts: [LaunchAttempt]) -> [LaunchAttempt] {
-        let front = attempts.filter { !layers.contains($0.graphics) }
-        return front.isEmpty ? attempts : front + attempts.filter { layers.contains($0.graphics) }
+        attempts.filter { !layers.contains($0.graphics) } + attempts.filter { layers.contains($0.graphics) }
     }
 }

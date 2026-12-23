@@ -126,7 +126,8 @@ struct WayCheckTest {
             check(ids(ways(avoid: [.d3dmetal], profile: #"{"graphics": "d3dmetal", "source": "\#(source)"}"#)).first == "d3dmetal", "a profile's way stands (\(source))")
         }
         check(ways(avoid: [.d3dmetal], preset: .compatible).avoided.isEmpty, "the player's Most compatible has its own order")
-        check(ways(avoid: [.d3dmetal], rules: nil).attempts == ways(avoid: [], rules: nil).attempts, "an anti-cheat: its way never changes by itself")
+        let guarded = ways(avoid: [], rules: nil)
+        check(guarded.attempts.count > 1 && ways(avoid: [guarded.attempts[0].graphics], rules: nil).attempts == guarded.attempts, "an anti-cheat: its way never changes by itself")
 
         // It keeps the order it started on, whatever the check says next.
         LaunchHealth.recordStart(game, moved.attempts)
@@ -137,6 +138,9 @@ struct WayCheckTest {
         LaunchHealth.recordStart(game, usual.attempts)
         LaunchHealth.confirm(game, usual.attempts)
         check(ways(avoid: [.d3dmetal]).attempts == usual.attempts, "a way proven here stands over the check")
+        LaunchHealth.reset(game)
+        LaunchHealth.recordStart(game, [LaunchAttempt(graphics: .wined3d), LaunchAttempt(graphics: .dxmt)])
+        check(ways(avoid: [.d3dmetal]).attempts == ways(avoid: []).attempts, "started here on other ways: the check changes nothing")
         LaunchHealth.reset(game)
 
         // A report's way stays behind all of its own, so the order is known again.

@@ -421,7 +421,7 @@ enum LaunchHealth {
             }
         }
         let own = sorted(base.attempts, keepingFirst: base.decided?.keepsFirst ?? false, bySort: points)
-        if !avoid.isEmpty, rules != nil, base.decided != nil, savedLadder(game) == nil {
+        if !avoid.isEmpty, rules != nil, savedLadder(game) == nil {
             // Among the game's own ways only, the reports' stay behind them all: else the order wouldn't be known again above.
             let moved = avoiding(avoid, own)
             if moved != own {
