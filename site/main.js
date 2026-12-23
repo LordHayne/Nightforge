@@ -20,8 +20,8 @@
     en: root.getAttribute('data-title-en') || 'Nightforge – Your games on your Mac'
   };
   var descriptions = {
-    de: root.getAttribute('data-description-de') || 'Kostenloser Spiele-Launcher für Macs mit Apple-Chip: Steam, Epic und GOG an einem Ort, mit Konsolenmodus für den Controller.',
-    en: root.getAttribute('data-description-en') || 'A free game launcher for Apple silicon Macs: Steam, Epic and GOG in one place, with a console mode for controllers.'
+    de: root.getAttribute('data-description-de') || 'Kostenloser Spiele-Launcher für Macs mit Apple-Chip: Steam, Epic und GOG in einer Bibliothek, mit Konsolenmodus für den Controller.',
+    en: root.getAttribute('data-description-en') || 'A free game launcher for Apple silicon Macs: Steam, Epic and GOG in one library, with a console mode for controllers.'
   };
 
   function apply(lang) {

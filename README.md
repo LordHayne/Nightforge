@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/banner.png" alt="Nightforge – Every game. One place." width="820">
+  <img src="docs/images/banner.png" alt="Nightforge – Your games on your Mac" width="820">
 </p>
 
 <h3 align="center">A free launcher for your Steam, Epic and GOG games on Apple silicon Macs</h3>
@@ -55,7 +55,7 @@ DirectX 12 through D3DMetal: the Black Myth: Wukong Benchmark Tool averages 68 F
   <img src="site/img/shots/options-en-1100.webp" alt="A game's options: Automatic (recommended), Balanced, Fastest and Most compatible" width="420">
 </p>
 
-### Steam, Epic and GOG in one place
+### Steam, Epic and GOG in one library
 
 Your Steam, Epic and GOG games show up together. Nightforge downloads and starts Epic and GOG games itself – no Epic launcher, no GOG Galaxy – through [legendary](https://github.com/derrod/legendary) and [gogdl](https://github.com/Heroic-Games-Launcher/heroic-gogdl). You sign in in each store's own window; Nightforge never sees your login. GOG's games are DRM-free, so they play without internet and without signing in. Games you own in more than one store show up once, and you choose which store starts them.
 
