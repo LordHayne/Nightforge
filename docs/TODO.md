@@ -1574,23 +1574,28 @@ Offen: Live-Test; `+loaddll` beim ersten Start (braucht bei Steam einen Neustart
 
 ## Rosetta und macOS 28
 
-Plan und Stand in `docs/ENTWURF-ARM64.md`. Maßgeblich ist dort **Abschnitt 9, „Stand November 2026“** (21.11., nach
-staging geholt am 23.11., was seitdem überholt ist, steht dort als **[überholt 23.11.]**):
+Plan und Stand in `docs/ENTWURF-ARM64.md`. Maßgeblich ist dort **Abschnitt 10, „Stand Dezember 2026“** (23.12.). Er
+gilt vor Abschnitt 9 vom 21.11.; die Umbauliste in 9.5 und der Prototyp in 9.3 gelten weiter, soweit Abschnitt 10
+nichts anderes sagt.
 
-- **Es geht ohne Rosetta.** Ein fertiges ARM64-Wine mit FEX, DXMT, vkd3d-proton und Windows-Steam gibt es zum Einbetten
-  (mach9, signiert und notarisiert). Wine selbst hat die Patches am 18.11. eingereicht (Merge-Request 12716).
-- **Die Berechtigung** braucht ein bezahltes Apple-Entwicklerkonto (99 US-Dollar im Jahr) oder einen fremden, schon
-  signierten Loader. Ein kostenloses Konto bekommt sie nicht.
-- **Prototyp halb fertig** (Zweig `claude/vibrant-meninsky-0f7097`, `tests/arm64/fex-proto.sh`, nicht in staging): Die
-  Rosetta-Seite ist gemessen. Die FEX-Seite muss der Nutzer starten, die Sitzung durfte kein geladenes Programm
-  ausführen: `tests/arm64/fex-proto.sh fex build/arm64/mach9-0.4.0/wine`, dann `tests/arm64/fex-proto.sh table` (9.3).
-- **Plan:** Meilensteine M0 bis M6 (macOS-28-Beta, Juni 2027) in 9.4, die Umbauliste in 9.5. M0 kommt nach den
-  Engine-Punkten 1–4 der Roadmap 0.4.
-- **Entscheidungen des Nutzers** in 9.7, zuerst: den FEX-Lauf starten, fremder Loader oder eigenes Konto, LGPL-Teile aus
-  fremdem Bau, was bei Direct3D 12 wegfallen darf.
+- **Es geht ohne Rosetta, und die Teile kommen jetzt aus Upstream.** Wines Merge-Request 12716 ist seit dem 26.11.
+  gemergt (Wine 11.23, Wine 12.0 bei rc3), DXMT 0.81 liefert die ARM64-Dateien selbst. Das fertige Paket zum Einbetten
+  (mach9) ist bei 0.8.1 und verlangt macOS 27.
+- **Die Berechtigung** braucht weiter ein bezahltes Apple-Entwicklerkonto (99 US-Dollar im Jahr) oder einen fremden,
+  schon signierten Loader.
+- **Gemeldet, nicht bestätigt:** Apples Toolkit 4.0 beta 4 soll D3DMetal für arm64 enthalten. Auf dem Mac liegt beta 3;
+  Nightforges Import würde beta 4 heute ablehnen (10.2 h).
+- **Empfehlung (10.3):** mach9 als verborgene Test-Engine für die ersten Spiele, eigener Loader mit bezahltem Konto als
+  Ziel für macOS 28, Entscheidung bis März 2027. Nicht warten.
+- [ ] **M0-A bauen (10.5):** die Engine als Wert im Code, fünf Schritte ohne Verhaltensänderung, mit der Abnahme aus
+  10.5. Braucht keine Entscheidung.
+- [ ] **M0-B (10.5):** `tests/arm64/fex-proto.sh` vom Zweig `claude/vibrant-meninsky-0f7097` holen und für mach9 0.8.1
+  anpassen, dazu ein Skript, das ein eingehängtes Toolkit-Abbild liest. Den FEX-Lauf startet der Nutzer.
+- [ ] **Entscheidungen des Nutzers (10.7)**, zuerst: den FEX-Lauf starten, das Toolkit 4.0 beta 4 laden, M0 freigeben.
+  Danach: fremder oder eigener Loader, Apple Developer Program, LGPL-Teile aus fremdem Bau, der Weg für Direct3D 12.
 
-Die Vorarbeit vom 8.11. (Abschnitt 6) ist im Testzweig. Die Beobachtungsliste in Abschnitt 8 hat den Stand vom 21.11.
-und ist monatlich fortzuschreiben.
+Die Beobachtungsliste in Abschnitt 8 hat den Stand vom 23.12. und ist monatlich fortzuschreiben. Die Vorarbeit vom
+8.11. (Abschnitt 6) ist im Testzweig.
 
 ## Nächster Release (0.3.0)
 

@@ -188,7 +188,8 @@ wenn sie einer Version zugeordnet sind.
 - [ ] DirectX-9-Spiele flüssig (Mafia II, Left 4 Dead 2): DXVK auf KosmicKrisp mit Cache, async als Zwischenschritt.
       Zweig `claude/quirky-clarke-81fd65`.
 - [ ] Plan für die Zeit nach Rosetta: Ab macOS 28 (Herbst 2027) bleibt nur ein Spiele-Subset. Natives ARM64-Wine,
-      FEX und D3DMetal für arm64 beobachten (`docs/recherche/engines.md`).
+      FEX und D3DMetal für arm64 beobachten (`docs/recherche/engines.md`). Stand, Vergleich der Wege und der erste
+      Bauschritt M0: `docs/ENTWURF-ARM64.md`, Abschnitt 10 („Stand Dezember 2026“).
 - [ ] Bis etwa Q1 2027: Apple Developer Program ja oder nein. Damit gäbe es ein notarisiertes DMG und danach
       vielleicht Sparkle und Homebrew.
 - [ ] Lizenz: D3DMetal darf laut Apple nur zum Entwickeln, Testen und Bewerten von Spielen genutzt werden. Klären,
