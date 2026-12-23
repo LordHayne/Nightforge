@@ -58,6 +58,14 @@ changed=$(git diff --name-only main -- components/manifest.json profiles/profile
 if [ -n "$changed" ]; then info "lists changed against main ($(echo "$changed" | tr '\n' ' ')): sign them on main after the merge"
 else info "lists as on main: no scripts/sign-lists.sh needed"; fi
 
+# GitHub's Mac has no mingw-w64: a release gets the checked-in way-check.exe (way-check.yml proposes it). This Mac may have
+# mingw-w64 and build its own below, so the file is looked at here.
+if [ -f wrapper/way-check.exe ] && (cd wrapper && shasum -a 256 -c -s way-check.exe.sha256 2> /dev/null); then
+  ok "wrapper/way-check.exe matches its SHA-256"
+else
+  bad "wrapper/way-check.exe is missing or doesn't match its SHA-256: merge the pull request from bot/way-check"
+fi
+
 app=build/Nightforge.noindex/Nightforge.app
 if [ "$build" = 1 ]; then
   mkdir -p build

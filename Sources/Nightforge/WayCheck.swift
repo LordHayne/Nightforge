@@ -132,13 +132,15 @@ enum WayCheck {
 
     // MARK: - The run
 
-    static var program: URL? { Bundle.main.url(forResource: "way-check", withExtension: "exe") }
+    /// A test sets its own.
+    nonisolated(unsafe) static var program = Bundle.main.url(forResource: "way-check", withExtension: "exe")
     /// `defaults write io.github.lordhayne.nightforge wayCheckOff -bool true` keeps it from running.
     private static var off: Bool { UserDefaults.standard.bool(forKey: "wayCheckOff") }
 
     private static let lock = NSLock()
     nonisolated(unsafe) private static var running: DetachedProcess?
     nonisolated(unsafe) private static var stops = 0
+    static var stopsNow: Int { lock.withLock { stops } }
     @MainActor private static var waiting: Task<Void, Never>?
 
     /// Ends a run at once: a game is about to start.
@@ -151,8 +153,14 @@ enum WayCheck {
         if let pid, pid > 1 { kill(pid, SIGKILL) }
     }
 
-    /// Once Steam has come up: when nothing has gone on for a while, the ways are looked at, if anything changed.
-    @MainActor static func whenQuiet(every pause: Duration = .seconds(30), busy: @escaping @MainActor () -> Bool) {
+    /// Once Steam has come up: when nothing has gone on for a while, the ways are looked at, if anything changed. A test hands
+    /// in what is asked and the check.
+    @MainActor static func whenQuiet(every pause: Duration = .seconds(30), busy: @escaping @MainActor () -> Bool,
+                                     engine: @escaping @Sendable () async -> URL? = { await Engine.installedWine() },
+                                     quiet: @escaping @Sendable () async -> Bool = {
+                                         await Engine.offMain { Engine.steamRunningKnown == true && Engine.windowsGameRunningKnown == false }
+                                     },
+                                     check: @escaping @Sendable (URL, Int) async -> Bool = { await run(wine: $0, since: $1) }) {
         guard waiting == nil, !off, program != nil else { return }
         waiting = Task { @MainActor in
             defer { waiting = nil }
@@ -160,25 +168,27 @@ enum WayCheck {
                 try? await Task.sleep(for: pause)
                 guard !Task.isCancelled else { return }
                 if busy() { continue }
+                // Counted before anything is asked: a Play from here on calls the check off, also one that comes before its
+                // first program. Counted in `run`, it went unseen, and the check ran beside the game's start.
+                let stopped = stopsNow
                 // Asked for each time: an update may have come in meanwhile.
-                guard let wine = await Engine.installedWine() else { return }
-                let quiet = await Engine.offMain { Engine.steamRunningKnown == true && Engine.windowsGameRunningKnown == false }
-                guard quiet, !busy() else { continue }
-                if await run(wine: wine) { return }
+                guard let wine = await engine() else { return }
+                guard await quiet(), !busy() else { continue }
+                if await check(wine, stopped) { return }
             }
         }
     }
 
-    /// False: a Play stopped it, and it wants another quiet moment.
-    private static func run(wine: URL) async -> Bool {
+    /// False: a Play stopped it, and it wants another quiet moment. `stopped`: the stops counted as that moment was looked for.
+    static func run(wine: URL, since stopped: Int) async -> Bool {
         let stamp = await Engine.offMain { stampNow(wine: wine) }
         let layers = Self.layers.filter {
             $0 == .d3dmetal ? Engine.d3dMetalReady : $0 == .dxvk ? Engine.installedComponentNow(Engine.dxvkID) != nil : true
         }
         let before = record
         guard Engine.isGPTKCapable(wine: wine), due(before, stamp: stamp, layers: layers) else { return true }
-        let began = Date(), stopped = lock.withLock { stops }
-        @Sendable func still() -> Bool { lock.withLock { stops } == stopped }
+        let began = Date()
+        @Sendable func still() -> Bool { stopsNow == stopped }
         guard let new = await looked(at: layers, stamp: stamp, before: before, now: began, still: still, look: { layer in
             await Engine.offMain { look(at: layer, wine: wine, still: still) }
         }) else {
