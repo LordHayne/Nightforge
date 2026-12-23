@@ -75,8 +75,6 @@ final class LibraryModel: ObservableObject {
             quickMenu = nil
             quickMenuReturn = nil
             lightbox = nil
-            launcherMenuOpen = false
-            launcherMenuReturn = nil
             showingUpdates = false
             // The pad's highlight stays with the level it was on (a chip kept behind a game's page).
             PadFocus.shared.clear()
@@ -221,7 +219,11 @@ final class LibraryModel: ObservableObject {
     /// locked, a game through another company's launcher or with a cheat protection, a game test.
     private var followedStart: (game: String, startedAt: Date, layer: GraphicsLayer, failed: NextStart.Failed, started: [String])?
     /// Sleeping the Mac or quitting, waiting for its "are you sure" (PowerMenu).
+    /// The power sheet (`PowerSheet`): its lines, or with `pendingPower` its question.
+    @Published var showsPowerMenu = false
     @Published var pendingPower: PowerMenu.Entry?
+    /// Where the pad's highlight was before the sheet.
+    var powerMenuReturn: String?
     /// Waiting for the user to confirm removing the Windows version of a game that now runs its Mac one.
     @Published var pendingLeftoverRemoval: Game?
     /// Steam for Mac being set up for a game whose Mac version is wanted.
@@ -317,9 +319,6 @@ final class LibraryModel: ObservableObject {
     var launcherUpdate: Task<Void, Never>?
     /// What the two clients' files said last.
     var launcherClients = LauncherClients()
-    /// The small menu at the top right.
-    @Published var launcherMenuOpen = false
-    var launcherMenuReturn: String?
     /// The store whose card was last used: the highlight comes back to it.
     var lastLauncher: Provider?
     /// "Manage" on a store's card.
@@ -4309,7 +4308,7 @@ final class LibraryModel: ObservableObject {
         pendingUninstall = nil
         pendingLeftoverRemoval = nil
         // Two it didn't know (14.11.): either one up, and no quit got past it.
-        pendingPower = nil
+        showsPowerMenu = false
         offersConsoleMode = false
         // Closed by Nightforge (a start, a quit), not answered: asked again another time (audit 0.4, SP5).
         if offersPointerAccess { pointerAccessClosedHere = true }
@@ -4326,7 +4325,7 @@ final class LibraryModel: ObservableObject {
          ("errorMessage", errorMessage != nil), ("rosettaQuestion", rosettaQuestion != nil), ("sessionSummary", sessionSummary != nil), ("failedLaunch", failedLaunch != nil),
          ("saveChoice", saveChoice != nil), ("pendingDemoLicense", pendingDemoLicense != nil), ("d3dMetalDialog", d3dMetalDialog != nil),
          ("pendingCloudGame", pendingCloudGame != nil), ("pendingUninstall", pendingUninstall != nil),
-         ("pendingLeftoverRemoval", pendingLeftoverRemoval != nil), ("pendingPower", pendingPower != nil),
+         ("pendingLeftoverRemoval", pendingLeftoverRemoval != nil), ("showsPowerMenu", showsPowerMenu),
          ("offersConsoleMode", offersConsoleMode), ("offersPointerAccess", offersPointerAccess),
          ("launchOptionQuestion", launchOptionQuestion != nil)]
         return sheets.filter(\.1).map(\.0)
@@ -4839,7 +4838,7 @@ final class LibraryModel: ObservableObject {
     /// A controller connected: console mode is asked for, once overall (ConsoleMode.offers).
     private func offerConsoleModeIfDue() {
         guard let window = NSApp.windows.first(where: { $0.title == "Nightforge" }) else { return }
-        let open = window.attachedSheet != nil || NSApp.modalWindow != nil || launcherMenuOpen || quickMenu != nil || padKeyboard != nil
+        let open = window.attachedSheet != nil || NSApp.modalWindow != nil || quickMenu != nil || padKeyboard != nil
         guard ConsoleMode.offers(asked: ConsoleMode.asked(), on: consoleMode, padConnected: controllerConnected, inFront: NSApp.isActive,
                                  firstStart: showsFirstStart, gameOn: gameOnScreen, somethingOpen: open) else { return }
         // Noted as asked only once it's answered (declineConsoleMode, setConsoleMode): closed with Nightforge's quit, it
@@ -4893,7 +4892,7 @@ final class LibraryModel: ObservableObject {
         GameLog.note("Console mode: Accessibility – later")
     }
 
-    /// "Not Now" in the request: not asked again by itself; the small menu and Settings › Controller have it.
+    /// "Not Now" in the request: not asked again by itself; the power menu and Settings › Controller have it.
     func declineConsoleMode() {
         offersConsoleMode = false
         UserDefaults.standard.set(true, forKey: ConsoleMode.askedKey)
@@ -4916,7 +4915,7 @@ final class LibraryModel: ObservableObject {
         if !on { DockAutoHide.run({ DockAutoHide.restore($0) }) }
         GameDisplay.consoleModeChanged(on)
         watchConsoleFocus()
-        Toasts.shared.show(on ? L10n.t("Console mode on. Leave it from the small menu at the top right.") : L10n.t("Console mode off."))
+        Toasts.shared.show(on ? L10n.t("Console mode on. Leave it with the power button at the top right.") : L10n.t("Console mode off."))
     }
 
     private var consoleFocusWatch: Task<Void, Never>?
@@ -4957,7 +4956,7 @@ final class LibraryModel: ObservableObject {
                 guard let key = NSApp.keyWindow else { continue }
                 let main = NSApp.windows.first { $0.title == "Nightforge" }
                 let dialog = key !== main && key.isVisible
-                let panel = self.launcherMenuOpen || self.quickMenu != nil || self.showingOptions
+                let panel = self.quickMenu != nil || self.showingOptions
                 let focused = PadFocus.shared.focusedItem(in: key).map { dialog || $0.zone == .panel } ?? false
                 switch ConsoleMode.focusPlace(consoleMode: true, focused: focused, dialogInFront: dialog, panelOpen: panel,
                                               gameOn: self.gameOnScreen) {
@@ -8029,16 +8028,45 @@ final class LibraryModel: ObservableObject {
         pendingUninstall = game
     }
 
+    /// The power sheet's lines as things stand (PowerMenu.rows).
+    var powerRows: [PowerMenu.Row] {
+        PowerMenu.rows(gameOn: gameOnScreen, downloading: downloadStanding.rulesOutSleep(listed: !downloads.isEmpty))
+    }
+
+    /// The power button, M or ⧉. By pad and keyboard the highlight starts on the first line that can be chosen; by mouse
+    /// there's none. Nothing with a game on (the overlay ends it), in the first start, or under another sheet.
+    func openPowerMenu(byPad: Bool = false) {
+        guard !showsPowerMenu, openSheets.isEmpty, !showsFirstStart, let start = PowerMenu.start(powerRows) else { return }
+        let focus = PadFocus.shared
+        powerMenuReturn = focus.focused
+        pendingPower = nil
+        showsPowerMenu = true
+        if byPad { focus.focus(start.focusID) } else { focus.clear() }
+    }
+
+    func closePowerMenu() { showsPowerMenu = false }
+
+    /// The sheet is gone, whichever way: the highlight goes back where it was. The question is dropped only now, so
+    /// the lines don't flash up while it leaves.
+    func powerMenuClosed() {
+        pendingPower = nil
+        if let back = powerMenuReturn { PadFocus.shared.focus(back) } else { PadFocus.shared.clear() }
+        powerMenuReturn = nil
+    }
+
+    /// A line was chosen: the same sheet asks whether it's meant, the highlight on "Cancel" when there was one.
     func askPower(_ entry: PowerMenu.Entry) {
-        closeLauncherMenu()
+        guard powerRows.contains(.init(entry: entry)) else { return }  // a download came in meanwhile
         pendingPower = entry
+        if PadFocus.shared.focused != nil { PadFocus.shared.focus("power.cancel") }
     }
 
     func confirmPower() {
-        guard let entry = pendingPower else { return }
-        pendingPower = nil
+        guard showsPowerMenu, let entry = pendingPower else { return }
+        showsPowerMenu = false
         switch entry {
-        case .quitNightforge: Quit.now(by: "the small menu")
+        case .quitNightforge: Quit.now(by: "the power menu")
+        case .restartNightforge: restartNightforge()
         case .sleepMac:
             do { try PowerMenu.sleepMac() } catch { GameLog.note("Couldn't put the Mac to sleep: \(error.localizedDescription)") }
         }

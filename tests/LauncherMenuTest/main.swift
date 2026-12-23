@@ -1,4 +1,4 @@
-// Checks what each store shows in each state in both launcher menus (LauncherState), how a client's
+// Checks what each store shows in each state on its card and in Settings (LauncherState), how a client's
 // sign-in is read from its files, that the sign-in has no field of Nightforge's own, the stores' tones
 // and the card of a game without art (TypoCover): tests/LauncherMenuTest/run.sh
 import AppKit
@@ -42,11 +42,10 @@ struct LauncherMenuTest {
             let state = LauncherState(provider, facts: Facts())
             check(state.account == .notSignedIn, "\(provider): nothing known is not signed in")
             check(state.status == L10n.t("Not signed in"), "\(provider): the card says so")
-            check(state.menuStatus == L10n.t("Not signed in"), "\(provider): the menu says so")
-            check(state.action == .signIn && state.quickAction == .signIn, "\(provider): both menus open its sign-in")
+            check(state.action == .signIn, "\(provider): the card opens its sign-in")
             check(state.actionLabel == L10n.t("Sign In to %@", provider.label), "\(provider): the card's button names the store")
             check(state.shortLabel(.signIn) == L10n.t("Sign In"), "\(provider): the row's button is short")
-            check(!state.isSignedIn, "\(provider): doesn't count in the pill")
+            check(!state.isSignedIn, "\(provider): doesn't count in Settings")
             check(!state.detail.isEmpty, "\(provider): the card says what it brings")
         }
         let battleNet = LauncherState(.battlenet, facts: Facts()).detail
@@ -61,15 +60,12 @@ struct LauncherMenuTest {
             check(state.account == .signedIn(name: "Lord"), "\(provider): signed in")
             check(state.status == L10n.t("Signed in – %@", "Lord"), "\(provider): the card names the account")
             check(state.detail == L10n.t("%ld games in your library", 12), "\(provider): and counts the games")
-            check(state.menuStatus == L10n.t("Signed in – %@", L10n.t("%ld games", 12)), "\(provider): the menu counts them")
             check(state.action == .manage, "\(provider): the card manages it")
-            check(state.quickAction == nil, "\(provider): the row has no button")
-            check(state.isSignedIn, "\(provider): counts in the pill")
+            check(state.isSignedIn, "\(provider): counts in Settings")
         }
         let noName = LauncherState(.battlenet, facts: Facts(connected: true, signedIn: true, games: 1))
         check(noName.status == L10n.t("Signed in"), "no name, no dash")
         check(noName.detail == L10n.t("1 game in your library"), "one game")
-        check(noName.menuStatus == L10n.t("Signed in – %@", L10n.t("1 game")), "one game in the menu")
     }
 
     static func signingIn() {
@@ -78,7 +74,7 @@ struct LauncherMenuTest {
                 let state = LauncherState(provider, facts: facts)
                 check(state.account == .signingIn, "\(provider): its sign-in comes first")
                 check(state.status == L10n.t("Waiting for sign-in …"), "\(provider): the card waits")
-                check(state.action == nil && state.quickAction == nil, "\(provider): nothing to press meanwhile")
+                check(state.action == nil, "\(provider): nothing to press meanwhile")
             }
         }
     }
@@ -90,10 +86,9 @@ struct LauncherMenuTest {
             let state = LauncherState(.epic, facts: facts)
             check(state.account == .signedOut, "the store's end, or a lost sign-in")
             check(state.status == L10n.t("Signed out"), "the card says so")
-            check(state.menuStatus == L10n.t("Signed out – %@", L10n.t("%ld games", 4)), "the games stay")
-            check(state.action == .signInAgain && state.quickAction == .signInAgain, "both menus sign in again at once")
+            check(state.action == .signInAgain, "the card signs in again at once")
             check(state.actionLabel == L10n.t("Sign In Again"), "the card's button")
-            check(!state.isSignedIn, "not in the pill")
+            check(!state.isSignedIn, "not counted")
         }
     }
 
@@ -104,8 +99,7 @@ struct LauncherMenuTest {
         check(state.account == .unreachable(failed), "the last update failed")
         check(state.status == L10n.t("Not reachable"), "the card says so")
         check(state.detail == StoreSyncText.text(provider: .gog, sync: failed), "in the banner's words")
-        check(state.menuStatus == L10n.t("Not reachable – %@", L10n.t("%ld games", 7)), "the games stay")
-        check(state.action == .manage && state.quickAction == .retry, "the card manages, the row tries again")
+        check(state.action == .manage, "the card manages it, with Try Again in there")
         check(state.isSignedIn, "still signed in")
         var busy = StoreSync()
         busy.state = .syncing
@@ -117,8 +111,7 @@ struct LauncherMenuTest {
         let state = LauncherState(.battlenet, facts: Facts(clientMissing: true))
         check(state.account == .noClient, "no client")
         check(state.status == L10n.t("Not installed"), "the card says so")
-        check(state.menuStatus == L10n.t("Not installed"), "the menu says so")
-        check(state.action == .getClient && state.quickAction == .getClient, "both lead to Blizzard's page")
+        check(state.action == .getClient, "it leads to Blizzard's page")
         check(state.actionLabel == L10n.t("Get %@", "Battle.net"), "the card's button")
         check(BattleNetClient.downloadPage.host == "download.battle.net", "Blizzard's own page")
         check(LauncherState(.battlenet, facts: Facts(signingIn: true, clientMissing: true)).account == .signingIn, "a sign-in on its way wins")
@@ -127,14 +120,18 @@ struct LauncherMenuTest {
     static func counting() {
         let states = [LauncherState(.steam, account: .signedIn(name: nil), games: 1), LauncherState(.epic, account: .signedOut),
                       LauncherState(.gog, account: .unreachable(StoreSync())), LauncherState(.battlenet)]
-        check(states.filter(\.isSignedIn).count == 2, "the pill counts what's signed in")
-        check(Provider.allCases.map { LauncherState($0).id } == ["steam", "epic", "gog", "battlenet"], "both menus in the same order")
+        check(states.filter(\.isSignedIn).count == 2, "Settings counts what's signed in")
+        check(Provider.allCases.map { LauncherState($0).id } == ["steam", "epic", "gog", "battlenet"], "the cards in their order")
+        check(LauncherState.signedOutLine(states) == L10n.t("%@ is signed out.", "Epic Games"), "the dot on the gear names the store that ended its sign-in")
+        check(LauncherState.signedOutLine(states.filter { $0.account != .signedOut }) == nil,
+              "never signed in, or not reachable just now: no dot")
+        let three = [Provider.steam, .epic, .gog].map { LauncherState($0, account: .signedOut) }
+        check(LauncherState.signedOutLine(three) == L10n.t("%@ and %@ are signed out.", "Steam, Epic Games", "GOG"), "several, in one sentence")
         check(Provider.allCases.map { LauncherState($0).letter } == ["S", "E", "G", "B"], "plain type, no logos")
     }
 
     static func padIDs() {
-        let ids = Provider.allCases.flatMap { [LauncherState.cardID($0), LauncherState.rowID($0)] }
-        check(Set(ids).count == 8, "a card and a row of each store, none the same")
+        check(Set(Provider.allCases.map(LauncherState.cardID)).count == 4, "a card of each store, none the same")
         check(Route.launchers.parent == .home && Route.launchers.level == .home, "the cards belong to Home, back leads there")
         check(!Route.launchers.isDetail, "they're no game's page")
     }

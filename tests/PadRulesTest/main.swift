@@ -21,7 +21,7 @@ struct PadRulesTest {
         let source = (try? String(contentsOfFile: "Sources/Nightforge/InputRouter.swift", encoding: .utf8)) ?? ""
         func has(_ text: String, _ what: String) { check(source.contains(text), what) }
         has("guard self?.reach != Reach.none, self?.curtainCovers != true else { return }", "A presses nothing under the curtain")
-        has("|| model.launcherMenuOpen || model.showsLauncherCards || model.signingIn != nil || model.padKeyboard != nil\n            || curtainCovers",
+        has("|| model.showsLauncherCards || model.signingIn != nil || model.padKeyboard != nil\n            || curtainCovers",
             "X, Y, ☰, L1, R1, L2 and R2 count it as something open")
         has("if curtainCovers { return true }  // a direction held", "the d-pad and the stick stop at it")
         has("|| keyboardHasPad || curtainCovers", "⧉ too")
@@ -137,16 +137,13 @@ struct PadRulesTest {
         check(PadRules.back(Open(awaitingSteam: true, curtain: true, curtainEscape: true)) == .curtainEscape, "no game under it for a while: B asks")
         check(PadRules.back(Open(overlay: true, curtain: true, curtainEscape: true)) == .overlay, "the question open: B steps back in it")
 
-        // The launcher menus.
-        check(PadRules.back(Open(highlight: true, launcherMenu: true)) == .launcherMenu, "the small menu closes in one press")
-        check(PadRules.back(Open(list: true, launcherMenu: true)) == .launcherMenu, "over a chip's list too")
-        check(PadRules.back(Open(sheet: true, launcherMenu: true)) == .sheet, "a dialog over it closes first")
-        check(PadRules.back(Open(highlight: true, launcherMenu: true, signIn: true)) == .signIn, "the stage over the menu goes first, the menu stays")
+        // The power sheet and the launcher cards.
+        check(PadRules.back(Open(sheet: true, highlight: true)) == .sheet, "the power sheet closes in one press, its highlight on a line")
         check(PadRules.back(Open(sheet: true, signIn: true)) == .sheet, "an error over the stage closes first")
         check(PadRules.back(Open(curtain: true, signIn: true)) == .nothing, "a game's curtain wins")
         check(PadRules.back(Open(highlight: true, gamePage: true)) == .level, "the four cards go back at once, as a game's page")
 
-        // ⧉: the small launcher menu.
+        // ⧉: the power sheet.
         check(PadRules.yButton(openUpdates: 2, listShowing: false) == .updates, "Y with open updates: their list")
         check(PadRules.yButton(openUpdates: 0, listShowing: true) == .updates, "Y with the list showing: it closes (the last update just finished)")
         check(PadRules.yButton(openUpdates: 0, listShowing: false) == .search, "Y without updates: the search, as before")
@@ -154,7 +151,7 @@ struct PadRulesTest {
         check(PadRules.confirmOpensKeyboard(highlight: "library.search"), "A on the search field: the pad's keyboard, also while Y shows the updates")
         check(!PadRules.confirmOpensKeyboard(highlight: "top.updates") && !PadRules.confirmOpensKeyboard(highlight: nil), "elsewhere A presses what's there")
         check(PadRules.viewButton(menuOpen: false, levelsFree: true, firstStart: false, cards: false, chorded: false) == .open,
-              "⧉ opens the launcher menu on Home and in the library")
+              "⧉ opens the power sheet on Home and in the library")
         check(PadRules.viewButton(menuOpen: true, levelsFree: false, firstStart: false, cards: false, chorded: false) == .close,
               "and closes it again")
         check(PadRules.viewButton(menuOpen: false, levelsFree: true, firstStart: false, cards: false, chorded: true) == .nothing,
@@ -166,7 +163,7 @@ struct PadRulesTest {
         check(PadRules.viewButton(menuOpen: false, levelsFree: true, firstStart: true, cards: false, chorded: false) == .nothing,
               "not in the first start")
         check(PadRules.viewButton(menuOpen: false, levelsFree: true, firstStart: false, cards: true, chorded: false) == .nothing,
-              "not on the four cards, which are the same thing big")
+              "not on the four cards, which have the pad to themselves")
         check(PadRules.takesViewButton(active: true, overlay: false), "Nightforge in front: ⧉ is Nightforge's")
         check(!PadRules.takesViewButton(active: false, overlay: false), "a game in front: its screenshot gesture stays the system's")
         check(!PadRules.takesViewButton(active: true, overlay: true), "the overlay over a game leaves it to the system too")

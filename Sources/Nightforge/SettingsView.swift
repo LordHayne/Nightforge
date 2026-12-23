@@ -121,6 +121,13 @@ private struct StoresSettings: View {
                         Text(L10n.t("%ld of %ld signed in", model.signedInLaunchers, model.launchers.count))
                             .font(size: 10)
                             .foregroundStyle(.secondary)
+                        // What the dot on the gear is about.
+                        if let ended = LauncherState.signedOutLine(model.launchers) {
+                            Text(ended)
+                                .font(size: 11, weight: .semibold)
+                                .foregroundStyle(Theme.sodium)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                 }
                 // Games on a drive that wait for this store's sign-in or for Steam for Mac.
@@ -541,7 +548,7 @@ private struct ControllerSettings: View {
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in readHomeButton() }
             }
 
-            // Console mode (ConsoleMode): the same switch as in the small menu.
+            // Console mode (ConsoleMode): the same switch as in the power menu.
             let console = Binding(get: { model.consoleMode }, set: { model.setConsoleMode($0, by: "Settings") })
             Toggle(isOn: console) {
                 VStack(alignment: .leading, spacing: 3) {

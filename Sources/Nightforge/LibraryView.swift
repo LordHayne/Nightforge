@@ -83,20 +83,6 @@ struct LibraryView: View {
                              close: { model.closePadKeyboard() })
             }
 
-            if model.launcherMenuOpen {
-                // A click beside the menu closes it, like the downloads panel.
-                Color.black.opacity(0.001)
-                    .ignoresSafeArea()
-                    .contentShape(Rectangle())
-                    .onTapGesture { model.closeLauncherMenu() }
-                LauncherMenu()
-                    .padZone(.panel)
-                    .padding(.top, Theme.margins.top + 46)  // right under its pill
-                    .padding(.trailing, Theme.gutter)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                    .transition(.opacity.combined(with: .offset(y: -8)))
-            }
-
             if let lightbox = model.lightbox {
                 ScreenshotLightbox(lightbox: lightbox)
                     .transition(.opacity)
@@ -126,7 +112,6 @@ struct LibraryView: View {
             }
         }
         .animation(.easeOut(duration: 0.2), value: model.signingIn)
-        .animation(.easeOut(duration: 0.14), value: model.launcherMenuOpen)
         .animation(.easeOut(duration: 0.16), value: model.libraryMenu)
         .animation(.easeOut(duration: 0.14), value: model.quickMenu)
         .animation(.easeOut(duration: 0.18), value: model.showingDownloads)
@@ -224,20 +209,7 @@ struct LibraryView: View {
                     .padFocus("cloud.continue", cornerRadius: 21, preferred: true, activate: { model.confirmCloud() })
             }
         }
-        .sheet(item: $model.pendingPower) { entry in
-            GlassQuestion(entry == .sleepMac ? L10n.t("Put the Mac to sleep?") : L10n.t("Quit Nightforge?"),
-                          message: entry == .sleepMac ? L10n.t("It wakes with a key, the lid or the trackpad.") : L10n.t("Steam shuts down as usual."),
-                          id: "power") {
-                // The safe answer has the highlight, as in every question.
-                Button(L10n.t("Cancel")) { model.pendingPower = nil }
-                    .buttonStyle(GlassTextButtonStyle())
-                    .keyboardShortcut(.defaultAction)
-                    .padFocus("power.cancel", cornerRadius: 21, preferred: true, activate: { model.pendingPower = nil })
-                Button(entry == .sleepMac ? L10n.t("Sleep") : L10n.t("Quit")) { model.confirmPower() }
-                    .buttonStyle(GlassTextButtonStyle(prominent: true))
-                    .padFocus("power.confirm", cornerRadius: 21, activate: { model.confirmPower() })
-            }
-        }
+        .sheet(isPresented: $model.showsPowerMenu, onDismiss: { model.powerMenuClosed() }) { PowerSheet() }
         .sheet(isPresented: $model.offersConsoleMode) {
             // Console mode, variant A (the user's choice of 22.11.2026): the glass question, with the pad A takes it, B is
             // Not Now (GlassQuestion's own way back).
@@ -1249,20 +1221,14 @@ struct TopBar: View {
                     DownloadsButton()
                     GlassDivider()
                 }
-                Button { model.openSettings() } label: {
-                    Image(systemName: "gearshape").font(size: 14, weight: .semibold, scales: false)
-                }
-                .buttonStyle(GlassGroupButtonStyle())
-                .help(L10n.t("Settings (⌘,)"))
-                .accessibilityLabel(L10n.t("Settings"))
-                .padFocus("top.settings", cornerRadius: 15, activate: { model.openSettings() })
+                SettingsButton()
             }
             .padding(.horizontal, 4)
             .frame(height: 38)
             .background(GlassBackground(glass: .regular, shape: Capsule()))
 
             if !model.showsFirstStart && model.route != .launchers {
-                LauncherPill()
+                if !model.gameOnScreen { PowerButton() }  // a game ends through the overlay
             }
 
             TimelineView(.everyMinute) { context in
@@ -1278,6 +1244,33 @@ struct TopBar: View {
         .padding(.top, Theme.margins.top)
     }
 
+}
+
+/// The gear. A store that ended its sign-in puts a sodium dot on it: the stores stand first in there, with the name and the way back.
+private struct SettingsButton: View {
+    @EnvironmentObject private var model: LibraryModel
+
+    var body: some View {
+        let ended = LauncherState.signedOutLine(model.launchers)
+        Button { model.openSettings() } label: {
+            Image(systemName: "gearshape").font(size: 14, weight: .semibold, scales: false)
+        }
+        .buttonStyle(GlassGroupButtonStyle())
+        .overlay(alignment: .topTrailing) {
+            if ended != nil {
+                Circle().fill(Theme.sodium)
+                    .frame(width: 9, height: 9)
+                    .padding(2)
+                    .background(Theme.slate, in: Circle())
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
+        .help(ended ?? L10n.t("Settings (⌘,)"))
+        .accessibilityLabel(L10n.t("Settings"))
+        .accessibilityValue(ended ?? "")
+        .padFocus("top.settings", cornerRadius: 15, activate: { model.openSettings() })
+    }
 }
 
 /// "Home | Library 104": the two levels, the one you're on filled in.
@@ -2303,7 +2296,7 @@ private struct HintBar: View {
             }
             if model.showsLauncherCards {
                 LauncherHints()
-            } else if model.launcherMenuOpen || model.topPanelOpen {
+            } else if model.showsPowerMenu || model.topPanelOpen {
                 Hint(controller ? .pad(pad.confirm) : .key("↵"), text: L10n.t("Select"))
                 Hint(controller ? .pad(pad.stick) : .key("↑ ↓"), text: L10n.t("Move"))
                 Hint(controller ? .pad(pad.back) : .key("esc"), text: L10n.t("Close"))
@@ -2337,7 +2330,7 @@ private struct HintBar: View {
                         Hint(.key("L"), text: L10n.t("Library"))
                     }
                     if !controller || pad.view != nil {
-                        Hint(controller ? .pad(pad.view ?? "") : .key("M"), text: L10n.t("Launchers"))
+                        Hint(controller ? .pad(pad.view ?? "") : .key("M"), text: L10n.t("Power"))
                     }
                     Hint(controller ? .pad(pad.stick) : .key("← →"), text: L10n.t("Select"))
                 case .library:
@@ -2353,7 +2346,7 @@ private struct HintBar: View {
                         Hint(.pad(click), text: L10n.t("Hold: A–Z"))
                     }
                     if controller, let view = pad.view {
-                        Hint(.pad(view), text: L10n.t("Launchers"))
+                        Hint(.pad(view), text: L10n.t("Power"))
                     }
                     if controller, let game = model.heroGame {
                         Hint(.pad(pad.menu), text: Self.menuHint(game))

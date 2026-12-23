@@ -140,6 +140,27 @@ let levels: [(name: String, scale: CGFloat)] = [
     }
 }
 
+/// The power sheet in each of its states (board docs/entwuerfe/powermenue, variant A): its lines, during a download, with
+/// a controller's console line, and its question.
+@MainActor func powerSheet() async {
+    let model = LibraryModel()
+    await ModelWorld.scan(model)
+    for level in levels {
+        let result = await draw(PowerSheet().environmentObject(model), scale: level.scale, dialog: true, picture: "ein-aus-\(level.name)")
+        checkFits(result, "power sheet at \(level.name)")
+        let rows = ["power.sleep", "power.restart", "power.quit"].compactMap { result.controls[$0] }
+        check(rows.count == 3 && zip(rows, rows.dropFirst()).allSatisfy { $0.maxY <= $1.minY }, "power sheet at \(level.name): three lines, one below the other")
+        check(result.controls["power.consoleMode"] == nil, "no controller and no console mode: no line for it")
+    }
+    for entry in PowerMenu.Entry.allCases {
+        model.pendingPower = entry
+        let result = await draw(PowerSheet().environmentObject(model), scale: 1, dialog: true, picture: "ein-aus-frage-\(entry)")
+        checkFits(result, "power sheet's question \(entry)")
+        check(result.controls["power.cancel"] != nil && result.controls["power.confirm"] != nil && result.controls["power.sleep"] == nil,
+              "\(entry): its question in place of the lines")
+    }
+}
+
 /// The switch grows with the text (a fixed 46 × 26 pt looked tiny beside a TV's 1.6-fold type), and Settings'
 /// choices (Language, After Launch) become a row of pad-reachable buttons on a TV, a pop-up menu on a Mac.
 @MainActor func controlSizes() async {
@@ -211,6 +232,7 @@ let levels: [(name: String, scale: CGFloat)] = [
         await widestRows()
         await settings()
         await controlSizes()
+        await powerSheet()
         await library()
         await MainActor.run {
             if failures == 0 { print("✓ Text sizes 1 – 1.6 at 1080p: nothing past its dialog") } else { print("✗ \(failures) failures") }

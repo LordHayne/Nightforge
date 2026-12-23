@@ -4,7 +4,7 @@ import Foundation
 /// Back (Esc, B) always goes one level up, to where the page was opened from.
 enum Route: Equatable {
     case home, library
-    /// The four launcher cards, where Settings › Stores and the small menu lead.
+    /// The four launcher cards, where Settings › Stores leads.
     case launchers
     case detail(gameID: String, from: Level)
 

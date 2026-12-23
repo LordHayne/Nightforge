@@ -7,6 +7,13 @@ Umstieg auf winecx 4.7.3 mit D3DMetal (PR #7), dem Controller-Paket (PR #8) und 
 Neue Punkte unten in den passenden Abschnitt, Erledigtes löschen (die Geschichte steht im Git-Log).
 Jeder Punkt nennt, wo man anfängt.
 
+## Ein/Aus-Menü (Thomas 23.12.: „ein schöneres menü für diese punkte“, Wahl A, `claude/ein-aus-04`)
+
+Statt „Launcher 4/4“ sitzt neben der Uhr ein Power-Knopf; das Blatt steht in der Mitte (`PowerMenu.swift` Regeln, `PowerViews.swift` Ansicht).
+Live-Prüfung: `docs/LIVETEST-0.4.md`, A4.
+- [ ] Mac neu starten und ausschalten (Erlaubnis „Automation“, Satz in der Info.plist), langer Druck auf Home oder Guide.
+- [ ] Wenn Thomas es will: „Mac schlafen legen“ ohne Nachfrage (Vorschlag des Boards).
+
 ## Gekauftes Spiel sofort in der Bibliothek (Thomas 23.12.: „muss immer sofort auftauchen egale von welchem store“, `claude/kauf-sofort-04`)
 
 God of War Ragnarök, 23.12. 18:36 im Browser bei Steam gekauft, fehlte. Steam erlaubt eine Anmeldung je Konto: Steam für Mac hatte das

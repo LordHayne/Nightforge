@@ -43,7 +43,7 @@ enum ConsoleMode {
     static let accessSheetAfter: TimeInterval = 1.2
 
     /// Esc at the top of the keyboard, with nothing to go back from: it leaves Nightforge's full screen, but never
-    /// console mode – a keyboard on the sofa, a press by mistake. ⌃⌘F, View › Full Screen and the small menu do.
+    /// console mode – a keyboard on the sofa, a press by mistake. ⌃⌘F, View › Full Screen and the power menu do.
     static func escLeavesFullScreen(consoleMode: Bool) -> Bool { !consoleMode }
 
     /// A TV unplugged: Nightforge leaves a full screen it made there (GameDisplay.leavesFullScreen) – not in console
@@ -103,7 +103,7 @@ enum ConsoleMode {
     enum FocusPlace: Equatable { case none, dialog, panel }
 
     /// The highlight stands at once where it is the pad's only one: in a dialog or sheet in front (`dialogInFront`),
-    /// and in an open panel of the main window (the small menu, the quick menu, a game's options, `panelOpen`). Not on
+    /// and in an open panel of the main window (the quick menu, a game's options, `panelOpen`). Not on
     /// the library's and Home's levels: there the pad's mark is the selected game, and a ring on a button would take
     /// the pad from the games (B leads "from the buttons back to the games", PadRules). Not where one stands already
     /// (`focused`), nor with a game on, nor outside console mode – there it shows once the pad moved, as before.

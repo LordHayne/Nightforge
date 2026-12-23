@@ -17,7 +17,7 @@ extension LibraryModel {
                     try? await Task.sleep(for: .seconds(ConsoleMode.tvLook))
                     continue
                 }
-                let open = window.attachedSheet != nil || NSApp.modalWindow != nil || launcherMenuOpen || quickMenu != nil || padKeyboard != nil
+                let open = window.attachedSheet != nil || NSApp.modalWindow != nil || quickMenu != nil || padKeyboard != nil
                 switch ConsoleMode.onTVConnected(consoleMode: consoleMode, auto: ConsoleMode.tvAuto(),
                                                  askedThisTV: TVSettings.consoleAsked(key), firstStart: showsFirstStart,
                                                  gameOn: gameOnScreen, inFront: NSApp.isActive, somethingOpen: open,

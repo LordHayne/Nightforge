@@ -366,9 +366,15 @@ Nightforge, Finder und ein Spiel zum Vordergrund; bei A4 kein Neustart des Mac.
 Bekannt aus der Probe vom 29.11.: Neustart und Ausschalten über `loginwindow` brauchen die Erlaubnis „Automation“
 (−1744), der Ruhezustand (`pmset sleepnow`, gibt es als Eintrag im kleinen Menü seit 0.3.3) nicht.
 
-**Wahlen für Thomas:** Blatt A (Mitte, Empfehlung), B (unter dem Knopf) oder C (große Kacheln); welche Zeilen nachfragen;
-Hinweis auf abgemeldete Stores L1 (Empfehlung), L2 oder L3. Erst danach wird gebaut. Dazu: `NSAppleEventsUsageDescription`
-fehlt in der Info.plist und müsste vor dem Bau mit einem Satz hinein.
+**Gewählt 23.12.:** Blatt A in der Mitte, gebaut auf `claude/ein-aus-04`. Live:
+
+- [ ] Power-Knopf mit der Maus, ⧉ am Pad, M an der Tastatur: dasselbe Blatt. Hoch und runter wählt, Ⓑ oder Esc schließt, der Rahmen steht
+  danach wieder, wo er war. Am Fernseher aus 3 m lesbar.
+- [ ] „Nightforge neu starten“: Steam endet, Nightforge kommt wieder. „Mac schlafen legen“ fragt nach und legt ihn schlafen.
+- [ ] Während eines Downloads ist „Mac schlafen legen“ grau und sagt warum. Während eines Spiels fehlt der Knopf.
+- [ ] Ein Store meldet sich ab: Punkt am Zahnrad, sein Name oben in den Einstellungen.
+
+Für Mac-Neustart und Ausschalten fehlt `NSAppleEventsUsageDescription` in der Info.plist, sie müsste vor dem Bau mit einem Satz hinein.
 
 ### A5. Fragen von macOS vorab (15 min, neues Benutzerkonto)
 

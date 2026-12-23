@@ -82,7 +82,7 @@ struct SignInStage: View {
         HStack(spacing: 22) {
             Button { model.cancelSignIn() } label: {
                 Hint(model.controllerConnected ? .pad(model.padSymbols.back) : .key("esc"),
-                     text: model.launcherMenuOpen || model.showsLauncherCards
+                     text: model.showsLauncherCards
                         ? L10n.t("Cancel, back to the launcher menu") : L10n.t("Cancel"))
                     .contentShape(Rectangle())
             }

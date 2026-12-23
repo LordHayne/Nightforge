@@ -1,7 +1,7 @@
 import AppKit
 
 /// One store as the player sees it: the one state both launcher menus read (the four cards,
-/// `LauncherPage`, and the small menu at the top right, `LauncherMenu`).
+/// `LauncherPage`) and Settings › Stores go by.
 struct LauncherState: Equatable, Identifiable {
     /// How its sign-in stands.
     enum Account: Equatable {
@@ -62,7 +62,7 @@ struct LauncherState: Equatable, Identifiable {
         return .signedIn(name: facts.name)
     }
 
-    /// Counted in the pill's "3/4".
+    /// Counted in Settings › Stores' "3 of 4 signed in".
     var isSignedIn: Bool {
         switch account {
         case .signedIn, .unreachable: return true
@@ -105,17 +105,6 @@ struct LauncherState: Equatable, Identifiable {
         }
     }
 
-    /// The small menu's line under the store's name.
-    var menuStatus: String {
-        let count = games == 1 ? L10n.t("1 game") : L10n.t("%ld games", games)
-        switch account {
-        case .signedIn: return L10n.t("Signed in – %@", count)
-        case .unreachable: return L10n.t("Not reachable – %@", count)
-        case .signedOut: return L10n.t("Signed out – %@", count)
-        case .notSignedIn, .signingIn, .noClient: return status
-        }
-    }
-
     /// The card's button; nil while its sign-in is being finished.
     var action: Action? {
         switch account {
@@ -124,15 +113,6 @@ struct LauncherState: Equatable, Identifiable {
         case .signedIn, .unreachable: return .manage
         case .signedOut: return .signInAgain
         case .noClient: return .getClient
-        }
-    }
-
-    /// The small menu's button; a signed-in store's row has none and leads to its card.
-    var quickAction: Action? {
-        switch account {
-        case .signedIn: return nil
-        case .unreachable: return .retry
-        case .notSignedIn, .signingIn, .signedOut, .noClient: return action
         }
     }
 
@@ -149,7 +129,7 @@ struct LauncherState: Equatable, Identifiable {
         }
     }
 
-    /// The small menu's button, in the room a row has.
+    /// The card's button in a word or two, for the hint bar.
     func shortLabel(_ action: Action) -> String {
         switch action {
         case .signIn, .signInAgain: return L10n.t("Sign In")
@@ -161,8 +141,15 @@ struct LauncherState: Equatable, Identifiable {
 
     /// Where the pad's highlight marks the card.
     static func cardID(_ provider: Provider) -> String { "launcher.\(provider.rawValue)" }
-    /// And the small menu's row.
-    static func rowID(_ provider: Provider) -> String { "launcher.row.\(provider.rawValue)" }
+
+    /// The stores that ended their sign-in, in a sentence – the dot on the gear and the line in Settings › Stores; nil while
+    /// there's none. Never signed in to is a choice and one that can't be reached comes back by itself: neither says a word.
+    static func signedOutLine(_ launchers: [LauncherState]) -> String? {
+        let ended = launchers.filter { $0.account == .signedOut }.map(\.provider.label)
+        guard let last = ended.last else { return nil }
+        guard ended.count > 1 else { return L10n.t("%@ is signed out.", last) }
+        return L10n.t("%@ and %@ are signed out.", ended.dropLast().joined(separator: ", "), last)
+    }
 
     /// Plain type in place of a logo: the app draws no store's mark. A tone of its own per store
     /// (canvas 7.11., "Buchstabe mit Farbring"), in the letter and a ring: no brand colour.
@@ -339,30 +326,7 @@ extension LibraryModel {
         PadFocus.shared.focus(LauncherState.cardID(target))
     }
 
-    /// The small menu at the top right. By pad the highlight starts on its first store to sign in
-    /// to; by mouse there's none, and the menu closes to what was highlighted before.
-    func openLauncherMenu(byPad: Bool = false) {
-        guard !launcherMenuOpen else { return }
-        let focus = PadFocus.shared
-        launcherMenuReturn = focus.focused
-        launcherMenuOpen = true
-        refreshLaunchers()
-        if byPad {
-            focus.focus(LauncherState.rowID(launchers.first { $0.quickAction != nil }?.provider ?? .steam))
-        } else {
-            focus.clear()
-        }
-    }
-
-    /// Esc, B, a click beside it.
-    func closeLauncherMenu() {
-        guard launcherMenuOpen else { return }
-        launcherMenuOpen = false
-        if let back = launcherMenuReturn { PadFocus.shared.focus(back) } else { PadFocus.shared.clear() }
-        launcherMenuReturn = nil
-    }
-
-    /// The card's or the row's button.
+    /// The card's button.
     func perform(_ action: LauncherState.Action, on provider: Provider) {
         lastLauncher = provider
         switch action {
@@ -371,13 +335,6 @@ extension LibraryModel {
         case .manage: managedLauncher = provider
         case .getClient: setUpBattleNet()  // Blizzard's page itself unless `battleNetSetup` is on
         }
-    }
-
-    /// A signed-in store's row: its card, where it's managed.
-    func showLauncher(_ provider: Provider) {
-        closeLauncherMenu()
-        lastLauncher = provider
-        openLaunchers()
     }
 
     /// Opens the store's sign-in, at once.

@@ -11,9 +11,17 @@ struct PowerMenuTest {
                 print("✗ " + message)
             }
         }
-        check(PowerMenu.entries(gameOn: false, downloading: false) == [.sleepMac, .quitNightforge], "nothing going on: both")
-        check(PowerMenu.entries(gameOn: true, downloading: false).isEmpty, "with a game on: neither, the overlay ends games")
-        check(PowerMenu.entries(gameOn: false, downloading: true) == [.quitNightforge], "a download keeps the Mac awake")
+        let quiet = PowerMenu.rows(gameOn: false, downloading: false)
+        check(quiet.map(\.entry) == [.sleepMac, .restartNightforge, .quitNightforge], "the board's three lines, in its order")
+        check(quiet.allSatisfy(\.available) && PowerMenu.start(quiet) == .sleepMac, "nothing going on: all of them, starting at the top")
+        for downloading in [false, true] {
+            let on = PowerMenu.rows(gameOn: true, downloading: downloading)
+            check(on.isEmpty && PowerMenu.start(on) == nil, "with a game on: no line, the overlay ends games")
+        }
+        let loading = PowerMenu.rows(gameOn: false, downloading: true)
+        check(loading.map(\.entry) == quiet.map(\.entry), "a download: the sheet keeps its lines")
+        check(loading.filter { !$0.available }.map(\.entry) == [.sleepMac], "only sleep waits, a download keeps the Mac awake")
+        check(PowerMenu.start(loading) == .restartNightforge, "and the highlight starts below it")
         check(PowerMenu.sleepCommand.path == "/usr/bin/pmset" && PowerMenu.sleepArguments == ["sleepnow"], "the Mac's own way to sleep")
         check(FileManager.default.isExecutableFile(atPath: PowerMenu.sleepCommand.path), "and it's there")
         print(failures == 0 ? "✓ PowerMenu" : "\(failures) failed")

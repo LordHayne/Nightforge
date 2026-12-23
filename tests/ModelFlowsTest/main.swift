@@ -700,13 +700,16 @@ func scansInLine() {
     check(model.openSheets == ["offersConsoleMode"], "the console-mode request is named for wine.log: \(model.openSheets)")
     model.closeAllSheets()
     check(!model.offersConsoleMode, "the console-mode request goes with a quit")
+    model.showsPowerMenu = true
     model.pendingPower = .quitNightforge
     model.closeAllSheets()
-    check(model.pendingPower == nil, "and the small menu's own \"Quit Nightforge?\"")
+    check(!model.showsPowerMenu, "and the power sheet with its own \"Quit Nightforge?\"")
+    model.powerMenuClosed()
+    check(model.pendingPower == nil, "gone, it forgets its question")
     model.errorMessage = "A late word"
     model.showingSettings = true
-    model.pendingPower = .sleepMac
-    check(model.openSheets == ["showingSettings", "errorMessage", "pendingPower"], "what's up, by its state: \(model.openSheets)")
+    model.showsPowerMenu = true
+    check(model.openSheets == ["showingSettings", "errorMessage", "showsPowerMenu"], "what's up, by its state: \(model.openSheets)")
     model.closeAllSheets()
     model.closeAllSheets()  // a quit closes them again while one is up
     check(model.openSheets.isEmpty, "all of them go, and closing twice changes nothing: \(model.openSheets)")

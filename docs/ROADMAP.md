@@ -263,9 +263,9 @@ wenn sie einer Version zugeordnet sind.
         Nightforge neu starten oder beenden, Mac neu starten, ausschalten.
       - Auslöser ist sicher L3+R3. Die Home-/PS-Taste nur zusätzlich, weil macOS 26 sie für sich beansprucht.
         Stand: L3+R3 öffnet das Overlay (Stufe 1, `OverlayView.swift`, seit 0.3.3). Der Schnellmenü-Teil mit Lautstärke,
-        Bildrate und Foto ist das große Overlay auf `claude/overlay-glasblatt-04`. Das kleine Menü oben rechts hat seit
-        0.3.3 „Mac schlafen legen“ und „Nightforge beenden“ (`PowerMenu.swift`, `LauncherViews.swift`); Neustart und
-        Ausschalten fehlen, sie brauchen die Erlaubnis „Automation“ für `loginwindow` (Probe auf `claude/powermenue-04`).
+        Bildrate und Foto ist das große Overlay auf `claude/overlay-glasblatt-04`. Der Power-Knopf oben rechts (`claude/ein-aus-04`,
+        23.12.) hat „Mac schlafen legen“, „Nightforge neu starten“ und „Nightforge beenden“ (`PowerMenu.swift`, `PowerViews.swift`); Neustart
+        und Ausschalten des Mac fehlen, sie brauchen die Erlaubnis „Automation“ für `loginwindow` (Probe auf `claude/powermenue-04`).
       - Den Mac per Controller aus dem echten Ruhezustand wecken geht laut Quellen nicht. Stattdessen ein
         „Couch-Standby“: Der Mac bleibt wach, das Display schläft, eine Pad-Eingabe weckt es.
         **Gebaut** (seit 0.3.3): `IdleAwake.swift` („Mac wach halten“ in Einstellungen › Allgemein, 0 / 15 / 30 / 60 / 120

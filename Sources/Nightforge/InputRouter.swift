@@ -161,6 +161,10 @@ final class InputRouter {
 
     private func handleKey(code: UInt16, chars: String, plain: Bool) -> Bool {
         guard plain, let model, !model.showingOptions, model.macSetup == nil else { return false }
+        // The power sheet: ↑/↓ and Return as with the pad; Esc is its ×, Return on nothing its question's "Cancel".
+        if model.showsPowerMenu, let sheet = Self.mainWindow?.attachedSheet, NSApp.keyWindow === sheet {
+            return handleSheetKey(code, in: sheet)
+        }
         guard let window = NSApp.keyWindow, window.title == "Nightforge" else { return false }
         if model.padKeyboard != nil {
             guard code == 53 else { return false }
@@ -185,7 +189,7 @@ final class InputRouter {
             if code == 53, model.curtainEscapeOpen { model.askAboutStuckStart() }
             return true
         }
-        if model.quickMenu != nil || model.launcherMenuOpen { return handleMenuKey(code, in: window, model) }
+        if model.quickMenu != nil { return handleMenuKey(code, in: window, model) }
         if window.firstResponder is NSText { return false }
         if model.showsLauncherCards, !model.topPanelOpen, handleCardKey(code, in: window, model) { return true }
         if PadRules.panelHasKeys(downloads: model.topPanelOpen, list: model.libraryMenu != nil, lightbox: model.lightbox != nil) {
@@ -240,7 +244,7 @@ final class InputRouter {
             model.showingDownloads.toggle()
             return true
         case "m" where !model.showsFirstStart && model.route != .launchers:
-            model.openLauncherMenu(byPad: true)
+            model.openPowerMenu(byPad: true)
             return true
         default:
             return false
@@ -294,12 +298,27 @@ final class InputRouter {
         return true
     }
 
+    /// The power sheet's lines and answers with the keyboard. What it doesn't take stays the sheet's own (Esc, Tab, Space).
+    private func handleSheetKey(_ code: UInt16, in sheet: NSWindow) -> Bool {
+        let focus = PadFocus.shared
+        switch code {
+        case 125: focus.move(dx: 0, dy: 1, in: sheet)
+        case 126: focus.move(dx: 0, dy: -1, in: sheet)
+        case 123: focus.move(dx: -1, dy: 0, in: sheet)
+        case 124: focus.move(dx: 1, dy: 0, in: sheet)
+        case 36, 76:
+            guard let item = focus.focusedItem(in: sheet) else { return false }
+            item.activate()
+        default: return false
+        }
+        return true
+    }
+
     /// An open quick menu has the keys, as it has the pad: ↑/↓ between its entries, Return, Esc.
-    /// The small launcher menu the same way.
     private func handleMenuKey(_ code: UInt16, in window: NSWindow, _ model: LibraryModel) -> Bool {
         let focus = PadFocus.shared
         switch code {
-        case 53: model.launcherMenuOpen ? model.closeLauncherMenu() : model.closeQuickMenu()
+        case 53: model.closeQuickMenu()
         case 125: focus.move(dx: 0, dy: 1, in: window, within: .panel)
         case 126: focus.move(dx: 0, dy: -1, in: window, within: .panel)
         case 36, 76:
@@ -597,12 +616,11 @@ final class InputRouter {
                                          downloads: model.topPanelOpen, options: model.showingOptions, highlight: highlight,
                                          gamePage: model.route.isDetail || model.showsLauncherCards, awaitingSteam: model.awaitingSteam,
                                          curtain: GameBackdrop.isRaised, curtainEscape: model.curtainEscapeOpen, quickMenu: model.quickMenu != nil,
-                                         launcherMenu: model.launcherMenuOpen, signIn: model.signingIn != nil)
+                                         signIn: model.signingIn != nil)
                 switch PadRules.back(open) {
                 case .overlay: GameOverlay.back()
                 case .signIn: model.cancelSignIn()
                 case .quickMenu: model.closeQuickMenu()
-                case .launcherMenu: model.closeLauncherMenu()
                 case .lightbox: model.lightbox = nil
                 case .list: model.libraryMenu.map(model.closeLibraryMenu)
                 case .downloads: model.closeTopPanel()
@@ -635,7 +653,7 @@ final class InputRouter {
                 self?.openKeyboard(pad)
             }
         }
-        // ⧉: the small launcher menu, on its release (it may be the start of ☰ + ⧉).
+        // ⧉: the power sheet, on its release (it may be the start of ☰ + ⧉).
         pad.buttonOptions?.pressedChangedHandler = { [weak self, weak pad] _, _, pressed in
             MainActor.assumeIsolated { self?.viewButton(pressed, menuDown: pad?.buttonMenu.isPressed ?? false) }
         }
@@ -805,7 +823,7 @@ final class InputRouter {
         haptics.play(moment, on: controller, hand: hand)
     }
 
-    /// ⧉ down or up: let go on its own, it opens or closes the small launcher menu (PadRules.viewButton).
+    /// ⧉ down or up: let go on its own, it opens or closes the power sheet (PadRules.viewButton).
     private func viewButton(_ pressed: Bool, menuDown: Bool) {
         guard !pressed else {
             viewChorded = menuDown
@@ -815,10 +833,10 @@ final class InputRouter {
         guard let model, reach == .app, model.signingIn == nil else { return }
         let others = dialog != nil || model.topPanelOpen || model.libraryMenu != nil || model.quickMenu != nil || model.lightbox != nil
             || keyboardHasPad || curtainCovers
-        switch PadRules.viewButton(menuOpen: model.launcherMenuOpen, levelsFree: !others && reach == .app,
+        switch PadRules.viewButton(menuOpen: model.showsPowerMenu, levelsFree: !others && reach == .app,
                                    firstStart: model.showsFirstStart, cards: model.showsLauncherCards, chorded: viewChorded) {
-        case .open: model.openLauncherMenu(byPad: true)
-        case .close: model.closeLauncherMenu()
+        case .open: model.openPowerMenu(byPad: true)
+        case .close: model.closePowerMenu()
         case .nothing: break
         }
     }
@@ -1182,11 +1200,11 @@ final class InputRouter {
     }
 
     /// Something over the main window's levels that keeps the pad: the downloads panel, a chip's list,
-    /// a game's quick menu, a big screenshot, the launcher menus, a store's sign-in, the curtain.
+    /// a game's quick menu, a big screenshot, the launcher cards, a store's sign-in, the curtain.
     private var panelOpen: Bool {
         guard let model else { return false }
         return model.topPanelOpen || model.libraryMenu != nil || model.quickMenu != nil || model.lightbox != nil
-            || model.launcherMenuOpen || model.showsLauncherCards || model.signingIn != nil || model.padKeyboard != nil
+            || model.showsLauncherCards || model.signingIn != nil || model.padKeyboard != nil
             || curtainCovers
     }
 
@@ -1267,7 +1285,7 @@ final class InputRouter {
     private func primary() {
         guard let model, !model.showingOptions, model.macSetup == nil, model.signingIn == nil else { return }
         // A menu the mouse opened has no highlight yet: the first press shows where you are.
-        if model.quickMenu != nil || model.launcherMenuOpen || model.topPanelOpen {
+        if model.quickMenu != nil || model.topPanelOpen {
             if let main = Self.mainWindow { PadFocus.shared.move(dx: 0, dy: 1, in: main, within: .panel) }
             return
         }
@@ -1325,13 +1343,13 @@ final class InputRouter {
             if step.dx != 0 { model.lightbox?.step(step.dx) }
             return true
         }
-        if model.showsLauncherCards, !model.topPanelOpen, !model.launcherMenuOpen, let main = Self.mainWindow, padWindow === main {
+        if model.showsLauncherCards, !model.topPanelOpen, let main = Self.mainWindow, padWindow === main {
             moveAmongCards(step.dx, step.dy, in: main, model)
             return false
         }
-        // An open panel (downloads, updates, a chip's list, a quick menu, the launcher menus) keeps the pad: its
+        // An open panel (downloads, updates, a chip's list, a quick menu, the launcher cards) keeps the pad: its
         // controls only, entering it from wherever the highlight was.
-        if model.topPanelOpen || model.libraryMenu != nil || model.quickMenu != nil || model.launcherMenuOpen || model.showsLauncherCards,
+        if model.topPanelOpen || model.libraryMenu != nil || model.quickMenu != nil || model.showsLauncherCards,
            let main = Self.mainWindow, padWindow === main {
             PadFocus.shared.move(dx: step.dx, dy: step.dy, in: main, within: .panel)
             return false
@@ -1463,7 +1481,7 @@ struct PadSymbols: Equatable {
     /// ☰: the selected game's options. On a PlayStation pad the drawn capsule (PadGlyph).
     var menu = "line.3.horizontal.circle.fill"
     var stick = "l.joystick.fill"
-    /// ⧉ (View, Create): the small launcher menu; nil on a pad without it.
+    /// ⧉ (View, Create): the power sheet; nil on a pad without it.
     var view: String? = "rectangle.on.rectangle.circle.fill"
     /// The right stick: it scrolls.
     var scroll = "r.joystick.fill"
