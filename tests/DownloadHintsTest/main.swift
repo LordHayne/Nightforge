@@ -56,8 +56,8 @@ struct DownloadHintsTest {
         check(DownloadStanding.silent.rulesOutSleep(listed: true), "on its way with the Mac not held: still none")
         check(!DownloadStanding.paused.rulesOutSleep(listed: true), "paused: the ring says the Mac may sleep, and the menu offers it")
         check(!DownloadStanding.storeStopped("Steam").rulesOutSleep(listed: true), "its store gone: the same")
-        check(((try? String(contentsOfFile: "Sources/Nightforge/LauncherViews.swift", encoding: .utf8)) ?? "").contains("model.downloadStanding.rulesOutSleep(listed: !model.downloads.isEmpty)"),
-              "and the small menu goes by that")
+        check(((try? String(contentsOfFile: "Sources/Nightforge/LibraryModel.swift", encoding: .utf8)) ?? "").contains("PowerMenu.rows(gameOn: gameOnScreen, downloading: downloadStanding.rulesOutSleep(listed: !downloads.isEmpty))"),
+              "and the power menu goes by that")
     }
 
     /// Against the real hold rules: the five minutes a store may be away, and the stores that can't be looked at.
