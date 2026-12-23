@@ -101,6 +101,13 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
 **God of War Ragnarök, Stand 23.12. 23:00:** Mit `SteamDeck=1` (845fe790) ist Sonys Fehler weg, das Spiel zeichnet mit 60 Bildern pro Sekunde. Dafür
 verlangt es einmal die Verknüpfung von Steam und PlayStation im Browser und zeigt nach Berichten immer Xbox-Zeichen (Proton-Eintrag 8107).
 - [ ] Kommt das Pad im Spiel an? Bisher nur „H – Spiel beenden“ gesehen.
+- [ ] **Kästchen im Hintergrund bei hellen Lichtquellen** (Thomas 23:16). Weg: D3DMetal 3.0, 1080p, 60 FPS, MetalFX aus, kein Upscaler (`SMS_TAA`,
+      Native). In der `settings.ini` des Spiels steht aber **alles auf „Low“**, auch Licht, Atmosphäre und Texturen. Vermutung: `SteamDeck=1` lässt
+      das Spiel mit der Voreinstellung für das Steam Deck beginnen, und die groben Stufen für Nebel und Licht sieht man als Kästchen. Probe ohne Bau:
+      im Spiel die Voreinstellung auf „High“ stellen und dieselbe Stelle ansehen. Bleiben sie, D3DMetal prüfen (Tiefengrenzen fehlen dort laut einem
+      Bericht in Apples Forum, Thread 820469; dann D3DMetal 4 dagegenhalten).
+- [ ] Stimmt die Vermutung, soll Nightforge das selbst richten: Ein Spiel, das wegen `SteamDeck=1` niedrig startet, bekommt vor dem ersten Start eine
+      Stufe, die zum Mac passt. Nie über Werte, die der Spieler selbst gewählt hat.
 - [ ] Entscheidung für Thomas: Sonys Laufzeit richtig installieren (dann ist die Anmeldung laut Sony freiwillig). Ihr Installer sucht nach Wine und
       bricht dort nach Berichten ab. Nicht ohne sein Ja. Ein vorgetäuschtes PlayStation-Konto (PsPcSdkEmulator) kommt nicht in Nightforge.
 
