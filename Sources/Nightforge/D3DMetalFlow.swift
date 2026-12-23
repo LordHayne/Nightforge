@@ -359,7 +359,7 @@ struct D3DMetalSheet: View {
         GlassDialog(title, id: "d3dmetal", width: 520) {
             switch dialog.step {
             case .choose: choose
-            case .settingUp(let fraction): progress(fraction.map { L10n.t("Downloading D3DMetal … %ld %%", Int($0 * 100)) }
+            case .settingUp(let fraction): progress(fraction.map { L10n.t("Downloading D3DMetal … %ld%%", Int($0 * 100)) }
                                                     ?? L10n.t("Setting up D3DMetal …"), fraction: fraction)
             case .waitingForApple: waiting
             case .found(let name): found(name)

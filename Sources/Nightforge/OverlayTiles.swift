@@ -49,6 +49,8 @@ struct OverlayDownload: Equatable {
     /// 0…1.
     var fraction: Double
     var secondsLeft: Double?
+    /// Why it isn't getting on, instead of the time left: "Paused", "Preparing …".
+    var note: String?
     /// Further downloads besides this one.
     var others = 0
 }
@@ -215,6 +217,11 @@ enum OverlayRules {
         platform == .mac && onlineOnly ? .hearsPad : .paused
     }
 
+    /// What the overlay may say of it: "paused" only with a process to stop.
+    nonisolated static func said(_ stillness: OverlayStillness?, processes: Int) -> OverlayStillness? {
+        stillness == .paused && processes == 0 ? nil : stillness
+    }
+
     /// A Windows game that only runs online would lose its connection if it stood: it runs on, if our
     /// Wine driver answers that it keeps the pad from it. Without an answer it's stopped like the rest.
     nonisolated static func runsOnIfSilent(platform: Platform, onlineOnly: Bool) -> Bool {
@@ -266,7 +273,7 @@ enum OverlayRules {
 
     /// "60 %", or "Sound off" while muted.
     nonisolated static func volumeLabel(_ volume: SystemVolume.State) -> String {
-        volume.muted ? L10n.t("Sound off") : "\(Int((volume.volume * 100).rounded())) %"
+        volume.muted ? L10n.t("Sound off") : Format.percent(Int((volume.volume * 100).rounded()))
     }
 
     /// The volume after one press left (-1) or right (1), a sixteenth as the Mac's keys go; nil when the
@@ -347,14 +354,32 @@ enum OverlayRules {
 
     // MARK: Download
 
+    /// The one to show of `downloads` (in the library's order): one that gets on before one that is paused or waits for room,
+    /// which stood there with its percent as if it were loading. Its words are the downloads panel's.
+    static func download(of downloads: [Game], rates: [GameID: DownloadRate], storeStopped: Bool) -> OverlayDownload? {
+        func rests(_ game: Game) -> Bool { storeStopped || game.downloadPaused || game.downloadNeedsSpace != nil }
+        func fraction(_ game: Game) -> Double? {
+            if case .downloading(let fraction) = game.install { return fraction }
+            return nil
+        }
+        let moving = downloads.filter { !rests($0) }
+        guard let game = moving.first(where: { fraction($0) != nil }) ?? moving.first ?? downloads.first else { return nil }
+        let note = game.downloadNeedsSpace != nil ? L10n.t("Paused – not enough space") : game.downloadPaused ? L10n.t("Paused")
+            : storeStopped ? L10n.t("Stopped") : fraction(game) == nil ? L10n.t("Preparing …") : nil
+        return OverlayDownload(name: game.name, fraction: fraction(game) ?? 0,
+                               secondsLeft: note == nil ? rates[game.gameID]?.secondsLeft(total: Double(game.sizeOnDisk)) : nil,
+                               note: note, others: downloads.count - 1)
+    }
+
     /// "62 %" beside the card's title.
     nonisolated static func downloadPercent(_ download: OverlayDownload) -> String {
-        "\(Int((min(max(download.fraction, 0), 1) * 100).rounded(.down))) %"
+        Format.percent(Int((min(max(download.fraction, 0), 1) * 100).rounded(.down)))
     }
 
     /// "Valheim · 8 min left", and how many more.
     nonisolated static func downloadLine(_ download: OverlayDownload) -> String {
         var parts = [download.name]
+        if let note = download.note { parts.append(note) }
         if let seconds = download.secondsLeft { parts.append(L10n.t("%@ left", DownloadRate.duration(seconds))) }
         if download.others > 0 { parts.append(L10n.t("%ld more", download.others)) }
         return parts.joined(separator: " · ")
@@ -447,7 +472,7 @@ private struct OverlayVolumeTile: OverlayTile {
 }
 
 /// The graphics choice for the game's next start: the options sheet's two stellungen, Automatic and Fastest. A game
-/// on Custom or another choice shows it and keeps it: a press does nothing (its values are the player's own).
+/// on Custom or another choice shows it and keeps it (its values are the player's own): nothing to press, so the pad goes past.
 private struct OverlayFramesTile: OverlayTile {
     let id = "frames"
     let zone = OverlayZone.control
@@ -458,8 +483,9 @@ private struct OverlayFramesTile: OverlayTile {
     }
 
     func focus(in context: OverlayContext) -> OverlayFocus? {
-        OverlayFocus(id: "overlay.frames", activate: { MainActor.assumeIsolated { GameOverlay.chooseMode(by: 1, wrap: true) } },
-                     adjust: { dx in MainActor.assumeIsolated { GameOverlay.chooseMode(by: dx) } })
+        guard OverlayRules.canSwitchMode(context.preset) else { return nil }
+        return OverlayFocus(id: "overlay.frames", activate: { MainActor.assumeIsolated { GameOverlay.chooseMode(by: 1, wrap: true) } },
+                            adjust: { dx in MainActor.assumeIsolated { GameOverlay.chooseMode(by: dx) } })
     }
 
     @MainActor func view(in context: OverlayContext, metrics m: OverlayMetrics) -> AnyView {
@@ -514,10 +540,11 @@ private struct OverlayDownloadTile: OverlayTile {
         return AnyView(VStack(alignment: .leading, spacing: m(12)) {
             OverlayCardLine(title: title, value: OverlayRules.downloadPercent(download), metrics: m)
             OverlayLevel(value: CGFloat(download.fraction), metrics: m, tint: NightforgeMark.seamColor, knob: false)
+            // The time left stands last: never cut off behind a long name.
             Text(OverlayRules.downloadLine(download))
                 .font(size: m.text(24))
                 .foregroundStyle(Theme.muted)
-                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
         })
     }
 }
@@ -541,6 +568,7 @@ struct OverlayCardLine: View {
                     .font(size: metrics.text(26), weight: .semibold)
                     .foregroundStyle(Theme.ink)
                     .lineLimit(1)
+                    .minimumScaleFactor(OverlaySegments.give)
             }
         }
     }
@@ -560,7 +588,8 @@ private struct OverlayLevel: View {
             let filled = geo.size.width * min(max(value, 0), 1)
             ZStack(alignment: .leading) {
                 Capsule().fill(.white.opacity(0.16))
-                Capsule().fill(tint).frame(width: max(height, filled))
+                // Never narrower than the knob over it: at 0 a sliver looked out beside it.
+                Capsule().fill(tint).frame(width: max(knob ? m(30) : height, filled))
                 if knob {
                     Circle()
                         .fill(tint)
@@ -578,6 +607,9 @@ private struct OverlayLevel: View {
 
 /// Automatic · Fastest, the one chosen lit; Off · On on the HUD's card (`label`).
 struct OverlaySegments: View {
+    /// Larger text may give back what it grew by, never more: 1.6 × 0.7 is still over the board's sizes.
+    static let give: CGFloat = 0.7
+
     let values: [Int]
     let chosen: Int?
     let metrics: OverlayMetrics
@@ -592,6 +624,8 @@ struct OverlaySegments: View {
                     .font(size: m.text(24), weight: on ? .bold : .regular)
                     .foregroundStyle(on ? Theme.night : Theme.ink.opacity(0.8))
                     .lineLimit(1)
+                    .minimumScaleFactor(Self.give)
+                    .padding(.horizontal, m(12))
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, m(10))
                     .background(Capsule().fill(on ? Theme.ink.opacity(0.92) : .clear))
@@ -619,7 +653,7 @@ private struct OverlayPadBadge: View {
                         .foregroundStyle(Theme.sodium)
                 }
                 OverlayBattery(level: CGFloat(battery), low: low, metrics: m)
-                Text("\(Int((battery * 100).rounded())) %")
+                Text(Format.percent(Int((battery * 100).rounded())))
                     .foregroundStyle(low ? Theme.sodium : Theme.ink.opacity(0.85))
             } else {
                 Image(systemName: "gamecontroller.fill")

@@ -16,7 +16,23 @@ ist (`Game.takesNow`), und Epic-Spiele nach einem Update mit ihrem Ordner statt 
 (`readAhead`); „Download“ statt „Herunterladen“ neben einer Größe; Tastenhilfe nennt „Ein/Aus“; „0 GB frei“ statt „– frei“.
 - [ ] Live nach dem Einspielen: Speicher-Tab, Schilder in der Bibliothek kurz nach dem Start, Startseite während eines Downloads.
 - [ ] Einstellungen: Vorschlag zu Ordnung und Texten liegt Thomas vor (23.12.), erst nach seiner Wahl bauen.
-- [ ] Noch nicht angesehen: Update-Liste, Schnellmenü, Overlay im Spiel, englische Fassung, größerer Text.
+
+**Zweiter Teil (23.12., `claude/audit-rest-04-fa3b42`), ohne laufendes Programm geprüft:**
+- **Update-Liste:** Größe und Prozent meinen jetzt dasselbe, das ganze Update (`Game.updateSize`), auch wenn Nightforge mittendrin öffnet.
+  „Kein Platz“ nennt nie mehr zwei Zahlen, die sich widersprechen (`PlayerUpdateText.noRoom`). Während ein Spiel umzieht, steht der wahre Grund da
+  (`Wait.move`). „Spielen“ aus Dock oder Mitteilung sagt, dass zuerst das Update kommt.
+- **Schnellmenü:** folgt dem großen Knopf (`GameMenu.State.busy`), bietet „Weiter laden“, wenn Steam aus Platzmangel hielt, lange Zeilen
+  brechen um. Fund daneben: Die Hinweisleiste zeigte beim Umzug eines Spiels ungefragt Meldungen (`heldByMove` fragt jetzt still).
+- **Menü im Spiel:** Ⓑ und „Abbrechen“ in „Beenden?“ führen bei „Startet nicht?“ zurück statt in ein leeres Feld; „angehalten“ nur, wenn etwas
+  angehalten ist; die Download-Karte zählt weiter und nennt „Pausiert“, „zu wenig Platz“ oder „Steht“; am Fernseher war „Zu Nightforge“ und
+  „Spiel beenden“ abgeschnitten, die Knöpfe stehen dort jetzt untereinander (`OverlayPair`).
+- **Texte:** Prozent „38%“ auf Englisch, „38 %“ auf Deutsch (`Format.percent`); zwei Meldungen nannten den Reiter „Stores“, den es nicht mehr gibt;
+  Einzahl bei 1 Spiel, 1 Bild, 1 auf GeForce Now; ein Name je Sache (Problembericht, Konto, Sofa, „Try Again“, „Nightforges Menü“ statt „Overlay“).
+- **Größerer Text:** `tests/MenuTextTest` zeichnet Menü im Spiel, Schnellmenü und Update-Liste in allen Stufen auf Deutsch und Englisch und misst,
+  ob die Wörter in ihre Knöpfe passen.
+- [ ] Live: L3+R3 am Fernseher (zwei Knöpfe untereinander, mit dem Pad erreichbar), Download-Karte während eines Downloads, bei „Startet nicht?“
+  „Spiel beenden“ und dann Ⓑ, Schnellmenü während eines Starts, Update-Liste während eines echten Steam-Updates.
+- [ ] 44 Texte in `Strings.swift` nennt kein Code mehr, meist Reste früherer Vorhänge. Vor dem Aufräumen prüfen, ob die Online-Listen einen davon brauchen.
 
 **Einstellungen neu geordnet (23.12., Thomas: „ja zu den einstellungen“):** kürzere Texte, Gruppen „Spiele“, „Nightforge“,
 „Konsolenmodus“, „Grafik“, „Beim Spielen“, „Mac“; „Schön & flüssig“ heißt „Bild automatisch optimieren“; „Beim Anmelden
@@ -580,7 +596,7 @@ directly through its full path“), und Nightforge reichte sie bei jedem Start d
   Overlay wachsen mit der Schrift (`scaledWidth`, nie über das Fenster hinaus); `Segmented` bricht in Zeilen um, wenn es nicht passt.
 - [x] **Geprüft ohne Start:** `tests/TextScaleRenderTest` zeichnet Optionen mit „Erweitert“, die breitesten Zeilen, Einstellungen, Bibliothek
   und Spielkarte bei 1920 × 1080 in allen vier Stufen offscreen und prüft, dass nichts über das Blatt hinausreicht (mit dem alten Code rot).
-  Bilder: `NIGHTFORGE_RENDER_OUT=<Ordner> tests/TextScaleRenderTest/run.sh`.
+  Bilder: `NIGHTFORGE_RENDER_OUT=<Ordner> tests/TextScaleRenderTest/run.sh`. Die Menüs zeichnet `tests/MenuTextTest` (23.12.).
 - [x] **Steuerelemente wachsen mit (14.12., `claude/testbau-dienstag-04`):** Der Schalter `GlassSwitch` (alle ~20 `Toggle` der Einstellungen,
   Optionen, Startseitenquellen laufen über `GlassSwitchStyle`) und das Kästchen `GlassCheckboxStyle` (LibraryView:943) wachsen mit `textScale`.
   Die drei Auswahlmenüs der Einstellungen (Sprache, „Keep the Mac awake“, „After Launch“; SettingsView, `ChoiceRow`) sind über 1,18 (also am

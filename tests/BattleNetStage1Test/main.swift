@@ -225,7 +225,7 @@ struct BattleNetStage1Test {
             check(!phase.title.isEmpty && !phase.hint.isEmpty && !phase.title.contains("%"), "its words in \(language): \(phase.title)")
             check(phase.curtainTitle == phase.title && phase.curtainSentence == phase.hint, "the player acts: the curtain says where")
             for text in ["Update in Battle.net", "Update in Battle.net · %@", "%@ isn't in Battle.net's list any more, so it didn't start.",
-                         "The update of %@ didn't finish. Press Play to try again."] {
+                         "The update of %@ didn't finish. Start the game again to try once more."] {
                 check(language == "english" || L10n.t(text) != text, "German for “\(text)”")
             }
         }

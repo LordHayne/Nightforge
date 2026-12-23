@@ -290,7 +290,7 @@ struct LibraryToolbar: View {
     }
 }
 
-/// "up to date 2 min ago" beside the library's count: when the last scan finished – or that one
+/// "updated 2 min ago" beside the library's count: when the last scan finished – or that one
 /// is running.
 enum ScanFreshness {
     static func text(lastScan: Date?, scanning: Bool, now: Date = Date()) -> String? {
@@ -298,11 +298,11 @@ enum ScanFreshness {
         guard let lastScan else { return nil }
         let minutes = max(0, Int(now.timeIntervalSince(lastScan) / 60))
         switch minutes {
-        case ..<1: return L10n.t("up to date just now")
-        case ..<60: return L10n.t("up to date %ld min ago", minutes)
-        case ..<1440: return L10n.t("up to date %ld h ago", Int((Double(minutes) / 60).rounded()))
-        case ..<2880: return L10n.t("up to date since yesterday")
-        default: return L10n.t("up to date %ld days ago", minutes / 1440)
+        case ..<1: return L10n.t("updated just now")
+        case ..<60: return L10n.t("updated %ld min ago", minutes)
+        case ..<1440: return L10n.t("updated %ld h ago", Int((Double(minutes) / 60).rounded()))
+        case ..<2880: return L10n.t("updated yesterday")
+        default: return L10n.t("updated %ld days ago", minutes / 1440)
         }
     }
 }
@@ -380,8 +380,8 @@ private struct LibrarySearchField: View {
                         .background(Color.white.opacity(0.15), in: Circle())
                 }
                 .buttonStyle(.plain)
-                .help(L10n.t("Clear search"))
-                .accessibilityLabel(L10n.t("Clear search"))
+                .help(L10n.t("Clear Search"))
+                .accessibilityLabel(L10n.t("Clear Search"))
             } else {
                 Text("⌘F")
                     .font(size: 11, weight: .semibold)

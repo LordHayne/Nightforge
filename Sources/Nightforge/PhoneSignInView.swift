@@ -41,7 +41,7 @@ struct PhoneSignInCard: View {
                     .font(size: 13, weight: .medium)
                     .foregroundStyle(Theme.muted)
             case .expired:
-                Text(L10n.t("The code has run out."))
+                Text(L10n.t("The code has expired."))
                     .displayFont(19)
                     .foregroundStyle(Theme.ink)
                 Button(action: renew) {

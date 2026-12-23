@@ -64,6 +64,9 @@ func after(_ seconds: TimeInterval) -> Date { start.addingTimeInterval(seconds) 
     check(failures.filter(\.leavesItToTheStart) == [.offline, .steam(.signIn), .steam(.notBegun), .steam(.stalled)],
           "no room and a stop halfway keep \"Update\", the rest leave it to the start")
     check(Rules.shortfall(pending: 5, free: 4) == 1 && Rules.shortfall(pending: 5, free: 5) == nil && Rules.shortfall(pending: 0, free: 0) == nil, "room")
+    var staged = UpdateState(flags: 6, toDownload: 1_000, downloaded: 400)
+    (staged.toStage, staged.staged) = (9_000, 1_000)
+    check(Rules.needs(staged, pending: 600) == 8_000 && Rules.needs(nil, pending: 600) == 600 && Rules.needs(nil, pending: nil) == 0, "what Steam unpacks counts, not only what it downloads")
     check(Rules.percent(0.386) == 38 && Rules.percent(1.4) == 100 && Rules.percent(-1) == 0 && Rules.percent(nil) == nil, "whole percent")
 }
 
@@ -86,7 +89,7 @@ let through = UpdateState(flags: 4, toDownload: 1000, downloaded: 1000, targetBu
 
     // What a restart would cut off.
     let obstacles: [(String, PlayerUpdate.Wait, (inout Facts) -> Void)] = [
-        ("a game", .game, { $0.gameBusy = true }), ("Steam for Mac", .macSteam, { $0.macBusy = true }), ("a move", .others, { $0.moving = true }),
+        ("a game", .game, { $0.gameBusy = true }), ("Steam for Mac", .macSteam, { $0.macBusy = true }), ("a move", .move, { $0.moving = true }),
         ("another game's download", .others, { $0.others = 5 }), ("no process list", .steam, { $0.steamRunning = nil }),
         ("a save on its way", .steam, { $0.savesPending = true }), ("Steam signing in", .steam, { $0.signedIn = false }),
     ]
@@ -507,7 +510,18 @@ func manifest(_ appID: Int, _ name: String, flags: Int = 6, behavior: String = "
     model.play(waits)
     check(model.playerUpdates.update(of: waits.gameID)?.startsAfter == true, "twice doesn't take it back")
     await model.playerUpdates.callOff(waits.gameID)
+    // In the library nothing under a button says it: a short word does. On its page the line there does.
+    model.goLibrary()
+    Toasts.shared.dismiss()
     model.perform(.play, on: waits)
+    check(Toasts.shared.current?.message == L10n.t("%@ starts after its update", "Waits"), "Play in the library with an update open: it says when it starts (\(Toasts.shared.current?.message ?? "-"))")
+    Toasts.shared.dismiss()
+    model.perform(.play, on: waits)
+    check(Toasts.shared.current != nil, "pressed again: said again, not nothing")
+    Toasts.shared.dismiss()
+    model.openDetail()
+    model.perform(.play, on: waits)
+    check(Toasts.shared.current == nil, "on its page the line under the button says it")
     check(model.playerUpdates.update(of: waits.gameID)?.startsAfter == true && model.launchingID == nil && !GameBackdrop.isRaised, "\"Play\" in the quick menu too")
     await model.playerUpdates.callOff(waits.gameID)
 
@@ -523,12 +537,15 @@ func manifest(_ appID: Int, _ name: String, flags: Int = 6, behavior: String = "
         UserDefaults.standard.set(language.rawValue, forKey: AppLanguage.storageKey)
         check(PlayerUpdateText.button(.loading(38)).contains("38"), "\(language): how far")
         for startsAfter in [false, true] {
-            for wait in [PlayerUpdate.Wait.steam, .others, .game, .macSteam] {
+            for wait in [PlayerUpdate.Wait.steam, .others, .move, .game, .macSteam] {
                 let line = PlayerUpdateText.line(PlayerUpdate(id: .epic("a"), name: "A", phase: .waiting(wait), startsAfter: startsAfter, pressed: start))
                 check(line.count < 110, "\(language): a short line: \(line)")
             }
         }
         check(PlayerUpdateText.gaveUp(.offline, provider: .epic)?.contains("Epic") == true && PlayerUpdateText.gaveUp(.stopped("x"), provider: .epic) == nil, "\(language): why")
+        let known = PlayerUpdateText.noRoom("A", needs: 9_000_000_000, free: 2_000_000_000), unknown = PlayerUpdateText.noRoom("A", needs: 1_000_000_000, free: 2_000_000_000)
+        check(known.contains(Format.bytes(9_000_000_000)) && known.contains(Format.bytes(2_000_000_000)), "\(language): both figures: \(known)")
+        check(!unknown.contains(Format.bytes(1_000_000_000)) && unknown.contains(Format.bytes(2_000_000_000)), "\(language): never less than is free: \(unknown)")
     }
     UserDefaults.standard.removeObject(forKey: AppLanguage.storageKey)
 }

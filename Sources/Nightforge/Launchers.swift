@@ -99,8 +99,8 @@ struct LauncherState: Equatable, Identifiable {
     private var pitch: String {
         switch provider {
         case .steam: return L10n.t("Your Steam library, Mac and Windows versions alike")
-        case .epic: return L10n.t("Your Epic games, Nightforge downloads them itself")
-        case .gog: return L10n.t("Games without copy protection, Nightforge downloads them itself")
+        case .epic: return L10n.t("Your Epic games – Nightforge downloads them itself")
+        case .gog: return L10n.t("Games without copy protection – Nightforge downloads them itself")
         case .battlenet: return L10n.t("Starts what Battle.net for Mac has installed: WoW, Hearthstone and more. Overwatch runs through Steam.")
         }
     }

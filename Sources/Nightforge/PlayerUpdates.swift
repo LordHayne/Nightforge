@@ -9,6 +9,8 @@ struct PlayerUpdate: Equatable, Identifiable {
         case steam
         /// Its store loads something else first.
         case others
+        /// A game moves to another drive, with Steam stopped for it.
+        case move
         /// A game runs or starts; a Steam restart would end it.
         case game
         /// Steam for Mac has the account.
@@ -117,6 +119,11 @@ enum PlayerUpdateRules {
     /// doesn't fit; Steam, legendary and gogdl check the rest themselves, as they know what they unpack.
     static func shortfall(pending: Int64, free: Int64) -> Int64? {
         pending > free ? pending - free : nil
+    }
+
+    /// The room Steam found missing: what it unpacks beside the game, often more than it downloads. 0 when nothing says.
+    static func needs(_ update: UpdateState?, pending: Int64?) -> Int64 {
+        max(update.map { max($0.toDownload - $0.downloaded, $0.toStage - $0.staged).clampedBytes } ?? 0, pending ?? 0)
     }
 
     static func percent(_ fraction: Double?) -> Int? { fraction.map { Int(min(max($0, 0), 1) * 100) } }
@@ -238,7 +245,7 @@ struct SteamUpdateWish {
     private mutating func obstacle(_ facts: Facts, now: Date) -> PlayerUpdate.Wait? {
         if facts.gameBusy { return .game }
         if facts.macBusy { return .macSteam }
-        if facts.moving { return .others }
+        if facts.moving { return .move }
         if facts.steamRunning == nil || facts.savesPending { return .steam }
         if let others = facts.others {
             if others != othersBytes { (othersBytes, othersMoved) = (others, now) }
@@ -438,6 +445,7 @@ final class PlayerUpdater: ObservableObject {
         switch wait {
         case .steam: return "Steam comes up, or hasn't begun with it"
         case .others: return "something else loads first"
+        case .move: return "a game moves to another drive"
         case .game: return "a game runs or starts"
         case .macSteam: return "Steam for Mac has the account"
         }
@@ -473,7 +481,7 @@ final class PlayerUpdater: ObservableObject {
     private func holdAwake() {
         work?.keepAwake(playerUpdate: updates.first { update in
             switch update.phase {
-            case .loading, .waiting(.steam), .waiting(.others): return true
+            case .loading, .waiting(.steam), .waiting(.others), .waiting(.move): return true
             case .waiting(.game), .waiting(.macSteam): return false
             }
         }?.name)

@@ -166,21 +166,23 @@ extension LibraryModel {
         move?.progress.cancel()
     }
 
-    /// A start or download that has to wait for the move under way: the game itself, or one whose
-    /// Steam is stopped meanwhile. Says so.
-    func waitsForMove(_ game: Game) -> Bool {
-        guard let move else { return false }
-        let moving = move.game
+    /// A start or download the move under way is in the way of: the game itself, or one whose Steam is stopped
+    /// meanwhile. For views, which only ask.
+    func heldByMove(_ game: Game) -> Bool {
+        guard let moving = move?.game else { return false }
         // legendary notes the moved game's place at the end and installs one thing at a time.
-        let waits = game.holds(moving.id)
+        return game.holds(moving.id)
             || moving.provider == .steam && game.provider == .steam && game.platform == moving.platform
             || moving.provider == .epic && game.provider == .epic && !game.isInstalled
-        if waits {
-            Toasts.shared.show(game.holds(moving.id) ? L10n.t("%@ is moving – it plays once it's in its new place.", moving.name)
-                               : moving.provider == .steam ? L10n.t("Steam is closed while %@ moves – a moment, please.", moving.name)
-                               : L10n.t("%@ is moving – the download starts once it's done.", moving.name))
-        }
-        return waits
+    }
+
+    /// The same for a press, which hears why nothing happens. Nothing is kept for later: it's the player's to press again.
+    func waitsForMove(_ game: Game) -> Bool {
+        guard heldByMove(game), let moving = move?.game else { return false }
+        Toasts.shared.show(game.holds(moving.id) ? L10n.t("%@ is still being moved. You can play it once that's done.", moving.name)
+                           : moving.provider == .steam ? L10n.t("Steam is closed while %@ moves – a moment, please.", moving.name)
+                           : L10n.t("%@ is still being moved. You can download once that's done.", moving.name))
+        return true
     }
 
     private func performMove(_ game: Game, to target: MoveTarget, progress: CopyProgress) async throws -> [URL] {

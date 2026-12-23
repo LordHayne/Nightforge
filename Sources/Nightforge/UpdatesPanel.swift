@@ -13,7 +13,7 @@ extension LibraryModel {
 
     func refreshUpdates() {
         let games = allGames.filter(\.isInstalled).map { game in
-            UpdatesRules.Known(id: game.gameID, name: game.name, update: game.pendingUpdate,
+            UpdatesRules.Known(id: game.gameID, name: game.name, update: game.pendingUpdate, whole: game.updateSize,
                                quiet: game.antiCheatBlock != nil || game.isVROnly || hiddenGames.contains(game.gameID))
         }
         var loads = updatesBoard.steam
@@ -283,7 +283,7 @@ struct UpdatesPanel: View {
     /// "4.56 GB · 38 %", as much as is known.
     static func state(_ row: UpdatesList.Row, waiting: Bool) -> String? {
         if waiting { return L10n.t("waiting") }
-        let parts = [row.size > 0 ? Format.bytes(row.size) : nil, row.percent.map { "\($0) %" }].compactMap { $0 }
+        let parts = [row.size > 0 ? Format.bytes(row.size) : nil, row.percent.map(Format.percent)].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 }

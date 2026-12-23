@@ -225,7 +225,7 @@ enum SignInWords {
     /// What it takes in a client's own window.
     static func window(_ provider: Provider) -> String {
         provider == .battlenet
-            ? L10n.t("Battle.net needs a keyboard once: mail address and password go into Blizzard's window, not through Nightforge.")
+            ? L10n.t("Battle.net needs a keyboard once: email address and password go into Blizzard's window, not through Nightforge.")
             : L10n.t("Scan the QR code in Steam's window with the Steam app on your phone. No typing needed.")
     }
 

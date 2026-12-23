@@ -165,6 +165,15 @@ struct GameMenuTest {
         let downloading = game(4, "Palworld", .downloading(0.4))
         check(list(downloading) == [.addLater, .pin, .reveal, .hide, .cancelDownload], "downloading: \(list(downloading))")
 
+        let full = game(4, "Palworld", .downloading(0.4)) { $0.downloadNeedsSpace = 9 }
+        check(list(full) == [.resumeDownload, .addLater, .pin, .reveal, .hide, .cancelDownload], "stopped for lack of room: it carries on from here too: \(list(full))")
+
+        // Starting, being uninstalled: the big button does nothing new, so nothing stands for it here.
+        state = usual
+        state.busy = true
+        check(list(installed, state) == [.addLater, .pin, .reveal, .hide, .addShortcut, .uninstall], "starting: no Play that does nothing: \(list(installed, state))")
+        check(!list(missing, state).contains(.download) && !list(full, state).contains(.resumeDownload), "nor Download")
+
         check(list(game(5, "On Sale", .inStore), GameMenu.State()) == [.storePage], "a store hit: its page and nothing of the player's")
         check(list(game(5, "Free", .inStore) { $0.storeFree = true }, GameMenu.State()) == [.addForFree, .storePage], "free in the store")
 
@@ -175,6 +184,9 @@ struct GameMenuTest {
         state = usual
         state.running = true
         check(list(blocked, state).first == .switchToGame, "but a running game can be gone back to")
+
+        let streamed = game(6, "Fortnite", .installed) { $0.antiCheatBlock = AntiCheatBlock(antiCheat: ["EAC"], geforceNow: "123") }
+        check(list(streamed, state).first == .switchToGame, "running here, though GeForce Now has it: back to it, as the big button does")
 
         var waiting = AntiCheatBlock(antiCheat: [], geforceNow: nil)
         waiting.notYet = "not yet"

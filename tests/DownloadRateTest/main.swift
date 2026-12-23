@@ -162,9 +162,9 @@ struct DownloadRateTest {
 
         // The panel: how far on one line, how fast and how long still on the next (one line cut the time off).
         let status = DownloadsPanel.status(fraction: 0.155, total: 4_110_000_000, rate: steady)
-        check(status.progress == "15 % of 4.11 GB" && status.speed?.hasPrefix("12 MB/s · ") == true && status.speed?.hasSuffix(" left") == true,
+        check(status.progress == "15% of 4.11 GB" && status.speed?.hasPrefix("12 MB/s · ") == true && status.speed?.hasSuffix(" left") == true,
               "progress, then speed and time left: \(status)")
-        check(DownloadsPanel.status(fraction: 0.4, total: 0, rate: nil) == ("40 %", nil), "no size, no speed yet")
+        check(DownloadsPanel.status(fraction: 0.4, total: 0, rate: nil) == ("40%", nil), "no size, no speed yet")
 
         // "Last played just now" – also for a date a moment ahead of the clock, not "in 0 seconds".
         check(Format.room(0) == "0 GB" && Format.bytes(0) == "–" && Format.room(5_000_000_000) == Format.bytes(5_000_000_000), "no room left is 0 GB")

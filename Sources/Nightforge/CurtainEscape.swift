@@ -105,8 +105,8 @@ enum CurtainEscape {
         let symbols = pad.map { [$0.back] } ?? []
         switch reason {
         case .ownUpdate:
-            return LaunchTip(symbols: symbols, text: pad == nil ? L10n.t("Esc stops for now, the update carries on next time")
-                                                                : L10n.t("Stop for now, the update carries on next time"))
+            return LaunchTip(symbols: symbols, text: pad == nil ? L10n.t("Esc stops for now – the update carries on next time")
+                                                                : L10n.t("Stop for now – the update carries on next time"))
         case .ownSaves, .steamAsks, .starterOpen, .settingUp:
             return LaunchTip(symbols: symbols, text: pad == nil ? L10n.t("Esc takes you back to Nightforge") : L10n.t("Back to Nightforge"))
         case .storeQuiet, .updating, .updateStuck:
@@ -135,7 +135,7 @@ enum CurtainEscape {
         case .updating:
             return L10n.t("Steam keeps updating and starts the game afterwards.")
         case .updateStuck:
-            return L10n.t("The update carries on once Steam can, your saves stay as they are.")
+            return L10n.t("The update carries on once Steam can. Your saves stay as they are.")
         }
     }
 }

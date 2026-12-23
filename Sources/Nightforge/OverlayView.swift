@@ -95,7 +95,7 @@ struct OverlayView: View {
         hints(m)
     }
 
-    /// Continue Playing over the width, Quit Game and Go to Nightforge side by side under it; a restart above
+    /// Continue Playing over the width, Quit Game and Go to Nightforge side by side under it (`OverlayPair`); a restart above
     /// them all when a controller came late (OverlayRules.ways).
     private func ways(_ m: OverlayMetrics) -> some View {
         VStack(spacing: m(16)) {
@@ -104,7 +104,7 @@ struct OverlayView: View {
             }
             choice("overlay.continue", L10n.t("Continue Playing"), tint: state.lateController ? nil : Theme.sodium,
                    preferred: !state.lateController, m) { GameOverlay.resume() }
-            HStack(spacing: m(16)) {
+            OverlayPair(spacing: m(16), padding: OverlayButtonStyle.padding(m)) {
                 choice("overlay.quit", L10n.t("Quit Game"), m) { GameOverlay.askQuit() }
                 choice("overlay.nightforge", L10n.t("Go to Nightforge"), m) { GameOverlay.toNightforge() }
             }
@@ -241,7 +241,7 @@ struct OverlayView: View {
             .font(size: detail)
             .foregroundStyle(Theme.muted)
             .fixedSize(horizontal: false, vertical: true)
-        HStack(spacing: m.map { $0(12) } ?? 12) {
+        OverlayPair(spacing: m.map { $0(12) } ?? 12, padding: OverlayButtonStyle.padding(m)) {
             choice("overlay.cancel", L10n.t("Cancel"), preferred: true, m) { GameOverlay.back() }
             choice("overlay.confirmQuit", L10n.t("Quit Game"), tint: Theme.danger, m) { GameOverlay.quit() }
         }
@@ -374,18 +374,62 @@ struct OverlayCard: View {
     }
 }
 
+/// Two buttons side by side, equally wide – or below each other where one's words don't fit its half: in a TV's
+/// text sizes "Go to Nightforge" was cut off (audit of 23.12.).
+struct OverlayPair: Layout {
+    /// How much a button's words may give before the two go below each other.
+    static let give: CGFloat = 0.86
+
+    let spacing: CGFloat
+    /// Beside a button's words, on each side: that part doesn't give.
+    let padding: CGFloat
+
+    static func sideBySide(_ ideal: [CGFloat], width: CGFloat, spacing: CGFloat, padding: CGFloat) -> Bool {
+        let share = (width - spacing * CGFloat(max(ideal.count - 1, 0))) / CGFloat(max(ideal.count, 1))
+        // A point to spare: the words shrink in steps.
+        return ideal.allSatisfy { ($0 - 2 * padding) * give + 2 * padding + 1 <= share }
+    }
+
+    private func frames(_ subviews: Subviews, width: CGFloat?) -> [CGRect] {
+        let ideal = subviews.map { $0.sizeThatFits(.unspecified) }
+        let count = CGFloat(max(ideal.count, 1))
+        let width = width ?? (ideal.map(\.width).max() ?? 0) * count + spacing * (count - 1)
+        if Self.sideBySide(ideal.map(\.width), width: width, spacing: spacing, padding: padding) {
+            let share = (width - spacing * (count - 1)) / count
+            return ideal.enumerated().map { CGRect(x: CGFloat($0) * (share + spacing), y: 0, width: share, height: $1.height) }
+        }
+        var y: CGFloat = 0
+        return ideal.map { size in
+            defer { y += size.height + spacing }
+            return CGRect(x: 0, y: y, width: width, height: size.height)
+        }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        frames(subviews, width: proposal.width).reduce(CGRect.zero) { $0.union($1) }.size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (subview, frame) in zip(subviews, frames(subviews, width: bounds.width)) {
+            subview.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), proposal: ProposedViewSize(frame.size))
+        }
+    }
+}
+
 /// Solid, without the glass's frosted backdrop, which would blur the game behind live.
 private struct OverlayButtonStyle: ButtonStyle {
     var tint: Color?
     var metrics: OverlayMetrics?
 
+    static func padding(_ metrics: OverlayMetrics?) -> CGFloat { metrics.map { $0(18) } ?? 16 }
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(size: metrics.map { $0.text(28) } ?? 16, weight: .semibold)
-            // Two side by side in the leaf: a long word may give a little, never under a TV's 24.
+            // Two side by side: a long word may give a little, never under a TV's 24.
             .lineLimit(1)
-            .minimumScaleFactor(metrics == nil ? 1 : 0.86)
-            .padding(.horizontal, metrics.map { $0(18) } ?? 16)
+            .minimumScaleFactor(OverlayPair.give)
+            .padding(.horizontal, Self.padding(metrics))
             .foregroundStyle(tint != nil ? Theme.night : Theme.ink)
             .frame(maxWidth: .infinity)
             .frame(height: metrics.map { $0(72) } ?? 46)

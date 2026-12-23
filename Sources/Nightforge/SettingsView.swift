@@ -456,7 +456,7 @@ private struct ControllerFineSettings: View {
             Toggle(isOn: $padHaptics) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(L10n.t("Vibration"))
-                    Text(L10n.t("A short tap when you confirm or start a game, and while the overlay's buttons are held."))
+                    Text(L10n.t("A short tap when you confirm or start a game, and while you hold the sticks for Nightforge's menu."))
                         .font(size: 10)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -512,7 +512,7 @@ private struct ControllerSettings: View {
         switch pointerAccess {
         case .granted: return L10n.t("Allowed. The controller reaches Steam's windows and questions from macOS.")
         case .afterRestart: return L10n.t("Allowed. It works once Nightforge has restarted.")
-        case .missing: return L10n.t("Steam's windows and questions from macOS need the Accessibility permission. Turn it on once with a mouse or trackpad; after that it works from the sofa.")
+        case .missing: return L10n.t("Steam's windows and questions from macOS need the Accessibility permission. Turn it on once with a mouse or trackpad; after that it works from the couch.")
         }
     }
     @State private var homeButton = HomeButtonSetup.State.unavailable
@@ -615,7 +615,7 @@ private struct ControllerSettings: View {
             Toggle(isOn: $padPointer) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(L10n.t("Controller as a mouse"))
-                    Text(L10n.t("Touchpad: one finger moves the pointer, press to click, two fingers scroll, press with two for a right click. Other controllers: right stick and R2 while another app is in front."))
+                    Text(L10n.t("Touchpad: one finger moves the pointer, press to click, two fingers scroll, press with two for a right click. Other controllers: right stick and right trigger while another app is in front."))
                         .font(size: 10)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -720,7 +720,7 @@ private struct ControllerSettings: View {
             }
             Spacer()
             if let battery = pad.battery, battery.batteryState != .unknown {
-                Label("\(Int((battery.batteryLevel * 100).rounded())) %",
+                Label(Format.percent(Int((battery.batteryLevel * 100).rounded())),
                       systemImage: battery.batteryState == .charging ? "battery.100.bolt" : Self.batterySymbol(battery.batteryLevel))
                     .font(size: 12).monospacedDigit()
                     .foregroundStyle(battery.batteryLevel < 0.2 && battery.batteryState != .charging ? Theme.sodium : .secondary)
@@ -1126,7 +1126,7 @@ private struct StorageSettings: View {
     /// "Downloading … 48 %" instead of when it was played.
     private static func loading(_ game: Game) -> String? {
         guard case .downloading(let fraction) = game.install else { return nil }
-        return L10n.t("Downloading … %ld %%", Int((fraction ?? 0) * 100))
+        return L10n.t("Downloading … %ld%%", Int((fraction ?? 0) * 100))
     }
 
     private func toggleActions(_ game: Game) { unfolded = unfolded == game.id ? nil : game.id }

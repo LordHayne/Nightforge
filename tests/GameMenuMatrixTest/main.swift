@@ -48,7 +48,7 @@ struct GameMenuMatrixTest {
 
     static func states() -> [GameMenu.State] {
         var all: [GameMenu.State] = []
-        for bits in 0..<(1 << 9) {
+        for bits in 0..<(1 << 10) {
             var state = GameMenu.State()
             state.running = bits & 1 != 0
             state.later = bits & 2 != 0
@@ -59,6 +59,7 @@ struct GameMenuMatrixTest {
             state.hidden = bits & 64 != 0
             state.canMove = bits & 128 != 0
             state.canUninstall = bits & 256 != 0
+            state.busy = bits & 512 != 0
             all.append(state)
         }
         return all
@@ -74,6 +75,9 @@ struct GameMenuMatrixTest {
         check(!(list.contains(.play) && list.contains(.switchToGame)), "Play or Switch, not both: \(list)")
         if list.contains(.play) { check(!state.running, "no Play on a game that runs: \(name)") }
         if list.contains(.switchToGame) { check(state.running, "no Switch to a game that doesn't run: \(name)") }
+        if state.busy {
+            check(Set(list).isDisjoint(with: [.play, .switchToGame, .download, .resumeDownload, .geforceNow, .tryAnyway]), "starting or going: nothing of the big button's: \(list) – \(name)")
+        }
         if game.isVROnly { check(!list.contains(.download), "a VR-only game can't be downloaded here: \(name)") }
         if game.isVROnly && !game.playsInCloud && !state.running { check(!list.contains(.play), "no Play for a headset game: \(list) – \(name)") }
         if game.antiCheatBlock != nil && !game.playsInCloud && !state.running {

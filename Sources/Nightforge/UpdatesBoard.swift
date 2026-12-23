@@ -38,6 +38,8 @@ enum UpdatesRules {
         let name: String
         /// What's left of its update, 0 when unknown; nil: it's up to date.
         var update: Int64?
+        /// What it comes to in all, which its percent is a share of; nil where the store says only what's left.
+        var whole: Int64?
         /// Its page has nothing to press for the update (anti-cheat, VR only), or it's hidden: it counts only while it loads.
         var quiet = false
     }
@@ -56,8 +58,8 @@ enum UpdatesRules {
                 }
                 continue
             }
-            // What's left shrinks for some stores while it loads; the list says what the whole comes to.
-            var row = UpdatesList.Row(id: game.id, name: game.name, size: max(update, open[game.id]?.size ?? 0))
+            // The whole, also when Nightforge opens in the middle of it; where only what's left is known, the most seen so far.
+            var row = UpdatesList.Row(id: game.id, name: game.name, size: game.whole ?? max(update, open[game.id]?.size ?? 0))
             if let own = player.first(where: { $0.id == game.id }) {
                 // What Steam has begun it finishes by its own rules, whoever calls it off here.
                 row.canCancel = game.id.provider != .steam || own.phase.isWaiting

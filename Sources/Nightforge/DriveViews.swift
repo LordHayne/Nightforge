@@ -203,7 +203,7 @@ struct MoveSheet: View {
                                      note: choice.note, enabled: choice.usable, focusID: "move.\(choice.drive.name)",
                                      preferred: place == 0, separated: place > 0) { model.startMove(game, to: target) }
                         } else {
-                            PlaceRow(symbol: "laptopcomputer", title: L10n.t("Move back to this Mac"),
+                            PlaceRow(symbol: "laptopcomputer", title: L10n.t("Move Back to This Mac"),
                                      detail: L10n.t("%@ free", Format.room(target.macFree)),
                                      note: target.usable ? nil : L10n.t("Not enough space – %@ needed.", Format.bytes(target.needed)),
                                      enabled: target.usable, focusID: "move.mac", preferred: place == 0,

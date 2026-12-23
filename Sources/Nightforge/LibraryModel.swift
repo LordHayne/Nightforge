@@ -409,7 +409,7 @@ final class LibraryModel: ObservableObject {
         followUpdates()
         epic.downloadFailed = { [weak self] name, reason, addOn in
             self?.errorMessage = addOn
-                ? L10n.t("The add-on %@ didn't download: %@. Its game is ready – the add-on follows with its next Update & Play.", name, reason)
+                ? L10n.t("The add-on %@ didn't download: %@. Its game is ready – the add-on follows with the next update.", name, reason)
                 : L10n.t("The download of %@ stopped: %@. Download it again to carry on where it stopped.", name, reason)
         }
         gog.changed = { [weak self] in self?.reload(quiet: true) }
@@ -642,7 +642,7 @@ final class LibraryModel: ObservableObject {
     private static var steamRoots: [URL] { [Engine.steamRoot, MacSteam.root] }
 
     /// Asks the stores whose library was loaded a while ago again, in the background, sooner after a visit to the
-    /// browser (PurchaseWatch.askDue); what's on the Mac shows meanwhile. `force`: "Try again".
+    /// browser (PurchaseWatch.askDue); what's on the Mac shows meanwhile. `force`: "Try Again".
     func refreshStores(force: Bool = false) {
         for store in stores where store.isConnected && store.sync.state != .syncing {
             let asked = storeAsked[store.provider] ?? .distantPast
@@ -795,7 +795,7 @@ final class LibraryModel: ObservableObject {
             case .skipped(.busy):
                 noteDuringStart(L10n.t("Another %@ download is running – %@ starts now and updates next time.", Provider.gog.label, game.name))
             case .failed(let reason):
-                errorMessage = L10n.t("The update of %@ stopped: %@. Press Play again to carry on where it stopped.", game.name, reason)
+                errorMessage = L10n.t("The update of %@ stopped: %@. Start the game again to carry on where it stopped.", game.name, reason)
                 reload(quiet: true)
                 return false
             }
@@ -938,7 +938,7 @@ final class LibraryModel: ObservableObject {
             return true
         case .gone: gameMessage(L10n.t("%@ isn't in Battle.net's list any more, so it didn't start.", game.name), for: game)
         case .clientEnded: gameMessage(L10n.t("Battle.net closed before %@ started. Please try again.", game.name), for: game)
-        case .gaveUp: gameMessage(L10n.t("The update of %@ didn't finish. Press Play to try again.", game.name), for: game)
+        case .gaveUp: gameMessage(L10n.t("The update of %@ didn't finish. Start the game again to try once more.", game.name), for: game)
         }
         return false
     }
@@ -3176,12 +3176,11 @@ final class LibraryModel: ObservableObject {
         GameLog.note("Settings: performance HUD \(shown ? "on" : "off"), asked of \(game.name) at once")
     }
 
-    /// The first download under way, for the overlay's card: how far, how long still, how many more.
+    /// For the overlay's card: how far a download is, how long still, how many more.
     private func overlayDownload() -> OverlayDownload? {
-        let loading = downloads
-        guard let first = loading.first, let fraction = Self.downloadFraction(first.install) else { return nil }
-        let left = downloadRates[first.gameID]?.secondsLeft(total: Double(first.sizeOnDisk))
-        return OverlayDownload(name: first.name, fraction: fraction, secondsLeft: left, others: loading.count - 1)
+        var stopped = false
+        if case .storeStopped = downloadStanding { stopped = true }
+        return OverlayRules.download(of: downloads, rates: downloadRates, storeStopped: stopped)
     }
 
     /// A controller came after a Windows game started without one. Only games known to look for pads
@@ -3199,7 +3198,7 @@ final class LibraryModel: ObservableObject {
             GameOverlay.lateController = true
             GameLog.note("A controller came after \(game.name) started without one: hint shown, the overlay offers a restart")
             GameHint.show(title: L10n.t("Controller connected"),
-                          detail: L10n.t("%@ may only find it after a restart – the overlay offers one.", game.name),
+                          detail: L10n.t("%@ may only find it after a restart. Nightforge's menu in the game offers one.", game.name),
                           on: GameDisplay.gameScreen)
         }
     }
@@ -3488,6 +3487,7 @@ final class LibraryModel: ObservableObject {
             rates[game.gameID] = rate
         }
         if rates != downloadRates { downloadRates = rates }
+        GameOverlay.show(download: overlayDownload())
     }
 
     func refreshDownloadStanding() {
@@ -4212,7 +4212,7 @@ final class LibraryModel: ObservableObject {
             if SpaceCheck.shortfall(needed: request.needed, free: free, committed: request.committed, margin: request.margin) == nil {
                 download(request.game)
             } else {
-                errorMessage = L10n.t("There's still not enough space: %@ needs %@, your Mac has %@ free.",
+                errorMessage = L10n.t("There's still not enough space: %@ needs %@, %@ is free.",
                                       request.game.name, Format.bytes(request.required), Format.room(free))
             }
         }
@@ -4225,7 +4225,7 @@ final class LibraryModel: ObservableObject {
         // The nearest folder there is: a library's first download may have no steamapps/common yet, and that isn't "0 free".
         let free = Self.freeSpace(at: SpaceCheck.existingFolder(for: game.installDir))
         guard free >= needed else {
-            errorMessage = L10n.t("There's still not enough space: Steam needs %@ for %@, your Mac has %@ free.",
+            errorMessage = L10n.t("There's still not enough space: Steam needs %@ for %@, %@ is free.",
                                   Format.bytes(needed), game.name, Format.room(free))
             return
         }
@@ -5014,7 +5014,7 @@ final class LibraryModel: ObservableObject {
                 guard PadAnswer.needsPointer(exit: status) else { return }
                 Task { @MainActor in
                     GameHint.show(title: L10n.t("This question needs the pointer"),
-                                  detail: L10n.t("Use the touchpad as a mouse, or the right stick and R2."), on: GameDisplay.gameScreen)
+                                  detail: L10n.t("Use the touchpad as a mouse, or the right stick and the right trigger."), on: GameDisplay.gameScreen)
                 }
             }
         }
@@ -5353,7 +5353,7 @@ final class LibraryModel: ObservableObject {
 
     /// A on a chip of the library's row: its list opens, the pad's highlight on what's chosen now (the
     /// first switch in the filter panel). B closes it again (closeLibraryMenu).
-    /// The library row's "Clear filters": store, filters and search back to the start, the order
+    /// The library row's "Clear Filters": store, filters and search back to the start, the order
     /// stays. The button goes with them, so the pad's highlight moves to the Filter chip.
     func clearFilters() {
         let highlighted = PadFocus.shared.focused != nil
@@ -7032,7 +7032,7 @@ final class LibraryModel: ObservableObject {
         case .skipped(.busy):
             noteDuringStart(L10n.t("Another Epic download is running – %@ starts now and updates next time.", game.name))
         case .failed(let reason):
-            errorMessage = L10n.t("The update of %@ stopped: %@. Press Play again to carry on where it stopped.", game.name, reason)
+            errorMessage = L10n.t("The update of %@ stopped: %@. Start the game again to carry on where it stopped.", game.name, reason)
             reload(quiet: true)
             return false
         case .addOnFailed(let addOn, let reason):
@@ -7051,7 +7051,7 @@ final class LibraryModel: ObservableObject {
                              recipe: StartRecipe, frameLimit: Int, layer: GraphicsLayer, vulkan: Engine.VulkanDriver?,
                              usesD3D9: Bool, handsOff: Bool) async -> Bool {
         guard let runner else {
-            errorMessage = L10n.t("Nightforge's engine isn't installed yet. Open Settings › Stores, or restart Nightforge to set it up.")
+            errorMessage = L10n.t("Nightforge's engine isn't installed yet. Restart Nightforge, or set up Steam under “Launchers” in Settings.")
             return false
         }
         awaitingSteam = true
@@ -7800,7 +7800,7 @@ final class LibraryModel: ObservableObject {
                                   EngineRollback.label(current, setUp: history.currentSetUp, other: held?.build)))
     }
 
-    /// The detail page's "Add to Applications": a little app that opens the game, found by Spotlight.
+    /// "Add to Applications" in the quick menu: a little app that opens the game, found by Spotlight.
     func addShortcut(for game: Game) {
         Task {
             let cover = await ArtworkStore.shared.image(for: game, kind: .cover)
@@ -7815,7 +7815,7 @@ final class LibraryModel: ObservableObject {
         }
     }
 
-    /// Bumped when a game's app was added, so its button turns into "Show in Applications".
+    /// Bumped when a game's app was added, so its entry turns into "Show in Applications".
     @Published private(set) var shortcutsChanged = 0
 
     /// After a failed start: every way again from the first, as if the game were new.

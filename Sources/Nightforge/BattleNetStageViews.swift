@@ -36,7 +36,7 @@ struct BattleNetStageSlot: View {
                 if let fraction {
                     GlassProgressBar(value: fraction)
                         .frame(maxWidth: 280)
-                    Text(verbatim: "\(Int((fraction * 100).rounded())) %")
+                    Text(verbatim: Format.percent(Int((fraction * 100).rounded())))
                         .font(size: 13, weight: .medium)
                         .monospacedDigit()
                         .foregroundStyle(Theme.muted)
@@ -116,7 +116,7 @@ struct BattleNetInstallSheet: View {
                     }
                 }
             }
-            Note(L10n.t("Blizzard does the download in Battle.net. Overwatch has no Mac version: it comes over Steam."))
+            Note(L10n.t("Blizzard does the download in Battle.net. Overwatch has no Mac version: it comes through Steam."))
             Button(L10n.t("Done"), action: close)
                 .buttonStyle(GlassTextButtonStyle(prominent: true))
                 .keyboardShortcut(.defaultAction)
@@ -131,7 +131,7 @@ private struct BattleNetOfferRow: View {
     @State private var cover: NSImage?
 
     private var label: String {
-        if case .steam = offer.way { return L10n.t("Get over Steam") }
+        if case .steam = offer.way { return L10n.t("Get from Steam") }
         return L10n.t("Install in Battle.net")
     }
 

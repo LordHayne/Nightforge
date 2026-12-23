@@ -173,7 +173,7 @@ final class MacSteamPrep: ObservableObject {
         }
     }
 
-    /// "Show Steam window again" while its sign-in waits.
+    /// "Show Steam Window Again" while its sign-in waits.
     func showWindow() {
         guard state == .signingIn else { return }
         MacSteam.show(keepFor: 600)

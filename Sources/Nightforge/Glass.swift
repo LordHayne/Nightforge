@@ -111,7 +111,7 @@ struct GlassButtonStyle<S: InsettableShape>: ButtonStyle {
     }
 }
 
-/// A text button on glass, for the ones beside the big buttons ("Clear filters", "Load Mac Version").
+/// A text button on glass, for the ones beside the big buttons ("Clear Filters", "Load Mac Version").
 struct GlassTextButtonStyle: ButtonStyle {
     /// Sodium glass for the action a screen is about.
     var prominent = false
@@ -534,6 +534,6 @@ struct GlassProgressBar: View {
         }
         .frame(height: height)
         .accessibilityElement()
-        .accessibilityValue("\(Int((value * 100).rounded())) %")
+        .accessibilityValue(Format.percent(Int((value * 100).rounded())))
     }
 }
