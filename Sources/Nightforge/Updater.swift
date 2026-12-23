@@ -41,15 +41,35 @@ enum Updater {
         return URL(string: releases + "latest")!
     }
 
+    /// What a look at GitHub brought: a newer version, none, or no answer that says either.
+    enum Answer: Equatable {
+        case newer(AppUpdate), current, silent
+    }
+
     /// The newest release when it's newer than this copy, else nil (also when offline).
     static func check() async -> AppUpdate? {
+        if case .newer(let update) = await ask() { return update }
+        return nil
+    }
+
+    static func ask() async -> Answer {
         var request = URLRequest(url: releaseURL())
         request.timeoutInterval = 15
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         guard let (data, response) = try? await URLSession.shared.data(for: request),
               (response as? HTTPURLResponse)?.statusCode == 200
-        else { return nil }
-        return release(from: data)
+        else { return .silent }
+        return answer(from: data)
+    }
+
+    /// "Up to date" only when the answer names a version that isn't newer: one that can't be read, or a newer
+    /// release that can't be installed (no signature), says nothing of the kind.
+    static func answer(from data: Data, current: String = currentVersion) -> Answer {
+        if let update = release(from: data, newerThan: current) { return .newer(update) }
+        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let tag = json["tag_name"] as? String,
+              !isNewer(tag.hasPrefix("v") ? String(tag.dropFirst()) : tag, than: current) else { return .silent }
+        return .current
     }
 
     /// The release in a GitHub API answer when it's newer than `current`. One without the zip's

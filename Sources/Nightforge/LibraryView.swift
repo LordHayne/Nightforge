@@ -1211,7 +1211,7 @@ struct TopBar: View {
                     .frame(height: 38)
                     .background(GlassBackground(glass: .regular, shape: Capsule()))
                     .help(Prefs.saveBattery ? L10n.t("On battery – games are capped at 30 FPS to last longer")
-                          : L10n.t("On battery – “Save battery when unplugged” in Settings caps games at 30 FPS"))
+                          : L10n.t("On battery – “Save battery” in Settings caps games at 30 FPS"))
             } else if let warning = model.chargerWarning {
                 ChargerPill(warning: warning, power: model.power)
             }

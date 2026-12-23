@@ -7,8 +7,8 @@ enum AfterLaunch: String, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .quit: return L10n.t("Quit launcher")
-        case .hide: return L10n.t("Hide launcher")
+        case .quit: return L10n.t("Quit")
+        case .hide: return L10n.t("Hide")
         case .stay: return L10n.t("Keep open")
         }
     }
@@ -211,9 +211,9 @@ enum GraphicsPreset: String, Codable, CaseIterable, Identifiable {
 
     var help: String {
         switch self {
-        case .automatic: return L10n.t("Beautiful and smooth: what the profile for this game says and what Nightforge learns while you play, MetalFX where it helps, an even frame rate. Your display's resolution stays as it is. The best choice for most games.")
+        case .automatic: return L10n.t("Fits graphics and frame rate to the game and your display.")
         case .balanced: return L10n.t("MetalFX sharpness where the game can use it, and an even frame rate that fits your display (60 FPS on a 120 Hz screen).")
-        case .fastest: return L10n.t("The highest frame rate for shooters and fast games: no frame limit, MetalFX upscaling where the screen can show it.")
+        case .fastest: return L10n.t("The highest frame rate, without a limit. For shooters and fast games.")
         case .compatible: return L10n.t("The slower, safest graphics path: no MetalFX, 60 FPS. For games that crash or show a black screen.")
         case .custom: return L10n.t("Custom: your own choice in the expert options below.")
         }

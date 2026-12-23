@@ -18,6 +18,13 @@ ist (`Game.takesNow`), und Epic-Spiele nach einem Update mit ihrem Ordner statt 
 - [ ] Einstellungen: Vorschlag zu Ordnung und Texten liegt Thomas vor (23.12.), erst nach seiner Wahl bauen.
 - [ ] Noch nicht angesehen: Update-Liste, Schnellmenü, Overlay im Spiel, englische Fassung, größerer Text.
 
+**Einstellungen neu geordnet (23.12., Thomas: „ja zu den einstellungen“):** kürzere Texte, Gruppen „Spiele“, „Nightforge“,
+„Konsolenmodus“, „Grafik“, „Beim Spielen“, „Mac“; „Schön & flüssig“ heißt „Bild automatisch optimieren“; „Beim Anmelden
+öffnen“ steht unter Allgemein; „Nach Updates suchen“ unter „Über Nightforge“; „Nightforge neu starten“ nur noch hinter
+Ein/Aus und im Menü.
+- [ ] Live ansehen: alle vier Reiter, mit Pad durch jede Zeile, „Nach Updates suchen“ mit und ohne Netz.
+- [ ] Mit 0.4: Bildschirmfotos der Einstellungen auf Seite und README neu, dort auch „Nightforge neu starten“ berichtigen.
+
 ## Ein/Aus-Menü (Thomas 23.12.: „ein schöneres menü für diese punkte“, Wahl A, `claude/ein-aus-04`)
 
 Statt „Launcher 4/4“ sitzt neben der Uhr ein Power-Knopf; das Blatt steht in der Mitte (`PowerMenu.swift` Regeln, `PowerViews.swift` Ansicht).

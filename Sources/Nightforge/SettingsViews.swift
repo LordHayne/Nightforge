@@ -288,7 +288,7 @@ private extension GameOptionsSheet {
                                     (.on, L10n.t("On"), nil), (.off, L10n.t("Off"), nil)],
                           selection: shown.upscaling, id: "options.upscaling") { choice in change { $0.upscaling = choice } }
             }
-            caption(L10n.t("Automatic follows “Sharp & smooth” in Settings. The frame limit keeps frames even; MetalFX upscales the picture to full Retina sharpness (not with WineD3D) – set a lower resolution in the game for more FPS."))
+            caption(L10n.t("Automatic follows “Optimise the picture automatically” in Settings. The frame limit keeps frames even, MetalFX sharpens the picture (not with WineD3D). For more FPS, choose a lower resolution in the game."))
         }
         .id("options.upscaling")
 

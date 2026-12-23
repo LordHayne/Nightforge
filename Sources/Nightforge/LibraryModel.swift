@@ -3931,8 +3931,11 @@ final class LibraryModel: ObservableObject {
     }
 
     /// Asks GitHub again. No answer keeps what it knew: an offline Mac says "none" as well.
-    func lookForAppUpdate() async {
-        if let update = await Updater.check() { availableUpdate = update }
+    @discardableResult
+    func lookForAppUpdate() async -> Updater.Answer {
+        let answer = await Updater.ask()
+        if case .newer(let update) = answer { availableUpdate = update }
+        return answer
     }
 
     func installUpdate() {

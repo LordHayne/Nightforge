@@ -33,13 +33,9 @@ struct HomeSettingsForm: View {
             } header: {
                 SectionTitle(L10n.t("Home"))
             }
-            if sources.isOn(.pinned) {
+            // How to pin stands in the quick menu; an empty list would only say so once more.
+            if sources.isOn(.pinned), !pinned.isEmpty {
                 Section {
-                    if pinned.isEmpty {
-                        Text(L10n.t("Nothing pinned yet: a game's quick menu pins it."))
-                            .font(size: 12)
-                            .foregroundStyle(.secondary)
-                    }
                     ForEach(Array(pinned.enumerated()), id: \.element.id) { place, game in
                         LabeledContent {
                             if pinned.count > 1 {

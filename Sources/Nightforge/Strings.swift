@@ -56,8 +56,6 @@ enum L10n {
         "Quit the game first, then restart Nightforge.": "Beende zuerst das Spiel, dann starte Nightforge neu.",
         "Quit the game first, then update Nightforge.": "Beende zuerst das Spiel, dann aktualisiere Nightforge.",
         "Wait until the game has moved, then update Nightforge.": "Warte, bis das Spiel verschoben ist, dann aktualisiere Nightforge.",
-        "Ends Steam, Wine and everything else Nightforge runs in the background, then starts Nightforge again. Helps when something hangs.":
-            "Beendet Steam, Wine und alles, was Nightforge im Hintergrund laufen lässt, und startet Nightforge dann neu. Hilft, wenn etwas hängt.",
         "Quit Nightforge": "Nightforge beenden",
         "Settings (⌘,)": "Einstellungen (⌘,)",
         "Last played": "Zuletzt gespielt",
@@ -106,9 +104,19 @@ enum L10n {
         "MetalFX upscaling": "MetalFX-Hochskalierung",
         "On": "An",
         "Automatic (%@)": "Automatisch (%@)",
-        "Automatic follows “Sharp & smooth” in Settings. The frame limit keeps frames even; MetalFX upscales the picture to full Retina sharpness (not with WineD3D) – set a lower resolution in the game for more FPS.":
-            "Automatisch folgt „Schön & flüssig“ in den Einstellungen. Das FPS-Limit hält die Bilder gleichmäßig; MetalFX skaliert das Bild auf volle Retina-Schärfe hoch (nicht mit WineD3D) – für mehr FPS im Spiel eine niedrigere Auflösung wählen.",
-        "Sharp & smooth": "Schön & flüssig",
+        "Automatic follows “Optimise the picture automatically” in Settings. The frame limit keeps frames even, MetalFX sharpens the picture (not with WineD3D). For more FPS, choose a lower resolution in the game.":
+            "Automatisch folgt „Bild automatisch optimieren“ in den Einstellungen. Das FPS-Limit hält die Bilder gleichmäßig, MetalFX schärft das Bild (nicht mit WineD3D). Für mehr FPS im Spiel eine niedrigere Auflösung wählen.",
+        "Mac": "Mac",
+        "Nightforge": "Nightforge",
+        "About Nightforge": "Über Nightforge",
+        "Version %@": "Version %@",
+        "Check for Updates": "Nach Updates suchen",
+        "Nightforge is up to date.": "Nightforge ist aktuell.",
+        "GitHub doesn't answer right now. Try again later.": "GitHub antwortet gerade nicht. Versuch es später noch einmal.",
+        "Version %@ is ready.": "Version %@ ist da.",
+        "In games": "Beim Spielen",
+        "Checking …": "Suche läuft …",
+        "Optimise the picture automatically": "Bild automatisch optimieren",
         "Update to %@": "Auf %@ aktualisieren",
         "Updating …": "Wird aktualisiert …",
         "Installs the new version and restarts Nightforge. Your games and settings stay.":
@@ -208,8 +216,8 @@ enum L10n {
         "CrossOver, Whisky and your own Wine": "CrossOver, Whisky und eigenes Wine",
         "Nightforge brings everything it needs. Fill this in only to also show games from CrossOver or Whisky bottles: leave Wine empty for CrossOver, or enter the path to the wine binary of Whisky or your own Wine.":
             "Nightforge bringt alles selbst mit. Nur ausfüllen, wenn auch Spiele aus CrossOver- oder Whisky-Bottles erscheinen sollen: Wine leer lassen für CrossOver, sonst den Pfad zur wine-Datei von Whisky oder deinem eigenen Wine eintragen.",
-        "Most Windows games get Apple's MetalFX upscaling to full Retina sharpness and an even frame rate that fits your display (60 FPS on a 120 Hz screen). Older DirectX 9 games and Mac versions run as they are. Change it per game in its options.":
-            "Die meisten Windows-Spiele bekommen Apples MetalFX-Hochskalierung auf volle Retina-Schärfe und eine gleichmäßige Bildrate passend zum Bildschirm (60 FPS auf einem 120-Hz-Display). Ältere DirectX-9-Spiele und Mac-Versionen laufen so, wie sie sind. Pro Spiel in dessen Optionen änderbar.",
+        "Sharpens Windows games with Apple's MetalFX and keeps the frame rate even, to fit your display. Every game's options can change it.":
+            "Schärft Windows-Spiele mit Apples MetalFX und hält die Bildrate gleichmäßig, passend zum Bildschirm. In den Optionen jedes Spiels änderbar.",
         "Low Power Mode is on – games run much slower with it.": "Der Stromsparmodus ist an – Spiele laufen damit deutlich langsamer.",
         "Your Mac is very warm right now. Games run slower then.": "Dein Mac ist gerade sehr warm. Spiele laufen dann langsamer.",
         "The charger gives only %@ W – too little for games: the battery drains while you play. A stronger one helps.":
@@ -367,9 +375,7 @@ enum L10n {
         "Library": "Bibliothek",
         "Bottles Folder": "Bottles-Ordner",
         "Choose …": "Wählen …",
-        "After Launch": "Nach dem Start",
-        "Quit launcher": "Launcher beenden",
-        "Hide launcher": "Launcher ausblenden",
+        "Nightforge once a game has started": "Nightforge nach dem Spielstart",
         "Keep open": "Offen lassen",
 
         // Setup
@@ -553,12 +559,12 @@ enum L10n {
             "Wie DirectX 10/11 zur Grafik des Mac kommt. DXMT übersetzt direkt nach Metal und ist meist schneller; DXVK nimmt den Umweg über Vulkan und läuft mit mehr Spielen.",
 
         "Performance HUD in games": "Leistungsanzeige in Spielen",
-        "Shows frames per second and frame times while you play. Can also be switched in Nightforge's menu during a game; depending on the game it changes at once or from the next start.":
-            "Zeigt Bilder pro Sekunde und Frametimes beim Spielen. Lässt sich auch im Spiel in Nightforges Menü schalten; je nach Spiel wirkt es sofort oder ab dem nächsten Start.",
+        "Frames per second and frame times. Can be switched in the menu during a game, too.":
+            "Bilder pro Sekunde und Frametimes. Auch im Spielmenü schaltbar.",
 
         "Game Mode": "Spielmodus",
-        "Gives games priority on the CPU and graphics and halves Bluetooth latency for controllers and headphones. Turn it off if a game's sound crackles.":
-            "Gibt Spielen Vorrang bei CPU und Grafik und halbiert die Bluetooth-Latenz für Controller und Kopfhörer. Schalte ihn aus, wenn der Ton eines Spiels knackt.",
+        "Games get priority, controllers and headphones respond faster. Turn it off if the sound crackles.":
+            "Spiele bekommen Vorrang, Controller und Kopfhörer reagieren schneller. Ausschalten, wenn der Ton knackt.",
 
         // Navigation
         "Home": "Startseite",
@@ -612,7 +618,6 @@ enum L10n {
         "No account. No telemetry. No background service.": "Kein Konto. Keine Telemetrie. Kein Hintergrunddienst.",
         "Nightforge sends nothing by itself. A problem report opens on GitHub, filled in with the game and its settings – GitHub gets that as the page opens, it's public only once you submit it. Error lines stay on your clipboard until you paste them.":
             "Nightforge sendet nichts von selbst. Ein Problembericht öffnet sich ausgefüllt auf GitHub, mit dem Spiel und seinen Einstellungen – GitHub erhält das schon beim Öffnen, öffentlich wird er erst, wenn du ihn abschickst. Fehlerzeilen bleiben in deiner Zwischenablage, bis du sie einfügst.",
-        "Nightforge %@": "Nightforge %@",
         "Nightforge is free software under the GPL-3.0. It stands on these projects – thank you to everyone behind them. Their licence files ship inside the app.":
             "Nightforge ist freie Software unter der GPL-3.0. Es baut auf diesen Projekten auf – danke an alle, die dahinterstehen. Ihre Lizenzdateien liegen in der App.",
         "Built on": "Gebaut auf",
@@ -702,8 +707,7 @@ enum L10n {
         "D3DMetal is removed": "D3DMetal ist entfernt",
         "Set Up …": "Einrichten …",
         "DirectX 12 (Apple's D3DMetal)": "DirectX 12 (Apples D3DMetal)",
-        "DirectX 12 games run through Apple's D3DMetal, which Nightforge sets up when you say so – at the first game that needs it, or here.":
-            "DirectX-12-Spiele laufen über Apples D3DMetal. Nightforge richtet es ein, wenn du es sagst – beim ersten Spiel, das es braucht, oder hier.",
+        "For games that need DirectX 12.": "Für Spiele, die DirectX 12 brauchen.",
         "This isn't Apple's Game Porting Toolkit: Nightforge found no D3DMetal in it.":
             "Das ist nicht Apples Game Porting Toolkit: Nightforge hat darin kein D3DMetal gefunden.",
         "Apple didn't sign this D3DMetal, so Nightforge doesn't use it.":
@@ -727,7 +731,7 @@ enum L10n {
 
         "The download is done.": "Der Download ist fertig.",
         "Open when you log in": "Beim Anmelden öffnen",
-        "Nightforge is there as soon as the Mac is. macOS tells you once that it's set.": "Nightforge ist da, sobald der Mac da ist. macOS weist einmal darauf hin.",
+        "Nightforge starts when you log in to the Mac.": "Nightforge startet, sobald du dich am Mac anmeldest.",
         "Confirm in System Settings …": "In den Systemeinstellungen bestätigen …",
         "Put the Mac to sleep": "Mac schlafen legen",
         "Quit": "Beenden",
@@ -740,23 +744,22 @@ enum L10n {
         "Steam shuts down as usual.": "Steam fährt danach wie gewohnt herunter.",
         "Steam shuts down as usual, then Nightforge opens again.": "Steam fährt wie gewohnt herunter, danach öffnet sich Nightforge wieder.",
         "Keep the Mac awake": "Mac wach halten",
-        "Plugged in, the Mac stays awake this long after the last input, so the controller finds it ready. The screen may still go dark. Never on battery.": "Am Netzteil bleibt der Mac so lange nach der letzten Eingabe wach, damit der Controller ihn bereit findet. Der Bildschirm darf trotzdem ausgehen. Auf Akku nie.",
-        "Let it sleep as usual": "Schlafen wie gewohnt",
+        "This long after the last input, only when plugged in. The screen may go dark.":
+            "So lange nach der letzten Eingabe, nur am Netzteil. Der Bildschirm darf ausgehen.",
+        "As usual": "Wie gewohnt",
         "1 hour": "1 Stunde",
         "%ld hours": "%ld Stunden",
         "%ld minutes": "%ld Minuten",
         "Nightforge keeps the Mac awake for a while, as set in its settings": "Nightforge hält den Mac eine Weile wach, wie in seinen Einstellungen gewählt",
-        "Notify me when downloads finish": "Mitteilung, wenn Downloads fertig sind",
-        "A macOS notification with a Play button while Nightforge is in the background. Your last five games are in the Dock menu, too.":
-            "Eine macOS-Mitteilung mit „Spielen“-Knopf, während Nightforge im Hintergrund ist. Deine letzten fünf Spiele stehen auch im Dock-Menü.",
+        "Notification after downloads": "Mitteilung nach Downloads",
+        "Comes when Nightforge is in the background.": "Kommt, wenn Nightforge im Hintergrund ist.",
 
         "Accessibility": "Bedienungshilfen",
         "Reduce motion": "Bewegung reduzieren",
-        "No zoom on covers, no sliding – plain cross-fades. Follows “Reduce motion” in macOS until you change it here.":
-            "Kein Zoom auf Covern, kein Gleiten – nur Überblenden. Folgt „Bewegung reduzieren“ in macOS, bis du es hier änderst.",
+        "Cross-fades instead of zooming and sliding. Follows macOS until you change it here.":
+            "Überblenden statt Zoom und Gleiten. Folgt macOS, bis du es hier änderst.",
         "Larger text": "Größere Schrift",
-        "All of Nightforge's text one step larger, from the library to the dialogs.":
-            "Alle Texte in Nightforge eine Stufe größer, von der Bibliothek bis zu den Dialogen.",
+        "All of Nightforge's text one step larger.": "Alle Texte in Nightforge eine Stufe größer.",
 
         // Not enough space
         "%@ needs up to %@": "%@ braucht bis zu %@",
@@ -1035,10 +1038,12 @@ enum L10n {
         "Console mode?": "Konsolenmodus?",
         "A TV is connected. Nightforge fills the screen and keeps the Dock away while you play.":
             "Ein Fernseher ist verbunden. Nightforge füllt den Bildschirm und hält das Dock beim Spielen fern.",
-        "Sound from the TV in console mode": "Ton vom Fernseher im Konsolenmodus",
-        "On a TV, the sound comes from the TV, also when headphones were chosen. After console mode it goes back.": "Am Fernseher kommt der Ton aus dem Fernseher, auch wenn Kopfhörer gewählt waren. Nach dem Konsolenmodus geht er zurück.",
-        "Console mode on a TV": "Konsolenmodus am Fernseher",
-        "Starts by itself when a TV is connected, without asking.": "Startet von selbst, sobald ein Fernseher verbunden ist, ohne Frage.",
+        "Sound from the TV": "Ton vom Fernseher",
+        "Also when headphones were chosen. Afterwards your own output is back.":
+            "Auch wenn Kopfhörer gewählt waren. Danach gilt wieder dein Ausgang.",
+        "Automatic on a TV": "Am Fernseher automatisch",
+        "Starts without asking once a TV is connected.":
+            "Startet ohne Nachfrage, sobald ein Fernseher verbunden ist.",
         "Also in Steam's windows?": "Auch in Steams Fenstern?",
         "So the controller can click there, it needs the Accessibility permission once. You give it with the mouse or trackpad.":
             "Damit der Controller dort klicken kann, braucht es einmal die Erlaubnis „Bedienungshilfen“. Die gibst du mit Maus oder Trackpad.",
@@ -1262,11 +1267,12 @@ enum L10n {
         "Show the First Start Again": "Ersten Start noch einmal zeigen",
 
         // Battery
-        "Save battery when unplugged": "Akku sparen ohne Netzteil",
-        "On battery, games are capped at 30 FPS so the battery lasts longer. Plugged in, everything runs at full speed. Takes effect at the next game start.":
-            "Im Akkubetrieb laufen Spiele mit höchstens 30 FPS, damit der Akku länger hält. Am Netzteil läuft alles mit voller Geschwindigkeit. Gilt ab dem nächsten Spielstart.",
+        "Save battery": "Akku sparen",
+        "On battery, games run at 30 FPS at most. Takes effect at the next game start.":
+            "Im Akkubetrieb laufen Spiele mit höchstens 30 FPS. Gilt ab dem nächsten Spielstart.",
         "On battery – games are capped at 30 FPS to last longer": "Im Akkubetrieb – Spiele laufen mit höchstens 30 FPS, damit der Akku länger hält",
-        "On battery – “Save battery when unplugged” in Settings caps games at 30 FPS": "Im Akkubetrieb – „Akku sparen ohne Netzteil“ in den Einstellungen begrenzt Spiele auf 30 FPS",
+        "On battery – “Save battery” in Settings caps games at 30 FPS":
+            "Im Akkubetrieb – „Akku sparen“ in den Einstellungen begrenzt Spiele auf 30 FPS",
         "On battery: games are capped at 30 FPS to last longer.": "Im Akkubetrieb: Spiele laufen mit höchstens 30 FPS, damit der Akku länger hält.",
 
         // Cloud saves
@@ -1307,11 +1313,12 @@ enum L10n {
         "Fastest": "Am schnellsten",
         "Most compatible": "Am verträglichsten",
         "Custom": "Eigene",
-        "Beautiful and smooth: what the profile for this game says and what Nightforge learns while you play, MetalFX where it helps, an even frame rate. Your display's resolution stays as it is. The best choice for most games.":
-            "Schön und flüssig: was das Profil für dieses Spiel sagt und was Nightforge beim Spielen lernt, MetalFX, wo es hilft, und eine gleichmäßige Bildrate. Die Auflösung deines Bildschirms bleibt, wie sie ist. Für die meisten Spiele das Beste.",
+        "Fits graphics and frame rate to the game and your display.":
+            "Passt Grafik und Bildrate an das Spiel und deinen Bildschirm an.",
         "MetalFX sharpness where the game can use it, and an even frame rate that fits your display (60 FPS on a 120 Hz screen).":
             "MetalFX-Schärfe, wo das Spiel sie nutzen kann, und eine gleichmäßige Bildrate passend zum Display (60 FPS auf einem 120-Hz-Bildschirm).",
-        "The highest frame rate for shooters and fast games: no frame limit, MetalFX upscaling where the screen can show it.": "Die höchste Bildrate für Shooter und schnelle Spiele: kein FPS-Limit, MetalFX-Hochskalierung, wo der Bildschirm sie zeigen kann.",
+        "The highest frame rate, without a limit. For shooters and fast games.":
+            "Höchste Bildrate ohne Begrenzung. Für Shooter und schnelle Spiele.",
         "Open options …": "Optionen öffnen …",
         "Your settings were moved to the new graphics choice.": "Deine Grafik-Einstellungen wurden in die neue Wahl übernommen.",
         "The slower, safest graphics path: no MetalFX, 60 FPS. For games that crash or show a black screen.":
@@ -1462,8 +1469,9 @@ enum L10n {
         "Quick menu": "Schnellmenü",
         "Hold: Quick menu": "Halten: Schnellmenü",
         "Hold: A–Z": "Halten: A–Z",
-        "Keep Epic, GOG and Steam games up to date": "Epic-, GOG- und Steam-Spiele aktuell halten",
-        "While Nightforge is open and the Mac is plugged in, updates load one after the other. They wait while you play or download something, and on a personal hotspot.": "Solange Nightforge offen ist und der Mac am Netzteil hängt, laden Updates nacheinander. Sie warten, während du spielst oder etwas lädst, und am persönlichen Hotspot.",
+        "Keep games up to date": "Spiele aktuell halten",
+        "Updates from Steam, Epic and GOG load while Nightforge is open and the Mac is plugged in. They wait while you play or download, and on a hotspot.":
+            "Updates von Steam, Epic und GOG laden am Netzteil, solange Nightforge offen ist. Beim Spielen, bei Downloads und am Hotspot warten sie.",
         "%@ was updated": "%@ wurde aktualisiert",
         "Options · Hold: Quick menu": "Optionen · Halten: Schnellmenü",
         "Play Later": "Später spielen",
@@ -1528,8 +1536,8 @@ enum L10n {
         "No %@ cloud saves for this game – its saves are on this Mac.": "Keine %@-Cloud für dieses Spiel – seine Spielstände sind auf diesem Mac.",
         "%@ couldn't take your save just now. It's safe on this Mac and goes up after your next session.":
             "%@ konnte deinen Spielstand gerade nicht annehmen. Er ist sicher auf diesem Mac und geht nach deiner nächsten Runde hoch.",
-        "Games from every connected store show up together. Nightforge downloads and starts Epic and GOG games itself – no Epic launcher, no GOG Galaxy. You sign in in the store's own window; Nightforge never sees your login.":
-            "Spiele aus allen verbundenen Stores stehen zusammen in der Bibliothek. Epic- und GOG-Spiele lädt und startet Nightforge selbst – ohne Epic-Launcher und ohne GOG Galaxy. Du meldest dich im eigenen Fenster des Stores an; Nightforge sieht deine Anmeldedaten nie.",
+        "Nightforge downloads and starts Epic and GOG games itself. It never sees your login.":
+            "Epic- und GOG-Spiele lädt und startet Nightforge selbst. Deine Anmeldedaten sieht es nie.",
         "Try Again": "Erneut versuchen",
         "Disconnect": "Trennen",
         "Waiting for sign-in …": "Warte auf Anmeldung …",
@@ -1690,7 +1698,7 @@ enum L10n {
         "Mac versions first": "Mac-Versionen zuerst",
         "When a game also comes for the Mac, Nightforge takes the Mac version – without any Windows translation.":
             "Gibt es ein Spiel auch für den Mac, nimmt Nightforge die Mac-Version – ganz ohne Windows-Übersetzung.",
-        "Sharp and smooth by itself": "Schön & flüssig, von selbst",
+        "The picture fits by itself": "Das Bild passt sich selbst an",
         "Most Windows games get MetalFX sharpness and an even frame rate – 60 FPS on a 120 Hz display.":
             "Die meisten Windows-Spiele bekommen MetalFX-Schärfe und eine gleichmäßige Bildrate – 60 FPS auf einem 120-Hz-Display.",
         "Anti-cheat? Then through GeForce Now": "Anti-Cheat? Dann über GeForce Now",
@@ -1867,7 +1875,6 @@ enum L10n {
         "the last %ld days": "die letzten %ld Tage",
         "Suggestions to start with": "Vorschläge zum Start",
         "fills up a short Home": "füllt eine kurze Startseite auf",
-        "Nothing pinned yet: a game's quick menu pins it.": "Noch nichts angeheftet: Das Schnellmenü eines Spiels heftet es an.",
         "Pinned · change the order with ↑ ↓": "Angeheftet · Reihenfolge mit ↑ ↓",
         "Pinned": "Angeheftet",
         "Move %@ up": "%@ nach oben",
