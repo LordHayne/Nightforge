@@ -3381,8 +3381,11 @@ Eigene Unix-Module über die gepinnte Runtime 4.7.3, nach dem Vorbild von `gamep
     noch nicht gebaut.
   - [ ] **Stimme vorne rechts statt aus der Mitte (Thomas, 23.12., God of War, 5.1, ohne den Patch):** Wine meldet 0x3F, der Denon hat L R LFE C Ls Rs.
         Passt das Format, geht es ohne Mischer hin, und Apples Umrechner setzt die Mitte richtig. Ohne Umsetzung käme sie aus dem Subwoofer, über
-        den Mischer aus beiden vorderen Lautsprechern gleich laut. „Nur rechts“ erklärt nichts davon. Offen: Kanaltest im Audio-MIDI-Setup, ob
-        die Stimme beim Drehen der Kamera wandert, und welches Format das Spiel öffnet.
+        den Mischer aus beiden vorderen Lautsprechern gleich laut. „Nur rechts“ erklärt nichts davon.
+        Sie kommt auch in Zwischensequenzen von rechts, das Spiel setzt sie also nicht an den Ort der Figur. Im macOS-Protokoll
+        (`log show`, Subsystem `com.apple.coreaudio`) öffnet das Spiel sechs Kanäle, verschränkt, 48 kHz: Der Mischer läuft nicht mit, der Patch
+        ändert daran also nichts. Offen: Kanaltest im Audio-MIDI-Setup. Ist er richtig, dann nach dem Spiel lesen, wie das
+        Ausgabemodul die Kanäle zuordnet, und mit einem kleinen Windows-Programm je Kanal einen Ton spielen.
   - Auslieferung wie jede Änderung am `enginefix` (LGPL): erst mit Thomas' Ja.
 - [ ] Live (`docs/LIVETEST-0.3.7.md`): im laufenden Spiel Kopfhörer verbinden und trennen, in einem 64-Bit-Spiel auf
   D3DMetal und einem DXMT-Spiel; danach Steam beenden und prüfen, dass kein Wine-Prozess mit voller Last zurückbleibt.
