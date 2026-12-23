@@ -99,7 +99,7 @@ index e51247e..ffe74df 100644
 +    bool ir_ensure() final {
 +      std::lock_guard<dxmt::mutex> lock(ir_mutex_);
 +      if (!ir_released_)
-+        return shader != nullptr;
++        return !!shader;
 +      sm50_shader_t sm50 = nullptr;
 +      MTL_SHADER_REFLECTION reflection;
 +      sm50_error_t err = nullptr;
