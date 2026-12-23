@@ -19,6 +19,7 @@ Ziel (Thomas): Eine Fehlermail kommt nur noch bei einem echten Fehler. Durchgese
 | „Update game profiles“, 20.–23.11. | NVIDIA wies den Abruf ab | seit 22.11. wird NVIDIA nicht mehr gefragt; andere Quellen: wie oben |
 | „Signatures“ auf `main`, fünfmal nach einem Merge | Geänderte Listen werden erst nach dem Merge signiert | Der Lauf wartet bis zu 30 Minuten auf die Signatur |
 | „Build and test“ 8.12., „Build engine fixes“ bei v0.3.5 | GitHub hatte 15 Minuten lang keinen Mac frei | Teils: Jeder Release-Tag baute drei Pakete unnötig mit, das entfällt |
+| „Signatures“ an Pull Requests, seit 5.12. ohne Start | GitHub sperrt `pull_request_target` in öffentlichen Repos | Läuft als `pull_request`; Prüfer und Schlüssel kommen weiter von `main` |
 | Läufe der Bot-PRs (kein Mail-Grund) | GitHub hält sie bis zu einer Freigabe an, weil ein Ablauf den PR öffnet, und nennt sie nach 30 Tagen gescheitert | Ein gleicher Vorschlag wird nicht neu gepusht. Eine Signatur darauf bleibt so erhalten |
 
 - [ ] Vor dem Merge auf dem Zweig laufen lassen, weil „Build and test“ sie nicht abdeckt: `release.yml` (Probelauf), `graphics.yml`,
@@ -26,7 +27,9 @@ Ziel (Thomas): Eine Fehlermail kommt nur noch bei einem echten Fehler. Durchgese
   download-artifact 8, cache 6). `components.yml` und `profiles.yml` erst auf `main` starten: Von einem Zweig aus überschrieben sie den Bot-PR.
 - [ ] Nach dem Merge: Dependabot schließt #21–#26 von selbst oder sie werden geschlossen. Neue kommen gesammelt, einer im Monat.
 - [ ] „Signatures“ bleibt am Pull Request rot, solange eine Liste unsigniert ist. Das ist die Sperre vor dem Merge.
-- [ ] Der PR zu diesem Zweig ist bei „Signatures“ rot, weil er `signatures.yml` ändert. So ist die Prüfung gebaut: von Hand lesen.
+- [ ] Der PR zu diesem Zweig (#64) ist bei „Signatures“ rot, weil er `signatures.yml` ändert. So ist die Prüfung gebaut: von Hand lesen.
+- Ein Pull Request, der `.github/` ändert, könnte die Prüfung „Signatures“ selbst umschreiben. Ihr Grün zählt dort nicht. Spieler schützt die
+  App, die jede Signatur selbst prüft, und der Lauf auf `main` nach dem Merge.
 
 ## Live-Runde 8.12. (0.3.7, Kandidat 40d9b46b)
 

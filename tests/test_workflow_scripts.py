@@ -105,10 +105,10 @@ class Steps(unittest.TestCase):
         self.assertEqual((status, calls.count("sleep 60")), (1, 30))
 
     def test_a_pull_request_without_a_signature_is_red_at_once(self):
-        for event in ("pull_request_target", "workflow_dispatch"):
+        for event in ("pull_request", "workflow_dispatch"):
             status, _, calls = self.signatures(event, 99)
             self.assertEqual((status, calls.count("sleep"), calls.count("check-signatures.sh")), (1, 0, 1), event)
-        self.assertIn("check-signatures.sh pull-request", self.signatures("pull_request_target", 1)[2])
+        self.assertIn("check-signatures.sh pull-request", self.signatures("pull_request", 1)[2])
 
     def fetched(self, event: str, weekday: int, answers_at: int):
         curl = f'[ "$(grep -c "^curl.*highball" "$CALLS")" -ge {answers_at} ] || [[ "$*" != *highball* ]]'
@@ -136,6 +136,19 @@ class Steps(unittest.TestCase):
 
 
 class Triggers(unittest.TestCase):
+    def test_no_workflow_waits_for_an_event_github_blocks(self):
+        """Public repositories don't get pull_request_target any more: the run ends before it starts (since 5.12.2026)."""
+        for workflow in sorted(WORKFLOWS.glob("*.yml")):
+            self.assertNotRegex(workflow.read_text(encoding="utf-8"), r"(?m)^  pull_request_target:", workflow.name)
+
+    def test_a_pull_request_is_checked_with_the_tools_of_main(self):
+        steps = (WORKFLOWS / "signatures.yml").read_text(encoding="utf-8").split("    steps:\n", 1)[1]
+        first, second = steps.split("uses: actions/checkout@")[1:3]
+        self.assertIn("ref: ${{ github.base_ref || github.sha }}", first)
+        self.assertNotIn("path:", first.split("- name:")[0])
+        self.assertIn("ref: ${{ github.event.pull_request.head.sha }}", second)
+        self.assertIn("path: pull-request", second)
+
     def test_a_push_with_paths_names_its_branches(self):
         """GitHub doesn't look at `paths` for a tag: every release built three packages again (until 23.12.2026)."""
         seen = 0

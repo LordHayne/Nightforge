@@ -9,10 +9,13 @@ name: Signatures
 # Pull requests the nightly bot opens don't start workflows (GitHub's rule for its own token); the
 # push of the signature does, so the check appears once a list is signed.
 #
-# For pull requests it runs as pull_request_target (review D): this file, the checker and the keys
-# come from the base branch, so a pull request can't change what it's checked with. Of the pull
-# request only its lists and their .sig are read, as data; nothing of it runs, and the token reads
-# only. A pull request that changes the checker, the keys or this file is red by design.
+# For a pull request the checker and the keys come from main, and only the lists and their .sig from
+# the pull request, as data: it can't change what it's checked with (review D), and one that changes
+# the checker, the keys or this file is red by design. What it could change is this file itself, which
+# GitHub takes from the pull request: so a green check on one that touches .github/ says nothing, read
+# it by hand. It ran as pull_request_target until December 2026, which has this file from main as well,
+# but GitHub no longer starts that in public repositories. Players are safe either way: the app checks
+# the signature itself, and so does the run on main after the merge.
 
 on:
   push:
@@ -30,7 +33,7 @@ on:
       - "scripts/signing-lib.sh"
       - "scripts/check-signatures.sh"
       - ".github/workflows/signatures.yml"
-  pull_request_target:
+  pull_request:
     paths:
       - "components/manifest.json"
       - "components/manifest.json.sig"
@@ -54,13 +57,14 @@ jobs:
     # The same CryptoKit check as the app's, so it runs where CryptoKit is.
     runs-on: macos-26
     steps:
-      # For a pull request: the base branch, with the checker and the keys.
+      # For a pull request: main as it is now, with the checker and the keys.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.base_ref || github.sha }}
           persist-credentials: false
 
       - name: The pull request's lists
-        if: github.event_name == 'pull_request_target'
+        if: github.event_name == 'pull_request'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha }}
@@ -69,7 +73,7 @@ jobs:
 
       - name: Online lists are signed
         run: |
-          if [ "$GITHUB_EVENT_NAME" = pull_request_target ]; then
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
             scripts/check-signatures.sh pull-request
             exit
           fi
