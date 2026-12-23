@@ -17,8 +17,9 @@ Fertig: Start, Bild, sechs Shader-Szenen und Sperren für DXMT, D3DMetal und DXV
 - [ ] Prüfung auch ohne Steam-Start (nur Epic oder GOG).
 - [ ] Ton als Schritt, dazu Shader, wie Engines sie ausliefern (SM6).
 - [ ] **Tessellation: DXMT 0.80 zeichnet nichts, D3DMetal 3.0 stürzt ab, DXVK zeichnet richtig** (Fund des Selbsttests, 23.12., Abschnitt 5 im
-  Entwurf). DXMT 0.81 (8.12.) nennt passende Korrekturen, ungeprüft. Von unseren acht Patches passen sieben unverändert auf 0.81, nur
-  `dxmt-0.80-metalfx-config.patch` (16 Zeilen) nicht. Der Bau braucht `graphics.yml`, also Push und Thomas' Ja; ab 0.81 ist DXMT LGPL statt MIT.
+  Entwurf). **DXMT 0.81 zeichnet sie richtig**, gemessen 23.12. 18:31 mit 0.80 aus demselben Bau als Gegenprobe. Alle acht Patches passen auf 0.81,
+  `dxmt-0.80-metalfx-config.patch` in der Fassung von `claude/dxmt-081-test`. Offen: Spiele auf 0.81 testen (`scripts/build-dxmt-local.sh`),
+  dann Thomas' Ja zum Wechsel, denn ab 0.81 ist DXMT LGPL statt MIT. D3DMetal stürzt weiter ab.
 - [ ] Vor dem Release: `way-check.exe` auf GitHub bauen oder einchecken (mit SHA-256), sonst fehlt die Prüfung im Release.
 
 ## „Aktualisieren“ lädt nur (Befund Thomas 21.12. 02:23, `claude/befunde-1221-04`)

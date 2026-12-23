@@ -66,8 +66,16 @@ Eine siebte Szene zeichnet das Bild über Hull- und Domain-Shader. Sie scheitert
 An der Szene liegt es nicht, DXVK ist die Gegenprobe. Ebenso ohne Ergebnis: Dreieck statt Viereck, Faktor 1 statt 5, andere Teilung,
 Ecken aus einem Vertex-Buffer, Microsofts Shader-Übersetzer statt Wines. Welche Spiele es trifft, ist nicht belegt.
 
-DXMT 0.81 (8.12.2026) nennt zwei Korrekturen, die passen: Kontrollpunkte, die ein Hull-Shader nur durchreicht, und ein Index, den er
-nicht verstand. Ob 0.81 die Szene zeichnet, ist nicht geprüft. Dafür braucht es ein neues Grafikpaket.
+**DXMT 0.81 (8.12.2026) behebt es.** Gemessen am 23.12. um 18:31 in einer getrennten Kopie von winecx 4.7.3, beide Fassungen auf diesem
+Mac gebaut (`scripts/build-dxmt-local.sh`, Xcode 27.3):
+
+| Fassung | Tessellation | Alle übrigen Schritte |
+|---|---|---|
+| 0.80, ausgeliefert (0.80-17) | zeichnet nichts | 2 von 2 in Ordnung |
+| 0.80, hier gebaut | 2 von 2 zeichnen nichts | in Ordnung |
+| 0.81, hier gebaut | 2 von 2 richtig | 3 von 3 in Ordnung |
+
+Nicht geprüft: ein Spiel auf 0.81, Tempo, 32-Bit-Spiele, der Bau auf GitHub (kein Mac frei).
 
 Die Szene läuft deshalb nicht mit, sonst fielen beide Wege immer durch. Von Hand: `way-check.exe dx11 0 tessellation`.
 
