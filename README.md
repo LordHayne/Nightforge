@@ -24,6 +24,14 @@ Nightforge sets up everything a game needs on your Mac and then gets out of the 
 
 ## What Nightforge does
 
+### Start games without tinkering
+
+Nightforge reads from a game's files what a Windows game needs on a Mac – its engine, its DirectX version – and picks graphics and launch options before the first start. If a game ends right away, it looks for the reason in the log, takes the next way and remembers which one worked. A game database adds the community fixes behind Proton and our own profiles tested on Macs, rebuilt every night.
+
+### VR on the Meta Quest (in the works for 0.4)
+
+In the prototype, the first VR game from a Steam library runs on a Quest 3, over a cable or Wi-Fi and without a Windows PC. It builds on [TrailBridge-VR](https://github.com/abgitdev/TrailBridge-VR) and [ALVR](https://github.com/alvr-org/ALVR), and isn't part of the current version yet.
+
 ### Mac versions first
 
 When a game also comes for the Mac, Nightforge plays the Mac version – without any Windows translation. GOG's Mac versions come straight from GOG; for Steam, Nightforge sets up Valve's Steam for Mac once. A small **MAC** tag shows which games run that way. If a Mac version fails, the Windows version takes over at once, and your saves come along.
@@ -72,8 +80,6 @@ After every game Nightforge shows how long you played and asks how it ran. It re
 ### And more
 
 - **Continue playing.** Home puts your pinned games first, then what you played lately. One button and you're back in.
-- **Game fixes, rebuilt every night.** A game database is rebuilt every night from the community fixes behind Proton, plus our own profiles tested on Macs. At launch the right one applies, without a message.
-- **A second way.** If a game doesn't start the usual way, Nightforge tries another. If the newest engine crashes a game, it goes back to the one before.
 - **External drives.** Install games straight onto an external SSD, or move them there later.
 - **macOS Game Mode.** Games get priority on the CPU and graphics, and controllers and headphones get half the Bluetooth latency.
 - **Dock and notifications.** Right-click the Dock icon to start your last five games. A notification tells you when a download is done, and downloads keep your Mac awake.
@@ -81,7 +87,6 @@ After every game Nightforge shows how long you played and asks how it ran. It re
 - **Launcher menu.** Four cards show where you're signed in at Steam, Epic, GOG and Battle.net, and you sign in right from the card. Battle.net games for Mac start from Nightforge; those from the Windows client you still start in Battle.net.
 - **Store search.** Search also finds games in the Steam and GOG stores, in one list; a game both sell is one card. Steam's come with price and Metascore; you buy in your browser, and they appear in your library. Free games you add right away with **Add for Free** – Steam asks once in its own window.
 - **Restart Nightforge.** In the Nightforge menu and in Settings: it ends Steam, Wine and everything in the background and starts Nightforge fresh, for when something hangs.
-- **A start that repairs itself.** When a game ends right after starting, Nightforge reads the log for the reason, applies the fitting fix and starts it once more.
 - **Big screen.** Plug in a monitor or TV, and Nightforge and your games move over to it automatically.
 - **Larger text and less motion.** One switch makes all of Nightforge's text a step larger; another turns zooming and sliding into plain cross-fades.
 - **No account and no telemetry.** No Nightforge service runs in the background. A problem report opens on GitHub filled in with the game and its settings, and is public only once you submit it; error lines stay on your clipboard until you paste them.
@@ -106,20 +111,7 @@ Nightforge is meant to be switched on and enjoyed; the defaults give the best re
 
 ## Tested on a Mac
 
-Played live on a Mac with M5 between 24 October and 7 November 2026, with Nightforge 0.3 and the builds before it.
-
-| Game | Store | Way | Result |
-|---|---|---|---|
-| Asphalt Legends | Steam | Mac version | Runs |
-| Valheim | Steam | Mac version | Runs, with a controller too |
-| No Man's Sky | Steam | Mac version | Runs |
-| OxyRail | Steam | Windows · DXMT | Runs, a steady 60 FPS with MetalFX |
-| Overcooked 2 | Steam | Windows · DXMT | Runs at 60 FPS, with a controller and on the TV too |
-| Overwatch | Steam | Windows · DXMT | Runs; on its first start Nightforge sets up Apple's D3DMetal, once |
-| Black Myth: Wukong Benchmark Tool | Steam | Windows · D3DMetal | Runs, 68 FPS (Low, FSR, 1512×982) |
-| The Last Caretaker Demo | Steam | Windows · D3DMetal | Runs, around 50 FPS at full Retina resolution with FSR frame generation |
-| Control | Epic Games | Windows · D3DMetal | Runs |
-| Mafia II (Classic) | GOG | Windows · WineD3D | Runs, but not smooth yet |
+**[See the tested games](https://lordhayne.github.io/Nightforge/geprueft/)** – every game we've seen running on Macs with M5 and M5 Pro, with search and filters. Among them: Hogwarts Legacy, Overwatch, No Man's Sky, Control, It Takes Two, Valheim, REANIMAL and Metal Gear Solid V.
 
 Everything else: try it. Nightforge picks the way from a game's files and moves on to the next one by itself if a game doesn't start. Online games with anti-cheat are the exception (see Good to know).
 
@@ -129,6 +121,8 @@ No dates – sorted into soon and later.
 
 **Coming soon** – in the works, arriving with one of the next updates:
 
+- **VR games on the Meta Quest.** Straight from the Mac, no Windows PC needed. Planned for 0.4.
+- **More games right at the first start.** More rules that lead from what a game's files show to the way that works.
 - **Games stay up to date.** Updates download in the background while Nightforge is open.
 - **Download queue.** Set the order, pause and resume, and download only at night if you like.
 
@@ -180,7 +174,7 @@ On a trackpad, two fingers sideways go back, and pinching in the library makes t
 
 - **Online games with anti-cheat** (Easy Anti-Cheat, BattlEye) can't run on a Mac in their Windows versions – though some have a Mac version with anti-cheat. Nightforge says so before you download and offers **GeForce Now** when the game is there – with your copy from Steam or, where GeForce Now supports it, from Epic. When Steam offers a way to start a game without anti-cheat, Nightforge takes it. Single player and servers without anti-cheat work.
 - **DirectX 10 and 11** are well covered. **DirectX 9** runs through WineD3D, often slower and without MetalFX; KosmicKrisp should make it faster (see What's next). **DirectX 12** runs through Apple's D3DMetal, which Nightforge sets up the first time a DirectX 12 game needs it, and only once you agree – Apple's licence allows it only for developing, testing and evaluating games. The driver warning Unreal games show on D3DMetal can still appear, but no longer holds up the start. It's newer ground, so expect the odd game that doesn't.
-- **VR-only games** are marked as such; Nightforge can't use a VR headset yet.
+- **VR-only games** are marked as such; Nightforge can't use a VR headset yet. We're working on it (see above).
 - **Around the loading screen** there are still small display glitches, like a pointer that flashes up briefly or a window that shows up just before it. They don't get in the way of playing and are next in line for the coming versions.
 - Saves in the **Steam Cloud** sync as usual.
 
