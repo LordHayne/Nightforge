@@ -937,6 +937,8 @@ Erst Spiele, die schon belegt sind, dann ein neues.
   „now d3dmetal, its files match way rule R1“. Bild und 3 min Spiel? Das Ergebnis kommt in die Fixture
   (`tests/StartGuessTest/fixtures/games.json`), gleich wie es ausgeht. Ein Fehlschlag kostet R1 ein Spiel: messen
   (`bash tests/StartGuessTest/run.sh`), bevor die Grenze in `profiles/way-rules.json` verschoben wird.
+  **23.12.2026 (Bau 1b4caad7, Spieletests, Weg von Hand gewählt):** zweimal gut 2 min mit 60 FPS, kein Absturz. Offen bleibt nur der
+  Start ohne gespeicherten Weg.
 
 ### H2a. Regeln als Daten (Paket 3, 15 min, zum Teil ohne Spiel)
 

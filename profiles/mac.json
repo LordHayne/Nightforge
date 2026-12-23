@@ -85,7 +85,7 @@
   "2129530": {
    "name": "REANIMAL",
    "graphics": "dxmt",
-   "note": "Tested 2026-12-21 and 2026-12-22 on M5 Pro, winecx 4.7.3 (Unreal 5.4): on DXMT with -dx11 a picture after 7 s and ~57-60 FPS. On D3DMetal every start crashed 6-13 s after its picture, with Rosetta's AVX on and off alike: a trap in macOS' own libraries (os_unfair_lock_assert_owner)."
+   "note": "Tested 2026-12-21 and 2026-12-22 on M5 Pro, winecx 4.7.3 (Unreal 5.4): on DXMT with -dx11 a picture after 7 s and ~57-60 FPS. On D3DMetal every start crashed 6-13 s after its picture until Nightforge kept macOS' thread block after a signal; since then 2 min at 60 FPS, twice (2026-12-23)."
   },
   "2357570": {
    "name": "Overwatch",

@@ -570,7 +570,7 @@ struct StartGuessTest {
             print("| \(rule.id) | → \(way) | \(ruled.map(\.name).joined(separator: ", ")) | \(gains.isEmpty ? "–" : gains.joined(separator: ", ")) | \(losses.isEmpty ? "–" : losses.joined(separator: ", ")) |")
             check(hits.count >= 2, "\(rule.id): at least two documented games speak for it (\(hits.count))")
             // A game the rule sends the wrong way needs a tested profile (profiles/mac.json) that names a way documented to
-            // work: REANIMAL, 22.12.2026, crashes on D3DMetal and carries one for DXMT. Without one the rule falls.
+            // work: REANIMAL crashed on D3DMetal until 23.12.2026 and carried one for DXMT. Without one the rule falls.
             let uncovered = against.filter { game in
                 guard let layer = profile(of: game)?.graphics else { return true }
                 return !game.works.contains { $0.split(separator: " ").first.map(String.init) == layer.rawValue }
@@ -727,6 +727,7 @@ struct StartGuessTest {
         // Pinned (13.12.2026; Gunman Contracts, raised to 21 of 23 on 14.12., stays a soft proof below until a start by the
         // strict count confirms it): up to 0.3.8 the files alone picked 14 of 22; the rules from the files 19, with
         // PCGamingWiki's DirectX fact 20, and so does the whole of 0.4 with the reports below the rules and the closer sort.
+        // 23.12.2026: one more each, REANIMAL no longer crashes on D3DMetal (wrapper/d3dmetal-registers.c).
         // A change that picks fewer fails here; one that picks more raises the pin.
         let old = measured["bis 0.3.8: nur Dateien"]!
         let whole = measured["**0.4 wie in der App: way-rules.json + R5 + Sortenlernen R6 + Wege aus Berichten am Ende**"]!
@@ -739,11 +740,11 @@ struct StartGuessTest {
         check(whole.hits == withoutReportWays.hits && whole.tries <= withoutReportWays.tries && whole.noWay <= withoutReportWays.noWay,
               "the ways from reports change no first way and cost no try")
         check(old.hits >= 14, "up to 0.3.8 the files alone picked \(old.hits), pinned 14 (still the way for games with an anti-cheat)")
-        check(measured["way-rules.json ohne PCGamingWiki-Angabe"]!.hits >= 19, "the rules without PCGamingWiki's fact picked \(measured["way-rules.json ohne PCGamingWiki-Angabe"]!.hits), pinned 19")
-        check(measured["way-rules.json"]!.hits >= 20, "the rules picked \(measured["way-rules.json"]!.hits), pinned 20")
-        check(whole.hits >= 20, "0.4 as the app starts picked \(whole.hits), pinned 20")
+        check(measured["way-rules.json ohne PCGamingWiki-Angabe"]!.hits >= 20, "the rules without PCGamingWiki's fact picked \(measured["way-rules.json ohne PCGamingWiki-Angabe"]!.hits), pinned 20")
+        check(measured["way-rules.json"]!.hits >= 21, "the rules picked \(measured["way-rules.json"]!.hits), pinned 21")
+        check(whole.hits >= 21, "0.4 as the app starts picked \(whole.hits), pinned 21")
         check(whole.noWay == 0, "every counted game has a working way on its ladder")
-        check(measured["eingebaute Regeln (falls keine Liste lesbar), wie in der App"]!.hits >= 20, "the built-in rules pick as many")
+        check(measured["eingebaute Regeln (falls keine Liste lesbar), wie in der App"]!.hits >= 21, "the built-in rules pick as many")
         // Way and remedy (21.12.2026): of the games with a documented need, every one gets its remedy and none gets one too many;
         // Overwatch's and Wukong's come from their profiles, Sandrock's from the Reflex module's file name (the rule reflex-module in profiles/way-rules.json).
         // A remedy rule (way-rules.json: dllsOff, avx) clears its own bar: at least one game documented to need the remedy that it

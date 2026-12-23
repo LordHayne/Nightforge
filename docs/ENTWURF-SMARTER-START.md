@@ -165,6 +165,11 @@ einen belegten Weg schickt (`profiles/mac.json`) und mindestens dreimal so viele
 beides. **Draußen gelten 19 von 22**, solange die DirectX-Liste nicht signiert ist (R2b ohne PCGamingWiki). Kandidat R7 (Shader im
 Unreal-Paket) steht in `docs/TODO.md`, „Erster Start nie gestarteter Spiele“.
 
+**Nachmessung 23.12.2026 (`claude/nachschub-1223-04`):** REANIMAL läuft auf D3DMetal, seit Nightforge Wines Fehler nach einem Signal
+abfängt (zwei Läufe von gut 2 min mit 60 FPS, vorher drei Abstürze in drei Starts). R1 hat damit kein Gegenbeispiel mehr. **Quote 21 von 22**,
+ohne PCGamingWiki-Angabe 20 von 22; daneben liegt nur noch The Forest (R4, weiter nur ein Spiel). Die Werte gelten für den Bau mit
+der Korrektur, nicht für 0.3.x. R7 ist bei Palworld in den Dateien bestätigt, wird aber vorerst nicht gebraucht.
+
 ### 2.6 Kommt die Selbstheilung an? (20.12., `claude/backlog-a-04`, `tests/StartJourneyTest`)
 
 2.2 misst nur den ersten Weg. `tests/StartJourneyTest` spielt Spiele Play für Play durch, bis eines auf einem bewiesenen Weg läuft:
