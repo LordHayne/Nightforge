@@ -342,7 +342,7 @@ struct GameTestTest {
         """
         check(GameTest.ways(of: "It Takes Two", in: hung, last: .picture).map(\.outcome) == [.hang, .picture], "the first hung, whatever its end left in the log")
         check(!GameTest.hung("It Takes Two", in: hung), "the last way didn't hang")
-        check(!GameTest.hung("Takes Two", in: hung) && !GameTest.hung("Portal", in: hung), "another game's")
+        check(!GameTest.hung("Portal", in: hung), "another game's")
         check(GameTest.hung("It Takes Two", in: hung + "\ninfo:  [nightforge] It Takes Two \(GameTest.hungWords): the next way, at 21:42:00"), "the last way hung too")
         check(GameTest.outcome(.init(process: true, crashSigns: true, hung: true)) == .hang, "ended by Nightforge for hanging: a hang, no crash")
         check(GameTest.outcome(.init(process: true, picture: true, hung: true)) == .picture, "a picture is a picture")

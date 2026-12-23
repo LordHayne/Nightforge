@@ -637,14 +637,14 @@ enum GameTest {
 
     /// Whether the last way `log` tells of ended that way.
     static func hung(_ game: String, in log: String) -> Bool {
-        starts(of: game, in: log).last?.log.contains("\(game) \(hungWords)") == true
+        starts(of: game, in: log).last?.log.contains(hungWords) == true
     }
 
     static func ways(of game: String, in log: String, last: Outcome) -> [Way] {
         let starts = starts(of: game, in: log)
         return starts.enumerated().map { index, start in
             Way(way: start.way, engine: start.engine,
-                outcome: index == starts.count - 1 ? last : start.log.contains("\(game) \(hungWords)") ? .hang
+                outcome: index == starts.count - 1 ? last : start.log.contains(hungWords) ? .hang
                     : GameLog.crashed(in: start.log) ? .crash : .noWindow)
         }
     }
