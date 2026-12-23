@@ -96,13 +96,18 @@ else
   echo "▸ No pad-answer.exe yet: A and B won't answer a game's questions in this build."
 fi
 
-# Looks at the graphics ways without a game (wrapper/way-check.c, WayCheck.swift). The same rule: without mingw-w64
-# and without a checked-in build the app leaves the check out.
+# Looks at the graphics ways without a game (wrapper/way-check.c, WayCheck.swift). The same rule: only a build whose
+# SHA-256 lies beside it, which way-check.yml proposes. A test build without it leaves the check out; a release stops,
+# as nobody would notice that it's missing: the check says nothing to the player.
 if [ -n "$MINGW" ]; then
   "$MINGW" -O2 -Wall -Wextra -mwindows -static \
     -o "$OUT/Contents/Resources/way-check.exe" wrapper/way-check.c
 elif [ -f wrapper/way-check.exe ] && (cd wrapper && shasum -a 256 -c -s way-check.exe.sha256); then
   cp wrapper/way-check.exe "$OUT/Contents/Resources/way-check.exe"
+elif [ -n "${NIGHTFORGE_RELEASE:-}" ]; then
+  echo "✗ wrapper/way-check.exe is missing or doesn't match wrapper/way-check.exe.sha256: no release without it." >&2
+  echo "  way-check.yml proposes it (branch bot/way-check) once wrapper/way-check.c is on main: merge that first." >&2
+  exit 1
 else
   echo "▸ No way-check.exe yet: this build doesn't look at the graphics ways by itself."
 fi
