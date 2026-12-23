@@ -840,20 +840,24 @@ struct GameOverlayTest {
 
         // The page keeps to the screen when a game changes the mode under it.
         let small = CGRect(x: 0, y: 0, width: 1512, height: 982), big = CGRect(x: 0, y: 0, width: 1920, height: 1200)
-        check(!GameBackdrop.covers(small, big, others: []), "a larger mode: the page follows")
-        check(GameBackdrop.covers(big, big, others: []), "the same size: nothing to do")
-        // Kingdom Come (23.12.2026 00:17) goes to 960×600 and back within 63 ms: a page made small showed the desktop beside it.
-        let kingdomCome = CGRect(x: 0, y: 0, width: 960, height: 600)
-        check(GameBackdrop.covers(small, kingdomCome, others: []), "a smaller mode: the page stays as large as it is")
-        check(!GameBackdrop.covers(kingdomCome, small, others: []), "a page of the smaller mode leaves the desktop beside it: it has to follow")
-        let beside = CGRect(x: 960, y: 0, width: 1920, height: 1080), farther = CGRect(x: 1512, y: 0, width: 1920, height: 1080)
-        check(!GameBackdrop.covers(small, kingdomCome, others: [beside]), "… not onto a TV beside it")
-        check(GameBackdrop.covers(small, kingdomCome, others: [farther]) && GameBackdrop.covers(small, small, others: [farther]), "… a TV it doesn't reach is no matter")
-        check(!GameBackdrop.covers(CGRect(x: 0, y: -382, width: 1512, height: 982), small, others: []), "as large as the screen and standing beside it: put right")
-        check(!GameBackdrop.covers(small, beside, others: []), "another display: the page goes there")
-        check(!GameBackdrop.covers(CGRect(x: -300, y: 0, width: 1920, height: 1200), small, others: []), "over all of it, from another corner: its middle would be off")
-        check(GameBackdrop.waits(for: kingdomCome.size, laidOut: small.size), "less of it shows: its content waits a moment, the game may only try the mode")
-        check(!GameBackdrop.waits(for: small.size, laidOut: kingdomCome.size) && !GameBackdrop.waits(for: big.size, laidOut: big.size), "more of it, or the same: at once")
+        // Kingdom Come (23.12.2026) goes to 960×600 and back within 63 ms. AppKit moves a window with the screen's lower edge,
+        // a moment late: whatever the order, the page covers the screen as it was and as it is, without having followed.
+        let modes = [CGSize(width: 960, height: 600), small.size, big.size, CGSize(width: 1280, height: 720), CGSize(width: 3840, height: 2160)]
+        // AppKit is at a mode of before (`last`): not moved back since, or put back and moved once more by the way from there.
+        let covers = modes.allSatisfy { from in modes.allSatisfy { to in modes.allSatisfy { last in
+            let page = GameBackdrop.spread(over: CGRect(origin: .zero, size: from), others: []), now = CGRect(origin: .zero, size: to)
+            return [0, last.height - from.height, to.height - last.height].allSatisfy { page.offsetBy(dx: 0, dy: $0).contains(now) }
+        } } }
+        check(covers, "from any mode to any other, moved by AppKit or not yet: the page covers all of the screen")
+        let beside = CGRect(x: 1512, y: 0, width: 1920, height: 1080), above = CGRect(x: 0, y: -1080, width: 1920, height: 1080)
+        check(GameBackdrop.spread(over: small, others: [beside]) == small.insetBy(dx: 0, dy: -GameBackdrop.beyond),
+              "a TV beside it: beyond it only above and below")
+        check(GameBackdrop.spread(over: small, others: [above]) == small.insetBy(dx: -GameBackdrop.beyond, dy: 0), "one above it: only to the sides")
+        check(GameBackdrop.spread(over: small, others: [beside, above]) == small, "both: as large as the screen, never onto another one")
+        check(GameBackdrop.part(of: GameBackdrop.spread(over: beside, others: [small]), over: beside) == CGRect(x: 0, y: GameBackdrop.beyond, width: 1920, height: 1080),
+              "what's on it is laid out where the screen is")
+        check(GameBackdrop.waits(for: modes[0], laidOut: small.size), "less of it shows: its content waits a moment, the game may only try the mode")
+        check(!GameBackdrop.waits(for: small.size, laidOut: modes[0]) && !GameBackdrop.waits(for: big.size, laidOut: big.size), "more of it, or the same: at once")
         check(GameBackdrop.holdsInFront(raised: true, underQuestion: false), "up: kept in front while a Space comes")
         check(!GameBackdrop.holdsInFront(raised: true, underQuestion: true), "under a question it stays under it")
         check(!GameBackdrop.holdsInFront(raised: false, underQuestion: false), "down: never in front of the game")
