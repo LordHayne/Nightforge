@@ -110,7 +110,7 @@ wenn sie einer Version zugeordnet sind.
       Steams Ersteinrichtung (21.12., `claude/vorab-rest-04`): DXSETUP, vcredist & Co. im Spielordner zählen nicht mehr als Spielprozess, Bild oder Ende (`SteamSetup`);
       der Start wartet mit der vorhandenen Zeile „Setting up the game …“, B führt zurück, ein Ende des Spielers dort steht mit eigenem Grund im Startprotokoll (Batman geklärt).
       Vorhang-Zeile „Steam bereitet das Spiel vor …“ entschieden und gebaut (22.12., `claude/entscheide-1222-04`, Phase `steamPreparing`). Offen: Livetest H6a.
-      Vorhang bleibt groß, wenn ein Spiel den Bildschirm kurz umstellt (Kingdom Come, 23.12., `claude/vorhang-bleibt-gross-04`). Offen: Live-Blick nach dem Einspielen.
+      Vorhang deckt auch, während ein Spiel den Bildschirm kurz umstellt (Kingdom Come, 23.12., `claude/vorhang-bleibt-gross-04`, er ragt über den Bildschirm hinaus). Offen: Messung im Spiel nach dem Einspielen.
       Nach Steams Update (22.12., `claude/update-abbruch-04`): Die Frage „Steam antwortet nicht“ kommt erst 90 s nach Steams Update oder Einrichtung von selbst, nicht schon im Moment
       ihres Endes (`CurtainEscape.Look.preparedAgo`). REANIMAL geklärt: „Zurück zu Nightforge“ auf dieser Frage, nicht „Spiel beenden“, das Spiel danach war verfolgt.
       Offen: der Absturz selbst, Livetest A6d.
@@ -195,7 +195,7 @@ wenn sie einer Version zugeordnet sind.
       **Entscheidung Thomas (13.12.):** Nightforge führt die Spiel-Updates selbst durch, Steam über `AutoUpdateBehavior`, Epic
       und GOG über legendary und gogdl. Nur im Leerlauf und am Netzteil, nie während eines Spiels.
       **Steam für Mac gebaut am 22.12.** (`MacUpdates.swift`, `claude/mac-updates-04`): Ist 5 min niemand am Mac, startet Nightforge
-      Steam für Mac unsichtbar, lässt es fällige Updates laden und stellt danach das Windows-Steam wieder her. Live-Test offen.
+      Steam für Mac unsichtbar, lässt es fällige Updates laden und stellt danach das Windows-Steam wieder her. Live gezeigt 23.12. 03:22 (Valheim).
 - [ ] Ton am AV-Receiver: ein „Audio-Doktor“ vor dem Start, der warnt, wenn Wine „7.1 wide“ oder Stereo
       aushandelt, und eine Lösung anbietet. Vorher der DENON-Vergleich (a: wie jetzt, b: 2 Kanäle,
       c: „7.1 Rear Surround“), `docs/recherche/engines.md` › Audio.
