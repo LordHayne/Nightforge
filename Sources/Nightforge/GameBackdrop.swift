@@ -246,11 +246,15 @@ enum GameBackdrop {
     /// How far the page reaches beyond the screen: more than two modes of one differ (960×600 on a 4K TV by 2880×1560).
     nonisolated static let beyond: CGFloat = 3000
 
-    /// The page over a display at `bounds`: beyond it on every side, or only above and below with another display beside
-    /// it, or only to the sides – never onto another one; as large as the screen where that can't be.
+    /// The page over a display at `bounds`: beyond it on every side where no other display is – never onto another one. Below
+    /// first, as AppKit moves it up (`cover`), then above; the sides get what's left.
     nonisolated static func spread(over bounds: CGRect, others: [CGRect]) -> CGRect {
-        [(beyond, beyond), (0, beyond), (beyond, 0)].map { bounds.insetBy(dx: -$0.0, dy: -$0.1) }
-            .first { page in !others.contains { $0.intersects(page) } } ?? bounds
+        var page = bounds
+        for (x, y) in [(0, beyond), (0, -beyond), (-beyond, 0), (beyond, 0)] {
+            let further = page.union(page.offsetBy(dx: x, dy: y))
+            if !others.contains(where: { $0.intersects(further) }) { page = further }
+        }
+        return page
     }
 
     /// The screen's place on the page, from the page's top left.

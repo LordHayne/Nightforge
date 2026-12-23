@@ -850,11 +850,31 @@ struct GameOverlayTest {
         } } }
         check(covers, "from any mode to any other, moved by AppKit or not yet: the page covers all of the screen")
         let beside = CGRect(x: 1512, y: 0, width: 1920, height: 1080), above = CGRect(x: 0, y: -1080, width: 1920, height: 1080)
-        check(GameBackdrop.spread(over: small, others: [beside]) == small.insetBy(dx: 0, dy: -GameBackdrop.beyond),
-              "a TV beside it: beyond it only above and below")
-        check(GameBackdrop.spread(over: small, others: [above]) == small.insetBy(dx: -GameBackdrop.beyond, dy: 0), "one above it: only to the sides")
-        check(GameBackdrop.spread(over: small, others: [beside, above]) == small, "both: as large as the screen, never onto another one")
-        check(GameBackdrop.part(of: GameBackdrop.spread(over: beside, others: [small]), over: beside) == CGRect(x: 0, y: GameBackdrop.beyond, width: 1920, height: 1080),
+        let far = GameBackdrop.beyond
+        func reach(_ others: [CGRect]) -> [CGFloat] {  // how far beyond the screen: left, above, right, below
+            let page = GameBackdrop.spread(over: small, others: others)
+            return [small.minX - page.minX, small.minY - page.minY, page.maxX - small.maxX, page.maxY - small.maxY]
+        }
+        let left = CGRect(x: -1920, y: 0, width: 1920, height: 1080), below = CGRect(x: 0, y: 982, width: 1920, height: 1080)
+        check(reach([]) == [far, far, far, far], "alone: on every side")
+        check(reach([beside]) == [far, far, 0, far], "a TV beside it: not to that side")
+        check(reach([above]) == [far, 0, far, far], "one above it: still below, where AppKit's shift lays the desktop bare")
+        check(reach([below]) == [far, far, far, 0], "one below it: not there")
+        check(reach([beside, above]) == [far, 0, 0, far], "beside and above: the other side and below")
+        check(reach([left, beside, above, below]) == [0, 0, 0, 0], "on every side: as large as the screen")
+        let corner = CGRect(x: 1512, y: 982, width: 1920, height: 1080)
+        check(!GameBackdrop.spread(over: small, others: [corner]).intersects(corner) && reach([corner])[3] == far, "one at its corner: below it, not onto that one")
+        // As measured on 23.12.2026: 960×600 and back, the page 382 points too high for a moment.
+        for others in [[], [beside], [above], [left], [left, beside], [beside, above], [left, beside, above]] {
+            check(GameBackdrop.spread(over: small, others: others).offsetBy(dx: 0, dy: 600 - 982).contains(small), "Kingdom Come with \(others.count) more displays: covered")
+        }
+        // Whatever stands around it: the page has all of its screen and nothing of another.
+        for mask in 0..<32 {
+            let others = [left, beside, above, below, corner].enumerated().filter { mask & (1 << $0.offset) != 0 }.map(\.element)
+            let page = GameBackdrop.spread(over: small, others: others)
+            check(page.contains(small) && !others.contains { $0.intersects(page) }, "displays \(mask): its screen, and no other")
+        }
+        check(GameBackdrop.part(of: GameBackdrop.spread(over: beside, others: [small]), over: beside) == CGRect(x: 0, y: far, width: 1920, height: 1080),
               "what's on it is laid out where the screen is")
         check(GameBackdrop.waits(for: modes[0], laidOut: small.size), "less of it shows: its content waits a moment, the game may only try the mode")
         check(!GameBackdrop.waits(for: small.size, laidOut: modes[0]) && !GameBackdrop.waits(for: big.size, laidOut: big.size), "more of it, or the same: at once")
