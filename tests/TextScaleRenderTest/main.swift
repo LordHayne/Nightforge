@@ -152,7 +152,7 @@ let levels: [(name: String, scale: CGFloat)] = [
         check(rows.count == 3 && zip(rows, rows.dropFirst()).allSatisfy { $0.maxY <= $1.minY }, "power sheet at \(level.name): three lines, one below the other")
         check(result.controls["power.consoleMode"] == nil, "no controller and no console mode: no line for it")
     }
-    for entry in PowerMenu.Entry.allCases {
+    for entry in PowerMenu.Entry.allCases where entry.asks {
         model.pendingPower = entry
         let result = await draw(PowerSheet().environmentObject(model), scale: 1, dialog: true, picture: "ein-aus-frage-\(entry)")
         checkFits(result, "power sheet's question \(entry)")

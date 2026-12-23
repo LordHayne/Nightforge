@@ -8028,6 +8028,9 @@ final class LibraryModel: ObservableObject {
         pendingUninstall = game
     }
 
+    /// How the Mac goes to sleep; a test puts its own in place.
+    var sleepMac: () throws -> Void = PowerMenu.sleepMac
+
     /// The power sheet's lines as things stand (PowerMenu.rows).
     var powerRows: [PowerMenu.Row] {
         PowerMenu.rows(gameOn: gameOnScreen, downloading: downloadStanding.rulesOutSleep(listed: !downloads.isEmpty))
@@ -8059,9 +8062,15 @@ final class LibraryModel: ObservableObject {
         powerMenuReturn = nil
     }
 
-    /// A line was chosen: the same sheet asks whether it's meant, the highlight on "Cancel" when there was one.
+    /// A line was chosen: sleep acts at once, for the others the same sheet asks whether it's meant, the highlight on
+    /// "Cancel" when there was one.
     func askPower(_ entry: PowerMenu.Entry) {
         guard powerRows.contains(.init(entry: entry)) else { return }  // a download came in meanwhile
+        guard entry.asks else {
+            guard showsPowerMenu, pendingPower == nil else { return }  // pressed twice, or as the sheet goes
+            showsPowerMenu = false
+            return doPower(entry)
+        }
         pendingPower = entry
         if PadFocus.shared.focused != nil { PadFocus.shared.focus("power.cancel") }
     }
@@ -8069,11 +8078,15 @@ final class LibraryModel: ObservableObject {
     func confirmPower() {
         guard showsPowerMenu, let entry = pendingPower else { return }
         showsPowerMenu = false
+        doPower(entry)
+    }
+
+    private func doPower(_ entry: PowerMenu.Entry) {
         switch entry {
         case .quitNightforge: Quit.now(by: "the power menu")
         case .restartNightforge: restartNightforge()
         case .sleepMac:
-            do { try PowerMenu.sleepMac() } catch { GameLog.note("Couldn't put the Mac to sleep: \(error.localizedDescription)") }
+            do { try sleepMac() } catch { GameLog.note("Couldn't put the Mac to sleep: \(error.localizedDescription)") }
         }
     }
 

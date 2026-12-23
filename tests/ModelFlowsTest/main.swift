@@ -722,6 +722,8 @@ func scansInLine() {
     ModelWorld.steamGame(870_780, "Control")
     let model = LibraryModel()
     await ModelWorld.scan(model)
+    var slept = 0
+    model.sleepMac = { slept += 1 }  // before anything else here: the Mac this runs on stays awake
     let focus = PadFocus.shared
     focus.focus("top.settings")
     model.openPowerMenu(byPad: true)
@@ -740,10 +742,27 @@ func scansInLine() {
     focus.clear()
     model.openPowerMenu()
     check(model.showsPowerMenu && focus.focused == nil, "by mouse: no highlight")
-    model.askPower(.sleepMac)
+    model.askPower(.quitNightforge)
     check(focus.focused == nil, "nor on its question")
+    model.askPower(.sleepMac)
+    check(slept == 0, "under a question the lines do nothing")
     model.closePowerMenu()
     model.powerMenuClosed()
+
+    // Sleep acts at once, once, and leaves no question behind for when the Mac wakes.
+    focus.focus("top.settings")
+    model.openPowerMenu(byPad: true)
+    model.askPower(.sleepMac)
+    check(slept == 1 && !model.showsPowerMenu && model.pendingPower == nil, "sleep doesn't ask, and the sheet goes")
+    model.askPower(.sleepMac)
+    model.confirmPower()
+    check(slept == 1, "a second press on the way out does nothing")
+    model.powerMenuClosed()
+    check(focus.focused == "top.settings", "awake again, the highlight is where it was")
+    for entry in PowerMenu.Entry.allCases {
+        check((entry.question(steamLoading: false) != nil) == entry.asks, "\(entry): a question exactly when it asks")
+    }
+    focus.clear()
 
     model.errorMessage = "Something to read first"
     model.openPowerMenu(byPad: true)
@@ -757,8 +776,8 @@ func scansInLine() {
     await ModelWorld.scan(model)
     check(model.downloads.count == 1 && model.steamLoadsOn == !model.downloadStanding.mayDoze, "a Steam download: only while it's really on its way")
     let quit = PowerMenu.Entry.quitNightforge, restart = PowerMenu.Entry.restartNightforge
-    check(quit.consequence(steamLoading: true) != quit.consequence(steamLoading: false), "quitting says that Steam finishes it first")
-    check(restart.consequence(steamLoading: true) == restart.consequence(steamLoading: false), "a restart doesn't wait for it")
+    check(quit.question(steamLoading: true)?.message != quit.question(steamLoading: false)?.message, "quitting says that Steam finishes it first")
+    check(restart.question(steamLoading: true)?.message == restart.question(steamLoading: false)?.message, "a restart doesn't wait for it")
 }
 
 /// The launch option row on a Steam game's page (SteamLaunchChoice): Thomas found it missing on the Wukong benchmark's page

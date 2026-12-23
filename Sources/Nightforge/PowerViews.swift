@@ -25,14 +25,14 @@ struct PowerSheet: View {
     @EnvironmentObject private var model: LibraryModel
 
     var body: some View {
-        if let entry = model.pendingPower {
-            GlassQuestion(entry.question, message: entry.consequence(steamLoading: model.steamLoadsOn), id: "power") {
+        if let question = model.pendingPower?.question(steamLoading: model.steamLoadsOn) {
+            GlassQuestion(question.title, message: question.message, id: "power") {
                 // The safe answer has the highlight, as in every question.
                 Button(L10n.t("Cancel")) { model.closePowerMenu() }
                     .buttonStyle(GlassTextButtonStyle())
                     .keyboardShortcut(.defaultAction)
                     .padFocus("power.cancel", cornerRadius: 21, preferred: true, activate: { model.closePowerMenu() })
-                Button(entry.answer) { model.confirmPower() }
+                Button(question.answer) { model.confirmPower() }
                     .buttonStyle(GlassTextButtonStyle(prominent: true))
                     .padFocus("power.confirm", cornerRadius: 21, activate: { model.confirmPower() })
             }
@@ -141,29 +141,16 @@ extension PowerMenu.Entry {
         }
     }
 
-    var question: String {
+    /// What the sheet asks before it acts; nil for a line that acts at once (`asks`). `steamLoading`: Steam finishes a download
+    /// after Nightforge has quit (Engine.steamShutdownScript); a restart doesn't wait.
+    func question(steamLoading: Bool) -> (title: String, message: String, answer: String)? {
         switch self {
-        case .sleepMac: return L10n.t("Put the Mac to sleep?")
-        case .restartNightforge: return L10n.t("Restart Nightforge?")
-        case .quitNightforge: return L10n.t("Quit Nightforge?")
-        }
-    }
-
-    /// `steamLoading`: Steam finishes a download after Nightforge has quit (Engine.steamShutdownScript); a restart doesn't wait.
-    func consequence(steamLoading: Bool) -> String {
-        switch self {
-        case .sleepMac: return L10n.t("It wakes with a key, the lid or the trackpad.")
-        case .restartNightforge: return L10n.t("Steam shuts down as usual, then Nightforge opens again.")
+        case .sleepMac: return nil
+        case .restartNightforge:
+            return (L10n.t("Restart Nightforge?"), L10n.t("Steam shuts down as usual, then Nightforge opens again."), L10n.t("Restart"))
         case .quitNightforge:
-            return steamLoading ? L10n.t("Steam finishes its download first, then shuts down.") : L10n.t("Steam shuts down as usual.")
-        }
-    }
-
-    var answer: String {
-        switch self {
-        case .sleepMac: return L10n.t("Sleep")
-        case .restartNightforge: return L10n.t("Restart")
-        case .quitNightforge: return L10n.t("Quit")
+            let steam = steamLoading ? L10n.t("Steam finishes its download first, then shuts down.") : L10n.t("Steam shuts down as usual.")
+            return (L10n.t("Quit Nightforge?"), steam, L10n.t("Quit"))
         }
     }
 

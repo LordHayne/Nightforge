@@ -24,6 +24,8 @@ struct PowerMenuTest {
         check(PowerMenu.start(loading) == .restartNightforge, "and the highlight starts below it")
         check(PowerMenu.sleepCommand.path == "/usr/bin/pmset" && PowerMenu.sleepArguments == ["sleepnow"], "the Mac's own way to sleep")
         check(FileManager.default.isExecutableFile(atPath: PowerMenu.sleepCommand.path), "and it's there")
+        check(PowerMenu.Entry.allCases.filter { !$0.asks } == [.sleepMac], "only sleep acts without a question")
+        check(Bundle.main.bundleIdentifier == nil, "a test program has no bundle, which is what sleepMac() goes by")
         print(failures == 0 ? "✓ PowerMenu" : "\(failures) failed")
         exit(failures == 0 ? 0 : 1)
     }

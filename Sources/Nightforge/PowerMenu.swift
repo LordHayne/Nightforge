@@ -7,6 +7,9 @@ enum PowerMenu {
     enum Entry: Equatable, Hashable, Identifiable, CaseIterable {
         case sleepMac, restartNightforge, quitNightforge
         var id: Self { self }
+
+        /// Whether the sheet asks first. Sleep acts at once (the user, 23.12.2026): a key wakes the Mac again and nothing is lost.
+        var asks: Bool { self != .sleepMac }
     }
 
     /// One line of the sheet. One that can't be chosen now stays and says why, so the sheet looks the same every time.
@@ -30,6 +33,7 @@ enum PowerMenu {
     static let sleepArguments = ["sleepnow"]
 
     static func sleepMac() throws {
+        guard Bundle.main.bundleIdentifier != nil else { return }  // a test program never puts the Mac to sleep
         let process = Process()
         process.executableURL = sleepCommand
         process.environment = CleanEnvironment.inherited

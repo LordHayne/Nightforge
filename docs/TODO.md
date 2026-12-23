@@ -12,7 +12,7 @@ Jeder Punkt nennt, wo man anfängt.
 Statt „Launcher 4/4“ sitzt neben der Uhr ein Power-Knopf; das Blatt steht in der Mitte (`PowerMenu.swift` Regeln, `PowerViews.swift` Ansicht).
 Live-Prüfung: `docs/LIVETEST-0.4.md`, A4.
 - [ ] Mac neu starten und ausschalten (Erlaubnis „Automation“, Satz in der Info.plist), langer Druck auf Home oder Guide.
-- [ ] Wenn Thomas es will: „Mac schlafen legen“ ohne Nachfrage (Vorschlag des Boards).
+- [x] „Mac schlafen legen“ wirkt sofort, ohne Nachfrage (Thomas 23.12.: „Ja, sofort“). Neu starten und Beenden fragen weiter.
 
 ## Gekauftes Spiel sofort in der Bibliothek (Thomas 23.12.: „muss immer sofort auftauchen egale von welchem store“, `claude/kauf-sofort-04`)
 
