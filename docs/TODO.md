@@ -123,6 +123,10 @@ verlangt es einmal die Verknüpfung von Steam und PlayStation im Browser und zei
 - [ ] **Die Spiel-Einstellungen zeigten „Automatisch (60)“, gelaufen ist es mit 30** (24.12. 00:11): Der gelernte Wert liegt unter dem Grafikweg und dem
       Energiemodus des Starts. Die Zeile fragte mit „Automatisch“ und, vor dem ersten Start seit dem Öffnen, ohne „Hohe Leistung“. Geschrieben
       (`GameOptionsSheet.asStarted`, Test in `GraphicsPresetTest`), noch nicht übersetzt.
+- [ ] **MetalFX bei DirectX 12 nicht zu wählen** (24.12. 00:14): Der Schalter hing daran, dass es einen Grafikweg zu wählen gibt. Geschrieben: Er erscheint auch
+      auf D3DMetal, wenn das Spiel DLSS mitbringt; der Text darunter nennt MetalFX nur noch, wo man es wählen kann. Noch nicht übersetzt. Danach DLSS
+      gegen FSR 3 am Fernseher ansehen; „Automatisch“ und „Am schnellsten“ lassen MetalFX am Fernseher aus, das ist für DLSS neu zu entscheiden.
+- [ ] **Absturzmelder unter „Programm“** (`crs-handler`, `crs-uploader`): geschrieben, sie fallen aus der Liste (`GameAnalysis.programs(near:)`).
 - [ ] Ein nach der alten Regel gelerntes 30 bleibt stehen, bis das Spiel drei Runden gehalten hat. Entscheiden: solche Werte einmal vergessen?
 - [ ] Offen dazu: Ein Spiel, das an 60 Hz dauernd 40 bis 55 Bilder schafft, geht weiter auf ruhige 30, ohne dass der Spieler es erfährt.
       Soll Nightforge das sagen, oder am Fernseher lieber nie unter 60 halten? Entscheidung für Thomas.

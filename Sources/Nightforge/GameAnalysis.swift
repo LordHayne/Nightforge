@@ -474,12 +474,16 @@ extension GameAnalysis {
 
     /// The game's programs beside `program` (the one the store starts), relative to the game folder,
     /// by name – what a player can pick to start instead (GameOptions.program). Not installers and
-    /// the like.
+    /// the like, nor the crash reporters a game brings (Sony's crs-handler beside God of War, 24.12.2026).
     static func programs(near program: URL, in installDir: URL) -> [String] {
         let folder = program.deletingLastPathComponent()
         let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
         return files
-            .filter { $0.pathExtension.lowercased() == "exe" && !helpers.contains(where: $0.lastPathComponent.lowercased().contains) }
+            .filter { file in
+                let name = file.lastPathComponent.lowercased()
+                return file.pathExtension.lowercased() == "exe" && !helpers.contains(where: name.contains)
+                    && !GameProcesses.crashReporters.contains(where: name.hasPrefix)
+            }
             .compactMap { relative($0, to: installDir) }
             .sorted { $0.lowercased() < $1.lowercased() }
     }

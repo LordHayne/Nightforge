@@ -1532,7 +1532,7 @@ struct LaunchHealthTest {
         // MARK: Which program starts (Control: Control.exe hands over to Control_DX11.exe; Control_DX12.exe beside it)
         let controlDir = FileManager.default.temporaryDirectory.appendingPathComponent("lh-control-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: controlDir) }
-        for name in ["Control.exe", "Control_DX11.exe", "Control_DX12.exe", "VC_redist.x64.exe", "Tools/Editor.exe"] {
+        for name in ["Control.exe", "Control_DX11.exe", "Control_DX12.exe", "VC_redist.x64.exe", "crs-handler.exe", "crs-uploader.exe", "Tools/Editor.exe"] {
             let file = controlDir.appendingPathComponent(name)
             try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
             FileManager.default.createFile(atPath: file.path, contents: Data("MZ".utf8))
@@ -1555,7 +1555,11 @@ struct LaunchHealthTest {
         try? FileManager.default.createSymbolicLink(at: controlDir.appendingPathComponent("Linked"), withDestinationURL: elsewhere)
         check(started(.dxmt, profile: "Linked\\Other.exe") == "Control.exe", "nor one behind a folder the game linked in from elsewhere")
         check(GameAnalysis.programs(near: launcher, in: controlDir) == ["Control.exe", "Control_DX11.exe", "Control_DX12.exe"],
-              "the programs to pick from: beside the store's, no installers")
+              "the programs to pick from: beside the store's, no installers, no crash reporters")
+        check(GameOptionsSheet.offersUpscaling(layer: .d3dmetal, choosesLayer: false, dlss: true), "DirectX 12 with a DLSS of its own: MetalFX can be chosen")
+        check(!GameOptionsSheet.offersUpscaling(layer: .d3dmetal, choosesLayer: false, dlss: false), "without one MetalFX has nothing to work with")
+        check(GameOptionsSheet.offersUpscaling(layer: .dxmt, choosesLayer: true, dlss: false), "DXMT upscales by itself")
+        check(!GameOptionsSheet.offersUpscaling(layer: .wined3d, choosesLayer: true, dlss: true), "WineD3D can't")
         var picked = GameOptions()
         check(!(String(data: (try? JSONEncoder().encode(picked)) ?? Data(), encoding: .utf8) ?? "").contains("program"),
               "an automatic program isn't stored")

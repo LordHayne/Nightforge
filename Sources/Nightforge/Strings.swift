@@ -104,6 +104,10 @@ enum L10n {
         "MetalFX upscaling": "MetalFX-Hochskalierung",
         "On": "An",
         "Automatic (%@)": "Automatisch (%@)",
+        "Automatic follows “Optimise the picture automatically” in Settings. The frame limit keeps frames even. For more FPS, choose a lower resolution in the game.":
+            "Automatisch folgt „Bild automatisch optimieren“ in den Einstellungen. Das FPS-Limit hält die Bilder gleichmäßig. Für mehr FPS im Spiel eine niedrigere Auflösung wählen.",
+        "Automatic follows “Optimise the picture automatically” in Settings. The frame limit keeps frames even. MetalFX works through the game's DLSS: turn DLSS on in the game.":
+            "Automatisch folgt „Bild automatisch optimieren“ in den Einstellungen. Das FPS-Limit hält die Bilder gleichmäßig. MetalFX arbeitet über das DLSS des Spiels: im Spiel DLSS einschalten.",
         "Automatic follows “Optimise the picture automatically” in Settings. The frame limit keeps frames even, MetalFX sharpens the picture (not with WineD3D). For more FPS, choose a lower resolution in the game.":
             "Automatisch folgt „Bild automatisch optimieren“ in den Einstellungen. Das FPS-Limit hält die Bilder gleichmäßig, MetalFX schärft das Bild (nicht mit WineD3D). Für mehr FPS im Spiel eine niedrigere Auflösung wählen.",
         "Mac": "Mac",
