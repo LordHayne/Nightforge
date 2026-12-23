@@ -182,7 +182,7 @@ extension GameAnalysis {
             if ["D3D12/D3D12Core.dll", "D3D12Core.dll"].contains(where: { existingFile(folder.appendingPathComponent($0)) != nil }) {
                 agilitySDK = true
             }
-            if existingFile(folder.appendingPathComponent("UnityPlayer.dll")) != nil { analysis.engine = .unity }
+            if existingFile(folder.appendingPathComponent("UnityPlayer.dll")) != nil || hasUnityData(file) { analysis.engine = .unity }
         }
         if analysis.engine == .unity {
             // UnityPlayer.dll links every interface Unity has; the game uses Direct3D 11 unless its
@@ -391,6 +391,29 @@ extension GameAnalysis {
     /// Programs that aren't the game, by a part of their name: installers, crash reporters, anti-cheat services.
     private static let helpers = ["crash", "redist", "dxsetup", "vcredist", "setup", "installer", "unins", "easyanticheat", "beservice", "report"]
 
+    /// Unity before 2017.2 has no UnityPlayer.dll, the engine is inside the program. The program's own data folder says
+    /// so: `<Program>_Data/globalgamemanagers` (since 5.5) or `data.unity3d` (a packed build). Older ones (`mainData`)
+    /// stay out: they may draw with Direct3D 9, which nothing here shows.
+    private static func hasUnityData(_ program: URL) -> Bool {
+        let data = program.deletingLastPathComponent()
+            .appendingPathComponent(program.deletingPathExtension().lastPathComponent + "_Data")
+        return ["globalgamemanagers", "data.unity3d"].contains { FileManager.default.fileExists(atPath: data.appendingPathComponent($0).path) }
+    }
+
+    /// Folders that hold what a store installs before the first start (.NET, DirectX, PhysX, Visual C++). A program in one
+    /// is never the game, however big: the biggest program of Batman: Arkham Asylum was redist/PhysX_…_SystemSoftware.exe,
+    /// Far Cry 3's Support/dotNetFramework/…/netfx35_ia64.exe (23.12.2026), and the game's width, engine version and
+    /// text would have been read from it. Whole folder names only; the program a store starts counts wherever it lies.
+    private static let installerFolders: Set<String> = [
+        "redist", "redists", "redistributable", "redistributables", "_commonredist", "__installer", "commonredist",
+        "directx", "dotnet", "dotnetfx", "dotnetframework", "vcredist", "vc_redist", "prerequisites", "prereqs", "installers",
+    ]
+
+    /// `path`: lowercase, relative to the game folder.
+    static func inInstallerFolder(_ path: String) -> Bool {
+        path.split(separator: "/").dropLast().contains { installerFolders.contains(String($0)) }
+    }
+
     /// Tools that lie beside a game's program and link other DirectX than it draws with (UE3ShaderCompileWorker.exe links d3dx10).
     private static let tools = ["overlay", "worker", "compile", "editor"]
 
@@ -515,7 +538,7 @@ extension GameAnalysis {
             contents.ruleInput.append(isFolder ? path + "/" : path)
             if !isFolder, contents.fileNames.count <= fileNamesLimit { contents.fileNames.insert(file.lastPathComponent.lowercased()) }
             let name = file.lastPathComponent.lowercased()
-            let installers = path.hasPrefix("_commonredist") || path.hasPrefix("__installer")
+            let installers = path.hasPrefix("_commonredist") || path.hasPrefix("__installer") || inInstallerFolder(path)
             if name.hasSuffix(".exe"), !installers, !helpers.contains(where: name.contains) { contents.programs.append(file) }
             if path.contains("_data/"), name == "globalgamemanagers" || (name == "data.unity3d" && contents.unityData == nil) {
                 contents.unityData = file

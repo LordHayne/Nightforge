@@ -170,6 +170,10 @@ abfängt (zwei Läufe von gut 2 min mit 60 FPS, vorher drei Abstürze in drei St
 ohne PCGamingWiki-Angabe 20 von 22; daneben liegt nur noch The Forest (R4, weiter nur ein Spiel). Die Werte gelten für den Bau mit
 der Korrektur, nicht für 0.3.x. R7 ist bei Palworld in den Dateien bestätigt, wird aber vorerst nicht gebraucht.
 
+**Nachmessung 23.12.2026 (`smart-start-04`):** Die Quote bleibt 21 von 22. Neu daneben: „jedes Spiel ohne sich selbst“ **18 von
+22** (eine Regel zählt für ein Spiel nur, wenn zwei andere sie tragen) und blind **2 von 3** mit fünf offenen Vorhersagen für nie
+gestartete Spiele. Stand, Lücken und die Starts, die am meisten verraten: Abschnitt 12.
+
 ### 2.6 Kommt die Selbstheilung an? (20.12., `claude/backlog-a-04`, `tests/StartJourneyTest`)
 
 2.2 misst nur den ersten Weg. `tests/StartJourneyTest` spielt Spiele Play für Play durch, bis eines auf einem bewiesenen Weg läuft:
@@ -809,3 +813,168 @@ Rockstar und die anderen aus der Starter-Erkennung), wird nicht mehr als Fehlsta
 - Keine Liste je Spiel als Ersatz für Regeln. Profile bleiben für das, was keine Regel abdeckt.
 - Keine Übernahme fremder Daten ohne Lizenzklärung (FDR geklärt und übernommen in Paket 4b; CrossOvers Datenbank ist nicht offen).
 - Kein Lernen über Macs hinweg. Was ein Mac lernt, bleibt dort, außer es geht als Regel über die signierte Liste.
+
+## 12. Erster Weg aus den Dateien: Stand, Lücken, Selbsttest (23.12.2026, `smart-start-04`)
+
+Auftrag: Ein Windows-Spiel, das Nightforge noch nie gestartet hat, soll beim ersten Mal richtig starten, allein anhand seiner
+Dateien. Dieser Abschnitt beschreibt den Stand auf einer Seite (12.1), belegt die Lücken (12.2), entwirft das Zusammenspiel von
+Selbsttest und Spieldateien (12.3), nennt das Gebaute (12.4) und die Spielstarts, die am meisten verraten (12.5). Gemessen auf dem
+M5 Pro, winecx 4.7.3, über die 26 installierten Windows-Spiele; kein Spiel wurde dafür gestartet.
+
+### 12.1 Wie heute aus Dateien ein erster Weg wird
+
+**Lesen** (`GameAnalysis.analyze`, bis vier Ordner tief, unter 2 s je Spiel, am längsten Just Cause 4 mit 1,7 s):
+
+| Merkmal | Quelle in den Dateien |
+|---|---|
+| DirectX-Schnittstellen | Importe des Programms, das der Store startet; bei Unreal das `-Shipping`-Programm; sonst das größte Programm; Namen im Programmtext (`D3D12CreateDevice`); Agility SDK (`D3D12Core.dll`); Programme und Bausteine daneben (`apisBeside`) |
+| Engine und Version | Unreal aus der Versionsangabe des Programms; Unity an `UnityPlayer.dll` oder am Datenordner des Programms, die Version aus dem Kopf der Datendatei; alles andere heißt „other“ |
+| 32 oder 64 Bit | Kopf des größten Programms, das kein Installationsprogramm ist |
+| Bausteine | Dateinamen und Importe (DLSS, FSR, XeSS, Streamline, PhysX, Bink, Wwise, Reflex-Modul) |
+| Starter, Anti-Cheat | Dateinamen nach der Liste aus FileDetectionRuleSets |
+
+**Entscheiden** (`LaunchHealth.decide`, `startWays`; ausführlich in 7), stärkste Quelle zuerst:
+
+1. Profil, auf einem Mac getestet (`profiles/mac.json`, `source` „mac“).
+2. Beleg auf diesem Mac: eine bestätigte oder angefangene Leiter des Spiels bleibt, solange seine Dateien dieselbe Sorte zeigen.
+3. Ungetestetes Profil mit Weg aus der Community-Liste.
+4. Die erste Wegregel, die gilt (`profiles/way-rules.json`: R1, R2b). Nie bei Anti-Cheat.
+5. Ein Bericht (Highball, PCGamingWiki „nur DirectX 12“, AppleGamingWiki), nur wo die Dateien keine Schnittstelle zeigen (R5).
+6. Der eingebaute Befund aus den Dateien (`fromFiles`: DirectX 12 ohne DirectX-11-Schalter → D3DMetal; nichts gefunden und
+   64 Bit → D3DMetal; nichts gefunden und 32 Bit → die Wege eines alten DirectX-9-Spiels).
+7. Die übliche Leiter (DXMT zuerst; nur DirectX 9 → WineD3D; Unreal und Unity mit ihrem DirectX-11-Schalter).
+
+Dahinter, ohne den ersten Weg zu bestimmen: Verwandte Spiele (Sortenlernen R6, nur gleiche Engine-Version und gleiche
+Schnittstellen) ordnen die Wege hinter dem ersten und wählen ihn nur, wo er bloß der übliche ist (7). Wege aus Berichten kommen
+ans Ende der Leiter. Der Selbsttest (`WayCheck`) stellt einen Weg, der zweimal durchfiel, bei nie gestarteten Spielen hinter die
+anderen. Abhilfen vorab (`StartRecipe.ahead`, Abhilfe-Regeln der Liste) ändern den Weg nicht, nur was er mitbekommt.
+
+**Wo sich die Quellen widersprechen können**, mit dem Stand vom 23.12.:
+
+| Paar | Wer gewinnt | Gemessen |
+|---|---|---|
+| getestetes Profil gegen Beleg auf diesem Mac | das Profil | 8 Messspiele haben ein getestetes Profil mit Weg (`profiles/mac.json`); jedes nennt einen belegten Weg |
+| ungetestetes Profil gegen Wegregel | das Profil | heute leer: alle 13 Profile mit Weg in `profiles.json` sind auf einem Mac getestet (748 Einträge, 541 nur Anti-Cheat, 189 nur Zutaten) |
+| Wegregel gegen Bericht | die Regel | Highball allein nennt bei 6 von 11 Messspielen einen belegten Weg, AppleGamingWiki bei 0 von 2; darum zählen Berichte nur ohne Datei-Befund |
+| Wegregel R2b gegen „Dateien zeigen DirectX 12“ | R2b, außer PCGamingWiki nennt nur DirectX 12 | die Ausnahme trägt genau ein Spiel (Guardians). PCGamingWikis „nur 12“ heißt bei 6 Messspielen dreimal belegt „braucht DirectX 12“ (Hogwarts, Guardians, The Last Caretaker), zweimal nicht (Dead Island 2 und REANIMAL laufen mit DirectX 11), bei Wukong ist es offen |
+| Beleg auf diesem Mac gegen neue Dateien | die Dateien: Ein Beleg gilt für die Leiter, für die er gemerkt wurde (`LaunchHealth.saved`). Bauen die Dateien andere Wege, beginnt das Spiel neu | OxyRail: bis 12.12. bekannt auf `dxmt`; seit die Dateien das Agility SDK zeigen, `dxmt -force-d3d11`, am 21.12. als nie gestartet (`known: false`) |
+| Selbsttest gegen Wegregel | der Selbsttest, nur bei nie gestarteten Spielen ohne Profil | noch kein Fall |
+| Sortenlernen gegen üblichen Weg | das Sortenlernen, nur bei drei nahen Verwandten | in der Messung ändert es keinen Treffer (21 von 22 mit und ohne) |
+
+### 12.2 Lücken und Widersprüche, jeweils mit Beleg
+
+1. **Die Quote ist an den Spielen gemessen, aus denen die Regeln stammen.** Neue Zeile in `tests/StartGuessTest`: „jedes Spiel
+   ohne sich selbst“. Eine Regel entscheidet dort nur, wenn zwei andere Messspiele sie tragen, und eine Versionsgrenze liegt beim
+   niedrigsten davon. Ergebnis **18 von 22** statt 21 von 22. Es fallen Just Cause 4 und Overwatch (R2b ruht auf genau diesen
+   beiden; ohne das eine steht die Regel nicht) und It Takes Two (die Grenze 4.26 in R1 stützt allein dieses Spiel).
+2. **Blind, also vorhergesagt vor dem Start: 2 von 3.** Kingdom Come (dxmt, Treffer), Hydroneer (d3dmetal nach R1 bei Unreal
+   4.26, Treffer: Bild nach 20 s, Ø 54 FPS, 22.12.), My Time at Sandrock (Fehlgriff, seither Abhilfe-Regel). Hydroneer ist der
+   erste Beleg für die Grenze 4.26, der nicht aus der Lernmenge kommt. Drei Spiele sind keine Quote, nur ein Anfang.
+3. **Die Messung zählte Merkmale, die die App nicht mehr liest.** OxyRail stand mit „nur DirectX 11“ und den Wegen `dxmt`, `dxvk`
+   in der Fixture; seit 21.12. zeigen die Dateien DirectX 11 und 12, und der erste Weg ist `dxmt -force-d3d11`. Diesen Weg
+   kannte die Fixture nicht als belegt: Der Treffer für OxyRail galt einem Weg, den die App nicht mehr wählt. REANIMAL und Far
+   Cry 3 standen ebenfalls mit alten Merkmalen da, ohne Folgen für den Weg. Werkzeug dagegen: `tests/StartGuessProbe/drift.py`
+   (12.4).
+4. **Ein Installationsprogramm konnte als „das Spiel“ gelten.** Bei 2 von 26 Spielen war das größte Programm im Ordner eines
+   (Batman: `redist/PhysX_…_SystemSoftware.exe`, Far Cry 3: `Support/dotNetFramework/…/netfx35_ia64.exe`). Breite, Engine-Version
+   und Programmtext wären von dort gelesen worden. Bei beiden stimmte die Breite zufällig. Zwei erfundene Ordner in
+   `tests/GameAnalysisTest` zeigten den Fehler in beide Richtungen (32-Bit-Spiel als 64 Bit, 64-Bit-Spiel als 32 Bit, das dann
+   auf WineD3D statt D3DMetal begonnen hätte). Behoben (12.4).
+5. **Unity vor 2017.2 wurde nicht als Unity erkannt.** Diese Fassungen haben keine `UnityPlayer.dll`, die Engine steckt im
+   Programm. Auf diesem Mac betraf es 1 von 4 Unity-Spielen: „Hold the door!“ stand als „other“ mit OpenGL allein da. The Forest
+   (5.6) wurde nur erkannt, weil seine VR-Fassung im selben Ordner die DLL mitbringt. Ohne die Erkennung fehlen Unitys DirectX 11,
+   die Version für das Sortenlernen und das Wissen, dass ein Fenster vor dem Spiel (Unitys Einstellfenster) kein Fehlstart ist.
+   Behoben (12.4).
+6. **„other“ ist die größte Sorte und die, über die Nightforge am wenigsten weiß.** 11 der 26 installierten Spiele haben keine
+   erkannte Engine (God of War Ragnarök, Just Cause 4, Kingdom Come, Metal Gear Solid V, Anno 2070, Far Cry 3, Die Siedler 7,
+   Alan Wake, Mafia II, Counter-Strike 2, Overwatch). Für sie gibt es nur R2b und die übliche Leiter; das Sortenlernen findet
+   dort keine Verwandten, weil ihm die Engine-Version fehlt.
+7. **Draußen fehlt die DirectX-Liste von PCGamingWiki** (PR 40 unsigniert). Ohne sie startet Guardians zuerst auf DXMT und
+   wechselt nach dem Fehlerfenster; die Quote ist dort 20 von 22. Bekannt, hier nur der Vollständigkeit halber.
+8. **Kompilierte Shader lassen sich bei den meisten Spielen nicht lesen** (12.3): vollständig bei 1 von 24, Tessellation bei 1
+   von 24. Eine Regel „braucht Tessellation“ lässt sich darauf nicht bauen.
+
+### 12.3 Selbsttest und Spieldateien zusammen
+
+Der Selbsttest sagt, was ein Weg auf diesem Mac kann (Gerät, Bild, sechs Shader-Szenen, Sperren; Tessellation als siebte Szene,
+die heute auf DXMT 0.80 nichts zeichnet und auf D3DMetal 3.0 abstürzt). Die Dateien sollen sagen, was ein Spiel braucht. Passt
+beides zusammen, müsste kein Spiel auf einem Weg beginnen, dem ein Teil fehlt.
+
+**Was sich aus Dateien lesen lässt** (24 installierte Spiele ohne Anti-Cheat, nur gelesen, 23.12.):
+
+| Merkmal | lesbar bei | wie | Urteil |
+|---|---|---|---|
+| DirectX-Schnittstelle | 26 von 26 (mit dem Startbefehl des Stores) | Importe, Programmtext, Agility SDK; bei Unity die Vorgabe der Engine | zuverlässig |
+| Engine und Version | 15 von 26 (11 Unreal, 4 Unity; vor dem 23.12. 3 Unity) | Versionsangabe, Unity-Datenkopf | zuverlässig, wo es Unreal oder Unity ist; die übrigen 11 bleiben „other“ |
+| 32/64 Bit | 24 von 24 stimmen mit dem Spielprogramm überein (die zwei Spiele mit Anti-Cheat nicht geöffnet) | Programmkopf des größten Programms; bei Dead Island 2 ist das gestartete Programm ein 32-Bit-Starter, das Spiel hat 64 Bit | zuverlässig |
+| Bausteine, Starter, Anti-Cheat | alle | Dateinamen | zuverlässig; die Fassung eines Bausteins nicht |
+| Shader-Fassung nach Dateinamen | 5 von 24 | `RefShaderCache-PC-D3D-SM3` (Unreal 3: Batman, Dishonored), `ShadersDX11_F.shader_bundle` (Just Cause 4), `PCD3D_SM5`/`PCD3D_SM6` im Paket-Index von Unreal 5 (Palworld, REANIMAL; bei Wukong verschlüsselt) | billig (unter 1 s), aber selten; bei Unreal 4 sagt `SM5` nichts |
+| Shader-Fassung nach Inhalt | vollständig 1 von 24, Bruchstücke bei 5 | DXBC-Container suchen und ihre Teile lesen (`SHDR` = SM4, `SHEX` = SM5, `DXIL` = SM6) | nicht zuverlässig: Unreal packt und verschlüsselt, Unity legt nur Rechen-Shader offen ab, God of War hat ein eigenes Format (416 MB, kein lesbarer Container) |
+| Tessellation, Geometrie-Shader | 1 von 24 | Stufe im Kopf jedes Shaders | nicht zuverlässig; nichts gefunden heißt nichts |
+| Raytracing, Mesh-Shader, nötige Fassung von DirectX 12 | 0 | – | nicht lesbar |
+
+Der eine volle Fund: **Just Cause 4 bringt 1.825 DirectX-11-Shader mit, darunter 7 Hull-, 29 Domain- und 10 Geometrie-Shader.**
+Es ist das erste Spiel, bei dem belegt ist, dass es Shader für Tessellation mitbringt, und es läuft belegt auf DXMT 0.80
+(`docs/laeuft/LAEUFT.md`, 4 von 4). Ein fehlender Teil heißt also nicht „startet nicht“: Das Spiel zeigt ein Bild, es fehlen
+allenfalls Flächen. Ob welche fehlen, hat noch niemand angesehen; unser Maß „Bild steht“ sieht es nicht. Die knappe Suche (nur Dateien mit „shader“ im Namen, je höchstens 64 MB) kostet unter 0,3 s je Spiel und
+findet genau diesen einen Fall; die breite Suche über die größten Dateien kostet bis 9,5 s und findet nicht mehr.
+
+Gegenprobe an den 12 Messspielen mit einem belegten Fehlweg: Die Schnittstelle erklärt fünf (Alan Wake und Mafia II bekommen
+außerhalb von WineD3D kein DirectX-9-Gerät; Hogwarts, Guardians und The Last Caretaker brauchen DirectX 12). Bei den übrigen
+sieben sind es Abstürze und Hänger ohne Merkmal in den Dateien (Dead Island 2, Overwatch und GTFO auf D3DMetal, Control, It Takes
+Two, Left 4 Dead 2, The Forest). Ein Shader-Merkmal ist bei keinem als Ursache belegt.
+
+**Entwurf**, in dieser Reihenfolge, jede Stufe für sich nützlich:
+
+1. **Der Selbsttest meldet Fähigkeiten statt nur „Weg in Ordnung“.** Je Weg eine Menge: `d3d11`, `d3d12`, `geometry`,
+   `tessellation`, `compute`, später `sm6` und 32 Bit. Tessellation läuft als Szene mit, ohne den Weg durchfallen zu lassen. Die
+   Zeilen dafür schreibt `way-check.exe` schon; es fehlt nur, sie je Stand zu merken.
+2. **Die Dateien melden Bedarf nur, wo er bewiesen ist.** Eine Menge derselben Wörter, aus der Schnittstelle (immer) und aus
+   offen liegenden Shadern (selten). „Unbekannt“ ist der Normalfall und ändert nichts. Gelesen mit der knappen Suche, nicht beim
+   Start der App.
+3. **Abgleich wie heute bei `avoid`:** Fehlt einem Weg etwas, das das Spiel bewiesen braucht, steht er hinter den Wegen, die es
+   können. Er bleibt auf der Leiter. Gleiche Grenzen wie beim Selbsttest: nur nie gestartete Spiele, nie gegen ein Profil, einen
+   Beleg, die Wahl des Spielers oder bei Anti-Cheat.
+4. **Was ein Weg nicht kann, steht im Beleg des Starts** (`start-evidence`, bleibt auf dem Mac). Kommt DXMT 0.81, ist damit
+   bekannt, welche Spiele noch einmal angesehen werden sollten.
+
+Stufe 3 hebt die Erststart-Quote heute nicht: Kein belegter Fehlstart hängt an einem Shader-Merkmal, und nur ein Spiel zeigt
+seine Shader. Der Nutzen liegt bei Bildfehlern, die heute niemand bemerkt, und bei der Entscheidung über DXMT 0.81. Gebaut ist
+davon nichts: `WayCheck.swift` und `wrapper/way-check.c` gehören gerade einer anderen Session.
+
+### 12.4 Gebaut am 23.12. (ohne Spielstart messbar)
+
+| Was | Wo | Wirkung |
+|---|---|---|
+| Installationsprogramme zählen nicht als Spielprogramm (ganze Ordnernamen: `redist`, `directx`, `dotnetframework`, …) | `GameAnalysis.inInstallerFolder`, `tests/GameAnalysisTest` | Probe über 26 Spiele vorher und nachher: Merkmale und erster Weg bei allen gleich; zwei erfundene Fälle jetzt richtig |
+| Unity ohne `UnityPlayer.dll` am Datenordner des Programms erkennen (`<Programm>_Data/globalgamemanagers`, `data.unity3d`; ältere mit `mainData` nicht, sie können DirectX 9 zeichnen) | `GameAnalysis.hasUnityData`, `tests/GameAnalysisTest` | Probe: eine Änderung, „Hold the door!“ von „other, OpenGL“ zu „Unity 5.6, DirectX 11“, erster Weg gleich (dxmt); 4 von 4 Unity-Spielen erkannt statt 3 |
+| Zählung „jedes Spiel ohne sich selbst“, Untergrenze 18 | `tests/StartGuessTest` | eine neue Regel, die nur zu ihren eigenen Lernspielen passt, hebt diese Zahl nicht |
+| Offene Vorhersagen für nie gestartete Spiele; sie müssen vollständig sein und bleiben stehen, wenn sich die Regeln ändern | `fixtures/blind.json`, `tests/StartGuessTest` | Hydroneer als belegter Treffer; offen: ASTRONEER, Palworld, God of War Ragnarök, Anno 2070, Die Siedler 7 |
+| Messspiele gegen die installierten Spiele halten | `tests/StartGuessProbe/drift.py`, `tests/test_start_guess_drift.py` | OxyRail, REANIMAL, Far Cry 3 nachgeführt; heute keine Abweichung mehr |
+
+| Messung | vorher (c007163b) | nachher |
+|---|---|---|
+| 0.4 wie in der App | 21/22, daneben The Forest | 21/22, daneben The Forest |
+| ohne PCGamingWiki-Angabe (draußen) | 20/22 | 20/22 |
+| jedes Spiel ohne sich selbst | nicht gemessen | 18/22 |
+| blind | 1/2 | 2/3, 5 offen |
+| weicher Beleg | 1/1 | 1/1 |
+| Weg und Abhilfe | 11/11 | 11/11 |
+
+Kein neuer Weg und keine neue Wegregel: Kein Kandidat hat zwei Spiele für sich (R4 eines, R7 eines mit Lauf und eines nur in den
+Dateien). Belegte Wege sind unverändert.
+
+### 12.5 Spielstarts, die am meisten verraten
+
+Nur installierte Spiele. Die Vorhersage steht jeweils schon in `fixtures/blind.json` oder in der Messung.
+
+| Rang | Spiel | Vorhersage | Frage, die der Start beantwortet |
+|---|---|---|---|
+| 1 | Palworld (Unreal 5.1, nie auf winecx) | d3dmetal (R1) | Hält R1 bei Unreal 5.1? Das Paket bringt Shader für DirectX 11 und 12 mit. Ein zweiter Start auf `dxmt -dx11` zeigt, ob R7 ein zweites Spiel bekommt oder fällt |
+| 2 | God of War Ragnarök (eigene Engine, nur DirectX 12, nie gestartet) | d3dmetal (Datei-Befund) | Erstes blindes Spiel der Sorte „other“ mit DirectX 12 allein. Reichen die Abhilfen vorab bei Streamline, DLSS und XeSS? |
+| 3 | Just Cause 4 auf dxmt, mit Blick ins Bild | dxmt (R2b, belegt) | Fehlen Flächen, weil DXMT 0.80 keine Tessellation zeichnet? Das entscheidet, wie dringend DXMT 0.81 ist. Danach ein Start auf D3DMetal: Stürzt es dort ab, hätte R2b eine Ursache statt einer Liste |
+| 4 | ASTRONEER (Unreal 4.27) | d3dmetal (R1), vorhergesagt 22.12. | Dritter blinder Punkt für R1. Vorher muss Thomas einmal Steams Lizenzfenster annehmen |
+| 5 | Gunman Contracts (Unity 6 mit Agility SDK) | `dxmt -force-d3d11` | Ein Start nach strenger Zählung macht aus dem weichen Beleg einen harten: 23 gezählte Spiele, und OxyRail bekommt einen Verwandten |
+| 6 | Anno 2070 oder Die Siedler 7 (Ubisoft Connect) | dxmt, wined3d | Kommt ein Spiel hinter Ubisoft Connect überhaupt ins Bild? Hängt am offenen Punkt „Ubisoft-Connect-Fenster“ |
+
+Nach jedem Start: `works`, `fails` und `proof` in `blind.json` eintragen, die Vorhersage nicht anfassen.

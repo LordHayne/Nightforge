@@ -62,6 +62,12 @@ wenn sie einer Version zugeordnet sind.
 - [ ] **Selbsttest der Grafikwege, ohne Spiel** (Thomas 23.12., `claude/selbsttest-04`): Ein eigenes kleines Programm prüft DXMT,
       D3DMetal und DXVK im Hintergrund auf Start, Bild, Shader und Sperren, wenn sich macOS oder die Engine geändert hat. Ein kaputter Weg steht bei nie
       gestarteten Spielen hinten. Erste Fassung gebaut, live noch nicht gezeigt: `docs/ENTWURF-SELBSTTEST.md`.
+- [ ] **Erster Weg aus den Dateien, Stand und Lücken** (23.12., `smart-start-04`): Die Quote 21 von 22 ist an den Lernspielen
+      gemessen; streng gezählt („jedes Spiel ohne sich selbst“) sind es 18 von 22, blind 2 von 3. Fünf nie gestartete Spiele haben
+      eine Vorhersage und warten auf ihren Start (Palworld, God of War Ragnarök, ASTRONEER, Anno 2070, Die Siedler 7). Gebaut:
+      strengere Zählung, offene Vorhersagen, Abgleich der Messspiele mit den installierten (`drift.py`), Installationsprogramme
+      zählen nicht als Spiel, Unity vor 2017.2 erkannt. Entwurf „Selbsttest und Spieldateien“: Shader sind bei 1 von 24 Spielen
+      lesbar, der Abgleich lohnt für Bildfehler, nicht für die Erststart-Quote. `docs/ENTWURF-SMARTER-START.md`, Abschnitt 12.
 - [ ] **Smarter Start, Kernstück von 0.4** (Auftrag 13.12.; Thomas: „Wir müssen das anhand der Spieldateien hinbekommen“, „Das
       wäre das echte Alleinstellungsmerkmal“). Ein neues Spiel startet ohne Profil und ohne Einstellung. Der Weg kommt vor dem
       ersten Start aus den Spieldateien, über allgemeine Regeln „Merkmal → Weg“ als Daten in der signierten Liste. Nightforge
