@@ -46,7 +46,8 @@ env:
 jobs:
   llvm:
     # DXMT's shader compiler (airconv) links LLVM 15 built for macOS x86_64. ~1 h once, then cached.
-    runs-on: macos-15
+    # Test branch only: GitHub had no arm64 Mac free on 23.12.; what is built here is x86_64 anyway.
+    runs-on: macos-15-intel
     steps:
       - name: Cache LLVM
         id: cache
@@ -85,7 +86,8 @@ jobs:
 
   dxmt:
     needs: llvm
-    runs-on: macos-15
+    # Test branch only: GitHub had no arm64 Mac free on 23.12.; what is built here is x86_64 anyway.
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -167,6 +169,8 @@ jobs:
           path: source
 
   winemac:
+    # Test branch only: DXMT alone is measured.
+    if: github.ref == 'refs/heads/main'
     runs-on: macos-15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -264,6 +268,8 @@ jobs:
           path: source
 
   winebus:
+    # Test branch only: DXMT alone is measured.
+    if: github.ref == 'refs/heads/main'
     # Wine's HID bus with the SDL bus compiled in, which reads a DualSense, DualShock 4 or Switch pad
     # (macOS keeps PlayStation pads in a report mode Wine's plain IOHID bus can't read), plus
     # engine/patches/winebus-11.18-*.patch (this Wine version only; winebus-winecx-* is gamepad.yml's): a pad SDL maps reports itself as an Xbox 360 controller, so
