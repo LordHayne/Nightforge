@@ -2,7 +2,8 @@ import CryptoKit
 import Foundation
 
 /// A look at the graphics ways without a game (wrapper/way-check.c, docs/ENTWURF-SELBSTTEST.md): does each one start, draw
-/// what it is told, and keep macOS's locks whole after a signal? Two seconds a way, in Steam's Wine session, with no
+/// what it is told – by the parts games lean on: textures, compute, geometry shaders, depth, blending – and keep macOS's
+/// locks whole after a signal? Some three seconds a way, in Steam's Wine session, with no
 /// window, no Dock icon and no sound, while no game runs; Play ends it at once. It runs again only when something it stands
 /// on has changed: macOS, Wine, the DLLs of a way, Nightforge's library (`stamp`).
 ///
@@ -11,8 +12,10 @@ import Foundation
 /// choice and games with an anti-cheat stay as they are. If every way fails, the fault lies elsewhere and nothing moves.
 /// The result stays on this Mac, in the log and in the settings.
 enum WayCheck {
-    /// DXVK and WineD3D wait: DXVK needs a DLL beside the program (Engine.placeDXVK), WineD3D is always last anyway.
-    static let layers: [GraphicsLayer] = [.dxmt, .d3dmetal]
+    /// Not WineD3D: it is always last anyway.
+    static let layers: [GraphicsLayer] = [.dxmt, .d3dmetal, .dxvk]
+    /// What a way is known to lack, left out of its check. DXVK: MoltenVK has no geometry shaders.
+    static let lacking: [GraphicsLayer: String] = [.dxvk: "geometry"]
     /// How long the lock step goes on. Without the fix for REANIMAL it fails within 0.1 s (23.12.2026, 6 of 6).
     static let lockSeconds = 1
     /// The program ends itself 15 s after its lock step should have; what is still there then is ended from here.
@@ -32,7 +35,7 @@ enum WayCheck {
             let lines = output.split(whereSeparator: \.isNewline).map(String.init)
             if let no = lines.first(where: { $0.hasPrefix("no ") }) {
                 self = .failed(String(no.dropFirst(3)))
-            } else if lines.contains("done"), lines.contains("ok picture"), lines.contains("ok locks") {
+            } else if lines.contains("done"), ["ok start", "ok picture", "ok shaders", "ok locks"].allSatisfy(lines.contains) {
                 self = .fine
             } else {
                 self = .unknown
@@ -110,7 +113,7 @@ enum WayCheck {
         let system = Engine.prefix.appendingPathComponent("drive_c/windows/system32", isDirectory: true)
         let files = ["d3d11.dll", "dxgi.dll", "winemetal.dll", "d3d12.dll", "d3dcompiler_47.dll"].map { note(of: system.appendingPathComponent($0)) }
         return stamp(macOS: macOSBuild, wine: wine.path, d3dMetal: Engine.deployedD3DMetalVersion(wine: wine),
-                     library: DockHider.fingerprint(), files: files + [program.map(note) ?? "-"])
+                     library: DockHider.fingerprint(), files: files + [Engine.installedComponentNow(Engine.dxvkID)?.path ?? "-", program.map(note) ?? "-"])
     }
 
     // MARK: - The record
@@ -169,7 +172,9 @@ enum WayCheck {
     /// False: a Play stopped it, and it wants another quiet moment.
     private static func run(wine: URL) async -> Bool {
         let stamp = await Engine.offMain { stampNow(wine: wine) }
-        let layers = Self.layers.filter { $0 != .d3dmetal || Engine.d3dMetalReady }
+        let layers = Self.layers.filter {
+            $0 == .d3dmetal ? Engine.d3dMetalReady : $0 == .dxvk ? Engine.installedComponentNow(Engine.dxvkID) != nil : true
+        }
         let before = record
         guard Engine.isGPTKCapable(wine: wine), due(before, stamp: stamp, layers: layers) else { return true }
         let began = Date(), stopped = lock.withLock { stops }
@@ -221,26 +226,47 @@ enum WayCheck {
             environment[D3DMetalPace.marker] = "1"
             environment["HOME"] = home.path
         }
+        if layer == .dxvk {  // no files beside it
+            environment["DXVK_STATE_CACHE"] = "0"
+            environment["DXVK_LOG_LEVEL"] = "none"
+        }
         return environment
     }
 
+    static func arguments(for layer: GraphicsLayer, program: URL) -> [String] {
+        [Engine.windowsPath(of: program), layer == .d3dmetal ? "dx12" : "dx11", String(lockSeconds)] + (lacking[layer].map { ["-" + $0] } ?? [])
+    }
+
+    /// The program for a layer: the app's own, for DXVK a copy with its DLLs beside it, as a game has them (Engine.placeDXVK).
+    private static func placed(for layer: GraphicsLayer, in folder: URL) throws -> URL? {
+        guard let program, layer == .dxvk else { return program }
+        guard let dxvk = Engine.installedComponentNow(Engine.dxvkID) else { return nil }
+        let own = folder.appendingPathComponent("dxvk", isDirectory: true), copy = own.appendingPathComponent(program.lastPathComponent)
+        try? FileManager.default.removeItem(at: own)
+        try FileManager.default.createDirectory(at: own, withIntermediateDirectories: true)
+        try FileManager.default.copyItem(at: program, to: copy)
+        Engine.placeDXVK(true, dxvkDir: dxvk, installDir: own)
+        // Without its DLL the prefix's would answer for it: DXMT's.
+        return FileManager.default.fileExists(atPath: own.appendingPathComponent("d3d11.dll").path) ? copy : nil
+    }
+
     private static func look(at layer: GraphicsLayer, wine: URL, still: () -> Bool) -> Verdict {
-        guard let program else { return .unknown }
         let folder = Engine.supportDir.appendingPathComponent("way-check", isDirectory: true)
         let output = folder.appendingPathComponent("\(layer.rawValue).txt"), home = folder.appendingPathComponent("home", isDirectory: true)
         let permit = home.appendingPathComponent("Library/Application Support/Nightforge/\(D3DMetalPace.permitName)")
-        let arguments = [Engine.windowsPath(of: program), layer == .d3dmetal ? "dx12" : "dx11", String(lockSeconds)]
         do {
+            guard let program = try placed(for: layer, in: folder) else { return .unknown }
             try FileManager.default.createDirectory(at: permit.deletingLastPathComponent(), withIntermediateDirectories: true)
             let text = D3DMetalPace.permit(limit: 0, gameFolder: Engine.windowsPath(of: program.deletingLastPathComponent()), handsOff: false, d3dMetal: true)
             try (text ?? "").write(to: permit, atomically: true, encoding: .utf8)
             try Data().write(to: output)
-            let process = try WineSandbox.process(wine, arguments)
+            let process = try WineSandbox.process(wine, arguments(for: layer, program: program))
             let base = Engine.environment(wine: wine).merging(Engine.directLaunchEnvironment(avx: true, d3dMetal: layer == .d3dmetal, upscaling: false)) { $1 }
             process.environment = environment(for: layer, base: base.filter { !$0.value.isEmpty },
                                               overrides: Engine.layerOverrides(layer, d3dMetalEngine: true), home: home)
-            // Not in a game's folder, where it would count as a game (GameProcesses.runsFrom).
-            process.currentDirectoryURL = Engine.prefix.appendingPathComponent("drive_c/windows", isDirectory: true)
+            // Not in a game's folder, where it would count as a game (GameProcesses.runsFrom), and what a way may write there
+            // stays in the check's own.
+            process.currentDirectoryURL = folder
             let file = try FileHandle(forWritingTo: output)
             defer { try? file.close() }
             process.standardInput = FileHandle.nullDevice

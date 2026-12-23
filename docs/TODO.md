@@ -10,12 +10,15 @@ Jeder Punkt nennt, wo man anfängt.
 ## Selbsttest der Grafikwege ohne Spiel (Thomas 23.12.: „nf soll so smart wie möglich sein“, `claude/selbsttest-04`)
 
 Plan, Messwerte und Grenzen: `docs/ENTWURF-SELBSTTEST.md`. Programm `wrapper/way-check.c`, Ablauf `WayCheck.swift`, Reihe `WayCheckTest`.
-Fertig: Start, Bild und Sperren für DXMT und D3DMetal; ein Weg, der zweimal scheitert, steht bei nie gestarteten Spielen hinten.
-- [ ] Live: nach dem Einspielen steht in `wine.log` „Way check without a game: dxmt fine, d3dmetal fine“, sichtbar ist nichts, und
+Fertig: Start, Bild, sechs Shader-Szenen und Sperren für DXMT, D3DMetal und DXVK; ein Weg, der zweimal scheitert, steht bei nie gestarteten Spielen hinten.
+- [ ] Live: nach dem Einspielen steht in `wine.log` „Way check without a game: dxmt fine, d3dmetal fine, dxvk fine“, sichtbar ist nichts, und
   „Spielen“ mitten in der Prüfung startet das Spiel ohne Verzögerung.
 - [ ] Entscheiden: Soll ein bewiesener Weg nach einem macOS-Update weichen, wenn die Prüfung ihn kaputt findet? Heute bleibt er vorn.
 - [ ] Prüfung auch ohne Steam-Start (nur Epic oder GOG).
-- [ ] Schritte für typische Shader und Ton, dazu DXVK und WineD3D.
+- [ ] Ton als Schritt, dazu Shader, wie Engines sie ausliefern (SM6).
+- [ ] **Tessellation: DXMT 0.80 zeichnet nichts, D3DMetal 3.0 stürzt ab, DXVK zeichnet richtig** (Fund des Selbsttests, 23.12., Abschnitt 5 im
+  Entwurf). DXMT 0.81 (8.12.) nennt passende Korrekturen, ungeprüft. Von unseren acht Patches passen sieben unverändert auf 0.81, nur
+  `dxmt-0.80-metalfx-config.patch` (16 Zeilen) nicht. Der Bau braucht `graphics.yml`, also Push und Thomas' Ja; ab 0.81 ist DXMT LGPL statt MIT.
 - [ ] Vor dem Release: `way-check.exe` auf GitHub bauen oder einchecken (mit SHA-256), sonst fehlt die Prüfung im Release.
 
 ## „Aktualisieren“ lädt nur (Befund Thomas 21.12. 02:23, `claude/befunde-1221-04`)

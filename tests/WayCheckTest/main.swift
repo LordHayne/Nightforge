@@ -21,15 +21,17 @@ struct WayCheckTest {
         TestDefaults.useWorkFolder()
 
         // MARK: The program's lines
-        let fine = "ok start\r\nok picture\r\nok locks\r\ndone\r\n"
+        let fine = "ok start\r\nok picture\r\nok shaders\r\nok locks\r\ndone\r\n"
         check(Verdict(output: fine) == .fine, "every step ok, with Windows' line ends")
         check(Verdict(output: "[mvk-info] no matter\n" + fine) == .fine, "what others print between is passed over")
+        check(Verdict(output: "ok start\r\nok picture\r\nno shaders geometry wrong 0x00000000\r\nok locks\r\ndone\r\n") == .failed("shaders geometry wrong 0x00000000"),
+              "one part of it wrong, by its name")
         check(Verdict(output: "ok start\r\nok picture\r\nno locks crash 0xc000001d\n") == .failed("locks crash 0xc000001d"), "REANIMAL's fault, by its step")
         check(Verdict(output: "ok start\r\nno picture hang 0x00000000\n") == .failed("picture hang 0x00000000"), "a hang is a failure")
         check(Verdict(output: "ok start\r\nno picture wrong 0x00000000\r\nok locks\r\ndone\r\n") == .failed("picture wrong 0x00000000"),
               "a wrong picture, though the rest went on")
         for (text, why) in [("", "no word at all"), ("ok start\r\nok picture\r\n", "stopped halfway"), ("can't d3dcompiler_47.dll\r\n", "no compiler"),
-                            ("done\r\n", "done without its steps"), ("ok start\r\nok picture\r\ndone\r\n", "a step left out")] {
+                            ("done\r\n", "done without its steps"), ("ok start\r\nok picture\r\nok locks\r\ndone\r\n", "a step left out"), ("ok start\r\nok picture\r\nok shaders\r\ndone\r\n", "another left out")] {
             check(Verdict(output: text) == .unknown, "tells nothing: \(why)")
         }
         check(Verdict.isLast(fine) && Verdict.isLast("ok start\r\nno locks crash 0xc0000005\n") && Verdict.isLast("no start hang 0x00000000\n")
@@ -104,6 +106,10 @@ struct WayCheckTest {
         let dxmt = WayCheck.environment(for: .dxmt, base: plain, overrides: Engine.layerOverrides(.dxmt, d3dMetalEngine: true), home: home)
         check(dxmt["WINEDLLOVERRIDES"] == "mscoree,mshtml=;d3d10core=n;d3d11=n;d3d12=n;d3d12core=n;dxgi=n" && dxmt["HOME"] == "/Users/x"
               && dxmt[D3DMetalPace.marker] == nil, "DXMT: the prefix's DLLs, nothing of D3DMetal's")
+        check(dxmt["DXVK_STATE_CACHE"] == nil && WayCheck.environment(for: .dxvk, base: plain, overrides: [:], home: home)["DXVK_STATE_CACHE"] == "0", "DXVK leaves no cache behind")
+        let exe = URL(fileURLWithPath: "/tmp/check/way-check.exe")
+        check(WayCheck.arguments(for: .d3dmetal, program: exe).dropFirst() == ["dx12", "1"] && WayCheck.arguments(for: .dxmt, program: exe).dropFirst() == ["dx11", "1"]
+              && WayCheck.arguments(for: .dxvk, program: exe).dropFirst() == ["dx11", "1", "-geometry"], "each way by its interface, without what it is known to lack")
 
         // MARK: The order of a game's ways
         let unreal = GameAnalysis(apis: [.d3d11, .d3d12], engine: .unreal, engineVersion: "4.27")

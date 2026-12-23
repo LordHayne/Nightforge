@@ -12,11 +12,12 @@ gesteuert von `Sources/Nightforge/WayCheck.swift`.
 |---|---|---|
 | `start` | Kommt ein Gerät zustande? | fehlende oder unpassende DLLs, einen Treiber, der nicht lädt |
 | `picture` | Stimmt das Bild? Ein Verlauf, 64 × 64, nur im Speicher gezeichnet, zurückgelesen und verglichen | falsche Farben, leeres Bild, kaputte Shader-Übersetzung |
+| `shaders` | Stimmt dasselbe Bild auch über die Teile, auf die Spiele bauen? Sechs Szenen: Textur, Rechen-Shader (gemeinsamer Speicher, Atomics), Instanzen, Tiefe, Mischen, Geometrie-Shader | einen Teil, den ein neues macOS oder eine neue Engine falsch zeichnet |
 | `locks` | Halten macOS' Sperren, während ein zweiter Faden den zeichnenden immer wieder anhält? Eine Sekunde lang, dabei entstehen neue Shader | den Fehler aus REANIMAL und Wukong |
 
-Je Weg ein eigener Lauf: DXMT mit DirectX 11, D3DMetal mit DirectX 12. Eine Zeile je Schritt (`ok locks`, `no locks crash 0xc000001d`,
-`no locks hang`), zuletzt `done`. Kein Fenster, kein Ton. Ein Absturz endet im Programm selbst, ohne Wines Fehlerfenster und ohne
-Absturzbericht. Hängt es, beendet es sich 15 s nach dem Ende des dritten Schritts, danach beendet Nightforge es von außen.
+Je Weg ein eigener Lauf: DXMT und DXVK mit DirectX 11, D3DMetal mit DirectX 12. Bei DXVK entfällt der Geometrie-Shader, MoltenVK hat
+keinen. Eine Zeile je Schritt (`ok locks`, `no shaders depth wrong …`, `no locks crash 0xc000001d`, `no locks hang`), zuletzt `done`. Kein Fenster, kein Ton. Ein Absturz endet im Programm selbst, ohne Wines Fehlerfenster und ohne
+Absturzbericht. Hängt es, beendet es sich spätestens nach 16 s, danach beendet Nightforge es von außen.
 
 ## 2. Wann es läuft
 
@@ -27,7 +28,7 @@ Absturzbericht. Hängt es, beendet es sich 15 s nach dem Ende des dritten Schrit
 - Ausschalten: `defaults write io.github.lordhayne.nightforge wayCheckOff -bool true`.
 
 D3DMetal bekommt dieselbe Abhilfe wie ein Spiel ohne Anti-Cheat, die Erlaubnis dafür liegt in einem eigenen Ordner
-(`way-check/home`). Die eines Spiels, das gerade startet, bleibt unberührt.
+(`way-check/home`). DXVK bekommt eine Kopie des Programms mit seinen DLLs daneben (`way-check/dxvk`). Die Freigabe eines Spiels, das gerade startet, bleibt unberührt.
 
 ## 3. Was ein Fehler ändert
 
@@ -42,16 +43,35 @@ jedes Spiel mit Anti-Cheat. Scheitern alle Wege, liegt der Fehler woanders, dann
 
 | Lauf | Ergebnis |
 |---|---|
-| D3DMetal ohne die Abhilfe | 9 von 9 Läufen abgestürzt, 0,02 bis 0,11 s nach Beginn des dritten Schritts; früher am Tag stand ein Lauf nur still |
+| D3DMetal ohne die Abhilfe | 9 von 9 Läufen abgestürzt, 0,02 bis 0,11 s nach Beginn des Schritts `locks`; früher am Tag stand ein Lauf nur still |
 | D3DMetal mit Abhilfe | 5 von 5 in Ordnung |
 | DXMT | 4 von 4 in Ordnung |
-| Dauer neben laufendem Steam | 2,6 s (D3DMetal), 4,1 s im allerersten Lauf (DXMT) |
-| Last | 1,2 s Rechenzeit, 85 MB Speicher je Lauf |
-| Sichtbar | nichts: 748 Blicke in 22 s, kein neues Fenster, kein neues Symbol im Dock |
+| Dauer neben laufendem Steam | 1,3 s je Weg, im allerersten Lauf bis 4,1 s |
+| Last | höchstens 1,5 s Rechenzeit, 85 MB Speicher je Lauf |
+| Sichtbar | nichts: 1.530 Blicke in 46 s, kein Fenster und kein Symbol im Dock von ihm |
+| Alle Schritte, alle drei Wege | in Ordnung, 17:27 neben laufendem Steam |
 
 Bisher von Hand gestartet, neben Steam im echten Prefix. Der Lauf aus Nightforge heraus ist noch nicht gezeigt.
 
-## 5. Grenzen
+## 5. Fund: Tessellation (23.12.2026)
+
+Eine siebte Szene zeichnet das Bild über Hull- und Domain-Shader. Sie scheitert auf beiden Hauptwegen:
+
+| Weg | Ergebnis |
+|---|---|
+| DXMT 0.80 | zeichnet nichts (0 von 4.096 Bildpunkten), kein Fehler im Protokoll |
+| D3DMetal 3.0 | stürzt ab, `0xc0000005` in Apples `libdxilconv.dylib`, mit DirectX 11 und 12 |
+| DXVK 1.10.3 | zeichnet richtig |
+
+An der Szene liegt es nicht, DXVK ist die Gegenprobe. Ebenso ohne Ergebnis: Dreieck statt Viereck, Faktor 1 statt 5, andere Teilung,
+Ecken aus einem Vertex-Buffer, Microsofts Shader-Übersetzer statt Wines. Welche Spiele es trifft, ist nicht belegt.
+
+DXMT 0.81 (8.12.2026) nennt zwei Korrekturen, die passen: Kontrollpunkte, die ein Hull-Shader nur durchreicht, und ein Index, den er
+nicht verstand. Ob 0.81 die Szene zeichnet, ist nicht geprüft. Dafür braucht es ein neues Grafikpaket.
+
+Die Szene läuft deshalb nicht mit, sonst fielen beide Wege immer durch. Von Hand: `way-check.exe dx11 0 tessellation`.
+
+## 6. Grenzen
 
 - Es findet nur, wonach es sucht. Fehler in einem Spiel selbst (Dead Island 2 auf D3DMetal) sieht es nicht. Das zweite Netz, ein anderer
   Weg nach einem Absturz, bleibt.
@@ -60,9 +80,9 @@ Bisher von Hand gestartet, neben Steam im echten Prefix. Der Lauf aus Nightforge
 - Ein Weg, den ein Spiel schon bewiesen hat, bleibt auch nach einem macOS-Update vorn, selbst wenn die Prüfung ihn jetzt kaputt findet.
   Offen, ob die Prüfung dann mehr gelten soll.
 
-## 6. Später
+## 7. Später
 
-- Typische Shader aus bekannten Engines, Ton ohne hörbaren Laut, DXVK (braucht seine DLL neben dem Programm) und WineD3D.
+- Shader, wie Engines sie wirklich ausliefern (auch SM6), Ton ohne hörbaren Laut, D3DMetal auch mit DirectX 11.
 - Jeder Fehler der Technik, den ein Spiel zeigt, wird ein weiterer Schritt.
 - Vor einem Release: `way-check.exe` braucht wie `pad-answer.exe` einen Bau auf GitHub oder eine eingecheckte Datei mit SHA-256. Ohne
   mingw-w64 baut `build.sh` die App ohne die Prüfung.
