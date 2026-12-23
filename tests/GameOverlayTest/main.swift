@@ -802,6 +802,21 @@ struct GameOverlayTest {
         if let look = GameProcesses.curtainLook(marker: marker, folder: nil, front: nil, in: .fresh([steam, dxsetup, infinst, game])) {
             check(look.pids == [2400] && look.setup == [2020, 2069], "the curtain judges the game's own, the setup aside (\(look.pids))")
         }
+        // A crash reporter's window is no picture (God of War Ragnarök, 23.12.2026: 878×421, the curtain sank for it).
+        for command in [#"Z:\Volumes\Games\Nightforge Games\steamapps\common\God of War Ragnarok\crs-handler.exe"#, #".\crs-handler.exe --database=.crashdata"#,
+                        #"C:\Games\X\Engine\Binaries\Win64\CrashReportClient.exe" -Unattended"#, "UnityCrashHandler64.exe --attach 332"] {
+            check(GameProcesses.isCrashReporter(command), "a crash reporter: \(command)")
+        }
+        for command in [#"C:\Games\CrashBandicootNSaneTrilogy.exe"#, #"C:\Games\crs-handler.exe files\Game.exe"#.replacingOccurrences(of: ".exe files", with: " files"),
+                        "GoWR.exe", "", "crashreportclient"] {
+            check(!GameProcesses.isCrashReporter(command), "none: \(command)")
+        }
+        let reporter = entry(2500, #"\steamapps\common\Batman\crs-handler.exe"#, parent: 2400)
+        if let marked = marker as String?, let look = GameProcesses.curtainLook(marker: marked, folder: nil, front: nil,
+                                                                              in: .fresh([steam, game, entry(2500, "C:" + marked + "crs-handler.exe", parent: 2400)])) {
+            check(look.pids == [2400, 2500] && look.reporters == [2500], "the game's side, known as its reporter (\(look.pids), \(look.reporters))")
+        }
+        check(GameProcesses.reporters(among: [2500], in: [reporter]) == [2500] && GameProcesses.reporters(among: [2400], in: [reporter]).isEmpty, "only among the game's")
         let theSetupRuns = [steam, entry(5000, setupGame, parent: 300)]
         check(GameProcesses.running([theSetup.lowercased(): "steam.1"], in: theSetupRuns) == ["steam.1": 5000]
               && GameProcesses.settingUp([theSetup.lowercased(): "steam.1"], in: theSetupRuns).isEmpty, "the game called Setup runs, it isn't set up")
@@ -989,6 +1004,9 @@ struct GameOverlayTest {
 
         // A window that asks something: Black Myth: Wukong's driver warning lay under the curtain (1.11.).
         check(GameProcesses.question([window(7000, 380, 330, number: 88)], pids: game) == 88, "the driver warning: its window")
+        check(GameProcesses.reportWindow([window(1, 1920, 1080, number: 5), window(7000, 878, 421, number: 88)], reporters: [7000]) == 88
+              && GameProcesses.reportWindow([window(7000, 878, 421, number: 88)], reporters: []) == nil
+              && GameProcesses.reportWindow([window(7000, 120, 30, number: 89)], reporters: [7000]) == nil, "a crash reporter's window, as large as a small picture")
         check(GameProcesses.questionWindow([window(7000, 601, 201, number: 87)], pids: game).map { $0.number == 87 && $0.size == CGSize(width: 601, height: 201) } == true,
               "with its size")
         check(GameProcesses.question([window(7010, 800, 300, number: 89)], pids: game) == 89, "a wide, low launcher question")

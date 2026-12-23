@@ -58,7 +58,8 @@ wenn sie einer Version zugeordnet sind.
 
 ### 0.4: „Wie eine Konsole“
 **Entschieden (Thomas 23.12.): „Gleich 0.4.0“.** 0.3.8 entfällt, sein Inhalt steckt in 0.4.0. Bis zum Release kommen nur noch Fehlerbehebungen
-dazu (`docs/TODO.md`, „Release 0.4.0“; Live-Runde: `docs/RELEASE-0.4.0-LIVE.md`). VR und DXMT 0.81 folgen als eigene 0.4.x.
+dazu (`docs/TODO.md`, „Release 0.4.0“; Live-Runde: `docs/RELEASE-0.4.0-LIVE.md`). Aus dem ersten Fernsehtest (God of War
+Ragnarök, 23.12.): Sonys Zusatzprogramm wird weggelassen, das Bild bleibt beim Spielen an, ein Absturzmelder zählt nicht mehr als Spielbild. VR und DXMT 0.81 folgen als eigene 0.4.x.
 
 - [ ] **Gekauftes Spiel sofort da, egal aus welchem Store** (Thomas 23.12., `claude/kauf-sofort-04`): gebaut, live offen. Zwei Steams als
   Quelle, Epic und GOG gleich nach der Rückkehr aus dem Browser gefragt (`PurchaseWatch`, TODO oben).

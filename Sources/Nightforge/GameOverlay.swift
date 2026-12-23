@@ -731,6 +731,8 @@ enum GameProcesses {
         /// Steam's setup in the game's folder (SteamSetup): not in `pids` – neither the game running nor its picture – but
         /// its questions are the player's to answer, and the wait is its.
         var setup: Set<pid_t> = []
+        /// The crash reporters among `pids` (CrashReporters): the game's side, but their window is no picture of its.
+        var reporters: Set<pid_t> = []
     }
 
     nonisolated static func curtainLook(marker: String?, folder: String?, front: pid_t?) -> CurtainLook? {
@@ -745,7 +747,7 @@ enum GameProcesses {
         let setup = Self.setup(among: all, marker: marker, in: table)
         return CurtainLook(pids: all.subtracting(setup), companion: marker != nil && front.map { windowsCompanion($0, in: table) } == true,
                            askers: macOSAskers(in: table), starters: marker == nil ? [:] : Starters.processes(in: table, marker: marker),
-                           setup: setup)
+                           setup: setup, reporters: reporters(among: all.subtracting(setup), in: table))
     }
 
     /// A process's working folder (another user's, or one gone meanwhile: nil).

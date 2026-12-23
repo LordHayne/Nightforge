@@ -213,6 +213,9 @@ final class LibraryModel: ObservableObject {
     @Published private(set) var consoleMode = ConsoleMode.isOn()
     /// The Windows game that stands at a question now: A and B answer it (PadAnswer).
     private(set) var windowsQuestion: Game?
+    /// A crash reporter's window stands over a game that crashed: the mouse's, as a question is, but no pad's – its first
+    /// button sends the report (CrashReporters).
+    private(set) var crashReportUp = false
     private var padAnswered: Date?
     /// The start the loop follows to its picture, while it does: what an error box of the game's is held against
     /// (NextStart.wayNamed). nil where no other way would follow by itself: a layer chosen by hand, a way proven or
@@ -1856,6 +1859,7 @@ final class LibraryModel: ObservableObject {
             curtainGuards = false
             offerWayOut(game, reason: nil)
             windowsQuestion = nil
+            crashReportUp = false
         }
         while !Task.isCancelled {
             try? await Task.sleep(for: .milliseconds(500))
@@ -1951,7 +1955,9 @@ final class LibraryModel: ObservableObject {
             // this look – above all not that it is gone. The old list stands in for a while, but only to say the
             // game is there (GameProcesses.curtainLook); past three minutes without any, the curtain goes rather
             // than stay for good.
-            guard let (pids, companion, askers, starters, setup) = listing.map({ ($0.pids, $0.companion, $0.askers, $0.starters, $0.setup) }) else {
+            guard let (pids, companion, askers, starters, setup, reporters) = listing.map({
+                ($0.pids, $0.companion, $0.askers, $0.starters, $0.setup, $0.reporters)
+            }) else {
                 blindLooks += 1
                 if blindLooks == 1 { GameLog.note("Curtain look at \(game.name): no process list (ps doesn't answer), nothing decided") }
                 if blindLooks > 360 {
@@ -2072,11 +2078,13 @@ final class LibraryModel: ObservableObject {
             let gameFront = front.map(pids.contains) ?? false || companion
             frontSince = gameFront ? (frontSince ?? Date()) : nil
             let ownScreen = Self.ownScreenPicture(of: game)
-            // The picture is the game's own; a question may be its setup's too (an installer's box, SteamSetup).
-            let (here, anywhere, asking, windows, shieldOnly, size) = await Task.detached(priority: .utility) {
-                (GameProcesses.showsWindow(pids, ownScreen: ownScreen), GameProcesses.showsWindow(pids, anySpace: true, ownScreen: ownScreen),
-                 GameProcesses.questionWindow(pids.union(setup)), GameProcesses.windowList(pids.union(setup)),
-                 GameProcesses.onlyShield(pids, ownScreen: ownScreen), GameProcesses.windowSize(pids))
+            // The picture is the game's own, not its crash reporter's; a question may be its setup's too (an installer's
+            // box, SteamSetup).
+            let own = pids.subtracting(reporters)
+            let (here, anywhere, asking, windows, shieldOnly, size, report) = await Task.detached(priority: .utility) {
+                (GameProcesses.showsWindow(own, ownScreen: ownScreen), GameProcesses.showsWindow(own, anySpace: true, ownScreen: ownScreen),
+                 GameProcesses.questionWindow(own.union(setup)), GameProcesses.windowList(pids.union(setup)),
+                 GameProcesses.onlyShield(own, ownScreen: ownScreen), GameProcesses.windowSize(own), GameProcesses.reportWindow(reporters))
             }.value
             if here, let size {
                 if firstPicture == nil { firstPicture = size } else if size != firstPicture { firstSizeKept = false }
@@ -2139,12 +2147,16 @@ final class LibraryModel: ObservableObject {
                 GameLog.note("Curtain: \(game.name)'s own full screen hides its picture – its window off the screen under its capture (\(capture));"
                              + " said on the curtain, ⌘-Tab or the pad's Restart")
             }
-            let question = asking?.number
+            // Its crash reporter's window, with no picture of the game's left: the curtain goes under it and says so.
+            let crashWindow = loweredAt == nil && !picture ? report : nil
+            if crashWindow != nil, !crashReportUp { GameLog.note("Curtain: \(game.name) has crashed, its crash reporter shows a window – no picture of the game's") }
+            crashReportUp = crashWindow != nil
+            let question = crashWindow ?? asking?.number
             // A thin window is a splash more often than a question (ABZU's Unreal splash, 601×201, showed
             // "asking" for a moment on 3.11.): taken as one once it has stood a while. So is Unity's
             // window while the helper is about to press Play! in it (UnityDialog.isPressing).
             let helperPresses = UnityDialog.isPressing(for: game)
-            let stands = loweredAt == nil && !picture
+            let stands = loweredAt == nil && !picture && crashWindow == nil
                 && asking.map { Self.takenAsQuestion($0.size, standing: Date().timeIntervalSince(questionSeen?.since ?? Date()),
                                                      helperPresses: helperPresses) } == true
             // A message box that reports an error (CloserLook.errorNotice): said so on the curtain around it, and
@@ -2172,13 +2184,14 @@ final class LibraryModel: ObservableObject {
             // Pressed by Nightforge, it's no question of the player's: the curtain stays over it. Still there after a while,
             // it is theirs as before.
             let pressed = stands && boxPress.waits(for: question)
-            let asks = stands && !pressed
-            windowsQuestion = asks && game.bottle.isBuiltIn ? game : nil
+            let asks = stands && !pressed || crashWindow != nil
+            windowsQuestion = asks && crashWindow == nil && game.bottle.isBuiltIn ? game : nil
             let reportsError = stands && boxRead?.number == question && boxRead?.text.map(CloserLook.errorNotice) == true
             let goesOn = reportsError && followedStart.map { followed in
                 followed.game == game.id && boxRead?.text.map { NextStart.goesOn(afterBox: $0, layer: followed.layer, followed.failed) } == true
             } == true
-            if asks {
+            // A crash reporter closed is no question the player answered: the start failed all the same.
+            if asks, crashWindow == nil {
                 if lastAsked == nil { askedSince = Date() }
                 lastAsked = Date()
                 askedInFront = gameFront
@@ -2251,7 +2264,8 @@ final class LibraryModel: ObservableObject {
                 madeWay = false
                 curtainUp()
             }
-            sayOnCurtain(gameRuns: !pids.isEmpty, shaders: buildsShaders, asks: stands, errorBox: reportsError, goesOn: goesOn, pressed: pressed,
+            sayOnCurtain(gameRuns: !pids.isEmpty, shaders: buildsShaders, asks: stands || crashWindow != nil, crashed: crashWindow != nil,
+                         errorBox: reportsError, goesOn: goesOn, pressed: pressed,
                          macOSAsks: macOSAsks, fullScreen: fullScreenHint.map { $0.setting ?? "" }, announces: announces)
             pictureSince = picture ? (pictureSince ?? Date()) : nil
             let proof = curtainProof.flatMap { $0.game == game.gameID.key ? $0 : nil }
@@ -2348,6 +2362,10 @@ final class LibraryModel: ObservableObject {
         var pids = Set<pid_t>()
         var companion = false
         var askers = Set<pid_t>()
+        var reporters = Set<pid_t>()
+        /// The crash reporter's window the curtain came up under (CrashReporters).
+        var crashWindow: Int?
+        defer { if crashWindow != nil { crashReportUp = false } }
         var listed = Date.distantPast
         var noted = ""
         var handedBack = false
@@ -2360,25 +2378,47 @@ final class LibraryModel: ObservableObject {
             guard !Task.isCancelled, goesOn() else { return }
             // The curtain that came for a picture that went is this watch's own to take away again.
             if pictureWentAt != nil, !GameBackdrop.isReturning { pictureWentAt = nil }
-            guard !GameBackdrop.isRaised || pictureWentAt != nil || stageHintSince != nil else { continue }
+            if crashWindow != nil, GameBackdrop.isReturning { (crashWindow, crashReportUp) = (nil, false) }
+            guard !GameBackdrop.isRaised || pictureWentAt != nil || stageHintSince != nil || crashWindow != nil else { continue }
             let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
             let inFront = front.map(pids.contains) ?? false
             if !inFront || Date().timeIntervalSince(listed) > 30 {
                 guard let look = await Task.detached(priority: .utility, operation: {
                     GameProcesses.curtainLook(marker: marker, folder: folder, front: front)
                 }).value else { continue }
-                (pids, companion, askers) = (look.pids, look.companion, look.askers)
+                (pids, companion, askers, reporters) = (look.pids, look.companion, look.askers, look.reporters)
                 (stagePids, stageAskers) = (pids, askers)
                 listed = Date()
             }
             let page = GameBackdrop.pageNumber
-            let known = pids
+            let known = pids.subtracting(reporters), reporting = reporters
             let screen = GameDisplay.gameScreen.map { GameProcesses.cgRect($0.frame) }
             let ownScreen = Self.ownScreenPicture(of: game)
             stageOwnScreen = ownScreen
-            let windows = await Task.detached(priority: .utility) {
-                GameProcesses.onStage(known, page: page, screen: screen, ownScreen: ownScreen)
+            let (windows, report) = await Task.detached(priority: .utility) {
+                (GameProcesses.onStage(known, page: page, screen: screen, ownScreen: ownScreen), GameProcesses.reportWindow(reporting))
             }.value
+            // It crashed while it was played: the curtain under its crash reporter's window, as during a start, until the
+            // player has closed it and the game's end takes over.
+            if let report, !windows.here {
+                if crashWindow == nil {
+                    (pictureWentAt, crashReportUp) = (nil, true)
+                    GameLog.note("Stage: \(game.name) has crashed, its crash reporter shows a window: the curtain comes under it, at \(GameLog.clock())")
+                    GameBackdrop.raise(game.name, on: GameDisplay.gameScreen) { [weak self] in self?.gameOnStage == true }
+                    GameBackdrop.setStatus(Self.curtainStatus(phase: nil, shaders: false, gameRuns: true, asks: true, crashed: true),
+                                           detail: Self.curtainDetail(sentence: nil, asks: true, crashed: true))
+                    InputRouter.showPointerOverGame()
+                }
+                crashWindow = report
+                GameBackdrop.makeWay(under: report)  // again at each look: nothing gets between
+                continue
+            }
+            if crashWindow != nil {
+                (crashWindow, crashReportUp) = (nil, false)
+                if windows.here { GameBackdrop.lower() } else { GameBackdrop.returning() }
+                GameLog.note("Stage: the crash reporter's window of \(game.name) has gone, at \(GameLog.clock())")
+                continue
+            }
             if windows.pageOver {
                 GameBackdrop.stepAside()
                 GameLog.note("Stage: the page lay over \(game.name)'s picture, it goes behind")
@@ -2656,7 +2696,7 @@ final class LibraryModel: ObservableObject {
     nonisolated static func hidesBattleNetWindow(messageUp: Bool) -> Bool { !messageUp }
 
     /// The curtain's lines at a look (`curtainStatus`, `curtainDetail`); once it's down they wait for the next start.
-    private func sayOnCurtain(gameRuns: Bool, shaders: Bool, asks: Bool = false, errorBox: Bool = false, goesOn: Bool = false, pressed: Bool = false,
+    private func sayOnCurtain(gameRuns: Bool, shaders: Bool, asks: Bool = false, crashed: Bool = false, errorBox: Bool = false, goesOn: Bool = false, pressed: Bool = false,
                               macOSAsks: Bool = false, fullScreen: String? = nil, announces: Bool = false) {
         // The game's own full screen hides its picture: what the player can do, and the pad's Restart. A question of
         // its own or of macOS's comes first.
@@ -2672,9 +2712,9 @@ final class LibraryModel: ObservableObject {
         let sentence = launchingID == nil ? nil
             : Self.curtainSentence(phase: launchPhase, repair: launchRepair, confirming: launchNeedsConfirmation)
         GameBackdrop.setStatus(Self.curtainStatus(phase: phase, shaders: shaders, gameRuns: gameRuns,
-                                                  asks: asks, errorBox: errorBox, macOSAsks: macOSAsks),
+                                                  asks: asks, crashed: crashed, errorBox: errorBox, macOSAsks: macOSAsks),
                                detail: Self.curtainDetail(sentence: Self.curtainHint(progress: progress, speed: updateSpeed, launchHint: sentence),
-                                                  asks: asks, errorBox: errorBox && !macOSAsks, goesOn: goesOn, pad: pad != nil, pressed: pressed,
+                                                  asks: asks, crashed: crashed, errorBox: errorBox && !macOSAsks, goesOn: goesOn, pad: pad != nil, pressed: pressed,
                                                   macOSAsks: macOSAsks,
                                                   firstTime: launchingID != nil && phase == nil
                                                       && Self.longFirstTime(phase: launchPhase, repair: launchRepair, shaders: shaders && gameRuns,
@@ -2682,7 +2722,7 @@ final class LibraryModel: ObservableObject {
                                                   longStart: launchingID != nil && phase == nil && curtainLongStart,
                                                   announcement: announces ? MacOSQuestionHelp.announcement : nil),
                                progress: progress,
-                               buttons: Self.curtainButtons(asks: asks && !pressed, errorBox: errorBox, macOSAsks: macOSAsks, pad: pad))
+                               buttons: Self.curtainButtons(asks: asks && !pressed && !crashed, errorBox: errorBox, macOSAsks: macOSAsks, pad: pad))
     }
 
     /// What the curtain says when the game's own full screen hides its picture (fullScreenHidesPicture), with the
@@ -2765,10 +2805,11 @@ final class LibraryModel: ObservableObject {
     /// follows by itself (`goesOn`, NextStart.goesOn), else that it says what helps once the start has ended; with the pad's button (`padOK`) where one answers it, nothing to press once Nightforge pressed it itself (`pressed`) –; else
     /// the start's sentence (`curtainSentence`), else what macOS may ask at a first start (`announcement`), else that
     /// shaders are built only once (`shaders`). A question of macOS's the start doesn't wait for is in the look's line only.
-    nonisolated static func curtainDetail(sentence: String?, asks: Bool, errorBox: Bool = false, goesOn: Bool = false, pad: Bool = false, pressed: Bool = false,
+    nonisolated static func curtainDetail(sentence: String?, asks: Bool, crashed: Bool = false, errorBox: Bool = false, goesOn: Bool = false, pad: Bool = false, pressed: Bool = false,
                                           macOSAsks: Bool = false, firstTime: Bool = false, longStart: Bool = false,
                                           announcement: String? = nil) -> String? {
         if macOSAsks { return L10n.t("Answer with the mouse or trackpad.") }
+        if crashed { return L10n.t("Close its window – after that you'll see what you can do.") }
         if asks, errorBox, !goesOn, !pressed {
             return pad ? L10n.t("After that you'll see what you can do.") : L10n.t("Press OK – after that you'll see what you can do.")
         }
@@ -2782,10 +2823,11 @@ final class LibraryModel: ObservableObject {
     /// else the start's own (`phase`, "Starting Steam …") while it has one, then what the game does
     /// until its window shows. Nil: "Starting …".
     /// `errorBox`: the game's question is one of Windows' message boxes reporting an error, with only OK
-    /// to press (CloserLook.errorNotice).
+    /// to press (CloserLook.errorNotice). `crashed`: the window is its crash reporter's (CrashReporters).
     nonisolated static func curtainStatus(phase: String?, shaders: Bool, gameRuns: Bool,
-                                          asks: Bool = false, errorBox: Bool = false, macOSAsks: Bool = false) -> String? {
+                                          asks: Bool = false, crashed: Bool = false, errorBox: Bool = false, macOSAsks: Bool = false) -> String? {
         if macOSAsks { return L10n.t("macOS is asking for permission") }
+        if crashed { return L10n.t("The game has crashed") }
         if asks, errorBox { return L10n.t("The game reports an error") }
         if asks { return L10n.t("The game is asking something") }
         // Its process running, shaders built: no line either (22.11.2026), the log says it; a long first start gets

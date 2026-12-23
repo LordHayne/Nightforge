@@ -924,7 +924,7 @@ final class InputRouter {
                                pointerInUse: pointer.isMouse || pointer.touchedRecently(now: now), setting: Prefs.parkPointer,
                                overGame: reach == .none && PointerParking.overGame(gameInFront: Self.gameHasTheFront(model), playing: model.gamePlaying,
                                                                                    curtainUp: GameBackdrop.isRaised, curtainGoing: curtainGoing),
-                               question: model.windowsQuestion != nil || model.overGame != nil || PadPointer.macOSAsks,
+                               question: model.windowsQuestion != nil || model.crashReportUp || model.overGame != nil || PadPointer.macOSAsks,
                                stillParked: Self.pointerIsParked()),
               let location = CGEvent(source: nil)?.location
         else { return }

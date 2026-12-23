@@ -241,6 +241,9 @@ struct SmallLogicTest {
         check(LibraryModel.curtainDetail(sentence: nil, asks: true, errorBox: true) == "Drück OK – danach siehst du, was du tun kannst."
               && LibraryModel.curtainDetail(sentence: nil, asks: true, errorBox: true, pad: true) == "Danach siehst du, was du tun kannst.",
               "no start follows: nothing promised (God of War Ragnarök, 23.12.2026)")
+        check(LibraryModel.curtainStatus(phase: nil, shaders: false, gameRuns: true, asks: true, crashed: true) == "Das Spiel ist abgestürzt"
+              && LibraryModel.curtainDetail(sentence: nil, asks: true, crashed: true, pad: true) == "Schließ das Fenster – danach siehst du, was du tun kannst.",
+              "a crash reporter's window: said so, with a pad too")
         check(LibraryModel.curtainDetail(sentence: nil, asks: true, errorBox: true, pressed: true) == "Nightforge kümmert sich um den Rest.",
               "pressed by Nightforge itself: nothing for the player to press (22.12.2026)")
         UserDefaults.standard.set("english", forKey: AppLanguage.storageKey)

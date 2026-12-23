@@ -946,6 +946,8 @@ enum L10n {
         "Tried everything": "Alles versucht",
         // The game's own error box under the curtain (board "Vorhang bei Fehlstart", way 1, 15.11.2026)
         "The game reports an error": "Das Spiel meldet einen Fehler",
+        "The game has crashed": "Das Spiel ist abgestürzt",
+        "Close its window – after that you'll see what you can do.": "Schließ das Fenster – danach siehst du, was du tun kannst.",
         "After that you'll see what you can do.": "Danach siehst du, was du tun kannst.",
         "Press OK – after that you'll see what you can do.": "Drück OK – danach siehst du, was du tun kannst.",
         "Nightforge keeps the picture on while a game runs": "Nightforge lässt das Bild an, solange ein Spiel läuft",

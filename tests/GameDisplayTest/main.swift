@@ -173,6 +173,11 @@ struct GameDisplayTest {
             let tv = CGRect(x: 1512, y: -200, width: 1920, height: 1080)
             check(!bar(700, 982, shown: false, on: tv), "the pointer on the MacBook: not the TV's bar")
             check(bar(2000, 880, shown: false, on: tv), "the TV's top edge: shown")
+            // Under a window of the game's the page lies below the menu bar: a strip over it (GameBackdrop.coverMenuBar).
+            check(GameBackdrop.menuBarStrip(of: tv, visible: CGRect(x: 1512, y: -200, width: 1920, height: 1050), notch: 0)
+                  == CGRect(x: 1512, y: 848, width: 1920, height: 32), "the TV's bar of 30 points, covered whole")
+            check(GameBackdrop.menuBarStrip(of: notched, visible: CGRect(x: 0, y: 0, width: 1512, height: 944), notch: 32).height == 38
+                  && GameBackdrop.menuBarStrip(of: tv, visible: tv, notch: 0).height == 32, "a notched screen's higher bar, and one just hidden")
         }
 
         // "Plays on: …" under Play: only where there's more than one place a game could open.

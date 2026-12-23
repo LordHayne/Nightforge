@@ -20,6 +20,24 @@ fragen) folgen als eigene 0.4.x. Die 40 geprüften Spiele aus `ENTWURF-SMARTER-S
       Nightforge“ steht dort noch).
 - [ ] Volle Kette, Probelauf von `release.yml`, dann Thomas' Ja zu Push, Merge und Tag.
 
+## Erster Start am Fernseher: God of War Ragnarök (Thomas 23.12. 21:57, `claude/ein-aus-04`)
+
+Stand e6f9d092. HDMI-Wechsel, Vollbild, Lizenzfenster und Controller gingen. Das Spiel selbst startete nicht:
+
+- [x] **„scePsPcInitialize failed 0x8a800111“:** Sonys PlayStation PC SDK läuft unter Wine nicht an. Das Spiel lässt es selbst weg, wenn
+      es die Umgebungsvariable `WINE` findet (`GoWR.exe`, zwei Stellen mit `getenv`). Nightforge setzt sie jetzt für Spiele, die Sonys
+      Installer im Ordner haben, nie neben einem Anti-Cheat (`GameEnvironment.byFiles`). Ob es dann läuft, zeigt der nächste Start.
+- [x] **Bild ging nach zwei Minuten aus** (Mac auf Akku), und der AV-Receiver schaltete sich ab. Beim Start und im Spiel bleibt das Bild
+      an, höchstens eine halbe Stunde nach der letzten Eingabe (`PictureAwake`).
+- [x] **„Nightforge kümmert sich um den Rest“** steht nur noch da, wenn wirklich ein weiterer Start folgt (`NextStart.goesOn`), sonst
+      „Drück OK – danach siehst du, was du tun kannst.“
+- [x] **Absturzmelder galt als Bild des Spiels:** Der Vorhang ging auf, der Zeiger verschwand, der Start zählte als gelungen. Jetzt liegt
+      der Vorhang darunter und sagt „Das Spiel ist abgestürzt“, auch mitten im Spiel (`CrashReporters`).
+- [x] **Menüleiste von macOS** über dem Fehlerfenster: im Konsolenmodus und im Vollbild deckt ein Streifen sie ab.
+- [ ] Am Fernseher ansehen: Absturzmelder und Fehlerfenster ohne Menüleiste, Zeiger über das Touchpad.
+- [ ] In `fixtures/blind.json` nach dem Start `works`/`fails` und `proof` nachtragen. Der erste Start steht auf Thomas' Mac fälschlich als
+      gelungen in `start-evidence.jsonl` (22:03, Absturzmelder).
+
 ## Audit der Anzeigen (Thomas 23.12.: „einen kompletten audit … um solche kleine fehler zu finden“, `claude/ein-aus-04`)
 
 Die App Seite für Seite gegen Platte, Steams Log und Code gehalten. Behoben: Download-Tempo, Menge und Restzeit aus Steams eigenem Log

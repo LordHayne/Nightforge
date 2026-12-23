@@ -209,6 +209,7 @@ enum GameBackdrop {
     static func followScreen() {
         guard let window, window.isVisible, let screen = GameDisplay.gameScreen ?? NSScreen.main else { return }
         cover(window, on: screen)
+        if menuBarCover?.isVisible == true { coverMenuBar(true) }
     }
 
     /// The page over all of `screen`, whatever its size does. Kingdom Come (23.12.2026) goes to 960×600 and back within
@@ -377,6 +378,7 @@ enum GameBackdrop {
     static func lower() {
         guard let window, window.isVisible, state.stage.raised else { return }
         hiding?.cancel()
+        coverMenuBar(false)
         hiding = Task {
             guard await fade(window, to: 0, over: 0.3) else { return }
             state.stage = .behind
@@ -396,6 +398,48 @@ enum GameBackdrop {
         window.level = .normal
         window.ignoresMouseEvents = false
         window.order(.below, relativeTo: question)
+        coverMenuBar(FullScreen.isOn)
+    }
+
+    /// Down there the curtain lies below the menu bar too, and with the game's window in front macOS shows that program's:
+    /// "Nightforge Game", Edit and Window over the TV, with the clock and the battery (God of War Ragnarök's error window,
+    /// 23.12.2026). A strip of the same night lies over it as long – where Nightforge itself fills the screen, in console
+    /// mode above all; in a window the Mac's menu bar stays as the player has it. Clicks on it land nowhere.
+    private static var menuBarCover: NSWindow?
+
+    private static func coverMenuBar(_ cover: Bool) {
+        guard cover, let screen = GameDisplay.gameScreen ?? NSScreen.main else {
+            menuBarCover?.orderOut(nil)
+            return
+        }
+        let frame = menuBarStrip(of: screen.frame, visible: screen.visibleFrame, notch: screen.safeAreaInsets.top)
+        let strip = menuBarCover ?? CurtainPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        if menuBarCover == nil {
+            strip.hidesOnDeactivate = false
+            strip.isReleasedWhenClosed = false
+            strip.hasShadow = false
+            strip.isOpaque = true
+            strip.backgroundColor = NSColor(Theme.night)
+            strip.isExcludedFromWindowsMenu = true
+            strip.animationBehavior = .none
+            strip.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)
+            strip.collectionBehavior = [.canJoinAllSpaces, .canJoinAllApplications, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+            menuBarCover = strip
+        }
+        if strip.frame != frame || strip.contentView is NSHostingView<MenuBarStrip> == false {
+            strip.setFrame(frame, display: false)
+            let host = NSHostingView(rootView: MenuBarStrip(screen: screen.frame.size, height: frame.height))
+            host.sizingOptions = []
+            strip.contentView = host
+        }
+        if !strip.isVisible { strip.orderFrontRegardless() }
+    }
+
+    /// The strip at the screen's upper edge the menu bar has, a little more rather than less: the bar may just be hidden,
+    /// and then the visible area doesn't tell its height.
+    nonisolated static func menuBarStrip(of screen: CGRect, visible: CGRect, notch: CGFloat) -> CGRect {
+        let height = max(screen.maxY - visible.maxY, notch, 32)
+        return CGRect(x: screen.minX, y: screen.maxY - height, width: screen.width, height: height)
     }
 
     /// The game's processes are gone, or the player quit it (`held`): the curtain at once,
@@ -456,6 +500,7 @@ enum GameBackdrop {
                 guard !Task.isCancelled else { return }
             }
             held = false
+            coverMenuBar(false)
             guard await fade(window, to: 0, over: 0.25) else { return }
             window.orderOut(nil)
             state.seen = false  // nothing moves on a page that's gone, whether or not macOS says so
@@ -641,6 +686,7 @@ enum GameBackdrop {
     private static func arrange(_ window: NSWindow, nightforgeFront: Bool? = nil) {
         window.ignoresMouseEvents = true  // taken under a question (makeWay)
         underQuestion = false
+        coverMenuBar(false)
         if state.stage.raised {
             window.level = NSWindow.Level(rawValue: curtainLevel(overShield: mayCapture || GameProcesses.screenCaptured()))  // the overlay above it
             window.collectionBehavior = [.canJoinAllSpaces, .canJoinAllApplications, .fullScreenAuxiliary, .stationary, .ignoresCycle]
@@ -973,6 +1019,19 @@ private struct BrandNight: View {
                 Image(decorative: night, scale: 1).resizable().interpolation(.high)
             }
         }
+    }
+}
+
+/// The page's upper edge, as it lies under the menu bar (GameBackdrop.coverMenuBar): the same night at the same place.
+private struct MenuBarStrip: View {
+    let screen: CGSize
+    let height: CGFloat
+
+    var body: some View {
+        BrandNight()
+            .frame(width: screen.width, height: screen.height)
+            .frame(width: screen.width, height: height, alignment: .top)
+            .clipped()
     }
 }
 
