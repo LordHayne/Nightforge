@@ -55,13 +55,13 @@ jobs:
     runs-on: macos-26
     steps:
       # For a pull request: the base branch, with the checker and the keys.
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: The pull request's lists
         if: github.event_name == 'pull_request_target'
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           path: pull-request
@@ -71,6 +71,18 @@ jobs:
         run: |
           if [ "$GITHUB_EVENT_NAME" = pull_request_target ]; then
             scripts/check-signatures.sh pull-request
-          else
-            scripts/check-signatures.sh
+            exit
           fi
+          # At a release the lists are signed on main, a few minutes after the merge that brought them
+          # (scripts/sign-lists.sh main). So a push gets half an hour: main is looked at again every
+          # minute, and the run is red only if the signature still isn't there. Players lose nothing
+          # meanwhile, the app keeps its last signed list.
+          tries=1
+          if [ "$GITHUB_EVENT_NAME" = push ]; then tries=31; fi
+          until scripts/check-signatures.sh; do
+            tries=$((tries - 1))
+            if [ "$tries" = 0 ]; then exit 1; fi
+            sleep 60
+            git fetch --quiet --depth 1 origin main
+            git checkout --quiet --force FETCH_HEAD
+          done

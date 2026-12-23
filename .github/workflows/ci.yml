@@ -17,7 +17,7 @@ jobs:
     # Nightforge needs macOS 26: its SDK and a Swift that knows its APIs (Xcode 26).
     runs-on: macos-26
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -47,6 +47,10 @@ jobs:
 
       - name: Component list
         run: python3 -I scripts/validate-manifest.py
+
+      # Against made-up releases: no network.
+      - name: Nightly proposals
+        run: python3 -m unittest tests/test_update_components.py tests/test_proposal_stands.py
 
       # Against made-up wiki pages and store answers: no network.
       - name: AppleGamingWiki import and test basket tests

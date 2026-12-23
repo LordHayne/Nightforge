@@ -7,6 +7,27 @@ Umstieg auf winecx 4.7.3 mit D3DMetal (PR #7), dem Controller-Paket (PR #8) und 
 Neue Punkte unten in den passenden Abschnitt, Erledigtes löschen (die Geschichte steht im Git-Log).
 Jeder Punkt nennt, wo man anfängt.
 
+## Rote Läufe auf GitHub (23.12.)
+
+Ziel (Thomas): Eine Fehlermail kommt nur noch bei einem echten Fehler. Durchgesehen sind 400 Läufe seit dem 6.11.
+
+| Was rot war | Ursache | Behoben |
+|---|---|---|
+| „Update components“, seit 8.12. täglich | DXMT 0.81 heißt `dxmt-v0.81.tar.gz` statt `…-builtin.tar.gz`; der Aufbau darin ist gleich | Muster nimmt beide Namen. Ein unbekannter Name in einem neueren Release ist die ersten zwei Tage und montags rot, sonst eine Warnung |
+| „Update components“, 30.11.–5.12. | Wine 11.18 unter neuem Dateinamen | seit 5.12. |
+| „Update components“, 8.11. | GitHub antwortete nicht | Drei Versuche, dann Warnung, montags rot |
+| „Update game profiles“, 20.–23.11. | NVIDIA wies den Abruf ab | seit 22.11. wird NVIDIA nicht mehr gefragt; andere Quellen: wie oben |
+| „Signatures“ auf `main`, fünfmal nach einem Merge | Geänderte Listen werden erst nach dem Merge signiert | Der Lauf wartet bis zu 30 Minuten auf die Signatur |
+| „Build and test“ 8.12., „Build engine fixes“ bei v0.3.5 | GitHub hatte 15 Minuten lang keinen Mac frei | Teils: Jeder Release-Tag baute drei Pakete unnötig mit, das entfällt |
+| Läufe der Bot-PRs (kein Mail-Grund) | GitHub hält sie bis zu einer Freigabe an, weil ein Ablauf den PR öffnet, und nennt sie nach 30 Tagen gescheitert | Ein gleicher Vorschlag wird nicht neu gepusht. Eine Signatur darauf bleibt so erhalten |
+
+- [ ] Vor dem Merge auf dem Zweig laufen lassen, weil „Build and test“ sie nicht abdeckt: `release.yml` (Probelauf), `graphics.yml`,
+  `gamepad.yml`, `enginefix.yml`, `kosmickrisp.yml`. Alle Actions sind auf Node 24 gehoben (checkout 7, setup-python 7, upload-artifact 7,
+  download-artifact 8, cache 6). `components.yml` und `profiles.yml` erst auf `main` starten: Von einem Zweig aus überschrieben sie den Bot-PR.
+- [ ] Nach dem Merge: Dependabot schließt #21–#26 von selbst oder sie werden geschlossen. Neue kommen gesammelt, einer im Monat.
+- [ ] „Signatures“ bleibt am Pull Request rot, solange eine Liste unsigniert ist. Das ist die Sperre vor dem Merge.
+- [ ] Der PR zu diesem Zweig ist bei „Signatures“ rot, weil er `signatures.yml` ändert. So ist die Prüfung gebaut: von Hand lesen.
+
 ## Live-Runde 8.12. (0.3.7, Kandidat 40d9b46b)
 
 Die Pflichtpunkte aus [LIVETEST-0.3.7.md](LIVETEST-0.3.7.md) sind bestanden. Offen blieb:
@@ -944,7 +965,7 @@ daraus kommen in 0.3.4.
     und deshalb keinen Link mehr bekommt; das wäre auch auf dem alten Weg so gewesen.
   - [ ] Der Merge hat ein Grafik-Paket mit `dxmt-0.80-prepare-shaders.patch` und ein Controller-Paket gebaut. Vor einem
     Manifest-Eintrag: kurzer Test des Shader-Pakets (`ablauf.sh test`), dann Bot-PR #41 lesen, signieren, mergen.
-  - [ ] Bot-PRs #39–#41 und der neue für `pad-answer.exe`; Dependabot #21–#26.
+  - [ ] Bot-PRs #39–#41 und der neue für `pad-answer.exe`.
   - [ ] Sessions archivieren, sobald ihre Live-Punkte gesehen sind (Audit, Startrezept C, Laufwerk); ARM64-Entscheidungen.
   - Arbeitszweig für 0.3.4: `claude/staging-034` von `main` (`5c9b068`), lokal.
 
@@ -1050,7 +1071,7 @@ Landingpage-Session), Version 0.3.3 in `Info.plist`, `docs/TESTABDECKUNG.md` nac
 - [ ] OK zum Pushen des Zweigs (Sicherung, CI auf GitHub), zum PR nach `main` und zum Merge.
 - [ ] `scripts/sign-lists.sh main`: Die Profilliste hat neue Felder (`ownAntiCheat`, `fullscreenHint`).
 - [ ] Bot-PRs: #41 (graphics `-17` → `-18`: Inhalt klären, hängt an der DXMT-LGPL-Entscheidung), #40 Profile, #39
-  unity-play. Dependabot #21–#26 bleiben liegen.
+  unity-play.
 - [ ] Overwatchs deutschen Menüwortlaut für „Randloses Fenster“ im Spiel nachsehen.
 - [ ] Release signieren, Tag `v0.3.3`.
 
@@ -1650,7 +1671,6 @@ Seit v0.2.0 (25.10., a4a57a0) sind über 340 Commits dazugekommen, alle auf dem 
   - [x] Danach das Beta-Release `d3dmetal-4.0b3` samt Tag löschen (Nutzer, 1.11.: „entfernen wir es“; gelöscht am 23.11.2026
     mit seinem Ja, Release und Tag geben 404). Erst dann, denn
     `main` (0.2.0) lädt D3DMetal bis zum Release noch von dort.
-  - Danach die zurückgehaltenen Dependabot-PRs #21–#26 prüfen (sie warten auf einen Release- oder Grafik-Build).
 
 ## Erledigt in der Nacht 7./8.11. (staging-032, nicht gepusht)
 
@@ -4358,9 +4378,6 @@ wird angepasst.
   Toolchain-Prüfsumme ist die vom 3.11. (GitHub hat für das Asset von 2023 keinen Digest). Ein neuer Wine-, DXMT- oder
   LLVM-Stand braucht jetzt auch den neuen Commit in `graphics.yml`. Die Actions selbst sind seit dem Audit auf
   Commit-SHAs festgelegt, Dependabot hält sie aktuell.
-- **Dependabot-PRs #21–#26** (cache 4→6, upload-artifact 4→7, download-artifact 4→8, setup-python 5→7) erst nach
-  einem Release- oder Grafik-Build mergen. Ihre grünen Checks laufen nicht durch `release.yml` und `graphics.yml`, die
-  diese Actions nutzen. upload- und download-artifact zusammen hochziehen.
 - **Erster Lauf der Lizenz-Pakete (PR #14).** Nach den ersten Releases mit Lizenzen und Quellarchiv prüfen, dass
   `update-components.py` weiter genau ein Asset pro Komponente findet. Beim nächsten DXMT-Update die Lizenz prüfen
   (v0.80 ist MIT, neuere DXMT-Versionen LGPL).
