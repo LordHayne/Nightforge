@@ -375,7 +375,7 @@ Bekannt aus der Probe vom 29.11.: Neustart und Ausschalten über `loginwindow` b
   nach dem Aufwachen ist das Blatt weg.
 - [x] 23.12.: Während eines Downloads ist „Mac schlafen legen“ grau und sagt warum. Oben in den Einstellungen steht „Launcher, 4 von 4 angemeldet“.
 - [ ] Während eines Spiels fehlt der Knopf.
-- [ ] Beim Beenden mit laufendem Steam-Download: „Steam lädt erst zu Ende und fährt dann herunter.“ (nach 0ac85827 dazugekommen)
+- [x] 23.12. 19:59 (94b9d3c0): Beim Beenden mit laufendem Steam-Download steht „Steam lädt erst zu Ende und fährt dann herunter.“
 - [ ] Ein Store meldet sich ab: Punkt am Zahnrad, sein Name oben in den Einstellungen.
 
 Für Mac-Neustart und Ausschalten fehlt `NSAppleEventsUsageDescription` in der Info.plist, sie müsste vor dem Bau mit einem Satz hinein.
