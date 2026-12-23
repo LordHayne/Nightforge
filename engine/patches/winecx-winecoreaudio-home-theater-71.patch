@@ -9,12 +9,14 @@ games whose sound engine doesn't know it can fall back to stereo (God of War Rag
   "surround direct" speakers, which the device's layout doesn't have.
 - 5.1 with side speakers (0x60F) on a 5.1 device (0x3F) goes there as it is, without the SpatialMixer: it's the same six.
 - Only channels with a speaker count: eight channels set to 5.1 or stereo are 5.1 or stereo, not "7.1 wide".
+- Where the SpatialMixer is needed for more than two speakers, it pans vector based, as an ambience bed. Equal power panning
+  put 5.1 and 7.1 on the front pair alone and dropped the LFE (measured offline on macOS 27.3). Stereo devices stay as they were.
 
 Goes on top of winecx-winecoreaudio-spatialmixer.patch and -follow-default.patch; dlls/winecoreaudio.drv/coreaudio.c only.
 Nightforge, December 2026; LGPL-2.1-or-later like Wine.
 
 diff --git a/dlls/winecoreaudio.drv/coreaudio.c b/dlls/winecoreaudio.drv/coreaudio.c
-index 8aef4d8813e01c78d19d4013fa22c7408b1ce674..0c064ff6e50fe734bea5c07c533673a053b86004 100644
+index 8aef4d8813e01c78d19d4013fa22c7408b1ce674..7303d9139454f5340c965de63b79626be3d24b66 100644
 --- a/dlls/winecoreaudio.drv/coreaudio.c
 +++ b/dlls/winecoreaudio.drv/coreaudio.c
 @@ -700,6 +700,15 @@ static UINT ca_channel_layout_to_channel_mask(const AudioChannelLayout *layout)
@@ -188,7 +190,33 @@ index 8aef4d8813e01c78d19d4013fa22c7408b1ce674..0c064ff6e50fe734bea5c07c533673a0
              sc = AudioUnitSetProperty(*mixer_unit, kAudioUnitProperty_AudioChannelLayout,
                                        kAudioUnitScope_Output, 0, &mixer_out_layout, sizeof(mixer_out_layout));
              if(sc != noErr){
-@@ -1138,10 +1177,7 @@ mixer_failed:
+@@ -1085,12 +1124,24 @@ static HRESULT ca_setup_audiounit(AudioDeviceID dev_id, EDataFlow dataflow, AUDC
+                 goto mixer_failed;
+             }
+ 
+-            algorithm = kSpatializationAlgorithm_EqualPowerPanning;
++            /* Nightforge: equal power panning only fills the front pair: the center and the surrounds join it, the LFE is lost.
++             * Right for stereo. For more speakers vector based panning keeps each one its own, and as an ambience bed the LFE
++             * keeps its level (the mixer adds 10 dB otherwise, and so does the receiver). */
++            algorithm = dev_channels > 2 ? kSpatializationAlgorithm_VectorBasedPanning : kSpatializationAlgorithm_EqualPowerPanning;
+             sc = AudioUnitSetProperty(*mixer_unit, kAudioUnitProperty_SpatializationAlgorithm,
+                                       kAudioUnitScope_Input, 0, &algorithm, sizeof(algorithm));
+             if(sc != noErr)
+                 WARN("Couldn't set mixer algorithm: %d\n", (int)sc);
+ 
++            if(dev_channels > 2){
++                UInt32 mode = kSpatialMixerSourceMode_AmbienceBed;
++
++                sc = AudioUnitSetProperty(*mixer_unit, kAudioUnitProperty_SpatialMixerSourceMode,
++                                          kAudioUnitScope_Input, 0, &mode, sizeof(mode));
++                if(sc != noErr)
++                    WARN("Couldn't set mixer source mode: %d\n", (int)sc);
++            }
++
+             /* Connect the mixer to HALOutput */
+             *dev_desc = mixer_out_asbd;
+             dump_adesc("final", dev_desc);
+@@ -1138,10 +1189,7 @@ mixer_failed:
                  return osstatus_to_hresult(sc);
              }
  
