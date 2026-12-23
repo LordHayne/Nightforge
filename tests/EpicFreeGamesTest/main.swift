@@ -120,6 +120,13 @@ struct EpicFreeGamesTest {
         check(room(1440, 1080, 1), "taller window: both")
         check(!room(1440, 700, 1) && !room(1920, 719, 1), "below the first card's own minimum: none")
         check(room(2560, 1440, TextLevels.tvLarger), "a big screen at 1.6: both")
+        // The first card: by its room, not by a fixed height (23.12.: missing in every window, there in full screen).
+        func first(_ w: CGFloat, _ h: CGFloat, _ scale: CGFloat = 1) -> Bool { EpicFreeLayout.showsFirst(window: CGSize(width: w, height: h), textScale: scale, gutter: 56) }
+        check(first(1512, 707) && first(1512, 830), "a 14-inch MacBook, in a window and in full screen: the free game shows in both")
+        check(first(1440, 748) && first(1920, 928, TextLevels.tv) && first(1920, 928, TextLevels.tvLarger), "a 13-inch MacBook in full screen, a TV with large text")
+        check(!first(1512, 560) && !first(1100, 640), "a small window has no room: no card")
+        check(EpicFreeLayout.firstWidth(window: CGSize(width: 1920, height: 928), gutter: 56) == EpicFreeLayout.width
+              && EpicFreeLayout.firstWidth(window: CGSize(width: 1512, height: 707), gutter: 56) < EpicFreeLayout.width, "narrower only beside the arrow")
         check(EpicFreeLayout.stackHeight(textScale: 1.6) > EpicFreeLayout.stackHeight(textScale: 1), "taller with larger text")
         check(EpicFreeLayout.padIDs(second: true) == ["home.epicFree", "home.epicFree.next"] && EpicFreeLayout.padIDs(second: false) == ["home.epicFree"], "the pad's ids, first card first")
         check(EpicFreeModel.coverKey(.init(id: "ab-12_x", title: "t", page: nil, image: nil, start: now, end: now)) == "epicfree.ab12x_cover", "cover key")

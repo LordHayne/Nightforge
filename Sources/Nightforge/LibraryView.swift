@@ -291,6 +291,7 @@ struct LibraryView: View {
 /// the rest at the stage's end (design 2d).
 private struct HomeLevel: View {
     @EnvironmentObject private var model: LibraryModel
+    @Environment(\.textScale) private var textScale
     @ObservedObject private var padFocus = PadFocus.shared
 
     var body: some View {
@@ -347,7 +348,7 @@ private struct HomeLevel: View {
                     .padding(.bottom, 40)
                     .padZone(.game)  // ↓ from the games comes here, ↑ goes back (PadRules)
                     // Epic's free game of the week, small, at the foot; only with room and when there is one.
-                    if geo.size.height >= EpicFreeLayout.minimumWindowHeight {
+                    if EpicFreeLayout.showsFirst(window: geo.size, textScale: textScale) {
                         EpicFreeCard(window: geo.size)
                             .padding(.trailing, Theme.gutter)
                             .padding(.bottom, 20)

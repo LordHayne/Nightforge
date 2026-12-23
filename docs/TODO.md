@@ -534,8 +534,13 @@ directly through its full path“), und Nightforge reichte sie bei jedem Start d
 ## Epics Gratisspiel auf der Startseite (14.12., `claude/epic-gratis-04`)
 
 - [x] **Gebaut, nicht live gesehen:** `EpicFreeGames.swift` (Auswertung als reine Funktion, Anfrage, Abrufregel), `EpicFreeCard.swift` (Modell mit
-      Zwischenspeicher in Caches/Nightforge/EpicFree, Karte), eingehängt in `LibraryView` unten rechts ab 720 pt Fensterhöhe. Test: `tests/EpicFreeGamesTest/run.sh`
+      Zwischenspeicher in Caches/Nightforge/EpicFree, Karte), eingehängt in `LibraryView` unten rechts (erst ab 720 pt Höhe, seit 23.12. nach Platz, siehe unten). Test: `tests/EpicFreeGamesTest/run.sh`
       (Fixture aus der Form in `docs/recherche/entdecken.md` 3.1, keine echte Anfrage). Schalter: `defaults write <Bundle-ID> epicFreeGames -bool false`.
+- [x] **Fehler behoben** (23.12., Thomas: „beim Umschalten in den Konsolenmodus … wird das Gratisspiel angezeigt, beim Ausschalten nicht mehr“): Die Karte
+      verlangte 720 pt Höhe der Startseite. Ein normales Fenster auf dem 14-Zoll-MacBook hat rund 709, das Vollbild 832. Jetzt entscheidet der Platz unter
+      den Covern (`EpicFreeLayout.showsFirst`); neben dem Pfeil gibt die Karte bis zu 50 pt Breite ab, statt ihn zu verdecken (im Vollbild auf 1440 pt breiten
+      Bildschirmen lag sie vorher darauf). `EpicCardsRenderTest` zeichnet diese Fenster in jeder Schriftgröße.
+- [ ] Live: Karte im Fenster und im Vollbild ansehen.
 - [x] **Fehler behoben** (14.12., `claude/nachtrag-abend-04`): nach dem Einspielen entstand kein Ordner `Caches/Nightforge/EpicFree`. Ursache: der Abruf
       lief nur im `.task` der Karte, und die hängt nur auf Home bei ≥ 720 pt Höhe; ohne Angebot war ihr Inhalt leer. Jetzt ruft das
       `LibraryModel` ihn beim Start, beim Zurückkommen in die App und beim Wechsel auf Home auf (`refreshEpicFree`). Je Ausgang eine Zeile

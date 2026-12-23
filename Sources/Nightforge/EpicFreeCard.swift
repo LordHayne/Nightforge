@@ -117,6 +117,12 @@ enum EpicFreeLayout {
     /// Both cards with the gap between them are 218 pt high at text size 1 and grow by up to 290 pt per unit of text size
     /// (wrapped lines): measured at 1, 1.18, 1.35 and 1.6 with tests/EpicCardsRenderTest, which keeps this a ceiling.
     static func stackHeight(textScale: CGFloat) -> CGFloat { 218 + 290 * (max(textScale, 1) - 1) }
+    /// The first card alone at its tallest: a title on two lines, the "Next:" line, and the date on two lines where the card is
+    /// too narrow for "Free until Thursday, 24 December" (beside the cover: 86 pt less than the card). Measured by the same test.
+    static func firstHeight(textScale: CGFloat, width: CGFloat) -> CGFloat {
+        let scale = max(textScale, 1)
+        return (width >= 86 + 212 * scale ? 146 : 161) + 125 * (scale - 1)
+    }
 
     /// Where the stage's covers end, and its title (arrows and a label centred at 0.64 of the window).
     static func stageBottom(windowHeight: CGFloat) -> CGFloat {
@@ -126,7 +132,28 @@ enum EpicFreeLayout {
     /// The line under the covers: arrows and a label, about 320 pt wide, 34 high, centred at 0.64 of the window, 62 pt under the covers.
     static func titleBottom(windowHeight: CGFloat) -> CGFloat { stageBottom(windowHeight: windowHeight) + 62 + 17 }
 
-    /// Home shows no card in a window lower than this.
+    /// Where the line under the covers ends on the right.
+    static func titleRight(windowWidth: CGFloat) -> CGFloat { windowWidth * 0.64 + 160 }
+
+    /// The first card gives up a little width where that keeps it clear of the arrow under the covers, as in an ordinary
+    /// window on a 14-inch MacBook; its text still stands on the same lines.
+    static let narrowest: CGFloat = 280
+    static func firstWidth(window: CGSize, gutter: CGFloat = Theme.gutter) -> CGFloat {
+        let room = window.width - gutter - titleRight(windowWidth: window.width) - 16
+        return room >= narrowest ? min(width, room) : width
+    }
+
+    /// Whether the first card has room under the covers, and under their title where it reaches that far to the left. Decided by
+    /// the room itself: a fixed least height of 720 hid the offer in every window that was not full screen (23.12.).
+    static func showsFirst(window: CGSize, textScale: CGFloat, gutter: CGFloat = Theme.gutter) -> Bool {
+        let width = firstWidth(window: window, gutter: gutter)
+        let top = window.height - bottomMargin - firstHeight(textScale: textScale, width: width)
+        // Beside the title the covers above the card are the far ones, which end well before the front one: no gap needed.
+        guard titleRight(windowWidth: window.width) > window.width - gutter - width else { return top >= stageBottom(windowHeight: window.height) }
+        return top >= titleBottom(windowHeight: window.height) + 8
+    }
+
+    /// No second card in a window lower than this.
     static let minimumWindowHeight: CGFloat = 720
 
     /// Whether the second card has room above the first. Not in a small window nor with large text (a TV's 1.35 / 1.6):
@@ -136,8 +163,7 @@ enum EpicFreeLayout {
         let top = window.height - bottomMargin - stackHeight(textScale: textScale)
         // The title under the covers only matters where the cards reach under it.
         let cardLeft = window.width - gutter - width
-        let titleRight = window.width * 0.64 + 160
-        let limit = titleRight > cardLeft ? titleBottom(windowHeight: window.height) : stageBottom(windowHeight: window.height)
+        let limit = titleRight(windowWidth: window.width) > cardLeft ? titleBottom(windowHeight: window.height) : stageBottom(windowHeight: window.height)
         return top >= limit + 8
     }
 
@@ -167,7 +193,7 @@ struct EpicFreeCard: View {
                 if second, let upcoming { upcomingCard(upcoming) }
             }
         }
-        .frame(width: EpicFreeLayout.width, alignment: .leading)
+        .frame(width: second ? EpicFreeLayout.width : EpicFreeLayout.firstWidth(window: window), alignment: .leading)
         .padZone(.extra)  // right from the game's buttons reaches it, left or up goes back (PadRules.homeSideways)
     }
 

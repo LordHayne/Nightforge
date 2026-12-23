@@ -1,6 +1,7 @@
 // Draws the corner of Home with Epic's free-game cards (EpicFreeCard) off screen at 1440 × 900 and 1920 × 1080 in each text
 // size, and checks what the layout rule promises: with the second card on, it is drawn above the foot, below the stage's
 // covers, and the cards' height is within what EpicFreeLayout assumes; with it off, there is one card and the "Next:" line.
+// The first card alone is drawn in the tight windows of a MacBook too: under the covers, clear of the arrow.
 // tests/EpicCardsRenderTest/run.sh. The pictures: $NIGHTFORGE_RENDER_OUT (a folder outside the repository), if set.
 import AppKit
 import Foundation
@@ -30,9 +31,9 @@ import SwiftUI
 
 func day(_ text: String) -> Date { EpicFreeGames.date(text)! }
 
-@MainActor func offers(placeholder: Bool = false) -> EpicFreeGames.Deals {
+@MainActor func offers(title: String = "Skull and Bones Deluxe Edition", placeholder: Bool = false) -> EpicFreeGames.Deals {
     let page = URL(string: "https://store.epicgames.com/de/p/some-game")!
-    let now = EpicFreeGames.Offer(id: "now", title: "Skull and Bones Deluxe Edition", page: page, image: nil,
+    let now = EpicFreeGames.Offer(id: "now", title: title, page: page, image: nil,
                                   start: day("2026-12-17T16:00:00.000Z"), end: day("2026-12-24T16:00:00.000Z"))
     let next = EpicFreeGames.Offer(id: "next", title: "Another Rather Long Game Title", page: placeholder ? nil : page, image: nil,
                                    start: day("2026-12-24T16:00:00.000Z"), end: day("2026-12-31T16:00:00.000Z"))
@@ -124,6 +125,26 @@ struct Drawn {
             print("  both cards at \(level.name): \(Int(both.stack.height)) high, rule assumes \(Int(assumed))")
             check(both.stack.height <= assumed + 1, "\(name): the cards are not taller than the rule assumes: \(both.stack.height) > \(assumed)")
             check(both.stack.width <= EpicFreeLayout.width + 1, "\(name): the cards keep their width")
+        }
+    }
+    // The first card alone, where the room is tight: Home in an ordinary window and in full screen on a 14-inch MacBook, and in
+    // full screen on a 13-inch one (Home's own size, without the bars above and below it).
+    let tight: [(name: String, size: CGSize)] = [("1512x707", CGSize(width: 1512, height: 707)), ("1512x830", CGSize(width: 1512, height: 830)),
+                                                 ("1440x748", CGSize(width: 1440, height: 748)), ("1920x928", CGSize(width: 1920, height: 928))]
+    for window in tight {
+        for level in scales {
+            let name = "\(window.name)-\(level.name)"
+            let shows = EpicFreeLayout.showsFirst(window: window.size, textScale: level.scale)
+            let one = await draw(window: window.size, scale: level.scale, deals: offers(title: "Marvel's Guardians of the Galaxy: Deluxe Edition"),
+                                 picture: "epic-karte-\(name)", force: false)
+            let assumed = EpicFreeLayout.firstHeight(textScale: level.scale, width: EpicFreeLayout.firstWidth(window: window.size))
+            print("\(name): first card \(shows ? "yes" : "no"), \(Int(one.stack.width)) wide, \(Int(one.stack.height)) high, rule assumes \(Int(assumed))")
+            check(one.stack.height <= assumed + 1, "\(name): the first card is not taller than the rule assumes: \(one.stack.height) > \(assumed)")
+            guard shows else { continue }
+            let bottom = EpicFreeLayout.stageBottom(windowHeight: window.size.height)
+            let title = CGRect(x: window.size.width * 0.64 - 160, y: bottom + 45, width: 320, height: 34)
+            check(one.stack.minY >= bottom, "\(name): the first card stays under the covers: \(one.stack.minY) < \(bottom)")
+            check(!one.stack.intersects(title), "\(name): the first card stays clear of the arrow: \(one.stack) and \(title)")
         }
     }
     // A placeholder as the next offer: never a card of its own, the line stays.
