@@ -14,12 +14,19 @@ struct Glass: Equatable {
     /// Frosted: what lies behind is blurred. Off over a running game, which the window server would have
     /// to blur again for every frame it draws: tinted glass then, the game seen dimly through it.
     var frosted = true
+    /// How much of the night blue lies over what shines through thick glass, at its top and at its bottom.
+    var veil = 0.68...0.80
 
     static let regular = Glass()
     static let thick = Glass(thick: true)
+    /// The keyboard's and its search bar's: the covers running on under them shine through.
+    static let pane = Glass(thick: true, veil: 0.40...0.56)
+    /// A dialog's: a window of its own, where SheetBackdrop does the blurring. No shadow either – the dialog's window ends at
+    /// its glass and cut it off, which stood in the corners as dark edges (24.12.2026).
+    static let dialog = Glass(thick: true, frosted: false, veil: 0.60...0.76)
     /// The menu's card over a game (OverlayView): the console-mode question's thick glass, without
     /// the blur and without a shadow – it stands at the screen's edge.
-    static let leaf = Glass(thick: true, frosted: false)
+    static let leaf = Glass(thick: true, frosted: false, veil: 0.86...0.92)
 
     static func tinted(_ color: Color, glows: Bool = false) -> Glass {
         Glass(tint: color, glows: glows)
@@ -56,11 +63,11 @@ struct GlassBackground<S: InsettableShape>: View {
                     shape.fill(.ultraThinMaterial)
                         .shadow(color: shadow.color, radius: shadow.radius, y: shadow.y)
                 }
-                // Thick glass is the design's night blue, lighter at the top, not the material's grey; unfrosted
-                // a little denser, as nothing behind it is blurred.
+                // Thick glass is the design's night blue, lighter at the top, not the material's grey. The picture behind it
+                // shimmers through; over a game, where nothing is blurred, it is denser.
                 if glass.thick {
-                    shape.fill(LinearGradient(colors: [Theme.slate.opacity(glass.frosted ? 0.85 : 0.86),
-                                                       Theme.night.opacity(glass.frosted ? 0.9 : 0.92)],
+                    shape.fill(LinearGradient(colors: [Theme.slate.opacity(glass.veil.lowerBound),
+                                                       Theme.night.opacity(glass.veil.upperBound)],
                                               startPoint: .top, endPoint: .bottom))
                 }
                 shape.fill(LinearGradient(colors: [.white.opacity(glass.thick ? 0.06 : hovering ? 0.16 : 0.09),
@@ -81,7 +88,7 @@ struct GlassBackground<S: InsettableShape>: View {
 
     /// Bright at the top where the light hits, nearly gone in the middle, a faint reflection below.
     private var rim: [Gradient.Stop] {
-        let top = glass.tint != nil ? 0.65 : glass.thick ? 0.22 : hovering ? 0.55 : 0.42
+        let top = glass.tint != nil ? 0.65 : glass.thick ? 0.34 : hovering ? 0.55 : 0.42
         return [.init(color: .white.opacity(top), location: 0),
                 .init(color: .white.opacity(top * 0.25), location: 0.35),
                 .init(color: .white.opacity(top * 0.1), location: 0.65),
@@ -423,14 +430,65 @@ extension View {
     /// Thick night-blue glass behind a dialog, in place of the system's sheet panel.
     func glassDialogBackground() -> some View {
         foregroundStyle(Theme.ink)
-            .background(GlassBackground(glass: .thick, shape: RoundedRectangle(cornerRadius: 28, style: .continuous)))
+            .background {
+                ZStack {
+                    SheetBackdrop(cornerRadius: 28)
+                    GlassBackground(glass: .dialog, shape: RoundedRectangle(cornerRadius: 28, style: .continuous))
+                }
+            }
             .presentationBackground(.clear)
     }
 
-    /// A darker well in the glass for rows and notes, like a download's row.
+    /// A lighter pane in the glass for rows and notes, like a download's row. (Until 24.12.2026 a black well.)
     func glassWell(cornerRadius: CGFloat = 16) -> some View {
-        background(.black.opacity(0.2), in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).strokeBorder(.white.opacity(0.1)))
+        background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).strokeBorder(.white.opacity(0.09)))
+    }
+
+    /// A small sign on a cover (EPIC, MAC, the controller): a pane of glass drawn without a blur, as dozens of covers show at
+    /// once. Dark enough for white type on a white cover.
+    func coverBadge() -> some View { background(CoverBadge()) }
+}
+
+private struct CoverBadge: View {
+    var body: some View {
+        Capsule().fill(Theme.night.opacity(0.62))
+            .overlay(Capsule().fill(LinearGradient(colors: [.white.opacity(0.18), .white.opacity(0.04)], startPoint: .top, endPoint: .bottom)))
+            .overlay(Capsule().strokeBorder(LinearGradient(colors: [.white.opacity(0.5), .white.opacity(0.12)], startPoint: .top, endPoint: .bottom),
+                                            lineWidth: 1))
+    }
+}
+
+/// What lies behind a dialog, blurred. A dialog is a window of its own and SwiftUI's materials blur only within a window;
+/// AppKit's does it across windows, and turns solid by itself with "Reduce transparency".
+private struct SheetBackdrop: NSViewRepresentable {
+    let cornerRadius: CGFloat
+
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.material = .hudWindow
+        view.blendingMode = .behindWindow
+        view.state = .active
+        view.appearance = NSAppearance(named: .darkAqua)  // as the app is, whatever the Mac is set to
+        view.maskImage = Self.mask(cornerRadius)
+        return view
+    }
+
+    func updateNSView(_ view: NSVisualEffectView, context: Context) {}
+
+    /// The glass' own corners, stretched between them. A continuous corner reaches half again as far as its radius.
+    private static func mask(_ radius: CGFloat) -> NSImage {
+        let edge = (radius * 1.6).rounded(.up), side = edge * 2 + 1
+        let image = NSImage(size: NSSize(width: side, height: side), flipped: false) { rect in
+            guard let context = NSGraphicsContext.current?.cgContext else { return false }
+            context.addPath(RoundedRectangle(cornerRadius: radius, style: .continuous).path(in: rect).cgPath)
+            context.setFillColor(.black)
+            context.fillPath()
+            return true
+        }
+        image.capInsets = NSEdgeInsets(top: edge, left: edge, bottom: edge, right: edge)
+        image.resizingMode = .stretch
+        return image
     }
 }
 

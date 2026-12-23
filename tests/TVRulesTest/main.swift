@@ -50,6 +50,10 @@ struct TVRulesTest {
         check(TVRules.footEdge(TVRules.normal, onTV: false) == TVRules.normal.bottom, "a window's foot stays")
         check(TVRules.footEdge(couchRoom, onTV: true) < couchRoom.bottom && TVRules.footEdge(couchRoom, onTV: true) >= full.height * 0.035,
               "a TV's foot: lower, but inside what every TV shows")
+        check(TVRules.topEdge(TVRules.normal, onTV: false) == TVRules.normal.top && TVRules.underTopBar(TVRules.normal, onTV: false) == 0,
+              "a window's top bar stays")
+        check(TVRules.topEdge(couchRoom, onTV: true) == TVRules.underTopBar(couchRoom, onTV: true), "a TV's top bar: in the middle of its strip")
+        check(TVRules.topEdge(couchRoom, onTV: true) == TVRules.footEdge(couchRoom, onTV: true), "and as far from the edge as the hint bar")
         check(TVRules.ringWidth(onTV: true) > TVRules.ringWidth(onTV: false), "the highlight is thicker on a TV")
         print(failures == 0 ? "✓ TVRules" : "\(failures) failed")
         exit(failures == 0 ? 0 : 1)

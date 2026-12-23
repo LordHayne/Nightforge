@@ -22,6 +22,7 @@ struct LibraryView: View {
             VStack(alignment: .leading, spacing: 0) {
                 TopBar()
                     .padZone(.top)
+                    .padding(.bottom, TVRules.underTopBar(Theme.margins, onTV: tv.isOn))
 
                 ZStack(alignment: .topLeading) {
                     // The grid stays behind a game's page opened from it, so going back finds it
@@ -77,7 +78,7 @@ struct LibraryView: View {
             LetterBar()
 
             if let session = model.padKeyboard {
-                PadKeyboardPanel(session: session, layout: model.padSymbols.layout,
+                PadKeyboardPanel(session: session, symbols: model.padSymbols,
                                  onBarFrame: { model.searchBarTarget = $0 }, onDone: { model.closePadKeyboard() })
                     .transition(.opacity.combined(with: .offset(y: 16)))
             }
@@ -413,6 +414,7 @@ private struct DetailLevel: View {
     let game: Game
     @EnvironmentObject private var model: LibraryModel
     @ObservedObject private var focus = PadFocus.shared
+    @ObservedObject private var tv = TVLayout.shared
     /// The page went up past its first screen: the game bar shows under the top bar.
     @State private var barShown = false
 
@@ -457,7 +459,7 @@ private struct DetailLevel: View {
                                     GameAboutSection(game: game, info: info, narrow: geo.size.width < 1100)
                                 }
                                 if sources {
-                                    MacSourcesSection(game: game, entry: reported)
+                                    MacSourcesSection(game: game, entry: reported, narrow: geo.size.width < 1100)
                                 }
                             }
                             .id("about")
@@ -500,7 +502,7 @@ private struct DetailLevel: View {
         VStack(alignment: .leading, spacing: 0) {
             BackPill(to: model.route.level)
                 .modifier(BarSize())
-                .padding(.top, 18)
+                .padding(.top, tv.isOn ? 0 : 18)  // a TV has its room above the page already
             Spacer(minLength: 24)
             HStack(alignment: .bottom, spacing: 32) {
                 GameDetail(game: game, compact: false)
@@ -1152,6 +1154,7 @@ private struct Backdrop: View {
 /// What a ring in the top bar opened: the downloads, or the open updates.
 struct TopPanel: View {
     @EnvironmentObject private var model: LibraryModel
+    @ObservedObject private var tv = TVLayout.shared
     @Environment(\.textScale) private var textScale
 
     var body: some View {
@@ -1159,7 +1162,7 @@ struct TopPanel: View {
             if model.showingUpdates { UpdatesPanel(board: model.updatesBoard) } else { DownloadsPanel() }
         }
         .padZone(.panel)
-        .padding(.top, Theme.margins.top + 10 + 38 * TextLevels.bar(textScale: textScale))  // below the top bar, right under the rings
+        .padding(.top, TVRules.topEdge(Theme.margins, onTV: tv.isOn) + 10 + 38 * TextLevels.bar(textScale: textScale))  // below the top bar, right under the rings
         .padding(.trailing, Theme.gutter)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
     }
@@ -1171,6 +1174,7 @@ struct TopBar: View {
 
 private struct TopBarRow: View {
     @EnvironmentObject private var model: LibraryModel
+    @ObservedObject private var tv = TVLayout.shared
     @Environment(\.barScale) private var bar
 
     var body: some View {
@@ -1275,7 +1279,7 @@ private struct TopBarRow: View {
             .background(GlassBackground(glass: .regular, shape: Capsule()))
         }
         .padding(.horizontal, Theme.gutter)
-        .padding(.top, Theme.margins.top)
+        .padding(.top, TVRules.topEdge(Theme.margins, onTV: tv.isOn))
     }
 
 }
@@ -2133,7 +2137,7 @@ struct CoverCard: View {
                         .foregroundStyle(Theme.ink)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 3)
-                        .background(Theme.night.opacity(0.78), in: Capsule())
+                        .coverBadge()
                         .padding(7)
                         .help(L10n.t("From %@", Self.stores(game)))
                 }
@@ -2144,7 +2148,7 @@ struct CoverCard: View {
                         .foregroundStyle(Theme.ink)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 3)
-                        .background(Theme.night.opacity(0.78), in: Capsule())
+                        .coverBadge()
                         .padding(7)
                         .help(game.platform == .mac ? L10n.t("Uses the Mac version") : L10n.t("%@ also has a Mac version", game.provider.label))
                 }
@@ -2152,15 +2156,15 @@ struct CoverCard: View {
         }
         .overlay(alignment: .topTrailing) { DemoTag(game: game) }
         .overlay(alignment: .bottomLeading) {
-            // From the couch: which games play with a controller, at a glance.
-            // Full support in the accent colour, so it reads across the room; partial in outline.
+            // From the couch: which games play with a controller, at a glance. Full support filled in, partial in outline;
+            // both white, the accent colour is the selection's.
             if game.controller != .none {
                 Image(systemName: game.controller == .full ? "gamecontroller.fill" : "gamecontroller")
                     .font(size: 15, weight: .bold, scales: false)
-                    .foregroundStyle(game.controller == .full ? Theme.sodium : Theme.ink.opacity(0.8))
+                    .foregroundStyle(Theme.ink.opacity(game.controller == .full ? 1 : 0.8))
                     .padding(.horizontal, 8)
                     .padding(.vertical, 5)
-                    .background(Theme.night.opacity(0.82), in: Capsule())
+                    .coverBadge()
                     .padding(7)
                     .help(game.controller.help)
             }
@@ -2179,7 +2183,7 @@ struct CoverCard: View {
                 .foregroundStyle(Theme.ink)
                 .padding(.horizontal, 7)
                 .padding(.vertical, 5)
-                .background(Theme.night.opacity(0.78), in: Capsule())
+                .coverBadge()
                 .padding(7)
             }
             if isRunning {
@@ -2190,7 +2194,7 @@ struct CoverCard: View {
                 .foregroundStyle(Theme.ink)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
-                .background(Theme.night.opacity(0.75), in: Capsule())
+                .coverBadge()
                 .padding(8)
             }
         }
@@ -2279,7 +2283,7 @@ struct CoverCard: View {
                     .foregroundStyle(Theme.ink)
                     .padding(.horizontal, 7)
                     .padding(.vertical, 5)
-                    .background(Theme.night.opacity(0.82), in: Capsule())
+                    .coverBadge()
                     .padding(7)
                     .help(L10n.t("Connect %@ to Play", shown.missingDrive ?? ""))
             }
@@ -2295,7 +2299,7 @@ struct CoverCard: View {
                         .foregroundStyle(Theme.ink)
                         .padding(.horizontal, 7)
                         .padding(.vertical, 5)
-                        .background(Theme.night.opacity(0.82), in: Capsule())
+                        .coverBadge()
                         .padding(7)
                         .help(Self.blockHelp(block))
                 } else {
@@ -2338,8 +2342,8 @@ private struct HintBar: View {
             }
             // What a button does when it's held only where the line has room for it.
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 22) { hints(long: true) }
-                HStack(spacing: 22) { hints(long: false) }
+                HStack(spacing: 22) { hints(long: true) }.modifier(HintGlass())
+                HStack(spacing: 22) { hints(long: false) }.modifier(HintGlass())
             }
             .lineLimit(1)
             .frame(maxWidth: .infinity, alignment: .trailing)
@@ -2528,6 +2532,20 @@ enum PrimaryHint {
     }
 }
 
+/// The hints' own glass, the same as the controller's battery beside them. Without a hint there is no glass either.
+private struct HintGlass: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .padding(.horizontal, 14)
+            .frame(height: 32)
+            .background {
+                GeometryReader { geo in
+                    if geo.size.width > 28.5 { GlassBackground(glass: .regular, shape: Capsule()) }
+                }
+            }
+    }
+}
+
 /// A key or a pad button and what it does here (the hint bar, the big screenshot).
 struct Hint: View {
     /// A key on a glass keycap, or the controller's own button.
@@ -2548,18 +2566,30 @@ struct Hint: View {
         HStack(spacing: 8) {
             switch glyph {
             case .key(let key):
-                Text(key)
-                    .font(size: 11, weight: .semibold)
-                    .foregroundStyle(Theme.ink.opacity(0.9))
-                    .padding(.horizontal, key.count > 1 ? 7 : 0)
-                    .frame(minWidth: 22, minHeight: 22)
-                    .background(GlassBackground(glass: .regular, shape: Capsule()))
+                KeyChip(key)
             case .pad(let symbol):
                 PadGlyph(symbol, size: 17)
             }
             Text(text).font(size: 13, weight: .medium)
         }
         .foregroundStyle(Theme.muted)
+    }
+}
+
+/// A key's name in a hint. On the hints' glass, so not glass of its own.
+struct KeyChip: View {
+    let key: String
+
+    init(_ key: String) { self.key = key }
+
+    var body: some View {
+        Text(key)
+            .font(size: 11, weight: .semibold)
+            .foregroundStyle(Theme.ink.opacity(0.9))
+            .padding(.horizontal, key.count > 1 ? 7 : 0)
+            .frame(minWidth: 22, minHeight: 22)
+            .background(.white.opacity(0.14), in: Capsule())
+            .overlay(Capsule().strokeBorder(.white.opacity(0.16)))
     }
 }
 

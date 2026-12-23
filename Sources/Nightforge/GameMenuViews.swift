@@ -69,7 +69,7 @@ struct CardMenuButton: ViewModifier {
                             .font(size: 12, weight: .bold, scales: false)
                             .foregroundStyle(Theme.ink)
                             .frame(width: 28, height: 20)
-                            .background(Theme.night.opacity(0.78), in: Capsule())
+                            .coverBadge()
                             .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)

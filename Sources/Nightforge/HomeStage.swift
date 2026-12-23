@@ -184,7 +184,7 @@ private struct StageCover: View {
                     .foregroundStyle(Theme.ink)
                     .padding(.horizontal, 7)
                     .padding(.vertical, 3)
-                    .background(Theme.night.opacity(0.8), in: Capsule())
+                    .coverBadge()
                     .padding(12)
             }
         }
@@ -192,10 +192,10 @@ private struct StageCover: View {
             if front && game.controller != .none {
                 Image(systemName: game.controller == .full ? "gamecontroller.fill" : "gamecontroller")
                     .font(size: 16, weight: .bold, scales: false)
-                    .foregroundStyle(game.controller == .full ? Theme.sodium : Theme.ink.opacity(0.8))
+                    .foregroundStyle(Theme.ink.opacity(game.controller == .full ? 1 : 0.8))
                     .padding(.horizontal, 9)
                     .padding(.vertical, 6)
-                    .background(Theme.night.opacity(0.82), in: Capsule())
+                    .coverBadge()
                     .padding(12)
                     .help(game.controller.help)
             }

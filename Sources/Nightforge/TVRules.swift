@@ -25,6 +25,14 @@ enum TVRules {
     /// it). A TV's margin gives up a fifth for that; what a TV may still cut off is less (EBU R 95: 3.5 %).
     static func footEdge(_ margins: Margins, onTV: Bool) -> CGFloat { onTV ? (margins.bottom * 0.8).rounded() : margins.bottom }
 
+    /// The top bar stands in the middle of its strip as the hint bar does in its own: as far from the window's edge as from the
+    /// page below it. God of War's page on a TV, scrolled, showed the strip with 54 pt over the bar and none under it (24.12.2026).
+    /// A window keeps its margin, which clears the title bar's buttons.
+    static func topEdge(_ margins: Margins, onTV: Bool) -> CGFloat { onTV ? (margins.top * 0.8).rounded() : margins.top }
+
+    /// What is free between the top bar and the page.
+    static func underTopBar(_ margins: Margins, onTV: Bool) -> CGFloat { onTV ? topEdge(margins, onTV: true) : 0 }
+
     /// The pad's highlight, in points.
     static func ringWidth(onTV: Bool) -> CGFloat { onTV ? 5 : 3 }
 }

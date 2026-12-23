@@ -113,7 +113,7 @@ struct LibraryGrid: View {
         GeometryReader { geo in
             let columnCount = max(1, Int((geo.size.width - 2 * Theme.gutter + Self.spacing) / (cardWidth + Self.spacing)))
             let columns = Array(repeating: GridItem(.fixed(cardWidth), spacing: Self.spacing), count: columnCount)
-            // The hits end above the keyboard's search bar, rather than lying behind it.
+            // The rows run on under the keyboard's glass; the selected one stays above its search bar.
             let keyboardRoom = model.padKeyboard == nil || model.searchBarTarget == .zero ? 0
                 : PadKeyboardGeometry.gridRoom(gridBottom: geo.frame(in: .named(PadSearchBar.space)).maxY, barTop: model.searchBarTarget.minY)
 
@@ -161,7 +161,15 @@ struct LibraryGrid: View {
                     .padding(.vertical, 20)
                     .id(Self.top)
                 }
-                .padding(.bottom, keyboardRoom)
+                .safeAreaPadding(.bottom, keyboardRoom)
+                // Darker towards the bottom while the keyboard is there, or bright covers beside it draw the eye.
+                .overlay(alignment: .bottom) {
+                    LinearGradient(stops: [.init(color: Theme.night.opacity(0), location: 0), .init(color: Theme.night.opacity(0.2), location: 0.35),
+                                           .init(color: Theme.night.opacity(0.75), location: 0.9)], startPoint: .top, endPoint: .bottom)
+                        .frame(height: keyboardRoom)
+                        .opacity(keyboardRoom > 0 ? 1 : 0)
+                        .allowsHitTesting(false)
+                }
                 .animation(reduceMotion ? nil : .smooth(duration: 0.32), value: keyboardRoom)
                 .onChange(of: keyboardRoom) { _, _ in showSelected(proxy, columns: columnCount) }
                 .onAppear {

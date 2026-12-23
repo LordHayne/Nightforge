@@ -58,21 +58,27 @@ final class PadKeyboardSession: ObservableObject {
 /// which ends in the N on the space bar. The hits stay in view above it.
 struct PadKeyboardPanel: View {
     @ObservedObject var session: PadKeyboardSession
-    /// Whose names the buttons go by.
-    let layout: PadLayout
+    /// The buttons as the hint bar shows them.
+    let symbols: PadSymbols
     /// Where the search bar stands above it; the hits end there.
     var onBarFrame: (CGRect) -> Void = { _ in }
     /// Done, clicked with the mouse.
     var onDone: () -> Void = {}
+    @ObservedObject private var tv = TVLayout.shared
+    /// It ends where the hint bar does, beside the controller's battery.
+    private var foot: CGFloat { TVRules.footEdge(Theme.margins, onTV: tv.isOn) }
     private let padding = PadKeyboardGeometry.panelPadding
+    private let panel = RoundedRectangle(cornerRadius: 26, style: .continuous)
 
     var body: some View {
         GeometryReader { geo in
             let inner = min(geo.size.width - 2 * Theme.gutter, 1_180) - 2 * padding
             let geometry = PadKeyboardGeometry.fitting(width: inner, windowHeight: geo.size.height)
-            VStack(spacing: 10) {
+            VStack(spacing: PadKeyboardGeometry.legendGap) {
                 ZStack(alignment: .topLeading) {
                     LightSeam(geometry: geometry)
+                    // Under the keys' glass, or a thumb hid the letter it stands on.
+                    ThumbPoints(thumbs: session.thumbs, geometry: geometry)
                     ForEach(session.layout.keys, id: \.id) { key in
                         let rect = geometry.rect(key)
                         KeyCap(label: key.label, height: geometry.keyHeight, hovered: session.hovered.contains(key.id),
@@ -89,19 +95,20 @@ struct PadKeyboardPanel: View {
                             .offset(x: geometry.seamX - rect.height * 0.6 * 332 / 440 / 2, y: rect.minY + rect.height * 0.2)
                             .allowsHitTesting(false)
                     }
-                    ThumbPoints(thumbs: session.thumbs, geometry: geometry)
                 }
                 .frame(width: geometry.size.width, height: geometry.size.height, alignment: .topLeading)
                 legend
             }
             .padding(padding)
-            .background(Theme.slate.opacity(0.97), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.ink.opacity(0.1)) }
-            .shadow(color: .black.opacity(0.55), radius: 22, y: 12)
+            .background {
+                GlassBackground(glass: .pane, shape: panel)
+                    .contentShape(panel)
+                    .onTapGesture {}  // a click between two keys isn't one on the cover underneath
+            }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-            .padding(.bottom, Theme.margins.bottom)
-            .onAppear { onBarFrame(geometry.searchBarFrame(window: geo.size, bottomMargin: Theme.margins.bottom)) }
-            .onChange(of: geo.size) { _, size in onBarFrame(geometry.searchBarFrame(window: size, bottomMargin: Theme.margins.bottom)) }
+            .padding(.bottom, foot)
+            .onAppear { onBarFrame(geometry.searchBarFrame(window: geo.size, bottomMargin: foot)) }
+            .onChange(of: geo.size) { _, size in onBarFrame(geometry.searchBarFrame(window: size, bottomMargin: foot)) }
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(L10n.t("Keyboard"))
@@ -109,14 +116,18 @@ struct PadKeyboardPanel: View {
 
     private var legend: some View {
         HStack(spacing: 22) {
-            Text(L10n.t("%@ %@ type", PadPart.l2.name(layout), PadPart.r2.name(layout)))
-            Text(L10n.t("%@ delete", PadPart.l1.name(layout)))
-            Text(L10n.t("%@ space", PadPart.r1.name(layout)))
-            Text(L10n.t("%@ to the games", PadPart.start.name(layout)))
-            Text(L10n.t("%@ back", PadPart.b.name(layout)))
+            HStack(spacing: 6) {
+                KeyChip(PadPart.l2.name(symbols.layout))
+                Hint(.key(PadPart.r2.name(symbols.layout)), text: L10n.t("Type"))
+            }
+            Hint(.key(PadPart.l1.name(symbols.layout)), text: L10n.t("Delete"))
+            Hint(.key(PadPart.r1.name(symbols.layout)), text: L10n.t("Space bar"))
+            Hint(.pad(symbols.menu), text: L10n.t("To the Games"))
+            Hint(.pad(symbols.back), text: L10n.t("Back"))
         }
-        .font(size: 13, weight: .medium)
-        .foregroundStyle(Theme.muted)
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .frame(height: PadKeyboardGeometry.legendHeight)
     }
 }
 
@@ -138,7 +149,7 @@ struct PadSearchBar: View {
         let rect = raised ? to : from
         let scale = raised || to.height == 0 ? 1 : from.height / to.height
         ZStack(alignment: .leading) {
-            Capsule().fill(Theme.slate.opacity(0.97))
+            GlassBackground(glass: .pane, shape: Capsule())
             Capsule().strokeBorder(Theme.sodium.opacity(0.8), lineWidth: 1.5)
             HStack(spacing: 12) {
                 Image(systemName: "magnifyingglass")
@@ -212,19 +223,19 @@ private struct KeyCap: View {
     @Environment(\.reduceMotion) private var reduceMotion
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: height * 0.18, style: .continuous)
-        let size = height * 0.4
+        let shape = RoundedRectangle(cornerRadius: height * 0.26, style: .continuous)
+        let size = height * 0.42
         ZStack {
-            shape.fill(hovered
-                       ? AnyShapeStyle(LinearGradient(colors: [Theme.sodium.opacity(0.08), Theme.sodium.opacity(0.26)], startPoint: .top, endPoint: .bottom))
-                       : AnyShapeStyle(Theme.ink.opacity(0.08)))
-            if hovered {
-                VStack { Spacer(minLength: 0); Rectangle().fill(Theme.sodium).frame(height: 2) }
-                    .clipShape(shape)
-            }
+            // A pane of glass with its own edge of light, drawn: the panel under all of them is the one that blurs.
+            shape.fill(LinearGradient(colors: hovered ? [Theme.sodium.opacity(0.30), Theme.sodium.opacity(0.50)] : [.white.opacity(0.15), .white.opacity(0.055)],
+                                      startPoint: .top, endPoint: .bottom))
+            shape.strokeBorder(LinearGradient(colors: hovered ? [Color(red: 1, green: 0.92, blue: 0.8).opacity(0.85), Theme.sodium.opacity(0.55)]
+                                                              : [.white.opacity(0.36), .white.opacity(0.07)],
+                                              startPoint: .top, endPoint: .bottom), lineWidth: 1)
             Text(label)
                 .font(size: size, weight: .bold, scales: false)
-                .foregroundStyle(hovered || armed ? Theme.sodium : Theme.ink)
+                .foregroundStyle(armed && !hovered ? Theme.sodium : Theme.ink)
+                .shadow(color: Theme.night.opacity(hovered ? 0.9 : 0), radius: 2)
             if glow > 0 {
                 ZStack {
                     shape.fill(Theme.sodium)

@@ -45,7 +45,7 @@ struct DemoTag: View {
                 .foregroundStyle(Theme.ink)
                 .padding(.horizontal, 6)
                 .padding(.vertical, 3)
-                .background(Theme.night.opacity(0.78), in: Capsule())
+                .coverBadge()
                 .padding(.top, 7)
                 .padding(.trailing, mac ? 50 : 7)
                 .help(L10n.t("Free demo"))

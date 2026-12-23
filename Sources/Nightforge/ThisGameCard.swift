@@ -22,15 +22,14 @@ struct ThisGameCard: View {
                 row(L10n.t("Store"), game.provider.label)
                 row(L10n.t("Version"), version(options))
                 row(L10n.t("Graphics"), graphics(options))
-                row(L10n.t("Performance HUD"), hud(options))
-                row(L10n.t("Launch options"), options.extraArgs.isEmpty ? "–" : options.extraArgs, monospaced: !options.extraArgs.isEmpty)
-                row(L10n.t("Engine"), engine)
+                // Only what is set: a line that says "Off" or "–" tells the player nothing.
+                if showsHUD(options) { row(L10n.t("Performance HUD"), L10n.t("On")) }
+                if !options.extraArgs.isEmpty { row(L10n.t("Launch options"), options.extraArgs, monospaced: true) }
+                if game.platform == .windows, let engine { row(L10n.t("Engine"), engine) }
                 if let offline {
                     row(L10n.t("Offline"), offline.label)
                         .help(offline.help)
                         .accessibilityHint(offline.help)
-                } else {
-                    row(L10n.t("Offline"), "–")
                 }
             }
             Rectangle().fill(.white.opacity(0.1)).frame(height: 1)
@@ -112,19 +111,18 @@ struct ThisGameCard: View {
 
     /// Nightforge's own games and the Mac versions it starts get the HUD from Settings; CrossOver's from
     /// their options.
-    private func hud(_ options: GameOptions) -> String {
-        guard game.platform == .windows || MacGameHUD.reaches(game) else { return "–" }
-        return (game.platform == .mac || game.bottle.isBuiltIn ? Prefs.performanceHUD : options.metalHUD) ? L10n.t("On") : L10n.t("Off")
+    private func showsHUD(_ options: GameOptions) -> Bool {
+        guard game.platform == .windows || MacGameHUD.reaches(game) else { return false }
+        return game.platform == .mac || game.bottle.isBuiltIn ? Prefs.performanceHUD : options.metalHUD
     }
 
-    private var engine: String {
-        guard game.platform == .windows else { return "–" }
+    private var engine: String? {
         guard game.bottle.isBuiltIn else { return game.bottle.name }
         if let held = model.heldEngine(of: game) {
             let label = EngineRollback.label(held.build, setUp: held.setUp, other: EngineRollback.shared.history().current)
             return L10n.t("%@ (held back)", "Wine " + label)
         }
-        return EngineRollback.shared.history().current.map { "Wine " + $0.engineVersion } ?? "–"
+        return EngineRollback.shared.history().current.map { "Wine " + $0.engineVersion }
     }
 
     private var offline: OfflineReadiness? {

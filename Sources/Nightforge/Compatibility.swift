@@ -106,7 +106,8 @@ struct Compatibility: Equatable {
         }
         let testedOn = chips(in: profile?.note)
         if let analysis = facts.analysis {
-            if analysis.onlyD3D12 {
+            // Said until the game has run here: then it isn't a worry any more (God of War Ragnarök, an hour in, 24.12.2026).
+            if analysis.onlyD3D12, facts.launch?.confirmed != true {
                 return .init(level: .tweaks, note: L10n.t("DirectX 12 only: it runs through Apple's D3DMetal, which not every game likes."),
                              testedOn: testedOn)
             }

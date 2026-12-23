@@ -167,9 +167,10 @@ private extension GameOptionsSheet {
 
     /// The one graphics choice: two stellungen side by side; none is lit while the advanced options say otherwise.
     var presets: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        // Room for the highlight, which lay on the title and on the card beside it.
+        VStack(alignment: .leading, spacing: 14) {
             title(MenuNames.grafikWahl)
-            Grid(horizontalSpacing: 8, verticalSpacing: 8) {
+            Grid(horizontalSpacing: 18, verticalSpacing: 18) {
                 GridRow {
                     ForEach(GraphicsPreset.choices) { presetCard($0) }
                 }
@@ -268,35 +269,37 @@ private extension GameOptionsSheet {
 
     @ViewBuilder var expertOptions: some View {
         let shown = expert
-        VStack(alignment: .leading, spacing: 8) {
-            title(L10n.t("Graphics layer"))
-            if !layers.isEmpty {
+        // Nothing to choose, nothing to read.
+        if !layers.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                title(L10n.t("Graphics layer"))
                 Segmented(options: layers.map { ($0, $0 == .automatic ? automaticLabel(automaticWay.shortLabel) : $0.shortLabel, nil) },
                           selection: shown.graphics, id: "options.graphics") { layer in change { $0.graphics = layer } }
+                caption(graphicsCaption)
             }
-            caption(graphicsCaption)
+            .id("options.graphics")
         }
-        .id("options.graphics")
 
         VStack(alignment: .leading, spacing: 8) {
             title(L10n.t("Frame limit"))
             Segmented(options: [(Int?.none, automaticLabel(automaticLimit.fpsLabel), nil)]
                         + GameOptions.frameLimits.map { (Int?.some($0), $0 == 0 ? L10n.t("Off") : "\($0)", nil) },
                       selection: shown.frameLimit, id: "options.frameLimit") { limit in change { $0.frameLimit = limit } }
+            caption(L10n.t("Keeps the frames even."))
         }
         .id("options.frameLimit")
 
-        VStack(alignment: .leading, spacing: 8) {
-            // WineD3D draws through OpenGL, which MetalFX can't reach: nothing to choose there.
-            if canChooseUpscaling {
+        // WineD3D draws through OpenGL, which MetalFX can't reach: nothing to choose there.
+        if canChooseUpscaling {
+            VStack(alignment: .leading, spacing: 8) {
                 title(L10n.t("MetalFX upscaling"))
                 Segmented(options: [(Choice.automatic, automaticLabel(GameOptions().effectiveUpscaling(profile: profile) ? L10n.t("On") : L10n.t("Off")), nil),
                                     (.on, L10n.t("On"), nil), (.off, L10n.t("Off"), nil)],
                           selection: shown.upscaling, id: "options.upscaling") { choice in change { $0.upscaling = choice } }
+                caption(L10n.t("Sharpens the picture."))
             }
-            caption(limitCaption)
+            .id("options.upscaling")
         }
-        .id("options.upscaling")
 
         // Only where the player imported a D3DMetal 4 and the game can draw with D3DMetal; not part of any preset either.
         if let beside = d3dMetal4Beside {
@@ -311,14 +314,15 @@ private extension GameOptionsSheet {
             .id("options.d3dmetal4")
         }
 
-        // Not part of any preset: it doesn't make them "Custom".
-        Toggle(isOn: $options.hdr) {
-            switchLabel("HDR", L10n.t("For games that draw through Vulkan, on the XDR display. Off by default: under Wine HDR mostly looks washed out."))
+        // Not part of any preset: it doesn't make them "Custom". Only where the game's way can show it.
+        if canUseHDR {
+            Toggle(isOn: $options.hdr) {
+                switchLabel("HDR", L10n.t("For games that draw through Vulkan, on the XDR display. Off by default: under Wine HDR mostly looks washed out."))
+            }
+            .toggleStyle(GlassSwitchStyle())
+            .padFocus("options.hdr", toggle: $options.hdr)
+            .id("options.hdr")
         }
-        .toggleStyle(GlassSwitchStyle())
-        .disabled(!canUseHDR)
-        .padFocus("options.hdr", enabled: canUseHDR, toggle: $options.hdr)
-        .id("options.hdr")
     }
 
     /// Which of the game's programs starts it (GameProgram): Automatic, or one picked by hand.
@@ -473,14 +477,6 @@ private extension GameOptionsSheet {
 
     var canChooseUpscaling: Bool { drawsWith.upscales && !layers.isEmpty }
 
-    /// What the frame limit and MetalFX do, and MetalFX only where it can be chosen.
-    var limitCaption: String {
-        if !canChooseUpscaling {
-            return L10n.t("Automatic follows “Optimise the picture automatically” in Settings. The frame limit keeps frames even. For more FPS, choose a lower resolution in the game.")
-        }
-        return L10n.t("Automatic follows “Optimise the picture automatically” in Settings. The frame limit keeps frames even, MetalFX sharpens the picture (not with WineD3D). For more FPS, choose a lower resolution in the game.")
-    }
-
     var canUseHDR: Bool { !(drawsWith == .dxmt && insight?.analysis.apis.contains(.vulkan) != true) }
 
     var graphicsCaption: String {
@@ -492,14 +488,12 @@ private extension GameOptionsSheet {
                 + (!choosableLayers.contains(.d3dmetal) ? ""
                    : " " + (analysis.apis.contains(.d3d12) ? L10n.t("D3DMetal draws its DirectX 12 version.") : L10n.t("D3DMetal, Apple's own, runs it too.")))
         }
-        if analysis.usesD3D9 {
-            return L10n.t("This game uses %@. DXVK is usually faster; WineD3D runs some older games DXVK can't. Automatic switches by itself if a game doesn't start.", analysis.summary)
-        }
-        return L10n.t("This game uses %@ and draws without a DirectX layer, so there's nothing to choose here.", analysis.summary)
+        // DirectX 9; a game without either has no layers to choose from, and this line isn't shown.
+        return L10n.t("This game uses %@. DXVK is usually faster; WineD3D runs some older games DXVK can't. Automatic switches by itself if a game doesn't start.", analysis.summary)
     }
 }
 
-/// A preset's card: ink while it's the one chosen, a dark well that lightens under the pointer otherwise.
+/// A preset's card: ink while it's the one chosen, a pane of glass that lightens under the pointer otherwise.
 private struct PresetCardStyle: ButtonStyle {
     let on: Bool
 
@@ -517,10 +511,11 @@ private struct PresetCardStyle: ButtonStyle {
         var body: some View {
             let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
             label
-                .background(on ? AnyShapeStyle(Theme.ink) : AnyShapeStyle(Color.white.opacity(hovering ? 0.1 : 0)), in: shape)
-                .background(on ? .clear : .black.opacity(0.2), in: shape)
-                .overlay(shape.strokeBorder(.white.opacity(on ? 0 : 0.1)))
-                .shadow(color: .black.opacity(on ? 0.3 : 0), radius: 6, y: 3)
+                .background {
+                    shape.fill(on ? Theme.ink : .white.opacity(hovering ? 0.13 : 0.06))
+                        .shadow(color: .black.opacity(on ? 0.3 : 0), radius: 6, y: 3)  // the card's, not its words'
+                }
+                .overlay(shape.strokeBorder(.white.opacity(on ? 0 : 0.09)))
                 .contentShape(shape)
                 .scaleEffect(pressed && !reduceMotion ? 0.98 : 1)
                 .onHover { hovering = $0 }

@@ -318,7 +318,7 @@ struct DarkProofLine: View {
         ZStack(alignment: .topTrailing) {
             if let proof = watch.line, !model.gameOnScreen, !model.topPanelOpen {
                 line(proof)
-                    .padding(.top, Theme.margins.top + 10 + 38 * TextLevels.bar(textScale: textScale))  // below the top bar, under the ring
+                    .padding(.top, TVRules.topEdge(Theme.margins, onTV: tv.isOn) + 10 + 38 * TextLevels.bar(textScale: textScale))  // below the top bar, under the ring
                     .padding(.trailing, Theme.gutter)
                     .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: -8)))
             }

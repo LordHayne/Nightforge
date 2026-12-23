@@ -3,6 +3,16 @@ import GameController
 import ServiceManagement
 import SwiftUI
 
+/// Title and tabs flush with the rows below: a form never gets wider than this and keeps to the middle of a wider dialog (a TV's).
+private struct OverForm: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .frame(maxWidth: 704)
+            .padding(.horizontal, 28)
+            .frame(maxWidth: .infinity)
+    }
+}
+
 /// Settings in tabs: where the games come from, how they run, the controller, and what
 /// Nightforge is built on. The tabs are a row of buttons, so the pad reaches them too.
 struct SettingsView: View {
@@ -23,7 +33,11 @@ struct SettingsView: View {
     @State private var tab: Tab
     @EnvironmentObject private var model: LibraryModel
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.textScale) private var textScale
     @ObservedObject private var padFocus = PadFocus.shared
+
+    /// Every tab as tall as the others. It grows with the text, or a TV shows half as many rows as there is room for.
+    private var tabHeight: CGFloat { 480 * textScale }
 
     init(tab: Tab = .general) {
         _tab = State(initialValue: tab)
@@ -32,7 +46,7 @@ struct SettingsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             GlassDialogHeader(title: L10n.t("Settings"), id: "settings") { dismiss() }
-                .padding(.horizontal, 28)
+                .modifier(OverForm())
                 .padding(.top, 28)
             // The pad starts on the tab that's open, not on the × above; L1/R1 go through the tabs.
             HStack(spacing: 8) {
@@ -41,7 +55,8 @@ struct SettingsView: View {
                           preferSelected: true) { tab = $0 }
                 if model.controllerConnected { ShoulderKey(model.padSymbols.shoulders[1]) }
             }
-                .padding(.horizontal, 28)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .modifier(OverForm())
                 .padding(.top, 14)
                 .padding(.bottom, 2)
             Group {
@@ -54,11 +69,11 @@ struct SettingsView: View {
                         }
                         GeneralSettings(part: .basic)
                     }
-                    .frame(idealHeight: 480)  // as tall as the others: the tabs stay where they are when one is chosen
+                    .frame(idealHeight: tabHeight)  // as tall as the others: the tabs stay where they are when one is chosen
                 case .controller: ScrollView { ControllerSettings() }
-                        .frame(idealHeight: 480)  // every button's row scrolls
+                        .frame(idealHeight: tabHeight)  // every button's row scrolls
                 case .storage: StorageSettings()
-                        .frame(idealHeight: 480)  // the list of games scrolls
+                        .frame(idealHeight: tabHeight)  // the list of games scrolls
                 case .advanced:
                     Form {
                         GeneralSettings(part: .advanced)
@@ -67,11 +82,12 @@ struct SettingsView: View {
                         MaintenanceSettings()
                         AboutSettings()
                     }
-                    .frame(idealHeight: 480)  // the list of projects scrolls
+                    .frame(idealHeight: tabHeight)  // the list of projects scrolls
                 }
             }
             .formStyle(.grouped)
             .scrollContentBackground(.hidden)
+            .contentMargins(.horizontal, 1, for: .scrollContent)  // under the title: a wide form keeps to the middle by itself
             .toggleStyle(GlassSwitchStyle())
             .buttonStyle(GlassTextButtonStyle(small: true))
             .padding(.horizontal, 8)
@@ -118,13 +134,13 @@ private struct StoresSettings: View {
             Section {
                 LabeledContent {
                     Button(L10n.t("Manage")) { model.openLaunchers() }
-                        .buttonStyle(GlassTextButtonStyle(prominent: true, small: true))
+                        .buttonStyle(GlassTextButtonStyle(small: true))
                         .padFocus("settings.launchers", activate: { model.openLaunchers() })
                 } label: {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(L10n.t("Launchers"))
                         Text(L10n.t("%ld of %ld signed in", model.signedInLaunchers, model.launchers.count))
-                            .font(size: 10)
+                            .font(size: 12)
                             .foregroundStyle(.secondary)
                         // What the dot on the gear is about.
                         if let ended = LauncherState.signedOutLine(model.launchers) {
@@ -141,7 +157,7 @@ private struct StoresSettings: View {
                 }
             } footer: {
                 Text(L10n.t("Nightforge downloads and starts Epic and GOG games itself. It never sees your login."))
-                    .font(size: 10)
+                    .font(size: 12)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -157,7 +173,7 @@ private struct StoresSettings: View {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(L10n.t("CrossOver, Whisky and your own Wine"))
                             Text(L10n.t("Only needed to also show games from your own bottles."))
-                                .font(size: 10)
+                                .font(size: 12)
                                 .foregroundStyle(.secondary)
                         }
                         Spacer()
@@ -189,7 +205,7 @@ private struct StoresSettings: View {
                         .padFocus("settings.runnerPath", activate: { typing = .wine })
                 }
                 Text(L10n.t("Nightforge brings everything it needs. Fill this in only to also show games from CrossOver or Whisky bottles: leave Wine empty for CrossOver, or enter the path to the wine binary of Whisky or your own Wine."))
-                    .font(size: 10)
+                    .font(size: 12)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Button(L10n.t("Rescan Library")) { model.rescan() }
@@ -238,7 +254,7 @@ private struct GeneralSettings: View {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(L10n.t("Keep games up to date"))
                         Text(L10n.t("Updates from Steam, Epic and GOG load while Nightforge is open and the Mac is plugged in. They wait while you play or download, and on a hotspot."))
-                            .font(size: 10)
+                            .font(size: 12)
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -247,7 +263,7 @@ private struct GeneralSettings: View {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(L10n.t("Save battery"))
                         Text(L10n.t("On battery, games run at 30 FPS at most. Takes effect at the next game start."))
-                            .font(size: 10)
+                            .font(size: 12)
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -267,7 +283,7 @@ private struct GeneralSettings: View {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(L10n.t("Reduce motion"))
                         Text(L10n.t("Cross-fades instead of zooming and sliding. Follows macOS until you change it here."))
-                            .font(size: 10)
+                            .font(size: 12)
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -276,7 +292,7 @@ private struct GeneralSettings: View {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(L10n.t("Larger text"))
                         Text(L10n.t("All of Nightforge's text one step larger."))
-                            .font(size: 10)
+                            .font(size: 12)
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -290,7 +306,7 @@ private struct GeneralSettings: View {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(L10n.t("Optimise the picture automatically"))
                         Text(L10n.t("Sharpens Windows games with Apple's MetalFX and keeps the frame rate even, to fit your display. Every game's options can change it."))
-                            .font(size: 10)
+                            .font(size: 12)
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -308,11 +324,11 @@ private struct GeneralSettings: View {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(L10n.t("DirectX 12 (Apple's D3DMetal)"))
                         Text(L10n.t("For games that need DirectX 12."))
-                            .font(size: 10)
+                            .font(size: 12)
                             .foregroundStyle(.secondary)
                         if model.d3dMetalIsBeta {
                             Text(L10n.t("This is a beta. Apple's finished version, %@, is under Change ….", D3DMetalSupply.finishedVersion))
-                                .font(size: 10)
+                                .font(size: 12)
                                 .foregroundStyle(.secondary)
                         }
                     }
@@ -325,7 +341,7 @@ private struct GeneralSettings: View {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(L10n.t("Game Mode"))
                         Text(L10n.t("Games get priority, controllers and headphones respond faster. Turn it off if the sound crackles."))
-                            .font(size: 10)
+                            .font(size: 12)
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -335,7 +351,7 @@ private struct GeneralSettings: View {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(L10n.t("Performance HUD in games"))
                         Text(L10n.t("Frames per second and frame times. Can be switched in the menu during a game, too."))
-                            .font(size: 10)
+                            .font(size: 12)
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -354,7 +370,7 @@ private struct GeneralSettings: View {
                     ChoiceRow(title: L10n.t("Keep the Mac awake"), id: "settings.keepAwake", selection: $keepAwakeMinutes,
                               options: IdleAwake.choices.map { ($0, Self.keepAwakeLabel($0)) })
                     Text(L10n.t("This long after the last input, only when plugged in. The screen may go dark."))
-                        .font(size: 10)
+                        .font(size: 12)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -362,7 +378,7 @@ private struct GeneralSettings: View {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(L10n.t("Notification after downloads"))
                         Text(L10n.t("Comes when Nightforge is in the background."))
-                            .font(size: 10)
+                            .font(size: 12)
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -403,7 +419,7 @@ private struct LoginItemRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(L10n.t("Open when you log in"))
                 Text(L10n.t("Nightforge starts when you log in to the Mac."))
-                    .font(size: 10)
+                    .font(size: 12)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -462,7 +478,7 @@ private struct ControllerFineSettings: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(L10n.t("Vibration"))
                     Text(L10n.t("A short tap when you confirm or start a game, and while you hold the sticks for Nightforge's menu."))
-                        .font(size: 10)
+                        .font(size: 12)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -549,7 +565,7 @@ private struct ControllerSettings: View {
                 .padFocus("settings.pair", cornerRadius: 15, activate: pair)
             if pairing {
                 Text(L10n.t("PlayStation: hold PS and Create until the light flashes. Xbox: hold the pair button on top until the logo flashes. Nintendo: hold the sync button. Then choose it in the Bluetooth settings."))
-                    .font(size: 10)
+                    .font(size: 12)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -562,7 +578,7 @@ private struct ControllerSettings: View {
                         Text(L10n.t("Open Nightforge with the controller's button"))
                             .font(size: 12)
                         Text(L10n.t("Hold the PS or Xbox button to open Nightforge, press it briefly to go to Home while Nightforge is in front. Set up once: first in System Settings, then macOS asks whether Nightforge may have the button."))
-                            .font(size: 10)
+                            .font(size: 12)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -587,7 +603,7 @@ private struct ControllerSettings: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(L10n.t("Console mode"))
                     Text(L10n.t("Full screen on every screen, the Dock stays away while you play."))
-                        .font(size: 10)
+                        .font(size: 12)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -598,7 +614,7 @@ private struct ControllerSettings: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(L10n.t("Automatic on a TV"))
                     Text(L10n.t("Starts without asking once a TV is connected."))
-                        .font(size: 10)
+                        .font(size: 12)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -609,7 +625,7 @@ private struct ControllerSettings: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(L10n.t("Sound from the TV"))
                     Text(L10n.t("Also when headphones were chosen. Afterwards your own output is back."))
-                        .font(size: 10)
+                        .font(size: 12)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -621,7 +637,7 @@ private struct ControllerSettings: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(L10n.t("Controller as a mouse"))
                     Text(L10n.t("Touchpad: one finger moves the pointer, press to click, two fingers scroll, press with two for a right click. Other controllers: right stick and right trigger while another app is in front."))
-                        .font(size: 10)
+                        .font(size: 12)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -631,7 +647,7 @@ private struct ControllerSettings: View {
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(pointerAccessText)
-                            .font(size: 10)
+                            .font(size: 12)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -720,7 +736,7 @@ private struct ControllerSettings: View {
                 Text(pad.vendorName ?? pad.productCategory)
                     .font(size: 13.5, weight: .semibold)
                 Text(L10n.t("Connected · works in Nightforge and in games with controller support"))
-                    .font(size: 10)
+                    .font(size: 12)
                     .foregroundStyle(.secondary)
             }
             Spacer()
@@ -796,7 +812,7 @@ private struct MaintenanceSettings: View {
                         Text(L10n.t("Shader caches"))
                         Text(gameBusy ? L10n.t("Quit the game first – it's using them.")
                                       : L10n.t("Rebuilt by itself – the next start of each game takes a moment longer."))
-                            .font(size: 10)
+                            .font(size: 12)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -813,7 +829,7 @@ private struct MaintenanceSettings: View {
                         .padFocus("storage.removeAll", enabled: !gameBusy && !measuringRemoval && !removing, activate: planRemoval)
                     if measuringRemoval || removing {
                         GlassSpinner()
-                        Text(removing ? removalText : L10n.t("Measuring …")).font(size: 10).foregroundStyle(.secondary)
+                        Text(removing ? removalText : L10n.t("Measuring …")).font(size: 12).foregroundStyle(.secondary)
                     }
                 }
                 // On a row, not on the Section: there they would be asked once per row.
@@ -838,7 +854,7 @@ private struct MaintenanceSettings: View {
                     }
                 }
                 Text(L10n.t("Deletes the game engine, the Windows environment with its games, the caches and the settings. Saves that are only on this Mac are copied to Documents first."))
-                    .font(size: 10)
+                    .font(size: 12)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -986,16 +1002,16 @@ private struct StorageSettings: View {
                             legend("Nightforge", ownSize, Theme.storageNightforge)
                         } else {
                             HStack(spacing: 6) { GlassSpinner(size: 12); Text(L10n.t("Measuring Nightforge …")) }
-                                .font(size: 10).foregroundStyle(.secondary)
+                                .font(size: 12).foregroundStyle(.secondary)
                         }
                         legend(L10n.t("Other"), other, .white.opacity(0.25))
                         Spacer()
                         Text(L10n.t("%@ free", Format.room(disk.free)))
-                            .font(size: 10).monospacedDigit()
+                            .font(size: 12).monospacedDigit()
                             .foregroundStyle(.secondary)
                     }
                     Text(L10n.t("“Nightforge” is the game engine, the Windows environment and Steam itself – everything besides the games."))
-                        .font(size: 10)
+                        .font(size: 12)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 } header: {
@@ -1014,11 +1030,11 @@ private struct StorageSettings: View {
                         legend(L10n.t("Other"), other, .white.opacity(0.25))
                         Spacer()
                         Text(L10n.t("%@ free", Format.room(drive.free)) + " · " + drive.formatName + " · " + drive.check.verdict)
-                            .font(size: 10).monospacedDigit()
+                            .font(size: 12).monospacedDigit()
                             .foregroundStyle(.secondary)
                     }
                     if let note = drive.check.note(drive.name) {
-                        Text(note).font(size: 10).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        Text(note).font(size: 12).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                     DrivePrepareRows(drive: drive)
                     // Games there that wait for a sign-in or Steam for Mac: one line each, with its button.
@@ -1103,10 +1119,10 @@ private struct StorageSettings: View {
                     Text(game.name).lineLimit(1)
                     Text(model.move?.game.id == game.id ? L10n.t("Moving …")
                          : Self.loading(game) ?? game.lastPlayed.map { L10n.t("Last played %@", Format.relative($0)) } ?? L10n.t("Never played"))
-                        .font(size: 10)
+                        .font(size: 12)
                         .foregroundStyle(.secondary)
                     if let note = game.moveNote {
-                        Text(note).font(size: 10).foregroundStyle(.secondary)
+                        Text(note).font(size: 12).foregroundStyle(.secondary)
                     }
                 }
             }
@@ -1146,7 +1162,7 @@ private struct StorageSettings: View {
             Circle().fill(color).frame(width: 8, height: 8)
             Text("\(title) \(Format.bytes(bytes))").monospacedDigit()
         }
-        .font(size: 10)
+        .font(size: 12)
     }
 
     private func reveal(_ game: Game) {
@@ -1222,7 +1238,7 @@ private struct AboutSettings: View {
                         Text(L10n.t("Version %@", Updater.currentVersion))
                         if let line = updateLine {
                             Text(line)
-                                .font(size: 10)
+                                .font(size: 12)
                                 .foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
@@ -1233,7 +1249,7 @@ private struct AboutSettings: View {
                         Text(L10n.t("No account. No telemetry. No background service."))
                             .fontWeight(.semibold)
                         Text(L10n.t("Nightforge sends nothing by itself. A problem report opens on GitHub, filled in with the game and its settings – GitHub gets that as the page opens, it's public only once you submit it. Error lines stay on your clipboard until you paste them."))
-                            .font(size: 10)
+                            .font(size: 12)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -1244,7 +1260,7 @@ private struct AboutSettings: View {
                 if !SignedLists.refused.isEmpty {
                     Label {
                         Text(L10n.t("An online list (game fixes, components or AppleGamingWiki's reports) wasn't signed by Nightforge, so it was left out. Nightforge keeps using the lists it has."))
-                            .font(size: 10)
+                            .font(size: 12)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     } icon: {
@@ -1254,7 +1270,7 @@ private struct AboutSettings: View {
                 if !SignedLists.older.isEmpty {
                     Label {
                         Text(L10n.t("An online list was older than the one Nightforge already has, so it was left out. Nightforge keeps the newer one."))
-                            .font(size: 10)
+                            .font(size: 12)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     } icon: {
@@ -1267,13 +1283,13 @@ private struct AboutSettings: View {
 
             Section {
                 Text(L10n.t("Nightforge is free software under the GPL-3.0. It stands on these projects – thank you to everyone behind them. Their licence files ship inside the app."))
-                    .font(size: 10)
+                    .font(size: 12)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 ForEach(credits) { credit in
                     LabeledContent {
                         Text(credit.license)
-                            .font(size: 10)
+                            .font(size: 12)
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.trailing)
                             .frame(maxWidth: 220, alignment: .trailing)
@@ -1282,10 +1298,10 @@ private struct AboutSettings: View {
                             HStack(spacing: 6) {
                                 Text(credit.name)
                                 if let version = credit.version {
-                                    Text(version).font(size: 10).foregroundStyle(.secondary).monospacedDigit()
+                                    Text(version).font(size: 12).foregroundStyle(.secondary).monospacedDigit()
                                 }
                             }
-                            Text(credit.role).font(size: 10).foregroundStyle(.secondary)
+                            Text(credit.role).font(size: 12).foregroundStyle(.secondary)
                         }
                     }
                 }

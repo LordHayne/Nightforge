@@ -100,14 +100,12 @@ enum L10n {
 
         // Performance
         "Frame limit": "FPS-Limit",
+        "Keeps the frames even.": "Hält die Bilder gleichmäßig.",
+        "Sharpens the picture.": "Schärft das Bild.",
         "Off": "Aus",
         "MetalFX upscaling": "MetalFX-Hochskalierung",
         "On": "An",
         "Automatic (%@)": "Automatisch (%@)",
-        "Automatic follows “Optimise the picture automatically” in Settings. The frame limit keeps frames even. For more FPS, choose a lower resolution in the game.":
-            "Automatisch folgt „Bild automatisch optimieren“ in den Einstellungen. Das FPS-Limit hält die Bilder gleichmäßig. Für mehr FPS im Spiel eine niedrigere Auflösung wählen.",
-        "Automatic follows “Optimise the picture automatically” in Settings. The frame limit keeps frames even, MetalFX sharpens the picture (not with WineD3D). For more FPS, choose a lower resolution in the game.":
-            "Automatisch folgt „Bild automatisch optimieren“ in den Einstellungen. Das FPS-Limit hält die Bilder gleichmäßig, MetalFX schärft das Bild (nicht mit WineD3D). Für mehr FPS im Spiel eine niedrigere Auflösung wählen.",
         "Mac": "Mac",
         "Nightforge": "Nightforge",
         "About Nightforge": "Über Nightforge",
@@ -212,8 +210,6 @@ enum L10n {
             "Dieses Spiel nutzt %@. DXMT übersetzt DirectX 10/11 direkt in Metal und ist meist schneller; DXVK nimmt den Umweg über Vulkan und läuft mit mehr Spielen. Automatisch wechselt von selbst, wenn ein Spiel nicht startet.",
         "This game uses %@. DXVK is usually faster; WineD3D runs some older games DXVK can't. Automatic switches by itself if a game doesn't start.":
             "Dieses Spiel nutzt %@. DXVK ist meist schneller; WineD3D bringt manche ältere Spiele zum Laufen, die mit DXVK nicht gehen. Automatisch wechselt von selbst, wenn ein Spiel nicht startet.",
-        "This game uses %@ and draws without a DirectX layer, so there's nothing to choose here.":
-            "Dieses Spiel nutzt %@ und braucht keine DirectX-Übersetzung, hier gibt es also nichts auszuwählen.",
         "Advanced": "Erweitert",
         "CrossOver, Whisky and your own Wine": "CrossOver, Whisky und eigenes Wine",
         "Nightforge brings everything it needs. Fill this in only to also show games from CrossOver or Whisky bottles: leave Wine empty for CrossOver, or enter the path to the wine binary of Whisky or your own Wine.":
@@ -1104,11 +1100,10 @@ enum L10n {
         "Both sticks pressed": "Beide Sticks gedrückt",
         "In a game": "Im Spiel",
         "Keyboard": "Tastatur",
-        "%@ %@ type": "%@ %@ tippen",
-        "%@ delete": "%@ löschen",
-        "%@ space": "%@ Leerzeichen",
-        "%@ to the games": "%@ zu den Spielen",
-        "%@ back": "%@ zurück",
+        "Type": "Tippen",
+        "Delete": "Löschen",
+        "Space bar": "Leerzeichen",
+        "To the Games": "Zu den Spielen",
         "%@ connected": "%@ verbunden",
         "%@ disconnected": "%@ getrennt",
         "Turn it on again to carry on.": "Schalte ihn wieder ein, dann geht es weiter.",
