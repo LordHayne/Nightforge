@@ -125,6 +125,14 @@ struct GraphicsPresetTest {
             check(learned.limit == 40 && learned.learning, "the limit it learned: \(learned.limit)")
             check(FramePacing.automaticLimit(game: paced, options: automatic, profile: nil, refreshRate: 60).limit == 60,
                   "another display starts over")
+            // God of War Ragnarök, 24.12.2026: learned on its way's layer, shown as 60 by the row that asked with "Automatic".
+            let row = GameOptionsSheet.asStarted(automatic, way: LaunchAttempt(graphics: .d3dmetal))
+            let byWay = FramePacing.Context(refreshRate: 60, upscaling: row.effectiveUpscaling(), graphics: .d3dmetal)
+            UserDefaults.standard.set(try? JSONEncoder().encode(FramePacing.State(context: byWay, limit: 30)), forKey: pacingKey)
+            check(FramePacing.automaticLimit(game: paced, options: row, profile: nil, refreshRate: 60).limit == 30,
+                  "the options show the limit the next start takes")
+            check(GameOptionsSheet.asStarted(automatic, way: nil).graphics == automatic.graphics, "no list of ways: Automatic, as the start")
+            UserDefaults.standard.set(try? JSONEncoder().encode(FramePacing.State(context: context, limit: 40)), forKey: pacingKey)
             check(FramePacing.automaticLimit(game: paced, options: automatic, profile: profile(#"{"frameLimit": 30}"#), refreshRate: 120) == (30, false),
                   "a profile's limit stands and isn't learned against")
 

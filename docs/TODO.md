@@ -120,6 +120,10 @@ verlangt es einmal die Verknüpfung von Steam und PlayStation im Browser und zei
 - [x] **30 Bilder nach dem Neustart um 23:40 (Nightforges eigene Regel):** `FramePacing` nahm das untere Viertel der Minuten. Vier
       Minuten „Hoch/Nativ“ mit 40 Bildern genügten, und an 60 Hz ist die nächste gerade Stufe die Hälfte. Neu: Wo es auf die Hälfte ginge,
       muss das Spiel das Limit die meiste Zeit verfehlen (`LaunchHealthTest` mit den Zahlen dieses Abends).
+- [ ] **Die Spiel-Einstellungen zeigten „Automatisch (60)“, gelaufen ist es mit 30** (24.12. 00:11): Der gelernte Wert liegt unter dem Grafikweg und dem
+      Energiemodus des Starts. Die Zeile fragte mit „Automatisch“ und, vor dem ersten Start seit dem Öffnen, ohne „Hohe Leistung“. Geschrieben
+      (`GameOptionsSheet.asStarted`, Test in `GraphicsPresetTest`), noch nicht übersetzt.
+- [ ] Ein nach der alten Regel gelerntes 30 bleibt stehen, bis das Spiel drei Runden gehalten hat. Entscheiden: solche Werte einmal vergessen?
 - [ ] Offen dazu: Ein Spiel, das an 60 Hz dauernd 40 bis 55 Bilder schafft, geht weiter auf ruhige 30, ohne dass der Spieler es erfährt.
       Soll Nightforge das sagen, oder am Fernseher lieber nie unter 60 halten? Entscheidung für Thomas.
 - [ ] **Leistung (23.12., aus `wine.log`):** „Niedrig“ hält 60. „Hoch“ mit FSR 3 „Nativ“ 39 bis 42 Bilder, mit „Qualität“ 55: Die Grafik bremst.

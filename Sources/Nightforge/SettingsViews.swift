@@ -93,6 +93,12 @@ struct GameOptionsSheet: View {
                 let store = Self.storeProgram(of: game)
                 return (store, store.map { GameAnalysis.programs(near: $0, in: game.installDir) } ?? [])
             }.value
+            // The learned limit is kept per energy mode, and before the first start since Nightforge opened nobody has asked
+            // macOS for it: the row would show normal play's. Before what's set below, which draws it again.
+            if game.bottle.isBuiltIn {
+                let mode = await Engine.offMain { Hardware.readEnergyMode() }
+                Hardware.setHighPower(mode == 2)
+            }
             storeProgram = found.0
             programs = found.1
             if game.bottle.isBuiltIn || game.switchable { profile = await ProfileStore.shared.profile(for: game.gameID) }
@@ -412,9 +418,18 @@ private extension GameOptionsSheet {
 
     /// What the next start uses for "Automatic", including what Nightforge learned (FramePacing).
     var automaticLimit: Int {
-        var automatic = expert
-        automatic.frameLimit = nil
+        let automatic = Self.asStarted(expert, way: insight?.attempts.isEmpty == false ? automaticWay : nil)
         return FramePacing.automaticLimit(game: game.gameID, options: automatic, profile: profile, refreshRate: refreshRate).limit
+    }
+
+    /// The options a start on Automatic hands to FramePacing: with the layer of its way in them, under which the learned
+    /// limit is kept. Asked with "Automatic" itself, the row said 60 while the game ran at the 30 it had learned (God of
+    /// War Ragnarök, 24.12.2026). `way`: nil where the game has no list of ways, and the start says Automatic too.
+    static func asStarted(_ options: GameOptions, way: LaunchAttempt?) -> GameOptions {
+        var started = options
+        started.frameLimit = nil
+        if started.graphics == .automatic, let way { started.graphics = way.graphics }
+        return started
     }
 
     func automaticLabel(_ value: String) -> String { L10n.t("Automatic (%@)", value) }
