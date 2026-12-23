@@ -7,6 +7,19 @@ Umstieg auf winecx 4.7.3 mit D3DMetal (PR #7), dem Controller-Paket (PR #8) und 
 Neue Punkte unten in den passenden Abschnitt, Erledigtes löschen (die Geschichte steht im Git-Log).
 Jeder Punkt nennt, wo man anfängt.
 
+## Release 0.4.0 (Thomas 23.12.: „Gleich 0.4.0“)
+
+0.3.8 entfällt: alles daraus steckt im Zweig `claude/ein-aus-04`. Ab jetzt kommen nur noch Fehlerbehebungen dazu. VR und DXMT 0.81 (LGPL, erst
+fragen) folgen als eigene 0.4.x. Die 40 geprüften Spiele aus `ENTWURF-SMARTER-START.md` 2.5 (heute 22) halten den Release nicht auf.
+- [x] `main` mit der neuen Seite in den Arbeitszweig geholt (23.12.).
+- [ ] Zweige zusammenführen: Audit der Anzeigen, Selbsttest (`way-check.exe` für den Release), Smart Start (nur, was belegte Fehler behebt).
+- [ ] PR 64 (GitHub-Läufe) in `main`, danach die Pakete dort bauen lassen.
+- [ ] Thomas: Listen unterschreiben (PR 40 Spieleprofile, PR 41 Bauteile).
+- [ ] Kurze Live-Liste: `docs/RELEASE-0.4.0-LIVE.md`.
+- [ ] Versionstext `docs/release-notes/v0.4.0.md`, Version in `Resources/Info.plist`, neue Bilder der Einstellungen auf Seite und README („Restart
+      Nightforge“ steht dort noch).
+- [ ] Volle Kette, Probelauf von `release.yml`, dann Thomas' Ja zu Push, Merge und Tag.
+
 ## Audit der Anzeigen (Thomas 23.12.: „einen kompletten audit … um solche kleine fehler zu finden“, `claude/ein-aus-04`)
 
 Die App Seite für Seite gegen Platte, Steams Log und Code gehalten. Behoben: Download-Tempo, Menge und Restzeit aus Steams eigenem Log
@@ -15,8 +28,7 @@ ist (`Game.takesNow`), und Epic-Spiele nach einem Update mit ihrem Ordner statt 
 „Weiterspielen“ steht nicht mehr unter einem Download; „Läuft super“ gilt ab dem Öffnen, nicht erst nach einem Blick auf die Spielseite
 (`readAhead`); „Download“ statt „Herunterladen“ neben einer Größe; Tastenhilfe nennt „Ein/Aus“; „0 GB frei“ statt „– frei“.
 - [ ] Live nach dem Einspielen: Speicher-Tab, Schilder in der Bibliothek kurz nach dem Start, Startseite während eines Downloads.
-- [ ] Einstellungen: Vorschlag zu Ordnung und Texten liegt Thomas vor (23.12.), erst nach seiner Wahl bauen.
-- [ ] Noch nicht angesehen: Update-Liste, Schnellmenü, Overlay im Spiel, englische Fassung, größerer Text.
+- [ ] Update-Liste, Schnellmenü, Overlay im Spiel, englische Fassung, größerer Text: eigene Session, Zweig `claude/audit-rest-04-fa3b42`.
 
 **Einstellungen neu geordnet (23.12., Thomas: „ja zu den einstellungen“):** kürzere Texte, Gruppen „Spiele“, „Nightforge“,
 „Konsolenmodus“, „Grafik“, „Beim Spielen“, „Mac“; „Schön & flüssig“ heißt „Bild automatisch optimieren“; „Beim Anmelden
@@ -1019,6 +1031,19 @@ Gebaut sind der Messlauf (`claude/messlauf-04`) und das Lernen des Bildtakts auf
   „Am verträglichsten“), zeigt die Kachel das samt Zeile „Im Optionsblatt des Spiels eingestellt.“, keine Stellung leuchtet, ein
   Druck tut nichts; eigene Werte werden nie überschrieben. Akku sparen unverändert. Der Nutzer benennt die Platzhalter am Mac und geht
   Block G in `docs/LIVETEST-0.4.md` durch.
+
+## Landingpage nach Apples Vorbild (23.12., `claude/seite-start-vr-04`)
+
+Thomas: smarter Start und VR nach vorn, eine schönere Spieleübersicht, und auf den ersten Blick viel weniger Text. Jede
+Bühne hat eine Zeile, einen Satz und ein Bild; die Erklärungen stehen unter „Fragen“ (`#start`, `#vr`).
+
+- `site/geprueft/` zeigt die Spiele als Cover mit Suche, Filtern und Detailkarte. Die Daten stehen in
+  `site/geprueft/spiele.json`; `scripts/site-games.py` schreibt sie in die Seiten, `tests/test_site_games.py` prüft das.
+  Aufgenommen ist nur, was auf unseren Macs lief (KOMPATIBILITAET-0.4, LAEUFT, Start-Evidenz).
+- [ ] Bei jedem neu geprüften Spiel: Eintrag in `spiele.json`, dann das Skript. Mit 0.4 die `next`-Zeilen entfernen.
+- [ ] Palworld, 7 Days to Die und Deadlock fehlen, bis sie auf der heutigen Engine geprüft sind; Dead Island 2, bis die
+  veröffentlichte Version seinen Weg von selbst nimmt.
+- [ ] Mit 0.4 die VR-Bühne auf den dann ausgelieferten Stand bringen (heute: „In Arbeit für 0.4“).
 
 ## Landingpage schlank (29.11., `claude/site-schlank-04`)
 

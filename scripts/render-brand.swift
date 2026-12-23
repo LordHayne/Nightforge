@@ -2,6 +2,8 @@
 // the README banner and the DMG window background, with the app's own drawing (BrandArt, which the
 // loading screen uses too). Run:
 //   swiftc -parse-as-library -o /tmp/render-brand scripts/render-brand.swift Sources/Nightforge/BrandArt.swift && /tmp/render-brand
+// The page's share image is the banner, smaller and cut at the sides:
+//   sips -z 630 1400 docs/images/banner.png --out /tmp/og.png && sips -c 628 1200 -s format jpeg -s formatOptions 88 /tmp/og.png --out site/img/og.jpg
 // Writes Resources/AppIcon.png (1024 px, used by build.sh), docs/images/{banner,mark}.png and
 // Resources/dmg/background{,@2x}.png (used by scripts/dmg-settings.py).
 
@@ -103,7 +105,7 @@ enum RenderBrand {
                 context.restoreGState()
             }
             text("NIGHTFORGE", size: 74, weight: .light, kern: 22, color: BrandArt.wordmark, centerY: 525)
-            text("EVERY GAME. ONE PLACE.", size: 22, weight: .regular, kern: 9,
+            text("YOUR GAMES ON YOUR MAC", size: 22, weight: .regular, kern: 9,
                  color: BrandArt.tagline, centerY: 610)
         }
 

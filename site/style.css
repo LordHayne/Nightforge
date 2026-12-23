@@ -151,11 +151,12 @@ b { font-weight: 600; color: var(--text); }
 .wordmark-mark { width: 22px; height: 29px; }
 .hero-title {
   max-width: 880px; margin: 0; padding-bottom: 0.08em;
-  font: 700 clamp(34px, 5vw, 54px)/1.1 var(--font-display);
+  font: 700 clamp(40px, 6.6vw, 76px)/1.06 var(--font-display);
   letter-spacing: -0.025em; text-wrap: balance;
   background: linear-gradient(180deg, #ffffff 30%, #9ba1aa 100%);
   -webkit-background-clip: text; background-clip: text; color: transparent;
 }
+.hero-sub { margin-top: 14px; color: var(--text-2); font-size: clamp(19px, 2.1vw, 24px); line-height: 1.35; letter-spacing: -0.01em; }
 .cta { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 16px 32px; margin-top: 28px; }
 .req { max-width: 560px; margin-top: 16px; color: var(--dim); font-size: 13px; line-height: 1.55; font-variant-numeric: tabular-nums; }
 
@@ -191,15 +192,62 @@ b { font-weight: 600; color: var(--text); }
 .narrow { max-width: calc(980px + 2 * var(--gutter)); }
 
 /* Four tiles, two by two. */
-.grid4 { display: grid; gap: 16px; }
-@media (min-width: 734px) { .grid4 { grid-template-columns: 1fr 1fr; } }
+/* Stages: one big line, one sentence, one picture. */
+.stages { padding-top: clamp(56px, 8vw, 88px); }
+.stages .wrap { display: grid; gap: 16px; }
+.stage {
+  position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center;
+  padding: clamp(44px, 6vw, 72px) 24px 0; border-radius: 28px; text-align: center;
+  background: var(--card); box-shadow: inset 0 0 0 1px var(--line);
+}
+.stage h2 { max-width: 720px; font: 600 clamp(32px, 4.6vw, 52px)/1.08 var(--font-display); letter-spacing: -0.02em; text-wrap: balance; }
+.stage > p { max-width: 520px; margin-top: 14px; color: var(--text-2); font-size: clamp(17px, 1.8vw, 20px); line-height: 1.42; text-wrap: balance; }
+.stage > .tag { margin: 0 0 10px; color: var(--amber); font-size: 15px; font-weight: 600; }
+.more { margin-top: 16px; font-size: 17px; }
+.stage-start { background: radial-gradient(60% 80% at 50% 110%, rgba(46, 122, 255, 0.26), transparent 70%), var(--card); }
+.stage-vr { background: radial-gradient(50% 70% at 50% 100%, rgba(255, 160, 60, 0.2), transparent 70%), var(--card); }
+
+/* What a game's files say, through the logo, to Play. */
+.route { display: flex; align-items: center; justify-content: center; width: 100%; max-width: 760px; padding: clamp(40px, 5vw, 60px) 0 clamp(48px, 6vw, 72px); }
+.route-in { display: grid; gap: 10px; }
+.route-in li, .route-out { padding: 10px 18px; border-radius: 999px; background: rgba(255, 255, 255, 0.07); box-shadow: inset 0 0 0 1px var(--line-2); font-size: 15px; font-weight: 500; white-space: nowrap; }
+.route-line { flex: 1; min-width: 14px; height: 2px; background: linear-gradient(90deg, rgba(46, 122, 255, 0.1), var(--seam)); }
+.route-mark + .route-line { background: linear-gradient(90deg, var(--seam), var(--sodium)); }
+.route-mark { flex: none; width: 54px; height: 70px; margin: 0 14px; }
+.route-out { display: inline-flex; align-items: center; gap: 8px; background: var(--sodium); box-shadow: 0 10px 34px -6px rgba(255, 179, 71, 0.6); color: #111; font-weight: 600; }
+.route-out .i { width: 15px; height: 15px; }
+@media (max-width: 479px) {
+  .route-in li, .route-out { padding: 8px 12px; font-size: 13px; }
+  .route-mark { width: 34px; height: 44px; margin: 0 8px; }
+}
+
+.visor { width: min(440px, 88%); height: auto; margin: clamp(20px, 3vw, 32px) 0 -10px; }
+.visor-body { fill: #14171b; stroke: rgba(255, 255, 255, 0.2); stroke-width: 1.5; }
+.visor-strap { fill: none; stroke: #1d2126; stroke-width: 22; }
+.visor-shine { fill: none; stroke: rgba(255, 255, 255, 0.28); stroke-width: 1.5; stroke-linecap: round; }
+
+/* Covers as the app draws them without artwork: the name on a card of its own colour. */
+.cover {
+  position: relative; display: flex; align-items: center; justify-content: center; aspect-ratio: 3 / 4; padding: 14px;
+  border-radius: 16px; overflow: hidden; text-align: center;
+  background: linear-gradient(200deg, hsl(var(--h) 48% 32%), hsl(var(--h) 42% 13%) 62%, hsl(var(--h) 40% 7%));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+}
+.cover-name { font: 700 clamp(13px, 1.45vw, 17px)/1.2 var(--font-display); font-stretch: 125%; font-variation-settings: "wdth" 125; letter-spacing: 0; overflow-wrap: anywhere; hyphens: manual; text-wrap: balance; }
+.cover-tag { position: absolute; top: 12px; right: 12px; color: rgba(255, 255, 255, 0.72); font-size: 11px; font-weight: 600; letter-spacing: 0; }
+.covers { display: flex; justify-content: center; gap: 14px; width: 100%; margin-top: clamp(32px, 4vw, 48px); margin-bottom: -40px;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); }
+.covers li { flex: 0 0 158px; }
+
+.trio { display: grid; gap: 16px; }
+@media (min-width: 834px) { .trio { grid-template-columns: repeat(3, 1fr); } }
+.tile .more { display: inline-block; font-size: 16px; }
 .tile {
   padding: 26px 24px 28px; border-radius: 28px;
   background: var(--card);
   box-shadow: inset 0 0 0 1px var(--line);
 }
 @media (min-width: 734px) { .tile { padding: 34px 32px 36px; } }
-.tile-lit { background: radial-gradient(70% 100% at 100% 0%, rgba(46, 122, 255, 0.22), transparent 60%), var(--card); }
 .tile-i { width: 30px; height: 30px; margin-bottom: 22px; color: var(--amber); fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .tile h2 { margin-bottom: 10px; font: 600 25px/1.2 var(--font-display); letter-spacing: 0; }
 .tile p { color: var(--text-2); font-size: 16px; line-height: 1.5; }
@@ -302,21 +350,50 @@ b { font-weight: 600; color: var(--text); }
 .menu-list .i { width: 20px; height: 20px; color: var(--amber); }
 .menu-list .i-mark { width: 16px; height: 21px; }
 
-/* Tested on a Mac: one line per game, the way and the result beside it; stacked on a phone. */
-.tested { margin-top: clamp(56px, 7vw, 88px); }
-.tested p { color: var(--text-2); font-size: 16px; line-height: 1.5; }
-.tested-list { margin: 22px 0 20px; border-top: 1px solid var(--line-2); }
-.tested-list li { display: grid; gap: 2px 24px; padding: 14px 0; border-bottom: 1px solid var(--line); }
-.tested-list .tg { font-weight: 600; font-size: 16px; }
-.tested-list .tw { color: var(--text-3); font-size: 14px; }
-.tested-list .tr { color: var(--text-2); font-size: 15px; }
-/* The list's own page (geprueft/): the heading above it, and room before the footer. */
-.tested-page { padding-bottom: clamp(72px, 9vw, 120px); }
-.tested-page .lede { margin-top: 20px; }
-.tested-page .tested { margin-top: clamp(32px, 4vw, 48px); }
-@media (min-width: 834px) {
-  .tested-list li { grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.9fr) minmax(0, 1.5fr); align-items: baseline; }
-}
+/* ---------- Games (geprueft/): search, filters, covers, a sheet for the rest ---------- */
+
+.games-page { padding-top: clamp(48px, 7vw, 88px); padding-bottom: clamp(72px, 9vw, 120px); }
+.finder { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: clamp(24px, 3vw, 36px); }
+.finder[hidden] { display: none; }
+.find { display: flex; align-items: center; gap: 9px; flex: 1 1 240px; max-width: 340px; height: 40px; padding: 0 14px; border-radius: 999px; background: rgba(255, 255, 255, 0.09); color: var(--text-2); }
+.find:focus-within { box-shadow: 0 0 0 2px var(--link); }
+.find input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--text); font: 400 16px/1 var(--font); -webkit-appearance: none; appearance: none; }
+.find input::placeholder { color: var(--dim); }
+.pick { display: inline-flex; padding: 3px; border-radius: 999px; background: rgba(255, 255, 255, 0.09); }
+.pick button { height: 34px; padding: 0 15px; border: 0; border-radius: 999px; background: none; color: var(--text-2); font: 500 14px/1 var(--font); letter-spacing: -0.01em; cursor: pointer; transition: background-color 0.2s ease, color 0.2s ease; }
+.pick button:hover { color: var(--text); }
+.pick button[aria-pressed="true"] { background: var(--text); color: #000; }
+.found { margin-left: auto; color: var(--dim); font-size: 14px; font-variant-numeric: tabular-nums; }
+.games { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 26px 16px; margin-top: 28px; }
+.game[hidden] { display: none; }
+.game summary { display: block; cursor: pointer; list-style: none; border-radius: 16px; }
+.game summary::-webkit-details-marker { display: none; }
+.game .cover { transition: transform 0.25s ease, box-shadow 0.25s ease; }
+.game summary:hover .cover { transform: scale(1.03); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22), 0 18px 40px -14px hsl(var(--h) 60% 35% / 0.7); }
+.state { display: flex; align-items: center; gap: 7px; margin: 11px 4px 0; color: var(--text-2); font-size: 14px; letter-spacing: -0.01em; }
+.state::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--great); }
+.state.limited::before { background: var(--sodium); }
+.state.starts::before { background: none; box-shadow: inset 0 0 0 2px var(--great); }
+.sheet { padding: 12px 4px 0; }
+.sheet h2 { font: 600 24px/1.2 var(--font-display); letter-spacing: -0.01em; }
+.sheet p { margin-top: 10px; color: var(--text-2); font-size: 16px; line-height: 1.45; }
+.sheet dl { margin: 18px 0 0; border-top: 1px solid var(--line-2); }
+.sheet dl > div { display: flex; justify-content: space-between; gap: 20px; padding: 11px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+.sheet dt { color: var(--dim); }
+.sheet dd { margin: 0; text-align: right; }
+.none { margin-top: 48px; color: var(--text-2); text-align: center; }
+.games-foot { margin-top: 44px; color: var(--dim); font-size: 13px; }
+
+.card-sheet { width: min(460px, calc(100vw - 32px)); padding: 28px; border: 0; border-radius: 26px; background: #1a1c20; color: var(--text); box-shadow: inset 0 0 0 1px var(--line-2), 0 40px 100px rgba(0, 0, 0, 0.8); }
+.card-sheet::backdrop { background: rgba(0, 0, 0, 0.6); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+.card-sheet .cover { width: 116px; margin-bottom: 20px; }
+.card-sheet .cover-name { font-size: 12px; }
+.card-sheet .cover-tag { top: 9px; right: 9px; font-size: 10px; }
+.card-sheet .state { margin: 6px 0 0; font-size: 16px; }
+.card-sheet .sheet { padding: 0; }
+.x { position: absolute; top: 18px; right: 18px; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.12); color: var(--text-2); cursor: pointer; }
+.x:hover { color: var(--text); }
+@media (prefers-reduced-motion: reduce) { .game .cover { transition: none; } .game summary:hover .cover { transform: none; } }
 
 /* The last versions, the newest at the bottom. */
 .timeline { position: relative; display: flex; flex-direction: column; gap: 28px; margin-top: 28px; }

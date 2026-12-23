@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Nightforge – Your games on your Mac</title>
-<meta name="description" content="A free game launcher for Apple silicon Macs: Steam, Epic and GOG in one place, with a console mode for controllers.">
+<meta name="description" content="A free game launcher for Apple silicon Macs: Steam, Epic and GOG in one library, with a console mode for controllers.">
 <meta name="theme-color" content="#000000">
 <meta name="color-scheme" content="dark">
 <link rel="canonical" href="https://lordhayne.github.io/Nightforge/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://lordhayne.github.io/Nightforge/">
 <meta property="og:title" content="Nightforge – Your games on your Mac">
-<meta property="og:description" content="A free game launcher for Apple silicon Macs: Steam, Epic and GOG in one place, with a console mode for controllers.">
+<meta property="og:description" content="A free game launcher for Apple silicon Macs: Steam, Epic and GOG in one library, with a console mode for controllers.">
 <meta property="og:image" content="https://lordhayne.github.io/Nightforge/img/og.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/png" href="img/favicon.png">
@@ -70,8 +70,8 @@
     </symbol>
     <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></symbol>
     <symbol id="i-pad" viewBox="0 0 24 24"><path d="M7 7.5h10a4 4 0 0 1 4 4.4l-.5 3.8a2.4 2.4 0 0 1-4.2 1.2L14.6 15H9.4l-1.7 1.9a2.4 2.4 0 0 1-4.2-1.2L3 11.9a4 4 0 0 1 4-4.4z"/><path d="M8 10.5v3M6.5 12h3"/><path d="M15.5 11h.01M17.5 13h.01" stroke-width="2.4"/></symbol>
-    <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3.5l9 5-9 5-9-5z"/><path d="M3 13.5l9 5 9-5"/></symbol>
     <symbol id="i-mac" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 19h20"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></symbol>
     <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10.2A4.1 4.1 0 0 1 12 7.6a4.1 4.1 0 0 1 7.5 2.2C19.5 15.4 12 20 12 20z"/></symbol>
   </defs>
 </svg>
@@ -86,7 +86,7 @@
     </a>
     <nav class="nav-links" aria-label="Sections">
       <a href="faq/"><span lang="de">Fragen</span><span lang="en">Questions</span></a>
-      <a href="geprueft/"><span lang="de">Geprüft</span><span lang="en">Tested</span></a>
+      <a href="geprueft/"><span lang="de">Spiele</span><span lang="en">Games</span></a>
       <a href="https://github.com/LordHayne/Nightforge">GitHub</a>
     </nav>
     <div class="nav-end">
@@ -105,7 +105,8 @@
 <section class="hero" id="top">
   <div class="wrap hero-in reveal">
     <p class="wordmark"><svg class="wordmark-mark" aria-hidden="true"><use href="#mark"/></svg>Nightforge</p>
-    <h1 class="hero-title"><span lang="de">Deine Spiele von Steam, Epic und GOG auf dem Mac, auch mit dem Controller vom Sofa aus.</span><span lang="en">Your Steam, Epic and GOG games on your Mac, also from the sofa with a controller.</span></h1>
+    <h1 class="hero-title"><span lang="de">Deine Spiele auf dem Mac</span><span lang="en">Your games on your Mac</span></h1>
+    <p class="hero-sub"><span lang="de">Steam, Epic und GOG in einer Bibliothek.</span><span lang="en">Steam, Epic and GOG in one library.</span></p>
     <div class="cta">
       <a class="btn btn-gold btn-lg" href="https://github.com/LordHayne/Nightforge/releases/latest" data-dmg="show-install"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg><span lang="de">Für den Mac laden</span><span lang="en">Download for Mac</span></a>
     </div>
@@ -119,32 +120,74 @@
       <img lang="en" src="img/shots/pad-en-800.webp" srcset="img/shots/pad-en-800.webp 800w, img/shots/pad-en-1400.webp 1400w" sizes="(min-width: 1052px) 960px, calc(100vw - 38px)" width="1400" height="790" loading="lazy" decoding="async" alt="Home with OxyRail, a connected DualSense and its battery level at the bottom left">
     </div>
     <div class="tv-foot" aria-hidden="true"></div>
-    <figcaption><span lang="de">Die Startseite mit einem verbundenen DualSense.</span><span lang="en">Home with a DualSense connected.</span></figcaption>
   </figure>
 </section>
 
-<section class="section">
-  <div class="wrap narrow">
-    <ul class="grid4 reveal">
-      <li class="tile tile-lit">
-        <svg class="tile-i" aria-hidden="true"><use href="#i-pad"/></svg>
-        <h2><span lang="de">Konsolenmodus</span><span lang="en">Console mode</span></h2>
-        <p><span lang="de">Verbindest du einen Controller, fragt Nightforge einmal nach dem Konsolenmodus. Dann füllt es den Bildschirm, auch am Fernseher, und das Dock bleibt beim Spielen weg. Spiele wählst, lädst und startest du mit dem Controller. Zum Anmelden brauchst du je nach Store noch eine Tastatur.</span><span lang="en">When you connect a controller, Nightforge asks once about console mode. It then fills the screen, a TV too, and the Dock stays away while you play. You pick, download and start games with the controller. Some stores still need a keyboard to sign in.</span></p>
-      </li>
+<!-- One picture, one line, one sentence each; what's behind them stands in the questions. -->
+<section class="stages">
+  <div class="wrap">
+    <article class="stage stage-start reveal">
+      <p class="tag">Nightforge Smart Start</p>
+      <h2><span lang="de">Stellt Windows-Spiele vor dem Start ein</span><span lang="en">Sets up Windows games before they start</span></h2>
+      <p><span lang="de">Was ein Spiel braucht, liest Nightforge aus seinen Dateien.</span><span lang="en">Nightforge reads what a game needs from its files.</span></p>
+      <a class="more" href="faq/#start"><span lang="de">So funktioniert es</span><span lang="en">How it works</span> <span aria-hidden="true">›</span></a>
+      <div class="route" aria-hidden="true">
+        <ul class="route-in"><li>Unreal Engine</li><li>DirectX 12</li><li>64 Bit</li></ul>
+        <span class="route-line"></span>
+        <svg class="route-mark"><use href="#mark"/></svg>
+        <span class="route-line"></span>
+        <span class="route-out"><svg class="i"><use href="#i-play"/></svg><span lang="de">Spielen</span><span lang="en">Play</span></span>
+      </div>
+    </article>
+
+    <article class="stage stage-vr reveal">
+      <p class="tag"><span lang="de">In Arbeit für 0.4</span><span lang="en">In the works for 0.4</span></p>
+      <h2><span lang="de">VR vom Mac auf die Quest</span><span lang="en">VR from your Mac to the Quest</span></h2>
+      <p><span lang="de">Im Prototyp läuft das erste Spiel schon in der Brille.</span><span lang="en">In the prototype, the first game already runs in the headset.</span></p>
+      <a class="more" href="faq/#vr"><span lang="de">Zum Stand</span><span lang="en">Where it stands</span> <span aria-hidden="true">›</span></a>
+      <svg class="visor" viewBox="0 0 520 250" aria-hidden="true">
+        <path class="visor-strap" d="M70 120C96 6 424 6 450 120"/>
+        <path class="visor-body" d="M126 66h268c42 0 70 28 70 70v14c0 44-28 74-72 74h-36c-22 0-36-9-47-25l-14-20c-14-20-56-20-70 0l-14 20c-11 16-25 25-47 25h-36c-44 0-72-30-72-74v-14c0-42 28-70 70-70z"/>
+        <path class="visor-shine" d="M128 74h264c36 0 62 22 64 58"/>
+        <svg x="233" y="88" width="54" height="70"><use href="#mark"/></svg>
+      </svg>
+    </article>
+
+    <article class="stage stage-games reveal">
+      <h2><span lang="de"><span data-games>33</span> geprüfte Spiele</span><span lang="en"><span data-games>33</span> tested games</span></h2>
+      <a class="more" href="geprueft/"><span lang="de">Alle ansehen</span><span lang="en">See them all</span> <span aria-hidden="true">›</span></a>
+      <ul class="covers" aria-hidden="true">
+        <!-- covers: written by scripts/site-games.py -->
+        <li><span class="cover" style="--h:48"><span class="cover-tag">Epic</span><span class="cover-name">Hogwarts Legacy</span></span></li>
+        <li><span class="cover" style="--h:26"><span class="cover-tag">Steam</span><span class="cover-name">Overwatch</span></span></li>
+        <li><span class="cover" style="--h:300"><span class="cover-tag">Mac</span><span class="cover-name">No Man’s Sky</span></span></li>
+        <li><span class="cover" style="--h:5"><span class="cover-tag">Epic</span><span class="cover-name">Control</span></span></li>
+        <li><span class="cover" style="--h:325"><span class="cover-tag">Steam</span><span class="cover-name">It Takes Two</span></span></li>
+        <li><span class="cover" style="--h:155"><span class="cover-tag">Mac</span><span class="cover-name">Valheim</span></span></li>
+        <li><span class="cover" style="--h:355"><span class="cover-tag">Steam</span><span class="cover-name">REANIMAL</span></span></li>
+        <li><span class="cover" style="--h:60"><span class="cover-tag">Steam</span><span class="cover-name">Metal Gear Solid V</span></span></li>
+        <!-- /covers -->
+      </ul>
+    </article>
+
+    <ul class="trio reveal">
       <li class="tile">
-        <svg class="tile-i" aria-hidden="true"><use href="#i-layers"/></svg>
-        <h2><span lang="de">Steam, Epic und GOG an einem Ort</span><span lang="en">Steam, Epic and GOG in one place</span></h2>
-        <p><span lang="de">Deine Spiele stehen als Cover in einer Bibliothek. Epic- und GOG-Spiele lädt und startet Nightforge selbst, ohne Epic-Launcher und GOG Galaxy. Angemeldet wird im Fenster des jeweiligen Stores.</span><span lang="en">Your games sit as covers in one library. Nightforge downloads and starts Epic and GOG games itself, without the Epic launcher or GOG Galaxy. You sign in in each store’s own window.</span></p>
+        <svg class="tile-i" aria-hidden="true"><use href="#i-pad"/></svg>
+        <h2><span lang="de">Vom Sofa aus</span><span lang="en">From the sofa</span></h2>
+        <p><span lang="de">Mit dem Controller füllt Nightforge den Fernseher.</span><span lang="en">With a controller, Nightforge fills the TV.</span></p>
+        <a class="more" href="faq/#controller"><span lang="de">Controller und TV</span><span lang="en">Controller and TV</span> <span aria-hidden="true">›</span></a>
       </li>
       <li class="tile">
         <svg class="tile-i" aria-hidden="true"><use href="#i-mac"/></svg>
-        <h2><span lang="de">Die Mac-Version zuerst</span><span lang="en">Mac version first</span></h2>
-        <p><span lang="de">Gibt es ein Spiel auch für den Mac, nimmt Nightforge in der Regel diese Version. Auf die Windows-Version weicht es aus, wenn die Mac-Version gleich nach dem Start endet oder für heutige Macs zu alt ist.</span><span lang="en">When a game also comes for the Mac, Nightforge usually takes that version. It switches to the Windows version if the Mac one ends right after starting or is too old for today’s Macs.</span></p>
+        <h2><span lang="de">Mac-Versionen zuerst</span><span lang="en">Mac versions first</span></h2>
+        <p><span lang="de">Windows kommt nur, wenn es keine gibt oder sie nicht startet.</span><span lang="en">Windows only steps in when there is none or it won’t start.</span></p>
+        <a class="more" href="faq/#versions"><span lang="de">Mac oder Windows</span><span lang="en">Mac or Windows</span> <span aria-hidden="true">›</span></a>
       </li>
       <li class="tile">
         <svg class="tile-i" aria-hidden="true"><use href="#i-heart"/></svg>
-        <h2><span lang="de">Kostenlos und Open Source</span><span lang="en">Free and open source</span></h2>
-        <p><span lang="de">Nightforge ist kostenlos und bleibt es, ohne Werbung und ohne Spenden. Es braucht kein eigenes Konto und sendet keine Telemetrie. Der Quellcode steht unter der GPL-3.0 auf GitHub.</span><span lang="en">Nightforge is free and stays free, with no ads and no donations. It needs no account of its own and sends no telemetry. The source is on GitHub under the GPL-3.0.</span></p>
+        <h2><span lang="de">Kostenlos</span><span lang="en">Free</span></h2>
+        <p><span lang="de">Ohne Werbung und ohne eigenes Konto. Der Code steht auf GitHub.</span><span lang="en">No ads and no account of its own. The code is on GitHub.</span></p>
+        <a class="more" href="faq/#privacy"><span lang="de">Datenschutz</span><span lang="en">Privacy</span> <span aria-hidden="true">›</span></a>
       </li>
     </ul>
   </div>
@@ -161,25 +204,16 @@
     <div class="two">
       <div>
         <h2><span lang="de">Beim ersten Öffnen</span><span lang="en">The first time you open it</span></h2>
-        <p><span lang="de">Zieh Nightforge in den Programme-Ordner und öffne es. Weil Nightforge nicht bei Apple registriert ist, hält macOS es zunächst an: Wähle unter <b>Systemeinstellungen › Datenschutz &amp; Sicherheit</b> dann <b>Dennoch öffnen</b>.</span><span lang="en">Drag Nightforge into Applications and open it. Since Nightforge isn’t registered with Apple, macOS stops it at first: go to <b>System Settings › Privacy &amp; Security</b> and choose <b>Open Anyway</b>.</span></p>
+        <p><span lang="de">macOS hält Nightforge einmal an. Erlaube es unter <b>Systemeinstellungen › Datenschutz &amp; Sicherheit</b> mit <b>Dennoch öffnen</b>.</span><span lang="en">macOS stops Nightforge once. Allow it in <b>System Settings › Privacy &amp; Security</b> with <b>Open Anyway</b>.</span></p>
       </div>
       <div>
-        <h2><span lang="de">Danach</span><span lang="en">After that</span></h2>
-        <p><span lang="de">Nightforge richtet die Engine, eine Windows-Umgebung und Steam ein. Du meldest dich in Steams eigenem Fenster an. Epic Games und GOG verbindest du in den Einstellungen, wenn du magst.</span><span lang="en">Nightforge sets up the engine, a Windows environment and Steam. You sign in in Steam’s own window. Connect Epic Games and GOG in Settings if you like.</span></p>
+        <h2><span lang="de">Was nicht geht</span><span lang="en">What doesn’t work</span></h2>
+        <p><span lang="de">Windows-Spiele mit Easy Anti-Cheat oder BattlEye laufen online nicht. Nightforge sagt es dir vor dem Download.</span><span lang="en">Windows games with Easy Anti-Cheat or BattlEye don’t run online. Nightforge tells you before you download.</span></p>
       </div>
-    </div>
-    <div class="limit">
-      <h2><span lang="de">Was nicht geht</span><span lang="en">What doesn’t work</span></h2>
-      <p><span lang="de">Nicht jedes Spiel läuft. Die Windows-Versionen von Online-Spielen mit Easy Anti-Cheat oder BattlEye gehen auf dem Mac nicht, Nightforge sagt dir das vor dem Download.</span><span lang="en">Not every game runs. The Windows versions of online games with Easy Anti-Cheat or BattlEye don’t work on a Mac, and Nightforge tells you before you download.</span></p>
-    </div>
-    <div class="limit">
-      <h2><span lang="de">Woran wir arbeiten</span><span lang="en">What we’re working on</span></h2>
-      <p><span lang="de">VR-Spiele von Steam auf der Meta Quest, direkt vom Mac. Noch ohne Termin.</span><span lang="en">Steam VR games on the Meta Quest, straight from the Mac. No date yet.</span></p>
     </div>
     <p class="more-links">
       <a href="faq/#terminal"><span lang="de">Mit dem Terminal installieren</span><span lang="en">Install from Terminal</span> <span aria-hidden="true">›</span></a>
       <a href="faq/"><span lang="de">Alle Fragen und Grenzen</span><span lang="en">All questions and limits</span> <span aria-hidden="true">›</span></a>
-      <a href="geprueft/"><span lang="de">Geprüfte Spiele</span><span lang="en">Tested games</span> <span aria-hidden="true">›</span></a>
     </p>
   </div>
 </section>

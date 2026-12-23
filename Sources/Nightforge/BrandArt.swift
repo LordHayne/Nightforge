@@ -5,7 +5,7 @@ import AppKit
 /// scripts/render-brand.swift (the app icon, the README banner, the DMG window).
 enum BrandArt {
     static let seamBlue = NSColor(srgbRed: 0.18, green: 0.48, blue: 1.0, alpha: 1)
-    /// The wordmark's light grey and the blue-grey of the line under it ("EVERY GAME. ONE PLACE.").
+    /// The wordmark's light grey and the blue-grey of the line under it ("YOUR GAMES ON YOUR MAC").
     static let wordmark = NSColor(white: 0.9, alpha: 1)
     static let tagline = NSColor(srgbRed: 0.55, green: 0.66, blue: 0.86, alpha: 1)
 

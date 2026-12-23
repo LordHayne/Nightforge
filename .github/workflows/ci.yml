@@ -68,3 +68,7 @@ jobs:
       # release.yml looks for each of them in the build: the finished build tracks nothing.
       - name: Test switches stay out of a release
         run: python3 -m unittest tests/test_release_switches.py
+
+      # The games on the site come from site/geprueft/spiele.json: sound entries, and pages that match them.
+      - name: Site games
+        run: python3 -m unittest tests/test_site_games.py
