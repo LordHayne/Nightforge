@@ -58,9 +58,42 @@ Stand e6f9d092. HDMI-Wechsel, Vollbild, Lizenzfenster und Controller gingen. Das
 - [x] **„Läuft – zum Spiel wechseln“ nach dem Beenden:** `EpicWebHelper.exe`, der Browser im Spiel, startet seinen Grafik-Helfer beim Beenden
       noch einmal. Das Beenden schaut jetzt nach (`GameProcesses.endGame`), ein Browser-Helfer allein zählt nie als Spiel, und was nach einem
       Spielende von selbst übrig bleibt, wird beendet (`leftBehind`).
-- [ ] **Menü im Spiel zu groß** (Thomas: „viel zu groß“) und **Leistungsanzeige sofort schalten** (zum zweiten Mal gewünscht): siehe unten.
+- Menü im Spiel zu groß, Leistungsanzeige sofort schalten: nächster Abschnitt.
 - Lautstärke fehlt im Menü am Fernseher, weil HDMI dem Mac keine stellbare Lautstärke gibt; der Receiver regelt sie.
 - [ ] Live: ✕ in REANIMALs Menü, Beenden und danach „Spielen“ auf dem Knopf.
+
+## Controller und Menü nach dem Fernsehtest (Thomas 23.12. 22:27–22:36, `claude/ein-aus-04`)
+
+**Tastenhinweise geprüft, jede Ansicht gegen das, was der Druck im Code tut:**
+
+| Falsch oder unsinnig | Änderung |
+|---|---|
+| In Einstellungen, Spieloptionen und allen Dialogen nannte die Leiste die Tasten der Seite dahinter, Ⓑ zum Beispiel „Zu den Spielen“ | „Schließen“, in den Spieloptionen „Abbrechen“ (Ⓑ verwirft dort) |
+| Wartet Nightforge auf Steam, bricht Ⓑ den Start ab; da stand „Startseite“ oder „Bibliothek“ | „Abbrechen“ |
+| „Ein/Aus“ stand auch da, während ein Spiel läuft; der Druck tat nichts | steht dann nicht mehr da |
+| „Auswählen“ hieß mal Ⓐ, mal der Stick | nur noch Ⓐ; der Stick wird nicht mehr erklärt |
+| Startseite: △ öffnet Suche oder Update-Liste, stand aber nicht da | steht da |
+| Spielseite: sobald ein Knopf markiert war (fast immer), fehlten ☰ „Optionen“ und das Scrollen | stehen immer da |
+| Markierter großer Knopf: „Auswählen“ | sein Wort („Spielen“, „Download“ …) |
+| Bibliothek ohne Treffer: „Öffnen“ | steht nicht da |
+| Einstellungen: L1/R1 wechseln den Reiter, das stand nirgends | L1 und R1 neben den Reitern, wie oben bei Startseite und Bibliothek |
+| Reihenfolge je Seite verschieden | überall: Ⓐ, Details, Optionen, Suche, Ein/Aus, zuletzt Ⓑ |
+
+Das Wort für Ⓑ kommt jetzt aus derselben Regel wie der Druck (`PadRules.back` und `backHint`), `tests/PadRulesTest` hält beides zusammen.
+- [ ] **Einstellungen direkt mit dem Pad:** Ein/Aus-Taste (Create, View) gehalten, kurz wie bisher das Blatt. Wie ☰: kurz Optionen, gehalten Schnellmenü.
+- [ ] Bauen, ansehen (Startseite, Bibliothek, Spielseite, Einstellungen in 1080p und im kleinen Fenster), ganze Kette, live.
+- [ ] Erster Start: Ⓑ auf der Seite der vier Stores geht weiter statt zurück. So gebaut, passt aber nicht zu „Ⓑ zurück“; nach 0.4.0 ansehen.
+
+**Menü im Spiel zu groß:** Zwei Vergrößerungen lagen übereinander. Die Maße des Menüs sind schon die eines Fernsehers, dazu kam die Textstufe für
+Fernseher (1,35). Auf 1080p ist es ein Drittel des Bildes breit.
+- [ ] Drei Varianten liegen bei Thomas zur Wahl: schmales Blatt, Karte oben rechts, Leiste unten.
+- [ ] In jeder: „Bildschirmfoto“ nur, wenn die Erlaubnis da ist, keine Erklärung im Menü. „Gilt ab dem nächsten Start.“ höchstens einmal.
+
+**Leistungsanzeige sofort im Spiel** (Thomas zum zweiten Mal, zuerst 13.12.):
+- [ ] Metal lädt Apples Anzeige nur, wenn das Spiel sein Gerät anlegt. Ein- und ausblenden geht danach jederzeit, aber nur im Prozess des
+      Spiels (`developerHUDProperties` der Metal-Ebene). Nightforges eigene Bibliothek läuft dort schon (`hide-steam-dock.dylib`). Plan: Sie lässt die
+      Anzeige beim Start versteckt laden und schaltet sie auf Zuruf, gleich für DXMT, D3DMetal und DXVK. Vorher messen, was die versteckte
+      Anzeige kostet. Nie bei Spielen mit Anti-Cheat. Geht es nicht, zeichnet Nightforge selbst eine schmale Zeile mit Bildern pro Sekunde.
 
 ## Audit der Anzeigen (Thomas 23.12.: „einen kompletten audit … um solche kleine fehler zu finden“, `claude/ein-aus-04`)
 
