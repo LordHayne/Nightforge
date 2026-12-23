@@ -126,6 +126,8 @@ verlangt es einmal die Verknüpfung von Steam und PlayStation im Browser und zei
       Sieht man DLSS über MetalFX arbeiten, bekommt das Profil `dlss: true`.
 - [x] Shader: D3DMetals Cache (`C/d3dm/GoWR.exe`, 1,9 GB) bleibt über Neustarts und wächst weiter. Die Hänger von 0,2 bis 5,3 s kamen mit dem Wechsel auf
       „Hoch“ um 23:26, nach dem nächsten Start keine über 0,05 s.
+- [x] Ruckeln bei flackerndem Licht in einer Zwischensequenz (23:53): 30 Bilder durch Nightforges Limit, dazu ein Abstand von 52 ms in der Minute, in der D3DMetal
+      neue Shader schrieb (23:53:34). Mit Limit 60 noch einmal ansehen.
 - [ ] Nach einem macOS-Update verwirft D3DMetal den Cache. Vor dem ersten Start danach sagen, dass er länger dauert (prüfen, ob der Hinweis „bereitet
       Shader vor“ das schon abdeckt).
 - [ ] Stimmt die Vermutung, soll Nightforge das selbst richten: Ein Spiel, das wegen `SteamDeck=1` niedrig startet, bekommt vor dem ersten Start eine
@@ -3377,8 +3379,8 @@ Eigene Unix-Module über die gepinnte Runtime 4.7.3, nach dem Vorbild von `gamep
   - Nach dem Bau prüfen: SpatialMixer und HALOutput nehmen `WAVE_7_1` an (kleine Probe), jeder Kanal kommt aus dem
     richtigen Lautsprecher, 5.1-Ton landet nicht nur vorne. Hören kann das nur Thomas.
   - **Wines Mischer (23.12., offline nachgerechnet):** Passt das Format des Spiels nicht zum Gerät, legte er alles auf die zwei vorderen
-    Lautsprecher, auch Mitte und Surround, und ließ den Tiefton weg. Der Patch stellt ihn für mehr als zwei Lautsprecher um; dieser Teil ist
-    noch nicht gebaut.
+    Lautsprecher, auch Mitte und Surround, und ließ den Tiefton weg. Der Patch stellt ihn für mehr als zwei Lautsprecher um; mit gebaut,
+    noch in keinem Spiel gehört.
   - [ ] **Stimme vorne rechts statt aus der Mitte (Thomas, 23.12., God of War, 5.1, ohne den Patch):** Wine meldet 0x3F, der Denon hat L R LFE C Ls Rs.
         Passt das Format, geht es ohne Mischer hin, und Apples Umrechner setzt die Mitte richtig. Ohne Umsetzung käme sie aus dem Subwoofer, über
         den Mischer aus beiden vorderen Lautsprechern gleich laut. „Nur rechts“ erklärt nichts davon.
