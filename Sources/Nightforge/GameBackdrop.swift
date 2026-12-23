@@ -260,12 +260,29 @@ enum GameBackdrop {
     /// The screen's place on the page, from the page's top left.
     nonisolated static func part(of page: CGRect, over bounds: CGRect) -> CGRect { bounds.offsetBy(dx: -page.minX, dy: -page.minY) }
 
-    /// Back to where it was put, if it isn't there. By the difference to where the window server has it: AppKit turns a frame
-    /// at the main display's height, and learns of a new one a moment after the display has it.
+    /// Back to where it was put, if it isn't there, with a look every 50 ms for a second. By the difference to where the window
+    /// server has it: AppKit turns a frame at the main display's height, and learns of a new one a moment after the display has
+    /// it. Never two moves in a row without a pause between them: told twice of one change, the page was put back twice by the
+    /// place it had before, AppKit took its own move back as well, and what's on it stood 764 points too low until the curtain
+    /// went, 2.5 s later (Kingdom Come, 23.12.2026). Nothing shows meanwhile (`spread`).
     private static func hold(_ window: NSWindow, at page: CGRect) {
-        guard let now = standing(window), now.origin != page.origin else { return }
-        window.setFrameOrigin(NSPoint(x: window.frame.minX + page.minX - now.minX, y: window.frame.minY + now.minY - page.minY))
-        GameLog.note("The page was moved with the screen, by \(Int(now.minX - page.minX)),\(Int(now.minY - page.minY)): put back")
+        puttingBack = Task {
+            for _ in 0..<20 {
+                try? await Task.sleep(for: .milliseconds(50))
+                guard !Task.isCancelled, window.isVisible, let now = standing(window) else { return }
+                guard let back = back(window.frame.origin, standing: now.origin, page: page.origin) else { continue }
+                window.setFrameOrigin(back)
+                GameLog.note("The page was moved with the screen, by \(Int(now.minX - page.minX)),\(Int(now.minY - page.minY)): put back")
+            }
+        }
+    }
+
+    private static var puttingBack: Task<Void, Never>? { didSet { oldValue?.cancel() } }
+
+    /// Where a window at `origin` (AppKit's, y up) has to go for the window server to have it at `page`, when it has it at
+    /// `standing` (both y down). nil: it's there.
+    nonisolated static func back(_ origin: CGPoint, standing: CGPoint, page: CGPoint) -> CGPoint? {
+        standing == page ? nil : CGPoint(x: origin.x + page.x - standing.x, y: origin.y + standing.y - page.y)
     }
 
     /// Where the page really stands, by the window server.

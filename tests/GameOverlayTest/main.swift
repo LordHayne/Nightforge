@@ -874,6 +874,16 @@ struct GameOverlayTest {
             let page = GameBackdrop.spread(over: small, others: others)
             check(page.contains(small) && !others.contains { $0.intersects(page) }, "displays \(mask): its screen, and no other")
         }
+        // The window server's place for an AppKit origin, at the main display's height AppKit knows of.
+        func stands(_ origin: CGPoint, height: CGFloat, known: CGFloat) -> CGPoint { CGPoint(x: origin.x, y: known - origin.y - height) }
+        let page = GameBackdrop.spread(over: small, others: []), put = GameBackdrop.appKitFrame(bounds: page, mainHeight: 982).origin
+        check(GameBackdrop.back(put, standing: page.origin, page: page.origin) == nil, "where it was put: left alone")
+        for known: CGFloat in [600, 720, 1080, 2160] {
+            let moved = stands(put, height: page.height, known: known)
+            let back = GameBackdrop.back(put, standing: moved, page: page.origin)
+            check(back.map { stands($0, height: page.height, known: known) } == page.origin, "AppKit at a height of \(Int(known)): back in one move")
+        }
+        check(GameBackdrop.back(CGPoint(x: 5, y: 7), standing: CGPoint(x: 30, y: 0), page: .zero) == CGPoint(x: -25, y: 7), "moved to the side")
         check(GameBackdrop.part(of: GameBackdrop.spread(over: beside, others: [small]), over: beside) == CGRect(x: 0, y: far, width: 1920, height: 1080),
               "what's on it is laid out where the screen is")
         check(GameBackdrop.waits(for: modes[0], laidOut: small.size), "less of it shows: its content waits a moment, the game may only try the mode")
