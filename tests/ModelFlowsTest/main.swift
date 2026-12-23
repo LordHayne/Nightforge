@@ -715,6 +715,43 @@ func scansInLine() {
     check(model.openSheets.isEmpty, "all of them go, and closing twice changes nothing: \(model.openSheets)")
 }
 
+/// The power sheet as the pad and the keyboard go through it: open on the first line, ask in the same sheet, back to
+/// where the highlight was.
+@MainActor func powerMenu() async {
+    clean()
+    ModelWorld.steamGame(870_780, "Control")
+    let model = LibraryModel()
+    await ModelWorld.scan(model)
+    let focus = PadFocus.shared
+    focus.focus("top.settings")
+    model.openPowerMenu(byPad: true)
+    check(model.showsPowerMenu && model.pendingPower == nil, "it opens with its lines")
+    check(focus.focused == "power.sleep", "by pad the highlight is on the first one: \(focus.focused ?? "none")")
+    model.askPower(.quitNightforge)
+    check(model.showsPowerMenu && model.pendingPower == .quitNightforge, "a line asks in the same sheet")
+    check(focus.focused == "power.cancel", "with the highlight on Cancel")
+    model.closePowerMenu()
+    check(!model.showsPowerMenu && model.pendingPower == .quitNightforge, "called off: the question stays its own until the sheet has gone")
+    model.confirmPower()
+    check(!model.showsPowerMenu, "a press that came too late does nothing")
+    model.powerMenuClosed()
+    check(model.pendingPower == nil && focus.focused == "top.settings", "and the highlight is back where it was")
+
+    focus.clear()
+    model.openPowerMenu()
+    check(model.showsPowerMenu && focus.focused == nil, "by mouse: no highlight")
+    model.askPower(.sleepMac)
+    check(focus.focused == nil, "nor on its question")
+    model.closePowerMenu()
+    model.powerMenuClosed()
+
+    model.errorMessage = "Something to read first"
+    model.openPowerMenu(byPad: true)
+    check(!model.showsPowerMenu, "not over another sheet")
+    model.errorMessage = nil
+    focus.clear()
+}
+
 /// The launch option row on a Steam game's page (SteamLaunchChoice): Thomas found it missing on the Wukong benchmark's page
 /// (28.11.2026) though Steam has two options for it there. The row read the options itself, in a task on a Group that is
 /// empty until they're read – and SwiftUI runs no task on an empty Group. The page laid out off screen, like a window.
@@ -761,6 +798,7 @@ func scansInLine() {
     static func main() async {
         await ModelWorld.begin()
         quitClosesEverySheet()
+        await powerMenu()
         await downloads()
         await staysOnItsGame()
         await marks()

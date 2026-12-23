@@ -210,6 +210,8 @@ struct LibraryView: View {
             }
         }
         .sheet(isPresented: $model.showsPowerMenu, onDismiss: { model.powerMenuClosed() }) { PowerSheet() }
+        // A game came up from elsewhere (the Dock, a notification): it ends through the overlay, not from here.
+        .onChange(of: model.gameOnScreen) { _, on in if on { model.closePowerMenu() } }
         .sheet(isPresented: $model.offersConsoleMode) {
             // Console mode, variant A (the user's choice of 22.11.2026): the glass question, with the pad A takes it, B is
             // Not Now (GlassQuestion's own way back).
