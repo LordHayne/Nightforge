@@ -3347,6 +3347,20 @@ Eigene Unix-Module über die gepinnte Runtime 4.7.3, nach dem Vorbild von `gamep
   winecoreaudio.so), exportierte Symbole, Bibliotheken und rpaths wie beim Original. Nicht unter Wine ausgeführt.
 - [x] (erledigt: enginefix-winecx4.7.3-4 steht im Manifest, geprüft 20.12.) Zweig pushen (Sache des Nutzers): `enginefix.yml` baut und prüft; veröffentlicht wird erst von `main`, danach Bot-PR der
   Komponentenliste und Signieren.
+- [ ] **7.1 am AV-Receiver: Windows-Spiele bekommen die falsche Anordnung (23.12., TV-Runde, God of War Ragnarök):**
+  Das Spiel bietet Surround an, am DENON kommt laut Thomas nur Stereo an.
+  - Gelesen, ohne etwas zu ändern: macOS sendet 8 Kanäle, 48 kHz, 24 Bit, Anordnung L R LFE C Ls Rs Rls Rrs (echtes 7.1
+    mit hinteren Lautsprechern). Wines `ca_channel_layout_to_channel_mask` kennt Rls und Rrs (Labels 33 und 34) nicht,
+    lässt sie weg und rundet auf 8 Kanäle mit Maske 0xFF, das alte „7.1 wide“. So steht es in `system.reg`.
+  - Vermutung, nicht belegt: Die Tontechnik des Spiels kennt 0xFF nicht und fällt auf Stereo zurück.
+  - Patch geschrieben, **nicht gebaut**: `engine/patches/winecx-winecoreaudio-home-theater-71.patch`. Mit hinterem Paar
+    werden Ls und Rs die seitlichen Lautsprecher, die Maske ist 0x63F. Ein Strom mit dieser Maske bekommt CoreAudios
+    Anordnung `WAVE_7_1`. 5.1 und Stereo bleiben, wie sie sind. Gilt für jedes Windows-Spiel an so einem Gerät.
+  - Nach dem Bau prüfen: SpatialMixer und HALOutput nehmen `WAVE_7_1` an (kleine Probe), jeder Kanal kommt aus dem
+    richtigen Lautsprecher, 5.1-Ton landet nicht nur vorne. Hören kann das nur Thomas.
+  - Offen: Was meldet macOS, wenn für 8 Kanäle „5.1 Surround“ eingestellt ist? Bleiben es 8 Beschreibungen, zwei davon
+    unbenutzt, rundet Wine auch das auf 0xFF. Dann nur die benutzten Kanäle zählen.
+  - Auslieferung wie jede Änderung am `enginefix` (LGPL): erst mit Thomas' Ja.
 - [ ] Live (`docs/LIVETEST-0.3.7.md`): im laufenden Spiel Kopfhörer verbinden und trennen, in einem 64-Bit-Spiel auf
   D3DMetal und einem DXMT-Spiel; danach Steam beenden und prüfen, dass kein Wine-Prozess mit voller Last zurückbleibt.
 
@@ -5270,7 +5284,7 @@ Cloud-Session ihre erste Zeile.
     - D3DMetal-Version pro Spiel.
     - Offene Daten (highball-db, umu-database) neben den eigenen Profilen.
   - **Ton am AV-Receiver:** Wines winecoreaudio rundet Heimkino-7.1 laut Code auf das alte „7.1 wide“. Das passt
-    zur Kanalmaske 0xFF, die der DENON hier meldet. Apple empfiehlt in Audio-MIDI-Setup „7.1 Rear Surround“. Wine 11
+    zur Kanalmaske 0xFF, die der DENON hier meldet (Ursache und Patch: „7.1 am AV-Receiver“, 23.12.). Apple empfiehlt in Audio-MIDI-Setup „7.1 Rear Surround“. Wine 11
     behebt vertauschte Center-/LFE-Kanäle, Knacksen (11.16) und den Downmix (11.21). Idee: ein „Audio-Doktor“ vor dem
     Start, der vor 7.1 wide und Stereo-Aushandlung warnt.
   - Risiken:

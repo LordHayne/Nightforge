@@ -6,8 +6,9 @@ name: Build engine fixes (winecx)
 #   (winecx-ntdll-msync-alert-fd.patch), and threads spun on a core once the wineserver was gone
 #   (winecx-ntdll-msync-server-gone.patch),
 # - winecoreaudio.so: Wine 11.21's SpatialMixer downmix for 5.1/7.1 streams the device's layout
-#   doesn't match (winecx-winecoreaudio-spatialmixer.patch), and sound that moves to the new output
-#   device when headphones come or go (winecx-winecoreaudio-follow-default.patch).
+#   doesn't match (winecx-winecoreaudio-spatialmixer.patch), sound that moves to the new output
+#   device when headphones come or go (winecx-winecoreaudio-follow-default.patch), and an AV receiver's
+#   7.1 reported as Windows' 7.1 with side speakers (winecx-winecoreaudio-home-theater-71.patch).
 # scripts/build-enginefix.sh does the build; this checks the results against the runtime's own
 # files and runs them under Wine. Published as one release asset that components/manifest.json
 # points to ('enginefix') – from main only, so a run on another branch just checks that it builds.

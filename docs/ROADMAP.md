@@ -219,6 +219,8 @@ Ragnarök, 23.12.): Sonys Zusatzprogramm wird weggelassen, das Bild bleibt beim 
 - [ ] Ton am AV-Receiver: ein „Audio-Doktor“ vor dem Start, der warnt, wenn Wine „7.1 wide“ oder Stereo
       aushandelt, und eine Lösung anbietet. Vorher der DENON-Vergleich (a: wie jetzt, b: 2 Kanäle,
       c: „7.1 Rear Surround“), `docs/recherche/engines.md` › Audio.
+      23.12.: Ursache gefunden, Patch `winecx-winecoreaudio-home-theater-71` geschrieben, nicht gebaut
+      (`docs/TODO.md`, „7.1 am AV-Receiver“). Kommt der Ton damit richtig an, entfällt der „Audio-Doktor“.
 - [ ] Spiele, die einen Fremd-Launcher brauchen, als Steam-Fassung ohne Launcher freischalten (Overwatch 2,
       Diablo IV, D2R). Danach Rockstar über Steam (nur Story), dann über Epic (`docs/recherche/launcher.md`).
 - [ ] Das große Controller-Overlay (heute die kleine Fassung mit L3+R3).

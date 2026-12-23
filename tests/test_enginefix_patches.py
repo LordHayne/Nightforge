@@ -26,6 +26,11 @@ class EnginefixPatches(unittest.TestCase):
         self.assertLess(names.index("winecx-winecoreaudio-spatialmixer"),
                         names.index("winecx-winecoreaudio-follow-default"))
 
+    def test_home_theater_sits_on_both(self):
+        names = applied()
+        self.assertLess(names.index("winecx-winecoreaudio-follow-default"),
+                        names.index("winecx-winecoreaudio-home-theater-71"))
+
 
 if __name__ == "__main__":
     unittest.main()

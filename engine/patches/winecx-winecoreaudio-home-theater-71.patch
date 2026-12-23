@@ -1,0 +1,101 @@
+winecoreaudio.drv: a home theater's 7.1 is Windows' 7.1 with side speakers (0x63F), not the old "7.1 wide".
+
+An AV receiver on HDMI has the layout L R LFE C Ls Rs Rls Rrs (read from a DENON-AVR on macOS 27.3, 23.12.2026). Wine
+doesn't know Rls and Rrs (RearSurroundLeft/Right, labels 33 and 34), drops them and rounds what's left with its eight
+channels to 0xFF: two speakers beside the center instead of the side pair. Windows retired that layout with Vista, and
+games whose sound engine doesn't know it can fall back to stereo (God of War Ragnarok, not proven). Now the mask is 0x63F.
+A stream with that mask gets CoreAudio's layout for it, WAVE_7_1: as a bitmap its side pair would be the "surround direct"
+speakers, which the device's layout doesn't have. 5.1 and stereo stay as they were.
+Goes on top of winecx-winecoreaudio-spatialmixer.patch and -follow-default.patch; dlls/winecoreaudio.drv/coreaudio.c only.
+Nightforge, December 2026; LGPL-2.1-or-later like Wine.
+
+diff --git a/dlls/winecoreaudio.drv/coreaudio.c b/dlls/winecoreaudio.drv/coreaudio.c
+index 8aef4d8813e01c78d19d4013fa22c7408b1ce674..8e475cac96e46dca705b656f83002b71d520d7f1 100644
+--- a/dlls/winecoreaudio.drv/coreaudio.c
++++ b/dlls/winecoreaudio.drv/coreaudio.c
+@@ -700,6 +700,15 @@ static UINT ca_channel_layout_to_channel_mask(const AudioChannelLayout *layout)
+ {
+     int i;
+     UINT mask = 0;
++    BOOL rear = FALSE;
++
++    /* Nightforge: a home theater's 7.1 (HDMI) has the surrounds at the sides and a pair behind the listener.
++     * Without a rear pair the surrounds stay the back speakers, as before (5.1). */
++    for (i = 0; i < layout->mNumberChannelDescriptions; ++i) {
++        if (layout->mChannelDescriptions[i].mChannelLabel == kAudioChannelLabel_RearSurroundLeft ||
++                layout->mChannelDescriptions[i].mChannelLabel == kAudioChannelLabel_RearSurroundRight)
++            rear = TRUE;
++    }
+ 
+     for (i = 0; i < layout->mNumberChannelDescriptions; ++i) {
+         switch (layout->mChannelDescriptions[i].mChannelLabel) {
+@@ -710,9 +719,11 @@ static UINT ca_channel_layout_to_channel_mask(const AudioChannelLayout *layout)
+             case kAudioChannelLabel_Mono:
+             case kAudioChannelLabel_Center: mask |= SPEAKER_FRONT_CENTER; break;
+             case kAudioChannelLabel_Right: mask |= SPEAKER_FRONT_RIGHT; break;
+-            case kAudioChannelLabel_LeftSurround: mask |= SPEAKER_BACK_LEFT; break;
++            case kAudioChannelLabel_LeftSurround: mask |= rear ? SPEAKER_SIDE_LEFT : SPEAKER_BACK_LEFT; break;
+             case kAudioChannelLabel_CenterSurround: mask |= SPEAKER_BACK_CENTER; break;
+-            case kAudioChannelLabel_RightSurround: mask |= SPEAKER_BACK_RIGHT; break;
++            case kAudioChannelLabel_RightSurround: mask |= rear ? SPEAKER_SIDE_RIGHT : SPEAKER_BACK_RIGHT; break;
++            case kAudioChannelLabel_RearSurroundLeft: mask |= SPEAKER_BACK_LEFT; break;
++            case kAudioChannelLabel_RearSurroundRight: mask |= SPEAKER_BACK_RIGHT; break;
+             case kAudioChannelLabel_LFEScreen: mask |= SPEAKER_LOW_FREQUENCY; break;
+             case kAudioChannelLabel_LeftSurroundDirect: mask |= SPEAKER_SIDE_LEFT; break;
+             case kAudioChannelLabel_RightSurroundDirect: mask |= SPEAKER_SIDE_RIGHT; break;
+@@ -851,6 +862,21 @@ static DWORD get_format_channel_mask(const WAVEFORMATEX *fmt)
+     return get_channel_mask(fmt->nChannels);
+ }
+ 
++/* The layout of a stream with this channel mask, for an audio unit. AudioChannelBitmap and dwChannelMask conveniently
++ * have identical positions.
++ * Nightforge: but not for 7.1 with side speakers. The bitmap's side bits are the "surround direct" speakers, which
++ * a home theater's layout doesn't have; CoreAudio's name for Windows' order (L R C LFE, rear pair, side pair) is WAVE_7_1. */
++static void ca_layout_from_channel_mask(AudioChannelLayout *layout, DWORD channel_mask)
++{
++    memset(layout, 0, sizeof(*layout));
++    if(channel_mask == KSAUDIO_SPEAKER_7POINT1_SURROUND){
++        layout->mChannelLayoutTag = kAudioChannelLayoutTag_WAVE_7_1;
++        return;
++    }
++    layout->mChannelLayoutTag = kAudioChannelLayoutTag_UseChannelBitmap;
++    layout->mChannelBitmap = channel_mask;
++}
++
+ static HRESULT get_device_channel_mask(AudioDeviceID dev_id, EDataFlow flow, WORD *n_channels,
+                                        DWORD *channel_mask)
+ {
+@@ -1056,9 +1082,7 @@ static HRESULT ca_setup_audiounit(AudioDeviceID dev_id, EDataFlow dataflow, AUDC
+                 goto mixer_failed;
+             }
+ 
+-            memset(&mixer_in_layout, 0, sizeof(mixer_in_layout));
+-            mixer_in_layout.mChannelLayoutTag = kAudioChannelLayoutTag_UseChannelBitmap;
+-            mixer_in_layout.mChannelBitmap = get_format_channel_mask(fmt);
++            ca_layout_from_channel_mask(&mixer_in_layout, get_format_channel_mask(fmt));
+             sc = AudioUnitSetProperty(*mixer_unit, kAudioUnitProperty_AudioChannelLayout,
+                                       kAudioUnitScope_Input, 0, &mixer_in_layout, sizeof(mixer_in_layout));
+             if(sc != noErr){
+@@ -1075,9 +1099,7 @@ static HRESULT ca_setup_audiounit(AudioDeviceID dev_id, EDataFlow dataflow, AUDC
+                 goto mixer_failed;
+             }
+ 
+-            memset(&mixer_out_layout, 0, sizeof(mixer_out_layout));
+-            mixer_out_layout.mChannelLayoutTag = kAudioChannelLayoutTag_UseChannelBitmap;
+-            mixer_out_layout.mChannelBitmap = dev_channel_mask;
++            ca_layout_from_channel_mask(&mixer_out_layout, dev_channel_mask);
+             sc = AudioUnitSetProperty(*mixer_unit, kAudioUnitProperty_AudioChannelLayout,
+                                       kAudioUnitScope_Output, 0, &mixer_out_layout, sizeof(mixer_out_layout));
+             if(sc != noErr){
+@@ -1138,10 +1160,7 @@ mixer_failed:
+                 return osstatus_to_hresult(sc);
+             }
+ 
+-            /* Set channel layout: AudioChannelBitmap and dwChannelMask conveniently have identical positions */
+-            layout.mChannelLayoutTag = kAudioChannelLayoutTag_UseChannelBitmap;
+-            layout.mChannelBitmap = get_format_channel_mask(fmt);
+-            layout.mNumberChannelDescriptions = 0;
++            ca_layout_from_channel_mask(&layout, get_format_channel_mask(fmt));
+ 
+             sc = AudioUnitSetProperty(unit, kAudioUnitProperty_AudioChannelLayout,
+                                       kAudioUnitScope_Input, 0, &layout, sizeof(layout));

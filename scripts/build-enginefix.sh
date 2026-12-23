@@ -1,6 +1,6 @@
 #!/bin/bash
 # Builds Nightforge's engine fixes for winecx: ntdll.so with the two msync fixes and winecoreaudio.so
-# with Wine 11.21's SpatialMixer downmix and the move to a new default output device
+# with Wine 11.21's SpatialMixer downmix, the move to a new default output device and a home theater's 7.1
 # (engine/patches/winecx-*.patch), from the winecx commit
 # the pinned runtime was built from, the way dappermint/winecx-gptk built it (its configure flags,
 # macOS 26.0 as the floor). .github/workflows/enginefix.yml runs it; it runs on a Mac as well:
@@ -27,11 +27,12 @@ for tool in bison flex; do
   if prefix="$(brew --prefix "$tool" 2>/dev/null)" && [ -d "$prefix/bin" ]; then export PATH="$prefix/bin:$PATH"; fi
 done
 
-# The patches, once, in this order: follow-default sits on the SpatialMixer's code. A tree they're
+# The patches, once, in this order: follow-default sits on the SpatialMixer's code, home-theater-71 on both. A tree they're
 # already in is taken as it is.
 fits() { git -C "$SRC" apply --check "$@" 2>/dev/null; }
 for name in winecx-ntdll-msync-alert-fd winecx-ntdll-msync-server-gone \
-            winecx-winecoreaudio-spatialmixer winecx-winecoreaudio-follow-default; do
+            winecx-winecoreaudio-spatialmixer winecx-winecoreaudio-follow-default \
+            winecx-winecoreaudio-home-theater-71; do
   patch="$PATCHES/$name.patch"
   if fits "$patch"; then
     echo "Applying $name.patch"
@@ -49,6 +50,7 @@ done
 grep -q 'if (!do_msync()) close( data->alert_fd );' "$SRC/dlls/ntdll/unix/thread.c"
 grep -q 'if (mr == MACH_SEND_INVALID_DEST)' "$SRC/dlls/ntdll/unix/msync.c"
 grep -q 'kAudioUnitSubType_SpatialMixer' "$SRC/dlls/winecoreaudio.drv/coreaudio.c"
+grep -q 'kAudioChannelLayoutTag_WAVE_7_1' "$SRC/dlls/winecoreaudio.drv/coreaudio.c"
 grep -q 'follow_default_device(stream);' "$SRC/dlls/winecoreaudio.drv/coreaudio.c"
 
 COMMON=(--enable-archs=i386,x86_64 --disable-tests
