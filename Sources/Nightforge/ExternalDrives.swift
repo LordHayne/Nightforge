@@ -484,7 +484,7 @@ enum DriveError: LocalizedError {
         case .unreadableLibraryList(let file):
             return L10n.t("Steam's list of libraries (%@) can't be read, so it was left as it is.", file)
         case .notEnoughSpace(let drive, let needed, let free):
-            return L10n.t("%@ has %@ free – %@ is needed.", drive, Format.bytes(free), Format.bytes(needed))
+            return L10n.t("%@ has %@ free – %@ is needed.", drive, Format.room(free), Format.bytes(needed))
         case .notAllowed(let reason), .busy(let reason):
             return reason
         case .alreadyThere(let folder):

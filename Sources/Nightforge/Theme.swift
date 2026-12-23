@@ -85,6 +85,9 @@ enum Format {
         bytes > 0 ? bytes.formatted(.byteCount(style: .file).locale(L10n.locale)) : "–"
     }
 
+    /// Room on a disk: none left is "0 GB", not the dash of a size nobody knows.
+    static func room(_ bytes: Int64) -> String { bytes > 0 ? Self.bytes(bytes) : "0 GB" }
+
     static func relative(_ date: Date) -> String { relative(date, now: Date()) }
 
     /// "2 hours ago" – and "just now" within a minute either way: a date a moment ahead of the clock

@@ -3383,6 +3383,27 @@ final class LibraryModel: ObservableObject {
             if !MacSteam.isRunning { MacSteam.start() }
         }
         takeTurnsDownloading()
+        readAhead()
+    }
+
+    private var readingAhead: Task<Void, Never>?
+
+    /// What the installed games' files say, read once in the background: the library's badges and its "Runs great" filter go by
+    /// it. Until 23.12.2026 only the game in front was read, so a game that had run stood as "Not tested yet" until its page was
+    /// opened. About 0.2 s of reading a game, one after the other, never while a game starts or runs.
+    private func readAhead() {
+        guard readingAhead == nil, !setup.isActive else { return }
+        let open = allGames.filter { $0.bottle.isBuiltIn && $0.isInstalled && insights[$0.gameID] == nil }
+        guard !open.isEmpty else { return }
+        readingAhead = Task {
+            defer { readingAhead = nil }
+            try? await Task.sleep(for: .seconds(3))  // the window and its covers first
+            for game in open {
+                while launchingID != nil || !running.isEmpty { try? await Task.sleep(for: .seconds(15)) }
+                _ = await insight(of: game)
+                try? await Task.sleep(for: .milliseconds(150))
+            }
+        }
     }
 
     /// One Steam can be signed in at a time, and a signed-out one soon gets no download servers
@@ -4189,7 +4210,7 @@ final class LibraryModel: ObservableObject {
                 download(request.game)
             } else {
                 errorMessage = L10n.t("There's still not enough space: %@ needs %@, your Mac has %@ free.",
-                                      request.game.name, Format.bytes(request.required), Format.bytes(free))
+                                      request.game.name, Format.bytes(request.required), Format.room(free))
             }
         }
     }
@@ -4202,7 +4223,7 @@ final class LibraryModel: ObservableObject {
         let free = Self.freeSpace(at: SpaceCheck.existingFolder(for: game.installDir))
         guard free >= needed else {
             errorMessage = L10n.t("There's still not enough space: Steam needs %@ for %@, your Mac has %@ free.",
-                                  Format.bytes(needed), game.name, Format.bytes(free))
+                                  Format.bytes(needed), game.name, Format.room(free))
             return
         }
         let steamapps = game.installDir.deletingLastPathComponent().deletingLastPathComponent()

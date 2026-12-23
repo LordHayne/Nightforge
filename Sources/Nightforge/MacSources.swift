@@ -347,6 +347,11 @@ enum MacSources {
         return URL(string: "https://www.applegamingwiki.com/wiki/" + encoded)
     }
 
+    /// A report's words with every web address cut to its site: a whole one filled the line on God of War's page.
+    static func readable(_ note: String) -> String {
+        note.replacingOccurrences(of: #"https?://(?:www\.)?([^/\s)\]]+)[^\s)\]]*"#, with: "$1", options: .regularExpression)
+    }
+
     /// The wiki's search, for a game it has no page for that Nightforge knows of.
     static func wikiSearch(_ name: String) -> URL? {
         var link = URLComponents(string: "https://www.applegamingwiki.com/w/index.php")

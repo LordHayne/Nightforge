@@ -882,7 +882,7 @@ struct SpaceSheet: View {
             // The games to make room with scroll in a short window; the buttons stay under them.
             DialogScroll {
                 DialogWarning(L10n.t("Your Mac has %@ free – %@ short. Nothing is downloaded until there's room, so nothing stops halfway.",
-                                     Format.bytes(request.free), Format.bytes(request.shortfall))
+                                     Format.room(request.free), Format.bytes(request.shortfall))
                               + (request.committed > 0 ? " " + L10n.t("Downloads already running still need %@ of that.", Format.bytes(request.committed)) : ""),
                               symbol: "externaldrive.badge.exclamationmark")
                 if request.candidates.isEmpty {
@@ -933,7 +933,7 @@ struct SpaceSheet: View {
             }
             HStack(spacing: 8) {
                 if !request.candidates.isEmpty {
-                    Text(enough ? L10n.t("Frees %@ – enough", Format.bytes(freed)) : L10n.t("Frees %@ of %@", Format.bytes(freed), Format.bytes(request.shortfall)))
+                    Text(enough ? L10n.t("Frees %@ – enough", Format.room(freed)) : L10n.t("Frees %@ of %@", Format.room(freed), Format.bytes(request.shortfall)))
                         .font(size: 12.5).monospacedDigit()
                         .foregroundStyle(enough ? Theme.runsGreat : Theme.muted)
                 }
@@ -1540,7 +1540,7 @@ struct GameDetail: View {
             }
             if let needed = game.downloadNeedsSpace {
                 Label(L10n.t("Not enough space: Steam needs %@ to download this game, your Mac has %@ free. Make some room, then continue.",
-                             Format.bytes(needed), Format.bytes(LibraryModel.freeSpace(at: SpaceCheck.existingFolder(for: game.installDir)))),
+                             Format.bytes(needed), Format.room(LibraryModel.freeSpace(at: SpaceCheck.existingFolder(for: game.installDir)))),
                       systemImage: "externaldrive.badge.exclamationmark")
                     .font(size: 13, weight: .medium)
                     .foregroundStyle(Theme.muted)

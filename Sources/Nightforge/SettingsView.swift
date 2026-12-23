@@ -987,7 +987,7 @@ private struct StorageSettings: View {
                         }
                         legend(L10n.t("Other"), other, .white.opacity(0.25))
                         Spacer()
-                        Text(L10n.t("%@ free", Format.bytes(disk.free)))
+                        Text(L10n.t("%@ free", Format.room(disk.free)))
                             .font(size: 10).monospacedDigit()
                             .foregroundStyle(.secondary)
                     }
@@ -1010,7 +1010,7 @@ private struct StorageSettings: View {
                         legend(L10n.t("Games"), size, Theme.sodium)
                         legend(L10n.t("Other"), other, .white.opacity(0.25))
                         Spacer()
-                        Text(L10n.t("%@ free", Format.bytes(drive.free)) + " · " + drive.formatName + " · " + drive.check.verdict)
+                        Text(L10n.t("%@ free", Format.room(drive.free)) + " · " + drive.formatName + " · " + drive.check.verdict)
                             .font(size: 10).monospacedDigit()
                             .foregroundStyle(.secondary)
                     }

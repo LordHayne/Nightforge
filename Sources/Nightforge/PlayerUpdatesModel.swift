@@ -37,7 +37,7 @@ extension LibraryModel {
     }
 
     private func sayNoRoom(for game: Game, needs: Int64, free: Int64) {
-        errorMessage = L10n.t("There isn't enough space for the update of %@: it needs %@, %@ is free.", game.name, Format.bytes(needs), Format.bytes(free))
+        errorMessage = L10n.t("There isn't enough space for the update of %@: it needs %@, %@ is free.", game.name, Format.bytes(needs), Format.room(free))
     }
 }
 

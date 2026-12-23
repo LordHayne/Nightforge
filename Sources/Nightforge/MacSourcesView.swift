@@ -99,7 +99,7 @@ private struct WayRow: View {
             }
             if let note = report.note {
                 // The wiki's own words, in English.
-                Text(note)
+                Text(MacSources.readable(note))
                     .font(size: 12.5)
                     .foregroundStyle(Theme.ink.opacity(0.75))
                     .lineLimit(2)

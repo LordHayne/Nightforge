@@ -167,6 +167,7 @@ struct DownloadRateTest {
         check(DownloadsPanel.status(fraction: 0.4, total: 0, rate: nil) == ("40 %", nil), "no size, no speed yet")
 
         // "Last played just now" – also for a date a moment ahead of the clock, not "in 0 seconds".
+        check(Format.room(0) == "0 GB" && Format.bytes(0) == "–" && Format.room(5_000_000_000) == Format.bytes(5_000_000_000), "no room left is 0 GB")
         check(Format.relative(start.addingTimeInterval(0.3), now: start) == "just now", "a hair in the future: just now")
         check(Format.relative(start.addingTimeInterval(-59), now: start) == "just now", "59 s ago: just now")
         check(Format.relative(start.addingTimeInterval(-120), now: start) == "2 minutes ago",

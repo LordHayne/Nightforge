@@ -65,7 +65,7 @@ struct PlaceRow: View {
 
 extension DriveChoice {
     /// "62 GB free · Mac OS Extended"
-    var detail: String { L10n.t("%@ free", Format.bytes(drive.free)) + " · " + drive.formatName }
+    var detail: String { L10n.t("%@ free", Format.room(drive.free)) + " · " + drive.formatName }
 
     /// What's to know before the game goes there: why it can't, or exFAT's caution.
     var note: String? {
@@ -155,12 +155,12 @@ struct DestinationSheet: View {
                     .foregroundStyle(Theme.ink.opacity(0.85))
             }
             if let kept = request.kept {
-                Text(L10n.t("Only %@ would stay free on this Mac.", Format.bytes(kept)))
+                Text(L10n.t("Only %@ would stay free on this Mac.", Format.room(kept)))
                     .font(size: 13, weight: .medium)
                     .foregroundStyle(Theme.warning)
             }
             PlaceList {
-                PlaceRow(symbol: "laptopcomputer", title: L10n.t("This Mac"), detail: L10n.t("%@ free", Format.bytes(request.free)),
+                PlaceRow(symbol: "laptopcomputer", title: L10n.t("This Mac"), detail: L10n.t("%@ free", Format.room(request.free)),
                          focusID: "destination.mac", preferred: true, isDefault: true) { model.downloadOnMac(request) }
                 ForEach(request.drives) { choice in
                     PlaceRow(symbol: "externaldrive", title: choice.drive.name, detail: choice.detail, note: choice.note,
@@ -204,7 +204,7 @@ struct MoveSheet: View {
                                      preferred: place == 0, separated: place > 0) { model.startMove(game, to: target) }
                         } else {
                             PlaceRow(symbol: "laptopcomputer", title: L10n.t("Move back to this Mac"),
-                                     detail: L10n.t("%@ free", Format.bytes(target.macFree)),
+                                     detail: L10n.t("%@ free", Format.room(target.macFree)),
                                      note: target.usable ? nil : L10n.t("Not enough space – %@ needed.", Format.bytes(target.needed)),
                                      enabled: target.usable, focusID: "move.mac", preferred: place == 0,
                                      separated: place > 0) { model.startMove(game, to: target) }

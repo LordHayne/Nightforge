@@ -7,6 +7,17 @@ Umstieg auf winecx 4.7.3 mit D3DMetal (PR #7), dem Controller-Paket (PR #8) und 
 Neue Punkte unten in den passenden Abschnitt, Erledigtes löschen (die Geschichte steht im Git-Log).
 Jeder Punkt nennt, wo man anfängt.
 
+## Audit der Anzeigen (Thomas 23.12.: „einen kompletten audit … um solche kleine fehler zu finden“, `claude/ein-aus-04`)
+
+Die App Seite für Seite gegen Platte, Steams Log und Code gehalten. Behoben: Download-Tempo, Menge und Restzeit aus Steams eigenem Log
+(`SteamLogProgress`), bei Epic und GOG nach geladenen Bytes statt Aufgaben; Speicher zählt einen laufenden Download mit dem, was schon da
+ist (`Game.takesNow`), und Epic-Spiele nach einem Update mit ihrem Ordner statt der Größe des Updates (Hogwarts Legacy: 0 statt 77 GB);
+„Weiterspielen“ steht nicht mehr unter einem Download; „Läuft super“ gilt ab dem Öffnen, nicht erst nach einem Blick auf die Spielseite
+(`readAhead`); „Download“ statt „Herunterladen“ neben einer Größe; Tastenhilfe nennt „Ein/Aus“; „0 GB frei“ statt „– frei“.
+- [ ] Live nach dem Einspielen: Speicher-Tab, Schilder in der Bibliothek kurz nach dem Start, Startseite während eines Downloads.
+- [ ] Einstellungen: Vorschlag zu Ordnung und Texten liegt Thomas vor (23.12.), erst nach seiner Wahl bauen.
+- [ ] Noch nicht angesehen: Update-Liste, Schnellmenü, Overlay im Spiel, englische Fassung, größerer Text.
+
 ## Ein/Aus-Menü (Thomas 23.12.: „ein schöneres menü für diese punkte“, Wahl A, `claude/ein-aus-04`)
 
 Statt „Launcher 4/4“ sitzt neben der Uhr ein Power-Knopf; das Blatt steht in der Mitte (`PowerMenu.swift` Regeln, `PowerViews.swift` Ansicht).
