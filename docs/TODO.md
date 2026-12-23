@@ -7,6 +7,17 @@ Umstieg auf winecx 4.7.3 mit D3DMetal (PR #7), dem Controller-Paket (PR #8) und 
 Neue Punkte unten in den passenden Abschnitt, Erledigtes löschen (die Geschichte steht im Git-Log).
 Jeder Punkt nennt, wo man anfängt.
 
+## Selbsttest der Grafikwege ohne Spiel (Thomas 23.12.: „nf soll so smart wie möglich sein“, `claude/selbsttest-04`)
+
+Plan, Messwerte und Grenzen: `docs/ENTWURF-SELBSTTEST.md`. Programm `wrapper/way-check.c`, Ablauf `WayCheck.swift`, Reihe `WayCheckTest`.
+Fertig: Start, Bild und Sperren für DXMT und D3DMetal; ein Weg, der zweimal scheitert, steht bei nie gestarteten Spielen hinten.
+- [ ] Live: nach dem Einspielen steht in `wine.log` „Way check without a game: dxmt fine, d3dmetal fine“, sichtbar ist nichts, und
+  „Spielen“ mitten in der Prüfung startet das Spiel ohne Verzögerung.
+- [ ] Entscheiden: Soll ein bewiesener Weg nach einem macOS-Update weichen, wenn die Prüfung ihn kaputt findet? Heute bleibt er vorn.
+- [ ] Prüfung auch ohne Steam-Start (nur Epic oder GOG).
+- [ ] Schritte für typische Shader und Ton, dazu DXVK und WineD3D.
+- [ ] Vor dem Release: `way-check.exe` auf GitHub bauen oder einchecken (mit SHA-256), sonst fehlt die Prüfung im Release.
+
 ## „Aktualisieren“ lädt nur (Befund Thomas 21.12. 02:23, `claude/befunde-1221-04`)
 
 Ein Druck auf „Aktualisieren“ zeigte sofort den Startbildschirm; ein Update ohne Spielstart gab es nicht. Jetzt lädt der Knopf nur

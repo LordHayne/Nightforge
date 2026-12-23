@@ -364,6 +364,8 @@ enum LaunchHealth {
         var rule: String?
         /// Ways Mac reports put at the ladder's end, which it lacked (`withReports`).
         var reported: [ReportedWay] = []
+        /// Layers the way check moved behind the others for this game's first start (WayCheck).
+        var avoided: Set<GraphicsLayer> = []
     }
 
     /// The ways for a game, with what games of its sort have proven on this Mac ordering them – after a profile and
@@ -375,9 +377,11 @@ enum LaunchHealth {
     /// way a report has put at its end since.
     /// `reports`: every Mac report for the game, in the order of the sources (nil: `hint` alone). A way one of them names that
     /// the ladder lacks goes at its end (`withReports`), with way rules only and where no profile names a layer.
+    /// `avoid`: layers that don't work on this Mac as it is now (WayCheck). Their ways go behind its other ones for a game that has
+    /// never started here; not for one with an anti-cheat (no rules for it), and it keeps the order it then starts on.
     static func startWays(for analysis: GameAnalysis, profile: GameProfile?, hint: SourceHint?, reports: [SourceHint]? = nil, game: GameID,
                           preset: GraphicsPreset, sort points: [String: Int], rules: WayRules? = nil, facts: GameFacts = GameFacts(),
-                          d3dMetal: Bool = Engine.d3dMetalReady, vulkanLayer: Bool = Engine.vulkanLayerLoads,
+                          avoid: Set<GraphicsLayer> = [], d3dMetal: Bool = Engine.d3dMetalReady, vulkanLayer: Bool = Engine.vulkanLayerLoads,
                           kosmicKrisp: Bool = Engine.kosmicKrispReady) -> StartWays {
         var base = choose(analysis, profile: profile, hint: hint, game: game, preset: preset, rules: rules, facts: facts,
                           d3dMetal: d3dMetal, vulkanLayer: vulkanLayer, kosmicKrisp: kosmicKrisp)
@@ -416,7 +420,17 @@ enum LaunchHealth {
                 return ways(head.compactMap { id in base.attempts.first { $0.id == id } } + extra, bySort: true)
             }
         }
-        let sorted = sorted(base.attempts, keepingFirst: base.decided?.keepsFirst ?? false, bySort: points) + extra
+        let own = sorted(base.attempts, keepingFirst: base.decided?.keepsFirst ?? false, bySort: points)
+        if !avoid.isEmpty, rules != nil, base.decided != nil, savedLadder(game) == nil {
+            // Among the game's own ways only, the reports' stay behind them all: else the order wouldn't be known again above.
+            let moved = avoiding(avoid, own)
+            if moved != own {
+                var result = ways(moved + extra, bySort: false)
+                result.avoided = avoid.intersection(own.map(\.graphics))
+                return result
+            }
+        }
+        let sorted = own + extra
         return ways(sorted, bySort: sorted != full)
     }
 

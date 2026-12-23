@@ -57,6 +57,9 @@ wenn sie einer Version zugeordnet sind.
         Listen auf `main` signieren, Test-Release.
 
 ### 0.4: „Wie eine Konsole“
+- [ ] **Selbsttest der Grafikwege, ohne Spiel** (Thomas 23.12., `claude/selbsttest-04`): Ein eigenes kleines Programm prüft DXMT und
+      D3DMetal im Hintergrund auf Start, Bild und Sperren, wenn sich macOS oder die Engine geändert hat. Ein kaputter Weg steht bei nie
+      gestarteten Spielen hinten. Erste Fassung gebaut, live noch nicht gezeigt: `docs/ENTWURF-SELBSTTEST.md`.
 - [ ] **Smarter Start, Kernstück von 0.4** (Auftrag 13.12.; Thomas: „Wir müssen das anhand der Spieldateien hinbekommen“, „Das
       wäre das echte Alleinstellungsmerkmal“). Ein neues Spiel startet ohne Profil und ohne Einstellung. Der Weg kommt vor dem
       ersten Start aus den Spieldateien, über allgemeine Regeln „Merkmal → Weg“ als Daten in der signierten Liste. Nightforge

@@ -96,6 +96,17 @@ else
   echo "▸ No pad-answer.exe yet: A and B won't answer a game's questions in this build."
 fi
 
+# Looks at the graphics ways without a game (wrapper/way-check.c, WayCheck.swift). The same rule: without mingw-w64
+# and without a checked-in build the app leaves the check out.
+if [ -n "$MINGW" ]; then
+  "$MINGW" -O2 -Wall -Wextra -mwindows -static \
+    -o "$OUT/Contents/Resources/way-check.exe" wrapper/way-check.c
+elif [ -f wrapper/way-check.exe ] && (cd wrapper && shasum -a 256 -c -s way-check.exe.sha256); then
+  cp wrapper/way-check.exe "$OUT/Contents/Resources/way-check.exe"
+else
+  echo "▸ No way-check.exe yet: this build doesn't look at the graphics ways by itself."
+fi
+
 # Keeps the background Steam out of the Dock, gives Wine the network interfaces in an order Steam's
 # sign-in finds the connected one in (wrapper/network-order.c), holds the frame limit on D3DMetal
 # (wrapper/d3dmetal-pace.m) and keeps macOS's locks whole there (wrapper/d3dmetal-registers.c). x86_64, loaded into Wine processes.

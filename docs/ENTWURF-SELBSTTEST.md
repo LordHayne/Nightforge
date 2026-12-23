@@ -1,0 +1,68 @@
+# Selbsttest der Grafikwege, ohne Spiel
+
+Auftrag Thomas, 23.12.2026: Fehler in der Technik sollen gefunden sein, bevor ein Spiel abstürzt, und er will davon nichts merken.
+Anlass war REANIMAL: Nach einem Signal hielten macOS' Sperren unter D3DMetal nicht mehr. Kein Test ohne Spiel hätte das gezeigt.
+
+Nightforge startet dafür kein Spiel. Ein eigenes kleines Windows-Programm (`wrapper/way-check.c`) nimmt die Grafikwege in die Hand,
+gesteuert von `Sources/Nightforge/WayCheck.swift`.
+
+## 1. Was es prüft
+
+| Schritt | Frage | Findet |
+|---|---|---|
+| `start` | Kommt ein Gerät zustande? | fehlende oder unpassende DLLs, einen Treiber, der nicht lädt |
+| `picture` | Stimmt das Bild? Ein Verlauf, 64 × 64, nur im Speicher gezeichnet, zurückgelesen und verglichen | falsche Farben, leeres Bild, kaputte Shader-Übersetzung |
+| `locks` | Halten macOS' Sperren, während ein zweiter Faden den zeichnenden immer wieder anhält? Eine Sekunde lang, dabei entstehen neue Shader | den Fehler aus REANIMAL und Wukong |
+
+Je Weg ein eigener Lauf: DXMT mit DirectX 11, D3DMetal mit DirectX 12. Eine Zeile je Schritt (`ok locks`, `no locks crash 0xc000001d`,
+`no locks hang`), zuletzt `done`. Kein Fenster, kein Ton. Ein Absturz endet im Programm selbst, ohne Wines Fehlerfenster und ohne
+Absturzbericht. Hängt es, beendet es sich 15 s nach dem Ende des dritten Schritts, danach beendet Nightforge es von außen.
+
+## 2. Wann es läuft
+
+- Nur wenn Steam für Windows gerade hochgekommen ist, danach 30 s Ruhe, kein Spiel läuft oder startet und kein Umzug.
+- Nur wenn sich etwas geändert hat: macOS (Build), Wine, D3DMetal, Nightforges Bibliothek, die DLLs der Wege, das Prüfprogramm.
+- Mit niedriger Priorität. „Spielen“ beendet es sofort, es versucht es im nächsten ruhigen Moment noch einmal.
+- Ohne Antwort (abgebrochen, kein Shader-Übersetzer) höchstens dreimal je Stand.
+- Ausschalten: `defaults write io.github.lordhayne.nightforge wayCheckOff -bool true`.
+
+D3DMetal bekommt dieselbe Abhilfe wie ein Spiel ohne Anti-Cheat, die Erlaubnis dafür liegt in einem eigenen Ordner
+(`way-check/home`). Die eines Spiels, das gerade startet, bleibt unberührt.
+
+## 3. Was ein Fehler ändert
+
+Ein Weg gilt erst nach zwei Fehlschlägen hintereinander als kaputt. Dann steht er bei Spielen, die auf diesem Mac **noch nie**
+gestartet sind, hinter den anderen eigenen Wegen (`LaunchHealth.startWays`, `avoid`). Er bleibt auf der Leiter.
+
+Unverändert bleiben: ein Weg, den das Spiel hier bewiesen hat, ein Profil mit Weg, die eigene Wahl des Spielers, „Am kompatibelsten“ und
+jedes Spiel mit Anti-Cheat. Scheitern alle Wege, liegt der Fehler woanders, dann ändert sich nichts. Das Ergebnis steht in `wine.log`
+(„Way check without a game: …“) und bleibt auf dem Mac.
+
+## 4. Gemessen am 23.12.2026 (M5 Pro, winecx 4.7.3, D3DMetal 3.0)
+
+| Lauf | Ergebnis |
+|---|---|
+| D3DMetal ohne die Abhilfe | 9 von 9 Läufen abgestürzt, 0,02 bis 0,11 s nach Beginn des dritten Schritts; früher am Tag stand ein Lauf nur still |
+| D3DMetal mit Abhilfe | 5 von 5 in Ordnung |
+| DXMT | 4 von 4 in Ordnung |
+| Dauer neben laufendem Steam | 2,6 s (D3DMetal), 4,1 s im allerersten Lauf (DXMT) |
+| Last | 1,2 s Rechenzeit, 85 MB Speicher je Lauf |
+| Sichtbar | nichts: 748 Blicke in 22 s, kein neues Fenster, kein neues Symbol im Dock |
+
+Bisher von Hand gestartet, neben Steam im echten Prefix. Der Lauf aus Nightforge heraus ist noch nicht gezeigt.
+
+## 5. Grenzen
+
+- Es findet nur, wonach es sucht. Fehler in einem Spiel selbst (Dead Island 2 auf D3DMetal) sieht es nicht. Das zweite Netz, ein anderer
+  Weg nach einem Absturz, bleibt.
+- Wer Windows-Spiele nur über Epic oder GOG spielt und Steam nie startet, bekommt noch keine Prüfung.
+- Hat ein Spiel nur einen eigenen Weg, bleibt der vorn, auch wenn die Prüfung ihn kaputt findet: Ein Weg aus einem Bericht führt nie.
+- Ein Weg, den ein Spiel schon bewiesen hat, bleibt auch nach einem macOS-Update vorn, selbst wenn die Prüfung ihn jetzt kaputt findet.
+  Offen, ob die Prüfung dann mehr gelten soll.
+
+## 6. Später
+
+- Typische Shader aus bekannten Engines, Ton ohne hörbaren Laut, DXVK (braucht seine DLL neben dem Programm) und WineD3D.
+- Jeder Fehler der Technik, den ein Spiel zeigt, wird ein weiterer Schritt.
+- Vor einem Release: `way-check.exe` braucht wie `pad-answer.exe` einen Bau auf GitHub oder eine eingecheckte Datei mit SHA-256. Ohne
+  mingw-w64 baut `build.sh` die App ohne die Prüfung.

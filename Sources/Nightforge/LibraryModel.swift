@@ -3568,6 +3568,7 @@ final class LibraryModel: ObservableObject {
             try? await Task.sleep(for: .seconds(5))
             if Engine.steamSignedIn {
                 await steamCameUp(since: began)
+                checkWaysWhenQuiet()
                 return
             }
             // Its session came up without Wine's network driver: it never would sign in. Not the engine's fault, so not
@@ -3592,6 +3593,14 @@ final class LibraryModel: ObservableObject {
               let build = await Engine.offMain({ EngineRollback.shared.build(running: start.wine) })
         else { return }
         EngineRollback.shared.recordSteamStarted(build)
+    }
+
+    /// The graphics ways without a game, once Steam is up and nothing goes on (WayCheck).
+    private func checkWaysWhenQuiet() {
+        WayCheck.whenQuiet { [weak self] in
+            guard let self else { return true }
+            return self.gameUnderWay || self.move != nil
+        }
     }
 
     /// The Steam Nightforge started since `began` hasn't come up. Judged (SteamStartCheck) – an
@@ -5583,6 +5592,7 @@ final class LibraryModel: ObservableObject {
         // way – ends with a Play: OxyRail, quit a few seconds in on 1.11., started again on DXVK
         // while Valheim started, and took Valheim's curtain.
         launchTask?.cancel()
+        WayCheck.stop()
         Engine.noteGameActivity()  // the quit script waits for cloud saves if Nightforge quits soon after (Engine.steamShutdownScript)
         if needsEpicSignIn(game) { return }
         if game.platform == .mac {
@@ -7613,9 +7623,14 @@ final class LibraryModel: ObservableObject {
         // … then what games of its sort have proven on this Mac: of the same engine version and interfaces (R6).
         let closest = rules == nil ? 1 : StartEvidence.closestKin
         let sort = await Engine.offMain { StartEvidence.sortScores(for: analysis.kind, excluding: game.gameID.key, closest: closest) }
+        // … and the ways that don't work on this Mac as it is now go last, for a game that has never started here.
+        let avoid = game.platform == .windows ? await Engine.offMain { WayCheck.avoidedNow() } : []
         let ways = LaunchHealth.startWays(for: analysis, profile: profile, hint: report, reports: game.platform == .windows ? reports : [],
                                           game: game.gameID, preset: GameOptionsStore.load(game.gameID).preset,
-                                          sort: sort.mapValues(\.points), rules: rules, facts: facts)
+                                          sort: sort.mapValues(\.points), rules: rules, facts: facts, avoid: avoid)
+        if !ways.avoided.isEmpty {
+            GameLog.note("\(game.name): \(ways.avoided.map(\.rawValue).sorted().joined(separator: ", ")) goes last, the way check found it not working here")
+        }
         let (attempts, hint) = (ways.attempts, ways.hint)
         let insight = GameInsight(analysis: analysis, attempts: attempts, hint: hint,
                                   hintSource: hint == nil ? nil : report?.source,

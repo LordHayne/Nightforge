@@ -1,0 +1,274 @@
+import CryptoKit
+import Foundation
+
+/// A look at the graphics ways without a game (wrapper/way-check.c, docs/ENTWURF-SELBSTTEST.md): does each one start, draw
+/// what it is told, and keep macOS's locks whole after a signal? Two seconds a way, in Steam's Wine session, with no
+/// window, no Dock icon and no sound, while no game runs; Play ends it at once. It runs again only when something it stands
+/// on has changed: macOS, Wine, the DLLs of a way, Nightforge's library (`stamp`).
+///
+/// What it finds is a hint about the technology, not about a game: a way that failed twice in a row goes to the end for games
+/// that have never started here (`LaunchHealth.startWays`, `avoid`). A way a game proved, a tested profile, the player's own
+/// choice and games with an anti-cheat stay as they are. If every way fails, the fault lies elsewhere and nothing moves.
+/// The result stays on this Mac, in the log and in the settings.
+enum WayCheck {
+    /// DXVK and WineD3D wait: DXVK needs a DLL beside the program (Engine.placeDXVK), WineD3D is always last anyway.
+    static let layers: [GraphicsLayer] = [.dxmt, .d3dmetal]
+    /// How long the lock step goes on. Without the fix for REANIMAL it fails within 0.1 s (23.12.2026, 6 of 6).
+    static let lockSeconds = 1
+    /// The program ends itself 15 s after its lock step should have; what is still there then is ended from here.
+    static let limit: TimeInterval = 25
+    /// Runs that couldn't tell, before it waits for the next change.
+    static let mostTries = 3
+
+    enum Verdict: Equatable {
+        case fine
+        /// The step that failed and how: "locks crash 0xc000001d".
+        case failed(String)
+        /// Stopped, no shader compiler, no word at all: tells nothing about the way.
+        case unknown
+
+        /// From the program's lines; anything else in its output (Wine's, MoltenVK's) is passed over.
+        init(output: String) {
+            let lines = output.split(whereSeparator: \.isNewline).map(String.init)
+            if let no = lines.first(where: { $0.hasPrefix("no ") }) {
+                self = .failed(String(no.dropFirst(3)))
+            } else if lines.contains("done"), lines.contains("ok picture"), lines.contains("ok locks") {
+                self = .fine
+            } else {
+                self = .unknown
+            }
+        }
+
+        /// Whether the program has said its last word: it may linger after a crash.
+        static func isLast(_ output: String) -> Bool {
+            output.split(whereSeparator: \.isNewline).contains { line in
+                line == "done" || line.hasPrefix("can't ") || line.hasPrefix("no ") && (line.contains(" crash ") || line.contains(" hang "))
+            }
+        }
+    }
+
+    struct Record: Codable, Equatable {
+        var stamp: String
+        var at: Date
+        /// By the layer's name; `failed` with the step.
+        var fine: [String] = []
+        var failed: [String: String] = [:]
+        var tries = 1
+
+        /// Every layer got an answer.
+        func complete(_ layers: [GraphicsLayer]) -> Bool {
+            layers.allSatisfy { fine.contains($0.rawValue) || failed[$0.rawValue] != nil }
+        }
+    }
+
+    static func due(_ record: Record?, stamp: String, layers: [GraphicsLayer]) -> Bool {
+        guard !layers.isEmpty else { return false }
+        guard let record, record.stamp == stamp else { return true }
+        return !record.complete(layers) && record.tries < mostTries
+    }
+
+    /// The layers to keep from the front. None from another stamp, and none unless another way was fine: only then the
+    /// check itself had its footing.
+    static func avoided(_ record: Record?, stamp: String) -> Set<GraphicsLayer> {
+        guard let record, record.stamp == stamp, !record.fine.isEmpty else { return [] }
+        return Set(record.failed.keys.compactMap(GraphicsLayer.init(rawValue:)))
+    }
+
+    /// Two runs' word on a way: failed only where both failed.
+    static func settled(_ first: Verdict, again: () async -> Verdict) async -> Verdict {
+        guard case .failed(let step) = first else { return first }
+        switch await again() {
+        case .failed: return .failed(step)
+        case .fine: return .fine
+        case .unknown: return .unknown
+        }
+    }
+
+    // MARK: - What it stands on
+
+    static func stamp(macOS: String, wine: String, d3dMetal: String?, library: String?, files: [String]) -> String {
+        let text = ([macOS, wine, d3dMetal ?? "-", library ?? "-"] + files).joined(separator: "\n")
+        return SHA256.hash(data: Data(text.utf8)).prefix(12).map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// kern.osversion, "26D5034f": changes with every macOS update, a security response included.
+    static var macOSBuild: String {
+        var size = 0
+        guard sysctlbyname("kern.osversion", nil, &size, nil, 0) == 0, size > 1 else { return "" }
+        var text = [CChar](repeating: 0, count: size)
+        guard sysctlbyname("kern.osversion", &text, &size, nil, 0) == 0 else { return "" }
+        return String(cString: text)
+    }
+
+    private static func note(of file: URL) -> String {
+        let facts = try? FileManager.default.attributesOfItem(atPath: file.path)
+        let size = (facts?[.size] as? Int) ?? 0, changed = (facts?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
+        return "\(file.lastPathComponent) \(size) \(Int(changed))"
+    }
+
+    static func stampNow(wine: URL) -> String {
+        let system = Engine.prefix.appendingPathComponent("drive_c/windows/system32", isDirectory: true)
+        let files = ["d3d11.dll", "dxgi.dll", "winemetal.dll", "d3d12.dll", "d3dcompiler_47.dll"].map { note(of: system.appendingPathComponent($0)) }
+        return stamp(macOS: macOSBuild, wine: wine.path, d3dMetal: Engine.deployedD3DMetalVersion(wine: wine),
+                     library: DockHider.fingerprint(), files: files + [program.map(note) ?? "-"])
+    }
+
+    // MARK: - The record
+
+    private static let key = "wayCheck"
+    static var record: Record? {
+        get { UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode(Record.self, from: $0) } }
+        set { UserDefaults.standard.set(newValue.flatMap { try? JSONEncoder().encode($0) }, forKey: key) }
+    }
+
+    /// For a start: the layers to keep from the front as things stand now.
+    static func avoidedNow() -> Set<GraphicsLayer> {
+        guard let record, !record.failed.isEmpty, let wine = Engine.installedWineNow() else { return [] }
+        return avoided(record, stamp: stampNow(wine: wine))
+    }
+
+    // MARK: - The run
+
+    static var program: URL? { Bundle.main.url(forResource: "way-check", withExtension: "exe") }
+    /// `defaults write io.github.lordhayne.nightforge wayCheckOff -bool true` keeps it from running.
+    private static var off: Bool { UserDefaults.standard.bool(forKey: "wayCheckOff") }
+
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var running: DetachedProcess?
+    nonisolated(unsafe) private static var stops = 0
+    @MainActor private static var waiting: Task<Void, Never>?
+
+    /// Ends a run at once: a game is about to start.
+    static func stop() {
+        let pid: pid_t? = lock.withLock {
+            stops += 1
+            guard let running, running.isRunning else { return nil }
+            return running.processIdentifier
+        }
+        if let pid, pid > 1 { kill(pid, SIGKILL) }
+    }
+
+    /// Once Steam has come up: when nothing has gone on for a while, the ways are looked at, if anything changed.
+    @MainActor static func whenQuiet(every pause: Duration = .seconds(30), busy: @escaping @MainActor () -> Bool) {
+        guard waiting == nil, !off, program != nil else { return }
+        waiting = Task { @MainActor in
+            defer { waiting = nil }
+            for _ in 0..<60 {
+                try? await Task.sleep(for: pause)
+                guard !Task.isCancelled else { return }
+                if busy() { continue }
+                // Asked for each time: an update may have come in meanwhile.
+                guard let wine = await Engine.installedWine() else { return }
+                let quiet = await Engine.offMain { Engine.steamRunningKnown == true && Engine.windowsGameRunningKnown == false }
+                guard quiet, !busy() else { continue }
+                if await run(wine: wine) { return }
+            }
+        }
+    }
+
+    /// False: a Play stopped it, and it wants another quiet moment.
+    private static func run(wine: URL) async -> Bool {
+        let stamp = await Engine.offMain { stampNow(wine: wine) }
+        let layers = Self.layers.filter { $0 != .d3dmetal || Engine.d3dMetalReady }
+        let before = record
+        guard Engine.isGPTKCapable(wine: wine), due(before, stamp: stamp, layers: layers) else { return true }
+        let began = Date(), stopped = lock.withLock { stops }
+        @Sendable func still() -> Bool { lock.withLock { stops } == stopped }
+        guard let new = await looked(at: layers, stamp: stamp, before: before, now: began, still: still, look: { layer in
+            await Engine.offMain { look(at: layer, wine: wine, still: still) }
+        }) else {
+            GameLog.note("Way check: stopped, a game starts")
+            return false
+        }
+        record = new
+        GameLog.note(line(new, layers: layers, seconds: Date().timeIntervalSince(began)))
+        return true
+    }
+
+    /// Every layer in turn, a failed one twice; nil once it is to stop, whatever it had found by then.
+    static func looked(at layers: [GraphicsLayer], stamp: String, before: Record?, now: Date, still: () -> Bool,
+                       look: (GraphicsLayer) async -> Verdict) async -> Record? {
+        var new = Record(stamp: stamp, at: now, tries: before?.stamp == stamp ? (before?.tries ?? 0) + 1 : 1)
+        for layer in layers {
+            guard still() else { return nil }
+            let first = await look(layer)
+            let verdict = await settled(first) { still() ? await look(layer) : .unknown }
+            switch verdict {
+            case .fine: new.fine.append(layer.rawValue)
+            case .failed(let step): new.failed[layer.rawValue] = step
+            case .unknown: break
+            }
+        }
+        return still() ? new : nil
+    }
+
+    static func line(_ record: Record, layers: [GraphicsLayer], seconds: Double) -> String {
+        "Way check without a game: " + layers.map { layer in
+            if let step = record.failed[layer.rawValue] { return "\(layer.rawValue) failed twice (\(step))" }
+            return layer.rawValue + (record.fine.contains(layer.rawValue) ? " fine" : " no answer")
+        }.joined(separator: ", ") + String(format: ", %.1f s", seconds)
+    }
+
+    /// The program's environment: a direct start's, with the layer's DLLs by a variable instead of the registry. D3DMetal
+    /// gets what a game without an anti-cheat gets (D3DMetalPace), its permit from a home of the check's own: the one of a
+    /// game that starts meanwhile is never touched.
+    static func environment(for layer: GraphicsLayer, base: [String: String], overrides: [String: String], home: URL) -> [String: String] {
+        var environment = base
+        let off = base["WINEDLLOVERRIDES"].map { [$0] } ?? []
+        environment["WINEDLLOVERRIDES"] = (off + overrides.sorted { $0.key < $1.key }
+            .map { "\($0.key)=\($0.value == "native" ? "n" : $0.value == "builtin" ? "b" : $0.value)" }).joined(separator: ";")
+        if layer == .d3dmetal {
+            environment[D3DMetalPace.marker] = "1"
+            environment["HOME"] = home.path
+        }
+        return environment
+    }
+
+    private static func look(at layer: GraphicsLayer, wine: URL, still: () -> Bool) -> Verdict {
+        guard let program else { return .unknown }
+        let folder = Engine.supportDir.appendingPathComponent("way-check", isDirectory: true)
+        let output = folder.appendingPathComponent("\(layer.rawValue).txt"), home = folder.appendingPathComponent("home", isDirectory: true)
+        let permit = home.appendingPathComponent("Library/Application Support/Nightforge/\(D3DMetalPace.permitName)")
+        let arguments = [Engine.windowsPath(of: program), layer == .d3dmetal ? "dx12" : "dx11", String(lockSeconds)]
+        do {
+            try FileManager.default.createDirectory(at: permit.deletingLastPathComponent(), withIntermediateDirectories: true)
+            let text = D3DMetalPace.permit(limit: 0, gameFolder: Engine.windowsPath(of: program.deletingLastPathComponent()), handsOff: false, d3dMetal: true)
+            try (text ?? "").write(to: permit, atomically: true, encoding: .utf8)
+            try Data().write(to: output)
+            let process = try WineSandbox.process(wine, arguments)
+            let base = Engine.environment(wine: wine).merging(Engine.directLaunchEnvironment(avx: true, d3dMetal: layer == .d3dmetal, upscaling: false)) { $1 }
+            process.environment = environment(for: layer, base: base.filter { !$0.value.isEmpty },
+                                              overrides: Engine.layerOverrides(layer, d3dMetalEngine: true), home: home)
+            // Not in a game's folder, where it would count as a game (GameProcesses.runsFrom).
+            process.currentDirectoryURL = Engine.prefix.appendingPathComponent("drive_c/windows", isDirectory: true)
+            let file = try FileHandle(forWritingTo: output)
+            defer { try? file.close() }
+            process.standardInput = FileHandle.nullDevice
+            process.standardOutput = file
+            process.standardError = FileHandle.nullDevice
+            process.qualityOfService = .utility
+            guard lock.withLock({ running = process; return true }), still() else { return .unknown }
+            try process.run()
+            let end = Date().addingTimeInterval(limit)
+            var lastWord: Date?
+            func said() -> String { (try? Data(contentsOf: output)).map { String(decoding: $0, as: UTF8.self) } ?? "" }
+            while process.isRunning, still(), Date() < end, lastWord.map({ Date().timeIntervalSince($0) < 1 }) ?? true {
+                if lastWord == nil, Verdict.isLast(said()) { lastWord = Date() }
+                usleep(50_000)
+            }
+            // After a crash the Windows side is gone, but its process may stay (seen 23.12.2026).
+            if process.isRunning, process.processIdentifier > 1 { kill(process.processIdentifier, SIGKILL) }
+            return still() ? Verdict(output: said()) : .unknown
+        } catch {
+            return .unknown
+        }
+    }
+}
+
+extension LaunchHealth {
+    /// `attempts` with the ways on these layers at the end, in their order; as they were where no way would be left in front.
+    static func avoiding(_ layers: Set<GraphicsLayer>, _ attempts: [LaunchAttempt]) -> [LaunchAttempt] {
+        let front = attempts.filter { !layers.contains($0.graphics) }
+        return front.isEmpty ? attempts : front + attempts.filter { layers.contains($0.graphics) }
+    }
+}
