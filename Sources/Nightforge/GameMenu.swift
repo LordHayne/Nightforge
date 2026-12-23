@@ -82,6 +82,8 @@ enum GameMenu {
         var canUninstall = false
         /// A shortcut in Applications is there (`hasShortcut`), or one can be made (an installed game).
         var hasShortcut = false
+        /// In console mode: no entry that ends in the Finder, which a controller can't use and which lay over the full screen.
+        var onSofa = false
     }
 
     /// The entries for `game`, each only where it applies: what the big button does first, the
@@ -123,9 +125,9 @@ enum GameMenu {
             list.append(.pin)
         }
         if state.canMove { list.append(.move) }
-        if game.hasFolder { list.append(.reveal) }
+        if game.hasFolder, !state.onSofa { list.append(.reveal) }
         if game.install != .inStore { list.append(state.hidden ? .unhide : .hide) }
-        if game.isInstalled { list.append(state.hasShortcut ? .showShortcut : .addShortcut) }
+        if game.isInstalled, !(state.onSofa && state.hasShortcut) { list.append(state.hasShortcut ? .showShortcut : .addShortcut) }
         if state.canUninstall { list.append(game.isInstalled ? .uninstall : .cancelDownload) }
         return list
     }
@@ -163,7 +165,7 @@ extension LibraryModel {
                        later: isLater(game), canMarkLater: canMarkLater(game),
                        pinned: isPinned(game), canPin: canPin(game), onHome: route == .home && isOnHome(game), hidden: isHidden(game),
                        canMove: canMove(game), canUninstall: canUninstall(game),
-                       hasShortcut: game.isInstalled && GameShortcut.exists(for: game))
+                       hasShortcut: game.isInstalled && GameShortcut.exists(for: game), onSofa: consoleMode)
     }
 
     func menuActions(for game: Game) -> [GameAction] { GameMenu.actions(for: game, menuState(for: game)) }

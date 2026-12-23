@@ -128,6 +128,12 @@ struct GameMenuTest {
         let missing = game(2, "Anno 2070", .notInstalled)
 
         check(list(installed) == [.play, .addLater, .pin, .reveal, .hide, .addShortcut, .uninstall], "installed: \(list(installed))")
+        var onSofa = usual
+        onSofa.onSofa = true
+        check(list(installed, onSofa) == [.play, .addLater, .pin, .hide, .addShortcut, .uninstall],
+              "in console mode: nothing that ends in the Finder: \(list(installed, onSofa))")
+        onSofa.hasShortcut = true
+        check(!list(installed, onSofa).contains(.showShortcut), "nor the added app's place there")
         var onHome = usual
         onHome.onHome = true
         check(list(installed, onHome) == [.play, .addLater, .removeFromHome, .reveal, .hide, .addShortcut, .uninstall],

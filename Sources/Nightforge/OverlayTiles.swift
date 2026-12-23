@@ -130,8 +130,12 @@ struct OverlayMetrics: Equatable {
     var trailing: CGFloat { (seat == .sofa ? 96 : 24) * unit }
 
     /// The glass leaf's width: about a third of the screen (the board of 23.11.), in the seat's sizes so the
-    /// text keeps its room – 640 of 1920 points on a TV, 495 of a MacBook's 1512 – and never past 40 %.
-    func bar(screenWidth: CGFloat) -> CGFloat { min(self(seat == .sofa ? 800 : 900), screenWidth * 0.4) }
+    /// text keeps its room – 640 of 1920 points on a TV, 495 of a MacBook's 1512 – and never past 40 %. On a TV with
+    /// "Larger text" (`textScale`) it grows with the words, or half of them would be squeezed.
+    func bar(screenWidth: CGFloat, textScale: CGFloat = 1) -> CGFloat {
+        let grown = seat == .sofa ? max(1, textScale / TextLevels.tv) : 1
+        return min(self(seat == .sofa ? 800 : 900) * grown, screenWidth * 0.4)
+    }
 }
 
 /// What the pad does on a block's card: up and down reach it, A does `activate`, left and right `adjust`.
@@ -413,12 +417,12 @@ private struct OverlayPadsTile: OverlayTile {
     func availability(in context: OverlayContext) -> OverlayAvailability { context.pads.isEmpty ? .hidden : .ready }
 
     @MainActor func view(in context: OverlayContext, metrics m: OverlayMetrics) -> AnyView {
-        AnyView(HStack(spacing: m(22)) {
-            Spacer(minLength: 0)
-            ForEach(Array(context.pads.enumerated()), id: \.offset) { _, pad in
-                OverlayPadBadge(pad: pad, metrics: m)
-            }
-        })
+        // Three and more: the batteries alone, or they'd reach past the leaf.
+        AnyView(ViewThatFits(in: .horizontal) {
+            OverlayPadBadges(pads: context.pads, percent: true, metrics: m)
+            OverlayPadBadges(pads: context.pads, percent: false, metrics: m)
+        }
+        .frame(maxWidth: .infinity, alignment: .trailing))
     }
 }
 
@@ -479,7 +483,10 @@ private struct OverlayFramesTile: OverlayTile {
     var title: String { MenuNames.grafikWahl }
 
     func availability(in context: OverlayContext) -> OverlayAvailability {
-        OverlayRules.frameAvailability(platform: context.platform, graphics: context.graphics, handsOff: context.handsOff)
+        let availability = OverlayRules.frameAvailability(platform: context.platform, graphics: context.graphics, handsOff: context.handsOff)
+        // "Applies from the next start" only where something can be chosen.
+        if case .nextStart = availability, !OverlayRules.canSwitchMode(context.preset) { return .ready }
+        return availability
     }
 
     func focus(in context: OverlayContext) -> OverlayFocus? {
@@ -490,14 +497,18 @@ private struct OverlayFramesTile: OverlayTile {
 
     @MainActor func view(in context: OverlayContext, metrics m: OverlayMetrics) -> AnyView {
         AnyView(VStack(alignment: .leading, spacing: m(14)) {
-            OverlayCardLine(title: title, value: OverlayRules.modeLabel(context.preset), metrics: m)
-            OverlaySegments(values: Array(OverlayRules.modeChoices.indices), chosen: OverlayRules.modeSegment(context.preset), metrics: m,
-                            label: { OverlayRules.modeLabel(OverlayRules.modeChoices[$0]) })
             if let note = OverlayRules.modeNote(context.preset) {
+                // Nothing to switch here: its name and where it's set, no two fields of which none is lit.
+                OverlayCardLine(title: title, value: OverlayRules.modeLabel(context.preset), metrics: m)
                 Text(note)
                     .font(size: m.text(24))
                     .foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+            } else {
+                // The lit field says which: its name isn't written a second time.
+                OverlayCardLine(title: title, value: nil, metrics: m)
+                OverlaySegments(values: Array(OverlayRules.modeChoices.indices), chosen: OverlayRules.modeSegment(context.preset), metrics: m,
+                                label: { OverlayRules.modeLabel(OverlayRules.modeChoices[$0]) })
             }
         })
     }
@@ -518,11 +529,13 @@ private struct OverlayShotTile: OverlayTile {
 
     @MainActor func view(in context: OverlayContext, metrics m: OverlayMetrics) -> AnyView {
         AnyView(VStack(alignment: .leading, spacing: m(8)) {
-            OverlayCardLine(title: title, value: nil, metrics: m)
-            Text(context.shotNote ?? L10n.t("Take Now"))
-                .font(size: m.text(26), weight: .semibold)
-                .foregroundStyle(context.shotNote == nil ? Theme.ink : Theme.muted)
-                .fixedSize(horizontal: false, vertical: true)
+            OverlayCardLine(title: title, value: context.shotNote == nil ? L10n.t("Take Now") : nil, metrics: m)
+            if let note = context.shotNote {
+                Text(note)
+                    .font(size: m.text(24))
+                    .foregroundStyle(Theme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         })
     }
 }
@@ -551,26 +564,61 @@ private struct OverlayDownloadTile: OverlayTile {
 
 // MARK: - Pieces
 
-/// A card's title on the left, its value on the right.
+/// A card's title on the left, its value on the right – below it where the two don't fit one line.
 struct OverlayCardLine: View {
     let title: String
     let value: String?
     let metrics: OverlayMetrics
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: metrics(12)) {
-            Text(title)
-                .font(size: metrics.text(24))
-                .foregroundStyle(Theme.muted)
-            Spacer(minLength: 0)
-            if let value {
-                Text(value)
-                    .font(size: metrics.text(26), weight: .semibold)
-                    .foregroundStyle(Theme.ink)
-                    .lineLimit(1)
-                    .minimumScaleFactor(OverlaySegments.give)
+        if let value {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: metrics(12)) {
+                    name
+                    Spacer(minLength: 0)
+                    said(value)
+                }
+                VStack(alignment: .leading, spacing: metrics(6)) {
+                    name
+                    said(value).minimumScaleFactor(OverlaySegments.give)
+                }
             }
+        } else {
+            name
         }
+    }
+
+    private var name: some View {
+        Text(title)
+            .font(size: metrics.text(24))
+            .foregroundStyle(Theme.muted)
+            .lineLimit(1)
+    }
+
+    private func said(_ value: String) -> some View {
+        Text(value)
+            .font(size: metrics.text(26), weight: .semibold)
+            .foregroundStyle(Theme.ink)
+            .lineLimit(1)
+    }
+}
+
+/// On or off, as Settings' switches look, only to look at: the whole card is what's pressed.
+struct OverlaySwitch: View {
+    let isOn: Bool
+    let metrics: OverlayMetrics
+    @Environment(\.textScale) private var textScale
+
+    var body: some View {
+        // As tall as the title beside it, in every text size.
+        let unit = metrics.text(1) * textScale
+        Capsule()
+            .fill(isOn ? Theme.sodium : .white.opacity(0.16))
+            .frame(width: unit * 46, height: unit * 26)
+            .overlay(alignment: isOn ? .trailing : .leading) {
+                Circle().fill(.white).padding(unit * 3)
+            }
+            .accessibilityHidden(true)
     }
 }
 
@@ -605,7 +653,7 @@ private struct OverlayLevel: View {
     }
 }
 
-/// Automatic · Fastest, the one chosen lit; Off · On on the HUD's card (`label`).
+/// Automatic · Fastest, the one chosen lit.
 struct OverlaySegments: View {
     /// Larger text may give back what it grew by, never more: 1.6 × 0.7 is still over the board's sizes.
     static let give: CGFloat = 0.7
@@ -637,8 +685,33 @@ struct OverlaySegments: View {
     }
 }
 
+/// One controller symbol, then each battery beside it: without the symbol it read as the Mac's own.
+struct OverlayPadBadges: View {
+    let pads: [ControllerStatus]
+    let percent: Bool
+    let metrics: OverlayMetrics
+
+    var body: some View {
+        let m = metrics
+        HStack(spacing: m(14)) {
+            Image(systemName: "gamecontroller.fill")
+                .font(size: m.text(22))
+                .foregroundStyle(Theme.muted)
+            // One on a cable may not say how full it is: then the symbol stands for it.
+            ForEach(Array(pads.filter { $0.battery != nil }.enumerated()), id: \.offset) { _, pad in
+                OverlayPadBadge(pad: pad, percent: percent, metrics: m)
+            }
+        }
+        .fixedSize()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(pads.map(\.label).joined(separator: ", "))
+    }
+}
+
+/// A controller's battery.
 private struct OverlayPadBadge: View {
     let pad: ControllerStatus
+    let percent: Bool
     let metrics: OverlayMetrics
 
     private var low: Bool { (pad.battery ?? 1) < 0.2 && !pad.charging }
@@ -653,18 +726,14 @@ private struct OverlayPadBadge: View {
                         .foregroundStyle(Theme.sodium)
                 }
                 OverlayBattery(level: CGFloat(battery), low: low, metrics: m)
-                Text(Format.percent(Int((battery * 100).rounded())))
-                    .foregroundStyle(low ? Theme.sodium : Theme.ink.opacity(0.85))
-            } else {
-                Image(systemName: "gamecontroller.fill")
-                    .foregroundStyle(Theme.muted)
+                if percent {
+                    Text(Format.percent(Int((battery * 100).rounded())))
+                        .foregroundStyle(low ? Theme.sodium : Theme.ink.opacity(0.85))
+                }
             }
         }
         .font(size: m.text(26), weight: .semibold)
         .lineLimit(1)
-        .fixedSize()
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(pad.label)
     }
 }
 

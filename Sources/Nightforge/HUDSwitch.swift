@@ -182,9 +182,15 @@ struct OverlayHUDTile: OverlayTile {
 
     @MainActor func view(in context: OverlayContext, metrics m: OverlayMetrics) -> AnyView {
         guard let hud = context.hud else { return AnyView(EmptyView()) }
-        return AnyView(VStack(alignment: .leading, spacing: m(14)) {
-            OverlayCardLine(title: title, value: hud.shown ? L10n.t("On") : L10n.t("Off"), metrics: m)
-            OverlaySegments(values: [0, 1], chosen: hud.shown ? 1 : 0, metrics: m) { $0 == 1 ? L10n.t("On") : L10n.t("Off") }
-        })
+        return AnyView(HStack(spacing: m(12)) {
+            Text(title)
+                .font(size: m.text(24))
+                .foregroundStyle(Theme.muted)
+                .lineLimit(1)
+                .minimumScaleFactor(OverlaySegments.give)
+            Spacer(minLength: 0)
+            OverlaySwitch(isOn: hud.shown, metrics: m)
+        }
+        .accessibilityValue(hud.shown ? L10n.t("On") : L10n.t("Off")))
     }
 }

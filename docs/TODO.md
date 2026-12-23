@@ -37,12 +37,17 @@ ist (`Game.takesNow`), und Epic-Spiele nach einem Update mit ihrem Ordner statt 
   brechen um. Fund daneben: Die Hinweisleiste zeigte beim Umzug eines Spiels ungefragt Meldungen (`heldByMove` fragt jetzt still).
 - **Menü im Spiel:** Ⓑ und „Abbrechen“ in „Beenden?“ führen bei „Startet nicht?“ zurück statt in ein leeres Feld; „angehalten“ nur, wenn etwas
   angehalten ist; die Download-Karte zählt weiter und nennt „Pausiert“, „zu wenig Platz“ oder „Steht“; am Fernseher war „Zu Nightforge“ und
-  „Spiel beenden“ abgeschnitten, die Knöpfe stehen dort jetzt untereinander (`OverlayPair`).
+  „Spiel beenden“ abgeschnitten; wo sie nicht nebeneinander passen, stehen die Knöpfe untereinander (`OverlayPair`).
 - **Texte:** Prozent „38%“ auf Englisch, „38 %“ auf Deutsch (`Format.percent`); zwei Meldungen nannten den Reiter „Stores“, den es nicht mehr gibt;
   Einzahl bei 1 Spiel, 1 Bild, 1 auf GeForce Now; ein Name je Sache (Problembericht, Konto, Sofa, „Try Again“, „Nightforges Menü“ statt „Overlay“).
 - **Größerer Text:** `tests/MenuTextTest` zeichnet Menü im Spiel, Schnellmenü und Update-Liste in allen Stufen auf Deutsch und Englisch und misst,
   ob die Wörter in ihre Knöpfe passen.
-- [ ] Live: L3+R3 am Fernseher (zwei Knöpfe untereinander, mit dem Pad erreichbar), Download-Karte während eines Downloads, bei „Startet nicht?“
+- **Menü im Spiel, Feinschliff (23.12., Thomas: „das konsolenmenü bitte auch überprüfen und perfektionieren“):** Am Fernseher war die Karte
+  „Bildschirmfoto“ an den Knöpfen abgeschnitten. Jetzt passen alle Karten in jeder Textgröße, und was darüber hinausgeht (ein Download), läuft
+  weich aus. Kein Wert steht mehr doppelt: „Grafik“ zeigt nur die zwei Felder, bei eigenen Werten nur, wo sie eingestellt sind;
+  „Leistungsanzeige“ ist eine Zeile mit Schalter. Vor den Akkus steht ein Controller, ab drei Controllern ohne Prozent. „Beenden?“ nennt Ⓐ und Ⓑ.
+  Mit „Größerer Text“ wird das Blatt am Fernseher breiter. Im Konsolenmodus bietet das Schnellmenü nichts mehr an, was im Finder endet.
+- [ ] Live: L3+R3 am Fernseher (alle Karten mit dem Pad erreichbar), Download-Karte während eines Downloads, bei „Startet nicht?“
   „Spiel beenden“ und dann Ⓑ, Schnellmenü während eines Starts, Update-Liste während eines echten Steam-Updates.
 - [ ] 44 Texte in `Strings.swift` nennt kein Code mehr, meist Reste früherer Vorhänge. Vor dem Aufräumen prüfen, ob die Online-Listen einen davon brauchen.
 

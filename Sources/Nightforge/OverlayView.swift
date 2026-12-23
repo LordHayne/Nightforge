@@ -8,6 +8,7 @@ import SwiftUI
 struct OverlayView: View {
     @ObservedObject var state: GameOverlay.State
     @Environment(\.reduceMotion) private var reduceMotion
+    @Environment(\.textScale) private var textScale
 
     var body: some View {
         GeometryReader { geometry in
@@ -32,6 +33,7 @@ struct OverlayView: View {
             case .confirmQuit:
                 question(title: m.heading(36), detail: m.text(24), metrics: m)
                 Spacer(minLength: 0)
+                hints(m, back: L10n.t("Cancel"), opens: false)
             case .quitting:
                 Text(L10n.t("Quitting %@ …", state.game)).font(size: m.heading(36), weight: .semibold)
                 Spacer(minLength: 0)
@@ -45,7 +47,7 @@ struct OverlayView: View {
         .padding(.bottom, m.top)
         .padding(.leading, m(44))
         .padding(.trailing, m.trailing)
-        .frame(width: m.bar(screenWidth: screenWidth), alignment: .leading)
+        .frame(width: m.bar(screenWidth: screenWidth, textScale: textScale), alignment: .leading)
         .frame(maxHeight: .infinity, alignment: .top)
         .background(GlassBackground(glass: .leaf, shape: Rectangle()))
         .overlay(alignment: .leading) {
@@ -92,7 +94,7 @@ struct OverlayView: View {
         }
         OverlayCards(state: state, tiles: tiles.filter { $0.zone.isCard }, metrics: m)
         ways(m)
-        hints(m)
+        hints(m, back: L10n.t("Continue Playing"), opens: true)
     }
 
     /// Continue Playing over the width, Quit Game and Go to Nightforge side by side under it (`OverlayPair`); a restart above
@@ -111,39 +113,37 @@ struct OverlayView: View {
         }
     }
 
-    /// What A and B do, and how it opens next time: in one line where they fit, otherwise below each other.
-    /// Never shrunk to fit, which would take them under the size a TV needs.
-    private func hints(_ m: OverlayMetrics) -> some View {
+    /// What A and B do, and how the menu opens next time (`opens`) where that still fits the line: on a TV it took a line of
+    /// its own from the cards, to say what the player has just done. Never shrunk to fit, which would take them under the
+    /// size a TV needs.
+    private func hints(_ m: OverlayMetrics, back: String, opens: Bool) -> some View {
         let select = HStack(spacing: m(8)) {
             Image(systemName: state.symbols.confirm)
             Text(L10n.t("Select"))
         }
         let close = HStack(spacing: m(8)) {
             Image(systemName: state.symbols.back)
-            Text(L10n.t("Continue Playing"))
-        }
-        let open = HStack(spacing: m(8)) {
-            OverlayChord(symbols: state.symbols)
-            Text(L10n.t("Hold: this menu"))
+            Text(back)
         }
         return ViewThatFits(in: .horizontal) {
-            HStack(spacing: m(22)) {
-                select
-                close
-                Spacer(minLength: 0)
-                open
-            }
-            VStack(alignment: .leading, spacing: m(6)) {
+            if opens {
                 HStack(spacing: m(22)) {
                     select
                     close
+                    Spacer(minLength: 0)
+                    HStack(spacing: m(8)) {
+                        OverlayChord(symbols: state.symbols)
+                        Text(L10n.t("Hold: this menu"))
+                    }
                 }
-                open
+            }
+            HStack(spacing: m(22)) {
+                select
+                close
             }
             VStack(alignment: .leading, spacing: m(6)) {
                 select
                 close
-                open
             }
         }
         .font(size: m.text(24), weight: .medium)
@@ -292,9 +292,17 @@ private struct OverlayCards: View {
     let tiles: [any OverlayTile]
     let metrics: OverlayMetrics
     @ObservedObject private var padFocus = PadFocus.shared
+    /// Whether there is more above and below what shows: the cards fade out there instead of being cut off.
+    @State private var more = More()
+
+    struct More: Equatable {
+        var above = false
+        var below = false
+    }
 
     var body: some View {
         let m = metrics
+        let fade = m(36)
         ScrollView(.vertical) {
             VStack(alignment: .leading, spacing: m(14)) {
                 ForEach(tiles, id: \.id) { tile in
@@ -306,10 +314,21 @@ private struct OverlayCards: View {
         }
         .scrollIndicators(.never)
         .scrollBounceBehavior(.basedOnSize)
+        .onScrollGeometryChange(for: More.self) { geometry in
+            More(above: geometry.visibleRect.minY > 1, below: geometry.visibleRect.maxY < geometry.contentSize.height - 1)
+        } action: { more = $1 }
+        .mask {
+            VStack(spacing: 0) {
+                LinearGradient(colors: [.black.opacity(more.above ? 0 : 1), .black], startPoint: .top, endPoint: .bottom).frame(height: fade)
+                Color.black
+                LinearGradient(colors: [.black, .black.opacity(more.below ? 0 : 1)], startPoint: .top, endPoint: .bottom).frame(height: fade)
+            }
+        }
         .padding(-m(10))
         .frame(maxHeight: .infinity, alignment: .top)
         .onChange(of: padFocus.focused) { _, id in
-            if let id, tiles.contains(where: { $0.focus(in: state.context)?.id == id }) { padFocus.reveal(id, top: 0, bottom: 0) }
+            // Clear of the fade, or the highlighted card would stand half in it.
+            if let id, tiles.contains(where: { $0.focus(in: state.context)?.id == id }) { padFocus.reveal(id, top: fade, bottom: fade) }
         }
     }
 }

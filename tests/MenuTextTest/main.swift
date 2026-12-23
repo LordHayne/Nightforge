@@ -64,12 +64,44 @@ import SwiftUI
                         check(words <= frame.width, "\(what): “\(L10n.t(title))” is cut off: \(words) in \(frame.width)")
                         check(frame.maxX <= place.size.width && frame.maxY <= place.size.height, "\(what): \(id) is on the screen: \(frame)")
                     }
+                    // On a TV's usual size every card is in sight at once, whatever the text size: nothing is cut off at the buttons.
+                    if step == .menu, place.name == "tv", let shot = result.controls["overlay.shot"], let on = result.controls["overlay.continue"] {
+                        check(shot.maxY <= on.minY, "\(what): the last card ends above the buttons: \(shot.maxY), \(on.minY)")
+                    }
                     if step == .menu, let quit = result.controls["overlay.quit"], let away = result.controls["overlay.nightforge"] {
                         check(!quit.intersects(away), "\(what): the two buttons don't overlap: \(quit), \(away)")
                     }
                 }
             }
         }
+    }
+}
+
+/// The menu at its fullest, for the picture and the top line: four controllers, a game on its own values, a download, the HUD on.
+@MainActor func fullOverlay() async {
+    for (scale, pads) in [(TextLevels.tv, 1), (TextLevels.tv, 4), (TextLevels.tvLarger, 2)] {
+        let state = GameOverlay.State()
+        state.game = "God of War Ragnarök"
+        state.seat = .sofa
+        state.context = OverlayContext(stillness: .paused, startedAt: Date().addingTimeInterval(-900),
+                                       pads: (0..<pads).map { ControllerStatus(name: "Controller \($0)", battery: 0.9 - Float($0) * 0.25) })
+        state.context.platform = .windows
+        state.context.graphics = .d3dmetal
+        state.context.preset = pads == 1 ? .automatic : .custom
+        state.context.volume = SystemVolume.State(volume: 0.6, muted: false, canMute: true)
+        state.context.hud = OverlayHUD(shown: true, reach: .nextStart)
+        state.context.screenRecording = true
+        state.context.shotNote = pads == 2 ? L10n.t("Saved in “%@”", "Schreibtisch") : nil
+        state.context.download = OverlayDownload(name: "Kingdom Come: Deliverance II", fraction: 0.42, secondsLeft: 5_400)
+        let what = "menue-voll-\(scale)-\(pads)"
+        let result = await draw(OverlayView(state: state), scale: scale, dialog: false, picture: what, size: screen)
+        let m = OverlayMetrics(height: screen.height, seat: .sofa)
+        let room = m.bar(screenWidth: screen.width, textScale: scale) - m(44) - m.trailing - m(16)
+            - width(of: "22:22", m.text(26), .semibold, scale: scale)
+        let badges = NSHostingView(rootView: OverlayPadBadges(pads: state.context.pads, percent: false, metrics: m)
+            .environment(\.textScale, scale)).fittingSize.width
+        check(badges <= room, "\(what): the batteries stay beside the clock: \(badges) in \(room)")
+        check((result.controls["overlay.frames"] != nil) == (pads == 1), "\(what): the pad passes a choice it can't change")
     }
 }
 
@@ -128,6 +160,7 @@ import SwiftUI
         await ModelWorld.begin()
         DialogRoom.assumedWindow = screen
         await overlay()
+        await fullOverlay()
         await quickMenu()
         await updates()
         await MainActor.run {
