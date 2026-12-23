@@ -207,7 +207,7 @@ struct MacSourcesTest {
         var reported = Compatibility.Facts()
         reported.reported = entry
         let said = Compatibility.rate(reported)
-        check(said.level == .untested && said.note == L10n.t("According to AppleGamingWiki: %@.", entry?.wineSummary ?? ""),
+        check(said.level == .untested && said.note == L10n.t("Reports on AppleGamingWiki – %@.", entry?.wineSummary ?? ""),
               "still not tested, but what the wiki says is said")
         var badly = Compatibility.Facts()
         badly.reported = index.games["gog.777"]

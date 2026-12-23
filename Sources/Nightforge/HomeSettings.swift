@@ -30,6 +30,8 @@ struct HomeSettingsForm: View {
                     }
                     .padFocus("settings.home.\(source.rawValue)", toggle: binding(source))
                 }
+            } header: {
+                SectionTitle(L10n.t("Home"))
             }
             if sources.isOn(.pinned) {
                 Section {

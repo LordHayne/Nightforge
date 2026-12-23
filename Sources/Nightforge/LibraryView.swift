@@ -1450,14 +1450,14 @@ struct GameDetail: View {
                     Stat(label: L10n.t("Plays on"), value: "GeForce Now")
                 case .notInstalled:
                     if let download = game.downloadSize {
-                        Stat(label: L10n.t("Download"), value: Format.bytes(download))
+                        Stat(label: L10n.t("Download size"), value: Format.bytes(download))
                         Stat(label: L10n.t("On your Mac"), value: Format.bytes(game.sizeOnDisk))
                     } else {
-                        Stat(label: L10n.t("Download"), value: game.sizeOnDisk > 0
+                        Stat(label: L10n.t("Download size"), value: game.sizeOnDisk > 0
                              ? L10n.t("up to %@", Format.bytes(game.sizeOnDisk)) : "–")
                     }
                 case .downloading:
-                    Stat(label: L10n.t("Download"), value: Format.bytes(game.sizeOnDisk))
+                    Stat(label: L10n.t("Download size"), value: Format.bytes(game.sizeOnDisk))
                 }
                 if (!compact || starter != nil) && game.install != .inStore, let score = metascore {
                     Stat(label: "Metascore", value: "\(score)")
@@ -2337,7 +2337,7 @@ private struct HintBar: View {
                     Hint(controller ? .pad(pad.stick) : .key("← →"), text: L10n.t("Select"))
                 case .library:
                     Hint(controller ? .pad(pad.confirm) : .key("↵"), text: L10n.t("Open"))
-                    Hint(controller ? .pad(pad.stick) : .key("← ↑ →"),
+                    Hint(controller ? .pad(pad.stick) : .key("← ↑ ↓ →"),
                          text: L10n.t("Select"))
                     if controller {
                         PadYHint(glyph: .pad(pad.search), board: model.updatesBoard)  // Y: the search, or the open updates

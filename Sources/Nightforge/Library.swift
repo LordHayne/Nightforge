@@ -57,6 +57,13 @@ struct Game: Identifiable, Hashable {
     var fetched: Int64?
     /// … and what of `installedSize` is on the disk already, for the room it still needs. Nil when nothing says.
     var unpacked: Int64?
+    /// What it takes on the disk now: of a download only what's written so far. Steam for Mac reserves all of it at once.
+    var takesNow: Int64 {
+        guard case .downloading(let fraction) = install else { return sizeOnDisk }
+        let whole = max(sizeOnDisk, installedSize ?? 0)
+        if platform == .mac, provider == .steam { return whole }
+        return unpacked ?? (Double(whole) * min(max(fraction ?? 0, 0), 1)).clampedBytes
+    }
     /// Installed, with an update Steam has to download before it starts: what's left of it
     /// (0 while Steam hasn't worked the size out).
     var pendingUpdate: Int64?

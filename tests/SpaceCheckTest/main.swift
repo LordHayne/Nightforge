@@ -43,11 +43,17 @@ struct SpaceCheckTest {
         check(SpaceCheck.remaining(packed) == Int64(Double(42 * gb) * 0.9), "the rest of what it unpacks to, not of what comes down: \(SpaceCheck.remaining(packed))")
         packed.install = .downloading(0.5); packed.unpacked = 14 * gb
         check(SpaceCheck.remaining(packed) == 28 * gb, "half fetched, a third on the disk: the room for the rest of the files: \(SpaceCheck.remaining(packed))")
+        check(packed.takesNow == 14 * gb, "Settings › Storage counts what's there of a download: \(packed.takesNow)")
+        var share = packed; share.unpacked = nil
+        check(share.takesNow == 21 * gb, "by its share while nothing says: \(share.takesNow)")
+        share.platform = .mac
+        check(share.takesNow == 42 * gb, "Steam for Mac reserves all of it at once: \(share.takesNow)")
         packed.unpacked = 50 * gb
         check(SpaceCheck.remaining(packed) == 0, "never below nothing")
         var odd = game(18, .downloading(nil), gb: 28); odd.installedSize = 20 * gb
         check(SpaceCheck.remaining(odd) == 28 * gb, "never less than what comes down")
         var installed = game(19, .installed, gb: 30); installed.installedSize = 99 * gb
+        check(installed.takesNow == 30 * gb, "installed: its size")
         check(SpaceCheck.remaining(installed) == 0, "an installed game's size isn't counted again")
         let others = [control, waiting, updating, stuck, game(16, .installed, gb: 80)]
         let all = SpaceCheck.committed(by: others, except: game(99, .notInstalled, gb: 10)) { _ in true }

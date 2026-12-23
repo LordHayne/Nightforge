@@ -143,11 +143,9 @@ struct HomeStage: View {
     }
 
     private var section: String {
-        switch model.homeStartersFrom {
-        case nil: return L10n.t("Continue playing")
-        case 0?: return L10n.t("To start with")
-        case _?: return L10n.t("Continue playing, then to start with")
-        }
+        let game = model.heroGame
+        return HomeRail.section(game, startersFrom: model.homeStartersFrom, pinned: game.map(model.isPinned) ?? false,
+                                later: game.map(model.isLater) ?? false)
     }
 }
 

@@ -128,4 +128,15 @@ enum HomeRail {
         }
         return Array(rail.prefix(limit))
     }
+
+    /// The line under Home's stage, for the game in front: "Continue playing" isn't what a download or a game never played is.
+    static func section(_ game: Game?, startersFrom: Int?, pinned: Bool, later: Bool) -> String {
+        if startersFrom == 0 { return L10n.t("To start with") }
+        if let game {
+            if case .downloading = game.shown.install { return L10n.t("Downloading") }
+            if game.lastPlayed == nil, pinned { return L10n.t("Pinned") }
+            if game.lastPlayed == nil, later { return L10n.t("Play Later") }
+        }
+        return startersFrom == nil ? L10n.t("Continue playing") : L10n.t("Continue playing, then to start with")
+    }
 }

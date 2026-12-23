@@ -198,6 +198,9 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
     /// Sizes of games not on the Mac yet, by app name, and the newest build of each (assets.json).
     private var sizes: [String: EpicSize] = [:]
     private var latest: [String: String] = [:]
+    /// What installed games take on the disk, by app name, counted once per build (`measureInstalls`).
+    private var measured: [String: EpicSize] = [:]
+    private var measuring = false
     /// Sizes being asked for, and when asking last failed (offline): not again for a few minutes.
     private var sizing: [String: Task<EpicSize?, Never>] = [:]
     private var sizeFailed: [String: Date] = [:]
@@ -218,6 +221,7 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
     private static var wantedFile: URL { folder.appendingPathComponent("downloads.json") }
     private static var playTimeFile: URL { folder.appendingPathComponent("playtime.json") }
     private static var sizesFile: URL { folder.appendingPathComponent("sizes.json") }
+    private static var measuredFile: URL { folder.appendingPathComponent("measured.json") }
     private static var destinationsFile: URL { folder.appendingPathComponent("destinations.json") }
     private static var userFile: URL { Legendary.configDir.appendingPathComponent("user.json") }
     /// The player connected Epic (until they disconnect). Kept apart from legendary's sign-in, which
@@ -257,6 +261,9 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
         if let data = try? Data(contentsOf: Self.sizesFile), let stored = try? decoder.decode([String: EpicSize].self, from: data) {
             sizes = stored
         }
+        if let data = try? Data(contentsOf: Self.measuredFile), let stored = try? decoder.decode([String: EpicSize].self, from: data) {
+            measured = stored
+        }
         if let data = try? Data(contentsOf: Self.destinationsFile), let stored = try? decoder.decode([String: String].self, from: data) {
             destinations = stored
         }
@@ -289,12 +296,14 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
         antiCheat = await profiles.epicAntiCheatBlocks()
         geforceTitles = await profiles.geforceNowTitles()
         let config = Legendary.configDir
-        let (installed, versions, latest) = await Engine.offMain {
+        let (found, versions, latest) = await Engine.offMain {
             let installedJSON = (try? Data(contentsOf: config.appendingPathComponent("installed.json"))) ?? Data()
             return (EpicInstall.all(fromJSON: installedJSON), EpicInstall.versions(fromJSON: installedJSON),
                     EpicInstall.latestVersions(fromAssets: (try? Data(contentsOf: config.appendingPathComponent("assets.json"))) ?? Data()))
         }
         self.latest = latest
+        let installed = found.mapValues { Self.sized($0, measured: measured) }
+        measureInstalls(found)
         let running = await Engine.offMain { Self.runningDownloads() }
         carryOn(versions: versions, running: running)
         let wanted = self.wanted
@@ -313,6 +322,40 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
                               install: install, versions: versions, progress: progress))
         }
         return games
+    }
+
+    /// legendary notes as a game's size what its last update added: Hogwarts Legacy stood at 0 after one, its 77 GB counted
+    /// as "Other" and a move to another drive took it for nothing (23.12.2026). So the folder itself says, once per build.
+    nonisolated static func sized(_ install: EpicInstall, measured: [String: EpicSize]) -> EpicInstall {
+        guard let size = measured[install.appName], size.version == install.version, size.install > 0 else { return install }
+        var install = install
+        install.size = size.install
+        return install
+    }
+
+    /// The installs whose build hasn't been counted yet.
+    nonisolated static func unmeasured(_ installs: [String: EpicInstall], measured: [String: EpicSize]) -> [EpicInstall] {
+        installs.values.filter { measured[$0.appName]?.version != $0.version }.sorted { $0.appName < $1.appName }
+    }
+
+    /// Counts them in the background, one after the other; a folder on a drive that isn't plugged in waits for it.
+    private func measureInstalls(_ installs: [String: EpicInstall]) {
+        let open = Self.unmeasured(installs, measured: measured)
+        guard !measuring, !open.isEmpty, updates.isEmpty, downloads.isEmpty else { return }
+        measuring = true
+        Task {
+            defer { measuring = false }
+            var counted = false
+            for install in open {
+                let bytes = await Task.detached(priority: .utility) { LibraryScanner.folderSize(install.path) }.value
+                guard bytes > 0 else { continue }
+                measured[install.appName] = EpicSize(version: install.version, download: 0, install: bytes)
+                counted = true
+            }
+            guard counted else { return }
+            save(measured, to: Self.measuredFile)
+            changed()
+        }
     }
 
     private func game(_ entry: EpicGame, install: EpicInstall?, versions: [String: String],

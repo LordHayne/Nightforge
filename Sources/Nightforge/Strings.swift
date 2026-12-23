@@ -440,6 +440,7 @@ enum L10n {
 
         // Downloads
         "Download": "Herunterladen",
+        "Download size": "Download",
         "up to %@": "bis zu %@",
         "Downloading … %ld %%": "Lädt … %ld %%",
         "Downloading in Battle.net · %ld %%": "Lädt in Battle.net · %ld %%",
@@ -1736,7 +1737,7 @@ enum L10n {
         "runs, with big flaws": "läuft, mit großen Fehlern",
         "only to the menu": "nur bis ins Menü",
         "unplayable": "unspielbar",
-        "According to AppleGamingWiki: %@.": "Laut AppleGamingWiki: %@.",
+        "Reports on AppleGamingWiki – %@.": "Berichte im AppleGamingWiki – %@.",
         "According to AppleGamingWiki it runs badly through CrossOver and Wine (%@) – it may not run here either.":
             "Laut AppleGamingWiki läuft es über CrossOver und Wine schlecht (%@) – hier vielleicht auch nicht.",
         "What others report": "Was andere berichten",
@@ -1839,7 +1840,7 @@ enum L10n {
         "%@'s sign-in page doesn't answer. Check your internet connection.":
             "Die Anmeldeseite von %@ antwortet nicht. Prüfe deine Internetverbindung.",
         "Cancel, back to the launcher menu": "Abbrechen, zurück zum Launcher-Menü",
-        "Opens and closes the launcher menu – in games it's the game's": "Öffnet und schließt das Launcher-Menü – in Spielen gehört sie dem Spiel",
+        "Opens and closes “Power” – in games it's the game's": "Öffnet und schließt „Ein/Aus“ – in Spielen gehört sie dem Spiel",
         "Sign in to %@": "Bei %@ anmelden",
 
         // Battle.net, stage 2: set up, install, frame

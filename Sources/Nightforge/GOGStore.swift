@@ -780,6 +780,14 @@ final class GOGStore: ObservableObject, StoreProvider, AccountStore {
         installs[id] = install
         save(installs, to: Self.installedFile)
         try? FileManager.default.removeItem(at: GOGDL.log(for: id))
+        // An update changes what it takes: counted from its folder, as nobody says.
+        Task {
+            let bytes = await Task.detached(priority: .utility) { LibraryScanner.folderSize(folder) }.value
+            guard bytes > 0, installs[id]?.path == folder else { return }
+            installs[id]?.size = bytes
+            save(installs, to: Self.installedFile)
+            changed()
+        }
     }
 
     // MARK: - Playing

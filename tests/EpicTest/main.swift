@@ -131,6 +131,12 @@ struct EpicTest {
         let rl = all["Sugar"]
         check(rl?.path.path == "/G/rocketleague" && rl?.size == 26_000_000_000 && rl?.canRunOffline == true, "where, how big, offline")
         check(rl?.executable == #"Binaries\Win64\RocketLeague.exe"#, "its program")
+        // legendary writes down what the last update added as the size: the folder, counted once per build, says instead.
+        let zero = all.mapValues { install in var install = install; install.size = 0; return install }
+        let counted = ["Sugar": EpicSize(version: "++Prime+Update50-CL-1", download: 0, install: 27_000_000_000)]
+        check(EpicStore.sized(zero["Sugar"]!, measured: counted).size == 27_000_000_000, "the counted size of this build")
+        check(EpicStore.sized(rl!, measured: ["Sugar": EpicSize(version: "older", download: 0, install: 5)]).size == 26_000_000_000, "not that of another build")
+        check(EpicStore.unmeasured(all, measured: [:]).map(\.appName) == ["Sugar"] && EpicStore.unmeasured(all, measured: counted).isEmpty, "counted once per build")
         check(EpicInstall.versions(fromJSON: Data(json.utf8)) == ["Sugar": "++Prime+Update50-CL-1", "SugarDLC": "", "Rel": ""],
               "the versions of everything installed, add-ons too")
         let assets = #"{"Windows": [{"app_name": "Sugar", "build_version": "++Prime+Update51-CL-2"}], "Mac": [{"app_name": "Sugar", "build_version": "mac"}]}"#

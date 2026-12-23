@@ -969,7 +969,7 @@ private struct StorageSettings: View {
 
     var body: some View {
         let games = self.games
-        let gamesSize = games.reduce(Int64(0)) { $0 + $1.sizeOnDisk }
+        let gamesSize = games.reduce(Int64(0)) { $0 + $1.takesNow }
         Form {
             if let disk {
                 Section {
@@ -1003,7 +1003,7 @@ private struct StorageSettings: View {
             // Each drive plugged in, an empty one too, under the Mac's disk: its bar, its format and what that means for games.
             ForEach(drives, id: \.drive.id) { drive, games in
                 Section {
-                    let size = games.reduce(Int64(0)) { $0 + $1.sizeOnDisk }
+                    let size = games.reduce(Int64(0)) { $0 + $1.takesNow }
                     let other = max(0, drive.total - drive.free - size)
                     StorageBar(parts: [(size, Theme.sodium), (other, .white.opacity(0.25))], total: drive.total)
                     HStack(spacing: 16) {
@@ -1077,7 +1077,7 @@ private struct StorageSettings: View {
         }
         .task(id: model.allGames.count) {
             let builtIn = model.allGames.filter { $0.inNightforgeFolder && $0.install != .notInstalled && $0.install != .inStore }
-                .reduce(Int64(0)) { $0 + $1.sizeOnDisk }
+                .reduce(Int64(0)) { $0 + $1.takesNow }
             let folder = Engine.supportDir
             let total = await Task.detached(priority: .utility) { LibraryScanner.folderSize(folder) }.value
             ownSize = max(0, total - builtIn)
@@ -1090,7 +1090,7 @@ private struct StorageSettings: View {
         VStack(alignment: .leading, spacing: 8) {
             LabeledContent {
                 HStack(spacing: 8) {
-                    Text(Format.bytes(game.sizeOnDisk)).monospacedDigit().foregroundStyle(.secondary)
+                    Text(Format.bytes(game.takesNow)).monospacedDigit().foregroundStyle(.secondary)
                     Button { toggleActions(game) } label: { Image(systemName: "ellipsis") }
                         .accessibilityLabel(L10n.t("More"))
                         .padFocus("storage.more.\(game.id)", activate: { toggleActions(game) })
@@ -1099,7 +1099,7 @@ private struct StorageSettings: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(game.name).lineLimit(1)
                     Text(model.move?.game.id == game.id ? L10n.t("Moving …")
-                         : game.lastPlayed.map { L10n.t("Last played %@", Format.relative($0)) } ?? L10n.t("Never played"))
+                         : Self.loading(game) ?? game.lastPlayed.map { L10n.t("Last played %@", Format.relative($0)) } ?? L10n.t("Never played"))
                         .font(size: 10)
                         .foregroundStyle(.secondary)
                     if let note = game.moveNote {
@@ -1123,6 +1123,12 @@ private struct StorageSettings: View {
                 }
             }
         }
+    }
+
+    /// "Downloading … 48 %" instead of when it was played.
+    private static func loading(_ game: Game) -> String? {
+        guard case .downloading(let fraction) = game.install else { return nil }
+        return L10n.t("Downloading … %ld %%", Int((fraction ?? 0) * 100))
     }
 
     private func toggleActions(_ game: Game) { unfolded = unfolded == game.id ? nil : game.id }
