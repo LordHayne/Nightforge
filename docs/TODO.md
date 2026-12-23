@@ -62,6 +62,19 @@ Gebaut ist nichts.
 - [ ] Nutzer liest `docs/ENTWURF-MENUES.md` und wählt: Grafik je Spiel (Varianten 1–3), Tabs, Namen der Platzhalter,
   Spiele mit Anti-Cheat; erst danach wird gebaut.
 
+## Landingpage nach Apples Vorbild (23.12., `claude/seite-start-vr-04`)
+
+Thomas: smarter Start und VR nach vorn, eine schönere Spieleübersicht, und auf den ersten Blick viel weniger Text. Jede
+Bühne hat eine Zeile, einen Satz und ein Bild; die Erklärungen stehen unter „Fragen“ (`#start`, `#vr`).
+
+- `site/geprueft/` zeigt die Spiele als Cover mit Suche, Filtern und Detailkarte. Die Daten stehen in
+  `site/geprueft/spiele.json`; `scripts/site-games.py` schreibt sie in die Seiten, `tests/test_site_games.py` prüft das.
+  Aufgenommen ist nur, was auf unseren Macs lief (KOMPATIBILITAET-0.4, LAEUFT, Start-Evidenz).
+- [ ] Bei jedem neu geprüften Spiel: Eintrag in `spiele.json`, dann das Skript. Mit 0.4 die `next`-Zeilen entfernen.
+- [ ] Palworld, 7 Days to Die und Deadlock fehlen, bis sie auf der heutigen Engine geprüft sind; Dead Island 2, bis die
+  veröffentlichte Version seinen Weg von selbst nimmt.
+- [ ] Mit 0.4 die VR-Bühne auf den dann ausgelieferten Stand bringen (heute: „In Arbeit für 0.4“).
+
 ## Landingpage schlank (29.11., `claude/site-schlank-04`)
 
 - [ ] Thomas sieht `docs/SITE-SCHLANK-VORHER-NACHHER.md` und die Seite; Merge nach `main` (veröffentlicht sofort über

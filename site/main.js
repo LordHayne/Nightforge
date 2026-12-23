@@ -20,8 +20,8 @@
     en: root.getAttribute('data-title-en') || 'Nightforge – Your games on your Mac'
   };
   var descriptions = {
-    de: root.getAttribute('data-description-de') || 'Kostenloser Spiele-Launcher für Macs mit Apple-Chip: Steam, Epic und GOG an einem Ort, mit Konsolenmodus für den Controller.',
-    en: root.getAttribute('data-description-en') || 'A free game launcher for Apple silicon Macs: Steam, Epic and GOG in one place, with a console mode for controllers.'
+    de: root.getAttribute('data-description-de') || 'Kostenloser Spiele-Launcher für Macs mit Apple-Chip: Steam, Epic und GOG in einer Bibliothek, mit Konsolenmodus für den Controller.',
+    en: root.getAttribute('data-description-en') || 'A free game launcher for Apple silicon Macs: Steam, Epic and GOG in one library, with a console mode for controllers.'
   };
 
   function apply(lang) {
@@ -94,6 +94,65 @@
       }
     });
   });
+
+  // The games page: search, the two filters, and a sheet for one game. Without JavaScript the covers unfold in place.
+  var finder = document.querySelector('[data-finder]');
+  if (finder) {
+    var games = Array.prototype.slice.call(document.querySelectorAll('.game'));
+    var field = finder.querySelector('[data-find]');
+    var chosen = { kind: '', store: '' };
+    // "Pokémon" and "pokemon", "man's" and "mans" are the same word here.
+    var plain = function (text) { return text.toLowerCase().normalize('NFD').replace(/[^a-z0-9 ]/g, ''); };
+    var show = function () {
+      var words = plain(field.value).split(' ').filter(Boolean), count = 0;
+      games.forEach(function (game) {
+        var name = plain(game.getAttribute('data-name'));
+        var fits = words.every(function (word) { return name.indexOf(word) >= 0; }) &&
+          ['kind', 'store'].every(function (what) { return !chosen[what] || game.getAttribute('data-' + what) === chosen[what]; });
+        game.hidden = !fits;
+        if (fits) count++;
+      });
+      finder.querySelector('[data-found]').textContent = count;
+      document.querySelector('[data-none]').hidden = count > 0;
+    };
+    field.addEventListener('input', show);
+    finder.querySelectorAll('[data-pick]').forEach(function (group) {
+      var what = group.getAttribute('data-pick');
+      group.addEventListener('click', function (event) {
+        var button = event.target.closest('button');
+        if (!button) return;
+        // A second click on a store lets go of it; "All" stands for no filter.
+        var value = button.getAttribute('data-value');
+        chosen[what] = chosen[what] === value ? '' : value;
+        group.querySelectorAll('button').forEach(function (other) {
+          other.setAttribute('aria-pressed', String(other.getAttribute('data-value') === chosen[what]));
+        });
+        show();
+      });
+    });
+    var hint = function () { field.placeholder = field.getAttribute('data-hint-' + root.getAttribute('data-lang')); };
+    hint();
+    document.querySelectorAll('[data-set-lang]').forEach(function (button) { button.addEventListener('click', hint); });
+
+    var sheet = document.querySelector('[data-sheet]');
+    if (sheet && sheet.showModal) {
+      games.forEach(function (game) {
+        game.querySelector('summary').addEventListener('click', function (event) {
+          event.preventDefault();
+          var body = sheet.querySelector('[data-sheet-body]');
+          body.textContent = '';
+          body.appendChild(game.querySelector('.cover').cloneNode(true));
+          var text = game.querySelector('.sheet').cloneNode(true);
+          text.querySelector('h2').insertAdjacentElement('afterend', game.querySelector('.state').cloneNode(true));
+          body.appendChild(text);
+          sheet.showModal();
+        });
+      });
+      sheet.addEventListener('click', function (event) { if (event.target === sheet) sheet.close(); });
+    }
+    finder.hidden = false;
+    show();
+  }
 
   // Older browsers and plain http: copy through a hidden text field.
   function fallback(text) {
