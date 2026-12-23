@@ -1,13 +1,12 @@
 import SwiftUI
 
-/// The overlay over a game: the glass leaf on the right over the screen's whole height, about a third of its
-/// width, the game left in view (the player's pick of 23.11., board „Overlay-Varianten“, 1 · Glasblatt-Leiste).
-/// Tinted glass without a blur, a light seam along its edge, its blocks in cards one under the other, the ways
-/// out at the bottom. A question about a start ("Not starting?", the way out of a curtain with no game under
-/// it) has no picture to keep, so it stays in the middle.
+/// The overlay over a game: a card at the top right, about a quarter of the screen wide and only as tall as what's in it
+/// (the player's pick of 23.12., docs/ENTWURF-OVERLAY.md section 10). The glass leaf before it stood over the whole height
+/// and a third of the width: "far too large". One list: Continue Playing, what can be changed, the ways out. Tinted glass
+/// without a blur, the game in view beside it. A question about a start ("Not starting?", the way out of a curtain with
+/// no game under it) has no picture to keep, so it stays in the middle.
 struct OverlayView: View {
     @ObservedObject var state: GameOverlay.State
-    @Environment(\.reduceMotion) private var reduceMotion
     @Environment(\.textScale) private var textScale
 
     var body: some View {
@@ -17,7 +16,9 @@ struct OverlayView: View {
                 if state.centered {
                     centered
                 } else {
-                    leaf(m, screenWidth: geometry.size.width)
+                    card(m, screenWidth: geometry.size.width)
+                        // The sizes are the sofa's already: a TV's text size on top of them made everything a third too large.
+                        .environment(\.textScale, m.textScale(textScale))
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
@@ -25,130 +26,69 @@ struct OverlayView: View {
         .ignoresSafeArea()
     }
 
-    // MARK: - The glass leaf
+    // MARK: - The card
 
-    private func leaf(_ m: OverlayMetrics, screenWidth: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: m(20)) {
+    private func card(_ m: OverlayMetrics, screenWidth: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: m(16)) {
             switch state.step {
-            case .confirmQuit:
-                question(title: m.heading(36), detail: m.text(24), metrics: m)
-                Spacer(minLength: 0)
-                hints(m, back: L10n.t("Cancel"), opens: false)
-            case .quitting:
-                Text(L10n.t("Quitting %@ …", state.game)).font(size: m.heading(36), weight: .semibold)
-                Spacer(minLength: 0)
-            default:
-                menu(m)
+            case .confirmQuit: question(title: m.heading(32), detail: m.text(20), metrics: m)
+            case .quitting: Text(L10n.t("Quitting %@ …", state.game)).font(size: m.heading(32), weight: .semibold)
+            default: menu(m)
             }
         }
         .foregroundStyle(Theme.ink)
-        // On a TV the board's 5 % at the top, bottom and right, where a picture can run past its frame.
-        .padding(.top, m.top)
-        .padding(.bottom, m.top)
-        .padding(.leading, m(44))
-        .padding(.trailing, m.trailing)
+        .padding(m(28))
         .frame(width: m.bar(screenWidth: screenWidth, textScale: textScale), alignment: .leading)
-        .frame(maxHeight: .infinity, alignment: .top)
-        .background(GlassBackground(glass: .leaf, shape: Rectangle()))
-        .overlay(alignment: .leading) {
-            OverlaySeam(running: state.shown && !reduceMotion, line: max(2, m(3)))
-                .frame(width: m(40))
-                .offset(x: -m(20))
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-        }
+        .fixedSize(horizontal: false, vertical: true)
+        .background(GlassBackground(glass: .leaf, shape: RoundedRectangle(cornerRadius: m(40), style: .continuous)))
+        .padding(.top, m.top)
+        .padding(.trailing, m.trailing)
     }
 
     @ViewBuilder private func menu(_ m: OverlayMetrics) -> some View {
         let tiles = OverlayTiles.visible(in: state.context)
-        VStack(alignment: .leading, spacing: m(10)) {
+        VStack(alignment: .leading, spacing: m(8)) {
             HStack(alignment: .center, spacing: m(16)) {
                 zone(.corner, tiles, m)
             }
             Text(state.game)
-                .displayFont(m.heading(44))
+                .displayFont(m.heading(34))
                 .lineLimit(2)
-                .minimumScaleFactor(0.7)  // a long name, and still 24 on a TV
+                .minimumScaleFactor(OverlayMetrics.give)  // a long name
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, m(8))
             zone(.head, tiles, m)
-        }
-        // Wine keeps the device it opened: a change in the menu bar reaches the game's next start.
-        if let device = state.soundStaysOn {
-            Text(L10n.t("The game plays its sound on %@ until it starts again.", device))
-                .font(size: m.text(24))
-                .foregroundStyle(Theme.muted)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        // A controller came after the start: many games only look for one then (Left 4 Dead 2, 7.11.).
-        if state.lateController {
-            VStack(alignment: .leading, spacing: m(6)) {
-                Label(L10n.t("Controller connected after the start"), systemImage: "gamecontroller.fill")
-                    .font(size: m.text(26), weight: .semibold)
-                    .foregroundStyle(Theme.sodium)
-                Text(L10n.t("Some games only look for controllers when they start. A restart takes about a minute; your progress stays where the game saves it."))
-                    .font(size: m.text(24))
-                    .foregroundStyle(Theme.muted)
-                    .fixedSize(horizontal: false, vertical: true)
+            // Wine keeps the device it opened: a change in the menu bar reaches the game's next start.
+            if let device = state.soundStaysOn {
+                aside(L10n.t("The game plays its sound on %@ until it starts again.", device), m)
             }
-        }
-        OverlayCards(state: state, tiles: tiles.filter { $0.zone.isCard }, metrics: m)
-        ways(m)
-        hints(m, back: L10n.t("Continue Playing"), opens: true)
-    }
-
-    /// Continue Playing over the width, Quit Game and Go to Nightforge side by side under it (`OverlayPair`); a restart above
-    /// them all when a controller came late (OverlayRules.ways).
-    private func ways(_ m: OverlayMetrics) -> some View {
-        VStack(spacing: m(16)) {
+            // A controller came after the start: many games only look for one then (Left 4 Dead 2, 7.11.).
             if state.lateController {
-                choice("overlay.restart", L10n.t("Restart Game"), tint: Theme.sodium, preferred: true, m) { GameOverlay.restart() }
+                Label(L10n.t("Controller connected after the start"), systemImage: "gamecontroller.fill")
+                    .font(size: m.text(22), weight: .semibold)
+                    .foregroundStyle(Theme.sodium)
+                aside(L10n.t("Some games only look for controllers when they start. A restart takes about a minute; your progress stays where the game saves it."), m)
             }
-            choice("overlay.continue", L10n.t("Continue Playing"), tint: state.lateController ? nil : Theme.sodium,
-                   preferred: !state.lateController, m) { GameOverlay.resume() }
-            OverlayPair(spacing: m(16), padding: OverlayButtonStyle.padding(m)) {
-                choice("overlay.quit", L10n.t("Quit Game"), m) { GameOverlay.askQuit() }
-                choice("overlay.nightforge", L10n.t("Go to Nightforge"), m) { GameOverlay.toNightforge() }
+        }
+        .padding(.horizontal, OverlayRow.inset(m))  // in line with the rows' words
+        VStack(spacing: m(10)) {
+            if state.lateController {
+                way("overlay.restart", L10n.t("Restart Game"), tint: Theme.sodium, preferred: true, m) { GameOverlay.restart() }
             }
+            way("overlay.continue", L10n.t("Continue Playing"), tint: state.lateController ? nil : Theme.sodium,
+                preferred: !state.lateController, m) { GameOverlay.resume() }
+            ForEach(tiles.filter { $0.zone.isRow }, id: \.id) { tile in
+                OverlayRow(tile: tile, context: state.context, metrics: m)
+            }
+            way("overlay.nightforge", L10n.t("Go to Nightforge"), m) { GameOverlay.toNightforge() }
+            way("overlay.quit", L10n.t("Quit Game"), m) { GameOverlay.askQuit() }
         }
     }
 
-    /// What A and B do, and how the menu opens next time (`opens`) where that still fits the line: on a TV it took a line of
-    /// its own from the cards, to say what the player has just done. Never shrunk to fit, which would take them under the
-    /// size a TV needs.
-    private func hints(_ m: OverlayMetrics, back: String, opens: Bool) -> some View {
-        let select = HStack(spacing: m(8)) {
-            Image(systemName: state.symbols.confirm)
-            Text(L10n.t("Select"))
-        }
-        let close = HStack(spacing: m(8)) {
-            Image(systemName: state.symbols.back)
-            Text(back)
-        }
-        return ViewThatFits(in: .horizontal) {
-            if opens {
-                HStack(spacing: m(22)) {
-                    select
-                    close
-                    Spacer(minLength: 0)
-                    HStack(spacing: m(8)) {
-                        OverlayChord(symbols: state.symbols)
-                        Text(L10n.t("Hold: this menu"))
-                    }
-                }
-            }
-            HStack(spacing: m(22)) {
-                select
-                close
-            }
-            VStack(alignment: .leading, spacing: m(6)) {
-                select
-                close
-            }
-        }
-        .font(size: m.text(24), weight: .medium)
-        .foregroundStyle(Theme.muted)
-        .frame(maxWidth: .infinity, alignment: .leading)
+    private func aside(_ text: String, _ m: OverlayMetrics) -> some View {
+        Text(text)
+            .font(size: m.text(20))
+            .foregroundStyle(Theme.muted)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     /// The blocks of the top line or the head.
@@ -156,6 +96,15 @@ struct OverlayView: View {
         ForEach(tiles.filter { $0.zone == zone }, id: \.id) { tile in
             tile.view(in: state.context, metrics: m)
         }
+    }
+
+    /// Continue Playing and the ways out: rows like the blocks', the one to press first lit.
+    private func way(_ id: String, _ title: String, tint: Color? = nil, preferred: Bool = false, _ m: OverlayMetrics,
+                     action: @escaping () -> Void) -> some View {
+        Button(action: action) { Text(title) }
+            .buttonStyle(OverlayRowStyle(tint: tint, metrics: m))
+            .padFocus(id, preferred: preferred, ring: false, activate: action)
+            .modifier(OverlayFocusRing(id: id, width: m.text(4), gap: m(3), cornerRadius: OverlayRow.radius(m)))
     }
 
     // MARK: - In the middle
@@ -248,7 +197,7 @@ struct OverlayView: View {
         .padding(.top, m.map { $0(10) } ?? 10)
     }
 
-    /// `metrics`: the side bar's sizes, nil for the question in the middle.
+    /// `metrics`: the card's sizes, nil for the question in the middle.
     private func choice(_ id: String, _ title: String, tint: Color? = nil, preferred: Bool = false, _ metrics: OverlayMetrics?,
                         action: @escaping () -> Void) -> some View {
         Button(action: action) { Text(title) }
@@ -285,126 +234,44 @@ struct OverlayFocusRing: ViewModifier {
     }
 }
 
-/// The cards, one under the other in the room between the head and the ways out; where they don't all fit
-/// (a small TV mode, a restart offered), they scroll, and the pad's highlight brings its card into view.
-private struct OverlayCards: View {
-    @ObservedObject var state: GameOverlay.State
-    let tiles: [any OverlayTile]
-    let metrics: OverlayMetrics
-    @ObservedObject private var padFocus = PadFocus.shared
-
-    var body: some View {
-        let m = metrics
-        let fade = m(36)
-        ScrollView(.vertical) {
-            VStack(alignment: .leading, spacing: m(14)) {
-                ForEach(tiles, id: \.id) { tile in
-                    OverlayCard(tile: tile, context: state.context, metrics: m)
-                }
-            }
-            // Room for the highlight, which reaches a little past each card.
-            .padding(m(10))
-        }
-        .scrollIndicators(.never)
-        .scrollBounceBehavior(.basedOnSize)
-        .modifier(OverlayFade(height: fade))
-        .padding(-m(10))
-        .frame(maxHeight: .infinity, alignment: .top)
-        .onChange(of: padFocus.focused) { _, id in
-            // Clear of the fade, or the highlighted card would stand half in it.
-            if let id, tiles.contains(where: { $0.focus(in: state.context)?.id == id }) { padFocus.reveal(id, top: fade, bottom: fade) }
-        }
-    }
-}
-
-/// Where there is more above or below what shows, the cards fade out instead of being cut off. From macOS 15 on, which says
-/// how far a list is scrolled; before, the edge is a plain one.
-private struct OverlayFade: ViewModifier {
-    let height: CGFloat
-    @State private var more = More()
-
-    struct More: Equatable {
-        var above = false
-        var below = false
-    }
-
-    func body(content: Content) -> some View {
-        if #available(macOS 15, *) {
-            content
-                .onScrollGeometryChange(for: More.self) { geometry in
-                    More(above: geometry.visibleRect.minY > 1, below: geometry.visibleRect.maxY < geometry.contentSize.height - 1)
-                } action: { more = $1 }
-                .mask {
-                    VStack(spacing: 0) {
-                        LinearGradient(colors: [.black.opacity(more.above ? 0 : 1), .black], startPoint: .top, endPoint: .bottom)
-                            .frame(height: height)
-                        Color.black
-                        LinearGradient(colors: [.black, .black.opacity(more.below ? 0 : 1)], startPoint: .top, endPoint: .bottom)
-                            .frame(height: height)
-                    }
-                }
-        } else {
-            content
-        }
-    }
-}
-
-/// One block's card: its content, the sentence for one that works from the next start, or only its title and
-/// why it can't be used now. The pad reaches the cards that do something.
-struct OverlayCard: View {
+/// One block's row: what it shows, and under it the sentence for something that works from the next start – only once the
+/// player has changed it there (`OverlayContext.changed`). The pad reaches the rows that do something.
+struct OverlayRow: View {
     let tile: any OverlayTile
     let context: OverlayContext
     let metrics: OverlayMetrics
     /// As laid out, for which half a click lands in.
     @State private var width: CGFloat = 0
 
+    static func inset(_ m: OverlayMetrics) -> CGFloat { m(20) }
+    static func radius(_ m: OverlayMetrics) -> CGFloat { m(20) }
+    static func height(_ m: OverlayMetrics) -> CGFloat { m(62) }
+
     var body: some View {
         let m = metrics
-        let availability = tile.availability(in: context)
-        let focus: OverlayFocus? = {
-            switch availability {
-            case .ready, .nextStart: return tile.focus(in: context)
-            case .needsRight, .hidden: return nil
-            }
-        }()
-        let radius = m(26)
-        let card = VStack(alignment: .leading, spacing: m(12)) {
-            switch availability {
-            case .ready:
-                tile.view(in: context, metrics: m)
-            case .nextStart(let reason):
-                tile.view(in: context, metrics: m)
+        let row = VStack(alignment: .leading, spacing: m(4)) {
+            tile.view(in: context, metrics: m)
+            if let reason = OverlayRules.reason(tile, in: context) {
                 Text(reason)
-                    .font(size: m.text(24))
+                    .font(size: m.text(20))
                     .foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
-            case .needsRight(let reason):
-                Text(tile.title)
-                    .font(size: m.text(24))
-                    .foregroundStyle(Theme.muted)
-                Text(reason)
-                    .font(size: m.text(24))
-                    .foregroundStyle(Theme.ink.opacity(0.85))
-                    .fixedSize(horizontal: false, vertical: true)
-            case .hidden:
-                EmptyView()
             }
         }
-        .padding(.horizontal, m(26))
-        .padding(.vertical, m(22))
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(.white.opacity(0.055)))
+        .padding(.horizontal, Self.inset(m))
+        .padding(.vertical, m(10))
+        .frame(maxWidth: .infinity, minHeight: Self.height(m), alignment: .leading)
         .accessibilityElement(children: .combine)
-        if let focus {
-            card
-                .contentShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+        if let focus = tile.focus(in: context) {
+            row
+                .contentShape(RoundedRectangle(cornerRadius: Self.radius(m), style: .continuous))
                 .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width = $0 }
                 .onTapGesture(coordinateSpace: .local) { focus.click(at: $0.x, width: width) }  // the mouse
                 .padFocus(focus.id, ring: false, activate: focus.activate, adjust: focus.adjust)
-                .modifier(OverlayFocusRing(id: focus.id, width: m.text(6), gap: m(5), cornerRadius: radius))
+                .modifier(OverlayFocusRing(id: focus.id, width: m.text(4), gap: m(3), cornerRadius: Self.radius(m)))
                 .accessibilityAddTraits(.isButton)
         } else {
-            card
+            row
         }
     }
 }
@@ -460,16 +327,37 @@ private struct OverlayButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(size: metrics.map { $0.text(28) } ?? 16, weight: .semibold)
+            .font(size: metrics.map { $0.text(24) } ?? 16, weight: .semibold)
             // Two side by side: a long word may give a little, never under a TV's 24.
             .lineLimit(1)
             .minimumScaleFactor(OverlayPair.give)
             .padding(.horizontal, Self.padding(metrics))
             .foregroundStyle(tint != nil ? Theme.night : Theme.ink)
             .frame(maxWidth: .infinity)
-            .frame(height: metrics.map { $0(72) } ?? 46)
+            .frame(height: metrics.map { $0(62) } ?? 46)
             .background(Capsule(style: .circular).fill(tint ?? .white.opacity(0.1)))
             .overlay(Capsule(style: .circular).strokeBorder(.white.opacity(tint != nil ? 0.3 : 0.14)))
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
+    }
+}
+
+/// A way out as a row of the list. Solid, as OverlayButtonStyle.
+private struct OverlayRowStyle: ButtonStyle {
+    var tint: Color?
+    let metrics: OverlayMetrics
+
+    func makeBody(configuration: Configuration) -> some View {
+        let m = metrics
+        let shape = RoundedRectangle(cornerRadius: OverlayRow.radius(m), style: .continuous)
+        configuration.label
+            .font(size: m.text(24), weight: tint == nil ? .regular : .semibold)
+            .lineLimit(1)
+            .minimumScaleFactor(OverlayMetrics.give)
+            .foregroundStyle(tint == nil ? Theme.ink : Theme.night)
+            .padding(.horizontal, OverlayRow.inset(m))
+            .frame(maxWidth: .infinity, minHeight: OverlayRow.height(m), alignment: .leading)
+            .background(shape.fill(tint ?? .clear))
+            .contentShape(shape)
+            .opacity(configuration.isPressed ? 0.7 : 1)
     }
 }

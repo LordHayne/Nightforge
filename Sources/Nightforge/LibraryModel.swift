@@ -1659,7 +1659,7 @@ final class LibraryModel: ObservableObject {
         if reason.atOnce { return leaveStuckStart(game, handedOver: reason == .steamAsks || reason == .starterOpen || reason == .settingUp) }
         stuckAskedAt = Date()
         let actions = GameOverlay.Actions(quit: {}, nightforge: { [weak self] in self?.leaveStuckStart(game, handedOver: true) })
-        GameOverlay.open(game.name, pids: [], pause: false, on: GameDisplay.gameScreen, symbols: padSymbols, step: .stuck,
+        GameOverlay.open(game.name, pids: [], pause: false, on: GameDisplay.gameScreen, step: .stuck,
                          stuck: CurtainEscape.words(reason, game: game.name, store: game.provider.label), actions: actions)
     }
 
@@ -2796,7 +2796,7 @@ final class LibraryModel: ObservableObject {
     private func askToTrust(_ root: String, for game: Game) async -> Bool {
         await withTaskCancellationHandler {
             await withCheckedContinuation { (answered: CheckedContinuation<Bool, Never>) in
-                GameOverlay.askRoot(game.name, root: root, on: GameDisplay.gameScreen, symbols: padSymbols) { answered.resume(returning: $0) }
+                GameOverlay.askRoot(game.name, root: root, on: GameDisplay.gameScreen) { answered.resume(returning: $0) }
             }
         } onCancel: {
             Task { @MainActor in GameOverlay.close() }
@@ -3159,7 +3159,7 @@ final class LibraryModel: ObservableObject {
                 }.value
                 await self?.leaveGame(pids)
             })
-        GameOverlay.open(game.name, pids: [], pause: false, on: GameDisplay.gameScreen, symbols: padSymbols, step: .notStarting,
+        GameOverlay.open(game.name, pids: [], pause: false, on: GameDisplay.gameScreen, step: .notStarting,
                          actions: actions)
     }
 
@@ -3178,7 +3178,7 @@ final class LibraryModel: ObservableObject {
         input.refreshBattery()  // otherwise read only while Nightforge is in front
         let runsOn = OverlayRules.runsOnIfSilent(platform: game.platform, onlineOnly: game.onlineOnly)
         // The one that runs on if our driver answers says what it does once that's known.
-        var context = OverlayContext(stillness: runsOn ? nil : stillness, startedAt: running[game.id].flatMap(GameProcesses.started),
+        var context = OverlayContext(stillness: runsOn ? nil : stillness,
                                      pads: controllerStatuses, silencesPad: game.platform == .windows, runsOnIfSilent: runsOn)
         context.platform = game.platform
         // The layer the game runs with: what its start took (`LaunchAttempt.id`, the layer first).
@@ -3225,7 +3225,7 @@ final class LibraryModel: ObservableObject {
                     GameOptionsStore.save(next, for: game.gameID)
                 },
                 setHUD: { shown in HUDSwitch.keep(shown, for: game) })
-            GameOverlay.open(game.name, pids: pids, pause: pauses, on: GameDisplay.gameScreen, symbols: padSymbols,
+            GameOverlay.open(game.name, pids: pids, pause: pauses, on: GameDisplay.gameScreen,
                              soundStaysOn: game.platform == .windows ? GameAudio.gameStillOn : nil, context: context,
                              actions: actions)
         }
@@ -4423,6 +4423,15 @@ final class LibraryModel: ObservableObject {
          ("offersConsoleMode", offersConsoleMode), ("offersPointerAccess", offersPointerAccess),
          ("launchOptionQuestion", launchOptionQuestion != nil)]
         return sheets.filter(\.1).map(\.0)
+    }
+
+    /// What stands in front of the levels, for B and for its hint (PadRules.back, backHint). InputRouter adds what only the
+    /// windows know: the overlay, an alert.
+    func openThings(highlight: Bool) -> PadRules.Open {
+        PadRules.Open(sheet: !openSheets.isEmpty, lightbox: lightbox != nil, list: libraryMenu != nil, downloads: topPanelOpen,
+                      options: showingOptions, highlight: highlight, gamePage: route.isDetail || showsLauncherCards,
+                      awaitingSteam: awaitingSteam, curtain: GameBackdrop.isRaised, curtainEscape: curtainEscapeOpen,
+                      quickMenu: quickMenu != nil, signIn: signingIn != nil)
     }
 
     /// From the setup sheet: this game keeps to its Windows version.

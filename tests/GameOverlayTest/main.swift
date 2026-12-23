@@ -34,16 +34,15 @@ struct GameOverlayTest {
         steamPatience()
         brandArt()
         blocks()
-        glassLeaf()
+        card()
         mouse()
-        seamStaysOn()
         stillness()
         standIn()
         if failures == 0 { print("✓ GameOverlay: all checks passed") }
         exit(failures == 0 ? 0 : 1)
     }
 
-    /// A block for the side bar, as a new one would be: the overlay needs no other change for it.
+    /// A block for the menu, as a new one would be: the overlay needs no other change for it.
     struct FakeTile: OverlayTile {
         let id: String
         let zone: OverlayZone
@@ -53,13 +52,17 @@ struct GameOverlayTest {
         func view(in context: OverlayContext, metrics: OverlayMetrics) -> AnyView { AnyView(EmptyView()) }
     }
 
-    /// The side bar's blocks: what shows, where, and the sizes.
+    /// The menu's blocks: what shows, where, and the sizes.
     static func blocks() {
         let ids = { (tiles: [any OverlayTile]) in tiles.map(\.id) }
         let pad = ControllerStatus(name: "DualSense Wireless Controller", battery: 0.8)
-        check(ids(OverlayTiles.visible(in: OverlayContext(pads: [pad]))) == ["clock", "pads", "session"],
-              "the top line – the clock, the controllers – then the session; no card without what it needs")
-        check(ids(OverlayTiles.visible(in: OverlayContext())) == ["clock", "session"], "no controller: no row for them")
+        check(ids(OverlayTiles.visible(in: OverlayContext(pads: [pad]))) == ["clock", "pads"],
+              "the top line – the clock, the controllers; no row without what it needs")
+        check(ids(OverlayTiles.visible(in: OverlayContext())) == ["clock"], "no controller: nothing for them")
+        check(ids(OverlayTiles.visible(in: OverlayContext(stillness: .paused))) == ["clock"], "a game that stands still: no words about it")
+        for runsOn in [OverlayStillness.hearsPad, .silenced] {
+            check(ids(OverlayTiles.visible(in: OverlayContext(stillness: runsOn))) == ["clock", "session"], "one that goes on under the menu says so")
+        }
         let mixed: [any OverlayTile] = [
             FakeTile(id: "tool", zone: .tool), FakeTile(id: "volume", zone: .control),
             FakeTile(id: "gone", zone: .control, answer: .hidden), FakeTile(id: "later", zone: .control, answer: .nextStart("next start")),
@@ -75,10 +78,10 @@ struct GameOverlayTest {
         let tv = OverlayMetrics(height: 1080, seat: .sofa)
         check(tv.text(24) == 24 && tv.text(28) == 28 && tv.text(6) == 6,
               "a TV keeps the board's sizes: 24 at the least, 28 on the buttons, a 6-point ring")
-        check(tv(600) <= 480, "… and the card around them shrinks: at most a quarter of 1920 points")
+        check(tv(600) <= 480, "… and the room around them shrinks")
         check(tv.heading(36) >= 28 && tv.heading(44) * 0.7 >= 24 && tv.heading(34) >= 24,
               "a question stays main text, the clock small text, a long name shrunk to its limit too")
-        check(tv.top == 54 && tv.trailing == 96, "the board's 5 % from the edge, on a TV")
+        check(tv.top == 54 && tv.trailing == 54, "the board's 5 % from the top, as far from the side, on a TV")
 
         let tv4K = OverlayMetrics(height: 2160, seat: .sofa)
         check(tv4K(600) == 2 * tv(600) && tv4K.text(24) == 48 && tv4K.top == 108,
@@ -86,7 +89,7 @@ struct GameOverlayTest {
         check(OverlayMetrics(height: 200, seat: .sofa).unit == 0.7, "a very small TV mode: smaller, but not unreadable")
 
         let macBook = OverlayMetrics(height: 982, seat: .desk)
-        check(macBook(600) / 1512 <= 0.25, "on a MacBook a side bar: at most a quarter of its width")
+        check(macBook(600) / 1512 <= 0.25, "on a MacBook smaller: at most a quarter of its width")
         check(macBook.text(24) >= 13, "… and nothing under what a Mac's own text is")
         check(macBook.top < tv.top && macBook.trailing < tv.trailing, "no 5 % on a desk: a screen shows its whole picture")
 
@@ -98,10 +101,9 @@ struct GameOverlayTest {
         check(OverlayMetrics(height: 800, seat: .desk).unit == 1, "a small Mac screen: the desk's size, no smaller")
     }
 
-    /// The glass leaf of 23.11. (board „Overlay-Varianten“, 1): its cards, what each offers where, the pad's
-    /// values, and the seam's light. Nothing here changes the Mac's volume, takes a picture or keeps a setting:
-    /// only the rules are run, never the bridge to the Mac.
-    static func glassLeaf() {
+    /// The card of 23.12.: its rows, what each offers where, the pad's values, its size. Nothing here changes the Mac's
+    /// volume, takes a picture or keeps a setting: only the rules are run, never the bridge to the Mac.
+    static func card() {
         let ids = { (tiles: [any OverlayTile]) in tiles.map(\.id) }
         let volume = SystemVolume.State(volume: 0.5, muted: false, canMute: true)
         var full = OverlayContext(stillness: .paused, pads: [ControllerStatus(name: "DualSense", battery: 0.8)])
@@ -110,10 +112,10 @@ struct GameOverlayTest {
         full.volume = volume
         full.screenRecording = true
         full.download = OverlayDownload(name: "Valheim", fraction: 0.62, secondsLeft: 480)
-        check(ids(OverlayTiles.visible(in: full)) == ["clock", "pads", "session", "volume", "frames", "shot", "download"],
-              "everything there: the top line, the session, then the cards – volume, frame rate, picture, download")
+        check(ids(OverlayTiles.visible(in: full)) == ["clock", "pads", "volume", "frames", "shot", "download"],
+              "everything there: the top line, then the rows – volume, graphics, picture, download")
         check(OverlayTiles.stops(in: full) == ["overlay.volume", "overlay.frames", "overlay.shot"],
-              "the pad stops on the cards that do something, top to bottom; the download is only looked at")
+              "the pad stops on the rows that do something, top to bottom; the download is only looked at")
         check(OverlayTiles.summary(in: full).contains("frames (next start)"), "wine.log says which blocks show, and how")
 
         // The frame rate, per platform and graphics path.
@@ -160,18 +162,28 @@ struct GameOverlayTest {
               "A turns it round")
         for other in [GraphicsPreset.custom, .compatible, .balanced] {
             check(OverlayRules.nextMode(other, dx: 1) == nil && OverlayRules.nextMode(other, dx: -1) == nil
-                  && OverlayRules.nextMode(other, dx: 1, wrap: true) == nil && !OverlayRules.canSwitchMode(other)
-                  && OverlayRules.modeSegment(other) == nil && OverlayRules.modeNote(other) != nil,
-                  "\(other): shown, never switched, none lit, with its line")
+                  && OverlayRules.nextMode(other, dx: 1, wrap: true) == nil && !OverlayRules.canSwitchMode(other),
+                  "\(other): shown, never switched")
             var fixed = full
             fixed.preset = other
             check(ids(OverlayTiles.visible(in: fixed)).contains("frames") && !OverlayTiles.stops(in: fixed).contains("overlay.frames"),
-                  "\(other): the card stands there, the pad goes past: A would do nothing")
+                  "\(other): the row stands there, the pad goes past: A would do nothing")
         }
         check(OverlayRules.modeLabel(.automatic) == MenuNames.stellungA && OverlayRules.modeLabel(.fastest) == MenuNames.stellungB
               && OverlayRules.modeLabel(.custom) == L10n.t("Custom"), "the sheet's names")
-        check(OverlayRules.modeSegment(.automatic) == 0 && OverlayRules.modeSegment(.fastest) == 1
-              && OverlayRules.modeNote(.automatic) == nil && OverlayRules.modeNote(.fastest) == nil, "one of the two lit, no extra line")
+        // "Applies from the next start." stands there once, under what was just changed.
+        func reasons(_ context: OverlayContext) -> [String: String] {
+            Dictionary(uniqueKeysWithValues: OverlayTiles.all.compactMap { tile in OverlayRules.reason(tile, in: context).map { (tile.id, $0) } })
+        }
+        var changed = full
+        changed.hud = OverlayHUD(shown: false, reach: .nextStart)
+        check(reasons(changed).isEmpty, "opened and nothing changed: no sentence at all")
+        changed.changed = "frames"
+        check(reasons(changed) == ["frames": L10n.t("Applies from the next start.")], "the graphics changed: said there, not at the HUD too (\(reasons(changed)))")
+        changed.changed = "hud"
+        check(reasons(changed) == ["hud": L10n.t("Applies from the next start.")], "then the HUD: said there (\(reasons(changed)))")
+        changed.hud?.reach = .live
+        check(reasons(changed).isEmpty, "a HUD that switches at once: nothing to say")
 
         // Kept as the options sheet keeps it (GameOptions.choose).
         let plain = GameOptions()
@@ -197,18 +209,14 @@ struct GameOverlayTest {
         // The picture: never macOS's question.
         check(OverlayRules.shotAvailability(nil) == .hidden, "no game window to take: no card")
         check(OverlayRules.shotAvailability(true) == .ready, "Screen Recording given: A takes it")
-        if case .needsRight(let reason) = OverlayRules.shotAvailability(false) {
-            check(reason.split(separator: ".").count == 1, "without it: one sentence (\(reason))")
-        } else {
-            check(false, "without Screen Recording the card says why")
-        }
+        check(OverlayRules.shotAvailability(false) == .hidden, "without it: no row, and no explanation in the menu")
         var noRight = full
         noRight.screenRecording = false
-        check(OverlayTiles.stops(in: noRight) == ["overlay.volume", "overlay.frames"], "a card that only says why: no stop for the pad")
+        check(OverlayTiles.stops(in: noRight) == ["overlay.volume", "overlay.frames"], "… and no stop for the pad")
         check(OverlayRules.shotNote(.saved(URL(fileURLWithPath: "/tmp/x.png")), folderName: "Desktop") == L10n.t("Saved in “%@”", "Desktop"),
               "after the picture: where it went, in a line")
-        check(OverlayRules.shotNote(.noWindow, folderName: "") != nil && OverlayRules.shotNote(.failed, folderName: "") != nil
-              && OverlayRules.shotNote(.needsPermission, folderName: "") == nil, "what went wrong, in a line; no permission is the card's own")
+        check(!OverlayRules.shotNote(.noWindow, folderName: "").isEmpty
+              && OverlayRules.shotNote(.failed, folderName: "") == OverlayRules.shotNote(.needsPermission, folderName: ""), "what went wrong, in a line")
 
         // The download.
         let download = OverlayDownload(name: "Valheim", fraction: 0.629, secondsLeft: 480, others: 2)
@@ -219,37 +227,31 @@ struct GameOverlayTest {
         downloads()
 
         // The ways out, and what lets the game run on.
-        check(OverlayRules.ways(lateController: false) == ["overlay.continue", "overlay.quit", "overlay.nightforge"], "the three ways")
+        check(OverlayRules.ways(lateController: false) == ["overlay.continue", "overlay.nightforge", "overlay.quit"], "Continue Playing first, Quit Game last")
         check(OverlayRules.ways(lateController: true).first == "overlay.restart", "a late controller: the restart first")
         check(Set(OverlayTiles.stops(in: full)).isDisjoint(with: OverlayRules.ways(lateController: true)),
-              "A on a card never leaves the overlay: the cards and the ways are apart")
+              "A on a block never leaves the menu: the blocks and the ways are apart")
         check(GameOverlay.defaultButton(.menu) == "overlay.continue", "the highlight still starts on Continue Playing")
         check(GameOverlay.transition(.menu, .back) == (.menu, .close) && !OverlayRules.mayRunOn(padIdle: false, waited: 0.1),
-              "B: the leaf goes, the game waits for B to come up")
+              "B: the menu goes, the game waits for B to come up")
         check(OverlayRules.mayRunOn(padIdle: true, waited: 0.05), "… and runs on once nothing is held")
 
         // Its width, and the TV's step up.
         let tv = OverlayMetrics(height: 1080, seat: .sofa)
-        check(abs(tv.bar(screenWidth: 1920) - 640) < 0.5, "on a TV a third of 1920 points")
+        check(abs(tv.bar(screenWidth: 1920) - 480) < 0.5, "on a TV a quarter of 1920 points: a third was far too large (23.12.)")
+        check(abs(tv.bar(screenWidth: 1920, textScale: TextLevels.tv) - 480) < 0.5 && tv.textScale(TextLevels.tv) == 1,
+              "a TV's own text size changes nothing: the menu's sizes are a TV's already")
+        check(tv.textScale(TextLevels.tvLarger) > 1.1 && tv.bar(screenWidth: 1920, textScale: TextLevels.tvLarger) > 540, "Larger text still does")
         let macBook = OverlayMetrics(height: 982, seat: .desk)
-        check(abs(macBook.bar(screenWidth: 1512) / 1512 - 1.0 / 3) < 0.03, "on a MacBook about a third")
+        check(abs(macBook.bar(screenWidth: 1512) / 1512 - 0.25) < 0.03, "on a MacBook about a quarter")
+        check(macBook.textScale(TextLevels.larger) == TextLevels.larger, "on a desk Larger text counts as everywhere")
         check(OverlayMetrics(height: 2160, seat: .sofa).bar(screenWidth: 1920) == 1920 * 0.4, "never past 40 % of the screen")
         check(tv.text(24) > macBook.text(24) * 1.5, "on a TV a step bigger, read from three metres")
 
-        // The seam: runs while the leaf is up, stands still otherwise.
-        MainActor.assumeIsolated {
-            let seam = OverlaySeamView(frame: NSRect(x: 0, y: 0, width: 30, height: 900))
-            seam.layout()
-            check(!seam.animating, "closed: nothing moves")
-            seam.run(true)
-            check(seam.animating, "open: the light runs")
-            seam.run(false)
-            check(!seam.animating, "closed again (or Reduce Motion): it stops")
-        }
-        check(Glass.leaf.thick && !Glass.leaf.frosted, "the leaf's glass: the console-mode question's, without the blur over a running game")
+        check(Glass.leaf.thick && !Glass.leaf.frosted, "the card's glass: the console-mode question's, without the blur over a running game")
     }
 
-    /// A card as a new one would be, that notes what was done to it.
+    /// A row as a new one would be, that notes what was done to it.
     struct RecordingTile: OverlayTile {
         final class Record { var done: [String] = [] }
         let id = "recording"
@@ -294,7 +296,7 @@ struct GameOverlayTest {
               "its line: the name, why, how many more")
     }
 
-    /// The mouse on a card (audit 0.4, OV3: a click on the volume card muted the Mac, and the mouse couldn't
+    /// The mouse on a row (audit 0.4, OV3: a click on the volume card muted the Mac, and the mouse couldn't
     /// change the volume): left of the middle is left, right of it right; mute stays A on the pad.
     static func mouse() {
         var full = OverlayContext()
@@ -311,7 +313,7 @@ struct GameOverlayTest {
             _ = NSApplication.shared
             for adjusts in [true, false] {
                 let record = RecordingTile.Record()
-                let card = OverlayCard(tile: RecordingTile(record: record, clickAdjusts: adjusts), context: full,
+                let card = OverlayRow(tile: RecordingTile(record: record, clickAdjusts: adjusts), context: full,
                                        metrics: OverlayMetrics(height: 1080, seat: .desk))
                 // Off screen: laid out like a real window, never seen.
                 let window = NSWindow(contentRect: NSRect(x: -6_000, y: -6_000, width: 400, height: 200), styleMask: [.borderless],
@@ -332,70 +334,6 @@ struct GameOverlayTest {
                 window.orderOut(nil)
                 window.contentView = nil
             }
-        }
-    }
-
-    /// The light along the leaf's edge runs on while the highlight moves and the cards change: it only starts
-    /// over when the leaf's height does, or it would jump back to the top at every press.
-    static func seamStaysOn() {
-        MainActor.assumeIsolated {
-            _ = NSApplication.shared
-            let state = GameOverlay.State()
-            state.game = "Valheim"
-            state.context.platform = .windows
-            state.context.volume = SystemVolume.State(volume: 0.5, muted: false, canMute: true)
-            state.context.screenRecording = true
-            state.context.hud = OverlayHUD(shown: false, reach: .live)
-            state.shown = true
-            let window = NSWindow(contentRect: NSRect(x: -6_000, y: -6_000, width: 1512, height: 982), styleMask: [.borderless],
-                                  backing: .buffered, defer: false)
-            window.isReleasedWhenClosed = false
-            let host = NSHostingView(rootView: OverlayView(state: state))
-            host.sizingOptions = []  // as the panel has it
-            window.contentView = host
-            window.orderFrontRegardless()
-            defer {
-                PadFocus.shared.clear()
-                window.orderOut(nil)
-                window.contentView = nil
-            }
-            settle(window)
-            func find(_ view: NSView) -> OverlaySeamView? {
-                (view as? OverlaySeamView) ?? view.subviews.lazy.compactMap(find).first
-            }
-            guard let seam = find(host), let light = seam.layer?.sublayers?.last, seam.animating else {
-                check(false, "the open leaf has its seam, and it runs")
-                return
-            }
-            // `start` takes every animation off the layer: this one goes if the run starts over.
-            func mark() {
-                let marker = CABasicAnimation(keyPath: "zPosition")
-                marker.duration = 600
-                light.add(marker, forKey: "marker")
-            }
-            var marked: Bool { light.animation(forKey: "marker") != nil }
-            mark()
-            for id in ["overlay.volume", "overlay.frames", "overlay.hud", "overlay.shot", "overlay.continue", "overlay.quit", "overlay.volume"] {
-                PadFocus.shared.focus(id)
-                settle(window)
-                check(PadFocus.shared.focusedItem(in: window) != nil, "\(id) is on the leaf")
-                check(marked, "the highlight on \(id): the light runs on")
-                if !marked { mark() }
-            }
-            state.context.volume?.volume = 0.5625
-            state.context.preset = .fastest
-            state.context.hud?.shown = true
-            state.context.shotNote = "Saved"
-            state.lateController = true
-            settle(window)
-            PadFocus.shared.focus("overlay.restart")
-            check(PadFocus.shared.focusedItem(in: window) != nil, "the leaf was drawn again: the restart is there")
-            check(marked, "the cards change, a restart is offered: the light runs on")
-            if !marked { mark() }
-            // The other way round, or the checks above would say nothing: a new height starts it over.
-            window.setContentSize(NSSize(width: 1512, height: 700))
-            settle(window)
-            check(!marked && seam.animating, "a new height: the run starts over at its length")
         }
     }
 
@@ -433,18 +371,8 @@ struct GameOverlayTest {
         check(OverlayRules.mayRunOn(padIdle: true, waited: 0), "nothing held: at once")
         check(OverlayRules.mayRunOn(padIdle: false, waited: OverlayRules.releaseLimit), "a stick kept pushed: not for ever")
 
-        check(OverlayRules.sessionLength(seconds: 20).hasPrefix("1 "), "under a minute reads a minute, not 0")
-        check(OverlayRules.sessionLength(seconds: 24 * 60).hasPrefix("24 "), "minutes")
-        check(OverlayRules.sessionLength(seconds: 84 * 60).hasPrefix("1 h 24 "), "hours and minutes")
-        check(OverlayRules.sessionLength(seconds: 120 * 60) == "2 h", "whole hours")
-        let start = Date(timeIntervalSince1970: 1000)
-        let line = OverlayRules.sessionLine(.paused, startedAt: start, now: start.addingTimeInterval(120))
-        check(line.contains("2 ") && line.hasSuffix(L10n.t("paused")), "how long first, then the state, as on the board (\(line))")
-        check(OverlayRules.sessionLine(.silenced, startedAt: start, now: start).hasSuffix(L10n.t("keeps running")), "a game that runs on says so")
         check(OverlayRules.said(.paused, processes: 0) == nil && OverlayRules.said(.paused, processes: 1) == .paused
               && OverlayRules.said(.hearsPad, processes: 0) == .hearsPad, "\"paused\" only with something stopped")
-        check(!OverlayRules.sessionLine(.paused, startedAt: nil, now: start).contains("·"), "no start known: no separator")
-        check(OverlayRules.sessionLine(nil, startedAt: nil, now: start).isEmpty, "nothing known: nothing")
         check(GameProcesses.started(getpid()) != nil, "a process knows when it started")
     }
 

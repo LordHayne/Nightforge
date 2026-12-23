@@ -17,7 +17,7 @@ struct Glass: Equatable {
 
     static let regular = Glass()
     static let thick = Glass(thick: true)
-    /// The overlay's glass leaf over a game (OverlayView): the console-mode question's thick glass, without
+    /// The menu's card over a game (OverlayView): the console-mode question's thick glass, without
     /// the blur and without a shadow – it stands at the screen's edge.
     static let leaf = Glass(thick: true, frosted: false)
 

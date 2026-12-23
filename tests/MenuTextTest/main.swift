@@ -41,7 +41,7 @@ import SwiftUI
                     state.game = "Warhammer 40,000: Space Marine 2"
                     state.seat = place.seat
                     state.step = step
-                    state.context = OverlayContext(stillness: .paused, startedAt: Date().addingTimeInterval(-5_040),
+                    state.context = OverlayContext(stillness: .paused,
                                                    pads: [ControllerStatus(name: "DualSense", battery: 0.8)])
                     state.context.platform = .windows
                     state.context.graphics = .dxmt
@@ -50,7 +50,11 @@ import SwiftUI
                     state.context.screenRecording = true
                     let what = "menue-im-spiel-\(place.name)-\(step)-\(scale)-\(language.rawValue)"
                     if place.name == "tv-720" {
+                        // Everything at once on the smallest screen: the menu has no list that scrolls.
                         state.context.download = OverlayDownload(name: "Kingdom Come: Deliverance II", fraction: 0.42, secondsLeft: 5_400)
+                        state.context.changed = "frames"
+                        state.lateController = true
+                        state.soundStaysOn = "MacBook Pro-Lautsprecher"
                     }
                     let result = await draw(OverlayView(state: state), scale: scale, dialog: false, picture: what, size: place.size)
                     let buttons = step == .menu
@@ -60,16 +64,22 @@ import SwiftUI
                     for (id, title) in buttons {
                         guard let frame = result.controls[id] else { check(false, "\(what): \(id) is there"); continue }
                         // The words, as small as they may get, and the room beside them.
-                        let words = width(of: L10n.t(title), m.text(28), .semibold, scale: scale) * OverlayPair.give + 2 * m(18)
+                        let (give, beside) = step == .menu ? (OverlayMetrics.give, OverlayRow.inset(m)) : (OverlayPair.give, m(18))
+                        let words = width(of: L10n.t(title), m.text(24), .semibold, scale: m.textScale(scale)) * give + 2 * beside
                         check(words <= frame.width, "\(what): “\(L10n.t(title))” is cut off: \(words) in \(frame.width)")
                         check(frame.maxX <= place.size.width && frame.maxY <= place.size.height, "\(what): \(id) is on the screen: \(frame)")
                     }
-                    // On a TV's usual size every card is in sight at once, whatever the text size: nothing is cut off at the buttons.
-                    if step == .menu, place.name == "tv", let shot = result.controls["overlay.shot"], let on = result.controls["overlay.continue"] {
-                        check(shot.maxY <= on.minY, "\(what): the last card ends above the buttons: \(shot.maxY), \(on.minY)")
+                    guard step == .menu else { continue }
+                    // One list, none over another, and only as wide and tall as it has to be.
+                    let rows = OverlayRules.ways(lateController: state.lateController).filter { $0 != "overlay.nightforge" && $0 != "overlay.quit" }
+                        + OverlayTiles.stops(in: state.context) + ["overlay.nightforge", "overlay.quit"]
+                    check(Set(result.controls.keys) == Set(rows), "\(what): every row is there: \(result.controls.keys.sorted())")
+                    for (above, below) in zip(rows, rows.dropFirst()) {
+                        guard let a = result.controls[above], let b = result.controls[below] else { continue }
+                        check(a.maxY <= b.minY + 0.5, "\(what): \(above) ends above \(below): \(a.maxY), \(b.minY)")
                     }
-                    if step == .menu, let quit = result.controls["overlay.quit"], let away = result.controls["overlay.nightforge"] {
-                        check(!quit.intersects(away), "\(what): the two buttons don't overlap: \(quit), \(away)")
+                    if place.name == "tv", scale == TextLevels.tv, let last = result.controls["overlay.quit"] {
+                        check(last.maxY < place.size.height * 0.6 && last.width < place.size.width * 0.25, "\(what): slim, the game in view: \(last)")
                     }
                 }
             }
@@ -83,23 +93,24 @@ import SwiftUI
         let state = GameOverlay.State()
         state.game = "God of War Ragnarök"
         state.seat = .sofa
-        state.context = OverlayContext(stillness: .paused, startedAt: Date().addingTimeInterval(-900),
+        state.context = OverlayContext(stillness: .paused,
                                        pads: (0..<pads).map { ControllerStatus(name: "Controller \($0)", battery: 0.9 - Float($0) * 0.25) })
         state.context.platform = .windows
         state.context.graphics = .d3dmetal
         state.context.preset = pads == 1 ? .automatic : .custom
         state.context.volume = SystemVolume.State(volume: 0.6, muted: false, canMute: true)
         state.context.hud = OverlayHUD(shown: true, reach: .nextStart)
+        state.context.changed = "hud"
         state.context.screenRecording = true
         state.context.shotNote = pads == 2 ? L10n.t("Saved in “%@”", "Schreibtisch") : nil
         state.context.download = OverlayDownload(name: "Kingdom Come: Deliverance II", fraction: 0.42, secondsLeft: 5_400)
         let what = "menue-voll-\(scale)-\(pads)"
         let result = await draw(OverlayView(state: state), scale: scale, dialog: false, picture: what, size: screen)
         let m = OverlayMetrics(height: screen.height, seat: .sofa)
-        let room = m.bar(screenWidth: screen.width, textScale: scale) - m(44) - m.trailing - m(16)
-            - width(of: "22:22", m.text(26), .semibold, scale: scale)
+        let room = m.bar(screenWidth: screen.width, textScale: scale) - 2 * (m(28) + OverlayRow.inset(m)) - m(16)
+            - width(of: "22:22", m.text(20), .medium, scale: m.textScale(scale))
         let badges = NSHostingView(rootView: OverlayPadBadges(pads: state.context.pads, percent: false, metrics: m)
-            .environment(\.textScale, scale)).fittingSize.width
+            .environment(\.textScale, m.textScale(scale))).fittingSize.width
         check(badges <= room, "\(what): the batteries stay beside the clock: \(badges) in \(room)")
         check((result.controls["overlay.frames"] != nil) == (pads == 1), "\(what): the pad passes a choice it can't change")
     }

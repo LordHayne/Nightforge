@@ -26,6 +26,9 @@ final class InputRouter {
     private var holdTimer: Timer?
     /// ☰ on a card, until it's clear whether it's held (MenuHold).
     private var menuHold = MenuHold()
+    /// ⧉, until it's clear whether it's held.
+    private var viewHold = MenuHold()
+    private var viewHoldTimer: Timer?
     /// ⧉ is down together with ☰ (the overlay's buttons): its release opens no menu.
     private var viewChorded = false
     private var menuHoldTimer: Timer?
@@ -611,12 +614,8 @@ final class InputRouter {
                 let main = Self.mainWindow
                 let highlight = NSApp.keyWindow.map { $0 === main && PadFocus.shared.focusedItem(in: $0) != nil } ?? false
                 // One press, one level: the innermost thing open goes first.
-                let open = PadRules.Open(overlay: self.reach == .overlay, sheet: self.dialog != nil, modal: NSApp.modalWindow != nil,
-                                         lightbox: model.lightbox != nil, list: model.libraryMenu != nil,
-                                         downloads: model.topPanelOpen, options: model.showingOptions, highlight: highlight,
-                                         gamePage: model.route.isDetail || model.showsLauncherCards, awaitingSteam: model.awaitingSteam,
-                                         curtain: GameBackdrop.isRaised, curtainEscape: model.curtainEscapeOpen, quickMenu: model.quickMenu != nil,
-                                         signIn: model.signingIn != nil)
+                var open = model.openThings(highlight: highlight)
+                (open.overlay, open.sheet, open.modal) = (self.reach == .overlay, self.dialog != nil, NSApp.modalWindow != nil)
                 switch PadRules.back(open) {
                 case .overlay: GameOverlay.back()
                 case .signIn: model.cancelSignIn()
@@ -825,18 +824,34 @@ final class InputRouter {
 
     /// ⧉ down or up: let go on its own, it opens or closes the power sheet (PadRules.viewButton).
     private func viewButton(_ pressed: Bool, menuDown: Bool) {
-        guard !pressed else {
-            viewChorded = menuDown
-            return
+        let now = ProcessInfo.processInfo.systemUptime
+        guard pressed else {
+            defer { viewChorded = false }
+            return settleViewHold(down: false, now: now)
         }
-        defer { viewChorded = false }
-        guard let model, reach == .app, model.signingIn == nil else { return }
+        viewChorded = menuDown
+        viewHold.press(now: now)
+        viewHoldTimer?.invalidate()
+        viewHoldTimer = Timer.scheduledTimer(withTimeInterval: MenuHold.seconds + 0.01, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.settleViewHold(down: true, now: ProcessInfo.processInfo.systemUptime) }
+        }
+    }
+
+    private func settleViewHold(down: Bool, now: TimeInterval) {
+        let press = viewHold.update(down: down, now: now, chord: viewChorded)
+        if viewHold.since == nil {
+            viewHoldTimer?.invalidate()
+            viewHoldTimer = nil
+        }
+        guard press != .none, let model, reach == .app, model.signingIn == nil else { return }
         let others = dialog != nil || model.topPanelOpen || model.libraryMenu != nil || model.quickMenu != nil || model.lightbox != nil
             || keyboardHasPad || curtainCovers
         switch PadRules.viewButton(menuOpen: model.showsPowerMenu, levelsFree: !others && reach == .app,
-                                   firstStart: model.showsFirstStart, cards: model.showsLauncherCards, chorded: viewChorded) {
+                                   firstStart: model.showsFirstStart, cards: model.showsLauncherCards, chorded: viewChorded,
+                                   held: press == .long) {
         case .open: model.openPowerMenu(byPad: true)
         case .close: model.closePowerMenu()
+        case .settings: model.openSettings()
         case .nothing: break
         }
     }
@@ -971,8 +986,8 @@ final class InputRouter {
     private func settleMenuHold(down: Bool, now: TimeInterval) {
         switch menuHold.update(down: down, now: now, chord: overlayHold.since != nil) {
         case .none: break
-        case .options: openOptions()
-        case .quickMenu:
+        case .short: openOptions()
+        case .long:
             if let index = selectedCard { model?.openQuickMenu(at: index, byPad: true) }
         }
         if menuHold.since == nil {
@@ -1239,6 +1254,9 @@ final class InputRouter {
         setHeld(Step())
         scrollWithStick(0)
         menuHold.cancel()
+        viewHold.cancel()
+        viewHoldTimer?.invalidate()
+        viewHoldTimer = nil
         LetterJump.shared.cancel()
         menuHoldTimer?.invalidate()
         menuHoldTimer = nil

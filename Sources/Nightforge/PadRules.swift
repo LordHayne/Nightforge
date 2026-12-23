@@ -55,10 +55,29 @@ enum PadRules {
         return .level
     }
 
+    /// The hint bar's word for B: what `back` does now, so the bar can't name another way than the press takes. nil where it does
+    /// nothing, or where the view in front has its own line. `searching`, `hidden`: the library drops those first.
+    static func backHint(_ back: Back, route: Route, searching: Bool = false, hidden: Bool = false) -> String? {
+        switch back {
+        case .quickMenu, .list, .downloads, .sheet: return L10n.t("Close")
+        case .options, .cancelLaunch: return L10n.t("Cancel")  // the options are only kept with "Save"
+        case .highlight: return L10n.t("To the games")
+        case .overlay, .signIn, .lightbox, .curtainEscape, .nothing: return nil
+        case .level:
+            switch route {
+            case .home: return nil
+            case .library: return searching ? L10n.t("Clear Search") : hidden ? L10n.t("All games") : L10n.t("Home")
+            case .detail(_, let from): return from == .home ? L10n.t("Home") : L10n.t("Library")
+            case .launchers: return L10n.t("Back")
+            }
+        }
+    }
+
     /// ⧉ (View, on a DualSense Create), let go: the power sheet opens or closes. Not as part of
     /// ☰ + ⧉ (the overlay's buttons on a pad without stick buttons), not over a sheet or another panel,
     /// and not where the four cards or the first start are anyway.
-    enum ViewButton: Equatable { case open, close, nothing }
+    /// Held, it opens Settings: up to the top bar and along it to the gear was the long way (Thomas, 23.12.2026).
+    enum ViewButton: Equatable { case open, close, settings, nothing }
 
     enum YButton: Equatable {
         case search, updates
@@ -78,10 +97,11 @@ enum PadRules {
     /// is no use without a keyboard.
     static func confirmOpensKeyboard(highlight: String?) -> Bool { highlight == "library.search" }
 
-    static func viewButton(menuOpen: Bool, levelsFree: Bool, firstStart: Bool, cards: Bool, chorded: Bool) -> ViewButton {
+    static func viewButton(menuOpen: Bool, levelsFree: Bool, firstStart: Bool, cards: Bool, chorded: Bool, held: Bool = false) -> ViewButton {
         if chorded { return .nothing }
         if menuOpen { return .close }
-        return levelsFree && !firstStart && !cards ? .open : .nothing
+        guard levelsFree, !firstStart, !cards else { return .nothing }
+        return held ? .settings : .open
     }
 
     /// Whether Nightforge takes ⧉ from macOS: a DualSense's Create takes screenshots, a gesture of the
@@ -184,14 +204,14 @@ enum PadRules {
 
 /// ☰ with a game's card selected: a short press opens the game's options as ever, held it opens the
 /// card's quick menu. Which of the two only shows later, so there the options open when ☰ comes up.
-/// ☰ acts on the press where there's no card (a game's page). No other button is free for this: A, B,
-/// X and Y act the moment they're pressed, in dialogs too, and consoles keep a card's menu on ☰.
+/// ☰ acts on the press where there's no card (a game's page). A, B, X and Y act the moment they're pressed, in dialogs too,
+/// and consoles keep a card's menu on ☰. ⧉ goes by the same: short the power sheet, held Settings.
 struct MenuHold {
     static let seconds: TimeInterval = 0.45
 
-    enum Result: Equatable { case none, options, quickMenu }
+    enum Result: Equatable { case none, short, long }
 
-    /// When ☰ went down, while that press is undecided.
+    /// When the button went down, while that press is undecided.
     private(set) var since: TimeInterval?
 
     mutating func press(now: TimeInterval) { since = now }
@@ -206,7 +226,7 @@ struct MenuHold {
         let long = now - since >= Self.seconds
         guard long || !down else { return .none }
         self.since = nil
-        return chord ? .none : long ? .quickMenu : .options
+        return chord ? .none : long ? .long : .short
     }
 }
 

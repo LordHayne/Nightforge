@@ -35,8 +35,12 @@ struct SettingsView: View {
                 .padding(.horizontal, 28)
                 .padding(.top, 28)
             // The pad starts on the tab that's open, not on the × above; L1/R1 go through the tabs.
-            Segmented(options: Tab.allCases.map { ($0, $0.label, nil) }, selection: tab, id: "settings.tab",
-                      preferSelected: true) { tab = $0 }
+            HStack(spacing: 8) {
+                if model.controllerConnected { ShoulderKey(model.padSymbols.shoulders[0]) }
+                Segmented(options: Tab.allCases.map { ($0, $0.label, nil) }, selection: tab, id: "settings.tab",
+                          preferSelected: true) { tab = $0 }
+                if model.controllerConnected { ShoulderKey(model.padSymbols.shoulders[1]) }
+            }
                 .padding(.horizontal, 28)
                 .padding(.top, 14)
                 .padding(.bottom, 2)

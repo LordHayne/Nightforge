@@ -170,7 +170,6 @@ struct LauncherHints: View {
     var body: some View {
         let pad = model.padSymbols
         let controller = model.controllerConnected
-        Hint(controller ? .pad(pad.stick) : .key("← →"), text: L10n.t("Choose launcher"))
         if let selected, let action = selected.action {
             Hint(controller ? .pad(pad.confirm) : .key("↵"), text: selected.shortLabel(action))
         }

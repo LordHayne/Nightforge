@@ -87,10 +87,10 @@ struct HUDSwitchTest {
         context.graphics = .dxmt
         context.volume = SystemVolume.State(volume: 0.5, muted: false, canMute: true)
         context.screenRecording = true
-        check(!OverlayTiles.visible(in: context).map(\.id).contains("hud"), "no HUD known: no card, the leaf as before")
+        check(!OverlayTiles.visible(in: context).map(\.id).contains("hud"), "no HUD known: no row")
         context.hud = OverlayHUD(shown: true, reach: .live)
-        check(OverlayTiles.visible(in: context).map(\.id) == ["clock", "session", "volume", "frames", "hud", "shot"],
-              "the HUD's card under the frame rate: \(OverlayTiles.visible(in: context).map(\.id))")
+        check(OverlayTiles.visible(in: context).map(\.id) == ["clock", "volume", "frames", "hud", "shot"],
+              "the HUD's row under the graphics: \(OverlayTiles.visible(in: context).map(\.id))")
         check(OverlayTiles.stops(in: context) == ["overlay.volume", "overlay.frames", "overlay.hud", "overlay.shot"],
               "the pad stops on it, top to bottom")
         check(OverlayTiles.summary(in: context).contains("hud,") && !OverlayTiles.summary(in: context).contains("hud (next start)"),

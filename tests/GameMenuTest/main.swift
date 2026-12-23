@@ -241,15 +241,15 @@ struct GameMenuTest {
 
         hold.press(now: 10)
         check(hold.update(down: true, now: 10.2, chord: false) == .none && hold.since == 10, "still undecided")
-        check(hold.update(down: false, now: 10.3, chord: false) == .options, "a short press: the options, as ever")
+        check(hold.update(down: false, now: 10.3, chord: false) == .short, "a short press: the options, as ever")
         check(hold.since == nil && hold.update(down: false, now: 10.4, chord: false) == .none, "once")
 
         hold.press(now: 20)
-        check(hold.update(down: true, now: 20.46, chord: false) == .quickMenu, "held: the quick menu")
+        check(hold.update(down: true, now: 20.46, chord: false) == .long, "held: the quick menu")
         check(hold.update(down: false, now: 21, chord: false) == .none, "letting go after it opens nothing else")
 
         hold.press(now: 30)
-        check(hold.update(down: false, now: 30.6, chord: false) == .quickMenu, "a timer late: held is held")
+        check(hold.update(down: false, now: 30.6, chord: false) == .long, "a timer late: held is held")
 
         hold.press(now: 40)
         check(hold.update(down: true, now: 40.5, chord: true) == .none && hold.since == nil, "☰ + ⧉, the overlay's buttons without stick buttons: neither")

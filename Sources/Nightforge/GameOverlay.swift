@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// The controller's way out of a game, from the sofa. Both sticks pressed and held for two seconds
-/// in a game bring a side bar over it (OverlayView, its blocks in OverlayTiles): the game's name, the
+/// in a game bring a card over it (OverlayView, its blocks in OverlayTiles): the game's name, the
 /// time, the controllers, and Continue Playing, Quit Game (one that hangs as well) and Go to
 /// Nightforge. Not the PS/Xbox button: since macOS 26 it opens Apple's Game Overlay (and
 /// Nightforge can't take it from the game in front), and Create/Share carries macOS's screenshot
@@ -30,9 +30,8 @@ enum GameOverlay {
         /// A question about a start, with no picture to keep: in the middle of the screen, for as long
         /// as the overlay is up.
         @Published var centered = false
-        /// A TV or a desk: what the side bar's sizes are for.
+        /// A TV or a desk: what the card's sizes are for.
         @Published var seat = OverlaySeat.desk
-        @Published var symbols = PadSymbols()
         /// The output the game still plays to after the default changed (GameAudio.gameStillOn).
         @Published var soundStaysOn: String?
         /// What's said about a start on the curtain that looks stuck (`.stuck`).
@@ -42,8 +41,6 @@ enum GameOverlay {
         /// A controller came after the game started without one (LibraryModel.padArrivedLate):
         /// the menu offers a restart first, once.
         @Published var lateController = false
-        /// The side bar is on screen: the light along its seam runs only then (OverlaySeam).
-        @Published var shown = false
     }
 
     /// What the model does for the choices.
@@ -98,7 +95,7 @@ enum GameOverlay {
         set { state.lateController = newValue }
     }
     /// The games being played have ended: what the overlay was to ask about them isn't for the next one,
-    /// and a side bar still up goes with them (OverlayRules.goesWithGame).
+    /// and a menu still up goes with them (OverlayRules.goesWithGame).
     static func gameEnded() {
         state.lateController = false
         guard OverlayRules.goesWithGame(open: isOpen, openedFor: openedFor, leaving: leaving) else { return }
@@ -122,8 +119,8 @@ enum GameOverlay {
     /// `pause`: whether they're stopped while it's up – once it shows (`checkShown`). `step`:
     /// `.notStarting` for a game that runs but shows nothing (LibraryModel's curtain).
     /// `soundStaysOn`: the device a Windows game still plays to after the default output changed.
-    /// `context`: what the side bar's blocks show.
-    static func open(_ game: String, pids: [pid_t], pause: Bool, on screen: NSScreen?, symbols: PadSymbols,
+    /// `context`: what the menu's blocks show.
+    static func open(_ game: String, pids: [pid_t], pause: Bool, on screen: NSScreen?,
                      step: OverlayStep = .menu, soundStaysOn: String? = nil, stuck: CurtainEscape.Words? = nil,
                      context: OverlayContext = OverlayContext(), actions: Actions) {
         guard !isOpen, let screen = screen ?? NSScreen.main else { return }
@@ -138,10 +135,8 @@ enum GameOverlay {
         if step == .menu, context.silencesPad { PadSilence.begin() }  // at once: it costs a game nothing
         state.game = game
         state.soundStaysOn = soundStaysOn
-        state.symbols = symbols
         state.step = step
         state.paused = pause && !pids.isEmpty  // said at once, done once the panel shows
-        state.shown = !takesKeys(step)
         gamePids = pids
         shooting = false
         let panel = self.panel ?? make()
@@ -204,6 +199,7 @@ enum GameOverlay {
                                                      handsOff: context.handsOff) != .hidden,
               let mode = OverlayRules.nextMode(context.preset, dx: dx, wrap: wrap), let keep = actions?.setMode else { return }
         state.context.preset = mode
+        state.context.changed = "frames"
         GameLog.note("Overlay: graphics \(mode.rawValue) for \(state.game) from its next start")
         let before = keepingMode
         keepingMode = Task {
@@ -220,14 +216,15 @@ enum GameOverlay {
         let shown = wanted ?? !hud.shown
         guard shown != hud.shown else { return }
         state.context.hud?.shown = shown
+        state.context.changed = "hud"
         let asked = hud.reach == .live && HUDSwitch.ask(shown: shown)
         GameLog.note("Overlay: performance HUD \(shown ? "on" : "off") for \(state.game)"
                      + (asked ? ", asked of the game at once" : ", from its next start"))
         actions?.setHUD?(shown)
     }
 
-    /// A on the screenshot card: the game's window where macOS keeps its screenshots, then a short line on the
-    /// card. Never macOS's question about Screen Recording: without it the card says so (OverlayRules).
+    /// A on the screenshot's row: the game's window where macOS keeps its screenshots, then a short line under it.
+    /// Never macOS's question about Screen Recording: without it the row isn't there (OverlayRules).
     static func takeScreenshot() {
         guard isOpen, !shooting, state.context.screenRecording == true else { return }
         shooting = true
@@ -240,10 +237,6 @@ enum GameOverlay {
             shooting = false
             GameLog.note("Overlay: screenshot of \(game): \(outcome)")
             guard isOpen, shot == shots else { return }
-            if outcome == .needsPermission {
-                state.context.screenRecording = false
-                return
-            }
             var folder = ""
             if case .saved(let file) = outcome { folder = FileManager.default.displayName(atPath: file.deletingLastPathComponent().path) }
             state.context.shotNote = OverlayRules.shotNote(outcome, folderName: folder)
@@ -380,11 +373,11 @@ enum GameOverlay {
     /// Asks whether the root `root` goes into the prefix, in the middle of the screen over the curtain, for the
     /// pad, the keyboard and the mouse (step E6, board "Vorhang bei Fehlstart"). `answer` comes exactly once: yes,
     /// no – B, Esc and the sticks held say no – or no when the panel goes without one.
-    static func askRoot(_ game: String, root: String, on screen: NSScreen?, symbols: PadSymbols, answer: @escaping (Bool) -> Void) {
+    static func askRoot(_ game: String, root: String, on screen: NSScreen?, answer: @escaping (Bool) -> Void) {
         if isOpen { close() }
         state.root = root
         pendingAnswer = answer
-        open(game, pids: [], pause: false, on: screen, symbols: symbols, step: .trustRoot, actions: Actions(quit: {}, nightforge: {}))
+        open(game, pids: [], pause: false, on: screen, step: .trustRoot, actions: Actions(quit: {}, nightforge: {}))
         if !isOpen { answerRoot(false) }
     }
 
@@ -469,7 +462,6 @@ enum GameOverlay {
         cont()
         PadSilence.end()
         state.lateController = false
-        state.shown = false
         panel?.orderOut(nil)
         PadFocus.shared.clear()
         actions = nil
@@ -481,7 +473,6 @@ enum GameOverlay {
     private static func closeForGame() {
         let holdsIt = state.paused || PadSilence.isOn
         state.lateController = false
-        state.shown = false
         panel?.orderOut(nil)
         PadFocus.shared.clear()
         actions = nil

@@ -1079,19 +1079,13 @@ enum L10n {
         "Quit Game": "Spiel beenden",
         "Go to Nightforge": "Zu Nightforge",
         "Paused": "Pausiert",
-        "paused": "angehalten",
-        "keeps running": "läuft weiter",
-        "Playing for %@": "Seit %@",
+        "The game keeps running.": "Das Spiel läuft weiter.",
         "Volume": "Lautstärke",
         "Sound off": "Ton aus",
-        "Set in the game's options.": "Im Optionsblatt des Spiels eingestellt.",
         "no limit": "ohne Grenze",
         "Applies from the next start.": "Gilt ab dem nächsten Start.",
         "In games with anti-cheat, from the next start.": "Bei Spielen mit Anti-Cheat ab dem nächsten Start.",
         "Screenshot": "Bildschirmfoto",
-        "Take Now": "Jetzt aufnehmen",
-        "Needs the Screen Recording permission, given in System Settings with a mouse.":
-            "Braucht die Erlaubnis „Bildschirmaufnahme“, die sich nur in den Systemeinstellungen mit der Maus geben lässt.",
         "Saved in “%@”": "Gespeichert in „%@“",
         "No picture of the game to take right now.": "Gerade ist kein Bild des Spiels zu sehen.",
         "The screenshot didn't work.": "Das Bildschirmfoto hat nicht geklappt.",
@@ -1103,7 +1097,6 @@ enum L10n {
         "What wasn't saved is lost. A game that no longer responds ends as well.":
             "Was nicht gespeichert ist, geht verloren. Auch ein Spiel, das nicht mehr reagiert, wird beendet.",
         "Quitting %@ …": "%@ wird beendet …",
-        "Hold: this menu": "Halten: dieses Menü",
         "Both sticks pressed": "Beide Sticks gedrückt",
         "In a game": "Im Spiel",
         "Keyboard": "Tastatur",
@@ -1483,6 +1476,8 @@ enum L10n {
         "Quick menu": "Schnellmenü",
         "Hold: Quick menu": "Halten: Schnellmenü",
         "Hold: A–Z": "Halten: A–Z",
+        "Hold: Settings": "Halten: Einstellungen",
+        "Power · Hold: Settings": "Ein/Aus · Halten: Einstellungen",
         "Keep games up to date": "Spiele aktuell halten",
         "Updates from Steam, Epic and GOG load while Nightforge is open and the Mac is plugged in. They wait while you play or download, and on a hotspot.":
             "Updates von Steam, Epic und GOG laden am Netzteil, solange Nightforge offen ist. Beim Spielen, bei Downloads und am Hotspot warten sie.",
@@ -1862,7 +1857,7 @@ enum L10n {
         "%@'s sign-in page doesn't answer. Check your internet connection.":
             "Die Anmeldeseite von %@ antwortet nicht. Prüfe deine Internetverbindung.",
         "Cancel, back to the launcher menu": "Abbrechen, zurück zum Launcher-Menü",
-        "Opens and closes “Power” – in games it's the game's": "Öffnet und schließt „Ein/Aus“ – in Spielen gehört sie dem Spiel",
+        "Opens and closes “Power” – held, it opens Settings; in games it's the game's": "Öffnet und schließt „Ein/Aus“ – gehalten die Einstellungen; in Spielen gehört sie dem Spiel",
         "Sign in to %@": "Bei %@ anmelden",
 
         // Battle.net, stage 2: set up, install, frame

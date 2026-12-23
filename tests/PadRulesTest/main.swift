@@ -106,10 +106,39 @@ struct PadRulesTest {
         check(!router.contains("dpadStep") && !router.contains("stickStep"), "no step held once for every pad")
     }
 
+    /// The hint bar's word for B, from the rule the press goes by (Thomas, 23.12.2026: does every hint say what happens?).
+    static func hints() {
+        typealias Open = PadRules.Open
+        func word(_ open: Open, _ route: Route, searching: Bool = false, hidden: Bool = false) -> String? {
+            PadRules.backHint(PadRules.back(open), route: route, searching: searching, hidden: hidden)
+        }
+        let page = Route.detail(gameID: "1", from: .library), fromHome = Route.detail(gameID: "1", from: .home)
+        for route in [Route.home, .library, page, .launchers] {
+            check(word(Open(sheet: true, highlight: true), route) == L10n.t("Close"), "\(route): Settings or a dialog in front closes, whatever is behind it")
+            check(word(Open(sheet: true, options: true, highlight: true), route) == L10n.t("Cancel"), "\(route): B drops what was changed in a game's options")
+            check(word(Open(quickMenu: true), route) == L10n.t("Close"), "\(route): a quick menu closes")
+            check(word(Open(awaitingSteam: true), route) == L10n.t("Cancel"), "\(route): B calls a start off that waits for Steam")
+            check(word(Open(curtain: true), route) == nil, "\(route): the curtain: B does nothing and nothing is said")
+        }
+        check(word(Open(), .home) == nil, "Home: B does nothing, so the bar names none")
+        check(word(Open(highlight: true), .home) == L10n.t("To the games"), "Home's buttons: back to the games")
+        check(word(Open(), .library) == L10n.t("Home"), "the library: Home")
+        check(word(Open(), .library, searching: true, hidden: true) == L10n.t("Clear Search"), "a search is dropped first")
+        check(word(Open(), .library, hidden: true) == L10n.t("All games"), "then the hidden games")
+        check(word(Open(highlight: true, gamePage: true), page) == L10n.t("Library"), "a game's page goes back where it came from, highlight or not")
+        check(word(Open(gamePage: true), fromHome) == L10n.t("Home"), "and to Home when it came from there")
+        let bar = (try? String(contentsOfFile: "Sources/Nightforge/LibraryView.swift", encoding: .utf8)) ?? ""
+        let router = (try? String(contentsOfFile: "Sources/Nightforge/InputRouter.swift", encoding: .utf8)) ?? ""
+        check(bar.contains("PadRules.backHint(PadRules.back(model.openThings(") && router.contains("var open = model.openThings("),
+              "the bar and the press ask the same state")
+    }
+
     static func main() {
         twoPads()
         players()
         typealias Open = PadRules.Open
+
+        hints()
 
         // B: one press, one level, the innermost first.
         check(PadRules.back(Open()) == .level, "nothing open: a level up")
@@ -152,6 +181,14 @@ struct PadRulesTest {
         check(!PadRules.confirmOpensKeyboard(highlight: "top.updates") && !PadRules.confirmOpensKeyboard(highlight: nil), "elsewhere A presses what's there")
         check(PadRules.viewButton(menuOpen: false, levelsFree: true, firstStart: false, cards: false, chorded: false) == .open,
               "⧉ opens the power sheet on Home and in the library")
+        check(PadRules.viewButton(menuOpen: false, levelsFree: true, firstStart: false, cards: false, chorded: false, held: true) == .settings,
+              "⧉ held: Settings")
+        check(PadRules.viewButton(menuOpen: true, levelsFree: false, firstStart: false, cards: false, chorded: false, held: true) == .close,
+              "held with the sheet open: it closes")
+        for (free, first, cards, chord) in [(false, false, false, false), (true, true, false, false), (true, false, true, false), (true, false, false, true)] {
+            check(PadRules.viewButton(menuOpen: false, levelsFree: free, firstStart: first, cards: cards, chorded: chord, held: true) == .nothing,
+                  "held where the sheet doesn't open either: nothing")
+        }
         check(PadRules.viewButton(menuOpen: true, levelsFree: false, firstStart: false, cards: false, chorded: false) == .close,
               "and closes it again")
         check(PadRules.viewButton(menuOpen: false, levelsFree: true, firstStart: false, cards: false, chorded: true) == .nothing,

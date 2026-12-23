@@ -165,7 +165,7 @@ struct OverlayHUD: Equatable {
 }
 
 /// The performance HUD: A turns it on or off, left off, right on. At once where the game's way listens, otherwise
-/// from the next start, which the card then says.
+/// from the next start, which the row then says.
 struct OverlayHUDTile: OverlayTile {
     let id = "hud"
     let zone = OverlayZone.control
@@ -182,13 +182,7 @@ struct OverlayHUDTile: OverlayTile {
 
     @MainActor func view(in context: OverlayContext, metrics m: OverlayMetrics) -> AnyView {
         guard let hud = context.hud else { return AnyView(EmptyView()) }
-        return AnyView(HStack(spacing: m(12)) {
-            Text(title)
-                .font(size: m.text(24))
-                .foregroundStyle(Theme.muted)
-                .lineLimit(1)
-                .minimumScaleFactor(OverlaySegments.give)
-            Spacer(minLength: 0)
+        return AnyView(OverlayLine(title: title, metrics: m) {
             OverlaySwitch(isOn: hud.shown, metrics: m)
         }
         .accessibilityValue(hud.shown ? L10n.t("On") : L10n.t("Off")))
