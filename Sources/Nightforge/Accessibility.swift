@@ -12,7 +12,17 @@ private struct TextScaleKey: EnvironmentKey {
     static let defaultValue: CGFloat = 1
 }
 
+/// How much larger the top bar's pieces are (TextLevels.bar): 1 everywhere but in the bar on a TV.
+private struct BarScaleKey: EnvironmentKey {
+    static let defaultValue: CGFloat = 1
+}
+
 extension EnvironmentValues {
+    var barScale: CGFloat {
+        get { self[BarScaleKey.self] }
+        set { self[BarScaleKey.self] = newValue }
+    }
+
     var reduceMotion: Bool {
         get { self[ReduceMotionKey.self] }
         set { self[ReduceMotionKey.self] = newValue }
@@ -21,6 +31,17 @@ extension EnvironmentValues {
     var textScale: CGFloat {
         get { self[TextScaleKey.self] }
         set { self[TextScaleKey.self] = newValue }
+    }
+}
+
+/// The top bar's size for what's in it, and for the way back right under it.
+struct BarSize: ViewModifier {
+    @Environment(\.textScale) private var textScale
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.textScale, TextLevels.barText(textScale: textScale))
+            .environment(\.barScale, TextLevels.bar(textScale: textScale))
     }
 }
 

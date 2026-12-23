@@ -98,6 +98,7 @@ enum KeepAwake {
 /// got and how many there are (D).
 struct DownloadsButton: View {
     @EnvironmentObject private var model: LibraryModel
+    @Environment(\.barScale) private var bar
     @ObservedObject private var tv = TVLayout.shared
 
     var body: some View {
@@ -112,7 +113,7 @@ struct DownloadsButton: View {
                     HStack(spacing: 7) {
                         ring
                         Text(word)
-                            .font(size: tv.isOn ? 18 : 12, weight: .semibold, scales: !tv.isOn)
+                            .font(size: tv.isOn ? 18 * bar : 12, weight: .semibold, scales: !tv.isOn)
                             .foregroundStyle(standing == .awakeLidOpen ? Theme.sodium : standing.mayDoze ? Theme.muted : Theme.ink)
                             .lineLimit(1)
                             .fixedSize()
@@ -126,7 +127,7 @@ struct DownloadsButton: View {
         .accessibilityLabel([count == 1 ? L10n.t("1 download") : L10n.t("%ld downloads", count), standing.ringWord]
             .compactMap { $0 }.joined(separator: ", "))
         // With the pad, the highlight goes into the panel it opens.
-        .padFocus("top.downloads", cornerRadius: 15, activate: {
+        .padFocus("top.downloads", cornerRadius: 15 * bar, activate: {
             if model.showingDownloads { model.closeDownloads() } else {
                 model.showingDownloads = true
                 PadFocus.shared.focus("downloads.close")
@@ -142,10 +143,10 @@ struct DownloadsButton: View {
                 .stroke(resting ? Theme.ink.opacity(0.34) : Theme.sodium, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
                 .rotationEffect(.degrees(-90))
             Text("\(count)")
-                .font(size: 10, weight: .bold, scales: false).monospacedDigit()
+                .font(size: TextLevels.barSymbol(10, bar: bar), weight: .bold, scales: false).monospacedDigit()
                 .foregroundStyle(Theme.ink)
         }
-        .frame(width: 22, height: 22)
+        .frame(width: TextLevels.barSymbol(22, bar: bar), height: TextLevels.barSymbol(22, bar: bar))
     }
 
     static func progress(_ downloads: [Game], move: GameMove? = nil) -> Double {

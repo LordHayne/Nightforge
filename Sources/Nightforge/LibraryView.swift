@@ -495,6 +495,7 @@ private struct DetailLevel: View {
     private var firstScreen: some View {
         VStack(alignment: .leading, spacing: 0) {
             BackPill(to: model.route.level)
+                .modifier(BarSize())
                 .padding(.top, 18)
             Spacer(minLength: 24)
             HStack(alignment: .bottom, spacing: 32) {
@@ -602,6 +603,7 @@ private struct SoftTopEdge: ViewModifier {
 private struct BackPill: View {
     let to: Route.Level
     @EnvironmentObject private var model: LibraryModel
+    @Environment(\.barScale) private var bar
 
     var body: some View {
         Button { model.back() } label: {
@@ -614,12 +616,12 @@ private struct BackPill: View {
             .foregroundStyle(Theme.ink.opacity(0.9))
             .padding(.leading, 10)
             .padding(.trailing, 14)
-            .frame(height: 34)
+            .frame(height: 34 * bar)
         }
         .buttonStyle(GlassButtonStyle(shape: Capsule()))
         .help(L10n.t("Back (Esc)"))
         .accessibilityLabel(to == .home ? L10n.t("Back to Home") : L10n.t("Back to the library"))
-        .padFocus("detail.back", cornerRadius: 17, activate: { model.back() })
+        .padFocus("detail.back", cornerRadius: 17 * bar, activate: { model.back() })
     }
 }
 
@@ -1127,20 +1129,26 @@ private struct Backdrop: View {
 /// What a ring in the top bar opened: the downloads, or the open updates.
 struct TopPanel: View {
     @EnvironmentObject private var model: LibraryModel
+    @Environment(\.textScale) private var textScale
 
     var body: some View {
         Group {
             if model.showingUpdates { UpdatesPanel(board: model.updatesBoard) } else { DownloadsPanel() }
         }
         .padZone(.panel)
-        .padding(.top, Theme.margins.top + 48)  // below the top bar (its margin + 38), right under the rings
+        .padding(.top, Theme.margins.top + 10 + 38 * TextLevels.bar(textScale: textScale))  // below the top bar, right under the rings
         .padding(.trailing, Theme.gutter)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
     }
 }
 
 struct TopBar: View {
+    var body: some View { TopBarRow().modifier(BarSize()) }
+}
+
+private struct TopBarRow: View {
     @EnvironmentObject private var model: LibraryModel
+    @Environment(\.barScale) private var bar
 
     var body: some View {
         HStack(spacing: 12) {
@@ -1148,14 +1156,14 @@ struct TopBar: View {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) {
                     NightforgeMark()
-                        .frame(height: 17)
+                        .frame(height: 17 * bar)
                     Text("Nightforge")
                         .displayFont(15)
                         .foregroundStyle(Theme.ink)
                         .fixedSize()
                 }
                 NightforgeMark()
-                    .frame(height: 17)
+                    .frame(height: 17 * bar)
             }
             .layoutPriority(1)
             .accessibilityElement(children: .ignore)
@@ -1195,11 +1203,11 @@ struct TopBar: View {
                     .font(size: 13, weight: .semibold)
                     .foregroundStyle(Theme.night)
                     .padding(.horizontal, 14)
-                    .frame(height: 34)
+                    .frame(height: 34 * bar)
                 }
                 .buttonStyle(GlassButtonStyle(glass: .tinted(Theme.sodium), shape: Capsule(), fadesWhenDisabled: false))
                 .disabled(model.updating)
-                .padFocus("top.update", enabled: !model.updating, cornerRadius: 17, activate: { model.installUpdate() })
+                .padFocus("top.update", enabled: !model.updating, cornerRadius: 17 * bar, activate: { model.installUpdate() })
                 .help(L10n.t("Installs the new version and restarts Nightforge. Your games and settings stay."))
             }
 
@@ -1209,7 +1217,7 @@ struct TopBar: View {
                     .font(size: 13, weight: .semibold).monospacedDigit()
                     .foregroundStyle(level < 0.2 ? Theme.sodium : Theme.ink.opacity(0.9))
                     .padding(.horizontal, 12)
-                    .frame(height: 38)
+                    .frame(height: 38 * bar)
                     .background(GlassBackground(glass: .regular, shape: Capsule()))
                     .help(Prefs.saveBattery ? L10n.t("On battery – games are capped at 30 FPS to last longer")
                           : L10n.t("On battery – “Save battery” in Settings caps games at 30 FPS"))
@@ -1227,7 +1235,7 @@ struct TopBar: View {
                 SettingsButton()
             }
             .padding(.horizontal, 4)
-            .frame(height: 38)
+            .frame(height: 38 * bar)
             .background(GlassBackground(glass: .regular, shape: Capsule()))
 
             if !model.showsFirstStart && model.route != .launchers {
@@ -1240,7 +1248,7 @@ struct TopBar: View {
                     .foregroundStyle(Theme.ink)
             }
             .padding(.horizontal, 14)
-            .frame(height: 38)
+            .frame(height: 38 * bar)
             .background(GlassBackground(glass: .regular, shape: Capsule()))
         }
         .padding(.horizontal, Theme.gutter)
@@ -1252,11 +1260,12 @@ struct TopBar: View {
 /// The gear. A store that ended its sign-in puts a sodium dot on it: the stores stand first in there, with the name and the way back.
 private struct SettingsButton: View {
     @EnvironmentObject private var model: LibraryModel
+    @Environment(\.barScale) private var bar
 
     var body: some View {
         let ended = LauncherState.signedOutLine(model.launchers)
         Button { model.openSettings() } label: {
-            Image(systemName: "gearshape").font(size: 14, weight: .semibold, scales: false)
+            Image(systemName: "gearshape").font(size: TextLevels.barSymbol(14, bar: bar), weight: .semibold, scales: false)
         }
         .buttonStyle(GlassGroupButtonStyle())
         .overlay(alignment: .topTrailing) {
@@ -1272,13 +1281,14 @@ private struct SettingsButton: View {
         .help(ended ?? L10n.t("Settings (⌘,)"))
         .accessibilityLabel(L10n.t("Settings"))
         .accessibilityValue(ended ?? "")
-        .padFocus("top.settings", cornerRadius: 15, activate: { model.openSettings() })
+        .padFocus("top.settings", cornerRadius: 15 * bar, activate: { model.openSettings() })
     }
 }
 
 /// A shoulder button's name on a keycap, like the hint bar's keys: beside what it switches (Home and library, Settings' tabs).
 struct ShoulderKey: View {
     let name: String
+    @Environment(\.barScale) private var bar
 
     init(_ name: String) { self.name = name }
 
@@ -1287,7 +1297,7 @@ struct ShoulderKey: View {
             .font(size: 11, weight: .semibold)
             .foregroundStyle(Theme.muted)
             .padding(.horizontal, 7)
-            .frame(minWidth: 22, minHeight: 22)
+            .frame(minWidth: 22 * bar, minHeight: 22 * bar)
             .background(GlassBackground(glass: .regular, shape: Capsule()))
             .accessibilityHidden(true)
     }
@@ -1296,6 +1306,7 @@ struct ShoulderKey: View {
 /// "Home | Library 104": the two levels, the one you're on filled in.
 private struct SectionSwitch: View {
     @EnvironmentObject private var model: LibraryModel
+    @Environment(\.barScale) private var bar
 
     var body: some View {
         HStack(spacing: 8) {
@@ -1306,7 +1317,7 @@ private struct SectionSwitch: View {
                 segment(.library, L10n.t("Library"), count: model.visibleCount) { model.goLibrary() }
             }
             .padding(4)
-            .frame(height: 38)
+            .frame(height: 38 * bar)
             .background(GlassBackground(glass: .regular, shape: Capsule()))
             .accessibilityElement(children: .contain)
             .accessibilityLabel(L10n.t("Sections"))
@@ -1336,7 +1347,7 @@ private struct SectionSwitch: View {
         .buttonStyle(.plain)
         .help(level == .home ? L10n.t("Home – what you play (L)") : L10n.t("Whole library (L)"))
         .accessibilityAddTraits(on ? .isSelected : [])
-        .padFocus("top.\(level == .home ? "home" : "library")", cornerRadius: 15, activate: action)
+        .padFocus("top.\(level == .home ? "home" : "library")", cornerRadius: 15 * bar, activate: action)
     }
 }
 

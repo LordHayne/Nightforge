@@ -26,6 +26,16 @@ struct TVRulesTest {
         check(TextLevels.scale(setting: true, onTV: true) == TextLevels.tvLarger, "TV, switch on: larger still")
         check(TextLevels.tv > TextLevels.larger + 0.1, "a TV's size is clearly beyond the Mac's switch")
         check(TextLevels.tvLarger > TextLevels.tv + 0.15, "and the switch is visible on a TV")
+        // The top bar: a touch larger on a TV, buttons and symbols with it; on a Mac's screen as before.
+        for scale in [TextLevels.normal, TextLevels.larger] {
+            check(TextLevels.bar(textScale: scale) == 1 && TextLevels.barText(textScale: scale) == scale && TextLevels.barSymbol(14, bar: 1) == 14,
+                  "the bar on a Mac stays: \(scale)")
+        }
+        let couch = TextLevels.bar(textScale: TextLevels.tv)
+        check(couch > 1 && couch < 1.2 && TextLevels.barSymbol(14, bar: couch) > 14 * couch, "a TV's bar: a touch larger, its symbols a little more")
+        check(TextLevels.barText(textScale: TextLevels.tv) > TextLevels.tv && TextLevels.barText(textScale: TextLevels.tvLarger) == TextLevels.tvLarger,
+              "its text too, but never past the largest")
+
         for onTV in [false, true] {
             check(TextLevels.scale(setting: true, onTV: onTV) > TextLevels.scale(setting: false, onTV: onTV),
                   "the switch makes it larger, TV \(onTV)")

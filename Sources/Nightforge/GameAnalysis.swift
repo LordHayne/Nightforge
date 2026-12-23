@@ -472,6 +472,13 @@ extension GameAnalysis {
         return settled(texts).map { ($0, "text") }
     }
 
+    /// How the crash reporters' programs begin that games and engines bring along: Unreal, Unity, Crashpad and Breakpad,
+    /// CrashRpt, BugSplat, Sony's. By the whole beginning, not by "crash" in it: a game may be called that.
+    static let crashReporters = [
+        "crashreportclient", "unitycrashhandler", "crashpad_handler", "crashpad-handler", "breakpad", "crashsender", "bssndrpt",
+        "crs-handler", "crs-uploader", "crashreporter", "crash_reporter", "crashhandler", "crash_handler", "crashuploader",
+    ]
+
     /// The game's programs beside `program` (the one the store starts), relative to the game folder,
     /// by name – what a player can pick to start instead (GameOptions.program). Not installers and
     /// the like, nor the crash reporters a game brings (Sony's crs-handler beside God of War, 24.12.2026).
@@ -482,7 +489,7 @@ extension GameAnalysis {
             .filter { file in
                 let name = file.lastPathComponent.lowercased()
                 return file.pathExtension.lowercased() == "exe" && !helpers.contains(where: name.contains)
-                    && !GameProcesses.crashReporters.contains(where: name.hasPrefix)
+                    && !crashReporters.contains(where: name.hasPrefix)
             }
             .compactMap { relative($0, to: installDir) }
             .sorted { $0.lowercased() < $1.lowercased() }

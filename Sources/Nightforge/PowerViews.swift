@@ -4,16 +4,17 @@ import SwiftUI
 /// of the "Launchers 4/4" pill; the stores are in Settings › Stores.
 struct PowerButton: View {
     @EnvironmentObject private var model: LibraryModel
+    @Environment(\.barScale) private var bar
 
     var body: some View {
         Button { model.openPowerMenu() } label: {
             Image(systemName: "power")
-                .font(size: 14, weight: .semibold, scales: false)
+                .font(size: TextLevels.barSymbol(14, bar: bar), weight: .semibold, scales: false)
                 .foregroundStyle(Theme.ink)
-                .frame(width: 38, height: 38)
+                .frame(width: 38 * bar, height: 38 * bar)
         }
         .buttonStyle(GlassButtonStyle(glass: .regular, shape: Circle(), fadesWhenDisabled: false))
-        .padFocus("top.power", cornerRadius: 19, activate: { model.openPowerMenu(byPad: true) })
+        .padFocus("top.power", cornerRadius: 19 * bar, activate: { model.openPowerMenu(byPad: true) })
         .help(L10n.t("Power (M)"))
         .accessibilityLabel(L10n.t("Power"))
     }

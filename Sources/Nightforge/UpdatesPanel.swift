@@ -105,6 +105,7 @@ struct UpdatesButton: View {
     static let id = "top.updates"
     @EnvironmentObject private var model: LibraryModel
     @ObservedObject var board: UpdatesBoard
+    @Environment(\.barScale) private var bar
 
     var body: some View {
         let list = board.list
@@ -122,11 +123,11 @@ struct UpdatesButton: View {
                 }
                 .padding(.leading, 8)
                 .padding(.trailing, 13)
-                .frame(height: 38)
+                .frame(height: 38 * bar)
             }
             // Lit while its list is open, as the launchers' pill.
             .buttonStyle(GlassButtonStyle(glass: open ? .tinted(Theme.sodium) : .regular, shape: Capsule()))
-            .padFocus(Self.id, cornerRadius: 19, activate: { model.toggleUpdates(byPad: true) })
+            .padFocus(Self.id, cornerRadius: 19 * bar, activate: { model.toggleUpdates(byPad: true) })
             .help(spoken)
             .accessibilityLabel(spoken)
         }
@@ -139,6 +140,7 @@ private struct UpdateRing: View {
     var arrow = false
     /// On its button while that is lit.
     var onSodium = false
+    @Environment(\.barScale) private var bar
 
     var body: some View {
         ZStack {
@@ -151,12 +153,12 @@ private struct UpdateRing: View {
             }
             if arrow {
                 Image(systemName: "arrow.down")
-                    .font(size: 9.5, weight: .bold, scales: false)
+                    .font(size: TextLevels.barSymbol(9.5, bar: bar), weight: .bold, scales: false)
                     .foregroundStyle(onSodium ? Theme.night : Theme.ink)
             }
         }
         .padding(1.25)
-        .frame(width: 22, height: 22)
+        .frame(width: TextLevels.barSymbol(22, bar: bar), height: TextLevels.barSymbol(22, bar: bar))
         .accessibilityHidden(true)
     }
 }

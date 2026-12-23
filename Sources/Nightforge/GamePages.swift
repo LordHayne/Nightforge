@@ -110,6 +110,7 @@ struct GamePageLine: View {
             }
         }
         .lineLimit(1)
+        .frame(minHeight: 24)  // as tall with the pad's buttons as without
         .padding(.leading, 20)
         .padding(.trailing, chord == nil ? 20 : 16)
         .padding(.vertical, 11)

@@ -6,12 +6,8 @@ import Foundation
 /// (878×421), so the curtain sank for it, the pointer was taken out of it as out of a game's, and the start counted as one
 /// that worked. It is the game's window to be answered, and no picture.
 extension GameProcesses {
-    /// How the crash reporters' programs begin that games and engines bring along: Unreal, Unity, Crashpad and Breakpad,
-    /// CrashRpt, BugSplat, Sony's. By the whole beginning, not by "crash" in it: a game may be called that.
-    nonisolated static let crashReporters = [
-        "crashreportclient", "unitycrashhandler", "crashpad_handler", "crashpad-handler", "breakpad", "crashsender", "bssndrpt",
-        "crs-handler", "crs-uploader", "crashreporter", "crash_reporter", "crashhandler", "crash_handler", "crashuploader",
-    ]
+    /// `GameAnalysis.crashReporters`, by the whole beginning.
+    nonisolated static let crashReporters = GameAnalysis.crashReporters
 
     /// Whether `command` (a process's command line as Wine shows it) is a crash reporter's.
     nonisolated static func isCrashReporter(_ command: String) -> Bool {

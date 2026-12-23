@@ -186,8 +186,10 @@ struct GlassSwitch: View {
 
 /// The thin line between buttons that share a piece of glass.
 struct GlassDivider: View {
+    @Environment(\.barScale) private var bar
+
     var body: some View {
-        Rectangle().fill(.white.opacity(0.15)).frame(width: 1, height: 16)
+        Rectangle().fill(.white.opacity(0.15)).frame(width: 1, height: 16 * bar)
     }
 }
 
@@ -197,12 +199,13 @@ private struct GlassGroupButton<Label: View>: View {
     var wide = false
     @State private var hovering = false
     @Environment(\.reduceMotion) private var reduceMotion
+    @Environment(\.barScale) private var bar
 
     var body: some View {
         label
             .foregroundStyle(Theme.ink.opacity(hovering ? 1 : 0.9))
             .padding(.horizontal, wide ? 7 : 0)
-            .frame(width: wide ? nil : 36, height: 30)
+            .frame(width: wide ? nil : 36 * bar, height: 30 * bar)
             .background(Capsule().fill(.white.opacity(hovering ? 0.15 : 0)))
             .contentShape(Capsule())
             .scaleEffect(pressed && !reduceMotion ? 0.9 : 1)

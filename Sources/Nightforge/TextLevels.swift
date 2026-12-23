@@ -25,6 +25,19 @@ enum TextLevels {
         }
     }
 
+    /// The top bar on a TV: a touch larger than the text around it, buttons and symbols included (Thomas, 24.12.2026: "a
+    /// nuance"; its text grew from the couch, its buttons and symbols didn't). On a Mac's screen it stays as it is.
+    static let tvBar: CGFloat = 1.12
+
+    /// How much larger the bar's buttons are at this text size: only a TV's sizes lie above `larger`.
+    static func bar(textScale: CGFloat) -> CGFloat { textScale > larger ? tvBar : 1 }
+
+    /// The bar's text: with "Larger text" on a TV it is large enough, and would crowd a small window.
+    static func barText(textScale: CGFloat) -> CGFloat { max(textScale, min(textScale * bar(textScale: textScale), tvLarger)) }
+
+    /// A symbol alone in one of the bar's round buttons.
+    static func barSymbol(_ size: CGFloat, bar: CGFloat) -> CGFloat { bar > 1 ? size * 1.3 : size }
+
     /// A dialog's width at this text size: grows with the text so what's in it keeps its room, but never
     /// past the window less `margin` on each side. A window not yet known (0) leaves the width alone.
     static func width(_ base: CGFloat, scale: CGFloat, window: CGFloat, margin: CGFloat = 40) -> CGFloat {

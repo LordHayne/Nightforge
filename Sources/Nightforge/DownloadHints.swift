@@ -312,12 +312,13 @@ struct DarkProofLine: View {
     @ObservedObject private var watch = DarkWatch.shared
     @ObservedObject private var tv = TVLayout.shared
     @Environment(\.reduceMotion) private var reduceMotion
+    @Environment(\.textScale) private var textScale
 
     var body: some View {
         ZStack(alignment: .topTrailing) {
             if let proof = watch.line, !model.gameOnScreen, !model.topPanelOpen {
                 line(proof)
-                    .padding(.top, Theme.margins.top + 48)  // below the top bar, under the ring
+                    .padding(.top, Theme.margins.top + 10 + 38 * TextLevels.bar(textScale: textScale))  // below the top bar, under the ring
                     .padding(.trailing, Theme.gutter)
                     .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: -8)))
             }

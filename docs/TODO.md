@@ -157,7 +157,10 @@ verlangt es einmal die Verknüpfung von Steam und PlayStation im Browser und zei
       die Zeichen, Trigger-Effekte und das Touchpad.
 - [ ] Zu klären: je Spiel umschalten statt für alle; welche Spiele den DualSense selbst lesen (Steamworks-Angabe, `libScePad`, eigenes HID, SDL); ob das
       über Bluetooth geht (macOS hält ihn dort im erweiterten Modus 0x31, Berichte aus Steams Forum nennen nur Kabel); keine doppelten Eingaben, wenn beide Wege da sind.
-- [ ] Größe: eigenes Stück nach 0.4.0, braucht einen neuen `winebus` und Tests je Spiel. In 0.4.0 bleibt der Xbox-Weg.
+- [ ] Größe: eigenes Stück nach 0.4.0, braucht einen neuen `winebus` und Tests je Spiel. In 0.4.0 bleibt der Xbox-Weg. Nur für Spiele, deren Dateien es
+      zeigen: It Takes Two und Dead Island 2 bringen `libScePad.dll` selbst mit (24.12.).
+- [ ] God of War bleibt dabei außen vor: `SteamDeck=1` erzwingt nach einem Bericht (Proton 8107) die Xbox-Zeichen, und Sonys Installer sucht gezielt nach Wine
+      und legt eine Manipulationssperre an (nur gelesen). Vorschlag an Thomas 24.12.: so lassen.
 - [ ] Steams Meldung beim Verbinden (Befund Thomas 24.12. 00:10): Unten rechts steht „Xbox 360“, obwohl ein DualSense verbunden wird. Vermutlich das
       Windows-Steam, denn es bekommt wie die Spiele die Kennung aus `winebus-winecx-xbox360-ids.patch`; nicht nachgeprüft, das Steam für den Mac war auch
       offen. Offen: Kann Nightforge nur diese Meldung weglassen? Eine Einstellung in Steam ändert Nightforge nur mit Thomas' Ja. Nach 0.4.0.

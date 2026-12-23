@@ -99,6 +99,7 @@ struct ChargerCheck {
 struct ChargerPill: View {
     let warning: ChargerCheck.Warning
     let power: PowerSource
+    @Environment(\.barScale) private var bar
 
     var body: some View {
         HStack(spacing: 5) {
@@ -108,7 +109,7 @@ struct ChargerPill: View {
         .font(size: 13, weight: .semibold).monospacedDigit()
         .foregroundStyle(Theme.ink.opacity(0.9))
         .padding(.horizontal, 12)
-        .frame(height: 38)
+        .frame(height: 38 * bar)
         .background(GlassBackground(glass: .regular, shape: Capsule()))
         .help(Self.note(warning))
         .accessibilityElement(children: .ignore)
