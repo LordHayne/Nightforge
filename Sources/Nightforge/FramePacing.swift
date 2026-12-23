@@ -1,6 +1,6 @@
 import Foundation
 
-/// The frame limit a game holds on this Mac. "Sharp & smooth" starts every game at an even share of
+/// The frame limit a game holds on this Mac. Automatic starts every game at an even share of
 /// the display's refresh rate (60 on 120 Hz). A game that can't keep that up stutters, while a
 /// lower even share it does hold (40 on 120 Hz: every frame lasts three refreshes) looks smooth.
 /// DXMT (engine/patches/dxmt-0.80-frame-log.patch), Nightforge's Vulkan layer and, on D3DMetal, the library
@@ -65,7 +65,7 @@ enum FramePacing {
     static func automaticLimit(game: GameID, options: GameOptions, profile: GameProfile?,
                                refreshRate: Int) -> (limit: Int, learning: Bool) {
         let standard = options.effectiveFrameLimit(displayRefreshRate: refreshRate, profile: profile)
-        guard options.frameLimit == nil, Prefs.sharpAndSmooth, profile?.frameLimit == nil, standard > 0 else {
+        guard options.frameLimit == nil, profile?.frameLimit == nil, standard > 0 else {
             return (standard, false)
         }
         let context = context(options: options, profile: profile, refreshRate: refreshRate)

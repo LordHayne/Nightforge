@@ -109,7 +109,7 @@ struct TouchpadPointerTest {
         check(!rest.feed(Sample(primary: finger(0.5035, 0.5), now: 1.02)).isEmpty, "a slow movement adds up past the noise")
 
         check(TouchpadPointer.gain(speed: 0.1) < TouchpadPointer.gain(speed: 2), "slow is fine, fast covers ground")
-        check(TouchpadPointer.gain(speed: 100) == 1_100, "and it has a top speed")
+        check(TouchpadPointer.gain(speed: 100) == 900, "and it has a top speed")
 
         var big = TouchpadPointer(screenScale: 2)
         _ = big.feed(Sample(primary: finger(0.1, 0.1), now: 1))
@@ -118,6 +118,22 @@ struct TouchpadPointerTest {
         if case let .move(wide, _)? = big.feed(Sample(primary: finger(0.2, 0.1), now: 1.02)).first,
            case let .move(narrow, _)? = small.feed(Sample(primary: finger(0.2, 0.1), now: 1.02)).first {
             check(abs(wide - narrow * 2) < 0.001, "a screen twice as wide gets twice the points")
+        } else {
+            check(false, "both move")
+        }
+
+        // The player's pace (Settings, Mouse speed): the middle changes nothing, and it holds after a reset.
+        check(PointerSpeed.factor(0) == 1, "in the middle: Nightforge's own pace")
+        check(abs(PointerSpeed.factor(3) - 2) < 0.01 && abs(PointerSpeed.factor(-3) - 0.5) < 0.01, "from half to double")
+        check(PointerSpeed.steps.dropFirst().allSatisfy { PointerSpeed.factor($0) > PointerSpeed.factor($0 - 1) }, "each step is faster")
+        check(PointerSpeed.factor(99) == PointerSpeed.factor(3) && PointerSpeed.factor(-99) == PointerSpeed.factor(-3), "a saved value out of range")
+        var paced = TouchpadPointer(speed: 2), plain = TouchpadPointer()
+        _ = paced.reset()
+        _ = paced.feed(Sample(primary: finger(0.1, 0.1), now: 1))
+        _ = plain.feed(Sample(primary: finger(0.1, 0.1), now: 1))
+        if case let .move(quick, _)? = paced.feed(Sample(primary: finger(0.2, 0.1), now: 1.02)).first,
+           case let .move(usual, _)? = plain.feed(Sample(primary: finger(0.2, 0.1), now: 1.02)).first {
+            check(abs(quick - usual * 2) < 0.001, "twice the pace, twice the points")
         } else {
             check(false, "both move")
         }

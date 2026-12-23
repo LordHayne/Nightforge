@@ -228,7 +228,6 @@ private struct GeneralSettings: View {
     @AppStorage(AppLanguage.storageKey) private var language = AppLanguage.system.rawValue
     @AppStorage(Prefs.Keys.performanceHUD) private var performanceHUD = false
     @AppStorage(Prefs.Keys.gameMode) private var gameMode = true
-    @AppStorage(Prefs.Keys.sharpAndSmooth) private var sharpAndSmooth = true
     @AppStorage(Prefs.Keys.notifyDownloads) private var notifyDownloads = true
     @AppStorage(Prefs.Keys.keepAwakeMinutes) private var keepAwakeMinutes = 0
     @AppStorage(Prefs.Keys.saveBattery) private var saveBattery = false
@@ -302,15 +301,6 @@ private struct GeneralSettings: View {
             }
             } else {
             Section {
-                Toggle(isOn: $sharpAndSmooth) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(L10n.t("Optimise the picture automatically"))
-                        Text(L10n.t("Sharpens Windows games with Apple's MetalFX and keeps the frame rate even, to fit your display. Every game's options can change it."))
-                            .font(size: 12)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .padFocus("settings.sharp", toggle: $sharpAndSmooth)
                 LabeledContent {
                     HStack(spacing: 10) {
                         Text(model.d3dMetalStatus)
@@ -521,6 +511,7 @@ private struct PadGuideGlyph: View {
 private struct ControllerSettings: View {
     @EnvironmentObject private var model: LibraryModel
     @AppStorage(Prefs.Keys.padPointer) private var padPointer = true
+    @AppStorage(Prefs.Keys.pointerSpeed) private var pointerSpeed = 0
     @AppStorage(ConsoleMode.tvAutoKey) private var consoleOnTV = false
     @AppStorage(ConsoleMode.soundOnTVKey) private var consoleSound = true
     /// Looked up again whenever Nightforge comes back, from System Settings for example.
@@ -557,8 +548,7 @@ private struct ControllerSettings: View {
                     padRow(pad)
                 }
             }
-            .background(.black.opacity(0.2), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(.white.opacity(0.1)))
+            .glassWell()
             .id(refresh)
 
             Button(L10n.t("Pair a Controller …"), action: pair)
@@ -644,6 +634,26 @@ private struct ControllerSettings: View {
             }
             .padFocus("settings.padPointer", toggle: $padPointer)
             if padPointer {
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(L10n.t("Mouse speed"))
+                        Text(L10n.t("Goes by the size of the screen. In the middle, Nightforge's own speed."))
+                            .font(size: 12)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "tortoise.fill").font(size: 12).foregroundStyle(.secondary)
+                    GlassStepSlider(step: $pointerSpeed, steps: PointerSpeed.steps)
+                    Image(systemName: "hare.fill").font(size: 12).foregroundStyle(.secondary)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(L10n.t("Mouse speed"))
+                .accessibilityValue(pointerSpeed == 0 ? L10n.t("Automatic") : String(format: "%+d", pointerSpeed))
+                .accessibilityAdjustableAction { pointerSpeed = PointerSpeed.clamped(pointerSpeed + ($0 == .increment ? 1 : -1)) }
+                // A puts it back into the middle.
+                .padFocus("settings.pointerSpeed", activate: { pointerSpeed = 0 },
+                          adjust: { pointerSpeed = PointerSpeed.clamped(pointerSpeed + $0) })
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(pointerAccessText)

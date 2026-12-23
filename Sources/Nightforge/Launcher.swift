@@ -21,7 +21,6 @@ enum Prefs {
         static let afterLaunch = "afterLaunch"
         static let performanceHUD = "performanceHUD"
         static let gameMode = "gameMode"
-        static let sharpAndSmooth = "sharpAndSmooth"
         static let geforceNowExplained = "geforceNowExplained"
         static let padGlyphs = "padGlyphs"
         /// The player pressed Set Up for the short press of the PS or Xbox button (HomeButtonSetup).
@@ -30,6 +29,7 @@ enum Prefs {
         static let keepAwakeMinutes = "keepAwakeMinutes"
         static let padHaptics = "padHaptics"
         static let padPointer = "padPointer"
+        static let pointerSpeed = "pointerSpeed"
         /// How many game starts showed the overlay's tip on the loading screen (LaunchTip).
         static let launchTipShown = "launchTipShown"
         static let notifyDownloads = "notifyDownloads"
@@ -68,6 +68,9 @@ enum Prefs {
         UserDefaults.standard.object(forKey: Keys.padPointer) as? Bool ?? true
     }
 
+    /// The pointer's pace under the pad, a step of PointerSpeed. 0, Nightforge's own, unless the player moved it.
+    static var pointerSpeed: Int { PointerSpeed.clamped(UserDefaults.standard.integer(forKey: Keys.pointerSpeed)) }
+
     /// The pad's motors answering in Nightforge (PadHapticRules). On by default.
     static var padHaptics: Bool {
         UserDefaults.standard.object(forKey: Keys.padHaptics) as? Bool ?? true
@@ -86,12 +89,6 @@ enum Prefs {
     /// Button labels in hints: the connected controller's own, or always Xbox's or PlayStation's.
     static var padGlyphs: PadSymbols.Style {
         PadSymbols.Style(rawValue: UserDefaults.standard.string(forKey: Keys.padGlyphs) ?? "") ?? .automatic
-    }
-
-    /// "Sharp & smooth": MetalFX upscaling to full Retina sharpness and an even frame rate that
-    /// fits the display, for every game that doesn't choose otherwise. On by default.
-    static var sharpAndSmooth: Bool {
-        UserDefaults.standard.object(forKey: Keys.sharpAndSmooth) as? Bool ?? true
     }
 
     /// macOS Game Mode for games run by Nightforge's own Steam (see Engine.installGameBundle).
@@ -169,7 +166,7 @@ enum GraphicsLayer: String, Codable, CaseIterable, Identifiable {
     var upscales: Bool { self != .wined3d }
 }
 
-/// Automatic follows the global "Sharp & smooth" setting; on and off override it for one game.
+/// Automatic is Nightforge's own rule (MetalFXRule); on and off override it for one game.
 enum Choice: String, Codable, CaseIterable {
     case automatic, on, off
 }
@@ -178,7 +175,7 @@ enum Choice: String, Codable, CaseIterable {
 /// next three fix the frame limit and MetalFX (decided 27.10.); Custom is what the expert options say.
 enum GraphicsPreset: String, Codable, CaseIterable, Identifiable {
     case automatic
-    /// "Sharp & smooth" fixed: MetalFX and an even share of the display's rate (60 FPS on 120 Hz).
+    /// Fixed: MetalFX and an even share of the display's rate (60 FPS on 120 Hz).
     case balanced
     /// MetalFX without a frame limit.
     case fastest
@@ -227,7 +224,7 @@ struct GameOptions: Codable, Equatable {
     var metalHUD = false
     var extraArgs = ""
     var graphics = GraphicsLayer.automatic
-    /// Frames per second the game is held to: nil = automatic ("Sharp & smooth"), 0 = no limit.
+    /// Frames per second the game is held to: nil = automatic, 0 = no limit.
     var frameLimit: Int?
     /// MetalFX spatial upscaling of the game's picture (DXMT, DXVK and Vulkan).
     var upscaling = Choice.automatic
@@ -295,13 +292,12 @@ struct GameOptions: Codable, Equatable {
         }
     }
 
-    /// The frame limit actually used: the game's own choice, or with "Sharp & smooth" half the
+    /// The frame limit actually used: the game's own choice, or by itself half the
     /// display's refresh rate on fast displays (60 on 120 Hz) and the refresh rate on 60 Hz ones,
     /// so every frame lasts the same number of screen refreshes.
     /// A game profile (profiles/profiles.json) can set its own automatic limit.
     func effectiveFrameLimit(displayRefreshRate: Int, profile: GameProfile? = nil) -> Int {
         if let frameLimit { return frameLimit }
-        guard Prefs.sharpAndSmooth else { return 0 }
         return profile?.frameLimit ?? Self.standardFrameLimit(displayRefreshRate, lowPower: Hardware.current.lowPower)
     }
 
@@ -345,7 +341,7 @@ struct GameOptions: Codable, Equatable {
         upscaling = .automatic
     }
 
-    /// "Sharp & smooth" without a profile: an even share of the refresh rate. In Low Power Mode,
+    /// Automatic without a profile: an even share of the refresh rate. In Low Power Mode,
     /// with CPU and GPU held back, one share lower (40 instead of 60 on 120 Hz), so frames stay even.
     static func standardFrameLimit(_ refreshRate: Int, lowPower: Bool) -> Int {
         guard refreshRate > 0 else { return 0 }
@@ -354,7 +350,7 @@ struct GameOptions: Codable, Equatable {
 
     /// Wine's Retina mode for a start: what the game's profile says, and otherwise on for a game whose DLSS
     /// works on D3DMetal (its profile's `dlss`, and DLSS beside the game) when its MetalFX is on, on a
-    /// Retina screen ("Sharp & smooth" switched on and enjoyed): the game then offers the screen's full
+    /// Retina screen: the game then offers the screen's full
     /// resolution, and its DLSS, which D3DMetal hands to MetalFX, draws below that and scales up. A game
     /// whose DLSS doesn't come up there would draw every pixel of the Retina screen, at a fraction of
     /// its frame rate (Control: under 20 FPS, 3.11.2026), so a DLSS library alone isn't enough.
@@ -371,7 +367,7 @@ struct GameOptions: Codable, Equatable {
         switch upscaling {
         case .on: return true
         case .off: return false
-        case .automatic: return MetalFXRule.automatic(sharpAndSmooth: Prefs.sharpAndSmooth, profileForbids: profile?.metalFX == false, retina: Hardware.current.retina)
+        case .automatic: return MetalFXRule.automatic(profileForbids: profile?.metalFX == false, retina: Hardware.current.retina)
         }
     }
 }
@@ -383,6 +379,10 @@ enum GameOptionsStore {
     static let migrationNoticeKey = "menuMigration04.notice"
     /// The untouched saved value, kept under this prefix + the game's key, so nothing is lost.
     static let backupPrefix = "options.legacy04."
+    /// The switch "Optimise the picture automatically" (until 0.3.x "Sharp & smooth"), which turned MetalFX and the frame
+    /// limit of every Automatic game on or off. Gone with 0.4: Automatic always does both, and one game's options can say
+    /// otherwise (Thomas, 24.12.2026). Read once more by the two migrations, then removed.
+    static let switchKey = "sharpAndSmooth"
 
     /// "Balanced" is no choice any more. Where it gave the same result as Automatic (Sharp & smooth on,
     /// a Retina screen) it becomes Automatic; otherwise Custom with what it did: MetalFX on and the even
@@ -408,10 +408,11 @@ enum GameOptionsStore {
     /// converted (the old value kept under `backupPrefix`), everything else left as it is. Returns how many
     /// games were converted.
     @discardableResult
-    static func migrateBalanced(defaults: UserDefaults = .standard, sharpAndSmooth: Bool = Prefs.sharpAndSmooth,
+    static func migrateBalanced(defaults: UserDefaults = .standard, sharpAndSmooth: Bool? = nil,
                                 retina: Bool = Hardware.current.retina, refreshRate: Int = 60,
                                 facts: () -> (withoutMetalFX: Set<String>, frameLimits: [String: Int]) = { ([], [:]) }) -> Int {
         guard !defaults.bool(forKey: migrationKey) else { return 0 }
+        let sharpAndSmooth = sharpAndSmooth ?? (defaults.object(forKey: switchKey) as? Bool ?? true)
         var converted = 0
         let (ruledOut, limits) = facts()  // asked only when there's something to migrate
         for (name, value) in defaults.dictionaryRepresentation() where name.hasPrefix("options.") && !name.hasPrefix(backupPrefix) {
@@ -426,6 +427,48 @@ enum GameOptionsStore {
             converted += 1
         }
         defaults.set(true, forKey: migrationKey)
+        if converted > 0 { defaults.set(converted, forKey: migrationNoticeKey) }
+        return converted
+    }
+
+    /// What the removed switch, turned off, gave a game: no MetalFX and no frame limit, wherever they were left to Automatic.
+    /// Fastest and Most compatible never went by it.
+    static func withSwitchOff(_ options: GameOptions) -> GameOptions {
+        guard options.preset == .automatic || options.preset == .custom else { return options }
+        var result = options
+        result.preset = .custom
+        if result.upscaling == .automatic { result.upscaling = .off }
+        if result.frameLimit == nil { result.frameLimit = 0 }
+        return result
+    }
+
+    /// Runs with the first scan that found games. A player who had turned the switch off keeps what it did for the games
+    /// they have: each installed one, and each with options of its own, says so itself from now on. A game installed later
+    /// starts with Automatic. Returns how many games were changed; nothing at all once the switch is gone.
+    @discardableResult
+    static func retireSwitch(defaults: UserDefaults = .standard, installed: () -> [GameID]) -> Int {
+        guard let stored = defaults.object(forKey: switchKey) else { return 0 }
+        guard stored as? Bool == false else {
+            defaults.removeObject(forKey: switchKey)
+            return 0
+        }
+        let games = installed()
+        guard !games.isEmpty else { return 0 }  // a drive that isn't there yet: the next scan
+        let saved = defaults.dictionaryRepresentation().keys.filter { $0.hasPrefix("options.") && !$0.hasPrefix(backupPrefix) }
+        var converted = 0
+        for name in Set(saved).union(games.map(key)) {
+            let data = defaults.data(forKey: name)
+            // Something there that can't be read stays as it is.
+            guard defaults.object(forKey: name) == nil || data != nil else { continue }
+            guard let old = data.map({ try? JSONDecoder().decode(GameOptions.self, from: $0) }) ?? GameOptions() else { continue }
+            let new = withSwitchOff(old)
+            guard new != old, let encoded = try? JSONEncoder().encode(new) else { continue }
+            let backup = backupPrefix + name.dropFirst("options.".count)
+            if let data, defaults.object(forKey: backup) == nil { defaults.set(data, forKey: backup) }
+            defaults.set(encoded, forKey: name)
+            converted += 1
+        }
+        defaults.removeObject(forKey: switchKey)
         if converted > 0 { defaults.set(converted, forKey: migrationNoticeKey) }
         return converted
     }

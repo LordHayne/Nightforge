@@ -108,8 +108,8 @@ struct GraphicsPresetTest {
         }
         let automaticPacing = FramePacing.automaticLimit(game: paced, options: preset(.automatic).resolved(refreshRate: 120, profile: nil),
                                                          profile: nil, refreshRate: 120)
-        check(automaticPacing.limit == (Prefs.sharpAndSmooth ? 60 : 0), "Automatic: the display's even rate")
-        check(automaticPacing.learning == Prefs.sharpAndSmooth, "… which Automatic learns from")
+        check(automaticPacing.limit == 60, "Automatic: the display's even rate")
+        check(automaticPacing.learning, "… which Automatic learns from")
 
         // What FramePacing learned stands at the next start – until the display or the layer changes.
         // (Kept in this test program's own defaults under a game ID no store has; removed again.)
@@ -118,7 +118,7 @@ struct GraphicsPresetTest {
         func kept() -> FramePacing.State? {
             UserDefaults.standard.data(forKey: pacingKey).flatMap { try? JSONDecoder().decode(FramePacing.State.self, from: $0) }
         }
-        if Prefs.sharpAndSmooth {
+        do {
             let context = FramePacing.Context(refreshRate: 120, upscaling: automatic.effectiveUpscaling(), graphics: automatic.graphics)
             UserDefaults.standard.set(try? JSONEncoder().encode(FramePacing.State(context: context, limit: 40)), forKey: pacingKey)
             let learned = FramePacing.automaticLimit(game: paced, options: automatic, profile: nil, refreshRate: 120)
@@ -159,7 +159,7 @@ struct GraphicsPresetTest {
         // Each energy mode keeps its own limit (FramePacing.key): normal play under the game's key as before, Low Power Mode and
         // High Power beside it. A start in one never wipes what another learned, and a session is learned from where its start
         // put it, whatever the mode at the next start.
-        if Prefs.sharpAndSmooth {
+        do {
             let before = Hardware.current
             func mode(low: Bool = false, high: Bool = false) {
                 var state = before
@@ -381,6 +381,49 @@ struct GraphicsPresetTest {
               "Epic game, profile without MetalFX, Sharp & smooth off: no MetalFX, the profile's limit kept")
         let limited = GameOptionsStore.migrated(balancedOptions(), sharpAndSmooth: false, retina: true, refreshRate: 120, profileLimit: 45)
         check(limited.frameLimit == 45 && limited.upscaling == .on, "the profile's limit beats the even one; MetalFX on without a ruling")
+
+        // MARK: 0.4: the switch "Optimise the picture automatically" is gone; who had it off keeps that in each game
+        let off = GameOptionsStore.withSwitchOff(GameOptions())
+        check(off.preset == .custom && off.upscaling == .off && off.frameLimit == 0, "Automatic with the switch off: no MetalFX, no limit")
+        check(!off.effectiveUpscaling() && off.effectiveFrameLimit(displayRefreshRate: 120, profile: profile(#"{"frameLimit": 30}"#)) == 0,
+              "… whatever the screen and the profile, as the switch did")
+        var own = GameOptions()
+        own.preset = .custom
+        own.graphics = .dxvk
+        own.frameLimit = 45
+        let ownOff = GameOptionsStore.withSwitchOff(own)
+        check(ownOff.graphics == .dxvk && ownOff.frameLimit == 45 && ownOff.upscaling == .off, "Custom: only what was left to Automatic")
+        check(GameOptionsStore.withSwitchOff(fast) == fast, "Fastest never went by the switch")
+
+        let retired = TestDefaults.suite("switchtest")
+        let bare = GameID.steam(999_999_921), kept = GameID.steam(999_999_922), away = GameID.steam(999_999_923), broken = GameID.steam(999_999_924)
+        func loadRetired(_ id: GameID) -> GameOptions? {
+            retired.data(forKey: "options.\(id.key)").flatMap { try? JSONDecoder().decode(GameOptions.self, from: $0) }
+        }
+        check(GameOptionsStore.retireSwitch(defaults: retired, installed: { [bare] }) == 0 && loadRetired(bare) == nil, "never touched: nothing changes")
+        retired.set(true, forKey: GameOptionsStore.switchKey)
+        check(GameOptionsStore.retireSwitch(defaults: retired, installed: { [bare] }) == 0 && loadRetired(bare) == nil
+              && retired.object(forKey: GameOptionsStore.switchKey) == nil, "on: only the old value goes")
+        retired.set(false, forKey: GameOptionsStore.switchKey)
+        retired.set(fastData, forKey: "options.\(kept.key)")
+        retired.set((try? JSONEncoder().encode(own)) ?? Data(), forKey: "options.\(away.key)")
+        retired.set(Data("not json".utf8), forKey: "options.\(broken.key)")
+        check(GameOptionsStore.retireSwitch(defaults: retired, installed: { [] }) == 0
+              && retired.object(forKey: GameOptionsStore.switchKey) as? Bool == false, "no game found yet: it waits for the next scan")
+        check(GameOptionsStore.retireSwitch(defaults: retired, installed: { [bare, kept, broken] }) == 2, "two games change")
+        check(loadRetired(bare) == off, "an installed game without options of its own")
+        check(loadRetired(away) == ownOff, "a game with options that isn't installed now")
+        check(retired.data(forKey: GameOptionsStore.backupPrefix + away.key) != nil, "… its old options kept")
+        check(loadRetired(kept)?.preset == .fastest, "Fastest stays")
+        check(retired.data(forKey: "options.\(broken.key)") == Data("not json".utf8), "unreadable options are left alone")
+        check(retired.object(forKey: GameOptionsStore.switchKey) == nil && GameOptionsStore.takeMigrationNotice(defaults: retired) != nil,
+              "the switch is gone, one hint is due")
+        // A Mac that comes from 0.3.x straight to 0.4: "Balanced" first, by the old value of the switch.
+        retired.set(false, forKey: GameOptionsStore.switchKey)
+        retired.set(balancedData, forKey: "options.\(bare.key)")
+        GameOptionsStore.migrateBalanced(defaults: retired, retina: true, refreshRate: 120)
+        GameOptionsStore.retireSwitch(defaults: retired, installed: { [bare] })
+        check(loadRetired(bare)?.upscaling == .on && loadRetired(bare)?.frameLimit == 60, "Balanced with the switch off: MetalFX and the even 60 stay")
 
         print(failures == 0 ? "✓ all checks passed" : "\(failures) checks failed")
         exit(failures == 0 ? 0 : 1)

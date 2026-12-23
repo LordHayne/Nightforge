@@ -6,13 +6,12 @@ import Foundation
 /// so the upscaled frame is scaled down again: GPU time for nothing, a lower frame rate and no sharper picture.
 /// A profile that rules MetalFX out holds in every case.
 enum MetalFXRule {
-    /// "Most sharp & smooth" (Automatic): on with the global switch, no profile veto, and a Retina screen.
-    static func automatic(sharpAndSmooth: Bool, profileForbids: Bool, retina: Bool) -> Bool {
-        sharpAndSmooth && !profileForbids && retina
+    /// Automatic: on a Retina screen, unless the profile rules it out.
+    static func automatic(profileForbids: Bool, retina: Bool) -> Bool {
+        !profileForbids && retina
     }
 
     /// "Fastest": the highest frame rate. MetalFX only where it can give some: a Retina screen and no veto.
-    /// The global "Sharp & smooth" switch does not count here: the choice is the player's own.
     static func fastest(profileForbids: Bool, retina: Bool) -> Bool {
         !profileForbids && retina
     }

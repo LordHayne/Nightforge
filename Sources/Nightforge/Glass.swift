@@ -191,6 +191,42 @@ struct GlassSwitch: View {
     }
 }
 
+/// A slider in steps with a notch for each, the middle one taller: the mouse drags or clicks it, the pad goes left and right
+/// (padFocus with `adjust` at the row).
+struct GlassStepSlider: View {
+    @Binding var step: Int
+    let steps: ClosedRange<Int>
+    @Environment(\.reduceMotion) private var reduceMotion
+    @Environment(\.textScale) private var textScale
+
+    var body: some View {
+        let knob = 20 * textScale, width = 150 * textScale
+        let run = width - knob, count = CGFloat(steps.count - 1)
+        let place = run * CGFloat(min(max(step, steps.lowerBound), steps.upperBound) - steps.lowerBound) / count
+        ZStack(alignment: .leading) {
+            Capsule().fill(.white.opacity(0.15)).frame(height: 4 * textScale)
+            ForEach(Array(steps), id: \.self) { notch in
+                let middle = notch * 2 == steps.lowerBound + steps.upperBound
+                Capsule().fill(.white.opacity(middle ? 0.55 : 0.28))
+                    .frame(width: 2 * textScale, height: (middle ? 14 : 8) * textScale)
+                    .offset(x: knob / 2 - textScale + run * CGFloat(notch - steps.lowerBound) / count)
+            }
+            Circle().fill(.white)
+                .shadow(color: .black.opacity(0.35), radius: 3, y: 2)
+                .frame(width: knob, height: knob)
+                .offset(x: place)
+        }
+        .frame(width: width, height: 26 * textScale)
+        .contentShape(Rectangle())
+        .gesture(DragGesture(minimumDistance: 0).onChanged { drag in
+            let wanted = steps.lowerBound + Int(((drag.location.x - knob / 2) / run * count).rounded())
+            let next = min(max(wanted, steps.lowerBound), steps.upperBound)
+            if next != step { step = next }
+        })
+        .animation(reduceMotion ? nil : .spring(response: 0.25, dampingFraction: 0.8), value: step)
+    }
+}
+
 /// The thin line between buttons that share a piece of glass.
 struct GlassDivider: View {
     @Environment(\.barScale) private var bar

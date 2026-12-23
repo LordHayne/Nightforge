@@ -116,7 +116,6 @@ enum L10n {
         "Version %@ is ready.": "Version %@ ist da.",
         "In games": "Beim Spielen",
         "Checking …": "Suche läuft …",
-        "Optimise the picture automatically": "Bild automatisch optimieren",
         "Update to %@": "Auf %@ aktualisieren",
         "Updating …": "Wird aktualisiert …",
         "Installs the new version and restarts Nightforge. Your games and settings stay.":
@@ -214,8 +213,6 @@ enum L10n {
         "CrossOver, Whisky and your own Wine": "CrossOver, Whisky und eigenes Wine",
         "Nightforge brings everything it needs. Fill this in only to also show games from CrossOver or Whisky bottles: leave Wine empty for CrossOver, or enter the path to the wine binary of Whisky or your own Wine.":
             "Nightforge bringt alles selbst mit. Nur ausfüllen, wenn auch Spiele aus CrossOver- oder Whisky-Bottles erscheinen sollen: Wine leer lassen für CrossOver, sonst den Pfad zur wine-Datei von Whisky oder deinem eigenen Wine eintragen.",
-        "Sharpens Windows games with Apple's MetalFX and keeps the frame rate even, to fit your display. Every game's options can change it.":
-            "Schärft Windows-Spiele mit Apples MetalFX und hält die Bildrate gleichmäßig, passend zum Bildschirm. In den Optionen jedes Spiels änderbar.",
         "Low Power Mode is on – games run much slower with it.": "Der Stromsparmodus ist an – Spiele laufen damit deutlich langsamer.",
         "Your Mac is very warm right now. Games run slower then.": "Dein Mac ist gerade sehr warm. Spiele laufen dann langsamer.",
         "The charger gives only %@ W – too little for games: the battery drains while you play. A stronger one helps.":
@@ -1694,6 +1691,9 @@ enum L10n {
         "One click needs your OK first": "Dieser Klick braucht erst deine Erlaubnis",
         "Allow it once in Settings › Controller, with a mouse or trackpad.": "Erlaube es einmal unter Einstellungen › Controller, mit Maus oder Trackpad.",
         "Controller as a mouse": "Controller als Maus",
+        "Mouse speed": "Mausgeschwindigkeit",
+        "Goes by the size of the screen. In the middle, Nightforge's own speed.":
+            "Richtet sich nach der Größe des Bildschirms. In der Mitte gilt Nightforges Tempo.",
         "Touchpad: one finger moves the pointer, press to click, two fingers scroll, press with two for a right click. Other controllers: right stick and right trigger while another app is in front.": "Touchpad: Ein Finger bewegt den Zeiger, Drücken klickt, zwei Finger scrollen, mit zwei Fingern drücken ist der Rechtsklick. Andere Controller: rechter Stick und rechter Trigger, solange ein anderes Programm vorn ist.",
         "Allowed. The controller reaches Steam's windows and questions from macOS.": "Erlaubt. Der Controller erreicht Steams Fenster und Fragen von macOS.",
         "Steam's windows and questions from macOS need the Accessibility permission. Turn it on once with a mouse or trackpad; after that it works from the couch.": "Steams Fenster und Fragen von macOS brauchen das Recht „Bedienungshilfen“. Schalte es einmal mit Maus oder Trackpad ein, danach geht es vom Sofa aus.",

@@ -48,11 +48,16 @@ struct TouchpadPointer {
 
     /// Wider screens get more points per finger's travel (a 4K TV as much as a 1080p one gets by eye).
     var screenScale: CGFloat = 1
+    /// The player's own pace on top (PointerSpeed); scrolling keeps its own.
+    var speed: CGFloat = 1
 
     /// Written out: with private properties beside it, the initializer Swift makes by itself is private for the
     /// Swift of Xcode 26.6, so `TouchpadPointer(screenScale:)` from another file built with this Mac's Swift 6.4
     /// and not on GitHub's runner (17.11.2026: TouchpadPointerTest, the one series of 121 that didn't build there).
-    init(screenScale: CGFloat = 1) { self.screenScale = screenScale }
+    init(screenScale: CGFloat = 1, speed: CGFloat = 1) {
+        self.screenScale = screenScale
+        self.speed = speed
+    }
 
     private var fingers = 0
     private var base: Finger?
@@ -70,9 +75,10 @@ struct TouchpadPointer {
     var isIdle: Bool { fingers == 0 && held == nil }
 
     /// Points per pad unit at this speed (pad units per second): slowly for small targets, faster for
-    /// crossing the screen, so one sweep reaches the far corner.
+    /// crossing the screen. 18 % below the first values (260 and 1,100), which were a little too fast on a 1080p TV
+    /// (Thomas, 24.12.2026).
     static func gain(speed: CGFloat) -> CGFloat {
-        let slow: CGFloat = 260, fast: CGFloat = 1_100, atSpeed: CGFloat = 4
+        let slow: CGFloat = 215, fast: CGFloat = 900, atSpeed: CGFloat = 4
         return min(fast, slow + (fast - slow) * speed / atSpeed)
     }
 
@@ -105,7 +111,7 @@ struct TouchpadPointer {
     /// mustn't stay down.
     mutating func reset() -> [Action] {
         let release = held.map { [Action.release($0)] } ?? []
-        self = TouchpadPointer(screenScale: screenScale)
+        self = TouchpadPointer(screenScale: screenScale, speed: speed)
         return release
     }
 
@@ -126,7 +132,7 @@ struct TouchpadPointer {
         if fingers >= 2, held == nil {
             return [.scroll(dx: dx * Self.scrollGain * screenScale, dy: dy * Self.scrollGain * screenScale)]
         }
-        let gain = Self.gain(speed: distance / CGFloat(elapsed)) * screenScale
+        let gain = Self.gain(speed: distance / CGFloat(elapsed)) * screenScale * speed
         travel += distance * gain
         return [.move(dx: dx * gain, dy: dy * gain)]
     }
@@ -142,6 +148,17 @@ struct TouchpadPointer {
         travel = 0
         return .press(button, clicks: clicksSoFar)
     }
+}
+
+/// How fast the pad moves the pointer, as the player set it: in the middle Nightforge's own pace, which goes by the screen's
+/// width and the finger's speed, and three steps to either side.
+enum PointerSpeed {
+    static let steps = -3...3
+
+    /// Each step is a quarter faster or slower than the one before: from half to double the pace.
+    static func factor(_ step: Int) -> CGFloat { CGFloat(pow(1.26, Double(clamped(step)))) }
+
+    static func clamped(_ step: Int) -> Int { min(max(step, steps.lowerBound), steps.upperBound) }
 }
 
 /// When the pad is the mouse, and how a click gets to where the pointer is.
@@ -264,7 +281,7 @@ enum PadPointerRules {
     /// Points per second for the right stick as a mouse: nothing in the middle, growing with the
     /// square, for careful aiming and fast crossing.
     static func stickVelocity(x: Float, y: Float, screenScale: CGFloat = 1) -> CGVector {
-        let dead: CGFloat = 0.16, top: CGFloat = 1_400
+        let dead: CGFloat = 0.16, top: CGFloat = 1_150
         let push = hypot(CGFloat(x), CGFloat(y))
         guard push > dead else { return .zero }
         let amount = min(1, (push - dead) / (1 - dead))

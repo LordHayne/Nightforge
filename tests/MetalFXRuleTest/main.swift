@@ -26,10 +26,9 @@ struct MetalFXRuleTest {
     static func main() {
         TestDefaults.useWorkFolder()
         // MARK: the pure rule
-        check(MetalFXRule.automatic(sharpAndSmooth: true, profileForbids: false, retina: true), "Automatic, Retina: on")
-        check(!MetalFXRule.automatic(sharpAndSmooth: true, profileForbids: false, retina: false), "Automatic, no Retina (TV 1920x1080): off")
-        check(!MetalFXRule.automatic(sharpAndSmooth: true, profileForbids: true, retina: true), "Automatic, profile veto: off")
-        check(!MetalFXRule.automatic(sharpAndSmooth: false, profileForbids: false, retina: true), "Automatic, 'Sharp & smooth' switched off: off")
+        check(MetalFXRule.automatic(profileForbids: false, retina: true), "Automatic, Retina: on")
+        check(!MetalFXRule.automatic(profileForbids: false, retina: false), "Automatic, no Retina (TV 1920x1080): off")
+        check(!MetalFXRule.automatic(profileForbids: true, retina: true), "Automatic, profile veto: off")
         check(MetalFXRule.fastest(profileForbids: false, retina: true), "Fastest, Retina: on")
         check(!MetalFXRule.fastest(profileForbids: false, retina: false), "Fastest, no Retina: off, it would only cost frame rate")
         check(!MetalFXRule.fastest(profileForbids: true, retina: true), "Fastest, profile veto: off")

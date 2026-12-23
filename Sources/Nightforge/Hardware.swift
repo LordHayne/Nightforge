@@ -1,6 +1,6 @@
 import AppKit
 
-/// What the Mac offers a game right now, for the automatic choices of "Sharp & smooth": whether
+/// What the Mac offers a game right now, for the choices Automatic makes: whether
 /// the screen the game opens on has Retina pixels (MetalFX has something to upscale to) and whether
 /// Low Power Mode holds CPU and GPU back. Taken on the main thread (`refresh`) before a start or
 /// when the options show, and read from anywhere afterwards, like Prefs.

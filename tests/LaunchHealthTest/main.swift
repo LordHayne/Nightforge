@@ -1197,12 +1197,12 @@ struct LaunchHealthTest {
               "60 Hz: 60, in Low Power Mode 30")
         check(GameOptions.standardFrameLimit(0, lowPower: true) == 0, "unknown refresh rate: no limit")
         Hardware.set(.init(retina: false, lowPower: false))
-        check(!GameOptions().effectiveUpscaling() || !Prefs.sharpAndSmooth, "no MetalFX on a screen without Retina")
+        check(!GameOptions().effectiveUpscaling(), "no MetalFX on a screen without Retina")
         var forced = GameOptions()
         forced.upscaling = .on
         check(forced.effectiveUpscaling(), "MetalFX switched on stays on without Retina")
         Hardware.set(.init(retina: true, lowPower: true))
-        check(GameOptions().effectiveFrameLimit(displayRefreshRate: 120) == (Prefs.sharpAndSmooth ? 40 : 0),
+        check(GameOptions().effectiveFrameLimit(displayRefreshRate: 120) == 40,
               "Low Power Mode starts one share lower")
 
         // Wine's Retina mode for a start: a game whose DLSS works on D3DMetal (its profile says so) gets it
@@ -1213,8 +1213,8 @@ struct LaunchHealthTest {
         func profiled(_ json: String) -> GameProfile? { try? JSONDecoder().decode(GameProfile.self, from: Data(json.utf8)) }
         let works = profiled(#"{"dlss": true}"#)
         let automatic = GameOptions()
-        check(automatic.retina(profile: works, layer: .d3dmetal, analysis: dlss) == Prefs.sharpAndSmooth,
-              "DLSS known to work on D3DMetal, Sharp & smooth, a Retina screen: Retina mode")
+        check(automatic.retina(profile: works, layer: .d3dmetal, analysis: dlss),
+              "DLSS known to work on D3DMetal, a Retina screen: Retina mode")
         check(!automatic.retina(profile: nil, layer: .d3dmetal, analysis: dlss),
               "DLSS beside the game but not known to work (Control): none")
         check(!automatic.retina(profile: works, layer: .d3dmetal, analysis: GameAnalysis())

@@ -62,7 +62,6 @@ struct D3DMetalPaceTest {
     }
 
     static func learning() {
-        guard Prefs.sharpAndSmooth else { return check(false, "\"Sharp & smooth\" is on by default") }
         let before = Hardware.current
         defer { Hardware.set(before) }
         var plain = before

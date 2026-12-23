@@ -76,6 +76,7 @@ final class PadPointer {
             active = works()
             if active {
                 tracker.screenScale = desk.screenScale
+                tracker.speed = PointerSpeed.factor(Prefs.pointerSpeed)  // at every touch, so the slider counts at once
                 desk.fingerLanded()
             }
         }
@@ -105,7 +106,7 @@ final class PadPointer {
         let decided = stickDecided ?? stickWorks()
         stickDecided = decided
         guard decided else { return }
-        let scale = desk.screenScale
+        let scale = desk.screenScale * PointerSpeed.factor(Prefs.pointerSpeed)
         setStick(CGVector(dx: velocity.dx * scale, dy: velocity.dy * scale))
     }
 

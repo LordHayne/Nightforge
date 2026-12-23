@@ -131,6 +131,12 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
 - [ ] **Obere Leiste mittig in ihrem Streifen** (Thomas 24.12. 00:40): Am Fernseher hatte sie 54 Punkte Luft oben und keine unten. Jetzt oben und unten gleich
       viel, so weit vom Rand wie die Fußleiste (`TVRules.topEdge`, `underTopBar`); Größe unverändert. Am Mac bleibt der Abstand zur Titelleiste.
 - [ ] **„Was andere berichten“** stand allein in der linken Spalte: jetzt so breit wie die Karten darüber, links die Berichte, rechts Quelle und Links.
+- [ ] **Mausgeschwindigkeit mit dem Controller** (Thomas 24.12. 00:52 und 00:55 „ein wenig zu schnell“): Grundtempo 18 % niedriger, für Touchpad und rechten
+      Stick; es richtet sich weiter nach der Breite des Bildschirms. Dazu ein Regler unter Einstellungen › Controller, sieben Stufen von halb bis doppelt,
+      sofort wirksam, Mitte = Automatik (`PointerSpeed`, `GlassStepSlider`). Im laufenden Spiel gehört das Touchpad weiter dem Spiel. Live am Fernseher prüfen.
+- [ ] **„Bild automatisch optimieren“ entfällt** (Thomas 24.12. 00:52 „redundant“): „Automatisch“ optimiert immer. Wer den Schalter aus hatte, bekommt
+      einmalig in jedem vorhandenen Spiel „Eigene“ mit MetalFX aus und ohne Limit (`GameOptionsStore.retireSwitch`). In README und auf der Seite steht noch
+      „Sharp & smooth“ und „Balanced“: mit den neuen Bildern der Einstellungen ändern.
 - [ ] Unschärfe der Tastatur messen (GPU-Last mit und ohne, Punkte in Ruhe und in Bewegung), bevor das Glas in einen Release geht.
 - [ ] **Hogwarts Legacy: Treiberwarnung** (24.12. 00:24): Der Schalter `r.WarnOfBadDrivers=0` stand nur unter `Config/Windows`, das Spiel liest
       `WindowsNoEditor`. Der Ordner `Config` bestand schon seit dem 22.12. durch einen Absturzmelder, darum galt der Start nicht als erster. Jetzt bekommen am
