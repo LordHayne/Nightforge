@@ -228,16 +228,19 @@ struct SmallLogicTest {
             UserDefaults.standard.set(language, forKey: AppLanguage.storageKey)
             let line = LibraryModel.curtainStatus(phase: nil, shaders: false, gameRuns: true, asks: true, errorBox: true)
             check(line == L10n.t("The game reports an error") && line?.isEmpty == false, "the line over an error box, in \(language): \(line ?? "nil")")
-            let withPad = LibraryModel.curtainDetail(sentence: "hint", asks: true, errorBox: true, pad: true)
-            let withoutPad = LibraryModel.curtainDetail(sentence: "hint", asks: true, errorBox: true, pad: false)
+            let withPad = LibraryModel.curtainDetail(sentence: "hint", asks: true, errorBox: true, goesOn: true, pad: true)
+            let withoutPad = LibraryModel.curtainDetail(sentence: "hint", asks: true, errorBox: true, goesOn: true, pad: false)
             let buttons = LibraryModel.curtainButtons(asks: true, errorBox: true, macOSAsks: false, pad: PadSymbols())
             check(withPad == L10n.t("Nightforge takes care of the rest.") && withoutPad?.contains("OK") == true
                   && buttons.map(\.label) == ["OK"], "under it what to press: the pad's OK as a button, without a pad in the sentence, in \(language)")
         }
         UserDefaults.standard.set("german", forKey: AppLanguage.storageKey)
         check(LibraryModel.curtainStatus(phase: nil, shaders: false, gameRuns: true, asks: true, errorBox: true) == "Das Spiel meldet einen Fehler"
-              && LibraryModel.curtainDetail(sentence: nil, asks: true, errorBox: true) == "Drück OK – Nightforge kümmert sich um den Rest.",
+              && LibraryModel.curtainDetail(sentence: nil, asks: true, errorBox: true, goesOn: true) == "Drück OK – Nightforge kümmert sich um den Rest.",
               "the board's words")
+        check(LibraryModel.curtainDetail(sentence: nil, asks: true, errorBox: true) == "Drück OK – danach siehst du, was du tun kannst."
+              && LibraryModel.curtainDetail(sentence: nil, asks: true, errorBox: true, pad: true) == "Danach siehst du, was du tun kannst.",
+              "no start follows: nothing promised (God of War Ragnarök, 23.12.2026)")
         check(LibraryModel.curtainDetail(sentence: nil, asks: true, errorBox: true, pressed: true) == "Nightforge kümmert sich um den Rest.",
               "pressed by Nightforge itself: nothing for the player to press (22.12.2026)")
         UserDefaults.standard.set("english", forKey: AppLanguage.storageKey)

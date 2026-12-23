@@ -512,6 +512,12 @@ struct GameAnalysisTest {
         let beforeReflex = try JSONDecoder().decode(GameAnalysis.self, from: Data(#"{"apis":["d3d11"],"engine":"unity","antiCheat":[],"usesDotNet":false,"usesWebView2":false,"usesDLSS":false,"middleware":[]}"#.utf8))
         check(beforeReflex.fileNames == nil && beforeReflex.engine == .unity, "an analysis kept before the field reads on, nothing dropped")
 
+        // Sony's PlayStation PC SDK beside the game (God of War Ragnarök, 23.12.2026).
+        let sony = GameAnalysis.analyze(installDir: try folder("sony", [
+            "GoWR.exe": program(["d3d12.dll"]), "PsPcSdkRuntimeInstaller.msi": Data([1]), "install_pspc_sdk_runtime.bat": Data([1]),
+        ]), launchExecutable: "GoWR.exe")
+        check(sony.bringsPlayStationSDK && !withReflex.bringsPlayStationSDK && !beforeReflex.bringsPlayStationSDK, "Sony's runtime by its installer")
+
         try? fm.removeItem(at: root)
         print(failures == 0 ? "✓ GameAnalysis" : "\(failures) failed")
         exit(failures == 0 ? 0 : 1)

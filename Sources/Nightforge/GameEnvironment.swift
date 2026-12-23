@@ -47,9 +47,23 @@ enum GameEnvironment {
         // CW Hack 22434 (dlls/ntdll/unix/loader.c): winecx loads what this names, so "off" is all
         // that gets past `sanitized`.
         rosettaLibrary: "off: Windows modules aren't registered with Rosetta",
+        // Read by games, not by Wine (`byFiles`).
+        sayingWine: "the game may know it runs under Wine",
     ]
 
     static let rosettaLibrary = "CX_APPLEGPTK_LIBD3DSHARED_PATH"
+
+    /// Sony's games for Windows bring the PlayStation PC SDK along, whose runtime doesn't start under Wine: God of War
+    /// Ragnarök stopped at "scePsPcInitialize failed 0x8a800111" on every way (23.12.2026). The game has an answer of its
+    /// own: with a variable of this name, or on a Steam Deck, it leaves the runtime out ("not initialized the PSPC sdk
+    /// since are running on steamdeck or wine", GoWR.exe; its getenv at two places). Nothing of Sony's is changed for it.
+    static let sayingWine = "WINE"
+
+    /// What a game's own files ask for, before its profile's word. Not beside an anti-cheat.
+    static func byFiles(_ analysis: GameAnalysis?) -> [String: String] {
+        guard let analysis, analysis.antiCheat.isEmpty, analysis.bringsPlayStationSDK else { return [:] }
+        return [sayingWine: "1"]
+    }
 
     /// The variables of `raw` that count: allowed names with values of letters, digits, '.', '_'
     /// and '-', at most 32 of them – no paths, no spaces, nothing for a shell.
@@ -59,8 +73,10 @@ enum GameEnvironment {
         }
     }
 
-    /// What the game starts with on top of everything else: its profile's, with an engine test's over it.
-    static func wanted(for game: GameID, profile: GameProfile?, defaults: UserDefaults = .standard) -> [String: String] {
+    /// What the game starts with on top of everything else: what its files ask for (`byFiles`), its profile's over that,
+    /// an engine test's over both.
+    static func wanted(for game: GameID, profile: GameProfile?, byFiles: [String: String] = [:],
+                       defaults: UserDefaults = .standard) -> [String: String] {
         let test = (defaults.dictionary(forKey: testKey(game)) ?? [:]).compactMapValues { value -> String? in
             switch value {
             case let text as String: return text
@@ -68,7 +84,7 @@ enum GameEnvironment {
             default: return nil
             }
         }
-        return (profile?.environment ?? [:]).merging(sanitized(test)) { _, test in test }
+        return byFiles.merging(profile?.environment ?? [:]) { _, profile in profile }.merging(sanitized(test)) { _, test in test }
     }
 
     static func testKey(_ game: GameID) -> String { "gameEnvironment.\(game.key)" }

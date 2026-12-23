@@ -946,6 +946,9 @@ enum L10n {
         "Tried everything": "Alles versucht",
         // The game's own error box under the curtain (board "Vorhang bei Fehlstart", way 1, 15.11.2026)
         "The game reports an error": "Das Spiel meldet einen Fehler",
+        "After that you'll see what you can do.": "Danach siehst du, was du tun kannst.",
+        "Press OK – after that you'll see what you can do.": "Drück OK – danach siehst du, was du tun kannst.",
+        "Nightforge keeps the picture on while a game runs": "Nightforge lässt das Bild an, solange ein Spiel läuft",
         "Press OK – Nightforge takes care of the rest.": "Drück OK – Nightforge kümmert sich um den Rest.",
         "%@ presses OK – Nightforge takes care of the rest.": "%@ drückt OK – Nightforge kümmert sich um den Rest.",
         // The question about a Windows root on the curtain (board "Vorhang bei Fehlstart", 15.11.2026)

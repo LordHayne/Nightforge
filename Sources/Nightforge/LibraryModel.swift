@@ -1074,6 +1074,10 @@ final class LibraryModel: ObservableObject {
                 }
                 IdleAwake.apply(IdleAwake.holds(minutes: Prefs.keepAwakeMinutes, onBattery: reading.source.onBattery, idle: InputRouter.secondsSinceUse),
                                 reason: L10n.t("Nightforge keeps the Mac awake for a while, as set in its settings"))
+                let pictureStays = PictureAwake.holds(gameOn: gameOnScreen, idle: InputRouter.secondsSinceUse)
+                if PictureAwake.apply(pictureStays, reason: L10n.t("Nightforge keeps the picture on while a game runs")) {
+                    GameLog.note(pictureStays ? "The picture stays on: a game starts or runs" : "The picture may go off again")
+                }
                 let warning = chargerCheck.add(reading.source, batteryCurrent: reading.batteryCurrent)
                 if warning != chargerWarning { chargerWarning = warning }
                 await lookAtSteamOnDemand()
@@ -2171,6 +2175,9 @@ final class LibraryModel: ObservableObject {
             let asks = stands && !pressed
             windowsQuestion = asks && game.bottle.isBuiltIn ? game : nil
             let reportsError = stands && boxRead?.number == question && boxRead?.text.map(CloserLook.errorNotice) == true
+            let goesOn = reportsError && followedStart.map { followed in
+                followed.game == game.id && boxRead?.text.map { NextStart.goesOn(afterBox: $0, layer: followed.layer, followed.failed) } == true
+            } == true
             if asks {
                 if lastAsked == nil { askedSince = Date() }
                 lastAsked = Date()
@@ -2244,7 +2251,7 @@ final class LibraryModel: ObservableObject {
                 madeWay = false
                 curtainUp()
             }
-            sayOnCurtain(gameRuns: !pids.isEmpty, shaders: buildsShaders, asks: stands, errorBox: reportsError, pressed: pressed,
+            sayOnCurtain(gameRuns: !pids.isEmpty, shaders: buildsShaders, asks: stands, errorBox: reportsError, goesOn: goesOn, pressed: pressed,
                          macOSAsks: macOSAsks, fullScreen: fullScreenHint.map { $0.setting ?? "" }, announces: announces)
             pictureSince = picture ? (pictureSince ?? Date()) : nil
             let proof = curtainProof.flatMap { $0.game == game.gameID.key ? $0 : nil }
@@ -2649,7 +2656,7 @@ final class LibraryModel: ObservableObject {
     nonisolated static func hidesBattleNetWindow(messageUp: Bool) -> Bool { !messageUp }
 
     /// The curtain's lines at a look (`curtainStatus`, `curtainDetail`); once it's down they wait for the next start.
-    private func sayOnCurtain(gameRuns: Bool, shaders: Bool, asks: Bool = false, errorBox: Bool = false, pressed: Bool = false,
+    private func sayOnCurtain(gameRuns: Bool, shaders: Bool, asks: Bool = false, errorBox: Bool = false, goesOn: Bool = false, pressed: Bool = false,
                               macOSAsks: Bool = false, fullScreen: String? = nil, announces: Bool = false) {
         // The game's own full screen hides its picture: what the player can do, and the pad's Restart. A question of
         // its own or of macOS's comes first.
@@ -2667,7 +2674,7 @@ final class LibraryModel: ObservableObject {
         GameBackdrop.setStatus(Self.curtainStatus(phase: phase, shaders: shaders, gameRuns: gameRuns,
                                                   asks: asks, errorBox: errorBox, macOSAsks: macOSAsks),
                                detail: Self.curtainDetail(sentence: Self.curtainHint(progress: progress, speed: updateSpeed, launchHint: sentence),
-                                                  asks: asks, errorBox: errorBox && !macOSAsks, pad: pad != nil, pressed: pressed,
+                                                  asks: asks, errorBox: errorBox && !macOSAsks, goesOn: goesOn, pad: pad != nil, pressed: pressed,
                                                   macOSAsks: macOSAsks,
                                                   firstTime: launchingID != nil && phase == nil
                                                       && Self.longFirstTime(phase: launchPhase, repair: launchRepair, shaders: shaders && gameRuns,
@@ -2754,14 +2761,17 @@ final class LibraryModel: ObservableObject {
     }
 
     /// The curtain's second line: how to answer macOS (`macOSAsks`); none under a question of the game's it waits
-    /// for (`asks`) – under its error box (`errorBox`) what to press and that Nightforge goes on from there, with the
-    /// pad's button (`padOK`) where one answers it, nothing to press once Nightforge pressed it itself (`pressed`) –; else
+    /// for (`asks`) – under its error box (`errorBox`) what to press, and that Nightforge goes on from there where a start
+    /// follows by itself (`goesOn`, NextStart.goesOn), else that it says what helps once the start has ended; with the pad's button (`padOK`) where one answers it, nothing to press once Nightforge pressed it itself (`pressed`) –; else
     /// the start's sentence (`curtainSentence`), else what macOS may ask at a first start (`announcement`), else that
     /// shaders are built only once (`shaders`). A question of macOS's the start doesn't wait for is in the look's line only.
-    nonisolated static func curtainDetail(sentence: String?, asks: Bool, errorBox: Bool = false, pad: Bool = false, pressed: Bool = false,
+    nonisolated static func curtainDetail(sentence: String?, asks: Bool, errorBox: Bool = false, goesOn: Bool = false, pad: Bool = false, pressed: Bool = false,
                                           macOSAsks: Bool = false, firstTime: Bool = false, longStart: Bool = false,
                                           announcement: String? = nil) -> String? {
         if macOSAsks { return L10n.t("Answer with the mouse or trackpad.") }
+        if asks, errorBox, !goesOn, !pressed {
+            return pad ? L10n.t("After that you'll see what you can do.") : L10n.t("Press OK – after that you'll see what you can do.")
+        }
         if asks, errorBox { return pad || pressed ? L10n.t("Nightforge takes care of the rest.") : L10n.t("Press OK – Nightforge takes care of the rest.") }
         if asks { return pad ? nil : L10n.t("Answer with the mouse or trackpad.") }
         return sentence ?? announcement ?? (longStart ? CurtainCount.longStartSentence : nil)
@@ -6053,9 +6063,9 @@ final class LibraryModel: ObservableObject {
                                                          imported: layer == .d3dmetal && winecx ? D3DMetalVersions.imported4() : nil)
                 let d3dMetalRuns = D3DMetalVersions.runsOn(wanted: d3dMetalPick.version, session: Engine.launchD3DMetal,
                                                            windowsGameRunning: anyRunning(.windows))
-                let gameEnvironment = layer == .d3dmetal
-                    ? D3DMetalVersions.environment(GameEnvironment.wanted(for: game.gameID, profile: profile), runsOn: d3dMetalRuns)
-                    : GameEnvironment.wanted(for: game.gameID, profile: profile)
+                let switchesByFiles = GameEnvironment.byFiles(analysis)
+                let switches = GameEnvironment.wanted(for: game.gameID, profile: profile, byFiles: switchesByFiles)
+                let gameEnvironment = layer == .d3dmetal ? D3DMetalVersions.environment(switches, runsOn: d3dMetalRuns) : switches
                 let settingsChanged = viaSteam && game.bottle.isBuiltIn &&
                    (Engine.prepareLaunchEnvironment(avx: recipe.avx, d3dMetal: layer == .d3dmetal,
                                                    upscaling: options.effectiveUpscaling(profile: profile),
@@ -6203,6 +6213,7 @@ final class LibraryModel: ObservableObject {
                     ? await start(game, runner: runner, options: options, profile: profile, recipe: recipe, frameLimit: frameLimit)
                     : await startDirect(game, runner: runner, options: options, profile: profile, recipe: recipe,
                                         frameLimit: frameLimit, layer: layer, vulkan: vulkan, usesD3D9: analysis?.usesD3D9 == true,
+                                        switchesByFiles: switchesByFiles,
                                         handsOff: handsOff)
                 // Step C: a store's game has the channels from its own start; Steam's settings don't keep them.
                 if !viaSteam, closerLook { Engine.setCloserLook(false) }
@@ -7049,7 +7060,7 @@ final class LibraryModel: ObservableObject {
     /// `survivesFirstSeconds` sees. `usesD3D9`: from the start's analysis (`insight`).
     private func startDirect(_ game: Game, runner: String?, options: GameOptions, profile: GameProfile?,
                              recipe: StartRecipe, frameLimit: Int, layer: GraphicsLayer, vulkan: Engine.VulkanDriver?,
-                             usesD3D9: Bool, handsOff: Bool) async -> Bool {
+                             usesD3D9: Bool, switchesByFiles: [String: String], handsOff: Bool) async -> Bool {
         guard let runner else {
             errorMessage = L10n.t("Nightforge's engine isn't installed yet. Restart Nightforge, or set up Steam under “Launchers” in Settings.")
             return false
@@ -7077,7 +7088,7 @@ final class LibraryModel: ObservableObject {
                                                          upscaling: options.effectiveUpscaling(profile: profile),
                                                          vulkan: vulkan, antiCheat: handsOff)
         if layer == .d3dmetal {
-            let switches = GameEnvironment.wanted(for: game.gameID, profile: profile)
+            let switches = GameEnvironment.wanted(for: game.gameID, profile: profile, byFiles: switchesByFiles)
             GameLog.note(GameLog.d3dMetalStart(game.name, environment: environment.merging(switches) { _, game in game },
                                                retina: Engine.retinaModeApplied))
         }
@@ -7087,7 +7098,7 @@ final class LibraryModel: ObservableObject {
             process = try await Task.detached(priority: .userInitiated) {
                 try Launcher.launchDirect(game, command: command, runnerPath: runner, options: options, profile: profile,
                                           frameLimit: frameLimit, recipe: recipe, environment: environment,
-                                          usesD3D9: usesD3D9)
+                                          usesD3D9: usesD3D9, switchesByFiles: switchesByFiles)
             }.value
         } catch {
             startFailed(game, error) { RosettaSupport.playerText(error) }

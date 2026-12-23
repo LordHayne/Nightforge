@@ -47,6 +47,8 @@ struct GameAnalysis: Codable, Equatable {
     /// start. nil in what was kept before they were recorded, and for a folder with no files or with more than `fileNamesLimit` of them.
     var fileNames: Set<String>? = nil
     static let fileNamesLimit = 50_000
+    /// Sony's PlayStation PC SDK, by the installer of its runtime in the game folder (GameEnvironment.byFiles).
+    var bringsPlayStationSDK: Bool { fileNames?.contains("pspcsdkruntimeinstaller.msi") == true }
     /// The game's own DirectX 12 program beside the one the store starts, relative to the game
     /// folder (Control: Control.exe hands over to Control_DX11.exe, Control_DX12.exe lies beside
     /// it). D3DMetal starts it (GameProgram); the other layers have no DirectX 12 and keep the store's.

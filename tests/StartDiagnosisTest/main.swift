@@ -142,6 +142,11 @@ struct StartDiagnosisTest {
         var ended = guardians
         ended.found = StartDiagnosis.diagnose(StartFinding(messages: [noAdapter], layer: .dxmt))
         check(NextStart.after(ended) == .way(2, why: "needs-d3d12"), "the same way the failed start goes to")
+        // What the curtain may promise under a box.
+        let sony = "scePsPcInitialize failed SCE_PSPC_ERROR_UNKOWN 0x8a800111\nIf error persists please report error message."
+        check(CloserLook.errorNotice(sony), "Sony's box reports an error")
+        check(!NextStart.goesOn(afterBox: sony, layer: .d3dmetal, NextStart.Failed(ladder: [d3dmetal])), "God of War Ragnarök has D3DMetal alone: nothing follows")
+        check(NextStart.goesOn(afterBox: noAdapter, layer: .dxmt, guardians), "Guardians goes on")
         // The player's boxes.
         check(named("DirectX 12 verwenden?") == nil && named("Kein D3D12 Adapter gefunden. Trotzdem starten?") == nil, "a box that asks")
         check(named("Kein D3D12 Adapter gefunden. Das Spiel startet mit DirectX 11.") == nil, "one that names DirectX 11 as well")

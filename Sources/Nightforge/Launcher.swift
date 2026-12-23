@@ -792,7 +792,8 @@ enum Launcher {
     /// see `directEnvironment`.
     static func launchDirect(_ game: Game, command: StoreLaunchCommand, runnerPath: String, options: GameOptions,
                              profile: GameProfile?, frameLimit: Int, recipe: StartRecipe,
-                             environment gameEnvironment: [String: String], usesD3D9: Bool) throws -> DetachedProcess {
+                             environment gameEnvironment: [String: String], usesD3D9: Bool,
+                             switchesByFiles: [String: String] = [:]) throws -> DetachedProcess {
         guard FileManager.default.isExecutableFile(atPath: runnerPath) else {
             throw LaunchError.runnerMissing(runnerPath)
         }
@@ -811,7 +812,7 @@ enum Launcher {
 
         let layer = options.graphics == .automatic ? (profile?.graphics ?? Engine.defaultGraphics) : options.graphics
         var environment = directEnvironment(game, layer: layer, usesD3D9: usesD3D9, runner: runner, options: options,
-                                            profile: profile, environment: gameEnvironment)
+                                            profile: profile, environment: gameEnvironment, switchesByFiles: switchesByFiles)
         environment.merge(command.environment) { _, store in store }
         // The store's program, or the one picked for the game (GameProgram). The store's parameters
         // (Epic's sign-in) go to whichever starts; another program runs in its own folder.
@@ -841,12 +842,13 @@ enum Launcher {
     /// (Engine.vulkanLoader). `usesD3D9` is from the start's own look at the game's files
     /// (LibraryModel.insight), so a start doesn't read them a second time.
     static func directEnvironment(_ game: Game, layer: GraphicsLayer, usesD3D9: Bool, runner: URL, options: GameOptions,
-                                  profile: GameProfile?, environment gameEnvironment: [String: String]) -> [String: String] {
+                                  profile: GameProfile?, environment gameEnvironment: [String: String],
+                                  switchesByFiles: [String: String] = [:]) -> [String: String] {
         var environment = Engine.environment(wine: runner).merging(gameEnvironment) { _, game in game }
         // Setting up the prefix keeps Wine Mono and Gecko out; a game may need them. The Direct3D
         // choice is in the registry (AppDefaults), which an override here would beat.
         environment["WINEDLLOVERRIDES"] = nil
-        let switches = GameEnvironment.wanted(for: game.gameID, profile: profile)
+        let switches = GameEnvironment.wanted(for: game.gameID, profile: profile, byFiles: switchesByFiles)
         if !switches.isEmpty {
             environment.merge(switches) { _, game in game }
             GameLog.note("\(game.name) starts with \(GameEnvironment.describe(switches))")

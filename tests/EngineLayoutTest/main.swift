@@ -572,6 +572,17 @@ struct EngineLayoutTest {
                   == ["WINE_SIMULATE_WRITECOPY": "0", "CX_HACK_FILESYSTEM_TYPE": "1", "CX_ACTIVE_GRAPHICS_BACKEND": "dxmt"],
                   "the test switch wins over the profile, numbers as `defaults` writes them count, the rest stays out")
             check(GameEnvironment.wanted(for: .steam(550), profile: nil, defaults: test).isEmpty, "another game gets none of it")
+            // What a game's files ask for (God of War Ragnarök leaves Sony's runtime out where it finds "WINE").
+            var sony = GameAnalysis()
+            sony.fileNames = ["gowr.exe", "pspcsdkruntimeinstaller.msi"]
+            let ragnarok = GameID.steam(2322010), asked = GameEnvironment.byFiles(sony)
+            check(asked == ["WINE": "1"] && GameEnvironment.sanitized(asked) == asked, "a game with Sony's SDK may know it runs under Wine")
+            check(GameEnvironment.wanted(for: ragnarok, profile: nil, byFiles: asked, defaults: test) == ["WINE": "1"], "… and starts with it")
+            check(GameEnvironment.wanted(for: overwatch, profile: withSwitches, byFiles: asked, defaults: test)["CX_ACTIVE_GRAPHICS_BACKEND"] == "dxmt",
+                  "beside its profile's switches")
+            sony.antiCheat = ["nProtect GameGuard"]
+            check(GameEnvironment.byFiles(sony).isEmpty && GameEnvironment.byFiles(GameAnalysis()).isEmpty && GameEnvironment.byFiles(nil).isEmpty,
+                  "not beside an anti-cheat, and no other game")
             // D3DMetal's card for a test with DLSS (Control): an NVIDIA one by its hex ids.
             test.set(["D3DM_VENDOR_ID": "0x10de", "D3DM_DEVICE_ID": "0x2684", "D3DM_SUPPORT_DXR": NSNumber(value: 1)],
                      forKey: GameEnvironment.testKey(.epic("calluna")))

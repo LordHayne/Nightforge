@@ -194,6 +194,18 @@ enum NextStart {
         }?.element
     }
 
+    /// Whether a start follows by itself once such a box is gone, by the decision that comes after a failed start: what the
+    /// curtain may promise under it. God of War Ragnarök's had none to come – its fault was no graphics – and the curtain
+    /// still said that Nightforge takes care of the rest (23.12.2026).
+    static func goesOn(afterBox text: String, layer: GraphicsLayer, _ failed: Failed) -> Bool {
+        var asked = failed
+        asked.found = StartDiagnosis.diagnose(StartFinding(messages: [text], layer: layer))
+        switch after(asked) {
+        case .again, .way: return true
+        case .keepsItsPlace, .noOtherWay, .giveUp: return false
+        }
+    }
+
     /// Nightforge's OK in such a box, from look to look of the curtain's watch: once per window, and the curtain stays over
     /// it meanwhile. A window that still stands after `patience` is the player's as before, and so is every one past `most`
     /// – a game that puts its box up again and again isn't answered for ever.
