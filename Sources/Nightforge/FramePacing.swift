@@ -45,6 +45,9 @@ enum FramePacing {
         /// throttled game held says nothing about the game, so the session isn't learned from. nil
         /// in states saved before this.
         var ranHot: Bool?
+        /// The rule `limit` was learned by; nil in states saved before 24.12.2026 (`renewed`).
+        var rule: Int? = currentRule
+        static let currentRule = 2
     }
 
     /// Whether the Mac is hot enough that it holds games back.
@@ -213,7 +216,22 @@ enum FramePacing {
     }
 
     private static func stored(_ key: String) -> State? {
-        UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode(State.self, from: $0) }
+        UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode(State.self, from: $0) }.map(renewed)
+    }
+
+    /// A state of the old rule, for which a few slow minutes were enough to halve a game's limit (60 to 30 on a 60 Hz TV;
+    /// God of War Ragnarök, 23.12.2026): such a half is forgotten, and the game starts with the even rate again. What it
+    /// can't hold is learned anew, by the rule in `next`. Every other limit stays.
+    static func renewed(_ old: State) -> State {
+        guard old.rule == nil else { return old }
+        var state = old
+        state.rule = State.currentRule
+        let standard = GameOptions.standardFrameLimit(state.context.refreshRate, lowPower: state.context.lowPower == true)
+        guard let limit = state.limit,
+              let above = candidates(refreshRate: state.context.refreshRate, upTo: standard).last(where: { $0 > limit }), limit * 2 <= above
+        else { return state }
+        (state.limit, state.heldSessions, state.waitBeforeTrying, state.trying) = (nil, 0, 3, false)
+        return state
     }
 
     /// The state kept for the energy mode of `context` (`key`), nil when it has none yet. One from before the places,

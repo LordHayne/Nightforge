@@ -481,23 +481,12 @@ private extension GameOptionsSheet {
         return D3DMetalVersions.imported4()
     }
 
-    var canChooseUpscaling: Bool {
-        Self.offersUpscaling(layer: drawsWith, choosesLayer: !layers.isEmpty, dlss: insight?.analysis.usesDLSS == true)
-    }
-
-    /// Whether MetalFX is there to choose: with the layers, and for a DirectX 12 game, which has none to choose, where it
-    /// brings the DLSS that D3DMetal hands to MetalFX (God of War Ragnarök, 24.12.2026: no switch, and no way to try it).
-    static func offersUpscaling(layer: GraphicsLayer, choosesLayer: Bool, dlss: Bool) -> Bool {
-        layer.upscales && (choosesLayer || (layer == .d3dmetal && dlss))
-    }
+    var canChooseUpscaling: Bool { drawsWith.upscales && !layers.isEmpty }
 
     /// What the frame limit and MetalFX do, and MetalFX only where it can be chosen.
     var limitCaption: String {
         if !canChooseUpscaling {
             return L10n.t("Automatic follows “Optimise the picture automatically” in Settings. The frame limit keeps frames even. For more FPS, choose a lower resolution in the game.")
-        }
-        if layers.isEmpty {
-            return L10n.t("Automatic follows “Optimise the picture automatically” in Settings. The frame limit keeps frames even. MetalFX works through the game's DLSS: turn DLSS on in the game.")
         }
         return L10n.t("Automatic follows “Optimise the picture automatically” in Settings. The frame limit keeps frames even, MetalFX sharpens the picture (not with WineD3D). For more FPS, choose a lower resolution in the game.")
     }

@@ -99,6 +99,20 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
       wieder das Menü. Klick, ⌘ oder Wechsel des Schreibtischs kurz davor: die Seite gehört dem Spieler, nichts holt das Spiel zurück.
 - [ ] Offen: eine Seite, auf die ein Spiel schon vor seinem ersten Bild wartet. Der Vorhang bleibt dann oben, die Zeile kommt erst danach.
 
+**Automatisch macht es richtig** (Thomas 24.12. 00:15, für 0.4.0): Nightforge wählt ohne Gebastel den besten und schönsten Weg, kein Schalter dafür.
+- [ ] **FPS-Limit:** Die neue Regel ist eingespielt (116371e2). Geschrieben, noch nicht übersetzt: Eine nach der alten Regel gelernte Hälfte (60 auf 30) wird
+      einmal vergessen (`FramePacing.renewed`), die Spiel-Einstellungen zeigen das Limit, das der nächste Start wirklich nimmt.
+- [ ] **DLSS über MetalFX, erst messen:** `D3DM_ENABLE_METALFX` ist am Fernseher aus. God of War sieht so „AMD Compatibility Mode“ und bietet nur `SMS_TAA`,
+      `AMD_FSR3` und `INTEL_XESS` an (die Liste steht als Kommentar in seiner `settings.ini`). Einmal mit eingeschaltetem MetalFX starten und die Liste
+      wieder lesen. Kommt `DLSS` dazu: gleiche Stelle gegen FSR 3 vergleichen, Bildrate und Bild. Nur wenn es besser ist, schaltet „Automatisch“ es für Spiele
+      mit DLSS auf D3DMetal ein, auch ohne Retina-Bildschirm.
+- [ ] **Grafikstufe vor dem ersten Start:** Mit `SteamDeck=1` begann God of War auf „Low“. Es liest `settings.ini` im Spielordner. Plan: `iniSettings` im
+      Profil bekommt den Spielordner als Ort und „einmal, nur wenn der Spieler nichts gewählt hat“; Werte Hoch, FSR 3 Ausgewogen, Limit 60. Vorher zeigen, dass
+      das Spiel eine unvollständige Datei annimmt, und festlegen, ab welchem Mac die Stufe gilt (gemessen nur M5 Pro). Allgemein je Spiel im Profil, für
+      Unreal später eine Regel.
+- [ ] **Auswahl ging verloren** (24.12. 00:15): Thomas wählte in den Spiel-Einstellungen 60, gespeichert war nichts, der Start lief mit 30. ○ verwirft ohne
+      Nachfrage, „Sichern“ ist leicht zu übersehen. Vorschlag für Thomas: sofort speichern wie in den Einstellungen, ohne „Sichern“ und „Abbrechen“.
+
 **God of War Ragnarök, Stand 23.12. 23:00:** Mit `SteamDeck=1` (845fe790) ist Sonys Fehler weg, das Spiel zeichnet mit 60 Bildern pro Sekunde. Dafür
 verlangt es einmal die Verknüpfung von Steam und PlayStation im Browser und zeigt nach Berichten immer Xbox-Zeichen (Proton-Eintrag 8107).
 - [x] Das Pad steuert das Spiel einwandfrei, es läuft stabil (Thomas 23:18). Der Vorspann war schon Spielgrafik, kein Video. Vorhersage d3dmetal
@@ -123,11 +137,7 @@ verlangt es einmal die Verknüpfung von Steam und PlayStation im Browser und zei
 - [ ] **Die Spiel-Einstellungen zeigten „Automatisch (60)“, gelaufen ist es mit 30** (24.12. 00:11): Der gelernte Wert liegt unter dem Grafikweg und dem
       Energiemodus des Starts. Die Zeile fragte mit „Automatisch“ und, vor dem ersten Start seit dem Öffnen, ohne „Hohe Leistung“. Geschrieben
       (`GameOptionsSheet.asStarted`, Test in `GraphicsPresetTest`), noch nicht übersetzt.
-- [ ] **MetalFX bei DirectX 12 nicht zu wählen** (24.12. 00:14): Der Schalter hing daran, dass es einen Grafikweg zu wählen gibt. Geschrieben: Er erscheint auch
-      auf D3DMetal, wenn das Spiel DLSS mitbringt; der Text darunter nennt MetalFX nur noch, wo man es wählen kann. Noch nicht übersetzt. Danach DLSS
-      gegen FSR 3 am Fernseher ansehen; „Automatisch“ und „Am schnellsten“ lassen MetalFX am Fernseher aus, das ist für DLSS neu zu entscheiden.
 - [ ] **Absturzmelder unter „Programm“** (`crs-handler`, `crs-uploader`): geschrieben, sie fallen aus der Liste (`GameAnalysis.programs(near:)`).
-- [ ] Ein nach der alten Regel gelerntes 30 bleibt stehen, bis das Spiel drei Runden gehalten hat. Entscheiden: solche Werte einmal vergessen?
 - [ ] Offen dazu: Ein Spiel, das an 60 Hz dauernd 40 bis 55 Bilder schafft, geht weiter auf ruhige 30, ohne dass der Spieler es erfährt.
       Soll Nightforge das sagen, oder am Fernseher lieber nie unter 60 halten? Entscheidung für Thomas.
 - [ ] **Leistung (23.12., aus `wine.log`):** „Niedrig“ hält 60. „Hoch“ mit FSR 3 „Nativ“ 39 bis 42 Bilder, mit „Qualität“ 55: Die Grafik bremst.
@@ -139,8 +149,6 @@ verlangt es einmal die Verknüpfung von Steam und PlayStation im Browser und zei
       neue Shader schrieb (23:53:34). Mit Limit 60 noch einmal ansehen.
 - [ ] Nach einem macOS-Update verwirft D3DMetal den Cache. Vor dem ersten Start danach sagen, dass er länger dauert (prüfen, ob der Hinweis „bereitet
       Shader vor“ das schon abdeckt).
-- [ ] Stimmt die Vermutung, soll Nightforge das selbst richten: Ein Spiel, das wegen `SteamDeck=1` niedrig startet, bekommt vor dem ersten Start eine
-      Stufe, die zum Mac passt. Nie über Werte, die der Spieler selbst gewählt hat.
 - [ ] Entscheidung für Thomas: Sonys Laufzeit richtig installieren (dann ist die Anmeldung laut Sony freiwillig). Ihr Installer sucht nach Wine und
       bricht dort nach Berichten ab. Nicht ohne sein Ja. Ein vorgetäuschtes PlayStation-Konto (PsPcSdkEmulator) kommt nicht in Nightforge.
 

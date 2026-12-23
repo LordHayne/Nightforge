@@ -132,6 +132,15 @@ struct GraphicsPresetTest {
             check(FramePacing.automaticLimit(game: paced, options: row, profile: nil, refreshRate: 60).limit == 30,
                   "the options show the limit the next start takes")
             check(GameOptionsSheet.asStarted(automatic, way: nil).graphics == automatic.graphics, "no list of ways: Automatic, as the start")
+            // As the app before 24.12.2026 saved it, without the rule: its half of 60 is forgotten, a step like 40 of 60 stays.
+            func old(_ limit: Int, at rate: Int, _ options: GameOptions) -> Int {
+                let saved = #"{"context":{"graphics":"d3dmetal","refreshRate":\#(rate),"upscaling":\#(row.effectiveUpscaling())},"#
+                    + #""limit":\#(limit),"heldSessions":1,"waitBeforeTrying":3,"trying":false,"ranWith":\#(limit)}"#
+                UserDefaults.standard.set(Data(saved.utf8), forKey: pacingKey)
+                return FramePacing.automaticLimit(game: paced, options: options, profile: nil, refreshRate: rate).limit
+            }
+            check(old(30, at: 60, row) == 60, "a half the old rule learned is forgotten: \(old(30, at: 60, row))")
+            check(old(40, at: 120, row) == 40, "a smaller step stays: \(old(40, at: 120, row))")
             UserDefaults.standard.set(try? JSONEncoder().encode(FramePacing.State(context: context, limit: 40)), forKey: pacingKey)
             check(FramePacing.automaticLimit(game: paced, options: automatic, profile: profile(#"{"frameLimit": 30}"#), refreshRate: 120) == (30, false),
                   "a profile's limit stands and isn't learned against")
