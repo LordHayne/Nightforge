@@ -32,6 +32,10 @@ jobs:
         with:
           persist-credentials: false
 
+      # Browsers keep style.css and main.js for ten minutes. With the commit in their address, a changed page never
+      # meets the old ones.
+      - run: sed -i -E "s#(style\.css|main\.js)\"#\1?v=${GITHUB_SHA::8}\"#" site/index.html site/*/index.html
+
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
 
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
