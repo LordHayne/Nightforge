@@ -304,6 +304,8 @@ Entwurf: `docs/ENTWURF-SMARTER-START.md`, Abschnitt 12. Nichts wurde dafür gest
 - [ ] **Sorte „other“:** 11 von 26 Spielen ohne erkannte Engine, für sie gibt es nur R2b und die übliche Leiter. Kandidaten für eine
   Erkennung nach Dateinamen: CryEngine (Kingdom Come: `Engine/shadercache.pak`), Dunia, Fox Engine. Erst sinnvoll mit zwei belegten
   Spielen je Engine.
+- [ ] Ein Unity-Spiel vor 2017.2 ohne VR starten und ansehen, ob Unitys Einstellfenster richtig behandelt wird. Auf diesem Mac ist keines
+  installiert.
 - [ ] `tests/StartGuessProbe/drift.py` vor jeder neuen Regel laufen lassen (braucht die installierten Spiele, darum nicht in der Kette).
 
 ## Vorab-Erkennung für alle Spiele (21.12., `claude/offen-1221-04`)

@@ -964,6 +964,9 @@ davon nichts: `WayCheck.swift` und `wrapper/way-check.c` gehören gerade einer a
 Kein neuer Weg und keine neue Wegregel: Kein Kandidat hat zwei Spiele für sich (R4 eines, R7 eines mit Lauf und eines nur in den
 Dateien). Belegte Wege sind unverändert.
 
+**Für 0.4.0:** Alles aus dieser Tabelle ist im Stand für 0.4.0. Neues Verhalten ohne eigenen Spielstart ist davon nur die Erkennung von
+Unity ohne `UnityPlayer.dll`: Der erste Weg bleibt, die Leiter dahinter wächst von DXMT allein auf DXMT, DXVK und D3DMetal.
+
 ### 12.5 Spielstarts, die am meisten verraten
 
 Nur installierte Spiele. Die Vorhersage steht jeweils schon in `fixtures/blind.json` oder in der Messung.
