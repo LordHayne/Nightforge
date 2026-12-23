@@ -24,9 +24,21 @@ fragen) folgen als eigene 0.4.x. Die 40 geprüften Spiele aus `ENTWURF-SMARTER-S
 
 Stand e6f9d092. HDMI-Wechsel, Vollbild, Lizenzfenster und Controller gingen. Das Spiel selbst startete nicht:
 
-- [x] **„scePsPcInitialize failed 0x8a800111“:** Sonys PlayStation PC SDK läuft unter Wine nicht an. Das Spiel lässt es selbst weg, wenn
-      es die Umgebungsvariable `WINE` findet (`GoWR.exe`, zwei Stellen mit `getenv`). Nightforge setzt sie jetzt für Spiele, die Sonys
-      Installer im Ordner haben, nie neben einem Anti-Cheat (`GameEnvironment.byFiles`). Ob es dann läuft, zeigt der nächste Start.
+- [x] **„scePsPcInitialize failed 0x8a800111“:** Sonys PlayStation PC SDK läuft unter Wine nicht an. Das Spiel lässt es an zwei Stellen
+      selbst weg. Der erste Versuch (`WINE=1`, bd8df412) half nur an der zweiten; das Fehlerfenster kommt von der ersten, und die fragt nur
+      Steam, ob es ein Steam Deck ist (`ISteamUtils::IsSteamRunningOnSteamDeck`, das liest `SteamDeck` aus der Umgebung des Spiels).
+      **Steam selbst darf die Variable nicht bekommen**, es würde sich für ein Deck halten (eigener Client-Zweig, andere Oberfläche). Darum
+      startet Steam über die Startoptionen des Spiels ein eigenes kleines Programm (`wrapper/game-start.c`, `GameStarter.swift`), das
+      `SteamDeck=1` und `WINE=1` nur für das Spiel setzt und Steams Startzeile unverändert weitergibt. Nur für Spiele mit Sonys Installer im
+      Ordner, nie neben einem Anti-Cheat (`GameEnvironment.byFiles`); eigene Startoptionen des Spielers bleiben stehen, dann fehlt die Variable.
+      In einem leeren Wine-Ordner geprüft: Variable, Startzeile mit Anführungszeichen, Arbeitsordner und Exit-Code kommen an.
+- [ ] **Vor dem Release:** nach dem Merge auf `main` den Bot-PR `bot/game-start` (`game-start.yml`) ansehen und mergen. Ohne
+      `wrapper/game-start.exe` bricht der Release-Bau ab.
+- Nebenwirkung: Das Spiel nimmt seine Voreinstellung für das Steam Deck. Auf Linux meldete ein Spieler, dass sich die Kamera dann nicht mit
+      der Maus drehen lässt; mit dem Controller spielt das keine Rolle. **Falls** es mit DualSense am Pad abstürzt: Spieler nennen einen fehlenden
+      Registry-Wert „ContainerId“ unter `Enum\HID` als Ursache.
+- AVX und F16C: Rosetta bietet beides an, wenn Nightforge AVX einschaltet (eigene Probe). Die geänderte `GoWR.exe`, die AppleGamingWiki für
+      CrossOver nennt, ist nicht nötig.
 - [x] **Bild ging nach zwei Minuten aus** (Mac auf Akku), und der AV-Receiver schaltete sich ab. Beim Start und im Spiel bleibt das Bild
       an, höchstens eine halbe Stunde nach der letzten Eingabe (`PictureAwake`).
 - [x] **„Nightforge kümmert sich um den Rest“** steht nur noch da, wenn wirklich ein weiterer Start folgt (`NextStart.goesOn`), sonst
@@ -37,6 +49,18 @@ Stand e6f9d092. HDMI-Wechsel, Vollbild, Lizenzfenster und Controller gingen. Das
 - [ ] Am Fernseher ansehen: Absturzmelder und Fehlerfenster ohne Menüleiste, Zeiger über das Touchpad.
 - [ ] In `fixtures/blind.json` nach dem Start `works`/`fails` und `proof` nachtragen. Der erste Start steht auf Thomas' Mac fälschlich als
       gelungen in `start-evidence.jsonl` (22:03, Absturzmelder).
+
+**Danach REANIMAL (22:26, bd8df412):** Start, Menü mit L3 + R3, Beenden und Ladebildschirm danach gut. Drei Befunde:
+
+- [x] **✕ griff im Spielmenü nur manchmal:** Unreals CommonUI klickt mit dem unsichtbaren Mauszeiger, der auf dem gewählten Eintrag liegt.
+      Nightforge schob ihn bei jeder Pad-Benutzung aus dem Bild (17-mal in zwei Minuten). Holt das Spiel ihn zurück, während das Pad benutzt
+      wird, gehört er jetzt dem Spiel, bis ein anderes startet (`PointerParking.gameSteers`). Am Vorhang wird er weiter weggeräumt.
+- [x] **„Läuft – zum Spiel wechseln“ nach dem Beenden:** `EpicWebHelper.exe`, der Browser im Spiel, startet seinen Grafik-Helfer beim Beenden
+      noch einmal. Das Beenden schaut jetzt nach (`GameProcesses.endGame`), ein Browser-Helfer allein zählt nie als Spiel, und was nach einem
+      Spielende von selbst übrig bleibt, wird beendet (`leftBehind`).
+- [ ] **Menü im Spiel zu groß** (Thomas: „viel zu groß“) und **Leistungsanzeige sofort schalten** (zum zweiten Mal gewünscht): siehe unten.
+- Lautstärke fehlt im Menü am Fernseher, weil HDMI dem Mac keine stellbare Lautstärke gibt; der Receiver regelt sie.
+- [ ] Live: ✕ in REANIMALs Menü, Beenden und danach „Spielen“ auf dem Knopf.
 
 ## Audit der Anzeigen (Thomas 23.12.: „einen kompletten audit … um solche kleine fehler zu finden“, `claude/ein-aus-04`)
 
