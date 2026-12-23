@@ -7,7 +7,7 @@ nach 0.4.0. Einzelheiten zu einem Punkt stehen dort im genannten Abschnitt.
 
 | | Tun | Sehen |
 |---|---|---|
-| 1 | God of War Ragnarök zum ersten Mal starten | Vorhang bleibt bis zum Spiel, Bild im Vollbild, Ton am Fernseher, Controller reagiert |
+| 1 | God of War Ragnarök zum ersten Mal starten | Vorhang bleibt bis zum Spiel, Bild im Vollbild, Ton am Fernseher, Controller reagiert. **23.12.: Bild und Controller gut, stabil.** Offen: die PlayStation-Seite schiebt sich beim Start vor, Kästchen an hellen Lichtern |
 | 2 | Im Spiel L3 und R3 halten | Nightforges Menü rechts; „Spiel beenden“ und „Zu Nightforge“ sind ganz zu lesen und mit dem Pad erreichbar |
 | 3 | Dort Ton leiser, stumm, Foto | Wirkt am Fernseher; das Foto zeigt das Spiel |
 | 4 | Spiel über das Menü beenden | Nightforge wieder im ganzen Bildschirm, kein Schreibtisch, kein Mauszeiger (J1, J4) |

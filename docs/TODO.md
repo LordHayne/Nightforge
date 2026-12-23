@@ -100,7 +100,8 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
 
 **God of War Ragnarök, Stand 23.12. 23:00:** Mit `SteamDeck=1` (845fe790) ist Sonys Fehler weg, das Spiel zeichnet mit 60 Bildern pro Sekunde. Dafür
 verlangt es einmal die Verknüpfung von Steam und PlayStation im Browser und zeigt nach Berichten immer Xbox-Zeichen (Proton-Eintrag 8107).
-- [ ] Kommt das Pad im Spiel an? Bisher nur „H – Spiel beenden“ gesehen.
+- [x] Das Pad steuert das Spiel einwandfrei, es läuft stabil (Thomas 23:18). Der Vorspann war schon Spielgrafik, kein Video. Vorhersage d3dmetal
+      war richtig (`tests/StartGuessTest/fixtures/blind.json`).
 - [ ] **Kästchen im Hintergrund bei hellen Lichtquellen** (Thomas 23:16). Weg: D3DMetal 3.0, 1080p, 60 FPS, MetalFX aus, kein Upscaler (`SMS_TAA`,
       Native). In der `settings.ini` des Spiels steht aber **alles auf „Low“**, auch Licht, Atmosphäre und Texturen. Vermutung: `SteamDeck=1` lässt
       das Spiel mit der Voreinstellung für das Steam Deck beginnen, und die groben Stufen für Nebel und Licht sieht man als Kästchen. Probe ohne Bau:

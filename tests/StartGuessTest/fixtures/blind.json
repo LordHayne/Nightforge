@@ -194,8 +194,11 @@
    "predicted": "d3dmetal",
    "predictedFrom": "tests/StartGuessProbe --launch over the installed game, 2026-12-23 (its files name DirectX 12 alone, in the program's text); never started",
    "predictedOn": "2026-12-23",
+   "proof": "start-evidence of 2026-12-23 on this Mac: started 22:12:28Z on 'd3dmetal' (plan: the files name DirectX 12 alone), still counted as working after 185 s, 60 FPS; the player saw the picture and played with the controller (23.12.2026, TV). The starts before it that evening ended at Sony's SDK error 0x8a800111 or at the PlayStation sign-in, on the same way: the picture was there, what helped was SteamDeck=1 for the game alone",
    "rulesChanged": "2026-12-21T18:15:56Z",
-   "works": []
+   "works": [
+    "d3dmetal"
+   ]
   },
   {
    "fails": [],
