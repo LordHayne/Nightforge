@@ -223,8 +223,9 @@ Fertig: Start, Bild, sechs Shader-Szenen und Sperren für DXMT, D3DMetal und DXV
   Patches gebaut am 23.12. 19:42 (64 und 32 Bit); Bild, Shader-Szenen samt Tessellation und Sperren in Ordnung (64 Bit gemessen).
 - [ ] Vor dem Release: nach dem Merge auf `main` den Bot-PR `bot/way-check` (`way-check.yml`) ansehen und mergen. Ohne `wrapper/way-check.exe`
   mit passender SHA-256 bricht der Release-Bau ab.
-- [ ] `pad-answer.yml` schlägt seine erste Datei nie vor: `git diff --quiet` sieht eine neue Datei nicht. Der Lauf vom 21.11. war grün, einen PR gab
-  es nicht, deshalb fehlt `pad-answer.exe` seit 0.3.3. Abhilfe steht in `way-check.yml` (erst `git add`, dann `git diff --cached --quiet`).
+- [x] `pad-answer.yml` schlug seine erste Datei nie vor: `git diff --quiet` sieht eine neue Datei nicht, deshalb fehlt `pad-answer.exe` seit 0.3.3.
+  Behoben am 24.12. wie in `way-check.yml`, mit Test.
+- [ ] Vor dem Release: nach dem Merge auf `main` auch den Bot-PR `bot/pad-answer` ansehen und mergen.
 
 ## „Aktualisieren“ lädt nur (Befund Thomas 21.12. 02:23, `claude/befunde-1221-04`)
 

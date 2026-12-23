@@ -22,9 +22,11 @@ def build_step():
     return text[start:text.index("\nfi\n", start) + 4]
 
 
-def propose_check():
+def propose_check(name="way-check"):
     """What the workflow runs to see whether there is anything to propose."""
-    run = WORKFLOW[WORKFLOW.index("          git add wrapper/way-check.exe"):WORKFLOW.index("          branch=bot/way-check")]
+    workflow = (ROOT / f".github/workflows/{name}.yml").read_text()
+    propose = workflow[workflow.index("      - name: Propose the rebuilt binary"):]
+    run = propose[propose.index("        run: |\n") + len("        run: |\n"):propose.index(f"          branch=bot/{name}")]
     return "\n".join(line.strip() for line in run.splitlines())
 
 
@@ -100,27 +102,29 @@ class WorkflowTests(unittest.TestCase):
 
     def test_the_first_build_of_all_is_proposed_too(self):
         """"git diff" alone doesn't see a file git doesn't know: pad-answer.exe was never proposed (21.11.2026)."""
-        with tempfile.TemporaryDirectory() as temp:
-            def git(*arguments):
-                subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *arguments], cwd=temp, check=True,
-                               capture_output=True)
+        for program in ("way-check", "pad-answer"):
+            with self.subTest(program):
+                with tempfile.TemporaryDirectory() as temp:
+                    def git(*arguments):
+                        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *arguments], cwd=temp, check=True,
+                                       capture_output=True)
 
-            def proposed():
-                result = subprocess.run(["/bin/bash", "-e", "-c", propose_check() + "\necho goes on"], cwd=temp, capture_output=True, text=True)
-                self.assertEqual(result.returncode, 0, result.stderr)
-                return "goes on" in result.stdout
+                    def proposed():
+                        result = subprocess.run(["/bin/bash", "-e", "-c", propose_check(program) + "\necho goes on"], cwd=temp, capture_output=True, text=True)
+                        self.assertEqual(result.returncode, 0, result.stderr)
+                        return "goes on" in result.stdout
 
-            git("init", "-q")
-            git("commit", "-q", "--allow-empty", "-m", "x")
-            wrapper = pathlib.Path(temp) / "wrapper"
-            wrapper.mkdir()
-            for name in ("way-check.exe", "way-check.exe.sha256"):
-                (wrapper / name).write_text("1")
-            self.assertTrue(proposed(), "a file git doesn't know yet")
-            git("commit", "-q", "-m", "first")
-            self.assertFalse(proposed(), "the same again")
-            (wrapper / "way-check.exe").write_text("2")
-            self.assertTrue(proposed(), "another build")
+                    git("init", "-q")
+                    git("commit", "-q", "--allow-empty", "-m", "x")
+                    wrapper = pathlib.Path(temp) / "wrapper"
+                    wrapper.mkdir()
+                    for name in (f"{program}.exe", f"{program}.exe.sha256"):
+                        (wrapper / name).write_text("1")
+                    self.assertTrue(proposed(), "a file git doesn't know yet")
+                    git("commit", "-q", "-m", "first")
+                    self.assertFalse(proposed(), "the same again")
+                    (wrapper / f"{program}.exe").write_text("2")
+                    self.assertTrue(proposed(), "another build")
 
 
 if __name__ == "__main__":

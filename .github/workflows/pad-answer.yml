@@ -75,7 +75,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if git diff --quiet wrapper/pad-answer.exe wrapper/pad-answer.exe.sha256; then
+          # Added first: a plain "git diff" doesn't see a file that git doesn't know yet, so the first build of all was
+          # "current" and never proposed.
+          git add wrapper/pad-answer.exe wrapper/pad-answer.exe.sha256
+          if git diff --cached --quiet; then
             echo "The checked-in binary is current."
             exit 0
           fi
@@ -83,7 +86,6 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
           git checkout -B "$branch"
-          git add wrapper/pad-answer.exe wrapper/pad-answer.exe.sha256
           git commit -m "Rebuild pad-answer"
           git push --force origin "$branch"
           {
