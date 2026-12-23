@@ -342,6 +342,7 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
             // What it takes on disk once it's down: legendary's install size, else what Epic said before.
             let unpacked = names.map { progress[$0]?.installSize ?? knownSize($0)?.install ?? (isEmptyAddOn($0) ? 0 : nil) }
             if !unpacked.contains(nil) { game.installedSize = unpacked.reduce(0) { $0 + ($1 ?? 0) } }
+            (game.fetched, game.unpacked) = Self.jobBytes(parts)
         } else if let install {
             game.install = .installed
             game.onlineOnly = !install.canRunOffline  // Epic's own say on offline play
@@ -398,6 +399,16 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
         }
         guard total > 0 else { return (parts.first { !$0.done }?.progress?.fraction, 0) }
         return (started ? min(done / Double(total), 1) : nil, total)
+    }
+
+    /// The bytes a game and its add-ons have fetched and written so far, by legendary's count; nil while its log has none.
+    nonisolated static func jobBytes(_ parts: [JobPart]) -> (fetched: Int64?, written: Int64?) {
+        guard let running = parts.first(where: { !$0.done })?.progress, let fetched = running.fetched else { return (nil, nil) }
+        let done = parts.filter(\.done)
+        // A part done in an earlier session has no log any more: then what is on the disk isn't known.
+        let onDisk = done.map { $0.progress?.installSize }
+        return (done.reduce(fetched) { $0 + ($1.progress?.downloadSize ?? $1.size ?? 0) },
+                onDisk.contains(nil) ? nil : running.written.map { onDisk.reduce($0) { $0 + ($1 ?? 0) } })
     }
 
     /// Another launcher runs this game (or the game this add-on belongs to): legendary never installs or starts it.
@@ -961,6 +972,7 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
         updates[appName] = process
         defer { updates[appName] = nil }
         var silent = 0
+        var rate = DownloadRate()
         while true {
             try? await Task.sleep(for: .seconds(1))
             if Task.isCancelled {
@@ -969,7 +981,7 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
             }
             let state = await Engine.offMain { Legendary.progress(inLog: Self.logText(for: appName)) }
             progress(state.fraction)
-            speed(DownloadRate.label(speed: state.speed, secondsLeft: state.secondsLeft))
+            speed(rate.label(fetched: state.fetched, of: state.downloadSize) ?? DownloadRate.label(speed: state.speed, secondsLeft: state.secondsLeft))
             let ended: Bool
             if let process {
                 ended = !process.isRunning

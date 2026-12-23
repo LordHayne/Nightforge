@@ -3461,6 +3461,7 @@ final class LibraryModel: ObservableObject {
             switch LibraryScanner.logged(game, now: now) {
             case .fetching(let done, _, let speed)?: rate.report(bytes: Double(done), speed: speed, at: now)
             case .applying?, .stopped?: rate.report(bytes: bytes, speed: nil, at: now)
+            case nil where game.fetched != nil: rate.add(bytes: Double(game.fetched ?? 0), at: now, position: bytes)
             case nil: rate.add(bytes: bytes, at: LibraryScanner.stagingMeasured(game, now: now) ?? now)
             }
             rates[game.gameID] = rate

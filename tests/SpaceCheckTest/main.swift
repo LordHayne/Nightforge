@@ -41,6 +41,10 @@ struct SpaceCheckTest {
         // A download counts at what it takes on disk: Epic's and GOG's files come compressed, Steam unpacks into more.
         var packed = game(17, .downloading(0.1), gb: 28); packed.installedSize = 42 * gb
         check(SpaceCheck.remaining(packed) == Int64(Double(42 * gb) * 0.9), "the rest of what it unpacks to, not of what comes down: \(SpaceCheck.remaining(packed))")
+        packed.install = .downloading(0.5); packed.unpacked = 14 * gb
+        check(SpaceCheck.remaining(packed) == 28 * gb, "half fetched, a third on the disk: the room for the rest of the files: \(SpaceCheck.remaining(packed))")
+        packed.unpacked = 50 * gb
+        check(SpaceCheck.remaining(packed) == 0, "never below nothing")
         var odd = game(18, .downloading(nil), gb: 28); odd.installedSize = 20 * gb
         check(SpaceCheck.remaining(odd) == 28 * gb, "never less than what comes down")
         var installed = game(19, .installed, gb: 30); installed.installedSize = 99 * gb

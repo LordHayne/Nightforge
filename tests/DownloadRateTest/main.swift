@@ -139,6 +139,16 @@ struct DownloadRateTest {
         stuck.add(bytes: 50 * mb, at: start.addingTimeInterval(10))
         check(stuck.bytesPerSecond == nil && stuck.label(total: 100 * mb) == nil, "no progress: no speed, no label")
 
+        // gogdl counts what it fetched from 0 again when a download goes on: its speed by that, the rest by the share.
+        var resumed = DownloadRate()
+        resumed.add(bytes: 0, at: start, position: 500 * mb)
+        resumed.add(bytes: 100 * mb, at: start.addingTimeInterval(10), position: 600 * mb)
+        check(resumed.bytesPerSecond == 10 * mb && resumed.secondsLeft(total: 1200 * mb) == 60, "600 MB still to come at 10 MB/s")
+        var update = DownloadRate()
+        check(update.label(fetched: 0, of: 1_200_000_000, at: start) == nil, "one look at an update: no speed yet")
+        check(update.label(fetched: 100_000_000, of: 700_000_000, at: start.addingTimeInterval(10)) == "10 MB/s · 1 min left", "then speed and time")
+        check(update.label(fetched: nil, of: 1, at: start) == nil && update.label(fetched: 5, of: nil, at: start) == nil, "no count, no line")
+
         // What the panel says.
         var steady = DownloadRate()
         steady.add(bytes: 0, at: start)

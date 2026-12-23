@@ -188,6 +188,7 @@ final class GOGStore: ObservableObject, StoreProvider, AccountStore {
             game.install = .downloading(progress?.fraction)
             // What gogdl writes in all, else what the game page said: more than comes down.
             game.installedSize = progress?.total ?? size?.install
+            game.fetched = progress?.fetched
         } else if let install {
             game.install = .installed
             if needsUpdate(install, entry: entry) { game.pendingUpdate = 0 }

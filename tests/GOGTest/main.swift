@@ -585,6 +585,7 @@ struct GOGTest {
         """
         let state = GOGDL.progress(inLog: running)
         check(state.fraction == 0.125 && state.total == 1_000_000_000, "how far, of how much: \(state)")
+        check(state.fetched == 110 * 1_048_576 && state.written == Int64(119.21 * 1_048_576), "fetched and written so far")
         check(state.speed == 11.5 * 1_048_576 && state.secondsLeft == 70, "speed and time left")
         check(state.exitCode == nil && state.failure == nil && !state.finished, "still running: no verdict yet (a warning isn't one)")
         let done = GOGDL.progress(inLog: running + "\n" + GOGDL.endMark + "0\n")

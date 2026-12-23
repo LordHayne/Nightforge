@@ -178,6 +178,9 @@ enum Legendary {
         /// What the download comes to (legendary's "Download size"), and the game on disk.
         var downloadSize: Int64?
         var installSize: Int64?
+        /// What it has fetched and written so far.
+        var fetched: Int64?
+        var written: Int64?
         var finished = false
         /// legendary gave up: its reason.
         var failure: String?
@@ -192,6 +195,9 @@ enum Legendary {
                 let rest = line[range.upperBound...]
                 if let percent = Double(rest.prefix { $0.isNumber || $0 == "." }) { progress.fraction = min(percent / 100, 1) }
                 if let eta = line.range(of: "ETA: ") { progress.secondsLeft = seconds(String(line[eta.upperBound...].prefix(8))) }
+            } else if let range = line.range(of: "Downloaded: ") {
+                progress.fetched = mebibytes(line[range.upperBound...])
+                progress.written = line.range(of: "Written: ").flatMap { mebibytes(line[$0.upperBound...]) }
             } else if let range = line.range(of: "+ Download") {
                 let rest = line[range.upperBound...].drop { !$0.isNumber }
                 if let mib = Double(rest.prefix { $0.isNumber || $0 == "." }) { progress.speed = mib * 1_048_576 }
@@ -210,6 +216,12 @@ enum Legendary {
                 progress.failure = String(line.split(separator: ":", maxSplits: 1).last ?? line).trimmingCharacters(in: .whitespaces)
             }
         }
+        // legendary's percentage counts its tasks – pieces to fetch, files to put together – and is far off for many small
+        // files: 48 % with 98 % fetched, "3:48 h left" twelve minutes before the end (its logs, looked at on 23.12.2026).
+        if !progress.finished, let fetched = progress.fetched, let size = progress.downloadSize, size > 0 {
+            progress.fraction = min(Double(fetched) / Double(size), 0.99)
+            progress.secondsLeft = nil
+        }
         return progress
     }
 
@@ -219,7 +231,7 @@ enum Legendary {
         return parts[0] * 3600 + parts[1] * 60 + parts[2]
     }
 
-    private static func mebibytes(_ text: Substring) -> Int64? {
+    static func mebibytes(_ text: Substring) -> Int64? {
         Double(text.prefix { $0.isNumber || $0 == "." }).map { ($0 * 1_048_576).clampedBytes }
     }
 

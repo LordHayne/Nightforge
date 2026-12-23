@@ -53,6 +53,10 @@ struct Game: Identifiable, Hashable {
     /// is what it takes on disk once it's down, when that's more. Epic's and GOG's files come
     /// compressed, and Steam unpacks into more than it downloads (BytesToStage).
     var installedSize: Int64?
+    /// While it downloads: the bytes fetched so far as its store's downloader counts them (Epic, GOG), which its speed goes by.
+    var fetched: Int64?
+    /// … and what of `installedSize` is on the disk already, for the room it still needs. Nil when nothing says.
+    var unpacked: Int64?
     /// Installed, with an update Steam has to download before it starts: what's left of it
     /// (0 while Steam hasn't worked the size out).
     var pendingUpdate: Int64?
@@ -538,7 +542,7 @@ enum LibraryScanner {
     /// Steam for Mac, which reserves the whole game up front.
     private static func readManifest(
         _ url: URL, steamapps: URL, bottle: Bottle,
-        steamRoot: URL, steamExe: String, usage: [Int: Usage], measureStaging: Bool = true
+        steamRoot: URL, steamExe: String, usage: [Int: Usage], measureStaging: Bool = true, quick: Bool = false
     ) -> Game? {
         guard let state = VDF.parse(contentsOf: url)?["appstate"],
               let appID = state["appid"]?.string.flatMap({ Int($0) }),
@@ -553,6 +557,7 @@ enum LibraryScanner {
         let downloaded = state["bytesdownloaded"]?.string.flatMap { Double($0) } ?? 0
         let toStage = state["bytestostage"]?.string.flatMap { Double($0) } ?? 0
         let install: InstallState
+        var unpacked: Int64?
         if flags & 4 != 0 {
             install = .installed
         } else if toDownload > 0 || toStage > 0 {
@@ -560,8 +565,10 @@ enum LibraryScanner {
             // what it has unpacked.
             let logged = measureStaging ? SteamLogProgress.look(appID: appID, steamRoot: steamRoot) : nil
             let known = logged?.fraction ?? (logged == .stopped && toDownload > 0 && downloaded > 0 ? min(downloaded / toDownload, 0.99) : nil)
-            let staged = known != nil ? 0 : max(state["bytesstaged"]?.string.flatMap { Double($0) } ?? 0,
-                                                toStage > 0 && measureStaging ? Double(stagedSoFar(appID, in: steamapps)) : 0)
+            // The room it still needs goes by the files (SpaceCheck.remaining), so a full scan measures them all the same.
+            let staged = known != nil && quick ? 0 : max(state["bytesstaged"]?.string.flatMap { Double($0) } ?? 0,
+                                                         toStage > 0 && measureStaging ? Double(stagedSoFar(appID, in: steamapps)) : 0)
+            if measureStaging, staged > 0, toStage > toDownload { unpacked = staged.clampedBytes }
             install = .downloading(known ?? UpdateState(flags: flags, toDownload: toDownload, downloaded: downloaded,
                                                         toStage: toStage, staged: staged).fraction ?? 0)
         } else {
@@ -589,6 +596,7 @@ enum LibraryScanner {
             playtimeMinutes: usage[appID]?.playtimeMinutes
         )
         game.install = install
+        game.unpacked = unpacked
         game.installDirName = installDirName
         if install != .installed, toStage > toDownload { game.installedSize = toStage.clampedBytes }
         if install == .installed {
@@ -665,7 +673,7 @@ enum LibraryScanner {
         let mac = game.platform == .mac
         guard var fresh = readManifest(steamapps.appendingPathComponent("appmanifest_\(game.appID).acf"), steamapps: steamapps,
                                        bottle: game.bottle, steamRoot: game.steamRoot, steamExe: game.steamExeWindowsPath,
-                                       usage: [:], measureStaging: !mac)
+                                       usage: [:], measureStaging: !mac, quick: true)
         else { return nil }
         if mac, case .downloading = fresh.install, let fraction = MacSteamProgress.fraction(appID: game.appID, steamRoot: game.steamRoot) {
             fresh.install = .downloading(fraction)

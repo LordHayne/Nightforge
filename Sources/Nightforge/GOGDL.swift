@@ -195,6 +195,9 @@ enum GOGDL {
         var secondsLeft: Int?
         /// What it writes to disk in all.
         var total: Int64?
+        /// What it has fetched and written since it was started.
+        var fetched: Int64?
+        var written: Int64?
         /// gogdl ended: its exit code (0 when it's done).
         var exitCode: Int32?
         /// Why it stopped, when it did.
@@ -218,6 +221,9 @@ enum GOGDL {
                     progress.total = total
                 }
                 if let eta = line.range(of: "ETA: ") { progress.secondsLeft = seconds(String(line[eta.upperBound...].prefix(8))) }
+            } else if let range = line.range(of: "Downloaded: ") {
+                progress.fetched = Legendary.mebibytes(line[range.upperBound...])
+                progress.written = line.range(of: "Written: ").flatMap { Legendary.mebibytes(line[$0.upperBound...]) }
             } else if let range = line.range(of: "+ Download") {
                 let rest = line[range.upperBound...].drop { !$0.isNumber }
                 if let mib = Double(rest.prefix { $0.isNumber || $0 == "." }) { progress.speed = mib * 1_048_576 }

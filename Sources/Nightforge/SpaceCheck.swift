@@ -48,6 +48,8 @@ enum SpaceCheck {
         switch game.install {
         case .downloading(let fraction):
             let size = max(game.sizeOnDisk, game.installedSize ?? 0, 0)
+            // Files pack differently well: with half of it fetched, a good deal less than half can be on the disk.
+            if let unpacked = game.unpacked, game.installedSize != nil { return max(size - max(unpacked, 0), 0) }
             return (Double(size) * (1 - min(max(fraction ?? 0, 0), 1))).clampedBytes
         case .installed:
             return max(game.pendingUpdate ?? 0, 0)

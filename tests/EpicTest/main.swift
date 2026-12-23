@@ -147,8 +147,20 @@ struct EpicTest {
         [DLManager] INFO:  + Download\t- 21.50 MiB/s (raw) / 44.00 MiB/s (decompressed)
         """
         let state = Legendary.progress(inLog: log)
-        check(state.fraction.map { abs($0 - 0.1234) < 0.0001 } == true, "how far: \(String(describing: state.fraction))")
-        check(state.secondsLeft == 754, "time left: \(String(describing: state.secondsLeft))")
+        check(state.fraction.map { abs($0 - 1480.0 / 12000) < 0.0001 } == true, "how far, by what it fetched: \(String(describing: state.fraction))")
+        check(state.fetched == 1480 * 1_048_576 && state.written == 3000 * 1_048_576, "fetched and written so far")
+        check(state.secondsLeft == nil, "legendary's guess at the time goes by its tasks: not taken")
+        let early = Legendary.progress(inLog: "[DLManager] INFO: = Progress: 12.34% (123/996), Running for 00:01:10, ETA: 00:12:34")
+        check(early.fraction.map { abs($0 - 0.1234) < 0.0001 } == true && early.secondsLeft == 754, "no count of the bytes: its own words")
+        // Hogwarts Legacy's update, 8.12.2026: 47.8 % of the tasks, 98 % fetched, and "1:40 left" for the last 17 s.
+        let update = """
+        [cli] INFO: Install size: 51000.00 MiB
+        [cli] INFO: Download size: 1980.00 MiB (Compression savings: 0.0%)
+        [DLManager] INFO: = Progress: 47.80% (4780/10000), Running for 00:01:32, ETA: 00:01:40
+        [DLManager] INFO:  - Downloaded: 1944.36 MiB, Written: 23449.00 MiB
+        """
+        check(Legendary.progress(inLog: update).fraction.map { abs($0 - 0.982) < 0.001 } == true, "the share fetched, not the tasks")
+        check(Legendary.progress(inLog: update.replacingOccurrences(of: "1944.36", with: "1980.00")).fraction == 0.99, "all fetched, still writing: not done yet")
         check(state.speed.map { abs($0 - 21.5 * 1_048_576) < 1 } == true, "how fast (raw)")
         check(state.downloadSize == 12_582_912_000 && state.installSize == Int64(25000.5 * 1_048_576), "sizes")
         check(!state.finished && state.failure == nil, "still going")
@@ -356,6 +368,18 @@ struct EpicTest {
         let gameQuarter = EpicStore.jobProgress([part(false, 0.25, log: 8 * gib), part(false, nil, said: 2 * gib)])
         check(gameQuarter.size == 10 * gib && gameQuarter.fraction.map { abs($0 - 0.2) < 0.0001 } == true,
               "an add-on not started counts with the size Epic said: \(String(describing: gameQuarter.fraction))")
+        func bytes(_ done: Bool, fetched: Int64?, written: Int64?, load: Int64?, install: Int64?) -> EpicStore.JobPart {
+            var progress = Legendary.Progress()
+            (progress.fetched, progress.written, progress.downloadSize, progress.installSize) = (fetched, written, load, install)
+            return EpicStore.JobPart(done: done, progress: progress, size: nil)
+        }
+        let both = EpicStore.jobBytes([bytes(true, fetched: 10 * gib, written: 20 * gib, load: 10 * gib, install: 20 * gib),
+                                       bytes(false, fetched: gib, written: 3 * gib, load: 2 * gib, install: 4 * gib)])
+        check(both.fetched == 11 * gib && both.written == 23 * gib, "the bytes of the game and its add-on add up: \(both)")
+        let before = EpicStore.jobBytes([EpicStore.JobPart(done: true, progress: nil, size: 10 * gib),
+                                         bytes(false, fetched: gib, written: 3 * gib, load: 2 * gib, install: 4 * gib)])
+        check(before.fetched == 11 * gib && before.written == nil, "the game down since an earlier session: what's on the disk isn't known")
+        check(EpicStore.jobBytes([part(false, 0.4)]).fetched == nil && EpicStore.jobBytes([]).fetched == nil, "no count in the log: none")
         check(EpicStore.jobProgress([part(false, 0.4)]).fraction == 0.4, "no size known: the part under way says")
         check(EpicStore.jobProgress([part(false, nil, said: gib)]).fraction == nil, "nothing started: no share yet")
 
