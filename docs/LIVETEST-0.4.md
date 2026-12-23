@@ -1184,4 +1184,5 @@ kopieren (die Datei hat einen zweiten Namen in `Nightforge Game.app/Contents/Mac
   Zeilen laufen auf eine zweite Zeile um. **Schalter:** in Einstellungen sind die Schalter mit der Schrift gewachsen, „Sprache“, „Keep the Mac awake“ und „After Launch“ sind Knopfreihen; mit dem Pad bedienbar (A schaltet, Fokusring sichtbar), am Mac bei 1,0 unverändert. **Wählen:** gefällt 1,35 und 1,6, oder lieber andere Werte (`TextLevels`, eine Stelle).
   Am Mac-Schirm unverändert: aus = normal, an = etwas größer. Entwürfe der Bilder: `tests/TextScaleRenderTest` (`NIGHTFORGE_RENDER_OUT`).
 - [ ] **J4. Zeiger (5 min, Dead Island 2 oder ein anderes Spiel mit gefangener Maus, nur Pad).** **Sehen:** kein Zeiger im Bild; Maus
-  bewegen → Zeiger da; Maus ruhen lassen, Pad benutzen → wieder weg. Protokoll „Pointer: moved out …“ nach jedem Zurückholen.
+  bewegen → Zeiger da; Maus ruhen lassen, Pad benutzen → wieder weg. Protokoll „Pointer: moved out …“ am Vorhang; holt
+  das Spiel den Zeiger selbst zurück (REANIMAL und andere mit Unreals CommonUI), steht dort einmal „the game sets it itself, left to it“.
