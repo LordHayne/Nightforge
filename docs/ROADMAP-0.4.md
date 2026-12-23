@@ -61,6 +61,8 @@ KosmicKrisp, MoltenVK 1.4.2.
 5. **Rosetta-Ende mit macOS 28:** der ARM64-Plan (`ENTWURF-ARM64.md`, Abschnitt 9) ist seit dem 23.11. auf
    `claude/arm64-plan-04`, mit Vermerken, was seitdem überholt ist. Der Prototyp liegt weiter auf
    `claude/vibrant-meninsky-0f7097`. Der Weg führt über vkd3d-proton auf KosmicKrisp und DXMT als ARM64X.
+   **Stand 23.12.:** maßgeblich ist jetzt Abschnitt 10. Wine und DXMT liefern ARM64 aus Upstream, für Direct3D 12 gibt
+   es drei Kandidaten statt eines, und der erste Bauschritt M0 ist dort ausgearbeitet (10.5).
 6. **Wine-Basis:** dem nächsten CrossOver folgen, ohne eigenen Sprung auf eine neuere Wine-Version.
 
 ## Deine Entscheidungen vom 22.11.
