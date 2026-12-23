@@ -29,15 +29,16 @@ nach drei Minuten alle 10 s angesehen, Epic und GOG bei jeder Rückkehr aus eine
 
 Plan, Messwerte und Grenzen: `docs/ENTWURF-SELBSTTEST.md`. Programm `wrapper/way-check.c`, Ablauf `WayCheck.swift`, Reihe `WayCheckTest`.
 Fertig: Start, Bild, sechs Shader-Szenen und Sperren für DXMT, D3DMetal und DXVK; ein Weg, der zweimal scheitert, steht bei nie gestarteten Spielen hinten.
-- [ ] Live: nach dem Einspielen steht in `wine.log` „Way check without a game: dxmt fine, d3dmetal fine, dxvk fine“, sichtbar ist nichts, und
-  „Spielen“ mitten in der Prüfung startet das Spiel ohne Verzögerung.
+- [x] Live 23.12. 19:44 (0ac85827, neben einem Download): „Way check without a game: dxmt fine, d3dmetal fine, dxvk fine, 5.6 s“.
+- [ ] Live: „Spielen“ mitten in der Prüfung startet das Spiel ohne Verzögerung.
 - [ ] Entscheiden: Soll ein bewiesener Weg nach einem macOS-Update weichen, wenn die Prüfung ihn kaputt findet? Heute bleibt er vorn.
 - [ ] Prüfung auch ohne Steam-Start (nur Epic oder GOG).
 - [ ] Ton als Schritt, dazu Shader, wie Engines sie ausliefern (SM6).
 - [ ] **Tessellation: DXMT 0.80 zeichnet nichts, D3DMetal 3.0 stürzt ab, DXVK zeichnet richtig** (Fund des Selbsttests, 23.12., Abschnitt 5 im
   Entwurf). **DXMT 0.81 zeichnet sie richtig**, gemessen 23.12. 18:31 mit 0.80 aus demselben Bau als Gegenprobe. Alle acht Patches passen auf 0.81,
   `dxmt-0.80-metalfx-config.patch` in der Fassung von `claude/dxmt-081-test`. Offen: Spiele auf 0.81 testen (`scripts/build-dxmt-local.sh`),
-  dann Thomas' Ja zum Wechsel, denn ab 0.81 ist DXMT LGPL statt MIT. D3DMetal stürzt weiter ab.
+  dann Thomas' Ja zum Wechsel, denn ab 0.81 ist DXMT LGPL statt MIT. D3DMetal stürzt weiter ab. Zweig `claude/dxmt-081-04`, mit allen acht
+  Patches gebaut am 23.12. 19:42 (64 und 32 Bit); Bild, Shader-Szenen samt Tessellation und Sperren in Ordnung (64 Bit gemessen).
 - [ ] Vor dem Release: `way-check.exe` auf GitHub bauen oder einchecken (mit SHA-256), sonst fehlt die Prüfung im Release.
 
 ## „Aktualisieren“ lädt nur (Befund Thomas 21.12. 02:23, `claude/befunde-1221-04`)
@@ -1261,6 +1262,7 @@ Testreihen, 281 pytest. Nicht eingespielt, live nichts gesehen; Anleitung `close
   `gameTest.testFinding`, der Schritt „No test switches in a release“ prüft alle drei Schlüssel.)
 
 - [ ] **Overwatch: DXMT gibt geparste Shader frei (`d3d11.releaseShaderIR`, 28.11., Zweig `claude/overwatch-dxmt-04`).**
+  Der Patch ließ sich im 32-Bit-Teil nicht übersetzen, der nächste Paketbau wäre daran gescheitert; behoben 23.12. (4b6e8eac).
   Patch `engine/patches/dxmt-0.80-release-shader-ir.patch` nach NerRobDogs Fork (dort 13 GB → 3,9 GB, Killcam 22–28 →
   59,9 fps), auf v0.80 + `prepare-shaders` portiert. Er ist aus, solange `dxmt.conf` ihn nicht anfordert, Nightforge setzt ihn nur für
   `overwatch.exe`, und `defaults write … dxmtReleaseShaderIR -bool true` setzt ihn für jedes Spiel. **Offen:** (a) lokaler

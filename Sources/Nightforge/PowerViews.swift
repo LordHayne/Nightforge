@@ -26,7 +26,7 @@ struct PowerSheet: View {
 
     var body: some View {
         if let entry = model.pendingPower {
-            GlassQuestion(entry.question, message: entry.consequence, id: "power") {
+            GlassQuestion(entry.question, message: entry.consequence(steamLoading: model.steamLoadsOn), id: "power") {
                 // The safe answer has the highlight, as in every question.
                 Button(L10n.t("Cancel")) { model.closePowerMenu() }
                     .buttonStyle(GlassTextButtonStyle())
@@ -149,11 +149,13 @@ extension PowerMenu.Entry {
         }
     }
 
-    var consequence: String {
+    /// `steamLoading`: Steam finishes a download after Nightforge has quit (Engine.steamShutdownScript); a restart doesn't wait.
+    func consequence(steamLoading: Bool) -> String {
         switch self {
         case .sleepMac: return L10n.t("It wakes with a key, the lid or the trackpad.")
         case .restartNightforge: return L10n.t("Steam shuts down as usual, then Nightforge opens again.")
-        case .quitNightforge: return L10n.t("Steam shuts down as usual.")
+        case .quitNightforge:
+            return steamLoading ? L10n.t("Steam finishes its download first, then shuts down.") : L10n.t("Steam shuts down as usual.")
         }
     }
 

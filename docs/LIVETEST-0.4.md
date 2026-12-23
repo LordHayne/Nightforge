@@ -368,10 +368,13 @@ Bekannt aus der Probe vom 29.11.: Neustart und Ausschalten über `loginwindow` b
 
 **Gewählt 23.12.:** Blatt A in der Mitte, gebaut auf `claude/ein-aus-04`. Live:
 
-- [ ] Power-Knopf mit der Maus, ⧉ am Pad, M an der Tastatur: dasselbe Blatt. Hoch und runter wählt, Ⓑ oder Esc schließt, der Rahmen steht
+- [x] 23.12. 19:43 mit 0ac85827, per Klick: Knopf neben der Uhr, Blatt in der Mitte, die Frage im selben Blatt, „Abbrechen“ schließt es.
+- [ ] ⧉ am Pad, M an der Tastatur: dasselbe Blatt. Hoch und runter wählt, Ⓑ oder Esc schließt, der Rahmen steht
   danach wieder, wo er war. Am Fernseher aus 3 m lesbar.
 - [ ] „Nightforge neu starten“: Steam endet, Nightforge kommt wieder. „Mac schlafen legen“ fragt nach und legt ihn schlafen.
-- [ ] Während eines Downloads ist „Mac schlafen legen“ grau und sagt warum. Während eines Spiels fehlt der Knopf.
+- [x] 23.12.: Während eines Downloads ist „Mac schlafen legen“ grau und sagt warum. Oben in den Einstellungen steht „Launcher, 4 von 4 angemeldet“.
+- [ ] Während eines Spiels fehlt der Knopf.
+- [ ] Beim Beenden mit laufendem Steam-Download: „Steam lädt erst zu Ende und fährt dann herunter.“ (nach 0ac85827 dazugekommen)
 - [ ] Ein Store meldet sich ab: Punkt am Zahnrad, sein Name oben in den Einstellungen.
 
 Für Mac-Neustart und Ausschalten fehlt `NSAppleEventsUsageDescription` in der Info.plist, sie müsste vor dem Bau mit einem Satz hinein.

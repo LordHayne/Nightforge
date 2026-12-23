@@ -738,6 +738,7 @@ enum L10n {
         "Power (M)": "Ein/Aus (M)",
         "A download is running and keeps the Mac awake.": "Ein Download läuft, der Mac bleibt so lange wach.",
         "It wakes with a key, the lid or the trackpad.": "Wach wird er mit Taste, Deckel oder Trackpad.",
+        "Steam finishes its download first, then shuts down.": "Steam lädt erst zu Ende und fährt dann herunter.",
         "Steam shuts down as usual.": "Steam fährt danach wie gewohnt herunter.",
         "Steam shuts down as usual, then Nightforge opens again.": "Steam fährt wie gewohnt herunter, danach öffnet sich Nightforge wieder.",
         "Keep the Mac awake": "Mac wach halten",

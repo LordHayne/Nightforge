@@ -8033,6 +8033,11 @@ final class LibraryModel: ObservableObject {
         PowerMenu.rows(gameOn: gameOnScreen, downloading: downloadStanding.rulesOutSleep(listed: !downloads.isEmpty))
     }
 
+    /// A Steam download on its way: Steam goes on with it after Nightforge has quit.
+    var steamLoadsOn: Bool {
+        downloadStanding.rulesOutSleep(listed: downloads.flatMap(KeepAwake.downloads(of:)).contains { $0.provider == .steam && !$0.paused })
+    }
+
     /// The power button, M or ⧉. By pad and keyboard the highlight starts on the first line that can be chosen; by mouse
     /// there's none. Nothing with a game on (the overlay ends it), in the first start, or under another sheet.
     func openPowerMenu(byPad: Bool = false) {

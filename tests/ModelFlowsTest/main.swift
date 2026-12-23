@@ -750,6 +750,15 @@ func scansInLine() {
     check(!model.showsPowerMenu, "not over another sheet")
     model.errorMessage = nil
     focus.clear()
+
+    // What quitting does to Steam: told as it is when Steam still has a download to finish.
+    check(!model.steamLoadsOn, "nothing loads: Steam shuts down with Nightforge")
+    ModelWorld.steamGame(2_322_010, "God of War", flags: 1026, toDownload: 1000, downloaded: 100)
+    await ModelWorld.scan(model)
+    check(model.downloads.count == 1 && model.steamLoadsOn == !model.downloadStanding.mayDoze, "a Steam download: only while it's really on its way")
+    let quit = PowerMenu.Entry.quitNightforge, restart = PowerMenu.Entry.restartNightforge
+    check(quit.consequence(steamLoading: true) != quit.consequence(steamLoading: false), "quitting says that Steam finishes it first")
+    check(restart.consequence(steamLoading: true) == restart.consequence(steamLoading: false), "a restart doesn't wait for it")
 }
 
 /// The launch option row on a Steam game's page (SteamLaunchChoice): Thomas found it missing on the Wukong benchmark's page
