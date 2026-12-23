@@ -161,7 +161,7 @@ struct LibraryView: View {
         // Rosetta is missing (LibraryModel.rosettaReady): its install – macOS asks for the password – then what the player wanted.
         .sheet(item: $model.rosettaQuestion) { question in
             GlassQuestion(L10n.t("Rosetta is missing"),
-                          message: L10n.t("Windows games need Rosetta from Apple. macOS asks for your password once to install it; by installing you accept Apple's Rosetta license."),
+                          message: L10n.t("Windows games need Rosetta from Apple. macOS asks for your password once to install it; by installing you accept Apple's Rosetta licence."),
                           id: "rosetta") {
                 Button(L10n.t("Cancel")) { model.rosettaQuestion = nil }
                     .buttonStyle(GlassTextButtonStyle())
@@ -397,7 +397,7 @@ private struct NoFilterMatches: View {
             Text(L10n.t("No games match these filters"))
                 .displayFont(30)
                 .foregroundStyle(Theme.ink)
-            Button(L10n.t("Clear filters")) { model.filters = model.filters.cleared }
+            Button(L10n.t("Clear Filters")) { model.filters = model.filters.cleared }
                 .buttonStyle(GlassTextButtonStyle())
                 .padFocus("noResults.clearFilters", activate: { model.filters = model.filters.cleared })
         }
@@ -694,7 +694,7 @@ struct FailedLaunchSheet: View {
                         .buttonStyle(GlassTextButtonStyle(prominent: true))
                         .keyboardShortcut(.defaultAction)
                         .padFocus("failed.compatible", cornerRadius: 21, preferred: true, activate: mostCompatible)
-                        Text(L10n.t("Starts it the slower, safest way – no MetalFX, 60 FPS, the safest graphics first – and keeps that for this game. Change it any time in its options."))
+                        Text(L10n.t("Starts it with the safest graphics, but slower: no MetalFX, 60 FPS. The game keeps that; change it any time in its options."))
                             .font(size: 12.5)
                             .foregroundStyle(Theme.muted)
                             .fixedSize(horizontal: false, vertical: true)
@@ -745,7 +745,7 @@ struct FailedLaunchSheet: View {
                     .foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
-                Button(L10n.t("Report problem"), action: report)
+                Button(L10n.t("Report Problem"), action: report)
                     .buttonStyle(GlassTextButtonStyle(small: true))
                     .fixedSize()
                     .padFocus("failed.report", cornerRadius: 15, activate: report)
@@ -882,7 +882,7 @@ struct SpaceSheet: View {
         GlassDialog(L10n.t("%@ needs up to %@", request.game.name, Format.bytes(request.needed)), id: "space", width: 540) {
             // The games to make room with scroll in a short window; the buttons stay under them.
             DialogScroll {
-                DialogWarning(L10n.t("Your Mac has %@ free – %@ short. Nothing is downloaded until there's room, so nothing stops halfway.",
+                DialogWarning(L10n.t("%@ is free – %@ short. Nothing is downloaded until there's room, so nothing stops halfway.",
                                      Format.room(request.free), Format.bytes(request.shortfall))
                               + (request.committed > 0 ? " " + L10n.t("Downloads already running still need %@ of that.", Format.bytes(request.committed)) : ""),
                               symbol: "externaldrive.badge.exclamationmark")
@@ -1205,7 +1205,7 @@ struct TopBar: View {
 
 
             if model.power.onBattery, let level = model.power.level {
-                Label("\(Int((level * 100).rounded())) %", systemImage: PowerSource.symbol(level))
+                Label(Format.percent(Int((level * 100).rounded())), systemImage: PowerSource.symbol(level))
                     .font(size: 13, weight: .semibold).monospacedDigit()
                     .foregroundStyle(level < 0.2 ? Theme.sodium : Theme.ink.opacity(0.9))
                     .padding(.horizontal, 12)
@@ -1342,7 +1342,7 @@ private struct NoResults: View {
             Text(L10n.t("No games match “%@”", model.searchText))
                 .displayFont(30)
                 .foregroundStyle(Theme.ink)
-            Button(L10n.t("Clear search")) { model.searchText = "" }
+            Button(L10n.t("Clear Search")) { model.searchText = "" }
                 .buttonStyle(GlassTextButtonStyle())
                 .padFocus("noResults.clear", activate: { model.searchText = "" })
             EpicSearchLink()
@@ -1540,7 +1540,7 @@ struct GameDetail: View {
                 VersionNotes(game: game)
             }
             if let needed = game.downloadNeedsSpace {
-                Label(L10n.t("Not enough space: Steam needs %@ to download this game, your Mac has %@ free. Make some room, then continue.",
+                Label(L10n.t("Not enough space: Steam needs %@ to download this game, %@ is free. Make some room, then continue.",
                              Format.bytes(needed), Format.room(LibraryModel.freeSpace(at: SpaceCheck.existingFolder(for: game.installDir)))),
                       systemImage: "externaldrive.badge.exclamationmark")
                     .font(size: 13, weight: .medium)
@@ -1760,7 +1760,7 @@ private struct StoreChoiceRow: View {
                 .font(size: 13, weight: .medium)
                 .foregroundStyle(Theme.muted)
             if game.shown.id != game.id, case .downloading(let fraction) = game.shown.install {
-                Label(fraction.map { L10n.t("Downloading from %@ … %ld %%", game.shown.provider.label, Int($0 * 100)) }
+                Label(fraction.map { L10n.t("Downloading from %@ … %ld%%", game.shown.provider.label, Int($0 * 100)) }
                       ?? L10n.t("Preparing the download from %@ …", game.shown.provider.label),
                       systemImage: "arrow.down.circle")
                     .font(size: 13, weight: .medium)
@@ -1961,9 +1961,9 @@ private struct PlayButton: View {
         case .installed: return demo ? L10n.t("Play Demo") : L10n.t("Play")
         case .notInstalled where updateInClient: return L10n.t("Install in Battle.net")
         case .notInstalled: return demo ? L10n.t("Download Demo") : L10n.t("Download")
-        case .downloading(let fraction?) where updateInClient: return L10n.t("Downloading in Battle.net · %ld %%", Int(fraction * 100))
+        case .downloading(let fraction?) where updateInClient: return L10n.t("Downloading in Battle.net · %ld%%", Int(fraction * 100))
         case .downloading(nil) where updateInClient: return L10n.t("Downloading in Battle.net")
-        case .downloading(let fraction?): return L10n.t("Downloading … %ld %%", Int(fraction * 100))
+        case .downloading(let fraction?): return L10n.t("Downloading … %ld%%", Int(fraction * 100))
         case .downloading(nil): return L10n.t("Preparing download …")
         case .inStore: return free ? L10n.t("Add for Free") : store.viewInStore
         }
@@ -2192,7 +2192,7 @@ struct CoverCard: View {
     private var spokenDescription: String {
         var parts = [game.name]
         switch shown.install {
-        case .installed: parts.append(game.pendingUpdate != nil ? L10n.t("Installed, update waiting") : L10n.t("Installed"))
+        case .installed: parts.append(Self.installedWords(updateOpen: game.pendingUpdate != nil, updating: updates.list.loading(game.gameID) != nil))
         case .downloading: parts.append(L10n.t("Downloading"))
         case .notInstalled where shown.onUnpluggedDrive: parts.append(L10n.t("Connect %@ to Play", shown.missingDrive ?? ""))
         case .notInstalled: parts.append(game.demoOf != nil ? L10n.t("Free demo") : L10n.t("In your library"))
@@ -2205,6 +2205,12 @@ struct CoverCard: View {
         if game.controller != .none { parts.append(game.controller.help) }
         if isRunning { parts.append(L10n.t("Running")) }
         return parts.joined(separator: ", ")
+    }
+
+    /// What the badge at the cover's foot shows (UpdateBadge), in words.
+    static func installedWords(updateOpen: Bool, updating: Bool) -> String {
+        guard updateOpen else { return L10n.t("Installed") }
+        return updating ? L10n.t("Installed, updating") : L10n.t("Installed, update waiting")
     }
 
     /// What the badge of a cover held back by anti-cheat, or "not yet", says.
@@ -2355,7 +2361,7 @@ private struct HintBar: View {
                         Hint(.pad(pad.menu), text: Self.menuHint(game))
                     }
                     Hint(controller ? .pad(pad.back) : .key("esc"),
-                         text: !model.searchText.isEmpty ? L10n.t("Clear search") : model.showingHidden ? L10n.t("All games") : L10n.t("Home"))
+                         text: !model.searchText.isEmpty ? L10n.t("Clear Search") : model.showingHidden ? L10n.t("All games") : L10n.t("Home"))
                 case .detail(_, let from):
                     if let game = model.selected, game.install != .inStore {
                         // What Return does here: the big button's word, short – nothing when it only says why not.
@@ -2380,7 +2386,7 @@ private struct HintBar: View {
     private func primaryHint(_ game: Game, _ glyph: Hint.Glyph) -> some View {
         PrimaryKeyHint(glyph: glyph, game: game, running: model.isRunning(game),
                        busy: model.launchingID == game.id || model.sizingID == game.id || model.uninstallingID == game.id
-                           || model.waitsForMove(game),
+                           || model.heldByMove(game),
                        updatesAlone: model.updatesAlone(game), updater: model.playerUpdates)
     }
 
@@ -2581,7 +2587,7 @@ private struct VersionNotes: View {
                         } else {
                             GlassSpinner()
                         }
-                        Text(fraction.map { L10n.t("Loading the Mac version … %ld %%", Int($0 * 100)) }
+                        Text(fraction.map { L10n.t("Loading the Mac version … %ld%%", Int($0 * 100)) }
                              ?? L10n.t("Preparing the Mac version …"))
                             .font(size: 12, weight: .medium).monospacedDigit()
                             .foregroundStyle(Theme.muted)

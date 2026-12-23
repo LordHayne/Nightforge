@@ -69,7 +69,7 @@ enum LaunchPhase: Equatable {
         case .restartingSteamForGame: return L10n.t("Getting Steam ready for the game …")
         case .steamNotResponding: return L10n.t("Steam isn't responding – restarting it …")
         case .retrying(let way): return L10n.t("Starting again with %@ …", way)
-        case .updating(let fraction?): return L10n.t("Updating … %ld %%", Int(fraction * 100))
+        case .updating(let fraction?): return L10n.t("Updating … %ld%%", Int(fraction * 100))
         case .updating(nil): return L10n.t("Updating …")
         case .signingInEpic: return L10n.t("Signing in to Epic Games …")
         case .syncingSaves: return L10n.t("Getting your save …")
@@ -170,7 +170,7 @@ enum LaunchPhase: Equatable {
     }
     /// `updating` through Steam once its speed is known (`UpdateProgress`).
     static func steamUpdateHint(speed: String) -> String {
-        L10n.t("%@ – Steam updates the game first, it starts by itself when the update is done.", speed)
+        L10n.t("%@ – Steam updates the game first. It starts by itself when the update is done.", speed)
     }
     /// `syncingSaves` for a GOG game.
     static var gogSavesHint: String { L10n.t("Your newest save comes from GOG's cloud first, so you go on where you stopped.") }

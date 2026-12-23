@@ -340,7 +340,7 @@ struct DownloadsPanel: View {
     /// they are – in what the store downloads, as the game page says it.
     nonisolated static func status(fraction: Double, total: Int64, rate: DownloadRate?) -> (progress: String, speed: String?) {
         let percent = Int(fraction * 100)
-        let progress = total > 0 ? L10n.t("%ld %% of %@", percent, Format.bytes(total)) : "\(percent) %"
+        let progress = total > 0 ? L10n.t("%ld%% of %@", percent, Format.bytes(total)) : Format.percent(percent)
         return (progress, rate?.label(total: Double(total)))
     }
 }

@@ -112,7 +112,7 @@ enum GameOverlay {
     /// The panel may take the keys at all (OverlayPanel).
     static var mayTakeKeys: Bool { takesKeys(openedFor) }
     /// Open with "Not starting?" (or the question it led to).
-    static var asksAboutStart: Bool { isOpen && (state.step == .notStarting || state.step == .stuck) }
+    static var asksAboutStart: Bool { isOpen && (openedFor == .notStarting || openedFor == .stuck) }
     /// Open with the way out of a curtain with no game under it (CurtainEscape).
     static var asksWayOut: Bool { isOpen && state.step == .stuck }
     /// The panel, while it's up: the pad's input goes there (InputRouter).
@@ -133,6 +133,7 @@ enum GameOverlay {
         openedFor = step
         state.centered = takesKeys(step)
         state.context = context
+        state.context.stillness = OverlayRules.said(context.stillness, processes: pids.count)
         state.stuck = stuck
         if step == .menu, context.silencesPad { PadSilence.begin() }  // at once: it costs a game nothing
         state.game = game
@@ -251,6 +252,12 @@ enum GameOverlay {
         }
     }
 
+    /// The download as it is now: its card counts on while the overlay is up, and goes with it.
+    static func show(download: OverlayDownload?) {
+        guard isOpen, openedFor == .menu, state.context.download != download else { return }
+        state.context.download = download
+    }
+
     /// The panel's opening, so a look 300 ms on knows it's still the same one.
     private static var opened = 0
     /// The display the panel is over while it's up.
@@ -317,8 +324,8 @@ enum GameOverlay {
     private static func runsOnSilenced() -> Bool {
         guard state.context.runsOnIfSilent else { return false }
         let heard = PadSilence.heard
-        state.context.stillness = heard ? .silenced : .paused
-        state.paused = !heard
+        state.context.stillness = heard ? .silenced : OverlayRules.said(.paused, processes: gamePids.count)
+        state.paused = !heard && !gamePids.isEmpty
         GameLog.note("Overlay: \(state.game) only runs online, " + (heard ? "the pad driver answered: it runs on" : "no answer from the pad driver: it stops"))
         return heard
     }
@@ -392,7 +399,7 @@ enum GameOverlay {
         // In wine.log: which presses arrive (the pad on "Not starting?", 1.11.), and who's in front.
         GameLog.note("Overlay: \(event) on \(state.step), \(NSWorkspace.shared.frontmostApplication?.localizedName ?? "nobody") in front"
                      + (Self.takesKeys(state.step) && panel?.isKeyWindow != true ? ", the panel without the keys" : ""))
-        let (step, effect) = transition(state.step, event)
+        let (step, effect) = transition(state.step, event, openedFor: openedFor)
         if step != state.step { show(step) }
         switch effect {
         case .none:
@@ -437,8 +444,9 @@ enum GameOverlay {
     enum Effect: Equatable { case none, close, quit, nightforge, restart, trust, dontTrust }
 
     /// The overlay's steps: B steps back, the sticks held again go back to the game from anywhere
-    /// but the quitting, and a game is only quit from the question.
-    nonisolated static func transition(_ step: OverlayStep, _ event: OverlayEvent) -> (OverlayStep, Effect) {
+    /// but the quitting, and a game is only quit from the question. `openedFor`: where that question goes back to –
+    /// "Not starting?" has no menu, and B or Cancel left an empty box in the middle of the screen.
+    nonisolated static func transition(_ step: OverlayStep, _ event: OverlayEvent, openedFor: OverlayStep = .menu) -> (OverlayStep, Effect) {
         switch (step, event) {
         case (.quitting, _): return (.quitting, .none)
         // The root question: only its two answers, and every way out of it is a no.
@@ -448,7 +456,7 @@ enum GameOverlay {
         case (.menu, .back), (.notStarting, .back), (.stuck, .back), (_, .resume): return (step, .close)
         case (.menu, .askQuit), (.notStarting, .askQuit): return (.confirmQuit, .none)
         case (.menu, .nightforge), (.notStarting, .nightforge), (.stuck, .nightforge): return (step, .nightforge)
-        case (.confirmQuit, .back): return (.menu, .none)
+        case (.confirmQuit, .back): return (openedFor == .notStarting ? .notStarting : .menu, .none)
         case (.confirmQuit, .quit): return (.quitting, .quit)
         case (.menu, .restart): return (.quitting, .restart)
         default: return (step, .none)

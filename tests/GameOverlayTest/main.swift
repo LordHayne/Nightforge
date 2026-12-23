@@ -148,7 +148,7 @@ struct GameOverlayTest {
         check(OverlayRules.volumeStep(muted, dx: -1) == nil, "left while muted: it stays muted")
         check(OverlayRules.volumeStep(muted, dx: 1) == 0.5625, "right while muted: the sound back, a step up")
         check(OverlayRules.volumeStep(volume, dx: 0) == nil, "up and down don't touch it")
-        check(OverlayRules.volumeLabel(volume) == "50 %" && OverlayRules.volumeLabel(muted) == L10n.t("Sound off"), "its value beside its title")
+        check(OverlayRules.volumeLabel(volume) == Format.percent(50) && OverlayRules.volumeLabel(muted) == L10n.t("Sound off"), "its value beside its title")
 
         // The graphics choice: the options sheet's two stellungen.
         check(OverlayRules.modeChoices == [.automatic, .fastest], "the card switches between Automatic and Fastest, as the sheet has them")
@@ -163,6 +163,10 @@ struct GameOverlayTest {
                   && OverlayRules.nextMode(other, dx: 1, wrap: true) == nil && !OverlayRules.canSwitchMode(other)
                   && OverlayRules.modeSegment(other) == nil && OverlayRules.modeNote(other) != nil,
                   "\(other): shown, never switched, none lit, with its line")
+            var fixed = full
+            fixed.preset = other
+            check(ids(OverlayTiles.visible(in: fixed)).contains("frames") && !OverlayTiles.stops(in: fixed).contains("overlay.frames"),
+                  "\(other): the card stands there, the pad goes past: A would do nothing")
         }
         check(OverlayRules.modeLabel(.automatic) == MenuNames.stellungA && OverlayRules.modeLabel(.fastest) == MenuNames.stellungB
               && OverlayRules.modeLabel(.custom) == L10n.t("Custom"), "the sheet's names")
@@ -208,10 +212,11 @@ struct GameOverlayTest {
 
         // The download.
         let download = OverlayDownload(name: "Valheim", fraction: 0.629, secondsLeft: 480, others: 2)
-        check(OverlayRules.downloadPercent(download) == "62 %", "how far, never ahead of itself")
+        check(OverlayRules.downloadPercent(download) == Format.percent(62), "how far, never ahead of itself")
         let downloadLine = OverlayRules.downloadLine(download)
         check(downloadLine.hasPrefix("Valheim · ") && downloadLine.contains(L10n.t("%ld more", 2)), "its name, the time left, how many more (\(downloadLine))")
         check(OverlayRules.downloadLine(OverlayDownload(name: "Valheim", fraction: 0.1)) == "Valheim", "no speed known yet: only the name")
+        downloads()
 
         // The ways out, and what lets the game run on.
         check(OverlayRules.ways(lateController: false) == ["overlay.continue", "overlay.quit", "overlay.nightforge"], "the three ways")
@@ -260,6 +265,33 @@ struct GameOverlayTest {
         func view(in context: OverlayContext, metrics: OverlayMetrics) -> AnyView {
             AnyView(Color.clear.frame(height: 60))
         }
+    }
+
+    /// Which download the card shows: the first one stood there with its percent, paused or not.
+    static func downloads() {
+        func game(_ id: Int, _ name: String, _ fraction: Double?, _ change: (inout Game) -> Void = { _ in }) -> Game {
+            var game = Game(gameID: .steam(id), name: name, bottle: Engine.bottle, steamRoot: Engine.bottle.url, steamExeWindowsPath: "",
+                            installDir: Engine.bottle.url, sizeOnDisk: 1_000)
+            game.install = .downloading(fraction)
+            change(&game)
+            return game
+        }
+        func shown(_ games: [Game], rates: [GameID: DownloadRate] = [:], stopped: Bool = false) -> OverlayDownload? {
+            OverlayRules.download(of: games, rates: rates, storeStopped: stopped)
+        }
+        let paused = game(1, "Paused", 0.8) { $0.downloadPaused = true }, full = game(2, "No room", 0.5) { $0.downloadNeedsSpace = 9 }
+        let begun = game(3, "Preparing", nil), loads = game(4, "Loads", 0.25)
+        var rate = DownloadRate()
+        rate.report(bytes: 250, speed: 10, at: Date())
+        check(shown([]) == nil, "no download: no card")
+        check(shown([paused, full, begun, loads], rates: [.steam(4): rate]) == OverlayDownload(name: "Loads", fraction: 0.25, secondsLeft: 75, others: 3),
+              "the one that gets on, with its time: \(String(describing: shown([paused, full, begun, loads], rates: [.steam(4): rate])))")
+        check(shown([paused, begun])?.name == "Preparing" && shown([paused, begun])?.note == L10n.t("Preparing …"), "one just begun before a paused one")
+        check(shown([paused], rates: [.steam(1): rate]) == OverlayDownload(name: "Paused", fraction: 0.8, note: L10n.t("Paused")), "paused: says so, no time left")
+        check(shown([full])?.note == L10n.t("Paused – not enough space"), "no room: says so")
+        check(shown([loads], rates: [.steam(4): rate], stopped: true) == OverlayDownload(name: "Loads", fraction: 0.25, note: L10n.t("Stopped")), "its store has gone: stopped")
+        check(OverlayRules.downloadLine(OverlayDownload(name: "Paused", fraction: 0.8, note: L10n.t("Paused"), others: 1)) == "Paused · \(L10n.t("Paused")) · \(L10n.t("%ld more", 1))",
+              "its line: the name, why, how many more")
     }
 
     /// The mouse on a card (audit 0.4, OV3: a click on the volume card muted the Mac, and the mouse couldn't
@@ -409,6 +441,8 @@ struct GameOverlayTest {
         let line = OverlayRules.sessionLine(.paused, startedAt: start, now: start.addingTimeInterval(120))
         check(line.contains("2 ") && line.hasSuffix(L10n.t("paused")), "how long first, then the state, as on the board (\(line))")
         check(OverlayRules.sessionLine(.silenced, startedAt: start, now: start).hasSuffix(L10n.t("keeps running")), "a game that runs on says so")
+        check(OverlayRules.said(.paused, processes: 0) == nil && OverlayRules.said(.paused, processes: 1) == .paused
+              && OverlayRules.said(.hearsPad, processes: 0) == .hearsPad, "\"paused\" only with something stopped")
         check(!OverlayRules.sessionLine(.paused, startedAt: nil, now: start).contains("·"), "no start known: no separator")
         check(OverlayRules.sessionLine(nil, startedAt: nil, now: start).isEmpty, "nothing known: nothing")
         check(GameProcesses.started(getpid()) != nil, "a process knows when it started")
@@ -507,6 +541,9 @@ struct GameOverlayTest {
         expect(.menu, .quit, (.menu, .none), "no quitting without the question")
         expect(.menu, .nightforge, (.menu, .nightforge), "Go to Nightforge")
         expect(.confirmQuit, .back, (.menu, .none), "B in the question: back to the choice")
+        // "Not starting?" has no menu: Cancel went to one all the same, and the box in the middle stood empty.
+        check(GameOverlay.transition(.confirmQuit, .back, openedFor: .notStarting) == (.notStarting, .none), "asked from \"Not starting?\": back to that")
+        check(GameOverlay.transition(.confirmQuit, .resume, openedFor: .notStarting) == (.confirmQuit, .close), "… and the sticks held close it there too")
         expect(.confirmQuit, .resume, (.confirmQuit, .close), "the sticks held in the question: back to the game")
         expect(.confirmQuit, .quit, (.quitting, .quit), "confirmed: quitting")
         expect(.confirmQuit, .nightforge, (.confirmQuit, .none), "the question first")
@@ -1471,7 +1508,7 @@ struct GameOverlayTest {
         check(!CurtainEscape.asks(own(saves: true, waited: 3600)), "nor a save")
 
         // The progress on the curtain's line.
-        check(LibraryModel.curtainStatus(phase: LaunchPhase.updating(0.42).title, shaders: false, gameRuns: false) == L10n.t("Updating … %ld %%", 42),
+        check(LibraryModel.curtainStatus(phase: LaunchPhase.updating(0.42).title, shaders: false, gameRuns: false) == L10n.t("Updating … %ld%%", 42),
               "how far it is, on the curtain's line")
         check(LibraryModel.curtainStatus(phase: LaunchPhase.updating(nil).title, shaders: false, gameRuns: false) == L10n.t("Updating …"), "no figure yet: still says what's going on")
         check(LaunchPhase.storeUpdateHint(.epic, speed: "18 MB/s").contains("18 MB/s"), "the speed on the second line")

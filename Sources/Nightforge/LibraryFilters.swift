@@ -66,7 +66,7 @@ struct LibraryFilters: Equatable {
     /// Without what leaves games out (the order stays).
     var cleared: LibraryFilters { LibraryFilters(sort: sort) }
 
-    /// The row's "Clear filters" shows while something leaves games out or a search runs; it clears
+    /// The row's "Clear Filters" shows while something leaves games out or a search runs; it clears
     /// both (`cleared`, and the search).
     static func clearable(_ filters: LibraryFilters, search: String) -> Bool {
         filters.narrows || !Search.key(search).isEmpty

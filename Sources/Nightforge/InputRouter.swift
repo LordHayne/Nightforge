@@ -506,12 +506,12 @@ final class InputRouter {
             switch notice {
             case let .connected(name, battery):
                 title = L10n.t("%@ connected", name)
-                detail = battery.map { L10n.t("Battery %ld %%", $0) } ?? ""
+                detail = battery.map { L10n.t("Battery %ld%%", $0) } ?? ""
             case let .lost(name):
                 title = L10n.t("%@ disconnected", name)
                 detail = L10n.t("Turn it on again to carry on.")
             case let .low(name, percent):
-                title = L10n.t("%@: battery at %ld %%", name, percent)
+                title = L10n.t("%@: battery at %ld%%", name, percent)
                 detail = L10n.t("Time to charge it soon.")
             }
             GameHint.show(title: title, detail: detail, on: GameDisplay.gameScreen)
@@ -1572,7 +1572,7 @@ struct ControllerStatus: Equatable {
     var label: String {
         var parts = [Self.shortName(name)]
         if let player { parts.insert(String(player), at: 0) }
-        if let battery { parts.append("\(Int((battery * 100).rounded())) %") }
+        if let battery { parts.append(Format.percent(Int((battery * 100).rounded()))) }
         return parts.joined(separator: " · ")
     }
 

@@ -67,6 +67,8 @@ struct Game: Identifiable, Hashable {
     /// Installed, with an update Steam has to download before it starts: what's left of it
     /// (0 while Steam hasn't worked the size out).
     var pendingUpdate: Int64?
+    /// … and what it comes to in all, with what's down already. Only Steam says that.
+    var updateSize: Int64?
     /// Name of the folder under steamapps/common (needed to ask Steam for a download).
     var installDirName = ""
     /// Steam also sells a macOS version (which may or may not run on current Macs).
@@ -609,6 +611,7 @@ enum LibraryScanner {
         if install == .installed {
             game.pendingUpdate = UpdateState(flags: flags, toDownload: toDownload, downloaded: downloaded,
                                              targetBuild: state["targetbuildid"]?.string, build: state["buildid"]?.string).pending
+            if game.pendingUpdate != nil, toDownload > 0 { game.updateSize = toDownload.clampedBytes }
         }
         game.downloadPaused = flags & 512 != 0
         // UpdateResult 12: Steam's "not enough disk space".

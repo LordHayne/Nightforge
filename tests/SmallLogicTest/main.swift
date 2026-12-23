@@ -37,13 +37,14 @@ struct SmallLogicTest {
 
     static func downloadLines() {
         UserDefaults.standard.set("english", forKey: AppLanguage.storageKey)
-        check(DownloadsPanel.status(fraction: 0.37, total: 0, rate: nil).progress == "37 %", "no size known: the percent alone")
+        check(DownloadsPanel.status(fraction: 0.37, total: 0, rate: nil).progress == "37%", "no size known: the percent alone")
         let sized = DownloadsPanel.status(fraction: 0.5, total: 2_000_000_000, rate: nil)
-        check(sized.progress.hasPrefix("50 % of ") && sized.speed == nil, "with a size: \(sized)")
-        check(DownloadsPanel.status(fraction: 0, total: 1, rate: nil).progress.hasPrefix("0 %"), "just begun")
-        check(DownloadsPanel.status(fraction: 1, total: 1, rate: nil).progress.hasPrefix("100 %"), "the end")
+        check(sized.progress.hasPrefix("50% of ") && sized.speed == nil, "with a size: \(sized)")
+        check(DownloadsPanel.status(fraction: 0, total: 1, rate: nil).progress.hasPrefix("0%"), "just begun")
+        check(DownloadsPanel.status(fraction: 1, total: 1, rate: nil).progress.hasPrefix("100%"), "the end")
         UserDefaults.standard.set("german", forKey: AppLanguage.storageKey)
         check(!DownloadsPanel.status(fraction: 0.5, total: 2_000_000_000, rate: nil).progress.contains("%@"), "in German too, with no placeholder left")
+        check(DownloadsPanel.status(fraction: 0.5, total: 0, rate: nil).progress == "50 %" && Format.percent(7) == "7 %", "German puts a space before the sign")
         UserDefaults.standard.removeObject(forKey: AppLanguage.storageKey)
 
         check(DownloadsButton.progress([]) == 0, "nothing downloading: 0, not a division by nothing")
@@ -64,7 +65,7 @@ struct SmallLogicTest {
             }
         }
         UserDefaults.standard.set("english", forKey: AppLanguage.storageKey)
-        check(LaunchPhase.updating(0.42).title == "Updating … 42 %", "how far an update is: \(LaunchPhase.updating(0.42).title)")
+        check(LaunchPhase.updating(0.42).title == "Updating … 42%", "how far an update is: \(LaunchPhase.updating(0.42).title)")
         check(LaunchPhase.retrying("DXVK").title.contains("DXVK"), "which way it tries next")
         // The curtain's line (the user, 22.11.2026: "at a console nobody wants to know what happens technically"): none
         // while Nightforge only works, the light on the seam says it's under way; a line where the player has something to
@@ -86,7 +87,7 @@ struct SmallLogicTest {
         UserDefaults.standard.set("german", forKey: AppLanguage.storageKey)
         check(LaunchPhase.steamPreparing.curtainTitle == "Steam bereitet das Spiel vor …", "in German: \(LaunchPhase.steamPreparing.curtainTitle ?? "nil")")
         UserDefaults.standard.set("english", forKey: AppLanguage.storageKey)
-        check(LaunchPhase.updating(0.42).curtainTitle == "Updating … 42 %" && LaunchPhase.updating(nil).curtainTitle == "Updating …",
+        check(LaunchPhase.updating(0.42).curtainTitle == "Updating … 42%" && LaunchPhase.updating(nil).curtainTitle == "Updating …",
               "an update keeps its figures")
         check([LaunchPhase.settingUp, .settingUpDotNet, .settingUpWindowsParts("vcredist"), .settingUpWindowsParts(nil)].allSatisfy(\.onlyTheFirstTime)
               && !LaunchPhase.startingSteam.onlyTheFirstTime && !LaunchPhase.restartingSteam.onlyTheFirstTime, "what's done once per game")

@@ -275,6 +275,7 @@ struct UpdateStateTest {
         check(palworld?.name == "Palworld" && palworld?.install == .installed && palworld?.sizeOnDisk == 31_755_444_704,
               "the first library's copy, installed, with its size")
         check(palworld?.pendingUpdate == 400, "an update to another build, what's left of it: \(palworld?.pendingUpdate ?? -1)")
+        check((palworld?.updateSize ?? 0) > 400 && byID[6200]?.updateSize == nil, "… and what it comes to in all: \(palworld?.updateSize ?? -1)")
         check(palworld?.installDir == steamapps.appendingPathComponent("common/Palworld", isDirectory: true)
               && palworld?.installDirName == "Palworld" && palworld?.steamExeWindowsPath == #"C:\Program Files (x86)\Steam\steam.exe"#,
               "where it lies and which Steam starts it")

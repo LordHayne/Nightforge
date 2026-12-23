@@ -53,6 +53,14 @@ func after(_ seconds: TimeInterval) -> Date { start.addingTimeInterval(seconds) 
     let later = list(smaller, player: [own(.steam(1), .loading(80))], before: now)
     check(later.loading.first { $0.id == .steam(1) }?.size == 4_560, "the size is the whole one's")
 
+    // Opened in the middle of it: the size is what the percent is a share of, not what's left.
+    var halfway = games
+    (halfway[0].update, halfway[0].whole) = (1_000, 5_000)
+    check(list(halfway, player: [own(.steam(1), .loading(80))]).loading.first?.size == 5_000, "80 % of the whole, not of the rest")
+    halfway[0].whole = 300
+    halfway[0].update = 300
+    check(list(halfway, before: now).waiting.first { $0.id == .steam(1) }?.size == 300, "the next, smaller update has its own size")
+
     // Through: under "Done", the newest first, until nothing is open.
     var through = games
     through[1].update = nil
@@ -175,6 +183,8 @@ func after(_ seconds: TimeInterval) -> Date { start.addingTimeInterval(seconds) 
     await model.playerUpdates.lookAtSteam()
     await ModelWorld.settle()
     await scanSettled(model)
+    check(board.list.loading.map(\.size) == [1_000_000] && UpdatesPanel.state(board.list.loading[0], waiting: false)?.contains(Format.percent(25)) == true, "its size is the whole's: \(board.list.loading)")
+    check(CoverCard.installedWords(updateOpen: true, updating: true) != CoverCard.installedWords(updateOpen: true, updating: false), "VoiceOver: it updates, or it waits")
     check(board.list.loading.map(\.percent) == [25] && board.list.waiting.map(\.name) == ["Also waits"], "the player's update loads: \(board.list)")
     (redrawn, modelRedrawn) = (0, 0)
     for step in 0..<20 {

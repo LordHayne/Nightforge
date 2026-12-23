@@ -169,7 +169,7 @@ struct ControllerTestView: View {
             }
             if let battery = tester.battery {
                 Text("·").foregroundStyle(Color.white.opacity(0.2))
-                Text(L10n.t("Battery %ld %%", Int((battery * 100).rounded()))).foregroundStyle(Theme.muted.opacity(0.85))
+                Text(L10n.t("Battery %ld%%", Int((battery * 100).rounded()))).foregroundStyle(Theme.muted.opacity(0.85))
             }
         }
         .font(size: 12, weight: .semibold).monospacedDigit()

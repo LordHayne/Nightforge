@@ -177,8 +177,8 @@ struct BattleNetStage2Test {
             "Battle.net downloads in the background. The game appears in your library when it's done.", "%@ is installed",
             "The installer isn't signed by Blizzard, so Nightforge didn't open it. Blizzard's download page is open instead.",
             "Nightforge couldn't get Blizzard's installer. Blizzard's download page is open: get Battle.net from there.",
-            "Install Games", "Install in Battle.net", "Get over Steam", "Everything on this list is on your Mac already.",
-            "Blizzard does the download in Battle.net. Overwatch has no Mac version: it comes over Steam.",
+            "Install Games", "Install in Battle.net", "Get from Steam", "Everything on this list is on your Mac already.",
+            "Blizzard does the download in Battle.net. Overwatch has no Mac version: it comes through Steam.",
         ]
         for language in ["english", "german"] {
             UserDefaults.standard.set(language, forKey: AppLanguage.storageKey)

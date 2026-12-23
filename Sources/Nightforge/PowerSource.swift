@@ -117,7 +117,7 @@ struct ChargerPill: View {
 
     private var label: String {
         if let watts = power.adapterWatts { return "\(watts) W" }
-        if let level = power.level { return "\(Int((level * 100).rounded())) %" }
+        if let level = power.level { return Format.percent(Int((level * 100).rounded())) }
         return ""
     }
 

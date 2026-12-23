@@ -24,7 +24,7 @@ struct LibraryMenuAnchors: PreferenceKey {
 }
 
 /// The library's row under its title: the store (with games from two stores or more), the order and
-/// the filters as chips, then the filters that are on, each with its ✕, and "Clear filters" while
+/// the filters as chips, then the filters that are on, each with its ✕, and "Clear Filters" while
 /// anything narrows the games. One line also at 980 pt. During a search everything rests and the
 /// row says so.
 struct LibraryFilterRow: View {
@@ -33,7 +33,7 @@ struct LibraryFilterRow: View {
     var body: some View {
         HStack(spacing: 10) {
             if !Search.key(model.searchText).isEmpty {
-                Label(L10n.t("The search finds all %ld games – filters and store rest until you clear it.", model.visibleCount),
+                Label(L10n.t("The search covers your whole library – filters and store rest until you clear it."),
                       systemImage: "line.3.horizontal.decrease")
                     .font(size: 13, weight: .medium)
                     .foregroundStyle(Theme.muted)
@@ -131,7 +131,7 @@ private struct ClearFiltersChip: View {
         Button { model.clearFilters() } label: {
             HStack(spacing: 6) {
                 Image(systemName: "arrow.counterclockwise").font(size: 11, weight: .bold)
-                Text(L10n.t("Clear filters"))
+                Text(L10n.t("Clear Filters"))
             }
             .font(size: 13, weight: .semibold)
             .foregroundStyle(Theme.ink.opacity(0.88))

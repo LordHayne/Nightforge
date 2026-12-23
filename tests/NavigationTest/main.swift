@@ -85,7 +85,7 @@ struct NavigationTest {
         check(MacIntegration.recentGames(many).count == MacIntegration.dockLimit, "five at most")
 
         // The hint bar's controller line.
-        check(ControllerStatus(name: "DualSense Wireless Controller", battery: 0.8).label == "DualSense · 80 %", "DualSense · 80 %")
+        check(ControllerStatus(name: "DualSense Wireless Controller", battery: 0.8).label == "DualSense · " + Format.percent(80), "name and battery")
         check(ControllerStatus(name: "Xbox Wireless Controller", battery: nil).label == "Xbox", "no battery reported: the name alone")
         check(ControllerStatus(name: "DualSense Wireless Controller", battery: 0.1).isLow, "below 20 % is low")
         check(!ControllerStatus(name: "DualSense Wireless Controller", battery: 0.1, charging: true).isLow, "not while charging")

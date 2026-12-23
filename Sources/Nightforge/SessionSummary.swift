@@ -72,7 +72,7 @@ struct SessionSummarySheet: View {
     @State private var saved = false
     /// "Didn't start" moved the next start on to another way (LaunchHealth).
     @State private var nextWay = false
-    /// "Use “Most compatible” next time" was pressed.
+    /// "Use “Most compatible” Next Time" was pressed.
     @State private var compatibleNext = false
     @State private var cloud: CloudSaves.State?
     /// Steam took longer than a minute to confirm the upload: say it carries on by itself.
@@ -130,7 +130,7 @@ struct SessionSummarySheet: View {
                             .buttonStyle(GlassTextButtonStyle(prominent: true))
                             .padFocus("session.saveIssues", cornerRadius: 21, activate: { save(good: false) })
                         if suggestsCompatible {
-                            Button(L10n.t("Use “Most compatible” next time"), action: useCompatible)
+                            Button(L10n.t("Use “Most compatible” Next Time"), action: useCompatible)
                                 .buttonStyle(GlassTextButtonStyle())
                                 .help(GraphicsPreset.compatible.help)
                                 .padFocus("session.compatible", cornerRadius: 21, activate: useCompatible)

@@ -70,9 +70,9 @@ struct PadRulesTest {
         check(Set((1...4).map { "\(PlayerLight.color(player: $0)!)" }).count == 4, "four different colours")
         check(PlayerLight.color(player: 0) == nil && PlayerLight.color(player: 5) == nil, "no number, no colour")
 
-        check(ControllerStatus(name: "DualSense Wireless Controller", battery: 0.8, player: 1).label == "1 · DualSense · 80 %", "number, name, battery")
+        check(ControllerStatus(name: "DualSense Wireless Controller", battery: 0.8, player: 1).label == "1 · DualSense · " + Format.percent(80), "number, name, battery")
         check(ControllerStatus(name: "Xbox Wireless Controller", battery: nil, player: 2).label == "2 · Xbox", "no battery reported")
-        check(ControllerStatus(name: "DualSense Wireless Controller", battery: 0.8).label == "DualSense · 80 %", "no number: as before")
+        check(ControllerStatus(name: "DualSense Wireless Controller", battery: 0.8).label == "DualSense · " + Format.percent(80), "no number: as before")
         let unordered = [ControllerStatus(name: "a", battery: nil), ControllerStatus(name: "b", battery: nil, player: 2),
                          ControllerStatus(name: "c", battery: nil), ControllerStatus(name: "d", battery: nil, player: 1)]
         check(ControllerStatus.inPlayerOrder(unordered).map(\.name) == ["d", "b", "a", "c"], "player 1 first, those without a number last in their order")

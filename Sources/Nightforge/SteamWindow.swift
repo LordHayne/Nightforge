@@ -2,7 +2,7 @@ import AppKit
 
 /// Steam's own windows (its sign-in, a demo's install dialog) in front of Nightforge. Since macOS 14
 /// an app can't push itself to the front, and Steam's sign-in opened behind Nightforge's window
-/// (29.10.2026) – "Show Steam window again" didn't change that. Nightforge, while it's the active
+/// (29.10.2026) – "Show Steam Window Again" didn't change that. Nightforge, while it's the active
 /// app, hands activation over to the process that shows the window, like it does for games.
 enum SteamWindow {
     /// The process showing Steam's window: the front one of Steam's browser processes' windows

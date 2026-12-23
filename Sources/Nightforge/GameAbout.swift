@@ -253,7 +253,7 @@ struct ScreenshotStrip: View {
         .buttonStyle(.plain)
         .shadow(color: .black.opacity(0.35), radius: 10, y: 6)
         .help(L10n.t("Show big"))
-        .accessibilityLabel(more.map { L10n.t("%ld more pictures", $0) } ?? L10n.t("Screenshot %ld", index + 1))
+        .accessibilityLabel(more.map { $0 == 1 ? L10n.t("1 more picture") : L10n.t("%ld more pictures", $0) } ?? L10n.t("Screenshot %ld", index + 1))
         .padFocus("detail.shot.\(index)", cornerRadius: 14, activate: open)
     }
 }

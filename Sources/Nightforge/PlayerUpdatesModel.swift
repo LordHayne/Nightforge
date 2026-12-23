@@ -14,8 +14,15 @@ extension LibraryModel {
     /// a third takes that back. `wantsPlay`: pressed as "Play" elsewhere – it loads and then starts.
     func playOrUpdate(_ game: Game, wantsPlay: Bool) {
         let id = game.gameID
-        switch PlayerUpdateRules.press(playerUpdates.update(of: id), canLoad: updatesAlone(game), gaveUp: playerUpdates.gaveUp[id] != nil,
-                                       wantsPlay: wantsPlay, now: Date()) {
+        let press = PlayerUpdateRules.press(playerUpdates.update(of: id), canLoad: updatesAlone(game), gaveUp: playerUpdates.gaveUp[id] != nil,
+                                            wantsPlay: wantsPlay, now: Date())
+        // "Play" and nothing starts: where the line under its button isn't in sight, a short word says why.
+        defer {
+            if wantsPlay, press != .play, !buttonInSight(id), playerUpdates.update(of: id)?.startsAfter == true {
+                Toasts.shared.show(L10n.t("%@ starts after its update", game.name))
+            }
+        }
+        switch press {
         case .play: launchSelected()
         case .begin(let startsAfter): beginUpdate(game, startsAfter: startsAfter)
         case .startAfter(let wanted): playerUpdates.setStartsAfter(id, wanted)
@@ -27,7 +34,8 @@ extension LibraryModel {
         // Its size is known with Steam only; what can't fit isn't begun.
         let free = Self.freeSpace(at: SpaceCheck.existingFolder(for: game.installDir))
         if let pending = game.pendingUpdate, PlayerUpdateRules.shortfall(pending: pending, free: free) != nil {
-            return sayNoRoom(for: game, needs: pending, free: free)
+            errorMessage = PlayerUpdateText.noRoom(game.name, needs: pending, free: free)
+            return
         }
         // Wine is x86_64, and so are the stores' tools: without Rosetta the update never comes.
         guard rosettaReady(for: "the update of \(game.name)", then: { [weak self] in self?.beginUpdate(game, startsAfter: startsAfter) })
@@ -36,9 +44,8 @@ extension LibraryModel {
         playerUpdates.begin(game.gameID, name: game.name, startsAfter: startsAfter)
     }
 
-    private func sayNoRoom(for game: Game, needs: Int64, free: Int64) {
-        errorMessage = L10n.t("There isn't enough space for the update of %@: it needs %@, %@ is free.", game.name, Format.bytes(needs), Format.room(free))
-    }
+    /// The game's big button is on the screen, with the line under it that says what its update does.
+    private func buttonInSight(_ id: GameID) -> Bool { selected?.gameID == id && (route == .home || route.isDetail) }
 }
 
 extension LibraryModel: PlayerUpdateWork {
@@ -113,7 +120,7 @@ extension LibraryModel: PlayerUpdateWork {
 
     func updateEnded(_ update: PlayerUpdate, _ end: PlayerUpdateEnd) {
         let game = allGames.first { $0.gameID == update.id }
-        let inSight = selected?.gameID == update.id && (route == .home || route.isDetail)
+        let inSight = buttonInSight(update.id)
         switch end {
         case .updated:
             break
@@ -123,7 +130,8 @@ extension LibraryModel: PlayerUpdateWork {
             errorMessage = L10n.t("The update of %@ stopped: %@. Press Update to carry on where it stopped.", update.name, reason)
         case .steam(.noRoom):
             if let game {
-                sayNoRoom(for: game, needs: game.pendingUpdate ?? 0, free: Self.freeSpace(at: SpaceCheck.existingFolder(for: game.installDir)))
+                errorMessage = PlayerUpdateText.noRoom(game.name, needs: PlayerUpdateRules.needs(LibraryScanner.updateState(of: game), pending: game.pendingUpdate),
+                                                       free: Self.freeSpace(at: SpaceCheck.existingFolder(for: game.installDir)))
             }
         case .offline, .steam:
             // On its page the line under the button says it.
@@ -145,9 +153,16 @@ enum PlayerUpdateText {
     static func button(_ phase: PlayerUpdate.Phase) -> String {
         switch phase {
         case .waiting: return L10n.t("Update waiting")
-        case .loading(let percent?): return L10n.t("Updating · %ld %%", percent)
+        case .loading(let percent?): return L10n.t("Updating · %ld%%", percent)
         case .loading(nil): return L10n.t("Updating …")
         }
+    }
+
+    /// Both figures only when they say why: Steam also stops for room at less than it told us it needs.
+    static func noRoom(_ name: String, needs: Int64, free: Int64) -> String {
+        needs > free
+            ? L10n.t("There isn't enough space for the update of %@: it needs %@, %@ is free.", name, Format.bytes(needs), Format.room(free))
+            : L10n.t("Steam has too little space for the update of %@. %@ is free – make some room, then press Update again.", name, Format.room(free))
     }
 
     /// Why it waits, if it does, and what the next press does.
@@ -157,11 +172,12 @@ enum PlayerUpdateText {
             switch what {
             case .steam: parts.append(L10n.t("Waiting for Steam."))
             case .others: parts.append(L10n.t("%@ is loading something else first.", update.id.provider.label))
+            case .move: parts.append(L10n.t("Loads once the game being moved has arrived."))
             case .game: parts.append(L10n.t("Loads once the running game is closed."))
             case .macSteam: parts.append(L10n.t("Loads once Steam for Mac is done."))
             }
         }
-        parts.append(update.startsAfter ? L10n.t("Starts afterwards. Press again to take that back.") : L10n.t("Press again to start it afterwards."))
+        parts.append(update.startsAfter ? L10n.t("Starts afterwards. Press again to take that back.") : L10n.t("Press again to play once it's done."))
         return parts.joined(separator: " ")
     }
 

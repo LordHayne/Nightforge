@@ -231,7 +231,7 @@ private struct AllGamesStageTile: View {
                 .font(size: 34, weight: .semibold, scales: false)
                 .foregroundStyle(Theme.ink.opacity(0.85))
             Spacer()
-            Text(L10n.t("All %ld games", count))
+            Text(count == 1 ? L10n.t("Your game") : L10n.t("All %ld games", count))
                 .displayFont(26)
                 .foregroundStyle(Theme.ink)
                 .lineLimit(2)

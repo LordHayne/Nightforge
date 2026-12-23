@@ -62,8 +62,9 @@ struct LibraryReveal: Identifiable, Equatable {
     var headline: String {
         switch total {
         case 0: return L10n.t("Steam is connected")
-        case 1: return L10n.t("%ld of your 1 game runs here", running)
-        default: return L10n.t("%ld of your %ld games run here", running, total)
+        case 1: return running == 1 ? L10n.t("Your game runs here") : L10n.t("1 game in your library")
+        default: return running == 1 ? L10n.t("1 of your %ld games runs here", total)
+            : L10n.t("%ld of your %ld games run here", running, total)
         }
     }
 }
@@ -199,7 +200,8 @@ struct LibraryRevealView: View {
 
     /// Why: anti-cheat (some on GeForce Now instead).
     private var notRunning: String {
-        reveal.cloud > 0
+        reveal.cloud == 1 ? L10n.t("Their anti-cheat needs Windows itself – 1 of them plays on GeForce Now instead.")
+            : reveal.cloud > 1
             ? L10n.t("Their anti-cheat needs Windows itself – %ld of them play on GeForce Now instead.", reveal.cloud)
             : L10n.t("Their anti-cheat needs Windows itself.")
     }

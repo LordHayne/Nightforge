@@ -4,7 +4,7 @@ import AppKit
 /// (GameMenuLayer), so mouse and controller can't drift apart. A new entry is a case here, its line
 /// in `GameMenu.actions`, its title and symbol, and what it does in `LibraryModel.perform`.
 enum GameAction: String, CaseIterable {
-    case geforceNow, switchToGame, play, download, addForFree, storePage, tryAnyway
+    case geforceNow, switchToGame, play, download, resumeDownload, addForFree, storePage, tryAnyway
     case addLater, removeLater, pin, unpin, removeFromHome, move, reveal, hide, unhide
     case addShortcut, showShortcut, uninstall, cancelDownload
 
@@ -16,6 +16,7 @@ enum GameAction: String, CaseIterable {
         case .play: return demo ? L10n.t("Play Demo") : L10n.t("Play")
         case .download where game.installsInBattleNet: return L10n.t("Install in Battle.net")
         case .download: return demo ? L10n.t("Download Demo") : L10n.t("Download")
+        case .resumeDownload: return L10n.t("Continue Download")
         case .addForFree: return L10n.t("Add for Free")
         case .storePage: return game.provider.viewInStore
         case .tryAnyway: return game.install == .installed ? L10n.t("Play Anyway") : L10n.t("Download Anyway")
@@ -25,11 +26,11 @@ enum GameAction: String, CaseIterable {
         case .unpin: return L10n.t("Unpin from Home")
         case .removeFromHome: return L10n.t("Remove from Home")
         case .move: return L10n.t("Move to …")
-        case .reveal: return L10n.t("Show game folder in Finder")
-        case .hide: return L10n.t("Hide from library")
-        case .unhide: return L10n.t("Show in library again")
+        case .reveal: return L10n.t("Show Game Folder in Finder")
+        case .hide: return L10n.t("Hide from Library")
+        case .unhide: return L10n.t("Show in Library Again")
         case .addShortcut: return L10n.t("Add to Applications")
-        case .showShortcut: return L10n.t("In Applications – show it")
+        case .showShortcut: return L10n.t("Show in Applications")
         case .uninstall: return L10n.t("Uninstall …")
         case .cancelDownload: return L10n.t("Cancel Download")
         }
@@ -40,6 +41,7 @@ enum GameAction: String, CaseIterable {
         case .geforceNow: return "cloud.fill"
         case .switchToGame, .play: return "play.fill"
         case .download, .addForFree: return "arrow.down"
+        case .resumeDownload: return "arrow.clockwise"
         case .storePage: return "cart"
         case .tryAnyway: return "exclamationmark.triangle"
         case .addLater: return "bookmark"
@@ -66,6 +68,8 @@ enum GameMenu {
     /// What the list needs to know besides the game: LibraryModel's answers.
     struct State: Equatable {
         var running = false
+        /// It's starting, being uninstalled or asked for its size: the big button does nothing new, so no entry stands for it.
+        var busy = false
         var later = false
         var canMarkLater = false
         var pinned = false
@@ -84,11 +88,19 @@ enum GameMenu {
     /// uninstall last.
     static func actions(for game: Game, _ state: State) -> [GameAction] {
         var list: [GameAction] = []
+        // In the big button's order (LibraryModel.primaryAction).
         switch game.install {
+        case _ where state.busy:
+            break
+        case .installed where state.running:
+            list.append(.switchToGame)
         case _ where game.playsInCloud:
             list.append(.geforceNow)
-        case .installed where (game.antiCheatBlock == nil && !game.isVROnly) || state.running:
-            list.append(state.running ? .switchToGame : .play)
+        case .installed where game.antiCheatBlock == nil && !game.isVROnly:
+            list.append(.play)
+        // Steam stopped it for lack of room and never carries on by itself.
+        case .downloading where game.downloadNeedsSpace != nil:
+            list.append(.resumeDownload)
         case .notInstalled where !game.isVROnly && game.antiCheatBlock == nil && game.missingDrive == nil:
             list.append(.download)
         case .inStore:
@@ -97,7 +109,7 @@ enum GameMenu {
         default:
             break
         }
-        if game.antiCheatBlock?.notYet != nil, !state.running, game.missingDrive == nil,
+        if game.antiCheatBlock?.notYet != nil, !state.running, !state.busy, game.missingDrive == nil,
            game.install == .installed || game.install == .notInstalled {
             list.append(.tryAnyway)
         }
@@ -147,7 +159,8 @@ enum GameMenuPlacement {
 extension LibraryModel {
     /// What the list shows for `game` right now.
     func menuState(for game: Game) -> GameMenu.State {
-        GameMenu.State(running: isRunning(game), later: isLater(game), canMarkLater: canMarkLater(game),
+        GameMenu.State(running: isRunning(game), busy: launchingID == game.id || uninstallingID == game.id || sizingID == game.id,
+                       later: isLater(game), canMarkLater: canMarkLater(game),
                        pinned: isPinned(game), canPin: canPin(game), onHome: route == .home && isOnHome(game), hidden: isHidden(game),
                        canMove: canMove(game), canUninstall: canUninstall(game),
                        hasShortcut: game.isInstalled && GameShortcut.exists(for: game))
@@ -189,7 +202,7 @@ extension LibraryModel {
             if let index = games.firstIndex(where: { $0.holds(game.id) }) { select(index) }
         }
         switch action {
-        case .geforceNow, .switchToGame, .play, .download, .addForFree:
+        case .geforceNow, .switchToGame, .play, .download, .resumeDownload, .addForFree:
             pick()
             primaryAction(wantsPlay: action == .play)
         case .tryAnyway:

@@ -85,6 +85,9 @@ enum Format {
         bytes > 0 ? bytes.formatted(.byteCount(style: .file).locale(L10n.locale)) : "–"
     }
 
+    /// "38%", in German "38 %", as each language writes it.
+    static func percent(_ whole: Int) -> String { L10n.t("%ld%%", whole) }
+
     /// Room on a disk: none left is "0 GB", not the dash of a size nobody knows.
     static func room(_ bytes: Int64) -> String { bytes > 0 ? Self.bytes(bytes) : "0 GB" }
 

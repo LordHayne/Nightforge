@@ -269,7 +269,13 @@ import SwiftUI
     // A game moving: what Steam would be stopped for has to wait, and nothing else moves or goes.
     let progress = CopyProgress()
     model.move = GameMove(game: safe, drive: "T7", progress: progress)
+    // The hint bar asks at every drawing: only a press hears about it.
+    Toasts.shared.dismiss()
+    check(model.heldByMove(safe) && Toasts.shared.current == nil, "asked by a view: no message")
+    check(!model.menuActions(for: safe).isEmpty && Toasts.shared.current == nil, "nor by the quick menu")
     check(model.waitsForMove(safe), "the moving game waits")
+    check(Toasts.shared.current != nil, "a press says why")
+    Toasts.shared.dismiss()
     check(model.waitsForMove(game(model, "Folder Gone")!), "another game of the same Steam too: Steam is closed")
     check(!model.canMove(game(model, "Folder Gone")!), "one move at a time")
     check(!model.canUninstall(safe), "no uninstall meanwhile")

@@ -163,7 +163,7 @@ struct PhoneSignInPages {
         let form = page(store: store, storePage: storePage, token: token, mistake: nil)
         let retry = page(store: store, storePage: storePage, token: token,
                          mistake: L10n.t("That wasn't %@'s address. Copy the whole address of the page %@ ended on.", store, store))
-        let done = shell("<h1>\(escape(L10n.t("All done")))</h1><p>\(escape(L10n.t("Nightforge carries on from here, you can put your phone down.")))</p>")
+        let done = shell("<h1>\(escape(L10n.t("All done")))</h1><p>\(escape(L10n.t("Nightforge carries on from here. You can put your phone down.")))</p>")
         return Self(form: response("200 OK", form), retry: response("422 Unprocessable Content", retry),
                     done: response("200 OK", done), closed: response("404 Not Found", shell("<h1>Nightforge</h1>")))
     }

@@ -28,8 +28,8 @@ final class SetupModel: ObservableObject {
             case .begin: return L10n.t("Let's Go")
             case .leaveLaunchers: return L10n.t("Continue")
             case .installRosetta: return L10n.t("Install Rosetta")
-            case .showSteam: return L10n.t("Show Steam window again")
-            case .retry: return L10n.t("Try again")
+            case .showSteam: return L10n.t("Show Steam Window Again")
+            case .retry: return L10n.t("Try Again")
             case .skip: return L10n.t("Skip")
             case .play: return L10n.t("Let's Play")
             }
