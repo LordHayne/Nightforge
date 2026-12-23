@@ -86,8 +86,23 @@ Das Wort für Ⓑ kommt jetzt aus derselben Regel wie der Druck (`PadRules.back`
 
 **Menü im Spiel zu groß:** Zwei Vergrößerungen lagen übereinander. Die Maße des Menüs sind schon die eines Fernsehers, dazu kam die Textstufe für
 Fernseher (1,35). Auf 1080p ist es ein Drittel des Bildes breit.
-- [ ] Drei Varianten liegen bei Thomas zur Wahl: schmales Blatt, Karte oben rechts, Leiste unten.
-- [ ] In jeder: „Bildschirmfoto“ nur, wenn die Erlaubnis da ist, keine Erklärung im Menü. „Gilt ab dem nächsten Start.“ höchstens einmal.
+Thomas hat die Karte oben rechts gewählt (22:54, `docs/ENTWURF-OVERLAY.md` Abschnitt 10).
+- [ ] Geschrieben: ein Viertel der Breite, eine Liste, keine Kästen. „Bildschirmfoto“ nur mit der Erlaubnis, „Gilt ab dem nächsten Start.“
+      nur unter dem, was gerade geändert wurde. Noch bauen, ansehen, am Fernseher zeigen.
+- [ ] Wo man die Erlaubnis für Bildschirmfotos gibt, steht damit nirgends mehr. Ein Platz in den Einstellungen fehlt.
+
+**Ein Spiel öffnet eine Webseite** (God of War, 23.12. 22:55): Das Spiel öffnete die PlayStation-Seite in Chrome und wartete darauf. Nightforge hielt
+Chrome für eine App, die sich vordrängt, hob den Vorhang und holte nach 5 Sekunden das Spiel zurück. Am Fernseher sah man kurz den Schreibtisch und
+danach nur „Auf Antwort des Authentifizierungsservers warten“.
+- [ ] Ein Browser, der ohne Zutun des Spielers nach vorn kommt, während ein Spiel läuft, hat eine Seite des Spiels: nicht verdecken, sondern sagen.
+      Vorschlag für Thomas (erst Bild, dann Bau): eine Zeile über dem Spiel, „God of War Ragnarök hat eine Seite im Browser geöffnet“, mit „Seite
+      zeigen“ und „Weiterspielen“.
+
+**God of War Ragnarök, Stand 23.12. 23:00:** Mit `SteamDeck=1` (845fe790) ist Sonys Fehler weg, das Spiel zeichnet mit 60 Bildern pro Sekunde. Dafür
+verlangt es einmal die Verknüpfung von Steam und PlayStation im Browser und zeigt nach Berichten immer Xbox-Zeichen (Proton-Eintrag 8107).
+- [ ] Kommt das Pad im Spiel an? Bisher nur „H – Spiel beenden“ gesehen.
+- [ ] Entscheidung für Thomas: Sonys Laufzeit richtig installieren (dann ist die Anmeldung laut Sony freiwillig). Ihr Installer sucht nach Wine und
+      bricht dort nach Berichten ab. Nicht ohne sein Ja. Ein vorgetäuschtes PlayStation-Konto (PsPcSdkEmulator) kommt nicht in Nightforge.
 
 **Leistungsanzeige sofort im Spiel** (Thomas zum zweiten Mal, zuerst 13.12.):
 - [ ] Metal lädt Apples Anzeige nur, wenn das Spiel sein Gerät anlegt. Ein- und ausblenden geht danach jederzeit, aber nur im Prozess des

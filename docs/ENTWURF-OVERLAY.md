@@ -376,6 +376,20 @@ Klang nach dem Ändern, nicht gebaut). Liste in `docs/TODO.md` unter „Großes 
 
 ---
 
+## 10. Die Karte oben rechts (Entscheidung 23.12.)
+
+Nach dem Fernsehtest fand der Nutzer die Leiste aus Abschnitt 9 „viel zu groß“. Gewählt hat er aus drei Skizzen die Karte
+oben rechts, nur so hoch wie ihr Inhalt. Sie ersetzt die Leiste; Lichtnaht, Kästen und die Zeile mit Ⓐ und Ⓑ sind weg.
+
+- **Größe:** ein Viertel der Breite (`OverlayMetrics.bar`: 480 von 1920 Punkten am Fernseher, 352 von 1512 am MacBook).
+  Die Textstufe des Fernsehers zählt hier nicht mehr mit, sie lag seit dem 13.12. zusätzlich auf Maßen, die schon die eines
+  Fernsehers sind. „Größerer Text“ wirkt weiter.
+- **Reihenfolge:** Uhr und Akku, Spielname, „Weiterspielen“, Lautstärke, Grafik, Leistungsanzeige, Bildschirmfoto, Download,
+  „Zu Nightforge“, „Spiel beenden“. Eine Zeile je Punkt, was hier nichts bedeutet, fehlt.
+- **Worte:** „Gilt ab dem nächsten Start.“ steht nur unter dem, was gerade geändert wurde. „Bildschirmfoto“ zeigt sich nur
+  mit der Erlaubnis „Bildschirmaufnahme“. Dass ein Spiel steht, sagt das Menü nicht; läuft es darunter weiter, schon.
+- **Nichts rollt:** Auch mit allem zugleich passt die Liste auf 720p mit größerem Text (`tests/MenuTextTest`).
+
 ## Quellen
 
 1. Apple, Use Game Mode: https://support.apple.com/en-us/105118 (Command-Esc, Ecke, Home-Taste „might“, Stand 14.9.2026).
