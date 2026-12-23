@@ -3457,7 +3457,12 @@ final class LibraryModel: ObservableObject {
         for game in downloads where game.downloadNeedsSpace == nil {
             guard case .downloading(let fraction?) = game.install, game.sizeOnDisk > 0 else { continue }
             var rate = downloadRates[game.gameID] ?? DownloadRate()
-            rate.add(bytes: fraction * Double(game.sizeOnDisk), at: LibraryScanner.stagingMeasured(game, now: now) ?? now)
+            let bytes = fraction * Double(game.sizeOnDisk)
+            switch LibraryScanner.logged(game, now: now) {
+            case .fetching(let done, _, let speed)?: rate.report(bytes: Double(done), speed: speed, at: now)
+            case .applying?, .stopped?: rate.report(bytes: bytes, speed: nil, at: now)
+            case nil: rate.add(bytes: bytes, at: LibraryScanner.stagingMeasured(game, now: now) ?? now)
+            }
             rates[game.gameID] = rate
         }
         if rates != downloadRates { downloadRates = rates }

@@ -556,11 +556,14 @@ enum LibraryScanner {
         if flags & 4 != 0 {
             install = .installed
         } else if toDownload > 0 || toStage > 0 {
-            // Steam writes BytesDownloaded only when a download pauses or ends: what it has unpacked says more.
-            let staged = max(state["bytesstaged"]?.string.flatMap { Double($0) } ?? 0,
-                             toStage > 0 && measureStaging ? Double(stagedSoFar(appID, in: steamapps)) : 0)
-            install = .downloading(UpdateState(flags: flags, toDownload: toDownload, downloaded: downloaded,
-                                               toStage: toStage, staged: staged).fraction ?? 0)
+            // Steam writes BytesDownloaded only when a download pauses or ends: its log says how far it is, and without that
+            // what it has unpacked.
+            let logged = measureStaging ? SteamLogProgress.look(appID: appID, steamRoot: steamRoot) : nil
+            let known = logged?.fraction ?? (logged == .stopped && toDownload > 0 && downloaded > 0 ? min(downloaded / toDownload, 0.99) : nil)
+            let staged = known != nil ? 0 : max(state["bytesstaged"]?.string.flatMap { Double($0) } ?? 0,
+                                                toStage > 0 && measureStaging ? Double(stagedSoFar(appID, in: steamapps)) : 0)
+            install = .downloading(known ?? UpdateState(flags: flags, toDownload: toDownload, downloaded: downloaded,
+                                                        toStage: toStage, staged: staged).fraction ?? 0)
         } else {
             install = .downloading(nil)
         }
@@ -616,6 +619,7 @@ enum LibraryScanner {
                                  staged: state["bytesstaged"]?.string.flatMap { Double($0) } ?? 0)
         if update.isRunning, update.toStage > 0, game.platform != .mac {
             update.staged = max(update.staged, Double(stagedSoFar(game.appID, in: steamapps)))
+            update.logged = SteamLogProgress.look(appID: game.appID, steamRoot: game.steamRoot)
         }
         return update
     }
@@ -646,6 +650,12 @@ enum LibraryScanner {
               now.timeIntervalSince(at) < 2 * StagingSizes.interval
         else { return nil }
         return at
+    }
+
+    /// What Steam's log said of a download on the Windows side at the last look (SteamLogProgress), nothing read for it.
+    static func logged(_ game: Game, now: Date = Date()) -> SteamLogProgress.Phase? {
+        guard game.provider == .steam, game.platform != .mac else { return nil }
+        return SteamLogProgress.last(appID: game.appID, steamRoot: game.steamRoot, now: now)
     }
 
     /// A Steam download's progress from its own manifest: the downloads' look every few seconds
@@ -838,6 +848,8 @@ struct UpdateState: Equatable {
     /// game and patches – and how much of that is there (`LibraryScanner.stagedSoFar`).
     var toStage: Double = 0
     var staged: Double = 0
+    /// What Steam's log says of it: how fast it goes. How far is the unpacked share, a small download can rebuild much of a game.
+    var logged: SteamLogProgress.Phase?
 
     /// An update waits: Steam flags it, or the build it's heading for isn't the one installed.
     var isPending: Bool {
@@ -876,7 +888,11 @@ struct UpdateProgress {
         let fraction = max(self.fraction ?? 0, now)
         self.fraction = fraction
         total = update.toDownload > 0 ? update.toDownload : update.toStage
-        rate.add(bytes: fraction * total, at: date)
+        switch update.logged {
+        case .fetching(let done, _, let speed)?: rate.report(bytes: Double(done), speed: speed, at: date)
+        case .applying?: rate.report(bytes: total, speed: nil, at: date)
+        case .stopped?, nil: rate.add(bytes: fraction * total, at: date)
+        }
     }
 
     /// "12.4 MB/s · 4 min left", once a few looks show it.

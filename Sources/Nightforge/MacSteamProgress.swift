@@ -73,19 +73,27 @@ enum MacSteamProgress {
     static func received(since: Date, log: String, now: Date) -> Int64 {
         var points: [(date: Date, bytesPerSecond: Double)] = []
         for line in log.split(whereSeparator: \.isNewline) {
-            let marker = line.range(of: "Current download rate: ")
-                ?? (line.contains("download connections") ? line.range(of: ", now ") : nil)
-            guard let marker, let date = date(line), date >= since,
-                  let mbps = Double(line[marker.upperBound...].prefix { $0.isNumber || $0 == "." })
-            else { continue }
+            guard let mbps = loggedRate(line), let date = date(line), date >= since else { continue }
             points.append((date, mbps * 1_000_000 / 8))
         }
+        return sum(points, since: since, now: now)
+    }
+
+    /// The megabits per second a line of the content log gives, nil for any other line.
+    static func loggedRate(_ line: Substring) -> Double? {
+        let marker = line.range(of: "Current download rate: ")
+            ?? (line.contains("download connections") ? line.range(of: ", now ") : nil)
+        return marker.flatMap { Double(line[$0.upperBound...].prefix { $0.isNumber || $0 == "." }) }
+    }
+
+    /// What rates add up to between `since` and `now`; the last one counts on for a minute and a half.
+    static func sum(_ points: [(date: Date, bytesPerSecond: Double)], since: Date, now: Date) -> Int64 {
         guard let first = points.first, let last = points.last else { return 0 }
         var total = first.date.timeIntervalSince(since) * first.bytesPerSecond / 2
         for (a, b) in zip(points, points.dropFirst()) {
             total += b.date.timeIntervalSince(a.date) * b.bytesPerSecond
         }
-        total += min(now.timeIntervalSince(last.date), 90) * last.bytesPerSecond
+        total += min(max(now.timeIntervalSince(last.date), 0), 90) * last.bytesPerSecond
         return total.clampedBytes
     }
 
@@ -100,7 +108,7 @@ enum MacSteamProgress {
         return line.split(separator: ",").dropFirst().first.flatMap { Int64($0) }
     }
 
-    private static func tail(of url: URL, bytes: UInt64 = 262_144) throws -> String {
+    static func tail(of url: URL, bytes: UInt64 = 262_144) throws -> String {
         let handle = try FileHandle(forReadingFrom: url)
         defer { try? handle.close() }
         let size = try handle.seekToEnd()
@@ -117,7 +125,7 @@ enum MacSteamProgress {
     }()
 
     /// "[2026-10-26 11:10:12] …"
-    private static func date(_ line: Substring) -> Date? {
+    static func date(_ line: Substring) -> Date? {
         guard line.hasPrefix("["), let close = line.firstIndex(of: "]") else { return nil }
         return formatter.date(from: String(line[line.index(after: line.startIndex)..<close]))
     }

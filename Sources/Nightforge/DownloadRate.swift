@@ -1,7 +1,7 @@
 import Foundation
 
-/// How fast a download goes and how long it still takes. Steam has no queue to ask, so this comes
-/// from the progress Nightforge reads from the appmanifest every few seconds.
+/// How fast a download goes and how long it still takes: as Steam's content log says it (`report`), or worked out from the
+/// progress of the last looks (`add`), where nothing says it.
 struct DownloadRate: Equatable {
     struct Sample: Equatable {
         let date: Date
@@ -14,8 +14,19 @@ struct DownloadRate: Equatable {
     static let minimumSpan: TimeInterval = 6
 
     private(set) var samples: [Sample] = []
+    /// What Steam's log gives as the speed (`report`) stands for itself, also when it gives none yet.
+    private(set) var isReported = false
+    private var reported: Double?
+
+    /// Steam's own word on a download (SteamLogProgress): the bytes there, and the speed when it has one.
+    mutating func report(bytes: Double, speed: Double?, at date: Date = Date()) {
+        samples = [Sample(date: date, bytes: bytes)]
+        isReported = true
+        reported = speed.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
+    }
 
     mutating func add(bytes: Double, at date: Date = Date()) {
+        if isReported { self = DownloadRate() }  // counted another way from here on
         // A look with no newer measurement than the last (StagingSizes) adds nothing.
         if let last = samples.last, date <= last.date { return }
         // Less than before: the download started over (another depot, a verify).
@@ -26,6 +37,7 @@ struct DownloadRate: Equatable {
 
     /// Bytes per second, nil until two looks far enough apart show progress.
     var bytesPerSecond: Double? {
+        if isReported { return reported }
         guard let first = samples.first, let last = samples.last else { return nil }
         let span = last.date.timeIntervalSince(first.date)
         guard span >= Self.minimumSpan, last.bytes > first.bytes else { return nil }
@@ -41,7 +53,7 @@ struct DownloadRate: Equatable {
     /// "12.4 MB/s · 25 min left" – nil while there's nothing to say.
     func label(total: Double) -> String? {
         guard let rate = bytesPerSecond else { return nil }
-        let speed = Format.bytes(Int64(rate)) + "/s"
+        let speed = Format.bytes(rate.clampedBytes) + "/s"
         guard let seconds = secondsLeft(total: total) else { return speed }
         return L10n.t("%@ · %@ left", speed, Self.duration(seconds))
     }
