@@ -50,6 +50,7 @@ struct SettingsView: View {
                         }
                         GeneralSettings(part: .basic)
                     }
+                    .frame(idealHeight: 480)  // as tall as the others: the tabs stay where they are when one is chosen
                 case .controller: ScrollView { ControllerSettings() }
                         .frame(idealHeight: 480)  // every button's row scrolls
                 case .storage: StorageSettings()

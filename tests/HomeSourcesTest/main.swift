@@ -90,7 +90,7 @@ struct HomeSourcesTest {
         HomePinOrder.save(order, to: defaults)
         check(HomePinOrder.load(from: defaults) == order, "the order comes back, from any store")
         check(Set(Source.allCases.map(\.title)).count == Source.allCases.count, "each source its own name")
-        check(Source.recent.note == L10n.t("the last %ld days", HomeRail.recentDays), "the 90 days are the rail's own")
+        check(Source.recent.note == L10n.t("The last %ld days.", HomeRail.recentDays), "the 90 days are the rail's own")
     }
 
     static func eachSource() {

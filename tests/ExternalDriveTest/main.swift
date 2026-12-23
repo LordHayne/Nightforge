@@ -202,7 +202,7 @@ struct ExternalDriveTest {
         check(shown[0].games.isEmpty && shown[1].games.map(\.name) == ["Portal 2"], "with their games only (not a game on another drive, nor one not installed)")
 
         // What each format means for games, in a few words.
-        check(DriveCheck(format: "apfs", readOnly: false).verdict == L10n.t("Games fit")
+        check(DriveCheck(format: "apfs", readOnly: false).verdict == L10n.t("Suitable for games")
               && DriveCheck(format: "exfat", readOnly: false).verdict == L10n.t("exFAT: most games run")
               && DriveCheck(format: "msdos", readOnly: false).verdict == L10n.t("FAT32: no files over 4 GB")
               && DriveCheck(format: "apfs", readOnly: true).verdict == L10n.t("Read-only"), "the verdicts")

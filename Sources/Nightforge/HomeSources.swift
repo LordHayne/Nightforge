@@ -22,8 +22,8 @@ struct HomeSources: Equatable {
         /// A word on what it means, where its name doesn't say.
         var note: String? {
             switch self {
-            case .recent: return L10n.t("the last %ld days", HomeRail.recentDays)
-            case .starters: return L10n.t("fills up a short Home")
+            case .recent: return L10n.t("The last %ld days.", HomeRail.recentDays)
+            case .starters: return L10n.t("Fills up a short Home.")
             case .pinned, .downloads, .later: return nil
             }
         }

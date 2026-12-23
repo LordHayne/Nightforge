@@ -171,7 +171,7 @@ enum DriveCheck: Equatable {
     /// The verdict in a few words, beside the drive's format (Settings › Storage).
     var verdict: String {
         switch self {
-        case .fine: return L10n.t("Games fit")
+        case .fine: return L10n.t("Suitable for games")
         case .caution: return L10n.t("exFAT: most games run")
         case .fat: return L10n.t("FAT32: no files over 4 GB")
         case .readOnly: return L10n.t("Read-only")

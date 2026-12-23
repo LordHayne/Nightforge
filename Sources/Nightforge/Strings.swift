@@ -136,7 +136,7 @@ enum L10n {
             "Eine Online-Liste war älter als die, die Nightforge schon hat, und wurde ausgelassen. Nightforge behält die neuere.",
         "Nightforge can't replace itself in this folder. Download the update from the release page instead.":
             "Nightforge kann sich in diesem Ordner nicht selbst ersetzen. Lade das Update stattdessen von der Release-Seite.",
-        "Games fit": "Spiele passen",
+        "Suitable for games": "Für Spiele geeignet",
         "exFAT: most games run": "exFAT: die meisten Spiele laufen",
         "FAT32: no files over 4 GB": "FAT32: keine Dateien über 4 GB",
         "Read-only": "nur lesbar",
@@ -1872,9 +1872,9 @@ enum L10n {
         // Settings › Home
         "Pinned games": "Angeheftete Spiele",
         "Downloads in progress": "Laufende Downloads",
-        "the last %ld days": "die letzten %ld Tage",
+        "The last %ld days.": "Die letzten %ld Tage.",
         "Suggestions to start with": "Vorschläge zum Start",
-        "fills up a short Home": "füllt eine kurze Startseite auf",
+        "Fills up a short Home.": "Füllt eine kurze Startseite auf.",
         "Pinned · change the order with ↑ ↓": "Angeheftet · Reihenfolge mit ↑ ↓",
         "Pinned": "Angeheftet",
         "Move %@ up": "%@ nach oben",
