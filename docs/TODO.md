@@ -15,8 +15,8 @@ fragen) folgen als eigene 0.4.x. Die 40 geprüften Spiele aus `ENTWURF-SMARTER-S
 - [ ] Zweige zusammenführen: Audit der Anzeigen, Selbsttest (`way-check.exe` für den Release), Smart Start (nur, was belegte Fehler behebt).
 - [ ] PR 64 (GitHub-Läufe) in `main`, danach die Pakete dort bauen lassen.
 - [ ] Thomas: Listen unterschreiben (PR 40 Spieleprofile, PR 41 Bauteile).
-- [ ] Kurze Live-Liste: `docs/RELEASE-0.4.0-LIVE.md`.
-- [ ] Versionstext `docs/release-notes/v0.4.0.md`, Version in `Resources/Info.plist`, neue Bilder der Einstellungen auf Seite und README („Restart
+- [ ] Live-Runde nach `docs/RELEASE-0.4.0-LIVE.md`: Thomas rund 30 min am Fernseher, der Rest läuft ohne ihn.
+- [ ] Versionstext `docs/release-notes/v0.4.0.md` (Entwurf steht, Thomas liest ihn vor dem Release), Version in `Resources/Info.plist`, neue Bilder der Einstellungen auf Seite und README („Restart
       Nightforge“ steht dort noch).
 - [ ] Volle Kette, Probelauf von `release.yml`, dann Thomas' Ja zu Push, Merge und Tag.
 
