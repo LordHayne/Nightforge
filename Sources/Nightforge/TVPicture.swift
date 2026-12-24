@@ -139,7 +139,8 @@ enum TVPicture {
             again = false
             guard CGDisplayIsOnline(held.display) != 0 else { return lost(held) }
             if !isOurs(held) { return answered(seen: false, remember: false) }
-            let after = TVSignal.now(), sure = TVSignal.sure(before: signal, after: after, picture: best)
+            // Reading the signal holds a game's picture up for a moment (God of War, 24.12.2026): not once one has begun.
+            let after = GameDisplay.gameRuns ? nil : TVSignal.now(), sure = TVSignal.sure(before: signal, after: after, picture: best)
             GameLog.note("TV picture: \(best.name) stands\(hdr(held.display)), the signal \(sure ? "is the same as before" : "was \(signal?.name ?? "unknown"), is \(after?.name ?? "unknown")")")
             if !sure, !TVSettings.pictureSeen(best.name, held.tv, in: defaults) { onAsk?(best) }
         }

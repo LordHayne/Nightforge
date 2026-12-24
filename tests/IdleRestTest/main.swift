@@ -9,8 +9,8 @@ func check(_ condition: @autoclosure () -> Bool, _ message: String) {
 }
 
 func lookPauses() {
-    func pause(ending: Bool = false, game: Bool = false, download: Bool = false, front: Bool = false, away: Bool = false) -> Int {
-        IdleRest.lookPause(gameEnding: ending, gameOrStart: game, downloading: download, inFront: front, nobodyThere: away)
+    func pause(ending: Bool = false, plays: Bool = false, game: Bool = false, download: Bool = false, front: Bool = false, away: Bool = false) -> Int {
+        IdleRest.lookPause(gameEnding: ending, gamePlays: plays, gameOrStart: game, downloading: download, inFront: front, nobodyThere: away)
     }
     check(!IdleRest.nobodyThere(idle: 299) && IdleRest.nobodyThere(idle: 300), "nobody there after five minutes without input")
     check(pause(front: true) == 3 && pause() == 10, "someone there: the pace as ever")
@@ -19,6 +19,10 @@ func lookPauses() {
     check(pause(download: true, away: true) == 10 && pause(download: true, front: true, away: true) == 3, "a download keeps its pace")
     check(pause(game: true, away: true) == 3, "a game keeps its pace: nobody touches a pad in a cut scene")
     check(pause(ending: true, game: true, away: true) == 1, "a game that just ended comes first")
+    // The process list is the dearest of these looks, and macOS reports the game's end by itself (24.12.2026).
+    check(pause(plays: true, game: true) == 10 && pause(plays: true, game: true, download: true, away: true) == 10, "a game with the screen: seldom")
+    check(pause(plays: true, game: true, front: true) == 3, "Nightforge in front of it: the pace as ever")
+    check(pause(ending: true, plays: true, game: true) == 1, "its end is looked after quickest, also then")
 }
 
 /// Steam's start after Nightforge's waits for the first look at the running games that knows the games (S3, 23.11.2026:

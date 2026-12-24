@@ -12,8 +12,11 @@ enum IdleRest {
     /// Seconds between two looks at the running games (a process list each). A game, a start, a
     /// download or the curtain keep their pace; with nobody there, not even Nightforge in front does.
     /// Coming back or pressing Play cuts the pause short (`LibraryModel.lookNow`).
-    static func lookPause(gameEnding: Bool, gameOrStart: Bool, downloading: Bool, inFront: Bool, nobodyThere: Bool) -> Int {
+    /// `gamePlays`: a game Nightforge started has the screen, and macOS reports the end of its process
+    /// (`LibraryModel.watchExits`): nothing waits for the next list then, which is the dearest of Nightforge's looks.
+    static func lookPause(gameEnding: Bool, gamePlays: Bool = false, gameOrStart: Bool, downloading: Bool, inFront: Bool, nobodyThere: Bool) -> Int {
         if gameEnding { return 1 }
+        if gamePlays, !inFront { return 10 }
         if gameOrStart { return 3 }
         if nobodyThere, !downloading { return 30 }
         return inFront ? 3 : 10

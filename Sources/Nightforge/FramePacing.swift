@@ -154,7 +154,8 @@ enum FramePacing {
     /// Even shares of the refresh rate down to 30 FPS, highest first, never above `upTo`
     /// (120 Hz, up to 60: 60, 40, 30).
     static func candidates(refreshRate: Int, upTo standard: Int) -> [Int] {
-        var limits = (1...8).filter { refreshRate % $0 == 0 }.map { refreshRate / $0 }
+        let rate = GameOptions.wholeRate(refreshRate)
+        var limits = (1...8).filter { rate % $0 == 0 }.map { rate / $0 }
             .filter { $0 >= 30 && $0 <= standard }
         if !limits.contains(standard) { limits.insert(standard, at: 0) }
         return limits.sorted(by: >)

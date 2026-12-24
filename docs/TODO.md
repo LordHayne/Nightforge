@@ -6092,3 +6092,15 @@ wird angepasst.
 - **`engine/patches`:** Die Patches werden in Glob-Reihenfolge angewendet (`frame-log` baut auf `metalfx-fit-window`
   auf, sortiert aber davor). Nummerieren und eine README mit Upstream-Stand anlegen; ein Umbenennen löst auf `main`
   einen neuen Grafik-Build aus.
+
+### Audit 0.4.0: Leistung und Direct (24.12.2026)
+
+Liste mit Belegen und Messabläufen: `docs/AUDIT-0.4-LEISTUNG.md`. Offen:
+
+- [ ] Messläufe 1 bis 5 dort: Rechenzeit vorher und nachher, welche Abfrage das Bild anhält (`stoer-probe` im Notizordner), Speicher der Seite hinter dem Spiel,
+      Fernsehbild bei Verbinden, Abschalten und Spielstart unter der Frage, Direct am Fernseher.
+- [ ] **Entscheidung:** feste Grenze 60 an 75, 100, 144 und 165 Hz. Der Bildschirm macht daraus 37,5, 50, 48 und 55 Bilder (gerechnet).
+- [ ] **Entscheidung, nach 0.4.0:** Vorhang 1 s statt 2 s bei bewährten Wegen.
+- [ ] `wakeIfIdle`: das vordere Programm erst lesen, wenn es entscheidet (`InputRouter`).
+- [ ] `SteamPriority`: das Skript mit Dienstklasse `.utility`, nach einer Messung.
+- [ ] Das einzelne Bild von 126 ms in God of War am 24.12., Ursache unbekannt.
