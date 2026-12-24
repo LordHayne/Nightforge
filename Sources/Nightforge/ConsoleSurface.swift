@@ -38,9 +38,12 @@ enum ConsoleSurface {
         list > row ? min(max(top / (list - row), 0), 1) : 0
     }
 
-    /// The library's quiet controls (store, order, filters) and the header's (settings, power): there for the mouse, and
-    /// for the pad once its highlight is up there. At rest the page is covers only.
-    static func toolsShow(controller: Bool, highlightThere: Bool, inUse: Bool = false) -> Bool { !controller || highlightThere || inUse }
+    /// How much of the quiet controls shows, the header's (settings, power) and the library's (store, order, filters,
+    /// search): always enough to see that they are there (Thomas at the TV, 24.12.2026: nothing told how to get to Settings
+    /// until the highlight was up there), whole for the mouse, once the highlight is there and while one of them is in use.
+    static func tools(controller: Bool, highlightThere: Bool, inUse: Bool = false) -> Double {
+        !controller || highlightThere || inUse ? 1 : 0.5
+    }
 
     /// The search field beside the shelves and chips: as wide as it likes, narrower where they leave less, and nil (gone,
     /// the button for it stays) rather than pushing the page aside.

@@ -40,7 +40,8 @@ final class ConsoleOpening: ObservableObject {
         phase = .showing
         runs = false
         task = Task {
-            for _ in 0..<30 where !ready() { try? await Task.sleep(for: .milliseconds(50)) }
+            // Up to five seconds: a TV that changes its picture first (TVPicture) is dark for a moment.
+            for _ in 0..<100 where !ready() { try? await Task.sleep(for: .milliseconds(50)) }
             try? await Task.sleep(for: .milliseconds(60))
             guard !Task.isCancelled else { return }
             runs = true

@@ -40,11 +40,23 @@ Der Konsolenmodus kam sofort und „sieht vom feinsten aus“ (15:54). Seine Bef
 - [ ] **Bester Bildmodus von selbst** (Thomas 16:02: findet die Auflösung des Fernsehers am Mac nicht; Heinzel: im Konsolenmodus soll Nightforge sie wählen, ohne neuen Schalter).
       Um 15:52 war über den Denon nur 1080p wählbar, seit 15:57 auch 4K mit 60 Hz. Ab 16:01 ging zwar ein 4K-Signal hinaus, das Bild darin hatte aber 1920×1080 Pixel (Faktor 1).
       Vorbereitet in `TVPicture.swift`: 4K im Maß von 1920×1080, 60 Hz, direkt am Fernseher 120 vor 144. Vor der Eröffnung, nie im laufenden Spiel, nur für Nightforges Laufzeit
-      (`forAppOnly`), beim Verlassen zurück. Je Fernseher und Bild einmal „Siehst du das Bild?“, ohne Antwort ist nach 15 Sekunden das alte zurück und das nächstbeste kommt dran.
+      (`forAppOnly`), beim Verlassen zurück. Je Fernseher und Bild einmal „Siehst du das Bild?“, ohne Antwort ist nach 20 Sekunden das alte zurück und das nächstbeste kommt dran. Ein klares „Altes Bild“ gilt für immer, eine verpasste Frage nur bis zum nächsten Start.
+      Reißt die Verbindung beim Umschalten zweimal ab (der Denon brauchte heute 10 bis 20 Sekunden), ruht das Bild bis zum nächsten Start.
       Ausweg: `console.tvPicture` = false.
       - Am Fernseher prüfen: Wechsel vor der Eröffnung, Frage mit A, mit B und ohne Antwort, Konsolenmodus aus, Nightforge beendet, Nightforge hart beendet, Kabel ab während des
         Wechsels, Ton über HDMI danach, Steam-Neustart beim nächsten Spiel (Wines Sitzung kennt die alte Bildgröße in Pixeln), MetalFX an, Direct.
       - **HDR bleibt, wie es in macOS steht.** Einen öffentlichen Aufruf zum Schalten gibt es nicht, und erzwingen darf Nightforge es nicht: Thomas 16:06 „Bild sieht sehr blass aus“, HDR war an.
+- [ ] **Blasses Bild am TCL, Ursache offen** (Thomas 16:06 und 16:12: HDR an oder aus ändert kaum etwas). Gemessen, nur lesend:
+      - HDR war am Mac von 16:07:08 bis 16:07:53 aus, sonst seit 15:59 an. Der Vergleich von Thomas stimmt also, HDR allein ist es nicht.
+      - Farbkurve des Fernsehers gerade (Abweichung 0): kein Spiel hat etwas verstellt. macOS führt ein eigenes Farbprofil für den Bildschirm.
+      - Mit HDR hinterlegt macOS für die Leitung 10 Bit, PQ, Kodierung 3 (nicht RGB), Bereich 0. Bei 4K mit 60 Hz über HDMI 2.0 (600 MHz) gibt es RGB nur mit 8 Bit.
+      - Die Kennung kommt vom Denon, nicht vom TCL: Hersteller DON, 121×68 cm, HDR ohne Angabe der Helligkeit, Wertebereich für RGB und YCC wählbar.
+      - Bleibt: Der TCL deutet den Wertebereich falsch (HDMI-Schwarzwert, Bildmodus des Eingangs), oder der Denon ändert das Bild. Das sieht nur, wer davor sitzt.
+- [ ] **Bildschirm selbst erkennen** (Thomas 16:12: „Der Monitor oder der Fernseher muss perfekt erkannt werden. Das muss auch smart sein.“)
+      - Vorbereitet: Auflösung und Hz von selbst, nach der Liste von macOS und nie nach Zollgröße oder Name, also auch hinter einem Receiver richtig.
+      - Geht nicht mit öffentlichen Aufrufen (SDK 27.3 durchgesehen): HDR schalten, Farbformat, Wertebereich, Bittiefe. macOS nennt jeden Modus nur einmal, ohne Unterschied in den Farben.
+        Es bleiben private Aufrufe. Ob ein Release sie benutzen darf, entscheidet Thomas.
+      - Danach: Nightforge liest Format, Bereich und HDR der Leitung und sagt im Konsolenmodus einmal, was am Fernseher umzustellen ist, statt still ein blasses Bild zu zeigen (Entwurf zuerst).
 - [ ] **Nightforge blieb nach einem Wechsel des Hauptbildschirms auf dem MacBook**, auch nach dem Neustart um 16:07. macOS verschiebt dabei alle Bildschirme, das Fenster liegt danach auf dem
       MacBook, und `windowMoved` hielt das für den Wunsch des Spielers (`gameDisplayDeclined` = 4). Der Vermerk und seine Folge sind gemessen, der Auslöser ist aus dem Quelltext geschlossen.
       Vorbereitet: Im Vollbild und direkt nach einem Wechsel des Hauptbildschirms zählt es nicht als Wunsch, im Konsolenmodus kommt das Fenster zurück, und mit „Am Fernseher automatisch“

@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// The library in console mode: shelves side by side at the top (L2 and R2), under them seven large covers in a row. Only
-/// the chosen one says its name. Store, order, filters and the search stay out of sight until the pad's highlight goes up to
-/// them, the mouse is in use, or a search runs.
+/// the chosen one says its name. Store, order, filters and the search stand there faintly, whole once the pad's highlight goes
+/// up to them, the mouse is in use, or a search runs.
 struct ConsoleLibrary: View {
     let metrics: ConsoleMetrics
     @EnvironmentObject private var model: LibraryModel
@@ -45,8 +45,8 @@ struct ConsoleLibrary: View {
     private var shelfLine: some View {
         let m = metrics
         let highlighted = focus.focused.map { $0.hasPrefix("library.") || $0.hasPrefix("console.shelf") } == true
-        let tools = ConsoleSurface.toolsShow(controller: model.controllerConnected, highlightThere: highlighted,
-                                             inUse: model.libraryMenu != nil || searching || model.showingHidden || model.filters.narrowsShelf)
+        let tools = ConsoleSurface.tools(controller: model.controllerConnected, highlightThere: highlighted,
+                                         inUse: model.libraryMenu != nil || searching || model.showingHidden || model.filters.narrowsShelf)
         let scale = max(1, m.type(19) / 13)
         let search = ConsoleSurface.searchWidth(page: m.size.width - 2 * m.side, shelves: shelvesWide, chips: chipsWide, gap: m(40), wanted: 300 * scale)
         return HStack(spacing: 0) {
@@ -82,8 +82,7 @@ struct ConsoleLibrary: View {
                 if let search { LibrarySearchField().frame(width: search) }
             }
             .environment(\.textScale, scale)
-            .opacity(tools ? 1 : 0)
-            .allowsHitTesting(tools)
+            .opacity(tools)
             .animation(.easeOut(duration: 0.18), value: tools)
         }
         .frame(width: m.size.width - 2 * m.side, height: m(56), alignment: .leading)

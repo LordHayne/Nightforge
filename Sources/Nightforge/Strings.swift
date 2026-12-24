@@ -1053,6 +1053,12 @@ enum L10n {
         "Console mode?": "Konsolenmodus?",
         "A TV is connected. Nightforge fills the screen and keeps the Dock away while you play.":
             "Ein Fernseher ist verbunden. Nightforge füllt den Bildschirm und hält das Dock beim Spielen fern.",
+        "4K at %@ Hz": "4K mit %@ Hz",
+        "Can you see the picture?": "Siehst du das Bild?",
+        "The TV now shows %@. Without an answer, the old picture is back in %@ seconds.":
+            "Der Fernseher zeigt jetzt %@. Ohne Antwort ist in %@ Sekunden das alte Bild zurück.",
+        "Old Picture": "Altes Bild",
+        "Yes": "Ja",
         "Sound from the TV": "Ton vom Fernseher",
         "Also when headphones were chosen. Afterwards your own output is back.":
             "Auch wenn Kopfhörer gewählt waren. Danach gilt wieder dein Ausgang.",
@@ -1487,12 +1493,10 @@ enum L10n {
         "Hold: Quick menu": "Halten: Schnellmenü",
         "Hold: A–Z": "Halten: A–Z",
         "Hold: Settings": "Halten: Einstellungen",
-        "Power · Hold: Settings": "Ein/Aus · Halten: Einstellungen",
         "Keep games up to date": "Spiele aktuell halten",
         "Updates from Steam, Epic and GOG load while Nightforge is open and the Mac is plugged in. They wait while you play or download, and on a hotspot.":
             "Updates von Steam, Epic und GOG laden am Netzteil, solange Nightforge offen ist. Beim Spielen, bei Downloads und am Hotspot warten sie.",
         "%@ was updated": "%@ wurde aktualisiert",
-        "Options · Hold: Quick menu": "Optionen · Halten: Schnellmenü",
         "Play Later": "Später spielen",
         "Add to Play Later": "Zu „Später spielen“ hinzufügen",
         "Remove from Play Later": "Aus „Später spielen“ entfernen",

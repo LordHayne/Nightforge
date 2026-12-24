@@ -212,6 +212,22 @@ struct LibraryView: View {
                     .padFocus("consoleMode.yes", cornerRadius: 21, preferred: true, activate: { model.acceptConsoleMode() })
             }
         }
+        .sheet(isPresented: $model.asksForPicture, onDismiss: { model.pictureAnswered(false, remember: false) }) {
+            // A TV whose picture Nightforge changed, once for each TV and picture (TVPicture). A is yes; B, or no answer in
+            // time, brings the old one back until the next start.
+            GlassQuestion(L10n.t("Can you see the picture?"),
+                          message: L10n.t("The TV now shows %@. Without an answer, the old picture is back in %@ seconds.",
+                                          model.pictureName, "\(model.pictureSecondsLeft)"),
+                          id: "tvPicture") {
+                Button(L10n.t("Old Picture")) { model.pictureAnswered(false) }
+                    .buttonStyle(GlassTextButtonStyle())
+                    .padFocus("tvPicture.no", cornerRadius: 21, activate: { model.pictureAnswered(false) })
+                Button(L10n.t("Yes")) { model.pictureAnswered(true) }
+                    .buttonStyle(GlassTextButtonStyle(prominent: true))
+                    .keyboardShortcut(.defaultAction)
+                    .padFocus("tvPicture.yes", cornerRadius: 21, preferred: true, activate: { model.pictureAnswered(true) })
+            }
+        }
         .sheet(isPresented: $model.offersPointerAccess, onDismiss: { model.pointerAccessClosed() }) {
             // B (the sheet's own way back) is "Later" too.
             // After "Console Mode", only while macOS's Accessibility permission is missing (the user's choice of 23.11.2026):
@@ -2455,9 +2471,13 @@ private struct HintBar: View {
     var body: some View {
         if let console {
             // Console mode: only the words, large, on the page itself – the batteries stand in the header.
-            HStack(spacing: console(34)) { hints(long: false) }
+            // What a button does when it's held stands there too (Thomas at the TV, 24.12.2026: nothing said so), short only
+            // where the line has no room for it.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: console(34)) { hints(long: true) }.fixedSize()
+                HStack(spacing: console(34)) { hints(long: false) }.fixedSize()
+            }
                 .lineLimit(1)
-                .fixedSize()
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 .opacity(model.games.isEmpty && !model.showsLauncherCards && model.route != .library ? 0 : 1)
         } else {
@@ -2538,7 +2558,7 @@ private struct HintBar: View {
                     if console != nil, controller { PadYHint(glyph: .pad(pad.search), board: model.updatesBoard) }
                     if console == nil { Hint(controller ? .pad(pad.details) : .key("I"), text: L10n.t("Details")) }
                     if controller {
-                        Hint(.pad(pad.menu), text: Self.menuHint(game, long: long))
+                        menuHint(game, pad, long: long)
                     }
                 } else {
                     Hint(controller ? .pad(pad.confirm) : .key("↵"), text: L10n.t("Open"))
@@ -2555,14 +2575,14 @@ private struct HintBar: View {
                 }
                 if console != nil, controller { PadYHint(glyph: .pad(pad.search), board: model.updatesBoard) }
                 if controller, let game = model.heroGame {
-                    Hint(.pad(pad.menu), text: Self.menuHint(game, long: long))
+                    menuHint(game, pad, long: long)
                 }
                 if controller, console == nil {
                     PadYHint(glyph: .pad(pad.search), board: model.updatesBoard)  // Y: the search, or the open updates
                 } else if !controller {
                     Hint(.key("⌘F"), text: L10n.t("Search"))
                 }
-                if console == nil, controller, model.offersLetterJump, let click = pad.rightClick {
+                if console == nil || long, controller, model.offersLetterJump, let click = pad.rightClick {
                     Hint(.pad(click), text: L10n.t("Hold: A–Z"))
                 }
                 powerHint(pad, controller, long: long)
@@ -2604,7 +2624,11 @@ private struct HintBar: View {
     /// The power sheet, and held Settings. The sheet doesn't open while a game is on, which ends through the menu in the game.
     @ViewBuilder private func powerHint(_ pad: PadSymbols, _ controller: Bool, long: Bool) -> some View {
         if controller, let view = pad.view {
-            Hint(.pad(view), text: model.gameOnScreen ? L10n.t("Hold: Settings") : long ? L10n.t("Power · Hold: Settings") : L10n.t("Power"))
+            if model.gameOnScreen {
+                Hint(.pad(view), text: L10n.t("Hold: Settings"))
+            } else {
+                Hint(.pad(view), text: L10n.t("Power"), held: long ? L10n.t("Hold: Settings") : nil)
+            }
         } else if !controller, !model.gameOnScreen {
             Hint(.key("M"), text: L10n.t("Power"))
         }
@@ -2619,8 +2643,12 @@ private struct HintBar: View {
     }
 
     /// What ☰ does on a selected card: a store hit has no options, only the menu.
-    private static func menuHint(_ game: Game, long: Bool) -> String {
-        game.install == .inStore ? L10n.t("Hold: Quick menu") : long ? L10n.t("Options · Hold: Quick menu") : L10n.t("Options")
+    @ViewBuilder private func menuHint(_ game: Game, _ pad: PadSymbols, long: Bool) -> some View {
+        if game.install == .inStore {
+            Hint(.pad(pad.menu), text: L10n.t("Hold: Quick menu"))
+        } else {
+            Hint(.pad(pad.menu), text: L10n.t("Options"), held: long ? L10n.t("Hold: Quick menu") : nil)
+        }
     }
 }
 
@@ -2700,11 +2728,19 @@ struct Hint: View {
 
     let glyph: Glyph
     let text: String
+    /// What it does when it's held, quieter behind the word for the press.
+    let held: String?
     @Environment(\.consoleMetrics) private var console
 
-    init(_ glyph: Glyph, text: String) {
+    init(_ glyph: Glyph, text: String, held: String? = nil) {
         self.glyph = glyph
         self.text = text
+        self.held = held
+    }
+
+    private var words: Text {
+        guard let held else { return Text(text) }
+        return Text(text) + Text(verbatim: " · \(held)").foregroundColor(console == nil ? nil : Theme.muted)
     }
 
     var body: some View {
@@ -2715,7 +2751,7 @@ struct Hint: View {
             case .pad(let symbol):
                 PadGlyph(symbol, size: console?(30) ?? 17)
             }
-            Text(text).font(size: console?.type(24) ?? 13, weight: console == nil ? .medium : .semibold)
+            words.font(size: console?.type(24) ?? 13, weight: console == nil ? .medium : .semibold)
         }
         .foregroundStyle(console == nil ? Theme.muted : Theme.ink.opacity(0.8))
     }

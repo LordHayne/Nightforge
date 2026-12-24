@@ -203,6 +203,11 @@ final class LibraryModel: ObservableObject {
     @Published var pendingUninstall: Game?
     /// The request "Console mode?" is up (ConsoleMode.offers).
     @Published var offersConsoleMode = false
+    /// "Can you see the picture?" on a TV whose picture Nightforge just changed (ConsoleTV), and how long it still waits.
+    @Published var asksForPicture = false
+    @Published var pictureSecondsLeft = 0
+    var pictureName = ""
+    var pictureCountdown: Task<Void, Never>?
     /// The TV the request is about, while it's up for one (ConsoleTV); nil for the controller's request.
     @Published var consoleOfferTV: String?
     /// Its second sheet, "Also in Steam's windows?", is up (ConsoleMode.asksForAccess).
@@ -4546,6 +4551,8 @@ final class LibraryModel: ObservableObject {
         // Two it didn't know (14.11.): either one up, and no quit got past it.
         showsPowerMenu = false
         offersConsoleMode = false
+        if asksForPicture { pictureAnswered(true) }  // who starts a game or quits sees the picture
+        asksForPicture = false
         // Closed by Nightforge (a start, a quit), not answered: asked again another time (audit 0.4, SP5).
         if offersPointerAccess { pointerAccessClosedHere = true }
         offersPointerAccess = false
@@ -4562,7 +4569,7 @@ final class LibraryModel: ObservableObject {
          ("saveChoice", saveChoice != nil), ("pendingDemoLicense", pendingDemoLicense != nil), ("d3dMetalDialog", d3dMetalDialog != nil),
          ("pendingCloudGame", pendingCloudGame != nil), ("pendingUninstall", pendingUninstall != nil),
          ("pendingLeftoverRemoval", pendingLeftoverRemoval != nil), ("showsPowerMenu", showsPowerMenu),
-         ("offersConsoleMode", offersConsoleMode), ("offersPointerAccess", offersPointerAccess),
+         ("offersConsoleMode", offersConsoleMode), ("asksForPicture", asksForPicture), ("offersPointerAccess", offersPointerAccess),
          ("launchOptionQuestion", launchOptionQuestion != nil)]
         return sheets.filter(\.1).map(\.0)
     }
@@ -5181,7 +5188,7 @@ final class LibraryModel: ObservableObject {
         let window = NSApp.windows.first { $0.title == "Nightforge" }
         guard consoleMode, ConsoleOpeningPlan.plays(turnedOn: !atStart, atStart: atStart, firstStart: showsFirstStart, gameOn: gameOnScreen,
                                                     starting: launchingID != nil, windowThere: atStart || window?.isVisible == true) else { return }
-        ConsoleOpening.shared.play(still: Self.motionReduced, ready: { FullScreen.isOn },
+        ConsoleOpening.shared.play(still: Self.motionReduced, ready: { FullScreen.isOn && TVPicture.stands },
                                    libraryThere: { [weak self] in self.map { !$0.allGames.isEmpty || $0.showsFirstStart } ?? true },
                                    stands: { [weak self] in self?.input.feel(.opening) })
     }

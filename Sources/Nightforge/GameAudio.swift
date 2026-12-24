@@ -362,6 +362,20 @@ enum TVSettings {
         setFlag("consoleAsked", true, screen, defaults)
     }
 
+    /// Whether the player saw this picture on it (TVPicture.Mode.name); one they didn't see isn't tried again.
+    static func pictureSeen(_ picture: String, _ screen: String, in defaults: UserDefaults = .standard) -> Bool {
+        flag("picture " + picture, screen, defaults) == true
+    }
+
+    static func setPicture(_ picture: String, seen: Bool, for screen: String, in defaults: UserDefaults = .standard) {
+        setFlag("picture " + picture, seen, screen, defaults)
+    }
+
+    static func refusedPictures(_ screen: String, in defaults: UserDefaults = .standard) -> Set<String> {
+        let settings = defaults.dictionary(forKey: key)?[screen] as? [String: Any] ?? [:]
+        return Set(settings.filter { $0.key.hasPrefix("picture ") && $0.value as? Bool == false }.map { String($0.key.dropFirst("picture ".count)) })
+    }
+
     private static func flag(_ name: String, _ screen: String, _ defaults: UserDefaults) -> Bool? {
         (defaults.dictionary(forKey: key)?[screen] as? [String: Any])?[name] as? Bool
     }

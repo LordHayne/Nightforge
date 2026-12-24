@@ -41,8 +41,8 @@ struct ConsoleText: ViewModifier {
 // MARK: - Header
 
 /// The strip at the top: the N and the name, Home and the library, and at the right what the clock and the batteries say.
-/// Updates and downloads stand there only while there are any. Settings and power come with the pad's highlight (or the
-/// mouse); ⧉ has both in one press.
+/// Updates and downloads stand there only while there are any. Settings and power stand there faintly, whole with the
+/// pad's highlight (or the mouse); ⧉ has both in one press.
 struct ConsoleHeader: View {
     let metrics: ConsoleMetrics
     @EnvironmentObject private var model: LibraryModel
@@ -52,7 +52,7 @@ struct ConsoleHeader: View {
 
     var body: some View {
         let m = metrics
-        let tools = ConsoleSurface.toolsShow(controller: model.controllerConnected, highlightThere: focus.focused?.hasPrefix("top.") == true)
+        let tools = ConsoleSurface.tools(controller: model.controllerConnected, highlightThere: focus.focused?.hasPrefix("top.") == true)
         HStack(spacing: 0) {
             NightforgeMark()
                 .frame(width: m.mark.width, height: m.mark.height)
@@ -82,8 +82,7 @@ struct ConsoleHeader: View {
                             tool("power", id: "top.power", L10n.t("Power")) { model.openPowerMenu(byPad: PadFocus.shared.focused == "top.power") }
                         }
                     }
-                    .opacity(tools ? 1 : 0)
-                    .allowsHitTesting(tools)
+                    .opacity(tools)
                     .animation(.easeOut(duration: 0.18), value: tools)
                     waiting
                     status

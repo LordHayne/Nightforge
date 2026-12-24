@@ -99,6 +99,7 @@ enum GameDisplay {
     /// Puts the window on the screen to play on now and whenever one is connected.
     static func follow() {
         restoreLeftover()
+        lastMain = CGMainDisplayID()
         known = Set(candidates().map(\.id))
         externals = Set(candidates().filter { !$0.builtIn }.map { String($0.id) })
         Task {
@@ -106,7 +107,10 @@ enum GameDisplay {
             for _ in 0..<50 where window == nil { try? await Task.sleep(for: .milliseconds(100)) }
             lastScreen = window?.screen.flatMap(id)
             FullScreen.adopt()
+            // Console mode starts by itself on a TV: then a TV the window once left is no longer left alone.
+            if ConsoleMode.isOn(), ConsoleMode.tvAuto() { UserDefaults.standard.removeObject(forKey: Keys.declined) }
             await place()
+            followPicture()
             followSound()
             showDestination()
             lookForTVs()
@@ -114,6 +118,7 @@ enum GameDisplay {
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
                                                object: nil, queue: .main) { _ in
             MainActor.assumeIsolated {
+                noteMain()
                 showDestination()
                 let all = candidates()
                 // The Mac's own screen while Nightforge has it off: not gone, and not plugged in when it comes back.
@@ -127,6 +132,7 @@ enum GameDisplay {
                 if GameBackdrop.isRaised {
                     GameLog.note("Screens changed under the curtain\(connected ? ", one connected" : "")\(plugged ? ", a new TV" : "")")
                 }
+                TVPicture.screensChanged()
                 GameBackdrop.followScreen()
                 GameBackdrop.keepOverShield()
                 followSound(plugged ? .plugged : nil)  // also when a TV goes, or mirroring starts or ends
@@ -136,6 +142,7 @@ enum GameDisplay {
                 UserDefaults.standard.removeObject(forKey: Keys.declined)  // plugged in again: try it
                 Task {
                     await place()
+                    followPicture()
                     followSound(plugged ? .plugged : nil)
                 }
             }
@@ -158,6 +165,7 @@ enum GameDisplay {
     /// A screen that went away taking the window along says nothing.
     private static func windowMoved(_ moved: NSWindow?) {
         guard let moved, moved === window, let now = moved.screen.flatMap(id) else { return }
+        noteMain()
         defer {
             lastScreen = now
             showDestination()
@@ -170,11 +178,40 @@ enum GameDisplay {
               NSScreen.screens.contains(where: { id($0) == before }),
               let picked = pick(candidates())
         else { return }
+        let uptime = ProcessInfo.processInfo.systemUptime
+        guard movedByPlayer(fullScreen: FullScreen.isOn, sinceMainChanged: mainChanged.map { uptime - $0 }) else {
+            // Shifted off the TV in console mode: back there, once in a while at most. The main display stays as it is.
+            guard before == picked, ConsoleMode.isOn(), uptime - broughtBack > 5 else { return }
+            broughtBack = uptime
+            GameLog.note("The window was shifted off the TV as the screens changed: back there")
+            Task { await place(takesMain: false) }
+            return
+        }
         if before == picked {
             UserDefaults.standard.set(Int(picked), forKey: Keys.declined)
         } else if now == picked {
             UserDefaults.standard.removeObject(forKey: Keys.declined)
         }
+    }
+
+    /// Whether the window's way to another screen was the player's own. Not in Nightforge's full screen, which can't be
+    /// dragged, and not right after another display became the main one: that shifts every screen's place, and macOS leaves
+    /// the window where it was, now on another screen. Taken for the player's choice, it kept Nightforge off the new TV,
+    /// also after a restart (24.12.2026).
+    nonisolated static func movedByPlayer(fullScreen: Bool, sinceMainChanged: TimeInterval?) -> Bool {
+        !fullScreen && (sinceMainChanged ?? .infinity) > 3
+    }
+
+    /// When another display became the main one without Nightforge's doing (System Settings, macOS), in uptime.
+    private static var mainChanged: TimeInterval?
+    private static var lastMain = CGMainDisplayID()
+    private static var broughtBack: TimeInterval = -.infinity
+
+    private static func noteMain() {
+        let main = CGMainDisplayID()
+        guard main != lastMain else { return }
+        lastMain = main
+        if !rearranging { mainChanged = ProcessInfo.processInfo.systemUptime }
     }
 
     /// What `place` does with the window: move it to the picked screen, and go full screen where
@@ -212,7 +249,8 @@ enum GameDisplay {
         FullScreen.set(on, window)
     }
 
-    private static func place() async {
+    /// `takesMain`: the TV becomes the main display on the way into full screen.
+    private static func place(takesMain: Bool = true) async {
         defer {
             // Console mode: full screen on whichever screen the window ends up on, at the start and after a move.
             if let window, !running, ConsoleMode.wantsFullScreen(consoleMode: ConsoleMode.isOn(), fullScreen: FullScreen.isOn) {
@@ -249,7 +287,7 @@ enum GameDisplay {
         if plan.fullScreen, !FullScreen.isOn {
             // The TV becomes the main display first, where games open: changed later, under the
             // full-screen window, the screens shift and macOS takes the window to the Mac's screen.
-            if becomeMain(picked.id) { try? await Task.sleep(for: .milliseconds(500)) }
+            if takesMain, becomeMain(picked.id) { try? await Task.sleep(for: .milliseconds(500)) }
             setFullScreen(true, window)
             madeFullScreen = true
         }
@@ -337,6 +375,7 @@ enum GameDisplay {
     /// When Nightforge quits with no game running.
     static func quitting() {
         MacScreen.back("Nightforge quits")
+        TVPicture.back("Nightforge quits")
         if !running { restoreLeftover() }
         // In a window, so that's the size macOS keeps for the next start; a TV's full screen comes back by itself.
         if let window { FullScreen.set(false, window) }
@@ -583,8 +622,27 @@ enum GameDisplay {
         return screen.builtIn ? "" : screen.name
     }
 
-    /// Console mode went on or off: the sound follows (GameAudio.Moment.consoleOn, .consoleOff).
-    static func consoleModeChanged(_ on: Bool) { followSound(on ? .consoleOn : .consoleOff) }
+    /// Console mode went on or off: the TV's picture follows, then the sound (GameAudio.Moment.consoleOn, .consoleOff).
+    static func consoleModeChanged(_ on: Bool) {
+        followPicture()
+        followSound(on ? .consoleOn : .consoleOff)
+    }
+
+    // MARK: - Picture
+
+    /// The TV's best picture in console mode, the player's own after it (TVPicture). Not while a game runs.
+    static func followPicture() {
+        guard !running else { return }
+        TVPicture.follow(consoleMode: ConsoleMode.isOn(), tv: tv)
+    }
+
+    /// The TV that shows Nightforge with a picture of its own – not a mirrored one, whose mode is the mirror's.
+    private static var tv: (id: CGDirectDisplayID, key: String)? {
+        guard let display = window?.screen.flatMap(id), CGDisplayIsInMirrorSet(display) == 0,
+              let screen = candidates().first(where: { $0.id == display }), screen.isTV, !screen.builtIn,
+              let key = screenKey(display, name: screen.name) else { return nil }
+        return (display, key)
+    }
 
     /// `moment`: why (GameAudio.Moment); by default the window leaving a TV, or just a look.
     private static func followSound(_ moment: GameAudio.Moment? = nil) {

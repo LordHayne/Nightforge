@@ -68,6 +68,8 @@ Ragnarök, 23.12.): Sonys Zusatzprogramm wird weggelassen, das Bild bleibt beim 
       Einstellungen, ein Bild von der Startseite bis ins Spiel, Haptik, „Gute Nacht“ und Ruhebild. Am MacBook gesehen: Startseite und Eröffnung.
       Eingespielt ist alles seit dem 24.12. (85268571).
       Am Fernseher steht alles noch aus (`docs/PLAN-KONSOLENMODUS-0.4.md`, Abschnitt 1).
+      Fernsehrunde 24.12.: Im Konsolenmodus wählt Nightforge den besten Bildmodus selbst (4K im Maß von 1920×1080, 60 oder 120 Hz, mit Rückfrage und Rückweg), auch hinter einem Receiver.
+      HDR, Farbformat und Wertebereich lässt macOS Programme nicht öffentlich wählen; die Ursache des blassen Bildes ist offen (`docs/TODO.md`, „Fernsehrunde am neuen Fernseher“).
 - [ ] **Hinweise nur beim fokussierten Eintrag** und eine **kleine Tour** beim allerersten Start: in den Einstellungen und Spiel-Einstellungen und als
       Tour gebaut, noch nicht live gesehen (`docs/TODO.md`, „Konsolenmodus von vorn bis hinten“).
 - [ ] **Ein Glas für alles** (Thomas 24.12.): Tastatur, Dialoge, Zeichen auf den Covern und Tastenhinweise im selben dunklen Glas, die Lichtnaht bleibt.

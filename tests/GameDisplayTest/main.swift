@@ -69,6 +69,11 @@ struct GameDisplayTest {
               "the player moved it away from the TV before: left alone")
         check(GameDisplay.placement(picked: denon, windowOn: 1, declined: 4, fullScreen: false) == nil, "declined, from elsewhere too")
         check(GameDisplay.placement(picked: nil, windowOn: 1, declined: nil, fullScreen: false) == nil, "no screen to play on")
+        // Whose move it was (24.12.2026: the main display changed, the window came to lie on the MacBook, and the TV counted as declined).
+        check(GameDisplay.movedByPlayer(fullScreen: false, sinceMainChanged: nil), "a window dragged to another screen: the player's move")
+        check(GameDisplay.movedByPlayer(fullScreen: false, sinceMainChanged: 60), "long after the main display changed: the player's move")
+        check(!GameDisplay.movedByPlayer(fullScreen: false, sinceMainChanged: 0.2), "as the main display changes: macOS shifted it")
+        check(!GameDisplay.movedByPlayer(fullScreen: true, sinceMainChanged: nil), "in Nightforge's full screen: nobody can drag it")
         // And back out when the TV goes.
         check(GameDisplay.leavesFullScreen(madeFullScreen: true, fullScreen: true, windowOn: macBook), "TV unplugged: a window again")
         check(GameDisplay.leavesFullScreen(madeFullScreen: true, fullScreen: true, windowOn: nil), "TV going, no screen yet: a window again")

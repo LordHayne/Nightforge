@@ -47,10 +47,11 @@ struct ConsoleSurfaceTest {
         check(ConsoleSurface.anchor(top: 900, row: 400, list: 800) == 1, "never past the list's end")
 
         // The quiet tools.
-        check(!ConsoleSurface.toolsShow(controller: true, highlightThere: false), "with the pad at rest: covers only")
-        check(ConsoleSurface.toolsShow(controller: true, highlightThere: true), "the highlight up there: they come")
-        check(ConsoleSurface.toolsShow(controller: false, highlightThere: false), "without a pad they are always there for the mouse")
-        check(ConsoleSurface.toolsShow(controller: true, highlightThere: false, inUse: true), "a filter that is set stays in sight")
+        let faint = ConsoleSurface.tools(controller: true, highlightThere: false)
+        check(faint >= 0.4 && faint < 1, "with the pad at rest: in sight, fainter than the rest")
+        check(ConsoleSurface.tools(controller: true, highlightThere: true) == 1, "the highlight up there: whole")
+        check(ConsoleSurface.tools(controller: false, highlightThere: false) == 1, "without a pad they are always whole for the mouse")
+        check(ConsoleSurface.tools(controller: true, highlightThere: false, inUse: true) == 1, "a filter that is set stays whole")
 
         check(ConsoleSurface.searchWidth(page: 1720, shelves: 660, chips: 350, gap: 40, wanted: 438) == 438, "room for the search as wide as it likes")
         check(ConsoleSurface.searchWidth(page: 1720, shelves: 900, chips: 420, gap: 40, wanted: 520) == 340, "less room: it is narrower")

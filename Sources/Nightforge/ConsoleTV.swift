@@ -7,6 +7,53 @@ import AppKit
 extension LibraryModel {
     func watchTVs() {
         GameDisplay.onTV = { [weak self] key in self?.tvConnected(key) }
+        TVPicture.onAsk = { [weak self] in self?.askAboutPicture($0) }
+        TVPicture.onGone = { [weak self] in self?.pictureGone() }
+    }
+
+    /// The TV shows another picture for the first time: "Can you see the picture?" as soon as nothing else stands in front.
+    /// Without an answer in time the old one is back. Who starts a game meanwhile sees it.
+    private func askAboutPicture(_ mode: TVPicture.Mode) {
+        pictureCountdown?.cancel()
+        pictureName = L10n.t("4K at %@ Hz", "\(Int(mode.hz.rounded()))")
+        pictureCountdown = Task { [weak self] in
+            var free = false
+            for _ in 0..<TVPicture.looks where !free {
+                guard let self, !Task.isCancelled else { return }
+                if self.gameOnScreen || self.launchingID != nil { return self.pictureAnswered(true) }
+                free = NSApp.isActive && self.openSheets.isEmpty && self.quickMenu == nil && self.padKeyboard == nil && !self.showsTour
+                    && ConsoleOpening.shared.phase == .none
+                if !free { try? await Task.sleep(for: .milliseconds(500)) }
+            }
+            guard let self, !Task.isCancelled else { return }
+            guard free else { return self.pictureAnswered(false, remember: false) }
+            GameLog.note("TV picture: asked whether it is there")
+            self.pictureSecondsLeft = TVPicture.answerWithin
+            self.asksForPicture = true
+            while self.pictureSecondsLeft > 0 {
+                try? await Task.sleep(for: .seconds(1))
+                guard !Task.isCancelled else { return }
+                self.pictureSecondsLeft -= 1
+            }
+            self.pictureAnswered(false, remember: false)
+        }
+    }
+
+    /// The TV went meanwhile: no answer either way. Back with that picture, it is asked again.
+    private func pictureGone() {
+        pictureCountdown?.cancel()
+        pictureCountdown = nil
+        asksForPicture = false
+    }
+
+    /// Yes, or no by the button; `remember` false for B or when nobody answered in time.
+    func pictureAnswered(_ seen: Bool, remember: Bool = true) {
+        guard pictureCountdown != nil else { return }
+        pictureCountdown?.cancel()
+        pictureCountdown = nil
+        asksForPicture = false
+        GameLog.note("TV picture: \(seen ? "the player sees it" : remember ? "the player wants the old one" : "no answer")")
+        TVPicture.answered(seen: seen, remember: remember)
     }
 
     /// `key`: the TV's screen key (TVSettings). Looks again every `tvLook` seconds while the moment isn't right.
