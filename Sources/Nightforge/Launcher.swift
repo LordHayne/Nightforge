@@ -457,10 +457,13 @@ enum GameOptionsStore {
         let saved = defaults.dictionaryRepresentation().keys.filter { $0.hasPrefix("options.") && !$0.hasPrefix(backupPrefix) }
         var converted = 0
         for name in Set(saved).union(games.map(key)) {
+            var old = GameOptions()
             let data = defaults.data(forKey: name)
-            // Something there that can't be read stays as it is.
-            guard defaults.object(forKey: name) == nil || data != nil else { continue }
-            guard let old = data.map({ try? JSONDecoder().decode(GameOptions.self, from: $0) }) ?? GameOptions() else { continue }
+            if defaults.object(forKey: name) != nil {
+                // Something there that can't be read stays as it is.
+                guard let data, let read = try? JSONDecoder().decode(GameOptions.self, from: data) else { continue }
+                old = read
+            }
             let new = withSwitchOff(old)
             guard new != old, let encoded = try? JSONEncoder().encode(new) else { continue }
             let backup = backupPrefix + name.dropFirst("options.".count)

@@ -396,7 +396,7 @@ struct GraphicsPresetTest {
         check(GameOptionsStore.withSwitchOff(fast) == fast, "Fastest never went by the switch")
 
         let retired = TestDefaults.suite("switchtest")
-        let bare = GameID.steam(999_999_921), kept = GameID.steam(999_999_922), away = GameID.steam(999_999_923), broken = GameID.steam(999_999_924)
+        let bare = GameID.steam(999_999_921), quickest = GameID.steam(999_999_922), away = GameID.steam(999_999_923), broken = GameID.steam(999_999_924)
         func loadRetired(_ id: GameID) -> GameOptions? {
             retired.data(forKey: "options.\(id.key)").flatMap { try? JSONDecoder().decode(GameOptions.self, from: $0) }
         }
@@ -405,16 +405,16 @@ struct GraphicsPresetTest {
         check(GameOptionsStore.retireSwitch(defaults: retired, installed: { [bare] }) == 0 && loadRetired(bare) == nil
               && retired.object(forKey: GameOptionsStore.switchKey) == nil, "on: only the old value goes")
         retired.set(false, forKey: GameOptionsStore.switchKey)
-        retired.set(fastData, forKey: "options.\(kept.key)")
+        retired.set(fastData, forKey: "options.\(quickest.key)")
         retired.set((try? JSONEncoder().encode(own)) ?? Data(), forKey: "options.\(away.key)")
         retired.set(Data("not json".utf8), forKey: "options.\(broken.key)")
         check(GameOptionsStore.retireSwitch(defaults: retired, installed: { [] }) == 0
               && retired.object(forKey: GameOptionsStore.switchKey) as? Bool == false, "no game found yet: it waits for the next scan")
-        check(GameOptionsStore.retireSwitch(defaults: retired, installed: { [bare, kept, broken] }) == 2, "two games change")
+        check(GameOptionsStore.retireSwitch(defaults: retired, installed: { [bare, quickest, broken] }) == 2, "two games change")
         check(loadRetired(bare) == off, "an installed game without options of its own")
         check(loadRetired(away) == ownOff, "a game with options that isn't installed now")
         check(retired.data(forKey: GameOptionsStore.backupPrefix + away.key) != nil, "… its old options kept")
-        check(loadRetired(kept)?.preset == .fastest, "Fastest stays")
+        check(loadRetired(quickest)?.preset == .fastest, "Fastest stays")
         check(retired.data(forKey: "options.\(broken.key)") == Data("not json".utf8), "unreadable options are left alone")
         check(retired.object(forKey: GameOptionsStore.switchKey) == nil && GameOptionsStore.takeMigrationNotice(defaults: retired) != nil,
               "the switch is gone, one hint is due")
