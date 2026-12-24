@@ -86,6 +86,13 @@ func canvas(_ size: CGSize) -> CGContext {
         return Pixels(rep.cgImage!)
     }
 
+    /// Up on the pad's cross, with nothing highlighted: where the highlight goes.
+    func up() -> String? {
+        PadFocus.shared.clear()
+        PadFocus.shared.move(dx: 0, dy: -1, in: window)
+        return PadFocus.shared.focused
+    }
+
     func close() { window.contentView = nil }
 }
 
@@ -266,6 +273,22 @@ func isMetal(_ c: (r: Int, g: Int, b: Int)) -> Bool { c.r > 72 && c.g > 72 && c.
     let library = await page.picture("konsole-bibliothek-unten")
     let frame = library.bounds(in: CGRect(x: 0, y: 215, width: 1920, height: 1080 - 215), isFrame)
     check(frame.map { $0.height > 300 && $0.maxY <= 1080 - 90 } == true, "the library opens at the chosen game, whole and over the hints: \(String(describing: frame))")
+    for shelf in model.consoleShelves {
+        model.showShelf(shelf)
+        _ = await page.picture("konsole-regal-\(shelf)")
+        let place = page.up()
+        check(place == "console.shelf.\(shelf)", "up from the covers of \(shelf) comes to that shelf's name: \(place ?? "nothing")")
+    }
+    PadFocus.shared.clear()
+
+    // R3 held in the library by name: the letters at the right edge, in the couch's size.
+    model.filters.sort = .name
+    check(model.offersLetterJump, "by name the letters are there")
+    LetterJump.shared.press(ObjectIdentifier(model))
+    let letters = await page.picture("konsole-buchstaben")
+    LetterJump.shared.cancel()
+    let mark = letters.bounds(in: CGRect(x: 1840, y: 100, width: 80, height: 880), isFrame)
+    check(mark.map { $0.height >= 20 && $0.width >= 24 } == true, "the letter it stands on can be read from the couch: \(String(describing: mark))")
     page.close()
 }
 

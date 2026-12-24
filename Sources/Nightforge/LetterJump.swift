@@ -85,6 +85,7 @@ struct LetterBar: View {
     @EnvironmentObject private var model: LibraryModel
     @ObservedObject private var jump = LetterJump.shared
     @Environment(\.reduceMotion) private var reduceMotion
+    @Environment(\.textScale) private var textScale
 
     var body: some View {
         let shows = jump.isHeld && model.offersLetterJump
@@ -102,15 +103,16 @@ struct LetterBar: View {
         let present = Set(model.gridLayout.order.map { LetterIndex.mark(of: model.games[$0].name) })
         let here = model.selected.map { LetterIndex.mark(of: $0.name) }
         return GeometryReader { geo in
-            // A short window packs the letters closer rather than cutting the alphabet off.
-            let height = min(17, max(9, (geo.size.height - 180) / CGFloat(LetterIndex.marks.count)))
+            // As large as the texts are (a TV's, "Larger text"); a short window packs the letters closer rather than cutting
+            // the alphabet off.
+            let height = min(17 * textScale, max(9, (geo.size.height - 180) / CGFloat(LetterIndex.marks.count)))
             VStack(spacing: 0) {
                 ForEach(LetterIndex.marks, id: \.self) { mark in
                     let selected = mark == here
                     Text(mark)
-                        .font(size: min(11, height - 2), weight: selected ? .bold : .medium)
+                        .font(size: min(11, height / textScale - 2), weight: selected ? .bold : .medium)
                         .foregroundStyle(selected ? Theme.night : Theme.ink.opacity(present.contains(mark) ? 0.85 : 0.25))
-                        .frame(width: 20, height: height)
+                        .frame(width: 20 * textScale, height: height)
                         .background { if selected { Capsule().fill(Theme.sodium) } }
                 }
             }
@@ -119,6 +121,6 @@ struct LetterBar: View {
             .background(GlassBackground(glass: .regular, shape: Capsule()))
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
         }
-        .frame(width: 26)
+        .frame(width: 20 * textScale + 6)
     }
 }

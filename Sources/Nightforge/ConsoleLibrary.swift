@@ -118,7 +118,8 @@ struct ConsoleLibrary: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])
-        .padFocus("console.shelf.\(shelf)", cornerRadius: metrics(16), activate: { model.showShelf(shelf) })
+        // Up from the covers comes to the shelf they stand on, not to the first one.
+        .padFocus("console.shelf.\(shelf)", cornerRadius: metrics(16), preferred: on, activate: { model.showShelf(shelf) })
         .padding(.horizontal, -metrics(ConsoleRingRoom.side))
         .padding(.vertical, -metrics(ConsoleRingRoom.above))
         .animation(.easeOut(duration: 0.18), value: on)
