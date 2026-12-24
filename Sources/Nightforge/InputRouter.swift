@@ -1392,7 +1392,8 @@ final class InputRouter {
 
     /// ☰: opens over the levels only; inside the sheet it does nothing (B cancels, A saves).
     private func openOptions() {
-        guard levelsFree, let model, !model.showingOptions, let game = model.heroGame, game.install != .inStore else { return }
+        guard let model, !model.showingOptions, let game = model.heroGame,
+              PadRules.opensOptions(levelsFree: levelsFree, storeHit: game.install == .inStore) else { return }
         model.showingOptions = true
     }
 

@@ -218,6 +218,9 @@ struct PadRulesTest {
         check(!PadRules.yActs(inFront: true, sheet: false, panels: [.updates, .other]), "not with more in front than the list")
         check(!PadRules.yActs(inFront: true, sheet: true, panels: .updates), "not behind a dialog")
         check(!PadRules.yActs(inFront: false, sheet: false, panels: []), "not with a game in front")
+        check(PadRules.opensOptions(levelsFree: true, storeHit: false), "☰: the options of an own game")
+        check(!PadRules.opensOptions(levelsFree: true, storeHit: true), "not of a store hit")
+        check(!PadRules.opensOptions(levelsFree: false, storeHit: false), "not behind something open")
         curtain()
 
         // Home: ↓ to the game's buttons, ↑ to the top bar, sideways the games; back the way it came.

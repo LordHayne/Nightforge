@@ -135,6 +135,10 @@ enum PadRules {
         actsOnGames(inFront: inFront, sheet: sheet, panel: !panels.subtracting(.updates).isEmpty)
     }
 
+    /// Whether ☰ opens a game's options: with the levels free, on a game of the player's – a store hit has only the quick
+    /// menu.
+    static func opensOptions(levelsFree: Bool, storeHit: Bool) -> Bool { levelsFree && !storeHit }
+
     /// Whether the open on-screen keyboard stays. It reads one pad, the one that opened it, and while
     /// it's open every pad's buttons are kept from the page behind it. So it closes with that pad – switched
     /// off, its battery empty, asleep after a while on the sofa – and what's typed stays: left open, no

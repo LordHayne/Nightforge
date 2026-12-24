@@ -2514,94 +2514,85 @@ private struct HintBar: View {
         .opacity(model.games.isEmpty && !model.showsFirstStart && !model.showsLauncherCards ? 0 : 1)
     }
 
+    /// What's on the screen, for the rule that says which buttons the line names (HintLine).
+    private var state: HintLine.State {
+        let controller = model.controllerConnected
+        let stands = controller && focus.stands(in: InputRouter.mainWindow)
+        var state = HintLine.State()
+        state.front = model.lightbox != nil || model.padKeyboard != nil || model.signingIn != nil ? .ownLine
+            : !model.openSheets.isEmpty ? .dialog
+            : model.showsLauncherCards ? .cards
+            : model.topPanelOpen || model.libraryMenu != nil || model.quickMenu != nil ? .list : .page
+        switch model.route {
+        case .home: state.page = .home
+        case .library: state.page = .library
+        case .detail: state.page = .detail
+        case .launchers: state.page = .launchers
+        }
+        state.console = console != nil
+        state.controller = controller
+        state.toast = toasts.current?.action?.label
+        state.highlight = stands ? focus.focused : nil
+        state.highlightAnywhere = focus.focused != nil
+        state.hero = model.heroGame.map { $0.install == .inStore ? .store : .owned }
+        state.selected = model.selected.map { $0.install == .inStore ? .store : .owned }
+        state.firstStart = model.showsFirstStart
+        if model.showsFirstStart {
+            state.setupConfirm = SetupModel.confirmAction(stage: model.setup.stage, phase: model.setup.phase)?.label
+            state.setupBack = SetupModel.backAction(stage: model.setup.stage, replay: model.setup.isReplay)?.label
+        }
+        state.gameOn = model.gameOnScreen
+        state.letterJump = model.offersLetterJump
+        state.viewButton = model.padSymbols.view != nil
+        state.stickClick = model.padSymbols.rightClick != nil
+        state.back = backWord != nil
+        return state
+    }
+
+    /// B or Esc, in the word of what the press does now (PadRules.backHint); nil where it does nothing. Only the pad goes
+    /// from a highlight back to the games first; Esc goes a level up at once.
+    private var backWord: String? {
+        let highlight = model.controllerConnected && focus.stands(in: InputRouter.mainWindow)
+        return PadRules.backHint(PadRules.back(model.openThings(highlight: highlight)), route: model.route,
+                                 searching: !model.searchText.isEmpty, hidden: model.showingHidden)
+    }
+
     @ViewBuilder private func hints(long: Bool) -> some View {
+        ForEach(HintLine.items(state, long: long), id: \.self) { hint($0) }
+    }
+
+    @ViewBuilder private func hint(_ item: HintLine.Item) -> some View {
         let pad = model.padSymbols
         let controller = model.controllerConnected
+        let confirm: Hint.Glyph = controller ? .pad(pad.confirm) : .key("↵")
+        switch item {
         // A message's button is the keyboard's and the pointer's; the pad finds the same where it belongs.
-        if !controller, let action = toasts.current?.action {
-            Hint(.key("⌘↩"), text: action.label)
-        }
-        if model.lightbox != nil || model.padKeyboard != nil || model.signingIn != nil {
-            EmptyView()  // each has its own line
-        } else if !model.openSheets.isEmpty {
-            // A dialog or Settings in front: what the keys do there, not on the page behind it.
-            if focus.focused != nil {
-                Hint(controller ? .pad(pad.confirm) : .key("↵"), text: L10n.t("Select"))
+        case .toast(let label): Hint(.key("⌘↩"), text: label)
+        case .select: Hint(confirm, text: L10n.t("Select"))
+        case .open: Hint(confirm, text: L10n.t("Open"))
+        case .details: Hint(controller ? .pad(pad.details) : .key("I"), text: L10n.t("Details"))
+        case .primary(let hero): if let game = hero ? model.heroGame : model.selected { primaryHint(game, confirm) }
+        case .yButton: PadYHint(glyph: .pad(pad.search), board: model.updatesBoard)  // the search, or the open updates
+        case .menu(let held): Hint(.pad(pad.menu), text: L10n.t("Options"), held: held ? L10n.t("Hold: Quick menu") : nil)
+        case .quickMenu: Hint(.pad(pad.menu), text: L10n.t("Hold: Quick menu"))
+        case .options: Hint(.pad(pad.menu), text: L10n.t("Options"))
+        case .optionsKey: Hint(.key("O"), text: L10n.t("Options"))
+        case .hideKey: if let game = model.selected { Hint(.key("H"), text: model.isHidden(game) ? L10n.t("Show") : L10n.t("Hide")) }
+        case .libraryKey: Hint(.key("L"), text: L10n.t("Library"))
+        case .searchKey: Hint(.key("⌘F"), text: L10n.t("Search"))
+        case .letters: if let click = pad.rightClick { Hint(.pad(click), text: L10n.t("Hold: A–Z")) }
+        case .power(let held):
+            if !controller {
+                Hint(.key("M"), text: L10n.t("Power"))
+            } else if let view = pad.view {
+                Hint(.pad(view), text: L10n.t("Power"), held: held ? L10n.t("Hold: Settings") : nil)
             }
-            backHint
-        } else if model.showsLauncherCards {
-            LauncherHints()
-        } else if model.topPanelOpen || model.libraryMenu != nil || model.quickMenu != nil {
-            Hint(controller ? .pad(pad.confirm) : .key("↵"), text: L10n.t("Select"))
-            backHint
-        } else if controller, let focused = focus.focused, focus.stands(in: InputRouter.mainWindow) {
-            if focused == "play", let game = model.heroGame {
-                primaryHint(game, .pad(pad.confirm))
-            } else {
-                Hint(.pad(pad.confirm), text: L10n.t("Select"))
-            }
-            if case .detail = model.route { detailHints(pad) }
-            backHint
-        } else {
-            switch model.route {
-            case .home where model.showsFirstStart:
-                // The first start's page: what Return and Esc do there.
-                if let action = SetupModel.confirmAction(stage: model.setup.stage, phase: model.setup.phase) {
-                    Hint(controller ? .pad(pad.confirm) : .key("↵"), text: action.label)
-                }
-                if let action = SetupModel.backAction(stage: model.setup.stage, replay: model.setup.isReplay) {
-                    Hint(controller ? .pad(pad.back) : .key("esc"), text: action.label)
-                }
-            case .home:
-                if let game = model.heroGame {
-                    // The big button's word, as on the game's page: a start to download isn't "Play".
-                    primaryHint(game, controller ? .pad(pad.confirm) : .key("↵"))
-                    if console != nil, controller { PadYHint(glyph: .pad(pad.search), board: model.updatesBoard) }
-                    if console == nil { Hint(controller ? .pad(pad.details) : .key("I"), text: L10n.t("Details")) }
-                    if controller {
-                        menuHint(game, pad, long: long)
-                    }
-                } else {
-                    Hint(controller ? .pad(pad.confirm) : .key("↵"), text: L10n.t("Open"))
-                }
-                if controller, console == nil || model.heroGame == nil { PadYHint(glyph: .pad(pad.search), board: model.updatesBoard) }
-                // With a pad the library is R1, beside "Home | Library" above.
-                if !controller {
-                    Hint(.key("L"), text: L10n.t("Library"))
-                }
-                powerHint(pad, controller, long: long)
-            case .library:
-                if model.heroGame != nil {
-                    Hint(controller ? .pad(pad.confirm) : .key("↵"), text: L10n.t("Open"))
-                }
-                if console != nil, controller { PadYHint(glyph: .pad(pad.search), board: model.updatesBoard) }
-                if controller, let game = model.heroGame {
-                    menuHint(game, pad, long: long)
-                }
-                if controller, console == nil {
-                    PadYHint(glyph: .pad(pad.search), board: model.updatesBoard)  // Y: the search, or the open updates
-                } else if !controller {
-                    Hint(.key("⌘F"), text: L10n.t("Search"))
-                }
-                if console == nil || long, controller, model.offersLetterJump, let click = pad.rightClick {
-                    Hint(.pad(click), text: L10n.t("Hold: A–Z"))
-                }
-                powerHint(pad, controller, long: long)
-                backHint
-            case .detail:
-                if let game = model.selected, game.install != .inStore {
-                    // What Return does here: the big button's word, short – nothing when it only says why not.
-                    primaryHint(game, controller ? .pad(pad.confirm) : .key("↵"))
-                    if !controller {
-                        Hint(.key("O"), text: L10n.t("Options"))
-                        Hint(.key("H"), text: model.isHidden(game) ? L10n.t("Show") : L10n.t("Hide"))
-                    }
-                }
-                if controller { detailHints(pad) }
-                backHint
-            case .launchers:
-                EmptyView()  // LauncherHints, above
-            }
+        case .settingsHeld: if let view = pad.view { Hint(.pad(view), text: L10n.t("Hold: Settings")) }
+        case .scroll: Hint(.pad(pad.scroll), text: L10n.t("Scroll"))
+        case .back: if let word = backWord { Hint(controller ? .pad(pad.back) : .key("esc"), text: word) }
+        case .setup(let confirms, let label):
+            Hint(confirms ? confirm : controller ? .pad(pad.back) : .key("esc"), text: label)
+        case .launchers: LauncherHints()
         }
     }
 
@@ -2610,46 +2601,6 @@ private struct HintBar: View {
                        busy: model.launchingID == game.id || model.sizingID == game.id || model.uninstallingID == game.id
                            || model.heldByMove(game),
                        updatesAlone: model.updatesAlone(game), updater: model.playerUpdates)
-    }
-
-    /// B or Esc, in the word of what the press does now (PadRules.backHint); nothing where it does nothing.
-    @ViewBuilder private var backHint: some View {
-        let controller = model.controllerConnected
-        // Only the pad goes from a highlight back to the games first; Esc goes a level up at once.
-        if let text = PadRules.backHint(PadRules.back(model.openThings(highlight: controller && focus.stands(in: InputRouter.mainWindow))), route: model.route,
-                                        searching: !model.searchText.isEmpty, hidden: model.showingHidden) {
-            Hint(controller ? .pad(model.padSymbols.back) : .key("esc"), text: text)
-        }
-    }
-
-    /// The power sheet, and held Settings. The sheet doesn't open while a game is on, which ends through the menu in the game.
-    @ViewBuilder private func powerHint(_ pad: PadSymbols, _ controller: Bool, long: Bool) -> some View {
-        if controller, let view = pad.view {
-            if model.gameOnScreen {
-                Hint(.pad(view), text: L10n.t("Hold: Settings"))
-            } else {
-                Hint(.pad(view), text: L10n.t("Power"), held: long ? L10n.t("Hold: Settings") : nil)
-            }
-        } else if !controller, !model.gameOnScreen {
-            Hint(.key("M"), text: L10n.t("Power"))
-        }
-    }
-
-    /// A game's page with a pad, whether one of its buttons is highlighted or not.
-    @ViewBuilder private func detailHints(_ pad: PadSymbols) -> some View {
-        if let game = model.selected, game.install != .inStore {
-            Hint(.pad(pad.menu), text: L10n.t("Options"))
-        }
-        Hint(.pad(pad.scroll), text: L10n.t("Scroll"))
-    }
-
-    /// What ☰ does on a selected card: a store hit has no options, only the menu.
-    @ViewBuilder private func menuHint(_ game: Game, _ pad: PadSymbols, long: Bool) -> some View {
-        if game.install == .inStore {
-            Hint(.pad(pad.menu), text: L10n.t("Hold: Quick menu"))
-        } else {
-            Hint(.pad(pad.menu), text: L10n.t("Options"), held: long ? L10n.t("Hold: Quick menu") : nil)
-        }
     }
 }
 
