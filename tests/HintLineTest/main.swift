@@ -44,7 +44,7 @@ func backWord(_ state: HintLine.State) -> String? {
     case .detail: route = .detail(gameID: "1", from: .library)
     case .launchers: route = .launchers
     }
-    return PadRules.backHint(PadRules.back(open), route: route)
+    return PadRules.backHint(PadRules.back(open), route: route, firstStart: state.firstStart)
 }
 
 /// One screen's line, held against what the buttons do there.
@@ -133,6 +133,11 @@ struct HintLineTest {
         (page.page, page.selected, page.back) = (.detail, .owned, true)
         check(HintLine.items(page, long: true) == [.primary(hero: false), .options, .scroll, .back],
               "a game's page – \(HintLine.items(page, long: true))")
+
+        // The set-up pages have no games: ○ takes the highlight away there, and the bar doesn't promise more.
+        var setup = HintLine.State()
+        (setup.firstStart, setup.highlight) = (true, "setup.confirm")
+        check(backWord(setup) == nil, "no \"To the games\" while setting up")
 
         // Every screen.
         for front in HintLine.Front.allCases {

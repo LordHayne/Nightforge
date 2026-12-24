@@ -11,10 +11,10 @@ dafür gestartet.
 |---|---|---|---|
 | 1 | hoch | Zwei kurze, selbst beendete Läufe nehmen einem bewährten Weg den Beleg, der dritte schickt das Spiel auf einen anderen Grafikweg | behoben für den Fall, den Nightforge erkennen kann |
 | 2 | mittel | Ein nie bewährter erster Weg, der läuft, wird verlassen, wenn der Spieler früh über das Spielmenü geht | offen, Richtungsfrage 1 |
-| 3 | mittel | Die Zeit im Ruhezustand zählt als Bildzeit; ein über den Ruhezustand verschwundenes Spiel zählt als kurzer Lauf | offen, braucht einen Lauf mit Deckel |
+| 3 | mittel | Die Zeit im Ruhezustand zählt als Bildzeit; ein über den Ruhezustand verschwundenes Spiel zählt als kurzer Lauf | behoben beim Zusammenführen (`SleepWatch`), ein Lauf mit Deckel fehlt |
 | 4 | mittel | Steht das Bild, weiß Nightforge es und sagt nichts; der Spieler muss selbst beenden | offen, Richtungsfrage 3 |
 | 5 | niedrig | Ein Weg, den Nightforge wegen eines inzwischen behobenen Fehlers verlassen hat, kommt nie wieder an die Reihe | offen, Richtungsfrage 4 |
-| 6 | niedrig | Ein DXVK-Grafikfehler im gemeinsamen Protokoll wird keinem Spiel zugeordnet | offen, für LEISTUNG oder nach 0.4.0 |
+| 6 | niedrig | Ein DXVK-Grafikfehler im gemeinsamen Protokoll wird keinem Spiel zugeordnet | behoben beim Zusammenführen, Reihe `StarterWaitTest` |
 | 7 | niedrig | Ändern sich die Dateien eines Spiels, zählt es als nie gestartet; der bewährte Grafikweg bleibt nicht vorn | offen, nach 0.4.0 |
 | 8 | niedrig | Gelernte Abhilfen verfallen nie | offen, Richtungsfrage 4 |
 | 9 | niedrig | Die DirectX-Liste fehlt draußen weiter: Die geladene `agw.json` ist vom 2.11. | offen, Thomas' Signatur |

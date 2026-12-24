@@ -99,6 +99,9 @@ struct StarterWaitTest {
             + "err:   DxvkAdapter: Failed to create device\n"
         check(GameLog.graphicsFailed(in: fc3Game, layer: .dxvk), "the game's own error counts on DXVK, as before")
         check(GameLog.direct3D9Failed(in: fc3Game, layer: .dxmt), "… and on DXMT")
+        // Two games on DXVK in one session: the older one's error isn't the one's that has just begun.
+        check(GameLog.graphicsFailed(in: fc3Game, layer: .dxvk, programs: ["FarCry3_d3d11.exe"])
+              && !GameLog.graphicsFailed(in: fc3Game, layer: .dxvk, programs: ["mafia2.exe"]), "another game's error doesn't count")
         check(GameLog.graphicsFailed(in: plain, layer: .dxvk) && !GameLog.graphicsFailed(in: plain, layer: .dxmt),
               "a line of no one's counts on DXVK only, as before")
     }

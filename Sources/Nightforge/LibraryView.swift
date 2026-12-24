@@ -2554,7 +2554,7 @@ private struct HintBar: View {
     private var backWord: String? {
         let highlight = model.controllerConnected && focus.stands(in: InputRouter.mainWindow)
         return PadRules.backHint(PadRules.back(model.openThings(highlight: highlight)), route: model.route,
-                                 searching: !model.searchText.isEmpty, hidden: model.showingHidden)
+                                 searching: !model.searchText.isEmpty, hidden: model.showingHidden, firstStart: model.showsFirstStart)
     }
 
     @ViewBuilder private func hints(long: Bool) -> some View {

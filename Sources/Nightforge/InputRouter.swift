@@ -1223,8 +1223,8 @@ final class InputRouter {
         return buttons.contains { $0?.isPressed == true } || axes.contains { abs($0) > 0.3 }
     }
 
-    nonisolated static func wakes(inFront: Bool, overlayOpen: Bool, gameOn: Bool, frontIsGame: Bool) -> Bool {
-        !inFront && !overlayOpen && !gameOn && !frontIsGame
+    nonisolated static func wakes(inFront: Bool, overlayOpen: Bool, gameOn: Bool, frontIsGame: @autoclosure () -> Bool) -> Bool {
+        !inFront && !overlayOpen && !gameOn && !frontIsGame()  // read last: it opens a file, and in a game each press asks
     }
 
     /// The app in front says it's a game (LSApplicationCategoryType), Wine's "Nightforge Game" too.

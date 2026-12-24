@@ -827,6 +827,23 @@ struct LaunchHealthTest {
         handOver.look(at: handsAt(55), idle: 1, gone: false)
         check(handOver.atControls(since: handsPicture), "seen again after a gap: its looks count again")
 
+        // MARK: The Mac asleep during the watch (SleepWatch)
+        func night(_ looks: [(wall: TimeInterval, awake: TimeInterval, running: Bool, picture: Bool)]) -> SleepWatch {
+            var watch = SleepWatch()
+            for look in looks { watch.look(at: handsAt(look.wall), awake: 1000 + look.awake, running: look.running, picture: look.picture) }
+            return watch
+        }
+        let awake = night([(5, 5, true, false), (10, 10, true, true), (27, 27, true, true)])
+        check(awake.slept == 0 && awake.underPicture == 0 && !awake.hidesEnd, "awake all the time: nothing taken off, a slow look isn't a nap")
+        let lid = night([(5, 5, true, false), (10, 10, true, true), (310, 15, true, true)])
+        check(lid.slept == 295 && lid.underPicture == 295 && !lid.hidesEnd, "lid shut for five minutes, the game goes on: none of it is running time or the picture's")
+        let before = night([(5, 5, true, false), (305, 10, true, false), (310, 15, true, true)])
+        check(before.slept == 295 && before.underPicture == 0, "asleep before the picture: only off its running time")
+        let away = night([(5, 5, true, true), (305, 10, false, true), (310, 15, false, true)])
+        check(away.hidesEnd && away.underPicture == 0, "gone when the Mac woke: its end isn't judged")
+        let later = night([(5, 5, true, true), (305, 10, false, true), (310, 15, true, true), (315, 20, false, true), (320, 25, false, true)])
+        check(!later.hidesEnd && later.slept == 295, "seen again after the nap and gone later: judged as ever")
+
         // MARK: Ways the cause of a failed start rules out
         // Guardians of the Galaxy, 22.12.2026: DXMT failed for want of DirectX 12, D3DMetal ran, the player left after 58 s –
         // and the next start was to be DXVK's.

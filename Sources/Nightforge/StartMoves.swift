@@ -165,3 +165,44 @@ struct HandsWatch: Equatable {
         return lastUse >= shown
     }
 }
+
+/// The Mac's sleep during the watch over a start's first minutes (LibraryModel.confirmOnceDrawing). The watch goes by the
+/// clock on the wall: with the lid shut ten seconds after the picture and opened five minutes later, the way counted as
+/// proven, and a game that was gone by then as one that ended soon after its picture (audit 0.4, start, finding 3).
+///
+/// Each look compares that clock with the time the Mac was awake (`ProcessInfo.systemUptime`, which stands still in sleep).
+struct SleepWatch: Equatable {
+    /// Less between two looks is a busy Mac, not a nap.
+    static let shortest: TimeInterval = 20
+
+    private var last: (date: Date, awake: TimeInterval)?
+    /// Slept since the watch began, and of that while the picture stood and the game was there again afterwards.
+    private(set) var slept: TimeInterval = 0
+    private(set) var underPicture: TimeInterval = 0
+    /// Slept since the last look that saw the game: whether it ended before, in or after that, nobody can tell.
+    private var pending: TimeInterval = 0
+    private var pendingWithPicture = false
+
+    /// `picture`: whether the game has shown one by now.
+    mutating func look(at now: Date = Date(), awake: TimeInterval = ProcessInfo.processInfo.systemUptime, running: Bool, picture: Bool) {
+        defer { last = (now, awake) }
+        if let last {
+            let gap = now.timeIntervalSince(last.date) - (awake - last.awake)
+            if gap >= Self.shortest {
+                slept += gap
+                pending += gap
+                pendingWithPicture = picture
+            }
+        }
+        guard running else { return }
+        if pendingWithPicture { underPicture += pending }
+        (pending, pendingWithPicture) = (0, false)
+    }
+
+    /// The game wasn't seen again after the Mac slept: its end says nothing of the way it started on.
+    var hidesEnd: Bool { pending > 0 }
+
+    static func == (a: SleepWatch, b: SleepWatch) -> Bool {
+        a.slept == b.slept && a.underPicture == b.underPicture && a.pending == b.pending
+    }
+}

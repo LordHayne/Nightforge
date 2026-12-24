@@ -294,6 +294,10 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
       kam etwa jedes zehnte Bild einen Takt zu spät, kein Shader in dieser Minute. Um 02:04:27, 02:05:46 und 02:06:16 einzelne Hänger von 50 bis 67 ms, dabei
       36 bis 54 ms GPU statt 9 bis 12. Shader scheiden für diesen Lauf aus, das Feuerlicht im Innenraum ist der wahrscheinlichste Auslöser. Offen: ob in den 20 s
       die GPU, das Spiel oder der Weg zum Bildschirm aufhielt (dafür die Wartezeit in `claude/direct-versuch-04`). Seit 02:04:41 steht das Spiel auf Ultra und FSR „Leistung“.
+- [x] **Dynamische Auflösung am Titelbild, 24.12. 17:52 bis 18:10, sieben Läufe:** Das Spiel nimmt `DynamicScalingMode=FPS_60` und `FPS_120` an (es schreibt danach
+      selbst `ScalerQuality=Dynamic`). Ob sie auf D3DMetal wirkt, zeigt das Titelbild nicht: Dort hält das Spiel von sich aus 60 Bilder, auch ohne jede Grenze, und sogar
+      die volle Auflösung braucht nur 15,6 statt 13,2 ms GPU. Es bleibt der Vergleich im Haus, mit Thomas' Spielstand. Seit Direct (c6f3b4e8) hat er dort noch nichts gemeldet;
+      am 24.12. um 17:10 sagte er: „einfach traumhaft, hat sich stabil angefühlt“. Kein Startwert ins Profil, solange das nicht gemessen ist.
 - [ ] Reihenfolge der Vergleiche im Haus: 1. Direct, 2. `DynamicScalingMode=FPS_60`, 3. einzeln `LightingQuality`, `ShadowQuality`, `AtmosphereQuality` eine Stufe tiefer.
 - [x] Die Messung nennt darum je langem Bild auch die GPU-Zeit und wann das Spiel es angefordert hat. GPU-Zeit fast so lang wie das Bild: Effekt zu teuer. Shader gebaut:
       Shader. Rechtzeitig angefordert: Weg zum Bildschirm (Composited). Nichts davon: Laden oder Warten.
@@ -6101,7 +6105,7 @@ Liste mit Belegen und Messabläufen: `docs/AUDIT-0.4-LEISTUNG.md`. Offen:
       Fernsehbild bei Verbinden, Abschalten und Spielstart unter der Frage, Direct am Fernseher.
 - [ ] **Entscheidung:** feste Grenze 60 an 75, 100, 144 und 165 Hz. Der Bildschirm macht daraus 37,5, 50, 48 und 55 Bilder (gerechnet).
 - [ ] **Entscheidung, nach 0.4.0:** Vorhang 1 s statt 2 s bei bewährten Wegen.
-- [ ] `wakeIfIdle`: das vordere Programm erst lesen, wenn es entscheidet (`InputRouter`).
+- [x] `wakeIfIdle`: das vordere Programm erst lesen, wenn es entscheidet (`InputRouter`).
 - [ ] `SteamPriority`: das Skript mit Dienstklasse `.utility`, nach einer Messung.
 - [ ] Das einzelne Bild von 126 ms in God of War am 24.12., Ursache unbekannt.
 
@@ -6114,9 +6118,9 @@ Befunde, Belege und die Startliste stehen in `docs/AUDIT-0.4-START.md`. Hier nur
   Spielmenü beenden, im Protokoll steht „the player was at the controls“, der dritte Start trägt `known: true`. Ohne Thomas die
   Gegenprobe: OxyRail von außen beenden, ohne Eingabe, im Protokoll steht „once: its proven way stays“. Zählen dabei Eingaben
   eines Skripts als Hände, muss die Regel sie ausnehmen.
-- **Ruhezustand in den ersten drei Minuten:** Die Schlafzeit zählt als Lauf- und Bildzeit, ein danach fehlendes Spiel als kurzer
-  Lauf gegen den Weg. Erst ansehen (Spiel ohne Beleg starten, 10 s nach dem Bild Deckel zu, nach fünf Minuten auf, Protokoll
-  lesen), dann die Lücke zwischen zwei Blicken der Wache abziehen.
+- **Ruhezustand in den ersten drei Minuten:** behoben (`SleepWatch`): Die Schlafzeit zählt nicht mehr als Lauf- oder Bildzeit, und
+  ein Spiel, das nach dem Aufwachen fehlt, wird nicht beurteilt. Live ansehen: Spiel ohne Beleg starten, 10 s nach dem Bild Deckel
+  zu, nach fünf Minuten auf, Protokoll lesen.
 - **Der erste Weg ohne Beleg wird nach einem frühen Ende über das Spielmenü verlassen**, auch wenn er lief. Für eine genannte
   Ursache ist das seit dem 22.12. abgefangen (`ruledOut`), sonst nicht. Richtungsfrage 1.
 - **Ein verlassener Weg kommt nicht wieder:** REANIMAL bleibt auf diesem Mac auf `dxmt -dx11`, obwohl D3DMetal seit dem 23.12.
@@ -6124,8 +6128,6 @@ Befunde, Belege und die Startliste stehen in `docs/AUDIT-0.4-START.md`. Hier nur
 - **Stehendes Bild und Ende kurz nach dem Bild bleiben für den Spieler unausgesprochen.** Richtungsfrage 3, für TEXTE.
 - **Geänderte Spieldateien:** Das Spiel zählt als nie gestartet, der bewährte Grafikweg bleibt nicht vorn (OxyRail, 21.12.). Nach
   0.4.0.
-- **Grafikfehler im gemeinsamen Protokoll** (`GameLog.graphicsFailed(since:layer:)`) nach den Programmen des Spiels filtern, wie
-  `direct3D9Failed` es tut. Nur bei zwei Spielen zugleich auf DXVK.
 - **DirectX-Liste:** Die geladene `agw.json` ist vom 2.11. und hat kein `directX`. PR 40 vom 24.12. enthält sie und wartet auf
   Thomas' Signatur; danach prüfen, dass `agw.json` auf `main` den Schlüssel trägt.
 - **Vier Spiele laufen und gelten nicht als bewährt** (Hydroneer, Dishonored, Batman, Alan Wake), weil Spieletests nichts lernen.
@@ -6137,7 +6139,8 @@ Befunde, Belege und die Startliste stehen in `docs/AUDIT-0.4-START.md`. Hier nur
 - [ ] Am Gerät prüfen: mit offenen Updates zweimal △ (Liste auf, Liste zu).
 - [ ] Thomas: R1 bis R5 aus der Befundliste (Tour-Satz zu L1/R1, „Details“ auf der Startseite, L1/R1 an den Reitern, △ und
   ⧉ auf der Spielseite, ○ in der Ein/Aus-Rückfrage).
-- [ ] Niedrig: „○ Zu den Spielen“ auf den Seiten der Ersteinrichtung; nach der Update-Liste steht die Hervorhebung am Ring.
+- [x] „○ Zu den Spielen“ steht auf den Seiten der Ersteinrichtung nicht mehr.
+- [ ] Niedrig: Nach der Update-Liste steht die Hervorhebung am Ring.
 
 ## Audit 0.4: Sicherheit, Stabilität, Code (24.12., `docs/AUDIT-0.4-CODE.md`)
 

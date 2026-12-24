@@ -6705,13 +6705,13 @@ final class LibraryModel: ObservableObject {
                 // One that showed a picture and ended soon after proves nothing (GTFO, 5.12.2026); without one a
                 // confirmed way loses its confirmation only on evidence, and moves on only on a graphics error
                 // (Mafia II on DXVK: "DxvkAdapter: Failed to create device", 31.10.2026) – LaunchHealth.earlyEnd.
-                let graphicsFailed = GameLog.graphicsFailed(since: logMark, layer: layer)
                 let installDir = game.installDir
                 // What the start left in the log, without another company's launcher's lines (package 7): Ubisoft Connect's
                 // Chromium window failing on Direct3D 9 sent Far Cry 3 to another way on 13.12.2026.
                 let (log, programs) = await Task.detached(priority: .utility) {
                     (LogProcesses.withoutStarters(GameLog.text(since: logMark)), Set(Engine.executables(in: installDir)))
                 }.value
+                let graphicsFailed = GameLog.graphicsFailed(in: log, layer: layer, programs: programs)
                 let drew = LaunchHealth.showedPicture(game.gameID, since: startedAt) || LaunchHealth.drewFrames(in: log, programs: programs)
                 // Direct3D 9 on a way whose Direct3D 9 is DXVK's: no way of the player's to answer that.
                 let direct3D9Failed = !drew && GameLog.direct3D9Failed(in: log, layer: layer, programs: programs)
@@ -7551,6 +7551,8 @@ final class LibraryModel: ObservableObject {
             var work = PictureWatch()
             // The player's hands since the start's first seconds: whether an end soon after its picture may be theirs.
             var hands = startHands[game.id] ?? HandsWatch()
+            // The Mac asleep meanwhile: neither the game's running time nor its picture's.
+            var sleep = SleepWatch()
             var looks = 0
             var notes = SelfHealNotes(recoveries: await Task.detached(priority: .utility) { GPUWork.recoveries() }.value)
             while true {
@@ -7569,12 +7571,18 @@ final class LibraryModel: ObservableObject {
                 // Not at the player's next Play of it: the press on Play is the last use then, whoever ended the game.
                 if !nextPlay { hands.look(idle: InputRouter.secondsSinceUse, gone: !running) }
                 looks += 1
-                let stood = LaunchHealth.pictureStood(game.gameID, since: startedAt, until: lastSeen)
                 let showed = LaunchHealth.showedPicture(game.gameID, since: startedAt)
+                sleep.look(running: running, picture: showed)
+                if gone, sleep.hidesEnd {
+                    GameLog.note("\(game.name) is gone after the Mac slept: this start's way is judged neither way")
+                    LaunchHealth.leftForNightforge(game.gameID)
+                    return
+                }
+                let stood = LaunchHealth.pictureStood(game.gameID, since: startedAt, until: lastSeen).map { max(0, $0 - sleep.underPicture) }
+                let ranFor = Date().timeIntervalSince(startedAt) - sleep.slept
                 let periods = FramePacing.logged(in: text, programs: programs)
                 let verdict = LaunchHealth.verdict(drewFrames: LaunchHealth.drewFrames(periods), showedPicture: showed,
-                                                   running: !gone, ranFor: Date().timeIntervalSince(startedAt),
-                                                   pictureFor: stood)
+                                                   running: !gone, ranFor: ranFor, pictureFor: stood)
                 // What Wine and the GPU say meanwhile, once each: for the log only.
                 let recoveries = await Task.detached(priority: .utility) { GPUWork.recoveries() }.value
                 for line in notes.lines(game: game.name, wineCrashed: GameLog.crashed(in: text), recoveries: recoveries) { GameLog.note(line) }
@@ -7623,7 +7631,7 @@ final class LibraryModel: ObservableObject {
                 if stillCounts { LaunchHealth.noteStill(game.gameID, standsStill, since: startedAt) }
                 let watched = LaunchHealth.watched(verdict, running: !gone, still: stillVerdict, standsStill: standsStill,
                                                    byPlayer: LaunchHealth.quitByPlayer(game.gameID, since: startedAt), stood: stood,
-                                                   ranFor: Date().timeIntervalSince(startedAt),
+                                                   ranFor: ranFor,
                                                    atOwnQuestion: LaunchHealth.endedAtOwnQuestion(game.gameID, since: startedAt))
                 switch watched {
                 case .goOn:
@@ -7808,6 +7816,8 @@ final class LibraryModel: ObservableObject {
                                       startedAt: Date? = nil) async -> FirstSecondsWatch.Verdict {
         let folders = Self.processFolders([game])
         let installDir = game.installDir
+        // Whose lines in the session's log are the game's; only DXVK's errors are read there (GameLog.graphicsFailed).
+        let programs = layer == .dxvk ? await Task.detached(priority: .utility) { Set(Engine.executables(in: installDir)) }.value : []
         let started = Date()
         var watch = FirstSecondsWatch()
         var looks = 0
@@ -7831,7 +7841,8 @@ final class LibraryModel: ObservableObject {
                     return .ended
                 }
             }
-            if case .running(let pid) = presence, let logMark, let layer, GameLog.graphicsFailed(since: logMark, layer: layer) {
+            if case .running(let pid) = presence, let logMark, let layer,
+               GameLog.graphicsFailed(since: logMark, layer: layer, programs: programs) {
                 kill(pid, SIGTERM)
                 // Steam has to see it gone before the next way can start.
                 for _ in 0..<15 {

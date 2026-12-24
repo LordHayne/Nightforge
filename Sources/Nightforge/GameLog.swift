@@ -263,8 +263,10 @@ enum GameLog {
     /// buffers on MoltenVK, or found no Vulkan device it can use (upstream DXVK, KosmicKrisp not
     /// loaded). The game then shows its own error box ("Failed to create D3D device") and stays
     /// open, so running past its first seconds doesn't mean it started.
-    static func graphicsFailed(since mark: UInt64, layer: GraphicsLayer) -> Bool {
-        graphicsFailed(in: text(since: mark), layer: layer)
+    /// `programs`: the game's own programs (Engine.executables). The log is the session's: with two games on DXVK, the older
+    /// one's error would end the one that has just begun (audit 0.4, start, finding 6). Empty: every line but a launcher's.
+    static func graphicsFailed(since mark: UInt64, layer: GraphicsLayer, programs: Set<String> = []) -> Bool {
+        graphicsFailed(in: text(since: mark), layer: layer, programs: programs)
     }
 
     /// The signs are DXVK's, so they count only for a start on DXVK: the log is shared, and on
@@ -273,8 +275,8 @@ enum GameLog {
     /// Nor do another company's launcher's lines count (LogProcesses.withoutStarters): on DXVK, Ubisoft Connect's Chromium
     /// window gets no device either, and the game it starts would be ended over it (package 7). Filtered only once a sign is
     /// there: the first-seconds watch asks every second.
-    static func graphicsFailed(in text: String, layer: GraphicsLayer) -> Bool {
-        layer == .dxvk && graphicsFailed(in: text) && graphicsFailed(in: LogProcesses.withoutStarters(text))
+    static func graphicsFailed(in text: String, layer: GraphicsLayer, programs: Set<String> = []) -> Bool {
+        layer == .dxvk && graphicsFailed(in: text) && graphicsFailed(in: LogProcesses.withoutStarters(LogProcesses.lines(of: programs, in: text)))
     }
 
     /// DXVK's signs on a start that isn't DXVK's: under D3DMetal and DXMT Direct3D 9 is still DXVK's, which gets
