@@ -354,6 +354,6 @@ enum GOGRedist {
         guard let handle = try? FileHandle(forWritingTo: log) else { return }
         defer { try? handle.close() }
         _ = try? handle.seekToEnd()
-        handle.write(Data("\(ISO8601DateFormatter().string(from: Date())) \(text)\n".utf8))
+        try? handle.write(contentsOf: Data("\(ISO8601DateFormatter().string(from: Date())) \(text)\n".utf8))
     }
 }

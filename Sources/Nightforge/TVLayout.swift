@@ -12,7 +12,7 @@ final class TVLayout: ObservableObject {
 
     func start() {
         let center = NotificationCenter.default
-        for name in [NSApplication.didChangeScreenParametersNotification, NSWindow.didChangeScreenNotification] {
+        for name in [ScreenWatch.changed, NSWindow.didChangeScreenNotification] {
             observers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.update() }
             })

@@ -106,7 +106,7 @@ enum GameResolution {
         let descriptor = open(GameLog.url.path, O_WRONLY | O_APPEND)
         guard descriptor >= 0 else { return }
         let log = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
-        log.write(Data(("info:  [nightforge] Full screen " + notes.joined(separator: ", ") + "\n").utf8))
+        try? log.write(contentsOf: Data(("info:  [nightforge] Full screen " + notes.joined(separator: ", ") + "\n").utf8))
     }
 
     /// The file a profile names for the game's resolution, if it lies in its root (the game folder or

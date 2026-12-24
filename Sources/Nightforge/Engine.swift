@@ -728,14 +728,7 @@ enum Engine {
 
     /// Whether a Windows game runs, nil when that isn't known (`ProcessList`).
     static var windowsGameRunningKnown: Bool? {
-        ownProcessesKnown().map { ours in
-            ours.contains { process in
-                let command = process.command.lowercased()
-                return GameProcesses.gameFolders.contains { command.contains($0.lowercased()) }
-                    || command.contains(".exe") && GameProcesses.runsFrom(GameProcesses.gameFolders, command: command,
-                                                                          cwd: GameProcesses.cwd(of: process.pid))
-            }
-        }
+        ownProcessesKnown().map { GameProcesses.windowsGame(in: $0) }
     }
 
     /// Processes started from Nightforge's engine (executable inside its folder), with the command
@@ -963,15 +956,9 @@ enum Engine {
 
     static var isRosettaInstalled: Bool {
         // Rosetta is what runs Wine's x86_64 code; `arch -x86_64` fails without it.
-        let probe = Process()
-        probe.executableURL = URL(fileURLWithPath: "/usr/bin/arch")
-        probe.environment = CleanEnvironment.inherited
-        probe.arguments = ["-x86_64", "/usr/bin/true"]
-        probe.standardOutput = FileHandle.nullDevice
-        probe.standardError = FileHandle.nullDevice
-        guard (try? probe.run()) != nil else { return false }
-        probe.waitUntilExit()
-        return probe.terminationStatus == 0
+        // Without it that's at once; one that takes long was started, so Rosetta is there.
+        let probe = Subprocess.run("/usr/bin/arch", ["-x86_64", "/usr/bin/true"], timeout: 10)
+        return probe.succeeded || probe.timedOut
     }
 
     /// `bin/wine` inside an unpacked engine component: Gcenx's archive holds a "Wine ….app" bundle,
@@ -1335,7 +1322,7 @@ enum Engine {
 
     /// `gameAtQuit`: Nightforge knew of a game running as it quit; only then does the script bring it back
     /// after that game (`steamShutdownScript`, $12).
-    static func scheduleSteamShutdown(restart: Bool = false, gameAtQuit: Bool = false) {
+    static func scheduleSteamShutdown(restart: Bool = false, gameAtQuit: Bool = false, macGames: [String] = []) {
         guard !TestGuard.keepsOut(supportDir.path) else { return }  // a test program's quit hands nothing over (TestGuard)
         let wine = isSteamInstalled ? sessionWine() ?? installedWineNow() : nil
         let macSteam = restart || MacSteam.endsWithNightforge()
@@ -1350,21 +1337,22 @@ enum Engine {
         let sandbox = WineSandbox.enabled ? (WineSandbox.helper?.path ?? "-", WineSandbox.profile()) : nil
         process.arguments = shutdownArguments(script: script.path, wine: wine?.path, prefix: prefix.path, macLibrary: macLibrary,
                                               macSteam: macSteam, app: Bundle.main.bundlePath, quitting: getpid(), msync: msync,
-                                              lastGame: lastGameActivity, sandbox: sandbox, restart: restart, gameAtQuit: gameAtQuit)
+                                              lastGame: lastGameActivity, sandbox: sandbox, restart: restart, gameAtQuit: gameAtQuit,
+                                              macGames: macGames)
         process.standardInput = FileHandle.nullDevice
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
         try? process.run()  // keeps running after Nightforge has quit
     }
 
-    /// What `bash` gets for the quit script: the script, then $1 to $12 in the order `steamShutdownScript` reads them.
+    /// What `bash` gets for the quit script: the script, then $1 to $13 in the order `steamShutdownScript` reads them.
     /// `sandbox`: Wine's sandbox helper ("-" when it's switched on without one) and profile, nil when it's off.
     static func shutdownArguments(script: String, wine: String?, prefix: String, macLibrary: String, macSteam: Bool, app: String,
                                   quitting: pid_t, msync: Bool, lastGame: Date?, sandbox: (helper: String, profile: String)?,
-                                  restart: Bool, gameAtQuit: Bool) -> [String] {
+                                  restart: Bool, gameAtQuit: Bool, macGames: [String]) -> [String] {
         [script, wine ?? "", prefix, macLibrary, macSteam ? "1" : "0", app, String(quitting), msync ? "1" : "0",
          String(Int(lastGame?.timeIntervalSince1970 ?? 0)), sandbox?.helper ?? "", sandbox?.profile ?? "",
-         restart ? "1" : "0", gameAtQuit ? "1" : "0"]
+         restart ? "1" : "0", gameAtQuit ? "1" : "0", macGames.joined(separator: "\n")]
     }
 
     /// The script scheduleSteamShutdown runs: $1 wine, $2 prefix, $3 Steam for Mac's steamapps,
@@ -1375,6 +1363,7 @@ enum Engine {
     /// profile (WineSandbox; review of 3.11.2026: it ran steam.exe from the prefix outside the sandbox).
     /// $11 "1" for a restart: no waiting for games or downloads, then Nightforge opens again (8.11.).
     /// $12 "1" when Nightforge knew of a game running as it quit: only then does that game's end open Nightforge.
+    /// $13 the folders of the Mac games running then, a line each.
     /// It waits for a game or a download for 12 hours at most (`NIGHTFORGE_QUIT_LIMIT`, seconds), and
     /// counts a download only if it isn't paused. A game that starts while Steam is being ended (from Steam's
     /// window) sends it back to waiting, never under `wineserver -k`. Its process is in `steam-shutdown.pid`
@@ -1403,6 +1392,7 @@ enum Engine {
         # and at 06:56 on 23.11.2026 such a process opened the Nightforge that had just been quit (a coordinator's
         # install). Missing (a script from before): 1, as it was.
         GAME_AT_QUIT="${12:-1}"
+        MAC_GAMES="${13}"
         finish() { drop_permit; [ "$RESTART" = 1 ] && [ -n "$APP" ] && open "$APP"; exit 0; }
         # A Windows program of the session: steam.exe lies in the prefix, which programs in the sandbox can
         # change, so with the switch on it runs inside too, as every other Wine start does. Switched on
@@ -1479,23 +1469,41 @@ enum Engine {
           local pid
           for pid in "$@"; do lsof -a -p "$pid" -d txt -Fn 2>/dev/null | grep -qF "n$SUPPORT/" && echo "$pid"; done
         }
+        # What comes with a game and may outlive it: a built-in browser's helper, a crash reporter. No game
+        # (GameProcesses.outlivesGame): one left behind kept this script waiting for hours, and Nightforge didn't come back.
+        OUTLIVES='\#(GameProcesses.outlivesGamePattern)'
         has_own_process() {  # a process of Nightforge's own whose command line names $1
           read_processes -axo pid=,command= || return 0
           local pids
-          pids="$(printf '%s\n' "$PS_OUT" | grep -iF -- "$1" | awk '{ print $1 }')"
+          pids="$(printf '%s\n' "$PS_OUT" | grep -iF -- "$1" | grep -viE -- "$OUTLIVES" | awk '{ print $1 }')"
           [ -n "$pids" ] && [ -n "$(own_pids $pids)" ]
         }
         runs_from_game_folder() {
           local list pids
           list="$(ps -axo pid=,command=)"
-          pids="$(own_pids $(printf '%s\n' "$list" | grep -iF .exe | grep -viF -e 'c:\windows\' -e '\steam\' -e steamwebhelper | awk '{ print $1 }') | paste -sd, -)"
+          pids="$(own_pids $(printf '%s\n' "$list" | grep -iF .exe | grep -viF -e 'c:\windows\' -e '\steam\' -e steamwebhelper | grep -viE -- "$OUTLIVES" | awk '{ print $1 }') | paste -sd, -)"
           [ -n "$pids" ] && lsof -a -d cwd -Fn -p "$pids" 2>/dev/null | grep -qiE '/steamapps/common/|/epic games/|/gog games/'
+        }
+        # A Mac game: its program itself runs from its folder – Steam's, in any library, or one of those Nightforge knew
+        # of as it quit (MAC_GAMES, a folder a line: GOG's and Blizzard's too). Not a script that merely names the folder:
+        # Nightforge's own steam-priority.sh does for half a minute after the game.
+        mac_game() {
+          read_processes -axo command || return 0
+          printf '%s\n' "$PS_OUT" | STEAM="$MAC_STEAMAPPS" GAMES="$MAC_GAMES" awk '
+            BEGIN { count = split(tolower(ENVIRON["GAMES"]), folder, "\n"); found = 0 }
+            {
+              line = tolower($0)
+              for (i = 1; i <= count; i++) if (folder[i] != "" && index(line, folder[i] "/") == 1) found = 1
+              at = ENVIRON["STEAM"] == "" ? 0 : index(line, "/steamapps/common/")
+              if (at > 0 && substr(line, 1, 1) == "/" && index(substr(line, 1, at), " /") == 0) found = 1
+            }
+            END { exit found ? 0 : 1 }'
         }
         game_running() {
           has_own_process '\steamapps\common\' && return 0                              # a Windows game of Nightforge's
           has_own_process '\Epic Games\' && return 0                                     # an Epic game (same Wine session)
           has_own_process '\GOG Games\' && return 0                                      # a GOG game (same Wine session)
-          [ -n "$MAC_STEAMAPPS" ] && has_process "/steamapps/common/" && return 0         # a Mac game, in any library (Windows paths have backslashes)
+          mac_game && return 0
           runs_from_game_folder && return 0                                               # one a launcher started
           return 1
         }
@@ -2373,7 +2381,11 @@ enum Engine {
             process.standardOutput = FileHandle.nullDevice
             process.standardError = FileHandle.nullDevice
             guard (try? RosettaSupport.run(process)) != nil else { return }
-            process.waitUntilExit()
+            // A minute at most in practice. A start that waits for it isn't held up for good.
+            if !process.waitUntilExit(timeout: 600) {
+                GameLog.note("Wine Mono isn't in after ten minutes: its installer is ended")
+                process.end()
+            }
         }.value
     }
 
@@ -2429,7 +2441,7 @@ enum Engine {
         if !fm.fileExists(atPath: logFile.path) { fm.createFile(atPath: logFile.path, contents: nil) }
         let log = try? FileHandle(forWritingTo: logFile)
         _ = try? log?.seekToEnd()
-        log?.write(Data("\n== \(Date()) winetricks \(verbs.joined(separator: " "))\n".utf8))
+        try? log?.write(contentsOf: Data("\n== \(Date()) winetricks \(verbs.joined(separator: " "))\n".utf8))
 
         var env = environment(wine: wine)
         env["WINEDLLOVERRIDES"] = nil  // installers like dotnet need mscoree, which setup turns off
@@ -2785,11 +2797,7 @@ enum Engine {
         // The bundle's name under Nightforge's old name; Launch Services should forget it too.
         let legacy = root.appendingPathComponent("Nachtschicht Game.app", isDirectory: true)
         if fm.fileExists(atPath: legacy.path) {
-            let unregister = Process()
-            unregister.executableURL = lsregister
-            unregister.environment = CleanEnvironment.inherited
-            unregister.arguments = ["-u", legacy.path]
-            if (try? RosettaSupport.run(unregister)) != nil { unregister.waitUntilExit() }
+            Subprocess.run(lsregister.path, ["-u", legacy.path], timeout: 20)
             try? fm.removeItem(at: legacy)
         }
 
@@ -2823,11 +2831,7 @@ enum Engine {
         }
         installVulkanLayer(resources: bundle.appendingPathComponent("Contents/Resources", isDirectory: true))
         // Let Launch Services read the game category now rather than whenever it gets round to it.
-        let register = Process()
-        register.executableURL = lsregister
-        register.environment = CleanEnvironment.inherited
-        register.arguments = ["-f", bundle.path]
-        if (try? RosettaSupport.run(register)) != nil { register.waitUntilExit() }
+        Subprocess.run(lsregister.path, ["-f", bundle.path], timeout: 20)
         return bundle.appendingPathComponent("Contents/MacOS/wine")
     }
 
@@ -3129,12 +3133,8 @@ enum Engine {
             try RosettaSupport.run(process)
             process.waitUntilExit()
 
-            let server = Process()
-            server.executableURL = wine.deletingLastPathComponent().appendingPathComponent("wineserver")
-            server.arguments = ["-w"]
-            server.environment = environment(wine: wine)
-            try? RosettaSupport.run(server)
-            server.waitUntilExit()
+            Subprocess.run(wine.deletingLastPathComponent().appendingPathComponent("wineserver").path, ["-w"],
+                           environment: environment(wine: wine), timeout: 600)
             return process.terminationStatus
         }.value
     }

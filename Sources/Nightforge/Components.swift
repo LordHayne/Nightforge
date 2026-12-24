@@ -386,7 +386,7 @@ actor ComponentStore {
         defer { try? fm.removeItem(at: staging) }
 
         if Self.isArchive(archive) {
-            let status = try Self.untar(archive, into: staging)
+            let status = Self.untar(archive, into: staging)
             guard status == 0 else { throw ComponentError.extractFailed(component.id, status) }
         } else {
             let file = staging.appendingPathComponent(archive.lastPathComponent)
@@ -430,16 +430,9 @@ actor ComponentStore {
         return [".tar.gz", ".tgz", ".tar.xz", ".tar.zst", ".tar"].contains { name.hasSuffix($0) }
     }
 
-    private static func untar(_ archive: URL, into dir: URL) throws -> Int32 {
-        let tar = Process()
-        tar.executableURL = URL(fileURLWithPath: "/usr/bin/tar")
-        tar.environment = CleanEnvironment.inherited
-        tar.arguments = ["-xf", archive.path, "-C", dir.path]
-        tar.standardOutput = FileHandle.nullDevice
-        tar.standardError = FileHandle.nullDevice
-        try tar.run()
-        tar.waitUntilExit()
-        return tar.terminationStatus
+    private static func untar(_ archive: URL, into dir: URL) -> Int32 {
+        // An engine takes seconds, on a slow drive minutes.
+        Subprocess.run("/usr/bin/tar", ["-xf", archive.path, "-C", dir.path], timeout: 1800).status
     }
 }
 

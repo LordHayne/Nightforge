@@ -294,12 +294,22 @@ extension LibraryModel {
 
     // MARK: - Drives plugged in and out
 
+    private func clearUnfinishedMoves(on drives: [URL?]) {
+        guard move == nil, !TestGuard.testProgram else { return }
+        let now = Date()
+        Task.detached(priority: .background) {
+            let gone = GameMover.clearLeftovers(in: drives.flatMap(GameMover.places), before: now)
+            if !gone.isEmpty { GameLog.note("Unfinished copies of a move taken away: \(gone.joined(separator: ", "))") }
+        }
+    }
+
     /// A drive plugged in or out: the games on it can play again, or say to plug it in. Nightforge's
     /// Windows Steam looks at its libraries when it starts, so it starts again once nothing runs –
     /// for a drive with games for it, in a library its list has. A library the list doesn't have (a
     /// fresh Nightforge, a drive from another Mac) is taken over with its games, as are Epic's and
     /// GOG's there (DriveTakeover), which sees to Steam's restart itself.
     func watchDrives() {
+        clearUnfinishedMoves(on: ExternalDrive.connected().map(\.url) + [nil])
         let center = NSWorkspace.shared.notificationCenter
         for name in [NSWorkspace.didMountNotification, NSWorkspace.didUnmountNotification] {
             _ = center.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
@@ -308,6 +318,7 @@ extension LibraryModel {
                     guard let self else { return }
                     self.reload(quiet: true)
                     guard name == NSWorkspace.didMountNotification, let volume else { return }
+                    self.clearUnfinishedMoves(on: [volume])
                     DriveTakeover.shared.ask()
                     DriveHints.shared.pluggedIn(volume, model: self)
                     let steamapps = DriveLibrary.windowsSteam(on: volume).appendingPathComponent("steamapps", isDirectory: true)

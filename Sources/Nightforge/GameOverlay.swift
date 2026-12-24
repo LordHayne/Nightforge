@@ -274,11 +274,23 @@ enum GameOverlay {
         (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber).map { CGDirectDisplayID($0.uint32Value) }
     }
 
-    /// The display changed while the panel is up (a game switching its mode): the panel follows it.
+    /// The display the panel belongs on: its own while that is there, else the one games are on now. A TV switched off with
+    /// the menu open left the panel at no size at all, over a game that stood still (audit of 24.12.2026).
+    nonisolated static func display(_ was: CGDirectDisplayID, online: [CGDirectDisplayID], main: CGDirectDisplayID?) -> CGDirectDisplayID? {
+        online.contains(was) ? was : main
+    }
+
+    /// The display changed while the panel is up (a game switching its mode), or went: the panel follows.
     private static func followDisplay() {
-        guard isOpen, let panel, let display else { return }
-        let frame = Self.frame(of: display)
-        guard frame != panel.frame else { return }
+        guard isOpen, let panel, let was = display else { return }
+        let now = Self.display(was, online: ScreenWatch.online, main: GameDisplay.gameScreen.flatMap(screenNumber))
+        guard let now else { return }
+        if now != was {
+            GameLog.note("Overlay: its screen has gone, the menu moves to the one the game is on now")
+            display = now
+        }
+        let frame = Self.frame(of: now)
+        guard frame != panel.frame, !frame.isEmpty else { return }
         panel.setFrame(frame, display: true)
         GameLog.note("Overlay follows the display: \(Int(frame.width))×\(Int(frame.height))")
     }
@@ -576,7 +588,7 @@ enum GameOverlay {
         panel.animationBehavior = .none
         panel.isExcludedFromWindowsMenu = true
         panel.becomesKeyOnlyIfNeeded = true  // a click on a button leaves the game its keys too
-        NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { _ in
+        NotificationCenter.default.addObserver(forName: ScreenWatch.changed, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { followDisplay() }
         }
         let host = NSHostingView(rootView: OverlayView(state: state).modifier(AccessibilityFromSettings()))
@@ -801,7 +813,7 @@ enum GameProcesses {
         var result: [String: pid_t] = [:]
         for entry in table {
             let command = entry.command.lowercased()
-            guard !command.contains("crashhandler"), !command.contains("unitycrash"), !isBrowserHelper(command) else { continue }
+            guard !command.contains("crashhandler"), !command.contains("unitycrash"), !outlivesGame(command) else { continue }
             for (folder, id) in folders where result[id] == nil {
                 let matches = folder.hasPrefix("/") ? command.hasPrefix(folder.lowercased())
                                                     : runsFrom([folder], command: command, cwd: entry.cwd)
@@ -818,6 +830,28 @@ enum GameProcesses {
         let command = command.lowercased()
         guard let end = command.range(of: ".exe") else { return false }
         return command[end.upperBound...].contains(" --type=")
+    }
+
+    /// A program that comes with a game and may still be there once it has ended: a built-in browser's helper, a crash
+    /// reporter (GameAnalysis.crashReporters). Alone it is no running game – here, for `Engine.windowsGameRunningKnown` and in
+    /// the quit script (`outlivesGamePattern`) alike.
+    nonisolated static func outlivesGame(_ command: String) -> Bool {
+        isBrowserHelper(command) || command.lowercased().firstMatch(of: reporter) != nil
+    }
+
+    /// For the quit script's `grep -iE`.
+    nonisolated static let outlivesGamePattern = #"\.exe.* --type=|"# + reporterPattern
+    private nonisolated static let reporterPattern = #"(^|[\\/" ])("# + GameAnalysis.crashReporters.joined(separator: "|") + #")[^\\/]*\.exe"#
+    private nonisolated(unsafe) static let reporter = try! Regex(#"(^|[\\/" ])("# + GameAnalysis.crashReporters.joined(separator: "|") + #")[^\\/]*\.exe"#)
+
+    /// Whether a Windows game runs among Nightforge's own processes (`Engine.windowsGameRunningKnown`).
+    nonisolated static func windowsGame(in own: [(pid: pid_t, command: String)], cwd: (pid_t) -> String? = { GameProcesses.cwd(of: $0) }) -> Bool {
+        own.contains { process in
+            let command = process.command.lowercased()
+            guard !outlivesGame(command) else { return false }
+            return gameFolders.contains { command.contains($0.lowercased()) }
+                || command.contains(".exe") && runsFrom(gameFolders, command: command, cwd: cwd(process.pid))
+        }
     }
 
     /// ps's `pid ppid command` lines.

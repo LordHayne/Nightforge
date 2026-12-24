@@ -44,7 +44,9 @@ enum GameLog {
         guard writes else { return }
         let descriptor = open(url.path, O_WRONLY | O_APPEND)
         guard descriptor >= 0 else { return }
-        FileHandle(fileDescriptor: descriptor, closeOnDealloc: true).write(Data(("info:  [nightforge] " + text + "\n").utf8))
+        // Not write(_:): on a full disk it throws an Objective-C exception, which Swift can't catch, and a line of the log
+        // would end Nightforge – at every start again, until there's room (audit of 24.12.2026).
+        try? FileHandle(fileDescriptor: descriptor, closeOnDealloc: true).write(contentsOf: Data(("info:  [nightforge] " + text + "\n").utf8))
     }
 
     /// The time of day for a line that needs one ("13:55:02"). Nightforge's lines have none of their

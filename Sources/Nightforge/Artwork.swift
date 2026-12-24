@@ -266,7 +266,7 @@ actor ArtworkStore {
         if let local = localFile(game: game, kind: kind),
            let data = try? Data(contentsOf: local),
            let image = decode(data, kind: kind) {
-            try? data.write(to: cached)
+            try? data.write(to: cached, options: .atomic)
             try? fm.removeItem(at: missingMarker)
             return image
         }
@@ -291,7 +291,7 @@ actor ArtworkStore {
                 let (data, response) = try await URLSession.shared.data(for: request)
                 let status = (response as? HTTPURLResponse)?.statusCode ?? 0
                 if status == 200, let image = decode(data, kind: kind) {
-                    try? data.write(to: cached)
+                    try? data.write(to: cached, options: .atomic)
                     return image
                 }
                 if status != 404 && status != 403 { everythingWas404 = false }

@@ -573,6 +573,7 @@ enum GameBackdrop {
         state.game = game
         if stage == .starting, state.stage != .starting || !isRaised {
             raisedAt = Date()
+            held = false  // Restart Game held it for the end: this is the next start, and the picture may drop it again
             state.step = nil
             state.detail = nil
             state.tip = tip

@@ -167,7 +167,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         // Unknown (no process list) is no game here: it only decides whether Nightforge comes back after one (12:08 on
         // 23.11.2026, a quit under three test chains).
         let gameAtQuit = Engine.gameAtQuit(started: MacIntegration.model?.running.isEmpty == false, windowsGame: Engine.windowsGameRunningKnown)
-        Engine.scheduleSteamShutdown(restart: Engine.restarting, gameAtQuit: gameAtQuit)
+        Engine.scheduleSteamShutdown(restart: Engine.restarting, gameAtQuit: gameAtQuit, macGames: MacIntegration.model?.macGamesRunning ?? [])
         let took = Date().timeIntervalSince(start)
         if took >= 2 { GameLog.note("Quit: handing Steam's shutdown to its script took \(Int(took)) s") }
         // Battle.net's client, when the player turned that on and it has nothing under way (BattleNetTidy).

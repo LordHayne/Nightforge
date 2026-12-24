@@ -82,18 +82,28 @@ enum SaveTransfer {
         return root.lowercased() == "gameinstall" && !(rule.recursive && ["*", "*.*"].contains(rule.pattern))
     }
 
-    /// Fills each empty save folder of `platform` from the other version's.
+    /// Fills each empty save folder of `platform` from the other version's: all of its saves or none. A copy that stopped
+    /// halfway (a full disk) left a folder that counted as filled, and the rest never came (audit of 24.12.2026) – what was
+    /// copied of it goes again, so the next start tries anew.
     static func carryOver(to platform: Platform, rules: [SaveRule], places: Places) -> Int {
+        let fm = FileManager.default
         var copied = 0
         for pair in pairs(to: platform, rules: rules, places: places) {
             let saves = pair.sourceSaves
             guard !saves.isEmpty, pair.targetSaves.isEmpty else { continue }
-            for relative in saves {
-                let destination = pair.target.appendingPathComponent(relative)
-                try? FileManager.default.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
-                if (try? FileManager.default.copyItem(at: pair.source.appendingPathComponent(relative), to: destination)) != nil {
-                    copied += 1
+            var placed: [URL] = []
+            do {
+                for relative in saves {
+                    let destination = pair.target.appendingPathComponent(relative)
+                    try fm.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+                    guard !fm.fileExists(atPath: destination.path) else { continue }  // no save by the rule's words, but there
+                    placed.append(destination)
+                    try fm.copyItem(at: pair.source.appendingPathComponent(relative), to: destination)
                 }
+                copied += placed.count
+            } catch {
+                for file in placed { try? fm.removeItem(at: file) }
+                GameLog.note("The saves of the other version didn't all copy (\(error.localizedDescription)): none taken, the next start tries again")
             }
         }
         return copied
@@ -241,7 +251,7 @@ enum SaveTransfer {
     }
 
     /// The concrete folders a rule's path names under `root`. Placeholders like {64BitSteamID}
-    /// match whatever folder is there ("st_76561198118309630"), so no account ID is needed.
+    /// match whatever folder is there ("st_76561199960265729"), so no account ID is needed.
     static func resolve(_ path: String, under root: URL) -> [String] {
         var found = [""]
         for part in path.split(separator: "/").map(String.init) where !part.isEmpty {

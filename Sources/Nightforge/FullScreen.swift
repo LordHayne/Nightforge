@@ -69,7 +69,7 @@ enum FullScreen {
         let center = NotificationCenter.default
         observers = [
             // A screen plugged in, unplugged or the lid closed: the window takes the new size.
-            center.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { _ in
+            center.addObserver(forName: ScreenWatch.changed, object: nil, queue: .main) { _ in
                 MainActor.assumeIsolated {
                     refit()
                     GameDisplay.verifyFullScreen("a screen change", after: 0.8)

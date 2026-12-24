@@ -185,7 +185,36 @@ enum GameMover {
     /// The copy goes under a hidden name next to its place and is renamed once it's checked: an
     /// unfinished copy never looks like a game.
     static func staging(_ url: URL) -> URL {
-        url.deletingLastPathComponent().appendingPathComponent(".nightforge-moving-" + url.lastPathComponent, isDirectory: true)
+        url.deletingLastPathComponent().appendingPathComponent(stagingPrefix + url.lastPathComponent, isDirectory: true)
+    }
+
+    private static let stagingPrefix = ".nightforge-moving-"
+
+    /// Where moves put their copies on a drive, or (nil) on the Mac.
+    static func places(on drive: URL?) -> [URL] {
+        let steam = drive.map { [DriveLibrary.windowsSteam(on: $0), DriveLibrary.macSteam(on: $0)].map { $0.appendingPathComponent("steamapps", isDirectory: true) } }
+            ?? [Engine.steamRoot.appendingPathComponent("steamapps", isDirectory: true), MacSteam.steamapps]
+        let stores = drive.map { [DriveLibrary.epic(on: $0), DriveLibrary.gog(on: $0)] }
+            ?? [Legendary.gamesDir, GOGDL.gamesDir(for: .windows), GOGDL.gamesDir(for: .mac)]
+        return steam.flatMap { library in ["common", "workshop/content", "shadercache"].map { library.appendingPathComponent($0, isDirectory: true) } } + stores
+    }
+
+    /// Takes away copies a move left unfinished (Nightforge quit, the power went): gigabytes nobody sees, until now for
+    /// good unless the same game moved to the same place again. The original is still whole then – it goes only after its
+    /// copy has its own name. Only copies begun before `before`: never the one of a move going on. Returns the games' folders.
+    @discardableResult
+    static func clearLeftovers(in places: [URL], before: Date) -> [String] {
+        let fm = FileManager.default
+        return places.flatMap { place in
+            ((try? fm.contentsOfDirectory(at: place, includingPropertiesForKeys: [.creationDateKey, .isDirectoryKey, .isSymbolicLinkKey])) ?? [])
+                .filter { $0.lastPathComponent.hasPrefix(stagingPrefix) }
+                .compactMap { copy in
+                    let values = try? copy.resourceValues(forKeys: [.creationDateKey, .isDirectoryKey, .isSymbolicLinkKey])
+                    guard values?.isDirectory == true, values?.isSymbolicLink != true, let begun = values?.creationDate, begun < before,
+                          (try? fm.removeItem(at: copy)) != nil else { return nil }
+                    return String(copy.lastPathComponent.dropFirst(stagingPrefix.count))
+                }
+        }
     }
 
     /// What the move copies, before it starts (for the space check and the progress).

@@ -121,13 +121,7 @@ enum BattleNetSetup {
     }
 
     nonisolated private static func run(_ tool: String, _ arguments: String...) -> Int32 {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: tool)
-        process.environment = CleanEnvironment.inherited
-        process.arguments = arguments
-        guard (try? process.run()) != nil else { return -1 }
-        process.waitUntilExit()
-        return process.terminationStatus
+        Subprocess.run(tool, arguments, timeout: 300).status
     }
 
     /// Opens the checked installer in front; its process, to follow it.

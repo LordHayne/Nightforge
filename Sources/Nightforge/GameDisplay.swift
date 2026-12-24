@@ -117,8 +117,7 @@ enum GameDisplay {
             showDestination()
             lookForTVs()
         }
-        NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
-                                               object: nil, queue: .main) { _ in
+        NotificationCenter.default.addObserver(forName: ScreenWatch.changed, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated {
                 noteMain()
                 showDestination()
@@ -142,6 +141,7 @@ enum GameDisplay {
                 lookForTVs()
                 guard connected else { return }
                 UserDefaults.standard.removeObject(forKey: Keys.declined)  // plugged in again: try it
+                if running { missed = true }
                 Task {
                     await place()
                     followPicture()
@@ -313,6 +313,9 @@ enum GameDisplay {
     // MARK: - While a game runs
 
     private static var running = false
+    /// A screen came, or console mode was switched, while a game ran: looked after once it has ended (`leaveGame`).
+    /// Without it a TV back during a game kept macOS's picture until it was plugged in again (audit of 24.12.2026).
+    private static var missed = false
 
     /// Before a game starts: the game screen becomes the main display (on a TV it is already).
     static func enterGame() {
@@ -351,6 +354,13 @@ enum GameDisplay {
         MacScreen.back("the game has ended")
         GameAudio.gameEnded()
         if !onMain { restoreLeftover() }
+        guard missed else { return }
+        missed = false
+        Task {
+            await place()
+            followPicture()
+            followSound()
+        }
     }
 
     /// Nightforge is in front again after a game: its window comes forward first – on a TV over
@@ -635,7 +645,10 @@ enum GameDisplay {
 
     /// The TV's best picture in console mode, the player's own after it (TVPicture). Not while a game runs.
     static func followPicture() {
-        guard !running else { return }
+        guard !running else {
+            missed = true
+            return
+        }
         TVPicture.follow(consoleMode: ConsoleMode.isOn(), tv: tv)
     }
 

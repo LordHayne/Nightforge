@@ -158,7 +158,7 @@ enum TestSteam {
         let stamped = "[\(Date())] \(line)\n"
         if let handle = try? FileHandle(forWritingTo: log) {
             _ = try? handle.seekToEnd()
-            handle.write(Data(stamped.utf8))
+            try? handle.write(contentsOf: Data(stamped.utf8))
             try? handle.close()
         } else {
             try? stamped.write(to: log, atomically: true, encoding: .utf8)

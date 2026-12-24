@@ -77,6 +77,8 @@ enum TVPicture {
     private static var resting: [String: Set<String>] = [:]
     private static var drops: [String: Int] = [:]
     private static var changing = false
+    /// Console mode was off and on again within the moment a change takes: looked at once more after it.
+    private static var again = false
     private static var looked = false
 
     /// The picture stands: the opening may play. Not before the first look at the start (GameDisplay.follow), when the
@@ -95,7 +97,12 @@ enum TVPicture {
         defer { looked = true }
         guard !TestGuard.testProgram else { return }
         guard consoleMode, allowed(defaults) else { return back("console mode is off") }
-        guard held == nil, !changing, let tv, let now = CGDisplayCopyDisplayMode(tv.id) else { return }
+        guard held == nil else { return }
+        guard !changing else {
+            again = true
+            return
+        }
+        guard let tv, let now = CGDisplayCopyDisplayMode(tv.id) else { return }
         if let gone, gone.tv == tv.key, mode(now).same(as: gone.mode) {
             // Back with Nightforge's picture: still Nightforge's to take back.
             self.gone = nil
@@ -124,7 +131,12 @@ enum TVPicture {
         Task {
             try? await Task.sleep(for: .seconds(settles))
             changing = false
-            guard let held else { return }
+            guard let held else {
+                if again { GameDisplay.followPicture() }
+                again = false
+                return
+            }
+            again = false
             guard CGDisplayIsOnline(held.display) != 0 else { return lost(held) }
             if !isOurs(held) { return answered(seen: false, remember: false) }
             let after = TVSignal.now(), sure = TVSignal.sure(before: signal, after: after, picture: best)

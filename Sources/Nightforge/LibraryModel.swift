@@ -618,7 +618,7 @@ final class LibraryModel: ObservableObject {
         watchConsoleFocus()  // console mode kept from the last session
         DarkWatch.shared.begin(with: self)
         // A screen plugged in or pulled: whether the lid matters changes with it.
-        NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
+        NotificationCenter.default.addObserver(forName: ScreenWatch.changed, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.refreshDownloadStanding() }
         }
         // Back from buying in the browser (or from Steam): pick up newly owned games (PurchaseWatch).
@@ -1523,12 +1523,16 @@ final class LibraryModel: ObservableObject {
     }
 
     private func openKeptPage(_ page: URL) {
-        keptPage = nil
         curtainWatch?.cancel()
         stage.playerLeft()
-        GameLog.note("The page the game wanted to open is shown")
         Task {
-            guard let app = try? await NSWorkspace.shared.open(page, configuration: NSWorkspace.OpenConfiguration()) else { return }
+            // Only once a browser has it: a page that didn't open waits in the menu as before.
+            guard let app = try? await NSWorkspace.shared.open(page, configuration: NSWorkspace.OpenConfiguration()) else {
+                GameLog.note("The page the game wanted to open found no browser: it waits on")
+                return
+            }
+            if keptPage == page { keptPage = nil }
+            GameLog.note("The page the game wanted to open is shown")
             await giveFront(to: app)
         }
     }
@@ -1600,6 +1604,8 @@ final class LibraryModel: ObservableObject {
 
     /// A game runs or starts: the pad belongs to it (InputRouter doesn't wake Nightforge meanwhile).
     var gameOnScreen: Bool { gamePlaying || launchingID != nil }
+    /// The folders of the Mac games that run, for the quit script.
+    var macGamesRunning: [String] { allGames.filter { $0.platform == .mac && running[$0.id] != nil }.map(\.installDir.path) }
     /// A game is running, not just starting: a pad's touchpad is the game's now (PadPointerRules).
     var gamePlaying: Bool { !running.isEmpty || !playing.isEmpty }
 
@@ -5967,6 +5973,8 @@ final class LibraryModel: ObservableObject {
         launchPhase = nil
         launchBuildsShaders = false
         curtainLongStart = false
+        // A start that failed with Nightforge in front all along: its question is to have the highlight, too.
+        watchConsoleFocus()
     }
 
     /// The player left a start on the curtain. What it waits for may not be interruptible (Steam coming
