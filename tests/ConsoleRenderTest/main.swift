@@ -1,0 +1,247 @@
+// Draws console mode's pages and its opening and checks them: tests/ConsoleRenderTest/run.sh
+import AppKit
+import Foundation
+import SwiftUI
+
+@MainActor var failures = 0
+@MainActor func check(_ condition: @autoclosure () -> Bool, _ message: String) {
+    if !condition() {
+        failures += 1
+        print("✗ \(message)")
+    }
+}
+
+func pause(_ milliseconds: Int) async { try? await Task.sleep(for: .milliseconds(milliseconds)) }
+
+/// The page as pixels, one per point.
+struct Pixels {
+    let width: Int, height: Int
+    private let bytes: [UInt8]
+
+    init(_ image: CGImage) {
+        (width, height) = (image.width, image.height)
+        var bytes = [UInt8](repeating: 0, count: image.width * image.height * 4)
+        bytes.withUnsafeMutableBytes { out in
+            let context = CGContext(data: out.baseAddress, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: image.width * 4,
+                                    space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+            context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        }
+        self.bytes = bytes
+    }
+
+    func colour(_ x: Int, _ y: Int) -> (r: Int, g: Int, b: Int) {
+        let i = (y * width + x) * 4
+        return (Int(bytes[i]), Int(bytes[i + 1]), Int(bytes[i + 2]))
+    }
+
+    /// Where pixels that `match` lie within `area`.
+    func bounds(in area: CGRect, _ match: ((r: Int, g: Int, b: Int)) -> Bool) -> CGRect? {
+        var (left, top, right, bottom) = (Int.max, Int.max, -1, -1)
+        for y in max(0, Int(area.minY))..<min(height, Int(area.maxY)) {
+            for x in max(0, Int(area.minX))..<min(width, Int(area.maxX)) where match(colour(x, y)) {
+                left = min(left, x); right = max(right, x); top = min(top, y); bottom = max(bottom, y)
+            }
+        }
+        return right < 0 ? nil : CGRect(x: left, y: top, width: right - left + 1, height: bottom - top + 1)
+    }
+}
+
+@MainActor func write(_ image: CGImage, _ name: String) {
+    guard let folder = ProcessInfo.processInfo.environment["NIGHTFORGE_RENDER_OUT"] else { return }
+    try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?
+        .write(to: URL(fileURLWithPath: folder).appendingPathComponent(name + ".png"))
+}
+
+func canvas(_ size: CGSize) -> CGContext {
+    CGContext(data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8, bytesPerRow: 0,
+              space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+}
+
+/// The library view in a window that never shows.
+@MainActor final class Page {
+    let size: CGSize
+    private let window: NSWindow
+    private let host: NSView
+
+    init(_ model: LibraryModel, size: CGSize, scale: CGFloat) {
+        self.size = size
+        let root = LibraryView().environmentObject(model).frame(width: size.width, height: size.height)
+            .environment(\.textScale, scale).environment(\.reduceMotion, true).preferredColorScheme(.dark)
+        let host = NSHostingView(rootView: root)
+        host.sizingOptions = []
+        window = NSWindow(contentRect: CGRect(origin: CGPoint(x: -9000, y: -9000), size: size), styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        self.host = host
+    }
+
+    func picture(_ name: String) async -> Pixels {
+        host.layoutSubtreeIfNeeded()
+        await pause(700)
+        let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width), pixelsHigh: Int(size.height), bitsPerSample: 8, samplesPerPixel: 4,
+                                   hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+        rep.size = size
+        host.cacheDisplay(in: host.bounds, to: rep)
+        write(rep.cgImage!, name)
+        return Pixels(rep.cgImage!)
+    }
+
+    func close() { window.contentView = nil }
+}
+
+/// The orange frame around what is chosen.
+func isFrame(_ c: (r: Int, g: Int, b: Int)) -> Bool { c.r > 225 && (140...195).contains(c.g) && (35...110).contains(c.b) }
+/// The N's metal, down to its darkest corner (the light of its seam is blue, with little red in it).
+func isMetal(_ c: (r: Int, g: Int, b: Int)) -> Bool { c.r > 72 && c.g > 72 && c.b > 72 }
+
+/// The games the library shows, in its order.
+@MainActor func shown(_ model: LibraryModel) -> [Int] { model.librarySections.flatMap(\.items) }
+
+@MainActor func pages() async {
+    for number in 1...17 {
+        ModelWorld.steamGame(1000 + number, "Game \(number)", lastPlayed: 1_700_000_000 - number)
+    }
+    ModelWorld.steamGame(1100, "Waiting", flags: 1026, toDownload: 1_000_000)
+    let screens: [(name: String, size: CGSize, scale: CGFloat, tv: Bool)] = [
+        ("tv", CGSize(width: 1920, height: 1080), TextLevels.tv, true),
+        ("tv-gross", CGSize(width: 1920, height: 1080), TextLevels.tvLarger, true),
+        ("macbook", CGSize(width: 1512, height: 982), TextLevels.normal, false),
+    ]
+    for screen in screens {
+        UserDefaults.standard.set(true, forKey: ConsoleMode.onKey)
+        let model = LibraryModel()
+        await ModelWorld.scan(model)
+        model.controllerConnected = true
+        check(model.consoleSurface, "\(screen.name): console mode has its own pages")
+        let page = Page(model, size: screen.size, scale: screen.scale)
+        let m = ConsoleMetrics(size: screen.size, larger: screen.scale == TextLevels.tvLarger)
+
+        // Home: the chosen cover framed at the margin, the header's N where the opening's lands.
+        var pixels = await page.picture("konsole-start-\(screen.name)")
+        // A screen taller than 16:9 has the page a little lower; the button above glows in the frame's colour.
+        let slack = max(0, screen.size.height - m.header - m(970)) / 2
+        let row = CGRect(x: 0, y: m(640) + slack, width: screen.size.width, height: m(340))
+        let frame = pixels.bounds(in: row, isFrame)
+        check(frame != nil, "\(screen.name): the chosen cover has its frame")
+        if let frame {
+            check(abs(frame.minX - m(92)) <= 3, "\(screen.name): it stands at the margin: \(frame.minX) for \(m(92))")
+            check(frame.maxX <= m(100 + 196 + 14), "\(screen.name): one frame, around one cover: \(frame)")
+            check(frame.maxY <= screen.size.height - m(90), "\(screen.name): it ends above the hints: \(frame.maxY)")
+        }
+        let mark = pixels.bounds(in: m.mark.insetBy(dx: -m(12), dy: -m(12)), isMetal)
+        let opening = ConsoleOpeningLayers(metrics: m)
+        opening.frame = CGRect(origin: .zero, size: screen.size)
+        opening.layout()
+        opening.stand(seam: 0, metal: 1, night: 0, journey: 1)
+        CATransaction.flush()
+        let context = canvas(screen.size)
+        context.setFillColor(CGColor(red: 0.06, green: 0.08, blue: 0.11, alpha: 1))
+        context.fill(CGRect(origin: .zero, size: screen.size))
+        opening.layer?.render(in: context)
+        let landed = context.makeImage()!
+        write(landed, "konsole-ankunft-\(screen.name)")
+        let arrival = Pixels(landed).bounds(in: CGRect(origin: .zero, size: screen.size), isMetal)
+        check(mark != nil && arrival != nil, "\(screen.name): the header's N and the opening's are there")
+        if let mark, let arrival {
+            check(abs(mark.minX - arrival.minX) <= 2 && abs(mark.minY - arrival.minY) <= 2 && abs(mark.maxX - arrival.maxX) <= 2 && abs(mark.maxY - arrival.maxY) <= 3,
+                  "\(screen.name): the opening's N lands on the header's: \(arrival) on \(mark)")
+        }
+
+        // The last tile: the whole library.
+        model.selectOnHome(place: model.homeRail.count)
+        pixels = await page.picture("konsole-alle-\(screen.name)")
+        check(pixels.bounds(in: row, isFrame).map { abs($0.minX - m(92)) <= 3 } == true, "\(screen.name): the library's tile comes to the margin as well")
+
+        // The library: seven covers, the frame moves along, nothing past the margin.
+        model.goLibrary()
+        check(shown(model).count > ConsoleSurface.columns, "\(screen.name): there are games")
+        let first = await page.picture("konsole-bibliothek-\(screen.name)")
+        let list = CGRect(x: 0, y: m(215), width: screen.size.width, height: m(380))
+        check(first.bounds(in: list, isFrame) != nil, "\(screen.name): the chosen game has its frame in the library")
+        check(model.gridColumns == ConsoleSurface.columns, "\(screen.name): the pad goes through rows of seven: \(model.gridColumns)")
+        model.selectedIndex = shown(model)[ConsoleSurface.columns - 1]
+        let last = await page.picture("konsole-bibliothek-rechts-\(screen.name)")
+        let right = last.bounds(in: list, isFrame)
+        check(right.map { $0.maxX <= screen.size.width - m(84) && $0.minX > screen.size.width - m(330) } == true,
+              "\(screen.name): the seventh cover ends at the right margin: \(String(describing: right))")
+        page.close()
+    }
+}
+
+@MainActor func shelves() async {
+    ModelWorld.gogLibrary([(id: "1207658924", title: "Not Here")])  // in the account, not on this Mac
+    UserDefaults.standard.set(true, forKey: ConsoleMode.onKey)
+    let model = LibraryModel()
+    await ModelWorld.scan(model)
+    let everything = shown(model).count
+    check(model.consoleShelf == .all && !model.filters.narrows, "before the library opens no shelf is set")
+    model.goLibrary()
+    check(model.consoleShelf == .installed, "the library opens on what can be played now")
+    check(shown(model).count < everything, "a game that isn't downloaded isn't on that shelf")
+    check(model.consoleShelves.map(\.shelf) == [.installed, .all], "no “play later” while nothing is marked")
+    check(!model.stepShelf(-1), "L2 at the first shelf does nothing")
+    check(model.stepShelf(1) && model.consoleShelf == .all && shown(model).count == everything, "R2: every game")
+    check(!model.stepShelf(1), "R2 at the last shelf does nothing")
+    if let game = model.allGames.first {
+        model.toggleLater(game)
+        check(model.stepShelf(1) && model.consoleShelf == .later && shown(model).count == 1, "a marked game: the third shelf with it alone")
+    }
+    model.showShelf(.installed)
+    model.searchText = "game 1"
+    check(!model.stepShelf(1), "while a search shows, L2 and R2 leave the shelf alone")
+    model.searchText = ""
+    model.unshelve()
+    check(!model.filters.narrows, "back at the desk no filter stays that the player didn't set")
+
+    // The player's own filter counts, not the shelf.
+    model.filters = LibraryFilters(on: [.onMac])
+    model.shelveForConsole()
+    model.unshelve()
+    check(model.filters.has(.onMac), "a filter the player set stays when console mode goes")
+
+    UserDefaults.standard.set(false, forKey: ConsoleMode.onKey)
+    let desk = LibraryModel()
+    await ModelWorld.scan(desk)
+    desk.goLibrary()
+    check(!desk.consoleSurface && !desk.filters.narrows && shown(desk).count == everything, "at the desk the library opens as before: every game")
+}
+
+@MainActor func art() {
+    // A picture of one grey: how bright it is, and that a bright one gets more of the night.
+    func grey(_ value: CGFloat) -> CGImage {
+        let context = canvas(CGSize(width: 64, height: 36))
+        context.setFillColor(CGColor(colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!, components: [value, value, value, 1])!)
+        context.fill(CGRect(x: 0, y: 0, width: 64, height: 36))
+        return context.makeImage()!
+    }
+    for value in [0.1, 0.5, 0.95] as [CGFloat] {
+        check(abs(ConsoleArt.brightness(of: grey(value)) - value) < 0.02, "a picture of \(value) is \(ConsoleArt.brightness(of: grey(value))) bright")
+        guard let behind = ConsoleArt.whole(grey(value), aspect: 16 / 9, width: 320, place: .library) else { check(false, "a picture behind the library"); continue }
+        let top = Pixels(behind).colour(160, 4)
+        check(top.r < 80, "the library's words stay readable over a picture of \(value): \(top.r) at the top")
+        let foot = Pixels(behind).colour(160, behind.height - 3)
+        check(foot.r < 28, "its foot is night: \(foot.r)")
+    }
+    if let home = ConsoleArt.home(grey(0.9), aspect: 16 / 9, width: 640) {
+        let pixels = Pixels(home)
+        check(pixels.colour(100, 150).r < 20, "Home: the game's name stands on the night")
+        check(pixels.colour(560, 120).r > 150, "Home: the picture shows clear on the right")
+        check(pixels.colour(560, home.height - 4).r < 24, "Home: the covers' row stands on the night")
+    } else { check(false, "a picture behind Home") }
+}
+
+@main
+struct ConsoleRenderTest {
+    @MainActor static func main() async {
+        ModelWorld.begin()
+        art()
+        await pages()
+        await shelves()
+        guard failures == 0 else {
+            print("\(failures) check(s) failed")
+            exit(1)
+        }
+        print("✓ console mode drawn: home, library and opening on a TV, with larger text and on a MacBook")
+        exit(0)
+    }
+}

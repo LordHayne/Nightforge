@@ -79,9 +79,10 @@ struct ConsoleOpeningView: View {
 
     var body: some View {
         if opening.phase != .none {
-            Layers(metrics: metrics, phase: opening.phase, runs: opening.runs, still: reduceMotion)
-                .contentShape(Rectangle())
-                .onTapGesture { opening.skip() }
+            ZStack {
+                Layers(metrics: metrics, phase: opening.phase, runs: opening.runs, still: reduceMotion)
+                Color.clear.contentShape(Rectangle()).onTapGesture { opening.skip() }
+            }
                 .ignoresSafeArea()
                 .accessibilityHidden(true)
                 .transition(.asymmetric(insertion: .identity, removal: .opacity.animation(.easeOut(duration: 0.18))))
@@ -163,8 +164,7 @@ final class ConsoleOpeningLayers: NSView {
         }
         let beamSize = CGSize(width: Self.beamSize.width * metrics.unit, height: Self.beamSize.height * metrics.unit)
         beam.contents = GameBackdrop.picture("console.opening.beam", size: beamSize, scale: pixels) { Self.drawBeam($0, size: beamSize, unit: self.metrics.unit) }
-        night.contents = GameBackdrop.picture("console.opening.night", size: CGSize(width: 960, height: (960 * metrics.size.height / max(metrics.size.width, 1)).rounded()),
-                                              scale: 1) { Self.drawNight($0, size: CGSize(width: 960, height: 960 * self.metrics.size.height / max(self.metrics.size.width, 1))) }
+        night.contents = Self.night(height: (1920 * metrics.size.height / max(metrics.size.width, 1)).rounded())
         place()
     }
 
@@ -302,15 +302,38 @@ final class ConsoleOpeningLayers: NSView {
         }
     }
 
-    private static func drawNight(_ context: CGContext, size: CGSize) {
-        let space = CGColorSpace(name: CGColorSpace.sRGB)!
-        func colour(_ r: Int, _ g: Int, _ b: Int) -> CGColor {
-            CGColor(colorSpace: space, components: [CGFloat(r) / 255, CGFloat(g) / 255, CGFloat(b) / 255, 1])!
+    private static var nights: [CGFloat: CGImage] = [:]
+
+    /// The dark behind the N, worked out per pixel: so few steps lie between its colours that a plain gradient shows
+    /// rings on a big screen; a touch of noise (less than one step) takes them away.
+    private static func night(height: CGFloat) -> CGImage? {
+        if let made = nights[height] { return made }
+        let wide = 1920, high = max(Int(height), 1)
+        var pixels = [UInt8](repeating: 255, count: wide * high * 4)
+        let stops: [(at: Float, colour: SIMD3<Float>)] = [(0, [23, 36, 63]), (0.34, [13, 18, 27]), (0.72, [7, 9, 13])]
+        let centre = SIMD2<Float>(Float(wide) / 2, Float(high) * 520 / 1080), reach = Float(wide) * 0.62
+        var seed: UInt32 = 0x9E37_79B9
+        pixels.withUnsafeMutableBufferPointer { out in
+            var i = 0
+            for y in 0..<high {
+                for x in 0..<wide {
+                    let dx = Float(x) - centre.x, dy = Float(y) - centre.y
+                    let way = (dx * dx + dy * dy).squareRoot() / reach
+                    let (from, to) = way < stops[1].at ? (stops[0], stops[1]) : (stops[1], stops[2])
+                    let share = min((way - from.at) / (to.at - from.at), 1)
+                    seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5
+                    let colour = from.colour + (to.colour - from.colour) * share + Float(seed >> 8) / Float(1 << 24)
+                    out[i] = UInt8(colour.x); out[i + 1] = UInt8(colour.y); out[i + 2] = UInt8(colour.z)
+                    i += 4
+                }
+            }
         }
-        let gradient = CGGradient(colorsSpace: space, colors: [colour(0x17, 0x24, 0x3F), colour(0x0D, 0x12, 0x1B), colour(0x07, 0x09, 0x0D)] as CFArray,
-                                  locations: [0, 0.34, 0.72])!
-        let centre = CGPoint(x: size.width / 2, y: size.height * 0.48)
-        context.drawRadialGradient(gradient, startCenter: centre, startRadius: 0, endCenter: centre, endRadius: size.width * 0.62,
-                                   options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+        guard let data = CGDataProvider(data: Data(pixels) as CFData),
+              let picture = CGImage(width: wide, height: high, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: wide * 4,
+                                    space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                    bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
+                                    provider: data, decode: nil, shouldInterpolate: true, intent: .defaultIntent) else { return nil }
+        nights = [height: picture]
+        return picture
     }
 }

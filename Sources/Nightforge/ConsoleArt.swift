@@ -39,11 +39,27 @@ enum ConsoleArt {
             context.draw(soft, in: CGRect(x: (size.width - drawn.width) * 0.6, y: (size.height - drawn.height) / 2,
                                           width: drawn.width, height: drawn.height))
             fade(context, from: CGPoint(x: 0, y: size.height), to: .zero,
-                 place == .library ? [(0, 0.55), (0.7, 0.88), (1, 0.96)] : [(0, 0.5), (0.46, 0.35), (0.78, 0.9), (1, 1)])
+                 place == .library ? [(0, veil(over: brightness(of: soft))), (0.7, 0.9), (1, 0.96)] : [(0, 0.5), (0.46, 0.35), (0.78, 0.9), (1, 1)])
             if place == .home {
                 fade(context, from: .zero, to: CGPoint(x: size.width, y: 0), [(0, 0.7), (0.42, 0.45), (0.7, 0.1), (1, 0.1)])
             }
         }
+    }
+
+    /// How much night lies over the library's top, where the names stand: a bright picture gets more of it, so they read
+    /// the same over snow as over a cave.
+    static func veil(over brightness: CGFloat) -> CGFloat { min(0.55 + max(brightness - 0.2, 0) * 0.7, 0.84) }
+
+    /// The picture's middle brightness, 0…1.
+    static func brightness(of picture: CGImage) -> CGFloat {
+        var pixel: [UInt8] = [0, 0, 0, 0]
+        pixel.withUnsafeMutableBytes { bytes in
+            guard let context = CGContext(data: bytes.baseAddress, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: space,
+                                          bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return }
+            context.interpolationQuality = .medium
+            context.draw(picture, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        }
+        return (0.2126 * CGFloat(pixel[0]) + 0.7152 * CGFloat(pixel[1]) + 0.0722 * CGFloat(pixel[2])) / 255
     }
 
     private static func draw(aspect: CGFloat, width: CGFloat, _ body: (CGContext, CGSize) -> Void) -> CGImage? {

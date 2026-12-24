@@ -36,6 +36,10 @@ struct ConsoleLibrary: View {
 
     // MARK: The shelves
 
+    /// How wide the shelves' names and the chips are here: the search takes what is left.
+    @State private var shelvesWide: CGFloat = 0
+    @State private var chipsWide: CGFloat = 0
+
     private var searching: Bool { !model.searchText.isEmpty || model.padKeyboard != nil }
 
     private var shelfLine: some View {
@@ -43,42 +47,52 @@ struct ConsoleLibrary: View {
         let highlighted = focus.focused.map { $0.hasPrefix("library.") || $0.hasPrefix("console.shelf") } == true
         let tools = ConsoleSurface.toolsShow(controller: model.controllerConnected, highlightThere: highlighted,
                                              inUse: model.libraryMenu != nil || searching || model.showingHidden)
-        return HStack(spacing: m(40)) {
-            if model.showingHidden || searching {
-                HStack(alignment: .firstTextBaseline, spacing: m(14)) {
-                    Text(model.showingHidden ? L10n.t("Hidden games") : L10n.t("Search")).displayFont(m.type(34))
-                    Text("\(model.games.filter(\.counted).count)")
-                        .font(size: m.type(24), weight: .semibold).monospacedDigit().foregroundStyle(Theme.muted)
+        let scale = max(1, m.type(19) / 13)
+        let search = ConsoleSurface.searchWidth(page: m.size.width - 2 * m.side, shelves: shelvesWide, chips: chipsWide, gap: m(40), wanted: 300 * scale)
+        return HStack(spacing: 0) {
+            HStack(spacing: m(40)) {
+                if model.showingHidden || searching {
+                    HStack(alignment: .firstTextBaseline, spacing: m(14)) {
+                        Text(model.showingHidden ? L10n.t("Hidden games") : L10n.t("Search")).displayFont(m.type(34))
+                        Text("\(model.games.filter(\.counted).count)")
+                            .font(size: m.type(24), weight: .semibold).monospacedDigit().foregroundStyle(Theme.muted)
+                    }
+                    .foregroundStyle(Theme.ink)
+                } else {
+                    let shelves = model.consoleShelves
+                    if model.controllerConnected, shelves.count > 1 { shoulder("L2") }
+                    ForEach(shelves, id: \.shelf) { entry in shelf(entry.shelf, count: entry.count) }
+                    if model.controllerConnected, shelves.count > 1 { shoulder("R2") }
                 }
-                .foregroundStyle(Theme.ink)
-                .fixedSize()
-            } else {
-                let shelves = model.consoleShelves
-                if model.controllerConnected, shelves.count > 1 { shoulder("L2") }
-                ForEach(shelves, id: \.shelf) { entry in shelf(entry.shelf, count: entry.count) }
-                if model.controllerConnected, shelves.count > 1 { shoulder("R2") }
             }
+            .fixedSize()
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { shelvesWide = $0 }
             Spacer(minLength: 0)
             HStack(spacing: m(14)) {
-                if !searching, !model.showingHidden { LibraryChips() }
-                if model.showingHidden {
-                    FilterToggle(title: L10n.t("Hidden"), symbol: "eye.slash", count: model.hiddenCount, on: true, id: "library.hidden",
-                                 help: L10n.t("Games you hid from your library")) { model.toggleShowingHidden() }
+                HStack(spacing: m(14)) {
+                    if !searching, !model.showingHidden { LibraryChips() }
+                    if model.showingHidden {
+                        FilterToggle(title: L10n.t("Hidden"), symbol: "eye.slash", count: model.hiddenCount, on: true, id: "library.hidden",
+                                     help: L10n.t("Games you hid from your library")) { model.toggleShowingHidden() }
+                    }
                 }
-                LibrarySearchField()
+                .fixedSize()
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { chipsWide = $0 }
+                // Without room for it △ (or ⌘F) still searches: the words go, and the field comes in their place.
+                if let search { LibrarySearchField().frame(width: search) }
             }
-            .environment(\.textScale, max(1, m.type(19) / 13))
-            .fixedSize()
+            .environment(\.textScale, scale)
             .opacity(tools ? 1 : 0)
             .allowsHitTesting(tools)
             .animation(.easeOut(duration: 0.18), value: tools)
         }
-        .frame(height: m(56))
+        .frame(width: m.size.width - 2 * m.side, height: m(56), alignment: .leading)
     }
 
     private func shoulder(_ name: String) -> some View {
         Text(name)
             .font(size: metrics.type(18), weight: .bold)
+            .fixedSize()
             .foregroundStyle(Theme.muted)
             .padding(.horizontal, metrics(10))
             .frame(height: metrics(32))
@@ -100,11 +114,13 @@ struct ConsoleLibrary: View {
                 }
             }
             .fixedSize()
-            .contentShape(Rectangle())
+            .modifier(ConsoleRingRoom(metrics: metrics))
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])
-        .padFocus("console.shelf.\(shelf)", cornerRadius: metrics(12), activate: { model.showShelf(shelf) })
+        .padFocus("console.shelf.\(shelf)", cornerRadius: metrics(16), activate: { model.showShelf(shelf) })
+        .padding(.horizontal, -metrics(ConsoleRingRoom.side))
+        .padding(.vertical, -metrics(ConsoleRingRoom.above))
         .animation(.easeOut(duration: 0.18), value: on)
     }
 

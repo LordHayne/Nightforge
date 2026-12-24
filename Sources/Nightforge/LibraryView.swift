@@ -341,6 +341,7 @@ struct LibraryView: View {
                 case .detail:
                     if let game = model.selected {
                         DetailLevel(game: game)
+                            .padding(.top, metrics(14))
                             .padding(.bottom, metrics.foot)
                             .modifier(SwipeLevel(route: model.route))
                             .transition(.opacity)
@@ -358,8 +359,10 @@ struct LibraryView: View {
         }
         .overlay(alignment: .bottom) {
             ZStack(alignment: .bottomTrailing) {
-                LinearGradient(colors: [Theme.night.opacity(0), Theme.night.opacity(0.94)], startPoint: .top, endPoint: .bottom)
-                    .frame(height: metrics(110))
+                LinearGradient(stops: [.init(color: Theme.night.opacity(0), location: 0), .init(color: Theme.night.opacity(0.84), location: 0.34),
+                                       .init(color: Theme.night.opacity(0.96), location: 0.6), .init(color: Theme.night, location: 1)],
+                               startPoint: .top, endPoint: .bottom)
+                    .frame(height: metrics(122))
                     .opacity(model.route == .home ? 0 : 1)
                     .allowsHitTesting(false)
                 HintBar()

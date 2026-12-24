@@ -104,11 +104,13 @@ struct ConsoleHeader: View {
                 .font(size: metrics.type(26), weight: .bold)
                 .foregroundStyle(on ? Theme.ink : Theme.muted)
                 .fixedSize()
-                .contentShape(Rectangle())
+                .modifier(ConsoleRingRoom(metrics: metrics))
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])
-        .padFocus("top.\(level == .home ? "home" : "library")", cornerRadius: metrics(12), activate: action)
+        .padFocus("top.\(level == .home ? "home" : "library")", cornerRadius: metrics(16), activate: action)
+        .padding(.horizontal, -metrics(ConsoleRingRoom.side))
+        .padding(.vertical, -metrics(ConsoleRingRoom.above))
         .animation(.easeOut(duration: 0.2), value: on)
     }
 
@@ -190,6 +192,20 @@ struct ConsoleHeader: View {
 }
 
 // MARK: - A cover
+
+/// Room for the pad's frame around a word; the word itself stays where it stood (the caller takes the room back).
+struct ConsoleRingRoom: ViewModifier {
+    static let side: CGFloat = 14
+    static let above: CGFloat = 6
+    let metrics: ConsoleMetrics
+
+    func body(content: Content) -> some View {
+        content
+            .padding(.horizontal, metrics(Self.side))
+            .padding(.vertical, metrics(Self.above))
+            .contentShape(Rectangle())
+    }
+}
 
 /// A game's cover on console mode's pages. At rest it is only the picture; what it says besides is said where it counts:
 /// a line of light while something loads, a sign when the game isn't on this Mac, "Running".

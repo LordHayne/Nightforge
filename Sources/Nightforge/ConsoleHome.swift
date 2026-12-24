@@ -6,8 +6,7 @@ import SwiftUI
 struct ConsoleHome: View {
     let metrics: ConsoleMetrics
     @EnvironmentObject private var model: LibraryModel
-    @ObservedObject private var free = EpicFreeModel.shared
-    @Environment(\.textScale) private var textScale
+    @ObservedObject private var focus = PadFocus.shared
 
     var body: some View {
         let m = metrics
@@ -77,6 +76,9 @@ struct ConsoleHome: View {
         .modifier(ConsoleMove(value: model.homePlace))
     }
 
+    /// The chosen one's frame stands back while the pad's highlight is in the header: never two bright ones.
+    private var ring: Double { focus.focused == nil ? 1 : 0.35 }
+
     @ViewBuilder private func tile(_ place: Int, distance: Int) -> some View {
         let front = distance == 0
         let width = metrics(196)
@@ -95,13 +97,13 @@ struct ConsoleHome: View {
             if model.homeRail.indices.contains(place) {
                 let index = model.homeRail[place]
                 let game = model.games[index]
-                ConsoleCover(game: game, width: width, selected: front, ring: 1, running: model.isRunning(game), dimmed: false,
+                ConsoleCover(game: game, width: width, selected: front, ring: ring, running: model.isRunning(game), dimmed: false,
                              facts: TypoCover.line(model.info(for: game)), updates: model.updatesBoard, metrics: metrics)
                     .modifier(CardMenuButton(shown: front) { model.openQuickMenu(at: index) })
                     .modifier(GameCardMenu(game: game))
                     .modifier(LongClick { model.openQuickMenu(at: index) })
             } else {
-                ConsoleAllGamesTile(count: model.visibleCount, width: width, selected: front, metrics: metrics)
+                ConsoleAllGamesTile(count: model.visibleCount, width: width, selected: front, ring: ring, metrics: metrics)
             }
         }
         .onTapGesture(perform: press)
@@ -250,16 +252,12 @@ private struct ConsoleAllGames: View {
                     .displayFont(m.type(68))
                     .foregroundStyle(Theme.ink)
                     .lineLimit(1)
-                Text(L10n.t("Everything in your library – installed or not – in one place."))
-                    .font(size: m.type(28), weight: .semibold)
-                    .foregroundStyle(Theme.muted)
-                    .padding(.top, m(16))
                 Button { model.goLibrary() } label: {
                     ConsoleButtonLabel(title: L10n.t("Open Library"), symbol: "square.grid.2x2.fill",
                                        key: model.controllerConnected ? model.padSymbols.confirm : nil, metrics: m)
                 }
                 .buttonStyle(GlassButtonStyle(glass: .tinted(Theme.sodium, glows: true), shape: Capsule()))
-                .padding(.top, m(26))
+                .padding(.top, m(30))
             }
             .fixedSize()
             // Epic's free game of the week: up from the row leads to it (PadRules.consoleHome).
@@ -302,6 +300,7 @@ private struct ConsoleAllGamesTile: View {
     let count: Int
     let width: CGFloat
     let selected: Bool
+    let ring: Double
     let metrics: ConsoleMetrics
 
     var body: some View {
@@ -326,6 +325,7 @@ private struct ConsoleAllGamesTile: View {
                 RoundedRectangle(cornerRadius: m(18), style: .continuous)
                     .stroke(Theme.sodium, lineWidth: m(4))
                     .padding(-m(6))
+                    .opacity(ring)
             }
         }
         .contentShape(Rectangle())

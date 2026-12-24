@@ -41,6 +41,13 @@ enum ConsoleSurface {
     /// for the pad once its highlight is up there. At rest the page is covers only.
     static func toolsShow(controller: Bool, highlightThere: Bool, inUse: Bool = false) -> Bool { !controller || highlightThere || inUse }
 
+    /// The search field beside the shelves and chips: as wide as it likes, narrower where they leave less, and nil (gone,
+    /// the button for it stays) rather than pushing the page aside.
+    static func searchWidth(page: CGFloat, shelves: CGFloat, chips: CGFloat, gap: CGFloat, wanted: CGFloat) -> CGFloat? {
+        let left = page - shelves - gap - (chips > 0 ? chips + gap / 2 : 0)
+        return left >= 180 ? min(left, wanted) : nil
+    }
+
     /// The one line under the game's name on Home: the first of these that is so.
     enum Line: CaseIterable, Equatable {
         case starting, running, unplugged, noSpace, lowPower, charger, hot, battery, standing
