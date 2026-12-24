@@ -37,9 +37,18 @@ Der Konsolenmodus kam sofort und „sieht vom feinsten aus“ (15:54). Seine Bef
 - [ ] **Das lange Drücken steht nirgends.** Die Zeile unten hat die Fassung mit „Halten: …“, der Konsolenmodus nahm aber immer die kurze. Vorbereitet: „Optionen · Halten:
       Schnellmenü“, „Ein/Aus · Halten: Einstellungen“ und in der Bibliothek „Halten: A–Z“, der Teil mit dem Halten leiser. Reicht der Platz nicht, bleibt die kurze Fassung.
 - [ ] Beides am Fernseher ansehen: Ist die Zeile unten noch ruhig genug, und stören die zwei Knöpfe das Bild der Startseite nicht?
-- [ ] **Auflösung:** Um 15:52 ging über den Denon nur 1920×1080 bei 60 Hz hinaus, 4K war nicht wählbar. Seit 15:58 bietet macOS 3840×2160 bei 60 Hz an, um 15:59 liefen
-      1920×1080 bei 120 Hz mit HDR. Was sich geändert hat (Einstellung am Denon oder am Fernseher), ist offen. Bei 1080p ohne Retina bleibt MetalFX aus, und Automatisch hält 60
-      Bilder: 4K mit 60 Hz als „Sieht aus wie 1920 × 1080“ ist über den Denon die bessere Wahl. Zu klären: Soll Nightforge das sagen, wenn 4K geht und 1080p läuft?
+- [ ] **Bester Bildmodus von selbst** (Thomas 16:02: findet die Auflösung des Fernsehers am Mac nicht; Heinzel: im Konsolenmodus soll Nightforge sie wählen, ohne neuen Schalter).
+      Um 15:52 war über den Denon nur 1080p wählbar, seit 15:57 auch 4K mit 60 Hz. Ab 16:01 ging zwar ein 4K-Signal hinaus, das Bild darin hatte aber 1920×1080 Pixel (Faktor 1).
+      Vorbereitet in `TVPicture.swift`: 4K im Maß von 1920×1080, 60 Hz, direkt am Fernseher 120 vor 144. Vor der Eröffnung, nie im laufenden Spiel, nur für Nightforges Laufzeit
+      (`forAppOnly`), beim Verlassen zurück. Je Fernseher und Bild einmal „Siehst du das Bild?“, ohne Antwort ist nach 15 Sekunden das alte zurück und das nächstbeste kommt dran.
+      Ausweg: `console.tvPicture` = false.
+      - Am Fernseher prüfen: Wechsel vor der Eröffnung, Frage mit A, mit B und ohne Antwort, Konsolenmodus aus, Nightforge beendet, Nightforge hart beendet, Kabel ab während des
+        Wechsels, Ton über HDMI danach, Steam-Neustart beim nächsten Spiel (Wines Sitzung kennt die alte Bildgröße in Pixeln), MetalFX an, Direct.
+      - **HDR bleibt, wie es in macOS steht.** Einen öffentlichen Aufruf zum Schalten gibt es nicht, und erzwingen darf Nightforge es nicht: Thomas 16:06 „Bild sieht sehr blass aus“, HDR war an.
+- [ ] **Nightforge blieb nach einem Wechsel des Hauptbildschirms auf dem MacBook**, auch nach dem Neustart um 16:07. macOS verschiebt dabei alle Bildschirme, das Fenster liegt danach auf dem
+      MacBook, und `windowMoved` hielt das für den Wunsch des Spielers (`gameDisplayDeclined` = 4). Der Vermerk und seine Folge sind gemessen, der Auslöser ist aus dem Quelltext geschlossen.
+      Vorbereitet: Im Vollbild und direkt nach einem Wechsel des Hauptbildschirms zählt es nicht als Wunsch, im Konsolenmodus kommt das Fenster zurück, und mit „Am Fernseher automatisch“
+      gilt ein alter Vermerk beim Start nicht mehr. Am Fernseher prüfen: In den Systemeinstellungen das MacBook zum Hauptbildschirm machen.
 - [ ] Direkt am Fernseher: 4K mit 120 oder 144 Hz und variable Bildrate. Nightforges Bildgrenze ist dann 60 oder 72, die nächsten Stufen 40 und 30 oder 48 und 36.
 
 ## Erster Start am Fernseher: God of War Ragnarök (Thomas 23.12. 21:57, `claude/ein-aus-04`)
