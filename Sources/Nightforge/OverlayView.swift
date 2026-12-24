@@ -128,9 +128,8 @@ struct OverlayView: View {
             .multilineTextAlignment(.center)
             .padding(36)
             .scaledWidth(440)
-            .background(RoundedRectangle(cornerRadius: 28, style: .continuous)
-                .fill(LinearGradient(colors: [Theme.slate, Theme.night], startPoint: .top, endPoint: .bottom)))
-            .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(.white.opacity(0.14)))
+            // The same glass as the card's, without a blur.
+            .background(GlassBackground(glass: .leaf, shape: RoundedRectangle(cornerRadius: 28, style: .continuous)))
         }
     }
 

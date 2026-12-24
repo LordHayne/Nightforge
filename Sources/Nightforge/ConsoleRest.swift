@@ -31,6 +31,8 @@ final class ConsoleRest: ObservableObject {
     private(set) var since = Date()
     private var free: TimeInterval?
     private var ended = -TimeInterval.infinity
+    /// Told when someone ended it (InputRouter).
+    var ends: () -> Void = {}
 
     var takesPresses: Bool { on || ProcessInfo.processInfo.systemUptime - ended < ConsoleRestPlan.pressBelongs }
 
@@ -56,6 +58,7 @@ final class ConsoleRest: ObservableObject {
         guard on else { return }
         on = false
         ended = ProcessInfo.processInfo.systemUptime
+        ends()
     }
 }
 

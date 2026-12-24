@@ -34,6 +34,21 @@ func firstCountingLook() {
           && model.contains("if !runningScanned { lookNow() }"), "the library read: a pause under way is cut short")
 }
 
+/// Nightforge in front on the TV all along: the first press ends the long pause (24.12.2026: Steam slept on for up to 30 s).
+func someoneBack() {
+    var watch = ReturnWatch()
+    check(!watch.cameBack(), "nobody was away: no look out of turn")
+    watch.paused(nobodyThere: false)
+    check(!watch.cameBack(), "the usual pause stays as it is, whatever is pressed")
+    watch.paused(nobodyThere: true)
+    check(watch.cameBack(), "the first press after an absence ends the long pause")
+    check(!watch.cameBack(), "and only the first: a stick held doesn't ask for a look with every reading")
+    let router = (try? String(contentsOfFile: "Sources/Nightforge/InputRouter.swift", encoding: .utf8)) ?? ""
+    check(router.components(separatedBy: "someoneThere()").count == 7, "the pad, a key, a click, a scroll and the rest picture's end tell it")
+    let model = (try? String(contentsOfFile: "Sources/Nightforge/LibraryModel.swift", encoding: .utf8)) ?? ""
+    check(model.contains("input.returnWatch.paused(nobodyThere: nobodyThere)"), "the look says when it pauses for long")
+}
+
 func downloadLooks() {
     check(IdleRest.downloadLookPause(fetching: true, nobodyThere: true) == 3, "one really coming down keeps its pace, nobody there or not")
     check(IdleRest.downloadLookPause(fetching: false, nobodyThere: false) == 3, "paused with someone there: a resume shows at once")
@@ -100,6 +115,7 @@ struct IdleRestTest {
     static func main() async {
         lookPauses()
         firstCountingLook()
+        someoneBack()
         downloadLooks()
         windowGuard()
         wakeCatchUp()

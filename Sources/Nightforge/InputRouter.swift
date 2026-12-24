@@ -9,6 +9,7 @@ final class InputRouter {
     private weak var model: LibraryModel?
     private var keyMonitor: Any?
     private var gestureMonitor: Any?
+    private var clickMonitor: Any?
     private var swipe = SwipeRecognizer()
     /// Two fingers sideways over Home's stage, counted in games.
     private var stageScroll = StageScroll()
@@ -71,6 +72,7 @@ final class InputRouter {
             return true
         }
         pointer.stickWorks = { [weak self] in self?.stickIsPointer ?? false }
+        ConsoleRest.shared.ends = { [weak self] in self?.someoneThere() }  // the mouse too, which no monitor here watches
 
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             let code = event.keyCode
@@ -78,6 +80,7 @@ final class InputRouter {
             let plain = event.modifierFlags.intersection([.command, .control, .option]).isEmpty
             let command = event.modifierFlags.intersection([.command, .control, .option]) == .command
             let handled = MainActor.assumeIsolated {
+                self?.someoneThere()
                 if plain, Self.veiled {
                     Self.liftVeil()
                     return true
@@ -102,8 +105,15 @@ final class InputRouter {
         }
 
         gestureMonitor = NSEvent.addLocalMonitorForEvents(matching: [.scrollWheel, .swipe, .magnify]) { [weak self] event in
-            let handled = MainActor.assumeIsolated { self?.handleGesture(event) ?? false }
+            let handled = MainActor.assumeIsolated {
+                self?.someoneThere()
+                return self?.handleGesture(event) ?? false
+            }
             return handled ? nil : event
+        }
+        clickMonitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] event in
+            MainActor.assumeIsolated { self?.someoneThere() }
+            return event
         }
 
         let center = NotificationCenter.default
@@ -715,12 +725,19 @@ final class InputRouter {
         }
     }
 
+    /// The model's look pauses for long while nobody is there; whoever comes back ends that (Steam wakes, the drives).
+    var returnWatch = ReturnWatch()
+    private func someoneThere() {
+        if returnWatch.cameBack() { model?.lookNow() }
+    }
+
     private func watchHold(_ pad: GCExtendedGamepad) {
         let now = ProcessInfo.processInfo.systemUptime
         if reach == .app { lastPadUse = now }
         if reach == .app, Self.pressed(pad) || (ConsoleRest.shared.on && Self.inUse(pad)) { Self.liftVeil() }
         if Self.inUse(pad) {
             Self.padUse = now
+            someoneThere()
             GameOverlay.padHeard()
             parkPointerIfDue(padInUse: true)
         }

@@ -1,6 +1,6 @@
 # 0.4.0: was vor dem Release live zu sehen sein muss
 
-Stand 23.12.2026. Auszug aus `LIVETEST-0.4.md` (210 offene Punkte), sortiert danach, wer es sehen kann. Alles, was hier nicht steht, wartet bis
+Stand 24.12.2026. Auszug aus `LIVETEST-0.4.md` (210 offene Punkte), sortiert danach, wer es sehen kann. Alles, was hier nicht steht, wartet bis
 nach 0.4.0. Einzelheiten zu einem Punkt stehen dort im genannten Abschnitt.
 
 ## Thomas, eine Runde am Fernseher (rund 30 min, mit Controller)
@@ -8,13 +8,19 @@ nach 0.4.0. Einzelheiten zu einem Punkt stehen dort im genannten Abschnitt.
 | | Tun | Sehen |
 |---|---|---|
 | 1 | God of War Ragnarök zum ersten Mal starten | Vorhang bleibt bis zum Spiel, Bild im Vollbild, Ton am Fernseher, Controller reagiert. **23.12.: Bild und Controller gut, stabil.** Offen: die PlayStation-Seite schiebt sich beim Start vor, Kästchen an hellen Lichtern |
-| 2 | Im Spiel L3 und R3 halten | Nightforges Menü rechts; „Spiel beenden“ und „Zu Nightforge“ sind ganz zu lesen und mit dem Pad erreichbar |
+| 2 | Im Spiel L3 und R3 halten | Nightforges Menü als kleine Karte oben rechts; „Spiel beenden“ und „Zu Nightforge“ sind ganz zu lesen und mit dem Pad erreichbar |
 | 3 | Dort Ton leiser, stumm, Foto | Wirkt am Fernseher; das Foto zeigt das Spiel |
 | 4 | Spiel über das Menü beenden | Nightforge wieder im ganzen Bildschirm, kein Schreibtisch, kein Mauszeiger (J1, J4) |
 | 5 | Startseite, Bibliothek, Einstellungen, Update-Liste von der Couch lesen | Nichts abgeschnitten, alles lesbar (J6, G) |
 | 6 | Ein/Aus-Knopf neben der Uhr, dann Ⓑ | Blatt in der Mitte, mit dem Pad zu bedienen (A4) |
 | 7 | Fernseher abziehen und wieder anstecken, Konsolenmodus aus | Einmal die Frage „Konsolenmodus?“ (J2) |
 | 8 | Konsolenmodus aus | Ton wieder am vorigen Gerät (J5) |
+| 9 | Konsolenmodus einschalten, dann Nightforge neu starten | Eröffnung: Das N wandert an seinen Platz, jede Taste beendet sie. Nichts ruckelt |
+| 10 | Startseite: Stick links und rechts, dann halten | Bild und Name wechseln mit, die Reihe gibt am Rand nach, der Controller stößt weich an |
+| 11 | Ein Spiel starten und beenden | Dasselbe Bild von der Startseite bis ins Spiel und zurück |
+| 12 | Auf einem Spiel die Spielseite öffnen, mit ↓ bis ganz unten und mit ↑ zurück | Alles lesbar, nichts unter den Tastenhinweisen |
+| 13 | Einstellungen, L1 und R1 | Die Bereiche links wechseln, die Erklärung steht unten |
+| 14 | Fünf Minuten nichts tun, dann eine Taste | Schwarz mit Uhr und N; die Taste holt nur die Seite zurück |
 
 Wenn es sich ergibt: ein Spiel kaufen oder ein kostenloses holen, es soll nach der Rückkehr zu Nightforge sofort da sein.
 

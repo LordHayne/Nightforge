@@ -1145,9 +1145,10 @@ final class LibraryModel: ObservableObject {
                     askedAboutNotifications = true
                     MacIntegration.askIfUndecided()
                 }
+                let nobodyThere = IdleRest.nobodyThere(idle: InputRouter.secondsSinceUse)
                 let pause = Duration.seconds(IdleRest.lookPause(gameEnding: goneFor > 0, gameOrStart: !found.isEmpty || launchingID != nil || GameBackdrop.isRaised,
-                                                                downloading: KeepAwake.isHolding, inFront: NSApp.isActive,
-                                                                nobodyThere: IdleRest.nobodyThere(idle: InputRouter.secondsSinceUse)))
+                                                                downloading: KeepAwake.isHolding, inFront: NSApp.isActive, nobodyThere: nobodyThere))
+                input.returnWatch.paused(nobodyThere: nobodyThere)
                 // The library came in during this look: the next one counts, at once (`rescan` cuts a pause short).
                 guard IdleRest.pausesBeforeNextLook(gamesKnown: libraryLoaded, lookCounted: runningScanned) else { continue }
                 nap = Task { try? await Task.sleep(for: pause) }

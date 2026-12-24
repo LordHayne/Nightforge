@@ -39,6 +39,21 @@ enum IdleRest {
     }
 }
 
+/// Someone back at a Nightforge that stood in front all along, as it does on a TV: macOS says nothing then, and the look was
+/// in its long pause, so Steam slept on for up to half a minute after the first press.
+struct ReturnWatch {
+    private(set) var waits = false
+
+    /// A look goes into its pause; `nobodyThere`: the long one.
+    mutating func paused(nobodyThere: Bool) { waits = nobodyThere }
+
+    /// A press, a key or the mouse: true for the first one, which ends the pause.
+    mutating func cameBack() -> Bool {
+        defer { waits = false }
+        return waits
+    }
+}
+
 /// Nightforge never wakes the Mac for an update (no schedule, no admin rights): what's new is looked
 /// for when the player wakes it, and a Nightforge left open for weeks gets it that way. A game comes
 /// first: nothing begins during a start or a game, and Play calls off what's still being fetched.

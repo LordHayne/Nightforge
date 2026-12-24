@@ -114,7 +114,6 @@ struct GamePageLine: View {
         .padding(.leading, 20)
         .padding(.trailing, chord == nil ? 20 : 16)
         .padding(.vertical, 11)
-        .background(Capsule().fill(Theme.night.opacity(0.92)))
-        .overlay(Capsule().strokeBorder(.white.opacity(0.12)))
+        .background(GlassBackground(glass: .leaf, shape: Capsule()))  // the in-game menu's glass
     }
 }

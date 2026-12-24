@@ -69,14 +69,14 @@ Der Kreis schließt sich heute an drei Stellen nicht sicher: **1** (aufwachen), 
 
 | Fund | Schritt | Stand |
 |---|---|---|
-| Spiel auf dem falschen Bildschirm | 9 | geschrieben, im laufenden Bau |
-| „Composited“ statt „Direct“ | 9 | geschrieben, erst ausgeschaltet, Messung mit Thomas |
-| MacBook-Display beim Spielen aus | 9 | geschrieben, aus bis zum Versuch mit dem sicheren Zurück |
-| Fokus scrollt nicht mit | 4 | im laufenden Bau, für jede Liste, jedes Raster und jedes Blatt |
-| Pfade in „Erweitert“ unlesbar, Tab „Controller“ zu breit | 4 | im laufenden Bau |
-| Maus mit dem Controller zu schnell | 8 | im laufenden Bau, mit Regler |
-| Erklärtexte nur beim fokussierten Eintrag | 4 | zugesagt (Thomas 01:35), als Nächstes |
-| Kleine Tour beim ersten Start | 2 | zugesagt (Thomas 01:35), als Nächstes |
+| Spiel auf dem falschen Bildschirm | 9 | eingespielt (24.12.), am Fernseher ansehen |
+| „Composited“ statt „Direct“ | 9 | gemessen (24.12.): vier D3DMetal-Spiele Composited, zwei DXMT-Spiele Direct. Zwei Versuche eingespielt und aus, der erste an God of War steht an |
+| MacBook-Display beim Spielen aus | 9 | eingespielt und aus, bis der Versuch mit dem sicheren Zurück am Fernseher gelaufen ist |
+| Fokus scrollt nicht mit | 4 | eingespielt, für jede Liste, jedes Raster und jedes Blatt |
+| Pfade in „Erweitert“ unlesbar, Tab „Controller“ zu breit | 4 | eingespielt |
+| Maus mit dem Controller zu schnell | 8 | eingespielt, mit Regler |
+| Erklärtexte nur beim fokussierten Eintrag | 4 | eingespielt (Einstellungen, Spieloptionen). Außerhalb stehen nur noch Zustände, Warnungen und Entscheidungen |
+| Kleine Tour beim ersten Start | 2 | eingespielt, live ansehen |
 | Spielberichte leichter teilen | nach 13 | Vorschlag `VORSCHLAG-SPIELBERICHTE.md`, Thomas entscheidet |
 
 ## 4. Gegen echte Konsolen geprüft
@@ -103,10 +103,10 @@ Aufwand: S bis ½ Tag, M 1 bis 2 Tage, L mehr. „Direkt“ heißt: passt zu Tho
 | 1 | **Spielen ohne Ruckler auf dem richtigen Bildschirm:** Direct, ein Bildschirm, MacBook-Display aus, Lagerfeuer | M | ja | direkt, läuft |
 | 2 | **Aufwachen und schlafen vom Sofa:** ansehen, was der DualSense bei schlafendem Mac tut. Weckt er nicht, legt „Mac schlafen legen“ am Netzteil im Konsolenmodus nur das Bild schlafen, dann genügt ein Tastendruck | S | ja | erst prüfen; die zweite Fassung ändert, was die Zeile tut, also vorher an Heinzel |
 | 3 | **Steams Fragen nur mit dem Controller:** Erlaubnis im Konsolenmodus anbieten und eine echte Frage damit beantworten | S bis M | ja, hartes Kriterium | live prüfen, dann nachbessern |
-| 4 | **Tour beim ersten Start und Hinweise nur beim Fokus** | M | ja | zugesagt, als Nächstes |
-| 5 | **Fokus und Lesbarkeit überall:** Mitscrollen, Pfade, gleiche Breiten | S | ja | im laufenden Bau |
-| 6 | Wartezeit mit kaltem Steam: im Konsolenmodus am Netzteil Steam schon beim Aufwachen starten | S | ja, wenn Messung es stützt | erst nachsehen, ob `SteamOnDemand` das beim Zurückkommen schon tut |
-| 7 | Erlaubnis für Bildschirmfotos in den Einstellungen | S | ja | direkt |
+| 4 | **Tour beim ersten Start und Hinweise nur beim Fokus** | M | ja | eingespielt |
+| 5 | **Fokus und Lesbarkeit überall:** Mitscrollen, Pfade, gleiche Breiten | S | ja | eingespielt |
+| 6 | Wartezeit mit kaltem Steam: im Konsolenmodus am Netzteil Steam schon beim Aufwachen starten | S | ja | tut `SteamOnDemand` schon. Stand Nightforge dabei vorne, kam es bis zu 30 s zu spät; jetzt mit der ersten Eingabe (`ReturnWatch`, 24.12.), live offen |
+| 7 | Erlaubnis für Bildschirmfotos in den Einstellungen | S | ja | gebaut (24.12.) |
 | 8 | Spielberichte leichter teilen | S bis M | je nach Wahl | Thomas |
 | 9 | Zwei Controller im Spiel | S prüfen | nur prüfen | mit Thomas, zwei Controller |
 | 10 | Controller aus Nightforge koppeln | L | nein | nach 0.4.0 |

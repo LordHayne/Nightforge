@@ -135,11 +135,16 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
 - [ ] **Spielseite in der Konsolensprache** (`ConsoleGame`): erster Bildschirm mit Bild, Name, einer Zeile, „Spielen“, „Optionen“, „Mehr“ und den Bildern des
       Spiels, alles Weitere darunter. Was im Weg steht oder eine Entscheidung braucht, bleibt oben (`GameDetail.asks`). Live ansehen: ↓ und ↑, ein Spiel
       mit Anti-Cheat, ein nicht geladenes, eines ohne Bilder.
+- [ ] **Launcher-Seite im Glas** (`LauncherViews`), im Konsolenmodus mit denselben Rändern wie die anderen Seiten; ebenso die Frage „startet nicht?“ und die
+      Zeilen über dem Spiel (`OverlayView`, `GameHint`, `GamePages`). Live ansehen.
+- [ ] **Steam wacht mit der ersten Eingabe auf** (`ReturnWatch`): Stand Nightforge vorne, während niemand da war, kam es bis zu 30 s zu spät. Live: nach über
+      30 Minuten Pause eine Taste, im Protokoll steht gleich darauf „Steam wakes“.
 - [ ] **Einstellungen im Konsolenmodus** (`SettingsView`): die vier Bereiche als Liste links mit der Lichtnaht, L1 und R1 wechseln, rechts die Zeilen. Am
       Schreibtisch bleibt die Leiste oben. Live ansehen: Wechsel mit L1 und R1, mit ← in die Liste und mit → zurück.
 - [ ] **Hinweise nur beim fokussierten Eintrag** (Thomas 01:34, zugesagt 01:35): Zeilen zeigen Titel und Wert, die Erklärung erscheint beim Fokus oder unter der
       Maus. Warnungen und Zustände bleiben immer sichtbar. Einstellungen und Spiel-Einstellungen sind gebaut (`claude/hinweise-tour-fertig-04`,
-      `RowHint.swift`, eine feste Zeile am Fuß des Blatts, `tests/RowHintTest`); offen: der Rest der Oberfläche und die Live-Probe mit Pad und Maus.
+      `RowHint.swift`, eine feste Zeile am Fuß des Blatts, `tests/RowHintTest`). Rest der Oberfläche durchgesehen (24.12.): übrig waren nur Zustände,
+      Warnungen und Entscheidungen; der Satz auf der Launcher-Seite steht nur noch beim ersten Start. Offen: die Live-Probe mit Pad und Maus.
 - [ ] **Kleine Tour beim allerersten Start** (Thomas 01:34, zugesagt 01:35): gebaut auf `claude/hinweise-tour-fertig-04` (`Tour.swift`, `TourView.swift`,
       `tests/TourTest`): fünf Stationen über der Startseite nach dem ersten Start, ✕ weiter, ○ überspringt, wieder unter Einstellungen › Über; wer
       Nightforge schon eingerichtet hat, bekommt sie nicht von selbst. Offen: live mit Controller, Maus und VoiceOver (ein frischer Erststart oder
@@ -173,7 +178,9 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
 - [ ] **„Bild automatisch optimieren“ entfällt** (Thomas 24.12. 00:52 „redundant“): „Automatisch“ optimiert immer. Wer den Schalter aus hatte, bekommt
       einmalig in jedem vorhandenen Spiel „Eigene“ mit MetalFX aus und ohne Limit (`GameOptionsStore.retireSwitch`). In README und auf der Seite steht noch
       „Sharp & smooth“ und „Balanced“: mit den neuen Bildern der Einstellungen ändern.
-- [ ] Unschärfe der Tastatur messen (GPU-Last mit und ohne, Punkte in Ruhe und in Bewegung), bevor das Glas in einen Release geht.
+- [x] Unschärfe der Tastatur gemessen (24.12., MacBook Pro M5 Pro, eingebauter Bildschirm, Last laut Treiber): in Ruhe und mit bewegten Daumen mit und ohne
+      Unschärfe rund 0 %. Läuft die Bibliothek darunter dauernd weiter, 61 statt 45 %. Das kommt nur beim Suchen vor, nie im Spiel: Das Glas bleibt so.
+      Nicht gemessen: 4K am Fernseher.
 - [ ] **Hogwarts Legacy: Treiberwarnung** (24.12. 00:24): Der Schalter `r.WarnOfBadDrivers=0` stand nur unter `Config/Windows`, das Spiel liest
       `WindowsNoEditor`. Der Ordner `Config` bestand schon seit dem 22.12. durch einen Absturzmelder, darum galt der Start nicht als erster. Jetzt bekommen am
       Ort des Spielers immer beide Ordner den Schalter (`D3DMetalTest`). Beim nächsten Start ansehen.

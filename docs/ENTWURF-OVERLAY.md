@@ -356,7 +356,7 @@ Leiste wird nicht neu gezeichnet. Die Animation läuft nur, solange die Leiste o
 |---|---|---|
 | Lautstärke des Macs (`SystemVolume`) | links/rechts ein Sechzehntel wie die Mac-Tasten, A stumm | nur wenn der Ausgang eine Software-Lautstärke hat, sonst `hidden` |
 | Bildrate höchstens 30 / 60 / ohne Grenze | links/rechts, A geht reihum | Windows-Spiele mit „Gilt ab dem nächsten Start.“ (`nextStart`). `hidden` bei Mac-Versionen, bei WineD3D (keine Grenze greift) und bei D3DMetal in Spielen ohne Nightforge im Prozess (`handsOff`, dort setzt Nightforge nie eine Grenze) |
-| Bildschirmfoto (`GameScreenshot`) | A nimmt auf, danach eine Zeile in der Karte, 4 s | mit „Bildschirmaufnahme“ `ready`, ohne `needsRight` mit einem Satz. Nightforge prüft nur (`CGPreflightScreenCaptureAccess`), fragt nie |
+| Bildschirmfoto (`GameScreenshot`) | A nimmt auf, danach eine Zeile in der Karte, 4 s | mit „Bildschirmaufnahme“ `ready`, ohne `needsRight` mit einem Satz. Im Spiel prüft Nightforge nur (`CGPreflightScreenCaptureAccess`) und fragt nie; gefragt wird vorher, mit dem Knopf unter Einstellungen › Controller (`ScreenshotAccess`, 24.12.) |
 | Download | nur ansehen | wenn einer läuft: Stand, Restzeit, wie viele noch |
 
 Die Bildrate wird gespeichert wie im Optionsfenster: Aus einer Voreinstellung wird „Eigene“ mit deren Werten, bei

@@ -6,6 +6,7 @@ struct LauncherPage: View {
     /// In the first start the page leads on to the library check.
     var firstStart = false
     @EnvironmentObject private var model: LibraryModel
+    @Environment(\.consoleMetrics) private var console
 
     var body: some View {
         if firstStart {
@@ -14,7 +15,7 @@ struct LauncherPage: View {
             GeometryReader { geo in
                 ScrollView(.vertical) {
                     content
-                        .padding(.horizontal, Theme.gutter)
+                        .padding(.horizontal, console?.side ?? Theme.gutter)
                         .frame(maxWidth: .infinity, minHeight: geo.size.height, alignment: .leading)
                 }
                 .scrollBounceBehavior(.basedOnSize)
@@ -30,12 +31,14 @@ struct LauncherPage: View {
                         .displayFont(36)
                         .foregroundStyle(Theme.ink)
                         .accessibilityAddTraits(.isHeader)
-                    Text(L10n.t("Choose where you sign in. After that, the launchers stay in the background and all your games are in one library."))
-                        .font(size: 15)
-                        .lineSpacing(4)
-                        .foregroundStyle(Theme.muted)
-                        .frame(maxWidth: 560, alignment: .leading)
-                        .fixedSize(horizontal: false, vertical: true)
+                    if firstStart {  // whoever comes back knows it; the cards say how each one stands
+                        Text(L10n.t("Choose where you sign in. After that, the launchers stay in the background and all your games are in one library."))
+                            .font(size: 15)
+                            .lineSpacing(4)
+                            .foregroundStyle(Theme.muted)
+                            .frame(maxWidth: 560, alignment: .leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 Spacer(minLength: 0)
                 if firstStart {
@@ -60,6 +63,9 @@ private struct LauncherCard: View {
     let state: LauncherState
     @EnvironmentObject private var model: LibraryModel
     @ObservedObject private var focus = PadFocus.shared
+
+    private static let radius: CGFloat = 24
+    private static var shape: RoundedRectangle { RoundedRectangle(cornerRadius: radius, style: .continuous) }
 
     private var padID: String { LauncherState.cardID(state.provider) }
     private var lit: Bool { focus.focused == padID }
@@ -94,17 +100,15 @@ private struct LauncherCard: View {
         .frame(maxWidth: .infinity, minHeight: 340, maxHeight: .infinity, alignment: .topLeading)
         .background {
             // The glow belongs to the card's shape: on the stack it would light every word too.
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(LinearGradient(colors: [Theme.slate, Theme.night], startPoint: .top, endPoint: .bottom))
-                .shadow(color: lit ? Theme.sodium.opacity(0.5) : .clear, radius: 8)
+            GlassBackground(glass: .thick, shape: Self.shape)
+                .shadow(color: lit ? Theme.sodium.opacity(0.4) : .clear, radius: 8)
         }
         .overlay {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(lit ? Theme.sodium : Theme.ink.opacity(0.08), lineWidth: 3)
+            if lit { Self.shape.strokeBorder(Theme.sodium, lineWidth: 3) }
         }
-        .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .contentShape(Self.shape)
         .onHover { if $0 { focus.focus(padID) } }
-        .padFocus(padID, cornerRadius: 10, ring: false, activate: act)
+        .padFocus(padID, cornerRadius: Self.radius, ring: false, activate: act)
         .animation(.easeOut(duration: 0.12), value: lit)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(state.provider.label)
@@ -152,8 +156,8 @@ private struct LauncherTile: View {
             .displayFont(font)
             .foregroundStyle(tint)
             .frame(width: size, height: size)
-            .background(Theme.night, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(tint, lineWidth: 2))
+            .background(Theme.night.opacity(0.6), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(tint, lineWidth: 2))
             .accessibilityHidden(true)
     }
 }
