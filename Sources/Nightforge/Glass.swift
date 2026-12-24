@@ -23,7 +23,8 @@ struct Glass: Equatable {
     static let pane = Glass(thick: true, veil: 0.40...0.56)
     /// A dialog's: a window of its own, where SheetBackdrop does the blurring. No shadow either – the dialog's window ends at
     /// its glass and cut it off, which stood in the corners as dark edges (24.12.2026).
-    static let dialog = Glass(thick: true, frosted: false, veil: 0.60...0.76)
+    /// A dense veil: SheetBackdrop's grey would show through it, beside the page's night blue.
+    static let dialog = Glass(thick: true, frosted: false, veil: 0.78...0.88)
     /// The menu's card over a game (OverlayView): the console-mode question's thick glass, without
     /// the blur and without a shadow – it stands at the screen's edge.
     static let leaf = Glass(thick: true, frosted: false, veil: 0.86...0.92)

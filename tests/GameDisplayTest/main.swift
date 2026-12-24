@@ -103,12 +103,12 @@ struct GameDisplayTest {
         check(alone == "1*:1512x982@3024x1964", "the MacBook alone (\(alone))")
         check(Set([alone, mirrorSet, extended, extendedTVMain]).count == 4, "alone, mirrorSet, extended and the TV made main all differ")
         // Console mode: Wine sees the main screen alone, so a session begun with both is another one (Hogwarts, 24.12.2026).
-        let macBook = W(id: 1, main: false, points: CGSize(width: 1512, height: 982), pixels: CGSize(width: 3024, height: 1964))
-        let tv = W(id: 4, main: true, points: CGSize(width: 1920, height: 1080), pixels: CGSize(width: 1920, height: 1080))
-        check(GameDisplay.wineSees([macBook, tv], oneScreen: true) == [tv], "one screen: the main one, the TV")
-        check(GameDisplay.wineSees([macBook, tv], oneScreen: false) == [macBook, tv], "at a desk: both, as before")
-        check(GameDisplay.wineSees([macBook], oneScreen: true) == [macBook], "no main one to be found: never an empty list")
-        check(GameDisplay.wineSignature(GameDisplay.wineSees([macBook, tv], oneScreen: true)) == mirrorSet
+        let wineMacBook = W(id: 1, main: false, points: CGSize(width: 1512, height: 982), pixels: CGSize(width: 3024, height: 1964))
+        let wineTV = W(id: 4, main: true, points: CGSize(width: 1920, height: 1080), pixels: CGSize(width: 1920, height: 1080))
+        check(GameDisplay.wineSees([wineMacBook, wineTV], oneScreen: true) == [wineTV], "one screen: the main one, the TV")
+        check(GameDisplay.wineSees([wineMacBook, wineTV], oneScreen: false) == [wineMacBook, wineTV], "at a desk: both, as before")
+        check(GameDisplay.wineSees([wineMacBook], oneScreen: true) == [wineMacBook], "no main one to be found: never an empty list")
+        check(GameDisplay.wineSignature(GameDisplay.wineSees([wineMacBook, wineTV], oneScreen: true)) == mirrorSet
               && mirrorSet != extendedTVMain, "one screen reads as the TV alone; a session that saw both is begun afresh")
         check(OneScreen.wanted(consoleMode: true, screens: 2, allowed: true) && !OneScreen.wanted(consoleMode: false, screens: 2, allowed: true)
               && !OneScreen.wanted(consoleMode: true, screens: 1, allowed: true) && !OneScreen.wanted(consoleMode: true, screens: 2, allowed: false),
