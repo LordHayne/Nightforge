@@ -78,9 +78,10 @@ extension GameProcesses {
     /// The games of `folders` (as for `running`: a Windows game's marker → its id) whose Steam setup runs (SteamSetup) – its
     /// first process there, in the order ps lists them. A game can be in both: its own process and its setup.
     nonisolated static func settingUp(_ folders: [String: String], in table: [Entry]) -> [String: pid_t] {
+        let games = folders.filter { !$0.key.hasPrefix("/") }
         var result: [String: pid_t] = [:]
-        for entry in table {
-            for (folder, id) in folders where result[id] == nil && !folder.hasPrefix("/") {
+        for entry in table where isWindows(entry.command) {
+            for (folder, id) in games where result[id] == nil {
                 if SteamSetup.isSetup(command: entry.command, cwd: entry.cwd, marker: folder),
                    runsFrom([folder], command: entry.command, cwd: entry.cwd) {
                     result[id] = entry.pid

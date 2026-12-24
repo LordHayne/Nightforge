@@ -63,6 +63,9 @@ Der Konsolenmodus kam sofort und „sieht vom feinsten aus“ (15:54). Seine Bef
       - God of War fiel aus dem Vollbild: Größe und Bildschirm stimmten (1920×1080 auf dem DENON, 16:28:55). Das Spiel öffnete eine Seite in Chrome, danach kamen die offenen
         Systemeinstellungen dreizehnmal von selbst nach vorne, auch nach dem Spielende. Im Konsolenmodus blendet Nightforge so ein Programm beim zweiten Mal aus (`ConsoleFront`, wie ⌘H).
         Nie ein Spiel, einen Browser, Steam oder Battle.net. Warum sie nach vorne kommen, ist offen: mit offenen Systemeinstellungen nachstellen.
+- [ ] **Nightforge arbeitet im Spiel mehr als auf der Startseite** (gemessen 24.12. 18:51, God of War im Spieletest: 10,7 s Rechenzeit in 60 s, auf der Startseite 2 s in 30 s).
+      Ein Teil ist gefunden und behoben: der Abgleich der Prozessliste mit den Spielen (`docs/AUDIT-0.4-LEISTUNG.md`, B0). Der Spieletest sieht alle 3 s nach, ein normales Spiel alle 10,
+      dort war es also weniger. Offen: ob das Licht auf der Seite hinter dem Spiel ruht (`GameBackdrop`, `seen`). Beim nächsten Spieletest einmal `sample` auf Nightforge.
 - [ ] **God of War am TCL: erst kein Ton, dann nur leises Knattern** (Thomas 24.12. 16:35 und 16:44). Ursache offen.
       - Die Zuordnung der Lautsprecher in macOS war falsch, Thomas hat sie um 16:42:57 gerichtet. YouTube und Valheim klingen seitdem richtig, beide geben Stereo aus.
       - God of War gab bei beiden Starts danach (16:43, 16:47) 6 Kanäle aus, 48 kHz, Float32, direkt auf den Denon mit 6 Kanälen, ohne Wines Mischer. Wine hat dafür 5.1 (0x3F) gespeichert.

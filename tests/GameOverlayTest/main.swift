@@ -761,6 +761,16 @@ struct GameOverlayTest {
         check(GameProcesses.isBrowserHelper(gpu.command) && !GameProcesses.isBrowserHelper(web.command) && !GameProcesses.isBrowserHelper("game --type=x"),
               "the browser's helper by its --type")
         check(GameProcesses.running([reanimal: "r"], in: [gpu]).isEmpty, "the helper alone: the game has ended")
+        // What tells of a process alone is asked once for it, not for each game (24.12.2026): the answers stay the same.
+        check(GameProcesses.isWindows("Control_DX11.EXE -a") && GameProcesses.isWindows(#"C:\a.exe"#), "a Windows program, in any case")
+        check(!GameProcesses.isWindows("") && !GameProcesses.isWindows(".ex") && !GameProcesses.isWindows("/usr/bin/executor.e xe"), "none")
+        let onMac = "/users/x/steam/steamapps/common/valheim/"
+        let mixed = [GameProcesses.Entry(pid: 1, parent: 0, command: "/bin/sh /Users/x/Steam/steamapps/common/Valheim/run.sh"),
+                     GameProcesses.Entry(pid: 2, parent: 1, command: "/Users/x/Steam/steamapps/common/Valheim/UnityCrashHandler"),
+                     GameProcesses.Entry(pid: 3, parent: 1, command: "/Users/x/Steam/steamapps/common/Valheim/valheim.app/Contents/MacOS/Valheim -a.exe"),
+                     GameProcesses.Entry(pid: 4, parent: 1, command: "/Users/x/Steam/steamapps/common/Valheim/valheim.app/Contents/MacOS/Valheim"), gpu, reanimalGame]
+        check(GameProcesses.running([onMac: "v", reanimal: "r"], in: mixed) == ["v": 3, "r": 7000],
+              "Mac and Windows games in one look: each its own first process, neither a script, a crash handler nor a helper")
         check(GameProcesses.running([reanimal: "r"], in: [gpu, reanimalGame]) == ["r": 7000], "beside the game: the game's own process")
         check(GameProcesses.targets(windows: reanimal, mac: nil, in: [reanimalGame, web, gpu], me: 401) == [7000, 7001, 7002], "a quit ends all of them")
         // The quit: the helper that came while the others went is ended as well, and nothing is asked again once all are gone.

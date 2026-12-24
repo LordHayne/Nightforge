@@ -690,7 +690,7 @@ enum GameProcesses {
     nonisolated private static func entries(from output: String) -> [Entry] {
         parse(output).map { entry in
             var entry = entry
-            if entry.command.lowercased().contains(".exe") { entry.cwd = cwd(of: entry.pid) }
+            if isWindows(entry.command) { entry.cwd = cwd(of: entry.pid) }
             return entry
         }
     }
@@ -809,19 +809,41 @@ enum GameProcesses {
     /// ("/…/steamapps/common/Game/Game.app/Contents/MacOS/Game"); a script that merely names the
     /// folder doesn't count. Nor does Steam's setup there (SteamSetup: DXSETUP.exe, vcredist …): while only it runs, the
     /// game isn't running yet (`settingUp`). Nor a built-in browser's helper (`isBrowserHelper`), which may outlive the game.
+    ///
+    /// Asked every few seconds with every process and every game there is, so what tells of the process alone is asked once: a
+    /// look took a quarter of a second for 650 processes and 50 games, on the front page a tenth of a core all along (24.12.2026).
     nonisolated static func running(_ folders: [String: String], in table: [Entry]) -> [String: pid_t] {
+        let games = folders.map { (folder: $0.key.lowercased(), id: $0.value) }
+        let mac = games.filter { $0.folder.hasPrefix("/") }
         var result: [String: pid_t] = [:]
         for entry in table {
+            let windows = isWindows(entry.command)
+            guard windows || !mac.isEmpty && entry.command.hasPrefix("/") else { continue }
             let command = entry.command.lowercased()
-            guard !command.contains("crashhandler"), !command.contains("unitycrash"), !outlivesGame(command) else { continue }
-            for (folder, id) in folders where result[id] == nil {
-                let matches = folder.hasPrefix("/") ? command.hasPrefix(folder.lowercased())
+            var helper: Bool?
+            for (folder, id) in windows ? games : mac where result[id] == nil {
+                let matches = folder.hasPrefix("/") ? command.hasPrefix(folder)
                                                     : runsFrom([folder], command: command, cwd: entry.cwd)
                                                         && !SteamSetup.isSetup(command: command, cwd: entry.cwd, marker: folder)
-                if matches { result[id] = entry.pid }
+                guard matches else { continue }
+                if helper == nil { helper = command.contains("crashhandler") || command.contains("unitycrash") || outlivesGame(command) }
+                if helper == false { result[id] = entry.pid }
             }
         }
         return result
+    }
+
+    /// Whether a command line names a Windows program at all (".exe", in any case): few of a Mac's processes do. By its
+    /// bytes, as the lines of a browser are thousands of characters long.
+    nonisolated static func isWindows(_ command: String) -> Bool {
+        var command = command
+        return command.withUTF8 { bytes in
+            guard bytes.count >= 4 else { return false }
+            for i in 0...(bytes.count - 4) where bytes[i] == 0x2E {
+                if bytes[i + 1] | 0x20 == 0x65, bytes[i + 2] | 0x20 == 0x78, bytes[i + 3] | 0x20 == 0x65 { return true }
+            }
+            return false
+        }
     }
 
     /// A helper process of a browser built into a game (Chromium's: "--type=gpu-process", "renderer", "utility"): never the
