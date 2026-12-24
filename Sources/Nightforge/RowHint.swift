@@ -101,6 +101,8 @@ private struct RowHintModifier: ViewModifier {
 struct RowHintFoot: View {
     /// Two lines of its text with the room around them, before the text's scale.
     static let height: CGFloat = 50
+    /// How far a long text shrinks before it's cut off.
+    static let give: CGFloat = 0.85
     @ObservedObject private var hints = RowHints.shared
     @ObservedObject private var padFocus = PadFocus.shared
     @Environment(\.textScale) private var textScale
@@ -117,7 +119,7 @@ struct RowHintFoot: View {
                         .font(size: 12.5)
                         .foregroundStyle(Theme.ink.opacity(0.88))
                         .lineLimit(2)
-                        .minimumScaleFactor(0.85)
+                        .minimumScaleFactor(Self.give)
                 }
                 .id(text)
                 .transition(.opacity)

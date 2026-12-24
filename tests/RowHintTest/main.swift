@@ -118,8 +118,8 @@ func filled(_ text: String, key: String) -> String {
 }
 
 /// How many lines the text takes at the foot's font in that width.
-func lines(_ text: String, width: CGFloat) -> Int {
-    let attributes: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 12.5)]
+func lines(_ text: String, width: CGFloat, size: CGFloat = 12.5) -> Int {
+    let attributes: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: size)]
     let box = CGSize(width: width, height: .greatestFiniteMagnitude)
     let options: NSString.DrawingOptions = [.usesLineFragmentOrigin, .usesFontLeading]
     let one = ("X" as NSString).boundingRect(with: box, options: options, attributes: attributes).height
@@ -129,10 +129,19 @@ func lines(_ text: String, width: CGFloat) -> Int {
 /// The text's width at the foot of the options (520 pt wide, 28 each side, 15 for the light beside it) and of Settings (640).
 let narrowWidth: CGFloat = 520 - 56 - 15, wideWidth: CGFloat = 640 - 56 - 15
 
+/// Settings in console mode on a TV: the list of tabs stands beside the page, which keeps OverForm's 704 pt while its text grows.
+let consoleWidth: CGFloat = 704 - 15
+
 @MainActor func checkHint(_ text: String, narrow: Bool, _ what: String) {
     check(text.count <= 170, "\(what): \(text.count) characters, 170 at most: \(text)")
     let count = lines(text, width: narrow ? narrowWidth : wideWidth)
     check(count <= 2, "\(what): \(count) lines, two at most: \(text)")
+    guard !narrow else { return }
+    for scale in [TextLevels.tv, TextLevels.tvLarger] {
+        // As small as the foot lets its text get before it cuts it off.
+        let count = lines(text, width: consoleWidth, size: TextScale.size(12.5, scale: scale) * RowHintFoot.give)
+        check(count <= 2, "\(what): \(count) lines on a TV at \(scale): \(text)")
+    }
 }
 
 @MainActor func lengths() {
