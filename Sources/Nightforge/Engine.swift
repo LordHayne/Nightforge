@@ -3366,11 +3366,29 @@ enum Engine {
 
     /// A profile's values for the game's own .ini files (GameProfile.iniSettings), set in their
     /// section before every start; the file and its folders are made when the game hasn't yet.
-    static func applyIniSettings(_ settings: [GameProfile.IniSetting], places: SaveTransfer.Places = SaveTransfer.Places()) {
+    /// `installDir`: the game's folder, for the root "GameInstall". An entry marked `once` holds starting values
+    /// instead: written a single time, before the game's first start with Nightforge (StartingValues) – `game` is
+    /// the key its one look is noted under, `name` the game in the log, `playedBefore` whether Nightforge has
+    /// started it already (true where the caller doesn't say: then nothing is written), `frameLimit` what this
+    /// start is held to, `screenPixels` the screen it plays on as the game sees it.
+    static func applyIniSettings(_ settings: [GameProfile.IniSetting], installDir: URL? = nil, game: String = "", name: String = "",
+                                 playedBefore: Bool = true, frameLimit: Int = 0, screenPixels: Int? = nil,
+                                 mac: StartingValues.Mac = .current,
+                                 places: SaveTransfer.Places = SaveTransfer.Places(), defaults: UserDefaults = .standard,
+                                 backups: URL = supportDir.appendingPathComponent("Backups", isDirectory: true)) {
+        var places = places
+        if places.windowsInstall == nil { places.windowsInstall = installDir }
         for setting in settings where !setting.values.isEmpty {
             guard let base = SaveTransfer.windowsRoot(setting.root, places) else { continue }
             let file = base.appendingPathComponent(setting.path).standardizedFileURL
             guard isInside(file, base) else { continue }
+            if setting.once == true {
+                // Without a game to note the look under it would come again at every start.
+                guard !game.isEmpty else { continue }
+                StartingValues.apply(setting, file: file, game: game, name: name.isEmpty ? game : name, playedBefore: playedBefore,
+                                     frameLimit: frameLimit, mac: mac, screenPixels: screenPixels, defaults: defaults, backups: backups)
+                continue
+            }
             let text = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
             let merged = mergingIni(text, section: setting.section, values: setting.values)
             guard merged != text else { continue }

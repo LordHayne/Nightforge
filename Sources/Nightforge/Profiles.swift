@@ -161,11 +161,32 @@ struct GameProfile: Decodable, Equatable {
 
     /// {"root": "WinAppDataLocal", "path": "Voyage/Saved/Config/Windows/Engine.ini",
     ///  "section": "SystemSettings", "values": {"r.Nanite": "0"}}
+    /// "root": "GameInstall" is the game's own folder. With "once": true the values are starting values
+    /// (StartingValues): written a single time, before the game's first start with Nightforge, and never over what
+    /// a player chose. Nightforge up to 0.3.7 doesn't know "once" and sets such an entry at every start – except in
+    /// the game's folder, which it passes over: so "once" goes with "GameInstall" only (scripts/build-profiles.py).
     struct IniSetting: Decodable, Equatable {
         let root: String
         let path: String
         let section: String
         let values: [String: String]
+        var once: Bool?
+        /// What the game itself writes for some of the keys. A file that is there already gets the starting values
+        /// only while each of these still stands; without this list such a file is never touched.
+        var untouched: [String: String]?
+        /// The Mac the starting values are meant for. A smaller one keeps what the game picks.
+        var mac: MacNeeds?
+
+        /// Each one that is named has to be met; one the Mac doesn't tell counts as not met.
+        struct MacNeeds: Decodable, Equatable {
+            /// Apple's generation: 5 for M5, M5 Pro and M5 Max.
+            var chip: Int?
+            var gpuCores: Int?
+            var memoryGB: Int?
+            /// The most pixels the screen may have as the game sees it (1920×1080: 2073600). A level holds at the
+            /// size it was measured at and at smaller ones; a larger screen keeps what the game picks.
+            var maxScreenPixels: Int?
+        }
     }
 
     struct RegistryEntry: Decodable, Equatable {
