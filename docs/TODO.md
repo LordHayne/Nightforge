@@ -177,7 +177,8 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
       Wines `winebrowser.exe` startet die Programme aus `HKCU\Software\Wine\WineBrowser\Browsers`; dort steht dann ein Skript von Nightforge. Ab dem ersten Bild
       eines Windows-Spiels im Konsolenmodus legt es die Adresse ab, im Menü des Spiels steht „Seite zeigen“. Die Zeile über dem Spiel kommt einmal je Spiel.
       Vor dem ersten Bild (Anmeldung eines Launchers), am Schreibtisch und ohne Nightforge öffnet die Seite wie bisher. Rückweg: `console.catchPages` auf false.
-      Dass Wine den Wert liest, zeigt eine Probe in einem leeren Prefix (24.12. 17:16, `winebrowser` und `start`, auch mit Leerzeichen im Pfad). Offen: God of War live. Mac-Spiele gehen diesen Weg nicht, dort holt
+      Dass Wine den Wert liest, zeigt eine Probe in einem leeren Prefix (24.12. 17:19, über denselben `regedit`-Import). Der Pfad muss in Anführungszeichen stehen,
+      sonst endet er am Leerzeichen in „Application Support“. Offen: God of War live. Mac-Spiele gehen diesen Weg nicht, dort holt
       Nightforge das Spiel weiter zurück.
 - [ ] Offen: eine Seite, auf die ein Spiel schon vor seinem ersten Bild wartet. Der Vorhang bleibt dann oben, die Zeile kommt erst danach.
 

@@ -84,9 +84,9 @@ struct GamePagesTest {
                     "https://example.com/" + String(repeating: "a", count: PageCatch.longest)] {
             check(PageCatch.address(bad) == nil, "never opened: \(bad.prefix(40))")
         }
-        check(PageCatch.registryText(script: "/A b/open-page.sh").hasSuffix("\"Browsers\"=\"/A b/open-page.sh,/usr/bin/open\""), "the script, then macOS's own")
-        for odd in [nil, "/a,b/x.sh", "/a\"b/x.sh", "/ä/x.sh"] as [String?] {
-            check(PageCatch.registryText(script: odd).hasSuffix("\"Browsers\"=-"), "a path Wine's list can't hold: Wine's own choice (\(odd ?? "none"))")
+        check(PageCatch.registryText(script: "/A b/open-page.sh").hasSuffix(#""Browsers"="\"/A b/open-page.sh\",/usr/bin/open""#), "the script in quotes (Wine ends it at a space otherwise), then macOS's own")
+        for odd in [nil, "/a,b/x.sh", "/a\"b/x.sh", "/ä/x.sh", "/" + String(repeating: "a", count: 250)] as [String?] {
+            check(PageCatch.registryText(script: odd).hasSuffix("\"Browsers\"=-"), "a path Wine's list can't hold: Wine's own choice (\(odd?.prefix(20) ?? "none"))")
         }
         let own = TestDefaults.suite("page-catch")
         check(PageCatch.says("steam.1", defaults: own) && !PageCatch.says("steam.1", defaults: own) && PageCatch.says("steam.2", defaults: own),

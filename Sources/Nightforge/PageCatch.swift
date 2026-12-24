@@ -58,11 +58,14 @@ enum PageCatch {
     }
 
     /// Wine's own setting for it, for the game settings' import. macOS's `open` stands behind the script, should that be
-    /// gone. A path the list or the file can't hold (a comma parts the programs) leaves Wine's own choice.
+    /// gone. In quotes, as Wine starts it like a command line: without them the space in "Application Support" ends the path and
+    /// the page goes to the browser (probe of 24.12.2026). A path the list or the file can't hold (a comma parts the programs,
+    /// winebrowser reads 255 characters) leaves Wine's own choice.
     static func registryText(script: String?) -> String {
         let head = "[HKEY_CURRENT_USER\\Software\\Wine\\WineBrowser]\n\"Browsers\"="
         guard let script, script.allSatisfy({ $0.isASCII && !",\"\\\n\r".contains($0) }) else { return head + "-" }
-        return head + "\"\(script),/usr/bin/open\""
+        guard script.count + 16 < 255 else { return head + "-" }
+        return head + #""\"\#(script)\",/usr/bin/open""#
     }
 
     static var registrySection: String {
