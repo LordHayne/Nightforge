@@ -1023,7 +1023,7 @@ struct SpaceSheet: View {
                               + (request.committed > 0 ? " " + L10n.t("Downloads already running still need %@ of that.", Format.bytes(request.committed)) : ""),
                               symbol: "externaldrive.badge.exclamationmark")
                 if request.candidates.isEmpty {
-                    Text(L10n.t("No game here has gone unplayed for a month. Remove games or other files you don't need, then try again."))
+                    Text(L10n.t("There's no game here that you haven't played for a month. Remove games or other files you don't need, then try again."))
                         .font(size: 13)
                         .foregroundStyle(Theme.muted)
                         .fixedSize(horizontal: false, vertical: true)

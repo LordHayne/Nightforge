@@ -274,7 +274,7 @@ struct BattleNetStage2Test {
 
     static func hint() {
         for (language, text) in [("english", "Press Update in the Battle.net window. The game starts by itself afterwards."),
-                                 ("german", "Drücke im Battle.net-Fenster auf Aktualisieren. Das Spiel startet danach von selbst.")] {
+                                 ("german", "Drück im Battle.net-Fenster auf Aktualisieren. Das Spiel startet danach von selbst.")] {
             UserDefaults.standard.set(language, forKey: AppLanguage.storageKey)
             check(LaunchPhase.updateInBattleNetWindow.hint == text, "the update's hint in \(language): \(LaunchPhase.updateInBattleNetWindow.hint)")
             check(LaunchPhase.updateInBattleNetWindow.curtainSentence == text, "and on the curtain (\(language))")

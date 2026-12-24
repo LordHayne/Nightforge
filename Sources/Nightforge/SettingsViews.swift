@@ -245,7 +245,7 @@ private extension GameOptionsSheet {
                         }
                         .toggleStyle(GlassSwitchStyle())
                         .padFocus("options.hud", toggle: $options.metalHUD)
-                        .rowHint("options.hud", L10n.t("Shows frames per second, frame times and GPU load in the top left corner of the game."))
+                        .rowHint("options.hud", L10n.t("Shows frames per second, frame times and GPU load over the game."))
                         .id("options.hud")
                     }
                     // A few programs side by side (Control's DirectX 11 and 12); more is a folder of tools.

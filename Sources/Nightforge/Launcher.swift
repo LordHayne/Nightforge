@@ -214,7 +214,7 @@ enum GraphicsPreset: String, Codable, CaseIterable, Identifiable {
         case .balanced: return L10n.t("MetalFX sharpness where the game can use it, and an even frame rate that fits your display (60 FPS on a 120 Hz screen).")
         case .fastest: return L10n.t("The highest frame rate, without a limit. For shooters and fast games.")
         case .compatible: return L10n.t("The safest graphics, but slower: no MetalFX, 60 FPS. For games that crash or show a black screen.")
-        case .custom: return L10n.t("Custom: your own choice in the expert options below.")
+        case .custom: return L10n.t("Custom: your own choice under “Advanced”.")
         }
     }
 }
@@ -516,7 +516,7 @@ enum LaunchError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .runnerMissing(let path):
-            return L10n.t("Wine was not found at %@. Install CrossOver or enter the path to your wine binary in Settings.", path)
+            return L10n.t("Wine was not found at %@. Install CrossOver or enter the path to your Wine in Settings.", path)
         }
     }
 }
