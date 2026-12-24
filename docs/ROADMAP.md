@@ -74,7 +74,8 @@ Ragnarök, 23.12.): Sonys Zusatzprogramm wird weggelassen, das Bild bleibt beim 
       Dazu die obere Leiste mittig, Spielseite und Einstellungen aufgeräumt, ein Regler für die Maus mit dem Controller, und der Schalter „Bild
       automatisch optimieren“ entfällt („Automatisch“ tut es immer). Gebaut in `claude/ein-aus-04`; Einzelheiten in `docs/TODO.md`.
 - [ ] **Jedes Spiel direkt aufs Display, nie „Composited“** (Thomas 24.12.: festes Ziel): Die Ursache ist gefunden (10-Bit-Bilder mit Rot
-      zuerst) und für D3DMetal behoben, ohne dass der Spieler etwas tut. Offen: DXMT, Leistung mit Zahlen, der Fernseher (`docs/TODO.md`, „Direkt aufs Display“).
+      zuerst) und für D3DMetal behoben, ohne dass der Spieler etwas tut. God of War zeigt damit bei 60 Bildern kaum noch eines zu lange (1 bis 2 statt 108 bis 149
+      je Minute) und braucht rund 10 % weniger Strom. Offen: DXMT, der Fernseher (`docs/TODO.md`, „Direkt aufs Display“).
 - [ ] **Das Spiel bleibt auf dem Bildschirm, auf dem Nightforge steht**, auch mit offenem MacBook am Fernseher: Wine sieht im Konsolenmodus nur diesen, und das
       MacBook-Display geht beim Spielen aus (`docs/TODO.md`).
 - [ ] **Leistungsanzeige im laufenden Spiel sofort schalten**, auf jedem Grafikweg (`docs/TODO.md`).

@@ -202,8 +202,8 @@ enum D3DMetalVersions {
         let why: String
         switch pick.reason {
         case .notAllowed: why = "the standard one"
-        case .noImport: why = "its profile allows D3DMetal 4, none imported: the standard one"
-        case .allowed: why = "its profile allows D3DMetal 4, imported"
+        case .noImport: why = "D3DMetal 4 is allowed for it, none imported: the standard one"
+        case .allowed: why = "D3DMetal 4 is allowed for it, imported"
         }
         return "D3DMetal for \(game): \(running), \(backend.rawValue) backend (\(why))"
             + (kept ? "; a session runs, so the one in the engine stays" : "")

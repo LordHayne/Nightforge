@@ -384,7 +384,7 @@ struct D3DMetalTest {
         check(V.backend(version: "4.0b3", mtl4: "0", macOSMajor: 27) == .metal3, "4 with D3DM_MTL4=0: Metal 3")
         check(V.backend(version: "4.0b3", mtl4: nil, macOSMajor: 26) == .metal3, "4 on macOS 26: Metal 3")
         let line = V.logLine(game: "Game", pick: V.pick(allows: true, imported: "4.0b3"), running: "apple-4.0b3", backend: .metal4)
-        check(line == "D3DMetal for Game: apple-4.0b3, Metal 4 backend (its profile allows D3DMetal 4, imported)", line)
+        check(line == "D3DMetal for Game: apple-4.0b3, Metal 4 backend (D3DMetal 4 is allowed for it, imported)", line)
         let kept = V.logLine(game: "Game", pick: V.pick(allows: true, imported: "4.0b3"), running: "3.0", backend: .metal3, kept: true)
         check(kept.hasSuffix("; a session runs, so the one in the engine stays") && kept.contains(": 3.0, Metal 3"), kept)
 

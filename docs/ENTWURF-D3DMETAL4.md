@@ -33,9 +33,9 @@ Auf 3.0 wird der Schalter weggelassen, damit er zwischen zwei 3.0-Spielen keinen
 
 **Protokoll.** Jeder D3DMetal-Start schreibt eine Zeile, zum Beispiel:
 
-    D3DMetal for Black Myth: Wukong Benchmark Tool: apple-4.0b3, Metal 4 backend (its profile allows D3DMetal 4, imported)
+    D3DMetal for Black Myth: Wukong Benchmark Tool: apple-4.0b3, Metal 4 backend (D3DMetal 4 is allowed for it, imported)
     D3DMetal for Hogwarts Legacy: 3.0, Metal 3 backend (the standard one)
-    D3DMetal for X: 3.0, Metal 3 backend (its profile allows D3DMetal 4, imported); a session runs, so the one in the engine stays
+    D3DMetal for X: 3.0, Metal 3 backend (D3DMetal 4 is allowed for it, imported); a session runs, so the one in the engine stays
 
 Das Backend ist aus den Regeln abgeleitet (4.x auf macOS 27 ohne `D3DM_MTL4=0` → Metal 4, sonst Metal 3), nicht aus
 D3DMetal gelesen. Ob D3DMetal 4 auf macOS 27.2 wirklich Metal 4 nimmt, zeigt erst die Messung.
@@ -55,9 +55,10 @@ Beta 2, und es wird erst live geprüft. Bis dahin gilt für Spiele auf 4.x:
 ## Offen
 
 1. Live: der Fehler mit dem verdeckten Fenster unter 4.0b3 (mit Bildschirmaufnahme oder Bildlog).
-2. Die Bildraten-Sperre auf D3DMetal (`D3DMetalPace`, `ENTWURF-D3DMETAL-FPS.md`) hängt an
-   `-[_MTLCommandBuffer presentDrawable:]`. Ein Metal-4-Backend gibt Bilder womöglich über `MTL4CommandQueue` ab. Dann
-   greift die Sperre unter 4.x nicht. Steht in der Messliste („Bildraten-Sperre unter 4.x“).
+2. Behoben am 24.12.: Die Bildraten-Sperre griff unter 4.0b3 nicht, Wukong lief trotz Sperre 60 mit 115 Bildern, und im
+   Protokoll stand trotzdem „60 FPS“. Auf Metal 4 gibt D3DMetal das Bild mit `-[MTLDrawable present]` ab, nicht über einen
+   Befehlspuffer. `wrapper/d3dmetal-pace.m` hält jetzt beide Wege; `D3DMetalPaceTest` prüft den zweiten mit einer echten
+   `MTL4CommandQueue`. Damit zählt `FramePacing` die Bilder auch unter 4.x.
 3. Welche Spiele das Profil `d3dmetal4` bekommen, entscheidet die Messung. Bis dahin hat es kein Profil.
 4. Der Hinweis „Das ist eine Beta …“ in den Einstellungen und das Angebot „fertige Fassung“ nach einem gescheiterten
    Start greifen nur noch, wenn der Standard selbst eine Beta ist (ohne Liste mit fertiger Fassung). Ein eigenes Angebot

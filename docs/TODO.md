@@ -252,9 +252,26 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
       Am 24.12. um 10:36 vorab gezeigt, mit fünf geänderten Bytes in einer Kopie der `d3d11.dll`: REANIMAL und Dead Island 2 durchgehend Direct, Farben
       richtig. Der alte Stand liegt wieder im Prefix. Nach dem Bau des Bausteins beide noch einmal starten.
 - [ ] Dead Island 2 zeigt im Vorspannvideo unten einen dünnen grünen Strich, mit und ohne die Änderung (gesehen 24.12. auf zwei Bildern). Kosmetisch.
-- [ ] **60 Bilder fest in God of War ohne jedes Limit** („Am schnellsten“, `FrameRateLimit=0`, `Vsync=Off`): Am Fernseher liegt es nicht, Sandrock lief dort mit
-      137 bis 168. Entweder hält Composited den Takt (das Spiel wartet auf ein freies Bild), oder das Spiel bremst selbst. Die Messung `play.frames` schreibt
-      dafür jetzt auch, wie oft das Spiel ein Bild verlangt und wie lange es darauf wartet. Bisher kam ohne Vsync 74 s lang gar keine Zeile.
+- [x] **Leistung mit und ohne Direct, 24.12. 11:03–12:18** (MacBook-Display, 120 Hz, 1512×982, Titelbild; je Spiel ohne, mit, mit, ohne; gemessen die zweite
+      Minute, in der kein Spiel mehr Shader baute; Skript `leistung.sh` im Notizordner):
+
+      | Spiel, Grenze | | FPS | Bilder über 25 ms je Minute | 99,9 % | Leistung des Macs |
+      |---|---|---|---|---|---|
+      | God of War, 60 | Composited | 60,0 / 60,0 | 149 / 108 | 25 / 25 ms | 54,9 / 56,3 W |
+      | | Direct | 60,0 / 60,0 | 1 / 2 | 21 / 21 ms | 48,5 / 51,3 W |
+      | God of War, ohne | Composited | 83,2 / 83,3 | 0 / 0 | 17 / 21 ms | 79,1 / 74,4 W |
+      | | Direct | 84,9 / 84,8 | 0 / 0 | 14 / 14 ms | 82,1 / 76,8 W |
+      | Hogwarts, 60 | Composited | 60,0 / 60,0 | 1 / 0 | 21 / 21 ms | 38,3 / 31,1 W |
+      | | Direct | 60,0 / 60,0 | 6 / 0 | 25 / 17 ms | 33,5 / 34,2 W |
+      | Hogwarts, ohne | Composited | 118,8 / 118,3 | 0 / 1 | 17 / 17 ms | 73,0 / 60,6 W |
+      | | Direct | 119,9 / 119,9 | 2 / 1 | 8 / 8 ms | 72,6 / 71,9 W |
+
+      Direct bringt vor allem Gleichmaß: In God of War mit 60er Grenze stand vorher gut jedes dreißigste Bild 25 statt 16,7 ms, jetzt fast keines mehr, bei rund
+      10 % weniger Strom. Ohne Grenze sind es 2 % mehr Bilder. Hogwarts erreicht ohne Grenze so oder so die 120 Hz des Displays; bei 60 ist kein Unterschied zu
+      sehen. Wukong rechnet ohne Grenze in allen vier Läufen 270 bis 288 Bilder je Sekunde; was davon gezeigt wird (190 bis 287), sagt über 120 Hz nichts.
+      „GPU je Bild“ aus `play.frames` taugt dafür nicht (in Hogwarts zählt Warten mit, unter Metal 4 fehlt es ganz). Ein Titelbild ist keine Spielszene.
+- [ ] **60 Bilder fest in God of War ohne jedes Limit, am Fernseher** („Am schnellsten“, `FrameRateLimit=0`, `Vsync=Off`): Composited allein hält den Takt nicht,
+      auf dem MacBook-Display lief God of War damit am 24.12. mit 83 Bildern. Am Fernseher noch einmal mit `play.frames` messen, jetzt Direct.
 - [ ] Die Zeile `[nightforge-display]` (Schalter `direct.look`) kommt jetzt bei jeder Änderung, auch bei Vordergrund, Fensterebene und Fenstern darüber, und nennt
       Farbraum, Vsync, Zahl der Bilder und Skalierung. Erlaubnis je Start (`PlayPermit`), nie bei Anti-Cheat.
 - [x] **Vorher-Messung, 24.12. 02:19–02:32 (5bf7aaa0), sechs Spiele:** God of War, Hogwarts und Wukong (D3DMetal) und REANIMAL (DXMT) sind Composited, Sandrock und
@@ -3715,7 +3732,7 @@ Gelesen einmal pro App-Start, also danach Nightforge neu starten. Nur setzen, we
     zusätzlich `r.WarnOfBadDrivers=0` in `[SystemSettings]` der `Saved/Config/Windows/Engine.ini` (Unreals eigener
     Schalter, steht im Programm), und `GameProcesses.question` nimmt Ebene 21 als Frage: Kommt die Warnung doch, geht der
     Vorhang darunter. Live prüfen: Wukong-Benchmark startet ohne Warnung mit Bild.
-- **MTL_HUD** erscheint unter D3DMetal 4.0 nicht (Metal-4-Backend?).
+- **MTL_HUD** erscheint unter D3DMetal 4.0b3 doch (24.12., macOS 27.3): „D3D12 (Metal 4)“ in God of War, Hogwarts und Wukong. Die ältere Notiz galt für macOS 26.
 - **Import von Apples Toolkit (Audit M4, 3.11.):** Apple signiert nur `D3DMetal.framework` und `libd3dshared.dylib`,
   weder die Windows-DLLs noch die DMGs (geprüft an `Game_Porting_Toolkit_4.0_beta_3.dmg` und der Evaluation-DMG darin:
   „not signed at all“). Deshalb nimmt der Import nur die DLLs, deren SHA-256 in `D3DMetalSupply.windowsFiles` steht

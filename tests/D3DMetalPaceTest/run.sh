@@ -55,7 +55,7 @@ run() {
   # DYLD_INSERT_LIBRARIES only after bash: macOS drops it on the way into a system program like /bin/bash.
   got="$( (env -i HOME="$WORK/home" PATH="/usr/bin:/bin" LIBRARY="$WORK/hide-steam-dock.dylib:$WORK/clock.dylib" "$@" \
           /bin/bash -c 'export DYLD_INSERT_LIBRARIES="$LIBRARY"; exec -a "$0" "$1" "$2"' "$program" "$WORK/probe" "$image") 2> "$WORK/stderr")"
-  if [ "$got" = "no-class" ]; then echo "– $what: Metal has no _MTLCommandBuffer here"; return; fi
+  if [ "$got" = "no-class" ]; then echo "– $what: this Mac's Metal doesn't have that way"; return; fi
   if [ "$got" != "$expected" ]; then
     echo "✗ $what: expected \"$expected\", got \"$got\""
     failed=1
@@ -78,6 +78,9 @@ MARKER="$(sed -n 's/^#define NIGHTFORGE_PACE_MARKER "\(.*\)"$/\1/p' wrapper/d3dm
 [ -n "$MARKER" ] || { echo "✗ no marker in wrapper/d3dmetal-pace.h"; exit 1; }
 printf '60\nC:\\Program Files (x86)\\Steam\\steamapps\\common\\Test Game\n' > "$PERMIT"
 run "D3DMetal, marker, permit and the game's program" "redirected 3 sync 1" "$GAME" "$D3DMETAL" "$MARKER=1"
+run "D3DMetal 4 on Metal 4: no command buffer, the drawable itself" "redirected 3 sync 1" "$GAME" "$D3DMETAL" "$MARKER=1" NIGHTFORGE_TEST_METAL4=1
+run "Metal 4 without the marker" "redirected 0 sync 0" "$GAME" "$D3DMETAL" NIGHTFORGE_TEST_METAL4=1
+run "Metal 4 without D3DMetal" "redirected 0 sync 0" "$GAME" "$WORK/other/winemetal.so" "$MARKER=1" NIGHTFORGE_TEST_METAL4=1
 run "no D3DMetal loaded (DXMT, DXVK, Steam)" "redirected 0 sync 0" "$GAME" "$WORK/other/winemetal.so" "$MARKER=1"
 run "nothing loaded" "redirected 0 sync 0" "$GAME" "-" "$MARKER=1"
 run "no marker (an anti-cheat game's environment), the permit there" "redirected 0 sync 0" "$GAME" "$D3DMETAL"
