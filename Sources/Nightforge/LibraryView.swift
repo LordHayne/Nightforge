@@ -2708,6 +2708,7 @@ struct Hint: View {
             words.font(size: console?.type(24) ?? 13, weight: console == nil ? .medium : .semibold)
         }
         .foregroundStyle(console == nil ? Theme.muted : Theme.ink.opacity(0.8))
+        .accessibilityElement(children: .combine)  // the button and its word in one stop
     }
 
     @Environment(\.textScale) private var textScale

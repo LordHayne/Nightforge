@@ -21,7 +21,7 @@ beide Sprachen) und mit Testreihen. Kein Nightforge, kein Spiel, kein VoiceOver 
 | niedrig | Uneinheitliche Wörter: „Welches Anti-Cheat“, „Vorabversion“ neben „Beta“, „vermerkt“ neben „notiert“, „Spiele-Engine“ neben „Spiel-Engine“, „Drücke/Drück“, „Schließe/Schließ“, „klick“ auch mit Controller. | `Strings.swift` | behoben |
 | niedrig | Dieselbe Übersicht sagt bei einem einzelnen Spiel noch „Noch niemand hat sie … probiert“ und „Nightforge startet sie noch nicht“. | `LibraryReveal.swift` | offen, liest sich noch richtig |
 | niedrig | Schlägt die Anmeldung bei Epic fehl, steht der Grund in Klammern auf Englisch. | `EpicError.signInFailed` | offen, nach 0.4.0 |
-| niedrig | Spielmenü am Fernseher: Bei einem langen Namen kürzt die Download-Zeile mitten in der Restzeit: „Kingdom Come: D…och 1 Std., 30 Min.“ Name und Zeit sind ein Text, der in der Mitte gekürzt wird. | Bild `menue-im-spiel-tv-720-menu-1.6-german`, `Overlay*` | offen, für Konsole: nur den Namen kürzen |
+| niedrig | Spielmenü am Fernseher: Bei einem langen Namen kürzt die Download-Zeile mitten in der Restzeit: „Kingdom Come: D…och 1 Std., 30 Min.“ Name und Zeit sind ein Text, der in der Mitte gekürzt wird. | Bild `menue-im-spiel-tv-720-menu-1.6-german`, `Overlay*` | behoben beim Zusammenführen: nur der Name wird gekürzt |
 
 Für Konsole: `HintBar` liest VoiceOver Taste und Wort als zwei Halte vor („↵“, „Spielen“). `HintLine.swift` kennt beide, dort ließen sie sich
 zusammenfassen.

@@ -353,11 +353,16 @@ enum OverlayRules {
 
     /// "Valheim · 8 min left", and how many more.
     nonisolated static func downloadLine(_ download: OverlayDownload) -> String {
-        var parts = [download.name]
+        ([download.name] + downloadFacts(download)).joined(separator: " · ")
+    }
+
+    /// What stands behind the name and is never cut off: the time left, how many more.
+    nonisolated static func downloadFacts(_ download: OverlayDownload) -> [String] {
+        var parts: [String] = []
         if let note = download.note { parts.append(note) }
         if let seconds = download.secondsLeft { parts.append(L10n.t("%@ left", DownloadRate.duration(seconds))) }
         if download.others > 0 { parts.append(L10n.t("%ld more", download.others)) }
-        return parts.joined(separator: " · ")
+        return parts
     }
 }
 
@@ -539,16 +544,20 @@ private struct OverlayDownloadTile: OverlayTile {
     @MainActor func view(in context: OverlayContext, metrics m: OverlayMetrics) -> AnyView {
         guard let download = context.download else { return AnyView(EmptyView()) }
         return AnyView(HStack(spacing: m(12)) {
-            // The time left stands last: a long name gives way in the middle.
-            Text(OverlayRules.downloadLine(download))
-                .lineLimit(1)
-                .truncationMode(.middle)
+            // Only the name gives way (audit 0.4, texts: "Kingdom Come: D…och 1 Std., 30 Min.").
+            HStack(spacing: 0) {
+                Text(download.name).truncationMode(.tail)
+                Text(OverlayRules.downloadFacts(download).map { " · " + $0 }.joined()).layoutPriority(1)
+            }
+            .lineLimit(1)
             Spacer(minLength: 0)
             Text(OverlayRules.downloadPercent(download)).fixedSize()
         }
         .font(size: m.text(20))
         .foregroundStyle(Theme.muted)
-        .accessibilityLabel(title + ", " + OverlayRules.downloadLine(download)))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title + ", " + OverlayRules.downloadLine(download))
+        .accessibilityValue(OverlayRules.downloadPercent(download)))
     }
 }
 

@@ -6156,5 +6156,6 @@ Befunde, Belege und die Startliste stehen in `docs/AUDIT-0.4-START.md`. Hier nur
 - [ ] Thomas: sechs Richtungsfragen mit Vorher/Nachher (graue Schrift auf dem Glas, Cover-Zeichen, Hinweis bei stehendem Bild, „sendet von selbst
       nichts“, zwei Sätze im Versionstext, FAQ).
 - [ ] Live: VoiceOver einmal mit den Ohren, dazu „Transparenz reduzieren“ und „Kontrast erhöhen“ je einmal einschalten (zusammen 10 min).
-- [ ] Spielmenü: In der Download-Zeile nur den Namen kürzen, nicht die Restzeit („Kingdom Come: D…och 1 Std., 30 Min.“).
-- [ ] Nach 0.4.0: `HintBar` für VoiceOver Taste und Wort zusammen lesen lassen; Epics Grund bei einer abgelehnten Anmeldung übersetzen.
+- [x] Spielmenü: In der Download-Zeile nur den Namen kürzen, nicht die Restzeit („Kingdom Come: D…och 1 Std., 30 Min.“).
+- [x] `HintBar`: VoiceOver liest Taste und Wort zusammen.
+- [ ] Nach 0.4.0: Epics Grund bei einer abgelehnten Anmeldung übersetzen.

@@ -233,6 +233,8 @@ struct GameOverlayTest {
         let downloadLine = OverlayRules.downloadLine(download)
         check(downloadLine.hasPrefix("Valheim · ") && downloadLine.contains(L10n.t("%ld more", 2)), "its name, the time left, how many more (\(downloadLine))")
         check(OverlayRules.downloadLine(OverlayDownload(name: "Valheim", fraction: 0.1)) == "Valheim", "no speed known yet: only the name")
+        check(OverlayRules.downloadFacts(download).count == 2 && !OverlayRules.downloadFacts(download).joined().contains("Valheim"),
+              "the time left and how many more stand by themselves: only the name is cut off")
         downloads()
 
         // The ways out, and what lets the game run on.
