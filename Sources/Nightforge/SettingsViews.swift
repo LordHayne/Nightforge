@@ -160,7 +160,7 @@ private extension GameOptionsSheet {
             title(L10n.t("Version"))
             Segmented(options: [(GameVersion.automatic, automaticLabel(automaticVersion == .mac ? "Mac" : "Windows"), nil),
                                 (.mac, "Mac", nil), (.windows, "Windows", nil)],
-                      selection: options.version, id: "options.version", explains: versionHint) { options.version = $0 }
+                      selection: options.version, id: "options.version", explains: Self.versionHint) { options.version = $0 }
         }
         .id("options.version")
     }
@@ -256,7 +256,7 @@ private extension GameOptionsSheet {
                             .buttonStyle(GlassTextButtonStyle())
                             .help(L10n.t("Opens a problem report on GitHub, filled in with the game and its settings. GitHub gets that as the page opens; it's public only once you submit it. The error lines from the last start go on your clipboard, to paste if you want."))
                             .padFocus("options.report", cornerRadius: 21, activate: reportProblem)
-                            .rowHint("options.report", L10n.t("Filled in on GitHub, which gets it as the page opens. It's public only once you submit it."))
+                            .rowHint("options.report", L10n.t("GitHub gets the report as the page opens; public only once you submit it. The last start's error lines go on your clipboard."))
                     }
                 }
                 .transition(.opacity)
@@ -271,7 +271,7 @@ private extension GameOptionsSheet {
             VStack(alignment: .leading, spacing: 8) {
                 title(L10n.t("Graphics layer"))
                 Segmented(options: layers.map { ($0, $0 == .automatic ? automaticLabel(automaticWay.shortLabel) : $0.shortLabel, nil) },
-                          selection: shown.graphics, id: "options.graphics", explains: graphicsHint) { layer in change { $0.graphics = layer } }
+                          selection: shown.graphics, id: "options.graphics", explains: { Self.graphicsHint($0, analysis: insight?.analysis) }) { layer in change { $0.graphics = layer } }
             }
             .id("options.graphics")
         }
@@ -456,8 +456,12 @@ private extension GameOptionsSheet {
     var canChooseUpscaling: Bool { drawsWith.upscales && !layers.isEmpty }
 
     var canUseHDR: Bool { !(drawsWith == .dxmt && insight?.analysis.apis.contains(.vulkan) != true) }
+}
 
-    func versionHint(_ version: GameVersion) -> String {
+// MARK: - Hints
+
+extension GameOptionsSheet {
+    static func versionHint(_ version: GameVersion) -> String {
         switch version {
         case .automatic: return L10n.t("Takes the Mac version when it runs on current Macs.")
         case .mac: return L10n.t("Steam's Mac version, without any Windows translation. Its graphics settings are in the game itself.")
@@ -466,8 +470,7 @@ private extension GameOptionsSheet {
     }
 
     /// What each way to the Mac's graphics is good for, one at a time.
-    func graphicsHint(_ layer: GraphicsLayer) -> String {
-        let analysis = insight?.analysis
+    static func graphicsHint(_ layer: GraphicsLayer, analysis: GameAnalysis?) -> String {
         switch layer {
         case .automatic:
             guard let analysis, !analysis.apis.isEmpty else { return L10n.t("Switches by itself if a game doesn't start.") }

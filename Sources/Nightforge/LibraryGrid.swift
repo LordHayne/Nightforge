@@ -475,7 +475,7 @@ struct Segmented<Value: Hashable>: View {
             .buttonStyle(.plain)
             .accessibilityAddTraits(on ? .isSelected : [])
             .padFocus("\(id).\(place)", cornerRadius: 13, preferred: preferSelected && on, activate: { select(option.value) })
-            .rowHint("\(id).\(place)", explains?(option.value))
+            .rowHint("\(id).\(place)", choice: option.value, explains: explains)
         }
     }
 }

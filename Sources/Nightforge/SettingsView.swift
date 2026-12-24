@@ -524,7 +524,7 @@ private struct ControllerSettings: View {
                             .padFocus("settings.homeButton", cornerRadius: 15, activate: setUpHomeButton)
                     }
                 }
-                .rowHint("settings.homeButton", L10n.t("Hold the PS or Xbox button to open Nightforge. Set up once: first in System Settings, then macOS asks whether Nightforge may have the button."))
+                .rowHint("settings.homeButton", L10n.t("Hold the PS or Xbox button to open Nightforge, press it briefly to go to Home. Set up once: System Settings first, then macOS asks for the button."))
                 .onAppear { readHomeButton() }
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in readHomeButton() }
             }
@@ -556,7 +556,7 @@ private struct ControllerSettings: View {
                 Text(L10n.t("Controller as a mouse"))
             }
             .padFocus("settings.padPointer", toggle: $padPointer)
-            .rowHint("settings.padPointer", L10n.t("One finger on the touchpad moves the pointer, a press clicks, two fingers scroll. Other controllers: right stick and right trigger."))
+            .rowHint("settings.padPointer", L10n.t("Touchpad moves the pointer, press to click, two fingers scroll, press with two to right-click. Other pads: right stick and trigger while another app is in front."))
             if padPointer {
                 HStack(spacing: 10) {
                     Text(L10n.t("Mouse speed"))
@@ -606,6 +606,7 @@ private struct ControllerSettings: View {
                 Text(L10n.t("Nightforge's menu in a game"))
                 Spacer(minLength: 0)
             }
+            .accessibilityElement(children: .combine)
             .padFocus("settings.overlayChord", cornerRadius: 10, activate: {})
             .rowHint("settings.overlayChord", L10n.t("Press both sticks and hold them for 2 seconds: continue, quit the game (also one that hangs) or go to Nightforge."))
 
@@ -938,6 +939,7 @@ private struct StorageSettings: View {
                             .font(size: 12).monospacedDigit()
                             .foregroundStyle(.secondary)
                     }
+                    .accessibilityElement(children: .combine)
                     .padFocus("storage.disk", cornerRadius: 10, activate: {})
                     .rowHint("storage.disk", L10n.t("“Nightforge” is the game engine, the Windows environment and Steam itself – everything besides the games."))
                 } header: {
@@ -1177,7 +1179,7 @@ private struct AboutSettings: View {
                     Image(systemName: "lock.fill")
                 }
                 .padFocus("settings.privacy", activate: {})
-                .rowHint("settings.privacy", L10n.t("A report opens on GitHub, filled in with the game and its settings. GitHub gets that as the page opens, it's public only once you submit it."))
+                .rowHint("settings.privacy", L10n.t("Nightforge sends nothing by itself. A problem report hands GitHub the game and settings as it opens; public once you submit. Error lines stay on your clipboard."))
                 // Calm on purpose: nothing is wrong on this Mac, an online list just didn't count.
                 if !SignedLists.refused.isEmpty {
                     Label {

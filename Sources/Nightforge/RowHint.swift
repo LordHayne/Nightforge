@@ -10,7 +10,8 @@ struct RowHintRule: Equatable {
     private(set) var row: String?
     /// Where the pointer lay when the highlight last moved. Rows scrolling past under it don't count as the mouse.
     private var rested: CGPoint?
-    /// What the pointer is on: a row, and in it one of its choices.
+    /// What the pointer is on: a row, and in it one of its choices. SwiftUI doesn't always say when a view that goes was left, so
+    /// entering another row drops whatever doesn't belong to it.
     private var under: Set<String> = []
 
     mutating func focus(_ id: String?, pointer: CGPoint) {
@@ -21,6 +22,7 @@ struct RowHintRule: Equatable {
     mutating func hover(_ id: String, inside: Bool, pointer: CGPoint, focused: String?) {
         if inside {
             guard pointer != rested else { return }
+            under = under.filter { Self.nested($0, id) }
             under.insert(id)
             row = innermost
         } else {
@@ -28,6 +30,9 @@ struct RowHintRule: Equatable {
             if row == id { row = innermost ?? focused }
         }
     }
+
+    /// One is the other, or a choice of it ("options.version.1" of "options.version").
+    private static func nested(_ a: String, _ b: String) -> Bool { a == b || a.hasPrefix(b + ".") || b.hasPrefix(a + ".") }
 
     /// The choice before the row it is in: its id is the longer one.
     private var innermost: String? { under.max { $0.count < $1.count } }
@@ -47,7 +52,7 @@ struct RowHintRule: Equatable {
 final class RowHints: ObservableObject {
     static let shared = RowHints()
     @Published private var rule = RowHintRule()
-    @Published private var texts: [String: String] = [:]
+    @Published private(set) var texts: [String: String] = [:]
 
     var text: String? { RowHintRule.text(for: rule.row, in: texts) }
 
@@ -70,6 +75,11 @@ extension View {
     /// What this row does, for the line at the foot of its sheet (`RowHintFoot`). `id` is the row's `padFocus`; the segments of a choice (`id.0` …)
     /// count as the row. VoiceOver reads it on the row itself. nil: nothing to explain now.
     func rowHint(_ id: String, _ text: String?) -> some View { modifier(RowHintModifier(id: id, text: text)) }
+
+    /// One choice of a control that explains each of its choices. A control that doesn't leaves it to its row's hint.
+    @ViewBuilder func rowHint<Value>(_ id: String, choice value: Value, explains: ((Value) -> String?)?) -> some View {
+        if let explains { rowHint(id, explains(value)) } else { self }
+    }
 }
 
 private struct RowHintModifier: ViewModifier {

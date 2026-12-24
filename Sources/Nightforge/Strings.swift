@@ -227,8 +227,8 @@ enum L10n {
             "Bringt manche ältere Spiele zum Laufen, die mit DXVK nicht gehen.",
         "Apple's own way, also for DirectX 12.":
             "Apples eigener Weg, auch für DirectX 12.",
-        "Filled in on GitHub, which gets it as the page opens. It's public only once you submit it.":
-            "Ausgefüllt auf GitHub. GitHub erhält die Angaben beim Öffnen, öffentlich werden sie erst, wenn du abschickst.",
+        "GitHub gets the report as the page opens; public only once you submit it. The last start's error lines go on your clipboard.":
+            "GitHub erhält den Bericht beim Öffnen der Seite, öffentlich erst, wenn du abschickst. Die Fehlerzeilen des letzten Starts liegen in der Zwischenablage.",
         "Where your CrossOver or Whisky bottles are.":
             "Wo deine Bottles aus CrossOver oder Whisky liegen.",
         "Leave it empty for CrossOver. For Whisky or your own Wine, the path to its wine file.":
@@ -618,14 +618,14 @@ enum L10n {
         "Button labels": "Tastensymbole",
         "Open Nightforge with the controller's button": "Nightforge mit der Controller-Taste öffnen",
         "Works – a short press goes to Home here, in a game it's macOS's": "Funktioniert – ein kurzer Druck führt hier zur Startseite, im Spiel gehört sie macOS",
-        "Hold the PS or Xbox button to open Nightforge. Set up once: first in System Settings, then macOS asks whether Nightforge may have the button.":
-            "PS- oder Xbox-Taste lange drücken öffnet Nightforge. Einmal einrichten: zuerst in den Systemeinstellungen, dann fragt macOS, ob Nightforge die Taste bekommen darf.",
+        "Hold the PS or Xbox button to open Nightforge, press it briefly to go to Home. Set up once: System Settings first, then macOS asks for the button.":
+            "PS- oder Xbox-Taste lange drücken öffnet Nightforge, kurz führt zur Startseite. Einmal einrichten: erst Systemeinstellungen, dann fragt macOS nach der Taste.",
         "More": "Mehr",
         "Add to Applications": "Zu den Programmen hinzufügen",
         "Like my controller": "Wie mein Controller",
         "No account. No telemetry. No background service.": "Kein Konto. Keine Telemetrie. Kein Hintergrunddienst.",
-        "A report opens on GitHub, filled in with the game and its settings. GitHub gets that as the page opens, it's public only once you submit it.":
-            "Ein Bericht öffnet sich ausgefüllt auf GitHub, mit dem Spiel und seinen Einstellungen. GitHub erhält das beim Öffnen, öffentlich wird er erst, wenn du ihn abschickst.",
+        "Nightforge sends nothing by itself. A problem report hands GitHub the game and settings as it opens; public once you submit. Error lines stay on your clipboard.":
+            "Nightforge sendet von selbst nichts. Ein Problembericht gibt Spiel und Einstellungen beim Öffnen an GitHub, öffentlich erst beim Abschicken. Fehlerzeilen fügst du ein.",
         "Nightforge is free software under the GPL-3.0. It stands on these projects – thank you to everyone behind them. Their licence files ship inside the app.":
             "Nightforge ist freie Software unter der GPL-3.0. Es baut auf diesen Projekten auf – danke an alle, die dahinterstehen. Ihre Lizenzdateien liegen in der App.",
         "Built on": "Gebaut auf",
@@ -1708,8 +1708,8 @@ enum L10n {
         "Mouse speed": "Mausgeschwindigkeit",
         "Goes by the size of the screen. In the middle, Nightforge's own speed.":
             "Richtet sich nach der Größe des Bildschirms. In der Mitte gilt Nightforges Tempo.",
-        "One finger on the touchpad moves the pointer, a press clicks, two fingers scroll. Other controllers: right stick and right trigger.":
-            "Ein Finger auf dem Touchpad bewegt den Zeiger, Drücken klickt, zwei Finger scrollen. Andere Controller: rechter Stick und rechter Trigger.",
+        "Touchpad moves the pointer, press to click, two fingers scroll, press with two to right-click. Other pads: right stick and trigger while another app is in front.":
+            "Touchpad bewegt den Zeiger, Drücken klickt, zwei Finger scrollen, beide drücken: Rechtsklick. Sonst: rechter Stick und Trigger, wenn ein anderes Programm vorn ist.",
         "Allowed. The controller reaches Steam's windows and questions from macOS.": "Erlaubt. Der Controller erreicht Steams Fenster und Fragen von macOS.",
         "Steam's windows and questions from macOS need the Accessibility permission. Turn it on once with a mouse or trackpad; after that it works from the couch.": "Steams Fenster und Fragen von macOS brauchen das Recht „Bedienungshilfen“. Schalte es einmal mit Maus oder Trackpad ein, danach geht es vom Sofa aus.",
         "Allow …": "Erlauben …",
