@@ -72,6 +72,9 @@ Der Konsolenmodus kam sofort und „sieht vom feinsten aus“ (15:54). Seine Bef
       Das Ja ist je Bildschirm gespeichert (`tvSettings`, Kennung aus der EDID). Mit `TVSignal` entfällt die Frage bei gleichem Signal. Am Fernseher prüfen: nach Spiel, Schlaf und Neuverbinden keine Frage.
 - [ ] **Kurze Läufe nehmen dem Grafikweg das „bewährt“:** Zwei Tonproben von God of War, nicht über Nightforge beendet, und das Protokoll sagt um 16:48 „its way isn't proven any more“.
       Prüfen, ob ein selbst beendetes Spiel mit Bild so zählen soll.
+- [x] **Leichte Ruckler in God of War am TCL** (Thomas 24.12. 16:57): Kein Fehler von Nightforge. Ein Messskript der Fernsehrunde fragte alle 10 Sekunden die Bildschirme ab, dabei stand das Bild
+      meist 130 bis 200 ms, einmal 406 ms. Beendet um 16:58:14, danach je Minute 59,5, 59,8 und 60,0 FPS, längstes Bild 27, 27 und 20 ms. `TVSignal` liest dieselben Einträge: nie im laufenden Spiel.
+      Offen: Direct oder Composited bei 4K im Maß 1920×1080.
 - [ ] **Blasses Bild am TCL, Ursache offen** (Thomas 16:06 und 16:12: HDR an oder aus ändert kaum etwas). Gemessen, nur lesend:
       - HDR war am Mac von 16:07:08 bis 16:07:53 aus, sonst seit 15:59 an. Der Vergleich von Thomas stimmt also, HDR allein ist es nicht.
       - Farbkurve des Fernsehers gerade (Abweichung 0): kein Spiel hat etwas verstellt. macOS führt ein eigenes Farbprofil für den Bildschirm.
