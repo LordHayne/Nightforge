@@ -155,6 +155,9 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
       D3DMetal neue Shader. Von 01:16:22 bis 01:17:02 war alles gleichmäßig (höchstens 29 ms), ohne neue Shader. Dagegen hing das Spiel in der Sitzung davor bis
       zu 0,3 s, ohne dass die Shader-Datei wuchs. Die Regel „zweimal gleich, also kein Shader“ war zu einfach: Beim Drehen kommt jedes Mal anderes ins Bild.
       Die GPU arbeitete an anderen Stellen mit 49 bis 92 % bei gehaltenen 60 FPS.
+      **Nachtrag 01:22:** Drei- bis viermal im Haus, jedes Mal Ruckler. Von 01:19 bis 01:22 in jeder Minute lange Bilder (161, 86, 303 ms; 18 bis 42 von
+      3600 Bildern fehlten), die Shader-Datei wuchs seit 01:18:34 nicht mehr. Shader sind damit als Hauptursache unwahrscheinlich. GPU-Last um 01:22:50
+      dauernd 90 bis 95 %. Es bleiben Lichteffekt und GPU, der Weg zum Bildschirm, für einzelne lange Hänger auch Laden.
 - [ ] Die Messung nennt darum je langem Bild auch die GPU-Zeit und wann das Spiel es angefordert hat. GPU-Zeit fast so lang wie das Bild: Effekt zu teuer. Shader gebaut:
       Shader. Rechtzeitig angefordert: Weg zum Bildschirm (Composited). Nichts davon: Laden oder Warten.
 - [ ] In der Testrunde bei allen Spielen mitmessen. Helle Szenen erreicht ein Teststart in God of War nicht, dafür muss Thomas mit eingeschalteter Messung spielen.
