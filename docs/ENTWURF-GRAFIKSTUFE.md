@@ -40,9 +40,12 @@ Stunden an einem anderen Rechner. Wer das Spiel dort gespielt hat, hat auf diese
 ## 2. Vorschlag für God of War Ragnarök
 
 Eintrag `2322010` in `profiles/mac.json` (Zweig `claude/grafikstufe-eintrag-04`): Voreinstellung und alle neun Einzelstufen „High“,
-`ScalerMethod=AMD_FSR3`, `ScalerQuality=Balanced`, `FrameRateLimit={frameLimit}`. Kein `untouched`: Eine vorhandene `settings.ini` wird nie
+`ScalerMethod=AMD_FSR3`, `ScalerQuality=Performance`, `FrameRateLimit={frameLimit}`. Kein `untouched`: Eine vorhandene `settings.ini` wird nie
 angefasst. Die Einzelstufen stehen ausdrücklich da, weil offen ist, ob das Spiel sie aus `PresetQuality` ableitet (in Thomas' Datei steht
 „Ultra“ neben gemischten Einzelstufen).
+
+„Performance“ statt „Balanced“ (Entscheidung Coordinator, 24.12.): So spielt Thomas, und es hielt die 60. „Balanced“ wäre mit geschätzten
+58 Bildern zu knapp unter dem Limit.
 
 FSR 3 bleibt der Startwert: Nach dem Coordinator (24.12. abends) war DLSS bei gleicher Stufe nicht schneller. Im Spiel heißt DLSS in
 `ScalerMethod` wörtlich `NVIDA_DLSS`, so geschrieben.
@@ -54,11 +57,13 @@ bleibt alles, wie das Spiel es wählt.
 |---|---|
 | **Belegt** (`docs/TODO.md`, 23.12., M5 Pro mit 16 Grafikkernen und 24 GB, 1920×1080, D3DMetal 3.0) | „Low“ hält 60 Bilder. „High“ mit FSR 3 „Native“: 39 bis 42. „High“ mit FSR 3 „Quality“: 55. Der Mac hatte beim Spielen 2,2 GB ausgelagert. |
 | **Belegt** (Datei gelesen) | Das Spiel führt `settings.ini` im Spielordner, ein Abschnitt, 27 Schlüssel, die erlaubten Werte als Kommentar je Zeile. Die Werte des Eintrags stehen alle in diesen Listen (`tests/StartingValuesTest`). |
-| **Geschätzt** | „Balanced“ ist nicht gemessen. Aus den beiden Messpunkten, linear über die gerechneten Pixel: rund 58 Bilder, „Performance“ rund 62. Die Rechnung ist grob, zwei Punkte tragen keine Kurve. |
+| **Belegt** (Coordinator, 24.12., derselbe Mac, 1920×1080 am Fernseher) | Einzelstufen „High“, nur Licht auf „Low“, FSR 3 „Performance“, Limit 60: 59,9 bis 60,0 Bilder über acht Minuten. |
+| **Nicht belegt** | Dieselbe Stufe mit Licht auf „High“. Der Eintrag setzt alle neun Stufen auf „High“, gemessen ist eine darunter. |
+| **Geschätzt** | „Balanced“ ist nicht gemessen. Aus den beiden Messpunkten vom 23.12., linear über die gerechneten Pixel: rund 58 Bilder, „Performance“ rund 62. Die Rechnung ist grob, zwei Punkte tragen keine Kurve; die Messung vom 24.12. widerspricht ihr nicht. |
 | **Geschätzt** | Dass ein M5 Max die Stufe hält (mehr Kerne, nicht gemessen). |
 | **Nicht belegt, darum ausgeschlossen** | Ältere Chips mit vielen Kernen (M4 Max, M3 Max, M2 Ultra). Sie könnten es schaffen; gemessen ist keiner. Macs mit 16 oder 18 GB: Schon mit 24 GB wurde ausgelagert. |
 | **Nicht belegt, darum ausgeschlossen** | Größere Schirme. Mit 2560×1440 rechnet das Spiel bei gleicher Stufe 1,8-mal so viele Pixel (Schätzung: unter 50 Bilder). Der Schirm zählt, wie Wine ihn zeigt: in Punkten, mit Retina-Modus in Pixeln. Das MacBook-Display in Punkten (1512×982) liegt darunter. |
-| **Offen** | Ob das Spiel eine Datei annimmt, in der nur diese 13 Zeilen stehen (Abschnitt 4). |
+| **Offen** | Ob das Spiel eine Datei annimmt, in der nur diese 13 Zeilen stehen (Abschnitt 4, läuft am 24.12. abends). |
 
 Die Kernzahl liest Nightforge aus dem Treiber (`gpu-core-count` des `AGXAccelerator`), den Chip aus seinem Namen („Apple M5 Pro“ → 5), den
 Schirm aus `GameResolution.mainScreen`, das der Start ohnehin fragt.
@@ -101,15 +106,17 @@ N="$HOME/Library/Application Support/Claude/side-session-notes/local_755bf7fe-d2
 
 1. God of War läuft nicht. Thomas' Datei beiseitelegen und die Prüfsumme merken:
    `cp -p "$G/settings.ini" "$N/settings-thomas.ini" && shasum -a 256 "$G/settings.ini" "$N/settings-thomas.ini"`
-2. Die Probe hinlegen: `cp "$N/settings-probe.ini" "$G/settings.ini"`. Sie ist Byte für Byte, was Nightforge bei Limit 60 schriebe
-   (295 Bytes, 14 Zeilen, SHA-256 beginnt mit `c8814f77be6cee63`; derselbe Text steht als Erwartung im Test auf dem Eintrags-Zweig).
+2. Die Probe hinlegen: `cp "$N/settings-probe.ini" "$G/settings.ini"` (295 Bytes, 14 Zeilen, SHA-256 beginnt mit `c8814f77be6cee63`).
+   Sie hat die Form, die Nightforge bei Limit 60 schreibt: der Abschnitt und die 13 Zeilen, nach Namen sortiert, Windows-Zeilenenden.
+   In der Probe steht noch `ScalerQuality=Balanced`, im Eintrag inzwischen `Performance`; für die Frage, ob das Spiel so eine Datei
+   annimmt, ist das gleich. Den Text des Eintrags hält der Test auf dem Eintrags-Zweig Byte für Byte fest.
 3. God of War aus Nightforge starten, bis ins Hauptmenü. Dort unter Grafik ablesen: Voreinstellung, Upscaling, Bildratengrenze.
    Das Spiel über sein Menü beenden, damit es seine Datei schreibt.
 4. Ergebnis sichern und lesen: `cp "$G/settings.ini" "$N/settings-ergebnis.ini" && cat "$N/settings-ergebnis.ini"`
 
    | In der Datei | Heißt |
    |---|---|
-   | Alle 27 Schlüssel, `PresetQuality=High`, neun Stufen „High“, `AMD_FSR3`, `Balanced`, `FrameRateLimit=60` | Angenommen und ergänzt. Der Eintrag kann so bleiben. |
+   | Alle 27 Schlüssel, `PresetQuality=High`, neun Stufen „High“, `AMD_FSR3`, `Balanced` (wie in der Probe), `FrameRateLimit=60` | Angenommen und ergänzt. Der Eintrag kann so bleiben. |
    | `PresetQuality=Low`, `SMS_TAA`, `Native`, `FrameRateLimit=0` | Verworfen. Dann müsste der Eintrag die ganze Datei tragen; so nicht einspielen. |
    | Gemischt (etwa „High“ als Voreinstellung, Einzelstufen „Low“, oder umgekehrt) | Zeigt, welche Schlüssel zählen. Eintrag danach kürzen oder ergänzen. |
    | Unverändert 295 Bytes | Das Spiel hat nicht geschrieben. Zählt, was das Menü in Schritt 3 zeigte. |
@@ -146,10 +153,11 @@ Nicht gebaut. Sie ginge, aber nicht über diesen Weg:
 ## 6. Offen
 
 - **Live:** Abschnitt 4. Ohne ihn ist nicht gezeigt, dass das Spiel die 13 Zeilen annimmt.
-- **Messen:** „High“ mit FSR 3 „Balanced“ am M5 Pro. Geschätzt sind 58 Bilder, also knapp unter dem Limit von 60. Liegt es darunter,
-  bleibt „Performance“ (geschätzt 62) oder die spieleigene `DynamicScalingMode=FPS_60` (nie probiert).
-- **Entscheidung für Thomas:** Stufe (Balanced nach Messung oder Performance), die Grenze (M5, 16 Kerne, 24 GB, 1920×1080), und dass der
-  Eintrag erst mit 0.4.0 auf `main` kommt.
-- Sind Beweis und Messung da: `claude/grafikstufe-eintrag-04` zusammenführen, bei anderem Ergebnis vorher den Eintrag und die
-  Erwartung im Test anpassen.
+- **Messen:** dieselbe Stufe mit Licht auf „High“, wie der Eintrag sie setzt (gemessen ist Licht auf „Low“). Hält sie die 60 nicht,
+  bekommt der Eintrag `LightingQuality=Low`.
+- **Entschieden (Coordinator, 24.12.):** „Performance“ statt „Balanced“. Der Mechanismus geht in den Sammelbau, der Eintrag bleibt auf
+  seinem Zweig und kommt erst mit oder nach 0.4.0 auf `main`.
+- **Entscheidung für Thomas:** die Grenze (M5, 16 Kerne, 24 GB, 1920×1080).
+- Ist der Beweis da: `claude/grafikstufe-eintrag-04` zusammenführen, bei anderem Ergebnis vorher den Eintrag und die Erwartung im
+  Test anpassen.
 - Wer das Spiel schon gestartet hat, bekommt die Werte nie. Das gilt auch für Thomas.

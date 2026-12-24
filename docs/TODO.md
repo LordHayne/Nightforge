@@ -210,10 +210,10 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
   - [x] Für welchen Mac: `"mac"` im Eintrag (Chip, Grafikkerne, Speicher, größter Schirm). Was der Mac nicht verrät, gilt als nicht erfüllt.
   - [x] Ältere Versionen (0.3.0 bis 0.3.7) überlesen Einträge im Spielordner; `once` an anderen Orten lehnt `build-profiles.py` ab, weil
         sie dort bei jedem Start gesetzt würden.
-  - [ ] **Eintrag für God of War** (nicht belegt, darum auf eigenem Zweig `claude/grafikstufe-eintrag-04`): „High“, FSR 3 „Balanced“, Limit des
-        Starts; ab M5 mit 16 Grafikkernen und 24 GB, Schirm bis 1920×1080. Gemessen ist nur „Quality“ (55 Bilder) und „Native“ (39 bis 42);
-        „Balanced“ ist geschätzt (rund 58). Vor dem Einspielen: einmal messen, sonst „Performance“. Der Eintrag zeigt das Spiel auch in 0.3.x
-        als getestet, dort startet es nicht: erst mit 0.4.0 auf `main`.
+  - [ ] **Eintrag für God of War** (eigener Zweig `claude/grafikstufe-eintrag-04`): „High“, FSR 3 „Performance“, Limit des Starts; ab M5 mit
+        16 Grafikkernen und 24 GB, Schirm bis 1920×1080. So spielte Thomas am 24.12. acht Minuten bei 59,9 bis 60,0 Bildern, nur das Licht
+        stand bei ihm auf „Low“: mit Licht auf „High“ noch messen. Der Eintrag zeigt das Spiel auch in 0.3.x als getestet, dort startet es
+        nicht: erst mit oder nach 0.4.0 auf `main`.
   - [ ] **Live:** zeigen, dass das Spiel eine Datei mit nur diesen 13 Zeilen annimmt (Anleitung im Entwurf, Abschnitt 4; die Probe liegt im
         Notizordner unter `grafikstufe/`). Dabei `DisplayMode` und `WindowSize` ablesen.
   - [ ] Später: die Liste dessen, was das Spiel selbst schreibt (`untouched`), damit auch Spieler mit unberührter Datei die Werte bekommen.
