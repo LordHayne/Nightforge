@@ -201,22 +201,24 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
       `AMD_FSR3` und `INTEL_XESS` an (die Liste steht als Kommentar in seiner `settings.ini`). Einmal mit eingeschaltetem MetalFX starten und die Liste
       wieder lesen. Kommt `DLSS` dazu: gleiche Stelle gegen FSR 3 vergleichen, Bildrate und Bild. Nur wenn es besser ist, schaltet „Automatisch“ es für Spiele
       mit DLSS auf D3DMetal ein, auch ohne Retina-Bildschirm.
-- [ ] **Grafikstufe vor dem ersten Start:** Mit `SteamDeck=1` begann God of War auf „Low“. Es liest `settings.ini` im Spielordner.
-      Gebaut auf `claude/grafikstufe-04` (24.12.), Einzelheiten in `docs/ENTWURF-GRAFIKSTUFE.md`:
+- [ ] **Grafikstufe vor dem ersten Start:** Mit `SteamDeck=1` begann God of War auf „Low“. Es liest `settings.ini` im Spielordner. Plan: `iniSettings` im
+      Profil bekommt den Spielordner als Ort und „einmal, nur wenn der Spieler nichts gewählt hat“.
+      **Gebaut auf `claude/grafikstufe-04` (24.12.)**, Einzelheiten in `docs/ENTWURF-GRAFIKSTUFE.md`:
   - [x] `iniSettings` kennt den Spielordner (`GameInstall`) und Startwerte (`"once": true`): einmal, vor dem ersten Start mit Nightforge, nie über
         eine Wahl des Spielers. Eine vorhandene Datei bleibt, außer das Profil nennt, was das Spiel selbst schreibt, und alles steht noch so da;
         dann erst die Kopie nach `Backups/`. Regeln in `StartingValues.swift`, Reihe `StartingValuesTest`.
   - [x] Für welchen Mac: `"mac"` im Eintrag (Chip, Grafikkerne, Speicher, größter Schirm). Was der Mac nicht verrät, gilt als nicht erfüllt.
   - [x] Ältere Versionen (0.3.0 bis 0.3.7) überlesen Einträge im Spielordner; `once` an anderen Orten lehnt `build-profiles.py` ab, weil
         sie dort bei jedem Start gesetzt würden.
-  - [ ] **Eintrag für God of War** (nicht belegt, darum auf eigenem Zweig `claude/grafikstufe-eintrag-04`): „High“, FSR 3 „Balanced“, Limit des Starts; ab M5 mit 16 Grafikkernen
-        und 24 GB, Schirm bis 1920×1080. Gemessen ist nur „Quality“ (55 Bilder) und „Native“ (39 bis 42); „Balanced“ ist geschätzt (rund 58).
-        Vor dem Einspielen: einmal messen, sonst „Performance“. Der Eintrag zeigt das Spiel auch in 0.3.x als getestet, dort startet es
-        nicht: erst mit 0.4.0 auf `main`.
+  - [ ] **Eintrag für God of War** (nicht belegt, darum auf eigenem Zweig `claude/grafikstufe-eintrag-04`): „High“, FSR 3 „Balanced“, Limit des
+        Starts; ab M5 mit 16 Grafikkernen und 24 GB, Schirm bis 1920×1080. Gemessen ist nur „Quality“ (55 Bilder) und „Native“ (39 bis 42);
+        „Balanced“ ist geschätzt (rund 58). Vor dem Einspielen: einmal messen, sonst „Performance“. Der Eintrag zeigt das Spiel auch in 0.3.x
+        als getestet, dort startet es nicht: erst mit 0.4.0 auf `main`.
   - [ ] **Live:** zeigen, dass das Spiel eine Datei mit nur diesen 13 Zeilen annimmt (Anleitung im Entwurf, Abschnitt 4; die Probe liegt im
         Notizordner unter `grafikstufe/`). Dabei `DisplayMode` und `WindowSize` ablesen.
   - [ ] Später: die Liste dessen, was das Spiel selbst schreibt (`untouched`), damit auch Spieler mit unberührter Datei die Werte bekommen.
-        Unreal allgemein: Entwurf, Abschnitt 5 (nicht über `iniSettings`, solange 0.3.x zählt).
+        Unreal nicht über `iniSettings`, solange 0.3.x zählt (Entwurf, Abschnitt 5). Bis dahin gilt: allgemein je Spiel im Profil, für
+      Unreal später eine Regel.
 - [ ] **Auswahl ging verloren** (24.12. 00:15): Thomas wählte in den Spiel-Einstellungen 60, gespeichert war nichts, der Start lief mit 30. ○ verwirft ohne
       Nachfrage, „Sichern“ ist leicht zu übersehen. Vorschlag für Thomas: sofort speichern wie in den Einstellungen, ohne „Sichern“ und „Abbrechen“.
 
