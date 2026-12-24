@@ -40,6 +40,8 @@ extension LibraryModel {
             while self.pictureSecondsLeft > 0 {
                 try? await Task.sleep(for: .seconds(1))
                 guard !Task.isCancelled else { return }
+                // A game began under the question: its picture isn't taken back beneath it.
+                if self.gameOnScreen || self.launchingID != nil { return self.pictureAnswered(true) }
                 self.pictureSecondsLeft -= 1
             }
             self.pictureAnswered(false, remember: false)

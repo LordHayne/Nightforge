@@ -152,6 +152,26 @@ struct GameDisplayTest {
         result = GameDisplay.wineSessionCheck(stored: result.store, server: 601, now: mirrorSet)
         check(!result.stale, "the fresh one, begun after Nightforge, is known")
 
+        // In a game the displays aren't asked again until macOS reports a change.
+        var screensRead = KeptUntilChange<String>()
+        screensRead.keep("alone", since: screensRead.changes)
+        check(screensRead.value == "alone", "read once: kept")
+        screensRead.changed()
+        check(screensRead.value == nil, "a change reported: read again")
+        let changesBefore = screensRead.changes
+        screensRead.changed()
+        screensRead.keep("half changed", since: changesBefore)
+        check(screensRead.value == nil, "read while the screens changed: not kept")
+        screensRead.keep("the TV", since: screensRead.changes)
+        check(screensRead.value == "the TV", "… and kept once they stand")
+
+        // The TV's picture is asked for while a game runs (a TV connected, console mode switched): after the game, once.
+        var tvPicture = WaitsForGame()
+        check(tvPicture.asked(gameRuns: false) && !tvPicture.gameEnded(), "no game: at once, nothing left for later")
+        check(!tvPicture.asked(gameRuns: true) && tvPicture.gameEnded(), "in a game: not now, but once it has ended")
+        check(!tvPicture.gameEnded(), "… and only once")
+        check(!tvPicture.asked(gameRuns: true) && tvPicture.asked(gameRuns: false) && !tvPicture.gameEnded(), "done meanwhile: nothing waits any more")
+
         // Which TV shows Nightforge, for its sound: false = an external display in the mirror set.
         let tv = screen(2, "LG TV SSCR2"), avr = screen(4, "DENON-AVR"), monitor = screen(3, "DELL U2720Q")
         check(GameDisplay.soundScreen(tv, mirroredWith: []) == "LG TV SSCR2", "on a TV: its sound")

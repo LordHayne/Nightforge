@@ -100,6 +100,7 @@ enum GameDisplay {
 
     /// Puts the window on the screen to play on now and whenever one is connected.
     static func follow() {
+        watchScreens()
         restoreLeftover()
         lastMain = CGMainDisplayID()
         known = Set(candidates().map(\.id))
@@ -313,6 +314,9 @@ enum GameDisplay {
     // MARK: - While a game runs
 
     private static var running = false
+    /// A game has the screens, from its start until Nightforge is back: nothing about them is changed or measured then.
+    static var gameRuns: Bool { running }
+    private static var picture = WaitsForGame()
 
     /// Before a game starts: the game screen becomes the main display (on a TV it is already).
     static func enterGame() {
@@ -351,6 +355,13 @@ enum GameDisplay {
         MacScreen.back("the game has ended")
         GameAudio.gameEnded()
         if !onMain { restoreLeftover() }
+        // A TV came while the game ran, or console mode changed: its place and its picture now.
+        guard picture.gameEnded() else { return }
+        Task {
+            await place()
+            followPicture()
+            followSound()
+        }
     }
 
     /// Nightforge is in front again after a game: its window comes forward first – on a TV over
@@ -536,16 +547,35 @@ enum GameDisplay {
 
     private nonisolated static let wineSessionKey = "wineSessionScreens"
 
-    /// With the running-games check (LibraryModel), so a session is known before the screens change.
-    nonisolated static func observeWineSession() { _ = wineSessionStale() }
+    /// With the running-games check (LibraryModel), so a session is known before the screens change. Every few seconds, in a
+    /// game too: no display is asked then, unless macOS has reported a change of them since the last time.
+    nonisolated static func observeWineSession() { _ = wineSessionStale(screens: watchedScreens()) }
+
+    /// The screens as last read (`watchedScreens`); nil until `follow` hears of their changes.
+    private nonisolated static let lastScreens = LockedValue<KeptUntilChange<[WineScreen]>?>(nil)
+
+    /// The screens without asking a display: as last read, read again once macOS has reported a change.
+    private nonisolated static func watchedScreens() -> [WineScreen] {
+        let known = lastScreens.withLock { $0 }
+        if let screens = known?.value { return screens }
+        let screens = macScreens()
+        if let known { lastScreens.withLock { $0?.keep(screens, since: known.changes) } }
+        return screens
+    }
+
+    private static func watchScreens() {
+        guard lastScreens.withLock({ $0 }) == nil else { return }
+        CGDisplayRegisterReconfigurationCallback({ _, _, _ in GameDisplay.lastScreens.withLock { $0?.changed() } }, nil)
+        lastScreens.withLock { $0 = KeptUntilChange() }
+    }
 
     /// True when the running Wine session began with other screens: a fresh one opens games right.
-    nonisolated static func wineSessionStale() -> Bool {
+    nonisolated static func wineSessionStale(screens: [WineScreen]? = nil) -> Bool {
         let defaults = UserDefaults.standard
         let stored = defaults.data(forKey: wineSessionKey).flatMap { try? JSONDecoder().decode(WineSession.self, from: $0) }
         let server = wineserver()
         let (stale, store) = wineSessionCheck(stored: stored, server: server, beganBefore: server.map(beganBeforeNightforge) ?? false,
-                                              now: wineSignature(currentWineScreens()))
+                                              now: wineSignature(currentWineScreens(screens)))
         if store != stored {
             if let store, let data = try? JSONEncoder().encode(store) { defaults.set(data, forKey: wineSessionKey) }
             else { defaults.removeObject(forKey: wineSessionKey) }
@@ -563,8 +593,8 @@ enum GameDisplay {
     /// and the screens there are. A session that saw another list counts as stale, and the next game gets a fresh one.
     nonisolated static func keepOneScreen() { _ = currentWineScreens() }
 
-    private nonisolated static func currentWineScreens() -> [WineScreen] {
-        let screens = macScreens()
+    private nonisolated static func currentWineScreens(_ known: [WineScreen]? = nil) -> [WineScreen] {
+        let screens = known ?? macScreens()
         // The Mac's own counts while it's off for the game: it comes back while the session goes on.
         let one = OneScreen.wanted(consoleMode: ConsoleMode.isOn(), screens: screens.count + (MacScreen.held == nil ? 0 : 1),
                                    allowed: OneScreen.allowed())
@@ -633,9 +663,9 @@ enum GameDisplay {
 
     // MARK: - Picture
 
-    /// The TV's best picture in console mode, the player's own after it (TVPicture). Not while a game runs.
+    /// The TV's best picture in console mode, the player's own after it (TVPicture). Not while a game runs: after it (`leaveGame`).
     static func followPicture() {
-        guard !running else { return }
+        guard picture.asked(gameRuns: running) else { return }
         TVPicture.follow(consoleMode: ConsoleMode.isOn(), tv: tv)
     }
 
@@ -686,4 +716,36 @@ extension GameDisplay.Candidate {
 private extension CGPoint {
     static func + (a: CGPoint, b: CGPoint) -> CGPoint { CGPoint(x: a.x + b.x, y: a.y + b.y) }
     static func - (a: CGPoint, b: CGPoint) -> CGPoint { CGPoint(x: a.x - b.x, y: a.y - b.y) }
+}
+
+/// Something a game's screen must be spared, asked for while one runs: it waits for the game's end.
+struct WaitsForGame {
+    private var waits = false
+
+    /// Asked for: true when it may go on now.
+    mutating func asked(gameRuns: Bool) -> Bool {
+        waits = gameRuns
+        return !gameRuns
+    }
+
+    /// The game has ended: true when something waited.
+    mutating func gameEnded() -> Bool {
+        defer { waits = false }
+        return waits
+    }
+}
+
+/// A value that's right until a change is reported. `changes` counts those: a value read while one came isn't kept.
+struct KeptUntilChange<Value> {
+    private(set) var value: Value?
+    private(set) var changes = 0
+
+    mutating func changed() {
+        value = nil
+        changes += 1
+    }
+
+    mutating func keep(_ new: Value, since: Int) {
+        if since == changes { value = new }
+    }
 }
