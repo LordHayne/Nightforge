@@ -1155,7 +1155,11 @@ final class LibraryModel: ObservableObject {
                     MacIntegration.askIfUndecided()
                 }
                 let nobodyThere = IdleRest.nobodyThere(idle: InputRouter.secondsSinceUse)
-                let pause = Duration.seconds(IdleRest.lookPause(gameEnding: goneFor > 0, gameOrStart: !found.isEmpty || launchingID != nil || GameBackdrop.isRaised,
+                // Its picture is there and its processes are watched for their end. Not in a game test, which goes by these looks.
+                let gamePlays = !playing.isEmpty && playing.allSatisfy { found[$0] != nil } && launchingID == nil && judging == nil
+                    && !GameBackdrop.isRaised && !GameTest.active && !GameTest.watchesHangs()
+                let pause = Duration.seconds(IdleRest.lookPause(gameEnding: goneFor > 0, gamePlays: gamePlays,
+                                                                gameOrStart: !found.isEmpty || launchingID != nil || GameBackdrop.isRaised,
                                                                 downloading: KeepAwake.isHolding, inFront: NSApp.isActive, nobodyThere: nobodyThere))
                 input.returnWatch.paused(nobodyThere: nobodyThere)
                 // The library came in during this look: the next one counts, at once (`rescan` cuts a pause short).
@@ -2604,8 +2608,14 @@ final class LibraryModel: ObservableObject {
             let screen = GameDisplay.gameScreen.map { GameProcesses.cgRect($0.frame) }
             let ownScreen = Self.ownScreenPicture(of: game)
             stageOwnScreen = ownScreen
-            let (windows, report) = await Task.detached(priority: .utility) {
-                (GameProcesses.onStage(known, page: page, screen: screen, ownScreen: ownScreen), GameProcesses.reportWindow(reporting))
+            // One list of the windows for all of a look: the game's, another app's over it, and macOS's own questions.
+            let asking = askers
+            let (windows, report, over, questions) = await Task.detached(priority: .utility) {
+                let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+                return (GameProcesses.onStage(known, in: list, page: page, screen: screen, ownScreen: ownScreen),
+                        GameProcesses.reportWindow(list, reporters: reporting),
+                        PadPointerRules.windowOverGame(list, game: known, ignoring: [getpid()]),
+                        GameProcesses.macOSQuestions(list, askers: asking))
             }.value
             // It crashed while it was played: the curtain under its crash reporter's window, as during a start, until the
             // player has closed it and the game's end takes over.
@@ -2660,13 +2670,6 @@ final class LibraryModel: ObservableObject {
             }
             // Another app's window over the game (Steam's store from its menu): the stage leaves it be, and
             // once it's gone, however it was closed, the game is brought back.
-            // And macOS' own, from the same list.
-            let asking = askers
-            let (over, questions) = await Task.detached(priority: .utility) { () -> (PadPointerRules.OverGame?, [Int]) in
-                let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
-                return (PadPointerRules.windowOverGame(list, game: known, ignoring: [getpid()]),
-                        GameProcesses.macOSQuestions(list, askers: asking))
-            }.value
             // A new window over the game may be a program of macOS's that wasn't running at the last process list.
             if let over, over.number != overGame?.number { listed = .distantPast }
             await helpWithMacOSQuestion(questions, game: game, curtainUp: GameBackdrop.isRaised, askerFront: askerFront)

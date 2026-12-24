@@ -1247,10 +1247,11 @@ enum GameProcesses {
     }
 
     /// What the stage watch needs to know of the game's windows; `page`: Nightforge's page behind it;
-    /// `level`: the level of its window over the screen shown (`screen`), when it has one.
-    nonisolated static func onStage(_ pids: Set<pid_t>, page: Int?, screen: CGRect?, ownScreen: CGRect? = nil) -> (here: Bool, anywhere: Bool, pageOver: Bool, level: Int?) {
-        guard !pids.isEmpty, let shown = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]]
-        else { return (false, false, false, nil) }
+    /// `level`: the level of its window over the screen shown (`screen`), when it has one. `shown`: the Space shown, front
+    /// to back; every window everywhere is asked for only while the game has none there.
+    nonisolated static func onStage(_ pids: Set<pid_t>, in shown: [[String: Any]], page: Int?, screen: CGRect?,
+                                    ownScreen: CGRect? = nil) -> (here: Bool, anywhere: Bool, pageOver: Bool, level: Int?) {
+        guard !pids.isEmpty else { return (false, false, false, nil) }
         let here = showsWindow(shown, pids: pids, ownScreen: ownScreen)
         return (here, here || showsWindow(pids, anySpace: true, ownScreen: ownScreen), page.map { pageCovers(shown, page: $0, pids: pids) } ?? false,
                 screen.flatMap { pictureLevel(shown, pids: pids, screen: $0) })
