@@ -91,6 +91,8 @@ final class SetupModel: ObservableObject {
     var onFinished: (() -> Void)?
     /// macOS' "Local Network" for the Windows side, as the first setup begins: the player is at the Mac.
     var askLocalNetwork: () -> Void = { LocalNetworkQuestion.ask() }
+    /// "Let's Go" on a setup that isn't the replay, before anything is installed (TourState).
+    var onBegin: (() -> Void)?
     /// The four cards are up, Steam's sign-in window had the front.
     var onLaunchers: (() -> Void)?
     /// Steam's sign-in window is up, or Steam signed in without one: nothing on the Windows side
@@ -119,6 +121,7 @@ final class SetupModel: ObservableObject {
             onFinished?()
         } else {
             stage = .checklist
+            onBegin?()
             askLocalNetwork()
             start()
         }

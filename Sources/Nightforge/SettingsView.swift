@@ -39,7 +39,7 @@ struct SettingsView: View {
     @ObservedObject private var padFocus = PadFocus.shared
 
     /// Every tab as tall as the others. It grows with the text, or a TV shows half as many rows as there is room for.
-    private var tabHeight: CGFloat { 480 * textScale }
+    private var tabHeight: CGFloat { 440 * textScale }
 
     init(tab: Tab = .general) {
         _tab = State(initialValue: tab)
@@ -93,7 +93,9 @@ struct SettingsView: View {
             .toggleStyle(GlassSwitchStyle())
             .buttonStyle(GlassTextButtonStyle(small: true))
             .padding(.horizontal, 8)
-            .padding(.bottom, 8)
+            RowHintFoot()
+                .modifier(OverForm())
+                .padding(.bottom, 8)
         }
         .scaledWidth(640)
         // Never past the window: the tab's form scrolls instead, under the title and the tabs.
@@ -153,17 +155,11 @@ private struct StoresSettings: View {
                         }
                     }
                 }
+                .rowHint("settings.launchers", L10n.t("Nightforge downloads and starts Epic and GOG games itself. It never sees your login."))
                 // Games on a drive that wait for this store's sign-in or for Steam for Mac.
                 ForEach(takeover.lines(onDrives: Set(ExternalDrive.connected().map(\.url.path)))) { line in
                     DriveWaitRow(line: line, place: "stores")
                 }
-            } footer: {
-                Text(L10n.t("Nightforge downloads and starts Epic and GOG games itself. It never sees your login."))
-                    .font(size: 12)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .fixedSize(horizontal: false, vertical: true)
             }
             }
 
@@ -172,12 +168,7 @@ private struct StoresSettings: View {
             Section {
                 Button { showsOwnWine.toggle() } label: {
                     HStack {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(L10n.t("CrossOver, Whisky and your own Wine"))
-                            Text(L10n.t("Only needed to also show games from your own bottles."))
-                                .font(size: 12)
-                                .foregroundStyle(.secondary)
-                        }
+                        Text(L10n.t("CrossOver, Whisky and your own Wine"))
                         Spacer()
                         Image(systemName: "chevron.right")
                             .font(size: 12, weight: .semibold, scales: false)
@@ -189,6 +180,7 @@ private struct StoresSettings: View {
                 .buttonStyle(.plain)
                 .accessibilityValue(showsOwnWine ? L10n.t("On") : L10n.t("Off"))
                 .padFocus("settings.ownWine", activate: { showsOwnWine.toggle() })
+                .rowHint("settings.ownWine", L10n.t("Only needed to also show games from your own bottles."))
                 if showsOwnWine {
                 LabeledContent(L10n.t("Bottles Folder")) {
                     HStack {
@@ -199,8 +191,10 @@ private struct StoresSettings: View {
                             .padFocus("settings.bottlesRoot", activate: { typing = .bottles })
                         Button(L10n.t("Choose …")) { model.chooseBottlesFolder() }
                             .padFocus("settings.chooseBottles", activate: { model.chooseBottlesFolder() })
+                            .rowHint("settings.chooseBottles", L10n.t("Where your CrossOver or Whisky bottles are."))
                     }
                 }
+                .rowHint("settings.bottlesRoot", L10n.t("Where your CrossOver or Whisky bottles are."))
                 LabeledContent("Wine") {
                     TextField("", text: $runnerPath, prompt: Text(Launcher.detectRunner()).foregroundStyle(Theme.muted))
                         .truncationMode(.middle)
@@ -208,10 +202,7 @@ private struct StoresSettings: View {
                         .focused($typing, equals: .wine)
                         .padFocus("settings.runnerPath", activate: { typing = .wine })
                 }
-                Text(L10n.t("Nightforge brings everything it needs. Fill this in only to also show games from CrossOver or Whisky bottles: leave Wine empty for CrossOver, or enter the path to the wine binary of Whisky or your own Wine."))
-                    .font(size: 12)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                .rowHint("settings.runnerPath", L10n.t("Leave it empty for CrossOver. For Whisky or your own Wine, the path to its wine file."))
                 Button(L10n.t("Rescan Library")) { model.rescan() }
                     .padFocus("settings.rescan", activate: { model.rescan() })
                 }
@@ -254,23 +245,15 @@ private struct GeneralSettings: View {
             if part == .basic {
             Section {
                 Toggle(isOn: $backgroundUpdates) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(L10n.t("Keep games up to date"))
-                        Text(L10n.t("Updates from Steam, Epic and GOG load while Nightforge is open and the Mac is plugged in. They wait while you play or download, and on a hotspot."))
-                            .font(size: 12)
-                            .foregroundStyle(.secondary)
-                    }
+                    Text(L10n.t("Keep games up to date"))
                 }
                 .padFocus("settings.backgroundUpdates", toggle: $backgroundUpdates)
+                .rowHint("settings.backgroundUpdates", L10n.t("Updates from Steam, Epic and GOG load while Nightforge is open and the Mac is plugged in. They wait while you play or download, and on a hotspot."))
                 Toggle(isOn: $saveBattery) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(L10n.t("Save battery"))
-                        Text(L10n.t("On battery, games run at 30 FPS at most. Takes effect at the next game start."))
-                            .font(size: 12)
-                            .foregroundStyle(.secondary)
-                    }
+                    Text(L10n.t("Save battery"))
                 }
                 .padFocus("settings.saveBattery", toggle: $saveBattery)
+                .rowHint("settings.saveBattery", L10n.t("On battery, games run at 30 FPS at most. Takes effect at the next game start."))
             } header: {
                 SectionTitle(L10n.t("Games"))
             }
@@ -283,23 +266,15 @@ private struct GeneralSettings: View {
             }
             Section {
                 Toggle(isOn: reduceMotion) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(L10n.t("Reduce motion"))
-                        Text(L10n.t("Cross-fades instead of zooming and sliding. Follows macOS until you change it here."))
-                            .font(size: 12)
-                            .foregroundStyle(.secondary)
-                    }
+                    Text(L10n.t("Reduce motion"))
                 }
                 .padFocus("settings.reduceMotion", toggle: reduceMotion)
+                .rowHint("settings.reduceMotion", L10n.t("Cross-fades instead of zooming and sliding. Follows macOS until you change it here."))
                 Toggle(isOn: $largerText) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(L10n.t("Larger text"))
-                        Text(L10n.t("All of Nightforge's text one step larger."))
-                            .font(size: 12)
-                            .foregroundStyle(.secondary)
-                    }
+                    Text(L10n.t("Larger text"))
                 }
                 .padFocus("settings.largerText", toggle: $largerText)
+                .rowHint("settings.largerText", L10n.t("All of Nightforge's text one step larger."))
             } header: {
                 SectionTitle(L10n.t("Accessibility"))
             }
@@ -317,9 +292,6 @@ private struct GeneralSettings: View {
                 } label: {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(L10n.t("DirectX 12 (Apple's D3DMetal)"))
-                        Text(L10n.t("For games that need DirectX 12."))
-                            .font(size: 12)
-                            .foregroundStyle(.secondary)
                         if model.d3dMetalIsBeta {
                             Text(L10n.t("This is a beta. Apple's finished version, %@, is under Change ….", D3DMetalSupply.finishedVersion))
                                 .font(size: 12)
@@ -327,56 +299,40 @@ private struct GeneralSettings: View {
                         }
                     }
                 }
+                .rowHint("settings.d3dmetal", L10n.t("For games that need DirectX 12."))
             } header: {
                 SectionTitle(L10n.t("Graphics"))
             }
             Section {
                 Toggle(isOn: $gameMode) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(L10n.t("Game Mode"))
-                        Text(L10n.t("Games get priority, controllers and headphones respond faster. Turn it off if the sound crackles."))
-                            .font(size: 12)
-                            .foregroundStyle(.secondary)
-                    }
+                    Text(L10n.t("Game Mode"))
                 }
                 .onChange(of: gameMode) { _, _ in model.applySteamSettings() }
                 .padFocus("settings.gameMode", toggle: $gameMode)
+                .rowHint("settings.gameMode", L10n.t("Games get priority, controllers and headphones respond faster. Turn it off if the sound crackles."))
                 Toggle(isOn: $performanceHUD) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(L10n.t("Performance HUD in games"))
-                        Text(L10n.t("Frames per second and frame times. Can be switched in the menu during a game, too."))
-                            .font(size: 12)
-                            .foregroundStyle(.secondary)
-                    }
+                    Text(L10n.t("Performance HUD in games"))
                 }
                 .onChange(of: performanceHUD) { _, shown in
                     model.applySteamSettings()
                     model.hudSettingChanged(shown)
                 }
                 .padFocus("settings.hud", toggle: $performanceHUD)
+                .rowHint("settings.hud", L10n.t("Frames per second and frame times. Can be switched in the menu during a game, too."))
                 ChoiceRow(title: L10n.t("Nightforge once a game has started"), id: "settings.afterLaunch", selection: $afterLaunch,
                           options: AfterLaunch.allCases.map { ($0.rawValue, $0.label) })
             } header: {
                 SectionTitle(L10n.t("In games"))
             }
             Section {
-                VStack(alignment: .leading, spacing: 3) {
-                    ChoiceRow(title: L10n.t("Keep the Mac awake"), id: "settings.keepAwake", selection: $keepAwakeMinutes,
-                              options: IdleAwake.choices.map { ($0, Self.keepAwakeLabel($0)) })
-                    Text(L10n.t("This long after the last input, only when plugged in. The screen may go dark."))
-                        .font(size: 12)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                ChoiceRow(title: L10n.t("Keep the Mac awake"), id: "settings.keepAwake", selection: $keepAwakeMinutes,
+                          options: IdleAwake.choices.map { ($0, Self.keepAwakeLabel($0)) })
+                    .rowHint("settings.keepAwake", L10n.t("This long after the last input, only when plugged in. The screen may go dark."))
                 Toggle(isOn: $notifyDownloads) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(L10n.t("Notification after downloads"))
-                        Text(L10n.t("Comes when Nightforge is in the background."))
-                            .font(size: 12)
-                            .foregroundStyle(.secondary)
-                    }
+                    Text(L10n.t("Notification after downloads"))
                 }
                 .padFocus("settings.notify", toggle: $notifyDownloads)
+                .rowHint("settings.notify", L10n.t("Comes when Nightforge is in the background."))
             } header: {
                 SectionTitle(L10n.t("Mac"))
             }
@@ -410,15 +366,10 @@ private struct LoginItemRow: View {
 
     var body: some View {
         Toggle(isOn: startsAtLogin) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(L10n.t("Open when you log in"))
-                Text(L10n.t("Nightforge starts when you log in to the Mac."))
-                    .font(size: 12)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+            Text(L10n.t("Open when you log in"))
         }
         .padFocus("settings.loginItem", toggle: startsAtLogin)
+        .rowHint("settings.loginItem", L10n.t("Nightforge starts when you log in to the Mac."))
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             loginItem = LoginItem.state(of: LoginItem.service.status)
         }
@@ -469,15 +420,10 @@ private struct ControllerFineSettings: View {
                     .onChange(of: padGlyphs) { _, _ in model.refreshPadSymbols() }
             }
             Toggle(isOn: $padHaptics) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(L10n.t("Vibration"))
-                    Text(L10n.t("A short tap when you confirm or start a game, and while you hold the sticks for Nightforge's menu."))
-                        .font(size: 12)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                Text(L10n.t("Vibration"))
             }
             .padFocus("settings.padHaptics", toggle: $padHaptics)
+            .rowHint("settings.padHaptics", L10n.t("A short tap when you confirm or start a game, and while you hold the sticks for Nightforge's menu."))
         } header: {
             SectionTitle(L10n.t("Controller"))
         }
@@ -568,14 +514,7 @@ private struct ControllerSettings: View {
             // (System Settings for the held button, then macOS's question for the short press): one button.
             if HomeButtonSetup.exists, !pads.isEmpty {
                 HStack(spacing: 12) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(L10n.t("Open Nightforge with the controller's button"))
-                            .font(size: 12)
-                        Text(L10n.t("Hold the PS or Xbox button to open Nightforge, press it briefly to go to Home while Nightforge is in front. Set up once: first in System Settings, then macOS asks whether Nightforge may have the button."))
-                            .font(size: 12)
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
+                    Text(L10n.t("Open Nightforge with the controller's button"))
                     Spacer(minLength: 0)
                     if homeButton == .opensNightforge && homeButtonIsOurs {
                         Image(systemName: "checkmark.circle.fill")
@@ -585,6 +524,7 @@ private struct ControllerSettings: View {
                             .padFocus("settings.homeButton", cornerRadius: 15, activate: setUpHomeButton)
                     }
                 }
+                .rowHint("settings.homeButton", L10n.t("Hold the PS or Xbox button to open Nightforge, press it briefly to go to Home. Set up once: System Settings first, then macOS asks for the button."))
                 .onAppear { readHomeButton() }
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in readHomeButton() }
             }
@@ -594,58 +534,32 @@ private struct ControllerSettings: View {
             SectionTitle(L10n.t("Console mode"))
                 .padding(.top, 6)
             Toggle(isOn: console) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(L10n.t("Console mode"))
-                    Text(L10n.t("Full screen on every screen, the Dock stays away while you play."))
-                        .font(size: 12)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                Text(L10n.t("Console mode"))
             }
             .padFocus("settings.consoleMode", toggle: console)
+            .rowHint("settings.consoleMode", L10n.t("Full screen on every screen, the Dock stays away while you play."))
 
             Toggle(isOn: $consoleOnTV) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(L10n.t("Automatic on a TV"))
-                    Text(L10n.t("Starts without asking once a TV is connected."))
-                        .font(size: 12)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                Text(L10n.t("Automatic on a TV"))
             }
             .padFocus("settings.consoleOnTV", toggle: $consoleOnTV)
+            .rowHint("settings.consoleOnTV", L10n.t("Starts without asking once a TV is connected."))
 
             Toggle(isOn: $consoleSound) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(L10n.t("Sound from the TV"))
-                    Text(L10n.t("Also when headphones were chosen. Afterwards your own output is back."))
-                        .font(size: 12)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                Text(L10n.t("Sound from the TV"))
             }
             .padFocus("settings.consoleSound", toggle: $consoleSound)
+            .rowHint("settings.consoleSound", L10n.t("Also when headphones were chosen. Afterwards your own output is back."))
 
             // What a mouse is otherwise needed for: Steam's windows, a question from macOS.
             Toggle(isOn: $padPointer) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(L10n.t("Controller as a mouse"))
-                    Text(L10n.t("Touchpad: one finger moves the pointer, press to click, two fingers scroll, press with two for a right click. Other controllers: right stick and right trigger while another app is in front."))
-                        .font(size: 12)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                Text(L10n.t("Controller as a mouse"))
             }
             .padFocus("settings.padPointer", toggle: $padPointer)
+            .rowHint("settings.padPointer", L10n.t("Touchpad moves the pointer, press to click, two fingers scroll, press with two to right-click. Other pads: right stick and trigger while another app is in front."))
             if padPointer {
                 HStack(spacing: 10) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(L10n.t("Mouse speed"))
-                        Text(L10n.t("Goes by the size of the screen. In the middle, Nightforge's own speed."))
-                            .font(size: 12)
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
+                    Text(L10n.t("Mouse speed"))
                     Spacer(minLength: 0)
                     Image(systemName: "tortoise.fill").font(size: 12).foregroundStyle(.secondary)
                     GlassStepSlider(step: $pointerSpeed, steps: PointerSpeed.steps)
@@ -658,6 +572,7 @@ private struct ControllerSettings: View {
                 // A puts it back into the middle.
                 .padFocus("settings.pointerSpeed", activate: { pointerSpeed = 0 },
                           adjust: { pointerSpeed = PointerSpeed.clamped(pointerSpeed + $0) })
+                .rowHint("settings.pointerSpeed", L10n.t("Goes by the size of the screen. In the middle, Nightforge's own speed."))
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(pointerAccessText)
@@ -684,15 +599,16 @@ private struct ControllerSettings: View {
             // The overlay's buttons (GameOverlay), so they can be found before they're needed.
             SectionTitle(L10n.t("In a game"))
                 .padding(.top, 6)
-            HStack(alignment: .top, spacing: 12) {
+            HStack(spacing: 12) {
                 OverlayChord(symbols: model.padSymbols)
                     .font(size: 16, weight: .semibold, scales: false)
                     .foregroundStyle(Theme.sodium)
-                Text(L10n.t("Press both sticks and hold them for 2 seconds: Nightforge's menu comes over the game – continue, quit the game (also one that hangs) or go to Nightforge."))
-                    .font(size: 12)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                Text(L10n.t("Nightforge's menu in a game"))
+                Spacer(minLength: 0)
             }
+            .accessibilityElement(children: .combine)
+            .padFocus("settings.overlayChord", cornerRadius: 10, activate: {})
+            .rowHint("settings.overlayChord", L10n.t("Press both sticks and hold them for 2 seconds: continue, quit the game (also one that hangs) or go to Nightforge."))
 
             // Every button, to look up any time. Each row takes the pad's highlight, so ↓ walks the
             // list and it scrolls along.
@@ -824,13 +740,15 @@ private struct MaintenanceSettings: View {
                 } label: {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(L10n.t("Shader caches"))
-                        Text(gameBusy ? L10n.t("Quit the game first – it's using them.")
-                                      : L10n.t("Rebuilt by itself – the next start of each game takes a moment longer."))
-                            .font(size: 12)
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
+                        if gameBusy {
+                            Text(L10n.t("Quit the game first – it's using them."))
+                                .font(size: 12)
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                 }
+                .rowHint("storage.clearShaders", L10n.t("Rebuilt by itself – the next start of each game takes a moment longer."))
             } header: {
                 SectionTitle(L10n.t("Caches"))
             }
@@ -846,6 +764,7 @@ private struct MaintenanceSettings: View {
                         Text(removing ? removalText : L10n.t("Measuring …")).font(size: 12).foregroundStyle(.secondary)
                     }
                 }
+                .rowHint("storage.removeAll", L10n.t("Deletes the engine, the Windows environment with its games, caches and settings. Saves only on this Mac are copied to Documents first."))
                 // On a row, not on the Section: there they would be asked once per row.
                 .sheet(item: $removal) { plan in
                     GlassQuestion(L10n.t("Remove Nightforge completely?"), message: removalMessage(plan), id: "removeAll") {
@@ -867,10 +786,6 @@ private struct MaintenanceSettings: View {
                             .padFocus("removeAllFailed.ok", cornerRadius: 21, preferred: true, activate: { removalError = nil })
                     }
                 }
-                Text(L10n.t("Deletes the game engine, the Windows environment with its games, the caches and the settings. Saves that are only on this Mac are copied to Documents first."))
-                    .font(size: 12)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -1024,10 +939,9 @@ private struct StorageSettings: View {
                             .font(size: 12).monospacedDigit()
                             .foregroundStyle(.secondary)
                     }
-                    Text(L10n.t("“Nightforge” is the game engine, the Windows environment and Steam itself – everything besides the games."))
-                        .font(size: 12)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityElement(children: .combine)
+                    .padFocus("storage.disk", cornerRadius: 10, activate: {})
+                    .rowHint("storage.disk", L10n.t("“Nightforge” is the game engine, the Windows environment and Steam itself – everything besides the games."))
                 } header: {
                     SectionTitle(disk.name)
                 }
@@ -1259,17 +1173,13 @@ private struct AboutSettings: View {
                     }
                 }
                 Label {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(L10n.t("No account. No telemetry. No background service."))
-                            .fontWeight(.semibold)
-                        Text(L10n.t("Nightforge sends nothing by itself. A problem report opens on GitHub, filled in with the game and its settings – GitHub gets that as the page opens, it's public only once you submit it. Error lines stay on your clipboard until you paste them."))
-                            .font(size: 12)
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
+                    Text(L10n.t("No account. No telemetry. No background service."))
+                        .fontWeight(.semibold)
                 } icon: {
                     Image(systemName: "lock.fill")
                 }
+                .padFocus("settings.privacy", activate: {})
+                .rowHint("settings.privacy", L10n.t("Nightforge sends nothing by itself. A problem report hands GitHub the game and settings as it opens; public once you submit. Error lines stay on your clipboard."))
                 // Calm on purpose: nothing is wrong on this Mac, an online list just didn't count.
                 if !SignedLists.refused.isEmpty {
                     Label {
@@ -1323,6 +1233,8 @@ private struct AboutSettings: View {
                     .padFocus("settings.licences", activate: showLicences)
                 Button(L10n.t("Show the First Start Again"), action: showReveal)
                     .padFocus("settings.reveal", activate: showReveal)
+                Button(L10n.t("Show the Tour Again"), action: showTour)
+                    .padFocus("settings.tour", activate: showTour)
             } header: {
                 SectionTitle(L10n.t("Built on"))
             }
@@ -1406,6 +1318,10 @@ private struct AboutSettings: View {
     /// The first start once more, in the main window: the welcome, the library check, the reveal.
     private func showReveal() {
         model.closeSettings { model.showFirstStartAgain() }
+    }
+
+    private func showTour() {
+        model.closeSettings { model.showTour() }
     }
 
     private func showLicences() {

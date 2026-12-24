@@ -162,6 +162,7 @@ private struct ConsoleHero: View {
                 .padding(.top, m(16))
             HStack(spacing: m(26)) {
                 PlayButton.of(game, model: model, console: m)
+                    .tourPlaySpot()
                 PlayerUpdateNote(game: game, updater: model.playerUpdates)
                     .environment(\.textScale, m.type(22) / 13)
             }

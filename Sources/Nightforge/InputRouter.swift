@@ -176,6 +176,11 @@ final class InputRouter {
             return handleSheetKey(code, in: sheet)
         }
         guard let window = NSApp.keyWindow, window.title == "Nightforge" else { return false }
+        // The tour's card: Return goes on, Esc leaves, and no other plain key reaches the page behind it.
+        if model.showsTour {
+            if let press = TourRules.press(forKey: code) { model.tourPress(press) }
+            return true
+        }
         if model.padKeyboard != nil {
             guard code == 53 else { return false }
             closeKeyboard()
@@ -581,6 +586,12 @@ final class InputRouter {
             MainActor.assumeIsolated {
                 if self?.keyboardHasPad == true { return }
                 if self?.answerQuestion(.ok) == true { return }
+                // The tour's card: A goes on, and starts no game behind it.
+                if self?.reach == .app, self?.model?.showsTour == true {
+                    self?.feel(.confirm, on: pad?.controller)
+                    self?.model?.tourPress(.next)
+                    return
+                }
                 // On the stage A is the stage's own (SignInStage), and nothing else: the row under it
                 // keeps its highlight.
                 if self?.model?.signingIn != nil {
@@ -619,6 +630,10 @@ final class InputRouter {
                 if self?.answerQuestion(.cancel) == true { return }
                 // A store's own window has the front while it signs in: B still takes the stage down.
                 guard let self, let model = self.model, self.reach != .none || model.signingIn != nil || model.curtainEscapeOpen, !self.keyboardHasPad else { return }
+                if self.reach == .app, model.showsTour {
+                    model.tourPress(.skip)
+                    return
+                }
                 let main = Self.mainWindow
                 let highlight = NSApp.keyWindow.map { $0 === main && PadFocus.shared.focusedItem(in: $0) != nil } ?? false
                 // One press, one level: the innermost thing open goes first.
@@ -861,7 +876,7 @@ final class InputRouter {
         }
         guard press != .none, let model, reach == .app, model.signingIn == nil else { return }
         let others = dialog != nil || model.topPanelOpen || model.libraryMenu != nil || model.quickMenu != nil || model.lightbox != nil
-            || keyboardHasPad || curtainCovers
+            || keyboardHasPad || curtainCovers || model.showsTour
         switch PadRules.viewButton(menuOpen: model.showsPowerMenu, levelsFree: !others && reach == .app,
                                    firstStart: model.showsFirstStart, cards: model.showsLauncherCards, chorded: viewChorded,
                                    held: press == .long) {
@@ -1250,7 +1265,7 @@ final class InputRouter {
         guard let model else { return false }
         return model.topPanelOpen || model.libraryMenu != nil || model.quickMenu != nil || model.lightbox != nil
             || model.showsLauncherCards || model.signingIn != nil || model.padKeyboard != nil
-            || curtainCovers
+            || curtainCovers || model.showsTour
     }
 
     /// The key window when its controls are on PadFocus's map (options, settings, setup sheets).
@@ -1292,7 +1307,8 @@ final class InputRouter {
     private func scrollWithStick(_ y: Float) {
         // In a game or over the overlay the stick isn't Nightforge's.
         stickScroll = reach == .app && model?.padKeyboard == nil && !curtainCovers ? Self.stickSpeed(y) : 0
-        if LetterJump.shared.isHeld { stickScroll = 0 }  // held down for the letters, which tilts it a little
+        // Held down for the letters, which tilts it a little. And the page behind the tour's card stays where it is.
+        if LetterJump.shared.isHeld || model?.showsTour == true { stickScroll = 0 }
         guard stickScroll != 0 else {
             stickRows = 0
             stickScrollTimer?.invalidate()
@@ -1380,6 +1396,7 @@ final class InputRouter {
     private func perform(_ step: Step) -> Bool {
         guard let model else { return false }
         if curtainCovers { return true }  // a direction held as the curtain comes stops here
+        if model.showsTour { return true }  // its card has the pad: nothing behind it moves
         // R3 held: up and left the letter before, down and right the one after; held on, letter by letter.
         if LetterJump.shared.isHeld, levelsFree, model.offersLetterJump {
             model.jumpLetter(step.dx + step.dy)

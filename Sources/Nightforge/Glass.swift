@@ -152,7 +152,8 @@ struct GlassGroupButtonStyle: ButtonStyle {
 /// The design's switch: sodium while on, a white knob that slides across. The label sits on the left.
 struct GlassSwitchStyle: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
-        HStack(alignment: .top, spacing: 16) {
+        // In the middle: a row is mostly its title alone since the explanations moved to the foot (RowHint).
+        HStack(alignment: .center, spacing: 16) {
             configuration.label
                 .frame(maxWidth: .infinity, alignment: .leading)
             GlassSwitch(isOn: configuration.isOn) { configuration.isOn.toggle() }

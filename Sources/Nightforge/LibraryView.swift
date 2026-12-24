@@ -91,6 +91,8 @@ struct LibraryView: View {
             }
         }
         .animation(.easeOut(duration: 0.2), value: model.signingIn)
+        // The tour after the first start: over the whole page, its levels dimmed behind it.
+        .overlayPreferenceValue(TourPlaySpot.self) { TourLayer(spot: $0) }
         .animation(.easeOut(duration: 0.16), value: model.libraryMenu)
         .animation(.easeOut(duration: 0.14), value: model.quickMenu)
         .animation(.easeOut(duration: 0.18), value: model.showingDownloads)
@@ -1698,6 +1700,7 @@ struct GameDetail: View {
                 // On its page the pad starts here, not on the lowest row (the screenshots further down).
                 PlayButton.of(game, model: model)
                     .padFocus("play", cornerRadius: 34, preferred: true, activate: { model.primaryAction() })
+                    .tourPlaySpot()
                 if compact {
                     RoundIconButton(symbol: "info", help: L10n.t("Details (I)")) {
                         model.openDetail()

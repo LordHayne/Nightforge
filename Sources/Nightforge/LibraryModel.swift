@@ -240,6 +240,44 @@ final class LibraryModel: ObservableObject {
         setup.replay()
     }
 
+    // MARK: - The tour after the first start (Tour.swift)
+
+    /// The tour is on, at this station (it waits while something is in front of Home); nil: none.
+    @Published var tourStation: TourStation?
+
+    /// Its card is on screen, and the pad and the keys are its own.
+    var showsTour: Bool {
+        guard tourStation != nil else { return false }
+        return TourRules.shows(onHome: route == .home,
+                               somethingOpen: !openSheets.isEmpty || signingIn != nil || padKeyboard != nil || lightbox != nil
+                                   || quickMenu != nil || libraryMenu != nil || topPanelOpen || ConsoleOpening.shared.phase != .none,
+                               gameOn: gameOnScreen, firstStart: showsFirstStart)
+    }
+
+    /// Right after the first start, and at a start of Nightforge that still finds it owed.
+    func startTourIfDue() {
+        guard tourStation == nil, TourRules.begins(TourState.stored, firstStart: showsFirstStart) else { return }
+        beginTour()
+    }
+
+    /// Settings › About: the tour once more.
+    func showTour() {
+        goHome()
+        beginTour()
+    }
+
+    private func beginTour() {
+        PadFocus.shared.clear()
+        tourStation = TourStation.allCases.first
+    }
+
+    /// ✕ or Return goes on, ○ or Esc leaves. Either way out, it has been seen.
+    func tourPress(_ press: TourRules.Press) {
+        guard let station = tourStation else { return }
+        tourStation = TourRules.after(press, at: station)
+        if tourStation == nil { TourState.store(.done) }
+    }
+
     /// The downloads panel under the top bar's ring (D).
     @Published var showingDownloads = false {
         didSet {
@@ -397,6 +435,9 @@ final class LibraryModel: ObservableObject {
             self?.comeForward()
             self?.refreshLaunchers()
         }
+        setup.onBegin = {
+            TourState.store(TourRules.atSetupBegin(TourState.stored, replay: false, steamInstalled: Engine.isSteamInstalled))
+        }
         setup.onClosed = { [weak self] in
             guard let self else { return }
             self.macSteamPrep.abandon()
@@ -406,6 +447,7 @@ final class LibraryModel: ObservableObject {
                 self.homeGameID = nil
                 self.selectOnHome(place: 0)
             }
+            self.startTourIfDue()
         }
         setupChanges = setup.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
         storeChanges = [epic.objectWillChange.sink { [weak self] _ in self?.storeChanged() },
@@ -513,6 +555,7 @@ final class LibraryModel: ObservableObject {
         openConsole(atStart: true)
         if games.isEmpty { reload() }
         startBackgroundSteam()
+        startTourIfDue()  // a first start that ended with Nightforge quitting
         if purchaseWatch == nil, NSApp.isActive { watchPurchases() }  // opened in front: no return tells of it
         if let notice = GameOptionsStore.takeMigrationNotice() { Toasts.shared.show(notice) }
         GameTestRun.watch(self)  // only ever its switch starts a game test

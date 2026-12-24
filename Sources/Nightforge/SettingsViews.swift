@@ -7,6 +7,7 @@ struct GameOptionsSheet: View {
     let insight: GameInsight?
     let report: () -> Void
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.textScale) private var textScale
     @State private var options: GameOptions
     /// Known fixes for the game, so "Automatic" shows what it will really do.
     @State private var profile: GameProfile?
@@ -75,6 +76,8 @@ struct GameOptionsSheet: View {
                 }
             }
 
+            RowHintFoot()
+                .padding(.bottom, -8)
             HStack(spacing: 8) {
                 Spacer()
                 Button(L10n.t("Cancel")) { dismiss() }
@@ -157,10 +160,7 @@ private extension GameOptionsSheet {
             title(L10n.t("Version"))
             Segmented(options: [(GameVersion.automatic, automaticLabel(automaticVersion == .mac ? "Mac" : "Windows"), nil),
                                 (.mac, "Mac", nil), (.windows, "Windows", nil)],
-                      selection: options.version, id: "options.version") { options.version = $0 }
-            caption(game.platform == .mac
-                    ? L10n.t("Mac runs Steam's native Mac version through Steam for Mac, without any Windows translation; its graphics settings are in the game itself. Windows runs the Windows version through Wine. Automatic takes the Mac version when it runs on current Macs.")
-                    : L10n.t("Mac runs Steam's native Mac version through Steam for Mac, without any Windows translation. Windows runs the Windows version through Wine. Automatic takes the Mac version when it runs on current Macs."))
+                      selection: options.version, id: "options.version", explains: Self.versionHint) { options.version = $0 }
         }
         .id("options.version")
     }
@@ -197,20 +197,16 @@ private extension GameOptionsSheet {
                             .foregroundStyle(on ? Theme.night.opacity(0.6) : Theme.muted)
                     }
                 }
-                Text(preset.help)
-                    .font(size: 12)
-                    .lineSpacing(1)
-                    .foregroundStyle(on ? Theme.night.opacity(0.75) : Theme.muted)
-                    .fixedSize(horizontal: false, vertical: true)
             }
             .foregroundStyle(on ? Theme.night : Theme.ink)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .padding(.horizontal, 14)
-            .padding(.vertical, 11)
+            .padding(.vertical, 13)
         }
         .buttonStyle(PresetCardStyle(on: on))
         .accessibilityAddTraits(on ? .isSelected : [])
         .padFocus("options.preset.\(preset.rawValue)", cornerRadius: 16, preferred: on, activate: { options.choose(preset) })
+        .rowHint("options.preset.\(preset.rawValue)", preset.help)
     }
 
     /// The single switches the presets stand for, folded away: changing one makes it "Custom".
@@ -245,11 +241,11 @@ private extension GameOptionsSheet {
                     }
                     if !game.bottle.isBuiltIn && game.platform == .windows {
                         Toggle(isOn: $options.metalHUD) {
-                            switchLabel(L10n.t("Performance HUD in game"),
-                                        L10n.t("Shows frames per second, frame times and GPU load in the top left corner of the game."))
+                            title(L10n.t("Performance HUD in game"))
                         }
                         .toggleStyle(GlassSwitchStyle())
                         .padFocus("options.hud", toggle: $options.metalHUD)
+                        .rowHint("options.hud", L10n.t("Shows frames per second, frame times and GPU load in the top left corner of the game."))
                         .id("options.hud")
                     }
                     // A few programs side by side (Control's DirectX 11 and 12); more is a folder of tools.
@@ -260,6 +256,7 @@ private extension GameOptionsSheet {
                             .buttonStyle(GlassTextButtonStyle())
                             .help(L10n.t("Opens a problem report on GitHub, filled in with the game and its settings. GitHub gets that as the page opens; it's public only once you submit it. The error lines from the last start go on your clipboard, to paste if you want."))
                             .padFocus("options.report", cornerRadius: 21, activate: reportProblem)
+                            .rowHint("options.report", L10n.t("GitHub gets the report as the page opens; public only once you submit it. The last start's error lines go on your clipboard."))
                     }
                 }
                 .transition(.opacity)
@@ -274,8 +271,7 @@ private extension GameOptionsSheet {
             VStack(alignment: .leading, spacing: 8) {
                 title(L10n.t("Graphics layer"))
                 Segmented(options: layers.map { ($0, $0 == .automatic ? automaticLabel(automaticWay.shortLabel) : $0.shortLabel, nil) },
-                          selection: shown.graphics, id: "options.graphics") { layer in change { $0.graphics = layer } }
-                caption(graphicsCaption)
+                          selection: shown.graphics, id: "options.graphics", explains: { Self.graphicsHint($0, analysis: insight?.analysis) }) { layer in change { $0.graphics = layer } }
             }
             .id("options.graphics")
         }
@@ -285,8 +281,8 @@ private extension GameOptionsSheet {
             Segmented(options: [(Int?.none, automaticLabel(automaticLimit.fpsLabel), nil)]
                         + GameOptions.frameLimits.map { (Int?.some($0), $0 == 0 ? L10n.t("Off") : "\($0)", nil) },
                       selection: shown.frameLimit, id: "options.frameLimit") { limit in change { $0.frameLimit = limit } }
-            caption(L10n.t("Keeps the frames even."))
         }
+        .rowHint("options.frameLimit", L10n.t("Keeps the frames even."))
         .id("options.frameLimit")
 
         // WineD3D draws through OpenGL, which MetalFX can't reach: nothing to choose there.
@@ -296,8 +292,8 @@ private extension GameOptionsSheet {
                 Segmented(options: [(Choice.automatic, automaticLabel(GameOptions().effectiveUpscaling(profile: profile) ? L10n.t("On") : L10n.t("Off")), nil),
                                     (.on, L10n.t("On"), nil), (.off, L10n.t("Off"), nil)],
                           selection: shown.upscaling, id: "options.upscaling") { choice in change { $0.upscaling = choice } }
-                caption(L10n.t("Sharpens the picture."))
-            }
+                }
+            .rowHint("options.upscaling", L10n.t("Sharpens the picture."))
             .id("options.upscaling")
         }
 
@@ -308,19 +304,20 @@ private extension GameOptionsSheet {
                 Segmented(options: [(Choice.automatic, automaticLabel(profile?.d3dmetal4 == true ? L10n.t("Allowed") : L10n.t("Off")), nil),
                                     (.on, L10n.t("Allow"), nil), (.off, L10n.t("Off"), nil)],
                           selection: options.d3dMetal4, id: "options.d3dmetal4") { choice in options.d3dMetal4 = choice }
-                caption(L10n.t("Apple's D3DMetal %@ instead of %@ for this game. Steam starts again when you switch between a game with it and one without.",
+                }
+            .rowHint("options.d3dmetal4", L10n.t("Apple's D3DMetal %@ instead of %@ for this game. Steam starts again when you switch between a game with it and one without.",
                                D3DMetalSupply.displayVersion(beside), D3DMetalSupply.finishedVersion))
-            }
             .id("options.d3dmetal4")
         }
 
         // Not part of any preset: it doesn't make them "Custom". Only where the game's way can show it.
         if canUseHDR {
             Toggle(isOn: $options.hdr) {
-                switchLabel("HDR", L10n.t("For games that draw through Vulkan, on the XDR display. Off by default: under Wine HDR mostly looks washed out."))
+                title("HDR")
             }
             .toggleStyle(GlassSwitchStyle())
             .padFocus("options.hdr", toggle: $options.hdr)
+            .rowHint("options.hdr", L10n.t("For games that draw through Vulkan, on the XDR display. Off by default: under Wine HDR mostly looks washed out."))
             .id("options.hdr")
         }
     }
@@ -332,8 +329,8 @@ private extension GameOptionsSheet {
             Segmented(options: [("", L10n.t("Automatic"), nil)]
                         + programs.map { ($0, (($0 as NSString).lastPathComponent as NSString).deletingPathExtension, nil) },
                       selection: options.program, id: "options.program") { program in options.program = program }
-            caption(L10n.t("Which of the game's programs starts. Automatic: %@.", automaticProgram))
         }
+        .rowHint("options.program", L10n.t("Which of the game's programs starts. Automatic: %@.", automaticProgram))
         .id("options.program")
     }
 
@@ -348,8 +345,8 @@ private extension GameOptionsSheet {
         VStack(alignment: .leading, spacing: 8) {
             title(L10n.t("Launch Options"))
             GlassTextField(prompt: L10n.t("e.g. -dx11 -skipintro"), text: $options.extraArgs, id: "options.args", monospaced: true)
-            caption(L10n.t("Passed straight to the game at launch."))
         }
+        .rowHint("options.args", L10n.t("Passed straight to the game at launch."))
         .id("options.args")
     }
 }
@@ -359,25 +356,6 @@ private extension GameOptionsSheet {
 private extension GameOptionsSheet {
     func title(_ text: String) -> some View {
         Text(text).font(size: 14, weight: .medium)
-    }
-
-    /// What an option means, under it.
-    func caption(_ text: String) -> some View {
-        Text(text)
-            .font(size: 12.5)
-            .foregroundStyle(Theme.muted)
-            .fixedSize(horizontal: false, vertical: true)
-    }
-
-    /// A switch's name with what it does, like the switches in Settings.
-    func switchLabel(_ title: String, _ help: String) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(title).font(size: 14, weight: .medium)
-            Text(help)
-                .font(size: 12.5)
-                .foregroundStyle(Theme.muted)
-                .fixedSize(horizontal: false, vertical: true)
-        }
     }
 
     func toggleExpert() {
@@ -417,8 +395,8 @@ private extension GameOptionsSheet {
 
     var refreshRate: Int { GameDisplay.screen?.maximumFramesPerSecond ?? 60 }
 
-    /// Leaves room for the title, the buttons and the sheet's edges in the main window.
-    var maxScrollHeight: CGFloat { max(260, DialogRoom.height - 190) }
+    /// Leaves room for the title, the line about the row in focus, the buttons and the sheet's edges in the main window.
+    var maxScrollHeight: CGFloat { max(220, DialogRoom.height - 200 - RowHintFoot.height * textScale) }
 
     /// What the next start uses for "Automatic", including what Nightforge learned (FramePacing).
     var automaticLimit: Int {
@@ -478,18 +456,32 @@ private extension GameOptionsSheet {
     var canChooseUpscaling: Bool { drawsWith.upscales && !layers.isEmpty }
 
     var canUseHDR: Bool { !(drawsWith == .dxmt && insight?.analysis.apis.contains(.vulkan) != true) }
+}
 
-    var graphicsCaption: String {
-        guard let analysis = insight?.analysis, !analysis.apis.isEmpty else {
-            return L10n.t("How DirectX 10/11 reaches the Mac's graphics. DXMT translates straight to Metal and is usually faster; DXVK takes a detour through Vulkan and works with more games.")
+// MARK: - Hints
+
+extension GameOptionsSheet {
+    static func versionHint(_ version: GameVersion) -> String {
+        switch version {
+        case .automatic: return L10n.t("Takes the Mac version when it runs on current Macs.")
+        case .mac: return L10n.t("Steam's Mac version, without any Windows translation. Its graphics settings are in the game itself.")
+        case .windows: return L10n.t("The Windows version, through Wine.")
         }
-        if analysis.usesD3D11 {
-            return L10n.t("This game uses %@. DXMT translates DirectX 10/11 straight to Metal and is usually faster; DXVK takes a detour through Vulkan and works with more games. Automatic switches by itself if a game doesn't start.", analysis.summary)
-                + (!choosableLayers.contains(.d3dmetal) ? ""
-                   : " " + (analysis.apis.contains(.d3d12) ? L10n.t("D3DMetal draws its DirectX 12 version.") : L10n.t("D3DMetal, Apple's own, runs it too.")))
+    }
+
+    /// What each way to the Mac's graphics is good for, one at a time.
+    static func graphicsHint(_ layer: GraphicsLayer, analysis: GameAnalysis?) -> String {
+        switch layer {
+        case .automatic:
+            guard let analysis, !analysis.apis.isEmpty else { return L10n.t("Switches by itself if a game doesn't start.") }
+            return L10n.t("This game uses %@. Automatic switches by itself if a game doesn't start.", analysis.summary)
+        case .dxmt: return L10n.t("Translates DirectX 10/11 straight to Metal. Usually faster.")
+        case .dxvk:
+            return analysis?.usesD3D9 == true && analysis?.usesD3D11 != true ? L10n.t("Goes through Vulkan. Usually faster.")
+                : L10n.t("Takes a detour through Vulkan and works with more games.")
+        case .wined3d: return L10n.t("Runs some older games that DXVK can't.")
+        case .d3dmetal: return L10n.t("Apple's own way, also for DirectX 12.")
         }
-        // DirectX 9; a game without either has no layers to choose from, and this line isn't shown.
-        return L10n.t("This game uses %@. DXVK is usually faster; WineD3D runs some older games DXVK can't. Automatic switches by itself if a game doesn't start.", analysis.summary)
     }
 }
 

@@ -65,7 +65,8 @@ dazu (`docs/TODO.md`, „Release 0.4.0“; Live-Runde: `docs/RELEASE-0.4.0-LIVE.
 Ragnarök, 23.12.): Sonys Zusatzprogramm wird weggelassen, das Bild bleibt beim Spielen an, ein Absturzmelder zählt nicht mehr als Spielbild. VR und DXMT 0.81 folgen als eigene 0.4.x.
 - [ ] **Der Konsolenmodus hebt sich ab:** Eröffnung, Startseite und Bibliothek sind gebaut (24.12., `claude/konsole-flaeche-04`), am Fernseher noch nicht
       gesehen. Es fehlen: ein Bild von der Startseite bis ins Spiel, Haptik, Ruhebild (`docs/PLAN-KONSOLENMODUS-0.4.md`, Abschnitt 1).
-- [ ] **Hinweise nur beim fokussierten Eintrag** und eine **kleine Tour** beim allerersten Start (`docs/TODO.md`, „Konsolenmodus von vorn bis hinten“).
+- [ ] **Hinweise nur beim fokussierten Eintrag** und eine **kleine Tour** beim allerersten Start: in den Einstellungen und Spiel-Einstellungen und als
+      Tour gebaut, noch nicht live gesehen (`docs/TODO.md`, „Konsolenmodus von vorn bis hinten“).
 - [ ] **Ein Glas für alles** (Thomas 24.12.): Tastatur, Dialoge, Zeichen auf den Covern und Tastenhinweise im selben dunklen Glas, die Lichtnaht bleibt.
       Dazu die obere Leiste mittig, Spielseite und Einstellungen aufgeräumt, ein Regler für die Maus mit dem Controller, und der Schalter „Bild
       automatisch optimieren“ entfällt („Automatisch“ tut es immer). Gebaut in `claude/ein-aus-04`; Einzelheiten in `docs/TODO.md`.
