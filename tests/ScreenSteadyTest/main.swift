@@ -18,7 +18,8 @@ struct ScreenSteadyTest {
         var times = Plan.Times()
 
         // A screen nobody knows yet.
-        check(Plan.quiet(times, tv: true) == 6 && Plan.quiet(times, tv: false) == 3, "without a lesson: six seconds for a TV, three for a monitor")
+        check(Plan.quiet(times, tv: true, came: false) == 8 && Plan.quiet(times, tv: false, came: false) == 3, "another signal, without a lesson: eight seconds for a TV, three for a monitor")
+        check(Plan.quiet(times, tv: true, came: true) > 10, "a TV just connected: past the ten seconds after which HDR came")
         check(Plan.returns(times) == 30, "without a lesson a screen that went is awaited for half a minute")
 
         // Nothing happened since Nightforge began: no wait at all.
@@ -27,8 +28,11 @@ struct ScreenSteadyTest {
 
         // A change, and quiet after it.
         course.change(at: 100, times: &times)
-        check(course.holds(at: 105, asked: 100, times: times, tv: true), "five seconds after a new signal: dark")
-        check(!course.holds(at: 106.1, asked: 100, times: times, tv: true), "six seconds without another change: the light")
+        check(course.holds(at: 107, asked: 100, times: times, tv: true), "seven seconds after a new signal: dark")
+        check(!course.holds(at: 108.1, asked: 100, times: times, tv: true), "eight seconds without another change: the light")
+        var fresh = Plan.Course(), none = Plan.Times()
+        fresh.change(at: 100, new: true, times: &none)
+        check(fresh.holds(at: 110, asked: 100, times: none, tv: true) && !fresh.holds(at: 111.1, asked: 100, times: none, tv: true), "a TV that came: eleven")
         check(!course.holds(at: 103.1, asked: 100, times: times, tv: false), "a monitor is quicker")
         check(times == Plan.Times(away: [], pauses: [0]), "nothing followed: nothing to learn")
 
@@ -44,19 +48,19 @@ struct ScreenSteadyTest {
         check(times.away == [43], "43 seconds away, kept")
         check(times.pauses == [2], "the time away is no pause between two changes")
         check(Plan.returns(times) == 53, "the next time it may take that long, and ten more")
-        check(course.holds(at: 1054, asked: 1000, times: times, tv: true) && !course.holds(at: 1055.5, asked: 1000, times: times, tv: true),
-              "back: six seconds and a tenth of the time away")
+        check(course.holds(at: 1060, asked: 1000, times: times, tv: true) && !course.holds(at: 1060.5, asked: 1000, times: times, tv: true),
+              "back: eleven seconds and a tenth of the time away")
         course.change(at: 1055, times: &times)
         check(times.pauses == [10], "HDR came ten seconds later: the longest pause in one go")
         check(course.holds(at: 1060, asked: 1000, times: times, tv: true), "every change starts the quiet anew")
-        check(Plan.quiet(times, tv: true) == 12, "from now on it waits past such a second change")
+        check(abs(Plan.quiet(times, tv: true, came: false) - 12.3) < 0.01, "from now on it waits past such a second change")
 
         // Another evening: the change alone is not enough any more.
         course = Plan.Course()
         course.change(at: 5000, times: &times)
         check(times.pauses == [10, 0], "a new go")
         check(course.holds(at: 5011, asked: 5000, times: times, tv: true) && !course.holds(at: 5012.5, asked: 5000, times: times, tv: true),
-              "twelve seconds, as learned")
+              "twelve seconds and a bit, as learned")
 
         // Nightforge's own change with the same signal: the TV can't have gone dark.
         let before = times
@@ -80,13 +84,13 @@ struct ScreenSteadyTest {
 
         // Bounds, and an old receiver is forgotten.
         times = Plan.Times(away: [119], pauses: [20])
-        check(Plan.quiet(times, tv: true) == Plan.longest && Plan.returns(times) == 60, "never longer than twenty seconds, never awaited over a minute")
+        check(Plan.quiet(times, tv: true, came: true) == Plan.longest && Plan.returns(times) == 60, "never longer than twenty seconds, never awaited over a minute")
         for _ in 0..<Plan.kept {
             times.wasAway(1)
             times.began()
         }
         check(times.away.count == Plan.kept && times.pauses.count == Plan.kept, "five of each are kept")
-        check(Plan.quiet(times, tv: true) < 6.5, "a new, quicker receiver: the old one's times are gone")
+        check(Plan.quiet(times, tv: true, came: false) < 8.5, "a new, quicker receiver: the old one's times are gone")
 
         // The opening's own limit leaves room for all of it.
         check(ConsoleOpeningPlan.waits(for: Plan.returns(Plan.Times(away: [50])) + Plan.longest - 1, ready: false, tvBusy: true),

@@ -34,10 +34,11 @@ enum SteadyPlan {
     static let backWithin: TimeInterval = 120
     static let longest: TimeInterval = 20
 
-    /// How long nothing may have changed before the picture counts as there. A TV takes longer than a monitor; one that
-    /// stays away long takes long over its picture, too (nobody can measure that part, so a tenth of it is a guess).
-    static func quiet(_ times: Times, tv: Bool) -> TimeInterval {
-        let base: TimeInterval = tv ? 6 : 3
+    /// How long nothing may have changed before the picture counts as there. A TV takes longer than a monitor, and longest
+    /// when it has just been connected (`came`): HDR followed within ten seconds then. One that stays away long takes long
+    /// over its picture, too (nobody can measure that part, so a tenth of it is a guess).
+    static func quiet(_ times: Times, tv: Bool, came: Bool) -> TimeInterval {
+        let base: TimeInterval = tv ? (came ? 11 : 8) : (came ? 4 : 3)
         let pause = times.pauses.max() ?? 0
         return min(longest, max(base + (times.away.max() ?? 0) / 10, pause > 0 ? pause + 2 : 0))
     }
@@ -48,14 +49,17 @@ enum SteadyPlan {
     /// One screen's changes, by the time the Mac was awake.
     struct Course: Equatable {
         var changed: TimeInterval?
+        /// The last change was the screen's coming, not another signal on it.
+        private(set) var came = false
         var gone: TimeInterval?
         /// How it was before the last change: Nightforge's own change of the picture is taken back when the signal stayed.
         private var before: TimeInterval?
         private var timesBefore: Times?
 
         /// The screen came, or its signal is another one.
-        mutating func change(at now: TimeInterval, times: inout Times) {
+        mutating func change(at now: TimeInterval, new: Bool = false, times: inout Times) {
             timesBefore = times
+            came = new || gone != nil
             if let gone {
                 if now - gone <= backWithin { times.wasAway(now - gone) }
                 self.gone = nil
@@ -90,7 +94,7 @@ enum SteadyPlan {
         /// isn't coming back for them.
         func holds(at now: TimeInterval, asked: TimeInterval, times: Times, tv: Bool) -> Bool {
             if let gone { return gone >= asked && now - gone < returns(times) }
-            return changed.map { now - $0 < quiet(times, tv: tv) } ?? false
+            return changed.map { now - $0 < quiet(times, tv: tv, came: came) } ?? false
         }
     }
 }
@@ -137,7 +141,7 @@ enum ScreenSteady {
                 known[old.key] = nil
             }
             if known[id]?.key != key { known[id] = Known(key: key, tv: GameDisplay.isTV(screen)) }
-            if !first { note(id) { $0.change(at: now, times: &$1) } }
+            if !first { note(id) { $0.change(at: now, new: before[id] == nil, times: &$1) } }
         }
         for id in before.keys where state[id] == nil { note(id) { $0.go(at: now, times: &$1) } }
     }
@@ -172,6 +176,6 @@ enum ScreenSteady {
     /// For the log: how long the screen has been quiet, and what it needs.
     static func line(_ display: CGDirectDisplayID?) -> String {
         guard let display, let screen = known[display], let changed = screen.course.changed else { return "" }
-        return String(format: ", its last change %.0f s ago, it gets %.0f s", now - changed, SteadyPlan.quiet(TVSettings.times(screen.key), tv: screen.tv))
+        return String(format: ", its last change %.0f s ago, it gets %.0f s", now - changed, SteadyPlan.quiet(TVSettings.times(screen.key), tv: screen.tv, came: screen.course.came))
     }
 }

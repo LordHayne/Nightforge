@@ -52,12 +52,12 @@ Der Konsolenmodus kam sofort und „sieht vom feinsten aus“ (15:54). Seine Bef
       - Eröffnung lief auf dem Mac-Bildschirm: Sie wartet jetzt auf Fernseher, Bildwechsel und Antwort und läuft auch, wenn der Fernseher später dazukommt.
       - **Eröffnung erst, wenn wirklich ein Bild da ist** (Thomas 18:39, Fernseher und Monitor). Gebaut am 24.12. abends, Reihe `ScreenSteadyTest`, am Fernseher noch nicht gesehen.
         Der Mac erfährt nicht, wann der Fernseher etwas zeigt. Er sieht nur, wann ein Bildschirm kommt, geht oder ein anderes Signal bekommt (Bildgröße, Takt, HDR). `ScreenSteady` wartet
-        deshalb im Dunkeln, bis das eine Weile ausbleibt: 6 Sekunden am Fernseher, 3 am Monitor. Je Bildschirm lernt es dazu (`tvSettings`, die letzten fünf): wie lange er weg war und
-        wie lange nach einer Änderung noch eine kam. Für den Denon von heute (43 Sekunden weg, HDR rund 10 Sekunden später) wären das 12 Sekunden Ruhe, höchstens werden es 20.
+        deshalb im Dunkeln, bis das eine Weile ausbleibt: 8 Sekunden am Fernseher, 11 nach dem Verbinden, am Monitor 3 und 4. Je Bildschirm lernt es dazu (`tvSettings`, die letzten fünf): wie lange er weg war und
+        wie lange nach einer Änderung noch eine kam. Für den Denon von heute (43 Sekunden weg, HDR rund 10 Sekunden später) wären das 12 bis 15 Sekunden Ruhe, höchstens werden es 20.
         Bleibt das Signal beim Wechsel auf 4K gleich, wartet nichts. Wer eine Taste drückt, ist sofort auf der Seite. Nach 80 Sekunden läuft das Licht in jedem Fall.
         Die Frage „Siehst du das Bild?“ zählt ihre 20 Sekunden erst ab dann, die Meldung zum Konsolenmodus kommt erst nach der Eröffnung.
       - Am Fernseher prüfen: Kabel ab und an, Receiver aus und an, Wechsel von 1080p auf 4K. Im Protokoll steht „Opening: the light set out after …“ mit der Ruhe davor.
-        Kommt das Licht noch zu früh, stimmt die Grundruhe von 6 Sekunden nicht (geschätzt, nicht gemessen).
+        Kommt das Licht noch zu früh, stimmt die Grundruhe nicht (geschätzt nach dem Abstand von rund 10 Sekunden zwischen Verbinden und HDR).
       - Kreis „Zu den Spielen“ tat nichts: Der Hinweis fragte nur nach einer gemerkten Markierung, die Taste auch, ob es sie noch gibt. Beide fragen jetzt dasselbe (`PadFocus.stands`).
         Dass der von selbst geschlossene Bilddialog sie hinterließ, ist Vermutung.
       - God of War fiel aus dem Vollbild: Größe und Bildschirm stimmten (1920×1080 auf dem DENON, 16:28:55). Das Spiel öffnete eine Seite in Chrome, danach kamen die offenen
