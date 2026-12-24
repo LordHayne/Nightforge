@@ -762,7 +762,10 @@ enum GameBackdrop {
                                                                    object: window, queue: .main) { _ in
             MainActor.assumeIsolated {
                 let seen = window.isVisible && window.occlusionState.contains(.visible)
-                if state.seen != seen { state.seen = seen }
+                guard state.seen != seen else { return }
+                state.seen = seen
+                // In sight for the length of a game, its light would run all along (Nightforge took 18 % of a core, 24.12.2026).
+                if state.stage == .behind { GameLog.note("The page behind the game is \(seen ? "in sight" : "covered")") }
             }
         }
         return window
