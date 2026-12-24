@@ -27,6 +27,20 @@ fragen) folgen als eigene 0.4.x. Die 40 geprüften Spiele aus `ENTWURF-SMARTER-S
       `PhoneSignInTest` war im selben Lauf einmal rot und danach allein dreimal grün, die Ursache ist nicht gezeigt. Kommt es wieder: die Wartezeiten in `serverClosesAfterTheCode`.
 - [ ] Volle Kette, Probelauf von `release.yml`, dann Thomas' Ja zu Push, Merge und Tag.
 
+## Fernsehrunde am neuen Fernseher (Thomas 24.12., ab 15:51, eingespielt 5597ac6b)
+
+Der Konsolenmodus kam sofort und „sieht vom feinsten aus“ (15:54). Seine Befunde, mit der Ursache aus dem Quelltext:
+
+- [ ] **Startseite: „Einstellungen“ und „Ein/Aus“ oben sind erst zu sehen, wenn die Markierung dort steht.** So war es gebaut: `ConsoleSurface.toolsShow` gab der
+      Kopfzeile mit Controller im Ruhezustand gar nichts. Vorbereitet: `headerTools`, im Ruhezustand halb sichtbar, voll bei Markierung und mit der Maus. Das gilt auf
+      allen Seiten mit dieser Kopfzeile. Die Filter der Bibliothek bleiben im Ruhezustand weg („nur Cover“), solange Thomas dazu nichts sagt.
+- [ ] **Das lange Drücken steht nirgends.** Die Zeile unten hat die Fassung mit „Halten: …“, der Konsolenmodus nahm aber immer die kurze. Vorbereitet: „Optionen · Halten:
+      Schnellmenü“, „Ein/Aus · Halten: Einstellungen“ und in der Bibliothek „Halten: A–Z“, der Teil mit dem Halten leiser. Reicht der Platz nicht, bleibt die kurze Fassung.
+- [ ] Beides am Fernseher ansehen: Ist die Zeile unten noch ruhig genug, und stören die zwei Knöpfe das Bild der Startseite nicht?
+- [ ] **Auflösung:** Um 15:52 ging über den Denon nur 1920×1080 bei 60 Hz hinaus, obwohl er 4K bei 60 Hz meldet. macOS führt 3840×2160 als „nicht für den Schreibtisch
+      geeignet“. Nightforge sagt dazu nichts. Zu klären: ob 4K sich in den Systemeinstellungen wählen lässt, und ob Nightforge darauf hinweisen soll.
+- [ ] Direkt am Fernseher: 4K mit 120 oder 144 Hz und variable Bildrate. Nightforges Bildgrenze ist dann 60 oder 72, die nächsten Stufen 40 und 30 oder 48 und 36.
+
 ## Erster Start am Fernseher: God of War Ragnarök (Thomas 23.12. 21:57, `claude/ein-aus-04`)
 
 Stand e6f9d092. HDMI-Wechsel, Vollbild, Lizenzfenster und Controller gingen. Das Spiel selbst startete nicht:
