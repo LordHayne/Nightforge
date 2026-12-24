@@ -457,6 +457,15 @@ struct GameResolutionTest {
         let hogwarts = GameResolution.unrealSettings(installDir: root.appendingPathComponent("Hogwarts"), places: places)
         check(hogwarts.map(\.path) == [prefix.appendingPathComponent("drive_c/users/tester/AppData/Local/HogwartsLegacy/Saved/Config/WindowsNoEditor/GameUserSettings.ini").path],
               "Hogwarts Legacy: its program's folder, not the crash reporter's (\(hogwarts.map(\.path)))")
+        // A prefix begun with winecx has "crossover" alone: Hogwarts kept 1512×982 on the TV, its file was looked for under the player's name.
+        write("Fresh/drive_c/users/crossover/AppData/Local/HogwartsLegacy/Saved/Config/WindowsNoEditor/GameUserSettings.ini")
+        let fresh = SaveTransfer.Places.ofGames(prefix: root.appendingPathComponent("Fresh"), userName: "tester")
+        check(fresh.windowsUser == "crossover" && GameResolution.unrealSettings(installDir: root.appendingPathComponent("Hogwarts"), places: fresh).count == 1,
+              "the engine's own user folder is found")
+        check(SaveTransfer.Places.ofGames(prefix: prefix, userName: "tester").windowsUser == "tester", "an older prefix keeps the player's folder")
+        check(SaveTransfer.Places.ofGames(prefix: root.appendingPathComponent("None"), userName: "tester").windowsUser == "tester", "no prefix yet: the player's name")
+        let fitSource = (try? String(contentsOfFile: "Sources/Nightforge/GameResolution.swift", encoding: .utf8)) ?? ""
+        check(fitSource.contains("places: SaveTransfer.Places = SaveTransfer.Places.ofGames()"), "the fit before a start looks there")
         write("NoEngine/Tool/Binaries/Win64/Tool.exe")
         write("\(local)/Tool/Saved/Config/Windows/GameUserSettings.ini")
         check(GameResolution.unrealSettings(installDir: root.appendingPathComponent("NoEngine"), places: places).isEmpty,

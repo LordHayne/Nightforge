@@ -533,11 +533,14 @@ enum GameDisplay {
     /// time is taken to have begun with what's there now – it's looked at every few seconds
     /// (`observeWineSession`), so before the screens change – unless it began before Nightforge
     /// did (`beganBefore`): what it saw then is unknown, and it counts as stale until replaced.
-    nonisolated static func wineSessionCheck(stored: WineSession?, server: pid_t?, beganBefore: Bool = false,
+    /// `began`: the screens noted as Nightforge started it (`wineSessionBegins`), which count before what's there now. With
+    /// nobody at the Mac the look comes 30 s later: on 24.12.2026 Steam woke at 21:30:53, the TV came at 21:31:07, and the look
+    /// at 21:31:23 took the TV for the screen the session began with. No fresh one came, and games opened at 1024×768.
+    nonisolated static func wineSessionCheck(stored: WineSession?, server: pid_t?, beganBefore: Bool = false, began: String? = nil,
                                              now: String) -> (stale: Bool, store: WineSession?) {
         guard let server else { return (false, nil) }  // no session: the next one starts fresh
         guard let stored, stored.server == server else {
-            let seen = WineSession(server: server, screens: beganBefore ? unknownScreens : now)
+            let seen = WineSession(server: server, screens: beganBefore ? unknownScreens : began ?? now)
             return (seen.screens != now, seen)
         }
         return (stored.screens != now, stored)
@@ -546,6 +549,18 @@ enum GameDisplay {
     nonisolated static let unknownScreens = "unknown"
 
     private nonisolated static let wineSessionKey = "wineSessionScreens"
+
+    /// The screens as the newest Wine session was started, until its wineserver is seen for the first time.
+    private nonisolated static let sessionBegan = LockedValue<String?>(nil)
+
+    /// Right before a program begins a Wine session in Nightforge's prefix (WineSessionStart.note): the screens it will see,
+    /// before one can come or go. Returns them for the log.
+    @discardableResult
+    nonisolated static func wineSessionBegins() -> String {
+        let screens = wineSignature(currentWineScreens())
+        sessionBegan.withLock { $0 = screens }
+        return screens
+    }
 
     /// With the running-games check (LibraryModel), so a session is known before the screens change. Every few seconds, in a
     /// game too: no display is asked then, unless macOS has reported a change of them since the last time.
@@ -575,8 +590,10 @@ enum GameDisplay {
         let stored = defaults.data(forKey: wineSessionKey).flatMap { try? JSONDecoder().decode(WineSession.self, from: $0) }
         let server = wineserver()
         let (stale, store) = wineSessionCheck(stored: stored, server: server, beganBefore: server.map(beganBeforeNightforge) ?? false,
-                                              now: wineSignature(currentWineScreens(screens)))
+                                              began: sessionBegan.withLock { $0 }, now: wineSignature(currentWineScreens(screens)))
         if store != stored {
+            // Its wineserver is known now: the note was for this session only.
+            if store != nil { sessionBegan.withLock { $0 = nil } }
             if let store, let data = try? JSONEncoder().encode(store) { defaults.set(data, forKey: wineSessionKey) }
             else { defaults.removeObject(forKey: wineSessionKey) }
         }

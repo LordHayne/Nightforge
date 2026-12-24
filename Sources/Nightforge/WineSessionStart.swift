@@ -3,7 +3,8 @@ import Foundation
 /// Which program begins a Wine session, and with what AVX: Wine fills in the processor's features once per session, from
 /// what its first process sees, and `IsProcessorFeaturePresent(AVX)` answers that for every program in it – CPUID goes by
 /// each process (docs/ENTWURF-AVX.md, 23.11.2026). Nightforge's own Wine starts (regedit, winetricks, the helpers) carry no
-/// AVX, Steam's and a game's do. Only a line in wine.log, to see how often which one comes first; nothing is changed.
+/// AVX, Steam's and a game's do. A line in wine.log, to see how often which one comes first, and the screens
+/// the session begins with (GameDisplay.wineSessionBegins).
 enum WineSessionStart {
     /// Wine's own programs a session can begin with: wine, its loader, winetricks (which starts wine). Not the wineserver,
     /// which a program starts for itself.
@@ -40,7 +41,9 @@ enum WineSessionStart {
     static func note(_ process: DetachedProcess) {
         if let line = line(executable: process.executableURL, arguments: process.arguments ?? [], environment: process.environment,
                            sessionRunning: { sessionRunning(prefix: prefix(of: process)) ?? true }) {
-            GameLog.note(line)
+            // The screens it begins with, before a TV can come: a game later on asks whether they are still the same.
+            let ours = prefix(of: process).standardizedFileURL.path == Engine.prefix.standardizedFileURL.path
+            GameLog.note(line + (ours ? ", screens \(GameDisplay.wineSessionBegins())" : ""))
         }
     }
 

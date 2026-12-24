@@ -16,6 +16,17 @@ enum SaveTransfer {
         var windowsInstall: URL?
         var macHome = FileManager.default.homeDirectoryForCurrentUser
         var macInstall: URL?
+
+        /// Where the games really keep their settings: winecx names the Windows user "crossover". A prefix an older engine began
+        /// has the player's folder and "crossover" as a link to it (Engine.linkCrossOverProfile); one begun with winecx has
+        /// "crossover" alone, and the player's name led nowhere there (Hogwarts Legacy's screen size, 24.12.2026).
+        static func ofGames(prefix: URL = Engine.prefix, userName: String = NSUserName()) -> Places {
+            var places = Places(prefix: prefix, windowsUser: userName)
+            let users = prefix.appendingPathComponent("drive_c/users", isDirectory: true), fm = FileManager.default
+            if !fm.fileExists(atPath: users.appendingPathComponent(userName).path),
+               fm.fileExists(atPath: users.appendingPathComponent("crossover").path) { places.windowsUser = "crossover" }
+            return places
+        }
     }
 
     private static func key(_ appID: Int) -> String { "saves.lastVersion.\(appID)" }

@@ -151,6 +151,19 @@ struct GameDisplayTest {
         check(result.stale, "and it stays so until it's replaced")
         result = GameDisplay.wineSessionCheck(stored: result.store, server: 601, now: mirrorSet)
         check(!result.stale, "the fresh one, begun after Nightforge, is known")
+        // 24.12.2026, 21:30:53: Steam woke on the MacBook, the TV came 14 s later, the first look at the session after 30 s.
+        result = GameDisplay.wineSessionCheck(stored: nil, server: 700, began: alone, now: extendedTVMain)
+        check(result.stale && result.store == GameDisplay.WineSession(server: 700, screens: alone),
+              "a TV that came before the first look: the session began without it – a fresh one")
+        result = GameDisplay.wineSessionCheck(stored: result.store, server: 700, now: extendedTVMain)
+        check(result.stale, "… and still so at the game's start")
+        result = GameDisplay.wineSessionCheck(stored: session, server: 701, began: extendedTVMain, now: extendedTVMain)
+        check(!result.stale, "begun with the TV there: no restart")
+        result = GameDisplay.wineSessionCheck(stored: nil, server: 702, beganBefore: true, began: alone, now: alone)
+        check(result.stale, "a session older than Nightforge stays unknown, whatever was noted")
+        check(GameDisplay.wineSessionBegins() == GameDisplay.wineSessionBegins(), "the screens of a beginning session are read at once")
+        let start = (try? String(contentsOfFile: "Sources/Nightforge/WineSessionStart.swift", encoding: .utf8)) ?? ""
+        check(start.contains("GameDisplay.wineSessionBegins()"), "a session's screens are noted as it starts, not at the next look")
 
         // In a game the displays aren't asked again until macOS reports a change.
         var screensRead = KeptUntilChange<String>()

@@ -27,6 +27,23 @@ fragen) folgen als eigene 0.4.x. Die 40 geprüften Spiele aus `ENTWURF-SMARTER-S
       `PhoneSignInTest` war im selben Lauf einmal rot und danach allein dreimal grün, die Ursache ist nicht gezeigt. Kommt es wieder: die Wartezeiten in `serverClosesAfterTheCode`.
 - [ ] Volle Kette, Probelauf von `release.yml`, dann Thomas' Ja zu Push, Merge und Tag.
 
+## Spiele im Fenster 1024×768 am Fernseher (24.12. 21:33 und 21:36, eingespielt e6064e0f)
+
+God of War und Hogwarts Legacy standen klein oben links, die Menüleiste war zu sehen. Behoben auf `claude/vollbild-sitzung-04`, noch nicht eingespielt.
+
+- [ ] **Ursache: Nightforge hielt eine alte Wine-Sitzung für frisch.** Wine merkt sich die Bildschirme, mit denen seine Sitzung beginnt. 21:30:53 weckte die erste Eingabe
+      Steam, nur das MacBook war da. 21:31:07 kam der Fernseher, 21:31:11 mit 4K. Erst 21:31:23, nach der langen Pause von 30 s, sah Nightforge die Sitzung zum ersten Mal und
+      schrieb ihr den Fernseher zu. Beim Spielstart fehlte deshalb der Neustart „the screens changed since the session began“, der um 16:28 noch kam. Die Prüfung ist vom 1.11.,
+      getroffen hat es erst, seit Steam mit der ersten Eingabe aufwacht (`ReturnWatch`, f3f53566): Auch 4ce468e9 hat den Fehler. Behoben: `GameDisplay.wineSessionBegins`
+      hält die Bildschirme beim Start der Sitzung fest, die Zeile „Wine session begins“ nennt sie. Warum Wine dann gerade 1024×768 nimmt, ist nicht im Einzelnen gezeigt.
+- [ ] **Hogwarts bekam die Bildgröße nie** (1512×982 stand noch als bestätigt darin): gesucht wurde unter `users/<Name>`, ein mit winecx begonnenes Prefix hat nur
+      `users/crossover`. Behoben für die Bildgröße (`SaveTransfer.Places.ofGames`).
+- [ ] **Dieselbe falsche Annahme steckt noch in `applyIniSettings`, `applyFileEdits` und dem Übertragen von Spielständen zwischen Mac- und Windows-Version** (`LibraryModel`,
+      `SaveTransfer.Places()`): Auf Macs, die mit winecx eingerichtet wurden, finden sie die Windows-Seite nicht. Nicht nebenbei geändert, weil es Spielstände kopiert: eigener
+      Auftrag mit Tests für beide Arten von Prefix.
+- [ ] Nach dem Einspielen am Fernseher: Nightforge mit ausgeschaltetem Fernseher offen lassen, Eingabe, Fernseher an, Spiel starten. Im Protokoll muss vor dem Spiel
+      „the screens changed since the session began“ stehen und das Spiel den ganzen Bildschirm füllen.
+
 ## Fernsehrunde am neuen Fernseher (Thomas 24.12., ab 15:51, eingespielt 5597ac6b)
 
 Der Konsolenmodus kam sofort und „sieht vom feinsten aus“ (15:54). Seine Befunde, mit der Ursache aus dem Quelltext:
