@@ -163,12 +163,19 @@ enum Laws {
         }
         print("Treue: \(plays) Ereignisse auf bewiesenen Wegen, \(lost) verloren")
         // A player who leaves through the game's menu within a minute, again and again: how long until the way is back.
+        // Up to three times in a row the way stays where it is and proven: their hands were at the controls (HandsWatch), and
+        // such an end is most likely their own. God of War Ragnarök lost its proof to two of them on 24.12.2026.
         for times in [1, 2, 3, 6] {
             var back: [Int] = [], never = 0
             for bad in Way.failures {
                 for one in cases {
                     guard let journey = proven(one, bad: bad) else { continue }
+                    let way = journey.now.way
                     for _ in 0..<times { journey.play(Player(stays: 20, end: .menu)) }
+                    if times < LaunchHealth.playersEnds {
+                        check(journey.now.way == way && journey.now.confirmed,
+                              "\(times)× früh über das Menü beendet nimmt einem bewiesenen Weg den Beweis oder den Platz", journey)
+                    }
                     if let play = (1...12).first(where: { _ in journey.play().good }) { back.append(play) } else { never += 1 }
                 }
             }

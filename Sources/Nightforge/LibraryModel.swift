@@ -6254,6 +6254,7 @@ final class LibraryModel: ObservableObject {
                 }
                 let logMark = GameLog.mark()
                 let startedAt = Date()
+                startHands[game.id] = HandsWatch()
                 if controllerConnected { padlessStarts.remove(game.id) } else { padlessStarts.insert(game.id) }
                 LearnedFixes.setLastLaunch(game.gameID, logMark: logMark)
                 // High Power mode: one `pmset` per start, off the main thread (macOS has no public call for it).
@@ -6733,7 +6734,10 @@ final class LibraryModel: ObservableObject {
                         noteEnded("closed at a question of its own", picture: true)
                         return
                     }
-                    if recorded { briefEnd(game, attempts: attempts, way: way, pictureFor: pictureFor, locked: wayLocked, crashReport: crashReport) }
+                    if recorded {
+                        briefEnd(game, attempts: attempts, way: way, pictureFor: pictureFor, locked: wayLocked, crashReport: crashReport,
+                                 playerAtIt: startHands[game.id]?.atControls(since: LaunchHealth.pictureDate(game.gameID, since: startedAt)) ?? false)
+                    }
                     noteEnded(crashReport ? "crash report after its first picture" : "ended shortly after its first picture", picture: true)
                     return
                 }
@@ -7533,6 +7537,8 @@ final class LibraryModel: ObservableObject {
             var stillSaid = false
             // Before its picture – a window too small for one, a curtain that hasn't sunk: whether it works (`idled`).
             var work = PictureWatch()
+            // The player's hands since the start's first seconds: whether an end soon after its picture may be theirs.
+            var hands = startHands[game.id] ?? HandsWatch()
             var looks = 0
             var notes = SelfHealNotes(recoveries: await Task.detached(priority: .utility) { GPUWork.recoveries() }.value)
             while true {
@@ -7548,6 +7554,8 @@ final class LibraryModel: ObservableObject {
                 absent = running ? 0 : absent + 1
                 let gone = LaunchHealth.looksGone(absent: absent, nextPlay: nextPlay)
                 if running, !nextPlay { lastSeen = Date() }
+                // Not at the player's next Play of it: the press on Play is the last use then, whoever ended the game.
+                if !nextPlay { hands.look(idle: InputRouter.secondsSinceUse, gone: !running) }
                 looks += 1
                 let stood = LaunchHealth.pictureStood(game.gameID, since: startedAt, until: lastSeen)
                 let showed = LaunchHealth.showedPicture(game.gameID, since: startedAt)
@@ -7621,7 +7629,10 @@ final class LibraryModel: ObservableObject {
                     playerQuitEnds(game, attempts: attempts, build: build, way: way, recipe: recipe, startedAt: startedAt,
                                    locked: locked, standsStill: standsStill, idled: work.idles, throughStarter: throughStarter)
                 case .brief:
-                    if !attempts.isEmpty { briefEnd(game, attempts: attempts, way: way, pictureFor: stood, locked: locked) }
+                    if !attempts.isEmpty {
+                        briefEnd(game, attempts: attempts, way: way, pictureFor: stood, locked: locked,
+                                 playerAtIt: hands.atControls(since: LaunchHealth.pictureDate(game.gameID, since: startedAt)))
+                    }
                 case .endedWithoutPicture where wasConfirmed && !attempts.isEmpty && !locked && !throughStarter:
                     endedWithoutPicture(game, attempts: attempts, way: way, locked: locked, "ended without a picture")
                 case .endedWithoutPicture, .ended:
@@ -7735,16 +7746,20 @@ final class LibraryModel: ObservableObject {
     /// A start that ended soon after its picture, not through Nightforge (LaunchHealth.endedBriefly), said
     /// in the log.
     /// `quit`: the player ended it through Nightforge, its picture standing still (LaunchHealth.quitEnd).
+    /// `playerAtIt`: the player was at the controls while its picture stood (HandsWatch) – never with a crash report or a
+    /// still picture, which are the way's own.
     private func briefEnd(_ game: Game, attempts: [LaunchAttempt], way: String, pictureFor: TimeInterval?, locked: Bool,
-                          crashReport: Bool = false, stillPicture: Bool = false, quit: Bool = false) {
+                          crashReport: Bool = false, stillPicture: Bool = false, quit: Bool = false, playerAtIt: Bool = false) {
+        let atIt = playerAtIt && !crashReport && !stillPicture && !quit
         let did = LaunchHealth.endedBriefly(game.gameID, attempts, way: way, locked: locked, crashReport: crashReport,
-                                            stillPicture: stillPicture)
+                                            stillPicture: stillPicture, playerAtIt: atIt)
         let ran = crashReport ? "with a crash report after its picture" : stillPicture && !quit ? "its picture standing still"
             : pictureFor.map { "\(Int($0)) s after its picture" } ?? "right after its first frames"
         let next: String
         switch did {
-        case .counted: next = "once: its proven way stays"
-        case .unconfirmed: next = "a second time in a row: its way isn't proven any more"
+        case .counted: next = atIt ? "the player was at the controls, most likely their own end: its proven way stays" : "once: its proven way stays"
+        case .unconfirmed: next = atIt ? "the \(LaunchHealth.playersEnds)th time in a row: its way isn't proven any more"
+            : "a second time in a row: its way isn't proven any more"
         case .next(let index): next = "its next start takes \(attempts[index].label)"
         case .back(let index): next = "a second way ended so: back to \(attempts[index].label), the first that showed a picture"
         case .stays: next = "no other way left to try: it stays"
@@ -7766,6 +7781,17 @@ final class LibraryModel: ObservableObject {
     /// When the first seconds' watch last saw a game running (`ownQuestionEndStands`).
     private var firstSecondsRunning: [String: Date] = [:]
 
+    /// The player's hands during each game's last start, from its first seconds on (HandsWatch): whether an end soon after
+    /// its picture may be theirs. The watch past the first seconds goes on with it (confirmOnceDrawing).
+    private var startHands: [String: HandsWatch] = [:]
+
+    /// One look of a start's watches at the controls. `presence`: what that look saw of the game.
+    private func noteHands(_ game: Game, _ presence: GameProcesses.Presence) {
+        var gone = false
+        if case .gone = presence { gone = true }
+        startHands[game.id, default: HandsWatch()].look(idle: InputRouter.secondsSinceUse, gone: gone)
+    }
+
     private func survivesFirstSeconds(_ game: Game, logMark: UInt64? = nil, layer: GraphicsLayer? = nil,
                                       startedAt: Date? = nil) async -> FirstSecondsWatch.Verdict {
         let folders = Self.processFolders([game])
@@ -7778,6 +7804,7 @@ final class LibraryModel: ObservableObject {
             if Task.isCancelled { return .ended }
             let presence = await Task.detached(priority: .utility) { GameProcesses.presence(of: game.id, folders: folders) }.value
             if case .running = presence { firstSecondsRunning[game.id] = Date() }
+            noteHands(game, presence)
             if let verdict = watch.look(presence) { return verdict }
             // A crash report of this start: the game is dead, whatever still runs. Unreal's crash reporter
             // stays about a minute and holds up the next way (Hogwarts Legacy, 9.11.2026: 80 s a way).

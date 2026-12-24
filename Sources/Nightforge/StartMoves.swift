@@ -136,3 +136,32 @@ extension LaunchHealth {
         return picturedWay(game, attempts).flatMap { left.contains($0) ? $0 : nil } ?? left.first
     }
 }
+
+/// The player's hands while a start's picture stands, as the looks at the game see them (LibraryModel.survivesFirstSeconds,
+/// confirmOnceDrawing). A game left through its own menu or with ⌘Q ends like one that goes by itself: no word reaches
+/// Nightforge. What it can know is whether a key, the mouse or the pad was used between the picture and the end – nobody
+/// leaves a game without (`LaunchHealth.earlyEnd`, `playerAtIt`).
+///
+/// Each look takes when the controls were last used (InputRouter.secondsSinceUse). Only the looks that still see the game,
+/// and the first one that misses it, count: the game may have ended any time since the look before, and that use may be the
+/// very command that ended it. What comes later is the player back in Nightforge.
+struct HandsWatch: Equatable {
+    /// The last use that may have been in the game.
+    private(set) var lastUse: Date?
+    /// Looks in a row that missed the game.
+    private var missed = 0
+
+    /// `idle`: seconds since the controls were last used, at `now`. `gone`: this look doesn't see the game.
+    mutating func look(at now: Date = Date(), idle: TimeInterval, gone: Bool) {
+        missed = gone ? missed + 1 : 0
+        guard missed <= 1, idle.isFinite, idle >= 0 else { return }
+        let use = now.addingTimeInterval(-idle)
+        if lastUse.map({ use > $0 }) ?? true { lastUse = use }
+    }
+
+    /// Whether the controls were used since the picture came (`shown`, LaunchHealth.pictureDate); false without one.
+    func atControls(since shown: Date?) -> Bool {
+        guard let shown, let lastUse else { return false }
+        return lastUse >= shown
+    }
+}
