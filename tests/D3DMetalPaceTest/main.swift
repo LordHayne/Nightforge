@@ -121,8 +121,7 @@ struct D3DMetalPaceTest {
               "a game with a cheat protection: neither permit nor marker, so no hook and no line")
         // What the library may do in the game's window: a 10-bit picture as macOS shows it Direct for every game, unless the
         // hidden switch says no; never anything with an anti-cheat.
-        let suite = "play-permit-\(UUID().uuidString)", own = UserDefaults(suiteName: suite)!
-        defer { own.removePersistentDomain(forName: suite) }
+        let own = TestDefaults.suite("play-permit")
         check(PlayPermit.allows(defaults: own) == [.display, .direct], "without a word of the player's: the display and Direct, no measuring")
         own.set(false, forKey: PlayPermit.blueFirstKey)
         check(PlayPermit.allows(defaults: own) == .display, "the way out takes Direct away and nothing else")
