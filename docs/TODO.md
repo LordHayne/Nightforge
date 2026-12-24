@@ -63,7 +63,7 @@ Der Konsolenmodus kam sofort und „sieht vom feinsten aus“ (15:54). Seine Bef
       - God of War fiel aus dem Vollbild: Größe und Bildschirm stimmten (1920×1080 auf dem DENON, 16:28:55). Das Spiel öffnete eine Seite in Chrome, danach kamen die offenen
         Systemeinstellungen dreizehnmal von selbst nach vorne, auch nach dem Spielende. Im Konsolenmodus blendet Nightforge so ein Programm beim zweiten Mal aus (`ConsoleFront`, wie ⌘H).
         Nie ein Spiel, einen Browser, Steam oder Battle.net. Warum sie nach vorne kommen, ist offen: mit offenen Systemeinstellungen nachstellen.
-- [ ] **Nightforge arbeitet im Spiel mehr als auf der Startseite**: zwei Ursachen gefunden und behoben, Gegenmessung im eingespielten Bau steht aus.
+- [x] **Nightforge arbeitet im Spiel mehr als auf der Startseite**: zwei Ursachen gefunden und behoben. Gegenprobe im eingespielten e6064e0f (24.12. 20:49, God of War): rund 3 % eines Kerns statt 10, kein Dauerlicht mehr.
       Gemessen 24.12. im Spieletest mit God of War: 18:51 rund 18 % eines Kerns, 19:50 noch rund 10 %, auf der Startseite in Ruhe 0.
       1. Der Abgleich der Prozessliste mit den Spielen (`docs/AUDIT-0.4-LEISTUNG.md`, B0).
       2. Beide Lichter der Seite hinter dem Spiel liefen weiter, obwohl sie als verdeckt gemeldet war („The page behind the game is covered“, 19:49:38): das Atmen der
@@ -139,6 +139,8 @@ Der Konsolenmodus kam sofort und „sieht vom feinsten aus“ (15:54). Seine Bef
       - **Leitung hinter dem Denon** (Heinzel 24.12. 20:19: Es ist ein AVR-X2600H, höchstens 18 Gbit/s, dazu alte HDMI-Kabel; neue sind bestellt). An der Tabelle geprüft:
         Die 18 Gbit/s erklären, warum 4K mit 60 Hz und HDR nur als 4:2:0 kommt. RGB fehlt aber auch bei 1080p mit 60 Hz, wo Platz genug wäre: macOS nimmt am Fernseher YCbCr, nicht aus Platznot.
         Für das blasse Bild reicht es allein nicht, denn ohne HDR lief 4K als 4:4:4 mit 8 Bit und sah laut Thomas fast gleich aus. Die falsch gelesene Leitung bleibt damit Punkt 1 unten.
+      - **Kein Hinweis an den Spieler** (Heinzel 24.12. 20:49). Ist HDR die Ursache, soll Nightforge im Konsolenmodus selbst das Richtige wählen. Öffentlich geht das nicht, macOS gibt Programmen dafür
+        keinen Aufruf. Entschieden wird erst nach der Runde mit den neuen Kabeln (28.12.). Der Vorschlag mit dem Satz weiter unten ist damit hinfällig.
       - **Idee daraus, nichts gebaut:** über 18 Gbit/s bei 4K mit 60 Hz lieber ohne HDR. Dann kommt 4:4:4 statt 4:2:0, also schärfere farbige Schrift, und normales Bild verliert nichts. Spiele mit eigenem HDR
         verlieren es. Öffentlich kann Nightforge HDR nicht schalten und RGB nicht wählen, es bliebe ein Satz an den Spieler. Erst nach der Runde unten entscheiden.
       - Die Neuverbindungen um 16:08, 16:31 und 16:33 können von den alten Kabeln kommen (Vermutung). Nach dem Kabeltausch das Systemprotokoll noch einmal ansehen; die neuen Kabel ändern
@@ -303,6 +305,7 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
 - [x] **Auswahl ging verloren** (24.12. 00:15): Thomas wählte in den Spiel-Einstellungen 60, gespeichert war nichts, der Start lief mit 30: ○ verwarf ohne Nachfrage.
       Behoben 24.12.: Jede Wahl ist sofort gespeichert, egal wie das Blatt zugeht (○, Esc, ×, „Sichern“). Nur „Abbrechen“ nimmt sie zurück. Die Leiste nennt ○ dort „Schließen“.
       Ein von Hand geänderter Grafikweg lässt wie bisher neu lernen, jetzt aber nur, wenn er sich wirklich geändert hat (`tests/OptionsKeptTest`).
+- [ ] **„Sichern“ und „Abbrechen“ in den Spiel-Einstellungen weglassen** (Heinzel 24.12. 20:49, für Thomas): Jede Wahl gilt sofort. Erst nach der Fernsehrunde bauen.
 - [ ] Frage dazu: „Sichern“ und „Abbrechen“ dort ganz weglassen, wie in den Einstellungen? Beides ist noch da.
 
 **Konsolenmodus von vorn bis hinten** (Thomas 24.12. 01:30): Sofa-Test, Funde und Liste nach Wirkung in `docs/PLAN-KONSOLENMODUS-0.4.md`.
