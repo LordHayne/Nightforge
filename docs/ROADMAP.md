@@ -80,6 +80,8 @@ Ragnarök, 23.12.): Sonys Zusatzprogramm wird weggelassen, das Bild bleibt beim 
       je Minute) und braucht rund 10 % weniger Strom. Offen: DXMT mit 10 Bit (Patch fertig, kommt
       mit dem Grafik-Baustein nach dem Merge), der Fernseher, nach 0.4.0 die OpenGL-Spiele (DirectX 9). Mac-Spiele mit Metal sind es von selbst (Valheim). Ob ein Spiel
       Direct ist, lässt sich seit dem 24.12. von außen ablesen, ohne Code im Spiel. Plan: `docs/TODO.md`, „Direkt aufs Display“.
+- [ ] **Nichts drängt sich am Fernseher vor** (Fernsehrunde 24.12.): Seiten, die ein Windows-Spiel öffnet, warten im Menü des Spiels, statt den Browser zu zeigen.
+      Programme, die sich von selbst nach vorne schieben, blendet Nightforge im Konsolenmodus aus. Geschrieben, noch nicht übersetzt (`docs/TODO.md`).
 - [ ] **Das Spiel bleibt auf dem Bildschirm, auf dem Nightforge steht**, auch mit offenem MacBook am Fernseher: Wine sieht im Konsolenmodus nur diesen, und das
       MacBook-Display geht beim Spielen aus (`docs/TODO.md`).
 - [ ] **Leistungsanzeige im laufenden Spiel sofort schalten**, auf jedem Grafikweg (`docs/TODO.md`).

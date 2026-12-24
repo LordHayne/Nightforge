@@ -55,6 +55,9 @@ Der Konsolenmodus kam sofort und „sieht vom feinsten aus“ (15:54). Seine Bef
       - God of War fiel aus dem Vollbild: Größe und Bildschirm stimmten (1920×1080 auf dem DENON, 16:28:55). Das Spiel öffnete eine Seite in Chrome, danach kamen die offenen
         Systemeinstellungen dreizehnmal von selbst nach vorne, auch nach dem Spielende. Im Konsolenmodus blendet Nightforge so ein Programm beim zweiten Mal aus (`ConsoleFront`, wie ⌘H).
         Warum sie nach vorne kommen, ist offen: mit offenen Systemeinstellungen nachstellen.
+- [ ] **Kein Ton in God of War am TCL** (Thomas 24.12. 16:35). Der Mac schickte Ton: DENON-AVR, 8 Kanäle PCM, 24 Bit, 48 kHz, laut macOS rund 98 Sekunden ohne Stille.
+      Verloren geht er hinter dem Mac, wo genau, ist offen (Denon im Standby? Tonausgabe des Fernsehers?). Der 4K-Wechsel legte kein neues Audiogerät an, der Denon
+      meldete sich um 16:31:29 und 16:33:10 neu an. Gegenprobe: Lautsprechertest im Audio-MIDI-Setup.
 - [ ] **Blasses Bild am TCL, Ursache offen** (Thomas 16:06 und 16:12: HDR an oder aus ändert kaum etwas). Gemessen, nur lesend:
       - HDR war am Mac von 16:07:08 bis 16:07:53 aus, sonst seit 15:59 an. Der Vergleich von Thomas stimmt also, HDR allein ist es nicht.
       - Farbkurve des Fernsehers gerade (Abweichung 0): kein Spiel hat etwas verstellt. macOS führt ein eigenes Farbprofil für den Bildschirm.
@@ -150,6 +153,13 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
 - [ ] Geschrieben am 24.12. nach Thomas' Wahl (Tafel B, `GamePages.swift`), eingespielt seit 229ba27d: Das Spiel kommt sofort und ohne Vorhang zurück, unten
       steht acht Sekunden lang „God of War Ragnarök hat eine Seite geöffnet“, mit Controller dazu „L3 + R3 Seite zeigen“. Danach öffnen die Tasten
       wieder das Menü. Klick, ⌘ oder Wechsel des Schreibtischs kurz davor: die Seite gehört dem Spieler, nichts holt das Spiel zurück.
+- [ ] **Im Konsolenmodus nimmt eine Seite den Fernseher nicht mehr** (Thomas 24.12. 16:33: „Was bei GoW lästig ist, ist das Öffnen des Browsers“). Geschrieben, nicht
+      übersetzt (`PageCatch.swift`). God of War fragt bei jedem Start nach der PlayStation-Anmeldung (`PSNAccountLinking` in `GoWR.exe`), die Adresse kommt vom Server.
+      Wines `winebrowser.exe` startet die Programme aus `HKCU\Software\Wine\WineBrowser\Browsers`; dort steht dann ein Skript von Nightforge. Ab dem ersten Bild
+      eines Windows-Spiels im Konsolenmodus legt es die Adresse ab, im Menü des Spiels steht „Seite zeigen“. Die Zeile über dem Spiel kommt einmal je Spiel.
+      Vor dem ersten Bild (Anmeldung eines Launchers), am Schreibtisch und ohne Nightforge öffnet die Seite wie bisher. Rückweg: `console.catchPages` auf false.
+      Offen: dass Wine den Wert liest (der Name steht in der Datei, gelaufen ist es nicht), danach God of War live. Mac-Spiele gehen diesen Weg nicht, dort holt
+      Nightforge das Spiel weiter zurück.
 - [ ] Offen: eine Seite, auf die ein Spiel schon vor seinem ersten Bild wartet. Der Vorhang bleibt dann oben, die Zeile kommt erst danach.
 
 **Automatisch macht es richtig** (Thomas 24.12. 00:15, für 0.4.0): Nightforge wählt ohne Gebastel den besten und schönsten Weg, kein Schalter dafür.
