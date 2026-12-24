@@ -126,7 +126,8 @@ Der Konsolenmodus kam sofort und „sieht vom feinsten aus“ (15:54). Seine Bef
       | 15:59:03 bis 16:01:14 | 1080p, 120 Hz | YCbCr 4:4:4, 10 Bit | begrenzt | BT.2020 | PQ (HDR an) |
       | 16:01:14 bis 16:07:00, seit 16:07:43 | 4K, 60 Hz | YCbCr 4:2:0, 10 Bit | begrenzt | BT.2020 | PQ (HDR an) |
 
-      - Der Mac schickte nie RGB und nie den vollen Bereich. „Begrenzt“ ist bei Fernsehern üblich, am TCL ist damit „Automatisch“ oder „Begrenzt“ richtig und „Voll“ falsch.
+      - Alle Werte, die Neuverbindungen und die Liste für den Vergleich nach dem Kabeltausch am 28.12.: `docs/FERNSEHER-VERGLEICH.md`.
+      - Kein Bildmodus lief je mit RGB oder vollem Bereich. „Begrenzt“ ist bei Fernsehern üblich, am TCL ist damit „Automatisch“ oder „Begrenzt“ richtig und „Voll“ falsch.
       - Felder in `ioreg`: `PixelEncoding` 0 = RGB, 2 = 4:2:2, 3 = 4:4:4; `DynamicRange` 0 = voll, 1 = begrenzt; `EOTF` 0 = SDR, 2 = PQ; `Colorimetry` 1 = BT.709, 7 = BT.2020. Belegt durch die Klartextzeilen, bis auf 4:2:2.
         In den gespeicherten Bildschirmeinstellungen heißt „begrenzt“ dagegen `Range` 0. `ioreg` listet nur, was möglich wäre; was gerade läuft, steht allein im Systemprotokoll.
       - Mit HDR setzt macOS normales Weiß auf 200 nit, der Bildschirm meldet 896 nit als Spitze. Alles ohne eigenes HDR nutzt also nur einen kleinen Teil der Helligkeit.
