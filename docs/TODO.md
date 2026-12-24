@@ -70,19 +70,42 @@ Der Konsolenmodus kam sofort und „sieht vom feinsten aus“ (15:54). Seine Bef
          Lichtnaht und der Gleiter unter dem Namen, der nur durchsichtig war. SwiftUI beendet eine Endlos-Animation nicht, nur weil ihr Wert ohne Animation gesetzt wird.
          In Ruhe gibt es die beiden bewegten Bilder jetzt nicht mehr. `RestingLightTest` misst die Rechenzeit: vorher 2,3 und 1,9 % eines Kerns in Ruhe, jetzt 0.
       Vom Rest gehört rund die Hälfte zum Spieletest selbst (`GameTestRun.processes`, `CrashSigns.found`), in einem normalen Spiel fällt er weg.
-- [ ] **God of War am TCL: erst kein Ton, dann nur leises Knattern** (Thomas 24.12. 16:35 und 16:44). Ursache offen.
-      - Die Zuordnung der Lautsprecher in macOS war falsch, Thomas hat sie um 16:42:57 gerichtet. YouTube und Valheim klingen seitdem richtig, beide geben Stereo aus.
-      - God of War gab bei beiden Starts danach (16:43, 16:47) 6 Kanäle aus, 48 kHz, Float32, direkt auf den Denon mit 6 Kanälen, ohne Wines Mischer. Wine hat dafür 5.1 (0x3F) gespeichert.
-        Offline gerechnet landet jeder Kanal richtig. Alte 8 Kanäle und ein bloßer Neustart scheiden damit aus. macOS meldet während des Spiels keine Aussetzer, Lücken in Wine sähe man dort nicht.
-      - Chrome allein ist es nicht: Es kam auch im Lauf vom 23.12. 23:40 nach vorne, und der hatte Ton. `GoWR.exe` kennt eine Einstellung `SoundInBackground`.
-      - Bei Thomas angefragt: im Spiel auf Stereo stellen, ein anderes Windows-Spiel, aus welchen Boxen es knattert, ob nachts um 00:57 Ton da war.
-      - 16:55: Nach dem Umstellen im Spiel ist Ton da, aber sehr leise. Der Ausgang blieb dabei derselbe (6 Kanäle, seit 16:52:50 offen), geändert hat sich nur die Mischung im Spiel.
-        Damit rücken seine Toneinstellungen nach vorn (Gesamtlautstärke, Kopfhörermodus, Klangprofile Nacht, Soundbar, Kopfhörer, Heimkino). Welche es war, ist gefragt;
-        seine Datei `userpreferences` (Kopie von 01:07 im Notizordner `ton/`) vergleichen, sobald das Spiel sie neu schreibt.
-      - Falls das nichts klärt, ohne neuen Bau: `defaults write io.github.lordhayne.nightforge wineDebug -string "+mmdevapi,+coreaudio,+timestamp"`, Nightforge neu starten, eine Minute spielen, Schalter wieder löschen.
-- [ ] **Ton-Einrichtung je Fernseher merken** (Heinzel 16:44: Nightforge soll sich nicht auf eine Einrichtung verlassen, die macOS beim Neuverbinden vergisst). Am 24.12. wechselte der Denon zwischen
-      8 und 6 Kanälen, die Zuordnung vom 23.12. war weg. Idee: Kanalzahl und Zuordnung merken und im Konsolenmodus zurückholen. Aus welcher Box ein Kanal kommt, kann kein Programm lesen,
-      einmal richtig einstellen bleibt nötig. Nightforge würde dafür Toneinstellungen von macOS ändern: erst mit Thomas' Ja, noch nichts gebaut.
+- [ ] **God of War am TCL: erst kein Ton, dann nur leises Knattern, dann leise** (Thomas 24.12. 16:35, 16:44, 16:55). Nur lesend untersucht am 24.12. abends, Zweig `claude/gow-ton-04`.
+      Ein sicherer Fehler von Nightforge oder unserem Wine, der das erklärt, ist nicht gefunden. Nichts gebaut.
+      - **Kein Ton:** Alle drei Starts (16:28, 16:34, 16:38) liefen mit 8 Kanälen, vor der richtigen Zuordnung um 16:42:57. Das Spiel gab dabei Ton aus: macOS zählte 66, 98 und 45 Sekunden ohne
+        einen einzigen stillen Block (Zähler `num_continuous_nonzero_io_cycles`, nach seinem Namen gedeutet), auch mit den Systemeinstellungen vorne.
+        Stummschalten im Hintergrund scheidet damit aus. Der Ton ging also hinter Wine verloren oder kam aus falschen Boxen.
+      - **macOS hat die Zuordnung nicht vergessen:** Es speichert sie je Kennung des DENON, und die enthält die Bildgröße des Fernsehers dahinter. Gespeichert sind zwei Einträge mit derselben
+        Zuordnung (Ls Rs L R LFE C, 6 Kanäle): 160×90 cm von früher und 121×68 cm, die Kennung vom 24.12. Neuer Fernseher, neue Kennung, neue Zuordnung. Für 8 Kanäle ist nichts gespeichert,
+        dort gilt die Zuordnung nicht. Merken: Der DENON muss in macOS auf 6 Kanälen stehen.
+      - **8 Kanäle und unser Wine:** Es meldet dem Spiel das alte „7.1 wide“ (0xFF). Offline gerechnet kommen Kanal 7 und 8 dann nirgends an, vorne, Mitte und Tiefton schon. Allein erklärt das
+        „kein Ton“ nicht. Behoben in `winecx-winecoreaudio-home-theater-71.patch` (alle 8 kommen an), gebaut, nicht eingespielt.
+      - **Knattern (6 Kanäle, ab 16:43):** kein Mischer, kein Umrechnen, Verstärkung 1. macOS meldet im Spiel keine Aussetzer, auch nicht in den 17 Minuten ab 16:52, und zählte zuletzt 12 Minuten
+        ohne einen leeren Block. Offen bleibt eine Lücke mitten im Block: `ca_render_cb` füllt sie still mit Stille auf und schreibt nichts ins Protokoll. Möglich ist sie, weil Wine das Spiel nach einer
+        eigenen Uhr weckt (alle 10,67 ms, Puffer mindestens 32 ms) und nicht nach dem Takt des Geräts. Gemessen ist sie nicht.
+      - **Leise (16:55):** kommt aus dem Spiel. Der Ausgang blieb offen und gleich, und Wine kann nicht leiser machen: Es setzt die Lautstärke nur am Gerät und nur im Bereich `global`; die eingebauten
+        Lautsprecher haben dort keine, HDMI hat gar keine. Das Spiel kennt `Loudness` (Quiet, Balanced, Loud), `VoiceBoost`, `HeadphoneMode`, `AudioPanning`, `CenterPanDialogue` und die Klangprofile
+        Nacht, Soundbar, Kopfhörer, Heimkino.
+      - **`userpreferences` hilft nicht:** Die Datei ist seit 01:07 unverändert, Byte für Byte gleich der Kopie, obwohl das Spiel um 17:00 bis 17:09 Spielstände schrieb. Die Umstellung von 16:55 steht
+        nicht darin. Auch `settings.ini` im Spielordner nennt keinen Ton.
+      - **Der Vergleich mit YouTube und Valheim belegt weniger als gedacht:** Beide geben Stereo aus und prüfen nur die zwei vorderen Boxen. Valheim war zudem die Mac-Version, nicht Wine.
+      - **Öffentlich:** Spieler berichten zu diesem Spiel dasselbe, Knacken, leise, kein Ton, vor allem auf dem Steam Deck, bis August 2025 ohne bestätigte Lösung (Steam-Forum 2322010, „Audio Issues“).
+        Einzelne nennen als Abhilfe: Mono an und wieder aus, Lautstärke des Controllers auf 0, `VoiceBoost`. Die Behauptung dort, ohne die Prozessorbefehle FMA knacke der Ton, trifft uns nicht: Mit
+        `ROSETTA_ADVERTISE_AVX=1` meldet Rosetta AVX2, FMA und F16C, 4,8 Millionen FMA-Ergebnisse stimmten bitgenau (eigene Probe), und die Steam-Sitzung lief mit AVX.
+        Santa Monicas Versionshinweise ließen sich nicht lesen (403); laut Suchtreffer behob Patch 2 bei Surround einen Fehler „zu leise oder zu laut“.
+      - **Zu klären am Fernseher:** eine Minute mit Tonprotokoll, wenn es knattert. Anleitung und Leseskript im Notizordner, `ton/MESSUNG-GOW-TON.md` und `ton/tonprotokoll.py` (rechnet Lücken aus, die
+        Wine nicht meldet). Lücken: dann einen größeren Puffer in unserem `winecoreaudio` bauen. Keine Lücken: nichts an Wine ändern.
+      - **Gefragt bei Thomas:** was um 16:55 umgestellt wurde und was dort jetzt steht; ob im Audio-MIDI-Setup der Testton jeder der sechs Boxen aus der richtigen Box kommt.
+- [ ] **God of War steht rund 100 ms, Bild und Ton, sobald es seine PlayStation-Seite öffnet** (24.12. abends, einmal je Start). In allen vier Starts des Spieletests ab 19:52 meldete
+      macOS einmal, dass der Ton nicht rechtzeitig kam (39 bis 122 ms statt 11), und an derselben Stelle steht im Protokoll „wants to open a page“ (die Zeile hat keine eigene Uhrzeit, die Nachbarzeilen schon).
+      In drei Starts kam innerhalb einer Sekunde ein langes Bild von 103 bis 117 ms dazu. Meist ist das vor dem ersten Ton und nicht zu hören, um 19:53:28 lief schon Ton. Das ist eine Lücke,
+      kein dauerndes Knattern: Am TCL stand die Meldung je Start auch nur einmal, vor dem ersten Ton.
+      - Wahrscheinlicher Grund: Wine startet ein Programm mit `fork()` (`spawn_process` in ntdll). Eigene Probe mit 8 GB belegtem Speicher: Ein Tonfaden im selben Prozess stand dabei 43 ms,
+        mit `posix_spawn` 3 ms wie in Ruhe. Im Spiel selbst nicht nachgewiesen.
+      - Nicht gebaut: Das ist der Programmstart von Wine in `ntdll.so`, für jedes Spiel und für Steam. Ein Patch auf `posix_spawn` braucht eigene Live-Runden, eher nach 0.4.0.
+- [ ] **Ton-Einrichtung je Fernseher merken** (Heinzel 16:44: Nightforge soll sich nicht auf eine Einrichtung verlassen, die macOS beim Neuverbinden vergisst). Neu seit dem 24.12. abends: macOS merkt sie sich
+      selbst, je Kennung des DENON samt Fernseher (siehe oben). Einmal je Fernseher richtig stellen reicht damit, solange der DENON bei 6 Kanälen bleibt. Offen ist nur, warum er zwischen 8 und 6
+      wechselte und ob er nach dem Neuverbinden mit 6 kommt. Erst das am Fernseher ansehen; ob Nightforge Toneinstellungen von macOS ändern soll, entscheidet Thomas. Noch nichts gebaut.
 - [ ] **„Siehst du das Bild?“ zu oft** (Thomas 16:47: „Jedes Mal die Meldung … macht wenig Sinn.“). Laut Protokoll zweimal, jeweils nach einem Start von Nightforge: 16:26 ohne Antwort, 16:46 mit Ja.
       Das Ja ist je Bildschirm gespeichert (`tvSettings`, Kennung aus der EDID). Mit `TVSignal` entfällt die Frage bei gleichem Signal. Am Fernseher prüfen: nach Spiel, Schlaf und Neuverbinden keine Frage.
 - [x] **Kurze Läufe nehmen dem Grafikweg das „bewährt“:** Zwei Tonproben von God of War, nicht über Nightforge beendet, und das Protokoll sagt um 16:48 „its way isn't proven any more“.
