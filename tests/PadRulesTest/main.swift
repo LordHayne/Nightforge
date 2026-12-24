@@ -296,6 +296,14 @@ struct PadRulesTest {
         check(PadSymbols.isBare("circle.fill") && !PadSymbols.isBare("circle.circle") && !PadSymbols.isBare("l1.rectangle.roundedbottom"),
               "one shape is bare, a shape with a mark isn't")
 
+        // A held direction: one step, a pause, then quick – in console mode quicker and quicker, at the desk one pace.
+        let desk = (1...30).map { PadRules.repeatPause(before: $0, console: false) }
+        check(desk[0] == 0.38 && desk.dropFirst().allSatisfy { $0 == 0.11 }, "at the desk as before")
+        let couch = (1...30).map { PadRules.repeatPause(before: $0, console: true) }
+        check(couch[0] == 0.38, "console mode: the first repeat waits as long, so a press stays one step")
+        check(zip(couch, couch.dropFirst()).allSatisfy { $0 >= $1 } && couch[1] > couch[9], "held on it gets quicker")
+        check(couch.min()! >= 0.069, "never quicker than the eye follows")
+
         print(failures == 0 ? "✓ PadRules" : "\(failures) failed")
         exit(failures == 0 ? 0 : 1)
     }

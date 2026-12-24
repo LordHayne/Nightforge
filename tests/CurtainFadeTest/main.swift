@@ -48,6 +48,23 @@ struct CurtainFadeTest {
         let straight = source.components(separatedBy: "\n").filter { $0.contains("window.alphaValue = ") && !$0.contains("settle") }
         check(straight.count == 1, "the curtain's alpha is set straight only inside settle: \(straight)")
 
+        // Console mode: the curtain stands on the picture the page had (GameBackdrop.scene).
+        func grey(_ value: CGFloat) -> CGImage {
+            let context = CGContext(data: nil, width: 4, height: 4, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                    bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+            context.setFillColor(gray: value, alpha: 1)
+            context.fill(CGRect(x: 0, y: 0, width: 4, height: 4))
+            return context.makeImage()!
+        }
+        let a = GameBackdrop.Scene(game: "A", picture: grey(0.2)), b = GameBackdrop.Scene(game: "B", picture: grey(0.7))
+        check(GameBackdrop.scene(for: "A", start: true, page: a, kept: nil) == a, "a start: the page's picture stays")
+        check(GameBackdrop.scene(for: "A", start: true, page: nil, kept: a) == nil, "a start at the desk: the plain night, also after console mode")
+        check(GameBackdrop.scene(for: "A", start: true, page: b, kept: b) == nil, "never another game's picture")
+        check(GameBackdrop.scene(for: "A", start: false, page: nil, kept: a) == a, "the way back: the picture the start had")
+        check(GameBackdrop.scene(for: "A", start: false, page: b, kept: a) == a, "the way back, the page on another game: still this one's")
+        check(GameBackdrop.scene(for: "A", start: false, page: nil, kept: b) == nil, "a picture kept from another game doesn't count")
+        check(GameBackdrop.fadeTime(scene: false) == 0.25 && GameBackdrop.fadeTime(scene: true) <= 0.5, "at the desk the fade is as quick as before")
+
         print(failures == 0 ? "✓ CurtainFade" : "\(failures) failed")
         exit(failures == 0 ? 0 : 1)
     }

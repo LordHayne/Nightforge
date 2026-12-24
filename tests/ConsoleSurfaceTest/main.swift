@@ -111,6 +111,16 @@ struct ConsoleSurfaceTest {
         check(plan.leaves(after: plan.longestWait, libraryThere: false), "but not for ever")
         check(plan.stillIn + plan.stillStands + plan.stillOut < plan.stands + plan.end, "with “Reduce motion” it is shorter, not longer")
 
+        // The way back, before the Mac sleeps.
+        for (name, span) in [("closeNight", plan.closeNight), ("closeMark", plan.closeMark), ("closeBeam", plan.closeBeam), ("closeSeam", plan.closeSeam),
+                             ("closeMetal", plan.closeMetal), ("closeBlack", plan.closeBlack)] {
+            check(span.length > 0 && span.to <= plan.closed, "\(name) takes time and has ended when the Mac is told to sleep")
+        }
+        check(plan.closeMark.to <= plan.closeBeam.from && plan.closeMark.to <= plan.closeSeam.from, "the light leaves an N that stands")
+        check(plan.closeBeam.to <= plan.closeBlack.to, "the light is gone before it's black")
+        check(plan.closed <= 1.5, "a good night, not a film")
+        check(plan.closeHolds < plan.closed / 2, "a press in time still calls the sleep off")
+
         guard failures == 0 else {
             print("\(failures) check(s) failed")
             exit(1)

@@ -32,6 +32,8 @@ NO_PAD_NEEDED = {
     ("SignInStage.swift", "Button(title) { model.switchSignInWay() }"): "only without a controller: with one, it's the hint that X presses",
     ("PadKeyboardView.swift", "Button(action: close)"): "the X for the mouse; B closes the keyboard (InputRouter)",
     ("PhoneSignInView.swift", 'L10n.t("New Code")'): "A asks for it once the old code has run out (InputRouter, checked below)",
+    ("ConsoleHome.swift", "Button { model.goLibrary() }"): "A on the row's last tile does the same (LibraryModel.activate)",
+    ("TourView.swift", "Button(action: press)"): "the tour's card: A goes on, B skips (InputRouter)",
     ("UpdatesPanel.swift", "Button { model.openUpdate(row.id) }"): "inside the row, whose own .padFocus runs the same action (checked below)",
 }
 
@@ -39,6 +41,8 @@ NO_PAD_NEEDED = {
 SHARED_NAMES = {
     "play": "the Home button and the game page's button: never on one page",
     "empty.rescan": "two branches of the empty library",
+    "noResults.clearFilters": "the library at the desk and in console mode: never both",
+    "top.update": "the top bar at the desk and console mode's header: never both",
 }
 
 problems, seen_allowed = [], set()

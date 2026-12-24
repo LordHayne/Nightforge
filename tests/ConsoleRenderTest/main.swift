@@ -230,6 +230,42 @@ func isMetal(_ c: (r: Int, g: Int, b: Int)) -> Bool { c.r > 72 && c.g > 72 && c.
     } else { check(false, "a picture behind Home") }
 }
 
+/// The curtain over console mode's picture: it stays, and the N and the name stand on enough night.
+@MainActor func curtain() async {
+    let size = CGSize(width: 1920, height: 1080)
+    let context = canvas(size)
+    for (x, value) in [(0, 0.9), (640, 0.5), (1280, 0.9)] as [(CGFloat, CGFloat)] {
+        context.setFillColor(CGColor(colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!, components: [value, value * 0.7, value * 0.4, 1])!)
+        context.fill(CGRect(x: x, y: 0, width: 640, height: 1080))
+    }
+    guard let picture = ConsoleArt.home(context.makeImage()!, aspect: 16 / 9) else { return check(false, "a picture behind Home") }
+    let state = GameBackdrop.State()
+    (state.game, state.stage) = ("A Game With A Long Name", .behind)
+    var pictures: [Pixels] = []
+    for (name, scene) in [("vorhang-konsole", GameBackdrop.Scene(game: state.game, picture: picture)), ("vorhang", nil)] {
+        state.scene = scene
+        let host = NSHostingView(rootView: BackdropView(state: state).environment(\.reduceMotion, true).environment(\.textScale, TextLevels.tv)
+            .frame(width: size.width, height: size.height).preferredColorScheme(.dark))
+        host.sizingOptions = []
+        let window = NSWindow(contentRect: CGRect(origin: CGPoint(x: -9000, y: -9000), size: size), styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        await pause(400)
+        let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 1920, pixelsHigh: 1080, bitsPerSample: 8, samplesPerPixel: 4,
+                                   hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+        rep.size = size
+        host.cacheDisplay(in: host.bounds, to: rep)
+        write(rep.cgImage!, name)
+        pictures.append(Pixels(rep.cgImage!))
+        window.contentView = nil
+    }
+    let (over, plain) = (pictures[0], pictures[1])
+    check(over.colour(1800, 200).r > 90, "the game's picture stays in sight on the curtain: \(over.colour(1800, 200))")
+    check(over.colour(1300, 420).r < 75, "around the N there is night over it: \(over.colour(1300, 420))")
+    check(plain.colour(1800, 200).r < 40, "at the desk the curtain is the plain night: \(plain.colour(1800, 200))")
+}
+
 @main
 struct ConsoleRenderTest {
     @MainActor static func main() async {
@@ -237,6 +273,7 @@ struct ConsoleRenderTest {
         art()
         await pages()
         await shelves()
+        await curtain()
         guard failures == 0 else {
             print("\(failures) check(s) failed")
             exit(1)

@@ -5,6 +5,7 @@ struct LibraryView: View {
     @EnvironmentObject private var model: LibraryModel
     @ObservedObject private var tv = TVLayout.shared
     @ObservedObject private var opening = ConsoleOpening.shared
+    @Environment(\.reduceMotion) private var reduceMotion
     @Environment(\.textScale) private var textScale
     /// The window's size, for console mode's pages.
     @State private var window = CGSize(width: 1920, height: 1080)
@@ -329,6 +330,8 @@ struct LibraryView: View {
                 if keepsLibrary {
                     ConsoleLibrary(metrics: metrics)
                         .modifier(ConsoleText())
+                        // L1 and R1 push the page: the library stands to the right of Home.
+                        .offset(x: model.route == .home && !reduceMotion ? metrics(90) : 0)
                         .modifier(SwipeLevel(route: .library, shown: model.showingLibrary))
                         .allowsHitTesting(model.showingLibrary)
                         .accessibilityHidden(!model.showingLibrary)
@@ -339,7 +342,7 @@ struct LibraryView: View {
                     ConsoleHome(metrics: metrics)
                         .modifier(ConsoleText())
                         .modifier(SwipeLevel(route: .home))
-                        .transition(.opacity)
+                        .transition(reduceMotion ? AnyTransition.opacity : AnyTransition.opacity.combined(with: .offset(x: -metrics(90))))
                 case .detail:
                     if let game = model.selected {
                         DetailLevel(game: game)

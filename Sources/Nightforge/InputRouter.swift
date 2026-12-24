@@ -1449,9 +1449,14 @@ final class InputRouter {
                     focus.clear()
                     return true
                 case .stay:
-                    if zone != nil { return false }
-                    if step.dx != 0 { model.move(step.dx) }
-                    return false
+                    if zone != nil || step.dx == 0 { return false }
+                    let place = model.homePlace
+                    model.move(step.dx)
+                    guard model.homePlace == place else { return false }
+                    // No further game that way: the row gives a little, once for a press however long it's held.
+                    ConsoleEdge.shared.push(step.dx)
+                    feel(.rowEnd)
+                    return true
                 }
             }
             if model.route == .home, !model.showsFirstStart, !model.allGames.isEmpty {
@@ -1506,7 +1511,7 @@ final class InputRouter {
         return false
     }
 
-    /// First step immediately, then a short pause, then fast repeat while held.
+    /// First step immediately, then a short pause, then fast repeat while held (PadRules.repeatPause).
     private func setHeld(_ step: Step) {
         guard step != held else { return }
         held = step
@@ -1515,20 +1520,20 @@ final class InputRouter {
         guard !step.isNone, model != nil, dialog == nil || padWindow != nil else { return }
 
         guard !perform(step) else { return }
-        repeatTimer = Timer.scheduledTimer(withTimeInterval: 0.38, repeats: false) { [weak self] _ in
-            MainActor.assumeIsolated { self?.startFastRepeat() }
-        }
+        repeatStep(1)
     }
 
-    private func startFastRepeat() {
-        guard !held.isNone else { return }
-        repeatTimer = Timer.scheduledTimer(withTimeInterval: 0.11, repeats: true) { [weak self] _ in
+    /// The `count`th step of a held direction, and the ones after it.
+    private func repeatStep(_ count: Int) {
+        let pause = PadRules.repeatPause(before: count, console: model?.consoleSurface == true)
+        repeatTimer = Timer.scheduledTimer(withTimeInterval: pause, repeats: false) { [weak self] timer in
             MainActor.assumeIsolated {
                 guard let self, !self.held.isNone else { return }
-                if self.perform(self.held) {
-                    self.repeatTimer?.invalidate()
-                    self.repeatTimer = nil
-                }
+                let done = self.perform(self.held)
+                // The step may have let go of everything, or begun another hold.
+                guard self.repeatTimer === timer else { return }
+                self.repeatTimer = nil
+                if !done { self.repeatStep(count + 1) }
             }
         }
     }

@@ -124,6 +124,10 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
       Epics Gratisspiel: beim letzten Feld der Reihe, „Alle Spiele“. Wenig Speicher: Zeile oben auf der Startseite. Launcher: Einstellungen › Stores.
 - [ ] **Eröffnung beim Wechsel in den Konsolenmodus und beim Start darin:** Variante A gewählt (Thomas 02:11: Das N wandert an seinen Platz), gebaut in
       `ConsoleOpening`. Zweieinhalb Sekunden, jede Taste beendet sie, mit „Bewegung reduzieren“ blendet nur das N. **Am Fernseher ansehen.**
+- [ ] **Weg ins Spiel, Haptik, Navigation, Gute Nacht** (Plan C, F, G, I; gebaut 24.12. auf `claude/konsole-flaeche-04`, `GameBackdrop.scene`,
+      `ConsoleGive`, `PadRules.repeatPause`, `PadHapticRules`, `ConsoleOpening.close`). Live ansehen: Bild bleibt beim Start und beim Zurückkommen
+      stehen (am MacBook mit Kerbe rückt es um rund 3 %, am Fernseher nicht), Reihe gibt am Rand nach, zwei Stöße beim Beenden, „Mac schlafen legen“ schließt
+      mit dem Licht und lässt sich in der ersten Sekunde mit einer Taste abbrechen. Schlafen selbst prüft Thomas.
 - [ ] **Hinweise nur beim fokussierten Eintrag** (Thomas 01:34, zugesagt 01:35): Zeilen zeigen Titel und Wert, die Erklärung erscheint beim Fokus oder unter der
       Maus. Warnungen und Zustände bleiben immer sichtbar. Einstellungen und Spiel-Einstellungen sind gebaut (`claude/hinweise-tour-fertig-04`,
       `RowHint.swift`, eine feste Zeile am Fuß des Blatts, `tests/RowHintTest`); offen: der Rest der Oberfläche und die Live-Probe mit Pad und Maus.

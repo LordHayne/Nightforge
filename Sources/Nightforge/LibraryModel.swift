@@ -3339,7 +3339,8 @@ final class LibraryModel: ObservableObject {
             // Only looked at, never asked for: macOS's question can't be answered with a pad.
             context.screenRecording = pids.isEmpty ? nil : CGPreflightScreenCaptureAccess()
             let actions = GameOverlay.Actions(
-                quit: {
+                quit: { [weak self] in
+                    self?.input.feel(.gameEnds)
                     LaunchHealth.playerQuit(game.gameID)
                     // Looked up again: the game may have started more processes since.
                     await Task.detached(priority: .userInitiated) {
@@ -5159,6 +5160,7 @@ final class LibraryModel: ObservableObject {
         GameDisplay.consoleModeChanged(on)
         watchConsoleFocus()
         guard on else {
+            GameBackdrop.pageScene = nil
             ConsoleOpening.shared.skip()
             return Toasts.shared.show(L10n.t("Console mode off."))
         }
@@ -5176,10 +5178,14 @@ final class LibraryModel: ObservableObject {
         let window = NSApp.windows.first { $0.title == "Nightforge" }
         guard consoleMode, ConsoleOpeningPlan.plays(turnedOn: !atStart, atStart: atStart, firstStart: showsFirstStart, gameOn: gameOnScreen,
                                                     starting: launchingID != nil, windowThere: atStart || window?.isVisible == true) else { return }
-        let still = Prefs.reduceMotion(system: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
-                                       stored: UserDefaults.standard.string(forKey: Prefs.Keys.reduceMotion) ?? "")
-        ConsoleOpening.shared.play(still: still, ready: { FullScreen.isOn },
-                                   libraryThere: { [weak self] in self.map { !$0.allGames.isEmpty || $0.showsFirstStart } ?? true })
+        ConsoleOpening.shared.play(still: Self.motionReduced, ready: { FullScreen.isOn },
+                                   libraryThere: { [weak self] in self.map { !$0.allGames.isEmpty || $0.showsFirstStart } ?? true },
+                                   stands: { [weak self] in self?.input.feel(.opening) })
+    }
+
+    private static var motionReduced: Bool {
+        Prefs.reduceMotion(system: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
+                           stored: UserDefaults.standard.string(forKey: Prefs.Keys.reduceMotion) ?? "")
     }
 
     private var consoleFocusWatch: Task<Void, Never>?
@@ -8368,7 +8374,11 @@ final class LibraryModel: ObservableObject {
         case .quitNightforge: Quit.now(by: "the power menu")
         case .restartNightforge: restartNightforge()
         case .sleepMac:
-            do { try sleepMac() } catch { GameLog.note("Couldn't put the Mac to sleep: \(error.localizedDescription)") }
+            let sleep = { [sleepMac] in
+                do { try sleepMac() } catch { GameLog.note("Couldn't put the Mac to sleep: \(error.localizedDescription)") }
+            }
+            // From the sofa the evening ends as it began: the light goes, then black (ConsoleOpening).
+            if consoleSurface { ConsoleOpening.shared.close(still: Self.motionReduced, then: sleep) } else { sleep() }
         }
     }
 

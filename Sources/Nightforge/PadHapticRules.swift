@@ -9,6 +9,12 @@ enum PadHapticRules {
         /// The overlay's buttons held: it builds towards the two seconds, which until now passed without a sign.
         case overlayHold
         case overlayOpens
+        /// Console mode's row has no further game that way.
+        case rowEnd
+        /// The N stands, in console mode's opening.
+        case opening
+        /// "Quit" in the in-game menu.
+        case gameEnds
         /// The on-screen keyboard: a thumb reached another key, and a key went down.
         case keyHover, keyTyped
     }
@@ -25,8 +31,9 @@ enum PadHapticRules {
         guard setting else { return false }
         switch moment {
         case .confirm: return inFront || overlay
-        case .keyHover, .keyTyped: return inFront
-        case .gameStart: return padUsedLast
+        case .keyHover, .keyTyped, .rowEnd: return inFront
+        case .opening: return inFront && padUsedLast
+        case .gameStart, .gameEnds: return padUsedLast
         case .overlayHold, .overlayOpens: return true
         }
     }
@@ -43,6 +50,13 @@ enum PadHapticRules {
                     Tap(time: 1.4, intensity: 0.55, sharpness: 0.5)]
         case .overlayOpens:
             return [Tap(time: 0, intensity: 0.9, sharpness: 0.8)]
+        case .rowEnd:
+            return [Tap(time: 0, intensity: 0.2, sharpness: 0.3)]
+        case .opening:
+            return [Tap(time: 0, intensity: 0.5, sharpness: 0.15)]
+        case .gameEnds:
+            // The start's two the other way round: it rises, this one falls away.
+            return [Tap(time: 0, intensity: 0.6, sharpness: 0.3), Tap(time: 0.14, intensity: 0.35, sharpness: 0.3)]
         case .keyHover:
             return [Tap(time: 0, intensity: 0.18, sharpness: 0.9)]
         case .keyTyped:

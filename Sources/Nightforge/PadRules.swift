@@ -3,6 +3,13 @@ import Foundation
 /// The pad's rules where they decide something (docs/ENTWURF-CONTROLLER.md, section 3), apart from
 /// the windows and views they act on, so they can be tested. InputRouter asks them.
 enum PadRules {
+    /// The pause before a held direction's `count`th repeat. Console mode's covers go quicker the longer it's held, down to
+    /// fourteen a second; at the desk they keep one pace.
+    static func repeatPause(before count: Int, console: Bool) -> TimeInterval {
+        if count <= 1 { return 0.38 }
+        return console ? max(0.07, 0.15 - 0.01 * Double(count - 2)) : 0.11
+    }
+
     /// What's open in front of the levels when B is pressed.
     struct Open: Equatable {
         var overlay = false

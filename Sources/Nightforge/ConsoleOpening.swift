@@ -14,12 +14,15 @@ final class ConsoleOpening: ObservableObject {
         case showing
         /// The N is on its way to the header, the page comes in.
         case leaving
+        /// The way back, before the Mac sleeps.
+        case closing
     }
 
     @Published private(set) var phase = Phase.none
     /// The light has set out: not before the window is where it will be (the start goes into full screen first).
     @Published private(set) var runs = false
     private var ended = -TimeInterval.infinity
+    private var closingSince = -TimeInterval.infinity
     private var task: Task<Void, Never>?
 
     /// The page behind it is there: false while the opening still hides it.
@@ -30,8 +33,9 @@ final class ConsoleOpening: ObservableObject {
         phase != .none || ProcessInfo.processInfo.systemUptime - ended < ConsoleOpeningPlan.pressBelongs
     }
 
-    /// `ready`: the window is in place. `libraryThere`: there is a page to go to.
-    func play(still: Bool, ready: @escaping @MainActor () -> Bool, libraryThere: @escaping @MainActor () -> Bool) {
+    /// `ready`: the window is in place. `libraryThere`: there is a page to go to. `stands`: the N is there, for the pad's motors.
+    func play(still: Bool, ready: @escaping @MainActor () -> Bool, libraryThere: @escaping @MainActor () -> Bool,
+              stands arrived: @escaping @MainActor () -> Void = {}) {
         guard phase == .none else { return }
         phase = .showing
         runs = false
@@ -42,7 +46,10 @@ final class ConsoleOpening: ObservableObject {
             runs = true
             let begun = ProcessInfo.processInfo.systemUptime
             let stands = still ? ConsoleOpeningPlan.stillStands : ConsoleOpeningPlan.stands
-            try? await Task.sleep(for: .seconds(stands))
+            try? await Task.sleep(for: .seconds(min(ConsoleOpeningPlan.metal.to, stands)))
+            guard !Task.isCancelled else { return }
+            arrived()
+            try? await Task.sleep(for: .seconds(max(0, stands - ConsoleOpeningPlan.metal.to)))
             while !Task.isCancelled, !ConsoleOpeningPlan.leaves(after: max(ConsoleOpeningPlan.stands, ProcessInfo.processInfo.systemUptime - begun),
                                                                 libraryThere: libraryThere()) {
                 try? await Task.sleep(for: .milliseconds(50))
@@ -55,9 +62,25 @@ final class ConsoleOpening: ObservableObject {
         }
     }
 
+    /// The same way back, then `sleep` in the dark. A press before that calls it off.
+    func close(still: Bool, then sleep: @escaping @MainActor () -> Void) {
+        guard phase == .none else { return sleep() }
+        phase = .closing
+        closingSince = ProcessInfo.processInfo.systemUptime
+        task = Task {
+            try? await Task.sleep(for: .seconds(still ? ConsoleOpeningPlan.stillOut : ConsoleOpeningPlan.closed))
+            guard !Task.isCancelled else { return }
+            sleep()
+            try? await Task.sleep(for: .seconds(ConsoleOpeningPlan.asleep))
+            guard !Task.isCancelled else { return }
+            finish()
+        }
+    }
+
     /// Any press: straight to the page.
     func skip() {
         guard phase != .none else { return }
+        if phase == .closing, ProcessInfo.processInfo.systemUptime - closingSince < ConsoleOpeningPlan.closeHolds { return }
         task?.cancel()
         finish()
     }
@@ -101,6 +124,7 @@ struct ConsoleOpeningView: View {
             view.show(metrics)
             if runs { view.come(still: still) }
             if phase == .leaving { view.leave(still: still) }
+            if phase == .closing { view.goDark(still: still) }
         }
     }
 }
@@ -115,6 +139,7 @@ final class ConsoleOpeningLayers: NSView {
     private let beam = CALayer()
     private let metal = CALayer()
     private let seam = CALayer()
+    private let black = CALayer()
     private(set) var metrics: ConsoleMetrics
     private var came = false
     private var left = false
@@ -124,12 +149,13 @@ final class ConsoleOpeningLayers: NSView {
         super.init(frame: CGRect(origin: .zero, size: metrics.size))
         layer = CALayer()
         wantsLayer = true
-        for part in [night, beam, metal, seam] {
+        black.backgroundColor = .black
+        for part in [night, beam, metal, seam, black] {
             part.actions = ["contents": NSNull(), "position": NSNull(), "bounds": NSNull(), "opacity": NSNull(), "transform": NSNull()]
             layer?.addSublayer(part)
         }
         beam.anchorPoint = CGPoint(x: 1, y: 0.5)
-        [beam, metal, seam].forEach { $0.opacity = 0 }
+        [beam, metal, seam, black].forEach { $0.opacity = 0 }
         draw()
     }
 
@@ -173,6 +199,7 @@ final class ConsoleOpeningLayers: NSView {
         let size = metrics.size
         let top = bounds.height > 0 ? bounds.height : size.height
         night.frame = CGRect(x: 0, y: 0, width: max(bounds.width, size.width), height: top)
+        black.frame = night.frame
         let centre = CGPoint(x: size.width / 2, y: top - 520 / 1080 * size.height)
         for part in [metal, seam] {
             part.bounds = CGRect(origin: .zero, size: markSize)
@@ -240,6 +267,24 @@ final class ConsoleOpeningLayers: NSView {
         fade(seam, [(plan.seamOut.from, 1), (plan.seamOut.to, 0)], from: now)
         fade(metal, [(plan.metalOut.from, 1), (plan.metalOut.to, 0)], from: now)
         fade(night, [(plan.nightOut.from, 1), (plan.nightOut.to, 0)], from: now)
+    }
+
+    /// The opening the other way round, for the night: the page goes, the light leaves, black.
+    func goDark(still: Bool) {
+        guard !left else { return }
+        left = true
+        let now = CACurrentMediaTime()
+        let plan = ConsoleOpeningPlan.self
+        if still {
+            for part in [night, black] { fade(part, [(0, 0), (plan.stillOut, 1)], from: now) }
+            return
+        }
+        fade(night, [(plan.closeNight.from, 0), (plan.closeNight.to, 1)], from: now)
+        fade(metal, [(plan.closeMark.from, 0), (plan.closeMark.to, 1), (plan.closeMetal.from, 1), (plan.closeMetal.to, 0)], from: now)
+        fade(seam, [(plan.closeMark.from, 0), (plan.closeMark.to, 1), (plan.closeSeam.from, 1), (plan.closeSeam.to, 0)], from: now)
+        fade(beam, [(plan.closeBeam.from, 0), (plan.closeBeam.from + 0.1, 1), (plan.closeBeam.to - 0.2, 1), (plan.closeBeam.to, 0)], from: now)
+        move(beam, over: plan.closeBeam, curve: CAMediaTimingFunction(controlPoints: 0.7, 0, 0.84, 0), from: now) { self.beamTransform(1 - $0) }
+        fade(black, [(plan.closeBlack.from, 0), (plan.closeBlack.to, 1)], from: now)
     }
 
     private func fade(_ part: CALayer, _ steps: [(TimeInterval, Float)], from begin: CFTimeInterval) {

@@ -74,6 +74,7 @@ struct ConsoleHome: View {
         .frame(height: metrics(294), alignment: .bottomLeading)
         .padding(.leading, metrics.side)
         .modifier(ConsoleMove(value: model.homePlace))
+        .modifier(ConsoleGive(far: metrics(16)))
     }
 
     /// The chosen one's frame stands back while the pad's highlight is in the header: never two bright ones.
@@ -116,13 +117,33 @@ struct ConsoleHome: View {
     }
 }
 
-/// The covers' own motion: quick and calm, only position, size and light; still with "Reduce motion".
+/// The row gives a little at its end and comes back: nothing more that way.
+struct ConsoleGive: ViewModifier {
+    let far: CGFloat
+    @ObservedObject private var edge = ConsoleEdge.shared
+    @Environment(\.reduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        let way = reduceMotion ? 0 : -CGFloat(edge.way) * far
+        content.keyframeAnimator(initialValue: CGFloat(0), trigger: edge.pushes) { row, shift in
+            row.offset(x: shift)
+        } keyframes: { _ in
+            KeyframeTrack {
+                CubicKeyframe(way, duration: 0.09)
+                SpringKeyframe(0, duration: 0.4, spring: .smooth(duration: 0.3))
+            }
+        }
+    }
+}
+
+/// The covers' own motion: a soft spring without a bounce, only position, size and light. A step on the way takes its speed
+/// along, so a held direction runs instead of jerking. Still with "Reduce motion".
 struct ConsoleMove<Value: Equatable>: ViewModifier {
     let value: Value
     @Environment(\.reduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
-        content.animation(reduceMotion ? nil : .timingCurve(0.2, 0.9, 0.25, 1, duration: 0.32), value: value)
+        content.animation(reduceMotion ? nil : .smooth(duration: 0.34), value: value)
     }
 }
 

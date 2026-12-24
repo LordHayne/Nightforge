@@ -171,6 +171,8 @@ struct ConsoleBackdrop: View {
 
     private func show(_ next: Shown?) {
         guard next != shown else { return }
+        // The curtain of this game's start stands on the same picture.
+        GameBackdrop.pageScene = next.flatMap { next in game.map { GameBackdrop.Scene(game: $0.name, picture: next.picture) } }
         withAnimation(.easeInOut(duration: shown == nil ? 0.2 : 0.35)) { shown = next }
     }
 }

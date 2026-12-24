@@ -1,3 +1,4 @@
+import Combine
 import CoreGraphics
 import Foundation
 
@@ -104,6 +105,20 @@ enum ConsoleShelf: CaseIterable, Equatable {
     }
 }
 
+/// The row's end was reached on Home: it gives a little and comes back (ConsoleGive).
+@MainActor
+final class ConsoleEdge: ObservableObject {
+    static let shared = ConsoleEdge()
+    /// How often, and which way last: 1 past the right end, -1 past the left one.
+    @Published private(set) var pushes = 0
+    private(set) var way = 0
+
+    func push(_ way: Int) {
+        self.way = way
+        pushes += 1
+    }
+}
+
 /// How the opening runs, in seconds (variant A, Thomas' choice of 24.12.2026: the light draws through the picture, the N
 /// comes out of it and goes to its place in the header, the page appears around it).
 enum ConsoleOpeningPlan {
@@ -127,6 +142,21 @@ enum ConsoleOpeningPlan {
     /// When the header's own N is there, under the one that lands.
     static let markIn = Span(from: 0.5, to: 0.6)
     static let end: TimeInterval = 1.15
+
+    // "Mac to sleep", the same way back: the night comes over the page, the light leaves the seam for where it came from,
+    // the N goes dark, then black.
+    static let closeNight = Span(from: 0, to: 0.4)
+    static let closeMark = Span(from: 0.1, to: 0.45)
+    static let closeBeam = Span(from: 0.45, to: 1.05)
+    static let closeSeam = Span(from: 0.45, to: 0.7)
+    static let closeMetal = Span(from: 0.6, to: 1)
+    static let closeBlack = Span(from: 0.75, to: 1.15)
+    /// Black from here on: the Mac is told to sleep.
+    static let closed: TimeInterval = 1.25
+    /// The black stays this long, so the page doesn't come back before the Mac is asleep; it wakes to the page.
+    static let asleep: TimeInterval = 4
+    /// A press calls the sleep off – not the one that chose it, still held.
+    static let closeHolds: TimeInterval = 0.45
 
     /// With "Reduce motion": the N fades in, stands and fades out with the night.
     static let stillIn: TimeInterval = 0.35

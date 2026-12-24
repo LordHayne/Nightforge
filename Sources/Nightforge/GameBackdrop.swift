@@ -51,7 +51,30 @@ enum GameBackdrop {
         /// Where on the page the screen is, from the page's top left: the page reaches beyond it (`GameBackdrop.spread`),
         /// and what's on it is laid out in here. nil: all of it.
         @Published var part: CGRect?
+        /// In console mode: the game's picture as Nightforge's page shows it, in the plain night's place.
+        @Published var scene: Scene?
     }
+
+    /// The picture behind console mode's page, and the game it belongs to.
+    struct Scene: Equatable {
+        let game: String
+        let picture: CGImage
+        static func == (a: Scene, b: Scene) -> Bool { a.game == b.game && a.picture === b.picture }
+    }
+
+    /// What stands behind Nightforge's page in console mode (ConsoleBackdrop); nil at the desk. The curtain takes it over:
+    /// as it comes the picture stays where it is, and only the words and the covers go.
+    static var pageScene: Scene?
+
+    /// The picture for a curtain of `game`: the page's if it shows this game, else for a start the plain night, and for the
+    /// way back the one the start had.
+    nonisolated static func scene(for game: String, start: Bool, page: Scene?, kept: Scene?) -> Scene? {
+        if let page, page.game == game { return page }
+        return start ? nil : kept.flatMap { $0.game == game ? $0 : nil }
+    }
+
+    /// How long the curtain fades. Over the same picture it's a change of the words, which may take its time.
+    nonisolated static func fadeTime(scene: Bool) -> TimeInterval { scene ? 0.45 : 0.25 }
 
     /// What the curtain says about Steam's question: its kind at the top, the way to answer in the bar.
     struct QuestionLook: Equatable {
@@ -428,7 +451,7 @@ enum GameBackdrop {
         }
         if strip.frame != frame || strip.contentView is NSHostingView<MenuBarStrip> == false {
             strip.setFrame(frame, display: false)
-            let host = NSHostingView(rootView: MenuBarStrip(screen: screen.frame.size, height: frame.height))
+            let host = NSHostingView(rootView: MenuBarStrip(state: state, screen: screen.frame.size, height: frame.height))
             host.sizingOptions = []
             strip.contentView = host
         }
@@ -501,7 +524,7 @@ enum GameBackdrop {
             }
             held = false
             coverMenuBar(false)
-            guard await fade(window, to: 0, over: 0.25) else { return }
+            guard await fade(window, to: 0, over: fadeTime(scene: state.scene != nil)) else { return }
             window.orderOut(nil)
             state.seen = false  // nothing moves on a page that's gone, whether or not macOS says so
             if let observer { NotificationCenter.default.removeObserver(observer) }
@@ -545,6 +568,8 @@ enum GameBackdrop {
                             gameOn: @escaping @MainActor () -> Bool) {
         guard let screen = screen ?? NSScreen.main else { return }
         hiding?.cancel()
+        let scene = scene(for: game, start: stage == .starting && (state.stage != .starting || !isRaised), page: pageScene, kept: state.scene)
+        if state.scene != scene { state.scene = scene }
         state.game = game
         if stage == .starting, state.stage != .starting || !isRaised {
             raisedAt = Date()
@@ -617,7 +642,7 @@ enum GameBackdrop {
         // Faded in where it wasn't up; from behind the game it's there at once, as it covers its end.
         if appearing {
             NSAnimationContext.runAnimationGroup { context in
-                context.duration = 0.25
+                context.duration = fadeTime(scene: scene != nil)
                 window.animator().alphaValue = 1
             }
         }
@@ -758,7 +783,7 @@ struct BackdropView: View {
 
     var body: some View {
         ZStack {
-            BrandNight()
+            CurtainGround(scene: state.scene)
             // One fade each way, between two pages that stand still.
             if state.stage == .starting && state.steamAsks {
                 SteamQuestionFrame(game: state.game, wayOut: state.wayOut, question: state.question, seam: state.seam)
@@ -1022,13 +1047,39 @@ private struct BrandNight: View {
     }
 }
 
+/// What the curtain stands on: the night, or in console mode the game's picture as the page had it, with more night where the
+/// N and the name stand. One still picture and one still gradient: nothing on it moves or is worked out again.
+private struct CurtainGround: View {
+    let scene: GameBackdrop.Scene?
+
+    var body: some View {
+        if let scene {
+            GeometryReader { geometry in
+                Image(decorative: scene.picture, scale: 1)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: geometry.size.width, height: geometry.size.height)
+                    .clipped()
+                    .overlay {
+                        EllipticalGradient(stops: [.init(color: Theme.night.opacity(0.86), location: 0), .init(color: Theme.night.opacity(0.7), location: 0.4),
+                                                   .init(color: Theme.night.opacity(0.34), location: 1)],
+                                           center: UnitPoint(x: 0.5, y: 0.5), startRadiusFraction: 0, endRadiusFraction: 0.62)
+                    }
+            }
+        } else {
+            BrandNight()
+        }
+    }
+}
+
 /// The page's upper edge, as it lies under the menu bar (GameBackdrop.coverMenuBar): the same night at the same place.
 private struct MenuBarStrip: View {
+    @ObservedObject var state: GameBackdrop.State
     let screen: CGSize
     let height: CGFloat
 
     var body: some View {
-        BrandNight()
+        CurtainGround(scene: state.scene)
             .frame(width: screen.width, height: screen.height)
             .frame(width: screen.width, height: height, alignment: .top)
             .clipped()
