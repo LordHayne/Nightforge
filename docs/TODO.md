@@ -515,7 +515,6 @@ ist (`Game.takesNow`), und Epic-Spiele nach einem Update mit ihrem Ordner statt 
   Mit „Größerer Text“ wird das Blatt am Fernseher breiter. Im Konsolenmodus bietet das Schnellmenü nichts mehr an, was im Finder endet.
 - [ ] Live: L3+R3 am Fernseher (alle Karten mit dem Pad erreichbar), Download-Karte während eines Downloads, bei „Startet nicht?“
   „Spiel beenden“ und dann Ⓑ, Schnellmenü während eines Starts, Update-Liste während eines echten Steam-Updates.
-- [ ] 44 Texte in `Strings.swift` nennt kein Code mehr, meist Reste früherer Vorhänge. Vor dem Aufräumen prüfen, ob die Online-Listen einen davon brauchen.
 
 **Einstellungen neu geordnet (23.12., Thomas: „ja zu den einstellungen“):** kürzere Texte, Gruppen „Spiele“, „Nightforge“,
 „Konsolenmodus“, „Grafik“, „Beim Spielen“, „Mac“; „Schön & flüssig“ heißt „Bild automatisch optimieren“; „Beim Anmelden
@@ -6092,3 +6091,11 @@ wird angepasst.
 - **`engine/patches`:** Die Patches werden in Glob-Reihenfolge angewendet (`frame-log` baut auf `metalfx-fit-window`
   auf, sortiert aber davor). Nummerieren und eine README mit Upstream-Stand anlegen; ein Umbenennen löst auf `main`
   einen neuen Grafik-Build aus.
+
+## Audit 0.4: Texte, Barrierefreiheit, Lesbarkeit am Fernseher (24.12., `docs/AUDIT-0.4-TEXTE.md`)
+
+- [ ] Thomas: sechs Richtungsfragen mit Vorher/Nachher (graue Schrift auf dem Glas, Cover-Zeichen, Hinweis bei stehendem Bild, „sendet von selbst
+      nichts“, zwei Sätze im Versionstext, FAQ).
+- [ ] Live: VoiceOver einmal mit den Ohren, dazu „Transparenz reduzieren“ und „Kontrast erhöhen“ je einmal einschalten (zusammen 10 min).
+- [ ] Spielmenü: In der Download-Zeile nur den Namen kürzen, nicht die Restzeit („Kingdom Come: D…och 1 Std., 30 Min.“).
+- [ ] Nach 0.4.0: `HintBar` für VoiceOver Taste und Wort zusammen lesen lassen; Epics Grund bei einer abgelehnten Anmeldung übersetzen.
