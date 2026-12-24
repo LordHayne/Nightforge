@@ -169,6 +169,7 @@ struct DownloadsPanel: View {
             HStack {
                 Text(L10n.t("Downloads"))
                     .displayFont(16)
+                    .accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button { model.showingDownloads = false } label: {
                     Image(systemName: "xmark")
@@ -199,6 +200,7 @@ struct DownloadsPanel: View {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Image(systemName: sentence.symbol)
                         .foregroundStyle(sentence.action == nil ? Theme.muted : Theme.sodium)
+                        .accessibilityHidden(true)
                     Text(Self.styled(sentence))
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -254,9 +256,11 @@ struct DownloadsPanel: View {
                 DownloadBar(fraction: fraction(game), resting: resting(game))
                 statusLines(line(game))
             }
+            .accessibilityElement(children: .combine)  // before its "Cancel", not half of it after
             if model.canUninstall(game) {
                 Button(L10n.t("Cancel")) { model.requestUninstall(game) }
                     .buttonStyle(GlassTextButtonStyle(small: true))
+                    .accessibilityLabel([L10n.t("Cancel"), game.name].joined(separator: ", "))
                     .padFocus("downloads.cancel.\(game.id)", cornerRadius: 15, activate: { model.requestUninstall(game) })
             }
         }
@@ -288,9 +292,11 @@ struct DownloadsPanel: View {
                 DownloadBar(fraction: move.phase == .copying ? move.fraction : move.phase == .finishing ? 1 : nil)
                 statusLines(moveLine(move))
             }
+            .accessibilityElement(children: .combine)
             if move.phase != .finishing {
                 Button(L10n.t("Cancel")) { model.cancelMove() }
                     .buttonStyle(GlassTextButtonStyle(small: true))
+                    .accessibilityLabel([L10n.t("Cancel"), move.game.name].joined(separator: ", "))
                     .padFocus("downloads.cancelMove", cornerRadius: 15, activate: { model.cancelMove() })
             }
         }

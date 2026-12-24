@@ -211,7 +211,7 @@ private struct StageCover: View {
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Theme.sodium, lineWidth: front ? 3 : 0))
         .shadow(color: .black.opacity(front ? 0.6 : 0.3), radius: front ? 34 : 10, y: front ? 20 : 6)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(game.name)
+        .accessibilityLabel(CoverCard.spoken(game, running: false, updating: updates.list.loading(game.gameID) != nil))
         .accessibilityAddTraits(front ? [.isButton, .isSelected] : .isButton)
         .task(id: game.id) {
             cover = await ArtworkStore.shared.image(for: game, kind: .cover)

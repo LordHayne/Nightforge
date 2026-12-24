@@ -258,6 +258,7 @@ struct UpdatesPanel: View {
                 Button(L10n.t("Cancel")) { cancel(row) }
                     .buttonStyle(GlassTextButtonStyle(small: true))
                     .fixedSize()
+                    .accessibilityLabel([L10n.t("Cancel"), row.name].joined(separator: ", "))
                     .padFocus("\(Self.rowID(row.id)).cancel", cornerRadius: 15, activate: { cancel(row) })
             }
         }

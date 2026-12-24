@@ -444,11 +444,13 @@ struct SectionTitle: View {
     init(_ title: String) { self.title = title }
 
     var body: some View {
-        Text(title)
+        // The capitals are for the eye: VoiceOver may spell a short word in them. `textCase` puts them on its label too.
+        Text(title.localizedUppercase)
             .font(size: 11, weight: .semibold)
             .tracking(1.6)
-            .textCase(.uppercase)
             .foregroundStyle(Theme.muted)
+            .accessibilityLabel(title)
+            .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -575,6 +577,8 @@ private struct GlassCheckboxRow<Label: View>: View {
 /// The design's text field: a dark well in the glass, a sodium rim while typing. A on the pad
 /// puts the cursor in it.
 struct GlassTextField: View {
+    /// What belongs in it, for VoiceOver: the title beside it is a text of its own.
+    let name: String
     let prompt: String
     @Binding var text: String
     let id: String
@@ -587,6 +591,7 @@ struct GlassTextField: View {
             .font(size: 14, design: monospaced ? .monospaced : .default)
             .foregroundStyle(Theme.ink)
             .focused($focused)
+            .accessibilityLabel(name)
             .padding(.horizontal, 14)
             .frame(height: 40)
             .background(.black.opacity(0.25), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -633,6 +638,7 @@ struct GlassProgressBar: View {
         }
         .frame(height: height)
         .accessibilityElement()
+        .accessibilityLabel(L10n.t("Progress"))
         .accessibilityValue(Format.percent(Int((value * 100).rounded())))
     }
 }

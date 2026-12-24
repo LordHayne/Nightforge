@@ -154,6 +154,7 @@ private struct BattleNetOfferRow: View {
             Spacer(minLength: 8)
             Button(label, action: act)
                 .buttonStyle(GlassTextButtonStyle(small: true))
+                .accessibilityLabel([label, offer.name].joined(separator: ", "))
                 .padFocus("battleNetInstall.\(offer.code)", cornerRadius: 17, activate: act)
         }
         .task { cover = await BattleNetCovers.shared.cover(code: offer.code) }

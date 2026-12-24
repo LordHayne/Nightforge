@@ -1585,6 +1585,7 @@ struct GameDetail: View {
             // and the top bar jumps between Home and the library.
             .frame(minHeight: 80, maxHeight: compact ? 150 : 170, alignment: .bottomLeading)
             .accessibilityLabel(game.name)
+            .accessibilityAddTraits(.isHeader)
             }
 
             // Why it's a good start, in one sentence – only for a game nobody has played here yet.
@@ -1931,7 +1932,7 @@ private struct StoreChoiceRow: View {
                     .foregroundStyle(Theme.muted)
                 // In the stores' own order, so the choice doesn't move the segments.
                 Segmented(options: Provider.allCases.filter(game.providers.contains).map { ($0, $0.label, nil) },
-                          selection: game.provider, id: "detail.store") { model.chooseStore($0, for: game) }
+                          selection: game.provider, name: L10n.t("Start through"), id: "detail.store") { model.chooseStore($0, for: game) }
             }
             Label(L10n.t("Saves stay with each store."), systemImage: "externaldrive.badge.icloud")
                 .font(size: 13, weight: .medium)
@@ -2070,6 +2071,7 @@ private struct Stat: View {
                 .lineLimit(1)
         }
         .fixedSize()  // its own width: FlowRow moves it to the next line instead of squeezing it
+        .accessibilityElement(children: .combine)  // "Size, 60 GB": read by themselves, the labels came first and the values after
     }
 }
 

@@ -228,6 +228,7 @@ struct LibraryRevealView: View {
             Image(systemName: level.symbol)
                 .foregroundStyle(level.color)
                 .frame(width: 20)
+                .accessibilityHidden(true)  // the words beside it say it; a check mark would read the line as "selected"
             VStack(alignment: .leading, spacing: 3) {
                 Text("\(count) · \(level.label)").font(size: 15, weight: .semibold).monospacedDigit()
                 Text(text)
