@@ -19,12 +19,14 @@
 #import <QuartzCore/QuartzCore.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
+#include <mach-o/dyld.h>
 #include <notify.h>
 #include <stdatomic.h>
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
+#include "d3dmetal-pace.h"
 #include "frame-watch.h"
 #include "play-permit.h"
 
@@ -238,13 +240,15 @@ static int windowsOver(NSWindow *window, int *nightforge) {
     return count;
 }
 
+/// A line whenever the state or anything that may stand in its way changes. Only the state at first: God of War's one line
+/// was from the second a browser lay in front, and what was true as the player played stayed unsaid (24.12.2026).
 static void sayHowItShows(CAMetalLayer *metal, NSWindow *window) {
-    static char last[64];
-    char status[64];
+    static char last[768];
+    static int lines, looks, above, nightforge;
+    static BOOL wasActive;
+    char status[64], now[768];
     nightforge_display_status(metal, status, sizeof status);
-    if (!strcmp(status, last)) return;
-    strlcpy(last, status, sizeof last);
-    int image = 0, colour = 0, over = 0, nightforge = 0;
+    int image = 0, colour = 0, over = 0;
     CALayer *child = metal;
     for (CALayer *up = metal.superlayer; up; child = up, up = up.superlayer) {
         if (up.contents) image = 1;
@@ -253,19 +257,60 @@ static void sayHowItShows(CAMetalLayer *metal, NSWindow *window) {
         for (NSUInteger i = index == NSNotFound ? up.sublayers.count : index + 1; i < up.sublayers.count; i++)
             if (paints(up.sublayers[i], 0)) over++;
     }
-    int above = windowsOver(window, &nightforge);
+    // The list of windows costs more than all the rest: every fifth look, and at once as the game comes to the front.
+    BOOL active = [NSApp isActive];
+    if (looks++ % 5 == 0 || active != wasActive) above = windowsOver(window, &nightforge);
+    wasActive = active;
     CGSize drawable = metal.drawableSize, screen = window.screen.frame.size;
-    const char *program = nightforge_play_program(), *name = program ? strrchr(program, '\\') : NULL;
-    char line[768];
-    int length = snprintf(line, sizeof line,
-        "[nightforge-display] %s: at %ld %s drawable %.0fx%.0f format %lu opaque %d fbonly %d edr %d window %.0fx%.0f screen %.0fx%.0f "
-        "screens %lu level %ld wineimage %d framecolour %d over %d above %d nightforge %d active %d\n",
-        name ? name + 1 : "?", (long)time(NULL), status, drawable.width, drawable.height, (unsigned long)metal.pixelFormat,
+    NSString *space = metal.colorspace ? [(NSString *)CGColorSpaceCopyName(metal.colorspace) autorelease] ?: @"unnamed" : @"none";
+    if ([space hasPrefix:@"kCGColorSpace"]) space = [space substringFromIndex:13];
+    snprintf(now, sizeof now,
+        "%s drawable %.0fx%.0f format %lu opaque %d fbonly %d edr %d window %.0fx%.0f screen %.0fx%.0f "
+        "screens %lu level %ld wineimage %d framecolour %d over %d above %d nightforge %d active %d "
+        "space %s sync %d pictures %lu transaction %d scale %.1f of %.1f",
+        status, drawable.width, drawable.height, (unsigned long)metal.pixelFormat,
         metal.opaque, metal.framebufferOnly, metal.wantsExtendedDynamicRangeContent, window.frame.size.width, window.frame.size.height,
         screen.width, screen.height, (unsigned long)[NSScreen screens].count, (long)window.level, image, colour, over, above,
-        nightforge, [NSApp isActive]);
+        nightforge, active, space.UTF8String, metal.displaySyncEnabled, (unsigned long)metal.maximumDrawableCount,
+        metal.presentsWithTransaction, metal.contentsScale, window.backingScaleFactor);
+    if (!strcmp(now, last) || lines >= 200) return;
+    strlcpy(last, now, sizeof last);
+    lines++;
+    const char *program = nightforge_play_program(), *name = program ? strrchr(program, '\\') : NULL;
+    char line[1024];
+    int length = snprintf(line, sizeof line, "[nightforge-display] %s: at %ld %s\n", name ? name + 1 : "?", (long)time(NULL), now);
     // One write: wine.log is shared by every program of the session.
     if (length > 0) (void)write(2, line, MIN((size_t)length, sizeof line - 1));
+}
+
+// MARK: - Two tries for Direct on D3DMetal
+
+// On the same TV Sandrock (DXMT, 8 bits, blue first) was Direct and God of War (D3DMetal, 10 bits, red first) wasn't, with
+// everything else alike (24.12.2026). Left are the picture's format and its colour space. Each try is a hidden switch of its
+// own; only a layer's public properties are set, and only in a process that has D3DMetal.
+
+static BOOL hasD3DMetal(void) {
+    static BOOL found;
+    for (uint32_t i = 0; !found && i < _dyld_image_count(); i++) found = nightforge_is_d3dmetal(_dyld_get_image_name(i));
+    return found;
+}
+
+static void plainColour(CAMetalLayer *metal) {
+    if (metal && metal.colorspace && hasD3DMetal()) metal.colorspace = NULL;
+}
+
+static void (*originalSetPixelFormat)(id, SEL, MTLPixelFormat);
+
+static void blueFirst(id self, SEL _cmd, MTLPixelFormat format) {
+    originalSetPixelFormat(self, _cmd, format == MTLPixelFormatRGB10A2Unorm && hasD3DMetal() ? MTLPixelFormatBGR10A2Unorm : format);
+}
+
+/// Before the game makes its picture: what draws into it is built for the format it has then.
+static void wantBlueFirst(void) {
+    Method set = class_getInstanceMethod(NSClassFromString(@"CAMetalLayer"), @selector(setPixelFormat:));
+    if (!set) return;
+    originalSetPixelFormat = (void *)method_getImplementation(set);
+    method_setImplementation(set, (IMP)blueFirst);
 }
 
 // MARK: - Wine's own picture of the window
@@ -309,7 +354,7 @@ static void look(void);
 /// A look every second while the line shows, every two while something else has to be kept or read, none otherwise.
 static void keepBeat(void) {
     BOOL line = asked == 1 && !hasAppleHUD();
-    BOOL needed = line || (allowed & (NIGHTFORGE_PLAY_LOOK | NIGHTFORGE_PLAY_CLEAR | NIGHTFORGE_PLAY_FRAMES)) || (asked == 0 && hasAppleHUD());
+    BOOL needed = line || (allowed & (NIGHTFORGE_PLAY_LOOK | NIGHTFORGE_PLAY_CLEAR | NIGHTFORGE_PLAY_FRAMES | NIGHTFORGE_PLAY_COLOUR)) || (asked == 0 && hasAppleHUD());
     int seconds = !needed ? 0 : line ? 1 : 2;
     if (seconds == beatSeconds) return;
     beatSeconds = seconds;
@@ -334,6 +379,7 @@ static void look(void) {
             if ((allowed & NIGHTFORGE_PLAY_FRAMES) && metal) nightforge_watch_frames(metal.device, nightforge_play_program());
             followDisplay(metal, window);
             if (allowed & NIGHTFORGE_PLAY_CLEAR) clearBelow(metal, window);
+            if (allowed & NIGHTFORGE_PLAY_COLOUR) plainColour(metal);
             if ((allowed & NIGHTFORGE_PLAY_LOOK) && metal) sayHowItShows(metal, window);
         } @catch (id exception) {}
     }
@@ -345,6 +391,7 @@ static void begin(void) {
     begun = YES;
     allowed = nightforge_play_allows();
     if (!allowed) return;
+    if (allowed & NIGHTFORGE_PLAY_FORMAT) wantBlueFirst();
     if (allowed & NIGHTFORGE_PLAY_DISPLAY) {
         // Only what is posted from now on: the state from before is another game's.
         int token = 0;

@@ -185,11 +185,18 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
 **Direkt aufs Display, für jedes Spiel** (Thomas 24.12.: „immer direkt … und nicht composited“, 01:03: für Windows- und Mac-Spiele, Anti-Cheat ausgenommen; Ziel seit dem 3.11.):
 - [ ] God of War, Hogwarts, Guardians und Control zeigen auf D3DMetal „Composited“. Bei God of War am 24.12. war es weder die Größe (1920×1080 auf
       1920×1080) noch der Vorhang (seit 00:57:25 unten) noch das Menü (nicht offen).
-- [ ] **Hauptverdacht:** Im Spielfenster malen zwei Ebenen von Wine mit, das Fensterbild in der Ebene von `WineContentView` und die Hintergrundfarbe des
-      Rahmens. Bei mtld3d (#1123, #1150) wurde aus Composited Direct, sobald beide leer waren; Größe, Fensterebene und randlos oder Vollbild zählten nicht.
-- [ ] **Eingespielt am 24.12. 01:51 (5bf7aaa0), noch in keinem Spiel gesehen:** `wrapper/game-window.m` in `hide-steam-dock.dylib` liest den Zustand alle 2 s und schreibt
-      bei jedem Wechsel eine Zeile `[nightforge-display]` (Schalter `direct.look`), und leert auf Wunsch Wines Fensterbild und Rahmenfarbe, solange das Bild
-      des Spiels das Fenster deckt (`direct.clear`). Beide aus, bis sie gemessen sind. Erlaubnis je Start (`PlayPermit`), nie bei Anti-Cheat.
+- [x] **Gegenprobe am Fernseher, 24.12. 01:53–01:58 (5bf7aaa0):** Sandrock (DXMT, 8 Bit, BGRA8) ist Direct, God of War (D3DMetal, 10 Bit, RGB10A2)
+      `composited 0xffff00120017`. Sonst ist alles gleich: 1920×1080, zwei Bildschirme, HDR aus, Wines Fensterbild und Rahmenfarbe leer. Damit scheiden der
+      Fernseher, der zweite Bildschirm und Nightforges eigenes Fenster darüber aus. Für God of War widerlegt ist auch der frühere Hauptverdacht aus mtld3d
+      (#1123, #1150: Wines Fensterbild). Das Leeren (`direct.clear`) wirkt, half hier aber nicht.
+- [ ] **Neuer Verdacht: Bildformat oder Farbraum von D3DMetal.** Zwei Versuche in `wrapper/game-window.m`, nur in Prozessen mit D3DMetal, je ein versteckter
+      Schalter: `direct.tryColour` (Bild ohne Farbraum), `direct.tryFormat` (10 Bit in macOS' eigener Reihenfolge, BGR10A2; Rot und Blau können dabei
+      vertauscht sein, also erst selbst mit Bild ansehen). Geschrieben, noch nicht übersetzt. Was hilft, wird eine Regel ohne Schalter.
+- [ ] **60 Bilder fest in God of War ohne jedes Limit** („Am schnellsten“, `FrameRateLimit=0`, `Vsync=Off`): Am Fernseher liegt es nicht, Sandrock lief dort mit
+      137 bis 168. Entweder hält Composited den Takt (das Spiel wartet auf ein freies Bild), oder das Spiel bremst selbst. Die Messung `play.frames` schreibt
+      dafür jetzt auch, wie oft das Spiel ein Bild verlangt und wie lange es darauf wartet. Bisher kam ohne Vsync 74 s lang gar keine Zeile.
+- [ ] Die Zeile `[nightforge-display]` (Schalter `direct.look`) kommt jetzt bei jeder Änderung, auch bei Vordergrund, Fensterebene und Fenstern darüber, und nennt
+      Farbraum, Vsync, Zahl der Bilder und Skalierung. Erlaubnis je Start (`PlayPermit`), nie bei Anti-Cheat.
 - [ ] **Testrunde in der Nacht zum 24.12.** (nach Heinzels „frei“): 18 Windows- und 3 Mac-Spiele, vorher und nachher, mit Grafikweg, als Tabelle.
 - [ ] Prüfung bei jedem normalen Start: `displayCompositingInternalStatus` ist nicht öffentlich. Thomas erlaubte es am 3.11. für Messläufe; sein Ja für das
       normale Spielen kam am 24.12. um 01:02 über Heinzel, er soll es selbst bestätigen. Fehlt die Funktion oder ändert sie sich, steht „unknown“ im

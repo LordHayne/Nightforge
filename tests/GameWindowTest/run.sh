@@ -42,7 +42,7 @@ for source in wrapper/play-permit.c wrapper/game-window.m wrapper/one-screen.c w
   case "$line" in *" $source"*) ;; *) echo "✗ build.sh doesn't build $source into hide-steam-dock.dylib"; exit 1 ;; esac
 done
 NAME="io.github.lordhayne.nightforge.hud-test.$$"
-eval "$(echo "$line" | sed -e "s|-o \"\$OUT/Contents/Resources/hide-steam-dock.dylib\"|-o \"\$WORK/hide-steam-dock.dylib\" -DNIGHTFORGE_HUD_NAME='\"$NAME\"'|")"
+eval "$(echo "$line" | sed -e "s|-o \"\$OUT/Contents/Resources/hide-steam-dock.dylib\"|-o \"\$WORK/hide-steam-dock.dylib\" -DNIGHTFORGE_HUD_NAME='\"$NAME\"' -DNIGHTFORGE_FRAME_LINE_SECONDS=3|")"
 clang -arch x86_64 -fobjc-arc -mmacosx-version-min=13.0 -O2 -Wall -framework AppKit -framework Metal -framework QuartzCore \
   -o "$WORK/host" tests/GameWindowTest/host.m
 
@@ -68,6 +68,13 @@ printf '8\nC:\\Games\\Test Game\n' > "$FOLDER/play-permit"
 play "$WORK/frames" "$GAME"
 if grep -q '^\[nightforge-frames\] game.exe: at [0-9]* watching, 5 of 5 calls that build shaders$' "$WORK/frames.log"; then
   echo "✓ measuring: Metal has every call the watch wants"; else echo "✗ measuring:"; grep nightforge-frames "$WORK/frames.log" || true; failed=1; fi
+if grep -Eq '^\[nightforge-frames\] game.exe: at [0-9]+ 3 s, .* asked [1-9][0-9]* times, 99% within [0-9]+, 99.9% within [0-9]+, longest gap [0-9]+ ms, waited [0-9.]+ ms a frame, at most [0-9]+ ms$' "$WORK/frames.log"; then
+  echo "✓ … and its line comes for what the game asked for, shown or not"; else echo "✗ no line of what the game asked for:"; grep nightforge-frames "$WORK/frames.log" || true; failed=1; fi
+# Everything of the two tries but D3DMetal: a game on another way keeps its colour space and format.
+printf '50\nC:\\Games\\Test Game\n' > "$FOLDER/play-permit"
+play "$WORK/look" "$GAME" HOST_PICTURE=1
+if grep -Eq '^\[nightforge-display\] game.exe: at [0-9]+ .* format 90 .* space SRGB sync 1 pictures [23] transaction 0 scale [0-9.]+ of [0-9.]+$' "$WORK/look.log"; then
+  echo "✓ how the picture reaches the screen, with its format and colour space; without D3DMetal both stay"; else echo "✗ the look:"; grep nightforge-display "$WORK/look.log" || true; failed=1; fi
 rm "$FOLDER/play-permit"
 play "$WORK/without" "$GAME"
 same "no permit (an anti-cheat): asked, and nothing happens" "$(tr '\n' '|' < "$WORK/without")" "up|no line, hud -|"

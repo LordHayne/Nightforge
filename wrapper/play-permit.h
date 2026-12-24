@@ -8,6 +8,9 @@
 #define NIGHTFORGE_PLAY_DISPLAY 1  // the performance display or Nightforge's own line, as the player switches it
 #define NIGHTFORGE_PLAY_LOOK 2     // reads whether the picture is Direct, and says it in the log
 #define NIGHTFORGE_PLAY_CLEAR 4    // takes Wine's own picture of the window away where the game's covers it
+// Two tries for Direct in a game on D3DMetal, one at a time, to be measured (game-window.m):
+#define NIGHTFORGE_PLAY_COLOUR 16  // its picture carries no colour space, so macOS converts nothing
+#define NIGHTFORGE_PLAY_FORMAT 32  // its 10-bit picture in the order macOS's own have, blue first
 #define NIGHTFORGE_PLAY_FRAMES 8   // measuring: each frame's time on the screen and the shaders built meanwhile (frame-watch.m)
 
 // What the permit file allows the program this process runs, 0 for nothing: no file (a game with an anti-cheat or a

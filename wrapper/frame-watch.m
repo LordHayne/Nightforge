@@ -10,8 +10,12 @@
 // - Each command buffer says when the GPU began and ended it (GPUStartTime, public). Counted up to the frame shown next,
 //   overlaps once: a frame or two apart from the one it belongs to, near enough for a long one.
 //
+// - What the game asked for counts too, shown or not. God of War with its Vsync off held 60 FPS and macOS named no time for
+//   a single frame (24.12.2026): how long it waited for a free picture says whether the way to the screen holds it back or
+//   the game itself.
+//
 // Every minute a line with the spread, and one for each frame over 50 ms, 40 a minute at most:
-//   [nightforge-frames] game: at 1766534472 60 s, 3580 frames, 95% 17, 99% 18, 99.9% 121 ms, longest 326 ms, over 25 ms 9, dropped 0, gpu 12.4 ms a frame, shaders 14 in 402 ms
+//   [nightforge-frames] game: at 1766534472 60 s, 3580 frames, 95% 17, 99% 18, 99.9% 121 ms, longest 326 ms, over 25 ms 9, dropped 0, gpu 12.4 ms a frame, shaders 14 in 402 ms, asked 3581 times, 99% within 18, 99.9% within 119, longest gap 320 ms, waited 6.1 ms a frame, at most 17 ms
 //   [nightforge-frames] game: at 1766534460 long 326 ms, asked for after 310 ms, gpu 12 ms, shaders 3 in 291 ms, longest 210 ms
 
 #import <Foundation/Foundation.h>
@@ -25,12 +29,18 @@
 #include <unistd.h>
 #include "frame-watch.h"
 
+/// How often the minute's line comes; a test doesn't wait that long.
+#ifndef NIGHTFORGE_FRAME_LINE_SECONDS
+#define NIGHTFORGE_FRAME_LINE_SECONDS 60
+#endif
+
 typedef struct { uint32_t count; double all, longest; } Built;
 
 static os_unfair_lock lock = OS_UNFAIR_LOCK_INIT;
-static nightforge_frame_times times;
+static nightforge_frame_times times, asks;  // between two frames shown, and between two asked for
 static Built sinceFrame, sinceLine;
 static double shownLast, askedLast, lineSince;
+static double askLast, waited, waitedLongest;
 static double gpuUntil, gpuSinceFrame, gpuSinceLine;  // seconds
 static int longLines;
 static char name[128];
@@ -40,15 +50,14 @@ static void say(const char *line, int length, size_t size) {
 }
 
 static void shown(double at, double asked) {
-    char minute[384], one[256];
-    int minuteLength = 0, oneLength = 0;
+    char one[256];
+    int oneLength = 0;
     os_unfair_lock_lock(&lock);
     if (at <= 0) {
         times.dropped++;
         os_unfair_lock_unlock(&lock);
         return;
     }
-    if (!lineSince) lineSince = at;
     double gap = shownLast ? (at - shownLast) * 1000 : 0;
     if (gap > 0) {
         nightforge_frame_add(&times, gap);
@@ -63,23 +72,41 @@ static void shown(double at, double asked) {
     }
     sinceFrame = (Built){0};
     gpuSinceFrame = 0;
-    if (at - lineSince >= 60) {
+    os_unfair_lock_unlock(&lock);
+    say(one, oneLength, sizeof one);
+}
+
+/// A frame the game asked for at `asked` and got a picture for at `got`. The minute's line comes from here, not from the
+/// frames shown: it's due as well when none ever is.
+static void askedFor(double asked, double got) {
+    char minute[640];
+    int length = 0;
+    os_unfair_lock_lock(&lock);
+    if (!lineSince) lineSince = asked;
+    if (askLast) nightforge_frame_add(&asks, (asked - askLast) * 1000);
+    askLast = asked;
+    double wait = (got - asked) * 1000;
+    waited += wait;
+    if (wait > waitedLongest) waitedLongest = wait;
+    if (asked - lineSince >= NIGHTFORGE_FRAME_LINE_SECONDS && asks.frames) {
         uint32_t late = 0;
         for (int i = 25; i < NIGHTFORGE_FRAME_BINS; i++) late += times.bins[i];
-        minuteLength = snprintf(minute, sizeof minute,
-            "[nightforge-frames] %s: at %ld %.0f s, %u frames, 95%% %d, 99%% %d, 99.9%% %d ms, longest %.0f ms, over 25 ms %u, dropped %u, gpu %.1f ms a frame, shaders %u in %.0f ms\n",
-            name, (long)time(NULL), at - lineSince, times.frames, nightforge_frame_within(&times, 0.95), nightforge_frame_within(&times, 0.99),
-            nightforge_frame_within(&times, 0.999), times.longest, late, times.dropped,
-            times.frames ? gpuSinceLine * 1000 / times.frames : 0, sinceLine.count, sinceLine.all);
+        length = snprintf(minute, sizeof minute,
+            "[nightforge-frames] %s: at %ld %.0f s, %u frames, 95%% %d, 99%% %d, 99.9%% %d ms, longest %.0f ms, over 25 ms %u, dropped %u, gpu %.1f ms a frame, shaders %u in %.0f ms, "
+            "asked %u times, 99%% within %d, 99.9%% within %d, longest gap %.0f ms, waited %.1f ms a frame, at most %.0f ms\n",
+            name, (long)time(NULL), asked - lineSince, times.frames, nightforge_frame_within(&times, 0.95), nightforge_frame_within(&times, 0.99),
+            nightforge_frame_within(&times, 0.999), times.longest, late, times.dropped, gpuSinceLine * 1000 / asks.frames,
+            sinceLine.count, sinceLine.all, asks.frames, nightforge_frame_within(&asks, 0.99), nightforge_frame_within(&asks, 0.999),
+            asks.longest, waited / asks.frames, waitedLongest);
         memset(&times, 0, sizeof times);
+        memset(&asks, 0, sizeof asks);
         sinceLine = (Built){0};
-        gpuSinceLine = 0;
-        lineSince = at;
+        gpuSinceLine = waited = waitedLongest = 0;
+        lineSince = asked;
         longLines = 0;
     }
     os_unfair_lock_unlock(&lock);
-    say(one, oneLength, sizeof one);
-    say(minute, minuteLength, sizeof minute);
+    say(minute, length, sizeof minute);
 }
 
 static id (*metalNextDrawable)(id, SEL);
@@ -87,6 +114,7 @@ static id (*metalNextDrawable)(id, SEL);
 static id watchedNextDrawable(id self, SEL _cmd) {
     double asked = clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / 1e9;  // before it waits for a free one
     id drawable = metalNextDrawable(self, _cmd);
+    askedFor(asked, clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / 1e9);
     [(id<MTLDrawable>)drawable addPresentedHandler:^(id<MTLDrawable> done) { shown(done.presentedTime, asked); }];
     return drawable;
 }

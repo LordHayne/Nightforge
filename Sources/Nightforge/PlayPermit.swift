@@ -14,6 +14,9 @@ enum PlayPermit {
         static let clear = Allows(rawValue: 4)
         /// Measuring only: each frame's time on the screen and the shaders built meanwhile (wrapper/frame-watch.m).
         static let frames = Allows(rawValue: 8)
+        /// Two tries for Direct in a game on D3DMetal (wrapper/game-window.m): its picture without a colour space, or its
+        /// 10-bit picture in macOS's own order.
+        static let colour = Allows(rawValue: 16), format = Allows(rawValue: 32)
     }
 
     static let name = "play-permit"
@@ -27,6 +30,10 @@ enum PlayPermit {
     /// GameTest.measuresPlay; the user, 15.11.2026).
     #if !NIGHTFORGE_RELEASE
     static let framesKey = "play.frames"
+
+    /// Tries, only for test rounds: God of War on D3DMetal stayed Composited on the TV where Sandrock on DXMT was Direct
+    /// (24.12.2026). What helps becomes a rule of its own, without a switch.
+    static let colourKey = "direct.tryColour", formatKey = "direct.tryFormat"
     #endif
 
     static func allows(defaults: UserDefaults = .standard) -> Allows {
@@ -35,6 +42,8 @@ enum PlayPermit {
         if defaults.bool(forKey: clearKey) { allows.insert(.clear) }
         #if !NIGHTFORGE_RELEASE
         if defaults.bool(forKey: framesKey) { allows.insert(.frames) }
+        if defaults.bool(forKey: colourKey) { allows.insert(.colour) }
+        if defaults.bool(forKey: formatKey) { allows.insert(.format) }
         #endif
         return allows
     }
