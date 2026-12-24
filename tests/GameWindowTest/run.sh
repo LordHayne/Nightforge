@@ -70,17 +70,24 @@ if grep -q '^\[nightforge-frames\] game.exe: at [0-9]* watching, 5 of 5 calls th
   echo "✓ measuring: Metal has every call the watch wants"; else echo "✗ measuring:"; grep nightforge-frames "$WORK/frames.log" || true; failed=1; fi
 if grep -Eq '^\[nightforge-frames\] game.exe: at [0-9]+ 3 s, .* asked [1-9][0-9]* times, 99% within [0-9]+, 99.9% within [0-9]+, longest gap [0-9]+ ms, waited [0-9.]+ ms a frame, at most [0-9]+ ms$' "$WORK/frames.log"; then
   echo "✓ … and its line comes for what the game asked for, shown or not"; else echo "✗ no line of what the game asked for:"; grep nightforge-frames "$WORK/frames.log" || true; failed=1; fi
-# Everything of the two tries but D3DMetal: a game on another way keeps its colour space and format.
-printf '50\nC:\\Games\\Test Game\n' > "$FOLDER/play-permit"
-play "$WORK/look" "$GAME" HOST_PICTURE=1
-if grep -Eq '^\[nightforge-display\] game.exe: at [0-9]+ .* format 90 .* space SRGB sync 1 pictures [23] transaction 0 scale [0-9.]+ of [0-9.]+$' "$WORK/look.log"; then
-  echo "✓ how the picture reaches the screen, with its format and colour space; without D3DMetal both stay"; else echo "✗ the look:"; grep nightforge-display "$WORK/look.log" || true; failed=1; fi
-# With a framework of its name in the process, empty as it is, both tries take hold.
+# The 10-bit picture blue first, before the window shows: only with D3DMetal in the process (a framework of its name, empty as
+# it is), the marker of the game's start and the permit's word. Three at once: nobody asks for the display here.
 mkdir -p "$WORK/D3DMetal.framework"
 echo 'int nightforge_test_stand_in;' | clang -arch x86_64 -mmacosx-version-min=13.0 -x c -dynamiclib -o "$WORK/D3DMetal.framework/D3DMetal" -
-play "$WORK/tries" "$GAME" HOST_PICTURE=1 HOST_LOADS="$WORK/D3DMetal.framework/D3DMetal"
-if grep -Eq '^\[nightforge-display\] game.exe: at [0-9]+ .* format 94 .* space none ' "$WORK/tries.log"; then
-  echo "✓ with D3DMetal: blue first, and no colour space"; else echo "✗ the tries:"; grep nightforge-display "$WORK/tries.log" || true; failed=1; fi
+printf '0\nC:\\Games\\Test Game\n' > "$FOLDER/d3dmetal-pace"
+printf '18\nC:\\Games\\Test Game\n' > "$FOLDER/play-permit"
+play "$WORK/other-way" "$GAME" HOST_PICTURE=1 NIGHTFORGE_D3DMETAL_PACE=1 &
+play "$WORK/direct" "$GAME" HOST_PICTURE=1 HOST_LOADS="$WORK/D3DMetal.framework/D3DMetal" NIGHTFORGE_D3DMETAL_PACE=1 &
+play "$WORK/unmarked" "$GAME" HOST_PICTURE=1 HOST_LOADS="$WORK/D3DMetal.framework/D3DMetal" &
+wait
+printf '2\nC:\\Games\\Test Game\n' > "$FOLDER/play-permit"
+play "$WORK/way-out" "$GAME" HOST_PICTURE=1 HOST_LOADS="$WORK/D3DMetal.framework/D3DMetal" NIGHTFORGE_D3DMETAL_PACE=1
+picture() { grep -oE '^\[nightforge-display\] game.exe: at [0-9]+ .* format [0-9]+ .* space [^ ]+ sync 1 pictures [23] transaction 0 scale [0-9.]+ of [0-9.]+$' "$WORK/$1.log" | grep -oE 'format [0-9]+|space [^ ]+' | sort -u | tr '\n' ' ' || true; }
+same "how the picture reaches the screen; without D3DMetal it stays as it is" "$(picture other-way)" "format 90 space SRGB "
+same "with D3DMetal: blue first, its colour space stays" "$(picture direct)" "format 94 space SRGB "
+same "… said once in the log" "$(grep -c 'the 10-bit picture blue first' "$WORK/direct.log" || true)" 1
+same "D3DMetal in a process Nightforge didn't mark: as it is" "$(picture unmarked)" "format 90 space SRGB "
+same "the permit without it (the way out): as it is" "$(picture way-out)" "format 90 space SRGB "
 rm "$FOLDER/play-permit"
 play "$WORK/without" "$GAME"
 same "no permit (an anti-cheat): asked, and nothing happens" "$(tr '\n' '|' < "$WORK/without")" "up|no line, hud -|"

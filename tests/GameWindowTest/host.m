@@ -5,6 +5,7 @@
 #import <Metal/Metal.h>
 #import <QuartzCore/QuartzCore.h>
 #include <dlfcn.h>
+#include <unistd.h>
 
 static NSString *state(CAMetalLayer *layer) {
     for (CALayer *plate in layer.sublayers)
@@ -28,16 +29,19 @@ int main(int argc, char **argv) { @autoreleasepool {
     layer.drawableSize = CGSizeMake(640, 360);
     layer.opaque = YES;
     [window.contentView.layer addSublayer:layer];
-    // As a game on D3DMetal has it: 10 bits, red first, in sRGB. Set again below, once the library knows the game.
+    // As a game on D3DMetal has it: 10 bits, red first, in sRGB, and made before the window shows.
     BOOL picture = getenv("HOST_PICTURE") != NULL;
     CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+    if (getenv("HOST_LOADS")) {
+        dlopen(getenv("HOST_LOADS"), RTLD_NOW);
+        usleep(500000);  // a game makes its device meanwhile
+    }
+    if (picture) { layer.pixelFormat = MTLPixelFormatRGB10A2Unorm; layer.colorspace = space; }
     [window orderFrontRegardless];
     id<MTLCommandQueue> queue = [device newCommandQueue];
     setvbuf(stdout, NULL, _IOLBF, 0);
-    if (getenv("HOST_LOADS")) dlopen(getenv("HOST_LOADS"), RTLD_NOW);
     // What hide-steam-dock.m posts as a game shows its first window.
     [[NSNotificationCenter defaultCenter] postNotificationName:@"io.github.lordhayne.nightforge.window" object:nil];
-    if (picture) { layer.pixelFormat = MTLPixelFormatRGB10A2Unorm; layer.colorspace = space; }
     puts("up");
     __block NSString *last = @"";
     [NSTimer scheduledTimerWithTimeInterval:1.0 / 60 repeats:YES block:^(NSTimer *timer) { @autoreleasepool {

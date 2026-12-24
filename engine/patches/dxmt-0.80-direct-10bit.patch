@@ -1,0 +1,21 @@
+Subject: d3d11: a 10-bit picture with blue first, which macOS shows Direct
+
+macOS puts a full-screen picture on the panel itself ("Direct") when its
+CAMetalLayer is BGRA8Unorm or BGR10A2Unorm. RGB10A2Unorm always goes through the
+compositor: on an M5 Pro with macOS 27.3 (24.12.2026) every game with a
+DXGI_FORMAT_R10G10B10A2_UNORM swap chain was Composited, and Direct once the layer
+was BGR10A2Unorm. The game's back buffer keeps its own format. Only the layer
+changes, and the presenter builds its pipeline for the layer's format, so the
+colours stay the same.
+
+--- a/src/d3d11/d3d11_swapchain.cpp
++++ b/src/d3d11/d3d11_swapchain.cpp
+@@ -43,7 +43,7 @@ WMTPixelFormat ConvertSwapChainFormat(DXGI_FORMAT format) {
+   case DXGI_FORMAT_R8G8B8A8_UNORM:
+     return WMTPixelFormatBGRA8Unorm;
+   case DXGI_FORMAT_R10G10B10A2_UNORM:
+-    return WMTPixelFormatRGB10A2Unorm;
++    return WMTPixelFormatBGR10A2Unorm; // Nightforge: Direct on macOS, RGB10A2 never is
+   case DXGI_FORMAT_R16G16B16A16_FLOAT:
+     return WMTPixelFormatRGBA16Float;
+   default:

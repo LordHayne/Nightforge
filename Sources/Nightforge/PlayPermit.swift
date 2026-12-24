@@ -14,9 +14,8 @@ enum PlayPermit {
         static let clear = Allows(rawValue: 4)
         /// Measuring only: each frame's time on the screen and the shaders built meanwhile (wrapper/frame-watch.m).
         static let frames = Allows(rawValue: 8)
-        /// Two tries for Direct in a game on D3DMetal (wrapper/game-window.m): its picture without a colour space, or its
-        /// 10-bit picture in macOS's own order.
-        static let colour = Allows(rawValue: 16), format = Allows(rawValue: 32)
+        /// A 10-bit picture of D3DMetal's in the order macOS shows Direct (wrapper/game-window.m).
+        static let direct = Allows(rawValue: 16)
     }
 
     static let name = "play-permit"
@@ -26,24 +25,23 @@ enum PlayPermit {
     /// method of macOS's that isn't public: the player allowed it for tests on 3.11.2026.
     static let lookKey = "direct.look", clearKey = "direct.clear"
 
+    /// On for every game unless set to false: the way out should a game's picture come out wrong. God of War and Hogwarts
+    /// Legacy were Composited without it and Direct with it (24.12.2026).
+    static let blueFirstKey = "direct.blueFirst"
+
     /// Measuring frames while a game is played: not in the finished build, not even the switch's name (as
     /// GameTest.measuresPlay; the user, 15.11.2026).
     #if !NIGHTFORGE_RELEASE
     static let framesKey = "play.frames"
-
-    /// Tries, only for test rounds: God of War on D3DMetal stayed Composited on the TV where Sandrock on DXMT was Direct
-    /// (24.12.2026). What helps becomes a rule of its own, without a switch.
-    static let colourKey = "direct.tryColour", formatKey = "direct.tryFormat"
     #endif
 
     static func allows(defaults: UserDefaults = .standard) -> Allows {
         var allows: Allows = .display
+        if defaults.object(forKey: blueFirstKey) as? Bool ?? true { allows.insert(.direct) }
         if defaults.bool(forKey: lookKey) { allows.insert(.look) }
         if defaults.bool(forKey: clearKey) { allows.insert(.clear) }
         #if !NIGHTFORGE_RELEASE
         if defaults.bool(forKey: framesKey) { allows.insert(.frames) }
-        if defaults.bool(forKey: colourKey) { allows.insert(.colour) }
-        if defaults.bool(forKey: formatKey) { allows.insert(.format) }
         #endif
         return allows
     }

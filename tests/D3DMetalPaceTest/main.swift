@@ -119,6 +119,22 @@ struct D3DMetalPaceTest {
         check(D3DMetalPace.permit(limit: 60, gameFolder: #"C:\Games\Test"#, handsOff: true, d3dMetal: true) == nil
               && Engine.directLaunchEnvironment(avx: true, d3dMetal: true, upscaling: false, antiCheat: true)[D3DMetalPace.marker] == nil,
               "a game with a cheat protection: neither permit nor marker, so no hook and no line")
+        // What the library may do in the game's window: a 10-bit picture as macOS shows it Direct for every game, unless the
+        // hidden switch says no; never anything with an anti-cheat.
+        let suite = "play-permit-\(UUID().uuidString)", own = UserDefaults(suiteName: suite)!
+        defer { own.removePersistentDomain(forName: suite) }
+        check(PlayPermit.allows(defaults: own) == [.display, .direct], "without a word of the player's: the display and Direct, no measuring")
+        own.set(false, forKey: PlayPermit.blueFirstKey)
+        check(PlayPermit.allows(defaults: own) == .display, "the way out takes Direct away and nothing else")
+        own.removeObject(forKey: PlayPermit.blueFirstKey)
+        let permits = FileManager.default.temporaryDirectory.appendingPathComponent("play-permit-\(UUID().uuidString)")
+        try? FileManager.default.createDirectory(at: permits, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: permits) }
+        let window = permits.appendingPathComponent(PlayPermit.name)
+        PlayPermit.prepare(installDir: permits, handsOff: false, allows: PlayPermit.allows(defaults: own), file: window)
+        check((try? String(contentsOf: window, encoding: .utf8))?.hasPrefix("17\n") == true, "both reach the library as its numbers say")
+        PlayPermit.prepare(installDir: permits, handsOff: true, allows: PlayPermit.allows(defaults: own), file: window)
+        check(!FileManager.default.fileExists(atPath: window.path), "an anti-cheat: no permit, so nothing in its process")
         // The permit doesn't outlast the play: `clear` takes this file away and nothing else beside it.
         let permitDir = FileManager.default.temporaryDirectory.appendingPathComponent("pace-clear-\(UUID().uuidString)")
         try? FileManager.default.createDirectory(at: permitDir, withIntermediateDirectories: true)

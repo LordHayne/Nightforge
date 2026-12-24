@@ -11,6 +11,8 @@
 // - Wine's own picture of the window goes where the game's covers it. Wine draws the window's GDI content and a frame
 //   colour into the layers around the game's, and in another Wine project (mtld3d #1123, #1150) those two alone made a
 //   picture Composited.
+// - A 10-bit picture of D3DMetal's blue first, so macOS can show it Direct. That one begins as D3DMetal loads
+//   (d3dmetal-pace.m): the game makes its picture before its window shows.
 //
 // It begins with the game's first window (hide-steam-dock.m says when) and works on the main thread, which owns the
 // layers. Without a permit it reads the file once and does nothing. QuartzCore isn't linked: its classes are looked up.
@@ -283,34 +285,31 @@ static void sayHowItShows(CAMetalLayer *metal, NSWindow *window) {
     if (length > 0) (void)write(2, line, MIN((size_t)length, sizeof line - 1));
 }
 
-// MARK: - Two tries for Direct on D3DMetal
+// MARK: - Direct for a game on D3DMetal
 
-// On the same TV Sandrock (DXMT, 8 bits, blue first) was Direct and God of War (D3DMetal, 10 bits, red first) wasn't, with
-// everything else alike (24.12.2026). Left are the picture's format and its colour space. Each try is a hidden switch of its
-// own; only a layer's public properties are set, and only in a process that has D3DMetal.
-
-static BOOL hasD3DMetal(void) {
-    static BOOL found;
-    for (uint32_t i = 0; !found && i < _dyld_image_count(); i++) found = nightforge_is_d3dmetal(_dyld_get_image_name(i));
-    return found;
-}
-
-static void plainColour(CAMetalLayer *metal) {
-    if (metal && metal.colorspace && hasD3DMetal()) metal.colorspace = NULL;
-}
-
+// macOS puts a 10-bit picture on the panel itself only with blue first. D3DMetal makes a game's 10-bit picture red first, so
+// God of War and Hogwarts Legacy were Composited on the MacBook and on the TV; blue first they are Direct, by Apple's own
+// display too, with the same colours (24.12.2026). D3DMetal draws the finished picture in whatever format the layer has, so
+// the layer's public property is all it takes. Not for DXMT: it builds for the format it asked for.
 static void (*originalSetPixelFormat)(id, SEL, MTLPixelFormat);
 
 static void blueFirst(id self, SEL _cmd, MTLPixelFormat format) {
-    originalSetPixelFormat(self, _cmd, format == MTLPixelFormatRGB10A2Unorm && hasD3DMetal() ? MTLPixelFormatBGR10A2Unorm : format);
+    if (format == MTLPixelFormatRGB10A2Unorm) {
+        static atomic_flag said = ATOMIC_FLAG_INIT;
+        if (!atomic_flag_test_and_set(&said)) fputs("info:  [nightforge] D3DMetal: the 10-bit picture blue first, so macOS can show it Direct\n", stderr);
+        format = MTLPixelFormatBGR10A2Unorm;
+    }
+    originalSetPixelFormat(self, _cmd, format);
 }
 
-/// Before the game makes its picture: what draws into it is built for the format it has then.
-static void wantBlueFirst(void) {
-    Method set = class_getInstanceMethod(NSClassFromString(@"CAMetalLayer"), @selector(setPixelFormat:));
-    if (!set) return;
-    originalSetPixelFormat = (void *)method_getImplementation(set);
-    method_setImplementation(set, (IMP)blueFirst);
+void nightforge_blue_first(void) {
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        Method set = class_getInstanceMethod(objc_getClass("CAMetalLayer"), @selector(setPixelFormat:));
+        if (!set) return;
+        originalSetPixelFormat = (void *)method_getImplementation(set);
+        method_setImplementation(set, (IMP)blueFirst);
+    });
 }
 
 // MARK: - Wine's own picture of the window
@@ -354,7 +353,7 @@ static void look(void);
 /// A look every second while the line shows, every two while something else has to be kept or read, none otherwise.
 static void keepBeat(void) {
     BOOL line = asked == 1 && !hasAppleHUD();
-    BOOL needed = line || (allowed & (NIGHTFORGE_PLAY_LOOK | NIGHTFORGE_PLAY_CLEAR | NIGHTFORGE_PLAY_FRAMES | NIGHTFORGE_PLAY_COLOUR)) || (asked == 0 && hasAppleHUD());
+    BOOL needed = line || (allowed & (NIGHTFORGE_PLAY_LOOK | NIGHTFORGE_PLAY_CLEAR | NIGHTFORGE_PLAY_FRAMES)) || (asked == 0 && hasAppleHUD());
     int seconds = !needed ? 0 : line ? 1 : 2;
     if (seconds == beatSeconds) return;
     beatSeconds = seconds;
@@ -379,7 +378,6 @@ static void look(void) {
             if ((allowed & NIGHTFORGE_PLAY_FRAMES) && metal) nightforge_watch_frames(metal.device, nightforge_play_program());
             followDisplay(metal, window);
             if (allowed & NIGHTFORGE_PLAY_CLEAR) clearBelow(metal, window);
-            if (allowed & NIGHTFORGE_PLAY_COLOUR) plainColour(metal);
             if ((allowed & NIGHTFORGE_PLAY_LOOK) && metal) sayHowItShows(metal, window);
         } @catch (id exception) {}
     }
@@ -391,7 +389,6 @@ static void begin(void) {
     begun = YES;
     allowed = nightforge_play_allows();
     if (!allowed) return;
-    if (allowed & NIGHTFORGE_PLAY_FORMAT) wantBlueFirst();
     if (allowed & NIGHTFORGE_PLAY_DISPLAY) {
         // Only what is posted from now on: the state from before is another game's.
         int token = 0;

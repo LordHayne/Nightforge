@@ -237,22 +237,34 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
       `composited` (`0xffff00120017` mit Chrome vorn, `0x900070017` mit dem Spiel vorn). Sonst ist alles gleich: 1920×1080, zwei Bildschirme, HDR aus, Wines Fensterbild und Rahmenfarbe leer. Damit scheiden der
       Fernseher, der zweite Bildschirm und Nightforges eigenes Fenster darüber aus. Für God of War widerlegt ist auch der frühere Hauptverdacht aus mtld3d
       (#1123, #1150: Wines Fensterbild). Das Leeren (`direct.clear`) wirkt, half hier aber nicht.
-- [ ] **Neuer Verdacht: Bildformat oder Farbraum von D3DMetal.** Zwei Versuche in `wrapper/game-window.m`, nur in Prozessen mit D3DMetal, je ein versteckter
-      Schalter: `direct.tryColour` (Bild ohne Farbraum), `direct.tryFormat` (10 Bit in macOS' eigener Reihenfolge, BGR10A2; Rot und Blau können dabei
-      vertauscht sein, also erst selbst mit Bild ansehen). Eingespielt seit 470674fa, beide aus, noch in keinem Spiel gelaufen. Was hilft, wird eine Regel ohne Schalter.
+- [x] **Ursache gefunden, 24.12. 09:42: das Bildformat.** macOS zeigt ein 10-Bit-Bild nur mit Blau zuerst (BGR10A2) direkt an. D3DMetal und DXMT geben
+      es mit Rot zuerst ab (RGB10A2), das geht immer durch den Compositor. Der Farbraum spielt keine Rolle, der Versuch damit ist wieder ausgebaut.
+      Gemessen auf dem M5 Pro mit macOS 27.3; am Fernseher fehlt die Gegenprobe.
+      **Runde am MacBook-Display, 14 Spiele, was Composited war, ohne und mit:**
+      - D3DMetal, 10 Bit, mit Blau zuerst Direct, fünf von fünf: God of War, Hogwarts Legacy, Black Myth Wukong, Deliver Us Mars, Hydroneer. Apples Anzeige sagt bei
+        God of War und Hogwarts dasselbe. Farben bei God of War und Hydroneer Bild gegen Bild verglichen: gleich.
+      - DXMT, 10 Bit, weiter Composited: REANIMAL und Dead Island 2. Der Versuch griff nur bei D3DMetal (nächster Punkt).
+      - 8 Bit, ohnehin Direct: Just Cause 4, MGS V, OxyRail, Gunman Contracts, dazu nachts Sandrock und Kingdom Come.
+      - Kein Metal-Bild, also nicht lesbar: Alan Wake, Dishonored, Batman (wined3d, OpenGL).
+- [x] **Regel ohne Schalter für D3DMetal** (`nightforge_blue_first`, `wrapper/game-window.m`): beginnt, sobald D3DMetal geladen ist, und setzt nur die öffentliche
+      Eigenschaft `pixelFormat` des Bildes. Nie bei Anti-Cheat (`PlayPermit`). Weg zurück, falls ein Spiel falsche Farben zeigt: `direct.blueFirst` auf false.
+- [ ] **Dieselbe Änderung in DXMT** (`engine/patches/dxmt-0.80-direct-10bit.patch`, eine Zeile): kommt mit dem nächsten Grafik-Baustein nach dem Merge auf `main`.
+      Am 24.12. um 10:36 vorab gezeigt, mit fünf geänderten Bytes in einer Kopie der `d3d11.dll`: REANIMAL und Dead Island 2 durchgehend Direct, Farben
+      richtig. Der alte Stand liegt wieder im Prefix. Nach dem Bau des Bausteins beide noch einmal starten.
+- [ ] Dead Island 2 zeigt im Vorspannvideo unten einen dünnen grünen Strich, mit und ohne die Änderung (gesehen 24.12. auf zwei Bildern). Kosmetisch.
 - [ ] **60 Bilder fest in God of War ohne jedes Limit** („Am schnellsten“, `FrameRateLimit=0`, `Vsync=Off`): Am Fernseher liegt es nicht, Sandrock lief dort mit
       137 bis 168. Entweder hält Composited den Takt (das Spiel wartet auf ein freies Bild), oder das Spiel bremst selbst. Die Messung `play.frames` schreibt
       dafür jetzt auch, wie oft das Spiel ein Bild verlangt und wie lange es darauf wartet. Bisher kam ohne Vsync 74 s lang gar keine Zeile.
 - [ ] Die Zeile `[nightforge-display]` (Schalter `direct.look`) kommt jetzt bei jeder Änderung, auch bei Vordergrund, Fensterebene und Fenstern darüber, und nennt
       Farbraum, Vsync, Zahl der Bilder und Skalierung. Erlaubnis je Start (`PlayPermit`), nie bei Anti-Cheat.
-- [x] **Vorher-Messung, 24.12. 02:19–02:32 (5bf7aaa0), sechs Spiele:** God of War, Hogwarts, REANIMAL und Wukong (D3DMetal) sind Composited, Sandrock und
+- [x] **Vorher-Messung, 24.12. 02:19–02:32 (5bf7aaa0), sechs Spiele:** God of War, Hogwarts und Wukong (D3DMetal) und REANIMAL (DXMT) sind Composited, Sandrock und
       Kingdom Come (DXMT) Direct. Die vier haben alle Bildformat 90 (RGB10A2, 10 Bit), die zwei anderen Format 80 (BGRA8). Sonst trennt nichts die Gruppen:
       Fensterebene 26 und `framecolour` haben beide, `wineimage` 1 hat auch Kingdom Come, `fbonly` 0 hat auch REANIMAL. Hogwarts lief auf dem MacBook-Display
-      und ist dort ebenso Composited, der Fernseher ist es also nicht. Bleiben Format oder Farbraum von D3DMetals Bild: `direct.tryFormat` zuerst.
+      und ist dort ebenso Composited, der Fernseher ist es also nicht.
       Bildzeiten ab Hogwarts sind auf Akku entstanden (Netzteil fiel um 02:22 aus) und taugen nicht zum Vergleich.
 - [ ] **Testrunde über alle Spiele, eine Nacht am Fernseher mit stabilem Strom** (Thomas 24.12. 02:44 verschoben, „ein anderes Mal“): alles in einer Nacht, damit
-      Fernseher und Receiver nur einmal laufen. 1. God of War am Titelbild mit `direct.tryFormat`, dann `direct.tryColour`. 2. Die übrigen elf Windows-Spiele vorher,
-      dann alle nachher, dazu Mafia II, Valheim, Tomb Raider, Dying Light. 3. MacBook-Display aus, mit hartem Ende. 4. Menü im Spiel, Leistungsanzeige, Fokus und
+      Fernseher und Receiver nur einmal laufen. 1. und 2. sind am 24.12. am MacBook-Display gelaufen (oben); am Fernseher fehlen God of War mit der
+      neuen Regel und Mafia II, Valheim, Tomb Raider, Dying Light. 3. MacBook-Display aus, mit hartem Ende. 4. Menü im Spiel, Leistungsanzeige, Fokus und
       Lesbarkeit als Bildschirmfotos. Vorher prüfen: Netzteil hält eine Stunde unter Last.
 - [ ] Prüfung bei jedem normalen Start: `displayCompositingInternalStatus` ist nicht öffentlich. Thomas erlaubte es am 3.11. für Messläufe; sein Ja für das
       normale Spielen kam am 24.12. um 01:02 über Heinzel, er soll es selbst bestätigen. Fehlt die Funktion oder ändert sie sich, steht „unknown“ im

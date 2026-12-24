@@ -34,6 +34,7 @@
 #include <time.h>
 #include "d3dmetal-pace.h"
 #include "d3dmetal-registers.h"
+#include "play-permit.h"
 
 static int paceLimit;
 static void (*originalPresent)(id, SEL, id);
@@ -101,10 +102,13 @@ static void takeHold(void) {
     // With a limit or without one: a game on D3DMetal crashes without it (d3dmetal-registers.c).
     if (nightforge_keep_thread_blocks())
         fputs("info:  [nightforge] D3DMetal: a thread keeps macOS's block after a signal, so macOS's locks stay whole\n", stderr);
-    if (!limit) return;
+    BOOL direct = (nightforge_play_allows() & NIGHTFORGE_PLAY_DIRECT) != 0;
+    if (!limit && !direct) return;
     if (!dlopen("/System/Library/Frameworks/Metal.framework/Metal", RTLD_NOW | RTLD_NOLOAD)
         && !dlopen("/System/Library/Frameworks/Metal.framework/Metal", RTLD_NOW)) return;
     if (!dlopen("/System/Library/Frameworks/QuartzCore.framework/QuartzCore", RTLD_NOW)) return;
+    if (direct) nightforge_blue_first();
+    if (!limit) return;
     Class buffer = objc_getClass("_MTLCommandBuffer");
     Class layer = objc_getClass("CAMetalLayer");
     Method present = buffer ? class_getInstanceMethod(buffer, @selector(presentDrawable:)) : NULL;
