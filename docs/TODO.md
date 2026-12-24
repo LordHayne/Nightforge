@@ -294,10 +294,10 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
         16 Grafikkernen und 24 GB, Schirm bis 1920×1080. So spielte Thomas am 24.12. acht Minuten bei 59,9 bis 60,0 Bildern, nur das Licht
         stand bei ihm auf „Low“: mit Licht auf „High“ noch messen. Der Eintrag zeigt das Spiel auch in 0.3.x als getestet, dort startet es
         nicht: erst mit oder nach 0.4.0 auf `main`.
-  - [ ] **Live:** zeigen, dass das Spiel eine Datei mit nur diesen 13 Zeilen annimmt (Anleitung im Entwurf, Abschnitt 4; die Probe liegt im
-        Notizordner unter `grafikstufe/`). Dabei `DisplayMode` und `WindowSize` ablesen.
-  - [ ] Später: die Liste dessen, was das Spiel selbst schreibt (`untouched`), damit auch Spieler mit unberührter Datei die Werte bekommen.
-        Unreal nicht über `iniSettings`, solange 0.3.x zählt (Entwurf, Abschnitt 5). Bis dahin gilt: allgemein je Spiel im Profil, für
+  - [x] **Live** (Coordinator, 24.12. 20:27 bis 20:30): Das Spiel nimmt eine Datei mit nur diesen 13 Zeilen an und ergänzt den Rest, auch
+        `DisplayMode=Fullscreen`. Ohne Datei schreibt es alles auf „Low“, `SMS_TAA`, `Native`, Limit 0: Das steht als `untouched` im
+        Eintrag, damit auch eine unberührte Datei die Werte bekommt (Entwurf, Abschnitt 4).
+  - [ ] Unreal nicht über `iniSettings`, solange 0.3.x zählt (Entwurf, Abschnitt 5). Bis dahin gilt: allgemein je Spiel im Profil, für
       Unreal später eine Regel.
 - [x] **Auswahl ging verloren** (24.12. 00:15): Thomas wählte in den Spiel-Einstellungen 60, gespeichert war nichts, der Start lief mit 30: ○ verwarf ohne Nachfrage.
       Behoben 24.12.: Jede Wahl ist sofort gespeichert, egal wie das Blatt zugeht (○, Esc, ×, „Sichern“). Nur „Abbrechen“ nimmt sie zurück. Die Leiste nennt ○ dort „Schließen“.

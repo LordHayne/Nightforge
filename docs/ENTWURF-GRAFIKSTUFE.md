@@ -3,8 +3,9 @@
 Auftrag Coordinator, 24.12.2026. Anlass: God of War Ragnarök begann am 23.12. auf „Low“, weil Nightforge es wie auf einem Steam Deck startet
 (`SteamDeck=1`, sonst scheitert Sonys Laufzeit). Der M5 Pro hält mehr, der Spieler erfährt davon nichts.
 
-Zweig `claude/grafikstufe-04`: der Mechanismus, mit Tests. Der Eintrag für God of War ist nicht belegt und liegt darum auf einem eigenen
-Zweig, `claude/grafikstufe-eintrag-04` (ein Commit darüber: `profiles/mac.json` und der Test dazu). Er wartet auf zwei Dinge (Abschnitt 6).
+Zweig `claude/grafikstufe-04`: der Mechanismus, mit Tests. Der Eintrag für God of War liegt auf einem eigenen Zweig,
+`claude/grafikstufe-eintrag-04` (ein Commit darüber: `profiles/mac.json` und der Test dazu), und kommt erst mit oder nach 0.4.0 auf `main`
+(Abschnitt 3). Dass das Spiel die Startwerte annimmt, ist seit dem 24.12. abends gezeigt (Abschnitt 4).
 
 ## 1. Was gebaut ist
 
@@ -40,9 +41,13 @@ Stunden an einem anderen Rechner. Wer das Spiel dort gespielt hat, hat auf diese
 ## 2. Vorschlag für God of War Ragnarök
 
 Eintrag `2322010` in `profiles/mac.json` (Zweig `claude/grafikstufe-eintrag-04`): Voreinstellung und alle neun Einzelstufen „High“,
-`ScalerMethod=AMD_FSR3`, `ScalerQuality=Performance`, `FrameRateLimit={frameLimit}`. Kein `untouched`: Eine vorhandene `settings.ini` wird nie
-angefasst. Die Einzelstufen stehen ausdrücklich da, weil offen ist, ob das Spiel sie aus `PresetQuality` ableitet (in Thomas' Datei steht
-„Ultra“ neben gemischten Einzelstufen).
+`ScalerMethod=AMD_FSR3`, `ScalerQuality=Performance`, `FrameRateLimit={frameLimit}`. Die Einzelstufen stehen ausdrücklich da, weil offen
+ist, ob das Spiel sie aus `PresetQuality` ableitet (in Thomas' Datei steht „Ultra“ neben gemischten Einzelstufen).
+
+`untouched` nennt, was das Spiel ohne Datei von sich aus schreibt (abgelesen am 24.12., Abschnitt 4): `PresetQuality=Low`, alle neun
+Stufen „Low“, `SMS_TAA`, `Native`, `DynamicScalingMode=Off`, `FrameRateLimit=0`. Steht das alles noch so in einer vorhandenen Datei und
+ist das Spiel mit Nightforge noch nie gestartet, bekommt sie die Startwerte, nach der Kopie in `Backups/`. Ein geänderter Wert genügt,
+und sie bleibt, wie sie ist.
 
 „Performance“ statt „Balanced“ (Entscheidung Coordinator, 24.12.): So spielt Thomas, und es hielt die 60. „Balanced“ wäre mit geschätzten
 58 Bildern zu knapp unter dem Limit.
@@ -63,7 +68,7 @@ bleibt alles, wie das Spiel es wählt.
 | **Geschätzt** | Dass ein M5 Max die Stufe hält (mehr Kerne, nicht gemessen). |
 | **Nicht belegt, darum ausgeschlossen** | Ältere Chips mit vielen Kernen (M4 Max, M3 Max, M2 Ultra). Sie könnten es schaffen; gemessen ist keiner. Macs mit 16 oder 18 GB: Schon mit 24 GB wurde ausgelagert. |
 | **Nicht belegt, darum ausgeschlossen** | Größere Schirme. Mit 2560×1440 rechnet das Spiel bei gleicher Stufe 1,8-mal so viele Pixel (Schätzung: unter 50 Bilder). Der Schirm zählt, wie Wine ihn zeigt: in Punkten, mit Retina-Modus in Pixeln. Das MacBook-Display in Punkten (1512×982) liegt darunter. |
-| **Offen** | Ob das Spiel eine Datei annimmt, in der nur diese 13 Zeilen stehen (Abschnitt 4, läuft am 24.12. abends). |
+| **Belegt** (Coordinator, 24.12. 20:27 bis 20:30) | Das Spiel nimmt eine Datei an, in der nur diese 13 Zeilen stehen, lässt sie unverändert und ergänzt die übrigen 14 Schlüssel (Abschnitt 4). |
 
 Die Kernzahl liest Nightforge aus dem Treiber (`gpu-core-count` des `AGXAccelerator`), den Chip aus seinem Namen („Apple M5 Pro“ → 5), den
 Schirm aus `GameResolution.mainScreen`, das der Start ohnehin fragt.
@@ -96,8 +101,15 @@ Versionen nicht ändern. Darum: Eintrag erst mit oder nach dem Release von 0.4.0
 
 ## 4. Live-Beweis: Nimmt das Spiel eine unvollständige Datei?
 
-Den Start macht der Coordinator. Der Beweis braucht diesen Zweig nicht: Die Datei wird von Hand hingelegt. Die eingespielte App kennt
-keinen Eintrag für das Spiel und schreibt nichts hinein.
+**Ergebnis (Coordinator, 24.12. 20:27 bis 20:30, zwei Starts): angenommen.** Aus den 295 Bytes der Probe machte das Spiel 1749 Bytes mit
+allen 27 Schlüsseln. Die 13 Werte standen unverändert da; ergänzt hat es unter anderem `DisplayMode=Fullscreen`, `WindowSize=1512 x 982`
+und `Vsync=1`. `DisplayMode` muss also nicht in die Startwerte. Ganz ohne Datei schrieb es `PresetQuality=Low`, alle neun Stufen „Low“,
+`ScalerMethod=SMS_TAA`, `ScalerQuality=Native`, `DynamicScalingMode=Off`, `FrameRateLimit=0`, bei denselben Fensterwerten: die Liste für
+`untouched`. Steam hat die Datei nicht aus der Cloud ersetzt. Thomas' Datei liegt wieder unverändert da. Beide Ergebnisse liegen im
+Notizordner unter `nacht-direct/gow-stufe-probe/` und `nacht-direct/gow-stufe-ohne/`.
+
+So lief der Beweis. Er brauchte diesen Zweig nicht: Die Datei wurde von Hand hingelegt, die eingespielte App kannte keinen Eintrag für
+das Spiel und schrieb nichts hinein.
 
 ```bash
 G="/Volumes/Games/Nightforge Games/steamapps/common/God of War Ragnarok"
@@ -126,10 +138,7 @@ N="$HOME/Library/Application Support/Claude/side-session-notes/local_755bf7fe-d2
 5. Zurückstellen, Spiel beendet: `cp -p "$N/settings-thomas.ini" "$G/settings.ini" && shasum -a 256 "$G/settings.ini"`.
    Die Summe muss die aus Schritt 1 sein.
 
-Nebenbei zu haben, gleicher Ablauf ohne Schritt 2 (Datei nur beiseitelegen): Was das Spiel von sich aus schreibt. Das wäre die Liste für
-`untouched`, mit der auch Spieler die Startwerte bekämen, deren Datei das Spiel schon angelegt hat, ohne dass sie etwas änderten.
-
-Unbekannt: ob Steam die Datei beim Start aus der Cloud ersetzt. Steht nach Schritt 3 wieder Thomas' Stand in der Datei, war es das.
+Der zweite Start, gleicher Ablauf ohne Schritt 2 (Datei nur beiseitelegen), zeigte, was das Spiel von sich aus schreibt.
 
 **Die ganze Kette** (Nightforge schreibt selbst) lässt sich auf Thomas' Mac nicht zeigen, ohne sein gelerntes Startwissen zu löschen:
 Das Spiel ist hier gestartet, Regel 2 greift. Zu sehen ist nach dem Einspielen mit Eintrag die Gegenprobe: `settings.ini` hat vor und nach
@@ -152,12 +161,11 @@ Nicht gebaut. Sie ginge, aber nicht über diesen Weg:
 
 ## 6. Offen
 
-- **Live:** Abschnitt 4. Ohne ihn ist nicht gezeigt, dass das Spiel die 13 Zeilen annimmt.
+- **Live-Beweis:** erbracht am 24.12. (Abschnitt 4).
 - **Messen:** dieselbe Stufe mit Licht auf „High“, wie der Eintrag sie setzt (gemessen ist Licht auf „Low“). Hält sie die 60 nicht,
   bekommt der Eintrag `LightingQuality=Low`.
 - **Entschieden (Coordinator, 24.12.):** „Performance“ statt „Balanced“. Der Mechanismus geht in den Sammelbau, der Eintrag bleibt auf
   seinem Zweig und kommt erst mit oder nach 0.4.0 auf `main`.
 - **Entscheidung für Thomas:** die Grenze (M5, 16 Kerne, 24 GB, 1920×1080).
-- Ist der Beweis da: `claude/grafikstufe-eintrag-04` zusammenführen, bei anderem Ergebnis vorher den Eintrag und die Erwartung im
-  Test anpassen.
+- `claude/grafikstufe-eintrag-04` zusammenführen, wenn 0.4.0 heraus ist.
 - Wer das Spiel schon gestartet hat, bekommt die Werte nie. Das gilt auch für Thomas.
