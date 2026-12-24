@@ -115,17 +115,61 @@ Der Konsolenmodus kam sofort und „sieht vom feinsten aus“ (15:54). Seine Bef
       In den acht Minuten danach 59,9 bis 60,0 FPS, längstes Bild 19 bis 34 ms, einmal 126 ms (Ursache unbekannt).
 - [ ] **God of War bei 4K im Maß 1920×1080: Direct oder Composited?** Von außen nicht zu klären, solange das MacBook offen ist: WindowServer mit Spiel im Median 64 ms je Sekunde, ohne Spiel 40
       (24.12. 17:07 bis 17:10). Mit `gameTest.directLook` messen steht es im Protokoll, Thomas hat das auf später verschoben (24.12. 17:13).
-- [ ] **Blasses Bild am TCL, Ursache offen** (Thomas 16:06 und 16:12: HDR an oder aus ändert kaum etwas). Gemessen, nur lesend:
-      - HDR war am Mac von 16:07:08 bis 16:07:53 aus, sonst seit 15:59 an. Der Vergleich von Thomas stimmt also, HDR allein ist es nicht.
-      - Farbkurve des Fernsehers gerade (Abweichung 0): kein Spiel hat etwas verstellt. macOS führt ein eigenes Farbprofil für den Bildschirm.
-      - Mit HDR hinterlegt macOS für die Leitung 10 Bit, PQ, Kodierung 3 (nicht RGB), Bereich 0. Bei 4K mit 60 Hz über HDMI 2.0 (600 MHz) gibt es RGB nur mit 8 Bit.
-      - Die Kennung kommt vom Denon, nicht vom TCL: Hersteller DON, 121×68 cm, HDR ohne Angabe der Helligkeit, Wertebereich für RGB und YCC wählbar.
-      - Bleibt: Der TCL deutet den Wertebereich falsch (HDMI-Schwarzwert, Bildmodus des Eingangs), oder der Denon ändert das Bild. Das sieht nur, wer davor sitzt.
+- [ ] **Blasses Bild am TCL** (Thomas 16:06 und 16:12: HDR an oder aus ändert kaum etwas). Ohne Fernseher ausgewertet am 24.12. abends: Nightforge und die Spiele sind es nicht, offen ist der Fernseher.
+      **Belegt, aus dem Systemprotokoll von macOS** (es nennt jede Umschaltung im Klartext, hebt sie aber nur etwa einen Tag auf; `leitung.sh` im Notizordner `fernseher-neu/`):
+
+      | Zeit (24.12.) | Signal zum Denon | Farbformat | Wertebereich | Farbraum | Kennlinie |
+      |---|---|---|---|---|---|
+      | 15:50:57 | 1080p, 60 Hz | YCbCr 4:4:4, 10 Bit | begrenzt | BT.709 | SDR |
+      | 15:57:30, 15:58:22, 16:07:00 bis 16:07:43 | 4K, 60 Hz | YCbCr 4:4:4, 8 Bit | begrenzt | BT.709 | SDR |
+      | 15:58:55 | 1080p, 120 Hz | YCbCr 4:4:4, 10 Bit | begrenzt | BT.709 | SDR |
+      | 15:59:03 bis 16:01:14 | 1080p, 120 Hz | YCbCr 4:4:4, 10 Bit | begrenzt | BT.2020 | PQ (HDR an) |
+      | 16:01:14 bis 16:07:00, seit 16:07:43 | 4K, 60 Hz | YCbCr 4:2:0, 10 Bit | begrenzt | BT.2020 | PQ (HDR an) |
+
+      - Der Mac schickte nie RGB und nie den vollen Bereich. „Begrenzt“ ist bei Fernsehern üblich, am TCL ist damit „Automatisch“ oder „Begrenzt“ richtig und „Voll“ falsch.
+      - Felder in `ioreg`: `PixelEncoding` 0 = RGB, 2 = 4:2:2, 3 = 4:4:4; `DynamicRange` 0 = voll, 1 = begrenzt; `EOTF` 0 = SDR, 2 = PQ; `Colorimetry` 1 = BT.709, 7 = BT.2020. Belegt durch die Klartextzeilen, bis auf 4:2:2.
+        In den gespeicherten Bildschirmeinstellungen heißt „begrenzt“ dagegen `Range` 0. `ioreg` listet nur, was möglich wäre; was gerade läuft, steht allein im Systemprotokoll.
+      - Mit HDR setzt macOS normales Weiß auf 200 nit, der Bildschirm meldet 896 nit als Spitze. Alles ohne eigenes HDR nutzt also nur einen kleinen Teil der Helligkeit.
+      - Mit HDR rechnet macOS alle Farben auf BT.2020 um (Farbprofil auf der Platte, 16:07:44). Das ist richtig, solange der Fernseher das Signal als HDR erkennt.
+        Läse er es als gewöhnliches Bild, blieben von der Buntheit 68 bis 90 % (gerechnet: Rot 68, Haut 72, Gold 78, Blau 90).
+      - Ohne HDR baut macOS ein anderes Profil, sein Inhalt ist nicht erhalten. Vermutung: Folgt es den Grundfarben aus der Kennung, wären es 85 bis 92 %; ist es das übliche Fernsehprofil, fehlt nichts.
+      - Die Kennung trägt Namen und Hersteller vom Denon, aber einen Dolby-Vision-Block mit 896 nit. Der stammt vermutlich vom TCL, ein Receiver hat keine eigene Helligkeit.
+
+      **Nightforge und die Spiele als Ursache ausgeschlossen:**
+      - Zwischen 15:33 und 16:28 lief kein Spiel, die Meldungen von 16:06 und 16:12 können also keines meinen.
+      - Nightforge war von 16:03:52 bis 16:07:12 beendet, lief dann 16 Sekunden auf dem MacBook und erst ab 16:08:27 wieder. Während HDR aus war (16:07:00 bis 16:07:43), zeigte der Fernseher nur macOS.
+        Der Vergleich war also kurz und ohne Nightforge im Bild. Darum fragt die Runde unten das noch einmal in Ruhe ab.
+      - `tv-1610.jpg` ist eine Bildschirmaufnahme, kein Foto. Sie sagt nichts über den Fernseher, zeigt aber Nightforges Farben richtig (Grund 14/21/28, vorgesehen 15/20/28).
+      - God of War zeigt normales Bild, kein HDR. `settings.ini` kennt keinen HDR-Eintrag; HDR, Helligkeit und Kontrast sind Menüpunkte im Spiel, ihr Wert steht nicht lesbar im Spielstand.
+        Am Fernseher blieb die HDR-Anforderung in allen Läufen bei höchstens 1,2. Gegenprobe Hogwarts Legacy am MacBook um 14:19: sprang auf 16, seine Bildebene war PQ.
+        Die Bildebene von God of War war am MacBook sRGB ohne HDR, ebenso bei REANIMAL, Sandrock, Hydroneer und Wukong. Am Fernseher wurde sie nicht mitgeschrieben.
+
+      **Was bleibt, nach Wahrscheinlichkeit:**
+      1. Einstellung des TCL für diesen Eingang: Bildmodus, HDMI-Schwarzwert auf „Voll“ oder HDR nicht erkannt. Passt als einzige Ursache zu „HDR an oder aus ändert kaum etwas“. Vom Mac aus nicht zu sehen. Gegenbeweis: im Menü ablesen.
+      2. HDR in macOS: 200 von 896 nit. Erklärt nur das Bild mit HDR. Gegenbeweis: dieselbe Tafel ohne HDR.
+      3. Farbprofil von macOS ohne HDR. Erklärt nur das Bild ohne HDR. Gegenbeweis: Profil „sRGB“ wählen.
+      4. Der Denon. Laut Handbuch des AVR-S950H von 2019 lässt sich seine Bildanpassung bei 4K nicht einstellen und steht ab Werk auf „Aus“ (Modell von Thomas nicht geprüft). Gegenbeweis: Kabel direkt in den TCL.
+
+      **Runde am Fernseher, höchstens fünf Minuten, kein Spiel offen.** `testtafel.png` (Notizordner `fernseher-neu/`) zuerst auf dem MacBook ansehen, dann auf den Fernseher ziehen:
+      1. (60 s) Im Bildmenü des TCL drei Dinge ablesen: Bildmodus, HDMI-Schwarzwert (heißt je nach Gerät auch HDMI-Bereich) und ob der Fernseher HDR anzeigt. Steht „Voll“ da: auf „Automatisch“ stellen. Fehlt HDR, obwohl es
+         am Mac an ist: Der Fernseher liest das Signal falsch, dann das HDMI-Format des Eingangs ansehen. Sonst den Bildmodus einmal wechseln. Sieht die Tafel danach aus wie am MacBook, war es das.
+      2. (60 s) Systemeinstellungen › Displays › DENON-AVR: HDR aus, warten, bis das Bild steht. Tafel jetzt richtig: Es war HDR. Genauso blass: HDR ist es nicht.
+      3. (30 s) HDR bleibt aus, Farbprofil auf „sRGB IEC61966-2.1“. Farben kräftiger: Es war das Profil. Kein Unterschied: Das Profil ist es nicht.
+      4. (30 s) Startseite oder YouTube des TCL selbst öffnen. Kräftig: Es liegt am Eingang. Auch blass: Es liegt am Fernseher insgesamt.
+      5. (90 s, nur wenn noch blass) HDMI-Kabel vom Mac direkt in den TCL. Richtig: Es war der Denon. Genauso: Der Denon ist es nicht.
+      Danach HDR und Farbprofil zurückstellen. Am selben Abend `leitung.sh "<Beginn>" "<Ende>"` laufen lassen, dann steht zu jedem Schritt das wirkliche Signal da.
 - [ ] **Bildschirm selbst erkennen** (Thomas 16:12: „Der Monitor oder der Fernseher muss perfekt erkannt werden. Das muss auch smart sein.“)
       - Vorbereitet: Auflösung und Hz von selbst, nach der Liste von macOS und nie nach Zollgröße oder Name, also auch hinter einem Receiver richtig.
       - Geht nicht mit öffentlichen Aufrufen (SDK 27.3 durchgesehen): HDR schalten, Farbformat, Wertebereich, Bittiefe. macOS nennt jeden Modus nur einmal, ohne Unterschied in den Farben.
         Es bleiben private Aufrufe. Ob ein Release sie benutzen darf, entscheidet Thomas.
-      - Danach: Nightforge liest Format, Bereich und HDR der Leitung und sagt im Konsolenmodus einmal, was am Fernseher umzustellen ist, statt still ein blasses Bild zu zeigen (Entwurf zuerst).
+      - Auch lesen kann Nightforge Farbformat und Wertebereich nicht verlässlich: `ioreg` nennt nur die möglichen, und das Systemprotokoll gibt macOS nur Programmen mit eigener Erlaubnis und Adminkonto.
+        Öffentlich lesbar sind HDR an oder aus (`NSScreen`) und das Farbprofil. Was am Fernseher eingestellt ist, erfährt kein Programm.
+      - **Vorschlag, nichts gebaut, erst nach der Runde oben:** ein Satz im Konsolenmodus, einmal je Fernseher und nur mit eingeschaltetem HDR, falls Schritt 2 HDR als Ursache zeigt.
+        Vorher: kein Hinweis. Nachher: „Wirkt das Bild blass? Schalte HDR in den Systemeinstellungen unter „Displays“ aus.“ / “Does the picture look pale? Turn off HDR in System Settings, under Displays.”
+        Preis: Spiele mit eigenem HDR (Hogwarts Legacy schaltete es am MacBook von selbst ein) verlieren es am Fernseher.
+        Liegt es am TCL, kein Hinweis in Nightforge, denn erkennen kann es das nicht. Dann ein Satz in den Fragen auf der Webseite:
+        „Blasses Bild am Fernseher? Stell den HDMI-Schwarzwert am Fernseher auf „Automatisch“.“
+        Liegt es am Farbprofil, gibt es einen öffentlichen Aufruf (`ColorSyncDeviceSetCustomProfiles`). Er ändert eine Einstellung von macOS dauerhaft, also nur mit Thomas' Ja.
 - [ ] **Nightforge blieb nach einem Wechsel des Hauptbildschirms auf dem MacBook**, auch nach dem Neustart um 16:07. macOS verschiebt dabei alle Bildschirme, das Fenster liegt danach auf dem
       MacBook, und `windowMoved` hielt das für den Wunsch des Spielers (`gameDisplayDeclined` = 4). Der Vermerk und seine Folge sind gemessen, der Auslöser ist aus dem Quelltext geschlossen.
       Vorbereitet: Im Vollbild und direkt nach einem Wechsel des Hauptbildschirms zählt es nicht als Wunsch, im Konsolenmodus kommt das Fenster zurück, und mit „Am Fernseher automatisch“
