@@ -228,7 +228,7 @@ struct ConsoleStatus: View {
 
     var body: some View {
         let words = words(ConsoleSurface.line(holds))
-        (Text(words.lead).foregroundStyle(Theme.ink) + Text(words.rest.map { (words.lead.isEmpty ? "" : "  ·  ") + $0 } ?? "").foregroundStyle(Theme.muted))
+        (Text(words.lead).foregroundStyle(Theme.ink) + Text(words.rest.map { (words.lead.isEmpty ? "" : "  ·  ") + $0 } ?? "").foregroundStyle(Theme.mutedColor))
             .font(size: metrics.type(28), weight: .semibold)
             .lineLimit(2)
             .shadow(color: .black.opacity(0.5), radius: metrics(8))

@@ -227,7 +227,7 @@ private struct GridCard: View {
                     .help(compatibility.level.label)
                 Text(game.name)
                     .font(size: 13, weight: isSelected ? .semibold : .medium)
-                    .foregroundStyle(isSelected ? Theme.ink : Theme.muted)
+                    .foregroundStyle(isSelected ? Theme.ink : Theme.mutedColor)
                     .lineLimit(2)
             }
             .frame(width: width, alignment: .leading)
@@ -471,7 +471,7 @@ struct Segmented<Value: Hashable>: View {
                 HStack(spacing: 6) {
                     Text(option.title)
                     if let count = option.count {
-                        Text("\(count)").monospacedDigit().foregroundStyle(on ? Theme.night.opacity(0.6) : Theme.muted)
+                        Text("\(count)").monospacedDigit().foregroundStyle(on ? Theme.night.opacity(0.6) : Theme.mutedColor)
                     }
                 }
                 .font(size: 13, weight: .semibold)
@@ -508,7 +508,7 @@ struct FilterToggle: View {
                 if let count {
                     Text("\(count)")
                         .monospacedDigit()
-                        .foregroundStyle(on ? Theme.night.opacity(0.6) : Theme.muted)
+                        .foregroundStyle(on ? Theme.night.opacity(0.6) : Theme.mutedColor)
                 }
             }
             .font(size: 13, weight: .semibold)

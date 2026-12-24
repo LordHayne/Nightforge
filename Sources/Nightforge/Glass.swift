@@ -473,7 +473,8 @@ struct DialogMessage: Identifiable {
 extension View {
     /// Thick night-blue glass behind a dialog, in place of the system's sheet panel.
     func glassDialogBackground() -> some View {
-        foregroundStyle(Theme.ink)
+        foregroundStyle(Theme.ink, Theme.dialogMuted)  // the second one is what `.secondary` draws with
+            .environment(\.onDialogGlass, true)
             .background {
                 ZStack {
                     SheetBackdrop(cornerRadius: 28)

@@ -88,7 +88,7 @@ Der Konsolenmodus kam sofort und „sieht vom feinsten aus“ (15:54). Seine Bef
       meist 130 bis 200 ms, einmal 406 ms. Beendet um 16:58:14, danach je Minute 59,5, 59,8 und 60,0 FPS, längstes Bild 27, 27 und 20 ms. `TVSignal` liest dieselben Einträge: nie im laufenden Spiel.
       In den acht Minuten danach 59,9 bis 60,0 FPS, längstes Bild 19 bis 34 ms, einmal 126 ms (Ursache unbekannt).
 - [ ] **God of War bei 4K im Maß 1920×1080: Direct oder Composited?** Von außen nicht zu klären, solange das MacBook offen ist: WindowServer mit Spiel im Median 64 ms je Sekunde, ohne Spiel 40
-      (24.12. 17:07 bis 17:10). Mit `direct.look` messen steht es im Protokoll, Thomas hat das auf später verschoben (24.12. 17:13).
+      (24.12. 17:07 bis 17:10). Mit `gameTest.directLook` messen steht es im Protokoll, Thomas hat das auf später verschoben (24.12. 17:13).
 - [ ] **Blasses Bild am TCL, Ursache offen** (Thomas 16:06 und 16:12: HDR an oder aus ändert kaum etwas). Gemessen, nur lesend:
       - HDR war am Mac von 16:07:08 bis 16:07:53 aus, sonst seit 15:59 an. Der Vergleich von Thomas stimmt also, HDR allein ist es nicht.
       - Farbkurve des Fernsehers gerade (Abweichung 0): kein Spiel hat etwas verstellt. macOS führt ein eigenes Farbprofil für den Bildschirm.
@@ -404,7 +404,7 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
       „GPU je Bild“ aus `gameTest.playFrames` taugt dafür nicht (in Hogwarts zählt Warten mit, unter Metal 4 fehlt es ganz). Ein Titelbild ist keine Spielszene.
 - [ ] **60 Bilder fest in God of War ohne jedes Limit, am Fernseher** („Am schnellsten“, `FrameRateLimit=0`, `Vsync=Off`): Composited allein hält den Takt nicht,
       auf dem MacBook-Display lief God of War damit am 24.12. mit 83 Bildern. Am Fernseher noch einmal mit `gameTest.playFrames` messen, jetzt Direct.
-- [x] Die Zeile `[nightforge-display]` (Schalter `direct.look`) kommt jetzt bei jeder Änderung, auch bei Vordergrund, Fensterebene und Fenstern darüber, und nennt
+- [x] Die Zeile `[nightforge-display]` (Schalter heute `gameTest.directLook`) kommt jetzt bei jeder Änderung, auch bei Vordergrund, Fensterebene und Fenstern darüber, und nennt
       Farbraum, Vsync, Zahl der Bilder und Skalierung. Erlaubnis je Start (`PlayPermit`), nie bei Anti-Cheat.
 - [x] **Vorher-Messung, 24.12. 02:19–02:32 (5bf7aaa0), sechs Spiele:** God of War, Hogwarts und Wukong (D3DMetal) und REANIMAL (DXMT) sind Composited, Sandrock und
       Kingdom Come (DXMT) Direct. Die vier haben alle Bildformat 90 (RGB10A2, 10 Bit), die zwei anderen Format 80 (BGRA8). Sonst trennt nichts die Gruppen:
@@ -6114,7 +6114,8 @@ Liste mit Belegen und Messabläufen: `docs/AUDIT-0.4-LEISTUNG.md`. Offen:
 
 - [ ] Messläufe 1 bis 5 dort: Rechenzeit vorher und nachher, welche Abfrage das Bild anhält (`stoer-probe` im Notizordner), Speicher der Seite hinter dem Spiel,
       Fernsehbild bei Verbinden, Abschalten und Spielstart unter der Frage, Direct am Fernseher.
-- [ ] **Entscheidung:** feste Grenze 60 an 75, 100, 144 und 165 Hz. Der Bildschirm macht daraus 37,5, 50, 48 und 55 Bilder (gerechnet).
+- [x] **Entscheidung** (Heinzel, 24.12.): feste Grenze 60 an 75, 100, 144 und 165 Hz. Der Bildschirm machte daraus 37,5, 50, 48 und 55 Bilder (gerechnet), jetzt
+      nimmt Nightforge 75, 100, 72 und 83 (`GameOptions.fitting`). Nie über die Grenze, die das Profil eines Spiels setzt. An so einem Bildschirm nicht gesehen.
 - [ ] **Entscheidung, nach 0.4.0:** Vorhang 1 s statt 2 s bei bewährten Wegen.
 - [x] `wakeIfIdle`: das vordere Programm erst lesen, wenn es entscheidet (`InputRouter`).
 - [ ] `SteamPriority`: das Skript mit Dienstklasse `.utility`, nach einer Messung.
@@ -6135,7 +6136,7 @@ Befunde, Belege und die Startliste stehen in `docs/AUDIT-0.4-START.md`. Hier nur
 - **Der erste Weg ohne Beleg wird nach einem frühen Ende über das Spielmenü verlassen**, auch wenn er lief. Für eine genannte
   Ursache ist das seit dem 22.12. abgefangen (`ruledOut`), sonst nicht. Richtungsfrage 1.
 - **Ein verlassener Weg kommt nicht wieder:** REANIMAL bleibt auf diesem Mac auf `dxmt -dx11`, obwohl D3DMetal seit dem 23.12.
-  läuft. Gelernte Abhilfen verfallen ebenso nie. Richtungsfrage 4.
+  läuft. Gelernte Abhilfen verfallen ebenso nie. Richtungsfrage 4: nach einem Update einmal neu prüfen, nach 0.4.0 (Heinzel, 24.12.).
 - **Stehendes Bild und Ende kurz nach dem Bild bleiben für den Spieler unausgesprochen.** Richtungsfrage 3, für TEXTE.
 - **Geänderte Spieldateien:** Das Spiel zählt als nie gestartet, der bewährte Grafikweg bleibt nicht vorn (OxyRail, 21.12.). Nach
   0.4.0.
@@ -6148,15 +6149,19 @@ Befunde, Belege und die Startliste stehen in `docs/AUDIT-0.4-START.md`. Hier nur
 
 - [ ] Am Gerät prüfen: „Konsolenmodus?“ mit ○ ablehnen, eine Minute warten, sie bleibt weg.
 - [ ] Am Gerät prüfen: mit offenen Updates zweimal △ (Liste auf, Liste zu).
-- [ ] Thomas: R1 bis R5 aus der Befundliste (Tour-Satz zu L1/R1, „Details“ auf der Startseite, L1/R1 an den Reitern, △ und
+- [x] R1, Tour-Satz: „Mit R1 in die Bibliothek, mit L1 zurück.“ (Heinzel, 24.12.)
+- [ ] Thomas: R2 bis R5 aus der Befundliste („Details“ auf der Startseite, L1/R1 an den Reitern, △ und
   ⧉ auf der Spielseite, ○ in der Ein/Aus-Rückfrage).
 - [x] „○ Zu den Spielen“ steht auf den Seiten der Ersteinrichtung nicht mehr.
 - [ ] Niedrig: Nach der Update-Liste steht die Hervorhebung am Ring.
 
 ## Audit 0.4: Sicherheit, Stabilität, Code (24.12., `docs/AUDIT-0.4-CODE.md`)
 
-- [ ] Thomas: Texte „Nightforge sendet von selbst nichts“ und VR „für 0.4“ auf der Webseite (Vorher/Nachher liegt vor).
-- [ ] Thomas: `direct.look` und `console.macScreenOff` stecken ausgeschaltet im Release. Drinlassen oder herausnehmen?
+- [x] Text in den Einstellungen: „Keine Daten an Nightforge. Für Cover, Infos und Updates fragt die App Steam, GOG, Epic und GitHub. …“ (Heinzel, 24.12.)
+- [ ] Thomas: derselbe Satz in README und FAQ, und VR „für 0.4“ auf der Webseite (Vorher/Nachher liegt vor).
+- [x] `direct.look` ist nicht mehr im Release (Heinzel, 24.12.): Der Schalter heißt jetzt `gameTest.directLook`, und `build.sh` lässt den privaten Aufruf aus der
+      Bibliothek eines Release-Baus weg.
+- [ ] Thomas: `console.macScreenOff` steckt ausgeschaltet im Release. Entscheidung nach der Fernsehrunde.
 - [ ] Wine-Sandbox live prüfen, erst dann einschalten. Danach ein Test, der jeden Pfad unter `Engine.supportDir` gegen ihre Listen hält.
 - [ ] Nach 0.4.0: `enginefix.yml`, `gamepad.yml`, `kosmickrisp.yml` in einen lesenden Bau und einen Job zum Veröffentlichen teilen, mit
       Prüfsummen für SDL und Gcenx. Nicht vorher: Jede Änderung daran baut und veröffentlicht die Pakete neu.
@@ -6165,8 +6170,9 @@ Befunde, Belege und die Startliste stehen in `docs/AUDIT-0.4-START.md`. Hier nur
 
 ## Audit 0.4: Texte, Barrierefreiheit, Lesbarkeit am Fernseher (24.12., `docs/AUDIT-0.4-TEXTE.md`)
 
-- [ ] Thomas: sechs Richtungsfragen mit Vorher/Nachher (graue Schrift auf dem Glas, Cover-Zeichen, Hinweis bei stehendem Bild, „sendet von selbst
-      nichts“, zwei Sätze im Versionstext, FAQ).
+- [x] Graue Schrift in Dialogen `#B4BCC7` statt `#9AA3AF`, Schleier der Cover-Zeichen 0,75 statt 0,62 (Heinzel, 24.12.). Am Bildschirm noch nicht angesehen.
+- [ ] Nach 0.4.0: „… hat sich gleich wieder beendet. Drück noch einmal auf „Spielen“.“ (Heinzel: ja). Hinweis bei stehendem Bild: noch keine Antwort.
+- [ ] Thomas: zwei Sätze im Versionstext, FAQ (Vorher/Nachher in `AUDIT-0.4-TEXTE.md`).
 - [ ] Live: VoiceOver einmal mit den Ohren, dazu „Transparenz reduzieren“ und „Kontrast erhöhen“ je einmal einschalten (zusammen 10 min).
 - [x] Spielmenü: In der Download-Zeile nur den Namen kürzen, nicht die Restzeit („Kingdom Come: D…och 1 Std., 30 Min.“).
 - [x] `HintBar`: VoiceOver liest Taste und Wort zusammen.
@@ -6178,14 +6184,13 @@ Befunde, Belege und die Startliste stehen in `docs/AUDIT-0.4-START.md`. Hier nur
       `DownloadLine` die Zeilen der Ladeprogramme ohne Internet erkennt.
 - [ ] Live, 15 min: Steam-Download auf ein volles Laufwerk, Platz schaffen, „Weiter laden“ (Ablauf 2).
 - [ ] Live, je 5 min: Abmelden und Laufwerk abziehen während eines Downloads (Abläufe 4 und 5), Epic nach einem Neustart fortsetzen (Ablauf 3).
-- [ ] Thomas: Soll neben „Pausiert“ der Grund stehen („kein Internet“, „T7 anschließen“)? Empfehlung: ja, nach 0.4.0.
+- [ ] Nach 0.4.0: neben „Pausiert“ steht der Grund („kein Internet“, „T7 anschließen“). Heinzel: ja (24.12.).
 - [ ] Nach 0.4.0: Der zweite in der Schlange steht als „Wird vorbereitet …“ da, obwohl er wartet.
 - [ ] Niedrig: Steams „Laden“ ohne Spiele-Engine sagt nichts (`SteamStore.install`).
 
 ## Audit 0.4: Dateien, Entfernen, Laufwerke, Spielstände (24.12., `docs/AUDIT-0.4-DATEIEN.md`)
 
-- [ ] Thomas: Richtungsfrage 1, ein Spiel entfernen nimmt Spielstände und Mods im Spielordner mit, die Frage nennt nur die Cloud
-      (Vorschlag: jetzt ein Satz in der Frage).
+- [x] Richtungsfrage 1: Die Frage beim Entfernen sagt jetzt „Spielstände, die das Spiel in seinem eigenen Ordner hält, gehen mit.“ (Heinzel, 24.12.)
 - [ ] Thomas: Richtungsfrage 2, Cloud-Konflikt bei GOG und Epic. GOG: Nach einem Konflikt überschreibt der Abgleich nach der
       nächsten Runde die Cloud mit den Ständen dieses Macs. Epic: Das jüngere Datum gewinnt ohne Sicherung. Vorschlag: Zeit
       festhalten und wählen lassen (Blatt aus ROADMAP 3.2), bei Epic vor dem Holen nach `Backups/` sichern.

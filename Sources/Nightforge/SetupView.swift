@@ -345,7 +345,7 @@ struct StepRow: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text(title)
                     .font(size: 15, weight: state == .pending ? .regular : .semibold)
-                    .foregroundStyle(state == .pending ? Theme.muted : Theme.ink)
+                    .foregroundStyle(state == .pending ? Theme.mutedColor : Theme.ink)
                 if let progress {
                     GlassProgressBar(value: progress)
                         .frame(width: 320)

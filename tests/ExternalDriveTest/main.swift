@@ -502,11 +502,11 @@ struct ExternalDriveTest {
         // The question names the drive it's removed from.
         var game = Game(appID: 550, name: "Left 4 Dead 2", bottle: fixture.bottle, steamRoot: fixture.steamRoot, steamExeWindowsPath: "",
                         installDir: URL(fileURLWithPath: "/Volumes/Spiele test/Nightforge Games/steamapps/common/Left 4 Dead 2"), sizeOnDisk: 2_000_000)
-        check(game.uninstallMessage == L10n.t("This removes the game from %@ and frees %@ there. It stays in your Steam library, so you can download it again any time. Saves in the Steam Cloud are kept.", "Spiele test", Format.bytes(2_000_000)),
+        check(game.uninstallMessage == L10n.t("This removes the game from %@ and frees %@ there. It stays in your Steam library, so you can download it again any time. Saves in the Steam Cloud are kept.", "Spiele test", Format.bytes(2_000_000)) + " " + L10n.t("Saves the game keeps in its own folder go with it."),
               "uninstall question names the drive: \(game.uninstallMessage)")
         game = Game(appID: 550, name: "Left 4 Dead 2", bottle: fixture.bottle, steamRoot: fixture.steamRoot, steamExeWindowsPath: "",
                     installDir: fixture.game, sizeOnDisk: 2_000_000)
-        check(game.uninstallMessage == L10n.t("This removes the game from your Mac and frees %@. It stays in your Steam library, so you can download it again any time. Saves in the Steam Cloud are kept.", Format.bytes(2_000_000)),
+        check(game.uninstallMessage == L10n.t("This removes the game from your Mac and frees %@. It stays in your Steam library, so you can download it again any time. Saves in the Steam Cloud are kept.", Format.bytes(2_000_000)) + " " + L10n.t("Saves the game keeps in its own folder go with it."),
               "and the Mac for one on the Mac")
     }
 

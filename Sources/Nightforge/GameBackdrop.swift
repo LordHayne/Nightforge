@@ -905,7 +905,7 @@ private struct CurtainRunLine: View {
                     .frame(height: 22)
             }
         } else {
-            Text(tries ?? " ").font(size: 14).foregroundStyle(Theme.muted.opacity(0.75)).frame(height: 22)
+            Text(tries ?? " ").font(size: 14).foregroundStyle(Theme.mutedColor.opacity(0.75)).frame(height: 22)
         }
     }
 }

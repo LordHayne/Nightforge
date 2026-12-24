@@ -64,7 +64,7 @@ struct SettingsView: View {
                             .opacity(on ? 1 : 0)
                         Text(one.label)
                             .font(size: 16, weight: .semibold)
-                            .foregroundStyle(on ? Theme.ink : Theme.muted)
+                            .foregroundStyle(Theme.muted.or(Theme.ink, when: on))
                             .lineLimit(1)
                         Spacer(minLength: 0)
                     }
@@ -1286,7 +1286,7 @@ private struct AboutSettings: View {
                     Image(systemName: "lock.fill")
                 }
                 .padFocus("settings.privacy", activate: {})
-                .rowHint("settings.privacy", L10n.t("Nightforge sends nothing by itself. A problem report hands GitHub the game and settings as it opens; public once you submit. Error lines stay on your clipboard."))
+                .rowHint("settings.privacy", L10n.t("No data goes to Nightforge. For covers, details and updates the app asks Steam, GOG, Epic and GitHub. A problem report only becomes public once you submit it."))
                 // Calm on purpose: nothing is wrong on this Mac, an online list just didn't count.
                 if !SignedLists.refused.isEmpty {
                     Label {

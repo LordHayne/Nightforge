@@ -1073,7 +1073,7 @@ struct SpaceSheet: View {
                 if !request.candidates.isEmpty {
                     Text(enough ? L10n.t("Frees %@ – enough", Format.room(freed)) : L10n.t("Frees %@ of %@", Format.room(freed), Format.bytes(request.shortfall)))
                         .font(size: 12.5).monospacedDigit()
-                        .foregroundStyle(enough ? Theme.runsGreat : Theme.muted)
+                        .foregroundStyle(Theme.muted.or(Theme.runsGreat, when: enough))
                 }
                 Spacer()
                 Button(L10n.t("Cancel")) { dismiss() }
@@ -1470,7 +1470,7 @@ private struct SectionSwitch: View {
                 if let count {
                     Text("\(count)")
                         .monospacedDigit()
-                        .foregroundStyle(on ? Theme.night.opacity(0.6) : Theme.muted)
+                        .foregroundStyle(on ? Theme.night.opacity(0.6) : Theme.mutedColor)
                 }
             }
             .font(size: 13, weight: .semibold)
@@ -2710,7 +2710,7 @@ struct Hint: View {
 
     private var words: Text {
         guard let held else { return Text(text) }
-        return Text(text) + Text(verbatim: " · \(held)").foregroundColor(console == nil ? nil : Theme.muted)
+        return Text(text) + Text(verbatim: " · \(held)").foregroundColor(console == nil ? nil : Theme.mutedColor)
     }
 
     var body: some View {
@@ -2723,7 +2723,7 @@ struct Hint: View {
             }
             words.font(size: console?.type(24) ?? 13, weight: console == nil ? .medium : .semibold)
         }
-        .foregroundStyle(console == nil ? Theme.muted : Theme.ink.opacity(0.8))
+        .foregroundStyle(console == nil ? Theme.mutedColor : Theme.ink.opacity(0.8))
         .accessibilityElement(children: .combine)  // the button and its word in one stop
     }
 

@@ -136,7 +136,8 @@ fi
 clang -arch x86_64 -mmacosx-version-min=11.0 -dynamiclib -framework AppKit -framework CoreGraphics -Wall \
   -o "$OUT/Contents/Resources/hide-steam-dock.dylib" wrapper/hide-steam-dock.m wrapper/network-order.c \
   wrapper/d3dmetal-pace.m wrapper/d3dmetal-pace-rules.c wrapper/d3dmetal-registers.c \
-  wrapper/play-permit.c wrapper/game-window.m wrapper/one-screen.c wrapper/frame-watch.m wrapper/frame-times.c
+  wrapper/play-permit.c wrapper/game-window.m wrapper/one-screen.c wrapper/frame-watch.m wrapper/frame-times.c \
+  ${NIGHTFORGE_RELEASE:+-DNIGHTFORGE_RELEASE}
 
 # Starts Wine inside a macOS sandbox when that's switched on (wrapper/nightforge-sandbox.c; x86_64
 # like Wine, for hide-steam-dock.dylib, which reaches it through DYLD_INSERT_LIBRARIES).

@@ -45,7 +45,7 @@ class ReleaseSwitchTests(unittest.TestCase):
                     self.keys[key] = source.name
 
     def test_the_switches_are_found(self):
-        self.assertEqual(sorted(self.keys), ["gameTest.curtainPreview", "gameTest.hangWatch", "gameTest.measurePlay", "gameTest.missingRosetta", "gameTest.playFrames",
+        self.assertEqual(sorted(self.keys), ["gameTest.curtainPreview", "gameTest.directLook", "gameTest.hangWatch", "gameTest.measurePlay", "gameTest.missingRosetta", "gameTest.playFrames",
                                              "gameTest.startPhases",
                                              "gameTest.steamUserInitiated", "gameTest.testFinding", "testRootQuestion"])
 

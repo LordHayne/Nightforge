@@ -507,7 +507,7 @@ private struct BodyText: ViewModifier {
         content
             .font(size: 14)
             .lineSpacing(3)
-            .foregroundStyle(muted ? Theme.muted : Theme.ink.opacity(0.85))
+            .foregroundStyle(Theme.muted.or(Theme.ink.opacity(0.85), when: !muted))
             .fixedSize(horizontal: false, vertical: true)
     }
 }

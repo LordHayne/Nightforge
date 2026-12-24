@@ -545,6 +545,7 @@ enum L10n {
         "Cancel Download": "Download abbrechen",
         "Cancel the download of %@?": "Download von %@ abbrechen?",
         "Keep": "Behalten",
+        "Saves the game keeps in its own folder go with it.": "Spielstände, die das Spiel in seinem eigenen Ordner hält, gehen mit.",
         "This removes the game from your Mac and frees %@. It stays in your Steam library, so you can download it again any time. Saves in the Steam Cloud are kept.":
             "Das Spiel wird von deinem Mac entfernt und gibt %@ frei. Es bleibt in deiner Steam-Bibliothek, du kannst es jederzeit wieder herunterladen. Spielstände in der Steam Cloud bleiben erhalten.",
         "The part downloaded so far is deleted. You can start the download again any time.":
@@ -614,8 +615,8 @@ enum L10n {
         "Add to Applications": "Zu den Programmen hinzufügen",
         "Like my controller": "Wie mein Controller",
         "No account. No telemetry. No background service.": "Kein Konto. Keine Telemetrie. Kein Hintergrunddienst.",
-        "Nightforge sends nothing by itself. A problem report hands GitHub the game and settings as it opens; public once you submit. Error lines stay on your clipboard.":
-            "Nightforge sendet von selbst nichts. Ein Problembericht gibt Spiel und Einstellungen beim Öffnen an GitHub, öffentlich erst beim Abschicken. Fehlerzeilen fügst du ein.",
+        "No data goes to Nightforge. For covers, details and updates the app asks Steam, GOG, Epic and GitHub. A problem report only becomes public once you submit it.":
+            "Keine Daten an Nightforge. Für Cover, Infos und Updates fragt die App Steam, GOG, Epic und GitHub. Ein Problembericht wird erst öffentlich, wenn du ihn abschickst.",
         "Nightforge is free software under the GPL-3.0. It stands on these projects – thank you to everyone behind them. Their licence files ship inside the app.":
             "Nightforge ist freie Software unter der GPL-3.0. Es baut auf diesen Projekten auf – danke an alle, die dahinterstehen. Ihre Lizenzdateien liegen in der App.",
         "Built on": "Gebaut auf",
@@ -1659,7 +1660,7 @@ enum L10n {
         "Controller as a mouse": "Controller als Maus",
         "Mouse speed": "Mausgeschwindigkeit",
         "In-game menu": "Menü im Spiel",
-        "Left and right through your games. %@ and %@ switch between Home and the library.": "Links und rechts durch deine Spiele. Mit %@ und %@ zwischen Startseite und Bibliothek.",
+        "Left and right through your games. %@ takes you to the library, %@ back.": "Links und rechts durch deine Spiele. Mit %@ in die Bibliothek, mit %@ zurück.",
         "Left and right go through your games. L opens the library.": "Mit ← und → durch deine Spiele. L öffnet die Bibliothek.",
         "%@ starts the game. Nightforge does the rest.": "%@ startet das Spiel. Den Rest macht Nightforge.",
         "Hold %@ and %@ for two seconds: continue, quit, go back.": "%@ und %@ zwei Sekunden halten: weiter, beenden, zurück.",

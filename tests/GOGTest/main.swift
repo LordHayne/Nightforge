@@ -912,11 +912,11 @@ struct GOGTest {
         // The game page's question, on the Mac and on a drive.
         var witcher = Game(gameID: .gog("1207664663"), name: "The Witcher 3", bottle: Engine.bottle, steamRoot: Engine.steamRoot,
                            steamExeWindowsPath: "", installDir: GOGDL.windowsGamesDir.appendingPathComponent("W"), sizeOnDisk: 2_000_000)
-        check(witcher.uninstallMessage == L10n.t("This removes the game from your Mac and frees %@. It stays in your %@ library, so you can download it again any time. Saves in its cloud are kept.", Format.bytes(2_000_000), "GOG"),
+        check(witcher.uninstallMessage == L10n.t("This removes the game from your Mac and frees %@. It stays in your %@ library, so you can download it again any time. Saves in its cloud are kept.", Format.bytes(2_000_000), "GOG") + " " + L10n.t("Saves the game keeps in its own folder go with it."),
               "uninstalling names GOG, not Steam: \(witcher.uninstallMessage)")
         witcher = Game(gameID: witcher.gameID, name: witcher.name, bottle: Engine.bottle, steamRoot: Engine.steamRoot,
                        steamExeWindowsPath: "", installDir: onDrive.appendingPathComponent("W"), sizeOnDisk: 2_000_000)
-        check(witcher.uninstallMessage == L10n.t("This removes the game from %@ and frees %@ there. It stays in your %@ library, so you can download it again any time. Saves in its cloud are kept.", "T7", Format.bytes(2_000_000), "GOG"),
+        check(witcher.uninstallMessage == L10n.t("This removes the game from %@ and frees %@ there. It stays in your %@ library, so you can download it again any time. Saves in its cloud are kept.", "T7", Format.bytes(2_000_000), "GOG") + " " + L10n.t("Saves the game keeps in its own folder go with it."),
               "and the drive it's on: \(witcher.uninstallMessage)")
         check(!witcher.inNightforgeFolder, "a game on a drive stays when Nightforge is removed")
 

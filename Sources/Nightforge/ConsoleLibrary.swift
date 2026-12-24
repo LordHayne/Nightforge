@@ -105,7 +105,7 @@ struct ConsoleLibrary: View {
         return Button { model.showShelf(shelf) } label: {
             HStack(alignment: .firstTextBaseline, spacing: metrics(12)) {
                 Text(shelf.title).displayFont(metrics.type(34))
-                    .foregroundStyle(on ? Theme.ink : Theme.muted.opacity(0.75))
+                    .foregroundStyle(on ? Theme.ink : Theme.mutedColor.opacity(0.75))
                 if on {
                     Text("\(model.shelfCount(model.filters))")
                         .font(size: metrics.type(24), weight: .semibold).monospacedDigit()

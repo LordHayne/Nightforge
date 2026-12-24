@@ -299,7 +299,7 @@ struct GameOptions: Codable, Equatable {
     /// so every frame lasts the same number of screen refreshes.
     /// A game profile (profiles/profiles.json) can set its own automatic limit.
     func effectiveFrameLimit(displayRefreshRate: Int, profile: GameProfile? = nil) -> Int {
-        if let frameLimit { return frameLimit }
+        if let frameLimit { return Self.fitting(frameLimit, refreshRate: displayRefreshRate, ceiling: profile?.frameLimit) }
         return profile?.frameLimit ?? Self.standardFrameLimit(displayRefreshRate, lowPower: Hardware.current.lowPower)
     }
 
@@ -350,6 +350,17 @@ struct GameOptions: Codable, Equatable {
         guard refreshRate > 0 else { return 0 }
         let rate = wholeRate(refreshRate), refreshes = (rate >= 100 ? 2 : 1) + (lowPower ? 1 : 0)
         return (rate + refreshes - 1) / refreshes
+    }
+
+    /// A fixed 60 on a screen it doesn't divide: the next even share above it, 75 at 75 Hz, 100 at 100, 72 at 144 and 83 at
+    /// 165. As 60 it would come out as 37.5, 50, 48 and 55 there. Settings go on saying 60. `ceiling`: a limit the game's own
+    /// profile sets, which some games need to run right; 60 isn't raised past it.
+    static func fitting(_ limit: Int, refreshRate: Int, ceiling: Int? = nil) -> Int {
+        let rate = wholeRate(refreshRate)
+        guard limit == 60, rate > 60, rate % 60 != 0 else { return limit }
+        let share = (rate + rate / 60 - 1) / (rate / 60)
+        if let ceiling, ceiling > 0, share > ceiling { return limit }
+        return share
     }
 
     /// The refresh rate a screen means, should macOS ever count 59.94 Hz as 59 (not seen here, a precaution): a limit of 59

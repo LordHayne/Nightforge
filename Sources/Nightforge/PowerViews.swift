@@ -79,12 +79,12 @@ private struct PowerRow: View {
             HStack(spacing: 14) {
                 Image(systemName: symbol)
                     .font(size: 18, weight: .semibold, scales: false)
-                    .foregroundStyle(available ? tint : Theme.muted)
+                    .foregroundStyle(Theme.muted.or(tint, when: available))
                     .frame(width: 36)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(title)
                         .font(size: 16, weight: .semibold)
-                        .foregroundStyle(available ? Theme.ink : Theme.muted)
+                        .foregroundStyle(Theme.muted.or(Theme.ink, when: available))
                     if let note {
                         Text(note)
                             .font(size: 12.5, weight: .medium)

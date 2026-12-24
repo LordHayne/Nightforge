@@ -250,7 +250,7 @@ private struct FilterPanel: View {
             HStack(spacing: 12) {
                 Image(systemName: symbol)
                     .font(size: 13, weight: .semibold)
-                    .foregroundStyle(on ? Theme.ink : Theme.muted)
+                    .foregroundStyle(on ? Theme.ink : Theme.mutedColor)
                     .frame(width: 20)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(label)
@@ -306,7 +306,7 @@ private struct FilterPanel: View {
                 Button(L10n.t("All filters off")) { model.filters = model.filters.switchesOff }
                     .buttonStyle(.plain)
                     .font(size: 13, weight: .semibold)
-                    .foregroundStyle(anyOn ? Theme.sodium : Theme.muted)
+                    .foregroundStyle(anyOn ? Theme.sodium : Theme.mutedColor)
                     .disabled(!anyOn)
                     .padFocus("filter.off", enabled: anyOn, cornerRadius: 8) {
                         model.filters = model.filters.switchesOff

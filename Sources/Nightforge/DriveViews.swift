@@ -24,7 +24,7 @@ struct PlaceRow: View {
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: symbol)
                     .font(size: 17, weight: .semibold, scales: false)
-                    .foregroundStyle(enabled ? Theme.sodium : Theme.muted)
+                    .foregroundStyle(Theme.muted.or(Theme.sodium, when: enabled))
                     .frame(width: 22)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(title)
@@ -36,7 +36,7 @@ struct PlaceRow: View {
                     if let note {
                         Text(note)
                             .font(size: 12)
-                            .foregroundStyle(enabled ? Theme.warning : Theme.muted)
+                            .foregroundStyle(Theme.muted.or(Theme.warning, when: enabled))
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -96,7 +96,10 @@ extension Game {
 
     /// The uninstall question's text for an installed game: where it goes from – the Mac or the
     /// drive it's on – what that frees, and that it stays in its store (Steam, Epic Games, GOG).
-    var uninstallMessage: String {
+    /// Not every game's saves are in a cloud, and what lies in its folder goes with it.
+    var uninstallMessage: String { removalMessage + " " + L10n.t("Saves the game keeps in its own folder go with it.") }
+
+    private var removalMessage: String {
         let size = Format.bytes(sizeOnDisk)
         if let drive = DriveLibrary.drive(of: installDir)?.lastPathComponent {
             return provider == .steam

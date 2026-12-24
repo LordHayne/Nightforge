@@ -101,7 +101,7 @@ struct ConsoleHeader: View {
         return Button(action: action) {
             Text(title)
                 .font(size: metrics.type(26), weight: .bold)
-                .foregroundStyle(on ? Theme.ink : Theme.muted)
+                .foregroundStyle(on ? Theme.ink : Theme.mutedColor)
                 .fixedSize()
                 .modifier(ConsoleRingRoom(metrics: metrics))
         }

@@ -1,18 +1,50 @@
 import AppKit
 import SwiftUI
 
+/// Theme.muted: asks where it is drawn (`glassDialogBackground`).
+struct QuietInk: ShapeStyle {
+    private var instead: Color?
+
+    /// Another colour while `on`, the quiet one otherwise.
+    func or(_ color: Color, when on: Bool) -> QuietInk {
+        var ink = self
+        ink.instead = on ? color : nil
+        return ink
+    }
+
+    func resolve(in environment: EnvironmentValues) -> Color { instead ?? (environment.onDialogGlass ? Theme.dialogMuted : Theme.mutedColor) }
+}
+
+private struct OnDialogGlassKey: EnvironmentKey { static let defaultValue = false }
+
+extension EnvironmentValues {
+    /// True for everything in a dialog.
+    var onDialogGlass: Bool {
+        get { self[OnDialogGlassKey.self] }
+        set { self[OnDialogGlassKey.self] = newValue }
+    }
+}
+
 /// "Nightforge": a deep night-blue room lit by a single sodium-vapour lamp.
 enum Theme {
     static let night = Color(red: 0x0F / 255, green: 0x14 / 255, blue: 0x1C / 255)   // #0F141C
     static let sodium = Color(red: 0xFF / 255, green: 0xB3 / 255, blue: 0x47 / 255)  // #FFB347
     static let ink = Color(red: 0xF3 / 255, green: 0xF1 / 255, blue: 0xEC / 255)     // #F3F1EC
     /// #9AA3AF; lighter with macOS's "Increase contrast" (GlassRules), which AppKit tells by the appearance's high-contrast twin.
-    static let muted = Color(nsColor: NSColor(name: nil) { appearance in
-        let strong = appearance.bestMatch(from: [.darkAqua, .accessibilityHighContrastDarkAqua]) == .accessibilityHighContrastDarkAqua
-            || NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
-        let muted = GlassRules.muted(strong: strong)
-        return NSColor(srgbRed: muted.red, green: muted.green, blue: muted.blue, alpha: 1)
-    })
+    static let mutedColor = quiet(dialog: false)
+    /// The same words on a dialog's glass: #B4BCC7.
+    static let dialogMuted = quiet(dialog: true)
+    /// The quiet text's colour where it stands: `dialogMuted` in a dialog, `mutedColor` anywhere else.
+    static let muted = QuietInk()
+
+    private static func quiet(dialog: Bool) -> Color {
+        Color(nsColor: NSColor(name: nil) { appearance in
+            let strong = appearance.bestMatch(from: [.darkAqua, .accessibilityHighContrastDarkAqua]) == .accessibilityHighContrastDarkAqua
+                || NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
+            let muted = GlassRules.muted(strong: strong, dialog: dialog)
+            return NSColor(srgbRed: muted.red, green: muted.green, blue: muted.blue, alpha: 1)
+        })
+    }
     static let slate = Color(red: 0x1C / 255, green: 0x24 / 255, blue: 0x30 / 255)   // #1C2430
 
     // How well a game runs (Compatibility). Never on their own: an icon and a word go with them.
@@ -52,7 +84,7 @@ struct NightforgeMark: View {
     var body: some View {
         ZStack {
             NightforgeMarkShape()
-                .fill(LinearGradient(colors: [Theme.ink, Theme.muted], startPoint: .top, endPoint: .bottom))
+                .fill(LinearGradient(colors: [Theme.ink, Theme.mutedColor], startPoint: .top, endPoint: .bottom))
             NightforgeMarkShape.Seam()
                 .stroke(Self.seamColor, style: StrokeStyle(lineWidth: 1, lineCap: .round))
                 .shadow(color: Self.seamColor.opacity(0.8), radius: 2)

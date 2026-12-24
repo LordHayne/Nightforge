@@ -176,10 +176,10 @@ private struct AboutCard: View {
         HStack(spacing: 4) {
             Image(systemName: yes ? "checkmark" : "xmark")
                 .font(size: 10, weight: .bold)
-                .foregroundStyle(yes ? Theme.runsGreat : Theme.muted)
+                .foregroundStyle(yes ? Theme.runsGreat : Theme.mutedColor)
             Text(label)
                 .font(size: 13, weight: .semibold)
-                .foregroundStyle(yes ? Theme.ink : Theme.muted)
+                .foregroundStyle(yes ? Theme.ink : Theme.mutedColor)
         }
         .fixedSize()
         .accessibilityLabel(yes ? L10n.t("%@: yes", label) : L10n.t("%@: no", label))
@@ -271,7 +271,7 @@ struct AgeBadge: View {
                                   12: Color(red: 0.97, green: 0.65, blue: 0.1), 16: Color(red: 0.97, green: 0.65, blue: 0.1),
                                   18: Color(red: 0.89, green: 0.1, blue: 0.13)]
         let isUSK = rating.system == "USK"
-        let fill = (isUSK ? usk[rating.age] : pegi[rating.age]) ?? Theme.muted
+        let fill = (isUSK ? usk[rating.age] : pegi[rating.age]) ?? Theme.mutedColor
         let dark = isUSK ? [0, 6].contains(rating.age) : [3, 7, 12, 16].contains(rating.age)
         return (fill, dark ? Theme.night : .white)
     }

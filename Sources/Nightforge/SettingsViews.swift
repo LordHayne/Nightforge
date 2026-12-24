@@ -194,7 +194,7 @@ private extension GameOptionsSheet {
                     if preset == .automatic {
                         Text(L10n.t("recommended"))
                             .font(size: 11, weight: .semibold)
-                            .foregroundStyle(on ? Theme.night.opacity(0.6) : Theme.muted)
+                            .foregroundStyle(Theme.muted.or(Theme.night.opacity(0.6), when: on))
                     }
                 }
             }

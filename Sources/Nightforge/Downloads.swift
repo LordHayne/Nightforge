@@ -114,7 +114,7 @@ struct DownloadsButton: View {
                         ring
                         Text(word)
                             .font(size: tv.isOn ? 18 * bar : 12, weight: .semibold, scales: !tv.isOn)
-                            .foregroundStyle(standing == .awakeLidOpen ? Theme.sodium : standing.mayDoze ? Theme.muted : Theme.ink)
+                            .foregroundStyle(standing == .awakeLidOpen ? Theme.sodium : standing.mayDoze ? Theme.mutedColor : Theme.ink)
                             .lineLimit(1)
                             .fixedSize()
                     }
@@ -199,7 +199,7 @@ struct DownloadsPanel: View {
                 Rectangle().fill(.white.opacity(0.1)).frame(height: 1)
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Image(systemName: sentence.symbol)
-                        .foregroundStyle(sentence.action == nil ? Theme.muted : Theme.sodium)
+                        .foregroundStyle(sentence.action == nil ? Theme.mutedColor : Theme.sodium)
                         .accessibilityHidden(true)
                     Text(Self.styled(sentence))
                         .fixedSize(horizontal: false, vertical: true)

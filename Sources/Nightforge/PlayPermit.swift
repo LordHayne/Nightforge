@@ -21,9 +21,8 @@ enum PlayPermit {
     static let name = "play-permit"
     static var permitFile: URL { Engine.supportDir.appendingPathComponent(name) }
 
-    /// Hidden switches until they have been measured in games (docs/TODO.md, „Direkt aufs Display“). The look reads a
-    /// method of macOS's that isn't public: the player allowed it for tests on 3.11.2026.
-    static let lookKey = "direct.look", clearKey = "direct.clear"
+    /// Hidden switch until it has been measured in games (docs/TODO.md, „Direkt aufs Display“).
+    static let clearKey = "direct.clear"
 
     /// On for every game unless set to false: the way out should a game's picture come out wrong. God of War and Hogwarts
     /// Legacy were Composited without it and Direct with it (24.12.2026).
@@ -33,15 +32,18 @@ enum PlayPermit {
     /// GameTest.measuresPlay; the user, 15.11.2026).
     #if !NIGHTFORGE_RELEASE
     static let framesKey = "gameTest.playFrames"
+    /// The look reads a method of macOS's that isn't public: the player allowed it for tests on 3.11.2026. A release has
+    /// neither the switch nor the look (build.sh leaves it out of the library).
+    static let lookKey = "gameTest.directLook"
     #endif
 
     static func allows(defaults: UserDefaults = .standard) -> Allows {
         var allows: Allows = .display
         if defaults.object(forKey: blueFirstKey) as? Bool ?? true { allows.insert(.direct) }
-        if defaults.bool(forKey: lookKey) { allows.insert(.look) }
         if defaults.bool(forKey: clearKey) { allows.insert(.clear) }
         #if !NIGHTFORGE_RELEASE
         if defaults.bool(forKey: framesKey) { allows.insert(.frames) }
+        if defaults.bool(forKey: lookKey) { allows.insert(.look) }
         #endif
         return allows
     }

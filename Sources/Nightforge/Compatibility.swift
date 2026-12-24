@@ -33,7 +33,7 @@ struct Compatibility: Equatable {
             case .great: return Theme.runsGreat
             case .tweaks: return Theme.runsWithTweaks
             case .no: return Theme.runsNot
-            case .untested: return Theme.muted
+            case .untested: return Theme.mutedColor
             case .notYet: return Theme.runsNotYet
             }
         }

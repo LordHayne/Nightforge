@@ -1326,6 +1326,17 @@ struct LaunchHealthTest {
               "59.94 and 119.88 Hz cut off to whole ones: as 60 and 120")
         check(FramePacing.candidates(refreshRate: 165, upTo: 83) == [83, 55, 33] && FramePacing.candidates(refreshRate: 59, upTo: 60) == [60, 30],
               "the steps below stay even shares")
+        // A fixed 60, chosen or "Most compatible": the next even share above it where 60 doesn't divide the screen's rate.
+        for (rate, limit) in [(60, 60), (59, 60), (120, 60), (119, 60), (240, 60), (50, 60), (0, 60), (75, 75), (100, 100), (144, 72), (165, 83), (175, 88)] {
+            check(GameOptions.fitting(60, refreshRate: rate) == limit, "60 at \(rate) Hz: \(GameOptions.fitting(60, refreshRate: rate))")
+        }
+        for limit in [0, 30, 40, 120] { check(GameOptions.fitting(limit, refreshRate: 144) == limit, "\(limit) stays as chosen") }
+        check(GameOptions.fitting(60, refreshRate: 144, ceiling: 60) == 60 && GameOptions.fitting(60, refreshRate: 144, ceiling: 90) == 72,
+              "never past the limit the game's profile sets")
+        var compatible = GameOptions()
+        compatible.preset = .compatible
+        check(compatible.resolved(refreshRate: 144, profile: nil).effectiveFrameLimit(displayRefreshRate: 144) == 72
+                && compatible.resolved(refreshRate: 120, profile: nil).effectiveFrameLimit(displayRefreshRate: 120) == 60, "Most compatible: 72 at 144 Hz, 60 at 120")
         Hardware.set(.init(retina: false, lowPower: false))
         check(!GameOptions().effectiveUpscaling(), "no MetalFX on a screen without Retina")
         var forced = GameOptions()

@@ -416,7 +416,7 @@ private struct OverlaySessionTile: OverlayTile {
         let hears = context.stillness == .hearsPad
         return AnyView(Text(hears ? L10n.t("This game still gets your controller input.") : L10n.t("The game keeps running."))
             .font(size: m.text(20), weight: hears ? .medium : .regular)
-            .foregroundStyle(hears ? Theme.sodium : Theme.muted)
+            .foregroundStyle(hears ? Theme.sodium : Theme.mutedColor)
             .fixedSize(horizontal: false, vertical: true))
     }
 }
@@ -690,7 +690,7 @@ private struct OverlayPadBadge: View {
                 OverlayBattery(level: CGFloat(battery), low: low, metrics: m)
                 if percent {
                     Text(Format.percent(Int((battery * 100).rounded())))
-                        .foregroundStyle(low ? Theme.sodium : Theme.muted)
+                        .foregroundStyle(low ? Theme.sodium : Theme.mutedColor)
                 }
             }
         }
@@ -710,7 +710,7 @@ private struct OverlayBattery: View {
         Color.clear
             .frame(width: m(44), height: m(20))
             .overlay(alignment: .leading) {
-                (low ? Theme.sodium : Theme.muted)
+                (low ? Theme.sodium : Theme.mutedColor)
                     .frame(width: m(44) * max(0, min(level, 1)))
             }
             .clipShape(shape)

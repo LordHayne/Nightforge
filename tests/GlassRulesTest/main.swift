@@ -46,14 +46,14 @@ struct RGB {
 
     @MainActor static func main() {
         _ = NSApplication.shared
-        let white = RGB(1, 1, 1), night = RGB(Theme.night), slate = RGB(Theme.slate), ink = RGB(Theme.ink), muted = RGB(Theme.muted)
+        let white = RGB(1, 1, 1), night = RGB(Theme.night), slate = RGB(Theme.slate), ink = RGB(Theme.ink), muted = RGB(Theme.mutedColor)
         // AppKit gives the high-contrast appearance only to windows, never by name: the rule's own colour.
         let quiet = GlassRules.muted(strong: true), strong = RGB(quiet.red, quiet.green, quiet.blue)
 
         // As designed while neither setting is on.
         check(GlassRules.veil(Glass.leaf.veil, solid: false) == Glass.leaf.veil, "the glass keeps its veil")
         check(GlassRules.veil(Glass.pane.veil, solid: true) == 1...1, "Reduce transparency: nothing shines through")
-        check(GlassRules.badge(solid: false) == 0.62 && GlassRules.badge(solid: true) == 1, "a cover's sign")
+        check(GlassRules.badge(solid: false) == 0.75 && GlassRules.badge(solid: true) == 1, "a cover's sign")
         let rim = GlassRules.rim(0.34, strong: false)
         check(zip(rim, [0.34, 0.085, 0.034, 0.136]).allSatisfy { abs($0 - $1) < 0.0001 }, "the rim as designed: \(rim)")
         check(GlassRules.rim(0.34, strong: true).allSatisfy { $0 >= 0.6 }, "Increase contrast: a rim all around")
@@ -61,8 +61,13 @@ struct RGB {
             check(abs(muted.r - 0x9A / 255) < 0.002 && abs(muted.g - 0xA3 / 255) < 0.002 && abs(muted.b - 0xAF / 255) < 0.002, "the quiet text as designed: \(muted)")
         }
 
+        var dialog = EnvironmentValues()
+        dialog.onDialogGlass = true
+        check(Theme.muted.resolve(in: EnvironmentValues()) == Theme.mutedColor && Theme.muted.resolve(in: dialog) == Theme.dialogMuted, "lighter on a dialog's glass, only there")
+        check(RGB(Theme.dialogMuted).luminance > muted.luminance, "and it is the lighter one")
+
         // The words on the plain night blue.
-        for (name, color, least) in [("ink", ink, 7.0), ("muted", muted, 4.5), ("muted with more contrast", strong, 7.0), ("sodium", RGB(Theme.sodium), 4.5),
+        for (name, color, least) in [("ink", ink, 7.0), ("muted", muted, 4.5), ("muted in a dialog", RGB(Theme.dialogMuted), 7.0), ("muted with more contrast", strong, 7.0), ("sodium", RGB(Theme.sodium), 4.5),
                                      ("errorText", RGB(Theme.errorText), 4.5), ("warning", RGB(Theme.warning), 4.5), ("runsNot", RGB(Theme.runsNot), 4.5),
                                      ("runsNotYet", RGB(Theme.runsNotYet), 4.5)] {
             for (where_, ground) in [("night", night), ("slate", slate)] {
@@ -85,7 +90,7 @@ struct RGB {
         }
         let sign = white.over(night.over(white, GlassRules.badge(solid: false)), 0.11)
         say("cover sign", "clear", ink, muted, [sign])
-        check(ink.contrast(to: sign) >= 3, "a cover's sign on a white cover: \(ink.contrast(to: sign))")
+        check(ink.contrast(to: sign) >= 4.5, "a cover's sign on a white cover: \(ink.contrast(to: sign))")
 
         print(failures == 0 ? "✓ Glass: contrast and macOS's display settings" : "✗ \(failures) failures")
         exit(failures == 0 ? 0 : 1)

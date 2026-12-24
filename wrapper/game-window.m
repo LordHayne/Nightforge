@@ -7,7 +7,8 @@
 //   frames per second, and Apple's from its next start. Nothing is loaded in advance: even hidden, Apple's HUD costs
 //   about half a millisecond a frame (23.12.2026).
 // - A look at how the picture reaches the screen: Direct – macOS puts the game's layer on the panel itself – or through
-//   the compositor. One line in the log whenever that changes, with what may stand in the way. It only reads.
+//   the compositor. One line in the log whenever that changes, with what may stand in the way. It only reads, and
+//   it isn't in a release.
 // - Wine's own picture of the window goes where the game's covers it. Wine draws the window's GDI content and a frame
 //   colour into the layers around the game's, and in another Wine project (mtld3d #1123, #1150) those two alone made a
 //   picture Composited.
@@ -180,6 +181,7 @@ static void followDisplay(CAMetalLayer *metal, NSWindow *window) {
 
 // MARK: - Direct or through the compositor
 
+#ifndef NIGHTFORGE_RELEASE  // for Nightforge's own measuring only (PlayPermit.lookKey)
 /// What -[CAMetalLayer displayCompositingInternalStatus] says: "direct", "composited 0x…", or "unknown" and why. The
 /// method is private and undocumented (0 matched the HUD's Direct in every run of mtld3d #1123), so it's only read, and
 /// only while macOS has it as it was: no arguments, a plain number. Otherwise the look says so and changes nothing.
@@ -211,10 +213,13 @@ void nightforge_display_status(id layer, char *out, size_t size) {
     else snprintf(out, size, "composited 0x%llx", bits);
 }
 
+#endif
+
 static BOOL coloured(CALayer *layer) {
     return layer.backgroundColor && CGColorGetAlpha(layer.backgroundColor) > 0;
 }
 
+#ifndef NIGHTFORGE_RELEASE
 static BOOL paints(CALayer *layer, int depth) {
     if (layer.hidden || layer.opacity <= 0 || depth > 8) return NO;
     if (layer.contents || coloured(layer)) return YES;
@@ -284,6 +289,7 @@ static void sayHowItShows(CAMetalLayer *metal, NSWindow *window) {
     // One write: wine.log is shared by every program of the session.
     if (length > 0) (void)write(2, line, MIN((size_t)length, sizeof line - 1));
 }
+#endif
 
 // MARK: - Direct for a game on D3DMetal
 
@@ -378,7 +384,9 @@ static void look(void) {
             if ((allowed & NIGHTFORGE_PLAY_FRAMES) && metal) nightforge_watch_frames(metal.device, nightforge_play_program());
             followDisplay(metal, window);
             if (allowed & NIGHTFORGE_PLAY_CLEAR) clearBelow(metal, window);
+#ifndef NIGHTFORGE_RELEASE
             if ((allowed & NIGHTFORGE_PLAY_LOOK) && metal) sayHowItShows(metal, window);
+#endif
         } @catch (id exception) {}
     }
 }
