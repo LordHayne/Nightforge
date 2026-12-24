@@ -70,8 +70,8 @@ Der Konsolenmodus kam sofort und „sieht vom feinsten aus“ (15:54). Seine Bef
       einmal richtig einstellen bleibt nötig. Nightforge würde dafür Toneinstellungen von macOS ändern: erst mit Thomas' Ja, noch nichts gebaut.
 - [ ] **„Siehst du das Bild?“ zu oft** (Thomas 16:47: „Jedes Mal die Meldung … macht wenig Sinn.“). Laut Protokoll zweimal, jeweils nach einem Start von Nightforge: 16:26 ohne Antwort, 16:46 mit Ja.
       Das Ja ist je Bildschirm gespeichert (`tvSettings`, Kennung aus der EDID). Mit `TVSignal` entfällt die Frage bei gleichem Signal. Am Fernseher prüfen: nach Spiel, Schlaf und Neuverbinden keine Frage.
-- [ ] **Kurze Läufe nehmen dem Grafikweg das „bewährt“:** Zwei Tonproben von God of War, nicht über Nightforge beendet, und das Protokoll sagt um 16:48 „its way isn't proven any more“.
-      Prüfen, ob ein selbst beendetes Spiel mit Bild so zählen soll.
+- [x] **Kurze Läufe nehmen dem Grafikweg das „bewährt“:** Zwei Tonproben von God of War, nicht über Nightforge beendet, und das Protokoll sagt um 16:48 „its way isn't proven any more“.
+      Behoben mit `HandsWatch`: War der Spieler an Taste, Maus oder Pad, zählt ein kurzer Lauf erst beim vierten Mal in Folge gegen einen bewährten Weg.
 - [x] **Leichte Ruckler in God of War am TCL** (Thomas 24.12. 16:57): Kein Fehler von Nightforge. Ein Messskript der Fernsehrunde fragte alle 10 Sekunden die Bildschirme ab, dabei stand das Bild
       meist 130 bis 200 ms, einmal 406 ms. Beendet um 16:58:14, danach je Minute 59,5, 59,8 und 60,0 FPS, längstes Bild 27, 27 und 20 ms. `TVSignal` liest dieselben Einträge: nie im laufenden Spiel.
       In den acht Minuten danach 59,9 bis 60,0 FPS, längstes Bild 19 bis 34 ms, einmal 126 ms (Ursache unbekannt).

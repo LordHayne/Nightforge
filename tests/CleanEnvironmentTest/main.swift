@@ -135,10 +135,12 @@ struct CleanEnvironmentTest {
         }
         // A Process without an environment of its own gets all of Nightforge's: each one sets it.
         let created = #/let (\w+) = Process\(\)/#
-        var processes = 0
+        var processes = 0, named = 0
         for (name, text) in files {
             let lines = text.components(separatedBy: "\n")
             for (index, line) in lines.enumerated() {
+                let code = line.components(separatedBy: "//")[0]
+                if code.contains(#/\bProcess\(\)/#) { named += 1 }
                 guard let match = line.firstMatch(of: created) else { continue }
                 processes += 1
                 let variable = String(match.1)
@@ -149,7 +151,8 @@ struct CleanEnvironmentTest {
                       "\(name):\(index + 1): \(variable) runs without an environment of its own")
             }
         }
-        check(processes >= 15, "every Process in the sources is looked at (\(processes))")
+        // Most starts go through Subprocess and DetachedProcess; the few made by hand are all of the shape looked for above.
+        check(processes == named && processes >= 2, "every Process in the sources is looked at (\(processes) of \(named))")
         let detachedText = files.first { $0.name == "Detached.swift" }?.text ?? ""
         check(detachedText.contains("(environment ?? CleanEnvironment.inherited)") && detachedText.contains("process.environment = environment ?? CleanEnvironment.inherited"),
               "DetachedProcess: through the helper and without it, nil is CleanEnvironment.inherited")
