@@ -94,7 +94,7 @@ Thomas hat die Karte oben rechts gewählt (22:54, `docs/ENTWURF-OVERLAY.md` Absc
 **Ein Spiel öffnet eine Webseite** (God of War, 23.12. 22:55): Das Spiel öffnete die PlayStation-Seite in Chrome und wartete darauf. Nightforge hielt
 Chrome für eine App, die sich vordrängt, hob den Vorhang und holte nach 5 Sekunden das Spiel zurück. Am Fernseher sah man kurz den Schreibtisch und
 danach nur „Auf Antwort des Authentifizierungsservers warten“.
-- [ ] Geschrieben am 24.12. nach Thomas' Wahl (Tafel B, `GamePages.swift`), noch nicht übersetzt: Das Spiel kommt sofort und ohne Vorhang zurück, unten
+- [ ] Geschrieben am 24.12. nach Thomas' Wahl (Tafel B, `GamePages.swift`), eingespielt seit 229ba27d: Das Spiel kommt sofort und ohne Vorhang zurück, unten
       steht acht Sekunden lang „God of War Ragnarök hat eine Seite geöffnet“, mit Controller dazu „L3 + R3 Seite zeigen“. Danach öffnen die Tasten
       wieder das Menü. Klick, ⌘ oder Wechsel des Schreibtischs kurz davor: die Seite gehört dem Spieler, nichts holt das Spiel zurück.
 - [ ] Offen: eine Seite, auf die ein Spiel schon vor seinem ersten Bild wartet. Der Vorhang bleibt dann oben, die Zeile kommt erst danach.
@@ -114,6 +114,10 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
       Nachfrage, „Sichern“ ist leicht zu übersehen. Vorschlag für Thomas: sofort speichern wie in den Einstellungen, ohne „Sichern“ und „Abbrechen“.
 
 **Konsolenmodus von vorn bis hinten** (Thomas 24.12. 01:30): Sofa-Test, Funde und Liste nach Wirkung in `docs/PLAN-KONSOLENMODUS-0.4.md`.
+- [ ] **Eigene Oberfläche im Konsolenmodus** (Thomas 01:37): Die Startseite ist wie gezeichnet freigegeben (01:45). Die Bibliothek sah daneben aus wie immer (01:46),
+      darum bekommt der ganze Weg eine Sprache: Bibliothek, Spielseite, Suche, Einstellungen, Menü im Spiel. Erst zeichnen, dann Startseite und Bibliothek
+      zusammen bauen.
+- [ ] **Eröffnung beim Wechsel in den Konsolenmodus:** erst in Bewegung ansehen (zwei Varianten), dann entscheiden, ob und wie.
 - [ ] **Hinweise nur beim fokussierten Eintrag** (Thomas 01:34, zugesagt 01:35): Zeilen zeigen Titel und Wert, die Erklärung erscheint beim Fokus oder unter der
       Maus. Warnungen und Zustände bleiben immer sichtbar. Erst Einstellungen und Spiel-Einstellungen, dann der Rest.
 - [ ] **Kleine Tour beim allerersten Start** (Thomas 01:34, zugesagt 01:35): vier bis fünf Stationen nach „Willkommen bei Nightforge“, mit Ⓑ zu überspringen,
@@ -129,8 +133,8 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
       und laufen weich aus (`PageFoot`, `TVRules.footEdge`). Nach dem Einspielen in allen Ansichten ansehen.
 - [ ] Leerer oranger Rahmen oben rechts bei offener Tastatur: Der Auswahlrahmen des Suchfelds blieb stehen, während das Feld über der Tastatur lag.
       Behoben, live ansehen.
-- [ ] **Alles aus einem Glas** (Thomas 24.12. 00:38 „durchgehendes Glas … auch die Tasten“, 00:40 „Nur rein mit der Glasoptik“). Gebaut, noch nicht
-      eingespielt und live anzusehen; die Lichtnaht ist unverändert:
+- [ ] **Alles aus einem Glas** (Thomas 24.12. 00:38 „durchgehendes Glas … auch die Tasten“, 00:40 „Nur rein mit der Glasoptik“). Eingespielt
+      am 24.12. um 01:51 (5bf7aaa0), live anzusehen; die Lichtnaht ist unverändert:
       1. **Tastatur:** eine Glasplatte mit Unschärfe, die Bibliothek läuft darunter weiter (`Glass.pane`, `safeAreaPadding` im Raster), Tasten als gezeichnete
       Glasplättchen ohne eigene Unschärfe, rund 15 % flacher. Tastensymbole wie in der Fußleiste. Der Leuchtpunkt des Daumens liegt unter dem Tastenglas,
       vorher verdeckte er den Buchstaben. 2. **Dialoge:** durchscheinend (`SheetBackdrop`, ein Blatt ist ein eigenes Fenster), helle statt schwarzer
@@ -157,7 +161,7 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
       42 ms. Der Takt an sich ist gleichmäßig, einzelne Hänger verschwinden im Schnitt. Speichern war es nicht (01:10:03 und 01:10:51: längstes Bild 23 ms).
       Die Bildgrenze wartet nicht mit Sleep, sie hängt am Takt des Fernsehers (`afterMinimumDuration`, genau 60 Hz).
 - [ ] Offen: Das Protokoll zählt, wann das Spiel ein Bild abgibt, nicht, wann es zu sehen ist. Ein verpasster Takt (33 ms) steht darin nicht.
-- [ ] **Geschrieben, nicht übersetzt:** `wrapper/frame-watch.m` (Schalter `play.frames`, nur zum Messen, nie bei Anti-Cheat) schreibt je Minute die Verteilung der Zeiten
+- [ ] **Eingespielt am 24.12. 01:51 (5bf7aaa0), erste Messung am Lagerfeuer steht aus:** `wrapper/frame-watch.m` (Schalter `play.frames`, nur zum Messen, nie bei Anti-Cheat) schreibt je Minute die Verteilung der Zeiten
       am Bildschirm (95, 99, 99,9 %) und je langem Bild, ob in dieser Zeit Shader gebaut wurden und wie lange. Mit Shadern: beim ersten Auftreten gebaut,
       also vorbereiten. Ohne: teurer Effekt oder Laden, dann GPU-Zeit aus dem Messlauf (`gameTest.measurePlay`) daneben legen.
 - [ ] **Zweimal-Test** (Thomas 24.12. 01:15 bis 01:17: zweimal ins Haus mit dem Lagerfeuer, beide Male Ruckler beim Drehen). Das Protokoll beweist den Lichteffekt
@@ -183,7 +187,7 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
       1920×1080) noch der Vorhang (seit 00:57:25 unten) noch das Menü (nicht offen).
 - [ ] **Hauptverdacht:** Im Spielfenster malen zwei Ebenen von Wine mit, das Fensterbild in der Ebene von `WineContentView` und die Hintergrundfarbe des
       Rahmens. Bei mtld3d (#1123, #1150) wurde aus Composited Direct, sobald beide leer waren; Größe, Fensterebene und randlos oder Vollbild zählten nicht.
-- [ ] **Geschrieben auf `claude/spiel-sicht-04`, nicht übersetzt:** `wrapper/game-window.m` in `hide-steam-dock.dylib` liest den Zustand alle 2 s und schreibt
+- [ ] **Eingespielt am 24.12. 01:51 (5bf7aaa0), noch in keinem Spiel gesehen:** `wrapper/game-window.m` in `hide-steam-dock.dylib` liest den Zustand alle 2 s und schreibt
       bei jedem Wechsel eine Zeile `[nightforge-display]` (Schalter `direct.look`), und leert auf Wunsch Wines Fensterbild und Rahmenfarbe, solange das Bild
       des Spiels das Fenster deckt (`direct.clear`). Beide aus, bis sie gemessen sind. Erlaubnis je Start (`PlayPermit`), nie bei Anti-Cheat.
 - [ ] **Testrunde in der Nacht zum 24.12.** (nach Heinzels „frei“): 18 Windows- und 3 Mac-Spiele, vorher und nachher, mit Grafikweg, als Tabelle.
@@ -199,10 +203,10 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
       Einstellungen wechselte es selbst aufs MacBook, das links vom Fernseher liegt (−1512, 0). In `GameUserSettings.ini` stehen `ResolutionSizeX=1512`,
       `FullscreenMode=1`, `WindowPosX=-1` und ein eigenes `MonitorIdx=0`. Welches davon den Wechsel auslöst, ist offen.
 - [ ] Nightforge passt die gemerkte Größe hier nicht an: `GameResolution.unrealSettings` sucht nur `…-Shipping.exe`, das Programm heißt `HogwartsLegacy.exe`.
-- [ ] **Geschrieben, nicht übersetzt (`wrapper/one-screen.c`, `OneScreen`):** Im Konsolenmodus sieht Wine nur den Hauptbildschirm, also den mit
+- [ ] **Eingespielt am 24.12. 01:51, nicht live gesehen (`wrapper/one-screen.c`, `OneScreen`):** Im Konsolenmodus sieht Wine nur den Hauptbildschirm, also den mit
       Nightforge. Eine Sitzung, die beide sah, gilt als veraltet und beginnt beim nächsten Spiel neu. Schalter zurück: `console.oneScreen` auf false.
       Bei Anti-Cheat ändert sich im Spiel nichts. D3DMetal fragt `NSScreen`, das noch prüfen.
-- [ ] **Geschrieben, nicht übersetzt (`MacScreen`):** Im Konsolenmodus mit externem Bildschirm geht das MacBook-Display beim Spielen aus, für alle Spiele
+- [ ] **Eingespielt am 24.12. 01:51, ausgeschaltet (`MacScreen`):** Im Konsolenmodus mit externem Bildschirm geht das MacBook-Display beim Spielen aus, für alle Spiele
       (Thomas' Ja kam um 01:08 über Heinzel). Es kommt nach dem Spiel zurück, beim Beenden, sofort beim Abziehen des Fernsehers, und nach einem Absturz
       durch macOS (`forAppOnly`). Der Aufruf dafür ist nicht öffentlich. Aus (`console.macScreenOff`), bis die Rückkehr nach einem harten Ende gezeigt ist.
 
@@ -262,7 +266,7 @@ verlangt es einmal die Verknüpfung von Steam und PlayStation im Browser und zei
       Anzeige kostet. Gemessen am 23.12. (Probe unter Rosetta, 60 Bilder): rund 0,5 ms Rechenzeit je Bild mehr, versteckt so viel wie sichtbar,
       die Grafik spürt nichts. Geladen wird sie auf allen drei Wegen (Variable, Vorgabe, Argument); ob das Umschalten sichtbar wirkt, zeigte die Probe
       noch nicht. Nie bei Spielen mit Anti-Cheat. Geht es nicht, zeichnet Nightforge selbst eine schmale Zeile mit Bildern pro Sekunde.
-- [ ] **Geschrieben auf `claude/spiel-sicht-04`, nicht übersetzt** (Thomas fragte am 24.12. um 00:56 zum dritten Mal, der Weg ist abgesprochen): War
+- [ ] **Eingespielt am 24.12. 01:51, nicht live gesehen** (Thomas fragte am 24.12. um 00:56 zum dritten Mal, der Weg ist abgesprochen): War
       Apples Anzeige beim Start an, schaltet sie sofort um, auf D3DMetal, DXMT und DXVK. War sie aus, kommt sofort eine schmale Zeile mit Bildern pro
       Sekunde, Apples Anzeige ab dem nächsten Start; geladen wird nichts im Voraus, das kostete auch versteckt. Solange die Zeile steht, ist das Bild
       nicht „Direct“. Nie bei Anti-Cheat. Erledigt erst, wenn es in einem laufenden Spiel ging. Danach `dxmt-0.80-hud-toggle.patch` herausnehmen.
