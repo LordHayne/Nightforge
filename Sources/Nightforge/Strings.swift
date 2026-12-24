@@ -549,6 +549,8 @@ enum L10n {
         "The part downloaded so far is deleted. You can start the download again any time.":
             "Der bisher geladene Teil wird gelöscht. Du kannst den Download jederzeit neu starten.",
         "%@ could not be uninstalled: %@": "%@ konnte nicht deinstalliert werden: %@",
+        "%@ can't be uninstalled right now – quit the game first, or wait until the download or the move is done.":
+            "%@ kann gerade nicht deinstalliert werden – beende zuerst das Spiel oder warte, bis der Download oder das Verschieben fertig ist.",
         "still there in %@: %@": "noch da in %@: %@",
 
         "Running": "Läuft",

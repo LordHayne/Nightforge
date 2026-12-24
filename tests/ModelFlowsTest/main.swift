@@ -298,6 +298,17 @@ import SwiftUI
     check(model.pendingUninstall?.id == safe.id, "the question is asked")
     model.closeAllSheets()
     check(model.pendingUninstall == nil, "and closes with the rest")
+    // The answer comes after something began that the removal would cut off (a move here; a game started from its own
+    // app the same way): nothing goes, and it says why.
+    model.requestUninstall(safe)
+    model.move = GameMove(game: game(model, "Folder Gone")!, drive: "T7", progress: CopyProgress())
+    model.confirmUninstall()
+    await ModelWorld.settle(100)
+    check(model.pendingUninstall == nil && model.uninstallingID == nil && FileManager.default.fileExists(atPath: safe.installDir.path),
+          "an answer that comes too late removes nothing")
+    check(model.errorMessage?.contains("Safe") == true, "and says why: \(String(describing: model.errorMessage))")
+    model.errorMessage = nil
+    model.move = nil
     model.answerSaveChoice(takeNewer: true)  // no question open: nothing happens
     check(model.saveChoice == nil, "an answer without a question")
     model.showingSettings = true
