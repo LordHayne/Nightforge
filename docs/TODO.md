@@ -6138,3 +6138,13 @@ Befunde, Belege und die Startliste stehen in `docs/AUDIT-0.4-START.md`. Hier nur
 - [ ] Thomas: R1 bis R5 aus der Befundliste (Tour-Satz zu L1/R1, „Details“ auf der Startseite, L1/R1 an den Reitern, △ und
   ⧉ auf der Spielseite, ○ in der Ein/Aus-Rückfrage).
 - [ ] Niedrig: „○ Zu den Spielen“ auf den Seiten der Ersteinrichtung; nach der Update-Liste steht die Hervorhebung am Ring.
+
+## Audit 0.4: Sicherheit, Stabilität, Code (24.12., `docs/AUDIT-0.4-CODE.md`)
+
+- [ ] Thomas: Texte „Nightforge sendet von selbst nichts“ und VR „für 0.4“ auf der Webseite (Vorher/Nachher liegt vor).
+- [ ] Thomas: `direct.look` und `console.macScreenOff` stecken ausgeschaltet im Release. Drinlassen oder herausnehmen?
+- [ ] Wine-Sandbox live prüfen, erst dann einschalten. Danach ein Test, der jeden Pfad unter `Engine.supportDir` gegen ihre Listen hält.
+- [ ] Nach 0.4.0: `enginefix.yml`, `gamepad.yml`, `kosmickrisp.yml` in einen lesenden Bau und einen Job zum Veröffentlichen teilen, mit
+      Prüfsummen für SDL und Gcenx. Nicht vorher: Jede Änderung daran baut und veröffentlicht die Pakete neu.
+- [ ] Nach 0.4.0: toter Code, `LibraryModel.swift` teilen, Tests für den Ablauf von `TVPicture` und für `EpicStore.refuseOtherLauncher`.
+- [ ] Mit DXMT 0.81 die Lizenz in `components/sources.json` wieder auf LGPL-2.1-or-later stellen. 0.80 steht unter MIT, dort stand bisher das Falsche.

@@ -269,7 +269,9 @@ enum WayCheck {
             try FileManager.default.createDirectory(at: permit.deletingLastPathComponent(), withIntermediateDirectories: true)
             let text = D3DMetalPace.permit(limit: 0, gameFolder: Engine.windowsPath(of: program.deletingLastPathComponent()), handsOff: false, d3dMetal: true)
             try (text ?? "").write(to: permit, atomically: true, encoding: .utf8)
-            try Data().write(to: output)
+            // Made anew, never through a link: the folder stays writable for Windows programs in the sandbox.
+            try? FileManager.default.removeItem(at: output)
+            try Data().write(to: output, options: .withoutOverwriting)
             let process = try WineSandbox.process(wine, arguments(for: layer, program: program))
             let base = Engine.environment(wine: wine).merging(Engine.directLaunchEnvironment(avx: true, d3dMetal: layer == .d3dmetal, upscaling: false)) { $1 }
             process.environment = environment(for: layer, base: base.filter { !$0.value.isEmpty },

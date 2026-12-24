@@ -51,7 +51,7 @@
       "repo": "3Shain/dxmt",
       "tag": "v0.80",
       "asset": "^dxmt-v[0-9.]+-builtin\\.tar\\.gz$",
-      "license": "LGPL-2.1-or-later",
+      "license": "MIT",
       "propose": true
     },
     {
