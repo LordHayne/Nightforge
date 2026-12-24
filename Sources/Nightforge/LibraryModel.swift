@@ -3484,11 +3484,11 @@ final class LibraryModel: ObservableObject {
         downloadLooks = 0
         measureDownloads()
         libraryLoaded = true
+        // The look at the running games that Steam's start waits for comes now, not after its pause (IdleRest.pausesBeforeNextLook).
+        if !runningScanned { lookNow() }
         // The switch over every game's picture is gone (0.4): who had it off keeps that in each game.
         if GameOptionsStore.retireSwitch(installed: { found.filter { $0.isInstalled && $0.platform == .windows }.map(\.gameID) }) > 0,
            let notice = GameOptionsStore.takeMigrationNotice() { Toasts.shared.show(notice) }
-        // The look at the running games that Steam's start waits for comes now, not after its pause (IdleRest.pausesBeforeNextLook).
-        if !runningScanned { lookNow() }
         askAboutRosettaOnce()
         let finished = found.filter { $0.isInstalled && wasDownloading.contains($0.id) }
         for game in finished { prepare(game) }

@@ -1,4 +1,7 @@
-# Konsolenmodus: Sofa-Test und was für 0.4.0 fehlt
+# Konsolenmodus: was ihn abhebt, Sofa-Test und was für 0.4.0 fehlt
+
+> **Leitsatz: Premium-Konsole. Wir sprechen vom Mac.** Ruhig, hochwertig, flüssige Übergänge ohne Ruckeln, Glas, saubere Typografie, feine Haptik,
+> keine sichtbare Technik, nichts Verspieltes. Jeder Punkt hier wird daran gemessen.
 
 Stand 24.12.2026, 01:40. Grundlage: `ENTWURF-KONSOLE.md`, der Abgleich vom 22.11. (K1 bis K10), Thomas' Entscheidungen dazu, der Code auf
 `claude/spiel-sicht-04`, der Fernsehtest vom 23./24.12. Entscheidungen von damals: nur mit dem Controller ist ein hartes Kriterium, auch bei
@@ -6,7 +9,36 @@ Steams Fragen; Wartezeiten so kurz wie möglich, ohne feste Zahl; die Anfrage �
 
 **live** = am Gerät gesehen oder im Protokoll belegt · **gebaut** = im Code mit Test, am Gerät nicht gesehen · **offen** = fehlt oder unbekannt
 
-## 1. Der Sofa-Test
+## 1. Was den Konsolenmodus abhebt
+
+Thomas (24.12., 01:37): „Aktuell unterscheidet er sich nur durch den Fullscreen und mehr nicht.“ Der Code bestätigt das: `setConsoleMode` schaltet Vollbild,
+Dock, Ton zum Fernseher und die Wahl des Bildschirms, und Steam wird früher gestartet. Startseite, Tastenhinweise und Übergänge sind in beiden Modi gleich.
+
+| # | Was | So soll es sein | K | Aufwand |
+|---|---|---|---|---|
+| A | **Eröffnung** | 2 Sekunden. Die Seite geht aus, ein blaues Licht zieht im Winkel der Naht durchs Bild, kommt in ihr zur Ruhe, das Metall des N tritt hervor und wandert an seinen Platz, dahinter geht das Spielbild auf. Jede Taste springt ans Ende. Nur beim Wechsel in den Modus und beim Start darin | K5, K10 | M |
+| B | **Eigene Startseite** | Das gewählte Spiel füllt den Fernseher, darunter eine Reihe Cover. Links und rechts wechseln Spiel und Bild zusammen. Ⓐ spielt. Angaben wie Version und Belegt nur auf der Spielseite | K7 | M |
+| C | **Ein Bild bis ins Spiel** | Beim Start bleibt das Bild stehen, Reihe und Text gehen weg, daraus wird der Vorhang. Nach dem Spiel derselbe Weg zurück. Kein harter Wechsel | K5, K9 | S bis M |
+| D | **Nichts vom Mac** | Kein Zeiger, keine Knöpfe nur für die Maus (ⓘ, ‹ ›, ⌘F im Suchfeld), oben rechts nur Akku des Controllers und Uhr | K3 | S |
+| E | **Tastenhinweise** | Vier statt sechs, ohne Kasten, immer an derselben Stelle. Was „Halten“ kann, zeigt die Tour und das Blatt selbst | K2, K8 | S |
+| F | **Navigation** | Weiche Feder statt Sprung, gehalten wird es schneller, am Rand gibt die Reihe kurz nach. L1 und R1 schieben die Seite | K10 | S bis M |
+| G | **Haptik** | Drei Stärken: ein Hauch am Ende der Reihe, ein weicher Stoß bei Ⓐ und in der Eröffnung, zwei beim Beenden. Nicht bei jedem Schritt | K10 | S |
+| H | **Ruhebild** | Nach fünf Minuten ohne Eingabe dunkelt die Seite ab, Uhr und Lichtnaht wandern langsam. Schont OLED-Fernseher. Dann schläft das Bild wie in macOS eingestellt | K1 | S bis M |
+| I | **Gute Nacht** | „Mac schlafen legen“ schließt mit derselben Bewegung rückwärts: Das Licht läuft aus der Naht, dann Schwarz | K9 | S |
+
+**Ton in der Eröffnung: in 0.4.0 nicht.** Am Fernseher gibt HDMI dem Mac keine Lautstärke, Nightforge weiß also nie, wie laut der Receiver steht, und der Ton käme
+ungefragt beim Einschalten. Der weiche Stoß im Controller übernimmt diese Rolle. Ein Eröffnungston gehört zu den Klängen in 0.4.x und wird dort mit angehört.
+
+**Flüssig heißt hier:** nur vorgezeichnete Bilder, die sich bewegen, größer werden und ein- und ausblenden, keine Unschärfe, die in jedem Bild neu gerechnet wird. Gemessen wird
+am Fernseher; ruckelt etwas, wird es einfacher und nicht länger.
+**Mit „Bewegung reduzieren“** blendet nur das N ein und aus. Muss etwas sofort nach vorne (ein Spiel startet, eine Frage kommt), entfällt die Eröffnung.
+
+Abgleich mit K1 bis K10: K1 und K9 deckt der Sofa-Test unten ab. K2 bleibt das harte Kriterium (Steams Fragen). K4 ist erledigt. K6 steht in Abschnitt 5, Punkt 6.
+
+**Reihenfolge:** A und B zusammen, weil die Eröffnung in die neue Startseite mündet, dann D und E, C, G, F, I, H. Die Zeichnungen liegen nicht im Repo, weil
+darin fremde Cover zu sehen sind.
+
+## 2. Der Sofa-Test
 
 | # | Schritt | Stand | Beleg, und was daran offen ist |
 |---|---|---|---|
@@ -27,7 +59,7 @@ Steams Fragen; Wartezeiten so kurz wie möglich, ohne feste Zahl; die Anfrage �
 
 Der Kreis schließt sich heute an drei Stellen nicht sicher: **1** (aufwachen), **8** (Fragen von Steam) und **14** (schlafen).
 
-## 2. Die Funde vom 24.12.
+## 3. Die Funde vom 24.12.
 
 | Fund | Schritt | Stand |
 |---|---|---|
@@ -41,7 +73,7 @@ Der Kreis schließt sich heute an drei Stellen nicht sicher: **1** (aufwachen), 
 | Kleine Tour beim ersten Start | 2 | zugesagt (Thomas 01:35), als Nächstes |
 | Spielberichte leichter teilen | nach 13 | Vorschlag `VORSCHLAG-SPIELBERICHTE.md`, Thomas entscheidet |
 
-## 3. Gegen echte Konsolen geprüft
+## 4. Gegen echte Konsolen geprüft
 
 | Frage | Heute | Urteil |
 |---|---|---|
@@ -55,12 +87,13 @@ Der Kreis schließt sich heute an drei Stellen nicht sicher: **1** (aufwachen), 
 | Zwei Controller | Nummern 1 bis 4 und Lichtleiste; welche Nummer ein Windows-Spiel vergibt, entscheidet Wine | einmal mit zwei Controllern prüfen, sonst nach 0.4.0 |
 | Ruhemodus nach Inaktivität | Bild und Mac folgen den Einstellungen von macOS; „Mac wach halten“ verlängert das bis zu 2 Stunden | so lassen, siehe Punkt 2 der Liste |
 
-## 4. Liste nach Wirkung
+## 5. Liste nach Wirkung
 
 Aufwand: S bis ½ Tag, M 1 bis 2 Tage, L mehr. „Direkt“ heißt: passt zu Thomas' Linie, ich setze es ohne Rückfrage um.
 
 | # | Punkt | Aufwand | In 0.4.0? | Weg |
 |---|---|---|---|---|
+| 0 | **Der Konsolenmodus hebt sich ab** (Abschnitt 1, A bis I) | L zusammen | ja | Zeichnung an Heinzel, dann bauen |
 | 1 | **Spielen ohne Ruckler auf dem richtigen Bildschirm:** Direct, ein Bildschirm, MacBook-Display aus, Lagerfeuer | M | ja | direkt, läuft |
 | 2 | **Aufwachen und schlafen vom Sofa:** ansehen, was der DualSense bei schlafendem Mac tut. Weckt er nicht, legt „Mac schlafen legen“ am Netzteil im Konsolenmodus nur das Bild schlafen, dann genügt ein Tastendruck | S | ja | erst prüfen; die zweite Fassung ändert, was die Zeile tut, also vorher an Heinzel |
 | 3 | **Steams Fragen nur mit dem Controller:** Erlaubnis im Konsolenmodus anbieten und eine echte Frage damit beantworten | S bis M | ja, hartes Kriterium | live prüfen, dann nachbessern |
@@ -74,7 +107,7 @@ Aufwand: S bis ½ Tag, M 1 bis 2 Tage, L mehr. „Direkt“ heißt: passt zu Tho
 | 11 | Klänge | M | nein | 0.4.x (Thomas 22.11.) |
 | 12 | Epic-Anmeldung ohne Tastatur | L | nein | einmaliger Vorgang, die Tastatur mit dem Controller auf Webseiten prüfen |
 
-## 5. Abnahme für 0.4.0
+## 6. Abnahme für 0.4.0
 
-Der Sofa-Test aus Abschnitt 1 am Stück, nur mit dem Controller, am Fernseher: kein Dock, keine Menüleiste, kein Steam-Fenster, das nicht gebraucht
+Der Sofa-Test aus Abschnitt 2 am Stück, nur mit dem Controller, am Fernseher: kein Dock, keine Menüleiste, kein Steam-Fenster, das nicht gebraucht
 wird, kein Schreibtisch. Schritte 1, 8 und 14 zuerst, weil dort noch nichts belegt ist.
