@@ -1469,7 +1469,8 @@ enum L10n {
 
         // Epic Games
         "Couldn't reach Epic Games": "Epic Games nicht erreichbar",
-        "legendary stopped (code %d)": "legendary hat aufgehört (Code %d)",
+        "signing in to Epic Games didn't work": "die Anmeldung bei Epic Games hat nicht geklappt",
+        "another Epic download is still running": "ein anderer Epic-Download läuft noch",
         "Epic Games didn't give the launch details for %@.": "Epic Games hat die Startdaten für %@ nicht geliefert.",
         "Signing in to Epic Games …": "Bei Epic Games anmelden …",
         "Getting your save …": "Spielstand wird geholt …",
@@ -1567,9 +1568,9 @@ enum L10n {
             "Nicht alle Windows-Bausteine für %@ ließen sich einrichten (%@). Es startet trotzdem; beim nächsten Start versucht Nightforge es noch einmal.",
         "Not all Windows parts for %@ could be set up (%@). It starts anyway – if it doesn't run right, this may be why.":
             "Nicht alle Windows-Bausteine für %@ ließen sich einrichten (%@). Es startet trotzdem – läuft es nicht richtig, kann es daran liegen.",
-        "there isn't enough space on the Mac": "auf dem Mac ist nicht genug Platz",
-        "gogdl stopped (code %d)": "gogdl hat aufgehört (Code %d)",
-        "GOG's files for it aren't where gogdl put them": "GOGs Dateien dafür liegen nicht dort, wo gogdl sie hingelegt hat",
+        "there isn't enough space": "es ist nicht genug Platz",
+        "no reason given (code %d)": "kein Grund genannt (Code %d)",
+        "its files aren't where they should be": "seine Dateien liegen nicht dort, wo sie hingehören",
         "%@ is missing GOG's start information. Download it again.": "Bei %@ fehlen GOGs Startdaten. Lade es noch einmal.",
         "Your newest save comes from GOG's cloud first, so you go on where you stopped.":
             "Dein neuester Spielstand kommt zuerst aus der GOG-Cloud – so spielst du dort weiter, wo du aufgehört hast.",
@@ -1871,7 +1872,7 @@ enum L10n {
         "Component list version %ld needs a newer Nightforge.": "Komponentenliste Version %ld braucht ein neueres Nightforge.",
         "No component list available. Check your internet connection.": "Keine Komponentenliste verfügbar. Prüfe deine Internetverbindung.",
         "The download of %@ is damaged. Please try again.": "Der Download von %@ ist beschädigt. Bitte versuch es noch einmal.",
-        "%@ could not be unpacked (tar exit %d).": "%@ konnte nicht entpackt werden (tar-Code %d).",
+        "%@ could not be unpacked (code %d).": "%@ konnte nicht entpackt werden (Code %d).",
         "Wine was not found at %@. Install CrossOver or enter the path to your wine binary in Settings.":
             "Wine wurde unter %@ nicht gefunden. Installiere CrossOver oder trag in den Einstellungen den Pfad zu deinem wine ein.",
     ]

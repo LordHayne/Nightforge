@@ -196,7 +196,7 @@ extension LibraryModel {
             return try await GameMover.moveEpicGame(folder: game.installDir, to: base, installedJSON: installed, progress: progress) { arguments in
                 let result = try await Legendary.run(arguments, program: program)
                 guard result.status == 0 else {
-                    throw EpicError.failed(result.error ?? L10n.t("legendary stopped (code %d)", result.status))
+                    throw EpicError.failed(Legendary.spoken(result.error, code: result.status))
                 }
             }
         case (.gog, _):

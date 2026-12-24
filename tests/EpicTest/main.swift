@@ -333,12 +333,19 @@ struct EpicTest {
         check(EpicStore.updateOutcome(locked, status: 0) == .skipped(.busy), "another download has legendary: it starts as it is")
         let full = Legendary.progress(inLog: start + " ! Failure: Not enough available disk space! 0.20 GiB < 0.29 GiB\n[cli] CRITICAL: Installation cannot proceed, exiting.")
         if case .failed(let reason) = EpicStore.updateOutcome(full, status: 1) {
-            check(reason.contains("disk space"), "no room for the update: says so: \(reason)")
+            check(reason == L10n.t("there isn't enough space"), "no room for the update: says so in the player's words: \(reason)")
         } else {
             check(false, "no room for the update: it doesn't start quietly with the old files")
         }
+        // legendary's own words are English and about its files: the player gets theirs, an unknown line stays as it is.
+        check(Legendary.spoken("Login failed! Cannot continue with download process.", code: 1) == L10n.t("signing in to Epic Games didn't work"), "sign-in")
+        check(Legendary.spoken("No saved credentials", code: 1) == L10n.t("signing in to Epic Games didn't work"), "signed out")
+        check(Legendary.spoken("Failed to acquire installed data lock, only one instance of Legendary may install", code: 1)
+              == L10n.t("another Epic download is still running"), "one at a time")
+        check(Legendary.spoken("Game executable could not be found", code: 1) == "Game executable could not be found", "a line nobody knows")
+        check(Legendary.spoken(nil, code: 3) == L10n.t("no reason given (code %d)", 3), "no line at all")
         let halfway = Legendary.progress(inLog: start + "[DLManager] INFO: = Progress: 40.00% (400/996), Running for 00:00:10, ETA: 00:00:15")
-        check(EpicStore.updateOutcome(halfway, status: 15) == .failed(L10n.t("legendary stopped (code %d)", 15)),
+        check(EpicStore.updateOutcome(halfway, status: 15) == .failed(L10n.t("no reason given (code %d)", 15)),
               "stopped halfway: the game waits for the rest")
     }
 
