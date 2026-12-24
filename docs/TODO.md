@@ -55,9 +55,20 @@ Der Konsolenmodus kam sofort und „sieht vom feinsten aus“ (15:54). Seine Bef
       - God of War fiel aus dem Vollbild: Größe und Bildschirm stimmten (1920×1080 auf dem DENON, 16:28:55). Das Spiel öffnete eine Seite in Chrome, danach kamen die offenen
         Systemeinstellungen dreizehnmal von selbst nach vorne, auch nach dem Spielende. Im Konsolenmodus blendet Nightforge so ein Programm beim zweiten Mal aus (`ConsoleFront`, wie ⌘H).
         Warum sie nach vorne kommen, ist offen: mit offenen Systemeinstellungen nachstellen.
-- [ ] **Kein Ton in God of War am TCL** (Thomas 24.12. 16:35). Der Mac schickte Ton: DENON-AVR, 8 Kanäle PCM, 24 Bit, 48 kHz, laut macOS rund 98 Sekunden ohne Stille.
-      Verloren geht er hinter dem Mac, wo genau, ist offen (Denon im Standby? Tonausgabe des Fernsehers?). Der 4K-Wechsel legte kein neues Audiogerät an, der Denon
-      meldete sich um 16:31:29 und 16:33:10 neu an. Gegenprobe: Lautsprechertest im Audio-MIDI-Setup.
+- [ ] **God of War am TCL: erst kein Ton, dann nur leises Knattern** (Thomas 24.12. 16:35 und 16:44). Ursache offen.
+      - Die Zuordnung der Lautsprecher in macOS war falsch, Thomas hat sie um 16:42:57 gerichtet. YouTube und Valheim klingen seitdem richtig, beide geben Stereo aus.
+      - God of War gab bei beiden Starts danach (16:43, 16:47) 6 Kanäle aus, 48 kHz, Float32, direkt auf den Denon mit 6 Kanälen, ohne Wines Mischer. Wine hat dafür 5.1 (0x3F) gespeichert.
+        Offline gerechnet landet jeder Kanal richtig. Alte 8 Kanäle und ein bloßer Neustart scheiden damit aus. macOS meldet während des Spiels keine Aussetzer, Lücken in Wine sähe man dort nicht.
+      - Chrome allein ist es nicht: Es kam auch im Lauf vom 23.12. 23:40 nach vorne, und der hatte Ton. `GoWR.exe` kennt eine Einstellung `SoundInBackground`.
+      - Bei Thomas angefragt: im Spiel auf Stereo stellen, ein anderes Windows-Spiel, aus welchen Boxen es knattert, ob nachts um 00:57 Ton da war.
+      - Danach ohne neuen Bau: `defaults write io.github.lordhayne.nightforge wineDebug -string "+mmdevapi,+coreaudio,+timestamp"`, Nightforge neu starten, eine Minute spielen, Schalter wieder löschen.
+- [ ] **Ton-Einrichtung je Fernseher merken** (Heinzel 16:44: Nightforge soll sich nicht auf eine Einrichtung verlassen, die macOS beim Neuverbinden vergisst). Am 24.12. wechselte der Denon zwischen
+      8 und 6 Kanälen, die Zuordnung vom 23.12. war weg. Idee: Kanalzahl und Zuordnung merken und im Konsolenmodus zurückholen. Aus welcher Box ein Kanal kommt, kann kein Programm lesen,
+      einmal richtig einstellen bleibt nötig. Nightforge würde dafür Toneinstellungen von macOS ändern: erst mit Thomas' Ja, noch nichts gebaut.
+- [ ] **„Siehst du das Bild?“ zu oft** (Thomas 16:47: „Jedes Mal die Meldung … macht wenig Sinn.“). Laut Protokoll zweimal, jeweils nach einem Start von Nightforge: 16:26 ohne Antwort, 16:46 mit Ja.
+      Das Ja ist je Bildschirm gespeichert (`tvSettings`, Kennung aus der EDID). Mit `TVSignal` entfällt die Frage bei gleichem Signal. Am Fernseher prüfen: nach Spiel, Schlaf und Neuverbinden keine Frage.
+- [ ] **Kurze Läufe nehmen dem Grafikweg das „bewährt“:** Zwei Tonproben von God of War, nicht über Nightforge beendet, und das Protokoll sagt um 16:48 „its way isn't proven any more“.
+      Prüfen, ob ein selbst beendetes Spiel mit Bild so zählen soll.
 - [ ] **Blasses Bild am TCL, Ursache offen** (Thomas 16:06 und 16:12: HDR an oder aus ändert kaum etwas). Gemessen, nur lesend:
       - HDR war am Mac von 16:07:08 bis 16:07:53 aus, sonst seit 15:59 an. Der Vergleich von Thomas stimmt also, HDR allein ist es nicht.
       - Farbkurve des Fernsehers gerade (Abweichung 0): kein Spiel hat etwas verstellt. macOS führt ein eigenes Farbprofil für den Bildschirm.
