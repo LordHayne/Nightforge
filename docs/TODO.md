@@ -74,7 +74,9 @@ Der Konsolenmodus kam sofort und „sieht vom feinsten aus“ (15:54). Seine Bef
       Prüfen, ob ein selbst beendetes Spiel mit Bild so zählen soll.
 - [x] **Leichte Ruckler in God of War am TCL** (Thomas 24.12. 16:57): Kein Fehler von Nightforge. Ein Messskript der Fernsehrunde fragte alle 10 Sekunden die Bildschirme ab, dabei stand das Bild
       meist 130 bis 200 ms, einmal 406 ms. Beendet um 16:58:14, danach je Minute 59,5, 59,8 und 60,0 FPS, längstes Bild 27, 27 und 20 ms. `TVSignal` liest dieselben Einträge: nie im laufenden Spiel.
-      Offen: Direct oder Composited bei 4K im Maß 1920×1080.
+      In den acht Minuten danach 59,9 bis 60,0 FPS, längstes Bild 19 bis 34 ms, einmal 126 ms (Ursache unbekannt).
+- [ ] **God of War bei 4K im Maß 1920×1080: Direct oder Composited?** Von außen nicht zu klären, solange das MacBook offen ist: WindowServer mit Spiel im Median 64 ms je Sekunde, ohne Spiel 40
+      (24.12. 17:07 bis 17:10). Beim nächsten Start mit `direct.look` und `play.frames` messen, dann steht es im Protokoll.
 - [ ] **Blasses Bild am TCL, Ursache offen** (Thomas 16:06 und 16:12: HDR an oder aus ändert kaum etwas). Gemessen, nur lesend:
       - HDR war am Mac von 16:07:08 bis 16:07:53 aus, sonst seit 15:59 an. Der Vergleich von Thomas stimmt also, HDR allein ist es nicht.
       - Farbkurve des Fernsehers gerade (Abweichung 0): kein Spiel hat etwas verstellt. macOS führt ein eigenes Farbprofil für den Bildschirm.
@@ -341,6 +343,7 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
 - [x] **Von außen lesbar, für jedes Spiel** (24.12. 15:20–15:36): macOS führt im Grafiktreiber die Rechenzeit je Programm (`ioreg`, `AGXAccelerator`, `AppUsage`). Ist ein Spiel
       Direct, braucht der WindowServer 0,0 ms je Sekunde, sonst 19 bis 83. Geeicht an Hydroneer mit und ohne Blau zuerst (0,0 gegen 42–44); Valheim 0,0,
       Dishonored 16–28, Batman 11–83, Alan Wake 67–83. Kein Code im Spiel, kein privater Aufruf, keine besonderen Rechte; geht auch bei OpenGL, Mac-Spielen und Anti-Cheat.
+      **Nur mit einem Bildschirm eindeutig:** Der Wert gilt für alle zusammen, Fenster auf einem zweiten zählen mit (24.12. 17:10). 0,0 heißt sicher Direct, mehr heißt dann nichts.
       Die Namen im Treiber sagt Apple nicht zu, fehlen sie, heißt es „unbekannt“. Im Bildschirmtreiber selbst steht kein Zeichen. Skript `ws-gpu.py` im Notizordner.
 - [ ] Diese Messung in den Spieletest nehmen (`GameTestMeasure`), damit jede Runde Direct oder Composited je Spiel nennt. Nach 0.4.0.
 - [x] (behoben, siehe Regel für D3DMetal; Guardians und Control seitdem nicht gestartet) God of War, Hogwarts, Guardians und Control zeigen auf D3DMetal „Composited“. Bei God of War am 24.12. war es weder die Größe (1920×1080 auf
