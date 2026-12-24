@@ -186,7 +186,7 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
 - [ ] God of War, Hogwarts, Guardians und Control zeigen auf D3DMetal „Composited“. Bei God of War am 24.12. war es weder die Größe (1920×1080 auf
       1920×1080) noch der Vorhang (seit 00:57:25 unten) noch das Menü (nicht offen).
 - [x] **Gegenprobe am Fernseher, 24.12. 01:53–01:58 (5bf7aaa0):** Sandrock (DXMT, 8 Bit, BGRA8) ist Direct, God of War (D3DMetal, 10 Bit, RGB10A2)
-      `composited 0xffff00120017`. Sonst ist alles gleich: 1920×1080, zwei Bildschirme, HDR aus, Wines Fensterbild und Rahmenfarbe leer. Damit scheiden der
+      `composited` (`0xffff00120017` mit Chrome vorn, `0x900070017` mit dem Spiel vorn). Sonst ist alles gleich: 1920×1080, zwei Bildschirme, HDR aus, Wines Fensterbild und Rahmenfarbe leer. Damit scheiden der
       Fernseher, der zweite Bildschirm und Nightforges eigenes Fenster darüber aus. Für God of War widerlegt ist auch der frühere Hauptverdacht aus mtld3d
       (#1123, #1150: Wines Fensterbild). Das Leeren (`direct.clear`) wirkt, half hier aber nicht.
 - [ ] **Neuer Verdacht: Bildformat oder Farbraum von D3DMetal.** Zwei Versuche in `wrapper/game-window.m`, nur in Prozessen mit D3DMetal, je ein versteckter
