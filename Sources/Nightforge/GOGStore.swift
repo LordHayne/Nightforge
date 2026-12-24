@@ -875,12 +875,20 @@ final class GOGStore: ObservableObject, StoreProvider, AccountStore {
             let result = try? await GOGDL.run(["save-sync", location.folder.path, id, "--os", Self.system(install.platform),
                                                "--ts", String(saveTimes[key] ?? 0), "--name", location.name,
                                                upload ? "--skip-download" : "--skip-upload"], timeout: 300)
-            guard let result, result.status == 0,
-                  let stamp = result.text.split(whereSeparator: \.isWhitespace).last.flatMap({ Double($0) }) else {
+            switch GOGSaves.synced(status: result?.status ?? -1, output: result?.text ?? "", log: result?.log ?? "") {
+            case .done(let stamp):
+                saveTimes[key] = stamp
+            case .conflict(let stamp):
+                // Nothing went either way, so nothing is said to be with GOG. The time still goes on, as gogdl hands
+                // it out: this Mac's next saves go up after the next session. Who should win instead is open
+                // (docs/AUDIT-0.4-DATEIEN.md).
+                saveTimes[key] = stamp
                 allDone = false
-                continue
+                GameLog.note("GOG's saves of \(game.name) (\(location.name)): changed here and in the cloud since the last sync – "
+                             + "nothing was \(upload ? "uploaded" : "fetched")")
+            case .failed:
+                allDone = false
             }
-            saveTimes[key] = stamp
         }
         save(saveTimes, to: Self.savesFile)
         return allDone ? .synced : .failed
