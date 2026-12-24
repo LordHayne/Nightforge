@@ -197,12 +197,13 @@ struct LibraryView: View {
         .onChange(of: model.gameOnScreen) { _, on in if on { model.closePowerMenu() } }
         .sheet(isPresented: $model.offersConsoleMode) {
             // Console mode, variant A (the user's choice of 22.11.2026): the glass question, with the pad A takes it, B is
-            // Not Now (GlassQuestion's own way back).
+            // Not Now. The × (Esc, B) has to note that answer too: closing alone left it unasked, and the next look at a
+            // connected controller brought it back within seconds.
             GlassQuestion(L10n.t("Console mode?"),
                           message: model.consoleOfferTV == nil
                               ? L10n.t("Nightforge fills the screen and keeps the Dock away while you play, too.")
                               : L10n.t("A TV is connected. Nightforge fills the screen and keeps the Dock away while you play."),
-                          id: "consoleMode") {
+                          id: "consoleMode", close: { model.declineConsoleMode() }) {
                 Button(L10n.t("Not Now")) { model.declineConsoleMode() }
                     .buttonStyle(GlassTextButtonStyle())
                     .padFocus("consoleMode.no", cornerRadius: 21, activate: { model.declineConsoleMode() })

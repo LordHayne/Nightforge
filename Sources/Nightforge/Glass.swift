@@ -412,17 +412,20 @@ struct GlassQuestion<Buttons: View>: View {
     let title: String
     let message: String
     let id: String
+    /// What the × (Esc, B) does besides closing: only where leaving is an answer of its own.
+    let close: (() -> Void)?
     let buttons: Buttons
 
-    init(_ title: String, message: String, id: String, @ViewBuilder buttons: () -> Buttons) {
+    init(_ title: String, message: String, id: String, close: (() -> Void)? = nil, @ViewBuilder buttons: () -> Buttons) {
         self.title = title
         self.message = message
         self.id = id
+        self.close = close
         self.buttons = buttons()
     }
 
     var body: some View {
-        GlassDialog(title, id: id, width: 460) {
+        GlassDialog(title, id: id, width: 460, close: close) {
             Text(message)
                 .font(size: 14)
                 .lineSpacing(3)
