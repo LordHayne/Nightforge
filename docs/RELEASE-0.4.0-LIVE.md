@@ -36,14 +36,17 @@ Sobald die macOS-Frage auf dem Bildschirm beantwortet ist. Spiele starten nur, w
 - [ ] **Konsolenmodus am MacBook-Bildschirm:** Ein/Aus-Blatt (Taste M, Esc), Einstellungen mit allen vier Bereichen, Spielseite bis unten und zurück, Ruhebild nach
       fünf Minuten. Die Seiten in Fernsehergröße zeichnen `ConsoleRenderTest`, `MenuTextTest` und `TextScaleRenderTest` bei jeder Kette.
 - [ ] **Spielstarts mit dem fertigen Stand**, je bis eine Minute nach dem Bild: REANIMAL, Wukong Benchmark, Deliver Us Mars, Kingdom Come, Hogwarts
-      Legacy, My Time at Sandrock, ABZU, The Forest, Valheim (Mac). REANIMAL und Kingdom Come dabei ohne gespeicherten Weg (H2). Mit 5bf7aaa0 liefen am 24.12.
-      REANIMAL, Wukong, Kingdom Come, Hogwarts Legacy und Sandrock.
-- [ ] **Spielwechsel** D3DMetal, dann DXMT, dann wieder D3DMetal: Steam startet nur neu, wenn der Grund im Protokoll steht (F).
+      Legacy, My Time at Sandrock, ABZU, The Forest, Valheim (Mac). REANIMAL und Kingdom Come dabei ohne gespeicherten Weg (H2). Mit 3d9431bb liefen am 24.12.
+      abends REANIMAL und Kingdom Come (beide ohne gespeicherten Weg), Wukong, Hogwarts Legacy, Deliver Us Mars, Dead Island 2, OxyRail, God of War und Valheim, alle
+      mit gutem Bild. Just Cause 4 nur bis zum Ladebild. Es fehlen Sandrock, ABZU und The Forest.
+- [x] **Spielwechsel** D3DMetal, dann DXMT, dann wieder D3DMetal: Steam startet nur neu, wenn der Grund im Protokoll steht (F). 24.12. abends: Wukong, Kingdom
+      Come, Hogwarts, Just Cause 4 hintereinander. Neu startete Steam für Wukong und OxyRail, beide Male steht der Grund da (AVX).
 - [ ] **Erster Start von Nightforge** mit leerem Benutzerordner bis zur Anmeldung bei Steam, dabei die kleine Tour (A5; das Kennwort für Rosetta entfällt hier).
 - [ ] **Gegenprobe Anti-Cheat ohne Start:** Counter-Strike 2 nennt den Grund auf der Spielseite und bietet keinen Weg an (H10).
 - [ ] **Startseite:** Gratisspiel im Fenster und im Vollbild.
 - [ ] **Update-Liste** während eines echten Updates, und **Epic und GOG im Hintergrund** (beginnt, hält an, wenn ein Spiel startet), sobald eines wartet (A6).
-- [ ] **Update von 0.3.7 auf den Kandidaten** mit einer Kopie der Einstellungen: „Ausgewogen“ wird „Automatisch“, der Hinweis kommt einmal (G).
+- [ ] **Update von 0.3.7 auf den Kandidaten** mit einer Kopie der Einstellungen: „Ausgewogen“ wird „Automatisch“, der Hinweis kommt einmal (G). Am Quelltext
+      geprüft (`AUDIT-0.4-CODE.md`), der Lauf selbst fehlt.
 - [ ] **Selbsttest der Grafikwege** mit der `way-check.exe` aus dem GitHub-Lauf, nach dem Merge auf `main`. Mit der eigenen lief er am 23.12. (alle drei Wege in Ordnung).
 
 **Am Fernseher, solange er nach Thomas' Runde noch an ist:** MacBook-Display beim Spielen aus und nach einem harten Ende zurück (`lid-probe`, erst danach darf
