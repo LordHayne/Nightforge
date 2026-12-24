@@ -116,7 +116,8 @@ enum GameDisplay {
             MainActor.assumeIsolated {
                 showDestination()
                 let all = candidates()
-                let now = Set(all.map(\.id))
+                // The Mac's own screen while Nightforge has it off: not gone, and not plugged in when it comes back.
+                let now = Set(all.map(\.id)).union(MacScreen.held.map { [$0] } ?? [])
                 let connected = !now.subtracting(known).isEmpty
                 known = now
                 let screens = Set(all.filter { !$0.builtIn }.map { String($0.id) })
@@ -278,6 +279,7 @@ enum GameDisplay {
         followSound(.gameStarts)  // before the game: Wine takes the output when it starts
         guard let game = screen.flatMap(id) else { return }
         becomeMain(game)
+        MacScreen.gameStarts()  // … and in console mode the only one, for as long as the game plays
     }
 
     /// The screen games open on: the main display (a mirror set's master), which `enterGame` made
@@ -305,6 +307,7 @@ enum GameDisplay {
     /// back when the window leaves that screen (windowMoved) or Nightforge quits.
     static func leaveGame() {
         running = false
+        MacScreen.back("the game has ended")
         GameAudio.gameEnded()
         if !onMain { restoreLeftover() }
     }
@@ -333,6 +336,7 @@ enum GameDisplay {
 
     /// When Nightforge quits with no game running.
     static func quitting() {
+        MacScreen.back("Nightforge quits")
         if !running { restoreLeftover() }
         // In a window, so that's the size macOS keeps for the next start; a TV's full screen comes back by itself.
         if let window { FullScreen.set(false, window) }
@@ -507,7 +511,26 @@ enum GameDisplay {
         return stale
     }
 
+    /// What Wine sees of them: every screen, or in console mode the main one alone (OneScreen).
+    nonisolated static func wineSees(_ screens: [WineScreen], oneScreen: Bool) -> [WineScreen] {
+        let main = screens.filter(\.main)
+        return oneScreen && !main.isEmpty ? main : screens
+    }
+
+    /// Before a Wine process starts and with each look at the session: the note the library reads goes with console mode
+    /// and the screens there are. A session that saw another list counts as stale, and the next game gets a fresh one.
+    nonisolated static func keepOneScreen() { _ = currentWineScreens() }
+
     private nonisolated static func currentWineScreens() -> [WineScreen] {
+        let screens = macScreens()
+        // The Mac's own counts while it's off for the game: it comes back while the session goes on.
+        let one = OneScreen.wanted(consoleMode: ConsoleMode.isOn(), screens: screens.count + (MacScreen.held == nil ? 0 : 1),
+                                   allowed: OneScreen.allowed())
+        OneScreen.keep(one)
+        return wineSees(screens, oneScreen: one)
+    }
+
+    private nonisolated static func macScreens() -> [WineScreen] {
         var count: UInt32 = 0
         guard CGGetActiveDisplayList(0, nil, &count) == .success, count > 0 else { return [] }
         var displays = [CGDirectDisplayID](repeating: 0, count: Int(count))

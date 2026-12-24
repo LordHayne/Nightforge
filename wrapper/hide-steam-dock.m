@@ -51,11 +51,18 @@ static BOOL (*originalSetActivationPolicy)(id, SEL, NSApplicationActivationPolic
 static BOOL wantsDock = NO;
 
 static BOOL nightforgeSetActivationPolicy(id self, SEL _cmd, NSApplicationActivationPolicy policy) {
+    BOOL first = NO;
     if (policy == NSApplicationActivationPolicyRegular) {
         if (isSteamProcess()) policy = NSApplicationActivationPolicyAccessory;
-        else wantsDock = YES;
+        else {
+            first = !wantsDock;
+            wantsDock = YES;
+        }
     }
-    return originalSetActivationPolicy(self, _cmd, policy);
+    BOOL done = originalSetActivationPolicy(self, _cmd, policy);
+    // A game shows its first window: game-window.m begins here, if the game's permit lets it.
+    if (first) [[NSNotificationCenter defaultCenter] postNotificationName:@"io.github.lordhayne.nightforge.window" object:nil];
+    return done;
 }
 
 static NSStatusItem *(*originalStatusItem)(id, SEL, CGFloat);

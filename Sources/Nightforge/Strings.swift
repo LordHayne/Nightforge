@@ -1082,6 +1082,7 @@ enum L10n {
         "no limit": "ohne Grenze",
         "Applies from the next start.": "Gilt ab dem nächsten Start.",
         "In games with anti-cheat, from the next start.": "Bei Spielen mit Anti-Cheat ab dem nächsten Start.",
+        "FPS now, everything else from the next start.": "FPS sofort, alles Weitere ab dem nächsten Start.",
         "Screenshot": "Bildschirmfoto",
         "Saved in “%@”": "Gespeichert in „%@“",
         "No picture of the game to take right now.": "Gerade ist kein Bild des Spiels zu sehen.",

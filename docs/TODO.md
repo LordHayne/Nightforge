@@ -142,17 +142,20 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
       `WindowsNoEditor`. Der Ordner `Config` bestand schon seit dem 22.12. durch einen Absturzmelder, darum galt der Start nicht als erster. Jetzt bekommen am
       Ort des Spielers immer beide Ordner den Schalter (`D3DMetalTest`). Beim nächsten Start ansehen.
 
-**Direkt aufs Display, für jedes Spiel** (Thomas 24.12. 00:59: „immer direkt … und nicht composited“; Ziel seit dem 3.11.):
+**Direkt aufs Display, für jedes Spiel** (Thomas 24.12.: „immer direkt … und nicht composited“, 01:03: für Windows- und Mac-Spiele, Anti-Cheat ausgenommen; Ziel seit dem 3.11.):
 - [ ] God of War, Hogwarts, Guardians und Control zeigen auf D3DMetal „Composited“. Bei God of War am 24.12. war es weder die Größe (1920×1080 auf
       1920×1080) noch der Vorhang (seit 00:57:25 unten) noch das Menü (nicht offen).
 - [ ] **Hauptverdacht:** Im Spielfenster malen zwei Ebenen von Wine mit, das Fensterbild in der Ebene von `WineContentView` und die Hintergrundfarbe des
       Rahmens. Bei mtld3d (#1123, #1150) wurde aus Composited Direct, sobald beide leer waren; Größe, Fensterebene und randlos oder Vollbild zählten nicht.
-- [ ] Erst messen: `wrapper/nightforge-display-probe.m` auf `claude/direct-probe` (9bd7ffc7, vom 3.11., nie gebaut) liest den Zustand im Spielprozess.
-      Dann God of War und Hogwarts je einmal, mit und ohne geleerte Ebenen, mit offenem und geschlossenem Deckel.
-- [ ] Behebung in `hide-steam-dock.dylib` statt in `winemac.so`: Deckt eine Metal-Ebene das ganze Fenster, werden Fensterbild und Rahmenfarbe geleert,
-      sonst kommen sie zurück. Nur öffentliche Aufrufe, Erlaubnis je Start wie bei der Bildgrenze, nie bei Anti-Cheat.
-- [ ] Prüfung bei jedem Start durch Nightforge selbst: braucht `displayCompositingInternalStatus` (nicht öffentlich). Thomas hat das am 3.11. nur für
-      Messläufe erlaubt, für das normale Spielen muss er es selbst sagen.
+- [ ] **Geschrieben auf `claude/spiel-sicht-04`, nicht übersetzt:** `wrapper/game-window.m` in `hide-steam-dock.dylib` liest den Zustand alle 2 s und schreibt
+      bei jedem Wechsel eine Zeile `[nightforge-display]` (Schalter `direct.look`), und leert auf Wunsch Wines Fensterbild und Rahmenfarbe, solange das Bild
+      des Spiels das Fenster deckt (`direct.clear`). Beide aus, bis sie gemessen sind. Erlaubnis je Start (`PlayPermit`), nie bei Anti-Cheat.
+- [ ] **Testrunde in der Nacht zum 24.12.** (nach Heinzels „frei“): 18 Windows- und 3 Mac-Spiele, vorher und nachher, mit Grafikweg, als Tabelle.
+- [ ] Prüfung bei jedem normalen Start: `displayCompositingInternalStatus` ist nicht öffentlich. Thomas erlaubte es am 3.11. für Messläufe; sein Ja für das
+      normale Spielen kam am 24.12. um 01:02 über Heinzel, er soll es selbst bestätigen. Fehlt die Funktion oder ändert sie sich, steht „unknown“ im
+      Protokoll und sonst passiert nichts. Danach: erkennt Nightforge Composited, behebt es die Ursache beim nächsten Start selbst.
+- [ ] **Mac-Spiele:** Die Funktion antwortet nur im Spiel selbst, dort hat Nightforge keinen Code. Von außen bleiben: nichts von Nightforge darüber, echtes
+      Vollbild, ein Bildschirm. In Tests liest man es an Apples Anzeige ab.
 - [ ] Nichts von Nightforge darf im Spiel stehen bleiben: Vorhang, Menü und Hinweiszeile aus der Fensterreihe nehmen, nicht nur durchsichtig machen. Danach nachmessen.
 
 **Spielbild auf dem falschen Bildschirm** (Thomas 24.12. 00:56, Hogwarts, Fernseher und offener Deckel):
@@ -160,10 +163,12 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
       Einstellungen wechselte es selbst aufs MacBook, das links vom Fernseher liegt (−1512, 0). In `GameUserSettings.ini` stehen `ResolutionSizeX=1512`,
       `FullscreenMode=1`, `WindowPosX=-1` und ein eigenes `MonitorIdx=0`. Welches davon den Wechsel auslöst, ist offen.
 - [ ] Nightforge passt die gemerkte Größe hier nicht an: `GameResolution.unrealSettings` sucht nur `…-Shipping.exe`, das Programm heißt `HogwartsLegacy.exe`.
-- [ ] **Für alle Windows-Spiele:** Wine sieht beim Spielen nur den Bildschirm, auf dem Nightforge steht. Unsere Bibliothek gibt auf
-      `CGGetOnlineDisplayList` und `CGGetActiveDisplayList` nur den Hauptbildschirm zurück; bei Wechsel beginnt wie heute eine neue Wine-Sitzung
-      (`wineSessionStale`). Ein Spiel mit Anti-Cheat bleibt unberührt, es liest Wines Liste aus der Sitzung. D3DMetal fragt `NSScreen`, das noch prüfen.
-      Vorher mit einem kleinen Programm die Reihenfolge in GDI und DXGI auslesen.
+- [ ] **Geschrieben, nicht übersetzt (`wrapper/one-screen.c`, `OneScreen`):** Im Konsolenmodus sieht Wine nur den Hauptbildschirm, also den mit
+      Nightforge. Eine Sitzung, die beide sah, gilt als veraltet und beginnt beim nächsten Spiel neu. Schalter zurück: `console.oneScreen` auf false.
+      Bei Anti-Cheat ändert sich im Spiel nichts. D3DMetal fragt `NSScreen`, das noch prüfen.
+- [ ] **Geschrieben, nicht übersetzt (`MacScreen`):** Im Konsolenmodus mit externem Bildschirm geht das MacBook-Display beim Spielen aus, für alle Spiele
+      (Thomas' Ja kam um 01:08 über Heinzel). Es kommt nach dem Spiel zurück, beim Beenden, sofort beim Abziehen des Fernsehers, und nach einem Absturz
+      durch macOS (`forAppOnly`). Der Aufruf dafür ist nicht öffentlich. Aus (`console.macScreenOff`), bis die Rückkehr nach einem harten Ende gezeigt ist.
 
 **God of War Ragnarök, Stand 23.12. 23:00:** Mit `SteamDeck=1` (845fe790) ist Sonys Fehler weg, das Spiel zeichnet mit 60 Bildern pro Sekunde. Dafür
 verlangt es einmal die Verknüpfung von Steam und PlayStation im Browser und zeigt nach Berichten immer Xbox-Zeichen (Proton-Eintrag 8107).
@@ -221,8 +226,10 @@ verlangt es einmal die Verknüpfung von Steam und PlayStation im Browser und zei
       Anzeige kostet. Gemessen am 23.12. (Probe unter Rosetta, 60 Bilder): rund 0,5 ms Rechenzeit je Bild mehr, versteckt so viel wie sichtbar,
       die Grafik spürt nichts. Geladen wird sie auf allen drei Wegen (Variable, Vorgabe, Argument); ob das Umschalten sichtbar wirkt, zeigte die Probe
       noch nicht. Nie bei Spielen mit Anti-Cheat. Geht es nicht, zeichnet Nightforge selbst eine schmale Zeile mit Bildern pro Sekunde.
-- [ ] Vorschlag 24.12. (Thomas fragte um 00:56 zum dritten Mal): nichts dauerhaft laden, das kostet auch versteckt. War die Anzeige beim Start an, schaltet
-      sie sofort um. War sie aus, kommt sofort eine eigene schmale Zeile, Apples Anzeige ab dem nächsten Start. Erledigt erst, wenn es in einem laufenden Spiel ging.
+- [ ] **Geschrieben auf `claude/spiel-sicht-04`, nicht übersetzt** (Thomas fragte am 24.12. um 00:56 zum dritten Mal, der Weg ist abgesprochen): War
+      Apples Anzeige beim Start an, schaltet sie sofort um, auf D3DMetal, DXMT und DXVK. War sie aus, kommt sofort eine schmale Zeile mit Bildern pro
+      Sekunde, Apples Anzeige ab dem nächsten Start; geladen wird nichts im Voraus, das kostete auch versteckt. Solange die Zeile steht, ist das Bild
+      nicht „Direct“. Nie bei Anti-Cheat. Erledigt erst, wenn es in einem laufenden Spiel ging. Danach `dxmt-0.80-hud-toggle.patch` herausnehmen.
 
 ## Audit der Anzeigen (Thomas 23.12.: „einen kompletten audit … um solche kleine fehler zu finden“, `claude/ein-aus-04`)
 

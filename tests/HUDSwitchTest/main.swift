@@ -31,28 +31,27 @@ struct HUDSwitchTest {
     // MARK: - Which way shows it at once
 
     @MainActor static func rules() {
-        let shownDXMT = HUDSwitch.start(shown: true, graphics: .dxmt, handsOff: false, dxmtListens: true)
-        check(shownDXMT.live, "started with the HUD on DXMT whose winemetal listens: at once")
-        check(!HUDSwitch.start(shown: false, graphics: .dxmt, handsOff: false, dxmtListens: true).live,
-              "started without the HUD: Metal never loaded it, so not at once")
-        check(!HUDSwitch.start(shown: true, graphics: .dxmt, handsOff: false, dxmtListens: false).live,
-              "a graphics package from before the patch: not at once")
-        check(!HUDSwitch.start(shown: true, graphics: .dxmt, handsOff: true, dxmtListens: true).live,
-              "a game with an anti-cheat is never asked while it runs")
-        for way in [GraphicsLayer.d3dmetal, .dxvk, .wined3d, .automatic] {
-            check(!HUDSwitch.start(shown: true, graphics: way, handsOff: false, dxmtListens: true).live,
-                  "\(way.rawValue): no code of ours on its layer, not at once")
+        let shownDXMT = HUDSwitch.start(shown: true, graphics: .dxmt, handsOff: false)
+        for way in [GraphicsLayer.dxmt, .d3dmetal, .dxvk] {
+            check(HUDSwitch.start(shown: true, graphics: way, handsOff: false) == HUDSwitch.Start(shown: true, listens: true)
+                  && HUDSwitch.start(shown: false, graphics: way, handsOff: false) == HUDSwitch.Start(shown: false, listens: true),
+                  "\(way.rawValue) draws with Metal: Nightforge's library listens, with the HUD or without")
+            check(!HUDSwitch.start(shown: true, graphics: way, handsOff: true).listens,
+                  "\(way.rawValue): a game with an anti-cheat is never asked while it runs")
         }
+        check(!HUDSwitch.start(shown: true, graphics: .wined3d, handsOff: false).listens, "WineD3D has no Metal layer of its own")
+        check(!HUDSwitch.start(shown: true, graphics: nil, handsOff: false).listens, "no way known: no promise")
 
         func reach(_ platform: Platform?, builtIn: Bool = true, mac: Bool = false, _ graphics: GraphicsLayer?,
                    handsOff: Bool = false, start: HUDSwitch.Start? = nil) -> HUDSwitch.Reach {
             HUDSwitch.reach(platform: platform, builtIn: builtIn, reachesMac: mac, graphics: graphics, handsOff: handsOff, start: start)
         }
         check(reach(.windows, .dxmt, start: shownDXMT) == .live, "DXMT, started with the HUD: at once")
-        check(reach(.windows, .dxmt, start: HUDSwitch.Start(shown: false, live: false)) == .nextStart, "DXMT without it: next start")
+        check(reach(.windows, .dxmt, start: HUDSwitch.Start(shown: false, listens: true)) == .line, "started without it: Nightforge's own line at once")
+        check(reach(.windows, .dxmt, start: HUDSwitch.Start(shown: true, listens: false)) == .nextStart, "nobody listens: next start")
         check(reach(.windows, .dxmt, start: nil) == .nextStart, "nothing noted at the start: next start, never a promise")
-        check(reach(.windows, .d3dmetal, start: shownDXMT) == .nextStart && reach(.windows, .dxvk, start: shownDXMT) == .nextStart,
-              "D3DMetal and DXVK: next start")
+        check(reach(.windows, .d3dmetal, start: shownDXMT) == .live && reach(.windows, .dxvk, start: shownDXMT) == .live,
+              "D3DMetal and DXVK: at once as well")
         check(reach(.windows, .wined3d) == .none, "WineD3D draws with OpenGL, the HUD shows nothing: no card")
         check(reach(.windows, .dxmt, handsOff: true, start: shownDXMT) == .handsOff, "an anti-cheat: next start, and the card says why")
         check(reach(.windows, .d3dmetal, handsOff: true) == .handsOff, "… on any way")
@@ -62,6 +61,12 @@ struct HUDSwitchTest {
         check(reach(nil, .dxmt) == .none, "no game known: nothing")
 
         check(HUDSwitch.availability(.live) == .ready, "at once: no sentence under the card")
+        if case .nextStart(let what) = HUDSwitch.availability(.line, shown: true) {
+            check(what.split(separator: ".").count == 1 && what.count < 60, "the line on: one short sentence about the rest (\(what))")
+        } else {
+            check(false, "the line on: the card says what comes from the next start")
+        }
+        check(HUDSwitch.availability(.line, shown: false) == .ready, "the line off again: simply off")
         check(HUDSwitch.availability(.nextStart) == .nextStart(L10n.t("Applies from the next start.")),
               "next start: the frame rate's sentence")
         if case .nextStart(let why) = HUDSwitch.availability(.handsOff) {
@@ -140,26 +145,6 @@ struct HUDSwitchTest {
         check(Engine.gameEnvironment["MTL_HUD_ENABLED"] == nil && Engine.gameEnvironment[HUDSwitch.variable] == nil,
               "with it off: neither")
         check(Engine.steamConfigSignature.contains("-hud0-"), "… and a Steam without the HUD keeps its signature")
-    }
-
-    // MARK: - Does the engine's DXMT listen?
-
-    @MainActor static func listens() {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("hud-switch-\(UUID().uuidString)", isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: root) }
-        let wine = root.appendingPathComponent("engine/bin/wine")
-        let file = HUDSwitch.winemetal(wine: wine)
-        check(file.path == root.appendingPathComponent("engine/lib/wine/x86_64-unix/winemetal.so").path,
-              "where Engine.installGraphics puts DXMT's Unix half")
-        check(!HUDSwitch.dxmtListens(wine: wine), "no winemetal.so: it doesn't listen")
-        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        let patched = Data(repeating: 7, count: 4096) + Data(HUDSwitch.defaultName.utf8) + [0] + Data(repeating: 9, count: 100)
-        try? patched.write(to: file)
-        check(HUDSwitch.dxmtListens(wine: wine), "the notification's name, as C keeps it: it listens")
-        try? (Data(repeating: 7, count: 300) + Data((HUDSwitch.defaultName + "-other").utf8) + [0]).write(to: file)
-        check(!HUDSwitch.dxmtListens(wine: wine), "another file now (its size changed): read again, a longer name isn't it")
-        try? Data("io.github.lordhayne.nightforge.dxmt-hud\0".utf8).write(to: file)
-        check(!HUDSwitch.dxmtListens(wine: wine), "the untested patch of 8.11. (another name): not this")
     }
 
     // MARK: - The ask, against DXMT's own code
@@ -241,7 +226,6 @@ struct HUDSwitchTest {
         rules()
         card()
         kept()
-        listens()
         await ask(standIn: arguments[1], patch: patch, wrapper: wrapper)
         if failures == 0 { print("✓ HUDSwitch: all checks passed") }
         exit(failures == 0 ? 0 : 1)

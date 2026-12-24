@@ -1,0 +1,31 @@
+// The permit of play-permit.h: written by Nightforge for one start (PlayPermit.swift), never for a game with an anti-cheat.
+#include <crt_externs.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "d3dmetal-pace.h"
+#include "play-permit.h"
+
+const char *nightforge_play_program(void) {
+    char **argv = *_NSGetArgv();
+    const char *program = argv ? argv[0] : NULL;
+    return program && strlen(program) > 3 && program[1] == ':' ? program : NULL;
+}
+
+int nightforge_play_allows(void) {
+    static int known = -1;
+    if (known >= 0) return known;
+    const char *program = nightforge_play_program(), *home = getenv("HOME");
+    if (!program) return 0;  // asked again once Wine has named it
+    int allows = 0;
+    char path[1024], text[2048] = {0};
+    if (home && snprintf(path, sizeof path, "%s/Library/Application Support/Nightforge/play-permit", home) < (int)sizeof path) {
+        FILE *file = fopen(path, "r");
+        if (file) {
+            fread(text, 1, sizeof text - 1, file);
+            fclose(file);
+            allows = nightforge_pace_permitted("1", text, program);
+        }
+    }
+    return known = allows > 0 ? allows : 0;
+}

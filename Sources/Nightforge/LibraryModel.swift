@@ -372,8 +372,9 @@ final class LibraryModel: ObservableObject {
     static var watchersOff = false
 
     init() {
-        // A permit for the frame limit left from the last play doesn't outlast it: before any game can start.
+        // A permit left from the last play doesn't outlast it: before any game can start.
         D3DMetalPace.clear()
+        PlayPermit.clear()
         // 0.4: "Balanced" is no choice any more; saved ones become Automatic or Custom (old value kept).
         Hardware.refresh()
         GameOptionsStore.migrateBalanced(refreshRate: GameDisplay.screen?.maximumFramesPerSecond ?? 60,
@@ -1279,7 +1280,10 @@ final class LibraryModel: ObservableObject {
         endingUnseen.subtract(ended)
         // The games Nightforge started are over: no permit stays for a start past it, unless another start is under way
         // or this one's launcher is to start it again (restartAfterEnd).
-        if launchingID == nil, restartAfterEnd == nil { D3DMetalPace.clear() }
+        if launchingID == nil, restartAfterEnd == nil {
+            D3DMetalPace.clear()
+            PlayPermit.clear()
+        }
         if unseen { GameLog.note("The rest of the game ended in the background, at \(GameLog.clock())") }
         GameOverlay.gameEnded()
         // The processes went a moment ago; a margin for the save Steam is still writing.
@@ -3317,10 +3321,10 @@ final class LibraryModel: ObservableObject {
         }
     }
 
-    /// Settings' HUD switch while a game runs: one that started with the HUD on a way that listens shows or hides it with
-    /// its next frame (HUDSwitch). Every other game takes it from its next start, as before.
+    /// Settings' HUD switch while a game runs: one that listens shows or hides it at once (HUDSwitch). Every other game
+    /// takes it from its next start, as before.
     func hudSettingChanged(_ shown: Bool) {
-        guard let game = allGames.first(where: { running[$0.id] != nil && hudStarts[$0.gameID]?.live == true }),
+        guard let game = allGames.first(where: { running[$0.id] != nil && hudStarts[$0.gameID]?.listens == true }),
               HUDSwitch.ask(shown: shown)
         else { return }
         GameLog.note("Settings: performance HUD \(shown ? "on" : "off"), asked of \(game.name) at once")
@@ -6095,13 +6099,11 @@ final class LibraryModel: ObservableObject {
                     learning = false
                 }
                 startLimits[game.gameID] = (frameLimit, handsOff)
-                if game.bottle.isBuiltIn, let runner {
+                if game.bottle.isBuiltIn {
                     // A start straight (Epic, GOG) takes the game's own option too (Launcher.directEnvironment).
                     let shown = Prefs.performanceHUD || (!viaSteam && options.metalHUD)
                     let layer = options.graphics == .automatic ? Engine.defaultGraphics : options.graphics
-                    let wine = URL(fileURLWithPath: runner)
-                    let listens = shown && layer == .dxmt && !handsOff ? await Engine.offMain { HUDSwitch.dxmtListens(wine: wine) } : false
-                    hudStarts[game.gameID] = HUDSwitch.start(shown: shown, graphics: layer, handsOff: handsOff, dxmtListens: listens)
+                    hudStarts[game.gameID] = HUDSwitch.start(shown: shown, graphics: layer, handsOff: handsOff)
                 }
                 // A limit set by a preset, by hand or by the battery says nothing about what the game
                 // holds, and mustn't wipe what was learned for Automatic.
@@ -6363,7 +6365,11 @@ final class LibraryModel: ObservableObject {
                 // The limit is said nowhere else, so every start writes the permit or takes it away.
                 if game.bottle.isBuiltIn {
                     let installDir = game.installDir, d3dMetal = layer == .d3dmetal
-                    await Engine.offMain { D3DMetalPace.prepare(limit: frameLimit, installDir: installDir, handsOff: handsOff, d3dMetal: d3dMetal) }
+                    await Engine.offMain {
+                        D3DMetalPace.prepare(limit: frameLimit, installDir: installDir, handsOff: handsOff, d3dMetal: d3dMetal)
+                        // … and for what the library does in the game's window, on every way (the display switched live).
+                        PlayPermit.prepare(installDir: installDir, handsOff: handsOff)
+                    }
                 }
                 raiseCurtain(for: game)
                 let started = viaSteam

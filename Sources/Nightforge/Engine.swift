@@ -99,7 +99,7 @@ enum Engine {
         ]
         // Apple's Metal HUD: DXMT draws with Metal directly, so this is its FPS display. Only an
         // environment variable turns it on, and games get theirs from Steam, hence app-wide. With it our DXMT
-        // listens, so the controller menu can hide and show it again while the game runs (HUDSwitch).
+        // listens where it can; Nightforge's library hides and shows it again while the game runs (HUDSwitch).
         env.merge(HUDSwitch.environment(shown: Prefs.performanceHUD)) { _, hud in hud }
         if frameLog { env.merge(frameLogEnvironment(hudShown: Prefs.performanceHUD)) { _, log in log } }
         return env
@@ -1430,11 +1430,12 @@ enum Engine {
         late() { [ "$SECONDS" -gt "$LIMIT" ]; }
         # Where "Remove Nightforge completely" finds this script, without asking ps (CompleteRemoval.endScripts).
         PIDFILE="${0%/*}/steam-shutdown.pid"
-        # The frame limit's permit (D3DMetalPace) is taken away at Nightforge's start and when its games end; a game that
-        # ends while Nightforge is shut would leave it for a game started past Nightforge. Only where it is sure that no
+        # A game's permits (D3DMetalPace, PlayPermit) are taken away at Nightforge's start and when its games end; a game that
+        # ends while Nightforge is shut would leave them for a game started past Nightforge. Only where it is sure that no
         # game runs (a ps that doesn't answer counts as one) and no Nightforge is open.
         PERMIT="${0%/*}/\#(D3DMetalPace.permitName)"
-        drop_permit() { reopened && return 0; game_running && return 0; rm -f "$PERMIT" 2>/dev/null; return 0; }
+        PLAY_PERMIT="${0%/*}/\#(PlayPermit.name)"
+        drop_permit() { reopened && return 0; game_running && return 0; rm -f "$PERMIT" "$PLAY_PERMIT" 2>/dev/null; return 0; }
         echo $$ > "$PIDFILE" 2>/dev/null
         trap '[ "$(cat "$PIDFILE" 2>/dev/null)" = "$$" ] && rm -f "$PIDFILE"' EXIT
         # A ps that doesn't answer, or answers nothing (it always lists this script), is "unknown", not
@@ -3091,6 +3092,8 @@ enum Engine {
         if let hider = DockHider.path() {
             env["DYLD_INSERT_LIBRARIES"] = hider
         }
+        // Before Wine lists the Mac's screens: in console mode it gets the one Nightforge plays on (OneScreen).
+        GameDisplay.keepOneScreen()
         // Which library the session begins with, for the next start to read back (applyLibraryVersion). Also without
         // one ("sha256:none"), as applyLibraryVersion wants it then: a session without the marker is another copy's.
         env[librarySessionMarker] = librarySessionValue(fingerprint: DockHider.fingerprint())

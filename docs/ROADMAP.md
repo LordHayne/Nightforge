@@ -65,7 +65,9 @@ Ragnarök, 23.12.): Sonys Zusatzprogramm wird weggelassen, das Bild bleibt beim 
       automatisch optimieren“ entfällt („Automatisch“ tut es immer). Gebaut in `claude/ein-aus-04`; Einzelheiten in `docs/TODO.md`.
 - [ ] **Jedes Spiel direkt aufs Display, nie „Composited“** (Thomas 24.12.: festes Ziel): Ursache messen, in Nightforges eigener Bibliothek beheben,
       ohne dass der Spieler etwas tut (`docs/TODO.md`, „Direkt aufs Display“).
-- [ ] **Das Spiel bleibt auf dem Bildschirm, auf dem Nightforge steht**, auch mit offenem MacBook am Fernseher (`docs/TODO.md`).
+- [ ] **Das Spiel bleibt auf dem Bildschirm, auf dem Nightforge steht**, auch mit offenem MacBook am Fernseher: Wine sieht im Konsolenmodus nur diesen, und das
+      MacBook-Display geht beim Spielen aus (`docs/TODO.md`).
+- [ ] **Leistungsanzeige im laufenden Spiel sofort schalten**, auf jedem Grafikweg (`docs/TODO.md`).
 - [ ] **Aus dem Fernsehtest vom 23.12., noch in 0.4.0:** Menü im Spiel kleiner (Varianten bei Thomas), Leistungsanzeige sofort im laufenden Spiel
   schalten, Einstellungen direkt mit dem Pad, alle Tastenhinweise geprüft (`docs/TODO.md`, „Controller und Menü nach dem Fernsehtest“).
 

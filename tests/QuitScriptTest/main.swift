@@ -502,11 +502,20 @@ struct QuitScriptTest {
         // The frame limit's permit (D3DMetalPace) beside the script: gone once the script knows no game runs and no Nightforge is
         // open – when it ends the session, when a game's end opens Nightforge – and never otherwise.
         do {
-            let permitName = D3DMetalPace.permitName
+            let permitName = D3DMetalPace.permitName, playName = PlayPermit.name
             func permit(_ world: World) -> URL { world.root.appendingPathComponent(permitName) }
-            func leave(_ world: World) { QuitScriptTest.write("60\nC:\\Games\\Some Game\n", to: permit(world)) }
+            func play(_ world: World) -> URL { world.root.appendingPathComponent(playName) }
+            func leave(_ world: World) {
+                QuitScriptTest.write("60\nC:\\Games\\Some Game\n", to: permit(world))
+                QuitScriptTest.write("1\nC:\\Games\\Some Game\n", to: play(world))
+            }
             let game = #"C:\Program Files (x86)\Steam\steamapps\common\Some Game\game.exe"#
-            func exists(_ world: World) -> Bool { FileManager.default.fileExists(atPath: permit(world).path) }
+            /// Both or neither; one alone is a fault of its own.
+            func exists(_ world: World) -> Bool {
+                let both = [permit(world), play(world)].map { FileManager.default.fileExists(atPath: $0.path) }
+                check(both[0] == both[1], "the two permits go together")
+                return both[0]
+            }
             do {   // the session ends: gone
                 let world = World(); defer { world.cleanUp() }
                 world.processes([(200, steam)]); leave(world)

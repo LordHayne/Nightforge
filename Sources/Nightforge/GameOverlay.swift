@@ -209,7 +209,7 @@ enum GameOverlay {
     }
 
     /// The HUD's card: A turns it round (nil), left off, right on. Kept as Settings or the game's options keep it; where
-    /// the game's way listens (HUDSwitch.Reach.live), shown or hidden with its next frame – a stopped game's once it
+    /// the game listens (HUDSwitch.Reach.live and .line), shown or hidden at once – a stopped game's once it
     /// runs on.
     static func setHUD(_ wanted: Bool?) {
         guard isOpen, let hud = state.context.hud, hud.reach != .none else { return }
@@ -217,9 +217,10 @@ enum GameOverlay {
         guard shown != hud.shown else { return }
         state.context.hud?.shown = shown
         state.context.changed = "hud"
-        let asked = hud.reach == .live && HUDSwitch.ask(shown: shown)
+        let asked = (hud.reach == .live || hud.reach == .line) && HUDSwitch.ask(shown: shown)
         GameLog.note("Overlay: performance HUD \(shown ? "on" : "off") for \(state.game)"
-                     + (asked ? ", asked of the game at once" : ", from its next start"))
+                     + (asked ? hud.reach == .line ? ", its own line at once, Apple's from the next start" : ", asked of the game at once"
+                        : ", from its next start"))
         actions?.setHUD?(shown)
     }
 

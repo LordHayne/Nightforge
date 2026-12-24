@@ -102,6 +102,30 @@ struct GameDisplayTest {
                                                         W(id: 4, main: true, points: CGSize(width: 1920, height: 1080), pixels: CGSize(width: 1920, height: 1080))])
         check(alone == "1*:1512x982@3024x1964", "the MacBook alone (\(alone))")
         check(Set([alone, mirrorSet, extended, extendedTVMain]).count == 4, "alone, mirrorSet, extended and the TV made main all differ")
+        // Console mode: Wine sees the main screen alone, so a session begun with both is another one (Hogwarts, 24.12.2026).
+        let macBook = W(id: 1, main: false, points: CGSize(width: 1512, height: 982), pixels: CGSize(width: 3024, height: 1964))
+        let tv = W(id: 4, main: true, points: CGSize(width: 1920, height: 1080), pixels: CGSize(width: 1920, height: 1080))
+        check(GameDisplay.wineSees([macBook, tv], oneScreen: true) == [tv], "one screen: the main one, the TV")
+        check(GameDisplay.wineSees([macBook, tv], oneScreen: false) == [macBook, tv], "at a desk: both, as before")
+        check(GameDisplay.wineSees([macBook], oneScreen: true) == [macBook], "no main one to be found: never an empty list")
+        check(GameDisplay.wineSignature(GameDisplay.wineSees([macBook, tv], oneScreen: true)) == mirrorSet
+              && mirrorSet != extendedTVMain, "one screen reads as the TV alone; a session that saw both is begun afresh")
+        check(OneScreen.wanted(consoleMode: true, screens: 2, allowed: true) && !OneScreen.wanted(consoleMode: false, screens: 2, allowed: true)
+              && !OneScreen.wanted(consoleMode: true, screens: 1, allowed: true) && !OneScreen.wanted(consoleMode: true, screens: 2, allowed: false),
+              "only in console mode, only with more than one, and the hidden switch turns it off")
+        func off(console: Bool = true, allowed: Bool = true, macOn: Bool = true, externals: Int = 1, onMac: Bool = false) -> Bool {
+            MacScreen.turnsOff(consoleMode: console, allowed: allowed, macScreenOn: macOn, externals: externals, playsOnMac: onMac)
+        }
+        check(off(), "console mode on the TV: the Mac's own screen goes off")
+        check(!off(console: false) && !off(allowed: false) && !off(macOn: false), "not at a desk, not with the switch off, not when it's off already")
+        check(!off(externals: 0) && !off(onMac: true), "never the only screen, never the one the game is on")
+        MacScreen.gameStarts(consoleMode: true)
+        check(MacScreen.held == nil, "a test program never turns a screen off")
+        let note = FileManager.default.temporaryDirectory.appendingPathComponent("one-screen-\(UUID().uuidString)")
+        OneScreen.keep(true, file: note)
+        check(FileManager.default.fileExists(atPath: note.path), "the note for the library is there")
+        OneScreen.keep(false, file: note)
+        check(!FileManager.default.fileExists(atPath: note.path), "… and gone again")
         let session = GameDisplay.WineSession(server: 500, screens: alone)
         var result = GameDisplay.wineSessionCheck(stored: nil, server: 500, now: alone)
         check(!result.stale && result.store == session, "a session seen for the first time: what's there now")
