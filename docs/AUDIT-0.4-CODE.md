@@ -53,5 +53,10 @@ Kopfdateien oder in einem Protokoll nachgelesen. Was im Spiel oder am Fernseher 
 | Tests für den Ablauf von `TVPicture` (Fernseher geht zweimal weg) und `EpicStore.refuseOtherLauncher` | Nach 0.4.0 |
 
 ## In Ordnung
+**Update von 0.3.7** (gelesen am 24.12., `git diff v0.3.7`): Der Updater von 0.3.7 prüft Signatur, Kennung, Version, `codesign` und das nötige macOS, das neue Paket
+erfüllt alles davon. Kein gespeicherter Schlüssel fällt weg, kein gespeichertes Format ändert sich unverträglich: neue Felder werden mit Rückfall gelesen
+(`GameOptions.d3dMetal4`), „Ausgewogen“ und der alte Schalter „Schön & flüssig“ wandern einmal um, mit Sicherung unter `options.legacy04.` (Reihe
+`GraphicsPresetTest`). Wer aktualisiert, bekommt die Tour nicht von selbst. Ein echter Lauf mit einer Kopie der Einstellungen steht noch in `RELEASE-0.4.0-LIVE.md`.
+
 Kein Weg gefunden, auf dem jemand ohne GitHub-Rechte Code auf fremde Macs bringt. Updates, Listen und Bauteile werden vor dem Entpacken geprüft. Kein
 Absturzbericht von Nightforge selbst. „Keine Prozessliste“ und „kein Spiel“ bleiben überall zwei Antworten.
