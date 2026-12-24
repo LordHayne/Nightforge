@@ -94,6 +94,7 @@ struct PadFocusTest {
         scrolling()
         levels()
 
+        following()
         print(failures == 0 ? "✓ PadFocus" : "\(failures) failed")
         exit(failures == 0 ? 0 : 1)
     }
@@ -200,6 +201,100 @@ extension PadFocusTest {
         focus.move(dx: 0, dy: 1, in: window, within: .panel)
         check(focus.focused == "panel.cancel" && !focus.move(dx: -1, dy: 0, in: window, within: .panel),
               "the panel keeps the highlight: nothing beside it counts")
+        focus.clear()
+        window.orderOut(nil)
+    }
+}
+
+extension PadFocusTest {
+    /// A list longer than its window, a button below it, and a page with a long text between two controls: the highlight
+    /// reaches everything, and what scrolls follows (24.12.2026: Settings' lower rows only came with the right stick).
+    @MainActor
+    static func following() {
+        struct List: View {
+            var body: some View {
+                VStack(spacing: 0) {
+                    ScrollView(.vertical) {
+                        VStack(spacing: 10) {
+                            ForEach(1..<21) { row in
+                                Text("Row \(row)").frame(width: 400, height: 50).padFocus("list.\(row)", activate: {})
+                            }
+                            Color.clear.frame(width: 400, height: 1_200)
+                            Text("Last").frame(width: 400, height: 50).padFocus("list.last", activate: {})
+                        }
+                    }
+                    Text("Done").frame(width: 400, height: 40).padFocus("list.done", activate: {})
+                }
+                .frame(width: 600, height: 400)
+            }
+        }
+        let window = NSWindow(contentRect: NSRect(x: -6_000, y: -6_000, width: 600, height: 400), styleMask: [.borderless],
+                              backing: .buffered, defer: false)
+        window.contentView = NSHostingView(rootView: List())
+        window.orderFrontRegardless()
+        func wait(_ seconds: Double = 0.4) { RunLoop.main.run(until: Date().addingTimeInterval(seconds)) }
+        wait(0.3)
+        let focus = PadFocus.shared
+        focus.clear()
+        /// The highlighted control is in sight, with room to the list's edge unless it's the list's first or last.
+        func inSight() -> Bool {
+            guard let id = focus.focused, let frame = focus.frames(in: window)[id] else { return false }
+            return id == "list.done" || (frame.minY >= 40 - 0.5 && frame.maxY <= 400.5)
+        }
+        focus.move(dx: 0, dy: 1, in: window)
+        check(focus.focused == "list.1", "the list starts at its first row: \(focus.focused ?? "nil")")
+        for row in 2...12 {
+            focus.move(dx: 0, dy: 1, in: window)
+            wait()
+            check(focus.focused == "list.\(row)" && inSight(), "down to row \(row), and the list follows: \(focus.focused ?? "nil")")
+        }
+        let last = focus.frames(in: window)["list.12"] ?? .zero
+        check(last.minY >= 40 + 40, "… with room to the edge: \(last.minY)")
+        for _ in 13...20 { focus.move(dx: 0, dy: 1, in: window) }
+        wait()
+        check(focus.focused == "list.20" && inSight(), "a stick held down doesn't lose its place while it scrolls: \(focus.focused ?? "nil")")
+        var steps = 0
+        while focus.focused == "list.20", steps < 12 { focus.move(dx: 0, dy: 1, in: window); wait(); steps += 1 }
+        check(focus.focused == "list.last" && inSight() && steps > 1, "past a long text it scrolls on first, then reaches the next: \(focus.focused ?? "nil"), \(steps) steps")
+        focus.move(dx: 0, dy: 1, in: window)
+        check(focus.focused == "list.done", "at the list's end on to the button below it: \(focus.focused ?? "nil")")
+        focus.move(dx: 0, dy: -1, in: window)
+        wait()
+        check(focus.focused == "list.last", "and back up into it: \(focus.focused ?? "nil")")
+        focus.focus("list.12")
+        focus.reveal("list.12")
+        wait()
+        for row in stride(from: 11, through: 1, by: -1) {
+            focus.move(dx: 0, dy: -1, in: window)
+            wait(0.35)
+            check(focus.focused == "list.\(row)" && inSight(), "up to row \(row): \(focus.focused ?? "nil")")
+        }
+        // Settings' forms build their rows as they come into sight: the ones further down don't exist yet.
+        struct Rows: View {
+            var body: some View {
+                Form {
+                    ForEach(1..<41) { row in
+                        LabeledContent("Row \(row)") { Button("Press") {}.padFocus("form.\(row)", activate: {}) }
+                    }
+                }
+                .formStyle(.grouped)
+                .frame(width: 600, height: 400)
+            }
+        }
+        window.contentView = NSHostingView(rootView: Rows())
+        wait()
+        focus.clear()
+        focus.move(dx: 0, dy: 1, in: window)
+        var row = 1, stuck = 0
+        while row < 40, stuck < 3 {
+            focus.move(dx: 0, dy: 1, in: window)
+            wait(0.7)
+            let now = focus.focused.flatMap { Int($0.dropFirst(5)) } ?? 0
+            check(now == row + 1 || now == row, "down a form goes row by row: from \(row) to \(focus.focused ?? "nil")")
+            stuck = now == row ? stuck + 1 : 0
+            row = max(row, now)
+        }
+        check(row == 40, "… to its last row, built or not: \(row)")
         focus.clear()
         window.orderOut(nil)
     }

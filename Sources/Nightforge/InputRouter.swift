@@ -1388,9 +1388,7 @@ final class InputRouter {
             let focus = PadFocus.shared
             if window !== Self.mainWindow {
                 let before = focus.focused
-                // The overlay's cards scroll: the pad brings the ones below the edge into reach (moveRevealing).
-                let moved = window === GameOverlay.window ? focus.moveRevealing(dx: step.dx, dy: step.dy, in: window)
-                    : focus.move(dx: step.dx, dy: step.dy, in: window)
+                let moved = focus.move(dx: step.dx, dy: step.dy, in: window)
                 // In wine.log: whether the pad's steps reach the overlay's buttons (Hogwarts Legacy, 9.11.2026:
                 // "only with the mouse").
                 if window === GameOverlay.window {
@@ -1404,7 +1402,7 @@ final class InputRouter {
             if model.route == .home, !model.showsFirstStart, !model.allGames.isEmpty {
                 if focus.focusedItem(in: window) != nil {
                     let zone = focus.focusedZone(in: window)
-                    if !focus.move(dx: step.dx, dy: step.dy, in: window, within: zone) {
+                    if !focus.move(dx: step.dx, dy: step.dy, in: window, within: zone, follows: false) {
                         if let next = PadRules.homeSideways(zone, dx: step.dx, cardThere: focus.hasItems(in: window, zone: .extra)),
                            focus.move(dx: 0, dy: -1, in: window, within: next) {
                             return false
@@ -1425,7 +1423,7 @@ final class InputRouter {
             // Elsewhere the games have the pad until up from the grid's top row (or a page's first
             // step) enters the buttons; down past the lowest button hands back to the games.
             if focus.focusedItem(in: window) != nil {
-                if !focus.move(dx: step.dx, dy: step.dy, in: window), step.dy != 0 {
+                if !focus.move(dx: step.dx, dy: step.dy, in: window, follows: model.route.isDetail), step.dy != 0 {
                     // A game's page goes on down (and back up) past its first and last control, to
                     // what has none: the description, the cards under the screenshots.
                     if model.route.isDetail {

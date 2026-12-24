@@ -5,10 +5,12 @@ import SwiftUI
 
 /// Title and tabs flush with the rows below: a form never gets wider than this and keeps to the middle of a wider dialog (a TV's).
 private struct OverForm: ViewModifier {
+    var inset: CGFloat = 28
+
     func body(content: Content) -> some View {
         content
             .frame(maxWidth: 704)
-            .padding(.horizontal, 28)
+            .padding(.horizontal, inset)
             .frame(maxWidth: .infinity)
     }
 }
@@ -190,7 +192,8 @@ private struct StoresSettings: View {
                 if showsOwnWine {
                 LabeledContent(L10n.t("Bottles Folder")) {
                     HStack {
-                        TextField("", text: $bottlesRoot, prompt: Text(LibraryScanner.defaultBottlesRoot().path))
+                        TextField("", text: $bottlesRoot, prompt: Text(LibraryScanner.defaultBottlesRoot().path).foregroundStyle(Theme.muted))
+                            .truncationMode(.middle)
                             .labelsHidden()
                             .focused($typing, equals: .bottles)
                             .padFocus("settings.bottlesRoot", activate: { typing = .bottles })
@@ -199,7 +202,8 @@ private struct StoresSettings: View {
                     }
                 }
                 LabeledContent("Wine") {
-                    TextField("", text: $runnerPath, prompt: Text(Launcher.detectRunner()))
+                    TextField("", text: $runnerPath, prompt: Text(Launcher.detectRunner()).foregroundStyle(Theme.muted))
+                        .truncationMode(.middle)
                         .labelsHidden()
                         .focused($typing, equals: .wine)
                         .padFocus("settings.runnerPath", activate: { typing = .wine })
@@ -712,7 +716,7 @@ private struct ControllerSettings: View {
                 }
             }
         }
-        .padding(.horizontal, 20)
+        .modifier(OverForm(inset: 20))  // the tabs' own 8 come on top: as wide as the forms of the other tabs
         .padding(.top, 14)
         .padding(.bottom, 12)
         .onReceive(NotificationCenter.default.publisher(for: .GCControllerDidConnect)) { _ in refresh += 1; pairing = false }
