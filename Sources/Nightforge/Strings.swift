@@ -1713,7 +1713,7 @@ enum L10n {
         "Controller as a mouse": "Controller als Maus",
         "Mouse speed": "Mausgeschwindigkeit",
         "In-game menu": "Menü im Spiel",
-        "Left and right through your games. %@ and %@ take you to the library.": "Links und rechts durch deine Spiele. Mit %@ und %@ in die Bibliothek.",
+        "Left and right through your games. %@ and %@ switch between Home and the library.": "Links und rechts durch deine Spiele. Mit %@ und %@ zwischen Startseite und Bibliothek.",
         "Left and right go through your games. L opens the library.": "Mit ← und → durch deine Spiele. L öffnet die Bibliothek.",
         "%@ starts the game. Nightforge does the rest.": "%@ startet das Spiel. Den Rest macht Nightforge.",
         "Hold %@ and %@ for two seconds: continue, quit, go back.": "%@ und %@ zwei Sekunden halten: weiter, beenden, zurück.",

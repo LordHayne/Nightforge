@@ -21,7 +21,7 @@ enum TourStation: Int, CaseIterable {
         switch self {
         case .home:
             return controller
-                ? L10n.t("Left and right through your games. %@ and %@ take you to the library.", PadPart.l1.name(layout), PadPart.r1.name(layout))
+                ? L10n.t("Left and right through your games. %@ and %@ switch between Home and the library.", PadPart.l1.name(layout), PadPart.r1.name(layout))
                 : L10n.t("Left and right go through your games. L opens the library.")
         case .play:
             return L10n.t("%@ starts the game. Nightforge does the rest.", controller ? PadPart.a.name(layout) : "↵")

@@ -677,12 +677,14 @@ final class InputRouter {
         pad.buttonY.pressedChangedHandler = { [weak self, weak pad] _, _, pressed in
             guard pressed else { return }
             MainActor.assumeIsolated {
-                guard self?.levelsFree == true, let model = self?.model, !model.showsFirstStart, let pad else { return }
+                // The updates' own list doesn't keep Y away: it opened it, and closes it (PadRules.yActs).
+                guard let self, let model = self.model, !model.showsFirstStart, let pad,
+                      PadRules.yActs(inFront: self.reach == .app, sheet: self.dialog != nil, panels: self.panels) else { return }
                 if PadRules.yButton(openUpdates: model.updatesBoard.list.open, listShowing: model.showingUpdates) == .updates {
                     model.toggleUpdates(byPad: true)
                     return
                 }
-                self?.openKeyboard(pad)
+                self.openKeyboard(pad)
             }
         }
         // ⧉: the power sheet, on its release (it may be the start of ☰ + ⧉).
@@ -1286,11 +1288,18 @@ final class InputRouter {
 
     /// Something over the main window's levels that keeps the pad: the downloads panel, a chip's list,
     /// a game's quick menu, a big screenshot, the launcher cards, a store's sign-in, the curtain.
-    private var panelOpen: Bool {
-        guard let model else { return false }
-        return model.topPanelOpen || model.libraryMenu != nil || model.quickMenu != nil || model.lightbox != nil
-            || model.showsLauncherCards || model.signingIn != nil || model.padKeyboard != nil
-            || curtainCovers || model.showsTour
+    private var panelOpen: Bool { !panels.isEmpty }
+
+    private var panels: PadRules.Panels {
+        guard let model else { return [] }
+        var open: PadRules.Panels = []
+        if model.showingUpdates { open.insert(.updates) }
+        if model.showingDownloads { open.insert(.downloads) }
+        if model.libraryMenu != nil || model.quickMenu != nil || model.lightbox != nil || model.showsLauncherCards
+            || model.signingIn != nil || model.padKeyboard != nil || curtainCovers || model.showsTour {
+            open.insert(.other)
+        }
+        return open
     }
 
     /// The key window when its controls are on PadFocus's map (options, settings, setup sheets).
@@ -1383,7 +1392,8 @@ final class InputRouter {
 
     /// ☰: opens over the levels only; inside the sheet it does nothing (B cancels, A saves).
     private func openOptions() {
-        guard levelsFree, let model, !model.showingOptions, let game = model.heroGame, game.install != .inStore else { return }
+        guard let model, !model.showingOptions, let game = model.heroGame,
+              PadRules.opensOptions(levelsFree: levelsFree, storeHit: game.install == .inStore) else { return }
         model.showingOptions = true
     }
 

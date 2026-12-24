@@ -122,6 +122,9 @@ struct ConsoleModeTest {
         } else {
             check(false, "declineConsoleMode is found")
         }
+        // The × on the question (Esc, B) is "Not Now" too: closing alone noted nothing, and it came right back.
+        let view = (try? String(contentsOfFile: "Sources/Nightforge/LibraryView.swift", encoding: .utf8)) ?? ""
+        check(view.contains("id: \"consoleMode\", close: { model.declineConsoleMode() })"), "leaving the request is Not Now")
         if let set = model.range(of: "func setConsoleMode(_ on: Bool, by: String) {"),
            let after = model.range(of: "ConsoleMode.askedKey", range: set.upperBound..<model.endIndex) {
             check(model.distance(from: set.upperBound, to: after.lowerBound) < 400, "switching the mode (the request's yes) notes it")

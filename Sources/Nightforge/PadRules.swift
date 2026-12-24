@@ -122,6 +122,23 @@ enum PadRules {
         inFront && !sheet && !panel
     }
 
+    /// What's open in front of the levels besides a sheet, as far as Y cares: the updates' own list, the downloads', or
+    /// anything else (a chip's list, a quick menu, a screenshot, the curtain, the tour, …).
+    struct Panels: OptionSet {
+        let rawValue: Int
+        static let updates = Panels(rawValue: 1), downloads = Panels(rawValue: 2), other = Panels(rawValue: 4)
+    }
+
+    /// Whether Y acts: where X, ☰ and L2/R2 do, and also in front of the updates' list – Y opened it (`yButton`), so Y
+    /// closes it too. Until then the list counted as any other panel, and the second press did nothing.
+    static func yActs(inFront: Bool, sheet: Bool, panels: Panels) -> Bool {
+        actsOnGames(inFront: inFront, sheet: sheet, panel: !panels.subtracting(.updates).isEmpty)
+    }
+
+    /// Whether ☰ opens a game's options: with the levels free, on a game of the player's – a store hit has only the quick
+    /// menu.
+    static func opensOptions(levelsFree: Bool, storeHit: Bool) -> Bool { levelsFree && !storeHit }
+
     /// Whether the open on-screen keyboard stays. It reads one pad, the one that opened it, and while
     /// it's open every pad's buttons are kept from the page behind it. So it closes with that pad – switched
     /// off, its battery empty, asleep after a while on the sofa – and what's typed stays: left open, no
