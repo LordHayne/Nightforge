@@ -52,8 +52,11 @@ struct DownloadRate: Equatable {
     /// Seconds until `total` bytes are there at the current speed.
     func secondsLeft(total: Double) -> Double? {
         guard let rate = bytesPerSecond, let there = position ?? samples.last?.bytes, total > there else { return nil }
-        return (total - there) / rate
+        return Self.sensible((total - there) / rate)
     }
+
+    /// Four days and more to go says only that it hardly moves: no time then.
+    private static func sensible(_ seconds: Double) -> Double? { seconds < 100 * 3600 ? seconds : nil }
 
     /// "12.4 MB/s · 25 min left" – nil while there's nothing to say.
     func label(total: Double) -> String? {
@@ -74,8 +77,8 @@ struct DownloadRate: Equatable {
     static func label(speed: Double?, secondsLeft: Int?) -> String? {
         guard let speed, speed > 0 else { return nil }
         let text = Format.bytes(speed.clampedBytes) + "/s"  // a damaged log's number can be inf
-        guard let secondsLeft else { return text }
-        return L10n.t("%@ · %@ left", text, duration(Double(secondsLeft)))
+        guard let seconds = secondsLeft.flatMap({ sensible(Double($0)) }) else { return text }
+        return L10n.t("%@ · %@ left", text, duration(seconds))
     }
 
     static func duration(_ seconds: Double) -> String {

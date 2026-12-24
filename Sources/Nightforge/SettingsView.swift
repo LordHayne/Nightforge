@@ -1182,7 +1182,7 @@ private struct StorageSettings: View {
     /// "Downloading … 48 %" instead of when it was played.
     private static func loading(_ game: Game) -> String? {
         guard case .downloading(let fraction) = game.install else { return nil }
-        return L10n.t("Downloading … %ld%%", Int((fraction ?? 0) * 100))
+        return PlayButton.download(fraction, paused: game.downloadPaused || game.downloadNeedsSpace != nil)
     }
 
     private func toggleActions(_ game: Game) { unfolded = unfolded == game.id ? nil : game.id }

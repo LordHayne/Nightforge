@@ -1854,6 +1854,7 @@ extension PlayButton {
                    status: model.sizingID == game.id ? L10n.t("Checking the size …") : model.launchTitle,
                    unavailable: unavailable(game, model: model), cloud: game.playsInCloud,
                    noSpace: game.downloadNeedsSpace != nil,
+                   paused: game.downloadPaused,
                    demo: game.demoOf != nil,
                    free: game.storeFree,
                    store: game.provider,
@@ -2091,6 +2092,8 @@ struct PlayButton: View {
     var cloud = false
     /// Steam stopped the download for lack of disk space: the button carries on with it.
     var noSpace = false
+    /// The download stands still (`Game.downloadPaused`): the button says so, as the Downloads panel does.
+    var paused = false
     /// A demo, for a game the player doesn't own.
     var demo = false
     /// A store hit that costs nothing: the button adds it instead of opening the store page.
@@ -2146,10 +2149,20 @@ struct PlayButton: View {
         case .notInstalled: return demo ? L10n.t("Download Demo") : L10n.t("Download")
         case .downloading(let fraction?) where updateInClient: return L10n.t("Downloading in Battle.net · %ld%%", Int(fraction * 100))
         case .downloading(nil) where updateInClient: return L10n.t("Downloading in Battle.net")
-        case .downloading(let fraction?): return L10n.t("Downloading … %ld%%", Int(fraction * 100))
-        case .downloading(nil): return L10n.t("Preparing download …")
+        case .downloading(let fraction): return Self.download(fraction, paused: paused)
         case .inStore: return free ? L10n.t("Add for Free") : store.viewInStore
         }
+    }
+
+    /// What it says of a download: how far it is, and whether it gets on at all.
+    nonisolated static func download(_ fraction: Double?, paused: Bool) -> String {
+        guard let fraction else { return paused ? L10n.t("Paused") : L10n.t("Preparing download …") }
+        return paused ? L10n.t("Paused · %ld%%", Int(fraction * 100)) : L10n.t("Downloading … %ld%%", Int(fraction * 100))
+    }
+
+    private var standsStill: Bool {
+        if case .downloading = install { return paused && !isLaunching && !isUninstalling }
+        return false
     }
 
     var body: some View {
@@ -2165,6 +2178,9 @@ struct PlayButton: View {
                         .font(size: 15, weight: .bold)
                 } else if noSpace {
                     Image(systemName: "arrow.clockwise")
+                        .font(size: 15, weight: .bold)
+                } else if standsStill {
+                    Image(systemName: "pause.fill")
                         .font(size: 15, weight: .bold)
                 } else if busy {
                     ProgressView()
@@ -2384,7 +2400,7 @@ struct CoverCard: View {
         var parts = [game.name]
         switch shown.install {
         case .installed: parts.append(Self.installedWords(updateOpen: game.pendingUpdate != nil, updating: updating))
-        case .downloading: parts.append(L10n.t("Downloading"))
+        case .downloading: parts.append(shown.downloadPaused ? L10n.t("Paused") : L10n.t("Downloading"))
         case .notInstalled where shown.onUnpluggedDrive: parts.append(L10n.t("Connect %@ to Play", shown.missingDrive ?? ""))
         case .notInstalled: parts.append(game.demoOf != nil ? L10n.t("Free demo") : L10n.t("In your library"))
         case .inStore: parts.append(game.provider.inStore)

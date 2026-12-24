@@ -454,6 +454,7 @@ enum L10n {
         "Download size": "Download",
         "up to %@": "bis zu %@",
         "Downloading … %ld%%": "Lädt … %ld %%",
+        "Paused · %ld%%": "Pausiert · %ld %%",
         "Downloading in Battle.net · %ld%%": "Lädt in Battle.net · %ld %%",
         "Downloading in Battle.net": "Lädt in Battle.net",
         "Continue Download": "Weiter laden",
@@ -1569,6 +1570,7 @@ enum L10n {
             "Nicht alle Windows-Bausteine für %@ ließen sich einrichten (%@). Es startet trotzdem – läuft es nicht richtig, kann es daran liegen.",
         "there isn't enough space": "es ist nicht genug Platz",
         "no reason given (code %d)": "kein Grund genannt (Code %d)",
+        "the internet connection was lost": "die Internetverbindung ist abgebrochen",
         "its files aren't where they should be": "seine Dateien liegen nicht dort, wo sie hingehören",
         "%@ is missing GOG's start information. Download it again.": "Bei %@ fehlen GOGs Startdaten. Lade es noch einmal.",
         "Your newest save comes from GOG's cloud first, so you go on where you stopped.":
