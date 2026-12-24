@@ -4,6 +4,7 @@
 #import <AppKit/AppKit.h>
 #import <Metal/Metal.h>
 #import <QuartzCore/QuartzCore.h>
+#include <dlfcn.h>
 
 static NSString *state(CAMetalLayer *layer) {
     for (CALayer *plate in layer.sublayers)
@@ -33,6 +34,7 @@ int main(int argc, char **argv) { @autoreleasepool {
     [window orderFrontRegardless];
     id<MTLCommandQueue> queue = [device newCommandQueue];
     setvbuf(stdout, NULL, _IOLBF, 0);
+    if (getenv("HOST_LOADS")) dlopen(getenv("HOST_LOADS"), RTLD_NOW);
     // What hide-steam-dock.m posts as a game shows its first window.
     [[NSNotificationCenter defaultCenter] postNotificationName:@"io.github.lordhayne.nightforge.window" object:nil];
     if (picture) { layer.pixelFormat = MTLPixelFormatRGB10A2Unorm; layer.colorspace = space; }

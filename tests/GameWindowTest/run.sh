@@ -75,6 +75,12 @@ printf '50\nC:\\Games\\Test Game\n' > "$FOLDER/play-permit"
 play "$WORK/look" "$GAME" HOST_PICTURE=1
 if grep -Eq '^\[nightforge-display\] game.exe: at [0-9]+ .* format 90 .* space SRGB sync 1 pictures [23] transaction 0 scale [0-9.]+ of [0-9.]+$' "$WORK/look.log"; then
   echo "✓ how the picture reaches the screen, with its format and colour space; without D3DMetal both stay"; else echo "✗ the look:"; grep nightforge-display "$WORK/look.log" || true; failed=1; fi
+# With a framework of its name in the process, empty as it is, both tries take hold.
+mkdir -p "$WORK/D3DMetal.framework"
+echo 'int nightforge_test_stand_in;' | clang -arch x86_64 -mmacosx-version-min=13.0 -x c -dynamiclib -o "$WORK/D3DMetal.framework/D3DMetal" -
+play "$WORK/tries" "$GAME" HOST_PICTURE=1 HOST_LOADS="$WORK/D3DMetal.framework/D3DMetal"
+if grep -Eq '^\[nightforge-display\] game.exe: at [0-9]+ .* format 94 .* space none ' "$WORK/tries.log"; then
+  echo "✓ with D3DMetal: blue first, and no colour space"; else echo "✗ the tries:"; grep nightforge-display "$WORK/tries.log" || true; failed=1; fi
 rm "$FOLDER/play-permit"
 play "$WORK/without" "$GAME"
 same "no permit (an anti-cheat): asked, and nothing happens" "$(tr '\n' '|' < "$WORK/without")" "up|no line, hud -|"
