@@ -1275,10 +1275,7 @@ final class LibraryModel: ObservableObject {
         comeBack(to: route)
     }
 
-    /// Once the games Nightforge started have all ended (`gameEnded`, about a second after their
-    /// processes went), Nightforge comes back to the front: the controller keeps working, and
-    /// neither the desktop nor Steam is what the player sees. Until then the page behind the game
-    /// says it's on its way (GameBackdrop).
+    /// Looks whether a game that runs still answers (HangWatch).
     private let hangWatch = HangWatch()
 
     /// The running games as HangWatch looks at them: process, name, when the session began, and whether the game has
@@ -1290,6 +1287,10 @@ final class LibraryModel: ObservableObject {
         })
     }
 
+    /// Once the games Nightforge started have all ended (`gameEnded`, about a second after their
+    /// processes went), Nightforge comes back to the front: the controller keeps working, and
+    /// neither the desktop nor Steam is what the player sees. Until then the page behind the game
+    /// says it's on its way (GameBackdrop).
     private func watchForGameEnd(_ found: [String: pid_t], settingUp: [String: pid_t] = [:]) {
         for id in startedHere.intersection(found.keys) where sessionStarts[id] == nil {
             sessionStarts[id] = (Date(), allGames.first { $0.id == id }?.playtimeMinutes ?? 0)
@@ -3017,7 +3018,7 @@ final class LibraryModel: ObservableObject {
 
     /// The curtain's second line: how to answer macOS (`macOSAsks`); none under a question of the game's it waits
     /// for (`asks`) – under its error box (`errorBox`) what to press, and that Nightforge goes on from there where a start
-    /// follows by itself (`goesOn`, NextStart.goesOn), else that it says what helps once the start has ended; with the pad's button (`padOK`) where one answers it, nothing to press once Nightforge pressed it itself (`pressed`) –; else
+    /// follows by itself (`goesOn`, NextStart.goesOn), else that it says what helps once the start has ended; with the pad's button (`pad`) where one answers it, nothing to press once Nightforge pressed it itself (`pressed`) –; else
     /// the start's sentence (`curtainSentence`), else what macOS may ask at a first start (`announcement`), else that
     /// shaders are built only once (`shaders`). A question of macOS's the start doesn't wait for is in the look's line only.
     nonisolated static func curtainDetail(sentence: String?, asks: Bool, crashed: Bool = false, errorBox: Bool = false, goesOn: Bool = false, pad: Bool = false, pressed: Bool = false,

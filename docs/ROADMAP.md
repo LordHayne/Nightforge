@@ -46,7 +46,7 @@ wenn sie einer Version zugeordnet sind.
       einschalten (`docs/SICHERHEIT-0.3.md` H2, `docs/recherche/gatekeeper.md`).
 
 ### 0.3.1: Signierte Updates (Nutzer, 1.11.: „ja, so umsetzen“)
-- [ ] Ed25519-Signatur (CryptoKit) über Update-ZIP, `components/manifest.json` und `profiles/profiles.json`
+- [x] Ed25519-Signatur (CryptoKit) über Update-ZIP, `components/manifest.json` und `profiles/profiles.json`
       (`docs/SICHERHEIT-0.3.md` H2). Der private Schlüssel liegt nur auf dem Mac des Nutzers, nicht bei GitHub.
       - Nightforge kennt zwei öffentliche Schlüssel: Haupt- und Ersatzschlüssel. Der Ersatz ist offline gesichert
         (Passwort-Manager, Papier), damit ein verlorener Schlüssel keine Neuinstallation erzwingt.
@@ -248,10 +248,10 @@ Ragnarök, 23.12.): Sonys Zusatzprogramm wird weggelassen, das Bild bleibt beim 
       (`docs/TODO.md`, „7.1 am AV-Receiver“). Kommt der Ton damit richtig an, entfällt der „Audio-Doktor“.
 - [ ] Spiele, die einen Fremd-Launcher brauchen, als Steam-Fassung ohne Launcher freischalten (Overwatch 2,
       Diablo IV, D2R). Danach Rockstar über Steam (nur Story), dann über Epic (`docs/recherche/launcher.md`).
-- [ ] Das große Controller-Overlay (heute die kleine Fassung mit L3+R3).
+- [x] Das große Controller-Overlay (heute die kleine Fassung mit L3+R3).
 - [ ] **Audit der Anzeigen** (Thomas 23.12.): jede angezeigte Aussage gegen den Code dahinter gehalten, beide Teile gebaut (`claude/ein-aus-04`,
       `claude/audit-rest-04-fa3b42`). Befunde und was noch live zu sehen ist: `docs/TODO.md` › „Audit der Anzeigen“.
-- [ ] **Leistungsanzeige im laufenden Spiel umschalten** (Befund Thomas am Fernseher, 12./13.12.: ein Schalter im Controller-Menü,
+- [x] *(überholt, 24.12.)* **Leistungsanzeige im laufenden Spiel umschalten** (Befund Thomas am Fernseher, 12./13.12.: ein Schalter im Controller-Menü,
       der sofort wirkt, ebenso aus den Einstellungen). Gebaut auf `claude/hud-schalter-04`: Karte „Leistungsanzeige“ im Overlay,
       gleicher Zustand wie Einstellungen und Optionen. Sofort wirkt sie auf DXMT, wenn das Spiel mit Anzeige gestartet ist und das
       Grafikpaket `dxmt-0.80-hud-toggle.patch` hat (Paket noch nicht gebaut); D3DMetal, DXVK, Mac-Fassungen und Spiele mit Anti-Cheat
@@ -266,7 +266,7 @@ Ragnarök, 23.12.): Sonys Zusatzprogramm wird weggelassen, das Bild bleibt beim 
 - [ ] **Ton im Konsolenmodus** (Vorgabe Thomas 13.12.): am Fernseher geht der Ton über dessen HDMI-Ausgang, auch von Kopfhörern, und beim
       Verlassen zurück; eine eigene Wahl im Modus bleibt. Gebaut auf `claude/konsole-ton-04`, Schalter in Einstellungen › Controller
       (Vorgabe an), Live: Block J5.
-- [ ] **Suchen mit dem Controller** (Nutzer, 1.11.). Heute springt Y ins Suchfeld, getippt wird noch mit der Tastatur.
+- [x] **Suchen mit dem Controller** (Nutzer, 1.11.). Heute springt Y ins Suchfeld, getippt wird noch mit der Tastatur.
   - Eigene Bildschirmtastatur im Glas-Stil, unten eingeblendet: Steuerkreuz/Stick wählt, A tippt, X löscht, Y setzt ein
     Leerzeichen, B schließt.
   - Treffer erscheinen schon beim Tippen, nach jedem Buchstaben. Dazu Vorschläge aus den Spielenamen, ↓ springt direkt
@@ -333,7 +333,7 @@ Ragnarök, 23.12.): Sonys Zusatzprogramm wird weggelassen, das Bild bleibt beim 
 - [x] **Jeder Steam-Neustart nennt seinen Grund** (Live-Runde 8.12.: zwei Neustarts kurz nach dem Öffnen ohne Grund).
       Erledigt 14.12. auf `claude/nachschub-04`: `Engine.stopSteam` verlangt einen Grund und schreibt „Steam ends: …“, alle
       Neustarts schreiben „Steam restarts in the background: …“; das Protokoll seit 13.12. hat keinen Neustart ohne Grund.
-- [ ] **Steams Start und das startende Spiel liefen auf Priorität 4, solange Nightforge vorne war** (21.12.): macOS hielt Nightforge wegen der Kategorie „Spiele“ für ein Spiel und setzte im Vollbild des Vorhangs alle anderen Programme auf die Rolle „Background“ (Effizienzkerne). Das erklärt die Steam-Starts mit 11–29 s statt 5–6 s. Gebaut: `LSSupportsGameMode` = false in `Resources/Info.plist` (Kategorie bleibt, die Eingabe liest sie); „Nightforge Game.app“ behält true, das Spiel bekommt den Spielmodus durch sein eigenes Vollbild-Fenster. Offen bis zum Livetest (Zeiten vorher/nachher).
+- [x] **Steams Start und das startende Spiel liefen auf Priorität 4, solange Nightforge vorne war** (21.12.): macOS hielt Nightforge wegen der Kategorie „Spiele“ für ein Spiel und setzte im Vollbild des Vorhangs alle anderen Programme auf die Rolle „Background“ (Effizienzkerne). Das erklärt die Steam-Starts mit 11–29 s statt 5–6 s. Gebaut: `LSSupportsGameMode` = false in `Resources/Info.plist` (Kategorie bleibt, die Eingabe liest sie); „Nightforge Game.app“ behält true, das Spiel bekommt den Spielmodus durch sein eigenes Vollbild-Fenster. Offen bis zum Livetest (Zeiten vorher/nachher).
 - [x] **Zurück auf D3DMetal 3.0 ohne Apples .dmg** (Live-Runde 8.12.: nach 4.0 Beta 3 fehlte `Components/d3dmetal`). Geprüft
       14.12. auf `claude/nachschub-04`, kein Code geändert: Weg war die 3.0 durch „Entfernen“ im D3DMetal-Blatt, nicht durch den
       Import. Zurück geht es über „Von Nightforge laden“ im selben Blatt, und nach einem Entfernen holt eine importierte Beta die

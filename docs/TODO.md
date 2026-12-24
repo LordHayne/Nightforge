@@ -121,7 +121,7 @@ Stand e6f9d092. HDMI-Wechsel, Vollbild, Lizenzfenster und Controller gingen. Das
       der Vorhang darunter und sagt „Das Spiel ist abgestürzt“, auch mitten im Spiel (`CrashReporters`).
 - [x] **Menüleiste von macOS** über dem Fehlerfenster: im Konsolenmodus und im Vollbild deckt ein Streifen sie ab.
 - [ ] Am Fernseher ansehen: Absturzmelder und Fehlerfenster ohne Menüleiste, Zeiger über das Touchpad.
-- [ ] In `fixtures/blind.json` nach dem Start `works`/`fails` und `proof` nachtragen. Der erste Start steht auf Thomas' Mac fälschlich als
+- [x] In `fixtures/blind.json` nach dem Start `works`/`fails` und `proof` nachtragen. Der erste Start steht auf Thomas' Mac fälschlich als
       gelungen in `start-evidence.jsonl` (22:03, Absturzmelder).
 
 **Danach REANIMAL (22:26, bd8df412):** Start, Menü mit L3 + R3, Beenden und Ladebildschirm danach gut. Drei Befunde:
@@ -154,7 +154,7 @@ Stand e6f9d092. HDMI-Wechsel, Vollbild, Lizenzfenster und Controller gingen. Das
 | Reihenfolge je Seite verschieden | überall: Ⓐ, Details, Optionen, Suche, Ein/Aus, zuletzt Ⓑ |
 
 Das Wort für Ⓑ kommt jetzt aus derselben Regel wie der Druck (`PadRules.back` und `backHint`), `tests/PadRulesTest` hält beides zusammen.
-- [ ] **Einstellungen direkt mit dem Pad:** Ein/Aus-Taste (Create, View) gehalten, kurz wie bisher das Blatt. Wie ☰: kurz Optionen, gehalten Schnellmenü.
+- [x] **Einstellungen direkt mit dem Pad:** Ein/Aus-Taste (Create, View) gehalten, kurz wie bisher das Blatt. Wie ☰: kurz Optionen, gehalten Schnellmenü.
 - [ ] Bauen, ansehen (Startseite, Bibliothek, Spielseite, Einstellungen in 1080p und im kleinen Fenster), ganze Kette, live.
 - [ ] Erster Start: Ⓑ auf der Seite der vier Stores geht weiter statt zurück. So gebaut, passt aber nicht zu „Ⓑ zurück“; nach 0.4.0 ansehen.
 
@@ -278,8 +278,8 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
 - [ ] Protokoll 00:57–01:11: In 5 von 12 Minuten hing mindestens ein Bild 0,1 bis 0,5 s (504, 326, 289, 206, 105 ms), in den ruhigen war das längste 18 bis
       42 ms. Der Takt an sich ist gleichmäßig, einzelne Hänger verschwinden im Schnitt. Speichern war es nicht (01:10:03 und 01:10:51: längstes Bild 23 ms).
       Die Bildgrenze wartet nicht mit Sleep, sie hängt am Takt des Fernsehers (`afterMinimumDuration`, genau 60 Hz).
-- [ ] Offen: Das Protokoll zählt, wann das Spiel ein Bild abgibt, nicht, wann es zu sehen ist. Ein verpasster Takt (33 ms) steht darin nicht.
-- [ ] **Eingespielt am 24.12. 01:51 (5bf7aaa0), erste Messung am Lagerfeuer steht aus:** `wrapper/frame-watch.m` (Schalter `gameTest.playFrames`, nur zum Messen, nie bei Anti-Cheat) schreibt je Minute die Verteilung der Zeiten
+- [x] Offen: Das Protokoll zählt, wann das Spiel ein Bild abgibt, nicht, wann es zu sehen ist. Ein verpasster Takt (33 ms) steht darin nicht.
+- [x] **Eingespielt am 24.12. 01:51 (5bf7aaa0), erste Messung am Lagerfeuer steht aus:** `wrapper/frame-watch.m` (Schalter `gameTest.playFrames`, nur zum Messen, nie bei Anti-Cheat) schreibt je Minute die Verteilung der Zeiten
       am Bildschirm (95, 99, 99,9 %) und je langem Bild, ob in dieser Zeit Shader gebaut wurden und wie lange. Mit Shadern: beim ersten Auftreten gebaut,
       also vorbereiten. Ohne: teurer Effekt oder Laden, dann GPU-Zeit aus dem Messlauf (`gameTest.measurePlay`) daneben legen.
 - [ ] **Zweimal-Test** (Thomas 24.12. 01:15 bis 01:17: zweimal ins Haus mit dem Lagerfeuer, beide Male Ruckler beim Drehen). Das Protokoll beweist den Lichteffekt
@@ -295,7 +295,7 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
       36 bis 54 ms GPU statt 9 bis 12. Shader scheiden für diesen Lauf aus, das Feuerlicht im Innenraum ist der wahrscheinlichste Auslöser. Offen: ob in den 20 s
       die GPU, das Spiel oder der Weg zum Bildschirm aufhielt (dafür die Wartezeit in `claude/direct-versuch-04`). Seit 02:04:41 steht das Spiel auf Ultra und FSR „Leistung“.
 - [ ] Reihenfolge der Vergleiche im Haus: 1. Direct, 2. `DynamicScalingMode=FPS_60`, 3. einzeln `LightingQuality`, `ShadowQuality`, `AtmosphereQuality` eine Stufe tiefer.
-- [ ] Die Messung nennt darum je langem Bild auch die GPU-Zeit und wann das Spiel es angefordert hat. GPU-Zeit fast so lang wie das Bild: Effekt zu teuer. Shader gebaut:
+- [x] Die Messung nennt darum je langem Bild auch die GPU-Zeit und wann das Spiel es angefordert hat. GPU-Zeit fast so lang wie das Bild: Effekt zu teuer. Shader gebaut:
       Shader. Rechtzeitig angefordert: Weg zum Bildschirm (Composited). Nichts davon: Laden oder Warten.
 - [ ] In der Testrunde bei allen Spielen mitmessen. Helle Szenen erreicht ein Teststart in God of War nicht, dafür muss Thomas mit eingeschalteter Messung spielen.
 - [ ] **Was Nightforge dann von selbst tut** (kein Schalter, erst nach der Messung):
@@ -388,7 +388,7 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
       „GPU je Bild“ aus `gameTest.playFrames` taugt dafür nicht (in Hogwarts zählt Warten mit, unter Metal 4 fehlt es ganz). Ein Titelbild ist keine Spielszene.
 - [ ] **60 Bilder fest in God of War ohne jedes Limit, am Fernseher** („Am schnellsten“, `FrameRateLimit=0`, `Vsync=Off`): Composited allein hält den Takt nicht,
       auf dem MacBook-Display lief God of War damit am 24.12. mit 83 Bildern. Am Fernseher noch einmal mit `gameTest.playFrames` messen, jetzt Direct.
-- [ ] Die Zeile `[nightforge-display]` (Schalter `direct.look`) kommt jetzt bei jeder Änderung, auch bei Vordergrund, Fensterebene und Fenstern darüber, und nennt
+- [x] Die Zeile `[nightforge-display]` (Schalter `direct.look`) kommt jetzt bei jeder Änderung, auch bei Vordergrund, Fensterebene und Fenstern darüber, und nennt
       Farbraum, Vsync, Zahl der Bilder und Skalierung. Erlaubnis je Start (`PlayPermit`), nie bei Anti-Cheat.
 - [x] **Vorher-Messung, 24.12. 02:19–02:32 (5bf7aaa0), sechs Spiele:** God of War, Hogwarts und Wukong (D3DMetal) und REANIMAL (DXMT) sind Composited, Sandrock und
       Kingdom Come (DXMT) Direct. Die vier haben alle Bildformat 90 (RGB10A2, 10 Bit), die zwei anderen Format 80 (BGRA8). Sonst trennt nichts die Gruppen:
@@ -475,7 +475,7 @@ verlangt es einmal die Verknüpfung von Steam und PlayStation im Browser und zei
       offen. Offen: Kann Nightforge nur diese Meldung weglassen? Eine Einstellung in Steam ändert Nightforge nur mit Thomas' Ja. Nach 0.4.0.
 
 **Leistungsanzeige sofort im Spiel** (Thomas zum zweiten Mal, zuerst 13.12.):
-- [ ] Metal lädt Apples Anzeige nur, wenn das Spiel sein Gerät anlegt. Ein- und ausblenden geht danach jederzeit, aber nur im Prozess des
+- [x] *(überholt, 24.12.)* Metal lädt Apples Anzeige nur, wenn das Spiel sein Gerät anlegt. Ein- und ausblenden geht danach jederzeit, aber nur im Prozess des
       Spiels (`developerHUDProperties` der Metal-Ebene). Nightforges eigene Bibliothek läuft dort schon (`hide-steam-dock.dylib`). Plan: Sie lässt die
       Anzeige beim Start versteckt laden und schaltet sie auf Zuruf, gleich für DXMT, D3DMetal und DXVK. Vorher messen, was die versteckte
       Anzeige kostet. Gemessen am 23.12. (Probe unter Rosetta, 60 Bilder): rund 0,5 ms Rechenzeit je Bild mehr, versteckt so viel wie sichtbar,
@@ -643,7 +643,7 @@ Entwurf: `docs/ENTWURF-SMARTER-START.md`, Abschnitt 12. Nichts wurde dafür gest
 - [ ] **Sorte „other“:** 11 von 26 Spielen ohne erkannte Engine, für sie gibt es nur R2b und die übliche Leiter. Kandidaten für eine
   Erkennung nach Dateinamen: CryEngine (Kingdom Come: `Engine/shadercache.pak`), Dunia, Fox Engine. Erst sinnvoll mit zwei belegten
   Spielen je Engine.
-- [ ] Ein Unity-Spiel vor 2017.2 ohne VR starten und ansehen, ob Unitys Einstellfenster richtig behandelt wird. Auf diesem Mac ist keines
+- [x] *(überholt, 24.12.)* Ein Unity-Spiel vor 2017.2 ohne VR starten und ansehen, ob Unitys Einstellfenster richtig behandelt wird. Auf diesem Mac ist keines
   installiert.
 - [ ] `tests/StartGuessProbe/drift.py` vor jeder neuen Regel laufen lassen (braucht die installierten Spiele, darum nicht in der Kette).
 
@@ -797,7 +797,7 @@ kam **von selbst** („Overlay up (stuck)“ direkt nach dem Wechsel). Der Grund
 - [x] Tests: `tests/GameOverlayTest` (`wayOut`, 9 Fälle: direkt nach dem Update, 29 s Skript, 89/90 s, ohne Vorbereitung wie bisher, eigene Wartezeit, gerade beantwortet,
   hängendes Update fragt weiter), `tests/PadAndCurtainFuzzTest` (neue Achse `preparedAgo`, 122 880 Zustände; Regel: „storeQuiet“ fragt nur 90 s nach Steams Arbeit).
   Rotbeweise: die Eigenschaft ohne Wirkung ergab 3 Fehler in GameOverlayTest, die Regel zurückgedreht ergab 80 Fehler im Fuzz-Test (alle aus der neuen Regel).
-- [ ] Offen bleibt der Absturz selbst (Punkt „REANIMAL auf D3DMetal“ unter „Nachtlauf 21.12.“). Der Spieltest „REANIMAL auf D3DMetal mit AVX aus“ lief am 22.12. und half nicht (dieselbe Ausnahme, Bild nach 16,9 s, Absturz 6 s später); siehe dort.
+- [x] Offen bleibt der Absturz selbst (Punkt „REANIMAL auf D3DMetal“ unter „Nachtlauf 21.12.“). Der Spieltest „REANIMAL auf D3DMetal mit AVX aus“ lief am 22.12. und half nicht (dieselbe Ausnahme, Bild nach 16,9 s, Absturz 6 s später); siehe dort.
 - [ ] Nicht live gesehen: kein Spiel gestartet. Prüfpunkt in `docs/LIVETEST-0.4.md` (A6d, beim nächsten Update eines Windows-Spiels, zusammen mit A6c).
 - [x] Auffällig: `LaunchHealth.review` strich den D3DMetal-Weg nach Steams Protokoll (18 s < 30 s), obwohl Nightforge diesen Start nicht beobachtet hatte
   und der Absturz im Netzwerkteil des Herausgebers lag. Ob ein Start, der nach „Zurück zu Nightforge“ kommt, den Weg beurteilen soll, ist offen.
@@ -967,7 +967,7 @@ Ohne Zuschauer gefahren: Bildfehler, Ton und Pad sind ungeprüft. Protokoll aus 
   Ø 55, tiefste 10 s 44. Die ersten 40 s (Laden) gleichen dem Lauf vom Mittag, dann 60; danach zwei Hänger von 1,0 und 1,3 s. Beim ersten war kurz eine andere
   App vorne, die Ursache des zweiten (letzte 10 s vor dem Beenden) ist offen. Kein Vergleichswert für die Leistung.
   **Unbelegt:** Ob andere Unity-Spiele mit diesem Modul dasselbe brauchen, ist nicht gesehen.
-- [ ] **REANIMAL auf D3DMetal:** Absturz nach 13 s (21.12. 02:27, `EXCEPTION_ILLEGAL_INSTRUCTION`, Steam: exit code 3); D3DMetal gilt dort nicht als gescheitert (`fixtures/games.json`). **Lauf 22.12. 00:47 mit AVX aus:** Bild nach 16,9 s, Absturz 6 s später, dieselbe Ausnahme, also nicht AVX. Der Minidump nennt die Stelle: `os_unfair_lock_assert_owner` in macOS' `libsystem_platform.dylib`, eine absichtliche Notbremse (ein Faden prüft eine Sperre, die er nicht hält). Der Stapel im Bericht des Spiels (WS2_32 ← THQGDSCore am 21.12., `WaitForSingleObject` am 22.12.) ist der wartende Berichtsfaden, nicht die Fehlerstelle. `fixtures/games.json` führt D3DMetal für REANIMAL seit dem 22.12. als gescheitert (drei Abstürze in drei Starts); auf DXMT läuft es.
+- [x] **REANIMAL auf D3DMetal:** Absturz nach 13 s (21.12. 02:27, `EXCEPTION_ILLEGAL_INSTRUCTION`, Steam: exit code 3); D3DMetal gilt dort nicht als gescheitert (`fixtures/games.json`). **Lauf 22.12. 00:47 mit AVX aus:** Bild nach 16,9 s, Absturz 6 s später, dieselbe Ausnahme, also nicht AVX. Der Minidump nennt die Stelle: `os_unfair_lock_assert_owner` in macOS' `libsystem_platform.dylib`, eine absichtliche Notbremse (ein Faden prüft eine Sperre, die er nicht hält). Der Stapel im Bericht des Spiels (WS2_32 ← THQGDSCore am 21.12., `WaitForSingleObject` am 22.12.) ist der wartende Berichtsfaden, nicht die Fehlerstelle. `fixtures/games.json` führt D3DMetal für REANIMAL seit dem 22.12. als gescheitert (drei Abstürze in drei Starts); auf DXMT läuft es.
 - [x] **Wer die Sperre prüft: geklärt am 23.12., und es betrifft nicht nur REANIMAL.** macOS findet die Kennung eines Fadens über das Register `gs` (`gs:0x18`), Windows dort seinen eigenen Block. In allen drei Dumps ist die Kennung 0, der Faden lief also mit dem Windows-Wert durch macOS' Code. Zweimal fiel es beim Freigeben von Speicher auf (`nanov2_madvise_block_locked`, gerufen aus D3DMetals `libmetalirconverter`, Faden „PSOPrecompilePool“), einmal beim Freigeben einer Sperre, die inzwischen einem anderen gehörte (`_os_unfair_lock_unowned_abort`, „RHISubmissionThread“). Vier der sechs Wukong-Dumps auf diesem Mac (29.11. und 8.12.) zeigen dasselbe, dort auf „RHIThread“ und „RHISubmissionThread“.
   Ursache in winecx 4.7.3 (`dlls/ntdll/unix/signal_x86_64.c`, `leave_handler`): Nach jedem Signal setzt Wine `gs` auf den Windows-Block, wenn der Faden nicht auf Wines eigenem Stapel steht. D3DMetal läuft auf dem Stapel des Spiels. Es genügt also, dass ein Faden darin seinen Stapel vergrößert oder kurz angehalten wird. Nötig ist das Umsetzen dort nicht: Rosetta reicht Windows-Code seinen Block auch so, seit Apples Brücke die Windows-Module anmeldet (mit einem kleinen Programm nachgemessen).
 - [x] **Behoben im eigenen Code** (`wrapper/d3dmetal-registers.c` in `hide-steam-dock.dylib`, `claude/nachschub-1223-04`): Verlangt Wine nach einem Signal den Windows-Block, bleibt der Faden bei dem von macOS. Nur mit geladenem D3DMetal, Nightforges Kennzeichen und der Freigabe für genau diesen Start, nie bei Anti-Cheat; Wine selbst bleibt unverändert. Die Freigabe (`D3DMetalPace`) gibt es dafür jetzt auch bei Starts ohne Bildratengrenze, sie sagt dann 0. Test `D3DMetalPaceTest` (`signals.c` macht nach, was Wines Handler tut: ohne die Bibliothek „lost“, mit ihr „whole“; sieben absichtliche Fehler bemerkt).
@@ -979,7 +979,7 @@ Ohne Zuschauer gefahren: Bildfehler, Ton und Pad sind ungeprüft. Protokoll aus 
   Dass dieser Start unbeobachtet lief, ist erledigt (22.12., „REANIMAL nach Steams Update unbeobachtet gestartet“ oben): Der Spieler wählte „Zurück zu Nightforge“, weil
   „Steam antwortet nicht“ im Moment des Update-Endes von selbst kam. Diese Frage wartet jetzt 90 s nach Steams Arbeit. Offen bleibt der Absturz: Spieltest
   „REANIMAL auf D3DMetal mit AVX aus“.
-- [ ] **`steam.exe` auf Priorität 4** neben Spielen. **Ursache (21.12., macOS-Protokoll, nicht App Nap):** Nightforge trägt die Kategorie „Spiele“, macOS hielt es für ein Spiel; sobald der Vorhang oder der Konsolenmodus im Vollbild stand, begann eine „Full screen gaming session“, „Game mode enabled“, und `launchservicesd` setzte alle anderen Programme auf die Rolle „Background“ (Priorität 4, Effizienzkerne). Belege: Steam-Starts Background 11,6 / 12,4 / 12,2 s, UserInteractive 3,5 / 3,3 s; Sandrock 18:06:35–18:06:55 auf Background; Nightforge nach vorne → 0,1 s später Steam auf Background, anderes Programm vorne → zurück. Probe mit Mini-Apps: Kategorie Spiele = erkannt, mit `LSSupportsGameMode` false = nicht erkannt. Zweite Probe im Vollbild: ein Bündel wie „Nightforge Game“ (true) bekommt den Spielmodus durch sein eigenes Vollbild-Fenster, es braucht Nightforges Sitzung nicht. **Gebaut:** `LSSupportsGameMode` = false in `Resources/Info.plist` (Kategorie bleibt, `InputRouter.frontAppIsGame` liest sie); „Nightforge Game.app“ (`Engine.swift`, der Lader, gewählt über `Prefs.gameMode`) behält true, also gilt der Schalter „Spielmodus“ weiter für das laufende Spiel; Verknüpfungs-Programme (`GameShortcut`, ohne Fenster, nur Übergabe) und der Helper (ohne Kategorie) bleiben unverändert. Test `tests/test_game_mode_plist.py`. **Live gezeigt 22.12. (Bau 1bfe4910):** Steam-Neustarts hinter dem Vorhang 3,45 und 3,79 s (vorher 11,6–12,4 s), Sandrock bis zum Bild 19,2 s (vorher 27 s), `steam.exe` und Spiel UserInteractive statt Background, solange der Vorhang steht; im Spiel „Game mode status is now on“, Nightforge vorne „paused“ (`docs/LIVETEST-0.4.md`, Punkt 0). Mit Schalter „Spielmodus“ aus blieb er im laufenden Spiel aus (OxyRail, 22.12. 07:15). **Offen:** Pad im Konsolenmodus wie bisher.
+- [x] **`steam.exe` auf Priorität 4** neben Spielen. **Ursache (21.12., macOS-Protokoll, nicht App Nap):** Nightforge trägt die Kategorie „Spiele“, macOS hielt es für ein Spiel; sobald der Vorhang oder der Konsolenmodus im Vollbild stand, begann eine „Full screen gaming session“, „Game mode enabled“, und `launchservicesd` setzte alle anderen Programme auf die Rolle „Background“ (Priorität 4, Effizienzkerne). Belege: Steam-Starts Background 11,6 / 12,4 / 12,2 s, UserInteractive 3,5 / 3,3 s; Sandrock 18:06:35–18:06:55 auf Background; Nightforge nach vorne → 0,1 s später Steam auf Background, anderes Programm vorne → zurück. Probe mit Mini-Apps: Kategorie Spiele = erkannt, mit `LSSupportsGameMode` false = nicht erkannt. Zweite Probe im Vollbild: ein Bündel wie „Nightforge Game“ (true) bekommt den Spielmodus durch sein eigenes Vollbild-Fenster, es braucht Nightforges Sitzung nicht. **Gebaut:** `LSSupportsGameMode` = false in `Resources/Info.plist` (Kategorie bleibt, `InputRouter.frontAppIsGame` liest sie); „Nightforge Game.app“ (`Engine.swift`, der Lader, gewählt über `Prefs.gameMode`) behält true, also gilt der Schalter „Spielmodus“ weiter für das laufende Spiel; Verknüpfungs-Programme (`GameShortcut`, ohne Fenster, nur Übergabe) und der Helper (ohne Kategorie) bleiben unverändert. Test `tests/test_game_mode_plist.py`. **Live gezeigt 22.12. (Bau 1bfe4910):** Steam-Neustarts hinter dem Vorhang 3,45 und 3,79 s (vorher 11,6–12,4 s), Sandrock bis zum Bild 19,2 s (vorher 27 s), `steam.exe` und Spiel UserInteractive statt Background, solange der Vorhang steht; im Spiel „Game mode status is now on“, Nightforge vorne „paused“ (`docs/LIVETEST-0.4.md`, Punkt 0). Mit Schalter „Spielmodus“ aus blieb er im laufenden Spiel aus (OxyRail, 22.12. 07:15). **Offen:** Pad im Konsolenmodus wie bisher.
 - [x] **`tests/TextScaleRenderTest` zeichnet die ganze `LibraryView`** und startet damit über `startInput()` die Wächter der App. Laut Code kann
   einer davon ein Steam für Mac beenden, das während der Kette geöffnet wird (gelesen am 21.12., nicht gesehen). Die Abfrage von Epics
   Gratisspiel ist seit dem 21.12. in `tests/Shared/ModelWorld.swift` abgeschaltet; die Wächter brauchen dasselbe.
@@ -1026,7 +1026,7 @@ auf 3.0 geprüft (1493e68b), Wärme und Hohe Leistung für FramePacing (2d500a15
 (ec2f8eb9), `install.sh` öffnet mit sauberer Umgebung und eine Prüfung ohne Spiel je Launcher (ea902eb4). Nach dem Gegenlesen
 (15.12.): ein Speicherplatz je Energiemodus für FramePacing, die Ordnung des Sortenlernens bleibt bei einem neuen Weg aus einem
 Bericht, die Erkennungsregeln nach Stand statt „Liste gewinnt“. Liste für den Abend: oben in `docs/LIVETEST-0.4.md`.
-- [ ] Vor Thomas' Runde: „Vorab ohne Spiel“ in `docs/LIVETEST-0.4.md` (Heinzel). (Verworfen 20.12.: die Signatur um „-cleanenv“ zu erweitern kostete jeden Spieler einen Neustart ohne Nutzen; es betrifft nur Test-Macs mit einem Stand vor dem 14.12. und ist nach deren nächstem Steam-Neustart erledigt.) Ein Windows-Steam vom alten Stand behält seine
+- [x] Vor Thomas' Runde: „Vorab ohne Spiel“ in `docs/LIVETEST-0.4.md` (Heinzel). (Verworfen 20.12.: die Signatur um „-cleanenv“ zu erweitern kostete jeden Spieler einen Neustart ohne Nutzen; es betrifft nur Test-Macs mit einem Stand vor dem 14.12. und ist nach deren nächstem Steam-Neustart erledigt.) Ein Windows-Steam vom alten Stand behält seine
   Umgebung bis zu seinem nächsten Neustart (`steamConfigSignature` enthält die Umgebung nicht, nicht gebaut).
 - [ ] Draußen wie am Montag (Thomas' Wahl oder ein Bau fehlt), siehe den Abschnitt darunter.
 
@@ -1173,13 +1173,13 @@ directly through its full path“), und Nightforge reichte sie bei jedem Start d
   - **Mac-Fassungen:** `MetalForceHudEnabled` liest das Spiel beim Start (`MacGameHUD`): ab dem nächsten Start.
   - **Anti-Cheat (NextStart.handsOff):** nie eine Bitte an das laufende Spiel; die Karte sagt „Bei Spielen mit Anti-Cheat ab dem
     nächsten Start.“
-- [ ] **Grafikpaket mit dem Patch bauen:** `graphics.yml` (Push und Workflow nur mit Thomas' OK; der Merge nach `main` löst den
+- [x] *(überholt, 24.12.)* **Grafikpaket mit dem Patch bauen:** `graphics.yml` (Push und Workflow nur mit Thomas' OK; der Merge nach `main` löst den
   Lauf aus) oder lokal `scripts/build-dxmt-local.sh claude/hud-schalter-04`, das auf diesem Mac die Metal-Toolchain braucht
   (`xcodebuild -downloadComponent MetalToolchain`, fehlt seit dem Umzug; Thomas' Wahl). Geprüft ist nur: alle acht DXMT-Patches
   gehen der Reihe nach auf v0.80 (589adb7), `winemetal_unix.c` kompiliert ohne Warnung, der Kopf des Patches läuft in
   `tests/HUDSwitchTest` gegen die App. Bis dahin sagt die Karte auch bei DXMT „ab dem nächsten Start“.
-- [ ] **Live:** Block I in `docs/LIVETEST-0.4.md`.
-- [ ] **Frage an Thomas:** Soll „An“ auch in einem Spiel sofort wirken, das ohne HUD gestartet ist? Das ginge nur, wenn jedes
+- [x] *(überholt, 24.12.)* **Live:** Block I in `docs/LIVETEST-0.4.md`.
+- [x] *(überholt, 24.12.)* **Frage an Thomas:** Soll „An“ auch in einem Spiel sofort wirken, das ohne HUD gestartet ist? Das ginge nur, wenn jedes
   DXMT-Spiel das HUD versteckt mitlädt. Für Steam-Spiele hieße das `MTL_HUD_ENABLED` in Steams Umgebung für alle Wege, und
   D3DMetal, DXVK und Steams eigene Fenster zeigten es dann sichtbar. Vorher messen, was ein verstecktes HUD kostet (I9).
 - Der ungetestete Versuch `claude/dxmt-hud-toggle-033` (8.11.) ist damit überholt (anderer Name, setzte jede Ebene auch ohne Bitte).
@@ -1396,7 +1396,7 @@ directly through its full path“), und Nightforge reichte sie bei jedem Start d
 
 Die Pflichtpunkte aus [LIVETEST-0.3.7.md](LIVETEST-0.3.7.md) sind bestanden. Offen blieb:
 
-- [ ] **Wukong stürzt mit D3DMetal 3.0 ab, `EXCEPTION_ILLEGAL_INSTRUCTION`.** 8.12. um 13:46:50, 125 s nach dem Start;
+- [x] **Wukong stürzt mit D3DMetal 3.0 ab, `EXCEPTION_ILLEGAL_INSTRUCTION`.** 8.12. um 13:46:50, 125 s nach dem Start;
   am 29.11. zweimal nach 32 und 46 s. Am 8.12. liefen danach zwei Läufe mit 3.0 und einer mit 4.0b3 durch. Der
   Aufrufstapel in `CrashContext.runtime-xml` ist leer. Die drei Ordner `UECC-Windows-…` mit `UEMinidump.dmp` liegen in
   `b1/Saved/Crashes` des Benchmarks und bleiben dort. Während des Laufs vom 8.12. lag zweimal eine andere App vorn.
@@ -1530,7 +1530,7 @@ Gebaut sind der Messlauf (`claude/messlauf-04`) und das Lernen des Bildtakts auf
 - [ ] Messlauf, offen: erster Lauf in einem Spiel (zeigt, ob die Zeile ankommt und das Skript sie liest). „Direct oder
   Composited“ und Game Mode je Lauf: kein verlässlicher Leseweg gefunden (die HUD-Zeile nennt beides nicht), nicht gebaut.
 - [ ] Wege je Spiel messen und ins Profil (`graphics`): 13 von 748 Profilen nennen einen Weg (F3, C1).
-- [ ] **Composited statt Direct bei D3DMetal (R1).** Seit Paket 3 von Smarter Start startet Unreal ab 4.26 mit DirectX 12 zuerst
+- [x] *(überholt, 24.12.)* **Composited statt Direct bei D3DMetal (R1).** Seit Paket 3 von Smarter Start startet Unreal ab 4.26 mit DirectX 12 zuerst
   auf D3DMetal (`profiles/way-rules.json`, R1): sicherer beim ersten Start, aber D3DMetal zeichnet oft „Composited“ statt
   „Direct“ (Hogwarts Legacy, Guardians in KOMPATIBILITAET-0.4). Anfang: bei den R1-Spielen (Deliver Us Mars, It Takes Two,
   Wukong, Hogwarts, Caretaker) im Metal-HUD Direct/Composited und FPS auf D3DMetal gegen `dxmt -dx11` messen (F7, C1). Zeigt
@@ -1595,7 +1595,7 @@ Bühne hat eine Zeile, einen Satz und ein Bild; die Erklärungen stehen unter �
 
 ## Nacht 23./24.11. (Befunde und offene Entscheidungen, je eine Zeile)
 
-- [ ] 47 s bis Steam nach Update oder schnellem Wieder-Öffnen: ein Steam beim Beenden wurde stehen gelassen. Fix auf
+- [x] 47 s bis Steam nach Update oder schnellem Wieder-Öffnen: ein Steam beim Beenden wurde stehen gelassen. Fix auf
   `claude/update-start-04` 230931cf (wartet bis 20 s, dann Start; build.sh wartet auf das Beenden-Skript), Kette grün, Vorschlag 0.3.6, live beim nächsten Einspielen.
 - [x] Nur Entwickler-Macs: `Engine.ownProcesses` zählte die Wine-Prozesse der Testreihen mit (gleicher Components-Ordner;
   „Killed: 9“ vom 23.11. abends). Behoben im Test, nicht im Code, der Prozesse beendet: `tests/WineLibraryTest` startet Wine
@@ -1624,7 +1624,7 @@ Bühne hat eine Zeile, einen Satz und ein Bild; die Erklärungen stehen unter �
   versteckt geschaltetes Spiel behält es. Probe für die 48 s selbst: `docs/probes/nachlauf-sample` (sample, nur lesend),
   Live-Lauf über den Koordinator. Live mit Thomas: Wukong beenden, Symbol nach etwa 10 s weg, wine.log „no window left
   for 10 s“.
-- [ ] Steam-QoS messen: Steam 15–25 s bei 5 von 7 Starts am 23.11.; Testschalter `SteamQoS` auf `claude/start-schneller-04`
+- [x] *(überholt, 24.12.)* Steam-QoS messen: Steam 15–25 s bei 5 von 7 Starts am 23.11.; Testschalter `SteamQoS` auf `claude/start-schneller-04`
   (`docs/ENTWURF-SPIELWECHSEL.md`, Abschnitt „Steam mit eigener QoS“), Messung A/B steht aus.
 - [ ] Entscheidungen von Thomas, offen: D7VK ausliefern (`claude/klassiker-bau-04`, manifest), KosmicKrisp-Mesa-Patch nach außen
   schicken (`scripts/kosmickrisp/proposed/0003`), DEP-Patch (LGPL, `nx-compat-04`), ein GOG-Kauf als Testfall für D3D 3–8,
@@ -2270,7 +2270,7 @@ oder ein Bildschirmfoto.
   Steam vorankommt (Prozess da, Protokolle bewegen sich); höchstens ein Neustart je Start; „Hängt es?“ zählt nicht in
   Phasen, die das Warten erklären; „Zurück“ beendet den Start; der Neustart heißt „Steam wird neu gestartet …“. Live am
   22.11.: Wukong startete nach dem Wechsel von Valheim von selbst, „ca 70 sekunden bis zum ersten bild“.
-- [ ] **F4b – ein Neustart von Steam für ein Spiel braucht oft 11–29 s statt 5–6 s** (7.12., nur aus den Protokollen
+- [x] **F4b – ein Neustart von Steam für ein Spiel braucht oft 11–29 s statt 5–6 s** (7.12., nur aus den Protokollen
   gelesen). **Ursache gefunden (21.12.):** der Spielmodus von macOS stellte Steam auf Hintergrund, solange Nightforge vorne war (Steam-Starts 11–12 s auf Background, 3,3–3,5 s auf UserInteractive), Details und Bau bei „`steam.exe` auf Priorität 4“ (`LSSupportsGameMode` false); offen, bis die Zeiten live vorher/nachher gemessen sind. Die Beschreibung darunter ist der Stand vom 7.12. Seit dem 24.11.: 38 Starts, 27 unter 8 s, 11 darüber, keiner mit „Timed out waiting for network“. In den
   langsamen ist nicht ein Schritt lang, sondern alles gleichmäßig 2,5–3× langsamer (Verbindungstest nach 3–4 s statt 1–2,
   Shader-Verzeichnisse fertig nach 9 s statt 4, „WaitingForNetwork“ nach 10–27 s statt 4; von dort bis zur Anmeldung wie

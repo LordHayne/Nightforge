@@ -24,10 +24,6 @@ jobs:
       - name: Build the app
         run: ./build.sh
 
-      # Stand-ins for the compiler: the shortcut below only takes what it prepared, and a failure stays one.
-      - name: Test build shortcut
-        run: python3 -m unittest tests/test_testbuild.py
-
       # Every tests/*Test at once, one per core, each with its own log and exit code: all logs land in
       # groups, a failed series' log once more at the end, and any failure fails the job.
       # The app is compiled once for all of them; a series builds only its own files (scripts/testbuild/swiftc).
@@ -38,37 +34,10 @@ jobs:
       - name: Live process list
         run: tests/ProcessListLive/run.sh
 
-      - name: Profile builder tests
-        run: python3 -m unittest tests/test_build_profiles.py
-
-      # Against stand-ins for the Keychain, the clipboard and GitHub: no key, no network.
-      - name: Signing scripts
-        run: python3 -m unittest tests/test_signing_scripts.py
+      # All of tests/test_*.py, so none is forgotten: 27 of 47 ran nowhere until 24.12.2026. They work on stand-ins for the
+      # Keychain, the clipboard, GitHub, the stores and the compiler: no key, no network.
+      - name: Python tests
+        run: python3 -m unittest discover -s tests -p 'test_*.py'
 
       - name: Component list
         run: python3 -I scripts/validate-manifest.py
-
-      # Against made-up wiki pages and store answers: no network.
-      - name: AppleGamingWiki import and test basket tests
-        run: python3 -m unittest tests/test_fetch_agw.py tests/test_test_basket.py
-
-      # Against stand-ins for security and codesign: no keychain, no certificate.
-      - name: Code signing script
-        run: python3 -m unittest tests/test_codesign_app.py
-
-      # What may stay x86_64 only, the arm64 build of Nightforge's helpers, and what the ARM64 preparation keeps.
-      - name: Processor rules
-        run: python3 -m unittest tests/test_component_arch.py tests/test_no_new_x86_only.py tests/test_helper_architectures.py tests/test_wine_folders.py tests/test_game_test_baseline.py tests/test_arm64_watchlist.py tests/test_macos28_probe.py tests/test_rosetta_notice.py
-
-      # A shell script a workflow runs as a command has to be executable in git: enginefix.yml's never ran (2.11.).
-      - name: Workflow scripts
-        run: python3 -m unittest tests/test_workflow_scripts.py tests/test_enginefix_patches.py tests/test_way_check_binary.py
-
-      # The switches for Nightforge's own tests stand in the #else of NIGHTFORGE_RELEASE, key and all, and
-      # release.yml looks for each of them in the build: the finished build tracks nothing.
-      - name: Test switches stay out of a release
-        run: python3 -m unittest tests/test_release_switches.py
-
-      # The games on the site come from site/geprueft/spiele.json: sound entries, and pages that match them.
-      - name: Site games
-        run: python3 -m unittest tests/test_site_games.py

@@ -334,13 +334,13 @@ Zweig `blitzer-04` (93b16bb9). Braucht ein Steam-Spiel mit dem Pad, Wukong Bench
 
 Zweig `overlay-glasblatt-04` (7aa38b1d). Braucht den Testbau, MacBook und Fernseher, Overwatch zum Beobachten der Kosten.
 
-- [ ] (a) L3+R3 am MacBook und am Fernseher. **Sehen:** Leiste rechts über die ganze Höhe, etwa ein Drittel der Breite,
+- [x] *(überholt, 24.12.)* (a) L3+R3 am MacBook und am Fernseher. **Sehen:** Leiste rechts über die ganze Höhe, etwa ein Drittel der Breite,
   aus 3 m lesbar, das Spiel links gedämpft sichtbar; die Naht an der Kante läuft und steht bei „Bewegung reduzieren“ still.
 - [ ] (b) Kosten: Metal-HUD oder `powermetrics` bei offenem Overlay über einem weiterlaufenden Online-Spiel (Overwatch), mit
   und ohne Naht. **Sehen:** kein spürbarer Mehrverbrauch; der Entwurf nennt die Kosten als nicht gemessen.
 - [ ] (c) Lautstärke mit dem Pad: links/rechts ein Sechzehntel, Ⓐ stumm. **Sehen:** am MacBook ändert sie sich; am
   AV-Receiver über HDMI fehlt die Karte (erwartet). Ein Klick auf die Karte ändert die Lautstärke nach der Seite, stumm bleibt Ⓐ.
-- [ ] (d) Bildrate 30 / 60 / ohne Grenze wählen, Spiel neu starten. **Sehen:** `wine.log` nennt die neue Grenze, die
+- [x] *(überholt, 24.12.)* (d) Bildrate 30 / 60 / ohne Grenze wählen, Spiel neu starten. **Sehen:** `wine.log` nennt die neue Grenze, die
   Spieloptionen zeigen „Eigene“; die Karte fehlt bei Mac-Spielen, WineD3D und Spielen mit Cheat-Schutz auf D3DMetal.
 - [ ] (e) Foto mit und ohne die Freigabe „Bildschirmaufnahme“. **Sehen:** mit Freigabe eine Datei im Bildschirmfoto-Ordner
   und eine Zeile in der Karte (4 s); ohne nur ein Satz, keine Abfrage von macOS.
@@ -492,7 +492,7 @@ dessen Einstellungen vom letzten Start bekannt sind (etwa Wukong Benchmark, D3DM
 - [ ] Probe `docs/probes/wukong-nachlauf/run.sh <Ordner>` vor dem Ende des Wukong-Benchmarks starten, dann normal beenden.
   **Sehen:** `watch.tsv` zeigt, ob der Prozess in den 48 s arbeitet (CPU), schreibt oder wartet. Ergebnis ohne Pfade mit
   Benutzernamen ablegen.
-- [ ] Optional **QoS A/B** (60 bis 90 min, eigener Termin): vier Reihen zu je drei Starts (Netzteil aus/an, Akku aus/an) mit und
+- [x] *(überholt, 24.12.)* Optional **QoS A/B** (60 bis 90 min, eigener Termin): vier Reihen zu je drei Starts (Netzteil aus/an, Akku aus/an) mit und
   ohne `defaults write io.github.lordhayne.nightforge gameTest.steamUserInitiated -bool true`, Spiel ohne Anti-Cheat
   (OxyRail oder Valheim), Zeiten aus „Start phases of …“; mit Schalter steht „Steam starts as user-initiated work (test
   switch)“. Spart „an“ deutlich, wird es Nightforges Weg, sonst fliegt der Schalter heraus.
@@ -604,16 +604,16 @@ nur wartet.
 Zweig `d3dmetal4-messen-04` (d7e380c4), im Testbau von Block A. Braucht die .dmg „Game Porting Toolkit 4.0 beta 3“.
 Messliste in `docs/ENTWURF-D3DMETAL4.md`.
 
-- [ ] Import: Einstellungen › Grafik › DirectX 12 › „Ändern …“ › „Datei wählen …“. **Sehen:** „D3DMetal 3.0, von Nightforge ·
+- [x] *(überholt, 24.12.)* Import: Einstellungen › Grafik › DirectX 12 › „Ändern …“ › „Datei wählen …“. **Sehen:** „D3DMetal 3.0, von Nightforge ·
   D3DMetal 4.0 beta 3 für die Spiele, die es zulassen“. Je Messspiel Optionen › Expertenoptionen › „D3DMetal 4“ › „Zulassen“.
-- [ ] Vorher `defaults write io.github.lordhayne.nightforge gameTest.measurePlay -bool true` (Metal-HUD loggt unsichtbar),
+- [x] *(überholt, 24.12.)* Vorher `defaults write io.github.lordhayne.nightforge gameTest.measurePlay -bool true` (Metal-HUD loggt unsichtbar),
   hinterher `defaults delete …`; im Spiel mindestens 60 s spielen, am Netzteil, Sperre einmal „Aus“, einmal 60.
-- [ ] Wukong Benchmark (Ø FPS, 1 %-Tief, Startzeit, Nachlauf), Hogwarts Legacy (60 s durch Hogsmeade), Control (60 s im
+- [x] *(überholt, 24.12.)* Wukong Benchmark (Ø FPS, 1 %-Tief, Startzeit, Nachlauf), Hogwarts Legacy (60 s durch Hogsmeade), Control (60 s im
   Ältesten Haus, Raytracing aus und an), wahlweise The Caretaker Demo. Aus `wine.log` die Zeilen `D3DMetal for …` und
   `D3DMetal 4, … after the curtain`.
-- [ ] Bildraten-Sperre unter 4.x: bei Sperre 60 muss `D3DMetal frame limit 60 FPS: …` im Log stehen und der Benchmark bei 60
+- [x] *(überholt, 24.12.)* Bildraten-Sperre unter 4.x: bei Sperre 60 muss `D3DMetal frame limit 60 FPS: …` im Log stehen und der Benchmark bei 60
   bleiben. **Sehen:** hält sie unter 4.0b3, oder greift `D3DMetalPace` beim Metal-4-Backend nicht?
-- [ ] Zwischen einem 3.0- und einem 4.x-Spiel startet Steam neu (rund 20 s); das ist so gewollt.
+- [x] *(überholt, 24.12.)* Zwischen einem 3.0- und einem 4.x-Spiel startet Steam neu (rund 20 s); das ist so gewollt.
 
 **Wahlen für Thomas:** Welche Spiele das Profil `d3dmetal4` bekommen; ein Angebot „D3DMetal 4 für dieses Spiel ausschalten“
 nach einem gescheiterten 4.x-Start fehlt noch.
@@ -698,11 +698,11 @@ Programme nicht aus; Thomas startet die Skripte.
 
 Zweig `menue-audit-04`, nur `docs/ENTWURF-MENUES.md`, kein Code. Gebaut wird erst nach Thomas' Wahl.
 
-- [ ] Abschnitt 1 (Kurzfassung) und 4 (Grafikweg und Leistungsprofile) lesen, daneben das Optionsblatt eines Spiels
+- [x] Abschnitt 1 (Kurzfassung) und 4 (Grafikweg und Leistungsprofile) lesen, daneben das Optionsblatt eines Spiels
   offen haben. **Wählen:** Variante 1, 2 oder 3 für die eine Wahl je Spiel; „Ausgewogen“ entfällt in allen dreien.
-- [ ] Abschnitt 3.1 neben den Einstellungen: sechs Tabs oder vier; was hinter die zweite Ebene darf.
-- [ ] Abschnitt 3.3 neben einer Spielseite: sechs Rundknöpfe oder ein Menü.
-- [ ] Die übrigen offenen Wahlen aus Abschnitt 5 (elf Punkte), darunter: Soll Nightforge bei Spielen mit Cheat-Schutz
+- [x] Abschnitt 3.1 neben den Einstellungen: sechs Tabs oder vier; was hinter die zweite Ebene darf.
+- [x] Abschnitt 3.3 neben einer Spielseite: sechs Rundknöpfe oder ein Menü.
+- [x] Die übrigen offenen Wahlen aus Abschnitt 5 (elf Punkte), darunter: Soll Nightforge bei Spielen mit Cheat-Schutz
   den Grafikweg nach einem Fehlstart nicht mehr von selbst wechseln? Eine solche Sperre gibt es heute nicht.
 - [ ] Die Namen der Platzhalter legt Thomas fest.
 
@@ -1029,7 +1029,7 @@ haben das, solange Steam die Einrichtung nicht als fertig vermerkt hat):
 
 ### H7. Nachmessen auf dem Laufwerk (Paket 4, 20 min, nichts startet)
 
-- [ ] Laufwerk „Games“ einhängen, die Probe aus Paket 4 laufen lassen (liest nur):
+- [x] Laufwerk „Games“ einhängen, die Probe aus Paket 4 laufen lassen (liest nur):
   `bash tests/StartGuessProbe/run.sh` (ohne Ordner: Laufwerk „Games“ und die Steam-/Nightforge-Ordner dieses Macs, sonst Ordner angeben;
   `--json` liefert Fixture-Einträge, das dauert bei großen Spielen). Die Ausgabe nennt Spiele nach Ordnername, keine Pfade. **Sehen:** `GameKind` jedes installierten
   Spiels, `d3d12From` bei Just Cause 4, Overwatch und Guardians. Die Fixture wächst, die Quote wird neu gemessen
@@ -1037,17 +1037,17 @@ haben das, solange Steam die Einrichtung nicht als fertig vermerkt hat):
 
 ### H8. Ein neues Spiel ohne Profil (alle Pakete, 20 min)
 
-- [ ] Ein Spiel installieren, das Nightforge noch nie gestartet hat und für das es kein Profil gibt. Play drücken, sonst nichts.
+- [x] Ein Spiel installieren, das Nightforge noch nie gestartet hat und für das es kein Profil gibt. Play drücken, sonst nichts.
   **Sehen:** der erste Weg, „Versuch n von m“ beim Wechsel, Bild. Ergebnis mit Weg in die Fixture, vorher die Vorhersage wie in H9.
 
 ### H9. Blinder Teil der Messung (Paket 3, je Spiel 5 min neben H8)
 
 Für jedes Spiel, das hier zum ersten Mal startet und noch nicht in `tests/StartGuessTest/fixtures/games.json` steht:
-- [ ] **Vor dem Ergebnis:** die Planzeile des ersten Starts aus dem Protokoll lesen („Start plan for …; now <Weg>, …“). In
+- [x] **Vor dem Ergebnis:** die Planzeile des ersten Starts aus dem Protokoll lesen („Start plan for …; now <Weg>, …“). In
   `tests/StartGuessTest/fixtures/blind.json` eintragen: `name`, `key`, `kind` (aus dem `start-evidence.jsonl`-Eintrag des Starts,
   ohne persönliche Pfade), `predicted` (der Weg nach „now“), `predictedOn` (Datum) und `rulesChanged` (`changed` der geltenden Regeln: das
   neuere aus `profiles/way-rules.json` des Testbaus und `wayRules` der signierten Liste).
-- [ ] **Danach:** `works`, `fails` und `proof` (Datum und Testbau) aus der Runde nachtragen, `bash tests/StartGuessTest/run.sh`.
+- [x] **Danach:** `works`, `fails` und `proof` (Datum und Testbau) aus der Runde nachtragen, `bash tests/StartGuessTest/run.sh`.
   **Sehen:** die Zeile „blind: n/m“. Ein Spiel, aus dem danach eine Regel wird, wandert nach `games.json`.
 
 ### H10. Anti-Cheat-Spiele: ein Weg (Paket 6, 10 min, ohne Spielstart)
@@ -1112,7 +1112,7 @@ Die Simulation kennt weder den Vorhang noch echte Standbilder. Alles steht im Pr
   bewegter Maus, einmal nach 15 s, einmal nach 1 min). **Sehen:** nach 15 s keine Zeile zum Weg, und der nächste Play nimmt denselben.
   Nach 1 min „… left a crash report after its picture“ oder „… was quit by the player … s after its picture, that picture standing
   still, not counted as working – its next start takes …“. Nie „Läuft“ auf D3DMetal.
-- [ ] Ein Spiel, das läuft, nach 10 s Bild über das Overlay beenden, dann noch einmal Play. **Sehen:** derselbe Weg. Ein bewiesener
+- [x] Ein Spiel, das läuft, nach 10 s Bild über das Overlay beenden, dann noch einmal Play. **Sehen:** derselbe Weg. Ein bewiesener
   bleibt bewiesen; ein neuer wird beim zweiten Play wieder bis zum Bild beobachtet.
 - [ ] Wenn ein Start ohne Bild hängt: die Frage „… startet nicht?“ abwarten, „Spiel beenden“. **Sehen:** „… quit by the player without
   a picture, it "isn't starting" (it did no work) – its next start takes …“, bei einem bewiesenen Weg „once: its proven way stays“.
@@ -1123,7 +1123,7 @@ Die Simulation kennt weder den Vorhang noch echte Standbilder. Alles steht im Pr
   „… that picture standing still, not counted as working“, der nächste Play nimmt den nächsten Weg, nie „Läuft“ auf dem eingefrorenen.
 - [ ] „Spiel neu starten“ im Overlay eines laufenden Spiels auf einem neuen Weg. **Sehen:** das Spiel startet wie bisher, ohne spürbare Pause;
   je Start eine eigene Beobachtung.
-- [ ] Fehlalarm: ein Spiel mit ruhigem Menü (zeichnet kaum), im Menü 20 s warten, über das Overlay beenden. **Sehen:** keine Zeile „that
+- [x] Fehlalarm: ein Spiel mit ruhigem Menü (zeichnet kaum), im Menü 20 s warten, über das Overlay beenden. **Sehen:** keine Zeile „that
   picture standing still“. Steht doch eine da: Spiel und Zeile notieren.
 
 ## Block I: Leistungsanzeige im laufenden Spiel (`claude/hud-schalter-04`, gut 30 min)
@@ -1139,29 +1139,29 @@ im laufenden Spiel“.
 kopieren (die Datei hat einen zweiten Namen in `Nightforge Game.app/Contents/MacOS/`, `cp` ändert beide). Rückweg: dieselbe Datei aus
 `Components/graphics/<Version>/graphics/x86_64-unix/`. Danach einmal prüfen, dass Steam startet.
 
-- [ ] **I1. Ohne neues Grafikpaket (5 min).** Leistungsanzeige an, ein DXMT-Spiel (OxyRail) starten, Overlay öffnen. **Sehen:** Karte
+- [x] *(überholt, 24.12.)* **I1. Ohne neues Grafikpaket (5 min).** Leistungsanzeige an, ein DXMT-Spiel (OxyRail) starten, Overlay öffnen. **Sehen:** Karte
   „Leistungsanzeige · An“ unter „Bildrate“ mit „Gilt ab dem nächsten Start.“; im Protokoll „Overlay blocks: … hud (next start)“.
   Nichts verspricht ein sofortiges Umschalten, das die alte `winemetal.so` nicht kann.
-- [ ] **I2. DXMT, mit Anzeige gestartet (10 min).** Mit der neuen `winemetal.so`: Steam startet beim ersten Spielstart einmal neu (Signatur
+- [x] *(überholt, 24.12.)* **I2. DXMT, mit Anzeige gestartet (10 min).** Mit der neuen `winemetal.so`: Steam startet beim ersten Spielstart einmal neu (Signatur
   `-hud2-`). Overlay öffnen: Karte ohne Satz darunter. A drücken, „Weiterspielen“. **Sehen:** Die Anzeige ist mit dem ersten Bild weg,
   das Spiel ruckelt dabei nicht; im Protokoll „Overlay: performance HUD off for …, asked of the game at once“. Wieder an: gleiche Stelle,
   gleiche Größe, gleiche Zeilen. Links und Rechts auf der Karte: Aus und An. Ein reines Online-Spiel, das unter dem Overlay weiterläuft:
   Die Anzeige wechselt schon bei offenem Overlay.
-- [ ] **I3. Aus den Einstellungen während des Spiels (5 min).** Spiel läuft, „Zu Nightforge“, Einstellungen › Erweitert › „Leistungsanzeige
+- [x] *(überholt, 24.12.)* **I3. Aus den Einstellungen während des Spiels (5 min).** Spiel läuft, „Zu Nightforge“, Einstellungen › Erweitert › „Leistungsanzeige
   in Spielen“ umschalten, zurück ins Spiel. **Sehen:** Die Anzeige folgt; im Protokoll „Settings: performance HUD …, asked of … at once“;
   kein Steam-Neustart, solange das Spiel läuft. Der neue Hilfetext unter dem Schalter passt in zwei Zeilen.
-- [ ] **I4. Mit ausgeschalteter Anzeige gestartet (5 min).** Overlay, An. **Sehen:** „Gilt ab dem nächsten Start.“, die Anzeige kommt
+- [x] *(überholt, 24.12.)* **I4. Mit ausgeschalteter Anzeige gestartet (5 min).** Overlay, An. **Sehen:** „Gilt ab dem nächsten Start.“, die Anzeige kommt
   nicht; beim nächsten Start ist sie da (Steam startet dafür einmal neu, wie bisher).
-- [ ] **I5. D3DMetal und DXVK (5 min).** Wukong-Benchmark (D3DMetal) und ein Spiel auf DXVK: **Sehen:** „Gilt ab dem nächsten Start.“, der
+- [x] *(überholt, 24.12.)* **I5. D3DMetal und DXVK (5 min).** Wukong-Benchmark (D3DMetal) und ein Spiel auf DXVK: **Sehen:** „Gilt ab dem nächsten Start.“, der
   Wechsel kommt mit dem nächsten Start. Auf D3DMetal 4.0 erscheint das HUD laut Notiz nicht (`docs/TODO.md`, „MTL_HUD erscheint unter
   D3DMetal 4.0 nicht“): dort nur notieren.
-- [ ] **I6. Mac-Fassung (5 min, Valheim).** **Sehen:** „Gilt ab dem nächsten Start.“; beim nächsten Start Anzeige an bzw. aus
+- [x] *(überholt, 24.12.)* **I6. Mac-Fassung (5 min, Valheim).** **Sehen:** „Gilt ab dem nächsten Start.“; beim nächsten Start Anzeige an bzw. aus
   (`MetalForceHudEnabled`, noch nie live gesehen).
-- [ ] **I7. Anti-Cheat (2 min, Overwatch, nur das Overlay).** **Sehen:** „Bei Spielen mit Anti-Cheat ab dem nächsten Start.“, im Protokoll
+- [x] *(überholt, 24.12.)* **I7. Anti-Cheat (2 min, Overwatch, nur das Overlay).** **Sehen:** „Bei Spielen mit Anti-Cheat ab dem nächsten Start.“, im Protokoll
   kein „asked of the game“.
-- [ ] **I8. WineD3D (2 min, ein altes DirectX-9-Spiel auf WineD3D).** **Sehen:** keine Karte (auch „Bildrate“ fehlt dort);
+- [x] *(überholt, 24.12.)* **I8. WineD3D (2 min, ein altes DirectX-9-Spiel auf WineD3D).** **Sehen:** keine Karte (auch „Bildrate“ fehlt dort);
   das Pad springt von der Lautstärke zum Bildschirmfoto.
-- [ ] **I9. Kosten eines versteckten HUD (15 min, mit Block F).** Messlauf (`gameTest.measurePlay`) eines DXMT-Spiels dreimal: Anzeige aus
+- [x] *(überholt, 24.12.)* **I9. Kosten eines versteckten HUD (15 min, mit Block F).** Messlauf (`gameTest.measurePlay`) eines DXMT-Spiels dreimal: Anzeige aus
   beim Start, an beim Start, an beim Start und per Overlay versteckt. **Messen:** Ø FPS, 1-%-Tief und GPU-Zeit. Beim versteckten Lauf
   können die `metal-HUD:`-Zeilen fehlen (der Modus „disabled“ schaltet vielleicht auch das Mitschreiben ab): notieren. Das Ergebnis
   beantwortet Thomas' offene Frage, ob jedes DXMT-Spiel das HUD versteckt mitladen soll (`docs/TODO.md`).
@@ -1173,7 +1173,7 @@ kopieren (die Datei hat einen zweiten Namen in `Nightforge Game.app/Contents/Mac
   (fehlt, wenn es von selbst ganz war). Auch nach einem Spiel, das abstürzt oder als schwarzes Fenster stehen bleibt.
 - [ ] **J2. Fernseher verbinden (5 min, Konsolenmodus aus).** Fernseher abziehen, wieder anstecken. **Sehen:** einmal die Frage „Konsolenmodus?“
   mit „Ein Fernseher ist verbunden …“, mit dem Pad bedienbar; „Nicht jetzt“ → beim nächsten Anstecken keine Frage. Anderer Fernseher: Frage.
-- [ ] **J3. Von selbst (3 min).** Einstellungen › Controller › „Konsolenmodus am Fernseher“ an, Fernseher abziehen und anstecken.
+- [x] **J3. Von selbst (3 min).** Einstellungen › Controller › „Konsolenmodus am Fernseher“ an, Fernseher abziehen und anstecken.
   **Sehen:** Konsolenmodus startet ohne Frage; Protokoll „a TV is connected, it starts by itself“.
 - [ ] **J5. Ton (`claude/konsole-ton-04`, 5 min, Kopfhörer per Bluetooth als Ausgabe gewählt, Fernseher/Receiver verbunden).** Konsolenmodus an.
   **Hören/Sehen:** Ton kommt aus dem Fernseher, Hinweis „Ton kommt jetzt aus …“, Protokoll „Console mode: sound to the TV's output“.

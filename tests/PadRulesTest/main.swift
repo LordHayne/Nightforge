@@ -218,6 +218,13 @@ struct PadRulesTest {
         check(PadRules.homeEntry(dy: 0) == nil, "sideways: the games move")
         check(PadRules.homeLeaves(.game, dy: -1) && !PadRules.homeLeaves(.game, dy: 1), "up from the buttons back to the games, down stays")
         check(PadRules.homeLeaves(.top, dy: 1) && !PadRules.homeLeaves(.top, dy: -1), "down from the top bar back to the games, up stays")
+        // Console mode's Home: header, what asks for the player (where there is any), the games at the foot.
+        for (zone, dy, there, to) in [(nil, -1, true, .zone(.extra)), (nil, -1, false, .zone(.top)), (nil, 1, true, .stay),
+                                      (.top, 1, true, .zone(.extra)), (.top, 1, false, .games), (.top, -1, true, .stay),
+                                      (.extra, 1, true, .games), (.extra, -1, true, .zone(.top))] as [(PadZone?, Int, Bool, PadRules.ConsoleStep)] {
+            let step = PadRules.consoleHome(zone, dy: dy, extraThere: there)
+            check(step == to, "console Home, \(zone.map { "\($0)" } ?? "games") \(dy > 0 ? "down" : "up"), card \(there): \(step)")
+        }
         check(!PadRules.homeLeaves(.game, dy: 0) && !PadRules.homeLeaves(nil, dy: -1), "sideways stays; nothing else leaves")
         // Epic's free game card at the foot of Home: right from the buttons, left back, up to the games.
         check(PadRules.homeSideways(.game, dx: 1, cardThere: true) == .extra, "right from the buttons reaches the card")

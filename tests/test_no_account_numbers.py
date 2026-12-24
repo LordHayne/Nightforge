@@ -38,8 +38,10 @@ class NoAccountNumbers(unittest.TestCase):
         self.assertEqual(sorted(set(wrong)), [], "a Steam account number that could be someone's")
 
     def test_a_real_one_would_be_found(self):
-        for text in (f"SteamID {FIRST + 150_000_001}", "[U:1:150000001]", "Steam/userdata/150000001/7/remote", r"userdata\\150000001"):
-            self.assertFalse(all(map(invented, accounts(text))) and accounts(text), text)
+        number = 150_000_001  # put in here, so that this file holds none
+        for text in (f"SteamID {FIRST + number}", f"[U:1:{number}]", f"Steam/userdata/{number}/7/remote", rf"userdata\\{number}"):
+            self.assertEqual(accounts(text), [number], text)
+        self.assertFalse(invented(number))
 
 
 if __name__ == "__main__":

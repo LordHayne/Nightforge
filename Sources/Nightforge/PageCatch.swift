@@ -2,7 +2,8 @@ import Foundation
 
 /// Console mode: a page a Windows game wants to open doesn't take the TV. God of War asks for the PlayStation sign-in at
 /// every start (`PSNAccountLinking` in its program), and the browser took the front from it each time (Thomas at the TV,
-/// 24.12.2026). The page may be one the player needs, so it is never dropped: it waits in the in-game menu.
+/// 24.12.2026). The page may be one the player needs, so it waits in the in-game menu for as long as the game runs. It goes
+/// with the game: it would mean nothing without it.
 ///
 /// Wine hands every address a Windows program opens to winebrowser.exe, which starts the programs named in its registry
 /// key, the first that runs. Named there is a small script of Nightforge's. While a game plays in console mode it leaves the

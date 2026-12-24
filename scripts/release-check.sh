@@ -98,5 +98,6 @@ else
 fi
 
 echo
+echo "No test ran here: scripts/run-tests.sh and python3 -m unittest discover -s tests are their own step."
 if [ "$red" = 0 ]; then echo "Nothing left that can be checked without a key."; else echo "$red to do before the tag."; fi
 exit $((red > 0))
