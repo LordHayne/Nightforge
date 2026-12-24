@@ -163,7 +163,7 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
       sinkt kurz die Auflösung statt der Bildrate. Unreal hat dafür `r.DynamicRes.OperationMode`, prüfen, welche Spiele es annehmen. Reicht das nicht: nur die teure
       Stufe senken (`AtmosphereQuality` für Volumetrik, `ShadowQuality`, `LightingQuality`), nicht das ganze Bild. Als Startwert im Profil, eine Wahl des Spielers bleibt.
       2. *Shader:* D3DMetal baut sie beim ersten Auftreten und hebt sie auf. Für DXMT gibt es den Plan in `ENTWURF-SHADER.md`, für D3DMetal ist kein Weg bekannt, sie vorab zu bauen.
-      3. *Weg zum Bildschirm:* „Direkt aufs Display“ unten. 4. *Laden:* Platte und Arbeitsspeicher ansehen (24 GB, davon waren 2,2 GB ausgelagert).
+      3. *Weg zum Bildschirm:* „Direkt aufs Display“ unten. 4. *Laden:* Platte und Arbeitsspeicher ansehen (der Mac hat 24 GB und hatte beim Spielen 2,2 GB auf die Platte ausgelagert).
 
 **Direkt aufs Display, für jedes Spiel** (Thomas 24.12.: „immer direkt … und nicht composited“, 01:03: für Windows- und Mac-Spiele, Anti-Cheat ausgenommen; Ziel seit dem 3.11.):
 - [ ] God of War, Hogwarts, Guardians und Control zeigen auf D3DMetal „Composited“. Bei God of War am 24.12. war es weder die Größe (1920×1080 auf
