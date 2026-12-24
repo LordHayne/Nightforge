@@ -1226,7 +1226,7 @@ final class InputRouter {
     }
 
     /// The app in front says it's a game (LSApplicationCategoryType), Wine's "Nightforge Game" too.
-    private static func frontAppIsGame() -> Bool {
+    static func frontAppIsGame() -> Bool {
         guard let url = NSWorkspace.shared.frontmostApplication?.bundleURL,
               let category = Bundle(url: url)?.infoDictionary?["LSApplicationCategoryType"] as? String
         else { return false }
@@ -1276,7 +1276,7 @@ final class InputRouter {
         return nil
     }
 
-    private static var mainWindow: NSWindow? { NSApp.windows.first { $0.title == "Nightforge" } }
+    static var mainWindow: NSWindow? { NSApp.windows.first { $0.title == "Nightforge" } }
 
     /// Nightforge in front with nothing over its levels: no sheet, no dialog, no downloads panel.
     /// X, Y, ☰ and L2/R2 act on the games only then, not behind something open.

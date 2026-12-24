@@ -33,15 +33,21 @@ final class ConsoleOpening: ObservableObject {
         phase != .none || ProcessInfo.processInfo.systemUptime - ended < ConsoleOpeningPlan.pressBelongs
     }
 
-    /// `ready`: the window is in place. `libraryThere`: there is a page to go to. `stands`: the N is there, for the pad's motors.
-    func play(still: Bool, ready: @escaping @MainActor () -> Bool, libraryThere: @escaping @MainActor () -> Bool,
+    /// It stands in the dark, waiting for its screen.
+    var waits: Bool { phase == .showing && !runs }
+
+    /// `ready`: the window is in place, on the TV with the picture it keeps. `tvBusy`: that TV is changing its picture, or
+    /// went over it and is about to come back. `libraryThere`: there is a page to go to. `stands`: the N is there, for the pad's motors.
+    func play(still: Bool, ready: @escaping @MainActor () -> Bool, tvBusy: @escaping @MainActor () -> Bool = { false }, libraryThere: @escaping @MainActor () -> Bool,
               stands arrived: @escaping @MainActor () -> Void = {}) {
         guard phase == .none else { return }
         phase = .showing
         runs = false
         task = Task {
-            // Up to five seconds: a TV that changes its picture first (TVPicture) is dark for a moment.
-            for _ in 0..<100 where !ready() { try? await Task.sleep(for: .milliseconds(50)) }
+            let asked = ProcessInfo.processInfo.systemUptime
+            while !Task.isCancelled, ConsoleOpeningPlan.waits(for: ProcessInfo.processInfo.systemUptime - asked, ready: ready(), tvBusy: tvBusy()) {
+                try? await Task.sleep(for: .milliseconds(50))
+            }
             try? await Task.sleep(for: .milliseconds(60))
             guard !Task.isCancelled else { return }
             runs = true

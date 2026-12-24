@@ -2522,6 +2522,8 @@ enum Engine {
         // Roots Windows trusts and the Mac no longer carries, for games that check signatures (WindowsRoots).
         let roots = WindowsRoots.registrySection
         if !roots.isEmpty { sections.append(GameRegistryRecord.Section(key: "WindowsRoots", text: roots)) }
+        // Where the pages go that a game opens: through Nightforge's script (PageCatch).
+        sections.append(GameRegistryRecord.Section(key: "WineBrowser", text: PageCatch.registrySection))
         let overrides = recipe?.dllOverrides ?? gameDllOverrides(layer, profile: profile, d3dMetalEngine: d3dMetalEngine)
         let version = recipe != nil ? recipe?.windowsVersion : profile?.windowsVersion
         for exe in exes where isPlainProgramName(exe) {

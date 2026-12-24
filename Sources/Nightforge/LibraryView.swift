@@ -2533,7 +2533,7 @@ private struct HintBar: View {
         } else if model.topPanelOpen || model.libraryMenu != nil || model.quickMenu != nil {
             Hint(controller ? .pad(pad.confirm) : .key("↵"), text: L10n.t("Select"))
             backHint
-        } else if controller, let focused = focus.focused {
+        } else if controller, let focused = focus.focused, focus.stands(in: InputRouter.mainWindow) {
             if focused == "play", let game = model.heroGame {
                 primaryHint(game, .pad(pad.confirm))
             } else {
@@ -2615,7 +2615,7 @@ private struct HintBar: View {
     @ViewBuilder private var backHint: some View {
         let controller = model.controllerConnected
         // Only the pad goes from a highlight back to the games first; Esc goes a level up at once.
-        if let text = PadRules.backHint(PadRules.back(model.openThings(highlight: controller && focus.focused != nil)), route: model.route,
+        if let text = PadRules.backHint(PadRules.back(model.openThings(highlight: controller && focus.stands(in: InputRouter.mainWindow))), route: model.route,
                                         searching: !model.searchText.isEmpty, hidden: model.showingHidden) {
             Hint(controller ? .pad(model.padSymbols.back) : .key("esc"), text: text)
         }

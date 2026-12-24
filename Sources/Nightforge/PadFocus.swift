@@ -67,6 +67,16 @@ final class PadFocus: ObservableObject {
         return entries(in: window).first { $0.id == focused }?.item
     }
 
+    /// Whether the highlight stands on a control of `window` the pad reaches. `focused` alone doesn't say so: a dialog that
+    /// closed by itself left its id there, and the bar named a B that did nothing (Thomas at the TV, 24.12.2026).
+    func stands(in window: NSWindow?) -> Bool { window.map { focusedItem(in: $0) != nil } ?? false }
+
+    /// Drops a highlight whose control has left its window. One only scrolled out of sight keeps it.
+    func dropLost() {
+        guard let focused, arriving.map({ $0.id == focused && Date() < $0.until }) != true, items[focused]?.view?.window == nil else { return }
+        self.focused = nil
+    }
+
     func clear() { focused = nil }
 
     /// Puts the highlight on a control, as when a list closes and it goes back to its chip.

@@ -62,6 +62,26 @@ struct TVPictureTest {
         check(TVPicture.givesUp(drops: 2), "gone twice: no third time")
         check(TVPicture.answerWithin > 15 && TVPicture.dropsWithin > 20, "both leave a receiver its time")
 
+        // The signal to the TV, as the display driver has it (the DENON-AVR on 24.12.2026).
+        func entries(_ id: Int, external: Bool = true) -> [String: Any] {
+            func timing(_ id: Int, _ width: Int, _ height: Int, _ hz: Double) -> [String: Any] {
+                ["ID": id, "HorizontalAttributes": ["Active": width, "Total": width + 560],
+                 "VerticalAttributes": ["Active": height, "PreciseSyncRate": Int(hz * 65536)]]
+            }
+            return ["external": external, "DPTimingModeId": id,
+                    "TimingElements": [timing(210, 1920, 1080, 120), timing(223, 3840, 2160, 60), timing(230, 1920, 1080, 60)]]
+        }
+        let uhd = TVSignal.read(entries(223)), fast = TVSignal.read(entries(210)), small = TVSignal.read(entries(230))
+        check(uhd == TVSignal(id: 223, width: 3840, height: 2160, hz: 60), "the timing in use is found among all")
+        check(TVSignal.read(entries(999)) == nil && TVSignal.read(entries(223, external: false)) == nil && TVSignal.read([:]) == nil,
+              "a timing that isn't listed, the Mac's own screen, nothing: no signal")
+        check(TVSignal.sure(before: uhd, after: uhd, picture: sharp60), "4K before and after: the TV can't go dark, nobody is asked")
+        check(!TVSignal.sure(before: fast, after: uhd, picture: sharp60), "1080p at 120 Hz before: asked")
+        check(!TVSignal.sure(before: small, after: small, picture: sharp60), "a signal without room for 4K: asked")
+        check(!TVSignal.sure(before: uhd, after: uhd, picture: sharp120), "a signal slower than the picture: asked")
+        check(!TVSignal.sure(before: nil, after: uhd, picture: sharp60) && !TVSignal.sure(before: uhd, after: nil, picture: sharp60)
+              && !TVSignal.sure(before: nil, after: nil, picture: sharp60), "unknown: asked")
+
         // What is kept, for each TV and picture.
         let defaults = TestDefaults.suite("tv-picture")
         TVSettings.setFullScreen(true, for: "TV A", in: defaults)

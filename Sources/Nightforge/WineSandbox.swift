@@ -75,7 +75,8 @@ enum WineSandbox {
     /// /supportDir) and GOG/Redist, never here; legendary's tmp stays open (allowedInSupport).
     static let readOnlyInSupport: [(path: String, folder: Bool)] = [
         ("Components", true), (DetachedProcess.helperName, true), (DockHider.name, false), ("steam-shutdown.sh", false),
-        ("steam-priority.sh", false), ("steam-priority.pid", false), ("D3DMetal", true), ("GOG/Games", true),
+        ("steam-priority.sh", false), ("steam-priority.pid", false),
+        ("GamePages/" + PageCatch.scriptName, false), ("GamePages/" + PageCatch.noteName, false), ("D3DMetal", true), ("GOG/Games", true),
         ("launchoptions-written.json", false), ("profiles.json", false), ("profiles.json.sig", false),
         ("agw.json", false), ("agw.json.sig", false),
         ("Epic/library.json", false), ("Epic/sizes.json", false), ("Epic/downloads.json", false), ("Epic/destinations.json", false),

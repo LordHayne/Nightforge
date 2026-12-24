@@ -80,6 +80,8 @@ enum GameDisplay {
     private static var rearranging = false
     /// A TV that wasn't there before, or is there at the start: the screen's key (TVSettings), set by the model (ConsoleTV).
     static var onTV: (@MainActor (String) -> Void)?
+    /// The window has moved to a TV connected just now, not to one back after a moment.
+    static var onArrived: (@MainActor () -> Void)?
     private static var knownTVs: Set<CGDirectDisplayID> = []
 
     /// Tells `onTV` about each TV not seen yet; `first` at the start, where every one counts as new.
@@ -144,6 +146,7 @@ enum GameDisplay {
                     await place()
                     followPicture()
                     followSound(plugged ? .plugged : nil)
+                    if plugged, !running, tv != nil { onArrived?() }
                 }
             }
         }

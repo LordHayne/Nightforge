@@ -208,6 +208,8 @@ final class LibraryModel: ObservableObject {
     @Published var pictureSecondsLeft = 0
     var pictureName = ""
     var pictureCountdown: Task<Void, Never>?
+    /// Console mode's opening waits for the answer.
+    var opensAfterPicture = false
     /// The TV the request is about, while it's up for one (ConsoleTV); nil for the controller's request.
     @Published var consoleOfferTV: String?
     /// Its second sheet, "Also in Steam's windows?", is up (ConsoleMode.asksForAccess).
@@ -420,6 +422,7 @@ final class LibraryModel: ObservableObject {
         // A permit left from the last play doesn't outlast it: before any game can start.
         D3DMetalPace.clear()
         PlayPermit.clear()
+        PageCatch.end()
         // 0.4: "Balanced" is no choice any more; saved ones become Automatic or Custom (old value kept).
         Hardware.refresh()
         GameOptionsStore.migrateBalanced(refreshRate: GameDisplay.screen?.maximumFramesPerSecond ?? 60,
@@ -622,6 +625,7 @@ final class LibraryModel: ObservableObject {
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] note in
             let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
             MainActor.assumeIsolated {
+                self?.keepConsoleFront(from: app)
                 guard PurchaseWatch.isBrowser(app) else { return }
                 self?.browserInFront = Date()
                 self?.browserCame(app)
@@ -1453,6 +1457,9 @@ final class LibraryModel: ObservableObject {
     /// The pages this start's game opened in the browser (GamePages), and the browser the last one waits in.
     private var gamePages = GamePages()
     private var gamePage: NSRunningApplication?
+    /// Console mode: the page the game wanted to open (PageCatch), and whether the line about it waits for the curtain.
+    private var keptPage: URL?
+    private var keptPageUnsaid = false
     private var pageFetch: Task<Void, Never>?
     private var pageFetchedAt = Date.distantPast
     /// The game is being brought back from a page of its own, or was a moment ago: the curtain stays down for it.
@@ -1501,10 +1508,36 @@ final class LibraryModel: ObservableObject {
         GamePageNote.show(game: game.name, pad: controllerConnected && InputRouter.padUsedLast ? padSymbols : nil, on: GameDisplay.gameScreen)
     }
 
+    /// Console mode, from the game's first picture on: its pages wait in the in-game menu.
+    private func keepPages(of game: Game) {
+        guard !PageCatch.isOn, PageCatch.takes(consoleMode: consoleMode, windowsGame: game.platform == .windows, picture: true,
+                                               allowed: PageCatch.allowed()) else { return }
+        PageCatch.begin { [weak self] page in
+            guard let self, self.running[game.id] != nil || self.launchingID == game.id else { return }
+            // The server's name alone: the rest can hold a sign-in's key.
+            GameLog.note("\(game.name) wants to open a page on \(page.host ?? "?"): it waits in the in-game menu")
+            self.keptPage = page
+            guard PageCatch.says(game.gameID.key) else { return }
+            if GameBackdrop.isRaised { self.keptPageUnsaid = true } else { self.sayPageOpened(by: game) }
+        }
+    }
+
+    private func openKeptPage(_ page: URL) {
+        keptPage = nil
+        curtainWatch?.cancel()
+        stage.playerLeft()
+        GameLog.note("The page the game wanted to open is shown")
+        Task {
+            guard let app = try? await NSWorkspace.shared.open(page, configuration: NSWorkspace.OpenConfiguration()) else { return }
+            await giveFront(to: app)
+        }
+    }
+
     /// L3 + R3 held while the line shows (InputRouter): the page the game opened. The game runs on behind it, and the
     /// stage leaves it there until the browser's window has gone, or the player asks for the game.
     func showGamePage() {
         GamePageNote.hide()
+        if let page = keptPage { return openKeptPage(page) }
         guard let app = gamePage, !app.isTerminated else { return openOverlay() }
         gamePage = nil
         curtainWatch?.cancel()
@@ -1569,6 +1602,29 @@ final class LibraryModel: ObservableObject {
     var gameOnScreen: Bool { gamePlaying || launchingID != nil }
     /// A game is running, not just starting: a pad's touchpad is the game's now (PadPointerRules).
     var gamePlaying: Bool { !running.isEmpty || !playing.isEmpty }
+
+    private var consoleFront = ConsoleFront()
+
+    /// Console mode: an app that keeps pushing itself forward is hidden (ConsoleFront). With no game on, Nightforge takes the
+    /// front back; during one its curtain or the stage hands it to the game.
+    private func keepConsoleFront(from app: NSRunningApplication?) {
+        guard consoleMode, let app, app.processIdentifier != getpid() else { return }
+        let game = app.bundleIdentifier == Engine.gameBundleID || stagePids.contains(app.processIdentifier) || InputRouter.frontAppIsGame()
+        guard ConsoleFront.mayHide(consoleMode: consoleMode, ordinaryApp: app.activationPolicy == .regular, game: game,
+                                   launcher: [MacSteam.bundleID, MacSteam.helperBundleID, BattleNetClient.bundleID].contains(app.bundleIdentifier),
+                                   browser: PurchaseWatch.isBrowser(app), signingIn: signingIn != nil,
+                                   age: app.launchDate.map { Date().timeIntervalSince($0) }),
+              consoleFront.pushes(app.processIdentifier, at: ProcessInfo.processInfo.systemUptime,
+                                  playerActed: Self.playerActed() || Self.keyPressed()) else { return }
+        app.hide()
+        GameLog.note("Console mode: \(app.localizedName ?? "an app") kept coming to the front by itself, it is hidden (it runs on)")
+        guard !gameOnScreen else { return }
+        Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(200))
+            guard let self, self.consoleMode, !self.gameOnScreen else { return }
+            self.comeForward()
+        }
+    }
 
     /// Nightforge in front again after a Steam window had it (its sign-in), the way it comes back
     /// after a game (comeBack): keys and the pad only reach the app in front.
@@ -2258,6 +2314,7 @@ final class LibraryModel: ObservableObject {
             }
             // Its start window is no picture of the game's, and nothing hides a question that comes with it.
             let picture = here && !startWindow.waits
+            if picture { keepPages(of: game) }
             // A window of the launcher's beside the game – a sign-in, an update – is the player's to answer, and the game
             // waits for it: only the game's own launcher's, or one started since this curtain came (StarterWait.relevant).
             let starterSeen: [StarterWait.Seen] = starters.isEmpty ? [] : await Task.detached(priority: .utility) {
@@ -2458,6 +2515,9 @@ final class LibraryModel: ObservableObject {
                 // A page it opened meanwhile (GamePages): the game back from it, or only the line.
                 if let page = gamePage {
                     if front == page.processIdentifier { fetchFromPage(game, in: page) } else { sayPageOpened(by: game) }
+                } else if keptPageUnsaid {
+                    keptPageUnsaid = false
+                    sayPageOpened(by: game)
                 }
                 // Down because it had stood long enough: going up again for the front would only flap.
                 if !gameFront { return end("its picture doesn't stay under the curtain, the stage watch has it") }
@@ -2496,6 +2556,7 @@ final class LibraryModel: ObservableObject {
         let folder = game.platform == .mac ? game.installDir.path : nil
         stage = GameStage()
         (gamePages, gamePage) = (GamePages(), nil)
+        (keptPage, keptPageUnsaid) = (nil, false)
         // Over with the game. Left standing, the next finger on the touchpad would give that window's app
         // the front, with the player back in Nightforge.
         defer {
@@ -2503,6 +2564,8 @@ final class LibraryModel: ObservableObject {
             overGameFront = false
             overGameHanded = nil
             gamePage = nil
+            keptPage = nil
+            PageCatch.end()
             GamePageNote.hide()
         }
         var pids = Set<pid_t>()
@@ -3334,6 +3397,7 @@ final class LibraryModel: ObservableObject {
         // Not while a Windows game still plays to the device before (audit 0.4, OV2): the card would change one it isn't heard on.
         if case .shown(let volume) = SystemVolume.tile(), !(game.platform == .windows && GameAudio.gameStillOn != nil) { context.volume = volume }
         context.download = overlayDownload()
+        context.page = keptPage != nil
         context.hud = HUDSwitch.card(platform: game.platform, builtIn: game.bottle.isBuiltIn, reachesMac: MacGameHUD.reaches(game),
                                      graphics: graphics, handsOff: context.handsOff, start: hudStarts[game.gameID],
                                      kept: HUDSwitch.kept(platform: game.platform, builtIn: game.bottle.isBuiltIn, options: options))
@@ -3368,7 +3432,8 @@ final class LibraryModel: ObservableObject {
                     guard let next = OverlayRules.withMode(GameOptionsStore.load(game.gameID), mode) else { return }
                     GameOptionsStore.save(next, for: game.gameID)
                 },
-                setHUD: { shown in HUDSwitch.keep(shown, for: game) })
+                setHUD: { shown in HUDSwitch.keep(shown, for: game) },
+                showPage: { [weak self] in self?.showGamePage() })
             GameOverlay.open(game.name, pids: pids, pause: pauses, on: GameDisplay.gameScreen,
                              soundStaysOn: game.platform == .windows ? GameAudio.gameStillOn : nil, context: context,
                              actions: actions)
@@ -5167,6 +5232,7 @@ final class LibraryModel: ObservableObject {
             GameDisplay.fullScreenChosen(on, window)
         }
         if !on { DockAutoHide.run({ DockAutoHide.restore($0) }) }
+        if !on { PageCatch.end() }
         GameDisplay.consoleModeChanged(on)
         watchConsoleFocus()
         guard on else {
@@ -5189,6 +5255,7 @@ final class LibraryModel: ObservableObject {
         guard consoleMode, ConsoleOpeningPlan.plays(turnedOn: !atStart, atStart: atStart, firstStart: showsFirstStart, gameOn: gameOnScreen,
                                                     starting: launchingID != nil, windowThere: atStart || window?.isVisible == true) else { return }
         ConsoleOpening.shared.play(still: Self.motionReduced, ready: { FullScreen.isOn && TVPicture.stands },
+                                   tvBusy: { TVPicture.busy },
                                    libraryThere: { [weak self] in self.map { !$0.allGames.isEmpty || $0.showsFirstStart } ?? true },
                                    stands: { [weak self] in self?.input.feel(.opening) })
     }
@@ -5240,6 +5307,7 @@ final class LibraryModel: ObservableObject {
                 case .look: break
                 }
                 guard let key = NSApp.keyWindow else { continue }
+                PadFocus.shared.dropLost()
                 let main = NSApp.windows.first { $0.title == "Nightforge" }
                 let dialog = key !== main && key.isVisible
                 let panel = self.quickMenu != nil || self.showingOptions

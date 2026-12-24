@@ -7,6 +7,8 @@ import AppKit
 extension LibraryModel {
     func watchTVs() {
         GameDisplay.onTV = { [weak self] key in self?.tvConnected(key) }
+        // Console mode came along from the Mac's screen: its opening is for the TV.
+        GameDisplay.onArrived = { [weak self] in self?.openConsole(atStart: true) }
         TVPicture.onAsk = { [weak self] in self?.askAboutPicture($0) }
         TVPicture.onGone = { [weak self] in self?.pictureGone() }
     }
@@ -15,6 +17,11 @@ extension LibraryModel {
     /// Without an answer in time the old one is back. Who starts a game meanwhile sees it.
     private func askAboutPicture(_ mode: TVPicture.Mode) {
         pictureCountdown?.cancel()
+        // The question first, the opening once the picture is settled (Thomas, 24.12.2026).
+        if ConsoleOpening.shared.waits {
+            ConsoleOpening.shared.skip()
+            opensAfterPicture = true
+        }
         pictureName = L10n.t("4K at %@ Hz", "\(Int(mode.hz.rounded()))")
         pictureCountdown = Task { [weak self] in
             var free = false
@@ -44,6 +51,7 @@ extension LibraryModel {
         pictureCountdown?.cancel()
         pictureCountdown = nil
         asksForPicture = false
+        openAfterPicture()  // waits for the TV (TVPicture.busy)
     }
 
     /// Yes, or no by the button; `remember` false for B or when nobody answered in time.
@@ -54,6 +62,14 @@ extension LibraryModel {
         asksForPicture = false
         GameLog.note("TV picture: \(seen ? "the player sees it" : remember ? "the player wants the old one" : "no answer")")
         TVPicture.answered(seen: seen, remember: remember)
+        openAfterPicture()
+    }
+
+    /// The opening the question held up. Not over the next question: that one holds it again.
+    private func openAfterPicture() {
+        guard opensAfterPicture, launchingID == nil, !gameOnScreen else { return opensAfterPicture = false }
+        opensAfterPicture = false
+        openConsole(atStart: true)
     }
 
     /// `key`: the TV's screen key (TVSettings). Looks again every `tvLook` seconds while the moment isn't right.

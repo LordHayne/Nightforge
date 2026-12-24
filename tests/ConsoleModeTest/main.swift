@@ -180,6 +180,24 @@ struct ConsoleModeTest {
             check(false, "pointerAccessClosed is found")
         }
 
+        // An app that pushes itself forward (System Settings over God of War, 24.12.2026).
+        var front = ConsoleFront()
+        check(!front.pushes(16094, at: 100, playerActed: false), "once may be macOS handing the front on")
+        check(front.pushes(16094, at: 100.6, playerActed: false), "again within a second, without the player: it pushes")
+        check(!front.pushes(500, at: 100.7, playerActed: false), "each app for itself")
+        check(!front.pushes(500, at: 100.7 + ConsoleFront.remembers + 1, playerActed: false), "long after: a first time again")
+        check(!front.pushes(16094, at: 101, playerActed: true), "the player went there: left alone")
+        check(!front.pushes(16094, at: 102, playerActed: false), "… and what was before is forgotten")
+        func hide(on: Bool = true, ordinary: Bool = true, game: Bool = false, launcher: Bool = false, browser: Bool = false, signingIn: Bool = false, age: TimeInterval? = 600) -> Bool {
+            ConsoleFront.mayHide(consoleMode: on, ordinaryApp: ordinary, game: game, launcher: launcher, browser: browser, signingIn: signingIn, age: age)
+        }
+        check(hide(), "an ordinary app that has run for a while")
+        check(!hide(on: false), "never outside console mode")
+        check(!hide(ordinary: false) && !hide(game: true) && !hide(browser: true) && !hide(signingIn: true),
+              "never a program of macOS's own, a game, a browser, or while a store signs in")
+        check(!hide(launcher: true), "never Steam or Battle.net: a question of theirs may be what the game waits for")
+        check(!hide(age: 5) && !hide(age: nil), "never one just opened, or of unknown age")
+
         print(failures == 0 ? "✓ ConsoleMode" : "\(failures) failed")
         exit(failures == 0 ? 0 : 1)
     }

@@ -102,6 +102,11 @@ struct ConsoleSurfaceTest {
         check(!plays(atStart: true, firstStart: true), "never over the first start's pages")
         check(!plays(turnedOn: true, window: false), "never without the window")
         let plan = ConsoleOpeningPlan.self
+        // The light waits for the TV (24.12.2026: it ran on the Mac's screen).
+        check(!plan.waits(for: 0, ready: true, tvBusy: false), "the window is in place: at once")
+        check(plan.waits(for: 4, ready: false, tvBusy: false) && !plan.waits(for: 6, ready: false, tvBusy: false), "not in place: five seconds at most")
+        check(plan.waits(for: 20, ready: false, tvBusy: true), "a receiver that takes twenty seconds over a new signal: it waits")
+        check(!plan.waits(for: 41, ready: false, tvBusy: true), "… but not for ever")
         for (name, span) in [("beam", plan.beam), ("seam", plan.seam), ("metal", plan.metal), ("journey", plan.journey), ("seamOut", plan.seamOut),
                              ("metalOut", plan.metalOut), ("nightOut", plan.nightOut), ("markIn", plan.markIn)] {
             check(span.length > 0, "\(name) takes time")

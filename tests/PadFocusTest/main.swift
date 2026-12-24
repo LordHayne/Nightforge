@@ -57,6 +57,14 @@ struct PadFocusTest {
         check(focus.focusedItem(in: other) == nil, "focus in one window isn't focus in another")
         focus.clear()
         check(focus.move(dx: 0, dy: 1, in: window) && focus.focused == "top.left", "any other way enters at the top left")
+        // The highlight's id left behind by a control that is gone (24.12.2026: the bar named a B that did nothing).
+        focus.focus("dialog.gone")
+        check(focus.focused != nil && !focus.stands(in: window), "an id with no control: the highlight stands nowhere")
+        focus.dropLost()
+        check(focus.focused == nil, "… and is dropped")
+        focus.focus("top.left")
+        focus.dropLost()
+        check(focus.stands(in: window) && !focus.stands(in: other) && !focus.stands(in: nil), "one in its window stays, and stands only there")
         focus.unregister("top.left", view: views[0])
         check(focus.focused == nil, "a control that goes away takes the highlight with it")
 

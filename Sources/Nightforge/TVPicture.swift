@@ -8,8 +8,9 @@ import AppKit
 /// takes it back when Nightforge quits or crashes, and the player's own setting is never written over. Nightforge gives it
 /// back when console mode ends.
 ///
-/// No program can see whether a TV shows a picture. So once for each TV and picture the player is asked (`onAsk`), and
-/// without an answer the old one is back until the next start. Nothing here goes by the size or the name the TV gives: a
+/// When the signal to the TV stays the same, it shows the new picture for certain (TVSignal). Otherwise no program can see
+/// whether it does: once for each TV and picture the player is asked (`onAsk`), and without an answer the old one is back
+/// until the next start. Nothing here goes by the size or the name the TV gives: a
 /// receiver in between tells its own (a DENON-AVR said 55 inches for a TV of 65). HDR, the colour format and its range stay
 /// as macOS has them: there is no public call for them, and its list has every mode once, whatever the colours.
 @MainActor
@@ -78,8 +79,11 @@ enum TVPicture {
     private static var changing = false
     private static var looked = false
 
-    /// The picture stands: the opening may play. Until the first look at the start, too (GameDisplay.follow).
-    static var stands: Bool { looked && !changing }
+    /// The picture stands: the opening may play. Not before the first look at the start (GameDisplay.follow), when the
+    /// window is where it will be.
+    static var stands: Bool { looked && !busy }
+    /// The TV is changing its picture, or went over it and hasn't come back yet.
+    static var busy: Bool { changing || gone.map { ProcessInfo.processInfo.systemUptime - $0.since < dropsWithin } == true }
     /// Asks the player, set by the model (ConsoleTV).
     static var onAsk: (@MainActor (Mode) -> Void)?
     /// The TV went while the player was asked.
@@ -110,6 +114,7 @@ enum TVPicture {
                                 + "\(refused.isEmpty ? "macOS offers nothing better" : "not again: \(refused.sorted().joined(separator: ", "))")\(hdr(tv.id))")
         }
         changing = true
+        let signal = TVSignal.now()
         guard set(tv.id, wanted) else {
             changing = false
             return GameLog.note("TV picture: \(mode(now).name) stays, macOS didn't change it to \(best.name)")
@@ -122,8 +127,9 @@ enum TVPicture {
             guard let held else { return }
             guard CGDisplayIsOnline(held.display) != 0 else { return lost(held) }
             if !isOurs(held) { return answered(seen: false, remember: false) }
-            GameLog.note("TV picture: \(best.name) stands\(hdr(held.display))")
-            if !TVSettings.pictureSeen(best.name, held.tv, in: defaults) { onAsk?(best) }
+            let after = TVSignal.now(), sure = TVSignal.sure(before: signal, after: after, picture: best)
+            GameLog.note("TV picture: \(best.name) stands\(hdr(held.display)), the signal \(sure ? "is the same as before" : "was \(signal?.name ?? "unknown"), is \(after?.name ?? "unknown")")")
+            if !sure, !TVSettings.pictureSeen(best.name, held.tv, in: defaults) { onAsk?(best) }
         }
     }
 

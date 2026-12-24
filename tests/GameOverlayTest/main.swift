@@ -117,6 +117,10 @@ struct GameOverlayTest {
         check(OverlayTiles.stops(in: full) == ["overlay.volume", "overlay.frames", "overlay.shot"],
               "the pad stops on the rows that do something, top to bottom; the download is only looked at")
         check(OverlayTiles.summary(in: full).contains("frames (next start)"), "wine.log says which blocks show, and how")
+        var paged = full
+        paged.page = true
+        check(OverlayTiles.stops(in: paged) == ["overlay.volume", "overlay.frames", "overlay.page", "overlay.shot"],
+              "a page the game wanted to open has a row, and only then (PageCatch)")
 
         // The frame rate, per platform and graphics path.
         func frames(_ platform: Platform?, _ graphics: GraphicsLayer?, handsOff: Bool = false) -> OverlayAvailability {

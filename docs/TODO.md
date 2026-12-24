@@ -46,7 +46,7 @@ Der Konsolenmodus kam sofort und „sieht vom feinsten aus“ (15:54). Seine Bef
       - Am Fernseher prüfen: Wechsel vor der Eröffnung, Frage mit A, mit B und ohne Antwort, Konsolenmodus aus, Nightforge beendet, Nightforge hart beendet, Kabel ab während des
         Wechsels, Ton über HDMI danach, Steam-Neustart beim nächsten Spiel (Wines Sitzung kennt die alte Bildgröße in Pixeln), MetalFX an, Direct.
       - **HDR bleibt, wie es in macOS steht.** Einen öffentlichen Aufruf zum Schalten gibt es nicht, und erzwingen darf Nightforge es nicht: Thomas 16:06 „Bild sieht sehr blass aus“, HDR war an.
-- [ ] **Zweite Runde mit `ba651a0d`** (eingespielt 16:26, Befunde Thomas 16:28 bis 16:30). Behebungen geschrieben, noch nicht übersetzt, für einen gemeinsamen Bau:
+- [ ] **Zweite Runde mit `ba651a0d`** (eingespielt 16:26, Befunde Thomas 16:28 bis 16:30). Behebungen gebaut am 24.12. ab 17:11, Reihen grün, am Fernseher noch nicht gesehen:
       - 4K kam um 16:26:45 an, die Frage blieb ohne Antwort, 16:27:19 war das alte Bild zurück. Das Signal zum Fernseher war vorher und nachher gleich (3840×2160, 60 Hz),
         schwarz werden konnte nichts. `TVSignal` liest es, die Frage kommt nur noch, wenn es sich ändert oder nicht lesbar ist.
       - Eröffnung lief auf dem Mac-Bildschirm: Sie wartet jetzt auf Fernseher, Bildwechsel und Antwort (höchstens 40 Sekunden) und läuft auch, wenn der Fernseher später dazukommt.
@@ -54,7 +54,7 @@ Der Konsolenmodus kam sofort und „sieht vom feinsten aus“ (15:54). Seine Bef
         Dass der von selbst geschlossene Bilddialog sie hinterließ, ist Vermutung.
       - God of War fiel aus dem Vollbild: Größe und Bildschirm stimmten (1920×1080 auf dem DENON, 16:28:55). Das Spiel öffnete eine Seite in Chrome, danach kamen die offenen
         Systemeinstellungen dreizehnmal von selbst nach vorne, auch nach dem Spielende. Im Konsolenmodus blendet Nightforge so ein Programm beim zweiten Mal aus (`ConsoleFront`, wie ⌘H).
-        Warum sie nach vorne kommen, ist offen: mit offenen Systemeinstellungen nachstellen.
+        Nie ein Spiel, einen Browser, Steam oder Battle.net. Warum sie nach vorne kommen, ist offen: mit offenen Systemeinstellungen nachstellen.
 - [ ] **God of War am TCL: erst kein Ton, dann nur leises Knattern** (Thomas 24.12. 16:35 und 16:44). Ursache offen.
       - Die Zuordnung der Lautsprecher in macOS war falsch, Thomas hat sie um 16:42:57 gerichtet. YouTube und Valheim klingen seitdem richtig, beide geben Stereo aus.
       - God of War gab bei beiden Starts danach (16:43, 16:47) 6 Kanäle aus, 48 kHz, Float32, direkt auf den Denon mit 6 Kanälen, ohne Wines Mischer. Wine hat dafür 5.1 (0x3F) gespeichert.
@@ -76,7 +76,7 @@ Der Konsolenmodus kam sofort und „sieht vom feinsten aus“ (15:54). Seine Bef
       meist 130 bis 200 ms, einmal 406 ms. Beendet um 16:58:14, danach je Minute 59,5, 59,8 und 60,0 FPS, längstes Bild 27, 27 und 20 ms. `TVSignal` liest dieselben Einträge: nie im laufenden Spiel.
       In den acht Minuten danach 59,9 bis 60,0 FPS, längstes Bild 19 bis 34 ms, einmal 126 ms (Ursache unbekannt).
 - [ ] **God of War bei 4K im Maß 1920×1080: Direct oder Composited?** Von außen nicht zu klären, solange das MacBook offen ist: WindowServer mit Spiel im Median 64 ms je Sekunde, ohne Spiel 40
-      (24.12. 17:07 bis 17:10). Beim nächsten Start mit `direct.look` und `play.frames` messen, dann steht es im Protokoll.
+      (24.12. 17:07 bis 17:10). Mit `direct.look` messen steht es im Protokoll, Thomas hat das auf später verschoben (24.12. 17:13).
 - [ ] **Blasses Bild am TCL, Ursache offen** (Thomas 16:06 und 16:12: HDR an oder aus ändert kaum etwas). Gemessen, nur lesend:
       - HDR war am Mac von 16:07:08 bis 16:07:53 aus, sonst seit 15:59 an. Der Vergleich von Thomas stimmt also, HDR allein ist es nicht.
       - Farbkurve des Fernsehers gerade (Abweichung 0): kein Spiel hat etwas verstellt. macOS führt ein eigenes Farbprofil für den Bildschirm.
@@ -172,12 +172,12 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
 - [ ] Geschrieben am 24.12. nach Thomas' Wahl (Tafel B, `GamePages.swift`), eingespielt seit 229ba27d: Das Spiel kommt sofort und ohne Vorhang zurück, unten
       steht acht Sekunden lang „God of War Ragnarök hat eine Seite geöffnet“, mit Controller dazu „L3 + R3 Seite zeigen“. Danach öffnen die Tasten
       wieder das Menü. Klick, ⌘ oder Wechsel des Schreibtischs kurz davor: die Seite gehört dem Spieler, nichts holt das Spiel zurück.
-- [ ] **Im Konsolenmodus nimmt eine Seite den Fernseher nicht mehr** (Thomas 24.12. 16:33: „Was bei GoW lästig ist, ist das Öffnen des Browsers“). Geschrieben, nicht
-      übersetzt (`PageCatch.swift`). God of War fragt bei jedem Start nach der PlayStation-Anmeldung (`PSNAccountLinking` in `GoWR.exe`), die Adresse kommt vom Server.
+- [ ] **Im Konsolenmodus nimmt eine Seite den Fernseher nicht mehr** (Thomas 24.12. 16:33: „Was bei GoW lästig ist, ist das Öffnen des Browsers“). Gebaut am 24.12.
+      ab 17:11 (`PageCatch.swift`). God of War fragt bei jedem Start nach der PlayStation-Anmeldung (`PSNAccountLinking` in `GoWR.exe`), die Adresse kommt vom Server.
       Wines `winebrowser.exe` startet die Programme aus `HKCU\Software\Wine\WineBrowser\Browsers`; dort steht dann ein Skript von Nightforge. Ab dem ersten Bild
       eines Windows-Spiels im Konsolenmodus legt es die Adresse ab, im Menü des Spiels steht „Seite zeigen“. Die Zeile über dem Spiel kommt einmal je Spiel.
       Vor dem ersten Bild (Anmeldung eines Launchers), am Schreibtisch und ohne Nightforge öffnet die Seite wie bisher. Rückweg: `console.catchPages` auf false.
-      Offen: dass Wine den Wert liest (der Name steht in der Datei, gelaufen ist es nicht), danach God of War live. Mac-Spiele gehen diesen Weg nicht, dort holt
+      Dass Wine den Wert liest, zeigt eine Probe in einem leeren Prefix (24.12. 17:16, `winebrowser` und `start`, auch mit Leerzeichen im Pfad). Offen: God of War live. Mac-Spiele gehen diesen Weg nicht, dort holt
       Nightforge das Spiel weiter zurück.
 - [ ] Offen: eine Seite, auf die ein Spiel schon vor seinem ersten Bild wartet. Der Vorhang bleibt dann oben, die Zeile kommt erst danach.
 

@@ -37,6 +37,8 @@ struct OverlayContext: Equatable {
     var shotNote: String?
     /// A download under way, to look at.
     var download: OverlayDownload?
+    /// A page the game wanted to open waits (PageCatch).
+    var page = false
     /// The performance HUD's switch (HUDSwitch); nil where it shows nothing.
     var hud: OverlayHUD?
     /// The block changed last in this menu: its row says when that counts (`OverlayRules.reason`).
@@ -177,7 +179,7 @@ extension OverlayTile {
 enum OverlayTiles {
     static let all: [any OverlayTile] = [
         OverlayClockTile(), OverlayPadsTile(), OverlaySessionTile(),
-        OverlayVolumeTile(), OverlayFramesTile(), OverlayHUDTile(), OverlayShotTile(), OverlayDownloadTile(),
+        OverlayVolumeTile(), OverlayFramesTile(), OverlayHUDTile(), OverlayPageTile(), OverlayShotTile(), OverlayDownloadTile(),
     ]
 
     /// The blocks to show, by zone; within one in the order of `tiles`.
@@ -480,6 +482,23 @@ private struct OverlayFramesTile: OverlayTile {
             .font(size: m.text(16), weight: .semibold)
             .foregroundStyle(Theme.muted.opacity(OverlayRules.nextMode(context.preset, dx: dx) == nil ? 0.3 : 1))
             .accessibilityHidden(true)
+    }
+}
+
+/// Console mode: a page the game wanted to open (PageCatch). A shows it in the browser; until then nothing took the TV.
+private struct OverlayPageTile: OverlayTile {
+    let id = "page"
+    let zone = OverlayZone.tool
+    var title: String { L10n.t("Show page") }
+
+    func availability(in context: OverlayContext) -> OverlayAvailability { context.page ? .ready : .hidden }
+
+    func focus(in context: OverlayContext) -> OverlayFocus? {
+        context.page ? OverlayFocus(id: "overlay.page", activate: { MainActor.assumeIsolated { GameOverlay.showPage() } }) : nil
+    }
+
+    @MainActor func view(in context: OverlayContext, metrics m: OverlayMetrics) -> AnyView {
+        AnyView(OverlayLine(title: title, metrics: m) { EmptyView() })
     }
 }
 

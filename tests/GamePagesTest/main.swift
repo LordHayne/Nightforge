@@ -70,8 +70,63 @@ struct GamePagesTest {
         check(router.contains("GamePageNote.holdBegan()"), "and the line waits for the hold")
     }
 
+    /// Console mode: the page waits instead of taking the TV (PageCatch, 24.12.2026).
+    static func caught() {
+        func takes(_ console: Bool = true, windows: Bool = true, picture: Bool = true, allowed: Bool = true) -> Bool {
+            PageCatch.takes(consoleMode: console, windowsGame: windows, picture: picture, allowed: allowed)
+        }
+        check(takes(), "a Windows game with its picture on, in console mode")
+        check(!takes(false) && !takes(windows: false) && !takes(picture: false) && !takes(allowed: false),
+              "not at a desk, not for a Mac version, not for a launcher before the first picture, not switched off")
+
+        check(PageCatch.address("https://example.com/a?b=c#d\n")?.host == "example.com", "a web page")
+        for bad in ["", "file:///etc/passwd", "steam://run/1", "https://", "https://me:secret@example.com/", "https://example.com/a b",
+                    "https://example.com/" + String(repeating: "a", count: PageCatch.longest)] {
+            check(PageCatch.address(bad) == nil, "never opened: \(bad.prefix(40))")
+        }
+        check(PageCatch.registryText(script: "/A b/open-page.sh").hasSuffix("\"Browsers\"=\"/A b/open-page.sh,/usr/bin/open\""), "the script, then macOS's own")
+        for odd in [nil, "/a,b/x.sh", "/a\"b/x.sh", "/ä/x.sh"] as [String?] {
+            check(PageCatch.registryText(script: odd).hasSuffix("\"Browsers\"=-"), "a path Wine's list can't hold: Wine's own choice (\(odd ?? "none"))")
+        }
+        let own = TestDefaults.suite("page-catch")
+        check(PageCatch.says("steam.1", defaults: own) && !PageCatch.says("steam.1", defaults: own) && PageCatch.says("steam.2", defaults: own),
+              "the line comes once per game")
+
+        // The script itself, with a stand-in for macOS's `open`.
+        let fm = FileManager.default
+        let folder = fm.temporaryDirectory.appendingPathComponent("nightforge pages \(UUID().uuidString)")
+        defer { try? fm.removeItem(at: folder) }
+        check(PageCatch.install(in: folder) && PageCatch.install(in: folder), "the script is put there, twice does no harm")
+        let opened = folder.appendingPathComponent("opened"), stand = folder.appendingPathComponent("open.sh")
+        try? "#!/bin/sh\nprintf '%s\\n' \"$@\" >> \"${0%/*}/opened\"\n".write(to: stand, atomically: true, encoding: .utf8)
+        try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: stand.path)
+        func run(_ address: String) -> String {
+            try? fm.removeItem(at: opened)
+            let process = Process()
+            process.executableURL = folder.appendingPathComponent(PageCatch.scriptName)
+            process.arguments = [address]
+            process.environment = ["NIGHTFORGE_OPEN": stand.path, "PATH": "/usr/bin:/bin"]
+            guard (try? process.run()) != nil else { return "didn't run" }
+            process.waitUntilExit()
+            return ((try? String(contentsOf: opened, encoding: .utf8)) ?? "").trimmingCharacters(in: .newlines)
+        }
+        let page = "https://example.com/a?b=$(touch x)&c='d'"
+        let note = folder.appendingPathComponent(PageCatch.noteName)
+        check(run(page) == page && PageCatch.taken(in: folder) == nil, "no game plays: the browser, as ever")
+        try? "\(getpid())\n".write(to: note, atomically: true, encoding: .utf8)
+        check(run("https://example.com/a?b=c") == "" && PageCatch.taken(in: folder)?.absoluteString == "https://example.com/a?b=c",
+              "a game plays in console mode: nothing opens, the page waits")
+        check(PageCatch.taken(in: folder) == nil, "… and is taken once")
+        check(run("mailto:me@example.com") == "mailto:me@example.com", "what is no web page goes on")
+        for gone in ["", "0\n", "1\n", "abc\n", "99999999\n"] {
+            try? gone.write(to: note, atomically: true, encoding: .utf8)
+            check(run(page) == page, "a note left by a Nightforge that is gone counts for nothing: \(gone.debugDescription)")
+        }
+    }
+
     static func main() {
         rules()
+        caught()
         line()
         hooks()
         print(failures == 0 ? "✓ GamePagesTest" : "\(failures) failed")

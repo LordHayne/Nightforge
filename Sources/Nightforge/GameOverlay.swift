@@ -55,6 +55,8 @@ enum GameOverlay {
         var setMode: ((GraphicsPreset) async -> Void)? = nil
         /// Keeps the performance HUD's switch where Settings or the game's options keep it (HUDSwitch.keep).
         var setHUD: ((Bool) -> Void)? = nil
+        /// Shows the page the game wanted to open (PageCatch).
+        var showPage: (() -> Void)? = nil
     }
 
     private static let state = State()
@@ -364,6 +366,17 @@ enum GameOverlay {
     static func back() { handle(.back) }
     /// Continue Playing, or the sticks held again: the panel goes, the game runs on.
     static func resume() { handle(.resume) }
+    /// A on the page's row: the game runs on behind it, as it may wait for what is done there. The browser comes once the
+    /// game has gone on (closeForGame), so the press that asked for it isn't the game's.
+    static func showPage() {
+        guard isOpen, let show = actions?.showPage else { return }
+        handle(.resume)
+        let goingOn = runningOn
+        Task {
+            await goingOn?.value
+            show()
+        }
+    }
     static func askQuit() { handle(.askQuit) }
     static func quit() { handle(.quit) }
     static func restart() { handle(.restart) }
