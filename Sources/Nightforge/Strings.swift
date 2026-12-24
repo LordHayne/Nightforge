@@ -68,11 +68,9 @@ enum L10n {
         "Launching …": "Startet …",
         "Options": "Optionen",
         "Select": "Auswählen",
-        "Move": "Bewegen",
         "Something went wrong": "Etwas ist schiefgelaufen",
 
         // Steam store & Mac versions
-        "View in Steam Store": "Im Steam-Store ansehen",
         "View in %@ Store": "Im %@-Store ansehen",
         "In the %@ Store": "Im %@-Store",
         "In the Stores": "In den Stores",
@@ -197,8 +195,6 @@ enum L10n {
         "%@ didn't start": "%@ ist nicht gestartet",
         "Report Problem": "Problem melden",
         "Report Problem …": "Problem melden …",
-        "It ended right after starting, with every way Nightforge knows to start it. A problem report helps get it running – it opens on GitHub, filled in with what Nightforge found.":
-            "Es hat sich direkt nach dem Start beendet, mit jedem Weg, den Nightforge kennt. Ein Problembericht hilft, es zum Laufen zu bringen – er öffnet sich auf GitHub, schon ausgefüllt mit dem, was Nightforge herausgefunden hat.",
         "This game uses DirectX 12 only, which runs on a Mac in part at best.":
             "Dieses Spiel nutzt nur DirectX 12, das auf dem Mac bestenfalls teilweise läuft.",
         "Uses %@: online play with it doesn't work on a Mac, single player usually does.":
@@ -512,8 +508,6 @@ enum L10n {
         "Plays on GeForce Now – it doesn't start on a Mac yet": "Läuft über GeForce Now – startet auf dem Mac noch nicht",
         "Playable on GeForce Now instead.": "Stattdessen auf GeForce Now spielbar.",
         "Play Anyway": "Trotzdem starten",
-        "Overwatch hangs at the start in Nightforge (no window). Nightforge is looking into why.":
-            "Overwatch hängt bei Nightforge noch beim Start (kein Bild). Nightforge untersucht die Ursache.",
         "VR game. Nightforge can't use a headset yet.": "VR-Spiel. Nightforge kann die Brille noch nicht ansteuern.",
 
         // Search & library
@@ -528,7 +522,6 @@ enum L10n {
         "Bottle": "Bottle",
         "No games match “%@”": "Keine Spiele zu „%@“",
         "Whole library (L)": "Ganze Bibliothek (L)",
-        "Back to the game (L)": "Zurück zum Spiel (L)",
         "Installed": "Installiert",
         "Downloading": "Wird geladen",
         "In your library": "In deiner Bibliothek",
@@ -593,21 +586,15 @@ enum L10n {
         "Free from %@": "Ab %@",
         "All %ld games": "Alle %ld Spiele",
         "Your game": "Dein Spiel",
-        "1 in your library": "1 in deiner Bibliothek",
-        "%ld in your library": "%ld in deiner Bibliothek",
         "All games, %ld in your library": "Alle Spiele, %ld in deiner Bibliothek",
         "Everything in your library – installed or not – in one place.":
             "Alles aus deiner Bibliothek – installiert oder nicht – an einem Ort.",
         "Open Library": "Bibliothek öffnen",
-        "%@ – click again for details": "%@ – noch einmal klicken für Details",
         "Tested on %@": "Getestet auf %@",
 
         "Continue playing": "Weiterspielen",
-        "Pinned, then what you played lately": "Angeheftet, dann was du zuletzt gespielt hast",
 
         // Settings tabs
-        "Stores": "Stores",
-        "About": "Über",
         "No controller connected.": "Kein Controller verbunden.",
         "Controller battery": "Akku des Controllers",
         "Connected · works in Nightforge and in games with controller support":
@@ -868,7 +855,6 @@ enum L10n {
         "Try Again From the First Way": "Nochmal mit dem ersten Weg versuchen",
         "Helps when something got in the way the first time – Steam updating, a window asking something.":
             "Hilft, wenn beim ersten Mal etwas dazwischenkam – ein Steam-Update oder ein Fenster mit einer Frage.",
-        "Choose Graphics by Hand …": "Grafik selbst wählen …",
         "Still no luck? A problem report opens on GitHub, filled in with what Nightforge tried – GitHub gets that as the page opens, it's public only once you submit it. The error lines go on your clipboard, to paste if you want.":
             "Immer noch nicht? Ein Problembericht öffnet sich auf GitHub, ausgefüllt mit dem, was Nightforge versucht hat – GitHub erhält das schon beim Öffnen, öffentlich wird er erst, wenn du ihn abschickst. Die Fehlerzeilen legt Nightforge in die Zwischenablage, zum Einfügen, wenn du willst.",
         "Close": "Schließen",
@@ -919,41 +905,17 @@ enum L10n {
         "⌘⇥ brings it to the front. So it doesn't happen again: %@ in the game.": "⌘⇥ holt es nach vorn. Damit es nicht wieder passiert: im Spiel %@.",
         "⌘⇥ brings it to the front. So it doesn't happen again: “Borderless window” in the game.": "⌘⇥ holt es nach vorn. Damit es nicht wieder passiert: im Spiel „Randloses Fenster“.",
         "OK": "OK",
-        "Preparing shaders …": "Shader werden vorbereitet …",
         "Its window is open.": "Sein Fenster ist offen.",
-        "Saving your game …": "Spielstand wird gesichert …",
-        "The game is starting …": "Das Spiel startet …",
         "Some games take long the first time.": "Manche Spiele brauchen beim ersten Mal lange.",
         "Nightforge adds it only for its Windows games, not to your Mac.": "Nightforge trägt es nur für seine Windows-Spiele ein, nicht auf deinem Mac.",
         "Going back breaks nothing.": "Zurückgehen macht nichts kaputt.",
         "Steam keeps updating and starts the game afterwards.": "Steam aktualisiert weiter und startet das Spiel danach.",
         "The update carries on once Steam can. Your saves stay as they are.": "Das Update geht weiter, sobald Steam kann. Deine Spielstände bleiben, wie sie sind.",
         // A start Nightforge mends (LaunchRepair, board "Vorhang bei Fehlstart" B, 15.11.2026)
-        "One moment …": "Einen Moment …",
         "One more try …": "Noch ein Versuch …",
-        "One more try, another way …": "Noch ein Versuch, auf anderem Weg …",
         "That didn't work.": "Das hat nicht geklappt.",
         "A game with an anti-cheat gets only one try.": "Ein Spiel mit Anti-Cheat bekommt nur einen Versuch.",
         "Nightforge tries only one way here.": "Nightforge probiert hier nur einen Weg.",
-        "The game closed right away.": "Das Spiel ist gleich wieder zugegangen.",
-        "Nightforge found the cause and starts the game once more.": "Nightforge hat die Ursache gefunden und startet das Spiel noch einmal.",
-        "The game closed right away. Nightforge starts it once more.": "Das Spiel ist gleich wieder zugegangen. Nightforge startet es noch einmal.",
-        "Nightforge remembers what runs.": "Nightforge merkt sich, was läuft.",
-        "A piece of Windows, only this once.": "Ein Baustein von Windows, nur dieses eine Mal.",
-        "Nightforge takes a closer look and starts the game once more.": "Nightforge sieht genauer hin und startet das Spiel noch einmal.",
-        "Nightforge tried everything it knows. You'll be back in the library in a moment.":
-            "Nightforge hat alles versucht, was es kennt. Gleich bist du zurück in der Bibliothek.",
-        "Started": "Gestartet",
-        "Looked into it": "Nachgesehen",
-        "Looking into it": "Sieht nach",
-        "New try": "Neuer Versuch",
-        "Cause found": "Ursache gefunden",
-        "Starting again": "Startet noch einmal",
-        "Another way": "Anderer Weg",
-        "A piece was missing": "Ein Baustein fehlte",
-        "Getting it": "Wird geholt",
-        "Taking a closer look": "Sieht genauer hin",
-        "Tried everything": "Alles versucht",
         // The game's own error box under the curtain (board "Vorhang bei Fehlstart", way 1, 15.11.2026)
         "The game reports an error": "Das Spiel meldet einen Fehler",
         "The game has crashed": "Das Spiel ist abgestürzt",
@@ -962,19 +924,11 @@ enum L10n {
         "Press OK – after that you'll see what you can do.": "Drück OK – danach siehst du, was du tun kannst.",
         "Nightforge keeps the picture on while a game runs": "Nightforge lässt das Bild an, solange ein Spiel läuft",
         "Press OK – Nightforge takes care of the rest.": "Drück OK – Nightforge kümmert sich um den Rest.",
-        "%@ presses OK – Nightforge takes care of the rest.": "%@ drückt OK – Nightforge kümmert sich um den Rest.",
         // The question about a Windows root on the curtain (board "Vorhang bei Fehlstart", 15.11.2026)
         "%@ needs an older certificate": "%@ braucht ein älteres Zertifikat",
-        "At its start the game checks one of its files. It is signed with a certificate macOS no longer carries, but Windows does. Nightforge can add it for its Windows games – only there, not to your Mac.":
-            "Das Spiel prüft beim Start eine seiner Dateien. Sie ist mit einem Zertifikat signiert, das macOS nicht mehr führt, Windows aber schon. Nightforge kann es für seine Windows-Spiele eintragen – nur dort, nicht in deinem Mac.",
         "Add and Start": "Eintragen und starten",
         "Don't Add": "Nicht eintragen",
-        "The certificate is added. The game starts once more.": "Das Zertifikat ist eingetragen. Das Spiel startet noch einmal.",
         "The game doesn't start this way.": "Das Spiel startet so nicht.",
-        "It doesn't run without the certificate. Nightforge asks again next time.":
-            "Ohne das Zertifikat läuft es nicht. Nightforge fragt beim nächsten Mal wieder.",
-        "Certificate added": "Zertifikat eingetragen",
-        "Not added": "Nicht eingetragen",
         "First start with this graphics version: shaders are prepared, so it can take a minute. Next time it's quicker.":
             "Erster Start mit dieser Grafikversion: Shader werden vorbereitet, das kann eine Minute dauern. Beim nächsten Mal geht es schneller.",
         "Steam asks something before the game starts – answer it in its window.": "Steam fragt vor dem Start etwas – antworte in seinem Fenster.",
@@ -1003,10 +957,7 @@ enum L10n {
 
         // Welcome back
         "Welcome back": "Willkommen zurück",
-        "Starting …": "Wird gestartet …",
         "%@ isn't starting?": "%@ startet nicht?",
-        "It runs, but hasn't shown a picture yet. Some games take long the first time.":
-            "Es läuft, zeigt aber noch kein Bild. Manche Spiele brauchen beim ersten Mal lange.",
         "Keep Waiting": "Weiter warten",
         "%@ isn't answering": "%@ antwortet gerade nicht",
         "Esc stops for now – the update carries on next time": "Esc hält an – das Update läuft beim nächsten Mal weiter",
@@ -1016,7 +967,6 @@ enum L10n {
         "Answer with the mouse or trackpad": "Antworten mit Maus oder Trackpad",
         "To use the controller, allow it once: Settings › Controller": "Für den Controller einmal erlauben: Einstellungen › Controller",
         "The controller answers here from Nightforge's next start, until then the mouse or trackpad": "Der Controller antwortet hier ab dem nächsten Start von Nightforge, bis dahin Maus oder Trackpad",
-        "Steam will show the licence once. After that, never again.": "Steam zeigt gleich einmal die Lizenz. Danach nie wieder.",
         "The licence, just once": "Einmal die Lizenz",
         "Steam only asks this at the first start.": "Steam fragt das nur beim ersten Start.",
         "How the game should start": "Wie das Spiel starten soll",
@@ -1035,20 +985,8 @@ enum L10n {
             "%@ – das Update kommt zuerst von %@, das Spiel startet danach von selbst.",
         "Steam is updating %@": "Steam aktualisiert %@",
         "The update of %@ isn't moving": "Das Update von %@ kommt nicht voran",
-        "%@ hasn't started yet. You can keep waiting or go back to Nightforge. Going back breaks nothing.":
-            "%@ ist noch nicht gestartet. Du kannst weiter warten oder zu Nightforge zurückgehen. Dabei geht nichts kaputt.",
-        "That can take a while. You can go back to Nightforge: Steam keeps updating and starts the game by itself afterwards.":
-            "Das kann dauern. Du kannst zu Nightforge zurückgehen: Steam aktualisiert weiter und startet das Spiel danach von selbst.",
-        "Steam hasn't got any further for a while. You can go back to Nightforge: the update carries on once Steam can, and your saves stay as they are.":
-            "Steam kommt seit einer Weile nicht weiter. Du kannst zu Nightforge zurückgehen: Das Update läuft weiter, sobald Steam kann, und deine Spielstände bleiben, wie sie sind.",
-        "Waiting for the first picture …": "Warte auf das erste Bild …",
-        "The game is asking something – %@ confirms, %@ cancels, or use the mouse.": "Das Spiel fragt etwas – %@ bestätigt, %@ bricht ab, oder nimm die Maus.",
         "This question needs the pointer": "Diese Frage braucht den Zeiger",
         "Use the touchpad as a mouse, or the right stick and the right trigger.": "Nimm das Touchpad als Maus, oder den rechten Stick und den rechten Trigger.",
-        "The game is asking something – answer it with the mouse or trackpad.": "Das Spiel fragt etwas – antworte mit Maus oder Trackpad.",
-        "macOS is asking for permission – answer it with the mouse or trackpad.": "macOS fragt um Erlaubnis – antworte mit Maus oder Trackpad.",
-        "macOS still has a question open.": "macOS hat noch eine Frage offen.",
-        "Preparing shaders for the first start …": "Shader werden beim ersten Start vorbereitet …",
         "Full Screen": "Vollbild",
         "Console mode?": "Konsolenmodus?",
         "A TV is connected. Nightforge fills the screen and keeps the Dock away while you play.":
@@ -1081,8 +1019,6 @@ enum L10n {
         "Console mode on. The way back is under Power.": "Konsolenmodus an. Zurück geht es über Ein/Aus.",
         "Console mode off.": "Konsolenmodus aus.",
         "Not Now": "Nicht jetzt",
-        "Nightforge waits here until you're done.": "Nightforge wartet hier, bis du fertig bist.",
-        "Back to Nightforge …": "Zurück zu Nightforge …",
         "Sound now comes from %@": "Ton kommt jetzt aus %@",
         "The game plays its sound on %@ until it starts again.": "Das Spiel spielt seinen Ton bis zum nächsten Start über %@.",
         "Continue Playing": "Weiterspielen",
@@ -1098,7 +1034,6 @@ enum L10n {
         "The game keeps running.": "Das Spiel läuft weiter.",
         "Volume": "Lautstärke",
         "Sound off": "Ton aus",
-        "no limit": "ohne Grenze",
         "Applies from the next start.": "Gilt ab dem nächsten Start.",
         "In games with anti-cheat, from the next start.": "Bei Spielen mit Anti-Cheat ab dem nächsten Start.",
         "FPS now, everything else from the next start.": "FPS sofort, alles Weitere ab dem nächsten Start.",
@@ -1347,7 +1282,6 @@ enum L10n {
             "Die sicherste Grafik, dafür langsamer: ohne MetalFX, 60 FPS. Für Spiele, die abstürzen oder schwarz bleiben.",
         "Custom: your own choice in the expert options below.": "Eigene: deine eigene Wahl in den Expertenoptionen darunter.",
         "recommended": "empfohlen",
-        "Expert options": "Expertenoptionen",
         "Progress": "Fortschritt",
         "Expanded": "Aufgeklappt",
         "Collapsed": "Zugeklappt",
@@ -1828,7 +1762,6 @@ enum L10n {
         "Launchers": "Launcher",
         "Choose where you sign in. After that, the launchers stay in the background and all your games are in one library.":
             "Wähle, wo du dich anmeldest. Danach bleiben die Launcher im Hintergrund, und alle Spiele stehen in einer Bibliothek.",
-        "Choose launcher": "Launcher wählen",
         "Not signed in": "Nicht angemeldet",
         "Signed in – %@": "Angemeldet – %@",
         "Signed out": "Abgemeldet",
