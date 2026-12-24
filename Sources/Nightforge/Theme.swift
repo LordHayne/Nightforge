@@ -12,7 +12,10 @@ struct QuietInk: ShapeStyle {
         return ink
     }
 
-    func resolve(in environment: EnvironmentValues) -> Color { instead ?? (environment.onDialogGlass ? Theme.dialogMuted : Theme.mutedColor) }
+    func resolve(in environment: EnvironmentValues) -> Color { color(dialog: environment.onDialogGlass) }
+
+    /// The plain colour, for a text inside another one (tests/test_quiet_ink.py).
+    func color(dialog: Bool) -> Color { instead ?? (dialog ? Theme.dialogMuted : Theme.mutedColor) }
 }
 
 private struct OnDialogGlassKey: EnvironmentKey { static let defaultValue = false }

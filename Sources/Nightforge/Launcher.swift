@@ -285,6 +285,11 @@ struct GameOptions: Codable, Equatable {
         if d3dMetal4 != .automatic { try c.encode(d3dMetal4, forKey: .d3dMetal4) }
     }
 
+    /// What the player newly decided by hand, compared with the options `before`: self-healing then forgets what it learned about it.
+    func overrides(_ before: GameOptions) -> (layer: Bool, version: Bool) {
+        (graphics != .automatic && graphics != before.graphics, version != before.version)
+    }
+
     /// Whether this game may run on an imported D3DMetal 4: the player's word, else its profile's.
     func allowsD3DMetal4(profile: GameProfile?) -> Bool {
         switch d3dMetal4 {

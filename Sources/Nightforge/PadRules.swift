@@ -67,8 +67,8 @@ enum PadRules {
     /// `firstStart`: the set-up pages have no games to go back to; B only takes the highlight away there.
     static func backHint(_ back: Back, route: Route, searching: Bool = false, hidden: Bool = false, firstStart: Bool = false) -> String? {
         switch back {
-        case .quickMenu, .list, .downloads, .sheet: return L10n.t("Close")
-        case .options, .cancelLaunch: return L10n.t("Cancel")  // the options are only kept with "Save"
+        case .quickMenu, .list, .downloads, .sheet, .options: return L10n.t("Close")  // the options keep what was picked
+        case .cancelLaunch: return L10n.t("Cancel")
         case .highlight: return firstStart ? nil : L10n.t("To the games")
         case .overlay, .signIn, .lightbox, .curtainEscape, .nothing: return nil
         case .level:

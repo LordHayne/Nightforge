@@ -1099,7 +1099,7 @@ private struct MenuBarStrip: View {
 /// between 60 and 100 % each `breath` seconds. The seam is the brighter and slower of the two layers, the line under
 /// the name (GlideLine) the fainter and quicker; their times share no divisor, so they never fall into step.
 /// With "Reduce motion" the seam only breathes.
-private struct BrandMark: View {
+struct BrandMark: View {
     let moving: Bool
     @Environment(\.displayScale) private var scale
     @Environment(\.reduceMotion) private var reduceMotion
@@ -1126,8 +1126,13 @@ private struct BrandMark: View {
         ZStack {
             if let metal { Image(decorative: metal, scale: scale) }
             if let seam {
-                Image(decorative: seam, scale: scale)
-                    .opacity(moving ? (bright ? 1 : 0.6) : 1)
+                // Two views, not one opacity: at rest it would be 1, where the breath was going anyway, and a repeating animation
+                // whose goal doesn't change goes on – the whole game long, at 8 % of a core (God of War, 24.12.2026).
+                if moving {
+                    Image(decorative: seam, scale: scale).opacity(bright ? 1 : 0.6)
+                } else {
+                    Image(decorative: seam, scale: scale)
+                }
                 if runs {
                     // The seam's ends in the picture: BrandArt.seam, scaled and placed as drawSeam draws it.
                     let from = CGPoint(x: origin.x + BrandArt.seam.0.x * unit, y: origin.y + BrandArt.seam.0.y * unit)
@@ -1157,7 +1162,7 @@ private struct BrandMark: View {
         }
     }
 
-    /// A change with no animation: a repeating one is ended by it.
+    /// A change with no animation. It doesn't end a repeating one for sure: what glows only while it moves isn't there at rest.
     @MainActor static func still(_ change: () -> Void) async {
         var quiet = Transaction()
         quiet.disablesAnimations = true
@@ -1167,7 +1172,7 @@ private struct BrandMark: View {
 
 /// Under the game's name: a short light (80 pt) that glides to and fro on a faint line (300 pt), fainter and quicker
 /// than the seam's light (variant A). Nothing with "Reduce motion", nor while an update's bar has the place below.
-private struct GlideLine: View {
+struct GlideLine: View {
     let moving: Bool
     @Environment(\.reduceMotion) private var reduceMotion
     @State private var right = false
@@ -1179,17 +1184,22 @@ private struct GlideLine: View {
     var body: some View {
         let runs = moving && !reduceMotion
         ZStack {
-            Capsule().fill(.white.opacity(0.06))
-            Capsule()
-                .fill(LinearGradient(colors: [.clear, Color(nsColor: BrandArt.seamBlue), Color(red: 0.81, green: 0.89, blue: 1),
-                                              Color(nsColor: BrandArt.seamBlue), .clear], startPoint: .leading, endPoint: .trailing))
-                .frame(width: Self.light)
-                .offset(x: (right ? 1 : -1) * (Self.width - Self.light) / 2)
-                .opacity(0.7)
+            // Gone at rest, not only clear: a light that can't be seen glided on behind the game (RestingLightTest).
+            if runs {
+                ZStack {
+                    Capsule().fill(.white.opacity(0.06))
+                    Capsule()
+                        .fill(LinearGradient(colors: [.clear, Color(nsColor: BrandArt.seamBlue), Color(red: 0.81, green: 0.89, blue: 1),
+                                                      Color(nsColor: BrandArt.seamBlue), .clear], startPoint: .leading, endPoint: .trailing))
+                        .frame(width: Self.light)
+                        .offset(x: (right ? 1 : -1) * (Self.width - Self.light) / 2)
+                        .opacity(0.7)
+                }
+                .transition(.opacity)
+            }
         }
         .frame(width: Self.width, height: 2)
         .clipped()
-        .opacity(runs ? 1 : 0)
         .animation(.easeInOut(duration: 0.5), value: runs)
         .task(id: runs) {
             await BrandMark.still { right = false }

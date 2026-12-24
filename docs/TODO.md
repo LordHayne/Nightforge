@@ -63,10 +63,13 @@ Der Konsolenmodus kam sofort und „sieht vom feinsten aus“ (15:54). Seine Bef
       - God of War fiel aus dem Vollbild: Größe und Bildschirm stimmten (1920×1080 auf dem DENON, 16:28:55). Das Spiel öffnete eine Seite in Chrome, danach kamen die offenen
         Systemeinstellungen dreizehnmal von selbst nach vorne, auch nach dem Spielende. Im Konsolenmodus blendet Nightforge so ein Programm beim zweiten Mal aus (`ConsoleFront`, wie ⌘H).
         Nie ein Spiel, einen Browser, Steam oder Battle.net. Warum sie nach vorne kommen, ist offen: mit offenen Systemeinstellungen nachstellen.
-- [ ] **Nightforge arbeitet im Spiel mehr als auf der Startseite** (gemessen 24.12. 18:51, God of War im Spieletest: 10,7 s Rechenzeit in 60 s, auf der Startseite 2 s in 30 s).
-      Ein Teil ist gefunden und behoben: der Abgleich der Prozessliste mit den Spielen (`docs/AUDIT-0.4-LEISTUNG.md`, B0). Der Spieletest sieht alle 3 s nach, ein normales Spiel alle 10,
-      dort war es also weniger. Offen: ob das Licht auf der Seite hinter dem Spiel ruht (`GameBackdrop`, `seen`). Im Protokoll steht jetzt
-      „The page behind the game is covered“, sobald macOS sie als verdeckt meldet; fehlt die Zeile, läuft das Licht. Beim nächsten Spieletest dazu einmal `sample` auf Nightforge.
+- [ ] **Nightforge arbeitet im Spiel mehr als auf der Startseite**: zwei Ursachen gefunden und behoben, Gegenmessung im eingespielten Bau steht aus.
+      Gemessen 24.12. im Spieletest mit God of War: 18:51 rund 18 % eines Kerns, 19:50 noch rund 10 %, auf der Startseite in Ruhe 0.
+      1. Der Abgleich der Prozessliste mit den Spielen (`docs/AUDIT-0.4-LEISTUNG.md`, B0).
+      2. Beide Lichter der Seite hinter dem Spiel liefen weiter, obwohl sie als verdeckt gemeldet war („The page behind the game is covered“, 19:49:38): das Atmen der
+         Lichtnaht und der Gleiter unter dem Namen, der nur durchsichtig war. SwiftUI beendet eine Endlos-Animation nicht, nur weil ihr Wert ohne Animation gesetzt wird.
+         In Ruhe gibt es die beiden bewegten Bilder jetzt nicht mehr. `RestingLightTest` misst die Rechenzeit: vorher 2,3 und 1,9 % eines Kerns in Ruhe, jetzt 0.
+      Vom Rest gehört rund die Hälfte zum Spieletest selbst (`GameTestRun.processes`, `CrashSigns.found`), in einem normalen Spiel fällt er weg.
 - [ ] **God of War am TCL: erst kein Ton, dann nur leises Knattern** (Thomas 24.12. 16:35 und 16:44). Ursache offen.
       - Die Zuordnung der Lautsprecher in macOS war falsch, Thomas hat sie um 16:42:57 gerichtet. YouTube und Valheim klingen seitdem richtig, beide geben Stereo aus.
       - God of War gab bei beiden Starts danach (16:43, 16:47) 6 Kanäle aus, 48 kHz, Float32, direkt auf den Denon mit 6 Kanälen, ohne Wines Mischer. Wine hat dafür 5.1 (0x3F) gespeichert.
@@ -197,16 +200,20 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
 **Automatisch macht es richtig** (Thomas 24.12. 00:15, für 0.4.0): Nightforge wählt ohne Gebastel den besten und schönsten Weg, kein Schalter dafür.
 - [x] **FPS-Limit:** Die neue Regel ist eingespielt (116371e2). Dazu: Eine nach der alten Regel gelernte Hälfte (60 auf 30) wird einmal vergessen
       (`FramePacing.renewed`), die Spiel-Einstellungen zeigen das Limit, das der nächste Start wirklich nimmt (`GraphicsPresetTest`).
-- [ ] **DLSS über MetalFX, erst messen:** `D3DM_ENABLE_METALFX` ist am Fernseher aus. God of War sieht so „AMD Compatibility Mode“ und bietet nur `SMS_TAA`,
-      `AMD_FSR3` und `INTEL_XESS` an (die Liste steht als Kommentar in seiner `settings.ini`). Einmal mit eingeschaltetem MetalFX starten und die Liste
-      wieder lesen. Kommt `DLSS` dazu: gleiche Stelle gegen FSR 3 vergleichen, Bildrate und Bild. Nur wenn es besser ist, schaltet „Automatisch“ es für Spiele
-      mit DLSS auf D3DMetal ein, auch ohne Retina-Bildschirm.
+- [x] **DLSS über MetalFX, gemessen** (24.12. 19:49 bis 20:00, God of War am MacBook, sechs Starts). Es ging bisher in keinem Spiel: NVIDIAs Laufzeit prüft die Signatur von
+      `system32\nvngx.dll`, dort lag die unsignierte Datei von DXMT (Fehler 0x80092009, „failed to load NGXCore“). Mit Apples signierter Datei am selben Platz, wie
+      Apples Anleitung es verlangt, bietet God of War DLSS an und rechnet damit. Nightforge legt sie jetzt vor jedem Start auf D3DMetal hin (`Engine.placeNGX`).
+      Ohne Bildgrenze, Stufe „Leistung“, Hauptmenü: DLSS 92 und 86 Bilder je Sekunde, FSR 3 86. Kein Unterschied über die Streuung hinaus, das ruhige Bild gleich gut.
+      Deshalb schaltet „Automatisch“ nichts um. DLSS steht im Spiel zur Wahl, wo MetalFX an ist (Retina-Bildschirm oder von Hand).
+      Offen: dieselbe Messung in Bewegung und in der Spielwelt; Control war am 3.11. ausgegraut und sollte jetzt gehen (dann `dlss: true` im Profil).
 - [ ] **Grafikstufe vor dem ersten Start:** Mit `SteamDeck=1` begann God of War auf „Low“. Es liest `settings.ini` im Spielordner. Plan: `iniSettings` im
       Profil bekommt den Spielordner als Ort und „einmal, nur wenn der Spieler nichts gewählt hat“; Werte Hoch, FSR 3 Ausgewogen, Limit 60. Vorher zeigen, dass
       das Spiel eine unvollständige Datei annimmt, und festlegen, ab welchem Mac die Stufe gilt (gemessen nur M5 Pro). Allgemein je Spiel im Profil, für
       Unreal später eine Regel.
-- [ ] **Auswahl ging verloren** (24.12. 00:15): Thomas wählte in den Spiel-Einstellungen 60, gespeichert war nichts, der Start lief mit 30. ○ verwirft ohne
-      Nachfrage, „Sichern“ ist leicht zu übersehen. Vorschlag für Thomas: sofort speichern wie in den Einstellungen, ohne „Sichern“ und „Abbrechen“.
+- [x] **Auswahl ging verloren** (24.12. 00:15): Thomas wählte in den Spiel-Einstellungen 60, gespeichert war nichts, der Start lief mit 30: ○ verwarf ohne Nachfrage.
+      Behoben 24.12.: Jede Wahl ist sofort gespeichert, egal wie das Blatt zugeht (○, Esc, ×, „Sichern“). Nur „Abbrechen“ nimmt sie zurück. Die Leiste nennt ○ dort „Schließen“.
+      Ein von Hand geänderter Grafikweg lässt wie bisher neu lernen, jetzt aber nur, wenn er sich wirklich geändert hat (`tests/OptionsKeptTest`).
+- [ ] Frage dazu: „Sichern“ und „Abbrechen“ dort ganz weglassen, wie in den Einstellungen? Beides ist noch da.
 
 **Konsolenmodus von vorn bis hinten** (Thomas 24.12. 01:30): Sofa-Test, Funde und Liste nach Wirkung in `docs/PLAN-KONSOLENMODUS-0.4.md`.
 - [ ] **Eigene Oberfläche im Konsolenmodus** (Thomas 01:37): Startseite (frei 01:45) und Bibliothek mit sieben Covern (frei 02:11, „sieht super aus“) sind gebaut,

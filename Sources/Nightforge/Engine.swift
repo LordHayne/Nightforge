@@ -1936,6 +1936,27 @@ enum Engine {
         }
     }
 
+    /// DLSS on D3DMetal: Apple's nvngx.dll in system32, where Apple's readme has it. Wine runs the engine's builtin either way, but
+    /// NVIDIA's runtime (NGX) checks the signature of the file on the disk first. DXMT's own, which `installDXMTNatives` puts there and
+    /// no start uses, has none: NGX gave up with CRYPT_E_NO_MATCH and God of War offered no DLSS; with Apple's signed one it does
+    /// (24.12.2026). The bytes stay as they are, or the signature is gone. True when the file was written.
+    @discardableResult
+    static func placeNGX(wine: URL, windows: URL = prefix.appendingPathComponent("drive_c/windows", isDirectory: true)) -> Bool {
+        guard isD3DMetalDeployed(wine: wine) else { return false }
+        let apples = wine.deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("lib/wine/\(WineFolders.windows)/nvngx-on-metalfx.dll")
+        let target = windows.appendingPathComponent("system32/nvngx.dll")
+        guard let bytes = try? Data(contentsOf: apples), (try? Data(contentsOf: target)) != bytes else { return false }
+        do {
+            try bytes.write(to: target, options: .atomic)
+            GameLog.note("DLSS on D3DMetal: Apple's nvngx.dll is in system32 now")
+            return true
+        } catch {
+            GameLog.note("DLSS on D3DMetal: Apple's nvngx.dll couldn't be put in system32 (\(error.localizedDescription))")
+            return false
+        }
+    }
+
     /// Wine's builtin DLLs carry "Wine builtin DLL" right after the DOS header.
     private static let builtinMarker = Data("Wine builtin DLL".utf8)
 
@@ -2528,7 +2549,10 @@ enum Engine {
             placeDXVK(layer == .dxvk, dxvkDir: dxvk, installDir: installDir)
         }
         // D3DMetal 3.0 presents itself as an AMD card whose driver Unreal warns about.
-        if layer == .d3dmetal, d3dMetalEngine { clearUnrealDriverDenyList(installDir: installDir, prefix: prefix) }
+        if layer == .d3dmetal, d3dMetalEngine {
+            clearUnrealDriverDenyList(installDir: installDir, prefix: prefix)
+            placeNGX(wine: wine)
+        }
         let exes = executables(in: installDir)
         var sections = [GameRegistryRecord.Section(key: "WineDbg", text: crashDialogOff)]
         // Roots Windows trusts and the Mac no longer carries, for games that check signatures (WindowsRoots).

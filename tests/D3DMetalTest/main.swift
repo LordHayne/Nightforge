@@ -793,6 +793,13 @@ struct D3DMetalTest {
         check(Engine.isD3DMetalDeployed(wine: wine), "deployed")
         check(!fm.fileExists(atPath: lib.appendingPathComponent(".d3dmetal-staging").path), "no staging left")
 
+        // DLSS: Apple's file in the prefix byte for byte, or NVIDIA's runtime finds no signature in it.
+        let system32 = fresh(work, "prefix-windows").appendingPathComponent("system32", isDirectory: true)
+        write("dxmt's nvngx.dll", to: system32.appendingPathComponent("nvngx.dll"))
+        check(Engine.placeNGX(wine: wine, windows: system32.deletingLastPathComponent())
+              && text(system32.appendingPathComponent("nvngx.dll")) == "apple's nvngx-on-metalfx.dll", "Apple's nvngx.dll takes the place of DXMT's in system32")
+        check(!Engine.placeNGX(wine: wine, windows: system32.deletingLastPathComponent()), "the next start writes nothing")
+
         // Another copy over it: Wine's own aren't lost, Apple's are replaced.
         write("apple's d3d12.dll, newer", to: payload.appendingPathComponent("lib/wine/x86_64-windows/d3d12.dll"))
         do { try Engine.installD3DMetal(payload, into: wine) } catch { check(false, "installing again: \(error)") }
