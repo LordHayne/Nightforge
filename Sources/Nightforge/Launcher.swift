@@ -36,6 +36,8 @@ enum Prefs {
         static let reduceMotion = "reduceMotion"
         static let largerText = "largerText"
         static let saveBattery = "saveBattery"
+        /// The small tour after the first start (TourState): owed, done, or never asked.
+        static let tour = "tour.state"
         static let backgroundUpdates = "backgroundUpdates"
     }
 

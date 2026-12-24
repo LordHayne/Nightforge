@@ -1706,6 +1706,19 @@ enum L10n {
         "Allow it once in Settings › Controller, with a mouse or trackpad.": "Erlaube es einmal unter Einstellungen › Controller, mit Maus oder Trackpad.",
         "Controller as a mouse": "Controller als Maus",
         "Mouse speed": "Mausgeschwindigkeit",
+        "In-game menu": "Menü im Spiel",
+        "Left and right through your games. %@ and %@ take you to the library.": "Links und rechts durch deine Spiele. Mit %@ und %@ in die Bibliothek.",
+        "Left and right go through your games. L opens the library.": "Mit ← und → durch deine Spiele. L öffnet die Bibliothek.",
+        "%@ starts the game. Nightforge does the rest.": "%@ startet das Spiel. Den Rest macht Nightforge.",
+        "Hold %@ and %@ for two seconds: continue, quit, go back.": "%@ und %@ zwei Sekunden halten: weiter, beenden, zurück.",
+        "With a controller, hold both sticks for two seconds: continue, quit, go back.":
+            "Mit einem Controller beide Sticks zwei Sekunden halten: weiter, beenden, zurück.",
+        "Hold %@ for a moment, from anywhere.": "%@ lange halten, von überall.",
+        "%@ opens them from anywhere.": "%@ öffnet sie von überall.",
+        "The gear at the top opens them.": "Das Zahnrad oben öffnet sie.",
+        "Nightforge sets graphics, frame rate and display by itself.": "Grafik, Bildrate und Bildschirm stellt Nightforge selbst ein.",
+        "Step %ld of %ld": "Schritt %ld von %ld",
+        "Show the Tour Again": "Die Tour noch einmal zeigen",
         "Goes by the size of the screen. In the middle, Nightforge's own speed.":
             "Richtet sich nach der Größe des Bildschirms. In der Mitte gilt Nightforges Tempo.",
         "Touchpad moves the pointer, press to click, two fingers scroll, press with two to right-click. Other pads: right stick and trigger while another app is in front.":

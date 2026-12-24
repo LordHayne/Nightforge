@@ -1233,6 +1233,8 @@ private struct AboutSettings: View {
                     .padFocus("settings.licences", activate: showLicences)
                 Button(L10n.t("Show the First Start Again"), action: showReveal)
                     .padFocus("settings.reveal", activate: showReveal)
+                Button(L10n.t("Show the Tour Again"), action: showTour)
+                    .padFocus("settings.tour", activate: showTour)
             } header: {
                 SectionTitle(L10n.t("Built on"))
             }
@@ -1316,6 +1318,10 @@ private struct AboutSettings: View {
     /// The first start once more, in the main window: the welcome, the library check, the reveal.
     private func showReveal() {
         model.closeSettings { model.showFirstStartAgain() }
+    }
+
+    private func showTour() {
+        model.closeSettings { model.showTour() }
     }
 
     private func showLicences() {
