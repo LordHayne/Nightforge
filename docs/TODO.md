@@ -172,6 +172,11 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
       **Nachtrag 01:22:** Drei- bis viermal im Haus, jedes Mal Ruckler. Von 01:19 bis 01:22 in jeder Minute lange Bilder (161, 86, 303 ms; 18 bis 42 von
       3600 Bildern fehlten), die Shader-Datei wuchs seit 01:18:34 nicht mehr. Shader sind damit als Hauptursache unwahrscheinlich. GPU-Last um 01:22:50
       dauernd 90 bis 95 %. Es bleiben Lichteffekt und GPU, der Weg zum Bildschirm, für einzelne lange Hänger auch Laden.
+      **Gemessen, 02:02 bis 02:06 (5bf7aaa0, Automatisch, 60):** Geruckelt hat es nur im Haus am Lagerfeuer, draußen nicht (Thomas 02:08). Um 02:03:03 bis 02:03:23
+      kam etwa jedes zehnte Bild einen Takt zu spät, kein Shader in dieser Minute. Um 02:04:27, 02:05:46 und 02:06:16 einzelne Hänger von 50 bis 67 ms, dabei
+      36 bis 54 ms GPU statt 9 bis 12. Shader scheiden für diesen Lauf aus, das Feuerlicht im Innenraum ist der wahrscheinlichste Auslöser. Offen: ob in den 20 s
+      die GPU, das Spiel oder der Weg zum Bildschirm aufhielt (dafür die Wartezeit in `claude/direct-versuch-04`). Seit 02:04:41 steht das Spiel auf Ultra und FSR „Leistung“.
+- [ ] Reihenfolge der Vergleiche im Haus: 1. Direct, 2. `DynamicScalingMode=FPS_60`, 3. einzeln `LightingQuality`, `ShadowQuality`, `AtmosphereQuality` eine Stufe tiefer.
 - [ ] Die Messung nennt darum je langem Bild auch die GPU-Zeit und wann das Spiel es angefordert hat. GPU-Zeit fast so lang wie das Bild: Effekt zu teuer. Shader gebaut:
       Shader. Rechtzeitig angefordert: Weg zum Bildschirm (Composited). Nichts davon: Laden oder Warten.
 - [ ] In der Testrunde bei allen Spielen mitmessen. Helle Szenen erreicht ein Teststart in God of War nicht, dafür muss Thomas mit eingeschalteter Messung spielen.
