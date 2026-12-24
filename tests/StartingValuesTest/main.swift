@@ -1,6 +1,7 @@
 // A profile's starting values for a game's own settings file (StartingValues, iniSettings with "once"): written once
 // before the game's first start with Nightforge, never over what a player chose, only on the Mac they are meant
-// for. The rules alone, then the whole way in folders beside the test program. tests/StartingValuesTest/run.sh
+// for. The rules alone, then the whole way in folders beside the test program, then profiles/mac.json's entry for
+// God of War Ragnarök against a settings file as a player left it. tests/StartingValuesTest/run.sh
 import Foundation
 
 @main
@@ -44,6 +45,7 @@ struct StartingValuesTest {
         steps()
         wholeWay()
         asBefore()
+        godOfWar()
         print(failures == 0 ? "✓ Starting values go in once, before the first start, and never over a player's choice" : "\(failures) failed")
         exit(failures == 0 ? 0 : 1)
     }
@@ -287,5 +289,140 @@ struct StartingValuesTest {
         check(old == [Setting(root: "WinAppDataLocal", path: "a.ini", section: "S", values: ["k": "v"])], "an entry as it always was")
         let wrong = try? JSONDecoder().decode([Setting].self, from: Data(#"[{"root": "GameInstall", "path": "a.ini", "section": "S", "values": {"k": "v"}, "once": "yes"}]"#.utf8))
         check(wrong == nil, "a \"once\" that is no yes or no drops the entries: none is written at every start by mistake")
+    }
+
+    /// profiles/mac.json's entry, as the list hands it to the app.
+    static func godOfWar() {
+        let path = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "profiles/mac.json"
+        guard let document = try? JSONSerialization.jsonObject(with: Data(contentsOf: URL(fileURLWithPath: path))) as? [String: Any],
+              let games = document["games"] as? [String: Any], let entry = games["2322010"],
+              let data = try? JSONSerialization.data(withJSONObject: entry), let profile = try? JSONDecoder().decode(GameProfile.self, from: data),
+              let settings = profile.iniSettings, settings.count == 1
+        else {
+            check(false, "profiles/mac.json has God of War Ragnarök's starting values, and the app reads them")
+            return
+        }
+        let entrySetting = settings[0]
+        check(entrySetting.once == true && entrySetting.root.lowercased() == "gameinstall" && entrySetting.path == "settings.ini" && entrySetting.section == "Settings",
+              "starting values for settings.ini in the game's folder")
+        check(entrySetting.mac == needs, "for the Mac it was measured on and larger, at the screen size it was measured at: \(String(describing: entrySetting.mac))")
+        check(Compatibility.chips(in: profile.note) == ["M5 Pro"], "the note names the Mac it was tested on")
+        check(ProfileOrigin.testDay(in: profile.note) != nil && profile.note?.contains("0.4.0") == true, "the day, and the version the game runs from")
+
+        // What the game allows, from the remarks in its own file.
+        let allowed: [String: [String]] = [
+            "ScalerMethod": ["SMS_TAA", "AMD_FSR3", "INTEL_XESS"], "ScalerQuality": ["Native", "Quality", "Balanced", "Performance", "UltraPerformance"],
+            "PresetQuality": ["Low", "Medium", "High", "Ultra", "Custom"],
+        ]
+        let levels = ["TextureQuality", "ModelQuality", "LightingQuality", "AnsioQuality", "ShadowQuality", "ReflectionQuality", "AtmosphereQuality",
+                      "OcclusionQuality", "TesselationQuality"]
+        for (key, value) in entrySetting.values where key != "FrameRateLimit" {
+            check((allowed[key] ?? (levels.contains(key) ? ["Low", "Medium", "High", "Ultra"] : [])).contains(value), "a value the game knows: \(key)=\(value)")
+        }
+        check(Set(levels).isSubset(of: entrySetting.values.keys), "every level is named: the game may not take them from the preset")
+        // What the game writes by itself, read on 24.12.2026 after a start without a settings file.
+        var itsOwn = ["PresetQuality": "Low", "ScalerMethod": "SMS_TAA", "ScalerQuality": "Native", "DynamicScalingMode": "Off", "FrameRateLimit": "0"]
+        for level in levels { itsOwn[level] = "Low" }
+        check(entrySetting.untouched == itsOwn, "a file that is there counts as untouched only with all of the game's own values: \(String(describing: entrySetting.untouched))")
+        check(entrySetting.values["FrameRateLimit"] == StartingValues.frameLimit, "the limit is the one Nightforge holds the game to")
+
+        // Before the first start on an M5 Pro.
+        var world = World("gow-first")
+        world.start(settings, limit: 60)
+        let written = world.text ?? ""
+        // The file a start writes, byte for byte: the one to show by hand that the game takes a file of these lines alone
+        // (docs/ENTWURF-GRAFIKSTUFE.md, section 4).
+        let expected = ["[Settings]", "AnsioQuality=High", "AtmosphereQuality=High", "FrameRateLimit=60", "LightingQuality=High", "ModelQuality=High",
+                        "OcclusionQuality=High", "PresetQuality=High", "ReflectionQuality=High", "ScalerMethod=AMD_FSR3", "ScalerQuality=Performance",
+                        "ShadowQuality=High", "TesselationQuality=High", "TextureQuality=High", ""].joined(separator: "\r\n")
+        check(written == expected && written.utf8.count == 298, "the file as it is written at a limit of 60: \(written)")
+        check(StartingValues.value(of: "PresetQuality", section: "Settings", in: written) == "High"
+              && StartingValues.value(of: "ScalerMethod", section: "Settings", in: written) == "AMD_FSR3"
+              && StartingValues.value(of: "ScalerQuality", section: "Settings", in: written) == "Performance"
+              && StartingValues.value(of: "FrameRateLimit", section: "Settings", in: written) == "60", "High, FSR 3 Performance, the screen's limit")
+        // Nightforge's own limit at 120 Hz is 60 too, and the game takes 0 to 120.
+        for rate in [50, 60, 75, 100, 120, 144, 165, 240] {
+            let limit = GameOptions.standardFrameLimit(rate, lowPower: false)
+            check((0...120).contains(limit), "the limit at \(rate) Hz is one the game takes: \(limit)")
+        }
+
+        // A settings file as a player left it (the values of 24.12.2026, every one chosen by hand): never changed.
+        world = World("gow-players")
+        let players = [
+            "[Settings]", "Adapter=AMD Compatibility Mode", "Monitor=0                         ; Range: 0 - 0",
+            "DisplayMode=Fullscreen            ; Values: Windowed, Fullscreen", "ScalerMethod=AMD_FSR3             ; Values: SMS_TAA, AMD_FSR3, INTEL_XESS",
+            "ScalerQuality=Performance         ; Values: Native, Quality, Balanced, Performance, UltraPerformance",
+            "FrameRateLimit=60                 ; Range: 0 - 120", "PresetQuality=Ultra               ; Values: Low, Medium, High, Ultra, Custom",
+            "LightingQuality=Low               ; Values: Low, Medium, High, Ultra", "",
+        ].joined(separator: "\r\n")
+        try! players.write(to: world.file, atomically: true, encoding: .utf8)
+        let before = try! Data(contentsOf: world.file)
+        world.start(settings, playedBefore: true)
+        world.start(settings, playedBefore: false, key: "steam.other")  // even if Nightforge had forgotten every start
+        check((try? Data(contentsOf: world.file)) == before && !fm.fileExists(atPath: world.backups.path), "the player's file is the same, byte for byte, and nothing is copied")
+
+        // The settings file the game wrote by itself (24.12.2026, a start without one), nobody changed it, and the game has
+        // not started with Nightforge: it gets the starting values, the file from before goes to Backups.
+        let own = [
+            "[Settings]", "Adapter=AMD Compatibility Mode", "Monitor=0                         ; Range: 0 - 0",
+            "DisplayMode=Fullscreen            ; Values: Windowed, Fullscreen", "WindowPosition=0, -33", "WindowSize=1512 x 982",
+            "WindowMaximized=Off               ; Values: Off, On", "Vsync=1                           ; Values: Off, 1, 1/2, 1/3, 1/4",
+            "AspectRatio=Auto                  ; Values: Auto, 16:9, 16:10, 17:9, 21:9, 21.5:9, 32:9",
+            "ScalerMethod=SMS_TAA              ; Values: SMS_TAA, AMD_FSR3, INTEL_XESS",
+            "ScalerQuality=Native              ; Values: Native, Quality, Balanced, Performance, UltraPerformance",
+            "DynamicScalingMode=Off            ; Values: Off, FPS_30, FPS_40, FPS_60, FPS_120",
+            "LatencyReductionMode=Off          ; Values: Off, reflex, reflex_boost", "FrameRateLimit=0                  ; Range: 0 - 120",
+            "FrameGen=Off                      ; Values: Off, AMD_FSR_FG", "PresetQuality=Low                 ; Values: Low, Medium, High, Ultra, Custom",
+            "TextureQuality=Low                ; Values: Low, Medium, High, Ultra", "ModelQuality=Low                  ; Values: Low, Medium, High, Ultra",
+            "LightingQuality=Low               ; Values: Low, Medium, High, Ultra", "AnsioQuality=Low                  ; Values: Low, Medium, High, Ultra",
+            "ShadowQuality=Low                 ; Values: Low, Medium, High, Ultra", "ReflectionQuality=Low             ; Values: Low, Medium, High, Ultra",
+            "AtmosphereQuality=Low             ; Values: Low, Medium, High, Ultra", "OcclusionQuality=Low              ; Values: Low, Medium, High, Ultra",
+            "TesselationQuality=Low            ; Values: Low, Medium, High, Ultra", "MaxShaderThreads=0                ; Range: 0 - 16  (0 = auto)",
+            "NVIDIAStreamlineLog=Off           ; Values: Off, Default, Verbose", "NVIDIAStreamlineOTAUpdates=On     ; Values: Off, On", "",
+        ].joined(separator: "\r\n")
+        check(own.utf8.count == 1749, "the file as the game wrote it: \(own.utf8.count) bytes")
+        world = World("gow-own")
+        try! own.write(to: world.file, atomically: true, encoding: .utf8)
+        world.start(settings, limit: 60)
+        let merged = world.text ?? ""
+        for (key, value) in entrySetting.values {
+            check(StartingValues.value(of: key, section: "Settings", in: merged) == (key == "FrameRateLimit" ? "60" : value), "set in the game's own file: \(key)")
+        }
+        let others = own.components(separatedBy: "\r\n").filter { line in !entrySetting.values.keys.contains { line.hasPrefix($0 + "=") } }
+        let lines = merged.components(separatedBy: "\r\n")
+        check(others.count == 16 && others.allSatisfy { lines.contains($0) } && lines.count == 29, "every other line is as the game wrote it: \(merged)")
+        let copies = (try? fm.contentsOfDirectory(atPath: world.backups.path)) ?? []
+        check(copies.count == 1 && (try? Data(contentsOf: world.backups.appendingPathComponent(copies.first ?? "x").appendingPathComponent("settings.ini"))) == Data(own.utf8),
+              "the file from before is in Backups, as it was: \(copies)")
+        world.start(settings, limit: 120)
+        check(world.text == merged, "and that was its one time")
+        // One level the player changed, and the file is theirs.
+        world = World("gow-own-changed")
+        let one = own.replacingOccurrences(of: "ShadowQuality=Low ", with: "ShadowQuality=High")
+        try! one.write(to: world.file, atomically: true, encoding: .utf8)
+        world.start(settings)
+        check(one != own && world.text == one && !fm.fileExists(atPath: world.backups.path), "one level changed: nothing is written or copied")
+        // Untouched, but the game has started with Nightforge: the player has seen it and left it so.
+        world = World("gow-own-played")
+        try! own.write(to: world.file, atomically: true, encoding: .utf8)
+        world.start(settings, playedBefore: true)
+        check(world.text == own && !fm.fileExists(atPath: world.backups.path), "untouched after a start with Nightforge: it stays")
+
+        // Every other Mac keeps what the game picks.
+        for (index, mac) in [Mac(chip: 5, gpuCores: 10, memoryGB: 32), Mac(chip: 4, gpuCores: 40, memoryGB: 128), Mac(chip: 5, gpuCores: 16, memoryGB: 16),
+                             Mac(chip: nil, gpuCores: nil, memoryGB: 64)].enumerated() {
+            world = World("gow-small-\(index)")
+            world.start(settings, mac: mac)
+            check(!fm.fileExists(atPath: world.file.path), "nothing is written on \(mac)")
+        }
+        // The MacBook's own screen in points is smaller than the one measured, a 1440p or 4K screen isn't.
+        world = World("gow-macbook")
+        world.start(settings, screen: 1512 * 982)
+        check(world.text == written, "the same on the MacBook's own screen")
+        for (index, screen) in [2560 * 1440, 3840 * 2160, 3024 * 1964].enumerated() {
+            world = World("gow-large-\(index)")
+            world.start(settings, screen: screen)
+            check(!fm.fileExists(atPath: world.file.path), "nothing is written at \(screen) pixels")
+        }
     }
 }
