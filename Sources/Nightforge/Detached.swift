@@ -24,8 +24,20 @@ final class DetachedProcess: @unchecked Sendable {
     var standardInput: FileHandle?
     var standardOutput: FileHandle?
     var standardError: FileHandle?
-    /// Called once, on a background queue, when the program has ended.
-    var terminationHandler: (@Sendable (DetachedProcess) -> Void)?
+    /// Called once, on a background queue, when the program has ended – also when it's set only after `run`, or after the
+    /// end: a store's download that nobody was told about held up its whole line (24.12.2026).
+    var terminationHandler: (@Sendable (DetachedProcess) -> Void)? {
+        get { lock.withLock { handler } }
+        set {
+            let late = lock.withLock { () -> Bool in
+                handler = newValue
+                guard newValue != nil, over, !told else { return false }
+                told = true
+                return true
+            }
+            if late, let newValue { DispatchQueue.global(qos: .utility).async { newValue(self) } }
+        }
+    }
     /// The program's quality-of-service class; nil: as macOS gives it (SteamQoS). Through the helper as a variable it takes
     /// out of the program's environment again (`spawnQoSVariable`).
     var qualityOfService: QualityOfService?
@@ -49,6 +61,10 @@ final class DetachedProcess: @unchecked Sendable {
     private let ended = DispatchGroup()
     private var started = false
     private var exited = false
+    private var handler: (@Sendable (DetachedProcess) -> Void)?
+    /// The program has ended and its exit code is there; `told`: the handler was called.
+    private var over = false
+    private var told = false
     private var helper: pid_t = 0
     private var program: pid_t = 0
     private var status: Int32 = 0
@@ -168,7 +184,7 @@ final class DetachedProcess: @unchecked Sendable {
     }
 
     private func finish() {
-        let done: (folder: URL?, handler: (@Sendable (DetachedProcess) -> Void)?)? = lock.withLock {
+        let done: (folder: URL?, status: Int32)? = lock.withLock {
             guard started, !exited else { return nil }
             exited = true
             watch?.cancel()
@@ -176,12 +192,23 @@ final class DetachedProcess: @unchecked Sendable {
             // "exit 0", "signal 15"; none when the helper itself was killed.
             let words = folder.flatMap { Self.read("status", in: $0) }?.split(separator: " ") ?? []
             status = words.count == 2 ? Int32(words[1]) ?? 1 : 1
-            return (folder, terminationHandler)
+            return (folder, status)
         }
         guard let done else { return }
         if let folder = done.folder { try? FileManager.default.removeItem(at: folder) }
         ended.leave()
-        done.handler?(self)
+        tell()
+    }
+
+    /// The program has ended: the handler hears it, or the one that is set later does.
+    private func tell() {
+        let now = lock.withLock { () -> (@Sendable (DetachedProcess) -> Void)? in
+            over = true
+            guard let handler, !told else { return nil }
+            told = true
+            return handler
+        }
+        now?(self)
     }
 
     /// The helper didn't start: this program, and the ones after it, run as plain child processes.
@@ -201,11 +228,17 @@ final class DetachedProcess: @unchecked Sendable {
         process.standardInput = standardInput ?? FileHandle.nullDevice
         process.standardOutput = standardOutput ?? FileHandle.nullDevice
         process.standardError = standardError ?? FileHandle.nullDevice
-        if let handler = terminationHandler {
-            process.terminationHandler = { [self] _ in handler(self) }
+        process.terminationHandler = { [self] process in
+            process.terminationHandler = nil
+            tell()
         }
         lock.withLock { attached = process }
-        try process.run()
+        do {
+            try process.run()
+        } catch {
+            process.terminationHandler = nil
+            throw error
+        }
     }
 
     // MARK: - The helper app

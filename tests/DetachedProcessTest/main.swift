@@ -35,6 +35,20 @@ struct DetachedProcessTest {
         return process
     }
 
+    /// The exit code a handler set only now is told, and that it's told once; nil when nobody tells it.
+    static func heardLate(_ process: DetachedProcess) -> Int32? {
+        let heard = DispatchSemaphore(value: 0)
+        let calls = Counter()
+        process.terminationHandler = { _ in
+            calls.add()
+            heard.signal()
+        }
+        guard heard.wait(timeout: .now() + 5) == .success else { return nil }
+        process.terminationHandler = { _ in calls.add() }
+        Thread.sleep(forTimeInterval: 0.1)
+        return calls.value == 1 ? process.terminationStatus : nil
+    }
+
     static func main() {
         let arguments = CommandLine.arguments
         if arguments.count == 5, arguments[1] == "--app" {
@@ -60,6 +74,10 @@ struct DetachedProcessTest {
         plain.waitUntilExit()
         check(plain.terminationStatus == 4 && !plain.isRunning, "status without the helper: \(plain.terminationStatus)")
         check(plain.processIdentifier > 0, "a process without the helper")
+        check(heardLate(plain) == 4, "a handler set only after the end still hears it, without the helper too")
+        let slow = sh("sleep 0.3; exit 6")
+        try? slow.run()
+        check(heardLate(slow) == 6, "and one set after the start")
         check(DetachedProcess.helperApp() == nil, "no helper app without the helper program")
 
         DetachedProcess.helperProgram = helper
@@ -97,6 +115,7 @@ struct DetachedProcessTest {
         first.waitUntilExit()
         check(first.terminationStatus == 3, "exit code: \(first.terminationStatus)")
         check(!first.isRunning, "not running after the end")
+        check(heardLate(first) == 3, "a handler set only after the end still hears it")
         let text = (try? String(contentsOf: log, encoding: .utf8)) ?? ""
         check(text == "old\n/usr\nx=a b\nc y=unset\nerr\n", "output appended, cwd and environment: \(text.debugDescription)")
         try? handle?.close()
