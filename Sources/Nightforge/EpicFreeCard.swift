@@ -53,7 +53,7 @@ final class EpicFreeModel: ObservableObject {
         defer { fetching = false }
         let request = EpicFreeGames.request()
         let data: Data, response: URLResponse
-        do { (data, response) = try await URLSession(configuration: .ephemeral).data(for: request) } catch {
+        do { (data, response) = try await URLSession.unkept.data(for: request) } catch {
             note(.failed(EpicFreeGames.failureKind(error)))
             return
         }

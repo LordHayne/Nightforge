@@ -417,6 +417,12 @@ enum GameLog {
             // JSON, key=value and key: value, also a quoted key ("refresh_token": "…").
             (#"(?i)(?<![A-Za-z0-9])("# + words + #")(["']?\s*[:=]\s*["']?)[^"'\s,&}]+"#, "$1$2<hidden>"),
             (#"(?i)\b(Bearer\s+)[A-Za-z0-9._~+/=-]{8,}"#, "$1<hidden>"),
+            // A signed token on its own (Epic's, Ubisoft's …): three parts, the first always begins as JSON does.
+            (#"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}(?:\.[A-Za-z0-9_-]*)?"#, "<token>"),
+            // An address with its port: a version number has none ("31.0.101.4502").
+            (#"(?<![\w.])(?!(?:127|0)\.)(?:\d{1,3}\.){3}\d{1,3}(?=:\d{2,5}\b)"#, "<ip>"),
+            // Battle.net's name with its number.
+            (#"(?<![\p{L}\p{N}_#])\p{L}[\p{L}\p{N}]{2,11}#\d{4,6}(?!\d)"#, "<battletag>"),
             (#"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}"#, "<email>"),
             // Steam: the friend code, the 64-bit ID and the account number in userdata\<number>.
             (#"\[U:1:\d+\]"#, "<steam id>"),

@@ -232,6 +232,13 @@ struct GameDisplayTest {
         check(GameDisplay.inches(.zero) == nil, "a screen that gives no size")
         check(abs((GameDisplay.inches(CGSize(width: 1210, height: 680)) ?? 0) - 54.6) < 0.2, "millimetres become inches")
 
+        // macOS's word that the screens changed, with nothing changed: a line only for a storm of them.
+        var burst = ScreenWatch.Burst()
+        for step in 0..<19 { burst.add(1 + Double(step) / 10) }
+        check(burst.line == nil, "a few such messages are nothing to tell")
+        burst.add(1.5)
+        check(burst.line?.contains("20 times") == true && burst.line?.contains("from 1.0 to 2.8") == true, "a storm is told once: \(burst.line ?? "–")")
+
         if failures == 0 { print("✓ GameDisplay: all checks passed") }
         exit(failures == 0 ? 0 : 1)
     }

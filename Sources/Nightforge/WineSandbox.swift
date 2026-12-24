@@ -47,6 +47,10 @@ enum WineSandbox {
         ("Library/Application Support/Google/Chrome", true), ("Library/Application Support/Firefox", true),
         ("Library/Application Support/BraveSoftware", true), ("Library/Application Support/Microsoft Edge", true),
         ("Library/Application Support/Arc", true), ("Library/Application Support/Claude", true),
+        ("Library/Application Support/Chromium", true), ("Library/Application Support/Vivaldi", true),
+        ("Library/Application Support/com.operasoftware.Opera", true),
+        // The sign-in of Steam for Mac, and the cookies every Mac app's web requests leave (audit of 24.12.2026).
+        ("Library/Application Support/Steam/config", true), ("Library/HTTPStorages", true), ("Library/Cookies", true),
         // The small apps "Add to Applications" makes (GameShortcut): their scripts carry the key that
         // shortcut-key keeps, in plain text (review of the links, 3.11.2026). They open Nightforge
         // from the Finder; Wine never needs them.
@@ -73,9 +77,14 @@ enum WineSandbox {
     /// folder traced to its writer). Wine's output reaches the logs through handles the helper opens
     /// outside. Wine writes to the prefix, the games' folders, GOG/Support (GOG's install scripts,
     /// /supportDir) and GOG/Redist, never here; legendary's tmp stays open (allowedInSupport).
+    /// Not here: BattleNet/Prefix and way-check – Wine writes its registry and the check's shader caches there.
     static let readOnlyInSupport: [(path: String, folder: Bool)] = [
         ("Components", true), (DetachedProcess.helperName, true), (DockHider.name, false), ("steam-shutdown.sh", false),
-        ("steam-priority.sh", false), ("steam-priority.pid", false),
+        ("steam-priority.sh", false), ("steam-priority.pid", false), ("steam-shutdown.pid", false),
+        // What a game's process asks (the permits of PlayPermit, D3DMetalPace, OneScreen) and what the next start goes by.
+        (PlayPermit.name, false), (D3DMetalPace.permitName, false), (OneScreen.name, false), ("start-evidence.jsonl", false),
+        // Battle.net's installer is unpacked into Setup and opened from there, outside.
+        ("BattleNet/Setup", true), ("BattleNet/Covers", true), ("BattleNet/playtime.json", false), ("BattleNet/seen-complete.json", false),
         ("GamePages/" + PageCatch.scriptName, false), ("GamePages/" + PageCatch.noteName, false), ("D3DMetal", true), ("GOG/Games", true),
         ("launchoptions-written.json", false), ("profiles.json", false), ("profiles.json.sig", false),
         ("agw.json", false), ("agw.json.sig", false),

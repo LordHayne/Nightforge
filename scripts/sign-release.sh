@@ -126,7 +126,7 @@ hdiutil verify "$work/$dmg" > /dev/null 2>&1 || fail "$dmg doesn't verify."
 dmg_sha="$(shasum -a 256 "$work/$dmg" | cut -d' ' -f1)"
 
 # What you sign (review M5): the zip as it came down (and as GitHub lists it), the commit the tag
-# points at on GitHub, and the steamwebhelper wrapper in the app beside the repository's at that commit.
+# points at on GitHub, and the Windows programs in the app.
 zip_sha="$(shasum -a 256 "$work/$zip" | cut -d' ' -f1)"
 listed="$(jq -r --arg zip "$zip" '.assets[] | select(.name == $zip) | .digest // empty' <<< "$release")"
 # An older gh, or an asset from before GitHub kept digests: then there's nothing to compare, but said so.
@@ -136,23 +136,31 @@ commit="$(git ls-remote origin "refs/tags/$tag" "refs/tags/$tag^{}" 2>/dev/null 
 built_from="${commit:-unknown (no tag $tag on origin)}"
 [ -z "$commit" ] || built_from="$(git log -1 --format='%h %s (%an, %ad)' --date=short "$commit" 2>/dev/null \
   || echo "$commit (not in this checkout: git fetch)")"
-wrapper="$(shasum -a 256 "$app/Contents/Resources/steamwebhelper.exe" 2>/dev/null | cut -d' ' -f1 || true)"
-if [ -z "$wrapper" ]; then
-  wrapper_note="✗ none in the app"
-elif [ -n "$commit" ] && git show "$commit:wrapper/steamwebhelper.exe" > "$work/wrapper.exe" 2>/dev/null; then
-  ours="$(shasum -a 256 "$work/wrapper.exe" | cut -d' ' -f1)"
-  if [ "$ours" = "$wrapper" ]; then wrapper_note="the same as wrapper/steamwebhelper.exe at $tag"
-  else wrapper_note="✗ not the one at $tag ($ours): look before you sign"; fi
-else
-  wrapper_note="nothing here to compare it with"
-fi
+# Every Windows program in the app: beside the repository's at that commit where it lies there, else by its checksum.
+programs=()
+for program in "$app"/Contents/Resources/*.exe; do
+  [ -f "$program" ] || continue
+  name="$(basename "$program")"
+  sum="$(shasum -a 256 "$program" | cut -d' ' -f1)"
+  if [ -n "$commit" ] && git show "$commit:wrapper/$name" > "$work/wrapper.exe" 2>/dev/null; then
+    ours="$(shasum -a 256 "$work/wrapper.exe" | cut -d' ' -f1)"
+    if [ "$ours" = "$sum" ]; then note="the same as wrapper/$name at $tag"
+    else note="✗ not the one at $tag ($ours): look before you sign"; fi
+  elif [ -n "$commit" ] && git cat-file -e "$commit:wrapper/${name%.exe}.c" 2>/dev/null; then
+    note="built from wrapper/${name%.exe}.c by the release workflow, no copy here to compare it with"
+  else
+    note="nothing here to compare it with"
+  fi
+  programs+=("$name  sha256 $sum  ($note)")
+done
+[ -f "$app/Contents/Resources/steamwebhelper.exe" ] || programs+=("steamwebhelper.exe  ✗ none in the app")
 echo "▸ You're about to sign:"
 echo "    $zip  sha256 $zip_sha  (as the release workflow built it)"
 [ "$final" = "$work/$zip" ] || echo "    $zip  sha256 $(shasum -a 256 "$final" | cut -d' ' -f1)  (code-signed here: this one goes on the release)"
 echo "    code signature  $code_note"
 echo "    $dmg  sha256 $dmg_sha  (built here from that app: this one goes on the release, its SHA-256 into the notes)"
 echo "    built from  $built_from"
-echo "    steamwebhelper.exe  sha256 ${wrapper:--}  ($wrapper_note)"
+for program in "${programs[@]}"; do echo "    $program"; done
 read -r -p "Sign it? Type yes: " answer || answer=""
 [ "$answer" = "yes" ] || fail "Nothing signed."
 

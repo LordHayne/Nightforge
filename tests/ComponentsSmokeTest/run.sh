@@ -12,6 +12,7 @@ OUT="$WORK/components-smoke"
 swiftc -o "$OUT" \
   Sources/Nightforge/Components.swift \
   Sources/Nightforge/CleanEnvironment.swift \
+  Sources/Nightforge/Subprocess.swift \
   Sources/Nightforge/Signature.swift \
   Sources/Nightforge/SigningKeys.swift \
   Sources/Nightforge/Strings.swift \

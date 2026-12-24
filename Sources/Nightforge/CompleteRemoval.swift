@@ -62,6 +62,8 @@ enum CompleteRemoval {
     static func targets(_ places: Places = Places()) -> [URL] {
         var targets = [places.support, places.caches, places.shortcuts,
                        places.library.appendingPathComponent("HTTPStorages/\(places.bundleID)", isDirectory: true),
+                       places.library.appendingPathComponent("HTTPStorages/\(places.bundleID).binarycookies"),
+                       places.library.appendingPathComponent("Caches/\(places.bundleID)", isDirectory: true),
                        places.library.appendingPathComponent("Saved Application State/\(places.bundleID).savedState", isDirectory: true)]
         if let userCache = places.userCache {
             // Nightforge's own processes: everything they cached. Wine's loaders: only the shaders.

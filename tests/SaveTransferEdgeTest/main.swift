@@ -20,6 +20,7 @@ struct SaveTransferEdgeTest {
         backupInTheWay()
         fileWhereAFolderIs()
         firstAndLaterStarts()
+        allOrNone()
         print(failures == 0 ? "✓ Saves in odd places" : "\(failures) failed")
         exit(failures == 0 ? 0 : 1)
     }
@@ -33,6 +34,22 @@ struct SaveTransferEdgeTest {
         check(copied == 2, "both files, the one in a folder with an umlaut too: \(copied)")
         check(world.read(world.mac.appendingPathComponent("Unterordner ä/slot 1.sav")) == "slot", "the save arrives at its place")
         check(SaveTransfer.carryOver(to: .mac, rules: world.rules, places: world.places) == 0, "a folder that has saves isn't filled again")
+    }
+
+    /// A copy that stops halfway takes nothing over: a folder with some of the saves would count as filled for good.
+    static func allOrNone() {
+        let world = SaveWorld()
+        defer { world.cleanUp() }
+        let names = ["a.sav", "b.sav", "c.sav"]
+        for name in names { world.write(name, to: world.windows.appendingPathComponent(name)) }
+        let closed = world.windows.appendingPathComponent("b.sav").path
+        try? FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: closed)
+        let halfway = SaveTransfer.carryOver(to: .mac, rules: world.rules, places: world.places)
+        check(halfway == 0 && names.allSatisfy { world.read(world.mac.appendingPathComponent($0)) == nil },
+              "one save can't be read: none is taken (\(halfway))")
+        try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: closed)
+        let whole = SaveTransfer.carryOver(to: .mac, rules: world.rules, places: world.places)
+        check(whole == 3 && names.allSatisfy { world.read(world.mac.appendingPathComponent($0)) == $0 }, "the next start takes all three (\(whole))")
     }
 
     static func backupInTheWay() {

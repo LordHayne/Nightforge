@@ -242,7 +242,9 @@ struct WineSandboxTest {
         let realHelper = URL(fileURLWithPath: arguments[1]), showenv = URL(fileURLWithPath: arguments[2])
         let secrets = [support.appendingPathComponent("Epic/legendary/user.json"), support.appendingPathComponent("GOG/gogdl/auth.json"),
                        support.appendingPathComponent("Epic/account.json"), home.appendingPathComponent(".ssh/id_ed25519"),
-                       home.appendingPathComponent(".netrc"), home.appendingPathComponent("Library/Application Support/Firefox/key4.db")]
+                       home.appendingPathComponent(".netrc"), home.appendingPathComponent("Library/Application Support/Firefox/key4.db"),
+                       home.appendingPathComponent("Library/Application Support/Steam/config/config.vdf"),
+                       home.appendingPathComponent("Library/HTTPStorages/io.github.lordhayne.nightforge.binarycookies")]
         let open = [support.appendingPathComponent("Epic/legendary/tmp/game.ovt"), support.appendingPathComponent("GOG/Redist/setup.exe"),
                     support.appendingPathComponent("Prefix/drive_c/save.dat"), home.appendingPathComponent("Library/Fonts/font.ttf")]
         for url in secrets + open { write("x", url) }
@@ -333,7 +335,8 @@ struct WineSandboxTest {
         // What only Nightforge and its own tools write (review of 3.11.2026, every file traced): read-only inside.
         let nightforgeOnly = ["Epic/destinations.json", "Epic/library.json", "Epic/Logs/Calluna.log", "GOG/installed.json", "GOG/builds.json",
                               "GOG/mac-unfit.json", "GOG/Logs/redist.log", "GameInfo/known.json", "GameTests/2026-11-03-0748/report.json",
-                              "Backups/Some Game/save.dat", "Logs/wine.log", "Steam packages/steam_cmd_win32.zip"]
+                              "Backups/Some Game/save.dat", "Logs/wine.log", "Steam packages/steam_cmd_win32.zip", "start-evidence.jsonl",
+                              PlayPermit.name, D3DMetalPace.permitName, OneScreen.name, "steam-shutdown.pid", "BattleNet/Setup/Installer.app/x"]
         for name in nightforgeOnly {
             let file = support.appendingPathComponent(name)
             write("orig", file)

@@ -1309,6 +1309,12 @@ struct LaunchHealthTest {
         for secret in ["eyJabc", "r3fr3sh", "abcdef0123456789", "me@example.com", "2000000001"] {
             check(!secret.isEmpty && !secrets.contains(secret), "\(secret) is gone: \(secrets)")
         }
+        // A token on its own, an address with its port, a BattleTag (audit of 24.12.2026); versions and numbered things stay.
+        let bare = GameLog.redacted("jwt eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.c2lnbmF0dXJl end, to 203.0.113.7:27018, SomeName#21345 joined", home: "/Users/thomas", user: "thomas")
+        check(bare == "jwt <token> end, to <ip>:27018, <battletag> joined", "token, address and BattleTag are gone: \(bare)")
+        let kept = "driver 31.0.101.4502, version 4.7.3.15, 127.0.0.1:27060, thread 12345, screen #2"
+        check(GameLog.redacted(kept, home: "/Users/thomas", user: "thomas") == kept, "versions, this Mac's own address and numbers stay")
+        check(GameLog.redacted(bare, home: "/Users/thomas", user: "thomas") == bare, "twice changes nothing")
         check(GameLog.redacted(#"users\thomasine\x C:\users\tom\x"#, home: "/Users/thomas", user: "thomas") == #"users\thomasine\x C:\users\tom\x"#,
               "another name that starts the same stays")
         check(GameLog.errors(in: "0124:err:module:foo L\"C:\\\\users\\\\thomas\\\\x.exe -AUTH_PASSWORD=zzzz1111\"", limit: 5).joined().contains("zzzz1111") == false,

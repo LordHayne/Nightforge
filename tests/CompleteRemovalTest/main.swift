@@ -112,6 +112,8 @@ struct CompleteRemovalTest {
         write(places.caches.appendingPathComponent("Artwork/550.jpg"))
         write(places.shortcuts.appendingPathComponent("Valheim.app/Contents/Info.plist"))
         write(library.appendingPathComponent("HTTPStorages/io.github.lordhayne.nightforge/httpstorages.sqlite"))
+        write(library.appendingPathComponent("HTTPStorages/io.github.lordhayne.nightforge.binarycookies"))
+        write(library.appendingPathComponent("Caches/io.github.lordhayne.nightforge/Cache.db"))
         write(places.userCache!.appendingPathComponent("io.github.lordhayne.nightforge.game/com.apple.metal/x.data"))
         write(places.userCache!.appendingPathComponent("org.winehq.wine/com.apple.metal/y.data"))
         write(places.userCache!.appendingPathComponent("dxmt/Overwatch.exe/com.apple.metal/16777235_355/functions.data"))
@@ -138,7 +140,7 @@ struct CompleteRemovalTest {
         let names = Set(CompleteRemoval.saveSources(places).map(\.name))
         check(names == ["crossover/Documents", "crossover/AppData/Roaming", "crossover/AppData/Local/Pal",
                         "Steam userdata/2000000001/550"], "the saves, no caches or Steam's own: \(names.sorted())")
-        check(CompleteRemoval.targets(places).count == 7, "seven things to remove: \(CompleteRemoval.targets(places).map(\.lastPathComponent))")
+        check(CompleteRemoval.targets(places).count == 9, "nine things to remove: \(CompleteRemoval.targets(places).map(\.lastPathComponent))")
 
         places.settingsDomain = TestDefaults.domain("settings")
         let defaults = UserDefaults(suiteName: places.settingsDomain)!
@@ -156,6 +158,8 @@ struct CompleteRemovalTest {
         }
         check(!exists(places.support) && !exists(places.caches) && !exists(places.shortcuts), "Nightforge's folders are gone")
         check(!exists(library.appendingPathComponent("HTTPStorages/io.github.lordhayne.nightforge")), "its web cache is gone")
+        check(!exists(library.appendingPathComponent("HTTPStorages/io.github.lordhayne.nightforge.binarycookies"))
+              && !exists(library.appendingPathComponent("Caches/io.github.lordhayne.nightforge")), "and so are its cookies and what web requests left")
         check(!exists(places.userCache!.appendingPathComponent("io.github.lordhayne.nightforge.game")), "the game bundle's caches are gone")
         check(!exists(game), "the Windows games went with the Windows environment")
         check(!exists(places.userCache!.appendingPathComponent("org.winehq.wine/com.apple.metal")), "Wine's shader cache is gone")

@@ -259,7 +259,8 @@ struct QuitScriptTest {
             world.processes([(400, folder + #"\REANIMAL\Binaries\Win64\REANIMAL-Win64-Shipping.exe"#)] + left)
             QuitScriptTest.write(left.map { "\($0.0)\t\($0.1)" }.joined(separator: "\n") + "\n", to: world.later)
             let result = world.run(limit: 600, switchAfter: 12, gameAtQuit: true)
-            check(!result.timedOut && result.status == 0 && shutDown(result.calls) && result.calls.last == "open \(world.app)",
+            // As long as the game runs it waits, two seconds at a time; then Nightforge comes back and Steam stays.
+            check(!result.timedOut && result.status == 0 && result.calls == ["open \(world.app)"] && sleeps(world).allSatisfy { $0 == "2" },
                   "a browser's helper and a crash reporter left behind: the game has ended, Nightforge opens: \(result.calls)")
             check(!GameProcesses.windowsGame(in: left.map { (pid_t($0.0), $0.1) }, cwd: { _ in folder }),
                   "… and for Nightforge itself no game runs")
@@ -276,7 +277,7 @@ struct QuitScriptTest {
             let priority = (500, "/bin/bash /Users/x/Library/Application Support/Nightforge/steam-priority.sh \(steamapps)/common/Hades II/")
             world.processes([(200, steam), priority])
             let ended = world.run(limit: 600, gameAtQuit: true, macSteamapps: steamapps)
-            check(!ended.timedOut && shutDown(ended.calls) && !sleeps(world).contains("10"),
+            check(!ended.timedOut && shutDown(ended.calls) && !ended.calls.contains("open \(world.app)") && !sleeps(world).contains("10"),
                   "only the priority script names the Mac game's folder: it has ended (\(sleeps(world)))")
             for (name, program, games) in [("Steam's", steamapps + "/common/Hades II/Hades II.app/Contents/MacOS/Hades II", [String]()),
                                            ("GOG's", world.root.path + "/GOG/Games/X/X.app/Contents/MacOS/X", [world.root.path + "/GOG/Games/X"])] {
@@ -284,7 +285,7 @@ struct QuitScriptTest {
                 QuitScriptTest.write("200\t\(steam)\n", to: world.later)
                 try? FileManager.default.removeItem(at: world.root.appendingPathComponent("ps-count"))
                 let result = world.run(limit: 600, switchAfter: 12, gameAtQuit: true, macSteamapps: steamapps, macGames: games)
-                check(!result.timedOut && sleeps(world).contains("10") && result.calls.last == "open \(world.app)",
+                check(!result.timedOut && result.status == 0 && result.calls == ["open \(world.app)"] && sleeps(world).count >= 3,
                       "\(name) Mac game runs on after the quit: waited for, then Nightforge opens: \(result.calls), \(sleeps(world))")
             }
         }

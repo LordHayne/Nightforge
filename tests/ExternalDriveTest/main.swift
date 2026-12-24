@@ -654,6 +654,21 @@ struct ExternalDriveTest {
             "DLC1": ["install_path": folder.path, "is_dlc": true],
             "Other": ["install_path": macBase.appendingPathComponent("Other").path],
         ])
+        // What a move left unfinished goes, the games beside it and the copy of a move going on stay.
+        do {
+            let place = fm.temporaryDirectory.appendingPathComponent("leftovers-\(UUID().uuidString)", isDirectory: true)
+            defer { try? fm.removeItem(at: place) }
+            let game = place.appendingPathComponent("Hades"), copy = GameMover.staging(game), link = GameMover.staging(place.appendingPathComponent("Linked"))
+            for folder in [game, copy] {
+                try? fm.createDirectory(at: folder, withIntermediateDirectories: true)
+                try? "x".write(to: folder.appendingPathComponent("x"), atomically: true, encoding: .utf8)
+            }
+            try? fm.createSymbolicLink(at: link, withDestinationURL: game)
+            check(GameMover.clearLeftovers(in: [place], before: .distantPast).isEmpty && fm.fileExists(atPath: copy.path), "a copy begun since then stays")
+            check(GameMover.clearLeftovers(in: [place], before: .distantFuture) == ["Hades"] && !fm.fileExists(atPath: copy.path), "an old one goes")
+            check(fm.fileExists(atPath: game.appendingPathComponent("x").path) && (try? fm.destinationOfSymbolicLink(atPath: link.path)) != nil,
+                  "the game itself stays, and a link isn't followed or touched")
+        }
         check(GameMover.epicEntries(inFolder: folder, installedJSON: installed) == ["DLC1", "Game1"], "the game and its add-on in that folder")
 
         // legendary refuses the add-on: the game's note is taken back, and the copy goes.

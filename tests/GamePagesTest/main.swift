@@ -117,6 +117,17 @@ struct GamePagesTest {
         check(run("https://example.com/a?b=c") == "" && PageCatch.taken(in: folder)?.absoluteString == "https://example.com/a?b=c",
               "a game plays in console mode: nothing opens, the page waits")
         check(PageCatch.taken(in: folder) == nil, "… and is taken once")
+        // What another program could have left there instead of a page: never waited for, never read whole, always gone after.
+        let left = folder.appendingPathComponent(PageCatch.pageName)
+        let elsewhere = folder.appendingPathComponent("elsewhere")
+        try? "https://example.com/\n".write(to: elsewhere, atomically: true, encoding: .utf8)
+        for (what, put) in [("a pipe nobody writes to", { _ = mkfifo(left.path, 0o600) }),
+                            ("a link", { try? fm.createSymbolicLink(at: left, withDestinationURL: elsewhere) }),
+                            ("a huge file", { try? Data(count: 4_000_000).write(to: left) })] as [(String, () -> Void)] {
+            put()
+            check(PageCatch.taken(in: folder) == nil && (try? fm.attributesOfItem(atPath: left.path)) == nil, "no page: \(what)")
+        }
+        check(fm.fileExists(atPath: elsewhere.path), "what the link led to stays")
         check(run("mailto:me@example.com") == "mailto:me@example.com", "what is no web page goes on")
         for gone in ["", "0\n", "1\n", "abc\n", "99999999\n"] {
             try? gone.write(to: note, atomically: true, encoding: .utf8)

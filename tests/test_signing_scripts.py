@@ -889,7 +889,7 @@ class SigningScripts(unittest.TestCase):
                                               for suffix in (".sig", "")]}, indent=2))
         return zip_file, api
 
-    def install(self, api, keys=None, script=ROOT / "scripts/install.sh"):
+    def install(self, api, keys=None):
         """install.sh with that release and those public keys. As far as it can tell no Nightforge runs,
         and nothing is quit or opened."""
         shims = self.work / "shims"
@@ -900,7 +900,7 @@ class SigningScripts(unittest.TestCase):
         env = dict(self.env, PATH=f"{shims}:/usr/bin:/bin:/usr/sbin:/sbin", NIGHTFORGE_INSTALL_DIR=str(target),
                    NIGHTFORGE_NO_OPEN="1", NIGHTFORGE_NO_QUIT="1", NIGHTFORGE_RELEASE=api.as_uri(),
                    NIGHTFORGE_SIGNING_KEYS=(keys or self.keys_file).as_uri())
-        result = subprocess.run(["bash", str(script)], env=env, capture_output=True, text=True, timeout=120)
+        result = subprocess.run(["bash", str(ROOT / "scripts/install.sh")], env=env, capture_output=True, text=True, timeout=120)
         return result, target / "Nightforge.app"
 
     def test_the_installer_takes_a_release_signed_with_either_key(self):
@@ -931,17 +931,17 @@ class SigningScripts(unittest.TestCase):
                 self.assertIn("isn't signed by its maintainer", result.stderr)
                 self.assertFalse(app.exists(), "nothing installed")
 
-    def test_the_0_3_0_zip_counts_by_its_checksum(self):
-        """0.3.0 came out before the signatures: its zip by its SHA-256, here a stand-in's."""
-        zip_file, api = self.release("old")
-        text = (ROOT / "scripts/install.sh").read_text()
-        self.assertRegex(text, r'UNSIGNED_030="[0-9a-f]{64}"')
-        script = self.work / "install.sh"
-        script.write_text(re.sub(r'UNSIGNED_030="[0-9a-f]{64}"',
-                                 f'UNSIGNED_030="{hashlib.sha256(zip_file.read_bytes()).hexdigest()}"', text))
-        result, app = self.install(api, script=script)
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertTrue(app.exists())
+    def test_the_installer_refuses_an_old_release_under_a_new_name(self):
+        """The signature covers the zip, not its name: one signed for 9.9 and put up again as 10.0 stays out."""
+        zip_file, api = self.release("renamed", self.main)
+        newer = zip_file.with_name("Nightforge-10.0.zip")
+        zip_file.rename(newer)
+        pathlib.Path(f"{zip_file}.sig").rename(f"{newer}.sig")
+        api.write_text(api.read_text().replace("Nightforge-9.9.zip", "Nightforge-10.0.zip"))
+        result, app = self.install(api)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("says it is Nightforge 10.0 and holds 9.9", result.stderr)
+        self.assertFalse(app.exists(), "nothing installed")
 
     def test_the_installers_ed25519_against_rfc_8032(self):
         """install.sh's own Ed25519 check (Perl, no developer tools) with RFC 8032's test vectors."""

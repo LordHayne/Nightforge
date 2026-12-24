@@ -330,7 +330,7 @@ final class GOGStore: ObservableObject, StoreProvider, AccountStore {
     nonisolated static func ask(_ url: URL, token: String?) async throws -> Data {
         var request = URLRequest(url: url, timeoutInterval: 30)
         if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await URLSession.unkept.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(status) else { throw GOGFetchError.status(status) }
         return data
