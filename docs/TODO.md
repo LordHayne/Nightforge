@@ -283,8 +283,22 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
       Deshalb schaltet „Automatisch“ nichts um. DLSS steht im Spiel zur Wahl, wo MetalFX an ist (Retina-Bildschirm oder von Hand).
       Offen: dieselbe Messung in Bewegung und in der Spielwelt; Control war am 3.11. ausgegraut und sollte jetzt gehen (dann `dlss: true` im Profil).
 - [ ] **Grafikstufe vor dem ersten Start:** Mit `SteamDeck=1` begann God of War auf „Low“. Es liest `settings.ini` im Spielordner. Plan: `iniSettings` im
-      Profil bekommt den Spielordner als Ort und „einmal, nur wenn der Spieler nichts gewählt hat“; Werte Hoch, FSR 3 Ausgewogen, Limit 60. Vorher zeigen, dass
-      das Spiel eine unvollständige Datei annimmt, und festlegen, ab welchem Mac die Stufe gilt (gemessen nur M5 Pro). Allgemein je Spiel im Profil, für
+      Profil bekommt den Spielordner als Ort und „einmal, nur wenn der Spieler nichts gewählt hat“.
+      **Gebaut auf `claude/grafikstufe-04` (24.12.)**, Einzelheiten in `docs/ENTWURF-GRAFIKSTUFE.md`:
+  - [x] `iniSettings` kennt den Spielordner (`GameInstall`) und Startwerte (`"once": true`): einmal, vor dem ersten Start mit Nightforge, nie über
+        eine Wahl des Spielers. Eine vorhandene Datei bleibt, außer das Profil nennt, was das Spiel selbst schreibt, und alles steht noch so da;
+        dann erst die Kopie nach `Backups/`. Regeln in `StartingValues.swift`, Reihe `StartingValuesTest`.
+  - [x] Für welchen Mac: `"mac"` im Eintrag (Chip, Grafikkerne, Speicher, größter Schirm). Was der Mac nicht verrät, gilt als nicht erfüllt.
+  - [x] Ältere Versionen (0.3.0 bis 0.3.7) überlesen Einträge im Spielordner; `once` an anderen Orten lehnt `build-profiles.py` ab, weil
+        sie dort bei jedem Start gesetzt würden.
+  - [ ] **Eintrag für God of War** (eigener Zweig `claude/grafikstufe-eintrag-04`): „High“, FSR 3 „Performance“, Limit des Starts; ab M5 mit
+        16 Grafikkernen und 24 GB, Schirm bis 1920×1080. So spielte Thomas am 24.12. acht Minuten bei 59,9 bis 60,0 Bildern, nur das Licht
+        stand bei ihm auf „Low“: mit Licht auf „High“ noch messen. Der Eintrag zeigt das Spiel auch in 0.3.x als getestet, dort startet es
+        nicht: erst mit oder nach 0.4.0 auf `main`.
+  - [x] **Live** (Coordinator, 24.12. 20:27 bis 20:30): Das Spiel nimmt eine Datei mit nur diesen 13 Zeilen an und ergänzt den Rest, auch
+        `DisplayMode=Fullscreen`. Ohne Datei schreibt es alles auf „Low“, `SMS_TAA`, `Native`, Limit 0: Das steht als `untouched` im
+        Eintrag, damit auch eine unberührte Datei die Werte bekommt (Entwurf, Abschnitt 4).
+  - [ ] Unreal nicht über `iniSettings`, solange 0.3.x zählt (Entwurf, Abschnitt 5). Bis dahin gilt: allgemein je Spiel im Profil, für
       Unreal später eine Regel.
 - [x] **Auswahl ging verloren** (24.12. 00:15): Thomas wählte in den Spiel-Einstellungen 60, gespeichert war nichts, der Start lief mit 30: ○ verwarf ohne Nachfrage.
       Behoben 24.12.: Jede Wahl ist sofort gespeichert, egal wie das Blatt zugeht (○, Esc, ×, „Sichern“). Nur „Abbrechen“ nimmt sie zurück. Die Leiste nennt ○ dort „Schließen“.
@@ -533,6 +547,8 @@ verlangt es einmal die Verknüpfung von Steam und PlayStation im Browser und zei
       die Belegung auf Standard zu setzen. Im Protokoll steht kein Tastendruck, Nightforge zeichnet keine auf; ein Overlay oder eine Sperre war nicht offen.
       Gegenprobe: Geht ○ an anderer Stelle (Menü zurück, Truhe öffnen), liegt es nicht am Weg der Tasten.
 - [ ] Hilft die Grenze im Spiel, setzt Nightforge sie dort künftig mit (`FrameRateLimit` in der `settings.ini`), solange der Spieler nichts gewählt hat.
+      Der Weg dafür ist gebaut („Grafikstufe vor dem ersten Start“ oben): Der Eintrag setzt `FrameRateLimit` auf das Limit des Starts,
+      aber nur vor dem ersten Start. Für Spieler, die schon gespielt haben, bleibt es die Einstellung im Spiel.
 - [ ] **PlayStation-Zeichen:** Das Spiel sieht einen Xbox-Controller, weil Nightforge jeden Controller so an Windows-Spiele gibt (winebus-Patch mit 045E:028E,
       `DisableHidraw=1`), nicht wegen Steam Input. Echte Zeichen verlangen hier zweierlei: den DualSense unverändert im Prefix und Sonys `libScePad.dll`,
       die nur mit Sonys Laufzeit kommt (sucht nach Wine, siehe unten). Einen Schalter im Spiel gibt es nach den Berichten nicht. Siehe „DualSense als PlayStation-Pad“.

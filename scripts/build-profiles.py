@@ -288,18 +288,56 @@ def file_edits_allowed(edits) -> bool:
     return True
 
 
+# What the app fills into a starting value at the start (StartingValues.filled in the app). A name in braces it
+# doesn't know keeps the whole entry from being written, so a typo here would switch the entry off for everyone.
+INI_PLACEHOLDERS = {"{frameLimit}"}
+INI_PLACEHOLDER = re.compile(r"\{[A-Za-z]*\}")
+# The Mac and the screen starting values are meant for (GameProfile.IniSetting.MacNeeds in the app): whole numbers
+# within what a Mac has.
+INI_MAC_NEEDS = {"chip": (1, 99), "gpuCores": (1, 1024), "memoryGB": (1, 4096), "maxScreenPixels": (1, 100_000_000)}
+
+
+def ini_values_allowed(values) -> bool:
+    return isinstance(values, dict) and len(values) <= 64 \
+        and all(ini_name_allowed(key) and plain_text(value, 256, newlines=False) for key, value in values.items())
+
+
 def ini_settings_allowed(settings) -> bool:
-    """iniSettings: a root of WINDOWS_ROOTS, a path under it, a section and its values as one line each."""
+    """iniSettings: a root of WINDOWS_ROOTS, a path under it, a section and its values as one line each.
+
+    "once": true makes them starting values, written a single time before the game's first start. Nightforge up to
+    0.3.7 doesn't know "once" and would set such an entry at every start, over whatever the player chose – except
+    under the root GameInstall, which those versions pass over. So "once" goes with GameInstall only. "untouched"
+    (what the game itself writes), "mac" (the Mac the values are meant for) and a value filled in at the start
+    ("{frameLimit}") belong to starting values and to nothing else."""
     if not isinstance(settings, list) or len(settings) > MAX_FILE_RULES:
         return False
     for setting in settings:
         values = setting.get("values") if isinstance(setting, dict) else None
-        if not isinstance(values, dict) or not values or len(values) > 64 \
+        if not ini_values_allowed(values) or not values \
                 or not root_allowed(setting.get("root"), WINDOWS_ROOTS) or not relative_path_allowed(setting.get("path")) \
                 or not ini_name_allowed(setting.get("section")):
             return False
-        if not all(ini_name_allowed(key) and plain_text(value, 256, newlines=False) for key, value in values.items()):
+        once = setting.get("once")
+        if once not in (None, True, False):
             return False
+        if once is True and setting["root"].lower() != "gameinstall":
+            return False
+        placeholders = [value for value in values.values() if INI_PLACEHOLDER.fullmatch(value)]
+        if any(value not in INI_PLACEHOLDERS for value in placeholders) or (placeholders and once is not True):
+            return False
+        untouched, mac = setting.get("untouched"), setting.get("mac")
+        if (untouched is not None or mac is not None) and once is not True:
+            return False
+        if untouched is not None and (not ini_values_allowed(untouched) or not untouched):
+            return False
+        if mac is not None:
+            if not isinstance(mac, dict) or not mac or not set(mac) <= set(INI_MAC_NEEDS):
+                return False
+            for need, number in mac.items():
+                low, high = INI_MAC_NEEDS[need]
+                if isinstance(number, bool) or not isinstance(number, int) or not low <= number <= high:
+                    return False
     return True
 
 

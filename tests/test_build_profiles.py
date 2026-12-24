@@ -378,6 +378,43 @@ class FileRuleTests(unittest.TestCase):
                     {**ok, "values": {}}, {**ok, "root": None}, {**ok, "path": "/etc/x.ini"}, {**ok, "section": ""}):
             self.assertFalse(build_profiles.ini_settings_allowed([bad]), bad)
 
+    def test_starting_values(self):
+        """iniSettings with "once": written a single time before a game's first start (StartingValues in the app)."""
+        ok = {"root": "GameInstall", "path": "settings.ini", "section": "Settings", "once": True,
+              "values": {"PresetQuality": "High", "FrameRateLimit": "{frameLimit}"},
+              "untouched": {"PresetQuality": "Low"}, "mac": {"chip": 5, "gpuCores": 16, "memoryGB": 24, "maxScreenPixels": 2073600}}
+        plain = {"root": "WinAppDataLocal", "path": "Sega/SonicMania/Settings.ini", "section": "Video", "values": {"windowed": "n"}}
+        self.assertTrue(build_profiles.ini_settings_allowed([ok, plain]))
+        self.assertTrue(build_profiles.ini_settings_allowed([{**ok, "root": "gameinstall"}]))
+        self.assertTrue(build_profiles.ini_settings_allowed([{k: v for k, v in ok.items() if k not in ("untouched", "mac")}]))
+        self.assertTrue(build_profiles.ini_settings_allowed([{**plain, "once": False}, {**plain, "values": {"guid": "{0A1B}", "text": "a {b} c"}}]))
+        for bad in (
+                # Nightforge up to 0.3.7 would set these at every start: it knows the root and not "once".
+                {**ok, "root": "WinAppDataLocal"}, {**plain, "once": True},
+                {**ok, "once": "yes"}, {**ok, "once": 1},
+                # What belongs to starting values, on an entry set at every start.
+                {**plain, "values": {"limit": "{frameLimit}"}}, {**plain, "untouched": {"windowed": "y"}}, {**plain, "mac": {"chip": 5}},
+                {**ok, "once": False},
+                # A name in braces the app doesn't know switches the entry off there.
+                {**ok, "values": {"FrameRateLimit": "{framelimit}"}}, {**ok, "values": {"x": "{screenRate}"}}, {**ok, "values": {"x": "{}"}},
+                {**ok, "untouched": {}}, {**ok, "untouched": {"a=b": "1"}}, {**ok, "untouched": {"k": "1\nx=2"}}, {**ok, "untouched": ["Low"]},
+                {**ok, "mac": {}}, {**ok, "mac": {"cores": 16}}, {**ok, "mac": {"gpuCores": "16"}}, {**ok, "mac": {"gpuCores": 0}},
+                {**ok, "mac": {"memoryGB": 24.0}}, {**ok, "mac": {"chip": True}}, {**ok, "mac": [5, 16, 24]},
+                {**ok, "mac": {"maxScreenPixels": 0}}, {**ok, "mac": {"maxScreenPixels": "1920x1080"}}):
+            self.assertFalse(build_profiles.ini_settings_allowed([bad]), bad)
+
+    def test_starting_values_names_match_the_app(self):
+        """What the app fills in and what it reads of a Mac, by the names in its sources."""
+        source = (ROOT / "Sources" / "Nightforge" / "StartingValues.swift").read_text()
+        for placeholder in build_profiles.INI_PLACEHOLDERS:
+            self.assertIn(f'= "{placeholder}"', source, placeholder)
+        profiles = (ROOT / "Sources" / "Nightforge" / "Profiles.swift").read_text()
+        needs = profiles[profiles.index("struct MacNeeds"):]
+        needs = needs[:needs.index("}")]
+        self.assertEqual(set(re.findall(r"var (\w+): Int\?", needs)), set(build_profiles.INI_MAC_NEEDS))
+        self.assertEqual({"once", "untouched", "mac"},
+                         set(re.findall(r"var (\w+):", profiles[profiles.index("struct IniSetting"):profiles.index("struct MacNeeds")])))
+
     def test_resolution(self):
         fields = {"root": "WinAppDataLocal", "path": "2K Games/Mafia II/Saves/videoconfig.cfg",
                   "fields": {"width": 2, "height": 3, "fullscreen": 4}}

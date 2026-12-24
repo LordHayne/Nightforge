@@ -86,6 +86,10 @@ Ragnarök, 23.12.): Sonys Zusatzprogramm wird weggelassen, das Bild bleibt beim 
 - [ ] **Das Spiel bleibt auf dem Bildschirm, auf dem Nightforge steht**, auch mit offenem MacBook am Fernseher: Wine sieht im Konsolenmodus nur diesen, und das
       MacBook-Display geht beim Spielen aus (`docs/TODO.md`).
 - [ ] **Leistungsanzeige im laufenden Spiel sofort schalten**, auf jedem Grafikweg (`docs/TODO.md`).
+- [ ] **Grafikstufe vor dem ersten Start** (`claude/grafikstufe-04`, 24.12.): Ein Profil kann einem Spiel Startwerte in seine eigene Einstellungsdatei
+      legen, einmal und nie über eine Wahl des Spielers, nur auf dem Mac und Schirm, für die sie gemessen sind. Gebaut und mit Tests; der Eintrag für
+      God of War (begann auf „Low“; „High“ mit FSR 3 „Performance“) liegt auf `claude/grafikstufe-eintrag-04`; dass das Spiel die Werte
+      annimmt, ist am 24.12. gezeigt. Er kommt erst mit oder nach 0.4.0 in die Liste (`docs/ENTWURF-GRAFIKSTUFE.md`).
 - [ ] **Aus dem Fernsehtest vom 23.12., noch in 0.4.0:** Menü im Spiel kleiner (gewählt und eingespielt: die Karte oben rechts), Leistungsanzeige sofort im
   laufenden Spiel schalten (eingespielt, nicht live gesehen), Einstellungen direkt mit dem Pad, alle Tastenhinweise geprüft (`docs/TODO.md`, „Controller und Menü nach dem Fernsehtest“).
 
