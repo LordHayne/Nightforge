@@ -6092,3 +6092,11 @@ wird angepasst.
 - **`engine/patches`:** Die Patches werden in Glob-Reihenfolge angewendet (`frame-log` baut auf `metalfx-fit-window`
   auf, sortiert aber davor). Nummerieren und eine README mit Upstream-Stand anlegen; ein Umbenennen löst auf `main`
   einen neuen Grafik-Build aus.
+
+## Audit 0.4: Konsolenmodus mit dem Controller (24.12., `docs/AUDIT-0.4-KONSOLE.md`)
+
+- [ ] Am Gerät prüfen: „Konsolenmodus?“ mit ○ ablehnen, eine Minute warten, sie bleibt weg.
+- [ ] Am Gerät prüfen: mit offenen Updates zweimal △ (Liste auf, Liste zu).
+- [ ] Thomas: R1 bis R5 aus der Befundliste (Tour-Satz zu L1/R1, „Details“ auf der Startseite, L1/R1 an den Reitern, △ und
+  ⧉ auf der Spielseite, ○ in der Ein/Aus-Rückfrage).
+- [ ] Niedrig: „○ Zu den Spielen“ auf den Seiten der Ersteinrichtung; nach der Update-Liste steht die Hervorhebung am Ring.
