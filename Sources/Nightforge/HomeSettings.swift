@@ -19,16 +19,10 @@ struct HomeSettingsForm: View {
             Section {
                 ForEach(HomeSources.Source.allCases.filter(\.isChoosable)) { source in
                     Toggle(isOn: binding(source)) {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(source.title)
-                            if let note = source.note {
-                                Text(note)
-                                    .font(size: 10)
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
+                        Text(source.title)
                     }
                     .padFocus("settings.home.\(source.rawValue)", toggle: binding(source))
+                    .rowHint("settings.home.\(source.rawValue)", source.note)
                 }
             } header: {
                 SectionTitle(L10n.t("Home"))

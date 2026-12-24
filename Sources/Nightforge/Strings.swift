@@ -205,14 +205,34 @@ enum L10n {
             "Nutzt %@: Online-Spiel damit geht auf dem Mac nicht, Einzelspieler meistens schon.",
         "Opens a problem report on GitHub, filled in with the game and its settings. GitHub gets that as the page opens; it's public only once you submit it. The error lines from the last start go on your clipboard, to paste if you want.":
             "Öffnet einen Problembericht auf GitHub, ausgefüllt mit dem Spiel und seinen Einstellungen. GitHub erhält das schon beim Öffnen der Seite, öffentlich wird er erst, wenn du ihn abschickst. Die Fehlerzeilen des letzten Starts legt Nightforge in die Zwischenablage, zum Einfügen, wenn du willst.",
-        "This game uses %@. DXMT translates DirectX 10/11 straight to Metal and is usually faster; DXVK takes a detour through Vulkan and works with more games. Automatic switches by itself if a game doesn't start.":
-            "Dieses Spiel nutzt %@. DXMT übersetzt DirectX 10/11 direkt in Metal und ist meist schneller; DXVK nimmt den Umweg über Vulkan und läuft mit mehr Spielen. Automatisch wechselt von selbst, wenn ein Spiel nicht startet.",
-        "This game uses %@. DXVK is usually faster; WineD3D runs some older games DXVK can't. Automatic switches by itself if a game doesn't start.":
-            "Dieses Spiel nutzt %@. DXVK ist meist schneller; WineD3D bringt manche ältere Spiele zum Laufen, die mit DXVK nicht gehen. Automatisch wechselt von selbst, wenn ein Spiel nicht startet.",
         "Advanced": "Erweitert",
         "CrossOver, Whisky and your own Wine": "CrossOver, Whisky und eigenes Wine",
-        "Nightforge brings everything it needs. Fill this in only to also show games from CrossOver or Whisky bottles: leave Wine empty for CrossOver, or enter the path to the wine binary of Whisky or your own Wine.":
-            "Nightforge bringt alles selbst mit. Nur ausfüllen, wenn auch Spiele aus CrossOver- oder Whisky-Bottles erscheinen sollen: Wine leer lassen für CrossOver, sonst den Pfad zur wine-Datei von Whisky oder deinem eigenen Wine eintragen.",
+        "Takes the Mac version when it runs on current Macs.":
+            "Nimmt die Mac-Version, wenn sie auf aktuellen Macs läuft.",
+        "Steam's Mac version, without any Windows translation. Its graphics settings are in the game itself.":
+            "Die Mac-Version von Steam, ganz ohne Windows-Übersetzung. Ihre Grafikeinstellungen stehen im Spiel selbst.",
+        "The Windows version, through Wine.":
+            "Die Windows-Version, über Wine.",
+        "Switches by itself if a game doesn't start.":
+            "Wechselt von selbst, wenn ein Spiel nicht startet.",
+        "This game uses %@. Automatic switches by itself if a game doesn't start.":
+            "Dieses Spiel nutzt %@. Automatisch wechselt von selbst, wenn ein Spiel nicht startet.",
+        "Translates DirectX 10/11 straight to Metal. Usually faster.":
+            "Übersetzt DirectX 10/11 direkt in Metal. Meist schneller.",
+        "Goes through Vulkan. Usually faster.":
+            "Geht über Vulkan. Meist schneller.",
+        "Takes a detour through Vulkan and works with more games.":
+            "Nimmt den Umweg über Vulkan und läuft mit mehr Spielen.",
+        "Runs some older games that DXVK can't.":
+            "Bringt manche ältere Spiele zum Laufen, die mit DXVK nicht gehen.",
+        "Apple's own way, also for DirectX 12.":
+            "Apples eigener Weg, auch für DirectX 12.",
+        "Filled in on GitHub, which gets it as the page opens. It's public only once you submit it.":
+            "Ausgefüllt auf GitHub. GitHub erhält die Angaben beim Öffnen, öffentlich werden sie erst, wenn du abschickst.",
+        "Where your CrossOver or Whisky bottles are.":
+            "Wo deine Bottles aus CrossOver oder Whisky liegen.",
+        "Leave it empty for CrossOver. For Whisky or your own Wine, the path to its wine file.":
+            "Für CrossOver leer lassen. Für Whisky oder dein eigenes Wine der Pfad zur wine-Datei.",
         "Low Power Mode is on – games run much slower with it.": "Der Stromsparmodus ist an – Spiele laufen damit deutlich langsamer.",
         "Your Mac is very warm right now. Games run slower then.": "Dein Mac ist gerade sehr warm. Spiele laufen dann langsamer.",
         "The charger gives only %@ W – too little for games: the battery drains while you play. A stronger one helps.":
@@ -274,10 +294,6 @@ enum L10n {
         "Remove the Windows version of %@?": "Windows-Version von %@ entfernen?",
         "Nightforge uses the Mac version of this game now. Removing the Windows version frees %@; you can switch back and download it again any time.":
             "Nightforge nutzt jetzt die Mac-Version dieses Spiels. Das Entfernen der Windows-Version gibt %@ frei; du kannst jederzeit zurückwechseln und sie wieder herunterladen.",
-        "Mac runs Steam's native Mac version through Steam for Mac, without any Windows translation; its graphics settings are in the game itself. Windows runs the Windows version through Wine. Automatic takes the Mac version when it runs on current Macs.":
-            "Mac startet die echte Mac-Version über Steam für Mac, ganz ohne Windows-Übersetzung; ihre Grafikeinstellungen findest du im Spiel selbst. Windows startet die Windows-Version über Wine. Automatisch nimmt die Mac-Version, wenn sie auf aktuellen Macs läuft.",
-        "Mac runs Steam's native Mac version through Steam for Mac, without any Windows translation. Windows runs the Windows version through Wine. Automatic takes the Mac version when it runs on current Macs.":
-            "Mac startet die echte Mac-Version über Steam für Mac, ganz ohne Windows-Übersetzung. Windows startet die Windows-Version über Wine. Automatisch nimmt die Mac-Version, wenn sie auf aktuellen Macs läuft.",
         "Steam for Mac": "Steam für Mac",
         "%@ has a Mac version. It runs without any Windows translation, so it usually looks and runs better. To get it, Nightforge sets up Valve's Steam for Mac – once, in a few minutes.":
             "%@ gibt es auch als Mac-Version. Sie läuft ganz ohne Windows-Übersetzung und sieht deshalb meist besser aus und läuft flüssiger. Dafür richtet Nightforge Valves Steam für Mac ein – einmalig, in wenigen Minuten.",
@@ -357,8 +373,6 @@ enum L10n {
         "Launch Options": "Startparameter",
         "Program": "Programm",
         "Which of the game's programs starts. Automatic: %@.": "Welches Programm des Spiels startet. Automatisch: %@.",
-        "D3DMetal draws its DirectX 12 version.": "D3DMetal zeichnet seine DirectX-12-Fassung.",
-        "D3DMetal, Apple's own, runs it too.": "D3DMetal, Apples eigenes, kann es auch.",
         "e.g. -dx11 -skipintro": "z. B. -dx11 -skipintro",
         "Passed straight to the game at launch.": "Werden beim Start direkt an das Spiel übergeben.",
         "Cancel": "Abbrechen",
@@ -550,8 +564,6 @@ enum L10n {
 
         "Automatic": "Automatisch",
         "Graphics": "Grafik",
-        "How DirectX 10/11 reaches the Mac's graphics. DXMT translates straight to Metal and is usually faster; DXVK takes a detour through Vulkan and works with more games.":
-            "Wie DirectX 10/11 zur Grafik des Mac kommt. DXMT übersetzt direkt nach Metal und ist meist schneller; DXVK nimmt den Umweg über Vulkan und läuft mit mehr Spielen.",
 
         "Performance HUD in games": "Leistungsanzeige in Spielen",
         "Frames per second and frame times. Can be switched in the menu during a game, too.":
@@ -606,13 +618,14 @@ enum L10n {
         "Button labels": "Tastensymbole",
         "Open Nightforge with the controller's button": "Nightforge mit der Controller-Taste öffnen",
         "Works – a short press goes to Home here, in a game it's macOS's": "Funktioniert – ein kurzer Druck führt hier zur Startseite, im Spiel gehört sie macOS",
-        "Hold the PS or Xbox button to open Nightforge, press it briefly to go to Home while Nightforge is in front. Set up once: first in System Settings, then macOS asks whether Nightforge may have the button.": "PS- oder Xbox-Taste lange drücken öffnet Nightforge, kurz drücken führt zur Startseite, solange Nightforge vorn ist. Einmal einrichten: zuerst in den Systemeinstellungen, dann fragt macOS, ob Nightforge die Taste verwenden darf.",
+        "Hold the PS or Xbox button to open Nightforge. Set up once: first in System Settings, then macOS asks whether Nightforge may have the button.":
+            "PS- oder Xbox-Taste lange drücken öffnet Nightforge. Einmal einrichten: zuerst in den Systemeinstellungen, dann fragt macOS, ob Nightforge die Taste bekommen darf.",
         "More": "Mehr",
         "Add to Applications": "Zu den Programmen hinzufügen",
         "Like my controller": "Wie mein Controller",
         "No account. No telemetry. No background service.": "Kein Konto. Keine Telemetrie. Kein Hintergrunddienst.",
-        "Nightforge sends nothing by itself. A problem report opens on GitHub, filled in with the game and its settings – GitHub gets that as the page opens, it's public only once you submit it. Error lines stay on your clipboard until you paste them.":
-            "Nightforge sendet nichts von selbst. Ein Problembericht öffnet sich ausgefüllt auf GitHub, mit dem Spiel und seinen Einstellungen – GitHub erhält das schon beim Öffnen, öffentlich wird er erst, wenn du ihn abschickst. Fehlerzeilen bleiben in deiner Zwischenablage, bis du sie einfügst.",
+        "A report opens on GitHub, filled in with the game and its settings. GitHub gets that as the page opens, it's public only once you submit it.":
+            "Ein Bericht öffnet sich ausgefüllt auf GitHub, mit dem Spiel und seinen Einstellungen. GitHub erhält das beim Öffnen, öffentlich wird er erst, wenn du ihn abschickst.",
         "Nightforge is free software under the GPL-3.0. It stands on these projects – thank you to everyone behind them. Their licence files ship inside the app.":
             "Nightforge ist freie Software unter der GPL-3.0. Es baut auf diesen Projekten auf – danke an alle, die dahinterstehen. Ihre Lizenzdateien liegen in der App.",
         "Built on": "Gebaut auf",
@@ -1107,8 +1120,8 @@ enum L10n {
         "Turn it on again to carry on.": "Schalte ihn wieder ein, dann geht es weiter.",
         "%@: battery at %ld%%": "%@: Akku bei %ld %%",
         "Time to charge it soon.": "Bald aufladen.",
-        "Press both sticks and hold them for 2 seconds: Nightforge's menu comes over the game – continue, quit the game (also one that hangs) or go to Nightforge.":
-            "Beide Sticks drücken und 2 Sekunden halten: Nightforges Menü kommt über das Spiel – weiterspielen, das Spiel beenden (auch wenn es hängt) oder zu Nightforge.",
+        "Press both sticks and hold them for 2 seconds: continue, quit the game (also one that hangs) or go to Nightforge.":
+            "Beide Sticks drücken und 2 Sekunden halten: weiterspielen, das Spiel beenden (auch wenn es hängt) oder zu Nightforge.",
         "%@ this time · %@ in total": "%@ diesmal · %@ insgesamt",
         "How did it run?": "Wie lief es?",
         "Ran well": "Lief gut",
@@ -1226,8 +1239,8 @@ enum L10n {
         "Not everything could be deleted (%@). The rest is still there – try again, or delete it in Finder.":
             "Nicht alles ließ sich löschen (%@). Der Rest ist noch da – versuch es noch einmal oder lösch ihn im Finder.",
         "Measuring …": "Wird gemessen …",
-        "Deletes the game engine, the Windows environment with its games, the caches and the settings. Saves that are only on this Mac are copied to Documents first.":
-            "Löscht die Spiel-Engine, die Windows-Umgebung mit ihren Spielen, die Caches und die Einstellungen. Spielstände, die nur auf diesem Mac liegen, werden vorher nach „Dokumente“ kopiert.",
+        "Deletes the engine, the Windows environment with its games, caches and settings. Saves only on this Mac are copied to Documents first.":
+            "Löscht Engine, Windows-Umgebung mit ihren Spielen, Caches und Einstellungen. Spielstände nur auf diesem Mac kommen vorher nach „Dokumente“.",
         "Remove Nightforge completely?": "Nightforge komplett entfernen?",
         "Remove Everything": "Alles entfernen",
         "Nothing was removed": "Nichts wurde entfernt",
@@ -1695,7 +1708,8 @@ enum L10n {
         "Mouse speed": "Mausgeschwindigkeit",
         "Goes by the size of the screen. In the middle, Nightforge's own speed.":
             "Richtet sich nach der Größe des Bildschirms. In der Mitte gilt Nightforges Tempo.",
-        "Touchpad: one finger moves the pointer, press to click, two fingers scroll, press with two for a right click. Other controllers: right stick and right trigger while another app is in front.": "Touchpad: Ein Finger bewegt den Zeiger, Drücken klickt, zwei Finger scrollen, mit zwei Fingern drücken ist der Rechtsklick. Andere Controller: rechter Stick und rechter Trigger, solange ein anderes Programm vorn ist.",
+        "One finger on the touchpad moves the pointer, a press clicks, two fingers scroll. Other controllers: right stick and right trigger.":
+            "Ein Finger auf dem Touchpad bewegt den Zeiger, Drücken klickt, zwei Finger scrollen. Andere Controller: rechter Stick und rechter Trigger.",
         "Allowed. The controller reaches Steam's windows and questions from macOS.": "Erlaubt. Der Controller erreicht Steams Fenster und Fragen von macOS.",
         "Steam's windows and questions from macOS need the Accessibility permission. Turn it on once with a mouse or trackpad; after that it works from the couch.": "Steams Fenster und Fragen von macOS brauchen das Recht „Bedienungshilfen“. Schalte es einmal mit Maus oder Trackpad ein, danach geht es vom Sofa aus.",
         "Allow …": "Erlauben …",
