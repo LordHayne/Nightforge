@@ -21,13 +21,21 @@ enum PlayPermit {
 
     /// Hidden switches until they have been measured in games (docs/TODO.md, „Direkt aufs Display“). The look reads a
     /// method of macOS's that isn't public: the player allowed it for tests on 3.11.2026.
-    static let lookKey = "direct.look", clearKey = "direct.clear", framesKey = "play.frames"
+    static let lookKey = "direct.look", clearKey = "direct.clear"
+
+    /// Measuring frames while a game is played: not in the finished build, not even the switch's name (as
+    /// GameTest.measuresPlay; the user, 15.11.2026).
+    #if !NIGHTFORGE_RELEASE
+    static let framesKey = "play.frames"
+    #endif
 
     static func allows(defaults: UserDefaults = .standard) -> Allows {
         var allows: Allows = .display
         if defaults.bool(forKey: lookKey) { allows.insert(.look) }
         if defaults.bool(forKey: clearKey) { allows.insert(.clear) }
+        #if !NIGHTFORGE_RELEASE
         if defaults.bool(forKey: framesKey) { allows.insert(.frames) }
+        #endif
         return allows
     }
 
