@@ -21,8 +21,9 @@ struct PadRulesTest {
         let source = (try? String(contentsOfFile: "Sources/Nightforge/InputRouter.swift", encoding: .utf8)) ?? ""
         func has(_ text: String, _ what: String) { check(source.contains(text), what) }
         has("guard self?.reach != Reach.none, self?.curtainCovers != true else { return }", "A presses nothing under the curtain")
-        has("|| model.showsLauncherCards || model.signingIn != nil || model.padKeyboard != nil\n            || curtainCovers",
+        has("|| model.signingIn != nil || model.padKeyboard != nil || curtainCovers || model.showsTour {\n            open.insert(.other)",
             "X, Y, ☰, L1, R1, L2 and R2 count it as something open")
+        has("private var panelOpen: Bool { !panels.isEmpty }", "and any of those keeps the levels' buttons off")
         has("if curtainCovers { return true }  // a direction held", "the d-pad and the stick stop at it")
         has("|| keyboardHasPad || curtainCovers", "⧉ too")
         has("model?.padKeyboard == nil && !curtainCovers ? Self.stickSpeed(y)", "and the right stick's scrolling")
@@ -210,6 +211,13 @@ struct PadRulesTest {
         check(!PadRules.actsOnGames(inFront: true, sheet: false, panel: true), "not behind the downloads panel, a list or a big screenshot")
         check(!PadRules.actsOnGames(inFront: true, sheet: true, panel: false), "not behind a sheet")
         check(!PadRules.actsOnGames(inFront: false, sheet: false, panel: false), "not with a game in front")
+        // Y opens the updates' list and closes it again; anything else in front still keeps it quiet.
+        check(PadRules.yActs(inFront: true, sheet: false, panels: []), "the levels free: Y acts")
+        check(PadRules.yActs(inFront: true, sheet: false, panels: .updates), "in front of the updates' list: Y closes it")
+        check(!PadRules.yActs(inFront: true, sheet: false, panels: .downloads), "not behind the downloads' list")
+        check(!PadRules.yActs(inFront: true, sheet: false, panels: [.updates, .other]), "not with more in front than the list")
+        check(!PadRules.yActs(inFront: true, sheet: true, panels: .updates), "not behind a dialog")
+        check(!PadRules.yActs(inFront: false, sheet: false, panels: []), "not with a game in front")
         curtain()
 
         // Home: ↓ to the game's buttons, ↑ to the top bar, sideways the games; back the way it came.
