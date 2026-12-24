@@ -78,8 +78,8 @@ final class InputRouter {
             let plain = event.modifierFlags.intersection([.command, .control, .option]).isEmpty
             let command = event.modifierFlags.intersection([.command, .control, .option]) == .command
             let handled = MainActor.assumeIsolated {
-                if plain, ConsoleOpening.shared.takesPresses {
-                    ConsoleOpening.shared.skip()
+                if plain, Self.veiled {
+                    Self.liftVeil()
                     return true
                 }
                 if command, chars.lowercased() == "f", self?.curtainCovers != true {
@@ -159,7 +159,7 @@ final class InputRouter {
     /// The curtain lies over the levels (PadRules.curtainCovers): nothing under it is reached.
     /// Nor under console mode's opening, whose end any press is.
     private var curtainCovers: Bool {
-        PadRules.curtainCovers(raised: GameBackdrop.isRaised, overlay: GameOverlay.isOpen) || ConsoleOpening.shared.takesPresses
+        PadRules.curtainCovers(raised: GameBackdrop.isRaised, overlay: GameOverlay.isOpen) || Self.veiled
     }
 
     private var reach: Reach {
@@ -626,7 +626,7 @@ final class InputRouter {
         pad.buttonB.pressedChangedHandler = { [weak self] _, _, pressed in
             guard pressed else { return }
             MainActor.assumeIsolated {
-                if ConsoleOpening.shared.takesPresses { return }
+                if Self.veiled { return }
                 if self?.answerQuestion(.cancel) == true { return }
                 // A store's own window has the front while it signs in: B still takes the stage down.
                 guard let self, let model = self.model, self.reach != .none || model.signingIn != nil || model.curtainEscapeOpen, !self.keyboardHasPad else { return }
@@ -718,7 +718,7 @@ final class InputRouter {
     private func watchHold(_ pad: GCExtendedGamepad) {
         let now = ProcessInfo.processInfo.systemUptime
         if reach == .app { lastPadUse = now }
-        if ConsoleOpening.shared.phase != .none, reach == .app, Self.pressed(pad) { ConsoleOpening.shared.skip() }
+        if reach == .app, Self.pressed(pad) || (ConsoleRest.shared.on && Self.inUse(pad)) { Self.liftVeil() }
         if Self.inUse(pad) {
             Self.padUse = now
             GameOverlay.padHeard()
@@ -1148,6 +1148,14 @@ final class InputRouter {
         }
     }
 
+    /// Console mode's opening or its rest picture stands before the page: a press ends it and does nothing else.
+    private static var veiled: Bool { ConsoleOpening.shared.takesPresses || ConsoleRest.shared.takesPresses }
+
+    private static func liftVeil() {
+        ConsoleOpening.shared.skip()
+        ConsoleRest.shared.end()
+    }
+
     /// Seconds since anyone touched the pad, the mouse or the keyboard.
     static var secondsSinceUse: TimeInterval {
         let any = CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: CGEventType(rawValue: ~0)!)
@@ -1160,7 +1168,7 @@ final class InputRouter {
 
     /// Seconds since the mouse or trackpad itself moved, clicked or scrolled: the hardware's own
     /// events, not a pointer a game moves (Wine warps it) nor the screens rearranged under it.
-    private static var mouseIdle: TimeInterval {
+    static var mouseIdle: TimeInterval {
         [CGEventType.mouseMoved, .leftMouseDragged, .leftMouseDown, .rightMouseDown, .scrollWheel]
             .map { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) }
             .min() ?? .infinity

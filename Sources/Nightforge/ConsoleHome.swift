@@ -147,11 +147,13 @@ struct ConsoleMove<Value: Equatable>: ViewModifier {
     }
 }
 
-/// The chosen game's name, its line and its button.
-private struct ConsoleHero: View {
+/// The chosen game's name, its line and its button; on the game's own page Options and More beside it, and above them what
+/// stands in its way or asks for a decision.
+struct ConsoleHero: View {
     let game: Game
     let role: LibraryModel.HomeRole
     let metrics: ConsoleMetrics
+    var onPage = false
     @EnvironmentObject private var model: LibraryModel
     @State private var logo: NSImage?
     @State private var looked = false
@@ -178,12 +180,33 @@ private struct ConsoleHero: View {
             }
             .frame(height: m(190), alignment: .bottomLeading)
             .accessibilityLabel(game.name)
-            ConsoleStatus(game: game, role: role, metrics: m)
-                .frame(maxWidth: m(900), alignment: .leading)
-                .padding(.top, m(16))
+            if !onPage || game.antiCheatBlock == nil {  // said in full right below there
+                ConsoleStatus(game: game, role: role, metrics: m)
+                    .frame(maxWidth: m(900), alignment: .leading)
+                    .padding(.top, m(16))
+            }
+            if onPage, GameDetail.asks(game, model) {
+                GameDetail(game: game, compact: false, part: .asks)
+                    .environment(\.textScale, m.type(20) / 13)
+                    .padding(.top, m(26))
+            }
             HStack(spacing: m(26)) {
-                PlayButton.of(game, model: model, console: m)
-                    .tourPlaySpot()
+                if onPage {
+                    PlayButton.of(game, model: model, console: m)
+                        .padFocus("play", cornerRadius: m(38), preferred: true, activate: { model.primaryAction() })
+                        .tourPlaySpot()
+                    if game.install != .inStore {
+                        ConsoleSideButton(title: L10n.t("Options"), id: "detail.options", metrics: m) { model.showingOptions = true }
+                        ConsoleSideButton(title: L10n.t("More"), id: "detail.more", metrics: m) {
+                            guard let index = model.games.firstIndex(where: { $0.holds(game.id) }) else { return }
+                            model.openQuickMenu(at: index, byPad: PadFocus.shared.focused == "detail.more")
+                        }
+                        .anchorPreference(key: GameMenuAnchor.self, value: .bounds) { model.quickMenu.map(game.holds) == true ? $0 : nil }
+                    }
+                } else {
+                    PlayButton.of(game, model: model, console: m)
+                        .tourPlaySpot()
+                }
                 PlayerUpdateNote(game: game, updater: model.playerUpdates)
                     .environment(\.textScale, m.type(22) / 13)
             }
@@ -246,6 +269,7 @@ struct ConsoleStatus: View {
 
     /// "Continue playing · 4 minutes ago · 57 min."
     static func standing(_ game: Game, role: LibraryModel.HomeRole) -> (lead: String, rest: String?) {
+        if game.install == .inStore { return (game.storePrice ?? game.provider.label, game.metascore.map { "Metascore \($0)" }) }
         if game.isVROnly { return ("", L10n.t("VR game. Nightforge can't use a headset yet.")) }
         if let block = game.antiCheatBlock { return ("", CoverCard.blockHelp(block)) }
         let played = [game.lastPlayed.map(Format.relative), game.playtimeMinutes.flatMap { $0 > 0 ? Format.playtime($0) : nil }].compactMap { $0 }

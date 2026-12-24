@@ -35,7 +35,9 @@ am Fernseher; ruckelt etwas, wird es einfacher und nicht länger.
 
 **Stand 24.12., 03:00:** Gebaut sind A (Variante A, Thomas 02:11), B und die Bibliothek mit sieben Covern, dazu D und E auf diesen beiden Seiten, C (der Vorhang steht
 auf demselben Bild wie die Startseite, es blenden nur Text und Reihe), F (Feder, schneller beim Halten, die Reihe gibt am Rand nach, L1 und R1 schieben die Seite),
-G (Haptik) und I (Gute Nacht). Gesehen sind bisher nur gezeichnete Bilder und Tests, nicht der Fernseher. Es fehlen H und Spielseite, Suche, Einstellungen in derselben Sprache.
+G (Haptik) und I (Gute Nacht). Am MacBook gesehen: Startseite und Eröffnung in der eingespielten Fassung (24.12., 03:06). Der Fernseher steht noch aus.
+Gebaut und gezeichnet, noch nicht eingespielt: H (Ruhebild, `ConsoleRest`), die Spielseite (`ConsoleGame`: erster Bildschirm wie die Startseite, der Rest
+darunter) und die Einstellungen mit den Bereichen als Liste links (L1 und R1 wechseln). Die Suche steht schon in dieser Sprache.
 
 Abgleich mit K1 bis K10: K1 und K9 deckt der Sofa-Test unten ab. K2 bleibt das harte Kriterium (Steams Fragen). K4 ist erledigt. K6 steht in Abschnitt 5, Punkt 6.
 

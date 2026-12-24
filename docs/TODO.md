@@ -89,7 +89,8 @@ Fernseher (1,35). Auf 1080p ist es ein Drittel des Bildes breit.
 Thomas hat die Karte oben rechts gewählt (22:54, `docs/ENTWURF-OVERLAY.md` Abschnitt 10).
 - [ ] Geschrieben: ein Viertel der Breite, eine Liste, keine Kästen. „Bildschirmfoto“ nur mit der Erlaubnis, „Gilt ab dem nächsten Start.“
       nur unter dem, was gerade geändert wurde. Noch bauen, ansehen, am Fernseher zeigen.
-- [ ] Wo man die Erlaubnis für Bildschirmfotos gibt, steht damit nirgends mehr. Ein Platz in den Einstellungen fehlt.
+- [ ] Die Erlaubnis für Bildschirmfotos gibt man in Einstellungen › Controller › Im Spiel (`ScreenshotAccess`, gebaut 24.12.). Live ansehen: macOS fragt,
+      nach der Erlaubnis steht im Menü des Spiels „Bildschirmfoto“.
 
 **Ein Spiel öffnet eine Webseite** (God of War, 23.12. 22:55): Das Spiel öffnete die PlayStation-Seite in Chrome und wartete darauf. Nightforge hielt
 Chrome für eine App, die sich vordrängt, hob den Vorhang und holte nach 5 Sekunden das Spiel zurück. Am Fernseher sah man kurz den Schreibtisch und
@@ -128,6 +129,14 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
       `ConsoleGive`, `PadRules.repeatPause`, `PadHapticRules`, `ConsoleOpening.close`). Live ansehen: Bild bleibt beim Start und beim Zurückkommen
       stehen (am MacBook mit Kerbe rückt es um rund 3 %, am Fernseher nicht), Reihe gibt am Rand nach, zwei Stöße beim Beenden, „Mac schlafen legen“ schließt
       mit dem Licht und lässt sich in der ersten Sekunde mit einer Taste abbrechen. Schlafen selbst prüft Thomas.
+- [ ] **Ruhebild** (Plan H, `ConsoleRest`): Nach fünf Minuten ohne Eingabe wird die Seite schwarz, nur Uhr und N stehen da, alle 40 Sekunden an einem anderen
+      Platz. Eine Taste holt die Seite zurück und tut sonst nichts. Der Bildschirm schläft danach wie in macOS eingestellt. Nicht im Spiel, nicht über
+      einem Blatt, nicht im Fenster. Live ansehen: kommt nach fünf Minuten, jede Taste, Stick und Maus beenden es.
+- [ ] **Spielseite in der Konsolensprache** (`ConsoleGame`): erster Bildschirm mit Bild, Name, einer Zeile, „Spielen“, „Optionen“, „Mehr“ und den Bildern des
+      Spiels, alles Weitere darunter. Was im Weg steht oder eine Entscheidung braucht, bleibt oben (`GameDetail.asks`). Live ansehen: ↓ und ↑, ein Spiel
+      mit Anti-Cheat, ein nicht geladenes, eines ohne Bilder.
+- [ ] **Einstellungen im Konsolenmodus** (`SettingsView`): die vier Bereiche als Liste links mit der Lichtnaht, L1 und R1 wechseln, rechts die Zeilen. Am
+      Schreibtisch bleibt die Leiste oben. Live ansehen: Wechsel mit L1 und R1, mit ← in die Liste und mit → zurück.
 - [ ] **Hinweise nur beim fokussierten Eintrag** (Thomas 01:34, zugesagt 01:35): Zeilen zeigen Titel und Wert, die Erklärung erscheint beim Fokus oder unter der
       Maus. Warnungen und Zustände bleiben immer sichtbar. Einstellungen und Spiel-Einstellungen sind gebaut (`claude/hinweise-tour-fertig-04`,
       `RowHint.swift`, eine feste Zeile am Fuß des Blatts, `tests/RowHintTest`); offen: der Rest der Oberfläche und die Live-Probe mit Pad und Maus.

@@ -63,8 +63,9 @@ wenn sie einer Version zugeordnet sind.
 **Entschieden (Thomas 23.12.): „Gleich 0.4.0“.** 0.3.8 entfällt, sein Inhalt steckt in 0.4.0. Bis zum Release kommen nur noch Fehlerbehebungen
 dazu (`docs/TODO.md`, „Release 0.4.0“; Live-Runde: `docs/RELEASE-0.4.0-LIVE.md`). Aus dem ersten Fernsehtest (God of War
 Ragnarök, 23.12.): Sonys Zusatzprogramm wird weggelassen, das Bild bleibt beim Spielen an, ein Absturzmelder zählt nicht mehr als Spielbild. VR und DXMT 0.81 folgen als eigene 0.4.x.
-- [ ] **Der Konsolenmodus hebt sich ab:** Eröffnung, Startseite und Bibliothek sind gebaut (24.12., `claude/konsole-flaeche-04`), am Fernseher noch nicht
-      gesehen, ebenso ein Bild von der Startseite bis ins Spiel, Haptik und „Gute Nacht“. Es fehlt das Ruhebild (`docs/PLAN-KONSOLENMODUS-0.4.md`, Abschnitt 1).
+- [ ] **Der Konsolenmodus hebt sich ab:** gebaut auf `claude/konsole-flaeche-04` (24.12.): Eröffnung, Startseite, Bibliothek mit Suche, Spielseite,
+      Einstellungen, ein Bild von der Startseite bis ins Spiel, Haptik, „Gute Nacht“ und Ruhebild. Am MacBook gesehen: Startseite und Eröffnung.
+      Am Fernseher steht alles noch aus (`docs/PLAN-KONSOLENMODUS-0.4.md`, Abschnitt 1).
 - [ ] **Hinweise nur beim fokussierten Eintrag** und eine **kleine Tour** beim allerersten Start: in den Einstellungen und Spiel-Einstellungen und als
       Tour gebaut, noch nicht live gesehen (`docs/TODO.md`, „Konsolenmodus von vorn bis hinten“).
 - [ ] **Ein Glas für alles** (Thomas 24.12.): Tastatur, Dialoge, Zeichen auf den Covern und Tastenhinweise im selben dunklen Glas, die Lichtnaht bleibt.

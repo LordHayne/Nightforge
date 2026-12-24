@@ -7,6 +7,8 @@ struct GameAboutSection: View {
     let game: Game
     let info: GameInfo
     var narrow = false
+    /// Not where the page has them already (ConsoleGamePage).
+    var showsPictures = true
 
     /// Anything to show: a store that knew nothing about the game leaves the page as it was.
     static func hasContent(_ info: GameInfo) -> Bool {
@@ -17,7 +19,7 @@ struct GameAboutSection: View {
         let facts = AboutRows.facts(info)
         let play = AboutRows.play(info)
         VStack(alignment: .leading, spacing: 24) {
-            if !info.screenshots.isEmpty {
+            if showsPictures, !info.screenshots.isEmpty {
                 ScreenshotStrip(game: game, screenshots: info.screenshots, height: narrow ? 118 : 150)
             }
             if let summary = info.summary {

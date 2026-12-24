@@ -164,6 +164,14 @@ func isMetal(_ c: (r: Int, g: Int, b: Int)) -> Bool { c.r > 72 && c.g > 72 && c.
         let right = last.bounds(in: list, isFrame)
         check(right.map { $0.maxX <= screen.size.width - m(84) && $0.minX > screen.size.width - m(330) } == true,
               "\(screen.name): the seventh cover ends at the right margin: \(String(describing: right))")
+
+        // The game's own page: the same button at the same place as on Home, and what the page says besides peeks in.
+        model.selectedIndex = shown(model)[0]
+        model.openDetail()
+        pixels = await page.picture("konsole-spiel-\(screen.name)")
+        let button = pixels.bounds(in: CGRect(x: 0, y: m(480) + slack, width: m(420), height: m(150)), isFrame)
+        check(button.map { abs($0.minX - m.side) <= m(16) && $0.maxY <= m(110 + 484 + 14) + slack } == true,
+              "\(screen.name): Play stands on the game's page where it stood on Home: \(String(describing: button))")
         page.close()
     }
 }
@@ -230,6 +238,43 @@ func isMetal(_ c: (r: Int, g: Int, b: Int)) -> Bool { c.r > 72 && c.g > 72 && c.
     } else { check(false, "a picture behind Home") }
 }
 
+/// The rest picture: when it comes, and that the time never stands where it stood.
+@MainActor func rest() async {
+    let plan = ConsoleRestPlan.self
+    check(!plan.rests(idle: 299, free: 9000) && plan.rests(idle: 300, free: 300), "after five minutes without a touch")
+    check(!plan.rests(idle: 3600, free: 2), "not right after an hour's game whose pad macOS didn't count")
+    let places = (0..<60).map(plan.place)
+    check(places.allSatisfy { (0..<1).contains($0.x) && (0..<1).contains($0.y) }, "always on the screen")
+    for (one, next) in zip(places, places.dropFirst()) {
+        check(abs(one.x - next.x) > 0.3, "it moves well away: \(one) → \(next)")
+    }
+    for quarter in 0..<4 {
+        let (x, y) = (Double(quarter % 2) / 2, Double(quarter / 2) / 2)
+        check(places.filter { ($0.x >= x && $0.x < x + 0.5) && ($0.y >= y && $0.y < y + 0.5) }.count >= 9, "no corner is left out (\(quarter))")
+    }
+    let rest = ConsoleRest.shared
+    rest.look(free: true, idle: 9000)
+    check(!rest.on && !rest.takesPresses, "the page only just got free: not yet")
+    let size = CGSize(width: 1920, height: 1080)
+    let host = NSHostingView(rootView: ConsoleRestFace(step: 1, metrics: ConsoleMetrics(size: size)).frame(width: size.width, height: size.height))
+    host.sizingOptions = []
+    let window = NSWindow(contentRect: CGRect(origin: CGPoint(x: -9000, y: -9000), size: size), styleMask: [.borderless], backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.contentView = host
+    host.layoutSubtreeIfNeeded()
+    await pause(300)
+    let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 1920, pixelsHigh: 1080, bitsPerSample: 8, samplesPerPixel: 4,
+                               hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+    rep.size = size
+    host.cacheDisplay(in: host.bounds, to: rep)
+    write(rep.cgImage!, "ruhebild")
+    let pixels = Pixels(rep.cgImage!)
+    check(pixels.colour(960, 1070) == (0, 0, 0) && pixels.colour(1900, 20) == (0, 0, 0), "black everywhere else, so an OLED's pixels rest")
+    let face = pixels.bounds(in: CGRect(origin: .zero, size: size)) { $0.r > 60 }
+    check(face.map { $0.width < 460 && $0.height < 300 && $0.minX > 60 && $0.maxX < 1860 } == true, "the N and the time, together and whole: \(String(describing: face))")
+    window.contentView = nil
+}
+
 /// The curtain over console mode's picture: it stays, and the N and the name stand on enough night.
 @MainActor func curtain() async {
     let size = CGSize(width: 1920, height: 1080)
@@ -274,6 +319,7 @@ struct ConsoleRenderTest {
         await pages()
         await shelves()
         await curtain()
+        await rest()
         guard failures == 0 else {
             print("\(failures) check(s) failed")
             exit(1)

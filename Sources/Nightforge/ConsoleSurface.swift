@@ -55,6 +55,12 @@ enum ConsoleSurface {
     }
 
     static func line(_ holds: (Line) -> Bool) -> Line { Line.allCases.first { $0 == .standing || holds($0) } ?? .standing }
+
+    /// The controls of a game page's first screen (ConsoleGamePage): the pad's highlight on one brings the whole screen back.
+    static func onFirstScreen(_ id: String) -> Bool {
+        ["play", "detail.options", "detail.more", "detail.tryAnyway", "detail.fullGame", "detail.newestEngine", "detail.redownload"].contains(id)
+            || id.hasPrefix("detail.shot.")
+    }
 }
 
 /// The drawing's measures (1920 × 1080) on the screen at hand: a 4K TV at full resolution takes twice as much, a

@@ -1130,6 +1130,7 @@ final class LibraryModel: ObservableObject {
                 if PictureAwake.apply(pictureStays, reason: L10n.t("Nightforge keeps the picture on while a game runs")) {
                     GameLog.note(pictureStays ? "The picture stays on: a game starts or runs" : "The picture may go off again")
                 }
+                ConsoleRest.shared.look(free: consoleRests, idle: InputRouter.secondsSinceUse)
                 let warning = chargerCheck.add(reading.source, batteryCurrent: reading.batteryCurrent)
                 if warning != chargerWarning { chargerWarning = warning }
                 await lookAtSteamOnDemand()
@@ -5181,6 +5182,12 @@ final class LibraryModel: ObservableObject {
         ConsoleOpening.shared.play(still: Self.motionReduced, ready: { FullScreen.isOn },
                                    libraryThere: { [weak self] in self.map { !$0.allGames.isEmpty || $0.showsFirstStart } ?? true },
                                    stands: { [weak self] in self?.input.feel(.opening) })
+    }
+
+    /// Console mode's page is in front with nothing going on, so it may rest (ConsoleRest). A download doesn't hold it up.
+    var consoleRests: Bool {
+        consoleSurface && NSApp.isActive && FullScreen.isOn && !gameOnScreen && launchingID == nil && signingIn == nil && padKeyboard == nil
+            && openSheets.isEmpty && !GameOverlay.isOpen && !GameBackdrop.isRaised && !showsTour && ConsoleOpening.shared.phase == .none
     }
 
     private static var motionReduced: Bool {

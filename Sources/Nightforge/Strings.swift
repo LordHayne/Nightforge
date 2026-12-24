@@ -1748,6 +1748,10 @@ enum L10n {
         "The Menu button opens a game's options, Y searches (or shows open updates), LB and RB go to Home and the library, B goes back one step. Every button: Settings › Controller.":
             "Die Menütaste öffnet die Optionen eines Spiels, Y sucht (oder zeigt offene Updates), LB und RB wechseln zwischen Startseite und Bibliothek, B geht einen Schritt zurück. Alle Tasten: Einstellungen › Controller.",
         "Nightforge's menu in a game": "Nightforges Menü im Spiel",
+        "Screenshots in a game": "Bildschirmfotos im Spiel",
+        "Needs a permission from macOS once, given with a mouse or trackpad.": "Braucht einmal die Erlaubnis von macOS, mit Maus oder Trackpad.",
+        "Nightforge then takes the picture from its menu in the game: only the game's window, saved where macOS saves its own.":
+            "Das Foto macht Nightforge aus seinem Menü im Spiel: nur das Fenster des Spiels, gesichert, wo macOS seine Bildschirmfotos ablegt.",
         "Hold %@ – both sticks pressed – for 2 seconds: continue, quit the game (also one that hangs) or go to Nightforge.":
             "%@ – beide Sticks gedrückt – 2 Sekunden halten: weiterspielen, das Spiel beenden (auch wenn es hängt) oder zu Nightforge.",
         "Tip: hold %@ to open the menu in a game": "Tipp: %@ halten öffnet im Spiel das Menü",

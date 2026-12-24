@@ -63,6 +63,10 @@ struct ConsoleSurfaceTest {
         check(ConsoleSurface.line { $0 == .battery || $0 == .noSpace } == .noSpace, "no room for the download goes before the battery")
         check(ConsoleSurface.line { $0 == .running || $0 == .hot } == .running, "a running game says so")
 
+        // A game's page: its first screen comes back whole for its own buttons, further down the page follows the highlight.
+        check(["play", "detail.options", "detail.more", "detail.shot.3", "detail.redownload"].allSatisfy(ConsoleSurface.onFirstScreen), "the first screen's buttons")
+        check(!["detail.below", "detail.store.1", "detail.thisGame.change", "top.home"].contains(where: ConsoleSurface.onFirstScreen), "what stands further down")
+
         // The drawing's measures on real screens.
         let tv = ConsoleMetrics(size: CGSize(width: 1920, height: 1080))
         check(tv.unit == 1 && tv(196) == 196 && tv.type(26) == 26, "1080p is the drawing itself")

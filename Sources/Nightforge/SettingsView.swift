@@ -45,59 +45,128 @@ struct SettingsView: View {
         _tab = State(initialValue: tab)
     }
 
+    /// Console mode's own pages show: the tabs stand as a list beside the settings, as wide as the screen allows for.
+    private var console: Bool { model.consoleSurface }
+    private static let columnWidth: CGFloat = 176
+    /// Beside the list a form gets no more than it fills (OverForm's 704 and its margins): wider, it would stand in the
+    /// middle of its half, away from the ×. Before the text's size, which scaledWidth adds.
+    private static func pageWidth(_ scale: CGFloat) -> CGFloat { min(640, 760 / scale) }
+
+    private var column: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ForEach(Array(Tab.allCases.enumerated()), id: \.element) { index, one in
+                let on = one == tab
+                Button { tab = one } label: {
+                    HStack(spacing: 12) {
+                        Capsule()
+                            .fill(Color(nsColor: BrandArt.seamBlue))
+                            .frame(width: 3, height: 18 * textScale)
+                            .opacity(on ? 1 : 0)
+                        Text(one.label)
+                            .font(size: 16, weight: .semibold)
+                            .foregroundStyle(on ? Theme.ink : Theme.muted)
+                            .lineLimit(1)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.vertical, 9)
+                    .padding(.trailing, 10)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? .isSelected : [])
+                .padFocus("settings.tab.\(index)", cornerRadius: 10, preferred: on, activate: { tab = one })
+            }
+            if model.controllerConnected {
+                HStack(spacing: 8) {
+                    ShoulderKey(model.padSymbols.shoulders[0])
+                    ShoulderKey(model.padSymbols.shoulders[1])
+                }
+                .padding(.leading, 15)
+                .padding(.top, 14)
+            }
+        }
+        .padding(.leading, 20)
+        .padding(.top, 6)
+        .scaledWidth(Self.columnWidth)
+        .animation(.easeOut(duration: 0.18), value: tab)
+    }
+
+    private var foot: some View {
+        RowHintFoot()
+            .modifier(OverForm())
+            .padding(.bottom, 8)
+    }
+
+    private var page: some View {
+        Group {
+            switch tab {
+            case .general:
+                Form {
+                    StoresSettings(part: .basic)
+                    HomeSettingsForm(sources: model.homeSources, pinned: model.pinnedHomeGames, set: model.setHomeSource) {
+                        model.movePin($0, by: $1)
+                    }
+                    GeneralSettings(part: .basic)
+                }
+                .frame(idealHeight: tabHeight)  // as tall as the others: the tabs stay where they are when one is chosen
+            case .controller: ScrollView { ControllerSettings() }
+                    .frame(idealHeight: tabHeight)  // every button's row scrolls
+            case .storage: StorageSettings()
+                    .frame(idealHeight: tabHeight)  // the list of games scrolls
+            case .advanced:
+                Form {
+                    GeneralSettings(part: .advanced)
+                    ControllerFineSettings()
+                    StoresSettings(part: .advanced)
+                    MaintenanceSettings()
+                    AboutSettings()
+                }
+                .frame(idealHeight: tabHeight)  // the list of projects scrolls
+            }
+        }
+        .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
+        .contentMargins(.horizontal, 1, for: .scrollContent)  // under the title: a wide form keeps to the middle by itself
+        .toggleStyle(GlassSwitchStyle())
+        .buttonStyle(GlassTextButtonStyle(small: true))
+        .padding(.horizontal, 8)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            GlassDialogHeader(title: L10n.t("Settings"), id: "settings") { dismiss() }
-                .modifier(OverForm())
-                .padding(.top, 28)
-            // The pad starts on the tab that's open, not on the × above; L1/R1 go through the tabs.
-            HStack(spacing: 8) {
-                if model.controllerConnected { ShoulderKey(model.padSymbols.shoulders[0]) }
-                Segmented(options: Tab.allCases.map { ($0, $0.label, nil) }, selection: tab, id: "settings.tab",
-                          preferSelected: true) { tab = $0 }
-                if model.controllerConnected { ShoulderKey(model.padSymbols.shoulders[1]) }
-            }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .modifier(OverForm())
-                .padding(.top, 14)
-                .padding(.bottom, 2)
-            Group {
-                switch tab {
-                case .general:
-                    Form {
-                        StoresSettings(part: .basic)
-                        HomeSettingsForm(sources: model.homeSources, pinned: model.pinnedHomeGames, set: model.setHomeSource) {
-                            model.movePin($0, by: $1)
-                        }
-                        GeneralSettings(part: .basic)
+            if console {
+                GlassDialogHeader(title: L10n.t("Settings"), id: "settings") { dismiss() }
+                    .padding(.leading, 35)  // over the list's words
+                    .padding(.trailing, 36)
+                    .padding(.top, 28)
+                HStack(alignment: .top, spacing: 0) {
+                    column
+                    VStack(alignment: .leading, spacing: 0) {
+                        page
+                        foot
                     }
-                    .frame(idealHeight: tabHeight)  // as tall as the others: the tabs stay where they are when one is chosen
-                case .controller: ScrollView { ControllerSettings() }
-                        .frame(idealHeight: tabHeight)  // every button's row scrolls
-                case .storage: StorageSettings()
-                        .frame(idealHeight: tabHeight)  // the list of games scrolls
-                case .advanced:
-                    Form {
-                        GeneralSettings(part: .advanced)
-                        ControllerFineSettings()
-                        StoresSettings(part: .advanced)
-                        MaintenanceSettings()
-                        AboutSettings()
-                    }
-                    .frame(idealHeight: tabHeight)  // the list of projects scrolls
                 }
+                .padding(.top, 14)
+            } else {
+                GlassDialogHeader(title: L10n.t("Settings"), id: "settings") { dismiss() }
+                    .modifier(OverForm())
+                    .padding(.top, 28)
+                // The pad starts on the tab that's open, not on the × above; L1/R1 go through the tabs.
+                HStack(spacing: 8) {
+                    if model.controllerConnected { ShoulderKey(model.padSymbols.shoulders[0]) }
+                    Segmented(options: Tab.allCases.map { ($0, $0.label, nil) }, selection: tab, id: "settings.tab",
+                              preferSelected: true) { tab = $0 }
+                    if model.controllerConnected { ShoulderKey(model.padSymbols.shoulders[1]) }
+                }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .modifier(OverForm())
+                    .padding(.top, 14)
+                    .padding(.bottom, 2)
+                page
+                foot
             }
-            .formStyle(.grouped)
-            .scrollContentBackground(.hidden)
-            .contentMargins(.horizontal, 1, for: .scrollContent)  // under the title: a wide form keeps to the middle by itself
-            .toggleStyle(GlassSwitchStyle())
-            .buttonStyle(GlassTextButtonStyle(small: true))
-            .padding(.horizontal, 8)
-            RowHintFoot()
-                .modifier(OverForm())
-                .padding(.bottom, 8)
         }
-        .scaledWidth(640)
+        .scaledWidth(console ? Self.columnWidth + Self.pageWidth(textScale) : 640)
         // Never past the window: the tab's form scrolls instead, under the title and the tabs.
         .frame(maxHeight: DialogRoom.height)
         .fixedSize(horizontal: false, vertical: true)
@@ -466,6 +535,7 @@ private struct ControllerSettings: View {
     @AppStorage(ConsoleMode.soundOnTVKey) private var consoleSound = true
     /// Looked up again whenever Nightforge comes back, from System Settings for example.
     @State private var pointerAccess = PadPointerAccess.state
+    @State private var screenshotsAllowed = ScreenshotAccess.granted
     /// Bumped when a controller comes or goes, or its battery may have changed.
     @State private var refresh = 0
     @State private var pairing = false
@@ -609,6 +679,28 @@ private struct ControllerSettings: View {
             .accessibilityElement(children: .combine)
             .padFocus("settings.overlayChord", cornerRadius: 10, activate: {})
             .rowHint("settings.overlayChord", L10n.t("Press both sticks and hold them for 2 seconds: continue, quit the game (also one that hangs) or go to Nightforge."))
+            // The menu shows its screenshot row only with the permission, and that is given with a mouse or trackpad: here.
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(L10n.t("Screenshots in a game"))
+                    if !screenshotsAllowed {
+                        Text(L10n.t("Needs a permission from macOS once, given with a mouse or trackpad."))
+                            .font(size: 12)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                Spacer(minLength: 0)
+                if screenshotsAllowed {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(Theme.sodium)
+                        .accessibilityLabel(L10n.t("Allowed"))
+                } else {
+                    Button(L10n.t("Allow …"), action: ScreenshotAccess.ask)
+                        .padFocus("settings.screenshotsAllow", cornerRadius: 15, activate: ScreenshotAccess.ask)
+                }
+            }
+            .rowHint("settings.screenshotsAllow", L10n.t("Nightforge then takes the picture from its menu in the game: only the game's window, saved where macOS saves its own."))
 
             // Every button, to look up any time. Each row takes the pad's highlight, so ↓ walks the
             // list and it scrolls along.
@@ -639,6 +731,7 @@ private struct ControllerSettings: View {
         .onReceive(NotificationCenter.default.publisher(for: .GCControllerDidDisconnect)) { _ in refresh += 1 }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             pointerAccess = PadPointerAccess.state
+            screenshotsAllowed = ScreenshotAccess.granted
         }
         .onReceive(Timer.publish(every: 30, on: .main, in: .common).autoconnect()) { _ in refresh += 1 }
     }

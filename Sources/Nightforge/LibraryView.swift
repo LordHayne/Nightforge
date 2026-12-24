@@ -64,6 +64,7 @@ struct LibraryView: View {
             }
 
             if model.consoleMode {
+                ConsoleRestView(metrics: metrics)
                 ConsoleOpeningView(metrics: metrics, opening: opening)
             }
 
@@ -345,9 +346,8 @@ struct LibraryView: View {
                         .transition(reduceMotion ? AnyTransition.opacity : AnyTransition.opacity.combined(with: .offset(x: -metrics(90))))
                 case .detail:
                     if let game = model.selected {
-                        DetailLevel(game: game)
-                            .padding(.top, metrics(14))
-                            .padding(.bottom, metrics.foot)
+                        ConsoleGamePage(game: game, metrics: metrics)
+                            .modifier(ConsoleText())
                             .modifier(SwipeLevel(route: model.route))
                             .transition(.opacity)
                     }
@@ -1496,6 +1496,10 @@ struct GameDetail: View {
     var compact = false
     /// On Home's stage: what the game is there (StarterPicks, HomeRail.stage).
     var role: LibraryModel.HomeRole?
+    /// All of it at the desk. Console mode's page has a first screen of its own (ConsoleGamePage) and takes from here what
+    /// stands in the game's way or asks for a decision, and further down the rest.
+    enum Part { case whole, asks, rest }
+    var part = Part.whole
     @EnvironmentObject private var model: LibraryModel
     /// The screen a game opens on, with more than one (GameDisplay).
     @ObservedObject private var destination = GameDisplay.destination
@@ -1511,8 +1515,19 @@ struct GameDetail: View {
         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Battery-Settings.extension")!)
     }
 
+    /// Whether `.asks` has anything to say.
+    @MainActor static func asks(_ game: Game, _ model: LibraryModel) -> Bool {
+        game.antiCheatBlock != nil || game.demoOf != nil || game.downloadRefused || (game.onUnpluggedDrive && game.missingDrive != nil)
+            || (model.launchingID != game.id && model.heldEngine(of: game) != nil)
+    }
+
+    /// Here on console mode's page too, in `one` of its two parts; `desk`: only where this is the whole of it.
+    private func here(_ one: Part) -> Bool { part == .whole || part == one }
+    private var desk: Bool { part == .whole }
+
     var body: some View {
         VStack(alignment: .leading, spacing: compact ? 18 : 24) {
+            if here(.rest) {
             VStack(alignment: .leading, spacing: 10) {
             // On a new line rather than cut short when Home's column is too narrow for all of it.
             FlowRow(spacing: 12, lineSpacing: 8, centered: true) {
@@ -1531,6 +1546,7 @@ struct GameDetail: View {
                 }
             }
 
+            if desk {
             Group {
                 if let logo {
                     Image(nsImage: logo)
@@ -1553,6 +1569,7 @@ struct GameDetail: View {
             // and the top bar jumps between Home and the library.
             .frame(minHeight: 80, maxHeight: compact ? 150 : 170, alignment: .bottomLeading)
             .accessibilityLabel(game.name)
+            }
 
             // Why it's a good start, in one sentence – only for a game nobody has played here yet.
             if let starter {
@@ -1563,8 +1580,10 @@ struct GameDetail: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             }
+            }
 
             // Each stat whole, on a second line when Home's column is full – never cut short.
+            if here(.rest) {
             FlowRow(spacing: 34, lineSpacing: 14) {
                 if game.install != .inStore && !(starter != nil && game.lastPlayed == nil) {
                     Stat(label: L10n.t("Last played"), value: game.lastPlayed.map(Format.relative) ?? L10n.t("Never"))
@@ -1615,50 +1634,51 @@ struct GameDetail: View {
                     Stat(label: L10n.t("Bottle"), value: game.bottle.name)
                 }
             }
+            }
 
-            if !compact {
+            if !compact, here(.rest) {
                 CompatibilityNote(compatibility: model.compatibility(of: game),
                                   reasonShownBelow: game.antiCheatBlock?.notYet != nil || game.antiCheatBlock?.otherLauncher != nil || game.isVROnly)
             }
-            if !compact, !game.addOns.isEmpty {
+            if !compact, here(.rest), !game.addOns.isEmpty {
                 Label(AddOns.line(game.addOns), systemImage: "puzzlepiece.extension")
                     .font(size: 13, weight: .medium)
                     .foregroundStyle(Theme.muted)
                     .frame(minWidth: 320, maxWidth: 620, alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if game.isVROnly {
+            if desk, game.isVROnly {
                 Label(L10n.t("VR game. Nightforge can't use a headset yet."), systemImage: "visionpro")
                     .font(size: 13, weight: .medium)
                     .foregroundStyle(Theme.muted)
             }
-            if let block = game.antiCheatBlock {
+            if here(.asks), let block = game.antiCheatBlock {
                 AntiCheatNote(block: block, game: game)
             }
-            if game.demoOf != nil {
+            if here(.asks), game.demoOf != nil {
                 DemoNote(game: game)
             }
-            if game.downloadRefused {
+            if here(.asks), game.downloadRefused {
                 RefusedDownloadNote()
             }
-            if !compact, let insight = model.insights[game.gameID] {
+            if !compact, here(.rest), let insight = model.insights[game.gameID] {
                 GameInsightNotes(game: game, insight: insight)
             }
             // Not while it's being started: "Runs with …" only once it did.
-            if !compact, model.launchingID != game.id, let held = model.heldEngine(of: game) {
+            if !compact, here(.asks), model.launchingID != game.id, let held = model.heldEngine(of: game) {
                 HeldEngineNote(game: game, held: held)
             }
-            if model.power.onBattery && Prefs.saveBattery && game.isInstalled && !model.isRunning(game) {
+            if desk && model.power.onBattery && Prefs.saveBattery && game.isInstalled && !model.isRunning(game) {
                 Label(L10n.t("On battery: games are capped at 30 FPS to last longer."), systemImage: "battery.50percent")
                     .font(size: 13, weight: .medium)
                     .foregroundStyle(Theme.muted)
             }
-            if let warning = model.chargerWarning, game.install != .inStore {
+            if desk, let warning = model.chargerWarning, game.install != .inStore {
                 Label(ChargerPill.note(warning), systemImage: "bolt.fill")
                     .font(size: 13, weight: .medium)
                     .foregroundStyle(Theme.warning)
             }
-            if model.lowPowerMode && game.install != .inStore {
+            if here(.rest) && model.lowPowerMode && game.install != .inStore {
                 HStack(spacing: 10) {
                     Label(L10n.t("Low Power Mode is on – games run much slower with it."), systemImage: "battery.25percent")
                         .font(size: 13, weight: .semibold)
@@ -1668,15 +1688,15 @@ struct GameDetail: View {
                         .padFocus("detail.battery", activate: Self.openBatterySettings)
                 }
             }
-            if model.thermalHot && game.install != .inStore {
+            if desk && model.thermalHot && game.install != .inStore {
                 Label(L10n.t("Your Mac is very warm right now. Games run slower then."), systemImage: "thermometer.high")
                     .font(size: 13, weight: .medium)
                     .foregroundStyle(Theme.muted)
             }
-            if !compact {
+            if !compact, here(.rest) {
                 VersionNotes(game: game)
             }
-            if let needed = game.downloadNeedsSpace {
+            if desk, let needed = game.downloadNeedsSpace {
                 Label(L10n.t("Not enough space: Steam needs %@ to download this game, %@ is free. Make some room, then continue.",
                              Format.bytes(needed), Format.room(LibraryModel.freeSpace(at: SpaceCheck.existingFolder(for: game.installDir)))),
                       systemImage: "externaldrive.badge.exclamationmark")
@@ -1686,10 +1706,10 @@ struct GameDetail: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            if !compact, game.provider == .steam, game.isInstalled, let launchOptions, launchOptions.game == game.id {
+            if !compact, here(.rest), game.provider == .steam, game.isInstalled, let launchOptions, launchOptions.game == game.id {
                 LaunchOptionRow(game: game, options: launchOptions.options)
             }
-            if !compact && game.providers.count > 1 {
+            if !compact && here(.rest) && game.providers.count > 1 {
                 if game.install == .inStore {
                     OtherStoresRow(game: game)
                 } else {
@@ -1699,6 +1719,7 @@ struct GameDetail: View {
 
             // The round buttons go to a new line rather than squeezing Play's words (a narrow window,
             // larger text, German).
+            if desk {
             FlowRow(spacing: 14, lineSpacing: 14, centered: true) {
                 // On its page the pad starts here, not on the lowest row (the screenshots further down).
                 PlayButton.of(game, model: model)
@@ -1724,8 +1745,9 @@ struct GameDetail: View {
                 }
             }
             PlayerUpdateNote(game: game, updater: model.playerUpdates)
+            }
             // More than one screen: where the game opens, so the TV or the MacBook is no surprise.
-            if game.isInstalled, let screen = destination.name {
+            if here(.rest), game.isInstalled, let screen = destination.name {
                 Label(L10n.t("Plays on: %@", screen), systemImage: "display")
                     .font(size: 13, weight: .medium)
                     .foregroundStyle(Theme.muted)
@@ -1733,7 +1755,7 @@ struct GameDetail: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             // A drive that may never come back: the way out is to forget this copy and download it again.
-            if !compact, game.onUnpluggedDrive, let drive = game.missingDrive {
+            if !compact, here(.asks), game.onUnpluggedDrive, let drive = game.missingDrive {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(L10n.t("%@ isn't connected. If it isn't coming back, download the game again: that forgets the copy there and installs it on your Mac or another drive.", drive))
                         .font(size: 13, weight: .medium)
@@ -1755,7 +1777,7 @@ struct GameDetail: View {
                     .frame(minWidth: 320, maxWidth: 620, alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if model.launchingID == game.id, let hint = model.launchHint {
+            if desk, model.launchingID == game.id, let hint = model.launchHint {
                 Text(hint)
                     .font(size: 13, weight: .medium)
                     .foregroundStyle(Theme.muted)
