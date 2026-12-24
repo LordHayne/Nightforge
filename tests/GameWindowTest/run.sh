@@ -13,7 +13,8 @@ failed=0
 same() { if [ "$2" = "$3" ]; then echo "✓ $1"; else echo "✗ $1: expected \"$3\", got \"$2\""; failed=1; fi; }
 
 clang -O2 -Wall -Wextra -Werror -framework CoreGraphics -I wrapper -o "$WORK/rules" tests/GameWindowTest/rules.c \
-  wrapper/one-screen.c wrapper/play-permit.c wrapper/d3dmetal-pace-rules.c
+  wrapper/one-screen.c wrapper/play-permit.c wrapper/d3dmetal-pace-rules.c wrapper/frame-times.c
+same "the spread of the frames' times" "$("$WORK/rules" frames)" "0 1000 17 33 250 326"
 same "Wine's and Steam's own programs make the list of screens, games don't" "$("$WORK/rules" \
   'C:\windows\system32\explorer.exe' 'C:\WINDOWS\system32\winedevice.exe' 'C:\Program Files (x86)\Steam\steam.exe' \
   'C:\Program Files (x86)\Steam\bin\cef\steamwebhelper.exe' 'C:\Program Files (x86)\Steam\steamapps\common\Game\game.exe' \
@@ -37,7 +38,7 @@ if ! /usr/bin/arch -x86_64 /usr/bin/true 2>/dev/null; then
   exit $failed
 fi
 line="$(sed -e ':a' -e '/\\$/N; s/\\\n//; ta' build.sh | grep '^clang .*/hide-steam-dock.dylib')"
-for source in wrapper/play-permit.c wrapper/game-window.m wrapper/one-screen.c; do
+for source in wrapper/play-permit.c wrapper/game-window.m wrapper/one-screen.c wrapper/frame-watch.m wrapper/frame-times.c; do
   case "$line" in *" $source"*) ;; *) echo "✗ build.sh doesn't build $source into hide-steam-dock.dylib"; exit 1 ;; esac
 done
 NAME="io.github.lordhayne.nightforge.hud-test.$$"
@@ -63,6 +64,10 @@ if grep -Eq '^line [1-9][0-9]* FPS$' "$WORK/line"; then echo "✓ started withou
 same "… and it goes again" "$(tail -1 "$WORK/line")" "no line, hud -"
 play "$WORK/hud" "$GAME" MTL_HUD_ENABLED=1
 same "started with it: hidden and never a line of Nightforge's" "$(grep -c '^line' "$WORK/hud" || true) $(tail -1 "$WORK/hud")" "0 no line, hud disabled"
+printf '8\nC:\\Games\\Test Game\n' > "$FOLDER/play-permit"
+play "$WORK/frames" "$GAME"
+if grep -q '^\[nightforge-frames\] game.exe: at [0-9]* watching, 5 of 5 calls that build shaders$' "$WORK/frames.log"; then
+  echo "✓ measuring: Metal has every call the watch wants"; else echo "✗ measuring:"; grep nightforge-frames "$WORK/frames.log" || true; failed=1; fi
 rm "$FOLDER/play-permit"
 play "$WORK/without" "$GAME"
 same "no permit (an anti-cheat): asked, and nothing happens" "$(tr '\n' '|' < "$WORK/without")" "up|no line, hud -|"

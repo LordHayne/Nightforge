@@ -142,6 +142,17 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
       `WindowsNoEditor`. Der Ordner `Config` bestand schon seit dem 22.12. durch einen Absturzmelder, darum galt der Start nicht als erster. Jetzt bekommen am
       Ort des Spielers immer beide Ordner den Schalter (`D3DMetalTest`). Beim nächsten Start ansehen.
 
+**Ruckler in God of War trotz 60 FPS im Schnitt** (Thomas 24.12. 01:11: „leichte Ruckler“, eher in hellen Szenen, in dunklen keine):
+- [ ] Protokoll 00:57–01:11: In 5 von 12 Minuten hing mindestens ein Bild 0,1 bis 0,5 s (504, 326, 289, 206, 105 ms), in den ruhigen war das längste 18 bis
+      42 ms. Der Takt an sich ist gleichmäßig, einzelne Hänger verschwinden im Schnitt. Speichern war es nicht (01:10:03 und 01:10:51: längstes Bild 23 ms).
+      Die Bildgrenze wartet nicht mit Sleep, sie hängt am Takt des Fernsehers (`afterMinimumDuration`, genau 60 Hz).
+- [ ] Offen: Das Protokoll zählt, wann das Spiel ein Bild abgibt, nicht, wann es zu sehen ist. Ein verpasster Takt (33 ms) steht darin nicht.
+- [ ] **Geschrieben, nicht übersetzt:** `wrapper/frame-watch.m` (Schalter `play.frames`, nur zum Messen, nie bei Anti-Cheat) schreibt je Minute die Verteilung der Zeiten
+      am Bildschirm (95, 99, 99,9 %) und je langem Bild, ob in dieser Zeit Shader gebaut wurden und wie lange. Mit Shadern: beim ersten Auftreten gebaut,
+      also vorbereiten. Ohne: teurer Effekt oder Laden, dann GPU-Zeit aus dem Messlauf (`gameTest.measurePlay`) daneben legen.
+- [ ] In der Testrunde bei allen Spielen mitmessen. Helle Szenen erreicht ein Teststart in God of War nicht, dafür muss Thomas mit eingeschalteter Messung spielen,
+      am besten dieselbe helle Stelle zweimal.
+
 **Direkt aufs Display, für jedes Spiel** (Thomas 24.12.: „immer direkt … und nicht composited“, 01:03: für Windows- und Mac-Spiele, Anti-Cheat ausgenommen; Ziel seit dem 3.11.):
 - [ ] God of War, Hogwarts, Guardians und Control zeigen auf D3DMetal „Composited“. Bei God of War am 24.12. war es weder die Größe (1920×1080 auf
       1920×1080) noch der Vorhang (seit 00:57:25 unten) noch das Menü (nicht offen).

@@ -8,6 +8,7 @@
 #define NIGHTFORGE_PLAY_DISPLAY 1  // the performance display or Nightforge's own line, as the player switches it
 #define NIGHTFORGE_PLAY_LOOK 2     // reads whether the picture is Direct, and says it in the log
 #define NIGHTFORGE_PLAY_CLEAR 4    // takes Wine's own picture of the window away where the game's covers it
+#define NIGHTFORGE_PLAY_FRAMES 8   // measuring: each frame's time on the screen and the shaders built meanwhile (frame-watch.m)
 
 // What the permit file allows the program this process runs, 0 for nothing: no file (a game with an anti-cheat or a
 // cheat protection of its own never gets one), another game's folder, or a process Wine hasn't named yet. The file is

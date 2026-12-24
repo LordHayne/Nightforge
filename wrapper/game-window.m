@@ -25,6 +25,7 @@
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
+#include "frame-watch.h"
 #include "play-permit.h"
 
 /// HUDSwitch.defaultName; a test builds with another, so nothing of its reaches a game that runs.
@@ -308,7 +309,7 @@ static void look(void);
 /// A look every second while the line shows, every two while something else has to be kept or read, none otherwise.
 static void keepBeat(void) {
     BOOL line = asked == 1 && !hasAppleHUD();
-    BOOL needed = line || (allowed & (NIGHTFORGE_PLAY_LOOK | NIGHTFORGE_PLAY_CLEAR)) || (asked == 0 && hasAppleHUD());
+    BOOL needed = line || (allowed & (NIGHTFORGE_PLAY_LOOK | NIGHTFORGE_PLAY_CLEAR | NIGHTFORGE_PLAY_FRAMES)) || (asked == 0 && hasAppleHUD());
     int seconds = !needed ? 0 : line ? 1 : 2;
     if (seconds == beatSeconds) return;
     beatSeconds = seconds;
@@ -330,6 +331,7 @@ static void look(void) {
         @try {
             NSWindow *window = nil;
             CAMetalLayer *metal = gamePicture(&window);
+            if ((allowed & NIGHTFORGE_PLAY_FRAMES) && metal) nightforge_watch_frames(metal.device, nightforge_play_program());
             followDisplay(metal, window);
             if (allowed & NIGHTFORGE_PLAY_CLEAR) clearBelow(metal, window);
             if ((allowed & NIGHTFORGE_PLAY_LOOK) && metal) sayHowItShows(metal, window);

@@ -12,6 +12,8 @@ enum PlayPermit {
         static let look = Allows(rawValue: 2)
         /// Takes Wine's own picture of the window away where the game's covers it.
         static let clear = Allows(rawValue: 4)
+        /// Measuring only: each frame's time on the screen and the shaders built meanwhile (wrapper/frame-watch.m).
+        static let frames = Allows(rawValue: 8)
     }
 
     static let name = "play-permit"
@@ -19,12 +21,13 @@ enum PlayPermit {
 
     /// Hidden switches until they have been measured in games (docs/TODO.md, „Direkt aufs Display“). The look reads a
     /// method of macOS's that isn't public: the player allowed it for tests on 3.11.2026.
-    static let lookKey = "direct.look", clearKey = "direct.clear"
+    static let lookKey = "direct.look", clearKey = "direct.clear", framesKey = "play.frames"
 
     static func allows(defaults: UserDefaults = .standard) -> Allows {
         var allows: Allows = .display
         if defaults.bool(forKey: lookKey) { allows.insert(.look) }
         if defaults.bool(forKey: clearKey) { allows.insert(.clear) }
+        if defaults.bool(forKey: framesKey) { allows.insert(.frames) }
         return allows
     }
 
