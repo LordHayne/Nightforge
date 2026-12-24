@@ -135,6 +135,14 @@ Der Konsolenmodus kam sofort und „sieht vom feinsten aus“ (15:54). Seine Bef
       - Ohne HDR baut macOS ein anderes Profil, sein Inhalt ist nicht erhalten. Vermutung: Folgt es den Grundfarben aus der Kennung, wären es 85 bis 92 %; ist es das übliche Fernsehprofil, fehlt nichts.
       - Die Kennung trägt Namen und Hersteller vom Denon, aber einen Dolby-Vision-Block mit 896 nit. Der stammt vermutlich vom TCL, ein Receiver hat keine eigene Helligkeit.
 
+      - **Leitung hinter dem Denon** (Heinzel 24.12. 20:19: Es ist ein AVR-X2600H, höchstens 18 Gbit/s, dazu alte HDMI-Kabel; neue sind bestellt). An der Tabelle geprüft:
+        Die 18 Gbit/s erklären, warum 4K mit 60 Hz und HDR nur als 4:2:0 kommt. RGB fehlt aber auch bei 1080p mit 60 Hz, wo Platz genug wäre: macOS nimmt am Fernseher YCbCr, nicht aus Platznot.
+        Für das blasse Bild reicht es allein nicht, denn ohne HDR lief 4K als 4:4:4 mit 8 Bit und sah laut Thomas fast gleich aus. Die falsch gelesene Leitung bleibt damit Punkt 1 unten.
+      - **Idee daraus, nichts gebaut:** über 18 Gbit/s bei 4K mit 60 Hz lieber ohne HDR. Dann kommt 4:4:4 statt 4:2:0, also schärfere farbige Schrift, und normales Bild verliert nichts. Spiele mit eigenem HDR
+        verlieren es. Öffentlich kann Nightforge HDR nicht schalten und RGB nicht wählen, es bliebe ein Satz an den Spieler. Erst nach der Runde unten entscheiden.
+      - Die Neuverbindungen um 16:08, 16:31 und 16:33 können von den alten Kabeln kommen (Vermutung). Nach dem Kabeltausch das Systemprotokoll noch einmal ansehen; die neuen Kabel ändern
+        nichts an den 18 Gbit/s des Denon, erst ein direkter Weg vom Mac zum TCL bringt 4K mit 120 Hz.
+
       **Nightforge und die Spiele als Ursache ausgeschlossen:**
       - Zwischen 15:33 und 16:28 lief kein Spiel, die Meldungen von 16:06 und 16:12 können also keines meinen.
       - Nightforge war von 16:03:52 bis 16:07:12 beendet, lief dann 16 Sekunden auf dem MacBook und erst ab 16:08:27 wieder. Während HDR aus war (16:07:00 bis 16:07:43), zeigte der Fernseher nur macOS.
