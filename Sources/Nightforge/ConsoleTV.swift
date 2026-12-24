@@ -37,11 +37,14 @@ extension LibraryModel {
             GameLog.note("TV picture: asked whether it is there")
             self.pictureSecondsLeft = TVPicture.answerWithin
             self.asksForPicture = true
+            let asked = ProcessInfo.processInfo.systemUptime
             while self.pictureSecondsLeft > 0 {
                 try? await Task.sleep(for: .seconds(1))
                 guard !Task.isCancelled else { return }
                 // A game began under the question: its picture isn't taken back beneath it.
                 if self.gameOnScreen || self.launchingID != nil { return self.pictureAnswered(true) }
+                // Its time runs once the TV can show the question.
+                if ScreenSteady.holds(NSApp.windows.first { $0.title == "Nightforge" }?.screen.flatMap(GameDisplay.id), asked: asked) { continue }
                 self.pictureSecondsLeft -= 1
             }
             self.pictureAnswered(false, remember: false)

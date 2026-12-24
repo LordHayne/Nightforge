@@ -36,10 +36,10 @@ final class ConsoleOpening: ObservableObject {
     /// It stands in the dark, waiting for its screen.
     var waits: Bool { phase == .showing && !runs }
 
-    /// `ready`: the window is in place, on the TV with the picture it keeps. `tvBusy`: that TV is changing its picture, or
-    /// went over it and is about to come back. `libraryThere`: there is a page to go to. `stands`: the N is there, for the pad's motors.
+    /// `ready`: the window is in place, on a screen that shows its picture. `tvBusy`: that screen is changing it, or went over
+    /// it and is about to come back (ScreenSteady). `libraryThere`: there is a page to go to. `stands`: the N is there, for the pad's motors.
     func play(still: Bool, ready: @escaping @MainActor () -> Bool, tvBusy: @escaping @MainActor () -> Bool = { false }, libraryThere: @escaping @MainActor () -> Bool,
-              stands arrived: @escaping @MainActor () -> Void = {}) {
+              stands arrived: @escaping @MainActor () -> Void = {}, waited: @escaping @MainActor (TimeInterval) -> Void = { _ in }) {
         guard phase == .none else { return }
         phase = .showing
         runs = false
@@ -52,6 +52,7 @@ final class ConsoleOpening: ObservableObject {
             guard !Task.isCancelled else { return }
             runs = true
             let begun = ProcessInfo.processInfo.systemUptime
+            waited(begun - asked)
             let stands = still ? ConsoleOpeningPlan.stillStands : ConsoleOpeningPlan.stands
             try? await Task.sleep(for: .seconds(min(ConsoleOpeningPlan.metal.to, stands)))
             guard !Task.isCancelled else { return }

@@ -376,14 +376,27 @@ enum TVSettings {
         return Set(settings.filter { $0.key.hasPrefix("picture ") && $0.value as? Bool == false }.map { String($0.key.dropFirst("picture ".count)) })
     }
 
+    /// What was measured of its changes (SteadyPlan).
+    static func times(_ screen: String, in defaults: UserDefaults = .standard) -> SteadyPlan.Times {
+        let settings = defaults.dictionary(forKey: key)?[screen] as? [String: Any]
+        return SteadyPlan.Times(away: settings?["secondsAway"] as? [Double] ?? [], pauses: settings?["secondsBetween"] as? [Double] ?? [])
+    }
+
+    static func setTimes(_ times: SteadyPlan.Times, for screen: String, in defaults: UserDefaults = .standard) {
+        set("secondsAway", times.away, screen, defaults)
+        set("secondsBetween", times.pauses, screen, defaults)
+    }
+
     private static func flag(_ name: String, _ screen: String, _ defaults: UserDefaults) -> Bool? {
         (defaults.dictionary(forKey: key)?[screen] as? [String: Any])?[name] as? Bool
     }
 
-    private static func setFlag(_ name: String, _ on: Bool, _ screen: String, _ defaults: UserDefaults) {
+    private static func setFlag(_ name: String, _ on: Bool, _ screen: String, _ defaults: UserDefaults) { set(name, on, screen, defaults) }
+
+    private static func set(_ name: String, _ value: Any, _ screen: String, _ defaults: UserDefaults) {
         var all = defaults.dictionary(forKey: key) ?? [:]
         var settings = all[screen] as? [String: Any] ?? [:]
-        settings[name] = on
+        settings[name] = value
         all[screen] = settings
         defaults.set(all, forKey: key)
     }

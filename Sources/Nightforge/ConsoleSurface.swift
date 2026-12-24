@@ -183,8 +183,9 @@ enum ConsoleOpeningPlan {
     }
 
     /// Whether the light still waits in the dark: it set out on the Mac's screen while the TV was changing, and nobody at the
-    /// TV saw it (Thomas, 24.12.2026). A receiver takes 10 to 20 seconds over a new signal; any press ends the wait.
-    static func waits(for seconds: TimeInterval, ready: Bool, tvBusy: Bool) -> Bool { !ready && seconds < (tvBusy ? 40 : 5) }
+    /// TV saw it (Thomas, 24.12.2026). `tvBusy`: the screen's picture may not be there yet (SteadyPlan) – a receiver was away
+    /// for 43 seconds that day, and then still had to find its picture. Any press ends the wait.
+    static func waits(for seconds: TimeInterval, ready: Bool, tvBusy: Bool) -> Bool { !ready && seconds < (tvBusy ? 80 : 5) }
 
     /// Whether the N leaves for its place now: it has stood, and the library is there (or took too long).
     static func leaves(after seconds: TimeInterval, libraryThere: Bool) -> Bool {

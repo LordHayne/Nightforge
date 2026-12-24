@@ -59,6 +59,7 @@ enum ScreenWatch {
     private static func begin() {
         guard observer == nil else { return }
         last = now()
+        ScreenSteady.look()
         observer = NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
                                                           object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { look() }
@@ -66,6 +67,7 @@ enum ScreenWatch {
     }
 
     private static func look() {
+        ScreenSteady.look()
         let state = now()
         guard state == last else {
             last = state

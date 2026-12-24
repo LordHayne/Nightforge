@@ -10,7 +10,7 @@ Ein Durchgang in dieser Reihenfolge, nichts muss vorher eingestellt werden. Auf 
 
 | | Tun | Sehen, hören, fühlen |
 |---|---|---|
-| 1 | Nightforge öffnen, dann den Fernseher anstecken | Der Konsolenmodus kommt von selbst. Die Eröffnung läuft ohne Ruckeln: Das N wandert an seinen Platz |
+| 1 | Nightforge öffnen, dann den Fernseher anstecken | Der Konsolenmodus kommt von selbst. Das Bild bleibt dunkel, bis der Fernseher wirklich etwas zeigt, erst dann läuft die Eröffnung, ohne Ruckeln: Das N wandert an seinen Platz |
 | 2 | Startseite: Stick links und rechts, auch halten. Dann Bibliothek und Einstellungen, überall einmal ganz nach unten und zurück | Vom Sofa lesbar, nichts abgeschnitten, nichts ruckelt. Der Stoß im Controller am Ende der Reihe ist angenehm |
 | 3 | God of War starten | Das Bild der Startseite bleibt, bis das Spiel da ist, kein Schreibtisch dazwischen. Ton aus dem Fernseher |
 | 4 | Im Spiel L3 und R3 halten, die Karte ansehen, dort „Spiel beenden“ | Karte vom Sofa lesbar. Danach wieder dieselbe Startseite, kein Schreibtisch, kein Mauszeiger |

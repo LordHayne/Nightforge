@@ -691,7 +691,7 @@ enum GameDisplay {
 
     /// A screen's own ID, the same after unplugging and a restart (ColorSync's UUID from its EDID),
     /// else its name: what TVSettings keeps things by.
-    private static func screenKey(_ display: CGDirectDisplayID, name: String?) -> String? {
+    static func screenKey(_ display: CGDirectDisplayID, name: String?) -> String? {
         if let uuid = CGDisplayCreateUUIDFromDisplayID(display)?.takeRetainedValue(),
            let text = CFUUIDCreateString(nil, uuid) as String? {
             return text

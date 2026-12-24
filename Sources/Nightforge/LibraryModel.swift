@@ -5253,7 +5253,9 @@ final class LibraryModel: ObservableObject {
         openConsole(atStart: false)
         // The way back, once the page is there.
         Task { [weak self] in
-            try? await Task.sleep(for: .seconds(ConsoleOpeningPlan.stands + ConsoleOpeningPlan.end + 0.4))
+            // The opening may wait for the TV's picture first.
+            while ConsoleOpening.shared.phase != .none { try? await Task.sleep(for: .milliseconds(200)) }
+            try? await Task.sleep(for: .milliseconds(400))
             guard let self, self.consoleMode, !self.gameOnScreen else { return }
             Toasts.shared.show(L10n.t("Console mode on. The way back is under Power."))
         }
@@ -5264,10 +5266,18 @@ final class LibraryModel: ObservableObject {
         let window = NSApp.windows.first { $0.title == "Nightforge" }
         guard consoleMode, ConsoleOpeningPlan.plays(turnedOn: !atStart, atStart: atStart, firstStart: showsFirstStart, gameOn: gameOnScreen,
                                                     starting: launchingID != nil, windowThere: atStart || window?.isVisible == true) else { return }
-        ConsoleOpening.shared.play(still: Self.motionReduced, ready: { FullScreen.isOn && TVPicture.stands },
-                                   tvBusy: { TVPicture.busy },
+        let asked = ProcessInfo.processInfo.systemUptime
+        // Not before the TV or monitor shows its picture: the window's screen, or one that went while this waits.
+        let settling = { @MainActor in ScreenSteady.holds(NSApp.windows.first { $0.title == "Nightforge" }?.screen.flatMap(GameDisplay.id), asked: asked) }
+        ConsoleOpening.shared.play(still: Self.motionReduced, ready: { FullScreen.isOn && TVPicture.stands && !settling() },
+                                   tvBusy: { TVPicture.busy || settling() },
                                    libraryThere: { [weak self] in self.map { !$0.allGames.isEmpty || $0.showsFirstStart } ?? true },
-                                   stands: { [weak self] in self?.input.feel(.opening) })
+                                   stands: { [weak self] in self?.input.feel(.opening) },
+                                   waited: { seconds in
+            let screen = NSApp.windows.first { $0.title == "Nightforge" }?.screen
+            GameLog.note(String(format: "Opening: the light set out after %.1f s on %@", seconds, screen?.localizedName ?? "no screen")
+                         + ScreenSteady.line(screen.flatMap(GameDisplay.id)))
+        })
     }
 
     /// Console mode's page is in front with nothing going on, so it may rest (ConsoleRest). A download doesn't hold it up.

@@ -73,6 +73,7 @@ enum TVPicture {
     private static var held: Held?
     /// The TV went with Nightforge's picture on it: it may come back with it.
     private static var gone: Held?
+    private static var goneAt = -TimeInterval.infinity
     /// Until the next start: the pictures that brought no answer, or didn't hold, for each TV, and how often each took the TV away.
     private static var resting: [String: Set<String>] = [:]
     private static var drops: [String: Int] = [:]
@@ -85,7 +86,9 @@ enum TVPicture {
     /// window is where it will be.
     static var stands: Bool { looked && !busy }
     /// The TV is changing its picture, or went over it and hasn't come back yet.
-    static var busy: Bool { changing || gone.map { ProcessInfo.processInfo.systemUptime - $0.since < dropsWithin } == true }
+    static var busy: Bool {
+        changing || gone.map { goneAt - $0.since < dropsWithin && ProcessInfo.processInfo.systemUptime - goneAt < ScreenSteady.returns($0.tv) } == true
+    }
     /// Asks the player, set by the model (ConsoleTV).
     static var onAsk: (@MainActor (Mode) -> Void)?
     /// The TV went while the player was asked.
@@ -121,12 +124,12 @@ enum TVPicture {
                                 + "\(refused.isEmpty ? "macOS offers nothing better" : "not again: \(refused.sorted().joined(separator: ", "))")\(hdr(tv.id))")
         }
         changing = true
-        let signal = TVSignal.now()
+        let asked = ProcessInfo.processInfo.systemUptime, signal = TVSignal.now()
         guard set(tv.id, wanted) else {
             changing = false
             return GameLog.note("TV picture: \(mode(now).name) stays, macOS didn't change it to \(best.name)")
         }
-        held = Held(display: tv.id, tv: tv.key, mode: best, before: now)
+        held = Held(display: tv.id, tv: tv.key, mode: best, before: now, since: asked)
         GameLog.note("TV picture: \(best.name) for console mode, before \(mode(now).name)\(hdr(tv.id))")
         Task {
             try? await Task.sleep(for: .seconds(settles))
@@ -142,6 +145,7 @@ enum TVPicture {
             // Reading the signal holds a game's picture up for a moment (God of War, 24.12.2026): not once one has begun.
             let after = GameDisplay.gameRuns ? nil : TVSignal.now(), sure = TVSignal.sure(before: signal, after: after, picture: best)
             GameLog.note("TV picture: \(best.name) stands\(hdr(held.display)), the signal \(sure ? "is the same as before" : "was \(signal?.name ?? "unknown"), is \(after?.name ?? "unknown")")")
+            if sure { ScreenSteady.sameSignal(held.display, since: held.since) }
             if !sure, !TVSettings.pictureSeen(best.name, held.tv, in: defaults) { onAsk?(best) }
         }
     }
@@ -150,6 +154,7 @@ enum TVPicture {
     /// was in the kitchen would never get 4K. After a no the next best comes.
     static func answered(seen: Bool, remember: Bool = true, defaults: UserDefaults = .standard) {
         guard let held else { return }
+        if seen { ScreenSteady.seen(held.display) }
         if seen || remember {
             TVSettings.setPicture(held.mode.name, seen: seen, for: held.tv, in: defaults)
         } else {
@@ -165,6 +170,7 @@ enum TVPicture {
     private static func lost(_ held: Held) {
         self.held = nil
         gone = held
+        goneAt = ProcessInfo.processInfo.systemUptime
         let soon = ProcessInfo.processInfo.systemUptime - held.since < dropsWithin
         let name = held.tv + " " + held.mode.name
         if soon { drops[name, default: 0] += 1 }
