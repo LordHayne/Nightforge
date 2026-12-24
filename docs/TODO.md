@@ -6092,3 +6092,29 @@ wird angepasst.
 - **`engine/patches`:** Die Patches werden in Glob-Reihenfolge angewendet (`frame-log` baut auf `metalfx-fit-window`
   auf, sortiert aber davor). Nummerieren und eine README mit Upstream-Stand anlegen; ein Umbenennen löst auf `main`
   einen neuen Grafik-Build aus.
+
+## Audit 0.4: Startweg und Selbstheilung (24.12., Zweig `claude/audit-start-04`)
+
+Befunde, Belege und die Startliste stehen in `docs/AUDIT-0.4-START.md`. Hier nur, was offen ist.
+
+- **Live prüfen, neue Regel:** Ein bewährter Weg behält seinen Beleg, wenn der Spieler ein Spiel kurz nach dem Bild selbst beendet
+  (Hände an Taste, Maus oder Pad, `HandsWatch`). Mit Thomas: God of War zweimal binnen einer Minute nach dem Bild über das
+  Spielmenü beenden, im Protokoll steht „the player was at the controls“, der dritte Start trägt `known: true`. Ohne Thomas die
+  Gegenprobe: OxyRail von außen beenden, ohne Eingabe, im Protokoll steht „once: its proven way stays“. Zählen dabei Eingaben
+  eines Skripts als Hände, muss die Regel sie ausnehmen.
+- **Ruhezustand in den ersten drei Minuten:** Die Schlafzeit zählt als Lauf- und Bildzeit, ein danach fehlendes Spiel als kurzer
+  Lauf gegen den Weg. Erst ansehen (Spiel ohne Beleg starten, 10 s nach dem Bild Deckel zu, nach fünf Minuten auf, Protokoll
+  lesen), dann die Lücke zwischen zwei Blicken der Wache abziehen.
+- **Der erste Weg ohne Beleg wird nach einem frühen Ende über das Spielmenü verlassen**, auch wenn er lief. Für eine genannte
+  Ursache ist das seit dem 22.12. abgefangen (`ruledOut`), sonst nicht. Richtungsfrage 1.
+- **Ein verlassener Weg kommt nicht wieder:** REANIMAL bleibt auf diesem Mac auf `dxmt -dx11`, obwohl D3DMetal seit dem 23.12.
+  läuft. Gelernte Abhilfen verfallen ebenso nie. Richtungsfrage 4.
+- **Stehendes Bild und Ende kurz nach dem Bild bleiben für den Spieler unausgesprochen.** Richtungsfrage 3, für TEXTE.
+- **Geänderte Spieldateien:** Das Spiel zählt als nie gestartet, der bewährte Grafikweg bleibt nicht vorn (OxyRail, 21.12.). Nach
+  0.4.0.
+- **Grafikfehler im gemeinsamen Protokoll** (`GameLog.graphicsFailed(since:layer:)`) nach den Programmen des Spiels filtern, wie
+  `direct3D9Failed` es tut. Nur bei zwei Spielen zugleich auf DXVK.
+- **DirectX-Liste:** Die geladene `agw.json` ist vom 2.11. und hat kein `directX`. PR 40 vom 24.12. enthält sie und wartet auf
+  Thomas' Signatur; danach prüfen, dass `agw.json` auf `main` den Schlüssel trägt.
+- **Vier Spiele laufen und gelten nicht als bewährt** (Hydroneer, Dishonored, Batman, Alan Wake), weil Spieletests nichts lernen.
+  Je ein normales Play von gut drei Minuten.

@@ -177,6 +177,8 @@ Ragnarök, 23.12.): Sonys Zusatzprogramm wird weggelassen, das Bild bleibt beim 
       Selbstheilung über mehrere Plays simuliert und nachgebessert 20.12. auf `claude/backlog-a-04` (`tests/StartJourneyTest`, Plan 2.6):
       Läuft ein Weg der Leiter, findet ihn ein geduldiger Spieler nach 1 bis 2 Plays, spätestens nach 6. Noch nicht live (H14).
       Nach fremdem Gegenlesen nachgebessert (`claude/backlog-funde-04`): eingefrorenes Bild, langes Laden, neues Rezept.
+      Audit 24.12. (`claude/audit-start-04`, `docs/AUDIT-0.4-START.md`): Ein bewährter Weg übersteht kurze Läufe, die der Spieler selbst
+      beendet (God of War verlor so am 24.12. seinen Beleg). Noch nicht live.
 - [ ] **Zuerst die Engine, mit voller Kraft** (Nutzer, 1.11.: „sobald das 0.3 draußen ist, geben wir richtig Gas mit
       Engine-Arbeit“). Anlass: Overwatch hängt beim Start (0 % CPU, kein Fenster). Die Ursache ist Blizzards Anti-Cheat
       unter Rosetta. Das läuft erst mit den Wine-Änderungen aus CrossOver 26.1 und macOS 26.5, unsere Engine winecx
