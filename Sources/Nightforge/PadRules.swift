@@ -147,6 +147,18 @@ enum PadRules {
         (zone == .game && dy < 0) || (zone == .top && dy > 0) || (zone == .extra && dy < 0)
     }
 
+    /// Home in console mode: the header, under it what asks for the player (`extra`: Epic's free game, a full disk) where
+    /// there is any, and at the foot the games. A step up or down from `zone` (nil: the games) that finds nothing more in it.
+    enum ConsoleStep: Equatable { case stay, games, zone(PadZone) }
+
+    static func consoleHome(_ zone: PadZone?, dy: Int, extraThere: Bool) -> ConsoleStep {
+        switch zone {
+        case nil: return dy < 0 ? .zone(extraThere ? .extra : .top) : .stay
+        case .top?: return dy > 0 ? (extraThere ? .zone(.extra) : .games) : .stay
+        default: return dy > 0 ? .games : dy < 0 ? .zone(.top) : .stay
+        }
+    }
+
     /// The launcher page: its cards are all the pad has there, and up from the topmost goes to the updates' ring in the top
     /// bar while there is one; from the ring any way down leads back. nil: the step stays among the cards.
     static func cardsLeave(_ zone: PadZone?, dy: Int, ring: Bool) -> PadZone? {

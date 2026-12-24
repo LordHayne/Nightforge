@@ -211,6 +211,8 @@ final class LibraryModel: ObservableObject {
     @Published var launchOptionQuestion: LaunchOptionQuestion?
     /// Console mode (ConsoleMode): full screen on every screen, the Dock away while games are played.
     @Published private(set) var consoleMode = ConsoleMode.isOn()
+    /// The library's shelf was chosen from the couch: it goes with console mode (ConsoleLibrary).
+    var shelvedByConsole = false
     /// The Windows game that stands at a question now: A and B answer it (PadAnswer).
     private(set) var windowsQuestion: Game?
     /// A crash reporter's window stands over a game that crashed: the mouse's, as a question is, but no pad's – its first
@@ -508,6 +510,7 @@ final class LibraryModel: ObservableObject {
     func libraryAppeared() {
         guard !Self.watchersOff else { return }
         startInput()
+        openConsole(atStart: true)
         if games.isEmpty { reload() }
         startBackgroundSteam()
         if purchaseWatch == nil, NSApp.isActive { watchPurchases() }  // opened in front: no return tells of it
@@ -5101,6 +5104,7 @@ final class LibraryModel: ObservableObject {
     func setConsoleMode(_ on: Bool, by: String) {
         guard on != consoleMode else { return }
         consoleMode = on
+        on ? shelveForConsole() : unshelve()
         UserDefaults.standard.set(on, forKey: ConsoleMode.onKey)
         UserDefaults.standard.set(true, forKey: ConsoleMode.askedKey)
         GameLog.note("Console mode \(on ? "on" : "off") (\(by))")
@@ -5111,7 +5115,28 @@ final class LibraryModel: ObservableObject {
         if !on { DockAutoHide.run({ DockAutoHide.restore($0) }) }
         GameDisplay.consoleModeChanged(on)
         watchConsoleFocus()
-        Toasts.shared.show(on ? L10n.t("Console mode on. Leave it with the power button at the top right.") : L10n.t("Console mode off."))
+        guard on else {
+            ConsoleOpening.shared.skip()
+            return Toasts.shared.show(L10n.t("Console mode off."))
+        }
+        openConsole(atStart: false)
+        // The way back, once the page is there.
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(ConsoleOpeningPlan.stands + ConsoleOpeningPlan.end + 0.4))
+            guard let self, self.consoleMode, !self.gameOnScreen else { return }
+            Toasts.shared.show(L10n.t("Console mode on. The way back is under Power."))
+        }
+    }
+
+    /// Console mode's opening (ConsoleOpening), when it was switched on and when Nightforge starts in it.
+    func openConsole(atStart: Bool) {
+        let window = NSApp.windows.first { $0.title == "Nightforge" }
+        guard consoleMode, ConsoleOpeningPlan.plays(turnedOn: !atStart, atStart: atStart, firstStart: showsFirstStart, gameOn: gameOnScreen,
+                                                    starting: launchingID != nil, windowThere: atStart || window?.isVisible == true) else { return }
+        let still = Prefs.reduceMotion(system: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
+                                       stored: UserDefaults.standard.string(forKey: Prefs.Keys.reduceMotion) ?? "")
+        ConsoleOpening.shared.play(still: still, ready: { FullScreen.isOn },
+                                   libraryThere: { [weak self] in self.map { !$0.allGames.isEmpty || $0.showsFirstStart } ?? true })
     }
 
     private var consoleFocusWatch: Task<Void, Never>?
@@ -5291,6 +5316,7 @@ final class LibraryModel: ObservableObject {
         rememberSelection()
         route = .library
         applyFilter()  // with its filters
+        shelveForConsole()
         if let id = libraryGameID, let index = games.firstIndex(where: { $0.holds(id) }) {
             selectedIndex = index
         }
@@ -5685,7 +5711,16 @@ final class LibraryModel: ObservableObject {
 
     /// The grid's groups for what the library shows now.
     var librarySections: [LibrarySection] {
-        LibrarySection.make(games, sort: filters.sort, searching: !Search.key(searchText).isEmpty, hidden: showingHidden)
+        let searching = !Search.key(searchText).isEmpty
+        let sections = LibrarySection.make(games, sort: filters.sort, searching: searching, hidden: showingHidden)
+        // Console mode's shelves say which games; the covers run on in one piece. A search keeps the stores' hits apart.
+        guard consoleSurface, !searching, sections.count > 1 else { return sections }
+        return [LibrarySection(id: "shelf", title: "", items: sections.flatMap(\.items))]
+    }
+
+    /// How many games `filters` would show (ConsoleLibrary's shelves).
+    func shelfCount(_ filters: LibraryFilters) -> Int {
+        cards.lazy.filter { !self.isHidden($0) && $0.counted && filters.admits($0, laterGames: self.laterGames) { _ in .great } }.count
     }
 
     var gridLayout: GridLayout { GridLayout(sections: librarySections.map(\.items), columns: gridColumns) }

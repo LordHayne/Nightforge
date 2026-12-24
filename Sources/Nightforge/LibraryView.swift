@@ -4,66 +4,35 @@ import SwiftUI
 struct LibraryView: View {
     @EnvironmentObject private var model: LibraryModel
     @ObservedObject private var tv = TVLayout.shared
+    @ObservedObject private var opening = ConsoleOpening.shared
+    @Environment(\.textScale) private var textScale
+    /// The window's size, for console mode's pages.
+    @State private var window = CGSize(width: 1920, height: 1080)
 
     var body: some View {
+        // Console mode has pages of its own (ConsoleHome, ConsoleLibrary); a game's page and the launchers keep theirs under
+        // its header.
+        let console = model.consoleSurface ? metrics : nil
         ZStack {
             Theme.night.ignoresSafeArea()
 
-            if let game = model.heroGame {
+            if console != nil, model.route == .home || model.route == .library {
+                ConsoleBackdrop(game: model.heroGame, place: model.route == .home ? .home : .library, metrics: metrics)
+                    .environment(\.consoleArrived, opening.arrived)
+                    .transition(.opacity)
+            } else if let game = model.heroGame {
                 Backdrop(game: game, stage: model.route == .home)
                     .id("\(game.id)\(model.route == .home)")
                     .transition(.opacity)
             }
             // The library's darkening; a swipe to or from the library fades it with the fingers.
-            Theme.night.opacity(0.86).ignoresSafeArea()
-                .modifier(SwipeLevel(route: .library, shown: model.showingLibrary, moves: false))
-                .allowsHitTesting(false)
-
-            VStack(alignment: .leading, spacing: 0) {
-                TopBar()
-                    .padZone(.top)
-                    .padding(.bottom, TVRules.underTopBar(Theme.margins, onTV: tv.isOn))
-
-                ZStack(alignment: .topLeading) {
-                    // The grid stays behind a game's page opened from it, so going back finds it
-                    // scrolled to where it was.
-                    // A trackpad swipe moves them with the fingers (SwipeLevel); a swipe back from
-                    // a game's page shows the grid through.
-                    if keepsLibrary {
-                        LibraryLevel()
-                            .modifier(PageFoot())
-                            .modifier(SwipeLevel(route: .library, shown: model.showingLibrary))
-                            .allowsHitTesting(model.showingLibrary)
-                            .accessibilityHidden(!model.showingLibrary)
-                            .padReachable(model.showingLibrary)
-                    }
-                    switch model.route {
-                    case .home:
-                        HomeLevel()
-                            .modifier(SwipeLevel(route: .home))
-                            .transition(.opacity)
-                    case .detail:
-                        if let game = model.selected {
-                            DetailLevel(game: game)
-                                .modifier(PageFoot())
-                                .modifier(SwipeLevel(route: model.route))
-                                .transition(.opacity)
-                        }
-                    case .library:
-                        EmptyView()
-                    case .launchers:
-                        LauncherPage()
-                            .modifier(PageFoot())
-                            .padReachable(!model.topPanelOpen)  // its cards are a panel to the pad, as that one is
-                            .transition(.opacity)
-                    }
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-
-                HintBar()
-                    .padding(.horizontal, Theme.gutter)
-                    .padding(.bottom, TVRules.footEdge(Theme.margins, onTV: tv.isOn))
+            if console == nil {
+                Theme.night.opacity(0.86).ignoresSafeArea()
+                    .modifier(SwipeLevel(route: .library, shown: model.showingLibrary, moves: false))
+                    .allowsHitTesting(false)
             }
+
+            if let console { consolePages(console) } else { deskPages }
 
             if model.topPanelOpen {
                 // A click beside the panel closes it, like a popover.
@@ -93,12 +62,17 @@ struct LibraryView: View {
                     .transition(.opacity)
             }
 
+            if model.consoleMode {
+                ConsoleOpeningView(metrics: metrics, opening: opening)
+            }
+
             DarkProofLine()
 
             // Not for the pad: what a message offers is also where it belongs (Home, the library, the downloads).
             ToastHost()
                 .padReachable(false)
         }
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { window = $0 }
         .coordinateSpace(.named(PadSearchBar.space))  // the search field and its bar over the keyboard
         .animation(.easeOut(duration: 0.2), value: model.lightbox)
         // A list a chip of the library's row opened, under that chip and over the grid.
@@ -288,6 +262,117 @@ struct LibraryView: View {
     }
 
     private var keepsLibrary: Bool { model.route.level == .library }
+
+    /// Larger text on this screen steps the pages' text up (TextLevels); their own sizes are made for the couch.
+    private var metrics: ConsoleMetrics {
+        ConsoleMetrics(size: window, larger: textScale == TextLevels.larger || textScale == TextLevels.tvLarger)
+    }
+
+    /// Nightforge at the desk: its bar, the level and the hints, one under the other.
+    private var deskPages: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            TopBar()
+                .padZone(.top)
+                .padding(.bottom, TVRules.underTopBar(Theme.margins, onTV: tv.isOn))
+
+            ZStack(alignment: .topLeading) {
+                // The grid stays behind a game's page opened from it, so going back finds it
+                // scrolled to where it was.
+                // A trackpad swipe moves them with the fingers (SwipeLevel); a swipe back from
+                // a game's page shows the grid through.
+                if keepsLibrary {
+                    LibraryLevel()
+                        .modifier(PageFoot())
+                        .modifier(SwipeLevel(route: .library, shown: model.showingLibrary))
+                        .allowsHitTesting(model.showingLibrary)
+                        .accessibilityHidden(!model.showingLibrary)
+                        .padReachable(model.showingLibrary)
+                }
+                switch model.route {
+                case .home:
+                    HomeLevel()
+                        .modifier(SwipeLevel(route: .home))
+                        .transition(.opacity)
+                case .detail:
+                    if let game = model.selected {
+                        DetailLevel(game: game)
+                            .modifier(PageFoot())
+                            .modifier(SwipeLevel(route: model.route))
+                            .transition(.opacity)
+                    }
+                case .library:
+                    EmptyView()
+                case .launchers:
+                    LauncherPage()
+                        .modifier(PageFoot())
+                        .padReachable(!model.topPanelOpen)  // its cards are a panel to the pad, as that one is
+                        .transition(.opacity)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+
+            HintBar()
+                .padding(.horizontal, Theme.gutter)
+                .padding(.bottom, TVRules.footEdge(Theme.margins, onTV: tv.isOn))
+        }
+    }
+
+    /// Console mode's: the covers run on under the hints, which lie over the page's foot.
+    private func consolePages(_ metrics: ConsoleMetrics) -> some View {
+        VStack(spacing: 0) {
+            ConsoleHeader(metrics: metrics)
+                .modifier(ConsoleText())
+                .padZone(.top)
+            ZStack(alignment: .topLeading) {
+                if keepsLibrary {
+                    ConsoleLibrary(metrics: metrics)
+                        .modifier(ConsoleText())
+                        .modifier(SwipeLevel(route: .library, shown: model.showingLibrary))
+                        .allowsHitTesting(model.showingLibrary)
+                        .accessibilityHidden(!model.showingLibrary)
+                        .padReachable(model.showingLibrary)
+                }
+                switch model.route {
+                case .home:
+                    ConsoleHome(metrics: metrics)
+                        .modifier(ConsoleText())
+                        .modifier(SwipeLevel(route: .home))
+                        .transition(.opacity)
+                case .detail:
+                    if let game = model.selected {
+                        DetailLevel(game: game)
+                            .padding(.bottom, metrics.foot)
+                            .modifier(SwipeLevel(route: model.route))
+                            .transition(.opacity)
+                    }
+                case .library:
+                    EmptyView()
+                case .launchers:
+                    LauncherPage()
+                        .padding(.bottom, metrics.foot)
+                        .padReachable(!model.topPanelOpen)
+                        .transition(.opacity)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+        .overlay(alignment: .bottom) {
+            ZStack(alignment: .bottomTrailing) {
+                LinearGradient(colors: [Theme.night.opacity(0), Theme.night.opacity(0.94)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: metrics(110))
+                    .opacity(model.route == .home ? 0 : 1)
+                    .allowsHitTesting(false)
+                HintBar()
+                    .modifier(ConsoleText())
+                    .padding(.horizontal, metrics.side)
+                    .padding(.bottom, metrics(34))
+                    .modifier(ConsoleArrival(delay: 0.6, length: 0.4))
+            }
+            .ignoresSafeArea()
+        }
+        .environment(\.consoleMetrics, metrics)
+        .environment(\.consoleArrived, opening.arrived)
+    }
 }
 
 // MARK: - The three levels
@@ -1378,7 +1463,7 @@ private struct SectionSwitch: View {
     }
 }
 
-private struct NoResults: View {
+struct NoResults: View {
     @EnvironmentObject private var model: LibraryModel
 
     var body: some View {
@@ -1711,7 +1796,8 @@ struct GameDetail: View {
 extension PlayButton {
     /// The button for `game` as its page shows it – `compact` in the game bar that stays at the top of
     /// its scrolled page.
-    @MainActor static func of(_ game: Game, model: LibraryModel, compact: Bool = false) -> PlayButton {
+    /// `console`: the large one on Home in console mode, with the pad's own key in it.
+    @MainActor static func of(_ game: Game, model: LibraryModel, compact: Bool = false, console: ConsoleMetrics? = nil) -> PlayButton {
         PlayButton(install: game.install, isLaunching: model.launchingID == game.id || model.sizingID == game.id,
                    isUninstalling: model.uninstallingID == game.id,
                    isRunning: model.isRunning(game),
@@ -1725,7 +1811,7 @@ extension PlayButton {
                    update: game.pendingUpdate,
                    updateInClient: game.provider == .battlenet,
                    gameID: game.gameID, updatesAlone: model.updatesAlone(game), updater: model.playerUpdates,
-                   compact: compact) {
+                   compact: compact, console: console, key: console != nil && model.controllerConnected ? model.padSymbols.confirm : nil) {
             model.primaryAction()
         }
     }
@@ -1941,7 +2027,7 @@ private struct Stat: View {
 }
 
 /// The one big button: Download → Downloading … % → Play.
-private struct PlayButton: View {
+struct PlayButton: View {
     let install: InstallState
     let isLaunching: Bool
     var isUninstalling = false
@@ -1972,6 +2058,9 @@ private struct PlayButton: View {
     @ObservedObject var updater: PlayerUpdater
     /// Smaller, for the game bar.
     var compact = false
+    /// Large, for the couch (ConsoleHome), and the pad's key in place of the play sign.
+    var console: ConsoleMetrics?
+    var key: String?
     let action: () -> Void
 
     /// The update the player asked for, while the button is its: it says how far it is and takes the next press.
@@ -2039,24 +2128,30 @@ private struct PlayButton: View {
                     Image(systemName: "arrow.triangle.2.circlepath")
                         .font(size: 15, weight: .bold)
                 } else {
-                    Image(systemName: install == .notInstalled || install == .inStore && free ? "arrow.down" : install == .inStore ? "cart" : "play.fill")
-                        .font(size: 15, weight: .bold)
+                    if let key, let console {
+                        PadGlyph(key, size: console(34))
+                    } else {
+                        Image(systemName: install == .notInstalled || install == .inStore && free ? "arrow.down" : install == .inStore ? "cart" : "play.fill")
+                            .font(size: iconSize, weight: .bold)
+                    }
                 }
                 Text(title)
-                    .displayFont(compact ? 14 : 17)
+                    .displayFont(console?.type(30) ?? (compact ? 14 : 17))
                     .monospacedDigit()
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)  // in large text it gets smaller before its size or percent is cut off
             }
             .foregroundStyle(Theme.night)
-            .padding(.horizontal, compact ? 20 : 32)
-            .frame(height: compact ? 40 : 52)
+            .padding(.horizontal, console?(36) ?? (compact ? 20 : 32))
+            .frame(height: console?(76) ?? (compact ? 40 : 52))
             .animation(.easeOut(duration: 0.4), value: install)
         }
         .buttonStyle(GlassButtonStyle(glass: .tinted(Theme.sodium, glows: true), shape: Capsule(), dimmed: busy || loading != nil,
                                       progress: progress, fadesWhenDisabled: false))
         .disabled(busy && !(isLaunching && needsConfirmation))  // then it brings Steam's window up
     }
+
+    private var iconSize: CGFloat { console?(26) ?? 15 }
 
     /// How far a download is, filled into the button.
     private var progress: Double? {
@@ -2211,7 +2306,7 @@ struct CoverCard: View {
         .help(game.name)
         // VoiceOver reads a cover as one button: the game and what its badges show.
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(spokenDescription)
+        .accessibilityLabel(Self.spoken(game, running: isRunning, updating: updates.list.loading(game.gameID) != nil, pinned: isPinned, later: isLater))
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction(named: Text(L10n.t("Quick menu")), openMenu)
         .task(id: game.id) {
@@ -2233,10 +2328,12 @@ struct CoverCard: View {
         return labels.count < 2 ? labels.joined() : L10n.t("%@ and %@", labels.dropLast().joined(separator: ", "), labels.last!)
     }
 
-    private var spokenDescription: String {
+    /// VoiceOver's words for a cover: the game and what its badges show.
+    static func spoken(_ game: Game, running isRunning: Bool, updating: Bool, pinned isPinned: Bool = false, later isLater: Bool = false) -> String {
+        let shown = game.shown
         var parts = [game.name]
         switch shown.install {
-        case .installed: parts.append(Self.installedWords(updateOpen: game.pendingUpdate != nil, updating: updates.list.loading(game.gameID) != nil))
+        case .installed: parts.append(Self.installedWords(updateOpen: game.pendingUpdate != nil, updating: updating))
         case .downloading: parts.append(L10n.t("Downloading"))
         case .notInstalled where shown.onUnpluggedDrive: parts.append(L10n.t("Connect %@ to Play", shown.missingDrive ?? ""))
         case .notInstalled: parts.append(game.demoOf != nil ? L10n.t("Free demo") : L10n.t("In your library"))
@@ -2258,7 +2355,7 @@ struct CoverCard: View {
     }
 
     /// What the badge of a cover held back by anti-cheat, or "not yet", says.
-    private static func blockHelp(_ block: AntiCheatBlock) -> String {
+    static func blockHelp(_ block: AntiCheatBlock) -> String {
         if let launcher = block.otherLauncher { return launcher.runsLine }
         switch (block.notYet != nil, block.geforceNow != nil) {
         case (true, true): return L10n.t("Plays on GeForce Now – it doesn't start on a Mac yet")
@@ -2322,8 +2419,22 @@ private struct HintBar: View {
     @EnvironmentObject private var model: LibraryModel
     @ObservedObject private var focus = PadFocus.shared
     @ObservedObject private var toasts = Toasts.shared
+    @Environment(\.consoleMetrics) private var console
 
     var body: some View {
+        if let console {
+            // Console mode: only the words, large, on the page itself – the batteries stand in the header.
+            HStack(spacing: console(34)) { hints(long: false) }
+                .lineLimit(1)
+                .fixedSize()
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .opacity(model.games.isEmpty && !model.showsLauncherCards && model.route != .library ? 0 : 1)
+        } else {
+            desk
+        }
+    }
+
+    private var desk: some View {
         HStack(spacing: 22) {
             // During the first start's checklist the controller test shows the battery itself.
             // One capsule per controller: with two players both show, each with its own battery (8.11.).
@@ -2393,14 +2504,15 @@ private struct HintBar: View {
                 if let game = model.heroGame {
                     // The big button's word, as on the game's page: a start to download isn't "Play".
                     primaryHint(game, controller ? .pad(pad.confirm) : .key("↵"))
-                    Hint(controller ? .pad(pad.details) : .key("I"), text: L10n.t("Details"))
+                    if console != nil, controller { PadYHint(glyph: .pad(pad.search), board: model.updatesBoard) }
+                    if console == nil { Hint(controller ? .pad(pad.details) : .key("I"), text: L10n.t("Details")) }
                     if controller {
                         Hint(.pad(pad.menu), text: Self.menuHint(game, long: long))
                     }
                 } else {
                     Hint(controller ? .pad(pad.confirm) : .key("↵"), text: L10n.t("Open"))
                 }
-                if controller { PadYHint(glyph: .pad(pad.search), board: model.updatesBoard) }
+                if controller, console == nil || model.heroGame == nil { PadYHint(glyph: .pad(pad.search), board: model.updatesBoard) }
                 // With a pad the library is R1, beside "Home | Library" above.
                 if !controller {
                     Hint(.key("L"), text: L10n.t("Library"))
@@ -2410,15 +2522,16 @@ private struct HintBar: View {
                 if model.heroGame != nil {
                     Hint(controller ? .pad(pad.confirm) : .key("↵"), text: L10n.t("Open"))
                 }
+                if console != nil, controller { PadYHint(glyph: .pad(pad.search), board: model.updatesBoard) }
                 if controller, let game = model.heroGame {
                     Hint(.pad(pad.menu), text: Self.menuHint(game, long: long))
                 }
-                if controller {
+                if controller, console == nil {
                     PadYHint(glyph: .pad(pad.search), board: model.updatesBoard)  // Y: the search, or the open updates
-                } else {
+                } else if !controller {
                     Hint(.key("⌘F"), text: L10n.t("Search"))
                 }
-                if controller, model.offersLetterJump, let click = pad.rightClick {
+                if console == nil, controller, model.offersLetterJump, let click = pad.rightClick {
                     Hint(.pad(click), text: L10n.t("Hold: A–Z"))
                 }
                 powerHint(pad, controller, long: long)
@@ -2556,6 +2669,7 @@ struct Hint: View {
 
     let glyph: Glyph
     let text: String
+    @Environment(\.consoleMetrics) private var console
 
     init(_ glyph: Glyph, text: String) {
         self.glyph = glyph
@@ -2563,17 +2677,19 @@ struct Hint: View {
     }
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: console?(12) ?? 8) {
             switch glyph {
             case .key(let key):
-                KeyChip(key)
+                KeyChip(key).environment(\.textScale, console.map { $0.type(20) / 11 } ?? textScale)
             case .pad(let symbol):
-                PadGlyph(symbol, size: 17)
+                PadGlyph(symbol, size: console?(30) ?? 17)
             }
-            Text(text).font(size: 13, weight: .medium)
+            Text(text).font(size: console?.type(24) ?? 13, weight: console == nil ? .medium : .semibold)
         }
-        .foregroundStyle(Theme.muted)
+        .foregroundStyle(console == nil ? Theme.muted : Theme.ink.opacity(0.8))
     }
+
+    @Environment(\.textScale) private var textScale
 }
 
 /// A key's name in a hint. On the hints' glass, so not glass of its own.

@@ -84,6 +84,23 @@ struct LibraryFilterRow: View {
     }
 }
 
+/// The same three choices without the filters that are on (console mode's library: its shelves are filters, and the chip
+/// counts the others).
+struct LibraryChips: View {
+    @EnvironmentObject private var model: LibraryModel
+
+    var body: some View {
+        let on = model.filters.on.subtracting([.onMac]).count
+        if model.storesWithGames.count > 1 {
+            ChoiceChip(symbol: "square.stack", title: model.filters.store?.label ?? L10n.t("All Stores"),
+                       on: model.filters.store != nil, menu: .store, help: L10n.t("Games of one store"))
+        }
+        ChoiceChip(symbol: "arrow.up.arrow.down", title: model.filters.sort.label, menu: .sort, help: L10n.t("Order"))
+        ChoiceChip(symbol: "line.3.horizontal.decrease", title: L10n.t("Filter"), badge: on == 0 ? nil : on, menu: .filters,
+                   help: L10n.t("Only some games: running great, with a controller, two on one Mac …"))
+    }
+}
+
 /// A choice in one chip: "All Stores ▾", "Recently played ▾", "Filter ▾". A click or A on the pad
 /// opens its list.
 private struct ChoiceChip: View {

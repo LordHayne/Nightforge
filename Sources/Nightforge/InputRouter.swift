@@ -78,6 +78,10 @@ final class InputRouter {
             let plain = event.modifierFlags.intersection([.command, .control, .option]).isEmpty
             let command = event.modifierFlags.intersection([.command, .control, .option]) == .command
             let handled = MainActor.assumeIsolated {
+                if plain, ConsoleOpening.shared.takesPresses {
+                    ConsoleOpening.shared.skip()
+                    return true
+                }
                 if command, chars.lowercased() == "f", self?.curtainCovers != true {
                     self?.model?.focusSearch()
                     return true
@@ -153,7 +157,10 @@ final class InputRouter {
     private enum Reach { case app, overlay, none }
 
     /// The curtain lies over the levels (PadRules.curtainCovers): nothing under it is reached.
-    private var curtainCovers: Bool { PadRules.curtainCovers(raised: GameBackdrop.isRaised, overlay: GameOverlay.isOpen) }
+    /// Nor under console mode's opening, whose end any press is.
+    private var curtainCovers: Bool {
+        PadRules.curtainCovers(raised: GameBackdrop.isRaised, overlay: GameOverlay.isOpen) || ConsoleOpening.shared.takesPresses
+    }
 
     private var reach: Reach {
         if GameOverlay.isOpen { return .overlay }
@@ -608,6 +615,7 @@ final class InputRouter {
         pad.buttonB.pressedChangedHandler = { [weak self] _, _, pressed in
             guard pressed else { return }
             MainActor.assumeIsolated {
+                if ConsoleOpening.shared.takesPresses { return }
                 if self?.answerQuestion(.cancel) == true { return }
                 // A store's own window has the front while it signs in: B still takes the stage down.
                 guard let self, let model = self.model, self.reach != .none || model.signingIn != nil || model.curtainEscapeOpen, !self.keyboardHasPad else { return }
@@ -695,6 +703,7 @@ final class InputRouter {
     private func watchHold(_ pad: GCExtendedGamepad) {
         let now = ProcessInfo.processInfo.systemUptime
         if reach == .app { lastPadUse = now }
+        if ConsoleOpening.shared.phase != .none, reach == .app, Self.pressed(pad) { ConsoleOpening.shared.skip() }
         if Self.inUse(pad) {
             Self.padUse = now
             GameOverlay.padHeard()
@@ -1027,6 +1036,11 @@ final class InputRouter {
     /// L2/R2: the first and last game; on a game's page its top (Play) and its end.
     private func jump(toStart: Bool) {
         guard levelsFree, !keyboardHasPad, let model else { return }
+        // Console mode's library: the shelf beside this one, the covers under the highlight.
+        if model.route == .library, model.consoleSurface, model.searchText.isEmpty, !model.showingHidden {
+            if model.stepShelf(toStart ? -1 : 1) { PadFocus.shared.clear() }
+            return
+        }
         guard model.route.isDetail, let main = Self.mainWindow else { return model.jump(toStart: toStart) }
         PadFocus.shared.pageEnd(down: !toStart, in: main)
         if toStart { PadFocus.shared.focus("play") } else { PadFocus.shared.clear() }
@@ -1040,12 +1054,16 @@ final class InputRouter {
         return route == (target == .home ? .home : .library) ? nil : target
     }
 
+    /// A button is down (not a stick, which never lies quite still).
+    private static func pressed(_ pad: GCExtendedGamepad) -> Bool {
+        [pad.buttonA, pad.buttonB, pad.buttonX, pad.buttonY, pad.buttonMenu, pad.leftShoulder, pad.rightShoulder].contains { $0.isPressed }
+            || abs(pad.dpad.xAxis.value) > 0.5 || abs(pad.dpad.yAxis.value) > 0.5
+    }
+
     /// No game, another app in front: a fresh press brings Nightforge, as Big Picture does from the
     /// sofa. Not while a game runs, nor over another app that's a game – the pad is the game's.
     private func wakeIfIdle(_ pad: GCExtendedGamepad, now: TimeInterval) {
-        let down = [pad.buttonA, pad.buttonB, pad.buttonX, pad.buttonY, pad.buttonMenu, pad.leftShoulder, pad.rightShoulder]
-            .contains { $0.isPressed }
-            || abs(pad.dpad.xAxis.value) > 0.5 || abs(pad.dpad.yAxis.value) > 0.5
+        let down = Self.pressed(pad)
         defer { anyDown = down }
         if down, !anyDown, DisplayWake.wakes(freshPress: true, displayAsleep: DisplayWake.displayAsleep) { DisplayWake.declareUse() }
         guard down, !anyDown, now - lastWake > 2, let model, model.signingIn == nil,
@@ -1399,6 +1417,26 @@ final class InputRouter {
             }
             // Home in three parts (PadRules): the top bar, the games, the game's buttons – up and down
             // go from part to part as they lie on screen.
+            if model.route == .home, model.consoleSurface {
+                let zone = focus.focusedItem(in: window) != nil ? focus.focusedZone(in: window) : nil
+                if zone != nil, focus.move(dx: step.dx, dy: step.dy, in: window, within: zone, follows: false) { return false }
+                switch step.dy == 0 ? .stay : PadRules.consoleHome(zone, dy: step.dy, extraThere: focus.hasItems(in: window, zone: .extra)) {
+                case .zone(.top):
+                    focus.focus("top.home")
+                    return true
+                case .zone(let next):
+                    focus.clear()
+                    focus.move(dx: 0, dy: -1, in: window, within: next)
+                    return true
+                case .games:
+                    focus.clear()
+                    return true
+                case .stay:
+                    if zone != nil { return false }
+                    if step.dx != 0 { model.move(step.dx) }
+                    return false
+                }
+            }
             if model.route == .home, !model.showsFirstStart, !model.allGames.isEmpty {
                 if focus.focusedItem(in: window) != nil {
                     let zone = focus.focusedZone(in: window)

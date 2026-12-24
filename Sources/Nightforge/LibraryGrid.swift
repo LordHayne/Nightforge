@@ -353,7 +353,7 @@ private struct HeaderRow: Layout {
 
 /// Search as you type, in the library's header: ⌘F or / jumps here (from Home too, which opens the
 /// library), Return or ↓ goes back to the hits, Esc clears and then leaves.
-private struct LibrarySearchField: View {
+struct LibrarySearchField: View {
     @EnvironmentObject private var model: LibraryModel
     @FocusState private var focused: Bool
     @Environment(\.textScale) private var textScale
