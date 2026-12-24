@@ -599,6 +599,8 @@ nur wartet.
 
 ### C1. D3DMetal 4 gegen 3.0, je Spiel (40 min)
 
+**Erledigt am 24.12.2026** ohne Thomas: gemessen, 3.0 bleibt (`docs/ENTWURF-D3DMETAL4.md`). Die Schritte unten gelten wieder, wenn Apple eine fertige 4.0 bringt.
+
 Zweig `d3dmetal4-messen-04` (d7e380c4), im Testbau von Block A. Braucht die .dmg „Game Porting Toolkit 4.0 beta 3“.
 Messliste in `docs/ENTWURF-D3DMETAL4.md`.
 

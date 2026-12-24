@@ -52,14 +52,37 @@ Beta 2, und es wird erst live geprüft. Bis dahin gilt für Spiele auf 4.x:
   Das ist ein Hinweis, kein Beweis: Ein Spiel, dessen Bild steht, das aber weiter rechnet, sieht von außen aus wie eines,
   das läuft. Sicher ist nur das Bildlog des Spieletests (siehe unten). Bildschirmaufnahmen nimmt Nightforge nicht.
 
+## Gemessen am 24.12.2026: 3.0 bleibt für alle Spiele (Thomas)
+
+MacBook Pro M5 Pro, macOS 27.3, eigenes Display (1512×982, 120 Hz), Titelbild, je Spiel 3.0, 4.0b3, 4.0b3, 3.0, gemessen die zweite Minute,
+in der kein Spiel mehr Shader baute. Alle drei sind auf beiden Fassungen Direct, die Farben gleich.
+
+| Spiel, Grenze | 3.0: FPS | 4.0b3: FPS | 3.0: über 25 ms je Minute | 4.0b3 | 3.0: Mac | 4.0b3 |
+|---|---|---|---|---|---|---|
+| God of War, ohne | 84,8 / 84,9 | 76,6 / 76,7 | 2 / 0 | 131 / 105 | 74,1 / 77,4 W | 61,2 / 64,6 W |
+| God of War, 60 | 60,0 / 59,5 | 60,0 / 60,0 | 8 / 2 | 0 / 11 | 49,0 / 50,0 W | 57,7 / 55,1 W |
+| Hogwarts, ohne | 101,8 / 120,0 | 115,8 / 115,6 | 1 / 1 | 2 / 0 | 65,4 / 63,8 W | 70,3 / 70,6 W |
+| Hogwarts, 60 | 60,0 / 60,0 | 60,0 / 60,0 | 15 / 11 | 14 / 6 | 34,5 / 31,1 W | 30,0 / 27,4 W |
+| Wukong, 60 | 59,9 / 59,9 | 59,9 / 59,9 | 5 / 2 | 19 / 7 | 19,0 / 18,0 W | 17,9 / 20,5 W |
+
+- God of War ist auf 4.0b3 ohne Grenze 10 % langsamer und ungleichmäßiger, mit Grenze braucht der Mac dort mehr Strom. Hogwarts und Wukong
+  zeigen keinen klaren Unterschied (Hogwarts läuft ohne Grenze an die 120 Hz; Wukong rechnet auf beiden 240 bis 300 Bilder je Sekunde).
+- Jedes Spiel baut seine Shader auf 4.0b3 neu, weil jede Fassung ihren eigenen Speicher hat: God of War gut neun Minuten, Hogwarts einmal
+  28 Sekunden am Stück ohne Bild.
+- Ein Titelbild ist keine Spielszene, und 4.0 ist eine Vorabfassung. Eine fertige 4.0 wird neu gemessen.
+
+Entscheidung (Thomas, 24.12. 14:36): „OK dann bleiben wir bei 3.0.“ Kein Profil bekommt `d3dmetal4`, der Weg wird nicht weiter ausgebaut. Wer 4.0
+selbst importiert, kann ein Spiel weiter von Hand zulassen, und die Bildgrenze hält dort.
+
 ## Offen
 
 1. Live: der Fehler mit dem verdeckten Fenster unter 4.0b3 (mit Bildschirmaufnahme oder Bildlog).
-2. Behoben am 24.12.: Die Bildraten-Sperre griff unter 4.0b3 nicht, Wukong lief trotz Sperre 60 mit 115 Bildern, und im
-   Protokoll stand trotzdem „60 FPS“. Auf Metal 4 gibt D3DMetal das Bild mit `-[MTLDrawable present]` ab, nicht über einen
-   Befehlspuffer. `wrapper/d3dmetal-pace.m` hält jetzt beide Wege; `D3DMetalPaceTest` prüft den zweiten mit einer echten
-   `MTL4CommandQueue`. Damit zählt `FramePacing` die Bilder auch unter 4.x.
-3. Welche Spiele das Profil `d3dmetal4` bekommen, entscheidet die Messung. Bis dahin hat es kein Profil.
+2. Behoben am 24.12.: Die Bildraten-Sperre griff unter 4.0b3 nicht, Wukong und Hogwarts liefen trotz Sperre 60 mit 115 Bildern, und
+   im Protokoll stand trotzdem „60 FPS“. Auf Metal 4 gibt D3DMetal das Bild selbst ab, nicht über einen Befehlspuffer: Wukong mit
+   `present`, Hogwarts mit `presentAfterMinimumDuration:`. `wrapper/d3dmetal-pace.m` hält jetzt alle Wege, das Protokoll nennt den
+   benutzten („hands its pictures over through …“), `D3DMetalPaceTest` prüft jeden mit einer echten `MTL4CommandQueue`. Beide Spiele
+   live bei 60,0. Damit zählt `FramePacing` die Bilder auch unter 4.x.
+3. Erledigt: Kein Spiel bekommt das Profil `d3dmetal4` (Messung oben).
 4. Der Hinweis „Das ist eine Beta …“ in den Einstellungen und das Angebot „fertige Fassung“ nach einem gescheiterten
    Start greifen nur noch, wenn der Standard selbst eine Beta ist (ohne Liste mit fertiger Fassung). Ein eigenes Angebot
    „D3DMetal 4 für dieses Spiel ausschalten“ nach einem gescheiterten 4.x-Start fehlt noch.

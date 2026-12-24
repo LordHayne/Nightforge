@@ -231,7 +231,40 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
       3. *Weg zum Bildschirm:* „Direkt aufs Display“ unten. 4. *Laden:* Platte und Arbeitsspeicher ansehen (der Mac hat 24 GB und hatte beim Spielen 2,2 GB auf die Platte ausgelagert).
 
 **Direkt aufs Display, für jedes Spiel** (Thomas 24.12.: „immer direkt … und nicht composited“, 01:03: für Windows- und Mac-Spiele, Anti-Cheat ausgenommen; Ziel seit dem 3.11.):
-- [ ] God of War, Hogwarts, Guardians und Control zeigen auf D3DMetal „Composited“. Bei God of War am 24.12. war es weder die Größe (1920×1080 auf
+- [ ] **Plan: Direct in allen Spielen, ohne Schalter** (Thomas 24.12. 14:37). Gemessen am 24.12. auf dem M5 Pro, macOS 27.3, MacBook-Display.
+      Gelesen von außen, siehe „Von außen lesbar“ darunter.
+
+      | Weg | Heute | Was fehlt |
+      |---|---|---|
+      | D3DMetal (DirectX 12) | Direct, automatisch, eingespielt | am Fernseher gegenprüfen |
+      | DXMT (DirectX 10/11), 8 Bit (sechs von acht gemessenen Spielen) | Direct | nichts |
+      | DXMT, 10 Bit (REANIMAL, Dead Island 2) | Composited, Patch gezeigt | neuer Grafik-Baustein |
+      | OpenGL (DirectX 9 und älter: Alan Wake, Dishonored, Batman) | Composited | ein Weg über Metal, nach 0.4.0 |
+      | DXVK (nur Ausweg), 8 Bit (Sandrock) | Direct | nichts |
+      | DXVK, 10 Bit (REANIMAL) | Composited | nach 0.4.0, betrifft fast niemanden |
+      | Mac-Spiele mit Metal (Valheim) | Direct | nichts über dem Bild lassen |
+      | Mac-Spiele mit OpenGL | vermutlich Composited, noch kein Spiel gemessen | nichts, siehe 4. |
+
+      1. **DXMT:** Der Merge ist für Spieler nötig. Nur auf `main` veröffentlicht `graphics.yml` einen Baustein (dann `-21`, letzter ist `-20`, Spieler haben `-17`), in der
+         Nacht darauf nimmt ihn PR 41 auf, Thomas signiert die Liste, danach bekommt ihn jede Nightforge ohne App-Update. PR 41 also erst mit `-21`
+         signieren, dann reicht einmal. Auf Thomas' Mac geht es vorher: `scripts/build-dxmt-local.sh` baut in zwei Minuten (LGPL, bleibt auf dem Mac).
+      2. **OpenGL:** Ein OpenGL-Fenster wird auf diesem Mac nie Direct. Eigene Probe, 13 Fassungen (deckend, Alpha, Retina, Größe, Ebene, mit Layer, x86_64 und
+         arm64): immer Composited; dasselbe Fenster mit Metal sofort Direct. Einstellen lässt sich da nichts, das Bild muss über Metal hinaus. Zwei Wege, beide nach 0.4.0:
+         a) DXVK auf KosmicKrisp, gebaut, aber am 4.11. mit Stopps und dunklen Rechtecken in Mafia II; senkt auch die CPU-Last. Zuerst neu testen.
+         b) Wines fertiges OpenGL-Bild in ein Metal-Bild kopieren (`winemac.drv`, LGPL). Kleiner, bringt aber nur Direct, keine Entlastung.
+      3. **DXVK:** nimmt bei 10 Bit das erste angebotene Format, und das hat Rot zuerst (`d3d11_swapchain.cpp`, 1.10.3 Zeile 598). Nightforges Vulkan-Layer könnte es
+         weglassen, lädt unter winecx aber nicht; es bliebe ein eigenes MoltenVK. Lohnt erst, wenn ein Spiel DXVK wirklich braucht.
+      4. **Mac-Spiele:** Nightforge hat keinen Code darin und ändert nichts am Bildformat oder an OpenGL. Es kann nur Platz machen: Vollbild, nichts darüber,
+         Fragen von macOS vor dem Spiel. Valheim ist so Direct, trotz Apples Leistungsanzeige; steht etwas darüber (Frage von macOS, Mitteilung), kurz nicht.
+         Zeichnet eine Mac-Fassung mit OpenGL und die Windows-Fassung liefe auf DXMT, wäre nur die Windows-Fassung Direct. Offen, ob Smart Start das je nutzen soll.
+      5. **Anti-Cheat (hergeleitet, nicht gemessen):** Nightforge ändert im Spiel nichts. 8 Bit ist von selbst Direct, 10 Bit auf D3DMetal bleibt Composited. Auf DXMT
+         wird 10 Bit mit dem neuen Baustein auch dort Direct, weil DXMT das Bild dann selbst so abgibt.
+- [x] **Von außen lesbar, für jedes Spiel** (24.12. 15:20–15:36): macOS führt im Grafiktreiber die Rechenzeit je Programm (`ioreg`, `AGXAccelerator`, `AppUsage`). Ist ein Spiel
+      Direct, braucht der WindowServer 0,0 ms je Sekunde, sonst 19 bis 83. Geeicht an Hydroneer mit und ohne Blau zuerst (0,0 gegen 42–44); Valheim 0,0,
+      Dishonored 16–28, Batman 11–83, Alan Wake 67–83. Kein Code im Spiel, kein privater Aufruf, keine besonderen Rechte; geht auch bei OpenGL, Mac-Spielen und Anti-Cheat.
+      Die Namen im Treiber sagt Apple nicht zu, fehlen sie, heißt es „unbekannt“. Im Bildschirmtreiber selbst steht kein Zeichen. Skript `ws-gpu.py` im Notizordner.
+- [ ] Diese Messung in den Spieletest nehmen (`GameTestMeasure`), damit jede Runde Direct oder Composited je Spiel nennt. Nach 0.4.0.
+- [x] (behoben, siehe Regel für D3DMetal; Guardians und Control seitdem nicht gestartet) God of War, Hogwarts, Guardians und Control zeigen auf D3DMetal „Composited“. Bei God of War am 24.12. war es weder die Größe (1920×1080 auf
       1920×1080) noch der Vorhang (seit 00:57:25 unten) noch das Menü (nicht offen).
 - [x] **Gegenprobe am Fernseher, 24.12. 01:53–01:58 (5bf7aaa0):** Sandrock (DXMT, 8 Bit, BGRA8) ist Direct, God of War (D3DMetal, 10 Bit, RGB10A2)
       `composited` (`0xffff00120017` mit Chrome vorn, `0x900070017` mit dem Spiel vorn). Sonst ist alles gleich: 1920×1080, zwei Bildschirme, HDR aus, Wines Fensterbild und Rahmenfarbe leer. Damit scheiden der
@@ -286,8 +319,11 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
 - [ ] Prüfung bei jedem normalen Start: `displayCompositingInternalStatus` ist nicht öffentlich. Thomas erlaubte es am 3.11. für Messläufe; sein Ja für das
       normale Spielen kam am 24.12. um 01:02 über Heinzel, er soll es selbst bestätigen. Fehlt die Funktion oder ändert sie sich, steht „unknown“ im
       Protokoll und sonst passiert nichts. Danach: erkennt Nightforge Composited, behebt es die Ursache beim nächsten Start selbst.
-- [ ] **Mac-Spiele:** Die Funktion antwortet nur im Spiel selbst, dort hat Nightforge keinen Code. Von außen bleiben: nichts von Nightforge darüber, echtes
-      Vollbild, ein Bildschirm. In Tests liest man es an Apples Anzeige ab.
+      Seit dem 24.12. geht das Ablesen auch ohne diesen Aufruf („Von außen lesbar“ oben), seine Bestätigung ist dafür nicht mehr nötig.
+- [ ] **Mac-Spiele, gemessen 24.12.:** Valheim Direct (Apples Anzeige und WindowServer 0,0 ms). Dying Light kam nicht zum Bild: Das Spiel fragte bei beiden Starts „Only AMD Radeon GPUs are
+      supported. Graphical issues might occur otherwise.“, OK drückt der Spieler; dabei sind Dock und Menüleiste zu sehen (bekannt, der Vorhang liegt unter der Frage).
+      Tomb Raider überspringt der Spieletest, weil der erste Start Spielstände übertragen würde. Beide mit Thomas.
+- [ ] **Valheim löst eine Frage von macOS aus** („nach Geräten in lokalen Netzwerken suchen?“), mitten über dem Bild. Thomas beantwortet sie einmal, danach kommt sie nicht wieder.
 - [x] Nichts von Nightforge darf im Spiel stehen bleiben. Im Code nachgesehen (24.12.): Menü, Hinweiszeilen und das unsichtbare Zeigerfenster verlassen die
       Fensterreihe (`orderOut`), der Vorhang liegt danach unter dem Spiel, direkt über den Schreibtischsymbolen. Nachmessen in der Direct-Runde.
 
@@ -1282,7 +1318,7 @@ Die Pflichtpunkte aus [LIVETEST-0.3.7.md](LIVETEST-0.3.7.md) sind bestanden. Off
   Aufrufstapel in `CrashContext.runtime-xml` ist leer. Die drei Ordner `UECC-Windows-…` mit `UEMinidump.dmp` liegen in
   `b1/Saved/Crashes` des Benchmarks und bleiben dort. Während des Laufs vom 8.12. lag zweimal eine andere App vorn.
   Anfangen: Minidump lesen (welches Modul, welcher Befehl), dann prüfen, ob `ROSETTA_ADVERTISE_AVX` beteiligt ist.
-- [ ] **Entscheidung: Wukongs Profil auf D3DMetal 4?** Gemessen an der Sperre von 60 FPS: 3.0 Ø 60 und 59, Minimum 11
+- [x] (entschieden am 24.12.: nein, 3.0 bleibt für alle, Zahlen in `docs/ENTWURF-D3DMETAL4.md`) **Entscheidung: Wukongs Profil auf D3DMetal 4?** Gemessen an der Sperre von 60 FPS: 3.0 Ø 60 und 59, Minimum 11
   und 12, unteres Fünftel 57 und 58; 4.0b3 Ø 60, Minimum 44, unteres Fünftel 57. 4.0b3 hatte den einen tiefen Einbruch
   nicht. Ein Lauf ist dafür zu wenig, und 4.0b3 muss jeder Spieler selbst von Apple laden. Nächster Schritt: je drei
   Läufe ohne Sperre mit dem Messlauf (`claude/messlauf-04`).
