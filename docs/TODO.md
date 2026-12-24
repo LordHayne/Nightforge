@@ -150,8 +150,20 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
 - [ ] **Geschrieben, nicht übersetzt:** `wrapper/frame-watch.m` (Schalter `play.frames`, nur zum Messen, nie bei Anti-Cheat) schreibt je Minute die Verteilung der Zeiten
       am Bildschirm (95, 99, 99,9 %) und je langem Bild, ob in dieser Zeit Shader gebaut wurden und wie lange. Mit Shadern: beim ersten Auftreten gebaut,
       also vorbereiten. Ohne: teurer Effekt oder Laden, dann GPU-Zeit aus dem Messlauf (`gameTest.measurePlay`) daneben legen.
-- [ ] In der Testrunde bei allen Spielen mitmessen. Helle Szenen erreicht ein Teststart in God of War nicht, dafür muss Thomas mit eingeschalteter Messung spielen,
-      am besten dieselbe helle Stelle zweimal.
+- [ ] **Zweimal-Test** (Thomas 24.12. 01:15 bis 01:17: zweimal ins Haus mit dem Lagerfeuer, beide Male Ruckler beim Drehen). Das Protokoll beweist den Lichteffekt
+      nicht: Von 01:15:32 bis 01:16:22 waren die längsten Bilder 41 bis 71 ms, dabei fehlten je zehn Sekunden 1 bis 7 von 600 Bildern, und um 01:16:11 schrieb
+      D3DMetal neue Shader. Von 01:16:22 bis 01:17:02 war alles gleichmäßig (höchstens 29 ms), ohne neue Shader. Dagegen hing das Spiel in der Sitzung davor bis
+      zu 0,3 s, ohne dass die Shader-Datei wuchs. Die Regel „zweimal gleich, also kein Shader“ war zu einfach: Beim Drehen kommt jedes Mal anderes ins Bild.
+      Die GPU arbeitete an anderen Stellen mit 49 bis 92 % bei gehaltenen 60 FPS.
+- [ ] Die Messung nennt darum je langem Bild auch die GPU-Zeit und wann das Spiel es angefordert hat. GPU-Zeit fast so lang wie das Bild: Effekt zu teuer. Shader gebaut:
+      Shader. Rechtzeitig angefordert: Weg zum Bildschirm (Composited). Nichts davon: Laden oder Warten.
+- [ ] In der Testrunde bei allen Spielen mitmessen. Helle Szenen erreicht ein Teststart in God of War nicht, dafür muss Thomas mit eingeschalteter Messung spielen.
+- [ ] **Was Nightforge dann von selbst tut** (kein Schalter, erst nach der Messung):
+      1. *GPU zu langsam:* die dynamische Auflösung des Spiels, wo es eine hat. God of War: `DynamicScalingMode=FPS_60` in `settings.ini`, heute `Off`. Unter schwerem Licht
+      sinkt kurz die Auflösung statt der Bildrate. Unreal hat dafür `r.DynamicRes.OperationMode`, prüfen, welche Spiele es annehmen. Reicht das nicht: nur die teure
+      Stufe senken (`AtmosphereQuality` für Volumetrik, `ShadowQuality`, `LightingQuality`), nicht das ganze Bild. Als Startwert im Profil, eine Wahl des Spielers bleibt.
+      2. *Shader:* D3DMetal baut sie beim ersten Auftreten und hebt sie auf. Für DXMT gibt es den Plan in `ENTWURF-SHADER.md`, für D3DMetal ist kein Weg bekannt, sie vorab zu bauen.
+      3. *Weg zum Bildschirm:* „Direkt aufs Display“ unten. 4. *Laden:* Platte und Arbeitsspeicher ansehen (24 GB, davon waren 2,2 GB ausgelagert).
 
 **Direkt aufs Display, für jedes Spiel** (Thomas 24.12.: „immer direkt … und nicht composited“, 01:03: für Windows- und Mac-Spiele, Anti-Cheat ausgenommen; Ziel seit dem 3.11.):
 - [ ] God of War, Hogwarts, Guardians und Control zeigen auf D3DMetal „Composited“. Bei God of War am 24.12. war es weder die Größe (1920×1080 auf
