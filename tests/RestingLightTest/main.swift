@@ -47,11 +47,15 @@ struct Page<Mark: View>: View {
     return rests
 }
 
-let app = NSApplication.shared
-app.setActivationPolicy(.accessory)
-Task { @MainActor in
-    let seam = await measure("the N's seam") { BrandMark(moving: $0) }
-    let line = await measure("the line under the name") { GlideLine(moving: $0) }
-    exit(seam && line ? 0 : 1)
+@main struct RestingLightTest {
+    @MainActor static func main() {
+        let app = NSApplication.shared
+        app.setActivationPolicy(.accessory)
+        Task { @MainActor in
+            let seam = await measure("the N's seam") { BrandMark(moving: $0) }
+            let line = await measure("the line under the name") { GlideLine(moving: $0) }
+            exit(seam && line ? 0 : 1)
+        }
+        app.run()  // the app's own loop: without it SwiftUI draws as fast as it can, moving or not
+    }
 }
-app.run()  // the app's own loop: without it SwiftUI draws as fast as it can, moving or not
