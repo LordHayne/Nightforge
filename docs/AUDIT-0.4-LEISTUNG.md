@@ -23,7 +23,7 @@ automatische Grenze auf 55 Bilder je Sekunde und danach auf 33.
 | Steams Fenster auf der Mac-Seite (`guardWindows`) | 1 s, nur wenn Steam für den Mac läuft | 0,6 bis 0,8 ms (gemessen) | siehe B9 |
 | Laufende Downloads | 3 s, nur bei einem Download | liest die Manifeste der ladenden Spiele | ja |
 | Controller | bei jeder Taste; Fensterliste höchstens alle 0,5 s und nur vor dem Wegstellen des Zeigers | gering | ja, siehe B7 |
-| Hängerwache, `play.frames`, `direct.look`, `direct.clear` | nie ohne versteckten Schalter | – | – |
+| Hängerwache, `gameTest.playFrames`, `gameTest.directLook`, `direct.clear` | nie ohne versteckten Schalter | – | – |
 | Im Spielprozess (`wrapper/`) | je Bild ein Blick auf die Uhr; ein Takt alle 1 bis 2 s nur bei Schalter oder eigener Bildanzeige | unter der Messbarkeit | ja |
 | Fernsehsignal (`TVSignal.now`), alle Bildmodi (`CGDisplayCopyAllDisplayModes`) | nie; nur beim Bildwechsel im Konsolenmodus, vor dem Spiel | – | – |
 
@@ -43,7 +43,7 @@ Prozesslisten zusammen je Minute (Schleife, Bühne, Steam-Skript, gerechnet): 28
 | B7 | niedrig, für Konsole | `wakeIfIdle` fragt bei jedem frischen Tastendruck im Spiel nach dem vorderen Programm und liest dessen `Info.plist`, obwohl schon `gameOnScreen` entscheidet. `frontIsGame` in `wakes(…)` als `@autoclosure` genügt. | `InputRouter.wakeIfIdle` | offen |
 | B8 | niedrig | Das Skript für Steams Vorrang läuft ohne Dienstklasse, sein `ps` also mit normaler Priorität neben dem Spiel. `DetachedProcess.qualityOfService = .utility` wäre eine Zeile. Ändert aber, wie schnell Steam zurückgestuft wird, darum erst messen. | `SteamPriority.swift` | offen |
 | B9 | niedrig | `MacSteam.guardWindows` liest jede Sekunde alle Fenster, auch neben einem Spiel aus Steam für den Mac. Workspace-Meldungen statt Takt stehen schon in `docs/TODO.md`. | `IdleRest.windowGuardPause` | offen |
-| B10 | mittel | **Feste Grenze 60 passt nicht auf jeden Bildschirm** (Voreinstellung „Kompatibel“ und eigene Wahl): 75 Hz → 37,5 Bilder, 100 Hz → 50, 144 Hz → 48, 165 Hz → 55; 40 an 60 Hz → 30. Gleicher Grund wie B1. | `GraphicsPreset.compatibleLimit`, `GameOptions.frameLimits`; gerechnet | offen, Richtungsfrage 1 |
+| B10 | mittel | **Feste Grenze 60 passt nicht auf jeden Bildschirm** (Voreinstellung „Kompatibel“ und eigene Wahl): 75 Hz → 37,5 Bilder, 100 Hz → 50, 144 Hz → 48, 165 Hz → 55; 40 an 60 Hz → 30. Gleicher Grund wie B1. | `GraphicsPreset.compatibleLimit`, `GameOptions.frameLimits`; gerechnet | behoben: der nächste gerade Teiler darüber (`GameOptions.fitting`) |
 | B11 | niedrig | Meldet macOS 59,94 Hz je als 59, hieße das 30 Bilder. Hier nie gesehen, `wine.log` nennt nur 60 und 120 Hz. | `GameOptions.wholeRate` | vorsorglich abgefangen |
 | B12 | offen | Ein einzelnes Bild von 126 ms in God of War, nach dem Ende des Messskripts. In dieser Minute steht nichts von Nightforge im Protokoll, Ursache unbekannt. | `wine.log`, 24.12. nach 17:00 | offen, Messlauf 2 |
 

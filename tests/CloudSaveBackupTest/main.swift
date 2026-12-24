@@ -1,0 +1,337 @@
+// The copy of a game's saves made before Epic's or GOG's cloud sync fetches (CloudSaveBackup): the first one, saves
+// that didn't change, the fourth that sends the oldest away, folders that aren't its own, a full disk, links, an
+// empty folder, a save that can't be read. All in folders beside the test program. tests/CloudSaveBackupTest/run.sh
+import Foundation
+
+@main
+struct CloudSaveBackupTest {
+    static var failures = 0
+
+    static func check(_ condition: Bool, _ message: String) {
+        if !condition {
+            failures += 1
+            print("✗ " + message)
+        }
+    }
+
+    static let fm = FileManager.default
+    static let work = Bundle.main.executableURL!.deletingLastPathComponent()
+    static var worlds = 0
+
+    /// A game's save folder, Nightforge's Backups folder and a home folder, all of them made up.
+    struct World {
+        let root: URL
+        var saves: URL { root.appendingPathComponent("prefix/users/player/Saved Games/My Game", isDirectory: true) }
+        var backups: URL { root.appendingPathComponent("support/Backups", isDirectory: true) }
+        var home: URL { root.appendingPathComponent("home", isDirectory: true) }
+        var elsewhere: URL { root.appendingPathComponent("elsewhere", isDirectory: true) }
+        let began = Date(timeIntervalSince1970: 1_798_000_000)
+
+        init() {
+            worlds += 1
+            root = work.appendingPathComponent("world-\(worlds)", isDirectory: true)
+            for folder in [saves, home, elsewhere] { try! fm.createDirectory(at: folder, withIntermediateDirectories: true) }
+        }
+
+        func write(_ text: String, to file: URL, minute: Int = 0) {
+            try! fm.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try! Data(text.utf8).write(to: file)
+            try! fm.setAttributes([.modificationDate: began.addingTimeInterval(Double(minute) * 60)], ofItemAtPath: file.path)
+        }
+
+        func read(_ file: URL) -> String? { (try? Data(contentsOf: file)).map { String(decoding: $0, as: UTF8.self) } }
+
+        /// A backup `minute` minutes after the saves began.
+        func backUp(minute: Int, store: String = "Epic", sources: [CloudSaveBackup.Source]? = nil, largest: Int64 = 1 << 30,
+                    most: Int = 10_000, free: Int64 = 100 << 30) -> CloudSaveBackup.Outcome {
+            CloudSaveBackup.run(sources ?? [CloudSaveBackup.Source(name: "My Game", folder: saves)], game: "My Game", store: store,
+                                backups: backups, now: began.addingTimeInterval(Double(minute) * 60 + 1), largest: largest, most: most,
+                                reserve: 1 << 30, home: home, free: { _ in free })
+        }
+
+        func name(minute: Int, store: String = "Epic") -> String {
+            "My Game-\(store)-cloud-saves-" + CloudSaveBackup.stamp(began.addingTimeInterval(Double(minute) * 60 + 1))
+        }
+
+        /// Where the backup of that minute is.
+        func place(minute: Int, store: String = "Epic") -> URL {
+            backups.appendingPathComponent(name(minute: minute, store: store), isDirectory: true)
+        }
+
+        /// Everything in Backups, hidden folders too.
+        var inBackups: [String] { ((try? fm.contentsOfDirectory(atPath: backups.path)) ?? []).sorted() }
+
+        /// Every file below `folder`, links followed: what a careless copy would have taken along.
+        func everything(below folder: URL) -> [String] {
+            (fm.subpaths(atPath: folder.path) ?? []).sorted()
+        }
+    }
+
+    static func main() {
+        names()
+        firstAndUnchanged()
+        fourthSendsTheOldestAway()
+        othersStay()
+        fullDisk()
+        links()
+        nothingThere()
+        tooMuch()
+        cannotBeRead()
+        severalFolders()
+        cutOffBefore()
+        epicsFolder()
+        print(failures == 0 ? "✓ Saves are copied before a cloud sync fetches" : "\(failures) failed")
+        exit(failures == 0 ? 0 : 1)
+    }
+
+    static func names() {
+        check(CloudSaveBackup.safe("Baldur's Gate 3: Deluxe – Édition", fallback: "Game") == "Baldur s Gate 3 Deluxe Édition", "a name of letters and digits: \(CloudSaveBackup.safe("Baldur's Gate 3: Deluxe – Édition", fallback: "Game"))")
+        check(CloudSaveBackup.safe("???", fallback: "Game") == "Game", "a name without a letter has one all the same")
+        check(CloudSaveBackup.safe(String(repeating: "a", count: 300), fallback: "Game").count == 80, "a long name is cut")
+        check(CloudSaveBackup.prefix(game: "My-Game", store: "GOG") == "My Game-GOG-cloud-saves-", "the hyphens are Nightforge's: \(CloudSaveBackup.prefix(game: "My-Game", store: "GOG"))")
+        check(CloudSaveBackup.isStamp("2026-12-24-190301"), "a time")
+        for wrong in ["2026-12-24-1903", "2026-12-24-19030a", "2026_12_24-190301", "old", "", "2026-12-24-1903011", "２０２６-12-24-190301"] {
+            check(!CloudSaveBackup.isStamp(wrong), "no time: \(wrong)")
+        }
+        let prefix = CloudSaveBackup.prefix(game: "My Game", store: "Epic")
+        let mine = ["My Game-Epic-cloud-saves-2026-12-24-190301", "My Game-Epic-cloud-saves-2026-12-23-080000"]
+        let others = ["My Game-saves-2026-12-24-1903", "My Game-GOG-cloud-saves-2026-12-24-190301", "My Game 2-Epic-cloud-saves-2026-12-24-190301",
+                      "My Game-Epic-cloud-saves-old", "My Game-Epic-cloud-saves-2026-12-24-190301 copy", ".My Game-Epic-cloud-saves-2026-12-24-190301",
+                      "A My Game-Epic-cloud-saves-2026-12-24-190301"]
+        check(CloudSaveBackup.own(mine + others, prefix: prefix) == mine.sorted(), "its own, oldest first: \(CloudSaveBackup.own(mine + others, prefix: prefix))")
+        check(CloudSaveBackup.outdated(["d", "a", "c", "b"]) == ["a"], "beyond three the oldest goes")
+        check(CloudSaveBackup.outdated(["a", "b", "c"]).isEmpty && CloudSaveBackup.outdated([]).isEmpty, "three stay")
+        check(CloudSaveBackup.outdated(["a", "b"], kept: -1) == ["a", "b"], "never more than there are")
+        check(CloudSaveBackup.line(.unchanged, game: "My Game", store: "Epic") == nil && CloudSaveBackup.line(.nothing, game: "My Game", store: "Epic") == nil,
+              "nothing copied, nothing to say")
+        check(CloudSaveBackup.line(.saved(URL(fileURLWithPath: "/x/Backups/My Game-Epic-cloud-saves-2026-12-24-190301")), game: "My Game", store: "Epic")?
+            .contains("Backups/My Game-Epic-cloud-saves-2026-12-24-190301") == true, "the log names the backup")
+        for outcome in [CloudSaveBackup.Outcome.tooLarge, .noRoom, .failed("why")] {
+            check(CloudSaveBackup.line(outcome, game: "My Game", store: "GOG")?.contains("no copy of the saves before GOG's cloud sync") == true, "the log says a copy wasn't made: \(outcome)")
+        }
+    }
+
+    static func firstAndUnchanged() {
+        let world = World()
+        world.write("slot one", to: world.saves.appendingPathComponent("slot1.sav"))
+        world.write("settings", to: world.saves.appendingPathComponent("Profile ä/settings.ini"))
+        world.write("finder", to: world.saves.appendingPathComponent(".DS_Store"))
+        let first = world.backUp(minute: 1)
+        let folder = world.backups.appendingPathComponent(world.name(minute: 1), isDirectory: true)
+        check(first == .saved(folder), "the first backup: \(first)")
+        check(world.read(folder.appendingPathComponent("My Game/slot1.sav")) == "slot one", "the save is in it")
+        check(world.read(folder.appendingPathComponent("My Game/Profile ä/settings.ini")) == "settings", "the one in a folder too")
+        check(!fm.fileExists(atPath: folder.appendingPathComponent("My Game/.DS_Store").path), "the Finder's file is no save")
+        check(world.read(world.saves.appendingPathComponent("slot1.sav")) == "slot one", "the save folder is as it was")
+        check(world.inBackups == [world.name(minute: 1)], "one folder, nothing half done beside it: \(world.inBackups)")
+
+        check(world.backUp(minute: 2) == .unchanged, "the same saves aren't copied again")
+        check(world.backUp(minute: 2, store: "GOG") != .unchanged, "another store's backup isn't this one's")
+        try? fm.removeItem(at: world.backups.appendingPathComponent(world.name(minute: 2, store: "GOG")))
+        check(world.inBackups == [world.name(minute: 1)], "still one: \(world.inBackups)")
+
+        // Same name, same size, another time: a save written again.
+        world.write("slot two", to: world.saves.appendingPathComponent("slot1.sav"), minute: 3)
+        check(world.backUp(minute: 4) == .saved(world.place(minute: 4)), "a save written again is copied")
+        check(world.read(folder.appendingPathComponent("My Game/slot1.sav")) == "slot one", "the earlier backup keeps the earlier save")
+        check(world.backUp(minute: 5) == .unchanged, "and once is enough")
+
+        // A save that went: the folder isn't the one of the last backup.
+        try! fm.removeItem(at: world.saves.appendingPathComponent("Profile ä/settings.ini"))
+        check(world.backUp(minute: 6) == .saved(world.place(minute: 6)), "one save fewer is a change")
+
+        // The same second twice: nothing is written over.
+        world.write("slot 3!!", to: world.saves.appendingPathComponent("slot1.sav"), minute: 7)
+        let again = world.backUp(minute: 6)
+        if case .failed = again {} else { check(false, "a backup of the same second isn't written over: \(again)") }
+        check(world.read(world.backups.appendingPathComponent(world.name(minute: 6) + "/My Game/slot1.sav")) == "slot two", "it holds what it held")
+    }
+
+    static func fourthSendsTheOldestAway() {
+        let world = World()
+        for round in 1...5 {
+            world.write("round \(round)", to: world.saves.appendingPathComponent("slot.sav"), minute: round * 10)
+            let outcome = world.backUp(minute: round * 10 + 1)
+            check(outcome == .saved(world.place(minute: round * 10 + 1)), "backup \(round): \(outcome)")
+            let expected = (max(1, round - 2)...round).map { world.name(minute: $0 * 10 + 1) }
+            check(world.inBackups == expected, "after \(round) backups the last three are there: \(world.inBackups)")
+        }
+        check(world.read(world.backups.appendingPathComponent(world.name(minute: 31) + "/My Game/slot.sav")) == "round 3", "the oldest one kept is the third")
+    }
+
+    static func othersStay() {
+        let world = World()
+        let outside = world.elsewhere.appendingPathComponent("kept", isDirectory: true)
+        world.write("mine", to: outside.appendingPathComponent("precious.txt"))
+        let strangers = [
+            "My Game-saves-2026-12-01-1200/Windows version/WinSavedGames/slot.sav",      // a switch between the game's versions
+            "My Game-GOG-cloud-saves-2020-01-01-000000/saves/slot.sav",                 // the same game from another store
+            "My Game 2-Epic-cloud-saves-2020-01-01-000000/My Game 2/slot.sav",          // another game
+            "My Game-Epic-cloud-saves-old/slot.sav",                                    // no time
+            "My Game-Epic-cloud-saves-2020-01-01-000000 copy/slot.sav",                 // somebody's copy
+            ".My Game 2-Epic-cloud-saves-2020-01-01-000000/My Game 2/slot.sav",         // another game's, cut off
+            "Holiday pictures/a.jpg",
+        ]
+        for stranger in strangers { world.write("theirs", to: world.backups.appendingPathComponent(stranger)) }
+        world.write("a file", to: world.backups.appendingPathComponent("My Game-Epic-cloud-saves-2020-01-02-000000"))
+        try! fm.createSymbolicLink(at: world.backups.appendingPathComponent("My Game-Epic-cloud-saves-2020-01-03-000000"), withDestinationURL: outside)
+
+        for round in 1...5 {
+            world.write("round \(round)", to: world.saves.appendingPathComponent("slot.sav"), minute: round * 10)
+            _ = world.backUp(minute: round * 10 + 1)
+        }
+        for stranger in strangers {
+            check(world.read(world.backups.appendingPathComponent(stranger)) == "theirs", "not Nightforge's to take away: \(stranger)")
+        }
+        check(world.read(world.backups.appendingPathComponent("My Game-Epic-cloud-saves-2020-01-02-000000")) == "a file", "a file of that name stays")
+        check((try? fm.destinationOfSymbolicLink(atPath: world.backups.appendingPathComponent("My Game-Epic-cloud-saves-2020-01-03-000000").path)) != nil,
+              "a link of that name stays")
+        check(world.read(outside.appendingPathComponent("precious.txt")) == "mine", "and so does what it leads to")
+        let own = CloudSaveBackup.own(CloudSaveBackup.folders(in: world.backups), prefix: CloudSaveBackup.prefix(game: "My Game", store: "Epic"))
+        check(own == [31, 41, 51].map { world.name(minute: $0) }, "its own last three: \(own)")
+    }
+
+    static func fullDisk() {
+        let world = World()
+        world.write(String(repeating: "x", count: 1000), to: world.saves.appendingPathComponent("slot.sav"))
+        check(world.backUp(minute: 1, free: 200 << 20) == .noRoom, "a disk that is nearly full gets no copy")
+        check(world.backUp(minute: 1, free: (1 << 30) + 999) == .noRoom, "one byte short of what stays free")
+        check(world.inBackups.isEmpty, "and nothing is begun: \(world.inBackups)")
+        check(world.read(world.saves.appendingPathComponent("slot.sav"))?.count == 1000, "the save is as it was")
+        check(world.backUp(minute: 1, free: (1 << 30) + 1000) == .saved(world.place(minute: 1)), "with room it is made")
+    }
+
+    static func links() {
+        let world = World()
+        let outside = world.elsewhere.appendingPathComponent("Documents", isDirectory: true)
+        world.write("a letter", to: outside.appendingPathComponent("letter.txt"))
+        world.write("big", to: world.elsewhere.appendingPathComponent("big.bin"))
+        world.write("slot", to: world.saves.appendingPathComponent("slot.sav"))
+        try! fm.createSymbolicLink(at: world.saves.appendingPathComponent("My Documents"), withDestinationURL: outside)
+        try! fm.createSymbolicLink(at: world.saves.appendingPathComponent("linked.sav"), withDestinationURL: world.elsewhere.appendingPathComponent("big.bin"))
+        try! fm.createSymbolicLink(at: world.saves.appendingPathComponent("nowhere.sav"), withDestinationURL: world.elsewhere.appendingPathComponent("gone"))
+
+        let files = CloudSaveBackup.files(in: world.saves) ?? []
+        check(files.map(\.path) == ["slot.sav"], "links aren't followed and don't count: \(files.map(\.path))")
+        let outcome = world.backUp(minute: 1)
+        let folder = world.backups.appendingPathComponent(world.name(minute: 1), isDirectory: true)
+        check(outcome == .saved(folder), "the saves beside a link are copied: \(outcome)")
+        check(world.everything(below: folder) == ["My Game", "My Game/slot.sav"], "nothing from behind a link is in the backup: \(world.everything(below: folder))")
+        check(world.read(outside.appendingPathComponent("letter.txt")) == "a letter" && world.read(world.elsewhere.appendingPathComponent("big.bin")) == "big",
+              "what the links lead to is as it was")
+        check(world.backUp(minute: 2) == .unchanged, "and the links don't make the saves look changed")
+
+        // The save folder itself reached over a link, as a Windows user's folder can be: it is where the sync works.
+        let linked = world.root.appendingPathComponent("prefix/users/player/Linked Saves")
+        try! fm.createSymbolicLink(at: linked, withDestinationURL: world.saves)
+        let over = world.backUp(minute: 3, store: "GOG", sources: [CloudSaveBackup.Source(name: "saves", folder: linked)])
+        check(over == .saved(world.place(minute: 3, store: "GOG")), "a save folder behind a link is copied: \(over)")
+        check(world.read(world.backups.appendingPathComponent(world.name(minute: 3, store: "GOG") + "/saves/slot.sav")) == "slot", "with its save")
+    }
+
+    static func nothingThere() {
+        let world = World()
+        check(world.backUp(minute: 1) == .nothing, "an empty save folder")
+        world.write("finder", to: world.saves.appendingPathComponent(".DS_Store"))
+        try! fm.createDirectory(at: world.saves.appendingPathComponent("Empty/Deeper"), withIntermediateDirectories: true)
+        check(world.backUp(minute: 1) == .nothing, "folders without a save in them")
+        check(world.backUp(minute: 1, sources: [CloudSaveBackup.Source(name: "gone", folder: world.root.appendingPathComponent("no such folder"))]) == .nothing,
+              "a save folder that isn't there")
+        check(world.backUp(minute: 1, sources: []) == .nothing, "no save folder at all")
+        check(!fm.fileExists(atPath: world.backups.path), "not even the Backups folder is made")
+    }
+
+    static func tooMuch() {
+        let world = World()
+        for name in ["a.sav", "b.sav", "c.sav"] { world.write("0123456789", to: world.saves.appendingPathComponent(name)) }
+        check(world.backUp(minute: 1, largest: 29) == .tooLarge, "more bytes than saves take")
+        check(world.backUp(minute: 1, most: 2) == .tooLarge, "more files than saves take")
+        check(CloudSaveBackup.files(in: world.saves, largest: 29) == nil && CloudSaveBackup.files(in: world.saves, largest: 30)?.count == 3, "the limit itself is fine")
+        check(world.inBackups.isEmpty, "nothing is begun: \(world.inBackups)")
+        check(world.backUp(minute: 1, largest: 30, most: 3) == .saved(world.place(minute: 1)), "within both it is made")
+
+        // Two folders that are too much only together.
+        let second = world.root.appendingPathComponent("prefix/second", isDirectory: true)
+        world.write("0123456789", to: second.appendingPathComponent("d.sav"))
+        let both = [CloudSaveBackup.Source(name: "one", folder: world.saves), CloudSaveBackup.Source(name: "two", folder: second)]
+        check(world.backUp(minute: 2, sources: both, largest: 39) == .tooLarge, "all folders count together")
+
+        // Folders no game's saves fill alone.
+        world.write("a letter", to: world.home.appendingPathComponent("Documents/letter.txt"))
+        check(CloudSaveBackup.isTooWide(URL(fileURLWithPath: "/"), home: world.home), "the whole disk")
+        check(CloudSaveBackup.isTooWide(world.home, home: world.home) && CloudSaveBackup.isTooWide(world.root, home: world.home), "the home folder and the one above it")
+        check(!CloudSaveBackup.isTooWide(world.home.appendingPathComponent("Documents/My Games/Game"), home: world.home), "a folder in it is fine")
+        check(!CloudSaveBackup.isTooWide(world.root.appendingPathComponent("homestead"), home: world.home), "a folder that only begins like it is another one")
+        check(world.backUp(minute: 3, sources: [CloudSaveBackup.Source(name: "home", folder: world.home)]) == .tooLarge, "the home folder isn't copied")
+        check(world.backUp(minute: 3, sources: [CloudSaveBackup.Source(name: "support", folder: world.backups.deletingLastPathComponent())]) == .tooLarge,
+              "nor a folder the backups lie in")
+        check(world.inBackups == [world.name(minute: 1)], "only the one backup: \(world.inBackups)")
+    }
+
+    static func cannotBeRead() {
+        let world = World()
+        world.write("round 1", to: world.saves.appendingPathComponent("slot.sav"))
+        _ = world.backUp(minute: 1)
+        world.write("round 2", to: world.saves.appendingPathComponent("slot.sav"), minute: 2)
+        world.write("closed", to: world.saves.appendingPathComponent("zz closed.sav"), minute: 2)
+        let closed = world.saves.appendingPathComponent("zz closed.sav").path
+        chmod(closed, 0)
+        defer { chmod(closed, 0o644) }
+        let outcome = world.backUp(minute: 3)
+        if case .failed = outcome {} else { check(false, "a save that can't be read: the copy fails and says so: \(outcome)") }
+        check(world.inBackups == [world.name(minute: 1)], "half a backup doesn't stay, the earlier one does: \(world.inBackups)")
+        check(world.read(world.saves.appendingPathComponent("slot.sav")) == "round 2", "the save folder is as it was")
+        chmod(closed, 0o644)
+        check(world.backUp(minute: 4) == .saved(world.place(minute: 4)), "next time it works")
+    }
+
+    static func severalFolders() {
+        let world = World()
+        let second = world.root.appendingPathComponent("prefix/users/player/Documents/My Game", isDirectory: true)
+        let third = world.root.appendingPathComponent("prefix/users/player/AppData/My Game", isDirectory: true)
+        let empty = world.root.appendingPathComponent("prefix/users/player/AppData/Empty", isDirectory: true)
+        world.write("one", to: world.saves.appendingPathComponent("slot.sav"))
+        world.write("two", to: second.appendingPathComponent("slot.sav"))
+        world.write("three", to: third.appendingPathComponent("slot.sav"))
+        try! fm.createDirectory(at: empty, withIntermediateDirectories: true)
+        let sources = [CloudSaveBackup.Source(name: "saves", folder: world.saves), CloudSaveBackup.Source(name: "Saves", folder: second),
+                       CloudSaveBackup.Source(name: "__default/..", folder: third), CloudSaveBackup.Source(name: "empty", folder: empty)]
+        let outcome = world.backUp(minute: 1, store: "GOG", sources: sources)
+        let folder = world.backups.appendingPathComponent(world.name(minute: 1, store: "GOG"), isDirectory: true)
+        check(outcome == .saved(folder), "GOG's several save folders in one backup: \(outcome)")
+        check(world.read(folder.appendingPathComponent("saves/slot.sav")) == "one" && world.read(folder.appendingPathComponent("Saves 2/slot.sav")) == "two",
+              "two folders of one name each have their own: \(world.everything(below: folder))")
+        check(world.read(folder.appendingPathComponent("default/slot.sav")) == "three", "a name can't lead out of the backup: \(world.everything(below: folder))")
+        check(!fm.fileExists(atPath: folder.appendingPathComponent("empty").path), "an empty one leaves no folder")
+        check(world.backUp(minute: 2, store: "GOG", sources: sources) == .unchanged, "unchanged, all of them")
+        world.write("TWO", to: second.appendingPathComponent("slot.sav"), minute: 3)
+        check(world.backUp(minute: 4, store: "GOG", sources: sources) == .saved(world.place(minute: 4, store: "GOG")),
+              "a change in one of them is a change")
+    }
+
+    static func cutOffBefore() {
+        let world = World()
+        world.write("half", to: world.backups.appendingPathComponent(".My Game-Epic-cloud-saves-2020-01-01-000000/My Game/slot.sav"))
+        world.write("slot", to: world.saves.appendingPathComponent("slot.sav"))
+        check(world.backUp(minute: 1) == .saved(world.place(minute: 1)), "a backup after one that was cut off")
+        check(world.inBackups == [world.name(minute: 1)], "what was cut off is gone: \(world.inBackups)")
+    }
+
+    static func epicsFolder() {
+        let json = Data("""
+        {"Fox": {"app_name": "Fox", "install_path": "/Games/Fox", "save_path": "/prefix/drive_c/users/crossover/AppData/Local/Fox/Saved/SaveGames"},
+         "NoSync": {"app_name": "NoSync", "install_path": "/Games/NoSync", "save_path": null},
+         "Never": {"app_name": "Never", "install_path": "/Games/Never"},
+         "Open": {"app_name": "Open", "install_path": "/Games/Open", "save_path": "/prefix/{appdata}/Open"},
+         "Percent": {"app_name": "Percent", "install_path": "/Games/Percent", "save_path": "/prefix/%LOCALAPPDATA%/Percent"},
+         "Relative": {"app_name": "Relative", "install_path": "/Games/Relative", "save_path": "Saved/SaveGames"},
+         "Root": {"app_name": "Root", "install_path": "/Games/Root", "save_path": "/"},
+         "Number": {"app_name": "Number", "install_path": "/Games/Number", "save_path": 7}}
+        """.utf8)
+        check(EpicInstall.saveFolder(of: "Fox", fromJSON: json)?.path == "/prefix/drive_c/users/crossover/AppData/Local/Fox/Saved/SaveGames", "the folder legendary noted")
+        for app in ["NoSync", "Never", "Open", "Percent", "Relative", "Root", "Number", "Unknown", ""] {
+            check(EpicInstall.saveFolder(of: app, fromJSON: json) == nil, "no folder to go by: \(app)")
+        }
+        check(EpicInstall.saveFolder(of: "Fox", fromJSON: Data()) == nil && EpicInstall.saveFolder(of: "Fox", fromJSON: Data("[]".utf8)) == nil, "no list, no folder")
+    }
+}

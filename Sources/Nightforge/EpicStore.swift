@@ -120,6 +120,16 @@ struct EpicInstall: Equatable {
         return result
     }
 
+    /// Where the game's saves are, as legendary noted it at its first sync (`save_path`, with every variable filled
+    /// in); nil until then. Read from legendary's own list: working it out anew would take the account.
+    static func saveFolder(of appName: String, fromJSON json: Data) -> URL? {
+        guard let items = try? JSONSerialization.jsonObject(with: json) as? [String: [String: Any]],
+              let path = items[appName]?["save_path"] as? String, path.hasPrefix("/"), path != "/",
+              !path.contains("{"), !path.contains("%")
+        else { return nil }
+        return URL(fileURLWithPath: path, isDirectory: true)
+    }
+
     /// The version of everything installed, add-ons included.
     static func versions(fromJSON json: Data) -> [String: String] {
         guard let items = try? JSONSerialization.jsonObject(with: json) as? [String: [String: Any]] else { return [:] }
@@ -1123,6 +1133,14 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
         let appName = game.gameID.id
         guard isSignedIn, catalog.games.first(where: { $0.appName == appName })?.cloudSaves == true else { return false }
         let direction = upload ? "--skip-download" : "--skip-upload"
+        if !upload {
+            // legendary goes by time alone and takes this Mac's saves away before it fetches the cloud's.
+            let installed = (try? Data(contentsOf: Legendary.configDir.appendingPathComponent("installed.json"))) ?? Data()
+            if let folder = EpicInstall.saveFolder(of: appName, fromJSON: installed) {
+                await CloudSaveBackup.beforeFetch([CloudSaveBackup.Source(name: folder.lastPathComponent, folder: folder)],
+                                                  game: game.name, store: "Epic")
+            }
+        }
         let result = try? await Legendary.run(["sync-saves", appName, "-y", "--accept-path", direction], timeout: 300)
         return result?.status == 0
     }

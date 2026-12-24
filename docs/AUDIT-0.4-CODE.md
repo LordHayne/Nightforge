@@ -47,7 +47,7 @@ Kopfdateien oder in einem Protokoll nachgelesen. Was im Spiel oder am Fernseher 
 | Zwischendatei des Schlüssels für Spiel-Apps (`shortcut-key.*.tmp`) in der Sandbox lesbar | Besteht nur für Millisekunden, wirkt erst mit eingeschalteter Sandbox |
 | `ps` auf dem Hauptthread (höchstens 4,5 s, wenn `ps` hängt) | Bekannt, eigener Punkt in der TODO |
 | `Profiles.swift:629`: doppelte Nummer in einer eigenen Profilliste; `rescan()` ohne Zeitgrenze | Theoretisch, nie gesehen |
-| `direct.look` und `console.macScreenOff` im Release enthalten, aus | Frage liegt bei Thomas |
+| `console.macScreenOff` im Release enthalten, aus (`direct.look` seit dem 24.12. nicht mehr) | nach der Fernsehrunde |
 | Toter Code: `RosettaSupport.isGoneHere`, `MacSources.wikiLicense`, `D3DMetalVersions.staysBeside`, `GameTest.macOSAsking`, Schreiben von `LearnedFixes.addWinetricks`/`setNoAVX` | Nach 0.4.0 |
 | `LibraryModel.swift` teilen: Spielseiten, Kaufbeobachtung, Rosetta-Frage | Nach 0.4.0 |
 | Tests für den Ablauf von `TVPicture` (Fernseher geht zweimal weg) und `EpicStore.refuseOtherLauncher` | Nach 0.4.0 |
