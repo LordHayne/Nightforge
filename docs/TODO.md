@@ -46,6 +46,15 @@ Der Konsolenmodus kam sofort und „sieht vom feinsten aus“ (15:54). Seine Bef
       - Am Fernseher prüfen: Wechsel vor der Eröffnung, Frage mit A, mit B und ohne Antwort, Konsolenmodus aus, Nightforge beendet, Nightforge hart beendet, Kabel ab während des
         Wechsels, Ton über HDMI danach, Steam-Neustart beim nächsten Spiel (Wines Sitzung kennt die alte Bildgröße in Pixeln), MetalFX an, Direct.
       - **HDR bleibt, wie es in macOS steht.** Einen öffentlichen Aufruf zum Schalten gibt es nicht, und erzwingen darf Nightforge es nicht: Thomas 16:06 „Bild sieht sehr blass aus“, HDR war an.
+- [ ] **Zweite Runde mit `ba651a0d`** (eingespielt 16:26, Befunde Thomas 16:28 bis 16:30). Behebungen geschrieben, noch nicht übersetzt, für einen gemeinsamen Bau:
+      - 4K kam um 16:26:45 an, die Frage blieb ohne Antwort, 16:27:19 war das alte Bild zurück. Das Signal zum Fernseher war vorher und nachher gleich (3840×2160, 60 Hz),
+        schwarz werden konnte nichts. `TVSignal` liest es, die Frage kommt nur noch, wenn es sich ändert oder nicht lesbar ist.
+      - Eröffnung lief auf dem Mac-Bildschirm: Sie wartet jetzt auf Fernseher, Bildwechsel und Antwort (höchstens 40 Sekunden) und läuft auch, wenn der Fernseher später dazukommt.
+      - Kreis „Zu den Spielen“ tat nichts: Der Hinweis fragte nur nach einer gemerkten Markierung, die Taste auch, ob es sie noch gibt. Beide fragen jetzt dasselbe (`PadFocus.stands`).
+        Dass der von selbst geschlossene Bilddialog sie hinterließ, ist Vermutung.
+      - God of War fiel aus dem Vollbild: Größe und Bildschirm stimmten (1920×1080 auf dem DENON, 16:28:55). Das Spiel öffnete eine Seite in Chrome, danach kamen die offenen
+        Systemeinstellungen dreizehnmal von selbst nach vorne, auch nach dem Spielende. Im Konsolenmodus blendet Nightforge so ein Programm beim zweiten Mal aus (`ConsoleFront`, wie ⌘H).
+        Warum sie nach vorne kommen, ist offen: mit offenen Systemeinstellungen nachstellen.
 - [ ] **Blasses Bild am TCL, Ursache offen** (Thomas 16:06 und 16:12: HDR an oder aus ändert kaum etwas). Gemessen, nur lesend:
       - HDR war am Mac von 16:07:08 bis 16:07:53 aus, sonst seit 15:59 an. Der Vergleich von Thomas stimmt also, HDR allein ist es nicht.
       - Farbkurve des Fernsehers gerade (Abweichung 0): kein Spiel hat etwas verstellt. macOS führt ein eigenes Farbprofil für den Bildschirm.
