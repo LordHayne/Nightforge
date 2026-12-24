@@ -158,7 +158,7 @@ func isMetal(_ c: (r: Int, g: Int, b: Int)) -> Bool { c.r > 72 && c.g > 72 && c.
         let first = await page.picture("konsole-bibliothek-\(screen.name)")
         let list = CGRect(x: 0, y: m(215), width: screen.size.width, height: m(380))
         check(first.bounds(in: list, isFrame) != nil, "\(screen.name): the chosen game has its frame in the library")
-        check(model.gridColumns == ConsoleSurface.columns, "\(screen.name): the pad goes through rows of seven: \(model.gridColumns)")
+        check(model.gridLayout.rows.first?.count == ConsoleSurface.columns, "\(screen.name): the pad goes through rows of seven: \(model.gridLayout.rows.first?.count ?? 0)")
         model.selectedIndex = shown(model)[ConsoleSurface.columns - 1]
         let last = await page.picture("konsole-bibliothek-rechts-\(screen.name)")
         let right = last.bounds(in: list, isFrame)
@@ -186,7 +186,7 @@ func isMetal(_ c: (r: Int, g: Int, b: Int)) -> Bool { c.r > 72 && c.g > 72 && c.
     model.goLibrary()
     check(model.consoleShelf == .installed, "the library opens on what can be played now")
     check(shown(model).count < everything, "a game that isn't downloaded isn't on that shelf")
-    check(model.consoleShelves.map(\.shelf) == [.installed, .all], "no “play later” while nothing is marked")
+    check(model.consoleShelves == [.installed, .all], "no “play later” while nothing is marked")
     check(!model.stepShelf(-1), "L2 at the first shelf does nothing")
     check(model.stepShelf(1) && model.consoleShelf == .all && shown(model).count == everything, "R2: every game")
     check(!model.stepShelf(1), "R2 at the last shelf does nothing")
@@ -194,6 +194,19 @@ func isMetal(_ c: (r: Int, g: Int, b: Int)) -> Bool { c.r > 72 && c.g > 72 && c.
         model.toggleLater(game)
         check(model.stepShelf(1) && model.consoleShelf == .later && shown(model).count == 1, "a marked game: the third shelf with it alone")
     }
+    // What narrows a shelf besides its name shows, and the number is that of the covers.
+    model.showShelf(.installed)
+    check(!model.filters.narrowsShelf, "a shelf alone is no filter to point at")
+    model.filters.toggle(.couch)
+    check(model.filters.narrowsShelf && model.consoleShelf == .installed, "a switch in the filter panel leaves the shelf and is pointed at")
+    check(model.shelfCount(model.filters) == shown(model).count && shown(model).count < everything - 1,
+          "the shelf's number is that of its covers: \(model.shelfCount(model.filters)) for \(shown(model).count)")
+    model.filters.toggle(.couch)
+    // A store that has nothing on this shelf: all of its games, with the shelf that shows them chosen.
+    model.filters.store = .gog
+    check(model.consoleShelf == .all && model.filters.store == .gog && shown(model).count == 1, "an emptied shelf gives way to all games")
+    check(model.consoleShelves.contains(model.consoleShelf), "the shelf the library stands on is one of those it names")
+    model.filters.store = nil
     model.showShelf(.installed)
     model.searchText = "game 1"
     check(!model.stepShelf(1), "while a search shows, L2 and R2 leave the shelf alone")
@@ -210,8 +223,64 @@ func isMetal(_ c: (r: Int, g: Int, b: Int)) -> Bool { c.r > 72 && c.g > 72 && c.
     UserDefaults.standard.set(false, forKey: ConsoleMode.onKey)
     let desk = LibraryModel()
     await ModelWorld.scan(desk)
+    desk.gridColumns = 5
     desk.goLibrary()
+    check(desk.gridLayout.rows.first?.count == 5, "at the desk the grid's own columns count")
     check(!desk.consoleSurface && !desk.filters.narrows && shown(desk).count == everything, "at the desk the library opens as before: every game")
+}
+
+/// The library opens at the chosen game, also far down and the first time; behind a game without a picture is the night.
+@MainActor func opens() async {
+    UserDefaults.standard.set(true, forKey: ConsoleMode.onKey)
+    let model = LibraryModel()
+    await ModelWorld.scan(model)
+    model.controllerConnected = true
+    let page = Page(model, size: CGSize(width: 1920, height: 1080), scale: TextLevels.tv)
+
+    model.selectOnHome(place: 0)
+    guard let first = model.selected else { return check(false, "Home has a first game") }
+    let white = canvas(CGSize(width: 1920, height: 620))
+    white.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
+    white.fill(CGRect(x: 0, y: 0, width: 1920, height: 620))
+    try? NSBitmapImageRep(cgImage: white.makeImage()!).representation(using: .jpeg, properties: [:])?
+        .write(to: ArtworkStore.cacheDirectory.appendingPathComponent("\(first.gameID.key)_hero"))
+    var bare: Int?
+    for place in 1..<model.homeRail.count where bare == nil {
+        if await ArtworkStore.shared.stageBackdrop(for: model.games[model.homeRail[place]]) == nil { bare = place }
+    }
+    let bright = await page.picture("konsole-start-mit-bild").colour(1800, 200)
+    check(bright.r > 120, "a game's picture stands behind Home: \(bright)")
+    if let bare {
+        model.selectOnHome(place: bare)
+        let dark = await page.picture("konsole-start-ohne-bild").colour(1800, 200)
+        check(dark.r < 40, "a game without one doesn't stand before the last game's: \(dark)")
+    } else {
+        check(false, "a game without a picture is on Home")
+    }
+
+    model.selectOnHome(place: 0)
+    guard let far = model.games.firstIndex(where: { $0.name == "Game 17" }) else { return check(false, "Game 17 is there") }
+    model.selectedIndex = far
+    model.goLibrary()
+    check(model.selected?.name == "Game 17", "the chosen game stays when the library opens: \(model.selected?.name ?? "none")")
+    let library = await page.picture("konsole-bibliothek-unten")
+    let frame = library.bounds(in: CGRect(x: 0, y: 215, width: 1920, height: 1080 - 215), isFrame)
+    check(frame.map { $0.height > 300 && $0.maxY <= 1080 - 90 } == true, "the library opens at the chosen game, whole and over the hints: \(String(describing: frame))")
+    page.close()
+}
+
+/// The last game on this Mac goes while the library stands on "Installed". Runs last: it empties the made-up Mac.
+@MainActor func emptied() async {
+    UserDefaults.standard.set(true, forKey: ConsoleMode.onKey)
+    let model = LibraryModel()
+    await ModelWorld.scan(model)
+    model.goLibrary()
+    check(model.consoleShelf == .installed, "on what can be played")
+    for number in 1...17 { ModelWorld.removeSteamGame(1000 + number, "Game \(number)") }
+    ModelWorld.removeSteamGame(1100, "Waiting")
+    await ModelWorld.scan(model)
+    check(model.consoleShelves == [.all] && model.consoleShelf == .all, "nothing installed any more: every game, no empty shelf: \(model.consoleShelf)")
+    check(shown(model).count == 1, "the game in the account shows: \(shown(model).count)")
 }
 
 @MainActor func art() {
@@ -318,8 +387,10 @@ struct ConsoleRenderTest {
         art()
         await pages()
         await shelves()
+        await opens()
         await curtain()
         await rest()
+        await emptied()
         guard failures == 0 else {
             print("\(failures) check(s) failed")
             exit(1)

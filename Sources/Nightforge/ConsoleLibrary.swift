@@ -46,7 +46,7 @@ struct ConsoleLibrary: View {
         let m = metrics
         let highlighted = focus.focused.map { $0.hasPrefix("library.") || $0.hasPrefix("console.shelf") } == true
         let tools = ConsoleSurface.toolsShow(controller: model.controllerConnected, highlightThere: highlighted,
-                                             inUse: model.libraryMenu != nil || searching || model.showingHidden)
+                                             inUse: model.libraryMenu != nil || searching || model.showingHidden || model.filters.narrowsShelf)
         let scale = max(1, m.type(19) / 13)
         let search = ConsoleSurface.searchWidth(page: m.size.width - 2 * m.side, shelves: shelvesWide, chips: chipsWide, gap: m(40), wanted: 300 * scale)
         return HStack(spacing: 0) {
@@ -61,7 +61,7 @@ struct ConsoleLibrary: View {
                 } else {
                     let shelves = model.consoleShelves
                     if model.controllerConnected, shelves.count > 1 { shoulder("L2") }
-                    ForEach(shelves, id: \.shelf) { entry in shelf(entry.shelf, count: entry.count) }
+                    ForEach(shelves, id: \.self) { shelf($0) }
                     if model.controllerConnected, shelves.count > 1 { shoulder("R2") }
                 }
             }
@@ -101,14 +101,14 @@ struct ConsoleLibrary: View {
             .accessibilityHidden(true)
     }
 
-    private func shelf(_ shelf: ConsoleShelf, count: Int) -> some View {
+    private func shelf(_ shelf: ConsoleShelf) -> some View {
         let on = model.consoleShelf == shelf
         return Button { model.showShelf(shelf) } label: {
             HStack(alignment: .firstTextBaseline, spacing: metrics(12)) {
                 Text(shelf.title).displayFont(metrics.type(34))
                     .foregroundStyle(on ? Theme.ink : Theme.muted.opacity(0.75))
                 if on {
-                    Text("\(count)")
+                    Text("\(model.shelfCount(model.filters))")
                         .font(size: metrics.type(24), weight: .semibold).monospacedDigit()
                         .foregroundStyle(Theme.muted)
                 }
@@ -177,10 +177,7 @@ struct ConsoleLibrary: View {
                         Rectangle()
                     }
                 }
-                .onAppear {
-                    model.gridColumns = ConsoleSurface.columns
-                    show(proxy, rows: rows, list: geo.size.height, animated: false)
-                }
+                .onAppear { show(proxy, rows: rows, list: geo.size.height, animated: false) }
                 .onChange(of: model.selectedIndex) { _, _ in show(proxy, rows: model.gridLayout.rows, list: geo.size.height, animated: true) }
                 .onChange(of: model.consoleShelf) { _, _ in show(proxy, rows: model.gridLayout.rows, list: geo.size.height, animated: false) }
                 .onChange(of: keyboardRoom) { _, _ in show(proxy, rows: model.gridLayout.rows, list: geo.size.height, animated: true) }
@@ -273,29 +270,33 @@ extension LibraryModel {
     var consoleSurface: Bool { ConsoleSurface.shows(consoleMode: consoleMode, firstStart: showsFirstStart, empty: allGames.isEmpty) }
 
     /// The shelf the library stands on: nothing but its filters, seen from the couch.
-    var consoleShelf: ConsoleShelf { filters.later ? .later : filters.has(.onMac) ? .installed : .all }
+    var consoleShelf: ConsoleShelf { filters.shelf }
 
-    /// The shelves there are, each with its games (of the store chosen, if one is).
-    var consoleShelves: [(shelf: ConsoleShelf, count: Int)] {
-        let installed = shelfCount(LibraryFilters(store: filters.store, on: [.onMac]))
-        return ConsoleShelf.offered(installed: installed, later: laterCount).map { shelf in
-            (shelf, shelf == .installed ? installed : shelf == .later ? laterCount : shelfCount(LibraryFilters(store: filters.store)))
-        }
+    /// The shelves there are: those with games (of the store chosen, if one is).
+    var consoleShelves: [ConsoleShelf] {
+        ConsoleShelf.offered(installed: shelfCount(LibraryFilters(store: filters.store, on: [.onMac])), later: laterCount)
     }
 
     func showShelf(_ shelf: ConsoleShelf) {
-        var wanted = filters
-        wanted.later = shelf == .later
-        if shelf == .installed { wanted.on.insert(.onMac) } else { wanted.on.remove(.onMac) }
         shelvedByConsole = true
-        filters = wanted
+        filters = filters.standing(on: shelf)
+    }
+
+    /// The shelf the library stands on has emptied (its last game uninstalled, or a store chosen that has none on it): every
+    /// game instead. Without it no shelf would be the chosen one, and L2 and R2 had nothing to go from. True: it changed.
+    func leaveEmptyShelf() -> Bool {
+        guard consoleSurface, searchText.isEmpty, !showingHidden else { return false }
+        let shelf = ConsoleShelf.shown(consoleShelf, offered: consoleShelves)
+        guard shelf != consoleShelf else { return false }
+        showShelf(shelf)
+        return true
     }
 
     /// L2 and R2: the shelf beside this one. False at either end, and while a search or the hidden games show.
     @discardableResult
     func stepShelf(_ delta: Int) -> Bool {
         guard searchText.isEmpty, !showingHidden,
-              let next = ConsoleShelf.step(delta, from: consoleShelf, offered: consoleShelves.map(\.shelf)) else { return false }
+              let next = ConsoleShelf.step(delta, from: consoleShelf, offered: consoleShelves) else { return false }
         showShelf(next)
         return true
     }
@@ -312,9 +313,6 @@ extension LibraryModel {
     func unshelve() {
         guard shelvedByConsole else { return }
         shelvedByConsole = false
-        var wanted = filters
-        wanted.on.remove(.onMac)
-        wanted.later = false
-        filters = wanted
+        filters = filters.standing(on: .all)
     }
 }

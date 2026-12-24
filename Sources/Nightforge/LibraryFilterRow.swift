@@ -90,7 +90,7 @@ struct LibraryChips: View {
     @EnvironmentObject private var model: LibraryModel
 
     var body: some View {
-        let on = model.filters.on.subtracting([.onMac]).count
+        let on = model.filters.on.subtracting(model.filters.shelf == .installed ? [.onMac] : []).count
         if model.storesWithGames.count > 1 {
             ChoiceChip(symbol: "square.stack", title: model.filters.store?.label ?? L10n.t("All Stores"),
                        on: model.filters.store != nil, menu: .store, help: L10n.t("Games of one store"))

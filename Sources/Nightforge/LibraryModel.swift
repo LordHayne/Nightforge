@@ -5020,6 +5020,7 @@ final class LibraryModel: ObservableObject {
 
     /// `selectBestMatch`: while typing, jump to the first hit instead of keeping the old selection.
     private func applyFilter(selectBestMatch: Bool = false) {
+        if route.level == .library, leaveEmptyShelf() { return }  // the other shelf's filters came through here
         let previous = selected?.id
         let words = Search.key(searchText).split(separator: " ")
         // Hidden games only show where they're brought back from; the filters only in the library,
@@ -5777,10 +5778,13 @@ final class LibraryModel: ObservableObject {
 
     /// How many games `filters` would show (ConsoleLibrary's shelves).
     func shelfCount(_ filters: LibraryFilters) -> Int {
-        cards.lazy.filter { !self.isHidden($0) && $0.counted && filters.admits($0, laterGames: self.laterGames) { _ in .great } }.count
+        cards.lazy.filter { !self.isHidden($0) && $0.counted && filters.admits($0, laterGames: self.laterGames) { self.compatibility(of: $0).level } }.count
     }
 
-    var gridLayout: GridLayout { GridLayout(sections: librarySections.map(\.items), columns: gridColumns) }
+    /// Console mode's rows are always the same length: known before its library is drawn, so it opens at the chosen game.
+    var gridLayout: GridLayout {
+        GridLayout(sections: librarySections.map(\.items), columns: consoleSurface ? ConsoleSurface.columns : gridColumns)
+    }
 
     /// The selection is in the grid's first row, where ↑ leaves the grid for the top bar.
     var selectionInTopGridRow: Bool { (gridLayout.position(of: selectedIndex)?.row ?? 0) == 0 }

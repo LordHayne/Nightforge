@@ -9,6 +9,7 @@ struct ConsoleGamePage: View {
     let metrics: ConsoleMetrics
     @EnvironmentObject private var model: LibraryModel
     @ObservedObject private var focus = PadFocus.shared
+    @Environment(\.reduceMotion) private var reduceMotion
 
     /// The header's and Home's own heights: the button stands on both pages at the same place.
     static func headHeight(_ m: ConsoleMetrics) -> CGFloat { m(484) }
@@ -82,7 +83,7 @@ struct ConsoleGamePage: View {
                 .onChange(of: focus.focused) { _, id in
                     // Back up on one of the first screen's buttons: all of it, not just as far as the button needs.
                     if let id, ConsoleSurface.onFirstScreen(id) {
-                        withAnimation(.smooth(duration: 0.34)) { scroll.scrollTo("head", anchor: .top) }
+                        withAnimation(reduceMotion ? nil : .smooth(duration: 0.34)) { scroll.scrollTo("head", anchor: .top) }
                     } else {
                         PadFocus.shared.reveal(id, top: m(80), bottom: m.foot + m(50))  // clear of the header and of the hints
                     }
@@ -95,7 +96,7 @@ struct ConsoleGamePage: View {
 
     /// The first thing under the fold, its title still in sight: A (or a click) brings it up.
     private func more(_ scroll: ScrollViewProxy, info: GameInfo?) -> some View {
-        let open = { withAnimation(.smooth(duration: 0.4)) { scroll.scrollTo("about", anchor: .top) } }
+        let open = { withAnimation(reduceMotion ? nil : .smooth(duration: 0.4)) { scroll.scrollTo("about", anchor: .top) } }
         return Button(action: open) {
             HStack(spacing: metrics(14)) {
                 Text(info == nil ? L10n.t("Details") : L10n.t("About the game"))

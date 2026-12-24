@@ -164,8 +164,11 @@ struct ConsoleBackdrop: View {
             if shown != nil { try? await Task.sleep(for: .milliseconds(140)) }
             guard !Task.isCancelled else { return }
             guard let game else { return show(nil) }
-            guard let picture = await ConsoleArtStore.shared.picture(for: game, place: place, size: metrics.size), !Task.isCancelled else { return }
-            show(Shown(id: "\(game.id) \(place.rawValue)", picture: picture))
+            let size = metrics.size
+            let picture = await ConsoleArtStore.shared.picture(for: game, place: place, size: size)
+            guard !Task.isCancelled else { return }
+            // A game without any picture stands before the plain night, never before the last game's.
+            show(picture.map { Shown(id: "\(game.id) \(place.rawValue) \(Int((size.width / max(size.height, 1) * 100).rounded()))", picture: $0) })
         }
     }
 

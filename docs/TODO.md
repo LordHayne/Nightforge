@@ -123,6 +123,11 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
       Updates und Downloads als Ringe in der Kopfzeile, solange es welche gibt. Einstellungen und Ein/Aus: in der Kopfzeile, sobald man hinaufgeht, oder ⧉.
       Store, Sortierung, Filter: rechts neben den Regalen, sobald man hinaufgeht. Regale „Installiert“, „Alle Spiele“, „Später spielen“: L2 und R2.
       Epics Gratisspiel: beim letzten Feld der Reihe, „Alle Spiele“. Wenig Speicher: Zeile oben auf der Startseite. Launcher: Einstellungen › Stores.
+- [x] **Gegengelesen am 24.12. morgens, behoben:** (1) Die Bibliothek ging beim ersten Öffnen nach dem Start nicht zum gewählten Spiel, wenn es weiter unten
+      steht (sie rechnete mit einer Spalte, bis sie das erste Mal gezeichnet war). (2) War „Installiert“ leer geworden oder hatte ein Store dort nichts, stand man
+      auf keinem Regal, und L2/R2 taten nichts; jetzt kommen alle Spiele. (3) Ein Filter oder Store ließ Spiele weg, ohne dass man es sah: Die Knöpfe dafür bleiben
+      dann stehen, und die Zahl am Regal ist die der Cover. (4) Hinter einem Spiel ohne Bild blieb das Bild des vorigen. (5) Die Spielseite rollt mit „Bewegung
+      reduzieren“ nicht mehr weich. Tests in `ConsoleRenderTest` (gegen das alte Verhalten gegengeprüft: 1, 2 und 4 schlagen dort an).
 - [ ] **Eröffnung beim Wechsel in den Konsolenmodus und beim Start darin:** Variante A gewählt (Thomas 02:11: Das N wandert an seinen Platz), gebaut in
       `ConsoleOpening`. Zweieinhalb Sekunden, jede Taste beendet sie, mit „Bewegung reduzieren“ blendet nur das N. **Am Fernseher ansehen.**
 - [ ] **Weg ins Spiel, Haptik, Navigation, Gute Nacht** (Plan C, F, G, I; gebaut 24.12. auf `claude/konsole-flaeche-04`, `GameBackdrop.scene`,

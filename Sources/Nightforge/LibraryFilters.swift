@@ -75,6 +75,20 @@ struct LibraryFilters: Equatable {
     /// The panel's "All filters off": the store, which isn't in the panel, stays.
     var switchesOff: LibraryFilters { LibraryFilters(store: store, sort: sort) }
 
+    /// Console mode's shelf these stand on: "Only on this Mac" and "Play Later", seen from the couch.
+    var shelf: ConsoleShelf { later ? .later : has(.onMac) ? .installed : .all }
+
+    /// The same choice of games on another shelf.
+    func standing(on shelf: ConsoleShelf) -> LibraryFilters {
+        var filters = self
+        filters.later = shelf == .later
+        if shelf == .installed { filters.on.insert(.onMac) } else { filters.on.remove(.onMac) }
+        return filters
+    }
+
+    /// They leave out games the shelf's name doesn't speak of: a store, or a switch in the filter panel.
+    var narrowsShelf: Bool { cleared.standing(on: shelf) != self }
+
     func has(_ filter: Filter) -> Bool { on.contains(filter) }
 
     mutating func toggle(_ filter: Filter) {
