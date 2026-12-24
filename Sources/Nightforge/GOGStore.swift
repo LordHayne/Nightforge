@@ -906,6 +906,11 @@ final class GOGStore: ObservableObject, StoreProvider, AccountStore {
             return .noCloud
         }
         cloudSaves[id] = true
+        if !upload {
+            // gogdl overwrites this Mac's saves with the cloud's and removes the ones the cloud doesn't have.
+            await CloudSaveBackup.beforeFetch(locations.map { CloudSaveBackup.Source(name: $0.name, folder: $0.folder) },
+                                              game: game.name, store: "GOG")
+        }
         var allDone = true
         for location in locations {
             let key = "\(id)/\(location.name)"
