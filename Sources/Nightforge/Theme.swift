@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// "Nightforge": a deep night-blue room lit by a single sodium-vapour lamp.
@@ -5,7 +6,13 @@ enum Theme {
     static let night = Color(red: 0x0F / 255, green: 0x14 / 255, blue: 0x1C / 255)   // #0F141C
     static let sodium = Color(red: 0xFF / 255, green: 0xB3 / 255, blue: 0x47 / 255)  // #FFB347
     static let ink = Color(red: 0xF3 / 255, green: 0xF1 / 255, blue: 0xEC / 255)     // #F3F1EC
-    static let muted = Color(red: 0x9A / 255, green: 0xA3 / 255, blue: 0xAF / 255)   // #9AA3AF
+    /// #9AA3AF; lighter with macOS's "Increase contrast" (GlassRules), which AppKit tells by the appearance's high-contrast twin.
+    static let muted = Color(nsColor: NSColor(name: nil) { appearance in
+        let strong = appearance.bestMatch(from: [.darkAqua, .accessibilityHighContrastDarkAqua]) == .accessibilityHighContrastDarkAqua
+            || NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
+        let muted = GlassRules.muted(strong: strong)
+        return NSColor(srgbRed: muted.red, green: muted.green, blue: muted.blue, alpha: 1)
+    })
     static let slate = Color(red: 0x1C / 255, green: 0x24 / 255, blue: 0x30 / 255)   // #1C2430
 
     // How well a game runs (Compatibility). Never on their own: an icon and a word go with them.

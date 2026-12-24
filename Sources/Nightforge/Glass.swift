@@ -43,8 +43,11 @@ struct GlassBackground<S: InsettableShape>: View {
     var dimmed = false
     /// Part of the glass filled with the full tint from the left (a download's progress).
     var progress: Double?
+    @Environment(\.accessibilityReduceTransparency) private var solid
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
+        let veil = GlassRules.veil(glass.veil, solid: solid)
         ZStack(alignment: .leading) {
             if let tint = glass.tint {
                 // Solid coloured glass; a busy one lets the frosted backdrop through.
@@ -67,8 +70,8 @@ struct GlassBackground<S: InsettableShape>: View {
                 // Thick glass is the design's night blue, lighter at the top, not the material's grey. The picture behind it
                 // shimmers through; over a game, where nothing is blurred, it is denser.
                 if glass.thick {
-                    shape.fill(LinearGradient(colors: [Theme.slate.opacity(glass.veil.lowerBound),
-                                                       Theme.night.opacity(glass.veil.upperBound)],
+                    shape.fill(LinearGradient(colors: [Theme.slate.opacity(veil.lowerBound),
+                                                       Theme.night.opacity(veil.upperBound)],
                                               startPoint: .top, endPoint: .bottom))
                 }
                 shape.fill(LinearGradient(colors: [.white.opacity(glass.thick ? 0.06 : hovering ? 0.16 : 0.09),
@@ -90,10 +93,8 @@ struct GlassBackground<S: InsettableShape>: View {
     /// Bright at the top where the light hits, nearly gone in the middle, a faint reflection below.
     private var rim: [Gradient.Stop] {
         let top = glass.tint != nil ? 0.65 : glass.thick ? 0.34 : hovering ? 0.55 : 0.42
-        return [.init(color: .white.opacity(top), location: 0),
-                .init(color: .white.opacity(top * 0.25), location: 0.35),
-                .init(color: .white.opacity(top * 0.1), location: 0.65),
-                .init(color: .white.opacity(top * 0.4), location: 1)]
+        return zip(GlassRules.rim(top, strong: contrast == .increased), [0, 0.35, 0.65, 1])
+            .map { Gradient.Stop(color: .white.opacity($0), location: $1) }
     }
 
     private var shadow: (color: Color, radius: CGFloat, y: CGFloat) {
@@ -491,8 +492,10 @@ extension View {
 }
 
 private struct CoverBadge: View {
+    @Environment(\.accessibilityReduceTransparency) private var solid
+
     var body: some View {
-        Capsule().fill(Theme.night.opacity(0.62))
+        Capsule().fill(Theme.night.opacity(GlassRules.badge(solid: solid)))
             .overlay(Capsule().fill(LinearGradient(colors: [.white.opacity(0.18), .white.opacity(0.04)], startPoint: .top, endPoint: .bottom)))
             .overlay(Capsule().strokeBorder(LinearGradient(colors: [.white.opacity(0.5), .white.opacity(0.12)], startPoint: .top, endPoint: .bottom),
                                             lineWidth: 1))
