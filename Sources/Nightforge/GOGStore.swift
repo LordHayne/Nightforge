@@ -66,6 +66,12 @@ final class GOGStore: ObservableObject, StoreProvider, AccountStore {
     private var sizeFailed: [String: Date] = [:]
     /// The game being brought up to date before it starts.
     private var updatingGame: String?
+    /// After a lost connection: nothing starts for a while.
+    private var hold = DownloadHold()
+    /// Signing out: a download that is stopped now waits, it hasn't failed.
+    private var leaving = false
+    /// The Mac has a network; the test says it itself.
+    var online: () -> Bool = { NetworkCost.shared.isOnline }
     private var loadedFromDisk = false
 
     private static var folder: URL { Engine.supportDir.appendingPathComponent("GOG", isDirectory: true) }
@@ -186,6 +192,7 @@ final class GOGStore: ObservableObject, StoreProvider, AccountStore {
         game.steamTwin = releases.items[entry.id]?.steamAppID
         if isDownloading {
             game.install = .downloading(progress?.fraction)
+            game.downloadPaused = job.map { wait(for: $0) != nil } ?? false
             // What gogdl writes in all, else what the game page said: more than comes down.
             game.installedSize = progress?.total ?? size?.install
             game.fetched = progress?.fetched
@@ -280,7 +287,8 @@ final class GOGStore: ObservableObject, StoreProvider, AccountStore {
         // What each product is, for those not known yet (all of them once a week) – a few at a time.
         let fetch = self.fetch
         let weekly = Date().timeIntervalSince(releases.checked ?? .distantPast) > 7 * 86_400
-        let unknown = weekly ? Array(Set(owned)) : Array(Set(owned).subtracting(releases.items.keys))
+        let now = Date()
+        let unknown = weekly ? Array(Set(owned)) : Set(owned).filter { releases.asks($0, at: now) }
         var failed = 0
         for start in stride(from: 0, to: unknown.count, by: 8) {
             let found = await withTaskGroup(of: (String, GOGRelease?, Bool).self) { group in
@@ -301,14 +309,18 @@ final class GOGStore: ObservableObject, StoreProvider, AccountStore {
             for (id, release, answered) in found {
                 if let release {
                     releases.items[id] = release
+                    releases.missed?[id] = nil
                 } else if answered {
+                    // Bought just now, and GamesDB hasn't got it yet: asked again for a day, not only next week.
+                    if !weekly, releases.items[id] == nil { releases.missed = (releases.missed ?? [:]).merging([id: now]) { first, _ in first } }
                     releases.items[id] = GOGRelease(id: id, title: id, type: "none")
                 }
                 if !answered { failed += 1 }
             }
         }
-        // GOG didn't answer for most of it: not a library to replace the last one with.
-        if failed > 0 && failed * 2 >= unknown.count { throw GOGError.failed("gamesdb") }
+        // Most of what's owned isn't known: not a library to replace the last one with. By the whole library, not by what was
+        // asked now: a single new product GamesDB has trouble with would keep every other purchase out, each time.
+        if failed > 0 && Set(owned).filter({ releases.items[$0] == nil }).count * 2 >= Set(owned).count { throw GOGError.failed("gamesdb") }
         if weekly && failed == 0 { releases.checked = Date() }
         save(releases, to: Self.releasesFile)
         catalog = GOGLibrary(games: GOGLibrary.games(from: owned.compactMap { releases.items[$0] }), loaded: Date())
@@ -360,10 +372,17 @@ final class GOGStore: ObservableObject, StoreProvider, AccountStore {
     }
 
     /// Signs out (gogdl's tokens go). Installed games stay on the Mac and come back with the next
-    /// sign-in; downloads stop.
+    /// sign-in, and so do downloads: they stop here and keep their place.
     func disconnect() async {
+        leaving = true
+        defer { leaving = false }
         for process in downloads.values where process.isRunning { Legendary.stop(process.processIdentifier) }
         downloads = [:]
+        stopUpdateProcess()
+        // An earlier Nightforge's go on by themselves.
+        let root = ComponentStore.shared.root.appendingPathComponent(GOGDL.componentID, isDirectory: true)
+        let earlier = await Engine.offMain { Engine.ownProcesses(under: root).filter { $0.command.contains(" download ") }.map(\.pid) }
+        await Legendary.end(earlier, under: root)
         try? FileManager.default.removeItem(at: GOGDL.authFile)
         try? FileManager.default.removeItem(at: Self.accountFile)
         sync = StoreSync(state: .ok, lastSuccess: nil)
@@ -444,6 +463,8 @@ final class GOGStore: ObservableObject, StoreProvider, AccountStore {
         guard !wanted.contains(where: { $0.id == id }) else { return }
         // Its size and language first – which also tells whether the Mac version can be installed.
         _ = await size(of: game)
+        guard !wanted.contains(where: { $0.id == id }) else { return }  // asked for a second time meanwhile
+        hold.over()  // the player asks: no waiting for a try that went wrong earlier
         let entry = catalog.games.first { $0.id == id } ?? GOGGame(id: id, title: game.name)
         try? FileManager.default.removeItem(at: GOGDL.log(for: id))  // how an earlier try ended isn't this one's
         wanted.append(GOGJob(id: id, platform: version(of: entry), base: context.drive.map { DriveLibrary.gog(on: $0).path }))
@@ -456,16 +477,23 @@ final class GOGStore: ObservableObject, StoreProvider, AccountStore {
     private var isFree: Bool { downloads.isEmpty && starting.isEmpty && updatingGame == nil }
 
     /// gogdl has something to do or in line: a move waits, so no game changes place under it.
-    var isBusy: Bool { !isFree || !wanted.isEmpty }
+    var isBusy: Bool { !isFree || wanted.contains { DownloadLine.holdsUp(wait(for: $0)) } }
+
+    /// Why a download can't go on now; nil when it can.
+    private func wait(for job: GOGJob) -> DownloadLine.Wait? {
+        DownloadLine.wait(signedIn: isConnected && sync.state != .signedOut && !leaving, online: online() && !hold.holds(at: Date()), folder: job.folder)
+    }
 
     /// Starts the next download in line once nothing else downloads from GOG.
     private func startNext() async {
-        guard isFree, let job = wanted.first else { return }
+        guard isFree, let job = wanted.first(where: { wait(for: $0) == nil }) else { return }
         // Nothing starts while it isn't known what runs (no process list): a second download of the same game.
         guard (await Engine.offMain { GOGDL.runningDownloads() })?.isEmpty == true, isFree else { return }
         do {
             try await startDownload(job)
         } catch {
+            if error is URLError { hold.lost(at: Date()) }  // gogdl itself had to be fetched
+            guard wait(for: job) == nil else { return }
             wanted.removeAll { $0 == job }
             save(wanted, to: Self.wantedFile)
             downloadFailed(title(of: job.id), RosettaSupport.playerText(error))
@@ -500,14 +528,23 @@ final class GOGStore: ObservableObject, StoreProvider, AccountStore {
         downloads[id] = nil
         defer { Task { await startNext() } }
         guard let job = wanted.first(where: { $0.id == id }) else { return }  // cancelled
-        ended(job, progress: GOGDL.progress(inLog: GOGDL.logText(for: id)))
+        ended(job, log: GOGDL.logText(for: id))
         changed()
     }
 
     /// A download gogdl has ended: done – the game is recorded – or stopped, with its reason. Its
     /// log goes: what comes next for the game (the Windows version, a new try) writes its own. One
     /// that stopped is kept as <id>.failed.log for a problem report, until a download finishes.
-    private func ended(_ job: GOGJob, progress: GOGDL.Progress) {
+    private func ended(_ job: GOGJob, log: String) {
+        let progress = GOGDL.progress(inLog: log)
+        if progress.finished { hold.over() } else if DownloadLine.connectionLost(inLog: log) { hold.lost(at: Date()) }
+        if let wait = wait(for: job) {
+            // Done, but its drive is gone: looked at again once that's back. Stopped: as if cut off by a restart of the Mac.
+            if progress.finished { if case .drive = wait { return } } else {
+                GameLog.note("GOG download of \(job.id) waits (\(wait), code \(progress.exitCode ?? -1)): \(progress.failure ?? "no reason")")
+                return GOGDL.forgetEnd(of: job.id)
+            }
+        }
         wanted.removeAll { $0.id == job.id }
         let fm = FileManager.default
         try? fm.removeItem(at: GOGDL.failedLog(for: job.id))
@@ -560,8 +597,8 @@ final class GOGStore: ObservableObject, StoreProvider, AccountStore {
     private func carryOn(running: Set<String>?) {
         if let running {
             for job in wanted where downloads[job.id] == nil && !starting.contains(job.id) && !running.contains(job.id) {
-                let progress = GOGDL.progress(inLog: GOGDL.logText(for: job.id))
-                if progress.exitCode != nil { ended(job, progress: progress) }
+                let log = GOGDL.logText(for: job.id)
+                if GOGDL.progress(inLog: log).exitCode != nil { ended(job, log: log) }
             }
         }
         Task { await startNext() }

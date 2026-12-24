@@ -189,23 +189,35 @@ enum UpdateAwake {
     }
 }
 
-/// Whether the network is one to load on unasked: not a personal hotspot, not Low Data Mode. Watched from the
-/// first question on; until the Mac has answered, no.
+/// What the Mac says about its network. Watched from the first question on.
 final class NetworkCost: @unchecked Sendable {
     static let shared = NetworkCost()
 
     private let monitor = NWPathMonitor()
     private let free = LockedValue(false)
+    private let online = LockedValue(true)
     private let started = LockedValue(false)
 
+    /// One to load on unasked: not a personal hotspot, not Low Data Mode. Until the Mac has answered, no.
     var isFree: Bool {
-        if started.withLock({ was in defer { was = true }; return !was }) {
-            monitor.pathUpdateHandler = { [free] path in
-                let answer = path.status == .satisfied && !path.isExpensive && !path.isConstrained
-                free.withLock { $0 = answer }
-            }
-            monitor.start(queue: .global(qos: .utility))
-        }
+        watch()
         return free.withLock { $0 }
+    }
+
+    /// There is a network at all. Until the Mac has answered, yes: nothing waits for a question.
+    var isOnline: Bool {
+        watch()
+        return online.withLock { $0 }
+    }
+
+    private func watch() {
+        guard started.withLock({ was in defer { was = true }; return !was }) else { return }
+        monitor.pathUpdateHandler = { [free, online] path in
+            let answer = path.status == .satisfied && !path.isExpensive && !path.isConstrained
+            free.withLock { $0 = answer }
+            let there = path.status != .unsatisfied
+            online.withLock { $0 = there }
+        }
+        monitor.start(queue: .global(qos: .utility))
     }
 }
