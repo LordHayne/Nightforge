@@ -368,13 +368,14 @@ struct LibrarySearchField: View {
                 .font(size: 13, weight: .semibold)
                 .foregroundStyle(Theme.muted)
                 .accessibilityHidden(true)
-            TextField("", text: $model.searchText,
-                      prompt: Text(L10n.t("Search – try “rdr2” or “bg3”")).foregroundStyle(Theme.muted))
+            TextField("", text: $model.searchText)
                 .textFieldStyle(.plain)
+                .quietPrompt(L10n.t("Search – try “rdr2” or “bg3”"), when: model.searchText.isEmpty)
                 .font(size: 14)
                 .foregroundStyle(Theme.ink)
                 .focused($focused)
                 .accessibilityLabel(L10n.t("Search"))
+                .accessibilityHint(L10n.t("Search – try “rdr2” or “bg3”"))
                 .onSubmit { focused = false }
                 .onKeyPress(.downArrow) {
                     focused = false

@@ -91,11 +91,11 @@ struct DrivePrepareRows: View {
                 }
             }
             if let failure = hints.failures[drive.id] {
-                Text(failure).font(size: 10).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(failure).font(size: 10).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
             }
             if drive.check.allowed, speed.slow {
                 Text(L10n.t("Connected through USB 2 – games load slowly from %@. A USB 3 port or cable is faster.", drive.name))
-                    .font(size: 10).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(size: 10).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
             }
         }
         .task(id: drive.url.path) {

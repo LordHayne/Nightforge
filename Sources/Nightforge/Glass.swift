@@ -473,7 +473,8 @@ struct DialogMessage: Identifiable {
 extension View {
     /// Thick night-blue glass behind a dialog, in place of the system's sheet panel.
     func glassDialogBackground() -> some View {
-        foregroundStyle(Theme.ink, Theme.dialogMuted)  // the second one is what `.secondary` draws with
+        // Theme.muted for quiet words, not `.secondary`: that one would have to be set here, and dividers draw with it too.
+        foregroundStyle(Theme.ink)
             .environment(\.onDialogGlass, true)
             .background {
                 ZStack {
@@ -593,18 +594,36 @@ struct GlassTextField: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        TextField("", text: $text, prompt: Text(prompt).foregroundStyle(Theme.muted.opacity(0.7)))
+        TextField("", text: $text)
             .textFieldStyle(.plain)
+            .quietPrompt(prompt, when: text.isEmpty)
             .font(size: 14, design: monospaced ? .monospaced : .default)
             .foregroundStyle(Theme.ink)
             .focused($focused)
             .accessibilityLabel(name)
+            .accessibilityHint(prompt)
             .padding(.horizontal, 14)
             .frame(height: 40)
             .background(.black.opacity(0.25), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .strokeBorder(focused ? Theme.sodium.opacity(0.7) : .white.opacity(0.1)))
             .padFocus(id, cornerRadius: 12, activate: { focused = true })
+    }
+}
+
+extension View {
+    /// What a plain text field says while it's empty, in quiet ink. macOS draws a field's own `prompt:` in the field's colour whatever
+    /// colour the text is given (three tried on 24.12.2026, all came out D9D9DA), so it looked like something typed.
+    func quietPrompt(_ words: String, when empty: Bool) -> some View {
+        overlay(alignment: .leading) {
+            if empty {
+                Text(words)
+                    .foregroundStyle(Theme.muted)
+                    .lineLimit(1)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
     }
 }
 

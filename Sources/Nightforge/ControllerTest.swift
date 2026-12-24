@@ -231,6 +231,7 @@ private struct ShoulderChips: View {
 private struct MeaningPill: View {
     let part: PadPart
     let layout: PadLayout
+    @Environment(\.onDialogGlass) private var dialog
 
     var body: some View {
         HStack(spacing: 12) {
@@ -247,7 +248,7 @@ private struct MeaningPill: View {
                     .frame(minWidth: 28, minHeight: 28)
                     .background(Theme.sodium, in: Capsule())
             }
-            Text("\(Text(L10n.t("In Nightforge:")).foregroundStyle(Theme.muted)) \(Text(part.meaning).foregroundColor(Theme.ink))")
+            Text("\(Text(L10n.t("In Nightforge:")).foregroundStyle(Theme.muted.color(dialog: dialog))) \(Text(part.meaning).foregroundColor(Theme.ink))")
                 .font(size: 14, weight: .medium)
                 .lineLimit(1)
         }

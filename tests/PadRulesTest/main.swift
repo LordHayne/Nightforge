@@ -116,7 +116,7 @@ struct PadRulesTest {
         let page = Route.detail(gameID: "1", from: .library), fromHome = Route.detail(gameID: "1", from: .home)
         for route in [Route.home, .library, page, .launchers] {
             check(word(Open(sheet: true, highlight: true), route) == L10n.t("Close"), "\(route): Settings or a dialog in front closes, whatever is behind it")
-            check(word(Open(sheet: true, options: true, highlight: true), route) == L10n.t("Cancel"), "\(route): B drops what was changed in a game's options")
+            check(word(Open(sheet: true, options: true, highlight: true), route) == L10n.t("Close"), "\(route): B closes a game's options, what was picked stays")
             check(word(Open(quickMenu: true), route) == L10n.t("Close"), "\(route): a quick menu closes")
             check(word(Open(awaitingSteam: true), route) == L10n.t("Cancel"), "\(route): B calls a start off that waits for Steam")
             check(word(Open(curtain: true), route) == nil, "\(route): the curtain: B does nothing and nothing is said")

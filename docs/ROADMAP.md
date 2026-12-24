@@ -69,7 +69,8 @@ Ragnarök, 23.12.): Sonys Zusatzprogramm wird weggelassen, das Bild bleibt beim 
       Eingespielt ist alles seit dem 24.12. (85268571).
       Am Fernseher steht alles noch aus (`docs/PLAN-KONSOLENMODUS-0.4.md`, Abschnitt 1).
       Fernsehrunde 24.12.: Im Konsolenmodus wählt Nightforge den besten Bildmodus selbst (4K im Maß von 1920×1080, 60 oder 120 Hz, mit Rückfrage und Rückweg), auch hinter einem Receiver.
-      HDR, Farbformat und Wertebereich lässt macOS Programme nicht öffentlich wählen; die Ursache des blassen Bildes ist offen (`docs/TODO.md`, „Fernsehrunde am neuen Fernseher“).
+      HDR, Farbformat und Wertebereich lässt macOS Programme nicht öffentlich wählen; das blasse Bild kommt nicht von
+      Nightforge oder den Spielen. Welche Einstellung es ist, klärt eine Runde von fünf Minuten am Fernseher (`docs/TODO.md`, „Blasses Bild am TCL“).
 - [ ] **Hinweise nur beim fokussierten Eintrag** und eine **kleine Tour** beim allerersten Start: in den Einstellungen und Spiel-Einstellungen und als
       Tour gebaut, noch nicht live gesehen (`docs/TODO.md`, „Konsolenmodus von vorn bis hinten“).
 - [ ] **Ein Glas für alles** (Thomas 24.12.): Tastatur, Dialoge, Zeichen auf den Covern und Tastenhinweise im selben dunklen Glas, die Lichtnaht bleibt.
@@ -250,8 +251,11 @@ Ragnarök, 23.12.): Sonys Zusatzprogramm wird weggelassen, das Bild bleibt beim 
 - [ ] Ton am AV-Receiver: ein „Audio-Doktor“ vor dem Start, der warnt, wenn Wine „7.1 wide“ oder Stereo
       aushandelt, und eine Lösung anbietet. Vorher der DENON-Vergleich (a: wie jetzt, b: 2 Kanäle,
       c: „7.1 Rear Surround“), `docs/recherche/engines.md` › Audio.
-      23.12.: Ursache gefunden, Patch `winecx-winecoreaudio-home-theater-71` geschrieben, nicht gebaut
+      23.12.: Ursache gefunden, Patch `winecx-winecoreaudio-home-theater-71` geschrieben und lokal gebaut, nicht eingespielt
       (`docs/TODO.md`, „7.1 am AV-Receiver“). Kommt der Ton damit richtig an, entfällt der „Audio-Doktor“.
+      24.12., offline gerechnet: Bei 8 Kanälen gehen heute Kanal 7 und 8 verloren, mit dem Patch kommen alle 8 an.
+- [ ] Startet ein Spiel ein Programm (Webseite, Hilfsprogramm), steht es bis zu 100 ms, Bild und Ton: Wine nimmt `fork()`, mit
+      `posix_spawn` stünde es nicht (eigene Probe 24.12., im Spiel noch nicht nachgewiesen; `docs/TODO.md`, „PlayStation-Seite“). Nach 0.4.0.
 - [ ] Spiele, die einen Fremd-Launcher brauchen, als Steam-Fassung ohne Launcher freischalten (Overwatch 2,
       Diablo IV, D2R). Danach Rockstar über Steam (nur Story), dann über Epic (`docs/recherche/launcher.md`).
 - [x] Das große Controller-Overlay (heute die kleine Fassung mit L3+R3).

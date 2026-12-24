@@ -214,7 +214,7 @@ private struct StoresSettings: View {
                         Text(L10n.t("Launchers"))
                         Text(L10n.t("%ld of %ld signed in", model.signedInLaunchers, model.launchers.count))
                             .font(size: 12)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Theme.muted)
                         // What the dot on the gear is about.
                         if let ended = LauncherState.signedOutLine(model.launchers) {
                             Text(ended)
@@ -241,7 +241,7 @@ private struct StoresSettings: View {
                         Spacer()
                         Image(systemName: "chevron.right")
                             .font(size: 12, weight: .semibold, scales: false)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Theme.muted)
                             .rotationEffect(.degrees(showsOwnWine ? 90 : 0))
                     }
                     .contentShape(Rectangle())
@@ -253,7 +253,7 @@ private struct StoresSettings: View {
                 if showsOwnWine {
                 LabeledContent(L10n.t("Bottles Folder")) {
                     HStack {
-                        TextField("", text: $bottlesRoot, prompt: Text(LibraryScanner.defaultBottlesRoot().path).foregroundStyle(Theme.muted))
+                        TextField("", text: $bottlesRoot, prompt: Text(LibraryScanner.defaultBottlesRoot().path).foregroundStyle(Theme.dialogMuted))
                             .truncationMode(.middle)
                             .labelsHidden()
                             .focused($typing, equals: .bottles)
@@ -266,7 +266,7 @@ private struct StoresSettings: View {
                 }
                 .rowHint("settings.bottlesRoot", L10n.t("Where your CrossOver or Whisky bottles are."))
                 LabeledContent("Wine") {
-                    TextField("", text: $runnerPath, prompt: Text(Launcher.detectRunner()).foregroundStyle(Theme.muted))
+                    TextField("", text: $runnerPath, prompt: Text(Launcher.detectRunner()).foregroundStyle(Theme.dialogMuted))
                         .truncationMode(.middle)
                         .labelsHidden()
                         .focused($typing, equals: .wine)
@@ -355,7 +355,7 @@ private struct GeneralSettings: View {
                     HStack(spacing: 10) {
                         Text(model.d3dMetalStatus)
                             .font(size: 12)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Theme.muted)
                             .multilineTextAlignment(.trailing)
                         Button(Engine.d3dMetalReady ? L10n.t("Change …") : L10n.t("Set Up …"), action: setUpDirectX12)
                             .padFocus("settings.d3dmetal", activate: setUpDirectX12)
@@ -366,7 +366,7 @@ private struct GeneralSettings: View {
                         if model.d3dMetalIsBeta {
                             Text(L10n.t("This is a beta. Apple's finished version, %@, is under Change ….", D3DMetalSupply.finishedVersion))
                                 .font(size: 12)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Theme.muted)
                         }
                     }
                 }
@@ -561,7 +561,7 @@ private struct ControllerSettings: View {
             VStack(spacing: 0) {
                 if pads.isEmpty {
                     Text(L10n.t("No controller connected."))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.muted)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(14)
                 }
@@ -578,7 +578,7 @@ private struct ControllerSettings: View {
             if pairing {
                 Text(L10n.t("PlayStation: hold PS and Create until the light flashes. Xbox: hold the pair button on top until the logo flashes. Nintendo: hold the sync button. Then choose it in the Bluetooth settings."))
                     .font(size: 12)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
@@ -635,9 +635,9 @@ private struct ControllerSettings: View {
                 HStack(spacing: 10) {
                     Text(L10n.t("Mouse speed"))
                     Spacer(minLength: 0)
-                    Image(systemName: "tortoise.fill").font(size: 12).foregroundStyle(.secondary)
+                    Image(systemName: "tortoise.fill").font(size: 12).foregroundStyle(Theme.muted)
                     GlassStepSlider(step: $pointerSpeed, steps: PointerSpeed.steps)
-                    Image(systemName: "hare.fill").font(size: 12).foregroundStyle(.secondary)
+                    Image(systemName: "hare.fill").font(size: 12).foregroundStyle(Theme.muted)
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(L10n.t("Mouse speed"))
@@ -651,7 +651,7 @@ private struct ControllerSettings: View {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(pointerAccessText)
                             .font(size: 12)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Theme.muted)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 0)
@@ -691,7 +691,7 @@ private struct ControllerSettings: View {
                     if !screenshotsAllowed {
                         Text(L10n.t("Needs a permission from macOS once, given with a mouse or trackpad."))
                             .font(size: 12)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Theme.muted)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -720,7 +720,7 @@ private struct ControllerSettings: View {
                             .frame(width: 84, alignment: .leading)
                         Text(row.meaning)
                             .font(size: 12)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Theme.muted)
                             .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 0)
                     }
@@ -770,14 +770,14 @@ private struct ControllerSettings: View {
                     .font(size: 13.5, weight: .semibold)
                 Text(L10n.t("Connected · works in Nightforge and in games with controller support"))
                     .font(size: 12)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.muted)
             }
             Spacer()
             if let battery = pad.battery, battery.batteryState != .unknown {
                 Label(Format.percent(Int((battery.batteryLevel * 100).rounded())),
                       systemImage: battery.batteryState == .charging ? "battery.100.bolt" : Self.batterySymbol(battery.batteryLevel))
                     .font(size: 12).monospacedDigit()
-                    .foregroundStyle(battery.batteryLevel < 0.2 && battery.batteryState != .charging ? Theme.sodium : .secondary)
+                    .foregroundStyle(Theme.muted.or(Theme.sodium, when: battery.batteryLevel < 0.2 && battery.batteryState != .charging))
                     .help(L10n.t("Controller battery"))
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(L10n.t("Controller battery"))
@@ -835,7 +835,7 @@ private struct MaintenanceSettings: View {
                 LabeledContent {
                     HStack(spacing: 8) {
                         if let shaderSize {
-                            Text(Format.bytes(shaderSize)).monospacedDigit().foregroundStyle(.secondary)
+                            Text(Format.bytes(shaderSize)).monospacedDigit().foregroundStyle(Theme.muted)
                         } else {
                             GlassSpinner()
                         }
@@ -849,7 +849,7 @@ private struct MaintenanceSettings: View {
                         if gameBusy {
                             Text(L10n.t("Quit the game first – it's using them."))
                                 .font(size: 12)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Theme.muted)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
@@ -867,7 +867,7 @@ private struct MaintenanceSettings: View {
                         .padFocus("storage.removeAll", enabled: !gameBusy && !measuringRemoval && !removing, activate: planRemoval)
                     if measuringRemoval || removing {
                         GlassSpinner()
-                        Text(removing ? removalText : L10n.t("Measuring …")).font(size: 12).foregroundStyle(.secondary)
+                        Text(removing ? removalText : L10n.t("Measuring …")).font(size: 12).foregroundStyle(Theme.muted)
                     }
                 }
                 .rowHint("storage.removeAll", L10n.t("Deletes the engine, the Windows environment with its games, caches and settings. Saves only on this Mac are copied to Documents first."))
@@ -1037,13 +1037,13 @@ private struct StorageSettings: View {
                             legend("Nightforge", ownSize, Theme.storageNightforge)
                         } else {
                             HStack(spacing: 6) { GlassSpinner(size: 12); Text(L10n.t("Measuring Nightforge …")) }
-                                .font(size: 12).foregroundStyle(.secondary)
+                                .font(size: 12).foregroundStyle(Theme.muted)
                         }
                         legend(L10n.t("Other"), other, .white.opacity(0.25))
                         Spacer()
                         Text(L10n.t("%@ free", Format.room(disk.free)))
                             .font(size: 12).monospacedDigit()
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Theme.muted)
                     }
                     .accessibilityElement(children: .combine)
                     .padFocus("storage.disk", cornerRadius: 10, activate: {})
@@ -1065,16 +1065,16 @@ private struct StorageSettings: View {
                         Spacer()
                         Text(L10n.t("%@ free", Format.room(drive.free)) + " · " + drive.formatName + " · " + drive.check.verdict)
                             .font(size: 12).monospacedDigit()
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Theme.muted)
                     }
                     if let note = drive.check.note(drive.name) {
-                        Text(note).font(size: 12).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        Text(note).font(size: 12).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
                     }
                     DrivePrepareRows(drive: drive)
                     // Games there that wait for a sign-in or Steam for Mac: one line each, with its button.
                     ForEach(takeover.lines(onDrives: [drive.url.path])) { line in DriveWaitRow(line: line, place: "storage") }
                     if games.isEmpty && takeover.lines(onDrives: [drive.url.path]).isEmpty {
-                        Text(L10n.t("No games on %@ yet.", drive.name)).foregroundStyle(.secondary)
+                        Text(L10n.t("No games on %@ yet.", drive.name)).foregroundStyle(Theme.muted)
                     }
                 } header: {
                     SectionTitle(drive.name)
@@ -1083,7 +1083,7 @@ private struct StorageSettings: View {
 
             Section {
                 if games.isEmpty {
-                    Text(L10n.t("No games on this Mac yet.")).foregroundStyle(.secondary)
+                    Text(L10n.t("No games on this Mac yet.")).foregroundStyle(Theme.muted)
                 }
                 ForEach(games) { game in row(game) }
             } header: {
@@ -1104,7 +1104,7 @@ private struct StorageSettings: View {
                 Section {
                     Text(names.count == 1 ? L10n.t("%@ – plug it in to play or move it.", names[0])
                                           : L10n.t("%@ – plug it in to play or move them.", names.joined(separator: ", ")))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.muted)
                         .fixedSize(horizontal: false, vertical: true)
                     // Lost, broken or formatted anew: its games stop waiting for it and download again.
                     Button(L10n.t("Forget Drive …")) { forgetting = drive }
@@ -1143,7 +1143,7 @@ private struct StorageSettings: View {
         VStack(alignment: .leading, spacing: 8) {
             LabeledContent {
                 HStack(spacing: 8) {
-                    Text(Format.bytes(game.takesNow)).monospacedDigit().foregroundStyle(.secondary)
+                    Text(Format.bytes(game.takesNow)).monospacedDigit().foregroundStyle(Theme.muted)
                     Button { toggleActions(game) } label: { Image(systemName: "ellipsis") }
                         .accessibilityLabel([L10n.t("More"), game.name].joined(separator: ", "))
                         .accessibilityValue(unfolded == game.id ? L10n.t("Expanded") : L10n.t("Collapsed"))
@@ -1155,9 +1155,9 @@ private struct StorageSettings: View {
                     Text(model.move?.game.id == game.id ? L10n.t("Moving …")
                          : Self.loading(game) ?? game.lastPlayed.map { L10n.t("Last played %@", Format.relative($0)) } ?? L10n.t("Never played"))
                         .font(size: 12)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.muted)
                     if let note = game.moveNote {
-                        Text(note).font(size: 12).foregroundStyle(.secondary)
+                        Text(note).font(size: 12).foregroundStyle(Theme.muted)
                     }
                 }
             }
@@ -1274,7 +1274,7 @@ private struct AboutSettings: View {
                         if let line = updateLine {
                             Text(line)
                                 .font(size: 12)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Theme.muted)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
@@ -1292,7 +1292,7 @@ private struct AboutSettings: View {
                     Label {
                         Text(L10n.t("An online list (game fixes, components or AppleGamingWiki's reports) wasn't signed by Nightforge, so it was left out. Nightforge keeps using the lists it has."))
                             .font(size: 12)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Theme.muted)
                             .fixedSize(horizontal: false, vertical: true)
                     } icon: {
                         Image(systemName: "checkmark.shield")
@@ -1302,7 +1302,7 @@ private struct AboutSettings: View {
                     Label {
                         Text(L10n.t("An online list was older than the one Nightforge already has, so it was left out. Nightforge keeps the newer one."))
                             .font(size: 12)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Theme.muted)
                             .fixedSize(horizontal: false, vertical: true)
                     } icon: {
                         Image(systemName: "checkmark.shield")
@@ -1315,13 +1315,13 @@ private struct AboutSettings: View {
             Section {
                 Text(L10n.t("Nightforge is free software under the GPL-3.0. It stands on these projects – thank you to everyone behind them. Their licence files ship inside the app."))
                     .font(size: 12)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
                 ForEach(credits) { credit in
                     LabeledContent {
                         Text(credit.license)
                             .font(size: 12)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Theme.muted)
                             .multilineTextAlignment(.trailing)
                             .frame(maxWidth: 220, alignment: .trailing)
                     } label: {
@@ -1329,10 +1329,10 @@ private struct AboutSettings: View {
                             HStack(spacing: 6) {
                                 Text(credit.name)
                                 if let version = credit.version {
-                                    Text(version).font(size: 12).foregroundStyle(.secondary).monospacedDigit()
+                                    Text(version).font(size: 12).foregroundStyle(Theme.muted).monospacedDigit()
                                 }
                             }
-                            Text(credit.role).font(size: 12).foregroundStyle(.secondary)
+                            Text(credit.role).font(size: 12).foregroundStyle(Theme.muted)
                         }
                     }
                 }

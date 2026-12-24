@@ -63,23 +63,49 @@ Der Konsolenmodus kam sofort und „sieht vom feinsten aus“ (15:54). Seine Bef
       - God of War fiel aus dem Vollbild: Größe und Bildschirm stimmten (1920×1080 auf dem DENON, 16:28:55). Das Spiel öffnete eine Seite in Chrome, danach kamen die offenen
         Systemeinstellungen dreizehnmal von selbst nach vorne, auch nach dem Spielende. Im Konsolenmodus blendet Nightforge so ein Programm beim zweiten Mal aus (`ConsoleFront`, wie ⌘H).
         Nie ein Spiel, einen Browser, Steam oder Battle.net. Warum sie nach vorne kommen, ist offen: mit offenen Systemeinstellungen nachstellen.
-- [ ] **Nightforge arbeitet im Spiel mehr als auf der Startseite** (gemessen 24.12. 18:51, God of War im Spieletest: 10,7 s Rechenzeit in 60 s, auf der Startseite 2 s in 30 s).
-      Ein Teil ist gefunden und behoben: der Abgleich der Prozessliste mit den Spielen (`docs/AUDIT-0.4-LEISTUNG.md`, B0). Der Spieletest sieht alle 3 s nach, ein normales Spiel alle 10,
-      dort war es also weniger. Offen: ob das Licht auf der Seite hinter dem Spiel ruht (`GameBackdrop`, `seen`). Im Protokoll steht jetzt
-      „The page behind the game is covered“, sobald macOS sie als verdeckt meldet; fehlt die Zeile, läuft das Licht. Beim nächsten Spieletest dazu einmal `sample` auf Nightforge.
-- [ ] **God of War am TCL: erst kein Ton, dann nur leises Knattern** (Thomas 24.12. 16:35 und 16:44). Ursache offen.
-      - Die Zuordnung der Lautsprecher in macOS war falsch, Thomas hat sie um 16:42:57 gerichtet. YouTube und Valheim klingen seitdem richtig, beide geben Stereo aus.
-      - God of War gab bei beiden Starts danach (16:43, 16:47) 6 Kanäle aus, 48 kHz, Float32, direkt auf den Denon mit 6 Kanälen, ohne Wines Mischer. Wine hat dafür 5.1 (0x3F) gespeichert.
-        Offline gerechnet landet jeder Kanal richtig. Alte 8 Kanäle und ein bloßer Neustart scheiden damit aus. macOS meldet während des Spiels keine Aussetzer, Lücken in Wine sähe man dort nicht.
-      - Chrome allein ist es nicht: Es kam auch im Lauf vom 23.12. 23:40 nach vorne, und der hatte Ton. `GoWR.exe` kennt eine Einstellung `SoundInBackground`.
-      - Bei Thomas angefragt: im Spiel auf Stereo stellen, ein anderes Windows-Spiel, aus welchen Boxen es knattert, ob nachts um 00:57 Ton da war.
-      - 16:55: Nach dem Umstellen im Spiel ist Ton da, aber sehr leise. Der Ausgang blieb dabei derselbe (6 Kanäle, seit 16:52:50 offen), geändert hat sich nur die Mischung im Spiel.
-        Damit rücken seine Toneinstellungen nach vorn (Gesamtlautstärke, Kopfhörermodus, Klangprofile Nacht, Soundbar, Kopfhörer, Heimkino). Welche es war, ist gefragt;
-        seine Datei `userpreferences` (Kopie von 01:07 im Notizordner `ton/`) vergleichen, sobald das Spiel sie neu schreibt.
-      - Falls das nichts klärt, ohne neuen Bau: `defaults write io.github.lordhayne.nightforge wineDebug -string "+mmdevapi,+coreaudio,+timestamp"`, Nightforge neu starten, eine Minute spielen, Schalter wieder löschen.
-- [ ] **Ton-Einrichtung je Fernseher merken** (Heinzel 16:44: Nightforge soll sich nicht auf eine Einrichtung verlassen, die macOS beim Neuverbinden vergisst). Am 24.12. wechselte der Denon zwischen
-      8 und 6 Kanälen, die Zuordnung vom 23.12. war weg. Idee: Kanalzahl und Zuordnung merken und im Konsolenmodus zurückholen. Aus welcher Box ein Kanal kommt, kann kein Programm lesen,
-      einmal richtig einstellen bleibt nötig. Nightforge würde dafür Toneinstellungen von macOS ändern: erst mit Thomas' Ja, noch nichts gebaut.
+- [ ] **Nightforge arbeitet im Spiel mehr als auf der Startseite**: zwei Ursachen gefunden und behoben, Gegenmessung im eingespielten Bau steht aus.
+      Gemessen 24.12. im Spieletest mit God of War: 18:51 rund 18 % eines Kerns, 19:50 noch rund 10 %, auf der Startseite in Ruhe 0.
+      1. Der Abgleich der Prozessliste mit den Spielen (`docs/AUDIT-0.4-LEISTUNG.md`, B0).
+      2. Beide Lichter der Seite hinter dem Spiel liefen weiter, obwohl sie als verdeckt gemeldet war („The page behind the game is covered“, 19:49:38): das Atmen der
+         Lichtnaht und der Gleiter unter dem Namen, der nur durchsichtig war. SwiftUI beendet eine Endlos-Animation nicht, nur weil ihr Wert ohne Animation gesetzt wird.
+         In Ruhe gibt es die beiden bewegten Bilder jetzt nicht mehr. `RestingLightTest` misst die Rechenzeit: vorher 2,3 und 1,9 % eines Kerns in Ruhe, jetzt 0.
+      Vom Rest gehört rund die Hälfte zum Spieletest selbst (`GameTestRun.processes`, `CrashSigns.found`), in einem normalen Spiel fällt er weg.
+- [ ] **God of War am TCL: erst kein Ton, dann nur leises Knattern, dann leise** (Thomas 24.12. 16:35, 16:44, 16:55). Nur lesend untersucht am 24.12. abends, Zweig `claude/gow-ton-04`.
+      Ein sicherer Fehler von Nightforge oder unserem Wine, der das erklärt, ist nicht gefunden. Nichts gebaut.
+      - **Kein Ton:** Alle drei Starts (16:28, 16:34, 16:38) liefen mit 8 Kanälen, vor der richtigen Zuordnung um 16:42:57. Das Spiel gab dabei Ton aus: macOS zählte 66, 98 und 45 Sekunden ohne
+        einen einzigen stillen Block (Zähler `num_continuous_nonzero_io_cycles`, nach seinem Namen gedeutet), auch mit den Systemeinstellungen vorne.
+        Stummschalten im Hintergrund scheidet damit aus. Der Ton ging also hinter Wine verloren oder kam aus falschen Boxen.
+      - **macOS hat die Zuordnung nicht vergessen:** Es speichert sie je Kennung des DENON, und die enthält die Bildgröße des Fernsehers dahinter. Gespeichert sind zwei Einträge mit derselben
+        Zuordnung (Ls Rs L R LFE C, 6 Kanäle): 160×90 cm von früher und 121×68 cm, die Kennung vom 24.12. Neuer Fernseher, neue Kennung, neue Zuordnung. Für 8 Kanäle ist nichts gespeichert,
+        dort gilt die Zuordnung nicht. Merken: Der DENON muss in macOS auf 6 Kanälen stehen.
+      - **8 Kanäle und unser Wine:** Es meldet dem Spiel das alte „7.1 wide“ (0xFF). Offline gerechnet kommen Kanal 7 und 8 dann nirgends an, vorne, Mitte und Tiefton schon. Allein erklärt das
+        „kein Ton“ nicht. Behoben in `winecx-winecoreaudio-home-theater-71.patch` (alle 8 kommen an), gebaut, nicht eingespielt.
+      - **Knattern (6 Kanäle, ab 16:43):** kein Mischer, kein Umrechnen, Verstärkung 1. macOS meldet im Spiel keine Aussetzer, auch nicht in den 17 Minuten ab 16:52, und zählte zuletzt 12 Minuten
+        ohne einen leeren Block. Offen bleibt eine Lücke mitten im Block: `ca_render_cb` füllt sie still mit Stille auf und schreibt nichts ins Protokoll. Möglich ist sie, weil Wine das Spiel nach einer
+        eigenen Uhr weckt (alle 10,67 ms, Puffer mindestens 32 ms) und nicht nach dem Takt des Geräts. Gemessen ist sie nicht.
+      - **Leise (16:55):** kommt aus dem Spiel. Der Ausgang blieb offen und gleich, und Wine kann nicht leiser machen: Es setzt die Lautstärke nur am Gerät und nur im Bereich `global`; die eingebauten
+        Lautsprecher haben dort keine, HDMI hat gar keine. Das Spiel kennt `Loudness` (Quiet, Balanced, Loud), `VoiceBoost`, `HeadphoneMode`, `AudioPanning`, `CenterPanDialogue` und die Klangprofile
+        Nacht, Soundbar, Kopfhörer, Heimkino.
+      - **`userpreferences` hilft nicht:** Die Datei ist seit 01:07 unverändert, Byte für Byte gleich der Kopie, obwohl das Spiel um 17:00 bis 17:09 Spielstände schrieb. Die Umstellung von 16:55 steht
+        nicht darin. Auch `settings.ini` im Spielordner nennt keinen Ton.
+      - **Der Vergleich mit YouTube und Valheim belegt weniger als gedacht:** Beide geben Stereo aus und prüfen nur die zwei vorderen Boxen. Valheim war zudem die Mac-Version, nicht Wine.
+      - **Öffentlich:** Spieler berichten zu diesem Spiel dasselbe, Knacken, leise, kein Ton, vor allem auf dem Steam Deck, bis August 2025 ohne bestätigte Lösung (Steam-Forum 2322010, „Audio Issues“).
+        Einzelne nennen als Abhilfe: Mono an und wieder aus, Lautstärke des Controllers auf 0, `VoiceBoost`. Die Behauptung dort, ohne die Prozessorbefehle FMA knacke der Ton, trifft uns nicht: Mit
+        `ROSETTA_ADVERTISE_AVX=1` meldet Rosetta AVX2, FMA und F16C, 4,8 Millionen FMA-Ergebnisse stimmten bitgenau (eigene Probe), und die Steam-Sitzung lief mit AVX.
+        Santa Monicas Versionshinweise ließen sich nicht lesen (403); laut Suchtreffer behob Patch 2 bei Surround einen Fehler „zu leise oder zu laut“.
+      - **Zu klären am Fernseher:** eine Minute mit Tonprotokoll, wenn es knattert. Anleitung und Leseskript im Notizordner, `ton/MESSUNG-GOW-TON.md` und `ton/tonprotokoll.py` (rechnet Lücken aus, die
+        Wine nicht meldet). Lücken: dann einen größeren Puffer in unserem `winecoreaudio` bauen. Keine Lücken: nichts an Wine ändern.
+      - **Gefragt bei Thomas:** was um 16:55 umgestellt wurde und was dort jetzt steht; ob im Audio-MIDI-Setup der Testton jeder der sechs Boxen aus der richtigen Box kommt.
+- [ ] **God of War steht rund 100 ms, Bild und Ton, sobald es seine PlayStation-Seite öffnet** (24.12. abends, einmal je Start). In allen vier Starts des Spieletests ab 19:52 meldete
+      macOS einmal, dass der Ton nicht rechtzeitig kam (39 bis 122 ms statt 11), und an derselben Stelle steht im Protokoll „wants to open a page“ (die Zeile hat keine eigene Uhrzeit, die Nachbarzeilen schon).
+      In drei Starts kam innerhalb einer Sekunde ein langes Bild von 103 bis 117 ms dazu. Meist ist das vor dem ersten Ton und nicht zu hören, um 19:53:28 lief schon Ton. Das ist eine Lücke,
+      kein dauerndes Knattern: Am TCL stand die Meldung je Start auch nur einmal, vor dem ersten Ton.
+      - Wahrscheinlicher Grund: Wine startet ein Programm mit `fork()` (`spawn_process` in ntdll). Eigene Probe mit 8 GB belegtem Speicher: Ein Tonfaden im selben Prozess stand dabei 43 ms,
+        mit `posix_spawn` 3 ms wie in Ruhe. Im Spiel selbst nicht nachgewiesen.
+      - Nicht gebaut: Das ist der Programmstart von Wine in `ntdll.so`, für jedes Spiel und für Steam. Ein Patch auf `posix_spawn` braucht eigene Live-Runden, eher nach 0.4.0.
+- [ ] **Ton-Einrichtung je Fernseher merken** (Heinzel 16:44: Nightforge soll sich nicht auf eine Einrichtung verlassen, die macOS beim Neuverbinden vergisst). Neu seit dem 24.12. abends: macOS merkt sie sich
+      selbst, je Kennung des DENON samt Fernseher (siehe oben). Einmal je Fernseher richtig stellen reicht damit, solange der DENON bei 6 Kanälen bleibt. Offen ist nur, warum er zwischen 8 und 6
+      wechselte und ob er nach dem Neuverbinden mit 6 kommt. Erst das am Fernseher ansehen; ob Nightforge Toneinstellungen von macOS ändern soll, entscheidet Thomas. Noch nichts gebaut.
 - [ ] **„Siehst du das Bild?“ zu oft** (Thomas 16:47: „Jedes Mal die Meldung … macht wenig Sinn.“). Laut Protokoll zweimal, jeweils nach einem Start von Nightforge: 16:26 ohne Antwort, 16:46 mit Ja.
       Das Ja ist je Bildschirm gespeichert (`tvSettings`, Kennung aus der EDID). Mit `TVSignal` entfällt die Frage bei gleichem Signal. Am Fernseher prüfen: nach Spiel, Schlaf und Neuverbinden keine Frage.
 - [x] **Kurze Läufe nehmen dem Grafikweg das „bewährt“:** Zwei Tonproben von God of War, nicht über Nightforge beendet, und das Protokoll sagt um 16:48 „its way isn't proven any more“.
@@ -89,17 +115,69 @@ Der Konsolenmodus kam sofort und „sieht vom feinsten aus“ (15:54). Seine Bef
       In den acht Minuten danach 59,9 bis 60,0 FPS, längstes Bild 19 bis 34 ms, einmal 126 ms (Ursache unbekannt).
 - [ ] **God of War bei 4K im Maß 1920×1080: Direct oder Composited?** Von außen nicht zu klären, solange das MacBook offen ist: WindowServer mit Spiel im Median 64 ms je Sekunde, ohne Spiel 40
       (24.12. 17:07 bis 17:10). Mit `gameTest.directLook` messen steht es im Protokoll, Thomas hat das auf später verschoben (24.12. 17:13).
-- [ ] **Blasses Bild am TCL, Ursache offen** (Thomas 16:06 und 16:12: HDR an oder aus ändert kaum etwas). Gemessen, nur lesend:
-      - HDR war am Mac von 16:07:08 bis 16:07:53 aus, sonst seit 15:59 an. Der Vergleich von Thomas stimmt also, HDR allein ist es nicht.
-      - Farbkurve des Fernsehers gerade (Abweichung 0): kein Spiel hat etwas verstellt. macOS führt ein eigenes Farbprofil für den Bildschirm.
-      - Mit HDR hinterlegt macOS für die Leitung 10 Bit, PQ, Kodierung 3 (nicht RGB), Bereich 0. Bei 4K mit 60 Hz über HDMI 2.0 (600 MHz) gibt es RGB nur mit 8 Bit.
-      - Die Kennung kommt vom Denon, nicht vom TCL: Hersteller DON, 121×68 cm, HDR ohne Angabe der Helligkeit, Wertebereich für RGB und YCC wählbar.
-      - Bleibt: Der TCL deutet den Wertebereich falsch (HDMI-Schwarzwert, Bildmodus des Eingangs), oder der Denon ändert das Bild. Das sieht nur, wer davor sitzt.
+- [ ] **Blasses Bild am TCL** (Thomas 16:06 und 16:12: HDR an oder aus ändert kaum etwas). Ohne Fernseher ausgewertet am 24.12. abends: Nightforge und die Spiele sind es nicht, offen ist der Fernseher.
+      **Belegt, aus dem Systemprotokoll von macOS** (es nennt jede Umschaltung im Klartext, hebt sie aber nur etwa einen Tag auf; `leitung.sh` im Notizordner `fernseher-neu/`):
+
+      | Zeit (24.12.) | Signal zum Denon | Farbformat | Wertebereich | Farbraum | Kennlinie |
+      |---|---|---|---|---|---|
+      | 15:50:57 | 1080p, 60 Hz | YCbCr 4:4:4, 10 Bit | begrenzt | BT.709 | SDR |
+      | 15:57:30, 15:58:22, 16:07:00 bis 16:07:43 | 4K, 60 Hz | YCbCr 4:4:4, 8 Bit | begrenzt | BT.709 | SDR |
+      | 15:58:55 | 1080p, 120 Hz | YCbCr 4:4:4, 10 Bit | begrenzt | BT.709 | SDR |
+      | 15:59:03 bis 16:01:14 | 1080p, 120 Hz | YCbCr 4:4:4, 10 Bit | begrenzt | BT.2020 | PQ (HDR an) |
+      | 16:01:14 bis 16:07:00, seit 16:07:43 | 4K, 60 Hz | YCbCr 4:2:0, 10 Bit | begrenzt | BT.2020 | PQ (HDR an) |
+
+      - Der Mac schickte nie RGB und nie den vollen Bereich. „Begrenzt“ ist bei Fernsehern üblich, am TCL ist damit „Automatisch“ oder „Begrenzt“ richtig und „Voll“ falsch.
+      - Felder in `ioreg`: `PixelEncoding` 0 = RGB, 2 = 4:2:2, 3 = 4:4:4; `DynamicRange` 0 = voll, 1 = begrenzt; `EOTF` 0 = SDR, 2 = PQ; `Colorimetry` 1 = BT.709, 7 = BT.2020. Belegt durch die Klartextzeilen, bis auf 4:2:2.
+        In den gespeicherten Bildschirmeinstellungen heißt „begrenzt“ dagegen `Range` 0. `ioreg` listet nur, was möglich wäre; was gerade läuft, steht allein im Systemprotokoll.
+      - Mit HDR setzt macOS normales Weiß auf 200 nit, der Bildschirm meldet 896 nit als Spitze. Alles ohne eigenes HDR nutzt also nur einen kleinen Teil der Helligkeit.
+      - Mit HDR rechnet macOS alle Farben auf BT.2020 um (Farbprofil auf der Platte, 16:07:44). Das ist richtig, solange der Fernseher das Signal als HDR erkennt.
+        Läse er es als gewöhnliches Bild, blieben von der Buntheit 68 bis 90 % (gerechnet: Rot 68, Haut 72, Gold 78, Blau 90).
+      - Ohne HDR baut macOS ein anderes Profil, sein Inhalt ist nicht erhalten. Vermutung: Folgt es den Grundfarben aus der Kennung, wären es 85 bis 92 %; ist es das übliche Fernsehprofil, fehlt nichts.
+      - Die Kennung trägt Namen und Hersteller vom Denon, aber einen Dolby-Vision-Block mit 896 nit. Der stammt vermutlich vom TCL, ein Receiver hat keine eigene Helligkeit.
+
+      - **Leitung hinter dem Denon** (Heinzel 24.12. 20:19: Es ist ein AVR-X2600H, höchstens 18 Gbit/s, dazu alte HDMI-Kabel; neue sind bestellt). An der Tabelle geprüft:
+        Die 18 Gbit/s erklären, warum 4K mit 60 Hz und HDR nur als 4:2:0 kommt. RGB fehlt aber auch bei 1080p mit 60 Hz, wo Platz genug wäre: macOS nimmt am Fernseher YCbCr, nicht aus Platznot.
+        Für das blasse Bild reicht es allein nicht, denn ohne HDR lief 4K als 4:4:4 mit 8 Bit und sah laut Thomas fast gleich aus. Die falsch gelesene Leitung bleibt damit Punkt 1 unten.
+      - **Idee daraus, nichts gebaut:** über 18 Gbit/s bei 4K mit 60 Hz lieber ohne HDR. Dann kommt 4:4:4 statt 4:2:0, also schärfere farbige Schrift, und normales Bild verliert nichts. Spiele mit eigenem HDR
+        verlieren es. Öffentlich kann Nightforge HDR nicht schalten und RGB nicht wählen, es bliebe ein Satz an den Spieler. Erst nach der Runde unten entscheiden.
+      - Die Neuverbindungen um 16:08, 16:31 und 16:33 können von den alten Kabeln kommen (Vermutung). Nach dem Kabeltausch das Systemprotokoll noch einmal ansehen; die neuen Kabel ändern
+        nichts an den 18 Gbit/s des Denon, erst ein direkter Weg vom Mac zum TCL bringt 4K mit 120 Hz.
+
+      **Nightforge und die Spiele als Ursache ausgeschlossen:**
+      - Zwischen 15:33 und 16:28 lief kein Spiel, die Meldungen von 16:06 und 16:12 können also keines meinen.
+      - Nightforge war von 16:03:52 bis 16:07:12 beendet, lief dann 16 Sekunden auf dem MacBook und erst ab 16:08:27 wieder. Während HDR aus war (16:07:00 bis 16:07:43), zeigte der Fernseher nur macOS.
+        Der Vergleich war also kurz und ohne Nightforge im Bild. Darum fragt die Runde unten das noch einmal in Ruhe ab.
+      - `tv-1610.jpg` ist eine Bildschirmaufnahme, kein Foto. Sie sagt nichts über den Fernseher, zeigt aber Nightforges Farben richtig (Grund 14/21/28, vorgesehen 15/20/28).
+      - God of War zeigt normales Bild, kein HDR. `settings.ini` kennt keinen HDR-Eintrag; HDR, Helligkeit und Kontrast sind Menüpunkte im Spiel, ihr Wert steht nicht lesbar im Spielstand.
+        Am Fernseher blieb die HDR-Anforderung in allen Läufen bei höchstens 1,2. Gegenprobe Hogwarts Legacy am MacBook um 14:19: sprang auf 16, seine Bildebene war PQ.
+        Die Bildebene von God of War war am MacBook sRGB ohne HDR, ebenso bei REANIMAL, Sandrock, Hydroneer und Wukong. Am Fernseher wurde sie nicht mitgeschrieben.
+
+      **Was bleibt, nach Wahrscheinlichkeit:**
+      1. Einstellung des TCL für diesen Eingang: Bildmodus, HDMI-Schwarzwert auf „Voll“ oder HDR nicht erkannt. Passt als einzige Ursache zu „HDR an oder aus ändert kaum etwas“. Vom Mac aus nicht zu sehen. Gegenbeweis: im Menü ablesen.
+      2. HDR in macOS: 200 von 896 nit. Erklärt nur das Bild mit HDR. Gegenbeweis: dieselbe Tafel ohne HDR.
+      3. Farbprofil von macOS ohne HDR. Erklärt nur das Bild ohne HDR. Gegenbeweis: Profil „sRGB“ wählen.
+      4. Der Denon. Laut Handbuch des AVR-S950H von 2019 lässt sich seine Bildanpassung bei 4K nicht einstellen und steht ab Werk auf „Aus“ (Modell von Thomas nicht geprüft). Gegenbeweis: Kabel direkt in den TCL.
+
+      **Runde am Fernseher, höchstens fünf Minuten, kein Spiel offen.** `testtafel.png` (Notizordner `fernseher-neu/`) zuerst auf dem MacBook ansehen, dann auf den Fernseher ziehen:
+      1. (60 s) Im Bildmenü des TCL drei Dinge ablesen: Bildmodus, HDMI-Schwarzwert (heißt je nach Gerät auch HDMI-Bereich) und ob der Fernseher HDR anzeigt. Steht „Voll“ da: auf „Automatisch“ stellen. Fehlt HDR, obwohl es
+         am Mac an ist: Der Fernseher liest das Signal falsch, dann das HDMI-Format des Eingangs ansehen. Sonst den Bildmodus einmal wechseln. Sieht die Tafel danach aus wie am MacBook, war es das.
+      2. (60 s) Systemeinstellungen › Displays › DENON-AVR: HDR aus, warten, bis das Bild steht. Tafel jetzt richtig: Es war HDR. Genauso blass: HDR ist es nicht.
+      3. (30 s) HDR bleibt aus, Farbprofil auf „sRGB IEC61966-2.1“. Farben kräftiger: Es war das Profil. Kein Unterschied: Das Profil ist es nicht.
+      4. (30 s) Startseite oder YouTube des TCL selbst öffnen. Kräftig: Es liegt am Eingang. Auch blass: Es liegt am Fernseher insgesamt.
+      5. (90 s, nur wenn noch blass) HDMI-Kabel vom Mac direkt in den TCL. Richtig: Es war der Denon. Genauso: Der Denon ist es nicht.
+      Danach HDR und Farbprofil zurückstellen. Am selben Abend `leitung.sh "<Beginn>" "<Ende>"` laufen lassen, dann steht zu jedem Schritt das wirkliche Signal da.
 - [ ] **Bildschirm selbst erkennen** (Thomas 16:12: „Der Monitor oder der Fernseher muss perfekt erkannt werden. Das muss auch smart sein.“)
       - Vorbereitet: Auflösung und Hz von selbst, nach der Liste von macOS und nie nach Zollgröße oder Name, also auch hinter einem Receiver richtig.
       - Geht nicht mit öffentlichen Aufrufen (SDK 27.3 durchgesehen): HDR schalten, Farbformat, Wertebereich, Bittiefe. macOS nennt jeden Modus nur einmal, ohne Unterschied in den Farben.
         Es bleiben private Aufrufe. Ob ein Release sie benutzen darf, entscheidet Thomas.
-      - Danach: Nightforge liest Format, Bereich und HDR der Leitung und sagt im Konsolenmodus einmal, was am Fernseher umzustellen ist, statt still ein blasses Bild zu zeigen (Entwurf zuerst).
+      - Auch lesen kann Nightforge Farbformat und Wertebereich nicht verlässlich: `ioreg` nennt nur die möglichen, und das Systemprotokoll gibt macOS nur Programmen mit eigener Erlaubnis und Adminkonto.
+        Öffentlich lesbar sind HDR an oder aus (`NSScreen`) und das Farbprofil. Was am Fernseher eingestellt ist, erfährt kein Programm.
+      - **Vorschlag, nichts gebaut, erst nach der Runde oben:** ein Satz im Konsolenmodus, einmal je Fernseher und nur mit eingeschaltetem HDR, falls Schritt 2 HDR als Ursache zeigt.
+        Vorher: kein Hinweis. Nachher: „Wirkt das Bild blass? Schalte HDR in den Systemeinstellungen unter „Displays“ aus.“ / “Does the picture look pale? Turn off HDR in System Settings, under Displays.”
+        Preis: Spiele mit eigenem HDR (Hogwarts Legacy schaltete es am MacBook von selbst ein) verlieren es am Fernseher.
+        Liegt es am TCL, kein Hinweis in Nightforge, denn erkennen kann es das nicht. Dann ein Satz in den Fragen auf der Webseite:
+        „Blasses Bild am Fernseher? Stell den HDMI-Schwarzwert am Fernseher auf „Automatisch“.“
+        Liegt es am Farbprofil, gibt es einen öffentlichen Aufruf (`ColorSyncDeviceSetCustomProfiles`). Er ändert eine Einstellung von macOS dauerhaft, also nur mit Thomas' Ja.
 - [ ] **Nightforge blieb nach einem Wechsel des Hauptbildschirms auf dem MacBook**, auch nach dem Neustart um 16:07. macOS verschiebt dabei alle Bildschirme, das Fenster liegt danach auf dem
       MacBook, und `windowMoved` hielt das für den Wunsch des Spielers (`gameDisplayDeclined` = 4). Der Vermerk und seine Folge sind gemessen, der Auslöser ist aus dem Quelltext geschlossen.
       Vorbereitet: Im Vollbild und direkt nach einem Wechsel des Hauptbildschirms zählt es nicht als Wunsch, im Konsolenmodus kommt das Fenster zurück, und mit „Am Fernseher automatisch“
@@ -197,10 +275,12 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
 **Automatisch macht es richtig** (Thomas 24.12. 00:15, für 0.4.0): Nightforge wählt ohne Gebastel den besten und schönsten Weg, kein Schalter dafür.
 - [x] **FPS-Limit:** Die neue Regel ist eingespielt (116371e2). Dazu: Eine nach der alten Regel gelernte Hälfte (60 auf 30) wird einmal vergessen
       (`FramePacing.renewed`), die Spiel-Einstellungen zeigen das Limit, das der nächste Start wirklich nimmt (`GraphicsPresetTest`).
-- [ ] **DLSS über MetalFX, erst messen:** `D3DM_ENABLE_METALFX` ist am Fernseher aus. God of War sieht so „AMD Compatibility Mode“ und bietet nur `SMS_TAA`,
-      `AMD_FSR3` und `INTEL_XESS` an (die Liste steht als Kommentar in seiner `settings.ini`). Einmal mit eingeschaltetem MetalFX starten und die Liste
-      wieder lesen. Kommt `DLSS` dazu: gleiche Stelle gegen FSR 3 vergleichen, Bildrate und Bild. Nur wenn es besser ist, schaltet „Automatisch“ es für Spiele
-      mit DLSS auf D3DMetal ein, auch ohne Retina-Bildschirm.
+- [x] **DLSS über MetalFX, gemessen** (24.12. 19:49 bis 20:00, God of War am MacBook, sechs Starts). Es ging bisher in keinem Spiel: NVIDIAs Laufzeit prüft die Signatur von
+      `system32\nvngx.dll`, dort lag die unsignierte Datei von DXMT (Fehler 0x80092009, „failed to load NGXCore“). Mit Apples signierter Datei am selben Platz, wie
+      Apples Anleitung es verlangt, bietet God of War DLSS an und rechnet damit. Nightforge legt sie jetzt vor jedem Start auf D3DMetal hin (`Engine.placeNGX`).
+      Ohne Bildgrenze, Stufe „Leistung“, Hauptmenü: DLSS 92 und 86 Bilder je Sekunde, FSR 3 86. Kein Unterschied über die Streuung hinaus, das ruhige Bild gleich gut.
+      Deshalb schaltet „Automatisch“ nichts um. DLSS steht im Spiel zur Wahl, wo MetalFX an ist (Retina-Bildschirm oder von Hand).
+      Offen: dieselbe Messung in Bewegung und in der Spielwelt; Control war am 3.11. ausgegraut und sollte jetzt gehen (dann `dlss: true` im Profil).
 - [ ] **Grafikstufe vor dem ersten Start:** Mit `SteamDeck=1` begann God of War auf „Low“. Es liest `settings.ini` im Spielordner. Plan: `iniSettings` im
       Profil bekommt den Spielordner als Ort und „einmal, nur wenn der Spieler nichts gewählt hat“.
       **Gebaut auf `claude/grafikstufe-04` (24.12.)**, Einzelheiten in `docs/ENTWURF-GRAFIKSTUFE.md`:
@@ -219,8 +299,10 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
   - [ ] Später: die Liste dessen, was das Spiel selbst schreibt (`untouched`), damit auch Spieler mit unberührter Datei die Werte bekommen.
         Unreal nicht über `iniSettings`, solange 0.3.x zählt (Entwurf, Abschnitt 5). Bis dahin gilt: allgemein je Spiel im Profil, für
       Unreal später eine Regel.
-- [ ] **Auswahl ging verloren** (24.12. 00:15): Thomas wählte in den Spiel-Einstellungen 60, gespeichert war nichts, der Start lief mit 30. ○ verwirft ohne
-      Nachfrage, „Sichern“ ist leicht zu übersehen. Vorschlag für Thomas: sofort speichern wie in den Einstellungen, ohne „Sichern“ und „Abbrechen“.
+- [x] **Auswahl ging verloren** (24.12. 00:15): Thomas wählte in den Spiel-Einstellungen 60, gespeichert war nichts, der Start lief mit 30: ○ verwarf ohne Nachfrage.
+      Behoben 24.12.: Jede Wahl ist sofort gespeichert, egal wie das Blatt zugeht (○, Esc, ×, „Sichern“). Nur „Abbrechen“ nimmt sie zurück. Die Leiste nennt ○ dort „Schließen“.
+      Ein von Hand geänderter Grafikweg lässt wie bisher neu lernen, jetzt aber nur, wenn er sich wirklich geändert hat (`tests/OptionsKeptTest`).
+- [ ] Frage dazu: „Sichern“ und „Abbrechen“ dort ganz weglassen, wie in den Einstellungen? Beides ist noch da.
 
 **Konsolenmodus von vorn bis hinten** (Thomas 24.12. 01:30): Sofa-Test, Funde und Liste nach Wirkung in `docs/PLAN-KONSOLENMODUS-0.4.md`.
 - [ ] **Eigene Oberfläche im Konsolenmodus** (Thomas 01:37): Startseite (frei 01:45) und Bibliothek mit sieben Covern (frei 02:11, „sieht super aus“) sind gebaut,

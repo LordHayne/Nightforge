@@ -9,6 +9,9 @@ struct GameOptionsSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.textScale) private var textScale
     @State private var options: GameOptions
+    /// What was stored when the sheet opened: only "Cancel" goes back to it. Every other way out keeps the choice – on 24.12.2026
+    /// 60 FPS picked with the pad were gone after ○, and the game started with 30.
+    @State private var before: GameOptions
     /// Known fixes for the game, so "Automatic" shows what it will really do.
     @State private var profile: GameProfile?
     /// The expert options are open – from the start when they're what counts (Custom).
@@ -30,6 +33,7 @@ struct GameOptionsSheet: View {
         self.report = report
         let stored = GameOptionsStore.load(game.gameID)
         _options = State(initialValue: stored)
+        _before = State(initialValue: stored)
         _expertOpen = State(initialValue: stored.preset == .custom || stored.preset == .compatible)
         Hardware.refresh()  // so "Automatic (…)" shows what a start now would do
     }
@@ -80,16 +84,18 @@ struct GameOptionsSheet: View {
                 .padding(.bottom, -8)
             HStack(spacing: 8) {
                 Spacer()
-                Button(L10n.t("Cancel")) { dismiss() }
+                Button(L10n.t("Cancel"), action: discard)
                     .buttonStyle(GlassTextButtonStyle())
-                    .padFocus("options.cancel", cornerRadius: 21, activate: { dismiss() })
-                Button(L10n.t("Save"), action: save)
+                    .padFocus("options.cancel", cornerRadius: 21, activate: discard)
+                Button(L10n.t("Save")) { dismiss() }
                     .buttonStyle(GlassTextButtonStyle(prominent: true))
                     .keyboardShortcut(.defaultAction)
-                    .padFocus("options.save", cornerRadius: 21, activate: save)
+                    .padFocus("options.save", cornerRadius: 21, activate: { dismiss() })
             }
             .padding(.top, 2)
         }
+        .onChange(of: options) { _, new in GameOptionsStore.save(new, for: game.gameID) }
+        .onDisappear(perform: settle)
         .task {
             let game = self.game
             let found = await Task.detached(priority: .userInitiated) { () -> (URL?, [String]) in
@@ -367,12 +373,18 @@ private extension GameOptionsSheet {
         dismiss()
     }
 
-    func save() {
-        // Picking a layer or version by hand overrides what self-healing learned.
-        if options.graphics != .automatic { LaunchHealth.reset(game.gameID) }
-        if options.version != GameOptionsStore.load(game.gameID).version { MacHealth.reset(game.appID) }
-        GameOptionsStore.save(options, for: game.gameID)
+    /// "Cancel": what was stored before is back.
+    func discard() {
+        options = before
+        GameOptionsStore.save(before, for: game.gameID)
         dismiss()
+    }
+
+    /// The sheet is gone, whichever way: picking a layer or version by hand overrides what self-healing learned.
+    func settle() {
+        let forget = options.overrides(before)
+        if forget.layer { LaunchHealth.reset(game.gameID) }
+        if forget.version { MacHealth.reset(game.appID) }
     }
 
     /// The expert options as the preset sets them – what they show, and where "Custom" starts from.
