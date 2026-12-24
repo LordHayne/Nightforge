@@ -236,6 +236,7 @@ func manifest(_ appID: Int, _ name: String, flags: Int = 6, behavior: String = "
     _ = apply([1, 3], background: true)
     _ = apply([], background: true)
     check(read(1, in: lib) == manifest(1, "Anno", behavior: "2") && read(3, in: drive) == manifest(3, "Mine", behavior: "3") && before.isEmpty, "with the switch on")
+    check(defaults.stringArray(forKey: SteamAutoUpdate.atOnceKey) == ["1"], "and goes back once the switch is off")
 
     // What Steam loads besides.
     let game = Game(appID: 1, name: "Anno", bottle: Bottle(name: "t", url: root), steamRoot: root, steamExeWindowsPath: "",

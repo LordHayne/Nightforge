@@ -3855,6 +3855,7 @@ enum Engine {
         if fresh {
             SteamGuideButton.turnOff(steamRoot: steamRoot)
             SteamProgram.apply(steamRoot: steamRoot)
+            SteamResumes.applyBeforeStart(mac: false)  // "Continue Download"
             SteamUpdateWishes.applyBeforeStart(steamRoot: steamRoot, bottle: bottle)  // "Update" on a game's button
             SteamAutoUpdate.applyBeforeStart(steamRoot: steamRoot, bottle: bottle, steamRunning: false)  // with the switch on
             wine = steamEngine(wine)

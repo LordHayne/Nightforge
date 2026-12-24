@@ -44,6 +44,17 @@ struct GOGLibrary: Codable, Equatable {
 struct GOGReleases: Codable, Equatable {
     var items: [String: GOGRelease] = [:]
     var checked: Date?
+    /// New in the library and not in GamesDB: when that was first so.
+    var missed: [String: Date]?
+
+    /// How long GamesDB is asked again about a new product it doesn't know.
+    static let newFor: TimeInterval = 86_400
+
+    /// Not known yet, or a purchase of today's that GamesDB didn't have.
+    func asks(_ id: String, at now: Date) -> Bool {
+        guard items[id] != nil else { return true }
+        return missed?[id].map { (0..<Self.newFor).contains(now.timeIntervalSince($0)) } ?? false
+    }
 }
 
 /// One page of the products the player owns (`galaxy-library.gog.com/users/<id>/releases`, what GOG

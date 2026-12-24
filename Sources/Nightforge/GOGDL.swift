@@ -252,6 +252,17 @@ enum GOGDL {
         return parts[0] * 3600 + parts[1] * 60 + parts[2]
     }
 
+    /// Takes how gogdl ended off a download's log, for one that goes on later: how far it got stays to be read.
+    static func forgetEnd(of id: String) {
+        guard let handle = try? FileHandle(forUpdating: log(for: id)) else { return }
+        defer { try? handle.close() }
+        let size = (try? handle.seekToEnd()) ?? 0
+        let from = size > 4_096 ? size - 4_096 : 0
+        try? handle.seek(toOffset: from)
+        guard let tail = try? handle.readToEnd(), let mark = tail.range(of: Data(endMark.utf8), options: .backwards) else { return }
+        try? handle.truncate(atOffset: from + UInt64(mark.lowerBound - tail.startIndex))
+    }
+
     /// The start and the end of a log are enough: how it began and how far it is.
     static func logText(for id: String) -> String {
         guard let handle = try? FileHandle(forReadingFrom: log(for: id)) else { return "" }

@@ -4517,6 +4517,8 @@ final class LibraryModel: ObservableObject {
         }
         let steamapps = game.installDir.deletingLastPathComponent().deletingLastPathComponent()
         Engine.unpauseDownload(appID: game.appID, steamapps: steamapps)
+        // Steam still runs and writes its own copy back when it ends: once more just before it starts.
+        SteamResumes.want(.init(appID: game.appID, steamapps: steamapps, mac: game.platform == .mac))
         Task {
             if game.platform == .mac {
                 guard !anyRunning(.mac) else { return }  // it carries on at Steam for Mac's next start
@@ -4571,10 +4573,11 @@ final class LibraryModel: ObservableObject {
         }
     }
 
-    /// Space left for downloads on the volume holding `folder`.
+    /// Space left for downloads on the volume holding `folder`. macOS's count includes what it would clear away, but it is
+    /// 0 on volumes it doesn't manage that way (seen 24.12. on one with 606 GB free): the plain count then.
     nonisolated static func freeSpace(at folder: URL) -> Int64 {
         let values = try? folder.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
-        return values?.volumeAvailableCapacityForImportantUsage ?? 0
+        return max(values?.volumeAvailableCapacityForImportantUsage ?? 0, ExternalDrive.free(at: folder))
     }
 
     // MARK: - Mac versions

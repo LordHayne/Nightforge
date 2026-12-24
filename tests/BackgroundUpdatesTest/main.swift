@@ -236,16 +236,28 @@ struct BackgroundUpdatesTest {
         try Data([0xFF, 0xFE, 0x22]).write(to: lib.appendingPathComponent("appmanifest_6.acf"))
         try "x".write(to: lib.appendingPathComponent("other.txt"), atomically: true, encoding: .utf8)
 
-        check(SteamAutoUpdate.apply(to: [lib, other], steamRunning: true) == .init() && read(lib, 1) == zero, "Steam runs: nothing written")
+        let settings = TestDefaults.suite("atonce")
+        var remembered: Set<String> { Set(settings.stringArray(forKey: SteamAutoUpdate.atOnceKey) ?? []) }
+        check(SteamAutoUpdate.apply(to: [lib, other], steamRunning: true, defaults: settings) == .init() && read(lib, 1) == zero, "Steam runs: nothing written")
         let off = UserDefaults.standard.bool(forKey: "backgroundUpdates")
         check(!off, "the switch is off by default")
-        SteamAutoUpdate.applyBeforeStart(steamRoot: root, bottle: Bottle(name: "t", url: root), steamRunning: false, enabled: false)
+        SteamAutoUpdate.applyBeforeStart(steamRoot: root, bottle: Bottle(name: "t", url: root), steamRunning: false, enabled: false, defaults: settings)
         check(read(lib, 1) == zero, "switch off: nothing written")
-        check(SteamAutoUpdate.apply(to: [lib, other], steamRunning: false) == .init(atOnce: 2), "two libraries: two changed")
+        check(SteamAutoUpdate.apply(to: [lib, other], steamRunning: false, defaults: settings) == .init(atOnce: 2), "two libraries: two changed")
         check(read(lib, 1) == manifest(11, behavior: "2") && read(other, 3) == manifest(3, behavior: "2", eol: "\r\n"), "set, line ends kept")
         check(read(lib, 2) == manifest(2, behavior: "1") && read(lib, 4) == String(zero.dropLast(12)), "1 and a broken file stay")
         check(read(lib, 5) == zero, "a read-only file stays")
-        check(SteamAutoUpdate.apply(to: [lib, other], steamRunning: false) == .init(), "a second time: nothing to do")
+        check(SteamAutoUpdate.apply(to: [lib, other], steamRunning: false, defaults: settings) == .init(), "a second time: nothing to do")
+
+        // The switch goes off: what it set goes back, and only that.
+        check(remembered == ["1", "3"], "the two it set are remembered: \(remembered)")
+        check(SteamAutoUpdate.giveBack(in: [lib], wanted: [1], defaults: settings) == 0 && remembered == ["1", "3"],
+              "one the player wants updated now keeps its 2, one on a drive that's away waits")
+        check(SteamAutoUpdate.giveBack(in: [lib], defaults: settings) == 1 && read(lib, 1) == zero && remembered == ["3"], "0 again, every other byte as it was")
+        try put(other, 3, manifest(3, behavior: "1", eol: "\r\n"))
+        check(SteamAutoUpdate.giveBack(in: [lib, other], defaults: settings) == 0 && read(other, 3) == manifest(3, behavior: "1", eol: "\r\n") && remembered.isEmpty,
+              "the player has set another meanwhile: that stays, and is forgotten")
+        check(SteamAutoUpdate.giveBack(in: [lib, other], defaults: settings) == 0 && read(lib, 2) == manifest(2, behavior: "1"), "then nothing more")
 
         let own = [lib], mac = [lib, other]
         check(SteamAutoUpdate.libraries(windows: [lib, other], mac: mac).isEmpty && SteamAutoUpdate.libraries(windows: own, mac: [other]) == own,
@@ -320,18 +332,19 @@ struct BackgroundUpdatesTest {
         try FileManager.default.createDirectory(at: lib, withIntermediateDirectories: true)
         func file(_ id: Int) -> URL { lib.appendingPathComponent("appmanifest_\(id).acf") }
         func read(_ id: Int) -> String? { try? String(contentsOf: file(id), encoding: .utf8) }
+        let settings = TestDefaults.suite("dates")
         let texts = [1: waiting("0", late), 2: waiting("2", late), 3: waiting("0", "0"), 4: waiting("1", late), 5: waiting("3", late),
                      6: waiting("0", late, flags: 518), 7: waiting("2", late, flags: 518), 8: idle, 9: waiting("2", late)]
         for (id, text) in texts { try text.write(to: file(id), atomically: true, encoding: .utf8) }
         try FileManager.default.setAttributes([.posixPermissions: 0o444], ofItemAtPath: file(9).path)
-        check(SteamAutoUpdate.apply(to: [lib], steamRunning: true, now: now) == .init() && texts.allSatisfy { read($0.key) == $0.value },
+        check(SteamAutoUpdate.apply(to: [lib], steamRunning: true, now: now, defaults: settings) == .init() && texts.allSatisfy { read($0.key) == $0.value },
               "Steam runs: no date touched")
-        let applied = SteamAutoUpdate.apply(to: [lib], steamRunning: false, now: now)
+        let applied = SteamAutoUpdate.apply(to: [lib], steamRunning: false, now: now, defaults: settings)
         check(applied == .init(atOnce: 2, undated: 3), "two set to 2, three dates gone: \(applied)")
         check(read(1) == waiting("2", "0") && read(2) == waiting("2", "0") && read(3) == waiting("2", "0") && read(8) == manifest(31, behavior: "2"),
               "both in one go, the one that's due, and the one with no update open")
         check([4, 5, 6, 7, 9].allSatisfy { read($0) == texts[$0] }, "1, 3, paused and read-only stay byte for byte")
-        check(SteamAutoUpdate.apply(to: [lib], steamRunning: false, now: now) == .init(), "a second time: nothing to do")
+        check(SteamAutoUpdate.apply(to: [lib], steamRunning: false, now: now, defaults: settings) == .init(), "a second time: nothing to do")
 
         check(SteamAutoUpdate.Applied().lines.isEmpty, "nothing done: no line")
         check(SteamAutoUpdate.Applied(atOnce: 1, undated: 2).lines == ["Updates: 1 Steam game set to update at once, before Steam starts",

@@ -167,6 +167,11 @@ struct DownloadRateTest {
         check(DownloadsPanel.status(fraction: 0.4, total: 0, rate: nil) == ("40%", nil), "no size, no speed yet")
 
         // "Last played just now" – also for a date a moment ahead of the clock, not "in 0 seconds".
+        check(DownloadRate.label(speed: 5_000_000, secondsLeft: 100 * 3600) == Format.bytes(5_000_000) + "/s"
+              && DownloadRate.label(speed: 5_000_000, secondsLeft: 100 * 3600 - 1)?.contains("·") == true, "a hundred hours and more to go: only the speed")
+        var crawl = DownloadRate()
+        crawl.report(bytes: 1, speed: 1, at: start)
+        check(crawl.secondsLeft(total: 1e15) == nil && crawl.secondsLeft(total: 101) == 100, "hardly any speed left: no time of thousands of years")
         check(Format.room(0) == "0 GB" && Format.bytes(0) == "–" && Format.room(5_000_000_000) == Format.bytes(5_000_000_000), "no room left is 0 GB")
         check(Format.relative(start.addingTimeInterval(0.3), now: start) == "just now", "a hair in the future: just now")
         check(Format.relative(start.addingTimeInterval(-59), now: start) == "just now", "59 s ago: just now")

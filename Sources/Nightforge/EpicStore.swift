@@ -190,6 +190,12 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
     /// that's done stays until its game's whole download is, which shows as one. They carry on after
     /// Nightforge was quit or the Mac restarted.
     private var wanted: [String] = []
+    /// After a lost connection: nothing starts for a while.
+    private var hold = DownloadHold()
+    /// Signing out: a download that is stopped now waits, it hasn't failed, and the next one doesn't start.
+    private var leaving = false
+    /// The Mac has a network; the test says it itself.
+    var online: () -> Bool = { NetworkCost.shared.isOnline }
     /// Where a download goes when it isn't the Mac: the "Epic Games" folder on a drive, by app name.
     private var destinations: [String: String] = [:]
     /// Each add-on's game, by app name.
@@ -276,7 +282,15 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
 
     /// legendary has something to do or in line: it installs one thing at a time, and moving a game
     /// (legendary notes the new place) waits for it.
-    var isBusy: Bool { !downloads.isEmpty || !starting.isEmpty || !updates.isEmpty || updatingGame != nil || adopting || !wanted.isEmpty }
+    var isBusy: Bool {
+        !downloads.isEmpty || !starting.isEmpty || !updates.isEmpty || updatingGame != nil || adopting
+            || wanted.contains { DownloadLine.holdsUp(wait(for: $0)) }
+    }
+
+    /// Why the download of `appName` can't go on now; nil when it can.
+    private func wait(for appName: String) -> DownloadLine.Wait? {
+        DownloadLine.wait(signedIn: isConnected && isSignedIn && !leaving, online: online() && !hold.holds(at: Date()), folder: base(for: appName))
+    }
 
     private func save<T: Encodable>(_ value: T, to file: URL) {
         try? FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
@@ -382,6 +396,7 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
         game.addOns = addOns.map(\.title)
         if isDownloading {
             game.install = .downloading(job.fraction)
+            game.downloadPaused = wait(for: entry.appName) != nil
             // What it takes on disk once it's down: legendary's install size, else what Epic said before.
             let unpacked = names.map { progress[$0]?.installSize ?? knownSize($0)?.install ?? (isEmptyAddOn($0) ? 0 : nil) }
             if !unpacked.contains(nil) { game.installedSize = unpacked.reduce(0) { $0 + ($1 ?? 0) } }
@@ -591,9 +606,15 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
     }
 
     /// Signs out (legendary forgets the tokens). Installed games stay on the Mac and come back
-    /// with the next sign-in.
+    /// with the next sign-in, and so do downloads: they stop here and keep their place.
     func disconnect() async {
+        leaving = true
+        defer { leaving = false }
         for process in downloads.values.map({ $0 }) + updates.values where process.isRunning { Legendary.stop(process.processIdentifier) }
+        // An earlier Nightforge's go on by themselves.
+        let root = ComponentStore.shared.root.appendingPathComponent(Legendary.componentID, isDirectory: true)
+        let earlier = await Engine.offMain { Engine.ownProcesses(under: root).filter { $0.command.contains(" install ") }.map(\.pid) }
+        await Legendary.end(earlier, under: root)
         _ = try? await Legendary.run(["auth", "--delete"], timeout: 30)
         try? FileManager.default.removeItem(at: Self.userFile)
         try? FileManager.default.removeItem(at: Self.accountFile)
@@ -616,8 +637,9 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
         let job = [appName] + addOns(of: appName).filter { !wanted.contains($0) }
         wanted += job
         save(wanted, to: Self.wantedFile)
+        hold.over()  // the player asks: no waiting for a try that went wrong earlier
         let running = await Engine.offMain { Self.runningDownloads() }
-        if isFree(running: running) {
+        if isFree(running: running), wait(for: appName) == nil {
             do {
                 try await startDownload(appName)
             } catch {
@@ -657,34 +679,65 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
             (EpicInstall.versions(fromJSON: (try? Data(contentsOf: config.appendingPathComponent("installed.json"))) ?? Data()),
              Self.runningDownloads())
         }
-        guard isFree(running: running),
-              let next = wanted.first(where: { part in
-                  versions[part] == nil && !isEmptyAddOn(part) && !managedElsewhere(part) && game(ofAddOn: part).map { versions[$0] != nil } ?? true
-              })
-        else { return }
-        try? await startDownload(next)
+        guard isFree(running: running) else { return }
+        let open = wanted.filter { part in
+            versions[part] == nil && !isEmptyAddOn(part) && !managedElsewhere(part) && game(ofAddOn: part).map { versions[$0] != nil } ?? true
+        }
+        // An add-on isn't waited for: its game is ready, and gets it with its next "Update & Play".
+        let late = open.filter { game(ofAddOn: $0) != nil && wait(for: $0) != nil }
+        if !late.isEmpty {
+            wanted.removeAll(where: late.contains)
+            save(wanted, to: Self.wantedFile)
+        }
+        guard let next = open.first(where: { wait(for: $0) == nil }) else { return }
+        do {
+            try await startDownload(next)
+        } catch {
+            if error is URLError { hold.lost(at: Date()) }  // legendary itself had to be fetched
+            guard wait(for: next) == nil else { return }
+            giveUp(next, reason: RosettaSupport.playerText(error), note: "didn't start: \(error.localizedDescription)")
+            changed()
+        }
     }
 
     private func downloadEnded(_ appName: String, status: Int32) {
         downloads[appName] = nil
         defer { Task { await startNext() } }
         guard wanted.contains(appName) else { return }  // cancelled
-        let progress = Legendary.progress(inLog: Self.logText(for: appName))
-        let base = game(ofAddOn: appName)
+        let log = Self.logText(for: appName)
+        let progress = Legendary.progress(inLog: log)
         if !progress.finished {
-            // The rest of that game's download goes too. A game that's on the Mac gets a missing
-            // add-on with its next "Update & Play".
-            let job = [base ?? appName] + addOns(of: base ?? appName)
-            wanted.removeAll(where: job.contains)
-            save(wanted, to: Self.wantedFile)
-            let title = base.flatMap { addOnTitle($0, appName) } ?? catalog.games.first { $0.appName == appName }?.title ?? appName
-            GameLog.note("Epic download of \(appName) stopped (code \(status)): \(progress.failure ?? "no reason")")
-            downloadFailed(title, Legendary.spoken(progress.failure, code: status), base != nil)
-        } else if base != nil, EpicInstall.versions(fromJSON: (try? Data(contentsOf: Legendary.configDir
-            .appendingPathComponent("installed.json"))) ?? Data())[appName] == nil {
-            markEmpty(appName)  // "up to date" without being installed: nothing to download
+            if DownloadLine.connectionLost(inLog: log) { hold.lost(at: Date()) }
+            let left = leaving || !isConnected
+            if let wait = wait(for: appName), game(ofAddOn: appName) == nil || left {
+                GameLog.note("Epic download of \(appName) waits (\(wait), code \(status)): \(progress.failure ?? "no reason")")
+                // Epic ended the sign-in meanwhile: the store says so, with the way back in.
+                if wait == .signedOut, !left { sync = StoreSync(state: .signedOut, lastSuccess: catalog.loaded) }
+            } else {
+                // An add-on that lost its connection: "signing in didn't work" would send the player the wrong way.
+                let reason = wait(for: appName) == .offline ? L10n.t("the internet connection was lost") : Legendary.spoken(progress.failure, code: status)
+                giveUp(appName, reason: reason, note: "stopped (code \(status)): \(progress.failure ?? "no reason")")
+            }
+        } else {
+            hold.over()
+            if game(ofAddOn: appName) != nil, EpicInstall.versions(fromJSON: (try? Data(contentsOf: Legendary.configDir
+                .appendingPathComponent("installed.json"))) ?? Data())[appName] == nil {
+                markEmpty(appName)  // "up to date" without being installed: nothing to download
+            }
         }
         changed()
+    }
+
+    /// A download that stopped for good leaves the line, and the rest of that game's with it. A game that's on the Mac
+    /// gets a missing add-on with its next "Update & Play".
+    private func giveUp(_ appName: String, reason: String, note: String) {
+        let base = game(ofAddOn: appName)
+        let job = [base ?? appName] + addOns(of: base ?? appName)
+        wanted.removeAll(where: job.contains)
+        save(wanted, to: Self.wantedFile)
+        let title = base.flatMap { addOnTitle($0, appName) } ?? catalog.games.first { $0.appName == appName }?.title ?? appName
+        GameLog.note("Epic download of \(appName) \(note)")
+        downloadFailed(title, reason, base != nil)
     }
 
     private func addOnTitle(_ game: String, _ appName: String) -> String? {
