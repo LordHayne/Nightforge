@@ -12,6 +12,8 @@ mkdir -p "$WORK/home"
 # The Windows program, where this Mac can build it: as build.sh does, no warning let through.
 if command -v x86_64-w64-mingw32-gcc >/dev/null; then
   x86_64-w64-mingw32-gcc -O2 -Wall -Wextra -Werror -mwindows -static -o "$WORK/way-check.exe" wrapper/way-check.c
+else
+  echo "– building wrapper/way-check.c: skipped, no mingw-w64"
 fi
 # The whole app except its entry point, plus the test driver.
 SOURCES=$(ls Sources/Nightforge/*.swift | grep -v '/App.swift$')

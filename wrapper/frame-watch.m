@@ -1,4 +1,4 @@
-// Measuring only (the hidden switch play.frames): when each frame really came onto the screen, and what the game built
+// Measuring only (the hidden switch gameTest.playFrames): when each frame really came onto the screen, and what the game built
 // meanwhile. An average hides what the player sees: God of War Ragnarök held 60 FPS on 24.12.2026 and still hung for 0.1
 // to 0.5 s now and then, in bright scenes. A long frame the GPU worked through is an effect that costs too much; one with
 // shaders built in it is theirs; one with neither waited for something else (loading, a lock); and one that was asked for

@@ -32,7 +32,7 @@ enum PlayPermit {
     /// Measuring frames while a game is played: not in the finished build, not even the switch's name (as
     /// GameTest.measuresPlay; the user, 15.11.2026).
     #if !NIGHTFORGE_RELEASE
-    static let framesKey = "play.frames"
+    static let framesKey = "gameTest.playFrames"
     #endif
 
     static func allows(defaults: UserDefaults = .standard) -> Allows {

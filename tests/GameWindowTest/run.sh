@@ -59,7 +59,7 @@ play() {
 }
 printf '1\nC:\\Games\\Test Game\n' > "$FOLDER/play-permit"
 play "$WORK/line" "$GAME"
-if grep -qx no-metal "$WORK/line"; then echo "– no Metal here: the window skipped"; exit $failed; fi
+if grep -qx no-metal "$WORK/line"; then echo "– the window: skipped, no Metal here"; exit $failed; fi
 if grep -Eq '^line [1-9][0-9]* FPS$' "$WORK/line"; then echo "✓ started without Apple's display: Nightforge's line, with a rate"; else echo "✗ no line with a rate:"; cat "$WORK/line"; failed=1; fi
 same "… and it goes again" "$(tail -1 "$WORK/line")" "no line, hud -"
 play "$WORK/hud" "$GAME" MTL_HUD_ENABLED=1

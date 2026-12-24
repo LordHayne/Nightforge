@@ -11,4 +11,6 @@ swiftc -parse-as-library -o "$WORK/test" Sources/Nightforge/PadAnswer.swift test
 if command -v x86_64-w64-mingw32-gcc >/dev/null; then
   x86_64-w64-mingw32-gcc -O2 -Wall -Wextra -Werror -municode -mwindows -static -o "$WORK/pad-answer.exe" wrapper/pad-answer.c
   echo "✓ wrapper/pad-answer.c builds"
+else
+  echo "– building wrapper/pad-answer.c: skipped, no mingw-w64"
 fi

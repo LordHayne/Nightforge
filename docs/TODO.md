@@ -279,7 +279,7 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
       42 ms. Der Takt an sich ist gleichmäßig, einzelne Hänger verschwinden im Schnitt. Speichern war es nicht (01:10:03 und 01:10:51: längstes Bild 23 ms).
       Die Bildgrenze wartet nicht mit Sleep, sie hängt am Takt des Fernsehers (`afterMinimumDuration`, genau 60 Hz).
 - [ ] Offen: Das Protokoll zählt, wann das Spiel ein Bild abgibt, nicht, wann es zu sehen ist. Ein verpasster Takt (33 ms) steht darin nicht.
-- [ ] **Eingespielt am 24.12. 01:51 (5bf7aaa0), erste Messung am Lagerfeuer steht aus:** `wrapper/frame-watch.m` (Schalter `play.frames`, nur zum Messen, nie bei Anti-Cheat) schreibt je Minute die Verteilung der Zeiten
+- [ ] **Eingespielt am 24.12. 01:51 (5bf7aaa0), erste Messung am Lagerfeuer steht aus:** `wrapper/frame-watch.m` (Schalter `gameTest.playFrames`, nur zum Messen, nie bei Anti-Cheat) schreibt je Minute die Verteilung der Zeiten
       am Bildschirm (95, 99, 99,9 %) und je langem Bild, ob in dieser Zeit Shader gebaut wurden und wie lange. Mit Shadern: beim ersten Auftreten gebaut,
       also vorbereiten. Ohne: teurer Effekt oder Laden, dann GPU-Zeit aus dem Messlauf (`gameTest.measurePlay`) daneben legen.
 - [ ] **Zweimal-Test** (Thomas 24.12. 01:15 bis 01:17: zweimal ins Haus mit dem Lagerfeuer, beide Male Ruckler beim Drehen). Das Protokoll beweist den Lichteffekt
@@ -385,9 +385,9 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
       Direct bringt vor allem Gleichmaß: In God of War mit 60er Grenze stand vorher gut jedes dreißigste Bild 25 statt 16,7 ms, jetzt fast keines mehr, bei rund
       10 % weniger Strom. Ohne Grenze sind es 2 % mehr Bilder. Hogwarts erreicht ohne Grenze so oder so die 120 Hz des Displays; bei 60 ist kein Unterschied zu
       sehen. Wukong rechnet ohne Grenze in allen vier Läufen 270 bis 288 Bilder je Sekunde; was davon gezeigt wird (190 bis 287), sagt über 120 Hz nichts.
-      „GPU je Bild“ aus `play.frames` taugt dafür nicht (in Hogwarts zählt Warten mit, unter Metal 4 fehlt es ganz). Ein Titelbild ist keine Spielszene.
+      „GPU je Bild“ aus `gameTest.playFrames` taugt dafür nicht (in Hogwarts zählt Warten mit, unter Metal 4 fehlt es ganz). Ein Titelbild ist keine Spielszene.
 - [ ] **60 Bilder fest in God of War ohne jedes Limit, am Fernseher** („Am schnellsten“, `FrameRateLimit=0`, `Vsync=Off`): Composited allein hält den Takt nicht,
-      auf dem MacBook-Display lief God of War damit am 24.12. mit 83 Bildern. Am Fernseher noch einmal mit `play.frames` messen, jetzt Direct.
+      auf dem MacBook-Display lief God of War damit am 24.12. mit 83 Bildern. Am Fernseher noch einmal mit `gameTest.playFrames` messen, jetzt Direct.
 - [ ] Die Zeile `[nightforge-display]` (Schalter `direct.look`) kommt jetzt bei jeder Änderung, auch bei Vordergrund, Fensterebene und Fenstern darüber, und nennt
       Farbraum, Vsync, Zahl der Bilder und Skalierung. Erlaubnis je Start (`PlayPermit`), nie bei Anti-Cheat.
 - [x] **Vorher-Messung, 24.12. 02:19–02:32 (5bf7aaa0), sechs Spiele:** God of War, Hogwarts und Wukong (D3DMetal) und REANIMAL (DXMT) sind Composited, Sandrock und

@@ -19,8 +19,10 @@ def parts(text):
         word = line.strip()
         if word.startswith("#if NIGHTFORGE_RELEASE"):
             target = release
-        elif word.startswith("#else") and target is release:
+        elif word.startswith("#if !NIGHTFORGE_RELEASE"):
             target = other
+        elif word.startswith("#else") and target is not both:
+            target = other if target is release else release
         elif word.startswith("#endif") and target is not both:
             target = both
         else:
@@ -42,8 +44,9 @@ class ReleaseSwitchTests(unittest.TestCase):
                 for key in KEY.findall(code(line)):
                     self.keys[key] = source.name
 
-    def test_the_six_switches_are_found(self):
-        self.assertEqual(sorted(self.keys), ["gameTest.curtainPreview", "gameTest.hangWatch", "gameTest.measurePlay", "gameTest.missingRosetta", "gameTest.startPhases",
+    def test_the_switches_are_found(self):
+        self.assertEqual(sorted(self.keys), ["gameTest.curtainPreview", "gameTest.hangWatch", "gameTest.measurePlay", "gameTest.missingRosetta", "gameTest.playFrames",
+                                             "gameTest.startPhases",
                                              "gameTest.steamUserInitiated", "gameTest.testFinding", "testRootQuestion"])
 
     def test_the_workflow_looks_for_each_of_them(self):
