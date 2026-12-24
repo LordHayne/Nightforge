@@ -33,6 +33,9 @@ ungefragt beim Einschalten. Der weiche Stoß im Controller übernimmt diese Roll
 am Fernseher; ruckelt etwas, wird es einfacher und nicht länger.
 **Mit „Bewegung reduzieren“** blendet nur das N ein und aus. Muss etwas sofort nach vorne (ein Spiel startet, eine Frage kommt), entfällt die Eröffnung.
 
+**Stand 24.12., 03:00:** A (Variante A, Thomas 02:11), B und die Bibliothek mit sieben Covern sind gebaut, dazu D und E auf diesen beiden Seiten. Gesehen sind bisher
+nur gezeichnete Bilder und Tests, nicht der Fernseher. Als Nächstes C, G, F, I, H und Spielseite, Suche, Einstellungen in derselben Sprache.
+
 Abgleich mit K1 bis K10: K1 und K9 deckt der Sofa-Test unten ab. K2 bleibt das harte Kriterium (Steams Fragen). K4 ist erledigt. K6 steht in Abschnitt 5, Punkt 6.
 
 **Reihenfolge:** A und B zusammen, weil die Eröffnung in die neue Startseite mündet, dann D und E, C, G, F, I, H. Die Zeichnungen liegen nicht im Repo, weil

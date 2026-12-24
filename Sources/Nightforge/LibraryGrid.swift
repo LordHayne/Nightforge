@@ -390,7 +390,7 @@ struct LibrarySearchField: View {
                 .buttonStyle(.plain)
                 .help(L10n.t("Clear Search"))
                 .accessibilityLabel(L10n.t("Clear Search"))
-            } else {
+            } else if !(model.consoleMode && model.controllerConnected) {
                 Text("⌘F")
                     .font(size: 11, weight: .semibold)
                     .foregroundStyle(Theme.muted)

@@ -114,10 +114,16 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
       Nachfrage, „Sichern“ ist leicht zu übersehen. Vorschlag für Thomas: sofort speichern wie in den Einstellungen, ohne „Sichern“ und „Abbrechen“.
 
 **Konsolenmodus von vorn bis hinten** (Thomas 24.12. 01:30): Sofa-Test, Funde und Liste nach Wirkung in `docs/PLAN-KONSOLENMODUS-0.4.md`.
-- [ ] **Eigene Oberfläche im Konsolenmodus** (Thomas 01:37): Die Startseite ist wie gezeichnet freigegeben (01:45). Die Bibliothek sah daneben aus wie immer (01:46),
-      darum bekommt der ganze Weg eine Sprache: Bibliothek, Spielseite, Suche, Einstellungen, Menü im Spiel. Erst zeichnen, dann Startseite und Bibliothek
-      zusammen bauen.
-- [ ] **Eröffnung beim Wechsel in den Konsolenmodus:** erst in Bewegung ansehen (zwei Varianten), dann entscheiden, ob und wie.
+- [ ] **Eigene Oberfläche im Konsolenmodus** (Thomas 01:37): Startseite (frei 01:45) und Bibliothek mit sieben Covern (frei 02:11, „sieht super aus“) sind gebaut,
+      `claude/konsole-flaeche-04`: `ConsoleSurface` (Regeln und Maße), `ConsoleHome`, `ConsoleLibrary`, `ConsoleViews`, `ConsoleArt`; Tests `ConsoleSurfaceTest`
+      und `ConsoleRenderTest` (Fernseher, größerer Text, MacBook). Außerhalb des Konsolenmodus bleibt alles, wie es war. **Am Fernseher ansehen.**
+      Danach in derselben Sprache: Spielseite, Suche, Einstellungen, Menü im Spiel (gezeichnet, von Thomas noch nicht einzeln bestätigt).
+      Wo im Konsolenmodus steht, was am Schreibtisch oben oder unten liegt:
+      Updates und Downloads als Ringe in der Kopfzeile, solange es welche gibt. Einstellungen und Ein/Aus: in der Kopfzeile, sobald man hinaufgeht, oder ⧉.
+      Store, Sortierung, Filter: rechts neben den Regalen, sobald man hinaufgeht. Regale „Installiert“, „Alle Spiele“, „Später spielen“: L2 und R2.
+      Epics Gratisspiel: beim letzten Feld der Reihe, „Alle Spiele“. Wenig Speicher: Zeile oben auf der Startseite. Launcher: Einstellungen › Stores.
+- [ ] **Eröffnung beim Wechsel in den Konsolenmodus und beim Start darin:** Variante A gewählt (Thomas 02:11: Das N wandert an seinen Platz), gebaut in
+      `ConsoleOpening`. Zweieinhalb Sekunden, jede Taste beendet sie, mit „Bewegung reduzieren“ blendet nur das N. **Am Fernseher ansehen.**
 - [ ] **Hinweise nur beim fokussierten Eintrag** (Thomas 01:34, zugesagt 01:35): Zeilen zeigen Titel und Wert, die Erklärung erscheint beim Fokus oder unter der
       Maus. Warnungen und Zustände bleiben immer sichtbar. Erst Einstellungen und Spiel-Einstellungen, dann der Rest.
 - [ ] **Kleine Tour beim allerersten Start** (Thomas 01:34, zugesagt 01:35): vier bis fünf Stationen nach „Willkommen bei Nightforge“, mit Ⓑ zu überspringen,
@@ -202,7 +208,15 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
       dafür jetzt auch, wie oft das Spiel ein Bild verlangt und wie lange es darauf wartet. Bisher kam ohne Vsync 74 s lang gar keine Zeile.
 - [ ] Die Zeile `[nightforge-display]` (Schalter `direct.look`) kommt jetzt bei jeder Änderung, auch bei Vordergrund, Fensterebene und Fenstern darüber, und nennt
       Farbraum, Vsync, Zahl der Bilder und Skalierung. Erlaubnis je Start (`PlayPermit`), nie bei Anti-Cheat.
-- [ ] **Testrunde in der Nacht zum 24.12.** (nach Heinzels „frei“): 18 Windows- und 3 Mac-Spiele, vorher und nachher, mit Grafikweg, als Tabelle.
+- [x] **Vorher-Messung, 24.12. 02:19–02:32 (5bf7aaa0), sechs Spiele:** God of War, Hogwarts, REANIMAL und Wukong (D3DMetal) sind Composited, Sandrock und
+      Kingdom Come (DXMT) Direct. Die vier haben alle Bildformat 90 (RGB10A2, 10 Bit), die zwei anderen Format 80 (BGRA8). Sonst trennt nichts die Gruppen:
+      Fensterebene 26 und `framecolour` haben beide, `wineimage` 1 hat auch Kingdom Come, `fbonly` 0 hat auch REANIMAL. Hogwarts lief auf dem MacBook-Display
+      und ist dort ebenso Composited, der Fernseher ist es also nicht. Bleiben Format oder Farbraum von D3DMetals Bild: `direct.tryFormat` zuerst.
+      Bildzeiten ab Hogwarts sind auf Akku entstanden (Netzteil fiel um 02:22 aus) und taugen nicht zum Vergleich.
+- [ ] **Testrunde über alle Spiele, eine Nacht am Fernseher mit stabilem Strom** (Thomas 24.12. 02:44 verschoben, „ein anderes Mal“): alles in einer Nacht, damit
+      Fernseher und Receiver nur einmal laufen. 1. God of War am Titelbild mit `direct.tryFormat`, dann `direct.tryColour`. 2. Die übrigen elf Windows-Spiele vorher,
+      dann alle nachher, dazu Mafia II, Valheim, Tomb Raider, Dying Light. 3. MacBook-Display aus, mit hartem Ende. 4. Menü im Spiel, Leistungsanzeige, Fokus und
+      Lesbarkeit als Bildschirmfotos. Vorher prüfen: Netzteil hält eine Stunde unter Last.
 - [ ] Prüfung bei jedem normalen Start: `displayCompositingInternalStatus` ist nicht öffentlich. Thomas erlaubte es am 3.11. für Messläufe; sein Ja für das
       normale Spielen kam am 24.12. um 01:02 über Heinzel, er soll es selbst bestätigen. Fehlt die Funktion oder ändert sie sich, steht „unknown“ im
       Protokoll und sonst passiert nichts. Danach: erkennt Nightforge Composited, behebt es die Ursache beim nächsten Start selbst.
