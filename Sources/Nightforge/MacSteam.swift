@@ -261,6 +261,7 @@ enum MacSteam {
     private static func willStart() {
         startedByNightforge = true
         SteamGuideButton.turnOff(steamRoot: root)
+        SteamResumes.applyBeforeStart(mac: true)
     }
 
     /// Steam's main window in front, for something the player does there (a question, the

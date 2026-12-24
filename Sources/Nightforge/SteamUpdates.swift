@@ -114,7 +114,8 @@ enum SteamAutoUpdate {
     /// read-only, can't be read as UTF-8 or isn't clean stays as it is. Only for a Steam that is surely not running: it keeps
     /// the manifests in memory and writes them back when it ends.
     @discardableResult
-    static func apply(to steamapps: [URL], steamRunning: Bool, now: Date = Date(), fileManager: FileManager = .default) -> Applied {
+    static func apply(to steamapps: [URL], steamRunning: Bool, now: Date = Date(), fileManager: FileManager = .default,
+                      defaults: UserDefaults = .standard) -> Applied {
         var applied = Applied()
         guard !steamRunning else { return applied }
         for folder in steamapps {
@@ -124,12 +125,51 @@ enum SteamAutoUpdate {
                       let text = String(data: data, encoding: .utf8) else { continue }
                 let set = immediate(text)
                 let sooner = undated(set ?? text, now: now)
-                guard let new = sooner ?? set, (try? Data(new.utf8).write(to: file, options: .atomic)) != nil else { continue }
+                guard let new = sooner ?? set else { continue }
+                // Kept before the manifest is written: whatever happens then, it can go back.
+                if set != nil { remember(appID(of: file), defaults: defaults) }
+                guard (try? Data(new.utf8).write(to: file, options: .atomic)) != nil else { continue }
                 if set != nil { applied.atOnce += 1 }
                 if sooner != nil { applied.undated += 1 }
             }
         }
         return applied
+    }
+
+    /// The games `apply` set from "0" to "2", by app ID: they get the "0" back once the switch is off. Else Steam went on
+    /// loading their updates at once, with nothing in Nightforge that says so.
+    static let atOnceKey = "steamUpdateAtOnce"
+
+    private static func appID(of manifest: URL) -> String {
+        String(manifest.deletingPathExtension().lastPathComponent.dropFirst("appmanifest_".count))
+    }
+
+    static func remember(_ appID: String, defaults: UserDefaults) {
+        let games = defaults.stringArray(forKey: atOnceKey) ?? []
+        if !games.contains(appID) { defaults.set(games + [appID], forKey: atOnceKey) }
+    }
+
+    /// Puts that "0" back in these libraries, for a Steam that is surely not running; how many got it. A value the player
+    /// has set since stays. `wanted`: games whose update the player asked for just now keep their "2" for this start. One
+    /// on a drive that's unplugged waits for it.
+    @discardableResult
+    static func giveBack(in steamapps: [URL], wanted: Set<Int> = [], defaults: UserDefaults = .standard) -> Int {
+        let games = defaults.stringArray(forKey: atOnceKey) ?? []
+        guard !games.isEmpty else { return 0 }
+        var left: [String] = [], back = 0
+        for appID in games {
+            guard Int(appID).map(wanted.contains) != true,
+                  let file = steamapps.map({ $0.appendingPathComponent("appmanifest_\(appID).acf") })
+                      .first(where: { FileManager.default.isWritableFile(atPath: $0.path) }),
+                  let data = try? Data(contentsOf: file), let text = String(data: data, encoding: .utf8) else {
+                left.append(appID)
+                continue
+            }
+            guard let new = restored(text, to: "0") else { continue }
+            if (try? Data(new.utf8).write(to: file, options: .atomic)) != nil { back += 1 } else { left.append(appID) }
+        }
+        if left.isEmpty { defaults.removeObject(forKey: atOnceKey) } else { defaults.set(left, forKey: atOnceKey) }
+        return back
     }
 
     /// The libraries Nightforge's Steam knows, without any Steam for Mac's own: its manifests are not ours to touch (a
@@ -145,10 +185,16 @@ enum SteamAutoUpdate {
                   mac: LibraryScanner.libraryFolders(steamRoot: MacSteam.root, bottle: MacSteam.bottle))
     }
 
-    /// Just before Nightforge starts this Steam, which isn't running: all its libraries. Off with the switch.
-    static func applyBeforeStart(steamRoot: URL, bottle: Bottle, steamRunning: Bool, enabled: Bool = Prefs.backgroundUpdates) {
-        guard enabled, !steamRunning else { return }
-        apply(to: ownLibraries(steamRoot: steamRoot, bottle: bottle), steamRunning: false).lines.forEach { GameLog.note($0) }
+    /// Just before Nightforge starts this Steam, which isn't running: all its libraries. With the switch off, what it set goes back.
+    static func applyBeforeStart(steamRoot: URL, bottle: Bottle, steamRunning: Bool, enabled: Bool = Prefs.backgroundUpdates,
+                                 defaults: UserDefaults = .standard) {
+        guard !steamRunning, enabled || defaults.stringArray(forKey: atOnceKey)?.isEmpty == false else { return }
+        let libraries = ownLibraries(steamRoot: steamRoot, bottle: bottle)
+        guard !enabled else {
+            return apply(to: libraries, steamRunning: false, defaults: defaults).lines.forEach { GameLog.note($0) }
+        }
+        let back = giveBack(in: libraries, wanted: SteamUpdateWishes.wantedNow, defaults: defaults)
+        if back > 0 { GameLog.note("Updates: the switch is off, \(back) Steam game\(back == 1 ? " has its" : "s have their") own update behaviour back (2 → 0)") }
     }
 
     /// What Steam does by itself about an installed game's update, by its manifest.
@@ -223,6 +269,7 @@ enum SteamUpdateWishes {
         }
     }
 
+    static var wantedNow: Set<Int> { state.withLock { $0.wanted } }
     static func askedAt(_ appID: Int) -> Date? { state.withLock { $0.asked[appID] } }
     /// One of them hasn't had a start of Steam yet.
     static var needsStart: Bool { state.withLock { !$0.wanted.isSubset(of: $0.asked.keys) } }
@@ -265,6 +312,8 @@ enum SteamUpdateWishes {
                 if !(old == "0" && background), let new = SteamAutoUpdate.restored(text, to: old) {
                     guard (try? Data(new.utf8).write(to: file, options: .atomic)) != nil else { continue }
                     lines.append("Updates: \(name) has its own update behaviour back (2 → \(old))")
+                } else if old == "0", background {
+                    SteamAutoUpdate.remember("\(appID)", defaults: defaults)  // it goes back when the switch goes off
                 }
                 before["\(appID)"] = nil
                 defaults.set(before, forKey: beforeKey)
@@ -291,6 +340,34 @@ enum SteamUpdateWishes {
             }
         }
         return (update, noRoom, others)
+    }
+}
+
+/// "Continue Download" after a full disk, from the press to the next start of that Steam: a running Steam holds its manifests
+/// in memory and writes them back when it ends, the pause with them, so the pause comes off again just before the start.
+/// Once: a pause of the player's own after that stays.
+enum SteamResumes {
+    struct Wish: Hashable {
+        let appID: Int
+        let steamapps: URL
+        /// Steam for Mac's, not the Windows Steam's.
+        let mac: Bool
+    }
+
+    private static let wanted = LockedValue<Set<Wish>>([])
+
+    static func want(_ wish: Wish) { wanted.withLock { _ = $0.insert(wish) } }
+
+    /// Just before Nightforge starts that Steam, which isn't running.
+    static func applyBeforeStart(mac: Bool) {
+        let due = wanted.withLock { all in
+            defer { all = all.filter { $0.mac != mac } }
+            return all.filter { $0.mac == mac }
+        }
+        for wish in due {
+            Engine.unpauseDownload(appID: wish.appID, steamapps: wish.steamapps)
+            GameLog.note("The download of app \(wish.appID) carries on with this start of Steam: there is room again")
+        }
     }
 }
 
