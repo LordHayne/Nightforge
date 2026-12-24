@@ -1289,10 +1289,10 @@ struct LaunchHealthTest {
         try? fm.removeItem(at: migration)
 
         // A problem report leaves out who the player is.
-        let line = GameLog.redacted(#"err:module:open C:\users\Thomas\Documents\x.dll and /Users/thomas/Library/y, drive_c/users/thomas/z, [U:1:158043902] 76561198118309630"#,
+        let line = GameLog.redacted(#"err:module:open C:\users\Thomas\Documents\x.dll and /Users/thomas/Library/y, drive_c/users/thomas/z, [U:1:2000000001] 76561199960265729"#,
                                     home: "/Users/thomas", user: "thomas")
         check(!line.lowercased().contains("thomas"), "the account name is gone: \(line)")
-        check(!line.contains("158043902") && !line.contains("76561198118309630"), "Steam ids are gone: \(line)")
+        check(!line.contains("2000000001") && !line.contains("76561199960265729"), "Steam ids are gone: \(line)")
         check(line.contains(#"C:\users\<user>\Documents"#) && line.contains("~/Library"), "the rest of the path stays: \(line)")
         // Wine prints paths with doubled backslashes, and a game's command line carries Epic's sign-in
         // (an exchange code that works as a password for a few minutes) and the account's name.
@@ -1304,9 +1304,9 @@ struct LaunchHealthTest {
               "what helps stays: \(wineLine)")
         let quoted = GameLog.redacted(#"start "-epicusername=Jane Doe" -epicusername="Jane Doe" -epicuserid=abc123 end"#, home: "/Users/thomas", user: "thomas")
         check(!quoted.contains("Jane") && !quoted.contains("Doe") && !quoted.contains("abc123") && quoted.hasSuffix(" end"), "names with a space too: \(quoted)")
-        let secrets = GameLog.redacted(#"{"access_token":"eyJabc.def","refresh_token": "r3fr3sh"} Authorization: Bearer abcdef0123456789 write to me@example.com, userdata\\158043902\\config"#,
+        let secrets = GameLog.redacted(#"{"access_token":"eyJabc.def","refresh_token": "r3fr3sh"} Authorization: Bearer abcdef0123456789 write to me@example.com, userdata\\2000000001\\config"#,
                                        home: "/Users/thomas", user: "thomas")
-        for secret in ["eyJabc", "r3fr3sh", "abcdef0123456789", "me@example.com", "158043902"] {
+        for secret in ["eyJabc", "r3fr3sh", "abcdef0123456789", "me@example.com", "2000000001"] {
             check(!secret.isEmpty && !secrets.contains(secret), "\(secret) is gone: \(secrets)")
         }
         check(GameLog.redacted(#"users\thomasine\x C:\users\tom\x"#, home: "/Users/thomas", user: "thomas") == #"users\thomasine\x C:\users\tom\x"#,
@@ -1339,8 +1339,8 @@ struct LaunchHealthTest {
         let others = scrub("launchd[1]: uid 501 (jane) is owner jane; a path /Users/jane/x and janet, jane_doe stay")
         check(!others.contains("(jane)") && !others.contains("owner jane") && others.contains("~/x") && others.contains("janet") && others.contains("jane_doe"),
               "the account name in other programs' lines, as a word only: \(others)")
-        let gog = scrub(#"GET https://galaxy-library.gog.com/users/48628349957132247/releases {"user_id": "48628349957132247", "galaxy_user_id":48628349957132247}"#)
-        check(!gog.contains("48628349957132247") && gog.contains("users/<gog user>/releases"), "GOG user ids: \(gog)")
+        let gog = scrub(#"GET https://galaxy-library.gog.com/users/50000000000000001/releases {"user_id": "50000000000000001", "galaxy_user_id":50000000000000001}"#)
+        check(!gog.contains("50000000000000001") && gog.contains("users/<gog user>/releases"), "GOG user ids: \(gog)")
         check(scrub(tracked) == tracked && scrub(host) == host && scrub(temp) == temp, "redacting twice changes nothing, the temp folder's <id> too")
         check(!GameTest.leaks(tracked + host + temp, home: "/Users/jane", user: "jane", machine: machine)
               && GameTest.leaks(#"Z:\Volumes\Jane SSD\x"#, home: "/Users/jane", user: "jane", machine: machine)

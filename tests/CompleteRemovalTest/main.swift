@@ -119,13 +119,13 @@ struct CompleteRemovalTest {
         write(user.appendingPathComponent("AppData/Roaming/Hades/Profile1.sav"), "hades save")
         write(user.appendingPathComponent("AppData/Local/Pal/Saved/SaveGames/0/World.sav"), "palworld world")
         write(user.appendingPathComponent("Documents/My Games/Skyrim/Saves/quick.ess"), "skyrim save")
-        write(places.steam.appendingPathComponent("userdata/158043902/550/remote/cfg/config.cfg"), "l4d2 config")
+        write(places.steam.appendingPathComponent("userdata/2000000001/550/remote/cfg/config.cfg"), "l4d2 config")
         // … and caches beside them that aren't saves.
         write(user.appendingPathComponent("AppData/Local/Temp/huge.tmp"))
         write(user.appendingPathComponent("AppData/Local/Steam/htmlcache/index"))
         write(user.appendingPathComponent("AppData/Local/UnrealEngine/ShaderCache/a.bin"))
         write(user.appendingPathComponent("AppData/Local/D3DSCache/b.bin"))
-        write(places.steam.appendingPathComponent("userdata/158043902/7/remote/sharedconfig.vdf"))
+        write(places.steam.appendingPathComponent("userdata/2000000001/7/remote/sharedconfig.vdf"))
         write(places.prefix.appendingPathComponent("drive_c/users/Public/Documents/x.txt"))
         // What isn't Nightforge's.
         let steamForMac = library.appendingPathComponent("Application Support/Steam/steamapps/common/Valheim/valheim.app")
@@ -137,7 +137,7 @@ struct CompleteRemovalTest {
 
         let names = Set(CompleteRemoval.saveSources(places).map(\.name))
         check(names == ["crossover/Documents", "crossover/AppData/Roaming", "crossover/AppData/Local/Pal",
-                        "Steam userdata/158043902/550"], "the saves, no caches or Steam's own: \(names.sorted())")
+                        "Steam userdata/2000000001/550"], "the saves, no caches or Steam's own: \(names.sorted())")
         check(CompleteRemoval.targets(places).count == 7, "seven things to remove: \(CompleteRemoval.targets(places).map(\.lastPathComponent))")
 
         places.settingsDomain = TestDefaults.domain("settings")
@@ -150,7 +150,7 @@ struct CompleteRemovalTest {
             check((try? String(contentsOf: saves.appendingPathComponent("crossover/AppData/Roaming/Hades/Profile1.sav"), encoding: .utf8)) == "hades save", "Hades' save is in Documents")
             check((try? String(contentsOf: saves.appendingPathComponent("crossover/AppData/Local/Pal/Saved/SaveGames/0/World.sav"), encoding: .utf8)) == "palworld world", "Palworld's world is in Documents")
             check(exists(saves.appendingPathComponent("crossover/Documents/My Games/Skyrim/Saves/quick.ess")), "Skyrim's save is in Documents")
-            check(exists(saves.appendingPathComponent("Steam userdata/158043902/550/remote/cfg/config.cfg")), "Steam's per-game folder is in Documents")
+            check(exists(saves.appendingPathComponent("Steam userdata/2000000001/550/remote/cfg/config.cfg")), "Steam's per-game folder is in Documents")
             check(!exists(saves.appendingPathComponent("crossover/AppData/Local/Temp")), "no temp files copied")
             check(saves.path.contains("/Documents/Nightforge Saves/"), "under Documents/Nightforge Saves: \(saves.path)")
         }

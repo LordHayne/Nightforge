@@ -140,13 +140,13 @@ struct LauncherMenuTest {
         let users = VDF.parse(#"""
         "users"
         {
-            "76561198000000001"
+            "76561199960265739"
             {
                 "AccountName"    "login_name"
                 "PersonaName"    "Lord Hayne"
                 "MostRecent"     "1"
             }
-            "76561198000000002"
+            "76561199960265740"
             {
                 "AccountName"    "other_login"
                 "PersonaName"    "Other"

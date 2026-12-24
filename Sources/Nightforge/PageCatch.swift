@@ -84,9 +84,21 @@ enum PageCatch {
     /// The page left there, once.
     static func taken(in folder: URL = folder) -> URL? {
         let file = folder.appendingPathComponent(pageName)
-        guard let text = try? String(contentsOf: file, encoding: .utf8) else { return nil }
-        try? FileManager.default.removeItem(at: file)
-        return address(text)
+        defer { unlink(file.path) }
+        return text(of: file).flatMap(address)
+    }
+
+    /// Any Windows program could have put something else there: a pipe nobody writes to or a link would hold Nightforge up,
+    /// a huge file fill its memory. So only a plain file of a page's size, read without waiting.
+    private static func text(of file: URL) -> String? {
+        let handle = open(file.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK)
+        guard handle >= 0 else { return nil }
+        defer { Darwin.close(handle) }
+        var info = stat()
+        guard fstat(handle, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_size <= off_t(longest + 2) else { return nil }
+        var bytes = [UInt8](repeating: 0, count: longest + 2)
+        let count = read(handle, &bytes, bytes.count)
+        return count > 0 ? String(bytes: bytes.prefix(count), encoding: .utf8) : nil
     }
 
     // MARK: - While a game plays

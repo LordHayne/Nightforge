@@ -454,16 +454,16 @@ struct SteamSwitchTest {
 
         // MARK: The account a Steam remembers (loginusers.vdf)
         func account(_ text: String) -> String? { SteamLogin.rememberedAccount(users: VDF.parse(text)?["users"]) }
-        check(account(#""users" { "76561198118309630" { "AccountName" "a" "RememberPassword" "1" "AutoLogin" "1" "timestamp" "1793225799" } }"#)
-              == "76561198118309630", "the one account, as Steam writes it today")
+        check(account(#""users" { "76561199960265729" { "AccountName" "a" "RememberPassword" "1" "AutoLogin" "1" "timestamp" "1793225799" } }"#)
+              == "76561199960265729", "the one account, as Steam writes it today")
         check(account(#""users" { "1" { "MostRecent" "0" "timestamp" "9" } "2" { "MostRecent" "1" "timestamp" "1" } }"#) == "2",
               "the most recent one")
         check(account(#""users" { "1" { "AutoLogin" "0" "timestamp" "9" } "2" { "AutoLogin" "1" "timestamp" "1" } }"#) == "2",
               "else the one Steam signs in by itself")
         check(account(#""users" { "1" { "timestamp" "5" } "2" { "timestamp" "9" } }"#) == "2", "else the newest")
         check(account(#""users" { }"#) == nil && account("") == nil, "nobody")
-        write([#""users" { "76561198118309630" { "AutoLogin" "1" } }"#], to: root.appendingPathComponent("config/loginusers.vdf"))
-        check(SteamLogin.rememberedAccount(steamRoot: root) == "76561198118309630", "read from a Steam's folder")
+        write([#""users" { "76561199960265729" { "AutoLogin" "1" } }"#], to: root.appendingPathComponent("config/loginusers.vdf"))
+        check(SteamLogin.rememberedAccount(steamRoot: root) == "76561199960265729", "read from a Steam's folder")
 
         // MARK: The test home's guard
         let start = Date()
@@ -522,9 +522,9 @@ struct SteamSwitchTest {
         var nms = Game(appID: 275850, name: "No Man's Sky", bottle: bottle, steamRoot: macRoot, steamExeWindowsPath: "",
                        installDir: macRoot.appendingPathComponent("steamapps/common/No Man's Sky", isDirectory: true), sizeOnDisk: 0)
         nms.platform = .mac
-        let record = macRoot.appendingPathComponent("userdata/158043902/275850/remotecache.vdf")
+        let record = macRoot.appendingPathComponent("userdata/2000000001/275850/remotecache.vdf")
         func cache(_ syncstate: String, modified: Date) {
-            write([#""275850" { "ChangeNumber" "12" "st_76561198118309630/save.hg" { "size" "4096" "syncstate" "\#(syncstate)" } }"#],
+            write([#""275850" { "ChangeNumber" "12" "st_76561199960265729/save.hg" { "size" "4096" "syncstate" "\#(syncstate)" } }"#],
                   to: record, modified: modified)
         }
         let switcher = SteamSwitch()
