@@ -29,14 +29,15 @@ import SwiftUI
     return image
 }
 
-func day(_ text: String) -> Date { EpicFreeGames.date(text)! }
+/// Around the moment of the run: with fixed days the series went red the minute Epic's week ended (24.12.2026, 17:00).
+func day(_ days: Double) -> Date { Date().addingTimeInterval(days * 86_400) }
 
 @MainActor func offers(title: String = "Skull and Bones Deluxe Edition", placeholder: Bool = false) -> EpicFreeGames.Deals {
     let page = URL(string: "https://store.epicgames.com/de/p/some-game")!
     let now = EpicFreeGames.Offer(id: "now", title: title, page: page, image: nil,
-                                  start: day("2026-12-17T16:00:00.000Z"), end: day("2026-12-24T16:00:00.000Z"))
+                                  start: day(-3), end: day(4))
     let next = EpicFreeGames.Offer(id: "next", title: "Another Rather Long Game Title", page: placeholder ? nil : page, image: nil,
-                                   start: day("2026-12-24T16:00:00.000Z"), end: day("2026-12-31T16:00:00.000Z"))
+                                   start: day(4), end: day(11))
     return EpicFreeGames.Deals(now: [now], next: [next])
 }
 
