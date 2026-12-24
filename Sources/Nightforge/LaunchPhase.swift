@@ -246,9 +246,13 @@ enum LaunchPhase: Equatable {
 
     /// Shaders are built at a start with a signature the game never had. Kept was only the last one: MGS V, changing
     /// between D3DMetal and DXMT on 15.11.2026, said "Preparing shaders …" at almost every start.
-    /// `cacheThere`: the cache itself is on disk (`D3DMetalCaches.holds`), whatever is remembered.
-    static func isFirstStart(_ game: GameID, signature: String, cacheThere: Bool = false, defaults: UserDefaults = .standard) -> Bool {
-        !cacheThere && !seenSignatures(game, defaults: defaults).contains(signature)
+    /// `cache`: what D3DMetal has on disk (`D3DMetalCaches.kept`) counts before what is remembered.
+    static func isFirstStart(_ game: GameID, signature: String, cache: D3DMetalCaches.Kept = .none, defaults: UserDefaults = .standard) -> Bool {
+        switch cache {
+        case .usable: return false
+        case .otherMacOS: return true
+        case .none: return !seenSignatures(game, defaults: defaults).contains(signature)
+        }
     }
 
     /// Forgets the starts on `layer`, whose cache went: each game's next one there builds again.

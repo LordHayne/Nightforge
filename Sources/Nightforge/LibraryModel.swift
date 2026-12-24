@@ -6408,18 +6408,18 @@ final class LibraryModel: ObservableObject {
                 let inEngine = layer == .d3dmetal && game.bottle.isBuiltIn
                     ? await Engine.offMain { [runner] in Engine.deployedD3DMetalVersion(wine: runner.map { URL(fileURLWithPath: $0) }) } : nil
                 let shaders = LaunchPhase.graphicsSignature(runner: runner, layer: layer, components: installed, d3dMetal: inEngine)
-                // Not remembered, but D3DMetal's cache for this version may be there all the same.
-                var cacheThere = false
-                if let inEngine, LaunchPhase.isFirstStart(game.gameID, signature: shaders) {
+                // D3DMetal's cache for this version: there though no start is remembered, or of the macOS before an update.
+                var cache = D3DMetalCaches.Kept.none
+                if let inEngine {
                     let installDir = game.installDir
-                    cacheThere = await Engine.offMain { D3DMetalCaches.holds(version: inEngine, programs: Engine.executables(in: installDir)) }
+                    cache = await Engine.offMain { D3DMetalCaches.kept(version: inEngine, programs: Engine.executables(in: installDir)) }
                 }
                 // Starting it again another way, and the player pressed Play meanwhile: theirs has the curtain.
                 if Task.isCancelled {
                     closeStart(.notStarted(calledOff: true, seconds: secondsSoFar()))
                     return
                 }
-                launchBuildsShaders = game.bottle.isBuiltIn && LaunchPhase.isFirstStart(game.gameID, signature: shaders, cacheThere: cacheThere)
+                launchBuildsShaders = game.bottle.isBuiltIn && LaunchPhase.isFirstStart(game.gameID, signature: shaders, cache: cache)
                 GameLog.note(GameTest.startNote(game: game.name, way: way, engine: build?.engine))  // the ways a start took (GameTest)
                 // What this start is held to (GameTest.held reads it): the limit goes to DXMT, DXVK and D3DMetal,
                 // as MetalFX does – Wine's own Direct3D takes neither, nor D3DMetal the limit under a cheat protection.

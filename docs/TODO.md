@@ -245,13 +245,16 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
       Protokoll und sonst passiert nichts. Danach: erkennt Nightforge Composited, behebt es die Ursache beim nächsten Start selbst.
 - [ ] **Mac-Spiele:** Die Funktion antwortet nur im Spiel selbst, dort hat Nightforge keinen Code. Von außen bleiben: nichts von Nightforge darüber, echtes
       Vollbild, ein Bildschirm. In Tests liest man es an Apples Anzeige ab.
-- [ ] Nichts von Nightforge darf im Spiel stehen bleiben: Vorhang, Menü und Hinweiszeile aus der Fensterreihe nehmen, nicht nur durchsichtig machen. Danach nachmessen.
+- [x] Nichts von Nightforge darf im Spiel stehen bleiben. Im Code nachgesehen (24.12.): Menü, Hinweiszeilen und das unsichtbare Zeigerfenster verlassen die
+      Fensterreihe (`orderOut`), der Vorhang liegt danach unter dem Spiel, direkt über den Schreibtischsymbolen. Nachmessen in der Direct-Runde.
 
 **Spielbild auf dem falschen Bildschirm** (Thomas 24.12. 00:56, Hogwarts, Fernseher und offener Deckel):
 - [ ] Der Fernseher war Hauptbildschirm und Wines erster (`macdrv_get_adapters` tauscht ihn nach vorn), das Spiel öffnete dort. Nach dem Laden seiner
       Einstellungen wechselte es selbst aufs MacBook, das links vom Fernseher liegt (−1512, 0). In `GameUserSettings.ini` stehen `ResolutionSizeX=1512`,
       `FullscreenMode=1`, `WindowPosX=-1` und ein eigenes `MonitorIdx=0`. Welches davon den Wechsel auslöst, ist offen.
-- [ ] Nightforge passt die gemerkte Größe hier nicht an: `GameResolution.unrealSettings` sucht nur `…-Shipping.exe`, das Programm heißt `HogwartsLegacy.exe`.
+- [x] Nightforge passte die gemerkte Größe hier nicht an: `GameResolution.unrealSettings` suchte nur `…-Shipping.exe`, das Programm heißt `HogwartsLegacy.exe`.
+      Behoben (24.12.): Neben Unreals `Engine/Binaries` zählt jedes Programm unter `Binaries/Win64`, wie schon bei der Treiberwarnung. Am Fernseher ansehen:
+      Im `wine.log` steht beim Start „Full screen GameUserSettings.ini: 1920×1080“.
 - [ ] **Eingespielt am 24.12. 01:51, nicht live gesehen (`wrapper/one-screen.c`, `OneScreen`):** Im Konsolenmodus sieht Wine nur den Hauptbildschirm, also den mit
       Nightforge. Eine Sitzung, die beide sah, gilt als veraltet und beginnt beim nächsten Spiel neu. Schalter zurück: `console.oneScreen` auf false.
       Bei Anti-Cheat ändert sich im Spiel nichts. D3DMetal fragt `NSScreen`, das noch prüfen.
@@ -290,8 +293,9 @@ verlangt es einmal die Verknüpfung von Steam und PlayStation im Browser und zei
       „Hoch“ um 23:26, nach dem nächsten Start keine über 0,05 s.
 - [x] Ruckeln bei flackerndem Licht in einer Zwischensequenz (23:53): 30 Bilder durch Nightforges Limit, dazu ein Abstand von 52 ms in der Minute, in der D3DMetal
       neue Shader schrieb (23:53:34). Mit Limit 60 noch einmal ansehen.
-- [ ] Nach einem macOS-Update verwirft D3DMetal den Cache. Vor dem ersten Start danach sagen, dass er länger dauert (prüfen, ob der Hinweis „bereitet
-      Shader vor“ das schon abdeckt).
+- [x] Nach einem macOS-Update verwirft D3DMetal den Cache. Der Ladebildschirm sagte dazu nichts, weil Nightforge nur nachsah, ob ein Cache da ist. Jetzt liest es
+      die macOS-Version darin (`D3DMetalCaches.kept`, 24.12.) und zeigt die Zeile zu den Shadern auch beim ersten Start nach dem Update. Belegt an echten
+      Caches: einige nennen 27.2.1, der Mac hat 27.3.
 - [ ] Entscheidung für Thomas: Sonys Laufzeit richtig installieren (dann ist die Anmeldung laut Sony freiwillig). Ihr Installer sucht nach Wine und
       bricht dort nach Berichten ab. Nicht ohne sein Ja. Ein vorgetäuschtes PlayStation-Konto (PsPcSdkEmulator) kommt nicht in Nightforge.
 

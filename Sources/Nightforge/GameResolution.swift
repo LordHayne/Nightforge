@@ -308,22 +308,29 @@ enum GameResolution {
 
     /// The GameUserSettings.ini files of an Unreal game: under %LOCALAPPDATA% (or Documents\My
     /// Games) in <Project>\Saved\Config\Windows (UE5) or WindowsNoEditor (UE4). The project is the
-    /// folder holding Binaries\Win64, or what the -Shipping program is named after.
+    /// folder holding Binaries\Win64, or what the -Shipping program is named after. Beside Unreal's own
+    /// Engine\Binaries any program there counts, as in `Engine.unrealProjects`: Hogwarts Legacy's is
+    /// Phoenix\Binaries\Win64\HogwartsLegacy.exe, and it kept the MacBook's 1512×982 on the TV (24.12.2026).
     static func unrealSettings(installDir: URL, places: SaveTransfer.Places) -> [URL] {
         let fm = FileManager.default
         let inside = installDir.standardizedFileURL.path + "/"
+        let besideEngine = fm.fileExists(atPath: installDir.appendingPathComponent("Engine/Binaries").path)
         var projects = Set<String>()
         if let files = fm.enumerator(at: installDir, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles, .skipsPackageDescendants]) {
             for case let file as URL in files {
                 // <Project>/Binaries/Win64/<Project>-Win64-Shipping.exe
                 if files.level > 4 { files.skipDescendants(); continue }
                 let name = file.lastPathComponent
-                guard name.lowercased().hasSuffix("-shipping.exe") else { continue }
-                if let prefix = name.split(separator: "-").first { projects.insert(String(prefix)) }
-                let project = file.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+                let shipping = name.lowercased().hasSuffix("-shipping.exe")
+                let win64 = file.deletingLastPathComponent(), binaries = win64.deletingLastPathComponent()
+                guard shipping || besideEngine && name.lowercased().hasSuffix(".exe")
+                        && win64.lastPathComponent == "Win64" && binaries.lastPathComponent == "Binaries" else { continue }
+                if shipping, let prefix = name.split(separator: "-").first { projects.insert(String(prefix)) }
+                let project = binaries.deletingLastPathComponent()
                 if project.standardizedFileURL.path.hasPrefix(inside),
                    project.lastPathComponent.caseInsensitiveCompare("Engine") != .orderedSame {
                     projects.insert(project.lastPathComponent)
+                    if !shipping { projects.insert(String(name.dropLast(4))) }
                 }
             }
         }

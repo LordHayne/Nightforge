@@ -447,6 +447,36 @@ struct GameResolutionTest {
               "the project named after its program")
         check(GameResolution.unrealSettings(installDir: root.appendingPathComponent("Overcooked2"), places: places).isEmpty,
               "a Unity game has no GameUserSettings.ini")
+        // Hogwarts Legacy (24.12.2026): no -Shipping in its program's name, its project is Phoenix, its files are under the program's.
+        write("Hogwarts/HogwartsLegacy.exe")
+        write("Hogwarts/Phoenix/Binaries/Win64/HogwartsLegacy.exe")
+        write("Hogwarts/Engine/Binaries/Win64/CrashReportClient.exe")
+        write("\(local)/HogwartsLegacy/Saved/Config/WindowsNoEditor/GameUserSettings.ini")
+        write("\(local)/HogwartsLegacy/Saved/Config/CrashReportClient/UE4CC-Windows-1/GameUserSettings.ini")
+        write("\(local)/CrashReportClient/Saved/Config/WindowsNoEditor/GameUserSettings.ini")
+        let hogwarts = GameResolution.unrealSettings(installDir: root.appendingPathComponent("Hogwarts"), places: places)
+        check(hogwarts.map(\.path) == [prefix.appendingPathComponent("drive_c/users/tester/AppData/Local/HogwartsLegacy/Saved/Config/WindowsNoEditor/GameUserSettings.ini").path],
+              "Hogwarts Legacy: its program's folder, not the crash reporter's (\(hogwarts.map(\.path)))")
+        write("NoEngine/Tool/Binaries/Win64/Tool.exe")
+        write("\(local)/Tool/Saved/Config/Windows/GameUserSettings.ini")
+        check(GameResolution.unrealSettings(installDir: root.appendingPathComponent("NoEngine"), places: places).isEmpty,
+              "without Unreal's engine beside it only a -Shipping program counts")
+        let tv = GameResolution.unrealFitted("""
+            [/Script/Phoenix.PhoenixGameSettings]
+            MonitorIdx=0
+            ResolutionSizeX=1512
+            ResolutionSizeY=982
+            LastUserConfirmedResolutionSizeX=1512
+            LastUserConfirmedResolutionSizeY=982
+            WindowPosX=-1
+            FullscreenMode=1
+            DesiredScreenWidth=1512
+            [/Script/Engine.GameUserSettings]
+            bUseDesiredScreenHeight=False
+            """, size: .init(width: 1920, height: 1080)) ?? ""
+        check(tv.contains("\nResolutionSizeX=1920\n") && tv.contains("\nResolutionSizeY=1080\n") && tv.contains("LastUserConfirmedResolutionSizeX=1920")
+              && tv.contains("MonitorIdx=0") && tv.contains("WindowPosX=-1") && tv.contains("\nDesiredScreenWidth=1512\n"),
+              "its section follows the screen, the rest stays: \(tv)")
 
         // A folder the game links elsewhere isn't written through: the atomic write would land at its end.
         write("Outside/Saved/Config/Windows/GameUserSettings.ini", "[/Script/Engine.GameUserSettings]")

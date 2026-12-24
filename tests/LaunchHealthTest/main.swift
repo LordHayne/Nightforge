@@ -1482,8 +1482,11 @@ struct LaunchHealthTest {
               "two engines' starts on one cache are one entry")
         let dxmtLater = LaunchPhase.graphicsSignature(runner: wine, layer: .dxmt, components: replaced("dxmt", "0.81"))
         check(LaunchPhase.isFirstStart(.steam(575), signature: dxmtLater, defaults: shaderDefaults), "a real update is still a first start")
-        check(!LaunchPhase.isFirstStart(.steam(576), signature: d3dm30, cacheThere: true, defaults: shaderDefaults),
+        check(!LaunchPhase.isFirstStart(.steam(576), signature: d3dm30, cache: .usable, defaults: shaderDefaults),
               "a cache on disk: no line, though nothing is remembered")
+        check(!LaunchPhase.isFirstStart(.steam(575), signature: d3dm40, defaults: shaderDefaults)
+              && LaunchPhase.isFirstStart(.steam(575), signature: d3dm40, cache: .otherMacOS, defaults: shaderDefaults),
+              "a cache of the macOS before an update: the line, though the start is remembered")
         LaunchPhase.forgetStarts(layer: .dxmt, defaults: shaderDefaults)
         check(LaunchPhase.seenSignatures(.steam(575), defaults: shaderDefaults) == [d3dm40, wined3dNow], "only DXMT's starts are forgotten")
         check(Set([LaunchPhase.startingSteam, .signingIn, .signingInAgain, .steamCloudSync, .settingUp, .settingUpDotNet, .restartingSteam,
