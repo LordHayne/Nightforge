@@ -86,7 +86,7 @@ enum ComponentError: LocalizedError {
         case .checksumMismatch(let id):
             return L10n.t("The download of %@ is damaged. Please try again.", id)
         case .extractFailed(let id, let status):
-            return L10n.t("%@ could not be unpacked (tar exit %d).", id, status)
+            return L10n.t("%@ could not be unpacked (code %d).", id, status)
         }
     }
 }

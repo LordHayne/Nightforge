@@ -593,15 +593,15 @@ struct GOGTest {
         let upToDate = GOGDL.progress(inLog: "[V2] INFO: Nothing to do\n\(GOGDL.endMark)0")
         check(upToDate.finished, "nothing to do is done too")
         let full = GOGDL.progress(inLog: "1.5 GiB 1610612736\nUnable to proceed, Not enough disk space\n\(GOGDL.endMark)2")
-        check(full.exitCode == 2 && full.failure == L10n.t("there isn't enough space on the Mac"), "no room: says so")
+        check(full.exitCode == 2 && full.failure == L10n.t("there isn't enough space"), "no room: says so")
         let failed = GOGDL.progress(inLog: "[GENERIC DOWNLOAD_MANAGER] ERROR: Game doesn't support content system api, unable to proceed using platform osx\n\(GOGDL.endMark)1")
         check(failed.failure == "Game doesn't support content system api, unable to proceed using platform osx", "gogdl's own reason: \(String(describing: failed.failure))")
-        check(GOGDL.progress(inLog: "\(GOGDL.endMark)9").failure == L10n.t("gogdl stopped (code %d)", 9), "no reason given: its code")
+        check(GOGDL.progress(inLog: "\(GOGDL.endMark)9").failure == L10n.t("no reason given (code %d)", 9), "no reason given: its code")
 
         check(GOGStore.updateOutcome(done) == .updated, "an update that finished")
         check(GOGStore.updateOutcome(GOGDL.progress(inLog: "\(GOGDL.endMark)1")) == .skipped(.offline),
               "an update that fetched nothing: the game starts as it is")
-        check(GOGStore.updateOutcome(full) == .failed(L10n.t("there isn't enough space on the Mac")), "no room for the update: the player hears of it")
+        check(GOGStore.updateOutcome(full) == .failed(L10n.t("there isn't enough space")), "no room for the update: the player hears of it")
         let halfway = GOGDL.progress(inLog: running + "\n" + GOGDL.endMark + "1")
         if case .failed = GOGStore.updateOutcome(halfway) {} else { check(false, "an update that stopped halfway doesn't start the game") }
     }

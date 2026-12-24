@@ -126,6 +126,7 @@ struct LibraryGrid: View {
                                     Text(section.title)
                                         .displayFont(19)
                                         .foregroundStyle(Theme.ink)
+                                        .accessibilityAddTraits(.isHeader)
                                     Text("\(section.items.count)")
                                         .font(size: 13, weight: .semibold).monospacedDigit()
                                         .foregroundStyle(Theme.muted)
@@ -216,19 +217,21 @@ private struct GridCard: View {
         VStack(alignment: .leading, spacing: 10) {
             CoverCard(game: game, isSelected: isSelected, isRunning: isRunning, isPinned: isPinned, isLater: isLater, width: width,
                       facts: facts, updates: updates, openMenu: openMenu)
+                .accessibilityValue(compatibility.level.label)
+            // The cover says the name and the level already: one stop for VoiceOver, not three.
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                // The level's own icon (each has a different one), named for VoiceOver and on hover.
+                // The level's own icon (each has a different one), named on hover.
                 Image(systemName: compatibility.level.symbol)
                     .font(size: 11, weight: .semibold)
                     .foregroundStyle(compatibility.level.color)
                     .help(compatibility.level.label)
-                    .accessibilityLabel(compatibility.level.label)
                 Text(game.name)
                     .font(size: 13, weight: isSelected ? .semibold : .medium)
                     .foregroundStyle(isSelected ? Theme.ink : Theme.muted)
                     .lineLimit(2)
             }
             .frame(width: width, alignment: .leading)
+            .accessibilityHidden(true)
         }
         .contentShape(Rectangle())
     }
@@ -246,6 +249,7 @@ struct LibraryToolbar: View {
                     Text(model.showingHidden ? L10n.t("Hidden games") : L10n.t("Library"))
                         .displayFont(26)
                         .foregroundStyle(Theme.ink)
+                        .accessibilityAddTraits(.isHeader)
                     Text(countText)
                         .font(size: 13, weight: .semibold).monospacedDigit()
                         .foregroundStyle(Theme.muted)
@@ -363,12 +367,14 @@ struct LibrarySearchField: View {
             Image(systemName: "magnifyingglass")
                 .font(size: 13, weight: .semibold)
                 .foregroundStyle(Theme.muted)
+                .accessibilityHidden(true)
             TextField("", text: $model.searchText,
                       prompt: Text(L10n.t("Search – try “rdr2” or “bg3”")).foregroundStyle(Theme.muted))
                 .textFieldStyle(.plain)
                 .font(size: 14)
                 .foregroundStyle(Theme.ink)
                 .focused($focused)
+                .accessibilityLabel(L10n.t("Search"))
                 .onSubmit { focused = false }
                 .onKeyPress(.downArrow) {
                     focused = false
@@ -429,6 +435,8 @@ struct LibrarySearchField: View {
 struct Segmented<Value: Hashable>: View {
     let options: [(value: Value, title: String, count: Int?)]
     let selection: Value
+    /// What is chosen here, for VoiceOver: "On" and "Off" alone don't say.
+    let name: String
     let id: String
     /// The pad starts on the chosen segment (Settings' tabs).
     var preferSelected = false
@@ -452,6 +460,8 @@ struct Segmented<Value: Hashable>: View {
                 .padding(3)
                 .background(GlassBackground(glass: .regular, shape: RoundedRectangle(cornerRadius: 19, style: .continuous)))
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(name)
     }
 
     private var segments: some View {

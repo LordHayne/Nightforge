@@ -266,7 +266,7 @@ struct StarterWaitTest {
         check(StarterWait.curtainWords(.pending) == nil && StarterWait.curtainWords(.notStarter) == nil && StarterWait.curtainWords(.gameBack) == nil,
               "nothing said before the launcher has it, nor when the game is back")
         let opens = StarterWait.curtainWords(.opens(ubisoft))
-        check(opens?.line == "Waiting for Ubisoft Connect …" && opens?.detail == "The game starts once Ubisoft Connect is ready.", "waiting: \(String(describing: opens))")
+        check(opens?.line == "Waiting for Ubisoft Connect …" && opens?.detail == nil, "waiting, one line as there is nothing to do: \(String(describing: opens))")
         let asks = StarterWait.curtainWords(.asks(ubisoft, window: 1, owner: 2))
         check(asks?.line == "Ubisoft Connect is asking something" && asks?.detail == "Answer in its window, then the game starts.", "asking")
         let over = StarterWait.curtainWords(.over(.starterEnded(ubisoft)))
@@ -279,13 +279,13 @@ struct StarterWaitTest {
         check(!["dxvk", "graphics", "way", "wine", "error", "ehrlich", "honest"].contains(where: all.contains), "no technical word: \(all)")
         UserDefaults.standard.set("german", forKey: AppLanguage.storageKey)
         check(StarterWait.curtainWords(.opens(ubisoft))?.line == "Warte auf Ubisoft Connect …"
-              && StarterWait.curtainWords(.opens(ubisoft))?.detail == "Das Spiel startet, sobald Ubisoft Connect so weit ist.", "German: waiting")
+              && StarterWait.curtainWords(.opens(ubisoft))?.detail == nil, "German: waiting")
         check(StarterWait.curtainWords(.asks(ubisoft, window: 1, owner: 2))?.line == "Ubisoft Connect fragt etwas"
               && StarterWait.curtainWords(.asks(ubisoft, window: 1, owner: 2))?.detail == "Antworte in seinem Fenster, dann startet das Spiel.", "German: asking")
         check(StarterWait.endLine(.starterEnded(ubisoft)) == "Ubisoft Connect wurde beendet, bevor das Spiel gestartet ist."
               && StarterWait.endLine(.tooLong(ubisoft)) == "Ubisoft Connect hat das Spiel nicht gestartet.", "German: the end")
-        check(StarterWait.pageNote(.starterEnded(ubisoft), game: "Far Cry 3") == "Ubisoft Connect wurde beendet, bevor Far Cry 3 gestartet ist. Drücke noch einmal auf Spielen."
-              && StarterWait.pageNote(.tooLong(ubisoft), game: "Far Cry 3") == "Ubisoft Connect hat Far Cry 3 nicht gestartet. Drücke noch einmal auf Spielen.",
+        check(StarterWait.pageNote(.starterEnded(ubisoft), game: "Far Cry 3") == "Ubisoft Connect wurde beendet, bevor Far Cry 3 gestartet ist. Drück noch einmal auf Spielen."
+              && StarterWait.pageNote(.tooLong(ubisoft), game: "Far Cry 3") == "Ubisoft Connect hat Far Cry 3 nicht gestartet. Drück noch einmal auf Spielen.",
               "German: the page")
         UserDefaults.standard.removeObject(forKey: AppLanguage.storageKey)
     }

@@ -183,7 +183,7 @@ struct LibraryRevealView: View {
             Grid(alignment: .topLeading, horizontalSpacing: 36, verticalSpacing: 16) {
                 GridRow {
                     row(.great, reveal.great, L10n.t("Tested by Nightforge, a Mac version, or it started fine here."))
-                    row(.tweaks, reveal.tweaks, L10n.t("Nightforge applies what they need by itself, at every start."))
+                    row(.tweaks, reveal.tweaks, L10n.t("Nightforge applies what's needed by itself, at every start."))
                 }
                 GridRow {
                     row(.untested, reveal.untested, L10n.t("Nobody has tried them on a Mac with Nightforge yet – most still run. The first start tells, and Nightforge remembers what works."))
@@ -200,10 +200,10 @@ struct LibraryRevealView: View {
 
     /// Why: anti-cheat (some on GeForce Now instead).
     private var notRunning: String {
-        reveal.cloud == 1 ? L10n.t("Their anti-cheat needs Windows itself – 1 of them plays on GeForce Now instead.")
+        reveal.cloud == 1 ? L10n.t("The anti-cheat needs Windows itself – 1 plays on GeForce Now instead.")
             : reveal.cloud > 1
-            ? L10n.t("Their anti-cheat needs Windows itself – %ld of them play on GeForce Now instead.", reveal.cloud)
-            : L10n.t("Their anti-cheat needs Windows itself.")
+            ? L10n.t("The anti-cheat needs Windows itself – %ld play on GeForce Now instead.", reveal.cloud)
+            : L10n.t("The anti-cheat needs Windows itself.")
     }
 
     /// Why not yet: what Nightforge works on, and the games that need a VR headset.
@@ -228,6 +228,7 @@ struct LibraryRevealView: View {
             Image(systemName: level.symbol)
                 .foregroundStyle(level.color)
                 .frame(width: 20)
+                .accessibilityHidden(true)  // the words beside it say it; a check mark would read the line as "selected"
             VStack(alignment: .leading, spacing: 3) {
                 Text("\(count) · \(level.label)").font(size: 15, weight: .semibold).monospacedDigit()
                 Text(text)

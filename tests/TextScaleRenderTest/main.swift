@@ -52,8 +52,8 @@ let levels: [(name: String, scale: CGFloat)] = [
     let limits = ["Automatisch (120 FPS)", "Aus", "30", "40", "60", "90", "120", "144"]
     for level in levels {
         let dialog = GlassDialog("Far Cry® 3", id: "widest", width: 520) {
-            Segmented(options: layers.map { ($0, $0, nil) }, selection: layers[0], id: "widest.layers") { _ in }
-            Segmented(options: limits.map { ($0, $0, nil) }, selection: limits[0], id: "widest.limits") { _ in }
+            Segmented(options: layers.map { ($0, $0, nil) }, selection: layers[0], name: "Layers", id: "widest.layers") { _ in }
+            Segmented(options: limits.map { ($0, $0, nil) }, selection: limits[0], name: "Limits", id: "widest.limits") { _ in }
         }
         let result = await draw(dialog, scale: level.scale, dialog: true, picture: "breiteste-zeilen-\(level.name)")
         checkFits(result, "the widest rows at \(level.name)")
@@ -61,7 +61,7 @@ let levels: [(name: String, scale: CGFloat)] = [
     // A narrow window: the rows wrap onto lines instead of going past the edge.
     DialogRoom.assumedWindow = CGSize(width: 700, height: 1080)
     let dialog = GlassDialog("Far Cry® 3", id: "narrow", width: 520) {
-        Segmented(options: layers.map { ($0, $0, nil) }, selection: layers[0], id: "narrow.layers") { _ in }
+        Segmented(options: layers.map { ($0, $0, nil) }, selection: layers[0], name: "Layers", id: "narrow.layers") { _ in }
     }
     let narrow = await draw(dialog, scale: TextLevels.tvLarger, dialog: true, picture: "schmales-fenster-tv-1.60")
     checkFits(narrow, "a window of 700 points wide")

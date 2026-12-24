@@ -243,7 +243,7 @@ struct StarterWait {
     static func curtainWords(_ step: Step) -> (line: String, detail: String?)? {
         switch step {
         case .opens(let name):
-            return (L10n.t("Waiting for %@ …", name), L10n.t("The game starts once %@ is ready.", name))
+            return (L10n.t("Waiting for %@ …", name), nil)  // nothing to do: one line
         case .asks(let name, _, _):
             return (L10n.t("%@ is asking something", name), L10n.t("Answer in its window, then the game starts."))
         case .over(let end):

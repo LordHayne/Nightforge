@@ -160,7 +160,7 @@ private extension GameOptionsSheet {
             title(L10n.t("Version"))
             Segmented(options: [(GameVersion.automatic, automaticLabel(automaticVersion == .mac ? "Mac" : "Windows"), nil),
                                 (.mac, "Mac", nil), (.windows, "Windows", nil)],
-                      selection: options.version, id: "options.version", explains: Self.versionHint) { options.version = $0 }
+                      selection: options.version, name: L10n.t("Version"), id: "options.version", explains: Self.versionHint) { options.version = $0 }
         }
         .id("options.version")
     }
@@ -245,7 +245,7 @@ private extension GameOptionsSheet {
                         }
                         .toggleStyle(GlassSwitchStyle())
                         .padFocus("options.hud", toggle: $options.metalHUD)
-                        .rowHint("options.hud", L10n.t("Shows frames per second, frame times and GPU load in the top left corner of the game."))
+                        .rowHint("options.hud", L10n.t("Shows frames per second, frame times and GPU load over the game."))
                         .id("options.hud")
                     }
                     // A few programs side by side (Control's DirectX 11 and 12); more is a folder of tools.
@@ -271,7 +271,7 @@ private extension GameOptionsSheet {
             VStack(alignment: .leading, spacing: 8) {
                 title(L10n.t("Graphics layer"))
                 Segmented(options: layers.map { ($0, $0 == .automatic ? automaticLabel(automaticWay.shortLabel) : $0.shortLabel, nil) },
-                          selection: shown.graphics, id: "options.graphics", explains: { Self.graphicsHint($0, analysis: insight?.analysis) }) { layer in change { $0.graphics = layer } }
+                          selection: shown.graphics, name: L10n.t("Graphics layer"), id: "options.graphics", explains: { Self.graphicsHint($0, analysis: insight?.analysis) }) { layer in change { $0.graphics = layer } }
             }
             .id("options.graphics")
         }
@@ -280,7 +280,7 @@ private extension GameOptionsSheet {
             title(L10n.t("Frame limit"))
             Segmented(options: [(Int?.none, automaticLabel(automaticLimit.fpsLabel), nil)]
                         + GameOptions.frameLimits.map { (Int?.some($0), $0 == 0 ? L10n.t("Off") : "\($0)", nil) },
-                      selection: shown.frameLimit, id: "options.frameLimit") { limit in change { $0.frameLimit = limit } }
+                      selection: shown.frameLimit, name: L10n.t("Frame limit"), id: "options.frameLimit") { limit in change { $0.frameLimit = limit } }
         }
         .rowHint("options.frameLimit", L10n.t("Keeps the frames even."))
         .id("options.frameLimit")
@@ -291,7 +291,7 @@ private extension GameOptionsSheet {
                 title(L10n.t("MetalFX upscaling"))
                 Segmented(options: [(Choice.automatic, automaticLabel(GameOptions().effectiveUpscaling(profile: profile) ? L10n.t("On") : L10n.t("Off")), nil),
                                     (.on, L10n.t("On"), nil), (.off, L10n.t("Off"), nil)],
-                          selection: shown.upscaling, id: "options.upscaling") { choice in change { $0.upscaling = choice } }
+                          selection: shown.upscaling, name: L10n.t("MetalFX upscaling"), id: "options.upscaling") { choice in change { $0.upscaling = choice } }
                 }
             .rowHint("options.upscaling", L10n.t("Sharpens the picture."))
             .id("options.upscaling")
@@ -303,7 +303,7 @@ private extension GameOptionsSheet {
                 title(L10n.t("D3DMetal 4"))
                 Segmented(options: [(Choice.automatic, automaticLabel(profile?.d3dmetal4 == true ? L10n.t("Allowed") : L10n.t("Off")), nil),
                                     (.on, L10n.t("Allow"), nil), (.off, L10n.t("Off"), nil)],
-                          selection: options.d3dMetal4, id: "options.d3dmetal4") { choice in options.d3dMetal4 = choice }
+                          selection: options.d3dMetal4, name: L10n.t("D3DMetal 4"), id: "options.d3dmetal4") { choice in options.d3dMetal4 = choice }
                 }
             .rowHint("options.d3dmetal4", L10n.t("Apple's D3DMetal %@ instead of %@ for this game. Steam starts again when you switch between a game with it and one without.",
                                D3DMetalSupply.displayVersion(beside), D3DMetalSupply.finishedVersion))
@@ -328,7 +328,7 @@ private extension GameOptionsSheet {
             title(L10n.t("Program"))
             Segmented(options: [("", L10n.t("Automatic"), nil)]
                         + programs.map { ($0, (($0 as NSString).lastPathComponent as NSString).deletingPathExtension, nil) },
-                      selection: options.program, id: "options.program") { program in options.program = program }
+                      selection: options.program, name: L10n.t("Program"), id: "options.program") { program in options.program = program }
         }
         .rowHint("options.program", L10n.t("Which of the game's programs starts. Automatic: %@.", automaticProgram))
         .id("options.program")
@@ -344,7 +344,7 @@ private extension GameOptionsSheet {
     var launchOptions: some View {
         VStack(alignment: .leading, spacing: 8) {
             title(L10n.t("Launch Options"))
-            GlassTextField(prompt: L10n.t("e.g. -dx11 -skipintro"), text: $options.extraArgs, id: "options.args", monospaced: true)
+            GlassTextField(name: L10n.t("Launch Options"), prompt: L10n.t("e.g. -dx11 -skipintro"), text: $options.extraArgs, id: "options.args", monospaced: true)
         }
         .rowHint("options.args", L10n.t("Passed straight to the game at launch."))
         .id("options.args")

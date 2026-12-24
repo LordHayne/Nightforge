@@ -1,6 +1,6 @@
 """Every text shown through L10n.t has a German entry, and the German table has no key twice
 (a duplicate key crashes Nightforge at launch). A profile's "notYet" reason is shown through L10n.t
-as well, so it needs its German entry too."""
+as well, so it needs its German entry too. And no entry is left over: a text that no code names any more goes."""
 import json, pathlib, re, sys
 
 root = pathlib.Path(sys.argv[1])
@@ -39,11 +39,27 @@ for name in ("mac.json", "profiles.json"):
         if key not in seen:
             missing.append((f"profiles/{name} {app_id}", key))
 
+# Entries nothing uses: the key stands in quotes nowhere else in the sources. Comments don't count – a renamed text lives on in
+# them. Looked for as it stands, not by reading literals one after the other: "\\(…)" holds texts of its own.
+def without_comments(text):
+    return "\n".join(re.sub(r"(^|\s\s)///?\s.*", "", line) for line in text.split("\n"))
+
+code = without_comments("\n".join([table_file.read_text().split("private static let german: [String: String] = [", 1)[0]]
+                                  + [path.read_text() for path in sources if path != table_file]))
+listed = set()
+for name in ("mac.json", "profiles.json"):
+    for game in json.loads((root / "profiles" / name).read_text())["games"].values():
+        if game.get("notYet"):
+            listed.add(game["notYet"].replace("\\", "\\\\").replace('"', '\\"'))
+unused = [key for key in keys if f'"{key}"' not in code and key not in listed]
+
+for key in unused:
+    print(f"✗ no code uses {key!r}: take it out of the German table")
 for key in duplicates:
     print(f"✗ twice in the German table: {key!r}")
 for where, key in missing:
     print(f"✗ no German for {key!r} ({where})")
-if duplicates or missing:
-    print(f"{len(duplicates)} duplicate, {len(missing)} missing")
+if duplicates or missing or unused:
+    print(f"{len(duplicates)} duplicate, {len(missing)} missing, {len(unused)} unused")
     sys.exit(1)
 print(f"✓ Strings ({len(used)} texts and {reasons} profile reasons, all in German)")

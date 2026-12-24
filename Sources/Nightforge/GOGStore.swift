@@ -515,14 +515,14 @@ final class GOGStore: ObservableObject, StoreProvider, AccountStore {
         try? fm.removeItem(at: GOGDL.log(for: job.id))
         guard progress.finished else {
             save(wanted, to: Self.wantedFile)
-            downloadFailed(title(of: job.id), progress.failure ?? L10n.t("gogdl stopped (code %d)", progress.exitCode ?? -1))
+            downloadFailed(title(of: job.id), progress.failure ?? L10n.t("no reason given (code %d)", progress.exitCode ?? -1))
             return
         }
         let size = knownSize(job.id, job.platform)
         let base = job.folder
         guard let folder = Self.installFolder(id: job.id, preferred: size?.folder, in: base) else {
             save(wanted, to: Self.wantedFile)
-            downloadFailed(title(of: job.id), L10n.t("GOG's files for it aren't where gogdl put them"))
+            downloadFailed(title(of: job.id), L10n.t("its files aren't where they should be"))
             return
         }
         let info = GOGGameInfo.read(id: job.id, in: folder)
@@ -766,10 +766,10 @@ final class GOGStore: ObservableObject, StoreProvider, AccountStore {
     /// What an update's log says once gogdl has ended.
     nonisolated static func updateOutcome(_ state: GOGDL.Progress) -> StoreUpdate {
         if state.finished { return .updated }
-        let reason = state.failure ?? L10n.t("gogdl stopped (code %d)", state.exitCode ?? -1)
+        let reason = state.failure ?? L10n.t("no reason given (code %d)", state.exitCode ?? -1)
         // Nothing written yet: the game's files are as they were, so it starts with them – unless
         // there's no room for the update, which the player has to hear about.
-        if state.fraction == nil && !reason.contains(L10n.t("there isn't enough space on the Mac")) { return .skipped(.offline) }
+        if state.fraction == nil && !reason.contains(L10n.t("there isn't enough space")) { return .skipped(.offline) }
         return .failed(reason)
     }
 

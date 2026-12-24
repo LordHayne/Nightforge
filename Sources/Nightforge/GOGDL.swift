@@ -239,8 +239,8 @@ enum GOGDL {
             if code == 0 {
                 progress.fraction = 1
             } else {
-                progress.failure = noSpace ? L10n.t("there isn't enough space on the Mac")
-                    : lastError ?? L10n.t("gogdl stopped (code %d)", code)
+                progress.failure = noSpace ? L10n.t("there isn't enough space")
+                    : lastError ?? L10n.t("no reason given (code %d)", code)
             }
         }
         return progress

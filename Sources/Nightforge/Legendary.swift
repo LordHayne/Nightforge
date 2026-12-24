@@ -65,6 +65,17 @@ enum Legendary {
         return env
     }
 
+    /// Why legendary stopped, in the player's words: its own line is English and speaks of its files. A line nobody
+    /// has met yet stays as it is. A stopped download's raw line is in the log.
+    static func spoken(_ reason: String?, code: Int32) -> String {
+        guard let reason else { return L10n.t("no reason given (code %d)", code) }
+        let raw = reason.lowercased()
+        if raw.contains("disk space") { return L10n.t("there isn't enough space") }
+        if raw.contains("login failed") || raw.contains("no saved credentials") { return L10n.t("signing in to Epic Games didn't work") }
+        if raw.contains("data lock") { return L10n.t("another Epic download is still running") }
+        return reason
+    }
+
     struct Output {
         let status: Int32
         let output: Data

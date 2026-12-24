@@ -67,6 +67,20 @@ enum PadPart: String, CaseIterable {
         }
     }
 
+    /// Its name for VoiceOver: PlayStation's shapes and the d-pad's directions as words.
+    func spoken(_ layout: PadLayout) -> String {
+        switch (self, layout) {
+        case (.a, .playstation): return L10n.t("Cross button")
+        case (.b, .playstation): return L10n.t("Circle button")
+        case (.x, .playstation): return L10n.t("Square button")
+        case (.y, .playstation): return L10n.t("Triangle button")
+        case (.up, _): return L10n.t("D-pad up")
+        case (.down, _): return L10n.t("D-pad down")
+        case (.left, _), (.right, _): return L10n.t("D-pad left and right")
+        default: return name(layout)
+        }
+    }
+
     /// The face buttons' symbols, filled (✕ ○ □ △ or A B X Y).
     func symbol(_ layout: PadLayout) -> String? {
         switch self {

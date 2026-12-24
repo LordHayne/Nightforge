@@ -688,7 +688,7 @@ enum SetupError: LocalizedError {
         case .steamDownloadFailed: return L10n.t("Steam could not be downloaded. Check your internet connection.")
         case .steamInstallFailed: return L10n.t("Steam could not be installed.")
         case .steamWontStart: return L10n.t("Steam keeps stopping during its first start. Please try again.")
-        case .sessionUnknown: return L10n.t("Wine's session can't be looked at just now, so the engine isn't changed under it. It's tried again at the next start.")
+        case .sessionUnknown: return L10n.t("Nightforge can't tell just now whether Windows programs are running, so it leaves the engine as it is. The next start tries again.")
         }
     }
 }

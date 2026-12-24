@@ -978,8 +978,8 @@ Erst Spiele, die schon belegt sind, dann ein neues.
   (Probe aus Paket 7, noch nicht gebaut). **Sehen:** Fenster, Anmeldung (die macht Thomas), danach startet das Spiel?
 
 **Seit Paket 7 (`claude/paket7-starter-04`, 15 min dazu):** Testbau mit Paket 7. Far Cry 3 auf seinem gespeicherten Weg starten.
-- [ ] **Übergabe.** `farcry3_d3d11.exe` endet, `upc.exe` läuft. **Sehen:** Vorhang bleibt, Zeile „Warte auf Ubisoft Connect …“,
-  nach ein paar Sekunden „Das Spiel startet, sobald Ubisoft Connect so weit ist.“; im Protokoll „Launcher of Far Cry 3: Ubisoft
+- [ ] **Übergabe.** `farcry3_d3d11.exe` endet, `upc.exe` läuft. **Sehen:** Vorhang bleibt, nur die Zeile „Warte auf Ubisoft Connect …“;
+  im Protokoll „Launcher of Far Cry 3: Ubisoft
   Connect has the start“. Kein „on to …“, keine Diagnose-Zeile, der Weg in den Einstellungen bleibt.
 - [ ] **Anmeldung.** Zeigt Ubisoft Connect sein Fenster: **Sehen:** Vorhang liegt darunter, Zeiger da, Tastatur geht ins Fenster,
   Zeile „Ubisoft Connect fragt etwas“; im Protokoll „a window of Ubisoft Connect's is up … the curtain makes way under it“. Im

@@ -678,7 +678,8 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
             wanted.removeAll(where: job.contains)
             save(wanted, to: Self.wantedFile)
             let title = base.flatMap { addOnTitle($0, appName) } ?? catalog.games.first { $0.appName == appName }?.title ?? appName
-            downloadFailed(title, progress.failure ?? L10n.t("legendary stopped (code %d)", status), base != nil)
+            GameLog.note("Epic download of \(appName) stopped (code \(status)): \(progress.failure ?? "no reason")")
+            downloadFailed(title, Legendary.spoken(progress.failure, code: status), base != nil)
         } else if base != nil, EpicInstall.versions(fromJSON: (try? Data(contentsOf: Legendary.configDir
             .appendingPathComponent("installed.json"))) ?? Data())[appName] == nil {
             markEmpty(appName)  // "up to date" without being installed: nothing to download
@@ -767,7 +768,7 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
             // Steam game (Engine.removeGameFiles).
             if ownFolder, FileManager.default.fileExists(atPath: folder.path) { try FileManager.default.removeItem(at: folder) }
             let result = try await Legendary.run(Self.uninstallArguments(appName, filesGone: ownFolder), timeout: 600)
-            guard result.status == 0 else { throw EpicError.failed(result.error ?? L10n.t("legendary stopped (code %d)", result.status)) }
+            guard result.status == 0 else { throw EpicError.failed(Legendary.spoken(result.error, code: result.status)) }
         } else {
             for part in parts {
                 try? FileManager.default.removeItem(at: Legendary.configDir.appendingPathComponent("tmp/\(part).resume"))
@@ -865,7 +866,7 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
         let file = Legendary.configDir.appendingPathComponent("installed.json")
         let recorded = await Engine.offMain { Self.recordedFolder(of: appName, installedJSON: (try? Data(contentsOf: file)) ?? Data()) }
         guard recorded?.standardizedFileURL.path == folder.standardizedFileURL.path else {
-            return .refused(result?.error ?? L10n.t("legendary stopped (code %d)", result?.status ?? -1))
+            return .refused(result?.error ?? "no reason (code \(result?.status ?? -1))")  // for the log only
         }
         if Self.importFoundTooLittle(result?.log ?? "") {
             // Forgotten again, its files left as they are: shown as installed it wouldn't start.
@@ -1045,13 +1046,13 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
     /// What an update's log says once legendary has ended.
     nonisolated static func updateOutcome(_ state: Legendary.Progress, status: Int32?) -> UpdateOutcome {
         if state.finished { return .updated }
-        let reason = state.failure ?? L10n.t("legendary stopped (code %d)", status ?? -1)
+        let reason = state.failure ?? ""
         // Nothing fetched yet: the game's files are as they were, so it starts with them – unless
         // there's no room for the update, which the player has to hear about.
         if state.fraction == nil && !reason.contains("disk space") {
             return reason.contains("lock") ? .skipped(.busy) : .skipped(.offline)
         }
-        return .failed(reason)
+        return .failed(Legendary.spoken(state.failure, code: status ?? -1))
     }
 
     /// The Mac's language for the game ("de"), as Epic's launcher hands it over (-epiclocale):

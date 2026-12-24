@@ -154,7 +154,7 @@ struct SettingsView: View {
                 // The pad starts on the tab that's open, not on the × above; L1/R1 go through the tabs.
                 HStack(spacing: 8) {
                     if model.controllerConnected { ShoulderKey(model.padSymbols.shoulders[0]) }
-                    Segmented(options: Tab.allCases.map { ($0, $0.label, nil) }, selection: tab, id: "settings.tab",
+                    Segmented(options: Tab.allCases.map { ($0, $0.label, nil) }, selection: tab, name: L10n.t("Settings"), id: "settings.tab",
                               preferSelected: true) { tab = $0 }
                     if model.controllerConnected { ShoulderKey(model.padSymbols.shoulders[1]) }
                 }
@@ -247,7 +247,7 @@ private struct StoresSettings: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityValue(showsOwnWine ? L10n.t("On") : L10n.t("Off"))
+                .accessibilityValue(showsOwnWine ? L10n.t("Expanded") : L10n.t("Collapsed"))
                 .padFocus("settings.ownWine", activate: { showsOwnWine.toggle() })
                 .rowHint("settings.ownWine", L10n.t("Only needed to also show games from your own bottles."))
                 if showsOwnWine {
@@ -257,6 +257,7 @@ private struct StoresSettings: View {
                             .truncationMode(.middle)
                             .labelsHidden()
                             .focused($typing, equals: .bottles)
+                            .accessibilityLabel(L10n.t("Bottles Folder"))
                             .padFocus("settings.bottlesRoot", activate: { typing = .bottles })
                         Button(L10n.t("Choose …")) { model.chooseBottlesFolder() }
                             .padFocus("settings.chooseBottles", activate: { model.chooseBottlesFolder() })
@@ -269,6 +270,7 @@ private struct StoresSettings: View {
                         .truncationMode(.middle)
                         .labelsHidden()
                         .focused($typing, equals: .wine)
+                        .accessibilityLabel(Text(verbatim: "Wine"))
                         .padFocus("settings.runnerPath", activate: { typing = .wine })
                 }
                 .rowHint("settings.runnerPath", L10n.t("Leave it empty for CrossOver. For Whisky or your own Wine, the path to its wine file."))
@@ -462,7 +464,7 @@ private struct ChoiceRow<Value: Hashable>: View {
         if textScale > TextLevels.larger {
             VStack(alignment: .leading, spacing: 8) {
                 Text(title)
-                Segmented(options: options.map { ($0.value, $0.label, nil) }, selection: selection, id: id) { selection = $0 }
+                Segmented(options: options.map { ($0.value, $0.label, nil) }, selection: selection, name: title, id: id) { selection = $0 }
             }
         } else {
             Picker(title, selection: $selection) {
@@ -485,7 +487,7 @@ private struct ControllerFineSettings: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text(L10n.t("Button labels"))
                 Segmented(options: PadSymbols.Style.allCases.map { ($0.rawValue, $0.label, nil) }, selection: padGlyphs,
-                          id: "settings.padGlyphs") { padGlyphs = $0 }
+                          name: L10n.t("Button labels"), id: "settings.padGlyphs") { padGlyphs = $0 }
                     .onChange(of: padGlyphs) { _, _ in model.refreshPadSymbols() }
             }
             Toggle(isOn: $padHaptics) {
@@ -589,6 +591,8 @@ private struct ControllerSettings: View {
                     if homeButton == .opensNightforge && homeButtonIsOurs {
                         Image(systemName: "checkmark.circle.fill")
                             .foregroundStyle(Theme.sodium)
+                            .accessibilityLabel(L10n.t("Set up"))
+                            .accessibilityRemoveTraits(.isSelected)
                     } else {
                         Button(L10n.t("Set Up …"), action: setUpHomeButton)
                             .padFocus("settings.homeButton", cornerRadius: 15, activate: setUpHomeButton)
@@ -655,6 +659,7 @@ private struct ControllerSettings: View {
                     case .granted:
                         Image(systemName: "checkmark.circle.fill")
                             .foregroundStyle(Theme.sodium)
+                            .accessibilityHidden(true)  // the text beside it says so
                     case .afterRestart:
                         // The switch is on, and macOS lets it count from Nightforge's next start: the way there, in one press.
                         Button(L10n.t("Restart")) { model.restartNightforge() }
@@ -695,6 +700,7 @@ private struct ControllerSettings: View {
                     Image(systemName: "checkmark.circle.fill")
                         .foregroundStyle(Theme.sodium)
                         .accessibilityLabel(L10n.t("Allowed"))
+                        .accessibilityRemoveTraits(.isSelected)  // the check mark brings it along
                 } else {
                     Button(L10n.t("Allow …"), action: ScreenshotAccess.ask)
                         .padFocus("settings.screenshotsAllow", cornerRadius: 15, activate: ScreenshotAccess.ask)
@@ -720,6 +726,10 @@ private struct ControllerSettings: View {
                     }
                     .padding(.horizontal, 8)
                     .padding(.vertical, 5)
+                    // The symbols' own names are macOS's ("Close" for X): the button as it's printed, with what it does.
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(row.name)
+                    .accessibilityValue(row.meaning)
                     .padFocus("settings.button.\(row.id)", cornerRadius: 10, activate: {})
                 }
             }
@@ -769,6 +779,9 @@ private struct ControllerSettings: View {
                     .font(size: 12).monospacedDigit()
                     .foregroundStyle(battery.batteryLevel < 0.2 && battery.batteryState != .charging ? Theme.sodium : .secondary)
                     .help(L10n.t("Controller battery"))
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(L10n.t("Controller battery"))
+                    .accessibilityValue(Format.percent(Int((battery.batteryLevel * 100).rounded())))
             }
         }
         .padding(14)
@@ -1132,7 +1145,8 @@ private struct StorageSettings: View {
                 HStack(spacing: 8) {
                     Text(Format.bytes(game.takesNow)).monospacedDigit().foregroundStyle(.secondary)
                     Button { toggleActions(game) } label: { Image(systemName: "ellipsis") }
-                        .accessibilityLabel(L10n.t("More"))
+                        .accessibilityLabel([L10n.t("More"), game.name].joined(separator: ", "))
+                        .accessibilityValue(unfolded == game.id ? L10n.t("Expanded") : L10n.t("Collapsed"))
                         .padFocus("storage.more.\(game.id)", activate: { toggleActions(game) })
                 }
             } label: {
