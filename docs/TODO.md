@@ -61,7 +61,10 @@ Der Konsolenmodus kam sofort und „sieht vom feinsten aus“ (15:54). Seine Bef
         Offline gerechnet landet jeder Kanal richtig. Alte 8 Kanäle und ein bloßer Neustart scheiden damit aus. macOS meldet während des Spiels keine Aussetzer, Lücken in Wine sähe man dort nicht.
       - Chrome allein ist es nicht: Es kam auch im Lauf vom 23.12. 23:40 nach vorne, und der hatte Ton. `GoWR.exe` kennt eine Einstellung `SoundInBackground`.
       - Bei Thomas angefragt: im Spiel auf Stereo stellen, ein anderes Windows-Spiel, aus welchen Boxen es knattert, ob nachts um 00:57 Ton da war.
-      - Danach ohne neuen Bau: `defaults write io.github.lordhayne.nightforge wineDebug -string "+mmdevapi,+coreaudio,+timestamp"`, Nightforge neu starten, eine Minute spielen, Schalter wieder löschen.
+      - 16:55: Nach dem Umstellen im Spiel ist Ton da, aber sehr leise. Der Ausgang blieb dabei derselbe (6 Kanäle, seit 16:52:50 offen), geändert hat sich nur die Mischung im Spiel.
+        Damit rücken seine Toneinstellungen nach vorn (Gesamtlautstärke, Kopfhörermodus, Klangprofile Nacht, Soundbar, Kopfhörer, Heimkino). Welche es war, ist gefragt;
+        seine Datei `userpreferences` (Kopie von 01:07 im Notizordner `ton/`) vergleichen, sobald das Spiel sie neu schreibt.
+      - Falls das nichts klärt, ohne neuen Bau: `defaults write io.github.lordhayne.nightforge wineDebug -string "+mmdevapi,+coreaudio,+timestamp"`, Nightforge neu starten, eine Minute spielen, Schalter wieder löschen.
 - [ ] **Ton-Einrichtung je Fernseher merken** (Heinzel 16:44: Nightforge soll sich nicht auf eine Einrichtung verlassen, die macOS beim Neuverbinden vergisst). Am 24.12. wechselte der Denon zwischen
       8 und 6 Kanälen, die Zuordnung vom 23.12. war weg. Idee: Kanalzahl und Zuordnung merken und im Konsolenmodus zurückholen. Aus welcher Box ein Kanal kommt, kann kein Programm lesen,
       einmal richtig einstellen bleibt nötig. Nightforge würde dafür Toneinstellungen von macOS ändern: erst mit Thomas' Ja, noch nichts gebaut.
