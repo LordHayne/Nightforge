@@ -6180,3 +6180,20 @@ Befunde, Belege und die Startliste stehen in `docs/AUDIT-0.4-START.md`. Hier nur
 - [ ] Thomas: Soll neben „Pausiert“ der Grund stehen („kein Internet“, „T7 anschließen“)? Empfehlung: ja, nach 0.4.0.
 - [ ] Nach 0.4.0: Der zweite in der Schlange steht als „Wird vorbereitet …“ da, obwohl er wartet.
 - [ ] Niedrig: Steams „Laden“ ohne Spiele-Engine sagt nichts (`SteamStore.install`).
+
+## Audit 0.4: Dateien, Entfernen, Laufwerke, Spielstände (24.12., `docs/AUDIT-0.4-DATEIEN.md`)
+
+- [ ] Thomas: Richtungsfrage 1, ein Spiel entfernen nimmt Spielstände und Mods im Spielordner mit, die Frage nennt nur die Cloud
+      (Vorschlag: jetzt ein Satz in der Frage).
+- [ ] Thomas: Richtungsfrage 2, Cloud-Konflikt bei GOG und Epic. GOG: Nach einem Konflikt überschreibt der Abgleich nach der
+      nächsten Runde die Cloud mit den Ständen dieses Macs. Epic: Das jüngere Datum gewinnt ohne Sicherung. Vorschlag: Zeit
+      festhalten und wählen lassen (Blatt aus ROADMAP 3.2), bei Epic vor dem Holen nach `Backups/` sichern.
+- [ ] Thomas: Richtungsfragen 3 bis 5 (Sicherung beim vollständigen Entfernen, Beenden während „finishing“, eigener Satz nach
+      einem GOG-Konflikt).
+- [ ] Live: Umzug beim Aufräumen abbrechen; der nächste Start nimmt `.nightforge-moving-<Spiel>` am alten Ort weg.
+- [ ] Live: GOG-Konflikt nachstellen (ohne Netz spielen, woanders spielen, hier mit Netz spielen): kein „Dein Spielstand ist bei
+      GOG.“, Zeile in `wine.log`.
+- [ ] Live: Ersteinrichtung während „Windows-Umgebung“ abbrechen, zweiter Versuch läuft durch (leeres HOME).
+- [ ] Nach 0.4.0: Epic meldet „hochgeladen“ nur nach legendarys Protokoll, nicht nach Code 0.
+- [ ] Nach 0.4.0: `Engine.uninstall` und `MacSteam.uninstall` fragen `steamStillThere`, bevor sie löschen.
+- [ ] Nach 0.4.0: `scripts/install.sh` kopiert die neue App daneben und tauscht dann, statt die alte zuerst zu löschen.

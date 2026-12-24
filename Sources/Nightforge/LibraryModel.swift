@@ -8542,6 +8542,12 @@ final class LibraryModel: ObservableObject {
     }
 
     private func uninstall(_ game: Game) async {
+        // Asked once more: the question (or the space sheet) may have stood open while a game started from its own app
+        // in Applications or the Dock's menu, or a move began – removing stops that Steam, and the game with it.
+        guard canUninstall(game) else {
+            errorMessage = L10n.t("%@ can't be uninstalled right now – quit the game first, or wait until the download or the move is done.", game.name)
+            return
+        }
         uninstallingID = game.id
         defer { uninstallingID = nil }
         await playerUpdates.callOff(game.gameID)  // nothing writes into what goes

@@ -541,6 +541,21 @@ struct ExternalDriveTest {
 
         // Steam started while the files were copied: it would write its own list over the change.
         await attempt("Steam started meanwhile", steamRunning: { true }) { if case DriveError.steamStarted = $0 { return true } else { return false } }
+        // The game's manifest went while the files were copied (its drive pulled out): no folder on the drive that no Steam knows.
+        let manifest = fixture.steamapps.appendingPathComponent("appmanifest_550.acf")
+        let kept = try? Data(contentsOf: manifest)
+        do {
+            _ = try await GameMover.moveSteamGame(appID: 550, installDirName: "Left 4 Dead 2", from: fixture.steamapps, to: fixture.driveSteamapps,
+                                                  steamRoot: fixture.steamRoot, bottle: fixture.bottle, progress: CopyProgress()) {
+                try? fm.removeItem(at: manifest)
+                return false
+            }
+            check(false, "a manifest gone meanwhile stops the move")
+        } catch {
+            if case DriveError.gone = error {} else { check(false, "a manifest gone meanwhile: \(error)") }
+        }
+        try? kept?.write(to: manifest)
+        untouched("manifest gone meanwhile")
         // Cancelled.
         let cancelled = CopyProgress()
         cancelled.cancel()
@@ -665,9 +680,66 @@ struct ExternalDriveTest {
             }
             try? fm.createSymbolicLink(at: link, withDestinationURL: game)
             check(GameMover.clearLeftovers(in: [place], before: .distantPast).isEmpty && fm.fileExists(atPath: copy.path), "a copy begun since then stays")
+            // A copy that is whole has its original's dates: the move going on is told by its own list, not by the date.
+            GameMover.underWay.withLock { $0.insert(copy.standardizedFileURL.path) }
+            check(GameMover.clearLeftovers(in: [place], before: .distantFuture).isEmpty && fm.fileExists(atPath: copy.path),
+                  "the copy of the move going on stays, whatever its date says")
+            GameMover.underWay.withLock { $0.remove(copy.standardizedFileURL.path) }
             check(GameMover.clearLeftovers(in: [place], before: .distantFuture) == ["Hades"] && !fm.fileExists(atPath: copy.path), "an old one goes")
             check(fm.fileExists(atPath: game.appendingPathComponent("x").path) && (try? fm.destinationOfSymbolicLink(atPath: link.path)) != nil,
                   "the game itself stays, and a link isn't followed or touched")
+        }
+        // An original goes under an unfinished copy's hidden name: cut off in the middle, the next start takes the rest away.
+        do {
+            let place = fm.temporaryDirectory.appendingPathComponent("originals-\(UUID().uuidString)", isDirectory: true)
+            let elsewhere = fm.temporaryDirectory.appendingPathComponent("originals-own-\(UUID().uuidString)", isDirectory: true)
+            defer { for made in [place, elsewhere] { try? fm.removeItem(at: made) } }
+            func original(_ name: String, in parent: URL, locked: Bool = false) -> URL {
+                let made = parent.appendingPathComponent(name, isDirectory: true)
+                try? fm.createDirectory(at: made.appendingPathComponent("data"), withIntermediateDirectories: true)
+                try? "x".write(to: made.appendingPathComponent("data/x"), atomically: true, encoding: .utf8)
+                if locked { try? fm.setAttributes([.posixPermissions: 0o555], ofItemAtPath: made.appendingPathComponent("data").path) }
+                return made
+            }
+            func unlock(_ made: URL) { try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: made.appendingPathComponent("data").path) }
+            let plain = original("Plain", in: place)
+            check(GameMover.remove(original: plain, places: [place]) == nil && (try? fm.contentsOfDirectory(atPath: place.path)) == [],
+                  "an original is gone, and nothing of it stays under another name")
+            // What can't be deleted now stands for a removal cut off in the middle.
+            let stuck = original("Stuck", in: place, locked: true)
+            let left = GameMover.remove(original: stuck, places: [place])
+            check(left?.path == GameMover.staging(stuck).path && !fm.fileExists(atPath: stuck.path),
+                  "what stays of an original has the hidden name, and the game's own name is free again: \(String(describing: left?.lastPathComponent))")
+            unlock(GameMover.staging(stuck))
+            check(GameMover.clearLeftovers(in: [place], before: .distantFuture) == ["Stuck"] && (try? fm.contentsOfDirectory(atPath: place.path)) == [],
+                  "the next start takes the rest away")
+            // An unfinished copy of the same game from a move the other way doesn't hold it up.
+            let again = original("Again", in: place)
+            try? fm.createDirectory(at: GameMover.staging(again).appendingPathComponent("half"), withIntermediateDirectories: true)
+            check(GameMover.remove(original: again, places: [place]) == nil && (try? fm.contentsOfDirectory(atPath: place.path)) == [],
+                  "an old half copy under that name goes with it")
+            // A library of the player's own isn't looked at when Nightforge starts: nothing is hidden there.
+            let own = original("Own", in: elsewhere, locked: true)
+            let stays = GameMover.remove(original: own, places: [place])
+            check(stays?.path == own.path && !fm.fileExists(atPath: GameMover.staging(own).path),
+                  "outside Nightforge's folders an original that can't be deleted keeps its name: \(String(describing: stays?.lastPathComponent))")
+            unlock(own)
+            // A game's folder that is a link: the link goes, what it points to stays.
+            let real = original("Real", in: elsewhere), link = place.appendingPathComponent("Linked")
+            try? fm.createSymbolicLink(at: link, withDestinationURL: real)
+            check(GameMover.remove(original: link, places: [place]) == nil && fm.fileExists(atPath: real.appendingPathComponent("data/x").path),
+                  "a linked folder: only the link is removed")
+            // The originals are asked for once more before the store hears of the copy.
+            let there = GameMover.Part(from: real, to: place.appendingPathComponent("Real"))
+            let gone = GameMover.Part(from: elsewhere.appendingPathComponent("Pulled Out"), to: place.appendingPathComponent("Pulled Out"))
+            check((try? GameMover.stillThere([there])) != nil, "originals that are there: the move goes on")
+            do {
+                try GameMover.stillThere([there, gone])
+                check(false, "an original that went meanwhile stops the move")
+            } catch {
+                if case DriveError.gone(let name) = error { check(name == "Pulled Out", "the one that's gone is named: \(name)") }
+                else { check(false, "an original that went meanwhile: \(error)") }
+            }
         }
         check(GameMover.epicEntries(inFolder: folder, installedJSON: installed) == ["DLC1", "Game1"], "the game and its add-on in that folder")
 
@@ -693,6 +765,7 @@ struct ExternalDriveTest {
         check(calls == [["move", "DLC1", driveBase.path, "--skip-move"], ["move", "Game1", driveBase.path, "--skip-move"]],
               "legendary notes the game and its add-on: \(calls)")
         check(gameIsWhole(driveBase.appendingPathComponent("Game")) && !fm.fileExists(atPath: folder.path), "the Epic game is on the drive")
+        check(GameMover.underWay.withLock { $0.isEmpty }, "no copy counts as under way once the moves are over")
     }
 
     /// The drives a test brings itself (TestDrives, ExternalDrive.source): the same on every Mac, whatever is plugged in.

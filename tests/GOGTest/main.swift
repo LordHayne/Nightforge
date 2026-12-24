@@ -550,6 +550,17 @@ struct GOGTest {
               "the game's own folder")
         check(GOGSaves.resolve("<?APPLICATION_SUPPORT?>/x", platform: .windows, installDir: install, windowsUser: user, home: home) == nil,
               "a Mac folder isn't one for a Windows version")
+        // What a sync came to: gogdl ends one it left undone like one it did (gogdl 1.4.0, saves.py).
+        let uploaded = "[SAVES] INFO: Local files: 3\n[SAVES] INFO: Uploading files\n[SAVES] INFO: Done\n"
+        check(GOGSaves.synced(status: 0, output: "1766591000.123456", log: uploaded) == .done(1766591000.123456), "a sync that ran: its time for the next one")
+        check(GOGSaves.synced(status: 0, output: "1766591000.5\n", log: "[SAVES] INFO: Nothing to do\n") == .done(1766591000.5), "nothing to do is done too")
+        let conflict = "[SAVES] INFO: Local files: 3\n[SAVES] WARNING: Files in conflict force downloading or uploading of files\n[SAVES] INFO: Done\n"
+        check(GOGSaves.synced(status: 0, output: "1766591000.5", log: conflict) == .conflict(1766591000.5),
+              "changed here and in the cloud: gogdl moved nothing – not a sync that's done")
+        check(GOGSaves.synced(status: 0, output: "[SAVES] WARNING: Files in conflict force downloading or uploading of files\n1766591000.5", log: "")
+              == .conflict(1766591000.5), "the same when its log comes with its answer")
+        check(GOGSaves.synced(status: 1, output: "1766591000.5", log: "") == .failed && GOGSaves.synced(status: 0, output: "", log: uploaded) == .failed
+              && GOGSaves.synced(status: 0, output: "Traceback (most recent call last)", log: "") == .failed, "an error code, or no time: failed")
     }
 
     static func machO() {
