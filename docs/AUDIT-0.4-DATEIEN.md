@@ -7,7 +7,7 @@ Gelesen: jede Stelle in `Sources/Nightforge`, die löscht, verschiebt, ersetzt o
 34 × `copyItem`, 7 × `replaceItemAt`, 1 × `trashItem`, dazu `rename`, `unlink`, `ditto` und die eingebetteten Skripte), ganz gelesen
 `GameMove.swift`, `DriveMoves.swift`, `CompleteRemoval.swift`, `SaveTransfer.swift`, `ForgetDrive.swift`, `Migration.swift`,
 `CloudSaves.swift`, die Entfernen-Wege aller Stores, `scripts/install.sh`. Für den Cloud-Abgleich die Quellen von gogdl 1.4.0
-(`gogdl/saves.py`) und legendary 0.21.1 (`cli.py`, `core.py`), das sind die Versionen aus `components/manifest.json`.
+(`gogdl/saves.py`) und legendary 0.21.1 (`cli.py`, `core.py`, `models/game.py`), das sind die Versionen aus `components/manifest.json`.
 Kein Spiel, kein Wine, kein Nightforge wurde gestartet; Tests nur mit Wegwerf-Ordnern.
 
 Was die Code-Prüfung (`AUDIT-0.4-CODE.md`) schon behoben hat, steht hier nicht noch einmal: Spielstände beim Wechsel zwischen
@@ -18,8 +18,8 @@ Windows- und Mac-Version (alle oder keiner), das Aufräumen unfertiger Kopien, C
 | Nr. | Priorität | Befund | Stand |
 |---|---|---|---|
 | 1 | hoch | Ein Spiel entfernen nimmt den ganzen Spielordner mit, auch Spielstände und Mods darin; die Frage nennt nur die Cloud | offen, Richtungsfrage 1 |
-| 2 | hoch | GOG: Nach einem Konflikt (hier und in der Cloud geändert) hieß es „Dein Spielstand ist bei GOG.“; der Abgleich nach der nächsten Runde schreibt dann die Stände dieses Macs über die der Cloud | Meldung behoben; das Überschreiben offen, Richtungsfrage 2 |
-| 3 | mittel | Epic: Der Stand mit dem jüngeren Datum gewinnt, ohne Sicherung; legendary löscht die Stände auf dem Mac, bevor es die aus der Cloud holt | offen, Richtungsfrage 2 |
+| 2 | hoch | GOG: Nach einem Konflikt (hier und in der Cloud geändert) hieß es „Dein Spielstand ist bei GOG.“; der Abgleich nach der nächsten Runde schreibt dann die Stände dieses Macs über die der Cloud | Meldung behoben; Stände dieses Macs werden vor dem Holen gesichert (Nachtrag); das Überschreiben der Cloud offen, Richtungsfrage 2 |
+| 3 | mittel | Epic: Der Stand mit dem jüngeren Datum gewinnt, ohne Sicherung; legendary löscht die Stände auf dem Mac, bevor es die aus der Cloud holt | Sicherung vor dem Holen gebaut (Nachtrag); wer gewinnt, bleibt Richtungsfrage 2 |
 | 4 | mittel | Umzug: Brach das Löschen des Originals ab (Nightforge beendet, Strom weg), blieb ein halb gelöschter Spielordner unter dem Namen des Spiels, den nichts zeigt und nichts wegräumt | behoben |
 | 5 | mittel | Umzug: Verschwand die Quelle während der Prüfung (Laufwerk abgezogen), galt die Kopie als geprüft und wurde dem Store gemeldet; bei Steam blieb ein Ordner ohne Manifest | behoben |
 | 6 | mittel | Entfernen fragte bei der Bestätigung nicht noch einmal, ob inzwischen ein Spiel läuft oder ein Umzug begann | behoben |
@@ -34,9 +34,9 @@ Windows- und Mac-Version (alle oder keiner), das Aufräumen unfertiger Kopien, C
 ### 1. Entfernen nimmt auch mit, was der Spieler im Spielordner hat (hoch, offen)
 
 **Was geschieht.** Bei allen drei Stores geht der ganze Ordner des Spiels: Steam `steamapps/common/<Ordner>`
-(`Engine.removeGameFiles`, `Engine.swift:3704`, auch für Steam für Mac über `MacSteam.uninstall`, `MacSteam.swift:629`), Epic der
-Ordner in „Epic Games“ (`EpicStore.uninstall`, `EpicStore.swift:743`: „with whatever is in it“), GOG der Ordner in „GOG Games“
-(`GOGStore.removeFolder`, `GOGStore.swift:619`). Spiele, die neben ihrem Programm speichern (viele ältere Titel, gerade aus GOGs
+(`Engine.removeGameFiles`, `Engine.swift:3704`, auch für Steam für Mac über `MacSteam.uninstall`, `MacSteam.swift:630`), Epic der
+Ordner in „Epic Games“ (`EpicStore.uninstall`, `EpicStore.swift:806`: „with whatever is in it“), GOG der Ordner in „GOG Games“
+(`GOGStore.removeFolder`, `GOGStore.swift:656`). Spiele, die neben ihrem Programm speichern (viele ältere Titel, gerade aus GOGs
 Katalog), verlieren damit ihre Spielstände, ebenso Mods und eigene Einstellungsdateien. Eine Sicherung gibt es nicht.
 
 **Was die Frage sagt.** `Game.uninstallMessage` (`DriveViews.swift:99`): „This removes the game from your Mac and frees … It stays in
@@ -59,7 +59,7 @@ Geändert nur hier: hochladen, und in der Cloud löschen, was es hier nicht gibt
 löschen, was es dort nicht gibt. Auf beiden Seiten geändert: `"Files in conflict force downloading or uploading of files"`,
 es bewegt nichts. In jedem dieser Fälle schreibt es am Ende die aktuelle Zeit auf die Ausgabe und endet mit Code 0.
 
-**Was Nightforge daraus machte.** `GOGStore.syncSaves` (`GOGStore.swift:857`) nahm die Zeit als neuen Stand des Abgleichs und meldete
+**Was Nightforge daraus machte.** `GOGStore.syncSaves` (`GOGStore.swift:894`) nahm die Zeit als neuen Stand des Abgleichs und meldete
 „synced“. Folge 1: „Willkommen zurück“ sagte „Dein Spielstand ist bei GOG. Du kannst den Mac zuklappen.“, obwohl nichts hochging.
 Folge 2: Mit der neuen Zeit sieht der nächste Abgleich den Konflikt nicht mehr. Nach der nächsten Runde gelten nur die Stände
 dieses Macs als geändert, gogdl lädt sie hoch und löscht in der Cloud, was hier fehlt. Was auf dem anderen Rechner gespielt
@@ -69,7 +69,7 @@ wurde, ist dann in der Cloud überschrieben, und der andere Rechner holt sich be
 abgemeldet, Abgleich fehlgeschlagen), und danach wurde woanders gespielt. Oder: erster Abgleich auf diesem Mac (Zeit 0), und im
 Speicherordner liegen schon Dateien, während die Cloud Stände von einem anderen Rechner hat.
 
-**Behoben.** `GOGSaves.synced` (`GOGLibrary.swift:364`, reine Regel) liest gogdls Protokoll: Ein Konflikt ist kein fertiger Abgleich.
+**Behoben.** `GOGSaves.synced` (`GOGLibrary.swift:375`, reine Regel) liest gogdls Protokoll: Ein Konflikt ist kein fertiger Abgleich.
 „Willkommen zurück“ sagt dann, dass der Stand auf diesem Mac sicher ist und nach der nächsten Runde hochgeht, und `wine.log`
 bekommt eine Zeile. Test in `tests/GOGTest`.
 
@@ -77,17 +77,63 @@ bekommt eine Zeile. Test in `tests/GOGTest`.
 dann aber nie wieder heraus, auch nicht bei einem Scheinkonflikt (Uhr des Macs geht nach, ein Start ohne Netz). Das ist eine
 Entscheidung: Richtungsfrage 2.
 
-### 3. Epic: Das jüngere Datum gewinnt, ohne Sicherung (mittel, offen)
+**Die Hälfte auf dem Mac** (gogdl holt, überschreibt hier und löscht, was es in der Cloud nicht gibt) deckt seit dem Nachtrag
+unten die Sicherung vor dem Holen ab. Was gogdl in der Cloud überschreibt, deckt sie nicht ab.
+
+### 3. Epic: Das jüngere Datum gewinnt, ohne Sicherung (mittel, Sicherung gebaut)
 
 **Beleg, legendary 0.21.1.** `check_savegame_state` vergleicht die jüngste Änderungszeit im Speicherordner mit der Zeit im Namen
 des Cloud-Stands, 60 s Toleranz. Einen Konflikt kennt es nicht. Ist die Cloud jünger, ruft `sync_saves`
 `download_saves(..., clean_dir=True)`: Erst werden die Stände im Ordner gelöscht (nach den Ein- und Ausschlusslisten des Spiels),
 dann wird geholt. Eine Sicherung legt es nicht an; bricht das Holen danach ab, ist der Ordner schon geleert.
 
-**Was das heißt.** Vor jedem Start ruft Nightforge `sync-saves --skip-upload` (`EpicStore.swift:1069`). Liegt hier ein Stand, der nie
+**Was das heißt.** Vor jedem Start ruft Nightforge `sync-saves --skip-upload` (`EpicStore.swift:1132`). Liegt hier ein Stand, der nie
 hochging, und wurde danach auf einem anderen Rechner gespielt, ist der Stand hier weg und durch den anderen ersetzt. Das ist
 „das Neuere gewinnt“, wie es im ROADMAP steht, nur ohne Netz darunter. Der Windows↔Mac-Wechsel sichert in demselben Fall
-erst nach `Backups/` (`SaveTransfer.takeNewer`). Vorschlag in Richtungsfrage 2.
+erst nach `Backups/` (`SaveTransfer.takeNewer`). Seit dem Nachtrag unten sichert Nightforge auch hier vorher; wer gewinnen
+soll, bleibt Richtungsfrage 2.
+
+### Nachtrag (24.12., nach dem Gegenlesen): Sicherung vor dem Holen aus der Cloud
+
+Auftrag des Coordinators zu Befund 3 und zur Hälfte von Befund 2, die auf dem Mac spielt. Gebaut in `CloudSaveBackup.swift`,
+eingehängt in `EpicStore.syncSaves` und `GOGStore.syncSaves`, nur beim Abgleich vor dem Start (`--skip-upload`). Kein neuer
+Text, keine Frage, kein Schalter; Zeilen nur in `wine.log`.
+
+- **Was.** Bevor legendary oder gogdl holen darf, kopiert Nightforge die Dateien im Speicherordner des Spiels nach
+  `Backups/<Spiel>-<Store>-cloud-saves-<JJJJ-MM-TT-HHMMSS>/<Speicherordner>/…`, neben die Sicherungen des Windows↔Mac-Wechsels
+  (`<Spiel>-saves-…`). Bei GOG alle Speicherorte des Spiels in einer Sicherung.
+- **Wann.** Nur, wenn Dateien da sind und sich seit der letzten solchen Sicherung dieses Spiels etwas geändert hat (Name, Größe,
+  Änderungszeit). Im Alltag also eine Sicherung je gespielter Runde, beim nächsten Start.
+- **Wie viele.** Die letzten drei je Spiel und Store. Weggeräumt wird nur, was genau so heißt: Spielname, Store, `-cloud-saves-`
+  und eine Zeit in genau dieser Form, und nur echte Ordner. Die Sicherungen des Wechsels, die anderer Spiele und eigene Ordner
+  des Spielers bleiben. Ein Spielname enthält im Ordnernamen nie einen Bindestrich, deshalb kann kein anderes Spiel in dieses
+  Muster fallen.
+- **Wann nicht.** Speicherordner über 1 GB oder über 10 000 Dateien, weniger als die Sicherung plus 1 GB frei, der Ordner ist
+  das Home-Verzeichnis oder liegt darüber, oder die Kopie schlägt fehl: keine Sicherung, eine Zeile in `wine.log`, der Abgleich
+  läuft wie bisher. Eine halbe Sicherung bleibt nicht liegen (versteckter Name bis zum Schluss).
+- **Verweise.** Im Speicherordner werden sie weder verfolgt noch mitgenommen. Der Speicherordner selbst darf über einen Verweis
+  erreicht werden, denn dort arbeitet auch der Abgleich.
+- **Tempo.** Abseits des Hauptthreads; auf der Platte des Macs ist die Kopie ein Klon. In einem Wegwerf-Ordner gemessen:
+  `copyItem` für 512 MB dauert 0,4 ms, belegt keinen Platz und behält die Änderungszeit. Im echten Start nicht gemessen
+  (Live-Lauf 4); liegt der Speicherordner auf einem Laufwerk, wird wirklich kopiert, höchstens 1 GB.
+- **Epic, woher der Ordner kommt.** Aus legendarys eigener Liste: `installed.json`, Feld `save_path`. legendary trägt ihn dort
+  beim ersten Abgleich ein, mit allen Variablen aufgelöst (`cli.py`, `sync_saves`; gelesen in `models/game.py` als
+  `json.get('save_path')`). Keine Anfrage an Epic. Selbst ausrechnen wollte ich ihn nicht: Dafür braucht legendary die
+  Kontokennung (`{epicid}`) und die Ordner aus der Registry des Prefix.
+
+**Was die Sicherung nicht abdeckt**
+
+1. **Epic, allererster Abgleich eines Spiels auf diesem Mac.** Solange legendary den Ordner noch nicht eingetragen hat, weiß
+   Nightforge ihn nicht und sichert nicht. Gefährdet ist das nur, wenn hier schon gespielt wurde, bevor je ein Abgleich
+   gelang (ohne Netz installiert und gespielt), und die Cloud einen jüngeren Stand hat.
+2. **Spiele, deren Speicherordner der Spielordner ist** (oder sonst über 1 GB): keine Sicherung, Zeile im Protokoll. legendary
+   kennt für solche Spiele Ein- und Ausschlusslisten; Nightforge wertet sie nicht aus.
+3. **Die Cloud.** Was gogdl nach einem Konflikt dort überschreibt (Befund 2), ist damit nicht gesichert.
+4. **Der Rückweg.** Zurückholen muss man von Hand: Der Ordner liegt in `~/Library/Application Support/Nightforge/Backups`.
+   Ob Nightforge das anbieten soll, steht bei Richtungsfrage 2.
+
+Beim vollständigen Entfernen wandern diese Sicherungen mit nach „Dokumente › Nightforge Saves“ (der Name enthält `saves`,
+`CompleteRemoval.saveSources`). Reihe: `tests/CloudSaveBackupTest`.
 
 ### 4. Umzug: Abbruch beim Löschen des Originals (mittel, behoben)
 
@@ -118,7 +164,7 @@ die Kopie wird weggenommen. Tests in `tests/ExternalDriveTest`.
 
 `canUninstall` wurde nur gefragt, wenn die Frage aufging. Blieb sie offen und startete inzwischen ein Spiel über seine App in
 „Programme“ oder das Dock-Menü, oder begann ein Umzug, lief das Entfernen trotzdem: Es stoppt Steam und damit das laufende Spiel.
-Dasselbe bei „N deinstallieren & laden“ im Platz-Blatt. Jetzt fragt `LibraryModel.uninstall` (`LibraryModel.swift:8531`) noch einmal und
+Dasselbe bei „N deinstallieren & laden“ im Platz-Blatt. Jetzt fragt `LibraryModel.uninstall` (`LibraryModel.swift:8544`) noch einmal und
 sagt, warum nichts geschieht („… kann gerade nicht deinstalliert werden …“, an die Umzugsmeldung angelehnt). Test in
 `tests/ModelFlowsTest`.
 
@@ -221,8 +267,9 @@ Zwischenstände betreffen, sind zu Gruppen gefasst.
 2. **Cloud-Konflikt bei GOG und Epic.** Wer gewinnt, wenn hier und woanders gespielt wurde? Vorschlag: Bei GOG die Zeit nach
    einem Konflikt festhalten, damit nichts überschrieben wird, und den Spieler vor dem nächsten Start wählen lassen, mit dem
    Blatt aus ROADMAP 3.2 („Mit welchem Spielstand willst du weiterspielen?“, gogdl kennt dafür `forcedownload` und
-   `forceupload`). Bei Epic vor dem Holen den Speicherordner nach `Backups/` kopieren, wie es der Windows↔Mac-Wechsel tut.
-   Beides sind neue Abläufe, deshalb nicht in diesem Audit.
+   `forceupload`). Die Sicherung vor dem Holen ist gebaut (Nachtrag bei Befund 3), sie rettet den Stand dieses Macs, sagt dem
+   Spieler aber nichts. Dazu gehört die Frage, ob Nightforge den Stand von vorher wieder anbieten soll, wenn die Cloud einen
+   anderen gebracht hat, oder ob der Ordner in `Backups/` genügt.
 3. **Vollständig entfernen.** Soll die Frage sagen, dass Stände neben dem Programm nicht in jedem Fall gesichert werden? Oder
    sollen `users/Public` und `ProgramData` mit in die Sicherung (kann groß werden)?
 4. **Beenden während eines Umzugs.** Soll Nightforge in der Phase „finishing“ mit dem Beenden warten, wie beim vollständigen
@@ -242,6 +289,11 @@ Zwischenstände betreffen, sind zu Gruppen gefasst.
    Protokoll so schreibt, wie die Regel es liest.
 3. **Ersteinrichtung abbrechen.** In einem leeren HOME (`build/fh`) während „Windows-Umgebung“ beenden, neu starten. Erwartet: Die
    Einrichtung läuft durch, Steam installiert sich.
+4. **Sicherung vor dem Holen.** Ein Epic- und ein GOG-Spiel mit Cloud-Ständen je zweimal starten, dazwischen speichern. Erwartet:
+   Nach dem zweiten Start liegt in `Backups/` ein Ordner `<Spiel>-Epic-cloud-saves-<Zeit>` (und `-GOG-`) mit den Ständen von vor
+   dem Start, `wine.log` hat die Zeile „the saves on this Mac are copied to Backups/…“, ein dritter Start ohne neue Runde legt
+   nichts an. Zwischen „Epic's saves: sync begins“ und „synced“ im Protokoll darf nicht spürbar mehr Zeit liegen als vorher.
+   Bei Epic zeigt der Lauf auch, ob `save_path` in `installed.json` so steht, wie die Quelle es sagt.
 
 ## Geprüft und in Ordnung
 
@@ -270,3 +322,7 @@ Alle über die Bau-Schlange, `-P 2`, am 24.12. ab 19:00: Typprüfung (rc 0), dan
 `StringsTest`, `StringRulesTest`, `DriveTakeoverTest`, `CompleteRemovalTest` grün. Nach der letzten Änderung (Befund 7) noch einmal
 `ExternalDriveTest` und `ModelFlowsTest`, dazu `QuitDrivesTest` und `BugQuitExternalLibrariesTest`, alle vier grün. Die ganze Kette
 lief nicht.
+
+Für den Nachtrag (Stand `5c8fb066` plus Sicherung), ab 19:25: `CloudSaveBackupTest` (neu), `EpicTest`, `GOGTest`, `LaunchEdgeTest`,
+`SmallLogicTest`, `GameOverlayTest`, `CompleteRemovalTest`, `SaveTransferEdgeTest`, `ModelFlowsTest` grün, Typprüfung rc 0. Nicht
+gelaufen: ein echter Abgleich mit legendary oder gogdl (Live-Lauf 4).
