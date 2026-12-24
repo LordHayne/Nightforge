@@ -6,5 +6,8 @@ cd "$(dirname "$0")/../.."
 . scripts/sdk-lib.sh && nightforge_pick_sdk
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT  # the test program goes with it
-swiftc -parse-as-library -o "$WORK/test" Sources/Nightforge/DockAutoHide.swift Sources/Nightforge/CleanEnvironment.swift Sources/Nightforge/Subprocess.swift tests/Shared/TestDefaults.swift tests/DockAutoHideTest/main.swift
+# The whole app except its entry point, plus the test driver.
+SOURCES=$(ls Sources/Nightforge/*.swift | grep -v '/App.swift$')
+# shellcheck disable=SC2086
+swiftc -parse-as-library -o "$WORK/test" $SOURCES tests/Shared/TestDefaults.swift tests/DockAutoHideTest/main.swift
 "$WORK/test"

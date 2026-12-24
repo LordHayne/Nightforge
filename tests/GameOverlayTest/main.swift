@@ -24,7 +24,7 @@ struct GameOverlayTest {
         check(GameOverlay.display(2, online: [1, 2], main: 1) == 2, "the menu stays on its screen while that is there")
         check(GameOverlay.display(2, online: [1], main: 1) == 1, "its screen has gone (a TV switched off): the one the game is on now")
         check(GameOverlay.display(2, online: [], main: nil) == nil, "no screen at all: nowhere")
-        check(GameProcesses.outlivesGame("CrashReportClient.exe") && GameProcesses.outlivesGame("EpicWebHelper.exe") && !GameProcesses.outlivesGame("CrashCourse.exe"),
+        check(GameProcesses.outlivesGame("CrashReportClient.exe") && GameProcesses.outlivesGame(#"Z:\Game\EpicWebHelper.exe --type=gpu-process"#) && !GameProcesses.outlivesGame("CrashCourse.exe"),
               "a crash reporter and a browser's helper are no game, a game with crash in its name is one")
         steps()
         targets()
