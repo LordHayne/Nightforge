@@ -729,6 +729,104 @@ struct LaunchHealthTest {
         LaunchHealth.reset(gtfo)
         check(LaunchHealth.endedBriefly(gtfo, Array(gtfoWays.prefix(1)), way: "d3dmetal") == .stays, "a game with one way stays on it")
 
+        // MARK: An end soon after the picture with the player at the controls (God of War Ragnarök, 24.12.2026)
+        // Proven on D3DMetal, looked into and left through its own menu twice within five minutes, 85 s and 58 s after Play:
+        // "a second time in a row: its way isn't proven any more". Nightforge can't see such an end, but it sees the hands.
+        func briefAtIt(_ way: String = "d3dmetal", _ ways: [LaunchAttempt]? = nil) -> LaunchHealth.BriefEnd {
+            LaunchHealth.endedBriefly(gtfo, ways ?? gtfoWays, way: way, playerAtIt: true)
+        }
+        LaunchHealth.reset(gtfo)
+        LaunchHealth.confirm(gtfo, gtfoWays)
+        check(briefAtIt() == .counted && briefAtIt() == .counted && LaunchHealth.current(gtfo, gtfoWays) == (0, true),
+              "left through the game's menu twice in a row, the hands at the controls: its proven way stays proven")
+        check(briefAtIt() == .counted && LaunchHealth.current(gtfo, gtfoWays) == (0, true) && LaunchHealth.shortEnds(gtfo, gtfoWays) == 3,
+              "a third time too, and each is counted")
+        check(LaunchHealth.playersEnds == 4 && briefAtIt() == .unconfirmed && LaunchHealth.current(gtfo, gtfoWays) == (0, false),
+              "the fourth in a row takes the proof: a game that goes by itself while the player skips its intro looks the same")
+        check(briefAtIt() == .next(1), "… and from there it is a way like any other: the next start takes the next one")
+        // A start whose picture stood in between starts the count over, as without the hands.
+        LaunchHealth.reset(gtfo)
+        LaunchHealth.confirm(gtfo, gtfoWays)
+        _ = (briefAtIt(), briefAtIt(), briefAtIt())
+        LaunchHealth.confirm(gtfo, gtfoWays)
+        check(briefAtIt() == .counted && LaunchHealth.shortEnds(gtfo, gtfoWays) == 1, "a start that stood in between: counted from one again")
+        // Nobody at the controls: as before, the second in a row – also right after ends that had the player's hands.
+        check(LaunchHealth.endedBriefly(gtfo, gtfoWays, way: "d3dmetal") == .unconfirmed && LaunchHealth.current(gtfo, gtfoWays) == (0, false),
+              "the next one with nobody at the controls is the second in a row: not proven any more")
+        // What is the way's own stays so, whatever the hands did.
+        LaunchHealth.reset(gtfo)
+        LaunchHealth.confirm(gtfo, gtfoWays)
+        check(LaunchHealth.endedBriefly(gtfo, gtfoWays, way: "d3dmetal", crashReport: true, playerAtIt: true) == .unconfirmed,
+              "a crash report after the picture takes the proof at once, the player at the controls or not")
+        LaunchHealth.reset(gtfo)
+        LaunchHealth.confirm(gtfo, gtfoWays)
+        check(LaunchHealth.endedBriefly(gtfo, gtfoWays, way: "d3dmetal", stillPicture: true, playerAtIt: true) == .unconfirmed,
+              "… and so does a picture that stood still")
+        // A way not proven gains nothing by it: GTFO's 14 s looked the same with a player skipping its intro.
+        LaunchHealth.reset(gtfo)
+        LaunchHealth.recordStart(gtfo, gtfoWays)
+        check(briefAtIt() == .next(1) && LaunchHealth.current(gtfo, gtfoWays) == (1, false),
+              "a way not proven yet: the next start takes the next way, hands or not")
+        // A way proven until its recipe changed is judged as a proven one (`counts`).
+        LaunchHealth.reset(gtfo)
+        LaunchHealth.confirm(gtfo, gtfoWays)
+        LaunchHealth.recipeChanged(gtfo, gtfoWays)
+        check(briefAtIt() == .counted && briefAtIt() == .counted && LaunchHealth.counts(gtfo, gtfoWays) && LaunchHealth.current(gtfo, gtfoWays).index == 0,
+              "proven until its recipe changed, left twice by the player: it keeps its place and its standing")
+        // A game with one way (God of War Ragnarök has D3DMetal alone).
+        LaunchHealth.reset(gtfo)
+        let oneWay = Array(gtfoWays.prefix(1))
+        LaunchHealth.confirm(gtfo, oneWay)
+        check(briefAtIt("d3dmetal", oneWay) == .counted && briefAtIt("d3dmetal", oneWay) == .counted && LaunchHealth.current(gtfo, oneWay) == (0, true),
+              "God of War Ragnarök's two short looks: still proven")
+        LaunchHealth.reset(gtfo)
+        // The decision itself.
+        check(LaunchHealth.earlyEnd(trusted: true, graphicsFailed: false, crashed: false, drew: true, pictureFor: 25, playerAtIt: true,
+                                    shortEndsBefore: 1) == .keep
+              && LaunchHealth.earlyEnd(trusted: true, graphicsFailed: false, crashed: false, drew: true, pictureFor: 25, playerAtIt: true,
+                                       shortEndsBefore: 3) == .unconfirm
+              && LaunchHealth.earlyEnd(trusted: true, graphicsFailed: false, crashed: false, drew: true, pictureFor: 25, shortEndsBefore: 1) == .unconfirm,
+              "earlyEnd: four in a row with the player at the controls, two without")
+        check(LaunchHealth.earlyEnd(trusted: true, graphicsFailed: false, crashed: false, drew: false, playerAtIt: true, shortEndsBefore: 1) == .unconfirm
+              && LaunchHealth.earlyEnd(trusted: true, graphicsFailed: true, crashed: false, drew: true, pictureFor: 25, playerAtIt: true,
+                                       shortEndsBefore: 0) == .nextWay
+              && LaunchHealth.earlyEnd(trusted: false, graphicsFailed: false, crashed: false, drew: true, pictureFor: 25, playerAtIt: true,
+                                       shortEndsBefore: 0) == .nextStart,
+              "earlyEnd: the hands excuse no end without a picture, no graphics error and no way that isn't proven")
+
+        // MARK: The player's hands while the picture stands (HandsWatch)
+        let handsStart = Date(timeIntervalSince1970: 1_800_000_000), handsPicture = handsStart.addingTimeInterval(30)
+        func handsAt(_ seconds: TimeInterval) -> Date { handsStart.addingTimeInterval(seconds) }
+        var hands = HandsWatch()
+        check(!hands.atControls(since: handsPicture) && !hands.atControls(since: nil), "no look yet, or no picture: nobody at the controls")
+        hands.look(at: handsAt(20), idle: 21, gone: false)   // the Play itself, a second before the start
+        hands.look(at: handsAt(35), idle: 36, gone: false)
+        check(!hands.atControls(since: handsPicture), "the press on Play, before the picture: not at the controls while it stood")
+        hands.look(at: handsAt(40), idle: 2, gone: false)
+        check(hands.atControls(since: handsPicture) && hands.lastUse == handsAt(38), "a key 8 s after the picture")
+        hands.look(at: handsAt(45), idle: 7, gone: false)
+        hands.look(at: handsAt(300), idle: .infinity, gone: false)
+        check(hands.lastUse == handsAt(38), "an older or an unknown use changes nothing")
+        // ⌘Q with no key before it: the game is gone at the next look, which still takes that use.
+        var ownQuit = HandsWatch()
+        ownQuit.look(at: handsAt(40), idle: 60, gone: false)
+        ownQuit.look(at: handsAt(45), idle: 2, gone: true)
+        check(ownQuit.atControls(since: handsPicture) && ownQuit.lastUse == handsAt(43), "the first look that misses the game takes the use that may have ended it")
+        // The game went by itself, the player's hands off; back in Nightforge they press a button.
+        var alone = HandsWatch()
+        alone.look(at: handsAt(40), idle: 60, gone: false)
+        alone.look(at: handsAt(45), idle: 65, gone: true)
+        alone.look(at: handsAt(50), idle: 1, gone: true)
+        alone.look(at: handsAt(55), idle: 2, gone: true)
+        check(!alone.atControls(since: handsPicture), "what the hands do once the game is gone for two looks is Nightforge's, not the game's")
+        // A launcher handing over: gone for a look, back, and the count of missed looks starts over.
+        var handOver = HandsWatch()
+        handOver.look(at: handsAt(40), idle: 60, gone: true)
+        handOver.look(at: handsAt(45), idle: 65, gone: true)
+        handOver.look(at: handsAt(50), idle: 70, gone: false)
+        handOver.look(at: handsAt(55), idle: 1, gone: false)
+        check(handOver.atControls(since: handsPicture), "seen again after a gap: its looks count again")
+
         // MARK: Ways the cause of a failed start rules out
         // Guardians of the Galaxy, 22.12.2026: DXMT failed for want of DirectX 12, D3DMetal ran, the player left after 58 s –
         // and the next start was to be DXVK's.

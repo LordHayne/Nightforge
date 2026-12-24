@@ -416,7 +416,10 @@ final class Journey {
                 if automatic { LaunchHealth.confirm(id, attempts, way: way, recipe: recipe) }
                 return played
             case .brief, .ownQuestion:
-                if automatic { _ = LaunchHealth.endedBriefly(id, attempts, way: way, locked: locked, crashReport: crashReport) }
+                if automatic {
+                    _ = LaunchHealth.endedBriefly(id, attempts, way: way, locked: locked, crashReport: crashReport,
+                                                  playerAtIt: !crashReport && start.playerAtIt)
+                }
                 return played
             case .failed: break
             }
@@ -524,12 +527,21 @@ final class Journey {
         private var quitAt = Double.infinity
         private var gone: Double
         private(set) var byPlayer = false
+        /// The player leaves it through its own menu: no word of that reaches Nightforge.
+        private var throughMenu = false
+
+        /// The player used the controls while its picture stood (HandsWatch): who leaves through the game's menu did, and so
+        /// did who moves the mouse all the time.
+        var playerAtIt: Bool { showed && (throughMenu || player.fidgets) }
 
         init(journey: Journey, show: Show, layer: GraphicsLayer, player: Player) {
             (self.journey, self.show, self.layer, self.player, began) = (journey, show, layer, player, journey.clock)
             gone = show.ends
             if let picture = show.picture, player.sees(show) {
-                if show.good, player.end == .menu { gone = min(gone, picture + player.stays) }
+                if show.good, player.end == .menu {
+                    throughMenu = picture + player.stays <= gone
+                    gone = min(gone, picture + player.stays)
+                }
                 else { quitAt = show.good ? picture + player.stays : (show.freezes ?? picture) + player.patience }
             } else {
                 quitAt = player.asked
@@ -647,7 +659,7 @@ final class Journey {
                 case .quit:
                     playerQuit(attempts: attempts, way: way, recipe: recipe, locked: locked, standsStill: standsStill, idled: work.idles)
                 case .brief:
-                    if !attempts.isEmpty { _ = LaunchHealth.endedBriefly(id, attempts, way: way, locked: locked) }
+                    if !attempts.isEmpty { _ = LaunchHealth.endedBriefly(id, attempts, way: way, locked: locked, playerAtIt: playerAtIt) }
                 case .endedWithoutPicture where wasConfirmed && !attempts.isEmpty && !locked && journey.analysis.launcher == nil:
                     _ = LaunchHealth.endedWithoutPicture(id, attempts, way: way, locked: locked)
                 case .endedWithoutPicture, .ended:

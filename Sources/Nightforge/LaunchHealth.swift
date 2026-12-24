@@ -98,16 +98,22 @@ enum LaunchHealth {
     ///
     /// `stillPicture`: its picture stood still while it ran (StillPicture, LaunchHealth.stillPictureCounts) – the same as a
     /// crash report after the picture.
+    ///
+    /// `playerAtIt`: the player used a key, the mouse or the pad while the picture stood (HandsWatch). An end soon after
+    /// the picture is then most likely theirs – through the game's own menu or ⌘Q, which Nightforge can't see – and a
+    /// confirmed way keeps its confirmation until the `playersEnds`th such end in a row: God of War Ragnarök, proven on
+    /// D3DMetal, was looked into and left through its menu twice within five minutes and lost its proof for it (24.12.2026).
+    /// Not never: a game that goes by itself while the player skips its intro looks the same from outside.
     static func earlyEnd(trusted: Bool, graphicsFailed: Bool, crashed: Bool, drew: Bool, pictureFor: TimeInterval? = nil,
                          playerQuit: Bool = false, crashReport: Bool = false, stillPicture: Bool = false,
-                         shortEndsBefore: Int) -> Outcome {
+                         playerAtIt: Bool = false, shortEndsBefore: Int) -> Outcome {
         if (crashReport || stillPicture) && drew { return graphicsFailed ? .nextWay : trusted ? .unconfirm : .nextStart }
         if playerQuit { return drew && (pictureFor ?? 0) >= briefPicture ? .confirm : .keep }
         if graphicsFailed { return .nextWay }
         if drew {
             if let pictureFor, pictureFor >= briefPicture { return .confirm }
             if !trusted { return .nextStart }
-            return shortEndsBefore + 1 >= 2 ? .unconfirm : .keep
+            return shortEndsBefore + 1 >= (playerAtIt ? playersEnds : 2) ? .unconfirm : .keep
         }
         if !trusted { return .nextWay }
         return crashed || shortEndsBefore + 1 >= 2 ? .unconfirm : .keep
@@ -746,6 +752,10 @@ enum LaunchHealth {
     /// How many ends in a row soon after a picture, on the one way not ruled out, until the others get a start all the same.
     static let doubt = 4
 
+    /// How many ends in a row soon after a picture take a proven way's proof when the player was at the controls each time
+    /// (`earlyEnd`, `playerAtIt`); two when nobody was.
+    static let playersEnds = 4
+
     /// What a start that ended soon after its picture did to the game's ways (`endedBriefly`).
     enum BriefEnd: Equatable {
         /// A confirmed way's first such end, or a first "isn't starting" with the game still at work: noted, nothing changes.
@@ -778,8 +788,11 @@ enum LaunchHealth {
     /// Ways the cause of an earlier failed start rules out (`State.ruledOut`) are passed over. With no other left the game
     /// stays where it drew – crash report or not, there is nowhere better – until the `doubt`th such end in a row: the round
     /// that begins then has every way again, so that a cause read wrongly isn't the last word.
+    ///
+    /// `playerAtIt`: the player was at the controls while the picture stood (HandsWatch) – a way that ran here keeps its
+    /// standing longer for it (`earlyEnd`). Nothing changes for a way not proven: GTFO's end looked no different.
     static func endedBriefly(_ game: GameID, _ attempts: [LaunchAttempt], way: String, locked: Bool = false,
-                             crashReport: Bool = false, stillPicture: Bool = false) -> BriefEnd {
+                             crashReport: Bool = false, stillPicture: Bool = false, playerAtIt: Bool = false) -> BriefEnd {
         var state = load(game, attempts)
         guard attempts.indices.contains(state.index), attempts[state.index].id == way else { return .ignored }
         state.startedAt = nil
@@ -787,7 +800,7 @@ enum LaunchHealth {
         state.drew(on: state.index)
         let failed = crashReport || stillPicture, shortEnds = (state.shortEnds ?? 0) + 1
         let outcome = earlyEnd(trusted: state.trusted || (state.counts && !failed), graphicsFailed: false, crashed: false, drew: true,
-                               crashReport: crashReport, stillPicture: stillPicture, shortEndsBefore: shortEnds - 1)
+                               crashReport: crashReport, stillPicture: stillPicture, playerAtIt: playerAtIt, shortEndsBefore: shortEnds - 1)
         if outcome == .keep {
             state.shortEnds = shortEnds
             save(game, state)
