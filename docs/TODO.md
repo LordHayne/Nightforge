@@ -32,8 +32,8 @@ fragen) folgen als eigene 0.4.x. Die 40 geprüften Spiele aus `ENTWURF-SMARTER-S
 Der Konsolenmodus kam sofort und „sieht vom feinsten aus“ (15:54). Seine Befunde, mit der Ursache aus dem Quelltext:
 
 - [ ] **Startseite: „Einstellungen“ und „Ein/Aus“ oben sind erst zu sehen, wenn die Markierung dort steht.** So war es gebaut: `ConsoleSurface.toolsShow` gab der
-      Kopfzeile mit Controller im Ruhezustand gar nichts. Vorbereitet: `headerTools`, im Ruhezustand halb sichtbar, voll bei Markierung und mit der Maus. Das gilt auf
-      allen Seiten mit dieser Kopfzeile. Die Filter der Bibliothek bleiben im Ruhezustand weg („nur Cover“), solange Thomas dazu nichts sagt.
+      Kopfzeile mit Controller im Ruhezustand gar nichts. Vorbereitet: `ConsoleSurface.tools`, im Ruhezustand halb sichtbar, voll bei Markierung und mit der Maus. Dieselbe
+      Regel gilt für die Filter und die Suche oben rechts in der Bibliothek (Heinzel, 24.12. 15:56: einheitlich im ganzen Konsolenmodus).
 - [ ] **Das lange Drücken steht nirgends.** Die Zeile unten hat die Fassung mit „Halten: …“, der Konsolenmodus nahm aber immer die kurze. Vorbereitet: „Optionen · Halten:
       Schnellmenü“, „Ein/Aus · Halten: Einstellungen“ und in der Bibliothek „Halten: A–Z“, der Teil mit dem Halten leiser. Reicht der Platz nicht, bleibt die kurze Fassung.
 - [ ] Beides am Fernseher ansehen: Ist die Zeile unten noch ruhig genug, und stören die zwei Knöpfe das Bild der Startseite nicht?
