@@ -75,16 +75,17 @@ extension LibraryModel: UpdateWork {
         guard SetupModel.isComplete else { return nil }
         let seen = await Engine.offMain {
             (updates: SteamAutoUpdate.standing(in: SteamAutoUpdate.ownLibraries(steamRoot: Engine.steamRoot, bottle: Engine.bottle)),
-             macOpen: MacSteam.isRunning)
+             macOpen: MacSteam.isRunning, down: Engine.steamRunningKnown == false)
         }
-        return SteamUpdateFacts(asleep: steamOnDemand.asleep, macOpen: seen.macOpen || macSteamBusy || macDownloading, updates: seen.updates)
+        // Down counts as asleep: an Epic or GOG game may have ended it for a session of its own (SteamOnDemand.starts).
+        return SteamUpdateFacts(asleep: steamOnDemand.asleep || seen.down, macOpen: seen.macOpen || macSteamBusy || macDownloading, updates: seen.updates)
     }
 
     /// Steam for Mac is checked again here: it may have been opened since the look. Woken like any of its wakes, queued
     /// behind a start under way.
     func wakeSteamForUpdates() async -> Bool {
         guard !macSteamBusy, !macDownloading, await Engine.offMain({ !MacSteam.isRunning }) else { return false }
-        wakeSteam()
+        wakeSteam(forUpdates: true)
         return true
     }
 

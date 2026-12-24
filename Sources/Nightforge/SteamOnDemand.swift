@@ -118,6 +118,13 @@ struct SteamOnDemand {
         return macRunning && macOurs && !macDownload ? .quitMacFirst : .start
     }
 
+    /// Whether a wake starts Steam: it was asleep, or something needs it (`needed`: a Steam game's start, a round of
+    /// updates) and it's known to be down though nobody put it to sleep – an Epic or GOG game had ended it for a Wine
+    /// session of its own. Up to 24.12.2026 the next Steam game waited ten seconds for it then and said Steam had got stuck.
+    static func starts(slept: Bool, needed: Bool, running: Bool?) -> Bool {
+        slept || (needed && running == false)
+    }
+
     /// The player or a game wants Steam now. True if it was asleep and has to start.
     mutating func wakeNow() -> Bool {
         guard asleep else { return false }
@@ -186,15 +193,22 @@ extension LibraryModel {
 
     /// Steam back up if it's asleep: the player came back, or wants to play (`forStart`).
     /// `game`: the game (GameID.key, and its name for the log) it wakes for, whose settings Steam then starts with (F5).
-    func wakeSteam(forStart: Bool = false, game: (key: String, name: String)? = nil) {
-        if steamOnDemand.wakeNow() { startSteamAgain(forStart: forStart, game: game) }
+    /// For a start and for updates also a Steam that's down without having slept (SteamOnDemand.starts).
+    func wakeSteam(forStart: Bool = false, forUpdates: Bool = false, game: (key: String, name: String)? = nil) {
+        let slept = steamOnDemand.wakeNow()
+        guard slept || forStart || forUpdates else { return }
+        startSteamAgain(forStart: forStart, slept: slept, game: game)
     }
 
-    /// Queued like any other start of Steam, so a game's start waits for it.
-    private func startSteamAgain(forStart: Bool, game: (key: String, name: String)? = nil) {
+    /// Queued like any other start of Steam, so a game's start waits for it. Not `slept`: only if it's down by then.
+    private func startSteamAgain(forStart: Bool, slept: Bool = true, game: (key: String, name: String)? = nil) {
         let previous = steamStartup
         steamStartup = Task {
             await previous?.value
+            if !slept {
+                let running = await Engine.offMain { Engine.steamRunningKnown }
+                guard SteamOnDemand.starts(slept: false, needed: true, running: running) else { return }
+            }
             guard let wine = await Engine.installedWine() else { return }
             let facts = steamFacts
             switch SteamOnDemand.wakeWay(macGameBusy: macSteamBusy, macDownload: facts.macDownload || steamSwitch.macUpdating,
@@ -208,7 +222,7 @@ extension LibraryModel {
             case .start:
                 break
             }
-            GameLog.note("Steam wakes")
+            GameLog.note(slept ? "Steam wakes" : "Steam isn't running: it starts first, for \(game?.name ?? "updates")")
             // For a game: Steam starts with what that game had at its last start, not with the last game's, so the
             // start needs no second Steam start for its settings (F5). Its Wine session with them too – msync and
             // Retina as the game had them, the library version this Nightforge brings; `ensureSteamRunning` leaves

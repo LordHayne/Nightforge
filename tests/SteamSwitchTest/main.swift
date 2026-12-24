@@ -115,6 +115,12 @@ struct SteamSwitchTest {
         check(!played.wakeNow(), "once")
         var awake = SteamOnDemand()
         check(!awake.wakeNow(), "not asleep: nothing to start")
+        check(SteamOnDemand.starts(slept: true, needed: false, running: nil), "it slept: any wake starts it")
+        check(SteamOnDemand.starts(slept: false, needed: true, running: false),
+              "down without having slept (an Epic game ended it for its own session): a Steam game's start brings it back at once")
+        check(!SteamOnDemand.starts(slept: false, needed: true, running: true), "it runs: nothing to start")
+        check(!SteamOnDemand.starts(slept: false, needed: true, running: nil), "no process list: no second Steam")
+        check(!SteamOnDemand.starts(slept: false, needed: false, running: false), "only Nightforge in front, nothing needs it: it stays down")
         var postponed = SteamOnDemand()
         _ = postponed.step(idle, now: start)
         postponed.postpone()

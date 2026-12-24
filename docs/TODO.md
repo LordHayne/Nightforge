@@ -230,6 +230,13 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
       2. *Shader:* D3DMetal baut sie beim ersten Auftreten und hebt sie auf. Für DXMT gibt es den Plan in `ENTWURF-SHADER.md`, für D3DMetal ist kein Weg bekannt, sie vorab zu bauen.
       3. *Weg zum Bildschirm:* „Direkt aufs Display“ unten. 4. *Laden:* Platte und Arbeitsspeicher ansehen (der Mac hat 24 GB und hatte beim Spielen 2,2 GB auf die Platte ausgelagert).
 
+**Steam nach einem Epic- oder GOG-Spiel** (gefunden 24.12. 15:06 in den Messläufen):
+- [x] Ein Epic- oder GOG-Spiel, das eine eigene Wine-Sitzung braucht (andere Bildschirme, Retina, msync, D3DMetal), beendet Steam. Das nächste Steam-Spiel wartete dann zehn
+      Sekunden auf ein Steam, das gar nicht lief, und sagte „Steam ist beim Starten hängen geblieben“. Jetzt startet Steam sofort, mit den Einstellungen dieses Spiels
+      („Steam isn't running: it starts first, for …“). Dieselbe Lücke hatten die Updates im Hintergrund: Sie hielten das beendete Steam für laufend und luden nichts.
+      `SteamOnDemand.starts`, Reihe `SteamSwitchTest`.
+- [ ] Live ansehen: ein Epic-Spiel mit eigener Sitzung, danach ein Steam-Spiel.
+
 **Direkt aufs Display, für jedes Spiel** (Thomas 24.12.: „immer direkt … und nicht composited“, 01:03: für Windows- und Mac-Spiele, Anti-Cheat ausgenommen; Ziel seit dem 3.11.):
 - [ ] **Plan: Direct in allen Spielen, ohne Schalter** (Thomas 24.12. 14:37). Gemessen am 24.12. auf dem M5 Pro, macOS 27.3, MacBook-Display.
       Gelesen von außen, siehe „Von außen lesbar“ darunter.
