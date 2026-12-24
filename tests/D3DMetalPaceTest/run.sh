@@ -78,9 +78,12 @@ MARKER="$(sed -n 's/^#define NIGHTFORGE_PACE_MARKER "\(.*\)"$/\1/p' wrapper/d3dm
 [ -n "$MARKER" ] || { echo "✗ no marker in wrapper/d3dmetal-pace.h"; exit 1; }
 printf '60\nC:\\Program Files (x86)\\Steam\\steamapps\\common\\Test Game\n' > "$PERMIT"
 run "D3DMetal, marker, permit and the game's program" "redirected 3 sync 1" "$GAME" "$D3DMETAL" "$MARKER=1"
-run "D3DMetal 4 on Metal 4: no command buffer, the drawable itself" "redirected 3 sync 1" "$GAME" "$D3DMETAL" "$MARKER=1" NIGHTFORGE_TEST_METAL4=1
-run "Metal 4 without the marker" "redirected 0 sync 0" "$GAME" "$D3DMETAL" NIGHTFORGE_TEST_METAL4=1
-run "Metal 4 without D3DMetal" "redirected 0 sync 0" "$GAME" "$WORK/other/winemetal.so" "$MARKER=1" NIGHTFORGE_TEST_METAL4=1
+# D3DMetal 4 on Metal 4: no command buffer, the drawable itself, in each of the ways Metal has for it.
+for way in now after at mixed; do
+  run "Metal 4, $way" "redirected 3 sync 1" "$GAME" "$D3DMETAL" "$MARKER=1" NIGHTFORGE_TEST_METAL4=$way
+  run "Metal 4, $way, without the marker" "redirected 0 sync 0" "$GAME" "$D3DMETAL" NIGHTFORGE_TEST_METAL4=$way
+done
+run "Metal 4 without D3DMetal" "redirected 0 sync 0" "$GAME" "$WORK/other/winemetal.so" "$MARKER=1" NIGHTFORGE_TEST_METAL4=now
 run "no D3DMetal loaded (DXMT, DXVK, Steam)" "redirected 0 sync 0" "$GAME" "$WORK/other/winemetal.so" "$MARKER=1"
 run "nothing loaded" "redirected 0 sync 0" "$GAME" "-" "$MARKER=1"
 run "no marker (an anti-cheat game's environment), the permit there" "redirected 0 sync 0" "$GAME" "$D3DMETAL"

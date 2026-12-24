@@ -1,6 +1,6 @@
 // Nightforge's frame limit (60 FPS, say) for games on Apple's D3DMetal, which has no switch for one: D3DMetal 3.0
 // hands each frame over with -[MTLCommandBuffer presentDrawable:], D3DMetal 4 on its Metal 4 backend, which has no such
-// command buffers, with the drawable's own -[MTLDrawable present]. DXMT holds the same limit with
+// command buffers, with the drawable's own present, or one of its two others with a time. DXMT holds the same limit with
 // presentDrawable:afterMinimumDuration: (its winemetal.so; d3d11.preferredMaxFrameRate), so here a D3DMetal
 // process gets that too: each frame is shown no sooner than 1/limit seconds after the one before, on the
 // display's beat. For that beat to count, the layer's display sync stays on.
@@ -40,15 +40,17 @@
 static int paceLimit;
 static void (*originalPresent)(id, SEL, id);
 static void (*originalDrawablePresent)(id, SEL);
+static void (*originalDrawableAfter)(id, SEL, CFTimeInterval);
+static void (*originalDrawableAt)(id, SEL, CFTimeInterval);
 static void (*originalSetDisplaySync)(id, SEL, BOOL);
 
 /// Inside the paced call on this thread: should Metal's presentDrawable:afterMinimumDuration: ever hand on to
 /// presentDrawable: itself, that one goes to Metal's own instead of round again – a loop that would end the game
 /// (docs/AUDIT-0.3.5.md, S1).
 static _Thread_local int insidePaced;
-/// The game hands its frames over through command buffers (Metal 3): Metal then calls the drawable's present on its own, at
-/// its time, and that one is left alone.
-static atomic_int throughBuffers;
+/// Metal did hand on that way: it then calls the drawable's plain present itself, at its own time and on its own thread,
+/// for a frame that was paced and counted already.
+static atomic_int metalHandsOn;
 
 /// Once every 10 s or minute: apart, so a frame in between carries nothing of it.
 static __attribute__((noinline)) void logPeriod(const nightforge_pace_period *ended) {
@@ -69,12 +71,22 @@ static void countFrame(void) {
     if (due) logPeriod(&ended);
 }
 
+/// One line for each way this process hands its frames over, at the first one: a limit that doesn't hold shows here.
+static void sayWay(int way) {
+    static const char *const names[] = {"a command buffer", "the drawable itself", "the drawable, after a duration", "the drawable, at a time"};
+    static atomic_uint said;
+    if (atomic_load_explicit(&said, memory_order_relaxed) & 1u << way) return;
+    if (atomic_fetch_or(&said, 1u << way) & 1u << way) return;
+    fprintf(stderr, "info:  [nightforge] D3DMetal hands its pictures over through %s\n", names[way]);
+}
+
 static void pacedPresent(id self, SEL _cmd, id drawable) {
     if (insidePaced) {
+        atomic_store_explicit(&metalHandsOn, 1, memory_order_relaxed);
         originalPresent(self, _cmd, drawable);
         return;
     }
-    atomic_store_explicit(&throughBuffers, 1, memory_order_relaxed);
+    sayWay(0);
     insidePaced = 1;
     ((void (*)(id, SEL, id, CFTimeInterval))objc_msgSend)(self, @selector(presentDrawable:afterMinimumDuration:),
                                                           drawable, 1.0 / paceLimit);
@@ -82,16 +94,36 @@ static void pacedPresent(id self, SEL _cmd, id drawable) {
     countFrame();
 }
 
-/// The same limit on Metal 4, where the game asks the drawable itself.
-static void pacedDrawablePresent(id self, SEL _cmd) {
-    if (insidePaced || atomic_load_explicit(&throughBuffers, memory_order_relaxed)) {
-        originalDrawablePresent(self, _cmd);
-        return;
-    }
+/// The same limit on Metal 4, where the game asks the drawable itself. A frame from a command buffer comes by here too, once
+/// Metal shows it: with the limit's own duration, so it goes through as it is.
+static void paceDrawable(id drawable, CFTimeInterval duration, int way) {
+    sayWay(way);
     insidePaced = 1;
-    ((void (*)(id, SEL, CFTimeInterval))objc_msgSend)(self, @selector(presentAfterMinimumDuration:), 1.0 / paceLimit);
+    originalDrawableAfter(drawable, @selector(presentAfterMinimumDuration:), duration);
     insidePaced = 0;
     countFrame();
+}
+
+static void pacedDrawablePresent(id self, SEL _cmd) {
+    if (insidePaced || atomic_load_explicit(&metalHandsOn, memory_order_relaxed)) originalDrawablePresent(self, _cmd);
+    else paceDrawable(self, 1.0 / paceLimit, 1);
+}
+
+static void pacedDrawableAfter(id self, SEL _cmd, CFTimeInterval duration) {
+    if (insidePaced || duration == 1.0 / paceLimit) originalDrawableAfter(self, _cmd, duration);
+    else paceDrawable(self, duration > 1.0 / paceLimit ? duration : 1.0 / paceLimit, 2);
+}
+
+/// The time asked for is a beat or two of the display ahead: the limit is longer than that, and takes its place.
+static void pacedDrawableAt(id self, SEL _cmd, CFTimeInterval time) {
+    if (insidePaced) originalDrawableAt(self, _cmd, time);
+    else paceDrawable(self, 1.0 / paceLimit, 3);
+}
+
+/// Metal's own is known before the first call can come through ours: the game draws on another thread.
+static void put(Method method, IMP ours, void *original) {
+    *(IMP *)original = method_getImplementation(method);
+    method_setImplementation(method, ours);
 }
 
 static void syncedSetDisplaySync(id self, SEL _cmd, BOOL enabled) {
@@ -136,11 +168,13 @@ static void takeHold(void) {
     originalPresent = (void *)method_setImplementation(present, (IMP)pacedPresent);
     originalSetDisplaySync = (void *)method_setImplementation(sync, (IMP)syncedSetDisplaySync);
     Class drawable = objc_getClass("CAMetalDrawable");
-    Method direct4 = drawable ? class_getInstanceMethod(drawable, @selector(present)) : NULL;
-    if (direct4 && class_getInstanceMethod(drawable, @selector(presentAfterMinimumDuration:))) {
-        // Known before the first call can come: the game draws on another thread.
-        originalDrawablePresent = (void *)method_getImplementation(direct4);
-        method_setImplementation(direct4, (IMP)pacedDrawablePresent);
+    Method now = drawable ? class_getInstanceMethod(drawable, @selector(present)) : NULL;
+    Method after = drawable ? class_getInstanceMethod(drawable, @selector(presentAfterMinimumDuration:)) : NULL;
+    Method at = drawable ? class_getInstanceMethod(drawable, @selector(presentAtTime:)) : NULL;
+    if (now && after && at) {
+        put(after, (IMP)pacedDrawableAfter, &originalDrawableAfter);  // first: the other two go through it
+        put(now, (IMP)pacedDrawablePresent, &originalDrawablePresent);
+        put(at, (IMP)pacedDrawableAt, &originalDrawableAt);
     }
     fprintf(stderr, "info:  [nightforge] D3DMetal frame limit %d FPS: each frame shown no sooner than %.2f ms after the last, as DXMT does\n",
             limit, 1000.0 / limit);
