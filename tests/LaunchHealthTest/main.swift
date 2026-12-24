@@ -1196,6 +1196,21 @@ struct LaunchHealthTest {
         check(GameOptions.standardFrameLimit(60, lowPower: false) == 60 && GameOptions.standardFrameLimit(60, lowPower: true) == 30,
               "60 Hz: 60, in Low Power Mode 30")
         check(GameOptions.standardFrameLimit(0, lowPower: true) == 0, "unknown refresh rate: no limit")
+        // Metal shows a frame at the first refresh once 1/limit has passed since the one before (presentDrawable:
+        // afterMinimumDuration:): a limit a hair under an even share waits for one refresh more, 55 FPS instead of 82.5 at 165 Hz.
+        for rate in [50, 60, 75, 90, 100, 120, 144, 165, 175, 240] {
+            for lowPower in [false, true] {
+                let limit = GameOptions.standardFrameLimit(rate, lowPower: lowPower)
+                let refreshes = Double((rate >= 100 ? 2 : 1) + (lowPower ? 1 : 0)), waits = Double(rate) / Double(limit)
+                check(waits <= refreshes && waits > refreshes - 0.5,
+                      "\(rate) Hz\(lowPower ? " in Low Power Mode" : ""): \(limit) lets a frame up after \(Int(refreshes)) refreshes")
+            }
+        }
+        check(GameOptions.standardFrameLimit(165, lowPower: false) == 83 && GameOptions.standardFrameLimit(75, lowPower: true) == 38, "rounded up")
+        check(GameOptions.standardFrameLimit(59, lowPower: false) == 60 && GameOptions.standardFrameLimit(119, lowPower: true) == 40,
+              "59.94 and 119.88 Hz cut off to whole ones: as 60 and 120")
+        check(FramePacing.candidates(refreshRate: 165, upTo: 83) == [83, 55, 33] && FramePacing.candidates(refreshRate: 59, upTo: 60) == [60, 30],
+              "the steps below stay even shares")
         Hardware.set(.init(retina: false, lowPower: false))
         check(!GameOptions().effectiveUpscaling(), "no MetalFX on a screen without Retina")
         var forced = GameOptions()

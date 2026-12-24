@@ -345,9 +345,17 @@ struct GameOptions: Codable, Equatable {
 
     /// Automatic without a profile: an even share of the refresh rate. In Low Power Mode,
     /// with CPU and GPU held back, one share lower (40 instead of 60 on 120 Hz), so frames stay even.
+    /// Rounded up: 82 at 165 Hz asks for a hair more than two refreshes a frame, and a screen can only give three – 55 FPS.
     static func standardFrameLimit(_ refreshRate: Int, lowPower: Bool) -> Int {
         guard refreshRate > 0 else { return 0 }
-        return refreshRate / ((refreshRate >= 100 ? 2 : 1) + (lowPower ? 1 : 0))
+        let rate = wholeRate(refreshRate), refreshes = (rate >= 100 ? 2 : 1) + (lowPower ? 1 : 0)
+        return (rate + refreshes - 1) / refreshes
+    }
+
+    /// The refresh rate a screen means, should macOS ever count 59.94 Hz as 59 (not seen here, a precaution): a limit of 59
+    /// on such a screen holds each frame for a second refresh, 30 FPS.
+    static func wholeRate(_ refreshRate: Int) -> Int {
+        [60, 75, 100, 120, 144, 165, 240].contains(refreshRate + 1) ? refreshRate + 1 : refreshRate
     }
 
     /// Wine's Retina mode for a start: what the game's profile says, and otherwise on for a game whose DLSS
