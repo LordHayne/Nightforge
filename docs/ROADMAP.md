@@ -61,10 +61,12 @@ wenn sie einer Version zugeordnet sind.
 
 ### 0.4: „Wie eine Konsole“
 **Entschieden (Thomas 23.12.): „Gleich 0.4.0“.** 0.3.8 entfällt, sein Inhalt steckt in 0.4.0. Bis zum Release kommen nur noch Fehlerbehebungen
-dazu (`docs/TODO.md`, „Release 0.4.0“; Live-Runde: `docs/RELEASE-0.4.0-LIVE.md`). Aus dem ersten Fernsehtest (God of War
+dazu (`docs/TODO.md`, „Release 0.4.0“; Live-Runde: `docs/RELEASE-0.4.0-LIVE.md`, für Thomas sieben Schritte am Fernseher). Stand 24.12.: Alle Zweige für 0.4.0
+sind zusammengeführt, der Versionstext liegt als Entwurf bei Thomas. Aus dem ersten Fernsehtest (God of War
 Ragnarök, 23.12.): Sonys Zusatzprogramm wird weggelassen, das Bild bleibt beim Spielen an, ein Absturzmelder zählt nicht mehr als Spielbild. VR und DXMT 0.81 folgen als eigene 0.4.x.
 - [ ] **Der Konsolenmodus hebt sich ab:** gebaut auf `claude/konsole-flaeche-04` (24.12.): Eröffnung, Startseite, Bibliothek mit Suche, Spielseite,
       Einstellungen, ein Bild von der Startseite bis ins Spiel, Haptik, „Gute Nacht“ und Ruhebild. Am MacBook gesehen: Startseite und Eröffnung.
+      Eingespielt ist alles seit dem 24.12. (85268571).
       Am Fernseher steht alles noch aus (`docs/PLAN-KONSOLENMODUS-0.4.md`, Abschnitt 1).
 - [ ] **Hinweise nur beim fokussierten Eintrag** und eine **kleine Tour** beim allerersten Start: in den Einstellungen und Spiel-Einstellungen und als
       Tour gebaut, noch nicht live gesehen (`docs/TODO.md`, „Konsolenmodus von vorn bis hinten“).
@@ -76,8 +78,8 @@ Ragnarök, 23.12.): Sonys Zusatzprogramm wird weggelassen, das Bild bleibt beim 
 - [ ] **Das Spiel bleibt auf dem Bildschirm, auf dem Nightforge steht**, auch mit offenem MacBook am Fernseher: Wine sieht im Konsolenmodus nur diesen, und das
       MacBook-Display geht beim Spielen aus (`docs/TODO.md`).
 - [ ] **Leistungsanzeige im laufenden Spiel sofort schalten**, auf jedem Grafikweg (`docs/TODO.md`).
-- [ ] **Aus dem Fernsehtest vom 23.12., noch in 0.4.0:** Menü im Spiel kleiner (Varianten bei Thomas), Leistungsanzeige sofort im laufenden Spiel
-  schalten, Einstellungen direkt mit dem Pad, alle Tastenhinweise geprüft (`docs/TODO.md`, „Controller und Menü nach dem Fernsehtest“).
+- [ ] **Aus dem Fernsehtest vom 23.12., noch in 0.4.0:** Menü im Spiel kleiner (gewählt und eingespielt: die Karte oben rechts), Leistungsanzeige sofort im
+  laufenden Spiel schalten (eingespielt, nicht live gesehen), Einstellungen direkt mit dem Pad, alle Tastenhinweise geprüft (`docs/TODO.md`, „Controller und Menü nach dem Fernsehtest“).
 
 - [ ] **Gekauftes Spiel sofort da, egal aus welchem Store** (Thomas 23.12., `claude/kauf-sofort-04`): gebaut, live offen. Zwei Steams als
   Quelle, Epic und GOG gleich nach der Rückkehr aus dem Browser gefragt (`PurchaseWatch`, TODO oben).
@@ -87,8 +89,8 @@ Ragnarök, 23.12.): Sonys Zusatzprogramm wird weggelassen, das Bild bleibt beim 
       Für 0.4.0 dazu: `way-check.exe` für den Release von GitHub, und „Spielen“ kurz vor der Prüfung geht nicht mehr verloren.
       0.4.1: Prüfung ohne Steam und Ton (`claude/selbsttest-041-04`), Shader Model 6 wartet auf eine Entscheidung über `dxc`.
 - [ ] **Erster Weg aus den Dateien, Stand und Lücken** (23.12., `smart-start-04`): Die Quote 21 von 22 ist an den Lernspielen
-      gemessen; streng gezählt („jedes Spiel ohne sich selbst“) sind es 18 von 22, blind 2 von 3. Fünf nie gestartete Spiele haben
-      eine Vorhersage und warten auf ihren Start (Palworld, God of War Ragnarök, ASTRONEER, Anno 2070, Die Siedler 7). Gebaut:
+      gemessen; streng gezählt („jedes Spiel ohne sich selbst“) sind es 18 von 22, blind 3 von 4 (God of War Ragnarök kam am 23.12. dazu). Vier nie gestartete Spiele
+      haben eine Vorhersage und warten auf ihren Start (Palworld, ASTRONEER, Anno 2070, Die Siedler 7). Gebaut:
       strengere Zählung, offene Vorhersagen, Abgleich der Messspiele mit den installierten (`drift.py`), Installationsprogramme
       zählen nicht als Spiel, Unity vor 2017.2 erkannt. Entwurf „Selbsttest und Spieldateien“: Shader sind bei 1 von 24 Spielen
       lesbar, der Abgleich lohnt für Bildfehler, nicht für die Erststart-Quote. `docs/ENTWURF-SMARTER-START.md`, Abschnitt 12.

@@ -12,12 +12,17 @@ Jeder Punkt nennt, wo man anfängt.
 0.3.8 entfällt: alles daraus steckt im Zweig `claude/ein-aus-04`. Ab jetzt kommen nur noch Fehlerbehebungen dazu. VR und DXMT 0.81 (LGPL, erst
 fragen) folgen als eigene 0.4.x. Die 40 geprüften Spiele aus `ENTWURF-SMARTER-START.md` 2.5 (heute 22) halten den Release nicht auf.
 - [x] `main` mit der neuen Seite in den Arbeitszweig geholt (23.12.).
-- [ ] Zweige zusammenführen: Audit der Anzeigen, Selbsttest (`way-check.exe` für den Release), Smart Start (nur, was belegte Fehler behebt).
+- [x] Zweige zusammengeführt, nachgesehen am 24.12. 08:31 auf `claude/konsole-flaeche-04`: Audit der Anzeigen (beide Teile), Selbsttest samt `way-check.exe` für den
+      Release, Smart Start, Kauf sofort, Hinweise und Tour. Draußen, mit Absicht: `claude/selbsttest-041-04` (0.4.1, unter Wine nie gelaufen),
+      `claude/dxmt-081-04`, VR, `claude/shader-tempo-04`, `claude/github-laeufe-04` (PR 64, nächste Zeile).
 - [ ] PR 64 (GitHub-Läufe) in `main`, danach die Pakete dort bauen lassen.
 - [ ] Thomas: Listen unterschreiben (PR 40 Spieleprofile, PR 41 Bauteile).
-- [ ] Live-Runde nach `docs/RELEASE-0.4.0-LIVE.md`: Thomas rund 30 min am Fernseher, der Rest läuft ohne ihn.
-- [ ] Versionstext `docs/release-notes/v0.4.0.md` (Entwurf steht, Thomas liest ihn vor dem Release), Version in `Resources/Info.plist`, neue Bilder der Einstellungen auf Seite und README („Restart
-      Nightforge“ steht dort noch).
+- [ ] Live-Runde nach `docs/RELEASE-0.4.0-LIVE.md`: Thomas sieben Schritte am Fernseher, rund 15 min, der Rest läuft ohne ihn.
+- [ ] Versionstext `docs/release-notes/v0.4.0.md`: Entwurf vom 24.12. mit dem Konsolenmodus vorn, am Code geprüft, Thomas liest ihn vor dem Release. Nicht darin, weil
+      nie live gesehen: Leistungsanzeige im laufenden Spiel, Bildschirmfoto im Menü, das Spiel bleibt auf dem Bildschirm mit Nightforge.
+- Beim Prüfen des Versionstexts gefunden (24.12.): „Das lässt sich abschalten“ zum Gratisspiel von Epic stimmte nicht, es gibt nur den versteckten Schalter
+      `epicFreeGames`. Der Satz ist weg. Ob die Einstellungen einen Schalter bekommen, entscheidet Thomas; für 0.4.0 nicht nötig.
+- [ ] Version in `Resources/Info.plist`, neue Bilder der Einstellungen auf Seite und README („Restart Nightforge“ steht dort noch).
 - [ ] Volle Kette, Probelauf von `release.yml`, dann Thomas' Ja zu Push, Merge und Tag.
 
 ## Erster Start am Fernseher: God of War Ragnarök (Thomas 23.12. 21:57, `claude/ein-aus-04`)
@@ -87,8 +92,8 @@ Das Wort für Ⓑ kommt jetzt aus derselben Regel wie der Druck (`PadRules.back`
 **Menü im Spiel zu groß:** Zwei Vergrößerungen lagen übereinander. Die Maße des Menüs sind schon die eines Fernsehers, dazu kam die Textstufe für
 Fernseher (1,35). Auf 1080p ist es ein Drittel des Bildes breit.
 Thomas hat die Karte oben rechts gewählt (22:54, `docs/ENTWURF-OVERLAY.md` Abschnitt 10).
-- [ ] Geschrieben: ein Viertel der Breite, eine Liste, keine Kästen. „Bildschirmfoto“ nur mit der Erlaubnis, „Gilt ab dem nächsten Start.“
-      nur unter dem, was gerade geändert wurde. Noch bauen, ansehen, am Fernseher zeigen.
+- [ ] Gebaut und eingespielt: ein Viertel der Breite, eine Liste, keine Kästen. „Bildschirmfoto“ nur mit der Erlaubnis, „Gilt ab dem nächsten Start.“
+      nur unter dem, was gerade geändert wurde. Vom Sofa ansehen (Live-Runde, Schritt 4).
 - [ ] Die Erlaubnis für Bildschirmfotos gibt man in Einstellungen › Controller › Im Spiel (`ScreenshotAccess`, gebaut 24.12.). Live ansehen: macOS fragt,
       nach der Erlaubnis steht im Menü des Spiels „Bildschirmfoto“.
 
@@ -232,7 +237,7 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
       (#1123, #1150: Wines Fensterbild). Das Leeren (`direct.clear`) wirkt, half hier aber nicht.
 - [ ] **Neuer Verdacht: Bildformat oder Farbraum von D3DMetal.** Zwei Versuche in `wrapper/game-window.m`, nur in Prozessen mit D3DMetal, je ein versteckter
       Schalter: `direct.tryColour` (Bild ohne Farbraum), `direct.tryFormat` (10 Bit in macOS' eigener Reihenfolge, BGR10A2; Rot und Blau können dabei
-      vertauscht sein, also erst selbst mit Bild ansehen). Geschrieben, noch nicht übersetzt. Was hilft, wird eine Regel ohne Schalter.
+      vertauscht sein, also erst selbst mit Bild ansehen). Eingespielt seit 470674fa, beide aus, noch in keinem Spiel gelaufen. Was hilft, wird eine Regel ohne Schalter.
 - [ ] **60 Bilder fest in God of War ohne jedes Limit** („Am schnellsten“, `FrameRateLimit=0`, `Vsync=Off`): Am Fernseher liegt es nicht, Sandrock lief dort mit
       137 bis 168. Entweder hält Composited den Takt (das Spiel wartet auf ein freies Bild), oder das Spiel bremst selbst. Die Messung `play.frames` schreibt
       dafür jetzt auch, wie oft das Spiel ein Bild verlangt und wie lange es darauf wartet. Bisher kam ohne Vsync 74 s lang gar keine Zeile.
@@ -462,15 +467,19 @@ Entwurf: `docs/ENTWURF-SMARTER-START.md`, Abschnitt 12. Nichts wurde dafür gest
 - [x] **Zählung „jedes Spiel ohne sich selbst“** in `tests/StartGuessTest`: 18 von 22 gegen 21 von 22 in der gewohnten Zählung. Es
   fallen Just Cause 4 und Overwatch (R2b ruht auf genau diesen beiden) und It Takes Two (die Grenze 4.26 in R1). Untergrenze 18.
 - [x] **Offene Vorhersagen für nie gestartete Spiele** in `fixtures/blind.json`: ASTRONEER, Palworld, God of War Ragnarök, Anno 2070,
-  Die Siedler 7. Hydroneer als belegter blinder Treffer (d3dmetal, 22.12.). Blind jetzt 2 von 3.
+  Die Siedler 7. Hydroneer als belegter blinder Treffer (d3dmetal, 22.12.), dazu God of War Ragnarök (d3dmetal, 23.12.).
+  Blind jetzt 3 von 4, vier Vorhersagen sind offen.
 - [x] **Messspiele veralten nicht mehr unbemerkt:** `tests/StartGuessProbe/drift.py` hält die Fixtures gegen die installierten Spiele.
   OxyRail (DirectX 11 und 12 seit 21.12., Weg `dxmt -force-d3d11`), REANIMAL und Far Cry 3 nachgeführt.
 - [x] **Installationsprogramme zählen nicht als Spielprogramm** (`GameAnalysis.inInstallerFolder`). Bei Batman und Far Cry 3 war eines
-  das größte Programm im Ordner; Breite und Engine-Version wären von dort gekommen.
+  das größte Programm im Ordner; Breite und Engine-Version wären von dort gekommen. Die Breite stimmte bei beiden nur zufällig; zwei erfundene Ordner in
+  `GameAnalysisTest` zeigen den Fehler in beide Richtungen.
 - [x] **Unity ohne `UnityPlayer.dll`** (vor 2017.2) am Datenordner erkannt (`GameAnalysis.hasUnityData`). „Hold the door!“ stand als
-  „other“ mit OpenGL da.
+  „other“ mit OpenGL da. Neues Verhalten ohne Spielstart: Für ein so erkanntes Spiel wächst die Leiter von DXMT allein auf DXMT, DXVK und D3DMetal, der erste Weg
+  bleibt. Gedacht war es für 0.4.1, zusammengeführt am 23.12. und seitdem in jeder Kette.
+- [ ] Ein Unity-Spiel vor 2017.2 ohne VR starten und ansehen, ob Unitys Einstellfenster richtig behandelt wird. Auf diesem Mac ist keines installiert.
 - [ ] **Live, in dieser Reihenfolge** (Vorhersagen stehen schon in `blind.json`, nach dem Start nur `works`, `fails`, `proof` eintragen):
-  Palworld (d3dmetal nach R1, danach `dxmt -dx11` für R7), God of War Ragnarök (d3dmetal), Just Cause 4 auf dxmt mit Blick ins Bild
+  Palworld (d3dmetal nach R1, danach `dxmt -dx11` für R7), Just Cause 4 auf dxmt mit Blick ins Bild
   (Tessellation, siehe unten), ASTRONEER (d3dmetal; vorher Steams Lizenzfenster annehmen, Thomas), Gunman Contracts (macht den weichen
   Beleg hart).
 - [ ] **Just Cause 4 bringt Shader für Tessellation mit** (7 Hull-, 29 Domain-, 10 Geometrie-Shader in `ShadersDX11_F.shader_bundle`,

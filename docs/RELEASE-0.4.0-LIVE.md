@@ -1,49 +1,63 @@
 # 0.4.0: was vor dem Release live zu sehen sein muss
 
-Stand 24.12.2026. Auszug aus `LIVETEST-0.4.md` (210 offene Punkte), sortiert danach, wer es sehen kann. Alles, was hier nicht steht, wartet bis
-nach 0.4.0. Einzelheiten zu einem Punkt stehen dort im genannten Abschnitt.
+Stand 24.12.2026. Bei Thomas steht nur, was seine Augen, Ohren oder Hände braucht. Was im Protokoll steht oder sich zeichnen lässt, prüft der
+Coordinator. Alles, was hier fehlt, wartet bis nach 0.4.0 (`LIVETEST-0.4.md`). Fällt ein Schritt durch, wird der Fehler behoben, oder der Satz dazu
+geht aus `release-notes/v0.4.0.md` heraus.
 
-## Thomas, eine Runde am Fernseher (rund 30 min, mit Controller)
+## Thomas, am Fernseher mit dem Controller (sieben Schritte, rund 15 min)
 
-| | Tun | Sehen |
+Ein Durchgang in dieser Reihenfolge, nichts muss vorher eingestellt werden. Auf Thomas' Mac ist „Konsolenmodus am Fernseher“ an, er kommt also ohne Frage.
+
+| | Tun | Sehen, hören, fühlen |
 |---|---|---|
-| 1 | God of War Ragnarök zum ersten Mal starten | Vorhang bleibt bis zum Spiel, Bild im Vollbild, Ton am Fernseher, Controller reagiert. **23.12.: Bild und Controller gut, stabil.** Offen: die PlayStation-Seite schiebt sich beim Start vor, Kästchen an hellen Lichtern |
-| 2 | Im Spiel L3 und R3 halten | Nightforges Menü als kleine Karte oben rechts; „Spiel beenden“ und „Zu Nightforge“ sind ganz zu lesen und mit dem Pad erreichbar |
-| 3 | Dort Ton leiser, stumm, Foto | Wirkt am Fernseher; das Foto zeigt das Spiel |
-| 4 | Spiel über das Menü beenden | Nightforge wieder im ganzen Bildschirm, kein Schreibtisch, kein Mauszeiger (J1, J4) |
-| 5 | Startseite, Bibliothek, Einstellungen, Update-Liste von der Couch lesen | Nichts abgeschnitten, alles lesbar (J6, G) |
-| 6 | Ein/Aus-Knopf neben der Uhr, dann Ⓑ | Blatt in der Mitte, mit dem Pad zu bedienen (A4) |
-| 7 | Fernseher abziehen und wieder anstecken, Konsolenmodus aus | Einmal die Frage „Konsolenmodus?“ (J2) |
-| 8 | Konsolenmodus aus | Ton wieder am vorigen Gerät (J5) |
-| 9 | Konsolenmodus einschalten, dann Nightforge neu starten | Eröffnung: Das N wandert an seinen Platz, jede Taste beendet sie. Nichts ruckelt |
-| 10 | Startseite: Stick links und rechts, dann halten | Bild und Name wechseln mit, die Reihe gibt am Rand nach, der Controller stößt weich an |
-| 11 | Ein Spiel starten und beenden | Dasselbe Bild von der Startseite bis ins Spiel und zurück |
-| 12 | Auf einem Spiel die Spielseite öffnen, mit ↓ bis ganz unten und mit ↑ zurück | Alles lesbar, nichts unter den Tastenhinweisen |
-| 13 | Einstellungen, L1 und R1 | Die Bereiche links wechseln, die Erklärung steht unten |
-| 14 | Fünf Minuten nichts tun, dann eine Taste | Schwarz mit Uhr und N; die Taste holt nur die Seite zurück |
+| 1 | Nightforge öffnen, dann den Fernseher anstecken | Der Konsolenmodus kommt von selbst. Die Eröffnung läuft ohne Ruckeln: Das N wandert an seinen Platz |
+| 2 | Startseite: Stick links und rechts, auch halten. Dann Bibliothek und Einstellungen, überall einmal ganz nach unten und zurück | Vom Sofa lesbar, nichts abgeschnitten, nichts ruckelt. Der Stoß im Controller am Ende der Reihe ist angenehm |
+| 3 | God of War starten | Das Bild der Startseite bleibt, bis das Spiel da ist, kein Schreibtisch dazwischen. Ton aus dem Fernseher |
+| 4 | Im Spiel L3 und R3 halten, die Karte ansehen, dort „Spiel beenden“ | Karte vom Sofa lesbar. Danach wieder dieselbe Startseite, kein Schreibtisch, kein Mauszeiger |
+| 5 | Hogwarts Legacy starten, bis das Menü da ist, und beenden | Das Spiel bleibt auf dem Fernseher und springt nicht aufs MacBook |
+| 6 | Palworld zum ersten Mal starten, die Lizenz selbst mit dem Controller bestätigen | Geht das ohne Maus? Kommt danach das Spiel? |
+| 7 | Konsolenmodus im Ein/Aus-Menü neben der Uhr ausschalten | Ton wieder am vorigen Gerät |
 
-Wenn es sich ergibt: ein Spiel kaufen oder ein kostenloses holen, es soll nach der Rückkehr zu Nightforge sofort da sein.
+**Wenn du magst, hält den Release nicht auf:** God of War im Haus am Lagerfeuer (Ruckler, mit Messung, vorher kurz Bescheid sagen); „Mac schlafen legen“ und
+mit dem Controller wieder aufwecken; ein kostenloses Spiel im Browser holen und nachsehen, ob es nach der Rückkehr da ist.
+
+## Coordinator, aus dem Protokoll dieser Runde
+
+- [ ] Zu 1 und 7: „a TV is connected, it starts by itself“ und „sound to the TV's output“ (beides schon am 23.12. im Protokoll), neu „Console mode off: sound back to“
+      (J3, J5). Die Frage „Konsolenmodus?“ beim Anstecken (J2) kommt hier nicht, weil der Schalter an ist; ihre Regel hält `ConsoleModeTest`.
+- [ ] Zu 3 bis 5: Vorhang bis zum ersten Bild; nach dem Spiel ganzer Bildschirm (J1); Zeiger weggeräumt oder dem Spiel überlassen (J4); bei Hogwarts „Full screen
+      GameUserSettings.ini: 1920×1080“.
+- [ ] Zu 6: der Weg nach R1 (`d3dmetal`), danach `works`, `fails` und `proof` in `tests/StartGuessTest/fixtures/blind.json`.
 
 ## Coordinator, ohne Thomas
 
-- [ ] **Erster Start von Nightforge** mit leerem Benutzerordner bis zur Anmeldung bei Steam (A5; das Kennwort für Rosetta entfällt hier).
+Sobald die macOS-Frage auf dem Bildschirm beantwortet ist. Spiele starten nur, wenn er den Mac nicht braucht.
+
+- [ ] **Konsolenmodus am MacBook-Bildschirm:** Ein/Aus-Blatt (Taste M, Esc), Einstellungen mit allen vier Bereichen, Spielseite bis unten und zurück, Ruhebild nach
+      fünf Minuten. Die Seiten in Fernsehergröße zeichnen `ConsoleRenderTest`, `MenuTextTest` und `TextScaleRenderTest` bei jeder Kette.
 - [ ] **Spielstarts mit dem fertigen Stand**, je bis eine Minute nach dem Bild: REANIMAL, Wukong Benchmark, Deliver Us Mars, Kingdom Come, Hogwarts
-      Legacy, My Time at Sandrock, ABZU, The Forest, Valheim (Mac). REANIMAL und Kingdom Come dabei ohne gespeicherten Weg (H2).
+      Legacy, My Time at Sandrock, ABZU, The Forest, Valheim (Mac). REANIMAL und Kingdom Come dabei ohne gespeicherten Weg (H2). Mit 5bf7aaa0 liefen am 24.12.
+      REANIMAL, Wukong, Kingdom Come, Hogwarts Legacy und Sandrock.
 - [ ] **Spielwechsel** D3DMetal, dann DXMT, dann wieder D3DMetal: Steam startet nur neu, wenn der Grund im Protokoll steht (F).
+- [ ] **Erster Start von Nightforge** mit leerem Benutzerordner bis zur Anmeldung bei Steam, dabei die kleine Tour (A5; das Kennwort für Rosetta entfällt hier).
 - [ ] **Gegenprobe Anti-Cheat ohne Start:** Counter-Strike 2 nennt den Grund auf der Spielseite und bietet keinen Weg an (H10).
-- [ ] **Startseite:** Gratisspiel im Fenster und im Vollbild; Einstellungen: vier Reiter, gleich hoch.
-- [ ] **Update-Liste** während eines echten Updates, sobald eines wartet (A6: Knopf, Ring, Prozent, Abbrechen).
-- [ ] **Epic und GOG im Hintergrund:** Update beginnt, hält an, wenn ein Spiel startet (A6 (1), (2), (5)), sobald eines wartet.
-- [ ] **Selbsttest der Grafikwege** mit der `way-check.exe` aus dem GitHub-Lauf.
+- [ ] **Startseite:** Gratisspiel im Fenster und im Vollbild.
+- [ ] **Update-Liste** während eines echten Updates, und **Epic und GOG im Hintergrund** (beginnt, hält an, wenn ein Spiel startet), sobald eines wartet (A6).
 - [ ] **Update von 0.3.7 auf den Kandidaten** mit einer Kopie der Einstellungen: „Ausgewogen“ wird „Automatisch“, der Hinweis kommt einmal (G).
+- [ ] **Selbsttest der Grafikwege** mit der `way-check.exe` aus dem GitHub-Lauf, nach dem Merge auf `main`. Mit der eigenen lief er am 23.12. (alle drei Wege in Ordnung).
 
-## Braucht Geräte oder einen Neustart, hält den Release nicht auf
+**Am Fernseher, solange er nach Thomas' Runde noch an ist:** MacBook-Display beim Spielen aus und nach einem harten Ende zurück (`lid-probe`, erst danach darf
+der Schalter `console.macScreenOff` an), Mafia II, Valheim, Tomb Raider und Dying Light im Vollbild.
 
-- Beim Anmelden öffnen, mit Ab- und Anmelden (A8); Laufwerk für Spiele vorbereiten, leerer Stick (A9); ein zweiter echter Bildschirm neben dem
-  Vorhang; Akku statt Netzteil (A6 (6)).
+## Hält den Release nicht auf
+
+- Braucht Geräte oder einen Neustart: beim Anmelden öffnen (A8), leeres Laufwerk einrichten (A9), Akku statt Netzteil (A6 (6)).
+- Bildschirmfoto im Menü des Spiels: braucht einmal die Erlaubnis von macOS (Einstellungen › Controller). Der Versionstext nennt es nicht.
+- Leistungsanzeige im laufenden Spiel (I2, I9): Der Versionstext nennt sie nicht.
+- „Direkt aufs Display“: Messrunde und Versuch laufen für sich (`TODO.md`).
 
 ## Nach 0.4.0
 
 - Pakete und Messrunden (B, C, F), D3DMetal 4 gegen 3.0, Shader-Vorbereitung, Overwatch-Speicher, DXMT 0.81.
-- VR (D), Ubisoft Connect (H3), Leistungsanzeige im laufenden Spiel mit dem neuen Grafikpaket (I2, I9).
+- VR (D), Ubisoft Connect (H3).
 - Battle.net einrichten und Epic in der Suche: beide Schalter bleiben in 0.4.0 aus.

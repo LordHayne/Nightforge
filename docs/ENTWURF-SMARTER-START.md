@@ -172,7 +172,7 @@ der Korrektur, nicht für 0.3.x. R7 ist bei Palworld in den Dateien bestätigt, 
 
 **Nachmessung 23.12.2026 (`smart-start-04`):** Die Quote bleibt 21 von 22. Neu daneben: „jedes Spiel ohne sich selbst“ **18 von
 22** (eine Regel zählt für ein Spiel nur, wenn zwei andere sie tragen) und blind **2 von 3** mit fünf offenen Vorhersagen für nie
-gestartete Spiele. Stand, Lücken und die Starts, die am meisten verraten: Abschnitt 12.
+gestartete Spiele (am selben Abend kam God of War Ragnarök als Treffer dazu: 3 von 4, vier offen). Stand, Lücken und die Starts, die am meisten verraten: Abschnitt 12.
 
 ### 2.6 Kommt die Selbstheilung an? (20.12., `claude/backlog-a-04`, `tests/StartJourneyTest`)
 
