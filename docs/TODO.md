@@ -113,6 +113,16 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
 - [ ] **Auswahl ging verloren** (24.12. 00:15): Thomas wählte in den Spiel-Einstellungen 60, gespeichert war nichts, der Start lief mit 30. ○ verwirft ohne
       Nachfrage, „Sichern“ ist leicht zu übersehen. Vorschlag für Thomas: sofort speichern wie in den Einstellungen, ohne „Sichern“ und „Abbrechen“.
 
+**Konsolenmodus von vorn bis hinten** (Thomas 24.12. 01:30): Sofa-Test, Funde und Liste nach Wirkung in `docs/PLAN-KONSOLENMODUS-0.4.md`.
+- [ ] **Hinweise nur beim fokussierten Eintrag** (Thomas 01:34, zugesagt 01:35): Zeilen zeigen Titel und Wert, die Erklärung erscheint beim Fokus oder unter der
+      Maus. Warnungen und Zustände bleiben immer sichtbar. Erst Einstellungen und Spiel-Einstellungen, dann der Rest.
+- [ ] **Kleine Tour beim allerersten Start** (Thomas 01:34, zugesagt 01:35): vier bis fünf Stationen nach „Willkommen bei Nightforge“, mit Ⓑ zu überspringen,
+      später aus den Einstellungen wieder aufzurufen, ohne neuen Schalter.
+- [ ] **Spielberichte leichter teilen**: Vorschlag in `docs/VORSCHLAG-SPIELBERICHTE.md`. Nie von selbst, nur nach Senden und Bestätigen. Thomas entscheidet.
+- [ ] **Fokus scrollt mit** (Thomas 01:28): behoben an einer Stelle für alles, was scrollt (`PadFocus.follow`), auch für Formulare, deren Zeilen es erst gibt,
+      wenn sie ins Bild kommen. Live ansehen: Einstellungen › Erweitert nur mit dem Steuerkreuz bis ganz unten und zurück.
+- [ ] **Einstellungen:** Pfade unter „Erweitert“ heller und in der Mitte gekürzt, Tab „Controller“ so breit wie die anderen (Thomas 01:30 und 01:33). Live ansehen.
+
 **Oberfläche am Fernseher** (Thomas 24.12. 00:20 bis 00:28; Linie: klein und elegant vor effektvoll):
 - [x] Obere Leiste „eine Nuance größer“: 12 %, Symbole 30 % (dort wuchs bisher nur die Schrift). Am Mac unverändert (`BarSize`, `TextLevels.bar`).
 - [ ] Fußleiste klebte an der Bilderreihe: Sie steht jetzt in der Mitte ihres Streifens, Spielseite, Bibliothek und Launcher enden mit Abstand darüber
