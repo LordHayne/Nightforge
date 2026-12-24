@@ -6159,3 +6159,13 @@ Befunde, Belege und die Startliste stehen in `docs/AUDIT-0.4-START.md`. Hier nur
 - [x] Spielmenü: In der Download-Zeile nur den Namen kürzen, nicht die Restzeit („Kingdom Come: D…och 1 Std., 30 Min.“).
 - [x] `HintBar`: VoiceOver liest Taste und Wort zusammen.
 - [ ] Nach 0.4.0: Epics Grund bei einer abgelehnten Anmeldung übersetzen.
+
+## Audit 0.4: Downloads, Updates und Käufe (24.12., `docs/AUDIT-0.4-DOWNLOADS.md`)
+
+- [ ] Live, 10 min: Epic und GOG mit je zwei Downloads, WLAN aus und an, dann Internet weg bei stehendem WLAN (Ablauf 1). Erst das zeigt, ob
+      `DownloadLine` die Zeilen der Ladeprogramme ohne Internet erkennt.
+- [ ] Live, 15 min: Steam-Download auf ein volles Laufwerk, Platz schaffen, „Weiter laden“ (Ablauf 2).
+- [ ] Live, je 5 min: Abmelden und Laufwerk abziehen während eines Downloads (Abläufe 4 und 5), Epic nach einem Neustart fortsetzen (Ablauf 3).
+- [ ] Thomas: Soll neben „Pausiert“ der Grund stehen („kein Internet“, „T7 anschließen“)? Empfehlung: ja, nach 0.4.0.
+- [ ] Nach 0.4.0: Der zweite in der Schlange steht als „Wird vorbereitet …“ da, obwohl er wartet.
+- [ ] Niedrig: Steams „Laden“ ohne Spiele-Engine sagt nichts (`SteamStore.install`).
