@@ -115,9 +115,12 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
 
 **Konsolenmodus von vorn bis hinten** (Thomas 24.12. 01:30): Sofa-Test, Funde und Liste nach Wirkung in `docs/PLAN-KONSOLENMODUS-0.4.md`.
 - [ ] **Hinweise nur beim fokussierten Eintrag** (Thomas 01:34, zugesagt 01:35): Zeilen zeigen Titel und Wert, die Erklärung erscheint beim Fokus oder unter der
-      Maus. Warnungen und Zustände bleiben immer sichtbar. Erst Einstellungen und Spiel-Einstellungen, dann der Rest.
-- [ ] **Kleine Tour beim allerersten Start** (Thomas 01:34, zugesagt 01:35): vier bis fünf Stationen nach „Willkommen bei Nightforge“, mit Ⓑ zu überspringen,
-      später aus den Einstellungen wieder aufzurufen, ohne neuen Schalter.
+      Maus. Warnungen und Zustände bleiben immer sichtbar. Einstellungen und Spiel-Einstellungen sind gebaut (`claude/hinweise-tour-fertig-04`,
+      `RowHint.swift`, eine feste Zeile am Fuß des Blatts, `tests/RowHintTest`); offen: der Rest der Oberfläche und die Live-Probe mit Pad und Maus.
+- [ ] **Kleine Tour beim allerersten Start** (Thomas 01:34, zugesagt 01:35): gebaut auf `claude/hinweise-tour-fertig-04` (`Tour.swift`, `TourView.swift`,
+      `tests/TourTest`): fünf Stationen über der Startseite nach dem ersten Start, ✕ weiter, ○ überspringt, wieder unter Einstellungen › Über; wer
+      Nightforge schon eingerichtet hat, bekommt sie nicht von selbst. Offen: live mit Controller, Maus und VoiceOver (ein frischer Erststart oder
+      „Die Tour noch einmal zeigen“). Zu entscheiden: ohne Controller sagt Station 3, dass das Menü im Spiel einen Controller braucht.
 - [ ] **Spielberichte leichter teilen**: Vorschlag in `docs/VORSCHLAG-SPIELBERICHTE.md`. Nie von selbst, nur nach Senden und Bestätigen. Thomas entscheidet.
 - [ ] **Fokus scrollt mit** (Thomas 01:28): behoben an einer Stelle für alles, was scrollt (`PadFocus.follow`), auch für Formulare, deren Zeilen es erst gibt,
       wenn sie ins Bild kommen. Live ansehen: Einstellungen › Erweitert nur mit dem Steuerkreuz bis ganz unten und zurück.
