@@ -647,6 +647,7 @@ Ragnarök, 23.12.): Sonys Zusatzprogramm wird weggelassen, das Bild bleibt beim 
   - **Stand** (`claude/ux-roadmap-next`, teilweise):
     - **Wechsel Windows ↔ Mac-Version:** Haben beide Seiten Spielstände und die zuletzt gespielte Version die neueren, fragt ein Sheet vor dem Start: „Mit welchem Spielstand willst du weiterspielen?“. Zur Wahl stehen die Windows-Version (Heute, 14:02, Abzeichen „Neuer“) und die Mac-Version (Gestern). Die neuere ist vorausgewählt (↩/A); Esc/B behält den eigenen.
     - **Übernehmen:** Zuerst kommen alle eigenen Stände dieser Version nach `Backups/<Spiel>-saves-<Zeit>/<Version>/`. Klappt das nicht, bleibt alles unverändert. Danach hat der Ordner genau die Stände der anderen Version.
+    - **Der richtige Windows-Ordner** (25.12., `claude/dateien-rest-04`): Auf Macs, die mit winecx eingerichtet wurden, suchte Nightforge die Windows-Stände unter dem falschen Benutzer. Behoben für alle Arten von Prefix; je Spiel wird einmal nachgesehen, was dadurch liegen blieb. Epic sichert jetzt auch vor dem allerersten Abgleich.
     - Gleiche Dateien auf beiden Seiten lösen nichts aus. `SaveTransfer.newerElsewhere` / `takeNewer`, Test in `tests/MacVersionTest/`.
     - „Komplett entfernen“ (4.3) nimmt diese Sicherungen mit nach „Dokumente“.
     - Offen: Steam-Cloud-Konflikt – Steams eigenes Fenster nach vorne holen und sagen, was zu tun ist. Dafür braucht es einen echten Konflikt zum Ausprobieren.
