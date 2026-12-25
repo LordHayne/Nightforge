@@ -22,6 +22,7 @@ struct SaveTransferEdgeTest {
         fileWhereAFolderIs()
         firstAndLaterStarts()
         allOrNone()
+        startAfterAFailedCopy()
         gamesUser()
         everyPrefix()
         wrongPlaceBefore()
@@ -56,6 +57,33 @@ struct SaveTransferEdgeTest {
         try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: closed)
         let whole = SaveTransfer.carryOver(to: .mac, rules: world.rules, places: world.places)
         check(whole == 3 && names.allSatisfy { world.read(world.mac.appendingPathComponent($0)) == $0 }, "the next start takes all three (\(whole))")
+    }
+
+    /// The same through the start itself: one whose copy failed isn't noted as seen, or no later start would look again.
+    static func startAfterAFailedCopy() {
+        for besideOnly in [false, true] {
+            let world = SaveWorld()
+            defer { world.cleanUp() }
+            let defaults = TestDefaults.suite("saves-failed-\(besideOnly)")
+            Kind.crossoverAlone.make(in: world.places.prefix)
+            let games = windowsSaves(world, user: "crossover")
+            // The Mac's saves, or those an earlier Nightforge put where no game looks.
+            let source = besideOnly ? windowsSaves(world, user: "Jörg") : world.mac
+            let names = ["a.sav", "b.sav"]
+            for name in names { world.write(name, to: source.appendingPathComponent(name)) }
+            let closed = source.appendingPathComponent("b.sav").path
+            defaults.set("mac", forKey: "saves.lastVersion.7")
+            try? FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: closed)
+            check(start(.windows, world, defaults) == 0 && world.read(games.appendingPathComponent("a.sav")) == nil, "nothing came over (\(besideOnly))")
+            for platform in [Platform.windows, .mac] {
+                check(SaveTransfer.isSwitch(appID: 7, platform: platform, places: found(in: world), defaults: defaults),
+                      "a start of the \(platform.rawValue) version looks once more (\(besideOnly))")
+            }
+            try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: closed)
+            check(start(.windows, world, defaults) == 2 && names.allSatisfy { world.read(games.appendingPathComponent($0)) == $0 },
+                  "the next start takes them all (\(besideOnly))")
+            check(!SaveTransfer.isSwitch(appID: 7, platform: .windows, places: found(in: world), defaults: defaults), "and then it's done (\(besideOnly))")
+        }
     }
 
     static func backupInTheWay() {
