@@ -203,6 +203,14 @@ struct StartingValuesTest {
         check(!session("slow-other", log: lines.replacingOccurrences(of: "] Slow:", with: "] Other:")), "another game's lines say nothing")
         check(!session("slow-held", held: true, log: lines) && !session("slow-hot", hotLater: true, log: lines), "a Mac that was held back or got hot says nothing about the game")
 
+        let twice = TestDefaults.suite("slow-twice")
+        for (log, slow, message) in [(lines, true, "slow"), ("", true, "a start that never got to a steady minute says nothing"),
+                                     (lines.replacingOccurrences(of: ": [0-9.]+ FPS", with: ": 60.0 FPS", options: .regularExpression), false, "and one that kept up takes it back")] {
+            SlowPlay.recordStart(game: game, logMark: 7, limit: 60, held: false, defaults: twice)
+            SlowPlay.learn(game: game, installDir: folder, defaults: twice) { _ in log }
+            check(SlowPlay.wasSlow(game, defaults: twice) == slow, message)
+        }
+
         var remedy = setting(values: ["ScalerQuality": "Performance"], untouched: ["ScalerQuality": "Native"])
         remedy.whenSlow = true
         let world = World("remedy")

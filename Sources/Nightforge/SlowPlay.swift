@@ -39,13 +39,15 @@ enum SlowPlay {
         save(session, game, defaults)
     }
 
-    /// Reads the last session, once. A slow one is kept until its remedy has been looked at (`wasSlow`).
+    /// Reads the last session, once: slow or not is what the last one that says anything was (`wasSlow`). One that kept up takes
+    /// an older slow one back, or a remedy that comes with a later list would answer an evening long gone.
     static func learn(game: GameID, installDir: URL, defaults: UserDefaults = .standard, log: (UInt64) -> String = { GameLog.text(since: $0) }) {
         guard let session = session(game, defaults) else { return }
         defaults.removeObject(forKey: sessionKey(game))
         guard !session.held, session.limit > 0 else { return }
         let rates = FramePacing.rates(in: log(session.mark), programs: Set(Engine.executables(in: installDir)))
-        guard isSlow(rates: rates, limit: session.limit) else { return }
+        guard !rates.isEmpty else { return }
+        guard isSlow(rates: rates, limit: session.limit) else { return defaults.removeObject(forKey: slowKey(game)) }
         defaults.set(true, forKey: slowKey(game))
         let slow = rates.filter { $0 < Double(session.limit) * share }
         GameLog.note("Slow play: \(slow.count) of \(rates.count) minutes under \(session.limit) FPS last time, the slowest at \(Int(slow.min() ?? 0))")
