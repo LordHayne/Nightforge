@@ -89,6 +89,17 @@ Ab 01:01 fiel God of War von 60 auf 28 bis 54 Bilder je Minute (Kampf gegen Thor
       - Drei langsame Minuten, über den Abend verstreut, sind Ladezeiten. Sie zählen nur noch innerhalb von zehn Minuten.
       - Ein kurzer Blick ins Menü löschte den Befund, und ein Mittel ohne Wirkung galt als verbraucht. Jetzt nehmen erst zehn gute Minuten ihn zurück, und mehrere Mittel sind Stufen: nach jeder langsamen Sitzung eine.
 - [x] **Selbst gewählte Stufen bleiben, auch nach einer langsamen Sitzung** (entschieden von Heinzel, 25.12., nach Thomas' Linie: Automatik ohne Gebastel, aber nie über seinen Kopf hinweg). So ist es gebaut.
+- [x] **Drei Spuren aus Spielerberichten geprüft** (Heinzel, 25.12.; MacGamingDB mit acht Berichten, AppleGamingWiki; ohne Spielstart, Probe in `docs/probes/f16c`). Keine erklärt die 6 Bilder:
+      | Spur | Befund |
+      |---|---|
+      | F16C | Läuft richtig: alle 65.536 Halbwerte stimmen, auf macOS und in unserem Wine. Lesen (`vcvtph2ps`) 0,3 bis 0,7 ns je Befehl, schnell. Zurückschreiben (`vcvtps2ph`) 6,6 ns, also langsam, aber im Spiel gibt es davon nur vier Stellen. Alle 15 Stellen zusammen: drei kleine Umrechner und zwölf in Rechenschleifen, die nach dem Hall-Effekt der Tonmischung aussehen (Wwise, `AkHalfPrecisionConvolutionEngine` steht im Programm) |
+      | AVX | Ist an, auch an diesem Abend: Die Sitzung begann um 00:19:36 mit „AVX on“, und ohne AVX2 startet das Spiel nicht. Der Bericht über besseren Ton stammt von CrossOver, wo man AVX erst einschalten muss |
+      | MSync | Ist an, für jedes Spiel und an diesem Abend („msync: up and running“ zu Beginn derselben Sitzung) |
+      Der Hall kostet im Nachbau (4 Sekunden, 6 Kanäle) 0,5 von 21,3 ms je Tonblock, mit und ohne F16C. Das Knattern erklärt er damit nicht, die Vermutung bleibt der knappe Puffer von 42,7 ms.
+      Von Einbrüchen auf 6 Bilder berichtet niemand. Ein Spieler mit M4 Pro und 24 GB nennt 1920×1080 auf „High“ ohne Ruckeln, eine Bildrate nennt er nicht.
+- [x] **Dabei gefunden und behoben: Ein Absturz konnte God of War für immer aussperren.** Nach einem Absturz mit „illegal instruction“ nimmt Nightforge dem Spiel AVX weg und merkt sich das, bevor es geholfen hat.
+      God of War lehnt dann jeden Start ab. Jetzt behält ein Spiel AVX, das selbst sagt, dass es ohne nicht läuft (`AVXNeed`, gelesen nur in diesem Fall, 19 ms, nie bei Anti-Cheat). Bei jedem anderen Spiel kommt AVX
+      zurück, wenn ohne AVX kein Weg ein Bild brachte (`Learned.withAVXBack`). `StartRecipeTest`. Im Spiel nicht gesehen, auf Thomas' Mac war kein Spiel so gemerkt.
 - [ ] (später) Beginnt ein Abend gleich in der schweren Szene und bleibt mehr als die Hälfte der Minuten unter 57, halbiert `FramePacing` ein automatisches Limit von 60 beim nächsten Start auf 30, ehe leichtere Werte eine Chance
       hatten. Erst mit gemessenen Werten im Profil lohnt die Reihenfolge „erst leichter, dann halbieren“.
 - [x] **Die Richtigstellung nahm jedem D3DMetal-Spiel seinen Shader-Cache** (gefunden und behoben in der Nacht zum 25.12., eingespielt war `8b814e86`). God of War am Titelbild, `fps=0`, je 60 Sekunden:
@@ -345,8 +356,8 @@ Stand e6f9d092. HDMI-Wechsel, Vollbild, Lizenzfenster und Controller gingen. Das
 - Nebenwirkung: Das Spiel nimmt seine Voreinstellung für das Steam Deck. Auf Linux meldete ein Spieler, dass sich die Kamera dann nicht mit
       der Maus drehen lässt; mit dem Controller spielt das keine Rolle. **Falls** es mit DualSense am Pad abstürzt: Spieler nennen einen fehlenden
       Registry-Wert „ContainerId“ unter `Enum\HID` als Ursache.
-- AVX und F16C: Rosetta bietet beides an, wenn Nightforge AVX einschaltet (eigene Probe). Die geänderte `GoWR.exe`, die AppleGamingWiki für
-      CrossOver nennt, ist nicht nötig.
+- AVX und F16C: Rosetta bietet beides an, wenn Nightforge AVX einschaltet. Die geänderte `GoWR.exe`, die AppleGamingWiki für CrossOver nennt, ist nicht
+      nötig: Ohne AVX2, F16C und FMA lehnt das Spiel den Start ab, und die unveränderte Datei startet hier. Genau gemessen am 25.12., siehe „Spuren aus Spielerberichten“ weiter unten.
 - [x] **Bild ging nach zwei Minuten aus** (Mac auf Akku), und der AV-Receiver schaltete sich ab. Beim Start und im Spiel bleibt das Bild
       an, höchstens eine halbe Stunde nach der letzten Eingabe (`PictureAwake`).
 - [x] **„Nightforge kümmert sich um den Rest“** steht nur noch da, wenn wirklich ein weiterer Start folgt (`NextStart.goesOn`), sonst

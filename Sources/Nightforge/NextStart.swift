@@ -27,6 +27,8 @@ enum NextStart {
         /// What the start was made of. What it had already is no change: a start that didn't offer Rosetta's
         /// AVX – its profile's choice – isn't started again without it. nil: not known, every remedy counts.
         var recipe: StartRecipe?
+        /// The game says itself that it runs on no processor without AVX (AVXNeed): the hint is never taken from it.
+        var needsAVX = false
         /// What the table read from the start (StartDiagnosis.diagnose). For a game with an anti-cheat: from
         /// Wine's log alone, as before – its files aren't looked into.
         var found: [StartDiagnosis] = []
@@ -91,7 +93,7 @@ enum NextStart {
             // A jump out of the Reflex module on D3DMetal itself: the remedy is never applied there, so the same
             // start again would change nothing – on to the next way.
             if diagnosis.id == StartDiagnosis.reflexRule, failed.isOnD3DMetal { continue }
-            if remedy == .noAVX, failed.recipe?.avx == false { continue }
+            if remedy == .noAVX, failed.recipe?.avx == false || failed.needsAVX { continue }
             // A DLL the failed start had off already – its profile's, or Nightforge's for every game – isn't
             // what a start without it would change.
             if case .dllsOff(let dlls) = remedy, let recipe = failed.recipe {
@@ -283,7 +285,7 @@ enum NextStart {
 
     /// The rules whose remedies changed a start before step E: the three things a game says that point to a
     /// way, and what Wine's log says of a missing runtime and an illegal instruction.
-    static let actedBefore: Set<String> = ["refused-switch", "needs-d3d12", "direct3d9", "missing-runtime", "illegal-instruction"]
+    static let actedBefore: Set<String> = ["refused-switch", "needs-d3d12", "direct3d9", "missing-runtime", StartDiagnosis.illegalInstructionRule]
 
     /// `found` with only the remedies that acted before step E. All a game with an anti-cheat gets: its
     /// starts change the way they always did, and no further. The other findings stay as what was seen –

@@ -650,6 +650,29 @@ struct StartRecipeTest {
               && NextStart.after(NextStart.Failed(ladder: hogwarts, index: 0, recipe: plain, found: [found("illegal-instruction", .noAVX)]))
               == .again(Learned(noAVX: true, steps: ["illegal-instruction"]), why: ["illegal-instruction"]),
               "an illegal instruction without the AVX hint on: nothing to take away")
+        // God of War Ragnarök, 25.12.2026: its program asks for AVX2, F16C and FMA. Without the hint it shows its own box.
+        check(NextStart.after(NextStart.Failed(ladder: hogwarts, index: 0, recipe: plain, needsAVX: true, found: [found("illegal-instruction", .noAVX)])) == .way(1, why: nil)
+              && NextStart.after(NextStart.Failed(ladder: hogwarts, index: 0, recipe: plain, needsAVX: true,
+                                                  found: [found("illegal-instruction", .noAVX), found("missing-runtime", .runtimes(["vcrun2019"]))]))
+              == .again(Learned(runtimes: ["vcrun2019"], steps: ["missing-runtime"]), why: ["missing-runtime"]),
+              "a game that says it needs AVX keeps it, and the other remedies still act")
+        let demand = Data("\0not supported\0\0%s requires a CPU that supports these instructions.\n\0 AVX2 %s\n\0 F16C %s\n\0".utf8)
+        check(AVXNeed.isSaid(by: demand) && !AVXNeed.isSaid(by: Data()) && !AVXNeed.isSaid(by: Data(demand.prefix(40)))
+              && !AVXNeed.isSaid(by: Data("Using AVX2 path. SDL_HasAVX CPU supports AVX: %d".utf8)),
+              "a program that refuses a processor without AVX says so; one that only asks for AVX doesn't")
+        let said = FileManager.default.temporaryDirectory.appendingPathComponent("avx-need-\(UUID().uuidString)", isDirectory: true)
+        let bin = said.appendingPathComponent("Game/Binaries/Win64", isDirectory: true)
+        try? FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
+        try? demand.write(to: said.appendingPathComponent("readme.txt"))
+        try? Data("MZ".utf8).write(to: said.appendingPathComponent("Launcher.exe"))
+        check(!AVXNeed.isSaid(in: said), "only the game's programs are read")
+        try? demand.write(to: bin.appendingPathComponent("Game-Win64-Shipping.exe"))
+        check(AVXNeed.isSaid(in: said), "… also where Unreal keeps them")
+        try? FileManager.default.removeItem(at: said)
+        // Tried without AVX on every way, and none had a picture: it goes back on, and only that is forgotten.
+        let without = Learned(dllsOff: ["nvapi64"], runtimes: ["vcrun2019"], noAVX: true, steps: ["illegal-instruction", "missing-runtime"])
+        check(without.withAVXBack == Learned(dllsOff: ["nvapi64"], runtimes: ["vcrun2019"], steps: ["missing-runtime"])
+              && Learned(runtimes: ["vcrun2019"]).withAVXBack == nil, "AVX back on, the other lessons stay")
 
         // MARK: Step E3 – every remedy of the table acts
 

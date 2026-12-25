@@ -1,0 +1,29 @@
+== macOS
+CPUID: AVX 1 F16C 1 FMA 1 AVX2 1
+alle 65536 Halbwerte: 0 falsch gelesen, 0 falsch zurueck
+vcvtph2ps ymm, aus dem Speicher        0.538 ns
+vcvtph2ps xmm, aus dem Speicher        0.297 ns
+vcvtps2ph ymm, in den Speicher         6.521 ns
+vcvtps2ph xmm, in den Speicher         6.583 ns
+vfmadd ymm                             0.696 ns
+vmul+vadd ymm                          1.171 ns
+Vergleich: load+store ymm              0.443 ns
+Vergleich: Umrechnung in C, je Wert    0.630 ns
+== Wine
+CPUID: AVX 1 F16C 1 FMA 1 AVX2 1
+alle 65536 Halbwerte: 0 falsch gelesen, 0 falsch zurueck
+vcvtph2ps ymm, aus dem Speicher        0.675 ns
+vcvtph2ps xmm, aus dem Speicher        0.444 ns
+vcvtps2ph ymm, in den Speicher         6.575 ns
+vcvtps2ph xmm, in den Speicher         6.574 ns
+vfmadd ymm                             0.706 ns
+vmul+vadd ymm                          1.151 ns
+Vergleich: load+store ymm              0.231 ns
+Vergleich: Umrechnung in C, je Wert    1.350 ns
+== reverb
+Hall mit AVX+F16C                  0.544 ms je Tonblock (21,3 ms) = 2.6 %
+Hall ohne F16C (SSE)               0.580 ms je Tonblock (21,3 ms) = 2.7 %
+Zurueckschreiben (vcvtps2ph)       0.010 ms je Tonblock (21,3 ms) = 0.0 %
+== without the hint
+CPUID: AVX 0 F16C 0 FMA 0 AVX2 0
+kein F16C gemeldet, Ende
