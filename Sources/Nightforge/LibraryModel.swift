@@ -490,6 +490,32 @@ final class LibraryModel: ObservableObject {
     }
 
     @Published var rosettaQuestion: RosettaQuestion?
+
+    /// A Windows game was to be downloaded, and there is no game engine (`EngineMissing`).
+    struct EngineQuestion: Identifiable {
+        let name: String
+        var id: String { name }
+    }
+
+    @Published var engineQuestion: EngineQuestion?
+
+    /// "Set Up" in the question: the first start's setup, which fetches what's missing and finds the rest there.
+    func setUpEngine() {
+        engineQuestion = nil
+        goHome()
+        setup.begin()
+    }
+
+    /// A download that couldn't be asked for: the question when only the engine is missing, else what went wrong.
+    func couldNotDownload(_ game: Game, _ error: Error) {
+        if error is EngineMissing {
+            GameLog.note("The download of \(game.name) needs the game engine, which isn't installed: its setup is offered")
+            engineQuestion = EngineQuestion(name: game.name)
+        } else {
+            errorMessage = RosettaSupport.playerText(error)
+        }
+    }
+
     /// The question came without a start this session (`askAboutRosettaOnce`).
     private var rosettaAskedOnce = false
 
@@ -777,8 +803,7 @@ final class LibraryModel: ObservableObject {
         storeSaves[game.gameID] = hasCloud ? .syncing : .noCloud
         guard hasCloud else { return }
         Task {
-            let done = await epic.syncSaves(game, upload: true)
-            storeSaves[game.gameID] = done ? .synced : .failed
+            storeSaves[game.gameID] = await epic.syncSaves(game, upload: true)
         }
     }
 
@@ -4211,7 +4236,7 @@ final class LibraryModel: ObservableObject {
             do {
                 if try await steam.addDemoLicense(game) { reload(quiet: true) }
             } catch {
-                errorMessage = RosettaSupport.playerText(error)
+                couldNotDownload(game, error)
             }
         }
     }
@@ -4412,7 +4437,7 @@ final class LibraryModel: ObservableObject {
                 context.drive = drive
                 try await store(for: game).install(game, context: context)
             } catch {
-                errorMessage = RosettaSupport.playerText(error)
+                couldNotDownload(game, error)
             }
         }
     }
@@ -4618,6 +4643,7 @@ final class LibraryModel: ObservableObject {
         if macSetup != nil { closeMacSetup() }
         errorMessage = nil
         rosettaQuestion = nil
+        engineQuestion = nil
         sessionSummary = nil
         failedLaunch = nil
         if saveChoice != nil { answerSaveChoice(takeNewer: false) }
@@ -4643,7 +4669,7 @@ final class LibraryModel: ObservableObject {
     var openSheets: [String] {
         let sheets: [(String, Bool)] = [("showingOptions", showingOptions), ("showingSettings", showingSettings), ("pendingSpace", pendingSpace != nil),
          ("pendingMove", pendingMove != nil), ("managedLauncher", managedLauncher != nil), ("showsBattleNetInstall", showsBattleNetInstall), ("macSetup", macSetup != nil),
-         ("errorMessage", errorMessage != nil), ("rosettaQuestion", rosettaQuestion != nil), ("sessionSummary", sessionSummary != nil), ("failedLaunch", failedLaunch != nil),
+         ("errorMessage", errorMessage != nil), ("rosettaQuestion", rosettaQuestion != nil), ("engineQuestion", engineQuestion != nil), ("sessionSummary", sessionSummary != nil), ("failedLaunch", failedLaunch != nil),
          ("saveChoice", saveChoice != nil), ("pendingDemoLicense", pendingDemoLicense != nil), ("d3dMetalDialog", d3dMetalDialog != nil),
          ("pendingCloudGame", pendingCloudGame != nil), ("pendingUninstall", pendingUninstall != nil),
          ("pendingLeftoverRemoval", pendingLeftoverRemoval != nil), ("showsPowerMenu", showsPowerMenu),

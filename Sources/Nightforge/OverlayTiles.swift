@@ -332,18 +332,25 @@ enum OverlayRules {
     /// The one to show of `downloads` (in the library's order): one that gets on before one that is paused or waits for room,
     /// which stood there with its percent as if it were loading. Its words are the downloads panel's.
     static func download(of downloads: [Game], rates: [GameID: DownloadRate], storeStopped: Bool) -> OverlayDownload? {
-        func rests(_ game: Game) -> Bool { storeStopped || game.downloadPaused || game.downloadNeedsSpace != nil }
+        func rests(_ game: Game) -> Bool { storeStopped || DownloadLine.words(of: game) != nil }
         func fraction(_ game: Game) -> Double? {
             if case .downloading(let fraction) = game.install { return fraction }
             return nil
         }
         let moving = downloads.filter { !rests($0) }
         guard let game = moving.first(where: { fraction($0) != nil }) ?? moving.first ?? downloads.first else { return nil }
-        let note = game.downloadNeedsSpace != nil ? L10n.t("Paused – not enough space") : game.downloadPaused ? L10n.t("Paused")
-            : storeStopped ? L10n.t("Stopped") : fraction(game) == nil ? L10n.t("Preparing …") : nil
+        let note = reason(DownloadLine.words(of: game)) ?? (storeStopped ? L10n.t("Stopped") : fraction(game) == nil ? L10n.t("Preparing …") : nil)
         return OverlayDownload(name: game.name, fraction: fraction(game) ?? 0,
                                secondsLeft: note == nil ? rates[game.gameID]?.secondsLeft(total: Double(game.sizeOnDisk)) : nil,
                                note: note, others: downloads.count - 1)
+    }
+
+    /// The card is a quarter of the screen: a short reason stands beside the game's name ("no internet", "connect T7"), a
+    /// long one would push the name out and stays with the Downloads list.
+    static let reasonLength = 28
+
+    nonisolated static func reason(_ words: String?) -> String? {
+        words.map { $0.count <= reasonLength ? $0 : L10n.t("Paused") }
     }
 
     /// "62 %" at the end of its row.

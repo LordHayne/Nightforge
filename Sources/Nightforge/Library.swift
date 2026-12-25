@@ -39,8 +39,10 @@ struct Game: Identifiable, Hashable {
     /// Steam stopped its download for lack of disk space: the space it needs for it (download and
     /// unpacking). Steam leaves such a download paused for good, so it waits for the player.
     var downloadNeedsSpace: Int64?
-    /// Steam's download of it is paused (StateFlags 512), by the player or by Steam.
+    /// Steam's download of it is paused (StateFlags 512), by the player or by Steam. Epic's and GOG's: it can't go on now.
     var downloadPaused = false
+    /// Epic's and GOG's downloads: what this one waits for, its turn included (`DownloadLine.standing`).
+    var downloadWait: DownloadLine.Wait?
     /// Installed in a Steam library on a drive that isn't connected (its name, "T7"): plays once
     /// it's plugged in, and must not be downloaded again meanwhile.
     var missingDrive: String?

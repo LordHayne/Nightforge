@@ -371,6 +371,26 @@ import SwiftUI
     await ModelWorld.settle(100)
 }
 
+/// "Download" on a Windows game with no game engine on the Mac: a question with the way to the setup, not silence (audit 0.4, D16).
+@MainActor func downloadWithoutEngine() async {
+    clean()
+    let model = LibraryModel()
+    ModelWorld.steamGame(83, "Installed Here", lastPlayed: 1_700_000_000)
+    await ModelWorld.scan(model)
+    guard var wanted = game(model, "Installed Here") else { return check(false, "the game is listed") }
+    wanted.install = .notInstalled
+    model.steam.engine = { nil }
+    model.download(wanted)
+    await until { model.engineQuestion != nil || model.errorMessage != nil || model.rosettaQuestion != nil }
+    check(model.engineQuestion?.name == "Installed Here" && model.errorMessage == nil, "it's asked, by the game's name: \(model.openSheets)")
+    check(model.openSheets == ["engineQuestion"], "one question: \(model.openSheets)")
+    model.closeAllSheets()
+    check(model.engineQuestion == nil, "a quit closes it")
+    model.couldNotDownload(wanted, EpicError.failed("something else"))
+    check(model.engineQuestion == nil && model.errorMessage == "something else", "any other error is said as before")
+    model.errorMessage = nil
+}
+
 @MainActor func gogGames() async {
     clean()
     try? FileManager.default.removeItem(at: ModelWorld.gogFolder)
@@ -850,6 +870,7 @@ func scansInLine() {
         await twoStores()
         await rules()
         await unpluggedAndFull()
+        await downloadWithoutEngine()
         await gogGames()
         await savesBeforeSwitch()
         await hugeSizes()

@@ -299,7 +299,15 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
 
     /// Why the download of `appName` can't go on now; nil when it can.
     private func wait(for appName: String) -> DownloadLine.Wait? {
-        DownloadLine.wait(signedIn: isConnected && isSignedIn && !leaving, online: online() && !hold.holds(at: Date()), folder: base(for: appName))
+        DownloadLine.wait(signedIn: isConnected && isSignedIn && !leaving, online: online(), held: hold.holds(at: Date()), folder: base(for: appName))
+    }
+
+    /// What each game in line waits for, its turn included. `running`: what an earlier Nightforge's legendary downloads.
+    private func waits(running: Set<String>) -> [String: DownloadLine.Wait] {
+        let loading = Set((running.union(downloads.keys).union(starting)).map { game(ofAddOn: $0) ?? $0 })
+        let line = wanted.filter { game(ofAddOn: $0) == nil && !managedElsewhere($0) }.map { DownloadLine.Place(id: $0, wait: wait(for: $0)) }
+        let busy = !updates.isEmpty || updatingGame != nil || adopting
+        return line.reduce(into: [:]) { $0[$1.id] = DownloadLine.standing($1.id, in: line, loading: loading, busy: busy) }
     }
 
     private func save<T: Encodable>(_ value: T, to file: URL) {
@@ -334,11 +342,12 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
         let progress = await Engine.offMain {
             Dictionary(wanted.map { ($0, Legendary.progress(inLog: Self.logText(for: $0))) }, uniquingKeysWith: { first, _ in first })
         }
+        let waits = waits(running: running ?? [])
         var games: [Game] = []
         var listed = Set<String>()
         for entry in catalog.games {
             listed.insert(entry.appName)
-            games.append(game(entry, install: installed[entry.appName], versions: versions, progress: progress))
+            games.append(game(entry, install: installed[entry.appName], versions: versions, progress: progress, wait: waits[entry.appName]))
         }
         // Installed but not in the list Nightforge has (it was never loaded here): still there.
         for (appName, install) in installed where !listed.contains(appName) {
@@ -383,7 +392,7 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
     }
 
     private func game(_ entry: EpicGame, install: EpicInstall?, versions: [String: String],
-                      progress: [String: Legendary.Progress]) -> Game {
+                      progress: [String: Legendary.Progress], wait: DownloadLine.Wait? = nil) -> Game {
         let folder = install?.path ?? base(for: entry.appName).appendingPathComponent(entry.folder, isDirectory: true)
         let addOns = entry.dlcs ?? []
         // The game and its add-ons download as one, one part after the other.
@@ -406,7 +415,8 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
         game.addOns = addOns.map(\.title)
         if isDownloading {
             game.install = .downloading(job.fraction)
-            game.downloadPaused = wait(for: entry.appName) != nil
+            game.downloadWait = wait
+            game.downloadPaused = wait != nil && wait != .turn
             // What it takes on disk once it's down: legendary's install size, else what Epic said before.
             let unpacked = names.map { progress[$0]?.installSize ?? knownSize($0)?.install ?? (isEmptyAddOn($0) ? 0 : nil) }
             if !unpacked.contains(nil) { game.installedSize = unpacked.reduce(0) { $0 + ($1 ?? 0) } }
@@ -607,7 +617,11 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
     /// The code Epic's sign-in page ends with goes to legendary, which swaps it for its tokens.
     func connect(code: String) async throws {
         let result = try await Legendary.run(["auth", "--code", code], timeout: 60)
-        guard result.status == 0, isSignedIn else { throw EpicError.signInFailed(result.error) }
+        guard result.status == 0, isSignedIn else {
+            let refusal = EpicSignIn.refusal(inLog: result.log)
+            GameLog.note("Epic's sign-in didn't work: \(refusal), \(EpicSignIn.code(inLog: result.log) ?? "no code of Epic's") (code \(result.status))")
+            throw EpicError.signInFailed(refusal)
+        }
         let account = ["displayName": accountName ?? "", "connected": ISO8601DateFormatter().string(from: Date())]
         try? FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
         try? JSONSerialization.data(withJSONObject: account).write(to: Self.accountFile, options: .atomic)
@@ -725,7 +739,7 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
                 if wait == .signedOut, !left { sync = StoreSync(state: .signedOut, lastSuccess: catalog.loaded) }
             } else {
                 // An add-on that lost its connection: "signing in didn't work" would send the player the wrong way.
-                let reason = wait(for: appName) == .offline ? L10n.t("the internet connection was lost") : Legendary.spoken(progress.failure, code: status)
+                let reason = wait(for: appName)?.isConnection == true ? L10n.t("the internet connection was lost") : Legendary.spoken(progress.failure, code: status)
                 giveUp(appName, reason: reason, note: "stopped (code \(status)): \(progress.failure ?? "no reason")")
             }
         } else {
@@ -1129,9 +1143,10 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
     /// Brings the cloud saves up to date: before playing the newer ones from Epic, afterwards this
     /// Mac's. legendary keeps whichever is newer and never overwrites a newer save with an older one.
     @discardableResult
-    func syncSaves(_ game: Game, upload: Bool) async -> Bool {
+    func syncSaves(_ game: Game, upload: Bool) async -> CloudSaves.State {
         let appName = game.gameID.id
-        guard isSignedIn, catalog.games.first(where: { $0.appName == appName })?.cloudSaves == true else { return false }
+        guard catalog.games.first(where: { $0.appName == appName })?.cloudSaves == true else { return .noCloud }
+        guard isSignedIn else { return .failed }
         let direction = upload ? "--skip-download" : "--skip-upload"
         if !upload {
             // legendary goes by time alone and takes this Mac's saves away before it fetches the cloud's.
@@ -1142,7 +1157,12 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
             }
         }
         let result = try? await Legendary.run(["sync-saves", appName, "-y", "--accept-path", direction], timeout: 300)
-        return result?.status == 0
+        guard upload else { return result?.status == 0 ? .synced : .failed }
+        let outcome = Legendary.saveUpload(status: result?.status ?? -1, log: result?.log ?? "")
+        if outcome != .uploaded, outcome != .same {
+            GameLog.note("Epic's saves of \(game.name): not uploaded (\(outcome), code \(result?.status ?? -1))")
+        }
+        return outcome.state
     }
 
     /// A session that ended: for "Continue playing" and the play time.
