@@ -2691,7 +2691,7 @@ enum Engine {
 
     /// `sections` merged into an ini file (`mergingIni`), written only when that changes it.
     private static func mergeIniFile(_ file: URL, _ sections: [(section: String, values: [String: String])]) {
-        let text = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
+        guard let text = iniText(file) else { return }
         let merged = sections.reduce(text) { mergingIni($0, section: $1.section, values: $1.values) }
         guard merged != text else { return }
         try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -3418,13 +3418,23 @@ enum Engine {
                 if setting.whenSlow == true, case .write = step { lighter.insert(file.path) }
                 continue
             }
-            let text = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
+            guard let text = iniText(file) else { continue }
             let merged = mergingIni(text, section: setting.section, values: setting.values)
             guard merged != text else { continue }
             try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
             try? merged.write(to: file, atomically: true, encoding: .utf8)
         }
         return !lighter.isEmpty
+    }
+
+    /// A settings file's text to merge into: empty when there is none yet, nil when the one that's there can't be read as
+    /// UTF-8 (Unreal writes UTF-16 once a name in it isn't ASCII, older games the Windows code page). Taken for empty, the
+    /// player's settings were replaced by Nightforge's few lines.
+    private static func iniText(_ file: URL) -> String? {
+        if let text = try? String(contentsOf: file, encoding: .utf8) { return text }
+        guard FileManager.default.fileExists(atPath: file.path) else { return "" }
+        GameLog.note("\(file.lastPathComponent) can't be read as text: it stays as it is, without Nightforge's settings")
+        return nil
     }
 
     /// A value for an .ini line: control characters and line breaks dropped, which would end the line
