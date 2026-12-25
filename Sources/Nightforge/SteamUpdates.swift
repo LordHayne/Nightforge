@@ -149,6 +149,12 @@ enum SteamAutoUpdate {
         if !games.contains(appID) { defaults.set(games + [appID], forKey: atOnceKey) }
     }
 
+    /// The game is removed: loaded again one day, its manifest is a new one, and the player's own choice in it stays.
+    static func forget(_ appID: Int, defaults: UserDefaults = .standard) {
+        let left = (defaults.stringArray(forKey: atOnceKey) ?? []).filter { $0 != "\(appID)" }
+        if left.isEmpty { defaults.removeObject(forKey: atOnceKey) } else { defaults.set(left, forKey: atOnceKey) }
+    }
+
     /// Puts that "0" back in these libraries, for a Steam that is surely not running; how many got it. A value the player
     /// has set since stays. `wanted`: games whose update the player asked for just now keep their "2" for this start. One
     /// on a drive that's unplugged waits for it.

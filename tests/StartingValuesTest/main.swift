@@ -212,12 +212,17 @@ struct StartingValuesTest {
         check(session("slow-read", log: lines), "read from the log at the next start")
         check(!session("slow-other", log: lines.replacingOccurrences(of: "] Slow:", with: "] Other:")), "another game's lines say nothing")
         check(!session("slow-held", held: true, log: lines), "a Mac that was held back from the start says nothing about the game")
-        // 120 FPS chosen, and played on a TV that shows 60: a steady 60 is all there is to see.
+        // 120 FPS chosen, and played on a TV that shows 60: a steady 60 is all there is to see. And it is enough on any screen: a
+        // limit of 60 becomes 75, 72 or 100 on some, and a game held to 60 by its own menu isn't slow there (final audit, C6).
         let steady = lines.replacingOccurrences(of: ": [0-9.]+ FPS", with: ": 60.0 FPS", options: .regularExpression)
         check(!session("slow-tv", limit: 120, log: steady) && !session("slow-tv-59", limit: 120, refreshRate: 59, log: steady),
               "a game that gives the screen every frame it can show isn't slow, whatever limit was chosen")
-        check(session("slow-tv-fight", limit: 120, log: lines) && session("slow-fast-screen", limit: 120, refreshRate: 120, log: steady),
-              "one that falls behind the TV is, and so is 60 where 120 was chosen and can be shown")
+        for rate in [72, 75, 100, 120, 144] {
+            check(!session("slow-screen-\(rate)", limit: rate, refreshRate: rate, log: steady), "60 held at \(rate) Hz isn't slow")
+            check(session("slow-fight-\(rate)", limit: rate, refreshRate: rate, log: lines), "the fight against Thor is, at \(rate) Hz too")
+        }
+        let film = lines.replacingOccurrences(of: ": [0-9.]+ FPS", with: ": 48.0 FPS", options: .regularExpression)
+        check(session("slow-tv-fight", limit: 120, log: lines) && !session("slow-48", limit: 60, refreshRate: 48, log: film), "one that falls behind the TV is slow, one that fills a 48 Hz screen isn't")
         check(session("slow-unknown", limit: 60, refreshRate: 0, log: lines), "a screen without a rate: the limit alone counts")
         // Nothing is drawn while Nightforge's overlay holds the game, and the minute counts on: 58.3 FPS stood in God of War's log
         // on 25.12.2026 for 1.6 s of it.

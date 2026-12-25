@@ -249,6 +249,15 @@ struct BackgroundUpdatesTest {
         check(read(lib, 5) == zero, "a read-only file stays")
         check(SteamAutoUpdate.apply(to: [lib, other], steamRunning: false, defaults: settings) == .init(), "a second time: nothing to do")
 
+        // A removed game is forgotten: loaded again, "update at once" in its new manifest is the player's own.
+        SteamAutoUpdate.remember("8", defaults: settings)
+        SteamAutoUpdate.forget(8, defaults: settings)
+        check(remembered == ["1", "3"], "the one removed goes, the others stay: \(remembered)")
+        let engine = (try? String(contentsOfFile: "Sources/Nightforge/Engine.swift", encoding: .utf8)) ?? ""
+        let removal = engine.components(separatedBy: "static func uninstall(appID: Int").last?.components(separatedBy: "static func removeGameFiles").first ?? ""
+        check(removal.components(separatedBy: "static func removeGame(").first?.contains("SteamAutoUpdate.forget(appID)") == true
+              && !(removal.components(separatedBy: "static func removeGame(").last ?? "").contains("forget(appID)\n"), "only with this Steam's game, not with its Mac version")
+
         // The switch goes off: what it set goes back, and only that.
         check(remembered == ["1", "3"], "the two it set are remembered: \(remembered)")
         check(SteamAutoUpdate.giveBack(in: [lib], wanted: [1], defaults: settings) == 0 && remembered == ["1", "3"],

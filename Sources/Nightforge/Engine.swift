@@ -3754,6 +3754,7 @@ enum Engine {
         try await stopSteam(wine, endWait: filesEndWait, reason: "a game is removed, Steam starts again after it")
         defer { try? startSteam(wine, arguments: ["-silent"]) }
         try await removeGame(appID: appID, installDir: installDir, steamRoot: steamRoot, bottle: bottle) { await steamStillThere() }
+        SteamAutoUpdate.forget(appID)  // not in removeGame: the Mac version going leaves this Steam's as it was
     }
 
     /// The removal once Steam was asked to end, for both Steams. `stillThere` is asked right before the first file goes
