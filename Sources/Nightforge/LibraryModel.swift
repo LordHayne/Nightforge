@@ -3977,6 +3977,9 @@ final class LibraryModel: ObservableObject {
             if Engine.steamSignedIn {
                 await steamCameUp(since: began)
                 checkWaysWhenQuiet()
+                if !gameUnderWay {
+                    Task.detached(priority: .utility) { SoundDeviceNames.tidy { Engine.importRegistry($0, wine: wine) } }
+                }
                 return
             }
             // Its session came up without Wine's network driver: it never would sign in. Not the engine's fault, so not
@@ -5312,6 +5315,10 @@ final class LibraryModel: ObservableObject {
         let window = NSApp.windows.first { $0.title == "Nightforge" }
         guard consoleMode, ConsoleOpeningPlan.plays(turnedOn: !atStart, atStart: atStart, firstStart: showsFirstStart, gameOn: gameOnScreen,
                                                     starting: launchingID != nil, windowThere: atStart || window?.isVisible == true) else { return }
+        // Not into the dark: once, when the screens are on (GameDisplay.screensWoke).
+        guard GameDisplay.unseen.openingAsked(dark: TVPicture.screens.dark(window?.screen.flatMap(GameDisplay.id))) else {
+            return GameLog.note("Opening: the screens are off, it waits for them")
+        }
         let asked = ProcessInfo.processInfo.systemUptime
         // Not before the TV or monitor shows its picture: the window's screen, or one that went while this waits.
         let settling = { @MainActor in ScreenSteady.holds(NSApp.windows.first { $0.title == "Nightforge" }?.screen.flatMap(GameDisplay.id), asked: asked) }

@@ -72,7 +72,7 @@ Ragnarök, 23.12.): Sonys Zusatzprogramm wird weggelassen, das Bild bleibt beim 
       HDR, Farbformat und Wertebereich lässt macOS Programme nicht öffentlich wählen; das blasse Bild kommt nicht von
       Nightforge oder den Spielen. Welche Einstellung es ist, klärt eine Runde von fünf Minuten am Fernseher (`docs/TODO.md`, „Blasses Bild am TCL“).
       25.12. (`claude/konsole-rest-04`): Die Spiel-Einstellungen haben kein „Sichern“ und „Abbrechen“ mehr; der Ablauf um den Bildmodus ist getestet,
-      zwei Fehler darin sind behoben.
+      zwei Fehler darin sind behoben. Bei schlafenden Bildschirmen warten Bildmodus und Eröffnung aufs Aufwachen, am Fernseher noch nicht gesehen.
 - [ ] **Hinweise nur beim fokussierten Eintrag** und eine **kleine Tour** beim allerersten Start: in den Einstellungen und Spiel-Einstellungen und als
       Tour gebaut, noch nicht live gesehen (`docs/TODO.md`, „Konsolenmodus von vorn bis hinten“).
 - [ ] **Ein Glas für alles** (Thomas 24.12.): Tastatur, Dialoge, Zeichen auf den Covern und Tastenhinweise im selben dunklen Glas, die Lichtnaht bleibt.

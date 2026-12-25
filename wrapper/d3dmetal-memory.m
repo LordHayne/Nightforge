@@ -27,6 +27,9 @@
 #include "play-permit.h"
 
 /// Metal's one device on an Apple silicon Mac, the game's too. Metal isn't linked (d3dmetal-pace.m): asked for by name.
+/// Never before D3DMetal has made its own: it tells Metal the game's shader cache right before (DXGIFactory), and that counts
+/// for the first device only. Asked for earlier, every game built its shaders anew into a cache of Nightforge's
+/// (God of War Ragnarök, 25.12.2026: hitches of up to 3.4 s). A game asking for its memory has D3DMetal's adapter already.
 static id<MTLDevice> metalDevice(void) {
     static id<MTLDevice> device;
     static dispatch_once_t once;
@@ -86,7 +89,7 @@ static Query appleQuery;
 
 static __attribute__((ms_abi)) int rightedQuery(void *self, unsigned node, int group, nightforge_video_memory *answer) {
     int result = appleQuery(self, node, group, answer);
-    if (result || group || !answer) return result;
+    if (result || group || !answer || !metalDevice()) return result;
     nightforge_video_memory said = *answer;
     static atomic_flag told = ATOMIC_FLAG_INIT;
     if (nightforge_memory_right(answer, budget(), metalDevice().currentAllocatedSize) && !atomic_flag_test_and_set(&told))
@@ -144,7 +147,7 @@ static void putRight(int tries) {
         return;
     }
     void **place = method ? placeOf(method) : NULL;
-    if (!place || !metalDevice() || !writable(place)) {
+    if (!place || !writable(place)) {
         fputs("info:  [nightforge] D3DMetal's memory: left as it says it\n", stderr);
         return;
     }

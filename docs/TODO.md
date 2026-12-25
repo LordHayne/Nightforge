@@ -59,14 +59,23 @@ Ab 01:01 fiel God of War von 60 auf 28 bis 54 Bilder je Minute (Kampf gegen Thor
 - [x] **Mechanismus für eine zu langsame Sitzung** (`SlowPlay.swift`, `"whenSlow": true` in `iniSettings`): Lagen drei Minuten unter 85 % des Limits, bekommt die Einstellungsdatei beim
       nächsten Start einmal die leichteren Werte aus dem Profil, nach einer Kopie, und nur wo der Spieler nichts geändert hat. Zählt auch, wenn der Spieler das Limit selbst gewählt hat.
       Noch wirkungslos: Kein Profil nutzt ihn. Welche Werte God of War helfen, muss erst gemessen werden.
-- [ ] **Messen, ohne einen Spielstand zu laden.** Steams Cloud gleicht die Stände ab (elf Dateien, nachgesehen am 25.12.), und das Spiel überschreibt seine elf Plätze reihum: Ein geladener Stand könnte
-      Thomas' Fortschritt verdrängen, auch wenn die Dateien danach zurückgelegt werden. Deshalb nachts nur das Titelbild, `d3dmetal.memory` aus, an, aus, an: Läuft das Spiel mit den richtigen
-      Zahlen, bleiben Texturen länger unscharf, ändert sich das Tempo?
+- [x] **Die Richtigstellung nahm jedem D3DMetal-Spiel seinen Shader-Cache** (gefunden und behoben in der Nacht zum 25.12., eingespielt war `8b814e86`). God of War am Titelbild, `fps=0`, je 60 Sekunden:
+      ohne Richtigstellung 264.412 und 260.444 Shader aus dem Cache in je rund 0,4 ms, längstes Bild 106 und 124 ms. Mit ihr nur 9.097 und 33.442 Shader, je 26 und 7 ms, längstes Bild 3.389 und 855 ms,
+      und im Bild stand „Shader werden kompiliert … (6 %)“. Ursache: `d3dmetal-memory.m` holte sich das Metal-Gerät beim Laden. D3DMetal nennt Metal den Cache des Spiels aber erst in `DXGIFactory`
+      (`MTLSetShaderCachePath`, gleich danach das Gerät), und das gilt nur vor dem ersten Gerät. Die Shader landeten in `io.github.lordhayne.nightforge.game/com.apple.metal` (270 MB), der Cache des Spiels
+      (2 GB) blieb liegen und ist heil. Behoben: Das Gerät kommt erst, wenn das Spiel nach dem Speicher fragt. `D3DMetalMemoryTest` prüft es und schlägt mit dem alten Code an.
+- [x] **Gemessen, ohne einen Spielstand zu laden** (25.12. nachts, eingespielt `41b38185`, MacBook-Bildschirm, `fps=0`, kein Compiler nebenher). Am Titelbild kostet und bringt die Richtigstellung nichts:
+      | 60 Sekunden | Bilder | 99,9 % unter | längstes | Grafikspeicher von Budget |
+      |---|---|---|---|---|
+      | an | 5.099 und 5.164 | 20 und 34 ms | 100 und 108 ms | 6.237 von 13.056 MB |
+      | aus | 5.090 | 21 ms | 113 ms | 6.237 MB |
+      Hogwarts Legacy: 2.893 Bilder mit, 2.900 ohne, GPU je 8,1 ms, Startbild gleich scharf. Das ist nur das Startbild: Ob Texturen in der Spielwelt länger unscharf bleiben, sieht man erst beim Spielen.
+      Deliver Us Mars fragt nie nach dem Speicher, dort greift sie nicht. Elf Spielstände danach Byte für Byte gleich, `settings.ini` zurückgelegt (das Spiel schreibt Fensterlage und Größe selbst um).
 - [ ] **Die schwere Stelle, wenn Thomas dort weiterspielt:** Die Messung läuft im normalen Spiel mit und schreibt Speicher und Nachladen in `wine.log`. Danach entscheiden, ob Speicher oder Szene.
       Ist es die Szene: einzeln eine Stufe tiefer, `ShadowQuality`, `AtmosphereQuality`, `ReflectionQuality`, `TesselationQuality` (`LightingQuality` steht schon auf „Low“), dann `DynamicScalingMode=FPS_60`.
       Erwartung daran gering: „Performance“ rechnet am Fernseher schon mit 960×540, und am Titelbild kostete die volle Auflösung nur 15,6 statt 13,2 ms. Der Eintrag `claude/grafikstufe-eintrag-04`
       („High“, auch das Licht) hat nach diesem Abend zu wenig Reserve und geht so nicht auf `main`.
-- [ ] Das Knattern im selben Lauf mitmessen (Abschnitt „God of War am TCL“). Am 25.12. nicht gemessen.
+- [x] Das Knattern mitgemessen, am MacBook in Stereo (Abschnitt „God of War am TCL“). Am Fernseher mit 6 Kanälen steht die Messung noch aus.
 
 ## Spiele im Fenster 1024×768 am Fernseher (24.12. 21:33 und 21:36, eingespielt e6064e0f)
 
@@ -105,7 +114,7 @@ Was das Protokoll zeigt. Wie es aussah und klang, sagt nur Thomas.
 - [x] **Die Seite, die God of War öffnet, wartet im Menü des Spiels**, zweimal, der Browser kam nicht davor.
 - [x] **Menü im Spiel mit dem Controller:** geöffnet, zurück, „Spiel beenden“ mit Nachfrage. Danach Nightforge über das Ein/Aus-Menü beendet, davor einmal darüber neu gestartet.
 - [ ] **Start bei schlafendem Bildschirm** (22:24, niemand am Mac): 4K schlug fehl und wurde nicht nachgeholt, die Eröffnung lief im Dunkeln. Um 00:19 stand noch 1080p da, erst
-      „Nightforge neu starten“ half. In Arbeit auf `claude/konsole-rest-04`: warten, bis der Bildschirm wach ist.
+      „Nightforge neu starten“ half. Gebaut am 25.12.: Beides wartet, bis der Bildschirm wach und entsperrt ist (Abschnitt „Fernsehrunde am neuen Fernseher“).
 - [ ] **God of War ruckelt in der Höhle mit den Lagerfeuern** (15 bis 20 Bilder, Zwischensequenz danach etwa 6): Speicherangaben richtiggestellt und eingebaut, ob es daran lag, zeigen erst die
       Messstarts (Abschnitt „God of War bricht in großen Szenen ein“ oben).
 
@@ -175,9 +184,19 @@ Der Konsolenmodus kam sofort und „sieht vom feinsten aus“ (15:54). Seine Bef
         Einzelne nennen als Abhilfe: Mono an und wieder aus, Lautstärke des Controllers auf 0, `VoiceBoost`. Die Behauptung dort, ohne die Prozessorbefehle FMA knacke der Ton, trifft uns nicht: Mit
         `ROSETTA_ADVERTISE_AVX=1` meldet Rosetta AVX2, FMA und F16C, 4,8 Millionen FMA-Ergebnisse stimmten bitgenau (eigene Probe), und die Steam-Sitzung lief mit AVX.
         Santa Monicas Versionshinweise ließen sich nicht lesen (403); laut Suchtreffer behob Patch 2 bei Surround einen Fehler „zu leise oder zu laut“.
+      - **Gemessen am MacBook (25.12. 05:02, Titelbild, 80 Sekunden, Stereo, 48 kHz):** Das Spiel füllt alle 21,3 ms einen Block und verlangt nur 42,7 ms Puffer. Zwei Lücken, bei 2,6 s (60 ms) und
+        bei 9,2 s (46 ms), beide zusammen mit einem langen Bild von 50 bis 54 ms; danach 70 Sekunden keine. Es knattert dort also nicht dauernd. Der Puffer ist aber knapp: Stockt das Spiel länger als
+        rund 40 ms, fehlt Ton. In einer Szene mit 6 Bildern je Sekunde wäre das oft der Fall. **Vermutung:** Knattern und Einbrüche haben dieselbe Ursache. Belegt ist es nicht.
       - **Zu klären am Fernseher:** eine Minute mit Tonprotokoll, wenn es knattert. Anleitung und Leseskript im Notizordner, `ton/MESSUNG-GOW-TON.md` und `ton/tonprotokoll.py` (rechnet Lücken aus, die
         Wine nicht meldet). Lücken: dann einen größeren Puffer in unserem `winecoreaudio` bauen. Keine Lücken: nichts an Wine ändern.
       - **Gefragt bei Thomas:** was um 16:55 umgestellt wurde und was dort jetzt steht; ob im Audio-MIDI-Setup der Testton jeder der sechs Boxen aus der richtigen Box kommt.
+- [x] **Wine verlängert die Namen getrennter Tongeräte bei jedem Start** (gefunden und behoben 25.12., `SoundDeviceNames`). Jedes Programm, das Ton öffnet, setzt um den gespeicherten Namen noch einmal
+      „Speakers (…)“: beim Astro A50 775-mal, 10.000 Zeichen, beim ASUS-Monitor 750-mal. Verbundene Geräte haben ihren richtigen Namen. In Wine 11.0 selbst und in unseren Patches kommt das nicht vor, es
+      ist CrossOvers Fassung. **God of War fragt diese Namen ab** (Tonprotokoll 25.12. 05:02), und Wine warnt dabei zwölfmal: „Returned name exceeds length limit of some broken apps/libs, might crash“.
+      Abgestürzt ist dabei nichts. **Behebung:** Ist Steam angemeldet und läuft kein Spiel, nimmt Nightforge Namen mit mehr als acht Stufen aus der Registry (ein `regedit` für alle, sonst keines).
+      Wine lässt das Gerät dann aus und schreibt den Namen richtig, wenn es wieder verbunden ist; die Kennung des Geräts bleibt. In einem eigenen Prefix mit den echten Einträgen gezeigt: zehn Namen weg,
+      zwei weitere Programmstarts brachten keinen zurück, Lautsprecher und Mikrofon des MacBooks blieben richtig. Eingespielt am 25.12. 05:38 (`687122ee`): zehn Namen
+      gelöscht, nur Lautsprecher und Mikrofon des MacBooks stehen noch da, beide richtig. Ein Gerät, das danach wieder verbunden wird, ist noch nicht live gesehen (der DENON, sobald der Fernseher an ist).
 - [ ] **God of War steht rund 100 ms, Bild und Ton, sobald es seine PlayStation-Seite öffnet** (24.12. abends, einmal je Start). In allen vier Starts des Spieletests ab 19:52 meldete
       macOS einmal, dass der Ton nicht rechtzeitig kam (39 bis 122 ms statt 11), und an derselben Stelle steht im Protokoll „wants to open a page“ (die Zeile hat keine eigene Uhrzeit, die Nachbarzeilen schon).
       In drei Starts kam innerhalb einer Sekunde ein langes Bild von 103 bis 117 ms dazu. Meist ist das vor dem ersten Ton und nicht zu hören, um 19:53:28 lief schon Ton. Das ist eine Lücke,
@@ -190,6 +209,12 @@ Der Konsolenmodus kam sofort und „sieht vom feinsten aus“ (15:54). Seine Bef
       wechselte und ob er nach dem Neuverbinden mit 6 kommt. Erst das am Fernseher ansehen; ob Nightforge Toneinstellungen von macOS ändern soll, entscheidet Thomas. Noch nichts gebaut.
 - [ ] **„Siehst du das Bild?“ zu oft** (Thomas 16:47: „Jedes Mal die Meldung … macht wenig Sinn.“). Laut Protokoll zweimal, jeweils nach einem Start von Nightforge: 16:26 ohne Antwort, 16:46 mit Ja.
       Das Ja ist je Bildschirm gespeichert (`tvSettings`, Kennung aus der EDID). Mit `TVSignal` entfällt die Frage bei gleichem Signal. Am Fernseher prüfen: nach Spiel, Schlaf und Neuverbinden keine Frage.
+- [x] **Start bei schlafenden Bildschirmen: kein 4K, die Eröffnung lief ins Dunkle** (`54bc4b48`, um 22:24 eingespielt, niemand am Mac). `wine.log`: „TV layout on on DENON-AVR“,
+      „1920×1080 at 60 Hz stays, macOS didn't change it to 3840×2160 at 60 Hz“, „the light set out after 10.7 s“, und die Wine-Sitzung von 22:24:19 begann mit leerer Bildschirmliste.
+      Um 00:19 stand es noch auf 1080p, erst „Restart Nightforge“ brachte 4K. Gebaut am 25.12. (`claude/konsole-rest-04`): Bei Bildschirmruhe stellt Nightforge nichts um. Melden sich die
+      Bildschirme zurück, folgen einmal Platz, Bild und Eröffnung, die Eröffnung nicht nach einem Spiel und nichts ohne Konsolenmodus. Lehnt macOS bei wachem Bildschirm ab, ein zweiter
+      Versuch nach 5 Sekunden, dann Ruhe, bis ein Bildschirm neu verbunden wird oder zum nächsten Start. Liegt der Sperrbildschirm davor, warten beide bis zum Entsperren. **Am Fernseher noch nicht gesehen:** bei schlafenden Bildschirmen starten lassen, aufwecken; im Protokoll steht
+      erst „the screens are off, it waits for them“, dann der Wechsel. Ob `CGDisplayIsAsleep` und die Aufwach-Meldung am Denon so kommen, ist nur dort zu sehen.
 - [x] **Kurze Läufe nehmen dem Grafikweg das „bewährt“:** Zwei Tonproben von God of War, nicht über Nightforge beendet, und das Protokoll sagt um 16:48 „its way isn't proven any more“.
       Behoben mit `HandsWatch`: War der Spieler an Taste, Maus oder Pad, zählt ein kurzer Lauf erst beim vierten Mal in Folge gegen einen bewährten Weg.
 - [x] **Leichte Ruckler in God of War am TCL** (Thomas 24.12. 16:57): Kein Fehler von Nightforge. Ein Messskript der Fernsehrunde fragte alle 10 Sekunden die Bildschirme ab, dabei stand das Bild
@@ -6345,7 +6370,8 @@ Befunde, Belege und die Startliste stehen in `docs/AUDIT-0.4-START.md`. Hier nur
   Entwurf vom 25.12. in `docs/AUDIT-0.4-START.md` („Entwurf zu Richtungsfrage 4“), nicht gebaut: Eine von uns gesetzte Marke je
   Behebung gibt dem verlassenen Weg genau einen Probestart, der bewährte Weg behält dabei seinen Platz. Vor der nächsten
   signierten Liste zu klären: REANIMALs Profil in `profiles/mac.json` nennt `dxmt` und gilt dann für alle, die es zum ersten Mal
-  starten; soll es D3DMetal sein, erst zehn Minuten dort zeigen. Einem Mac, der `dxmt -dx11` schon gelernt hat, hilft das Profil
+  starten; soll es D3DMetal sein, erst zehn Minuten dort zeigen (25.12.: zehn Minuten ohne Absturz, aber nur am Warnhinweis vor dem Menü,
+  dort wartet es auf eine Taste. Es fehlen zehn Minuten im Spiel). Einem Mac, der `dxmt -dx11` schon gelernt hat, hilft das Profil
   nicht (dieselbe Leiter, der Stand bleibt). Thomas entscheidet beides.
 - **Stehendes Bild und Ende kurz nach dem Bild bleiben für den Spieler unausgesprochen.** Richtungsfrage 3, für TEXTE.
 - **Geänderte Spieldateien:** Das Spiel zählt als nie gestartet, der bewährte Grafikweg bleibt nicht vorn (OxyRail, 21.12.). Nach

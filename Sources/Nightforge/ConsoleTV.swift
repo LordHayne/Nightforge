@@ -9,6 +9,8 @@ extension LibraryModel {
         GameDisplay.onTV = { [weak self] key in self?.tvConnected(key) }
         // Console mode came along from the Mac's screen: its opening is for the TV.
         GameDisplay.onArrived = { [weak self] in self?.openConsole(atStart: true) }
+        // Its opening waited for the screens to be on.
+        GameDisplay.onSeen = { [weak self] in self?.openConsole(atStart: true) }
         TVPicture.onAsk = { [weak self] in self?.askAboutPicture($0) }
         TVPicture.onGone = { [weak self] in self?.pictureGone() }
     }
