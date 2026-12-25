@@ -67,7 +67,7 @@ struct CloudSaveBackupTest {
         }
     }
 
-    static func main() {
+    static func main() async {
         names()
         firstAndUnchanged()
         fourthSendsTheOldestAway()
@@ -80,6 +80,7 @@ struct CloudSaveBackupTest {
         severalFolders()
         cutOffBefore()
         epicsFolder()
+        await epicsFirstSync()
         print(failures == 0 ? "✓ Saves are copied before a cloud sync fetches" : "\(failures) failed")
         exit(failures == 0 ? 0 : 1)
     }
@@ -333,5 +334,29 @@ struct CloudSaveBackupTest {
             check(EpicInstall.saveFolder(of: app, fromJSON: json) == nil, "no folder to go by: \(app)")
         }
         check(EpicInstall.saveFolder(of: "Fox", fromJSON: Data()) == nil && EpicInstall.saveFolder(of: "Fox", fromJSON: Data("[]".utf8)) == nil, "no list, no folder")
+    }
+
+    /// The first sync of a game: legendary is asked for the folder alone, with both directions off, and only then.
+    static func epicsFirstSync() async {
+        var list = #"{"Fox": {"app_name": "Fox", "save_path": null}}"#
+        var asked: [[String]] = []
+        func noted() -> URL? { EpicInstall.saveFolder(of: "Fox", fromJSON: Data(list.utf8)) }
+        let first = await EpicStore.saveFolderBeforeFetch("Fox", noted: noted) { arguments in
+            asked.append(arguments)
+            list = #"{"Fox": {"app_name": "Fox", "save_path": "/prefix/Fox/SaveGames"}}"#
+        }
+        check(first?.path == "/prefix/Fox/SaveGames", "the folder is known before the first fetch")
+        check(asked == [["sync-saves", "Fox", "-y", "--accept-path", "--skip-upload", "--skip-download"]], "asked once, and neither up nor down: \(asked)")
+        let later = await EpicStore.saveFolderBeforeFetch("Fox", noted: noted) { asked.append($0) }
+        check(later == first && asked.count == 1, "after that legendary isn't asked again")
+        list = "{}"
+        let unknown = await EpicStore.saveFolderBeforeFetch("Fox", noted: noted) { asked.append($0) }
+        check(unknown == nil && asked.count == 2, "no folder to be had (offline, a path legendary can't work out): nil, and the sync goes on")
+        // What legendary does with those switches is read from its source, for this version (docs/AUDIT-0.4-DATEIEN.md).
+        let components = (try? String(contentsOfFile: "components/manifest.json", encoding: .utf8)) ?? ""
+        check(components.contains("/legendary/releases/download/0.21.1/"), "another legendary: look at sync_saves in its cli.py first, then change this line")
+        let store = (try? String(contentsOfFile: "Sources/Nightforge/EpicStore.swift", encoding: .utf8)) ?? ""
+        let steps = ["Self.saveFolderBeforeFetch(appName", "CloudSaveBackup.beforeFetch([", "\"--accept-path\", direction]"].map { store.range(of: $0)?.lowerBound }
+        check(!steps.contains(nil) && steps.compactMap { $0 } == steps.compactMap { $0 }.sorted(), "the folder, the copy, then the fetch")
     }
 }

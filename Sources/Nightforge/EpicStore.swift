@@ -1126,6 +1126,16 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
         return code.allSatisfy(\.isLetter) && (2...3).contains(code.count) ? code : "en"
     }
 
+    /// The game's save folder for the copy made before a fetch. legendary works it out at the game's first sync on this
+    /// Mac (`noted` is nil until then, also for a game installed again), and that sync may fetch already: so it is asked
+    /// for the folder alone first (`look`). With both directions off legendary 0.21.1 notes the folder and moves no save
+    /// either way (cli.py, sync_saves). nil when it can't tell the folder; the sync goes on as ever.
+    nonisolated static func saveFolderBeforeFetch(_ appName: String, noted: () -> URL?, look: ([String]) async -> Void) async -> URL? {
+        if let folder = noted() { return folder }
+        await look(["sync-saves", appName, "-y", "--accept-path", "--skip-upload", "--skip-download"])
+        return noted()
+    }
+
     /// Brings the cloud saves up to date: before playing the newer ones from Epic, afterwards this
     /// Mac's. legendary keeps whichever is newer and never overwrites a newer save with an older one.
     @discardableResult
@@ -1135,8 +1145,11 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
         let direction = upload ? "--skip-download" : "--skip-upload"
         if !upload {
             // legendary goes by time alone and takes this Mac's saves away before it fetches the cloud's.
-            let installed = (try? Data(contentsOf: Legendary.configDir.appendingPathComponent("installed.json"))) ?? Data()
-            if let folder = EpicInstall.saveFolder(of: appName, fromJSON: installed) {
+            let folder = await Self.saveFolderBeforeFetch(appName, noted: {
+                let installed = (try? Data(contentsOf: Legendary.configDir.appendingPathComponent("installed.json"))) ?? Data()
+                return EpicInstall.saveFolder(of: appName, fromJSON: installed)
+            }, look: { _ = try? await Legendary.run($0, timeout: 60) })
+            if let folder {
                 await CloudSaveBackup.beforeFetch([CloudSaveBackup.Source(name: folder.lastPathComponent, folder: folder)],
                                                   game: game.name, store: "Epic")
             }
