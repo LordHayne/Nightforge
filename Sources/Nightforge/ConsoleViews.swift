@@ -38,6 +38,29 @@ struct ConsoleText: ViewModifier {
     func body(content: Content) -> some View { content.environment(\.textScale, 1).environment(\.barScale, 1) }
 }
 
+/// A shoulder button's name on a small key, beside what it switches: L1 and R1 at the sections, L2 and R2 at the shelves.
+struct ConsoleShoulder: View {
+    let name: String
+    let metrics: ConsoleMetrics
+
+    init(_ name: String, metrics: ConsoleMetrics) {
+        self.name = name
+        self.metrics = metrics
+    }
+
+    var body: some View {
+        Text(name)
+            .font(size: metrics.type(18), weight: .bold)
+            .fixedSize()
+            .foregroundStyle(Theme.muted)
+            .padding(.horizontal, metrics(10))
+            .frame(height: metrics(32))
+            .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: metrics(9), style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: metrics(9), style: .continuous).strokeBorder(.white.opacity(0.23)))
+            .accessibilityHidden(true)
+    }
+}
+
 // MARK: - Header
 
 /// The strip at the top: the N and the name, Home and the library, and at the right what the clock and the batteries say.
@@ -68,8 +91,13 @@ struct ConsoleHeader: View {
                     .padding(.leading, m(26))
                     .accessibilityAddTraits(.isHeader)
                 HStack(spacing: m(34)) {
+                    // With a controller: L1 is always Home, R1 always the library, as at the desk (SectionSwitch). They give
+                    // way to what asks for the player on the right.
+                    let keys = model.controllerConnected && model.availableUpdate == nil && model.chargerWarning == nil
+                    if keys { ConsoleShoulder(model.padSymbols.shoulders[0], metrics: m) }
                     tab(.home, L10n.t("Home")) { model.goHome() }
                     tab(.library, L10n.t("Library")) { model.goLibrary() }
+                    if keys { ConsoleShoulder(model.padSymbols.shoulders[1], metrics: m) }
                 }
                 .padding(.leading, m(64))
                 .accessibilityElement(children: .contain)

@@ -2689,7 +2689,7 @@ enum PrimaryHint {
         case .notInstalled:
             return game.isVROnly || game.antiCheatBlock != nil || game.missingDrive != nil ? nil : L10n.t("Download")
         case .downloading:
-            return game.downloadNeedsSpace != nil ? L10n.t("Continue Download") : nil
+            return game.downloadNeedsSpace != nil ? L10n.t("Continue Download") : L10n.t("Downloads")
         case .inStore:
             return nil
         }

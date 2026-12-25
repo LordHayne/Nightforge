@@ -86,7 +86,7 @@ Grenze wäre geraten.
 `NoLoginService`: nichts registriert, nichts zu registrieren. `tests/test_tests_reach_no_session.py` hält fest, dass
 sonst keine Stelle und keine Testreihe `SMAppService.mainApp` anfasst.
 
-## 6. Die Anfrage „Konsolenmodus“ (Vorschlag, nicht gebaut)
+## 6. Die Anfrage „Konsolenmodus“ (Variante A gewählt am 25.12., gebaut wird sie nach dem Live-Test aus Abschnitt 8)
 
 Die Roadmap legt die Mitteilung, die macOS zum neuen Anmeldeobjekt zeigt, in diese Anfrage. Heute fragt sie nur nach
 dem Konsolenmodus; das Anmelden steht allein in den Einstellungen. **Thomas wählt.** Wer „Nicht jetzt“ wählt, bekommt

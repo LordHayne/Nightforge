@@ -40,6 +40,21 @@ import SwiftUI
         check(false, "a game on its way shows as downloading: \(String(describing: game(model, "Finished Soon")?.install))")
     }
     check(model.canUninstall(game(model, "Finished Soon")!), "a download can be cancelled")
+    // The main button of a game on its way opens the downloads (E10, decided 25.12.2026); by mouse without a highlight.
+    PadFocus.shared.clear()
+    model.controllerConnected = false
+    model.reveal(game(model, "Finished Soon")!)
+    check(model.selected?.name == "Finished Soon", "the game on its way is the chosen one: \(model.selected?.name ?? "none")")
+    model.primaryAction()
+    check(model.showingDownloads && PadFocus.shared.focused == nil, "its button opens the downloads")
+    model.showingDownloads = false
+    model.controllerConnected = true
+    model.primaryAction()
+    check(model.showingDownloads && PadFocus.shared.focused == "downloads.close", "with the pad the highlight goes along")
+    model.closeDownloads()
+    check(PadFocus.shared.focused == "top.downloads", "and back to the ring")
+    model.controllerConnected = false
+    PadFocus.shared.clear()
     model.showingDownloads = true
 
     // One done: the panel stays for the other, the player hears of it.
@@ -769,7 +784,14 @@ func scansInLine() {
     model.askPower(.quitNightforge)
     check(model.showsPowerMenu && model.pendingPower == .quitNightforge, "a line asks in the same sheet")
     check(focus.focused == "power.cancel", "with the highlight on Cancel")
+    // B on the question: one level back, to the line that asked (R5, decided 25.12.2026).
+    model.backToPowerLines()
+    check(model.showsPowerMenu && model.pendingPower == nil && focus.focused == PowerMenu.Entry.quitNightforge.focusID,
+          "back to the lines, the highlight on the one that asked: \(focus.focused ?? "none")")
+    model.askPower(.quitNightforge)
     model.closePowerMenu()
+    model.backToPowerLines()
+    check(model.pendingPower == .quitNightforge, "a second press as the sheet goes: the lines don't flash up")
     check(!model.showsPowerMenu && model.pendingPower == .quitNightforge, "called off: the question stays its own until the sheet has gone")
     model.confirmPower()
     check(!model.showsPowerMenu, "a press that came too late does nothing")

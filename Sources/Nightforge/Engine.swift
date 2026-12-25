@@ -3131,6 +3131,10 @@ enum Engine {
         // msync (installMsync); every Wine process of the session, wineserver included, has to agree,
         // so it's in the environment all of them start with. Engines without it ignore it.
         env["WINEMSYNC"] = msync ? "1" : "0"
+        // Wine reads the processor's features once per session, from what its first program sees, and
+        // IsProcessorFeaturePresent(AVX) answers that for every game in it (docs/ENTWURF-AVX.md). A regedit or winetricks
+        // that comes first begins it as the game would: with AVX, unless the game Steam starts for has it off.
+        if launchEnvironment["ROSETTA_ADVERTISE_AVX"] != "" { env["ROSETTA_ADVERTISE_AVX"] = "1" }
         env["WINEDEBUG"] = "-all"
         // Gecko/Mono installers would otherwise pop up dialogs during setup.
         env["WINEDLLOVERRIDES"] = "mscoree,mshtml="

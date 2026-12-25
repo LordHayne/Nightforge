@@ -137,6 +137,8 @@ Schließen“. Beim Spielstand behält ○ den der Version, zu der man wechselt,
 - **R4 Spielseite:** △ (Suche) und ⧉ (Ein/Aus) wirken dort, stehen aber nirgends. Nennen, oder dort abschalten?
 - **R5 Ein/Aus-Rückfrage:** ○ schließt das ganze Blatt. Soll es zuerst zur Liste zurückgehen (eine Ebene)?
 
+**Entschieden am 25.12.** (Heinzel, Thomas überließ ihm die Punkte), nach der Empfehlung: R3 und R5 sind gebaut. R2 und R4 bleiben, wie sie sind.
+
 ## Geprüft und in Ordnung
 
 - ○ in Leiste und Taste kommt aus derselben Regel (`PadRules.back` / `backHint`).

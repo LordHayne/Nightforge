@@ -75,6 +75,15 @@ enum FramePacing {
         return (min(learned, standard), true)
     }
 
+    /// The even rate a game starts at and the lower one it's held to here, where Nightforge learned it (nil: it holds the
+    /// even rate, or the limit is the player's or a profile's). For the line under "Frame limit" (decided 25.12.2026: a game
+    /// at 40 to 55 frames on a 60 Hz screen stays at an even 30, and its options say why).
+    static func heldBelow(game: GameID, options: GameOptions, profile: GameProfile?, refreshRate: Int) -> (even: Int, held: Int)? {
+        let now = automaticLimit(game: game, options: options, profile: profile, refreshRate: refreshRate)
+        let even = options.effectiveFrameLimit(displayRefreshRate: refreshRate, profile: profile)
+        return now.learning && now.limit < even ? (even, now.limit) : nil
+    }
+
     /// Remembers a start, so its session can be read at the next one. In the place of its energy mode (`key`): what the
     /// other modes learned stays as it is.
     static func recordStart(game: GameID, options: GameOptions, profile: GameProfile?, refreshRate: Int,

@@ -925,6 +925,8 @@ enum Launcher {
                                   profile: GameProfile?, environment gameEnvironment: [String: String],
                                   switchesByFiles: [String: String] = [:]) -> [String: String] {
         var environment = Engine.environment(wine: runner).merging(gameEnvironment) { _, game in game }
+        // AVX is the game's to say: off for it, though Nightforge's own Wine starts carry it.
+        environment["ROSETTA_ADVERTISE_AVX"] = gameEnvironment["ROSETTA_ADVERTISE_AVX"]
         // Setting up the prefix keeps Wine Mono and Gecko out; a game may need them. The Direct3D
         // choice is in the registry (AppDefaults), which an override here would beat.
         environment["WINEDLLOVERRIDES"] = nil

@@ -249,9 +249,9 @@ Der Konsolenmodus kam sofort und „sieht vom feinsten aus“ (15:54). Seine Bef
       - Wahrscheinlicher Grund: Wine startet ein Programm mit `fork()` (`spawn_process` in ntdll). Eigene Probe mit 8 GB belegtem Speicher: Ein Tonfaden im selben Prozess stand dabei 43 ms,
         mit `posix_spawn` 3 ms wie in Ruhe. Im Spiel selbst nicht nachgewiesen.
       - Nicht gebaut: Das ist der Programmstart von Wine in `ntdll.so`, für jedes Spiel und für Steam. Ein Patch auf `posix_spawn` braucht eigene Live-Runden, eher nach 0.4.0.
-- [ ] (Thomas) **Ton-Einrichtung je Fernseher merken** (Heinzel 16:44: Nightforge soll sich nicht auf eine Einrichtung verlassen, die macOS beim Neuverbinden vergisst). Neu seit dem 24.12. abends: macOS merkt sie sich
-      selbst, je Kennung des DENON samt Fernseher (siehe oben). Einmal je Fernseher richtig stellen reicht damit, solange der DENON bei 6 Kanälen bleibt. Offen ist nur, warum er zwischen 8 und 6
-      wechselte und ob er nach dem Neuverbinden mit 6 kommt. Erst das am Fernseher ansehen; ob Nightforge Toneinstellungen von macOS ändern soll, entscheidet Thomas. Noch nichts gebaut.
+- [ ] (später) **Ton-Einrichtung je Fernseher.** Entschieden am 25.12. (Heinzel, Thomas überließ ihm die Punkte): Nightforge stellt sie selbst richtig, am DENON 6 Kanäle.
+  Gebaut wird erst, wenn am Fernseher gezeigt ist, warum er zwischen 8 und 6 springt und ob er nach dem Neuverbinden mit 6 kommt. Seit dem 24.12. abends merkt sich macOS
+  die Einrichtung selbst, je Kennung des DENON samt Fernseher (siehe oben).
 - [ ] (ansehen) **„Siehst du das Bild?“ zu oft** (Thomas 16:47: „Jedes Mal die Meldung … macht wenig Sinn.“). Laut Protokoll zweimal, jeweils nach einem Start von Nightforge: 16:26 ohne Antwort, 16:46 mit Ja.
       Das Ja ist je Bildschirm gespeichert (`tvSettings`, Kennung aus der EDID). Mit `TVSignal` entfällt die Frage bei gleichem Signal. Am Fernseher prüfen: nach Spiel, Schlaf und Neuverbinden keine Frage.
 - [x] **Start bei schlafenden Bildschirmen: kein 4K, die Eröffnung lief ins Dunkle** (`54bc4b48`, um 22:24 eingespielt, niemand am Mac). `wine.log`: „TV layout on on DENON-AVR“,
@@ -503,7 +503,8 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
       `tests/TourTest`): fünf Stationen über der Startseite nach dem ersten Start, ✕ weiter, ○ überspringt, wieder unter Einstellungen › Über; wer
       Nightforge schon eingerichtet hat, bekommt sie nicht von selbst. Offen: live mit Controller, Maus und VoiceOver (ein frischer Erststart oder
       „Die Tour noch einmal zeigen“). Zu entscheiden: ohne Controller sagt Station 3, dass das Menü im Spiel einen Controller braucht.
-- [ ] (Thomas) **Spielberichte leichter teilen**: Vorschlag in `docs/VORSCHLAG-SPIELBERICHTE.md`. Nie von selbst, nur nach Senden und Bestätigen. Thomas entscheidet.
+- [ ] (später) **Spielberichte leichter teilen**: Vorschlag in `docs/VORSCHLAG-SPIELBERICHTE.md`. Entschieden am 25.12. (Heinzel, Thomas überließ ihm die Punkte): nach
+  0.4.0, nie von selbst, nur nach Senden und Bestätigen.
 - [ ] (ansehen) **Fokus scrollt mit** (Thomas 01:28): behoben an einer Stelle für alles, was scrollt (`PadFocus.follow`), auch für Formulare, deren Zeilen es erst gibt,
       wenn sie ins Bild kommen. Live ansehen: Einstellungen › Erweitert nur mit dem Steuerkreuz bis ganz unten und zurück.
 - [ ] (ansehen) **Einstellungen:** Pfade unter „Erweitert“ heller und in der Mitte gekürzt, Tab „Controller“ so breit wie die anderen (Thomas 01:30 und 01:33). Live ansehen.
@@ -667,10 +668,9 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
       Fernseher und Receiver nur einmal laufen. 1. und 2. sind am 24.12. am MacBook-Display gelaufen (oben); am Fernseher fehlen God of War mit der
       neuen Regel und Mafia II, Valheim, Tomb Raider, Dying Light. 3. MacBook-Display aus, mit hartem Ende. 4. Menü im Spiel, Leistungsanzeige, Fokus und
       Lesbarkeit als Bildschirmfotos. Vorher prüfen: Netzteil hält eine Stunde unter Last.
-- [ ] (Thomas) Prüfung bei jedem normalen Start: `displayCompositingInternalStatus` ist nicht öffentlich. Thomas erlaubte es am 3.11. für Messläufe; sein Ja für das
-      normale Spielen kam am 24.12. um 01:02 über Heinzel, er soll es selbst bestätigen. Fehlt die Funktion oder ändert sie sich, steht „unknown“ im
-      Protokoll und sonst passiert nichts. Danach: erkennt Nightforge Composited, behebt es die Ursache beim nächsten Start selbst.
-      Seit dem 24.12. geht das Ablesen auch ohne diesen Aufruf („Von außen lesbar“ oben), seine Bestätigung ist dafür nicht mehr nötig.
+- [x] `displayCompositingInternalStatus` läuft bei keinem normalen Start. Entschieden am 25.12. (Heinzel, Thomas überließ ihm die Punkte): Das Ablesen von außen reicht
+  („Von außen lesbar“ oben). Der Aufruf steckt nur noch im Testbau hinter `gameTest.directLook` (aus); ein Release hat weder Schalter noch Aufruf
+  (`tests/test_release_switches.py`).
 - [ ] (ansehen) **Mac-Spiele, gemessen 24.12.:** Valheim Direct (Apples Anzeige und WindowServer 0,0 ms). Dying Light kam nicht zum Bild: Das Spiel fragte bei beiden Starts „Only AMD Radeon GPUs are
       supported. Graphical issues might occur otherwise.“, OK drückt der Spieler; dabei sind Dock und Menüleiste zu sehen (bekannt, der Vorhang liegt unter der Frage).
       Tomb Raider überspringt der Spieletest, weil der erste Start Spielstände übertragen würde. Beide mit Thomas.
@@ -688,9 +688,10 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
 - [ ] (ansehen) **Eingespielt am 24.12. 01:51, nicht live gesehen (`wrapper/one-screen.c`, `OneScreen`):** Im Konsolenmodus sieht Wine nur den Hauptbildschirm, also den mit
       Nightforge. Eine Sitzung, die beide sah, gilt als veraltet und beginnt beim nächsten Spiel neu. Schalter zurück: `console.oneScreen` auf false.
       Bei Anti-Cheat ändert sich im Spiel nichts. D3DMetal fragt `NSScreen`, das noch prüfen.
-- [ ] (Thomas) **Eingespielt am 24.12. 01:51, ausgeschaltet (`MacScreen`):** Im Konsolenmodus mit externem Bildschirm geht das MacBook-Display beim Spielen aus, für alle Spiele
-      (Thomas' Ja kam um 01:08 über Heinzel). Es kommt nach dem Spiel zurück, beim Beenden, sofort beim Abziehen des Fernsehers, und nach einem Absturz
-      durch macOS (`forAppOnly`). Der Aufruf dafür ist nicht öffentlich. Aus (`console.macScreenOff`), bis die Rückkehr nach einem harten Ende gezeigt ist.
+- [ ] (später) **Eingespielt am 24.12. 01:51, ausgeschaltet (`MacScreen`):** Im Konsolenmodus mit externem Bildschirm geht das MacBook-Display beim Spielen aus. Es kommt
+  nach dem Spiel zurück, beim Beenden, sofort beim Abziehen des Fernsehers, und nach einem Absturz durch macOS (`forAppOnly`). Der Aufruf dafür ist nicht öffentlich.
+  Entschieden am 25.12. (Heinzel, Thomas überließ ihm die Punkte): In 0.4.0 bleibt es aus (`console.macScreenOff`). An kommt es in 0.4.x, sobald die Rückkehr nach einem
+  harten Ende gezeigt ist.
 
 **God of War Ragnarök, Stand 23.12. 23:00:** Mit `SteamDeck=1` (845fe790) ist Sonys Fehler weg, das Spiel zeichnet mit 60 Bildern pro Sekunde. Dafür
 verlangt es einmal die Verknüpfung von Steam und PlayStation im Browser und zeigt nach Berichten immer Xbox-Zeichen (Proton-Eintrag 8107).
@@ -716,8 +717,9 @@ verlangt es einmal die Verknüpfung von Steam und PlayStation im Browser und zei
       Minuten „Hoch/Nativ“ mit 40 Bildern genügten, und an 60 Hz ist die nächste gerade Stufe die Hälfte. Neu: Wo es auf die Hälfte ginge,
       muss das Spiel das Limit die meiste Zeit verfehlen (`LaunchHealthTest` mit den Zahlen dieses Abends).
 - [x] **Absturzmelder unter „Programm“** (`crs-handler`, `crs-uploader`): fallen aus der Liste (`GameAnalysis.programs(near:)`).
-- [ ] (Thomas) Offen dazu: Ein Spiel, das an 60 Hz dauernd 40 bis 55 Bilder schafft, geht weiter auf ruhige 30, ohne dass der Spieler es erfährt.
-      Soll Nightforge das sagen, oder am Fernseher lieber nie unter 60 halten? Entscheidung für Thomas.
+- [ ] (ansehen) Ein Spiel, das an 60 Hz dauernd 40 bis 55 Bilder schafft, bleibt bei ruhigen 30. Entschieden am 25.12. (Heinzel, Thomas überließ ihm die Punkte): keine
+  Option, aber das Spiel sagt es. Gebaut am 25.12.: In den Spieloptionen steht unter „FPS-Limit“ dann „60 FPS hält das Spiel auf diesem Mac nicht. Mit 30 FPS läuft es
+  gleichmäßig.“ (`FramePacing.heldBelow`).
 - [ ] (später) **Leistung (23.12., aus `wine.log`):** „Niedrig“ hält 60. „Hoch“ mit FSR 3 „Nativ“ 39 bis 42 Bilder, mit „Qualität“ 55: Die Grafik bremst.
       Zu messen: „Ausgewogen“, dann MetalFX (`D3DM_ENABLE_METALFX`, das Spiel bringt `nvngx_dlss.dll` mit) gegen FSR 3 bei gleicher Stufe.
       Sieht man DLSS über MetalFX arbeiten, bekommt das Profil `dlss: true`.
@@ -817,7 +819,9 @@ Plan, Messwerte und Grenzen: `docs/ENTWURF-SELBSTTEST.md`. Programm `wrapper/way
 Fertig: Start, Bild, sechs Shader-Szenen und Sperren für DXMT, D3DMetal und DXVK; ein Weg, der zweimal scheitert, steht bei nie gestarteten Spielen hinten.
 - [x] Live 23.12. 19:44 (0ac85827, neben einem Download): „Way check without a game: dxmt fine, d3dmetal fine, dxvk fine, 5.6 s“.
 - [ ] (ansehen) Live: „Spielen“ mitten in der Prüfung startet das Spiel ohne Verzögerung.
-- [ ] (Thomas) Entscheiden: Soll ein bewiesener Weg nach einem macOS-Update weichen, wenn die Prüfung ihn kaputt findet? Heute bleibt er vorn.
+- [ ] (später) **Ein bewiesener Weg, den die Prüfung nach einem macOS-Update kaputt findet.** Entschieden am 25.12. (Heinzel, Thomas überließ ihm die Punkte): Nightforge
+  weicht selbst aus, der alte Weg bleibt als Rückweg. Kommt mit dem Ausbau der Prüfung in 0.4.1: Es greift in den Start jedes bewährten Spiels ein, und ein falscher
+  Befund nähme einem laufenden Spiel seinen Weg. Bis dahin wechselt das Spiel nach dem ersten Fehlstart wie bisher. Anfang: `LaunchHealth.startWays` (`avoid`).
 - [ ] (später) 0.4.1: Prüfung ohne Steam-Start (nur Epic oder GOG) und Ton als stiller Lauf, gebaut auf `claude/selbsttest-041-04`. Vor dem Merge fehlt
   ein Lauf unter Wine, die Befehle stehen dort in `docs/ENTWURF-SELBSTTEST.md`, Abschnitte 6 und 7.
 - [ ] (Thomas) 0.4.1, entscheiden: Shader Model 6 braucht Microsofts `dxc` (Abschnitt 8 im Entwurf auf demselben Zweig).
@@ -1786,11 +1790,8 @@ Gebaut sind der Messlauf (`claude/messlauf-04`) und das Lernen des Bildtakts auf
   Platz mit `mark`), auch wenn der Modus beim nächsten Start ein anderer ist; ein zweiter Start im selben Play in einem anderen
   Modus beendet die ungelesene Sitzung des ersten. Ein alter Stromspar- oder Hohe-Leistung-Zustand unter dem Spielschlüssel
   zieht beim nächsten Start in seinen Platz um. Test: `tests/GraphicsPresetTest` („Each energy mode keeps its own limit“).
-- [ ] (Thomas) **Vor einem Release: Thomas' Ja zu `pmset -g` im Release.** `Hardware.readEnergyMode` (f8d508cb) ruft `pmset -g` einmal
-  je Spielstart auch im Release-Bau; `tests/test_release_switches.py` nimmt dafür `Hardware.swift` von der Prüfung „nichts
-  außer dem Messlauf liest pmset“ aus. In einem Testbau ist das in Ordnung (Heinzel, 14.12. 22:35), für ein Release erst
-  nach Thomas' Ja. Ohne Ja: `Context.highPower` und `readEnergyMode` wieder heraus, die Ausnahme im Test zurück; der
-  Wärme-Teil braucht keinen Programmaufruf und bleibt.
+- [x] **`pmset -g` bleibt im Release.** Entschieden am 25.12. (Heinzel, Thomas überließ ihm die Punkte): Es liest nur und bleibt auf dem Mac. `Hardware.readEnergyMode`
+  ruft es einmal je Spielstart; `tests/test_release_switches.py` nimmt dafür `Hardware.swift` von der Prüfung aus.
 - [x] Messlauf erweitert, hinter `gameTest.measurePlay` (gebaut auf `claude/messlauf-04`, Test und Kette grün, in keinem
   Spiel gelaufen): eine Zeile `Play measure of …` je Lauf (`PlayMeasure.swift`, `PlayMeasureNote.swift`) mit Ø FPS,
   1-%-Tief, Anteil über dem Doppelten des Solls, längstem Frame, GPU-Zeit, Speicher und dem Zustand des Macs am Anfang und
@@ -1859,8 +1860,9 @@ Bühne hat eine Zeile, einen Satz und ein Bild; die Erklärungen stehen unter �
 - [ ] (ansehen) Live-Test (Thomas), Schritte in `docs/ENTWURF-KONSOLENSTART.md` Abschnitt 8: Nimmt macOS das Anmeldeobjekt mit der
   selbst ausgestellten Signatur an, kommt Nightforge nach der Anmeldung im Vollbild nach vorn, wie lange ist der
   Schreibtisch zu sehen. Anfang: `LoginStart.swift`, `wine.log` „Opened at login“.
-- [ ] (Thomas) Entscheidung Thomas: Text der Anfrage „Konsolenmodus“ mit Anmeldeobjekt, Varianten A–C (Abschnitt 6), dazu die
-  Zeile in den Einstellungen. Danach bauen (`LibraryView`, `ConsoleMode.offers`, `LoginItem`).
+- [ ] (später) Anfrage „Konsolenmodus“ mit Anmeldeobjekt. Entschieden am 25.12. (Heinzel, Thomas überließ ihm die Punkte): Variante A, ein dritter Knopf „Auch beim
+  Anmelden“ (`docs/ENTWURF-KONSOLENSTART.md`, Abschnitt 6). Gebaut wird sie, sobald der Live-Test darüber zeigt, dass macOS das Anmeldeobjekt annimmt: Ein Knopf in der
+  ersten Frage muss halten, was er sagt. Der Schalter steht schon in den Einstellungen.
 
 ## Nacht 23./24.11. (Befunde und offene Entscheidungen, je eine Zeile)
 
@@ -2342,23 +2344,17 @@ zuvor.“ Und um 18:34, als Teilschritt zu 0.4 „Wie eine Konsole“:
   auf Steams Controller-Abgleich, den dieses Steam nie macht (bis zu 20 s je Start kurz nach einem Steam-Start), und
   Zeitmarken „Start phases of …“ im Protokoll. Offen: die 6-s-Lücke mit den Zeitmarken messen (drei Starts heute
   Abend, Liste im Dokument), Vorhang nach dem ersten Bild (~2,5 s) als Wahl für den Nutzer, Befunde im Dokument.
-- [ ] (Thomas) **Steams Abfragen mit dem Pad (Entscheidung 1, 23.11.; Probe B vorbereitet: 1157602 `--warten`/`--jetzt`,
-  Lesart 5e88238e in `docs/probes/steam-pad-keys/README.md`):** Bestand und Wege in `docs/ENTWURF-STEAM-PAD.md`
-  (Zweig `claude/steam-dialoge-pad-04`). Heute nur der Pad-Zeiger, der ohne „Bedienungshilfen“ nicht klickt; Ⓐ/Ⓑ wirken
-  bei Steams Fragen nicht. Zur Wahl: Erlaubnis in die Konsolenmodus-Anfrage, Probe „Tasten im Windows-Steam per Wine“
-  (Weg B), Leistentext ohne Erlaubnis, Startoption in Nightforge. Noch nichts gebaut.
+- [ ] (später) **Steams Abfragen mit dem Pad.** Entschieden am 25.12. (Heinzel, Thomas überließ ihm die Punkte): zuerst Probe B, Tasten im Windows-Steam per Wine, ohne
+  die Erlaubnis für Bedienungshilfen; nach 0.4.0. Vorbereitet: 1157602 `--warten`/`--jetzt`, Lesart 5e88238e in `docs/probes/steam-pad-keys/README.md`; Bestand und Wege
+  in `docs/ENTWURF-STEAM-PAD.md` (Zweig `claude/steam-dialoge-pad-04`). Heute nur der Pad-Zeiger, der ohne „Bedienungshilfen“ nicht klickt.
 
-- [ ] (Thomas) **Nightforges eigene Bildschirme nur mit dem Pad (Entscheidung 1, 23.11.):** Bestand in `docs/ENTWURF-PAD-ONLY.md`
-  (Zweig `claude/pad-only-04`). Fast alles geht; gebaut: Pad-Fokus für die zwei Textfelder unter Einstellungen › Stores und
-  `tests/test_pad_reach.py`. Zur Wahl: Pad-Tastatur für jedes Textfeld, Ordnerwahl ohne Dateifenster, Berichte per QR aufs
-  Handy, Meldungen mit Knopf (erst live prüfen).
+- [ ] (später) **Nightforges eigene Bildschirme nur mit dem Pad.** Entschieden am 25.12. (Heinzel, Thomas überließ ihm die Punkte): alles nach 0.4.0, also Pad-Tastatur
+  für jedes Textfeld, Ordnerwahl ohne Dateifenster, Berichte per QR aufs Handy. Bestand in `docs/ENTWURF-PAD-ONLY.md` (Zweig `claude/pad-only-04`). Fast alles geht schon;
+  `tests/test_pad_reach.py` hält es fest.
 
-- [ ] (Thomas) **Spielwechsel ohne Steam-Neustart (0.4, 23.11.):** `docs/ENTWURF-SPIELWECHSEL.md` (Zweig `claude/spielwechsel-04`).
-  Ein Neustart kostet 27–40 s; Auslöser sind AVX, D3DMetal-Grenze/MetalFX, Anti-Cheat, Vulkan-Treiber, Startprogramm, Retina.
-  Probe `docs/probes/spielwechsel-umgebung/`: Eine Bibliothek im startenden Prozess, die `execve` abfängt, setzt die
-  Unix-Umgebung des Kinds, Rosetta folgt (AVX an/aus ohne Neustart des Elternprozesses). Zur Entscheidung: Weg 1
-  (Abfangen in steam.exe, braucht OK wegen Anti-Cheat-Prozessen und eine Probe mit Steam), Weg 2 (Steam vorab passend),
-  Weg 3 (so lassen). Noch nichts an der App gebaut.
+- [ ] (später) **Spielwechsel ohne Steam-Neustart.** Entschieden am 25.12. (Heinzel, Thomas überließ ihm die Punkte): Weg 2, Steam vorab passend starten; kein Abfangen in
+  steam.exe, wegen Anti-Cheat. Nach 0.4.0. `docs/ENTWURF-SPIELWECHSEL.md` (Zweig `claude/spielwechsel-04`): Ein Neustart kostet 27–40 s; Auslöser sind AVX,
+  D3DMetal-Grenze/MetalFX, Anti-Cheat, Vulkan-Treiber, Startprogramm, Retina.
 - [ ] (später) **Hängendes Spiel erkennen, Stufe 1 (0.4.0, 23.11.):** `docs/ENTWURF-HAENGER.md` (Zweig `claude/haenger-erkennen-04`).
   Regel `HangRule` (vorn, sichtbar, nicht angehalten, 30 s bzw. 90 s beim ersten Start ohne CPU, Lesen und Ton), Zeichen nur von
   außen (`proc_pid_rusage`, Core Audio, Fensterliste), hinter dem Testschalter `gameTest.hangWatch` nur eine Zeile in
@@ -2462,10 +2458,11 @@ zuvor.“ Und um 18:34, als Teilschritt zu 0.4 „Wie eine Konsole“:
     Animation, die bei schlafendem Bildschirm nie endet): a78dacc2, `GameBackdrop.fade`, Wächter `tests/test_no_awaited_animations.py`.
   - Zwei Textfelder unter Einstellungen › Stores mit Pad-Fokus, Wächter `tests/test_pad_reach.py`: fc8319d.
   - Hänger-Erkennung Stufe 1 (nur Protokoll, Testschalter `gameTest.hangWatch`): c2bbc885.
-- [ ] (Thomas) **AVX-Meldung unter Wine (23.11., `docs/ENTWURF-AVX.md`, Zweig `claude/avx-meldung-04`):** `IsProcessorFeaturePresent(AVX)`
-  zeigt für die ganze Sitzung, was ihr erster Prozess hatte (Probe `docs/probes/avx-sitzung/`; Wine füllt `KUSER_SHARED_DATA` nur
-  in `start_wineboot`). In Nightforge beginnt eine Sitzung mal mit, mal ohne AVX (regedit, winetricks, Helfer ohne). Zur Wahl:
-  AVX als Sitzungseinstellung wie Retina (Vorschlag), Engine-Patch, nichts.
+- [ ] (ansehen) **AVX gehört zur Sitzung, wie Retina (`docs/ENTWURF-AVX.md`).** `IsProcessorFeaturePresent(AVX)` zeigt für die ganze Sitzung, was ihr erster Prozess
+  hatte. Entschieden am 25.12. (Heinzel, Thomas überließ ihm die Punkte): ja. Gebaut am 25.12.: Nightforges eigene Wine-Starts tragen das AVX, das auch Steam bekommt
+  (`Engine.environment`). In den Protokollen dieses Macs begannen 3 von 53 Sitzungen mit einem regedit ohne AVX. Zu sehen in wine.log: „Wine session begins with regedit,
+  AVX on“. Der Rest des Vorschlags, die Sitzung für ein Spiel ohne AVX (Wukong, Caretaker) zu beenden, kommt nur, wenn eines es braucht: CPUID stimmt dort schon, und
+  Wukong läuft.
 - [x] **Nebenbefund der Starter-Probe (22.11.)** (geklärt 23.11., 84d4e583: kein „immer 0“, sondern der erste Prozess der
   Sitzung entscheidet; Wahl im Eintrag „AVX-Meldung unter Wine“ oben): Unter Wine meldet `IsProcessorFeaturePresent(AVX)` immer 0, auch wenn
   CPUID AVX zeigt (`docs/probes/starter-umgebung/`). Spiele, die so fragen, sehen kein AVX. Bei Profilen mit
@@ -2779,7 +2776,8 @@ und überholt (kennt Schritt E, den Vorhang nach der Regel und das Laufwerk nich
   ein Hinweis je Laufwerk, dazu die Zeile mit Knopf für Läden, die auf Anmeldung oder Steam für Mac warten. Gebaut auf
   `claude/sad-nightingale-196da3`, Tests grün, nicht live gesehen (Live-Anleitung Teil B, B9–B11).
 - [x] Shader-Hinweis nur beim ersten Mal: Kette auf `bb80f7f` grün (121 Reihen, 281 pytest), noch nicht eingespielt.
-- [ ] (Thomas) Erlebnis-Audit E9, E10 (Board), E11: Entscheidungen des Nutzers.
+- [ ] (ansehen) Erlebnis-Audit. Entschieden am 25.12. (Heinzel, Thomas überließ ihm die Punkte): nach der Empfehlung. E9 (✕ auf dem Suchfeld öffnet die Tastatur) war
+  gebaut. E10 gebaut am 25.12.: ✕ auf einem laufenden Download öffnet die Downloads, die Leiste sagt „Downloads“. E11 (Lade-Kreis) erst messen, nach 0.4.0.
 - [x] Ehrliche Zeile für D3DMetal („none possible on D3DMetal“) in `LibraryModel.swift`/`GameLog`/Kommentar `Engine.swift`.
   **5.12.:** Seit 0.3.5 hält Nightforge das Limit auf D3DMetal selbst (`D3DMetalPace`), der Kommentar in `Engine.swift`
   sagt das schon. Ohne Limit bleibt dort nur ein Spiel mit Cheat-Schutz: Dessen Startzeile heißt jetzt „Frame limit
@@ -2808,13 +2806,9 @@ aus der Bibliothek herausführen (`ca716ab`), B3 jede Datei einer Bibliothek wur
 füllte ein Fehler die Liste des Problemberichts (`963f526`), B5 Test hält die Testschalter aus dem Release (`c2d4950`).
 - [x] S1 `ownAntiCheat` zählt in der Startschleife wie Anti-Cheat (`80a236b`), S2 der Vorhang sagt das Ende, wo kein
   Versuch mehr kommt (`148a67c`), W1 „Noch einmal von vorn“ vergisst das Gelernte (`9522227`): im Testzweig seit `389cb19`.
-- [ ] (Thomas) Entscheidungen des Nutzers: W3 (ein kleines eigenes Startfenster, das der Spieler schließt, gilt seit dem 15.11.
-  als Fehlstart und kommt bis zu zweimal wieder; **am 17.11. nach der Empfehlung gebaut, `e1f79e6`, siehe 3b – der
-  Nutzer kann es einzeln ablehnen**),
-  W4/W5 (übernommene Spiele vom Laufwerk prüft kein Laden; Steam zählt vor dem Besitz – für 0.3.4), W7
-  (`start-evidence.jsonl` ist immer an, bleibt auf dem Mac, wird nie gekürzt – in die Release-Notizen, Kürzen für
-  0.3.4), W8 (A für „Neu starten“ kommt im unsichtbaren Spiel an – live an Overwatch ansehen), W9 („Hinzufügen und
-  starten“ ist vorgewählt, zählt erst, wenn eine Wurzel in der Liste steht).
+- [ ] (später) Audit 0.3.3. Entschieden am 25.12. (Heinzel, Thomas überließ ihm die Punkte): nach der Empfehlung. W3 bleibt, wie seit `e1f79e6` gebaut. W4: Epic und GOG
+  prüfen ein übernommenes Spiel vor dem ersten Start einmal; W5: Steams Spiele zählen erst mit Besitz; W7: `start-evidence.jsonl` kürzen (steht in den Notizen von 0.3.3).
+  W8 (A für „Neu starten“ kommt im unsichtbaren Spiel an) an Overwatch ansehen. W9 zählt erst, wenn eine Wurzel in `WindowsRoots.onRequest` steht.
 
 **3b. Zweiter Audit vor der Live-Runde (17.11., der Nutzer: „kannst du vorm live prüfen nochmal einen kompletten audit
 machen und bugs suchen und beheben“; Bericht: Abschnitte „Zweite Runde“ und „Nachlese des Koordinators“ in
@@ -3394,8 +3388,9 @@ nichts anderes sagt.
   10.5. Braucht keine Entscheidung.
 - [ ] (später) **M0-B (10.5):** `tests/arm64/fex-proto.sh` vom Zweig `claude/vibrant-meninsky-0f7097` holen und für mach9 0.8.1
   anpassen, dazu ein Skript, das ein eingehängtes Toolkit-Abbild liest. Den FEX-Lauf startet der Nutzer.
-- [ ] (Thomas) **Entscheidungen des Nutzers (10.7)**, zuerst: den FEX-Lauf starten, das Toolkit 4.0 beta 4 laden, M0 freigeben.
-  Danach: fremder oder eigener Loader, Apple Developer Program, LGPL-Teile aus fremdem Bau, der Weg für Direct3D 12.
+- [ ] (Thomas) **Vor 0.4.0 ist nichts davon nötig.** Geprüft am 25.12.: Die Liste ist nicht vom Juli, 10.7 stammt vom 23.12. und gilt. Bei ihm bleiben, der Reihe nach:
+  den FEX-Lauf starten, das Toolkit 4.0 beta 4 laden, M0 freigeben. Danach: Apple Developer Program oder fremder Loader, LGPL-Teile aus fremdem Bau, der Weg für Direct3D
+  12. Fällig bis März 2027 (10.3).
 
 Die Beobachtungsliste in Abschnitt 8 hat den Stand vom 23.12. und ist monatlich fortzuschreiben. Die Vorarbeit vom
 8.11. (Abschnitt 6) ist im Testzweig.
@@ -6370,7 +6365,7 @@ Liste mit Belegen und Messabläufen: `docs/AUDIT-0.4-LEISTUNG.md`. Offen:
       Fernsehbild bei Verbinden, Abschalten und Spielstart unter der Frage, Direct am Fernseher.
 - [x] **Entscheidung** (Heinzel, 24.12.): feste Grenze 60 an 75, 100, 144 und 165 Hz. Der Bildschirm machte daraus 37,5, 50, 48 und 55 Bilder (gerechnet), jetzt
       nimmt Nightforge 75, 100, 72 und 83 (`GameOptions.fitting`). Nie über die Grenze, die das Profil eines Spiels setzt. An so einem Bildschirm nicht gesehen.
-- [ ] (Thomas) **Entscheidung, nach 0.4.0:** Vorhang 1 s statt 2 s bei bewährten Wegen.
+- [ ] (später) Vorhang 1 s statt 2 s bei bewährten Wegen. Entschieden am 25.12. (Heinzel, Thomas überließ ihm die Punkte): ja, nach 0.4.0.
 - [x] `wakeIfIdle`: das vordere Programm erst lesen, wenn es entscheidet (`InputRouter`).
 - [ ] (später) `SteamPriority`: das Skript mit Dienstklasse `.utility`, nach einer Messung.
 - [ ] (später) Das einzelne Bild von 126 ms in God of War am 24.12., Ursache unbekannt.
@@ -6410,8 +6405,9 @@ Befunde, Belege und die Startliste stehen in `docs/AUDIT-0.4-START.md`. Hier nur
 - [ ] (ansehen) Am Gerät prüfen: „Konsolenmodus?“ mit ○ ablehnen, eine Minute warten, sie bleibt weg.
 - [ ] (ansehen) Am Gerät prüfen: mit offenen Updates zweimal △ (Liste auf, Liste zu).
 - [x] R1, Tour-Satz: „Mit R1 in die Bibliothek, mit L1 zurück.“ (Heinzel, 24.12.)
-- [ ] (Thomas) Thomas: R2 bis R5 aus der Befundliste („Details“ auf der Startseite, L1/R1 an den Reitern, △ und
-  ⧉ auf der Spielseite, ○ in der Ein/Aus-Rückfrage).
+- [ ] (ansehen) R2 bis R5 aus der Befundliste. Entschieden am 25.12. (Heinzel, Thomas überließ ihm die Punkte): nach der Empfehlung. Gebaut am 25.12.: L1 und R1 stehen
+  neben „Startseite“ und „Bibliothek“ (R3; sie weichen, solange rechts ein Update oder die Netzteil-Warnung steht), ○ in der Ein/Aus-Rückfrage geht zuerst zur Liste
+  zurück (R5). So bleiben: □ „Details“ steht nicht auf der Startseite (R2, vier Hinweise wie gezeichnet), △ und ⧉ wirken auf der Spielseite, ohne dort zu stehen (R4).
 - [x] „○ Zu den Spielen“ steht auf den Seiten der Ersteinrichtung nicht mehr.
 - [x] Nach der Update-Liste geht die Hervorhebung dorthin zurück, wo sie war, oder ganz weg, wenn sie nirgends stand (25.12.,
       `PadRules.highlightAfterList`). Am Gerät nicht gesehen.
@@ -6422,7 +6418,7 @@ Befunde, Belege und die Startliste stehen in `docs/AUDIT-0.4-START.md`. Hier nur
 - [ ] (Thomas) Thomas: derselbe Satz in README und FAQ, und VR „für 0.4“ auf der Webseite (Vorher/Nachher liegt vor).
 - [x] `direct.look` ist nicht mehr im Release (Heinzel, 24.12.): Der Schalter heißt jetzt `gameTest.directLook`, und `build.sh` lässt den privaten Aufruf aus der
       Bibliothek eines Release-Baus weg.
-- [ ] (Thomas) Thomas: `console.macScreenOff` steckt ausgeschaltet im Release. Entscheidung nach der Fernsehrunde.
+- [ ] (später) `console.macScreenOff` steckt ausgeschaltet im Release und bleibt es in 0.4.0 (entschieden am 25.12., siehe „`MacScreen`“ oben).
 - [ ] (später) Wine-Sandbox live prüfen, erst dann einschalten. Danach ein Test, der jeden Pfad unter `Engine.supportDir` gegen ihre Listen hält.
 - [ ] (später) Nach 0.4.0: `enginefix.yml`, `gamepad.yml`, `kosmickrisp.yml` in einen lesenden Bau und einen Job zum Veröffentlichen teilen, mit
       Prüfsummen für SDL und Gcenx. Nicht vorher: Jede Änderung daran baut und veröffentlicht die Pakete neu.
@@ -6439,7 +6435,9 @@ Befunde, Belege und die Startliste stehen in `docs/AUDIT-0.4-START.md`. Hier nur
 - [x] Graue Schrift in Dialogen `#B4BCC7` statt `#9AA3AF`, Schleier der Cover-Zeichen 0,75 statt 0,62 (Heinzel, 24.12.). Am Bildschirm noch nicht angesehen.
 - [x] „… hat sich gleich wieder beendet. Drück noch einmal auf „Spielen“.“ (Heinzel: ja) **gebaut am 25.12. (`claude/start-rest-04`, `EndedAgain`).** Vorher sagte Nightforge an vier Stellen nichts: Bild und Ende in den ersten Sekunden; erstes kurzes Ende eines bewährten Wegs ohne Bild, wo kein stiller zweiter Start folgt (eigener Launcher, Cheat-Schutz); Absturzbericht nach dem Bild, sobald das Spiel weg ist; Ende kurz nach dem Bild oder ohne Bild in den ersten drei Minuten. Nicht gesagt wird er nach „Spiel beenden“ über Nightforge, nach einem Ende an einer Frage des Spiels, wenn seit dem Bild (ohne Bild: seit dem Start) Taste, Maus oder Pad benutzt wurden (außer bei einem Absturzbericht), wenn Nightforge selbst neu startet, bei „läuft noch oder hängt“, im Spieletest. Er wartet, bis Nightforge zurück ist, höchstens 30 s, und entfällt, wenn dann schon eine andere Meldung oder „Willkommen zurück“ steht, ein neuer Start begonnen hat oder ein anderes Spiel läuft. Gezeigt wird er wie „… wurde beendet, bevor … gestartet ist“. `tests/EndedAgainTest`; Gegenprobe mit dem alten `LibraryModel` und einer stummen Regel: 15 Prüfungen rot.
 - [ ] (ansehen) Live, normales Play (im Spieletest erscheint der Satz nie): OxyRail 20 bis 40 s nach dem Bild von außen beenden, ohne Eingabe. Der Satz steht in der Bibliothek, im Protokoll „ended again right away: said on its page once Nightforge is back“. Danach dasselbe mit Beenden über das Spielmenü: kein Satz.
-- [ ] (Thomas) Hinweis bei stehendem Bild: noch keine Antwort.
+- [ ] (später) Hinweis bei stehendem Bild. Entschieden am 25.12. (Heinzel, Thomas überließ ihm die Punkte): nach der Empfehlung, also nicht in 0.4.0. Ein Fehlalarm stünde
+  über einem laufenden Spiel, und die Schwellen von `StillPicture` hat noch keine Runde mit vielen Spielen gesehen. Der nächste Start nimmt schon heute von selbst den
+  nächsten Weg.
 - [ ] (Thomas) Thomas: zwei Sätze im Versionstext, FAQ (Vorher/Nachher in `AUDIT-0.4-TEXTE.md`).
 - [ ] (ansehen) Live: VoiceOver einmal mit den Ohren, dazu „Transparenz reduzieren“ und „Kontrast erhöhen“ je einmal einschalten (zusammen 10 min).
 - [x] Spielmenü: In der Download-Zeile nur den Namen kürzen, nicht die Restzeit („Kingdom Come: D…och 1 Std., 30 Min.“).
@@ -6469,12 +6467,11 @@ Befunde, Belege und die Startliste stehen in `docs/AUDIT-0.4-START.md`. Hier nur
 ## Audit 0.4: Dateien, Entfernen, Laufwerke, Spielstände (24.12., `docs/AUDIT-0.4-DATEIEN.md`)
 
 - [x] Richtungsfrage 1: Die Frage beim Entfernen sagt jetzt „Spielstände, die das Spiel in seinem eigenen Ordner hält, gehen mit.“ (Heinzel, 24.12.)
-- [ ] (Thomas) Thomas: Richtungsfrage 2, Cloud-Konflikt bei GOG und Epic. GOG: Nach einem Konflikt überschreibt der Abgleich nach der
-      nächsten Runde die Cloud mit den Ständen dieses Macs. Epic: Das jüngere Datum gewinnt. Die Stände dieses Macs sichert
-      Nightforge seit dem Nachtrag vor dem Holen nach `Backups/`; offen ist die Wahl für den Spieler (Zeit festhalten, Blatt aus
-      ROADMAP 3.2) und ob Nightforge den Stand von vorher wieder anbietet.
-- [ ] (Thomas) Thomas: Richtungsfragen 3 bis 5 (Sicherung beim vollständigen Entfernen, Beenden während „finishing“, eigener Satz nach
-      einem GOG-Konflikt).
+- [ ] (später) **Cloud-Konflikt bei GOG und Epic.** Entschieden am 25.12. (Heinzel, Thomas überließ ihm die Punkte), nach 0.4.0: beide Stände mit Datum zeigen, der
+  Spieler wählt, der vorige Stand wird aus `Backups/` wieder angeboten (Blatt aus ROADMAP 3.2). Heute: GOG überschreibt nach einem Konflikt mit dem Abgleich nach der
+  nächsten Runde die Cloud mit den Ständen dieses Macs; bei Epic gewinnt das jüngere Datum. Die Stände dieses Macs sichert Nightforge vor dem Holen nach `Backups/`.
+- [ ] (später) Dateien, Richtungsfragen 3 bis 5. Entschieden am 25.12. (Heinzel, Thomas überließ ihm die Punkte), nach 0.4.0: vor dem vollständigen Entfernen die
+  Spielstände sichern; Beenden während „finishing“ wartet, bis es fertig ist; nach einem GOG-Konflikt ein eigener Satz.
 - [ ] (ansehen) Live: Umzug beim Aufräumen abbrechen; der nächste Start nimmt `.nightforge-moving-<Spiel>` am alten Ort weg.
 - [ ] (ansehen) Live: GOG-Konflikt nachstellen (ohne Netz spielen, woanders spielen, hier mit Netz spielen): kein „Dein Spielstand ist bei
       GOG.“, Zeile in `wine.log`.

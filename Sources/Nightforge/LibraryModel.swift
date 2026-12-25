@@ -4189,7 +4189,7 @@ final class LibraryModel: ObservableObject {
         case .installed: playOrUpdate(game, wantsPlay: wantsPlay)
         case .notInstalled where game.isVROnly || game.antiCheatBlock != nil: break
         case .notInstalled: downloadIfRoom(game)
-        case .downloading: if game.downloadNeedsSpace != nil { resumeDownload(game) }
+        case .downloading: game.downloadNeedsSpace != nil ? resumeDownload(game) : showDownloads()
         case .inStore where game.storeFree: pendingDemoLicense = freeEntry(game)
         case .inStore: openStorePage(game)
         }
@@ -5738,6 +5738,14 @@ final class LibraryModel: ObservableObject {
     var storesWithGames: [Provider] {
         let found = Set(cards.lazy.filter(\.inLibrary).flatMap(\.providers))
         return Provider.allCases.filter(found.contains)
+    }
+
+    /// The main button of a game on its way: the downloads, where it can be paused (decided 25.12.2026). With the pad the
+    /// highlight goes along, as from the ring.
+    func showDownloads() {
+        guard !downloads.isEmpty || move != nil else { return }
+        showingDownloads = true
+        if controllerConnected || PadFocus.shared.focused != nil { PadFocus.shared.focus("downloads.close") }
     }
 
     /// B on the open downloads panel: it closes, and the pad's highlight goes back to its ring.
@@ -8646,6 +8654,13 @@ final class LibraryModel: ObservableObject {
         }
         pendingPower = entry
         if PadFocus.shared.focused != nil { PadFocus.shared.focus("power.cancel") }
+    }
+
+    /// Back from the question to the lines, the highlight on the one that asked (decided 25.12.2026).
+    func backToPowerLines() {
+        guard showsPowerMenu, let entry = pendingPower else { return }  // not as the sheet goes
+        pendingPower = nil
+        if PadFocus.shared.focused != nil { PadFocus.shared.focus(entry.focusID) }
     }
 
     func confirmPower() {
