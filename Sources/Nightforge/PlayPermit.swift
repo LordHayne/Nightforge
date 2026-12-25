@@ -16,6 +16,8 @@ enum PlayPermit {
         static let frames = Allows(rawValue: 8)
         /// A 10-bit picture of D3DMetal's in the order macOS shows Direct (wrapper/game-window.m).
         static let direct = Allows(rawValue: 16)
+        /// D3DMetal's word on the graphics memory put right (wrapper/d3dmetal-memory.m).
+        static let memory = Allows(rawValue: 32)
     }
 
     static let name = "play-permit"
@@ -27,6 +29,10 @@ enum PlayPermit {
     /// On for every game unless set to false: the way out should a game's picture come out wrong. God of War and Hogwarts
     /// Legacy were Composited without it and Direct with it (24.12.2026).
     static let blueFirstKey = "direct.blueFirst"
+
+    /// On for every game unless set to false: the way out, and the run without it for a comparison. D3DMetal 3.0 told every
+    /// game of 36 GB on a Mac with 24, and of a usage that begins at 0 again past 4 GB (25.12.2026).
+    static let memoryKey = "d3dmetal.memory"
 
     /// Measuring frames while a game is played: not in the finished build, not even the switch's name (as
     /// GameTest.measuresPlay; the user, 15.11.2026).
@@ -40,6 +46,7 @@ enum PlayPermit {
     static func allows(defaults: UserDefaults = .standard) -> Allows {
         var allows: Allows = .display
         if defaults.object(forKey: blueFirstKey) as? Bool ?? true { allows.insert(.direct) }
+        if defaults.object(forKey: memoryKey) as? Bool ?? true { allows.insert(.memory) }
         if defaults.bool(forKey: clearKey) { allows.insert(.clear) }
         #if !NIGHTFORGE_RELEASE
         if defaults.bool(forKey: framesKey) { allows.insert(.frames) }
