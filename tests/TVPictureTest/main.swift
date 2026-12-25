@@ -253,6 +253,16 @@ struct TVPictureTest {
         await follow()
         check(asked == [uhd60] && tv.signalsRead == 1, "a game began meanwhile: the signal isn't read again, so it's asked (\(tv.signalsRead))")
 
+        // The new picture didn't hold, and a game has begun: the next best waits for the game's end.
+        start("E2", PlayedTV(hd, offers: [hd, uhd60, uhd120]))
+        TVPicture.follow(consoleMode: true, tv: screen, defaults: defaults)
+        (tv.now, tv.playing) = (hd, true)  // before the look at whether it held
+        await afterTheChange()
+        check(tv.sets == [uhd120] && tv.lookedAgain == 1, "no other picture under a game, but it's asked for again: \(tv.sets.map(\.name)), \(tv.lookedAgain)")
+        tv.playing = false
+        await follow()
+        check(tv.now == uhd60 && asked == [uhd60], "after the game: the next best, asked about")
+
         // The player picks a picture of their own meanwhile: it stays.
         start("F", PlayedTV(hd, offers: [hd, uhd60]))
         await follow()
