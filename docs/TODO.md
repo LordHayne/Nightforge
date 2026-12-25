@@ -8,9 +8,9 @@ Jeder Punkt nennt, wo man anfängt.
 | Kasten | Heißt | 25.12. |
 |---|---|---|
 | `- [ ] (ansehen)` | Gebaut und mit Tests. Fertig, sobald es jemand am Gerät gesehen oder gehört hat | 114 |
-| `- [ ] (Thomas)` | Wartet auf seine Entscheidung | 32 |
+| `- [ ] (Thomas)` | Wartet auf seine Entscheidung | 31 |
 | `- [ ] (Release)` | Geht erst mit dem Merge auf `main` oder danach | 26 |
-| `- [ ] (später)` | Mit Absicht nach 0.4.0 | 50 |
+| `- [ ] (später)` | Mit Absicht nach 0.4.0 | 51 |
 | `- [ ]` ohne Wort | Wirklich offen: Ursache unbekannt oder noch nicht gebaut | 17 |
 
 23 Kästen sind weg: drei zeigt das Protokoll der Nacht schon, fünf waren überholt, fünfzehn eine Regel, ein Befund oder doppelt.
@@ -88,7 +88,7 @@ Ab 01:01 fiel God of War von 60 auf 28 bis 54 Bilder je Minute (Kampf gegen Thor
       - Wurde der Mac heiß oder ging er in den Stromsparmodus, galt die ganze Sitzung nicht. Dabei heizen gerade die schweren Szenen. Jetzt zählen die Minuten davor.
       - Drei langsame Minuten, über den Abend verstreut, sind Ladezeiten. Sie zählen nur noch innerhalb von zehn Minuten.
       - Ein kurzer Blick ins Menü löschte den Befund, und ein Mittel ohne Wirkung galt als verbraucht. Jetzt nehmen erst zehn gute Minuten ihn zurück, und mehrere Mittel sind Stufen: nach jeder langsamen Sitzung eine.
-- [ ] (Thomas) **Darf Nightforge nach einer langsamen Sitzung auch Stufen senken, die der Spieler selbst gewählt hat?** Heute nie. Empfehlung: so lassen, sonst verschwindet eine Wahl ohne sein Zutun.
+- [x] **Selbst gewählte Stufen bleiben, auch nach einer langsamen Sitzung** (entschieden von Heinzel, 25.12., nach Thomas' Linie: Automatik ohne Gebastel, aber nie über seinen Kopf hinweg). So ist es gebaut.
 - [ ] (später) Beginnt ein Abend gleich in der schweren Szene und bleibt mehr als die Hälfte der Minuten unter 57, halbiert `FramePacing` ein automatisches Limit von 60 beim nächsten Start auf 30, ehe leichtere Werte eine Chance
       hatten. Erst mit gemessenen Werten im Profil lohnt die Reihenfolge „erst leichter, dann halbieren“.
 - [x] **Die Richtigstellung nahm jedem D3DMetal-Spiel seinen Shader-Cache** (gefunden und behoben in der Nacht zum 25.12., eingespielt war `8b814e86`). God of War am Titelbild, `fps=0`, je 60 Sekunden:
@@ -135,6 +135,8 @@ God of War und Hogwarts Legacy standen klein oben links, die Menüleiste war zu 
       Danach muss die gewählte Version ihren Stand zeigen; der ersetzte liegt in `Backups/<Spiel>-saves-<Zeit>/`.
 - [ ] (ansehen) Nach dem Einspielen am Fernseher: Nightforge mit ausgeschaltetem Fernseher offen lassen, Eingabe, Fernseher an, Spiel starten. Im Protokoll muss vor dem Spiel
       „the screens changed since the session began“ stehen und das Spiel den ganzen Bildschirm füllen.
+- [ ] (später) Beginnt die Wine-Sitzung bei schlafendem Bildschirm („screens none“, so am 25.12. um 08:49 nach dem Einspielen), kommt vor dem ersten Spiel eine frische, und dieser Start wartet einmal auf Steam.
+      Schneller wäre der Neustart, sobald die Bildschirme aufwachen und kein Spiel läuft. Anfang: `GameDisplay.observeWineSession`.
 
 ## Fernsehabend mit `54bc4b48` (24.12. ab 21:51 bis 25.12. 01:25), aus dem Protokoll
 
