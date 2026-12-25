@@ -762,9 +762,11 @@ enum Launcher {
                                     antiCheat: ShaderCaches.hasAntiCheat(profile: profile, block: game.antiCheatBlock, installDir: game.installDir),
                                     vulkanSamplers: profile?.vulkanSamplers, hdr: options.hdr)
             Engine.applyFileEdits(profile?.fileEdits ?? [], installDir: game.installDir, game: game.gameID.key)
-            Engine.applyIniSettings(profile?.iniSettings ?? [], installDir: game.installDir, game: game.gameID.key, name: game.name,
-                                    playedBefore: !LaunchPhase.seenSignatures(game.gameID).isEmpty, slow: SlowPlay.wasSlow(game.gameID), frameLimit: frameLimit,
-                                    screenPixels: GameResolution.mainScreen(retina: Engine.retinaModeForStart).map { $0.width * $0.height })
+            let lighter = Engine.applyIniSettings(
+                profile?.iniSettings ?? [], installDir: game.installDir, game: game.gameID.key, name: game.name,
+                playedBefore: !LaunchPhase.seenSignatures(game.gameID).isEmpty, slow: SlowPlay.wasSlow(game.gameID), frameLimit: frameLimit,
+                screenPixels: GameResolution.mainScreen(retina: Engine.retinaModeForStart).map { $0.width * $0.height })
+            if lighter { SlowPlay.answered(game.gameID) }
             // Before regedit: it would join what's left of a session with msync the other way.
             if Engine.steamRunningKnown == false { Engine.applyMsyncMode(runner) }
             Engine.applyGameSettings(options.graphics, profile: profile, installDir: game.installDir, wine: runner, recipe: recipe)
@@ -879,9 +881,11 @@ enum Launcher {
                                 antiCheat: ShaderCaches.hasAntiCheat(profile: profile, block: game.antiCheatBlock, installDir: game.installDir),
                                 vulkanSamplers: profile?.vulkanSamplers, hdr: options.hdr)
         Engine.applyFileEdits(profile?.fileEdits ?? [], installDir: game.installDir, game: game.gameID.key)
-        Engine.applyIniSettings(profile?.iniSettings ?? [], installDir: game.installDir, game: game.gameID.key, name: game.name,
-                                playedBefore: !LaunchPhase.seenSignatures(game.gameID).isEmpty, slow: SlowPlay.wasSlow(game.gameID), frameLimit: frameLimit,
-                                screenPixels: GameResolution.mainScreen(retina: Engine.retinaModeApplied).map { $0.width * $0.height })
+        let lighter = Engine.applyIniSettings(
+            profile?.iniSettings ?? [], installDir: game.installDir, game: game.gameID.key, name: game.name,
+            playedBefore: !LaunchPhase.seenSignatures(game.gameID).isEmpty, slow: SlowPlay.wasSlow(game.gameID), frameLimit: frameLimit,
+            screenPixels: GameResolution.mainScreen(retina: Engine.retinaModeApplied).map { $0.width * $0.height })
+        if lighter { SlowPlay.answered(game.gameID) }
         Engine.applyGameSettings(options.graphics, profile: profile, installDir: game.installDir, wine: runner, recipe: recipe)
         // It joins the Wine session that runs, or starts one in the Retina mode the prefix has.
         GameResolution.fit(game, profile: profile, retina: Engine.retinaModeApplied, wine: runner)

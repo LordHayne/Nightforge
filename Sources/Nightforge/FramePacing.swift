@@ -41,6 +41,8 @@ enum FramePacing {
         /// player chose one, which says nothing about what the game holds).
         var mark: UInt64?
         var ranWith: Int?
+        /// The log `mark` counts in (GameLog.fileNumber); nil in states saved before 25.12.2026.
+        var log: UInt64?
         /// The Mac got very hot (thermal state serious or critical) while that session ran: what a
         /// throttled game held says nothing about the game, so the session isn't learned from. nil
         /// in states saved before this.
@@ -76,11 +78,12 @@ enum FramePacing {
     /// Remembers a start, so its session can be read at the next one. In the place of its energy mode (`key`): what the
     /// other modes learned stays as it is.
     static func recordStart(game: GameID, options: GameOptions, profile: GameProfile?, refreshRate: Int,
-                            logMark: UInt64, limit: Int, learning: Bool) {
+                            logMark: UInt64, logFile: UInt64? = nil, limit: Int, learning: Bool) {
         settle(game)
         let context = context(options: options, profile: profile, refreshRate: refreshRate)
         var state = load(game, context).flatMap { $0.context == context ? $0 : nil } ?? State(context: context)
         state.mark = logMark
+        state.log = logFile
         state.ranWith = learning ? limit : nil
         state.ranHot = isHot(ProcessInfo.processInfo.thermalState) ? true : nil  // the look at the start
         save(game, state)
@@ -100,19 +103,20 @@ enum FramePacing {
 
     /// Reads the game's last session from the log and learns from it (once per session). It lies where its start put it
     /// (`recordStart`: the place of the energy mode then, which may not be the mode now), the place with a mark. `log`: the
-    /// log's text from a mark on (GameLog.text; a test hands in its own).
-    static func learn(game: GameID, installDir: URL, log: (UInt64) -> String = { GameLog.text(since: $0) }) {
+    /// log's text from a mark on (GameLog.session; a test hands in its own).
+    static func learn(game: GameID, installDir: URL, log: ((UInt64) -> String)? = nil) {
         settle(game)
         guard let session = lastSession(game), let mark = session.state.mark else { return }
         var state = session.state
         if state.ranHot == true {
             GameLog.note("Frame pacing: the last session ran hot, not learned from")
         } else {
-            let rates = rates(in: log(mark), programs: Set(Engine.executables(in: installDir)))
+            let rates = rates(in: log?(mark) ?? GameLog.session(since: mark, file: state.log), programs: Set(Engine.executables(in: installDir)))
             state = next(state, rates: rates,
                          standard: GameOptions.standardFrameLimit(state.context.refreshRate, lowPower: state.context.lowPower == true))
         }
         state.mark = nil
+        state.log = nil
         state.ranHot = nil
         store(session.key, state)
         endSessions(game, except: session.key)
@@ -256,6 +260,7 @@ enum FramePacing {
         for other in keys(game) where other != key {
             guard var state = stored(other), state.mark != nil else { continue }
             state.mark = nil
+            state.log = nil
             state.ranHot = nil
             store(other, state)
         }

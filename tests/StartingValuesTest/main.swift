@@ -166,8 +166,9 @@ struct StartingValuesTest {
 
         var text: String? { try? String(contentsOf: file, encoding: .utf8) }
 
+        @discardableResult
         func start(_ settings: [Setting], playedBefore: Bool = false, slow: Bool = false, mac: Mac = m5Pro, screen: Int? = fullHD, limit: Int = 60,
-                   key: String = "steam.1") {
+                   key: String = "steam.1") -> Bool {
             Engine.applyIniSettings(settings, installDir: game, game: key, name: "Some Game: Deluxe", playedBefore: playedBefore, slow: slow, frameLimit: limit,
                                     screenPixels: screen, mac: mac, places: places, defaults: defaults, backups: backups)
         }
@@ -177,23 +178,31 @@ struct StartingValuesTest {
 
     /// What a profile knows to help, once a session was too slow (SlowPlay, IniSetting.whenSlow).
     static func afterASlowSession() {
-        // God of War Ragnarök, 25.12.2026, 00:21 to 01:21, minute by minute: held for forty, far behind for twenty.
-        let evening = Array(repeating: 60.0, count: 40) + [41.1, 31.4, 34.8, 27.6, 47.6, 51.5, 30.6, 35.5, 34.5, 36.8, 36.4, 33.0, 50.2, 53.2, 46.2, 37.6,
-                                                           51.6, 53.7, 40.6, 34.0]
-        check(SlowPlay.isSlow(rates: evening, limit: 60), "twenty minutes far under the limit are slow, whatever the forty before")
-        check(!SlowPlay.isSlow(rates: Array(repeating: 60, count: 40) + [31, 44], limit: 60), "two minutes may be loading or a cutscene")
-        check(!SlowPlay.isSlow(rates: Array(repeating: 55, count: 40), limit: 60), "a little under it: FramePacing's matter")
-        check(!SlowPlay.isSlow(rates: evening, limit: 30) && !SlowPlay.isSlow(rates: evening, limit: 0) && !SlowPlay.isSlow(rates: [], limit: 60),
+        // God of War Ragnarök on the TV, 25.12.2026, 00:20 to 01:22, the lines as they stood in wine.log: held for 39 minutes,
+        // then the fight against Thor, and a cutscene at about 6 FPS at the very end.
+        let log = (try? String(contentsOfFile: "tests/StartingValuesTest/god-of-war-1225.log", encoding: .utf8)) ?? ""
+        let evening = FramePacing.rates(in: log, programs: ["GoWR.exe"])
+        check(evening.count == 60 && evening.prefix(39).allSatisfy { $0 > 58 } && evening.last == 10.2, "the evening reads: \(evening.count) minutes")
+        check(SlowPlay.slowFrom(rates: evening, limit: 60) == 42, "slow from its third slow minute on, 01:04: \(String(describing: SlowPlay.slowFrom(rates: evening, limit: 60)))")
+        check(SlowPlay.slowFrom(rates: Array(evening.prefix(41)), limit: 60) == nil, "had it ended at 01:03, nothing: that long a cutscene or a loading may be")
+        check(SlowPlay.slowFrom(rates: Array(evening.dropFirst(39)), limit: 60) == 3, "the fight alone, picked up again the next evening")
+        check(SlowPlay.slowFrom(rates: Array(evening.prefix(39)) + [10.2], limit: 60) == nil, "the cutscene alone, a single minute")
+        check(SlowPlay.slowFrom(rates: Array(repeating: 60, count: 20) + [31] + Array(repeating: 60, count: 20) + [44] + Array(repeating: 60, count: 20) + [38], limit: 60) == nil,
+              "three slow minutes spread over an hour are loading, not the game")
+        check(SlowPlay.slowFrom(rates: Array(repeating: 55, count: 40), limit: 60) == nil, "a little under it: FramePacing's matter")
+        check(SlowPlay.slowFrom(rates: Array(evening.prefix(59)), limit: 30) == nil && SlowPlay.slowFrom(rates: evening, limit: 0) == nil && SlowPlay.slowFrom(rates: [], limit: 60) == nil,
               "over the limit, without one, nothing played")
+        // The limit stays where it was: more than half the evening held it, and 60 Hz has nothing between 60 and 30.
+        let television = FramePacing.State(context: FramePacing.Context(refreshRate: 60, upscaling: true, graphics: .d3dmetal, highPower: true), ranWith: 60)
+        check(FramePacing.next(television, rates: evening, standard: 60).limit == nil, "the evening doesn't halve the game to 30")
 
         let game = GameID.steam(999_999_925), folder = work.appendingPathComponent("slow-game", isDirectory: true)
         try! fm.createDirectory(at: folder, withIntermediateDirectories: true)
         try! Data("MZ".utf8).write(to: folder.appendingPathComponent("Slow.exe"))
-        let lines = evening.map { "info:  [nightforge-d3dmetal] Slow: \($0) FPS over 60 s, frames 20.0 ms on average, slowest 60 ms" }.joined(separator: "\n")
-        func session(_ name: String, held: Bool = false, hotLater: Bool = false, log: String) -> Bool {
+        let lines = log.replacingOccurrences(of: "] GoWR: ", with: "] Slow: ")
+        func session(_ name: String, held: Bool = false, log: String) -> Bool {
             let own = TestDefaults.suite(name)
             SlowPlay.recordStart(game: game, logMark: 7, limit: 60, held: held, defaults: own)
-            if hotLater { SlowPlay.noteHeld(game: game, defaults: own) }
             SlowPlay.learn(game: game, installDir: folder, defaults: own) { $0 == 7 ? log : "" }
             let slow = SlowPlay.wasSlow(game, defaults: own)
             SlowPlay.learn(game: game, installDir: folder, defaults: own) { _ in check(false, "a session is read once"); return "" }
@@ -201,15 +210,24 @@ struct StartingValuesTest {
         }
         check(session("slow-read", log: lines), "read from the log at the next start")
         check(!session("slow-other", log: lines.replacingOccurrences(of: "] Slow:", with: "] Other:")), "another game's lines say nothing")
-        check(!session("slow-held", held: true, log: lines) && !session("slow-hot", hotLater: true, log: lines), "a Mac that was held back or got hot says nothing about the game")
+        check(!session("slow-held", held: true, log: lines), "a Mac that was held back from the start says nothing about the game")
+        // The scenes a game is slow in are the ones that heat the Mac up: what came before the heat counts, what came after doesn't.
+        let all = lines.split(separator: "\n").map(String.init), hot = "info:  [nightforge] " + SlowPlay.heldNote
+        func hotAfter(_ count: Int) -> String { (all.prefix(count) + [hot] + all.dropFirst(count)).joined(separator: "\n") }
+        check(all.count == 71 && session("slow-hot-late", log: hotAfter(60)) && !session("slow-hot-early", log: hotAfter(45)),
+              "hot at 01:12, after ten slow minutes: slow; hot before the first: nothing said")
 
         let twice = TestDefaults.suite("slow-twice")
         for (log, slow, message) in [(lines, true, "slow"), ("", true, "a start that never got to a steady minute says nothing"),
-                                     (lines.replacingOccurrences(of: ": [0-9.]+ FPS", with: ": 60.0 FPS", options: .regularExpression), false, "and one that kept up takes it back")] {
+                                     (all.prefix(16).joined(separator: "\n"), true, "nor does a short look at the menu, which any game holds"),
+                                     (lines.replacingOccurrences(of: ": [0-9.]+ FPS", with: ": 60.0 FPS", options: .regularExpression), false, "and one that kept up takes it back"),
+                                     (lines, true, "slow again")] {
             SlowPlay.recordStart(game: game, logMark: 7, limit: 60, held: false, defaults: twice)
             SlowPlay.learn(game: game, installDir: folder, defaults: twice) { _ in log }
             check(SlowPlay.wasSlow(game, defaults: twice) == slow, message)
         }
+        SlowPlay.answered(game, defaults: twice)
+        check(!SlowPlay.wasSlow(game, defaults: twice), "lighter settings went in: only another slow session brings more")
 
         var remedy = setting(values: ["ScalerQuality": "Performance"], untouched: ["ScalerQuality": "Native"])
         remedy.whenSlow = true
@@ -233,6 +251,29 @@ struct StartingValuesTest {
         try! chosen.write(to: own.file, atomically: true, encoding: .utf8)
         own.start([remedy], playedBefore: true, slow: true)
         check(own.text == chosen, "what the player chose stays, slow or not")
+        // Back at what the game wrote, the remedy comes after the next slow session: looking alone doesn't use it up.
+        try! asTheGameWrote.write(to: own.file, atomically: true, encoding: .utf8)
+        check(own.start([remedy], playedBefore: true, slow: true) && own.text != asTheGameWrote, "a look that wrote nothing isn't the one time")
+
+        // Steps: the starting values, then a step lighter after each slow session, one at a time, and none over a player's choice.
+        func step(_ from: String, _ to: String) -> Setting {
+            var step = setting(values: ["PresetQuality": to], untouched: ["PresetQuality": from])
+            step.whenSlow = true
+            return step
+        }
+        let ladder = [setting(values: ["PresetQuality": "High"]), step("High", "Medium"), step("Medium", "Low")]
+        func level(_ world: World) -> String? { world.text.flatMap { StartingValues.value(of: "PresetQuality", section: "Settings", in: $0) } }
+        let stairs = World("remedy-steps")
+        check(!stairs.start(ladder) && level(stairs) == "High", "the first start: the starting values")
+        for (slow, goes, expected) in [(false, false, "High"), (true, true, "Medium"), (false, false, "Medium"), (true, true, "Low"), (true, false, "Low")] {
+            check(stairs.start(ladder, playedBefore: true, slow: slow) == goes && level(stairs) == expected, "slow \(slow): \(expected), not \(level(stairs) ?? "nothing")")
+        }
+        let picked = World("remedy-steps-own")
+        picked.start(ladder)
+        picked.start(ladder, playedBefore: true, slow: true)
+        try! picked.text!.replacingOccurrences(of: "=Medium", with: "=Ultra").write(to: picked.file, atomically: true, encoding: .utf8)
+        check(!picked.start(ladder, playedBefore: true, slow: true) && level(picked) == "Ultra", "between two steps the player picked Ultra: it stays")
+
         remedy.untouched = nil
         check(StartingValues.step(for: remedy, file: asTheGameWrote, fileThere: true, done: false, playedBefore: true, slow: true, mac: m5Pro,
                                   screenPixels: fullHD, frameLimit: 60) == .leave(.fileThere), "a remedy that doesn't say what the game wrote does nothing")
