@@ -320,10 +320,11 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
   - [ ] Unreal nicht über `iniSettings`, solange 0.3.x zählt (Entwurf, Abschnitt 5). Bis dahin gilt: allgemein je Spiel im Profil, für
       Unreal später eine Regel.
 - [x] **Auswahl ging verloren** (24.12. 00:15): Thomas wählte in den Spiel-Einstellungen 60, gespeichert war nichts, der Start lief mit 30: ○ verwarf ohne Nachfrage.
-      Behoben 24.12.: Jede Wahl ist sofort gespeichert, egal wie das Blatt zugeht (○, Esc, ×, „Sichern“). Nur „Abbrechen“ nimmt sie zurück. Die Leiste nennt ○ dort „Schließen“.
+      Behoben 24.12.: Jede Wahl ist sofort gespeichert, egal wie das Blatt zugeht (○, Esc, ×, Return). Die Leiste nennt ○ dort „Schließen“.
       Ein von Hand geänderter Grafikweg lässt wie bisher neu lernen, jetzt aber nur, wenn er sich wirklich geändert hat (`tests/OptionsKeptTest`).
-- [ ] **„Sichern“ und „Abbrechen“ in den Spiel-Einstellungen weglassen** (Heinzel 24.12. 20:49, für Thomas): Jede Wahl gilt sofort. Erst nach der Fernsehrunde bauen.
-- [ ] Frage dazu: „Sichern“ und „Abbrechen“ dort ganz weglassen, wie in den Einstellungen? Beides ist noch da.
+- [x] **„Sichern“ und „Abbrechen“ in den Spiel-Einstellungen weggelassen** (Heinzel 24.12. 20:49; gebaut 25.12., `claude/konsole-rest-04`): Jede Wahl gilt
+      sofort, zu ist das Blatt über ×, ○, Esc oder Return. Die Erklärzeile unten sitzt enger am Inhalt. Als Testbild angesehen (Fernsehgröße und
+      980×640). **Am Gerät:** einmal mit Controller und einmal mit der Tastatur hinaus.
 
 **Konsolenmodus von vorn bis hinten** (Thomas 24.12. 01:30): Sofa-Test, Funde und Liste nach Wirkung in `docs/PLAN-KONSOLENMODUS-0.4.md`.
 - [ ] **Eigene Oberfläche im Konsolenmodus** (Thomas 01:37): Startseite (frei 01:45) und Bibliothek mit sieben Covern (frei 02:11, „sieht super aus“) sind gebaut,
@@ -6272,7 +6273,8 @@ Befunde, Belege und die Startliste stehen in `docs/AUDIT-0.4-START.md`. Hier nur
 - [ ] Thomas: R2 bis R5 aus der Befundliste („Details“ auf der Startseite, L1/R1 an den Reitern, △ und
   ⧉ auf der Spielseite, ○ in der Ein/Aus-Rückfrage).
 - [x] „○ Zu den Spielen“ steht auf den Seiten der Ersteinrichtung nicht mehr.
-- [ ] Niedrig: Nach der Update-Liste steht die Hervorhebung am Ring.
+- [x] Nach der Update-Liste geht die Hervorhebung dorthin zurück, wo sie war, oder ganz weg, wenn sie nirgends stand (25.12.,
+      `PadRules.highlightAfterList`). Am Gerät nicht gesehen.
 
 ## Audit 0.4: Sicherheit, Stabilität, Code (24.12., `docs/AUDIT-0.4-CODE.md`)
 
@@ -6284,7 +6286,10 @@ Befunde, Belege und die Startliste stehen in `docs/AUDIT-0.4-START.md`. Hier nur
 - [ ] Wine-Sandbox live prüfen, erst dann einschalten. Danach ein Test, der jeden Pfad unter `Engine.supportDir` gegen ihre Listen hält.
 - [ ] Nach 0.4.0: `enginefix.yml`, `gamepad.yml`, `kosmickrisp.yml` in einen lesenden Bau und einen Job zum Veröffentlichen teilen, mit
       Prüfsummen für SDL und Gcenx. Nicht vorher: Jede Änderung daran baut und veröffentlicht die Pakete neu.
-- [ ] Nach 0.4.0: toter Code, `LibraryModel.swift` teilen, Tests für den Ablauf von `TVPicture` und für `EpicStore.refuseOtherLauncher`.
+- [x] Tests für den Ablauf von `TVPicture` (25.12., `tests/TVPictureTest`, ein gespielter Fernseher, kein Bildschirm wird angefasst). Dabei behoben:
+      Ging der Konsolenmodus zu Ende, während der Fernseher weg war, kam er mit Nightforges 4K zurück und blieb so; und wer Nightforge bei offener
+      Frage „Siehst du das Bild?“ beendete, galt als „Ja“, die Frage kam nie wieder. **Am Fernseher:** beide Fälle einmal nachstellen.
+- [ ] Nach 0.4.0: toter Code, `LibraryModel.swift` teilen, Tests für `EpicStore.refuseOtherLauncher`.
 - [ ] Mit DXMT 0.81 die Lizenz in `components/sources.json` wieder auf LGPL-2.1-or-later stellen. 0.80 steht unter MIT, dort stand bisher das Falsche.
 
 ## Audit 0.4: Texte, Barrierefreiheit, Lesbarkeit am Fernseher (24.12., `docs/AUDIT-0.4-TEXTE.md`)
