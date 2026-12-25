@@ -81,6 +81,16 @@ enum PadRules {
         }
     }
 
+    /// Where the pad's highlight goes when the updates' list closes: back to where it was when the list opened – or away
+    /// again, if it stood nowhere and the games had the pad. `now`: the highlight as the list closes; nil (the pointer's or
+    /// the keys' doing) leaves it that way.
+    enum HighlightMove: Equatable { case stay, clear, to(String) }
+
+    static func highlightAfterList(before: String?, now: String?) -> HighlightMove {
+        guard now != nil else { return .stay }
+        return before.map(HighlightMove.to) ?? .clear
+    }
+
     /// ⧉ (View, on a DualSense Create), let go: the power sheet opens or closes. Not as part of
     /// ☰ + ⧉ (the overlay's buttons on a pad without stick buttons), not over a sheet or another panel,
     /// and not where the four cards or the first start are anyway.

@@ -1,5 +1,6 @@
-// A choice in a game's options is kept however they are closed, only "Cancel" takes it back (on 24.12.2026 60 FPS picked with the
-// pad were gone after ○, and God of War started with 30): tests/OptionsKeptTest/run.sh.
+// A choice in a game's options is kept the moment it's made, however they are closed – there's no "Save" and no "Cancel" (on
+// 24.12.2026 60 FPS picked with the pad were gone after ○, and God of War started with 30) – and Return leaves them as Esc does:
+// tests/OptionsKeptTest/run.sh.
 import AppKit
 import Foundation
 import SwiftUI
@@ -26,9 +27,17 @@ struct Stage: View {
     }
 }
 
+/// Return and Esc as the sheet's window gets them: whether something on the sheet takes the key.
+@MainActor func takes(_ window: NSWindow, key code: UInt16, _ characters: String) -> Bool {
+    guard let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
+                                       context: nil, characters: characters, charactersIgnoringModifiers: characters, isARepeat: false,
+                                       keyCode: code) else { return false }
+    return window.performKeyEquivalent(with: event)
+}
+
 /// Opens the game's options, presses `ids` one after the other as A on the pad does, and closes them the way ○, Esc or a
 /// window that goes away does: the sheet is simply no longer there.
-@MainActor func visit(_ game: Game, press ids: [String], meanwhile: () -> Void = {}) async {
+@MainActor func visit(_ game: Game, press ids: [String], meanwhile: (NSWindow) -> Void = { _ in }) async {
     let shown = Shown()
     let host = NSHostingView(rootView: Stage(shown: shown, game: game))
     let window = NSWindow(contentRect: CGRect(x: -9000, y: -9000, width: 1512, height: 982), styleMask: [.borderless], backing: .buffered, defer: false)
@@ -50,7 +59,7 @@ struct Stage: View {
         item?.activate()
         await settle()
     }
-    meanwhile()
+    meanwhile(window)
     shown.sheet = false
     await settle()
     window.orderOut(nil)
@@ -63,7 +72,7 @@ struct Stage: View {
         await ModelWorld.begin()
         await all()
         await MainActor.run {
-            if failures == 0 { print("✓ Options: what was picked stays, whichever way they close; Cancel takes it back") } else { print("✗ \(failures) failures") }
+            if failures == 0 { print("✓ Options: what was picked stays, whichever way they close; Return and Esc leave") } else { print("✗ \(failures) failures") }
             exit(failures == 0 ? 0 : 1)
         }
     }
@@ -83,18 +92,18 @@ struct Stage: View {
         GameOptionsStore.save(custom, for: id)
         store.set(Data("learned".utf8), forKey: learned)
 
-        await visit(game, press: [limit(60)]) { check(limitNow() == 60, "60 is stored at once, not on the way out") }
-        check(limitNow() == 60, "closed without Save: 60 stays, got \(limitNow().map(String.init) ?? "nothing")")
+        await visit(game, press: [limit(60)]) { window in
+            check(limitNow() == 60, "60 is stored at once, not on the way out")
+            let buttons = PadFocus.shared.frames(in: window).keys.filter { $0 == "options.save" || $0 == "options.cancel" }
+            check(buttons.isEmpty && PadFocus.shared.frames(in: window)["options.close"] != nil, "no Save and no Cancel, the × stays: \(buttons)")
+            check(takes(window, key: 36, "\r"), "Return leaves the options")
+            check(takes(window, key: 53, "\u{1B}"), "Esc leaves them")
+        }
+        check(limitNow() == 60, "closed: 60 stays, got \(limitNow().map(String.init) ?? "nothing")")
         check(store.data(forKey: learned) != nil, "a frame limit leaves what was learned about the game's layer")
 
-        await visit(game, press: [limit(30), "options.cancel"])
-        check(limitNow() == 60, "Cancel: 60 as before, got \(limitNow().map(String.init) ?? "nothing")")
-
-        await visit(game, press: [limit(120), "options.save"])
-        check(limitNow() == 120, "Save keeps it too")
-
-        await visit(game, press: ["options.graphics.1", "options.cancel"])
-        check(store.data(forKey: learned) != nil, "a layer tried and taken back: nothing forgotten")
+        await visit(game, press: ["options.graphics.1", "options.graphics.0"])
+        check(store.data(forKey: learned) != nil, "a layer tried and set back: nothing forgotten")
         await visit(game, press: ["options.graphics.1"])
         check(GameOptionsStore.load(id).graphics != .automatic, "the layer stays")
         check(store.data(forKey: learned) == nil, "a layer picked by hand: self-healing starts over")

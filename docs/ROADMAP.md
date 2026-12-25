@@ -71,6 +71,8 @@ Ragnarök, 23.12.): Sonys Zusatzprogramm wird weggelassen, das Bild bleibt beim 
       Fernsehrunde 24.12.: Im Konsolenmodus wählt Nightforge den besten Bildmodus selbst (4K im Maß von 1920×1080, 60 oder 120 Hz, mit Rückfrage und Rückweg), auch hinter einem Receiver.
       HDR, Farbformat und Wertebereich lässt macOS Programme nicht öffentlich wählen; das blasse Bild kommt nicht von
       Nightforge oder den Spielen. Welche Einstellung es ist, klärt eine Runde von fünf Minuten am Fernseher (`docs/TODO.md`, „Blasses Bild am TCL“).
+      25.12. (`claude/konsole-rest-04`): Die Spiel-Einstellungen haben kein „Sichern“ und „Abbrechen“ mehr; der Ablauf um den Bildmodus ist getestet,
+      zwei Fehler darin sind behoben.
 - [ ] **Hinweise nur beim fokussierten Eintrag** und eine **kleine Tour** beim allerersten Start: in den Einstellungen und Spiel-Einstellungen und als
       Tour gebaut, noch nicht live gesehen (`docs/TODO.md`, „Konsolenmodus von vorn bis hinten“).
 - [ ] **Ein Glas für alles** (Thomas 24.12.): Tastatur, Dialoge, Zeichen auf den Covern und Tastenhinweise im selben dunklen Glas, die Lichtnaht bleibt.

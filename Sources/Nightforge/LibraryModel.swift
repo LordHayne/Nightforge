@@ -293,9 +293,23 @@ final class LibraryModel: ObservableObject {
             refreshLowSpace()
         }
     }
+    /// The pad's highlight as the updates' list found it.
+    private var highlightBeforeUpdates: String?
     /// The list of open updates under its ring beside it (UpdatesPanel).
     @Published var showingUpdates = false {
-        didSet { if showingUpdates && !oldValue { showingDownloads = false } }
+        didSet {
+            guard showingUpdates != oldValue else { return }
+            if showingUpdates {
+                showingDownloads = false
+                highlightBeforeUpdates = PadFocus.shared.focused
+                return
+            }
+            switch PadRules.highlightAfterList(before: highlightBeforeUpdates, now: PadFocus.shared.focused) {
+            case .stay: break
+            case .clear: PadFocus.shared.clear()
+            case .to(let id): PadFocus.shared.focus(id)
+            }
+        }
     }
     /// What that ring and the list show.
     let updatesBoard = UpdatesBoard()
@@ -4658,7 +4672,7 @@ final class LibraryModel: ObservableObject {
         // Two it didn't know (14.11.): either one up, and no quit got past it.
         showsPowerMenu = false
         offersConsoleMode = false
-        if asksForPicture { pictureAnswered(true) }  // who starts a game or quits sees the picture
+        dropPictureQuestion()  // not an answer: asked again another time
         asksForPicture = false
         // Closed by Nightforge (a start, a quit), not answered: asked again another time (audit 0.4, SP5).
         if offersPointerAccess { pointerAccessClosedHere = true }
