@@ -210,6 +210,8 @@ struct SessionSummarySheet: View {
                   systemImage: "exclamationmark.icloud")
                 .foregroundStyle(Theme.ink.opacity(0.85))
                 .fixedSize(horizontal: false, vertical: true)
+        case .nothing:
+            EmptyView()
         }
     }
 

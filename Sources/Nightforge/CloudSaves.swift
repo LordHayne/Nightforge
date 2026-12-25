@@ -13,6 +13,8 @@ enum CloudSaves {
         case synced
         /// The store couldn't take the save now (Epic): it stays on this Mac and goes up next time.
         case failed
+        /// There is no save, here or in the cloud (Epic): nothing to say about one.
+        case nothing
     }
 
     /// Whose word "Welcome back" waits for about a session's save: Steam's own record of it, the upload

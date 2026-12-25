@@ -98,6 +98,9 @@ Ragnarök, 23.12.): Sonys Zusatzprogramm wird weggelassen, das Bild bleibt beim 
 
 - [ ] **Gekauftes Spiel sofort da, egal aus welchem Store** (Thomas 23.12., `claude/kauf-sofort-04`): gebaut, live offen. Zwei Steams als
   Quelle, Epic und GOG gleich nach der Rückkehr aus dem Browser gefragt (`PurchaseWatch`, TODO oben).
+- [ ] **Downloads sagen, worauf sie warten** (25.12., `claude/downloads-rest-04`): neben „Pausiert“ steht der Grund, der Zweite in der Schlange heißt „Wartet“,
+      und ohne Spiele-Engine führt „Laden“ zur Einrichtung. Epic meldet einen Spielstand nur als hochgeladen, wenn legendary es sagt, und eine abgelehnte Anmeldung
+      in verständlichen Sätzen. Gebaut mit Tests, live offen (`docs/TODO.md`, „Audit 0.4: Downloads …“).
 - [ ] **Selbsttest der Grafikwege, ohne Spiel** (Thomas 23.12., `claude/selbsttest-04`): Ein eigenes kleines Programm prüft DXMT,
       D3DMetal und DXVK im Hintergrund auf Start, Bild, Shader und Sperren, wenn sich macOS oder die Engine geändert hat. Ein kaputter Weg steht bei nie
       gestarteten Spielen hinten. Erste Fassung live gezeigt am 23.12. (alle drei Wege in Ordnung, 5,6 s): `docs/ENTWURF-SELBSTTEST.md`.

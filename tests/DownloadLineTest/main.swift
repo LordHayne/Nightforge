@@ -12,12 +12,12 @@ struct StandIn {
         let script = """
         #!/bin/sh
         dir="$(cd "$(dirname "$0")" && pwd)"
-        case "$*" in *install*|*download*) ;; *) exit 0 ;; esac
+        case "$*" in *install*|*download*|*auth\\ --code*) ;; *) exit 0 ;; esac
         echo "$*" >> "$dir/calls"
         n=0
         while [ -e "$dir/hang" ] && [ $n -lt 200 ]; do sleep 0.05; n=$((n + 1)); done
-        cat "$dir/say" 2>/dev/null
-        exit 1
+        cat "$dir/say" >&2 2>/dev/null
+        exit "$(cat "$dir/code" 2>/dev/null || echo 1)"
         """
         let program = folder.appendingPathComponent(name)
         try? Data(script.utf8).write(to: program)
@@ -30,7 +30,10 @@ struct StandIn {
         ((try? String(contentsOf: folder.appendingPathComponent("calls"), encoding: .utf8)) ?? "").split(separator: "\n").map(String.init)
     }
 
-    func says(_ log: String) { try? Data(log.utf8).write(to: folder.appendingPathComponent("say")) }
+    func says(_ log: String, code: Int = 1) {
+        try? Data(log.utf8).write(to: folder.appendingPathComponent("say"))
+        try? Data("\(code)".utf8).write(to: folder.appendingPathComponent("code"))
+    }
 
     func hangs(_ on: Bool) {
         let file = folder.appendingPathComponent("hang")
@@ -76,6 +79,13 @@ struct DownloadLineTest {
     static let noInternet = "[Core] ERROR: HTTP request for login failed: ConnectionError(MaxRetryError(\"Max retries exceeded with url\")), please try again later.\n"
         + loginFailed
 
+    /// What `say` gives when Nightforge speaks German; the test itself runs in English.
+    static func inGerman<T>(_ say: () -> T) -> T {
+        UserDefaults.standard.set(AppLanguage.german.rawValue, forKey: AppLanguage.storageKey)
+        defer { UserDefaults.standard.set(AppLanguage.english.rawValue, forKey: AppLanguage.storageKey) }
+        return say()
+    }
+
     // MARK: - The rules
 
     static func rules() {
@@ -90,8 +100,45 @@ struct DownloadLineTest {
         check(wait(false) == .signedOut && wait(true, false) == .offline, "signed out, no network: it waits")
         check(wait(true, true, "/Volumes/Old/Nightforge Games/Epic Games") == .drive("Old"), "its drive unplugged: it waits for that")
 
-        check(DownloadLine.holdsUp(nil) && DownloadLine.holdsUp(.offline) && !DownloadLine.holdsUp(.signedOut) && !DownloadLine.holdsUp(.drive("Old")),
+        check(DownloadLine.wait(signedIn: true, online: true, held: true, folder: URL(fileURLWithPath: "/x")) == .unreachable
+              && DownloadLine.wait(signedIn: true, online: false, held: true, folder: URL(fileURLWithPath: "/x")) == .offline,
+              "a network, and the last try didn't get through: the store isn't reachable, which isn't the same as no network")
+
+        check(DownloadLine.holdsUp(nil) && DownloadLine.holdsUp(.offline) && DownloadLine.holdsUp(.unreachable)
+              && !DownloadLine.holdsUp(.signedOut) && !DownloadLine.holdsUp(.drive("Old")),
               "a move waits for what may start by itself, not for what needs the player")
+
+        // Who loads, who is next, who waits for them.
+        let line = [DownloadLine.Place(id: "a", wait: .drive("Old")), .init(id: "b", wait: nil), .init(id: "c", wait: nil), .init(id: "d", wait: .signedOut)]
+        func standing(_ loading: Set<String> = [], busy: Bool = false) -> [DownloadLine.Wait?] {
+            ["a", "b", "c", "d"].map { DownloadLine.standing($0, in: line, loading: loading, busy: busy) }
+        }
+        check(standing() == [.drive("Old"), nil, .turn, .signedOut], "nothing loads yet: the first that can is next, the one behind it waits its turn: \(standing())")
+        check(standing(["c"]) == [.drive("Old"), .turn, nil, .signedOut], "one loads already: it isn't waiting, whatever its place: \(standing(["c"]))")
+        check(standing(busy: true) == [.drive("Old"), .turn, .turn, .signedOut], "the store's tool brings another game up to date: all wait: \(standing(busy: true))")
+        check(DownloadLine.standing("x", in: line, loading: [], busy: false) == nil, "a game that isn't in line waits for nothing")
+
+        // The words, short enough for the big button and the game menu.
+        func download(_ change: (inout Game) -> Void) -> Game {
+            var game = Game(gameID: .epic("Alpha"), name: "Alpha", bottle: Engine.bottle, steamRoot: Engine.steamRoot, steamExeWindowsPath: "",
+                            installDir: Engine.steamRoot, sizeOnDisk: 1_000)
+            game.install = .downloading(0.42)
+            change(&game)
+            return game
+        }
+        func words(_ wait: DownloadLine.Wait?, paused: Bool = true) -> String? {
+            DownloadLine.words(of: download { $0.downloadWait = wait; $0.downloadPaused = paused })
+        }
+        check(words(nil, paused: false) == nil, "one that loads needs no words")
+        check(words(nil) == L10n.t("Paused"), "no reason known (Steam's pause): \"Paused\" alone")
+        check(words(.offline) == L10n.t("Paused – no internet") && words(.unreachable) == L10n.t("Paused – %@ can't be reached", "Epic Games")
+              && words(.signedOut) == L10n.t("Paused – sign in to %@", "Epic Games") && words(.drive("T7")) == L10n.t("Paused – connect %@", "T7"),
+              "each reason, with what helps: \([words(.offline), words(.unreachable), words(.signedOut), words(.drive("T7"))])")
+        check(words(.turn, paused: false) == L10n.t("Waiting in line"), "its turn hasn't come: it waits")
+        check(DownloadLine.words(of: download { $0.downloadNeedsSpace = 9; $0.downloadPaused = true }) == L10n.t("Paused – not enough space"), "no room goes first")
+        let german = inGerman { [words(.offline), words(.unreachable), words(.signedOut), words(.drive("T7")), words(.turn, paused: false)] }
+        check(german == ["Pausiert – kein Internet", "Pausiert – Epic Games nicht erreichbar", "Pausiert – bei Epic Games anmelden", "Pausiert – T7 anschließen", "Wartet"],
+              "in German: \(german)")
 
         check(DownloadLine.connectionLost(inLog: noInternet), "a sign-in that didn't get through is the network, not the account")
         check(!DownloadLine.connectionLost(inLog: loginFailed), "one Epic turned down isn't")
@@ -119,10 +166,13 @@ struct DownloadLineTest {
         hold.over()
         check(hold == DownloadHold(), "one that came through ends it")
 
-        check(PlayButton.download(0.42, paused: false) == L10n.t("Downloading … %ld%%", 42) && PlayButton.download(nil, paused: false) == L10n.t("Preparing download …"),
+        check(PlayButton.download(0.42, rest: nil) == L10n.t("Downloading … %ld%%", 42) && PlayButton.download(nil, rest: nil) == L10n.t("Preparing download …"),
               "the button while it loads")
-        check(PlayButton.download(0.42, paused: true) == L10n.t("Paused · %ld%%", 42) && PlayButton.download(nil, paused: true) == L10n.t("Paused"),
+        check(PlayButton.download(0.42, rest: L10n.t("Paused")) == L10n.t("Paused · %ld%%", 42) && PlayButton.download(nil, rest: L10n.t("Paused")) == L10n.t("Paused"),
               "and while it stands still")
+        check(PlayButton.download(0.42, rest: words(.offline)) == L10n.t("Paused – no internet") && PlayButton.download(nil, rest: words(.turn)) == L10n.t("Waiting in line"),
+              "a reason stands alone on it, its fill shows how far it got")
+        check(CoverCard.spoken(download { $0.downloadWait = .drive("T7"); $0.downloadPaused = true }, running: false, updating: false).contains(L10n.t("Paused – connect %@", "T7")), "VoiceOver says the same")
         check(LibraryModel.freeSpace(at: fm.temporaryDirectory) >= ExternalDrive.free(at: fm.temporaryDirectory) && ExternalDrive.free(at: fm.temporaryDirectory) > 0,
               "free space is never less than the plain count: 0 where macOS doesn't answer stopped every download there")
     }
@@ -145,6 +195,20 @@ struct DownloadLineTest {
         put()
         SteamResumes.applyBeforeStart(mac: false)
         check(text() == paused, "once: a pause after that is the player's")
+    }
+
+    /// A Windows game asked for on a Mac without the game engine: nothing happened, and nothing was said (audit 0.4, D16).
+    @MainActor
+    static func steamWithoutEngine() async {
+        let store = SteamStore()
+        store.engine = { nil }
+        let game = Game(gameID: .steam(7), name: "Seven", bottle: Engine.bottle, steamRoot: Engine.steamRoot, steamExeWindowsPath: "",
+                        installDir: Engine.steamRoot.appendingPathComponent("steamapps/common/Seven"), sizeOnDisk: 1)
+        var asked = false, missing = [false, false]
+        do { try await store.install(game, context: StoreContext(requested: { asked = true })) } catch { missing[0] = error is EngineMissing }
+        do { _ = try await store.addDemoLicense(game) } catch { missing[1] = error is EngineMissing }
+        check(missing == [true, true] && !asked, "a download and a demo say that the engine is missing: \(missing), asked \(asked)")
+        check(!FileManager.default.fileExists(atPath: Engine.steamRoot.appendingPathComponent("steamapps/appmanifest_7.acf").path), "and Steam gets no order it can't take")
     }
 
     // MARK: - Epic
@@ -186,13 +250,16 @@ struct DownloadLineTest {
         var (store, failed) = epic(["Alpha", "Beta"], online: { network.withLock { $0 } })
         let first = await game(store, "Alpha"), second = await game(store, "Beta")
         check(first?.downloadPaused == true && second?.downloadPaused == true && second?.install == .downloading(nil), "no network: both stand in line, paused")
+        check(first?.downloadWait == .offline && second?.downloadWait == .offline, "and say why: \(String(describing: first?.downloadWait)) \(String(describing: second?.downloadWait))")
         await settle()
         check(legendary.calls.isEmpty && failed.withLock { $0 }.isEmpty && epicLine == ["Alpha", "Beta"], "nothing started, nothing said, nothing lost: \(legendary.calls)")
 
         // The network is back, and goes away again under the first one.
         network.withLock { $0 = true }
         legendary.hangs(true)
-        check(await game(store, "Alpha")?.downloadPaused == false, "back: not paused")
+        let next = await game(store, "Alpha"), behind = await game(store, "Beta")
+        check(next?.downloadPaused == false && next?.downloadWait == nil, "back: not paused")
+        check(behind?.downloadWait == .turn && behind?.downloadPaused == false, "the second waits its turn, which isn't paused: \(String(describing: behind?.downloadWait))")
         check(await until { legendary.calls.count == 1 } && legendary.calls.first?.hasPrefix("install Alpha ") == true, "and the first one starts: \(legendary.calls)")
         network.withLock { $0 = false }
         legendary.hangs(false)
@@ -210,6 +277,12 @@ struct DownloadLineTest {
         _ = await store.library()
         await settle()
         check(legendary.calls.count == 1 && failed.withLock { $0 }.isEmpty && epicLine == ["Alpha", "Beta"], "no internet: held for a while, not tried over and over: \(legendary.calls)")
+        check(await game(store, "Beta")?.downloadWait == .unreachable, "a network without a way to Epic: it says that, not \"no internet\"")
+
+        // Epic ended the sign-in under the line. No network for this one: it would load along once the next is signed in.
+        (store, failed) = epic(["Alpha", "Beta"], online: { false })
+        try? FileManager.default.removeItem(at: Legendary.configDir.appendingPathComponent("user.json"))
+        check(await game(store, "Alpha")?.downloadWait == .signedOut, "signed out by Epic: the way out is to sign in")
 
         // What is wrong with the download itself is said, once for each.
         legendary.says("[cli] ERROR: Install of a broken manifest\n")
@@ -237,9 +310,11 @@ struct DownloadLineTest {
         legendary.hangs(true)
         legendary.forget()
         (store, failed) = epic(["Alpha", "Beta"], online: { true }, destinations: ["Alpha": "/Volumes/\(gone)/Nightforge Games/Epic Games"])
-        check(await game(store, "Alpha")?.downloadPaused == true, "its drive is gone: paused")
+        let away = await game(store, "Alpha")
+        check(away?.downloadPaused == true && away?.downloadWait == .drive(gone), "its drive is gone: paused, with its name: \(String(describing: away?.downloadWait))")
         check(await until { legendary.calls.count == 1 } && legendary.calls.first?.hasPrefix("install Beta ") == true, "the one for the Mac goes on: \(legendary.calls)")
-        check(await game(store, "Beta")?.downloadPaused == false, "and isn't paused")
+        let goesOn = await game(store, "Beta")
+        check(goesOn?.downloadPaused == false && goesOn?.downloadWait == nil, "and isn't paused, nor waiting behind one that can't go on")
         legendary.says("[cli] INFO: Finished installation process in 1.00 seconds.\n")
         let installed = #"{"Beta": {"app_name": "Beta", "version": "1", "install_path": "\#(Legendary.gamesDir.path)/Beta", "install_size": 5}, "Extra": {"app_name": "Extra", "version": "1", "is_dlc": true}}"#
         try? Data(installed.utf8).write(to: Legendary.configDir.appendingPathComponent("installed.json"))
@@ -255,6 +330,66 @@ struct DownloadLineTest {
         check(await until { await game(store, "Beta")?.install == .installed }, "a game on the Mac doesn't wait for its add-on without a network")
         check(await game(store, "Beta")?.pendingUpdate != nil && failed.withLock { $0 }.isEmpty, "that comes with its next update")
         try? FileManager.default.removeItem(at: Legendary.configDir.appendingPathComponent("installed.json"))
+    }
+
+    /// Epic's sign-in and the upload of a save, by what legendary 0.21.1 writes: its last line gives no reason, and it ends
+    /// with code 0 also when nothing went up.
+    @MainActor
+    static func epicWords() async {
+        let last = "[cli] ERROR: Login attempt failed, please see log for details.\n"
+        func turnedDown(_ code: String) -> String {
+            "[EPCAPI] ERROR: Login to EGS API failed with errorCode: \(code)\n[Core] ERROR: Logging in failed with InvalidCredentialsError('\(code)'), please try again.\n" + last
+        }
+        let confirm = "[EPCAPI] ERROR: Corrective action required. (PRIVACY_POLICY_ACCEPTANCE), open the following URL to take action: https://example.test/x\n"
+            + "[Core] ERROR: Logging in failed with InvalidCredentialsError('errors.com.epicgames.oauth.corrective_action_required'), please try again.\n" + last
+        let away = "[Core] ERROR: Logging in failed with ConnectionError(MaxRetryError(\"HTTPSConnectionPool(host='x', port=443): Max retries exceeded with url\")), please try again.\n" + last
+        let outage = "[Core] ERROR: Logging in failed with HTTPError('503 Server Error: Service Unavailable for url: https://example.test/token'), please try again.\n" + last
+        let updates = "[Core] WARNING: Checking for Legendary updates failed: ConnectionError(MaxRetryError('Max retries exceeded'))\n"
+        check(EpicSignIn.refusal(inLog: confirm) == .confirm, "Epic wants something confirmed first")
+        check(EpicSignIn.refusal(inLog: away) == .unreachable && EpicSignIn.refusal(inLog: outage) == .outage, "no way to Epic, and Epic down, aren't the player's sign-in")
+        check(EpicSignIn.refusal(inLog: turnedDown("errors.com.epicgames.made.up")) == .unknown && EpicSignIn.refusal(inLog: last) == .unknown
+              && EpicSignIn.refusal(inLog: "") == .unknown, "a code nobody has explained: the plain sentence, nothing made up")
+        check(EpicSignIn.refusal(inLog: updates + turnedDown("errors.com.epicgames.made.up")) == .unknown, "legendary's own search for updates isn't the sign-in")
+        check(EpicSignIn.code(inLog: turnedDown("errors.com.epicgames.made.up")) == "errors.com.epicgames.made.up" && EpicSignIn.code(inLog: last) == nil, "Epic's code, for the log")
+        for refusal in [EpicSignIn.Refusal.confirm, .unreachable, .outage, .unknown] {
+            let text = EpicError.signInFailed(refusal).localizedDescription
+            let german = inGerman { EpicError.signInFailed(refusal).localizedDescription }
+            check(!text.contains("log for details") && !text.contains("errors.com") && german != text && german.contains("Epic"), "\(refusal): said in both languages: \(german)")
+        }
+
+        // Through the store.
+        let legendary = StandIn(Legendary.componentID, "legendary")
+        legendary.says(confirm, code: 0)
+        let (store, _) = epic([], online: { true })
+        _ = await store.library()
+        try? FileManager.default.removeItem(at: Legendary.configDir.appendingPathComponent("user.json"))
+        var said = ""
+        do { try await store.connect(code: "0a1b2c") } catch { said = error.localizedDescription }
+        check(said == EpicSignIn.Refusal.confirm.text, "the player reads why: \(said)")
+
+        func upload(_ log: String, _ status: Int32 = 0) -> Legendary.SaveUpload { Legendary.saveUpload(status: status, log: log) }
+        let begun = "[cli] INFO: Got 0 remote save game(s)\n[cli] INFO: Checking \"Alpha\" (Alpha)\n"
+        let sending = begun + "[cli] INFO: Local save for \"Alpha\" is newer\n[cli] INFO: Uploading local savegame...\n"
+        let went = sending + "[Core] INFO: Starting upload...\n[Core] INFO: Finished uploading savegame.\n"
+        check(upload(went) == .uploaded && upload(went).state == .synced, "legendary says it went up")
+        check(upload(begun + "[cli] INFO: Save game for \"Alpha\" is up to date, skipping...\n") == .same && Legendary.SaveUpload.same.state == .synced, "Epic has it already")
+        check(upload(went, 1) == .unproven, "a code that isn't 0 is never one that went up")
+        check(upload(begun) == .unproven && upload("") == .unproven && Legendary.SaveUpload.unproven.state == .failed, "code 0 alone proves nothing: legendary passed the game over")
+        check(upload(sending + "[Core] INFO: No files to upload. If you believe this is incorrect run command with \"--disable-filters\"\n") == .unproven, "its filters left nothing to send")
+        check(upload(begun + "[cli] INFO: Cloud save for \"Alpha\" is newer:\n[cli] INFO: Save game downloading is disabled, skipping...\n") == .cloudNewer
+              && Legendary.SaveUpload.cloudNewer.state == .failed, "Epic's is newer: this one stayed here")
+        check(upload(begun + "[cli] INFO: No cloud or local savegame found.\n") == .noSave && Legendary.SaveUpload.noSave.state == .nothing, "no save anywhere: nothing to say")
+
+        write(EpicLibrary(games: [EpicGame(appName: "Alpha", title: "Alpha", folder: "Alpha", cloudSaves: true), EpicGame(appName: "Beta", title: "Beta", folder: "Beta")], loaded: Date()),
+              epicFolder.appendingPathComponent("library.json"))
+        let (saves, _) = epic([], online: { true })
+        let games = await saves.library()
+        guard let alpha = games.first(where: { $0.gameID == .epic("Alpha") }), let beta = games.first(where: { $0.gameID == .epic("Beta") }) else { return check(false, "both games are there") }
+        legendary.says(went, code: 0)
+        check(await saves.syncSaves(alpha, upload: true) == .synced, "through the store: it went up")
+        legendary.says(begun, code: 0)
+        check(await saves.syncSaves(alpha, upload: true) == .failed, "code 0 without that line: not \"Your save is with Epic Games\"")
+        check(await saves.syncSaves(beta, upload: true) == .noCloud, "a game without cloud saves")
     }
 
     // MARK: - GOG
@@ -294,6 +429,7 @@ struct DownloadLineTest {
         var (store, failed) = gog(both, online: { network.withLock { $0 } })
         let waiting = await game(store, "11")
         check(waiting?.install == .downloading(0.42) && waiting?.downloadPaused == true, "it keeps how far it got, paused: \(String(describing: waiting?.install))")
+        check(waiting?.downloadWait == .offline, "and says why: \(String(describing: waiting?.downloadWait))")
         await settle()
         check(gogdl.calls.isEmpty && failed.withLock { $0 }.isEmpty && gogLine == ["11", "22"], "nothing started, nothing said, nothing lost")
         check((try? String(contentsOf: GOGDL.log(for: "11"), encoding: .utf8)) == half, "how it ended is off its log: judged once, not at every look")
@@ -306,6 +442,7 @@ struct DownloadLineTest {
         _ = await store.library()
         await settle()
         check(gogdl.calls.count == 1 && failed.withLock { $0 }.isEmpty && gogLine == ["11", "22"], "no internet behind it: held for a while: \(gogdl.calls)")
+        check(await game(store, "11")?.downloadWait == .unreachable, "GOG can't be reached")
 
         // Signing out under a download.
         gogdl.hangs(true)
@@ -314,6 +451,9 @@ struct DownloadLineTest {
         (store, failed) = gog(both, online: { true })
         _ = await store.library()
         check(await until { gogdl.calls.count == 1 }, "one is on its way")
+        let loading = await game(store, "11"), after = await game(store, "22")
+        check(loading?.downloadWait == nil && after?.downloadWait == .turn && after?.downloadPaused == false,
+              "the one behind it waits its turn: \(String(describing: loading?.downloadWait)) \(String(describing: after?.downloadWait))")
         await store.disconnect()
         gogdl.hangs(false)
         await settle()
@@ -326,7 +466,8 @@ struct DownloadLineTest {
         gogdl.forget()
         gogdl.hangs(true)
         (store, failed) = gog([GOGJob(id: "11", platform: .windows, base: "/Volumes/\(gone)/Nightforge Games/GOG Games"), both[1]], online: { true })
-        check(await game(store, "11")?.downloadPaused == true, "its drive is gone: paused")
+        let away = await game(store, "11")
+        check(away?.downloadPaused == true && away?.downloadWait == .drive(gone), "its drive is gone: paused, with its name: \(String(describing: away?.downloadWait))")
         check(await until { gogdl.calls.count == 1 } && gogdl.calls.first?.contains(" 22 ") == true, "the one for the Mac goes on: \(gogdl.calls)")
         check(gogLine == ["11", "22"] && failed.withLock { $0 }.isEmpty && FileManager.default.fileExists(atPath: GOGDL.log(for: "11").path), "the finished one is looked at again once the drive is back")
         gogdl.says("[V2] ERROR: Failed to get secure link\n")
@@ -400,10 +541,13 @@ struct DownloadLineTest {
 
     static func main() async {
         TestDefaults.useWorkFolder()
+        UserDefaults.standard.set(AppLanguage.english.rawValue, forKey: AppLanguage.storageKey)
         FakeProcesses.installEmpty()
         rules()
         steam()
+        await steamWithoutEngine()
         await epicLineOfDownloads()
+        await epicWords()
         await gogLineOfDownloads()
         await gogPurchases()
         print(failures == 0 ? "✓ Downloads that wait keep their place, GOG's purchases" : "✗ \(failures) failures")

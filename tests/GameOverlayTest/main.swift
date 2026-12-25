@@ -302,6 +302,12 @@ struct GameOverlayTest {
         check(shown([paused, begun])?.name == "Preparing" && shown([paused, begun])?.note == L10n.t("Preparing …"), "one just begun before a paused one")
         check(shown([paused], rates: [.steam(1): rate]) == OverlayDownload(name: "Paused", fraction: 0.8, note: L10n.t("Paused")), "paused: says so, no time left")
         check(shown([full])?.note == L10n.t("Paused – not enough space"), "no room: says so")
+        // Epic's and GOG's line: the reason, and the one whose turn hasn't come stands behind the one that starts.
+        let noNetwork = game(5, "No network", 0.3) { $0.downloadPaused = true; $0.downloadWait = .offline }, behind = game(6, "Behind", 0.6) { $0.downloadWait = .turn }
+        check(shown([noNetwork])?.note == L10n.t("Paused – no internet"), "no network: says so")
+        check(shown([behind, begun])?.name == "Preparing" && shown([behind])?.note == L10n.t("Waiting in line"), "one that waits its turn isn't \"Preparing …\", nor shown before the one that is")
+        let long = game(7, "Far away", 0.3) { $0.downloadPaused = true; $0.downloadWait = .drive("Samsung Portable SSD T7") }
+        check(shown([long])?.note == L10n.t("Paused"), "a reason too long for the card stays with the Downloads list: \(shown([long])?.note ?? "-")")
         check(shown([loads], rates: [.steam(4): rate], stopped: true) == OverlayDownload(name: "Loads", fraction: 0.25, note: L10n.t("Stopped")), "its store has gone: stopped")
         check(OverlayRules.downloadLine(OverlayDownload(name: "Paused", fraction: 0.8, note: L10n.t("Paused"), others: 1)) == "Paused · \(L10n.t("Paused")) · \(L10n.t("%ld more", 1))",
               "its line: the name, why, how many more")

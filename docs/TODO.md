@@ -6332,7 +6332,8 @@ Befunde, Belege und die Startliste stehen in `docs/AUDIT-0.4-START.md`. Hier nur
 - [ ] Wine-Sandbox live prüfen, erst dann einschalten. Danach ein Test, der jeden Pfad unter `Engine.supportDir` gegen ihre Listen hält.
 - [ ] Nach 0.4.0: `enginefix.yml`, `gamepad.yml`, `kosmickrisp.yml` in einen lesenden Bau und einen Job zum Veröffentlichen teilen, mit
       Prüfsummen für SDL und Gcenx. Nicht vorher: Jede Änderung daran baut und veröffentlicht die Pakete neu.
-- [ ] Nach 0.4.0: toter Code, `LibraryModel.swift` teilen, Tests für den Ablauf von `TVPicture` und für `EpicStore.refuseOtherLauncher`.
+- [ ] Nach 0.4.0: toter Code, `LibraryModel.swift` teilen, Tests für den Ablauf von `TVPicture`. (Der für `EpicStore.refuseOtherLauncher` steht seit dem 25.12.
+      in `EpicTest`: Der alte wäre auch ohne die Sperre grün gewesen, weil dort gar kein legendary liegt.)
 - [ ] Mit DXMT 0.81 die Lizenz in `components/sources.json` wieder auf LGPL-2.1-or-later stellen. 0.80 steht unter MIT, dort stand bisher das Falsche.
 
 ## Audit 0.4: Texte, Barrierefreiheit, Lesbarkeit am Fernseher (24.12., `docs/AUDIT-0.4-TEXTE.md`)
@@ -6343,7 +6344,11 @@ Befunde, Belege und die Startliste stehen in `docs/AUDIT-0.4-START.md`. Hier nur
 - [ ] Live: VoiceOver einmal mit den Ohren, dazu „Transparenz reduzieren“ und „Kontrast erhöhen“ je einmal einschalten (zusammen 10 min).
 - [x] Spielmenü: In der Download-Zeile nur den Namen kürzen, nicht die Restzeit („Kingdom Come: D…och 1 Std., 30 Min.“).
 - [x] `HintBar`: VoiceOver liest Taste und Wort zusammen.
-- [ ] Nach 0.4.0: Epics Grund bei einer abgelehnten Anmeldung übersetzen.
+- [x] Epics Grund bei einer abgelehnten Anmeldung auf Deutsch und Englisch (25.12., `claude/downloads-rest-04`, `EpicSignIn.refusal`). Vorher stand dort immer
+      legendarys letzte Zeile, „Login attempt failed, please see log for details.“: Der Grund steht darüber. Unterschieden wird nur, was belegt ist: Epic will erst
+      etwas bestätigt haben (der eine Code, den legendary 0.21.1 selbst nennt), Epic nicht erreichbar, Störung bei Epic (ab 500). Alles andere: der allgemeine Satz,
+      Epics Code steht in `wine.log`.
+- [ ] Offen: Kommt eine Ablehnung mit einem anderen Code vor, steht er in `wine.log` („Epic's sign-in didn't work“). Dann dafür einen eigenen Satz.
 
 ## Audit 0.4: Downloads, Updates und Käufe (24.12., `docs/AUDIT-0.4-DOWNLOADS.md`)
 
@@ -6351,9 +6356,15 @@ Befunde, Belege und die Startliste stehen in `docs/AUDIT-0.4-START.md`. Hier nur
       `DownloadLine` die Zeilen der Ladeprogramme ohne Internet erkennt.
 - [ ] Live, 15 min: Steam-Download auf ein volles Laufwerk, Platz schaffen, „Weiter laden“ (Ablauf 2).
 - [ ] Live, je 5 min: Abmelden und Laufwerk abziehen während eines Downloads (Abläufe 4 und 5), Epic nach einem Neustart fortsetzen (Ablauf 3).
-- [ ] Nach 0.4.0: neben „Pausiert“ steht der Grund („kein Internet“, „T7 anschließen“). Heinzel: ja (24.12.).
-- [ ] Nach 0.4.0: Der zweite in der Schlange steht als „Wird vorbereitet …“ da, obwohl er wartet.
-- [ ] Niedrig: Steams „Laden“ ohne Spiele-Engine sagt nichts (`SteamStore.install`).
+- [x] Neben „Pausiert“ steht der Grund (25.12., `claude/downloads-rest-04`, `DownloadLine.words`): „kein Internet“, „Epic Games nicht erreichbar“, „bei Epic Games
+      anmelden“, „T7 anschließen“. Überall derselbe Text: Download-Liste, großer Knopf, Spielmenü, Einstellungen › Speicher, VoiceOver. Steams Pause bleibt „Pausiert“,
+      ihren Grund kennt Nightforge nicht. Im Spielmenü steht ein zu langer Grund nur als „Pausiert“, sonst bliebe vom Spielnamen nichts übrig.
+- [x] Der zweite in Epics oder GOGs Schlange steht als „Wartet“ da, mit Uhr statt Pausezeichen und stehendem Balken (25.12., `DownloadLine.standing`), auch solange
+      der Store ein anderes Spiel aktualisiert.
+- [x] „Laden“ bei einem Windows-Spiel ohne Spiele-Engine fragt jetzt „Die Spiel-Engine fehlt“ mit „Einrichten“ (25.12., `EngineMissing`): dieselbe Einrichtung wie
+      beim ersten Start. Gilt auch für Demos und Gratisspiele.
+- [ ] Live, im Ablauf 1 und 5 mit ansehen: die Gründe und „Wartet“ am Fernseher lesbar, langer Laufwerksname in der Liste.
+- [ ] Live, 5 min: „Einrichten“ mit umbenanntem Engine-Ordner. Belegt ist nur aus dem Code, dass die Einrichtung Vorhandenes überspringt und Steam angemeldet findet.
 
 ## Audit 0.4: Dateien, Entfernen, Laufwerke, Spielstände (24.12., `docs/AUDIT-0.4-DATEIEN.md`)
 
@@ -6372,6 +6383,10 @@ Befunde, Belege und die Startliste stehen in `docs/AUDIT-0.4-START.md`. Hier nur
       `wine.log`, Start nicht spürbar länger; bei Epic steht `save_path` in legendarys Liste.
 - [ ] Nach 0.4.0: Epic sichert erst ab dem zweiten Abgleich eines Spiels (vorher kennt Nightforge den Speicherordner nicht), und
       Spiele mit Ständen im Spielordner gar nicht (über 1 GB); dafür legendarys Ein- und Ausschlusslisten auswerten.
-- [ ] Nach 0.4.0: Epic meldet „hochgeladen“ nur nach legendarys Protokoll, nicht nach Code 0.
+- [x] Epic meldet „Dein Spielstand ist bei Epic Games.“ nur, wenn legendarys Protokoll es belegt (25.12., `claude/downloads-rest-04`, `Legendary.saveUpload`):
+      „Finished uploading savegame.“ oder „… is up to date“. Code 0 allein gilt als nicht angenommen, mit einer Zeile in `wine.log`; findet legendary gar keinen Stand,
+      sagt Nightforge nichts. Die Wortlaute stammen aus legendary 0.21.1 selbst, ein echter Lauf steht aus.
+- [ ] Live: nach einer Runde in einem Epic-Spiel mit Cloud „Willkommen zurück“ mit `wine.log` vergleichen. Grenze: legendary prüft nicht, ob Epic die Datei
+      angenommen hat (`upload_save` schaut die Antwort nicht an). Mehr als legendarys Wort hat Nightforge nicht.
 - [ ] Nach 0.4.0: `Engine.uninstall` und `MacSteam.uninstall` fragen `steamStillThere`, bevor sie löschen.
 - [ ] Nach 0.4.0: `scripts/install.sh` kopiert die neue App daneben und tauscht dann, statt die alte zuerst zu löschen.

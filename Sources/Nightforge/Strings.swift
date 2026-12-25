@@ -503,6 +503,15 @@ enum L10n {
         "The first time, sign in to GeForce Now with an NVIDIA account and link Steam there. Free play lasts an hour at a time, with ads and a queue; GeForce Now's paid plans lift that. GeForce Now forgets the game while you sign in: afterwards, press Play on GeForce Now here once more.":
             "Beim ersten Mal meldest du dich bei GeForce Now mit einem NVIDIA-Konto an und verknüpfst dort Steam. Kostenlos geht es je eine Stunde, mit Werbung und Warteschlange; die Bezahl-Tarife von GeForce Now heben das auf. Beim Anmelden vergisst GeForce Now das Spiel: Drück danach hier noch einmal auf „Über GeForce Now spielen“.",
         "Anti-cheat stops this game on a Mac": "Anti-Cheat verhindert dieses Spiel auf dem Mac",
+        // Why a download waits (DownloadLine.words), and one Steam can't take without the game engine (25.12.2026)
+        "Paused – no internet": "Pausiert – kein Internet",
+        "Paused – %@ can't be reached": "Pausiert – %@ nicht erreichbar",
+        "Paused – sign in to %@": "Pausiert – bei %@ anmelden",
+        "Paused – connect %@": "Pausiert – %@ anschließen",
+        "Waiting in line": "Wartet",
+        "The game engine is missing": "Die Spiel-Engine fehlt",
+        "%@ is a Windows game and needs Nightforge's game engine. Set it up now, then you can download the game.":
+            "%@ ist ein Windows-Spiel und braucht Nightforges Spiel-Engine. Richte sie jetzt ein, dann kannst du das Spiel laden.",
         // A game that doesn't start on a Mac yet (profile field "notYet"; each reason is a key of its own)
         "Doesn't start on a Mac yet": "Startet auf dem Mac noch nicht",
         "Doesn't start on a Mac yet: %@": "Startet auf dem Mac noch nicht: %@",
@@ -1483,7 +1492,6 @@ enum L10n {
             "Dein neuester Spielstand kommt zuerst aus Epics Cloud – so spielst du dort weiter, wo du aufgehört hast.",
         "Epic Games support isn't in the component list yet. Check your internet connection and try again.":
             "Epic Games fehlt noch in der Komponentenliste. Prüfe deine Internetverbindung und versuch es noch einmal.",
-        "Epic Games didn't accept the sign-in (%@). Please try again.": "Epic Games hat die Anmeldung nicht angenommen (%@). Bitte versuch es noch einmal.",
         "Epic Games didn't accept the sign-in. Please try again.": "Epic Games hat die Anmeldung nicht angenommen. Bitte versuch es noch einmal.",
         "The download of %@ stopped: %@. Download it again to carry on where it stopped.":
             "Der Download von %@ hat aufgehört: %@. Lade es noch einmal – es geht dort weiter, wo es aufgehört hat.",
@@ -1505,6 +1513,13 @@ enum L10n {
         "Waiting for sign-in …": "Warte auf Anmeldung …",
         "Epic Games signed you out – sign in again to play %@": "Epic Games hat dich abgemeldet – melde dich wieder an, um %@ zu spielen",
         "Sign In Again": "Erneut anmelden",
+        // Epic's sign-in that didn't work, by legendary's log (EpicSignIn.refusal, 25.12.2026)
+        "Epic Games wants you to confirm something first, new privacy terms for example. Sign in at epicgames.com in a browser and confirm it, then sign in here again.":
+            "Epic Games möchte zuerst etwas von dir bestätigt haben, zum Beispiel neue Datenschutzregeln. Melde dich im Browser auf epicgames.com an und bestätige es, dann melde dich hier noch einmal an.",
+        "Epic Games couldn't be reached. Check your internet connection, then sign in again.":
+            "Epic Games war nicht erreichbar. Prüfe deine Internetverbindung und melde dich dann noch einmal an.",
+        "Signing in to Epic Games isn't working at the moment, and the fault is with Epic. Please try again later.":
+            "Die Anmeldung bei Epic Games ist gerade gestört, der Fehler liegt bei Epic. Bitte versuch es später noch einmal.",
         // Sync status per store (7.5)
         "Updating %@ …": "%@ wird aktualisiert …",
         "%@ – your %@ games show up as soon as it answers.": "%@ – deine Spiele von %@ erscheinen, sobald es antwortet.",

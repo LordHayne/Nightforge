@@ -237,7 +237,7 @@ struct DownloadsPanel: View {
     /// Nothing is coming down for this game: the row says so and its bar goes grey.
     private func resting(_ game: Game) -> Bool {
         if case .storeStopped = model.downloadStanding { return true }
-        return game.downloadPaused
+        return DownloadLine.words(of: game) != nil
     }
 
     private func row(_ game: Game) -> some View {
@@ -308,11 +308,12 @@ struct DownloadsPanel: View {
     private func statusLines(_ status: (progress: String, speed: String?)) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(status.progress)
-            if let speed = status.speed { Text(speed) }
+                .lineLimit(2)  // "Paused – connect …" with a drive's long name: what to do stands at its end
+                .fixedSize(horizontal: false, vertical: true)
+            if let speed = status.speed { Text(speed).lineLimit(1) }
         }
         .font(size: 11.5).monospacedDigit()
         .foregroundStyle(Theme.muted)
-        .lineLimit(1)
     }
 
     /// "37 % of 12 GB" and "25 MB/s · 8 min left" once the speed is known.
@@ -336,8 +337,8 @@ struct DownloadsPanel: View {
 
     /// "37 % of 12 GB" and "12 MB/s · 25 min left" – as much as is known.
     private func line(_ game: Game) -> (progress: String, speed: String?) {
-        if game.downloadNeedsSpace != nil { return (L10n.t("Paused – not enough space"), nil) }
-        let rest = resting(game) ? (game.downloadPaused ? L10n.t("Paused") : L10n.t("Stopped")) : nil
+        let rest = DownloadLine.words(of: game) ?? (resting(game) ? L10n.t("Stopped") : nil)
+        if game.downloadNeedsSpace != nil { return (rest ?? "", nil) }
         guard case .downloading(let fraction?) = game.install else { return (rest ?? L10n.t("Preparing …"), nil) }
         let status = Self.status(fraction: fraction, total: game.sizeOnDisk, rate: model.downloadRates[game.gameID])
         return rest.map { ($0, status.progress) } ?? status

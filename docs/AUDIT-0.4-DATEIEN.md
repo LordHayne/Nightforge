@@ -26,7 +26,7 @@ Windows- und Mac-Version (alle oder keiner), das Aufräumen unfertiger Kopien, C
 | 7 | niedrig | Das Aufräumen unfertiger Kopien erkannte die Kopie eines laufenden Umzugs am Erstellungsdatum; eine fertige Kopie trägt aber das Datum ihres Originals | behoben |
 | 8 | niedrig | „Vollständig entfernen“ sichert Stände neben dem Programm nur bei Steam-Spielen mit bekannter Regel, `users/Public` und `ProgramData` gar nicht | offen, Richtungsfrage 3 |
 | 9 | niedrig | Beenden zwischen dem Umbenennen der Kopie und dem Eintrag im Store lässt einen Ordner ohne Besitzer am Ziel | offen, Richtungsfrage 4 |
-| 10 | niedrig | Epic: Jeder Abgleich mit Code 0 gilt als hochgeladen, auch wenn legendary das Spiel übersprungen hat | offen, nach 0.4.0 |
+| 10 | niedrig | Epic: Jeder Abgleich mit Code 0 gilt als hochgeladen, auch wenn legendary das Spiel übersprungen hat | behoben 25.12., nach legendarys Protokoll (`Legendary.saveUpload`) |
 | 11 | niedrig | Entfernen eines Steam-Spiels fragt nach dem Stopp nicht nach, ob Steam wirklich beendet ist (der Umzug tut es) | offen, nach 0.4.0 |
 | 12 | niedrig | `scripts/install.sh` löscht die alte App, bevor die neue liegt | offen, nach 0.4.0 |
 | 13 | niedrig | Abgebrochene Ersteinrichtung: Der zweite Versuch legt die Windows-Umgebung nicht neu an, sobald `drive_c` da ist | nicht belegt, Live-Lauf 3 |
@@ -196,8 +196,8 @@ lassen: Richtungsfrage 4.
 
 - **10, Epic-Meldung.** `EpicStore.syncSaves` gibt `status == 0` zurück. legendary endet auch mit 0, wenn es das Spiel
   überspringt („Path contains unprocessed variables“, „Save game downloading is disabled“). Dann steht „Dein Spielstand ist bei
-  Epic Games.“ da, ohne dass etwas hochging. Eine Regel über legendarys Protokoll, wie jetzt bei GOG, wäre der Weg; ohne einen
-  echten Lauf zum Abgleichen der Wortlaute nicht vor 0.4.0.
+  Epic Games.“ da, ohne dass etwas hochging. **Behoben am 25.12.** (`Legendary.saveUpload`): Es zählen nur noch legendarys eigene Zeilen. Die
+  Wortlaute kommen aus dem Programmarchiv von 0.21.1 (`cli.sync_saves`, `core.upload_save`), ein echter Lauf steht aus.
 - **11, Steam beim Entfernen.** `Engine.uninstall` (`Engine.swift:3690`) und `MacSteam.uninstall` stoppen Steam und löschen dann. Der
   Umzug und „Laufwerk vergessen“ fragen dazwischen `Engine.steamStillThere`. Ein Steam, das nicht endete, sähe seine Dateien
   verschwinden; verloren geht nichts, was nicht ohnehin gehen sollte.
