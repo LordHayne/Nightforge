@@ -22,7 +22,10 @@ fragen) folgen als eigene 0.4.x. Die 40 geprüften Spiele aus `ENTWURF-SMARTER-S
       nie live gesehen: Leistungsanzeige im laufenden Spiel, Bildschirmfoto im Menü, das Spiel bleibt auf dem Bildschirm mit Nightforge.
 - Beim Prüfen des Versionstexts gefunden (24.12.): „Das lässt sich abschalten“ zum Gratisspiel von Epic stimmte nicht, es gibt nur den versteckten Schalter
       `epicFreeGames`. Der Satz ist weg. Ob die Einstellungen einen Schalter bekommen, entscheidet Thomas; für 0.4.0 nicht nötig.
-- [ ] Version in `Resources/Info.plist`, neue Bilder der Einstellungen auf Seite und README („Restart Nightforge“ steht dort noch).
+- [x] Version in `Resources/Info.plist`: 0.4.0 seit dem 25.12. Testbauten und Release heißen damit gleich, unterscheiden lassen sie sich am Datum des Programms (`Updater.currentBuilt`).
+      Ein Mac mit einem Testbau bekommt den Release nicht angeboten, er wird dort von Hand eingespielt. Vorher hießen die Testbauten 0.3.7, wie die alte Sicherungskopie, die macOS
+      in der Nacht zum 25.12. zweimal statt der eingespielten App öffnete.
+- [ ] Neue Bilder der Einstellungen auf Seite und README („Restart Nightforge“ steht dort noch).
 - Tests bei dunklem Bildschirm (24.12. 08:37): `PadFocusTest` war rot, weil SwiftUI dann keine weiteren Listenzeilen aufbaut; er hält den Bildschirm jetzt selbst wach.
       `PhoneSignInTest` war im selben Lauf einmal rot und danach allein dreimal grün, die Ursache ist nicht gezeigt. Kommt es wieder: die Wartezeiten in `serverClosesAfterTheCode`.
 - [ ] Volle Kette, Probelauf von `release.yml`, dann Thomas' Ja zu Push, Merge und Tag.
