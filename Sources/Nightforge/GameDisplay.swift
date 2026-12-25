@@ -310,6 +310,9 @@ enum GameDisplay {
             // The TV becomes the main display first, where games open: changed later, under the
             // full-screen window, the screens shift and macOS takes the window to the Mac's screen.
             if takesMain, becomeMain(picked.id) { try? await Task.sleep(for: .milliseconds(500)) }
+            // The TV can go while this waits: full screen would come up on the Mac's own screen then and stay there, for
+            // `leaveFullScreenOffTV` had looked before there was any. Its going brings the next look.
+            guard ScreenWatch.online.contains(picked.id) else { return }
             setFullScreen(true, window)
             madeFullScreen = true
         }
