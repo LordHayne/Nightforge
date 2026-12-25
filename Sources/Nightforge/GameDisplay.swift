@@ -143,6 +143,7 @@ enum GameDisplay {
                 screensWoke()  // one that came back after the screens woke
                 guard connected else { return }
                 UserDefaults.standard.removeObject(forKey: Keys.declined)  // plugged in again: try it
+                TVPicture.connected()
                 Task {
                     await place()
                     followPicture()
@@ -159,6 +160,13 @@ enum GameDisplay {
                     try? await Task.sleep(for: .seconds(TVPicture.triesAgain))
                     screensWoke()
                 }
+            }
+        }
+        // The lock screen lay over them. macOS's own word on the lock can come a moment after this one.
+        DistributedNotificationCenter.default().addObserver(forName: Notification.Name("com.apple.screenIsUnlocked"), object: nil, queue: .main) { _ in
+            Task { @MainActor in
+                for _ in 0..<20 where screenLocked { try? await Task.sleep(for: .milliseconds(100)) }
+                screensWoke()
             }
         }
         NotificationCenter.default.addObserver(forName: NSWindow.didChangeScreenNotification,
@@ -333,7 +341,12 @@ enum GameDisplay {
     /// The screens are on again: the model plays the opening that waited (ConsoleTV).
     static var onSeen: (@MainActor () -> Void)?
 
-    /// macOS says the screens woke, or they changed: what waited for them, once.
+    /// The lock screen is up: whatever Nightforge shows lies behind it.
+    nonisolated static var screenLocked: Bool {
+        (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool == true
+    }
+
+    /// macOS says the screens woke, changed or were unlocked: what waited for them, once.
     static func screensWoke() {
         guard unseen.waits else { return }
         let due = unseen.woke(dark: TVPicture.screens.dark(nil), consoleMode: ConsoleMode.isOn())

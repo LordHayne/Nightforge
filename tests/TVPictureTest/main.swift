@@ -433,9 +433,13 @@ struct TVPictureTest {
         await follow(false)
         await follow()
         check(tv.attempts == 2 && tv.lookedAgain == 1, "then not again (\(tv.attempts))")
+        TVPicture.connected()
+        await follow()
+        check(tv.attempts == 4, "until a TV is connected (\(tv.attempts))")
+        await follow()
         TVPicture.newStart()
         await follow()
-        check(tv.attempts == 4, "until the next start (\(tv.attempts))")
+        check(tv.attempts == 6, "or the next start (\(tv.attempts))")
 
         // Refused once, taken the second time.
         start(PlayedTV(hd, offers: [hd, uhd60]))

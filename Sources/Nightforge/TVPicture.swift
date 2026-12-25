@@ -57,7 +57,7 @@ enum TVPicture {
         var wait: @MainActor (TimeInterval) async -> Void
         /// Console mode was off and on again while the TV changed, or macOS refused the change: looked at once more.
         var lookAgain: @MainActor () -> Void
-        /// Nobody can see it: no screen is on, or this one isn't.
+        /// Nobody can see it: no screen is on, this one isn't, or the lock screen is up.
         var dark: @MainActor (CGDirectDisplayID?) -> Bool
     }
     static var screens = Screens.mac
@@ -83,7 +83,7 @@ enum TVPicture {
 
     /// How long the TV has for the change before the page's opening plays, and before the first look whether it held.
     nonisolated static let settles: TimeInterval = 2
-    /// A change macOS refused is tried once more this much later, then not again before the next start.
+    /// A change macOS refused is tried once more this much later, then not again before a TV is connected or the next start.
     nonisolated static let triesAgain: TimeInterval = 5
     /// How long the question stands before the old picture is back: a receiver takes its time, too.
     nonisolated static let answerWithin = 20
@@ -173,7 +173,7 @@ enum TVPicture {
             refusals[tv.key, default: 0] += 1
             let once = refusals[tv.key] == 1
             GameLog.note("TV picture: \(now.mode.name) stays, macOS didn't change it to \(best.name), "
-                         + (once ? "once more in a moment" : "not again before the next start"))
+                         + (once ? "once more in a moment" : "not again until it's connected anew"))
             changing = once  // the opening waits for it, and whoever asks meanwhile
             if once {
                 Task {
@@ -236,6 +236,10 @@ enum TVPicture {
         onGone?()
     }
 
+    /// A TV or monitor was connected: what macOS refused may work now. Else one bad moment at the start kept a whole evening
+    /// on the old picture.
+    static func connected() { refusals = [:] }
+
     /// The screens there are now: a TV that went took its picture along.
     static func screensChanged() {
         if let held, !changing, !screens.online(held.display) { lost(held) }
@@ -281,7 +285,7 @@ extension TVPicture.Screens {
         uptime: { ProcessInfo.processInfo.systemUptime },
         wait: { try? await Task.sleep(for: .seconds($0)) },
         lookAgain: { GameDisplay.followPicture() },
-        dark: { !TestGuard.testProgram && allAsleep($0) })
+        dark: { !TestGuard.testProgram && (GameDisplay.screenLocked || allAsleep($0)) })
 
     /// Display sleep: macOS has no screen that's on then (the Wine session of 25.12.2026 began with none), or this one isn't.
     @MainActor private static func allAsleep(_ display: CGDirectDisplayID?) -> Bool {

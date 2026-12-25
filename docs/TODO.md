@@ -105,7 +105,7 @@ Was das Protokoll zeigt. Wie es aussah und klang, sagt nur Thomas.
 - [x] **Die Seite, die God of War öffnet, wartet im Menü des Spiels**, zweimal, der Browser kam nicht davor.
 - [x] **Menü im Spiel mit dem Controller:** geöffnet, zurück, „Spiel beenden“ mit Nachfrage. Danach Nightforge über das Ein/Aus-Menü beendet, davor einmal darüber neu gestartet.
 - [ ] **Start bei schlafendem Bildschirm** (22:24, niemand am Mac): 4K schlug fehl und wurde nicht nachgeholt, die Eröffnung lief im Dunkeln. Um 00:19 stand noch 1080p da, erst
-      „Nightforge neu starten“ half. In Arbeit auf `claude/konsole-rest-04`: warten, bis der Bildschirm wach ist.
+      „Nightforge neu starten“ half. Gebaut am 25.12.: Beides wartet, bis der Bildschirm wach und entsperrt ist (Abschnitt „Fernsehrunde am neuen Fernseher“).
 - [ ] **God of War ruckelt in der Höhle mit den Lagerfeuern** (15 bis 20 Bilder, Zwischensequenz danach etwa 6): Speicherangaben richtiggestellt und eingebaut, ob es daran lag, zeigen erst die
       Messstarts (Abschnitt „God of War bricht in großen Szenen ein“ oben).
 
@@ -194,7 +194,7 @@ Der Konsolenmodus kam sofort und „sieht vom feinsten aus“ (15:54). Seine Bef
       „1920×1080 at 60 Hz stays, macOS didn't change it to 3840×2160 at 60 Hz“, „the light set out after 10.7 s“, und die Wine-Sitzung von 22:24:19 begann mit leerer Bildschirmliste.
       Um 00:19 stand es noch auf 1080p, erst „Restart Nightforge“ brachte 4K. Gebaut am 25.12. (`claude/konsole-rest-04`): Bei Bildschirmruhe stellt Nightforge nichts um. Melden sich die
       Bildschirme zurück, folgen einmal Platz, Bild und Eröffnung, die Eröffnung nicht nach einem Spiel und nichts ohne Konsolenmodus. Lehnt macOS bei wachem Bildschirm ab, ein zweiter
-      Versuch nach 5 Sekunden, dann Ruhe bis zum nächsten Start. **Am Fernseher noch nicht gesehen:** bei schlafenden Bildschirmen starten lassen, aufwecken; im Protokoll steht
+      Versuch nach 5 Sekunden, dann Ruhe, bis ein Bildschirm neu verbunden wird oder zum nächsten Start. Liegt der Sperrbildschirm davor, warten beide bis zum Entsperren. **Am Fernseher noch nicht gesehen:** bei schlafenden Bildschirmen starten lassen, aufwecken; im Protokoll steht
       erst „the screens are off, it waits for them“, dann der Wechsel. Ob `CGDisplayIsAsleep` und die Aufwach-Meldung am Denon so kommen, ist nur dort zu sehen.
 - [x] **Kurze Läufe nehmen dem Grafikweg das „bewährt“:** Zwei Tonproben von God of War, nicht über Nightforge beendet, und das Protokoll sagt um 16:48 „its way isn't proven any more“.
       Behoben mit `HandsWatch`: War der Spieler an Taste, Maus oder Pad, zählt ein kurzer Lauf erst beim vierten Mal in Folge gegen einen bewährten Weg.
