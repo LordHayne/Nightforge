@@ -27,8 +27,8 @@ Windows- und Mac-Version (alle oder keiner), das Aufräumen unfertiger Kopien, C
 | 8 | niedrig | „Vollständig entfernen“ sichert Stände neben dem Programm nur bei Steam-Spielen mit bekannter Regel, `users/Public` und `ProgramData` gar nicht | offen, Richtungsfrage 3 |
 | 9 | niedrig | Beenden zwischen dem Umbenennen der Kopie und dem Eintrag im Store lässt einen Ordner ohne Besitzer am Ziel | offen, Richtungsfrage 4 |
 | 10 | niedrig | Epic: Jeder Abgleich mit Code 0 gilt als hochgeladen, auch wenn legendary das Spiel übersprungen hat | offen, nach 0.4.0 |
-| 11 | niedrig | Entfernen eines Steam-Spiels fragt nach dem Stopp nicht nach, ob Steam wirklich beendet ist (der Umzug tut es) | offen, nach 0.4.0 |
-| 12 | niedrig | `scripts/install.sh` löscht die alte App, bevor die neue liegt | offen, nach 0.4.0 |
+| 11 | niedrig | Entfernen eines Steam-Spiels fragt nach dem Stopp nicht nach, ob Steam wirklich beendet ist (der Umzug tut es) | behoben am 25.12. (`Engine.removeGame`) |
+| 12 | niedrig | `scripts/install.sh` löscht die alte App, bevor die neue liegt | behoben am 25.12. (Kopie daneben, dann Tausch) |
 | 13 | niedrig | Abgebrochene Ersteinrichtung: Der zweite Versuch legt die Windows-Umgebung nicht neu an, sobald `drive_c` da ist | nicht belegt, Live-Lauf 3 |
 
 ### 1. Entfernen nimmt auch mit, was der Spieler im Spielordner hat (hoch, offen)
@@ -125,7 +125,9 @@ Text, keine Frage, kein Schalter; Zeilen nur in `wine.log`.
 
 1. **Epic, allererster Abgleich eines Spiels auf diesem Mac.** Solange legendary den Ordner noch nicht eingetragen hat, weiß
    Nightforge ihn nicht und sichert nicht. Gefährdet ist das nur, wenn hier schon gespielt wurde, bevor je ein Abgleich
-   gelang (ohne Netz installiert und gespielt), und die Cloud einen jüngeren Stand hat.
+   gelang (ohne Netz installiert und gespielt), und die Cloud einen jüngeren Stand hat. *Behoben am 25.12.:* Nightforge fragt
+   legendary vorher nur nach dem Ordner (`EpicStore.saveFolderBeforeFetch`). Das galt auch für jedes neu installierte Spiel, denn
+   mit dem Entfernen vergisst legendary den Ordner, während die Stände im Prefix bleiben.
 2. **Spiele, deren Speicherordner der Spielordner ist** (oder sonst über 1 GB): keine Sicherung, Zeile im Protokoll. legendary
    kennt für solche Spiele Ein- und Ausschlusslisten; Nightforge wertet sie nicht aus.
 3. **Die Cloud.** Was gogdl nach einem Konflikt dort überschreibt (Befund 2), ist damit nicht gesichert.

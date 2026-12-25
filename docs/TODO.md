@@ -38,9 +38,19 @@ God of War und Hogwarts Legacy standen klein oben links, die Menüleiste war zu 
       hält die Bildschirme beim Start der Sitzung fest, die Zeile „Wine session begins“ nennt sie. Warum Wine dann gerade 1024×768 nimmt, ist nicht im Einzelnen gezeigt.
 - [ ] **Hogwarts bekam die Bildgröße nie** (1512×982 stand noch als bestätigt darin): gesucht wurde unter `users/<Name>`, ein mit winecx begonnenes Prefix hat nur
       `users/crossover`. Behoben für die Bildgröße (`SaveTransfer.Places.ofGames`).
-- [ ] **Dieselbe falsche Annahme steckt noch in `applyIniSettings`, `applyFileEdits` und dem Übertragen von Spielständen zwischen Mac- und Windows-Version** (`LibraryModel`,
-      `SaveTransfer.Places()`): Auf Macs, die mit winecx eingerichtet wurden, finden sie die Windows-Seite nicht. Nicht nebenbei geändert, weil es Spielstände kopiert: eigener
-      Auftrag mit Tests für beide Arten von Prefix.
+- [x] **Dieselbe falsche Annahme bei Spielständen und Profil-Dateien** (`claude/dateien-rest-04`, 25.12.). `SaveTransfer.Places` findet den Ordner der Spiele jetzt selbst, damit stimmen
+      `applyIniSettings`, `applyFileEdits`, das Übertragen von Spielständen und Unreals Treiberwarnung vor dem ersten Start (`unrealUserConfigs`, dieselbe Falle, stand nicht auf der Liste).
+      - **Link:** Alte Prefixe haben `crossover` als Link auf den Ordner des Spielers. Der Pfad über den Link hätte geschadet: Das Auflisten fand darüber null Dateien, ein voller
+        Speicherordner galt als leer. Nightforge nimmt deshalb den Ordner hinter dem Link.
+      - **Zwei echte Ordner:** Die Spiele nutzen `crossover`. Der andere entsteht vor allem durch Nightforge selbst: Bis 0.3.7 legte es beim Wechsel zur Windows-Version
+        Stände dort ab, wo kein Spiel sie sucht, und nach neueren Windows-Ständen fragte es nie. Verloren ging dabei nichts, es waren Kopien der Mac-Stände. Auf Thomas' Mac gibt es keinen solchen Ordner.
+      - **Nachholen:** Hat Nightforge bisher am falschen Ort gesucht, sieht es je Spiel einmal nach, mit denselben Regeln: Nur leere Ordner werden gefüllt, bei neueren Ständen der anderen Version
+        fragt das bekannte Blatt, Ersetztes liegt vorher in `Backups/`. Falsch abgelegte Stände füllen einen Ordner, der auf beiden Seiten leer ist, und bleiben selbst liegen.
+      - **Nebenbei gefunden und behoben:** Ein verlinkter Speicherordner (Stände auf eine andere Platte gelegt) galt als leer und bekam die Stände der anderen Version dazwischen. Ein Benutzerordner,
+        der aus dem Prefix hinausführt, galt als innen, solange sein Ende noch fehlte.
+      - Tests: `SaveTransferEdgeTest` (sieben Arten von Prefix), `ProfileFilesTest`, `D3DMetalTest`; mit dem alten Verhalten rot.
+- [ ] Live: Ein Spiel mit Mac- und Windows-Version starten, das schon einmal lief. Sind die Stände der anderen Version neuer, fragt das Blatt „Mit welchem Spielstand willst du weiterspielen?“ einmal.
+      Danach muss die gewählte Version ihren Stand zeigen; der ersetzte liegt in `Backups/<Spiel>-saves-<Zeit>/`.
 - [ ] Nach dem Einspielen am Fernseher: Nightforge mit ausgeschaltetem Fernseher offen lassen, Eingabe, Fernseher an, Spiel starten. Im Protokoll muss vor dem Spiel
       „the screens changed since the session began“ stehen und das Spiel den ganzen Bildschirm füllen.
 
@@ -6322,8 +6332,14 @@ Befunde, Belege und die Startliste stehen in `docs/AUDIT-0.4-START.md`. Hier nur
 - [ ] Live: Ersteinrichtung während „Windows-Umgebung“ abbrechen, zweiter Versuch läuft durch (leeres HOME).
 - [ ] Live: Sicherung vor dem Holen bei einem Epic- und einem GOG-Spiel (Live-Lauf 4): Ordner in `Backups/`, Zeile in
       `wine.log`, Start nicht spürbar länger; bei Epic steht `save_path` in legendarys Liste.
-- [ ] Nach 0.4.0: Epic sichert erst ab dem zweiten Abgleich eines Spiels (vorher kennt Nightforge den Speicherordner nicht), und
-      Spiele mit Ständen im Spielordner gar nicht (über 1 GB); dafür legendarys Ein- und Ausschlusslisten auswerten.
+- [x] Epic sichert auch vor dem allerersten Abgleich eines Spiels (`claude/dateien-rest-04`): Kennt legendary den Speicherordner noch nicht, fragt Nightforge erst nur
+      danach (`sync-saves` mit `--skip-upload` und `--skip-download` zugleich). legendary 0.21.1 trägt den Ordner dann ein und überträgt nichts (`cli.py`, `sync_saves`).
+      Kostet einen zusätzlichen Aufruf beim ersten Start nach dem Installieren, Dauer nicht gemessen.
+- [ ] Live: Epic-Spiel mit Cloud-Ständen, frisch installiert, einmal starten. Danach steht `save_path` in legendarys Liste, bei vorhandenen Ständen liegt eine Sicherung in `Backups/`.
+- [ ] Nach 0.4.0: Epic-Spiele mit Ständen im Spielordner sichert Nightforge nicht (über 1 GB); dafür legendarys Ein- und Ausschlusslisten auswerten.
 - [ ] Nach 0.4.0: Epic meldet „hochgeladen“ nur nach legendarys Protokoll, nicht nach Code 0.
-- [ ] Nach 0.4.0: `Engine.uninstall` und `MacSteam.uninstall` fragen `steamStillThere`, bevor sie löschen.
-- [ ] Nach 0.4.0: `scripts/install.sh` kopiert die neue App daneben und tauscht dann, statt die alte zuerst zu löschen.
+- [x] Entfernen fragt nach dem Stopp, ob Steam wirklich beendet ist (`Engine.removeGame`, für beide Steams, `claude/dateien-rest-04`). Läuft es noch oder ist es nicht zu sagen, bleibt das Spiel ganz,
+      und die Meldung nennt den Grund. Bis fünf Minuten nach einem Spiel bekommt Steam 45 statt 20 Sekunden zum Beenden, wegen seiner Cloud-Stände.
+- [x] `scripts/install.sh` kopiert die neue App daneben und tauscht dann (`claude/dateien-rest-04`). Schlägt die Kopie fehl oder bricht das Skript ab, ist die alte App da, eine laufende wird
+      dafür nicht beendet. Braucht kurz Platz für beide.
+- [ ] Live: das Skript einmal über eine vorhandene Installation laufen lassen, mit offener App (macOS fragt womöglich, ob das Terminal Apps ändern darf).
