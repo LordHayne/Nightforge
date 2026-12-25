@@ -190,6 +190,10 @@ Ragnarök, 23.12.): Sonys Zusatzprogramm wird weggelassen, das Bild bleibt beim 
       Nach fremdem Gegenlesen nachgebessert (`claude/backlog-funde-04`): eingefrorenes Bild, langes Laden, neues Rezept.
       Audit 24.12. (`claude/audit-start-04`, `docs/AUDIT-0.4-START.md`): Ein bewährter Weg übersteht kurze Läufe, die der Spieler selbst
       beendet (God of War verlor so am 24.12. seinen Beleg). Noch nicht live.
+      25.12. (`claude/start-rest-04`): Endet ein Spiel gleich nach dem Start wieder und folgt nichts von selbst, sagt Nightforge es in
+      einem Satz (`EndedAgain`), noch nicht live. Eine Regel über Schnittstellen-Kennungen für Just Cause 4 ist gemessen und nicht
+      gebaut (kein erster Weg ändert sich). Wann ein gelernter Weg nach einer Behebung neu antritt, steht als Entwurf im Audit, nicht
+      gebaut; Thomas entscheidet.
 - [ ] **Zuerst die Engine, mit voller Kraft** (Nutzer, 1.11.: „sobald das 0.3 draußen ist, geben wir richtig Gas mit
       Engine-Arbeit“). Anlass: Overwatch hängt beim Start (0 % CPU, kein Fenster). Die Ursache ist Blizzards Anti-Cheat
       unter Rosetta. Das läuft erst mit den Wine-Änderungen aus CrossOver 26.1 und macOS 26.5, unsere Engine winecx

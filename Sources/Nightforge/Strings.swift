@@ -902,6 +902,8 @@ enum L10n {
         "%@ didn't start the game.": "%@ hat das Spiel nicht gestartet.",
         "%@ closed before %@ started. Press Play to try again.": "%@ wurde beendet, bevor %@ gestartet ist. Drück noch einmal auf Spielen.",
         "%@ hasn't started %@. Press Play to try again.": "%@ hat %@ nicht gestartet. Drück noch einmal auf Spielen.",
+        // A start that ended again right away, with nothing else said (EndedAgain).
+        "%@ ended again right away. Press “Play” once more.": "%@ hat sich gleich wieder beendet. Drück noch einmal auf „Spielen“.",
         "It doesn't run without the certificate.": "Ohne das Zertifikat läuft es nicht.",
         "%@ opened a page": "%@ hat eine Seite geöffnet",
         "Show page": "Seite zeigen",

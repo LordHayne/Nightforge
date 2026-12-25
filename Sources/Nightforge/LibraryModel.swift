@@ -6793,11 +6793,17 @@ final class LibraryModel: ObservableObject {
                         noteEnded("closed at a question of its own", picture: true)
                         return
                     }
+                    let atIt = startHands[game.id]?.atControls(since: LaunchHealth.pictureDate(game.gameID, since: startedAt)) ?? false
                     if recorded {
                         briefEnd(game, attempts: attempts, way: way, pictureFor: pictureFor, locked: wayLocked, crashReport: crashReport,
-                                 playerAtIt: startHands[game.id]?.atControls(since: LaunchHealth.pictureDate(game.gameID, since: startedAt)) ?? false)
+                                 playerAtIt: atIt)
                     }
                     noteEnded(crashReport ? "crash report after its first picture" : "ended shortly after its first picture", picture: true)
+                    // Quit through Nightforge, closed at its own question and called off went back above.
+                    if EndedAgain.says(crashReport ? .crashReport : .soonAfterPicture, quitThroughNightforge: false, atOwnQuestion: false,
+                                       atControls: atIt, startsAgain: false, mayStillRun: false, calledOff: false, gameTest: GameTest.active) {
+                        sayEndedAgain(game)
+                    }
                     return
                 }
                 // It ended without a picture: the curtain says Nightforge looks into it while it does
@@ -6880,7 +6886,16 @@ final class LibraryModel: ObservableObject {
                         noteEnded("ended in its first seconds without a picture", diagnosis: diagnosis)
                         // Quit early, by the look of it: the game is gone, Nightforge stays in front – after one
                         // more start on the same way, which ABZU needed now and then.
-                        if !quietly { return }
+                        if !quietly {
+                            // No second start by itself (a launcher of its own, an anti-cheat): the player hears that one is
+                            // worth it, unless their hands were at it – a launcher's window closed is their own end.
+                            if EndedAgain.says(.withoutPicture, quitThroughNightforge: false, atOwnQuestion: false,
+                                               atControls: startHands[game.id]?.atControls(since: startedAt) ?? false, startsAgain: false,
+                                               mayStillRun: false, calledOff: false, gameTest: GameTest.active) {
+                                sayEndedAgain(game)
+                            }
+                            return
+                        }
                     }
                 }
                 launchingID = game.id
@@ -7658,6 +7673,12 @@ final class LibraryModel: ObservableObject {
                             StartEvidence.close(open, .ended, reason: "crash report after its first picture", picture: true,
                                                 seconds: Int(Date().timeIntervalSince(startedAt)))
                         }
+                        // Only once it is gone: a crashed game's window may stand for minutes (Dead Island 2, 13.12.2026).
+                        if EndedAgain.says(.crashReport, quitThroughNightforge: LaunchHealth.quitByPlayer(game.gameID, since: startedAt),
+                                           atOwnQuestion: false, atControls: false, startsAgain: false, mayStillRun: !gone || nextPlay,
+                                           calledOff: nextPlay, gameTest: GameTest.active) {
+                            sayEndedAgain(game)
+                        }
                         return
                     }
                 }
@@ -7706,6 +7727,17 @@ final class LibraryModel: ObservableObject {
                     // Past its first seconds: no evidence against a confirmed way (most layers log no
                     // frames), and no short start either.
                     if wasConfirmed, !attempts.isEmpty { LaunchHealth.noteStart(game.gameID, attempts, short: false) }
+                }
+                // Gone soon after its picture, or within its first minutes without one, and not by the player's hand: one
+                // sentence on the game's page (EndedAgain). `.quit` and an end at its own question aren't among these two.
+                if watched == .brief || watched == .endedWithoutPicture {
+                    let pictured = watched == .brief
+                    let since = pictured ? LaunchHealth.pictureDate(game.gameID, since: startedAt) : startedAt
+                    if EndedAgain.says(pictured ? .soonAfterPicture : .withoutPicture, quitThroughNightforge: false, atOwnQuestion: false,
+                                       atControls: hands.atControls(since: since), startsAgain: false, mayStillRun: false,
+                                       calledOff: nextPlay, gameTest: GameTest.active) {
+                        sayEndedAgain(game)
+                    }
                 }
                 // Its outcome for the record: ended before it counted as working, with or without a picture.
                 if let open {
@@ -7808,6 +7840,29 @@ final class LibraryModel: ObservableObject {
         case .ignored: return
         }
         GameLog.note("\(game.name) \(what) – \(next)")
+    }
+
+    /// The sentence for a start that ended again right away (EndedAgain.says), on the game's page once Nightforge is back
+    /// from that end: after the curtain, and not over "Welcome back" or anything else that is up by then. Dropped when a
+    /// start has begun meanwhile – the player has done what it asks, or is elsewhere.
+    private func sayEndedAgain(_ game: Game) {
+        let number = launchNumber, asked = Date()
+        GameLog.note("\(game.name) ended again right away: said on its page once Nightforge is back, unless something else is up")
+        Task { [weak self] in
+            while true {
+                try? await Task.sleep(for: .milliseconds(500))
+                guard let self else { return }
+                let stillEnding = self.launchingID != nil || self.judging != nil || self.playing.contains(game.id)
+                    || self.sessionStarts[game.id] != nil || self.comingBackSince != nil || GameBackdrop.isRaised
+                switch EndedAgain.delivery(newStart: self.launchNumber != number, otherGameRuns: !self.playing.subtracting([game.id]).isEmpty,
+                                           stillEnding: stillEnding, sheetUp: !self.openSheets.isEmpty, waited: Date().timeIntervalSince(asked)) {
+                case .wait: continue
+                case .say: self.gameMessage(EndedAgain.text(game.name), for: game)
+                case .drop: break
+                }
+                return
+            }
+        }
     }
 
     /// A start that ended soon after its picture, not through Nightforge (LaunchHealth.endedBriefly), said
