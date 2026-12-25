@@ -293,9 +293,23 @@ final class LibraryModel: ObservableObject {
             refreshLowSpace()
         }
     }
+    /// The pad's highlight as the updates' list found it.
+    private var highlightBeforeUpdates: String?
     /// The list of open updates under its ring beside it (UpdatesPanel).
     @Published var showingUpdates = false {
-        didSet { if showingUpdates && !oldValue { showingDownloads = false } }
+        didSet {
+            guard showingUpdates != oldValue else { return }
+            if showingUpdates {
+                showingDownloads = false
+                highlightBeforeUpdates = PadFocus.shared.focused
+                return
+            }
+            switch PadRules.highlightAfterList(before: highlightBeforeUpdates, now: PadFocus.shared.focused) {
+            case .stay: break
+            case .clear: PadFocus.shared.clear()
+            case .to(let id): PadFocus.shared.focus(id)
+            }
+        }
     }
     /// What that ring and the list show.
     let updatesBoard = UpdatesBoard()
