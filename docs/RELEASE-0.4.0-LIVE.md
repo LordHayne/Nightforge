@@ -49,7 +49,8 @@ Sobald die macOS-Frage auf dem Bildschirm beantwortet ist. Spiele starten nur, w
 - [ ] **Startseite:** Gratisspiel im Fenster und im Vollbild.
 - [ ] **Update-Liste** während eines echten Updates, und **Epic und GOG im Hintergrund** (beginnt, hält an, wenn ein Spiel startet), sobald eines wartet (A6).
 - [ ] **Update von 0.3.7 auf den Kandidaten** mit einer Kopie der Einstellungen: „Ausgewogen“ wird „Automatisch“, der Hinweis kommt einmal (G). Am Quelltext
-      geprüft (`AUDIT-0.4-CODE.md`), der Lauf selbst fehlt.
+      geprüft (`AUDIT-0.4-CODE.md`) und mit gestellten Einstellungen in `GraphicsPresetTest`. Thomas' eigene Einstellungen sind den Weg von 0.3.7 her schon gegangen
+      (Marke gesetzt, kein Spiel stand auf „Ausgewogen“, also auch kein Hinweis). Den Hinweis selbst hat noch niemand gesehen.
 - [ ] **Selbsttest der Grafikwege** mit der `way-check.exe` aus dem GitHub-Lauf, nach dem Merge auf `main`. Mit der eigenen lief er am 23.12. (alle drei Wege in Ordnung).
 
 **Am Fernseher, solange er nach Thomas' Runde noch an ist:** MacBook-Display beim Spielen aus und nach einem harten Ende zurück (`lid-probe`, erst danach darf
