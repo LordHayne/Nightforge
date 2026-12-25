@@ -6365,7 +6365,7 @@ final class LibraryModel: ObservableObject {
                                             logMark: logMark, logFile: logFile, limit: frameLimit, learning: learning)
                 }
                 if game.bottle.isBuiltIn {
-                    SlowPlay.recordStart(game: game.gameID, logMark: logMark, logFile: logFile, limit: frameLimit,
+                    SlowPlay.recordStart(game: game.gameID, logMark: logMark, logFile: logFile, limit: frameLimit, refreshRate: refreshRate,
                                          held: Hardware.current.lowPower || FramePacing.isHot(ProcessInfo.processInfo.thermalState))
                 }
                 // A Steam that loads hide-steam-dock.dylib from a file that's gone can't start the game (DockHider).

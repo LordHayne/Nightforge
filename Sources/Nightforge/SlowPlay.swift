@@ -41,9 +41,12 @@ enum SlowPlay {
     private static func sessionKey(_ game: GameID) -> String { "slowPlay.session.\(game.key)" }
     private static func slowKey(_ game: GameID) -> String { "slowPlay.slow.\(game.key)" }
 
-    /// Remembers a start; the session is read at the next one.
-    static func recordStart(game: GameID, logMark: UInt64, logFile: UInt64? = nil, limit: Int, held: Bool, defaults: UserDefaults = .standard) {
-        let session = Session(mark: logMark, log: logFile, limit: limit, held: held)
+    /// Remembers a start; the session is read at the next one. `refreshRate`: the screen's. A player may choose 120 FPS on a TV
+    /// that shows 60: there a game holding 60 keeps up, and nothing lighter would bring more to see.
+    static func recordStart(game: GameID, logMark: UInt64, logFile: UInt64? = nil, limit: Int, refreshRate: Int, held: Bool,
+                            defaults: UserDefaults = .standard) {
+        let shown = GameOptions.wholeRate(refreshRate)
+        let session = Session(mark: logMark, log: logFile, limit: shown > 0 ? min(limit, shown) : limit, held: held)
         if let data = try? JSONEncoder().encode(session) { defaults.set(data, forKey: sessionKey(game)) }
     }
 
