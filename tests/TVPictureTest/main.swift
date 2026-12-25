@@ -253,6 +253,16 @@ struct TVPictureTest {
         await follow()
         check(asked == [uhd60] && tv.signalsRead == 1, "a game began meanwhile: the signal isn't read again, so it's asked (\(tv.signalsRead))")
 
+        // The new picture didn't hold, and a game has begun: the next best waits for the game's end.
+        start("E2", PlayedTV(hd, offers: [hd, uhd60, uhd120]))
+        TVPicture.follow(consoleMode: true, tv: screen, defaults: defaults)
+        (tv.now, tv.playing) = (hd, true)  // before the look at whether it held
+        await afterTheChange()
+        check(tv.sets == [uhd120] && tv.lookedAgain == 1, "no other picture under a game, but it's asked for again: \(tv.sets.map(\.name)), \(tv.lookedAgain)")
+        tv.playing = false
+        await follow()
+        check(tv.now == uhd60 && asked == [uhd60], "after the game: the next best, asked about")
+
         // The player picks a picture of their own meanwhile: it stays.
         start("F", PlayedTV(hd, offers: [hd, uhd60]))
         await follow()
@@ -354,8 +364,10 @@ struct TVPictureTest {
         await ask()
         check(model.pictureCountdown != nil && tv.now == uhd60, "the question is on its way")
         model.asksForPicture = true  // it stands (its wait for Nightforge in front doesn't end in a test)
+        model.opensAfterPicture = true  // it held up the opening
         model.closeAllSheets()
         check(model.pictureCountdown == nil && !model.asksForPicture, "a quit closes it")
+        check(!model.opensAfterPicture, "… and the opening it held up: not after another question, if the quit doesn't go through")
         check(!TVSettings.pictureSeen(uhd60.name, key) && TVSettings.refusedPictures(key).isEmpty, "and is no answer: nothing kept")
         check(tv.now == hd, "the old picture back")
         await ask()

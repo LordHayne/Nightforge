@@ -219,6 +219,8 @@ enum TVPicture {
         guard !seen else { return }
         let tv = (id: held.display, key: held.tv)
         back(remember ? "the player wants it" : "nobody said they see the new one")
+        // A game began while the change settled: the next best waits for its end (GameDisplay.followPicture), not under it.
+        guard !screens.gameRuns() else { return screens.lookAgain() }
         follow(consoleMode: ConsoleMode.isOn(defaults), tv: tv, defaults: defaults)
     }
 
