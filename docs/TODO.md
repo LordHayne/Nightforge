@@ -59,6 +59,11 @@ Ab 01:01 fiel God of War von 60 auf 28 bis 54 Bilder je Minute (Kampf gegen Thor
 - [x] **Mechanismus für eine zu langsame Sitzung** (`SlowPlay.swift`, `"whenSlow": true` in `iniSettings`): Lagen drei Minuten unter 85 % des Limits, bekommt die Einstellungsdatei beim
       nächsten Start einmal die leichteren Werte aus dem Profil, nach einer Kopie, und nur wo der Spieler nichts geändert hat. Zählt auch, wenn der Spieler das Limit selbst gewählt hat.
       Noch wirkungslos: Kein Profil nutzt ihn. Welche Werte God of War helfen, muss erst gemessen werden.
+- [x] **Die Richtigstellung nahm jedem D3DMetal-Spiel seinen Shader-Cache** (gefunden und behoben in der Nacht zum 25.12., eingespielt war `8b814e86`). God of War am Titelbild, `fps=0`, je 60 Sekunden:
+      ohne Richtigstellung 264.412 und 260.444 Shader aus dem Cache in je rund 0,4 ms, längstes Bild 106 und 124 ms. Mit ihr nur 9.097 und 33.442 Shader, je 26 und 7 ms, längstes Bild 3.389 und 855 ms,
+      und im Bild stand „Shader werden kompiliert … (6 %)“. Ursache: `d3dmetal-memory.m` holte sich das Metal-Gerät beim Laden. D3DMetal nennt Metal den Cache des Spiels aber erst in `DXGIFactory`
+      (`MTLSetShaderCachePath`, gleich danach das Gerät), und das gilt nur vor dem ersten Gerät. Die Shader landeten in `io.github.lordhayne.nightforge.game/com.apple.metal` (270 MB), der Cache des Spiels
+      (2 GB) blieb liegen und ist heil. Behoben: Das Gerät kommt erst, wenn das Spiel nach dem Speicher fragt. `D3DMetalMemoryTest` prüft es und schlägt mit dem alten Code an.
 - [ ] **Messen, ohne einen Spielstand zu laden.** Steams Cloud gleicht die Stände ab (elf Dateien, nachgesehen am 25.12.), und das Spiel überschreibt seine elf Plätze reihum: Ein geladener Stand könnte
       Thomas' Fortschritt verdrängen, auch wenn die Dateien danach zurückgelegt werden. Deshalb nachts nur das Titelbild, `d3dmetal.memory` aus, an, aus, an: Läuft das Spiel mit den richtigen
       Zahlen, bleiben Texturen länger unscharf, ändert sich das Tempo?
@@ -178,6 +183,10 @@ Der Konsolenmodus kam sofort und „sieht vom feinsten aus“ (15:54). Seine Bef
       - **Zu klären am Fernseher:** eine Minute mit Tonprotokoll, wenn es knattert. Anleitung und Leseskript im Notizordner, `ton/MESSUNG-GOW-TON.md` und `ton/tonprotokoll.py` (rechnet Lücken aus, die
         Wine nicht meldet). Lücken: dann einen größeren Puffer in unserem `winecoreaudio` bauen. Keine Lücken: nichts an Wine ändern.
       - **Gefragt bei Thomas:** was um 16:55 umgestellt wurde und was dort jetzt steht; ob im Audio-MIDI-Setup der Testton jeder der sechs Boxen aus der richtigen Box kommt.
+- [ ] **Wine verlängert die Namen getrennter Tongeräte bei jedem Start** (gefunden 25.12., nach 0.4.0). In `system.reg` heißt der alte Eintrag des ASUS-Monitors inzwischen 750-mal
+      „Speakers (Speakers (…“, 8.260 Zeichen, ebenso Astro A50 und der Kopfhöreranschluss; der DENON von gestern steht bei 4. Verbundene Geräte haben ihren richtigen Namen. Vermutlich liest
+      `mmdevapi` beim Laden den fertigen Namen und setzt das „Speakers (…)“ noch einmal darum; im Quelltext noch nicht nachgesehen. Kein Fehler im Spiel gesehen. Riskant wäre ein Spiel, das
+      auch getrennte Geräte auflistet und den Namen in einen festen Puffer kopiert. Behebung in unserem Engine-Paket oder beim Sitzungsbeginn die Namen kürzen.
 - [ ] **God of War steht rund 100 ms, Bild und Ton, sobald es seine PlayStation-Seite öffnet** (24.12. abends, einmal je Start). In allen vier Starts des Spieletests ab 19:52 meldete
       macOS einmal, dass der Ton nicht rechtzeitig kam (39 bis 122 ms statt 11), und an derselben Stelle steht im Protokoll „wants to open a page“ (die Zeile hat keine eigene Uhrzeit, die Nachbarzeilen schon).
       In drei Starts kam innerhalb einer Sekunde ein langes Bild von 103 bis 117 ms dazu. Meist ist das vor dem ersten Ton und nicht zu hören, um 19:53:28 lief schon Ton. Das ist eine Lücke,
