@@ -24,6 +24,10 @@ Die Lizenz bestätigst du selbst.
 
 **5. Vom 24.12., nur sagen:** Sahen Eröffnung, Karte im Spiel und die Rückkehr zur Startseite gut aus?
 
+**6. Ganz zum Schluss: schlafen und wecken** · 2 min
+Ein/Aus neben der Uhr, „Mac schlafen legen“. Nach einer Minute die PS-Taste drücken.
+- Wacht der Mac auf, und kommt das Bild am Fernseher zurück?
+
 **Ab Montag, 28.12.:** neue Kabel anstecken, dann vergleichen wir das blasse Bild.
 
 ---
