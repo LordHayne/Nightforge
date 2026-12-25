@@ -190,6 +190,12 @@ Der Konsolenmodus kam sofort und „sieht vom feinsten aus“ (15:54). Seine Bef
       wechselte und ob er nach dem Neuverbinden mit 6 kommt. Erst das am Fernseher ansehen; ob Nightforge Toneinstellungen von macOS ändern soll, entscheidet Thomas. Noch nichts gebaut.
 - [ ] **„Siehst du das Bild?“ zu oft** (Thomas 16:47: „Jedes Mal die Meldung … macht wenig Sinn.“). Laut Protokoll zweimal, jeweils nach einem Start von Nightforge: 16:26 ohne Antwort, 16:46 mit Ja.
       Das Ja ist je Bildschirm gespeichert (`tvSettings`, Kennung aus der EDID). Mit `TVSignal` entfällt die Frage bei gleichem Signal. Am Fernseher prüfen: nach Spiel, Schlaf und Neuverbinden keine Frage.
+- [x] **Start bei schlafenden Bildschirmen: kein 4K, die Eröffnung lief ins Dunkle** (`54bc4b48`, um 22:24 eingespielt, niemand am Mac). `wine.log`: „TV layout on on DENON-AVR“,
+      „1920×1080 at 60 Hz stays, macOS didn't change it to 3840×2160 at 60 Hz“, „the light set out after 10.7 s“, und die Wine-Sitzung von 22:24:19 begann mit leerer Bildschirmliste.
+      Um 00:19 stand es noch auf 1080p, erst „Restart Nightforge“ brachte 4K. Gebaut am 25.12. (`claude/konsole-rest-04`): Bei Bildschirmruhe stellt Nightforge nichts um. Melden sich die
+      Bildschirme zurück, folgen einmal Platz, Bild und Eröffnung, die Eröffnung nicht nach einem Spiel und nichts ohne Konsolenmodus. Lehnt macOS bei wachem Bildschirm ab, ein zweiter
+      Versuch nach 5 Sekunden, dann Ruhe bis zum nächsten Start. **Am Fernseher noch nicht gesehen:** bei schlafenden Bildschirmen starten lassen, aufwecken; im Protokoll steht
+      erst „the screens are off, it waits for them“, dann der Wechsel. Ob `CGDisplayIsAsleep` und die Aufwach-Meldung am Denon so kommen, ist nur dort zu sehen.
 - [x] **Kurze Läufe nehmen dem Grafikweg das „bewährt“:** Zwei Tonproben von God of War, nicht über Nightforge beendet, und das Protokoll sagt um 16:48 „its way isn't proven any more“.
       Behoben mit `HandsWatch`: War der Spieler an Taste, Maus oder Pad, zählt ein kurzer Lauf erst beim vierten Mal in Folge gegen einen bewährten Weg.
 - [x] **Leichte Ruckler in God of War am TCL** (Thomas 24.12. 16:57): Kein Fehler von Nightforge. Ein Messskript der Fernsehrunde fragte alle 10 Sekunden die Bildschirme ab, dabei stand das Bild

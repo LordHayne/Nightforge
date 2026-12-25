@@ -140,6 +140,7 @@ enum GameDisplay {
                 followSound(plugged ? .plugged : nil)  // also when a TV goes, or mirroring starts or ends
                 Task { await leaveFullScreenOffTV() }
                 lookForTVs()
+                screensWoke()  // one that came back after the screens woke
                 guard connected else { return }
                 UserDefaults.standard.removeObject(forKey: Keys.declined)  // plugged in again: try it
                 Task {
@@ -147,6 +148,16 @@ enum GameDisplay {
                     followPicture()
                     followSound(plugged ? .plugged : nil)
                     if plugged, !running, tv != nil { onArrived?() }
+                }
+            }
+        }
+        // Also a moment later: should the screens not count as on yet, nothing else would say it again.
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated {
+                screensWoke()
+                Task {
+                    try? await Task.sleep(for: .seconds(TVPicture.triesAgain))
+                    screensWoke()
                 }
             }
         }
@@ -317,10 +328,30 @@ enum GameDisplay {
     static var gameRuns: Bool { running }
     /// A TV that came, or console mode switched, while a game ran: looked after once it has ended (`leaveGame`).
     private static var picture = WaitsForGame()
+    /// What of console mode's start waits for somebody to see the screens.
+    static var unseen = WaitsForScreens()
+    /// The screens are on again: the model plays the opening that waited (ConsoleTV).
+    static var onSeen: (@MainActor () -> Void)?
+
+    /// macOS says the screens woke, or they changed: what waited for them, once.
+    static func screensWoke() {
+        guard unseen.waits else { return }
+        let due = unseen.woke(dark: TVPicture.screens.dark(nil), consoleMode: ConsoleMode.isOn())
+        Task {
+            // As at the start: the window's place, then the TV's picture, then the opening, which waits for it.
+            if due.picture {
+                await place()
+                followPicture()
+                lookForTVs()
+            }
+            if due.opening { onSeen?() }
+        }
+    }
 
     /// Before a game starts: the game screen becomes the main display (on a TV it is already).
     static func enterGame() {
         running = true
+        unseen.gameBegan()
         followSound(.gameStarts)  // before the game: Wine takes the output when it starts
         guard let game = screen.flatMap(id) else { return }
         becomeMain(game)
@@ -749,6 +780,34 @@ struct WaitsForGame {
     mutating func gameEnded() -> Bool {
         defer { waits = false }
         return waits
+    }
+}
+
+/// Console mode's start with nobody to see it (Nightforge installed at night with the screens off, 25.12.2026: macOS
+/// didn't change the TV's picture, nothing tried again, and the opening ran into the dark). What waits for the screens.
+struct WaitsForScreens {
+    private var picture = false, opening = false
+    var waits: Bool { picture || opening }
+
+    /// Asked for: true when it may go on now.
+    mutating func pictureAsked(dark: Bool) -> Bool {
+        picture = dark
+        return !dark
+    }
+
+    mutating func openingAsked(dark: Bool) -> Bool {
+        opening = dark
+        return !dark
+    }
+
+    /// A game has begun: no opening after it. The picture follows it (`WaitsForGame`).
+    mutating func gameBegan() { opening = false }
+
+    /// The screens may be on again: what to do now, once. Still dark, it keeps waiting.
+    mutating func woke(dark: Bool, consoleMode: Bool) -> (picture: Bool, opening: Bool) {
+        guard !dark else { return (false, false) }
+        defer { (picture, opening) = (false, false) }
+        return (picture && consoleMode, opening && consoleMode)
     }
 }
 

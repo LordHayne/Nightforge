@@ -43,7 +43,8 @@ enum WineSessionStart {
                            sessionRunning: { sessionRunning(prefix: prefix(of: process)) ?? true }) {
             // The screens it begins with, before a TV can come: a game later on asks whether they are still the same.
             let ours = prefix(of: process).standardizedFileURL.path == Engine.prefix.standardizedFileURL.path
-            GameLog.note(line + (ours ? ", screens \(GameDisplay.wineSessionBegins())" : ""))
+            let screens = ours ? GameDisplay.wineSessionBegins() : ""
+            GameLog.note(line + (ours ? ", screens \(screens.isEmpty ? "none" : screens)" : ""))
         }
     }
 
