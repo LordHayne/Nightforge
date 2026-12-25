@@ -15,6 +15,9 @@ Er bündelt die offenen Punkte aus `docs/TODO.md` und die sieben Recherchen vom 
 weiter unten bleiben die Fundstelle für Einzelheiten. Neue Ideen landen weiter erst in der TODO und kommen hier hinein,
 wenn sie einer Version zugeordnet sind.
 
+**Offene Kästen** tragen seit dem 25.12. dasselbe Wort wie in der TODO: `(ansehen)` ist gebaut und muss nur noch am Gerät gesehen werden (23), `(Thomas)` wartet auf seine Entscheidung (4),
+`(Release)` geht erst mit dem Merge (1), `(später)` kommt mit Absicht nach 0.4.0 (17). Ohne Wort ist es wirklich offen, für 0.4.0 sind das drei: Direct für jedes Spiel, große Szenen ohne Einbruch, Ton am Receiver.
+
 ### 0.3.0: fertig machen und veröffentlichen
 - [x] TV-Modus: Vollbild beim Anschließen (gespiegelt und erweitert), Spiel im echten Vollbild, ruhiger Lade-Vorhang,
       keine flackernde Rückkehr, das Pad holt Nightforge nach vorne. Zweig `claude/tv-fullscreen-61ab1e`.
@@ -24,10 +27,10 @@ wenn sie einer Version zugeordnet sind.
 - [x] Spielseite: Das Pad scrollt weich bis ganz unten. Zweig `claude/game-metadata-a2cee0`.
 - [x] Anti-Cheat in beide Richtungen: Overwatch 2 und 42 weitere Spiele frei, fehlende Sperren (ARC Raiders, Tarkov,
       EA FC …) nachtragen. Die neuere Profilliste gewinnt. Zweig `claude/dazzling-bell-750b8e`.
-- [ ] GOG-Offline-Start live prüfen. → 0.3.1 (Nutzer 1.11.: Offenes kommt mit 0.3.x)
+- [ ] (ansehen) GOG-Offline-Start live prüfen. → 0.3.1 (Nutzer 1.11.: Offenes kommt mit 0.3.x)
 - [x] Kleine Gatekeeper-Punkte: Texte für die Terminal-Warnung von macOS 26.4, Immutable Releases, Meldung bei
       Translocation (`docs/recherche/gatekeeper.md`).
-- [ ] → 0.3.1: Wenn ein kurzer Test es bestätigt: Steam lädt Updates sofort (`AutoUpdateBehavior 2` statt 0,
+- [ ] (ansehen) → 0.3.1: Wenn ein kurzer Test es bestätigt: Steam lädt Updates sofort (`AutoUpdateBehavior 2` statt 0,
       `docs/recherche/updates.md`).
 - [x] **Sicherheitsprüfung vor dem Release** (Nutzer, 1.11.), lokal, weil Cloud-Sessions nur das alte `main` sehen:
   - Problemberichte dürfen keine Pfade mit Benutzernamen, Tokens oder Anmelde-Codes ins öffentliche Issue tragen.
@@ -42,7 +45,7 @@ wenn sie einer Version zugeordnet sind.
       bis zum Steam-Anmeldefenster getestet (gut 3 Min., Fenster vorne, kein Zugriff aufs echte Steam), Version 0.3.0,
       Notizen in `docs/release-notes/v0.3.0.md`. Neuinstallation auf dem Mac mini (Nutzer): einwandfrei, der
       Steam-für-Mac-Code kam nach der Windows-Anmeldung von selbst.
-- [ ] **Vor dem Release, beim Nutzer:** bei GitHub die Zwei-Faktor-Anmeldung mit Passkey und „Immutable Releases“
+- [ ] (Thomas) **Vor dem Release, beim Nutzer:** bei GitHub die Zwei-Faktor-Anmeldung mit Passkey und „Immutable Releases“
       einschalten (`docs/SICHERHEIT-0.3.md` H2, `docs/recherche/gatekeeper.md`).
 
 ### 0.3.1: Signierte Updates (Nutzer, 1.11.: „ja, so umsetzen“)
@@ -61,10 +64,10 @@ wenn sie einer Version zugeordnet sind.
 
 ### 0.4: „Wie eine Konsole“
 **Entschieden (Thomas 23.12.): „Gleich 0.4.0“.** 0.3.8 entfällt, sein Inhalt steckt in 0.4.0. Bis zum Release kommen nur noch Fehlerbehebungen
-dazu (`docs/TODO.md`, „Release 0.4.0“; Live-Runde: `docs/RELEASE-0.4.0-LIVE.md`, für Thomas sieben Schritte am Fernseher). Stand 24.12.: Alle Zweige für 0.4.0
+dazu (`docs/TODO.md`, „Release 0.4.0“; Live-Runde: `docs/RELEASE-0.4.0-LIVE.md`, für Thomas eine Handy-Seite, God of War zuerst). Stand 24.12.: Alle Zweige für 0.4.0
 sind zusammengeführt, der Versionstext liegt als Entwurf bei Thomas. Aus dem ersten Fernsehtest (God of War
 Ragnarök, 23.12.): Sonys Zusatzprogramm wird weggelassen, das Bild bleibt beim Spielen an, ein Absturzmelder zählt nicht mehr als Spielbild. VR und DXMT 0.81 folgen als eigene 0.4.x.
-- [ ] **Der Konsolenmodus hebt sich ab:** gebaut auf `claude/konsole-flaeche-04` (24.12.): Eröffnung, Startseite, Bibliothek mit Suche, Spielseite,
+- [ ] (ansehen) **Der Konsolenmodus hebt sich ab:** gebaut auf `claude/konsole-flaeche-04` (24.12.): Eröffnung, Startseite, Bibliothek mit Suche, Spielseite,
       Einstellungen, ein Bild von der Startseite bis ins Spiel, Haptik, „Gute Nacht“ und Ruhebild. Am MacBook gesehen: Startseite und Eröffnung.
       Eingespielt ist alles seit dem 24.12. (85268571).
       Am Fernseher steht alles noch aus (`docs/PLAN-KONSOLENMODUS-0.4.md`, Abschnitt 1).
@@ -73,9 +76,9 @@ Ragnarök, 23.12.): Sonys Zusatzprogramm wird weggelassen, das Bild bleibt beim 
       Nightforge oder den Spielen. Welche Einstellung es ist, klärt eine Runde von fünf Minuten am Fernseher (`docs/TODO.md`, „Blasses Bild am TCL“).
       25.12. (`claude/konsole-rest-04`): Die Spiel-Einstellungen haben kein „Sichern“ und „Abbrechen“ mehr; der Ablauf um den Bildmodus ist getestet,
       zwei Fehler darin sind behoben. Bei schlafenden Bildschirmen warten Bildmodus und Eröffnung aufs Aufwachen, am Fernseher noch nicht gesehen.
-- [ ] **Hinweise nur beim fokussierten Eintrag** und eine **kleine Tour** beim allerersten Start: in den Einstellungen und Spiel-Einstellungen und als
+- [ ] (ansehen) **Hinweise nur beim fokussierten Eintrag** und eine **kleine Tour** beim allerersten Start: in den Einstellungen und Spiel-Einstellungen und als
       Tour gebaut, noch nicht live gesehen (`docs/TODO.md`, „Konsolenmodus von vorn bis hinten“).
-- [ ] **Ein Glas für alles** (Thomas 24.12.): Tastatur, Dialoge, Zeichen auf den Covern und Tastenhinweise im selben dunklen Glas, die Lichtnaht bleibt.
+- [ ] (ansehen) **Ein Glas für alles** (Thomas 24.12.): Tastatur, Dialoge, Zeichen auf den Covern und Tastenhinweise im selben dunklen Glas, die Lichtnaht bleibt.
       Dazu die obere Leiste mittig, Spielseite und Einstellungen aufgeräumt, ein Regler für die Maus mit dem Controller, und der Schalter „Bild
       automatisch optimieren“ entfällt („Automatisch“ tut es immer). Gebaut in `claude/ein-aus-04`; Einzelheiten in `docs/TODO.md`.
 - [ ] **Jedes Spiel direkt aufs Display, nie „Composited“** (Thomas 24.12.: festes Ziel): Die Ursache ist gefunden (10-Bit-Bilder mit Rot
@@ -83,38 +86,38 @@ Ragnarök, 23.12.): Sonys Zusatzprogramm wird weggelassen, das Bild bleibt beim 
       je Minute) und braucht rund 10 % weniger Strom. Offen: DXMT mit 10 Bit (Patch fertig, kommt
       mit dem Grafik-Baustein nach dem Merge), der Fernseher, nach 0.4.0 die OpenGL-Spiele (DirectX 9). Mac-Spiele mit Metal sind es von selbst (Valheim). Ob ein Spiel
       Direct ist, lässt sich seit dem 24.12. von außen ablesen, ohne Code im Spiel. Plan: `docs/TODO.md`, „Direkt aufs Display“.
-- [ ] **Nichts drängt sich am Fernseher vor** (Fernsehrunde 24.12.): Seiten, die ein Windows-Spiel öffnet, warten im Menü des Spiels, statt den Browser zu zeigen.
+- [ ] (ansehen) **Nichts drängt sich am Fernseher vor** (Fernsehrunde 24.12.): Seiten, die ein Windows-Spiel öffnet, warten im Menü des Spiels, statt den Browser zu zeigen.
       Programme, die sich von selbst nach vorne schieben, blendet Nightforge im Konsolenmodus aus. Gebaut, am Fernseher noch nicht gesehen (`docs/TODO.md`).
-- [ ] **Das Spiel bleibt auf dem Bildschirm, auf dem Nightforge steht**, auch mit offenem MacBook am Fernseher: Wine sieht im Konsolenmodus nur diesen, und das
+- [ ] (ansehen) **Das Spiel bleibt auf dem Bildschirm, auf dem Nightforge steht**, auch mit offenem MacBook am Fernseher: Wine sieht im Konsolenmodus nur diesen, und das
       MacBook-Display geht beim Spielen aus (`docs/TODO.md`).
-- [ ] **Leistungsanzeige im laufenden Spiel sofort schalten**, auf jedem Grafikweg (`docs/TODO.md`).
-- [ ] **Grafikstufe vor dem ersten Start** (`claude/grafikstufe-04`, 24.12.): Ein Profil kann einem Spiel Startwerte in seine eigene Einstellungsdatei
+- [ ] (ansehen) **Leistungsanzeige im laufenden Spiel sofort schalten**, auf jedem Grafikweg (`docs/TODO.md`).
+- [ ] (später) **Grafikstufe vor dem ersten Start** (`claude/grafikstufe-04`, 24.12.): Ein Profil kann einem Spiel Startwerte in seine eigene Einstellungsdatei
       legen, einmal und nie über eine Wahl des Spielers, nur auf dem Mac und Schirm, für die sie gemessen sind. Gebaut und mit Tests; der Eintrag für
       God of War (begann auf „Low“; „High“ mit FSR 3 „Performance“) liegt auf `claude/grafikstufe-eintrag-04`; dass das Spiel die Werte
       annimmt, ist am 24.12. gezeigt. Er kommt erst mit oder nach 0.4.0 in die Liste (`docs/ENTWURF-GRAFIKSTUFE.md`).
-- [ ] **Große Szenen ohne Einbruch** (Fernsehrunde 25.12., `claude/gow-leistung-04`): D3DMetal nannte den Spielen auf einem Mac mit 24 GB 36 GB Grafikspeicher und verzählte sich beim
-      Verbrauch; Nightforge stellt beides richtig, für jedes Spiel auf D3DMetal ohne Anti-Cheat. Dazu ein Weg, nach einer zu langsamen Sitzung von selbst leichtere Werte
-      zu setzen, nie über eine Wahl des Spielers. Gebaut und mit Tests, in keinem Spiel gemessen: Ob God of War damit hält, zeigen erst die Messstarts (`docs/TODO.md`).
-- [ ] **Aus dem Fernsehtest vom 23.12., noch in 0.4.0:** Menü im Spiel kleiner (gewählt und eingespielt: die Karte oben rechts), Leistungsanzeige sofort im
+- [ ] **Große Szenen ohne Einbruch** (Fernsehrunde 25.12., `claude/gow-leistung-04`): Die Ursache ist nicht gefunden. D3DMetal nannte den Spielen auf einem Mac mit 24 GB 36 GB Grafikspeicher und
+      verzählte sich beim Verbrauch; Nightforge stellt beides richtig, am Startbild gemessen, in der Spielwelt noch nicht. Dazu ein Weg, nach einer zu langsamen Sitzung beim nächsten Start von selbst leichtere
+      Werte zu setzen, in Stufen und nie über eine Wahl des Spielers. Am Protokoll des Abends geprüft: Er hätte ihn ab 01:04 erkannt. Ihm fehlen noch gemessene Werte für God of War (`docs/TODO.md`).
+- [ ] (ansehen) **Aus dem Fernsehtest vom 23.12., noch in 0.4.0:** Menü im Spiel kleiner (gewählt und eingespielt: die Karte oben rechts), Leistungsanzeige sofort im
   laufenden Spiel schalten (eingespielt, nicht live gesehen), Einstellungen direkt mit dem Pad, alle Tastenhinweise geprüft (`docs/TODO.md`, „Controller und Menü nach dem Fernsehtest“).
 
-- [ ] **Gekauftes Spiel sofort da, egal aus welchem Store** (Thomas 23.12., `claude/kauf-sofort-04`): gebaut, live offen. Zwei Steams als
+- [ ] (ansehen) **Gekauftes Spiel sofort da, egal aus welchem Store** (Thomas 23.12., `claude/kauf-sofort-04`): gebaut, live offen. Zwei Steams als
   Quelle, Epic und GOG gleich nach der Rückkehr aus dem Browser gefragt (`PurchaseWatch`, TODO oben).
-- [ ] **Downloads sagen, worauf sie warten** (25.12., `claude/downloads-rest-04`): neben „Pausiert“ steht der Grund, der Zweite in der Schlange heißt „Wartet“,
+- [ ] (ansehen) **Downloads sagen, worauf sie warten** (25.12., `claude/downloads-rest-04`): neben „Pausiert“ steht der Grund, der Zweite in der Schlange heißt „Wartet“,
       und ohne Spiele-Engine führt „Laden“ zur Einrichtung. Epic meldet einen Spielstand nur als hochgeladen, wenn legendary es sagt, und eine abgelehnte Anmeldung
       in verständlichen Sätzen. Gebaut mit Tests, live offen (`docs/TODO.md`, „Audit 0.4: Downloads …“).
-- [ ] **Selbsttest der Grafikwege, ohne Spiel** (Thomas 23.12., `claude/selbsttest-04`): Ein eigenes kleines Programm prüft DXMT,
+- [ ] (Release) **Selbsttest der Grafikwege, ohne Spiel** (Thomas 23.12., `claude/selbsttest-04`): Ein eigenes kleines Programm prüft DXMT,
       D3DMetal und DXVK im Hintergrund auf Start, Bild, Shader und Sperren, wenn sich macOS oder die Engine geändert hat. Ein kaputter Weg steht bei nie
       gestarteten Spielen hinten. Erste Fassung live gezeigt am 23.12. (alle drei Wege in Ordnung, 5,6 s): `docs/ENTWURF-SELBSTTEST.md`.
       Für 0.4.0 dazu: `way-check.exe` für den Release von GitHub, und „Spielen“ kurz vor der Prüfung geht nicht mehr verloren.
       0.4.1: Prüfung ohne Steam und Ton (`claude/selbsttest-041-04`), Shader Model 6 wartet auf eine Entscheidung über `dxc`.
-- [ ] **Erster Weg aus den Dateien, Stand und Lücken** (23.12., `smart-start-04`): Die Quote 21 von 22 ist an den Lernspielen
+- [ ] (ansehen) **Erster Weg aus den Dateien, Stand und Lücken** (23.12., `smart-start-04`): Die Quote 21 von 22 ist an den Lernspielen
       gemessen; streng gezählt („jedes Spiel ohne sich selbst“) sind es 18 von 22, blind 3 von 4 (God of War Ragnarök kam am 23.12. dazu). Vier nie gestartete Spiele
       haben eine Vorhersage und warten auf ihren Start (Palworld, ASTRONEER, Anno 2070, Die Siedler 7). Gebaut:
       strengere Zählung, offene Vorhersagen, Abgleich der Messspiele mit den installierten (`drift.py`), Installationsprogramme
       zählen nicht als Spiel, Unity vor 2017.2 erkannt. Entwurf „Selbsttest und Spieldateien“: Shader sind bei 1 von 24 Spielen
       lesbar, der Abgleich lohnt für Bildfehler, nicht für die Erststart-Quote. `docs/ENTWURF-SMARTER-START.md`, Abschnitt 12.
-- [ ] **Smarter Start, Kernstück von 0.4** (Auftrag 13.12.; Thomas: „Wir müssen das anhand der Spieldateien hinbekommen“, „Das
+- [ ] (ansehen) **Smarter Start, Kernstück von 0.4** (Auftrag 13.12.; Thomas: „Wir müssen das anhand der Spieldateien hinbekommen“, „Das
       wäre das echte Alleinstellungsmerkmal“). Ein neues Spiel startet ohne Profil und ohne Einstellung. Der Weg kommt vor dem
       ersten Start aus den Spieldateien, über allgemeine Regeln „Merkmal → Weg“ als Daten in der signierten Liste. Nightforge
       startet nie von sich aus ein Spiel, kein Probelauf. Plan: `docs/ENTWURF-SMARTER-START.md` (`claude/smarter-start-plan-04`).
@@ -196,7 +199,7 @@ Ragnarök, 23.12.): Sonys Zusatzprogramm wird weggelassen, das Bild bleibt beim 
       einem Satz (`EndedAgain`), noch nicht live. Eine Regel über Schnittstellen-Kennungen für Just Cause 4 ist gemessen und nicht
       gebaut (kein erster Weg ändert sich). Wann ein gelernter Weg nach einer Behebung neu antritt, steht als Entwurf im Audit, nicht
       gebaut; Thomas entscheidet.
-- [ ] **Zuerst die Engine, mit voller Kraft** (Nutzer, 1.11.: „sobald das 0.3 draußen ist, geben wir richtig Gas mit
+- [ ] (später) **Zuerst die Engine, mit voller Kraft** (der Anlass ist erledigt: Overwatch läuft seit dem 7.11.; offen sind die Reste unten) (Nutzer, 1.11.: „sobald das 0.3 draußen ist, geben wir richtig Gas mit
       Engine-Arbeit“). Anlass: Overwatch hängt beim Start (0 % CPU, kein Fenster). Die Ursache ist Blizzards Anti-Cheat
       unter Rosetta. Das läuft erst mit den Wine-Änderungen aus CrossOver 26.1 und macOS 26.5, unsere Engine winecx
       4.7.3 ist älter (`docs/recherche/battlenet.md`, `docs/recherche/engines.md`). Der Reihe nach:
@@ -239,13 +242,13 @@ Ragnarök, 23.12.): Sonys Zusatzprogramm wird weggelassen, das Bild bleibt beim 
         Optionen.
       - Die getesteten Spiele auf der neuen Engine gegenprüfen, die FPS der Landingpage neu messen, Wine 7.7 abschalten.
       - Die Codequalität (nächster Punkt) prüft parallel, nur lesend, die Engine-Dateien zuletzt umbauen.
-- [ ] **Codequalität** (Idee des Nutzers, 1.11.):
+- [ ] (später) **Codequalität** (Idee des Nutzers, 1.11.):
   - Direkt nach dem Release, wenn `main` den aktuellen Stand hat. Cloud-Sessions sehen nur `main`.
   - Erst eine Prüfung, nur lesen: Vereinfachungen, doppelter Code, Risiken und ein Plan, wie sich die großen
     Dateien aufteilen lassen (`LibraryModel` ca. 2 900, `LibraryView` 2 300, `Engine` 2 000 Zeilen; Projektregel
     unter 500).
   - Dann der Umbau in einer ruhigen Phase, in der keine andere Session dieselben Dateien ändert.
-- [ ] Spiele im Hintergrund aktuell halten: Steam über `AutoUpdateBehavior` und die Zeit, in der Steam läuft, Epic
+- [ ] (ansehen) Spiele im Hintergrund aktuell halten: Steam über `AutoUpdateBehavior` und die Zeit, in der Steam läuft, Epic
       und GOG selbst über legendary und gogdl. Pause im Spiel, nur am Netzteil, ruhig sichtbar auf der Startseite
       (`docs/recherche/updates.md`, Phase 4.4).
       **Epic und GOG gebaut am 8.12.** (`BackgroundUpdates.swift`), Schalter ab Werk aus, Live-Test offen.
@@ -266,12 +269,12 @@ Ragnarök, 23.12.): Sonys Zusatzprogramm wird weggelassen, das Bild bleibt beim 
       23.12.: Ursache gefunden, Patch `winecx-winecoreaudio-home-theater-71` geschrieben und lokal gebaut, nicht eingespielt
       (`docs/TODO.md`, „7.1 am AV-Receiver“). Kommt der Ton damit richtig an, entfällt der „Audio-Doktor“.
       24.12., offline gerechnet: Bei 8 Kanälen gehen heute Kanal 7 und 8 verloren, mit dem Patch kommen alle 8 an.
-- [ ] Startet ein Spiel ein Programm (Webseite, Hilfsprogramm), steht es bis zu 100 ms, Bild und Ton: Wine nimmt `fork()`, mit
+- [ ] (später) Startet ein Spiel ein Programm (Webseite, Hilfsprogramm), steht es bis zu 100 ms, Bild und Ton: Wine nimmt `fork()`, mit
       `posix_spawn` stünde es nicht (eigene Probe 24.12., im Spiel noch nicht nachgewiesen; `docs/TODO.md`, „PlayStation-Seite“). Nach 0.4.0.
-- [ ] Spiele, die einen Fremd-Launcher brauchen, als Steam-Fassung ohne Launcher freischalten (Overwatch 2,
+- [ ] (später) Spiele, die einen Fremd-Launcher brauchen, als Steam-Fassung ohne Launcher freischalten (Overwatch 2,
       Diablo IV, D2R). Danach Rockstar über Steam (nur Story), dann über Epic (`docs/recherche/launcher.md`).
 - [x] Das große Controller-Overlay (heute die kleine Fassung mit L3+R3).
-- [ ] **Audit der Anzeigen** (Thomas 23.12.): jede angezeigte Aussage gegen den Code dahinter gehalten, beide Teile gebaut (`claude/ein-aus-04`,
+- [ ] (ansehen) **Audit der Anzeigen** (Thomas 23.12.): jede angezeigte Aussage gegen den Code dahinter gehalten, beide Teile gebaut (`claude/ein-aus-04`,
       `claude/audit-rest-04-fa3b42`). Befunde und was noch live zu sehen ist: `docs/TODO.md` › „Audit der Anzeigen“.
 - [x] *(überholt, 24.12.)* **Leistungsanzeige im laufenden Spiel umschalten** (Befund Thomas am Fernseher, 12./13.12.: ein Schalter im Controller-Menü,
       der sofort wirkt, ebenso aus den Einstellungen). Gebaut auf `claude/hud-schalter-04`: Karte „Leistungsanzeige“ im Overlay,
@@ -279,13 +282,13 @@ Ragnarök, 23.12.): Sonys Zusatzprogramm wird weggelassen, das Bild bleibt beim 
       Grafikpaket `dxmt-0.80-hud-toggle.patch` hat (Paket noch nicht gebaut); D3DMetal, DXVK, Mac-Fassungen und Spiele mit Anti-Cheat
       ab dem nächsten Start, WineD3D ohne Karte. Warum je Weg: `docs/TODO.md` › „Leistungsanzeige im laufenden Spiel“. Live: Block I in
       `docs/LIVETEST-0.4.md`.
-- [ ] **Konsolenmodus am Fernseher** (Befund Thomas, Nacht 12./13.12.). Gebaut auf `claude/konsole-vollbild-04`: (1) Im Konsolenmodus prüft
+- [ ] (ansehen) **Konsolenmodus am Fernseher** (Befund Thomas, Nacht 12./13.12.). Gebaut auf `claude/konsole-vollbild-04`: (1) Im Konsolenmodus prüft
       Nightforge nach jedem Spielende, beim Nach-vorn-Kommen und nach jedem Schirmwechsel, ob das Vollbild ganz ist (Fensterrahmen =
       Schirm, kein Titelbalken, Menüleiste und Dock verborgen) und stellt es sonst wieder her, mit Protokollzeile „Full screen: not whole …“.
       (2) Beim Verbinden eines neuen Fernsehers (und beim Start mit einem verbundenen) kommt die Frage „Konsolenmodus?“ einmal je Fernseher,
       mit Pad wie mit Maus; Einstellungen › Controller hat den Schalter „Konsolenmodus am Fernseher“ (startet von selbst, Vorgabe aus).
       (3) Der Mauszeiger parkt wieder, wenn das Spiel ihn ohne Mausbewegung zurück ins Bild geholt hat. Live: Block J in `docs/LIVETEST-0.4.md`.
-- [ ] **Ton im Konsolenmodus** (Vorgabe Thomas 13.12.): am Fernseher geht der Ton über dessen HDMI-Ausgang, auch von Kopfhörern, und beim
+- [ ] (ansehen) **Ton im Konsolenmodus** (Vorgabe Thomas 13.12.): am Fernseher geht der Ton über dessen HDMI-Ausgang, auch von Kopfhörern, und beim
       Verlassen zurück; eine eigene Wahl im Modus bleibt. Gebaut auf `claude/konsole-ton-04`, Schalter in Einstellungen › Controller
       (Vorgabe an), Live: Block J5.
 - [x] **Suchen mit dem Controller** (Nutzer, 1.11.). Heute springt Y ins Suchfeld, getippt wird noch mit der Tastatur.
@@ -298,7 +301,7 @@ Ragnarök, 23.12.): Sonys Zusatzprogramm wird weggelassen, das Bild bleibt beim 
     Sortierung „Name“), Live-Test offen.
   - Spracheingabe (macOS-Diktat) erst später, wenn klar ist, ob das Mikrofon des Controllers am Mac geht.
   - Grundlage ist auch die Big-Picture-Recherche vom 1.11. (Tastaturen von Steam, Xbox, PlayStation).
-- [ ] Speicherverwaltung unter Einstellungen › Speicher: neue Laufwerke erkennen und vorbereiten, angesteckte
+- [ ] (ansehen) Speicherverwaltung unter Einstellungen › Speicher: neue Laufwerke erkennen und vorbereiten, angesteckte
       Laufwerke oben.
       **Stand 8.12.:** Schon länger gebaut: Laufwerke unter der Mac-Platte mit Balken, Platz und Format, auch leere
       (`ExternalDrive`, `DriveCheck`, `ExternalDrive.withGames` in `ExternalDrives.swift`; `SettingsView.swift` › Speicher),
@@ -306,8 +309,8 @@ Ragnarök, 23.12.): Sonys Zusatzprogramm wird weggelassen, das Bild bleibt beim 
       Gebaut am 8.12. auf `claude/speicher-vorbereiten-04`: Toast beim Einstecken, „Für Spiele vorbereiten“ legt nur den
       Ordner an, Hinweis bei USB 2 (`tests/DrivePrepareTest/`); wartet auf die Live-Runde. Bewusst nicht gebaut: die
       Umwandlung nach APFS.
-- [ ] Wine 7.7 abschalten, wenn alles auf winecx läuft (`docs/recherche/engines.md`).
-- [ ] **Konsolenmodus** (Idee des Nutzers, 1.11.): ein Mac mini am Schreibtisch-Monitor oder am TV als Konsole, wie Steams
+- [ ] (später) Wine 7.7 abschalten, wenn alles auf winecx läuft (`docs/recherche/engines.md`).
+- [ ] (ansehen) **Konsolenmodus** (Idee des Nutzers, 1.11.): ein Mac mini am Schreibtisch-Monitor oder am TV als Konsole, wie Steams
       Big Picture. Ein Schalter in den Einstellungen:
       - Nightforge startet beim Anmelden (Anmeldeobjekt über `SMAppService.mainApp`, die App selbst, kein Dienst).
         **Gebaut** (`LoginItem.swift`, Schalter in Einstellungen › Allgemein, seit 0.3.3). Dass es beim Anmelden gleich im
@@ -339,14 +342,14 @@ Ragnarök, 23.12.): Sonys Zusatzprogramm wird weggelassen, das Bild bleibt beim 
       - Möglichst wenige Freigaben von macOS (Neustart und Ausschalten brauchen Automation). Die Ad-hoc-Signatur
         verliert Freigaben nach Updates, also hängt das mit der Entscheidung zum Apple-Konto zusammen (Q1 2027).
       - Bewusst weglassen: Freunde/Chat, Store-Feeds, Videohintergründe, Umbelegung pro Spiel, Browser.
-- [ ] **Weniger Menüpunkte** (Nutzer, 8.12.: „Zu viele Menüpunkte sorgen nur für Verwirrung“). Grafikweg und
+- [x] Eingespielt; Thomas hat die vier Bereiche der Einstellungen am 24.12. am Fernseher benutzt. **Weniger Menüpunkte** (Nutzer, 8.12.: „Zu viele Menüpunkte sorgen nur für Verwirrung“). Grafikweg und
       Leistungsprofile sollen eine einfache Wahl werden, „Ausgewogen“ entfällt. Bestand und Vorschlag stehen in
       `docs/ENTWURF-MENUES.md` (`claude/menue-audit-04`): 98 Punkte in der ersten Ebene heute, 63 nach dem Vorschlag, der
       Rest hinter einer zweiten Ebene. **Gebaut, ungesehen** auf `heinzel/menue-umbau-04` (Variante 1): zwei Stellungen je Spiel samt
       Migration, Optionsblatt 8 → 2, Einstellungen 6 → 4 Tabs, „⋯“ auf der Spielseite, drei Chips in der Bibliothek, keine
       automatischen Grafikwegwechsel bei Anti-Cheat; die Overlay-Kachel „Bildrate“ ist seit 14.12. (`claude/nachtrag-abend-04`) der Umschalter
       Automatisch / Am schnellsten (nicht am Bildschirm gesehen). Namen sind Platzhalter in `MenuNames.swift`.
-- [ ] **Nichts Fremdes erreicht die Spiele** (Befund 14.12. beim Einspielen: die `CLAUDE_*`-Variablen einer Sitzung kamen über
+- [ ] (ansehen) **Nichts Fremdes erreicht die Spiele** (Befund 14.12. beim Einspielen: die `CLAUDE_*`-Variablen einer Sitzung kamen über
       `open` und Nightforge bis in Wine und die Spiele). **Gebaut** auf `claude/nachschub-04`: `CleanEnvironment.swift` lässt nur
       durch, was macOS jeder App gibt, Sprache und Test-Heim, dazu Nightforges eigene Familien (WINE*, DXMT_, D3DM_, …); DYLD_* nie,
       außer Nightforges eigenem. Alle Startwege nehmen sie (Wine, Steam, Legendary, GOGDL, Flaschen, Helfer, Systemwerkzeuge);
@@ -360,11 +363,11 @@ Ragnarök, 23.12.): Sonys Zusatzprogramm wird weggelassen, das Bild bleibt beim 
       14.12. auf `claude/nachschub-04`, kein Code geändert: Weg war die 3.0 durch „Entfernen“ im D3DMetal-Blatt, nicht durch den
       Import. Zurück geht es über „Von Nightforge laden“ im selben Blatt, und nach einem Entfernen holt eine importierte Beta die
       3.0 der Liste von selbst mit. Test `tests/D3DMetalTest` (`wayBack`); Einzelheiten in `docs/TODO.md`.
-- [ ] **VR schön verpackt** (Entscheidung Thomas, 13.12.): PC-VR auf der Quest 3 ohne Entwicklermodus, mit Koppeln und Start
+- [ ] (später) **VR schön verpackt** (Entscheidung Thomas, 13.12.): PC-VR auf der Quest 3 ohne Entwicklermodus, mit Koppeln und Start
       aus der Brille, die Bedienung als „Leinwand im Headset“. Stand: Prototyp auf `claude/vr-prototyp-04-1a62b0` (im Testbau),
       Stufe L1 ist Block D3 in `docs/LIVETEST-0.4.md`; Koppeln, Start aus der Brille und der Weg ohne Entwicklermodus sind
       noch nicht geplant.
-- [ ] **Alles aus der Hardware holen** (Nutzer, 8.12.: „Ich will das nf wirklich alles rausholt aus der vorhandenen
+- [ ] (später) **Alles aus der Hardware holen** (Nutzer, 8.12.: „Ich will das nf wirklich alles rausholt aus der vorhandenen
       Hardware“). Bestandsaufnahme in `docs/recherche/leistung-audit-2026-12.md` (`claude/leistung-audit-04`): neun Hebel,
       je mit Stand im Code, Beleg, Aufwand und Messweg, und eine Rangliste. Vorn stehen die frühe Shader-Übersetzung (die
       App bestellt sie, das ausgelieferte Grafik-Paket kennt sie nicht), ein Bildtakt, der auch auf D3DMetal lernt, und
@@ -376,7 +379,7 @@ Ragnarök, 23.12.): Sonys Zusatzprogramm wird weggelassen, das Bild bleibt beim 
       Die Messrunde ist Block F in `docs/LIVETEST-0.4.md`.
 
 ### 0.5: „Mehr Stores“
-- [ ] Battle.net: die offizielle App bleibt, Nightforge liest `product.db` und startet über `--exec`. Zuerst die
+- [ ] (später) Battle.net: die offizielle App bleibt, Nightforge liest `product.db` und startet über `--exec`. Zuerst die
       Mac-Versionen (WoW, Hearthstone, StarCraft II, Diablo III), Windows-Titel über Steam
       (`docs/recherche/battlenet.md`, Phase 7).
       - [x] Stufe 1 gebaut (8.12., `claude/battlenet-stufe1-038`, noch nicht live gesehen): Cover und Texte über GamesDB, Vorhang
@@ -392,21 +395,21 @@ Ragnarök, 23.12.): Sonys Zusatzprogramm wird weggelassen, das Bild bleibt beim 
         des Windows-Steam (explorer.exe) bleibt aus. Einzelheiten und Annahmen: `docs/TODO.md`, Prüfpunkte: `docs/LIVETEST-0.3.8.md` Abschnitte 13 bis 16.
 - [x] Epic in der Suche (12.12., `claude/epic-suche-038`, Schalter `epicStoreSearch`, noch nicht live gesehen): Treffer aus Epics Store neben Steam und GOG, über den Launcher-Host mit legendarys User-Agent und Token; die Browser-Zeile bleibt als Rückfall. Die Abfrage ist die Grundlage für „Entdecken“ unten.
 - [x] Epics Gratisspiel der Woche, erster Schritt für „Entdecken“ (14.12., `claude/epic-gratis-04`, Schalter `epicFreeGames`, Vorgabe an, nicht live gesehen): kleine Karte unten rechts auf der Startseite (Cover, Titel, „Gratis bis …“, Knopf zur Epic-Seite, optional „Danach: …“), Abruf von `freeGamesPromotions` höchstens alle 6 h, nie beim Spielen; ohne Antwort keine Karte. Nightforge holt nichts ab. Nachtrag 14.12. abends (`claude/nachtrag-abend-04`): der Abruf hing am `.task` der Karte und kam so nie in Gang; er läuft jetzt vom `LibraryModel` aus (Start, Zurückkehren, Home), mit einer Protokollzeile „Epic free games: …“ je Ausgang. Filter berichtigt 14.12. (`claude/epic-filter-04`): Epics Feiertagsangebote sind OTHERS mit Listenpreis 0 und liefen vorher durch; Platzhalter-Spiel erscheint als „Danach: ein Überraschungsspiel“. Ausbau 20.12. (`claude/nachtpaket-04`): zweite, ruhigere Karte „Nächste Woche“/„Demnächst gratis“ mit Datum, wo der Platz reicht, und die Cover im Bildspeicher der Spiele statt in einer eigenen Datei; nicht live gesehen.
-- [ ] Tab „Entdecken“: Angebote, Charts, Neu und Gratisspiele aus Steam, Epic und GOG, jedes Spiel mit der
+- [ ] (später) Tab „Entdecken“: Angebote, Charts, Neu und Gratisspiele aus Steam, Epic und GOG, jedes Spiel mit der
       Einschätzung für diesen Mac. Gekauft wird im Store. Endpunkte vor dem Einbau live prüfen
       (`docs/recherche/entdecken.md`).
-- [ ] EA app für Sims 4, Mass Effect und Dead Space. Die Sportspiele und Battlefield bleiben gesperrt (Javelin).
+- [ ] (später) EA app für Sims 4, Mass Effect und Dead Space. Die Sportspiele und Battlefield bleiben gesperrt (Javelin).
 
 ### Daneben, mit Fristen
-- [ ] DirectX-9-Spiele flüssig (Mafia II, Left 4 Dead 2): DXVK auf KosmicKrisp mit Cache, async als Zwischenschritt.
+- [ ] (später) DirectX-9-Spiele flüssig (Mafia II, Left 4 Dead 2): DXVK auf KosmicKrisp mit Cache, async als Zwischenschritt.
       Zweig `claude/quirky-clarke-81fd65`.
-- [ ] Steams Browser neben Epic-, GOG- und Battle.net-Spielen auf die Effizienzkerne (`SteamPriority.plan`, gebaut auf `claude/nachtpaket-04`, Live-Messung F6, im Nachtlauf 21.12. gemessen: die Browser stehen auf 4, `steam.exe` oft auch, Ursache offen); dass Steam neben einem Spiel nie schläft, bleibt bis nach F6.
-- [ ] Plan für die Zeit nach Rosetta: Ab macOS 28 (Herbst 2027) bleibt nur ein Spiele-Subset. Natives ARM64-Wine,
+- [ ] (später) Steams Browser neben Epic-, GOG- und Battle.net-Spielen auf die Effizienzkerne (`SteamPriority.plan`, gebaut auf `claude/nachtpaket-04`, Live-Messung F6, im Nachtlauf 21.12. gemessen: die Browser stehen auf 4, `steam.exe` oft auch, Ursache offen); dass Steam neben einem Spiel nie schläft, bleibt bis nach F6.
+- [ ] (später) Plan für die Zeit nach Rosetta: Ab macOS 28 (Herbst 2027) bleibt nur ein Spiele-Subset. Natives ARM64-Wine,
       FEX und D3DMetal für arm64 beobachten (`docs/recherche/engines.md`). Stand, Vergleich der Wege und der erste
       Bauschritt M0: `docs/ENTWURF-ARM64.md`, Abschnitt 10 („Stand Dezember 2026“).
-- [ ] Bis etwa Q1 2027: Apple Developer Program ja oder nein. Damit gäbe es ein notarisiertes DMG und danach
+- [ ] (Thomas) Bis etwa Q1 2027: Apple Developer Program ja oder nein. Damit gäbe es ein notarisiertes DMG und danach
       vielleicht Sparkle und Homebrew.
-- [ ] Lizenz: D3DMetal darf laut Apple nur zum Entwickeln, Testen und Bewerten von Spielen genutzt werden. Klären,
+- [ ] (Thomas) Lizenz: D3DMetal darf laut Apple nur zum Entwickeln, Testen und Bewerten von Spielen genutzt werden. Klären,
       wie Nightforge damit umgeht. Den DXMT-Widerspruch zwischen Hinweisdatei und Manifest beheben.
 
 ---
@@ -642,7 +645,7 @@ Ragnarök, 23.12.): Sonys Zusatzprogramm wird weggelassen, das Bild bleibt beim 
   - **Fertig wenn:** Erscheint nach jedem Spielende; die Bewertung wird lokal gespeichert und fließt in 1.3 (eigene Erfahrung schlägt Profil).
   - **Stand** (teilweise): `SessionSummary.swift` – nach jedem von Nightforge gestarteten Spiel, das mindestens eine Minute lief, Sheet „Welcome back“: Spielzeit diesmal und insgesamt (Steams Zählung, ohne Doppelzählung), „How did it run?“ 👍/👎 mit Gründen (Stutters, Crashed, Low frame rate, Graphics glitches, Controller, Sound), „Play Again“ / „Done“. Bewertung lokal (`GameRatings`, UserDefaults) und in `Compatibility.rate` vor dem Profil (👍 → great, 👎 → tweaks mit „You said: …“; Anti-Cheat/VR bleiben „no“). Test in `tests/CompatibilityTest/`. Spielstand-Zeile: `CloudSaves.swift` liest `userdata/<Konto>/<App-ID>/remotecache.vdf` (pro Cloud-Datei `syncstate`, 1 = im Einklang); „Your save is in the Steam Cloud. You can close your Mac.“ erst, wenn Steam die Datei nach dem Spielende neu geschrieben hat und alle Dateien auf 1 stehen – vorher „Steam is syncing …“ (alle 2 s geprüft), nach einer Minute ohne Bestätigung „Steam syncs your save in the background.“, ohne Datei „No Steam Cloud for this game – its saves are on this Mac.“ Test `tests/CloudSavesTest/`. Die Bedeutung der anderen `syncstate`-Werte ist nicht dokumentiert – deshalb nur „1“ als sicher. Seit 2.3: nach 👎 mit „Crashed“, „Graphics glitches“ oder „Stutters“ „Use “Most compatible” next time“.
 
-- [ ] **3.2 Spielstand-Konflikt lösen, bevor etwas überschrieben wird** · `L` · Recherche · teilweise in `claude/ux-roadmap-next`
+- [ ] (Thomas) **3.2 Spielstand-Konflikt lösen, bevor etwas überschrieben wird** · `L` · Recherche · teilweise in `claude/ux-roadmap-next`
   - **Was:** Weichen lokaler und Cloud-Spielstand voneinander ab: Vor dem Start „Keep this Mac · today 14:02 (Newer)“ vs. „Keep the cloud · yesterday“; der andere wird als Backup im Spielordner behalten. Play zeigt bis dahin „Choose a save first“.
   - **Wo:** `SaveTransfer.swift`, `SteamCatalog.SaveRule`.
   - **Design:** `Detail.tsx` → `SaveChoice` (+ kompakte Variante in `Home.tsx`).
@@ -719,7 +722,8 @@ Ragnarök, 23.12.): Sonys Zusatzprogramm wird weggelassen, das Bild bleibt beim 
   - **Fertig wenn:** Kein Download startet, der mangels Platz abbrechen würde.
   - **Stand:** `SpaceCheck.swift` – vor jedem Download (Windows und Mac) Vergleich Downloadgröße + 1 GB Reserve mit dem freien Platz des Ziel-Volumes (nächster existierender Ordner). Reicht es nicht: Sheet „<Spiel> needs up to …“ mit fehlender Menge und bis zu 8 installierten Spielen auf demselben Volume, die seit 30 Tagen nicht (oder nie) gespielt wurden, größte zuerst, vorausgewählt bis es reicht → „Uninstall n & Download“ deinstalliert nacheinander und lädt dann (prüft vorher noch einmal). Gibt es keine Kandidaten, sagt das Sheet das. „Install on <externe SSD>“ kommt mit 4.2. Test `tests/SpaceCheckTest/`.
 
-- [ ] **4.2 Spiele auf externen Laufwerken** · `L` · Recherche · teilweise in `claude/ux-roadmap-next`, Rest gebaut in `claude/external-drive-4-2-710e3d` (Live-Test offen)
+- [x] **4.2 Spiele auf externen Laufwerken** · `L` · Recherche · teilweise in `claude/ux-roadmap-next`, Rest gebaut in `claude/external-drive-4-2-710e3d` (Live-Test offen)
+  - **Stand 25.12.:** Am 31.10. mit Thomas getestet und zusammengeführt, seine Spiele liegen seitdem auf „Games“.
   - **Was:** Steam-Bibliotheksordner auf externen Volumes anlegen/erkennen (`libraryfolders.vdf`), Spiele dorthin installieren und zwischen Laufwerken verschieben. Ist das Laufwerk nicht angeschlossen: Spiel ausgegraut mit „Connect Samsung T7 to play“.
   - **Design:** `Detail.tsx` (Stat „On“), `Dialogs.tsx` → Tab „Storage“ (Move to …).
   - **Recherche** (27.10.):
@@ -746,7 +750,7 @@ Ragnarök, 23.12.): Sonys Zusatzprogramm wird weggelassen, das Bild bleibt beim 
     - Test `tests/ExternalDriveTest/`: vdf lesen/schreiben, Pfade, Bibliothek anlegen und wieder eintragen, Dateisysteme. Mit `NIGHTFORGE_TEST_IMAGES=1` auch auf exFAT- und FAT32-Abbildern, mit `NIGHTFORGE_TEST_DRIVE=/Volumes/<Name>` ein echtes Hin und Zurück (im Ordner `nightforge-session-test`, der danach wieder weg ist).
     - Offen: der Test mit echtem Steam (docs/TODO.md › „Externes Laufwerk“).
 
-- [ ] **4.3 Speicher-Übersicht & sauber entfernen** · `M` · teilweise in PR #27, „Move to …“ in `claude/external-drive-4-2-710e3d` (Live-Test offen)
+- [ ] (ansehen) **4.3 Speicher-Übersicht & sauber entfernen** · `M` · teilweise in PR #27, „Move to …“ in `claude/external-drive-4-2-710e3d` (Live-Test offen)
   - **Was:** Tab „Storage“:
     - **Balken pro Laufwerk:** Spiele / Nightforge / Rest.
     - **Installierte Spiele:** nach Größe sortiert, jeweils mit „Move to …“.
@@ -784,7 +788,7 @@ Ragnarök, 23.12.): Sonys Zusatzprogramm wird weggelassen, das Bild bleibt beim 
       - in `Steam/userdata/<Konto>/<App-ID>`.
       Die kommen vorher nach `Documents/Nightforge Saves`. macOS fragt dabei einmal nach dem Zugriff auf „Dokumente“.
 
-- [ ] **4.4 Download-Warteschlange & Ruhezustand** · `M` · braucht 0.3 · teilweise in PR #27
+- [ ] (später) **4.4 Download-Warteschlange & Ruhezustand** · `M` · braucht 0.3 · teilweise in PR #27
   - **Was:**
     - **Top-Bar:** Download-Ring mit Anzahl (Taste D).
     - **Panel:** Reihenfolge („Download this next“), Pause/Fortsetzen, Geschwindigkeit/Restzeit, „Only download overnight (1–7 am)“.
@@ -808,7 +812,7 @@ Ragnarök, 23.12.): Sonys Zusatzprogramm wird weggelassen, das Bild bleibt beim 
   - **Stand:** `MacIntegration.swift` – Mitteilung mit „Play“, wenn ein Download fertig wird und Nightforge nicht vorne ist (vorne: Toast). Klick auf die Mitteilung zeigt das Spiel, „Play“ startet es. Schalter „Notify me when downloads finish“ in General (an). macOS fragt beim ersten Mal nach der Erlaubnis. **Abweichung:** nur solange Nightforge läuft – „geschlossen“ ginge nur mit einem Hintergrunddienst, und „No background service“ steht in About. Noch nicht in der echten App angeklickt.
 - [x] **5.2 Dock-Menü** · `S` — `applicationDockMenu`: die letzten 5 Spiele direkt startbar.
   - **Stand:** installierte, schon gespielte Spiele, zuletzt gespielt zuerst, ohne ausgeblendete (`MacIntegration.recentGames`, Test in `tests/NavigationTest/`). Ein Klick holt Nightforge nach vorne und startet das Spiel. Noch nicht in der echten App angeklickt.
-- [ ] **5.3 Spiele als Kurzbefehle** · `M` · teilweise in PR #27
+- [ ] (später) **5.3 Spiele als Kurzbefehle** · `M` · teilweise in PR #27
   - **Verknüpfungen:** `~/Applications/Nightforge Games/<Spiel>.app` (kleiner Starter mit Cover-Icon, der `nightforge://play/<id>` öffnet), damit Spotlight und Launchpad die Spiele finden.
   - **URL-Schema:** `nightforge://play/<id>` registrieren.
   - **Siri/Kurzbefehle:** App Intents für „Siri, play Hades II“.
@@ -868,7 +872,7 @@ Ragnarök, 23.12.): Sonys Zusatzprogramm wird weggelassen, das Bild bleibt beim 
 
 - [x] **7.1 Store-Abstraktion** · `L` · braucht 0.2 · `claude/epic-games-d52d35` — Protokoll `StoreProvider`: Bibliothek laden (offline-Cache zuerst), installieren, starten, Cloud-Spielstände, Sync-Status. Steam wird die erste Implementierung.
   - **Stand:** `Stores.swift`: `StoreProvider` mit `library()` (was auf dem Mac ist – zuletzt Geladenes plus Installiertes/Ladendes, ohne Netz, sofort), `refresh()` (beim Store nachfragen, im Hintergrund), `install(_:context:)`, `uninstall(_:)`, `isConnected` und `sync` (`StoreSync`: ok / syncing / failed mit Grund, `lastSuccess`). Fortschritt steht wie bisher in `Game.install`. `SteamStore` ist die erste Umsetzung: Scan (Nightforges Steam, CrossOver-Flaschen, Steam für Mac, Laufwerke, Anti-Cheat), Download-Anfrage samt Steam-Neustart (sofort oder wenn nichts läuft) und Deinstallieren. `LibraryModel.rescan` sammelt alle Stores ein, Download und Deinstallieren gehen an den Store des Spiels. **Abweichung:** Steams Start bleibt im `LibraryModel` (Anmeldung, Neustarts, `LaunchWatcher`, Mac-Versionen und Steam für Mac sind dort mit dem Startablauf verwoben); andere Stores hängen sich an denselben Ablauf mit Grafik-Leiter und Erstsekunden-Prüfung (siehe 7.2). Cloud-Spielstände sind pro Store eigene Wege (Steam: Steam selbst; Epic: 7.2).
-- [ ] **7.2 Epic Games ohne Epic-Launcher** · `L` · Recherche · `claude/epic-games-d52d35` (mit echtem Konto: verbinden, laden, spielen geprüft; Cloud-Spielstände und Deinstallieren noch nicht) — Weg wie Heroic: [legendary](https://github.com/derrod/legendary) (GPL-3.0, passt zu Nightforges GPL-3.0). Login im eigenen Fenster, Download/Start direkt.
+- [ ] (ansehen) **7.2 Epic Games ohne Epic-Launcher** · `L` · Recherche · `claude/epic-games-d52d35` (mit echtem Konto: verbinden, laden, spielen geprüft; Cloud-Spielstände und Deinstallieren noch nicht) — Weg wie Heroic: [legendary](https://github.com/derrod/legendary) (GPL-3.0, passt zu Nightforges GPL-3.0). Login im eigenen Fenster, Download/Start direkt.
   - **Recherche** (27.10.): So macht es Heroic, Quelle legendary 0.21.1:
     - **legendary** ist ein Python-Kommandozeilenprogramm (GPL-3.0). Seit August 2026 wieder gepflegt; 0.21.1 vom 08.09.2026 übernimmt die Fixes aus Heroics Fork. Jede Version hat ein fertiges macOS-Programm (`legendary_macOS_arm64`, ~13 MB, mit eingebautem Python). Heroic liefert es mit und steuert es über die Kommandozeile. Der Konfigordner lässt sich mit `LEGENDARY_CONFIG_PATH` verlegen.
     - **Login:** Epics Anmeldeseite `https://www.epicgames.com/id/login?redirectUrl=…` mit der Weiterleitung `https://www.epicgames.com/id/api/redirect?clientId=34a02cf8f4414e29b15921876da36f9a&responseType=code` in einem eigenen Fenster. Nach dem Anmelden zeigt Epic dort nur eine JSON-Antwort mit `authorizationCode`. Heroic liest diesen Code und gibt ihn an `legendary auth --code <code>`. legendary tauscht ihn gegen Zugangs- und Refresh-Token (`user.json`) und erneuert sie selbst. Passwort, Zwei-Faktor und Captcha bleiben auf Epics Seite.
@@ -893,7 +897,7 @@ Ragnarök, 23.12.): Sonys Zusatzprogramm wird weggelassen, das Bild bleibt beim 
     - **Test** `tests/EpicTest/` (eigenes leeres Home): legendarys JSON (Liste, installiert, Assets, Startparameter), Fortschritt aus dem Log, Windows-Pfade, Anmeldecode, Entpacken samt Pfad-Ausbruchsschutz, Epic-Profile, der Store offline (Bibliothek von vor 3 Tagen bleibt, abgemeldet bleibt sie auch), Spielzeit.
     - **Mit echtem Konto geprüft** (27.10., Nutzer): Anmeldung in Epics Fenster, 95 Spiele mit Covern, Anti-Cheat-Treffer (Fortnite, Destiny 2, Century gesperrt; Destiny 2/Century mit GeForce Now). 20 Minutes Till Dawn: 54,5 MB in 5 s geladen, gestartet über DXMT mit Epic-Parametern, 2 Min. bei stabilen 60 FPS gespielt, Nightforge kam zurück, „Willkommen zurück“ mit Bewertung, Spielzeit auf der Spielseite. Dabei gefunden und behoben: Discord und Zusatzinhalte standen als Spiele drin; Spiele starteten auf Englisch (`-epiclocale=en`); die Offline-Zeile folgte Steams Regeln.
     - **In der App geprüft** (leeres Test-Home, 27.10.): Stores-Zeile in allen Zuständen, Anmeldefenster mit Epics Seite (deutsch), Bibliothek mit Epic-Covern und Abzeichen, Spielseite, Anti-Cheat-Symbol bei Fortnite, Laden im abgemeldeten Zustand öffnet die Anmeldung, legendary-Komponente geladen und entpackt.
-- [ ] **7.3 GOG ohne Galaxy** · `L` · Recherche · `claude/gog-7-3-e69c3b` (gebaut und mit Testdaten geprüft; mit echtem Konto noch nicht) — Weg wie Heroic (`gogdl`) bzw. GOG-API; DRM-freie Installer direkt.
+- [ ] (ansehen) **7.3 GOG ohne Galaxy** · `L` · Recherche · `claude/gog-7-3-e69c3b` (gebaut und mit Testdaten geprüft; mit echtem Konto noch nicht) — Weg wie Heroic (`gogdl`) bzw. GOG-API; DRM-freie Installer direkt.
   - **Recherche** (29.10.): So macht es Heroic, Quellen gogdl 1.4.0 und Heroics `storeManagers/gog`:
     - **gogdl** (github.com/Heroic-Games-Launcher/heroic-gogdl, GPL-3.0, passt zu Nightforges GPL-3.0) ist Heroics GOG-Downloader in Python, gepflegt (1.4.0 vom 28.10.2026, 1.3.1 vom 16.10.). Jede Version hat ein fertiges macOS-Programm (`gogdl_macos_arm64`, ~11 MB, PyInstaller-onefile wie legendary). Es kann: Anmeldung (`auth --code` tauscht den Code gegen Token, `auth` gibt sie erneuert aus), Download/Update/Reparatur über GOGs Content-System (Generation 1 und 2, Fortsetzen über `.gogdl-resume`, Updates als Delta gegen das gespeicherte Manifest), `info` (Größe je Sprache, besessene DLCs, Build, Ordnername), `save-sync` (Cloud-Spielstände nach Zeitstempel) und `launch`. Es kann **keine Bibliothek** – die liest Heroic selbst aus GOGs API – und führt **keine Liste installierter Spiele** (Heroic führt sie selbst). `launch` startet das Spiel gleich selbst, statt Parameter auszugeben.
     - **Login:** GOG Galaxys Anmeldeseite `https://auth.gog.com/auth?client_id=46899977096215655&redirect_uri=https://embed.gog.com/on_login_success?origin=client&response_type=code&layout=galaxy`. Am Ende leitet GOG auf `https://embed.gog.com/on_login_success?origin=client&code=…` weiter; den Code gibt Heroic an `gogdl auth --code`. Passwort, Zwei-Faktor und Captcha bleiben auf GOGs Seite. Lehnt GOG die Erneuerung ab, gibt `gogdl auth` `null` aus, lässt seine Datei aber stehen (anders als legendary); ohne Netz schreibt es zusätzlich „Failed to refresh credentials“ ins Log.
@@ -945,7 +949,7 @@ Ragnarök, 23.12.): Sonys Zusatzprogramm wird weggelassen, das Bild bleibt beim 
 
 ## Phase 8 – Gemeinsame Bewertungen (optional, nur Opt-in)
 
-- [ ] **8.1 „Help rate games“** · `L`
+- [ ] (später) **8.1 „Help rate games“** · `L`
   - **Opt-in:** standardmäßig aus.
   - **Gesendet wird nur:** Spiel, Chip (M1–M4), gestartet ja/nein, 👍/👎 aus 3.1 – ohne ID.
   - **Auswertung:** Ein kleiner Server sammelt; einmal pro Nacht entsteht eine öffentliche, aggregierte JSON (wie `profiles.json`), aus der 1.3 die Zeile „Tested on M2, M3 · 9 reports“ füllt.

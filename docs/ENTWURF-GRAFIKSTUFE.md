@@ -18,7 +18,7 @@ eingehängt in `Engine.applyIniSettings`, das beide Startwege rufen (`Launcher.l
 | `"once": true` | Startwerte: einmal, vor dem ersten Start mit Nightforge. Nur mit `GameInstall` erlaubt (Abschnitt 3). |
 | `"mac": {chip, gpuCores, memoryGB, maxScreenPixels}` | Für welchen Mac und welchen Schirm die Werte gelten. Jede genannte Angabe muss erfüllt sein; was der Mac nicht verrät, gilt als nicht erfüllt. |
 | `"untouched": {Schlüssel: Wert}` | Was das Spiel selbst schreibt. Nur damit darf eine vorhandene Datei Startwerte bekommen, und nur solange jeder dieser Werte noch dasteht. |
-| `"whenSlow": true` | Seit 25.12.: nicht vor dem ersten Start, sondern einmal nach einer zu langsamen Sitzung (`SlowPlay.swift`: drei Minuten unter 85 % des Limits). Nur mit `once` und `untouched`. |
+| `"whenSlow": true` | Seit 25.12.: nicht vor dem ersten Start, sondern beim nächsten Start nach einer zu langsamen Sitzung (`SlowPlay.swift`: drei Minuten unter 85 % des Limits, innerhalb von zehn). Nur mit `once` und `untouched`. Mehrere solche Einträge für eine Datei sind Stufen: nach jeder langsamen Sitzung die nächste. |
 | Wert `"{frameLimit}"` | Das Limit, auf das Nightforge diesen Start hält (0: keines). |
 
 Die Reihenfolge der Entscheidung, in jedem Zweifel „nichts schreiben“:
@@ -170,3 +170,6 @@ Nicht gebaut. Sie ginge, aber nicht über diesen Weg:
 - **Entscheidung für Thomas:** die Grenze (M5, 16 Kerne, 24 GB, 1920×1080).
 - `claude/grafikstufe-eintrag-04` zusammenführen, wenn 0.4.0 heraus ist.
 - Wer das Spiel schon gestartet hat, bekommt die Werte nie. Das gilt auch für Thomas.
+- **`whenSlow` für God of War:** Der Abend vom 25.12. löst die Regel aus, ab 01:04:28 (`docs/TODO.md`, „God of War bricht in großen Szenen ein“). Es fehlen die Werte. Zu messen, einzeln an derselben
+  Stelle: Schatten, Atmosphäre, Spiegelungen, Tessellation je eine Stufe tiefer. Als erstes Mittel in den Eintrag kommt, was am meisten bringt.
+- Licht auf „High“ hat nach diesem Abend keine Reserve: Der Eintrag soll `LightingQuality=Low` tragen, so ist gemessen.
