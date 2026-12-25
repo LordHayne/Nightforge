@@ -6469,7 +6469,7 @@ Befunde, Belege und die Startliste stehen in `docs/AUDIT-0.4-START.md`. Hier nur
 
 ## Audit 0.4: Schluss (25.12., `docs/AUDIT-0.4-SCHLUSS.md`)
 
-Alles, was nach den sieben Audits dazukam, von drei frischen Prüfern gelesen: 27 Befunde, 24 behoben, drei bleiben mit Absicht. Hier nur, was offen ist.
+Alles, was nach den sieben Audits dazukam, von drei frischen Prüfern gelesen: 29 Befunde, 26 behoben, drei bleiben mit Absicht. Hier nur, was offen ist.
 
 - [ ] (ansehen) Epic-Spiel, das im eigenen Ordner speichert, auf ein Laufwerk verschieben, spielen, speichern: In legendarys Liste steht als `save_path` der neue Ordner, und der Stand
       kommt in der Cloud an (B1).

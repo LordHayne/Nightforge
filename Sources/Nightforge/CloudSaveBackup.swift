@@ -84,6 +84,17 @@ enum CloudSaveBackup {
         Array(own.sorted().dropLast(max(kept, 0)))
     }
 
+    /// The backups that hold a save folder's newest copy, however old they are: three rounds on, a folder that has grown too large
+    /// for a copy, or that a sync emptied, would have lost its last one to backups of the game's other folders alone.
+    static func needed(_ own: [(name: String, parts: [String])]) -> [String] {
+        var seen: Set<String> = []
+        return own.sorted { $0.name > $1.name }.filter { backup in
+            let parts = Set(backup.parts.map { $0.lowercased() })
+            defer { seen.formUnion(parts) }
+            return !parts.isSubset(of: seen)
+        }.map(\.name)
+    }
+
     /// A folder nobody's saves fill alone: the whole disk, the home folder or one above it. Listing it would ask for
     /// the player's documents and pictures.
     static func isTooWide(_ folder: URL, home: URL = FileManager.default.homeDirectoryForCurrentUser) -> Bool {
@@ -203,7 +214,8 @@ enum CloudSaveBackup {
             try? fm.removeItem(at: staging)
             return .failed(error.localizedDescription)
         }
-        for old in outdated(before + [name]) {
+        let all = before + [name], stay = Set(needed(all.map { ($0, folders(in: backups.appendingPathComponent($0, isDirectory: true))) }))
+        for old in outdated(all) where !stay.contains(old) {
             try? fm.removeItem(at: backups.appendingPathComponent(old, isDirectory: true))
         }
         if !left.isEmpty { GameLog.note("\(game): no copy of \(left.joined(separator: ", ")), it holds more than saves take") }

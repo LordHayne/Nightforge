@@ -10,9 +10,10 @@ Drei Prüfer mit getrennten Schwerpunkten, die nichts davon selbst gebaut hatten
 - **C** Rückwege und Gemerktes: Startleiter, AVX, SlowPlay, Bildgrenze, Startwerte, Update von 0.3.7 und zurück.
 
 Der Koordinator hat jeden Befund und jede geänderte Zeile nachgelesen. Prüfer A las danach die kleinen Änderungen vom Mittag (`3198d073`), die
-nach Heinzels Entscheidungen dazukamen (D1 bis D4). Alles geschah am Quelltext und mit Testreihen. Es lief kein Spiel, kein Abgleich mit einem echten Konto, kein Fernseher.
+nach Heinzels Entscheidungen dazukamen (D1 bis D4), Prüfer B die Behebungen des Koordinators. Dabei kamen B11 und B12 dazu, und an B6 und B8 waren vier Stellen
+nachzubessern. Alles geschah am Quelltext und mit Testreihen. Es lief kein Spiel, kein Abgleich mit einem echten Konto, kein Fernseher.
 
-**Ergebnis:** 27 Befunde. Einer hoch, acht mittel, der Rest niedrig. 24 sind behoben, drei bleiben mit Absicht. Ein Absturz fand sich nicht.
+**Ergebnis:** 29 Befunde. Einer hoch, neun mittel, der Rest niedrig. 26 sind behoben, drei bleiben mit Absicht. Ein Absturz fand sich nicht.
 
 ## Befunde
 
@@ -32,6 +33,8 @@ nach Heinzels Entscheidungen dazukamen (D1 bis D4). Alles geschah am Quelltext u
 | B8 | niedrig | Wurde Nightforge mitten in der Übernahme der Stände beendet, galt der halb gefüllte Ordner als gefüllt | behoben (`SaveTransfer.fill`): erst daneben kopieren, dann umbenennen |
 | B9 | niedrig | Eine einmalige Änderung an einer Einstellungsdatei galt schon als gemacht, bevor sie geschrieben war | behoben (`Engine.applyFileEdits`) |
 | B10 | niedrig | Unter hoher Last konnte ein fertiges Hilfsprogramm als gescheitert gelten, etwa beim Entpacken | behoben (`Subprocess.lateStatus`). Hergeleitet, nie beobachtet |
+| B11 | mittel | Leerte ein Abgleich einen von zwei Ordnern, oder wuchs er über die Grenze, verdrängten drei weitere Sicherungen seine letzte Kopie | behoben (`CloudSaveBackup.needed`): Die neueste Kopie jedes Ordners bleibt, wie alt sie auch ist |
+| B12 | niedrig | Zwei Regeln für denselben Spielstand-Ordner: Was die erste brachte, machte ihn für die zweite voll | behoben (`SaveTransfer.fill`). Ob ein Spiel solche Regeln hat, ist nicht bekannt |
 | C1 | mittel | Ein Weg, der nur ohne AVX läuft, wurde nie erreicht, wenn erst ein späterer Weg den unbekannten Befehl meldete | behoben (`Learned.withAVXBack(after:withoutAVX:)`), siehe unten |
 | C2 | mittel | Pausen im Overlay zählten als Spielzeit und senkten die gelernte Bildgrenze | behoben (`FramePacing.rates`), siehe unten |
 | C3 | mittel | Dieselben Pausen galten als „zu langsam“, der nächste Start hätte leichtere Einstellungen geschrieben | behoben mit C2. Noch nutzt kein ausgeliefertes Profil `whenSlow` |

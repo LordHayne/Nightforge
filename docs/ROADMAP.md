@@ -67,7 +67,7 @@ wenn sie einer Version zugeordnet sind.
 dazu (`docs/TODO.md`, „Release 0.4.0“; Live-Runde: `docs/RELEASE-0.4.0-LIVE.md`, für Thomas eine Handy-Seite, God of War zuerst). Stand 24.12.: Alle Zweige für 0.4.0
 sind zusammengeführt, der Versionstext liegt als Entwurf bei Thomas. Aus dem ersten Fernsehtest (God of War
 Ragnarök, 23.12.): Sonys Zusatzprogramm wird weggelassen, das Bild bleibt beim Spielen an, ein Absturzmelder zählt nicht mehr als Spielbild. VR und DXMT 0.81 folgen als eigene 0.4.x.
-Stand 25.12.: Was nach den sieben Audits dazukam, haben drei frische Prüfer gelesen (`docs/AUDIT-0.4-SCHLUSS.md`): 27 Befunde, 24 behoben, der schwerste
+Stand 25.12.: Was nach den sieben Audits dazukam, haben drei frische Prüfer gelesen (`docs/AUDIT-0.4-SCHLUSS.md`): 29 Befunde, 26 behoben, der schwerste
 bei Epic-Spielständen nach einem Umzug. Von 30 Fragen an Thomas sind 20 entschieden, das meiste davon für nach 0.4.0.
 - [ ] (ansehen) **Der Konsolenmodus hebt sich ab:** gebaut auf `claude/konsole-flaeche-04` (24.12.): Eröffnung, Startseite, Bibliothek mit Suche, Spielseite,
       Einstellungen, ein Bild von der Startseite bis ins Spiel, Haptik, „Gute Nacht“ und Ruhebild. Am MacBook gesehen: Startseite und Eröffnung.

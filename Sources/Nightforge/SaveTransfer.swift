@@ -181,22 +181,40 @@ enum SaveTransfer {
         fill(pairs(to: platform, rules: rules, places: places)).copied
     }
 
+    private static let stagingMark = ".nightforge-"
+
+    /// The folder `fill` and `takeNewer` copy into, beside the save folder: ".Saves.nightforge-<UUID>". One left there by a copy
+    /// cut off may lie in another rule's folder: it is no save and no account's folder (`files`, `resolve`).
+    static func isStaging(_ name: String) -> Bool {
+        guard name.hasPrefix("."), let mark = name.range(of: stagingMark, options: .backwards) else { return false }
+        return UUID(uuidString: String(name[mark.upperBound...])) != nil
+    }
+
+    /// One save copied, its folder made. Without the Finder's "Locked": the copy kept it, and could be neither renamed nor removed.
+    private static func copySave(_ save: URL, to copy: URL) throws {
+        let fm = FileManager.default
+        try fm.createDirectory(at: copy.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try fm.copyItem(at: save, to: copy)
+        if (try? fm.attributesOfItem(atPath: copy.path))?[.immutable] as? Bool == true { try fm.setAttributes([.immutable: false], ofItemAtPath: copy.path) }
+    }
+
     /// `whole`: no folder was left empty because its copy failed.
     private static func fill(_ pairs: [Pair]) -> (copied: Int, whole: Bool) {
         let fm = FileManager.default
         var copied = 0, whole = true
-        for pair in pairs {
+        // Which are empty is looked at before the first is filled: two rules may name one folder ("*.sav" and "*").
+        for pair in pairs.filter({ !$0.sourceSaves.isEmpty && $0.targetSaves.isEmpty }) {
             let saves = pair.sourceSaves
-            guard !saves.isEmpty, pair.targetSaves.isEmpty else { continue }
             // Copied beside the folder first, on its volume, then renamed into place: Nightforge ended in the middle of a long
             // copy left a folder with some of the saves, which counted as filled for good.
             let target = pair.target.resolvingSymlinksInPath()
-            let name = ".\(target.lastPathComponent).nightforge-", parent = target.deletingLastPathComponent()
-            for stale in (try? fm.contentsOfDirectory(atPath: parent.path)) ?? []
-            where stale.hasPrefix(name) && UUID(uuidString: String(stale.dropFirst(name.count))) != nil {
+            let name = ".\(target.lastPathComponent)" + stagingMark, parent = target.deletingLastPathComponent()
+            for stale in (try? fm.contentsOfDirectory(atPath: parent.path)) ?? [] where stale.hasPrefix(name) && isStaging(stale) {
                 try? fm.removeItem(at: parent.appendingPathComponent(stale, isDirectory: true))  // of a copy cut off before
             }
             let staging = parent.appendingPathComponent(name + UUID().uuidString, isDirectory: true)
+            // No room beside it (a link to a drive itself: /Volumes takes no folder): straight into place, as ever.
+            let beside = (try? fm.createDirectory(at: staging, withIntermediateDirectories: true)) != nil
             defer { try? fm.removeItem(at: staging) }
             var placed: [URL] = []
             do {
@@ -204,9 +222,13 @@ enum SaveTransfer {
                 for relative in saves {
                     let destination = target.appendingPathComponent(relative), copy = staging.appendingPathComponent(relative)
                     guard !fm.fileExists(atPath: destination.path) else { continue }  // no save by the rule's words, but there
-                    try fm.createDirectory(at: copy.deletingLastPathComponent(), withIntermediateDirectories: true)
-                    try fm.copyItem(at: pair.source.appendingPathComponent(relative), to: copy)
-                    ready.append((copy, destination))
+                    if beside {
+                        try copySave(pair.source.appendingPathComponent(relative), to: copy)
+                        ready.append((copy, destination))
+                    } else {
+                        placed.append(destination)
+                        try copySave(pair.source.appendingPathComponent(relative), to: destination)
+                    }
                 }
                 for (copy, destination) in ready {
                     try fm.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -272,13 +294,9 @@ enum SaveTransfer {
             let theirs = pair.sourceSaves
             // Beside the folder, on its volume: a rename there is one step.
             let staging = target.deletingLastPathComponent()
-                .appendingPathComponent(".\(target.lastPathComponent).nightforge-\(UUID().uuidString)", isDirectory: true)
+                .appendingPathComponent(".\(target.lastPathComponent)\(stagingMark)\(UUID().uuidString)", isDirectory: true)
             defer { try? fm.removeItem(at: staging) }
-            for relative in theirs {
-                let destination = staging.appendingPathComponent(relative)
-                try fm.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
-                try fm.copyItem(at: pair.source.appendingPathComponent(relative), to: destination)
-            }
+            for relative in theirs { try copySave(pair.source.appendingPathComponent(relative), to: staging.appendingPathComponent(relative)) }
             do {
                 for relative in theirs {
                     let destination = target.appendingPathComponent(relative)
@@ -377,7 +395,7 @@ enum SaveTransfer {
             let pattern = part.replacingOccurrences(of: #"\{[^}]*\}"#, with: "*", options: .regularExpression)
             found = found.flatMap { parent -> [String] in
                 let entries = (try? FileManager.default.contentsOfDirectory(atPath: root.appendingPathComponent(parent).path)) ?? []
-                return entries.filter { fnmatch(pattern, $0, 0) == 0 }.map { parent.isEmpty ? $0 : parent + "/" + $0 }
+                return entries.filter { fnmatch(pattern, $0, 0) == 0 && !isStaging($0) }.map { parent.isEmpty ? $0 : parent + "/" + $0 }
             }
         }
         return found
@@ -394,6 +412,10 @@ enum SaveTransfer {
         let base = folder.standardizedFileURL.path + "/"
         var result: [String] = []
         for case let url as URL in entries {
+            if isStaging(url.lastPathComponent) {
+                entries.skipDescendants()
+                continue
+            }
             guard (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true,
                   fnmatch(pattern, url.lastPathComponent, 0) == 0,
                   url.lastPathComponent != "steam_autocloud.vdf",

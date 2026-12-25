@@ -270,6 +270,26 @@ struct CloudSaveBackupTest {
               && CloudSaveBackup.folders(in: some.place(minute: 4)) == ["one"], "all folders count together: the second no longer fits")
         check(some.backUp(minute: 5, sources: [CloudSaveBackup.Source(name: "big", folder: big)], largest: 39) == .tooLarge, "nothing but too much: no backup, and it says so")
 
+        // Backups without a folder don't push out the last one that has it: grown too large, or emptied by a sync.
+        for emptied in [false, true] {
+            let kept = World()
+            let other = kept.root.appendingPathComponent("prefix/other", isDirectory: true)
+            kept.write("the only copy", to: kept.saves.appendingPathComponent("a.sav"))
+            let sources = [CloudSaveBackup.Source(name: "one", folder: kept.saves), CloudSaveBackup.Source(name: "other", folder: other)]
+            for minute in 1...7 {
+                kept.write(String(repeating: "r", count: minute), to: other.appendingPathComponent("b.sav"))  // a size of its own each time
+                if minute == 3 {
+                    if emptied { try! fm.removeItem(at: kept.saves.appendingPathComponent("a.sav")) } else {
+                        kept.write(String(repeating: "x", count: 60), to: kept.saves.appendingPathComponent("a.sav"))
+                    }
+                }
+                check(kept.backUp(minute: minute, sources: sources, largest: 50) == .saved(kept.place(minute: minute)), "round \(minute) is copied")
+            }
+            check(kept.inBackups == [2, 5, 6, 7].map { kept.name(minute: $0) }, "the last three, and the last with the first folder: \(kept.inBackups)")
+            check(kept.read(kept.place(minute: 2).appendingPathComponent("one/a.sav")) == "the only copy", "its saves are still there (\(emptied ? "emptied" : "too large"))")
+        }
+        check(CloudSaveBackup.needed([("a", ["x", "y"]), ("b", ["X"]), ("c", ["x"])]) == ["c", "a"], "each folder's newest, by its name in any case")
+
         // Folders no game's saves fill alone.
         world.write("a letter", to: world.home.appendingPathComponent("Documents/letter.txt"))
         check(CloudSaveBackup.isTooWide(URL(fileURLWithPath: "/"), home: world.home), "the whole disk")
