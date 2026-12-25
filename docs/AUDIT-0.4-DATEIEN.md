@@ -272,6 +272,9 @@ Zwischenstände betreffen, sind zu Gruppen gefasst.
    `forceupload`). Die Sicherung vor dem Holen ist gebaut (Nachtrag bei Befund 3), sie rettet den Stand dieses Macs, sagt dem
    Spieler aber nichts. Dazu gehört die Frage, ob Nightforge den Stand von vorher wieder anbieten soll, wenn die Cloud einen
    anderen gebracht hat, oder ob der Ordner in `Backups/` genügt.
+   **Entschieden am 25.12.** (Heinzel, Thomas überließ ihm die Punkte), nach 0.4.0: beide Stände mit Datum zeigen, der Spieler
+   wählt, der vorige Stand wird aus `Backups/` wieder angeboten. Dazu aus dem Schlussaudit: gogdl löscht beim Hochladen in der
+   Cloud auch, was auf dem Mac fehlt, etwa nach einer Neuinstallation und einem ersten Start ohne Netz.
 3. **Vollständig entfernen.** Soll die Frage sagen, dass Stände neben dem Programm nicht in jedem Fall gesichert werden? Oder
    sollen `users/Public` und `ProgramData` mit in die Sicherung (kann groß werden)?
 4. **Beenden während eines Umzugs.** Soll Nightforge in der Phase „finishing“ mit dem Beenden warten, wie beim vollständigen

@@ -7,13 +7,16 @@ Jeder Punkt nennt, wo man anfängt.
 
 | Kasten | Heißt | 25.12. |
 |---|---|---|
-| `- [ ] (ansehen)` | Gebaut und mit Tests. Fertig, sobald es jemand am Gerät gesehen oder gehört hat | 114 |
-| `- [ ] (Thomas)` | Wartet auf seine Entscheidung | 30 |
+| `- [ ] (ansehen)` | Gebaut und mit Tests. Fertig, sobald es jemand am Gerät gesehen oder gehört hat | 121 |
+| `- [ ] (Thomas)` | Wartet auf seine Entscheidung | 10 |
 | `- [ ] (Release)` | Geht erst mit dem Merge auf `main` oder danach | 22 |
-| `- [ ] (später)` | Mit Absicht nach 0.4.0 | 51 |
+| `- [ ] (später)` | Mit Absicht nach 0.4.0 | 67 |
 | `- [ ]` ohne Wort | Wirklich offen: Ursache unbekannt oder noch nicht gebaut | 17 |
 
 23 Kästen sind weg: drei zeigt das Protokoll der Nacht schon, fünf waren überholt, fünfzehn eine Regel, ein Befund oder doppelt.
+
+**Seit dem 25.12. mittags** sind 20 der 30 Kästen, die auf Thomas warteten, entschieden: Er überließ sie Heinzel (11:58). Was 0.4.0 betrifft, ist gebaut, der Rest trägt `(später)`.
+Bei Thomas bleiben Lizenzen, Geld, öffentliche Texte und was seine Hände am Fernseher braucht.
 
 **Wirklich offen, nach Gewicht.** Bis auf eines (die Seite vor dem ersten Bild) braucht jedes den Fernseher, einen Spielstart oder Thomas' Ohren:
 
@@ -6463,6 +6466,18 @@ Befunde, Belege und die Startliste stehen in `docs/AUDIT-0.4-START.md`. Hier nur
       beim ersten Start. Gilt auch für Demos und Gratisspiele.
 - [ ] (ansehen) Live, im Ablauf 1 und 5 mit ansehen: die Gründe und „Wartet“ am Fernseher lesbar, langer Laufwerksname in der Liste.
 - [ ] (ansehen) Live, 5 min: „Einrichten“ mit umbenanntem Engine-Ordner. Belegt ist nur aus dem Code, dass die Einrichtung Vorhandenes überspringt und Steam angemeldet findet.
+
+## Audit 0.4: Schluss (25.12., `docs/AUDIT-0.4-SCHLUSS.md`)
+
+Alles, was nach den sieben Audits dazukam, von drei frischen Prüfern gelesen: 27 Befunde, 24 behoben, drei bleiben mit Absicht. Hier nur, was offen ist.
+
+- [ ] (ansehen) Epic-Spiel, das im eigenen Ordner speichert, auf ein Laufwerk verschieben, spielen, speichern: In legendarys Liste steht als `save_path` der neue Ordner, und der Stand
+      kommt in der Cloud an (B1).
+- [ ] (ansehen) In einem Spiel zweimal das Menü für ein paar Sekunden öffnen, danach neu starten: Die Bildgrenze bleibt, wo sie war (C2).
+- [ ] (ansehen) Ein Spiel starten, während der Fernseher noch auf sein neues Bild umstellt: kein zweiter Bildwechsel unter dem Spiel (A1).
+- [ ] (später) Spiel nach ⌘Tab im Hintergrund: Zeichnet es dort kaum, könnte es als zu langsam gelten. Vor dem ersten Profil mit `whenSlow` ansehen.
+- [ ] (später) GOG: gogdl löscht beim Hochladen in der Cloud auch, was auf dem Mac fehlt. Neu installiert, erster Start ohne Netz, eine Runde gespielt, und ältere Stände in der Cloud
+      könnten gehen. Aus `saves.py` gelesen, nicht ausprobiert. Mit dem Cloud-Konflikt bauen (nächster Abschnitt).
 
 ## Audit 0.4: Dateien, Entfernen, Laufwerke, Spielstände (24.12., `docs/AUDIT-0.4-DATEIEN.md`)
 
