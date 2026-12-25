@@ -159,6 +159,11 @@ struct GameDisplayTest {
         check(result.stale, "… and still so at the game's start")
         result = GameDisplay.wineSessionCheck(stored: session, server: 701, began: extendedTVMain, now: extendedTVMain)
         check(!result.stale, "begun with the TV there: no restart")
+        // Installed at 08:49 on 25.12.2026 with every screen asleep: "Wine session begins …, screens none".
+        result = GameDisplay.wineSessionCheck(stored: nil, server: 703, began: "", now: "")
+        check(!result.stale, "a session begun with every screen asleep is left alone while they sleep")
+        result = GameDisplay.wineSessionCheck(stored: result.store, server: 703, now: alone)
+        check(result.stale, "a session begun with every screen asleep: a fresh one before the next game")
         result = GameDisplay.wineSessionCheck(stored: nil, server: 702, beganBefore: true, began: alone, now: alone)
         check(result.stale, "a session older than Nightforge stays unknown, whatever was noted")
         check(GameDisplay.wineSessionBegins() == GameDisplay.wineSessionBegins(), "the screens of a beginning session are read at once")
