@@ -88,12 +88,19 @@ enum SaveTransfer {
     static func beforeStart(appID: Int, platform: Platform, rules: [SaveRule], places: Places,
                             defaults: UserDefaults = .standard) -> Int {
         guard isSwitch(appID: appID, platform: platform, places: places, defaults: defaults) else { return 0 }
-        var copied = carryOver(to: platform, rules: rules, places: places)
+        var (copied, whole) = fill(pairs(to: platform, rules: rules, places: places))
         // Once per game: the saves an earlier Nightforge put where no game looks, for a folder still empty on both sides.
         if lookedElsewhere(appID: appID, places: places, defaults: defaults), let beside = places.beside {
             let found = fill(platform == .mac ? pairs(to: .mac, rules: rules, places: beside) : pairs(from: beside, rules: rules, to: places))
-            if found > 0 { GameLog.note("Saves in the Windows folder no game looks in: \(found) copied to the game's, the others stay there") }
-            copied += found
+            if found.copied > 0 { GameLog.note("Saves in the Windows folder no game looks in: \(found.copied) copied to the game's, the others stay there") }
+            copied += found.copied
+            whole = whole && found.whole
+        }
+        // Not all copied (a full disk): noted as seen, no later start would look again, and the game began from nothing for
+        // good. Without a note the next start of either version counts as a switch.
+        guard whole else {
+            defaults.removeObject(forKey: key(appID))
+            return copied
         }
         defaults.set(platform.rawValue, forKey: key(appID))
         defaults.set(places.windowsUser, forKey: userKey(appID))
@@ -171,12 +178,13 @@ enum SaveTransfer {
     /// halfway (a full disk) left a folder that counted as filled, and the rest never came (audit of 24.12.2026) – what was
     /// copied of it goes again, so the next start tries anew.
     static func carryOver(to platform: Platform, rules: [SaveRule], places: Places) -> Int {
-        fill(pairs(to: platform, rules: rules, places: places))
+        fill(pairs(to: platform, rules: rules, places: places)).copied
     }
 
-    private static func fill(_ pairs: [Pair]) -> Int {
+    /// `whole`: no folder was left empty because its copy failed.
+    private static func fill(_ pairs: [Pair]) -> (copied: Int, whole: Bool) {
         let fm = FileManager.default
-        var copied = 0
+        var copied = 0, whole = true
         for pair in pairs {
             let saves = pair.sourceSaves
             guard !saves.isEmpty, pair.targetSaves.isEmpty else { continue }
@@ -191,11 +199,12 @@ enum SaveTransfer {
                 }
                 copied += placed.count
             } catch {
+                whole = false
                 for file in placed { try? fm.removeItem(at: file) }
                 GameLog.note("The saves of the other version didn't all copy (\(error.localizedDescription)): none taken, the next start tries again")
             }
         }
-        return copied
+        return (copied, whole)
     }
 
     // MARK: - Both versions have saves
