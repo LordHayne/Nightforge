@@ -108,6 +108,29 @@ struct ProfileFilesTest {
         Engine.applyIniSettings([GameProfile.IniSetting(root: "WinSomewhere", path: "x.ini", section: "S", values: ["a": "b"])], places: places)
         check((try? fm.contentsOfDirectory(atPath: local.path)) == ["Voyage"], "an unknown root writes nothing")
 
+        // A file that isn't UTF-8 (Unreal writes UTF-16 once a name in it isn't ASCII) isn't an empty one: it stays, byte for byte.
+        let foreign = local.appendingPathComponent("Voyage/Saved/Config/Windows/Input.ini")
+        func set() {
+            Engine.applyIniSettings([GameProfile.IniSetting(root: "WinAppDataLocal", path: "Voyage/Saved/Config/Windows/Input.ini",
+                                                            section: "SystemSettings", values: ["r.Nanite": "0"])], places: places)
+        }
+        let written = "[Player]\r\nName=J\u{f6}rg\r\n"
+        let marked = written.data(using: .utf16)
+        check(marked?.starts(with: [0xFF, 0xFE]) == true, "the UTF-16 file has its mark, as Unreal writes it")
+        for (kind, data) in [("UTF-16", marked), ("Latin-1", written.data(using: .isoLatin1)), ("the Windows code page", written.data(using: .windowsCP1252))] {
+            try? data?.write(to: foreign)
+            set()
+            check(data != nil && (try? Data(contentsOf: foreign)) == data, "settings in \(kind) aren't replaced by the profile's few lines")
+        }
+        // Nothing in it, or not there at all: the profile's lines are written.
+        try? Data().write(to: foreign)
+        set()
+        check((try? String(contentsOf: foreign, encoding: .utf8)) == "[SystemSettings]\nr.Nanite=0\n", "an empty file gets the settings")
+        try? fm.removeItem(at: foreign)
+        set()
+        check((try? String(contentsOf: foreign, encoding: .utf8)) == "[SystemSettings]\nr.Nanite=0\n", "and so does one that isn't there")
+        try? fm.removeItem(at: foreign)
+
         // A prefix begun with winecx has the user "crossover" alone: a profile's files are the ones the game reads, and no
         // second user folder comes to be.
         let newPrefix = SaveTransfer.Places(prefix: temp.appendingPathComponent("prefix-winecx", isDirectory: true), macUser: "tester")
@@ -190,6 +213,14 @@ struct ProfileFilesTest {
         _ = Engine.applyFileEdits(edits, installDir: installDir, game: "steam.8", places: places, defaults: later)
         check(text() == "CustomSettings=(UpscalingMethod=TSR)\n",
               "a file found without the starting value still counts as the one chance: \(text())")
+        // Final audit, B9: one that couldn't be written isn't done. The folder is closed, so the new file can't take the old one's place.
+        let closed = TestDefaults.suite("file-edits-closed"), configs = settings.deletingLastPathComponent().path
+        func atGame9() -> Bool { Engine.applyFileEdits(edits, installDir: installDir, game: "steam.9", places: places, defaults: closed) }
+        try? fm.setAttributes([.posixPermissions: 0o555], ofItemAtPath: configs)
+        let refused = atGame9()
+        try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: configs)
+        check(!refused && text() == "CustomSettings=(UpscalingMethod=TSR)\n", "a folder that takes no file: nothing changed")
+        check(atGame9() && text() == "CustomSettings=(UpscalingMethod=FSR)\n", "and the next start tries the starting value again: \(text())")
         let gameFile = installDir.appendingPathComponent("b1/Settings.ini")
         try? fm.createDirectory(at: gameFile.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? "B=1\n".write(to: gameFile, atomically: true, encoding: .utf8)

@@ -550,6 +550,14 @@ struct GOGTest {
               "the game's own folder")
         check(GOGSaves.resolve("<?APPLICATION_SUPPORT?>/x", platform: .windows, installDir: install, windowsUser: user, home: home) == nil,
               "a Mac folder isn't one for a Windows version")
+        // Whose folder: in a prefix from before winecx the player's, until the engine links "crossover" to it.
+        let prefix = FileManager.default.temporaryDirectory.appendingPathComponent("gog-user-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: prefix) }
+        check(GOGSaves.windowsUser(in: prefix, macUser: "me").lastPathComponent == "crossover", "no prefix yet: winecx's name")
+        try? FileManager.default.createDirectory(at: prefix.appendingPathComponent("drive_c/users/me"), withIntermediateDirectories: true)
+        check(GOGSaves.windowsUser(in: prefix, macUser: "me").path == prefix.appendingPathComponent("drive_c/users/me").path, "the player's own folder, not a second one beside it")
+        let store = (try? String(contentsOfFile: "Sources/Nightforge/GOGStore.swift", encoding: .utf8)) ?? ""
+        check(store.contains("windowsUser: GOGSaves.windowsUser(in: Engine.prefix)"), "and the sync goes by it")
         // What a sync came to: gogdl ends one it left undone like one it did (gogdl 1.4.0, saves.py).
         let uploaded = "[SAVES] INFO: Local files: 3\n[SAVES] INFO: Uploading files\n[SAVES] INFO: Done\n"
         check(GOGSaves.synced(status: 0, output: "1766591000.123456", log: uploaded) == .done(1766591000.123456), "a sync that ran: its time for the next one")
@@ -890,6 +898,29 @@ struct GOGTest {
         await weekLater.refresh()
         check(await asked.urls.filter { $0.contains("gamesdb") }.count == 5, "a week later every product is asked again")
         check(weekLater.catalog.games.count == 2 && weekLater.sync.state == .ok, "with the same library")
+
+        // Another week on: a game known all along gets an answer that says nothing, and one was bought just before GamesDB had it.
+        known.checked = Date().addingTimeInterval(-8 * 86_400)
+        try? JSONEncoder().encode(known).write(to: gogFolder.appendingPathComponent("releases.json"))
+        let oddDay = GOGStore()
+        oddDay.authenticate = store.authenticate
+        let bought = "1777777777"
+        oddDay.fetch = { url, _ in
+            await asked.add(url.absoluteString, token: nil)
+            if url.absoluteString.hasSuffix("/external_releases/1453375253") { return Data("<html>back soon</html>".utf8) }
+            if url.absoluteString == "https://galaxy-library.gog.com/users/4815/releases" {
+                return Data(ownedPage1.replacingOccurrences(of: "\"items\": [", with: "\"items\": [{\"platform_id\": \"gog\", \"external_id\": \"\(bought)\", \"owned\": true}, ").utf8)
+            }
+            guard let answer = answers[url.absoluteString] else { throw GOGFetchError.status(404) }
+            return Data(answer.utf8)
+        }
+        await oddDay.refresh()
+        check(oddDay.catalog.games.map(\.title) == ["Stardew Valley", "The Witcher 3: Wild Hunt"],
+              "a game known from before stays in the library: \(oddDay.catalog.games.map(\.title))")
+        await asked.reset()
+        await oddDay.refresh()
+        let again = await asked.urls.filter { $0.contains("gamesdb") }
+        check(again.count == 1 && again.first?.hasSuffix(bought) == true, "bought on the day of the weekly look: asked again, not only next week (\(again))")
     }
 
     // MARK: - External drives

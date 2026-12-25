@@ -304,11 +304,8 @@ func after(_ seconds: TimeInterval) -> Date { start.addingTimeInterval(seconds) 
     ModelWorld.steamGame(5, "Loads", flags: 1026, toDownload: 1_000_000_000, downloaded: 400_000_000)
     let few = LibraryModel()
     await ModelWorld.scan(few)
-    for index in 100..<140 { ModelWorld.steamGame(index, "Game \(index)", flags: 6, toDownload: 1_000_000) }
-    let many = LibraryModel()
-    await ModelWorld.scan(many)
     let idle = Idle()  // Steam has begun none: the player's waits, with "Cancel" beside its name
-    for model in [few, many] {
+    func prepare(_ model: LibraryModel) {
         model.playerUpdates.work = idle
         model.playerUpdates.pause = .seconds(600)
         model.playerUpdates.log = { _ in }
@@ -316,7 +313,8 @@ func after(_ seconds: TimeInterval) -> Date { start.addingTimeInterval(seconds) 
         model.updatesBoard.steam = [.steam(1): 38, .steam(2): 7]
         model.refreshUpdates()
     }
-    check(few.updatesBoard.list.loading.count == 2 && many.updatesBoard.list.open == 44, "the updates are there: \(few.updatesBoard.list)")
+    prepare(few)
+    check(few.updatesBoard.list.loading.count == 2, "the updates are there: \(few.updatesBoard.list)")
 
     let screens: [(name: String, size: CGSize, scale: CGFloat, tv: Bool)] = [
         ("klein", CGSize(width: 980, height: 640), TextLevels.normal, false), ("klein-gross", CGSize(width: 980, height: 640), TextLevels.larger, false),
@@ -325,13 +323,24 @@ func after(_ seconds: TimeInterval) -> Date { start.addingTimeInterval(seconds) 
         ("mac", CGSize(width: 1440, height: 880), TextLevels.normal, false), ("tv", CGSize(width: 1920, height: 1080), TextLevels.tv, true),
         ("tv-gross", CGSize(width: 1920, height: 1080), TextLevels.tvLarger, true), ("tv-1280", CGSize(width: 1280, height: 720), TextLevels.tvLarger, true),
     ]
-    for language in [AppLanguage.german, .english] {
-        UserDefaults.standard.set(language.rawValue, forKey: AppLanguage.storageKey)
-        for screen in screens {
-            Theme.margins = TVRules.margins(onTV: screen.tv, screen: screen.size)
-            DialogRoom.assumedWindow = screen.size
-            let area = CGRect(origin: .zero, size: screen.size).insetBy(dx: Theme.gutter - 1, dy: 0)
-            for (kind, model) in [("wenige", few), ("viele", many)] {
+    // The long list's games come only once the short one is drawn: that model looks at the disk again by itself while a game
+    // loads, and on a busy Mac it had them all before its last pictures (25.12.2026).
+    var many = few
+    for kind in ["wenige", "viele"] {
+        if kind == "viele" {
+            for index in 100..<140 { ModelWorld.steamGame(index, "Game \(index)", flags: 6, toDownload: 1_000_000) }
+            many = LibraryModel()
+            await ModelWorld.scan(many)
+            prepare(many)
+            check(many.updatesBoard.list.open == 44, "and many of them: \(many.updatesBoard.list.open)")
+        }
+        let model = many
+        for language in [AppLanguage.german, .english] {
+            UserDefaults.standard.set(language.rawValue, forKey: AppLanguage.storageKey)
+            for screen in screens {
+                Theme.margins = TVRules.margins(onTV: screen.tv, screen: screen.size)
+                DialogRoom.assumedWindow = screen.size
+                let area = CGRect(origin: .zero, size: screen.size).insetBy(dx: Theme.gutter - 1, dy: 0)
                 let what = "\(screen.name)-\(kind)-\(language.rawValue)"
                 model.showingUpdates = true
                 // The bar and the list, never LibraryView: that one starts what the whole app starts.

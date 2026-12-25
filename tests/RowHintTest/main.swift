@@ -147,7 +147,7 @@ let consoleWidth: CGFloat = 704 - 15
 @MainActor func lengths() {
     let sites = callSites()
     // Texts that come from a property of their own: checked below, by asking for them.
-    let asked: Set<String> = ["preset.help", "source.note"]
+    let asked: Set<String> = ["preset.help", "source.note", "frameLimitHint"]
     check(sites.count > 25, "the hints' call sites are found: \(sites.count)")
     var other = Set<String>()
     for site in sites {
@@ -175,6 +175,8 @@ let consoleWidth: CGFloat = 704 - 15
         for source in HomeSources.Source.allCases {
             if let note = source.note { seen.append((note, false, "home \(source)")) }
         }
+        // "Frame limit" where the game is held lower (GameOptionsSheet.frameLimitHint), at the longest rates there are.
+        seen.append((L10n.t("The game doesn't hold %@ on this Mac. At %@ it runs evenly.", "120 FPS", "60 FPS"), true, "frame limit, held lower"))
         for version in GameVersion.allCases { seen.append((GameOptionsSheet.versionHint(version), true, "version \(version)")) }
         for layer in GraphicsLayer.allCases {
             for (name, analysis) in [("none", nil), ("d3d11", direct), ("d3d9", legacy)] as [(String, GameAnalysis?)] {

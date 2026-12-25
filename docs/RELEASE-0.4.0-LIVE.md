@@ -13,6 +13,7 @@ Dort, wo es geruckelt hat. Im Spiel nichts umstellen, die Messung läuft von sel
 **2. Rundgang mit dem Stick** · 5 min
 Startseite, Bibliothek, Einstellungen, je einmal bis ganz unten.
 - Vom Sofa lesbar, nichts abgeschnitten, nichts hakt?
+- Oben stehen jetzt L1 und R1 neben „Startseite“ und „Bibliothek“. Gut so?
 
 **3. Palworld zum ersten Mal starten** · 5 min
 Die Lizenz bestätigst du selbst.

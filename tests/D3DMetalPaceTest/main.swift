@@ -113,6 +113,10 @@ struct D3DMetalPaceTest {
         // A level loading for a minute in a session that holds its limit doesn't bring it down.
         let loading = GameID.steam(999_999_923)
         check(play(loading, .d3dmetal, lines([(60, 400), (0, 60), (60, 400)])) == 60, "a pause in a session at 60: still 60")
+        // Nightforge's overlay holds the game, and its minute counts on: twice five seconds in a short session aren't a slow game.
+        let twice: [(fps: Double, seconds: Double)] = [(60, 200), (0, 5), (60, 60), (0, 5), (60, 90)]
+        check(play(loading, .d3dmetal, lines(twice)) == 60, "two short pauses in five minutes at 60: still 60")
+        check(play(.steam(999_999_926), .d3dmetal, lines(twice.map { ($0.fps * 5 / 6, $0.seconds) })) == 40, "with the same pauses at 50: 40")
         // A short look, and a game without lines: with an anti-cheat the library isn't in (D3DMetalPace), so nothing is ever learned.
         check(play(loading, .d3dmetal, lines([(30, 170)])) == 60, "under three full minutes: nothing learned")
         let handsOff = GameID.steam(999_999_924)

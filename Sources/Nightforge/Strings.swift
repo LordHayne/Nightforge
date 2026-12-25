@@ -99,6 +99,7 @@ enum L10n {
         // Performance
         "Frame limit": "FPS-Limit",
         "Keeps the frames even.": "Hält die Bilder gleichmäßig.",
+        "The game doesn't hold %@ on this Mac. At %@ it runs evenly.": "%@ hält das Spiel auf diesem Mac nicht. Mit %@ läuft es gleichmäßig.",
         "Sharpens the picture.": "Schärft das Bild.",
         "Off": "Aus",
         "MetalFX upscaling": "MetalFX-Hochskalierung",

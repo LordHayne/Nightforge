@@ -65,8 +65,11 @@ enum PadRules {
     /// The hint bar's word for B: what `back` does now, so the bar can't name another way than the press takes. nil where it does
     /// nothing, or where the view in front has its own line. `searching`, `hidden`: the library drops those first.
     /// `firstStart`: the set-up pages have no games to go back to; B only takes the highlight away there.
-    static func backHint(_ back: Back, route: Route, searching: Bool = false, hidden: Bool = false, firstStart: Bool = false) -> String? {
+    /// `asksPower`: the power sheet asks whether it's meant, and B goes back to its lines.
+    static func backHint(_ back: Back, route: Route, searching: Bool = false, hidden: Bool = false, firstStart: Bool = false,
+                         asksPower: Bool = false) -> String? {
         switch back {
+        case .sheet where asksPower: return L10n.t("Back")
         case .quickMenu, .list, .downloads, .sheet, .options: return L10n.t("Close")  // the options keep what was picked
         case .cancelLaunch: return L10n.t("Cancel")
         case .highlight: return firstStart ? nil : L10n.t("To the games")

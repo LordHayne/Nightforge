@@ -290,7 +290,7 @@ private extension GameOptionsSheet {
                         + GameOptions.frameLimits.map { (Int?.some($0), $0 == 0 ? L10n.t("Off") : "\($0)", nil) },
                       selection: shown.frameLimit, name: L10n.t("Frame limit"), id: "options.frameLimit") { limit in change { $0.frameLimit = limit } }
         }
-        .rowHint("options.frameLimit", L10n.t("Keeps the frames even."))
+        .rowHint("options.frameLimit", frameLimitHint)
         .id("options.frameLimit")
 
         // WineD3D draws through OpenGL, which MetalFX can't reach: nothing to choose there.
@@ -409,6 +409,15 @@ private extension GameOptionsSheet {
     var automaticLimit: Int {
         let automatic = Self.asStarted(expert, way: insight?.attempts.isEmpty == false ? automaticWay : nil)
         return FramePacing.automaticLimit(game: game.gameID, options: automatic, profile: profile, refreshRate: refreshRate).limit
+    }
+
+    /// What the limit is for, and on Automatic why it's lower than usual here.
+    var frameLimitHint: String {
+        let automatic = Self.asStarted(expert, way: insight?.attempts.isEmpty == false ? automaticWay : nil)
+        guard expert.frameLimit == nil,
+              let kept = FramePacing.heldBelow(game: game.gameID, options: automatic, profile: profile, refreshRate: refreshRate)
+        else { return L10n.t("Keeps the frames even.") }
+        return L10n.t("The game doesn't hold %@ on this Mac. At %@ it runs evenly.", kept.even.fpsLabel, kept.held.fpsLabel)
     }
 
     func automaticLabel(_ value: String) -> String { L10n.t("Automatic (%@)", value) }

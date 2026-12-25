@@ -107,18 +107,28 @@ enum GameLog {
     /// What a game's session wrote, from its mark in the log `number` (`fileNumber`) on. It is read at the game's next start,
     /// days later perhaps: a Steam started in between may have moved its log aside, and much may have come after it – so
     /// from the mark on, not the end of the log. nil, a mark from before the numbers: as `text(since:)`.
+    /// Only Nightforge's own lines ("[nightforge…"): an evening is many megabytes of Wine's, and the start waits for this.
     static func session(since mark: UInt64, file number: UInt64?) -> String {
         guard let number else { return text(since: mark) }
-        if number == fileNumber() { return text(of: url, from: mark) }
+        if number == fileNumber() { return ownLines(of: url, from: mark) }
         guard number == fileNumber(of: previous) else { return "" }  // moved aside twice: its lines are gone
-        return text(of: previous, from: mark) + text(of: url, from: 0)
+        return ownLines(of: previous, from: mark) + ownLines(of: url, from: 0)
     }
 
-    private static func text(of file: URL, from mark: UInt64) -> String {
+    private static func ownLines(of file: URL, from mark: UInt64) -> String {
         guard let handle = try? FileHandle(forReadingFrom: file) else { return "" }
         defer { try? handle.close() }
         guard (try? handle.seek(toOffset: mark)) != nil else { return "" }
-        return String(decoding: (try? handle.read(upToCount: 16_000_000)) ?? Data(), as: UTF8.self)
+        // Found in the bytes: as text, 12 MB took 0.7 s to go through on an M5 Pro, this way 0.02 s (25.12.2026).
+        let data = (try? handle.read(upToCount: 16_000_000)) ?? Data(), newline = UInt8(ascii: "\n")
+        var lines = Data(), at = data.startIndex
+        while let hit = data.range(of: Data("[nightforge".utf8), in: at..<data.endIndex) {
+            let start = data[at..<hit.lowerBound].lastIndex(of: newline).map { $0 + 1 } ?? at
+            let end = data[hit.upperBound...].firstIndex(of: newline).map { $0 + 1 } ?? data.endIndex
+            lines.append(data[start..<end])
+            at = end
+        }
+        return String(decoding: lines, as: UTF8.self)
     }
 
     /// The game died on a processor instruction Rosetta doesn't run – what a game does that takes

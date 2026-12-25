@@ -907,6 +907,11 @@ struct D3DMetalTest {
         write("[SystemSettings]\nr.WarnOfBadDrivers=1\nr.Other=2\n", to: engine)
         Engine.clearUnrealDriverDenyList(installDir: game)
         check(text(engine) == "[SystemSettings]\nr.WarnOfBadDrivers=0\nr.Other=2\n", "a check switched on is switched off, the rest stays: \(text(engine).debugDescription)")
+        // The player's Engine.ini in UTF-16 (a name in it that isn't ASCII) can't be read here: it stays, byte for byte.
+        let foreign = "[Core.System]\r\nPaths=../../../J\u{f6}rg/Content\r\n".data(using: .utf16)
+        try? foreign?.write(to: engine)
+        Engine.clearUnrealDriverDenyList(installDir: game)
+        check(foreign != nil && (try? Data(contentsOf: engine)) == foreign, "an Engine.ini in UTF-16 isn't replaced by the driver switch")
 
         // A game that has not run yet has no Saved/ folder: it's made, so the very first start is spared too.
         let fresh1 = fresh(work, "unreal-first-start")

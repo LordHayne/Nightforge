@@ -673,6 +673,10 @@ struct StartRecipeTest {
         let without = Learned(dllsOff: ["nvapi64"], runtimes: ["vcrun2019"], noAVX: true, steps: ["illegal-instruction", "missing-runtime"])
         check(without.withAVXBack == Learned(dllsOff: ["nvapi64"], runtimes: ["vcrun2019"], steps: ["missing-runtime"])
               && Learned(runtimes: ["vcrun2019"]).withAVXBack == nil, "AVX back on, the other lessons stay")
+        check(without.withAVXBack(after: ["dxmt", "dxvk"], withoutAVX: ["dxmt", "dxvk"]) == without.withAVXBack
+              && without.withAVXBack(after: ["dxmt", "dxvk"], withoutAVX: ["dxvk"]) == nil
+              && Learned().withAVXBack(after: ["dxmt"], withoutAVX: ["dxmt"]) == nil,
+              "a way that had its start with AVX only: it stays off for the next Play, which begins with that one")
 
         // MARK: Step E3 – every remedy of the table acts
 

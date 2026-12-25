@@ -288,11 +288,15 @@ final class LibraryModel: ObservableObject {
     /// The downloads panel under the top bar's ring (D).
     @Published var showingDownloads = false {
         didSet {
+            if !showingDownloads { downloadsFrom = nil }
             guard showingDownloads, !oldValue else { return }
             showingUpdates = false
             refreshLowSpace()
         }
     }
+    /// Where the pad's highlight stood when a game's button opened the downloads, `.some(nil)`: nowhere, the games had the pad.
+    /// nil: they were opened over their ring.
+    private var downloadsFrom: String??
     /// The pad's highlight as the updates' list found it.
     private var highlightBeforeUpdates: String?
     /// The list of open updates under its ring beside it (UpdatesPanel).
@@ -4189,7 +4193,7 @@ final class LibraryModel: ObservableObject {
         case .installed: playOrUpdate(game, wantsPlay: wantsPlay)
         case .notInstalled where game.isVROnly || game.antiCheatBlock != nil: break
         case .notInstalled: downloadIfRoom(game)
-        case .downloading: if game.downloadNeedsSpace != nil { resumeDownload(game) }
+        case .downloading: game.downloadNeedsSpace != nil ? resumeDownload(game) : showDownloads()
         case .inStore where game.storeFree: pendingDemoLicense = freeEntry(game)
         case .inStore: openStorePage(game)
         }
@@ -5740,10 +5744,29 @@ final class LibraryModel: ObservableObject {
         return Provider.allCases.filter(found.contains)
     }
 
-    /// B on the open downloads panel: it closes, and the pad's highlight goes back to its ring.
+    /// The main button of a game on its way: the downloads, where it can be cancelled (decided 25.12.2026). With the pad the
+    /// highlight goes along, as from the ring.
+    func showDownloads() {
+        guard !downloads.isEmpty || move != nil else { return }
+        if !showingDownloads { downloadsFrom = .some(PadFocus.shared.focused) }
+        showingDownloads = true
+        if controllerConnected || PadFocus.shared.focused != nil { PadFocus.shared.focus("downloads.close") }
+    }
+
+    /// B on the open downloads panel: it closes, and the pad's highlight goes back to its ring, or to the game whose button
+    /// opened it (else the next A opened the panel again, and the game was a second B away).
     func closeDownloads() {
+        let from = downloadsFrom
         showingDownloads = false
-        if PadFocus.shared.focused != nil, !downloads.isEmpty || move != nil { PadFocus.shared.focus("top.downloads") }
+        guard let from else {
+            if PadFocus.shared.focused != nil, !downloads.isEmpty || move != nil { PadFocus.shared.focus("top.downloads") }
+            return
+        }
+        switch PadRules.highlightAfterList(before: from, now: PadFocus.shared.focused) {
+        case .stay: break
+        case .clear: PadFocus.shared.clear()
+        case .to(let id): PadFocus.shared.focus(id)
+        }
     }
 
     /// Esc or B on an open list: it closes, and the pad's highlight goes back to its chip.
@@ -6289,6 +6312,8 @@ final class LibraryModel: ObservableObject {
             var unreadableEnds = 0
             // The ways this Play has started on, for the curtain's count ("Try 2 of 3", CurtainCount).
             var startedWays: [String] = []
+            // Those that had a start without Rosetta's AVX hint (Learned.withAVXBack).
+            var waysWithoutAVX: Set<String> = []
             starts: while true {
                 // Another way after one that didn't take: the curtain stays up through all the next
                 // one needs first (an engine, runtimes, Steam restarted for its settings), saying so.
@@ -6363,7 +6388,7 @@ final class LibraryModel: ObservableObject {
                                             logMark: logMark, logFile: logFile, limit: frameLimit, learning: learning)
                 }
                 if game.bottle.isBuiltIn {
-                    SlowPlay.recordStart(game: game.gameID, logMark: logMark, logFile: logFile, limit: frameLimit,
+                    SlowPlay.recordStart(game: game.gameID, logMark: logMark, logFile: logFile, limit: frameLimit, refreshRate: refreshRate,
                                          held: Hardware.current.lowPower || FramePacing.isHot(ProcessInfo.processInfo.thermalState))
                 }
                 // A Steam that loads hide-steam-dock.dylib from a file that's gone can't start the game (DockHider).
@@ -6424,6 +6449,7 @@ final class LibraryModel: ObservableObject {
                                               proven: provenWay.counts, provenRecipe: provenWay.recipe)
                 let recipe = StartRecipe.of(way: LaunchAttempt(graphics: layer, arguments: arguments), learned: learned, profile: profile,
                                             launcherSwitch: analysis?.launcherSwitch, d3dMetalEngine: winecx, ahead: ahead)
+                if !recipe.avx { waysWithoutAVX.insert(way) }
                 for line in ahead.lines(game: game.name, layer: layer, learned: learned) { GameLog.note(line) }
                 // Step E4: a way is proven for what it was started with (LaunchHealth.holds). Made of something
                 // else now – its profile changed, a start taught something, another engine's DLLs – it counts
@@ -7114,7 +7140,7 @@ final class LibraryModel: ObservableObject {
                 case .giveUp:
                     noteFailed()
                     LaunchHealth.startOver(game.gameID, attempts, locked: wayLocked)
-                    if let back = learned.withAVXBack {
+                    if let back = learned.withAVXBack(after: startedWays, withoutAVX: waysWithoutAVX) {
                         LearnedFixes.keep(back, for: game.gameID)
                         GameLog.note("\(game.name): no way brought a picture without AVX either – the next start has it again")
                     }
@@ -8646,6 +8672,13 @@ final class LibraryModel: ObservableObject {
         }
         pendingPower = entry
         if PadFocus.shared.focused != nil { PadFocus.shared.focus("power.cancel") }
+    }
+
+    /// Back from the question to the lines, the highlight on the one that asked (decided 25.12.2026).
+    func backToPowerLines() {
+        guard showsPowerMenu, let entry = pendingPower else { return }  // not as the sheet goes
+        pendingPower = nil
+        if PadFocus.shared.focused != nil { PadFocus.shared.focus(entry.focusID) }
     }
 
     func confirmPower() {

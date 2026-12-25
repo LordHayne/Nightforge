@@ -2,9 +2,9 @@ import Foundation
 
 /// Which program begins a Wine session, and with what AVX: Wine fills in the processor's features once per session, from
 /// what its first process sees, and `IsProcessorFeaturePresent(AVX)` answers that for every program in it – CPUID goes by
-/// each process (docs/ENTWURF-AVX.md, 23.11.2026). Nightforge's own Wine starts (regedit, winetricks, the helpers) carry no
-/// AVX, Steam's and a game's do. A line in wine.log, to see how often which one comes first, and the screens
-/// the session begins with (GameDisplay.wineSessionBegins).
+/// each process (docs/ENTWURF-AVX.md, 23.11.2026). Since 25.12.2026 Nightforge's own Wine starts (regedit, winetricks, the
+/// helpers) carry the AVX Steam's do (Engine.environment); until then 3 of 53 sessions here began without. A line in
+/// wine.log, to see which one comes first, and the screens the session begins with (GameDisplay.wineSessionBegins).
 enum WineSessionStart {
     /// Wine's own programs a session can begin with: wine, its loader, winetricks (which starts wine). Not the wineserver,
     /// which a program starts for itself.

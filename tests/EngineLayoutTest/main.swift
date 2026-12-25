@@ -642,6 +642,23 @@ struct EngineLayoutTest {
                   "the start's analysis says no: no loader, though a second look at the files would say Direct3D 9")
             check(direct(work.appendingPathComponent("direct/not there"), usesD3D9: true)["CX_LIBVULKAN"] == loader.path,
                   "the start's analysis says yes: the loader, with no game folder there to read")
+            // AVX is the session's (docs/ENTWURF-AVX.md): Nightforge's own Wine starts carry it, so that one of them coming
+            // first doesn't begin a session whose games are told there is none; a game's own start says it for itself.
+            let avx = "ROSETTA_ADVERTISE_AVX", kept = Engine.launchEnvironment
+            Engine.launchEnvironment = [:]
+            check(Engine.environment(wine: wine)[avx] == "1", "regedit, winetricks and the helpers begin a session with AVX")
+            func own(_ on: Bool) -> String? {
+                let game = Game(gameID: .gog("1"), name: "Source Game", bottle: Engine.bottle, steamRoot: Engine.steamRoot,
+                                steamExeWindowsPath: "", installDir: source, sizeOnDisk: 0)
+                return Launcher.directEnvironment(game, layer: .dxmt, usesD3D9: false, runner: wine, options: GameOptions(), profile: nil,
+                                                  environment: Engine.directLaunchEnvironment(avx: on, d3dMetal: false, upscaling: false))[avx]
+            }
+            check(own(true) == "1" && own(false) == nil, "a direct start: on or off as the game wants it")
+            Engine.launchEnvironment = [avx: ""]
+            check(Engine.environment(wine: wine)[avx] == nil, "Steam starts for a game without AVX (Wukong): what comes before it carries none either")
+            check(Engine.environment(wine: wine).merging(Engine.steamEnvironment) { _, new in new }[avx] == nil && own(true) == "1",
+                  "nor does Steam itself, while a direct start still says it for itself")
+            Engine.launchEnvironment = kept
             // A closer look (CloserLook): a store's game gets the channels with its own start.
             check(direct(source, usesD3D9: false)["WINEDEBUG"] == CloserLook.usualWineDebug, "a direct start: Wine's usual channels")
             Engine.setCloserLook(true)
@@ -1476,14 +1493,16 @@ struct EngineLayoutTest {
         }
         write("an older game\n")
         let (mark, number) = (GameLog.mark(), GameLog.fileNumber())
-        write("the evening\n")
-        check(number != nil && GameLog.session(since: mark, file: number) == "the evening\n" && GameLog.session(since: mark, file: nil) == "the evening\n", "the log it began in")
+        let evening = "info:  [nightforge-dxmt] Game: 60.0 FPS over 60 s\n", note = "info:  [nightforge] a note\n"
+        write("Wine's own\n" + evening + "Steam\nSteam\n" + note + "Steam\n")
+        check(number != nil && GameLog.session(since: mark, file: number) == evening + note && GameLog.session(since: mark, file: nil).contains(evening),
+              "the log it began in: Nightforge's own lines, whole, of an evening's many megabytes")
         if let handle = FileHandle(forWritingAtPath: GameLog.url.path) { try? handle.truncate(atOffset: 8_000_001); try? handle.close() }
         try? GameLog.handleForSteam()?.close()
-        write(String(repeating: "Steam\n", count: 10))
+        write(String(repeating: "Steam\n", count: 30) + "info:  [nightforge] cut o")
         let across = GameLog.session(since: mark, file: number)
-        check(GameLog.mark() > mark && !GameLog.text(since: mark).contains("evening"), "from its mark alone it can't be told any more")
-        check(across.hasPrefix("the evening\n") && across.hasSuffix("Steam\n"), "moved aside: from its mark in the old log on, however much came after, and the new one whole")
+        check(GameLog.mark() > mark && !GameLog.text(since: mark).contains(evening), "from its mark alone it can't be told any more")
+        check(across == evening + note + "info:  [nightforge] cut o", "moved aside: from its mark in the old log on, however much came after, and the new one whole")
         try? GameLog.handleForSteam()?.close()
         check(GameLog.session(since: mark, file: 1).isEmpty, "a log that is gone says nothing")
         try? FileManager.default.removeItem(at: GameLog.url.deletingLastPathComponent())

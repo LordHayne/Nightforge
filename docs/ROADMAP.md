@@ -15,8 +15,8 @@ Er bündelt die offenen Punkte aus `docs/TODO.md` und die sieben Recherchen vom 
 weiter unten bleiben die Fundstelle für Einzelheiten. Neue Ideen landen weiter erst in der TODO und kommen hier hinein,
 wenn sie einer Version zugeordnet sind.
 
-**Offene Kästen** tragen seit dem 25.12. dasselbe Wort wie in der TODO: `(ansehen)` ist gebaut und muss nur noch am Gerät gesehen werden (23), `(Thomas)` wartet auf seine Entscheidung (4),
-`(Release)` geht erst mit dem Merge (2), `(später)` kommt mit Absicht nach 0.4.0 (17). Ohne Wort ist es wirklich offen, für 0.4.0 sind das drei: Direct für jedes Spiel, große Szenen ohne Einbruch, Ton am Receiver.
+**Offene Kästen** tragen seit dem 25.12. dasselbe Wort wie in der TODO: `(ansehen)` ist gebaut und muss nur noch am Gerät gesehen werden (23), `(Thomas)` wartet auf seine Entscheidung (3),
+`(Release)` geht erst mit dem Merge (2), `(später)` kommt mit Absicht nach 0.4.0 (18). Ohne Wort ist es wirklich offen, für 0.4.0 sind das drei: Direct für jedes Spiel, große Szenen ohne Einbruch, Ton am Receiver.
 
 ### 0.3.0: fertig machen und veröffentlichen
 - [x] TV-Modus: Vollbild beim Anschließen (gespiegelt und erweitert), Spiel im echten Vollbild, ruhiger Lade-Vorhang,
@@ -67,6 +67,8 @@ wenn sie einer Version zugeordnet sind.
 dazu (`docs/TODO.md`, „Release 0.4.0“; Live-Runde: `docs/RELEASE-0.4.0-LIVE.md`, für Thomas eine Handy-Seite, God of War zuerst). Stand 24.12.: Alle Zweige für 0.4.0
 sind zusammengeführt, der Versionstext liegt als Entwurf bei Thomas. Aus dem ersten Fernsehtest (God of War
 Ragnarök, 23.12.): Sonys Zusatzprogramm wird weggelassen, das Bild bleibt beim Spielen an, ein Absturzmelder zählt nicht mehr als Spielbild. VR und DXMT 0.81 folgen als eigene 0.4.x.
+Stand 25.12.: Was nach den sieben Audits dazukam, haben drei frische Prüfer gelesen (`docs/AUDIT-0.4-SCHLUSS.md`): 29 Befunde, 26 behoben, der schwerste
+bei Epic-Spielständen nach einem Umzug. Von 30 Fragen an Thomas sind 20 entschieden, das meiste davon für nach 0.4.0.
 - [ ] (ansehen) **Der Konsolenmodus hebt sich ab:** gebaut auf `claude/konsole-flaeche-04` (24.12.): Eröffnung, Startseite, Bibliothek mit Suche, Spielseite,
       Einstellungen, ein Bild von der Startseite bis ins Spiel, Haptik, „Gute Nacht“ und Ruhebild. Am MacBook gesehen: Startseite und Eröffnung.
       Eingespielt ist alles seit dem 24.12. (85268571).
@@ -647,7 +649,7 @@ Ragnarök, 23.12.): Sonys Zusatzprogramm wird weggelassen, das Bild bleibt beim 
   - **Fertig wenn:** Erscheint nach jedem Spielende; die Bewertung wird lokal gespeichert und fließt in 1.3 (eigene Erfahrung schlägt Profil).
   - **Stand** (teilweise): `SessionSummary.swift` – nach jedem von Nightforge gestarteten Spiel, das mindestens eine Minute lief, Sheet „Welcome back“: Spielzeit diesmal und insgesamt (Steams Zählung, ohne Doppelzählung), „How did it run?“ 👍/👎 mit Gründen (Stutters, Crashed, Low frame rate, Graphics glitches, Controller, Sound), „Play Again“ / „Done“. Bewertung lokal (`GameRatings`, UserDefaults) und in `Compatibility.rate` vor dem Profil (👍 → great, 👎 → tweaks mit „You said: …“; Anti-Cheat/VR bleiben „no“). Test in `tests/CompatibilityTest/`. Spielstand-Zeile: `CloudSaves.swift` liest `userdata/<Konto>/<App-ID>/remotecache.vdf` (pro Cloud-Datei `syncstate`, 1 = im Einklang); „Your save is in the Steam Cloud. You can close your Mac.“ erst, wenn Steam die Datei nach dem Spielende neu geschrieben hat und alle Dateien auf 1 stehen – vorher „Steam is syncing …“ (alle 2 s geprüft), nach einer Minute ohne Bestätigung „Steam syncs your save in the background.“, ohne Datei „No Steam Cloud for this game – its saves are on this Mac.“ Test `tests/CloudSavesTest/`. Die Bedeutung der anderen `syncstate`-Werte ist nicht dokumentiert – deshalb nur „1“ als sicher. Seit 2.3: nach 👎 mit „Crashed“, „Graphics glitches“ oder „Stutters“ „Use “Most compatible” next time“.
 
-- [ ] (Thomas) **3.2 Spielstand-Konflikt lösen, bevor etwas überschrieben wird** · `L` · Recherche · teilweise in `claude/ux-roadmap-next`
+- [ ] (später) **3.2 Spielstand-Konflikt lösen, bevor etwas überschrieben wird** · `L` · Recherche · teilweise in `claude/ux-roadmap-next`
   - **Was:** Weichen lokaler und Cloud-Spielstand voneinander ab: Vor dem Start „Keep this Mac · today 14:02 (Newer)“ vs. „Keep the cloud · yesterday“; der andere wird als Backup im Spielordner behalten. Play zeigt bis dahin „Choose a save first“.
   - **Wo:** `SaveTransfer.swift`, `SteamCatalog.SaveRule`.
   - **Design:** `Detail.tsx` → `SaveChoice` (+ kompakte Variante in `Home.tsx`).
@@ -661,6 +663,7 @@ Ragnarök, 23.12.): Sonys Zusatzprogramm wird weggelassen, das Bild bleibt beim 
     - **Der richtige Windows-Ordner** (25.12., `claude/dateien-rest-04`): Auf Macs, die mit winecx eingerichtet wurden, suchte Nightforge die Windows-Stände unter dem falschen Benutzer. Behoben für alle Arten von Prefix; je Spiel wird einmal nachgesehen, was dadurch liegen blieb. Epic sichert jetzt auch vor dem allerersten Abgleich.
     - Gleiche Dateien auf beiden Seiten lösen nichts aus. `SaveTransfer.newerElsewhere` / `takeNewer`, Test in `tests/MacVersionTest/`.
     - „Komplett entfernen“ (4.3) nimmt diese Sicherungen mit nach „Dokumente“.
+    - **Entschieden am 25.12. für GOG und Epic, nach 0.4.0:** beide Stände mit Datum zeigen, der Spieler wählt, der vorige Stand wird aus `Backups/` wieder angeboten.
     - Offen: Steam-Cloud-Konflikt – Steams eigenes Fenster nach vorne holen und sagen, was zu tun ist. Dafür braucht es einen echten Konflikt zum Ausprobieren.
     - Offen (Audit 24.12., `docs/AUDIT-0.4-DATEIEN.md` Befunde 2 und 3): ein dritter Fall, die Clouds von GOG und Epic. gogdl bewegt bei einem Konflikt nichts, Nightforge schreibt die Zeit trotzdem fort, und der Abgleich nach der nächsten Runde überschreibt die Cloud. legendary kennt keinen Konflikt: Das jüngere Datum gewinnt, die Stände hier werden vor dem Holen gelöscht, ohne Sicherung. Die Meldung „Dein Spielstand ist bei GOG.“ nach einem Konflikt ist behoben. Vor jedem Holen sichert Nightforge die Stände dieses Macs unsichtbar nach `Backups/` (die letzten drei je Spiel, `CloudSaveBackup`); die Wahl für den Spieler und ein Rückweg in der Oberfläche sind nicht gebaut.
 

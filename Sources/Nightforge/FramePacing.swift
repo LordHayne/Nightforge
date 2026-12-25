@@ -75,6 +75,15 @@ enum FramePacing {
         return (min(learned, standard), true)
     }
 
+    /// The even rate a game starts at and the lower one it's held to here, where Nightforge learned it (nil: it holds the
+    /// even rate, or the limit is the player's or a profile's). For the line under "Frame limit" (decided 25.12.2026: a game
+    /// at 40 to 55 frames on a 60 Hz screen stays at an even 30, and its options say why).
+    static func heldBelow(game: GameID, options: GameOptions, profile: GameProfile?, refreshRate: Int) -> (even: Int, held: Int)? {
+        let now = automaticLimit(game: game, options: options, profile: profile, refreshRate: refreshRate)
+        let even = options.effectiveFrameLimit(displayRefreshRate: refreshRate, profile: profile)
+        return now.learning && now.limit < even ? (even, now.limit) : nil
+    }
+
     /// Remembers a start, so its session can be read at the next one. In the place of its energy mode (`key`): what the
     /// other modes learned stays as it is.
     static func recordStart(game: GameID, options: GameOptions, profile: GameProfile?, refreshRate: Int,
@@ -165,9 +174,16 @@ enum FramePacing {
         return limits.sorted(by: >)
     }
 
-    /// Frame rates of full-minute periods from the given programs' lines.
+    /// Frame rates of full-minute periods from the given programs' lines, without a pause in them: while Nightforge's overlay
+    /// holds the game (SIGSTOP) nothing is drawn, and the minute counts on. Two looks at it of five seconds in a short session
+    /// took a game that held 60 down to 40. A second without a frame is a pause, or a loading, not play; a minute with less
+    /// than fifty seconds of play left says nothing, and one of over two minutes is too coarse to tell (one decimal).
     static func rates(in text: String, programs: Set<String>) -> [Double] {
-        periods(in: text, programs: programs).filter { $0.seconds >= 50 }.map(\.fps)
+        logged(in: text, programs: programs).compactMap { period in
+            let pause = period.slowest >= 1000 ? period.slowest / 1000 : 0, played = period.seconds - pause
+            guard played >= 50, period.seconds <= 120 else { return nil }
+            return pause > 0 ? period.fps * period.seconds / played : period.fps
+        }
     }
 
     /// Every period the given programs logged, without the layer that did (`logged`).
@@ -180,10 +196,11 @@ enum FramePacing {
 
     /// Every period the given programs logged: "[nightforge-dxmt] Game: 58.2 FPS over 60 s, …"
     /// (DXMT and D3DMetal's name the program without ".exe"); every 10 s from the first frame for two
-    /// minutes, then every minute. `layer`: who logged it, "dxmt", "vulkan" or "d3dmetal".
-    static func logged(in text: String, programs: Set<String>) -> [(layer: String, fps: Double, seconds: Double)] {
+    /// minutes, then every minute. `layer`: who logged it, "dxmt", "vulkan" or "d3dmetal". `slowest`: its longest frame in
+    /// milliseconds, 0 where the line doesn't say.
+    static func logged(in text: String, programs: Set<String>) -> [(layer: String, fps: Double, seconds: Double, slowest: Double)] {
         let names = Set(programs.map(baseName))
-        var periods: [(layer: String, fps: Double, seconds: Double)] = []
+        var periods: [(layer: String, fps: Double, seconds: Double, slowest: Double)] = []
         for line in text.split(whereSeparator: \.isNewline) {
             guard let open = line.range(of: "[nightforge-"), let tag = line.range(of: "] ", range: open.upperBound..<line.endIndex),
                   let colon = line.range(of: ": ", range: tag.upperBound..<line.endIndex),
@@ -193,7 +210,8 @@ enum FramePacing {
             guard fields.count >= 5, fields[1] == "FPS", fields[2] == "over",
                   let fps = Double(fields[0]), let seconds = Double(fields[3])
             else { continue }
-            periods.append((String(line[open.upperBound..<tag.lowerBound]), fps, seconds))
+            let slowest = fields.firstIndex(of: "slowest").flatMap { fields.indices.contains($0 + 1) ? Double(fields[$0 + 1]) : nil }
+            periods.append((String(line[open.upperBound..<tag.lowerBound]), fps, seconds, slowest ?? 0))
         }
         return periods
     }

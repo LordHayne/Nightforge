@@ -123,6 +123,16 @@ struct GraphicsPresetTest {
             UserDefaults.standard.set(try? JSONEncoder().encode(FramePacing.State(context: context, limit: 40)), forKey: pacingKey)
             let learned = FramePacing.automaticLimit(game: paced, options: automatic, profile: nil, refreshRate: 120)
             check(learned.limit == 40 && learned.learning, "the limit it learned: \(learned.limit)")
+            // The line under "Frame limit" says so (decided 25.12.2026), and only then.
+            func below(_ options: GameOptions, _ own: GameProfile? = nil, at rate: Int) -> [Int] {
+                FramePacing.heldBelow(game: paced, options: options, profile: own, refreshRate: rate).map { [$0.even, $0.held] } ?? []
+            }
+            check(below(automatic, at: 120) == [60, 40], "held below the even rate: \(below(automatic, at: 120))")
+            check(below(automatic, at: 60).isEmpty, "nothing learned on another display: nothing to say")
+            check(below(automatic, profile(#"{"frameLimit": 30}"#), at: 120).isEmpty, "a profile's limit isn't something this Mac doesn't hold")
+            var chosen = automatic
+            chosen.frameLimit = 30
+            check(below(chosen, at: 120).isEmpty, "nor is the player's own")
             check(FramePacing.automaticLimit(game: paced, options: automatic, profile: nil, refreshRate: 60).limit == 60,
                   "another display starts over")
             // God of War Ragnarök, 24.12.2026: learned on its way's layer, shown as 60 by the row that asked with "Automatic".

@@ -22,6 +22,8 @@ struct SaveTransferEdgeTest {
         fileWhereAFolderIs()
         firstAndLaterStarts()
         allOrNone()
+        copiedBeside()
+        startAfterAFailedCopy()
         gamesUser()
         everyPrefix()
         wrongPlaceBefore()
@@ -53,9 +55,91 @@ struct SaveTransferEdgeTest {
         let halfway = SaveTransfer.carryOver(to: .mac, rules: world.rules, places: world.places)
         check(halfway == 0 && names.allSatisfy { world.read(world.mac.appendingPathComponent($0)) == nil },
               "one save can't be read: none is taken (\(halfway))")
+        // Final audit, B8: what a copy leaves when Nightforge is ended in the middle of it lies beside the folder, never in it.
+        let parent = world.mac.deletingLastPathComponent(), stem = ".\(world.mac.lastPathComponent).nightforge-"
+        func beside() -> [String] { ((try? FileManager.default.contentsOfDirectory(atPath: parent.path)) ?? []).filter { $0.hasPrefix(stem) }.sorted() }
+        check(beside().isEmpty, "a copy that failed leaves nothing beside the folder: \(beside())")
+        world.write("half", to: parent.appendingPathComponent(stem + UUID().uuidString + "/a.sav"))
+        world.write("not ours", to: parent.appendingPathComponent(stem + "mine/a.sav"))
         try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: closed)
         let whole = SaveTransfer.carryOver(to: .mac, rules: world.rules, places: world.places)
         check(whole == 3 && names.allSatisfy { world.read(world.mac.appendingPathComponent($0)) == $0 }, "the next start takes all three (\(whole))")
+        check(beside() == [stem + "mine"], "and clears away what a copy cut off left, nothing else: \(beside())")
+    }
+
+    /// What a copy beside the folder must not make worse than one straight into it (the look at the final audit's own fixes, 25.12.2026).
+    static func copiedBeside() {
+        let fm = FileManager.default
+        // A save locked in the Finder: its copy stays locked, and a locked file is neither renamed nor removed.
+        let world = SaveWorld()
+        defer { world.cleanUp() }
+        let locked = world.windows.appendingPathComponent("a.sav"), parent = world.mac.deletingLastPathComponent()
+        world.write("locked", to: locked)
+        try? fm.setAttributes([.immutable: true], ofItemAtPath: locked.path)
+        check(SaveTransfer.carryOver(to: .mac, rules: world.rules, places: world.places) == 1 && world.read(world.mac.appendingPathComponent("a.sav")) == "locked", "a locked save comes over")
+        check((try? fm.contentsOfDirectory(atPath: parent.path)) == [world.mac.lastPathComponent], "and leaves nothing beside the folder")
+        world.write("newer", to: world.windows.appendingPathComponent("b.sav"), age: -60)
+        try? fm.setAttributes([.immutable: true], ofItemAtPath: world.windows.appendingPathComponent("b.sav").path)
+        check((try? SaveTransfer.takeNewer(to: .mac, rules: world.rules, places: world.places, backup: world.backup)) == 2
+              && world.read(world.mac.appendingPathComponent("b.sav")) == "newer", "the newer ones too")
+        for name in ["a.sav", "b.sav"] { try? fm.setAttributes([.immutable: false], ofItemAtPath: world.windows.appendingPathComponent(name).path) }
+
+        // The folder is there, the one above it takes nothing new, like /Volumes for a save folder that is a link to a drive.
+        let shut = SaveWorld()
+        defer { shut.cleanUp() }
+        shut.write("slot", to: shut.windows.appendingPathComponent("deep/a.sav"))
+        try? fm.createDirectory(at: shut.mac, withIntermediateDirectories: true)
+        let above = shut.mac.deletingLastPathComponent().path
+        try? fm.setAttributes([.posixPermissions: 0o555], ofItemAtPath: above)
+        let copied = SaveTransfer.carryOver(to: .mac, rules: shut.rules, places: shut.places)
+        try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: above)
+        check(copied == 1 && shut.read(shut.mac.appendingPathComponent("deep/a.sav")) == "slot", "no room beside it: straight into it (\(copied))")
+
+        // What a copy cut off left in another rule's folder is no save, and no account's folder.
+        let left = ".7.nightforge-" + UUID().uuidString
+        let other = SaveWorld()
+        defer { other.cleanUp() }
+        other.write("half", to: other.mac.appendingPathComponent(left + "/a.sav"))
+        other.write("whole", to: other.windows.appendingPathComponent("a.sav"))
+        check(SaveTransfer.isStaging(left) && !SaveTransfer.isStaging("Saves.nightforge-1") && !SaveTransfer.isStaging(".nightforge-moving-7"), "its name")
+        check(SaveTransfer.files(in: other.mac, matching: "*", recursive: true).isEmpty, "not among the saves")
+        check(SaveTransfer.resolve("{64BitSteamID}", under: other.mac).isEmpty, "nor an account")
+        check(SaveTransfer.carryOver(to: .mac, rules: other.rules, places: other.places) == 1 && other.read(other.mac.appendingPathComponent("a.sav")) == "whole",
+              "the folder counts as empty and is filled")
+
+        // Two rules for one folder: what the first brings doesn't make it full for the second.
+        let two = SaveWorld()
+        defer { two.cleanUp() }
+        for name in ["a.sav", "b.cfg"] { two.write(name, to: two.windows.appendingPathComponent(name)) }
+        let rules = ["*.sav", "*"].map { SaveRule(root: "WinAppDataRoaming", path: "Spiel ü/Saves", pattern: $0, recursive: true, macRoot: "MacAppSupport", macAddPath: "") }
+        check(SaveTransfer.carryOver(to: .mac, rules: rules, places: two.places) == 2 && two.read(two.mac.appendingPathComponent("b.cfg")) == "b.cfg", "both rules' files come")
+    }
+
+    /// The same through the start itself: one whose copy failed isn't noted as seen, or no later start would look again.
+    static func startAfterAFailedCopy() {
+        for besideOnly in [false, true] {
+            let world = SaveWorld()
+            defer { world.cleanUp() }
+            let defaults = TestDefaults.suite("saves-failed-\(besideOnly)")
+            Kind.crossoverAlone.make(in: world.places.prefix)
+            let games = windowsSaves(world, user: "crossover")
+            // The Mac's saves, or those an earlier Nightforge put where no game looks.
+            let source = besideOnly ? windowsSaves(world, user: "Jörg") : world.mac
+            let names = ["a.sav", "b.sav"]
+            for name in names { world.write(name, to: source.appendingPathComponent(name)) }
+            let closed = source.appendingPathComponent("b.sav").path
+            defaults.set("mac", forKey: "saves.lastVersion.7")
+            try? FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: closed)
+            check(start(.windows, world, defaults) == 0 && world.read(games.appendingPathComponent("a.sav")) == nil, "nothing came over (\(besideOnly))")
+            for platform in [Platform.windows, .mac] {
+                check(SaveTransfer.isSwitch(appID: 7, platform: platform, places: found(in: world), defaults: defaults),
+                      "a start of the \(platform.rawValue) version looks once more (\(besideOnly))")
+            }
+            try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: closed)
+            check(start(.windows, world, defaults) == 2 && names.allSatisfy { world.read(games.appendingPathComponent($0)) == $0 },
+                  "the next start takes them all (\(besideOnly))")
+            check(!SaveTransfer.isSwitch(appID: 7, platform: .windows, places: found(in: world), defaults: defaults), "and then it's done (\(besideOnly))")
+        }
     }
 
     static func backupInTheWay() {

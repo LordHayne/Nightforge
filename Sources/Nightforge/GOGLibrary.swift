@@ -357,6 +357,14 @@ enum GOGSaves {
         return found.isEmpty ? nil : found
     }
 
+    /// The Windows user folder the games in `prefix` keep their files in (SaveTransfer.Places.gamesUser). Not "crossover" by
+    /// name: a prefix from before winecx doesn't have it until the engine first starts, the sync before a game's start comes
+    /// earlier, and gogdl makes a save folder that isn't there – a "crossover" of its own, which then stood in the way of
+    /// the link to the player's folder (Engine.linkCrossOverProfile), with Steam's sign-in and every save in it.
+    static func windowsUser(in prefix: URL, macUser: String = NSUserName()) -> URL {
+        prefix.appendingPathComponent("drive_c/users/\(SaveTransfer.Places.gamesUser(in: prefix, macUser: macUser))", isDirectory: true)
+    }
+
     /// What one `gogdl save-sync` of a save folder came to.
     enum Synced: Equatable {
         /// gogdl compared and moved what there was to move; its time of this sync, for the next one's `--ts`.

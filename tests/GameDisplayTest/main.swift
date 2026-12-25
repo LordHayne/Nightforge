@@ -170,6 +170,13 @@ struct GameDisplayTest {
         let start = (try? String(contentsOfFile: "Sources/Nightforge/WineSessionStart.swift", encoding: .utf8)) ?? ""
         check(start.contains("GameDisplay.wineSessionBegins()"), "a session's screens are noted as it starts, not at the next look")
 
+        // Final audit, A4: the TV can go in the 0.8 s place() waits in; full screen then came up on the Mac's own screen.
+        let own = (try? String(contentsOfFile: "Sources/Nightforge/GameDisplay.swift", encoding: .utf8)) ?? ""
+        let waits = own.range(of: "try? await Task.sleep(for: .milliseconds(500))"), looks = own.range(of: "guard ScreenWatch.online.contains(picked.id) else { return }")
+        let full = own.range(of: "setFullScreen(true, window)\n            madeFullScreen = true")
+        check(waits != nil && looks != nil && full != nil && waits!.upperBound < looks!.lowerBound && looks!.upperBound < full!.lowerBound,
+              "after the waits place() looks whether the TV is still there, before it goes full screen")
+
         // In a game the displays aren't asked again until macOS reports a change.
         var screensRead = KeptUntilChange<String>()
         screensRead.keep("alone", since: screensRead.changes)

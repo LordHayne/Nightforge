@@ -44,6 +44,7 @@ struct StartingValuesTest {
         steps()
         wholeWay()
         asBefore()
+        twoOfOneName()
         afterASlowSession()
         print(failures == 0 ? "✓ Starting values go in once, before the first start, and never over a player's choice" : "\(failures) failed")
         exit(failures == 0 ? 0 : 1)
@@ -182,7 +183,7 @@ struct StartingValuesTest {
         // then the fight against Thor, and a cutscene at about 6 FPS at the very end.
         let log = (try? String(contentsOfFile: "tests/StartingValuesTest/god-of-war-1225.log", encoding: .utf8)) ?? ""
         let evening = FramePacing.rates(in: log, programs: ["GoWR.exe"])
-        check(evening.count == 60 && evening.prefix(39).allSatisfy { $0 > 58 } && evening.last == 10.2, "the evening reads: \(evening.count) minutes")
+        check(evening.count == 60 && evening.prefix(39).allSatisfy { $0 > 58 } && evening.last.map { Int($0 * 10) } == 108, "the evening reads: \(evening.count) minutes")
         check(SlowPlay.slowFrom(rates: evening, limit: 60) == 42, "slow from its third slow minute on, 01:04: \(String(describing: SlowPlay.slowFrom(rates: evening, limit: 60)))")
         check(SlowPlay.slowFrom(rates: Array(evening.prefix(41)), limit: 60) == nil, "had it ended at 01:03, nothing: that long a cutscene or a loading may be")
         check(SlowPlay.slowFrom(rates: Array(evening.dropFirst(39)), limit: 60) == 3, "the fight alone, picked up again the next evening")
@@ -200,9 +201,9 @@ struct StartingValuesTest {
         try! fm.createDirectory(at: folder, withIntermediateDirectories: true)
         try! Data("MZ".utf8).write(to: folder.appendingPathComponent("Slow.exe"))
         let lines = log.replacingOccurrences(of: "] GoWR: ", with: "] Slow: ")
-        func session(_ name: String, held: Bool = false, log: String) -> Bool {
+        func session(_ name: String, held: Bool = false, limit: Int = 60, refreshRate: Int = 60, log: String) -> Bool {
             let own = TestDefaults.suite(name)
-            SlowPlay.recordStart(game: game, logMark: 7, limit: 60, held: held, defaults: own)
+            SlowPlay.recordStart(game: game, logMark: 7, limit: limit, refreshRate: refreshRate, held: held, defaults: own)
             SlowPlay.learn(game: game, installDir: folder, defaults: own) { $0 == 7 ? log : "" }
             let slow = SlowPlay.wasSlow(game, defaults: own)
             SlowPlay.learn(game: game, installDir: folder, defaults: own) { _ in check(false, "a session is read once"); return "" }
@@ -211,6 +212,29 @@ struct StartingValuesTest {
         check(session("slow-read", log: lines), "read from the log at the next start")
         check(!session("slow-other", log: lines.replacingOccurrences(of: "] Slow:", with: "] Other:")), "another game's lines say nothing")
         check(!session("slow-held", held: true, log: lines), "a Mac that was held back from the start says nothing about the game")
+        // 120 FPS chosen, and played on a TV that shows 60: a steady 60 is all there is to see. And it is enough on any screen: a
+        // limit of 60 becomes 75, 72 or 100 on some, and a game held to 60 by its own menu isn't slow there (final audit, C6).
+        let steady = lines.replacingOccurrences(of: ": [0-9.]+ FPS", with: ": 60.0 FPS", options: .regularExpression)
+        check(!session("slow-tv", limit: 120, log: steady) && !session("slow-tv-59", limit: 120, refreshRate: 59, log: steady),
+              "a game that gives the screen every frame it can show isn't slow, whatever limit was chosen")
+        for rate in [72, 75, 100, 120, 144] {
+            check(!session("slow-screen-\(rate)", limit: rate, refreshRate: rate, log: steady), "60 held at \(rate) Hz isn't slow")
+            check(session("slow-fight-\(rate)", limit: rate, refreshRate: rate, log: lines), "the fight against Thor is, at \(rate) Hz too")
+        }
+        let film = lines.replacingOccurrences(of: ": [0-9.]+ FPS", with: ": 48.0 FPS", options: .regularExpression)
+        check(session("slow-tv-fight", limit: 120, log: lines) && !session("slow-48", limit: 60, refreshRate: 48, log: film), "one that falls behind the TV is slow, one that fills a 48 Hz screen isn't")
+        check(session("slow-unknown", limit: 60, refreshRate: 0, log: lines), "a screen without a rate: the limit alone counts")
+        // Nothing is drawn while Nightforge's overlay holds the game, and the minute counts on: 58.3 FPS stood in God of War's log
+        // on 25.12.2026 for 1.6 s of it.
+        func minute(_ drawn: Double, stopped: Double, fps: Double = 60) -> String {
+            String(format: "info:  [nightforge-d3dmetal] Slow: %.1f FPS over %.0f s, frames 16.7 ms on average, slowest %.0f ms",
+                   fps * drawn / (drawn + stopped), drawn + stopped, max(stopped * 1000, 17))
+        }
+        func played(_ stops: [Int: String]) -> String { (0..<30).map { stops[$0] ?? minute(60, stopped: 0) }.joined(separator: "\n") }
+        check(!session("slow-paused", log: played([10: minute(48, stopped: 12), 12: minute(40, stopped: 20), 15: minute(5, stopped: 1800), 16: minute(30, stopped: 30)])),
+              "a game paused four times in ten minutes isn't slow")
+        check(session("slow-and-paused", log: played([10: minute(52, stopped: 8, fps: 40), 12: minute(57, stopped: 3, fps: 40), 15: minute(51, stopped: 9, fps: 40)])),
+              "one that runs at 40 between its pauses is")
         // The scenes a game is slow in are the ones that heat the Mac up: what came before the heat counts, what came after doesn't.
         let all = lines.split(separator: "\n").map(String.init), hot = "info:  [nightforge] " + SlowPlay.heldNote
         func hotAfter(_ count: Int) -> String { (all.prefix(count) + [hot] + all.dropFirst(count)).joined(separator: "\n") }
@@ -222,7 +246,7 @@ struct StartingValuesTest {
                                      (all.prefix(16).joined(separator: "\n"), true, "nor does a short look at the menu, which any game holds"),
                                      (lines.replacingOccurrences(of: ": [0-9.]+ FPS", with: ": 60.0 FPS", options: .regularExpression), false, "and one that kept up takes it back"),
                                      (lines, true, "slow again")] {
-            SlowPlay.recordStart(game: game, logMark: 7, limit: 60, held: false, defaults: twice)
+            SlowPlay.recordStart(game: game, logMark: 7, limit: 60, refreshRate: 60, held: false, defaults: twice)
             SlowPlay.learn(game: game, installDir: folder, defaults: twice) { _ in log }
             check(SlowPlay.wasSlow(game, defaults: twice) == slow, message)
         }
@@ -373,6 +397,27 @@ struct StartingValuesTest {
         Engine.applyIniSettings([setting()], installDir: world.game, game: "steam.1", screenPixels: fullHD, mac: m5Pro, places: world.places,
                                 defaults: world.defaults, backups: world.backups)
         check(!fm.fileExists(atPath: world.file.path), "not said whether it has started: counts as started")
+    }
+
+    /// Final audit, B7: two files of one name in two folders, written in the same second. Each is copied first, under a name of its own.
+    static func twoOfOneName() {
+        let world = World("two of one name"), now = Date()
+        var copies: [String: String] = [:]
+        for folder in ["A", "B"] {
+            let file = world.game.appendingPathComponent(folder + "/Engine.ini")
+            try! fm.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try! "[S]\nk=\(folder)\nj=\(folder)\n".write(to: file, atomically: true, encoding: .utf8)
+            for key in ["k", "j"] {
+                let entry = Setting(root: "GameInstall", path: folder + "/Engine.ini", section: "S", values: [key: "new"], once: true,
+                                    untouched: [key: folder], mac: needs)
+                StartingValues.apply(entry, file: file, game: "steam.\(folder)\(key)", name: "Two", playedBefore: false, frameLimit: 60, mac: m5Pro,
+                                     screenPixels: fullHD, defaults: world.defaults, backups: world.backups, now: now)
+            }
+            check((try? String(contentsOf: file, encoding: .utf8)) == "[S]\nk=new\nj=new\n", "both values are in \(folder)'s file")
+        }
+        let place = StartingValues.backupFolder(game: "Two", now: now, backups: world.backups)
+        for name in (try? fm.contentsOfDirectory(atPath: place.path)) ?? [] { copies[name] = try? String(contentsOf: place.appendingPathComponent(name), encoding: .utf8) }
+        check(copies == ["Engine.ini": "[S]\nk=A\nj=A\n", "Engine 2.ini": "[S]\nk=B\nj=B\n"], "one copy of each file, from before its first value: \(copies)")
     }
 
     /// Entries set at every start go on as before, and Nightforge up to 0.3.7 passes the game's folder over.

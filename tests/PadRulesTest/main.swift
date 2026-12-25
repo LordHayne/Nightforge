@@ -130,6 +130,8 @@ struct PadRulesTest {
         check(word(Open(gamePage: true), fromHome) == L10n.t("Home"), "and to Home when it came from there")
         let bar = (try? String(contentsOfFile: "Sources/Nightforge/LibraryView.swift", encoding: .utf8)) ?? ""
         let router = (try? String(contentsOfFile: "Sources/Nightforge/InputRouter.swift", encoding: .utf8)) ?? ""
+        check(PadRules.backHint(.sheet, route: .home, asksPower: true) == L10n.t("Back") && PadRules.backHint(.sheet, route: .home) == L10n.t("Close"),
+              "\"Quit Nightforge?\": B goes back to the lines, and says so")
         check(bar.contains("PadRules.backHint(PadRules.back(model.openThings(") && router.contains("var open = model.openThings("),
               "the bar and the press ask the same state")
     }

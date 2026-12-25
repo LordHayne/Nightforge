@@ -2691,7 +2691,7 @@ enum Engine {
 
     /// `sections` merged into an ini file (`mergingIni`), written only when that changes it.
     private static func mergeIniFile(_ file: URL, _ sections: [(section: String, values: [String: String])]) {
-        let text = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
+        guard let text = iniText(file) else { return }
         let merged = sections.reduce(text) { mergingIni($0, section: $1.section, values: $1.values) }
         guard merged != text else { return }
         try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -3131,6 +3131,10 @@ enum Engine {
         // msync (installMsync); every Wine process of the session, wineserver included, has to agree,
         // so it's in the environment all of them start with. Engines without it ignore it.
         env["WINEMSYNC"] = msync ? "1" : "0"
+        // Wine reads the processor's features once per session, from what its first program sees, and
+        // IsProcessorFeaturePresent(AVX) answers that for every game in it (docs/ENTWURF-AVX.md). A regedit or winetricks
+        // that comes first begins it as the game would: with AVX, unless the game Steam starts for has it off.
+        if launchEnvironment["ROSETTA_ADVERTISE_AVX"] != "" { env["ROSETTA_ADVERTISE_AVX"] = "1" }
         env["WINEDEBUG"] = "-all"
         // Gecko/Mono installers would otherwise pop up dialogs during setup.
         env["WINEDLLOVERRIDES"] = "mscoree,mshtml="
@@ -3342,12 +3346,13 @@ enum Engine {
             guard isInside(file, base), !edit.find.isEmpty,
                   let text = try? String(contentsOf: file, encoding: .utf8)
             else { continue }
-            if edit.once == true { defaults.set(true, forKey: done) }
             let edited = editing(text, find: edit.find, replace: edit.replace)
-            guard edited != text else { continue }
-            if (try? edited.write(to: file, atomically: true, encoding: .utf8)) != nil {
+            if edited != text {
+                // Not written (a full disk, a locked file): not done either, the next start tries again.
+                guard (try? edited.write(to: file, atomically: true, encoding: .utf8)) != nil else { continue }
                 changed = true
             }
+            if edit.once == true { defaults.set(true, forKey: done) }
         }
         return changed
     }
@@ -3418,13 +3423,23 @@ enum Engine {
                 if setting.whenSlow == true, case .write = step { lighter.insert(file.path) }
                 continue
             }
-            let text = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
+            guard let text = iniText(file) else { continue }
             let merged = mergingIni(text, section: setting.section, values: setting.values)
             guard merged != text else { continue }
             try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
             try? merged.write(to: file, atomically: true, encoding: .utf8)
         }
         return !lighter.isEmpty
+    }
+
+    /// A settings file's text to merge into: empty when there is none yet, nil when the one that's there can't be read as
+    /// UTF-8 (Unreal writes UTF-16 once a name in it isn't ASCII, older games the Windows code page). Taken for empty, the
+    /// player's settings were replaced by Nightforge's few lines.
+    private static func iniText(_ file: URL) -> String? {
+        if let text = try? String(contentsOf: file, encoding: .utf8) { return text }
+        guard FileManager.default.fileExists(atPath: file.path) else { return "" }
+        GameLog.note("\(file.lastPathComponent) can't be read as text: it stays as it is, without Nightforge's settings")
+        return nil
     }
 
     /// A value for an .ini line: control characters and line breaks dropped, which would end the line
@@ -3739,6 +3754,7 @@ enum Engine {
         try await stopSteam(wine, endWait: filesEndWait, reason: "a game is removed, Steam starts again after it")
         defer { try? startSteam(wine, arguments: ["-silent"]) }
         try await removeGame(appID: appID, installDir: installDir, steamRoot: steamRoot, bottle: bottle) { await steamStillThere() }
+        SteamAutoUpdate.forget(appID)  // not in removeGame: the Mac version going leaves this Steam's as it was
     }
 
     /// The removal once Steam was asked to end, for both Steams. `stillThere` is asked right before the first file goes

@@ -77,7 +77,9 @@ nightforge_memory_look nightforge_look_at_memory(void) {
 static uint64_t budget(void) {
     static _Atomic uint64_t looked;
     uint64_t now = clock_gettime_nsec_np(CLOCK_UPTIME_RAW), before = atomic_load(&looked);
-    if ((!before || now - before > 1000000000ull) && atomic_compare_exchange_strong(&looked, &before, now)) {
+    // Nothing known yet: every thread that asks looks for itself. One that left it to another was told D3DMetal's own budget.
+    int mine = (!before || now - before > 1000000000ull) && atomic_compare_exchange_strong(&looked, &before, now);
+    if (mine || !atomic_load(&budgetNow)) {
         nightforge_memory memory = processMemory();
         atomic_store(&budgetNow, nightforge_memory_budget(&memory));
     }

@@ -21,6 +21,9 @@ enum SlowPlay {
     static let share = 0.85
     static let minutes = 3
     static let span = 10
+    /// A game that holds this keeps up, whatever its limit or the screen: at 75, 100 or 144 Hz a limit of "60" becomes 75, 100 or
+    /// 72, and a game held to 60 by its own menu would lose its good looks for nothing. Looks come before more than 60 frames.
+    static let enough = 60
 
     /// The minute of steady play from which on a session counts as slow, nil for one that kept up. `rates`: one per minute
     /// (FramePacing.rates).
@@ -41,9 +44,11 @@ enum SlowPlay {
     private static func sessionKey(_ game: GameID) -> String { "slowPlay.session.\(game.key)" }
     private static func slowKey(_ game: GameID) -> String { "slowPlay.slow.\(game.key)" }
 
-    /// Remembers a start; the session is read at the next one.
-    static func recordStart(game: GameID, logMark: UInt64, logFile: UInt64? = nil, limit: Int, held: Bool, defaults: UserDefaults = .standard) {
-        let session = Session(mark: logMark, log: logFile, limit: limit, held: held)
+    /// Remembers a start; the session is read at the next one. `refreshRate`: the screen's, which may show less than `enough`.
+    static func recordStart(game: GameID, logMark: UInt64, logFile: UInt64? = nil, limit: Int, refreshRate: Int, held: Bool,
+                            defaults: UserDefaults = .standard) {
+        let shown = GameOptions.wholeRate(refreshRate)
+        let session = Session(mark: logMark, log: logFile, limit: min(limit, enough, shown > 0 ? shown : enough), held: held)
         if let data = try? JSONEncoder().encode(session) { defaults.set(data, forKey: sessionKey(game)) }
     }
 
