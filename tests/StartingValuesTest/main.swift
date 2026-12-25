@@ -44,6 +44,7 @@ struct StartingValuesTest {
         steps()
         wholeWay()
         asBefore()
+        twoOfOneName()
         afterASlowSession()
         print(failures == 0 ? "✓ Starting values go in once, before the first start, and never over a player's choice" : "\(failures) failed")
         exit(failures == 0 ? 0 : 1)
@@ -373,6 +374,27 @@ struct StartingValuesTest {
         Engine.applyIniSettings([setting()], installDir: world.game, game: "steam.1", screenPixels: fullHD, mac: m5Pro, places: world.places,
                                 defaults: world.defaults, backups: world.backups)
         check(!fm.fileExists(atPath: world.file.path), "not said whether it has started: counts as started")
+    }
+
+    /// Final audit, B7: two files of one name in two folders, written in the same second. Each is copied first, under a name of its own.
+    static func twoOfOneName() {
+        let world = World("two of one name"), now = Date()
+        var copies: [String: String] = [:]
+        for folder in ["A", "B"] {
+            let file = world.game.appendingPathComponent(folder + "/Engine.ini")
+            try! fm.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try! "[S]\nk=\(folder)\nj=\(folder)\n".write(to: file, atomically: true, encoding: .utf8)
+            for key in ["k", "j"] {
+                let entry = Setting(root: "GameInstall", path: folder + "/Engine.ini", section: "S", values: [key: "new"], once: true,
+                                    untouched: [key: folder], mac: needs)
+                StartingValues.apply(entry, file: file, game: "steam.\(folder)\(key)", name: "Two", playedBefore: false, frameLimit: 60, mac: m5Pro,
+                                     screenPixels: fullHD, defaults: world.defaults, backups: world.backups, now: now)
+            }
+            check((try? String(contentsOf: file, encoding: .utf8)) == "[S]\nk=new\nj=new\n", "both values are in \(folder)'s file")
+        }
+        let place = StartingValues.backupFolder(game: "Two", now: now, backups: world.backups)
+        for name in (try? fm.contentsOfDirectory(atPath: place.path)) ?? [] { copies[name] = try? String(contentsOf: place.appendingPathComponent(name), encoding: .utf8) }
+        check(copies == ["Engine.ini": "[S]\nk=A\nj=A\n", "Engine 2.ini": "[S]\nk=B\nj=B\n"], "one copy of each file, from before its first value: \(copies)")
     }
 
     /// Entries set at every start go on as before, and Nightforge up to 0.3.7 passes the game's folder over.

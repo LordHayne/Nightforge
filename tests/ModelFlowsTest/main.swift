@@ -52,7 +52,22 @@ import SwiftUI
     model.primaryAction()
     check(model.showingDownloads && PadFocus.shared.focused == "downloads.close", "with the pad the highlight goes along")
     model.closeDownloads()
-    check(PadFocus.shared.focused == "top.downloads", "and back to the ring")
+    check(PadFocus.shared.focused == nil, "and away again: it stood nowhere, the games had the pad")
+    PadFocus.shared.focus("play")
+    model.primaryAction()
+    model.closeDownloads()
+    check(PadFocus.shared.focused == "play", "from a game's page back to its button: \(PadFocus.shared.focused ?? "nowhere")")
+    model.showingDownloads = true  // over the ring, as its own button does
+    PadFocus.shared.focus("downloads.close")
+    model.closeDownloads()
+    check(PadFocus.shared.focused == "top.downloads", "opened over the ring: back to the ring")
+    // The button itself takes the click then, too: `primaryAction` above is only what A and Return reach (final audit).
+    let half = InstallState.downloading(0.5)
+    func takes(_ install: InstallState, launching: Bool = false, asks: Bool = false, gone: Bool = false, uninstalling: Bool = false) -> Bool {
+        PlayButton.takesClick(install: install, launching: launching, asksInSteam: asks, unavailable: gone, uninstalling: uninstalling)
+    }
+    check(takes(half) && !takes(half, gone: true) && !takes(half, uninstalling: true) && !takes(half, launching: true), "a click on a download opens the downloads")
+    check(takes(.installed, launching: true, asks: true) && !takes(.installed, launching: true) && !takes(.installed, gone: true), "the rest as before")
     model.controllerConnected = false
     PadFocus.shared.clear()
     model.showingDownloads = true

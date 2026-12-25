@@ -3346,12 +3346,13 @@ enum Engine {
             guard isInside(file, base), !edit.find.isEmpty,
                   let text = try? String(contentsOf: file, encoding: .utf8)
             else { continue }
-            if edit.once == true { defaults.set(true, forKey: done) }
             let edited = editing(text, find: edit.find, replace: edit.replace)
-            guard edited != text else { continue }
-            if (try? edited.write(to: file, atomically: true, encoding: .utf8)) != nil {
+            if edited != text {
+                // Not written (a full disk, a locked file): not done either, the next start tries again.
+                guard (try? edited.write(to: file, atomically: true, encoding: .utf8)) != nil else { continue }
                 changed = true
             }
+            if edit.once == true { defaults.set(true, forKey: done) }
         }
         return changed
     }

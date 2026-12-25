@@ -54,9 +54,16 @@ struct SaveTransferEdgeTest {
         let halfway = SaveTransfer.carryOver(to: .mac, rules: world.rules, places: world.places)
         check(halfway == 0 && names.allSatisfy { world.read(world.mac.appendingPathComponent($0)) == nil },
               "one save can't be read: none is taken (\(halfway))")
+        // Final audit, B8: what a copy leaves when Nightforge is ended in the middle of it lies beside the folder, never in it.
+        let parent = world.mac.deletingLastPathComponent(), stem = ".\(world.mac.lastPathComponent).nightforge-"
+        func beside() -> [String] { ((try? FileManager.default.contentsOfDirectory(atPath: parent.path)) ?? []).filter { $0.hasPrefix(stem) }.sorted() }
+        check(beside().isEmpty, "a copy that failed leaves nothing beside the folder: \(beside())")
+        world.write("half", to: parent.appendingPathComponent(stem + UUID().uuidString + "/a.sav"))
+        world.write("not ours", to: parent.appendingPathComponent(stem + "mine/a.sav"))
         try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: closed)
         let whole = SaveTransfer.carryOver(to: .mac, rules: world.rules, places: world.places)
         check(whole == 3 && names.allSatisfy { world.read(world.mac.appendingPathComponent($0)) == $0 }, "the next start takes all three (\(whole))")
+        check(beside() == [stem + "mine"], "and clears away what a copy cut off left, nothing else: \(beside())")
     }
 
     /// The same through the start itself: one whose copy failed isn't noted as seen, or no later start would look again.

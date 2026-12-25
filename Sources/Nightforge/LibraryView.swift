@@ -2141,6 +2141,14 @@ struct PlayButton: View {
         install == .installed && !busy && !isRunning ? updater.update(of: gameID) : nil
     }
 
+    /// What a click can do while the button is `busy`: a start that waits for Steam brings its window up, a download opens the
+    /// downloads, as A and Return do.
+    static func takesClick(install: InstallState, launching: Bool, asksInSteam: Bool, unavailable: Bool, uninstalling: Bool) -> Bool {
+        if launching { return asksInSteam }
+        guard !unavailable, !uninstalling, case .downloading = install else { return false }
+        return true
+    }
+
     private var busy: Bool {
         if isLaunching || unavailable != nil || isUninstalling { return true }
         if case .downloading = install, !noSpace { return true }
@@ -2236,7 +2244,8 @@ struct PlayButton: View {
         }
         .buttonStyle(GlassButtonStyle(glass: .tinted(Theme.sodium, glows: true), shape: Capsule(), dimmed: busy || loading != nil,
                                       progress: progress, fadesWhenDisabled: false))
-        .disabled(busy && !(isLaunching && needsConfirmation))  // then it brings Steam's window up
+        .disabled(busy && !Self.takesClick(install: install, launching: isLaunching, asksInSteam: needsConfirmation,
+                                           unavailable: unavailable != nil, uninstalling: isUninstalling))
     }
 
     private var iconSize: CGFloat { console?(26) ?? 15 }
@@ -2594,7 +2603,8 @@ private struct HintBar: View {
     private var backWord: String? {
         let highlight = model.controllerConnected && focus.stands(in: InputRouter.mainWindow)
         return PadRules.backHint(PadRules.back(model.openThings(highlight: highlight)), route: model.route,
-                                 searching: !model.searchText.isEmpty, hidden: model.showingHidden, firstStart: model.showsFirstStart)
+                                 searching: !model.searchText.isEmpty, hidden: model.showingHidden, firstStart: model.showsFirstStart,
+                                 asksPower: model.showsPowerMenu && model.pendingPower != nil)
     }
 
     @ViewBuilder private func hints(long: Bool) -> some View {

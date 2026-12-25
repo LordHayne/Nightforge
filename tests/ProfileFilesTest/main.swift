@@ -213,6 +213,14 @@ struct ProfileFilesTest {
         _ = Engine.applyFileEdits(edits, installDir: installDir, game: "steam.8", places: places, defaults: later)
         check(text() == "CustomSettings=(UpscalingMethod=TSR)\n",
               "a file found without the starting value still counts as the one chance: \(text())")
+        // Final audit, B9: one that couldn't be written isn't done. The folder is closed, so the new file can't take the old one's place.
+        let closed = TestDefaults.suite("file-edits-closed"), configs = settings.deletingLastPathComponent().path
+        func atGame9() -> Bool { Engine.applyFileEdits(edits, installDir: installDir, game: "steam.9", places: places, defaults: closed) }
+        try? fm.setAttributes([.posixPermissions: 0o555], ofItemAtPath: configs)
+        let refused = atGame9()
+        try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: configs)
+        check(!refused && text() == "CustomSettings=(UpscalingMethod=TSR)\n", "a folder that takes no file: nothing changed")
+        check(atGame9() && text() == "CustomSettings=(UpscalingMethod=FSR)\n", "and the next start tries the starting value again: \(text())")
         let gameFile = installDir.appendingPathComponent("b1/Settings.ini")
         try? fm.createDirectory(at: gameFile.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? "B=1\n".write(to: gameFile, atomically: true, encoding: .utf8)

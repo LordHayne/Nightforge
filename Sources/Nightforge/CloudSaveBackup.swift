@@ -145,10 +145,15 @@ enum CloudSaveBackup {
         // Each save folder under a name of its own in the backup.
         var parts: [(name: String, folder: URL, files: [File])] = []
         var total: Int64 = 0
+        var left: [String] = []  // too much to copy; the game's other save folders are copied all the same
         for source in sources {
             // A save folder the backups themselves lie in would be copied into itself, more each time.
-            guard !isTooWide(source.folder, home: home), !holds(source.folder, backups) else { return .tooLarge }
-            guard let found = files(in: source.folder, largest: largest, most: most) else { return .tooLarge }
+            guard !isTooWide(source.folder, home: home), !holds(source.folder, backups),
+                  let found = files(in: source.folder, largest: largest - total, most: most - parts.reduce(0) { $0 + $1.files.count })
+            else {
+                left.append(source.name)
+                continue
+            }
             guard !found.isEmpty else { continue }
             total += found.reduce(0) { $0 + $1.size }
             var name = safe(source.name, fallback: "Saves")
@@ -159,8 +164,7 @@ enum CloudSaveBackup {
             }
             parts.append((name, source.folder.resolvingSymlinksInPath(), found))
         }
-        guard !parts.isEmpty else { return .nothing }
-        guard total <= largest, parts.reduce(0, { $0 + $1.files.count }) <= most else { return .tooLarge }
+        guard !parts.isEmpty else { return left.isEmpty ? .nothing : .tooLarge }
 
         let start = prefix(game: game, store: store)
         let before = own(folders(in: backups), prefix: start)
@@ -202,6 +206,7 @@ enum CloudSaveBackup {
         for old in outdated(before + [name]) {
             try? fm.removeItem(at: backups.appendingPathComponent(old, isDirectory: true))
         }
+        if !left.isEmpty { GameLog.note("\(game): no copy of \(left.joined(separator: ", ")), it holds more than saves take") }
         return .saved(place)
     }
 

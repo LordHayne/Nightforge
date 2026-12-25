@@ -288,11 +288,15 @@ final class LibraryModel: ObservableObject {
     /// The downloads panel under the top bar's ring (D).
     @Published var showingDownloads = false {
         didSet {
+            if !showingDownloads { downloadsFrom = nil }
             guard showingDownloads, !oldValue else { return }
             showingUpdates = false
             refreshLowSpace()
         }
     }
+    /// Where the pad's highlight stood when a game's button opened the downloads, `.some(nil)`: nowhere, the games had the pad.
+    /// nil: they were opened over their ring.
+    private var downloadsFrom: String??
     /// The pad's highlight as the updates' list found it.
     private var highlightBeforeUpdates: String?
     /// The list of open updates under its ring beside it (UpdatesPanel).
@@ -5740,18 +5744,29 @@ final class LibraryModel: ObservableObject {
         return Provider.allCases.filter(found.contains)
     }
 
-    /// The main button of a game on its way: the downloads, where it can be paused (decided 25.12.2026). With the pad the
+    /// The main button of a game on its way: the downloads, where it can be cancelled (decided 25.12.2026). With the pad the
     /// highlight goes along, as from the ring.
     func showDownloads() {
         guard !downloads.isEmpty || move != nil else { return }
+        if !showingDownloads { downloadsFrom = .some(PadFocus.shared.focused) }
         showingDownloads = true
         if controllerConnected || PadFocus.shared.focused != nil { PadFocus.shared.focus("downloads.close") }
     }
 
-    /// B on the open downloads panel: it closes, and the pad's highlight goes back to its ring.
+    /// B on the open downloads panel: it closes, and the pad's highlight goes back to its ring, or to the game whose button
+    /// opened it (else the next A opened the panel again, and the game was a second B away).
     func closeDownloads() {
+        let from = downloadsFrom
         showingDownloads = false
-        if PadFocus.shared.focused != nil, !downloads.isEmpty || move != nil { PadFocus.shared.focus("top.downloads") }
+        guard let from else {
+            if PadFocus.shared.focused != nil, !downloads.isEmpty || move != nil { PadFocus.shared.focus("top.downloads") }
+            return
+        }
+        switch PadRules.highlightAfterList(before: from, now: PadFocus.shared.focused) {
+        case .stay: break
+        case .clear: PadFocus.shared.clear()
+        case .to(let id): PadFocus.shared.focus(id)
+        }
     }
 
     /// Esc or B on an open list: it closes, and the pad's highlight goes back to its chip.

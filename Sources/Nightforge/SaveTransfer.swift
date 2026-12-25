@@ -188,14 +188,30 @@ enum SaveTransfer {
         for pair in pairs {
             let saves = pair.sourceSaves
             guard !saves.isEmpty, pair.targetSaves.isEmpty else { continue }
+            // Copied beside the folder first, on its volume, then renamed into place: Nightforge ended in the middle of a long
+            // copy left a folder with some of the saves, which counted as filled for good.
+            let target = pair.target.resolvingSymlinksInPath()
+            let name = ".\(target.lastPathComponent).nightforge-", parent = target.deletingLastPathComponent()
+            for stale in (try? fm.contentsOfDirectory(atPath: parent.path)) ?? []
+            where stale.hasPrefix(name) && UUID(uuidString: String(stale.dropFirst(name.count))) != nil {
+                try? fm.removeItem(at: parent.appendingPathComponent(stale, isDirectory: true))  // of a copy cut off before
+            }
+            let staging = parent.appendingPathComponent(name + UUID().uuidString, isDirectory: true)
+            defer { try? fm.removeItem(at: staging) }
             var placed: [URL] = []
             do {
+                var ready: [(copy: URL, destination: URL)] = []
                 for relative in saves {
-                    let destination = pair.target.appendingPathComponent(relative)
-                    try fm.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+                    let destination = target.appendingPathComponent(relative), copy = staging.appendingPathComponent(relative)
                     guard !fm.fileExists(atPath: destination.path) else { continue }  // no save by the rule's words, but there
+                    try fm.createDirectory(at: copy.deletingLastPathComponent(), withIntermediateDirectories: true)
+                    try fm.copyItem(at: pair.source.appendingPathComponent(relative), to: copy)
+                    ready.append((copy, destination))
+                }
+                for (copy, destination) in ready {
+                    try fm.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+                    try fm.moveItem(at: copy, to: destination)
                     placed.append(destination)
-                    try fm.copyItem(at: pair.source.appendingPathComponent(relative), to: destination)
                 }
                 copied += placed.count
             } catch {

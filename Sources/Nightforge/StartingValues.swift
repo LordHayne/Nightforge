@@ -167,6 +167,21 @@ enum StartingValues {
         backups.appendingPathComponent(CloudSaveBackup.safe(game, fallback: "Game") + "-settings-" + CloudSaveBackup.stamp(now), isDirectory: true)
     }
 
+    /// Which file each copy of this run of Nightforge is of.
+    private static let copies = LockedValue<[String: String]>([:])
+
+    /// Where `file` is copied in `folder`: under its name, or "name 2.ini" where that one is another file's.
+    private static func freeCopy(of file: URL, in folder: URL) -> URL {
+        let of = copies.withLock { $0 }
+        for number in 1... {
+            let name = number == 1 ? file.lastPathComponent
+                : "\(file.deletingPathExtension().lastPathComponent) \(number)" + (file.pathExtension.isEmpty ? "" : "." + file.pathExtension)
+            let copy = folder.appendingPathComponent(name)
+            if of[copy.path] == file.path || !FileManager.default.fileExists(atPath: copy.path) { return copy }
+        }
+        return folder.appendingPathComponent(file.lastPathComponent)
+    }
+
     /// One `once` entry at a start: decides, copies a file that is there, writes, notes the look. `file`: the settings
     /// file, already found to lie in the game's own places. Returns what it did, for the log and the tests.
     @discardableResult
@@ -195,9 +210,11 @@ enum StartingValues {
             if copyFirst {
                 let folder = backupFolder(game: name, now: now, backups: backups)
                 try fm.createDirectory(at: folder, withIntermediateDirectories: true)
-                let copy = folder.appendingPathComponent(file.lastPathComponent)
-                // Two writes in the same second: the copy that is there is the file from before both.
+                // Two writes in the same second: the copy that is there is the file from before both – if it is this file's,
+                // and not that of one with the same name in another folder.
+                let copy = freeCopy(of: file, in: folder)
                 if !fm.fileExists(atPath: copy.path) { try fm.copyItem(at: file, to: copy) }
+                copies.withLock { $0[copy.path] = file.path }
             }
             try fm.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
             try new.write(to: file, atomically: true, encoding: .utf8)

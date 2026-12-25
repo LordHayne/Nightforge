@@ -256,7 +256,19 @@ struct CloudSaveBackupTest {
         let second = world.root.appendingPathComponent("prefix/second", isDirectory: true)
         world.write("0123456789", to: second.appendingPathComponent("d.sav"))
         let both = [CloudSaveBackup.Source(name: "one", folder: world.saves), CloudSaveBackup.Source(name: "two", folder: second)]
-        check(world.backUp(minute: 2, sources: both, largest: 39) == .tooLarge, "all folders count together")
+        let big = world.root.appendingPathComponent("prefix/big", isDirectory: true)
+        world.write(String(repeating: "x", count: 40), to: big.appendingPathComponent("video.bk2"))
+        let bigFirst = [CloudSaveBackup.Source(name: "big", folder: big)] + both
+        // Final audit, B6: one that's too much took the backup of the others with it, and the sync fetched over them.
+        let some = World()
+        some.write("0123456789", to: some.saves.appendingPathComponent("a.sav"))
+        let partly = some.backUp(minute: 2, sources: [CloudSaveBackup.Source(name: "big", folder: big), CloudSaveBackup.Source(name: "one", folder: some.saves)], largest: 39)
+        check(partly == .saved(some.place(minute: 2)) && some.read(some.place(minute: 2).appendingPathComponent("one/a.sav")) == "0123456789"
+              && !fm.fileExists(atPath: some.place(minute: 2).appendingPathComponent("big").path), "a folder that's too much is left out, the other is copied: \(partly)")
+        check(some.backUp(minute: 3, sources: bigFirst.dropLast(2) + [CloudSaveBackup.Source(name: "one", folder: some.saves)], largest: 39) == .unchanged, "the same saves again: no second copy")
+        check(CloudSaveBackup.files(in: world.saves, largest: 30)?.count == 3 && some.backUp(minute: 4, sources: both, largest: 39) == .saved(some.place(minute: 4))
+              && CloudSaveBackup.folders(in: some.place(minute: 4)) == ["one"], "all folders count together: the second no longer fits")
+        check(some.backUp(minute: 5, sources: [CloudSaveBackup.Source(name: "big", folder: big)], largest: 39) == .tooLarge, "nothing but too much: no backup, and it says so")
 
         // Folders no game's saves fill alone.
         world.write("a letter", to: world.home.appendingPathComponent("Documents/letter.txt"))
