@@ -1,6 +1,7 @@
 // Checks which picture console mode chooses on a TV (TVPicture.best), what it keeps of the player's answers, and the way
 // through it from the change to the question and back, on a TV that's only played (TVPicture.screens) – no screen is read
-// or changed: tests/TVPictureTest/run.sh
+// or changed. And what waits while the screens are off: the picture and console mode's opening (WaitsForScreens).
+// tests/TVPictureTest/run.sh
 import AppKit
 import Foundation
 
@@ -12,6 +13,12 @@ final class PlayedTV {
     var there = true
     /// macOS says no to a change.
     var refuses = false
+    /// Display sleep.
+    var asleep = false
+    /// Every change asked for, the refused ones too; how long was waited each time; what a second look does.
+    var attempts = 0
+    var waited: [TimeInterval] = []
+    var onLookAgain: (@MainActor () -> Void)?
     var signal: TVSignal?
     var playing = false
     var clock: TimeInterval = 10_000
@@ -29,6 +36,7 @@ final class PlayedTV {
             current: { _ in self.there ? TVPicture.Setting(mode: self.now) : nil },
             all: { _ in self.there ? self.modes.map { TVPicture.Setting(mode: $0) } : [] },
             set: { _, setting in
+                self.attempts += 1
                 guard self.there, !self.refuses else { return false }
                 self.now = setting.mode
                 self.sets.append(setting.mode)
@@ -43,8 +51,12 @@ final class PlayedTV {
             gameRuns: { self.playing },
             hdr: { _ in "" },
             uptime: { self.clock },
-            wait: {},
-            lookAgain: { self.lookedAgain += 1 })
+            wait: { self.waited.append($0) },
+            lookAgain: {
+                self.lookedAgain += 1
+                self.onLookAgain?()
+            },
+            dark: { _ in self.asleep })
     }
 }
 
@@ -71,6 +83,8 @@ struct TVPictureTest {
         choosing()
         await theWay()
         await theQuestion()
+        await screensOff()
+        await theOpening()
         if failures > 0 { print("\(failures) failed"); exit(1) }
         print("TV picture: all checks passed")
     }
@@ -351,5 +365,132 @@ struct TVPictureTest {
         check(model.pictureCountdown == nil, "and not asked again")
         store.removeObject(forKey: ConsoleMode.onKey)
         TVPicture.back("the test is over")
+    }
+
+    /// The rule, and the picture's way: nothing is changed or asked while the screens are off, and a change macOS refuses on a
+    /// screen that's on is tried once more, not again.
+    @MainActor static func screensOff() async {
+        var waiting = WaitsForScreens()
+        let now = (waiting.pictureAsked(dark: false), waiting.openingAsked(dark: false))
+        check(now == (true, true) && !waiting.waits, "screens on: at once")
+        let off = (waiting.pictureAsked(dark: true), waiting.openingAsked(dark: true))
+        check(off == (false, false) && waiting.waits, "screens off: both wait")
+        var due = waiting.woke(dark: true, consoleMode: true)
+        check(due == (false, false) && waiting.waits, "still off: it keeps waiting")
+        due = waiting.woke(dark: false, consoleMode: true)
+        check(due == (true, true) && !waiting.waits, "on: the picture and the opening")
+        due = waiting.woke(dark: false, consoleMode: true)
+        check(due == (false, false), "a second waking: nothing")
+        _ = (waiting.pictureAsked(dark: true), waiting.openingAsked(dark: true))
+        waiting.gameBegan()
+        due = waiting.woke(dark: false, consoleMode: true)
+        check(due == (true, false), "a game began: no opening, the picture follows it")
+        _ = (waiting.pictureAsked(dark: true), waiting.openingAsked(dark: true))
+        due = waiting.woke(dark: false, consoleMode: false)
+        check(due == (false, false) && !waiting.waits, "console mode off meanwhile: neither")
+
+        let defaults = TestDefaults.suite("tv-picture-dark")
+        var asked: [Mode] = []
+        TVPicture.onAsk = { asked.append($0) }
+        let screen: (id: CGDirectDisplayID, key: String) = (7, "Dark TV")
+        var tv = PlayedTV(hd, offers: [hd, uhd60])
+        func start(_ played: PlayedTV) {
+            TVPicture.newStart()
+            GameDisplay.unseen = WaitsForScreens()
+            (tv, asked) = (played, [])
+            TVPicture.screens = tv.screens
+        }
+        func look(_ on: Bool = true) {
+            defaults.set(on, forKey: ConsoleMode.onKey)
+            TVPicture.follow(consoleMode: on, tv: screen, defaults: defaults)
+        }
+        func follow(_ on: Bool = true) async {
+            look(on)
+            await afterTheChange()
+        }
+
+        // Installed at night: no change into the dark, the same as at a start once the screens are on.
+        start(PlayedTV(hd, offers: [hd, uhd60]))
+        tv.asleep = true
+        await follow()
+        check(tv.attempts == 0 && tv.signalsRead == 0 && asked.isEmpty && GameDisplay.unseen.waits, "screens off: nothing tried, it waits")
+        tv.asleep = false
+        check(GameDisplay.unseen.woke(dark: false, consoleMode: true).picture, "due once they're on")
+        await follow()
+        check(tv.now == uhd60 && asked == [uhd60], "4K and the question")
+        tv.asleep = true
+        await follow()
+        check(!GameDisplay.unseen.waits && tv.attempts == 1, "a picture that stands waits for nothing")
+
+        // Refused with the screens on: once more after a moment, then quiet until the next start.
+        start(PlayedTV(hd, offers: [hd, uhd60]))
+        tv.refuses = true
+        tv.onLookAgain = { look() }
+        look()
+        check(!TVPicture.stands, "the opening waits for the second try")
+        await afterTheChange()
+        check(tv.attempts == 2 && tv.waited == [TVPicture.triesAgain] && TVPicture.stands, "refused: once more (\(tv.attempts), \(tv.waited))")
+        await follow(false)
+        await follow()
+        check(tv.attempts == 2 && tv.lookedAgain == 1, "then not again (\(tv.attempts))")
+        TVPicture.newStart()
+        await follow()
+        check(tv.attempts == 4, "until the next start (\(tv.attempts))")
+
+        // Refused once, taken the second time.
+        start(PlayedTV(hd, offers: [hd, uhd60]))
+        tv.refuses = true
+        tv.onLookAgain = {
+            tv.refuses = false
+            look()
+        }
+        await follow()
+        check(tv.now == uhd60 && tv.attempts == 2 && asked == [uhd60], "the second try stands (\(tv.now.name))")
+    }
+
+    /// The opening, asked for with the screens off, plays once when they're on – not after a game, not without console mode.
+    @MainActor static func theOpening() async {
+        // Set up and signed in, so no first start stands in front.
+        let config = Engine.steamRoot.appendingPathComponent("config", isDirectory: true)
+        try? FileManager.default.createDirectory(at: config, withIntermediateDirectories: true)
+        try? "\"users\" { \"1\" { \"AccountName\" \"someone\" } }"
+            .write(to: config.appendingPathComponent("loginusers.vdf"), atomically: true, encoding: .utf8)
+        UserDefaults.standard.set(true, forKey: ConsoleMode.onKey)
+        let model = LibraryModel()
+        model.watchTVs()
+        check(model.consoleMode && !model.showsFirstStart, "a set-up Mac in console mode")
+        let tv = PlayedTV(hd, offers: [hd])
+        TVPicture.screens = tv.screens
+        GameDisplay.unseen = WaitsForScreens()
+        let opening = ConsoleOpening.shared
+        func woke(asleep: Bool = false) async {
+            tv.asleep = asleep
+            GameDisplay.screensWoke()
+            await afterTheChange()
+        }
+        func askedInTheDark() {
+            tv.asleep = true
+            model.openConsole(atStart: true)
+        }
+
+        askedInTheDark()
+        check(opening.phase == .none && GameDisplay.unseen.waits, "screens off: no opening into the dark")
+        await woke(asleep: true)
+        check(opening.phase == .none && GameDisplay.unseen.waits, "still off: it keeps waiting")
+        await woke()
+        check(opening.phase == .showing && !GameDisplay.unseen.waits, "on: it plays")
+        opening.skip()
+        await woke()
+        check(opening.phase == .none, "a second waking: not again")
+
+        askedInTheDark()
+        GameDisplay.unseen.gameBegan()
+        await woke()
+        check(opening.phase == .none, "a game began meanwhile: none")
+
+        askedInTheDark()
+        UserDefaults.standard.set(false, forKey: ConsoleMode.onKey)
+        await woke()
+        check(opening.phase == .none && !GameDisplay.unseen.waits, "console mode off meanwhile: none")
     }
 }

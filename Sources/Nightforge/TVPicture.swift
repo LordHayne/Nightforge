@@ -53,10 +53,12 @@ enum TVPicture {
         /// For the log.
         var hdr: @MainActor (CGDirectDisplayID) -> String
         var uptime: @MainActor () -> TimeInterval
-        /// The time the TV has for the change (`settles`).
-        var wait: @MainActor () async -> Void
-        /// Console mode was off and on again while the TV changed: looked at once more.
+        /// The time the TV has for the change (`settles`), and before a change macOS refused is tried once more.
+        var wait: @MainActor (TimeInterval) async -> Void
+        /// Console mode was off and on again while the TV changed, or macOS refused the change: looked at once more.
         var lookAgain: @MainActor () -> Void
+        /// Nobody can see it: no screen is on, or this one isn't.
+        var dark: @MainActor (CGDirectDisplayID?) -> Bool
     }
     static var screens = Screens.mac
 
@@ -81,6 +83,8 @@ enum TVPicture {
 
     /// How long the TV has for the change before the page's opening plays, and before the first look whether it held.
     nonisolated static let settles: TimeInterval = 2
+    /// A change macOS refused is tried once more this much later, then not again before the next start.
+    nonisolated static let triesAgain: TimeInterval = 5
     /// How long the question stands before the old picture is back: a receiver takes its time, too.
     nonisolated static let answerWithin = 20
     /// A TV gone this soon after a change went because of it. After the second time that picture rests until the next start,
@@ -104,6 +108,8 @@ enum TVPicture {
     /// Until the next start: the pictures that brought no answer, or didn't hold, for each TV, and how often each took the TV away.
     private static var resting: [String: Set<String>] = [:]
     private static var drops: [String: Int] = [:]
+    /// How often macOS refused each TV's change on a screen that was on.
+    private static var refusals: [String: Int] = [:]
     private static var changing = false
     /// Console mode was off and on again within the moment a change takes: looked at once more after it.
     private static var again = false
@@ -126,6 +132,10 @@ enum TVPicture {
     static func follow(consoleMode: Bool, tv: (id: CGDirectDisplayID, key: String)?, defaults: UserDefaults = .standard) {
         defer { looked = true }
         let on = consoleMode && allowed(defaults)
+        // Nobody to see it: nothing is changed or asked, and it's still open once the screens are on (GameDisplay.screensWoke).
+        if on, held == nil, !GameDisplay.unseen.pictureAsked(dark: screens.dark(tv?.id)) {
+            return GameLog.note("TV picture: the screens are off, it waits for them")
+        }
         // The TV went with Nightforge's picture and is back with it: still Nightforge's to take back, also when console mode
         // ended while it was away – Nightforge's window needn't be on it then.
         if held == nil, !changing, let gone {
@@ -148,6 +158,7 @@ enum TVPicture {
         }
         guard let tv, let now = screens.current(tv.id) else { return }
         gone = nil
+        guard refusals[tv.key, default: 0] < 2 else { return }
         let modes = screens.all(tv.id)
         let refused = TVSettings.refusedPictures(tv.key, in: defaults).union(resting[tv.key] ?? [])
         guard let best = best(modes.map(\.mode), now: now.mode, refused: refused),
@@ -159,13 +170,25 @@ enum TVPicture {
         changing = true
         let asked = screens.uptime(), signal = screens.signal()
         guard screens.set(tv.id, wanted) else {
-            changing = false
-            return GameLog.note("TV picture: \(now.mode.name) stays, macOS didn't change it to \(best.name)")
+            refusals[tv.key, default: 0] += 1
+            let once = refusals[tv.key] == 1
+            GameLog.note("TV picture: \(now.mode.name) stays, macOS didn't change it to \(best.name), "
+                         + (once ? "once more in a moment" : "not again before the next start"))
+            changing = once  // the opening waits for it, and whoever asks meanwhile
+            if once {
+                Task {
+                    await screens.wait(triesAgain)
+                    (changing, again) = (false, false)
+                    screens.lookAgain()
+                }
+            }
+            return
         }
+        refusals[tv.key] = nil
         held = Held(display: tv.id, tv: tv.key, mode: best, before: now, since: asked)
         GameLog.note("TV picture: \(best.name) for console mode, before \(now.mode.name)\(screens.hdr(tv.id))")
         Task {
-            await screens.wait()
+            await screens.wait(settles)
             changing = false
             guard let held else {
                 if again { screens.lookAgain() }
@@ -237,7 +260,7 @@ enum TVPicture {
         held = nil
         gone = nil
         goneAt = -.infinity
-        (resting, drops) = ([:], [:])
+        (resting, drops, refusals) = ([:], [:], [:])
         (changing, again, looked) = (false, false, false)
     }
 
@@ -256,8 +279,18 @@ extension TVPicture.Screens {
         gameRuns: { GameDisplay.gameRuns },
         hdr: hdrNote,
         uptime: { ProcessInfo.processInfo.systemUptime },
-        wait: { try? await Task.sleep(for: .seconds(TVPicture.settles)) },
-        lookAgain: { GameDisplay.followPicture() })
+        wait: { try? await Task.sleep(for: .seconds($0)) },
+        lookAgain: { GameDisplay.followPicture() },
+        dark: { !TestGuard.testProgram && allAsleep($0) })
+
+    /// Display sleep: macOS has no screen that's on then (the Wine session of 25.12.2026 began with none), or this one isn't.
+    @MainActor private static func allAsleep(_ display: CGDirectDisplayID?) -> Bool {
+        if let display, CGDisplayIsAsleep(display) != 0 { return true }
+        var ids = [CGDirectDisplayID](repeating: 0, count: 16)
+        var count: UInt32 = 0
+        guard CGGetActiveDisplayList(16, &ids, &count) == .success else { return false }
+        return ids.prefix(Int(count)).allSatisfy { CGDisplayIsAsleep($0) != 0 }
+    }
 
     /// For the log: whether macOS runs the screen in HDR, which makes an ordinary page look paler on many TVs.
     @MainActor private static func hdrNote(_ display: CGDirectDisplayID) -> String {
