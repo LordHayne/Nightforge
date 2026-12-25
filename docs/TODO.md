@@ -2350,6 +2350,8 @@ zuvor.“ Und um 18:34, als Teilschritt zu 0.4 „Wie eine Konsole“:
 - [ ] (später) **Steams Abfragen mit dem Pad.** Entschieden am 25.12. (Heinzel, Thomas überließ ihm die Punkte): zuerst Probe B, Tasten im Windows-Steam per Wine, ohne
   die Erlaubnis für Bedienungshilfen; nach 0.4.0. Vorbereitet: 1157602 `--warten`/`--jetzt`, Lesart 5e88238e in `docs/probes/steam-pad-keys/README.md`; Bestand und Wege
   in `docs/ENTWURF-STEAM-PAD.md` (Zweig `claude/steam-dialoge-pad-04`). Heute nur der Pad-Zeiger, der ohne „Bedienungshilfen“ nicht klickt.
+  Thomas am 25.12. selbst gefragt, weil „nur mit dem Controller“ seit dem 22.11. seine harte Vorgabe ist: „Ja, erst danach“. In seiner Fernsehrunde zeigt Palworlds
+  Lizenzfrage, ob der Weg mit der einmal erteilten Erlaubnis ohne Maus geht. Geht er nicht, ihm das vor dem Release sagen.
 
 - [ ] (später) **Nightforges eigene Bildschirme nur mit dem Pad.** Entschieden am 25.12. (Heinzel, Thomas überließ ihm die Punkte): alles nach 0.4.0, also Pad-Tastatur
   für jedes Textfeld, Ordnerwahl ohne Dateifenster, Berichte per QR aufs Handy. Bestand in `docs/ENTWURF-PAD-ONLY.md` (Zweig `claude/pad-only-04`). Fast alles geht schon;
@@ -6421,7 +6423,7 @@ Befunde, Belege und die Startliste stehen in `docs/AUDIT-0.4-START.md`. Hier nur
 - [ ] (Thomas) Thomas: derselbe Satz in README und FAQ, und VR „für 0.4“ auf der Webseite (Vorher/Nachher liegt vor).
 - [x] `direct.look` ist nicht mehr im Release (Heinzel, 24.12.): Der Schalter heißt jetzt `gameTest.directLook`, und `build.sh` lässt den privaten Aufruf aus der
       Bibliothek eines Release-Baus weg.
-- [ ] (später) `console.macScreenOff` steckt ausgeschaltet im Release und bleibt es in 0.4.0 (entschieden am 25.12., siehe „`MacScreen`“ oben).
+- [ ] (später) `console.macScreenOff` steckt ausgeschaltet im Release und bleibt es in 0.4.0 (entschieden am 25.12., siehe „`MacScreen`“ oben). Von Thomas am 25.12. bestätigt: „Ja, erst danach“.
 - [ ] (später) Wine-Sandbox live prüfen, erst dann einschalten. Danach ein Test, der jeden Pfad unter `Engine.supportDir` gegen ihre Listen hält.
 - [ ] (später) Nach 0.4.0: `enginefix.yml`, `gamepad.yml`, `kosmickrisp.yml` in einen lesenden Bau und einen Job zum Veröffentlichen teilen, mit
       Prüfsummen für SDL und Gcenx. Nicht vorher: Jede Änderung daran baut und veröffentlicht die Pakete neu.
