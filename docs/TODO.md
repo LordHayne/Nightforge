@@ -64,14 +64,18 @@ Ab 01:01 fiel God of War von 60 auf 28 bis 54 Bilder je Minute (Kampf gegen Thor
       und im Bild stand „Shader werden kompiliert … (6 %)“. Ursache: `d3dmetal-memory.m` holte sich das Metal-Gerät beim Laden. D3DMetal nennt Metal den Cache des Spiels aber erst in `DXGIFactory`
       (`MTLSetShaderCachePath`, gleich danach das Gerät), und das gilt nur vor dem ersten Gerät. Die Shader landeten in `io.github.lordhayne.nightforge.game/com.apple.metal` (270 MB), der Cache des Spiels
       (2 GB) blieb liegen und ist heil. Behoben: Das Gerät kommt erst, wenn das Spiel nach dem Speicher fragt. `D3DMetalMemoryTest` prüft es und schlägt mit dem alten Code an.
-- [ ] **Messen, ohne einen Spielstand zu laden.** Steams Cloud gleicht die Stände ab (elf Dateien, nachgesehen am 25.12.), und das Spiel überschreibt seine elf Plätze reihum: Ein geladener Stand könnte
-      Thomas' Fortschritt verdrängen, auch wenn die Dateien danach zurückgelegt werden. Deshalb nachts nur das Titelbild, `d3dmetal.memory` aus, an, aus, an: Läuft das Spiel mit den richtigen
-      Zahlen, bleiben Texturen länger unscharf, ändert sich das Tempo?
+- [x] **Gemessen, ohne einen Spielstand zu laden** (25.12. nachts, eingespielt `41b38185`, MacBook-Bildschirm, `fps=0`, kein Compiler nebenher). Am Titelbild kostet und bringt die Richtigstellung nichts:
+      | 60 Sekunden | Bilder | 99,9 % unter | längstes | Grafikspeicher von Budget |
+      |---|---|---|---|---|
+      | an | 5.099 und 5.164 | 20 und 34 ms | 100 und 108 ms | 6.237 von 13.056 MB |
+      | aus | 5.090 | 21 ms | 113 ms | 6.237 MB |
+      Hogwarts Legacy: 2.893 Bilder mit, 2.900 ohne, GPU je 8,1 ms, Startbild gleich scharf. Das ist nur das Startbild: Ob Texturen in der Spielwelt länger unscharf bleiben, sieht man erst beim Spielen.
+      Deliver Us Mars fragt nie nach dem Speicher, dort greift sie nicht. Elf Spielstände danach Byte für Byte gleich, `settings.ini` zurückgelegt (das Spiel schreibt Fensterlage und Größe selbst um).
 - [ ] **Die schwere Stelle, wenn Thomas dort weiterspielt:** Die Messung läuft im normalen Spiel mit und schreibt Speicher und Nachladen in `wine.log`. Danach entscheiden, ob Speicher oder Szene.
       Ist es die Szene: einzeln eine Stufe tiefer, `ShadowQuality`, `AtmosphereQuality`, `ReflectionQuality`, `TesselationQuality` (`LightingQuality` steht schon auf „Low“), dann `DynamicScalingMode=FPS_60`.
       Erwartung daran gering: „Performance“ rechnet am Fernseher schon mit 960×540, und am Titelbild kostete die volle Auflösung nur 15,6 statt 13,2 ms. Der Eintrag `claude/grafikstufe-eintrag-04`
       („High“, auch das Licht) hat nach diesem Abend zu wenig Reserve und geht so nicht auf `main`.
-- [ ] Das Knattern im selben Lauf mitmessen (Abschnitt „God of War am TCL“). Am 25.12. nicht gemessen.
+- [x] Das Knattern mitgemessen, am MacBook in Stereo (Abschnitt „God of War am TCL“). Am Fernseher mit 6 Kanälen steht die Messung noch aus.
 
 ## Spiele im Fenster 1024×768 am Fernseher (24.12. 21:33 und 21:36, eingespielt e6064e0f)
 
@@ -180,13 +184,17 @@ Der Konsolenmodus kam sofort und „sieht vom feinsten aus“ (15:54). Seine Bef
         Einzelne nennen als Abhilfe: Mono an und wieder aus, Lautstärke des Controllers auf 0, `VoiceBoost`. Die Behauptung dort, ohne die Prozessorbefehle FMA knacke der Ton, trifft uns nicht: Mit
         `ROSETTA_ADVERTISE_AVX=1` meldet Rosetta AVX2, FMA und F16C, 4,8 Millionen FMA-Ergebnisse stimmten bitgenau (eigene Probe), und die Steam-Sitzung lief mit AVX.
         Santa Monicas Versionshinweise ließen sich nicht lesen (403); laut Suchtreffer behob Patch 2 bei Surround einen Fehler „zu leise oder zu laut“.
+      - **Gemessen am MacBook (25.12. 05:02, Titelbild, 80 Sekunden, Stereo, 48 kHz):** Das Spiel füllt alle 21,3 ms einen Block und verlangt nur 42,7 ms Puffer. Zwei Lücken, bei 2,6 s (60 ms) und
+        bei 9,2 s (46 ms), beide zusammen mit einem langen Bild von 50 bis 54 ms; danach 70 Sekunden keine. Es knattert dort also nicht dauernd. Der Puffer ist aber knapp: Stockt das Spiel länger als
+        rund 40 ms, fehlt Ton. In einer Szene mit 6 Bildern je Sekunde wäre das oft der Fall. **Vermutung:** Knattern und Einbrüche haben dieselbe Ursache. Belegt ist es nicht.
       - **Zu klären am Fernseher:** eine Minute mit Tonprotokoll, wenn es knattert. Anleitung und Leseskript im Notizordner, `ton/MESSUNG-GOW-TON.md` und `ton/tonprotokoll.py` (rechnet Lücken aus, die
         Wine nicht meldet). Lücken: dann einen größeren Puffer in unserem `winecoreaudio` bauen. Keine Lücken: nichts an Wine ändern.
       - **Gefragt bei Thomas:** was um 16:55 umgestellt wurde und was dort jetzt steht; ob im Audio-MIDI-Setup der Testton jeder der sechs Boxen aus der richtigen Box kommt.
 - [ ] **Wine verlängert die Namen getrennter Tongeräte bei jedem Start** (gefunden 25.12., nach 0.4.0). In `system.reg` heißt der alte Eintrag des ASUS-Monitors inzwischen 750-mal
-      „Speakers (Speakers (…“, 8.260 Zeichen, ebenso Astro A50 und der Kopfhöreranschluss; der DENON von gestern steht bei 4. Verbundene Geräte haben ihren richtigen Namen. Vermutlich liest
-      `mmdevapi` beim Laden den fertigen Namen und setzt das „Speakers (…)“ noch einmal darum; im Quelltext noch nicht nachgesehen. Kein Fehler im Spiel gesehen. Riskant wäre ein Spiel, das
-      auch getrennte Geräte auflistet und den Namen in einen festen Puffer kopiert. Behebung in unserem Engine-Paket oder beim Sitzungsbeginn die Namen kürzen.
+      „Speakers (Speakers (…“, 8.260 Zeichen, ebenso Astro A50 und der Kopfhöreranschluss; der DENON von gestern steht bei 4. Verbundene Geräte haben ihren richtigen Namen. Wine 11.0 liest
+      getrennte Geräte beim Laden mit ihrem fertigen Namen ein und speichert sie neu (`load_devices_from_reg` in `mmdevapi/devenum.c`); das „Speakers (…)“ setzt CrossOvers Fassung darum,
+      jedes Mal noch einmal. In Wine selbst und in unseren Patches kommt es nicht vor. **God of War fragt diese
+      Namen ab** (Tonprotokoll 25.12. 05:02), und Wine warnt dabei zwölfmal: „Returned name exceeds length limit of some broken apps/libs, might crash“. Abgestürzt ist dabei nichts. Behebung in unserem Engine-Paket oder beim Sitzungsbeginn die Namen kürzen.
 - [ ] **God of War steht rund 100 ms, Bild und Ton, sobald es seine PlayStation-Seite öffnet** (24.12. abends, einmal je Start). In allen vier Starts des Spieletests ab 19:52 meldete
       macOS einmal, dass der Ton nicht rechtzeitig kam (39 bis 122 ms statt 11), und an derselben Stelle steht im Protokoll „wants to open a page“ (die Zeile hat keine eigene Uhrzeit, die Nachbarzeilen schon).
       In drei Starts kam innerhalb einer Sekunde ein langes Bild von 103 bis 117 ms dazu. Meist ist das vor dem ersten Ton und nicht zu hören, um 19:53:28 lief schon Ton. Das ist eine Lücke,
@@ -6340,7 +6348,8 @@ Befunde, Belege und die Startliste stehen in `docs/AUDIT-0.4-START.md`. Hier nur
   Entwurf vom 25.12. in `docs/AUDIT-0.4-START.md` („Entwurf zu Richtungsfrage 4“), nicht gebaut: Eine von uns gesetzte Marke je
   Behebung gibt dem verlassenen Weg genau einen Probestart, der bewährte Weg behält dabei seinen Platz. Vor der nächsten
   signierten Liste zu klären: REANIMALs Profil in `profiles/mac.json` nennt `dxmt` und gilt dann für alle, die es zum ersten Mal
-  starten; soll es D3DMetal sein, erst zehn Minuten dort zeigen. Einem Mac, der `dxmt -dx11` schon gelernt hat, hilft das Profil
+  starten; soll es D3DMetal sein, erst zehn Minuten dort zeigen (25.12.: zehn Minuten ohne Absturz, aber nur am Warnhinweis vor dem Menü,
+  dort wartet es auf eine Taste. Es fehlen zehn Minuten im Spiel). Einem Mac, der `dxmt -dx11` schon gelernt hat, hilft das Profil
   nicht (dieselbe Leiter, der Stand bleibt). Thomas entscheidet beides.
 - **Stehendes Bild und Ende kurz nach dem Bild bleiben für den Spieler unausgesprochen.** Richtungsfrage 3, für TEXTE.
 - **Geänderte Spieldateien:** Das Spiel zählt als nie gestartet, der bewährte Grafikweg bleibt nicht vorn (OxyRail, 21.12.). Nach
