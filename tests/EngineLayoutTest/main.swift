@@ -1493,14 +1493,16 @@ struct EngineLayoutTest {
         }
         write("an older game\n")
         let (mark, number) = (GameLog.mark(), GameLog.fileNumber())
-        write("the evening\n")
-        check(number != nil && GameLog.session(since: mark, file: number) == "the evening\n" && GameLog.session(since: mark, file: nil) == "the evening\n", "the log it began in")
+        let evening = "info:  [nightforge-dxmt] Game: 60.0 FPS over 60 s\n", note = "info:  [nightforge] a note\n"
+        write("Wine's own\n" + evening + "Steam\nSteam\n" + note + "Steam\n")
+        check(number != nil && GameLog.session(since: mark, file: number) == evening + note && GameLog.session(since: mark, file: nil).contains(evening),
+              "the log it began in: Nightforge's own lines, whole, of an evening's many megabytes")
         if let handle = FileHandle(forWritingAtPath: GameLog.url.path) { try? handle.truncate(atOffset: 8_000_001); try? handle.close() }
         try? GameLog.handleForSteam()?.close()
-        write(String(repeating: "Steam\n", count: 10))
+        write(String(repeating: "Steam\n", count: 30) + "info:  [nightforge] cut o")
         let across = GameLog.session(since: mark, file: number)
-        check(GameLog.mark() > mark && !GameLog.text(since: mark).contains("evening"), "from its mark alone it can't be told any more")
-        check(across.hasPrefix("the evening\n") && across.hasSuffix("Steam\n"), "moved aside: from its mark in the old log on, however much came after, and the new one whole")
+        check(GameLog.mark() > mark && !GameLog.text(since: mark).contains(evening), "from its mark alone it can't be told any more")
+        check(across == evening + note + "info:  [nightforge] cut o", "moved aside: from its mark in the old log on, however much came after, and the new one whole")
         try? GameLog.handleForSteam()?.close()
         check(GameLog.session(since: mark, file: 1).isEmpty, "a log that is gone says nothing")
         try? FileManager.default.removeItem(at: GameLog.url.deletingLastPathComponent())

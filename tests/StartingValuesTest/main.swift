@@ -183,7 +183,7 @@ struct StartingValuesTest {
         // then the fight against Thor, and a cutscene at about 6 FPS at the very end.
         let log = (try? String(contentsOfFile: "tests/StartingValuesTest/god-of-war-1225.log", encoding: .utf8)) ?? ""
         let evening = FramePacing.rates(in: log, programs: ["GoWR.exe"])
-        check(evening.count == 60 && evening.prefix(39).allSatisfy { $0 > 58 } && evening.last == 10.2, "the evening reads: \(evening.count) minutes")
+        check(evening.count == 60 && evening.prefix(39).allSatisfy { $0 > 58 } && evening.last.map { Int($0 * 10) } == 108, "the evening reads: \(evening.count) minutes")
         check(SlowPlay.slowFrom(rates: evening, limit: 60) == 42, "slow from its third slow minute on, 01:04: \(String(describing: SlowPlay.slowFrom(rates: evening, limit: 60)))")
         check(SlowPlay.slowFrom(rates: Array(evening.prefix(41)), limit: 60) == nil, "had it ended at 01:03, nothing: that long a cutscene or a loading may be")
         check(SlowPlay.slowFrom(rates: Array(evening.dropFirst(39)), limit: 60) == 3, "the fight alone, picked up again the next evening")
@@ -201,9 +201,9 @@ struct StartingValuesTest {
         try! fm.createDirectory(at: folder, withIntermediateDirectories: true)
         try! Data("MZ".utf8).write(to: folder.appendingPathComponent("Slow.exe"))
         let lines = log.replacingOccurrences(of: "] GoWR: ", with: "] Slow: ")
-        func session(_ name: String, held: Bool = false, log: String) -> Bool {
+        func session(_ name: String, held: Bool = false, limit: Int = 60, refreshRate: Int = 60, log: String) -> Bool {
             let own = TestDefaults.suite(name)
-            SlowPlay.recordStart(game: game, logMark: 7, limit: 60, held: held, defaults: own)
+            SlowPlay.recordStart(game: game, logMark: 7, limit: limit, refreshRate: refreshRate, held: held, defaults: own)
             SlowPlay.learn(game: game, installDir: folder, defaults: own) { $0 == 7 ? log : "" }
             let slow = SlowPlay.wasSlow(game, defaults: own)
             SlowPlay.learn(game: game, installDir: folder, defaults: own) { _ in check(false, "a session is read once"); return "" }
@@ -212,6 +212,24 @@ struct StartingValuesTest {
         check(session("slow-read", log: lines), "read from the log at the next start")
         check(!session("slow-other", log: lines.replacingOccurrences(of: "] Slow:", with: "] Other:")), "another game's lines say nothing")
         check(!session("slow-held", held: true, log: lines), "a Mac that was held back from the start says nothing about the game")
+        // 120 FPS chosen, and played on a TV that shows 60: a steady 60 is all there is to see.
+        let steady = lines.replacingOccurrences(of: ": [0-9.]+ FPS", with: ": 60.0 FPS", options: .regularExpression)
+        check(!session("slow-tv", limit: 120, log: steady) && !session("slow-tv-59", limit: 120, refreshRate: 59, log: steady),
+              "a game that gives the screen every frame it can show isn't slow, whatever limit was chosen")
+        check(session("slow-tv-fight", limit: 120, log: lines) && session("slow-fast-screen", limit: 120, refreshRate: 120, log: steady),
+              "one that falls behind the TV is, and so is 60 where 120 was chosen and can be shown")
+        check(session("slow-unknown", limit: 60, refreshRate: 0, log: lines), "a screen without a rate: the limit alone counts")
+        // Nothing is drawn while Nightforge's overlay holds the game, and the minute counts on: 58.3 FPS stood in God of War's log
+        // on 25.12.2026 for 1.6 s of it.
+        func minute(_ drawn: Double, stopped: Double, fps: Double = 60) -> String {
+            String(format: "info:  [nightforge-d3dmetal] Slow: %.1f FPS over %.0f s, frames 16.7 ms on average, slowest %.0f ms",
+                   fps * drawn / (drawn + stopped), drawn + stopped, max(stopped * 1000, 17))
+        }
+        func played(_ stops: [Int: String]) -> String { (0..<30).map { stops[$0] ?? minute(60, stopped: 0) }.joined(separator: "\n") }
+        check(!session("slow-paused", log: played([10: minute(48, stopped: 12), 12: minute(40, stopped: 20), 15: minute(5, stopped: 1800), 16: minute(30, stopped: 30)])),
+              "a game paused four times in ten minutes isn't slow")
+        check(session("slow-and-paused", log: played([10: minute(52, stopped: 8, fps: 40), 12: minute(57, stopped: 3, fps: 40), 15: minute(51, stopped: 9, fps: 40)])),
+              "one that runs at 40 between its pauses is")
         // The scenes a game is slow in are the ones that heat the Mac up: what came before the heat counts, what came after doesn't.
         let all = lines.split(separator: "\n").map(String.init), hot = "info:  [nightforge] " + SlowPlay.heldNote
         func hotAfter(_ count: Int) -> String { (all.prefix(count) + [hot] + all.dropFirst(count)).joined(separator: "\n") }
@@ -223,7 +241,7 @@ struct StartingValuesTest {
                                      (all.prefix(16).joined(separator: "\n"), true, "nor does a short look at the menu, which any game holds"),
                                      (lines.replacingOccurrences(of: ": [0-9.]+ FPS", with: ": 60.0 FPS", options: .regularExpression), false, "and one that kept up takes it back"),
                                      (lines, true, "slow again")] {
-            SlowPlay.recordStart(game: game, logMark: 7, limit: 60, held: false, defaults: twice)
+            SlowPlay.recordStart(game: game, logMark: 7, limit: 60, refreshRate: 60, held: false, defaults: twice)
             SlowPlay.learn(game: game, installDir: folder, defaults: twice) { _ in log }
             check(SlowPlay.wasSlow(game, defaults: twice) == slow, message)
         }

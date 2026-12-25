@@ -56,6 +56,8 @@ enum Way: Hashable {
     case needsInterfaceOff
     /// … or a runtime installed.
     case needsRuntime
+    /// … or Rosetta's AVX hint off, and it ends without a word where the hint is on.
+    case needsAVXOff
     /// Works, and builds its shaders for 156 s before its picture.
     case worksLate
     /// The graphics layer says it can't draw.
@@ -69,6 +71,8 @@ enum Way: Hashable {
     case endsSilently
     /// The same, after its first seconds.
     case endsLate
+    /// The same, and with the AVX hint on it dies on an instruction Rosetta doesn't run.
+    case illegalInstruction
     /// A crash dump no rule knows.
     case crashes
     /// A crash report 21 s after its picture, the black window stays (Dead Island 2).
@@ -87,7 +91,7 @@ enum Way: Hashable {
     /// Stands at a window of its own, too small for a picture (an error box, a launcher's window): a question to the player.
     case standsAtBox
 
-    var good: Bool { [.works, .secondTry, .needsInterfaceOff, .needsRuntime, .worksLate].contains(self) }
+    var good: Bool { [.works, .secondTry, .needsInterfaceOff, .needsRuntime, .needsAVXOff, .worksLate].contains(self) }
 
     /// The ways to fail, for the tables and the random worlds.
     static let failures: [Way] = [.layerFails, .endsSilently, .endsLate, .crashes, .crashesAfterPicture, .goneAfterPicture, .black,
@@ -99,6 +103,7 @@ enum Way: Hashable {
         case .secondTry: return "läuft beim zweiten Anlauf"
         case .needsInterfaceOff: return "läuft ohne NVIDIA-Schnittstelle"
         case .needsRuntime: return "läuft mit Laufzeit"
+        case .needsAVXOff: return "läuft ohne AVX"
         case .worksLate: return "läuft, Bild nach 156 s"
         case .layerFails: return "Grafikfehler vor dem Bild"
         case .direct3D9: return "Direct3D 9 ohne Gerät"
@@ -106,6 +111,7 @@ enum Way: Hashable {
         case .refusesSwitch: return "lehnt Schalter ab"
         case .endsSilently: return "endet still nach 5 s"
         case .endsLate: return "endet still nach 50 s"
+        case .illegalInstruction: return "unbekannter Befehl, endet auch ohne AVX"
         case .crashes: return "Absturz vor dem Bild"
         case .crashesAfterPicture: return "Absturz 21 s nach dem Bild"
         case .goneAfterPicture: return "weg 14 s nach dem Bild"
@@ -152,7 +158,8 @@ struct Show {
         case .needsRuntime where !recipe.runtimes.contains("vcrun2022"):
             ends = 3
             finding.missingRuntimes = ["vcrun2022"]
-        case .works, .secondTry, .needsInterfaceOff, .needsRuntime:
+        case .needsAVXOff where recipe.avx: ends = 5
+        case .works, .secondTry, .needsInterfaceOff, .needsRuntime, .needsAVXOff:
             good = true
             picture = 12
         case .worksLate:
@@ -173,6 +180,9 @@ struct Show {
             finding.messages = ["-d3d12, -d3d11, -vulkan, -opengl mutually exclusive"]
         case .endsSilently: ends = 5
         case .endsLate: ends = 50
+        case .illegalInstruction:
+            ends = 5
+            finding.illegalInstruction = recipe.avx
         case .crashes:
             ends = 8
             report = 8
@@ -350,6 +360,7 @@ final class Journey {
         }
         var quietlyAgain = false, looksCloser = false, sameWayAgain = 0
         var lookedAtProven: String?
+        var waysWithoutAVX: Set<String> = []
         while true {
             guard played.starts.count < 30 else {
                 played.endless = true
@@ -376,6 +387,7 @@ final class Journey {
                 }
             }
             startsOn[way, default: 0] += 1
+            if !recipe.avx { waysWithoutAVX.insert(way) }
             let kind = once.isEmpty ? kind(way) : once.removeFirst()
             let show = Show(kind, start: startsOn[way]!, recipe: recipe)
             played.starts.append(.init(way: way, kind: kind, good: show.good))
@@ -438,7 +450,8 @@ final class Journey {
                 continue
             }
             let antiCheat = found == nil || !analysis.antiCheat.isEmpty
-            var before = StartFinding(messages: finding.messages, missingRuntimes: finding.missingRuntimes)
+            var before = StartFinding(messages: finding.messages, missingRuntimes: finding.missingRuntimes,
+                                       illegalInstruction: finding.illegalInstruction)
             (before.graphicsFailed, before.direct3D9Failed, before.layer) = (graphicsFailed, finding.direct3D9Failed, attempt.graphics)
             let decides = antiCheat ? NextStart.asBefore(StartDiagnosis.diagnose(before)) : found ?? []
             let index = automatic ? LaunchHealth.current(id, attempts).index : 0
@@ -476,6 +489,7 @@ final class Journey {
                 LaunchHealth.advance(id, attempts, to: other, ruledOut: ruledOut, locked: locked)
             case .giveUp:
                 LaunchHealth.startOver(id, attempts, locked: locked)
+                if let back = learned.withAVXBack(after: played.ways, withoutAVX: waysWithoutAVX) { LearnedFixes.keep(back, for: id) }
                 played.gaveUp = true
                 return played
             }
