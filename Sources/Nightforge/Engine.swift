@@ -2635,9 +2635,9 @@ enum Engine {
 
     /// The Saved/Config folders under the prefix's AppData/Local that belong to a project: the ones
     /// there already (the game has run), any player's; before its first start the one under the
-    /// program's name for this Mac's user. Most shipped games keep their files there, not in the game
-    /// folder (Hogwarts Legacy, ABZU: the warning came with the lists in the game folder cleared).
-    static func unrealUserConfigs(project: URL, prefix: URL, user: String = NSUserName()) -> [URL] {
+    /// program's name for the games' Windows user (`user`; nil: SaveTransfer.Places.gamesUser). Most shipped games keep
+    /// their files there, not in the game folder (Hogwarts Legacy, ABZU: the warning came with the lists in the game folder cleared).
+    static func unrealUserConfigs(project: URL, prefix: URL, user: String? = nil) -> [URL] {
         let fm = FileManager.default
         let users = prefix.appendingPathComponent("drive_c/users", isDirectory: true)
         let names = unrealSavedNames(project)
@@ -2647,7 +2647,7 @@ enum Engine {
                 .filter { fm.fileExists(atPath: $0.path) }
         }
         if !found.isEmpty { return found.map { $0.appendingPathComponent("Config", isDirectory: true) } }
-        let local = users.appendingPathComponent("\(user)/AppData/Local", isDirectory: true)
+        let local = users.appendingPathComponent("\(user ?? SaveTransfer.Places.gamesUser(in: prefix))/AppData/Local", isDirectory: true)
         guard let first = names.first, fm.fileExists(atPath: local.path) else { return [] }
         return [local.appendingPathComponent("\(first)/Saved/Config", isDirectory: true)]
     }
@@ -3730,8 +3730,15 @@ enum Engine {
     /// its manifest and files go, and Steam simply finds it not installed when it starts again.
     /// The game stays in the Steam library, and saves outside the game folder are untouched.
     static func uninstall(appID: Int, installDir: URL, wine: URL) async throws {
-        try await stopSteam(wine, reason: "a game is removed, Steam starts again after it")
+        try await stopSteam(wine, endWait: filesEndWait, reason: "a game is removed, Steam starts again after it")
         defer { try? startSteam(wine, arguments: ["-silent"]) }
+        try await removeGame(appID: appID, installDir: installDir, steamRoot: steamRoot, bottle: bottle) { await steamStillThere() }
+    }
+
+    /// The removal once Steam was asked to end, for both Steams. `stillThere` is asked right before the first file goes
+    /// (steamStillThere): a Steam that didn't end, or can't be told to have, keeps the game as it is.
+    static func removeGame(appID: Int, installDir: URL, steamRoot: URL, bottle: Bottle, stillThere: () async -> DriveError?) async throws {
+        if let still = await stillThere() { throw still }
         // The game's own library folder (steamapps/common/<folder>), which may be an extra one.
         let library = installDir.deletingLastPathComponent().deletingLastPathComponent()
         try removeGameFiles(appID: appID, installDirName: installDir.lastPathComponent, steamapps: library)

@@ -996,6 +996,14 @@ struct D3DMetalTest {
         check(["Windows", "WindowsNoEditor"].allSatisfy {
             text(firstLocal.appendingPathComponent("HogwartsLegacy/Saved/Config/\($0)/Engine.ini")) == "[SystemSettings]\nr.WarnOfBadDrivers=0\n"
         }, "a first start gets both folders")
+        // A prefix begun with winecx: its user is "crossover", and the first start looks there, not under this Mac's.
+        let winecx = fresh(work, "unreal-prefix-winecx")
+        let winecxLocal = winecx.appendingPathComponent("drive_c/users/crossover/AppData/Local")
+        try? fm.createDirectory(at: winecxLocal, withIntermediateDirectories: true)
+        Engine.clearUnrealDriverDenyList(installDir: hogwarts, prefix: winecx)
+        check(["Windows", "WindowsNoEditor"].allSatisfy {
+            text(winecxLocal.appendingPathComponent("HogwartsLegacy/Saved/Config/\($0)/Engine.ini")) == "[SystemSettings]\nr.WarnOfBadDrivers=0\n"
+        }, "a first start in a prefix begun with winecx too")
         // A Config folder without the game's own yet (its crash reporter's, 24.12.2026) says nothing about Unreal 4 or 5: both.
         let reporter = fresh(work, "unreal-prefix-reporter")
         let reporterConfig = reporter.appendingPathComponent("drive_c/users/player/AppData/Local/HogwartsLegacy/Saved/Config")
