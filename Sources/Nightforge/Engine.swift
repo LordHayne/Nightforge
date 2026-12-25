@@ -2761,7 +2761,7 @@ enum Engine {
         Set(executableFiles(in: dir).map(\.lastPathComponent)).sorted()
     }
 
-    private static func executableFiles(in dir: URL) -> [URL] {
+    static func executableFiles(in dir: URL) -> [URL] {
         guard let files = FileManager.default.enumerator(
             at: dir, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles, .skipsPackageDescendants]
         ) else { return [] }

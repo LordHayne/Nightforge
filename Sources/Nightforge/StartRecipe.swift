@@ -187,6 +187,16 @@ struct StartRecipe: Codable, Equatable {
             return changed
         }
 
+        /// The same with Rosetta's AVX hint back on; nil when it wasn't off. For a game that says it needs it (AVXNeed), and
+        /// once every way was tried without it and none brought a picture: it didn't help, and no later start should lack it.
+        var withAVXBack: Learned? {
+            guard noAVX else { return nil }
+            var changed = self
+            changed.noAVX = false
+            changed.steps.removeAll { $0 == StartDiagnosis.illegalInstructionRule }
+            return changed
+        }
+
         /// For the log: "DLLs off nvapi64, nvngx; runtimes vcrun2019; without AVX (nvidia-interface, missing-runtime)".
         var summary: String {
             var parts: [String] = []

@@ -6306,7 +6306,7 @@ final class LibraryModel: ObservableObject {
                 }
                 // What earlier starts taught about this game (LearnedFixes.learned), read once per start: its
                 // runtimes are set up here, and with the way and the profile it makes the start's recipe below.
-                let learned = LearnedFixes.learned(game.gameID)
+                let learned = await learnedForStart(game, antiCheat: analysis?.antiCheat.isEmpty == false)
                 if let runner {
                     await installRuntimes(for: game, profile: profile, analysis: analysis, learned: learned.runtimes,
                                           wine: URL(fileURLWithPath: runner), showStatus: true)
@@ -7003,10 +7003,13 @@ final class LibraryModel: ObservableObject {
                     LadderGrowth.keep(grown.added, for: game.gameID)
                     GameLog.note(LadderGrowth.line(game.name, grown))
                 }
+                // Without AVX only where the game doesn't say that it needs it (its programs are read just then).
+                let needsAVX = !antiCheat && recipe.avx && decides.contains { $0.remedy == .noAVX } ? await saysItNeedsAVX(game) : false
+                if needsAVX { GameLog.note("\(game.name) says it needs AVX: no start without it") }
                 var next = NextStart.after(NextStart.Failed(
                     // Locked: a ladder of the way it's on – nothing to move on to.
                     ladder: !onLadder ? [] : wayLocked ? [attempts[index]] : attempts, index: wayLocked ? 0 : index, proven: proven, learned: learned, recipe: recipe,
-                    found: decides, antiCheat: antiCheat,
+                    needsAVX: needsAVX, found: decides, antiCheat: antiCheat,
                     againSoFar: sameWayAgain, filesFixed: filesFixed, look: look))
                 let ruledOut = onLadder && !wayLocked ? NextStart.ruledOut(by: decides, in: attempts, at: index) : []
                 if onLadder { next = LaunchHealth.within(startedWays, next: next, game.gameID, attempts, ruledOut: ruledOut, locked: wayLocked) }
@@ -7111,6 +7114,10 @@ final class LibraryModel: ObservableObject {
                 case .giveUp:
                     noteFailed()
                     LaunchHealth.startOver(game.gameID, attempts, locked: wayLocked)
+                    if let back = learned.withAVXBack {
+                        LearnedFixes.keep(back, for: game.gameID)
+                        GameLog.note("\(game.name): no way brought a picture without AVX either – the next start has it again")
+                    }
                     // One way only (Vulkan, DirectX 12): what the game draws with says more than a layer.
                     let tried = wayLocked && !attempts.isEmpty ? [attempts[index].label]
                         : attempts.count > 1 ? attempts.map(\.label) : [analysis?.summary ?? attempts.first?.label ?? ""]
@@ -7127,6 +7134,21 @@ final class LibraryModel: ObservableObject {
             // Not behind it once a new start has the curtain: its page would take that start's place.
             if !Task.isCancelled { stepBack(behind: game, behavior) }
         }
+    }
+
+    /// What earlier starts taught about the game (LearnedFixes.learned) – without "no AVX" where the game says it needs it
+    /// (AVXNeed): it would only refuse to start.
+    private func learnedForStart(_ game: Game, antiCheat: Bool) async -> StartRecipe.Learned {
+        let learned = LearnedFixes.learned(game.gameID)
+        guard !antiCheat, let back = learned.withAVXBack, await saysItNeedsAVX(game) else { return learned }
+        LearnedFixes.keep(back, for: game.gameID)
+        GameLog.note("\(game.name) says it needs AVX: it starts with it again")
+        return back
+    }
+
+    private func saysItNeedsAVX(_ game: Game) async -> Bool {
+        let installDir = game.installDir
+        return await Task.detached(priority: .userInitiated) { AVXNeed.isSaid(in: installDir) }.value
     }
 
     /// Runtimes the profile asks for and those an earlier start turned out to need (`learned`:
