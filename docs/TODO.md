@@ -37,6 +37,31 @@ fragen) folgen als eigene 0.4.x. Die 40 geprüften Spiele aus `ENTWURF-SMARTER-S
       Programm. Offen nur `way-check.exe` und `game-start.exe`: Die baut GitHub nach dem Merge, ihre Bot-PRs müssen vor dem Tag in `main`.
 - [ ] Volle Kette, Probelauf von `release.yml`, dann Thomas' Ja zu Push, Merge und Tag.
 
+## God of War bricht in großen Szenen ein (Fernsehrunde 25.12. 00:20 bis 01:22, `claude/gow-leistung-04`)
+
+Ab 01:01 fiel God of War von 60 auf 28 bis 54 Bilder je Minute (Kampf gegen Thor), in der Zwischensequenz danach auf rund 6. Vorher 40 Minuten fast ohne langes Bild.
+
+- [ ] **Belegt: D3DMetal 3.0 sagt den Spielen Falsches über den Grafikspeicher.** Eigene Probe in einem Wegwerf-Prefix, Mac mit 24 GB: Budget 36,4 GB (Metals
+      Arbeitsmenge doppelt gezählt), der Verbrauch ist auf 32 Bit abgeschnitten und beginnt alle 4 GB wieder bei 0. God of War rechnet jedes Bild
+      `0,75 × Budget − übriger Verbrauch` für seine Texturen, höchstens 8 GB (im Programmtext gelesen): Mit diesen Zahlen kommt immer der Höchstwert heraus, egal wie
+      voll der Mac ist. D3DMetal 4.0b3 zählt den Verbrauch richtig (Programmtext).
+      **Behoben** in `wrapper/d3dmetal-memory.m`, für jedes Spiel auf D3DMetal ohne Anti-Cheat: der wahre Verbrauch, und als Budget das, was der Mac nach macOS und dem
+      eigenen Speicher des Spiels übrig hat, nie über Metals Arbeitsmenge und nie unter ihrer Hälfte. In der Probe 18,2 GB, der Verbrauch zählt über 4 GB weiter. Weg zurück:
+      `d3dmetal.memory` = false. Reihe `D3DMetalMemoryTest`. In keinem Spiel gelaufen, auf 4.0b3 auch die Probe nicht.
+- [ ] **Nicht belegt: dass der volle Speicher die 6 Bilder gemacht hat.** Dafür spricht der steigende Auslagerungsspeicher (2,1 auf 2,5 GB). Dagegen spricht, dass die GPU-Zeit fast
+      so lang war wie das Bild (153 bis 161 von 150 bis 167 ms): So sieht auch eine Szene aus, die zu teuer ist. Beides kann zusammenkommen. Netzteil (100 W, Akku blieb bei 80 %)
+      und Shader scheiden für die Einbrüche aus.
+- [x] **Die Messung trennt das jetzt** (`gameTest.playFrames`, `wrapper/frame-watch.m`): je Minute Grafikspeicher und Budget, Speicher des Spiels, freier Speicher, von der Platte geholt und
+      dorthin gelegt, dazu die Zeit, die macOS zum Bereitstellen braucht; je langem Bild das von der Platte Geholte. Viel zurückgeholt in den langsamen Minuten: Speicher. Nichts: Szene zu teuer.
+- [x] **Mechanismus für eine zu langsame Sitzung** (`SlowPlay.swift`, `"whenSlow": true` in `iniSettings`): Lagen drei Minuten unter 85 % des Limits, bekommt die Einstellungsdatei beim
+      nächsten Start einmal die leichteren Werte aus dem Profil, nach einer Kopie, und nur wo der Spieler nichts geändert hat. Zählt auch, wenn der Spieler das Limit selbst gewählt hat.
+      Noch wirkungslos: Kein Profil nutzt ihn. Welche Werte God of War helfen, muss erst gemessen werden.
+- [ ] **Messstarts, sobald Thomas schläft** (vorher Spielstände und `settings.ini` sichern, danach zurücklegen; die Spielstände von 01:03 bis 01:22 liegen an den schweren Stellen). Jeweils dieselbe Stelle:
+      1. `d3dmetal.memory` aus, 2. an, 3. wieder aus. Dabei auf das Bild achten: Bleiben Texturen länger unscharf? 4. einzeln eine Stufe tiefer: `ShadowQuality`, `AtmosphereQuality`, `ReflectionQuality`, `TesselationQuality`
+      (`LightingQuality` steht schon auf „Low“), 5. `DynamicScalingMode=FPS_60`. Erwartung an 5 gering: „Performance“ rechnet am Fernseher schon mit 960×540, und am Titelbild kostete die volle
+      Auflösung nur 15,6 statt 13,2 ms. Der Eintrag `claude/grafikstufe-eintrag-04` („High“, auch das Licht) hat nach diesem Abend zu wenig Reserve und geht so nicht auf `main`.
+- [ ] Das Knattern im selben Lauf mitmessen (Abschnitt „God of War am TCL“). Am 25.12. nicht gemessen.
+
 ## Spiele im Fenster 1024×768 am Fernseher (24.12. 21:33 und 21:36, eingespielt e6064e0f)
 
 God of War und Hogwarts Legacy standen klein oben links, die Menüleiste war zu sehen. Behoben auf `claude/vollbild-sitzung-04`, eingespielt am 24.12. 21:51 (54bc4b48) und am Fernseher bestätigt.

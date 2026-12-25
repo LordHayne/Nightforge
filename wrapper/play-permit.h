@@ -10,6 +10,7 @@
 #define NIGHTFORGE_PLAY_CLEAR 4    // takes Wine's own picture of the window away where the game's covers it
 #define NIGHTFORGE_PLAY_FRAMES 8   // measuring: each frame's time on the screen and the shaders built meanwhile (frame-watch.m)
 #define NIGHTFORGE_PLAY_DIRECT 16  // a 10-bit picture of D3DMetal's in the order macOS shows Direct, blue first
+#define NIGHTFORGE_PLAY_MEMORY 32  // D3DMetal's word on the graphics memory put right (d3dmetal-memory.m)
 
 // What the permit file allows the program this process runs, 0 for nothing: no file (a game with an anti-cheat or a
 // cheat protection of its own never gets one), another game's folder, or a process Wine hasn't named yet. The file is
