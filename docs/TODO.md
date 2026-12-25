@@ -37,9 +37,9 @@ fragen) folgen als eigene 0.4.x. Die 40 geprüften Spiele aus `ENTWURF-SMARTER-S
 
 ## Spiele im Fenster 1024×768 am Fernseher (24.12. 21:33 und 21:36, eingespielt e6064e0f)
 
-God of War und Hogwarts Legacy standen klein oben links, die Menüleiste war zu sehen. Behoben auf `claude/vollbild-sitzung-04`, noch nicht eingespielt.
+God of War und Hogwarts Legacy standen klein oben links, die Menüleiste war zu sehen. Behoben auf `claude/vollbild-sitzung-04`, eingespielt am 24.12. 21:51 (54bc4b48) und am Fernseher bestätigt.
 
-- [ ] **Ursache: Nightforge hielt eine alte Wine-Sitzung für frisch.** Wine merkt sich die Bildschirme, mit denen seine Sitzung beginnt. 21:30:53 weckte die erste Eingabe
+- [x] **Ursache: Nightforge hielt eine alte Wine-Sitzung für frisch.** Wine merkt sich die Bildschirme, mit denen seine Sitzung beginnt. 21:30:53 weckte die erste Eingabe
       Steam, nur das MacBook war da. 21:31:07 kam der Fernseher, 21:31:11 mit 4K. Erst 21:31:23, nach der langen Pause von 30 s, sah Nightforge die Sitzung zum ersten Mal und
       schrieb ihr den Fernseher zu. Beim Spielstart fehlte deshalb der Neustart „the screens changed since the session began“, der um 16:28 noch kam. Die Prüfung ist vom 1.11.,
       getroffen hat es erst, seit Steam mit der ersten Eingabe aufwacht (`ReturnWatch`, f3f53566): Auch 4ce468e9 hat den Fehler. Behoben: `GameDisplay.wineSessionBegins`
@@ -51,6 +51,19 @@ God of War und Hogwarts Legacy standen klein oben links, die Menüleiste war zu 
       Auftrag mit Tests für beide Arten von Prefix.
 - [ ] Nach dem Einspielen am Fernseher: Nightforge mit ausgeschaltetem Fernseher offen lassen, Eingabe, Fernseher an, Spiel starten. Im Protokoll muss vor dem Spiel
       „the screens changed since the session began“ stehen und das Spiel den ganzen Bildschirm füllen.
+
+## Fernsehabend mit `54bc4b48` (24.12. ab 21:51 bis 25.12. 01:25), aus dem Protokoll
+
+Was das Protokoll zeigt. Wie es aussah und klang, sagt nur Thomas.
+
+- [x] **Spiele füllen den Fernseher:** God of War zweimal und Hogwarts Legacy mit einem Fenster von 1920×1080 auf 1920×1080 (vorher 1024×768).
+- [x] **4K kommt vor der Eröffnung und ohne Frage**, dreimal: „the signal is the same as before“. Beim Beenden ist das alte Bild zurück, auch das Dock.
+- [x] **Eröffnung auf dem Fernseher** nach 3,0 bis 3,1 Sekunden, dreimal, sobald das Bild steht.
+- [x] **Die Seite, die God of War öffnet, wartet im Menü des Spiels**, zweimal, der Browser kam nicht davor.
+- [x] **Menü im Spiel mit dem Controller:** geöffnet, zurück, „Spiel beenden“ mit Nachfrage. Danach Nightforge über das Ein/Aus-Menü beendet, davor einmal darüber neu gestartet.
+- [ ] **Start bei schlafendem Bildschirm** (22:24, niemand am Mac): 4K schlug fehl und wurde nicht nachgeholt, die Eröffnung lief im Dunkeln. Um 00:19 stand noch 1080p da, erst
+      „Nightforge neu starten“ half. In Arbeit auf `claude/konsole-rest-04`: warten, bis der Bildschirm wach ist.
+- [ ] **God of War ruckelt in der Höhle mit den Lagerfeuern** (15 bis 20 Bilder, Zwischensequenz danach etwa 6): in Arbeit auf `claude/gow-leistung-04`.
 
 ## Fernsehrunde am neuen Fernseher (Thomas 24.12., ab 15:51, eingespielt 5597ac6b)
 

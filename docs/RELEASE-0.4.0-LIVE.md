@@ -23,6 +23,9 @@ mit dem Controller wieder aufwecken; ein kostenloses Spiel im Browser holen und 
 
 ## Coordinator, aus dem Protokoll dieser Runde
 
+Aus dem Abend vom 24.12. (54bc4b48, `TODO.md` › Fernsehabend) sind im Protokoll schon zu sehen: Schritt 1 ohne das Anstecken, Schritt 3, Schritt 4 und Schritt 5. Thomas
+muss dazu nur noch sagen, ob es gut aussah. Offen bleiben 2, 6 und 7.
+
 - [ ] Zu 1 und 7: „a TV is connected, it starts by itself“ und „sound to the TV's output“ (beides schon am 23.12. im Protokoll), neu „Console mode off: sound back to“
       (J3, J5). Die Frage „Konsolenmodus?“ beim Anstecken (J2) kommt hier nicht, weil der Schalter an ist; ihre Regel hält `ConsoleModeTest`.
 - [ ] Zu 3 bis 5: Vorhang bis zum ersten Bild; nach dem Spiel ganzer Bildschirm (J1); Zeiger weggeräumt oder dem Spiel überlassen (J4); bei Hogwarts „Full screen
