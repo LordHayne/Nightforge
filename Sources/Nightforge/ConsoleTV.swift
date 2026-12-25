@@ -68,6 +68,7 @@ extension LibraryModel {
         pictureCountdown?.cancel()
         pictureCountdown = nil
         asksForPicture = false
+        opensAfterPicture = false  // or it played after some later question, hours on
         // The quit takes the old one back anyway (GameDisplay.quitting); here for one that doesn't go through.
         if !GameDisplay.gameRuns { TVPicture.back("the question was closed") }
     }

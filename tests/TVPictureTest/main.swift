@@ -364,8 +364,10 @@ struct TVPictureTest {
         await ask()
         check(model.pictureCountdown != nil && tv.now == uhd60, "the question is on its way")
         model.asksForPicture = true  // it stands (its wait for Nightforge in front doesn't end in a test)
+        model.opensAfterPicture = true  // it held up the opening
         model.closeAllSheets()
         check(model.pictureCountdown == nil && !model.asksForPicture, "a quit closes it")
+        check(!model.opensAfterPicture, "… and the opening it held up: not after another question, if the quit doesn't go through")
         check(!TVSettings.pictureSeen(uhd60.name, key) && TVSettings.refusedPictures(key).isEmpty, "and is no answer: nothing kept")
         check(tv.now == hd, "the old picture back")
         await ask()
