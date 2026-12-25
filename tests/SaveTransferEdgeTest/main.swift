@@ -1,6 +1,7 @@
 // Moving saves between a game's two versions where it's easy to get wrong: folders with spaces and umlauts, a
-// step that fails halfway, a backup folder that's already there. tests/MacVersionTest and tests/ProfileFilesTest
-// hold the everyday cases. tests/SaveTransferEdgeTest/run.sh
+// step that fails halfway, a backup folder that's already there, every kind of Wine prefix there is, saves an earlier
+// Nightforge put where no game looks. tests/MacVersionTest and tests/ProfileFilesTest hold the everyday cases.
+// tests/SaveTransferEdgeTest/run.sh
 import Foundation
 
 @main
@@ -21,6 +22,11 @@ struct SaveTransferEdgeTest {
         fileWhereAFolderIs()
         firstAndLaterStarts()
         allOrNone()
+        gamesUser()
+        everyPrefix()
+        wrongPlaceBefore()
+        oneMoreLook()
+        savesOverALink()
         print(failures == 0 ? "✓ Saves in odd places" : "\(failures) failed")
         exit(failures == 0 ? 0 : 1)
     }
@@ -89,11 +95,194 @@ struct SaveTransferEdgeTest {
         defer { world.cleanUp() }
         let defaults = TestDefaults.suite("saves-start")
         world.write("win", to: world.windows.appendingPathComponent("a.sav"))
-        check(SaveTransfer.isSwitch(appID: 7, platform: .mac, defaults: defaults), "Nightforge hasn't seen it: counts as a switch")
+        check(SaveTransfer.isSwitch(appID: 7, platform: .mac, places: world.places, defaults: defaults), "Nightforge hasn't seen it: counts as a switch")
         check(SaveTransfer.beforeStart(appID: 7, platform: .mac, rules: world.rules, places: world.places, defaults: defaults) == 1, "the first start takes the save along")
-        check(!SaveTransfer.isSwitch(appID: 7, platform: .mac, defaults: defaults), "then it's the version last played")
+        check(!SaveTransfer.isSwitch(appID: 7, platform: .mac, places: world.places, defaults: defaults), "then it's the version last played")
         world.write("win2", to: world.windows.appendingPathComponent("b.sav"))
         check(SaveTransfer.beforeStart(appID: 7, platform: .mac, rules: world.rules, places: world.places, defaults: defaults) == 0, "the next start of the same version copies nothing")
-        check(SaveTransfer.isSwitch(appID: 7, platform: .windows, defaults: defaults), "the other version is a switch")
+        check(SaveTransfer.isSwitch(appID: 7, platform: .windows, places: world.places, defaults: defaults), "the other version is a switch")
+    }
+
+    // MARK: Which Windows user folder is the games'
+
+    /// The kinds of prefix a player can have. winecx calls the Windows user "crossover", Wine before it the player's name.
+    enum Kind: CaseIterable {
+        case oldLinked, oldNotYetLinked, twoFolders, crossoverAlone, linkFromAnotherMac, deadLink, none
+
+        /// Where the games keep their files in it.
+        var user: String {
+            switch self {
+            case .oldLinked, .oldNotYetLinked, .deadLink: return "Jörg"
+            case .linkFromAnotherMac: return "Vorher"
+            case .twoFolders, .crossoverAlone, .none: return "crossover"
+            }
+        }
+
+        func make(in prefix: URL) {
+            let fm = FileManager.default, users = prefix.appendingPathComponent("drive_c/users", isDirectory: true)
+            func folder(_ name: String) { try? fm.createDirectory(at: users.appendingPathComponent(name), withIntermediateDirectories: true) }
+            func link(to name: String) { try? fm.createSymbolicLink(atPath: users.appendingPathComponent("crossover").path, withDestinationPath: name) }
+            switch self {
+            case .oldLinked: folder("Jörg"); link(to: "Jörg")
+            case .oldNotYetLinked: folder("Jörg")
+            case .twoFolders: folder("Jörg"); folder("crossover")
+            case .crossoverAlone: folder("crossover")
+            case .linkFromAnotherMac: folder("Vorher"); link(to: "Vorher")
+            case .deadLink: folder("Jörg"); link(to: "gone")
+            case .none: break
+            }
+        }
+    }
+
+    /// The places as Nightforge finds them by itself: no user named.
+    static func found(in world: SaveWorld) -> SaveTransfer.Places {
+        SaveTransfer.Places(prefix: world.places.prefix, macHome: world.places.macHome, macUser: "Jörg")
+    }
+
+    static func windowsSaves(_ world: SaveWorld, user: String) -> URL {
+        world.places.prefix.appendingPathComponent("drive_c/users/\(user)/AppData/Roaming/Spiel ü/Saves", isDirectory: true)
+    }
+
+    static func gamesUser() {
+        for kind in Kind.allCases {
+            let world = SaveWorld()
+            defer { world.cleanUp() }
+            kind.make(in: world.places.prefix)
+            let places = found(in: world)
+            check(places.windowsUser == kind.user, "\(kind): the games' folder is \(kind.user), not \(places.windowsUser)")
+            check(SaveTransfer.Places.ofGames(prefix: world.places.prefix, userName: "Jörg").windowsUser == kind.user, "\(kind): the same for the screen size")
+            check((places.beside?.windowsUser == "Jörg") == (kind == .twoFolders), "\(kind): a second folder only where there are two (\(places.beside?.windowsUser ?? "none"))")
+        }
+        // A link out of the prefix: nothing is read or written there.
+        let world = SaveWorld()
+        defer { world.cleanUp() }
+        let users = world.places.prefix.appendingPathComponent("drive_c/users", isDirectory: true)
+        let outside = world.root.appendingPathComponent("elsewhere", isDirectory: true)
+        try? FileManager.default.createDirectory(at: users, withIntermediateDirectories: true)
+        try? FileManager.default.createDirectory(at: outside, withIntermediateDirectories: true)
+        try? FileManager.default.createSymbolicLink(at: users.appendingPathComponent("crossover"), withDestinationURL: outside)
+        check(SaveTransfer.windowsRoot("WinAppDataRoaming", found(in: world)) == nil, "a user folder outside the prefix is left alone")
+        check(SaveTransfer.Places().windowsUser == SaveTransfer.Places.gamesUser(in: Engine.prefix), "without a word about the user it's the games'")
+    }
+
+    /// Both ways in every kind of prefix: the saves come from and go to the folder the games use, and one with saves stays.
+    static func everyPrefix() {
+        for kind in Kind.allCases {
+            let world = SaveWorld()
+            defer { world.cleanUp() }
+            kind.make(in: world.places.prefix)
+            let places = found(in: world), games = windowsSaves(world, user: kind.user)
+            world.write("mac", to: world.mac.appendingPathComponent("a.sav"), age: 60)
+            check(SaveTransfer.carryOver(to: .windows, rules: world.rules, places: places) == 1
+                  && world.read(games.appendingPathComponent("a.sav")) == "mac", "\(kind): the Mac's save arrives where the game looks")
+            check(kind.user == "Jörg" || !FileManager.default.fileExists(atPath: windowsSaves(world, user: "Jörg").path), "\(kind): and nowhere else")
+
+            // Played on with the Windows version: a full folder is full, whatever way leads to it.
+            world.write("windows", to: games.appendingPathComponent("a.sav"))
+            world.write("second", to: games.appendingPathComponent("b.sav"))
+            world.write("other", to: world.mac.appendingPathComponent("c.sav"), age: 60)
+            check(SaveTransfer.carryOver(to: .windows, rules: world.rules, places: places) == 0
+                  && world.read(games.appendingPathComponent("a.sav")) == "windows"
+                  && !FileManager.default.fileExists(atPath: games.appendingPathComponent("c.sav").path), "\(kind): a folder with saves takes none in")
+            check(SaveTransfer.newerElsewhere(to: .mac, rules: world.rules, places: places) != nil, "\(kind): the newer Windows saves are seen from the Mac version")
+            check(SaveTransfer.newerElsewhere(to: .windows, rules: world.rules, places: places) == nil, "\(kind): nothing to ask the other way")
+            let taken = (try? SaveTransfer.takeNewer(to: .mac, rules: world.rules, places: places, backup: world.backup)) ?? -1
+            check(taken == 2 && world.read(world.mac.appendingPathComponent("a.sav")) == "windows"
+                  && world.read(world.backup.appendingPathComponent("WinAppDataRoaming/Spiel ü/Saves/c.sav")) == "other",
+                  "\(kind): taken over, the Mac's own in the backup (\(taken))")
+        }
+    }
+
+    // MARK: Saves put in the wrong place by 0.3.7 and before
+
+    /// A prefix begun with winecx, where Nightforge had put the Mac's saves under the player's name.
+    static func wrongPlace(_ body: (SaveWorld, _ games: URL, _ wrong: URL, UserDefaults) -> Void) {
+        let world = SaveWorld()
+        defer { world.cleanUp() }
+        Kind.crossoverAlone.make(in: world.places.prefix)
+        let defaults = TestDefaults.suite("wrong-\(UUID().uuidString)")
+        defaults.set("windows", forKey: "saves.lastVersion.7")  // as 0.3.7 noted it, without the user it looked under
+        let wrong = windowsSaves(world, user: "Jörg")
+        world.write("mac", to: wrong.appendingPathComponent("a.sav"), age: 600)
+        body(world, windowsSaves(world, user: "crossover"), wrong, defaults)
+        check(world.read(wrong.appendingPathComponent("a.sav")) == "mac", "what lies in the wrong place stays there")
+    }
+
+    static func start(_ platform: Platform, _ world: SaveWorld, _ defaults: UserDefaults) -> Int {
+        SaveTransfer.beforeStart(appID: 7, platform: platform, rules: world.rules, places: found(in: world), defaults: defaults)
+    }
+
+    static func wrongPlaceBefore() {
+        // Nothing where the game looks, and the Mac's saves gone since: the copy in the wrong place is the last one.
+        wrongPlace { world, games, _, defaults in
+            check(start(.windows, world, defaults) == 1 && world.read(games.appendingPathComponent("a.sav")) == "mac", "the Windows version gets it")
+            try? FileManager.default.removeItem(at: games)
+            check(start(.windows, world, defaults) == 0 && !FileManager.default.fileExists(atPath: games.path),
+                  "once: saves the player deletes after that don't come back")
+        }
+        wrongPlace { world, games, _, defaults in
+            check(start(.mac, world, defaults) == 1 && world.read(world.mac.appendingPathComponent("a.sav")) == "mac", "or the Mac version")
+            check(!FileManager.default.fileExists(atPath: games.path), "and the Windows version's folder isn't touched for it")
+        }
+        // The Mac still has its saves, played on since: those go, not the old copy.
+        wrongPlace { world, games, _, defaults in
+            world.write("mac, later", to: world.mac.appendingPathComponent("a.sav"), age: 60)
+            check(start(.windows, world, defaults) == 1 && world.read(games.appendingPathComponent("a.sav")) == "mac, later", "the Mac's newer save goes first")
+        }
+        // The game began anew where it looks: its saves stay, whatever their age.
+        for age in [30.0, 6000] {
+            wrongPlace { world, games, _, defaults in
+                world.write("begun anew", to: games.appendingPathComponent("a.sav"), age: age)
+                check(start(.windows, world, defaults) == 0 && world.read(games.appendingPathComponent("a.sav")) == "begun anew", "a save the game made stays (\(Int(age)) s)")
+            }
+        }
+        // Files the other side doesn't have aren't mixed in.
+        wrongPlace { world, games, wrong, defaults in
+            world.write("old", to: wrong.appendingPathComponent("z.sav"), age: 600)
+            world.write("begun anew", to: games.appendingPathComponent("a.sav"))
+            _ = start(.windows, world, defaults)
+            check(!FileManager.default.fileExists(atPath: games.appendingPathComponent("z.sav").path), "two states of a game are never mixed")
+        }
+    }
+
+    /// The first start since Nightforge looks in the right folder counts as a switch once, and only where it looked wrong before.
+    static func oneMoreLook() {
+        wrongPlace { world, games, _, defaults in
+            check(SaveTransfer.isSwitch(appID: 7, platform: .windows, places: found(in: world), defaults: defaults), "the same version again, but the last look was in the wrong place")
+            _ = start(.windows, world, defaults)
+            check(!SaveTransfer.isSwitch(appID: 7, platform: .windows, places: found(in: world), defaults: defaults), "after that it's a start like any other")
+            check(SaveTransfer.isSwitch(appID: 7, platform: .mac, places: found(in: world), defaults: defaults), "a real switch stays one")
+        }
+        for kind in [Kind.oldLinked, .oldNotYetLinked] {
+            let world = SaveWorld()
+            defer { world.cleanUp() }
+            kind.make(in: world.places.prefix)
+            let defaults = TestDefaults.suite("right-\(UUID().uuidString)")
+            defaults.set("windows", forKey: "saves.lastVersion.7")
+            world.write("mac", to: world.mac.appendingPathComponent("a.sav"))
+            check(!SaveTransfer.isSwitch(appID: 7, platform: .windows, places: found(in: world), defaults: defaults) && start(.windows, world, defaults) == 0,
+                  "\(kind): it always looked right there, nothing new happens")
+        }
+    }
+
+    // MARK: A save folder moved elsewhere, with a link in its place
+
+    static func savesOverALink() {
+        let world = SaveWorld()
+        defer { world.cleanUp() }
+        let moved = world.root.appendingPathComponent("Externe Platte/Spielstände", isDirectory: true)
+        world.write("mine", to: moved.appendingPathComponent("a.sav"), age: 60)
+        try? FileManager.default.createDirectory(at: world.mac.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? FileManager.default.createSymbolicLink(at: world.mac, withDestinationURL: moved)
+        world.write("theirs", to: world.windows.appendingPathComponent("b.sav"))
+        check(SaveTransfer.carryOver(to: .mac, rules: world.rules, places: world.places) == 0
+              && !FileManager.default.fileExists(atPath: moved.appendingPathComponent("b.sav").path), "a full folder behind a link isn't taken for an empty one")
+        check(SaveTransfer.newerElsewhere(to: .mac, rules: world.rules, places: world.places) != nil, "newer saves are asked about there too")
+        let taken = (try? SaveTransfer.takeNewer(to: .mac, rules: world.rules, places: world.places, backup: world.backup)) ?? -1
+        check(taken == 1 && world.read(moved.appendingPathComponent("b.sav")) == "theirs" && world.read(moved.appendingPathComponent("a.sav")) == nil
+              && world.read(world.backup.appendingPathComponent("WinAppDataRoaming/Spiel ü/Saves/a.sav")) == "mine", "and taken over behind the link, the old ones backed up")
+        check((try? FileManager.default.destinationOfSymbolicLink(atPath: world.mac.path)) != nil, "the link stays")
+        let around = ((try? FileManager.default.contentsOfDirectory(atPath: moved.deletingLastPathComponent().path)) ?? [])
+        check(around == ["Spielstände"], "nothing of the exchange lies around: \(around)")
     }
 }

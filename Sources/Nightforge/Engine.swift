@@ -2635,9 +2635,9 @@ enum Engine {
 
     /// The Saved/Config folders under the prefix's AppData/Local that belong to a project: the ones
     /// there already (the game has run), any player's; before its first start the one under the
-    /// program's name for this Mac's user. Most shipped games keep their files there, not in the game
-    /// folder (Hogwarts Legacy, ABZU: the warning came with the lists in the game folder cleared).
-    static func unrealUserConfigs(project: URL, prefix: URL, user: String = NSUserName()) -> [URL] {
+    /// program's name for the games' Windows user (`user`; nil: SaveTransfer.Places.gamesUser). Most shipped games keep
+    /// their files there, not in the game folder (Hogwarts Legacy, ABZU: the warning came with the lists in the game folder cleared).
+    static func unrealUserConfigs(project: URL, prefix: URL, user: String? = nil) -> [URL] {
         let fm = FileManager.default
         let users = prefix.appendingPathComponent("drive_c/users", isDirectory: true)
         let names = unrealSavedNames(project)
@@ -2647,7 +2647,7 @@ enum Engine {
                 .filter { fm.fileExists(atPath: $0.path) }
         }
         if !found.isEmpty { return found.map { $0.appendingPathComponent("Config", isDirectory: true) } }
-        let local = users.appendingPathComponent("\(user)/AppData/Local", isDirectory: true)
+        let local = users.appendingPathComponent("\(user ?? SaveTransfer.Places.gamesUser(in: prefix))/AppData/Local", isDirectory: true)
         guard let first = names.first, fm.fileExists(atPath: local.path) else { return [] }
         return [local.appendingPathComponent("\(first)/Saved/Config", isDirectory: true)]
     }
