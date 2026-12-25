@@ -249,6 +249,54 @@ the door!“ (Unity 5.6, Vorhersage `dxmt`, 23.12.) ist ein VR-Spiel und braucht
    seit dem letzten guten Lauf nichts geändert (derselbe Engine-Bau, derselbe Spielstand, dasselbe macOS), sagt ein kurzer Lauf
    nichts über den Weg. Der Engine-Bau ist schon vermerkt (`EngineRollback`), Spielstand und macOS nicht.
 
+## Entwurf zu Richtungsfrage 4: wann ein gelernter Weg neu antritt (25.12., nicht gebaut)
+
+Anlass ist REANIMAL: gelernt `dxmt -dx11`, obwohl D3DMetal seit der Behebung vom 23.12. läuft.
+
+**Heute, aus dem Quelltext.** Der gelernte Stand je Spiel (`LaunchHealth.State`: Leiter, Platz, bewährt, Rezept) steht über den
+Regeln. Ändern neue Regeln oder Hinweise die Leiter, bleibt ein Spiel, das schon lief, auf seiner alten (`ranOn`). Neu bewertet
+wird nur in vier Fällen: neuer Engine-Bau (`EngineRollback.needsWatch`, bei Fehlstart zurück auf den Bau davor), geändertes Rezept
+(`LaunchHealth.holds`), vier kurze Enden in Folge (`doubt`), und von Hand (Grafikweg sichern und zurück auf „Automatisch“, oder
+„von vorn“ nach einem Fehlstart). Keiner dieser Fälle bringt einen verlassenen Weg zurück. Warum ein Weg verlassen wurde, steht
+nur im Beweisbuch (`start-evidence.jsonl`: Weg, Engine-Bau, Nightforge-Version, Grund), nicht im Stand. Ein auf einem Mac
+getestetes Profil entscheidet den ersten Weg: REANIMAL hat in `profiles/mac.json` `graphics: dxmt`, mit der nächsten signierten
+Liste beginnen dort also auch neue Spieler auf DXMT. Der gelernte Stand gilt, solange die Leiter dieselbe bleibt oder nur hinten
+wächst (`LaunchHealth.saved`); jede andere Änderung der Leiter beginnt von vorn.
+
+**Vorschlag.** Eine Behebung gibt einem verlassenen Weg genau einen neuen Start.
+
+1. Auslöser ist eine Marke, die wir setzen, nicht eine Vermutung des Programms: eine kurze Liste „Behebungen“ in der signierten
+   Profil-Liste, je Eintrag die Grafikebene, woran das alte Scheitern zu erkennen ist (Ende oder Absturzbericht kurz nach dem Bild,
+   eine Regel der Diagnose) und ab welchem Bau sie gilt (Nightforge-Version oder Baustein). Beispiel: `gs-after-signal`,
+   `d3dmetal`, „Ende binnen 60 s nach dem Bild“, ab 0.4.0.
+2. Betroffen ist ein Spiel nur, wenn sein bewährter Weg nicht der erste seiner Leiter ist, im Beweisbuch ein Start auf einem Weg
+   davor so endete, wie die Marke es beschreibt, mit einem Bau vor der Marke, der Weg nicht aus anderem Grund ausgeschlossen ist
+   (`ruledOut`, etwa „braucht DirectX 12“) und die Marke für dieses Spiel noch nicht verbraucht ist.
+3. Beim nächsten „Spielen“ bekommt der frühere Weg einen Probestart. Der bewährte Weg behält Platz und Beleg. Trägt die Probe
+   (Bild und die übliche Wache), ist sie der neue bewährte Weg. Scheitert sie oder endet sie kurz nach dem Bild, startet Nightforge
+   im selben „Spielen“ wieder auf dem bewährten Weg, am Vorhang steht dabei „Noch ein Versuch …“ wie heute. In beiden Fällen ist
+   die Marke für das Spiel verbraucht.
+4. Nie bei von Hand gewähltem Grafikweg, bei Cheat-Schutz oder eigenem Launcher (dort startet Nightforge nicht still neu), wenn
+   ein Profil den Weg nennt, und nie im Spieletest.
+5. Ein neuer Baustein allein ist keine Marke. Sonst bekäme nach jedem Update jedes Spiel mit einem verlassenen Weg einen
+   Probestart, auch wenn der Weg aus gutem Grund verlassen wurde. Wer einen Baustein mit einer Behebung ausliefert, trägt die Marke
+   dazu ein.
+6. Für gelernte Abhilfen (Befund 8) dasselbe Muster: Die Marke nennt die Abhilfe, die sie überflüssig macht, ein Start ohne sie,
+   bei Fehlstart kommt sie zurück.
+
+**Kosten.** Im schlechten Fall ein Fehlstart je Spiel und Marke, den der Spieler am Vorhang sieht. **Was es am Lernen ändert:**
+ein neues Feld im Stand (verbrauchte Marken), ein neuer Zweig vor der Wahl des ersten Wegs, und das Beweisbuch entscheidet zum
+ersten Mal mit über den Weg des eigenen Spiels. Deshalb nicht gebaut.
+
+**Ohne das Lernen zu ändern, für REANIMAL:** Das Profil in `profiles/mac.json` nennt `dxmt` und gilt mit der nächsten signierten
+Liste für alle, die REANIMAL dann zum ersten Mal starten. Soll D3DMetal ihr erster Weg sein, muss der Eintrag vorher auf
+`d3dmetal` (oder `graphics` weg, dann gilt R1), sobald D3DMetal dort länger als die zweimal zwei Minuten vom 23.12. gezeigt ist.
+Einem Mac, der `dxmt -dx11` auf der Leiter von R1 gelernt hat, hilft das nicht: Die Leiter bleibt dieselbe, also bleibt der Stand
+(`LaunchHealth.saved`). Dort hilft nur der Probestart oder der Umweg von Hand.
+
+**Zu entscheiden (Thomas):** ob überhaupt; Marken von Hand oder jeder neue Baustein als Marke; ob der Vorhang den Probestart mit
+einer eigenen Zeile nennt.
+
 ## Geprüft und in Ordnung
 
 - Eine Wahl des Spielers (Grafikweg von Hand) wird von der Selbstheilung nie geändert.
