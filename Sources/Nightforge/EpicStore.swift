@@ -130,6 +130,25 @@ struct EpicInstall: Equatable {
         return URL(fileURLWithPath: path, isDirectory: true)
     }
 
+    /// Where the saves of a game that keeps them in its own folder are since the game was moved to another drive: `legendary
+    /// move` notes the game's new folder and leaves `save_path` at the old one (0.21.1: cli.py, move), so every sync went on
+    /// there – the cloud's saves came into a folder the game no longer reads, and its new ones never went up. nil when the
+    /// noted folder is the right one: in the game's folder, or not in one of Nightforge's folders for Epic games (`mac`: the
+    /// Mac's; on a drive DriveLibrary.epic).
+    static func movedSaveFolder(of appName: String, fromJSON json: Data, mac: URL = Legendary.gamesDir) -> URL? {
+        guard let noted = saveFolder(of: appName, fromJSON: json)?.standardizedFileURL.pathComponents,
+              let game = all(fromJSON: json)[appName]?.path.standardizedFileURL, !noted.starts(with: game.pathComponents) else { return nil }
+        let drive = DriveLibrary.epic(on: URL(fileURLWithPath: "/", isDirectory: true)).pathComponents.dropFirst()
+        for index in noted.indices.dropFirst() where noted[index] == game.lastPathComponent {
+            let base = noted[..<index]
+            // The noted path has its links followed (legendary's realpath).
+            guard base.elementsEqual(mac.standardizedFileURL.pathComponents) || base.elementsEqual(mac.resolvingSymlinksInPath().pathComponents)
+                || base.first == "/" && base.dropFirst().first == "Volumes" && base.suffix(drive.count).elementsEqual(drive) else { continue }
+            return noted[(index + 1)...].reduce(game) { $0.appendingPathComponent($1, isDirectory: true) }
+        }
+        return nil
+    }
+
     /// The version of everything installed, add-ons included.
     static func versions(fromJSON json: Data) -> [String: String] {
         guard let items = try? JSONSerialization.jsonObject(with: json) as? [String: [String: Any]] else { return [:] }
@@ -1150,6 +1169,11 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
         return noted()
     }
 
+    /// `moved`: the saves' new folder (EpicInstall.movedSaveFolder), which legendary notes for good with this.
+    nonisolated static func syncArguments(_ appName: String, _ direction: String, moved: URL?) -> [String] {
+        ["sync-saves", appName, "-y", "--accept-path", direction] + (moved.map { ["--save-path", $0.path] } ?? [])
+    }
+
     /// Brings the cloud saves up to date: before playing the newer ones from Epic, afterwards this
     /// Mac's. legendary keeps whichever is newer and never overwrites a newer save with an older one.
     @discardableResult
@@ -1158,18 +1182,18 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
         guard catalog.games.first(where: { $0.appName == appName })?.cloudSaves == true else { return .noCloud }
         guard isSignedIn else { return .failed }
         let direction = upload ? "--skip-download" : "--skip-upload"
+        func installed() -> Data { (try? Data(contentsOf: Legendary.configDir.appendingPathComponent("installed.json"))) ?? Data() }
+        let moved = EpicInstall.movedSaveFolder(of: appName, fromJSON: installed())
         if !upload {
             // legendary goes by time alone and takes this Mac's saves away before it fetches the cloud's.
-            let folder = await Self.saveFolderBeforeFetch(appName, noted: {
-                let installed = (try? Data(contentsOf: Legendary.configDir.appendingPathComponent("installed.json"))) ?? Data()
-                return EpicInstall.saveFolder(of: appName, fromJSON: installed)
-            }, look: { _ = try? await Legendary.run($0, timeout: 60) })
+            let folder = await Self.saveFolderBeforeFetch(appName, noted: { moved ?? EpicInstall.saveFolder(of: appName, fromJSON: installed()) },
+                                                          look: { _ = try? await Legendary.run($0, timeout: 60) })
             if let folder {
                 await CloudSaveBackup.beforeFetch([CloudSaveBackup.Source(name: folder.lastPathComponent, folder: folder)],
                                                   game: game.name, store: "Epic")
             }
         }
-        let result = try? await Legendary.run(["sync-saves", appName, "-y", "--accept-path", direction], timeout: 300)
+        let result = try? await Legendary.run(Self.syncArguments(appName, direction, moved: moved), timeout: 300)
         guard upload else { return result?.status == 0 ? .synced : .failed }
         let outcome = Legendary.saveUpload(status: result?.status ?? -1, log: result?.log ?? "")
         if outcome != .uploaded, outcome != .same {

@@ -80,6 +80,7 @@ struct CloudSaveBackupTest {
         severalFolders()
         cutOffBefore()
         epicsFolder()
+        epicsFolderAfterAMove()
         await epicsFirstSync()
         print(failures == 0 ? "✓ Saves are copied before a cloud sync fetches" : "\(failures) failed")
         exit(failures == 0 ? 0 : 1)
@@ -336,6 +337,31 @@ struct CloudSaveBackupTest {
         check(EpicInstall.saveFolder(of: "Fox", fromJSON: Data()) == nil && EpicInstall.saveFolder(of: "Fox", fromJSON: Data("[]".utf8)) == nil, "no list, no folder")
     }
 
+    /// A game with its saves in its own folder, moved to a drive or back: `legendary move` leaves `save_path` at the old folder.
+    static func epicsFolderAfterAMove() {
+        let mac = URL(fileURLWithPath: "/prefix/drive_c/Program Files/Epic Games", isDirectory: true)
+        let drive = "/Volumes/T7/Nightforge Games/Epic Games", other = "/Volumes/Samsung 2/Nightforge Games/Epic Games"
+        func moved(from noted: String, to install: String) -> String? {
+            let json = try? JSONSerialization.data(withJSONObject: ["Fox": ["app_name": "Fox", "install_path": install, "save_path": noted]])
+            return EpicInstall.movedSaveFolder(of: "Fox", fromJSON: json ?? Data(), mac: mac)?.path
+        }
+        check(moved(from: mac.path + "/Fox/Game/Saves", to: drive + "/Fox") == drive + "/Fox/Game/Saves", "from the Mac to a drive")
+        check(moved(from: drive + "/Fox/Game/Saves", to: mac.path + "/Fox") == mac.path + "/Fox/Game/Saves", "and back")
+        check(moved(from: drive + "/Fox/Saves", to: other + "/Fox") == other + "/Fox/Saves", "from one drive to another")
+        check(moved(from: mac.path + "/Fox", to: drive + "/Fox") == drive + "/Fox", "the game's folder itself")
+        check(moved(from: mac.path + "/Fox/Fox/Saves", to: drive + "/Fox") == drive + "/Fox/Fox/Saves", "a folder of the game's name in it")
+        for (noted, install) in [(drive + "/Fox/Saves", drive + "/Fox"), (mac.path + "/Fox/Saves", mac.path + "/Fox"),
+                                 ("/prefix/drive_c/users/crossover/AppData/Local/Fox/Saved", drive + "/Fox"),
+                                 ("/prefix/drive_c/users/crossover/Saved Games/Epic Games/Fox", drive + "/Fox"),
+                                 (mac.path + "/Foxes/Saves", drive + "/Fox"), ("/Volumes/T7/Epic Games/Fox/Saves", mac.path + "/Fox")] {
+            check(moved(from: noted, to: install) == nil, "stays as noted: \(noted), the game in \(install)")
+        }
+        check(EpicInstall.movedSaveFolder(of: "Fox", fromJSON: Data(), mac: mac) == nil, "no list, nothing to correct")
+        check(EpicStore.syncArguments("Fox", "--skip-download", moved: nil) == ["sync-saves", "Fox", "-y", "--accept-path", "--skip-download"], "a sync as ever")
+        check(EpicStore.syncArguments("Fox", "--skip-upload", moved: URL(fileURLWithPath: drive + "/Fox/Saves", isDirectory: true))
+              == ["sync-saves", "Fox", "-y", "--accept-path", "--skip-upload", "--save-path", drive + "/Fox/Saves"], "after a move legendary is told the new folder")
+    }
+
     /// The first sync of a game: legendary is asked for the folder alone, with both directions off, and only then.
     static func epicsFirstSync() async {
         var list = #"{"Fox": {"app_name": "Fox", "save_path": null}}"#
@@ -356,7 +382,7 @@ struct CloudSaveBackupTest {
         let components = (try? String(contentsOfFile: "components/manifest.json", encoding: .utf8)) ?? ""
         check(components.contains("/legendary/releases/download/0.21.1/"), "another legendary: look at sync_saves in its cli.py first, then change this line")
         let store = (try? String(contentsOfFile: "Sources/Nightforge/EpicStore.swift", encoding: .utf8)) ?? ""
-        let steps = ["Self.saveFolderBeforeFetch(appName", "CloudSaveBackup.beforeFetch([", "\"--accept-path\", direction]"].map { store.range(of: $0)?.lowerBound }
+        let steps = ["Self.saveFolderBeforeFetch(appName", "CloudSaveBackup.beforeFetch([", "Legendary.run(Self.syncArguments(appName, direction, moved: moved)"].map { store.range(of: $0)?.lowerBound }
         check(!steps.contains(nil) && steps.compactMap { $0 } == steps.compactMap { $0 }.sorted(), "the folder, the copy, then the fetch")
     }
 }
