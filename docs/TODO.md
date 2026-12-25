@@ -195,7 +195,8 @@ Der Konsolenmodus kam sofort und „sieht vom feinsten aus“ (15:54). Seine Bef
       ist CrossOvers Fassung. **God of War fragt diese Namen ab** (Tonprotokoll 25.12. 05:02), und Wine warnt dabei zwölfmal: „Returned name exceeds length limit of some broken apps/libs, might crash“.
       Abgestürzt ist dabei nichts. **Behebung:** Ist Steam angemeldet und läuft kein Spiel, nimmt Nightforge Namen mit mehr als acht Stufen aus der Registry (ein `regedit` für alle, sonst keines).
       Wine lässt das Gerät dann aus und schreibt den Namen richtig, wenn es wieder verbunden ist; die Kennung des Geräts bleibt. In einem eigenen Prefix mit den echten Einträgen gezeigt: zehn Namen weg,
-      zwei weitere Programmstarts brachten keinen zurück, Lautsprecher und Mikrofon des MacBooks blieben richtig. Mit einem Gerät, das danach wieder verbunden wird, noch nicht live gesehen.
+      zwei weitere Programmstarts brachten keinen zurück, Lautsprecher und Mikrofon des MacBooks blieben richtig. Eingespielt am 25.12. 05:38 (`687122ee`): zehn Namen
+      gelöscht, nur Lautsprecher und Mikrofon des MacBooks stehen noch da, beide richtig. Ein Gerät, das danach wieder verbunden wird, ist noch nicht live gesehen (der DENON, sobald der Fernseher an ist).
 - [ ] **God of War steht rund 100 ms, Bild und Ton, sobald es seine PlayStation-Seite öffnet** (24.12. abends, einmal je Start). In allen vier Starts des Spieletests ab 19:52 meldete
       macOS einmal, dass der Ton nicht rechtzeitig kam (39 bis 122 ms statt 11), und an derselben Stelle steht im Protokoll „wants to open a page“ (die Zeile hat keine eigene Uhrzeit, die Nachbarzeilen schon).
       In drei Starts kam innerhalb einer Sekunde ein langes Bild von 103 bis 117 ms dazu. Meist ist das vor dem ersten Ton und nicht zu hören, um 19:53:28 lief schon Ton. Das ist eine Lücke,
