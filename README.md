@@ -86,14 +86,14 @@ After every game Nightforge shows how long you played and asks how it ran. It re
 - **Charger and battery.** A charger too weak for games shows at the top before the battery runs low; on battery, games can be capped at 30 FPS.
 - **Launcher menu.** Four cards show where you're signed in at Steam, Epic, GOG and Battle.net, and you sign in right from the card. Battle.net games for Mac start from Nightforge; those from the Windows client you still start in Battle.net.
 - **Store search.** Search also finds games in the Steam and GOG stores, in one list; a game both sell is one card. Steam's come with price and Metascore; you buy in your browser, and they appear in your library. Free games you add right away with **Add for Free** – Steam asks once in its own window.
-- **Restart Nightforge.** In the Nightforge menu and in Settings: it ends Steam, Wine and everything in the background and opens Nightforge again, for when something hangs.
+- **Restart Nightforge.** In the power menu at the top right: it ends Steam, Wine and everything in the background and opens Nightforge again, for when something hangs.
 - **Big screen.** Plug in a monitor or TV, and Nightforge and your games move over to it automatically.
 - **Larger text and less motion.** One switch makes all of Nightforge's text a step larger; another replaces zooming and sliding with cross-fades.
 - **No account and no telemetry.** No Nightforge service runs in the background. A problem report opens on GitHub filled in with the game and its settings, and is public only once you submit it; error lines stay on your clipboard until you paste them.
 
 ### Settings
 
-Each switch has a sentence below it that says what it does.
+Move to a setting, and the line at the bottom says what it does.
 
 <table>
   <tr>
@@ -103,10 +103,10 @@ Each switch has a sentence below it that says what it does.
 </table>
 
 - **Stores:** connect Steam, Epic Games and GOG.
-- **General:** language, Sharp & smooth, Game Mode, save battery when unplugged, performance HUD, notifications, what happens after a game starts, reduce motion and larger text.
-- **Controller:** pair a controller and choose the button labels.
+- **General:** stores, language, open at login, keep games up to date, save battery, Game Mode, performance HUD, DirectX 12, keep the Mac awake, notifications, reduce motion and larger text.
+- **Controller:** pair a controller, choose the button labels, set up console mode and use the touchpad as a mouse.
 - **Storage:** what games, Nightforge and its caches take up; move or uninstall games, or remove Nightforge completely (saves that are only on your Mac are copied to Documents first).
-- **Per game (O):** Automatic, Balanced, Fastest or Most compatible, plus expert options and launch options.
+- **Per game (O):** Automatic or Fastest. Most compatible, the frame limit and launch options are under Advanced.
 - **Advanced:** CrossOver and Whisky bottles or your own Wine.
 
 ## Tested on a Mac

@@ -1,0 +1,26 @@
+# Texte und Bilder für die Seite und die README, 0.4.0
+
+Zweig `claude/release-texte-04`. Er kommt erst nach dem Release auf `main`, weil die Seite mit jedem Merge online geht. Thomas liest die Texte vorher.
+
+## Vor dem Merge
+
+- [ ] Datum: `RELEASE-TAG`, `RELEASE-TAG-DE` und `RELEASE-TAG-EN` in `site/faq/index.html` ersetzen.
+- [ ] Version 0.3.7 → 0.4.0 in `site/index.html` und `site/faq/index.html` (`data-release-version`).
+- [ ] `next` in `site/geprueft/spiele.json` entfernen, God of War Ragnarök eintragen, dann `scripts/site-games.py`.
+- [ ] Neue Bilder: Einstellungen (Allgemein, Speicher), Optionen eines Spiels, je Deutsch und Englisch, dazu die Bildtexte in README Zeile 55 und 100 und in der FAQ.
+- [ ] FAQ, Absatz „kleine Anzeigefehler“ am Ladebildschirm: nach der Fernsehrunde entscheiden, ob er noch stimmt.
+
+## Vorher und nachher
+
+| Wo | Vorher | Nachher |
+|---|---|---|
+| README, Settings | Each switch has a sentence below it that says what it does. | Move to a setting, and the line at the bottom says what it does. |
+| README, General | language, Sharp & smooth, Game Mode, … | stores, language, open at login, keep games up to date, save battery, Game Mode, … |
+| README, Controller | pair a controller and choose the button labels | dazu: set up console mode and use the touchpad as a mouse |
+| README, Per game | Automatic, Balanced, Fastest or Most compatible | Automatic or Fastest. Most compatible, the frame limit and launch options are under Advanced. |
+| README, Restart Nightforge | In the Nightforge menu and in Settings | In the power menu at the top right |
+| Startseite, VR | In Arbeit für 0.4 | In Arbeit |
+| FAQ, VR | Für 0.4 arbeiten wir daran, sie vom Mac auf die Meta Quest zu bringen. | Wir arbeiten daran, sie vom Mac auf die Meta Quest zu bringen. Einen Termin gibt es noch nicht. |
+| FAQ, Einstellungen | Unter jedem Schalter steht, was er tut. | Was eine Einstellung bewirkt, steht unten, sobald du sie auswählst. |
+| FAQ, Spielstände | Spielstände in der Steam Cloud gleicht Steam ab. | Spielstände in der Cloud gleicht Nightforge mit Steam, Epic und GOG ab. |
+| FAQ, Zeitleiste | – | Neuer Eintrag „0.4.0: Eine Oberfläche für den Fernseher“ |
