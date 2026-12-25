@@ -90,7 +90,7 @@ class PinTests(unittest.TestCase):
         manifest = {c["id"]: c for c in json.loads((ROOT / "components/manifest.json").read_text())["components"]}
         self.assertEqual(manifest["dxmt"]["version"], sources["dxmt"]["tag"].lstrip("v"))
         self.assertEqual(manifest["winetricks"]["version"], sources["winetricks"]["tag"])
-        self.assertTrue(sources["dxmt"].get("propose") and sources["winetricks"].get("propose"))
+        self.assertTrue(sources["dxvk"].get("propose") and sources["winetricks"].get("propose"))
 
     def test_a_pinned_source_ignores_a_newer_release(self):
         requested = []
@@ -325,6 +325,15 @@ class DXMTFileNameTests(unittest.TestCase):
             self.assertRegex(name, source["asset"])
         for name in ("dxmt-v0.81-debug.tar.gz", "dxmt-v0.81.zip", "xdxmt-v0.81.tar.gz"):
             self.assertNotRegex(name, source["asset"])
+
+    def test_the_licence_goes_with_the_pinned_version(self):
+        # MIT up to 0.80, LGPL from 0.81 on. The licence here is a fixed text, so a nightly run that moved the pin
+        # by itself would list one version with the other's licence – and shipping LGPL parts is a decision.
+        source = next(s for s in json.loads((ROOT / "components/sources.json").read_text())["sources"] if s["id"] == "dxmt")
+        lgpl = tuple(int(part) for part in source["tag"].lstrip("v").split(".")) >= (0, 81)
+        self.assertEqual(source["license"], "LGPL-2.1-or-later" if lgpl else "MIT")
+        if not lgpl:
+            self.assertFalse(source.get("propose"), "0.81 would come along with the next pull request")
 
 
 class WineFileNameTests(unittest.TestCase):

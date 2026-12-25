@@ -6,6 +6,8 @@ import SystemConfiguration
 /// wrong, to fix what it recognises by itself, and for problem reports.
 enum GameLog {
     static var url: URL { Engine.supportDir.appendingPathComponent("Logs/wine.log") }
+    /// The log before this one (`handleForSteam`).
+    static var previous: URL { url.deletingLastPathComponent().appendingPathComponent("wine.previous.log") }
 
     /// Whether this program writes Nightforge's log. Nightforge does. A bare program – a test series, no
     /// app bundle – only in a home of its own, where the log is its own too (MacSteam.isTestHome). Most
@@ -75,7 +77,6 @@ enum GameLog {
         let fm = FileManager.default
         try? fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         if let size = (try? fm.attributesOfItem(atPath: url.path))?[.size] as? UInt64, size > 8_000_000 {
-            let previous = url.deletingLastPathComponent().appendingPathComponent("wine.previous.log")
             try? fm.removeItem(at: previous)
             try? fm.moveItem(at: url, to: previous)
         }
@@ -96,6 +97,28 @@ enum GameLog {
         let start = mark <= end ? mark : 0  // a fresh log was started meanwhile
         try? handle.seek(toOffset: max(start, end > 4_000_000 ? end - 4_000_000 : 0))
         return String(decoding: (try? handle.readToEnd()) ?? Data(), as: UTF8.self)
+    }
+
+    /// Which file a mark counts in, for one read much later: a file keeps its number when it is moved aside.
+    static func fileNumber(of file: URL = url) -> UInt64? {
+        ((try? FileManager.default.attributesOfItem(atPath: file.path))?[.systemFileNumber] as? NSNumber)?.uint64Value
+    }
+
+    /// What a game's session wrote, from its mark in the log `number` (`fileNumber`) on. It is read at the game's next start,
+    /// days later perhaps: a Steam started in between may have moved its log aside, and much may have come after it – so
+    /// from the mark on, not the end of the log. nil, a mark from before the numbers: as `text(since:)`.
+    static func session(since mark: UInt64, file number: UInt64?) -> String {
+        guard let number else { return text(since: mark) }
+        if number == fileNumber() { return text(of: url, from: mark) }
+        guard number == fileNumber(of: previous) else { return "" }  // moved aside twice: its lines are gone
+        return text(of: previous, from: mark) + text(of: url, from: 0)
+    }
+
+    private static func text(of file: URL, from mark: UInt64) -> String {
+        guard let handle = try? FileHandle(forReadingFrom: file) else { return "" }
+        defer { try? handle.close() }
+        guard (try? handle.seek(toOffset: mark)) != nil else { return "" }
+        return String(decoding: (try? handle.read(upToCount: 16_000_000)) ?? Data(), as: UTF8.self)
     }
 
     /// The game died on a processor instruction Rosetta doesn't run – what a game does that takes

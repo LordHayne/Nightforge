@@ -628,7 +628,11 @@ final class LibraryModel: ObservableObject {
         watchSteamLoads()
         beginWakeWatch()
         NotificationCenter.default.addObserver(forName: .NSProcessInfoPowerStateDidChange, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.lowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled }
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.lowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled
+                if self.lowPowerMode, self.allGames.contains(where: { $0.bottle.isBuiltIn && self.isRunning($0) }) { GameLog.note(SlowPlay.heldNote) }
+            }
         }
         // No timer: the system says when the thermal state changes. A game running through heat teaches FramePacing nothing.
         NotificationCenter.default.addObserver(forName: ProcessInfo.thermalStateDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
@@ -637,10 +641,9 @@ final class LibraryModel: ObservableObject {
                 let hot = FramePacing.isHot(ProcessInfo.processInfo.thermalState)
                 if hot != self.thermalHot { self.thermalHot = hot }
                 guard hot else { return }
-                for game in self.allGames where game.bottle.isBuiltIn && self.isRunning(game) {
-                    FramePacing.noteHot(game: game.gameID)
-                    SlowPlay.noteHeld(game: game.gameID)
-                }
+                let running = self.allGames.filter { $0.bottle.isBuiltIn && self.isRunning($0) }
+                running.forEach { FramePacing.noteHot(game: $0.gameID) }
+                if !running.isEmpty { GameLog.note(SlowPlay.heldNote) }
             }
         }
         Task {
@@ -6328,7 +6331,7 @@ final class LibraryModel: ObservableObject {
                     waysUsed[game.gameID] = LaunchAttempt(graphics: options.graphics == .automatic ? Engine.defaultGraphics : options.graphics,
                                                           arguments: arguments).id
                 }
-                let logMark = GameLog.mark()
+                let (logMark, logFile) = (GameLog.mark(), GameLog.fileNumber())
                 let startedAt = Date()
                 startHands[game.id] = HandsWatch()
                 if controllerConnected { padlessStarts.remove(game.id) } else { padlessStarts.insert(game.id) }
@@ -6357,10 +6360,10 @@ final class LibraryModel: ObservableObject {
                 // holds, and mustn't wipe what was learned for Automatic.
                 if game.bottle.isBuiltIn, learning {
                     FramePacing.recordStart(game: game.gameID, options: options, profile: profile, refreshRate: refreshRate,
-                                            logMark: logMark, limit: frameLimit, learning: learning)
+                                            logMark: logMark, logFile: logFile, limit: frameLimit, learning: learning)
                 }
                 if game.bottle.isBuiltIn {
-                    SlowPlay.recordStart(game: game.gameID, logMark: logMark, limit: frameLimit,
+                    SlowPlay.recordStart(game: game.gameID, logMark: logMark, logFile: logFile, limit: frameLimit,
                                          held: Hardware.current.lowPower || FramePacing.isHot(ProcessInfo.processInfo.thermalState))
                 }
                 // A Steam that loads hide-steam-dock.dylib from a file that's gone can't start the game (DockHider).

@@ -3395,11 +3395,15 @@ enum Engine {
     /// the key its one look is noted under, `name` the game in the log, `playedBefore` whether Nightforge has
     /// started it already (true where the caller doesn't say: then nothing is written), `frameLimit` what this
     /// start is held to, `slow` whether its last session was too slow (SlowPlay), `screenPixels` the screen it plays on as the game sees it.
+    /// true when lighter settings went in after a slow session: one step a start and file, the next one only after another
+    /// slow session (SlowPlay.answered).
+    @discardableResult
     static func applyIniSettings(_ settings: [GameProfile.IniSetting], installDir: URL? = nil, game: String = "", name: String = "",
                                  playedBefore: Bool = true, slow: Bool = false, frameLimit: Int = 0, screenPixels: Int? = nil,
                                  mac: StartingValues.Mac = .current,
                                  places: SaveTransfer.Places = SaveTransfer.Places(), defaults: UserDefaults = .standard,
-                                 backups: URL = supportDir.appendingPathComponent("Backups", isDirectory: true)) {
+                                 backups: URL = supportDir.appendingPathComponent("Backups", isDirectory: true)) -> Bool {
+        var lighter = Set<String>()
         var places = places
         if places.windowsInstall == nil { places.windowsInstall = installDir }
         for setting in settings where !setting.values.isEmpty {
@@ -3408,9 +3412,10 @@ enum Engine {
             guard isInside(file, base) else { continue }
             if setting.once == true {
                 // Without a game to note the look under it would come again at every start.
-                guard !game.isEmpty else { continue }
-                StartingValues.apply(setting, file: file, game: game, name: name.isEmpty ? game : name, playedBefore: playedBefore, slow: slow,
+                guard !game.isEmpty, setting.whenSlow != true || !lighter.contains(file.path) else { continue }
+                let step = StartingValues.apply(setting, file: file, game: game, name: name.isEmpty ? game : name, playedBefore: playedBefore, slow: slow,
                                      frameLimit: frameLimit, mac: mac, screenPixels: screenPixels, defaults: defaults, backups: backups)
+                if setting.whenSlow == true, case .write = step { lighter.insert(file.path) }
                 continue
             }
             let text = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
@@ -3419,6 +3424,7 @@ enum Engine {
             try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
             try? merged.write(to: file, atomically: true, encoding: .utf8)
         }
+        return !lighter.isEmpty
     }
 
     /// A value for an .ini line: control characters and line breaks dropped, which would end the line

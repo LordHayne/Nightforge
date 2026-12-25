@@ -1467,6 +1467,25 @@ struct EngineLayoutTest {
         try? fresh?.close()
         let previous = GameLog.url.deletingLastPathComponent().appendingPathComponent("wine.previous.log")
         check(GameLog.mark() == 0 && FileManager.default.fileExists(atPath: previous.path), "a fresh log, the old one kept as wine.previous.log")
+        // A session is read at the game's next start, and Nightforge's own Steam start may have moved its log aside by then.
+        func write(_ text: String) {
+            let handle = FileHandle(forWritingAtPath: GameLog.url.path)
+            _ = try? handle?.seekToEnd()
+            try? handle?.write(contentsOf: Data(text.utf8))
+            try? handle?.close()
+        }
+        write("an older game\n")
+        let (mark, number) = (GameLog.mark(), GameLog.fileNumber())
+        write("the evening\n")
+        check(number != nil && GameLog.session(since: mark, file: number) == "the evening\n" && GameLog.session(since: mark, file: nil) == "the evening\n", "the log it began in")
+        if let handle = FileHandle(forWritingAtPath: GameLog.url.path) { try? handle.truncate(atOffset: 8_000_001); try? handle.close() }
+        try? GameLog.handleForSteam()?.close()
+        write(String(repeating: "Steam\n", count: 10))
+        let across = GameLog.session(since: mark, file: number)
+        check(GameLog.mark() > mark && !GameLog.text(since: mark).contains("evening"), "from its mark alone it can't be told any more")
+        check(across.hasPrefix("the evening\n") && across.hasSuffix("Steam\n"), "moved aside: from its mark in the old log on, however much came after, and the new one whole")
+        try? GameLog.handleForSteam()?.close()
+        check(GameLog.session(since: mark, file: 1).isEmpty, "a log that is gone says nothing")
         try? FileManager.default.removeItem(at: GameLog.url.deletingLastPathComponent())
     }
 }
