@@ -12,7 +12,7 @@ Drei Prüfer mit getrennten Schwerpunkten, die nichts davon selbst gebaut hatten
 Der Koordinator hat jeden Befund und jede geänderte Zeile nachgelesen. Prüfer A las danach die kleinen Änderungen vom Mittag (`3198d073`), die
 nach Heinzels Entscheidungen dazukamen (D1 bis D4). Alles geschah am Quelltext und mit Testreihen. Es lief kein Spiel, kein Abgleich mit einem echten Konto, kein Fernseher.
 
-**Ergebnis:** 27 Befunde. Einer hoch, sieben mittel, der Rest niedrig. 24 sind behoben, drei bleiben mit Absicht. Ein Absturz fand sich nicht.
+**Ergebnis:** 27 Befunde. Einer hoch, acht mittel, der Rest niedrig. 24 sind behoben, drei bleiben mit Absicht. Ein Absturz fand sich nicht.
 
 ## Befunde
 
