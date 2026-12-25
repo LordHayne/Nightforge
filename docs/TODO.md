@@ -190,11 +190,12 @@ Der Konsolenmodus kam sofort und „sieht vom feinsten aus“ (15:54). Seine Bef
       - **Zu klären am Fernseher:** eine Minute mit Tonprotokoll, wenn es knattert. Anleitung und Leseskript im Notizordner, `ton/MESSUNG-GOW-TON.md` und `ton/tonprotokoll.py` (rechnet Lücken aus, die
         Wine nicht meldet). Lücken: dann einen größeren Puffer in unserem `winecoreaudio` bauen. Keine Lücken: nichts an Wine ändern.
       - **Gefragt bei Thomas:** was um 16:55 umgestellt wurde und was dort jetzt steht; ob im Audio-MIDI-Setup der Testton jeder der sechs Boxen aus der richtigen Box kommt.
-- [ ] **Wine verlängert die Namen getrennter Tongeräte bei jedem Start** (gefunden 25.12., nach 0.4.0). In `system.reg` heißt der alte Eintrag des ASUS-Monitors inzwischen 750-mal
-      „Speakers (Speakers (…“, 8.260 Zeichen, ebenso Astro A50 und der Kopfhöreranschluss; der DENON von gestern steht bei 4. Verbundene Geräte haben ihren richtigen Namen. Wine 11.0 liest
-      getrennte Geräte beim Laden mit ihrem fertigen Namen ein und speichert sie neu (`load_devices_from_reg` in `mmdevapi/devenum.c`); das „Speakers (…)“ setzt CrossOvers Fassung darum,
-      jedes Mal noch einmal. In Wine selbst und in unseren Patches kommt es nicht vor. **God of War fragt diese
-      Namen ab** (Tonprotokoll 25.12. 05:02), und Wine warnt dabei zwölfmal: „Returned name exceeds length limit of some broken apps/libs, might crash“. Abgestürzt ist dabei nichts. Behebung in unserem Engine-Paket oder beim Sitzungsbeginn die Namen kürzen.
+- [x] **Wine verlängert die Namen getrennter Tongeräte bei jedem Start** (gefunden und behoben 25.12., `SoundDeviceNames`). Jedes Programm, das Ton öffnet, setzt um den gespeicherten Namen noch einmal
+      „Speakers (…)“: beim Astro A50 775-mal, 10.000 Zeichen, beim ASUS-Monitor 750-mal. Verbundene Geräte haben ihren richtigen Namen. In Wine 11.0 selbst und in unseren Patches kommt das nicht vor, es
+      ist CrossOvers Fassung. **God of War fragt diese Namen ab** (Tonprotokoll 25.12. 05:02), und Wine warnt dabei zwölfmal: „Returned name exceeds length limit of some broken apps/libs, might crash“.
+      Abgestürzt ist dabei nichts. **Behebung:** Ist Steam angemeldet und läuft kein Spiel, nimmt Nightforge Namen mit mehr als acht Stufen aus der Registry (ein `regedit` für alle, sonst keines).
+      Wine lässt das Gerät dann aus und schreibt den Namen richtig, wenn es wieder verbunden ist; die Kennung des Geräts bleibt. In einem eigenen Prefix mit den echten Einträgen gezeigt: zehn Namen weg,
+      zwei weitere Programmstarts brachten keinen zurück, Lautsprecher und Mikrofon des MacBooks blieben richtig. Mit einem Gerät, das danach wieder verbunden wird, noch nicht live gesehen.
 - [ ] **God of War steht rund 100 ms, Bild und Ton, sobald es seine PlayStation-Seite öffnet** (24.12. abends, einmal je Start). In allen vier Starts des Spieletests ab 19:52 meldete
       macOS einmal, dass der Ton nicht rechtzeitig kam (39 bis 122 ms statt 11), und an derselben Stelle steht im Protokoll „wants to open a page“ (die Zeile hat keine eigene Uhrzeit, die Nachbarzeilen schon).
       In drei Starts kam innerhalb einer Sekunde ein langes Bild von 103 bis 117 ms dazu. Meist ist das vor dem ersten Ton und nicht zu hören, um 19:53:28 lief schon Ton. Das ist eine Lücke,

@@ -3977,6 +3977,9 @@ final class LibraryModel: ObservableObject {
             if Engine.steamSignedIn {
                 await steamCameUp(since: began)
                 checkWaysWhenQuiet()
+                if !gameUnderWay {
+                    Task.detached(priority: .utility) { SoundDeviceNames.tidy { Engine.importRegistry($0, wine: wine) } }
+                }
                 return
             }
             // Its session came up without Wine's network driver: it never would sign in. Not the engine's fault, so not
