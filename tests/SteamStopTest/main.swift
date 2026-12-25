@@ -427,6 +427,9 @@ struct SteamStopTest {
               && DriveError.steamNotKnown.localizedDescription != DriveError.steamStarted.localizedDescription,
               "each of the three has its own words")
 
+        // A removal asks the same, right before the first file goes: a Steam still there keeps the game whole.
+        await removal()
+
         // Within five minutes of a game Steam gets 45 s for its cloud saves before the hard stop, otherwise 20.
         let kept = Engine.lastGameActivity
         Engine.lastGameActivity = Date().addingTimeInterval(-60)
@@ -449,5 +452,36 @@ struct SteamStopTest {
 
         print(failures == 0 ? "✓ SteamStop" : "\(failures) failed")
         exit(failures == 0 ? 0 : 1)
+    }
+
+    static func removal() async {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent("steam-removal-\(UUID().uuidString)", isDirectory: true)
+        defer { try? fm.removeItem(at: root) }
+        let steamapps = root.appendingPathComponent("steamapps", isDirectory: true)
+        let game = steamapps.appendingPathComponent("common/Some Game", isDirectory: true)
+        let files = [game.appendingPathComponent("game.exe"), game.appendingPathComponent("saves/slot1.sav"),
+                     steamapps.appendingPathComponent("appmanifest_7.acf"), steamapps.appendingPathComponent("shadercache/7/a.bin")]
+        for file in files {
+            try? fm.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? Data("x".utf8).write(to: file)
+        }
+        func left() -> Int { files.filter { fm.fileExists(atPath: $0.path) }.count }
+        let bottle = Bottle(name: "Test", url: root)
+        for still in [DriveError.steamDidNotEnd, .steamNotKnown] {
+            var said: String?
+            do {
+                try await Engine.removeGame(appID: 7, installDir: game, steamRoot: root, bottle: bottle) { still }
+            } catch { said = error.localizedDescription }
+            check(said == still.localizedDescription && left() == files.count, "\(still): said, and nothing removed (\(left()) of \(files.count) left)")
+        }
+        var before = -1
+        try? await Engine.removeGame(appID: 7, installDir: game, steamRoot: root, bottle: bottle) { before = left(); return nil }
+        check(before == files.count && left() == 0, "Steam gone: asked first, then the game goes (\(before), \(left()))")
+        // Both Steams' removals go through it, each asking about its own.
+        func source(_ name: String) -> String { (try? String(contentsOfFile: "Sources/Nightforge/\(name)", encoding: .utf8)) ?? "" }
+        check(source("Engine.swift").contains("steamRoot: steamRoot, bottle: bottle) { await steamStillThere() }")
+              && source("MacSteam.swift").contains("await Engine.steamStillThere(running: { MacSteam.isRunning })"), "both removals ask")
+        check(!source("MacSteam.swift").contains("removeGameFiles"), "and nothing goes past the question")
     }
 }

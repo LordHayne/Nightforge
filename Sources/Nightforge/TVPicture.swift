@@ -33,6 +33,33 @@ enum TVPicture {
         }
     }
 
+    /// A mode as a screen has it or can take it; `handle` is what macOS sets (nil for a test's TV).
+    struct Setting {
+        var mode: Mode
+        var handle: CGDisplayMode?
+    }
+
+    /// What the flow asks of the Mac. A test plays a TV instead (`screens`): no screen is read or changed there
+    /// (tests/TVPictureTest).
+    struct Screens {
+        var current: @MainActor (CGDirectDisplayID) -> Setting?
+        var all: @MainActor (CGDirectDisplayID) -> [Setting]
+        var set: @MainActor (CGDirectDisplayID, Setting) -> Bool
+        var online: @MainActor (CGDirectDisplayID) -> Bool
+        /// The player's own display settings, when the one before can't be set.
+        var restore: @MainActor () -> Void
+        var signal: @MainActor () -> TVSignal?
+        var gameRuns: @MainActor () -> Bool
+        /// For the log.
+        var hdr: @MainActor (CGDirectDisplayID) -> String
+        var uptime: @MainActor () -> TimeInterval
+        /// The time the TV has for the change (`settles`).
+        var wait: @MainActor () async -> Void
+        /// Console mode was off and on again while the TV changed: looked at once more.
+        var lookAgain: @MainActor () -> Void
+    }
+    static var screens = Screens.mac
+
     /// Always on, without a row in Settings (Heinzel for Thomas, 24.12.2026: few menu items, no option where Nightforge can
     /// choose). `defaults write … console.tvPicture -bool false` is the hidden way out.
     nonisolated static let key = "console.tvPicture"
@@ -67,8 +94,8 @@ enum TVPicture {
         let display: CGDirectDisplayID
         let tv: String
         let mode: Mode
-        let before: CGDisplayMode
-        var since = ProcessInfo.processInfo.systemUptime
+        let before: Setting
+        var since: TimeInterval
     }
     private static var held: Held?
     /// The TV went with Nightforge's picture on it: it may come back with it.
@@ -87,7 +114,7 @@ enum TVPicture {
     static var stands: Bool { looked && !busy }
     /// The TV is changing its picture, or went over it and hasn't come back yet.
     static var busy: Bool {
-        changing || gone.map { goneAt - $0.since < dropsWithin && ProcessInfo.processInfo.systemUptime - goneAt < ScreenSteady.returns($0.tv) } == true
+        changing || gone.map { goneAt - $0.since < dropsWithin && screens.uptime() - goneAt < ScreenSteady.returns($0.tv) } == true
     }
     /// Asks the player, set by the model (ConsoleTV).
     static var onAsk: (@MainActor (Mode) -> Void)?
@@ -98,53 +125,59 @@ enum TVPicture {
     /// not at every change of the screens: a mode the player picks in System Settings meanwhile stays.
     static func follow(consoleMode: Bool, tv: (id: CGDirectDisplayID, key: String)?, defaults: UserDefaults = .standard) {
         defer { looked = true }
-        guard !TestGuard.testProgram else { return }
-        guard consoleMode, allowed(defaults) else { return back("console mode is off") }
+        let on = consoleMode && allowed(defaults)
+        // The TV went with Nightforge's picture and is back with it: still Nightforge's to take back, also when console mode
+        // ended while it was away – Nightforge's window needn't be on it then.
+        if held == nil, !changing, let gone {
+            let display = tv.map { $0.key == gone.tv ? $0.id : kCGNullDirectDisplay } ?? (on ? kCGNullDirectDisplay : gone.display)
+            if screens.online(display), screens.current(display)?.mode.same(as: gone.mode) == true {
+                self.gone = nil
+                held = Held(display: display, tv: gone.tv, mode: gone.mode, before: gone.before, since: screens.uptime())
+                GameLog.note("TV picture: \(gone.mode.name) is back with the TV")
+                if on {
+                    if !TVSettings.pictureSeen(gone.mode.name, gone.tv, in: defaults) { onAsk?(gone.mode) }
+                    return
+                }
+            }
+        }
+        guard on else { return back("console mode is off") }
         guard held == nil else { return }
         guard !changing else {
             again = true
             return
         }
-        guard let tv, let now = CGDisplayCopyDisplayMode(tv.id) else { return }
-        if let gone, gone.tv == tv.key, mode(now).same(as: gone.mode) {
-            // Back with Nightforge's picture: still Nightforge's to take back.
-            self.gone = nil
-            held = Held(display: tv.id, tv: tv.key, mode: gone.mode, before: gone.before)
-            GameLog.note("TV picture: \(gone.mode.name) is back with the TV")
-            if !TVSettings.pictureSeen(gone.mode.name, tv.key, in: defaults) { onAsk?(gone.mode) }
-            return
-        }
+        guard let tv, let now = screens.current(tv.id) else { return }
         gone = nil
-        let modes = all(tv.id)
+        let modes = screens.all(tv.id)
         let refused = TVSettings.refusedPictures(tv.key, in: defaults).union(resting[tv.key] ?? [])
-        guard let best = best(modes.map(mode), now: mode(now), refused: refused),
-              let wanted = modes.first(where: { mode($0) == best })
+        guard let best = best(modes.map(\.mode), now: now.mode, refused: refused),
+              let wanted = modes.first(where: { $0.mode == best })
         else {
-            return GameLog.note("TV picture: \(mode(now).name)\(mode(now).pixelWidth > mode(now).width ? ", sharp," : "") stays, "
-                                + "\(refused.isEmpty ? "macOS offers nothing better" : "not again: \(refused.sorted().joined(separator: ", "))")\(hdr(tv.id))")
+            return GameLog.note("TV picture: \(now.mode.name)\(now.mode.pixelWidth > now.mode.width ? ", sharp," : "") stays, "
+                                + "\(refused.isEmpty ? "macOS offers nothing better" : "not again: \(refused.sorted().joined(separator: ", "))")\(screens.hdr(tv.id))")
         }
         changing = true
-        let asked = ProcessInfo.processInfo.systemUptime, signal = TVSignal.now()
-        guard set(tv.id, wanted) else {
+        let asked = screens.uptime(), signal = screens.signal()
+        guard screens.set(tv.id, wanted) else {
             changing = false
-            return GameLog.note("TV picture: \(mode(now).name) stays, macOS didn't change it to \(best.name)")
+            return GameLog.note("TV picture: \(now.mode.name) stays, macOS didn't change it to \(best.name)")
         }
         held = Held(display: tv.id, tv: tv.key, mode: best, before: now, since: asked)
-        GameLog.note("TV picture: \(best.name) for console mode, before \(mode(now).name)\(hdr(tv.id))")
+        GameLog.note("TV picture: \(best.name) for console mode, before \(now.mode.name)\(screens.hdr(tv.id))")
         Task {
-            try? await Task.sleep(for: .seconds(settles))
+            await screens.wait()
             changing = false
             guard let held else {
-                if again { GameDisplay.followPicture() }
+                if again { screens.lookAgain() }
                 again = false
                 return
             }
             again = false
-            guard CGDisplayIsOnline(held.display) != 0 else { return lost(held) }
-            if !isOurs(held) { return answered(seen: false, remember: false) }
+            guard screens.online(held.display) else { return lost(held) }
+            if !isOurs(held) { return answered(seen: false, remember: false, defaults: defaults) }
             // Reading the signal holds a game's picture up for a moment (God of War, 24.12.2026): not once one has begun.
-            let after = GameDisplay.gameRuns ? nil : TVSignal.now(), sure = TVSignal.sure(before: signal, after: after, picture: best)
-            GameLog.note("TV picture: \(best.name) stands\(hdr(held.display)), the signal \(sure ? "is the same as before" : "was \(signal?.name ?? "unknown"), is \(after?.name ?? "unknown")")")
+            let after = screens.gameRuns() ? nil : screens.signal(), sure = TVSignal.sure(before: signal, after: after, picture: best)
+            GameLog.note("TV picture: \(best.name) stands\(screens.hdr(held.display)), the signal \(sure ? "is the same as before" : "was \(signal?.name ?? "unknown"), is \(after?.name ?? "unknown")")")
             if sure { ScreenSteady.sameSignal(held.display, since: held.since) }
             if !sure, !TVSettings.pictureSeen(best.name, held.tv, in: defaults) { onAsk?(best) }
         }
@@ -170,8 +203,8 @@ enum TVPicture {
     private static func lost(_ held: Held) {
         self.held = nil
         gone = held
-        goneAt = ProcessInfo.processInfo.systemUptime
-        let soon = ProcessInfo.processInfo.systemUptime - held.since < dropsWithin
+        goneAt = screens.uptime()
+        let soon = screens.uptime() - held.since < dropsWithin
         let name = held.tv + " " + held.mode.name
         if soon { drops[name, default: 0] += 1 }
         if givesUp(drops: drops[name] ?? 0) { resting[held.tv, default: []].insert(held.mode.name) }
@@ -182,28 +215,58 @@ enum TVPicture {
 
     /// The screens there are now: a TV that went took its picture along.
     static func screensChanged() {
-        if let held, !changing, CGDisplayIsOnline(held.display) == 0 { lost(held) }
+        if let held, !changing, !screens.online(held.display) { lost(held) }
     }
 
-    /// The old picture – unless the player has chosen another meanwhile.
+    /// The old picture – unless the player has chosen another meanwhile. A TV that's away just now keeps it for `follow`.
     static func back(_ why: String) {
         guard let held else { return }
         self.held = nil
-        guard CGDisplayIsOnline(held.display) != 0, isOurs(held) else { return }
-        let worked = set(held.display, held.before)
-        if !worked { CGRestorePermanentDisplayConfiguration() }
-        GameLog.note("TV picture: \(mode(held.before).name) again (\(why))\(worked ? "" : ", through the player's display settings")")
+        guard screens.online(held.display) else {
+            gone = held
+            return
+        }
+        guard isOurs(held) else { return }
+        let worked = screens.set(held.display, held.before)
+        if !worked { screens.restore() }
+        GameLog.note("TV picture: \(held.before.mode.name) again (\(why))\(worked ? "" : ", through the player's display settings")")
     }
 
-    private static func isOurs(_ held: Held) -> Bool { CGDisplayCopyDisplayMode(held.display).map { mode($0).same(as: held.mode) } ?? false }
+    /// As at the next start: what rests until then is tried again (tests).
+    static func newStart() {
+        held = nil
+        gone = nil
+        goneAt = -.infinity
+        (resting, drops) = ([:], [:])
+        (changing, again, looked) = (false, false, false)
+    }
+
+    private static func isOurs(_ held: Held) -> Bool { screens.current(held.display)?.mode.same(as: held.mode) ?? false }
+}
+
+extension TVPicture.Screens {
+    /// The Mac's screens. A test program's answers are empty: the screen isn't a test's (TestGuard).
+    static let mac = Self(
+        current: { TestGuard.testProgram ? nil : CGDisplayCopyDisplayMode($0).map(setting) },
+        all: { TestGuard.testProgram ? [] : modes($0) },
+        set: { !TestGuard.testProgram && change($0, to: $1) },
+        online: { !TestGuard.testProgram && CGDisplayIsOnline($0) != 0 },
+        restore: { if !TestGuard.testProgram { CGRestorePermanentDisplayConfiguration() } },
+        signal: { TestGuard.testProgram ? nil : TVSignal.now() },
+        gameRuns: { GameDisplay.gameRuns },
+        hdr: hdrNote,
+        uptime: { ProcessInfo.processInfo.systemUptime },
+        wait: { try? await Task.sleep(for: .seconds(TVPicture.settles)) },
+        lookAgain: { GameDisplay.followPicture() })
 
     /// For the log: whether macOS runs the screen in HDR, which makes an ordinary page look paler on many TVs.
-    private static func hdr(_ display: CGDirectDisplayID) -> String {
+    @MainActor private static func hdrNote(_ display: CGDirectDisplayID) -> String {
         guard let screen = NSScreen.screens.first(where: { GameDisplay.id($0) == display }) else { return "" }
         return screen.maximumPotentialExtendedDynamicRangeColorComponentValue > 1 ? ", HDR on in macOS" : ", HDR off in macOS"
     }
 
-    private static func set(_ display: CGDirectDisplayID, _ mode: CGDisplayMode) -> Bool {
+    @MainActor private static func change(_ display: CGDirectDisplayID, to setting: TVPicture.Setting) -> Bool {
+        guard let mode = setting.handle else { return false }
         var config: CGDisplayConfigRef?
         guard CGBeginDisplayConfiguration(&config) == .success, let config else { return false }
         guard CGConfigureDisplayWithDisplayMode(config, display, mode, nil) == .success else {
@@ -214,13 +277,14 @@ enum TVPicture {
     }
 
     /// Every mode of the screen, the sharp ones too: without the option macOS leaves out what looks like a size it already has.
-    private static func all(_ display: CGDirectDisplayID) -> [CGDisplayMode] {
+    @MainActor private static func modes(_ display: CGDirectDisplayID) -> [TVPicture.Setting] {
         let options = [kCGDisplayShowDuplicateLowResolutionModes as String: true] as CFDictionary
-        return CGDisplayCopyAllDisplayModes(display, options) as? [CGDisplayMode] ?? []
+        return (CGDisplayCopyAllDisplayModes(display, options) as? [CGDisplayMode] ?? []).map(setting)
     }
 
-    private static func mode(_ mode: CGDisplayMode) -> Mode {
-        Mode(width: mode.width, height: mode.height, pixelWidth: mode.pixelWidth, pixelHeight: mode.pixelHeight,
-             hz: mode.refreshRate, usable: mode.isUsableForDesktopGUI())
+    @MainActor private static func setting(_ mode: CGDisplayMode) -> TVPicture.Setting {
+        TVPicture.Setting(mode: TVPicture.Mode(width: mode.width, height: mode.height, pixelWidth: mode.pixelWidth,
+                                               pixelHeight: mode.pixelHeight, hz: mode.refreshRate, usable: mode.isUsableForDesktopGUI()),
+                          handle: mode)
     }
 }

@@ -122,16 +122,19 @@ struct D3DMetalPaceTest {
         // What the library may do in the game's window: a 10-bit picture as macOS shows it Direct for every game, unless the
         // hidden switch says no; never anything with an anti-cheat.
         let own = TestDefaults.suite("play-permit")
-        check(PlayPermit.allows(defaults: own) == [.display, .direct], "without a word of the player's: the display and Direct, no measuring")
+        check(PlayPermit.allows(defaults: own) == [.display, .direct, .memory], "without a word of the player's: the display, Direct and the memory put right, no measuring")
         own.set(false, forKey: PlayPermit.blueFirstKey)
-        check(PlayPermit.allows(defaults: own) == .display, "the way out takes Direct away and nothing else")
+        check(PlayPermit.allows(defaults: own) == [.display, .memory], "the way out takes Direct away and nothing else")
+        own.set(false, forKey: PlayPermit.memoryKey)
+        check(PlayPermit.allows(defaults: own) == .display, "the memory's way out as well")
+        own.removeObject(forKey: PlayPermit.memoryKey)
         own.removeObject(forKey: PlayPermit.blueFirstKey)
         let permits = FileManager.default.temporaryDirectory.appendingPathComponent("play-permit-\(UUID().uuidString)")
         try? FileManager.default.createDirectory(at: permits, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: permits) }
         let window = permits.appendingPathComponent(PlayPermit.name)
         PlayPermit.prepare(installDir: permits, handsOff: false, allows: PlayPermit.allows(defaults: own), file: window)
-        check((try? String(contentsOf: window, encoding: .utf8))?.hasPrefix("17\n") == true, "both reach the library as its numbers say")
+        check((try? String(contentsOf: window, encoding: .utf8))?.hasPrefix("49\n") == true, "all three reach the library as its numbers say")
         PlayPermit.prepare(installDir: permits, handsOff: true, allows: PlayPermit.allows(defaults: own), file: window)
         check(!FileManager.default.fileExists(atPath: window.path), "an anti-cheat: no permit, so nothing in its process")
         // The permit doesn't outlast the play: `clear` takes this file away and nothing else beside it.

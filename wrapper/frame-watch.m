@@ -14,9 +14,12 @@
 //   a single frame (24.12.2026): how long it waited for a free picture says whether the way to the screen holds it back or
 //   the game itself.
 //
+// - What the memory did in that minute, for this process and the Mac. A GPU that waits for memory brought back from the disk
+//   and one with too much to draw look the same in the times alone (God of War Ragnarök at 6 FPS, 25.12.2026).
+//
 // Every minute a line with the spread, and one for each frame over 50 ms, 40 a minute at most:
-//   [nightforge-frames] game: at 1766534472 60 s, 3580 frames, 95% 17, 99% 18, 99.9% 121 ms, longest 326 ms, over 25 ms 9, dropped 0, gpu 12.4 ms a frame, shaders 14 in 402 ms, asked 3581 times, 99% within 18, 99.9% within 119, longest gap 320 ms, waited 6.1 ms a frame, at most 17 ms
-//   [nightforge-frames] game: at 1766534460 long 326 ms, asked for after 310 ms, gpu 12 ms, shaders 3 in 291 ms, longest 210 ms
+//   [nightforge-frames] game: at 1766534472 60 s, 3580 frames, 95% 17, 99% 18, 99.9% 121 ms, longest 326 ms, over 25 ms 9, dropped 0, gpu 12.4 ms a frame, shaders 14 in 402 ms, asked 3581 times, 99% within 18, 99.9% within 119, longest gap 320 ms, waited 6.1 ms a frame, at most 17 ms, made ready in 0.4 ms a frame, memory: graphics 9120 MB of 13568, process 14950, free 1800, back from the disk 0, out to it 0 MB
+//   [nightforge-frames] game: at 1766534460 long 326 ms, asked for after 310 ms, gpu 12 ms, shaders 3 in 291 ms, longest 210 ms, back from the disk 0 MB
 
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
@@ -27,6 +30,7 @@
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
+#include "d3dmetal-memory.h"
 #include "frame-watch.h"
 
 /// How often the minute's line comes; a test doesn't wait that long.
@@ -42,6 +46,8 @@ static Built sinceFrame, sinceLine;
 static double shownLast, askedLast, lineSince;
 static double askLast, waited, waitedLongest;
 static double gpuUntil, gpuSinceFrame, gpuSinceLine;  // seconds
+static double kernelSinceLine;             // seconds macOS took to make the work ready, before the GPU began it
+static uint64_t swappedInLast, swappedOutLast, swappedInLong;
 static int longLines;
 static char name[128];
 
@@ -50,7 +56,7 @@ static void say(const char *line, int length, size_t size) {
 }
 
 static void shown(double at, double asked) {
-    char one[256];
+    char one[320];
     int oneLength = 0;
     os_unfair_lock_lock(&lock);
     if (at <= 0) {
@@ -61,10 +67,14 @@ static void shown(double at, double asked) {
     double gap = shownLast ? (at - shownLast) * 1000 : 0;
     if (gap > 0) {
         nightforge_frame_add(&times, gap);
-        if (gap > 45 && longLines++ < 40)  // three beats of 60 Hz are 50 ms, give or take
+        if (gap > 45 && longLines++ < 40) {  // three beats of 60 Hz are 50 ms, give or take
+            uint64_t in = nightforge_look_at_memory().swapped_in;
             oneLength = snprintf(one, sizeof one,
-                "[nightforge-frames] %s: at %ld long %.0f ms, asked for after %.0f ms, gpu %.0f ms, shaders %u in %.0f ms, longest %.0f ms\n",
-                name, (long)time(NULL), gap, (asked - askedLast) * 1000, gpuSinceFrame * 1000, sinceFrame.count, sinceFrame.all, sinceFrame.longest);
+                "[nightforge-frames] %s: at %ld long %.0f ms, asked for after %.0f ms, gpu %.0f ms, shaders %u in %.0f ms, longest %.0f ms, back from the disk %llu MB\n",
+                name, (long)time(NULL), gap, (asked - askedLast) * 1000, gpuSinceFrame * 1000, sinceFrame.count, sinceFrame.all, sinceFrame.longest,
+                swappedInLong ? (in - swappedInLong) >> 20 : 0);
+            swappedInLong = in;
+        }
     }
     if (at > shownLast) {
         shownLast = at;
@@ -79,7 +89,7 @@ static void shown(double at, double asked) {
 /// A frame the game asked for at `asked` and got a picture for at `got`. The minute's line comes from here, not from the
 /// frames shown: it's due as well when none ever is.
 static void askedFor(double asked, double got) {
-    char minute[640];
+    char minute[960];
     int length = 0;
     os_unfair_lock_lock(&lock);
     if (!lineSince) lineSince = asked;
@@ -91,17 +101,23 @@ static void askedFor(double asked, double got) {
     if (asked - lineSince >= NIGHTFORGE_FRAME_LINE_SECONDS && asks.frames) {
         uint32_t late = 0;
         for (int i = 25; i < NIGHTFORGE_FRAME_BINS; i++) late += times.bins[i];
+        nightforge_memory_look memory = nightforge_look_at_memory();
         length = snprintf(minute, sizeof minute,
             "[nightforge-frames] %s: at %ld %.0f s, %u frames, 95%% %d, 99%% %d, 99.9%% %d ms, longest %.0f ms, over 25 ms %u, dropped %u, gpu %.1f ms a frame, shaders %u in %.0f ms, "
-            "asked %u times, 99%% within %d, 99.9%% within %d, longest gap %.0f ms, waited %.1f ms a frame, at most %.0f ms\n",
+            "asked %u times, 99%% within %d, 99.9%% within %d, longest gap %.0f ms, waited %.1f ms a frame, at most %.0f ms, "
+            "made ready in %.1f ms a frame, memory: graphics %llu MB of %llu, process %llu, free %llu, back from the disk %llu, out to it %llu MB\n",
             name, (long)time(NULL), asked - lineSince, times.frames, nightforge_frame_within(&times, 0.95), nightforge_frame_within(&times, 0.99),
             nightforge_frame_within(&times, 0.999), times.longest, late, times.dropped, gpuSinceLine * 1000 / asks.frames,
             sinceLine.count, sinceLine.all, asks.frames, nightforge_frame_within(&asks, 0.99), nightforge_frame_within(&asks, 0.999),
-            asks.longest, waited / asks.frames, waitedLongest);
+            asks.longest, waited / asks.frames, waitedLongest, kernelSinceLine * 1000 / asks.frames,
+            memory.process.graphics >> 20, memory.budget >> 20, memory.process.footprint >> 20, memory.free >> 20,
+            swappedInLast ? (memory.swapped_in - swappedInLast) >> 20 : 0, swappedOutLast ? (memory.swapped_out - swappedOutLast) >> 20 : 0);
+        swappedInLast = memory.swapped_in;
+        swappedOutLast = memory.swapped_out;
         memset(&times, 0, sizeof times);
         memset(&asks, 0, sizeof asks);
         sinceLine = (Built){0};
-        gpuSinceLine = waited = waitedLongest = 0;
+        gpuSinceLine = kernelSinceLine = waited = waitedLongest = 0;
         lineSince = asked;
         longLines = 0;
     }
@@ -126,7 +142,9 @@ static void (*metalCommit)(id, SEL);
 static void watchedCommit(id self, SEL _cmd) {
     [(id<MTLCommandBuffer>)self addCompletedHandler:^(id<MTLCommandBuffer> done) {
         double from = done.GPUStartTime, to = done.GPUEndTime;
+        double ready = done.kernelEndTime - done.kernelStartTime;
         os_unfair_lock_lock(&lock);
+        if (ready > 0) kernelSinceLine += ready;
         if (from < gpuUntil) from = gpuUntil;
         if (from > 0 && to > from) {
             gpuSinceFrame += to - from;

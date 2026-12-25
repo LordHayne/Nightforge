@@ -221,6 +221,11 @@ struct PadRulesTest {
         check(PadRules.opensOptions(levelsFree: true, storeHit: false), "☰: the options of an own game")
         check(!PadRules.opensOptions(levelsFree: true, storeHit: true), "not of a store hit")
         check(!PadRules.opensOptions(levelsFree: false, storeHit: false), "not behind something open")
+        // The updates' list closes: the highlight goes back to where it was, not up to the ring.
+        check(PadRules.highlightAfterList(before: "home.play", now: "updates.row.1") == .to("home.play"), "back to the button it was on")
+        check(PadRules.highlightAfterList(before: UpdatesButton.id, now: "updates.row.1") == .to(UpdatesButton.id), "opened on the ring: back on it")
+        check(PadRules.highlightAfterList(before: nil, now: "updates.row.1") == .clear, "nowhere before: the games have the pad again")
+        check(PadRules.highlightAfterList(before: "home.play", now: nil) == .stay, "none now (pointer, keys): none")
         curtain()
 
         // Home: ↓ to the game's buttons, ↑ to the top bar, sideways the games; back the way it came.

@@ -108,6 +108,21 @@ struct ProfileFilesTest {
         Engine.applyIniSettings([GameProfile.IniSetting(root: "WinSomewhere", path: "x.ini", section: "S", values: ["a": "b"])], places: places)
         check((try? fm.contentsOfDirectory(atPath: local.path)) == ["Voyage"], "an unknown root writes nothing")
 
+        // A prefix begun with winecx has the user "crossover" alone: a profile's files are the ones the game reads, and no
+        // second user folder comes to be.
+        let newPrefix = SaveTransfer.Places(prefix: temp.appendingPathComponent("prefix-winecx", isDirectory: true), macUser: "tester")
+        let newUsers = newPrefix.prefix.appendingPathComponent("drive_c/users", isDirectory: true)
+        try? fm.createDirectory(at: newUsers.appendingPathComponent("crossover/AppData/Local/Game"), withIntermediateDirectories: true)
+        let begun = SaveTransfer.Places(prefix: newPrefix.prefix, macUser: "tester")
+        let options = newUsers.appendingPathComponent("crossover/AppData/Local/Game/Options.ini")
+        try? "Blur=1\n".write(to: options, atomically: true, encoding: .utf8)
+        check(Engine.applyFileEdits([GameProfile.FileEdit(path: "Game/Options.ini", find: "Blur=1", replace: "Blur=0", root: "WinAppDataLocal")],
+                                    installDir: temp, places: begun)
+              && (try? String(contentsOf: options, encoding: .utf8)) == "Blur=0\n", "an edit finds the game's file under crossover")
+        Engine.applyIniSettings([GameProfile.IniSetting(root: "WinAppDataLocal", path: "Game/Engine.ini", section: "S", values: ["a": "b"])], places: begun)
+        check(fm.fileExists(atPath: newUsers.appendingPathComponent("crossover/AppData/Local/Game/Engine.ini").path)
+              && (try? fm.contentsOfDirectory(atPath: newUsers.path)) == ["crossover"], "and a setting goes there, not under the player's name")
+
         // A link on the way that leads out (users\<name>\Documents once led to the Mac's own) isn't written through.
         let outside = temp.appendingPathComponent("outside", isDirectory: true)
         try? fm.createDirectory(at: outside, withIntermediateDirectories: true)

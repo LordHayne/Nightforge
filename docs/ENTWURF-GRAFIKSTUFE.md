@@ -18,6 +18,7 @@ eingehängt in `Engine.applyIniSettings`, das beide Startwege rufen (`Launcher.l
 | `"once": true` | Startwerte: einmal, vor dem ersten Start mit Nightforge. Nur mit `GameInstall` erlaubt (Abschnitt 3). |
 | `"mac": {chip, gpuCores, memoryGB, maxScreenPixels}` | Für welchen Mac und welchen Schirm die Werte gelten. Jede genannte Angabe muss erfüllt sein; was der Mac nicht verrät, gilt als nicht erfüllt. |
 | `"untouched": {Schlüssel: Wert}` | Was das Spiel selbst schreibt. Nur damit darf eine vorhandene Datei Startwerte bekommen, und nur solange jeder dieser Werte noch dasteht. |
+| `"whenSlow": true` | Seit 25.12.: nicht vor dem ersten Start, sondern einmal nach einer zu langsamen Sitzung (`SlowPlay.swift`: drei Minuten unter 85 % des Limits). Nur mit `once` und `untouched`. |
 | Wert `"{frameLimit}"` | Das Limit, auf das Nightforge diesen Start hält (0: keines). |
 
 Die Reihenfolge der Entscheidung, in jedem Zweifel „nichts schreiben“:

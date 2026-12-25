@@ -236,6 +236,39 @@ enum Legendary {
         return progress
     }
 
+    /// What an upload of a game's saves came to (`sync-saves --skip-download`).
+    enum SaveUpload: Equatable {
+        /// This Mac's save went up.
+        case uploaded
+        /// Epic has this very save already.
+        case same
+        /// Epic has a newer one, from another computer: legendary leaves both as they are.
+        case cloudNewer
+        /// Neither here nor with Epic is there a save.
+        case noSave
+        /// Nothing says that it went up.
+        case unproven
+
+        var state: CloudSaves.State {
+            switch self {
+            case .uploaded, .same: return .synced
+            case .noSave: return .nothing
+            case .cloudNewer, .unproven: return .failed
+            }
+        }
+    }
+
+    /// legendary ends a sync with code 0 whatever it did – also when it passed the game over or found no files to send.
+    /// Only its log says that the save is with Epic (0.21.1: `cli.sync_saves`, `core.upload_save`).
+    static func saveUpload(status: Int32, log: String) -> SaveUpload {
+        guard status == 0 else { return .unproven }
+        if log.contains("Finished uploading savegame.") { return .uploaded }
+        if log.contains("is up to date, skipping...") { return .same }
+        if log.contains("No cloud or local savegame found.") { return .noSave }
+        if log.contains("Save game downloading is disabled, skipping...") { return .cloudNewer }
+        return .unproven
+    }
+
     private static func seconds(_ text: String) -> Int? {
         let parts = text.split(separator: ":").compactMap { Int($0) }
         guard parts.count == 3 else { return nil }
@@ -276,17 +309,15 @@ enum Legendary {
 
 enum EpicError: LocalizedError {
     case unavailable
-    case signInFailed(String?)
+    case signInFailed(EpicSignIn.Refusal)
     case failed(String)
 
     var errorDescription: String? {
         switch self {
         case .unavailable:
             return L10n.t("Epic Games support isn't in the component list yet. Check your internet connection and try again.")
-        case .signInFailed(let reason?):
-            return L10n.t("Epic Games didn't accept the sign-in (%@). Please try again.", reason)
-        case .signInFailed(nil):
-            return L10n.t("Epic Games didn't accept the sign-in. Please try again.")
+        case .signInFailed(let refusal):
+            return refusal.text
         case .failed(let reason):
             return reason
         }

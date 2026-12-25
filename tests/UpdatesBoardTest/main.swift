@@ -205,10 +205,26 @@ func after(_ seconds: TimeInterval) -> Date { start.addingTimeInterval(seconds) 
     model.showingDownloads = true
     check(!model.showingUpdates, "and back")
     model.showingDownloads = false
+    PadFocus.shared.focus(UpdatesButton.id)
     model.toggleUpdates(byPad: true)
     check(PadFocus.shared.focused == UpdatesPanel.rowID(.steam(10)), "A on the ring: the highlight goes into the list")
     model.closeTopPanel()
     check(!model.showingUpdates && PadFocus.shared.focused == UpdatesButton.id, "B: closed, the highlight back on the ring")
+    // △ from somewhere else on the page: back there, not up to the ring.
+    PadFocus.shared.focus("home.play")
+    model.toggleUpdates(byPad: true)
+    model.toggleUpdates(byPad: true)
+    check(!model.showingUpdates && PadFocus.shared.focused == "home.play", "closed: back where it was, got \(PadFocus.shared.focused ?? "nothing")")
+    // From the games, where nothing is highlighted: nothing after it either.
+    PadFocus.shared.clear()
+    model.toggleUpdates(byPad: true)
+    model.closeTopPanel()
+    check(PadFocus.shared.focused == nil, "opened from the games: no highlight left, got \(PadFocus.shared.focused ?? "nothing")")
+    // The keys and a click beside the panel close it the same way.
+    PadFocus.shared.focus("home.play")
+    model.toggleUpdates(byPad: true)
+    (model.showingDownloads, model.showingUpdates) = (false, false)
+    check(PadFocus.shared.focused == "home.play", "closed from outside: back where it was")
     PadFocus.shared.clear()
 
     for from in ["home", "library", "a page", "the launchers"] {

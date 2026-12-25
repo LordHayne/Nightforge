@@ -463,7 +463,7 @@ struct GameResolutionTest {
         check(fresh.windowsUser == "crossover" && GameResolution.unrealSettings(installDir: root.appendingPathComponent("Hogwarts"), places: fresh).count == 1,
               "the engine's own user folder is found")
         check(SaveTransfer.Places.ofGames(prefix: prefix, userName: "tester").windowsUser == "tester", "an older prefix keeps the player's folder")
-        check(SaveTransfer.Places.ofGames(prefix: root.appendingPathComponent("None"), userName: "tester").windowsUser == "tester", "no prefix yet: the player's name")
+        check(SaveTransfer.Places.ofGames(prefix: root.appendingPathComponent("None"), userName: "tester").windowsUser == "crossover", "no prefix yet: the name winecx will give")
         let fitSource = (try? String(contentsOfFile: "Sources/Nightforge/GameResolution.swift", encoding: .utf8)) ?? ""
         check(fitSource.contains("places: SaveTransfer.Places = SaveTransfer.Places.ofGames()"), "the fit before a start looks there")
         write("NoEngine/Tool/Binaries/Win64/Tool.exe")

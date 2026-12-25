@@ -71,6 +71,8 @@ Ragnarök, 23.12.): Sonys Zusatzprogramm wird weggelassen, das Bild bleibt beim 
       Fernsehrunde 24.12.: Im Konsolenmodus wählt Nightforge den besten Bildmodus selbst (4K im Maß von 1920×1080, 60 oder 120 Hz, mit Rückfrage und Rückweg), auch hinter einem Receiver.
       HDR, Farbformat und Wertebereich lässt macOS Programme nicht öffentlich wählen; das blasse Bild kommt nicht von
       Nightforge oder den Spielen. Welche Einstellung es ist, klärt eine Runde von fünf Minuten am Fernseher (`docs/TODO.md`, „Blasses Bild am TCL“).
+      25.12. (`claude/konsole-rest-04`): Die Spiel-Einstellungen haben kein „Sichern“ und „Abbrechen“ mehr; der Ablauf um den Bildmodus ist getestet,
+      zwei Fehler darin sind behoben.
 - [ ] **Hinweise nur beim fokussierten Eintrag** und eine **kleine Tour** beim allerersten Start: in den Einstellungen und Spiel-Einstellungen und als
       Tour gebaut, noch nicht live gesehen (`docs/TODO.md`, „Konsolenmodus von vorn bis hinten“).
 - [ ] **Ein Glas für alles** (Thomas 24.12.): Tastatur, Dialoge, Zeichen auf den Covern und Tastenhinweise im selben dunklen Glas, die Lichtnaht bleibt.
@@ -90,11 +92,17 @@ Ragnarök, 23.12.): Sonys Zusatzprogramm wird weggelassen, das Bild bleibt beim 
       legen, einmal und nie über eine Wahl des Spielers, nur auf dem Mac und Schirm, für die sie gemessen sind. Gebaut und mit Tests; der Eintrag für
       God of War (begann auf „Low“; „High“ mit FSR 3 „Performance“) liegt auf `claude/grafikstufe-eintrag-04`; dass das Spiel die Werte
       annimmt, ist am 24.12. gezeigt. Er kommt erst mit oder nach 0.4.0 in die Liste (`docs/ENTWURF-GRAFIKSTUFE.md`).
+- [ ] **Große Szenen ohne Einbruch** (Fernsehrunde 25.12., `claude/gow-leistung-04`): D3DMetal nannte den Spielen auf einem Mac mit 24 GB 36 GB Grafikspeicher und verzählte sich beim
+      Verbrauch; Nightforge stellt beides richtig, für jedes Spiel auf D3DMetal ohne Anti-Cheat. Dazu ein Weg, nach einer zu langsamen Sitzung von selbst leichtere Werte
+      zu setzen, nie über eine Wahl des Spielers. Gebaut und mit Tests, in keinem Spiel gemessen: Ob God of War damit hält, zeigen erst die Messstarts (`docs/TODO.md`).
 - [ ] **Aus dem Fernsehtest vom 23.12., noch in 0.4.0:** Menü im Spiel kleiner (gewählt und eingespielt: die Karte oben rechts), Leistungsanzeige sofort im
   laufenden Spiel schalten (eingespielt, nicht live gesehen), Einstellungen direkt mit dem Pad, alle Tastenhinweise geprüft (`docs/TODO.md`, „Controller und Menü nach dem Fernsehtest“).
 
 - [ ] **Gekauftes Spiel sofort da, egal aus welchem Store** (Thomas 23.12., `claude/kauf-sofort-04`): gebaut, live offen. Zwei Steams als
   Quelle, Epic und GOG gleich nach der Rückkehr aus dem Browser gefragt (`PurchaseWatch`, TODO oben).
+- [ ] **Downloads sagen, worauf sie warten** (25.12., `claude/downloads-rest-04`): neben „Pausiert“ steht der Grund, der Zweite in der Schlange heißt „Wartet“,
+      und ohne Spiele-Engine führt „Laden“ zur Einrichtung. Epic meldet einen Spielstand nur als hochgeladen, wenn legendary es sagt, und eine abgelehnte Anmeldung
+      in verständlichen Sätzen. Gebaut mit Tests, live offen (`docs/TODO.md`, „Audit 0.4: Downloads …“).
 - [ ] **Selbsttest der Grafikwege, ohne Spiel** (Thomas 23.12., `claude/selbsttest-04`): Ein eigenes kleines Programm prüft DXMT,
       D3DMetal und DXVK im Hintergrund auf Start, Bild, Shader und Sperren, wenn sich macOS oder die Engine geändert hat. Ein kaputter Weg steht bei nie
       gestarteten Spielen hinten. Erste Fassung live gezeigt am 23.12. (alle drei Wege in Ordnung, 5,6 s): `docs/ENTWURF-SELBSTTEST.md`.
@@ -184,6 +192,10 @@ Ragnarök, 23.12.): Sonys Zusatzprogramm wird weggelassen, das Bild bleibt beim 
       Nach fremdem Gegenlesen nachgebessert (`claude/backlog-funde-04`): eingefrorenes Bild, langes Laden, neues Rezept.
       Audit 24.12. (`claude/audit-start-04`, `docs/AUDIT-0.4-START.md`): Ein bewährter Weg übersteht kurze Läufe, die der Spieler selbst
       beendet (God of War verlor so am 24.12. seinen Beleg). Noch nicht live.
+      25.12. (`claude/start-rest-04`): Endet ein Spiel gleich nach dem Start wieder und folgt nichts von selbst, sagt Nightforge es in
+      einem Satz (`EndedAgain`), noch nicht live. Eine Regel über Schnittstellen-Kennungen für Just Cause 4 ist gemessen und nicht
+      gebaut (kein erster Weg ändert sich). Wann ein gelernter Weg nach einer Behebung neu antritt, steht als Entwurf im Audit, nicht
+      gebaut; Thomas entscheidet.
 - [ ] **Fehlermails von GitHub nur noch bei echten Fehlern** (Nutzer, 23.12.): Ursachen der roten Läufe behoben, alle Actions auf Node 24.
       Zweig `claude/github-laeufe-04`, Einzelheiten in `docs/TODO.md` › Rote Läufe auf GitHub.
 - [ ] **Zuerst die Engine, mit voller Kraft** (Nutzer, 1.11.: „sobald das 0.3 draußen ist, geben wir richtig Gas mit
@@ -643,6 +655,7 @@ Ragnarök, 23.12.): Sonys Zusatzprogramm wird weggelassen, das Bild bleibt beim 
   - **Stand** (`claude/ux-roadmap-next`, teilweise):
     - **Wechsel Windows ↔ Mac-Version:** Haben beide Seiten Spielstände und die zuletzt gespielte Version die neueren, fragt ein Sheet vor dem Start: „Mit welchem Spielstand willst du weiterspielen?“. Zur Wahl stehen die Windows-Version (Heute, 14:02, Abzeichen „Neuer“) und die Mac-Version (Gestern). Die neuere ist vorausgewählt (↩/A); Esc/B behält den eigenen.
     - **Übernehmen:** Zuerst kommen alle eigenen Stände dieser Version nach `Backups/<Spiel>-saves-<Zeit>/<Version>/`. Klappt das nicht, bleibt alles unverändert. Danach hat der Ordner genau die Stände der anderen Version.
+    - **Der richtige Windows-Ordner** (25.12., `claude/dateien-rest-04`): Auf Macs, die mit winecx eingerichtet wurden, suchte Nightforge die Windows-Stände unter dem falschen Benutzer. Behoben für alle Arten von Prefix; je Spiel wird einmal nachgesehen, was dadurch liegen blieb. Epic sichert jetzt auch vor dem allerersten Abgleich.
     - Gleiche Dateien auf beiden Seiten lösen nichts aus. `SaveTransfer.newerElsewhere` / `takeNewer`, Test in `tests/MacVersionTest/`.
     - „Komplett entfernen“ (4.3) nimmt diese Sicherungen mit nach „Dokumente“.
     - Offen: Steam-Cloud-Konflikt – Steams eigenes Fenster nach vorne holen und sagen, was zu tun ist. Dafür braucht es einen echten Konflikt zum Ausprobieren.
