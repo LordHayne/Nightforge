@@ -312,9 +312,11 @@ final class GOGStore: ObservableObject, StoreProvider, AccountStore {
                 if let release {
                     releases.items[id] = release
                     releases.missed?[id] = nil
-                } else if answered {
-                    // Bought just now, and GamesDB hasn't got it yet: asked again for a day, not only next week.
-                    if !weekly, releases.items[id] == nil { releases.missed = (releases.missed ?? [:]).merging([id: now]) { first, _ in first } }
+                } else if answered, releases.items[id] == nil {
+                    // Bought just now, and GamesDB hasn't got it yet: asked again for a day, not only next week. Not at the
+                    // very first look, where everything is new. A game known from before stays known: one odd answer at the
+                    // weekly look took it out of the library until the next.
+                    if releases.checked != nil { releases.missed = (releases.missed ?? [:]).merging([id: now]) { first, _ in first } }
                     releases.items[id] = GOGRelease(id: id, title: id, type: "none")
                 }
                 if !answered { failed += 1 }
@@ -909,7 +911,7 @@ final class GOGStore: ObservableObject, StoreProvider, AccountStore {
         else { return cloudSaves[id] == true ? .failed : .noCloud }
         guard let config = try? await fetch(url, nil) else { return cloudSaves[id] == true ? .failed : .noCloud }
         guard let locations = GOGSaves.locations(fromConfig: config, platform: install.platform, clientID: client, installDir: install.path,
-                                                 windowsUser: Engine.prefix.appendingPathComponent("drive_c/users/crossover", isDirectory: true))
+                                                 windowsUser: GOGSaves.windowsUser(in: Engine.prefix))
         else {
             cloudSaves[id] = false
             return .noCloud
