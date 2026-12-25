@@ -184,6 +184,8 @@ Ragnarök, 23.12.): Sonys Zusatzprogramm wird weggelassen, das Bild bleibt beim 
       Nach fremdem Gegenlesen nachgebessert (`claude/backlog-funde-04`): eingefrorenes Bild, langes Laden, neues Rezept.
       Audit 24.12. (`claude/audit-start-04`, `docs/AUDIT-0.4-START.md`): Ein bewährter Weg übersteht kurze Läufe, die der Spieler selbst
       beendet (God of War verlor so am 24.12. seinen Beleg). Noch nicht live.
+- [ ] **Fehlermails von GitHub nur noch bei echten Fehlern** (Nutzer, 23.12.): Ursachen der roten Läufe behoben, alle Actions auf Node 24.
+      Zweig `claude/github-laeufe-04`, Einzelheiten in `docs/TODO.md` › Rote Läufe auf GitHub.
 - [ ] **Zuerst die Engine, mit voller Kraft** (Nutzer, 1.11.: „sobald das 0.3 draußen ist, geben wir richtig Gas mit
       Engine-Arbeit“). Anlass: Overwatch hängt beim Start (0 % CPU, kein Fenster). Die Ursache ist Blizzards Anti-Cheat
       unter Rosetta. Das läuft erst mit den Wine-Änderungen aus CrossOver 26.1 und macOS 26.5, unsere Engine winecx

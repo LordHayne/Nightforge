@@ -1,6 +1,7 @@
 """An optional component (D3DMetal, pinned to a release that may not exist yet) stays out of the
 list instead of stopping the nightly run for every other component."""
 import contextlib
+import datetime
 import hashlib
 import importlib.util
 import io
@@ -201,8 +202,11 @@ class OneSourceFailsTests(unittest.TestCase):
     LISTED = [{"id": id, "version": version, "sha256": digit * 64, "size": 1, "license": "MIT", "url": f"https://example.test/listed-{id}"}
               for id, version, digit in (("wine", "11.18", "1"), ("dxvk", "3.1", "2"), ("dxmt", "0.80", "3"))]
 
-    def run_with(self, releases, arguments=("--propose",)):
+    TUESDAY, MONDAY = "2026-12-22", "2026-12-21"
+
+    def run_with(self, releases, arguments=("--propose",), day=TUESDAY):
         """`releases`: tag -> release of each repo, newest first; a repo that is an exception raises it."""
+        clock = datetime.datetime.fromisoformat(day + "T12:00:00+00:00")
 
         def get_json(url):
             repo, rest = re.search(r"repos/([^/]+/[^/]+)/releases(.*)", url).groups()
@@ -218,7 +222,8 @@ class OneSourceFailsTests(unittest.TestCase):
             manifest.write_text(json.dumps({"schemaVersion": 1, "generated": "2026-01-01T00:00:00Z", "components": self.LISTED}))
             output = io.StringIO()
             with mock.patch.object(update_components, "get_json", get_json), mock.patch.object(update_components, "SOURCES", sources), \
-                    mock.patch.object(update_components, "MANIFEST", manifest), contextlib.redirect_stdout(output):
+                    mock.patch.object(update_components, "MANIFEST", manifest), mock.patch.object(update_components, "now", lambda: clock), \
+                    contextlib.redirect_stdout(output):
                 status = update_components.main(list(arguments))
             tags = {s["id"]: s["tag"] for s in json.loads(sources.read_text())["sources"]}
             return status, tags, json.loads(manifest.read_text()), output.getvalue()
@@ -241,26 +246,40 @@ class OneSourceFailsTests(unittest.TestCase):
         self.assertIn("proposed: dxvk v3.1 -> v3.2", output)
         self.assertIn("FAILED wine (o/wine): 11.18: expected one asset", output)
 
-    def test_a_proposed_release_without_its_file_is_not_pinned(self):
+    def test_a_proposed_release_without_its_file_is_not_pinned_and_red_when_new_and_on_mondays(self):
+        # DXMT 0.81 (8.12.2026) had its file under another name: the run was red every single day.
         releases = self.releases()
         releases["o/wine"] = {"11.18": tagged("11.18", "wine-11.18-old.tar.xz")}
-        releases["o/dxvk"]["v3.2"] = tagged("v3.2", "dxvk-renamed.zip")
-        status, tags, manifest, output = self.run_with(releases)
-        self.assertEqual(status, update_components.INCOMPLETE)
-        self.assertEqual(tags["dxvk"], "v3.1")
-        self.assertEqual([c for c in manifest["components"] if c["id"] == "dxvk"], [self.LISTED[1]])
-        self.assertNotIn("proposed: dxvk", output)
-        self.assertIn("FAILED dxvk (o/dxvk): v3.2: expected one asset", output)
+        releases["o/dxvk"]["v3.2"] = {**tagged("v3.2", "dxvk-renamed.zip"), "published_at": "2026-12-08T10:00:00Z"}
+        for day, red in (("2026-12-08", True), ("2026-12-09", True), ("2026-12-10", False), ("2026-12-13", False),
+                         (self.MONDAY, True), (self.TUESDAY, False)):
+            status, tags, manifest, output = self.run_with(releases, day=day)
+            self.assertEqual(status, update_components.INCOMPLETE if red else 0, day)
+            self.assertEqual(tags["dxvk"], "v3.1")
+            self.assertEqual([c for c in manifest["components"] if c["id"] == "dxvk"], [self.LISTED[1]])
+            self.assertNotIn("proposed: dxvk", output)
+            self.assertIn(("FAILED" if red else "SKIPPED") + " dxvk (o/dxvk): v3.2: expected one asset", output)
 
-    def test_a_repository_that_does_not_answer_is_one_failed_source(self):
+    def test_a_repository_that_does_not_answer_is_a_warning_and_red_on_mondays(self):
         releases = self.releases()
         releases["o/wine"] = {"11.18": tagged("11.18", "wine-11.18-old.tar.xz")}
-        releases["o/dxmt"] = urllib.error.URLError("timed out")
-        status, tags, manifest, output = self.run_with(releases)
+        busy = urllib.error.HTTPError("https://example.test", 503, "Unavailable", {}, io.BytesIO())
+        for trouble in (urllib.error.URLError("timed out"), TimeoutError("timed out"), busy):
+            releases["o/dxmt"] = trouble
+            for day, red in ((self.TUESDAY, False), (self.MONDAY, True)):
+                status, tags, manifest, output = self.run_with(releases, day=day)
+                self.assertEqual(status, update_components.INCOMPLETE if red else 0, (trouble, day))
+                self.assertEqual((tags["dxvk"], tags["dxmt"]), ("v3.2", "v0.80"))
+                self.assertEqual([c for c in manifest["components"] if c["id"] == "dxmt"], [self.LISTED[2]])
+                self.assertIn(("FAILED" if red else "SKIPPED") + " dxmt (o/dxmt)", output)
+
+    def test_a_release_that_is_gone_is_red_every_day(self):
+        releases = self.releases()
+        releases["o/wine"] = urllib.error.HTTPError("https://example.test", 404, "Not Found", {}, io.BytesIO())
+        status, _, manifest, output = self.run_with(releases)
         self.assertEqual(status, update_components.INCOMPLETE)
-        self.assertEqual((tags["dxvk"], tags["dxmt"]), ("v3.2", "v0.80"))
-        self.assertEqual([c for c in manifest["components"] if c["id"] == "dxmt"], [self.LISTED[2]])
-        self.assertIn("FAILED dxmt (o/dxmt)", output)
+        self.assertIn(self.LISTED[0], manifest["components"])
+        self.assertIn("FAILED wine (o/wine)", output)
 
     def test_a_run_without_a_failure_ends_green(self):
         releases = self.releases()
@@ -269,6 +288,43 @@ class OneSourceFailsTests(unittest.TestCase):
         self.assertEqual(status, 0)
         self.assertEqual(tags["dxvk"], "v3.2")
         self.assertNotIn("FAILED", output)
+        self.assertNotIn("SKIPPED", output)
+
+
+class AskAgainTests(unittest.TestCase):
+    def asked(self, *answers):
+        """What answered() makes of these answers, and how long it waited in all."""
+        left, waited = list(answers), []
+
+        def ask():
+            answer = left.pop(0)
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+
+        with mock.patch.object(update_components.time, "sleep", waited.append):
+            try:
+                return update_components.answered(ask), waited
+            except Exception as error:
+                return error, waited
+
+    def test_a_bad_moment_is_waited_out_and_a_plain_no_is_not(self):
+        slow, gone = TimeoutError("timed out"), urllib.error.HTTPError("https://example.test", 404, "Not Found", {}, io.BytesIO())
+        self.assertEqual(self.asked("list"), ("list", []))
+        self.assertEqual(self.asked(slow, slow, "list"), ("list", [5, 20]))
+        self.assertEqual(self.asked(slow, slow, slow), (slow, [5, 20]))
+        self.assertEqual(self.asked(gone, "list"), (gone, []))
+
+
+class DXMTFileNameTests(unittest.TestCase):
+    """3Shain dropped "-builtin" from the file name with 0.81 (8.12.2026); what's inside is laid out as before."""
+
+    def test_the_shipped_pattern_takes_both_names(self):
+        source = next(s for s in json.loads((ROOT / "components/sources.json").read_text())["sources"] if s["id"] == "dxmt")
+        for name in ("dxmt-v0.80-builtin.tar.gz", "dxmt-v0.81.tar.gz"):
+            self.assertRegex(name, source["asset"])
+        for name in ("dxmt-v0.81-debug.tar.gz", "dxmt-v0.81.zip", "xdxmt-v0.81.tar.gz"):
+            self.assertNotRegex(name, source["asset"])
 
 
 class WineFileNameTests(unittest.TestCase):
@@ -298,6 +354,7 @@ class WorkflowTests(unittest.TestCase):
         workflow = (ROOT / ".github/workflows/components.yml").read_text()
         update, propose = workflow.split("\n  propose:\n")
         self.assertIn(f'"$status" = {update_components.INCOMPLETE}', update)
+        self.assertLess(update.index("s/^SKIPPED /::warning::/p"), update.index('"$status" = 3'), "a warning in every run")
         self.assertIn("incomplete: ${{ steps.rebuild.outputs.incomplete }}", update)
         red = propose.index("needs.update.outputs.incomplete == 'true'")
         self.assertGreater(red, propose.index("gh pr create"), "red only after the pull request")
