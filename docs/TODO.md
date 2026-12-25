@@ -15,7 +15,12 @@ fragen) folgen als eigene 0.4.x. Die 40 geprüften Spiele aus `ENTWURF-SMARTER-S
 - [x] Zweige zusammengeführt, nachgesehen am 24.12. 08:31 auf `claude/konsole-flaeche-04`: Audit der Anzeigen (beide Teile), Selbsttest samt `way-check.exe` für den
       Release, Smart Start, Kauf sofort, Hinweise und Tour. Draußen, mit Absicht: `claude/selbsttest-041-04` (0.4.1, unter Wine nie gelaufen),
       `claude/dxmt-081-04`, VR, `claude/shader-tempo-04`, `claude/github-laeufe-04` (PR 64, nächste Zeile).
-- [ ] PR 64 (GitHub-Läufe) in `main`, danach die Pakete dort bauen lassen.
+- [ ] PR 64 (GitHub-Läufe) in `main`, danach die Pakete dort bauen lassen. Er kollidiert mit 0.4.0 in vier Dateien (`ci.yml`, `components/sources.json`, ROADMAP, TODO).
+      Aufgelöst liegt beides seit dem 25.12. auf `claude/release-mit-pr64-04` (499 Python-Tests grün, nicht gepusht): Dort haben auch `way-check.yml` und `game-start.yml`
+      die neuen Actions. Kommt 0.4.0 zuerst in `main`, geht dieser Zweig als neuer Stand von PR 64 hinterher.
+- [x] PR 41 (Bauteile) durchgesehen am 25.12.: Er bringt das Controller-Paket `-33` (statt `-15`), Grafik `-20` (statt `-17`) und DXVK 3.2.1. DXVK 3 lädt Nightforge nur zusammen mit
+      KosmicKrisp, und das steht nicht in der Liste, also ändert sich dort für niemanden etwas. Das Controller-Paket hat auf diesem Mac noch kein Spiel gesehen: vor dem Unterschreiben einmal mit Controller starten.
+- [ ] Texte für README und Seite liegen auf `claude/release-texte-04` (`docs/RELEASE-0.4.0-SEITE.md` mit Vorher und Nachher), sie gehen erst nach dem Release online.
 - [ ] Thomas: Listen unterschreiben (PR 40 Spieleprofile, PR 41 Bauteile).
 - [ ] Live-Runde nach `docs/RELEASE-0.4.0-LIVE.md`: Thomas sieben Schritte am Fernseher, rund 15 min, der Rest läuft ohne ihn.
 - [ ] Versionstext `docs/release-notes/v0.4.0.md`: Entwurf vom 24.12. mit dem Konsolenmodus vorn, am Code geprüft, Thomas liest ihn vor dem Release. Nicht darin, weil
