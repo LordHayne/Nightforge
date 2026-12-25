@@ -59,10 +59,13 @@ Ab 01:01 fiel God of War von 60 auf 28 bis 54 Bilder je Minute (Kampf gegen Thor
 - [x] **Mechanismus für eine zu langsame Sitzung** (`SlowPlay.swift`, `"whenSlow": true` in `iniSettings`): Lagen drei Minuten unter 85 % des Limits, bekommt die Einstellungsdatei beim
       nächsten Start einmal die leichteren Werte aus dem Profil, nach einer Kopie, und nur wo der Spieler nichts geändert hat. Zählt auch, wenn der Spieler das Limit selbst gewählt hat.
       Noch wirkungslos: Kein Profil nutzt ihn. Welche Werte God of War helfen, muss erst gemessen werden.
-- [ ] **Messstarts, sobald Thomas schläft** (vorher Spielstände und `settings.ini` sichern, danach zurücklegen; die Spielstände von 01:03 bis 01:22 liegen an den schweren Stellen). Jeweils dieselbe Stelle:
-      1. `d3dmetal.memory` aus, 2. an, 3. wieder aus. Dabei auf das Bild achten: Bleiben Texturen länger unscharf? 4. einzeln eine Stufe tiefer: `ShadowQuality`, `AtmosphereQuality`, `ReflectionQuality`, `TesselationQuality`
-      (`LightingQuality` steht schon auf „Low“), 5. `DynamicScalingMode=FPS_60`. Erwartung an 5 gering: „Performance“ rechnet am Fernseher schon mit 960×540, und am Titelbild kostete die volle
-      Auflösung nur 15,6 statt 13,2 ms. Der Eintrag `claude/grafikstufe-eintrag-04` („High“, auch das Licht) hat nach diesem Abend zu wenig Reserve und geht so nicht auf `main`.
+- [ ] **Messen, ohne einen Spielstand zu laden.** Steams Cloud gleicht die Stände ab (elf Dateien, nachgesehen am 25.12.), und das Spiel überschreibt seine elf Plätze reihum: Ein geladener Stand könnte
+      Thomas' Fortschritt verdrängen, auch wenn die Dateien danach zurückgelegt werden. Deshalb nachts nur das Titelbild, `d3dmetal.memory` aus, an, aus, an: Läuft das Spiel mit den richtigen
+      Zahlen, bleiben Texturen länger unscharf, ändert sich das Tempo?
+- [ ] **Die schwere Stelle, wenn Thomas dort weiterspielt:** Die Messung läuft im normalen Spiel mit und schreibt Speicher und Nachladen in `wine.log`. Danach entscheiden, ob Speicher oder Szene.
+      Ist es die Szene: einzeln eine Stufe tiefer, `ShadowQuality`, `AtmosphereQuality`, `ReflectionQuality`, `TesselationQuality` (`LightingQuality` steht schon auf „Low“), dann `DynamicScalingMode=FPS_60`.
+      Erwartung daran gering: „Performance“ rechnet am Fernseher schon mit 960×540, und am Titelbild kostete die volle Auflösung nur 15,6 statt 13,2 ms. Der Eintrag `claude/grafikstufe-eintrag-04`
+      („High“, auch das Licht) hat nach diesem Abend zu wenig Reserve und geht so nicht auf `main`.
 - [ ] Das Knattern im selben Lauf mitmessen (Abschnitt „God of War am TCL“). Am 25.12. nicht gemessen.
 
 ## Spiele im Fenster 1024×768 am Fernseher (24.12. 21:33 und 21:36, eingespielt e6064e0f)
