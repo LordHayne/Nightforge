@@ -121,15 +121,22 @@ enum StartingValues {
         case fileThere = "the game's settings file is there already"
         case changed = "the settings file no longer says what the game wrote"
         case unreadable = "the settings file can't be read"
+        /// A remedy for slow play, and no session was slow yet: looked at again at every start.
+        case notSlow = "the game has kept up so far"
         case nothingToSet = "the settings file says all of it already"
     }
 
     /// What to do with a `once` entry at this start. `file`: the settings file's text, nil where it can't be read;
     /// `fileThere`: whether there is one. Everything but `.leave(.done)` is this entry's one look: the caller notes it.
     static func step(for setting: GameProfile.IniSetting, file: String?, fileThere: Bool, done: Bool, playedBefore: Bool,
-                     mac: Mac, screenPixels: Int?, frameLimit limit: Int) -> Step {
+                     slow: Bool = false, mac: Mac, screenPixels: Int?, frameLimit limit: Int) -> Step {
         if done { return .leave(.done) }
-        if playedBefore { return .leave(.playedBefore) }
+        if setting.whenSlow == true {
+            guard slow else { return .leave(.notSlow) }
+            guard fileThere, setting.untouched?.isEmpty == false else { return .leave(.fileThere) }
+        } else if playedBefore {
+            return .leave(.playedBefore)
+        }
         guard fits(setting.mac, mac) else { return .leave(.mac) }
         guard screenFits(setting.mac, pixels: screenPixels) else { return .leave(.screen) }
         guard let values = filled(setting.values, frameLimit: limit) else { return .leave(.unknownValue) }
@@ -148,7 +155,7 @@ enum StartingValues {
 
     /// The key a look at `setting` is noted under.
     static func doneKey(game: String, setting: GameProfile.IniSetting) -> String {
-        "iniSetting.done.\(game).\(setting.root.lowercased())/\(setting.path)#\(setting.section)"
+        "iniSetting.done.\(game).\(setting.root.lowercased())/\(setting.path)#\(setting.section)" + (setting.whenSlow == true ? "!slow" : "")
     }
 
     /// Where a settings file is copied before its starting values go in: Nightforge's Backups folder, by game and time.
@@ -159,7 +166,7 @@ enum StartingValues {
     /// One `once` entry at a start: decides, copies a file that is there, writes, notes the look. `file`: the settings
     /// file, already found to lie in the game's own places. Returns what it did, for the log and the tests.
     @discardableResult
-    static func apply(_ setting: GameProfile.IniSetting, file: URL, game: String, name: String, playedBefore: Bool,
+    static func apply(_ setting: GameProfile.IniSetting, file: URL, game: String, name: String, playedBefore: Bool, slow: Bool = false,
                       frameLimit limit: Int, mac: Mac = .current, screenPixels: Int?, defaults: UserDefaults = .standard,
                       backups: URL = Engine.supportDir.appendingPathComponent("Backups", isDirectory: true), now: Date = Date()) -> Step {
         let fm = FileManager.default
@@ -170,8 +177,8 @@ enum StartingValues {
         let plain = kind?.isRegularFile == true && kind?.isSymbolicLink != true
         let text = plain ? try? String(contentsOf: file, encoding: .utf8) : nil
         let decided = step(for: setting, file: text, fileThere: fileThere, done: defaults.bool(forKey: key), playedBefore: playedBefore,
-                           mac: mac, screenPixels: screenPixels, frameLimit: limit)
-        guard decided != .leave(.done) else { return decided }
+                           slow: slow, mac: mac, screenPixels: screenPixels, frameLimit: limit)
+        guard decided != .leave(.done), decided != .leave(.notSlow) else { return decided }
         defaults.set(true, forKey: key)
         guard case .write(let new, let copyFirst) = decided else {
             if case .leave(let why) = decided {
@@ -192,7 +199,9 @@ enum StartingValues {
             return .leave(.unreadable)
         }
         let said = (filled(setting.values, frameLimit: limit) ?? [:]).sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: ", ")
-        GameLog.note("\(name): starting values written to \(file.lastPathComponent) before its first start (\(said))")
+        GameLog.note(setting.whenSlow == true
+            ? "\(name): lighter settings written to \(file.lastPathComponent) after a slow session (\(said))"
+            : "\(name): starting values written to \(file.lastPathComponent) before its first start (\(said))")
         return decided
     }
 }

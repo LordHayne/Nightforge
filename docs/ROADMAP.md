@@ -90,6 +90,9 @@ Ragnarök, 23.12.): Sonys Zusatzprogramm wird weggelassen, das Bild bleibt beim 
       legen, einmal und nie über eine Wahl des Spielers, nur auf dem Mac und Schirm, für die sie gemessen sind. Gebaut und mit Tests; der Eintrag für
       God of War (begann auf „Low“; „High“ mit FSR 3 „Performance“) liegt auf `claude/grafikstufe-eintrag-04`; dass das Spiel die Werte
       annimmt, ist am 24.12. gezeigt. Er kommt erst mit oder nach 0.4.0 in die Liste (`docs/ENTWURF-GRAFIKSTUFE.md`).
+- [ ] **Große Szenen ohne Einbruch** (Fernsehrunde 25.12., `claude/gow-leistung-04`): D3DMetal nannte den Spielen auf einem Mac mit 24 GB 36 GB Grafikspeicher und verzählte sich beim
+      Verbrauch; Nightforge stellt beides richtig, für jedes Spiel auf D3DMetal ohne Anti-Cheat. Dazu ein Weg, nach einer zu langsamen Sitzung von selbst leichtere Werte
+      zu setzen, nie über eine Wahl des Spielers. Gebaut und mit Tests, in keinem Spiel gemessen: Ob God of War damit hält, zeigen erst die Messstarts (`docs/TODO.md`).
 - [ ] **Aus dem Fernsehtest vom 23.12., noch in 0.4.0:** Menü im Spiel kleiner (gewählt und eingespielt: die Karte oben rechts), Leistungsanzeige sofort im
   laufenden Spiel schalten (eingespielt, nicht live gesehen), Einstellungen direkt mit dem Pad, alle Tastenhinweise geprüft (`docs/TODO.md`, „Controller und Menü nach dem Fernsehtest“).
 

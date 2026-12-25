@@ -3394,9 +3394,9 @@ enum Engine {
     /// instead: written a single time, before the game's first start with Nightforge (StartingValues) – `game` is
     /// the key its one look is noted under, `name` the game in the log, `playedBefore` whether Nightforge has
     /// started it already (true where the caller doesn't say: then nothing is written), `frameLimit` what this
-    /// start is held to, `screenPixels` the screen it plays on as the game sees it.
+    /// start is held to, `slow` whether its last session was too slow (SlowPlay), `screenPixels` the screen it plays on as the game sees it.
     static func applyIniSettings(_ settings: [GameProfile.IniSetting], installDir: URL? = nil, game: String = "", name: String = "",
-                                 playedBefore: Bool = true, frameLimit: Int = 0, screenPixels: Int? = nil,
+                                 playedBefore: Bool = true, slow: Bool = false, frameLimit: Int = 0, screenPixels: Int? = nil,
                                  mac: StartingValues.Mac = .current,
                                  places: SaveTransfer.Places = SaveTransfer.Places(), defaults: UserDefaults = .standard,
                                  backups: URL = supportDir.appendingPathComponent("Backups", isDirectory: true)) {
@@ -3409,7 +3409,7 @@ enum Engine {
             if setting.once == true {
                 // Without a game to note the look under it would come again at every start.
                 guard !game.isEmpty else { continue }
-                StartingValues.apply(setting, file: file, game: game, name: name.isEmpty ? game : name, playedBefore: playedBefore,
+                StartingValues.apply(setting, file: file, game: game, name: name.isEmpty ? game : name, playedBefore: playedBefore, slow: slow,
                                      frameLimit: frameLimit, mac: mac, screenPixels: screenPixels, defaults: defaults, backups: backups)
                 continue
             }

@@ -597,7 +597,10 @@ final class LibraryModel: ObservableObject {
                 let hot = FramePacing.isHot(ProcessInfo.processInfo.thermalState)
                 if hot != self.thermalHot { self.thermalHot = hot }
                 guard hot else { return }
-                for game in self.allGames where game.bottle.isBuiltIn && self.isRunning(game) { FramePacing.noteHot(game: game.gameID) }
+                for game in self.allGames where game.bottle.isBuiltIn && self.isRunning(game) {
+                    FramePacing.noteHot(game: game.gameID)
+                    SlowPlay.noteHeld(game: game.gameID)
+                }
             }
         }
         Task {
@@ -6209,6 +6212,7 @@ final class LibraryModel: ObservableObject {
                 // The last session's frame rates decide this one's automatic frame limit.
                 await Task.detached(priority: .utility) {
                     FramePacing.learn(game: game.gameID, installDir: game.installDir)
+                    SlowPlay.learn(game: game.gameID, installDir: game.installDir)
                 }.value
             }
 
@@ -6307,6 +6311,10 @@ final class LibraryModel: ObservableObject {
                 if game.bottle.isBuiltIn, learning {
                     FramePacing.recordStart(game: game.gameID, options: options, profile: profile, refreshRate: refreshRate,
                                             logMark: logMark, limit: frameLimit, learning: learning)
+                }
+                if game.bottle.isBuiltIn {
+                    SlowPlay.recordStart(game: game.gameID, logMark: logMark, limit: frameLimit,
+                                         held: Hardware.current.lowPower || FramePacing.isHot(ProcessInfo.processInfo.thermalState))
                 }
                 // A Steam that loads hide-steam-dock.dylib from a file that's gone can't start the game (DockHider).
                 if viaSteam, game.bottle.isBuiltIn, !anyRunning(.windows), let runner,
