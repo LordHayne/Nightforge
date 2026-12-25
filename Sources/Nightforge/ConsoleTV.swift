@@ -59,6 +59,17 @@ extension LibraryModel {
         openAfterPicture()  // waits for the TV (TVPicture.busy)
     }
 
+    /// Closed by Nightforge (a quit), not answered: nothing is kept, so it's asked again. Who quits may be quitting because
+    /// the TV shows nothing – "Yes" by itself would have kept that picture for every start to come.
+    func dropPictureQuestion() {
+        guard pictureCountdown != nil else { return }
+        pictureCountdown?.cancel()
+        pictureCountdown = nil
+        asksForPicture = false
+        // The quit takes the old one back anyway (GameDisplay.quitting); here for one that doesn't go through.
+        if !GameDisplay.gameRuns { TVPicture.back("the question was closed") }
+    }
+
     /// Yes, or no by the button; `remember` false for B or when nobody answered in time.
     func pictureAnswered(_ seen: Bool, remember: Bool = true) {
         guard pictureCountdown != nil else { return }

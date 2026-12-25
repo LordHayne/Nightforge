@@ -4643,7 +4643,7 @@ final class LibraryModel: ObservableObject {
         // Two it didn't know (14.11.): either one up, and no quit got past it.
         showsPowerMenu = false
         offersConsoleMode = false
-        if asksForPicture { pictureAnswered(true) }  // who starts a game or quits sees the picture
+        dropPictureQuestion()  // not an answer: asked again another time
         asksForPicture = false
         // Closed by Nightforge (a start, a quit), not answered: asked again another time (audit 0.4, SP5).
         if offersPointerAccess { pointerAccessClosedHere = true }
