@@ -6289,6 +6289,8 @@ final class LibraryModel: ObservableObject {
             var unreadableEnds = 0
             // The ways this Play has started on, for the curtain's count ("Try 2 of 3", CurtainCount).
             var startedWays: [String] = []
+            // Those that had a start without Rosetta's AVX hint (Learned.withAVXBack).
+            var waysWithoutAVX: Set<String> = []
             starts: while true {
                 // Another way after one that didn't take: the curtain stays up through all the next
                 // one needs first (an engine, runtimes, Steam restarted for its settings), saying so.
@@ -6424,6 +6426,7 @@ final class LibraryModel: ObservableObject {
                                               proven: provenWay.counts, provenRecipe: provenWay.recipe)
                 let recipe = StartRecipe.of(way: LaunchAttempt(graphics: layer, arguments: arguments), learned: learned, profile: profile,
                                             launcherSwitch: analysis?.launcherSwitch, d3dMetalEngine: winecx, ahead: ahead)
+                if !recipe.avx { waysWithoutAVX.insert(way) }
                 for line in ahead.lines(game: game.name, layer: layer, learned: learned) { GameLog.note(line) }
                 // Step E4: a way is proven for what it was started with (LaunchHealth.holds). Made of something
                 // else now – its profile changed, a start taught something, another engine's DLLs – it counts
@@ -7114,7 +7117,7 @@ final class LibraryModel: ObservableObject {
                 case .giveUp:
                     noteFailed()
                     LaunchHealth.startOver(game.gameID, attempts, locked: wayLocked)
-                    if let back = learned.withAVXBack {
+                    if let back = learned.withAVXBack(after: startedWays, withoutAVX: waysWithoutAVX) {
                         LearnedFixes.keep(back, for: game.gameID)
                         GameLog.note("\(game.name): no way brought a picture without AVX either – the next start has it again")
                     }
