@@ -1056,7 +1056,7 @@ Für jedes Spiel, das hier zum ersten Mal startet und noch nicht in `tests/Start
   nur einen Weg.“ unter der Bewertung. Nach dem ersten bestätigten Start ist der Satz weg; bei einem Spiel mit Profil-Weg steht er nie da.
 - [ ] Scheitert der eine Weg: **Sehen:** der Vorhang sagt „Das hat nicht geklappt.“ und „Ein Spiel mit Anti-Cheat bekommt nur einen
   Versuch.“, kein „Versuch 2 von …“. Nightforge wechselt nichts.
-- [ ] Nach der nächsten signierten Liste: Counter-Strike 2 zeigt „Anti-Cheat verhindert dieses Spiel auf dem Mac“ (wie andere gesperrte
+- [x] (26.12., aus der App selbst, ohne neue Liste) Nach der nächsten signierten Liste: Counter-Strike 2 zeigt „Anti-Cheat verhindert dieses Spiel auf dem Mac“ (wie andere gesperrte
   Spiele), Team Fortress 2 und andere VAC-Spiele nicht. Die Liste baut der nächtliche Bot, signiert wird von Thomas.
 - [ ] Migration: Epic-Spiel mit gespeichertem „Ausgewogen“ und einem Profil ohne MetalFX, „Scharf & flüssig“ aus. **Sehen:** nach dem Start
   der Version „Eigene“ ohne MetalFX, das Bildratenlimit des Profils (falls es eines hat).

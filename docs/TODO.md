@@ -382,7 +382,8 @@ Stand e6f9d092. HDMI-Wechsel, Vollbild, Lizenzfenster und Controller gingen. Das
       Spielende von selbst übrig bleibt, wird beendet (`leftBehind`).
 - Menü im Spiel zu groß, Leistungsanzeige sofort schalten: nächster Abschnitt.
 - Lautstärke fehlt im Menü am Fernseher, weil HDMI dem Mac keine stellbare Lautstärke gibt; der Receiver regelt sie.
-- [ ] (ansehen) Live: ✕ in REANIMALs Menü, Beenden und danach „Spielen“ auf dem Knopf.
+- [ ] (ansehen) Live: ✕ in REANIMALs Menü, Beenden und danach „Spielen“ auf dem Knopf. Stand 26.12.: behoben und eingespielt; die Regel griff am 24.12. in God of War („Pointer: the game
+      sets it itself, left to it“), in REANIMAL hat es mit dem Controller noch niemand bestätigt.
 
 ## Controller und Menü nach dem Fernsehtest (Thomas 23.12. 22:27–22:36, `claude/ein-aus-04`)
 
@@ -760,6 +761,10 @@ verlangt es einmal die Verknüpfung von Steam und PlayStation im Browser und zei
       Apples Anzeige beim Start an, schaltet sie sofort um, auf D3DMetal, DXMT und DXVK. War sie aus, kommt sofort eine schmale Zeile mit Bildern pro
       Sekunde, Apples Anzeige ab dem nächsten Start; geladen wird nichts im Voraus, das kostete auch versteckt. Solange die Zeile steht, ist das Bild
       nicht „Direct“. Nie bei Anti-Cheat. Erledigt erst, wenn es in einem laufenden Spiel ging. Danach `dxmt-0.80-hud-toggle.patch` herausnehmen.
+      Am 26.12. auf D3DMetal mit einem kleinen Testfenster gezeigt (eingespielte Engine, kein Spiel): Mit Apples Anzeige gestartet, geht sie in derselben Sekunde weg und wieder an.
+      Ohne sie gestartet, kommt und geht Nightforges Zeile ebenso. Sichtbar wird es erst, wenn das Spiel weiterläuft: Hinter dem offenen Menü steht es, und die Karte sagt das nicht. Am
+      24.12. um 16:39 schaltete Thomas in God of War um, sah nichts und beendete das Spiel, vermutlich darum. Vorschlag für einen Satz auf der Karte: „Zeigt sich, sobald du
+      weiterspielst.“ In der Fernsehrunde steht es jetzt bei God of War.
 
 ## Audit der Anzeigen (Thomas 23.12.: „einen kompletten audit … um solche kleine fehler zu finden“, `claude/ein-aus-04`)
 
@@ -1530,7 +1535,7 @@ directly through its full path“), und Nightforge reichte sie bei jedem Start d
      sonst weiter harmlos; wirkt erst, wenn der nächste Listenbau signiert ist (`profiles/profiles.json` nicht von Hand). Profil-Weg
      steht bei Anti-Cheat schon vor allem anderen (`WayOrder.decide`); ohne ihn sagt die Spielseite vor dem ersten Start „Nightforge
      probiert hier nur einen Weg.“, scheitert er, sagt der Vorhang, dass kein zweiter Versuch folgt (`AntiCheatWay.swift`,
-     `LaunchRepair.guarded`). Live: H10. **Offen:** ein D3DMetal-Profil für CS2 ist kein Eintrag, solange es nicht getestet ist
+     `LaunchRepair.guarded`). Live: H10, Counter-Strike 2 am 26.12. gesehen; die Karte neben dem Titel nannte dort noch einen Grafikweg, behoben (`Game.hasNoWay`). **Offen:** ein D3DMetal-Profil für CS2 ist kein Eintrag, solange es nicht getestet ist
      (nur das Bild zählt, Spielbarkeit nie bestätigt).
   7. ~~Starter, die nicht zeichnen~~ **gebaut 14.12., `claude/paket7-starter-04`:** Prozesse und wine.log-Zeilen fremder Starter
      (`Starters` in `StarterWait.swift`: Ubisoft Connect, EA app, Rockstar, Paradox, Wargaming, Gaijin, Glyph, MY.GAMES, Netmarble, Nexon)

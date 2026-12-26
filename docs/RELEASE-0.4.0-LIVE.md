@@ -9,6 +9,7 @@ Dort, wo es geruckelt hat. Im Spiel nichts umstellen, die Messung läuft von sel
 - Ruckelt es noch?
 - Knattert der Ton genau dann?
 - Bleiben Flächen lange unscharf?
+- Ganz am Ende: im Menü „Leistungsanzeige“ an und weiterspielen. Steht oben links sofort „… FPS“? Dann wieder aus: sofort weg?
 
 **2. Rundgang mit dem Stick** · 5 min
 Startseite, Bibliothek, Einstellungen, je einmal bis ganz unten.
@@ -32,7 +33,7 @@ Ein/Aus neben der Uhr, „Mac schlafen legen“. Nach einer Minute die PS-Taste 
 
 ---
 
-Stand 25.12.2026. Bei Thomas steht nur, was seine Augen, Ohren oder Hände braucht, höchstens eine Handy-Seite. Alles Weitere ab hier ist Sache des Coordinators. Was hier fehlt, wartet bis
+Stand 26.12.2026. Bei Thomas steht nur, was seine Augen, Ohren oder Hände braucht, höchstens eine Handy-Seite. Alles Weitere ab hier ist Sache des Coordinators. Was hier fehlt, wartet bis
 nach 0.4.0 (`LIVETEST-0.4.md`; in `TODO.md` mit „(ansehen)“ markiert). Fällt ein Schritt durch, wird der Fehler behoben, oder der Satz dazu geht aus `release-notes/v0.4.0.md` heraus.
 
 ## Coordinator, aus dem Protokoll dieser Runde
@@ -47,6 +48,9 @@ steht davon nur noch die Frage in Schritt 5 oben.
 - [ ] Bei jedem Spiel: Vorhang bis zum ersten Bild; nach dem Spiel ganzer Bildschirm (J1); Zeiger weggeräumt oder dem Spiel überlassen (J4); bei Hogwarts „Full screen
       GameUserSettings.ini: 1920×1080“.
 - [ ] Zu 3: der Weg nach R1 (`d3dmetal`), danach `works`, `fails` und `proof` in `tests/StartGuessTest/fixtures/blind.json`.
+
+- [ ] Zu 1, Leistungsanzeige: im Protokoll „Performance display on in the running game“ und danach „… off …“. Erst am Ende, weil das Bild nicht „Direct“ ist, solange die Zeile steht.
+      Umgeschaltet wird, sobald das Spiel weiterläuft; hinter dem offenen Menü steht es. Apples volle Anzeige kommt ab dem nächsten Start.
 
 ## Coordinator, ohne Thomas
 
@@ -63,12 +67,16 @@ Sobald die macOS-Frage auf dem Bildschirm beantwortet ist. Spiele starten nur, w
 - [x] **Spielwechsel** D3DMetal, dann DXMT, dann wieder D3DMetal: Steam startet nur neu, wenn der Grund im Protokoll steht (F). 24.12. abends: Wukong, Kingdom
       Come, Hogwarts, Just Cause 4 hintereinander. Neu startete Steam für Wukong und OxyRail, beide Male steht der Grund da (AVX).
 - [ ] **Erster Start von Nightforge** mit leerem Benutzerordner bis zur Anmeldung bei Steam, dabei die kleine Tour (A5; das Kennwort für Rosetta entfällt hier).
-- [ ] **Gegenprobe Anti-Cheat ohne Start:** Counter-Strike 2 nennt den Grund auf der Spielseite und bietet keinen Weg an (H10).
+      Am 26.12. mit einer umbenannten Kopie der App ohne Internet gezeigt: Willkommen, „Loslegen“ mit der Eingabetaste, Rosetta erkannt, Engine (vorher hineinkopiert), Windows-Umgebung
+      in 44 s, bei Steam „keine Verbindung“ mit „Erneut versuchen“. Offen, weil es Downloads und eine Anmeldung braucht: Engine laden, Steam einrichten, die vier Stores, die Tour.
+- [x] **Gegenprobe Anti-Cheat ohne Start** (H10), 26.12.: Counter-Strike 2 nennt den Grund auf der Spielseite, die große Taste ist gesperrt, die Eingabetaste startet nichts. Die Karte
+      daneben nannte trotzdem „Automatisch · DXMT“ und „Einmal online starten“; behoben, sie nennt nur noch Store und Version (nächster Bau).
 - [ ] **Startseite:** Gratisspiel im Fenster und im Vollbild.
 - [ ] **Update-Liste** während eines echten Updates, und **Epic und GOG im Hintergrund** (beginnt, hält an, wenn ein Spiel startet), sobald eines wartet (A6).
-- [ ] **Update von 0.3.7 auf den Kandidaten** mit einer Kopie der Einstellungen: „Ausgewogen“ wird „Automatisch“, der Hinweis kommt einmal (G). Am Quelltext
-      geprüft (`AUDIT-0.4-CODE.md`) und mit gestellten Einstellungen in `GraphicsPresetTest`. Thomas' eigene Einstellungen sind den Weg von 0.3.7 her schon gegangen
-      (Marke gesetzt, kein Spiel stand auf „Ausgewogen“, also auch kein Hinweis). Den Hinweis selbst hat noch niemand gesehen.
+- [x] **Update von 0.3.7 auf den Kandidaten** mit einer Kopie der Einstellungen (G), 26.12. mit der umbenannten Kopie der App: „Ausgewogen“ wird „Automatisch“, der alte Wert liegt daneben,
+      eigene Werte und „Schnellste“ bleiben. War der frühere Schalter für MetalFX aus, wird daraus „Eigene“ mit dem, was vorher galt. Der Hinweis steht knapp drei Sekunden auf
+      der Startseite und kommt beim zweiten Start nicht mehr. Die Einstellungen waren auf den Stand von 0.3.7 zurückgestellt, eine echte 0.3.7 liegt nicht mehr auf dem Mac.
+      Nicht dabei: das Laden und Einsetzen der neuen App, dafür braucht es den Release.
 - [ ] **Selbsttest der Grafikwege** mit der `way-check.exe` aus dem GitHub-Lauf, nach dem Merge auf `main`. Mit der eigenen lief er am 23.12. (alle drei Wege in Ordnung).
 
 **Am Fernseher, solange er nach Thomas' Runde noch an ist:** MacBook-Display beim Spielen aus und nach einem harten Ende zurück (`lid-probe`, erst danach darf
@@ -78,7 +86,7 @@ der Schalter `console.macScreenOff` an), Mafia II, Valheim, Tomb Raider und Dyin
 
 - Braucht Geräte oder einen Neustart: beim Anmelden öffnen (A8), leeres Laufwerk einrichten (A9), Akku statt Netzteil (A6 (6)).
 - Bildschirmfoto im Menü des Spiels: braucht einmal die Erlaubnis von macOS (Einstellungen › Controller). Der Versionstext nennt es nicht.
-- Leistungsanzeige im laufenden Spiel (I2, I9): Der Versionstext nennt sie nicht.
+- Leistungsanzeige im laufenden Spiel (I2, I9): Thomas sieht sie in Schritt 1. Der Versionstext nennt sie nicht.
 - „Direkt aufs Display“: Messrunde und Versuch laufen für sich (`TODO.md`).
 
 ## Nach 0.4.0

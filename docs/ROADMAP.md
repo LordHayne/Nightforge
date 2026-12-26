@@ -92,7 +92,7 @@ bei Epic-Spielständen nach einem Umzug. Von 30 Fragen an Thomas sind 20 entschi
       Programme, die sich von selbst nach vorne schieben, blendet Nightforge im Konsolenmodus aus. Gebaut, am Fernseher noch nicht gesehen (`docs/TODO.md`).
 - [ ] (ansehen) **Das Spiel bleibt auf dem Bildschirm, auf dem Nightforge steht**, auch mit offenem MacBook am Fernseher: Wine sieht im Konsolenmodus nur diesen, und das
       MacBook-Display geht beim Spielen aus (`docs/TODO.md`).
-- [ ] (ansehen) **Leistungsanzeige im laufenden Spiel sofort schalten**, auf jedem Grafikweg (`docs/TODO.md`).
+- [ ] (ansehen) **Leistungsanzeige im laufenden Spiel sofort schalten**, auf jedem Grafikweg (`docs/TODO.md`). Auf D3DMetal am 26.12. mit einem Testfenster gezeigt, im Spiel noch nicht.
 - [ ] (später) **Grafikstufe vor dem ersten Start** (`claude/grafikstufe-04`, 24.12.): Ein Profil kann einem Spiel Startwerte in seine eigene Einstellungsdatei
       legen, einmal und nie über eine Wahl des Spielers, nur auf dem Mac und Schirm, für die sie gemessen sind. Gebaut und mit Tests; der Eintrag für
       God of War (begann auf „Low“; „High“ mit FSR 3 „Performance“) liegt auf `claude/grafikstufe-eintrag-04`; dass das Spiel die Werte
@@ -145,7 +145,7 @@ bei Epic-Spielständen nach einem Umzug. Von 30 Fragen an Thomas sind 20 entschi
       Paket 6 (Migration, Anti-Cheat) fertig 13.12. auf `claude/smarter-start-p6-04`: die Migration von „Ausgewogen“ kennt auch Epic-Profile
       (kein MetalFX gegen das Profil, Bildratenlimit bleibt), Counter-Strike 2 ist als Anti-Cheat-Spiel markiert (mit der nächsten
       signierten Liste), Anti-Cheat-Spiele ohne Profil-Weg sagen „Nightforge probiert hier nur einen Weg.“ und am Ende, warum kein
-      zweiter Versuch folgt. Noch nicht live (Block H10).
+      zweiter Versuch folgt. Counter-Strike 2 am 26.12. auf der Spielseite gesehen, ohne Start, ebenso die Migration mit einer Kopie der Einstellungen; der Rest von Block H10 noch nicht.
       Paket 4b (Anti-Cheat und Starter aus FileDetectionRuleSets, MIT, Thomas: „Ja, ausliefern“) fertig 13.12. auf
       `claude/fdr-erkennung-04`: 16 Anti-Cheat-Systeme statt 5 und 10 Starter aus den Dateinamen, Wirkung je System als Tabelle
       (sperrt, sperrt ohne Einzelspieler, nur online, harmlos, offen), Listen und Profile vor den Dateien, sichere Auswertung, Lizenz

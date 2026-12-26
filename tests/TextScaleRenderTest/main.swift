@@ -165,6 +165,12 @@ let levels: [(name: String, scale: CGFloat)] = [
             let result = await draw(card, scale: level.scale, dialog: true, picture: "spielkarte-\(level.name)")
             checkFits(result, "game card at \(level.name)")
         }
+        // Stopped by its anti-cheat: the card says nothing on how it would start, so it is the shorter one.
+        var stopped = game
+        stopped.antiCheatBlock = AntiCheatBlock(antiCheat: ["VAC"], geforceNow: nil)
+        func height(_ game: Game) -> CGFloat { NSHostingView(rootView: ThisGameCard(game: game).environmentObject(model)).fittingSize.height }
+        let usual = height(game), short = height(stopped)
+        check(short > 60 && short < usual - 50, "no graphics, offline or profile line on the card of a game that doesn't run: \(short) of \(usual)")
     }
 }
 
