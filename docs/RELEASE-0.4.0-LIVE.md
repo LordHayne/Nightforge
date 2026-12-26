@@ -50,7 +50,8 @@ steht davon nur noch die Frage in Schritt 5 oben.
 - [ ] Zu 3: der Weg nach R1 (`d3dmetal`), danach `works`, `fails` und `proof` in `tests/StartGuessTest/fixtures/blind.json`.
 
 - [ ] Zu 1, Leistungsanzeige: im Protokoll „Performance display on in the running game“ und danach „… off …“. Erst am Ende, weil das Bild nicht „Direct“ ist, solange die Zeile steht.
-      Umgeschaltet wird, sobald das Spiel weiterläuft; hinter dem offenen Menü steht es. Apples volle Anzeige kommt ab dem nächsten Start.
+      Umgeschaltet wird, sobald das Spiel weiterläuft; hinter dem offenen Menü steht es. Apples volle Anzeige kommt ab dem nächsten Start. Der eingespielte Stand sagt auf der Karte noch
+      „FPS sofort, alles Weitere ab dem nächsten Start“, der nächste Bau „Zeigt sich, sobald du weiterspielst.“
 
 ## Coordinator, ohne Thomas
 
@@ -66,9 +67,8 @@ Sobald die macOS-Frage auf dem Bildschirm beantwortet ist. Spiele starten nur, w
       Wukong, Kingdom Come und Deliver Us Mars. ABZU und The Forest sind nicht installiert.
 - [x] **Spielwechsel** D3DMetal, dann DXMT, dann wieder D3DMetal: Steam startet nur neu, wenn der Grund im Protokoll steht (F). 24.12. abends: Wukong, Kingdom
       Come, Hogwarts, Just Cause 4 hintereinander. Neu startete Steam für Wukong und OxyRail, beide Male steht der Grund da (AVX).
-- [ ] **Erster Start von Nightforge** mit leerem Benutzerordner bis zur Anmeldung bei Steam, dabei die kleine Tour (A5; das Kennwort für Rosetta entfällt hier).
-      Am 26.12. mit einer umbenannten Kopie der App ohne Internet gezeigt: Willkommen, „Loslegen“ mit der Eingabetaste, Rosetta erkannt, Engine (vorher hineinkopiert), Windows-Umgebung
-      in 44 s, bei Steam „keine Verbindung“ mit „Erneut versuchen“. Offen, weil es Downloads und eine Anmeldung braucht: Engine laden, Steam einrichten, die vier Stores, die Tour.
+- [x] **Erster Start von Nightforge** mit leerem Benutzerordner, der Teil ohne Internet: am 26.12. mit einer umbenannten Kopie der App gezeigt. Willkommen, „Loslegen“ mit der
+      Eingabetaste, Rosetta erkannt, Engine (vorher hineinkopiert), Windows-Umgebung in 44 s, bei Steam „keine Verbindung“ mit „Erneut versuchen“. Der Rest: „Nach 0.4.0“.
 - [x] **Gegenprobe Anti-Cheat ohne Start** (H10), 26.12.: Counter-Strike 2 nennt den Grund auf der Spielseite, die große Taste ist gesperrt, die Eingabetaste startet nichts. Die Karte
       daneben nannte trotzdem „Automatisch · DXMT“ und „Einmal online starten“; behoben, sie nennt nur noch Store und Version (nächster Bau).
 - [ ] **Startseite:** Gratisspiel im Fenster und im Vollbild.
@@ -91,6 +91,8 @@ der Schalter `console.macScreenOff` an), Mafia II, Valheim, Tomb Raider und Dyin
 
 ## Nach 0.4.0
 
+- Der volle erste Start (A5): Engine laden, Steam einrichten, anmelden, die vier Stores, die Tour. Braucht Downloads und Thomas' Anmeldung (Heinzel 26.12.: nicht in der Fernsehrunde,
+  sondern wenn Thomas ohnehin am Mac sitzt). Der Ablauf selbst ist seit 0.3.7 derselbe. Neu und nie in einem echten ersten Start gesehen: die Frage nach dem lokalen Netzwerk und die Tour.
 - Pakete und Messrunden (B, C, F), D3DMetal 4 gegen 3.0, Shader-Vorbereitung, Overwatch-Speicher, DXMT 0.81.
 - VR (D), Ubisoft Connect (H3).
 - Battle.net einrichten und Epic in der Suche: beide Schalter bleiben in 0.4.0 aus.

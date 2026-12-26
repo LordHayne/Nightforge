@@ -762,9 +762,9 @@ verlangt es einmal die Verknüpfung von Steam und PlayStation im Browser und zei
       Sekunde, Apples Anzeige ab dem nächsten Start; geladen wird nichts im Voraus, das kostete auch versteckt. Solange die Zeile steht, ist das Bild
       nicht „Direct“. Nie bei Anti-Cheat. Erledigt erst, wenn es in einem laufenden Spiel ging. Danach `dxmt-0.80-hud-toggle.patch` herausnehmen.
       Am 26.12. auf D3DMetal mit einem kleinen Testfenster gezeigt (eingespielte Engine, kein Spiel): Mit Apples Anzeige gestartet, geht sie in derselben Sekunde weg und wieder an.
-      Ohne sie gestartet, kommt und geht Nightforges Zeile ebenso. Sichtbar wird es erst, wenn das Spiel weiterläuft: Hinter dem offenen Menü steht es, und die Karte sagt das nicht. Am
-      24.12. um 16:39 schaltete Thomas in God of War um, sah nichts und beendete das Spiel, vermutlich darum. Vorschlag für einen Satz auf der Karte: „Zeigt sich, sobald du
-      weiterspielst.“ In der Fernsehrunde steht es jetzt bei God of War.
+      Ohne sie gestartet, kommt und geht Nightforges Zeile ebenso. Sichtbar wird es erst, wenn das Spiel weiterläuft: Hinter dem offenen Menü steht es, und die Karte sagte das nicht. Am
+      24.12. um 16:39 schaltete Thomas in God of War um, sah nichts und beendete das Spiel, vermutlich darum. Gebaut am 26.12. (Heinzel): Bei angehaltenem Spiel steht nach dem Umschalten
+      „Zeigt sich, sobald du weiterspielst.“ da, beim Ausschalten „Verschwindet, sobald du weiterspielst.“ Kommt mit den Funden der Fernsehrunde. Dort steht die Anzeige jetzt bei God of War.
 
 ## Audit der Anzeigen (Thomas 23.12.: „einen kompletten audit … um solche kleine fehler zu finden“, `claude/ein-aus-04`)
 

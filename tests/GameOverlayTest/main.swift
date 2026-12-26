@@ -192,7 +192,10 @@ struct GameOverlayTest {
         changed.changed = "hud"
         check(reasons(changed) == ["hud": L10n.t("Applies from the next start.")], "then the HUD: said there (\(reasons(changed)))")
         changed.hud?.reach = .live
-        check(reasons(changed).isEmpty, "a HUD that switches at once: nothing to say")
+        changed.stillness = .silenced
+        check(reasons(changed).isEmpty, "a HUD that switches at once in a game that runs on: nothing to say")
+        changed.stillness = .paused
+        check(reasons(changed) == ["hud": L10n.t("Goes away once you continue playing.")], "in a stopped one: when it is seen (\(reasons(changed)))")
 
         // Kept as the options sheet keeps it (GameOptions.choose).
         let plain = GameOptions()
