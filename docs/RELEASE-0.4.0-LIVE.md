@@ -39,12 +39,18 @@ Sobald die macOS-Frage auf dem Bildschirm beantwortet ist. Spiele starten nur, w
 
 - [ ] **Konsolenmodus am MacBook-Bildschirm:** Ein/Aus-Blatt (Taste M, Esc), Einstellungen mit allen vier Bereichen, Spielseite bis unten und zurück, Ruhebild nach
       fünf Minuten. Die Seiten in Fernsehergröße zeichnen `ConsoleRenderTest`, `MenuTextTest` und `TextScaleRenderTest` bei jeder Kette.
-- [ ] **Spielstarts mit dem fertigen Stand**, je bis eine Minute nach dem Bild: REANIMAL, Wukong Benchmark, Deliver Us Mars, Kingdom Come, Hogwarts
+- [x] **Spielstarts mit dem fertigen Stand**, je bis eine Minute nach dem Bild: REANIMAL, Wukong Benchmark, Deliver Us Mars, Kingdom Come, Hogwarts
       Legacy, My Time at Sandrock, ABZU, The Forest, Valheim (Mac). REANIMAL und Kingdom Come dabei ohne gespeicherten Weg (H2). Mit 3d9431bb liefen am 24.12.
       abends REANIMAL und Kingdom Come (beide ohne gespeicherten Weg), Wukong, Hogwarts Legacy, Deliver Us Mars, Dead Island 2, OxyRail, God of War und Valheim, alle
       mit gutem Bild. Just Cause 4 nur bis zum Ladebild. Mit 41b38185 am 25.12. nachts
       auch My Time at Sandrock (ohne Vorwissen, 8,4 s bis zum Bild) und Just Cause 4 bis ins Menü (7,3 s), dazu noch einmal God of War, Hogwarts Legacy,
       Wukong, Kingdom Come und Deliver Us Mars. ABZU und The Forest sind nicht installiert.
+      **Mit `f3719e7b`, dem Kandidaten für `main`, am 27.12. 23:16 bis 23:27** am MacBook-Display (Spieletest, je 60 s mit Bild): sieben von sieben mit Bild auf dem ersten Weg,
+      Fenster 1512×982 auf 1512×982, kein Absturz. Bild nach: REANIMAL 7 s, Deliver Us Mars 7 s, Sandrock 7 s, Kingdom Come 15 s, Hydroneer 16 s, Wukong 18 s, Hogwarts Legacy
+      25 s. Im Mittel 57 bis 60 FPS, Hogwarts 53 (tiefste zehn Sekunden 40, langsamstes Bild 950 ms, Vorspann und Laden; am 24. und 25.12. lag es dort bei 46 bis 52).
+      Die Spielstände der drei Epic-Spiele sind danach dieselben. **Valheim hat der Test ausgelassen:** Für das Spiel fehlt noch der Vermerk, in welchem Benutzerordner zuletzt
+      gesucht wurde, der nächste Mac-Start sieht deshalb einmal nach alten Spielständen am früheren Platz (`SaveTransfer.lookedElsewhere`), und solche Starts lässt der Test aus.
+      Zuletzt gezeigt am 24.12. (27 s bis zum Bild). Bleibt für einen normalen Start durch Thomas.
 - [x] **Spielwechsel** D3DMetal, dann DXMT, dann wieder D3DMetal: Steam startet nur neu, wenn der Grund im Protokoll steht (F). 24.12. abends: Wukong, Kingdom
       Come, Hogwarts, Just Cause 4 hintereinander. Neu startete Steam für Wukong und OxyRail, beide Male steht der Grund da (AVX).
 - [x] **Erster Start von Nightforge** mit leerem Benutzerordner, der Teil ohne Internet: am 26.12. mit einer umbenannten Kopie der App gezeigt. Willkommen, „Loslegen“ mit der

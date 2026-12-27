@@ -66,6 +66,10 @@ fragen) folgt als eigene 0.4.x, VR wird das Hauptthema von 0.5 (Thomas 27.12.). 
 - [ ] (Release) **Profilliste vor dem Tag:** Die Startwerte für God of War stehen in `profiles/mac.json` und kommen erst mit der neu gebauten `profiles.json` in die App (PR 40, der Lauf startet nach dem Merge von selbst). Reihenfolge: Merge, PR 40
       neu gebaut ansehen (Eintrag `2322010` mit `iniSettings`), mergen, Thomas unterschreibt, dann erst der Tag. Kurz vor dem Release, weil 0.3.x das Spiel sonst als getestet zeigt, es dort aber nicht startet.
 - [ ] (Release) Volle Kette, Probelauf von `release.yml`, dann Thomas' Ja zu Push, Merge und Tag.
+- [x] **Spielstarts mit `f3719e7b` am MacBook-Display** (27.12. 23:16 bis 23:27): sieben von sieben mit Bild, Einzelheiten in `docs/RELEASE-0.4.0-LIVE.md`. Valheim ließ der Test aus
+      (einmalige Suche nach alten Spielständen beim nächsten Mac-Start), es bleibt für einen normalen Start durch Thomas.
+- [ ] (später) **Der Bericht des Spieletests nennt für D3DMetal „keins möglich (verlangt: 60 FPS)“** (`GameTestMeasure.swift`), obwohl das Limit dort seit dem eigenen Taktgeber gilt
+      (im Protokoll achtmal „D3DMetal frame limit 60 FPS“). Nur im versteckten Testschalter zu sehen, deshalb nach 0.4.0.
 
 ## God of War bricht in großen Szenen ein (Fernsehrunde 25.12. 00:20 bis 01:22, `claude/gow-leistung-04`)
 
