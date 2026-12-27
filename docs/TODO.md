@@ -97,16 +97,18 @@ Ab 01:01 fiel God of War von 60 auf 28 bis 54 Bilder je Minute (Kampf gegen Thor
       Um 21:17:35 lud das Spiel die nächste Szene: 22 lange Bilder in drei Sekunden (längstes 217 ms, 573 neue Shader, bis 393 MB/s vom Laufwerk). Die Minute danach (bis 21:19:18) wieder 3602 Bilder ohne ein
       spätes, dort aber am Höchsttakt (1611 MHz, 70 W): Reserve hat nicht jede Szene. Nicht gezeigt: ob „Mittel“ auch hält. Die Einzelwerte in `settings.ini` gelten nur bei „Benutzerdefiniert“; was
       hier früher aus ihnen über Thomas' Stufen geschlossen wurde, gilt deshalb nur für die Zeiten mit „Benutzerdefiniert“.
-- [ ] **Beide Grenzen zusammen messen.** Der gute Lauf hatte nur die Grenze des Spiels (60, VSync 1, Reflex an), Nightforges war aus („Am schnellsten“). Mit „Automatisch“ halten beide auf 60. Erst wenn
-      das ebenso ruhig ist, passt der Eintrag. Pünktlich war auch der Lauf mit unserer Grenze allein (2 späte Bilder je Minute), Thomas sah dort trotzdem Ruckeln; damals mit FSR „Leistung“.
+- [x] **Beide Grenzen zusammen sind so pünktlich wie eine** (27.12., Start 21:20:31 mit „Automatisch“, dieselben Einstellungen): in den drei Minuten bis 21:24:43 3599, 3599 und 3601 Bilder, zusammen eines zu
+      spät. Vorher hatte der Lauf nur die Grenze des Spiels (60, VSync 1, Reflex an), Nightforges war aus („Am schnellsten“). Der Takt sank auch hier zeitweise auf 700 MHz, ohne dass ein Bild fehlte.
+      Offen: ob Thomas beide Läufe gleich weich sieht. Pünktlich war am 27.12. auch der Lauf mit unserer Grenze allein und FSR „Leistung“ (2 späte Bilder je Minute), dort sah er Ruckeln.
+- [ ] (später) **Hänger beim Laden einer Szene:** 22 lange Bilder ab 21:17:35 (längstes 217 ms, dabei 573 neue Shader) und 28 ab 21:21:18 (längstes 83 ms, keine neuen Shader).
 - [ ] **Ist Tessellation auf Apples GPU allgemein der teure Posten?** (Heinzel 27.12. 21:17, für die Nacht.) Belegt ist bisher ein Spiel. Stand vor dem Messen:
       - D3DMetal 3.0: Die Szene des Selbsttests stürzt dort ab (unten, „Tessellation: DXMT 0.80 zeichnet nichts“), messen geht also nur mit Spielen. DXMT 0.80 zeichnet Tessellation im Selbsttest gar nicht, dort gibt es
         nichts zu sparen; das wird erst mit 0.81 eine Frage.
       - Zuerst God of War, dieselbe Stelle, nur die Tessellation in vier Stufen. Dann die Spiele auf der Platte mit so einem Regler: welche es sind, steht in ihren Einstellungsdateien.
       - „Bei jedem Spiel vor dem ersten Start niedrig“ geht mit den Startwerten nicht ohne Profil: Datei, Name und erlaubte Werte sind in jedem Spiel andere. Zwei Wege wären allgemein, beide ungeprüft: für Unreal 4 eine Regel in
         `Engine.ini` (den Weg gibt es schon für die Treiberwarnung, `clearUnrealDriverDenyList`; der Schalter ist noch zu belegen) und eine Obergrenze im Grafikweg selbst, wie Treiber sie für Tessellation anbieten.
-- [ ] (ansehen) **Speicher mit vollem Budget:** Das Spiel wuchs von 15,5 GB (20:58) auf 24,2 bis 24,5 GB (ab 21:12), der Mac hat 24. In einzelnen Minuten lagerte er bis 1964 MB aus, meist beim Umstellen der Grafik; in den ruhigen
-      Minuten danach nichts, zurückgeholt 9 bis 36 MB. Die guten Minuten liefen damit. Offen: eine lange Sitzung.
+- [ ] (ansehen) **Speicher mit vollem Budget:** In der Sitzung mit vielem Umstellen der Grafik wuchs das Spiel von 17,7 (21:03) auf 24,5 GB (21:12), der Mac hat 24; in einzelnen Minuten lagerte er bis 1964 MB aus. Nach dem Neustart
+      mit denselben Endwerten („Ultra“, Tessellation „Niedrig“) sind es 17 GB, Grafik 8,3 statt 11,9 GB. Vermutlich behält das Spiel nach einem Wechsel Altes. Offen: eine lange Sitzung ohne Umstellen.
 - [ ] (ansehen) **Rote VRAM-Anzeige im Spiel (104 %):** kam von unserem Budget (11.520 MB, davon nimmt sich das Spiel drei Viertel). Jetzt 18.186 MB, dieselben 9071 MB wären rund 66 %. Nach dem Einspielen im Einstellungsmenü ablesen.
       Zu beobachten, weil das Spiel dann mehr Texturen halten darf und schon 18 von 24 GB belegt: „back from the disk“ und „out to it“ je Minute (am 27.12. auf „Hoch“ 18 bis 105 und 0 bis 190 MB). `iogpu.wired_limit_mb` höher
       zu setzen brauchte `sudo`: nicht eingebaut, nur notiert.
@@ -504,8 +506,8 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
   - [x] Ältere Versionen (0.3.0 bis 0.3.7) überlesen Einträge im Spielordner; `once` an anderen Orten lehnt `build-profiles.py` ab, weil
         sie dort bei jedem Start gesetzt würden.
   - [ ] **Eintrag für God of War** (eigener Zweig `claude/grafikstufe-eintrag-04`, 0a4ddd17): seit 27.12. alles „Ultra“, Tessellation „Low“, TAA „Balanced“, Limit des Starts; ab M5 mit
-        16 Grafikkernen und 24 GB, Schirm bis 1920×1080. So lief die schwere Szene mit 60 statt 7 Bildern. Die Reihe `StartingValuesTest` ist dafür angepasst, aber noch nicht gelaufen. Davor:
-        beide Grenzen zusammen messen (oben). Der Eintrag zeigt das Spiel auch in 0.3.x als getestet, dort startet es nicht: erst mit oder nach 0.4.0 auf `main`, mit Thomas' Ja.
+        16 Grafikkernen und 24 GB, Schirm bis 1920×1080. So lief die schwere Szene mit 60 statt 7 Bildern. Die Reihe `StartingValuesTest` ist dafür angepasst, aber noch nicht gelaufen. Beide
+        Grenzen zusammen sind gemessen (oben). Der Eintrag zeigt das Spiel auch in 0.3.x als getestet, dort startet es nicht: erst mit oder nach 0.4.0 auf `main`, mit Thomas' Ja.
   - [x] **Live** (Coordinator, 24.12. 20:27 bis 20:30): Das Spiel nimmt eine Datei mit nur diesen 13 Zeilen an und ergänzt den Rest, auch
         `DisplayMode=Fullscreen`. Ohne Datei schreibt es alles auf „Low“, `SMS_TAA`, `Native`, Limit 0: Das steht als `untouched` im
         Eintrag, damit auch eine unberührte Datei die Werte bekommt (Entwurf, Abschnitt 4).
