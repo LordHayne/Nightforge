@@ -1,39 +1,21 @@
 # 0.4.0: was noch live zu sehen ist
 
-## Thomas, am Fernseher (rund 30 min)
+## Thomas, am Fernseher
 
-Vorher kurz Bescheid sagen, dann läuft nichts nebenher.
+Fernsehrunde vom 27.12. ab 20:20, eingespielt 56e4de61, ab 20:54 ddfd3020. Sechs Schritte, fünf erledigt.
 
-**1. God of War weiterspielen** · 20 min
-Dort, wo es geruckelt hat. Im Spiel nichts umstellen, die Messung läuft von selbst mit.
-- Ruckelt es noch?
-- Knattert der Ton genau dann?
-- Bleiben Flächen lange unscharf?
-- Ganz am Ende: im Menü „Leistungsanzeige“ an und weiterspielen. Steht oben links sofort „… FPS“? Dann wieder aus: sofort weg?
-
-**2. Rundgang mit dem Stick** · 5 min
-Startseite, Bibliothek, Einstellungen, je einmal bis ganz unten.
-- Vom Sofa lesbar, nichts abgeschnitten, nichts hakt?
-- Oben stehen jetzt L1 und R1 neben „Startseite“ und „Bibliothek“. Gut so?
-
-**3. Palworld zum ersten Mal starten** · 5 min
-Die Lizenz bestätigst du selbst.
-- Geht das ohne Maus? Kommt das Spiel?
-
-**4. Konsolenmodus aus** (Ein/Aus neben der Uhr)
-- Ton wieder am vorigen Gerät?
-
-**5. Vom 24.12., nur sagen:** Sahen Eröffnung, Karte im Spiel und die Rückkehr zur Startseite gut aus?
-
-**6. Ganz zum Schluss: schlafen und wecken** · 2 min
-Ein/Aus neben der Uhr, „Mac schlafen legen“. Nach einer Minute die PS-Taste drücken.
-- Wacht der Mac auf, und kommt das Bild am Fernseher zurück?
+- [x] **1. God of War:** Das Ruckeln am Feuer kam von der Tessellation. Alles „Ultra“, nur sie auf „Niedrig“: 60 statt 7 Bilder. „Leistungsanzeige“ geht im laufenden Spiel sofort an und aus.
+- [x] **2. Rundgang mit dem Stick:** in Ordnung.
+- [x] **3. Palworld zum ersten Mal:** Steams Lizenz mit dem Touchpad des Controllers bestätigt, ohne Maus. Das Bild kam.
+- [x] **4. Konsolenmodus aus:** einwandfrei.
+- [ ] **5. Vom 24.12., nur sagen:** Sahen Eröffnung, Karte im Spiel und die Rückkehr zur Startseite gut aus?
+- [x] **6. Schlafen legen und mit der PS-Taste wecken:** klappt.
 
 **Ab Montag, 28.12.:** neue Kabel anstecken, dann vergleichen wir das blasse Bild.
 
 ---
 
-Stand 26.12.2026. Bei Thomas steht nur, was seine Augen, Ohren oder Hände braucht, höchstens eine Handy-Seite. Alles Weitere ab hier ist Sache des Coordinators. Was hier fehlt, wartet bis
+Stand 27.12.2026. Bei Thomas steht nur, was seine Augen, Ohren oder Hände braucht, höchstens eine Handy-Seite. Alles Weitere ab hier ist Sache des Coordinators. Was hier fehlt, wartet bis
 nach 0.4.0 (`LIVETEST-0.4.md`; in `TODO.md` mit „(ansehen)“ markiert). Fällt ein Schritt durch, wird der Fehler behoben, oder der Satz dazu geht aus `release-notes/v0.4.0.md` heraus.
 
 ## Coordinator, aus dem Protokoll dieser Runde
@@ -41,17 +23,15 @@ nach 0.4.0 (`LIVETEST-0.4.md`; in `TODO.md` mit „(ansehen)“ markiert). Fäll
 Im Protokoll vom 24.12. abends (54bc4b48, `TODO.md` › Fernsehabend) steht schon: Eröffnung auf dem Fernseher, Start und Ende von God of War und Hogwarts Legacy im ganzen Bild, die Karte im Spiel. Darum
 steht davon nur noch die Frage in Schritt 5 oben.
 
-- [ ] Zu 1: Die Zeilen „GoWR: … frames in …“ nennen je Minute Bilder, Grafikspeicher und Budget, freien Speicher und das von der Platte Geholte. Viel Geholtes in den
-      langsamen Minuten: Speicher. Nichts: Die Szene ist zu teuer, dann einzeln eine Stufe tiefer messen (`TODO.md`). Dazu, ob beim nächsten Start „Slow play: …“ im Protokoll steht.
-- [ ] Beim Einstecken und zu 4: „a TV is connected, it starts by itself“ und „sound to the TV's output“ (beides schon am 23.12. im Protokoll), neu „Console mode off: sound back to“
-      (J3, J5). Die Frage „Konsolenmodus?“ beim Anstecken (J2) kommt hier nicht, weil der Schalter an ist; ihre Regel hält `ConsoleModeTest`.
-- [ ] Bei jedem Spiel: Vorhang bis zum ersten Bild; nach dem Spiel ganzer Bildschirm (J1); Zeiger weggeräumt oder dem Spiel überlassen (J4); bei Hogwarts „Full screen
-      GameUserSettings.ini: 1920×1080“.
-- [ ] Zu 3: der Weg nach R1 (`d3dmetal`), danach `works`, `fails` und `proof` in `tests/StartGuessTest/fixtures/blind.json`.
+- [x] Zu 1: Der Speicher war es nicht, die Szene war zu teuer, genauer ihre Tessellation (`TODO.md` › „God of War bricht in großen Szenen ein“, mit Messwerten). Die neue Regel für zu langsame Sitzungen griff
+      beim nächsten Start: „Slow play: a minute at 6 FPS last time“. Ohne Werte im Profil änderte sie wie vorgesehen nichts.
+- [x] Beim Einstecken und zu 4: „a TV is connected, it starts by itself“ steht da, Konsolenmodus aus und wieder an um 21:36, der Fernseher ging auf 1920×1080 und zurück auf 3840×2160. Eine Zeile „sound back to“ gibt es nicht, und
+      das stimmt so: Der DENON war schon der Ausgang, als der Modus anging, also hatte Nightforge nichts umgeschaltet. Der Rückweg zu einem anderen Gerät (J3, J5) ist damit nicht live gesehen, nur in den Tests.
+- [x] Bei God of War und Palworld: Vorhang bis zum ersten Bild, Fenster 1920×1080 auf 1920×1080, Zeiger weggeräumt. Hogwarts Legacy lief in dieser Runde nicht.
+- [x] Zu 3: Start 21:34:08, Lizenz gezeigt :10, beantwortet :14, von Nightforge noch einmal an Steam geschickt :20, Vorhang herunter :27. 60 Bilder im Menü, danach mit Ladepausen (längste knapp 3 s), beendet über das Menü.
+      Weg `dxmt -dx11`, weil das Profil ihn nennt, als „worked“ gespeichert. Die Vorhersage `d3dmetal` (R1) in `blind.json` bleibt deshalb offen.
 
-- [ ] Zu 1, Leistungsanzeige: im Protokoll „Performance display on in the running game“ und danach „… off …“. Erst am Ende, weil das Bild nicht „Direct“ ist, solange die Zeile steht.
-      Umgeschaltet wird, sobald das Spiel weiterläuft; hinter dem offenen Menü steht es. Apples volle Anzeige kommt ab dem nächsten Start. Der eingespielte Stand sagt auf der Karte noch
-      „FPS sofort, alles Weitere ab dem nächsten Start“, der nächste Bau „Zeigt sich, sobald du weiterspielst.“
+- [x] Zu 1, Leistungsanzeige: „Performance display off in the running game“, dann an und wieder aus, jedes Mal sofort. Gezeigt mit Apples voller Anzeige; das Bild blieb dabei „Direct“.
 
 ## Coordinator, ohne Thomas
 
