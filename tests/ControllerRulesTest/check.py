@@ -25,6 +25,7 @@ NO_PAD_NEEDED = {
     ("LibraryGrid.swift", "model.searchText = \"\""): "the mouse's × in the search field; Esc and B clear it",
     ("LibraryView.swift", "clock.arrow.circlepath"): "SaveChoice.option: both calls add .padFocus (checked below)",
     ("LibraryView.swift", "isRunning && !busy"): "the big button: its call adds .padFocus (checked below)",
+    ("SettingsViews.swift", 'Button("") { dismiss() }'): "unseen, for the Return key alone; the pad leaves with B or the ×",
     ("SignInStage.swift", "model.cancelSignIn()"): "the hint for the mouse; B cancels (InputRouter)",
     ("SignInStage.swift", 'L10n.t("Show Window Again")'): "the pad brings the window with A (InputRouter)",
     ("SignInStage.swift", 'L10n.t("Sign In Later")'): "A on Epic's stage presses it, it only shows with a controller (InputRouter, checked below)",

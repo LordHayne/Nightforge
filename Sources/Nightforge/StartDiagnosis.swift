@@ -88,6 +88,9 @@ struct StartDiagnosis: Equatable {
     /// address 0 with an access violation: it called a function of NVIDIA's interface that isn't there.
     static let reflexRule = "nvidia-reflex"
 
+    /// The game died on a processor instruction Rosetta doesn't run: its remedy is a start without the AVX hint.
+    static let illegalInstructionRule = "illegal-instruction"
+
     static func isReflexJump(_ dump: CrashDump) -> Bool {
         dump.code == CrashDump.accessViolation && dump.address == 0 && dump.chain.first == "gfxpluginnvidiareflex.dll"
     }
@@ -145,7 +148,7 @@ struct StartDiagnosis: Equatable {
                 isReflexJump(dump) && !dump.chain.prefix(6).contains { $0.hasPrefix("physxupdateloader") }
             }.map { ($0.summary, .dllsOff(["nvapi64", "nvngx"])) }
         }),
-        ("illegal-instruction", { finding in
+        (illegalInstructionRule, { finding in
             // REANIMAL, 22.12.2026: a trap in macOS' own libraries (os_unfair_lock_assert_owner) – AVX off didn't help. Said
             // without a remedy; Wine's or the crash report's word of an illegal instruction doesn't bring .noAVX then either.
             let illegal = finding.dumps.filter { $0.code == CrashDump.illegalInstruction }
@@ -179,7 +182,7 @@ struct StartDiagnosis: Equatable {
     ]
 
     /// The rules that explain a crash dump.
-    private static let fromDumps: Set<String> = ["physx-update-loader", "nvidia-interface", reflexRule, "illegal-instruction", "graphics-crash"]
+    private static let fromDumps: Set<String> = ["physx-update-loader", "nvidia-interface", reflexRule, illegalInstructionRule, "graphics-crash"]
 
     /// Everything the table reads from a finding. A crash no rule knows is still said, with where it
     /// came from: that's how the next rule gets found.
@@ -212,7 +215,7 @@ struct StartDiagnosis: Equatable {
     /// and not the fallbacks. Since every start carries +loaddll (step E5), "loads-direct3d9" is found for
     /// any Direct3D 9 game on DXMT or D3DMetal, also one that ran and was quit at its own launcher window.
     private static let failuresSeen: Set<String> = [
-        "refused-switch", "needs-d3d12", "physx-update-loader", "nvidia-interface", reflexRule, "illegal-instruction", "graphics-crash",
+        "refused-switch", "needs-d3d12", "physx-update-loader", "nvidia-interface", reflexRule, illegalInstructionRule, "graphics-crash",
         "direct3d9", "graphics-failed", "missing-runtime",
     ]
 

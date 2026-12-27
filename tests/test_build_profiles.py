@@ -388,7 +388,11 @@ class FileRuleTests(unittest.TestCase):
         self.assertTrue(build_profiles.ini_settings_allowed([{**ok, "root": "gameinstall"}]))
         self.assertTrue(build_profiles.ini_settings_allowed([{k: v for k, v in ok.items() if k not in ("untouched", "mac")}]))
         self.assertTrue(build_profiles.ini_settings_allowed([{**plain, "once": False}, {**plain, "values": {"guid": "{0A1B}", "text": "a {b} c"}}]))
+        # After a slow session (SlowPlay in the app).
+        self.assertTrue(build_profiles.ini_settings_allowed([{**ok, "whenSlow": True}, {**ok, "whenSlow": False}]))
         for bad in (
+                {**ok, "whenSlow": 1}, {**ok, "whenSlow": "yes"}, {**ok, "whenSlow": True, "untouched": None},
+                {**plain, "whenSlow": True},
                 # Nightforge up to 0.3.7 would set these at every start: it knows the root and not "once".
                 {**ok, "root": "WinAppDataLocal"}, {**plain, "once": True},
                 {**ok, "once": "yes"}, {**ok, "once": 1},
@@ -412,7 +416,7 @@ class FileRuleTests(unittest.TestCase):
         needs = profiles[profiles.index("struct MacNeeds"):]
         needs = needs[:needs.index("}")]
         self.assertEqual(set(re.findall(r"var (\w+): Int\?", needs)), set(build_profiles.INI_MAC_NEEDS))
-        self.assertEqual({"once", "untouched", "mac"},
+        self.assertEqual({"once", "untouched", "mac", "whenSlow"},
                          set(re.findall(r"var (\w+):", profiles[profiles.index("struct IniSetting"):profiles.index("struct MacNeeds")])))
 
     def test_resolution(self):

@@ -350,11 +350,7 @@ extension LibraryModel {
     /// Steam's own window, which Steam signs in in. Nightforge's Steam isn't there yet on a Mac that
     /// never went through the first start: that sets it up and leads to the same window.
     private func connectSteam() {
-        guard Engine.isSteamInstalled else {
-            goHome()
-            setup.begin()
-            return
-        }
+        guard Engine.isSteamInstalled else { return setUpEngine() }
         signingIn = .steam
         Task {
             await SteamWindow.reveal()

@@ -176,6 +176,10 @@ struct GameProfile: Decodable, Equatable {
         var untouched: [String: String]?
         /// The Mac the starting values are meant for. A smaller one keeps what the game picks.
         var mac: MacNeeds?
+        /// Not before the first start but after a session that was too slow (SlowPlay), and then a single time as well:
+        /// what the profile knows to help. Needs `untouched`: only values the player never changed are replaced. Several for
+        /// one file are steps: each starts from what the one before wrote, and only another slow session brings the next.
+        var whenSlow: Bool?
 
         /// Each one that is named has to be met; one the Mac doesn't tell counts as not met.
         struct MacNeeds: Decodable, Equatable {

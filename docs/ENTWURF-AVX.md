@@ -114,6 +114,11 @@ empfohlen, solange A reicht.
 
 **D · Nichts tun:** bleibt Zufall der Reihenfolge.
 
+**Entschieden am 25.12.: A. Gebaut ist die Hälfte, die alle Spiele betrifft:** `Engine.environment` trägt das AVX, das Steam für das Spiel bekommt, also
+beginnen auch regedit, winetricks und die Helfer eine Sitzung mit AVX. In den Protokollen dieses Macs begannen 3 von 53 Sitzungen mit einem regedit ohne. Ein
+direkter Start sagt es weiter selbst (`Launcher.directEnvironment`). Nicht gebaut ist das Beenden der Sitzung für ein Spiel ohne AVX (Wukong, Caretaker): Ihr
+CPUID stimmt schon, sie laufen, und jeder Wechsel kostete einen Steam-Neustart. Kommt, wenn ein Spiel es braucht.
+
 ## 6. Live (Koordinator, vor 16:30)
 
 - Mit A gebaut: Nightforge neu starten, ein Spiel mit AVX und eines ohne (Wukong) nacheinander; im Protokoll die Zeile zum

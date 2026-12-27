@@ -25,6 +25,46 @@ enum EpicSignIn {
         return code
     }
 
+    /// Why the sign-in didn't work, as far as legendary's log shows it.
+    enum Refusal: Equatable {
+        /// Epic wants the player to confirm something in the account first (new privacy terms).
+        case confirm
+        /// No way through to Epic.
+        case unreachable
+        /// Epic answered with an error of its own (500 and up).
+        case outage
+        /// Anything else: Epic's code is in the log, its meaning isn't known here.
+        case unknown
+
+        var text: String {
+            switch self {
+            case .confirm:
+                return L10n.t("Epic Games wants you to confirm something first, new privacy terms for example. Sign in at epicgames.com in a browser and confirm it, then sign in here again.")
+            case .unreachable:
+                return L10n.t("Epic Games couldn't be reached. Check your internet connection, then sign in again.")
+            case .outage:
+                return L10n.t("Signing in to Epic Games isn't working at the moment, and the fault is with Epic. Please try again later.")
+            case .unknown:
+                return L10n.t("Epic Games didn't accept the sign-in. Please try again.")
+            }
+        }
+    }
+
+    /// legendary's last line says only "Login attempt failed, please see log for details."; the reason stands above it
+    /// (0.21.1: `egs.start_session`, `core.auth_code`). It names one code of Epic's itself, the one for `confirm`.
+    nonisolated static func refusal(inLog log: String) -> Refusal {
+        if code(inLog: log) == "errors.com.epicgames.oauth.corrective_action_required" || log.contains("open the following URL to take action") { return .confirm }
+        // Only the line about the sign-in: legendary also says when its own search for updates found no connection.
+        let verdict = log.split(whereSeparator: \.isNewline).last { $0.contains("Logging in failed with") }.map(String.init) ?? log
+        if DownloadLine.connectionLost(inLog: verdict) { return .unreachable }
+        return verdict.range(of: #"\b5\d\d Server Error"#, options: .regularExpression) != nil ? .outage : .unknown
+    }
+
+    /// Epic's own code for it, for wine.log: nothing of the account is in it.
+    nonisolated static func code(inLog log: String) -> String? {
+        log.range(of: #"errors\.com\.epicgames\.[A-Za-z0-9_.]*[A-Za-z0-9_]"#, options: .regularExpression).map { String(log[$0]) }
+    }
+
     /// Watches where the page goes: only the last page, Epic's answer with the code, is read.
     final class PageWatcher: SignInPageWatcher {
         override func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {

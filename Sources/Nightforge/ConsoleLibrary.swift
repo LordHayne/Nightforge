@@ -60,9 +60,9 @@ struct ConsoleLibrary: View {
                     .foregroundStyle(Theme.ink)
                 } else {
                     let shelves = model.consoleShelves
-                    if model.controllerConnected, shelves.count > 1 { shoulder("L2") }
+                    if model.controllerConnected, shelves.count > 1 { ConsoleShoulder("L2", metrics: m) }
                     ForEach(shelves, id: \.self) { shelf($0) }
-                    if model.controllerConnected, shelves.count > 1 { shoulder("R2") }
+                    if model.controllerConnected, shelves.count > 1 { ConsoleShoulder("R2", metrics: m) }
                 }
             }
             .fixedSize()
@@ -86,18 +86,6 @@ struct ConsoleLibrary: View {
             .animation(.easeOut(duration: 0.18), value: tools)
         }
         .frame(width: m.size.width - 2 * m.side, height: m(56), alignment: .leading)
-    }
-
-    private func shoulder(_ name: String) -> some View {
-        Text(name)
-            .font(size: metrics.type(18), weight: .bold)
-            .fixedSize()
-            .foregroundStyle(Theme.muted)
-            .padding(.horizontal, metrics(10))
-            .frame(height: metrics(32))
-            .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: metrics(9), style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: metrics(9), style: .continuous).strokeBorder(.white.opacity(0.23)))
-            .accessibilityHidden(true)
     }
 
     private func shelf(_ shelf: ConsoleShelf) -> some View {

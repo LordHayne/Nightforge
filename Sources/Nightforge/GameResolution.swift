@@ -54,7 +54,7 @@ enum GameResolution {
     /// Never while the game runs: Wine holds the registry then, and the game writes its own
     /// settings back when it ends.
     static func fit(_ game: Game, profile: GameProfile? = nil, retina: Bool, wine: URL,
-                    places: SaveTransfer.Places = SaveTransfer.Places()) {
+                    places: SaveTransfer.Places = SaveTransfer.Places.ofGames()) {
         guard !leftAlone.contains(game.gameID.key) else {
             GameLog.note("Resolution of \(game.name) left alone (resolutionFitOff)")
             return

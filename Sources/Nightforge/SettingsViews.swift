@@ -9,8 +9,9 @@ struct GameOptionsSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.textScale) private var textScale
     @State private var options: GameOptions
-    /// What was stored when the sheet opened: only "Cancel" goes back to it. Every other way out keeps the choice – on 24.12.2026
-    /// 60 FPS picked with the pad were gone after ○, and the game started with 30.
+    /// What was stored when the sheet opened: what's changed by hand since overrides what self-healing learned (`settle`).
+    /// There's no way back to it: each choice is stored as it's made, and every way out keeps it – on 24.12.2026 60 FPS
+    /// picked with the pad were gone after ○, and the game started with 30.
     @State private var before: GameOptions
     /// Known fixes for the game, so "Automatic" shows what it will really do.
     @State private var profile: GameProfile?
@@ -53,46 +54,47 @@ struct GameOptionsSheet: View {
 
     var body: some View {
         GlassDialog(game.name, id: "options", width: 520, spacing: 20) {
-            ScrollViewReader { proxy in
-                ScrollView(.vertical) {
-                    VStack(alignment: .leading, spacing: 22) {
-                        profileLine
-                        if game.switchable { versionChoice }
-                        if game.bottle.isBuiltIn { presets }
-                        if !antiCheat { advancedSection }
+            // The line about the row in focus sits close under the options and into the sheet's edge: it's empty while nothing
+            // has something to say, and with no buttons under it that was a band of bare glass.
+            VStack(alignment: .leading, spacing: 6) {
+                ScrollViewReader { proxy in
+                    ScrollView(.vertical) {
+                        VStack(alignment: .leading, spacing: 22) {
+                            profileLine
+                            if game.switchable { versionChoice }
+                            if game.bottle.isBuiltIn { presets }
+                            if !antiCheat { advancedSection }
+                        }
+                        // Room for the pad's highlight, which reaches a little past each control.
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 6)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
                     }
-                    // Room for the pad's highlight, which reaches a little past each control.
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 6)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .frame(height: min(contentHeight, maxScrollHeight))
+                    .padding(.horizontal, -8)
+                    .onChange(of: padFocus.focused) { _, id in
+                        // The pad's highlight stays in view, so what's further down comes up as it moves on.
+                        guard let id, let section = Self.sections.first(where: { id.hasPrefix($0) }) else { return }
+                        withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(section, anchor: .center) }
+                    }
+                    .onChange(of: expertOpen) { _, open in
+                        guard open else { return }
+                        withAnimation(.easeOut(duration: 0.25)) { proxy.scrollTo("options.expert", anchor: .top) }
+                    }
                 }
-                .scrollBounceBehavior(.basedOnSize)
-                .frame(height: min(contentHeight, maxScrollHeight))
-                .padding(.horizontal, -8)
-                .onChange(of: padFocus.focused) { _, id in
-                    // The pad's highlight stays in view, so what's further down comes up as it moves on.
-                    guard let id, let section = Self.sections.first(where: { id.hasPrefix($0) }) else { return }
-                    withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(section, anchor: .center) }
-                }
-                .onChange(of: expertOpen) { _, open in
-                    guard open else { return }
-                    withAnimation(.easeOut(duration: 0.25)) { proxy.scrollTo("options.expert", anchor: .top) }
-                }
-            }
 
-            RowHintFoot()
-                .padding(.bottom, -8)
-            HStack(spacing: 8) {
-                Spacer()
-                Button(L10n.t("Cancel"), action: discard)
-                    .buttonStyle(GlassTextButtonStyle())
-                    .padFocus("options.cancel", cornerRadius: 21, activate: discard)
-                Button(L10n.t("Save")) { dismiss() }
-                    .buttonStyle(GlassTextButtonStyle(prominent: true))
-                    .keyboardShortcut(.defaultAction)
-                    .padFocus("options.save", cornerRadius: 21, activate: { dismiss() })
+                RowHintFoot()
+                    .padding(.bottom, -16)
             }
-            .padding(.top, 2)
+        }
+        // Return leaves it as Esc, ○ and the × do: there's nothing to confirm.
+        .background {
+            Button("") { dismiss() }
+                .keyboardShortcut(.defaultAction)
+                .focusable(false)
+                .opacity(0)
+                .accessibilityHidden(true)
         }
         .onChange(of: options) { _, new in GameOptionsStore.save(new, for: game.gameID) }
         .onDisappear(perform: settle)
@@ -288,7 +290,7 @@ private extension GameOptionsSheet {
                         + GameOptions.frameLimits.map { (Int?.some($0), $0 == 0 ? L10n.t("Off") : "\($0)", nil) },
                       selection: shown.frameLimit, name: L10n.t("Frame limit"), id: "options.frameLimit") { limit in change { $0.frameLimit = limit } }
         }
-        .rowHint("options.frameLimit", L10n.t("Keeps the frames even."))
+        .rowHint("options.frameLimit", frameLimitHint)
         .id("options.frameLimit")
 
         // WineD3D draws through OpenGL, which MetalFX can't reach: nothing to choose there.
@@ -373,13 +375,6 @@ private extension GameOptionsSheet {
         dismiss()
     }
 
-    /// "Cancel": what was stored before is back.
-    func discard() {
-        options = before
-        GameOptionsStore.save(before, for: game.gameID)
-        dismiss()
-    }
-
     /// The sheet is gone, whichever way: picking a layer or version by hand overrides what self-healing learned.
     func settle() {
         let forget = options.overrides(before)
@@ -407,13 +402,22 @@ private extension GameOptionsSheet {
 
     var refreshRate: Int { GameDisplay.screen?.maximumFramesPerSecond ?? 60 }
 
-    /// Leaves room for the title, the line about the row in focus, the buttons and the sheet's edges in the main window.
-    var maxScrollHeight: CGFloat { max(220, DialogRoom.height - 200 - RowHintFoot.height * textScale) }
+    /// Leaves room for the title, the line about the row in focus and the sheet's edges in the main window.
+    var maxScrollHeight: CGFloat { max(220, DialogRoom.height - 140 - RowHintFoot.height * textScale) }
 
     /// What the next start uses for "Automatic", including what Nightforge learned (FramePacing).
     var automaticLimit: Int {
         let automatic = Self.asStarted(expert, way: insight?.attempts.isEmpty == false ? automaticWay : nil)
         return FramePacing.automaticLimit(game: game.gameID, options: automatic, profile: profile, refreshRate: refreshRate).limit
+    }
+
+    /// What the limit is for, and on Automatic why it's lower than usual here.
+    var frameLimitHint: String {
+        let automatic = Self.asStarted(expert, way: insight?.attempts.isEmpty == false ? automaticWay : nil)
+        guard expert.frameLimit == nil,
+              let kept = FramePacing.heldBelow(game: game.gameID, options: automatic, profile: profile, refreshRate: refreshRate)
+        else { return L10n.t("Keeps the frames even.") }
+        return L10n.t("The game doesn't hold %@ on this Mac. At %@ it runs evenly.", kept.even.fpsLabel, kept.held.fpsLabel)
     }
 
     func automaticLabel(_ value: String) -> String { L10n.t("Automatic (%@)", value) }

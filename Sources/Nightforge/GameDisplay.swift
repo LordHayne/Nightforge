@@ -140,14 +140,33 @@ enum GameDisplay {
                 followSound(plugged ? .plugged : nil)  // also when a TV goes, or mirroring starts or ends
                 Task { await leaveFullScreenOffTV() }
                 lookForTVs()
+                screensWoke()  // one that came back after the screens woke
                 guard connected else { return }
                 UserDefaults.standard.removeObject(forKey: Keys.declined)  // plugged in again: try it
+                TVPicture.connected()
                 Task {
                     await place()
                     followPicture()
                     followSound(plugged ? .plugged : nil)
                     if plugged, !running, tv != nil { onArrived?() }
                 }
+            }
+        }
+        // Also a moment later: should the screens not count as on yet, nothing else would say it again.
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated {
+                screensWoke()
+                Task {
+                    try? await Task.sleep(for: .seconds(TVPicture.triesAgain))
+                    screensWoke()
+                }
+            }
+        }
+        // The lock screen lay over them. macOS's own word on the lock can come a moment after this one.
+        DistributedNotificationCenter.default().addObserver(forName: Notification.Name("com.apple.screenIsUnlocked"), object: nil, queue: .main) { _ in
+            Task { @MainActor in
+                for _ in 0..<20 where screenLocked { try? await Task.sleep(for: .milliseconds(100)) }
+                screensWoke()
             }
         }
         NotificationCenter.default.addObserver(forName: NSWindow.didChangeScreenNotification,
@@ -291,6 +310,9 @@ enum GameDisplay {
             // The TV becomes the main display first, where games open: changed later, under the
             // full-screen window, the screens shift and macOS takes the window to the Mac's screen.
             if takesMain, becomeMain(picked.id) { try? await Task.sleep(for: .milliseconds(500)) }
+            // The TV can go while this waits: full screen would come up on the Mac's own screen then and stay there, for
+            // `leaveFullScreenOffTV` had looked before there was any. Its going brings the next look.
+            guard ScreenWatch.online.contains(picked.id) else { return }
             setFullScreen(true, window)
             madeFullScreen = true
         }
@@ -317,10 +339,35 @@ enum GameDisplay {
     static var gameRuns: Bool { running }
     /// A TV that came, or console mode switched, while a game ran: looked after once it has ended (`leaveGame`).
     private static var picture = WaitsForGame()
+    /// What of console mode's start waits for somebody to see the screens.
+    static var unseen = WaitsForScreens()
+    /// The screens are on again: the model plays the opening that waited (ConsoleTV).
+    static var onSeen: (@MainActor () -> Void)?
+
+    /// The lock screen is up: whatever Nightforge shows lies behind it.
+    nonisolated static var screenLocked: Bool {
+        (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool == true
+    }
+
+    /// macOS says the screens woke, changed or were unlocked: what waited for them, once.
+    static func screensWoke() {
+        guard unseen.waits else { return }
+        let due = unseen.woke(dark: TVPicture.screens.dark(nil), consoleMode: ConsoleMode.isOn())
+        Task {
+            // As at the start: the window's place, then the TV's picture, then the opening, which waits for it.
+            if due.picture {
+                await place()
+                followPicture()
+                lookForTVs()
+            }
+            if due.opening { onSeen?() }
+        }
+    }
 
     /// Before a game starts: the game screen becomes the main display (on a TV it is already).
     static func enterGame() {
         running = true
+        unseen.gameBegan()
         followSound(.gameStarts)  // before the game: Wine takes the output when it starts
         guard let game = screen.flatMap(id) else { return }
         becomeMain(game)
@@ -533,11 +580,14 @@ enum GameDisplay {
     /// time is taken to have begun with what's there now – it's looked at every few seconds
     /// (`observeWineSession`), so before the screens change – unless it began before Nightforge
     /// did (`beganBefore`): what it saw then is unknown, and it counts as stale until replaced.
-    nonisolated static func wineSessionCheck(stored: WineSession?, server: pid_t?, beganBefore: Bool = false,
+    /// `began`: the screens noted as Nightforge started it (`wineSessionBegins`), which count before what's there now. With
+    /// nobody at the Mac the look comes 30 s later: on 24.12.2026 Steam woke at 21:30:53, the TV came at 21:31:07, and the look
+    /// at 21:31:23 took the TV for the screen the session began with. No fresh one came, and games opened at 1024×768.
+    nonisolated static func wineSessionCheck(stored: WineSession?, server: pid_t?, beganBefore: Bool = false, began: String? = nil,
                                              now: String) -> (stale: Bool, store: WineSession?) {
         guard let server else { return (false, nil) }  // no session: the next one starts fresh
         guard let stored, stored.server == server else {
-            let seen = WineSession(server: server, screens: beganBefore ? unknownScreens : now)
+            let seen = WineSession(server: server, screens: beganBefore ? unknownScreens : began ?? now)
             return (seen.screens != now, seen)
         }
         return (stored.screens != now, stored)
@@ -546,6 +596,18 @@ enum GameDisplay {
     nonisolated static let unknownScreens = "unknown"
 
     private nonisolated static let wineSessionKey = "wineSessionScreens"
+
+    /// The screens as the newest Wine session was started, until its wineserver is seen for the first time.
+    private nonisolated static let sessionBegan = LockedValue<String?>(nil)
+
+    /// Right before a program begins a Wine session in Nightforge's prefix (WineSessionStart.note): the screens it will see,
+    /// before one can come or go. Returns them for the log.
+    @discardableResult
+    nonisolated static func wineSessionBegins() -> String {
+        let screens = wineSignature(currentWineScreens())
+        sessionBegan.withLock { $0 = screens }
+        return screens
+    }
 
     /// With the running-games check (LibraryModel), so a session is known before the screens change. Every few seconds, in a
     /// game too: no display is asked then, unless macOS has reported a change of them since the last time.
@@ -575,8 +637,10 @@ enum GameDisplay {
         let stored = defaults.data(forKey: wineSessionKey).flatMap { try? JSONDecoder().decode(WineSession.self, from: $0) }
         let server = wineserver()
         let (stale, store) = wineSessionCheck(stored: stored, server: server, beganBefore: server.map(beganBeforeNightforge) ?? false,
-                                              now: wineSignature(currentWineScreens(screens)))
+                                              began: sessionBegan.withLock { $0 }, now: wineSignature(currentWineScreens(screens)))
         if store != stored {
+            // Its wineserver is known now: the note was for this session only.
+            if store != nil { sessionBegan.withLock { $0 = nil } }
             if let store, let data = try? JSONEncoder().encode(store) { defaults.set(data, forKey: wineSessionKey) }
             else { defaults.removeObject(forKey: wineSessionKey) }
         }
@@ -732,6 +796,34 @@ struct WaitsForGame {
     mutating func gameEnded() -> Bool {
         defer { waits = false }
         return waits
+    }
+}
+
+/// Console mode's start with nobody to see it (Nightforge installed at night with the screens off, 25.12.2026: macOS
+/// didn't change the TV's picture, nothing tried again, and the opening ran into the dark). What waits for the screens.
+struct WaitsForScreens {
+    private var picture = false, opening = false
+    var waits: Bool { picture || opening }
+
+    /// Asked for: true when it may go on now.
+    mutating func pictureAsked(dark: Bool) -> Bool {
+        picture = dark
+        return !dark
+    }
+
+    mutating func openingAsked(dark: Bool) -> Bool {
+        opening = dark
+        return !dark
+    }
+
+    /// A game has begun: no opening after it. The picture follows it (`WaitsForGame`).
+    mutating func gameBegan() { opening = false }
+
+    /// The screens may be on again: what to do now, once. Still dark, it keeps waiting.
+    mutating func woke(dark: Bool, consoleMode: Bool) -> (picture: Bool, opening: Bool) {
+        guard !dark else { return (false, false) }
+        defer { (picture, opening) = (false, false) }
+        return (picture && consoleMode, opening && consoleMode)
     }
 }
 

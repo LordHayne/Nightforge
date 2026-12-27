@@ -219,6 +219,70 @@ class QuitTests(Folders):
         self.assertEqual(version(self.user_apps), "9.9")
 
 
+class SwapTests(Folders):
+    """The new app is copied beside the old one and then takes its place: whatever goes wrong, an app is there."""
+
+    NIGHTFORGE = "io.github.lordhayne.nightforge"
+
+    def stub(self, name, body):
+        (self.bin / name).write_text(f"#!/bin/bash\n{body}\n")
+        (self.bin / name).chmod(0o755)
+
+    def assert_as_before(self, result):
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(version(self.applications), "0.1", "the old app is there, as it was")
+        self.assertEqual([path.name for path in self.applications.iterdir()], ["Nightforge.app"], "and nothing beside it")
+
+    def test_nothing_lies_around_after_an_update(self):
+        app(self.applications)
+        self.install()
+        self.assertEqual([path.name for path in self.applications.iterdir()], ["Nightforge.app"])
+        self.assertEqual(version(self.applications), "9.9")
+        self.assertFalse((self.applications / "Nightforge.app" / "new").exists(), "in its place, not in the old one")
+
+    def test_a_copy_that_fails_leaves_the_old_app_running(self):
+        app(self.applications)
+        (self.state / self.NIGHTFORGE).touch()
+        # Half of it lands, then the disk is full.
+        self.stub("ditto", 'case "$1" in -x) exec /usr/bin/ditto "$@" ;; esac\nmkdir -p "$2/Contents"\nexit 1')
+        result = self.run_install(quit=True)
+        self.assert_as_before(result)
+        self.assertIn("Nothing was changed", result.stderr)
+        self.assertNotIn(f"quit {self.NIGHTFORGE}", self.log(), "it wasn't asked to quit for it")
+
+    def test_a_script_stopped_while_copying_leaves_the_old_app(self):
+        app(self.applications)
+        self.stub("ditto", 'case "$1" in -x) exec /usr/bin/ditto "$@" ;; esac\nmkdir -p "$2/Contents"\nkill -TERM $PPID\nsleep 1')
+        self.assert_as_before(self.run_install())
+
+    def test_a_script_stopped_between_the_two_renames_brings_the_old_app_back(self):
+        app(self.applications)
+        self.stub("mv", 'case "$1" in */new) kill -TERM $PPID; sleep 1; exit 1 ;; esac\nexec /bin/mv "$@"')
+        self.assert_as_before(self.run_install())
+
+    def test_a_new_app_that_cant_take_its_place_brings_the_old_one_back(self):
+        app(self.applications)
+        self.stub("mv", 'case "$1" in */new) exit 1 ;; esac\nexec /bin/mv "$@"')
+        result = self.run_install()
+        self.assert_as_before(result)
+        self.assertIn("The one that was there stays", result.stderr)
+
+    def test_an_old_app_that_cant_be_put_back_isnt_deleted(self):
+        app(self.applications)
+        self.stub("mv", 'case "$1" in */new|*/old) exit 1 ;; esac\nexec /bin/mv "$@"')
+        result = self.run_install()
+        self.assertNotEqual(result.returncode, 0)
+        kept = list(self.applications.glob(".nightforge-install.*/old/Contents/Info.plist"))
+        self.assertEqual(len(kept), 1, "it is still on the disk")
+        self.assertIn(str(kept[0].parent.parent), result.stderr, "and the script says where")
+
+    def test_nachtschicht_stays_when_the_copy_fails(self):
+        app(self.user_apps, name="Nachtschicht.app")
+        self.stub("ditto", 'case "$1" in -x) exec /usr/bin/ditto "$@" ;; esac\nexit 1')
+        self.assertNotEqual(self.run_install().returncode, 0)
+        self.assertEqual([path.name for path in self.user_apps.iterdir()], ["Nachtschicht.app"])
+
+
 class OpenEnvironmentTests(Folders):
     """The app is opened with what a Dock start gives it, not with the terminal's environment (14.12.2026: CLAUDE_*
     from a coding session reached Wine). A stand-in for /usr/bin/open writes the environment it got to a file."""

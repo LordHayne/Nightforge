@@ -40,6 +40,36 @@ import SwiftUI
         check(false, "a game on its way shows as downloading: \(String(describing: game(model, "Finished Soon")?.install))")
     }
     check(model.canUninstall(game(model, "Finished Soon")!), "a download can be cancelled")
+    // The main button of a game on its way opens the downloads (E10, decided 25.12.2026); by mouse without a highlight.
+    PadFocus.shared.clear()
+    model.controllerConnected = false
+    model.reveal(game(model, "Finished Soon")!)
+    check(model.selected?.name == "Finished Soon", "the game on its way is the chosen one: \(model.selected?.name ?? "none")")
+    model.primaryAction()
+    check(model.showingDownloads && PadFocus.shared.focused == nil, "its button opens the downloads")
+    model.showingDownloads = false
+    model.controllerConnected = true
+    model.primaryAction()
+    check(model.showingDownloads && PadFocus.shared.focused == "downloads.close", "with the pad the highlight goes along")
+    model.closeDownloads()
+    check(PadFocus.shared.focused == nil, "and away again: it stood nowhere, the games had the pad")
+    PadFocus.shared.focus("play")
+    model.primaryAction()
+    model.closeDownloads()
+    check(PadFocus.shared.focused == "play", "from a game's page back to its button: \(PadFocus.shared.focused ?? "nowhere")")
+    model.showingDownloads = true  // over the ring, as its own button does
+    PadFocus.shared.focus("downloads.close")
+    model.closeDownloads()
+    check(PadFocus.shared.focused == "top.downloads", "opened over the ring: back to the ring")
+    // The button itself takes the click then, too: `primaryAction` above is only what A and Return reach (final audit).
+    let half = InstallState.downloading(0.5)
+    func takes(_ install: InstallState, launching: Bool = false, asks: Bool = false, gone: Bool = false, uninstalling: Bool = false) -> Bool {
+        PlayButton.takesClick(install: install, launching: launching, asksInSteam: asks, unavailable: gone, uninstalling: uninstalling)
+    }
+    check(takes(half) && !takes(half, gone: true) && !takes(half, uninstalling: true) && !takes(half, launching: true), "a click on a download opens the downloads")
+    check(takes(.installed, launching: true, asks: true) && !takes(.installed, launching: true) && !takes(.installed, gone: true), "the rest as before")
+    model.controllerConnected = false
+    PadFocus.shared.clear()
     model.showingDownloads = true
 
     // One done: the panel stays for the other, the player hears of it.
@@ -369,6 +399,26 @@ import SwiftUI
         check(false, "a download Steam stopped for room says so: \(paused.install)")
     }
     await ModelWorld.settle(100)
+}
+
+/// "Download" on a Windows game with no game engine on the Mac: a question with the way to the setup, not silence (audit 0.4, D16).
+@MainActor func downloadWithoutEngine() async {
+    clean()
+    let model = LibraryModel()
+    ModelWorld.steamGame(83, "Installed Here", lastPlayed: 1_700_000_000)
+    await ModelWorld.scan(model)
+    guard var wanted = game(model, "Installed Here") else { return check(false, "the game is listed") }
+    wanted.install = .notInstalled
+    model.steam.engine = { nil }
+    model.download(wanted)
+    await until { model.engineQuestion != nil || model.errorMessage != nil || model.rosettaQuestion != nil }
+    check(model.engineQuestion?.name == "Installed Here" && model.errorMessage == nil, "it's asked, by the game's name: \(model.openSheets)")
+    check(model.openSheets == ["engineQuestion"], "one question: \(model.openSheets)")
+    model.closeAllSheets()
+    check(model.engineQuestion == nil, "a quit closes it")
+    model.couldNotDownload(wanted, EpicError.failed("something else"))
+    check(model.engineQuestion == nil && model.errorMessage == "something else", "any other error is said as before")
+    model.errorMessage = nil
 }
 
 @MainActor func gogGames() async {
@@ -749,7 +799,14 @@ func scansInLine() {
     model.askPower(.quitNightforge)
     check(model.showsPowerMenu && model.pendingPower == .quitNightforge, "a line asks in the same sheet")
     check(focus.focused == "power.cancel", "with the highlight on Cancel")
+    // B on the question: one level back, to the line that asked (R5, decided 25.12.2026).
+    model.backToPowerLines()
+    check(model.showsPowerMenu && model.pendingPower == nil && focus.focused == PowerMenu.Entry.quitNightforge.focusID,
+          "back to the lines, the highlight on the one that asked: \(focus.focused ?? "none")")
+    model.askPower(.quitNightforge)
     model.closePowerMenu()
+    model.backToPowerLines()
+    check(model.pendingPower == .quitNightforge, "a second press as the sheet goes: the lines don't flash up")
     check(!model.showsPowerMenu && model.pendingPower == .quitNightforge, "called off: the question stays its own until the sheet has gone")
     model.confirmPower()
     check(!model.showsPowerMenu, "a press that came too late does nothing")
@@ -850,6 +907,7 @@ func scansInLine() {
         await twoStores()
         await rules()
         await unpluggedAndFull()
+        await downloadWithoutEngine()
         await gogGames()
         await savesBeforeSwitch()
         await hugeSizes()

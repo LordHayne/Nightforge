@@ -153,17 +153,13 @@ final class GameTestRun {
 
     /// A locked screen (the player locked it, or it locked before the run began): the run waits.
     private func waitWhileLocked() async {
-        guard Self.screenLocked else { return }
+        guard GameDisplay.screenLocked else { return }
         let since = Date()
         GameLog.note("Game test: the screen is locked – waiting")
-        while Self.screenLocked, !UserDefaults.standard.bool(forKey: GameTest.Keys.stop) {
+        while GameDisplay.screenLocked, !UserDefaults.standard.bool(forKey: GameTest.Keys.stop) {
             try? await Task.sleep(for: .seconds(10))
         }
         report.waitedLocked = (report.waitedLocked ?? 0) + Int(Date().timeIntervalSince(since) / 60)
-    }
-
-    nonisolated private static var screenLocked: Bool {
-        (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool == true
     }
 
     // MARK: - Before the run

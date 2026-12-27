@@ -33,6 +33,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include "d3dmetal-memory.h"
 #include "d3dmetal-pace.h"
 #include "d3dmetal-registers.h"
 #include "play-permit.h"
@@ -153,9 +154,11 @@ static void takeHold(void) {
     if (nightforge_keep_thread_blocks())
         fputs("info:  [nightforge] D3DMetal: a thread keeps macOS's block after a signal, so macOS's locks stay whole\n", stderr);
     BOOL direct = (nightforge_play_allows() & NIGHTFORGE_PLAY_DIRECT) != 0;
-    if (!limit && !direct) return;
+    BOOL memory = (nightforge_play_allows() & NIGHTFORGE_PLAY_MEMORY) != 0;
+    if (!limit && !direct && !memory) return;
     if (!dlopen("/System/Library/Frameworks/Metal.framework/Metal", RTLD_NOW | RTLD_NOLOAD)
         && !dlopen("/System/Library/Frameworks/Metal.framework/Metal", RTLD_NOW)) return;
+    if (memory) nightforge_right_memory();
     if (!dlopen("/System/Library/Frameworks/QuartzCore.framework/QuartzCore", RTLD_NOW)) return;
     if (direct) nightforge_blue_first();
     if (!limit) return;

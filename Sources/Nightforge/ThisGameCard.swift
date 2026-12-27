@@ -21,19 +21,14 @@ struct ThisGameCard: View {
             VStack(spacing: 10) {
                 row(L10n.t("Store"), game.provider.label)
                 row(L10n.t("Version"), version(options))
-                row(L10n.t("Graphics"), graphics(options))
-                // Only what is set: a line that says "Off" or "–" tells the player nothing.
-                if showsHUD(options) { row(L10n.t("Performance HUD"), L10n.t("On")) }
-                if !options.extraArgs.isEmpty { row(L10n.t("Launch options"), options.extraArgs, monospaced: true) }
-                if game.platform == .windows, let engine { row(L10n.t("Engine"), engine) }
-                if let offline {
-                    row(L10n.t("Offline"), offline.label)
-                        .help(offline.help)
-                        .accessibilityHint(offline.help)
-                }
+                // Nothing on how it starts where the page says it doesn't (Counter-Strike 2, 26.12.2026: "Automatic · DXMT",
+                // "Start it once online").
+                if !game.hasNoWay { starting(options) }
             }
-            Rectangle().fill(.white.opacity(0.1)).frame(height: 1)
-            footer(options)
+            if !game.hasNoWay || options != GameOptions() {
+                Rectangle().fill(.white.opacity(0.1)).frame(height: 1)
+                footer(options)
+            }
         }
         .padding(20)
         .scaledWidth(310)
@@ -41,6 +36,20 @@ struct ThisGameCard: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel(L10n.t("Options for this game"))
         .task(id: game.id) { profile = await ProfileStore.shared.profile(for: game.gameID) }
+    }
+
+    /// How it starts: graphics, HUD, launch options, engine, offline.
+    @ViewBuilder private func starting(_ options: GameOptions) -> some View {
+        row(L10n.t("Graphics"), graphics(options))
+        // Only what is set: a line that says "Off" or "–" tells the player nothing.
+        if showsHUD(options) { row(L10n.t("Performance HUD"), L10n.t("On")) }
+        if !options.extraArgs.isEmpty { row(L10n.t("Launch options"), options.extraArgs, monospaced: true) }
+        if game.platform == .windows, let engine { row(L10n.t("Engine"), engine) }
+        if let offline {
+            row(L10n.t("Offline"), offline.label)
+                .help(offline.help)
+                .accessibilityHint(offline.help)
+        }
     }
 
     private func row(_ label: String, _ value: String, monospaced: Bool = false) -> some View {

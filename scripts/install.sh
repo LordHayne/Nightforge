@@ -183,6 +183,18 @@ open_clean() {
   env -i "${clean[@]}" "${NIGHTFORGE_OPEN:-/usr/bin/open}" "$1"
 }
 
+# On every way out, a stop halfway too: the old app goes back if none is in its place, and nothing stays lying around.
+clean_up() {
+  if [ -n "$beside" ] && [ -d "$beside" ]; then
+    if [ -d "$beside/old" ] && [ ! -e "$target/$APP" ] && ! mv "$beside/old" "$target/$APP"; then
+      echo "✗ The Nightforge that was there is in $beside/old now. Move it back to $target/$APP." >&2
+    else
+      rm -rf -- "${beside:?}"
+    fi
+  fi
+  rm -rf -- "${work:?}"
+}
+
 main() {
   [ "$(uname -s)" = "Darwin" ] || fail "Nightforge runs on macOS only."
   [ "$(uname -m)" = "arm64" ] || fail "Nightforge needs a Mac with Apple silicon (M1 or newer)."
@@ -192,8 +204,9 @@ main() {
   target="${NIGHTFORGE_INSTALL_DIR:-$(install_target)}"
   mkdir -p "$target"
 
+  beside=""
   work="$(mktemp -d)"
-  trap 'rm -rf -- "${work:?}"' EXIT
+  trap clean_up EXIT
 
   if [ -n "${NIGHTFORGE_ZIP:-}" ]; then
     cp "$NIGHTFORGE_ZIP" "$work/Nightforge.zip"
@@ -223,6 +236,13 @@ main() {
       || fail "This download says it is Nightforge $named and holds ${inside:-another one}, so it wasn't installed. Please tell us: https://github.com/$REPO/issues"
   fi
 
+  # The new app goes beside the old one first and then takes its place by a rename: a copy that fails (a full disk)
+  # leaves the old one as it was, still running if it runs.
+  beside="$(mktemp -d "$target/.nightforge-install.XXXXXX")"
+  ditto "$work/unpacked/$APP" "$beside/new" \
+    || fail "Nightforge couldn't be copied to $target. Is there room on the disk? Nothing was changed."
+  xattr -dr com.apple.quarantine "$beside/new" 2>/dev/null || true
+
   # Quit a running copy so it can be replaced.
   if [ -z "${NIGHTFORGE_NO_QUIT:-}" ]; then
     quit_running io.github.lordhayne.nightforge Nightforge
@@ -230,9 +250,9 @@ main() {
     quit_running local.thomas.nachtschicht Nachtschicht
   fi
 
-  rm -rf -- "${target:?}/$APP" "${target:?}/Nachtschicht.app"
-  ditto "$work/unpacked/$APP" "$target/$APP"
-  xattr -dr com.apple.quarantine "$target/$APP" 2>/dev/null || true
+  if [ -e "$target/$APP" ] || [ -L "$target/$APP" ]; then mv "$target/$APP" "$beside/old"; fi
+  mv "$beside/new" "$target/$APP" || fail "Nightforge couldn't be put into $target. The one that was there stays."
+  rm -rf -- "${target:?}/Nachtschicht.app"
 
   version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$target/$APP/Contents/Info.plist" 2>/dev/null || echo "?")"
   echo "✓ Nightforge $version installed in $target"

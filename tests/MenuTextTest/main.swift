@@ -99,7 +99,7 @@ import SwiftUI
         state.context.graphics = .d3dmetal
         state.context.preset = pads == 1 ? .automatic : .custom
         state.context.volume = SystemVolume.State(volume: 0.6, muted: false, canMute: true)
-        state.context.hud = OverlayHUD(shown: true, reach: .nextStart)
+        state.context.hud = OverlayHUD(shown: pads != 4, reach: pads == 1 ? .nextStart : .line)
         state.context.changed = "hud"
         state.context.screenRecording = true
         state.context.shotNote = pads == 2 ? L10n.t("Saved in “%@”", "Schreibtisch") : nil
