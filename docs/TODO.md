@@ -42,6 +42,8 @@ fragen) folgt als eigene 0.4.x, VR wird das Hauptthema von 0.5 (Thomas 27.12.). 
       KosmicKrisp, und das steht nicht in der Liste, also ändert sich dort für niemanden etwas. Das Controller-Paket hat auf diesem Mac noch kein Spiel gesehen: vor dem Unterschreiben einmal mit Controller starten.
 - [ ] (Release) Texte für README und Seite liegen auf `claude/release-texte-04` (`docs/RELEASE-0.4.0-SEITE.md` mit Vorher und Nachher), sie gehen erst nach dem Release online.
 - [ ] (Release) Thomas: Listen unterschreiben (PR 40 Spieleprofile, PR 41 Bauteile).
+- [ ] (Release) PR 28 („Leistung zuerst“, 28.10.) schließen: nur TODO-Text, veraltet und mit Konflikt. Was davon noch offen war, steht jetzt unter „Aus PR 28 übernommen“.
+- [ ] (Release) Dependabot PR 21 bis 26 schließen, sobald PR 64 in `main` ist: Er hebt dieselben Bausteine an (cache 6.1.0, setup-python 7.1.0, upload-artifact 7.0.2, download-artifact 8.0.2).
 - [x] Live-Runde nach `docs/RELEASE-0.4.0-LIVE.md`: am 27.12. alle sechs Schritte am Fernseher gesehen und in Ordnung (Thomas: „Es sieht jetzt alles fertiger aus, viel runder.“).
 - [ ] (Release) Versionstext `docs/release-notes/v0.4.0.md`: Entwurf vom 24.12. mit dem Konsolenmodus vorn, am Code geprüft, Thomas liest ihn vor dem Release. Nicht darin, weil
       nie live gesehen: Leistungsanzeige im laufenden Spiel, Bildschirmfoto im Menü, das Spiel bleibt auf dem Bildschirm mit Nightforge.
@@ -106,17 +108,25 @@ Ab 01:01 fiel God of War von 60 auf 28 bis 54 Bilder je Minute (Kampf gegen Thor
       21:32:48) 82 späte Bilder, 69 davon in drei Häufungen: 21:28:09 bis :12, 21:31:03 bis :08 und 21:31:40 bis :50, dort zwei bis fünf je Sekunde, jedes 33 ms. In 636 von 665 Sekunden kein einziges. Es war die GPU (bis 38 ms), keine neuen
       Shader, kaum Laden. In diesen Sekunden lief sie voll beschäftigt mit 1411 bis 1514 statt 1620 MHz, warum, ist offen. Gesenkt wird erst, wenn jemand eine Stelle sieht.
 - [ ] (später) **Hänger beim Laden einer Szene:** 22 lange Bilder ab 21:17:35 (längstes 217 ms, dabei 573 neue Shader) und 28 ab 21:21:18 (längstes 83 ms, keine neuen Shader).
-- [ ] **Ist Tessellation auf Apples GPU allgemein der teure Posten?** Nachtziel (Thomas 27.12. 21:29, über Heinzel): Ist es eindeutig belegt, soll „Automatisch“ sie bei allen Spielen senken, möglichst ohne Profil. Belegt ist bisher ein Spiel. Stand vor dem Messen:
-      - D3DMetal 3.0: Die Szene des Selbsttests stürzt dort ab (unten, „Tessellation: DXMT 0.80 zeichnet nichts“), messen geht also nur mit Spielen. DXMT 0.80 zeichnet Tessellation im Selbsttest gar nicht, dort gibt es
-        nichts zu sparen; das wird erst mit 0.81 eine Frage.
-      - God of War gilt als belegt, Startwert „Niedrig“; die vier Stufen werden nicht nachgemessen, und Thomas' Spielstände werden nicht geladen (Heinzel, 27.12.). Gemessen wird mit den anderen Spielen auf der Platte,
-        die so einen Regler haben und ohne Spielstand auskommen: welche es sind, steht in ihren Einstellungsdateien.
-      - **Warum sie teuer sein kann:** D3DMetal zeichnet sie nicht mit Metals eigenem Tessellator, es bildet ihn in Shadern nach und legt alle Stufen auf Mesh-Shader. Apple sagt es selbst (WWDC23 10124: „mapping them to Mesh
-        Shaders“, samt dem Tessellator), im Programmtext von 3.0 und 4.0b3 stehen `irconverter_tessellator` und `drawMeshThreadgroups`. Das gilt für jedes Spiel auf D3DMetal. Wie viel es kostet, ist nur bei God of War gemessen.
-      - „Bei jedem Spiel vor dem ersten Start niedrig“ geht mit den Startwerten nicht ohne Profil: Datei, Name und erlaubte Werte sind in jedem Spiel andere. Zwei Wege wären allgemein, beide ungeprüft:
-        - **Obergrenze im Grafikweg:** Die Shader tragen eine Stellgröße `max_tessellation_factor_fc` (Metal-Funktionskonstante, in 3.0 und 4.0b3). Nightforge greift dort schon ein (`d3dmetal-pace.m`) und könnte sie beim
-          Übersetzen senken. Offen ist, ob sie den Faktor begrenzt oder nur Puffer bemisst; dann fehlten Flächen. Apples Handbuch zum Konverter dafür noch lesen. Nie bei Spielen mit Cheat-Schutz.
-        - **Regel für Unreal 4** in `Engine.ini`: Den Weg gibt es schon für die Treiberwarnung (`clearUnrealDriverDenyList`), der Schalter ist noch zu belegen, am besten im Programmtext eines Spiels.
+- [x] **Ist Tessellation auf Apples GPU allgemein der teure Posten? Nein, aber viele kleine Kacheln sind es** (Nachtziel Thomas 27.12. 21:29; gemessen 21:59 bis 22:04 mit einem eigenen kleinen Testprogramm auf D3DMetal 3.0, M5 Pro, 1920×1088, ohne Spiel und
+      ohne Fenster; Notizordner `tessellation/ergebnis.md`). Dieselbe Fläche einmal mit Tessellation, einmal als fertige Dreiecke, vier Lagen je Bild:
+
+      | Kacheln je Lage | Faktor | Tessellation | fertige Dreiecke |
+      |---|---|---|---|
+      | 16.384 | 1 / 4 / 16 | 1,6 / 2,8 / 11,7 ms | 0,4 / 3,1 / 14,4 ms |
+      | 65.536 | 1 / 4 / 8 | 5,7 / 9,5 / 15,4 ms | 1,0 / 8,6 / 14,3 ms |
+      | 262.144 | 1 / 2 / 4 | 22,3 / 27,8 / 33,2 ms | 3,6 / 8,7 / 13,9 ms |
+
+      - Jede Kachel kostet fest rund 21 ns, auch wenn sie gar nicht geteilt wird. Die Dreiecke selbst kosten nicht mehr als sonst. Teuer wird es also bei sehr vielen Kacheln und bei hohem Faktor.
+      - **Eine Obergrenze von außen geht:** Mit `max_tessellation_factor_fc` auf 4 statt 64 fiel Faktor 16 von 11,7 auf 2,8 ms. Das Bild ist bitgenau dasselbe wie mit einer Grenze im Shader, in allen drei Teilungsarten und bei ungleichen
+        Kanten, ohne Lücken. Den festen Preis je Kachel nimmt sie nicht weg. Gröber wird die Oberfläche trotzdem, das muss jemand in einem Spiel ansehen.
+      - **Wen es betrifft:** Unter den Spielen im Shader-Zwischenspeicher zeichnet nur God of War in Mengen damit (8863 Treffer auf Hull-Shader, sonst höchstens 24). Unreal 5 hat sie nicht mehr (Wukong, REANIMAL). It Takes Two,
+        ASTRONEER und Hydroneer (Unreal 4) können sie, laufen aber über DXMT 0.80, das sie gar nicht zeichnet. Außer God of War gewinnt heute also keines der installierten Spiele.
+- [ ] (später) **Vorschlag für „Automatisch“ ohne Profil** (nach 0.4.0, Thomas entscheidet): nicht bei jedem Spiel senken, nur wenn es nötig ist. War ein Spiel auf D3DMetal zu langsam (Langsam-Regel) und benutzt es Tessellation, was Nightforge
+      an der Stellgröße selbst sieht, startet es beim nächsten Mal mit Obergrenze 8, danach 4. Ohne Frage, ohne Schalter, nie bei Spielen mit Cheat-Schutz. Vorher in einem Spiel ansehen, am besten God of War mit Tessellation „Ultra“.
+  - [ ] Offen: Wie viel die Grenze in God of War bringt. Der Startwert „Niedrig“ löst es dort heute ohne sie.
+  - [ ] (später) Regel für Unreal 4: Der Schalter `r.TessellationAdaptivePixelsPerTriangle` steht im Programmtext von It Takes Two, ASTRONEER und Hydroneer. Wird erst mit DXMT 0.81 eine Frage, dann dort auch die Kosten messen.
+  - [ ] (später) Selbsttest: Tessellation auf D3DMetal mit Shader Model 6 prüfen. Der Absturz in `libdxilconv` trifft nur Shader im alten Format (DXBC, DirectX 11 und ältere Spiele mit DirectX 12), mit Shader Model 6 zeichnet D3DMetal 3.0 richtig.
 - [ ] (ansehen) **Speicher mit vollem Budget:** In der Sitzung mit vielem Umstellen der Grafik wuchs das Spiel von 17,7 (21:03) auf 24,5 GB (21:12), der Mac hat 24; in einzelnen Minuten lagerte er bis 1964 MB aus. Nach dem Neustart
       mit denselben Endwerten („Ultra“, Tessellation „Niedrig“) sind es 17 GB, Grafik 8,3 statt 11,9 GB. Vermutlich behält das Spiel nach einem Wechsel Altes. Offen: eine lange Sitzung ohne Umstellen.
 - [ ] (ansehen) **Rote VRAM-Anzeige im Spiel (104 %):** kam von unserem Budget (11.520 MB, davon nimmt sich das Spiel drei Viertel). Jetzt 18.186 MB, dieselben 9071 MB wären rund 66 %. Nach dem Einspielen im Einstellungsmenü ablesen.
@@ -6496,6 +6506,16 @@ Befunde, Belege und die Startliste stehen in `docs/AUDIT-0.4-START.md`. Hier nur
 - [x] „○ Zu den Spielen“ steht auf den Seiten der Ersteinrichtung nicht mehr.
 - [x] Nach der Update-Liste geht die Hervorhebung dorthin zurück, wo sie war, oder ganz weg, wenn sie nirgends stand (25.12.,
       `PadRules.highlightAfterList`). Am Gerät nicht gesehen.
+
+## Aus PR 28 übernommen (27.12.)
+
+- [ ] (später) MetalFX Frame Generation für schwere Spiele unter 60 Bildern: prüfen, ob D3DMetal sie Spielen anbietet. Kostet etwas Eingabeverzögerung.
+- [ ] (später) DirectX 12 hat keinen Rückfall: Scheitert D3DMetal, ist Schluss. Mit KosmicKrisp und vkd3d neu prüfen.
+- [ ] (später) DirectX 8 und älter laufen nur über WineD3D. dgVoodoo2 wäre ein Weg, zuerst die Lizenz für die Weitergabe klären.
+- [ ] (später) OpenGL-Spiele, die 4.3 oder neuer brauchen, starten nicht. Möglicher Weg: Zink auf KosmicKrisp.
+- [ ] (später) Winetricks-Zuordnung (`GameLog.winetricksVerb`): XNA (`xna40`) und echtes .NET (`dotnet48`), wo wine-mono nicht reicht.
+- [ ] (später) Zwischensequenzen in Unreal und Unity (Media Foundation, H.264) gezielt prüfen.
+- [ ] (später) Macs mit wenig Speicher: Steam bei schweren Spielen beenden statt verstecken.
 
 ## VR (Hauptthema von 0.5, Thomas 27.12.)
 
