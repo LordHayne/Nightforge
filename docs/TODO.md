@@ -61,7 +61,10 @@ fragen) folgt als eigene 0.4.x, VR wird das Hauptthema von 0.5 (Thomas 27.12.). 
       Sitzung, sobald eine spätere mithielt.
 - [ ] (ansehen) Versionstext, erst wenn es live gesehen ist: Spielstände beim Wechsel zwischen Windows- und Mac-Version auf Macs, die mit winecx eingerichtet wurden (bis 0.3.7 landeten Mac-Stände dort in einem Ordner, in dem kein Spiel sucht).
 - [x] Audit über alles seit dem Schlussaudit (27.12., `docs/AUDIT-0.4-SCHLUSS.md`, Nachtrag): sechs Funde, vier behoben, einer so gewollt, einer bei Thomas.
-- [ ] (Release) **Speicherbudget unter 24 GB, Thomas entscheidet:** volle Menge für alle, oder unter 24 GB die vorsichtige Rechnung vom 25.12. (Vorschlag). Gemessen ist nur der Mac mit 24 GB.
+- [x] **Speicherbudget unter 24 GB** (Thomas 27.12. 22:11 „Ja“, über Heinzel): ab 24 GB alles, was Metal hergibt, darunter Mac minus 3 GB minus was das Spiel selbst belegt, jede Sekunde neu angesehen, nie unter der Hälfte von Metals Menge. Nach oben erst ab 512 MB, damit der Wert an einer Stufe nicht springt.
+      Für kleine Macs gerechnet, nicht auf einem gemessen. `D3DMetalMemoryTest` lässt den Weg auf diesem Mac laufen, mit angehobener Schwelle.
+- [ ] (Release) **Profilliste vor dem Tag:** Die Startwerte für God of War stehen in `profiles/mac.json` und kommen erst mit der neu gebauten `profiles.json` in die App (PR 40, der Lauf startet nach dem Merge von selbst). Reihenfolge: Merge, PR 40
+      neu gebaut ansehen (Eintrag `2322010` mit `iniSettings`), mergen, Thomas unterschreibt, dann erst der Tag. Kurz vor dem Release, weil 0.3.x das Spiel sonst als getestet zeigt, es dort aber nicht startet.
 - [ ] (Release) Volle Kette, Probelauf von `release.yml`, dann Thomas' Ja zu Push, Merge und Tag.
 
 ## God of War bricht in großen Szenen ein (Fernsehrunde 25.12. 00:20 bis 01:22, `claude/gow-leistung-04`)
@@ -140,7 +143,7 @@ Ab 01:01 fiel God of War von 60 auf 28 bis 54 Bilder je Minute (Kampf gegen Thor
       Arbeitsmenge doppelt gezählt), der Verbrauch ist auf 32 Bit abgeschnitten und beginnt alle 4 GB wieder bei 0. God of War rechnet jedes Bild
       `0,75 × Budget − übriger Verbrauch` für seine Texturen, höchstens 8 GB (im Programmtext gelesen): Mit diesen Zahlen kommt immer der Höchstwert heraus, egal wie
       voll der Mac ist. D3DMetal 4.0b3 zählt den Verbrauch richtig (Programmtext).
-      **Behoben** in `wrapper/d3dmetal-memory.m`, für jedes Spiel auf D3DMetal ohne Anti-Cheat: der wahre Verbrauch, und als Budget Metals Arbeitsmenge (18.186 MB auf diesem Mac), wie es auch D3DMetal 4 nennt.
+      **Behoben** in `wrapper/d3dmetal-memory.m`, für jedes Spiel auf D3DMetal ohne Anti-Cheat: der wahre Verbrauch, und als Budget ab 24 GB Metals Arbeitsmenge (18.186 MB auf diesem Mac), wie es auch D3DMetal 4 nennt; darunter, was macOS und das Spiel selbst übrig lassen.
       Bis zum 27.12. zog Nightforge davon ab, was macOS und das Spiel selbst brauchen (11.520 MB in God of War). Thomas entschied am 27.12. um 20:43: alles, was der Mac hergibt. Weg zurück:
       `d3dmetal.memory` = false. Reihe `D3DMetalMemoryTest`. In God of War und Hogwarts Legacy am Startbild gelaufen (unten), in einer Spielwelt noch nicht. Auf 4.0b3 lief auch die Probe nicht.
 - [ ] **Nicht belegt: dass der volle Speicher die 6 Bilder gemacht hat.** Dafür spricht der steigende Auslagerungsspeicher (2,1 auf 2,5 GB). Dagegen spricht, dass die GPU-Zeit fast
@@ -525,9 +528,9 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
   - [x] Für welchen Mac: `"mac"` im Eintrag (Chip, Grafikkerne, Speicher, größter Schirm). Was der Mac nicht verrät, gilt als nicht erfüllt.
   - [x] Ältere Versionen (0.3.0 bis 0.3.7) überlesen Einträge im Spielordner; `once` an anderen Orten lehnt `build-profiles.py` ab, weil
         sie dort bei jedem Start gesetzt würden.
-  - [ ] **Eintrag für God of War** (eigener Zweig `claude/grafikstufe-eintrag-04`, 0a4ddd17): seit 27.12. alles „Ultra“, Tessellation „Low“, TAA „Balanced“, Limit des Starts; ab M5 mit
-        16 Grafikkernen und 24 GB, Schirm bis 1920×1080. So lief die schwere Szene mit 60 statt 7 Bildern. Die Reihe `StartingValuesTest` ist dafür angepasst, aber noch nicht gelaufen. Beide
-        Grenzen zusammen sind gemessen (oben). Der Eintrag zeigt das Spiel auch in 0.3.x als getestet, dort startet es nicht: erst mit oder nach 0.4.0 auf `main`, mit Thomas' Ja.
+  - [x] **Eintrag für God of War** (kommt mit 0.4.0, Thomas 27.12. 22:11 „Ja“, über Heinzel; zusammengeführt in 552ab265): seit 27.12. alles „Ultra“, Tessellation „Low“, TAA „Balanced“, ohne Limit in der Datei (Nightforge hält es selbst); ab M5 mit
+        16 Grafikkernen und 24 GB, Schirm bis 1920×1080. So lief die schwere Szene mit 60 statt 7 Bildern. Die Reihe `StartingValuesTest` prüft ihn. Beide
+        Grenzen zusammen sind gemessen (oben). Der Eintrag zeigt das Spiel auch in 0.3.x als getestet, dort startet es nicht; darum die Reihenfolge oben unter „Profilliste vor dem Tag“.
   - [ ] (später) **Startwerte je Chipklasse** (Thomas 27.12. 21:41: „Dafür sollte die Automatik ja sein: Chip erkennen und Einstellungen anpassen.“). Heute kennt ein Eintrag nur eine Schwelle: Ab dem genannten
         Mac gelten die Werte, darunter schreibt Nightforge nichts, und das Spiel behält seine eigene Wahl (God of War: alles „Low“, TAA „Native“). Zu tun:
     - [ ] Mehrere Stufen für dieselbe Datei. Das geht heute nicht: Passt der erste Eintrag nicht zum Mac, gilt die Datei schon als angesehen, und der zweite kommt nie dran
@@ -792,8 +795,7 @@ verlangt es einmal die Verknüpfung von Steam und PlayStation im Browser und zei
       die Belegung auf Standard zu setzen. Im Protokoll steht kein Tastendruck, Nightforge zeichnet keine auf; ein Overlay oder eine Sperre war nicht offen.
       Gegenprobe: Geht ○ an anderer Stelle (Menü zurück, Truhe öffnen), liegt es nicht am Weg der Tasten.
 - [ ] (später) Hilft die Grenze im Spiel, setzt Nightforge sie dort künftig mit (`FrameRateLimit` in der `settings.ini`), solange der Spieler nichts gewählt hat.
-      Der Weg dafür ist gebaut („Grafikstufe vor dem ersten Start“ oben): Der Eintrag setzt `FrameRateLimit` auf das Limit des Starts,
-      aber nur vor dem ersten Start. Für Spieler, die schon gespielt haben, bleibt es die Einstellung im Spiel.
+      Der Eintrag setzt es seit dem Audit vom 27.12. nicht: Einmal geschrieben bliebe das Limit des ersten Starts stehen, etwa 30 auf Akku. Es müsste bei jedem Start nachgezogen werden, solange der Spieler nichts gewählt hat.
 - [ ] (später) **PlayStation-Zeichen:** Das Spiel sieht einen Xbox-Controller, weil Nightforge jeden Controller so an Windows-Spiele gibt (winebus-Patch mit 045E:028E,
       `DisableHidraw=1`), nicht wegen Steam Input. Echte Zeichen verlangen hier zweierlei: den DualSense unverändert im Prefix und Sonys `libScePad.dll`,
       die nur mit Sonys Laufzeit kommt (sucht nach Wine, siehe unten). Einen Schalter im Spiel gibt es nach den Berichten nicht. Siehe „DualSense als PlayStation-Pad“.

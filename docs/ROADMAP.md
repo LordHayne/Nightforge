@@ -95,8 +95,8 @@ bei Epic-Spielständen nach einem Umzug. Von 30 Fragen an Thomas sind 20 entschi
 - [ ] (ansehen) **Leistungsanzeige im laufenden Spiel sofort schalten**, auf jedem Grafikweg (`docs/TODO.md`). Auf D3DMetal am 26.12. mit einem Testfenster gezeigt, im Spiel noch nicht. Die Karte sagt jetzt, dass es sich beim Weiterspielen zeigt.
 - [ ] (später) **Grafikstufe vor dem ersten Start** (`claude/grafikstufe-04`, 24.12.): Ein Profil kann einem Spiel Startwerte in seine eigene Einstellungsdatei
       legen, einmal und nie über eine Wahl des Spielers, nur auf dem Mac und Schirm, für die sie gemessen sind. Gebaut und mit Tests; der Eintrag für
-      God of War (begann auf „Low“; seit 27.12. „Ultra“ mit Tessellation „Low“, 60 statt 7 Bilder in der schweren Szene) liegt auf `claude/grafikstufe-eintrag-04`; dass das Spiel die Werte
-      annimmt, ist am 24.12. gezeigt. Er kommt erst mit oder nach 0.4.0 in die Liste (`docs/ENTWURF-GRAFIKSTUFE.md`).
+      God of War (begann auf „Low“; seit 27.12. „Ultra“ mit Tessellation „Low“, 60 statt 7 Bilder in der schweren Szene) kommt mit 0.4.0 (Thomas 27.12.); dass das Spiel die Werte
+      annimmt, ist am 24.12. gezeigt. Dafür muss die Profilliste vor dem Tag neu gebaut und unterschrieben sein (`docs/TODO.md`).
       **Tessellation** (Thomas 27.12.): gemessen, eine Obergrenze im Grafikweg geht ohne Bildfehler. Vorschlag: „Automatisch“ senkt sie erst nach einer zu langsamen Sitzung (`docs/TODO.md`).
       Danach **Startwerte je Chipklasse** (Thomas 27.12.): heute eine Schwelle je Spiel, künftig Stufen nach Grafikkernen, Generation und Speicher. Plan in `docs/TODO.md`.
 - [ ] **Große Szenen ohne Einbruch** (Fernsehrunde 25.12., `claude/gow-leistung-04`): Die Ursache ist nicht gefunden. D3DMetal nannte den Spielen auf einem Mac mit 24 GB 36 GB Grafikspeicher und

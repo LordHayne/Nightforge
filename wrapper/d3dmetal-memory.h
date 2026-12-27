@@ -12,10 +12,27 @@ typedef struct {
     uint64_t graphics;     // what Metal has given it (currentAllocatedSize)
 } nightforge_memory;
 
-// What a game may plan with for its graphics on this Mac: all that Metal recommends, as D3DMetal 4 says it. The game gets what
-// the Mac has (Thomas, 27.12.2026). Until then it was what macOS and the game's own memory left, 11.5 of 24 GB in God of War
-// Ragnarök: the game showed its graphics memory in red, 104 % full, at 60 FPS all the same. 0 where the Mac didn't tell.
+// From this much memory on a game may plan with all that Metal recommends; below, this much is left to macOS and the programs
+// beside the game. (The test builds the library with others, to run a small Mac's rule on any.)
+#ifndef NIGHTFORGE_ALL_GRAPHICS_FROM
+#define NIGHTFORGE_ALL_GRAPHICS_FROM (24ull * 1024 * 1024 * 1024)
+#endif
+#ifndef NIGHTFORGE_LEFT_TO_THE_MAC
+#define NIGHTFORGE_LEFT_TO_THE_MAC (3ull * 1024 * 1024 * 1024)
+#endif
+
+// What a game may plan with for its graphics on this Mac now (Thomas, 27.12.2026).
+// - 24 GB and more: all that Metal recommends, as D3DMetal 4 says it. Measured with God of War Ragnarök on 24 GB; with less the
+//   game showed its graphics memory in red, 104 % full, at 60 FPS all the same.
+// - Less: the Mac's memory without 3 GB for macOS and the programs beside the game and without what the game holds for itself.
+//   Never over Metal's working set, never under half of it, in steps of 256 MB so a game doesn't move its textures for every
+//   small change. Calculated, no such Mac was measured: God of War Ragnarök holds 17 GB, a Mac with 16 would only swap.
+// 0 where the Mac didn't tell enough.
 uint64_t nightforge_memory_budget(const nightforge_memory *now);
+
+// The budget to say after `before`: less at once, more only from 512 MB on. A game that holds just about a step's worth would else
+// be told 256 MB more and less by turns, every second.
+uint64_t nightforge_memory_settled(uint64_t before, uint64_t now);
 
 // DXGI_QUERY_VIDEO_MEMORY_INFO.
 typedef struct { uint64_t budget, usage, reservable, reserved; } nightforge_video_memory;

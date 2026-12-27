@@ -87,6 +87,54 @@
    "graphics": "dxmt",
    "note": "Tested 2026-12-21 and 2026-12-22 on M5 Pro, winecx 4.7.3 (Unreal 5.4): on DXMT with -dx11 a picture after 7 s and ~57-60 FPS. On D3DMetal every start crashed 6-13 s after its picture until Nightforge kept macOS' thread block after a signal; since then 2 min at 60 FPS, twice (2026-12-23)."
   },
+  "2322010": {
+   "name": "God of War Ragnarök",
+   "note": "Tested 2026-12-24 and 2026-12-27 on M5 Pro (16 GPU cores, 24 GB) with D3DMetal 3.0 at 1920x1080. Runs from Nightforge 0.4.0 on, which starts it as on a Steam Deck to get past Sony's runtime; the game then begins on its lowest graphics level. Measured in its heaviest scene so far: everything on Ultra 7 FPS, High with tessellation on High at the full resolution 14 FPS, everything on Ultra but tessellation on Low 60 FPS with TAA Balanced. Tessellation is what tips it. Before its first start with Nightforge the game gets the last of these, on a Mac of that size or larger and a screen of up to 1920x1080 as the game sees it; everywhere else it keeps what it picks. A settings file that is there gets them only while it still says what the game wrote by itself.",
+   "iniSettings": [
+    {
+     "root": "GameInstall",
+     "path": "settings.ini",
+     "section": "Settings",
+     "once": true,
+     "mac": {
+      "chip": 5,
+      "gpuCores": 16,
+      "memoryGB": 24,
+      "maxScreenPixels": 2073600
+     },
+     "untouched": {
+      "PresetQuality": "Low",
+      "TextureQuality": "Low",
+      "ModelQuality": "Low",
+      "LightingQuality": "Low",
+      "AnsioQuality": "Low",
+      "ShadowQuality": "Low",
+      "ReflectionQuality": "Low",
+      "AtmosphereQuality": "Low",
+      "OcclusionQuality": "Low",
+      "TesselationQuality": "Low",
+      "ScalerMethod": "SMS_TAA",
+      "ScalerQuality": "Native",
+      "DynamicScalingMode": "Off",
+      "FrameRateLimit": "0"
+     },
+     "values": {
+      "PresetQuality": "Custom",
+      "TextureQuality": "Ultra",
+      "ModelQuality": "Ultra",
+      "LightingQuality": "Ultra",
+      "AnsioQuality": "Ultra",
+      "ShadowQuality": "Ultra",
+      "ReflectionQuality": "Ultra",
+      "AtmosphereQuality": "Ultra",
+      "OcclusionQuality": "Ultra",
+      "TesselationQuality": "Low",
+      "ScalerMethod": "SMS_TAA",
+      "ScalerQuality": "Balanced"
+     }
+    }
+   ]
+  },
   "2357570": {
    "name": "Overwatch",
    "graphics": "dxmt",

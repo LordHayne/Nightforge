@@ -116,4 +116,13 @@ auf dem Spielstände oder Einstellungen überschrieben werden, kein neuer Abstur
 | Dieselbe Regel markiert eine Sitzung auch, wenn nach der langsamen Minute vierzig gute kommen. | So gewollt (Heinzel 27.12.: „Eine Minute bei unter 15 fps reicht“): Die schwere Szene kommt wieder. Vor dem ersten Profil mit `whenSlow` prüfen, ob das Bauen von Shadern bei jedem Start darunterfällt. |
 | **Karte der Leistungsanzeige** versprach im angehaltenen Spiel die ganze Anzeige, es kommt aber nur die FPS-Zeile. | Behoben, eigener Satz. `HUDSwitchTest` |
 | **Messzeile:** In einem Spiel mit 30 Bildern galt jedes Bild als Hänger, die 40 Zeilen der Minute waren nach einer Sekunde weg. | Behoben: gemessen am üblichen Abstand der Minute davor. Nur mit dem Testschalter. |
-| **Speicherbudget auf Macs mit 8 und 16 GB:** Seit `ddfd3020` nennt Nightforge Metals ganze Arbeitsmenge, egal was macOS und das Spiel selbst brauchen. Für God of War auf 16 GB gerechnet rund 20 GB Bedarf, der Mac würde stark auslagern. Mit 24 GB ist es gemessen und gut. | **Offen, entscheidet Thomas.** Vorschlag: volle Menge ab 24 GB, darunter die Rechnung vom 25.12. (Mac minus macOS minus das Spiel selbst). Gegenüber 0.3.7 ist beides besser, dort nannte D3DMetal das Doppelte. |
+| **Speicherbudget auf Macs mit 8 und 16 GB:** Seit `ddfd3020` nennt Nightforge Metals ganze Arbeitsmenge, egal was macOS und das Spiel selbst brauchen. Für God of War auf 16 GB gerechnet rund 20 GB Bedarf, der Mac würde stark auslagern. Mit 24 GB ist es gemessen und gut. | **Behoben** (Thomas 27.12. „Ja“): volle Menge ab 24 GB, darunter die Rechnung vom 25.12. (Mac minus macOS minus das Spiel selbst). Gegenüber 0.3.7 ist beides besser, dort nannte D3DMetal das Doppelte. |
+
+### Nachtrag 27.12., 22:20: Speicherrechnung und Startwerte (`0423e6bf..552ab265`, frischer Prüfer)
+
+| Fund | Schwere | Ergebnis |
+|---|---|---|
+| Das Limit des ersten Starts (30 auf Akku, 40 im Stromsparmodus) landete für immer in der `settings.ini` von God of War. | mittel | Behoben: Der Eintrag schreibt kein Limit mehr, Nightforge hält es bei jedem Start. |
+| Unter 24 GB konnte das Budget an einer 256-MB-Stufe jede Sekunde springen. | mittel | Behoben: weniger sofort, mehr erst ab 512 MB, mit Test. |
+| Die Uhr wurde vor dem letzten Zeitpunkt gelesen. | niedrig | Behoben, Reihenfolge getauscht. |
+| 0.3.x zeigt God of War als getestet, sobald die Liste unterschrieben ist. | niedrig | Reihenfolge steht in `docs/TODO.md` („Profilliste vor dem Tag“). |

@@ -1,10 +1,13 @@
 // A game's process: loads the image, waits as a game does before its first picture, and asks through the adapter's table.
 //   probe <image>  →  "apple" where Apple's answer came through as it was, "right" where it was put right, else what is wrong
+//   probe <image> grows  →  the budget in MB, and the one after the game took 800 MB for itself
 // It stands in front of Metal, too: a device made before the game asks would take D3DMetal's shader cache away.
 #include <dlfcn.h>
 #include <pthread.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 #include <unistd.h>
 typedef struct { uint64_t budget, usage, reservable, reserved; } Answer;
 typedef __attribute__((ms_abi)) int (*Method)(void *, unsigned, int, Answer *);
@@ -37,6 +40,16 @@ int main(int count, char **arguments) {
     for (int i = 0; i < 6; i++) pthread_join(askers[i], NULL);
     Answer local = {0}, other = {0}, none = {7, 7, 7, 7};
     int first = method(0, 0, 0, &local), second = method(0, 0, 1, &other), third = method(0, 1, 0, &none);
+    if (count > 2) {
+        size_t size = 800ull << 20;
+        char *own = malloc(size);
+        for (size_t at = 0; own && at < size; at += 4096) own[at] = (char)(at >> 12 | 1);
+        usleep(1200000);  // looked at anew once a second
+        Answer later = {0};
+        method(0, 0, 0, &later);
+        printf("%llu %llu\n", local.budget >> 20, later.budget >> 20);
+        return own && own[4096] ? 0 : 1;
+    }
     if (early) puts("a Metal device before the game asked");
     else if (first || second || third != -1 || none.budget != 7) puts("results lost");
     else if (other.budget != 999ull << 40 || other.usage != 5) puts("the other memory changed");
