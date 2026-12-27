@@ -5,7 +5,8 @@
 // - The budget is Metal's working set counted double: 36.4 GB on a Mac with 24.
 // - The usage is cut off at 32 bits: past 4 GB it begins at 0 again. A game never sees that its memory runs full.
 // God of War Ragnarök takes 0.75 × budget − usage for its textures, 8 GB at most: with these numbers always the most.
-// D3DMetal 4.0b3 says both right, so nothing changes there. The budget is Metal's working set, once.
+// D3DMetal 4.0b3 says both right. The budget is Metal's working set, once; on a Mac with less than 24 GB what the game's own
+// memory leaves of it (nightforge_memory_budget), there on 4.0b3, too.
 //
 // The method is virtual: its place in the adapter's table, which is data of D3DMetal's, gets ours, and ours asks
 // Apple's first. No code of Apple's is changed, nothing on the disk. Only where the frame limit on D3DMetal may be, too
@@ -73,9 +74,13 @@ nightforge_memory_look nightforge_look_at_memory(void) {
 
 #if defined(__x86_64__)
 
-/// What the game may plan with. It doesn't change while the game runs; the first threads to ask may each look for themselves.
+/// What the game may plan with, looked at anew once a second: it asks every frame, and below 24 GB what it holds counts.
 static uint64_t budget(void) {
-    if (!atomic_load(&budgetNow)) {
+    static _Atomic uint64_t looked;
+    uint64_t now = clock_gettime_nsec_np(CLOCK_UPTIME_RAW), before = atomic_load(&looked);
+    // Nothing known yet: every thread that asks looks for itself. One that left it to another was told D3DMetal's own budget.
+    int mine = (!before || now - before > 1000000000ull) && atomic_compare_exchange_strong(&looked, &before, now);
+    if (mine || !atomic_load(&budgetNow)) {
         nightforge_memory memory = processMemory();
         atomic_store(&budgetNow, nightforge_memory_budget(&memory));
     }
@@ -91,8 +96,8 @@ static __attribute__((ms_abi)) int rightedQuery(void *self, unsigned node, int g
     nightforge_video_memory said = *answer;
     static atomic_flag told = ATOMIC_FLAG_INIT;
     if (nightforge_memory_right(answer, budget(), metalDevice().currentAllocatedSize) && !atomic_flag_test_and_set(&told))
-        fprintf(stderr, "info:  [nightforge] D3DMetal's memory put right: %llu MB for graphics, all Metal gives on this Mac, instead of %llu, %llu MB in use\n",
-                answer->budget >> 20, said.budget >> 20, answer->usage >> 20);
+        fprintf(stderr, "info:  [nightforge] D3DMetal's memory put right: %llu MB for graphics, of %llu Metal gives on this Mac, instead of %llu, %llu MB in use\n",
+                answer->budget >> 20, (uint64_t)metalDevice().recommendedMaxWorkingSetSize >> 20, said.budget >> 20, answer->usage >> 20);
     return result;
 }
 

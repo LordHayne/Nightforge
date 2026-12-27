@@ -2,10 +2,16 @@
 #include "d3dmetal-memory.h"
 
 #define MB (1024ull * 1024)
-#define GB (1024 * MB)
 
 uint64_t nightforge_memory_budget(const nightforge_memory *now) {
-    return now->physical ? now->working_set : 0;
+    if (!now->physical || !now->working_set) return 0;
+    if (now->physical >= NIGHTFORGE_ALL_GRAPHICS_FROM) return now->working_set;
+    uint64_t own = now->footprint > now->graphics ? now->footprint - now->graphics : 0;
+    uint64_t taken = NIGHTFORGE_LEFT_TO_THE_MAC + own;
+    uint64_t budget = now->physical > taken ? now->physical - taken : 0;
+    budget -= budget % (256 * MB);
+    if (budget < now->working_set / 2) budget = now->working_set / 2;
+    return budget < now->working_set ? budget : now->working_set;
 }
 
 int nightforge_memory_right(nightforge_video_memory *answer, uint64_t budget, uint64_t graphics) {

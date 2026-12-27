@@ -54,5 +54,24 @@ run "another game than the permit's" apple 'C:\Games\Other\game.exe' "$IMAGE" "$
 run "no marker (an anti-cheat game's environment)" apple "$GAME" "$IMAGE"
 rm -f "$FOLDER/d3dmetal-pace" "$FOLDER/play-permit"
 run "no permit (a game with an anti-cheat)" apple "$GAME" "$IMAGE" "$MARKER"
+
+# A Mac with less than 24 GB, on this one: the library built so that this Mac counts as small and leaves 45 % to macOS. What the
+# game takes for itself has to come off its budget while it runs.
+SMALL="$WORK/small.dylib"
+beside=$(( $(/usr/sbin/sysctl -n hw.memsize) / 100 * 45 ))
+eval "$(echo "$line" | sed -e "s|-o \"\$OUT/Contents/Resources/hide-steam-dock.dylib\"|-DNIGHTFORGE_ALL_GRAPHICS_FROM=~0ull -DNIGHTFORGE_LEFT_TO_THE_MAC=${beside}ull -o \"\$SMALL\"|")"
+permits 60 33
+read -r first later <<< "$( (env -i HOME="$WORK/home" PATH="/usr/bin:/bin" LIBRARY="$SMALL" "$MARKER" \
+  /bin/bash -c 'export DYLD_INSERT_LIBRARIES="$LIBRARY"; exec -a "$0" "$1" "$2" grows' "$GAME" "$WORK/probe" "$IMAGE") 2> "$WORK/stderr")"
+gives="$(sed -n 's/.*of \([0-9]*\) Metal gives.*/\1/p' "$WORK/stderr")"
+if [ -z "$gives" ]; then
+  echo "✗ a small Mac: no budget of ours"; failed=1
+elif [ "$first" = "$gives" ]; then
+  echo "– a small Mac: skipped, Metal gives less than half of this one"
+elif [ $((first - later)) -lt 512 ] || [ $((first - later)) -gt 1536 ]; then
+  echo "✗ a small Mac: $first MB, and $later MB after the game took 800 MB for itself"; failed=1
+else
+  echo "✓ a small Mac: what the game takes for itself comes off its budget while it runs"
+fi
 if [ $failed = 0 ]; then echo "✓ the library: D3DMetal's answer put right only where marker, permit, program and D3DMetal agree"; fi
 exit $failed
