@@ -75,6 +75,10 @@ Ab 01:01 fiel God of War von 60 auf 28 bis 54 Bilder je Minute (Kampf gegen Thor
       Die 10.914 Shader der Minute bis 20:38:21 hielten kein Bild auf. „back from the disk 625 MB“ beim Bild um 20:36:22 war die Summe seit dem vorigen langen Bild zwölf Minuten zuvor, nicht dieses Bild; die Zeile sagt das jetzt, und sie
       nennt auch einzelne verpasste Takte (33 ms). Mit Schatten auf „Mittel“ ab 20:41:18 sieht Thomas es weiter; das Protokoll bis 20:43:21 höchstens einen verpassten Takt je Minute, GPU 12,5 und 14,9 ms.
       Offen: Stockt das ganze Bild oder nur die Flammen? Gemessen wird nur, wann ein Bild erscheint, nicht ob die Bewegung darin gleichmäßig ist.
+- [ ] **Takt der Grafikeinheit am Feuer lesen** (`powermetrics`, braucht Thomas' `sudo`). 15,1 ms je Bild sahen nach Anschlag aus, der ganze Mac zog dabei aber nur 41 bis 43 W; am 24.12. ohne Bildgrenze waren es im Titelbild 77 bis 82 W.
+      Vermutung: macOS taktet herunter, solange 60 Bilder reichen, und das Hochtakten macht einzelne lange Bilder (20:36:22: 49 ms GPU nach drei Minuten mit rund 6 ms).
+- [ ] **Dynamische Auflösung des Spiels** (`DynamicScalingMode=FPS_60` in `settings.ini`, heute „Off“) an derselben Stelle messen. Hilft sie, gehört sie in die Startwerte des Profils.
+- [ ] **1080p mit 120 Hz am Fernseher** statt 4K mit 60: Das Spiel zeichnet dort ohnehin 1920×1080, ein verspätetes Bild stünde 8 statt 17 ms zu lang. Lief am 24.12. über den DENON. Mit dem Kabelvergleich am 28.12. ansehen.
 - [ ] **Welche Stufe von „Ultra“ kippt?** Verdacht Licht, Schatten oder Reflexionen. Die Einzelwerte in `settings.ini` gelten nur bei „Benutzerdefiniert“: Unter „Ultra“ blieben sie unverändert auf „High“ und Licht „Low“ stehen. Was
       hier früher aus ihnen über Thomas' Stufen geschlossen wurde, gilt deshalb nur für die Zeiten mit „Benutzerdefiniert“.
 - [ ] (ansehen) **Rote VRAM-Anzeige im Spiel (104 %):** kam von unserem Budget (11.520 MB, davon nimmt sich das Spiel drei Viertel). Jetzt 18.186 MB, dieselben 9071 MB wären rund 66 %. Nach dem Einspielen im Einstellungsmenü ablesen.
