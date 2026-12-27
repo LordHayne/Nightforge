@@ -24,6 +24,7 @@ struct SaveTransferEdgeTest {
         allOrNone()
         copiedBeside()
         startAfterAFailedCopy()
+        freshSaveAfterAFailedCopy()
         gamesUser()
         everyPrefix()
         wrongPlaceBefore()
@@ -139,6 +140,41 @@ struct SaveTransferEdgeTest {
             check(start(.windows, world, defaults) == 2 && names.allSatisfy { world.read(games.appendingPathComponent($0)) == $0 },
                   "the next start takes them all (\(besideOnly))")
             check(!SaveTransfer.isSwitch(appID: 7, platform: .windows, places: found(in: world), defaults: defaults), "and then it's done (\(besideOnly))")
+        }
+    }
+
+    /// The same, and the game wrote a save of its own before the next start: newer than the ones left behind, so by their age
+    /// nobody was asked. Now the player is, for these folders only, and either answer ends it.
+    static func freshSaveAfterAFailedCopy() {
+        for takes in [true, false] {
+            let world = SaveWorld()
+            defer { world.cleanUp() }
+            let defaults = TestDefaults.suite("saves-fresh-\(takes)")
+            Kind.crossoverAlone.make(in: world.places.prefix)
+            let games = windowsSaves(world, user: "crossover")
+            world.write("forty hours", to: world.mac.appendingPathComponent("a.sav"), age: 5000)
+            let closed = world.mac.appendingPathComponent("a.sav").path
+            defaults.set("mac", forKey: "saves.lastVersion.7")
+            try? FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: closed)
+            _ = start(.windows, world, defaults)
+            let left = SaveTransfer.leftBehind(appID: 7, platform: .windows, defaults: defaults)
+            check(left.count == 1 && SaveTransfer.leftBehind(appID: 7, platform: .mac, defaults: defaults).isEmpty, "the folder is noted, for the version that lacks it (\(left))")
+            world.write("five minutes", to: games.appendingPathComponent("a.sav"))
+            try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: closed)
+            let places = found(in: world)
+            check(SaveTransfer.newerElsewhere(to: .windows, rules: world.rules, places: places) == nil, "by its age the fresh save wins without a word")
+            let asked = SaveTransfer.newerElsewhere(to: .windows, rules: world.rules, places: places, leftBehind: left)
+            check(asked?.theirsIsNewer == false, "but the player is asked, and told which one is newer")
+            if takes {
+                let taken = (try? SaveTransfer.takeNewer(to: .windows, rules: world.rules, places: places, leftBehind: left, backup: world.backup)) ?? -1
+                check(taken == 1 && world.read(games.appendingPathComponent("a.sav")) == "forty hours", "the old saves come over")
+                let kept = (FileManager.default.enumerator(at: world.backup, includingPropertiesForKeys: nil)?.allObjects as? [URL] ?? []).compactMap { world.read($0) }
+                check(kept.contains("five minutes"), "and the fresh one is in the backup (\(kept))")
+            }
+            _ = start(.windows, world, defaults)
+            check(world.read(games.appendingPathComponent("a.sav")) == (takes ? "forty hours" : "five minutes"), "what the player chose stays (\(takes))")
+            check(SaveTransfer.leftBehind(appID: 7, platform: .windows, defaults: defaults).isEmpty
+                  && !SaveTransfer.isSwitch(appID: 7, platform: .windows, places: found(in: world), defaults: defaults), "and nobody asks again (\(takes))")
         }
     }
 

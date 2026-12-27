@@ -973,7 +973,7 @@ Nur installierte Spiele. Die Vorhersage steht jeweils schon in `fixtures/blind.j
 
 | Rang | Spiel | Vorhersage | Frage, die der Start beantwortet |
 |---|---|---|---|
-| 1 | Palworld (Unreal 5.1, nie auf winecx) | d3dmetal (R1) | Hält R1 bei Unreal 5.1? Das Paket bringt Shader für DirectX 11 und 12 mit. Ein zweiter Start auf `dxmt -dx11` zeigt, ob R7 ein zweites Spiel bekommt oder fällt |
+| 1 | Palworld (Unreal 5.1; am 27.12. auf `dxmt -dx11` gelaufen, D3DMetal offen) | d3dmetal (R1) | Hält R1 bei Unreal 5.1? Das Paket bringt Shader für DirectX 11 und 12 mit. Ein zweiter Start auf `dxmt -dx11` zeigt, ob R7 ein zweites Spiel bekommt oder fällt |
 | 2 | God of War Ragnarök (eigene Engine, nur DirectX 12, nie gestartet) | d3dmetal (Datei-Befund) | Erstes blindes Spiel der Sorte „other“ mit DirectX 12 allein. Reichen die Abhilfen vorab bei Streamline, DLSS und XeSS? |
 | 3 | Just Cause 4 auf dxmt, mit Blick ins Bild | dxmt (R2b, belegt) | Fehlen Flächen, weil DXMT 0.80 keine Tessellation zeichnet? Das entscheidet, wie dringend DXMT 0.81 ist. Danach ein Start auf D3DMetal: Stürzt es dort ab, hätte R2b eine Ursache statt einer Liste |
 | 4 | ASTRONEER (Unreal 4.27) | d3dmetal (R1), vorhergesagt 22.12. | Dritter blinder Punkt für R1. Vorher muss Thomas einmal Steams Lizenzfenster annehmen |

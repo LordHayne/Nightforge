@@ -82,19 +82,32 @@ enum SaveTransfer {
         (defaults.string(forKey: userKey(appID)) ?? places.macUser) != places.windowsUser
     }
 
+    /// The save folders of `platform` a copy failed to fill (Pair.name). The game starts all the same and begins saves of its
+    /// own there: newer than the ones left behind, so by their age alone nobody was ever asked, and a full game looked lost.
+    private static func leftKey(_ appID: Int, _ platform: Platform) -> String { "saves.leftBehind.\(platform.rawValue).\(appID)" }
+    static func leftBehind(appID: Int, platform: Platform, defaults: UserDefaults = .standard) -> Set<String> {
+        Set(defaults.stringArray(forKey: leftKey(appID, platform)) ?? [])
+    }
+
     /// Before `platform` starts: copies saves over if the game last ran as the other version (or
     /// Nightforge hasn't seen it run yet, or looked in the wrong place then). Returns how many files were copied.
     @discardableResult
     static func beforeStart(appID: Int, platform: Platform, rules: [SaveRule], places: Places,
                             defaults: UserDefaults = .standard) -> Int {
         guard isSwitch(appID: appID, platform: platform, places: places, defaults: defaults) else { return 0 }
-        var (copied, whole) = fill(pairs(to: platform, rules: rules, places: places))
+        var (copied, whole, left) = fill(pairs(to: platform, rules: rules, places: places))
         // Once per game: the saves an earlier Nightforge put where no game looks, for a folder still empty on both sides.
         if lookedElsewhere(appID: appID, places: places, defaults: defaults), let beside = places.beside {
             let found = fill(platform == .mac ? pairs(to: .mac, rules: rules, places: beside) : pairs(from: beside, rules: rules, to: places))
             if found.copied > 0 { GameLog.note("Saves in the Windows folder no game looks in: \(found.copied) copied to the game's, the others stay there") }
             copied += found.copied
             whole = whole && found.whole
+        }
+        if left.isEmpty {
+            defaults.removeObject(forKey: leftKey(appID, platform))
+        } else {
+            left += leftBehind(appID: appID, platform: platform, defaults: defaults)
+            defaults.set(Set(left).sorted(), forKey: leftKey(appID, platform))
         }
         // Not all copied (a full disk): noted as seen, no later start would look again, and the game began from nothing for
         // good. Without a note the next start of either version counts as a switch.
@@ -198,10 +211,10 @@ enum SaveTransfer {
         if (try? fm.attributesOfItem(atPath: copy.path))?[.immutable] as? Bool == true { try fm.setAttributes([.immutable: false], ofItemAtPath: copy.path) }
     }
 
-    /// `whole`: no folder was left empty because its copy failed.
-    private static func fill(_ pairs: [Pair]) -> (copied: Int, whole: Bool) {
+    /// `whole`: no folder was left empty because its copy failed; `left`: the ones that were.
+    private static func fill(_ pairs: [Pair]) -> (copied: Int, whole: Bool, left: [String]) {
         let fm = FileManager.default
-        var copied = 0, whole = true
+        var copied = 0, left: [String] = []
         // Which are empty is looked at before the first is filled: two rules may name one folder ("*.sav" and "*").
         for pair in pairs.filter({ !$0.sourceSaves.isEmpty && $0.targetSaves.isEmpty }) {
             let saves = pair.sourceSaves
@@ -237,38 +250,39 @@ enum SaveTransfer {
                 }
                 copied += placed.count
             } catch {
-                whole = false
+                left.append(pair.name)
                 for file in placed { try? fm.removeItem(at: file) }
                 GameLog.note("The saves of the other version didn't all copy (\(error.localizedDescription)): none taken, the next start tries again")
             }
         }
-        return (copied, whole)
+        return (copied, left.isEmpty, left)
     }
 
     // MARK: - Both versions have saves
 
-    /// The newest save on each side where the version played before has newer ones.
+    /// The newest save on each side where the version played before has newer ones, or ones that never came over.
     struct Newer: Equatable {
         let theirs: Date
         let ours: Date
+        var theirsIsNewer: Bool { theirs > ours }
     }
 
     /// Folders both versions have filled, the other one with newer saves – the ones `carryOver`
-    /// leaves alone. The same files on both sides don't count.
-    static func newerPairs(to platform: Platform, rules: [SaveRule], places: Places) -> [(pair: Pair, newer: Newer)] {
+    /// leaves alone. The same files on both sides don't count. `leftBehind`: folders to ask about whichever side is newer.
+    static func newerPairs(to platform: Platform, rules: [SaveRule], places: Places, leftBehind: Set<String> = []) -> [(pair: Pair, newer: Newer)] {
         pairs(to: platform, rules: rules, places: places).compactMap { pair in
             let theirs = pair.sourceSaves, ours = pair.targetSaves
             guard !theirs.isEmpty, !ours.isEmpty, !same(theirs, in: pair.source, as: ours, in: pair.target),
                   let theirsNewest = newest(theirs, in: pair.source), let oursNewest = newest(ours, in: pair.target),
-                  theirsNewest.timeIntervalSince(oursNewest) > 2
+                  theirsNewest.timeIntervalSince(oursNewest) > 2 || leftBehind.contains(pair.name)
             else { return nil }
             return (pair, Newer(theirs: theirsNewest, ours: oursNewest))
         }
     }
 
     /// Across all folders: the newest save of each side, nil when the starting version is up to date.
-    static func newerElsewhere(to platform: Platform, rules: [SaveRule], places: Places) -> Newer? {
-        let found = newerPairs(to: platform, rules: rules, places: places).map(\.newer)
+    static func newerElsewhere(to platform: Platform, rules: [SaveRule], places: Places, leftBehind: Set<String> = []) -> Newer? {
+        let found = newerPairs(to: platform, rules: rules, places: places, leftBehind: leftBehind).map(\.newer)
         guard let theirs = found.map(\.theirs).max(), let ours = found.map(\.ours).max() else { return nil }
         return Newer(theirs: theirs, ours: ours)
     }
@@ -280,10 +294,10 @@ enum SaveTransfer {
     /// before changing a folder whose backup or copy failed; `PartlyTaken` if it stopped while
     /// changing one. Returns how many files were copied.
     @discardableResult
-    static func takeNewer(to platform: Platform, rules: [SaveRule], places: Places, backup: URL) throws -> Int {
+    static func takeNewer(to platform: Platform, rules: [SaveRule], places: Places, leftBehind: Set<String> = [], backup: URL) throws -> Int {
         let fm = FileManager.default
         var copied = 0
-        for (pair, _) in newerPairs(to: platform, rules: rules, places: places) {
+        for (pair, _) in newerPairs(to: platform, rules: rules, places: places, leftBehind: leftBehind) {
             let ours = pair.targetSaves
             let target = pair.target.resolvingSymlinksInPath()  // the folder itself, where a link leads to it
             for relative in ours {

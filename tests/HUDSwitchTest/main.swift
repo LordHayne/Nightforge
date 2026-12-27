@@ -68,7 +68,8 @@ struct HUDSwitchTest {
         }
         check(HUDSwitch.availability(.line, shown: false) == .ready, "the line off again: simply off")
         for reach in [HUDSwitch.Reach.live, .line] {
-            check(HUDSwitch.availability(reach, shown: true, paused: true) == .onceItRuns(L10n.t("Shows up once you continue playing.")),
+            let on = reach == .live ? L10n.t("Shows up once you continue playing.") : L10n.t("FPS once you continue, the rest from the next start.")
+            check(HUDSwitch.availability(reach, shown: true, paused: true) == .onceItRuns(on),
                   "stopped under the menu, on: seen when it runs on (\(reach))")
             check(HUDSwitch.availability(reach, shown: false, paused: true) == .onceItRuns(L10n.t("Goes away once you continue playing.")),
                   "… and off: gone when it runs on (\(reach))")

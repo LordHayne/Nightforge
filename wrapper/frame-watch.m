@@ -14,11 +14,15 @@
 //   a single frame (24.12.2026): how long it waited for a free picture says whether the way to the screen holds it back or
 //   the game itself.
 //
+// - A picture on every beat can still show a movement that jumps: when the game takes its steps unevenly, or a frame is seen
+//   sooner or later after it was asked for than its neighbours. So the line has both ends of each: "1% within" and "99% within"
+//   between two asked for, and from asking to seeing (God of War at a small fire, 27.12.2026: 3601 of 3601 beats, and it stuttered).
+//
 // - What the memory did in that minute, for this process and the Mac. A GPU that waits for memory brought back from the disk
 //   and one with too much to draw look the same in the times alone (God of War Ragnarök at 6 FPS, 25.12.2026).
 //
-// Every minute a line with the spread, and one for each frame over 50 ms, 40 a minute at most:
-//   [nightforge-frames] game: at 1766534472 60 s, 3580 frames, 95% 17, 99% 18, 99.9% 121 ms, longest 326 ms, over 25 ms 9, dropped 0, gpu 12.4 ms a frame, shaders 14 in 402 ms, asked 3581 times, 99% within 18, 99.9% within 119, longest gap 320 ms, waited 6.1 ms a frame, at most 17 ms, made ready in 0.4 ms a frame, memory: graphics 9120 MB of 13568, process 14950, free 1800, back from the disk 0, out to it 0 MB
+// Every minute a line with the spread, and one for each frame that missed a beat (over 30 ms, and half as long again as the minute before had them), 40 a minute at most:
+//   [nightforge-frames] game: at 1766534472 60 s, 3580 frames, 95% 17, 99% 18, 99.9% 121 ms, longest 326 ms, over 25 ms 9, dropped 0, gpu 12.4 ms a frame, shaders 14 in 402 ms, asked 3581 times, 1% within 15, 99% within 18, 99.9% within 119, longest gap 320 ms, seen after 31 to 35 ms, waited 6.1 ms a frame, at most 17 ms, made ready in 0.4 ms a frame, memory: graphics 9120 MB of 13568, process 14950, free 1800, back from the disk 0, out to it 0 MB
 //   [nightforge-frames] game: at 1766534460 long 326 ms, asked for after 310 ms, gpu 12 ms, shaders 3 in 291 ms, longest 210 ms, back from the disk since the line before 0 MB
 
 #import <Foundation/Foundation.h>
@@ -42,8 +46,10 @@ typedef struct { uint32_t count; double all, longest; } Built;
 
 static os_unfair_lock lock = OS_UNFAIR_LOCK_INIT;
 static nightforge_frame_times times, asks;  // between two frames shown, and between two asked for
+static nightforge_frame_times lag;          // from asking for a frame to seeing it
 static Built sinceFrame, sinceLine;
 static double shownLast, askedLast, lineSince;
+static double usual;                       // milliseconds between two frames in the minute before: 33 in a game held to 30
 static double askLast, waited, waitedLongest;
 static double gpuUntil, gpuSinceFrame, gpuSinceLine;  // seconds
 static double kernelSinceLine;             // seconds macOS took to make the work ready, before the GPU began it
@@ -65,9 +71,10 @@ static void shown(double at, double asked) {
         return;
     }
     double gap = shownLast ? (at - shownLast) * 1000 : 0;
+    if (at > asked) nightforge_frame_add(&lag, (at - asked) * 1000);
     if (gap > 0) {
         nightforge_frame_add(&times, gap);
-        if (gap > 30 && longLines++ < 40) {  // two beats of 60 Hz are 33 ms: one missed beat is what a player feels as a hitch
+        if (gap > 30 && gap > usual * 1.5 && longLines++ < 40) {  // two beats of 60 Hz are 33 ms: one missed beat is what a player feels as a hitch
             uint64_t in = nightforge_look_at_memory().swapped_in;
             oneLength = snprintf(one, sizeof one,
                 "[nightforge-frames] %s: at %ld long %.0f ms, asked for after %.0f ms, gpu %.0f ms, shaders %u in %.0f ms, longest %.0f ms, back from the disk since the line before %llu MB\n",
@@ -104,18 +111,20 @@ static void askedFor(double asked, double got) {
         nightforge_memory_look memory = nightforge_look_at_memory();
         length = snprintf(minute, sizeof minute,
             "[nightforge-frames] %s: at %ld %.0f s, %u frames, 95%% %d, 99%% %d, 99.9%% %d ms, longest %.0f ms, over 25 ms %u, dropped %u, gpu %.1f ms a frame, shaders %u in %.0f ms, "
-            "asked %u times, 99%% within %d, 99.9%% within %d, longest gap %.0f ms, waited %.1f ms a frame, at most %.0f ms, "
+            "asked %u times, 1%% within %d, 99%% within %d, 99.9%% within %d, longest gap %.0f ms, seen after %d to %d ms, waited %.1f ms a frame, at most %.0f ms, "
             "made ready in %.1f ms a frame, memory: graphics %llu MB of %llu, process %llu, free %llu, back from the disk %llu, out to it %llu MB\n",
             name, (long)time(NULL), asked - lineSince, times.frames, nightforge_frame_within(&times, 0.95), nightforge_frame_within(&times, 0.99),
             nightforge_frame_within(&times, 0.999), times.longest, late, times.dropped, gpuSinceLine * 1000 / asks.frames,
-            sinceLine.count, sinceLine.all, asks.frames, nightforge_frame_within(&asks, 0.99), nightforge_frame_within(&asks, 0.999),
-            asks.longest, waited / asks.frames, waitedLongest, kernelSinceLine * 1000 / asks.frames,
+            sinceLine.count, sinceLine.all, asks.frames, nightforge_frame_within(&asks, 0.01), nightforge_frame_within(&asks, 0.99),
+            nightforge_frame_within(&asks, 0.999), asks.longest, nightforge_frame_within(&lag, 0.01), nightforge_frame_within(&lag, 0.99), waited / asks.frames, waitedLongest, kernelSinceLine * 1000 / asks.frames,
             memory.process.graphics >> 20, memory.budget >> 20, memory.process.footprint >> 20, memory.free >> 20,
             swappedInLast ? (memory.swapped_in - swappedInLast) >> 20 : 0, swappedOutLast ? (memory.swapped_out - swappedOutLast) >> 20 : 0);
         swappedInLast = memory.swapped_in;
         swappedOutLast = memory.swapped_out;
+        usual = nightforge_frame_within(&times, 0.5);
         memset(&times, 0, sizeof times);
         memset(&asks, 0, sizeof asks);
+        memset(&lag, 0, sizeof lag);
         sinceLine = (Built){0};
         gpuSinceLine = kernelSinceLine = waited = waitedLongest = 0;
         lineSince = asked;

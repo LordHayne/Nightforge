@@ -66,7 +66,7 @@ wenn sie einer Version zugeordnet sind.
 **Entschieden (Thomas 23.12.): „Gleich 0.4.0“.** 0.3.8 entfällt, sein Inhalt steckt in 0.4.0. Bis zum Release kommen nur noch Fehlerbehebungen
 dazu (`docs/TODO.md`, „Release 0.4.0“; Live-Runde: `docs/RELEASE-0.4.0-LIVE.md`, für Thomas eine Handy-Seite, God of War zuerst). Stand 24.12.: Alle Zweige für 0.4.0
 sind zusammengeführt, der Versionstext liegt als Entwurf bei Thomas. Aus dem ersten Fernsehtest (God of War
-Ragnarök, 23.12.): Sonys Zusatzprogramm wird weggelassen, das Bild bleibt beim Spielen an, ein Absturzmelder zählt nicht mehr als Spielbild. VR und DXMT 0.81 folgen als eigene 0.4.x.
+Ragnarök, 23.12.): Sonys Zusatzprogramm wird weggelassen, das Bild bleibt beim Spielen an, ein Absturzmelder zählt nicht mehr als Spielbild. DXMT 0.81 folgt als eigene 0.4.x, VR wird das Hauptthema von 0.5 (Thomas 27.12.).
 Stand 25.12.: Was nach den sieben Audits dazukam, haben drei frische Prüfer gelesen (`docs/AUDIT-0.4-SCHLUSS.md`): 29 Befunde, 26 behoben, der schwerste
 bei Epic-Spielständen nach einem Umzug. Von 30 Fragen an Thomas sind 20 entschieden, das meiste davon für nach 0.4.0.
 - [ ] (ansehen) **Der Konsolenmodus hebt sich ab:** gebaut auf `claude/konsole-flaeche-04` (24.12.): Eröffnung, Startseite, Bibliothek mit Suche, Spielseite,
@@ -95,8 +95,10 @@ bei Epic-Spielständen nach einem Umzug. Von 30 Fragen an Thomas sind 20 entschi
 - [ ] (ansehen) **Leistungsanzeige im laufenden Spiel sofort schalten**, auf jedem Grafikweg (`docs/TODO.md`). Auf D3DMetal am 26.12. mit einem Testfenster gezeigt, im Spiel noch nicht. Die Karte sagt jetzt, dass es sich beim Weiterspielen zeigt.
 - [ ] (später) **Grafikstufe vor dem ersten Start** (`claude/grafikstufe-04`, 24.12.): Ein Profil kann einem Spiel Startwerte in seine eigene Einstellungsdatei
       legen, einmal und nie über eine Wahl des Spielers, nur auf dem Mac und Schirm, für die sie gemessen sind. Gebaut und mit Tests; der Eintrag für
-      God of War (begann auf „Low“; „High“ mit FSR 3 „Performance“) liegt auf `claude/grafikstufe-eintrag-04`; dass das Spiel die Werte
+      God of War (begann auf „Low“; seit 27.12. „Ultra“ mit Tessellation „Low“, 60 statt 7 Bilder in der schweren Szene) liegt auf `claude/grafikstufe-eintrag-04`; dass das Spiel die Werte
       annimmt, ist am 24.12. gezeigt. Er kommt erst mit oder nach 0.4.0 in die Liste (`docs/ENTWURF-GRAFIKSTUFE.md`).
+      **Tessellation** (Thomas 27.12.): gemessen, eine Obergrenze im Grafikweg geht ohne Bildfehler. Vorschlag: „Automatisch“ senkt sie erst nach einer zu langsamen Sitzung (`docs/TODO.md`).
+      Danach **Startwerte je Chipklasse** (Thomas 27.12.): heute eine Schwelle je Spiel, künftig Stufen nach Grafikkernen, Generation und Speicher. Plan in `docs/TODO.md`.
 - [ ] **Große Szenen ohne Einbruch** (Fernsehrunde 25.12., `claude/gow-leistung-04`): Die Ursache ist nicht gefunden. D3DMetal nannte den Spielen auf einem Mac mit 24 GB 36 GB Grafikspeicher und
       verzählte sich beim Verbrauch; Nightforge stellt beides richtig, am Startbild gemessen, in der Spielwelt noch nicht. Dazu ein Weg, nach einer zu langsamen Sitzung beim nächsten Start von selbst leichtere
       Werte zu setzen, in Stufen und nie über eine Wahl des Spielers. Am Protokoll des Abends geprüft: Er hätte ihn ab 01:04 erkannt. Ihm fehlen noch gemessene Werte für God of War (`docs/TODO.md`).
@@ -365,10 +367,6 @@ bei Epic-Spielständen nach einem Umzug. Von 30 Fragen an Thomas sind 20 entschi
       14.12. auf `claude/nachschub-04`, kein Code geändert: Weg war die 3.0 durch „Entfernen“ im D3DMetal-Blatt, nicht durch den
       Import. Zurück geht es über „Von Nightforge laden“ im selben Blatt, und nach einem Entfernen holt eine importierte Beta die
       3.0 der Liste von selbst mit. Test `tests/D3DMetalTest` (`wayBack`); Einzelheiten in `docs/TODO.md`.
-- [ ] (später) **VR schön verpackt** (Entscheidung Thomas, 13.12.): PC-VR auf der Quest 3 ohne Entwicklermodus, mit Koppeln und Start
-      aus der Brille, die Bedienung als „Leinwand im Headset“. Stand: Prototyp auf `claude/vr-prototyp-04-1a62b0` (im Testbau),
-      Stufe L1 ist Block D3 in `docs/LIVETEST-0.4.md`; Koppeln, Start aus der Brille und der Weg ohne Entwicklermodus sind
-      noch nicht geplant.
 - [ ] (später) **Alles aus der Hardware holen** (Nutzer, 8.12.: „Ich will das nf wirklich alles rausholt aus der vorhandenen
       Hardware“). Bestandsaufnahme in `docs/recherche/leistung-audit-2026-12.md` (`claude/leistung-audit-04`): neun Hebel,
       je mit Stand im Code, Beleg, Aufwand und Messweg, und eine Rangliste. Vorn stehen die frühe Shader-Übersetzung (die
@@ -380,7 +378,12 @@ bei Epic-Spielständen nach einem Umzug. Von 30 Fragen an Thomas sind 20 entschi
       Ein anderes Limit auf D3DMetal startet Steam nicht mehr neu, weil es nur noch in der Erlaubnisdatei des Starts steht.
       Die Messrunde ist Block F in `docs/LIVETEST-0.4.md`.
 
-### 0.5: „Mehr Stores“
+### 0.5: VR, dazu „Mehr Stores“
+- [ ] (später) **VR ist das Hauptthema von 0.5** (Thomas 27.12. 21:44: nicht in 0.4.0). PC-VR auf der Quest 3 ohne Entwicklermodus, mit Koppeln und Start
+      aus der Brille, die Bedienung als „Leinwand im Headset“ (Thomas 13.12.: „schön verpackt“). Der Prototyp und der Plan samt Stufen V1 und V2 liegen auf
+      `claude/vr-prototyp-04-1a62b0` (`docs/ENTWURF-VR.md`; „0.4“ heißt dort jetzt 0.5). Bis dahin nennen Seite, README und Versionstext keinen Termin und keine Version.
+      - [ ] Erster Hebel für die Bildrate: Gunman Contracts schaffte im Menü 63 statt 72 Bilder, die GPU war die Grenze (15,9 ms je Bild, 13,9 hat sie). Prüfen, ob niedrige
+        Tessellation oder die Obergrenze im Grafikweg hilft (`docs/TODO.md`, „VR“).
 - [ ] (später) Battle.net: die offizielle App bleibt, Nightforge liest `product.db` und startet über `--exec`. Zuerst die
       Mac-Versionen (WoW, Hearthstone, StarCraft II, Diablo III), Windows-Titel über Steam
       (`docs/recherche/battlenet.md`, Phase 7).

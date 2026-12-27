@@ -29,8 +29,8 @@ Bei Thomas bleiben Lizenzen, Geld, öffentliche Texte und was seine Hände am Fe
 
 ## Release 0.4.0 (Thomas 23.12.: „Gleich 0.4.0“)
 
-0.3.8 entfällt: alles daraus steckt im Zweig `claude/ein-aus-04`. Ab jetzt kommen nur noch Fehlerbehebungen dazu. VR und DXMT 0.81 (LGPL, erst
-fragen) folgen als eigene 0.4.x. Die 40 geprüften Spiele aus `ENTWURF-SMARTER-START.md` 2.5 (heute 22) halten den Release nicht auf.
+0.3.8 entfällt: alles daraus steckt im Zweig `claude/ein-aus-04`. Ab jetzt kommen nur noch Fehlerbehebungen dazu. DXMT 0.81 (LGPL, erst
+fragen) folgt als eigene 0.4.x, VR wird das Hauptthema von 0.5 (Thomas 27.12.). Die 40 geprüften Spiele aus `ENTWURF-SMARTER-START.md` 2.5 (heute 22) halten den Release nicht auf.
 - [x] `main` mit der neuen Seite in den Arbeitszweig geholt (23.12.).
 - [x] Zweige zusammengeführt, nachgesehen am 24.12. 08:31 auf `claude/konsole-flaeche-04`: Audit der Anzeigen (beide Teile), Selbsttest samt `way-check.exe` für den
       Release, Smart Start, Kauf sofort, Hinweise und Tour. Draußen, mit Absicht: `claude/selbsttest-041-04` (0.4.1, unter Wine nie gelaufen),
@@ -42,7 +42,9 @@ fragen) folgen als eigene 0.4.x. Die 40 geprüften Spiele aus `ENTWURF-SMARTER-S
       KosmicKrisp, und das steht nicht in der Liste, also ändert sich dort für niemanden etwas. Das Controller-Paket hat auf diesem Mac noch kein Spiel gesehen: vor dem Unterschreiben einmal mit Controller starten.
 - [ ] (Release) Texte für README und Seite liegen auf `claude/release-texte-04` (`docs/RELEASE-0.4.0-SEITE.md` mit Vorher und Nachher), sie gehen erst nach dem Release online.
 - [ ] (Release) Thomas: Listen unterschreiben (PR 40 Spieleprofile, PR 41 Bauteile).
-- [ ] (ansehen) Live-Runde nach `docs/RELEASE-0.4.0-LIVE.md`: für Thomas eine Handy-Seite, God of War zuerst, rund 30 min. Der Rest läuft ohne ihn.
+- [ ] (Release) PR 28 („Leistung zuerst“, 28.10.) schließen: nur TODO-Text, veraltet und mit Konflikt. Was davon noch offen war, steht jetzt unter „Aus PR 28 übernommen“.
+- [ ] (Release) Dependabot PR 21 bis 26 schließen, sobald PR 64 in `main` ist: Er hebt dieselben Bausteine an (cache 6.1.0, setup-python 7.1.0, upload-artifact 7.0.2, download-artifact 8.0.2).
+- [x] Live-Runde nach `docs/RELEASE-0.4.0-LIVE.md`: am 27.12. alle sechs Schritte am Fernseher gesehen und in Ordnung (Thomas: „Es sieht jetzt alles fertiger aus, viel runder.“).
 - [ ] (Release) Versionstext `docs/release-notes/v0.4.0.md`: Entwurf vom 24.12. mit dem Konsolenmodus vorn, am Code geprüft, Thomas liest ihn vor dem Release. Nicht darin, weil
       nie live gesehen: Leistungsanzeige im laufenden Spiel, Bildschirmfoto im Menü, das Spiel bleibt auf dem Bildschirm mit Nightforge.
 - Beim Prüfen des Versionstexts gefunden (24.12.): „Das lässt sich abschalten“ zum Gratisspiel von Epic stimmte nicht, es gibt nur den versteckten Schalter
@@ -58,6 +60,8 @@ fragen) folgen als eigene 0.4.x. Die 40 geprüften Spiele aus `ENTWURF-SMARTER-S
 - [x] Zusammengeführt am 25.12.: `claude/gow-leistung-04`, `claude/dateien-rest-04`, `claude/downloads-rest-04`, `claude/start-rest-04`. Gegengelesen; geändert dabei: `SlowPlay` vergisst eine langsame
       Sitzung, sobald eine spätere mithielt.
 - [ ] (ansehen) Versionstext, erst wenn es live gesehen ist: Spielstände beim Wechsel zwischen Windows- und Mac-Version auf Macs, die mit winecx eingerichtet wurden (bis 0.3.7 landeten Mac-Stände dort in einem Ordner, in dem kein Spiel sucht).
+- [x] Audit über alles seit dem Schlussaudit (27.12., `docs/AUDIT-0.4-SCHLUSS.md`, Nachtrag): sechs Funde, vier behoben, einer so gewollt, einer bei Thomas.
+- [ ] (Release) **Speicherbudget unter 24 GB, Thomas entscheidet:** volle Menge für alle, oder unter 24 GB die vorsichtige Rechnung vom 25.12. (Vorschlag). Gemessen ist nur der Mac mit 24 GB.
 - [ ] (Release) Volle Kette, Probelauf von `release.yml`, dann Thomas' Ja zu Push, Merge und Tag.
 
 ## God of War bricht in großen Szenen ein (Fernsehrunde 25.12. 00:20 bis 01:22, `claude/gow-leistung-04`)
@@ -86,8 +90,45 @@ Ab 01:01 fiel God of War von 60 auf 28 bis 54 Bilder je Minute (Kampf gegen Thor
 - [ ] **„Am schnellsten“ auf einem 60-Hz-Fernseher ruckelt.** Es nimmt unsere Grenze weg und damit auch das erzwungene Vsync (`d3dmetal-pace.m`). God of War, 27.12. 21:01: 88 Bilder auf 60 Takte. Zu prüfen: Vsync dort immer halten.
 - [ ] **Dynamische Auflösung des Spiels** (`DynamicScalingMode=FPS_60` in `settings.ini`, heute „Off“) an derselben Stelle messen. Hilft sie, gehört sie in die Startwerte des Profils.
 - [ ] **1080p mit 120 Hz am Fernseher** statt 4K mit 60: Das Spiel zeichnet dort ohnehin 1920×1080, ein verspätetes Bild stünde 8 statt 17 ms zu lang. Lief am 24.12. über den DENON. Mit dem Kabelvergleich am 28.12. ansehen.
-- [ ] **Welche Stufe von „Ultra“ kippt?** Verdacht Licht, Schatten oder Reflexionen. Die Einzelwerte in `settings.ini` gelten nur bei „Benutzerdefiniert“: Unter „Ultra“ blieben sie unverändert auf „High“ und Licht „Low“ stehen. Was
+- [x] **Welche Stufe von „Ultra“ kippt? Die Tessellation** (Thomas 27.12. 21:14, von der Messung bestätigt), schwere Szene, 1920×1080:
+
+      | Einstellung | Bilder je Minute | GPU je Bild | GPU-Takt |
+      |---|---|---|---|
+      | alles „Ultra“, FSR „Leistung“ (bis 20:23:21) | 398 | 143,9 ms | nicht gemessen |
+      | Tessellation „Hoch“, Licht und Spiegelungen „Niedrig“, TAA und dann FSR nativ (bis 21:12:18) | 849 | 55,1 ms | 1620 MHz |
+      | alles „Ultra“, nur Tessellation „Niedrig“, TAA „Balanced“ (bis 21:15:18, 21:16:18, 21:17:18) | 3600, 3600, 3600 | 7,6 bis 8,0 ms | 1094, 908, 804 MHz |
+
+      Um 21:17:35 lud das Spiel die nächste Szene: 22 lange Bilder in drei Sekunden (längstes 217 ms, 573 neue Shader, bis 393 MB/s vom Laufwerk). Die Minute danach (bis 21:19:18) wieder 3602 Bilder ohne ein
+      spätes, dort aber am Höchsttakt (1611 MHz, 70 W): Reserve hat nicht jede Szene. Nicht gezeigt: ob „Mittel“ auch hält. Die Einzelwerte in `settings.ini` gelten nur bei „Benutzerdefiniert“; was
       hier früher aus ihnen über Thomas' Stufen geschlossen wurde, gilt deshalb nur für die Zeiten mit „Benutzerdefiniert“.
+- [x] **Beide Grenzen zusammen sind so pünktlich wie eine** (27.12., Start 21:20:31 mit „Automatisch“, dieselben Einstellungen): in den drei Minuten bis 21:24:43 3599, 3599 und 3601 Bilder, zusammen eines zu
+      spät. Vorher hatte der Lauf nur die Grenze des Spiels (60, VSync 1, Reflex an), Nightforges war aus („Am schnellsten“). Der Takt sank auch hier zeitweise auf 700 MHz, ohne dass ein Bild fehlte.
+      Offen: ob Thomas beide Läufe gleich weich sieht. Pünktlich war am 27.12. auch der Lauf mit unserer Grenze allein und FSR „Leistung“ (2 späte Bilder je Minute), dort sah er Ruckeln.
+- [x] **Die Startwerte bleiben, wie Thomas spielt** (27.12. 21:40: „God of War fühlte sich aber super an zum Schluss.“): „Ultra“, Tessellation „Niedrig“, TAA „Balanced“, 60 mit VSync. Nach dem Laden bis zum Ende des Laufs (21:21:43 bis
+      21:32:48) 82 späte Bilder, 69 davon in drei Häufungen: 21:28:09 bis :12, 21:31:03 bis :08 und 21:31:40 bis :50, dort zwei bis fünf je Sekunde, jedes 33 ms. In 636 von 665 Sekunden kein einziges. Es war die GPU (bis 38 ms), keine neuen
+      Shader, kaum Laden. In diesen Sekunden lief sie voll beschäftigt mit 1411 bis 1514 statt 1620 MHz, warum, ist offen. Gesenkt wird erst, wenn jemand eine Stelle sieht.
+- [ ] (später) **Hänger beim Laden einer Szene:** 22 lange Bilder ab 21:17:35 (längstes 217 ms, dabei 573 neue Shader) und 28 ab 21:21:18 (längstes 83 ms, keine neuen Shader).
+- [x] **Ist Tessellation auf Apples GPU allgemein der teure Posten? Nein, aber viele kleine Kacheln sind es** (Nachtziel Thomas 27.12. 21:29; gemessen 21:59 bis 22:04 mit einem eigenen kleinen Testprogramm auf D3DMetal 3.0, M5 Pro, 1920×1088, ohne Spiel und
+      ohne Fenster; Notizordner `tessellation/ergebnis.md`). Dieselbe Fläche einmal mit Tessellation, einmal als fertige Dreiecke, vier Lagen je Bild:
+
+      | Kacheln je Lage | Faktor | Tessellation | fertige Dreiecke |
+      |---|---|---|---|
+      | 16.384 | 1 / 4 / 16 | 1,6 / 2,8 / 11,7 ms | 0,4 / 3,1 / 14,4 ms |
+      | 65.536 | 1 / 4 / 8 | 5,7 / 9,5 / 15,4 ms | 1,0 / 8,6 / 14,3 ms |
+      | 262.144 | 1 / 2 / 4 | 22,3 / 27,8 / 33,2 ms | 3,6 / 8,7 / 13,9 ms |
+
+      - Jede Kachel kostet fest rund 21 ns, auch wenn sie gar nicht geteilt wird. Die Dreiecke selbst kosten nicht mehr als sonst. Teuer wird es also bei sehr vielen Kacheln und bei hohem Faktor.
+      - **Eine Obergrenze von außen geht:** Mit `max_tessellation_factor_fc` auf 4 statt 64 fiel Faktor 16 von 11,7 auf 2,8 ms. Das Bild ist bitgenau dasselbe wie mit einer Grenze im Shader, in allen drei Teilungsarten und bei ungleichen
+        Kanten, ohne Lücken. Den festen Preis je Kachel nimmt sie nicht weg. Gröber wird die Oberfläche trotzdem, das muss jemand in einem Spiel ansehen.
+      - **Wen es betrifft:** Unter den Spielen im Shader-Zwischenspeicher zeichnet nur God of War in Mengen damit (8863 Treffer auf Hull-Shader, sonst höchstens 24). Unreal 5 hat sie nicht mehr (Wukong, REANIMAL). It Takes Two,
+        ASTRONEER und Hydroneer (Unreal 4) können sie, laufen aber über DXMT 0.80, das sie gar nicht zeichnet. Außer God of War gewinnt heute also keines der installierten Spiele.
+- [ ] (später) **Vorschlag für „Automatisch“ ohne Profil** (nach 0.4.0, Thomas entscheidet): nicht bei jedem Spiel senken, nur wenn es nötig ist. War ein Spiel auf D3DMetal zu langsam (Langsam-Regel) und benutzt es Tessellation, was Nightforge
+      an der Stellgröße selbst sieht, startet es beim nächsten Mal mit Obergrenze 8, danach 4. Ohne Frage, ohne Schalter, nie bei Spielen mit Cheat-Schutz. Vorher in einem Spiel ansehen, am besten God of War mit Tessellation „Ultra“.
+  - [ ] Offen: Wie viel die Grenze in God of War bringt. Der Startwert „Niedrig“ löst es dort heute ohne sie.
+  - [ ] (später) Regel für Unreal 4: Der Schalter `r.TessellationAdaptivePixelsPerTriangle` steht im Programmtext von It Takes Two, ASTRONEER und Hydroneer. Wird erst mit DXMT 0.81 eine Frage, dann dort auch die Kosten messen.
+  - [ ] (später) Selbsttest: Tessellation auf D3DMetal mit Shader Model 6 prüfen. Der Absturz in `libdxilconv` trifft nur Shader im alten Format (DXBC, DirectX 11 und ältere Spiele mit DirectX 12), mit Shader Model 6 zeichnet D3DMetal 3.0 richtig.
+- [ ] (ansehen) **Speicher mit vollem Budget:** In der Sitzung mit vielem Umstellen der Grafik wuchs das Spiel von 17,7 (21:03) auf 24,5 GB (21:12), der Mac hat 24; in einzelnen Minuten lagerte er bis 1964 MB aus. Nach dem Neustart
+      mit denselben Endwerten („Ultra“, Tessellation „Niedrig“) sind es 17 GB, Grafik 8,3 statt 11,9 GB. Vermutlich behält das Spiel nach einem Wechsel Altes. Offen: eine lange Sitzung ohne Umstellen.
 - [ ] (ansehen) **Rote VRAM-Anzeige im Spiel (104 %):** kam von unserem Budget (11.520 MB, davon nimmt sich das Spiel drei Viertel). Jetzt 18.186 MB, dieselben 9071 MB wären rund 66 %. Nach dem Einspielen im Einstellungsmenü ablesen.
       Zu beobachten, weil das Spiel dann mehr Texturen halten darf und schon 18 von 24 GB belegt: „back from the disk“ und „out to it“ je Minute (am 27.12. auf „Hoch“ 18 bis 105 und 0 bis 190 MB). `iogpu.wired_limit_mb` höher
       zu setzen brauchte `sudo`: nicht eingebaut, nur notiert.
@@ -149,7 +190,7 @@ Ab 01:01 fiel God of War von 60 auf 28 bis 54 Bilder je Minute (Kampf gegen Thor
       Hogwarts Legacy: 2.893 Bilder mit, 2.900 ohne, GPU je 8,1 ms, Startbild gleich scharf. Das ist nur das Startbild: Ob Texturen in der Spielwelt länger unscharf bleiben, sieht man erst beim Spielen.
       Deliver Us Mars fragt nie nach dem Speicher, dort greift sie nicht. Elf Spielstände danach Byte für Byte gleich, `settings.ini` zurückgelegt (das Spiel schreibt Fensterlage und Größe selbst um).
 - [ ] **Die schwere Stelle, wenn Thomas dort weiterspielt:** Die Messung läuft im normalen Spiel mit und schreibt Speicher und Nachladen in `wine.log`. Danach entscheiden, ob Speicher oder Szene.
-      Ist es die Szene: einzeln eine Stufe tiefer, `ShadowQuality`, `AtmosphereQuality`, `ReflectionQuality`, `TesselationQuality` (`LightingQuality` steht schon auf „Low“).
+      Ist es die Szene: erledigt am 27.12., es ist die Tessellation (Abschnitt „God of War bricht in großen Szenen ein“).
       Die dynamische Auflösung des Spiels (`DynamicScalingMode`) ist kein Mittel: Am Titelbild blieb die GPU-Zeit mit und ohne sie gleich (15,5 und 15,4 ms, 24.12.), und sie stellt den Bildaufbau auf „Dynamic“ um. Der Eintrag `claude/grafikstufe-eintrag-04`
       („High“, auch das Licht) hat nach diesem Abend zu wenig Reserve und geht so nicht auf `main`.
 - [x] Das Knattern mitgemessen, am MacBook in Stereo (Abschnitt „God of War am TCL“). Am Fernseher mit 6 Kanälen steht die Messung noch aus.
@@ -484,10 +525,19 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
   - [x] Für welchen Mac: `"mac"` im Eintrag (Chip, Grafikkerne, Speicher, größter Schirm). Was der Mac nicht verrät, gilt als nicht erfüllt.
   - [x] Ältere Versionen (0.3.0 bis 0.3.7) überlesen Einträge im Spielordner; `once` an anderen Orten lehnt `build-profiles.py` ab, weil
         sie dort bei jedem Start gesetzt würden.
-  - [ ] **Eintrag für God of War** (eigener Zweig `claude/grafikstufe-eintrag-04`): „High“, FSR 3 „Performance“, Limit des Starts; ab M5 mit
-        16 Grafikkernen und 24 GB, Schirm bis 1920×1080. So spielte Thomas am 24.12. acht Minuten bei 59,9 bis 60,0 Bildern, nur das Licht
-        stand bei ihm auf „Low“: mit Licht auf „High“ noch messen. Der Eintrag zeigt das Spiel auch in 0.3.x als getestet, dort startet es
-        nicht: erst mit oder nach 0.4.0 auf `main`.
+  - [ ] **Eintrag für God of War** (eigener Zweig `claude/grafikstufe-eintrag-04`, 0a4ddd17): seit 27.12. alles „Ultra“, Tessellation „Low“, TAA „Balanced“, Limit des Starts; ab M5 mit
+        16 Grafikkernen und 24 GB, Schirm bis 1920×1080. So lief die schwere Szene mit 60 statt 7 Bildern. Die Reihe `StartingValuesTest` ist dafür angepasst, aber noch nicht gelaufen. Beide
+        Grenzen zusammen sind gemessen (oben). Der Eintrag zeigt das Spiel auch in 0.3.x als getestet, dort startet es nicht: erst mit oder nach 0.4.0 auf `main`, mit Thomas' Ja.
+  - [ ] (später) **Startwerte je Chipklasse** (Thomas 27.12. 21:41: „Dafür sollte die Automatik ja sein: Chip erkennen und Einstellungen anpassen.“). Heute kennt ein Eintrag nur eine Schwelle: Ab dem genannten
+        Mac gelten die Werte, darunter schreibt Nightforge nichts, und das Spiel behält seine eigene Wahl (God of War: alles „Low“, TAA „Native“). Zu tun:
+    - [ ] Mehrere Stufen für dieselbe Datei. Das geht heute nicht: Passt der erste Eintrag nicht zum Mac, gilt die Datei schon als angesehen, und der zweite kommt nie dran
+          (`StartingValues.doneKey`, `apply`). Es muss die größte passende Stufe gelten, einmal, mit Reihe in `StartingValuesTest`. Ältere Versionen (0.3.x) dürfen daran nicht scheitern.
+    - [ ] Bezugspunkt God of War: M5 Pro, 16 Grafikkerne, 24 GB, 1920×1080 (oben). Darunter stufenweise: erst Auflösung und Hochrechnen (TAA/FSR), dann Schatten, Licht und Spiegelungen. Tessellation in God of
+          War überall „Low“. Bei 8 und 16 GB zusätzlich die Texturen, weil das Spiel hier 8,3 GB Grafikspeicher und 17 GB insgesamt brauchte.
+    - [ ] Klassen nach Grafikkernen, Generation und Speicher, nicht nach dem Namen: Pro und Max stecken in der Zahl der Kerne. `Mac` liest alle drei schon.
+    - [ ] Die Langsam-Regel (`whenSlow`) senkt danach eine Stufe je langer, zu langsamer Sitzung. Gebaut, aber noch kein Spiel hat Stufen dafür. Sie geht nur nach unten: Ein zu vorsichtiger Start bleibt zu vorsichtig.
+    - [ ] Belege: Gemessen ist nur der M5 Pro. AppleGamingWiki nennt bei 793 von 1389 Spielen einen Chip, aber selten Bildrate und Einstellungen; für God of War „perfect“ auf M1 Pro und M3 Pro unter CrossOver,
+          ohne beides. Kleinere Klassen sind also geschätzt, bis jemand sie misst, und so stehen sie auch im Eintrag. Keine Telemetrie.
   - [x] **Live** (Coordinator, 24.12. 20:27 bis 20:30): Das Spiel nimmt eine Datei mit nur diesen 13 Zeilen an und ergänzt den Rest, auch
         `DisplayMode=Fullscreen`. Ohne Datei schreibt es alles auf „Low“, `SMS_TAA`, `Native`, Limit 0: Das steht als `untouched` im
         Eintrag, damit auch eine unberührte Datei die Werte bekommt (Entwurf, Abschnitt 4).
@@ -945,7 +995,7 @@ Entwurf: `docs/ENTWURF-SMARTER-START.md`, Abschnitt 12. Nichts wurde dafür gest
   bleibt. Gedacht war es für 0.4.1, zusammengeführt am 23.12. und seitdem in jeder Kette.
 - [ ] (später) Ein Unity-Spiel vor 2017.2 ohne VR starten und ansehen, ob Unitys Einstellfenster richtig behandelt wird. Auf diesem Mac ist keines installiert.
 - [ ] (ansehen) **Live, in dieser Reihenfolge** (Vorhersagen stehen schon in `blind.json`, nach dem Start nur `works`, `fails`, `proof` eintragen):
-  Palworld (d3dmetal nach R1, danach `dxmt -dx11` für R7), Just Cause 4 auf dxmt mit Blick ins Bild
+  Palworld (`dxmt -dx11` lief am 27.12. auf winecx 4.7.3, nach dem Profil; offen `d3dmetal` nach R1, die Lizenz ist bestätigt), Just Cause 4 auf dxmt mit Blick ins Bild
   (Tessellation, siehe unten), ASTRONEER (d3dmetal; vorher Steams Lizenzfenster annehmen, Thomas), Gunman Contracts (macht den weichen
   Beleg hart).
 - [ ] **Just Cause 4 bringt Shader für Tessellation mit** (7 Hull-, 29 Domain-, 10 Geometrie-Shader in `ShadersDX11_F.shader_bundle`,
@@ -1223,7 +1273,7 @@ Probe `tests/StartGuessProbe/run.sh --launch` über alle 25 installierten Window
 - [x] Live nach dem Einspielen: Guardians über „Spielen“ (gelernter Stand bleibt, der alte Merker ist da): Protokoll „Full screen Guardians of the Galaxy: window → 1512×982“, beim Vorhang ein Fenster in Bildschirmgröße. Danach ohne Vorwissen: erster Start auf dxmt scheitert, vor d3dmetal steht „no picture since the last time, again → 1512×982“, Bild im Vollbild. **Gezeigt am 22.12. 20:29–20:32 (Bau fbad8e79):** Mit altem Merker „window → 1512×982“, Fenster 1512×982 auf 1512×982, Bild nach 17 s. Ohne Vorwissen: dxmt scheitert, OK gedrückt, „no picture since the last time, again → 1512×982“, d3dmetal mit Fenster 1512×982. `user.reg` sagte zwischen beiden Versuchen (20:31:18) noch Vollbild, der Schlüssel änderte sich aber um 20:31:22 beim erneuten Eintragen: Der Fehlstart hatte ihn zurückgesetzt, die Datei hinkte nach.
 - [x] **Geprüfte Profile für REANIMAL (dxmt) und Guardians (d3dmetal, Steam und Epic)** in `profiles/mac.json`. Bei den Spielern erst mit der nächsten signierten Liste.
 - [ ] (Release) **Die DirectX-Liste fehlt bei allen Spielern** (`agw.json` auf main ist vom 2.11., ohne `directX`; siehe auch oben). Dadurch greift die Ausnahme in R2b nie, und die Quote 20/22 gilt draußen nicht: Ohne die Liste sind es 19/22. Der Bot-Vorschlag in PR 40 (`bot/profiles`, 21.12.) enthält sie, 2.487 Spiele, Guardians darunter. Er wartet auf Thomas' Signatur.
-- [ ] (später) **Kandidat R7: Unreal ab 5.1 mit DirectX-11-Shadern im Paket → DXMT zuerst.** Merkmal: Der Index der `.pak`- und `.utoc`-Dateien nennt `PCD3D_SM5`. Ab 5.1 braucht DirectX 12 dort SM6, SM5 liegt also nur bei, wenn das Spiel DirectX 11 unterstützt. REANIMAL (5.4) hat beide und läuft auf DXMT, auf D3DMetal stürzt es ab. Bei Unreal 4 sagt SM5 nichts, weil es für beide gilt; bei Dead Island 2 und Wukong ist der Index verschlüsselt. Bisher ein Spiel dafür, die Hürde verlangt zwei. Es fehlen Spiele mit Unreal 5: The Last Caretaker Demo (5.7) wäre die Gegenprobe. **Geprüft am 23.12.:** In Thomas' Steam-Bibliothek steht schon Palworld (1623730, Unreal 5, startet laut mehreren Anleitungen von sich aus mit DirectX 11), nichts zu kaufen, nur zu laden. VEIN (1857950) nennt nur DirectX 12, Moon Mystery (Epic) ist laut PCGamingWiki Unreal 4. **Palworld geladen am 23.12. (Thomas: „ja palworld laden“):** Unreal 5.1, ein unverschlüsseltes Paket, der Index nennt `PCD3D_SM5` und `PCD3D_SM6`. Das Merkmal passt also bei beiden Spielen, und das Lesen dauert unter einer Sekunde. **Trotzdem vorerst nicht einbauen:** R7 sollte Abstürze wie den von REANIMAL auf D3DMetal vermeiden, und die sind behoben; R1 trifft beide Spiele jetzt vermutlich auch so. Offen: Palworld auf D3DMetal und auf DXMT mit winecx starten (am 26.10. lief es auf DXMT, damals mit Wine 11.18). Den ersten Start macht Thomas, Steam fragt nach der Lizenz. Fällt D3DMetal dort durch oder ist es klar langsamer, kommt R7 wieder dran.
+- [ ] (später) **Kandidat R7: Unreal ab 5.1 mit DirectX-11-Shadern im Paket → DXMT zuerst.** Merkmal: Der Index der `.pak`- und `.utoc`-Dateien nennt `PCD3D_SM5`. Ab 5.1 braucht DirectX 12 dort SM6, SM5 liegt also nur bei, wenn das Spiel DirectX 11 unterstützt. REANIMAL (5.4) hat beide und läuft auf DXMT, auf D3DMetal stürzt es ab. Bei Unreal 4 sagt SM5 nichts, weil es für beide gilt; bei Dead Island 2 und Wukong ist der Index verschlüsselt. Bisher ein Spiel dafür, die Hürde verlangt zwei. Es fehlen Spiele mit Unreal 5: The Last Caretaker Demo (5.7) wäre die Gegenprobe. **Geprüft am 23.12.:** In Thomas' Steam-Bibliothek steht schon Palworld (1623730, Unreal 5, startet laut mehreren Anleitungen von sich aus mit DirectX 11), nichts zu kaufen, nur zu laden. VEIN (1857950) nennt nur DirectX 12, Moon Mystery (Epic) ist laut PCGamingWiki Unreal 4. **Palworld geladen am 23.12. (Thomas: „ja palworld laden“):** Unreal 5.1, ein unverschlüsseltes Paket, der Index nennt `PCD3D_SM5` und `PCD3D_SM6`. Das Merkmal passt also bei beiden Spielen, und das Lesen dauert unter einer Sekunde. **Trotzdem vorerst nicht einbauen:** R7 sollte Abstürze wie den von REANIMAL auf D3DMetal vermeiden, und die sind behoben; R1 trifft beide Spiele jetzt vermutlich auch so. Offen: Palworld auf D3DMetal starten (DXMT ist mit winecx gezeigt). Der erste Start war am 27.12. auf `dxmt -dx11`, 60 Bilder im Menü: R7 hat damit sein zweites Spiel. Offen bleibt D3DMetal. Fällt es dort durch oder ist es klar langsamer, kommt R7 wieder dran.
 - [x] Just Cause 4 gilt als DirectX 11 und 12, weil der Programmtext `D3D12CreateDevice` nennt. Die Schnittstellen-Kennungen in der Datei zeigen nur DirectX 11 (`IID_ID3D11Texture2D`, kein `IID_ID3D12Resource`). Der Weg stimmt trotzdem (R2b → dxmt). Guardians lässt sich so nicht trennen, es trägt beide Kennungen. **Gemessen am 25.12. (`claude/start-rest-04`), eine Regel über die Kennungen ist nicht gebaut:** Gelesen wurden die Programme von 24 installierten Spielen (Counter-Strike und Overwatch nicht, Cheat-Schutz; `drift.py` am selben Tag: 25 Spiele des Maßstabs wie heute gelesen), je neun Kennungen von DirectX 12 und fünf von DirectX 11 als 16 Byte. Zwölf Programme nennen `D3D12CreateDevice` im Text. Elf tragen alle neun Kennungen von DirectX 12: zehn Spiele, die es wirklich haben (ASTRONEER, Wukong, God of War Ragnarök, Hydroneer, It Takes Two, Palworld, REANIMAL, Dead Island 2, Deliver Us Mars, Hogwarts), und „Hold the door!“ (Unity 5.6), dessen Spieler jede Schnittstelle mitbringt und das zu Recht als DirectX 11 zählt. Just Cause 4 trägt keine. Fehlen die Kennungen, ist es also kein DirectX 12 (ein Spiel, kein Gegenbeispiel); sind sie da, sagt das allein nichts. Eine Regel änderte aber keinen ersten Weg, 0 von 24: Just Cause 4 bliebe mit DirectX 11 allein auf `dxmt`, und nur zwei installierte Spiele lesen DirectX 12 überhaupt aus dem Text (God of War Ragnarök, Just Cause 4). Dagegen spricht: R2b verlöre eines seiner zwei Spiele (es ruht auf Just Cause 4 und Overwatch), und ein Spiel, das seine Kennungen in einer DLL hält, fiele von D3DMetal auf DXMT. Umgekehrt taugen die Kennungen nicht: God of War Ragnarök trägt alle fünf von DirectX 11 und ist DirectX 12 allein. Wieder aufnehmen, wenn ein Spiel wegen des Textes auf dem falschen Weg beginnt.
 - [x] **Nightforge drückt OK in einem Fehlerfenster, das den nächsten Weg selbst nennt** (Thomas, 22.12.: „Ja, selbst schließen“; `claude/fehlerfenster-selbst-04`). `NextStart.wayNamed(byBox:)` entscheidet: Das Fenster meldet einen Fehler und fragt nichts, sein Text nennt eine Grafikebene, und genau auf ihr käme nach der Entscheidung für Fehlstarts der nächste Start. Alle anderen Fenster bleiben beim Spieler: Fragen, Texte ohne Ebene, ein Weg, der in diesem „Spielen“ schon dran war, ein bewährter Weg, von Hand gewählte Grafik, Spiele über einen fremden Launcher und alle mit Cheat-Schutz. Gedrückt wird mit `pad-answer.exe`, dem Helfer für das Pad, höchstens dreimal je Start; steht das Fenster nach 8 s noch, gehört es dem Spieler wie bisher. Der Vorhang bleibt oben und sagt „Das Spiel meldet einen Fehler“ und „Nightforge kümmert sich um den Rest.“, beide Sätze gab es schon. Tests: `StartDiagnosisTest`, `SmallLogicTest`. **Gezeigt am 22.12. 10:58:** Der Helfer schließt Guardians' Fenster in unter einer Sekunde, das Spiel beendet sich danach selbst.
 - [x] Live nach dem Einspielen: Guardians ohne Vorwissen (gelernten Stand sichern, leeren, danach zurück) über „Spielen“: kein Fenster zu sehen, im Protokoll „names the way to come (d3dmetal) – Nightforge presses OK in it“ und „exit 0“, dann Bild auf D3DMetal ohne einen Klick. Im Spieletest war es aus (seit 23.12. an, siehe oben). **Gezeigt am 22.12. 13:02 (Bau c47d5bc6, über „Spielen“, niemand hat etwas gedrückt):** Start auf dxmt 13:02:08, Fenster erkannt, „presses OK in it“ und „exit 0“, der Vorhang blieb oben, nächster Start auf d3dmetal 13:02:36, Bild 13:02:50, also 44 s nach dem Klick. Gelernter Stand danach wieder wie vorher.
@@ -1886,7 +1936,7 @@ Bühne hat eine Zeile, einen Satz und ein Bild; die Erklärungen stehen unter �
 - [ ] (Release) Bei jedem neu geprüften Spiel: Eintrag in `spiele.json`, dann das Skript. Mit 0.4 die `next`-Zeilen entfernen.
 - [ ] (Release) Palworld, 7 Days to Die und Deadlock fehlen, bis sie auf der heutigen Engine geprüft sind; Dead Island 2, bis die
   veröffentlichte Version seinen Weg von selbst nimmt.
-- [ ] (Release) Mit 0.4 die VR-Bühne auf den dann ausgelieferten Stand bringen (heute: „In Arbeit für 0.4“).
+- [ ] (Release) VR-Bühne der Startseite: „In Arbeit“ statt „In Arbeit für 0.4“, ohne Version und Termin (Thomas 27.12.: VR erst in 0.5). Liegt auf `claude/release-texte-04`, ebenso README und FAQ.
 
 ## Landingpage schlank (29.11., `claude/site-schlank-04`)
 
@@ -2390,8 +2440,8 @@ zuvor.“ Und um 18:34, als Teilschritt zu 0.4 „Wie eine Konsole“:
 - [ ] (später) **Steams Abfragen mit dem Pad.** Entschieden am 25.12. (Heinzel, Thomas überließ ihm die Punkte): zuerst Probe B, Tasten im Windows-Steam per Wine, ohne
   die Erlaubnis für Bedienungshilfen; nach 0.4.0. Vorbereitet: 1157602 `--warten`/`--jetzt`, Lesart 5e88238e in `docs/probes/steam-pad-keys/README.md`; Bestand und Wege
   in `docs/ENTWURF-STEAM-PAD.md` (Zweig `claude/steam-dialoge-pad-04`). Heute nur der Pad-Zeiger, der ohne „Bedienungshilfen“ nicht klickt.
-  Thomas am 25.12. selbst gefragt, weil „nur mit dem Controller“ seit dem 22.11. seine harte Vorgabe ist: „Ja, erst danach“. In seiner Fernsehrunde zeigt Palworlds
-  Lizenzfrage, ob der Weg mit der einmal erteilten Erlaubnis ohne Maus geht. Geht er nicht, ihm das vor dem Release sagen.
+  Thomas am 25.12. selbst gefragt, weil „nur mit dem Controller“ seit dem 22.11. seine harte Vorgabe ist: „Ja, erst danach“. **Gezeigt am 27.12. 21:34:** Palworlds
+  Lizenzfrage geht ohne Maus, mit dem Touchpad des Controllers und der einmal erteilten Erlaubnis. Ohne Touchpad (Xbox) sind es rechter Stick und R2, das ist bei einer Lizenz noch nicht gesehen.
 
 - [ ] (später) **Nightforges eigene Bildschirme nur mit dem Pad.** Entschieden am 25.12. (Heinzel, Thomas überließ ihm die Punkte): alles nach 0.4.0, also Pad-Tastatur
   für jedes Textfeld, Ordnerwahl ohne Dateifenster, Berichte per QR aufs Handy. Bestand in `docs/ENTWURF-PAD-ONLY.md` (Zweig `claude/pad-only-04`). Fast alles geht schon;
@@ -6457,10 +6507,29 @@ Befunde, Belege und die Startliste stehen in `docs/AUDIT-0.4-START.md`. Hier nur
 - [x] Nach der Update-Liste geht die Hervorhebung dorthin zurück, wo sie war, oder ganz weg, wenn sie nirgends stand (25.12.,
       `PadRules.highlightAfterList`). Am Gerät nicht gesehen.
 
+## Aus PR 28 übernommen (27.12.)
+
+- [ ] (später) MetalFX Frame Generation für schwere Spiele unter 60 Bildern: prüfen, ob D3DMetal sie Spielen anbietet. Kostet etwas Eingabeverzögerung.
+- [ ] (später) DirectX 12 hat keinen Rückfall: Scheitert D3DMetal, ist Schluss. Mit KosmicKrisp und vkd3d neu prüfen.
+- [ ] (später) DirectX 8 und älter laufen nur über WineD3D. dgVoodoo2 wäre ein Weg, zuerst die Lizenz für die Weitergabe klären.
+- [ ] (später) OpenGL-Spiele, die 4.3 oder neuer brauchen, starten nicht. Möglicher Weg: Zink auf KosmicKrisp.
+- [ ] (später) Winetricks-Zuordnung (`GameLog.winetricksVerb`): XNA (`xna40`) und echtes .NET (`dotnet48`), wo wine-mono nicht reicht.
+- [ ] (später) Zwischensequenzen in Unreal und Unity (Media Foundation, H.264) gezielt prüfen.
+- [ ] (später) Macs mit wenig Speicher: Steam bei schweren Spielen beenden statt verstecken.
+
+## VR (Hauptthema von 0.5, Thomas 27.12.)
+
+- [ ] (später) **Bildrate: zuerst die Tessellation prüfen** (Thomas über Heinzel). Gemessen am 7.12. ohne Brille, auf Akku: Gunman Contracts im Hauptmenü 63 statt 72 Bilder je Sekunde, 1680×1760 je Auge, GPU 100 % belegt
+      mit 15,9 ms je Bild, 13,9 hat sie bei 72 Hz. Der Reihe nach:
+  - [ ] Zeichnet das Spiel überhaupt Tessellation? VR läuft über DXMT 0.80, und das zeichnet sie im Selbsttest gar nicht. Dann gäbe es hier nichts zu sparen, erst mit DXMT 0.81.
+  - [ ] Falls ja: im Spiel oder über die Obergrenze im Grafikweg senken, vorher und nachher messen, dieselbe Szene, am Netzteil.
+  - [ ] Falls nein: weiter mit der Tabelle „Leistung: was als Nächstes zählt“ in `docs/ENTWURF-VR.md`, Abschnitt 4, auf dem VR-Zweig.
+- [ ] (später) Alles Übrige steht im Plan auf `claude/vr-prototyp-04-1a62b0` und wartet auf die Runde mit der Brille.
+
 ## Audit 0.4: Sicherheit, Stabilität, Code (24.12., `docs/AUDIT-0.4-CODE.md`)
 
 - [x] Text in den Einstellungen: „Keine Daten an Nightforge. Für Cover, Infos und Updates fragt die App Steam, GOG, Epic und GitHub. …“ (Heinzel, 24.12.)
-- [ ] (Thomas) Thomas: derselbe Satz in README und FAQ, und VR „für 0.4“ auf der Webseite (Vorher/Nachher liegt vor).
+- [ ] (Thomas) Thomas: derselbe Satz in README und FAQ (Vorher/Nachher liegt vor). VR ist entschieden: erst in 0.5, die Texte nennen keine Version (27.12.).
 - [x] `direct.look` ist nicht mehr im Release (Heinzel, 24.12.): Der Schalter heißt jetzt `gameTest.directLook`, und `build.sh` lässt den privaten Aufruf aus der
       Bibliothek eines Release-Baus weg.
 - [ ] (später) `console.macScreenOff` steckt ausgeschaltet im Release und bleibt es in 0.4.0 (entschieden am 25.12., siehe „`MacScreen`“ oben). Von Thomas am 25.12. bestätigt: „Ja, erst danach“.

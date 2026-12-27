@@ -27,13 +27,15 @@ enum SlowPlay {
     /// Under this many frames a second nobody plays on, and one minute of it in a row is enough: God of War Ragnarök stood at 6 to 7
     /// right after loading, and the player changed the settings after 90 seconds (27.12.2026, god-of-war-1227.log).
     static let crawl = 15.0
+    /// Under this many nobody plays at all: a loading, or a game behind another window, that draws a picture now and then.
+    static let still = 3.0
 
     /// The minute of steady play from which on a session counts as slow, nil for one that kept up. `rates`: one per minute
     /// (FramePacing.rates).
     static func slowFrom(rates: [Double], limit: Int) -> Int? {
         guard limit > 0 else { return nil }
         var slow: [Int] = []
-        for (minute, rate) in rates.enumerated() where rate > 0 && rate < Double(limit) * share {
+        for (minute, rate) in rates.enumerated() where rate >= still && rate < Double(limit) * share {
             slow = slow.filter { minute - $0 < span } + [minute]
             if slow.count >= minutes { return minute + 1 }
         }
@@ -45,10 +47,12 @@ enum SlowPlay {
     /// loading, as in FramePacing.rates.
     static func crawled(in text: String, programs: Set<String>) -> Double? {
         var frames = 0.0, played = 0.0
-        for period in FramePacing.logged(in: text, programs: programs) where period.seconds <= 120 {
+        for period in FramePacing.logged(in: text, programs: programs) {
+            // Longer than a line ever takes: the Mac slept, or the game stood behind Nightforge's menu.
+            guard period.seconds <= 120 else { (frames, played) = (0, 0); continue }
             let seconds = period.seconds - (period.slowest >= 1000 ? period.slowest / 1000 : 0)
             guard seconds > 0 else { continue }
-            guard period.fps * period.seconds / seconds < crawl else { (frames, played) = (0, 0); continue }
+            guard (still..<crawl).contains(period.fps * period.seconds / seconds) else { (frames, played) = (0, 0); continue }
             frames += period.fps * period.seconds
             played += seconds
             if played >= 50 { return frames / played }

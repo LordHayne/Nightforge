@@ -163,13 +163,13 @@ Nicht gebaut. Sie ginge, aber nicht über diesen Weg:
 ## 6. Offen
 
 - **Live-Beweis:** erbracht am 24.12. (Abschnitt 4).
-- **Messen:** dieselbe Stufe mit Licht auf „High“, wie der Eintrag sie setzt (gemessen ist Licht auf „Low“). Hält sie die 60 nicht,
-  bekommt der Eintrag `LightingQuality=Low`.
-- **Entschieden (Coordinator, 24.12.):** „Performance“ statt „Balanced“. Der Mechanismus geht in den Sammelbau, der Eintrag bleibt auf
-  seinem Zweig und kommt erst mit oder nach 0.4.0 auf `main`.
+- **Gemessen am 27.12. in der schweren Szene:** alles „Ultra“ 7 Bilder je Sekunde, alles „Ultra“ mit Tessellation „Low“ und TAA „Balanced“ 60. Der Eintrag trägt jetzt diese Werte
+  (`PresetQuality=Custom`, sonst gelten die Einzelwerte nicht). Einzelheiten in `docs/TODO.md`, „God of War bricht in großen Szenen ein“.
+- **Entschieden (Thomas und Heinzel, 27.12.):** Diese Werte bleiben, auch wenn in schweren Sekunden zwei bis fünf Bilder je Sekunde einen Takt zu spät kommen. Gesenkt wird nur, wenn man eine Stelle sieht.
+- **Beide Grenzen zusammen** (die des Spiels und Nightforges, wie mit „Automatisch“): gemessen am 27.12. ab 21:21, so pünktlich wie eine allein.
+- Der Mechanismus geht in den Sammelbau, der Eintrag bleibt auf seinem Zweig und kommt erst mit oder nach 0.4.0 auf `main`.
 - **Entscheidung für Thomas:** die Grenze (M5, 16 Kerne, 24 GB, 1920×1080).
 - `claude/grafikstufe-eintrag-04` zusammenführen, wenn 0.4.0 heraus ist.
 - Wer das Spiel schon gestartet hat, bekommt die Werte nie. Das gilt auch für Thomas.
-- **`whenSlow` für God of War:** Der Abend vom 25.12. löst die Regel aus, ab 01:04:28 (`docs/TODO.md`, „God of War bricht in großen Szenen ein“). Es fehlen die Werte. Zu messen, einzeln an derselben
-  Stelle: Schatten, Atmosphäre, Spiegelungen, Tessellation je eine Stufe tiefer. Als erstes Mittel in den Eintrag kommt, was am meisten bringt.
-- Licht auf „High“ hat nach diesem Abend keine Reserve: Der Eintrag soll `LightingQuality=Low` tragen, so ist gemessen.
+- **`whenSlow` für God of War:** Der erste Kandidat steht fest, `TesselationQuality` auf „Low“. Er griffe nur bei unberührten Werten, und der Eintrag setzt sie vor dem ersten Start schon so. Als Stufe danach
+  bleibt die Auflösung (`ScalerQuality`), noch nicht gemessen.
