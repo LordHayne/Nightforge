@@ -29,8 +29,8 @@ Bei Thomas bleiben Lizenzen, Geld, öffentliche Texte und was seine Hände am Fe
 
 ## Release 0.4.0 (Thomas 23.12.: „Gleich 0.4.0“)
 
-0.3.8 entfällt: alles daraus steckt im Zweig `claude/ein-aus-04`. Ab jetzt kommen nur noch Fehlerbehebungen dazu. VR und DXMT 0.81 (LGPL, erst
-fragen) folgen als eigene 0.4.x. Die 40 geprüften Spiele aus `ENTWURF-SMARTER-START.md` 2.5 (heute 22) halten den Release nicht auf.
+0.3.8 entfällt: alles daraus steckt im Zweig `claude/ein-aus-04`. Ab jetzt kommen nur noch Fehlerbehebungen dazu. DXMT 0.81 (LGPL, erst
+fragen) folgt als eigene 0.4.x, VR wird das Hauptthema von 0.5 (Thomas 27.12.). Die 40 geprüften Spiele aus `ENTWURF-SMARTER-START.md` 2.5 (heute 22) halten den Release nicht auf.
 - [x] `main` mit der neuen Seite in den Arbeitszweig geholt (23.12.).
 - [x] Zweige zusammengeführt, nachgesehen am 24.12. 08:31 auf `claude/konsole-flaeche-04`: Audit der Anzeigen (beide Teile), Selbsttest samt `way-check.exe` für den
       Release, Smart Start, Kauf sofort, Hinweise und Tour. Draußen, mit Absicht: `claude/selbsttest-041-04` (0.4.1, unter Wine nie gelaufen),
@@ -1924,7 +1924,7 @@ Bühne hat eine Zeile, einen Satz und ein Bild; die Erklärungen stehen unter �
 - [ ] (Release) Bei jedem neu geprüften Spiel: Eintrag in `spiele.json`, dann das Skript. Mit 0.4 die `next`-Zeilen entfernen.
 - [ ] (Release) Palworld, 7 Days to Die und Deadlock fehlen, bis sie auf der heutigen Engine geprüft sind; Dead Island 2, bis die
   veröffentlichte Version seinen Weg von selbst nimmt.
-- [ ] (Release) Mit 0.4 die VR-Bühne auf den dann ausgelieferten Stand bringen (heute: „In Arbeit für 0.4“).
+- [ ] (Release) VR-Bühne der Startseite: „In Arbeit“ statt „In Arbeit für 0.4“, ohne Version und Termin (Thomas 27.12.: VR erst in 0.5). Liegt auf `claude/release-texte-04`, ebenso README und FAQ.
 
 ## Landingpage schlank (29.11., `claude/site-schlank-04`)
 
@@ -6495,10 +6495,19 @@ Befunde, Belege und die Startliste stehen in `docs/AUDIT-0.4-START.md`. Hier nur
 - [x] Nach der Update-Liste geht die Hervorhebung dorthin zurück, wo sie war, oder ganz weg, wenn sie nirgends stand (25.12.,
       `PadRules.highlightAfterList`). Am Gerät nicht gesehen.
 
+## VR (Hauptthema von 0.5, Thomas 27.12.)
+
+- [ ] (später) **Bildrate: zuerst die Tessellation prüfen** (Thomas über Heinzel). Gemessen am 7.12. ohne Brille, auf Akku: Gunman Contracts im Hauptmenü 63 statt 72 Bilder je Sekunde, 1680×1760 je Auge, GPU 100 % belegt
+      mit 15,9 ms je Bild, 13,9 hat sie bei 72 Hz. Der Reihe nach:
+  - [ ] Zeichnet das Spiel überhaupt Tessellation? VR läuft über DXMT 0.80, und das zeichnet sie im Selbsttest gar nicht. Dann gäbe es hier nichts zu sparen, erst mit DXMT 0.81.
+  - [ ] Falls ja: im Spiel oder über die Obergrenze im Grafikweg senken, vorher und nachher messen, dieselbe Szene, am Netzteil.
+  - [ ] Falls nein: weiter mit der Tabelle „Leistung: was als Nächstes zählt“ in `docs/ENTWURF-VR.md`, Abschnitt 4, auf dem VR-Zweig.
+- [ ] (später) Alles Übrige steht im Plan auf `claude/vr-prototyp-04-1a62b0` und wartet auf die Runde mit der Brille.
+
 ## Audit 0.4: Sicherheit, Stabilität, Code (24.12., `docs/AUDIT-0.4-CODE.md`)
 
 - [x] Text in den Einstellungen: „Keine Daten an Nightforge. Für Cover, Infos und Updates fragt die App Steam, GOG, Epic und GitHub. …“ (Heinzel, 24.12.)
-- [ ] (Thomas) Thomas: derselbe Satz in README und FAQ, und VR „für 0.4“ auf der Webseite (Vorher/Nachher liegt vor).
+- [ ] (Thomas) Thomas: derselbe Satz in README und FAQ (Vorher/Nachher liegt vor). VR ist entschieden: erst in 0.5, die Texte nennen keine Version (27.12.).
 - [x] `direct.look` ist nicht mehr im Release (Heinzel, 24.12.): Der Schalter heißt jetzt `gameTest.directLook`, und `build.sh` lässt den privaten Aufruf aus der
       Bibliothek eines Release-Baus weg.
 - [ ] (später) `console.macScreenOff` steckt ausgeschaltet im Release und bleibt es in 0.4.0 (entschieden am 25.12., siehe „`MacScreen`“ oben). Von Thomas am 25.12. bestätigt: „Ja, erst danach“.
