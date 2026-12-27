@@ -28,7 +28,7 @@ Connect Steam, Epic Games or GOG, and your games show up in one library. If a ga
 
 Smart Start reads from a game's files which engine and which DirectX version it uses, and picks graphics and launch options before the first start. If a game ends right away, it looks for the reason in the log, takes the next way and remembers which one worked. A game database adds the community fixes behind Proton and our own profiles tested on Macs, rebuilt every night.
 
-### VR on the Meta Quest (in the works for 0.4)
+### VR on the Meta Quest (in the works)
 
 In the prototype, the first VR game from a Steam library runs on a Quest 3, over a cable or Wi-Fi and without a Windows PC. It builds on [TrailBridge-VR](https://github.com/abgitdev/TrailBridge-VR) and [ALVR](https://github.com/alvr-org/ALVR), and isn't part of the current version yet.
 
@@ -121,13 +121,13 @@ Sorted into soon and later, without dates.
 
 **Coming soon**, with one of the next updates:
 
-- **VR games on the Meta Quest.** They run on the Mac, without a Windows PC. Planned for 0.4.
 - **More games right at the first start.** More rules that lead from what a game's files show to the way that works.
 - **Games stay up to date.** Updates download in the background while Nightforge is open.
 - **Download queue.** Set the order, pause and resume, and download only at night if you like.
 
 **Planned** for later:
 
+- **VR games on the Meta Quest.** They run on the Mac, without a Windows PC. There is a prototype, but no date yet.
 - **Save conflicts.** When the save on your Mac and the one in the cloud differ, Nightforge asks before the start which one goes on, and backs up the other.
 - **Faster for DirectX 9.** More speed for older DirectX 9 games through KosmicKrisp, a new Vulkan driver for the Mac.
 

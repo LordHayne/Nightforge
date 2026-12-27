@@ -20,6 +20,8 @@ Zweig `claude/release-texte-04`. Er kommt erst nach dem Release auf `main`, weil
 | README, Per game | Automatic, Balanced, Fastest or Most compatible | Automatic or Fastest. Most compatible, the frame limit and launch options are under Advanced. |
 | README, Restart Nightforge | In the Nightforge menu and in Settings | In the power menu at the top right |
 | Startseite, VR | In Arbeit für 0.4 | In Arbeit |
+| README, VR | VR on the Meta Quest (in the works for 0.4) | VR on the Meta Quest (in the works) |
+| README, Pläne | Coming soon: VR games on the Meta Quest. … Planned for 0.4. | Planned for later: VR games on the Meta Quest. … There is a prototype, but no date yet. |
 | FAQ, VR | Für 0.4 arbeiten wir daran, sie vom Mac auf die Meta Quest zu bringen. | Wir arbeiten daran, sie vom Mac auf die Meta Quest zu bringen. Einen Termin gibt es noch nicht. |
 | FAQ, Einstellungen | Unter jedem Schalter steht, was er tut. | Was eine Einstellung bewirkt, steht unten, sobald du sie auswählst. |
 | FAQ, Spielstände | Spielstände in der Steam Cloud gleicht Steam ab. | Spielstände in der Cloud gleicht Nightforge mit Steam, Epic und GOG ab. |
