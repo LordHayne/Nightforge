@@ -952,16 +952,17 @@ struct SaveChoiceSheet: View {
         GlassDialog(L10n.t("Which save do you want to play on?"), id: "saves", width: 480, spacing: 18) {
             DialogWarning(L10n.t("%@ has saves from both its Windows and its Mac version, and they're different.", choice.game.name))
             VStack(spacing: 10) {
-                // Return and A take the newer one – nothing is lost either way.
-                option(title: version(choice.from), date: choice.newer.theirs, newer: true) { model.answerSaveChoice(takeNewer: true) }
+                // Return and A take the other version's – nothing is lost either way.
+                option(title: version(choice.from), date: choice.newer.theirs, newer: choice.newer.theirsIsNewer) { model.answerSaveChoice(takeNewer: true) }
                     .keyboardShortcut(.defaultAction)
                     .padFocus("saves.newer", cornerRadius: 16, preferred: true, activate: { model.answerSaveChoice(takeNewer: true) })
-                option(title: version(choice.from == .mac ? .windows : .mac), date: choice.newer.ours, newer: false) {
+                option(title: version(choice.from == .mac ? .windows : .mac), date: choice.newer.ours, newer: !choice.newer.theirsIsNewer) {
                     model.answerSaveChoice(takeNewer: false)
                 }
                 .padFocus("saves.keep", cornerRadius: 16, activate: { model.answerSaveChoice(takeNewer: false) })
             }
-            Text(L10n.t("Taking the newer one keeps this version's save as a backup in Nightforge's Backups folder."))
+            Text(choice.newer.theirsIsNewer ? L10n.t("Taking the newer one keeps this version's save as a backup in Nightforge's Backups folder.")
+                : L10n.t("Taking the other version's keeps this version's save as a backup in Nightforge's Backups folder."))
                 .font(size: 12.5)
                 .foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)

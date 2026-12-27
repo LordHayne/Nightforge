@@ -1052,6 +1052,9 @@ enum L10n {
         "Applies from the next start.": "Gilt ab dem nächsten Start.",
         "In games with anti-cheat, from the next start.": "Bei Spielen mit Anti-Cheat ab dem nächsten Start.",
         "FPS now, everything else from the next start.": "FPS sofort, alles Weitere ab dem nächsten Start.",
+        "Shows up once you continue playing.": "Zeigt sich, sobald du weiterspielst.",
+        "FPS once you continue, the rest from the next start.": "FPS beim Weiterspielen, der Rest ab dem nächsten Start.",
+        "Goes away once you continue playing.": "Verschwindet, sobald du weiterspielst.",
         "Screenshot": "Bildschirmfoto",
         "Saved in “%@”": "Gespeichert in „%@“",
         "No picture of the game to take right now.": "Gerade ist kein Bild des Spiels zu sehen.",
@@ -1181,6 +1184,10 @@ enum L10n {
         "Newer": "Neuer",
         "Taking the newer one keeps this version's save as a backup in Nightforge's Backups folder.":
             "Nimmst du den neueren, bleibt der Spielstand dieser Version als Sicherung in Nightforges Ordner „Backups“.",
+        "Taking the other version's keeps this version's save as a backup in Nightforge's Backups folder.":
+            "Nimmst du den der anderen Version, bleibt der Spielstand dieser Version als Sicherung in Nightforges Ordner „Backups“.",
+        "The saves of the other version couldn't be copied, maybe there is no room left. %@ starts without them, and the next start tries again.":
+            "Die Spielstände der anderen Version ließen sich nicht kopieren, vielleicht ist kein Platz mehr frei. %@ startet ohne sie, beim nächsten Start versucht Nightforge es noch einmal.",
         "The newer save couldn't be copied over (%@). %@ starts with its own.":
             "Der neuere Spielstand ließ sich nicht übernehmen (%@). %@ startet mit seinem eigenen.",
         "The newer save was copied over only in part (%@). The saves from before are in %@.":

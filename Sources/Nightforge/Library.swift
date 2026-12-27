@@ -197,6 +197,12 @@ struct Game: Identifiable, Hashable {
         antiCheatBlock?.geforceNowURL != nil && (install == .notInstalled || install == .installed)
     }
 
+    /// Nightforge has no way to start it: its anti-cheat, another launcher or a headset stands before that. What only
+    /// "doesn't start yet" can still be tried.
+    var hasNoWay: Bool {
+        isVROnly || (platform == .windows && antiCheatBlock != nil && antiCheatBlock?.notYet == nil)
+    }
+
     /// The stores the player has it in, the one it starts through first.
     var providers: [Provider] { [provider] + others.map(\.provider) }
     /// Each store's entry of the game, the one it starts through first.

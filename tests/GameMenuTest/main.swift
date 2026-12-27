@@ -187,6 +187,7 @@ struct GameMenuTest {
         check(list(cloud, notThere) == [.geforceNow, .addLater, .hide], "GeForce Now instead of a download: \(list(cloud, notThere))")
         let blocked = game(7, "Blocked", .installed) { $0.antiCheatBlock = AntiCheatBlock(antiCheat: ["EAC"], geforceNow: nil) }
         check(!list(blocked).contains(.play) && !list(blocked).contains(.tryAnyway), "anti-cheat stops it: no Play")
+        check(blocked.hasNoWay && !game(7, "Free", .installed).hasNoWay, "… and no way on its page's card")
         state = usual
         state.running = true
         check(list(blocked, state).first == .switchToGame, "but a running game can be gone back to")
@@ -198,6 +199,7 @@ struct GameMenuTest {
         waiting.notYet = "not yet"
         let soon = game(8, "Soon", .notInstalled) { $0.antiCheatBlock = waiting }
         check(list(soon, notThere).first == .tryAnyway, "doesn't start yet: try anyway")
+        check(!soon.hasNoWay && game(9, "VR", .installed) { $0.isVROnly = true }.hasNoWay, "what can be tried has a way, a headset's game none")
         check(GameAction.tryAnyway.title(soon) == L10n.t("Download Anyway"), "… by downloading it")
         check(!list(game(8, "Soon", .notInstalled) { $0.antiCheatBlock = waiting; $0.missingDrive = "T7" }, notThere).contains(.tryAnyway),
               "not with its drive unplugged")

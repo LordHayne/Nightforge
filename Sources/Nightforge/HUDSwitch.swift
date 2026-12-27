@@ -61,9 +61,13 @@ enum HUDSwitch {
     }
 
     /// The card: shown at once, or the sentence under it. `shown`: the switch as it's kept now; the line off again is
-    /// simply off.
-    nonisolated static func availability(_ reach: Reach, shown: Bool = true) -> OverlayAvailability {
+    /// simply off. `paused`: the game is stopped under the menu, so nothing changes in its picture before it runs on. The
+    /// card says that (God of War, 24.12.2026: switched off, still there behind the menu, and the player quit the game).
+    nonisolated static func availability(_ reach: Reach, shown: Bool = true, paused: Bool = false) -> OverlayAvailability {
         switch reach {
+        case .line where paused && shown: return .onceItRuns(L10n.t("FPS once you continue, the rest from the next start."))
+        case .live where paused, .line where paused:
+            return .onceItRuns(shown ? L10n.t("Shows up once you continue playing.") : L10n.t("Goes away once you continue playing."))
         case .live: return .ready
         case .line: return shown ? .nextStart(L10n.t("FPS now, everything else from the next start.")) : .ready
         case .nextStart: return .nextStart(L10n.t("Applies from the next start."))
@@ -152,7 +156,7 @@ struct OverlayHUDTile: OverlayTile {
     var title: String { L10n.t("Performance HUD") }
 
     func availability(in context: OverlayContext) -> OverlayAvailability {
-        context.hud.map { HUDSwitch.availability($0.reach, shown: $0.shown) } ?? .hidden
+        context.hud.map { HUDSwitch.availability($0.reach, shown: $0.shown, paused: context.stillness == .paused) } ?? .hidden
     }
 
     func focus(in context: OverlayContext) -> OverlayFocus? {

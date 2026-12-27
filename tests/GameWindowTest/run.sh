@@ -68,7 +68,7 @@ printf '8\nC:\\Games\\Test Game\n' > "$FOLDER/play-permit"
 play "$WORK/frames" "$GAME"
 if grep -q '^\[nightforge-frames\] game.exe: at [0-9]* watching, 5 of 5 calls that build shaders$' "$WORK/frames.log"; then
   echo "✓ measuring: Metal has every call the watch wants"; else echo "✗ measuring:"; grep nightforge-frames "$WORK/frames.log" || true; failed=1; fi
-if grep -Eq '^\[nightforge-frames\] game.exe: at [0-9]+ 3 s, .* asked [1-9][0-9]* times, 99% within [0-9]+, 99.9% within [0-9]+, longest gap [0-9]+ ms, waited [0-9.]+ ms a frame, at most [0-9]+ ms, made ready in [0-9.]+ ms a frame, memory: graphics [1-9][0-9]* MB of [0-9]+, process [1-9][0-9]*, free [1-9][0-9]*, back from the disk [0-9]+, out to it [0-9]+ MB$' "$WORK/frames.log"; then
+if grep -Eq '^\[nightforge-frames\] game.exe: at [0-9]+ 3 s, .* asked [1-9][0-9]* times, 1% within [0-9]+, 99% within [0-9]+, 99.9% within [0-9]+, longest gap [0-9]+ ms, seen after [0-9]+ to [0-9]+ ms, waited [0-9.]+ ms a frame, at most [0-9]+ ms, made ready in [0-9.]+ ms a frame, memory: graphics [1-9][0-9]* MB of [0-9]+, process [1-9][0-9]*, free [1-9][0-9]*, back from the disk [0-9]+, out to it [0-9]+ MB$' "$WORK/frames.log"; then
   echo "✓ … and its line comes for what the game asked for, shown or not"; else echo "✗ no line of what the game asked for:"; grep nightforge-frames "$WORK/frames.log" || true; failed=1; fi
 # The 10-bit picture blue first, before the window shows: only with D3DMetal in the process (a framework of its name, empty as
 # it is), the marker of the game's start and the permit's word. Three at once: nobody asks for the display here.
