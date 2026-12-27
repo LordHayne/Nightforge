@@ -207,6 +207,9 @@ struct StartingValuesTest {
         check(SlowPlay.crawled(in: tens([6, 6, 6, 6, 60, 6, 6, 6, 6]), programs: ["GoWR.exe"]) == nil, "forty seconds twice, 60 between them: no minute in a row")
         check(SlowPlay.crawled(in: tens([20, 20, 20, 20, 20, 20, 20]), programs: ["GoWR.exe"]) == nil, "20 FPS is the three minutes' matter")
         check(SlowPlay.crawled(in: tens([1, 1, 1, 1, 1, 1, 1], slowest: 9000), programs: ["GoWR.exe"]) == nil, "a loading that hardly draws anything isn't play")
+        check(SlowPlay.crawled(in: tens([1, 1, 1, 1, 1, 1, 1], slowest: 1000), programs: ["GoWR.exe"]) == nil, "nor a game behind another window, a picture a second")
+        check(SlowPlay.slowFrom(rates: [60, 1, 1, 1, 1, 60], limit: 60) == nil, "nor whole minutes of that")
+        check(SlowPlay.slowFrom(rates: [60, 6, 6, 6, 60], limit: 60) != nil, "6 FPS is still play")
         // The limit stays where it was: more than half the evening held it, and 60 Hz has nothing between 60 and 30.
         let television = FramePacing.State(context: FramePacing.Context(refreshRate: 60, upscaling: true, graphics: .d3dmetal, highPower: true), ranWith: 60)
         check(FramePacing.next(television, rates: evening, standard: 60).limit == nil, "the evening doesn't halve the game to 30")

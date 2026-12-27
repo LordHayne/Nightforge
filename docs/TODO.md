@@ -42,7 +42,7 @@ fragen) folgt als eigene 0.4.x, VR wird das Hauptthema von 0.5 (Thomas 27.12.). 
       KosmicKrisp, und das steht nicht in der Liste, also ändert sich dort für niemanden etwas. Das Controller-Paket hat auf diesem Mac noch kein Spiel gesehen: vor dem Unterschreiben einmal mit Controller starten.
 - [ ] (Release) Texte für README und Seite liegen auf `claude/release-texte-04` (`docs/RELEASE-0.4.0-SEITE.md` mit Vorher und Nachher), sie gehen erst nach dem Release online.
 - [ ] (Release) Thomas: Listen unterschreiben (PR 40 Spieleprofile, PR 41 Bauteile).
-- [ ] (ansehen) Live-Runde nach `docs/RELEASE-0.4.0-LIVE.md`: für Thomas eine Handy-Seite, God of War zuerst, rund 30 min. Der Rest läuft ohne ihn.
+- [x] Live-Runde nach `docs/RELEASE-0.4.0-LIVE.md`: am 27.12. alle sechs Schritte am Fernseher gesehen und in Ordnung (Thomas: „Es sieht jetzt alles fertiger aus, viel runder.“).
 - [ ] (Release) Versionstext `docs/release-notes/v0.4.0.md`: Entwurf vom 24.12. mit dem Konsolenmodus vorn, am Code geprüft, Thomas liest ihn vor dem Release. Nicht darin, weil
       nie live gesehen: Leistungsanzeige im laufenden Spiel, Bildschirmfoto im Menü, das Spiel bleibt auf dem Bildschirm mit Nightforge.
 - Beim Prüfen des Versionstexts gefunden (24.12.): „Das lässt sich abschalten“ zum Gratisspiel von Epic stimmte nicht, es gibt nur den versteckten Schalter
@@ -58,6 +58,8 @@ fragen) folgt als eigene 0.4.x, VR wird das Hauptthema von 0.5 (Thomas 27.12.). 
 - [x] Zusammengeführt am 25.12.: `claude/gow-leistung-04`, `claude/dateien-rest-04`, `claude/downloads-rest-04`, `claude/start-rest-04`. Gegengelesen; geändert dabei: `SlowPlay` vergisst eine langsame
       Sitzung, sobald eine spätere mithielt.
 - [ ] (ansehen) Versionstext, erst wenn es live gesehen ist: Spielstände beim Wechsel zwischen Windows- und Mac-Version auf Macs, die mit winecx eingerichtet wurden (bis 0.3.7 landeten Mac-Stände dort in einem Ordner, in dem kein Spiel sucht).
+- [x] Audit über alles seit dem Schlussaudit (27.12., `docs/AUDIT-0.4-SCHLUSS.md`, Nachtrag): sechs Funde, vier behoben, einer so gewollt, einer bei Thomas.
+- [ ] (Release) **Speicherbudget unter 24 GB, Thomas entscheidet:** volle Menge für alle, oder unter 24 GB die vorsichtige Rechnung vom 25.12. (Vorschlag). Gemessen ist nur der Mac mit 24 GB.
 - [ ] (Release) Volle Kette, Probelauf von `release.yml`, dann Thomas' Ja zu Push, Merge und Tag.
 
 ## God of War bricht in großen Szenen ein (Fernsehrunde 25.12. 00:20 bis 01:22, `claude/gow-leistung-04`)

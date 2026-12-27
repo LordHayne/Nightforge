@@ -65,6 +65,7 @@ enum HUDSwitch {
     /// card says that (God of War, 24.12.2026: switched off, still there behind the menu, and the player quit the game).
     nonisolated static func availability(_ reach: Reach, shown: Bool = true, paused: Bool = false) -> OverlayAvailability {
         switch reach {
+        case .line where paused && shown: return .onceItRuns(L10n.t("FPS once you continue, the rest from the next start."))
         case .live where paused, .line where paused:
             return .onceItRuns(shown ? L10n.t("Shows up once you continue playing.") : L10n.t("Goes away once you continue playing."))
         case .live: return .ready

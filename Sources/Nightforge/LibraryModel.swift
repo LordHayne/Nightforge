@@ -177,7 +177,7 @@ final class LibraryModel: ObservableObject {
     struct SaveChoice: Identifiable {
         let id = UUID()
         let game: Game
-        /// The version played before, whose saves are newer.
+        /// The version played before, whose saves are newer or never came over.
         let from: Platform
         let newer: SaveTransfer.Newer
     }
@@ -4986,6 +4986,7 @@ final class LibraryModel: ObservableObject {
         let windowsDir = platform == .windows ? started : game.windowsLeftoverDir
         let macDir = platform == .mac ? started : nil
         let profileRules = await ProfileStore.shared.profile(for: appID)?.saves ?? []
+        let leftBehind = SaveTransfer.leftBehind(appID: appID, platform: platform)
         let (rules, places, newer) = await Task.detached(priority: .userInitiated) {
             let rules = SteamCatalog.saveRules(
                 appID: appID, steamRoot: SteamCatalog.hasAppInfo(steamRoot: MacSteam.root) ? MacSteam.root : Engine.steamRoot)
@@ -4994,12 +4995,12 @@ final class LibraryModel: ObservableObject {
             places.windowsInstall = windowsDir
                 ?? Engine.steamRoot.appendingPathComponent("steamapps/common/\(installDir)", isDirectory: true)
             places.macInstall = macDir ?? MacSteam.steamapps.appendingPathComponent("common/\(installDir)", isDirectory: true)
-            return (rules, places, SaveTransfer.newerElsewhere(to: platform, rules: rules, places: places))
+            return (rules, places, SaveTransfer.newerElsewhere(to: platform, rules: rules, places: places, leftBehind: leftBehind))
         }.value
         if let newer, await askSaveChoice(game, from: platform == .mac ? .windows : .mac, newer: newer) {
             let backup = SaveTransfer.backupFolder(game: game.name, platform: platform)
             do {
-                try await Engine.offMain { try SaveTransfer.takeNewer(to: platform, rules: rules, places: places, backup: backup) }
+                try await Engine.offMain { try SaveTransfer.takeNewer(to: platform, rules: rules, places: places, leftBehind: leftBehind, backup: backup) }
             } catch let error as SaveTransfer.PartlyTaken {
                 hintDuringStart(L10n.t("The newer save was copied over only in part (%@). The saves from before are in %@.",
                                        error.reason, error.backup.path))
@@ -5007,9 +5008,13 @@ final class LibraryModel: ObservableObject {
                 hintDuringStart(L10n.t("The newer save couldn't be copied over (%@). %@ starts with its own.", RosettaSupport.playerText(error), game.name))
             }
         }
-        _ = await Task.detached(priority: .userInitiated) {
+        let missed = await Task.detached(priority: .userInitiated) {
             SaveTransfer.beforeStart(appID: appID, platform: platform, rules: rules, places: places)
+            return SaveTransfer.isSwitch(appID: appID, platform: platform, places: places)  // still one: not all came over
         }.value
+        if missed {
+            hintDuringStart(L10n.t("The saves of the other version couldn't be copied, maybe there is no room left. %@ starts without them, and the next start tries again.", game.name))
+        }
     }
 
     /// Shows the choice and waits for it: true to go on with the other version's newer saves.

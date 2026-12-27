@@ -103,3 +103,17 @@ als die längste. Der Abend vom 25.12. in God of War gilt unverändert ab Minute
 - **Laufwerke:** Abziehen während der Kopie, eine wirklich volle Platte.
 - **Tests, die nur liefen:** Bei `EpicTest`, `GOGTest`, `ExternalDriveTest`, `MacVersionTest`, `CloudSavesTest`, `DownloadHintsTest`, `DownloadRateTest`,
   `GameWindowTest` und `GlassRulesTest` hat diesmal niemand ganz nachgelesen, ob sie prüfen, was sie behaupten.
+
+## Nachtrag 27.12.: alles seit dem Schlussaudit
+
+Ein unabhängiger Prüfer hat `33bcb80f..6e5265ac` gelesen (19 Code-Commits, 35 Dateien, dazu die neue Messzeile), ohne zu wissen, was wir erwarten. Kein schwerer Fund: kein Weg,
+auf dem Spielstände oder Einstellungen überschrieben werden, kein neuer Absturz im Spielprozess, Anti-Cheat-Spiele bleiben unberührt. Jeder Fund ist am Code nachgelesen.
+
+| Fund | Stand |
+|---|---|
+| **Kopie der Spielstände scheitert** (Platte voll) beim Wechsel zwischen Mac- und Windows-Version: Das Spiel startete leer, ohne ein Wort. Legte es dabei einen frischen Stand an, fragte später niemand mehr, weil der frische neuer ist. Die alten Stände lagen unberührt da. | Behoben: Ein Hinweis nennt es, und beim nächsten Start fragt Nightforge nach diesen Ordnern, egal welcher Stand neuer ist. `SaveTransferEdgeTest`, `freshSaveAfterAFailedCopy` |
+| **Langsam-Regel zählte ein Spiel im Hintergrund** (etwa ein Bild je Sekunde) als langsames Spielen. | Behoben: Unter 3 Bildern je Sekunde spielt niemand, und eine Zeile über 120 s unterbricht die Minute am Stück. `StartingValuesTest`. Wirkt heute bei keinem Spiel, weil noch keines leichtere Stufen hat. |
+| Dieselbe Regel markiert eine Sitzung auch, wenn nach der langsamen Minute vierzig gute kommen. | So gewollt (Heinzel 27.12.: „Eine Minute bei unter 15 fps reicht“): Die schwere Szene kommt wieder. Vor dem ersten Profil mit `whenSlow` prüfen, ob das Bauen von Shadern bei jedem Start darunterfällt. |
+| **Karte der Leistungsanzeige** versprach im angehaltenen Spiel die ganze Anzeige, es kommt aber nur die FPS-Zeile. | Behoben, eigener Satz. `HUDSwitchTest` |
+| **Messzeile:** In einem Spiel mit 30 Bildern galt jedes Bild als Hänger, die 40 Zeilen der Minute waren nach einer Sekunde weg. | Behoben: gemessen am üblichen Abstand der Minute davor. Nur mit dem Testschalter. |
+| **Speicherbudget auf Macs mit 8 und 16 GB:** Seit `ddfd3020` nennt Nightforge Metals ganze Arbeitsmenge, egal was macOS und das Spiel selbst brauchen. Für God of War auf 16 GB gerechnet rund 20 GB Bedarf, der Mac würde stark auslagern. Mit 24 GB ist es gemessen und gut. | **Offen, entscheidet Thomas.** Vorschlag: volle Menge ab 24 GB, darunter die Rechnung vom 25.12. (Mac minus macOS minus das Spiel selbst). Gegenüber 0.3.7 ist beides besser, dort nannte D3DMetal das Doppelte. |

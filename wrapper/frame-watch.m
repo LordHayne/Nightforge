@@ -21,7 +21,7 @@
 // - What the memory did in that minute, for this process and the Mac. A GPU that waits for memory brought back from the disk
 //   and one with too much to draw look the same in the times alone (God of War Ragnarök at 6 FPS, 25.12.2026).
 //
-// Every minute a line with the spread, and one for each frame over 50 ms, 40 a minute at most:
+// Every minute a line with the spread, and one for each frame that missed a beat (over 30 ms, and half as long again as the minute before had them), 40 a minute at most:
 //   [nightforge-frames] game: at 1766534472 60 s, 3580 frames, 95% 17, 99% 18, 99.9% 121 ms, longest 326 ms, over 25 ms 9, dropped 0, gpu 12.4 ms a frame, shaders 14 in 402 ms, asked 3581 times, 1% within 15, 99% within 18, 99.9% within 119, longest gap 320 ms, seen after 31 to 35 ms, waited 6.1 ms a frame, at most 17 ms, made ready in 0.4 ms a frame, memory: graphics 9120 MB of 13568, process 14950, free 1800, back from the disk 0, out to it 0 MB
 //   [nightforge-frames] game: at 1766534460 long 326 ms, asked for after 310 ms, gpu 12 ms, shaders 3 in 291 ms, longest 210 ms, back from the disk since the line before 0 MB
 
@@ -49,6 +49,7 @@ static nightforge_frame_times times, asks;  // between two frames shown, and bet
 static nightforge_frame_times lag;          // from asking for a frame to seeing it
 static Built sinceFrame, sinceLine;
 static double shownLast, askedLast, lineSince;
+static double usual;                       // milliseconds between two frames in the minute before: 33 in a game held to 30
 static double askLast, waited, waitedLongest;
 static double gpuUntil, gpuSinceFrame, gpuSinceLine;  // seconds
 static double kernelSinceLine;             // seconds macOS took to make the work ready, before the GPU began it
@@ -73,7 +74,7 @@ static void shown(double at, double asked) {
     if (at > asked) nightforge_frame_add(&lag, (at - asked) * 1000);
     if (gap > 0) {
         nightforge_frame_add(&times, gap);
-        if (gap > 30 && longLines++ < 40) {  // two beats of 60 Hz are 33 ms: one missed beat is what a player feels as a hitch
+        if (gap > 30 && gap > usual * 1.5 && longLines++ < 40) {  // two beats of 60 Hz are 33 ms: one missed beat is what a player feels as a hitch
             uint64_t in = nightforge_look_at_memory().swapped_in;
             oneLength = snprintf(one, sizeof one,
                 "[nightforge-frames] %s: at %ld long %.0f ms, asked for after %.0f ms, gpu %.0f ms, shaders %u in %.0f ms, longest %.0f ms, back from the disk since the line before %llu MB\n",
@@ -120,6 +121,7 @@ static void askedFor(double asked, double got) {
             swappedInLast ? (memory.swapped_in - swappedInLast) >> 20 : 0, swappedOutLast ? (memory.swapped_out - swappedOutLast) >> 20 : 0);
         swappedInLast = memory.swapped_in;
         swappedOutLast = memory.swapped_out;
+        usual = nightforge_frame_within(&times, 0.5);
         memset(&times, 0, sizeof times);
         memset(&asks, 0, sizeof asks);
         memset(&lag, 0, sizeof lag);
