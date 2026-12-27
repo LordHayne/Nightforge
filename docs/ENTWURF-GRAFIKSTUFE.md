@@ -165,6 +165,7 @@ Nicht gebaut. Sie ginge, aber nicht über diesen Weg:
 - **Live-Beweis:** erbracht am 24.12. (Abschnitt 4).
 - **Gemessen am 27.12. in der schweren Szene:** alles „Ultra“ 7 Bilder je Sekunde, alles „Ultra“ mit Tessellation „Low“ und TAA „Balanced“ 60. Der Eintrag trägt jetzt diese Werte
   (`PresetQuality=Custom`, sonst gelten die Einzelwerte nicht). Einzelheiten in `docs/TODO.md`, „God of War bricht in großen Szenen ein“.
+- **Entschieden (Thomas und Heinzel, 27.12.):** Diese Werte bleiben, auch wenn in schweren Sekunden zwei bis fünf Bilder je Sekunde einen Takt zu spät kommen. Gesenkt wird nur, wenn man eine Stelle sieht.
 - **Beide Grenzen zusammen** (die des Spiels und Nightforges, wie mit „Automatisch“): gemessen am 27.12. ab 21:21, so pünktlich wie eine allein.
 - Der Mechanismus geht in den Sammelbau, der Eintrag bleibt auf seinem Zweig und kommt erst mit oder nach 0.4.0 auf `main`.
 - **Entscheidung für Thomas:** die Grenze (M5, 16 Kerne, 24 GB, 1920×1080).
