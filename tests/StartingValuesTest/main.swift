@@ -500,14 +500,14 @@ struct StartingValuesTest {
         let written = world.text ?? ""
         // The file a start writes, byte for byte: the one to show by hand that the game takes a file of these lines alone
         // (docs/ENTWURF-GRAFIKSTUFE.md, section 4).
-        let expected = ["[Settings]", "AnsioQuality=High", "AtmosphereQuality=High", "FrameRateLimit=60", "LightingQuality=High", "ModelQuality=High",
-                        "OcclusionQuality=High", "PresetQuality=High", "ReflectionQuality=High", "ScalerMethod=AMD_FSR3", "ScalerQuality=Performance",
-                        "ShadowQuality=High", "TesselationQuality=High", "TextureQuality=High", ""].joined(separator: "\r\n")
-        check(written == expected && written.utf8.count == 298, "the file as it is written at a limit of 60: \(written)")
-        check(StartingValues.value(of: "PresetQuality", section: "Settings", in: written) == "High"
-              && StartingValues.value(of: "ScalerMethod", section: "Settings", in: written) == "AMD_FSR3"
-              && StartingValues.value(of: "ScalerQuality", section: "Settings", in: written) == "Performance"
-              && StartingValues.value(of: "FrameRateLimit", section: "Settings", in: written) == "60", "High, FSR 3 Performance, the screen's limit")
+        let expected = ["[Settings]", "AnsioQuality=Ultra", "AtmosphereQuality=Ultra", "FrameRateLimit=60", "LightingQuality=Ultra", "ModelQuality=Ultra",
+                        "OcclusionQuality=Ultra", "PresetQuality=Custom", "ReflectionQuality=Ultra", "ScalerMethod=SMS_TAA", "ScalerQuality=Balanced",
+                        "ShadowQuality=Ultra", "TesselationQuality=Low", "TextureQuality=Ultra", ""].joined(separator: "\r\n")
+        check(written == expected && written.utf8.count == 303, "the file as it is written at a limit of 60: \(written)")
+        check(StartingValues.value(of: "PresetQuality", section: "Settings", in: written) == "Custom"
+              && StartingValues.value(of: "TesselationQuality", section: "Settings", in: written) == "Low"
+              && StartingValues.value(of: "ScalerQuality", section: "Settings", in: written) == "Balanced"
+              && StartingValues.value(of: "FrameRateLimit", section: "Settings", in: written) == "60", "tessellation Low, or it falls to 7 FPS (27.12.2026); the single levels count with Custom only")
         // Nightforge's own limit at 120 Hz is 60 too, and the game takes 0 to 120.
         for rate in [50, 60, 75, 100, 120, 144, 165, 240] {
             let limit = GameOptions.standardFrameLimit(rate, lowPower: false)

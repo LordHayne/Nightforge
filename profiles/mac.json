@@ -89,7 +89,7 @@
   },
   "2322010": {
    "name": "God of War Ragnarök",
-   "note": "Tested 2026-12-24 on M5 Pro (16 GPU cores, 24 GB) with D3DMetal 3.0 at 1920x1080. Runs from Nightforge 0.4.0 on, which starts it as on a Steam Deck to get past Sony's runtime; the game then begins on its lowest graphics level. Measured: Low holds 60 FPS; High with FSR 3 Native 39 to 42, with FSR 3 Quality 55; High with lighting on Low and FSR 3 Performance held 60 for eight minutes. Before its first start with Nightforge the game gets High with FSR 3 Performance, on a Mac of that size or larger and a screen of up to 1920x1080 as the game sees it; everywhere else it keeps what it picks. A settings file that is there gets them only while it still says what the game wrote by itself.",
+   "note": "Tested 2026-12-24 and 2026-12-27 on M5 Pro (16 GPU cores, 24 GB) with D3DMetal 3.0 at 1920x1080. Runs from Nightforge 0.4.0 on, which starts it as on a Steam Deck to get past Sony's runtime; the game then begins on its lowest graphics level. Measured in its heaviest scene so far: everything on Ultra 7 FPS, High with tessellation on High at the full resolution 14 FPS, everything on Ultra but tessellation on Low 60 FPS with TAA Balanced. Tessellation is what tips it. Before its first start with Nightforge the game gets the last of these, on a Mac of that size or larger and a screen of up to 1920x1080 as the game sees it; everywhere else it keeps what it picks. A settings file that is there gets them only while it still says what the game wrote by itself.",
    "iniSettings": [
     {
      "root": "GameInstall",
@@ -119,18 +119,18 @@
       "FrameRateLimit": "0"
      },
      "values": {
-      "PresetQuality": "High",
-      "TextureQuality": "High",
-      "ModelQuality": "High",
-      "LightingQuality": "High",
-      "AnsioQuality": "High",
-      "ShadowQuality": "High",
-      "ReflectionQuality": "High",
-      "AtmosphereQuality": "High",
-      "OcclusionQuality": "High",
-      "TesselationQuality": "High",
-      "ScalerMethod": "AMD_FSR3",
-      "ScalerQuality": "Performance",
+      "PresetQuality": "Custom",
+      "TextureQuality": "Ultra",
+      "ModelQuality": "Ultra",
+      "LightingQuality": "Ultra",
+      "AnsioQuality": "Ultra",
+      "ShadowQuality": "Ultra",
+      "ReflectionQuality": "Ultra",
+      "AtmosphereQuality": "Ultra",
+      "OcclusionQuality": "Ultra",
+      "TesselationQuality": "Low",
+      "ScalerMethod": "SMS_TAA",
+      "ScalerQuality": "Balanced",
       "FrameRateLimit": "{frameLimit}"
      }
     }
