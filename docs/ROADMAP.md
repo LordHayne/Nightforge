@@ -95,7 +95,7 @@ bei Epic-Spielständen nach einem Umzug. Von 30 Fragen an Thomas sind 20 entschi
 - [ ] (ansehen) **Leistungsanzeige im laufenden Spiel sofort schalten**, auf jedem Grafikweg (`docs/TODO.md`). Auf D3DMetal am 26.12. mit einem Testfenster gezeigt, im Spiel noch nicht. Die Karte sagt jetzt, dass es sich beim Weiterspielen zeigt.
 - [ ] (später) **Grafikstufe vor dem ersten Start** (`claude/grafikstufe-04`, 24.12.): Ein Profil kann einem Spiel Startwerte in seine eigene Einstellungsdatei
       legen, einmal und nie über eine Wahl des Spielers, nur auf dem Mac und Schirm, für die sie gemessen sind. Gebaut und mit Tests; der Eintrag für
-      God of War (begann auf „Low“; „High“ mit FSR 3 „Performance“) liegt auf `claude/grafikstufe-eintrag-04`; dass das Spiel die Werte
+      God of War (begann auf „Low“; seit 27.12. „Ultra“ mit Tessellation „Low“, 60 statt 7 Bilder in der schweren Szene) liegt auf `claude/grafikstufe-eintrag-04`; dass das Spiel die Werte
       annimmt, ist am 24.12. gezeigt. Er kommt erst mit oder nach 0.4.0 in die Liste (`docs/ENTWURF-GRAFIKSTUFE.md`).
 - [ ] **Große Szenen ohne Einbruch** (Fernsehrunde 25.12., `claude/gow-leistung-04`): Die Ursache ist nicht gefunden. D3DMetal nannte den Spielen auf einem Mac mit 24 GB 36 GB Grafikspeicher und
       verzählte sich beim Verbrauch; Nightforge stellt beides richtig, am Startbild gemessen, in der Spielwelt noch nicht. Dazu ein Weg, nach einer zu langsamen Sitzung beim nächsten Start von selbst leichtere

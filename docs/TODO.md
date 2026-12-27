@@ -86,8 +86,27 @@ Ab 01:01 fiel God of War von 60 auf 28 bis 54 Bilder je Minute (Kampf gegen Thor
 - [ ] **„Am schnellsten“ auf einem 60-Hz-Fernseher ruckelt.** Es nimmt unsere Grenze weg und damit auch das erzwungene Vsync (`d3dmetal-pace.m`). God of War, 27.12. 21:01: 88 Bilder auf 60 Takte. Zu prüfen: Vsync dort immer halten.
 - [ ] **Dynamische Auflösung des Spiels** (`DynamicScalingMode=FPS_60` in `settings.ini`, heute „Off“) an derselben Stelle messen. Hilft sie, gehört sie in die Startwerte des Profils.
 - [ ] **1080p mit 120 Hz am Fernseher** statt 4K mit 60: Das Spiel zeichnet dort ohnehin 1920×1080, ein verspätetes Bild stünde 8 statt 17 ms zu lang. Lief am 24.12. über den DENON. Mit dem Kabelvergleich am 28.12. ansehen.
-- [ ] **Welche Stufe von „Ultra“ kippt?** Verdacht Licht, Schatten oder Reflexionen. Die Einzelwerte in `settings.ini` gelten nur bei „Benutzerdefiniert“: Unter „Ultra“ blieben sie unverändert auf „High“ und Licht „Low“ stehen. Was
+- [x] **Welche Stufe von „Ultra“ kippt? Die Tessellation** (Thomas 27.12. 21:14, von der Messung bestätigt), schwere Szene, 1920×1080:
+
+      | Einstellung | Bilder je Minute | GPU je Bild | GPU-Takt |
+      |---|---|---|---|
+      | alles „Ultra“, FSR „Leistung“ (bis 20:23:21) | 398 | 143,9 ms | nicht gemessen |
+      | Tessellation „Hoch“, Licht und Spiegelungen „Niedrig“, TAA und dann FSR nativ (bis 21:12:18) | 849 | 55,1 ms | 1620 MHz |
+      | alles „Ultra“, nur Tessellation „Niedrig“, TAA „Balanced“ (bis 21:15:18, 21:16:18, 21:17:18) | 3600, 3600, 3600 | 7,6 bis 8,0 ms | 1094, 908, 804 MHz |
+
+      Um 21:17:35 lud das Spiel die nächste Szene: 22 lange Bilder in drei Sekunden (längstes 217 ms, 573 neue Shader, bis 393 MB/s vom Laufwerk). Die Minute danach (bis 21:19:18) wieder 3602 Bilder ohne ein
+      spätes, dort aber am Höchsttakt (1611 MHz, 70 W): Reserve hat nicht jede Szene. Nicht gezeigt: ob „Mittel“ auch hält. Die Einzelwerte in `settings.ini` gelten nur bei „Benutzerdefiniert“; was
       hier früher aus ihnen über Thomas' Stufen geschlossen wurde, gilt deshalb nur für die Zeiten mit „Benutzerdefiniert“.
+- [ ] **Beide Grenzen zusammen messen.** Der gute Lauf hatte nur die Grenze des Spiels (60, VSync 1, Reflex an), Nightforges war aus („Am schnellsten“). Mit „Automatisch“ halten beide auf 60. Erst wenn
+      das ebenso ruhig ist, passt der Eintrag. Pünktlich war auch der Lauf mit unserer Grenze allein (2 späte Bilder je Minute), Thomas sah dort trotzdem Ruckeln; damals mit FSR „Leistung“.
+- [ ] **Ist Tessellation auf Apples GPU allgemein der teure Posten?** (Heinzel 27.12. 21:17, für die Nacht.) Belegt ist bisher ein Spiel. Stand vor dem Messen:
+      - D3DMetal 3.0: Die Szene des Selbsttests stürzt dort ab (unten, „Tessellation: DXMT 0.80 zeichnet nichts“), messen geht also nur mit Spielen. DXMT 0.80 zeichnet Tessellation im Selbsttest gar nicht, dort gibt es
+        nichts zu sparen; das wird erst mit 0.81 eine Frage.
+      - Zuerst God of War, dieselbe Stelle, nur die Tessellation in vier Stufen. Dann die Spiele auf der Platte mit so einem Regler: welche es sind, steht in ihren Einstellungsdateien.
+      - „Bei jedem Spiel vor dem ersten Start niedrig“ geht mit den Startwerten nicht ohne Profil: Datei, Name und erlaubte Werte sind in jedem Spiel andere. Zwei Wege wären allgemein, beide ungeprüft: für Unreal 4 eine Regel in
+        `Engine.ini` (den Weg gibt es schon für die Treiberwarnung, `clearUnrealDriverDenyList`; der Schalter ist noch zu belegen) und eine Obergrenze im Grafikweg selbst, wie Treiber sie für Tessellation anbieten.
+- [ ] (ansehen) **Speicher mit vollem Budget:** Das Spiel wuchs von 15,5 GB (20:58) auf 24,2 bis 24,5 GB (ab 21:12), der Mac hat 24. In einzelnen Minuten lagerte er bis 1964 MB aus, meist beim Umstellen der Grafik; in den ruhigen
+      Minuten danach nichts, zurückgeholt 9 bis 36 MB. Die guten Minuten liefen damit. Offen: eine lange Sitzung.
 - [ ] (ansehen) **Rote VRAM-Anzeige im Spiel (104 %):** kam von unserem Budget (11.520 MB, davon nimmt sich das Spiel drei Viertel). Jetzt 18.186 MB, dieselben 9071 MB wären rund 66 %. Nach dem Einspielen im Einstellungsmenü ablesen.
       Zu beobachten, weil das Spiel dann mehr Texturen halten darf und schon 18 von 24 GB belegt: „back from the disk“ und „out to it“ je Minute (am 27.12. auf „Hoch“ 18 bis 105 und 0 bis 190 MB). `iogpu.wired_limit_mb` höher
       zu setzen brauchte `sudo`: nicht eingebaut, nur notiert.
@@ -149,7 +168,7 @@ Ab 01:01 fiel God of War von 60 auf 28 bis 54 Bilder je Minute (Kampf gegen Thor
       Hogwarts Legacy: 2.893 Bilder mit, 2.900 ohne, GPU je 8,1 ms, Startbild gleich scharf. Das ist nur das Startbild: Ob Texturen in der Spielwelt länger unscharf bleiben, sieht man erst beim Spielen.
       Deliver Us Mars fragt nie nach dem Speicher, dort greift sie nicht. Elf Spielstände danach Byte für Byte gleich, `settings.ini` zurückgelegt (das Spiel schreibt Fensterlage und Größe selbst um).
 - [ ] **Die schwere Stelle, wenn Thomas dort weiterspielt:** Die Messung läuft im normalen Spiel mit und schreibt Speicher und Nachladen in `wine.log`. Danach entscheiden, ob Speicher oder Szene.
-      Ist es die Szene: einzeln eine Stufe tiefer, `ShadowQuality`, `AtmosphereQuality`, `ReflectionQuality`, `TesselationQuality` (`LightingQuality` steht schon auf „Low“).
+      Ist es die Szene: erledigt am 27.12., es ist die Tessellation (Abschnitt „God of War bricht in großen Szenen ein“).
       Die dynamische Auflösung des Spiels (`DynamicScalingMode`) ist kein Mittel: Am Titelbild blieb die GPU-Zeit mit und ohne sie gleich (15,5 und 15,4 ms, 24.12.), und sie stellt den Bildaufbau auf „Dynamic“ um. Der Eintrag `claude/grafikstufe-eintrag-04`
       („High“, auch das Licht) hat nach diesem Abend zu wenig Reserve und geht so nicht auf `main`.
 - [x] Das Knattern mitgemessen, am MacBook in Stereo (Abschnitt „God of War am TCL“). Am Fernseher mit 6 Kanälen steht die Messung noch aus.
@@ -484,10 +503,9 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
   - [x] Für welchen Mac: `"mac"` im Eintrag (Chip, Grafikkerne, Speicher, größter Schirm). Was der Mac nicht verrät, gilt als nicht erfüllt.
   - [x] Ältere Versionen (0.3.0 bis 0.3.7) überlesen Einträge im Spielordner; `once` an anderen Orten lehnt `build-profiles.py` ab, weil
         sie dort bei jedem Start gesetzt würden.
-  - [ ] **Eintrag für God of War** (eigener Zweig `claude/grafikstufe-eintrag-04`): „High“, FSR 3 „Performance“, Limit des Starts; ab M5 mit
-        16 Grafikkernen und 24 GB, Schirm bis 1920×1080. So spielte Thomas am 24.12. acht Minuten bei 59,9 bis 60,0 Bildern, nur das Licht
-        stand bei ihm auf „Low“: mit Licht auf „High“ noch messen. Der Eintrag zeigt das Spiel auch in 0.3.x als getestet, dort startet es
-        nicht: erst mit oder nach 0.4.0 auf `main`.
+  - [ ] **Eintrag für God of War** (eigener Zweig `claude/grafikstufe-eintrag-04`, 0a4ddd17): seit 27.12. alles „Ultra“, Tessellation „Low“, TAA „Balanced“, Limit des Starts; ab M5 mit
+        16 Grafikkernen und 24 GB, Schirm bis 1920×1080. So lief die schwere Szene mit 60 statt 7 Bildern. Die Reihe `StartingValuesTest` ist dafür angepasst, aber noch nicht gelaufen. Davor:
+        beide Grenzen zusammen messen (oben). Der Eintrag zeigt das Spiel auch in 0.3.x als getestet, dort startet es nicht: erst mit oder nach 0.4.0 auf `main`, mit Thomas' Ja.
   - [x] **Live** (Coordinator, 24.12. 20:27 bis 20:30): Das Spiel nimmt eine Datei mit nur diesen 13 Zeilen an und ergänzt den Rest, auch
         `DisplayMode=Fullscreen`. Ohne Datei schreibt es alles auf „Low“, `SMS_TAA`, `Native`, Limit 0: Das steht als `untouched` im
         Eintrag, damit auch eine unberührte Datei die Werte bekommt (Entwurf, Abschnitt 4).
