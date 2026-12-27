@@ -130,8 +130,7 @@
       "OcclusionQuality": "Ultra",
       "TesselationQuality": "Low",
       "ScalerMethod": "SMS_TAA",
-      "ScalerQuality": "Balanced",
-      "FrameRateLimit": "{frameLimit}"
+      "ScalerQuality": "Balanced"
      }
     }
    ]

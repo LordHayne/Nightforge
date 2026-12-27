@@ -30,6 +30,10 @@ typedef struct {
 // 0 where the Mac didn't tell enough.
 uint64_t nightforge_memory_budget(const nightforge_memory *now);
 
+// The budget to say after `before`: less at once, more only from 512 MB on. A game that holds just about a step's worth would else
+// be told 256 MB more and less by turns, every second.
+uint64_t nightforge_memory_settled(uint64_t before, uint64_t now);
+
 // DXGI_QUERY_VIDEO_MEMORY_INFO.
 typedef struct { uint64_t budget, usage, reservable, reserved; } nightforge_video_memory;
 

@@ -29,6 +29,20 @@ int main(void) {
     check(budget(16, 11.8, 12.1, 6) % (256 * MB) == 0, "in steps of 256 MB");
     check(budget(0, 17.75, 1, 1) == 0 && budget(24, 0, 1, 1) == 0, "a Mac that tells nothing: no budget");
 
+    // A game at the edge of a step: 16 GB, just about 6 GB for itself, a little more and a little less by turns.
+    uint64_t said = 0, first = 0;
+    int changes = 0;
+    for (int second = 0; second < 20; second++) {
+        uint64_t next = nightforge_memory_settled(said, budget(16, 11.8, second % 2 ? 12.01 : 11.99, 6));
+        if (said && next != said) changes++;
+        if (!first) first = next;
+        said = next;
+    }
+    check(first == 7 * GB && said == 7 * GB - 256 * MB && changes == 1, "at the edge of a step: down once, and it stays there");
+    check(nightforge_memory_settled(7 * GB, 6 * GB) == 6 * GB, "less is said at once");
+    check(nightforge_memory_settled(7 * GB, 7 * GB + 256 * MB) == 7 * GB && nightforge_memory_settled(7 * GB, 7 * GB + 512 * MB) == 7 * GB + 512 * MB, "more only from 512 MB on");
+    check(nightforge_memory_settled(0, 256 * MB) == 256 * MB, "nothing said yet: what it is now");
+
     // D3DMetal 3.0 on a Mac with 24 GB, 4 GB and 258 MB in use (measured 25.12.2026).
     nightforge_video_memory answer = {36372 * MB, 258 * MB, 36372 * MB, 258 * MB};
     check(nightforge_memory_right(&answer, 13 * GB, 4354 * MB), "3.0's answer changes");

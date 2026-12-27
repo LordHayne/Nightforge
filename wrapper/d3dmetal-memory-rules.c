@@ -14,6 +14,10 @@ uint64_t nightforge_memory_budget(const nightforge_memory *now) {
     return budget < now->working_set ? budget : now->working_set;
 }
 
+uint64_t nightforge_memory_settled(uint64_t before, uint64_t now) {
+    return now > before && now - before < 512 * MB && before ? before : now;
+}
+
 int nightforge_memory_right(nightforge_video_memory *answer, uint64_t budget, uint64_t graphics) {
     nightforge_video_memory before = *answer;
     // Only ever less than D3DMetal says: a version that knows better keeps its word.
