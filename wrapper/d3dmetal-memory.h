@@ -12,9 +12,9 @@ typedef struct {
     uint64_t graphics;     // what Metal has given it (currentAllocatedSize)
 } nightforge_memory;
 
-// What a game may plan with for its graphics on this Mac now: the Mac's memory without what macOS and the programs beside
-// the game need and without what the game holds for itself. Never over Metal's working set, never under half of it, in
-// steps of 256 MB so a game doesn't move its textures for every small change. 0 where the Mac didn't tell enough.
+// What a game may plan with for its graphics on this Mac: all that Metal recommends, as D3DMetal 4 says it. The game gets what
+// the Mac has (Thomas, 27.12.2026). Until then it was what macOS and the game's own memory left, 11.5 of 24 GB in God of War
+// Ragnarök: the game showed its graphics memory in red, 104 % full, at 60 FPS all the same. 0 where the Mac didn't tell.
 uint64_t nightforge_memory_budget(const nightforge_memory *now);
 
 // DXGI_QUERY_VIDEO_MEMORY_INFO.

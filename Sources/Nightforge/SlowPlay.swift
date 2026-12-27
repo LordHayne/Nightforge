@@ -24,6 +24,9 @@ enum SlowPlay {
     /// A game that holds this keeps up, whatever its limit or the screen: at 75, 100 or 144 Hz a limit of "60" becomes 75, 100 or
     /// 72, and a game held to 60 by its own menu would lose its good looks for nothing. Looks come before more than 60 frames.
     static let enough = 60
+    /// Under this many frames a second nobody plays on, and one minute of it in a row is enough: God of War Ragnarök stood at 6 to 7
+    /// right after loading, and the player changed the settings after 90 seconds (27.12.2026, god-of-war-1227.log).
+    static let crawl = 15.0
 
     /// The minute of steady play from which on a session counts as slow, nil for one that kept up. `rates`: one per minute
     /// (FramePacing.rates).
@@ -33,6 +36,22 @@ enum SlowPlay {
         for (minute, rate) in rates.enumerated() where rate > 0 && rate < Double(limit) * share {
             slow = slow.filter { minute - $0 < span } + [minute]
             if slow.count >= minutes { return minute + 1 }
+        }
+        return nil
+    }
+
+    /// The rate of a minute in a row under `crawl`, nil without one. Read from every line, not from whole minutes only: in a
+    /// game's first two the log has a line every ten seconds, and there it stood. A second without a frame is a pause or a
+    /// loading, as in FramePacing.rates.
+    static func crawled(in text: String, programs: Set<String>) -> Double? {
+        var frames = 0.0, played = 0.0
+        for period in FramePacing.logged(in: text, programs: programs) where period.seconds <= 120 {
+            let seconds = period.seconds - (period.slowest >= 1000 ? period.slowest / 1000 : 0)
+            guard seconds > 0 else { continue }
+            guard period.fps * period.seconds / seconds < crawl else { (frames, played) = (0, 0); continue }
+            frames += period.fps * period.seconds
+            played += seconds
+            if played >= 50 { return frames / played }
         }
         return nil
     }
@@ -61,9 +80,15 @@ enum SlowPlay {
         guard !session.held, session.limit > 0 else { return }
         let text = log?(session.mark) ?? GameLog.session(since: session.mark, file: session.log)
         let free = text.range(of: heldNote).map { String(text[..<$0.lowerBound]) } ?? text
-        let rates = FramePacing.rates(in: free, programs: Set(Engine.executables(in: installDir)))
+        let programs = Set(Engine.executables(in: installDir))
+        let rates = FramePacing.rates(in: free, programs: programs)
         guard let from = slowFrom(rates: rates, limit: session.limit) else {
-            if rates.count >= span { defaults.removeObject(forKey: slowKey(game)) }
+            if let rate = crawled(in: free, programs: programs) {
+                defaults.set(true, forKey: slowKey(game))
+                GameLog.note("Slow play: a minute at \(Int(rate)) FPS last time")
+            } else if rates.count >= span {
+                defaults.removeObject(forKey: slowKey(game))
+            }
             return
         }
         defaults.set(true, forKey: slowKey(game))

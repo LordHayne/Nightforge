@@ -187,12 +187,26 @@ struct StartingValuesTest {
         check(SlowPlay.slowFrom(rates: evening, limit: 60) == 42, "slow from its third slow minute on, 01:04: \(String(describing: SlowPlay.slowFrom(rates: evening, limit: 60)))")
         check(SlowPlay.slowFrom(rates: Array(evening.prefix(41)), limit: 60) == nil, "had it ended at 01:03, nothing: that long a cutscene or a loading may be")
         check(SlowPlay.slowFrom(rates: Array(evening.dropFirst(39)), limit: 60) == 3, "the fight alone, picked up again the next evening")
-        check(SlowPlay.slowFrom(rates: Array(evening.prefix(39)) + [10.2], limit: 60) == nil, "the cutscene alone, a single minute")
+        check(SlowPlay.slowFrom(rates: Array(evening.prefix(39)) + [10.2], limit: 60) == nil, "the cutscene alone, a single minute: not by this rule, but it crawls (below)")
         check(SlowPlay.slowFrom(rates: Array(repeating: 60, count: 20) + [31] + Array(repeating: 60, count: 20) + [44] + Array(repeating: 60, count: 20) + [38], limit: 60) == nil,
               "three slow minutes spread over an hour are loading, not the game")
         check(SlowPlay.slowFrom(rates: Array(repeating: 55, count: 40), limit: 60) == nil, "a little under it: FramePacing's matter")
         check(SlowPlay.slowFrom(rates: Array(evening.prefix(59)), limit: 30) == nil && SlowPlay.slowFrom(rates: evening, limit: 0) == nil && SlowPlay.slowFrom(rates: [], limit: 60) == nil,
               "over the limit, without one, nothing played")
+        // The same scene two days later, 27.12.2026: at 6 to 7 FPS from the moment the save was loaded, 60 again after the player had
+        // gone from "Ultra" to "High". All of it within the log's first two minutes, where a line stands for ten seconds.
+        let second = (try? String(contentsOfFile: "tests/StartingValuesTest/god-of-war-1227.log", encoding: .utf8)) ?? ""
+        let crawl = SlowPlay.crawled(in: second, programs: ["GoWR.exe"])
+        check(SlowPlay.slowFrom(rates: FramePacing.rates(in: second, programs: ["GoWR.exe"]), limit: 60) == nil && crawl.map { Int($0) } == 6,
+              "a minute at 6 FPS is enough: \(String(describing: crawl))")
+        check(SlowPlay.crawled(in: log, programs: ["GoWR.exe"]).map { Int($0) } == 10, "so is the cutscene of 25.12.")
+        check(SlowPlay.crawled(in: second, programs: ["Other.exe"]) == nil, "another program's lines don't count")
+        func tens(_ rates: [Double], slowest: Int = 150) -> String {
+            rates.map { "info:  [nightforge-d3dmetal] GoWR: \($0) FPS over 10 s, frames 16.7 ms on average, slowest \(slowest) ms" }.joined(separator: "\n")
+        }
+        check(SlowPlay.crawled(in: tens([6, 6, 6, 6, 60, 6, 6, 6, 6]), programs: ["GoWR.exe"]) == nil, "forty seconds twice, 60 between them: no minute in a row")
+        check(SlowPlay.crawled(in: tens([20, 20, 20, 20, 20, 20, 20]), programs: ["GoWR.exe"]) == nil, "20 FPS is the three minutes' matter")
+        check(SlowPlay.crawled(in: tens([1, 1, 1, 1, 1, 1, 1], slowest: 9000), programs: ["GoWR.exe"]) == nil, "a loading that hardly draws anything isn't play")
         // The limit stays where it was: more than half the evening held it, and 60 Hz has nothing between 60 and 30.
         let television = FramePacing.State(context: FramePacing.Context(refreshRate: 60, upscaling: true, graphics: .d3dmetal, highPower: true), ranWith: 60)
         check(FramePacing.next(television, rates: evening, standard: 60).limit == nil, "the evening doesn't halve the game to 30")
@@ -211,6 +225,9 @@ struct StartingValuesTest {
         }
         check(session("slow-read", log: lines), "read from the log at the next start")
         check(!session("slow-other", log: lines.replacingOccurrences(of: "] Slow:", with: "] Other:")), "another game's lines say nothing")
+        let crawling = second.replacingOccurrences(of: "] GoWR: ", with: "] Slow: ")
+        check(session("slow-crawl", log: crawling), "one minute at 6 FPS, read at the next start")
+        check(!session("slow-crawl-hot", log: SlowPlay.heldNote + "\n" + crawling), "not on a Mac that held back before")
         check(!session("slow-held", held: true, log: lines), "a Mac that was held back from the start says nothing about the game")
         // 120 FPS chosen, and played on a TV that shows 60: a steady 60 is all there is to see. And it is enough on any screen: a
         // limit of 60 becomes 75, 72 or 100 on some, and a game held to 60 by its own menu isn't slow there (final audit, C6).

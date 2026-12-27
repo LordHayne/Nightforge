@@ -20,7 +20,7 @@ Bei Thomas bleiben Lizenzen, Geld, öffentliche Texte und was seine Hände am Fe
 
 **Wirklich offen, nach Gewicht.** Bis auf eines (die Seite vor dem ersten Bild) braucht jedes den Fernseher, einen Spielstart oder Thomas' Ohren:
 
-1. God of War in großen Szenen: Ursache der 6 Bilder unbekannt (nächster Abschnitt), davon hängt der Eintrag mit der Grafikstufe ab.
+1. God of War in großen Szenen: Mit der Voreinstellung „Ultra“ 6 bis 7 Bilder, der Speicher ist nicht die Ursache (nächster Abschnitt). Offen, welche Stufe es ist; davon hängt der Eintrag mit der Grafikstufe ab.
 2. Ton am Receiver: Knattern in God of War, die Lücke von 100 ms, 7.1 (Abschnitte „Fernsehrunde am neuen Fernseher“ und „Engine-Fixes“).
 3. Blasses Bild am TCL: nach dem Kabelwechsel am 28.12. (`FERNSEHER-VERGLEICH.md`).
 4. Direct am Fernseher messen, OpenGL-Spiele nach 0.4.0; dazu die Testnacht über alle Spiele.
@@ -64,12 +64,32 @@ fragen) folgen als eigene 0.4.x. Die 40 geprüften Spiele aus `ENTWURF-SMARTER-S
 
 Ab 01:01 fiel God of War von 60 auf 28 bis 54 Bilder je Minute (Kampf gegen Thor), in der Zwischensequenz danach auf rund 6. Vorher 40 Minuten fast ohne langes Bild.
 
+**Fernsehrunde 27.12. ab 20:20 (56e4de61), dieselbe Szene, sofort nach dem Laden des Spielstands:**
+- Gemessen: 398 Bilder in der Minute bis 20:23:21, 143,9 ms GPU je Bild. Um 20:23:56 stellte Thomas die Voreinstellung von „Ultra“ auf „Niedrig“, um 20:25:03 auf „Hoch“. Seit 20:24:38 kein langes Bild mehr, 60 Bilder,
+  auf „Hoch“ mit 15,5 ms GPU. Zwischen langsam und schnell wechselte auch die Szene: Ob „Hoch“ am Feuer reicht, ist noch nicht gezeigt.
+- [x] **Der Speicher macht die 7 Bilder nicht.** In der langsamen Minute waren 7787 MB Grafikspeicher belegt, 90 % dessen, was das Spiel sich erlaubt (drei Viertel des Budgets); in den schnellen danach 9071 MB, 104 %. Am 25.12. gab
+      es unsere Richtigstellung noch nicht (sie entstand um 01:36), das Spiel bekam 36 GB genannt, und dieselbe Szene brauchte 150 bis 167 ms je Bild.
+- [x] **Die GPU war beschäftigt, sie wartete nicht auf das Spiel.** Der Treiber zählt die Rechenzeit je Programm (`ioreg`, `AGXAccelerator`, `accumulatedGPUTime`): 408,6 s um 20:29:37, unsere Minuten ergeben samt der langsamen 395 s.
+      Offen: Ob sie dabei auf den Arbeitsspeicher wartet. Das zeigt nur die Leistung, und die wurde in der Szene nicht mitgeschrieben (Stichprobe im Notizordner, `fernsehrunde-1227/stichprobe.py`).
+- **Kleines Feuer, 20:38** („Benutzerdefiniert“, Licht und Reflexionen niedrig, Rest hoch): Thomas sieht Ruckeln, das Protokoll nur einen verpassten Takt in der Minute bis 20:39:21 und keinen in der davor. GPU 14,3 bis 15,1 ms von 16,7.
+      Die 10.914 Shader der Minute bis 20:38:21 hielten kein Bild auf. „back from the disk 625 MB“ beim Bild um 20:36:22 war die Summe seit dem vorigen langen Bild zwölf Minuten zuvor, nicht dieses Bild; die Zeile sagt das jetzt, und sie
+      nennt auch einzelne verpasste Takte (33 ms). Mit Schatten auf „Mittel“ ab 20:41:18 sieht Thomas es weiter; das Protokoll bis 20:43:21 höchstens einen verpassten Takt je Minute, GPU 12,5 und 14,9 ms.
+      Offen: Stockt das ganze Bild oder nur die Flammen? Gemessen wird nur, wann ein Bild erscheint, nicht ob die Bewegung darin gleichmäßig ist.
+- [ ] **Welche Stufe von „Ultra“ kippt?** Verdacht Licht, Schatten oder Reflexionen. Die Einzelwerte in `settings.ini` gelten nur bei „Benutzerdefiniert“: Unter „Ultra“ blieben sie unverändert auf „High“ und Licht „Low“ stehen. Was
+      hier früher aus ihnen über Thomas' Stufen geschlossen wurde, gilt deshalb nur für die Zeiten mit „Benutzerdefiniert“.
+- [ ] (ansehen) **Rote VRAM-Anzeige im Spiel (104 %):** kam von unserem Budget (11.520 MB, davon nimmt sich das Spiel drei Viertel). Jetzt 18.186 MB, dieselben 9071 MB wären rund 66 %. Nach dem Einspielen im Einstellungsmenü ablesen.
+      Zu beobachten, weil das Spiel dann mehr Texturen halten darf und schon 18 von 24 GB belegt: „back from the disk“ und „out to it“ je Minute (am 27.12. auf „Hoch“ 18 bis 105 und 0 bis 190 MB). `iogpu.wired_limit_mb` höher
+      zu setzen brauchte `sudo`: nicht eingebaut, nur notiert.
+- [x] **Eine Minute unter 15 Bildern reicht jetzt als „zu langsam“** (`SlowPlay.crawled`, entschieden von Heinzel, 27.12.). Heute hätte die alte Regel nichts gemerkt: Sie brauchte drei Minuten und zählte die 10-Sekunden-Zeilen der ersten
+      zwei Minuten gar nicht. Das Protokoll liegt als `god-of-war-1227.log` bei den Tests. Weiter ohne Wirkung, solange kein Profil leichtere Werte nennt.
+- [ ] (später) Nach einer langsamen Sitzung einmal fragen, ob es eine Stufe tiefer gehen soll, wenn der Spieler selbst gewählt hat. Entscheiden Heinzel und Thomas nach 0.4.0.
+
 - [ ] (ansehen) **Belegt: D3DMetal 3.0 sagt den Spielen Falsches über den Grafikspeicher.** Eigene Probe in einem Wegwerf-Prefix, Mac mit 24 GB: Budget 36,4 GB (Metals
       Arbeitsmenge doppelt gezählt), der Verbrauch ist auf 32 Bit abgeschnitten und beginnt alle 4 GB wieder bei 0. God of War rechnet jedes Bild
       `0,75 × Budget − übriger Verbrauch` für seine Texturen, höchstens 8 GB (im Programmtext gelesen): Mit diesen Zahlen kommt immer der Höchstwert heraus, egal wie
       voll der Mac ist. D3DMetal 4.0b3 zählt den Verbrauch richtig (Programmtext).
-      **Behoben** in `wrapper/d3dmetal-memory.m`, für jedes Spiel auf D3DMetal ohne Anti-Cheat: der wahre Verbrauch, und als Budget das, was der Mac nach macOS und dem
-      eigenen Speicher des Spiels übrig hat, nie über Metals Arbeitsmenge und nie unter ihrer Hälfte. In der Probe 18,2 GB, der Verbrauch zählt über 4 GB weiter. Weg zurück:
+      **Behoben** in `wrapper/d3dmetal-memory.m`, für jedes Spiel auf D3DMetal ohne Anti-Cheat: der wahre Verbrauch, und als Budget Metals Arbeitsmenge (18.186 MB auf diesem Mac), wie es auch D3DMetal 4 nennt.
+      Bis zum 27.12. zog Nightforge davon ab, was macOS und das Spiel selbst brauchen (11.520 MB in God of War). Thomas entschied am 27.12. um 20:43: alles, was der Mac hergibt. Weg zurück:
       `d3dmetal.memory` = false. Reihe `D3DMetalMemoryTest`. In God of War und Hogwarts Legacy am Startbild gelaufen (unten), in einer Spielwelt noch nicht. Auf 4.0b3 lief auch die Probe nicht.
 - [ ] **Nicht belegt: dass der volle Speicher die 6 Bilder gemacht hat.** Dafür spricht der steigende Auslagerungsspeicher (2,1 auf 2,5 GB). Dagegen spricht, dass die GPU-Zeit fast
       so lang war wie das Bild (153 bis 161 von 150 bis 167 ms): So sieht auch eine Szene aus, die zu teuer ist. Beides kann zusammenkommen. Netzteil (100 W, Akku blieb bei 80 %)
@@ -237,6 +257,10 @@ Der Konsolenmodus kam sofort und „sieht vom feinsten aus“ (15:54). Seine Bef
         rund 40 ms, fehlt Ton. In einer Szene mit 6 Bildern je Sekunde wäre das oft der Fall. **Vermutung:** Knattern und Einbrüche haben dieselbe Ursache. Belegt ist es nicht.
       - **Zu klären am Fernseher:** eine Minute mit Tonprotokoll, wenn es knattert. Anleitung und Leseskript im Notizordner, `ton/MESSUNG-GOW-TON.md` und `ton/tonprotokoll.py` (rechnet Lücken aus, die
         Wine nicht meldet). Lücken: dann einen größeren Puffer in unserem `winecoreaudio` bauen. Keine Lücken: nichts an Wine ändern.
+      - **27.12. 20:26: Die Stimme kommt von rechts hinten** (Thomas). Am Mac ist nichts verändert: 6 Kanäle, 48 kHz, seine Zuordnung Ls Rs L R LFE C, das Spiel gibt sie direkt aus, die HDMI-Tonverbindung steht seit 20:20:33.
+        **Vermutung:** Die Kanäle kommen am DENON einmal in der üblichen Reihenfolge an (L R LFE C Ls Rs) und einmal um zwei verschoben. Am 23.12. waren sie verschoben, dafür stimmt die Zuordnung; heute liegt die Mitte auf Kanal 6, und
+        der ist in der üblichen Reihenfolge rechts hinten. macOS hat nichts zurückgesetzt (gelesen 20:27 und 20:33). Es öffnet den DENON beim Anstecken mit 8 Kanälen und stellt 0,1 s später auf 6; ob ein Hin und Her
+        zwischen 8 und 6 die Reihenfolge richtet, prüft Thomas nach dem Spielen. Erkennen kann Nightforge die Verschiebung nicht, der Mac meldet an guten und schlechten Tagen dasselbe. Dann landet vorne links im Tieftöner, das könnte auch „leise und nur Knattern“ vom 24.12. sein. Nicht belegt, bei Thomas angefragt.
       - **Gefragt bei Thomas:** was um 16:55 umgestellt wurde und was dort jetzt steht; ob im Audio-MIDI-Setup der Testton jeder der sechs Boxen aus der richtigen Box kommt.
 - [x] **Wine verlängert die Namen getrennter Tongeräte bei jedem Start** (gefunden und behoben 25.12., `SoundDeviceNames`). Jedes Programm, das Ton öffnet, setzt um den gespeicherten Namen noch einmal
       „Speakers (…)“: beim Astro A50 775-mal, 10.000 Zeichen, beim ASUS-Monitor 750-mal. Verbundene Geräte haben ihren richtigen Namen. In Wine 11.0 selbst und in unseren Patches kommt das nicht vor, es

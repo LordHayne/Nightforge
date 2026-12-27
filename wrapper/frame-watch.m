@@ -19,7 +19,7 @@
 //
 // Every minute a line with the spread, and one for each frame over 50 ms, 40 a minute at most:
 //   [nightforge-frames] game: at 1766534472 60 s, 3580 frames, 95% 17, 99% 18, 99.9% 121 ms, longest 326 ms, over 25 ms 9, dropped 0, gpu 12.4 ms a frame, shaders 14 in 402 ms, asked 3581 times, 99% within 18, 99.9% within 119, longest gap 320 ms, waited 6.1 ms a frame, at most 17 ms, made ready in 0.4 ms a frame, memory: graphics 9120 MB of 13568, process 14950, free 1800, back from the disk 0, out to it 0 MB
-//   [nightforge-frames] game: at 1766534460 long 326 ms, asked for after 310 ms, gpu 12 ms, shaders 3 in 291 ms, longest 210 ms, back from the disk 0 MB
+//   [nightforge-frames] game: at 1766534460 long 326 ms, asked for after 310 ms, gpu 12 ms, shaders 3 in 291 ms, longest 210 ms, back from the disk since the line before 0 MB
 
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
@@ -67,10 +67,10 @@ static void shown(double at, double asked) {
     double gap = shownLast ? (at - shownLast) * 1000 : 0;
     if (gap > 0) {
         nightforge_frame_add(&times, gap);
-        if (gap > 45 && longLines++ < 40) {  // three beats of 60 Hz are 50 ms, give or take
+        if (gap > 30 && longLines++ < 40) {  // two beats of 60 Hz are 33 ms: one missed beat is what a player feels as a hitch
             uint64_t in = nightforge_look_at_memory().swapped_in;
             oneLength = snprintf(one, sizeof one,
-                "[nightforge-frames] %s: at %ld long %.0f ms, asked for after %.0f ms, gpu %.0f ms, shaders %u in %.0f ms, longest %.0f ms, back from the disk %llu MB\n",
+                "[nightforge-frames] %s: at %ld long %.0f ms, asked for after %.0f ms, gpu %.0f ms, shaders %u in %.0f ms, longest %.0f ms, back from the disk since the line before %llu MB\n",
                 name, (long)time(NULL), gap, (asked - askedLast) * 1000, gpuSinceFrame * 1000, sinceFrame.count, sinceFrame.all, sinceFrame.longest,
                 swappedInLong ? (in - swappedInLong) >> 20 : 0);
             swappedInLong = in;
