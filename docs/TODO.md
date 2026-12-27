@@ -516,6 +516,16 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
   - [ ] **Eintrag für God of War** (eigener Zweig `claude/grafikstufe-eintrag-04`, 0a4ddd17): seit 27.12. alles „Ultra“, Tessellation „Low“, TAA „Balanced“, Limit des Starts; ab M5 mit
         16 Grafikkernen und 24 GB, Schirm bis 1920×1080. So lief die schwere Szene mit 60 statt 7 Bildern. Die Reihe `StartingValuesTest` ist dafür angepasst, aber noch nicht gelaufen. Beide
         Grenzen zusammen sind gemessen (oben). Der Eintrag zeigt das Spiel auch in 0.3.x als getestet, dort startet es nicht: erst mit oder nach 0.4.0 auf `main`, mit Thomas' Ja.
+  - [ ] (später) **Startwerte je Chipklasse** (Thomas 27.12. 21:41: „Dafür sollte die Automatik ja sein: Chip erkennen und Einstellungen anpassen.“). Heute kennt ein Eintrag nur eine Schwelle: Ab dem genannten
+        Mac gelten die Werte, darunter schreibt Nightforge nichts, und das Spiel behält seine eigene Wahl (God of War: alles „Low“, TAA „Native“). Zu tun:
+    - [ ] Mehrere Stufen für dieselbe Datei. Das geht heute nicht: Passt der erste Eintrag nicht zum Mac, gilt die Datei schon als angesehen, und der zweite kommt nie dran
+          (`StartingValues.doneKey`, `apply`). Es muss die größte passende Stufe gelten, einmal, mit Reihe in `StartingValuesTest`. Ältere Versionen (0.3.x) dürfen daran nicht scheitern.
+    - [ ] Bezugspunkt God of War: M5 Pro, 16 Grafikkerne, 24 GB, 1920×1080 (oben). Darunter stufenweise: erst Auflösung und Hochrechnen (TAA/FSR), dann Schatten, Licht und Spiegelungen. Tessellation in God of
+          War überall „Low“. Bei 8 und 16 GB zusätzlich die Texturen, weil das Spiel hier 8,3 GB Grafikspeicher und 17 GB insgesamt brauchte.
+    - [ ] Klassen nach Grafikkernen, Generation und Speicher, nicht nach dem Namen: Pro und Max stecken in der Zahl der Kerne. `Mac` liest alle drei schon.
+    - [ ] Die Langsam-Regel (`whenSlow`) senkt danach eine Stufe je langer, zu langsamer Sitzung. Gebaut, aber noch kein Spiel hat Stufen dafür. Sie geht nur nach unten: Ein zu vorsichtiger Start bleibt zu vorsichtig.
+    - [ ] Belege: Gemessen ist nur der M5 Pro. AppleGamingWiki nennt bei 793 von 1389 Spielen einen Chip, aber selten Bildrate und Einstellungen; für God of War „perfect“ auf M1 Pro und M3 Pro unter CrossOver,
+          ohne beides. Kleinere Klassen sind also geschätzt, bis jemand sie misst, und so stehen sie auch im Eintrag. Keine Telemetrie.
   - [x] **Live** (Coordinator, 24.12. 20:27 bis 20:30): Das Spiel nimmt eine Datei mit nur diesen 13 Zeilen an und ergänzt den Rest, auch
         `DisplayMode=Fullscreen`. Ohne Datei schreibt es alles auf „Low“, `SMS_TAA`, `Native`, Limit 0: Das steht als `untouched` im
         Eintrag, damit auch eine unberührte Datei die Werte bekommt (Entwurf, Abschnitt 4).
