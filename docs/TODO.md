@@ -104,9 +104,14 @@ Ab 01:01 fiel God of War von 60 auf 28 bis 54 Bilder je Minute (Kampf gegen Thor
 - [ ] **Ist Tessellation auf Apples GPU allgemein der teure Posten?** (Heinzel 27.12. 21:17, für die Nacht.) Belegt ist bisher ein Spiel. Stand vor dem Messen:
       - D3DMetal 3.0: Die Szene des Selbsttests stürzt dort ab (unten, „Tessellation: DXMT 0.80 zeichnet nichts“), messen geht also nur mit Spielen. DXMT 0.80 zeichnet Tessellation im Selbsttest gar nicht, dort gibt es
         nichts zu sparen; das wird erst mit 0.81 eine Frage.
-      - Zuerst God of War, dieselbe Stelle, nur die Tessellation in vier Stufen. Dann die Spiele auf der Platte mit so einem Regler: welche es sind, steht in ihren Einstellungsdateien.
-      - „Bei jedem Spiel vor dem ersten Start niedrig“ geht mit den Startwerten nicht ohne Profil: Datei, Name und erlaubte Werte sind in jedem Spiel andere. Zwei Wege wären allgemein, beide ungeprüft: für Unreal 4 eine Regel in
-        `Engine.ini` (den Weg gibt es schon für die Treiberwarnung, `clearUnrealDriverDenyList`; der Schalter ist noch zu belegen) und eine Obergrenze im Grafikweg selbst, wie Treiber sie für Tessellation anbieten.
+      - God of War gilt als belegt, Startwert „Niedrig“; die vier Stufen werden nicht nachgemessen, und Thomas' Spielstände werden nicht geladen (Heinzel, 27.12.). Gemessen wird mit den anderen Spielen auf der Platte,
+        die so einen Regler haben und ohne Spielstand auskommen: welche es sind, steht in ihren Einstellungsdateien.
+      - **Warum sie teuer sein kann:** D3DMetal zeichnet sie nicht mit Metals eigenem Tessellator, es bildet ihn in Shadern nach und legt alle Stufen auf Mesh-Shader. Apple sagt es selbst (WWDC23 10124: „mapping them to Mesh
+        Shaders“, samt dem Tessellator), im Programmtext von 3.0 und 4.0b3 stehen `irconverter_tessellator` und `drawMeshThreadgroups`. Das gilt für jedes Spiel auf D3DMetal. Wie viel es kostet, ist nur bei God of War gemessen.
+      - „Bei jedem Spiel vor dem ersten Start niedrig“ geht mit den Startwerten nicht ohne Profil: Datei, Name und erlaubte Werte sind in jedem Spiel andere. Zwei Wege wären allgemein, beide ungeprüft:
+        - **Obergrenze im Grafikweg:** Die Shader tragen eine Stellgröße `max_tessellation_factor_fc` (Metal-Funktionskonstante, in 3.0 und 4.0b3). Nightforge greift dort schon ein (`d3dmetal-pace.m`) und könnte sie beim
+          Übersetzen senken. Offen ist, ob sie den Faktor begrenzt oder nur Puffer bemisst; dann fehlten Flächen. Apples Handbuch zum Konverter dafür noch lesen. Nie bei Spielen mit Cheat-Schutz.
+        - **Regel für Unreal 4** in `Engine.ini`: Den Weg gibt es schon für die Treiberwarnung (`clearUnrealDriverDenyList`), der Schalter ist noch zu belegen, am besten im Programmtext eines Spiels.
 - [ ] (ansehen) **Speicher mit vollem Budget:** In der Sitzung mit vielem Umstellen der Grafik wuchs das Spiel von 17,7 (21:03) auf 24,5 GB (21:12), der Mac hat 24; in einzelnen Minuten lagerte er bis 1964 MB aus. Nach dem Neustart
       mit denselben Endwerten („Ultra“, Tessellation „Niedrig“) sind es 17 GB, Grafik 8,3 statt 11,9 GB. Vermutlich behält das Spiel nach einem Wechsel Altes. Offen: eine lange Sitzung ohne Umstellen.
 - [ ] (ansehen) **Rote VRAM-Anzeige im Spiel (104 %):** kam von unserem Budget (11.520 MB, davon nimmt sich das Spiel drei Viertel). Jetzt 18.186 MB, dieselben 9071 MB wären rund 66 %. Nach dem Einspielen im Einstellungsmenü ablesen.
