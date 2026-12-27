@@ -2,13 +2,13 @@
 
 ## Thomas, am Fernseher
 
-Fernsehrunde vom 27.12. ab 20:20, eingespielt 56e4de61, ab 20:54 ddfd3020. Sechs Schritte, fünf erledigt.
+Fernsehrunde vom 27.12. ab 20:20, eingespielt 56e4de61, ab 20:54 ddfd3020. Alle sechs Schritte erledigt.
 
 - [x] **1. God of War:** Das Ruckeln am Feuer kam von der Tessellation. Alles „Ultra“, nur sie auf „Niedrig“: 60 statt 7 Bilder. „Leistungsanzeige“ geht im laufenden Spiel sofort an und aus.
 - [x] **2. Rundgang mit dem Stick:** in Ordnung.
 - [x] **3. Palworld zum ersten Mal:** Steams Lizenz mit dem Touchpad des Controllers bestätigt, ohne Maus. Das Bild kam.
 - [x] **4. Konsolenmodus aus:** einwandfrei.
-- [ ] **5. Vom 24.12., nur sagen:** Sahen Eröffnung, Karte im Spiel und die Rückkehr zur Startseite gut aus?
+- [x] **5. Eröffnung, Karte im Spiel, Rückkehr zur Startseite:** Eröffnung einwandfrei. Thomas: „Es sieht jetzt alles fertiger aus, viel runder.“
 - [x] **6. Schlafen legen und mit der PS-Taste wecken:** klappt.
 
 **Ab Montag, 28.12.:** neue Kabel anstecken, dann vergleichen wir das blasse Bild.
