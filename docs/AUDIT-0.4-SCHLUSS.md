@@ -126,3 +126,6 @@ auf dem Spielstände oder Einstellungen überschrieben werden, kein neuer Abstur
 | Unter 24 GB konnte das Budget an einer 256-MB-Stufe jede Sekunde springen. | mittel | Behoben: weniger sofort, mehr erst ab 512 MB, mit Test. |
 | Die Uhr wurde vor dem letzten Zeitpunkt gelesen. | niedrig | Behoben, Reihenfolge getauscht. |
 | 0.3.x zeigt God of War als getestet, sobald die Liste unterschrieben ist. | niedrig | Reihenfolge steht in `docs/TODO.md` („Profilliste vor dem Tag“). |
+
+**Nachtrag 28.12.:** Der erste GitHub-Lauf über den ganzen Stand (macOS 26, englisch) war in 5 von 184 Reihen rot. Eine davon zeigte einen echten Fehler, `PadFocus.unregister` (siehe `docs/TODO.md`, Release
+0.4.0), vier hingen am Test selbst. Lehre: Vor dem nächsten Release den Zweig früher auf GitHub laufen lassen (`gh workflow run ci.yml --ref`), der Mac hier hat macOS 27 und Deutsch.

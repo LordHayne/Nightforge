@@ -34,7 +34,7 @@ struct PadGuideTest {
             check(false, "the controller tip is there")
         }
         for playstation in [true, false] {
-            check(tips["menu-button"]?.text(playstation).contains(L10n.t("Updates")) == true, "the tip says what Y does with open updates")
+            check(tips["menu-button"]?.text(playstation).localizedCaseInsensitiveContains("updates") == true, "the tip says what Y does with open updates")
         }
         check(PadPart.y.meaning.contains(L10n.t("Updates")) || PadPart.y.meaning.contains("updates"),
               "and so does Settings' list of every button: \(PadPart.y.meaning)")

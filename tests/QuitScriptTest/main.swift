@@ -126,12 +126,13 @@ struct QuitScriptTest {
                 environment["FAKE_PS_LATER"] = later.path
                 environment["FAKE_SWITCH"] = String(switchAfter)
             }
-            let outcome = Subprocess.run("/bin/bash", [script.path, wine.path, prefix.path, macSteamapps, macSteam ? "1" : "0", app ?? self.app,
-                                                       quitting == 0 ? "" : String(quitting), "1",
-                                                       lastGame.map(String.init) ?? "0", "", "", restart ? "1" : "0"]
-                                                       + (gameAtQuit.map { [$0 ? "1" : "0"] } ?? (macGames.isEmpty ? [] : ["1"]))
-                                                       + (macGames.isEmpty ? [] : [macGames.joined(separator: "\n")]),
-                                         environment: environment, timeout: 60)
+            // In steps: as one expression it took the compiler on GitHub's Mac too long, and the series didn't build there.
+            var arguments: [String] = [script.path, wine.path, prefix.path, macSteamapps, macSteam ? "1" : "0", app ?? self.app]
+            arguments += [quitting == 0 ? "" : String(quitting), "1"]
+            arguments += [lastGame.map(String.init) ?? "0", "", "", restart ? "1" : "0"]
+            if let gameAtQuit { arguments.append(gameAtQuit ? "1" : "0") } else if !macGames.isEmpty { arguments.append("1") }
+            if !macGames.isEmpty { arguments.append(macGames.joined(separator: "\n")) }
+            let outcome = Subprocess.run("/bin/bash", arguments, environment: environment, timeout: 60)
             let calls = ((try? String(contentsOf: log, encoding: .utf8)) ?? "").split(separator: "\n").map(String.init)
             return (calls, outcome.status, outcome.timedOut)
         }

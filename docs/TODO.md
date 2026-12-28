@@ -65,7 +65,11 @@ fragen) folgt als eigene 0.4.x, VR wird das Hauptthema von 0.5 (Thomas 27.12.). 
       Für kleine Macs gerechnet, nicht auf einem gemessen. `D3DMetalMemoryTest` lässt den Weg auf diesem Mac laufen, mit angehobener Schwelle.
 - [ ] (Release) **Profilliste vor dem Tag:** Die Startwerte für God of War stehen in `profiles/mac.json` und kommen erst mit der neu gebauten `profiles.json` in die App (PR 40, der Lauf startet nach dem Merge von selbst). Reihenfolge: Merge, PR 40
       neu gebaut ansehen (Eintrag `2322010` mit `iniSettings`), mergen, Thomas unterschreibt, dann erst der Tag. Kurz vor dem Release, weil 0.3.x das Spiel sonst als getestet zeigt, es dort aber nicht startet.
-- [ ] (Release) Volle Kette, Probelauf von `release.yml`, dann Thomas' Ja zu Push, Merge und Tag.
+- [ ] (Release) Reihenfolge seit 28.12.: PR 66 mergen (Thomas: „Ja, so machen“, sobald „Build and test“ grün ist), die Bot-PRs mit `way-check.exe` und `game-start.exe` mergen,
+      dann der Probelauf von `release.yml` auf `main` (vorher bricht er ab, weil die beiden Programme fehlen), dann Thomas' Ja zum Tag.
+- [x] **Absturz unter macOS 26, wenn ein Fenster mit der hervorgehobenen Taste verschwindet** (GitHub-Lauf 28.12. 01:08, `ModelFlowsTest`, „Simultaneous accesses“): `PadFocus.unregister` meldete die
+      Änderung mitten in SwiftUIs Abbau. Die Hervorhebung geht jetzt einen Moment später. Im Code seit 26.10., also auch in 0.3.7; bei Spielern nicht belegt. macOS 27 ließ es durchgehen, darum fiel es
+      hier nie auf. `PadFocusTest` prüft beides, ohne die Korrektur rot. Dazu vier Tests, die nur auf GitHubs Mac scheiterten (englische Sprache, langsamer Übersetzer, virtuelle Grafik).
 - [x] **Spielstarts mit `f3719e7b` am MacBook-Display** (27.12. 23:16 bis 23:27): sieben von sieben mit Bild, Einzelheiten in `docs/RELEASE-0.4.0-LIVE.md`. Valheim ließ der Test aus
       (einmalige Suche nach alten Spielständen beim nächsten Mac-Start), es bleibt für einen normalen Start durch Thomas.
 - [ ] (später) **Der Bericht des Spieletests nennt für D3DMetal „keins möglich (verlangt: 60 FPS)“** (`GameTestMeasure.swift`), obwohl das Limit dort seit dem eigenen Taktgeber gilt
