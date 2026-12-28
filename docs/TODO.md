@@ -5810,6 +5810,9 @@ pixelgleich mit vorher, außer den Korrekturen unten. In der echten App prüfen:
     - [ ] Entscheiden: Spiele, die schon in der Bibliothek sind, kennzeichnen (`OwnedGames`) oder weglassen.
     - [ ] Epic-Spiele bekommen nur die Anti-Cheat-Liste, noch kein Profil: dafür braucht `ProfileStore` einen Zugriff nach Namespace.
     - [ ] Die Karte auf der Startseite (`EpicFreeModel`) und „Entdecken“ holen Epics Gratisspiele getrennt, beide höchstens alle 6 h. Beim Einhängen zusammenlegen.
+    - [x] Die Swift-Schicht einmal selbst im Netz (28.12., Region DE, anonym): 11 Anfragen in 5,6 s, kein Store lehnte ab, 279 Karten, jede mit Cover. Zweites Öffnen: 0 Anfragen.
+    - [ ] **Die Einschätzung trägt noch wenig:** „Läuft auf meinem Mac“ ließ an dem Tag 14 von 95 Angeboten, 13 von 94 Beliebten und 12 von 89 Neuen übrig, davon 35 Mac-Versionen. Nur 4 Windows-Spiele
+      standen als laufend in unserer Liste. Vor dem Tab die Liste ausbauen; die Angaben aus Highballs Liste (ROADMAP, „Öffentliche Liste geprüfter Spiele“) könnten als eigene, so benannte Stufe helfen.
     - [ ] Andere Regionen als `DE` sind nicht live geprüft.
     - [ ] Datenschutztexte (Seite, README, App) nennen beim Einhängen die neuen Abfragen: Steam, Epic und GOG, ohne Konto, mit Region und Sprache.
   - **Entdecken: Oberfläche** (Entwurf 28.12., `docs/ENTWURF-ENTDECKEN.md`, wartet auf Thomas' Wahl):

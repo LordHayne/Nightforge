@@ -37,7 +37,8 @@ ist nach meiner Schätzung der größere Teil der Arbeit.
 Der Vorteil gegenüber den Stores ist die Einschätzung, und die Liste dafür ist noch kurz. Von 748 Einträgen in
 `profiles/profiles.json` stammen 18 aus eigenen Tests (16 Spiele; mit der Liste zu 0.4.0 sind es 19), 189 laufen mit
 bekannten Anpassungen, der Rest sind Einträge zum Anti-Cheat. In langen Regalen stünde deshalb an vielen Spielen „Noch nicht getestet“, bei A und B
-schon auf der ersten Seite. C zeigt zuerst nur, wozu Nightforge etwas sagen kann, und passt am besten zu
+schon auf der ersten Seite. Ein echter Abruf am 28.12. bestätigt das: Von 95 Angeboten galten 14 als laufend, 11 davon
+als Mac-Version. C zeigt zuerst nur, wozu Nightforge etwas sagen kann, und passt am besten zu
 „klein und elegant“. Die vollen Regale sind einen Schritt entfernt, es fehlt also nichts.
 
 Je Fach gilt eine feste Regel, niemand pflegt die Auswahl von Hand:
