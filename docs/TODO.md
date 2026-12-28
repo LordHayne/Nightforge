@@ -5771,6 +5771,8 @@ pixelgleich mit vorher, außer den Korrekturen unten. In der echten App prüfen:
 
 ## Ideen für später
 
+- [ ] (Thomas) **Volle Bibliothek, müder Abend** (Video und Papier „Startklar“, 28.12., `claude/video-startklar-05-7f601e`): wartet auf Thomas' Auswahl aus fünf Vorschlägen, Bericht in [`docs/recherche/video-startklar.md`](recherche/video-startklar.md).
+
 - **Tastatur für den Controller auch außerhalb von Nightforge** (der Nutzer, 21.11.2026, in der Live-Runde, nachdem
   „Touchpad als Maus“ den ganzen Mac bedienbar machte: „was echt cool wäre … bildschirmtastatur von nightforge
   auserhalb von nightforge für eine schnelle browser suche oder so“). Was es schon gibt: die Tastatur ohne Ansicht
