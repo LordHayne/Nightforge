@@ -187,6 +187,9 @@ struct DiscoverTodayTest {
         check(DiscoverWords.price(card("None") { $0.price = nil }.lead.entry) == nil && DiscoverWords.price(card("Free", cents: 0).lead.entry) == L10n.t("Free"), "none, and nothing to pay")
         let end = EpicFreeGames.date("2027-01-04T12:00:00Z")!
         check(DiscoverWords.day(end, german: true) == "4. Januar" && DiscoverWords.day(end, german: false) == "January 4", "the day, as Epic's card has it: \(DiscoverWords.day(end, german: true))")
+        let deal = DiscoverToday.Pick(slot: .deal, card: sale)
+        check(DiscoverWords.kicker(deal).hasSuffix(L10n.t("until %@", DiscoverWords.day(end))) && DiscoverWords.kicker(deal, dated: false) == L10n.t("Deal"),
+              "until when stands once: over the panel, on the page beside the price")
         check(DiscoverWords.away([]) == nil && DiscoverWords.away([.steam, .gog])?.contains("Steam, GOG") == true, "who didn't answer")
 
         // Highball's word: on the page, by its name, and only where nobody has tested it here.
@@ -210,6 +213,20 @@ struct DiscoverTodayTest {
             + card("A", store: .gog, id: "g") { $0.cover = URL(string: "https://images.gog-statics.com/a.jpg") }.offers)
         check(DiscoverArt.source(both, .cover)?.key == "discover.\(GameID(provider: .gog, id: "g").key).cover", "the other store's cover where the first has none")
         check(DiscoverArt.source(both, .wide) == nil, "none at all")
+
+        // Which part of a wide picture a narrow panel shows: ten lines, of which it shows two.
+        func focus(_ columns: [Float]) -> CGFloat { DiscoverArt.focus(columns, strip: 0.2) }
+        check(focus([0, 0, 0, 0, 0, 0, 0, 3, 4, 0]) == 0.8 && focus([4, 4, 0, 0, 0, 0, 0, 0, 0, 1]) == 0.1, "where most of the attention is")
+        check(focus([0, 0, 5, 0, 0, 0, 0, 4, 4, 0]) == 0.8, "… as a whole, not the brightest line")
+        check(focus([0, 0, 0, 0, 0, 0, 0, 0, 0, 0]) == 0.5 && focus([1, 1, 1, 1, 1, 1, 1, 1, 1, 1]) == 0.5, "nothing stands out: the middle")
+        check(DiscoverArt.focus([1, 2], strip: 5) == 0.5 && DiscoverArt.focus([1], strip: 0) == 0.5, "a picture that is narrower than the panel")
+        // 300 × 100 in a panel of 50 × 200: twice as large, 600 wide, of which 50 show.
+        func fill(_ focus: CGFloat, _ at: CGFloat = 0.5) -> CGFloat { DiscoverArt.fill(CGSize(width: 300, height: 100), frame: CGSize(width: 50, height: 200), focus: focus, at: at).x }
+        check(DiscoverArt.fill(CGSize(width: 300, height: 100), frame: CGSize(width: 50, height: 200), focus: 0.5).size == CGSize(width: 600, height: 200), "it fills the panel")
+        check(fill(0.5) == 0 && fill(0.25) == 150 && fill(0.75) == -150, "moved so that the place stands in the middle")
+        check(fill(0) == 275 && fill(1) == -275, "never past the picture's edges")
+        check(fill(0.5, 1) == 25 && fill(0.5, 0) == -25, "or at another place of the panel")
+        check(DiscoverArt.fill(.zero, frame: CGSize(width: 5, height: 5), focus: 0.5).size == CGSize(width: 5, height: 5), "no picture")
     }
 
     static func widths() {

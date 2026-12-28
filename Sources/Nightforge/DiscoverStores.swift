@@ -173,8 +173,9 @@ enum DiscoverSteam {
         return items.compactMap { item in
             guard let appID = item["appid"] as? Int, appID > 0, let info = infos[appID], item["type"] as? Int == 0, item["visible"] as? Bool != false,
                   let name = (item["name"] as? String).map(HTMLText.plain), !name.isEmpty,
-                  let page = URL(string: "https://store.steampowered.com/app/\(appID)") else { return nil }
-            var entry = DiscoverEntry(gameID: .steam(appID), title: name, page: page, cover: info.cover, wide: info.wideCover)
+                  !forAdultsOnly(item), let page = URL(string: "https://store.steampowered.com/app/\(appID)") else { return nil }
+            // The picture behind a game's page in Steam's library: the store's own wide one has the game's name written into it.
+            var entry = DiscoverEntry(gameID: .steam(appID), title: name, page: page, cover: info.cover, wide: info.hero)
             (entry.price, entry.saleEnds) = price(item, region: region)
             if gift {
                 guard let end = freeToKeep(item) else { return nil }
@@ -191,6 +192,12 @@ enum DiscoverSteam {
             entry.tags = item["tagids"] as? [Int] ?? []
             return entry
         }
+    }
+
+    /// Steam's mark for them, `k_EUGCContentDescriptor_AdultOnlySexualContent` (isteamugc.h in Valve's SDK). The others – some
+    /// nudity (1), violence (2), nudity at length (4), for grown-ups in general (5) – are on Cyberpunk 2077 and GTA V too.
+    static func forAdultsOnly(_ item: [String: Any]) -> Bool {
+        (item["content_descriptorids"] as? [Int] ?? []).contains(3)
     }
 
     /// Its price and when the discount ends. "is_free" alone says little: Train Simulator Classic had it on a free weekend, at
@@ -287,12 +294,13 @@ enum DiscoverGOG {
     }
 
     /// The games on sale; nil when it's no answer. Which products are games is the search's rule (`GOGSearch.games`); demos,
-    /// which GOG files as games, go by their title. Games for adults only are left out for everyone, by GOG's own tag. Steam's
-    /// answers looked at so far (28.12.2026) name nothing to tell them by, so none are left out there (docs/TODO.md).
+    /// which GOG files as games, go by their title. Games for adults only are left out for everyone, by GOG's own tag. The wide
+    /// picture is the one of GOG Galaxy: the store's (`coverHorizontal`) has the game's name written into it.
     static func entries(_ json: Any?, row: DiscoverRow, region: DiscoverRegion) -> [DiscoverEntry]? {
         GOGSearch.games(json)?.compactMap { hit, product in
             guard let page = hit.page, DuplicateGames.titleWords(hit.name).last != "demo", !forAdultsOnly(product) else { return nil }
-            var entry = DiscoverEntry(gameID: hit.gameID, title: hit.name, page: page, cover: hit.art?.cover, wide: hit.art?.hero)
+            var entry = DiscoverEntry(gameID: hit.gameID, title: hit.name, page: page, cover: hit.art?.cover,
+                                      wide: GOGSearch.image(product["galaxyBackgroundImage"] as? String))
             entry.price = price(product["price"] as? [String: Any])
             entry.mac.listed = hit.macNative
             entry.windows = (product["operatingSystems"] as? [String])?.contains("windows") ?? true

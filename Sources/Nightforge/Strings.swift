@@ -72,6 +72,7 @@ enum L10n {
 
         // Steam store & Mac versions
         "View in %@ Store": "Im %@-Store ansehen",
+        "View in Epic Games Store": "Im Epic Games Store ansehen",
         "In the %@ Store": "Im %@-Store",
         "In the Stores": "In den Stores",
         "Also in the %@ Store": "Auch im %@-Store",
@@ -1343,7 +1344,7 @@ enum L10n {
         "like %@": "ähnlich wie %@",
         "until %@": "bis %@",
         "Only on GeForce Now": "Nur über GeForce Now",
-        "Runs without Windows translation, says the store": "Läuft laut Store ohne Windows-Übersetzung",
+        "Made for the Mac, says the store": "Laut Store für den Mac gemacht",
         "Others ran it on a Mac": "Lief bei anderen auf dem Mac",
         "Runs on my Mac": "Läuft auf meinem Mac",
         "Only games tested here, with fixes, or with a Mac version": "Nur Spiele, die getestet sind, mit Anpassungen laufen oder eine Mac-Version haben",

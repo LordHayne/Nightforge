@@ -21,6 +21,7 @@ struct DiscoverPages: View {
                     .transition(.opacity)
             }
         }
+        .padding(.top, console ? 0 : 18)  // below the desk's bar, as in the library
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .modifier(ConsoleText())  // the sizes have the player's text size in them already
     }
@@ -96,7 +97,7 @@ private struct DiscoverStage: View {
             if open == nil { heading }
             switch open != nil ? .games : tab.todayFace {
             case .games, .loading:
-                panelRow.padding(.top, m(open == nil ? 30 : m.console ? 22 : 4))
+                panelRow.padding(.top, m(open == nil ? 30 : m.console ? 22 : 0))
                 Group {
                     if let open { DiscoverFactsLine(card: open, measures: m) } else { words }
                 }
@@ -131,7 +132,7 @@ private struct DiscoverStage: View {
         }
         .lineLimit(1)
         .padding(.horizontal, m.side)
-        .padding(.top, m(m.console ? 22 : 4))
+        .padding(.top, m(m.console ? 22 : 0))
     }
 
     private var panelRow: some View {
@@ -207,7 +208,7 @@ private struct DiscoverStage: View {
     }
 }
 
-/// One of today's games: narrow a slat of its cover with name and sign, wide its large picture with all of it, and opened its
+/// One of today's games: narrow a slat of its picture with name and sign, wide its large picture with all of it, and opened its
 /// page. An empty one stands where a store hasn't answered yet.
 private struct DiscoverPanel: View {
     let card: DiscoverCard?
@@ -222,10 +223,18 @@ private struct DiscoverPanel: View {
     let measures: DiscoverMeasures
     let owned: GameID?
     @EnvironmentObject private var model: LibraryModel
-    @State private var cover: NSImage?
-    @State private var wide: NSImage?
-    @State private var soft: CGImage?
+    @State private var art: Art?
     @Environment(\.reduceMotion) private var reduceMotion
+
+    /// A game's pictures. With its ID: a panel that gets another game never shows the last one's under the new name.
+    private struct Art {
+        let id: GameID
+        var cover: NSImage?
+        var wide: NSImage?
+        var soft: CGImage?
+        /// Where the eye goes in the wide one (`DiscoverArt.focus`).
+        var focus: CGFloat = 0.5
+    }
 
     var body: some View {
         let m = measures
@@ -253,7 +262,7 @@ private struct DiscoverPanel: View {
         .opacity(page && !chosen ? 0.55 : 1)
         .contentShape(Rectangle())
         .accessibilityElement(children: page && chosen ? .contain : .ignore)
-        .accessibilityLabel(card.map { DiscoverWords.spoken($0, kicker: pick.map(DiscoverWords.kicker), owned: owned != nil) } ?? L10n.t("Loading …"))
+        .accessibilityLabel(card.map { DiscoverWords.spoken($0, kicker: pick.map { DiscoverWords.kicker($0) }, owned: owned != nil) } ?? L10n.t("Loading …"))
         .accessibilityAddTraits(page && chosen ? [] : chosen ? [.isButton, .isSelected] : .isButton)
         .task(id: card.map { "\($0.id.key) \(model.discoverMustWait)" }) { await load() }
     }
@@ -263,41 +272,63 @@ private struct DiscoverPanel: View {
         let asks = !model.discoverMustWait
         async let small = DiscoverArt.image(card, .cover, asks: asks)
         async let large = DiscoverArt.image(card, .wide, asks: asks)
-        let (cover, wide) = await (small, large)
+        var next = Art(id: card.id)
+        (next.cover, next.wide) = await (small, large)
         // Without a wide picture the cover stands sharp before itself.
-        let soft = wide == nil ? await DiscoverArt.soft(cover, sigma: 14) : nil
+        if next.wide == nil { next.soft = await DiscoverArt.soft(next.cover, sigma: 14) }
+        next.focus = await DiscoverArt.focus(card, in: next.wide)
         guard !Task.isCancelled else { return }
-        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { (self.cover, self.wide, self.soft) = (cover, wide, soft) }
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { art = next }
     }
 
     @ViewBuilder private func picture(_ card: DiscoverCard) -> some View {
         let m = measures
+        let art = art?.id == card.id ? art : nil
+        let (cover, wide, soft) = (art?.cover, art?.wide, art?.soft)
         if cover == nil, wide == nil { LinearGradient(colors: [TypoCover.top, Theme.night], startPoint: .top, endPoint: .bottom) }
-        // Narrow: the portrait picture, whose middle is made to be looked at. A wide one cut to a slat may show only sky.
-        if let slat = cover ?? wide {
-            Image(nsImage: slat).resizable().scaledToFill()
-                .frame(width: max(width, 1), height: max(height, 1))
-                .opacity(chosen && (wide != nil || soft != nil) ? 0 : 1)
-        }
-        if let wide {
-            Image(nsImage: wide).resizable().scaledToFill()
-                .frame(width: max(widest, 1), height: max(height, 1))
+        // The same wide picture narrow and wide, each around where the eye goes. The cover would show its lettering cut off.
+        if let wide, let focus = art?.focus {
+            filling(wide, width: width, focus: focus).opacity(chosen ? 0 : 1)
+            // On a page the words stand at the left, so what's to be seen goes to the right of them.
+            filling(wide, width: widest, focus: focus, at: page ? 0.66 : 0.5)
                 .frame(width: max(width, 1))
                 .opacity(chosen ? 1 : 0)
-        } else if let soft, let cover {
-            ZStack(alignment: .trailing) {
+        } else if let cover {
+            // No picture without lettering: the cover whole, before itself in soft.
+            if let soft {
                 Image(decorative: soft, scale: 1).resizable().scaledToFill()
                     .frame(width: max(widest, 1), height: max(height, 1))
                     .overlay(Theme.night.opacity(0.3))
-                Image(nsImage: cover).resizable().scaledToFit()
-                    .frame(height: height * 0.78)
-                    .clipShape(RoundedRectangle(cornerRadius: m(14), style: .continuous))
-                    .shadow(color: .black.opacity(0.5), radius: m(24), y: m(12))
-                    .padding(.trailing, m(56))
+                    .frame(width: max(width, 1))
+            } else {
+                Theme.night
             }
-            .frame(width: max(width, 1))
-            .opacity(chosen ? 1 : 0)
+            whole(cover).frame(width: max(width - 2 * m(16), 1))
+                .offset(y: -height * 0.06)
+                .opacity(chosen || page ? 0 : 1)
+            // At the right, above the name; on a page the name stands beside it.
+            whole(cover).frame(height: height * (page ? 0.78 : 0.62))
+                .offset(y: page ? 0 : -height * 0.07)
+                .padding(.trailing, m(56))
+                .frame(width: max(widest, 1), height: max(height, 1), alignment: .trailing)
+                .frame(width: max(width, 1))
+                .opacity(chosen ? 1 : 0)
         }
+    }
+
+    private func whole(_ cover: NSImage) -> some View {
+        Image(nsImage: cover).resizable().scaledToFit()
+            .clipShape(RoundedRectangle(cornerRadius: measures(14), style: .continuous))
+            .shadow(color: .black.opacity(0.5), radius: measures(24), y: measures(12))
+    }
+
+    private func filling(_ picture: NSImage, width: CGFloat, focus: CGFloat, at: CGFloat = 0.5) -> some View {
+        let frame = CGSize(width: max(width, 1), height: max(height, 1))
+        let fill = DiscoverArt.fill(picture.size, frame: frame, focus: focus, at: at)
+        return Image(nsImage: picture).resizable()
+            .frame(width: fill.size.width, height: fill.size.height)
+            .offset(x: fill.x)
+            .frame(width: frame.width, height: frame.height)
     }
 
     /// The night at the head and the foot, under the words; on a page also from the left.
@@ -351,6 +382,7 @@ private struct DiscoverPanel: View {
                     .font(size: m.type(24), weight: .bold)
                     .foregroundStyle(Theme.ink)
                     .lineLimit(4)
+                    .minimumScaleFactor(0.55)  // a long word shrinks instead of breaking
                     .padding(.horizontal, m(22))
                 Image(systemName: sign.symbol)
                     .font(size: m.type(26), weight: .semibold)
@@ -366,7 +398,7 @@ private struct DiscoverPanel: View {
     /// What it's there for; narrow without the date or the other game's name.
     @ViewBuilder private func kicker(_ leading: CGFloat, top: CGFloat) -> some View {
         if let pick {
-            Text(chosen ? DiscoverWords.kicker(pick) : pick.slot.title)
+            Text(chosen ? DiscoverWords.kicker(pick, dated: !page) : pick.slot.title)
                 .font(size: measures.type(23), weight: .bold)
                 .foregroundStyle(Theme.ink)
                 .lineLimit(1)
@@ -726,8 +758,11 @@ private struct DiscoverCover: View {
     let owned: Bool
     let measures: DiscoverMeasures
     @EnvironmentObject private var model: LibraryModel
-    @State private var cover: NSImage?
+    /// With its game: on the next shelf this place holds another one, whose picture may take a moment.
+    @State private var art: (id: GameID, cover: NSImage?)?
     @Environment(\.reduceMotion) private var reduceMotion
+
+    private var cover: NSImage? { art?.id == card.id ? art?.cover : nil }
 
     var body: some View {
         let m = measures
@@ -797,9 +832,9 @@ private struct DiscoverCover: View {
         .accessibilityLabel(DiscoverWords.spoken(card, owned: owned))
         .accessibilityAddTraits(chosen ? [.isButton, .isSelected] : .isButton)
         .task(id: "\(card.id.key) \(model.discoverMustWait)") {
-            let art = await DiscoverArt.image(card, .cover, asks: !model.discoverMustWait)
-            guard !Task.isCancelled, cover != art else { return }
-            withAnimation(cover == nil && !reduceMotion ? .easeOut(duration: 0.2) : nil) { cover = art }
+            let found = await DiscoverArt.image(card, .cover, asks: !model.discoverMustWait)
+            guard !Task.isCancelled, cover == nil || cover != found else { return }
+            withAnimation(cover == nil && !reduceMotion ? .easeOut(duration: 0.2) : nil) { art = (card.id, found) }
         }
     }
 }

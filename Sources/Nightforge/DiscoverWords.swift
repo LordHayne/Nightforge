@@ -23,7 +23,7 @@ enum DiscoverWords {
     static func reason(_ verdict: DiscoverVerdict) -> String? {
         let rating = verdict.compatibility
         if verdict.cloudOnly { return L10n.t("The anti-cheat needs Windows itself.") }
-        if verdict.macVersion, verdict.runs { return L10n.t("Runs without Windows translation, says the store") }
+        if verdict.macVersion, verdict.runs { return L10n.t("Made for the Mac, says the store") }
         if rating.level == .great, !rating.testedOn.isEmpty { return L10n.t("Tested on %@", rating.testedOn.joined(separator: ", ")) }
         return rating.note
     }
@@ -55,11 +55,11 @@ enum DiscoverWords {
         date.formatted(.dateTime.day().month(.wide).locale(Locale(identifier: german ? "de_DE" : "en_US")))
     }
 
-    /// Over a panel of "Today": what it's there for, and until when.
-    static func kicker(_ pick: DiscoverToday.Pick) -> String {
+    /// Over a panel of "Today": what it's there for, and until when. `dated`: false on the game's page, where the prices say it.
+    static func kicker(_ pick: DiscoverToday.Pick, dated: Bool = true) -> String {
         let slot = pick.slot.title
         switch pick.slot {
-        case .deal, .free: return [slot, until(pick.card.lead.entry)].compactMap { $0 }.joined(separator: " · ")
+        case .deal, .free: return !dated ? slot : [slot, until(pick.card.lead.entry)].compactMap { $0 }.joined(separator: " · ")
         case .forYou: return pick.like.map { slot + " · " + L10n.t("like %@", $0) } ?? slot
         case .new, .popular: return slot
         }

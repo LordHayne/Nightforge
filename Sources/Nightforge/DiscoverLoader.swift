@@ -127,7 +127,7 @@ struct DiscoverCache: Sendable {
         var entries: [DiscoverEntry]
     }
 
-    /// What is read from the answers: a file of another format is asked anew. 2: without GOG's games for adults only, with Steam's tags.
+    /// What is read from the answers: a file of another format is asked anew. 2: without games for adults only, with Steam's tags, wide pictures without lettering.
     static let format = 2
 
     let folder: URL

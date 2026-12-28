@@ -170,5 +170,6 @@ extension Provider {
     /// "In the GOG Store": the heading over its hits, and what a screen reader says of one.
     var inStore: String { L10n.t("In the %@ Store", label) }
     /// The button that leads to a hit's page.
-    var viewInStore: String { L10n.t("View in %@ Store", label) }
+    /// Epic's is called "Epic Games Store", the others only by the platform's name.
+    var viewInStore: String { self == .epic ? L10n.t("View in Epic Games Store") : L10n.t("View in %@ Store", label) }
 }

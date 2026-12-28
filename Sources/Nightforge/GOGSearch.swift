@@ -80,7 +80,7 @@ actor GOGSearch {
         return url
     }
 
-    private static func image(_ link: String?) -> URL? {
+    static func image(_ link: String?) -> URL? {
         guard let url = link.flatMap(URL.init(string:)), url.scheme == "https" else { return nil }
         return url
     }

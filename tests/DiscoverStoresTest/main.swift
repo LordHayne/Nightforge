@@ -74,6 +74,7 @@ struct DiscoverStoresTest {
         check(ring.cover?.absoluteString == art + "1245620/library_600x900.jpg?t=1790290043", "art: \(String(describing: ring.cover))")
         check(games[1091500]?.cover?.absoluteString == art + "1091500/6399de67cce3cecadce7900e03f6e09ff910a235/library_capsule.jpg?t=1794474878"
               && games[1091500]?.wide?.host == "shared.akamai.steamstatic.com", "… also under its newer names, tall and wide")
+        check(games[1091500]?.wide?.absoluteString.contains("/library_hero") == true, "the wide one is the picture without the game's name in it: \(String(describing: games[1091500]?.wide))")
         check(ring.makers.contains("FromSoftware, Inc."), "who made it")
         check(layton.price?.discount == 0 && layton.price?.before == nil && layton.price?.cents == 6499 && layton.saleEnds == nil, "a price without a discount")
         check(ring.released.map { Calendar(identifier: .gregorian).component(.year, from: $0) } == 2022, "when it came out")
@@ -106,6 +107,11 @@ struct DiscoverStoresTest {
         check(tagged.map(\.tags) == [[1662, 1695], []], "tags in Steam's order, none where it names none: \(tagged.map(\.tags))")
         let kept = try? JSONDecoder().decode([DiscoverEntry].self, from: JSONEncoder().encode(tagged))
         check(kept == tagged, "and in the kept list")
+
+        // Steam's marks on the content (Valve's isteamugc.h): 3 is "adults only", the others are on Cyberpunk 2077 (1, 2, 5, asked on 28.12.2026).
+        func shown(_ marks: [Int]) -> Bool { !DiscoverSteam.entries([item(3, name: "Marked", more: ["content_descriptorids": marks])], region: germany).isEmpty }
+        check(shown([1, 2, 5]) && shown([4, 5]) && shown([]), "games for grown-ups are shown")
+        check(!shown([3]) && !shown([1, 3, 5]), "games for adults only are not")
     }
 
     static func steamMac() {
@@ -201,7 +207,7 @@ struct DiscoverStoresTest {
         check(gate.mac.listed == true && !gate.mac.runs(on: macOS27) && swat.mac.listed == false, "GOG lists a Mac version, not for which macOS")
         check(gate.controller == .full && swat.controller == nil, "no word on a controller isn't \"none\"")
         check(gate.modes.contains(.single) && gate.makers.contains("Larian Studios"), "ways to play, makers")
-        check(gate.cover != nil && gate.wide != nil, "art")
+        check(gate.cover != nil && gate.wide == nil, "art: the store's own wide picture has the name written into it")
 
         // Games for adults only aren't shown: GOG's tag for them, with its name or as an object. None of the fixtures has one.
         if let real = (fixture("gog-deals") as? [String: Any])?["products"] as? [[String: Any]] {
@@ -210,6 +216,11 @@ struct DiscoverStoresTest {
             }
             check(shown([["name": "NSFW", "slug": "nsfw"]]) == 0 && shown(["NSFW"]) == 0, "games for adults only")
             check(shown([["name": "Sexual Content", "slug": "sexual-content"], ["name": "RPG", "slug": "rpg"]]) == deals.count, "… by that tag alone")
+            let galaxy = "https://images.gog-statics.com/f3094325cda8f48dfce92557b3f105e7b6df6d359478ab976fce10e71a55600f.jpg"
+            func wide(_ link: String) -> [URL?]? {
+                DiscoverGOG.entries(["products": [real[0].merging(["galaxyBackgroundImage": link]) { $1 }]], row: .deals, region: germany)?.map(\.wide)
+            }
+            check(wide(galaxy) == [URL(string: galaxy)] && wide("http" + galaxy.dropFirst(5)) == [nil], "GOG Galaxy's picture is the wide one")
         } else {
             check(false, "the fixture's products")
         }
