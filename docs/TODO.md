@@ -5769,9 +5769,25 @@ pixelgleich mit vorher, außer den Korrekturen unten. In der echten App prüfen:
 - **Nicht gerendert:** Controller-Test mit echtem Pad, Epic-Anmeldehinweis und Sync-Banner, leere Bibliothek,
   Store-Wahl (7.4), Hinweise aus der Spielanalyse, Steam-für-Mac-Fortschritt, „Willkommen zurück“ mit Cloud-Zuständen.
 
-## Ideen für später
+## Abends gleich spielen (Thomas 28.12.: „Ja, so übernehmen“, Bericht `docs/recherche/video-startklar.md`)
 
-- [ ] (Thomas) **Volle Bibliothek, müder Abend** (Video und Papier „Startklar“, 28.12., `claude/video-startklar-05-7f601e`): wartet auf Thomas' Auswahl aus fünf Vorschlägen, Bericht in [`docs/recherche/video-startklar.md`](recherche/video-startklar.md).
+Fünf Stücke, alle nach 0.4.0. Die ersten vier für 0.4.x, das letzte für 0.5.
+
+- [ ] (später) **Hintergrund-Updates ab Werk an.** Erst nach A6 und A6b in `docs/LIVETEST-0.4.md`. Der Vorgabewert steht zweimal und muss an beiden Stellen gleich sein: `Prefs.backgroundUpdates`
+  (`Launcher.swift`) und der Schalter in `SettingsView.swift`. Wer ihn schon bewegt hat, behält seine Wahl; für alle anderen gehört der Wechsel in den Versionstext. Vorher klären: Stört ein
+  halb geladenes Update ein Spiel ohne Netz? Folgt Steam dem neuen Wert? Geladen wird nur, solange Nightforge offen ist.
+- [ ] (später) **Startwerte für mehr Spiele** (`iniSettings` mit `"once"` in `profiles/mac.json`, `StartingValues.swift`). Grafikwerte haben bisher God of War Ragnarök und The Last Caretaker. Als Nächstes Spiele
+  auf Unreal, deren Einstellungsdatei `GameResolution.swift` schon findet. Je Spiel eine Messung am Netzteil, nie über eine Wahl des Spielers, im Zweifel nichts schreiben.
+- [ ] (später) **„Wie lief es?“ nur, wenn es einen Grund gibt** (`SessionSummarySheet`, heute nach jeder Runde ab einer Minute, auch bei bewerteten Spielen): beim ersten Mal, nach einer zu
+  langsamen Runde (`SlowPlay`) oder einem auffälligen Ende. Spielzeit und Spielstand bleiben auf dem Blatt. Bewerten muss dann auch auf der Spielseite gehen, heute geht es nur dort. Zuerst ein
+  Bild für Thomas. Zusammen mit der Frage nach einer langsamen Sitzung planen („eine Stufe tiefer“, Abschnitt God of War), damit daraus nicht zwei Fragen werden.
+- [ ] (später) **Vorbereitung nach dem Download nachholen** (`LibraryModel.prepare`): Läuft oder startet gerade ein Spiel, entfällt sie heute und kommt erst beim ersten „Spielen“. Besser warten, bis der
+  Mac frei ist, wie `readAhead` es tut. Wie viel Wartezeit das spart, ist nicht gemessen.
+- [ ] (später) **Eine Karte für ein Spiel, das man schon hat** (0.5): Regel und mögliche Orte im Bericht, Vorschlag 4. Zuerst zeichnen, Thomas wählt.
+- [ ] **Im Konsolenmodus steht beim Spiel vorn „Installiert“ statt „Weiterspielen“,** sobald drei Spiele in der Reihe sind (beim Lesen des Codes gefunden, nicht am Bildschirm gesehen):
+  `HomeRail.stage` nennt dann keinen Beginn der Vorschläge (`startersFrom` ist nil), und `HomeRail.role` macht daraus für jeden Platz `.next`. Erst ansehen, dann ändern.
+
+## Ideen für später
 
 - **Tastatur für den Controller auch außerhalb von Nightforge** (der Nutzer, 21.11.2026, in der Live-Runde, nachdem
   „Touchpad als Maus“ den ganzen Mac bedienbar machte: „was echt cool wäre … bildschirmtastatur von nightforge

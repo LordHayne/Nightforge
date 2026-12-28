@@ -18,7 +18,7 @@ Video: [„Gib mir 15 Minuten und du hast wieder Bock auf deine Spiele“](https
   Entscheidungen von Thomas.
 - **Lohnend ist, was abends noch im Weg steht:** Updates, Grafikeinstellungen im neuen Spiel, die Frage „Wie lief es?“ nach jeder Runde.
 
-**Zu entscheiden (Thomas):** Welche der fünf Vorschläge kommen in die Roadmap? Empfehlung: 1, 2, 3 und 5 für 0.4.x, 4 zuerst als Entwurf für 0.5.
+**Entschieden (Thomas 28.12.: „Ja, so übernehmen“):** 1, 2, 3 und 5 kommen in 0.4.x, 4 zuerst als Entwurf für 0.5. Alles nach 0.4.0, die Punkte stehen in `docs/ROADMAP.md` und `docs/TODO.md`.
 
 ## Die Drei-Spiele-Regel und die zwei anderen Hebel (12:03 bis 13:32)
 

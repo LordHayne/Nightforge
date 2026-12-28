@@ -381,6 +381,13 @@ bei Epic-Spielständen nach einem Umzug. Von 30 Fragen an Thomas sind 20 entschi
       schreibt dort die Bildrate ins Protokoll, `FramePacing` lernt daraus wie auf DXMT; live offen, F2); die übrigen Hebel nicht.
       Ein anderes Limit auf D3DMetal startet Steam nicht mehr neu, weil es nur noch in der Erlaubnisdatei des Starts steht.
       Die Messrunde ist Block F in `docs/LIVETEST-0.4.md`.
+- [ ] (später) **Abends gleich spielen** (Thomas 28.12.: „Ja, so übernehmen“, aus einem Video über volle Bibliotheken und müde Abende). Vier Stücke für 0.4.x, alle nach
+      0.4.0; Begründung und Abgleich in `docs/recherche/video-startklar.md`, Einzelheiten in `docs/TODO.md`, „Abends gleich spielen“:
+      - [ ] Updates sind fertig, bevor man sich hinsetzt: Hintergrund-Updates ab Werk an, sobald der Live-Test (`docs/LIVETEST-0.4.md`, A6 und A6b) bestanden ist.
+      - [ ] Gute Grafikwerte ab dem ersten Start für mehr Spiele, laufend: je Spiel eine Messung, neue Werte kommen über die signierte Liste.
+      - [ ] „Wie lief es?“ nur beim ersten Mal, nach einer zu langsamen Runde oder einem auffälligen Ende. Zuerst ein Bild für Thomas.
+      - [ ] Die Vorbereitung nach dem Download nachholen, wenn dabei gerade ein Spiel lief.
+      Nicht gebaut werden drei feste Plätze auf der Startseite, ein zweiter Status je Spiel und ein Teststart mit Rückfrage.
 
 ### 0.5: VR, dazu „Mehr Stores“
 - [ ] (später) **VR ist das Hauptthema von 0.5** (Thomas 27.12. 21:44: nicht in 0.4.0). PC-VR auf der Quest 3 ohne Entwicklermodus, mit Koppeln und Start
@@ -414,6 +421,9 @@ bei Epic-Spielständen nach einem Umzug. Von 30 Fragen an Thomas sind 20 entschi
       - [x] Oberfläche gebaut (28.12., `claude/entdecken-ui-05`, mit Tests, in einer Kopie der App mit echten Listen durchgegangen): dritter Tab, „Heute“ mit bis zu fünf Tafeln, vier Regale mit dem Filter
         „Läuft auf meinem Mac“, eine Seite je Spiel mit dem Weg in den Store. L1/R1 gehen schrittweise durch die drei Tabs. Epics Gratisspiele holt nur noch eine Stelle.
       - [ ] Live-Runde am Fernseher und am Schreibtisch, danach die Datenschutztexte. Offene Punkte: `docs/TODO.md`, „Entdecken: Datenschicht“ und „Entdecken: Oberfläche“.
+- [ ] (0.5) **Eine Karte für ein Spiel, das man schon hat** (Thomas 28.12.: „Ja, so übernehmen“): werktags das meistgespielte, das aus „Weiterspielen“ gefallen ist, am Wochenende ein
+      ungespieltes, zuerst aus „Später spielen“. Genau eine, nie im Fokus, kein Zähler. Zuerst ein Entwurf zum Aussuchen: letzte Karte der Startseite oder eine Tafel in „Heute“
+      (`docs/recherche/video-startklar.md`, Vorschlag 4).
 - [ ] (später) EA app für Sims 4, Mass Effect und Dead Space. Die Sportspiele und Battlefield bleiben gesperrt (Javelin).
 
 ### Daneben, mit Fristen
