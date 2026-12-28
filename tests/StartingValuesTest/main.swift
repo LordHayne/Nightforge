@@ -43,11 +43,13 @@ struct StartingValuesTest {
         theMac()
         valuesAndFiles()
         steps()
+        severalMacs()
         wholeWay()
         asBefore()
         godOfWar()
         twoOfOneName()
         afterASlowSession()
+        heldTessellation()
         print(failures == 0 ? "✓ Starting values go in once, before the first start, and never over a player's choice" : "\(failures) failed")
         exit(failures == 0 ? 0 : 1)
     }
@@ -150,6 +152,99 @@ struct StartingValuesTest {
         check(step(setting(untouched: ["PresetQuality": "low"]), file: asTheGameWrote, there: true) == .leave(.changed), "spelled another way counts as changed")
         let already = "[Settings]\r\nFrameRateLimit=60\r\nPresetQuality=High\r\nScalerQuality=Balanced\r\n"
         check(step(setting(untouched: ["PresetQuality": "High"]), file: already, there: true) == .leave(.nothingToSet), "a file that says all of it already isn't written")
+    }
+
+    /// Several `once` entries for one file: steps for Macs of several sizes, the largest first.
+    static func severalMacs() {
+        func entry(_ preset: String, _ needs: Setting.MacNeeds?, path: String = "settings.ini") -> Setting {
+            Setting(root: "GameInstall", path: path, section: "Settings", values: ["PresetQuality": preset], once: true, mac: needs)
+        }
+        let high = entry("High", needs), medium = entry("Medium", .init(chip: 3, gpuCores: 10, memoryGB: 16, maxScreenPixels: fullHD)),
+            low = entry("Low", .init(chip: 1))
+        let ladder = [high, medium, low], small = Mac(chip: 4, gpuCores: 10, memoryGB: 16), first = Mac(chip: 1, gpuCores: 8, memoryGB: 8)
+        for (mac, preset) in [(m5Pro, "High"), (small, "Medium"), (first, "Low")] {
+            let world = World("steps-\(preset)")
+            world.start(ladder, mac: mac)
+            check(world.text == "[Settings]\r\nPresetQuality=\(preset)\r\n", "\(mac) gets \(preset): \(world.text ?? "nothing")")
+            for other in [m5Pro, small, first] { world.start(ladder, mac: other) }
+            check(world.text == "[Settings]\r\nPresetQuality=\(preset)\r\n", "one step, once, whatever comes later")
+        }
+        check(StartingValues.step(among: ladder, mac: small, screenPixels: 3840 * 2160) == low, "a larger screen: the next step that is meant for it")
+        check(StartingValues.step(among: [high, medium], mac: m5Pro, screenPixels: 3840 * 2160) == high
+              && StartingValues.step(among: [high, medium], mac: small, screenPixels: 3840 * 2160) == medium, "none for the screen: the one for this Mac says why")
+        check(StartingValues.step(among: [high, medium], mac: first, screenPixels: fullHD) == high && StartingValues.step(among: [], mac: first, screenPixels: nil) == nil,
+              "none for the Mac: the first says why")
+        var world = World("steps-none")
+        world.start([high, medium], mac: first)
+        check(world.text == nil, "no step for this Mac: nothing is written")
+        world.start(ladder, mac: first)
+        check(world.text == nil, "and a step from a later list doesn't come after that one look")
+        world = World("steps-two-files")
+        world.start([high, entry("High", needs, path: "other.ini"), medium, entry("Medium", nil, path: "other.ini")], mac: small)
+        check(world.text?.contains("=Medium") == true && (try? String(contentsOf: world.game.appendingPathComponent("other.ini"), encoding: .utf8))?.contains("=Medium") == true,
+              "each file has steps of its own")
+        world = World("steps-played")
+        world.start(ladder, playedBefore: true, mac: small)
+        check(world.text == nil, "a game that was played already is the player's, on every step")
+    }
+
+    /// Tessellation held low after a minute under 15 FPS on D3DMetal (TessellationLimit), and never otherwise.
+    static func heldTessellation() {
+        let game = GameID.steam(999_999_927), other = GameID.steam(999_999_928), folder = work.appendingPathComponent("tessellated", isDirectory: true)
+        try! fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        try! Data("MZ".utf8).write(to: folder.appendingPathComponent("GoWR.exe"))
+        let crawling = (try? String(contentsOfFile: "tests/StartingValuesTest/god-of-war-1227.log", encoding: .utf8)) ?? ""
+        let evening = (try? String(contentsOfFile: "tests/StartingValuesTest/god-of-war-1225.log", encoding: .utf8)) ?? ""
+        func held(_ name: String, held: Bool = false, _ sessions: String...) -> UserDefaults {
+            let own = TestDefaults.suite("tessellation-" + name)
+            for log in sessions {
+                SlowPlay.recordStart(game: game, logMark: 7, limit: 60, refreshRate: 60, held: held, defaults: own)
+                SlowPlay.learn(game: game, installDir: folder, defaults: own) { _ in log }
+            }
+            return own
+        }
+        let own = held("crawled", crawling)
+        check(TessellationLimit.wanted(game, defaults: own) && !TessellationLimit.wanted(other, defaults: own), "a minute at 6 FPS: held from the next start on, for this game alone")
+        check(PlayPermit.allows(crawled: true, defaults: own).contains(.tessellation) && !PlayPermit.allows(defaults: own).contains(.tessellation),
+              "the start's permit says so, and no other's")
+        let steady = crawling.replacingOccurrences(of: ": [0-9.]+ FPS", with: ": 60.0 FPS", options: .regularExpression)
+        check(TessellationLimit.wanted(game, defaults: held("stays", crawling, steady, steady)), "it stays when the game keeps up: that is what it is for")
+        SlowPlay.answered(game, defaults: own)
+        check(TessellationLimit.wanted(game, defaults: own), "a profile's lighter settings going in don't take it away")
+        // Slow, but played: 28 to 54 FPS for twenty minutes is for lighter settings (SlowPlay), not for a coarser surface.
+        let slow = evening.split(separator: "\n").dropLast(2).joined(separator: "\n"), slowOnly = held("slow", slow)
+        check(SlowPlay.wasSlow(game, defaults: slowOnly) && !TessellationLimit.wanted(game, defaults: slowOnly), "a slow evening above 15 FPS isn't a crawl")
+        // Shaders being built: as slow on average, but single frames stand still (Hogwarts Legacy's and REANIMAL's lines, a minute of them).
+        func minute(_ lines: [(fps: Double, slowest: Int)]) -> String {
+            lines.map { "info:  [nightforge-d3dmetal] GoWR: \($0.fps) FPS over 10 s, frames \(Int(1000 / $0.fps)) ms on average, slowest \($0.slowest) ms" }.joined(separator: "\n")
+        }
+        let shaders = held("shaders", minute([(13.6, 953), (10.4, 1994), (6.9, 4433), (13.6, 953), (10.4, 1994), (13.6, 953), (13.6, 953), (13.6, 953)]))
+        check(SlowPlay.wasSlow(game, defaults: shaders) && !TessellationLimit.wanted(game, defaults: shaders), "a minute of building shaders isn't the tessellation's doing")
+        check(!TessellationLimit.wanted(game, defaults: held("cutscene", evening)), "nor a minute with a loading of 3.7 s in it")
+        let hitches = [(6.5, 170), (6.5, 170), (6.5, 170), (6.5, 2000), (6.5, 170), (6.5, 170), (6.5, 170)]
+        check(!TessellationLimit.wanted(game, defaults: held("hitch", minute(hitches))), "thirty seconds twice, a hitch between them: no minute in a row")
+        check(TessellationLimit.wanted(game, defaults: held("after the shaders", minute([(6.9, 4433)] + Array(repeating: (6.5, 170), count: 5)))), "shaders first, then a minute the GPU can't keep up: it counts")
+        for layer in ["dxmt", "vulkan"] {
+            let elsewhere = held(layer, crawling.replacingOccurrences(of: "[nightforge-d3dmetal]", with: "[nightforge-\(layer)]"))
+            check(SlowPlay.wasSlow(game, defaults: elsewhere) && !TessellationLimit.wanted(game, defaults: elsewhere), "a crawl on \(layer) says nothing about D3DMetal")
+        }
+        check(!TessellationLimit.wanted(game, defaults: held("hot", held: true, crawling)) && !TessellationLimit.wanted(game, defaults: held("hot-later", SlowPlay.heldNote + "\n" + crawling)),
+              "nor does one on a Mac that held back")
+        check(!TessellationLimit.wanted(game, defaults: held("no lines", "")), "a game with an anti-cheat writes no line, so nothing is ever learned")
+        own.set(false, forKey: TessellationLimit.key)
+        check(!TessellationLimit.wanted(game, defaults: own), "the way out")
+        own.removeObject(forKey: TessellationLimit.key)
+        TessellationLimit.forget(game, defaults: own)
+        check(!TessellationLimit.wanted(game, defaults: own), "a start over takes it back")
+        TessellationLimit.note(game, rate: 6, mac: Mac(chip: 1, gpuCores: 8, memoryGB: 8), defaults: own)
+        check(!TessellationLimit.wanted(game, mac: m5Pro, defaults: own) && TessellationLimit.wanted(game, mac: Mac(chip: 1, gpuCores: 8, memoryGB: 8), defaults: own),
+              "another Mac tries the full picture again")
+        // The permit a start writes: with an anti-cheat there is none, whatever was learned.
+        let file = folder.appendingPathComponent("permit")
+        PlayPermit.prepare(installDir: folder, handsOff: false, allows: PlayPermit.allows(crawled: true, defaults: own), file: file)
+        check((try? String(contentsOf: file, encoding: .utf8))?.hasPrefix("113\n") == true, "display, Direct, memory and tessellation, as the library's numbers say")
+        PlayPermit.prepare(installDir: folder, handsOff: true, allows: PlayPermit.allows(crawled: true, defaults: own), file: file)
+        check(!fm.fileExists(atPath: file.path), "an anti-cheat: no permit, so its tessellation is never touched")
     }
 
     /// A game folder, a place for the backups and settings of its own.
@@ -468,7 +563,7 @@ struct StartingValuesTest {
         guard let document = try? JSONSerialization.jsonObject(with: Data(contentsOf: URL(fileURLWithPath: path))) as? [String: Any],
               let games = document["games"] as? [String: Any], let entry = games["2322010"],
               let data = try? JSONSerialization.data(withJSONObject: entry), let profile = try? JSONDecoder().decode(GameProfile.self, from: data),
-              let settings = profile.iniSettings, settings.count == 1
+              let settings = profile.iniSettings, settings.count > 1
         else {
             check(false, "profiles/mac.json has God of War Ragnarök's starting values, and the app reads them")
             return
@@ -574,9 +669,38 @@ struct StartingValuesTest {
         world.start(settings, playedBefore: true)
         check(world.text == own && !fm.fileExists(atPath: world.backups.path), "untouched after a start with Nightforge: it stays")
 
-        // Every other Mac keeps what the game picks.
-        for (index, mac) in [Mac(chip: 5, gpuCores: 10, memoryGB: 32), Mac(chip: 4, gpuCores: 40, memoryGB: 128), Mac(chip: 5, gpuCores: 16, memoryGB: 16),
-                             Mac(chip: nil, gpuCores: nil, memoryGB: 64)].enumerated() {
+        // The steps below the measured one, by the Macs there are. All of them are estimated, and say so.
+        check(entrySetting.estimated == nil && settings.dropFirst().allSatisfy { $0.estimated == true }, "one step is measured, the others are marked as estimated")
+        let order = ["Low", "Medium", "High", "Ultra"], scaling = ["Performance", "Balanced", "Quality", "Native"]
+        func rank(_ step: Setting, _ key: String) -> Int { (key == "ScalerQuality" ? scaling : order).firstIndex(of: step.values[key] ?? "") ?? -1 }
+        for (above, below) in zip(settings, settings.dropFirst()) {
+            check(below.path == entrySetting.path && below.section == entrySetting.section && below.root == entrySetting.root && below.once == true
+                  && below.untouched == itsOwn && below.values.keys == entrySetting.values.keys && below.mac?.maxScreenPixels == fullHD,
+                  "a step for the same file, with the same care")
+            for key in levels + ["ScalerQuality"] {
+                check(rank(below, key) >= 0 && rank(below, key) <= rank(above, key), "a lighter step never sets \(key) higher than the one before it")
+            }
+            check(below.values["TesselationQuality"] == "Low" && below.values["PresetQuality"] == "Custom", "tessellation is Low in every step")
+            check(below.values["ScalerQuality"] == "Performance", "the resolution goes first: every step below the measured one has it lower")
+            if (below.mac?.memoryGB ?? 0) <= 16 { check(rank(below, "TextureQuality") <= 1, "16 GB or less: the textures come down, too") }
+        }
+        for (name, mac, light, textures) in [
+            ("M5 Max", Mac(chip: 5, gpuCores: 40, memoryGB: 48), "Ultra", "Ultra"), ("M4 Pro", Mac(chip: 4, gpuCores: 20, memoryGB: 24), "Ultra", "Ultra"),
+            ("M1 Max", Mac(chip: 1, gpuCores: 32, memoryGB: 32), "Ultra", "Ultra"), ("M3 Pro", Mac(chip: 3, gpuCores: 18, memoryGB: 18), "Medium", "High"),
+            ("M1 Pro", Mac(chip: 1, gpuCores: 14, memoryGB: 16), "Medium", "Medium"), ("M2 Pro", Mac(chip: 2, gpuCores: 19, memoryGB: 32), "Medium", "Medium"),
+            ("M5", Mac(chip: 5, gpuCores: 10, memoryGB: 32), "Low", "Medium"), ("M4 with 8 cores", Mac(chip: 4, gpuCores: 8, memoryGB: 16), "Low", "Low"),
+            ("M1", Mac(chip: 1, gpuCores: 7, memoryGB: 8), "Low", "Low"),
+        ] {
+            world = World("gow-step-" + name)
+            world.start(settings, mac: mac)
+            let text = world.text ?? ""
+            check(StartingValues.value(of: "LightingQuality", section: "Settings", in: text) == light && StartingValues.value(of: "TextureQuality", section: "Settings", in: text) == textures
+                  && StartingValues.value(of: "ScalerQuality", section: "Settings", in: text) == (name == "M5 Max" ? "Balanced" : "Performance"), "\(name): \(text)")
+            world.start(settings, mac: m5Pro)
+            check(world.text == text, "\(name): and that was its one time, on a larger Mac later, too")
+        }
+        // A Mac that doesn't tell what it is keeps what the game picks.
+        for (index, mac) in [Mac(chip: nil, gpuCores: nil, memoryGB: 64), Mac(chip: 5, gpuCores: nil, memoryGB: 64)].enumerated() {
             world = World("gow-small-\(index)")
             world.start(settings, mac: mac)
             check(!fm.fileExists(atPath: world.file.path), "nothing is written on \(mac)")

@@ -302,6 +302,26 @@ def ini_values_allowed(values) -> bool:
         and all(ini_name_allowed(key) and plain_text(value, 256, newlines=False) for key, value in values.items())
 
 
+def ini_step_unreachable(settings) -> bool:
+    """Whether a step of starting values is never reached. Several "once" entries for one file and section are steps for
+    Macs of several sizes, and the app takes the first that fits (StartingValues.step in the app): one that is only for
+    Macs an earlier step fits, too, would never go in. So the largest Mac comes first – which is also the only step
+    Nightforge 0.4.0 looks at."""
+    def covers(earlier, later) -> bool:
+        return all(need in later and (later[need] <= number if need == "maxScreenPixels" else later[need] >= number)
+                   for need, number in earlier.items())
+    steps = {}
+    for setting in settings:
+        if setting.get("once") is not True or setting.get("whenSlow") is True:
+            continue
+        place = (setting["root"].lower(), setting["path"], setting["section"])
+        mac = setting.get("mac") or {}
+        if any(covers(earlier, mac) for earlier in steps.get(place, [])):
+            return True
+        steps.setdefault(place, []).append(mac)
+    return False
+
+
 def ini_settings_allowed(settings) -> bool:
     """iniSettings: a root of WINDOWS_ROOTS, a path under it, a section and its values as one line each.
 
@@ -309,7 +329,8 @@ def ini_settings_allowed(settings) -> bool:
     0.3.7 doesn't know "once" and would set such an entry at every start, over whatever the player chose – except
     under the root GameInstall, which those versions pass over. So "once" goes with GameInstall only. "untouched"
     (what the game itself writes), "mac" (the Mac the values are meant for) and a value filled in at the start
-    ("{frameLimit}") belong to starting values and to nothing else."""
+    ("{frameLimit}") belong to starting values and to nothing else, and so does "estimated": true (values nobody has
+    measured on such a Mac). Several for one file are steps, the largest Mac first (ini_step_unreachable)."""
     if not isinstance(settings, list) or len(settings) > MAX_FILE_RULES:
         return False
     for setting in settings:
@@ -333,6 +354,9 @@ def ini_settings_allowed(settings) -> bool:
         slow = setting.get("whenSlow")
         if not isinstance(slow, (bool, type(None))) or (slow is True and (once is not True or untouched is None)):
             return False
+        estimated = setting.get("estimated")
+        if not isinstance(estimated, (bool, type(None))) or (estimated is True and (once is not True or mac is None)):
+            return False
         if untouched is not None and (not ini_values_allowed(untouched) or not untouched):
             return False
         if mac is not None:
@@ -342,7 +366,7 @@ def ini_settings_allowed(settings) -> bool:
                 low, high = INI_MAC_NEEDS[need]
                 if isinstance(number, bool) or not isinstance(number, int) or not low <= number <= high:
                     return False
-    return True
+    return not ini_step_unreachable(settings)
 
 
 def resolution_allowed(resolution) -> bool:

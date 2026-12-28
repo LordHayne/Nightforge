@@ -18,6 +18,8 @@ enum PlayPermit {
         static let direct = Allows(rawValue: 16)
         /// D3DMetal's word on the graphics memory put right (wrapper/d3dmetal-memory.m).
         static let memory = Allows(rawValue: 32)
+        /// Tessellation held to a low factor on D3DMetal, for a game that crawled there (wrapper/d3dmetal-tessellation.m).
+        static let tessellation = Allows(rawValue: 64)
     }
 
     static let name = "play-permit"
@@ -43,8 +45,10 @@ enum PlayPermit {
     static let lookKey = "gameTest.directLook"
     #endif
 
-    static func allows(defaults: UserDefaults = .standard) -> Allows {
+    /// `crawled`: the game crawled on D3DMetal in an earlier session, and starts there now (TessellationLimit).
+    static func allows(crawled: Bool = false, defaults: UserDefaults = .standard) -> Allows {
         var allows: Allows = .display
+        if crawled { allows.insert(.tessellation) }
         if defaults.object(forKey: blueFirstKey) as? Bool ?? true { allows.insert(.direct) }
         if defaults.object(forKey: memoryKey) as? Bool ?? true { allows.insert(.memory) }
         if defaults.bool(forKey: clearKey) { allows.insert(.clear) }

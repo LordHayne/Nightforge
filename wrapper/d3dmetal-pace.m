@@ -36,6 +36,7 @@
 #include "d3dmetal-memory.h"
 #include "d3dmetal-pace.h"
 #include "d3dmetal-registers.h"
+#include "d3dmetal-tessellation.h"
 #include "play-permit.h"
 
 static int paceLimit;
@@ -155,9 +156,11 @@ static void takeHold(void) {
         fputs("info:  [nightforge] D3DMetal: a thread keeps macOS's block after a signal, so macOS's locks stay whole\n", stderr);
     BOOL direct = (nightforge_play_allows() & NIGHTFORGE_PLAY_DIRECT) != 0;
     BOOL memory = (nightforge_play_allows() & NIGHTFORGE_PLAY_MEMORY) != 0;
-    if (!limit && !direct && !memory) return;
+    BOOL tessellation = (nightforge_play_allows() & NIGHTFORGE_PLAY_TESSELLATION) != 0;
+    if (!limit && !direct && !memory && !tessellation) return;
     if (!dlopen("/System/Library/Frameworks/Metal.framework/Metal", RTLD_NOW | RTLD_NOLOAD)
         && !dlopen("/System/Library/Frameworks/Metal.framework/Metal", RTLD_NOW)) return;
+    if (tessellation) nightforge_limit_tessellation();  // first: the game may build shaders already
     if (memory) nightforge_right_memory();
     if (!dlopen("/System/Library/Frameworks/QuartzCore.framework/QuartzCore", RTLD_NOW)) return;
     if (direct) nightforge_blue_first();

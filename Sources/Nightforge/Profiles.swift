@@ -174,8 +174,12 @@ struct GameProfile: Decodable, Equatable {
         /// What the game itself writes for some of the keys. A file that is there already gets the starting values
         /// only while each of these still stands; without this list such a file is never touched.
         var untouched: [String: String]?
-        /// The Mac the starting values are meant for. A smaller one keeps what the game picks.
+        /// The Mac the starting values are meant for. A smaller one keeps what the game picks – unless the profile has a step
+        /// for it: several `once` entries for one file and section are steps, the largest Mac first, and the first that fits
+        /// is the one (StartingValues.step(among:)). Nightforge 0.4.0 looks at the first one only.
         var mac: MacNeeds?
+        /// true: nobody has measured these values on such a Mac; they are worked out from a larger one's. Said in the log.
+        var estimated: Bool?
         /// Not before the first start but after a session that was too slow (SlowPlay), and then a single time as well:
         /// what the profile knows to help. Needs `untouched`: only values the player never changed are replaced. Several for
         /// one file are steps: each starts from what the one before wrote, and only another slow session brings the next.

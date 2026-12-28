@@ -6651,10 +6651,12 @@ final class LibraryModel: ObservableObject {
                 // The limit is said nowhere else, so every start writes the permit or takes it away.
                 if game.bottle.isBuiltIn {
                     let installDir = game.installDir, d3dMetal = layer == .d3dmetal
+                    let crawled = d3dMetal && !handsOff && TessellationLimit.wanted(game.gameID)
+                    if crawled { GameLog.note("\(game.name) starts with its tessellation held low: it crawled on D3DMetal before") }
                     await Engine.offMain {
                         D3DMetalPace.prepare(limit: frameLimit, installDir: installDir, handsOff: handsOff, d3dMetal: d3dMetal)
                         // … and for what the library does in the game's window, on every way (the display switched live).
-                        PlayPermit.prepare(installDir: installDir, handsOff: handsOff)
+                        PlayPermit.prepare(installDir: installDir, handsOff: handsOff, allows: PlayPermit.allows(crawled: crawled))
                     }
                 }
                 raiseCurtain(for: game)
@@ -8413,6 +8415,7 @@ final class LibraryModel: ObservableObject {
     private func beginAnew(_ game: Game) {
         LaunchHealth.reset(game.gameID)
         StartWindow.forget(game.gameID)
+        TessellationLimit.forget(game.gameID)
         let had = LearnedFixes.forget(game.gameID)
         if had != StartRecipe.Learned() {
             GameLog.note("\(game.name) starts over: what earlier starts taught is forgotten – \(had.summary)")

@@ -135,9 +135,17 @@ Ab 01:01 fiel God of War von 60 auf 28 bis 54 Bilder je Minute (Kampf gegen Thor
         Kanten, ohne Lücken. Den festen Preis je Kachel nimmt sie nicht weg. Gröber wird die Oberfläche trotzdem, das muss jemand in einem Spiel ansehen.
       - **Wen es betrifft:** Unter den Spielen im Shader-Zwischenspeicher zeichnet nur God of War in Mengen damit (8863 Treffer auf Hull-Shader, sonst höchstens 24). Unreal 5 hat sie nicht mehr (Wukong, REANIMAL). It Takes Two,
         ASTRONEER und Hydroneer (Unreal 4) können sie, laufen aber über DXMT 0.80, das sie gar nicht zeichnet. Außer God of War gewinnt heute also keines der installierten Spiele.
-- [ ] (später) **Vorschlag für „Automatisch“ ohne Profil** (nach 0.4.0, Thomas entscheidet): nicht bei jedem Spiel senken, nur wenn es nötig ist. War ein Spiel auf D3DMetal zu langsam (Langsam-Regel) und benutzt es Tessellation, was Nightforge
-      an der Stellgröße selbst sieht, startet es beim nächsten Mal mit Obergrenze 8, danach 4. Ohne Frage, ohne Schalter, nie bei Spielen mit Cheat-Schutz. Vorher in einem Spiel ansehen, am besten God of War mit Tessellation „Ultra“.
-  - [ ] Offen: Wie viel die Grenze in God of War bringt. Der Startwert „Niedrig“ löst es dort heute ohne sie.
+- [ ] (ansehen) **Tessellation-Obergrenze nach einer zu langsamen Sitzung** (28.12., `claude/tess-chip-05`, für nach 0.4.0; in keinem Spiel gelaufen): Kroch ein Spiel auf D3DMetal eine Minute am Stück unter 15 Bildern, startet es
+      ab dem nächsten Mal mit Obergrenze 4 (`TessellationLimit` in `SlowPlay.swift`, `wrapper/d3dmetal-tessellation.m`). Ohne Frage, ohne Schalter. Der Vorschlag war erst 8, dann 4: Unter 15 Bildern spielt niemand, deshalb gleich 4.
+  - [x] Gemessen mit dem eigenen Testprogramm auf D3DMetal 3.0, M5 Pro, mit der fertigen Bibliothek und ihrer Erlaubnisdatei: 16.384 Kacheln, Faktor 16 von 11,7 auf 2,8 ms, Faktor 8 von 5,6 auf 2,8. Bild wie bei Faktor 4, 100 % gefüllt.
+  - [x] **Greift auch mit vollem Shader-Zwischenspeicher**, und der ist nach einer langsamen Sitzung immer da: aus, an, aus, an ohne Leeren, jedes Mal richtig. Metal unterscheidet die Shader nach ihren Stellgrößen. Die ältere Notiz,
+        man müsse den Zwischenspeicher vorher leeren, trifft hier nicht zu. Ein Metal-Gerät holt der Haken nicht.
+  - [x] **Shader-Bauen zählt nicht:** Gewertet werden nur Zeilen, in denen das längste Bild höchstens dreimal so lang ist wie der Schnitt (`SlowPlay.even`). In den alten Protokollen liegt God of War beim Kriechen bei 1,1 bis 1,3, alle 69
+        anderen Zeilen unter 25 Bildern (16 Programme) bei 4 und mehr. Für `whenSlow` gilt dieser Filter noch nicht.
+  - [x] Nie bei Spielen mit Cheat-Schutz: Sie bekommen keine Erlaubnisdatei, und ohne die bleibt der Haken aus (`D3DMetalTessellationTest`). Zeilen von DXMT und Vulkan zählen nicht, ein heißer oder gedrosselter Mac auch nicht.
+  - [x] Die Grenze bleibt, bis der Spieler das Spiel nach einem Fehlstart „von vorn“ beginnen lässt oder der Mac ein anderer ist. Notausgang wie bei den übrigen Eingriffen: `defaults write … d3dmetal.tessellationLimit -bool false`.
+  - [ ] Offen: in einem Spiel ansehen, am besten God of War mit Tessellation „Ultra“. Wie viel bringt es dort, und stört die gröbere Oberfläche? Der Startwert „Niedrig“ löst es dort heute ohne sie.
+  - [ ] Offen: D3DMetal 4.0b3 nennt die Stellgröße gleich, gelaufen ist die Grenze dort nicht.
   - [ ] (später) Regel für Unreal 4: Der Schalter `r.TessellationAdaptivePixelsPerTriangle` steht im Programmtext von It Takes Two, ASTRONEER und Hydroneer. Wird erst mit DXMT 0.81 eine Frage, dann dort auch die Kosten messen.
   - [ ] (später) Selbsttest: Tessellation auf D3DMetal mit Shader Model 6 prüfen. Der Absturz in `libdxilconv` trifft nur Shader im alten Format (DXBC, DirectX 11 und ältere Spiele mit DirectX 12), mit Shader Model 6 zeichnet D3DMetal 3.0 richtig.
 - [ ] (ansehen) **Speicher mit vollem Budget:** In der Sitzung mit vielem Umstellen der Grafik wuchs das Spiel von 17,7 (21:03) auf 24,5 GB (21:12), der Mac hat 24; in einzelnen Minuten lagerte er bis 1964 MB aus. Nach dem Neustart
@@ -541,13 +549,21 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
   - [x] **Eintrag für God of War** (kommt mit 0.4.0, Thomas 27.12. 22:11 „Ja“, über Heinzel; zusammengeführt in 552ab265): seit 27.12. alles „Ultra“, Tessellation „Low“, TAA „Balanced“, ohne Limit in der Datei (Nightforge hält es selbst); ab M5 mit
         16 Grafikkernen und 24 GB, Schirm bis 1920×1080. So lief die schwere Szene mit 60 statt 7 Bildern. Die Reihe `StartingValuesTest` prüft ihn. Beide
         Grenzen zusammen sind gemessen (oben). Der Eintrag zeigt das Spiel auch in 0.3.x als getestet, dort startet es nicht; darum die Reihenfolge oben unter „Profilliste vor dem Tag“.
-  - [ ] (später) **Startwerte je Chipklasse** (Thomas 27.12. 21:41: „Dafür sollte die Automatik ja sein: Chip erkennen und Einstellungen anpassen.“). Heute kennt ein Eintrag nur eine Schwelle: Ab dem genannten
-        Mac gelten die Werte, darunter schreibt Nightforge nichts, und das Spiel behält seine eigene Wahl (God of War: alles „Low“, TAA „Native“). Zu tun:
-    - [ ] Mehrere Stufen für dieselbe Datei. Das geht heute nicht: Passt der erste Eintrag nicht zum Mac, gilt die Datei schon als angesehen, und der zweite kommt nie dran
-          (`StartingValues.doneKey`, `apply`). Es muss die größte passende Stufe gelten, einmal, mit Reihe in `StartingValuesTest`. Ältere Versionen (0.3.x) dürfen daran nicht scheitern.
-    - [ ] Bezugspunkt God of War: M5 Pro, 16 Grafikkerne, 24 GB, 1920×1080 (oben). Darunter stufenweise: erst Auflösung und Hochrechnen (TAA/FSR), dann Schatten, Licht und Spiegelungen. Tessellation in God of
-          War überall „Low“. Bei 8 und 16 GB zusätzlich die Texturen, weil das Spiel hier 8,3 GB Grafikspeicher und 17 GB insgesamt brauchte.
-    - [ ] Klassen nach Grafikkernen, Generation und Speicher, nicht nach dem Namen: Pro und Max stecken in der Zahl der Kerne. `Mac` liest alle drei schon.
+  - [ ] (ansehen) **Startwerte je Chipklasse** (Thomas 27.12. 21:41: „Dafür sollte die Automatik ja sein: Chip erkennen und Einstellungen anpassen.“; gebaut 28.12., `claude/tess-chip-05`, für nach 0.4.0):
+    - [x] Mehrere Stufen für dieselbe Datei: Es gilt die erste passende, einmal, die größte steht vorn (`StartingValues.step(among:)`). `build-profiles.py` lehnt eine Stufe ab, die nie drankäme.
+          0.3.x übergeht den Spielordner ganz, 0.4.0 sieht nur die erste Stufe an, also die gemessene. Beide kommen mit der neuen Liste zurecht.
+    - [x] God of War, sieben Einträge in `profiles/mac.json`, alle bis 1920×1080, Tessellation überall „Low“, darunter überall TAA „Performance“. Gemessen ist nur die erste Zeile, die anderen tragen `"estimated": true`, und das Protokoll sagt es:
+
+          | ab Chip / Kerne / GB | trifft etwa | Licht, Schatten, Spiegelungen | Texturen |
+          |---|---|---|---|
+          | M5 / 16 / 24 (gemessen) | M5 Pro, M5 Max | Ultra, TAA „Balanced“ | Ultra |
+          | M4 / 16 / 24 und M1 / 24 / 24 | M4 Pro, ältere Max | Ultra | Ultra |
+          | M3 / 14 / 18 | M3 Pro | Medium | High |
+          | M1 / 14 / 16 | M1 Pro, M2 Pro | Medium | Medium |
+          | M3 / 10 / 16 | M3, M4, M5 | Low | Medium |
+          | M1 / 7 / 8 | alles darunter | Low | Low |
+
+    - [ ] Auf einem kleineren Mac messen. Bis dahin sind es Schätzungen aus Kernen, Generation und Speicher. Ob God of War mit 8 GB überhaupt spielbar ist, ist offen.
     - [ ] Die Langsam-Regel (`whenSlow`) senkt danach eine Stufe je langer, zu langsamer Sitzung. Gebaut, aber noch kein Spiel hat Stufen dafür. Sie geht nur nach unten: Ein zu vorsichtiger Start bleibt zu vorsichtig.
     - [ ] Belege: Gemessen ist nur der M5 Pro. AppleGamingWiki nennt bei 793 von 1389 Spielen einen Chip, aber selten Bildrate und Einstellungen; für God of War „perfect“ auf M1 Pro und M3 Pro unter CrossOver,
           ohne beides. Kleinere Klassen sind also geschätzt, bis jemand sie misst, und so stehen sie auch im Eintrag. Keine Telemetrie.

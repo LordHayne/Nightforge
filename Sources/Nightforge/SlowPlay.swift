@@ -30,6 +30,11 @@ enum SlowPlay {
     /// Under this many nobody plays at all: a loading, or a game behind another window, that draws a picture now and then.
     static let still = 3.0
 
+    /// A GPU with too much to draw takes about as long for every frame: the longest was 1.1 to 1.3 times the average while God of
+    /// War Ragnarök stood at 6 FPS. While shaders are built or a level loads single frames stand still: 4 times
+    /// and more in all 69 other lines under 25 FPS that 16 programs left in the logs, 20 and more in 61 (28.12.2026).
+    static let even = 3.0
+
     /// The minute of steady play from which on a session counts as slow, nil for one that kept up. `rates`: one per minute
     /// (FramePacing.rates).
     static func slowFrom(rates: [Double], limit: Int) -> Int? {
@@ -44,10 +49,12 @@ enum SlowPlay {
 
     /// The rate of a minute in a row under `crawl`, nil without one. Read from every line, not from whole minutes only: in a
     /// game's first two the log has a line every ten seconds, and there it stood. A second without a frame is a pause or a
-    /// loading, as in FramePacing.rates.
-    static func crawled(in text: String, programs: Set<String>) -> Double? {
+    /// loading, as in FramePacing.rates. `onTheGPU`: only what D3DMetal logged,
+    /// and only frames of about the same length (`even`), so a minute of building shaders is none.
+    static func crawled(in text: String, programs: Set<String>, onTheGPU: Bool = false) -> Double? {
         var frames = 0.0, played = 0.0
-        for period in FramePacing.logged(in: text, programs: programs) {
+        for period in FramePacing.logged(in: text, programs: programs) where !onTheGPU || period.layer == FramePacing.d3dMetal {
+            if onTheGPU, period.slowest <= 0 || period.fps * period.slowest > 1000 * even { (frames, played) = (0, 0); continue }
             // Longer than a line ever takes: the Mac slept, or the game stood behind Nightforge's menu.
             guard period.seconds <= 120 else { (frames, played) = (0, 0); continue }
             let seconds = period.seconds - (period.slowest >= 1000 ? period.slowest / 1000 : 0)
@@ -86,6 +93,7 @@ enum SlowPlay {
         let free = text.range(of: heldNote).map { String(text[..<$0.lowerBound]) } ?? text
         let programs = Set(Engine.executables(in: installDir))
         let rates = FramePacing.rates(in: free, programs: programs)
+        if let rate = crawled(in: free, programs: programs, onTheGPU: true) { TessellationLimit.note(game, rate: rate, defaults: defaults) }
         guard let from = slowFrom(rates: rates, limit: session.limit) else {
             if let rate = crawled(in: free, programs: programs) {
                 defaults.set(true, forKey: slowKey(game))
@@ -105,4 +113,33 @@ enum SlowPlay {
 
     /// Lighter settings went in: whether they are enough, the next session says. Only another slow one brings the next step.
     static func answered(_ game: GameID, defaults: UserDefaults = .standard) { defaults.removeObject(forKey: slowKey(game)) }
+}
+
+/// Tessellation held to a low factor, for a game that crawled on D3DMetal (wrapper/d3dmetal-tessellation.m): a minute under
+/// `SlowPlay.crawl`, the rule every remedy goes by, and here only one the GPU was slow in, not one of building shaders. From its next start there on, without a question or a switch; the surfaces
+/// get coarser, and a game that uses no tessellation – most of them – looks and runs as before. Never for a game with an
+/// anti-cheat: such a game writes no line this could learn from, and its start gets no permit (PlayPermit).
+///
+/// It stays: a session that then keeps up says nothing of how it would go without. Another Mac starts over, and so does the
+/// player's own start over of the game (LibraryModel.beginAnew).
+enum TessellationLimit {
+    /// Hidden switch, on unless set to false: the way out should a game's surfaces come out wrong.
+    static let key = "d3dmetal.tessellationLimit"
+
+    private static func gameKey(_ game: GameID) -> String { "slowPlay.tessellation.\(game.key)" }
+
+    /// The Mac a game crawled on: a faster one, set up from this one's backup, tries the full picture again.
+    private static func name(_ mac: StartingValues.Mac) -> String { "\(mac.chip ?? 0)/\(mac.gpuCores ?? 0)/\(mac.memoryGB)" }
+
+    static func note(_ game: GameID, rate: Double, mac: StartingValues.Mac = .current, defaults: UserDefaults = .standard) {
+        guard defaults.string(forKey: gameKey(game)) != name(mac) else { return }
+        defaults.set(name(mac), forKey: gameKey(game))
+        GameLog.note("Slow play: a minute at \(Int(rate)) FPS on D3DMetal last time, its tessellation is held low from now on")
+    }
+
+    static func forget(_ game: GameID, defaults: UserDefaults = .standard) { defaults.removeObject(forKey: gameKey(game)) }
+
+    static func wanted(_ game: GameID, mac: StartingValues.Mac = .current, defaults: UserDefaults = .standard) -> Bool {
+        defaults.string(forKey: gameKey(game)) == name(mac) && defaults.object(forKey: key) as? Bool ?? true
+    }
 }

@@ -3409,9 +3409,20 @@ enum Engine {
                                  places: SaveTransfer.Places = SaveTransfer.Places(), defaults: UserDefaults = .standard,
                                  backups: URL = supportDir.appendingPathComponent("Backups", isDirectory: true)) -> Bool {
         var lighter = Set<String>()
+        var stepped = Set<String>()
         var places = places
         if places.windowsInstall == nil { places.windowsInstall = installDir }
-        for setting in settings where !setting.values.isEmpty {
+        for entry in settings where !entry.values.isEmpty {
+            var setting = entry
+            // Starting values for Macs of several sizes: one step of them, once, whichever it is.
+            if entry.once == true, entry.whenSlow != true {
+                let place = StartingValues.doneKey(game: game, setting: entry)
+                guard stepped.insert(place).inserted else { continue }
+                let steps = settings.filter {
+                    $0.once == true && $0.whenSlow != true && !$0.values.isEmpty && StartingValues.doneKey(game: game, setting: $0) == place
+                }
+                setting = StartingValues.step(among: steps, mac: mac, screenPixels: screenPixels) ?? entry
+            }
             guard let base = SaveTransfer.windowsRoot(setting.root, places) else { continue }
             let file = base.appendingPathComponent(setting.path).standardizedFileURL
             guard isInside(file, base) else { continue }

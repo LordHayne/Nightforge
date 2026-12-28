@@ -410,6 +410,22 @@ class FileRuleTests(unittest.TestCase):
                 {**ok, "mac": {"maxScreenPixels": 0}}, {**ok, "mac": {"maxScreenPixels": "1920x1080"}}):
             self.assertFalse(build_profiles.ini_settings_allowed([bad]), bad)
 
+    def test_steps_for_several_macs(self):
+        """Several "once" entries for one file: the app takes the first that fits, so the largest Mac comes first."""
+        def step(path="settings.ini", **mac):
+            entry = {"root": "GameInstall", "path": path, "section": "Settings", "once": True, "values": {"PresetQuality": "Low"}}
+            return {**entry, "mac": mac} if mac else entry
+        large, small = step(chip=5, gpuCores=16, memoryGB=24), step(chip=1, memoryGB=8)
+        for good in ([large, small], [large, small, step()], [step(chip=4, gpuCores=16), step(chip=1, gpuCores=24)],
+                     [step(chip=5, maxScreenPixels=2073600), step(chip=5)], [small, step(path="other.ini", chip=5, memoryGB=16)],
+                     [large, {**small, "estimated": True}], [small, {**large, "whenSlow": True, "untouched": {"PresetQuality": "Low"}}]):
+            self.assertTrue(build_profiles.ini_settings_allowed(good), good)
+        for bad in ([small, large], [step(), large], [large, large], [large, step(chip=5, gpuCores=20, memoryGB=24)],
+                    [step(chip=5), step(chip=5, maxScreenPixels=2073600)], [large, {**small, "root": "gameinstall"}, step(chip=2, memoryGB=16)],
+                    [{**small, "estimated": 1}], [{**small, "estimated": "yes"}], [{**step(), "estimated": True}],
+                    [{"root": "WinAppDataLocal", "path": "a.ini", "section": "S", "values": {"k": "v"}, "estimated": True}]):
+            self.assertFalse(build_profiles.ini_settings_allowed(bad), bad)
+
     def test_starting_values_names_match_the_app(self):
         """What the app fills in and what it reads of a Mac, by the names in its sources."""
         source = (ROOT / "Sources" / "Nightforge" / "StartingValues.swift").read_text()
@@ -419,7 +435,7 @@ class FileRuleTests(unittest.TestCase):
         needs = profiles[profiles.index("struct MacNeeds"):]
         needs = needs[:needs.index("}")]
         self.assertEqual(set(re.findall(r"var (\w+): Int\?", needs)), set(build_profiles.INI_MAC_NEEDS))
-        self.assertEqual({"once", "untouched", "mac", "whenSlow"},
+        self.assertEqual({"once", "untouched", "mac", "whenSlow", "estimated"},
                          set(re.findall(r"var (\w+):", profiles[profiles.index("struct IniSetting"):profiles.index("struct MacNeeds")])))
 
     def test_resolution(self):

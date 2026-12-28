@@ -58,6 +58,14 @@ enum StartingValues {
         return pixels <= most
     }
 
+    /// The one of a profile's `steps` for a settings file that is for this Mac and screen: the first that fits, as the list
+    /// has them, the largest Mac first. Without one that fits, the one whose reason goes to the log: the screen's, where a
+    /// step is for this Mac but for a smaller screen, else the first step's.
+    static func step(among steps: [GameProfile.IniSetting], mac: Mac, screenPixels: Int?) -> GameProfile.IniSetting? {
+        let forThisMac = steps.filter { fits($0.mac, mac) }
+        return forThisMac.first { screenFits($0.mac, pixels: screenPixels) } ?? forThisMac.first ?? steps.first
+    }
+
     /// A value Nightforge fills in at the start: the frame limit it holds the game to itself (0: none).
     static let frameLimit = "{frameLimit}"
 
@@ -226,7 +234,7 @@ enum StartingValues {
         let said = (filled(setting.values, frameLimit: limit) ?? [:]).sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: ", ")
         GameLog.note(remedy
             ? "\(name): lighter settings written to \(file.lastPathComponent) after a slow session (\(said))"
-            : "\(name): starting values written to \(file.lastPathComponent) before its first start (\(said))")
+            : "\(name): starting values written to \(file.lastPathComponent) before its first start (\(said))\(setting.estimated == true ? ", estimated for a Mac like this, not measured" : "")")
         return decided
     }
 }

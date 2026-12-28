@@ -11,6 +11,7 @@
 #define NIGHTFORGE_PLAY_FRAMES 8   // measuring: each frame's time on the screen and the shaders built meanwhile (frame-watch.m)
 #define NIGHTFORGE_PLAY_DIRECT 16  // a 10-bit picture of D3DMetal's in the order macOS shows Direct, blue first
 #define NIGHTFORGE_PLAY_MEMORY 32  // D3DMetal's word on the graphics memory put right (d3dmetal-memory.m)
+#define NIGHTFORGE_PLAY_TESSELLATION 64  // tessellation held to a low factor, for a game that crawled (d3dmetal-tessellation.m)
 
 // What the permit file allows the program this process runs, 0 for nothing: no file (a game with an anti-cheat or a
 // cheat protection of its own never gets one), another game's folder, or a process Wine hasn't named yet. The file is
