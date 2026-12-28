@@ -203,6 +203,8 @@ struct HintLineTest {
         for rule in ["PadRules.yActs(", "PadRules.opensOptions(", "PadRules.viewButton(", "PadRules.back("] {
             check(router.contains(rule), "InputRouter asks \(rule))")
         }
+        check(router.contains("PadRules.discover(model.discoverPlace"), "the steps through Discover")
+        check(router.components(separatedBy: "PadRules.filtersShelf(route: model.route").count == 3, "the shelf's filter, on X and on F")
 
         print(failures == 0 ? "HintLine: all \(states) screens passed" : "HintLine: \(failures) failed, \(states) screens")
         exit(failures == 0 ? 0 : 1)

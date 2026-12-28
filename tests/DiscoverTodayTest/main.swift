@@ -164,6 +164,8 @@ struct DiscoverTodayTest {
         check(forYou([island, track])?.card.title == "Woods" && forYou([island, track])?.like == "Island", "like the most played one")
         check(forYou([track, island])?.card.title == "Cars", "whichever that is")
         check(forYou([.init(title: "Chess", tags: [9])]) == nil, "nothing alike: no \"For you\"")
+        check(forYou([.init(title: "Raft", tags: [survival])]) == nil && forYou([.init(title: "Loud too", tags: [action, openWorld])]) == nil,
+              "one kind in common, or two broad ones, are too little")
         check(DiscoverWords.kicker(forYou([island])!) == L10n.t("For you") + " · " + L10n.t("like %@", "Island"), "it says which game it's like")
     }
 
