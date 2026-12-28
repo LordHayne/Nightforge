@@ -408,6 +408,9 @@ bei Epic-Spielständen nach einem Umzug. Von 30 Fragen an Thomas sind 20 entschi
 - [ ] (später) EA app für Sims 4, Mass Effect und Dead Space. Die Sportspiele und Battlefield bleiben gesperrt (Javelin).
 
 ### Daneben, mit Fristen
+- [ ] (später) **Öffentliche Liste geprüfter Spiele** (Thomas 28.12., über Heinzel): Startpunkt ist Highballs kuratierte Liste (CC0, rund 1.166 Spiele), „wenn die bei uns dann auch laufen“. Zwei getrennte Angaben je Spiel:
+      „laut Highball“ und „von Nightforge geprüft“ (Chip, Grafikweg, Bilder je Sekunde). Nach außen als geprüft steht nur, was wir selbst belegt haben. Herkunft wird genannt, obwohl CC0 es nicht verlangt.
+      Nur diese Liste: Für Highballs Anti-Cheat-Sperrliste (MIT) gibt es kein Ja. Nach 0.4.0, auf eigenem Zweig. Heute nutzt Nightforge aus Highball nur den Grafikweg (`reported` in `profiles.json`).
 - [ ] (später) DirectX-9-Spiele flüssig (Mafia II, Left 4 Dead 2): DXVK auf KosmicKrisp mit Cache, async als Zwischenschritt.
       Zweig `claude/quirky-clarke-81fd65`.
 - [ ] (später) Steams Browser neben Epic-, GOG- und Battle.net-Spielen auf die Effizienzkerne (`SteamPriority.plan`, gebaut auf `claude/nachtpaket-04`, Live-Messung F6, im Nachtlauf 21.12. gemessen: die Browser stehen auf 4, `steam.exe` oft auch, Ursache offen); dass Steam neben einem Spiel nie schläft, bleibt bis nach F6.

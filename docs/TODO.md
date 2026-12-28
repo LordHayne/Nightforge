@@ -991,6 +991,10 @@ Startoptionen, Spielstand-Regeln, Lizenzen und die Frage in `LibraryModel`, ob S
 den echten Ordner gelesen, alle 256 Teile lesbar.
 - [ ] (ansehen) Live: Nightforge neu starten; Bibliothek › Steam zeigt wieder alle gekauften Spiele, die nicht installierten mit Download-Pfeil,
   die auf „Games“ mit „Schließ Games an“. In wine.log keine Zeile „Steam catalog:“.
+- [x] **Gegengeprüft am 28.12.** (Anlass: Highball musste dasselbe in v0.10.32 richten), nur gelesen, mit dem Quelltext des eingespielten Stands und Steams echten Dateien: 256 von 256 Teilen lesbar, alle 456 Apps mit Lizenz stehen im
+  Katalog, alle 104 gekauften Spiele kommen in der Bibliothek an, der Leser meldet nichts. Die Zahl der Apps je Teil stimmt mit den Köpfen der Dateien überein, unabhängig vom App-Code gezählt.
+- [x] **Steam für Mac schreibt seit dem 24.12. ebenfalls 256 Teile** (oben noch Version 29). Derselbe Leser nimmt sie: ebenfalls 104 Spiele, kein Unterschied zum Windows-Steam.
+- [ ] (Thomas) **0.3.7 ist betroffen:** Es kennt nur die eine Datei. Wer dort einen aktuellen Steam hat, sieht nur seine installierten Spiele, bis 0.4.0 da ist. Im Versionstext von 0.4.0 steht das noch nicht, Vorschlag liegt bei Thomas.
 
 ## Erster Weg aus den Dateien: Stand und Lücken (23.12., `smart-start-04`)
 
