@@ -12,11 +12,51 @@ Video: [„Gib mir 15 Minuten und du hast wieder Bock auf deine Spiele“](https
   anzufangen. Abstürze, Kompatibilität oder ein Status je Spiel kommen nicht vor.
 - **Nightforge kommt dem schon entgegen.** Es öffnet auf der Startseite mit höchstens zwölf Spielen statt in der Bibliothek, und im Fokus steht
   laut Code das zuletzt gespielte.
+- **Die Drei-Spiele-Regel geht in Nightforge laut Code heute schon,** ohne Bau: drei Spiele anheften, „Zuletzt gespielt“ ausschalten. Mehr bringt der zweite
+  Hebel des Videos, die Mühe des Einstiegs vom Feierabend fernzuhalten.
 - **Das Papier zieht an zwei Stellen in die Gegenrichtung.** Drei neue Plätze sind mehr Auswahl, und der Teststart mit Rückfrage berührt zwei
   Entscheidungen von Thomas.
 - **Lohnend ist, was abends noch im Weg steht:** Updates, Grafikeinstellungen im neuen Spiel, die Frage „Wie lief es?“ nach jeder Runde.
 
 **Zu entscheiden (Thomas):** Welche der fünf Vorschläge kommen in die Roadmap? Empfehlung: 1, 2, 3 und 5 für 0.4.x, 4 zuerst als Entwurf für 0.5.
+
+## Die Drei-Spiele-Regel und die zwei anderen Hebel (12:03 bis 13:32)
+
+**Was das Video meint.** Man legt von Hand eine Favoritenliste mit genau drei Spielen an und sieht abends nur noch die. Die drei stehen dafür, wie viel Zeit
+und Kraft man gerade hat:
+
+- **Story:** das große Spiel für freie Tage, also gerade nicht für den müden Werktag.
+- **Schnell:** 20 Minuten, ohne nachzudenken.
+- **Komfort,** im Ton „Wohlfühlspiel“: das vertraute Spiel ohne „Lern-Steuer“. So nennt das Video (10:12) die Mühe, Tasten, Regeln und Welt erst zu
+  lernen. Beim alten Stammspiel fällt sie weg.
+
+**Wie es das begründet.** Mit den Marmeladen: weniger Auswahl, weniger Druck. Verglichen wurden dort aber 6 und 24 Sorten, nicht 3 und 100 Spiele. Warum
+gerade drei, sagt das Video nicht. Zum Komfort nennt es eine Interviewstudie von 2012 darüber, warum Menschen Bücher, Filme und Orte bewusst
+wieder aufsuchen. Um Spiele ging es dort nicht, und die „Lern-Steuer“ ist ein Wort des Videos.
+
+**Was das Papier daraus macht.** Drei feste Plätze unter „Weiterspielen“. Das Weglassen, der Kern der Regel, geht dabei verloren: Alles Bisherige bleibt
+stehen, drei Plätze kommen hinzu. „Story“ rutscht vom freien Tag in „Heute Abend“.
+
+**Wie sie zu Nightforge passt:**
+
+| In Nightforge | Was es zur Regel beiträgt | Was fehlt |
+|---|---|---|
+| „Weiterspielen“ | Zeigt die laufende Story und das schnelle Spiel zwischendurch von selbst, ohne Pflege | Ein Stammspiel, das 90 Tage ruht, fällt heraus (`Navigation.swift:96`) |
+| Anheften | Drei Spiele vorn, in eigener Reihenfolge. Ist „Zuletzt gespielt“ aus (Einstellungen, Startseite), bleiben nur sie, laufende Downloads und „Alle Spiele“ | Nur für Spiele auf dem Mac (`LibraryModel.swift:5958`) |
+| „Später spielen“ | Vorrat für den freien Tag | Kann beliebig lang werden, steht ab Werk nicht auf der Startseite |
+| „Heute“ in „Entdecken“ | Nichts, es zeigt bis zu fünf Spiele, die man noch nicht hat | Kein Platz für die Regel: Vor dem Kaufen statt Spielen warnt das Video (8:08) |
+
+**Die drei Hebel im Vergleich:**
+
+| Hebel | Rat des Videos | Was Nightforge tun kann | Nutzen |
+|---|---|---|---|
+| 1. Drei Spiele (12:03) | Auswahl klein halten | Das meiste ist da. Offen ist das ruhende Stammspiel (Vorschlag 4) | klein |
+| 2. Einstieg vom Feierabend trennen (12:33) | Ein neues, komplexes Spiel nie am müden Werktag beginnen, die erste Stunde auf einen freien Vormittag legen | Den technischen Teil dieser Stunde abnehmen (Vorschläge 1, 2 und 5). Steuerung und Einführung bleiben beim Spieler | **am größten** |
+| 3. Zehn Minuten genügen (13:05) | Eines der drei starten und ohne schlechtes Gewissen aufhören dürfen | Schnell hinein, ohne Fragen heraus (Vorschlag 3), keine Uhr | mittel |
+
+**Urteil.** Als eigene Gewohnheit ist die Regel vernünftig, und wer sie mag, hat sie mit dem Anheften. Drei feste Plätze würde ich nicht bauen: Sie wollen nach
+jedem beendeten Spiel neu belegt werden, während „Weiterspielen“ von selbst stimmt. Für „Schnell“ könnte Nightforge auch nichts vorschlagen, es kennt
+die gesamte Spielzeit, aber nicht die Länge einzelner Runden. Brauchbar ist der Gedanke hinter „Komfort“, er steckt jetzt in Vorschlag 4.
 
 ## Fünf Vorschläge, nach Nutzen geordnet
 
@@ -48,13 +88,15 @@ Video: [„Gib mir 15 Minuten und du hast wieder Bock auf deine Spiele“](https
 
 ### 4. Ein Spiel, das man schon hat, statt noch eins aus dem Store (0.5)
 
-- **Video:** Rund 28 % einer typischen Bibliothek sind nie gestartet (1:54), Kaufen reizt mehr als Anfangen (8:08).
-- **Da ist:** Vorschläge aus der eigenen Bibliothek, aber nur, bis drei Spiele auf der Startseite stehen (`StarterPicks.swift:66`). „Später spielen“
-  erscheint dort ab Werk nicht (`HomeSources.swift:31`), „Heute“ zeigt mit Absicht nur Fremdes (`DiscoverToday.swift:65`). Danach weist
-  nichts mehr auf ein eigenes, ungespieltes Spiel hin.
-- **Vorschlag:** genau eines, als letzte Karte vor „Alle Spiele“ oder als Tafel in „Heute“, wo am 28.12. ein Platz leer blieb. Zuerst aus „Später
-  spielen“, sonst eines, das hier läuft und dem Gespielten ähnelt. Nie im Fokus, nie als Zähler.
-- **Aufwand** mittel, **Risiko** mittel: „Entdecken“ ist gerade erst angenommen. Ort und Aussehen brauchen einen Entwurf mit Auswahl.
+- **Video:** Abends hilft das vertraute Spiel (9:32), Neues gehört auf den freien Tag (12:33). Kaufen reizt mehr als Anfangen (8:08).
+- **Da ist:** Vorschläge aus der eigenen Bibliothek, aber nur, bis drei Spiele auf der Startseite stehen (`StarterPicks.swift:66`). Danach weist nichts mehr
+  auf ein eigenes Spiel hin, das ruht oder nie gestartet wurde. „Später spielen“ erscheint dort ab Werk nicht (`HomeSources.swift:31`), „Heute“
+  zeigt mit Absicht nur Fremdes (`DiscoverToday.swift:65`).
+- **Vorschlag:** genau eine Karte. An Werktagen das meistgespielte Spiel, das aus der Reihe gefallen ist, am Wochenende ein ungespieltes, zuerst aus „Später
+  spielen“. Beides nur, wenn es hier läuft. Als letzte Karte vor „Alle Spiele“ oder als Tafel in „Heute“, wo am 28.12. ein Platz leer blieb.
+  Nie im Fokus, nie als Zähler. Spielzeit und letzter Start sind bekannt (`Library.swift:35`).
+- **Aufwand** mittel, **Risiko** mittel: Werktag und Wochenende sind nur eine Näherung, und „Entdecken“ ist gerade erst angenommen. Ort und
+  Aussehen brauchen einen Entwurf mit Auswahl.
 
 ### 5. Die Vorbereitung nach dem Download nie auslassen (0.4.x)
 
@@ -67,8 +109,7 @@ Video: [„Gib mir 15 Minuten und du hast wieder Bock auf deine Spiele“](https
 
 ## Was wir lassen sollten
 
-- **Drei Plätze „Story, Schnell, Wohlfühlen“.** Drei angeheftete Spiele stehen heute schon vorn, in eigener Reihenfolge. Weitere Plätze wären mehr
-  Auswahl und mehr Pflege, und „Heute Abend“ läge neben „Heute“.
+- **Drei Plätze „Story, Schnell, Wohlfühlen“.** Mehr Auswahl und mehr Pflege, siehe oben. Dazu läge „Heute Abend“ neben „Heute“.
 - **Teststart mit „Läuft“ oder „Läuft nicht“.** Thomas will keinen Start vorab durch den Mac (13.12.) und keine Frage nach dem Bild. Auf Knopfdruck
   wäre es erlaubt, brächte aber nichts, was der erste richtige Start nicht auch zeigt.
 - **Ein zweiter Status neben „Läuft super“, auch von Hand.** „Braucht Einrichtung“ stünde an jedem nie gestarteten Spiel und gäbe eine Aufgabe weiter, die
@@ -88,7 +129,7 @@ Video: [„Gib mir 15 Minuten und du hast wieder Bock auf deine Spiele“](https
 | 4:45 | Nach sechs Stunden Kopfarbeit wählen Müde das Leichte | Echte Studie (2022), rund 40 Leute, Fragen zu Geld und Aufwand. Der Schluss auf Spiele ist Deutung |
 | 6:47 | Ein neues Großspiel fühlt sich abends an wie Einarbeitung | Meinung, für Berufstätige plausibel |
 | 8:08 | Der Kauf ist schon die Belohnung | Suchtforschung, auf Sales übertragen |
-| 9:32 | Das alte Stammspiel ist kein Rückschritt | Studie zu Filmen, Büchern und Orten, auf Spiele übertragen |
+| 9:32 | Das alte Stammspiel ist kein Rückschritt | Interviews zu Filmen, Büchern und Orten (2012), auf Spiele übertragen |
 | 10:41 | Viele Großspiele sind aufgebläht | Meinung, als Gegenprobe gedacht |
 | 12:03 | Nur drei Spiele: „Alles andere verschwindet aus deinem Blickfeld“ | Rat, nicht getestet |
 | 12:33 | Neues an einem freien Vormittag beginnen, danach in zehn Sekunden drin | Rat, die zehn Sekunden ohne Beleg |
@@ -100,7 +141,7 @@ weiterspielen. Eine feste Zahl von drei Spielen belegt es nicht.
 ## Was das Papier übersehen oder hineingelesen hat
 
 - **Hineingelesen:** „Startklar“, „Läuft nicht“, der Teststart, die Zeitmessung. Mit Einstieg meint das Video vor allem, das Spiel kennenzulernen.
-- **Umgekehrt:** Im Video verschwindet alles bis auf drei Spiele, im Papier kommen drei Plätze hinzu.
+- **Umgekehrt:** die Drei-Spiele-Regel, siehe oben.
 - **Übersehen:** Kaufen als Ersatz fürs Spielen (8:08), für uns wegen „Entdecken“ wichtig, und das leichte Aufhören (13:05).
 - **Gut getroffen:** keine Uhr, keine Tagesziele, kein Zähler für Ungespieltes, nichts ungefragt anheften, Spielstände nie anfassen.
 
@@ -119,7 +160,7 @@ Pfade ohne Ordner liegen in `Sources/Nightforge/`.
 | Kurzer Grund dazu | gibt es | Ein Satz je Urteil (`Compatibility.swift`, `note`), nach einem Fehlstart ein eigenes Blatt (`LibraryView.swift:832`) |
 | Nicht nur über Farbe, filterbar, bleibt nach Neustart | gibt es | Symbol und Wort (`Compatibility.swift:194`), Filter „Läuft super“ und „Nur auf diesem Mac“ (`LibraryFilters.swift:23`). In der Übersicht trägt eine Karte nur das Symbol (`LibraryGrid.swift:224`) |
 | Unabhängig vom Store | gibt es | Steam, Epic, GOG, Battle.net (`GameID.swift:4`) |
-| **2. „Heute Abend“, drei Plätze** | passt nicht | Anheften kann es (`LibraryModel.swift:6003`, Reihenfolge in `HomeSources.swift:62`). Nur Spiele auf dem Mac stehen vorn |
+| **2. „Heute Abend“, drei Plätze** | passt nicht | Siehe Drei-Spiele-Regel. Anheften kann es (`LibraryModel.swift:6003`, Reihenfolge in `HomeSources.swift:62`). Nur Spiele auf dem Mac stehen vorn |
 | „Weiterspielen“ bleibt das Wichtigste | gibt es | Höchstens zwölf Spiele aus 90 Tagen (`Navigation.swift:94`) |
 | Klick startet sofort | gibt es | ✕ auf dem Spiel vorn (`ConsoleHome.swift`) |
 | Vorschläge nur, was läuft, nie ungefragt anheften | gibt es | `StarterPicks.swift:23`; sie enden, sobald drei Spiele auf der Startseite stehen, siehe Vorschlag 4 |
@@ -145,6 +186,7 @@ Abgelesen, nicht am Bildschirm gesehen. Eine Zeile, falls es stört.
   19 Milliarden: [PCGamesN, 2024](https://www.pcgamesn.com/steam/pile-of-shame).
 - Auswahl: [Kellogg Insight zu Chernev u. a. 2015](https://insight.kellogg.northwestern.edu/article/what-predicts-consumer-choice-overload),
   [Scheibehenne u. a. 2010](https://abcwest.cogs.indiana.edu/pmwiki/pdf/scheibehenne.options.2010.pdf).
+- Vertrautes: [Russell und Levy 2012](https://experts.arizona.edu/en/publications/the-temporal-and-focal-dynamics-of-volitional-reconsumption-a-phe/).
 - Glutamat: [Wiehler u. a. 2022](https://hal.sorbonne-universite.fr/hal-04534917), Teilnehmerzahl nach
   [Scientific American](https://www.scientificamerican.com/article/why-thinking-hard-wears-you-out/).
 - Die Studien selbst habe ich nicht gelesen, nur Zusammenfassungen und Berichte. Die übrigen Zahlen stehen so im Video und in seiner Beschreibung.
