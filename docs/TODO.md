@@ -41,6 +41,9 @@ fragen) folgt als eigene 0.4.x, VR wird das Hauptthema von 0.5 (Thomas 27.12.). 
 - [x] PR 41 (Bauteile) durchgesehen am 25.12.: Er bringt das Controller-Paket `-33` (statt `-15`), Grafik `-20` (statt `-17`) und DXVK 3.2.1. DXVK 3 lädt Nightforge nur zusammen mit
       KosmicKrisp, und das steht nicht in der Liste, also ändert sich dort für niemanden etwas. Das Controller-Paket hat auf diesem Mac noch kein Spiel gesehen: vor dem Unterschreiben einmal mit Controller starten.
 - [ ] (Release) Texte für README und Seite liegen auf `claude/release-texte-04` (`docs/RELEASE-0.4.0-SEITE.md` mit Vorher und Nachher), sie gehen erst nach dem Release online.
+- [ ] (Release) **PR 41 am 28.12. neu gebaut und durchgesehen** (`f420279c`): Grafik `-23` (statt `-17`), Controller `-38` (statt `-15`), `enginefix` `-20` (statt `-4`, mit dem Ton für 7.1 und Wines Mischer),
+      DXVK 3.2.1; Größen und Prüfsummen wie auf GitHub, `validate-manifest.py` grün. Unterschrieben bekommt sie jede Nightforge, auch 0.3.7, ohne App-Update. Keins der drei eigenen Pakete lief
+      bisher in der veröffentlichten Fassung auf diesem Mac. Vor der Unterschrift mit genau diesen Paketen: ein Spiel mit Controller, eins mit DXMT, der Tontest am DENON.
 - [ ] (Release) Thomas: Listen unterschreiben (PR 40 Spieleprofile, PR 41 Bauteile).
 - [ ] (Release) PR 28 („Leistung zuerst“, 28.10.) schließen: nur TODO-Text, veraltet und mit Konflikt. Was davon noch offen war, steht jetzt unter „Aus PR 28 übernommen“.
 - [ ] (Release) Dependabot PR 21 bis 26 schließen, sobald PR 64 in `main` ist: Er hebt dieselben Bausteine an (cache 6.1.0, setup-python 7.1.0, upload-artifact 7.0.2, download-artifact 8.0.2).
@@ -66,8 +69,9 @@ fragen) folgt als eigene 0.4.x, VR wird das Hauptthema von 0.5 (Thomas 27.12.). 
 - [ ] (Release) **Profilliste vor dem Tag:** Die Startwerte für God of War stehen in `profiles/mac.json` und kommen erst mit der neu gebauten `profiles.json` in die App (PR 40, der Lauf startet nach dem Merge von selbst). Reihenfolge: Merge, PR 40
       neu gebaut ansehen (Eintrag `2322010` mit `iniSettings`), mergen, Thomas unterschreibt, dann erst der Tag. Kurz vor dem Release, weil 0.3.x das Spiel sonst als getestet zeigt, es dort aber nicht startet.
 - [x] (Release) PR 66 gemergt, 28.12. 02:04 (Merge `6ed48553`, „Build and test“ auf GitHub grün, volle Kette hier grün).
-- [ ] (Release) Danach der Reihe nach: PR 67 und 68 (`game-start.exe`, `way-check.exe`, gebaut aus `6ed48553`, Prüfsummen nachgerechnet), Probelauf von `release.yml` auf `main`, am Release-Tag PR 40 mergen und
-      beide Listen unterschreiben, dann Thomas' Ja zum Tag. PR 40 durchgesehen am 28.12.: God of War mit `iniSettings`, REANIMAL und sieben weitere neu, zwei alte Einträge ohne Wirkung weg.
+- [x] (Release) PR 67 und 68 (`game-start.exe`, `way-check.exe`) mit PR 69 in `main`, Probelauf von `release.yml` auf `main` grün (28.12. 02:54, `908bdd7b`, DMG und ZIP gebaut, keine Testschalter).
+- [ ] (Release) Am Release-Tag: PR 40 mergen (durchgesehen am 28.12.: God of War mit `iniSettings`, REANIMAL und sieben weitere neu, zwei alte Einträge ohne Wirkung weg), beide Listen unterschreiben,
+      dann Thomas' Ja zum Tag.
 - [x] `test_build_profiles.py` kam mit einer Liste, die `fileDetection` trägt, nicht zurecht (Hilfsskript fehlte im Prüfordner), mit PR 40 wäre `main` rot geworden. Muss vor PR 40 auf `main`.
 - [x] **Absturz unter macOS 26, wenn ein Fenster mit der hervorgehobenen Taste verschwindet** (GitHub-Lauf 28.12. 01:08, `ModelFlowsTest`, „Simultaneous accesses“): `PadFocus.unregister` meldete die
       Änderung mitten in SwiftUIs Abbau. Die Hervorhebung geht jetzt einen Moment später. Im Code seit 26.10., also auch in 0.3.7; bei Spielern nicht belegt. macOS 27 ließ es durchgehen, darum fiel es
