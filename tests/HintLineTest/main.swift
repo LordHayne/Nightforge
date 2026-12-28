@@ -21,6 +21,7 @@ func button(_ item: HintLine.Item) -> String? {
     case .menu, .quickMenu, .options, .optionsKey: return "menu"
     case .hideKey: return "hide"
     case .libraryKey: return "library"
+    case .discoverKey: return "discover"
     case .letters: return "r3"
     case .power, .settingsHeld: return "view"
     case .scroll: return "stick"
@@ -100,6 +101,8 @@ func checkLine(_ state: HintLine.State, long: Bool) {
             check(state.front == .cards, "the cards' hints only with the cards – \(where_)")
         case .open where inDiscover(state.page):
             check(free && state.opens, "\"Open\" with nothing to open – \(where_)")
+        case .discoverKey:
+            check(state.page == .home && !state.controller, "E is said on Home, to the keyboard – \(where_)")
         case .libraryKey, .hideKey:
             check(!inDiscover(state.page), "a key of the player's own games in Discover – \(where_)")
         default:
@@ -139,6 +142,10 @@ struct HintLineTest {
         home.hero = .owned
         check(HintLine.items(home, long: true) == [.primary(hero: true), .yButton, .menu(held: true), .power(held: true)],
               "Home: play, search, options, power – \(HintLine.items(home, long: true))")
+        home.controller = false
+        check(HintLine.items(home, long: true) == [.primary(hero: true), .libraryKey, .discoverKey, .power(held: false)],
+              "with the keyboard the ways to both tabs – \(HintLine.items(home, long: true))")
+        home.controller = true
         var library = home
         (library.page, library.letterJump, library.back) = (.library, true, true)
         check(HintLine.items(library, long: true) == [.open, .yButton, .menu(held: true), .letters, .power(held: true), .back],

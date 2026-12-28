@@ -211,6 +211,10 @@ func game(_ id: Int, _ title: String, store: Provider = .steam, mac: Bool = true
         var way = [model.route]
         for part in [PadPart.r1, .r1, .r1, .l1, .l1, .l1] { shoulder(part); way.append(model.route) }
         check(way == [.home, .library, .discover, .discover, .library, .home, .home], "R1 and L1 go one section at a time and stop at the ends: \(way)")
+        // E at the keyboard, as L for the library: there from anywhere, and back Home from any of its pages.
+        way = []
+        for step in [model.toggleDiscover, model.toggleDiscover, model.toggleLibrary, model.toggleDiscover, { model.openShelf(.new) }, model.toggleDiscover] { step(); way.append(model.route) }
+        check(way == [.discover, .home, .library, .discover, .shelf(.new), .home], "E goes to Discover and back: \(way)")
         for route in [Route.shelf(.new), .storeGame(.steam(5), from: .new), .storeGame(.steam(5), from: nil), .discover] {
             check(route.level == .discover && InputRouter.section(for: .l1, route: route, inFront: true, dialog: false, firstStart: false) == .library
                   && InputRouter.section(for: .r1, route: route, inFront: true, dialog: false, firstStart: false) == nil, "from \(route): the library, and nothing further right")

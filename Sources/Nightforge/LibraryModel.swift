@@ -5655,6 +5655,11 @@ final class LibraryModel: ObservableObject {
         route.level == .library ? goHome() : goLibrary()
     }
 
+    /// E, as L does for the library.
+    func toggleDiscover() {
+        route.level == .discover ? goHome() : goDiscover()
+    }
+
     /// The four launcher cards; Settings › Stores leads here.
     func openLaunchers() {
         showingSettings = false

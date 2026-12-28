@@ -2647,6 +2647,7 @@ private struct HintBar: View {
         case .optionsKey: Hint(.key("O"), text: L10n.t("Options"))
         case .hideKey: if let game = model.selected { Hint(.key("H"), text: model.isHidden(game) ? L10n.t("Show") : L10n.t("Hide")) }
         case .libraryKey: Hint(.key("L"), text: L10n.t("Library"))
+        case .discoverKey: Hint(.key("E"), text: L10n.t("Discover"))
         case .searchKey: Hint(.key("⌘F"), text: L10n.t("Search"))
         case .letters: if let click = pad.rightClick { Hint(.pad(click), text: L10n.t("Hold: A–Z")) }
         case .power(let held):
@@ -2783,17 +2784,20 @@ struct Hint: View {
 /// A key's name in a hint. On the hints' glass, so not glass of its own.
 struct KeyChip: View {
     let key: String
+    /// On a switched-on, light button.
+    let onLight: Bool
 
-    init(_ key: String) { self.key = key }
+    init(_ key: String, onLight: Bool = false) { (self.key, self.onLight) = (key, onLight) }
 
     var body: some View {
+        let edge = onLight ? Theme.night : .white
         Text(key)
             .font(size: 11, weight: .semibold)
-            .foregroundStyle(Theme.ink.opacity(0.9))
+            .foregroundStyle(onLight ? Theme.night : Theme.ink.opacity(0.9))
             .padding(.horizontal, key.count > 1 ? 7 : 0)
             .frame(minWidth: 22, minHeight: 22)
-            .background(.white.opacity(0.14), in: Capsule())
-            .overlay(Capsule().strokeBorder(.white.opacity(0.16)))
+            .background(edge.opacity(0.14), in: Capsule())
+            .overlay(Capsule().strokeBorder(edge.opacity(0.16)))
     }
 }
 

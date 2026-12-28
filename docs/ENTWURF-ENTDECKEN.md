@@ -68,10 +68,11 @@ deutlich länger ist.
 
 ## So ist es gebaut
 
-Gebaut am 28.12.2026, noch nicht live gesehen. Was vom Entwurf abweicht oder dort offen war:
+Gebaut am 28.12.2026, von Thomas noch nicht gesehen. Was vom Entwurf abweicht oder dort offen war:
 
-- **Bilder:** Schmale Tafeln zeigen das Hochkant-Cover, die breite das Querbild des Stores. Fehlt das Querbild, steht
-  das Cover scharf vor seiner weichen Fassung. Einen Mittelpunkt je Spiel braucht es so nicht.
+- **Bilder:** Alle Tafeln zeigen das große Bild ohne Schriftzug, das Steam und GOG für ihre eigene Bibliothek führen. Was
+  eine schmale Tafel davon zeigt, sucht Vision auf dem Mac: den Streifen, der den Blick am stärksten zieht. Epic hat
+  kein solches Bild, dort steht das Cover ganz vor seiner weichen Fassung.
 - **Im Fenster** sind es dieselben Ansichten wie am Fernseher, nur kleiner. Titel und Datum passen und bleiben.
 - **Tag:** Die Auswahl liegt als Liste der Spiele in Caches/Nightforge/Discover (`today.json`) und gilt, solange ein Spiel noch
   läuft, im Regal steht und nicht gekauft ist. Am nächsten Tag wird neu gewählt.
@@ -80,9 +81,9 @@ Gebaut am 28.12.2026, noch nicht live gesehen. Was vom Entwurf abweicht oder dor
 - **Zwei Stores:** Beide Preise und beide Knöpfe, auch wenn das Spiel je Store in einem anderen Regal steht.
 - **Eigene Spiele:** In den Regalen mit „In deiner Bibliothek“, ihre Seite führt dorthin statt in den Store.
 - **Läuft nicht:** Cover blasser, der Knopf ist Glas. Die Bibliothek nennt den Grund, der Tab übernimmt ihren Satz.
-- **Tasten:** L1/R1 Tabs, L2/R2 Regale, □ oder F Filter, △ sucht in der Bibliothek, ←/→ blättert auf der Seite eines
+- **Tasten:** L1/R1 Tabs (E auf der Tastatur), L2/R2 Regale, □ oder F Filter, △ sucht in der Bibliothek, ←/→ blättert auf der Seite eines
   Spiels aus „Heute“ zum nächsten.
-- **Nur für Erwachsene:** Bei GOG ausgeblendet. Steams Antworten sagen es nicht eindeutig, dort fehlt es noch.
+- **Nur für Erwachsene:** Bei GOG und Steam ausgeblendet, nach der Kennzeichnung des Stores.
 
 ## Fragen an Thomas (beantwortet am 28.12.)
 

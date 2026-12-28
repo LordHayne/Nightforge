@@ -254,6 +254,9 @@ final class InputRouter {
         case "l":
             model.toggleLibrary()
             return true
+        case "e":
+            model.toggleDiscover()
+            return true
         case "i" where !model.route.isDetail && model.heroGame != nil:
             model.openDetail()
             return true

@@ -63,7 +63,7 @@ enum HintLine {
         case menu(held: Bool)
         /// ☰ on a store hit: only the quick menu.
         case quickMenu
-        case options, optionsKey, hideKey, libraryKey, searchKey
+        case options, optionsKey, hideKey, libraryKey, discoverKey, searchKey
         case letters
         /// ⧉ / M: the power sheet (`held`: and held, Settings).
         case power(held: Bool)
@@ -122,8 +122,8 @@ enum HintLine {
                 line.append(.open)
             }
             if controller, !state.console || state.hero == nil { line.append(.yButton) }
-            // With a pad the library is R1, beside "Home | Library" above.
-            if !controller { line.append(.libraryKey) }
+            // With a pad both tabs are R1, beside "Home | Library | Discover" above.
+            if !controller { line += [.libraryKey, .discoverKey] }
             line += power(state, long: long)
         case .library:
             if state.hero != nil { line.append(.open) }

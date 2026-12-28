@@ -627,7 +627,7 @@ private struct DiscoverShelf: View {
                 if model.controllerConnected {
                     PadGlyph(model.padSymbols.details, size: m(26))
                 } else {
-                    KeyChip("F").environment(\.textScale, m.type(18) / 13)
+                    KeyChip("F", onLight: on).environment(\.textScale, m.type(18) / 13)
                 }
                 Text(L10n.t("Runs on my Mac"))
             }

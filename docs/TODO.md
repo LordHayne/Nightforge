@@ -5786,7 +5786,7 @@ pixelgleich mit vorher, außer den Korrekturen unten. In der echten App prüfen:
   Pad bleibt der Zeiger im Ladebildschirm, im Spiel, nach „Zum Spiel wechseln“ und beim Beenden weg (TV-Zweig
   72a8432, live bestätigt). Nur im Ladebildschirm ist er einen Moment zu sehen, bis `hidePointerOverGame` greift,
   wenn das Spiel nach vorn kommt. Kandidat: das Verstecken schon beim Übergeben an das Spiel.
-- **Tab „Entdecken“** (Nutzer, 31.10.; für 0.5; gebaut am 28.12. auf `claude/entdecken-ui-05`, nicht live gesehen): neben „Startseite | Bibliothek“ ein dritter Tab, in dem man
+- **Tab „Entdecken“** (Nutzer, 31.10.; für 0.5; gebaut am 28.12. auf `claude/entdecken-ui-05`, von Thomas noch nicht gesehen): neben „Startseite | Bibliothek“ ein dritter Tab, in dem man
   durch Steam, Epic und GOG stöbert und neue Spiele findet.
   - Was Nightforge dabei besser kann als die Stores selbst: Jedes Spiel trägt gleich die Einschätzung für **diesen
     Mac**, also Mac-Version, „läuft wahrscheinlich“ über Wine, Anti-Cheat blockiert oder nur über GeForce Now.
@@ -5807,29 +5807,34 @@ pixelgleich mit vorher, außer den Korrekturen unten. In der echten App prüfen:
     - [ ] „Gratis zum Behalten“ von Steam ist nach Steams Definition gebaut; ein echtes Beispiel fehlt. Bei der nächsten Aktion ansehen.
     - Entschieden (28.12.): Steams Anti-Cheat-Angabe wird nicht gezeigt, sie sagt nicht, ob es unter Wine geht. Eigene Spiele stehen nicht in „Heute“ und tragen in den
       Regalen „In deiner Bibliothek“. Spiele nur für Erwachsene sind ausgeblendet, ohne Schalter.
-    - [ ] **Steam: Spiele nur für Erwachsene.** GOG kennzeichnet sie (`nsfw`), dort fallen sie weg. In den aufgezeichneten Antworten von Steam steht dafür kein Feld, das es sicher sagt,
-      also wird bei Steam nichts ausgeblendet. Anfang: `include_basic_info`/`content_descriptorids` in einer echten Antwort mit einem solchen Spiel ansehen.
-    - [ ] (ansehen) Steams Schlagwörter (`include_tag_count`) werden für „Für dich“ und das Genre neu mit abgefragt. Auf der Spielseite kommen sie seit Langem so an, in einer Antwort für
-      „Entdecken“ hat sie noch niemand gesehen. Fehlen sie, fehlt nur das Fach „Für dich“.
+    - [x] **Spiele nur für Erwachsene** fallen bei beiden Stores weg (28.12.): GOG kennzeichnet sie mit `nsfw`, Steam mit der Nummer 3 in `content_descriptorids`
+      (`k_EUGCContentDescriptor_AdultOnlySexualContent` in Valves `isteamugc.h`). Die anderen Nummern tragen auch Cyberpunk 2077 und GTA V, sie blenden nichts aus.
+    - [x] Steams Schlagwörter kommen an (28.12., alle Steam-Spiele aus „Beliebt“). „Für dich“ fand damit zu Valheim Rust.
     - [ ] Epic-Spiele bekommen nur die Anti-Cheat-Liste, noch kein Profil: dafür braucht `ProfileStore` einen Zugriff nach Namespace.
     - [x] Karte auf der Startseite und „Entdecken“ teilen sich Epics Antwort (`EpicFreeFeed`, 28.12.): eine Anfrage für beide, höchstens alle 6 h.
     - [x] Die Swift-Schicht einmal selbst im Netz (28.12., Region DE, anonym): 11 Anfragen in 5,6 s, kein Store lehnte ab, 279 Karten, jede mit Cover. Zweites Öffnen: 0 Anfragen.
     - [ ] **Die Einschätzung trägt noch wenig:** „Läuft auf meinem Mac“ ließ an dem Tag 14 von 95 Angeboten, 13 von 94 Beliebten und 12 von 89 Neuen übrig, davon 35 Mac-Versionen. Nur 4 Windows-Spiele
       standen als laufend in unserer Liste. „Heute“ hatte damit vier Tafeln, drei davon Mac-Versionen. Vor 0.5 die Liste ausbauen. Highballs Angaben stehen nur als Hinweis auf der Seite des Spiels.
-    - [ ] Andere Regionen als `DE` sind nicht live geprüft.
-    - [ ] (Release) **Datenschutztexte** (`site/faq/index.html#privacy`, README, Versionstext zu 0.5): Wer „Entdecken“ öffnet, fragt Steam (`api.steampowered.com`), GOG (`catalog.gog.com`) und
+    - [x] Neben `DE` auch `AT` live geprüft (28.12., Kopie der echten App): alle acht Listen da. Andere Währungen und Sprachen hat noch niemand gesehen.
+    - [ ] (Release) **Datenschutztexte** (`site/faq/index.html#privacy`, README, Versionstext zu 0.5): Wer „Entdecken“ öffnet, fragt Steam (`store.steampowered.com`, `api.steampowered.com`), GOG (`catalog.gog.com`) und
       Epic (Gratisspiele) nach ihren Listen, ohne Konto, mit Region und Sprache; Bilder kommen von den Bildservern der drei. Was auf dem Mac gespielt wird, geht an keinen von ihnen:
       „Für dich“ wird hier ausgerechnet. Noch nicht geschrieben, weil die Seite die veröffentlichte Version beschreibt.
   - **Entdecken: Oberfläche** (Entwurf 28.12., `docs/ENTWURF-ENTDECKEN.md`, Thomas wählte C „Heute“; gebaut am 28.12.): `DiscoverToday.swift` (Auswahl des Tages), `DiscoverTab.swift`
     (was gewählt ist, Zustände, eigene Spiele), `DiscoverViews.swift`, `DiscoverWords.swift`, `DiscoverArt.swift`, Wege des Controllers in `PadRules.discover`. Tests: `DiscoverTodayTest`,
     `DiscoverTabTest`, `EpicFreeFeedTest`; dazu Navigation, Hinweiszeile, Tour, VoiceOver.
     - [x] L1/R1 gehen schrittweise durch drei Tabs, am Rand passiert nichts. Tour, Controller-Bild, Tipps und Hinweiszeile sagen es so.
-    - [x] Bildausschnitt: schmale Tafeln zeigen das Hochkant-Cover, breite das Querbild des Stores. Ein Mittelpunkt je Spiel ist damit nicht nötig. Rabatt auf Covern unten links.
+    - [x] Bilder (28.12., mit echten Antworten gesehen): Steams Kachel und GOGs `coverHorizontal` tragen den Schriftzug des Spiels, der Titel stand damit doppelt da. Genommen werden Steams
+      `library_hero` und GOGs `galaxyBackgroundImage`. Schmale Tafeln zeigen daraus den Streifen, den Vision auf dem Mac als Blickfang findet (`DiscoverArt.focus`, rund 5 ms je Bild).
+      Ohne ein solches Bild (alle von Epic) steht das Cover ganz vor seiner weichen Fassung. Rabatt auf Covern unten links.
     - [x] „Heute“ mit festen Regeln je Fach, bleibt über den Tag gleich; ein Fach ohne passendes Spiel fällt weg.
     - [ ] (ansehen) Am Fernseher mit dem Controller: „Heute“, die vier Regale mit L2/R2, der Filter auf □, eine Spielseite aus „Heute“ und aus einem Regal, der Knopf in den Browser.
-    - [ ] (ansehen) Dasselbe im Fenster mit Tastatur und Zeiger (F schaltet den Filter), dazu einmal mit VoiceOver.
-    - [ ] (ansehen) Mit echten Bildern aus dem Netz: Cover und Querbilder kommen nach und nach, ohne Netz stehen die Titel da.
-    - [ ] (ansehen) Leistung am Fernseher: Aufgehen einer Tafel und Scrollen im Regal, die Bilder sind mit 900 und 1600 Pixeln geladen.
+    - [x] Im Fenster mit der Tastatur durchgegangen (28.12., Kopie der echten App bei gesperrtem Bildschirm, echte Antworten): „Heute“, Seite, Regal, Filter und zurück. Dabei behoben: der
+      Tab war mit der Tastatur nicht zu erreichen (jetzt E, wie L für die Bibliothek, beides in der Hinweiszeile der Startseite), und im eingeschalteten Filter stand das F weiß auf Weiß.
+      Längste Pause der App dabei: 69 ms beim Öffnen eines Regals. Antwortet Steams Liste nicht, steht es oben rechts und GOG und Epic füllen „Heute“.
+    - [ ] (ansehen) Im Fenster mit dem Zeiger, dazu einmal mit VoiceOver.
+    - [x] Mit echten Bildern aus dem Netz gezeichnet (28.12.): 47 Bilder in knapp 1 s; solange eines fehlt, steht der Titel da. Beim Wechsel des Regals blieb vorher das Cover des
+      vorigen Spiels stehen, bis das neue da war: behoben, jedes Bild gehört jetzt zu seinem Spiel.
+    - [ ] (ansehen) Leistung am Fernseher: Aufgehen einer Tafel und Scrollen im Regal, die Bilder sind mit 900 und 2560 Pixeln geladen.
     - [ ] Vorher Hydroneer in die eigene Liste eintragen (Testrunde, rund 60 Bilder), sonst heißt es dort „Noch nicht getestet“.
 
 - **Mehr Infos pro Spiel („Über das Spiel“)** (Wunsch des Nutzers, 31.10.: „kurze Spielbeschreibung usw.“).
