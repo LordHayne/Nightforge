@@ -5762,7 +5762,7 @@ pixelgleich mit vorher, außer den Korrekturen unten. In der echten App prüfen:
   Pad bleibt der Zeiger im Ladebildschirm, im Spiel, nach „Zum Spiel wechseln“ und beim Beenden weg (TV-Zweig
   72a8432, live bestätigt). Nur im Ladebildschirm ist er einen Moment zu sehen, bis `hidePointerOverGame` greift,
   wenn das Spiel nach vorn kommt. Kandidat: das Verstecken schon beim Übergeben an das Spiel.
-- **Tab „Entdecken“** (Nutzer, 31.10.; noch nicht anfangen): neben „Startseite | Bibliothek“ ein dritter Tab, in dem man
+- **Tab „Entdecken“** (Nutzer, 31.10.; für 0.5, Datenschicht steht seit 28.12., Oberfläche nach Entwurf): neben „Startseite | Bibliothek“ ein dritter Tab, in dem man
   durch Steam, Epic und GOG stöbert und neue Spiele findet.
   - Was Nightforge dabei besser kann als die Stores selbst: Jedes Spiel trägt gleich die Einschätzung für **diesen
     Mac**, also Mac-Version, „läuft wahrscheinlich“ über Wine, Anti-Cheat blockiert oder nur über GeForce Now.
@@ -5772,6 +5772,21 @@ pixelgleich mit vorher, außer den Korrekturen unten. In der echten App prüfen:
   - Anfangen bei `StoreSearch` (heute nur Steam), Steams store-browse-API und den Store-Treffern aus dem
     Spielinfo-Design (Zweig `claude/game-metadata-a2cee0`, Commit 91d10a7), `Compatibility.rate` für die Einschätzung.
   - Ganz mit dem Controller bedienbar, wie Startseite und Bibliothek.
+  - **Entdecken: Datenschicht** (28.12., `claude/entdecken-daten-05`): `Discover.swift` (Eintrag, Einschätzung, Karte je Spiel), `DiscoverStores.swift`
+    (Anfragen und Auswertung je Store), `DiscoverLoader.swift` (Drosselung, Zwischenspeicher in Caches/Nightforge/Discover), `DiscoverModel.swift` (Einstieg für die
+    Oberfläche: `open`, `close`, `cards(_:)`, Filter und Sortierung). Nirgends eingehängt. Tests: `DiscoverStoresTest`, `DiscoverModelTest`, ohne Netz.
+    - [ ] Einhängen: `DiscoverModel(gameRunning:)` mit der Spielerkennung der Bibliothek verbinden; `open` beim Öffnen des Tabs, beim Zurückkehren und nach
+      Spielende, `close` beim Verlassen. Danach live ansehen, dass beim Spielen nichts abgerufen wird.
+    - [ ] Epic: Angebote, Beliebt und Neu gehen nur im Browser (403, Cloudflare). Vor dem Einschalten von `epicStoreSearch` live prüfen, ob der Launcher-Host die
+      Epic-Suche überhaupt noch durchlässt.
+    - [ ] „Gratis zum Behalten“ von Steam ist nach Steams Definition gebaut; ein echtes Beispiel fehlt. Bei der nächsten Aktion ansehen.
+    - [ ] Entscheiden: Steams Anti-Cheat-Angabe (`extra_details.anticheat`) als Hinweis zeigen? Sie nennt Spiele, die in unserer Anti-Cheat-Liste fehlen (GTA V Enhanced,
+      HELLDIVERS 2), sagt aber nicht, ob es unter Wine geht. Heute steht dort „nicht getestet“.
+    - [ ] Entscheiden: Spiele nur für Erwachsene ausblenden? GOG kennzeichnet sie (`nsfw`), bei „Neu“ waren es 4 von 48.
+    - [ ] Entscheiden: Spiele, die schon in der Bibliothek sind, kennzeichnen (`OwnedGames`) oder weglassen.
+    - [ ] Epic-Spiele bekommen nur die Anti-Cheat-Liste, noch kein Profil: dafür braucht `ProfileStore` einen Zugriff nach Namespace.
+    - [ ] Die Karte auf der Startseite (`EpicFreeModel`) und „Entdecken“ holen Epics Gratisspiele getrennt, beide höchstens alle 6 h. Beim Einhängen zusammenlegen.
+    - [ ] Andere Regionen als `DE` sind nicht live geprüft.
 
 - **Mehr Infos pro Spiel („Über das Spiel“)** (Wunsch des Nutzers, 31.10.: „kurze Spielbeschreibung usw.“).
   Recherche und Entwurf mit Bildern liegen in `docs/ENTWURF-SPIELINFOS.md` (Branch `claude/game-metadata-a2cee0`).
@@ -6085,7 +6100,7 @@ Cloud-Session ihre erste Zeile.
   - Die Battle.net-App für den Mac ist noch eine Intel-App (Rosetta-Frist).
 - **Entdecken** (`entdecken.md`): eine Tabelle Rubrik × Store mit allen Endpunkten (Angebote, Charts, Neu,
   Gratisspiele, Suche, Genres, Mac- und Controller-Kennzeichen). Gekauft wird immer im Store. Die Cloud-Umgebung
-  konnte die Store-Hosts nicht erreichen, deshalb vor dem Einbau live prüfen.
+  konnte die Store-Hosts nicht erreichen; live geprüft am 28.12. (Abschnitt 0 der Recherche).
 - **macOS-Version** (`macos-14-15.md`, Nachmittag): „macOS 14 oder neuer“ stimmt nicht. winecx 4.7.3 ist für macOS
   26.0 und neuer gebaut. Ab 14.4 fehlt zwar kein Symbol, getestet ist es dort aber nicht. Unter 14.4 startet es sicher
   nicht. AVX braucht macOS 15, KosmicKrisp braucht 26. Die App selbst ist sauber für 14.

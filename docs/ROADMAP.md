@@ -402,9 +402,12 @@ bei Epic-Spielständen nach einem Umzug. Von 30 Fragen an Thomas sind 20 entschi
         des Windows-Steam (explorer.exe) bleibt aus. Einzelheiten und Annahmen: `docs/TODO.md`, Prüfpunkte: `docs/LIVETEST-0.3.8.md` Abschnitte 13 bis 16.
 - [x] Epic in der Suche (12.12., `claude/epic-suche-038`, Schalter `epicStoreSearch`, noch nicht live gesehen): Treffer aus Epics Store neben Steam und GOG, über den Launcher-Host mit legendarys User-Agent und Token; die Browser-Zeile bleibt als Rückfall. Die Abfrage ist die Grundlage für „Entdecken“ unten.
 - [x] Epics Gratisspiel der Woche, erster Schritt für „Entdecken“ (14.12., `claude/epic-gratis-04`, Schalter `epicFreeGames`, Vorgabe an, nicht live gesehen): kleine Karte unten rechts auf der Startseite (Cover, Titel, „Gratis bis …“, Knopf zur Epic-Seite, optional „Danach: …“), Abruf von `freeGamesPromotions` höchstens alle 6 h, nie beim Spielen; ohne Antwort keine Karte. Nightforge holt nichts ab. Nachtrag 14.12. abends (`claude/nachtrag-abend-04`): der Abruf hing am `.task` der Karte und kam so nie in Gang; er läuft jetzt vom `LibraryModel` aus (Start, Zurückkehren, Home), mit einer Protokollzeile „Epic free games: …“ je Ausgang. Filter berichtigt 14.12. (`claude/epic-filter-04`): Epics Feiertagsangebote sind OTHERS mit Listenpreis 0 und liefen vorher durch; Platzhalter-Spiel erscheint als „Danach: ein Überraschungsspiel“. Ausbau 20.12. (`claude/nachtpaket-04`): zweite, ruhigere Karte „Nächste Woche“/„Demnächst gratis“ mit Datum, wo der Platz reicht, und die Cover im Bildspeicher der Spiele statt in einer eigenen Datei; nicht live gesehen.
-- [ ] (später) Tab „Entdecken“: Angebote, Charts, Neu und Gratisspiele aus Steam, Epic und GOG, jedes Spiel mit der
-      Einschätzung für diesen Mac. Gekauft wird im Store. Endpunkte vor dem Einbau live prüfen
-      (`docs/recherche/entdecken.md`).
+- [ ] (0.5) Tab „Entdecken“: Angebote, Charts, Neu und Gratisspiele aus Steam, Epic und GOG, jedes Spiel mit der
+      Einschätzung für diesen Mac. Gekauft wird im Store.
+      - [x] Endpunkte live geprüft und Datenschicht mit Tests gebaut (28.12., `claude/entdecken-daten-05`): Steam und GOG für Angebote, Beliebt und Neu,
+        Steam und Epic für Gratis zum Behalten. Epics Store antwortet sonst mit 403 (Cloudflare), GOG nennt sein Gratisspiel nicht; dort bleibt der Browser.
+        In der App ist nichts davon zu sehen. Belege: `docs/recherche/entdecken.md`, Abschnitt 0.
+      - [ ] Oberfläche: erst Entwürfe, Thomas wählt. Offene Punkte: `docs/TODO.md`, „Entdecken: Datenschicht“.
 - [ ] (später) EA app für Sims 4, Mass Effect und Dead Space. Die Sportspiele und Battlefield bleiben gesperrt (Javelin).
 
 ### Daneben, mit Fristen

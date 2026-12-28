@@ -14,7 +14,74 @@
 
 > **Belegt** heißt: so in Code oder Mitschnitt gesehen. **Ungeprüft** heißt: abgeleitet, vor dem Einbau kurz live testen.
 
+> **Nachtrag 28.12.2026:** Die Adressen für Angebote, Beliebt, Neu und Gratis sind live geprüft, siehe Abschnitt 0. Alles, was dort nicht steht, ist weiter nur belegt oder ungeprüft.
+
 > Für einen Live-Test diese Hosts in den Einstellungen der Cloud-Umgebung freigeben: *Network access → Allowed domains*, Anleitung unter [https://code.claude.com/docs/en/cloud-environments#network-access](https://code.claude.com/docs/en/cloud-environments#network-access).
+
+---
+
+### 0. Live geprüft am 28.12.2026
+
+> 28 einzelne GET-Anfragen von einem Mac in Deutschland, Region `DE`, Sprache Deutsch. Ohne Konto, Token, Cookie oder Schlüssel, mit einem
+> allgemeinen User-Agent (`curl`), je Host mindestens 2,5 s Abstand. Was dieser Abschnitt sagt, geht den Abschnitten 1 bis 5 vor; dort sind die
+> betroffenen Stellen berichtigt. Andere Regionen und Sprachen sind nicht geprüft.
+
+#### 0.1 Was antwortet
+
+| Rubrik | Steam | Epic | GOG |
+|---|---|---|---|
+| **Angebote** | ja: `search/results?specials=1` + `GetItems` | nein, 403 | ja: `discounted=eq:true&order=desc:trending` |
+| **Beliebt** | ja: `GetWeeklyTopSellers`, eine Anfrage | nein, 403 | ja: `order=desc:bestselling` |
+| **Neu** | ja: `search/results?filter=popularnew&sort_by=Released_DESC` + `GetItems` | nein, 403 | ja: `releaseStatuses=in:new-arrival&order=desc:trending` |
+| **Gratis zum Behalten** | Anfrage geht (`maxprice=free&specials=1` + `GetItems`), an dem Tag war aber kein Spiel dabei | ja: `freeGamesPromotions` | nein: `GIVEAWAY_SECTION` kommt ohne Inhalt |
+
+Diese Quellen benutzt die Datenschicht (`Sources/Nightforge/DiscoverStores.swift`). Wo „nein“ steht, fragt sie nicht; dafür gibt es je Rubrik und
+Store eine Seite zum Öffnen im Browser.
+
+#### 0.2 Epic: drei Hosts hinter Cloudflare
+
+`launcher.store.epicgames.com/graphql`, `store.epicgames.com/graphql` und `egs-platform-service.store.epicgames.com/api/v2/public/discover/home`
+antworten auf eine anonyme Anfrage mit **403**, `cf-mitigated: challenge` und einer HTML-Seite. Nicht umgangen: kein anderer User-Agent, kein Token,
+kein zweiter Versuch. Damit gibt es von Epic keine Angebote, keine Charts und keine Neuheiten.
+
+Nicht geprüft ist, ob der Launcher-Host mit legendarys User-Agent und Token durchlässt. Darauf baut die Epic-Suche (`EpicSearch`, Schalter
+`epicStoreSearch`, aus); vor dem Einschalten live ansehen.
+
+`freeGamesPromotions` (anderer Host, CDN) antwortet mit 200: ein Spiel gratis bis 28.12. 16:00 UTC, eines angekündigt (Platzhalter „Mystery Game“).
+Beide sind `offerType: OTHERS` mit Listenpreis 0, `tags` ist leer, also keine Angabe zu Mac oder Controller.
+
+#### 0.3 Steam
+
+- `search/results` mit `json=1` liefert nur `name` und `logo`; die App-ID steht in der Bildadresse, Namen enthalten `&amp;`. `count=50` geht, `os=mac` auch.
+- `filter=popularnew` **allein ist nicht „neu“**: vorn standen Counter-Strike 2 und Dota 2. Erst mit `sort_by=Released_DESC` kommen Neuheiten.
+- `maxprice=free&specials=1` heißt **nicht** „gratis zum Behalten“: Der einzige Treffer war Train Simulator Classic an einem Gratis-Wochenende, Preis 5,99 €.
+  Maßgeblich ist `is_free_to_keep` an der Kaufoption. Das Feld war in keiner Antwort gesetzt; der positive Fall ist nur nach Steams Definition gebaut.
+- `GetItems` geht ohne Schlüssel mit 50 IDs auf einmal (rund 150 KB mit den hier nötigen Feldern).
+  - Preise sind **Text in Cent** (`"final_price_in_cents":"599"`). Ein Währungsfeld gibt es nicht, nur den fertigen Text („5,99€“).
+  - `is_free` steht auch an Spielen mit Preis, solange ein Gratis-Wochenende läuft.
+  - `hide_discount_pct_for_compliance` und `price_cannot_be_displayed_as_discount`: solche Preise darf man nicht als Rabatt zeigen.
+  - `platforms.mac` fehlt, wenn es keine Mac-Version gibt.
+  - Eine unbekannte ID kommt als `appid: 0, success: 15, visible: false` zurück.
+  - `type` 0 ist ein Spiel, 10 Hardware (Steam Deck, Steam Controller stehen mit in den Bestsellern).
+- **Mac-Version**: Die Mindestversion steht unter `extra_details.system_requirements.platforms[]` (`platform: 2`) in `minimum.os_version`, bei älteren Seiten als
+  BBCode in `minimum.legacy_bbcode`. Als „mit Mac-Version“ gelistet sind auch reine 32-Bit-Spiele, die auf keinem heutigen macOS starten (The Witcher 2,
+  Super Meat Boy). Belegt 64-Bit ist eine Version nur mit `requires_apple_silicon` oder ab macOS 10.15.
+- `extra_details.anticheat` **ist gefüllt** (Name, `kernel_mode`): bei 16 von 109 Einträgen, darunter EA SPORTS FC 27, Battlefield 6 und GTA V Enhanced. Bei ELDEN RING und
+  ARK: Survival Ascended fehlt es. Für die Einschätzung wird es nicht benutzt (siehe `docs/TODO.md`).
+- `GetWeeklyTopSellers` mit `page_count: 50` und `data_request` liefert je Rang das ganze `item` samt Preis, eine zweite Anfrage entfällt.
+- `GetMostPlayedGames` antwortet (100 Ränge), ohne `data_request` nur mit App-IDs. `Query` mit `min_discount_percent` antwortet ohne Schlüssel (66.345 Treffer, nach App-ID
+  sortiert). `featuredcategories` antwortet mit 10 bis 30 Spielen je Reihe. Alle drei werden nicht benutzt.
+- `Cache-Control` nennt 120 s (`GetItems`) und 240 bis 300 s (Storefront), die Charts sind `no-store`. Eine 429 kam nicht vor, ein `Retry-After` ist also nicht gesehen.
+
+#### 0.4 GOG
+
+- Beträge sind Text (`"11.25"`) mit `currency`, der Rabatt `"-75%"`. Ein **Ende der Aktion** steht nicht dabei.
+- `order=desc:releaseDate` beginnt mit Spielen, die noch nicht erschienen sind: 17 von 48, `productState: coming-soon`, ohne Preis. `releaseStatuses=in:new-arrival` liefert
+  die 155 Neuzugänge, darunter alte Spiele, die neu bei GOG sind; ihr Datum ist `storeReleaseDate`.
+- `price=between:0,0` ergibt 437 Einträge; unter den ersten 48 sind 39 Demos. Demos haben `productType: game` und sind nur am Titel zu erkennen.
+- `systems=in:osx` geht. Für welches macOS eine Mac-Version ist, sagt der Katalog nicht.
+- In den Listen stehen auch Spiele nur für Erwachsene (`tags`: `nsfw`, `sexual-content`); bei „Neu“ waren es 4 von 48 mit `nsfw`.
+- `sections.gog.com/v1/pages/2f` antwortet und nennt eine `GIVEAWAY_SECTION`, aber ohne `product` und `endDate`.
 
 ---
 
@@ -24,10 +91,10 @@
 
 | Rubrik | Steam | Epic | GOG |
 |---|---|---|---|
-| **Angebote** | `search/results?specials=1&json=1`, Details danach per `IStoreBrowseService/GetItems`. Für eine kurze Startreihe reicht `featuredcategories` → `specials`. | GraphQL `searchStore(onSale:true)` | `catalog.gog.com/v1/catalog?discounted=eq:true&order=desc:discount` (Heroic sortiert mit `desc:trending`) |
-| **Beliebt / Charts** | `ISteamChartsService/GetMostPlayedGames` (Top 100 nach Spielerzahl) und `IStoreTopSellersService/GetWeeklyTopSellers` mit `country_code=DE` | GraphQL `Storefront.collectionLayout(slug:"top-sellers")`. Fragil, Rückfall: `searchStore` mit `sortBy:"relevancy"`. | `order=desc:bestselling` oder `desc:trending` |
-| **Neu** | `search/results?filter=popularnew&json=1` (beliebte Neuheiten), alternativ `featuredcategories` → `new_releases`. Monatsbestenliste: `ISteamChartsService/GetTopReleasesPages`. | `searchStore(sortBy:"releaseDate", releaseDate:"[,<heute>]")` | `order=desc:releaseDate`, Spiele mit Datum in der Zukunft herausfiltern (wie DroidDeck) |
-| **Gratis zum Behalten** (befristete Aktion) | `search/results?maxprice=free&specials=1&category1=998&json=1`. In `GetItems` zusätzlich `is_free_temporarily`, `purchase_options[].is_free_to_keep`, `free_to_keep_ends`. | `freeGamesPromotions` (wöchentlich, seit Jahren stabil) | `sections.gog.com/v1/pages/2f`, Abschnitt `GIVEAWAY_SECTION` (fragil) |
+| **Angebote** | `search/results?specials=1&json=1`, Details danach per `IStoreBrowseService/GetItems`. Für eine kurze Startreihe reicht `featuredcategories` → `specials`. | GraphQL `searchStore(onSale:true)`. **28.12.: 403 (0.2)** | `catalog.gog.com/v1/catalog?discounted=eq:true&order=desc:discount` (Heroic sortiert mit `desc:trending`) |
+| **Beliebt / Charts** | `ISteamChartsService/GetMostPlayedGames` (Top 100 nach Spielerzahl) und `IStoreTopSellersService/GetWeeklyTopSellers` mit `country_code=DE` | GraphQL `Storefront.collectionLayout(slug:"top-sellers")`. Fragil, Rückfall: `searchStore` mit `sortBy:"relevancy"`. **28.12.: 403 (0.2)** | `order=desc:bestselling` oder `desc:trending` |
+| **Neu** | `search/results?filter=popularnew&sort_by=Released_DESC&json=1` (beliebte Neuheiten; ohne die Sortierung sind es nicht die neuen, 0.3), alternativ `featuredcategories` → `new_releases`. Monatsbestenliste: `ISteamChartsService/GetTopReleasesPages`. | `searchStore(sortBy:"releaseDate", releaseDate:"[,<heute>]")`. **28.12.: 403 (0.2)** | `releaseStatuses=in:new-arrival` (0.4). Mit `order=desc:releaseDate` stehen Spiele mit Datum in der Zukunft vorn, dann herausfiltern (wie DroidDeck) |
+| **Gratis zum Behalten** (befristete Aktion) | `search/results?maxprice=free&specials=1&category1=998&json=1`. Die Suche findet auch Gratis-Wochenenden (0.3); in `GetItems` entscheidet `purchase_options[].is_free_to_keep` mit `free_to_keep_ends`, nicht `is_free_temporarily`. | `freeGamesPromotions` (wöchentlich, seit Jahren stabil) | `sections.gog.com/v1/pages/2f`, Abschnitt `GIVEAWAY_SECTION` (28.12.: ohne Inhalt, 0.4) |
 | **Free-to-Play** | `IStoreQueryService/Query` mit `price_filters.only_free_items:true` | `searchStore(freeGame:true)` (so macht es Rare) | `catalog?price=between:0,0` |
 | **Gratis-Wochenende** | `Query` → Feld `free_weekend` (so macht es Auto-Claim) | – | – |
 | **Suche** | `IStoreQueryService/SearchSuggestions` mit `data_request`: Plattform, Preis und Controller in einem Aufruf. Heute nutzt `StoreSearch` dafür `search/results` und `storesearch`. | `searchStore(keywords:…)` | `catalog?query=like:<begriff>&order=desc:score` |
@@ -35,7 +102,7 @@
 | **Spielseite** | `GetItems`: Bilder, Kurztext, Preis, Plattformen, Systemanforderungen, Anti-Cheat-Feld. Langtext als HTML: `api/appdetails?l=german`. | GraphQL `catalogOffer` oder `egs-platform-service …/products/{id}`. Langtext (alt): `store-content…/content/products/{slug}` | `api.gog.com/products/{id}?expand=description,screenshots,videos&locale=de-DE`, Preis aus `catalog?productId=in:{id}` |
 | **Mac-Version** | `platforms.mac`, zusätzlich `release.mac_release_date` und in den Systemanforderungen `requires_apple_silicon` | Tag **9548** „macOS“ oder `technicalRequirements.macos` | `operatingSystems` enthält `osx`, bzw. `content_system_compatibility.osx` |
 | **Controller** | `categories.controller_categoryids`: **28** = voll, **18** = teilweise. In `appdetails`, `featuredcategories` und `storesearch` heißt das Feld `controller_support`. | Tag **9549** „Controller Support“ | `features[].slug == "controller_support"` |
-| **Anti-Cheat** | Nightforge-eigene Liste (`AntiCheatBlock`). Zusätzlich `extra_details.anticheat` aus `GetItems` (Feld existiert laut Protobuf, ob es befüllt wird: ungeprüft). | eigene Liste | eigene Liste (bei GOG selten nötig) |
+| **Anti-Cheat** | Nightforge-eigene Liste (`AntiCheatBlock`). Zusätzlich `extra_details.anticheat` aus `GetItems` (28.12.: gefüllt, aber lückenhaft, 0.3). | eigene Liste | eigene Liste (bei GOG selten nötig) |
 
 **Kaufen** passiert immer im Store, nicht in der App:
 
@@ -63,7 +130,7 @@ Heroic macht das genauso: Den Epic-Store öffnet es in einer WebView (`src/front
 7. Badge in dieser Reihenfolge:
   1. Store meldet eine Mac-Version → „Mac-Version“.
   2. Sonst Compatibility.rate mit platform = .windows und antiCheatBlock. Ergebnis „Anti-Cheat blockiert“ oder „nur über GeForce Now“ (die Logik existiert schon), sonst „läuft wahrscheinlich“ bzw. „noch nicht getestet“.
-  3. Steams extra_details.anticheat.kernel_mode kann als zusätzliches Signal dienen, nachdem es live geprüft ist.
+  3. Steams extra_details.anticheat.kernel_mode kann als zusätzliches Signal dienen (live geprüft, lückenhaft, 0.3).
 
 8. Login ist nirgends nötig. Zwei Ausnahmen sind optional:
   - GOG hideOwned=true mit Bearer-Token (Heroic).
@@ -122,16 +189,16 @@ Filter (belegt in Code):
 | `category1=998` | nur Spiele |
 | `specials=1` | im Angebot |
 | `filter=topsellers` | Bestseller |
-| `filter=popularnew` | beliebte Neuheiten |
+| `filter=popularnew` | beliebte Neuheiten, nur zusammen mit `sort_by=Released_DESC` (0.3) |
 | `sort_by=Released_DESC` | neueste zuerst |
-| `maxprice=free` | kostenlos. Zusammen mit `specials=1`: „gratis zum Behalten“ (dealfox, Free-Games-Claimer) |
+| `maxprice=free` | kostenlos. Zusammen mit `specials=1`: „gratis zum Behalten“ (dealfox, Free-Games-Claimer), live aber auch Gratis-Wochenenden (0.3) |
 | `hidef2p=1` | Free-to-Play ausblenden |
 | `tags=<id>` | nach Tag filtern |
 | `term=` | Suchbegriff |
+| `os=mac` | nur mit Mac-Version (live 28.12.2026) |
 
 Ungeprüft:
 
-- os=mac, analog zum belegten os=win.
 - category2=28 für volle Controller-Unterstützung.
 
 Weil die JSON-Antwort nur Name und Bild enthält, braucht es immer eine zweite Stufe (`GetItems`).
@@ -224,7 +291,7 @@ Für Nightforge wichtige Felder:
 | `release.mac_release_date` | Datum der Mac-Version |
 | `extra_details.system_requirements.platforms[]` | Systemanforderungen mit `platform` (2 = Mac) und `requires_apple_silicon` |
 | `categories.controller_categoryids` | Controller: 28 = voll, 18 = teilweise. Harbor wertet genau das aus (`detail-extras-data.ts`). Die Kategorien kommen auch ohne eigenes `include_*`-Flag mit (siehe Mitschnitt unten). |
-| `extra_details.anticheat` | `name`, `kernel_mode`, `boot_protection`. Feld existiert, Befüllung ungeprüft. |
+| `extra_details.anticheat` | `name`, `kernel_mode`, `boot_protection`, `uninstall_completely`. Gefüllt, aber lückenhaft (0.3). |
 | `best_purchase_option` | `final_price_in_cents`, `original_price_in_cents`, `formatted_final_price`, `discount_pct`, `active_discounts[].discount_end_date`, `is_free_to_keep`, `free_to_keep_ends` |
 | `is_free`, `is_free_temporarily`, `free_weekend` | Gratis-Status |
 | `assets` | Bilder; URL = `asset_url_format` mit Dateiname, z. B. `header`, `main_capsule`, `library_capsule`, `hero_capsule` |
@@ -322,7 +389,7 @@ Für Entdecken ist **Meistgespielt** als Reihe „Beliebt“ gut. Nachteil: die 
 |---|---|
 | URL | `GET https://api.steampowered.com/IStoreTopSellersService/GetWeeklyTopSellers/v1/?input_json={"country_code":"DE","context":{"language":"german","country_code":"DE"},"data_request":{"include_basic_info":true},"page_start":0,"page_count":20}` |
 | Key | nicht nötig (XasYer/steam-plugin, gofurry/steam-go) |
-| Antwort | laut Protobuf `start_date`, `ranks[]` mit `rank`, `appid`, `last_week_rank`, `consecutive_weeks`, `first_top100`, dazu `next_page_start`. Echter Mitschnitt nicht gefunden: kurz live prüfen. |
+| Antwort | laut Protobuf `start_date`, `ranks[]` mit `rank`, `appid`, `last_week_rank`, `consecutive_weeks`, `first_top100`, dazu `next_page_start`. Live 28.12.2026: mit `data_request` steckt in jedem Rang das `item` samt Preis (0.3). |
 
 #### 2.9 Tags, Genres, Kategorien
 
@@ -415,6 +482,8 @@ Store-Link bauen (Home Assistant `get_game_url`): `https://store.epicgames.com/d
 ), **Rare (Store-Tab)**, Lacro59 `playnite-plugincommon`, CreamInstaller, SKIF | POST mit `User-Agent: … EpicGamesLauncher`. Rare schickt das legendary-Token mit, Heroic nicht. |
 | `https://store.epicgames.com/graphql` | Playnite EpicLibrary (`WebStoreClient.cs`), epicstore_api, hearth-os, dealfox (GET mit `?query=`) | **Cloudflare-Browserprüfung**: epicstore_api braucht dafür `cloudscraper` („to battle the anti-bot protections … not a silver bullet“). hearth-os fängt HTTP 403 ab und verweist auf den Browser. |
 
+**Live 28.12.2026:** Beide Hosts antworten anonym mit 403 und Cloudflare-Prüfung (0.2). Die Empfehlung darunter ist die vom 31.10., mit Token nicht geprüft.
+
 **Empfehlung:** primär `launcher.store.epicgames.com` mit EGL-User-Agent und, wenn vorhanden, dem legendary-Token. Bei 403 auf `store.epicgames.com` ausweichen. Klappt beides nicht, die Reihe leer lassen und „Im Browser öffnen“ anbieten.
 
 **`searchStore`:** Argumente belegt im Rare-Code `rare/components/tabs/store/constants.py`
@@ -502,7 +571,7 @@ Beispiel, gekürzt (aus der Doku):
          "platforms":[{"id":"9547","name":"Windows"}]}}
 ```
 
-Liefert keinen Preis; den holt man per GraphQL. Läuft auf einem anderen Host als `store.epicgames.com/graphql`; ob Cloudflare hier dazwischengeht, ist ungeprüft.
+Liefert keinen Preis; den holt man per GraphQL. Läuft auf einem anderen Host als `store.epicgames.com/graphql`; auch hier antwortet Cloudflare mit 403 (28.12.2026, `discover/home`).
 
 #### 3.4 `store-content.ak.epicgames.com` – alter Langtext
 
@@ -553,10 +622,11 @@ Belegte Parameter:
 | `order=desc:discount` | höchster Rabatt zuerst | DroidDeck, hearth |
 | `order=desc:score`, `asc:price` | Relevanz bei Suche, Preis aufsteigend | DroidDeck, nebula |
 | `discounted=eq:true` | nur Angebote | Heroic |
-| `price=between:0,0` | kostenlos | DroidDeck |
+| `price=between:0,0` | kostenlos, überwiegend Demos (0.4) | DroidDeck |
+| `releaseStatuses=in:new-arrival` | neu bei GOG | live 28.12.2026 |
 | `query=like:<begriff>` | Suche | DroidDeck, DLSS Swapper, Playnite-Erweiterung |
 | `genres=in:<slug>` (z. B. `rpg`, `action`) | Genre | nebula |
-| `systems=in:windows` | Betriebssystem | gameyfin. `systems=in:osx` analog, ungeprüft. |
+| `systems=in:windows` | Betriebssystem | gameyfin. `systems=in:osx` live 28.12.2026. |
 | `productId=in:<id>,<id>`, `slug=eq:<slug>` | gezielt Preise für bekannte IDs | hearth |
 | `productType=in:game,pack,dlc` | Produkttypen | Heroic |
 | `hideOwned=true` | Gekauftes ausblenden (mit Token) | Heroic |
@@ -624,9 +694,9 @@ Ergänzend:
 | Auswertung | Abschnitt mit `sectionType == "GIVEAWAY_SECTION"` → `properties.product` (Produktdaten im Katalogformat) und `properties.endDate` (dealfox `internal/freegames/gog.go`
 
 , Fixture vom Sept. 2026) |
-| Achtung | `2f` ist die Kennung der Startseite und kann sich ändern. Das Spiel ist im Katalog **nicht** reduziert (GameRadar-Notiz: „El giveaway de portada de GOG NO es un descuento del catálogo“). Als **fragil** einstufen. |
+| Achtung | `2f` ist die Kennung der Startseite und kann sich ändern. Das Spiel ist im Katalog **nicht** reduziert (GameRadar-Notiz: „El giveaway de portada de GOG NO es un descuento del catálogo“). Als **fragil** einstufen. Live 28.12.2026: der Abschnitt kommt ohne `product` und `endDate` (0.4). |
 
-Dauerhaft kostenlose GOG-Spiele liefert dagegen stabil `catalog?price=between:0,0`.
+Dauerhaft kostenlose GOG-Spiele liefert dagegen `catalog?price=between:0,0`, zusammen mit vielen Demos (0.4).
 
 #### 4.4 `embed.gog.com` – Altbestand
 
@@ -673,7 +743,7 @@ Außer der Steam-Web-API mit Key ist **alles hier undokumentiert**. Die Stores k
 | Steam `appdetails`, `storesearch`, `featuredcategories`, `search/results` | über 10 Jahre stabil, breit genutzt |
 | Steam `IStoreBrowseService`, `IStoreQueryService`, `ISteamChartsService` | Valves eigener neuer Store nutzt sie. Felder per SteamDatabase-Protobufs nachvollziehbar, Definitionen täglich aktualisiert. |
 | Epic `freeGamesPromotions` | seit Jahren stabil, von Home Assistant im Kern genutzt |
-| Epic GraphQL über `launcher.store.epicgames.com` | stabil, legendary und Heroic hängen daran. Cloudflare kann jederzeit kommen. |
+| Epic GraphQL über `launcher.store.epicgames.com` | legendary und Heroic hängen daran. Anonym seit spätestens 28.12.2026 hinter Cloudflare (403). |
 | Epic `collectionLayout`, `store-content`, `egs-platform-service` | fragil bzw. neu |
 | GOG `catalog.gog.com`, `api.gog.com/products` | stabil, von Heroic aktiv genutzt |
 | GOG `sections.gog.com` Giveaway | fragil (feste Seiten-ID `2f`) |
@@ -690,7 +760,7 @@ Außer der Steam-Web-API mit Key ist **alles hier undokumentiert**. Die Stores k
 - Preise: Steam richtet die Währung nach cc (DE → EUR, final_formatted z. B. "12,99€"). Epic braucht ein gültiges ISO-Land (sonst Fehler 5222). GOG kann für manche Regionen leer antworten (Rückfall US/USD wie bei Heroic) und zeigt dann keine Euro-Preise. In dem Fall den Preis ausblenden, nicht in Dollar anzeigen.
 - Texte: Steam liefert Deutsch per l=german bzw. language:"german". Epic per locale:"de-DE", der Feed freeGamesPromotions liefert Texte aber oft nur auf Englisch. GOG per locale=de-DE, die Beschreibungen sind oft nur auf Englisch.
 - Mac-Flags sind Herstellerangaben: mac:true heißt nicht „läuft auf aktuellem macOS / Apple Silicon“. Den Epic-Tag 9548 setzt der Publisher. Die bestehende Nightforge-Prüfung (Mac-Version, Kompatibilität) nachschalten.
-- Anti-Cheat: Kein Store liefert das verlässlich. Steams extra_details.anticheat ist neu und ungeprüft. Die Nightforge-Liste (AntiCheatBlock mit GeForce-Now-ID) bleibt die Hauptquelle.
+- Anti-Cheat: Kein Store liefert das verlässlich. Steams extra_details.anticheat ist gefüllt, aber lückenhaft (0.3). Die Nightforge-Liste (AntiCheatBlock mit GeForce-Now-ID) bleibt die Hauptquelle.
 
 #### 5.5 Recht und Darstellung
 
