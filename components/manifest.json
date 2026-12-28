@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generated": "2026-12-05T21:43:57Z",
+  "generated": "2026-12-28T02:04:35Z",
   "components": [
     {
       "id": "wine",
@@ -35,20 +35,20 @@
     {
       "id": "gamepad",
       "kind": "graphics",
-      "version": "4.7.3-15",
-      "url": "https://github.com/LordHayne/Nightforge/releases/download/gamepad-winecx4.7.3-15/nightforge-gamepad-winecx-4.7.3-15.tar.gz",
-      "sha256": "621b6a66219cf22dbbe2ccbeb8ad33c9a68e03f9c3a45cd2a7b2cc8274f98660",
-      "size": 632469,
+      "version": "4.7.3-38",
+      "url": "https://github.com/LordHayne/Nightforge/releases/download/gamepad-winecx4.7.3-38/nightforge-gamepad-winecx-4.7.3-38.tar.gz",
+      "sha256": "552aa2bcd829e774f00417cadb260a93b17ed77267f2270c6c72dc92649124d8",
+      "size": 633029,
       "license": "LGPL-2.1-or-later AND Zlib",
       "source": "https://github.com/LordHayne/Nightforge"
     },
     {
       "id": "enginefix",
       "kind": "graphics",
-      "version": "4.7.3-4",
-      "url": "https://github.com/LordHayne/Nightforge/releases/download/enginefix-winecx4.7.3-4/nightforge-enginefix-winecx-4.7.3-4.tar.gz",
-      "sha256": "2cb9049997ff6cf4b24cd86dc2046763582a5d470c638a1bba5c20fc8e2a8446",
-      "size": 334895,
+      "version": "4.7.3-20",
+      "url": "https://github.com/LordHayne/Nightforge/releases/download/enginefix-winecx4.7.3-20/nightforge-enginefix-winecx-4.7.3-20.tar.gz",
+      "sha256": "b19411dd0c55e10a1bc6f42cce076a48febd3ccee040dd02eea96b978aabacd8",
+      "size": 337013,
       "license": "LGPL-2.1-or-later",
       "source": "https://github.com/LordHayne/Nightforge"
     },
@@ -59,16 +59,16 @@
       "url": "https://github.com/3Shain/dxmt/releases/download/v0.80/dxmt-v0.80-builtin.tar.gz",
       "sha256": "8f260e36b5739e68f3bad613381441385c4dc7b85b78ba8de653d5a6a264529d",
       "size": 18681669,
-      "license": "LGPL-2.1-or-later",
+      "license": "MIT",
       "source": "https://github.com/3Shain/dxmt"
     },
     {
       "id": "graphics",
       "kind": "graphics",
-      "version": "11.18-dxmt0.80-17",
-      "url": "https://github.com/LordHayne/Nightforge/releases/download/graphics-11.18-dxmt0.80-17/nightforge-graphics-11.18-dxmt0.80-17.tar.gz",
-      "sha256": "669aded6abd15d70695614c5fc11343701f8349adadbb4eb63fa925d2218907c",
-      "size": 19685676,
+      "version": "11.18-dxmt0.80-23",
+      "url": "https://github.com/LordHayne/Nightforge/releases/download/graphics-11.18-dxmt0.80-23/nightforge-graphics-11.18-dxmt0.80-23.tar.gz",
+      "sha256": "e104ca954b720a998e1b4695758cd05e38d0a97aa2a12f9f60ffb931882e23fa",
+      "size": 19702371,
       "license": "LGPL-2.1-or-later",
       "source": "https://github.com/LordHayne/Nightforge"
     },
@@ -85,10 +85,10 @@
     {
       "id": "dxvk",
       "kind": "graphics",
-      "version": "3.1.1",
-      "url": "https://github.com/doitsujin/dxvk/releases/download/v3.1.1/dxvk-3.1.1.tar.gz",
-      "sha256": "40565b4a724aadc4433fa4e010b4b23916d9b1f1baeee64e17186db94f54e608",
-      "size": 18041512,
+      "version": "3.2.1",
+      "url": "https://github.com/doitsujin/dxvk/releases/download/v3.2.1/dxvk-3.2.1.tar.gz",
+      "sha256": "18798917339c189a6b310f7f72a52fb85bbffc3b2c947b7934b5d271e522405c",
+      "size": 18671440,
       "license": "Zlib",
       "source": "https://github.com/doitsujin/dxvk"
     },
