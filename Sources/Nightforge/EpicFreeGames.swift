@@ -103,7 +103,7 @@ enum EpicFreeGames {
     }
 
     /// A JSON number as a whole number: 0, 0.0 and "0" alike (Epic's feeds differ in how they write a price), nil for anything else.
-    private static func whole(_ any: Any?) -> Int? {
+    static func whole(_ any: Any?) -> Int? {
         if let number = any as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() { return Int(exactly: number.doubleValue.rounded()) }
         if let text = any as? String, let value = Double(text) { return Int(exactly: value.rounded()) }
         return nil
