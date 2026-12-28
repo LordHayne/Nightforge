@@ -34,9 +34,9 @@ ist nach meiner Schätzung der größere Teil der Arbeit.
 
 ## Empfehlung: C
 
-Der Vorteil gegenüber den Stores ist die Einschätzung, und die Liste dafür ist noch kurz. Von 748 Spielen in
-`profiles/profiles.json` hat Nightforge 18 selbst getestet, 189 laufen mit bekannten Anpassungen, der Rest sind
-Einträge zum Anti-Cheat. In langen Regalen stünde deshalb an vielen Spielen „Noch nicht getestet“, bei A und B
+Der Vorteil gegenüber den Stores ist die Einschätzung, und die Liste dafür ist noch kurz. Von 748 Einträgen in
+`profiles/profiles.json` stammen 18 aus eigenen Tests (16 Spiele; mit der Liste zu 0.4.0 sind es 19), 189 laufen mit
+bekannten Anpassungen, der Rest sind Einträge zum Anti-Cheat. In langen Regalen stünde deshalb an vielen Spielen „Noch nicht getestet“, bei A und B
 schon auf der ersten Seite. C zeigt zuerst nur, wozu Nightforge etwas sagen kann, und passt am besten zu
 „klein und elegant“. Die vollen Regale sind einen Schritt entfernt, es fehlt also nichts.
 
@@ -61,6 +61,8 @@ deutlich länger ist.
   Teil und brauchen je Spiel einen Mittelpunkt, sonst steht in einer schmalen Tafel nur Hintergrund.
 - **Rabatt aufs Cover unten links:** Oben verdeckt er bei vielen echten Covern den Schriftzug.
 - **„Nur über GeForce Now“** ist ein neuer Text, die Bibliothek sagt es bisher in einem ganzen Satz.
+- **Unsere eigene Liste zuerst nachtragen:** Hydroneer lief in der Testrunde mit rund 60 Bildern und steht nicht darin.
+  Solche Spiele hießen im Tab „Noch nicht getestet“ und fehlten bei „Läuft auf meinem Mac“.
 - Die Adressen der Stores sind nur nachgelesen, nicht abgerufen. Das gehört an den Anfang des Baus.
 
 ## Fragen an Thomas
