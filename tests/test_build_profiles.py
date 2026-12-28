@@ -153,7 +153,8 @@ class SafetyTests(unittest.TestCase):
                 folder = pathlib.Path(folder)
                 (folder / "scripts").mkdir()
                 (folder / "profiles").mkdir()
-                (folder / "scripts/build-profiles.py").write_text(SCRIPT.read_text())
+                for script in (SCRIPT, SCRIPT.with_name("build-file-detection.py")):  # a list with "fileDetection" asks both
+                    (folder / "scripts" / script.name).write_text(script.read_text())
                 doc = json.loads((ROOT / "profiles/profiles.json").read_text())
                 next(iter(doc["games"].values()))[field] = value
                 (folder / "profiles/profiles.json").write_text(json.dumps(doc))
@@ -166,12 +167,14 @@ class SafetyTests(unittest.TestCase):
                 folder = pathlib.Path(folder)
                 (folder / "scripts").mkdir()
                 (folder / "profiles").mkdir()
-                (folder / "scripts/build-profiles.py").write_text(SCRIPT.read_text())
+                for script in (SCRIPT, SCRIPT.with_name("build-file-detection.py")):  # a list with "fileDetection" asks both
+                    (folder / "scripts" / script.name).write_text(script.read_text())
                 doc = json.loads((ROOT / "profiles/profiles.json").read_text())
                 doc["wayRules"] = rules
                 (folder / "profiles/profiles.json").write_text(json.dumps(doc))
                 result = run(folder)
                 self.assertEqual(result.returncode != 0, stops, result.stdout + result.stderr)
+                self.assertEqual("AssertionError" in result.stderr, stops, result.stderr)
 
 
 class WayRuleTests(unittest.TestCase):

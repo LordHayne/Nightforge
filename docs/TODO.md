@@ -65,8 +65,10 @@ fragen) folgt als eigene 0.4.x, VR wird das Hauptthema von 0.5 (Thomas 27.12.). 
       Für kleine Macs gerechnet, nicht auf einem gemessen. `D3DMetalMemoryTest` lässt den Weg auf diesem Mac laufen, mit angehobener Schwelle.
 - [ ] (Release) **Profilliste vor dem Tag:** Die Startwerte für God of War stehen in `profiles/mac.json` und kommen erst mit der neu gebauten `profiles.json` in die App (PR 40, der Lauf startet nach dem Merge von selbst). Reihenfolge: Merge, PR 40
       neu gebaut ansehen (Eintrag `2322010` mit `iniSettings`), mergen, Thomas unterschreibt, dann erst der Tag. Kurz vor dem Release, weil 0.3.x das Spiel sonst als getestet zeigt, es dort aber nicht startet.
-- [ ] (Release) Reihenfolge seit 28.12.: PR 66 mergen (Thomas: „Ja, so machen“, sobald „Build and test“ grün ist), die Bot-PRs mit `way-check.exe` und `game-start.exe` mergen,
-      dann der Probelauf von `release.yml` auf `main` (vorher bricht er ab, weil die beiden Programme fehlen), dann Thomas' Ja zum Tag.
+- [x] (Release) PR 66 gemergt, 28.12. 02:04 (Merge `6ed48553`, „Build and test“ auf GitHub grün, volle Kette hier grün).
+- [ ] (Release) Danach der Reihe nach: PR 67 und 68 (`game-start.exe`, `way-check.exe`, gebaut aus `6ed48553`, Prüfsummen nachgerechnet), Probelauf von `release.yml` auf `main`, am Release-Tag PR 40 mergen und
+      beide Listen unterschreiben, dann Thomas' Ja zum Tag. PR 40 durchgesehen am 28.12.: God of War mit `iniSettings`, REANIMAL und sieben weitere neu, zwei alte Einträge ohne Wirkung weg.
+- [x] `test_build_profiles.py` kam mit einer Liste, die `fileDetection` trägt, nicht zurecht (Hilfsskript fehlte im Prüfordner), mit PR 40 wäre `main` rot geworden. Muss vor PR 40 auf `main`.
 - [x] **Absturz unter macOS 26, wenn ein Fenster mit der hervorgehobenen Taste verschwindet** (GitHub-Lauf 28.12. 01:08, `ModelFlowsTest`, „Simultaneous accesses“): `PadFocus.unregister` meldete die
       Änderung mitten in SwiftUIs Abbau. Die Hervorhebung geht jetzt einen Moment später. Im Code seit 26.10., also auch in 0.3.7; bei Spielern nicht belegt. macOS 27 ließ es durchgehen, darum fiel es
       hier nie auf. `PadFocusTest` prüft beides, ohne die Korrektur rot. Dazu vier Tests, die nur auf GitHubs Mac scheiterten (englische Sprache, langsamer Übersetzer, virtuelle Grafik).
