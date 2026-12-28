@@ -42,8 +42,9 @@ fragen) folgt als eigene 0.4.x, VR wird das Hauptthema von 0.5 (Thomas 27.12.). 
       KosmicKrisp, und das steht nicht in der Liste, also ändert sich dort für niemanden etwas. Das Controller-Paket hat auf diesem Mac noch kein Spiel gesehen: vor dem Unterschreiben einmal mit Controller starten.
 - [ ] (Release) Texte für README und Seite liegen auf `claude/release-texte-04` (`docs/RELEASE-0.4.0-SEITE.md` mit Vorher und Nachher), sie gehen erst nach dem Release online.
 - [ ] (Release) **PR 41 am 28.12. neu gebaut und durchgesehen** (`f420279c`): Grafik `-23` (statt `-17`), Controller `-38` (statt `-15`), `enginefix` `-20` (statt `-4`, mit dem Ton für 7.1 und Wines Mischer),
-      DXVK 3.2.1; Größen und Prüfsummen wie auf GitHub, `validate-manifest.py` grün. Unterschrieben bekommt sie jede Nightforge, auch 0.3.7, ohne App-Update. Keins der drei eigenen Pakete lief
-      bisher in der veröffentlichten Fassung auf diesem Mac. Vor der Unterschrift mit genau diesen Paketen: ein Spiel mit Controller, eins mit DXMT, der Tontest am DENON.
+      DXVK 3.2.1; Größen und Prüfsummen wie auf GitHub, `validate-manifest.py` grün. Unterschrieben bekommt sie jede Nightforge, auch 0.3.7, ohne App-Update. Am 28.12. auf
+      Thomas' Mac eingesetzt, von Nightforge selbst geladen (Testbau mit dieser Liste, DXVK noch 3.1.1): Hydroneer über D3DMetal 60 FPS, REANIMAL über DXMT 59 FPS, je eine Minute am
+      MacBook, kein Absturz. Vor der Unterschrift am Fernseher: ein Spiel mit Controller, ein DirectX-11-Spiel, der Tontest am DENON.
 - [ ] (Release) Thomas: Listen unterschreiben (PR 40 Spieleprofile, PR 41 Bauteile).
 - [ ] (Release) PR 28 („Leistung zuerst“, 28.10.) schließen: nur TODO-Text, veraltet und mit Konflikt. Was davon noch offen war, steht jetzt unter „Aus PR 28 übernommen“.
 - [ ] (Release) Dependabot PR 21 bis 26 schließen, sobald PR 64 in `main` ist: Er hebt dieselben Bausteine an (cache 6.1.0, setup-python 7.1.0, upload-artifact 7.0.2, download-artifact 8.0.2).
