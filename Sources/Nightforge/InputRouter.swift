@@ -279,7 +279,7 @@ final class InputRouter {
 
     /// "Discover": the arrows go through it like the pad's (`stepOnDiscover`), Return presses what's highlighted, else opens the
     /// chosen game, F switches a shelf's filter. False for the keys that do the same as everywhere.
-    private func handleDiscoverKey(_ code: UInt16, _ chars: String, in window: NSWindow, _ model: LibraryModel) -> Bool {
+    func handleDiscoverKey(_ code: UInt16, _ chars: String, in window: NSWindow, _ model: LibraryModel) -> Bool {
         switch code {
         case 123: stepOnDiscover(dx: -1, dy: 0, in: window, model)
         case 124: stepOnDiscover(dx: 1, dy: 0, in: window, model)

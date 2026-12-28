@@ -73,7 +73,8 @@ func game(_ id: Int, _ title: String, store: Provider = .steam, mac: Bool = true
 
 /// The library view in a window that never shows.
 @MainActor final class Page {
-    private let window: NSWindow, host: NSView, size = CGSize(width: 1280, height: 800)
+    let window: NSWindow
+    private let host: NSView, size = CGSize(width: 1280, height: 800)
 
     init(_ model: LibraryModel) {
         let host = NSHostingView(rootView: LibraryView().environmentObject(model).frame(width: size.width, height: size.height)
@@ -141,6 +142,7 @@ func game(_ id: Int, _ title: String, store: Provider = .steam, mac: Bool = true
         await playing(model)
         await silence(model)
         await line()
+        await keys()
         print(failures == 0 ? "✓ The Discover tab" : "✗ \(failures) failed")
         exit(failures == 0 ? 0 : 1)
     }
@@ -392,6 +394,116 @@ func game(_ id: Int, _ title: String, store: Provider = .steam, mac: Bool = true
         model.goDiscover()
         await answered(model)
         check(model.discover.todayFace == .empty && model.discover.face(.new) == .empty, "answers without a game: \(model.discover.todayFace)")
+    }
+
+    /// The arrow keys through the real pages in a window: what is highlighted, and what Return and F do. The pad's cross takes the
+    /// same steps (InputRouter.stepOnDiscover).
+    @MainActor static func keys() async {
+        let shown = Stores()
+        shown.has(.popular, .steam, [game(1, "Popular"), game(2, "Second"), game(3, "On sale", discount: 50), game(1002, "Game 2"), game(6, "Untested", mac: false)] + (10..<30).map { game($0, "More \($0)") })
+        shown.has(.popular, .gog, [game(701, "On sale", store: .gog, cents: 2499)])
+        shown.has(.new, .steam, [game(5, "Fresh")])
+        let model = LibraryModel(), router = InputRouter(), focus = PadFocus.shared
+        await ModelWorld.scan(model)
+        tab(model, shown, folder.appendingPathComponent("keys"))
+        model.goDiscover()
+        await answered(model)
+        let page = Page(model)
+        _ = await page.hints()
+        let codes: [String: UInt16] = ["←": 123, "→": 124, "↓": 125, "↑": 126, "↵": 36, "F": 3]
+        /// Presses the keys one after the other; the last one's result.
+        @discardableResult func press(_ keys: String) async -> Bool {
+            var taken = false
+            for key in keys {
+                taken = router.handleDiscoverKey(codes[String(key)]!, key == "F" ? "f" : "", in: page.window, model)
+                await pause(60)
+            }
+            return taken
+        }
+        focus.clear()
+        check(model.discover.pick?.slot == .deal, "Today starts at the first panel: \(today(model))")
+        await press("→")
+        check(model.discover.pick?.slot == .new && focus.focused == nil, "→: the next panel, \(String(describing: model.discover.pick?.slot))")
+        await press("↓")
+        check(focus.focused == "discover.to.deals", "↓: the first word at the foot, \(focus.focused ?? "-")")
+        await press("→")
+        check(focus.focused == "discover.to.popular", "→: the next word, \(focus.focused ?? "-")")
+        await press("↑")
+        check(focus.focused == nil && model.discover.pick?.slot == .new, "↑: back to the panels")
+        await press("↑")
+        check(focus.focused == "top.discover", "↑ again: the header, on Discover, \(focus.focused ?? "-")")
+        await press("↓↓→↵")
+        check(model.route == .shelf(.popular), "Return on a word: its shelf, \(model.route)")
+        _ = await page.hints()
+        focus.clear()
+
+        // On the shelf: the covers, above them the names and the filter.
+        await press("→")
+        check(model.discover.place(.popular, in: model.discover.cards(.popular)) == 1, "→: the next cover, \(model.discover.chosenCard(.popular)?.title ?? "-")")
+        await press("↓")
+        check(!model.discover.isInTopRow(.popular), "↓: the next row")
+        await press("↑↑")
+        check(focus.focused == "discover.shelf.popular", "↑ from the top row: the shelf's name, \(focus.focused ?? "-")")
+        await press("→→→")
+        check(focus.focused == "discover.filter", "→ along the names to the filter, \(focus.focused ?? "-")")
+        await press("↵")
+        check(model.discover.data.onlyRunning, "Return switches it")
+        await press("↓")
+        check(focus.focused == nil, "↓: back to the covers")
+        await press("F")
+        _ = await page.hints()
+        check(!model.discover.data.onlyRunning, "F switches it from there")
+        let returned = await press("↵")
+        check(!returned, "Return on a cover is the page's own")
+        await press("↑←")
+        check(focus.focused == "discover.shelf.deals", "← : the shelf before, \(focus.focused ?? "-")")
+
+        // A page with two stores: from button to button, the header above.
+        model.openStoreGame(model.discover.cards(.popular).first { $0.title == "On sale" }!)
+        focus.clear()
+        _ = await page.hints()
+        await press("↓")
+        let first = focus.focused
+        check(first == "discover.store.steam", "the page's first button, \(first ?? "-")")
+        await press("→")
+        check(focus.focused == "discover.store.gog", "→: the other store's, \(focus.focused ?? "-")")
+        opened = []
+        await press("↵")
+        check(opened == ["https://gog.example/app/701"], "Return opens it: \(opened)")
+        let filtered = await press("F")
+        check(!filtered, "F is nothing's there")
+        await press("↑")
+        check(focus.focused == "top.discover", "↑: the header, \(focus.focused ?? "-")")
+        model.back()
+
+        // One of the player's own: the button leads to it.
+        model.openStoreGame(model.discover.cards(.popular).first { $0.title == "Game 2" }!)
+        focus.clear()
+        _ = await page.hints()
+        await press("↓")
+        check(focus.focused == "discover.owned", "its one button, \(focus.focused ?? "-")")
+        page.close()
+
+        // No store answers: the ways out are in reach.
+        let away = Stores()
+        away.away = [.steam, .gog, .epic]
+        tab(model, away, folder.appendingPathComponent("keys-away"))
+        model.goHome()
+        model.goDiscover()
+        await answered(model)
+        let empty = Page(model)
+        _ = await empty.hints()
+        focus.clear()
+        var way: [String] = []
+        for code in [UInt16(125), 124, 124, 124, 125] {
+            _ = router.handleDiscoverKey(code, "", in: empty.window, model)
+            await pause(40)
+            way.append(focus.focused ?? "-")
+        }
+        check(way.prefix(4) == ["discover.again", "discover.browser.steam", "discover.browser.gog", "discover.browser.epic"], "once more, or a store in the browser: \(way)")
+        check(way.last?.hasPrefix("discover.to.") == true, "and the shelves below: \(way)")
+        focus.clear()
+        empty.close()
     }
 
     /// The line of hints gets its "Open" when the first list arrives: nothing in the library model has changed by then.

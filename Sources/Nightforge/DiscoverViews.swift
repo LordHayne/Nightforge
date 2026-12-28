@@ -527,7 +527,7 @@ private struct DiscoverShelf: View {
             case .empty: DiscoverNote(text: L10n.t("Nothing here right now"), measures: m) { EmptyView() }
             case .filtered:
                 DiscoverNote(text: L10n.t("No games match these filters"), measures: m) {
-                    DiscoverNoteButton(L10n.t("Clear Filters"), id: "discover.clear") { model.toggleDiscoverFilter() }
+                    DiscoverNoteButton(L10n.t("Clear Filters"), id: "discover.clear", first: true) { model.toggleDiscoverFilter() }
                 }
             case .unreachable:
                 DiscoverNote(text: DiscoverWords.away(tab.away(row)) ?? L10n.t("The stores don't answer"), measures: m) {
@@ -828,14 +828,18 @@ private struct DiscoverNote<Buttons: View>: View {
 private struct DiscoverNoteButton: View {
     let title: String
     let id: String
+    /// Where the highlight comes to first: else a step down went past the note to the words at the foot.
+    let first: Bool
     let action: () -> Void
 
-    init(_ title: String, id: String, action: @escaping () -> Void) { (self.title, self.id, self.action) = (title, id, action) }
+    init(_ title: String, id: String, first: Bool = false, action: @escaping () -> Void) {
+        (self.title, self.id, self.first, self.action) = (title, id, first, action)
+    }
 
     var body: some View {
         Button(title, action: action)
             .buttonStyle(GlassTextButtonStyle())
-            .padFocus(id, cornerRadius: 21, activate: action)
+            .padFocus(id, cornerRadius: 21, preferred: first, activate: action)
     }
 }
 
@@ -845,7 +849,7 @@ private struct DiscoverBrowserButtons: View {
     let tab: DiscoverTab
 
     var body: some View {
-        DiscoverNoteButton(L10n.t("Try Again"), id: "discover.again") { tab.open(again: true) }
+        DiscoverNoteButton(L10n.t("Try Again"), id: "discover.again", first: true) { tab.open(again: true) }
         ForEach(pages, id: \.store) { page in
             DiscoverNoteButton(L10n.t("%@ in the browser", page.store.label), id: "discover.browser.\(page.store.rawValue)") { tab.openPage(page.page) }
         }
