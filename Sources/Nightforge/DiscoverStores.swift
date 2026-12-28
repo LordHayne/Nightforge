@@ -42,10 +42,21 @@ struct DiscoverSource: Sendable {
         .init(row: .new, provider: .steam, lifetime: 3 * 3600) { try await DiscoverSteam.listed(.new, $0, $1) },
         .init(row: .new, provider: .gog, lifetime: 3 * 3600) { try await DiscoverGOG.load(.new, $0, $1) },
         .init(row: .freeToKeep, provider: .steam, lifetime: 3 * 3600) { try await DiscoverSteam.listed(.freeToKeep, $0, $1) },
-        .init(row: .freeToKeep, provider: .epic, lifetime: EpicFreeGames.refreshEvery) { client, region in
-            try DiscoverEpic.free(await client.json(EpicFreeGames.request(region: region.country, german: region.german)), region: region, now: client.now())
-        },
+        .epic(.shared),
     ]
+
+    /// Epic's free games, from the answer the card on Home shows too (`EpicFreeFeed`), which keeps it for hours. So this list is
+    /// read from it again after minutes, without a request.
+    static func epic(_ feed: EpicFreeFeed) -> DiscoverSource {
+        .init(row: .freeToKeep, provider: .epic, lifetime: 600) { client, region in
+            guard EpicFreeGames.isOn else { return [] }  // the hidden switch: Epic isn't asked at all
+            let answer = try await feed.answer(now: client.now) {
+                let json = try await client.json(EpicFreeGames.request(region: region.country, german: region.german))
+                return try JSONSerialization.data(withJSONObject: json)
+            }
+            return try DiscoverEpic.free(answer.json, region: region, now: client.now())
+        }
+    }
 }
 
 extension DiscoverRow {
@@ -119,9 +130,10 @@ enum DiscoverSteam {
                                                                 "page_start": 0, "page_count": asked])
     }
 
-    /// The Mac version's requirements are among the "extra details", the makers in the "basic info".
-    private static let wanted = ["include_assets": true, "include_release": true, "include_platforms": true, "include_basic_info": true,
-                                 "include_extra_details": true]
+    /// The Mac version's requirements are among the "extra details", the makers in the "basic info". The tags as the library asks
+    /// for them (`GameInfoStore`).
+    private static let wanted: [String: Any] = ["include_assets": true, "include_release": true, "include_platforms": true, "include_basic_info": true,
+                                                "include_extra_details": true, "include_tag_count": 20]
 
     private static func context(_ region: DiscoverRegion) -> [String: String] {
         ["language": region.steamLanguage, "country_code": region.country]
@@ -176,6 +188,7 @@ enum DiscoverSteam {
             entry.modes = info.modes
             entry.released = info.released
             entry.makers = info.developers + info.publishers
+            entry.tags = item["tagids"] as? [Int] ?? []
             return entry
         }
     }
@@ -274,10 +287,11 @@ enum DiscoverGOG {
     }
 
     /// The games on sale; nil when it's no answer. Which products are games is the search's rule (`GOGSearch.games`); demos,
-    /// which GOG files as games, go by their title.
+    /// which GOG files as games, go by their title. Games for adults only are left out for everyone, by GOG's own tag. Steam's
+    /// answers looked at so far (28.12.2026) name nothing to tell them by, so none are left out there (docs/TODO.md).
     static func entries(_ json: Any?, row: DiscoverRow, region: DiscoverRegion) -> [DiscoverEntry]? {
         GOGSearch.games(json)?.compactMap { hit, product in
-            guard let page = hit.page, DuplicateGames.titleWords(hit.name).last != "demo" else { return nil }
+            guard let page = hit.page, DuplicateGames.titleWords(hit.name).last != "demo", !forAdultsOnly(product) else { return nil }
             var entry = DiscoverEntry(gameID: hit.gameID, title: hit.name, page: page, cover: hit.art?.cover, wide: hit.art?.hero)
             entry.price = price(product["price"] as? [String: Any])
             entry.mac.listed = hit.macNative
@@ -291,6 +305,11 @@ enum DiscoverGOG {
             entry.makers = ["developers", "publishers"].flatMap { product[$0] as? [String] ?? [] }
             return entry
         }
+    }
+
+    /// GOG's tag for them, `nsfw`. Another of its tags, `sexual-content`, isn't taken for it.
+    static func forAdultsOnly(_ product: [String: Any]) -> Bool {
+        (product["tags"] as? [Any] ?? []).contains { (($0 as? [String: Any])?["slug"] as? String ?? $0 as? String)?.lowercased() == "nsfw" }
     }
 
     static func price(_ price: [String: Any]?) -> DiscoverPrice? {

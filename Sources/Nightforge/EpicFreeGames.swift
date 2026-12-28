@@ -235,6 +235,19 @@ enum EpicFreeGames {
         case status(Int)
         case failed(String)
         case notUnderstood
+
+        /// Of a request that failed, the card's own or the one of "Discover" it waited for (`EpicFreeFeed`).
+        init(_ error: Error) {
+            switch error as? DiscoverClient.Failure {
+            case .noAnswer(let kind): self = .failed(kind)
+            case .status(let code): self = .status(code)
+            case .turnedAway: self = .status(403)
+            case .tooMany: self = .status(429)
+            case .notUnderstood: self = .notUnderstood
+            case .gameRunning: self = .skipped(.gameRunning)
+            case .leftAlone, nil: self = .failed("not asked")
+            }
+        }
     }
 
     /// "Epic free games: …". Only the country, the counts and the kind of failure: nothing of the player's.

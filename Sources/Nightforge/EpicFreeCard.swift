@@ -1,10 +1,10 @@
 import AppKit
 import SwiftUI
 
-/// What the card on Home shows, and the one place that asks Epic. The library model calls `refresh` at the start, when
-/// Nightforge comes forward and when Home is reached – never the card, which may not be on screen (a small window, no
-/// offer yet). It asks not while a game runs and not more often than `EpicFreeGames.refreshEvery`, and keeps the answer
-/// in the caches folder, the covers in the games' art store. Offline, an error, a wrong answer: no card; each outcome is one line in the log.
+/// What the card on Home shows. The library model calls `refresh` at the start, when Nightforge comes forward and when Home is
+/// reached – never the card, which may not be on screen (a small window, no offer yet). It asks not while a game runs and not
+/// more often than `EpicFreeGames.refreshEvery`; the answer is `EpicFreeFeed`'s, shared with "Discover", the covers are in the
+/// games' art store. Offline, an error, a wrong answer: no card; each outcome is one line in the log.
 @MainActor
 final class EpicFreeModel: ObservableObject {
     static let shared = EpicFreeModel()
@@ -12,16 +12,16 @@ final class EpicFreeModel: ObservableObject {
     @Published private(set) var deals = EpicFreeGames.Deals()
     @Published private(set) var covers: [String: NSImage] = [:]
 
-    private var loaded = false
+    private let feed: EpicFreeFeed
+    private let ask: @Sendable (URLRequest) async throws -> Data
+    private var shown: EpicFreeFeed.Answer?
     private var fetching = false
     /// The last line written, so a refresh that skips for the same reason again says nothing twice.
     private var lastLine = ""
 
-    private static var folder: URL {
-        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Nightforge/EpicFree", isDirectory: true)
+    init(feed: EpicFreeFeed = .shared, ask: @escaping @Sendable (URLRequest) async throws -> Data = EpicFreeModel.ask) {
+        (self.feed, self.ask) = (feed, ask)
     }
-    private static var answerFile: URL { folder.appendingPathComponent("freeGamesPromotions.json") }
 
     /// For the drawing in tests/EpicCardsRenderTest: cards without asking anyone.
     func showForTest(_ deals: EpicFreeGames.Deals, covers: [String: NSImage]) {
@@ -36,45 +36,42 @@ final class EpicFreeModel: ObservableObject {
         GameLog.note(line)
     }
 
-    /// Shows the cached answer at once, then asks if it's time and no game is running.
+    /// Shows the kept answer at once (also one "Discover" got meanwhile), then asks if it's time and no game is running.
     func refresh(gameRunning: Bool) async {
         guard EpicFreeGames.isOn else { deals = .init(); note(.skipped(.switchedOff)); return }
         objectWillChange.send()  // the card is measured against the clock when it draws: coming back redraws it
-        if !loaded {
-            loaded = true
-            if let data = try? Data(contentsOf: Self.answerFile) { show(data) }
-        }
-        let last = (try? Self.answerFile.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
-        if let skip = EpicFreeGames.skip(on: true, gameRunning: gameRunning, fetching: fetching, lastFetch: last, shown: deals) {
+        if let kept = await feed.kept() { show(kept) }
+        if let skip = EpicFreeGames.skip(on: true, gameRunning: gameRunning, fetching: fetching, lastFetch: shown?.asked, shown: deals) {
             note(.skipped(skip))
             return
         }
         fetching = true
         defer { fetching = false }
-        let request = EpicFreeGames.request()
-        let data: Data, response: URLResponse
-        do { (data, response) = try await URLSession.unkept.data(for: request) } catch {
-            note(.failed(EpicFreeGames.failureKind(error)))
-            return
+        let request = EpicFreeGames.request(), ask = ask
+        do {
+            show(try await feed.new { try await ask(request) })
+            Self.removeOldCovers()
+            lastLine = ""  // an answer is always said, even twice in a row
+            note(.asked(country: EpicFreeGames.country(request), now: deals.now.count, next: deals.next.count))
+        } catch {
+            note(EpicFreeGames.Outcome(error))
         }
-        guard let status = (response as? HTTPURLResponse)?.statusCode, status == 200 else {
-            note(.status((response as? HTTPURLResponse)?.statusCode ?? 0))
-            return
-        }
-        guard let json = try? JSONSerialization.jsonObject(with: data), let found = EpicFreeGames.deals(json) else {
-            note(.notUnderstood)
-            return
-        }
-        try? FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
-        try? data.write(to: Self.answerFile, options: .atomic)
-        show(data)
-        Self.removeOldCovers()
-        lastLine = ""  // an answer is always said, even twice in a row
-        note(.asked(country: EpicFreeGames.country(request), now: found.now.count, next: found.next.count))
     }
 
-    private func show(_ data: Data) {
-        deals = (try? JSONSerialization.jsonObject(with: data)).flatMap { EpicFreeGames.deals($0) } ?? .init()
+    nonisolated static func ask(_ request: URLRequest) async throws -> Data {
+        let data: Data, response: URLResponse
+        do { (data, response) = try await URLSession.unkept.data(for: request) } catch {
+            throw DiscoverClient.Failure.noAnswer(EpicFreeGames.failureKind(error))
+        }
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard status == 200 else { throw DiscoverClient.Failure.status(status) }
+        return data
+    }
+
+    private func show(_ answer: EpicFreeFeed.Answer) {
+        guard answer != shown else { return }
+        shown = answer
+        deals = EpicFreeGames.deals(answer.json) ?? .init()
         Task { await loadCovers() }
     }
 
@@ -102,8 +99,8 @@ final class EpicFreeModel: ObservableObject {
     /// The first version kept its covers in its own folder; the file is named, nothing else is looked at.
     private static func removeOldCovers() {
         let fm = FileManager.default
-        for name in (try? fm.contentsOfDirectory(atPath: folder.path)) ?? [] where name.hasPrefix("cover-") && name.hasSuffix(".jpg") {
-            try? fm.removeItem(at: folder.appendingPathComponent(name))
+        for name in (try? fm.contentsOfDirectory(atPath: EpicFreeFeed.folder.path)) ?? [] where name.hasPrefix("cover-") && name.hasSuffix(".jpg") {
+            try? fm.removeItem(at: EpicFreeFeed.folder.appendingPathComponent(name))
         }
     }
 }

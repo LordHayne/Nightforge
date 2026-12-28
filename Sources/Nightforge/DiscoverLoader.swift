@@ -127,8 +127,8 @@ struct DiscoverCache: Sendable {
         var entries: [DiscoverEntry]
     }
 
-    /// What is read from the answers: a file of another format is asked anew.
-    static let format = 1
+    /// What is read from the answers: a file of another format is asked anew. 2: without GOG's games for adults only, with Steam's tags.
+    static let format = 2
 
     let folder: URL
 
@@ -185,6 +185,12 @@ actor DiscoverLoader {
         let age = now.timeIntervalSince(kept.asked)
         guard age >= 0, age < lifetime else { return true }
         return age >= atMostEvery && kept.entries.contains { ($0.freeUntil ?? $0.saleEnds).map { $0 <= now } ?? false }
+    }
+
+    /// No answer at all is this Mac's network as a rule, and may be over. A store that said no (`DiscoverClient`'s pauses) or that
+    /// answered with an error is left alone all the same.
+    func forgetNoAnswers() {
+        failed = failed.filter { if case .noAnswer = $0.value.failure { return false } else { return true } }
     }
 
     /// Throws only when the tab was left meanwhile.

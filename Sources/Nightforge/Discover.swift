@@ -1,7 +1,7 @@
 import Foundation
 
-/// The rows of the planned "Discover" tab (0.5): what the stores have on offer, each game with what Nightforge knows of
-/// it on this Mac. This is the data alone; nothing in the app shows it yet. Buying always happens in the store.
+/// The rows of the "Discover" tab: what the stores have on offer, each game with what Nightforge knows of it on this Mac.
+/// This is the data alone; `DiscoverTab` holds what's selected, DiscoverViews.swift draws it. Buying always happens in the store.
 /// Which store answers what was looked at on 28.12.2026 (docs/recherche/entdecken.md, "Live geprüft"); a row only has the
 /// stores that answered then.
 enum DiscoverRow: String, CaseIterable, Codable {
@@ -97,6 +97,8 @@ struct DiscoverEntry: Codable, Hashable {
     var makers: [String] = []
     /// Epic's catalog namespace, which the profile list files Epic's games under.
     var epicNamespace: String?
+    /// Steam's tags by ID, most voted first, as in its catalog on this Mac (`StoreFacts.tags`); other stores have their own.
+    var tags: [Int] = []
 
     /// A store that lists ways to play, but no single player, has nothing to play without going online.
     var onlineOnly: Bool { !modes.isEmpty && !modes.contains(.single) }
@@ -149,6 +151,11 @@ struct DiscoverVerdict: Equatable {
     /// Rated by its Mac version, which by the store's word opens on this macOS. To be shown as "Mac version": how well it runs
     /// is nothing anyone tested.
     var macVersion = false
+    /// For a game nobody has tested here: what others ran it with on a Mac, by a list of theirs (Highball's). A hint for its page
+    /// and nothing more: it stays untested, for `runs` and everywhere else.
+    var reported: SourceHint?
+    /// Its anti-cheat needs Windows itself, and GeForce Now has the game.
+    var cloudOnly = false
 
     /// "Runs on my Mac": the Mac version, or a Windows version with a profile, fixes or a start behind it. Not tested isn't "runs".
     var runs: Bool { compatibility.level == .great || compatibility.level == .tweaks }
@@ -176,6 +183,8 @@ struct DiscoverFacts {
     var epicBlocks: [String: AntiCheatBlock] = [:]
     var preferWindows: Set<Int> = []
     var reports = AGWIndex()
+    /// Highball's list, by Steam app ID.
+    var hints: [Int: SourceHint] = [:]
     var macOS = ProcessInfo.processInfo.operatingSystemVersion
 
     /// From the lists on this Mac. `entries`: GOG's games are looked up one by one.
@@ -186,6 +195,7 @@ struct DiscoverFacts {
         facts.blocks = await store.antiCheatBlocks()
         facts.epicBlocks = await store.epicAntiCheatBlocks()
         facts.preferWindows = await store.preferWindows()
+        facts.hints = await store.knownReports()
         for entry in entries where entry.gameID.provider == .gog {
             facts.gogProfiles[entry.gameID.id] = await store.profile(for: entry.gameID)
         }
@@ -219,7 +229,10 @@ struct DiscoverFacts {
             game.antiCheatBlock = block
         }
         let profile = appID.flatMap { profiles[$0] } ?? (entry.gameID.provider == .gog ? gogProfiles[entry.gameID.id] : nil)
-        return .init(compatibility: Compatibility.of(game, profile: profile, analysis: nil, reported: reports.entry(for: game)))
+        var verdict = DiscoverVerdict(compatibility: Compatibility.of(game, profile: profile, analysis: nil, reported: reports.entry(for: game)))
+        if verdict.compatibility.level == .untested { verdict.reported = appID.flatMap { hints[$0] } }
+        verdict.cloudOnly = verdict.compatibility.level == .no && game.antiCheatBlock?.geforceNow != nil
+        return verdict
     }
 }
 

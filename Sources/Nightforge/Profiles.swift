@@ -467,6 +467,12 @@ actor ProfileStore {
         return reported[steamAppID]
     }
 
+    /// All of these from the list at hand, without waiting for the online copy.
+    func knownReports() -> [Int: SourceHint] {
+        loadLocalIfNeeded()
+        return reported
+    }
+
     /// Every game's profile from the list at hand, without waiting for the online copy (like
     /// `preferWindows`): for working out how well games run.
     func knownProfiles() -> [Int: GameProfile] {

@@ -33,6 +33,7 @@ struct DiscoverStoresTest {
         TestDefaults.useWorkFolder()
         steam()
         steamMac()
+        steamTags()
         steamPrices()
         steamGifts()
         topSellers()
@@ -97,6 +98,14 @@ struct DiscoverStoresTest {
                                    "release": ["steam_release_date": 1_797_000_000]]
         item["best_purchase_option"] = option
         return item.merging(more) { $1 }
+    }
+
+    /// Steam's tags, as asked for with `include_tag_count`. The fixtures are from before that: made up here.
+    static func steamTags() {
+        let tagged = DiscoverSteam.entries([item(1, name: "Tagged", more: ["tagids": [1662, 1695]]), item(2, name: "Plain")], region: germany)
+        check(tagged.map(\.tags) == [[1662, 1695], []], "tags in Steam's order, none where it names none: \(tagged.map(\.tags))")
+        let kept = try? JSONDecoder().decode([DiscoverEntry].self, from: JSONEncoder().encode(tagged))
+        check(kept == tagged, "and in the kept list")
     }
 
     static func steamMac() {
@@ -193,6 +202,17 @@ struct DiscoverStoresTest {
         check(gate.controller == .full && swat.controller == nil, "no word on a controller isn't \"none\"")
         check(gate.modes.contains(.single) && gate.makers.contains("Larian Studios"), "ways to play, makers")
         check(gate.cover != nil && gate.wide != nil, "art")
+
+        // Games for adults only aren't shown: GOG's tag for them, with its name or as an object. None of the fixtures has one.
+        if let real = (fixture("gog-deals") as? [String: Any])?["products"] as? [[String: Any]] {
+            func shown(_ tags: Any) -> Int {
+                DiscoverGOG.entries(["products": real.map { $0.merging(["tags": tags]) { $1 } }], row: .deals, region: germany)?.count ?? -1
+            }
+            check(shown([["name": "NSFW", "slug": "nsfw"]]) == 0 && shown(["NSFW"]) == 0, "games for adults only")
+            check(shown([["name": "Sexual Content", "slug": "sexual-content"], ["name": "RPG", "slug": "rpg"]]) == deals.count, "… by that tag alone")
+        } else {
+            check(false, "the fixture's products")
+        }
 
         let new = DiscoverGOG.entries(fixture("gog-new"), row: .new, region: germany) ?? []
         check(new.map(\.title) == ["FINAL FANTASY X/X-2 HD Remaster", "WORLD OF FINAL FANTASY® COMPLETE EDITION", "HavenCraft"],
