@@ -28,26 +28,31 @@ actor GOGSearch {
     /// search also guesses ("Creature Kitchen" for "witcher"): unlike Steam's, those aren't shown,
     /// as a search of the player's is mostly for a game GOG doesn't have.
     static func hits(_ json: Any?, term: String) -> [StoreHit]? {
+        guard let wanted = games(json) else { return nil }
+        let fitting = wanted.map { ($0.hit, StoreSearch.fit($0.hit.name, term)) }.filter { $0.1 < StoreSearch.unrelated }
+        return fitting.enumerated()
+            .sorted { ($0.element.1, $0.offset) < ($1.element.1, $1.offset) }
+            .prefix(maxHits).map(\.element.0)
+    }
+
+    /// The catalog's products that are games, in its order, each with what the catalog says of it; nil when it's no answer.
+    static func games(_ json: Any?) -> [(hit: StoreHit, product: [String: Any])]? {
         guard let products = (json as? [String: Any])?["products"] as? [[String: Any]] else { return nil }
-        let kept = products.compactMap { product -> (hit: StoreHit, pack: Bool)? in
+        let kept = products.compactMap { product -> (hit: StoreHit, pack: Bool, product: [String: Any])? in
             guard let hit = hit(product) else { return nil }
             switch product["productType"] as? String {
-            case "game": return (hit, false)
-            case "pack": return (hit, true)
+            case "game": return (hit, false, product)
+            case "pack": return (hit, true, product)
             default: return nil  // add-ons, soundtracks, extras
             }
         }
         // Editions and collections of a game that's listed too, and anything that calls itself a bundle.
         let games = kept.filter { !$0.pack }.map { DuplicateGames.titleKey($0.hit.name) }
-        let wanted = kept.filter { item in
+        return kept.filter { item in
             guard item.pack else { return true }
             let key = DuplicateGames.titleKey(item.hit.name)
             return !key.hasSuffix(" bundle") && !games.contains { key == $0 || key.hasPrefix($0 + " ") }
-        }
-        let fitting = wanted.map { ($0.hit, StoreSearch.fit($0.hit.name, term)) }.filter { $0.1 < StoreSearch.unrelated }
-        return fitting.enumerated()
-            .sorted { ($0.element.1, $0.offset) < ($1.element.1, $1.offset) }
-            .prefix(maxHits).map(\.element.0)
+        }.map { ($0.hit, $0.product) }
     }
 
     private static func hit(_ product: [String: Any]) -> StoreHit? {

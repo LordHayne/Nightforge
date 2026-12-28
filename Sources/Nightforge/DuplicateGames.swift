@@ -23,16 +23,21 @@ enum DuplicateGames {
     /// "Sid Meier’s Civilization® VI" → "sid meiers civilization vi", "Batman: Arkham Asylum GOTY
     /// Edition" → "batman arkham asylum". Empty when nothing's left.
     static func titleKey(_ name: String) -> String {
+        var words = titleWords(name)
+        if let edition = editions.first(where: { words.count > $0.count && Array(words.suffix($0.count)) == $0 }) {
+            words.removeLast(edition.count)
+        }
+        return words.joined(separator: " ")
+    }
+
+    /// The same words with the edition left on: "batman arkham asylum goty edition".
+    static func titleWords(_ name: String) -> [String] {
         let folded = name.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
             .replacingOccurrences(of: "&", with: " and ")
         // Apostrophes and dots join ("Baldur's" → "baldurs", "S.T.A.L.K.E.R." → "stalker"); any
         // other mark splits.
         let joined = folded.filter { !"'’‘`´.".contains($0) }
-        var words = joined.components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty }
-        if let edition = editions.first(where: { words.count > $0.count && Array(words.suffix($0.count)) == $0 }) {
-            words.removeLast(edition.count)
-        }
-        return words.joined(separator: " ")
+        return joined.components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty }
     }
 
     /// One card per game: entries of different stores with the same title become one card, the
