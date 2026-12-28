@@ -61,6 +61,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # The version is Mesa's commit, so a run that changed nothing in the package finds it published (28.12.2026: red
+          # after a change to this file alone). Its pins, patches and script the same as then: nothing to do.
+          if made="$(gh release view "kosmickrisp-$VERSION" --repo "$GITHUB_REPOSITORY" --json targetCommitish --jq .targetCommitish)"; then
+            git fetch -q --no-tags --depth 1 origin "$made"
+            if git diff --quiet "$made" "$GITHUB_SHA" -- scripts/build-kosmickrisp.sh scripts/kosmickrisp; then
+              echo "::notice::KosmicKrisp $VERSION is published already, from the same sources ($made)."
+              exit 0
+            fi
+            echo "::error::KosmicKrisp $VERSION is published already, from other patches or another script ($made): it needs a version of its own."
+            exit 1
+          fi
           gh release create "kosmickrisp-$VERSION" "$ARCHIVE" --repo "$GITHUB_REPOSITORY" --latest=false \
             --target "$GITHUB_SHA" --title "KosmicKrisp $VERSION (x86_64)" \
             --notes "KosmicKrisp (Mesa's Vulkan driver on Metal) for x86_64 with the Khronos Vulkan loader, for DXVK's Direct3D 9 under winecx. Built by scripts/build-kosmickrisp.sh from the pins and patches in scripts/kosmickrisp/ (SOURCE.txt in the package). Licences: Mesa MIT, Vulkan loader and headers Apache-2.0 (texts inside the package)."

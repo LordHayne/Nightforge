@@ -127,6 +127,24 @@ class Steps(unittest.TestCase):
             self.assertEqual(status, 1, event)
             self.assertIn("::error::", said)
 
+    def published(self, there: bool, same: bool):
+        """KosmicKrisp's version is Mesa's commit: is that release there, and from the sources of today?"""
+        return self.outcome(run_block("kosmickrisp.yml", "Publish release"),
+                            {"gh": f'[ "$2" != view ] || {"echo abc123" if there else "exit 1"}',
+                             "git": f'[ "$1" != diff ] || exit {0 if same else 1}'},
+                            VERSION="1-abc", ARCHIVE="x.tar.gz", GITHUB_REPOSITORY="o/r", GITHUB_SHA="def456")
+
+    def test_a_package_published_already_is_red_only_when_its_sources_changed(self):
+        status, _, calls = self.published(there=False, same=False)
+        self.assertEqual((status, calls.count("gh release create kosmickrisp-1-abc x.tar.gz")), (0, 1), "a new one is published")
+        status, said, calls = self.published(there=True, same=True)
+        self.assertEqual((status, calls.count("gh release create")), (0, 0), "nothing new: nothing to do")
+        self.assertIn("::notice::", said)
+        self.assertIn("git diff --quiet abc123 def456 -- scripts/build-kosmickrisp.sh scripts/kosmickrisp", calls)
+        status, said, calls = self.published(there=True, same=False)
+        self.assertEqual((status, calls.count("gh release create")), (1, 0), "other patches under the old version")
+        self.assertIn("::error::", said)
+
     def test_nothing_after_an_incomplete_fetch_runs(self):
         build = (WORKFLOWS / "profiles.yml").read_text(encoding="utf-8").split("        id: fetch\n", 1)[1]
         steps, propose = build.split("\n  propose:\n")
