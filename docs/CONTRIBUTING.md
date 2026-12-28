@@ -82,7 +82,7 @@ All fields are optional. They're read by `GameProfile` in `Sources/Nightforge/Pr
 | `preferWindows` | `true` / `false` | `true` keeps the game on its Windows version although Steam has a 64-bit Mac version (an old, broken Mac port, say). |
 | `saves` | list of `{"root", "path", "mac"}`, optional `"pattern"` (default `"*"`), `"recursive"` (default `true`), `"macPath"` | Save folders Steam Cloud doesn't name, carried over when the game changes between its Windows and Mac version. |
 | `fileEdits` | list of `{"path", "find", "replace"}`, optional `"root"`, `"once"` | Changes to the game's own settings files before each start: in `path`, `find` becomes `replace`. Without `root`, `path` starts in the game folder. `"once": true` applies it a single time, as a starting value the player can change. |
-| `iniSettings` | list of `{"root", "path", "section", "values"}` | Values set in the game's own `.ini` files before every start (Unreal deletes an `Engine.ini` it didn't write itself). |
+| `iniSettings` | list of `{"root", "path", "section", "values"}`, optional `"once"`, `"mac"`, `"untouched"` | Values set in the game's own `.ini` files before every start (Unreal deletes an `Engine.ini` it didn't write itself). With `"once": true` they are starting values instead: written a single time, before the game's first start with Nightforge, and never over what a player chose – into a file that isn't there yet, or into one that is only while every value in `"untouched"` (what the game itself writes) still stands, after a copy to Nightforge's `Backups` folder. `"mac"`: `{"chip", "gpuCores", "memoryGB", "maxScreenPixels"}`, the Mac and the screen the values were measured on; a smaller Mac or a larger screen keeps what the game picks. The value `{frameLimit}` becomes the limit Nightforge holds the game to. `"once"` goes with the root `GameInstall` only: Nightforge up to 0.3.7 passes that root over and would set any other at every start. |
 | `resolution` | `{"path", "fields": {"width", "height", "fullscreen"}}` or `{"path", "section", "keys": {…}}`, optional `"root"`, `"fullscreenOn"` | Where the game keeps the resolution it starts in, so Nightforge sets it to the screen it plays on. `fields` counts the values of a line separated by spaces from 0; `keys` names them in an `.ini` section. `fullscreenOn`: the values that mean full screen, `"1"` if not given. |
 | `executable` | path inside the game folder | The program to start instead of the store's, e.g. `"Control_DX12.exe"`, for Steam, Epic and GOG games (Steam's through its own launch options). A game with a DirectX 12 program of its own beside the store's starts that one on D3DMetal without this field. |
 | `environment` | `{"NAME": "value"}` | Wine's and CrossOver's own switches for this game alone. Only `WINE_SIMULATE_WRITECOPY`, `CX_HACK_FILESYSTEM_TYPE`, `CX_ACTIVE_GRAPHICS_BACKEND`, `CX_GRAPHICS_BACKEND` and `WINE_LARGE_ADDRESS_AWARE`, with values of letters, digits, `.`, `_` and `-` (up to 32). |
@@ -111,6 +111,7 @@ Every pull request that touches `profiles/` runs the **Update game profiles** wo
 - `arguments`, `dllOverrides` or `environment` break the rules in the table above,
 - `windowsVersion` isn't one of the nine names above,
 - `fileEdits`, `iniSettings`, `resolution` or `saves` name a root that doesn't exist or a path that leaves it,
+- an `iniSettings` entry has `"once": true` under another root than `GameInstall`, or `"mac"`, `"untouched"` or `{frameLimit}` without `"once": true`,
 - a `registry` key is outside the places listed above, or a registry entry contains a line break,
 - a `winetricks` verb isn't made of lowercase letters, digits and `_` (up to 64), is a winetricks command rather than something to install (`annihilate`, `apps`, `benchmarks`, `dlls`, `fonts`, `games`, `settings`, `list`, `help`, `version`), sets a Windows version or changes the shared prefix.
 
@@ -131,6 +132,21 @@ Most checks on `mac.json` run in `scripts/build-profiles.py` itself: it stops wi
 
 The check doesn't look at every field. The app skips a field it can't read without a word – `"retina": "yes"` simply does nothing –, keeps `frameLimit` within 0–240 and `vulkanSamplers` within 1–128, and writes only `REG_SZ` and `REG_DWORD` registry values. So test the profile in the app as well.
 
+## Anti-cheat and launchers by file name
+
+`profiles/file-detection.json` is not a profile list and isn't rebuilt every night: it holds the `[AntiCheat]` and `[Launcher]` sections of
+`rules.ini` from SteamDB's [FileDetectionRuleSets](https://github.com/SteamDatabase/FileDetectionRuleSets) (MIT, licence text in
+`profiles/LICENSE-filedetectionrulesets`) and ships inside the app. To take newer rules, fetch `rules.ini` of one commit and rebuild it:
+
+```bash
+python3 -I scripts/build-file-detection.py /path/to/rules.ini --commit <full hash> --commit-date <the commit's date, ISO 8601> --fetched "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+python3 -m unittest tests/test_build_file_detection.py
+```
+
+Change the commit named in the licence file's first line with it. The builder refuses a rule outside the small part of the regex syntax
+the app accepts (no `*`, `+`, `{}`, `.`, classes or look-around). A new anti-cheat system gets its effect on a Mac in
+`AntiCheatSystem.table` (`Sources/Nightforge/FileDetection.swift`); until then it only shows in the problem report.
+
 ## New components and helpers
 
 Nightforge's Windows path runs under Rosetta, and macOS 28 limits Rosetta (`docs/ENTWURF-ARM64.md`). So nothing new
@@ -139,7 +155,7 @@ should depend on x86_64 without need: a new entry in `components/sources.json` s
 
 ## Test before you open the pull request
 
-1. **Try the setting by hand.** In Nightforge, open the game's options and try the graphics route, arguments and the frame limit there, without a profile, then play for a few minutes. DXMT writes the frame rate to `~/Library/Application Support/Nightforge/Logs/wine.log` every so often, in lines like `[nightforge-dxmt] Game: 58.2 FPS over 60 s, …`; D3DMetal writes none. Compare with the game on Automatic.
+1. **Try the setting by hand.** In Nightforge, open the game's options and try the graphics route, arguments and the frame limit there, without a profile, then play for a few minutes. DXMT writes the frame rate to `~/Library/Application Support/Nightforge/Logs/wine.log` every so often, in lines like `[nightforge-dxmt] Game: 58.2 FPS over 60 s, …`; on D3DMetal Nightforge writes the same (`[nightforge-d3dmetal]`) while it holds a frame limit, and none without one. Compare with the game on Automatic.
 2. **Build the list the way the check does**, from the repository's folder:
 
    ```bash

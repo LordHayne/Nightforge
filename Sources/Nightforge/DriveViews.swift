@@ -24,7 +24,7 @@ struct PlaceRow: View {
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: symbol)
                     .font(size: 17, weight: .semibold, scales: false)
-                    .foregroundStyle(enabled ? Theme.sodium : Theme.muted)
+                    .foregroundStyle(Theme.muted.or(Theme.sodium, when: enabled))
                     .frame(width: 22)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(title)
@@ -36,7 +36,7 @@ struct PlaceRow: View {
                     if let note {
                         Text(note)
                             .font(size: 12)
-                            .foregroundStyle(enabled ? Theme.warning : Theme.muted)
+                            .foregroundStyle(Theme.muted.or(Theme.warning, when: enabled))
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -65,7 +65,7 @@ struct PlaceRow: View {
 
 extension DriveChoice {
     /// "62 GB free · Mac OS Extended"
-    var detail: String { L10n.t("%@ free", Format.bytes(drive.free)) + " · " + drive.formatName }
+    var detail: String { L10n.t("%@ free", Format.room(drive.free)) + " · " + drive.formatName }
 
     /// What's to know before the game goes there: why it can't, or exFAT's caution.
     var note: String? {
@@ -96,7 +96,10 @@ extension Game {
 
     /// The uninstall question's text for an installed game: where it goes from – the Mac or the
     /// drive it's on – what that frees, and that it stays in its store (Steam, Epic Games, GOG).
-    var uninstallMessage: String {
+    /// Not every game's saves are in a cloud, and what lies in its folder goes with it.
+    var uninstallMessage: String { removalMessage + " " + L10n.t("Saves the game keeps in its own folder go with it.") }
+
+    private var removalMessage: String {
         let size = Format.bytes(sizeOnDisk)
         if let drive = DriveLibrary.drive(of: installDir)?.lastPathComponent {
             return provider == .steam
@@ -155,12 +158,12 @@ struct DestinationSheet: View {
                     .foregroundStyle(Theme.ink.opacity(0.85))
             }
             if let kept = request.kept {
-                Text(L10n.t("Only %@ would stay free on this Mac.", Format.bytes(kept)))
+                Text(L10n.t("Only %@ would stay free on this Mac.", Format.room(kept)))
                     .font(size: 13, weight: .medium)
                     .foregroundStyle(Theme.warning)
             }
             PlaceList {
-                PlaceRow(symbol: "laptopcomputer", title: L10n.t("This Mac"), detail: L10n.t("%@ free", Format.bytes(request.free)),
+                PlaceRow(symbol: "laptopcomputer", title: L10n.t("This Mac"), detail: L10n.t("%@ free", Format.room(request.free)),
                          focusID: "destination.mac", preferred: true, isDefault: true) { model.downloadOnMac(request) }
                 ForEach(request.drives) { choice in
                     PlaceRow(symbol: "externaldrive", title: choice.drive.name, detail: choice.detail, note: choice.note,
@@ -203,8 +206,8 @@ struct MoveSheet: View {
                                      note: choice.note, enabled: choice.usable, focusID: "move.\(choice.drive.name)",
                                      preferred: place == 0, separated: place > 0) { model.startMove(game, to: target) }
                         } else {
-                            PlaceRow(symbol: "laptopcomputer", title: L10n.t("Move back to this Mac"),
-                                     detail: L10n.t("%@ free", Format.bytes(target.macFree)),
+                            PlaceRow(symbol: "laptopcomputer", title: L10n.t("Move Back to This Mac"),
+                                     detail: L10n.t("%@ free", Format.room(target.macFree)),
                                      note: target.usable ? nil : L10n.t("Not enough space – %@ needed.", Format.bytes(target.needed)),
                                      enabled: target.usable, focusID: "move.mac", preferred: place == 0,
                                      separated: place > 0) { model.startMove(game, to: target) }

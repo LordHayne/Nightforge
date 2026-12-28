@@ -21,27 +21,35 @@ struct ThisGameCard: View {
             VStack(spacing: 10) {
                 row(L10n.t("Store"), game.provider.label)
                 row(L10n.t("Version"), version(options))
-                row(L10n.t("Graphics"), graphics(options))
-                row(L10n.t("Performance HUD"), hud(options))
-                row(L10n.t("Launch options"), options.extraArgs.isEmpty ? "–" : options.extraArgs, monospaced: !options.extraArgs.isEmpty)
-                row(L10n.t("Engine"), engine)
-                if let offline {
-                    row(L10n.t("Offline"), offline.label)
-                        .help(offline.help)
-                        .accessibilityHint(offline.help)
-                } else {
-                    row(L10n.t("Offline"), "–")
-                }
+                // Nothing on how it starts where the page says it doesn't (Counter-Strike 2, 26.12.2026: "Automatic · DXMT",
+                // "Start it once online").
+                if !game.hasNoWay { starting(options) }
             }
-            Rectangle().fill(.white.opacity(0.1)).frame(height: 1)
-            footer(options)
+            if !game.hasNoWay || options != GameOptions() {
+                Rectangle().fill(.white.opacity(0.1)).frame(height: 1)
+                footer(options)
+            }
         }
         .padding(20)
-        .frame(width: 310)
+        .scaledWidth(310)
         .background(GlassBackground(glass: .thick, shape: RoundedRectangle(cornerRadius: 24, style: .continuous)))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(L10n.t("Options for this game"))
         .task(id: game.id) { profile = await ProfileStore.shared.profile(for: game.gameID) }
+    }
+
+    /// How it starts: graphics, HUD, launch options, engine, offline.
+    @ViewBuilder private func starting(_ options: GameOptions) -> some View {
+        row(L10n.t("Graphics"), graphics(options))
+        // Only what is set: a line that says "Off" or "–" tells the player nothing.
+        if showsHUD(options) { row(L10n.t("Performance HUD"), L10n.t("On")) }
+        if !options.extraArgs.isEmpty { row(L10n.t("Launch options"), options.extraArgs, monospaced: true) }
+        if game.platform == .windows, let engine { row(L10n.t("Engine"), engine) }
+        if let offline {
+            row(L10n.t("Offline"), offline.label)
+                .help(offline.help)
+                .accessibilityHint(offline.help)
+        }
     }
 
     private func row(_ label: String, _ value: String, monospaced: Bool = false) -> some View {
@@ -112,19 +120,18 @@ struct ThisGameCard: View {
 
     /// Nightforge's own games and the Mac versions it starts get the HUD from Settings; CrossOver's from
     /// their options.
-    private func hud(_ options: GameOptions) -> String {
-        guard game.platform == .windows || MacGameHUD.reaches(game) else { return "–" }
-        return (game.platform == .mac || game.bottle.isBuiltIn ? Prefs.performanceHUD : options.metalHUD) ? L10n.t("On") : L10n.t("Off")
+    private func showsHUD(_ options: GameOptions) -> Bool {
+        guard game.platform == .windows || MacGameHUD.reaches(game) else { return false }
+        return game.platform == .mac || game.bottle.isBuiltIn ? Prefs.performanceHUD : options.metalHUD
     }
 
-    private var engine: String {
-        guard game.platform == .windows else { return "–" }
+    private var engine: String? {
         guard game.bottle.isBuiltIn else { return game.bottle.name }
         if let held = model.heldEngine(of: game) {
             let label = EngineRollback.label(held.build, setUp: held.setUp, other: EngineRollback.shared.history().current)
             return L10n.t("%@ (held back)", "Wine " + label)
         }
-        return EngineRollback.shared.history().current.map { "Wine " + $0.engineVersion } ?? "–"
+        return EngineRollback.shared.history().current.map { "Wine " + $0.engineVersion }
     }
 
     private var offline: OfflineReadiness? {

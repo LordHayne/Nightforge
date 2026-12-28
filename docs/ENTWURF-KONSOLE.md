@@ -256,7 +256,7 @@ Nicht belegt, weil die Seiten nicht lesbar waren: Xbox wecken per Controller, Sw
 | Sperrbildschirm umgehen | **Geht nicht** | [Quelle 4] |
 | HDMI-CEC steuern (Eingang, Lautstärke) | **Geht nicht** aus einer App, keine Schnittstelle; macOS weckt und legt schlafen von selbst | [Quelle 2], [SDK] ohne Treffer |
 | Overscan abfragen oder ändern | **Geht nicht** verlässlich | [SDK], nur IOKit-Schlüssel |
-| Game Mode erzwingen | **Einschränkung.** Kommt im macOS-Vollbild von selbst, verdoppelt die Bluetooth-Abtastrate. Fürs Programm: `LSSupportsGameMode` (gesetzt) | [Quelle 1], `Engine.swift:2178` |
+| Game Mode erzwingen | **Einschränkung.** Kommt im macOS-Vollbild von selbst, verdoppelt die Bluetooth-Abtastrate. Fürs Programm: `LSSupportsGameMode` (nur im Spielbündel „Nightforge Game“ gesetzt; Nightforge selbst sagt seit dem 21.12. nein, siehe `TODO.md`, „`steam.exe` auf Priorität 4“) | [Quelle 1], `Engine.installGameBundle` |
 | Pad in der App koppeln | **Einschränkung.** Apple sagt Bluetooth-Einstellungen; `startWirelessControllerDiscovery` zu testen | [Quelle 11], [SDK] |
 
 **Eine Sache für Game Mode:** Laut Apple hängt die höhere Abtastrate am Vollbild **[Quelle 1]**. Windows-Spiele laufen mal mit „Game Mode On“,

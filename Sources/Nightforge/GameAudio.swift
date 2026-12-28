@@ -51,27 +51,41 @@ enum GameAudio {
         case chosen
         /// Anything else: nothing switches, the player's choice is noted.
         case look
+        /// Console mode went on: on a TV the sound goes to the TV's output at once, from whatever it played on (headphones too).
+        case consoleOn
+        /// Console mode went off: the output from before comes back, if Nightforge's switch is still what plays.
+        case consoleOff
     }
 
     /// What to do with the output. `tv`: the TV showing Nightforge, by its screen's name ("" when
     /// only a mirror shows it, nil without one). `current`: the default output's ID. `wantsTV`:
     /// what the player chose for this TV before (TVSettings) – false keeps the sound off it.
+    /// `console`: console mode is on and its sound switch too (ConsoleMode.soundOnTV): the sound then goes to the TV
+    /// from any output, and what the player chose for that TV before (`wantsTV`) doesn't count.
     static func decide(_ moment: Moment, tv: String?, devices: [Device], current: String?, switched: Switched,
-                       wantsTV: Bool? = nil) -> (Action, Switched) {
+                       wantsTV: Bool? = nil, console: Bool = false) -> (Action, Switched) {
         var state = switched
-        // A new TV: what the player chose for the last one is over.
-        if moment == .plugged, state == .declined { state = .none }
+        // A new TV, or console mode starting: what the player chose before is over.
+        if moment == .plugged || moment == .consoleOn, state == .declined { state = .none }
         // The sound left where Nightforge put it: the player chose another output – or the receiver
         // went off and macOS moved the sound back.
         if case .moved(_, let to) = state, current != to {
-            state = devices.contains { $0.uid == to } ? .declined : .none
+            state = devices.contains { $0.uid == to } && moment != .consoleOn ? .declined : .none
         }
         switch moment {
-        case .plugged, .gameStarts:
-            guard state == .none, wantsTV != false, let tv, let now = devices.first(where: { $0.uid == current }), now.speakers,
-                  let target = output(for: tv, in: devices)
+        case .plugged, .gameStarts, .consoleOn:
+            guard state == .none, console || wantsTV != false, let tv, let now = devices.first(where: { $0.uid == current }),
+                  console || now.speakers, let target = output(for: tv, in: devices), now.uid != target.uid
             else { return (.none, state) }
             return (.switchTo(target), .moved(from: now.uid, to: target.uid))
+        case .consoleOff:
+            // Back to what played before – but not from the speakers when the TV's sound is what it would be without
+            // console mode too (the player wants it there): that goes when the window leaves the TV.
+            if case .moved(let from, let to) = state, current == to, let before = devices.first(where: { $0.uid == from }) {
+                if before.speakers, wantsTV != false { return (.none, state) }
+                return (.restore(uid: from), .none)
+            }
+            return (.none, state == .declined ? .declined : .none)
         case .left:
             // Off the TV: back to the speakers, if the sound is still where Nightforge put it.
             if case .moved(let from, let to) = state, current == to, devices.contains(where: { $0.uid == from }) {
@@ -199,18 +213,22 @@ enum GameAudio {
         let current = deviceUID(defaultOutput())
         let devices = outputs.map(\.device)
         let wants = tvKey.flatMap { TVSettings.soundOnTV($0) }
-        if let tvKey, let wish = remembered(moment, tv: tv, devices: devices, current: current, switched: stored) {
+        let console = ConsoleMode.soundOnTV() && ConsoleMode.isOn()
+        if !console, let tvKey, let wish = remembered(moment, tv: tv, devices: devices, current: current, switched: stored) {
             TVSettings.setSoundOnTV(wish, for: tvKey)
         }
-        let (action, switched) = decide(moment, tv: tv, devices: devices, current: current, switched: stored, wantsTV: wants)
+        let (action, switched) = decide(moment, tv: tv, devices: devices, current: current, switched: stored, wantsTV: wants,
+                                        console: console)
         switch action {
         case .none:
             break
         case .switchTo(let device):
             guard let id = outputs.first(where: { $0.device.uid == device.uid })?.id, set(id, device.uid) else { return }
             Toasts.shared.show(L10n.t("Sound now comes from %@", device.name))
+            if console { GameLog.note("Console mode: sound to the TV's output (\(device.name)), was \(outputs.first { $0.device.uid == current }?.device.name ?? "none")") }
         case .restore(let uid):
             guard let id = outputs.first(where: { $0.device.uid == uid })?.id, set(id, uid) else { return }
+            if moment == .consoleOff { GameLog.note("Console mode off: sound back to \(outputs.first { $0.device.uid == uid }?.device.name ?? "")") }
         }
         stored = switched
         if moment == .gameStarts { gameOutput = deviceUID(defaultOutput()) }
@@ -337,14 +355,48 @@ enum TVSettings {
         setFlag("fullScreen", on, screen, defaults)
     }
 
+    /// Whether console mode was asked about for this TV, answered either way: once per TV, not at every plug-in.
+    static func consoleAsked(_ screen: String, in defaults: UserDefaults = .standard) -> Bool { flag("consoleAsked", screen, defaults) == true }
+
+    static func setConsoleAsked(for screen: String, in defaults: UserDefaults = .standard) {
+        setFlag("consoleAsked", true, screen, defaults)
+    }
+
+    /// Whether the player saw this picture on it (TVPicture.Mode.name); one they didn't see isn't tried again.
+    static func pictureSeen(_ picture: String, _ screen: String, in defaults: UserDefaults = .standard) -> Bool {
+        flag("picture " + picture, screen, defaults) == true
+    }
+
+    static func setPicture(_ picture: String, seen: Bool, for screen: String, in defaults: UserDefaults = .standard) {
+        setFlag("picture " + picture, seen, screen, defaults)
+    }
+
+    static func refusedPictures(_ screen: String, in defaults: UserDefaults = .standard) -> Set<String> {
+        let settings = defaults.dictionary(forKey: key)?[screen] as? [String: Any] ?? [:]
+        return Set(settings.filter { $0.key.hasPrefix("picture ") && $0.value as? Bool == false }.map { String($0.key.dropFirst("picture ".count)) })
+    }
+
+    /// What was measured of its changes (SteadyPlan).
+    static func times(_ screen: String, in defaults: UserDefaults = .standard) -> SteadyPlan.Times {
+        let settings = defaults.dictionary(forKey: key)?[screen] as? [String: Any]
+        return SteadyPlan.Times(away: settings?["secondsAway"] as? [Double] ?? [], pauses: settings?["secondsBetween"] as? [Double] ?? [])
+    }
+
+    static func setTimes(_ times: SteadyPlan.Times, for screen: String, in defaults: UserDefaults = .standard) {
+        set("secondsAway", times.away, screen, defaults)
+        set("secondsBetween", times.pauses, screen, defaults)
+    }
+
     private static func flag(_ name: String, _ screen: String, _ defaults: UserDefaults) -> Bool? {
         (defaults.dictionary(forKey: key)?[screen] as? [String: Any])?[name] as? Bool
     }
 
-    private static func setFlag(_ name: String, _ on: Bool, _ screen: String, _ defaults: UserDefaults) {
+    private static func setFlag(_ name: String, _ on: Bool, _ screen: String, _ defaults: UserDefaults) { set(name, on, screen, defaults) }
+
+    private static func set(_ name: String, _ value: Any, _ screen: String, _ defaults: UserDefaults) {
         var all = defaults.dictionary(forKey: key) ?? [:]
         var settings = all[screen] as? [String: Any] ?? [:]
-        settings[name] = on
+        settings[name] = value
         all[screen] = settings
         defaults.set(all, forKey: key)
     }

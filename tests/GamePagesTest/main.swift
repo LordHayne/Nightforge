@@ -1,0 +1,146 @@
+// Checks what happens as a game opens a page in the browser (GamePages), and draws the line that says so:
+// tests/GamePagesTest/run.sh
+import AppKit
+import SwiftUI
+
+@main
+@MainActor
+struct GamePagesTest {
+    static var failures = 0
+
+    static func check(_ condition: Bool, _ message: String) {
+        if !condition {
+            failures += 1
+            print("✗ " + message)
+        }
+    }
+
+    static func step(_ change: (inout GamePages.Look) -> Void = { _ in }) -> GamePages.Step {
+        var look = GamePages.Look(curtainUp: false, sawPicture: true), pages = GamePages()
+        change(&look)
+        return pages.browserCame(look)
+    }
+
+    static func rules() {
+        // God of War, 23.12.2026: its picture stood, the curtain had just sunk, nobody had touched anything.
+        check(step() == .fetch, "a page of the game's own: the game comes back")
+        check(step { $0.curtainUp = true; $0.sawPicture = false } == .later, "under the curtain: said once it has sunk")
+        check(step { $0.sawPicture = false } == .leave, "no picture yet and no curtain: nothing to come back to")
+        check(step { $0.playerActed = true } == .leave, "⌘-Tab or a click on the browser: the player's own choice")
+        check(step { $0.left = true } == .leave, "the player had left the game: the browser is theirs")
+        check(step { $0.handsOff = true } == .leave, "the overlay, or a window over the game: hands off")
+        check(step { $0.ending = true } == .leave, "a game that ends opens its page over Nightforge, as it likes")
+        check(step { $0.ending = true; $0.curtainUp = true } == .leave, "nor is it said under the curtain of its end")
+
+        var pages = GamePages()
+        let look = GamePages.Look(curtainUp: false, sawPicture: true)
+        let steps = (0..<5).map { _ in pages.browserCame(look) }
+        check(steps == [.fetch, .fetch, .fetch, .leave, .leave], "three times at most: \(steps)")
+        check(GamePageNote.seconds > OverlayHold.seconds * 2, "time to read it and still hold the buttons")
+    }
+
+    static func line() {
+        let folder = ProcessInfo.processInfo.environment["NIGHTFORGE_RENDER_OUT"].flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0) }
+        func draw(_ game: String, chord: String?, width: CGFloat? = nil, _ name: String) -> CGSize {
+            let line = GamePageLine(game: game, chord: chord).frame(maxWidth: width).padding(24).background(Color(white: 0.35))
+            let renderer = ImageRenderer(content: line)
+            renderer.scale = 2
+            guard let image = renderer.cgImage else { check(false, "\(name): no picture"); return .zero }
+            if let folder {
+                try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?
+                    .write(to: folder.appendingPathComponent("\(name).png"))
+            }
+            return CGSize(width: image.width / 2, height: image.height / 2)
+        }
+        let pad = draw("God of War Ragnarök", chord: "L3 + R3", "seite-geoeffnet-pad")
+        let mouse = draw("God of War Ragnarök", chord: nil, "seite-geoeffnet-maus")
+        let long = draw("Warhammer 40,000: Space Marine 2 – Anniversary Collector's Edition", chord: "LS + RS", width: 620, "seite-geoeffnet-lang")
+        check(pad.width > mouse.width, "without a pad no buttons are named: \(pad) \(mouse)")
+        check(pad.height == mouse.height, "one line either way: \(pad) \(mouse)")
+        check(long.width <= 620 + 48 && long.height == pad.height, "a long name is cut, never wrapped: \(long)")
+    }
+
+    /// The places that call it, by their text: none of them runs without a game.
+    static func hooks() {
+        func source(_ name: String) -> String { (try? String(contentsOfFile: "Sources/Nightforge/\(name).swift", encoding: .utf8)) ?? "" }
+        let model = source("LibraryModel"), router = source("InputRouter")
+        check(model.contains("case .raiseAgain where fetchingFromPage:"), "the curtain stays down while the game comes back")
+        check(model.contains("PurchaseWatch.isBrowser(app), browserCame(app) { return }"), "nor does it come for a picture that went")
+        check(router.contains("} else if GamePageNote.isShown {\n                model?.showGamePage()"), "L3 + R3 shows the page while the line stands")
+        check(router.contains("GamePageNote.holdBegan()"), "and the line waits for the hold")
+    }
+
+    /// Console mode: the page waits instead of taking the TV (PageCatch, 24.12.2026).
+    static func caught() {
+        func takes(_ console: Bool = true, windows: Bool = true, picture: Bool = true, allowed: Bool = true) -> Bool {
+            PageCatch.takes(consoleMode: console, windowsGame: windows, picture: picture, allowed: allowed)
+        }
+        check(takes(), "a Windows game with its picture on, in console mode")
+        check(!takes(false) && !takes(windows: false) && !takes(picture: false) && !takes(allowed: false),
+              "not at a desk, not for a Mac version, not for a launcher before the first picture, not switched off")
+
+        check(PageCatch.address("https://example.com/a?b=c#d\n")?.host == "example.com", "a web page")
+        for bad in ["", "file:///etc/passwd", "steam://run/1", "https://", "https://me:secret@example.com/", "https://example.com/a b",
+                    "https://example.com/" + String(repeating: "a", count: PageCatch.longest)] {
+            check(PageCatch.address(bad) == nil, "never opened: \(bad.prefix(40))")
+        }
+        check(PageCatch.registryText(script: "/A b/open-page.sh").hasSuffix(#""Browsers"="\"/A b/open-page.sh\",/usr/bin/open""#), "the script in quotes (Wine ends it at a space otherwise), then macOS's own")
+        for odd in [nil, "/a,b/x.sh", "/a\"b/x.sh", "/ä/x.sh", "/" + String(repeating: "a", count: 250)] as [String?] {
+            check(PageCatch.registryText(script: odd).hasSuffix("\"Browsers\"=-"), "a path Wine's list can't hold: Wine's own choice (\(odd?.prefix(20) ?? "none"))")
+        }
+        let own = TestDefaults.suite("page-catch")
+        check(PageCatch.says("steam.1", defaults: own) && !PageCatch.says("steam.1", defaults: own) && PageCatch.says("steam.2", defaults: own),
+              "the line comes once per game")
+
+        // The script itself, with a stand-in for macOS's `open`.
+        let fm = FileManager.default
+        let folder = fm.temporaryDirectory.appendingPathComponent("nightforge pages \(UUID().uuidString)")
+        defer { try? fm.removeItem(at: folder) }
+        check(PageCatch.install(in: folder) && PageCatch.install(in: folder), "the script is put there, twice does no harm")
+        let opened = folder.appendingPathComponent("opened"), stand = folder.appendingPathComponent("open.sh")
+        try? "#!/bin/sh\nprintf '%s\\n' \"$@\" >> \"${0%/*}/opened\"\n".write(to: stand, atomically: true, encoding: .utf8)
+        try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: stand.path)
+        func run(_ address: String) -> String {
+            try? fm.removeItem(at: opened)
+            let process = Process()
+            process.executableURL = folder.appendingPathComponent(PageCatch.scriptName)
+            process.arguments = [address]
+            process.environment = ["NIGHTFORGE_OPEN": stand.path, "PATH": "/usr/bin:/bin"]
+            guard (try? process.run()) != nil else { return "didn't run" }
+            process.waitUntilExit()
+            return ((try? String(contentsOf: opened, encoding: .utf8)) ?? "").trimmingCharacters(in: .newlines)
+        }
+        let page = "https://example.com/a?b=$(touch x)&c='d'"
+        let note = folder.appendingPathComponent(PageCatch.noteName)
+        check(run(page) == page && PageCatch.taken(in: folder) == nil, "no game plays: the browser, as ever")
+        try? "\(getpid())\n".write(to: note, atomically: true, encoding: .utf8)
+        check(run("https://example.com/a?b=c") == "" && PageCatch.taken(in: folder)?.absoluteString == "https://example.com/a?b=c",
+              "a game plays in console mode: nothing opens, the page waits")
+        check(PageCatch.taken(in: folder) == nil, "… and is taken once")
+        // What another program could have left there instead of a page: never waited for, never read whole, always gone after.
+        let left = folder.appendingPathComponent(PageCatch.pageName)
+        let elsewhere = folder.appendingPathComponent("elsewhere")
+        try? "https://example.com/\n".write(to: elsewhere, atomically: true, encoding: .utf8)
+        for (what, put) in [("a pipe nobody writes to", { _ = mkfifo(left.path, 0o600) }),
+                            ("a link", { try? fm.createSymbolicLink(at: left, withDestinationURL: elsewhere) }),
+                            ("a huge file", { try? Data(count: 4_000_000).write(to: left) })] as [(String, () -> Void)] {
+            put()
+            check(PageCatch.taken(in: folder) == nil && (try? fm.attributesOfItem(atPath: left.path)) == nil, "no page: \(what)")
+        }
+        check(fm.fileExists(atPath: elsewhere.path), "what the link led to stays")
+        check(run("mailto:me@example.com") == "mailto:me@example.com", "what is no web page goes on")
+        for gone in ["", "0\n", "1\n", "abc\n", "99999999\n"] {
+            try? gone.write(to: note, atomically: true, encoding: .utf8)
+            check(run(page) == page, "a note left by a Nightforge that is gone counts for nothing: \(gone.debugDescription)")
+        }
+    }
+
+    static func main() {
+        rules()
+        caught()
+        line()
+        hooks()
+        print(failures == 0 ? "✓ GamePagesTest" : "\(failures) failed")
+        exit(failures == 0 ? 0 : 1)
+    }
+}

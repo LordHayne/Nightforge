@@ -17,17 +17,13 @@ fail() { echo "✗ $*" >&2; exit 1; }
 
 # Only a release the maintainer signed is installed (docs/SICHERHEIT-0.3.md › Signierte Releases), so a
 # release file added or swapped on GitHub doesn't reach new players. The public keys come from main, like
-# this script: whoever can change main can change both. While SigningKeys.swift on main has no keys, only
-# 0.3.0 installs. For testing: NIGHTFORGE_RELEASE (in place of GitHub's newest release; file:// works) and
+# this script: whoever can change main can change both. For testing: NIGHTFORGE_RELEASE (in place of GitHub's newest release; file:// works) and
 # NIGHTFORGE_SIGNING_KEYS (in place of main's SigningKeys.swift). A NIGHTFORGE_ZIP is taken as it is.
 RELEASE="${NIGHTFORGE_RELEASE:-https://api.github.com/repos/$REPO/releases/latest}"
 SIGNING_KEYS="${NIGHTFORGE_SIGNING_KEYS:-https://raw.githubusercontent.com/$REPO/main/Sources/Nightforge/SigningKeys.swift}"
-# Nightforge 0.3.0 came before the signatures: its zip counts by its SHA-256 (GitHub's, of the immutable release).
-UNSIGNED_030="fdab8aec7d2bcb55d2d1adb6053a4ed452b30bdce45f2fa5d18ed812cc46aa4a"
 
-# Whether the zip $1 is Nightforge's: 0.3.0's, or one with a line in $1.sig that holds for one of the keys.
+# Whether the zip $1 is Nightforge's: a line in $1.sig holds for one of the keys.
 is_nightforge() {
-  [ "$(shasum -a 256 "$1" | cut -d' ' -f1)" = "$UNSIGNED_030" ] && return 0
   local keys
   keys="$(curl -fsSL "$SIGNING_KEYS" | sed -n 's|^    static let [a-z]* = "\([A-Za-z0-9+/]\{43\}=\)"$|\1|p' || true)"
   [ -n "$keys" ] && [ -s "$1.sig" ] || return 1
@@ -174,6 +170,31 @@ install_target() {
 
 # Everything runs from here, called on the script's last line: a download cut short by `curl | bash`
 # then runs nothing at all instead of half the steps.
+# Opens the app with what an app gets from the Dock, not with this terminal's environment: `open` hands the app its own
+# ("Opened applications inherit environment variables just as if you had launched the application directly through its
+# full path", man open). Same list as build.sh --install; the app filters what it passes on as well
+# (Sources/Nightforge/CleanEnvironment.swift). NIGHTFORGE_OPEN is for the tests: a stand-in for /usr/bin/open.
+open_clean() {
+  local clean name
+  clean=(PATH=/usr/bin:/bin:/usr/sbin:/sbin HOME="$HOME" TMPDIR="${TMPDIR:-$(getconf DARWIN_USER_TEMP_DIR)}")
+  for name in USER LOGNAME SHELL SSH_AUTH_SOCK __CF_USER_TEXT_ENCODING COMMAND_MODE; do
+    [ -n "${!name:-}" ] && clean+=("$name=${!name}")
+  done
+  env -i "${clean[@]}" "${NIGHTFORGE_OPEN:-/usr/bin/open}" "$1"
+}
+
+# On every way out, a stop halfway too: the old app goes back if none is in its place, and nothing stays lying around.
+clean_up() {
+  if [ -n "$beside" ] && [ -d "$beside" ]; then
+    if [ -d "$beside/old" ] && [ ! -e "$target/$APP" ] && ! mv "$beside/old" "$target/$APP"; then
+      echo "✗ The Nightforge that was there is in $beside/old now. Move it back to $target/$APP." >&2
+    else
+      rm -rf -- "${beside:?}"
+    fi
+  fi
+  rm -rf -- "${work:?}"
+}
+
 main() {
   [ "$(uname -s)" = "Darwin" ] || fail "Nightforge runs on macOS only."
   [ "$(uname -m)" = "arm64" ] || fail "Nightforge needs a Mac with Apple silicon (M1 or newer)."
@@ -183,8 +204,9 @@ main() {
   target="${NIGHTFORGE_INSTALL_DIR:-$(install_target)}"
   mkdir -p "$target"
 
+  beside=""
   work="$(mktemp -d)"
-  trap 'rm -rf -- "${work:?}"' EXIT
+  trap clean_up EXIT
 
   if [ -n "${NIGHTFORGE_ZIP:-}" ]; then
     cp "$NIGHTFORGE_ZIP" "$work/Nightforge.zip"
@@ -204,6 +226,22 @@ main() {
 
   ditto -x -k "$work/Nightforge.zip" "$work/unpacked"
   [ -d "$work/unpacked/$APP" ] || fail "The download is incomplete. Please try again."
+  # The zip's name says its version, and the signature doesn't cover the name: an old release, signed in its day and
+  # put up again under a new name, would bring back what has been fixed since.
+  if [ -z "${NIGHTFORGE_ZIP:-}" ]; then
+    named="${url##*/Nightforge-}"
+    named="${named%.zip}"
+    inside="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$work/unpacked/$APP/Contents/Info.plist" 2>/dev/null || true)"
+    [ "$inside" = "$named" ] \
+      || fail "This download says it is Nightforge $named and holds ${inside:-another one}, so it wasn't installed. Please tell us: https://github.com/$REPO/issues"
+  fi
+
+  # The new app goes beside the old one first and then takes its place by a rename: a copy that fails (a full disk)
+  # leaves the old one as it was, still running if it runs.
+  beside="$(mktemp -d "$target/.nightforge-install.XXXXXX")"
+  ditto "$work/unpacked/$APP" "$beside/new" \
+    || fail "Nightforge couldn't be copied to $target. Is there room on the disk? Nothing was changed."
+  xattr -dr com.apple.quarantine "$beside/new" 2>/dev/null || true
 
   # Quit a running copy so it can be replaced.
   if [ -z "${NIGHTFORGE_NO_QUIT:-}" ]; then
@@ -212,9 +250,9 @@ main() {
     quit_running local.thomas.nachtschicht Nachtschicht
   fi
 
-  rm -rf -- "${target:?}/$APP" "${target:?}/Nachtschicht.app"
-  ditto "$work/unpacked/$APP" "$target/$APP"
-  xattr -dr com.apple.quarantine "$target/$APP" 2>/dev/null || true
+  if [ -e "$target/$APP" ] || [ -L "$target/$APP" ]; then mv "$target/$APP" "$beside/old"; fi
+  mv "$beside/new" "$target/$APP" || fail "Nightforge couldn't be put into $target. The one that was there stays."
+  rm -rf -- "${target:?}/Nachtschicht.app"
 
   version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$target/$APP/Contents/Info.plist" 2>/dev/null || echo "?")"
   echo "✓ Nightforge $version installed in $target"
@@ -223,7 +261,7 @@ main() {
       echo "  An older copy is still in $other. It stays as it was; you can move it to the Bin."
     fi
   done
-  [ -n "${NIGHTFORGE_NO_OPEN:-}" ] || open "$target/$APP"
+  [ -n "${NIGHTFORGE_NO_OPEN:-}" ] || open_clean "$target/$APP"
 }
 
 main "$@"

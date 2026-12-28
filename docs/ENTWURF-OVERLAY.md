@@ -4,6 +4,11 @@ Stand 8.11.2026. Das Board liegt unter [`docs/entwuerfe/Overlay.dc.html`](entwue
 
 **Entscheidung des Nutzers (8.11.): Variante A, die Seitenleiste.** B (Streifen unten) bleibt Kandidat für den späteren Konsolen-Modus, C (Raum) bleibt als Idee; alle drei bleiben auf dem Board erhalten.
 
+**Entscheidung des Nutzers (23.11.): das große Overlay als Glasblatt-Leiste** (Variante 1 auf dem Board
+[`docs/entwuerfe/overlay-varianten-04/index.html`](entwuerfe/overlay-varianten-04/index.html)). Grund: am nächsten am
+bekannten Steam-Overlay, und es sieht gut aus. Die Lichtnaht-Liste (2) und der Streifen unten (3) bleiben auf dem Board.
+Gebaut auf `claude/overlay-glasblatt-04`, Abschnitt 9.
+
 **Gebaut (Stufe 1, Zweig `claude/overlay-entwurf`):** Seitenleiste aus Bausteinen (`OverlayTiles.swift`, `OverlayView.swift`) mit Spielname, Sitzungszeit, Uhr, Akku je Controller und den drei Wegen. Das Spiel läuft erst weiter, wenn nichts mehr gedrückt ist. Mac-Versionen stehen jetzt auch, reine Online-Spiele auf dem Mac bleiben laufen und das Overlay sagt es. **Stille Eingabe gebaut:** der Patch `engine/patches/winebus-winecx-pad-silence.patch` und die Nightforge-Seite (`PadSilence.swift`) mit Frist und Antwort des Treibers. **Noch nicht bei Spielern:** Ein neues `gamepad`-Paket kommt erst nach dem Live-Test des Nutzers, bis dahin antwortet kein Treiber und es bleibt beim Anhalten. Spielernummern kommen mit Stufe 2, bis dahin steht dort nur der Controller-Name. Was nur live geht, steht in `docs/TODO.md` unter „Großes Nightforge-Overlay“.
 
 Belege: **[Code]** Datei:Zeile auf `origin/main` (2276ccb), **[Wine]** winecx-Quelltext `e0aa380` (`dappermint/winecx`, der Stand aus `gamepad.yml`),
@@ -321,6 +326,69 @@ Alle zeigen dieselben Bausteine. Das Board stellt jede bei 1080p dar, in Stufe 2
 4. **Bildschirmfoto:** Wäre „Bedienungshilfen“ als einmaliges Recht in Ordnung, falls Create nicht zu retten ist?
 
 ---
+
+## 9. Die Glasblatt-Leiste (Entscheidung 23.11.)
+
+Stand 23.11.2026, Zweig `claude/overlay-glasblatt-04` (auf `claude/overlay-dienste-04`, e1e803fc). Baut auf Stufe 1 auf:
+`OverlayStep`, `transition`, das Anhalten, die stille Eingabe und „Weiterspielen erst, wenn nichts mehr gedrückt ist“ bleiben.
+
+**Aussehen.** Eine Leiste rechts über die ganze Höhe, etwa ein Drittel der Breite (`OverlayMetrics.bar`: 640 von 1920
+Punkten am Fernseher, rund 495 von 1512 am MacBook, nie mehr als 40 %). Oben die Uhr links und der Akku je Controller rechts,
+darunter Spielname und „Seit 1 h 12 Min. · angehalten“, dann die Karten untereinander, unten die Wege: „Weiterspielen“ über
+die Breite, „Spiel beenden“ und „Zu Nightforge“ nebeneinander, bei spät verbundenem Controller „Spiel neu starten“ darüber.
+Ganz unten A „Auswählen“, B „Weiterspielen“ und das Halten. Am Fernseher gilt der Maßstab aus Abschnitt 4 (Schrift
+mindestens 24 pt bei 1080p, 5 % Rand oben, unten und rechts).
+
+**Glas ohne Unschärfe.** Die Frage nach dem Konsolenmodus nutzt `Glass.thick`, darunter `.ultraThinMaterial`. In einem
+durchsichtigen Fenster über einem Spiel ist das eine Unschärfe dessen, was hinter dem Fenster liegt: Der Fensterserver müsste
+sie für jedes Bild eines weiterlaufenden Spiels neu rechnen (Online-Spiele laufen weiter). Gemessen ist das nicht. Nach der
+Regel „im Zweifel ohne“ nutzt die Leiste `Glass.leaf`: dieselben Farben, Glanz und Kante wie `Glass.thick`, ohne Material
+und ohne Schatten, etwas dichter getönt. Das Spiel scheint gedämpft durch, unscharf ist es nicht.
+
+**Lichtnaht.** Eine eigene kleine Ebene an der linken Kante (`OverlaySeam.swift`): eine 3 pt breite Linie, die atmet, und
+ein Licht, das in 4,4 s nach unten läuft. Core Animation im Fensterserver, die App zeichnet dafür nichts neu und der Rest der
+Leiste wird nicht neu gezeichnet. Die Animation läuft nur, solange die Leiste offen ist (`State.shown`), und steht bei
+„Bewegung reduzieren“ still: Die Linie bleibt, das Licht geht.
+
+**Karten** (jede ein Baustein mit `availability`, `OverlayTiles.swift`):
+
+| Karte | Pad | Wann sichtbar |
+|---|---|---|
+| Lautstärke des Macs (`SystemVolume`) | links/rechts ein Sechzehntel wie die Mac-Tasten, A stumm | nur wenn der Ausgang eine Software-Lautstärke hat, sonst `hidden` |
+| Bildrate höchstens 30 / 60 / ohne Grenze | links/rechts, A geht reihum | Windows-Spiele mit „Gilt ab dem nächsten Start.“ (`nextStart`). `hidden` bei Mac-Versionen, bei WineD3D (keine Grenze greift) und bei D3DMetal in Spielen ohne Nightforge im Prozess (`handsOff`, dort setzt Nightforge nie eine Grenze) |
+| Bildschirmfoto (`GameScreenshot`) | A nimmt auf, danach eine Zeile in der Karte, 4 s | mit „Bildschirmaufnahme“ `ready`, ohne `needsRight` mit einem Satz. Im Spiel prüft Nightforge nur (`CGPreflightScreenCaptureAccess`) und fragt nie; gefragt wird vorher, mit dem Knopf unter Einstellungen › Controller (`ScreenshotAccess`, 24.12.) |
+| Download | nur ansehen | wenn einer läuft: Stand, Restzeit, wie viele noch |
+
+Die Bildrate wird gespeichert wie im Optionsfenster: Aus einer Voreinstellung wird „Eigene“ mit deren Werten, bei
+„Am verträglichsten“ bleibt der Grafikweg, mit dem das Spiel gerade läuft (`OverlayRules.withFrameLimit`). Live für
+D3DMetal ist nicht Teil dieses Schritts: erst Probe, dann Bau (`ENTWURF-OVERLAY-FUNKTIONEN.md`).
+
+**Pad.** Hoch und runter wählt (Karten, die etwas tun, und die Wege), links und rechts ändert Lautstärke und Bildrate über
+`PadFocus.adjust`, zwischen „Spiel beenden“ und „Zu Nightforge“ wechselt es. A löst aus, B spielt weiter, wie in Stufe 1
+erst, wenn nichts mehr gedrückt ist. Die Markierung startet auf „Weiterspielen“. Passen die Karten nicht in die Höhe, rollen
+sie, und die Markierung holt ihre Karte ins Bild.
+
+**Protokoll.** Beim Öffnen eine Zeile „Overlay blocks: …“: welche Karten da sind, wie, und welche hier nichts bedeuten.
+
+**Offen, nur live:** Kosten der Naht über einem laufenden Spiel, Lautstärke am Fernseher über HDMI, Foto im eigenen Vollbild
+eines Spiels, und ob die Mac-Lautstärke ohne Hörbild beim angehaltenen Spiel reicht (Vorschlag aus Abschnitt 3: ein kurzer
+Klang nach dem Ändern, nicht gebaut). Liste in `docs/TODO.md` unter „Großes Nightforge-Overlay“.
+
+---
+
+## 10. Die Karte oben rechts (Entscheidung 23.12.)
+
+Nach dem Fernsehtest fand der Nutzer die Leiste aus Abschnitt 9 „viel zu groß“. Gewählt hat er aus drei Skizzen die Karte
+oben rechts, nur so hoch wie ihr Inhalt. Sie ersetzt die Leiste; Lichtnaht, Kästen und die Zeile mit Ⓐ und Ⓑ sind weg.
+
+- **Größe:** ein Viertel der Breite (`OverlayMetrics.bar`: 480 von 1920 Punkten am Fernseher, 352 von 1512 am MacBook).
+  Die Textstufe des Fernsehers zählt hier nicht mehr mit, sie lag seit dem 13.12. zusätzlich auf Maßen, die schon die eines
+  Fernsehers sind. „Größerer Text“ wirkt weiter.
+- **Reihenfolge:** Uhr und Akku, Spielname, „Weiterspielen“, Lautstärke, Grafik, Leistungsanzeige, Bildschirmfoto, Download,
+  „Zu Nightforge“, „Spiel beenden“. Eine Zeile je Punkt, was hier nichts bedeutet, fehlt.
+- **Worte:** „Gilt ab dem nächsten Start.“ steht nur unter dem, was gerade geändert wurde. „Bildschirmfoto“ zeigt sich nur
+  mit der Erlaubnis „Bildschirmaufnahme“. Dass ein Spiel steht, sagt das Menü nicht; läuft es darunter weiter, schon.
+- **Nichts rollt:** Auch mit allem zugleich passt die Liste auf 720p mit größerem Text (`tests/MenuTextTest`).
 
 ## Quellen
 

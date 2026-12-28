@@ -25,6 +25,7 @@ NO_PAD_NEEDED = {
     ("LibraryGrid.swift", "model.searchText = \"\""): "the mouse's × in the search field; Esc and B clear it",
     ("LibraryView.swift", "clock.arrow.circlepath"): "SaveChoice.option: both calls add .padFocus (checked below)",
     ("LibraryView.swift", "isRunning && !busy"): "the big button: its call adds .padFocus (checked below)",
+    ("SettingsViews.swift", 'Button("") { dismiss() }'): "unseen, for the Return key alone; the pad leaves with B or the ×",
     ("SignInStage.swift", "model.cancelSignIn()"): "the hint for the mouse; B cancels (InputRouter)",
     ("SignInStage.swift", 'L10n.t("Show Window Again")'): "the pad brings the window with A (InputRouter)",
     ("SignInStage.swift", 'L10n.t("Sign In Later")'): "A on Epic's stage presses it, it only shows with a controller (InputRouter, checked below)",
@@ -32,12 +33,17 @@ NO_PAD_NEEDED = {
     ("SignInStage.swift", "Button(title) { model.switchSignInWay() }"): "only without a controller: with one, it's the hint that X presses",
     ("PadKeyboardView.swift", "Button(action: close)"): "the X for the mouse; B closes the keyboard (InputRouter)",
     ("PhoneSignInView.swift", 'L10n.t("New Code")'): "A asks for it once the old code has run out (InputRouter, checked below)",
+    ("ConsoleHome.swift", "Button { model.goLibrary() }"): "A on the row's last tile does the same (LibraryModel.activate)",
+    ("TourView.swift", "Button(action: press)"): "the tour's card: A goes on, B skips (InputRouter)",
+    ("UpdatesPanel.swift", "Button { model.openUpdate(row.id) }"): "inside the row, whose own .padFocus runs the same action (checked below)",
 }
 
 # A pad name used by two controls that can't be on screen together (they're different pages or branches).
 SHARED_NAMES = {
     "play": "the Home button and the game page's button: never on one page",
     "empty.rescan": "two branches of the empty library",
+    "noResults.clearFilters": "the library at the desk and in console mode: never both",
+    "top.update": "the top bar at the desk and console mode's header: never both",
 }
 
 problems, seen_allowed = [], set()
@@ -69,6 +75,11 @@ for start in options:
         problems.append(f"LibraryView.swift:{view[:start].count(chr(10)) + 1}: SaveChoice.option() without .padFocus")
 if len(options) != 2:
     problems.append(f"expected 2 calls of option(title:) in LibraryView.swift, found {len(options)}: check its .padFocus")
+
+# The updates' list: the focus sits on the whole row, "Cancel" included, not on the button in it.
+if not re.search(r"\.padFocus\(Self\.rowID\(row\.id\)[^\n]*activate: \{ model\.openUpdate\(row\.id\) \}",
+                 blank_comments((root / "Sources/Nightforge/UpdatesPanel.swift").read_text())):
+    problems.append("UpdatesPanel.swift: the list's rows have no .padFocus that opens the game's page")
 
 names = {}
 for path in sorted((root / "Sources/Nightforge").glob("*.swift")):

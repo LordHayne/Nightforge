@@ -148,6 +148,21 @@ func checkRelease() async {
     found = await Updater.check()
     check(found == nil, "offline")
 
+    // What Settings › About says after the player's own look: "up to date" only where GitHub named a version.
+    let asked: [(Server.Answer?, Updater.Answer, String)] = [
+        (.ok(release(tag: "v0.3.2")), .current, "the same version: up to date"),
+        (.ok(release(tag: "v0.3.1")), .current, "an older one: up to date"),
+        (.ok(release(tag: "v0.4.0", sig: false)), .silent, "a newer one that can't be installed isn't called up to date"),
+        (.status(403), .silent, "turned away: no answer"),
+        (.ok(Data("<html>".utf8)), .silent, "not JSON: no answer"),
+        (nil, .silent, "offline: no answer"),
+    ]
+    for (server, expected, what) in asked {
+        Server.answers = server.map { [latest: $0] } ?? [:]
+        let answer = await Updater.ask()
+        check(answer == expected, "\(what): \(answer)")
+    }
+
     // A test release, for this Mac alone.
     Server.answers = [latest: .ok(release(tag: "v0.4.0")), "https://api.github.com/repos/LordHayne/Nightforge/releases/tags/v0.4.1-rc.2": .ok(release(tag: "v0.4.1-rc.2"))]
     UserDefaults.standard.set("v0.4.1-rc.2", forKey: Updater.testReleaseKey)

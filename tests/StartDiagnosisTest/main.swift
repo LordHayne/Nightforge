@@ -126,6 +126,72 @@ func madeProgram(version: [UInt16]?, is64: Bool = true) -> Data {
 struct StartDiagnosisTest {
     static var failures = 0
 
+    /// The one box Nightforge presses OK in itself (the user's decision of 22.12.2026): its text names the layer the next
+    /// start is on. Every other one stays the player's.
+    static func errorBoxNightforgeCloses(_ noAdapter: String) {
+        let dxmt = LaunchAttempt(graphics: .dxmt), dxvk = LaunchAttempt(graphics: .dxvk), d3dmetal = LaunchAttempt(graphics: .d3dmetal)
+        let guardians = NextStart.Failed(ladder: [dxmt, dxvk, d3dmetal])
+        func named(_ text: String, _ failed: NextStart.Failed? = nil, on layer: GraphicsLayer = .dxmt, started: [String] = ["dxmt"], ready: Bool = true) -> String? {
+            NextStart.wayNamed(byBox: text, layer: layer, failed ?? guardians, started: started, d3dMetal: ready)?.id
+        }
+        check(named(noAdapter) == "d3dmetal", "Guardians on DXMT: its box names D3DMetal, past DXVK")
+        let english = "DirectX 12 is not supported on your system. Try running without the -dx12 or -d3d12 command line argument."
+        check(named(english) == "d3dmetal", "an English one as well")
+        check(named(english, on: .d3dmetal, started: ["d3dmetal"]) == nil, "… and on D3DMetal itself no box is closed for it")
+        // What follows is the decision that comes after the end, not one of its own.
+        var ended = guardians
+        ended.found = StartDiagnosis.diagnose(StartFinding(messages: [noAdapter], layer: .dxmt))
+        check(NextStart.after(ended) == .way(2, why: "needs-d3d12"), "the same way the failed start goes to")
+        // What the curtain may promise under a box.
+        let sony = "scePsPcInitialize failed SCE_PSPC_ERROR_UNKOWN 0x8a800111\nIf error persists please report error message."
+        check(CloserLook.errorNotice(sony), "Sony's box reports an error")
+        check(!NextStart.goesOn(afterBox: sony, layer: .d3dmetal, NextStart.Failed(ladder: [d3dmetal])), "God of War Ragnarök has D3DMetal alone: nothing follows")
+        check(NextStart.goesOn(afterBox: noAdapter, layer: .dxmt, guardians), "Guardians goes on")
+        // The player's boxes.
+        check(named("DirectX 12 verwenden?") == nil && named("Kein D3D12 Adapter gefunden. Trotzdem starten?") == nil, "a box that asks")
+        check(named("Kein D3D12 Adapter gefunden. Das Spiel startet mit DirectX 11.") == nil, "one that names DirectX 11 as well")
+        check(named("Failed to load SteamAPI") == nil && named("Fatal error!") == nil && named("") == nil, "one that names no layer")
+        check(named("The game is already running.") == nil && named("Your graphics driver is older than recommended.") == nil, "one that only says something")
+        check(named(noAdapter, on: .d3dmetal, started: ["d3dmetal"]) == nil, "on D3DMetal itself")
+        // No start would follow on that layer.
+        check(named(noAdapter, started: ["d3dmetal", "dxmt"]) == nil, "D3DMetal had its start in this Play")
+        let before = NextStart.Failed(ladder: [d3dmetal, dxmt, dxvk], index: 1)
+        check(named(noAdapter, before) == "d3dmetal", "D3DMetal came before it on the ladder, without a start in this Play: it is the next one")
+        check(named(noAdapter, before, started: ["d3dmetal", "dxmt"]) == nil, "… with one: the player's")
+        check(named(noAdapter, NextStart.Failed(ladder: [d3dmetal, dxmt, dxvk], index: 2), on: .dxvk, started: ["dxvk"]) == "d3dmetal", "… from the last way as well")
+
+        // What a cause rules out – and what it only doesn't point to.
+        func out(_ ids: [String], _ ladder: [LaunchAttempt], at index: Int = 0) -> [Int] {
+            NextStart.ruledOut(by: ids.map { StartDiagnosis(id: $0, because: "", remedy: nil) }, in: ladder, at: index)
+        }
+        let wined3d = LaunchAttempt(graphics: .wined3d), dx11 = LaunchAttempt(graphics: .dxmt, arguments: ["-dx11"]), dx11k = LaunchAttempt(graphics: .dxvk, arguments: ["-dx11"])
+        check(out(["needs-d3d12"], [dxmt, dxvk, d3dmetal, wined3d]) == [0, 1, 3], "DirectX 12 needed: every way but D3DMetal")
+        check(out(["refused-switch"], [dx11, dx11k, d3dmetal, dxmt]) == [0, 1], "a switch refused: every way that has it")
+        check(out(["refused-switch"], [dx11, LaunchAttempt(graphics: .dxvk, arguments: ["-nolauncher"])]) == [0], "… not one with another")
+        check(out(["direct3d9"], [d3dmetal, dxmt, dxvk, wined3d]) == [0, 1] && out(["loads-direct3d9"], [d3dmetal, dxmt, dxvk, wined3d]) == [0, 1],
+              "Direct3D 9 without a device: D3DMetal and DXMT, not DXVK's own way")
+        check(out(["graphics-crash", "graphics-failed", "illegal-instruction", "said", "missing-runtime"], [dxmt, dxvk, d3dmetal]).isEmpty && out([], [dxmt, dxvk]).isEmpty,
+              "a crash, or an end without a word, rules out nothing")
+        check(out(["needs-d3d12"], []).isEmpty, "no ladder, nothing on it")
+        check(named(noAdapter, NextStart.Failed()) == nil, "a layer chosen by hand: no ladder, no other way")
+        check(named(noAdapter, NextStart.Failed(ladder: [dxmt, dxvk])) == "d3dmetal"
+              && named(noAdapter, NextStart.Failed(ladder: [dxmt, dxvk]), ready: false) == nil, "a ladder without it: only where D3DMetal is to be had")
+        check(named(noAdapter, NextStart.Failed(ladder: [dxmt, d3dmetal], proven: true)) == nil, "a way that had worked before")
+        check(named(noAdapter, NextStart.Failed(ladder: [dxmt, d3dmetal], antiCheat: true)) == nil, "never a game with an anti-cheat")
+
+        // Once per window, with a time to go, and not for ever.
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        var press = NextStart.BoxPress()
+        check(!press.waits(for: 7, at: start) && !press.waits(for: nil, at: start), "nothing pressed: nothing waited for")
+        check(press.takes(7, at: start) && !press.takes(7, at: start.addingTimeInterval(60)), "one press per window")
+        check(press.waits(for: 7, at: start.addingTimeInterval(NextStart.BoxPress.patience - 0.1))
+              && !press.waits(for: 7, at: start.addingTimeInterval(NextStart.BoxPress.patience)), "still there after its time: the player's")
+        check(!press.waits(for: 8, at: start) && !press.waits(for: nil, at: start), "another window isn't meant")
+        check(press.takes(8, at: start) && press.takes(9, at: start) && !press.takes(10, at: start) && press.presses == NextStart.BoxPress.most,
+              "a game that puts it up again and again: the player's from the fourth on")
+        check(!press.waits(for: 10, at: start), "… which has no time to wait")
+    }
+
     static func check(_ condition: Bool, _ message: String) {
         if !condition {
             failures += 1
@@ -213,12 +279,81 @@ struct StartDiagnosisTest {
         let nvidia = CrashDump.read(MadeDump(modules: modules, stack: [nvapi + 0x1120, game + 0x500]).data())!
         check(StartDiagnosis.diagnose(StartFinding(dumps: [nvidia])).map(\.remedy) == [.dllsOff(["nvapi64", "nvngx"])],
               "a crash out of nvapi64 without the loader: NVIDIA's interface stays out")
+        // My Time at Sandrock, 21.12.2026 (DXMT and DXVK): a jump to 0 out of Unity's Reflex module, called by
+        // unityplayer.dll, with the real chain from the log.
+        let reflexBase: UInt64 = 0x6FFF_E4E6_0000, unityBase: UInt64 = 0x1_8000_0000
+        let reflexModules: [(path: String, base: UInt64, size: UInt32)] = [
+            ("Z:\\Games\\MyTimeAtSandrock\\Sandrock.exe", game, 0x800_0000),
+            ("Z:\\Games\\MyTimeAtSandrock\\Sandrock_Data\\Plugins\\x86_64\\GfxPluginNVIDIAReflex.dll", reflexBase, 0x10_0000),
+            ("Z:\\Games\\MyTimeAtSandrock\\UnityPlayer.dll", unityBase, 0x2000_0000),
+            ("C:\\windows\\system32\\nvapi64.dll", nvapi, 0x20_0000),
+            ("C:\\windows\\system32\\ntdll.dll", ntdll, 0x10_0000),
+        ]
+        let sandrockStack: [UInt64] = [reflexBase + 0xB168, unityBase + 0x1B2_89F0, reflexBase + 0x1D80, unityBase + 0x1B2_89F0]
+        let reflex = CrashDump.read(MadeDump(modules: reflexModules, stack: sandrockStack).data())!
+        check(reflex.chain == ["gfxpluginnvidiareflex.dll", "unityplayer.dll", "gfxpluginnvidiareflex.dll", "unityplayer.dll"],
+              "the Sandrock chain is read as in the log (\(reflex.chain))")
+        let reflexDiagnosis = StartDiagnosis.diagnose(StartFinding(dumps: [reflex]))
+        check(reflexDiagnosis.map(\.id) == ["nvidia-reflex"] && reflexDiagnosis.first?.remedy == .dllsOff(["nvapi64", "nvngx"]),
+              "a jump to 0 out of Unity's Reflex module: its own rule, NVIDIA's interface stays out (\(reflexDiagnosis.map(\.id)))")
+        // Counter-checks: another module in front, an address that isn't 0, another code, a crash in the module itself.
+        let notFirst = CrashDump.read(MadeDump(modules: reflexModules, stack: [unityBase + 0x10, reflexBase + 0xB168]).data())!
+        check(ids(StartFinding(dumps: [notFirst])) == ["crash"], "Reflex only further up the chain: no remedy")
+        let elsewhere = CrashDump.read(MadeDump(modules: reflexModules, address: reflexBase + 0xB168, stack: [unityBase + 0x10]).data())!
+        check(ids(StartFinding(dumps: [elsewhere])) == ["crash"], "a crash inside the module, not a jump to 0: no remedy")
+        let otherAddress = CrashDump.read(MadeDump(modules: reflexModules, address: 0x10, stack: sandrockStack).data())!
+        check(ids(StartFinding(dumps: [otherAddress])) == ["crash"], "an access violation at another address: no remedy")
+        let otherCode = CrashDump.read(MadeDump(modules: reflexModules, code: CrashDump.illegalInstruction, stack: sandrockStack).data())!
+        check(!ids(StartFinding(dumps: [otherCode])).contains("nvidia-reflex"), "another exception code: not the Reflex rule")
+        check(ids(StartFinding(dumps: [nvidia])) == ["nvidia-interface"], "a crash out of nvapi64 keeps its rule, as before")
+        // The PhysX loader in the chain stays its own rule's.
+        let withLoader = CrashDump.read(MadeDump(modules: reflexModules + [modules[2]], stack: sandrockStack + [loader + 0x10]).data())!
+        check(ids(StartFinding(dumps: [withLoader])) == ["crash"], "with the PhysX loader up the chain the Reflex rule keeps out too")
+        // The table's answer reaches the recipe, for a game without an anti-cheat; with one it never does.
+        let free = NextStart.after(NextStart.Failed(found: reflexDiagnosis))
+        check(free == .again(StartRecipe.Learned(dllsOff: ["nvapi64", "nvngx"], steps: ["nvidia-reflex"]), why: ["nvidia-reflex"]),
+              "the same way once more without nvapi64 and nvngx (\(free))")
+        // On D3DMetal itself the same start again would change nothing: no remedy, the next way (or the end).
+        let onMetal = NextStart.after(NextStart.Failed(ladder: [LaunchAttempt(graphics: .d3dmetal)], index: 0, found: reflexDiagnosis))
+        check(onMetal == .giveUp, "a Reflex jump on D3DMetal: no start again, the ladder goes on (\(onMetal))")
+        let metalRecipe = StartRecipe.of(way: LaunchAttempt(graphics: .d3dmetal), learned: StartRecipe.Learned(), profile: nil, d3dMetalEngine: true)
+        let onMetalByRecipe = NextStart.after(NextStart.Failed(recipe: metalRecipe, found: reflexDiagnosis))
+        check(onMetalByRecipe == .noOtherWay, "… also known by the recipe alone (\(onMetalByRecipe))")
+        let ladder = [LaunchAttempt(graphics: .dxmt), LaunchAttempt(graphics: .dxvk), LaunchAttempt(graphics: .d3dmetal)]
+        let fromDXMT = NextStart.after(NextStart.Failed(ladder: ladder, index: 0, found: reflexDiagnosis))
+        check(fromDXMT == .again(StartRecipe.Learned(dllsOff: ["nvapi64", "nvngx"], steps: ["nvidia-reflex"]), why: ["nvidia-reflex"]), "on DXMT the remedy still acts (\(fromDXMT))")
+        let guarded = NextStart.after(NextStart.Failed(found: reflexDiagnosis, antiCheat: true))
+        check(guarded == .noOtherWay, "a game with an anti-cheat: the remedy is never applied (\(guarded))")
         let graphics = CrashDump.read(MadeDump(modules: modules, address: d3d11 + 0x77, stack: [game + 0x500]).data())!
         check(StartDiagnosis.diagnose(StartFinding(dumps: [graphics])).map(\.remedy) == [.nextLayer], "a crash inside d3d11.dll: another layer")
         check(ids(StartFinding(dumps: [old32!])) == ["graphics-crash"], "… and inside d3d9.dll")
         let illegal = CrashDump.read(MadeDump(modules: modules, code: CrashDump.illegalInstruction, address: game + 0x10).data())!
         check(StartDiagnosis.diagnose(StartFinding(dumps: [illegal])).map(\.remedy) == [.noAVX], "an illegal instruction: without AVX")
+        // Guardians of the Galaxy, 22.12.2026: its window names DirectX 12 in German; on a way without it, D3DMetal is next.
+        let noAdapter = "Kein geeigneter D3D12 Adapter gefunden. Bitte prüfe die minimalen Voraussetzungen auf der Verkaufsseite."
+        for layer in [GraphicsLayer.dxmt, .dxvk, .wined3d] {
+            let found = StartDiagnosis.diagnose(StartFinding(messages: [noAdapter], layer: layer))
+            check(found.map(\.id) == ["needs-d3d12"] && found.first?.remedy == .layer(.d3dmetal) && StartDiagnosis.sawFailure(found),
+                  "\(layer.rawValue): a window that names DirectX 12 alone leads to D3DMetal")
+        }
+        check(ids(StartFinding(messages: [noAdapter], layer: .d3dmetal)) == ["said"] && ids(StartFinding(messages: [noAdapter])) == ["said"],
+              "on D3DMetal itself, or on a way not told, the name alone moves nothing")
+        errorBoxNightforgeCloses(noAdapter)
         check(ids(StartFinding(illegalInstruction: true)) == ["illegal-instruction"], "… also when only Wine's log says so")
+        // REANIMAL, 22.12.2026: a trap in macOS' own libraries (os_unfair_lock_assert_owner), found by hand-made dumps only.
+        let macAddress: UInt64 = 0x7FF8_128F_DE0F
+        let inMac = CrashDump.read(MadeDump(modules: modules, code: CrashDump.illegalInstruction, address: macAddress, stack: [game + 0x500]).data())!
+        check(inMac.module == nil && inMac.inMacLibraries, "an address in macOS' library area belongs to no Windows module")
+        check(!CrashDump.read(MadeDump(modules: modules, code: CrashDump.illegalInstruction, address: 0x7FF8_0000_0000 - 1).data())!.inMacLibraries
+              && !CrashDump.read(MadeDump(modules: modules, code: CrashDump.illegalInstruction, address: 0x7FF8_0000_0000 + 0x7_FE00_0000).data())!.inMacLibraries
+              && CrashDump.read(MadeDump(modules: modules, code: CrashDump.illegalInstruction, address: 0x7FF8_0000_0000).data())!.inMacLibraries,
+              "the area's edges, from the SDK's shared_region.h")
+        check(inMac.summary.hasPrefix("0xc000001d at 0x7ff8128fde0f, in macOS' own libraries"), "summary: \(inMac.summary)")
+        check(StartDiagnosis.diagnose(StartFinding(dumps: [inMac])).map(\.remedy) == [nil], "a trap of macOS' own: no AVX remedy")
+        check(StartDiagnosis.diagnose(StartFinding(dumps: [inMac], illegalInstruction: true)).map(\.id) == ["illegal-instruction"]
+              && StartDiagnosis.diagnose(StartFinding(dumps: [inMac], illegalInstruction: true)).first?.remedy == nil,
+              "… also with the crash report's or Wine's word of an illegal instruction")
+        check(StartDiagnosis.sawFailure(StartDiagnosis.diagnose(StartFinding(dumps: [inMac]))), "… and still a failure seen")
         let own = CrashDump.read(MadeDump(modules: modules, address: game + 0x4242, stack: [game + 0x500, ntdll + 0x10]).data())!
         let unknown = StartDiagnosis.diagnose(StartFinding(messages: ["Fatal error!"], dumps: [own]))
         check(unknown.map(\.id) == ["crash"] && unknown.first?.remedy == nil, "a crash in the game's own code: said, nothing known to answer it")

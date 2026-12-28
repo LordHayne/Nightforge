@@ -185,7 +185,15 @@ actor GameInfoStore {
                 let file = Legendary.configDir.appendingPathComponent("metadata/\(game.gameID.id).json")
                 known.infos[key] = (try? Data(contentsOf: file)).flatMap { GameInfo.epic(fromMetadata: $0, appName: game.gameID.id, language: language) }
                     ?? GameInfo(language: language, source: key, asked: Date())
-            case .steam, .battlenet:
+            case .battlenet:
+                // Only the titles GamesDB knows are asked; the others are noted, so nothing is asked again.
+                if GameInfo.asksGamesDB(forBattleNet: game.gameID.id) {
+                    guard let info = await battleNetInfo(game.gameID.id, language: language) else { continue }
+                    known.infos[key] = info
+                } else {
+                    known.infos[key] = GameInfo(language: language, source: key, asked: Date())
+                }
+            case .steam:
                 break
             }
         }
@@ -286,6 +294,12 @@ actor GameInfoStore {
         guard GOGRelease.isProductID(id), let url = URL(string: "https://api.gog.com/v2/games/\(id)?locale=\(locale)"),
               let data = await get(url) else { return nil }
         return GameInfo.gog(fromJSON: data, id: id, language: language)
+    }
+
+    private func battleNetInfo(_ code: String, language: String) async -> GameInfo? {
+        guard let data = await get(BattleNetArt.url(code: code)) else { return nil }
+        return GameInfo.battleNet(fromGamesDB: data, code: code, language: language)
+            ?? GameInfo(language: language, source: GameID.battlenet(code).key, asked: Date())
     }
 
     private enum Answer {

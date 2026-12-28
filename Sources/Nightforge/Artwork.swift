@@ -113,6 +113,41 @@ actor ArtworkStore {
         return image
     }
 
+    /// A cover a store's page names, small: kept on disk at `maxPixelSize` ("<key>.jpg") and in memory like the games'
+    /// own art, so it shows offline and isn't asked for again. The caller checks the address; no cookies, one try.
+    func remoteCover(_ url: URL, key: String, maxPixelSize: Int, timeout: TimeInterval = 8) async -> NSImage? {
+        if let cached = memory.object(forKey: key as NSString) { return cached }
+        let file = cacheDir.appendingPathComponent(key + ".jpg")
+        var image = (try? Data(contentsOf: file)).flatMap { Self.decode($0, maxPixelSize: maxPixelSize) }
+        if image == nil {
+            var request = URLRequest(url: url, timeoutInterval: timeout)
+            request.httpShouldHandleCookies = false
+            guard let (data, response) = try? await URLSession(configuration: .ephemeral).data(for: request),
+                  (response as? HTTPURLResponse)?.statusCode == 200,
+                  let small = Self.decode(data, maxPixelSize: maxPixelSize),
+                  let pixels = small.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
+            Self.writeJPEG(pixels, to: file)
+            image = small
+        }
+        if let image { memory.setObject(image, forKey: key as NSString, cost: Self.cost(of: image)) }
+        return image
+    }
+
+    /// Removes the files "<prefix>…jpg" whose key isn't in `keeping`, and their memory entries: for art that expires
+    /// (Epic's free covers), which would otherwise stay in the folder for good. Nothing else is touched.
+    @discardableResult
+    func removeCovers(prefix: String, keeping: Set<String>) -> [String] {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: cacheDir.path)) ?? []
+        var removed: [String] = []
+        for name in names where name.hasPrefix(prefix) && name.hasSuffix(".jpg") {
+            let key = String(name.dropLast(4))
+            guard !keeping.contains(key) else { continue }
+            memory.removeObject(forKey: key as NSString)
+            if (try? FileManager.default.removeItem(at: cacheDir.appendingPathComponent(name))) != nil { removed.append(key) }
+        }
+        return removed
+    }
+
     /// Home's stage behind its covers: the game's key art (else its cover) blurred once, at about
     /// window size, and kept in the cache – never blurred live over the window, which would cost the
     /// battery and the graphics power games need. With it the colour the cover gives off, for the
@@ -231,7 +266,7 @@ actor ArtworkStore {
         if let local = localFile(game: game, kind: kind),
            let data = try? Data(contentsOf: local),
            let image = decode(data, kind: kind) {
-            try? data.write(to: cached)
+            try? data.write(to: cached, options: .atomic)
             try? fm.removeItem(at: missingMarker)
             return image
         }
@@ -256,7 +291,7 @@ actor ArtworkStore {
                 let (data, response) = try await URLSession.shared.data(for: request)
                 let status = (response as? HTTPURLResponse)?.statusCode ?? 0
                 if status == 200, let image = decode(data, kind: kind) {
-                    try? data.write(to: cached)
+                    try? data.write(to: cached, options: .atomic)
                     return image
                 }
                 if status != 404 && status != 403 { everythingWas404 = false }

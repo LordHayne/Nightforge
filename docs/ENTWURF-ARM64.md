@@ -2,8 +2,8 @@
 
 Studie vom 8.11.2026. Nur gelesen und recherchiert: nichts geladen, gebaut oder gestartet.
 
-**Nachtrag vom 21.11.2026: Abschnitt 9.** Dort stehen der Stand von heute, ein halber Prototyp, der Plan bis zur
-macOS-28-Beta und die Entscheidungen. Wo er den Abschnitten 1 bis 7 widerspricht, gilt Abschnitt 9.
+**Nachtrag vom 23.12.2026: Abschnitt 10** mit dem Stand von heute, dem Vergleich der Wege und dem ersten Bauschritt.
+Er gilt vor Abschnitt 9 (Nachtrag vom 21.11.2026: Prototyp und Plan), und dieser vor den Abschnitten 1 bis 7.
 
 Kennzeichnung:
 - **[Mac]** am 8.11. auf diesem Mac nachgesehen (macOS 27.0.1).
@@ -202,18 +202,25 @@ Stand 8.11. Fortgeschrieben und neu geordnet in Abschnitt 9.7.
 
 Monatlich durchgehen und die Spalte „Stand“ fortschreiben. Solange nichts Neues kommt, bleibt alles wie heute.
 
-| Was | Wo | Worauf es ankommt | Stand (21.11.2026) |
+| Was | Wo | Worauf es ankommt | Stand (23.12.2026) |
 |---|---|---|---|
-| Wine: Merge-Requests zu macOS/ARM64 | https://gitlab.winehq.org/wine/wine/-/merge_requests/12716 | Ist der Merge-Request gemergt, ab welcher Version? Bleibt macOS 27 die Untergrenze? | Eingereicht am 18.11., offen, verlangt macOS 27 [16] |
-| CrossOver 27 und seine Quellen | https://www.codeweavers.com/crossover/source | Ist 27 erschienen? Liegen die ARM64-Quellen samt FEX offen? Bleiben 32-Bit-Flaschen? | Nicht erschienen, Quellen nur für 26.3.0, ohne FEX [18] |
-| FEX für macOS | https://github.com/FEX-Emu/FEX/releases | Gibt es upstream einen macOS-Bau? Vergleich mit Rosetta aus einem Spiel? | Upstream nur Linux (FEX-2611.1), offen bei athei/FEX, keine Spielzahlen [20][23] |
-| DXMT mit arm64-Paket | https://github.com/3Shain/dxmt/releases | Liefert ein Release ARM64X? Kommt Direct3D 12 (DXIL)? | Release 0.80 nur x86_64, ARM64X bei mach9, DXIL in Arbeit [19][21] |
-| Toolkit und D3DMetal für arm64 | https://developer.apple.com/games/game-porting-toolkit/ | Nennt Apple eine arm64-Fassung? | Toolkit 4 in der Beta, keine arm64-Fassung genannt [24]; hier 3.0, x86_64 [Mac] |
-| Apples Definition der Altspiele | https://support.apple.com/en-us/102527 | Liste, API oder Schlüssel? Wird Wine genannt? | Laut Apple-Ingenieur Mac-Spiele für Intel [14]; keine Liste, Wine nicht genannt |
-| mach9, die fertige ARM64-Engine | https://github.com/athei/mach9/releases | Erscheint es weiter? Bleibt der Loader notarisiert und das Profil gültig? Was ändert sich für einbettende Launcher? | 0.4.0 vom 17.11., fünf Releases seit 7.11. [19] |
-| Berechtigung für kostenlose Konten | https://gitlab.winehq.org/wine/wine/-/wikis/MacOS-Building/ARM64-Provisioning-Profiles | Fällt die Pflicht zum bezahlten Konto? Dokumentiert Apple die Berechtigung? | Bezahltes Konto nötig, bei Apple als Fehler geführt, keine Doku [15][17] |
+| Wine: Merge-Requests zu macOS/ARM64 | https://gitlab.winehq.org/wine/wine/-/merge_requests/12716 | Erscheint Wine 12.0 mit ARM64 für macOS? Bleibt macOS 27 die Untergrenze? Fällt die Pflicht zum Profil? | Gemergt am 26.11., in Wine 11.23, Wine 12.0 bei rc3; verlangt macOS 27 und ein Profil [29] |
+| CrossOver 27 und seine Quellen | https://www.codeweavers.com/crossover/source | Ist 27 erschienen? Liegen die ARM64-Quellen samt FEX offen? Bleiben 32-Bit-Flaschen? | Nicht erschienen, Quellen nur für 26.3.0 [32] |
+| FEX für macOS | https://github.com/FEX-Emu/FEX/releases | Gibt es upstream einen macOS-Bau? Vergleich mit Rosetta aus einem Spiel? | Upstream nur Linux (FEX-2612.1), macOS nur in Forks, keine Spielzahlen [36] |
+| DXMT mit arm64-Paket | https://github.com/3Shain/dxmt/releases | Kommt Direct3D 12 in einen Release? Bleibt das ARM64-Paket dabei? | 0.81 vom 8.12. liefert ARM64X, LGPL; Direct3D 12 nur im Quelltext [35] |
+| Toolkit und D3DMetal für arm64 | https://developer.apple.com/games/game-porting-toolkit/ | Enthält 4.0 beta 4 arm64 und CrossArchitecture? Nennt Apple es selbst? Ändert sich die Lizenz? | Für beta 4 von drei Projekten gemeldet [28], von Apple nicht genannt [26]; hier 3.0 und 4.0 beta 3 [27] |
+| Apples Definition der Altspiele | https://support.apple.com/en-us/102527 | Liste, API oder Schlüssel? Wird Wine genannt? | Unverändert: Mac-Spiele für Intel, keine Liste, Wine nicht genannt [25] |
+| mach9, die fertige ARM64-Engine | https://github.com/athei/mach9/releases | Erscheint es weiter? Bleibt der Loader notarisiert? Was ändert sich für einbettende Launcher? | 0.8.1 vom 16.12., 0.9.0-rc.1 vom 22.12.; verlangt macOS 27; Loader notarisiert, Profil bis 2044 [33][34] |
+| Berechtigung für kostenlose Konten | https://gitlab.winehq.org/wine/wine/-/wikis/MacOS-Building/ARM64-Provisioning-Profiles | Fällt die Pflicht zum bezahlten Konto? Dokumentiert Apple die Berechtigung? | Unverändert: bezahltes Konto nötig, keine Doku [30][31] |
+| Mullion, Direct3D 10 bis 12 auf Metal | https://github.com/dttdrv/mullion/releases | Läuft der Testkorb? Wie schnell gegen D3DMetal? | 0.5.1 vom 13.12., LGPL, in mach9 0.9.0-rc.1 als Wahl [39] |
+| KosmicKrisp für vkd3d-proton | https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/44928 | Ist Transform Feedback gemergt? Kommt Descriptor Heap? | Offen seit dem 5.10.; in Mesas Liste fehlt beides für den Treiber [38] |
+| macOS 28: Beta und Release Notes | https://developer.apple.com/documentation/macos-release-notes | Gibt es eine Seite für macOS 28? Was steht dort zu Rosetta, Wine und der Berechtigung? | Keine Seite [25] |
 
 ## 9. Stand November 2026
+
+> **Nachtrag 23.12.2026.** Maßgeblich ist jetzt Abschnitt 10. Überholt sind hier vor allem: Punkt 5 der Kurzfassung
+> (Direct3D 12), der Stand von Wine, DXMT und mach9 in 9.2, die Pfade des Prototyps in 9.3, die Fassung von M0 in
+> 9.4 und die Liste der Entscheidungen in 9.7.
 
 Nachtrag vom 21.11.2026, auf diesem Mac (macOS 27.2.1, Apple M5, nur die Command Line Tools). Anders als bei der Studie
 wurde geladen, gebaut und gestartet; was genau, steht in 9.3. Die Quellen [13] bis [24] sind vom 21.11.
@@ -523,6 +530,438 @@ ARM64-Engine betrifft.
 
 Nächster Schritt: Entscheidung 1.
 
+## 10. Stand Dezember 2026
+
+Nachtrag vom 23.12.2026, auf diesem Mac (macOS 27.3, nur die Command Line Tools). Gelesen und statisch geprüft:
+Pakete wurden geladen, entpackt und mit `lipo`, `codesign`, `security cms` und `plutil` gelesen. Gestartet wurde
+nichts davon, auch kein Spiel, kein Wine und kein Nightforge. An Nightforges Code hat diese Sitzung nichts geändert.
+Die Quellen [25] bis [44] sind vom 23.12. **[Mac]** heißt in diesem Abschnitt: am 23.12. auf diesem Mac nachgesehen.
+Was eine Quelle sagt, steht mit ihrer Nummer. Meine Schlüsse stehen unter „Schluss“ oder tragen **[Vermutung]**.
+Wo dieser Abschnitt den Abschnitten 1 bis 9 widerspricht, gilt dieser.
+
+### 10.1 Kurzfassung
+
+1. **Der Termin steht.** Apples Texte sind seit dem 21.11. unverändert: macOS 27 ist das letzte mit Rosetta, danach
+   bleibt es nur für ältere Intel-Spiele für den Mac [25]. Zu Wine sagt Apple weiter nichts. Bis zur ersten Beta von
+   macOS 28 (erwartet im Juni 2027) sind es knapp sechs Monate.
+2. **ARM64-Wine ist kein Sonderbau mehr.** Wines Merge-Request 12716 ist seit dem 26.11. gemergt und steckt in
+   Wine 11.23; Wine 12.0 steht beim dritten Release-Kandidaten [29]. DXMT 0.81 vom 8.12. liefert die ARM64-Dateien
+   selbst mit, unter LGPL [35] **[Mac]**. Am 21.11. gab es beides nur aus mach9s Bau.
+3. **Die Berechtigung kostet weiter ein bezahltes Apple-Konto**, 99 US-Dollar im Jahr [30]. Für kostenlose Konten hat
+   sich nichts bewegt [30][31].
+4. **mach9 ist bei 0.8.1** (16.12.) und verlangt jetzt macOS 27. Der Loader ist hier geprüft: signiert, notarisiert,
+   Profil gültig bis 2044 [34] **[Mac]**. Es bleibt das Projekt eines Einzelnen, und für einen Launcher gelten engere
+   Regeln als im November: keine `DYLD_*`-Variablen, kein Eingriff in den Dateibaum, Regeln je Spiel nur über mach9s
+   eigene Datenbank [33].
+5. **Neu, aber nur gemeldet:** Apples Toolkit 4.0 beta 4 soll D3DMetal für arm64 und eine eigene x86-Übersetzung für
+   ARM64-Wine („CrossArchitecture“) enthalten. Das melden drei Projekte, die ihre Importe daran angepasst haben [28];
+   Apples Seiten sagen es nicht [26]. Auf diesem Mac liegt nur beta 3 [27]. Stimmt die Meldung, ist Punkt 5 aus 9.1 („Direct3D 12
+   verliert D3DMetal“) überholt.
+6. **Zahlen fehlen weiter.** Der FEX-Lauf aus 9.3 ist nicht gelaufen, und eine veröffentlichte Messung von FEX gegen
+   Rosetta in einem Spiel habe ich nicht gefunden [36][40].
+7. **Empfehlung.** Nicht warten: M0 jetzt bauen, also die festen x86-Annahmen im Code hinter eine Beschreibung der
+   Engine legen, ohne dass sich am Verhalten etwas ändert, und die fehlende FEX-Messung nachholen. Die ersten Spiele
+   mit mach9s fertigem Loader als verborgener Test-Engine starten, weil das nichts kostet und nichts festlegt. Als Ziel
+   für macOS 28 den eigenen Loader mit bezahltem Apple-Konto einplanen und darüber bis März 2027 entscheiden; über den
+   Weg für Direct3D 12 erst, wenn das Toolkit 4.0 beta 4 geprüft ist.
+8. **Der erste Bauschritt (M0)** steht in 10.5 so, dass eine andere Sitzung ihn bauen kann: Inventar der x86-Annahmen,
+   fünf Schritte ohne Verhaltensänderung, zwei Messwerkzeuge, Abnahme.
+
+Was sich seit dem 21.11. geändert hat:
+
+| Am 21.11. | Am 23.12. |
+|---|---|
+| Merge-Request 12716 eingereicht, offen | Gemergt am 26.11., in Wine 11.23, Wine 12.0 bei rc3 [29] |
+| DXMT: Release 0.80 nur x86_64, ARM64X nur aus mach9s Bau | Release 0.81 mit `aarch64-unix` und `aarch64-windows`, LGPL 2.1 oder neuer [35] **[Mac]** |
+| mach9 0.4.0, läuft ab macOS 26.4 | 0.8.1, verlangt macOS 27, neuer Aufbau des Pakets [33][34] |
+| Im mach9-Paket fehlen die Lizenztexte | `share/licenses` enthält die Texte und eine Quellenliste [34] **[Mac]** |
+| „Wie lange trägt das Profil?“ offen | Profil gilt vom 15.10.2026 bis zum 10.10.2044, für alle Macs [34] **[Mac]** |
+| D3DMetal gibt es nur für x86_64 | Für 4.0 beta 4 als universell gemeldet, hier nicht nachprüfbar [28] |
+| vkd3d-proton 3.1 | 3.2; auf KosmicKrisp fehlt Upstream weiter Transform Feedback [37][38] |
+| Direct3D 12 auf ARM64: nur vkd3d-proton | Drei Kandidaten: D3DMetal (falls bestätigt), Mullion, vkd3d-proton (10.2) |
+| FEX-Lauf wartet auf den Nutzer | Wartet weiter; das Skript braucht vorher neue Pfade (10.5) |
+
+### 10.2 Was die Quellen sagen, und was ich daraus schließe
+
+**a) Apple und Rosetta**
+
+- Developer News vom 1.9. und Support-Dokument 102527: Wortlaut unverändert. macOS 27 ist das letzte mit Rosetta, ab
+  macOS 28 bleibt es für bestimmte ältere, nicht mehr gepflegte Spiele, die an Intel-Frameworks hängen [25].
+- macOS 27 Release Notes, unverändert: Intel-Software läuft ab 28.0 nicht mehr, ausgenommen Altspiele.
+  `sudo game-test-tool enable` schaltet Rosetta zum Testen ab, nur in Betas. Nach einem Upgrade wird Rosetta nicht
+  wiederhergestellt [25].
+- macOS 27.3 Release Notes: neu sind nur Hinweise für Audio-Plug-ins, Druckdialog-Erweiterungen und Druckertreiber,
+  die Rosetta brauchen [25].
+- Eine Seite für macOS 28 gibt es nicht (404), eine Dokumentation der Berechtigung auch nicht (404). Die
+  Xcode-27.3-Notizen sagen nichts zu Cross-Architecture [25].
+- **[Mac]** macOS 27.3, Rosetta installiert. Kein `game-test-tool` (das gibt es nur in Betas). Kein
+  CrossArchitecture-Framework im System oder im SDK.
+
+Schluss: Termin und Ausnahme sind unverändert. Die Ausnahme meint Intel-Spiele für den Mac. Die Mac-Fassungen, die
+Nightforge startet, können darunter fallen, Wine nicht (wie 9.2). Nachmessen lässt sich das erst mit einer Beta von
+macOS 28.
+
+**b) Wine, Merge-Request 12716**
+
+- Gemergt am 26.11. (zehn Commits), enthalten in Wine 11.23 vom 27.11.; die Ankündigung nennt „Support for ARM64
+  macOS“ [29].
+- Tags: wine-12.0-rc1 (4.12.), rc2 (11.12.), rc3 (18.12.). Wine 12.0 selbst steht aus [29].
+- Der Bau verlangt macOS 27, eine Signier-Identität und ein Provisioning-Profil (`--enable-codesign-identity`,
+  `--enable-provisioning-profile`) [29].
+- Gemergt sind auch AVX und erweiterte Kontexte auf ARM64 (12747, 12733). Offen: 13041 vom 20.12. (lädt
+  `libwow64fex.dll` und `wowbox64.dll` als Rückfall) und 12928 (eine Registerabfrage für macOS) [29].
+- Einen x86-Übersetzer bringt Wine nicht mit. FEX kommt dazu [29][36].
+
+Schluss: Ein eigener Bau kann von Wine 12 ausgehen statt von CrossOvers unveröffentlichten Patches. Upstream liefert
+nicht: FEX für macOS, die Signatur, die Direct3D-Schichten, einen Weg für Direct3D 9.
+
+**c) Die Berechtigung**
+
+- Wine-Wiki, unverändert: Nötig ist eine bezahlte Mitgliedschaft, 99 US-Dollar im Jahr. An kostenlosen Konten werde
+  gearbeitet. Entwicklungsprofile gelten nur für eingetragene Macs [30].
+- **[gemeldet]** NixOS-Forum: Am 29.11. heißt es, die Berechtigung gebe es nur für bezahlte Konten, die Fassung für
+  kostenlose könne Wine noch nicht nutzen. Am 1.12. läuft dort Wine 11.23 als arm64, mit bezahltem Konto, nachdem das
+  Profil nach `wine.app/Contents/embedded.provisionprofile` kopiert und signiert wurde [31].
+- Apples Forum (Threads [14] und [15]) war am 23.12. nicht lesbar: Die Seite verlangt eine Bot-Prüfung, die nicht
+  umgangen wurde. Suchauszüge zeigen keine neue Antwort von Apple. Für diese Threads gilt der Stand vom 21.11.
+- **[Mac]** mach9s Profil ist ein Developer-ID-Profil für alle Geräte, erstellt am 15.10.2026, gültig bis zum
+  10.10.2044 [34].
+
+Schluss: Ein Profil aus einem bezahlten Konto trägt rund 18 Jahre und gilt für alle Macs. Die Frage aus 9.7, wie lange
+das Profil trägt, ist damit beantwortet. Offen bleibt, ob Apple die Berechtigung enger fasst; dokumentiert ist sie
+nicht. Den Preis in Euro habe ich nicht nachgesehen, Apples Programmseite nannte ihn beim Abruf nicht.
+
+**d) mach9**
+
+- Releases 0.5.0 (4.12.), 0.6.0 (5.12.), 0.7.0 (7.12.), 0.8.0 (14.12.), 0.8.1 (16.12.), dazu 0.9.0-rc.1 (22.12.) als
+  Vorabfassung. 63 Sterne, ein Beitragender, 69 offene Issues [33].
+- Seit 0.5.0 braucht es macOS 27; 0.4.0 bleibt für macOS 26 stehen [33]. **[Mac]** `LSMinimumSystemVersion` ist 27.0.
+- Seit 0.8.0 ist das Paket anders aufgebaut: `wine/` enthält `wine.app` und drei Verweise (`bin`, `lib`, `share`), Wine
+  liegt unter `wine.app/Contents/SharedSupport/wine`, gestartet wird über `bin/wine` [33] **[Mac]**.
+- **[Mac]** Paket 0.8.1 [34]: 114,8 MB geladen, 945 MB entpackt. `codesign --verify --deep --strict` meldet keinen
+  Fehler. Developer ID, Notarisierung angeheftet, Zeitstempel 16.12. Berechtigungen: `cross-architecture-support`,
+  `allow-jit`, `disable-executable-page-protection`, `disable-library-validation`, `custom-x18-abi-toggle`,
+  `device.audio-input`. Nicht dabei ist `allow-dyld-environment-variables`. Das Programm `wine` ist nur arm64.
+- **[Mac]** Ordner: `aarch64-unix`, `aarch64-windows` (783 Einträge), `i386-windows` (858), kein `x86_64-windows`.
+  Enthalten sind `libarm64ecfex.dll` und `libwow64fex.dll` (FEX), DXMT, WineD3D, mtld3d für Direct3D 9, vkd3d-proton,
+  KosmicKrisp (`lib/external/libvulkan_kosmickrisp.dylib`), GStreamer, `compatdb.so` und `winebus.so`. Ein
+  `lsteamclient` gibt es nicht: Spiele brauchen wie heute den Windows-Steam im Prefix.
+- Regeln für Launcher [33]: den Baum samt Verweisen kopieren, `wine.app` nicht verändern und nicht neu signieren (eine
+  Datei im Baum bricht das Siegel), `share/licenses` mitgeben. Regeln je Spiel gehen über `WINE_COMPATDB`; geschrieben
+  werden sie mit einer Rust-Bibliothek, das Format ist veröffentlicht.
+- Grafik [33]: Direct3D 9 über mtld3d, 10 und 11 über DXMT, 12 über vkd3d-proton auf KosmicKrisp mit eigenen
+  Mesa-Patches und nur für 64 Bit. 0.9.0-rc.1 bringt Mullion als Wahl für Direct3D 10 bis 12. DLSS über `nvext` zeigt
+  dem Spiel eine NVIDIA-Karte.
+- Vom Projekt genannte Spiele: Left 4 Dead ist spielbar (0.7.0), der Rockstar-Launcher läuft auf DXMT, dazu
+  Korrekturen für Steam und für den DualSense nach einer Neuverbindung (0.8.0). Zu Wukong, Control und Overwatch steht
+  nichts da [33].
+
+Schluss:
+- Die Lücke aus 9.7 Punkt 3 (Lizenztexte fehlen im Paket) ist geschlossen.
+- `hide-steam-dock.dylib` kommt in diesen Loader nicht hinein. An ihr hängen heute das Verstecken im Dock, die
+  Netzwerk-Reihenfolge, der D3DMetal-Takt und die Register-Korrektur. Auf ARM64 braucht jedes davon einen anderen Ort
+  oder entfällt. Für den ersten Prozess löst mach9 das Dock selbst (Start über `bin/wine`).
+- Nightforges Bausteine `gamepad` (`winebus.so`) und `enginefix` (`ntdll.so`) lassen sich nicht in den versiegelten
+  Baum legen. Ob ein Ort außerhalb genügt, hat niemand gezeigt **[Vermutung]**.
+- Die Spielprozesse heißen „Mach9“.
+- `tests/arm64/fex-proto.sh` kennt den alten Aufbau und muss vor dem Lauf angepasst werden (10.5).
+- Die Abhängigkeit von einem Autor und einem Zertifikat ist dieselbe wie im November. Das Profil läuft nicht ab; das
+  Risiko ist ein Ende des Projekts oder ein Widerruf.
+
+**e) FEX**
+
+- FEX-2612 (4.12.) bringt AVX für WoW64 und nutzt Wines neue AVX-Unterstützung für ARM64EC, der eigene Wine-Patch
+  entfällt. FEX-2612.1 folgte am 11.12. [36].
+- Upstream baut weiter nur für Linux. Fassungen für macOS gibt es in Forks: bei mach9 und bei MetalSharp;
+  CodeWeavers' Fassung ist nicht öffentlich [33][36][40].
+- Eine veröffentlichte Messung FEX gegen Rosetta in einem Spiel habe ich nicht gefunden. MetalSharps Zahlen sind weiter
+  der Kurztest vom 22.10. [40].
+
+Schluss: FEX ist das Teil, das ein eigener Bau aus einem Fork nehmen müsste (MIT, das ist erlaubt). Zahlen gibt es nur
+aus eigener Messung.
+
+**f) DXMT**
+
+- Release 0.81 vom 8.12. `LICENSE`: LGPL 2.1 oder neuer; 0.80 stand unter MIT [35].
+- Release-Notiz: DXMT läuft mit ARM64-Wine und lässt sich als ARM64 oder ARM64EC bauen. Direct3D 12 steht im Quelltext
+  (über 400 Commits), ist aber nicht im Release, und einen Termin nennt der Autor nicht [35].
+- **[Mac]** Paket `dxmt-v0.81.tar.gz` (35,1 MB): Ordner `aarch64-unix`, `aarch64-windows`, `x86_64-unix`,
+  `x86_64-windows`, `i386-windows`. `aarch64-unix/winemetal.so` ist arm64. `d3d11.dll`, `dxgi.dll` und `winemetal.dll`
+  in `aarch64-windows` tragen den Maschinentyp ARM64 mit CHPE-Metadaten, sind also ARM64X. `nvapi64.dll` und
+  `nvngx.dll` liegen dort ebenfalls.
+
+Schluss: Direct3D 10 und 11 auf ARM64 hängen nicht mehr an mach9s Bau. Nightforges eigene DXMT-Patches gibt es für
+arm64 erst, wenn der Baustein `graphics` auch dafür gebaut wird; `graphics.yml` baut heute x86_64 und i386. Die
+LGPL-Pflichten sind dieselben, die Nightforge seit dem Ja vom 8.11. für seinen DXMT-Bau erfüllt
+(`docs/ENTSCHEIDUNG-DXMT-LGPL.md`).
+
+**g) vkd3d-proton auf KosmicKrisp**
+
+- vkd3d-proton 3.2 (4.12.): Descriptor Heap ist jetzt der Standardweg, mit `VKD3D_CONFIG=no_descriptor_heap` als
+  Rückfall. Zu macOS steht nichts da [37].
+- Mesa, `docs/features.txt`: Der Treiber `kk` steht bei Vulkan 1.0, 1.1 und 1.3 als fertig. Er fehlt bei
+  `VK_EXT_transform_feedback`, `VK_EXT_descriptor_heap`, `VK_EXT_descriptor_buffer`, Mesh-Shadern und Ray Query [38].
+- Mesas Merge-Request 44928 (Transform Feedback für `kk`) ist offen seit dem 5.10., zuletzt bewegt am 23.12. Der
+  Entwurf 46529 (MetalFX) ist seit dem 19.11. unberührt. Mesa 26.3.3 erschien am 21.12. [38].
+- mach9 trägt eigene Mesa-Patches für Transform Feedback, Device-Generated Commands und Sparse Resources [33].
+
+Schluss: Mit Mesa aus Upstream fehlt vkd3d-proton auf KosmicKrisp weiter, woran die Caretaker-Demo scheitert. Nur ein
+gepatchter Bau schließt das. Ob Nightforges eigener KosmicKrisp-Bau diese Patches tragen könnte, ist nicht geprüft.
+
+**h) D3DMetal für arm64**
+
+- Apples Seite: Toolkit 4 zum Laden, die Evaluierungsumgebung unterstützt Metal 4. Kein Wort zu arm64, zur
+  Beta-Nummer oder zu CrossArchitecture. Das README des Repositorys nennt nur „Game Porting Toolkit 4“ [26].
+- **[gemeldet]** Drei Projekte beschreiben beta 4 (ab dem 12.12.) gleich [28]: Sie enthält
+  `external/CrossArchitecture.framework` (arm64e, von Apple signiert, laut Liesmich eine x86_64-Übersetzung für
+  ARM64-Wine), `wine/aarch64-windows` und `wine/aarch64-unix`, und ein universelles `D3DMetal.framework`. cuvee
+  (12.12.) und Whisky (13.12., gemergt am 14.12.) haben ihre Importe angepasst. MetalSharp hat D3DMetal am 13.12. in
+  seinen arm64-Bau gehängt und am 15.12. CrossArchitecture als Wahl neben FEX ergänzt: braucht macOS 27, war in
+  einem Kurztest langsamer als FEX (1,7 s gegen 0,65 s) und ist mit keinem Spiel getestet.
+- **[Mac]** Auf diesem Mac liegt das Toolkit 4.0 beta 3, vom Nutzer am 8.12. bei Apple geladen [27]. Das äußere
+  Abbild enthält die Evaluierungsumgebung 4.0 beta 3, den Metal Shader Converter und die Remote-Werkzeuge. Das
+  innere Abbild verlangt beim Öffnen die Zustimmung zu Apples Lizenz. Das hat diese Sitzung nicht getan, sein Inhalt
+  ist hier also nicht gelesen.
+- **[Mac]** Der Lizenztext lässt sich ohne Öffnen lesen. Er ist bytegleich mit dem Text von 3.0, den Nightforge
+  mitliefert (sha256 `5abb2d05…`). Einzeln weitergeben darf man danach nur `D3DMetal.framework` als Ganzes und die
+  Teile im Ordner `redist`, jeweils nicht kommerziell.
+- **[Mac]** Nightforges Lager enthält nur D3DMetal 3.0. Der Import (`D3DMetalSupply.swift`) kennt Dateilisten für
+  `3.0` und `4.0b3` und lässt genau `D3DMetal.framework` und `libd3dshared.dylib` sowie die Ordner `x86_64-windows`
+  und `x86_64-unix` zu [43].
+
+Schluss:
+- Stimmt die Meldung, stützt Apple ARM64-Wine als Weg zum Ausprobieren, und Direct3D 12 kann auf ARM64 bei D3DMetal
+  bleiben. Bestätigt ist das erst, wenn beta 4 hier gelesen wurde (Entscheidung 2 in 10.7).
+- Nightforges Import würde beta 4 heute ablehnen: ein Framework mehr, zwei Ordner mehr, unbekannte Version. Das ist aus
+  dem Code gelesen, nicht ausprobiert.
+- Die Lizenz ist bis beta 3 unverändert. `CrossArchitecture.framework` kommt in dem gelesenen Text nicht vor; nach
+  seinem Wortlaut dürfte es nicht einzeln weitergegeben werden **[Vermutung]**. Ob beta 4 einen neuen Text hat, ist
+  offen. Betas gibt Nightforge ohnehin nicht weiter, sie kommen nur über den Import des Nutzers.
+- D3DMetal braucht einen Anschluss in Wine. Laut cuvee hat CrossOvers Vorschau ihn im arm64-Wine noch nicht;
+  MetalSharp hat ihn für den eigenen Bau ergänzt (AGPL, daraus wird nichts übernommen). Dass mach9s Loader D3DMetal
+  laden kann, hat niemand gezeigt.
+
+**i) CrossOver 27, Mullion und die übrigen**
+
+- CodeWeavers: Die Quellseite bietet nur 26.3.0, die Änderungsliste endet bei 26.3.0 (21.7.), der neueste Blogeintrag
+  ist vom 24.11. CrossOver 27 ist nicht erschienen [32]. Die Artikel bleiben gesperrt (403). Sekundärquellen nennen
+  „Anfang 2027“ und widersprechen sich im Übrigen [44].
+- Mullion 0.5.1 (13.12.), LGPL 2.1 oder neuer: Direct3D 10 bis 12 auf Metal, mit ARM64-Wine über ARM64X, Direct3D 12
+  nur für 64 Bit [39]. Die eigene Messung des Projekts vom Oktober: Wukong mit 28 Bildern pro Sekunde gegen 34 mit
+  D3DMetal 4.0 beta 3 (`docs/recherche/engines-stand-2026-12.md`).
+- MetalSharp-Wine 17.0 (19.12.): eigene Teile unter AGPL 3.0, drei Grafikwege, ARM64-App ab macOS 27 [40]. Hadron hat
+  seit dem 27.11. keinen Release [41].
+
+Schluss: Für Direct3D 12 auf ARM64 gibt es drei Kandidaten: D3DMetal (falls bestätigt), Mullion und vkd3d-proton.
+Keiner ist von uns auf ARM64 gemessen.
+
+### 10.3 Die Wege im Vergleich
+
+| | A: fertigen Loader einbetten | B: selbst bauen | C: warten |
+|---|---|---|---|
+| Was es ist | mach9s Paket unverändert als Baustein mit `arch: arm64` | Wine 12, ein FEX-Fork und DXMT 0.81 selbst bauen, mit eigenem Konto signieren und notarisieren | Bei x86_64 bleiben, bis CrossOver 27 erscheint, Apple die Berechtigung öffnet oder ein Dritter mehr liefert |
+| Welche Spiele | Laut Projekt Windows-Steam, Direct3D 9 bis 11, Direct3D 12 nur 64 Bit; genannt sind Left 4 Dead und der Rockstar-Launcher [33]. Aus Nightforges Testkorb ist keines damit gelaufen | Dieselben Teile, also im Grundsatz dieselben Spiele **[Vermutung]**; dazu Nightforges eigene Korrekturen (Gamepad, `ntdll`, DXMT-Patches), soweit sie für arm64 neu gebaut sind | Bis macOS 27 alle wie heute. Ab macOS 28 kein Windows-Spiel, bis A oder B nachgeholt ist |
+| Direct3D 12 | vkd3d-proton auf mach9s gepatchtem KosmicKrisp, ab 0.9.0 wahlweise Mullion. D3DMetal ist ungeklärt: Dateien im Baum brechen das Siegel | Freie Wahl zwischen D3DMetal für arm64 (falls bestätigt, über den Import des Nutzers), Mullion und vkd3d-proton. Jede Wahl ist eigene Bauarbeit | Kein Aufwand, kein Weg |
+| Lizenz | Eigene Teile zlib; Wine, DXMT, vkd3d-proton und GStreamer LGPL; FEX und Mesa MIT. Texte und Quellenliste liegen bei [34]. Nightforge gibt `share/licenses` mit und nennt die Quellen. Braucht das Ja zu LGPL-Teilen aus fremdem Bau | Dieselben Lizenzen aus eigenem Bau: Quelltext-Angebot wie heute bei `winecx` und `graphics`. Mullion wäre LGPL. Aus MetalSharp (AGPL) wird nichts übernommen | Keine neue Pflicht |
+| Aufwand (Schätzung) | Klein bis mittel: Baustein, zweiter Prefix, Regeln im Format von mach9, Ersatz für alles, was heute über `DYLD_INSERT_LIBRARIES` kommt. Zwei bis vier Sitzungen bis zum ersten Spiel | Groß: Konto, Zertifikat, Profil, Signieren und Notarisieren in CI, Bauketten für Wine, FEX, DXMT und Mesa als arm64. mach9s Skripte (zlib) sind die Vorlage. Sechs bis zehn Wochen neben dem Übrigen | Jetzt keiner. Später derselbe wie bei A oder B, in kürzerer Zeit |
+| Risiko | Ein Autor, ein Zertifikat: Endet das Projekt oder verliert der Loader die Notarisierung, steht die Engine. Enge Regeln (kein `DYLD_*`, Name „Mach9“). Leistung ungemessen | Bauketten und Signatur müssen bis zur Beta stehen. Apple kann die Berechtigung ändern. Leistung ungemessen | macOS 28 erscheint, und Nightforge startet dort kein Windows-Spiel |
+| Abhängigkeit | mach9 (Releases, Zertifikat, Regelformat), dahinter Wine, FEX und Mesa | Apple (Konto, Berechtigung), Upstream-Wine, ein FEX-Fork für macOS | CodeWeavers' Termin und Apples Entscheidungen |
+| Preis | Nichts | 99 US-Dollar im Jahr [30]. Die Signatur der App ändert sich, macOS fragt die Rechte einmal neu ab | Nichts |
+
+**Empfehlung: A jetzt, B als Ziel, C nicht.**
+
+- **A jetzt**, weil erst eine Messung und ein laufendes Spiel sagen, ob FEX für Nightforges Spiele reicht. Das gibt es
+  mit mach9 ohne Konto und ohne Bauketten. Die Engine bleibt hinter einem verborgenen Testschalter und in einem zweiten
+  Prefix; an der x86_64-Engine ändert sich nichts.
+- **B als Ziel**, aus vier Gründen. Erstens brauchen Nightforges Eingriffe in Wines Prozesse (Dock, Netzwerk-Reihenfolge,
+  Gamepad, `ntdll`-Korrektur) einen Loader, der sie zulässt; in mach9s versiegeltem Baum geht keiner davon ohne
+  Mitarbeit des Autors. Zweitens kommen Wine und DXMT seit dem 26.11. und dem 8.12. aus Upstream, ein eigener Bau hängt
+  also nicht mehr an einem Einzelprojekt. Drittens braucht D3DMetal für arm64, falls es sich bestätigt, ein Wine, in
+  das Nightforge den Anschluss selbst legen kann. Viertens löst die Notarisierung nebenbei Gatekeeper für Nightforge.
+- **Nicht jetzt B**, weil noch keine Zahl sagt, dass sich der Bau lohnt, und A sie ohne Kosten liefert. Der eigene Bau
+  braucht nach meiner Schätzung rund zwei Monate bis zur Beta im Juni; die Entscheidung muss deshalb bis März fallen.
+- **Nicht C**, weil Warten den Preis nicht senkt: Das bezahlte Konto braucht jeder eigene Loader, auch einer aus
+  CrossOvers Quellen, und für kostenlose Konten gibt es kein Zeichen [30][31].
+
+### 10.4 Plan
+
+Der Plan aus 9.4 bleibt, mit drei Änderungen:
+
+1. **M0 ist neu gefasst (10.5) und kann sofort beginnen.** In 9.4 hieß M0 „Zahlen und Weg“ und hing an den
+   Entscheidungen des Nutzers. Jetzt hat M0 eine Hälfte im Code, die keine Entscheidung braucht, und eine Hälfte
+   Messung, die der Nutzer startet.
+2. **M4 (April 2027) misst drei Wege für Direct3D 12** statt eines: D3DMetal für arm64 (falls bestätigt), Mullion,
+   vkd3d-proton. Vorher wird nichts davon festgelegt.
+3. **Die Entscheidung über das eigene Konto fällt spätestens in M3 (März 2027)**, mit den Zahlen aus M0 und M1.
+
+| Wann | Was |
+|---|---|
+| Dezember 2026 bis Januar 2027 | M0: Engine als Wert im Code, FEX-Messung, Toolkit 4.0 beta 4 lesen (10.5) |
+| Januar bis Februar 2027 | M1: erstes Spiel mit mach9 0.8.x hinter dem Testschalter, zweiter Prefix |
+| Februar bis Mai 2027 | M2 bis M5 wie in 9.4, mit den Änderungen oben |
+| Juni 2027 | M6: Beta von macOS 28 |
+
+### 10.5 M0: Die Engine wird ein Wert
+
+**Ziel.** Nach M0 sagt genau eine Stelle im Code, welchen Prozessor die Engine hat, wie ihre Ordner heißen, ob sie
+Rosetta braucht und welche Umgebungsschlüssel nur zu Rosetta gehören. Für die eine Engine, die es gibt, ändert sich
+nichts: dieselben Pfade, dieselbe Umgebung, dieselben Argumente. Eine zweite Beschreibung (arm64) gibt es nur in Tests.
+
+**Grundlage.** Die Arbeitslinie, Commit c007163b vom 23.12. (Zweig `claude/ein-aus-04`). Alle Zahlen unten sind von
+dort, gezählt in `Sources/Nightforge` ohne `Strings.swift`. M0 gehört auf die Arbeitslinie, nicht auf `main`: Dort
+fehlen `GameBundle.swift` und die neueren Teile von `D3DMetalSupply.swift`. `Strings.swift`, die Menüs und
+`WayCheck.swift` fasst M0 nicht an.
+
+**Inventar der festen x86-Annahmen**
+
+| Annahme | Wo | In M0? |
+|---|---|---|
+| Ordnernamen `x86_64-unix`, `x86_64-windows`, `i386-windows` | `WineFolders.swift` (drei Konstanten), benutzt an 22 Stellen: `Engine.swift` 17, `GameBundle.swift` 4, `HUDSwitch.swift` 1. Dazu als Text in `D3DMetalSupply.swift` | ja, Schritt 1 |
+| Ein Baustein passt nur als x86_64 oder universal | `Components.swift`, `fitsThisNightforge` (2 Stellen). In `components/manifest.json` trägt kein Eintrag `arch` | ja, Schritt 2 |
+| Rosetta wird immer gebraucht | `RosettaSupport.` an 48 Stellen in 14 Dateien (`LibraryModel` 24, `Engine` 8, `Setup` 4, `Launcher` 2). `Engine.isRosettaInstalled` ruft `arch -x86_64 /usr/bin/true` | ja, Schritt 3 |
+| Schlüssel, die nur Rosetta kennt | `ROSETTA_ADVERTISE_AVX`: 8 Stellen in 4 Dateien (`Engine` 5). `CX_APPLEGPTK_LIBD3DSHARED_PATH` und `rosettaLibrary`: 11 Stellen in 5 Dateien (`GameEnvironment` 5, `Engine` 3) | ja, Schritt 4 |
+| Bericht „x86_64 under Rosetta“ | `GameTestReport.swift` (`underRosetta`, `runsOn`), gelesen an 14 Stellen in 5 Dateien | ja, Schritt 5 |
+| Ein Prefix für alle Spiele | `Engine.prefix`: 20 Stellen in 13 Dateien | nein, erst M1 |
+| Eigener Loader „Nightforge Game.app“ | `Engine.installGameBundle`, `loader(for:)`, `GameBundle.swift`: 10 Stellen in 3 Dateien | nein, erst mit der Engine |
+| Bibliothek in Wines Prozessen | `DYLD_INSERT_LIBRARIES`: 8 Stellen in 4 Dateien (`DockHider` 5) | nein, erst mit der Engine |
+| Aufbau des Toolkits | `D3DMetalSupply.swift`: erlaubte Namen, Versionen `3.0` und `4.0b3` | nein, erst nach der Prüfung von beta 4 |
+| Profilfelder `avx`, `needsRosettaLibrary`, `d3dmetal4` | `Profiles.swift` und Leser (`needsRosettaLibrary`: 6 Stellen in 3 Dateien) | nein, bleiben; in M1 bekommen sie eine Aussage je Engine |
+| Kennungen `winecx`, `wine`, `engineFolders` | 11 Stellen in 3 Dateien | nein, bleiben; M1 fügt eine hinzu |
+| Helfer am Mac | `build.sh`: `hide-steam-dock.dylib` und `nightforge-sandbox` mit `-arch x86_64`, `nightforge-helper` arm64, der Vulkan-Layer universal | nein, siehe unten |
+| Windows-Helfer | `build.sh`: `x86_64-w64-mingw32-gcc` für `steamwebhelper.exe`, `unity-play.exe`, `pad-answer.exe`, `way-check.exe` | nein: x86_64-Programme laufen auch unter FEX |
+| `wrapper/d3dmetal-registers.c` | `#if defined(__x86_64__)`, korrigiert das Register gs unter Rosetta | nein: dem Wesen nach x86 |
+| Bauketten der Bausteine | `scripts/build-kosmickrisp.sh`, `build-enginefix.sh`, `build-dxmt-local.sh`, `build-winebus-local.sh`; Workflows `graphics.yml`, `gamepad.yml`, `enginefix.yml`, `kosmickrisp.yml` | nein: arm64-Ketten gehören zu Weg B |
+
+**M0-A: fünf Schritte ohne Verhaltensänderung, jeder ein eigener Commit**
+
+1. **Die Engine als Wert.** Eine neue Datei, etwa `Sources/Nightforge/EngineLayout.swift`, beschreibt die Engine.
+   `WineFolders` leitet auf diese Beschreibung weiter, die drei Namen und die 22 Stellen bleiben. `D3DMetalSupply`
+   nimmt seine Ordnernamen von dort. Als Skizze:
+
+   ```swift
+   struct EngineLayout: Equatable {
+       enum Processor: String { case x86_64, arm64 }
+       let processor: Processor
+       let unixFolder: String        // "x86_64-unix" oder "aarch64-unix"
+       let windowsFolder: String     // "x86_64-windows" oder "aarch64-windows"
+       let windows32Folder: String   // "i386-windows"
+       let runsOn: String            // "x86_64 under Rosetta" oder "arm64 with FEX"
+       var needsRosetta: Bool { processor == .x86_64 }
+       static let winecx = EngineLayout(processor: .x86_64, unixFolder: "x86_64-unix",
+                                        windowsFolder: "x86_64-windows", windows32Folder: "i386-windows",
+                                        runsOn: "x86_64 under Rosetta")
+   }
+   ```
+2. **`fitsThisNightforge` als reine Funktion.** Sie bekommt die Menge der Prozessoren, die dieser Mac und diese
+   Nightforge-Fassung ausführen können, statt der festen Liste. Heute ist die Menge x86_64, das Ergebnis also gleich:
+   Bausteine mit `arch: arm64` bleiben ausgefiltert. Das Manifest ändert sich nicht.
+3. **Die Rosetta-Frage hängt an der Engine.** Eine Funktion wie `RosettaSupport.isNeeded(for:)` steht vor den
+   Abfragen in den 14 Dateien. Für `winecx` ist sie immer wahr. Einrichtung, Hinweise und Startprüfung bleiben damit,
+   wie sie sind.
+4. **Rosettas Schlüssel an einer Stelle.** Eine Funktion gibt für eine Beschreibung die Umgebung zurück, die nur
+   Rosetta betrifft (`ROSETTA_ADVERTISE_AVX`, `CX_APPLEGPTK_LIBD3DSHARED_PATH`). Für arm64 ist sie leer. Die
+   Aufräumliste in `CleanEnvironment` nennt die Konstanten, nicht mehr die Texte.
+5. **`runsOn` kommt aus der Beschreibung**, nicht mehr aus einer Konstante in `GameTestReport.swift`.
+
+**Bewusst nicht in M0**
+
+- **Ein zweiter Prefix.** Er verschiebt Spielstände und Steams Anmeldung und gehört zu M1.
+- **Der Loader und `DYLD_INSERT_LIBRARIES`.** Beides hängt daran, welcher Loader es wird (10.3).
+- **`hide-steam-dock.dylib` universal bauen.** Das ändert eine Datei, die in jedem Wine-Prozess steckt. Am 23.11. hat
+  eine Änderung an ihr Wine gebrochen, obwohl die Tests grün waren. Ohne einen Loader, der die Bibliothek annimmt, bringt
+  es nichts.
+- **Die Annahme von Toolkit 4.0 beta 4.** Erst lesen (M0-B), dann entscheiden.
+- **Ein arm64-Baustein im Manifest** und alle Bauketten.
+
+**M0-B: zwei Messwerkzeuge, kein Produktcode**
+
+1. **FEX-Lauf.** `tests/arm64/fex-proto.sh` und die vier Quellen unter `tests/arm64/proto/` vom Zweig
+   `claude/vibrant-meninsky-0f7097` auf die Arbeitslinie holen und für mach9 0.8.1 anpassen: feste Version mit
+   Prüfsumme (sha256 `8919bf14…3a25`, 114 815 804 Bytes), neue Pfade (`wine/bin/wine`, der Baum unter
+   `wine.app/Contents/SharedSupport/wine`), Abbruch auf einem macOS vor 27. Den Lauf startet der Nutzer, weil eine
+   Sitzung kein geladenes Programm ausführt. Das Ergebnis füllt die offene FEX-Spalte der Tabelle in 9.3.
+2. **Toolkit lesen.** Ein Skript, etwa `tests/arm64/gptk-check.sh`, liest ein eingehängtes Abbild der
+   Evaluierungsumgebung: `lipo -archs` für `D3DMetal.framework` und `CrossArchitecture.framework`, die Ordner unter
+   `wine/`, den Unterzeichner, die Prüfsumme der Lizenz gegen `D3DMetalSupply.licenseSHA256`. Es startet nichts. Das
+   Abbild hängt der Nutzer ein, weil dabei Apples Lizenz zu bestätigen ist.
+
+**Abnahme: wie man misst, ob es geklappt hat**
+
+| Maß | Wie | Erwartung |
+|---|---|---|
+| Verhalten unverändert | Vor dem ersten Commit eine Vergleichsdatei erzeugen: für feste Beispielspiele (je eines für DXMT, D3DMetal, DXVK und 32 Bit, je eines von Steam, Epic und GOG) Umgebung, Argumente und Pfade des Starts als Text, ohne etwas zu starten. Nach jedem Schritt neu erzeugen | bytegleich |
+| Ein Ort je Annahme | `tests/test_no_new_x86_only.py` erweitern: Die Texte `x86_64-unix`, `x86_64-windows`, `i386-windows`, `ROSETTA_ADVERTISE_AVX`, `CX_APPLEGPTK_LIBD3DSHARED_PATH` und `-x86_64` stehen in `Sources/Nightforge` je in genau einer Datei | heute 3, 3, 2, 4, 4 und 1 Dateien; danach je eine, Kommentare ausgenommen |
+| Fremder Aufbau lesbar | Neuer Test mit einem Baum aus leeren Dateien, benannt wie mach9 0.8.1 und DXMT 0.81 (Namen in 10.2 d und f), und einer Beschreibung für arm64 | alle Pfade lösen sich auf, kein x86-Name im Ergebnis; nichts geladen, nichts gestartet |
+| Tests | `scripts/run-tests.sh -P 2` | grün; die bestehenden Wächter (`test_wine_folders.py`, `test_component_arch.py`, `test_rosetta_notice.py`, `test_helper_architectures.py`, `EngineLayoutTest`, `GameBundleTest`) laufen unverändert |
+| Start am Mac | Nach dem Einspielen je ein Spiel mit DXMT, D3DMetal und DXVK über Steam starten (Regel vom 23.11.) | startet wie vorher, Startzeit wie bei der letzten Messung |
+| Messung | FEX-Spalte in 9.3 und die Zeile zu beta 4 in Abschnitt 8 | beide ohne „offen“ |
+
+**Umfang.** Meine Schätzung: M0-A eine Sitzung auf einem eigenen Zweig von der Arbeitslinie, M0-B eine halbe. M0-A
+berührt `Engine.swift` in den Schritten 1, 3 und 4 an wenigen Zeilen; wer gleichzeitig dort arbeitet, sollte es wissen.
+
+### 10.6 Risiken, gegenüber 9.6
+
+1. **Ein Autor, ein Zertifikat** bleibt. Das Profil läuft bis 2044, ein Ablauf ist also kein Thema; ein Ende des
+   Projekts oder ein Widerruf wären es.
+2. **Apple ändert die Regeln** bleibt. Neu ist, dass Apple nach den Meldungen selbst Teile für ARM64-Wine ausliefert.
+   Das spricht gegen ein Verbot, ist aber eine Beta und nicht dokumentiert **[Vermutung]**.
+3. **Leistung unbekannt** bleibt. Mit CrossArchitecture gäbe es neben FEX einen zweiten Übersetzer; gemessen ist keiner.
+4. **Direct3D 12:** drei Kandidaten statt eines, keiner auf ARM64 gemessen.
+5. **Zwei Engines bis Herbst 2027** bleibt.
+6. **macOS-Untergrenze:** jetzt 27 für Upstream-Wine und für mach9. Wer macOS 26 fährt, bleibt bei der x86_64-Engine.
+7. **Der Termin:** sechs Monate bis zur Beta, M0 ist nicht begonnen. In der Rangliste vom 7.12.
+   (`docs/recherche/engines-stand-2026-12.md`) steht ARM64 M0 an fünfter Stelle.
+8. **Neu: Nightforges Korrekturen stecken in einer x86-Bibliothek.** Was `hide-steam-dock.dylib` heute in Wines
+   Prozessen tut, braucht auf ARM64 einen neuen Ort. Mit Weg A gibt es dafür keinen.
+9. **Neu: Der Toolkit-Import lehnt beta 4 ab** (10.2 h). Wer sie lädt, bekommt heute eine Absage statt D3DMetal 4.
+
+### 10.7 Entscheidungen für den Nutzer
+
+Jede mit Empfehlung und Preis. Sie ersetzen die Liste in 9.7.
+
+1. **Den FEX-Lauf starten?** Empfehlung: ja, sobald das Skript für mach9 0.8.1 angepasst ist (M0-B). Preis: fünf bis
+   zehn Minuten bei ruhigem Mac, 115 MB Download, rund 1 GB auf der Platte. Er muss vom Nutzer kommen.
+2. **Das Toolkit 4.0 beta 4 bei Apple laden?** Empfehlung: ja. Es entscheidet, ob Direct3D 12 auf ARM64 bei D3DMetal
+   bleiben kann. Preis: eine Anmeldung bei Apple mit dem vorhandenen Konto, gut 100 MB (beta 3 hatte 105 MB), und das
+   innere Abbild einmal selbst öffnen, weil dabei Apples Lizenz zu bestätigen ist. Auf dem Mac liegt bisher beta 3.
+3. **M0 jetzt freigeben?** Empfehlung: ja, M0-A als eigene Sitzung neben dem Laufenden. Preis: eine Sitzung, ein
+   Einspielen mit Startprüfung, und Berührung mit `Engine.swift`, an dem auch andere arbeiten.
+4. **Fremder Loader, eigener Loader oder warten?** Empfehlung: mach9 für die Tests (M1), eigener Loader als Ziel.
+   Preis von mach9: kein Geld, dafür die Abhängigkeit aus 10.3 und der Prozessname „Mach9“. Preis des eigenen Loaders:
+   siehe Punkt 5. Preis des Wartens: im Herbst 2027 womöglich kein Weg.
+5. **Apple Developer Program, und wann?** Empfehlung: spätestens im März 2027 entscheiden; früher, wenn M1 ein Spiel
+   zum Laufen bringt. Preis: 99 US-Dollar im Jahr (den Preis in Euro habe ich nicht nachgesehen), sechs bis zehn Wochen
+   Bauarbeit nach meiner Schätzung, und die Signatur der App ändert sich, sodass macOS die Rechte einmal neu abfragt.
+6. **Dürfen LGPL-Teile aus mach9s Bau in einen Baustein?** Empfehlung: ja, für die verborgene Test-Engine. Preis: die
+   Pflichten der LGPL, also `share/licenses` unverändert mitgeben und die Quellen nennen. Beides liegt dem Paket bei.
+7. **Kontakt zu mach9s Autor?** Empfehlung: ja, nach der ersten Messung. Zu klären: ein wählbarer Prozessname, ein Weg
+   für Nightforges Dock- und Gamepad-Korrekturen, Regeln ohne Rust. Preis: ein Schritt nach außen im Namen des
+   Projekts.
+8. **Welcher Weg für Direct3D 12?** Empfehlung: jetzt nicht festlegen, in M4 messen, und die Spiele benennen, die ab
+   macOS 28 keinen Weg haben. Preis: Einzelne Direct3D-12-Spiele können „nur bis macOS 27“ heißen.
+9. **Ab welchem macOS die ARM64-Engine?** Vor macOS 27 geht es nicht mehr: Upstream-Wine und mach9 verlangen es.
+   Empfehlung: auf macOS 27 als Wahl im Testbuild, ab macOS 28 von selbst. Preis: Wer von macOS 26 direkt auf 28 geht,
+   wechselt die Engine ohne Probezeit.
+10. **Testvolumen für die Beta im Juni 2027?** Empfehlung: ein eigenes APFS-Volumen auf dem Entwicklungs-Mac, sonst
+    gibt es vor dem Release keinen Test. Preis: Plattenplatz für ein zweites System und die Spiele des Testkorbs; die
+    Firmware des Macs wird beim Installieren der Beta mit aktualisiert **[Vermutung]**.
+11. **DLSS-Wege, die dem Spiel eine NVIDIA-Karte zeigen?** Empfehlung: auch auf ARM64 ausgeschlossen lassen, wie heute.
+    Preis: mach9s und Mullions DLSS-Brücke bleiben ungenutzt.
+12. **Was sagen wir den Spielern?** Empfehlung wie bisher: nichts versprechen, ab M5 sagen, was läuft. Preis: keiner.
+
+Nächster Schritt: die Entscheidungen 1 bis 3.
+
+### 10.8 Was diese Sitzung nicht prüfen konnte
+
+- Apples Entwicklerforum (Threads [14] und [15]): Bot-Prüfung, nicht umgangen.
+- Die Artikel von CodeWeavers: 403. Die Quellseite, die Änderungsliste und das Blog-Verzeichnis waren lesbar.
+- Das Toolkit 4.0 beta 4: nicht auf diesem Mac. Bei beta 3 wurde das innere Abbild nicht geöffnet.
+- FEX gegen Rosetta: nicht gemessen, kein Programm gestartet.
+- Apples Preis in Euro und Apples eigene Preisangabe: nicht gefunden; die 99 US-Dollar stehen im Wine-Wiki [30].
+- GitHub wurde ohne Anmeldung gelesen. Sterne und Zahlen offener Issues sind vom 23.12.
+- Kein Spiel wurde gestartet. Alle Aussagen über Spiele stammen von den genannten Projekten oder aus früheren eigenen
+  Messungen.
+
 ## Quellen
 
 Gelesen am 8.11.2026, sofern nicht anders vermerkt.
@@ -586,3 +1025,55 @@ Gelesen am 21.11.2026:
 
 Geladen am 21.11.2026 und nicht Teil des Repositorys: `wine-v0.4.0-macos-arm64.tar.xz` aus [19] nach `build/arm64`
 (Lizenzen siehe 9.2). Geprüft, nicht gestartet, nichts daraus eingebaut.
+
+Gelesen am 23.12.2026:
+
+25. Apple, erneut gelesen: [1], [2], [3] und [4]; dazu die macOS 27.3 Release Notes
+    (https://developer.apple.com/documentation/macos-release-notes/macos-27_3-release-notes) und die Xcode 27.3
+    Release Notes (https://developer.apple.com/documentation/xcode-release-notes/xcode-27_3-release-notes). Eine Seite
+    für macOS 28 und eine für die Berechtigung `com.apple.developer.cross-architecture-support` ergaben 404.
+26. Apple, Game Porting Toolkit, Seite und Repository: https://developer.apple.com/games/game-porting-toolkit/,
+    https://github.com/apple/game-porting-toolkit
+27. Game Porting Toolkit 4.0 beta 3, vom Nutzer am 8.12.2026 bei Apple geladen (sha256 `32ce2065…b87b`). Gelesen sind
+    das äußere Abbild und der Lizenztext des inneren Abbilds; das innere Abbild selbst wurde nicht geöffnet.
+28. Meldungen zum Toolkit 4.0 beta 4: https://github.com/l7aromeo/cuvee/issues/236 (12.12.),
+    https://github.com/frankea/Whisky/pull/459 (13.12.), https://github.com/metalsharp/MetalSharp-Wine/pull/255
+    (13.12.), https://github.com/metalsharp/MetalSharp-Wine/pull/282 (15.12.), dazu `docs/PROVENANCE.md`,
+    `docs/STATUS.md` und `docs/FEATURES.md` von MetalSharp-Wine.
+29. Wine: Merge-Request 12716 (gemergt am 26.11.2026) mit seinen Commits, `ANNOUNCE.md` von Wine 11.23, die Tags bis
+    wine-12.0-rc3, die Merge-Requests 12733, 12747, 12928 und 13041:
+    https://gitlab.winehq.org/wine/wine/-/merge_requests/12716,
+    https://gitlab.winehq.org/wine/wine/-/merge_requests/13041,
+    https://gitlab.winehq.org/wine/wine/-/merge_requests/12928
+30. Wine-Wiki, „ARM64 Provisioning Profiles“, erneut gelesen (wie [17]).
+31. NixOS Discourse, „X86_64-darwin removal and Wine“, Beiträge vom 29.11. und 1.12.2026:
+    https://discourse.nixos.org/t/x86-64-darwin-removal-and-wine/77532
+32. CodeWeavers, Quellseite, Änderungsliste und Blog-Verzeichnis: https://www.codeweavers.com/crossover/source,
+    https://www.codeweavers.com/crossover/changelog, https://www.codeweavers.com/blog. Die Artikel aus [18] antworten
+    weiter mit 403.
+33. mach9: Releases 0.5.0 bis 0.9.0-rc.1, README, `docs/app.md`, `docs/building.md`, `docs/compatdb.md`,
+    `docs/internals.md`, `docs/maintenance.md`, `bin/bundle-wine.sh`, `sources.txt` zu 0.8.1:
+    https://github.com/athei/mach9, https://mach9.app/compatdb_core/
+34. mach9 0.8.1, Laufzeitpaket `wine-v0.8.1-macos-arm64.tar.xz` (114 815 804 Bytes, sha256 `8919bf14…3a25`) aus [33].
+35. DXMT 0.81 vom 8.12.2026: Release-Notiz, `LICENSE`, Paket `dxmt-v0.81.tar.gz` (35 092 578 Bytes, sha256
+    `476e59ec…cbe3`): https://github.com/3Shain/dxmt/releases
+36. FEX: Releases FEX-2612 (4.12.2026) und FEX-2612.1 (11.12.2026), README: https://github.com/FEX-Emu/FEX/releases
+37. vkd3d-proton 3.2 vom 4.12.2026: https://github.com/HansKristian-Work/vkd3d-proton/releases
+38. Mesa: `docs/features.txt` (Zweig main), Merge-Requests 44928 und 46529, Tags bis mesa-26.3.3:
+    https://gitlab.freedesktop.org/mesa/mesa/-/raw/main/docs/features.txt,
+    https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/44928,
+    https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/46529
+39. Mullion (LGPL 2.1 oder neuer), README und Releases 0.5 und 0.5.1: https://github.com/dttdrv/mullion
+40. MetalSharp-Wine (eigene Teile AGPL 3.0), README, `docs/` und Release 17.0 vom 19.12.2026:
+    https://github.com/metalsharp/MetalSharp-Wine
+41. Hadron und mtld3d, Releases: https://github.com/Broyojo/hadron, https://github.com/athei/mtld3d
+42. Apple Developer Program, Programmseite (nannte beim Abruf keinen Preis): https://developer.apple.com/programs/
+43. Nightforge selbst, Arbeitslinie c007163b vom 23.12.2026: `Sources/Nightforge` (darunter `WineFolders.swift`,
+    `Components.swift`, `RosettaSupport.swift`, `Engine.swift`, `D3DMetalSupply.swift`, `GameBundle.swift`,
+    `GameTestReport.swift`), `build.sh`, `wrapper/`, `components/manifest.json`, `tests/`, dazu
+    `docs/recherche/engines-stand-2026-12.md` und `docs/ENTSCHEIDUNG-DXMT-LGPL.md`.
+44. Websuche vom 23.12.2026 zu CrossOver 27 und zur Berechtigung für kostenlose Konten. Nur Suchauszüge und
+    Sekundärquellen, darunter https://borncity.com/news/crossover-27-codeweavers-streicht-intel-support-komplett/
+
+Geladen am 23.12.2026 und nicht Teil des Repositorys: die Pakete aus [34] und [35]. Entpackt und gelesen, nicht
+gestartet, nichts daraus eingebaut. Das Abbild aus [27] wurde nur gelesen und wieder ausgehängt.

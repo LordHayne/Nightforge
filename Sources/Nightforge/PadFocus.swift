@@ -22,19 +22,33 @@ final class PadFocus: ObservableObject {
         var zone: PadZone?
     }
 
-    @Published private(set) var focused: String?
+    @Published private(set) var focused: String? { didSet { leaving = nil } }
+    /// The highlighted control that just left its window (`unregister`); nil again as soon as the highlight goes anywhere.
+    private var leaving: String?
+    /// The control the highlight just went to, while it still scrolls into sight.
+    private var arriving: (id: String, until: Date)?
+    /// What scrolls is on its way to the next control: a stick held down waits for it.
+    private var scrollingOn = false
     private var items: [String: Item] = [:]
 
     func register(_ id: String, _ item: Item) { items[id] = item }
 
-    /// Only when `view` still holds the id: a control rebuilt under the same id keeps its place.
+    /// Only when `view` still holds the id: a control rebuilt under the same id keeps its place. The highlight itself goes a
+    /// moment later: SwiftUI calls this while it takes a window's views down, and a change published in the middle of that
+    /// reaches views of the same window. On macOS 26 Swift ends the app for it ("Simultaneous accesses", seen on GitHub's Mac
+    /// on 28.12.2026; macOS 27 let it pass).
     func unregister(_ id: String, view: NSView) {
         guard items[id]?.view === view || items[id]?.view == nil else { return }
         items[id] = nil
-        if focused == id { focused = nil }
+        guard focused == id else { return }
+        leaving = id
+        DispatchQueue.main.async { [weak self] in
+            guard let self, leaving == id, items[id] == nil else { return }
+            focused = nil
+        }
     }
 
-    /// The usable controls in `window`, with their frames in window coordinates (y up) – only
+    /// The usable controls in sight in `window`, with their frames in window coordinates (y up) – only
     /// those in `zone` when one is given.
     private func entries(in window: NSWindow, zone: PadZone? = nil) -> [(id: String, item: Item, frame: CGRect)] {
         items.compactMap { id, item in
@@ -44,7 +58,12 @@ final class PadFocus: ObservableObject {
         }
     }
 
-    func hasItems(in window: NSWindow) -> Bool { !entries(in: window).isEmpty }
+    /// Where each usable control sits in `window`, by id, in window coordinates (y up): what a layout test measures.
+    func frames(in window: NSWindow) -> [String: CGRect] {
+        Dictionary(uniqueKeysWithValues: entries(in: window).map { ($0.id, $0.frame) })
+    }
+
+    func hasItems(in window: NSWindow, zone: PadZone? = nil) -> Bool { !entries(in: window, zone: zone).isEmpty }
 
     /// The zone of the highlighted control when it's in `window`.
     func focusedZone(in window: NSWindow) -> PadZone? {
@@ -56,6 +75,16 @@ final class PadFocus: ObservableObject {
     func focusedItem(in window: NSWindow) -> Item? {
         guard let focused else { return nil }
         return entries(in: window).first { $0.id == focused }?.item
+    }
+
+    /// Whether the highlight stands on a control of `window` the pad reaches. `focused` alone doesn't say so: a dialog that
+    /// closed by itself left its id there, and the bar named a B that did nothing (Thomas at the TV, 24.12.2026).
+    func stands(in window: NSWindow?) -> Bool { window.map { focusedItem(in: $0) != nil } ?? false }
+
+    /// Drops a highlight whose control has left its window. One only scrolled out of sight keeps it.
+    func dropLost() {
+        guard let focused, arriving.map({ $0.id == focused && Date() < $0.until }) != true, items[focused]?.view?.window == nil else { return }
+        self.focused = nil
     }
 
     func clear() { focused = nil }
@@ -76,7 +105,7 @@ final class PadFocus: ObservableObject {
     /// would, not with a jump.
     func reveal(_ id: String?, top: CGFloat = 48, bottom: CGFloat = 48) {
         guard let id, let view = items[id]?.view else { return }
-        guard let scroll = PageScroll(view.enclosingScrollView) else {
+        guard let scroll = PageScroll.around(view) ?? PageScroll(view.enclosingScrollView) else {
             view.scrollToVisible(view.bounds.insetBy(dx: 0, dy: -48))
             return
         }
@@ -124,8 +153,10 @@ final class PadFocus: ObservableObject {
     /// from the bottom (the main window's action row, above the games) and any other direction
     /// from the top. Returns false when there's nothing that way.
     /// `zone`: only between the controls there (an open panel), entering it when the highlight is elsewhere.
+    /// Up and down, a list or page that scrolls follows the highlight (`follow`), everywhere but where the caller hands on
+    /// to the games itself (`follows: false`: Home, the library's chips above the covers).
     @discardableResult
-    func move(dx: Int, dy: Int, in window: NSWindow, within zone: PadZone? = nil) -> Bool {
+    func move(dx: Int, dy: Int, in window: NSWindow, within zone: PadZone? = nil, follows: Bool = true) -> Bool {
         let all = entries(in: window, zone: zone)
         guard !all.isEmpty else { return false }
         guard let current = all.first(where: { $0.id == focused }) else {
@@ -146,7 +177,67 @@ final class PadFocus: ObservableObject {
             adjust(dx)
             return true
         }
-        // Nearest control in that direction; straying sideways costs more than distance.
+        if follows, let moved = follow(current, dy: dy, in: window, zone: zone) { return moved }
+        guard let best = nearest(from: current, among: all, dx: dx, dy: dy) else { return false }
+        focused = best
+        return true
+    }
+
+    /// Up or down in a list or page that scrolls: the highlight goes on to the next control in it, in sight or not, and
+    /// what scrolls follows. Where the next one is far off or isn't there yet (a long text, a form's rows, which are built
+    /// as they come into sight), it scrolls on, and the highlight goes to what that brought. nil: nothing more in there that
+    /// way, or the control is in nothing that scrolls.
+    private func follow(_ current: (id: String, item: Item, frame: CGRect), dy: Int, in window: NSWindow, zone: PadZone?) -> Bool? {
+        guard dy != 0, let list = current.item.view.flatMap(PageScroll.around) else { return nil }
+        if scrollingOn { return true }
+        // Scrolled out of sight with the right stick, and the step goes its way: it comes back first.
+        let shows = list.clip.convert(list.clip.bounds, to: nil)
+        if arriving.map({ $0.id == current.id && Date() < $0.until }) != true,
+           dy < 0 ? current.frame.minY >= shows.maxY : current.frame.maxY <= shows.minY {
+            arrive(current.id)
+            return true
+        }
+        let next = near(current, dy: dy, in: list, of: window, zone: zone)
+        if PadRules.scrollsFirst(dy: dy, moreThatWay: list.hasMore(down: dy > 0), targetInList: next != nil) {
+            list.move(by: CGFloat(dy) * list.visibleHeight * 0.45, animated: true)
+            scrollingOn = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.32) { [weak self] in
+                guard let self else { return }
+                scrollingOn = false
+                guard focused == current.id, let view = items[current.id]?.view, view.window === window else { return }
+                let now = (id: current.id, item: current.item, frame: view.convert(view.bounds, to: nil))
+                if let next = near(now, dy: dy, in: list, of: window, zone: zone) { arrive(next) }
+            }
+            return true
+        }
+        guard let next else { return nil }
+        arrive(next)
+        return true
+    }
+
+    private func arrive(_ id: String) {
+        focused = id
+        arriving = (id, Date().addingTimeInterval(0.5))
+        reveal(id)
+    }
+
+    /// The next control that way in what scrolls: in sight, or no more than about half a view further.
+    private func near(_ current: (id: String, item: Item, frame: CGRect), dy: Int, in list: PageScroll, of window: NSWindow, zone: PadZone?) -> String? {
+        let inside = items.compactMap { id, item -> (id: String, item: Item, frame: CGRect)? in
+            guard item.enabled, zone == nil || item.zone == zone, let view = item.view, view.window === window, view.bounds.width > 0,
+                  !view.isHiddenOrHasHiddenAncestor, view.isDescendant(of: list.document) else { return nil }
+            return (id, item, view.convert(view.bounds, to: nil))
+        }
+        guard let next = nearest(from: current, among: inside, dx: 0, dy: dy).flatMap({ id in inside.first { $0.id == id } }) else { return nil }
+        let gap = abs(next.frame.midY - current.frame.midY) - (next.frame.height + current.frame.height) / 2
+        // Not visibleRect: a view that doesn't clip reports the window's part there, wherever it lies itself.
+        let inSight = list.clip.convert(list.clip.bounds, to: nil).intersects(next.frame)
+        return inSight || gap < list.visibleHeight * 0.6 ? next.id : nil
+    }
+
+    /// The nearest control from `current` in that direction; straying sideways costs more than distance.
+    private func nearest(from current: (id: String, item: Item, frame: CGRect), among all: [(id: String, item: Item, frame: CGRect)],
+                         dx: Int, dy: Int) -> String? {
         let from = current.frame
         let best = all.filter { $0.id != current.id }.compactMap { other -> (String, CGFloat)? in
             let along: CGFloat, across: CGFloat
@@ -161,15 +252,14 @@ final class PadFocus: ObservableObject {
             guard along > 4, dx == 0 || across < along else { return nil }
             return (other.id, along + across * 2)
         }.min { $0.1 < $1.1 }
-        guard let best else { return false }
-        focused = best.0
-        return true
+        return best?.0
     }
 }
 
 /// A part of a window the pad moves within: an open panel keeps the highlight to itself.
-/// `top` and `game` are Home's top bar and the selected game's buttons (PadRules.homeEntry).
-enum PadZone: Equatable { case panel, top, game }
+/// `top` and `game` are Home's top bar and the selected game's buttons (PadRules.homeEntry); `extra` is the card
+/// beside them (Epic's free game), reached sideways from the buttons (PadRules.homeSideways).
+enum PadZone: Equatable { case panel, top, game, extra }
 
 private struct PadReachableKey: EnvironmentKey { static let defaultValue = true }
 private struct PadZoneKey: EnvironmentKey { static let defaultValue: PadZone? = nil }
@@ -290,6 +380,16 @@ struct PageScroll {
         self.document = document
     }
 
+    /// The nearest one around `view` that has more than it shows, past a row that only runs sideways.
+    static func around(_ view: NSView) -> PageScroll? {
+        var next = view.enclosingScrollView
+        while let scroll = next {
+            if let page = PageScroll(scroll), page.canScroll { return page }
+            next = scroll.enclosingScrollView
+        }
+        return nil
+    }
+
     var visibleHeight: CGFloat { clip.bounds.height }
     private var range: CGFloat { max(0, document.frame.height - clip.bounds.height) }
     var canScroll: Bool { range > 1 }
@@ -303,6 +403,9 @@ struct PageScroll {
         let clamped = min(max(down, 0), range)
         return NSPoint(x: clip.bounds.origin.x, y: clip.isFlipped ? clamped : range - clamped)
     }
+
+    /// Whether there is more to see that way.
+    func hasMore(down: Bool) -> Bool { down ? self.down < range - 0.5 : self.down > 0.5 }
 
     /// False when it's at that end already.
     @discardableResult

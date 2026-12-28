@@ -57,11 +57,8 @@ enum LegacyMigration {
         let engines = folder.appendingPathComponent("Components/wine", isDirectory: true)
         for version in (try? fm.contentsOfDirectory(at: engines, includingPropertiesForKeys: nil)) ?? [] {
             guard let wine = Engine.wineBinary(in: version) else { continue }
-            let server = Process()
-            server.executableURL = wine.deletingLastPathComponent().appendingPathComponent("wineserver")
-            server.arguments = ["-k"]
-            server.environment = ["WINEPREFIX": folder.appendingPathComponent("Prefix").path]
-            if (try? server.run()) != nil { server.waitUntilExit() }
+            Subprocess.run(wine.deletingLastPathComponent().appendingPathComponent("wineserver").path, ["-k"],
+                           environment: ["WINEPREFIX": folder.appendingPathComponent("Prefix").path], timeout: 30)
         }
         // By its pid file or as `/bin/bash <script>` exactly, as for "Remove Nightforge completely": a
         // `pkill -f` on the path also hit an editor or a `tail` that had it open.

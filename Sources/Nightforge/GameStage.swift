@@ -46,7 +46,10 @@ struct GameStage {
     /// game's own Quit comes well before its window closes.
     static let leftWithin: TimeInterval = 0.5
     /// How long the curtain raised for a picture that went stays with the game's process still there.
-    /// A game ending takes a few seconds; one still there after this runs on, and the stage has it.
+    /// A game ending takes a few seconds; one still there after this runs on, and the stage has it. Also the gap a
+    /// game leaves between two loading screens with its process alive (Deliver Us Mars, 13.12.2026: the library showed
+    /// between them): the dark stage holds for this long instead. 10 s is the user's choice; how long Deliver Us Mars's
+    /// gap was is open (LIVETEST-0.4 H4) – longer than this, and the user decides on more.
     static let endingPatience: TimeInterval = 10
 
     /// The game's picture went and another app has the front, nobody having asked for it: what a game
@@ -114,8 +117,14 @@ struct GameStage {
     /// Not a game in proper full screen: its window lies over its shield (windowHere). Not one the player sent away:
     /// it isn't in front then, and a ⌘ or a click starts the count again. Not while the curtain's watch still
     /// guards the front, which says it itself, nor under the overlay or a question.
-    mutating func hiddenByOwnFullScreen(_ look: Look, onlyOwnShield: Bool) -> Bool {
-        guard sawPicture, look.gameFront, !look.windowHere, onlyOwnShield, !look.handsOff, !look.playerActed, !look.guarded else {
+    ///
+    /// Never for a Mac version (`macVersion`): what this says is Wine's doing – its window hidden under its own capture until
+    /// Wine's ⌘-Tab gives the display back. A Mac version lays its own window on the shield's level (Dying Light on 13.12.2026:
+    /// 1920×1080 on L2147483628 a second after L0, playing on) or draws on a captured display itself; either way the screen
+    /// shows the game. The curtain said "Full screen is hiding the game" over it twice that night.
+    mutating func hiddenByOwnFullScreen(_ look: Look, onlyOwnShield: Bool, macVersion: Bool = false) -> Bool {
+        guard sawPicture, look.gameFront, !look.windowHere, onlyOwnShield, !macVersion, !look.handsOff, !look.playerActed,
+              !look.guarded else {
             shieldOnlySince = nil
             return false
         }

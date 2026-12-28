@@ -1,11 +1,53 @@
+import AppKit
 import SwiftUI
+
+/// Theme.muted: asks where it is drawn (`glassDialogBackground`).
+struct QuietInk: ShapeStyle {
+    private var instead: Color?
+
+    /// Another colour while `on`, the quiet one otherwise.
+    func or(_ color: Color, when on: Bool) -> QuietInk {
+        var ink = self
+        ink.instead = on ? color : nil
+        return ink
+    }
+
+    func resolve(in environment: EnvironmentValues) -> Color { color(dialog: environment.onDialogGlass) }
+
+    /// The plain colour, for a text inside another one (tests/test_quiet_ink.py).
+    func color(dialog: Bool) -> Color { instead ?? (dialog ? Theme.dialogMuted : Theme.mutedColor) }
+}
+
+private struct OnDialogGlassKey: EnvironmentKey { static let defaultValue = false }
+
+extension EnvironmentValues {
+    /// True for everything in a dialog.
+    var onDialogGlass: Bool {
+        get { self[OnDialogGlassKey.self] }
+        set { self[OnDialogGlassKey.self] = newValue }
+    }
+}
 
 /// "Nightforge": a deep night-blue room lit by a single sodium-vapour lamp.
 enum Theme {
     static let night = Color(red: 0x0F / 255, green: 0x14 / 255, blue: 0x1C / 255)   // #0F141C
     static let sodium = Color(red: 0xFF / 255, green: 0xB3 / 255, blue: 0x47 / 255)  // #FFB347
     static let ink = Color(red: 0xF3 / 255, green: 0xF1 / 255, blue: 0xEC / 255)     // #F3F1EC
-    static let muted = Color(red: 0x9A / 255, green: 0xA3 / 255, blue: 0xAF / 255)   // #9AA3AF
+    /// #9AA3AF; lighter with macOS's "Increase contrast" (GlassRules), which AppKit tells by the appearance's high-contrast twin.
+    static let mutedColor = quiet(dialog: false)
+    /// The same words on a dialog's glass: #B4BCC7.
+    static let dialogMuted = quiet(dialog: true)
+    /// The quiet text's colour where it stands: `dialogMuted` in a dialog, `mutedColor` anywhere else.
+    static let muted = QuietInk()
+
+    private static func quiet(dialog: Bool) -> Color {
+        Color(nsColor: NSColor(name: nil) { appearance in
+            let strong = appearance.bestMatch(from: [.darkAqua, .accessibilityHighContrastDarkAqua]) == .accessibilityHighContrastDarkAqua
+                || NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
+            let muted = GlassRules.muted(strong: strong, dialog: dialog)
+            return NSColor(srgbRed: muted.red, green: muted.green, blue: muted.blue, alpha: 1)
+        })
+    }
     static let slate = Color(red: 0x1C / 255, green: 0x24 / 255, blue: 0x30 / 255)   // #1C2430
 
     // How well a game runs (Compatibility). Never on their own: an icon and a word go with them.
@@ -45,7 +87,7 @@ struct NightforgeMark: View {
     var body: some View {
         ZStack {
             NightforgeMarkShape()
-                .fill(LinearGradient(colors: [Theme.ink, Theme.muted], startPoint: .top, endPoint: .bottom))
+                .fill(LinearGradient(colors: [Theme.ink, Theme.mutedColor], startPoint: .top, endPoint: .bottom))
             NightforgeMarkShape.Seam()
                 .stroke(Self.seamColor, style: StrokeStyle(lineWidth: 1, lineCap: .round))
                 .shadow(color: Self.seamColor.opacity(0.8), radius: 2)
@@ -84,6 +126,12 @@ enum Format {
     static func bytes(_ bytes: Int64) -> String {
         bytes > 0 ? bytes.formatted(.byteCount(style: .file).locale(L10n.locale)) : "–"
     }
+
+    /// "38%", in German "38 %", as each language writes it.
+    static func percent(_ whole: Int) -> String { L10n.t("%ld%%", whole) }
+
+    /// Room on a disk: none left is "0 GB", not the dash of a size nobody knows.
+    static func room(_ bytes: Int64) -> String { bytes > 0 ? Self.bytes(bytes) : "0 GB" }
 
     static func relative(_ date: Date) -> String { relative(date, now: Date()) }
 

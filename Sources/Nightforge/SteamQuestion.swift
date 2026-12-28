@@ -15,6 +15,8 @@ enum SteamQuestion {
         case cloud
         /// Steam's sign-in window (LaunchPhase.signInInSteamWindow, .signInAgain).
         case signIn
+        /// Battle.net's window on the curtain (with `battleNetFrame` on, BattleNetWindow): its sign-in, a question, an update.
+        case battleNet
         /// Anything else Steam waits on: said as before, "Steam is asking something".
         case other
     }
@@ -30,6 +32,7 @@ enum SteamQuestion {
     /// The kind from what the start knows: the licence as LaunchWatcher saw it, the step's name, the phase.
     static func kind(licence: Bool, task: String?, phase: LaunchPhase?) -> Kind {
         if phase == .signInInSteamWindow || phase == .signInAgain { return .signIn }
+        if phase == .battleNetAsks || phase == .signInInBattleNetWindow || phase == .updateInBattleNetWindow { return .battleNet }
         if licence || task == "ShowEula" { return .licence }
         guard let task else { return .other }
         if task == "ShowLaunchOption" { return .launchOption }
@@ -46,6 +49,7 @@ enum SteamQuestion {
         case .arguments: return L10n.t("The game's start details")
         case .cloud: return L10n.t("Which save counts")
         case .signIn: return L10n.t("Sign in in the Steam window")
+        case .battleNet: return L10n.t("Battle.net is waiting for you")
         case .other: return L10n.t("Steam is asking something")
         }
     }
@@ -58,7 +62,7 @@ enum SteamQuestion {
         // the fresh-setup test saw it in the Windows Steam (docs/LIVETEST-LAUFWERK.md, step 4), and Steam for Mac kept
         // its QR open for 40 minutes on 26.10. (docs/PLAN-STEAM-FUER-MAC-EINRICHTUNG.md).
         case .signIn: return L10n.t("Scan the QR code with the Steam app on your phone.")
-        case .launchOption, .arguments, .cloud, .other: return nil
+        case .launchOption, .arguments, .cloud, .battleNet, .other: return nil
         }
     }
 }

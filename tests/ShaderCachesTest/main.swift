@@ -76,6 +76,19 @@ struct ShaderCachesTest {
         early.set(true, forKey: ShaderCaches.earlyTranslationKey)
         check(ShaderCaches.translatesEarly(programs: programs(["Game.exe"]), antiCheat: false, defaults: early), "and on again")
 
+        // MARK: Releasing the shader IR
+        let ir = TestDefaults.suite("release-ir")
+        for name in ["Overwatch.exe", "OVERWATCH.EXE"] {
+            check(ShaderCaches.releasesShaderIR(programs: programs(["Launcher.exe", name]), defaults: ir), "on for \(name)")
+        }
+        check(!ShaderCaches.releasesShaderIR(programs: programs(["Game.exe"]), defaults: ir), "off for other games")
+        check(!ShaderCaches.releasesShaderIR(programs: [], defaults: ir), "and when no program was found")
+        check(!ShaderCaches.releasesShaderIR(programs: programs(["NotOverwatch.exe"]), defaults: ir), "only the program of that name")
+        ir.set(true, forKey: ShaderCaches.releaseIRKey)
+        check(ShaderCaches.releasesShaderIR(programs: programs(["OxyRail.exe"]), defaults: ir), "the test switch turns it on for any game")
+        ir.set(false, forKey: ShaderCaches.releaseIRKey)
+        check(!ShaderCaches.releasesShaderIR(programs: programs(["Overwatch.exe"]), defaults: ir), "and off even for Overwatch")
+
         // MARK: Anti-cheat
         early.removeObject(forKey: ShaderCaches.earlyTranslationKey)
         check(!ShaderCaches.translatesEarly(programs: programs(["Game.exe"]), antiCheat: true, defaults: early), "off with anti-cheat, even without a setting")
@@ -188,7 +201,8 @@ struct ShaderCachesTest {
         // Whether a game's cache is there for the shaders line: this version's, one of its programs, with shaders in it.
         let programs = ["launcher.exe", "b1-Win64-Shipping.exe"]
         func holds(_ version: String?, _ programs: [String]) -> Bool {
-            D3DMetalCaches.holds(version: version, programs: programs, userCache: userCache)
+            D3DMetalCaches.kept(version: version, programs: programs, macOS: .init(majorVersion: 27, minorVersion: 3, patchVersion: 0),
+                                userCache: userCache) == .usable
         }
         let stages = userCache.appendingPathComponent("nightforge-d3dm/3.0/" + wukong)
         write(stages, bytes: D3DMetalCaches.emptyCacheFile)
@@ -197,6 +211,30 @@ struct ShaderCachesTest {
         check(holds("3.0", programs), "Wukong's cache is there")
         check(!holds("4.0b3", ["other.exe"]) && !holds("3.0", ["other.exe"]) && !holds("3.0", []), "not another program's")
         check(!holds("5.0", programs) && !holds(nil, programs), "not another version's, none without a version")
-        check(!D3DMetalCaches.holds(version: "3.0", programs: programs, userCache: nil), "none outside the app")
+        check(D3DMetalCaches.kept(version: "3.0", programs: programs, userCache: nil) == .none, "none outside the app")
+
+        // After a macOS update D3DMetal throws the cache away; its version.bin says which macOS it was built on.
+        func kept(_ programs: [String], minor: Int = 3) -> D3DMetalCaches.Kept {
+            D3DMetalCaches.kept(version: "3.0", programs: programs, macOS: .init(majorVersion: 27, minorVersion: minor, patchVersion: 0), userCache: userCache)
+        }
+        func names(_ macOS: String, _ stages: URL) {
+            var bytes = Data([0x03, 0, 0, 0, 0x18])
+            bytes.append(Data("air64-apple-macosx\(macOS)".utf8))
+            bytes.append(Data([0, 0x31]))
+            try? bytes.write(to: stages.deletingLastPathComponent().appendingPathComponent("version.bin"))
+        }
+        names("27.3.0", stages)
+        check(kept(programs) == .usable, "built on this macOS")
+        check(kept(programs, minor: 4) == .otherMacOS, "after the update to 27.4")
+        names("27.2.1", stages)
+        check(kept(programs) == .otherMacOS, "built on 27.2.1, this is 27.3")
+        let launcher = userCache.appendingPathComponent("nightforge-d3dm/3.0/" + wukong.replacingOccurrences(of: "b1-Win64-Shipping.exe", with: "launcher.exe"))
+        write(launcher, bytes: D3DMetalCaches.emptyCacheFile + 1)
+        names("27.3.0", launcher)
+        check(launcher != stages && kept(programs) == .usable, "one that is usable is enough")
+        write(launcher, bytes: D3DMetalCaches.emptyCacheFile)
+        check(kept(programs) == .otherMacOS, "an empty one isn't")
+        check(D3DMetalCaches.macOSNamed(in: Data("air64-apple-macosx27.3".utf8)) == [27, 3, 0], "a version without its last number")
+        check(D3DMetalCaches.macOSNamed(in: Data([1, 2, 3])) == nil && D3DMetalCaches.macOSNamed(in: Data("macosx".utf8)) == nil, "a file that names none")
     }
 }

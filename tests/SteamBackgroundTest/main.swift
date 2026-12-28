@@ -210,7 +210,7 @@ struct SteamBackgroundTest {
 
     static func guideButtonFiles() {
         let root = temp.appendingPathComponent("Steam", isDirectory: true)
-        let account = root.appendingPathComponent("userdata/158043902/config", isDirectory: true)
+        let account = root.appendingPathComponent("userdata/2000000001/config", isDirectory: true)
         let anonymous = root.appendingPathComponent("userdata/0", isDirectory: true)
         try? fm.createDirectory(at: account, withIntermediateDirectories: true)
         try? fm.createDirectory(at: anonymous, withIntermediateDirectories: true)

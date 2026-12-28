@@ -17,7 +17,7 @@ extension GameTest {
         var seconds: Double
         /// The slowest single frame in it, in milliseconds; nil where the line doesn't say.
         var slowest: Double?
-        /// The layer that logged it: "dxmt", "vulkan".
+        /// The layer that logged it: "dxmt", "vulkan", "d3dmetal".
         var source: String
     }
 
@@ -139,7 +139,8 @@ extension GameTest {
     /// report hangs on the HUD's frame log (`frameLog`, Engine.setFrameLog): with it, all that present through
     /// Metal – D3DMetal and DXVK on MoltenVK too – and not Wine's own Direct3D (OpenGL) or a Mac version;
     /// without it, DXMT and DXVK only (DXVK's frames come from Nightforge's Vulkan layer, under winecx only
-    /// where KosmicKrisp draws). Wine's own Direct3D reports with Wine's fps channel on (`wineFps`).
+    /// where KosmicKrisp draws) – D3DMetal only where Nightforge holds a limit on it, so without the HUD
+    /// its silence stays the way's, no fault of the log. Wine's own Direct3D reports with Wine's fps channel on (`wineFps`).
     enum NoFrames: String {
         case wayReportsNone, noneInLog
 
@@ -347,6 +348,9 @@ extension GameTest {
         /// Each frame's present interval and GPU time in milliseconds, in the log's order.
         var intervals: [Double]
         var gpuTimes: [Double]
+        /// The graphics and the process memory the HUD said each second, in megabytes (PlayMeasure takes the peak).
+        var graphicsMemory: [Double] = []
+        var processMemory: [Double] = []
     }
 
     /// The frames of the process that logged the most (the game; a launcher's window logs a few) – among
@@ -362,6 +366,8 @@ extension GameTest {
             let before = line[..<marker.lowerBound]
             let process = before.range(of: "[", options: .backwards).map { before[$0.upperBound...].prefix { $0.isNumber } }.map(String.init) ?? ""
             var sample = byProcess[process] ?? HUDSample(intervals: [], gpuTimes: [])
+            sample.graphicsMemory.append(values[1] ?? 0)
+            sample.processMemory.append(values[2] ?? 0)
             for index in stride(from: 3, to: values.count - 1, by: 2) {
                 sample.intervals.append(values[index] ?? 0)
                 sample.gpuTimes.append(values[index + 1] ?? 0)
@@ -414,7 +420,7 @@ extension GameTest {
     /// What a run saw of the two things a game needs before it's done with ("fertig, darf weg",
     /// docs/LAEUFT-LISTE.md): a clean start and a frame rate that counts. "ok", or what is missing.
     struct Check: Codable, Equatable {
-        /// ok · neededPlayer · noPicture · severalWays · endedByItself · tooShort
+        /// ok · neededPlayer · noPicture · severalWays · endedByItself · crashAfterPicture · tooShort
         var start: String
         /// ok · noPicture · wayReportsNone · noneInLog · throttled · loadHigh · steady
         var fps: String
@@ -453,6 +459,8 @@ extension GameTest {
             start = "noPicture"
         } else if entry.ways.count > 1 {
             start = "severalWays"
+        } else if entry.secondsToCrash != nil {
+            start = "crashAfterPicture"
         } else if entry.issues.contains("crashed") {
             start = "endedByItself"
         } else if entry.frames == nil, playSeconds < LaunchHealth.drawingWindow {
@@ -479,7 +487,8 @@ extension GameTest {
 
     static let checkWords: [String: String] = [
         "ok": "ja", "neededPlayer": "brauchte den Spieler", "noPicture": "kein Bild", "severalWays": "brauchte mehrere Wege",
-        "endedByItself": "endete von selbst", "tooShort": "Bild, aber unter 180 s beobachtet und keine Frames gezählt",
+        "endedByItself": "endete von selbst", "crashAfterPicture": "stürzte nach dem Bild ab (Absturzbericht)",
+        "tooShort": "Bild, aber unter 180 s beobachtet und keine Frames gezählt",
         "wayReportsNone": "der Weg meldet keine", "noneInLog": "keine im Log", "throttled": "auf Akku oder gedrosselt gemessen",
         "loadHigh": "Last war hoch", "steady": "starrer Wert, kein Leistungswert (Film oder Sperre des Spiels)",
     ]

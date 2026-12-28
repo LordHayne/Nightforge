@@ -101,7 +101,8 @@ struct QuitScriptTest {
         /// `switchAfter`: the stand-in ps lists `later` instead of `processes` from its n-th answer on.
         func run(limit: Int? = nil, quitting: Int = 0, app: String? = nil, lastGame: Int? = nil,
                  switchAfter: Int? = nil, psLimit: Int? = nil, restart: Bool = false, hang: Bool = false,
-                 macSteam: Bool = false, gameAtQuit: Bool? = nil, foreign: [Int] = []) -> (calls: [String], status: Int32, timedOut: Bool) {
+                 macSteam: Bool = false, gameAtQuit: Bool? = nil, foreign: [Int] = [],
+                 macSteamapps: String = "", macGames: [String] = []) -> (calls: [String], status: Int32, timedOut: Bool) {
             try? FileManager.default.removeItem(at: log)
             try? FileManager.default.removeItem(at: sleepLog)
             var environment = ["PATH": bin.path + ":/usr/bin:/bin:/usr/sbin", "FAKE_PS": processList.path, "FAKE_LOG": log.path,
@@ -125,11 +126,13 @@ struct QuitScriptTest {
                 environment["FAKE_PS_LATER"] = later.path
                 environment["FAKE_SWITCH"] = String(switchAfter)
             }
-            let outcome = Subprocess.run("/bin/bash", [script.path, wine.path, prefix.path, "", macSteam ? "1" : "0", app ?? self.app,
-                                                       quitting == 0 ? "" : String(quitting), "1",
-                                                       lastGame.map(String.init) ?? "0", "", "", restart ? "1" : "0"]
-                                                       + (gameAtQuit.map { [$0 ? "1" : "0"] } ?? []),
-                                         environment: environment, timeout: 60)
+            // In steps: as one expression it took the compiler on GitHub's Mac too long, and the series didn't build there.
+            var arguments: [String] = [script.path, wine.path, prefix.path, macSteamapps, macSteam ? "1" : "0", app ?? self.app]
+            arguments += [quitting == 0 ? "" : String(quitting), "1"]
+            arguments += [lastGame.map(String.init) ?? "0", "", "", restart ? "1" : "0"]
+            if let gameAtQuit { arguments.append(gameAtQuit ? "1" : "0") } else if !macGames.isEmpty { arguments.append("1") }
+            if !macGames.isEmpty { arguments.append(macGames.joined(separator: "\n")) }
+            let outcome = Subprocess.run("/bin/bash", arguments, environment: environment, timeout: 60)
             let calls = ((try? String(contentsOf: log, encoding: .utf8)) ?? "").split(separator: "\n").map(String.init)
             return (calls, outcome.status, outcome.timedOut)
         }
@@ -162,11 +165,12 @@ struct QuitScriptTest {
         calls.contains { $0.hasPrefix("wine ") && $0.contains("-shutdown") } && calls.contains("wineserver -k")
     }
 
-    /// Engine.shutdownArguments against the script's own $1…$12.
+    /// Engine.shutdownArguments against the script's own $1…$13.
     static func scriptArguments() {
         let arguments = Engine.shutdownArguments(script: "/s.sh", wine: "/w", prefix: "/p", macLibrary: "/m", macSteam: true, app: "/A.app",
                                                  quitting: 42, msync: false, lastGame: Date(timeIntervalSince1970: 1_700_000_000),
-                                                 sandbox: ("/helper", "/profile"), restart: false, gameAtQuit: true)
+                                                 sandbox: ("/helper", "/profile"), restart: false, gameAtQuit: true,
+                                                 macGames: ["/G/One.app", "/G/Two"])
         let pattern = try! NSRegularExpression(pattern: #"([A-Z_]+)="\$\{?([1-9][0-9]*)"#)
         let script = Engine.steamShutdownScript as NSString
         var position: [String: Int] = [:]
@@ -174,14 +178,15 @@ struct QuitScriptTest {
             position[script.substring(with: match.range(at: 1))] = Int(script.substring(with: match.range(at: 2)))
         }
         let wanted = ["WINE": "/w", "PREFIX": "/p", "MAC_STEAMAPPS": "/m", "QUIT_MAC": "1", "APP": "/A.app", "QUITTING": "42", "MSYNC": "0",
-                      "LAST_GAME": "1700000000", "SANDBOX": "/helper", "PROFILE": "/profile", "RESTART": "0", "GAME_AT_QUIT": "1"]
-        check(arguments.count == 13 && arguments[0] == "/s.sh" && position.count == 12, "the script and its twelve: \(position)")
+                      "LAST_GAME": "1700000000", "SANDBOX": "/helper", "PROFILE": "/profile", "RESTART": "0", "GAME_AT_QUIT": "1",
+                      "MAC_GAMES": "/G/One.app\n/G/Two"]
+        check(arguments.count == 14 && arguments[0] == "/s.sh" && position.count == 13, "the script and its thirteen: \(position)")
         for (name, value) in wanted {
             check(position[name].map { arguments[$0] } == value, "\(name) ($\(position[name] ?? 0)) gets \(value)")
         }
         let off = Engine.shutdownArguments(script: "/s.sh", wine: nil, prefix: "/p", macLibrary: "", macSteam: false, app: "/A.app", quitting: 1,
-                                           msync: true, lastGame: nil, sandbox: nil, restart: true, gameAtQuit: false)
-        check(off[1] == "" && off[8] == "0" && off[9] == "" && off[10] == "" && off[11] == "1" && off[12] == "0",
+                                           msync: true, lastGame: nil, sandbox: nil, restart: true, gameAtQuit: false, macGames: [])
+        check(off[1] == "" && off[8] == "0" && off[9] == "" && off[10] == "" && off[11] == "1" && off[12] == "0" && off[13] == "",
               "no Wine, no game time, no sandbox: empty and 0; a restart, no game: \(off)")
     }
 
@@ -241,6 +246,49 @@ struct QuitScriptTest {
             let plain = world.run(macSteam: true)
             check(plain.calls.contains { $0.hasPrefix("osascript") } && !plain.calls.contains { $0.hasPrefix("pkill") },
                   "an ordinary quit asks and leaves it: \(plain.calls)")
+        }
+
+        // What comes with a game and outlives it is no game: a built-in browser's helper (REANIMAL's, 23.12.2026), a crash
+        // reporter. The game itself is there first, then they alone.
+        do {
+            let world = World()
+            defer { world.cleanUp() }
+            let folder = #"Z:\Volumes\Drive\Nightforge Games\steamapps\common\REANIMAL"#
+            let left = [(200, steam), (401, folder + #"\Engine\EpicWebHelper.exe --type=gpu-process --lang=en"#),
+                        (402, #"Z:/Volumes/Drive/Nightforge Games/steamapps/common/REANIMAL/Engine/EpicWebHelper.exe --type=utility"#),
+                        (403, folder + #"\Engine\Binaries\Win64\CrashReportClient.exe -Unattended"#)]
+            world.processes([(400, folder + #"\REANIMAL\Binaries\Win64\REANIMAL-Win64-Shipping.exe"#)] + left)
+            QuitScriptTest.write(left.map { "\($0.0)\t\($0.1)" }.joined(separator: "\n") + "\n", to: world.later)
+            let result = world.run(limit: 600, switchAfter: 12, gameAtQuit: true)
+            // As long as the game runs it waits, two seconds at a time; then Nightforge comes back and Steam stays.
+            check(!result.timedOut && result.status == 0 && result.calls == ["open \(world.app)"] && sleeps(world).allSatisfy { $0 == "2" },
+                  "a browser's helper and a crash reporter left behind: the game has ended, Nightforge opens: \(result.calls)")
+            check(!GameProcesses.windowsGame(in: left.map { (pid_t($0.0), $0.1) }, cwd: { _ in folder }),
+                  "… and for Nightforge itself no game runs")
+            check(GameProcesses.windowsGame(in: [(400, folder + #"\crash course\CrashCourse.exe"#)], cwd: { _ in nil })
+                  && GameProcesses.windowsGame(in: [(400, "CrashCourse.exe")], cwd: { _ in "/Volumes/Drive/Nightforge Games/GOG Games/Crash" }),
+                  "a game with crash in its name is one, by its path and by its folder")
+        }
+
+        // A Mac game: its own program, not Nightforge's script that names its folder; GOG's by the folder it was told.
+        do {
+            let world = World()
+            defer { world.cleanUp() }
+            let steamapps = "/Users/x/Library/Application Support/Steam/steamapps"
+            let priority = (500, "/bin/bash /Users/x/Library/Application Support/Nightforge/steam-priority.sh \(steamapps)/common/Hades II/")
+            world.processes([(200, steam), priority])
+            let ended = world.run(limit: 600, gameAtQuit: true, macSteamapps: steamapps)
+            check(!ended.timedOut && shutDown(ended.calls) && !ended.calls.contains("open \(world.app)") && !sleeps(world).contains("10"),
+                  "only the priority script names the Mac game's folder: it has ended (\(sleeps(world)))")
+            for (name, program, games) in [("Steam's", steamapps + "/common/Hades II/Hades II.app/Contents/MacOS/Hades II", [String]()),
+                                           ("GOG's", world.root.path + "/GOG/Games/X/X.app/Contents/MacOS/X", [world.root.path + "/GOG/Games/X"])] {
+                world.processes([(200, steam), priority, (600, program)])
+                QuitScriptTest.write("200\t\(steam)\n", to: world.later)
+                try? FileManager.default.removeItem(at: world.root.appendingPathComponent("ps-count"))
+                let result = world.run(limit: 600, switchAfter: 12, gameAtQuit: true, macSteamapps: steamapps, macGames: games)
+                check(!result.timedOut && result.status == 0 && result.calls == ["open \(world.app)"] && sleeps(world).count >= 3,
+                      "\(name) Mac game runs on after the quit: waited for, then Nightforge opens: \(result.calls), \(sleeps(world))")
+            }
         }
 
         // Another copy of Nightforge, or a tool that names the program, is not Nightforge opened again.
@@ -497,6 +545,56 @@ struct QuitScriptTest {
             let result = world.run()
             check(result.calls.filter { $0.contains("-shutdown") }.count == 1, "-shutdown is asked once: \(result.calls)")
             check(result.calls.last == "wineserver -k", "… and when Steam stays, the wineserver is ended: \(result.calls)")
+        }
+
+        // The frame limit's permit (D3DMetalPace) beside the script: gone once the script knows no game runs and no Nightforge is
+        // open – when it ends the session, when a game's end opens Nightforge – and never otherwise.
+        do {
+            let permitName = D3DMetalPace.permitName, playName = PlayPermit.name
+            func permit(_ world: World) -> URL { world.root.appendingPathComponent(permitName) }
+            func play(_ world: World) -> URL { world.root.appendingPathComponent(playName) }
+            func leave(_ world: World) {
+                QuitScriptTest.write("60\nC:\\Games\\Some Game\n", to: permit(world))
+                QuitScriptTest.write("1\nC:\\Games\\Some Game\n", to: play(world))
+            }
+            let game = #"C:\Program Files (x86)\Steam\steamapps\common\Some Game\game.exe"#
+            /// Both or neither; one alone is a fault of its own.
+            func exists(_ world: World) -> Bool {
+                let both = [permit(world), play(world)].map { FileManager.default.fileExists(atPath: $0.path) }
+                check(both[0] == both[1], "the two permits go together")
+                return both[0]
+            }
+            do {   // the session ends: gone
+                let world = World(); defer { world.cleanUp() }
+                world.processes([(200, steam)]); leave(world)
+                _ = world.run()
+                check(!exists(world), "the session ended: the permit is taken away")
+            }
+            do {   // a game ends, Nightforge opens: gone
+                let world = World(); defer { world.cleanUp() }
+                world.processes([(200, steam), (500, game)])
+                QuitScriptTest.write("200\t\(steam)\n", to: world.later); leave(world)
+                let result = world.run(switchAfter: 3)
+                check(result.calls == ["open \(world.app)"] && !exists(world), "a game's end opens Nightforge: the permit is gone first: \(result.calls)")
+            }
+            do {   // a game still runs at the limit: stays
+                let world = World(); defer { world.cleanUp() }
+                world.processes([(200, steam), (500, game)]); leave(world)
+                _ = world.run(limit: -1)
+                check(exists(world), "a game runs, limit reached: the permit stays")
+            }
+            do {   // Nightforge opened again: stays
+                let world = World(); defer { world.cleanUp() }
+                world.processes([(200, steam), (400, world.app + "/Contents/MacOS/Nightforge")]); leave(world)
+                _ = world.run()
+                check(exists(world), "Nightforge open again: the permit stays")
+            }
+            do {   // a ps that answers nothing for too long: stays
+                let world = World(); defer { world.cleanUp() }
+                world.processes([]); leave(world)
+                _ = world.run(psLimit: 0)
+                check(exists(world), "no process list: the permit stays")
+            }
         }
 
         print(failures == 0 ? "✓ QuitScript" : "\(failures) failed")

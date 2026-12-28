@@ -33,6 +33,12 @@ struct PadGuideTest {
         } else {
             check(false, "the controller tip is there")
         }
+        for playstation in [true, false] {
+            check(tips["menu-button"]?.text(playstation).localizedCaseInsensitiveContains("updates") == true, "the tip says what Y does with open updates")
+        }
+        check(PadPart.y.meaning.contains(L10n.t("Updates")) || PadPart.y.meaning.contains("updates"),
+              "and so does Settings' list of every button: \(PadPart.y.meaning)")
+
         if let overlay = tips["overlay"] {
             check(overlay.text(true).contains("L3 + R3"), "PlayStation: the overlay's tip says L3 + R3")
             check(overlay.text(false).contains("LS + RS"), "Xbox: the overlay's tip says LS + RS")

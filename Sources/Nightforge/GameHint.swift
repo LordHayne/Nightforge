@@ -26,7 +26,7 @@ enum GameHint {
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: work)
     }
 
-    private static func make() -> NSPanel {
+    static func make() -> NSPanel {
         let panel = HintPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         // Over the game's full screen, like the overlay, but it lets every click through.
         panel.level = .screenSaver
@@ -68,7 +68,6 @@ private struct HintView: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.night.opacity(0.9)))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.white.opacity(0.12)))
+        .background(GlassBackground(glass: .leaf, shape: RoundedRectangle(cornerRadius: 14, style: .continuous)))  // the in-game menu's glass
     }
 }

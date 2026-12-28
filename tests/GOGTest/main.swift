@@ -550,6 +550,25 @@ struct GOGTest {
               "the game's own folder")
         check(GOGSaves.resolve("<?APPLICATION_SUPPORT?>/x", platform: .windows, installDir: install, windowsUser: user, home: home) == nil,
               "a Mac folder isn't one for a Windows version")
+        // Whose folder: in a prefix from before winecx the player's, until the engine links "crossover" to it.
+        let prefix = FileManager.default.temporaryDirectory.appendingPathComponent("gog-user-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: prefix) }
+        check(GOGSaves.windowsUser(in: prefix, macUser: "me").lastPathComponent == "crossover", "no prefix yet: winecx's name")
+        try? FileManager.default.createDirectory(at: prefix.appendingPathComponent("drive_c/users/me"), withIntermediateDirectories: true)
+        check(GOGSaves.windowsUser(in: prefix, macUser: "me").path == prefix.appendingPathComponent("drive_c/users/me").path, "the player's own folder, not a second one beside it")
+        let store = (try? String(contentsOfFile: "Sources/Nightforge/GOGStore.swift", encoding: .utf8)) ?? ""
+        check(store.contains("windowsUser: GOGSaves.windowsUser(in: Engine.prefix)"), "and the sync goes by it")
+        // What a sync came to: gogdl ends one it left undone like one it did (gogdl 1.4.0, saves.py).
+        let uploaded = "[SAVES] INFO: Local files: 3\n[SAVES] INFO: Uploading files\n[SAVES] INFO: Done\n"
+        check(GOGSaves.synced(status: 0, output: "1766591000.123456", log: uploaded) == .done(1766591000.123456), "a sync that ran: its time for the next one")
+        check(GOGSaves.synced(status: 0, output: "1766591000.5\n", log: "[SAVES] INFO: Nothing to do\n") == .done(1766591000.5), "nothing to do is done too")
+        let conflict = "[SAVES] INFO: Local files: 3\n[SAVES] WARNING: Files in conflict force downloading or uploading of files\n[SAVES] INFO: Done\n"
+        check(GOGSaves.synced(status: 0, output: "1766591000.5", log: conflict) == .conflict(1766591000.5),
+              "changed here and in the cloud: gogdl moved nothing – not a sync that's done")
+        check(GOGSaves.synced(status: 0, output: "[SAVES] WARNING: Files in conflict force downloading or uploading of files\n1766591000.5", log: "")
+              == .conflict(1766591000.5), "the same when its log comes with its answer")
+        check(GOGSaves.synced(status: 1, output: "1766591000.5", log: "") == .failed && GOGSaves.synced(status: 0, output: "", log: uploaded) == .failed
+              && GOGSaves.synced(status: 0, output: "Traceback (most recent call last)", log: "") == .failed, "an error code, or no time: failed")
     }
 
     static func machO() {
@@ -585,6 +604,7 @@ struct GOGTest {
         """
         let state = GOGDL.progress(inLog: running)
         check(state.fraction == 0.125 && state.total == 1_000_000_000, "how far, of how much: \(state)")
+        check(state.fetched == 110 * 1_048_576 && state.written == Int64(119.21 * 1_048_576), "fetched and written so far")
         check(state.speed == 11.5 * 1_048_576 && state.secondsLeft == 70, "speed and time left")
         check(state.exitCode == nil && state.failure == nil && !state.finished, "still running: no verdict yet (a warning isn't one)")
         let done = GOGDL.progress(inLog: running + "\n" + GOGDL.endMark + "0\n")
@@ -592,15 +612,15 @@ struct GOGTest {
         let upToDate = GOGDL.progress(inLog: "[V2] INFO: Nothing to do\n\(GOGDL.endMark)0")
         check(upToDate.finished, "nothing to do is done too")
         let full = GOGDL.progress(inLog: "1.5 GiB 1610612736\nUnable to proceed, Not enough disk space\n\(GOGDL.endMark)2")
-        check(full.exitCode == 2 && full.failure == L10n.t("there isn't enough space on the Mac"), "no room: says so")
+        check(full.exitCode == 2 && full.failure == L10n.t("there isn't enough space"), "no room: says so")
         let failed = GOGDL.progress(inLog: "[GENERIC DOWNLOAD_MANAGER] ERROR: Game doesn't support content system api, unable to proceed using platform osx\n\(GOGDL.endMark)1")
         check(failed.failure == "Game doesn't support content system api, unable to proceed using platform osx", "gogdl's own reason: \(String(describing: failed.failure))")
-        check(GOGDL.progress(inLog: "\(GOGDL.endMark)9").failure == L10n.t("gogdl stopped (code %d)", 9), "no reason given: its code")
+        check(GOGDL.progress(inLog: "\(GOGDL.endMark)9").failure == L10n.t("no reason given (code %d)", 9), "no reason given: its code")
 
         check(GOGStore.updateOutcome(done) == .updated, "an update that finished")
         check(GOGStore.updateOutcome(GOGDL.progress(inLog: "\(GOGDL.endMark)1")) == .skipped(.offline),
               "an update that fetched nothing: the game starts as it is")
-        check(GOGStore.updateOutcome(full) == .failed(L10n.t("there isn't enough space on the Mac")), "no room for the update: the player hears of it")
+        check(GOGStore.updateOutcome(full) == .failed(L10n.t("there isn't enough space")), "no room for the update: the player hears of it")
         let halfway = GOGDL.progress(inLog: running + "\n" + GOGDL.endMark + "1")
         if case .failed = GOGStore.updateOutcome(halfway) {} else { check(false, "an update that stopped halfway doesn't start the game") }
     }
@@ -878,6 +898,29 @@ struct GOGTest {
         await weekLater.refresh()
         check(await asked.urls.filter { $0.contains("gamesdb") }.count == 5, "a week later every product is asked again")
         check(weekLater.catalog.games.count == 2 && weekLater.sync.state == .ok, "with the same library")
+
+        // Another week on: a game known all along gets an answer that says nothing, and one was bought just before GamesDB had it.
+        known.checked = Date().addingTimeInterval(-8 * 86_400)
+        try? JSONEncoder().encode(known).write(to: gogFolder.appendingPathComponent("releases.json"))
+        let oddDay = GOGStore()
+        oddDay.authenticate = store.authenticate
+        let bought = "1777777777"
+        oddDay.fetch = { url, _ in
+            await asked.add(url.absoluteString, token: nil)
+            if url.absoluteString.hasSuffix("/external_releases/1453375253") { return Data("<html>back soon</html>".utf8) }
+            if url.absoluteString == "https://galaxy-library.gog.com/users/4815/releases" {
+                return Data(ownedPage1.replacingOccurrences(of: "\"items\": [", with: "\"items\": [{\"platform_id\": \"gog\", \"external_id\": \"\(bought)\", \"owned\": true}, ").utf8)
+            }
+            guard let answer = answers[url.absoluteString] else { throw GOGFetchError.status(404) }
+            return Data(answer.utf8)
+        }
+        await oddDay.refresh()
+        check(oddDay.catalog.games.map(\.title) == ["Stardew Valley", "The Witcher 3: Wild Hunt"],
+              "a game known from before stays in the library: \(oddDay.catalog.games.map(\.title))")
+        await asked.reset()
+        await oddDay.refresh()
+        let again = await asked.urls.filter { $0.contains("gamesdb") }
+        check(again.count == 1 && again.first?.hasSuffix(bought) == true, "bought on the day of the weekly look: asked again, not only next week (\(again))")
     }
 
     // MARK: - External drives
@@ -900,11 +943,11 @@ struct GOGTest {
         // The game page's question, on the Mac and on a drive.
         var witcher = Game(gameID: .gog("1207664663"), name: "The Witcher 3", bottle: Engine.bottle, steamRoot: Engine.steamRoot,
                            steamExeWindowsPath: "", installDir: GOGDL.windowsGamesDir.appendingPathComponent("W"), sizeOnDisk: 2_000_000)
-        check(witcher.uninstallMessage == L10n.t("This removes the game from your Mac and frees %@. It stays in your %@ library, so you can download it again any time. Saves in its cloud are kept.", Format.bytes(2_000_000), "GOG"),
+        check(witcher.uninstallMessage == L10n.t("This removes the game from your Mac and frees %@. It stays in your %@ library, so you can download it again any time. Saves in its cloud are kept.", Format.bytes(2_000_000), "GOG") + " " + L10n.t("Saves the game keeps in its own folder go with it."),
               "uninstalling names GOG, not Steam: \(witcher.uninstallMessage)")
         witcher = Game(gameID: witcher.gameID, name: witcher.name, bottle: Engine.bottle, steamRoot: Engine.steamRoot,
                        steamExeWindowsPath: "", installDir: onDrive.appendingPathComponent("W"), sizeOnDisk: 2_000_000)
-        check(witcher.uninstallMessage == L10n.t("This removes the game from %@ and frees %@ there. It stays in your %@ library, so you can download it again any time. Saves in its cloud are kept.", "T7", Format.bytes(2_000_000), "GOG"),
+        check(witcher.uninstallMessage == L10n.t("This removes the game from %@ and frees %@ there. It stays in your %@ library, so you can download it again any time. Saves in its cloud are kept.", "T7", Format.bytes(2_000_000), "GOG") + " " + L10n.t("Saves the game keeps in its own folder go with it."),
               "and the drive it's on: \(witcher.uninstallMessage)")
         check(!witcher.inNightforgeFolder, "a game on a drive stays when Nightforge is removed")
 

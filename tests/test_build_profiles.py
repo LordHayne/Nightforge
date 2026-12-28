@@ -160,6 +160,187 @@ class SafetyTests(unittest.TestCase):
                 result = run(folder)
                 self.assertNotEqual(result.returncode, 0, "the workflow stops before anything is proposed")
                 self.assertIn("AssertionError", result.stderr)
+        for rules, stops in [(json.loads((ROOT / "profiles/way-rules.json").read_text()), False),
+                             ({"formatVersion": 1, "changed": "2026-12-13T13:55:28Z", "rules": [{"id": "x", "when": {}, "then": {"first": "dxmt"}}]}, True)]:
+            with self.subTest(way_rules=stops), tempfile.TemporaryDirectory() as folder:
+                folder = pathlib.Path(folder)
+                (folder / "scripts").mkdir()
+                (folder / "profiles").mkdir()
+                (folder / "scripts/build-profiles.py").write_text(SCRIPT.read_text())
+                doc = json.loads((ROOT / "profiles/profiles.json").read_text())
+                doc["wayRules"] = rules
+                (folder / "profiles/profiles.json").write_text(json.dumps(doc))
+                result = run(folder)
+                self.assertEqual(result.returncode != 0, stops, result.stdout + result.stderr)
+
+
+class WayRuleTests(unittest.TestCase):
+    """profiles/way-rules.json goes into the signed list only as the app reads it (WayRule.parse in WayRules.swift)."""
+
+    RULES = ROOT / "profiles" / "way-rules.json"
+
+    @staticmethod
+    def document(*rules, **fields):
+        return {"formatVersion": 1, "changed": "2026-12-13T13:55:28Z", "rules": list(rules)} | fields
+
+    @staticmethod
+    def rule(when, then=None, **fields):
+        return {"id": "x", "when": when, "then": {"first": "dxmt"} if then is None else then} | fields
+
+    def test_the_rules_in_the_repository_go_out(self):
+        document = json.loads(self.RULES.read_text())
+        self.assertEqual(build_profiles.way_rules_problems(document), [])
+        self.assertEqual([r["id"] for r in document["rules"]][:3], ["R1", "R2b", "reflex-module"])
+        reflex = document["rules"][2]
+        self.assertEqual((reflex["when"], reflex["then"]), ({"files": ["GfxPluginNVIDIAReflex.dll"]},
+                                                           {"dllsOff": ["nvapi64", "nvngx"], "on": ["dxmt", "dxvk"]}))
+        self.assertTrue(reflex["measured"]["on"] and reflex["about"], "a remedy rule only with its evidence")
+        r1 = document["rules"][0]
+        self.assertEqual((r1["when"].get("engine"), r1["when"].get("engineFrom"), r1["then"]), ("unreal", "4.26", {"first": "d3dmetal"}),
+                         "R1's bound is data, changed by an update of the list")
+
+    def test_a_stamp_from_date_u(self):
+        stamp = json.loads(self.RULES.read_text())["changed"]
+        self.assertRegex(stamp, r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$")
+        for changed in ("13.12.2026", "2026-12-13", None, 20261213):
+            self.assertTrue(build_profiles.way_rules_problems(self.document(changed=changed)), changed)
+
+    def test_rules_the_app_reads(self):
+        good = [self.rule({"engine": "unreal", "engineFrom": "4.26", "engineBelow": "5", "apisAll": ["d3d12"]}, {"first": "d3dmetal"}),
+                self.rule({"apisAny": ["d3d10", "d3d11"], "apisNone": ["vulkan"], "bits": 32}, {"add": ["wined3d"]}),
+                self.rule({"middleware": ["physx3"], "launcher": "EA app", "d3d12Program": False, "pcgwDirectX": ["11", "12"]},
+                          {"first": "dxvk", "add": ["dxmt"]}, about="a note", measured={"wins": []}),
+                self.rule({"pcgwDirectXNot": ["12"]}),
+                self.rule({"files": ["GfxPluginNVIDIAReflex.dll"]}, {"dllsOff": ["nvapi64", "nvngx"], "on": ["dxmt", "dxvk"]}),
+                self.rule({"files": ["a.dll", "b.dll"], "engine": "unity"}, {"avx": False}),
+                self.rule({"bits": 64}, {"first": "dxvk", "dllsOff": ["nvapi"], "on": ["dxvk"], "avx": False})]
+        self.assertEqual(build_profiles.way_rules_problems(self.document(*[dict(r, id=f"r{i}") for i, r in enumerate(good)])), [])
+        self.assertEqual(build_profiles.way_rules_problems(self.document()), [], "a list without rules")
+
+    def test_what_the_app_would_leave_out_stops_the_build(self):
+        for rule in [self.rule({}), self.rule({"engine": "unreal"}, {}),
+                     self.rule({"engine": "cryengine"}), self.rule({"engine": "unreal", "sourceEngine": 2}),
+                     self.rule({"engineFrom": "4.x"}), self.rule({"engineFrom": 4.26}), self.rule({"engineFrom": "5", "engineBelow": "4.26"}),
+                     self.rule({"apisAll": ["d3d13"]}), self.rule({"apisAll": []}), self.rule({"apisAny": "d3d11"}),
+                     self.rule({"bits": "64"}), self.rule({"bits": True}), self.rule({"bits": 16}),
+                     self.rule({"d3d12Program": 1}), self.rule({"middleware": [""]}), self.rule({"launcher": "x" * 65}),
+                     self.rule({"pcgwDirectXNot": []}),
+                     self.rule({"bits": 64}, {"first": "automatic"}), self.rule({"bits": 64}, {"first": "vkd3d"}),
+                     self.rule({"bits": 64}, {"add": []}), self.rule({"bits": 64}, {"add": ["dxmt", "metal4"]}),
+                     self.rule({"bits": 64}, {"first": "dxmt", "env": {"A": "1"}}),
+                     self.rule({"files": []}, {"avx": False}), self.rule({"files": "a.dll"}, {"avx": False}),
+                     self.rule({"files": ["Plugins/a.dll"]}, {"avx": False}), self.rule({"files": ["*.dll"]}, {"avx": False}),
+                     self.rule({"files": ["a\\b.dll"]}, {"avx": False}), self.rule({"files": ["a.dll"] * 9}, {"avx": False}),
+                     self.rule({"files": ["x" * 65]}, {"avx": False}),
+                     self.rule({"bits": 64}, {"dllsOff": ["nvapi64"]}), self.rule({"bits": 64}, {"dllsOff": ["nvapi64"], "on": []}),
+                     self.rule({"bits": 64}, {"dllsOff": ["nvapi64"], "on": ["metal4"]}),
+                     self.rule({"bits": 64}, {"dllsOff": ["d3d11"], "on": ["dxmt"]}), self.rule({"bits": 64}, {"dllsOff": ["dxgi"], "on": ["dxmt"]}),
+                     self.rule({"bits": 64}, {"dllsOff": ["kernel32"], "on": ["dxmt"]}), self.rule({"bits": 64}, {"dllsOff": ["NVAPI64"], "on": ["dxmt"]}),
+                     self.rule({"bits": 64}, {"dllsOff": ["nvapi64.dll"], "on": ["dxmt"]}), self.rule({"bits": 64}, {"dllsOff": [], "on": ["dxmt"]}),
+                     self.rule({"bits": 64}, {"on": ["dxmt"]}), self.rule({"bits": 64}, {"first": "dxmt", "on": ["dxmt"]}),
+                     self.rule({"bits": 64}, {"avx": True}), self.rule({"bits": 64}, {"avx": 0}), self.rule({"bits": 64}, {"avx": "false"}),
+                     self.rule({"bits": 64}, {"runtimes": ["vcrun2019"]}), self.rule({"bits": 64}, {"avx": False, "runtimes": ["vcrun2019"]}),
+                     self.rule({"bits": 64}, script="rm -rf"), dict(self.rule({"bits": 64}), id="a b"), dict(self.rule({"bits": 64}), id=""),
+                     "R1"]:
+            with self.subTest(rule=str(rule)[:80]):
+                self.assertTrue(build_profiles.way_rules_problems(self.document(rule)))
+        twice = self.rule({"bits": 64})
+        self.assertTrue(build_profiles.way_rules_problems(self.document(twice, twice)), "an id twice")
+        for fields in ({"formatVersion": 2}, {"formatVersion": "1"}, {"formatVersion": True}, {"rules": {}}, {"extra": 1}):
+            with self.subTest(fields=fields):
+                self.assertTrue(build_profiles.way_rules_problems(self.document() | fields))
+        self.assertTrue(build_profiles.way_rules_problems([]))
+
+    def test_the_lists_are_the_apps(self):
+        source = (ROOT / "Sources/Nightforge/WayRules.swift").read_text()
+
+        def swift_list(name):
+            found = re.search(r"static let " + name + r"(?:: \[\w+\])? = \[(.*?)\]", source, re.S)
+            return re.findall(r'"?\.?([A-Za-z0-9]+)"?', found.group(1)) if found else None
+
+        self.assertEqual(swift_list("conditions"), build_profiles.WAY_RULE_CONDITIONS)
+        self.assertEqual(swift_list("actions"), build_profiles.WAY_RULE_ACTIONS)
+        self.assertEqual(set(swift_list("layers")), build_profiles.WAY_RULE_LAYERS)
+        self.assertEqual(swift_list("remedyDlls"), build_profiles.WAY_RULE_REMEDY_DLLS)
+        self.assertIn(f"static let maxFiles = {build_profiles.WAY_RULE_MAX_FILES}", source)
+        self.assertIn(f"static let supportedFormat = {build_profiles.WAY_RULES_FORMAT}", source)
+        analysis = (ROOT / "Sources/Nightforge/GameAnalysis.swift").read_text()
+        apis = re.search(r"enum API: String.*?\{\s*case ([^\n]+)", analysis, re.S).group(1)
+        self.assertEqual({a.strip() for a in apis.split(",")}, build_profiles.WAY_RULE_APIS)
+        engines = re.search(r"enum GameEngine: String.*?\{\s*case ([^\n]+)", analysis, re.S).group(1)
+        self.assertEqual({e.strip() for e in engines.split(",")}, build_profiles.WAY_RULE_ENGINES)
+
+    def test_the_builder_puts_them_into_the_list_and_refuses_broken_ones(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = pathlib.Path(folder)
+            (root / "umu/gamefixes-steam").mkdir(parents=True)
+            (root / "mac.json").write_text(json.dumps({"games": {}}))
+            command = [sys.executable, "-I", str(SCRIPT), str(root / "umu"), "--mac", str(root / "mac.json"), "--out", str(root / "out.json")]
+            subprocess.run(command, check=True, capture_output=True)
+            self.assertEqual(json.loads((root / "out.json").read_text())["wayRules"], json.loads(self.RULES.read_text()),
+                             "profiles/way-rules.json as it is")
+            (root / "rules.json").write_text(json.dumps(self.document(self.rule({"engine": "unreal"}, {"first": "vkd3d"}))))
+            (root / "out.json").unlink()
+            result = subprocess.run(command + ["--way-rules", str(root / "rules.json")], capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("way rules", result.stderr)
+            self.assertFalse((root / "out.json").exists(), "nothing written")
+            (root / "rules.json").write_text("{")
+            self.assertNotEqual(subprocess.run(command + ["--way-rules", str(root / "rules.json")], capture_output=True).returncode, 0)
+
+
+class FileDetectionListTests(unittest.TestCase):
+    """profiles/file-detection.json goes into the signed list as "fileDetection", checked as the app reads it (FileDetection.parse)."""
+
+    FILE = ROOT / "profiles" / "file-detection.json"
+
+    def command(self, root):
+        (root / "umu/gamefixes-steam").mkdir(parents=True)
+        (root / "mac.json").write_text(json.dumps({"games": {}}))
+        return [sys.executable, "-I", str(SCRIPT), str(root / "umu"), "--mac", str(root / "mac.json"), "--out", str(root / "out.json")]
+
+    def test_the_file_in_the_repository_goes_out(self):
+        self.assertEqual(build_profiles.file_detection_problems(json.loads(self.FILE.read_text())), [])
+
+    def test_the_builder_puts_it_into_the_list_with_its_licence(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = pathlib.Path(folder)
+            subprocess.run(self.command(root), check=True, capture_output=True)
+            made = json.loads((root / "out.json").read_text())
+            self.assertEqual(made["fileDetection"], json.loads(self.FILE.read_text()), "profiles/file-detection.json as it is")
+            licence = (ROOT / "profiles/LICENSE-filedetectionrulesets").read_text()
+            self.assertEqual(made["fileDetectionLicense"], licence)
+            self.assertIn("MIT License", made["fileDetectionLicense"])
+            self.assertEqual(made["sources"]["file-detection"]["license"], "MIT")
+
+    def test_what_the_app_would_refuse_stops_the_build(self):
+        good = json.loads(self.FILE.read_text())
+        broken = {
+            "unsafe pattern": lambda d: d["antiCheat"][0].update(patterns=["(a+)+$"]),
+            "newer format": lambda d: d.update(formatVersion=2),
+            "too many rules": lambda d: d["antiCheat"].extend({"name": f"G{i}", "patterns": [f"x{i}"]} for i in range(201)),
+            "name twice": lambda d: d["antiCheat"].append(dict(d["antiCheat"][0])),
+            "bad name": lambda d: d["launcher"][0].update(name="a b"),
+            "no patterns": lambda d: d["launcher"][0].update(patterns=[]),
+            "section missing": lambda d: d.pop("launcher"),
+            "too big": lambda d: d.update(pad="x" * (256 << 10)),
+            "no commit": lambda d: d["source"].update(commit="main"),
+        }
+        for what, change in broken.items():
+            with self.subTest(what), tempfile.TemporaryDirectory() as folder:
+                root = pathlib.Path(folder)
+                document = json.loads(json.dumps(good))
+                change(document)
+                self.assertTrue(build_profiles.file_detection_problems(document), what)
+                (root / "fd.json").write_text(json.dumps(document))
+                result = subprocess.run(self.command(root) + ["--file-detection", str(root / "fd.json")], capture_output=True, text=True)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("file detection", result.stderr)
+                self.assertFalse((root / "out.json").exists(), "nothing written")
+        with tempfile.TemporaryDirectory() as folder:
+            root = pathlib.Path(folder)
+            (root / "fd.json").write_text("{")
+            self.assertNotEqual(subprocess.run(self.command(root) + ["--file-detection", str(root / "fd.json")], capture_output=True).returncode, 0)
 
 
 class FileRuleTests(unittest.TestCase):
@@ -196,6 +377,47 @@ class FileRuleTests(unittest.TestCase):
         for bad in ({**ok, "section": "Video]\n[Other"}, {**ok, "values": {"a=b": "1"}}, {**ok, "values": {"k": "1\nx=2"}},
                     {**ok, "values": {}}, {**ok, "root": None}, {**ok, "path": "/etc/x.ini"}, {**ok, "section": ""}):
             self.assertFalse(build_profiles.ini_settings_allowed([bad]), bad)
+
+    def test_starting_values(self):
+        """iniSettings with "once": written a single time before a game's first start (StartingValues in the app)."""
+        ok = {"root": "GameInstall", "path": "settings.ini", "section": "Settings", "once": True,
+              "values": {"PresetQuality": "High", "FrameRateLimit": "{frameLimit}"},
+              "untouched": {"PresetQuality": "Low"}, "mac": {"chip": 5, "gpuCores": 16, "memoryGB": 24, "maxScreenPixels": 2073600}}
+        plain = {"root": "WinAppDataLocal", "path": "Sega/SonicMania/Settings.ini", "section": "Video", "values": {"windowed": "n"}}
+        self.assertTrue(build_profiles.ini_settings_allowed([ok, plain]))
+        self.assertTrue(build_profiles.ini_settings_allowed([{**ok, "root": "gameinstall"}]))
+        self.assertTrue(build_profiles.ini_settings_allowed([{k: v for k, v in ok.items() if k not in ("untouched", "mac")}]))
+        self.assertTrue(build_profiles.ini_settings_allowed([{**plain, "once": False}, {**plain, "values": {"guid": "{0A1B}", "text": "a {b} c"}}]))
+        # After a slow session (SlowPlay in the app).
+        self.assertTrue(build_profiles.ini_settings_allowed([{**ok, "whenSlow": True}, {**ok, "whenSlow": False}]))
+        for bad in (
+                {**ok, "whenSlow": 1}, {**ok, "whenSlow": "yes"}, {**ok, "whenSlow": True, "untouched": None},
+                {**plain, "whenSlow": True},
+                # Nightforge up to 0.3.7 would set these at every start: it knows the root and not "once".
+                {**ok, "root": "WinAppDataLocal"}, {**plain, "once": True},
+                {**ok, "once": "yes"}, {**ok, "once": 1},
+                # What belongs to starting values, on an entry set at every start.
+                {**plain, "values": {"limit": "{frameLimit}"}}, {**plain, "untouched": {"windowed": "y"}}, {**plain, "mac": {"chip": 5}},
+                {**ok, "once": False},
+                # A name in braces the app doesn't know switches the entry off there.
+                {**ok, "values": {"FrameRateLimit": "{framelimit}"}}, {**ok, "values": {"x": "{screenRate}"}}, {**ok, "values": {"x": "{}"}},
+                {**ok, "untouched": {}}, {**ok, "untouched": {"a=b": "1"}}, {**ok, "untouched": {"k": "1\nx=2"}}, {**ok, "untouched": ["Low"]},
+                {**ok, "mac": {}}, {**ok, "mac": {"cores": 16}}, {**ok, "mac": {"gpuCores": "16"}}, {**ok, "mac": {"gpuCores": 0}},
+                {**ok, "mac": {"memoryGB": 24.0}}, {**ok, "mac": {"chip": True}}, {**ok, "mac": [5, 16, 24]},
+                {**ok, "mac": {"maxScreenPixels": 0}}, {**ok, "mac": {"maxScreenPixels": "1920x1080"}}):
+            self.assertFalse(build_profiles.ini_settings_allowed([bad]), bad)
+
+    def test_starting_values_names_match_the_app(self):
+        """What the app fills in and what it reads of a Mac, by the names in its sources."""
+        source = (ROOT / "Sources" / "Nightforge" / "StartingValues.swift").read_text()
+        for placeholder in build_profiles.INI_PLACEHOLDERS:
+            self.assertIn(f'= "{placeholder}"', source, placeholder)
+        profiles = (ROOT / "Sources" / "Nightforge" / "Profiles.swift").read_text()
+        needs = profiles[profiles.index("struct MacNeeds"):]
+        needs = needs[:needs.index("}")]
+        self.assertEqual(set(re.findall(r"var (\w+): Int\?", needs)), set(build_profiles.INI_MAC_NEEDS))
+        self.assertEqual({"once", "untouched", "mac", "whenSlow"},
+                         set(re.findall(r"var (\w+):", profiles[profiles.index("struct IniSetting"):profiles.index("struct MacNeeds")])))
 
     def test_resolution(self):
         fields = {"root": "WinAppDataLocal", "path": "2K Games/Mafia II/Saves/videoconfig.cfg",
@@ -378,6 +600,17 @@ class AntiCheatTests(unittest.TestCase):
             "epic.0ad0": {"name": "Wildgate", "antiCheatOnline": ["Easy Anti-Cheat"], "steam": "3504780"},
         })
 
+    def test_an_epic_game_that_only_exists_online_stays_a_full_block(self):
+        # Fortnite is "Supported" with Easy Anti-Cheat now: online-only for a game with an offline mode, but Fortnite has none.
+        blocks = build_profiles.epic_anticheat_blocks([
+            {"name": "Fortnite", "status": "Supported", "anticheats": ["Easy Anti-Cheat"], "storeIds": {"epic": {"namespace": "fn"}}},
+            {"name": "Back 4 Blood", "status": "Supported", "anticheats": ["Easy Anti-Cheat"], "storeIds": {"epic": {"namespace": "57df"}}},
+        ])
+        self.assertEqual(blocks, {
+            "epic.fn": {"name": "Fortnite", "antiCheat": ["Easy Anti-Cheat"]},
+            "epic.57df": {"name": "Back 4 Blood", "antiCheatOnline": ["Easy Anti-Cheat"]},
+        })
+
     def test_running_loses_online_play_through_a_linux_module_too(self):
         # "Running" under Proton with Easy Anti-Cheat or BattlEye means through their Linux module as
         # well; "Planned" doesn't run there yet.
@@ -427,7 +660,38 @@ class AntiCheatTests(unittest.TestCase):
         self.assertEqual(blocks, {
             "2183900": {"name": "Warhammer 40,000: Space Marine 2", "antiCheat": ["Easy Anti-Cheat"]},
             "3405690": {"name": "EA SPORTS FC™ 26", "antiCheat": ["EA anticheat"]},
+            "730": {"name": "Counter-Strike 2", "antiCheat": ["VAC"]},
         })
+
+    def test_every_listed_game_is_in_the_index_whatever_its_status(self):
+        """The app's index (ProfileStore.antiCheatListed): a game AreWeAntiCheatYet has as running gets no profile, and its
+        files mustn't block it (AntiCheatWay.listsKnow). Steam by app ID, also by name; Epic by namespace."""
+        listed = build_profiles.anticheat_listed([
+            {"name": "Marvel Rivals", "status": "Running", "anticheats": ["NetEase Anti-Cheat Expert"], "storeIds": {"steam": "2767030"}},
+            {"name": "PUBG", "status": "Broken", "anticheats": ["BattlEye"], "storeIds": {"steam": "578080"}},
+            {"name": "Fortnite", "status": "Supported", "anticheats": ["Easy Anti-Cheat"],
+             "storeIds": {"epic": {"namespace": "fn", "slug": "fortnite"}}},
+            {"name": "Destiny 2", "status": "Denied", "anticheats": ["BattlEye"], "storeIds": {}},
+            {"name": "Nowhere", "status": "Running", "anticheats": ["EQU8"], "storeIds": {"epic": {"namespace": "../x"}}},
+        ], {"destiny 2": "1085660"})
+        self.assertEqual(listed, ["578080", "1085660", "2767030", "epic.fn"])
+
+    def test_only_counter_strike_2_is_marked_for_vac(self):
+        """VAC alone is harmless everywhere but Counter-Strike 2 (Steam app 730): there a player can't join a server."""
+        blocks = build_profiles.anticheat_blocks([
+            {"name": "Counter-Strike 2", "slug": "cs2", "status": "Supported", "anticheats": ["VAC"], "storeIds": {"steam": "730"}},
+            {"name": "Team Fortress 2", "slug": "tf2", "status": "Supported", "anticheats": ["VAC"], "storeIds": {"steam": "440"}},
+        ])
+        self.assertEqual(blocks, {"730": {"name": "Counter-Strike 2", "antiCheat": ["VAC"]}})
+
+    def test_the_app_blocks_the_same_vac_games(self):
+        """The app keeps the same set (ProfileStore.blockedDespiteVAC) for a list that came before it (the one of 5.12.2026
+        doesn't block Counter-Strike 2): both sides say the same app IDs, and the block it makes is the list's ("VAC")."""
+        source = (ROOT / "Sources/Nightforge/Profiles.swift").read_text()
+        found = re.search(r"static let blockedDespiteVAC: Set<Int> = \[([^\]]*)\]", source)
+        self.assertIsNotNone(found, "ProfileStore.blockedDespiteVAC is no longer in Profiles.swift")
+        self.assertEqual(set(re.findall(r"\d+", found.group(1))), build_profiles.BLOCKED_DESPITE_VAC)
+        self.assertIn('AntiCheatBlock(antiCheat: ["VAC"]', source)
 
     def test_geforce_now_ids_come_from_the_file_kept_by_hand(self):
         good = {"from": "2026-11-15", "ids": {"1085660": "d176d1e5-2f3a-4b5c-8d9e-0123456789ab",

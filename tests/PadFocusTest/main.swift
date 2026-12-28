@@ -1,6 +1,7 @@
 // Checks PadFocus: entering, moving by position, adjusting, and staying in its own window:
 // tests/PadFocusTest/run.sh
 import AppKit
+import Combine
 import SwiftUI
 
 @main
@@ -57,8 +58,30 @@ struct PadFocusTest {
         check(focus.focusedItem(in: other) == nil, "focus in one window isn't focus in another")
         focus.clear()
         check(focus.move(dx: 0, dy: 1, in: window) && focus.focused == "top.left", "any other way enters at the top left")
+        // The highlight's id left behind by a control that is gone (24.12.2026: the bar named a B that did nothing).
+        focus.focus("dialog.gone")
+        check(focus.focused != nil && !focus.stands(in: window), "an id with no control: the highlight stands nowhere")
+        focus.dropLost()
+        check(focus.focused == nil, "… and is dropped")
+        focus.focus("top.left")
+        focus.dropLost()
+        check(focus.stands(in: window) && !focus.stands(in: other) && !focus.stands(in: nil), "one in its window stays, and stands only there")
+        // SwiftUI takes a window's views down and calls this in the middle of it: nothing may be published in there, or macOS 26
+        // ends the app (GitHub's run of 28.12.2026).
+        var told = 0
+        let listener = focus.objectWillChange.sink { told += 1 }
         focus.unregister("top.left", view: views[0])
-        check(focus.focused == nil, "a control that goes away takes the highlight with it")
+        check(told == 0 && focus.focusedItem(in: window) == nil && !focus.stands(in: window), "a control that goes away: nothing is told yet, the highlight stands nowhere")
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        check(focus.focused == nil && told == 1, "… and a moment later it takes the highlight with it")
+        // Put somewhere meanwhile, on a control that is still to come too: it stays there.
+        focus.focus("options")
+        focus.unregister("options", view: views.first { focus.focusedItem(in: window)?.view === $0 }!)
+        focus.focus("to.come")
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        check(focus.focused == "to.come", "the highlight already put elsewhere stays: \(focus.focused ?? "nil")")
+        listener.cancel()
+        focus.clear()
 
         // A dialog: the highlight starts on its default answer (Keep), not on the × at the top.
         let dialog = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 240), styleMask: [.titled], backing: .buffered, defer: false)
@@ -94,6 +117,8 @@ struct PadFocusTest {
         scrolling()
         levels()
 
+        following()
+        goingAway()
         print(failures == 0 ? "✓ PadFocus" : "\(failures) failed")
         exit(failures == 0 ? 0 : 1)
     }
@@ -205,6 +230,134 @@ extension PadFocusTest {
     }
 }
 
+extension PadFocusTest {
+    /// A list longer than its window, a button below it, and a page with a long text between two controls: the highlight
+    /// reaches everything, and what scrolls follows (24.12.2026: Settings' lower rows only came with the right stick).
+    @MainActor
+    static func following() {
+        struct List: View {
+            var body: some View {
+                VStack(spacing: 0) {
+                    ScrollView(.vertical) {
+                        VStack(spacing: 10) {
+                            ForEach(1..<21) { row in
+                                Text("Row \(row)").frame(width: 400, height: 50).padFocus("list.\(row)", activate: {})
+                            }
+                            Color.clear.frame(width: 400, height: 1_200)
+                            Text("Last").frame(width: 400, height: 50).padFocus("list.last", activate: {})
+                        }
+                    }
+                    Text("Done").frame(width: 400, height: 40).padFocus("list.done", activate: {})
+                }
+                .frame(width: 600, height: 400)
+            }
+        }
+        let window = NSWindow(contentRect: NSRect(x: -6_000, y: -6_000, width: 600, height: 400), styleMask: [.borderless],
+                              backing: .buffered, defer: false)
+        window.contentView = NSHostingView(rootView: List())
+        window.orderFrontRegardless()
+        func wait(_ seconds: Double = 0.4) { RunLoop.main.run(until: Date().addingTimeInterval(seconds)) }
+        wait(0.3)
+        let focus = PadFocus.shared
+        focus.clear()
+        /// The highlighted control is in sight, with room to the list's edge unless it's the list's first or last.
+        func inSight() -> Bool {
+            guard let id = focus.focused, let frame = focus.frames(in: window)[id] else { return false }
+            return id == "list.done" || (frame.minY >= 40 - 0.5 && frame.maxY <= 400.5)
+        }
+        focus.move(dx: 0, dy: 1, in: window)
+        check(focus.focused == "list.1", "the list starts at its first row: \(focus.focused ?? "nil")")
+        for row in 2...12 {
+            focus.move(dx: 0, dy: 1, in: window)
+            wait()
+            check(focus.focused == "list.\(row)" && inSight(), "down to row \(row), and the list follows: \(focus.focused ?? "nil")")
+        }
+        let last = focus.frames(in: window)["list.12"] ?? .zero
+        check(last.minY >= 40 + 40, "… with room to the edge: \(last.minY)")
+        for _ in 13...20 { focus.move(dx: 0, dy: 1, in: window) }
+        wait()
+        check(focus.focused == "list.20" && inSight(), "a stick held down doesn't lose its place while it scrolls: \(focus.focused ?? "nil")")
+        var steps = 0
+        while focus.focused == "list.20", steps < 12 { focus.move(dx: 0, dy: 1, in: window); wait(); steps += 1 }
+        check(focus.focused == "list.last" && inSight() && steps > 1, "past a long text it scrolls on first, then reaches the next: \(focus.focused ?? "nil"), \(steps) steps")
+        focus.move(dx: 0, dy: 1, in: window)
+        check(focus.focused == "list.done", "at the list's end on to the button below it: \(focus.focused ?? "nil")")
+        focus.move(dx: 0, dy: -1, in: window)
+        wait()
+        check(focus.focused == "list.last", "and back up into it: \(focus.focused ?? "nil")")
+        focus.focus("list.12")
+        focus.reveal("list.12")
+        wait()
+        for row in stride(from: 11, through: 1, by: -1) {
+            focus.move(dx: 0, dy: -1, in: window)
+            wait(0.35)
+            check(focus.focused == "list.\(row)" && inSight(), "up to row \(row): \(focus.focused ?? "nil")")
+        }
+        // Settings' forms build their rows as they come into sight: the ones further down don't exist yet.
+        struct Rows: View {
+            var body: some View {
+                Form {
+                    ForEach(1..<41) { row in
+                        LabeledContent("Row \(row)") { Button("Press") {}.padFocus("form.\(row)", activate: {}) }
+                    }
+                }
+                .formStyle(.grouped)
+                .frame(width: 600, height: 400)
+            }
+        }
+        window.contentView = NSHostingView(rootView: Rows())
+        wait()
+        focus.clear()
+        focus.move(dx: 0, dy: 1, in: window)
+        var row = 1, stuck = 0
+        while row < 40, stuck < 3 {
+            focus.move(dx: 0, dy: 1, in: window)
+            wait(0.7)
+            let now = focus.focused.flatMap { Int($0.dropFirst(5)) } ?? 0
+            check(now == row + 1 || now == row, "down a form goes row by row: from \(row) to \(focus.focused ?? "nil")")
+            stuck = now == row ? stuck + 1 : 0
+            row = max(row, now)
+        }
+        check(row == 40, "… to its last row, built or not: \(row)")
+        focus.clear()
+        window.orderOut(nil)
+    }
+}
+
 final class FlippedView: NSView {
     override var isFlipped: Bool { true }
+}
+
+extension PadFocusTest {
+    /// A window's views go with the highlight still on a control among them that watches it, as a dialog's button does.
+    @MainActor static func goingAway() {
+        struct Dialog: View {
+            var body: some View {
+                Button("Play") {}.padFocus("dialog.play", preferred: true, activate: {}).frame(width: 300, height: 200)
+            }
+        }
+        let focus = PadFocus.shared
+        focus.clear()
+        let window = NSWindow(contentRect: NSRect(x: -6_000, y: -6_000, width: 300, height: 200), styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        var told = 0
+        weak var gone: NSView?
+        var listener: AnyCancellable?
+        autoreleasepool {
+            let content = NSHostingView(rootView: Dialog())
+            window.contentView = content
+            window.orderFrontRegardless()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+            check(focus.move(dx: 0, dy: 1, in: window) && focus.focused == "dialog.play", "the highlight stands in the window that goes: \(focus.focused ?? "nil")")
+            RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+            gone = content
+            listener = focus.objectWillChange.sink { if Thread.callStackSymbols.contains(where: { $0.contains("dismantleNSView") }) { told += 1 } }
+            window.orderOut(nil)
+            window.contentView = nil
+        }
+        for _ in 0..<40 where gone != nil || focus.focused != nil { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+        check(gone == nil, "its views are really gone")
+        check(told == 0 && focus.focused == nil, "a window taken down under the highlight: told \(told) times in the middle of it, left on \(focus.focused ?? "nothing")")
+        listener?.cancel()
+    }
 }

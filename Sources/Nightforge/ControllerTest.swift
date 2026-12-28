@@ -169,11 +169,11 @@ struct ControllerTestView: View {
             }
             if let battery = tester.battery {
                 Text("·").foregroundStyle(Color.white.opacity(0.2))
-                Text(L10n.t("Battery %ld %%", Int((battery * 100).rounded()))).foregroundStyle(Theme.muted.opacity(0.85))
+                Text(L10n.t("Battery %ld%%", Int((battery * 100).rounded()))).foregroundStyle(Theme.muted.opacity(0.85))
             }
         }
         .font(size: 12, weight: .semibold).monospacedDigit()
-        .foregroundStyle(done ? Theme.runsGreat : Theme.muted.opacity(0.85))
+        .foregroundStyle(Theme.muted.or(Theme.runsGreat, when: done).opacity(done ? 1 : 0.85))
         .padding(.top, 4)
     }
 
@@ -231,6 +231,7 @@ private struct ShoulderChips: View {
 private struct MeaningPill: View {
     let part: PadPart
     let layout: PadLayout
+    @Environment(\.onDialogGlass) private var dialog
 
     var body: some View {
         HStack(spacing: 12) {
@@ -247,7 +248,7 @@ private struct MeaningPill: View {
                     .frame(minWidth: 28, minHeight: 28)
                     .background(Theme.sodium, in: Capsule())
             }
-            Text("\(Text(L10n.t("In Nightforge:")).foregroundColor(Theme.muted)) \(Text(part.meaning).foregroundColor(Theme.ink))")
+            Text("\(Text(L10n.t("In Nightforge:")).foregroundStyle(Theme.muted.color(dialog: dialog))) \(Text(part.meaning).foregroundColor(Theme.ink))")
                 .font(size: 14, weight: .medium)
                 .lineLimit(1)
         }

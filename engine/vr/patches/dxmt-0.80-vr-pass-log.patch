@@ -1,0 +1,546 @@
+Nightforge VR prototype: what each pass of a frame costs on the GPU
+
+With DXMT_NF_PASS_LOG=1 every render, compute and blit pass gets GPU timestamps at its stage
+boundaries (Metal counter sample buffers), and every five seconds the log gets one line per pass
+of a frame: its place in the frame (counted from the last Present), its target, and the time of
+its vertex and fragment stage. A second line per render pass gives its draw calls a frame and the
+shaders they use, by the names DXMT gives their Metal functions (vs_/ps_, the first eight digits
+of the SHA-1 of the Direct3D bytecode, the variant). All of it sits on the Metal side
+(winemetal.so). Without the variable nothing changes. Measuring only; local testing.
+engine/vr/pass-lines.py reads the lines.
+
+--- a/src/winemetal/unix/winemetal_unix.c
++++ b/src/winemetal/unix/winemetal_unix.c
+@@ -14,7 +14,390 @@
+ #define WINEMETAL_API
+ #include "../winemetal_thunks.h"
+ #include "../airconv_thunks.h"
++
++/*
++ * Nightforge VR pass log (measuring only, local testing): with DXMT_NF_PASS_LOG=1 every render,
++ * compute and blit pass gets GPU timestamps at its stage boundaries, and every five seconds the
++ * log says what each pass of a frame cost on the GPU. A pass is told apart by its place in the
++ * frame (counted from the last Present), its kind and its target. Without the variable nothing
++ * changes.
++ */
++#include <os/lock.h>
++#include <time.h>
++#include <unistd.h>
++
++#define NF_PASS_SAMPLES 2048 /* timestamps per command buffer: 16 KB, Metal allows 32 KB */
++#define NF_PASS_MAX 512      /* passes per command buffer */
++#define NF_PASS_KEYS 1024
++#define NF_PASS_POOL 32
++#define NF_PASS_USES 6       /* pipeline states told apart per pass */
++
++struct nf_pass { /* no padding: compared with memcmp */
++  uint16_t ordinal;
++  uint8_t kind; /* 0 render, 1 compute, 2 blit */
++  uint8_t colors, samples, array_length, load, store;
++  uint16_t color_format, depth_format;
++  uint32_t width, height;
++};
++
++struct nf_pass_use {
++  const char *label; /* the pipeline state's shaders, kept for good */
++  uint64_t draws;
++};
++
++struct nf_pass_sum {
++  struct nf_pass pass;
++  uint64_t count, vertex, fragment, draws;
++  struct nf_pass_use uses[NF_PASS_USES + 2];
++};
++
++@interface NFPassLogState : NSObject {
++@public
++  id<MTLCounterSampleBuffer> samples;
++  uint32_t used, count;
++  struct nf_pass passes[NF_PASS_MAX];
++  uint32_t first_sample[NF_PASS_MAX];
++  uint32_t draws[NF_PASS_MAX];
++  struct nf_pass_use uses[NF_PASS_MAX][NF_PASS_USES];
++}
++@end
++
++/* Goes with a render encoder: which pass its draws belong to, and the pipeline state in use. */
++@interface NFPassRef : NSObject {
++@public
++  NFPassLogState *state;
++  uint32_t index;
++  const char *label;
++}
++@end
++
++@implementation NFPassLogState
++- (void)dealloc {
++  [samples release];
++  [super dealloc];
++}
++@end
++
++@implementation NFPassRef
++- (void)dealloc {
++  [state release];
++  [super dealloc];
++}
++@end
++
++static os_unfair_lock nf_lock = OS_UNFAIR_LOCK_INIT;
++static id<MTLCounterSampleBuffer> nf_pool[NF_PASS_POOL];
++static uint32_t nf_pool_count, nf_pool_made;
++static struct nf_pass_sum nf_sums[NF_PASS_KEYS];
++static uint32_t nf_sum_count;
++static uint64_t nf_unsampled, nf_bad, nf_window_wall, nf_window_gpu;
++static _Atomic uint32_t nf_ordinal;
++static _Atomic uint64_t nf_frames, nf_passes_total;
++static char nf_state_key, nf_ref_key, nf_pso_key;
++
++/* A pipeline state is told by its shaders: DXMT names a function after the hash of its Direct3D
++   bytecode (vs_<hash>_<variant>, ps_<hash>_<variant>). */
++static void
++nf_pass_log_name_pso(id pso, id<MTLFunction> vertex, id<MTLFunction> fragment) {
++  if (!pso)
++    return;
++  NSString *label = [NSString stringWithFormat:@"%@+%@", vertex.name ?: @"-", fragment.name ?: @"-"];
++  char *copy = strdup(label.UTF8String); /* never freed: the sums point at it */
++  objc_setAssociatedObject(pso, &nf_pso_key, [NSValue valueWithPointer:copy], OBJC_ASSOCIATION_RETAIN);
++}
++
++static void
++nf_pass_log_pso(NFPassRef *ref, id pso) {
++  NSValue *name = objc_getAssociatedObject(pso, &nf_pso_key);
++  ref->label = name ? (const char *)name.pointerValue : "unnamed";
++}
++
++static void
++nf_pass_log_draw(NFPassRef *ref) {
++  NFPassLogState *state = ref->state;
++  struct nf_pass_use *uses = state->uses[ref->index];
++  state->draws[ref->index]++;
++  for (unsigned i = 0; i < NF_PASS_USES; i++) {
++    if (!uses[i].label || uses[i].label == ref->label) {
++      uses[i].label = ref->label;
++      uses[i].draws++;
++      return;
++    }
++  }
++}
++
++static int
++nf_pass_log_enabled(void) {
++  static int enabled = -1;
++  if (enabled < 0) {
++    const char *value = getenv("DXMT_NF_PASS_LOG");
++    enabled = value && !strcmp(value, "1");
++  }
++  return enabled;
++}
++
++static void
++nf_pass_log_frame(void) {
++  atomic_store(&nf_ordinal, 0);
++  atomic_fetch_add(&nf_frames, 1);
++}
++
++static id<MTLCounterSampleBuffer>
++nf_take_samples(id<MTLDevice> device) {
++  id<MTLCounterSampleBuffer> samples = nil;
++  int make = 0;
++  os_unfair_lock_lock(&nf_lock);
++  if (nf_pool_count)
++    samples = nf_pool[--nf_pool_count];
++  else if (nf_pool_made < NF_PASS_POOL) {
++    nf_pool_made++;
++    make = 1;
++  }
++  os_unfair_lock_unlock(&nf_lock);
++  if (make) {
++    MTLCounterSampleBufferDescriptor *desc = [[MTLCounterSampleBufferDescriptor alloc] init];
++    for (id<MTLCounterSet> set in [device counterSets])
++      if ([set.name isEqualToString:MTLCommonCounterSetTimestamp])
++        desc.counterSet = set;
++    desc.sampleCount = NF_PASS_SAMPLES;
++    desc.storageMode = MTLStorageModeShared;
++    NSError *error = nil;
++    if (desc.counterSet)
++      samples = [device newCounterSampleBufferWithDescriptor:desc error:&error];
++    [desc release];
++  }
++  return samples;
++}
++
++static int
++nf_pass_cmp(const void *a, const void *b) {
++  const struct nf_pass_sum *x = a, *y = b;
++  if (x->pass.ordinal != y->pass.ordinal)
++    return x->pass.ordinal < y->pass.ordinal ? -1 : 1;
++  return memcmp(&x->pass, &y->pass, sizeof(x->pass));
++}
++
++/* A command buffer is through the GPU: its passes' times go into the sums, and every five seconds
++   the sums go into the log, per frame. */
++static void
++nf_pass_log_done(NFPassLogState *state, id<MTLDevice> device) {
++  NSData *data = state->used ? [state->samples resolveCounterRange:NSMakeRange(0, state->used)] : nil;
++  const MTLCounterResultTimestamp *stamps =
++      data.length >= state->used * sizeof(MTLCounterResultTimestamp) ? data.bytes : NULL;
++  char *report = NULL;
++  size_t length = 0;
++
++  os_unfair_lock_lock(&nf_lock);
++  for (uint32_t i = 0; i < state->count; i++) {
++    struct nf_pass_sum *sum = NULL;
++    for (uint32_t k = 0; k < nf_sum_count && !sum; k++)
++      if (!memcmp(&nf_sums[k].pass, &state->passes[i], sizeof(struct nf_pass)))
++        sum = &nf_sums[k];
++    if (!sum) {
++      if (nf_sum_count == NF_PASS_KEYS) {
++        nf_unsampled++;
++        continue;
++      }
++      sum = &nf_sums[nf_sum_count++];
++      memset(sum, 0, sizeof(*sum));
++      sum->pass = state->passes[i];
++    }
++    sum->count++;
++    sum->draws += state->draws[i];
++    for (unsigned u = 0; u < NF_PASS_USES && state->uses[i][u].label; u++) {
++      for (unsigned v = 0; v < NF_PASS_USES + 2; v++) {
++        if (!sum->uses[v].label || sum->uses[v].label == state->uses[i][u].label) {
++          sum->uses[v].label = state->uses[i][u].label;
++          sum->uses[v].draws += state->uses[i][u].draws;
++          break;
++        }
++      }
++    }
++    if (!stamps) {
++      nf_bad++;
++      continue;
++    }
++    const MTLCounterResultTimestamp *at = stamps + state->first_sample[i];
++    uint32_t pairs = state->passes[i].kind == 0 ? 2 : 1;
++    for (uint32_t pair = 0; pair < pairs; pair++) {
++      uint64_t start = at[2 * pair].timestamp, end = at[2 * pair + 1].timestamp;
++      if (!start || !end || start == MTLCounterErrorValue || end == MTLCounterErrorValue || end < start)
++        nf_bad++;
++      else if (pairs == 2 && pair == 0)
++        sum->vertex += end - start;
++      else
++        sum->fragment += end - start;
++    }
++  }
++  if (state->samples && nf_pool_count < NF_PASS_POOL) {
++    nf_pool[nf_pool_count++] = state->samples;
++    state->samples = nil;
++  }
++
++  uint64_t wall = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
++  if (!nf_window_wall || wall - nf_window_wall >= 5000000000ull) {
++    /* GPU timestamps have their own unit: two samples of both clocks give it. */
++    MTLTimestamp cpu = 0, gpu = 0;
++    [device sampleTimestamps:&cpu gpuTimestamp:&gpu];
++    if (nf_window_wall) {
++      double seconds = (wall - nf_window_wall) * 1e-9;
++      double tick_ns = gpu > nf_window_gpu ? (double)(wall - nf_window_wall) / (double)(gpu - nf_window_gpu) : 1.0;
++      uint64_t frames = atomic_exchange(&nf_frames, 0), passes = atomic_exchange(&nf_passes_total, 0);
++      double per = frames ? (double)frames : 1.0; /* a game that never presents: per period */
++      double to_ms = tick_ns * 1e-6 / per;
++      size_t room = 512 + 1400 * (size_t)nf_sum_count;
++      qsort(nf_sums, nf_sum_count, sizeof(nf_sums[0]), nf_pass_cmp);
++      report = malloc(room);
++      if (report) {
++        length = snprintf(
++            report, room,
++            "[nightforge-vr] passes: %.1f s, %llu frames, %.1f passes a frame, %llu unsampled, %llu bad "
++            "timestamps, 1 tick = %.3f ns\n",
++            seconds, (unsigned long long)frames, passes / per, (unsigned long long)nf_unsampled,
++            (unsigned long long)nf_bad, tick_ns
++        );
++        for (uint32_t k = 0; k < nf_sum_count && room - length > 1400; k++) {
++          const struct nf_pass_sum *sum = &nf_sums[k];
++          const struct nf_pass *pass = &sum->pass;
++          if (pass->kind == 0)
++            length += snprintf(
++                report + length, room - length,
++                "[nightforge-vr] pass %03u render %ux%u c%ux%u d%u a%u s%u load%u store%u | %.2f a frame | "
++                "vertex %.3f ms | fragment %.3f ms\n",
++                pass->ordinal, pass->width, pass->height, pass->color_format, pass->colors, pass->depth_format,
++                pass->array_length, pass->samples, pass->load, pass->store, sum->count / per,
++                sum->vertex * to_ms, sum->fragment * to_ms
++            );
++          else
++            length += snprintf(
++                report + length, room - length, "[nightforge-vr] pass %03u %s | %.2f a frame | %.3f ms\n",
++                pass->ordinal, pass->kind == 1 ? "compute" : "blit", sum->count / per, sum->fragment * to_ms
++            );
++          if (sum->draws) {
++            length += snprintf(
++                report + length, room - length, "[nightforge-vr] pass %03u draws %.1f a frame:", pass->ordinal,
++                sum->draws / per
++            );
++            for (unsigned v = 0; v < NF_PASS_USES + 2 && sum->uses[v].label; v++)
++              length += snprintf(
++                  report + length, room - length, " %.112s x%.1f", sum->uses[v].label, sum->uses[v].draws / per
++              );
++            length += snprintf(report + length, room - length, "\n");
++          }
++        }
++      }
++    }
++    nf_sum_count = 0;
++    nf_unsampled = nf_bad = 0;
++    nf_window_wall = wall;
++    nf_window_gpu = gpu;
++    if (!report) {
++      atomic_store(&nf_frames, 0);
++      atomic_store(&nf_passes_total, 0);
++    }
++  }
++  os_unfair_lock_unlock(&nf_lock);
+ 
++  if (report) {
++    (void)!write(2, report, length); /* one write: the block stays together in the log */
++    free(report);
++  }
++}
++
++static NFPassLogState *
++nf_state_for(id<MTLCommandBuffer> cmdbuf) {
++  NFPassLogState *state = objc_getAssociatedObject(cmdbuf, &nf_state_key);
++  if (state)
++    return state;
++  id<MTLCounterSampleBuffer> samples = nf_take_samples(cmdbuf.device);
++  if (!samples)
++    return nil;
++  state = [[NFPassLogState alloc] init];
++  state->samples = samples;
++  objc_setAssociatedObject(cmdbuf, &nf_state_key, state, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
++  [cmdbuf addCompletedHandler:^(id<MTLCommandBuffer> done) {
++    nf_pass_log_done(state, done.device);
++  }];
++  [state release]; /* the command buffer and its handler hold it */
++  return state;
++}
++
++/* The place of a new pass in its frame and room for its timestamps; UINT32_MAX if there is none. */
++static uint32_t
++nf_pass_begin(id<MTLCommandBuffer> cmdbuf, uint32_t timestamps, NFPassLogState **state_out, struct nf_pass **pass_out) {
++  uint32_t ordinal = atomic_fetch_add(&nf_ordinal, 1);
++  atomic_fetch_add(&nf_passes_total, 1);
++  NFPassLogState *state = nf_state_for(cmdbuf);
++  if (!state || state->count >= NF_PASS_MAX || state->used + timestamps > NF_PASS_SAMPLES) {
++    os_unfair_lock_lock(&nf_lock);
++    nf_unsampled++;
++    os_unfair_lock_unlock(&nf_lock);
++    return UINT32_MAX;
++  }
++  uint32_t base = state->used;
++  struct nf_pass *pass = &state->passes[state->count];
++  memset(pass, 0, sizeof(*pass));
++  pass->ordinal = ordinal > UINT16_MAX ? UINT16_MAX : (uint16_t)ordinal;
++  state->first_sample[state->count++] = base;
++  state->used += timestamps;
++  *state_out = state;
++  *pass_out = pass;
++  return base;
++}
++
++static NFPassRef *
++nf_pass_log_render(id<MTLCommandBuffer> cmdbuf, MTLRenderPassDescriptor *descriptor) {
++  NFPassLogState *state = nil;
++  struct nf_pass *pass = NULL;
++  uint32_t base = nf_pass_begin(cmdbuf, 4, &state, &pass);
++  if (base == UINT32_MAX)
++    return nil;
++  id<MTLTexture> target = nil;
++  NSUInteger level = 0;
++  for (unsigned i = 0; i < 8; i++) {
++    MTLRenderPassColorAttachmentDescriptor *color = descriptor.colorAttachments[i];
++    if (!color.texture)
++      continue;
++    if (!target) {
++      target = color.texture;
++      level = color.level;
++      pass->color_format = (uint16_t)target.pixelFormat;
++      pass->load = (uint8_t)color.loadAction;
++      pass->store = (uint8_t)color.storeAction;
++    }
++    pass->colors++;
++  }
++  MTLRenderPassAttachmentDescriptor *depth = descriptor.depthAttachment.texture
++      ? (MTLRenderPassAttachmentDescriptor *)descriptor.depthAttachment
++      : (MTLRenderPassAttachmentDescriptor *)descriptor.stencilAttachment;
++  if (depth.texture) {
++    pass->depth_format = (uint16_t)depth.texture.pixelFormat;
++    if (!target) {
++      target = depth.texture;
++      level = depth.level;
++      pass->load = (uint8_t)depth.loadAction;
++      pass->store = (uint8_t)depth.storeAction;
++    }
++  }
++  if (target) {
++    pass->width = (uint32_t)MAX(1, target.width >> level);
++    pass->height = (uint32_t)MAX(1, target.height >> level);
++    pass->samples = (uint8_t)target.sampleCount;
++  }
++  pass->array_length = (uint8_t)descriptor.renderTargetArrayLength;
++  MTLRenderPassSampleBufferAttachmentDescriptor *attachment = descriptor.sampleBufferAttachments[0];
++  attachment.sampleBuffer = state->samples;
++  attachment.startOfVertexSampleIndex = base;
++  attachment.endOfVertexSampleIndex = base + 1;
++  attachment.startOfFragmentSampleIndex = base + 2;
++  attachment.endOfFragmentSampleIndex = base + 3;
++  NFPassRef *ref = [[NFPassRef alloc] init];
++  ref->state = [state retain];
++  ref->index = state->count - 1;
++  ref->label = "unnamed";
++  return ref;
++}
++
+ typedef int NTSTATUS;
+ #define STATUS_SUCCESS 0
+ #define STATUS_UNSUCCESSFUL 0xC0000001
+@@ -421,6 +804,22 @@
+ static NTSTATUS
+ _MTLCommandBuffer_blitCommandEncoder(void *obj) {
+   struct unixcall_generic_obj_obj_ret *params = obj;
++  if (nf_pass_log_enabled()) {
++    NFPassLogState *state = nil;
++    struct nf_pass *pass = NULL;
++    uint32_t base = nf_pass_begin((id<MTLCommandBuffer>)params->handle, 2, &state, &pass);
++    if (base != UINT32_MAX) {
++      pass->kind = 2;
++      MTLBlitPassDescriptor *descriptor = [[MTLBlitPassDescriptor alloc] init];
++      descriptor.sampleBufferAttachments[0].sampleBuffer = state->samples;
++      descriptor.sampleBufferAttachments[0].startOfEncoderSampleIndex = base;
++      descriptor.sampleBufferAttachments[0].endOfEncoderSampleIndex = base + 1;
++      params->ret =
++          (obj_handle_t)[(id<MTLCommandBuffer>)params->handle blitCommandEncoderWithDescriptor:descriptor];
++      [descriptor release];
++      return STATUS_SUCCESS;
++    }
++  }
+   params->ret = (obj_handle_t)[(id<MTLCommandBuffer>)params->handle blitCommandEncoder];
+   return STATUS_SUCCESS;
+ }
+@@ -428,6 +827,23 @@
+ static NTSTATUS
+ _MTLCommandBuffer_computeCommandEncoder(void *obj) {
+   struct unixcall_generic_obj_uint64_obj_ret *params = obj;
++  if (nf_pass_log_enabled()) {
++    NFPassLogState *state = nil;
++    struct nf_pass *pass = NULL;
++    uint32_t base = nf_pass_begin((id<MTLCommandBuffer>)params->handle, 2, &state, &pass);
++    if (base != UINT32_MAX) {
++      pass->kind = 1;
++      MTLComputePassDescriptor *descriptor = [[MTLComputePassDescriptor alloc] init];
++      descriptor.dispatchType = params->arg ? MTLDispatchTypeConcurrent : MTLDispatchTypeSerial;
++      descriptor.sampleBufferAttachments[0].sampleBuffer = state->samples;
++      descriptor.sampleBufferAttachments[0].startOfEncoderSampleIndex = base;
++      descriptor.sampleBufferAttachments[0].endOfEncoderSampleIndex = base + 1;
++      params->ret =
++          (obj_handle_t)[(id<MTLCommandBuffer>)params->handle computeCommandEncoderWithDescriptor:descriptor];
++      [descriptor release];
++      return STATUS_SUCCESS;
++    }
++  }
+   params->ret = (obj_handle_t)[(id<MTLCommandBuffer>)params->handle
+       computeCommandEncoderWithDispatchType:params->arg ? MTLDispatchTypeConcurrent : MTLDispatchTypeSerial];
+   return STATUS_SUCCESS;
+@@ -486,7 +902,14 @@
+     descriptor.tileHeight = info->tile_height;
+   }
+ 
++  NFPassRef *nf_ref = nf_pass_log_enabled() ? nf_pass_log_render((id<MTLCommandBuffer>)params->handle, descriptor) : nil;
++
+   params->ret = (obj_handle_t)[(id<MTLCommandBuffer>)params->handle renderCommandEncoderWithDescriptor:descriptor];
++  if (nf_ref) {
++    if (params->ret)
++      objc_setAssociatedObject((id)params->ret, &nf_ref_key, nf_ref, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
++    [nf_ref release];
++  }
+ 
+   [descriptor release];
+   return STATUS_SUCCESS;
+@@ -594,6 +1017,8 @@
+                                                                                            reflection:nil
+                                                                                                 error:&err];
+   params->ret_error = (obj_handle_t)err;
++  if (nf_pass_log_enabled())
++    nf_pass_log_name_pso((id)params->ret_pso, descriptor.vertexFunction, descriptor.fragmentFunction);
+   if (!err && info->binary_archive_for_serialization) {
+     [(id<MTLBinaryArchive>)info->binary_archive_for_serialization addRenderPipelineFunctionsWithDescriptor:descriptor
+                                                                                                      error:&err];
+@@ -860,6 +1285,7 @@
+   struct unixcall_generic_obj_cmd_noret *params = obj;
+   const struct wmtcmd_base *next = params->cmd_head.ptr;
+   id<MTLRenderCommandEncoder> encoder = (id<MTLRenderCommandEncoder>)params->encoder;
++  NFPassRef *nf_ref = nf_pass_log_enabled() ? objc_getAssociatedObject(encoder, &nf_ref_key) : nil;
+   while (next) {
+     switch ((enum WMTRenderCommandType)next->type) {
+     default:
+@@ -946,6 +1372,8 @@
+     case WMTRenderCommandSetPSO: {
+       struct wmtcmd_render_setpso *body = (struct wmtcmd_render_setpso *)next;
+       [encoder setRenderPipelineState:(id<MTLRenderPipelineState>)body->pso];
++      if (nf_ref)
++        nf_pass_log_pso(nf_ref, (id)body->pso);
+       break;
+     }
+     case WMTRenderCommandSetDSSO: {
+@@ -967,6 +1395,8 @@
+     }
+     case WMTRenderCommandDraw: {
+       struct wmtcmd_render_draw *body = (struct wmtcmd_render_draw *)next;
++      if (nf_ref)
++        nf_pass_log_draw(nf_ref);
+       [encoder drawPrimitives:(MTLPrimitiveType)body->primitive_type
+                   vertexStart:body->vertex_start
+                   vertexCount:body->vertex_count
+@@ -976,6 +1406,8 @@
+     }
+     case WMTRenderCommandDrawIndexed: {
+       struct wmtcmd_render_draw_indexed *body = (struct wmtcmd_render_draw_indexed *)next;
++      if (nf_ref)
++        nf_pass_log_draw(nf_ref);
+       [encoder drawIndexedPrimitives:(MTLPrimitiveType)body->primitive_type
+                           indexCount:body->index_count
+                            indexType:(MTLIndexType)body->index_type
+@@ -988,6 +1420,8 @@
+     }
+     case WMTRenderCommandDrawIndirect: {
+       struct wmtcmd_render_draw_indirect *body = (struct wmtcmd_render_draw_indirect *)next;
++      if (nf_ref)
++        nf_pass_log_draw(nf_ref);
+       [encoder drawPrimitives:(MTLPrimitiveType)body->primitive_type
+                 indirectBuffer:(id<MTLBuffer>)body->indirect_args_buffer
+           indirectBufferOffset:body->indirect_args_offset];
+@@ -995,6 +1429,8 @@
+     }
+     case WMTRenderCommandDrawIndexedIndirect: {
+       struct wmtcmd_render_draw_indexed_indirect *body = (struct wmtcmd_render_draw_indexed_indirect *)next;
++      if (nf_ref)
++        nf_pass_log_draw(nf_ref);
+       [encoder drawIndexedPrimitives:(MTLPrimitiveType)body->primitive_type
+                            indexType:(MTLIndexType)body->index_type
+                          indexBuffer:(id<MTLBuffer>)body->index_buffer
+@@ -1228,6 +1664,8 @@
+ static NTSTATUS
+ _MTLCommandBuffer_presentDrawable(void *obj) {
+   struct unixcall_generic_obj_obj_noret *params = obj;
++  if (nf_pass_log_enabled())
++    nf_pass_log_frame();
+   [(id<MTLCommandBuffer>)params->handle presentDrawable:(id<MTLDrawable>)params->arg];
+   return STATUS_SUCCESS;
+ }
+@@ -1235,6 +1673,8 @@
+ static NTSTATUS
+ _MTLCommandBuffer_presentDrawableAfterMinimumDuration(void *obj) {
+   struct unixcall_generic_obj_obj_double_noret *params = obj;
++  if (nf_pass_log_enabled())
++    nf_pass_log_frame();
+   [(id<MTLCommandBuffer>)params->handle presentDrawable:(id<MTLDrawable>)params->arg0
+                                    afterMinimumDuration:params->arg1];
+   return STATUS_SUCCESS;

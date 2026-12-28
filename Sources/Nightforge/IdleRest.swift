@@ -12,8 +12,11 @@ enum IdleRest {
     /// Seconds between two looks at the running games (a process list each). A game, a start, a
     /// download or the curtain keep their pace; with nobody there, not even Nightforge in front does.
     /// Coming back or pressing Play cuts the pause short (`LibraryModel.lookNow`).
-    static func lookPause(gameEnding: Bool, gameOrStart: Bool, downloading: Bool, inFront: Bool, nobodyThere: Bool) -> Int {
+    /// `gamePlays`: a game Nightforge started has the screen, and macOS reports the end of its process
+    /// (`LibraryModel.watchExits`): nothing waits for the next list then, which is the dearest of Nightforge's looks.
+    static func lookPause(gameEnding: Bool, gamePlays: Bool = false, gameOrStart: Bool, downloading: Bool, inFront: Bool, nobodyThere: Bool) -> Int {
         if gameEnding { return 1 }
+        if gamePlays, !inFront { return 10 }
         if gameOrStart { return 3 }
         if nobodyThere, !downloading { return 30 }
         return inFront ? 3 : 10
@@ -36,6 +39,21 @@ enum IdleRest {
     /// this is only for a word that got lost. A test home's stand-in is no app macOS tells about.
     static func windowGuardPause(steamRunning: Bool, testHome: Bool) -> Int {
         steamRunning || testHome ? 1 : 30
+    }
+}
+
+/// Someone back at a Nightforge that stood in front all along, as it does on a TV: macOS says nothing then, and the look was
+/// in its long pause, so Steam slept on for up to half a minute after the first press.
+struct ReturnWatch {
+    private(set) var waits = false
+
+    /// A look goes into its pause; `nobodyThere`: the long one.
+    mutating func paused(nobodyThere: Bool) { waits = nobodyThere }
+
+    /// A press, a key or the mouse: true for the first one, which ends the pause.
+    mutating func cameBack() -> Bool {
+        defer { waits = false }
+        return waits
     }
 }
 

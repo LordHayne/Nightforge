@@ -24,6 +24,18 @@ enum StartFailure: Equatable {
         return d3d12.contains(where: text.contains) ? .needsD3D12 : nil
     }
 
+    /// The first message that names DirectX 12 and no other Direct3D, whatever its language. On a way without DirectX 12
+    /// that is the game missing it: Marvel's Guardians of the Galaxy on DXMT, "Kein geeigneter D3D12 Adapter gefunden"
+    /// (22.12.2026) – none of the phrases above, so the next way was DXVK, with the same window again. A text that names
+    /// DirectX 11 or older too ("a DirectX 11 or 12 graphics card") doesn't say which one is missing.
+    static func namesOnlyD3D12(_ messages: [String]) -> String? {
+        messages.first { message in
+            let text = message.lowercased().replacingOccurrences(of: " ", with: "").replacingOccurrences(of: "\u{a0}", with: "")
+            func names(_ version: String) -> Bool { ["directx", "direct3d", "d3d", "dx"].contains { text.contains($0 + version) } }
+            return names("12") && !["9", "10", "11"].contains(where: names)
+        }
+    }
+
     func answered(by attempt: LaunchAttempt) -> Bool {
         switch self {
         case .refusedSwitch: return attempt.arguments.isEmpty
@@ -43,12 +55,18 @@ struct PictureWatch {
     /// Seconds without work, and seconds altogether, on top of the first half minute already watched.
     static let idleLimit: TimeInterval = 90
     static let totalLimit: TimeInterval = 270
+    /// Without work for this long right up to its last look, a game stands rather than loads: what the player's "isn't
+    /// starting" is judged by (LaunchHealth.endedWithoutPicture), long before `idleLimit` ends it unasked.
+    static let idleSeen: TimeInterval = 15
     /// Less of a core than this is nothing going on.
     static let busyShare = 0.05
 
     private var counted: TimeInterval = 0
     private var idle: TimeInterval = 0
     private var lastCPU: TimeInterval?
+
+    /// The game did no work when it was last seen.
+    var idles: Bool { idle >= Self.idleSeen }
 
     /// A look `span` seconds after the last. `cpu`: the processor time the game's processes have used,
     /// nil when that can't be told. `playerAsked`: a question stands, or the player has a menu open.
@@ -92,19 +110,23 @@ extension LaunchHealth {
 
     /// The line for the log: the ways, the one now, and why that one.
     /// `sortGames`: how many games of its sort stand behind the first way with a picture on this Mac.
+    /// `rule`: the way rule that put the first way first (WayRules).
     static func plan(_ name: String, attempts: [LaunchAttempt], index: Int, confirmed: Bool, analysis: GameAnalysis,
-                     profile: GameProfile?, hint: GraphicsLayer?, source: String?, sortGames: Int = 0) -> String {
+                     profile: GameProfile?, hint: GraphicsLayer?, source: String?, sortGames: Int = 0, rule: String? = nil) -> String {
         let way = attempts[index]
         return "Start plan for \(name): \(attempts.map(\.id).joined(separator: ", ")); now \(way.id), "
             + why(way, index: index, confirmed: confirmed, analysis: analysis, profile: profile, hint: hint, source: source,
-                  sortGames: sortGames)
+                  sortGames: sortGames, rule: rule)
     }
 
     private static func why(_ way: LaunchAttempt, index: Int, confirmed: Bool, analysis: GameAnalysis, profile: GameProfile?,
-                            hint: GraphicsLayer?, source: String?, sortGames: Int) -> String {
+                            hint: GraphicsLayer?, source: String?, sortGames: Int, rule: String?) -> String {
         if confirmed { return "it has worked on this Mac" }
         if index > 0 { return "the ways before it didn't work" }
-        if profile?.graphics == way.graphics { return "a profile tested on a Mac names it" }
+        if let profile, profile.graphics == way.graphics {
+            return profile.testedOnMac ? "a profile tested on a Mac names it" : "a profile names it, not tested on a Mac"
+        }
+        if let rule { return "its files match way rule \(rule)" }
         if sortGames > 0 {
             let sort = analysis.kind.generation ?? analysis.kind.engine
             return sortGames == 1 ? "a game of its sort (\(sort)) runs on it on this Mac" : "\(sortGames) games of its sort (\(sort)) run on it on this Mac"

@@ -54,6 +54,23 @@ enum ShaderCaches {
             && !programs.contains { noEarlyTranslation.contains($0.lastPathComponent.lowercased()) }
     }
 
+    /// The test switch for DXMT releasing its parsed shaders (`d3d11.releaseShaderIR`,
+    /// engine/patches/dxmt-0.80-release-shader-ir.patch). Unset: only the programs in `releasesIR`;
+    /// `-bool true`: every game (to try it on one without anti-cheat first); `-bool false`: none.
+    static let releaseIRKey = "dxmtReleaseShaderIR"
+
+    /// Programs DXMT drops its parsed shaders for once they're translated. Overwatch creates tens of
+    /// thousands, and keeping them all grew its memory to many gigabytes and made the killcams stutter.
+    /// Nothing is hooked or written beside the game: the IR just isn't kept in memory.
+    static let releasesIR: Set<String> = ["overwatch.exe"]
+
+    /// Whether dxmt.conf asks DXMT to release the shader IR. A d3d11.dll from before the patch never
+    /// asks for the line.
+    static func releasesShaderIR(programs: [URL], defaults: UserDefaults = .standard) -> Bool {
+        if let forced = defaults.object(forKey: releaseIRKey) as? Bool { return forced }
+        return programs.contains { releasesIR.contains($0.lastPathComponent.lowercased()) }
+    }
+
     /// Above this the file all games share goes before the next start. Translating early writes every
     /// shader a game creates: Recall's file reached about 1 GB after one short session of Overwatch.
     static let translationLimit: Int64 = 4 * 1024 * 1024 * 1024
@@ -156,19 +173,39 @@ enum D3DMetalCaches {
     /// What D3DMetal lays out in a new cache before there is a shader in it (EpicWebHelper's, 5.12.2026).
     static let emptyCacheFile = 65_536
 
+    /// What D3DMetal keeps for a game: nothing, shaders it takes, or shaders of another macOS, which it throws away.
+    enum Kept: Equatable { case none, usable, otherMacOS }
+
     /// Whether D3DMetal `version` already keeps shaders for one of a game's `programs`:
-    /// `nightforge-d3dm/<version>/<exe>/shaders.cache/<GPU>/stage_cache.bin`, beyond its empty size.
-    static func holds(version: String?, programs: [String], userCache: URL? = appUserCache) -> Bool {
-        guard let userCache, let name = version.flatMap(folderName) else { return false }
+    /// `nightforge-d3dm/<version>/<exe>/shaders.cache/<GPU>/stage_cache.bin`, beyond its empty size. The version.bin beside it
+    /// names the macOS they were built on ("air64-apple-macosx27.2.1"); after an update the next start builds them all again,
+    /// and up to 24.12.2026 the loading screen said nothing about that. One usable cache is enough: a launcher's may be older.
+    static func kept(version: String?, programs: [String], macOS: OperatingSystemVersion = ProcessInfo.processInfo.operatingSystemVersion,
+                     userCache: URL? = appUserCache) -> Kept {
+        guard let userCache, let name = version.flatMap(folderName) else { return .none }
         let fm = FileManager.default
         let store = userCache.appendingPathComponent(storeName, isDirectory: true).appendingPathComponent(name, isDirectory: true)
-        return programs.contains { program in
+        var found = Kept.none
+        for program in programs {
             let cache = store.appendingPathComponent(program, isDirectory: true).appendingPathComponent("shaders.cache", isDirectory: true)
-            return ((try? fm.contentsOfDirectory(atPath: cache.path)) ?? []).contains { gpu in
-                let stages = cache.appendingPathComponent(gpu).appendingPathComponent("stage_cache.bin").path
-                return ((try? fm.attributesOfItem(atPath: stages))?[.size] as? Int ?? 0) > emptyCacheFile
+            for gpu in (try? fm.contentsOfDirectory(atPath: cache.path)) ?? [] {
+                let folder = cache.appendingPathComponent(gpu)
+                let stages = folder.appendingPathComponent("stage_cache.bin").path
+                guard ((try? fm.attributesOfItem(atPath: stages))?[.size] as? Int ?? 0) > emptyCacheFile else { continue }
+                let built = (try? Data(contentsOf: folder.appendingPathComponent("version.bin"))).flatMap(macOSNamed)
+                if built.map({ $0 == [macOS.majorVersion, macOS.minorVersion, macOS.patchVersion] }) ?? true { return .usable }
+                found = .otherMacOS
             }
         }
+        return found
+    }
+
+    /// The macOS a version.bin names, "…macosx27.2.1" as [27, 2, 1]; nil where it names none.
+    static func macOSNamed(in versionFile: Data) -> [Int]? {
+        guard let mark = versionFile.range(of: Data("macosx".utf8)) else { return nil }
+        let digits = versionFile[mark.upperBound...].prefix(16).prefix { (0x30...0x39).contains($0) || $0 == 0x2E }
+        let parts = String(decoding: digits, as: UTF8.self).split(separator: ".").compactMap { Int($0) }
+        return parts.isEmpty ? nil : (parts + [0, 0]).prefix(3).map { $0 }
     }
 
     /// Whether `d3dm` is the link this makes (into `nightforge-d3dm`).

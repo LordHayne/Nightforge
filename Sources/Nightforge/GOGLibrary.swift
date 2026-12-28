@@ -44,6 +44,17 @@ struct GOGLibrary: Codable, Equatable {
 struct GOGReleases: Codable, Equatable {
     var items: [String: GOGRelease] = [:]
     var checked: Date?
+    /// New in the library and not in GamesDB: when that was first so.
+    var missed: [String: Date]?
+
+    /// How long GamesDB is asked again about a new product it doesn't know.
+    static let newFor: TimeInterval = 86_400
+
+    /// Not known yet, or a purchase of today's that GamesDB didn't have.
+    func asks(_ id: String, at now: Date) -> Bool {
+        guard items[id] != nil else { return true }
+        return missed?[id].map { (0..<Self.newFor).contains(now.timeIntervalSince($0)) } ?? false
+    }
 }
 
 /// One page of the products the player owns (`galaxy-library.gog.com/users/<id>/releases`, what GOG
@@ -344,6 +355,34 @@ enum GOGSaves {
             resolve(path, platform: platform, installDir: installDir, windowsUser: windowsUser, home: home).map { Location(name: name, folder: $0) }
         }
         return found.isEmpty ? nil : found
+    }
+
+    /// The Windows user folder the games in `prefix` keep their files in (SaveTransfer.Places.gamesUser). Not "crossover" by
+    /// name: a prefix from before winecx doesn't have it until the engine first starts, the sync before a game's start comes
+    /// earlier, and gogdl makes a save folder that isn't there – a "crossover" of its own, which then stood in the way of
+    /// the link to the player's folder (Engine.linkCrossOverProfile), with Steam's sign-in and every save in it.
+    static func windowsUser(in prefix: URL, macUser: String = NSUserName()) -> URL {
+        prefix.appendingPathComponent("drive_c/users/\(SaveTransfer.Places.gamesUser(in: prefix, macUser: macUser))", isDirectory: true)
+    }
+
+    /// What one `gogdl save-sync` of a save folder came to.
+    enum Synced: Equatable {
+        /// gogdl compared and moved what there was to move; its time of this sync, for the next one's `--ts`.
+        case done(Double)
+        /// This Mac's files and the cloud's both changed since the last sync – played on another computer meanwhile,
+        /// with a save here that never went up. gogdl moves nothing then, and gives a time all the same.
+        case conflict(Double)
+        case failed
+    }
+
+    /// gogdl's conflict line (1.4.0, saves.py: "Files in conflict force downloading or uploading of files").
+    static let conflictLine = "Files in conflict"
+
+    /// gogdl ends a sync it left undone the way it ends one it did: code 0 and a time on its last line. Only its log
+    /// tells them apart – "Your save is with GOG." was said after a sync that moved nothing.
+    static func synced(status: Int32, output: String, log: String) -> Synced {
+        guard status == 0, let stamp = output.split(whereSeparator: \.isWhitespace).last.flatMap({ Double($0) }) else { return .failed }
+        return log.contains(conflictLine) || output.contains(conflictLine) ? .conflict(stamp) : .done(stamp)
     }
 
     /// "<?SAVED_GAMES?>/Studio/Game" → the folder on the Mac: in the Windows user's folder of the

@@ -234,6 +234,60 @@ struct GameAnalysisTest {
         let paradox = try analyze("paradox", ["Game.exe": program(["d3d11.dll"]), "launcher/launcher-settings.json": empty])
         check(paradox.launcher == "Paradox Launcher", "the Paradox Launcher")
 
+        // Package 4 of docs/ENTWURF-SMARTER-START.md: file trees of Far Cry 3 and Guardians of the Galaxy (names only, the programs
+        // are small made-up ones), the other Ubisoft names, anti-cheat by file name, and where DirectX 12 showed.
+        let farCry3 = try analyze("farcry3", [
+            "bin/FarCry3.exe": program(["kernel32.dll", "d3d9.dll", "d3d10_1.dll"], is64: false),
+            "bin/FarCry3_d3d11.exe": program(["kernel32.dll", "d3d11.dll"], is64: false),
+            "bin/upc_r1_loader.dll": empty, "bin/uplay_r1_loader.dll": empty, "UbisoftConnectInstaller.exe": empty,
+            "Support/Redist/UplayInstaller.exe": empty,
+        ], launch: "bin/FarCry3.exe")
+        check(farCry3.launcher == "Ubisoft Connect", "Far Cry 3 (32 bit): Ubisoft Connect by its loader and installer: \(String(describing: farCry3.launcher))")
+        check(farCry3.kind.launcher == "Ubisoft Connect" && farCry3.kind.bits == 32, "… and as the game's sort: \(farCry3.kind)")
+        check(farCry3.apis == [.d3d9, .d3d10, .d3d11] && farCry3.d3d12From == nil && farCry3.kind.d3d12From == nil,
+              "Far Cry 3 has no DirectX 12: \(farCry3.apis) \(String(describing: farCry3.d3d12From))")
+        for (index, name) in ["upc_r1_loader.dll", "upc_r2_loader.dll", "uplay_r1_loader.dll", "uplay_r2_loader.dll",
+                              "UbisoftConnectInstaller.exe", "UplayInstaller.exe", "bin/upc_r2_loader64.dll"].enumerated() {
+            let found = try analyze("ubisoft-name-\(index)", ["Game.exe": program(["d3d11.dll"]), name: empty])
+            check(found.launcher == "Ubisoft Connect", "Ubisoft Connect by \(name)")
+        }
+        let notUbisoft = try analyze("ubisoft-not", ["Game.exe": program(["d3d11.dll"]), "upc_loader.dll": empty, "installer.exe": empty])
+        check(notUbisoft.launcher == nil, "a near name is no Ubisoft Connect")
+
+        // Guardians: its program links nothing that draws; its text names DirectX 11 and 12. Source: text.
+        func withText(_ text: String, is64: Bool = true) -> Data { program(["kernel32.dll"], is64: is64) + Data(text.utf8) }
+        let guardians = try analyze("guardians", [
+            "Gotg.exe": withText("D3D12CreateDevice D3D11CreateDevice"), "Binaries/steam_api64.dll": empty, "Content/Movies/intro.bk2": empty,
+        ], launch: "Gotg.exe")
+        check(guardians.apis == [.d3d11, .d3d12] && guardians.d3d12From == "text", "Guardians: DirectX 12 from its program's text: \(String(describing: guardians.d3d12From))")
+        check(guardians.kind.d3d12From == "text" && guardians.kind.bits == 64, "… kept in its sort")
+        // Overwatch (above): the Agility SDK beside a program that links DirectX 11. Source: agility.
+        check(overwatch.d3d12From == "agility", "Overwatch's tree: the Agility SDK: \(String(describing: overwatch.d3d12From))")
+        let directProgram = try analyze("d3d12-program", [
+            "Game.exe": program(["d3d11.dll"]), "Game_DX12.exe": program(["kernel32.dll"], size: 50_001),
+        ])
+        check(directProgram.d3d12From == "program", "a DirectX 12 program of its own: \(String(describing: directProgram.d3d12From))")
+        let linked12 = try analyze("d3d12-import", ["Game.exe": program(["d3d11.dll", "d3d12.dll"]), "D3D12/D3D12Core.dll": empty])
+        check(linked12.d3d12From == "import", "the import table first: \(String(describing: linked12.d3d12From))")
+        check(try analyze("d3d12-none", ["Game.exe": program(["d3d11.dll"])]).d3d12From == nil, "no DirectX 12, no source")
+        check(GameAnalysis.d3d12Source(["agility", "text"]) == "text" && GameAnalysis.d3d12Source(["program", "agility"]) == "agility"
+              && GameAnalysis.d3d12Source(["program", "import", "text"]) == "import" && GameAnalysis.d3d12Source([]) == nil,
+              "the order of the sources")
+        let olderKind = try JSONDecoder().decode(GameKind.self, from: Data(#"{"engine":"other","apis":["d3d11"],"middleware":[],"antiCheat":false}"#.utf8))
+        check(olderKind.d3d12From == nil, "a sort kept before the field reads without it")
+        let newKind = try JSONDecoder().decode(GameKind.self, from: JSONEncoder().encode(guardians.kind))
+        check(newKind == guardians.kind, "the sort with its source is kept and read back")
+
+        // Anti-cheat by the names of its files, only what the file names say.
+        let otherCheats = try analyze("cheats", [
+            "Game.exe": program(["d3d11.dll"]), "EAAntiCheat.GameServiceLauncher.exe": empty, "pb/pbsvc.exe": empty,
+            "GameGuard.des": empty, "x3.xem": empty,
+        ])
+        check(otherCheats.antiCheat == ["EA AntiCheat", "nProtect GameGuard", "XIGNCODE3"],
+              "more anti-cheat by file name, PunkBuster not among them: \(otherCheats.antiCheat)")
+        check(try analyze("cheats-none", ["Game.exe": program(["d3d11.dll"]), "pbsvc.txt": empty, "guard.des": empty]).antiCheat.isEmpty,
+              "no anti-cheat by a part of a name")
+
         // An empty folder, and one that isn't there.
         check(try analyze("empty", [:]) == GameAnalysis(), "an empty folder says nothing")
         check(GameAnalysis.analyze(installDir: root.appendingPathComponent("gone"), launchExecutable: "Game.exe") == GameAnalysis(),
@@ -278,6 +332,43 @@ struct GameAnalysisTest {
         let named = try analyze("named", ["Game.exe": program(["d3d11.dll"]), "old_d3d9.dll": program(["d3d9.dll"])])
         check(named.apis == [.d3d11], "what the program itself links stands: the libraries beside it aren't asked")
 
+        // MARK: Programs and libraries beside the started one (Batman, Kingdom Come, Far Cry 3; 21.12.2026)
+        // A launcher that links nothing, the game's program beside it.
+        let launcherBeside = try analyze("beside-exe", [
+            "Binaries/Launcher.exe": program(["kernel32.dll"]), "Binaries/Game-Shipping.exe": program(["d3d9.dll"], is64: false),
+            "Binaries/ShaderCompileWorker.exe": program(["d3dx10_41.dll"]), "Binaries/EOSSDK-Win32-Shipping.dll": program(["d3d11.dll"]),
+        ], launch: "Binaries/Launcher.exe")
+        check(launcherBeside.apis == [.d3d9], "the program beside a launcher; tools and bundled SDKs don't count: \(launcherBeside.apis)")
+        // A big library that only names its interfaces.
+        let named3 = try analyze("beside-text", [
+            "bin/Game.exe": program(["kernel32.dll"]),
+            "bin/Core.dll": program(["kernel32.dll"], size: 12 << 20) + Data("d3d9.dll d3d10.dll d3d11.dll".utf8),
+        ], launch: "bin/Game.exe")
+        check(named3.apis == [.d3d11], "a library over 8 MB that names Direct3D 11: \(named3.apis)")
+        // A build for each: no guess.
+        let twoBuilds = try analyze("beside-two", [
+            "bin/game.exe": program(["kernel32.dll"]), "bin/game_d3d11.exe": program(["kernel32.dll"]),
+            "bin/Game.dll": program(["d3d9.dll"]), "bin/Game_d3d11.dll": program(["d3d11.dll"]),
+        ], launch: "bin/game.exe")
+        check(twoBuilds.apis == [.d3d9, .d3d11], "libraries are the old look's, unchanged (\(twoBuilds.apis))")
+        let twoPrograms = try analyze("beside-two-exe", [
+            "bin/Launcher.exe": program(["kernel32.dll"], size: 90_000), "bin/Game9.exe": program(["d3d9.dll"]), "bin/Game11.exe": program(["d3d11.dll"]),
+        ], launch: "bin/Launcher.exe")
+        check(twoPrograms.apis.isEmpty, "Direct3D 9 in one program and 11 in another, none with both: no claim (\(twoPrograms.apis))")
+        let both = try analyze("beside-both", [
+            "bin/Launcher.exe": program(["kernel32.dll"], size: 90_000), "bin/Game.exe": program(["d3d9.dll", "d3d11.dll"]),
+        ], launch: "bin/Launcher.exe")
+        check(both.apis == [.d3d9, .d3d11], "one program with both: both (\(both.apis))")
+        let deeper = try analyze("beside-deeper", [
+            "bin/Launcher.exe": program(["kernel32.dll"], size: 90_000), "bin/sub/Game.exe": program(["d3d9.dll"]),
+        ], launch: "bin/Launcher.exe")
+        check(deeper.apis.isEmpty, "not a folder deeper (\(deeper.apis))")
+        let limit = GameAnalysis.besideFileLimit
+        var many: [String: Data] = ["bin/Launcher.exe": program(["kernel32.dll"], size: 90_000)]
+        for index in 0..<limit { many[String(format: "bin/a%03d.dll", index)] = program(["kernel32.dll"]) }
+        many["bin/z.dll"] = program(["d3d9.dll"])
+        check(try analyze("beside-many", many, launch: "bin/Launcher.exe").apis.isEmpty, "at most \(limit) files are opened")
+
         // MARK: Unreal Engine 3 (Batman: Arkham Asylum, Dishonored; 11.11.2026)
         let batman = try analyze("batman", [
             "Binaries/ShippingPC-BmGame.exe": program(["d3d9.dll", "physxloader.dll"], is64: false),
@@ -307,6 +398,31 @@ struct GameAnalysisTest {
         check(sort.kind.coarse == "unreal|d3d11" && sort.kind.fine == "unreal|d3d11|bink+dlss+physx3+steamworks", "its sort (\(sort.kind.fine))")
         let old32 = try analyze("sort32", ["Game.exe": program(["d3d9.dll", "physxloader.dll"], is64: false)])
         check(old32.is64Bit == false && old32.middleware == ["physx2"] && old32.kind.bits == 32, "a 32-bit game with PhysX 2")
+        // The biggest program in a game folder may be an installer the store runs before the first start (Batman: Arkham
+        // Asylum's redist/PhysX_…_SystemSoftware.exe, Far Cry 3's Support/dotNetFramework/…/netfx35_ia64.exe, 23.12.2026).
+        // It says nothing about the game: its width, its version and its text aren't the game's.
+        let besideInstallers = try analyze("installers32", [
+            "Game.exe": program(["d3d9.dll", "d3d11.dll"], is64: false),
+            "Redist/PhysX_9.12_SystemSoftware.exe": program(["kernel32.dll"], size: big),
+            "Support/dotNetFramework/dotnetfx35/netfx35_x64.exe": program(["kernel32.dll", "d3d12.dll"], size: big + 64),
+        ])
+        check(besideInstallers.is64Bit == false && besideInstallers.kind.bits == 32,
+              "a 32-bit game beside bigger 64-bit installers stays a 32-bit game (\(String(describing: besideInstallers.is64Bit)))")
+        check(besideInstallers.apis == [.d3d9, .d3d11], "… and an installer's DirectX isn't the game's (\(besideInstallers.apis))")
+        // … also where the game hides behind a small starter and shows no DirectX itself: the biggest program that is
+        // no installer is the game, a 64-bit one here. Taken for a 32-bit game it would start on the ways of an old
+        // DirectX 9 game instead of D3DMetal (LaunchHealth.fromFiles, LaunchHealth.ways).
+        let behindStarter = try analyze("installers64", [
+            "Game.exe": program(["kernel32.dll"], is64: false),
+            "Bin/RealGame.exe": program(["kernel32.dll"], size: big),
+            "DirectX/dotNetFx40_Full_x86_x64.exe": program(["kernel32.dll"], is64: false, size: big * 2),
+        ])
+        check(behindStarter.is64Bit == true && behindStarter.apis.isEmpty,
+              "a 64-bit game behind a starter, a 32-bit installer bigger than both: 64 bit (\(String(describing: behindStarter.is64Bit)))")
+        // A folder that only sounds alike holds a game: "Redistribution" isn't "Redist".
+        let alike = try analyze("installers-alike", ["Game.exe": program(["kernel32.dll"], is64: false),
+                                                     "Redistribution/Big.exe": program(["d3d11.dll"], size: big)])
+        check(alike.is64Bit == true && alike.apis == [.d3d11], "a folder that merely sounds like an installer's still counts (\(alike.apis))")
         func unityData(_ version: String) -> Data { Data([0, 0, 0, 0, 0, 0, 0, 22]) + Data((version + "\0").utf8) + Data(count: 64) }
         let forest = try analyze("forest", [
             "TheForest.exe": program(["kernel32.dll"]), "UnityPlayer.dll": program(["d3d11.dll"]),
@@ -314,6 +430,21 @@ struct GameAnalysisTest {
             "TheForestVR_Data/globalgamemanagers": unityData("2017.4.30f1"),
         ], launch: "TheForest.exe")
         check(forest.engine == .unity && forest.engineVersion == "5.6", "Unity's version from the started program's own data (\(forest.engineVersion ?? "–"))")
+        // Unity before 2017.2 has no UnityPlayer.dll: the engine is inside the program, which links OpenGL and loads
+        // Direct3D at run time. Its own data folder says what it is ("hold-the-door" read as engine "other" with OpenGL
+        // alone, 23.12.2026) – and with it Unity's Direct3D 11, its version and its configuration window are known.
+        let oldUnity = try analyze("unity-old", [
+            "Old.exe": program(["kernel32.dll", "opengl32.dll"]),
+            "Old_Data/globalgamemanagers": unityData("5.5.4p4"),
+        ], launch: "Old.exe")
+        check(oldUnity.engine == .unity && oldUnity.apis == [.d3d11] && oldUnity.engineVersion == "5.5",
+              "Unity without UnityPlayer.dll, by the program's own data folder (\(oldUnity.engine) \(oldUnity.apis) \(oldUnity.engineVersion ?? "–"))")
+        // Another program's data folder says nothing about the one that starts.
+        let besideUnity = try analyze("unity-beside", [
+            "Game.exe": program(["kernel32.dll", "d3d9.dll"], size: big),
+            "Tool_Data/globalgamemanagers": unityData("5.5.4p4"),
+        ])
+        check(besideUnity.engine == .other && besideUnity.apis == [.d3d9], "a data folder of another program doesn't make a game Unity (\(besideUnity.engine))")
         let packed = try analyze("packed", [
             "Game.exe": program(["kernel32.dll"]), "UnityPlayer.dll": program(["d3d11.dll"]),
             "Other_Data/data.unity3d": Data("UnityFS\0\0\0\0\u{8}5.x.x\06000.3.10f1\0".utf8),
@@ -360,6 +491,32 @@ struct GameAnalysisTest {
         check(kept32 == classic, "kept and read back with the new field")
         let older = try JSONDecoder().decode(GameAnalysis.self, from: Data(#"{"apis":["d3d9"],"engine":"other","antiCheat":[],"usesDotNet":false,"usesWebView2":false,"usesDLSS":false,"middleware":[]}"#.utf8))
         check(older.withoutNXCompat == nil, "an analysis kept before the field reads as not looked at")
+
+        // MARK: Unity's Reflex module, seen before the first start (WayRule.files)
+        let unityGame = ["Game.exe": program(["d3d11.dll"]), "Game_Data/globalgamemanagers": empty]
+        let withReflex = try analyze("reflex1", unityGame.merging(["Game_Data/Plugins/x86_64/GfxPluginNVIDIAReflex.dll": empty]) { $1 })
+        check(withReflex.fileNames?.contains("gfxpluginnvidiareflex.dll") == true, "the module under Plugins/x86_64, in any case: its name is there")
+        let oldPlace = try analyze("reflex2", unityGame.merging(["Game_Data/Plugins/gfxpluginnvidiareflex.dll": empty]) { $1 })
+        check(oldPlace.fileNames?.contains("gfxpluginnvidiareflex.dll") == true, "older Unity: directly under Plugins/")
+        let otherFiles = try analyze("reflex3", unityGame.merging(["Game_Data/Plugins/x86_64/com.nvidia.reflex.Runtime.dll": empty,
+                                                                   "Game_Data/Plugins/x86_64/GfxPluginNVIDIAReflexStub.dll": empty,
+                                                                   "NvReflex.dll": empty]) { $1 })
+        check(otherFiles.fileNames?.contains("gfxpluginnvidiareflex.dll") == false && otherFiles.fileNames?.contains("nvreflex.dll") == true, "other files with Reflex in their name are other names")
+        let withoutReflex = try analyze("reflex4", unityGame)
+        check(withoutReflex.fileNames?.contains("gfxpluginnvidiareflex.dll") == false && withoutReflex.fileNames?.contains("game.exe") == true, "no module: not in the names, the others are")
+        check(withoutReflex.fileNames?.contains("plugins") == false && withoutReflex.fileNames?.contains("game_data") == false, "folders are no file names")
+        check(withReflex.kind == withoutReflex.kind && withReflex.middleware == withoutReflex.middleware,
+              "the module changes neither the game's sort nor its middleware (\(withReflex.kind.fine))")
+        let keptReflex = try JSONDecoder().decode(GameAnalysis.self, from: JSONEncoder().encode(withReflex))
+        check(keptReflex == withReflex && keptReflex.fileNames == withReflex.fileNames, "kept and read back with the names")
+        let beforeReflex = try JSONDecoder().decode(GameAnalysis.self, from: Data(#"{"apis":["d3d11"],"engine":"unity","antiCheat":[],"usesDotNet":false,"usesWebView2":false,"usesDLSS":false,"middleware":[]}"#.utf8))
+        check(beforeReflex.fileNames == nil && beforeReflex.engine == .unity, "an analysis kept before the field reads on, nothing dropped")
+
+        // Sony's PlayStation PC SDK beside the game (God of War Ragnarök, 23.12.2026).
+        let sony = GameAnalysis.analyze(installDir: try folder("sony", [
+            "GoWR.exe": program(["d3d12.dll"]), "PsPcSdkRuntimeInstaller.msi": Data([1]), "install_pspc_sdk_runtime.bat": Data([1]),
+        ]), launchExecutable: "GoWR.exe")
+        check(sony.bringsPlayStationSDK && !withReflex.bringsPlayStationSDK && !beforeReflex.bringsPlayStationSDK, "Sony's runtime by its installer")
 
         try? fm.removeItem(at: root)
         print(failures == 0 ? "✓ GameAnalysis" : "\(failures) failed")

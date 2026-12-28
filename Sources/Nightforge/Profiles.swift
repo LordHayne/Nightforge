@@ -11,6 +11,10 @@ struct GameProfile: Decodable, Equatable {
     var note: String?
     /// Graphics layer for games left on "Automatic".
     var graphics: GraphicsLayer?
+    /// Tested on a Mac: `source` names "mac" (profiles/mac.json, alone or over umu's or AreWeAntiCheatYet's,
+    /// scripts/build-profiles.py). Its layer decides a game's first start, over what the game learned on this Mac;
+    /// one from anywhere else ranks below that and above reports and the files (LaunchHealth.attempts).
+    var testedOnMac: Bool { source?.split(separator: "+").contains("mac") == true }
     /// Appended to the game's command line.
     var arguments: [String]?
 
@@ -113,6 +117,11 @@ struct GameProfile: Decodable, Equatable {
     /// afresh when it changes from one game to the next. Everything else keeps it (Engine.msyncWanted).
     var msync: Bool?
 
+    /// true: D3DMetal 4 may run this game, where the player imported it from Apple's toolkit themselves
+    /// (D3DMetalVersions): Nightforge never hands out a beta. Without an import it starts on 3.0 as every game does.
+    /// Its Metal 4 backend goes off for one game with "D3DM_MTL4": "0" in `environment`.
+    var d3dmetal4: Bool?
+
     /// {"root": "WinAppDataLocal", "path": "2K Games/Mafia II/Saves/videoconfig.cfg",
     ///  "fields": {"width": 2, "height": 3, "fullscreen": 4}} – a line of values separated by spaces,
     /// counted from 0; or for an .ini file {"section": "Video", "keys": {"width": "ResX", …}}.
@@ -152,11 +161,36 @@ struct GameProfile: Decodable, Equatable {
 
     /// {"root": "WinAppDataLocal", "path": "Voyage/Saved/Config/Windows/Engine.ini",
     ///  "section": "SystemSettings", "values": {"r.Nanite": "0"}}
+    /// "root": "GameInstall" is the game's own folder. With "once": true the values are starting values
+    /// (StartingValues): written a single time, before the game's first start with Nightforge, and never over what
+    /// a player chose. Nightforge up to 0.3.7 doesn't know "once" and sets such an entry at every start – except in
+    /// the game's folder, which it passes over: so "once" goes with "GameInstall" only (scripts/build-profiles.py).
     struct IniSetting: Decodable, Equatable {
         let root: String
         let path: String
         let section: String
         let values: [String: String]
+        var once: Bool?
+        /// What the game itself writes for some of the keys. A file that is there already gets the starting values
+        /// only while each of these still stands; without this list such a file is never touched.
+        var untouched: [String: String]?
+        /// The Mac the starting values are meant for. A smaller one keeps what the game picks.
+        var mac: MacNeeds?
+        /// Not before the first start but after a session that was too slow (SlowPlay), and then a single time as well:
+        /// what the profile knows to help. Needs `untouched`: only values the player never changed are replaced. Several for
+        /// one file are steps: each starts from what the one before wrote, and only another slow session brings the next.
+        var whenSlow: Bool?
+
+        /// Each one that is named has to be met; one the Mac doesn't tell counts as not met.
+        struct MacNeeds: Decodable, Equatable {
+            /// Apple's generation: 5 for M5, M5 Pro and M5 Max.
+            var chip: Int?
+            var gpuCores: Int?
+            var memoryGB: Int?
+            /// The most pixels the screen may have as the game sees it (1920×1080: 2073600). A level holds at the
+            /// size it was measured at and at smaller ones; a larger screen keeps what the game picks.
+            var maxScreenPixels: Int?
+        }
     }
 
     struct RegistryEntry: Decodable, Equatable {
@@ -171,7 +205,7 @@ struct GameProfile: Decodable, Equatable {
         case name, graphics, arguments, dllOverrides, registry, windowsVersion, winetricks, metalFX, frameLimit
         case vulkanSamplers, preferWindows, saves, antiCheat, antiCheatOnline, geforceNow, notYet, avx, fileEdits
         case iniSettings, retina, dlss, resolution, executable, environment, skipUnityDialog, msync
-        case needsRosettaLibrary, ownAntiCheat, fullscreenHint
+        case needsRosettaLibrary, ownAntiCheat, fullscreenHint, d3dmetal4
     }
 
     /// {"root": "WinAppDataRoaming", "path": "7DaysToDie/Saves", "pattern": "*", "recursive": true, "mac": "MacAppSupport"}
@@ -226,6 +260,7 @@ struct GameProfile: Decodable, Equatable {
         skipUnityDialog = try? container.decodeIfPresent(Bool.self, forKey: .skipUnityDialog)
         needsRosettaLibrary = try? container.decodeIfPresent(Bool.self, forKey: .needsRosettaLibrary)
         msync = try? container.decodeIfPresent(Bool.self, forKey: .msync)
+        d3dmetal4 = try? container.decodeIfPresent(Bool.self, forKey: .d3dmetal4)
     }
 
     // MARK: What a list may ask for at a start
@@ -291,6 +326,11 @@ struct AntiCheatBlock: Hashable {
     /// Not for good: why it doesn't start on a Mac yet (`GameProfile.notYet`; `antiCheat` is empty then).
     /// Downloading and starting stay possible, GeForce Now is what the big button offers.
     var notYet: String?
+    /// Epic sells the game but another launcher (Ubisoft Connect, EA app) runs it: Nightforge can't start that
+    /// (`OtherLauncher`; `antiCheat` is empty then).
+    var otherLauncher: OtherLauncher?
+    /// From the game's own files, for a game no list knows (AntiCheatWay.fileBlock): a list's word takes its place.
+    var fromFiles = false
 
     /// GeForce Now's deep link to the game's page, where it can be played
     /// (NVIDIA GeForce NOW SDK, doc/GfnSdk-Deep-Linking.md).
@@ -311,6 +351,8 @@ private struct ProfileDocument: Decodable {
     let games: [String: Lenient]
     /// What others ran games with on a Mac, by Steam app ID (Highball's database). A report, not a profile.
     var reported: [String: ReportedWay]?
+    /// Every game AreWeAntiCheatYet lists, whatever it says (Steam app IDs, "epic.<namespace>"); from 0.4 on.
+    var antiCheatListed: [String]?
 
     struct ReportedWay: Decodable {
         let graphics: String
@@ -343,17 +385,43 @@ actor ProfileStore {
     private var gogProfiles: [String: GameProfile] = [:]
     /// The layer others ran a game with on a Mac, by Steam app ID.
     private var reported: [Int: SourceHint] = [:]
+    /// The way rules the list brings (`wayRules`, profiles/way-rules.json); nil for a list from before them.
+    private var listedWayRules: WayRules?
+    /// The games AreWeAntiCheatYet lists (`antiCheatListed`); nil for a list from before the index.
+    private var antiCheatListed: Set<String>?
+    private let appWayRules: WayRules?
+    /// The file detection rules the list brings (`fileDetection`); nil for a list from before them or one that can't be read.
+    private var listedFileDetection: FileDetection?
+    private let appFileDetection: FileDetection?
     private var refreshed = false
 
     /// `bundledURL`: the copy that comes with the app, `remoteURL` the online one, `keys` the public
     /// keys its signature must come from; a test hands in its own.
+    /// `appWayRules`: the way rules the app brings (Contents/Resources/way-rules.json).
     init(bundledURL: URL? = Bundle.main.url(forResource: "profiles", withExtension: "json"),
          remoteURL: URL? = (Bundle.main.object(forInfoDictionaryKey: "NightforgeProfilesURL") as? String)
              .flatMap { $0.isEmpty ? nil : URL(string: $0) },
-         keys: [String] = SigningKeys.trusted) {
+         keys: [String] = SigningKeys.trusted, appWayRules: WayRules? = WayRules.inApp,
+         appFileDetection: FileDetection? = FileDetection.inApp) {
         self.bundledURL = bundledURL
         self.remoteURL = remoteURL
         self.keys = keys
+        self.appWayRules = appWayRules
+        self.appFileDetection = appFileDetection
+    }
+
+    /// The anti-cheat and launcher rules in use: the newer of the list's and the app's own (FileDetection.pick), else nil.
+    func fileDetection() async -> FileDetection? {
+        if !refreshed { await refresh() }
+        loadLocalIfNeeded()
+        return FileDetection.pick(list: listedFileDetection, app: appFileDetection)
+    }
+
+    /// The way rules in use (WayRules.pick): the list's or the app's own, whichever changed last, else the built-in ones.
+    func wayRules() async -> WayRules {
+        if !refreshed { await refresh() }
+        loadLocalIfNeeded()
+        return WayRules.pick(list: listedWayRules, app: appWayRules)
     }
 
     func profile(for appID: Int) async -> GameProfile? {
@@ -375,6 +443,17 @@ actor ProfileStore {
         return epicNamespace.map { epicProfiles[$0] } ?? gogProfiles[game.id]
     }
 
+    /// Whether AreWeAntiCheatYet lists the game at all, by its Steam app ID (an Epic or GOG copy by its Steam twin's) or its
+    /// Epic namespace: then the lists know its anti-cheat, and its files block nothing (AntiCheatWay.listsKnow). Nil for a
+    /// list from before the index: it can't say.
+    func antiCheatListed(steamAppID: Int?, epicNamespace: String?) async -> Bool? {
+        if !refreshed { await refresh() }
+        loadLocalIfNeeded()
+        return antiCheatListed.map { listed in
+            steamAppID.map { listed.contains(String($0)) } == true || epicNamespace.map { listed.contains("epic." + $0) } == true
+        }
+    }
+
     /// The layer others ran the game with on a Mac (`reported` in the list), by its Steam app ID: an
     /// Epic or GOG copy by the same game on Steam's.
     func reportedWay(steamAppID: Int?) async -> SourceHint? {
@@ -391,6 +470,35 @@ actor ProfileStore {
         return profiles ?? [:]
     }
 
+    /// What the profiles say about the games, from the lists at hand, without waiting: for the one migration
+    /// that runs before the library shows. `withoutMetalFX` holds the games (`GameID.key`) whose profile rules
+    /// MetalFX out, `frameLimits` the ones with a limit of their own. Steam's, GOG's and Epic's: an Epic
+    /// profile goes by a catalog namespace, resolved here through the installed library's games.
+    nonisolated func migrationFacts() -> (withoutMetalFX: Set<String>, frameLimits: [String: Int]) {
+        let lists = [bundledURL.flatMap { try? Data(contentsOf: $0) },
+                     Signature.signedContents(of: Engine.supportDir.appendingPathComponent("profiles.json"), keys: keys)]
+        var without: Set<String> = []
+        var limits: [String: Int] = [:]
+        for data in lists.compactMap({ $0 }) {
+            guard let document = try? JSONDecoder().decode(ProfileDocument.self, from: data),
+                  document.formatVersion <= Self.supportedFormat else { continue }
+            for (key, value) in document.games {
+                guard let profile = value.profile else { continue }
+                var gameKeys: [String] = []
+                if let appID = Int(key) { gameKeys = [GameID.steam(appID).key] }
+                if key.hasPrefix("gog.") { gameKeys = [key] }
+                if key.hasPrefix("epic.") {
+                    gameKeys = EpicStore.appNames(ofNamespace: String(key.dropFirst("epic.".count))).map { GameID.epic($0).key }
+                }
+                for gameKey in gameKeys {
+                    if profile.metalFX == false { without.insert(gameKey) }
+                    if let limit = profile.frameLimit { limits[gameKey] = limit }
+                }
+            }
+        }
+        return (without, limits)
+    }
+
     /// Games whose profile keeps them on the Windows version, from the list at hand: the library
     /// scan doesn't wait for the online copy, the next scan picks it up.
     func preferWindows() -> Set<Int> {
@@ -398,10 +506,38 @@ actor ProfileStore {
         return Set((profiles ?? [:]).filter { $0.value.preferWindows == true }.keys)
     }
 
-    /// Games whose anti-cheat stops them on a Mac, from the list at hand (like `preferWindows`).
+    /// Games whose anti-cheat stops them on a Mac, from the list at hand (like `preferWindows`), and the app's own
+    /// (`blockedDespiteVAC`) where the list says nothing of them.
     func antiCheatBlocks() -> [Int: AntiCheatBlock] {
         loadLocalIfNeeded()
-        return (profiles ?? [:]).compactMapValues(Self.block(of:))
+        let profiles = profiles ?? [:]
+        return Self.withBuiltInBlocks(profiles.compactMapValues(Self.block(of:)), profiles: profiles)
+    }
+
+    /// Steam games whose VAC counts as an anti-cheat after all, by app ID: the same set as BLOCKED_DESPITE_VAC in
+    /// scripts/build-profiles.py (tests/test_build_profiles.py compares). Counter-Strike 2 starts under Wine, but players
+    /// can't join a server (decision of 12.12.2026: marked like the other blocked games). The signed list of 5.12.2026
+    /// came before the set and doesn't block it; until a list does, the app does it itself, so the game is one with an
+    /// anti-cheat everywhere – its page, NextStart.handsOff, WayRules.locked, StartRecipe.ahead.
+    static let blockedDespiteVAC: Set<Int> = [730]
+
+    /// `blocks` with one for every game of `blockedDespiteVAC` the list doesn't block, as the list writes it
+    /// ("antiCheat": ["VAC"]) with the profile's GeForce Now id. The list's own word about a game goes first.
+    static func withBuiltInBlocks(_ blocks: [Int: AntiCheatBlock], profiles: [Int: GameProfile]) -> [Int: AntiCheatBlock] {
+        var blocks = blocks
+        for appID in blockedDespiteVAC where blocks[appID] == nil {
+            blocks[appID] = AntiCheatBlock(antiCheat: ["VAC"], geforceNow: profiles[appID]?.geforceNow)
+        }
+        return blocks
+    }
+
+    /// Name and GeForce Now id of every profile that has one, from the list at hand (`GeforceNowTitles`).
+    func geforceNowTitles() -> [(name: String, geforceNow: String)] {
+        loadLocalIfNeeded()
+        return (profiles ?? [:]).values.compactMap { profile in
+            guard let name = profile.name, let id = profile.geforceNow, !id.isEmpty else { return nil }
+            return (name, id)
+        }
     }
 
     /// Epic games whose anti-cheat stops them on a Mac, by catalog namespace (like `antiCheatBlocks`).
@@ -441,6 +577,13 @@ actor ProfileStore {
         epicProfiles = Self.decodeEpic(data)
         gogProfiles = Self.decodeGOG(data)
         reported = Self.decodeReported(data)
+        listedWayRules = WayRules.inProfileList(data)
+        antiCheatListed = Self.decodeAntiCheatListed(data)
+        listedFileDetection = FileDetection.inProfileList(data)
+        let rules = FileDetection.pick(list: listedFileDetection, app: appFileDetection)
+        GameLog.note(FileDetection.sourceNote(rules, listed: listedFileDetection))
+        // The look before a start (GameAnalysis.hasAntiCheatFiles) has no way to ask a store: it takes `FileDetection.current`.
+        if self === ProfileStore.shared { FileDetection.setListed(listedFileDetection) }
         return true
     }
 
@@ -478,6 +621,14 @@ actor ProfileStore {
             ways[appID] = SourceHint(graphics: layer, source: "highball")
         }
         return ways
+    }
+
+    /// AreWeAntiCheatYet's games in the list (`antiCheatListed`); nil when the list has no such index.
+    static func decodeAntiCheatListed(_ data: Data) -> Set<String>? {
+        guard let document = try? JSONDecoder().decode(ProfileDocument.self, from: data),
+              document.formatVersion <= supportedFormat
+        else { return nil }
+        return document.antiCheatListed.map(Set.init)
     }
 
     /// The entries keyed "epic.<namespace>" (older Nightforge versions skip them: not a number).

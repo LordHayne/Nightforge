@@ -60,6 +60,9 @@ BY_HAND = {"antiCheat": "Anti-Cheat sperrt es auf dem Mac", "vrOnly": "nur mit V
            "versionSwitch": "erster Start der anderen Fassung (Spielstände würden übertragen)", "battleNet": "Battle.net-Spiele prüft der Spieletest nicht"}
 # LaunchHealth.drawingWindow: this long with a picture counts as working.
 WATCHED = 180
+# StartEvidence.Reason.workedAgain: the end of a start on a way proven before that counted as working (an `ended` with its
+# picture, not a second `worked`; from 21.12.2026).
+WORKED_AGAIN = "counted as working on its proven way"
 # Steam's tools, no games (Library.ignoredAppIDs).
 NO_GAMES = {"228980", "1070560", "1391110", "1628350", "1493710", "2180100", "2805730"}
 STORES = {"steam": "Steam", "epic": "Epic Games", "gog": "GOG", "battlenet": "Battle.net"}
@@ -146,15 +149,18 @@ def parts_of(start):
 
 def launch_verdict(launch):
     """What one launch says about a clean start, and whether that settles it. Clean: one start, no failure, and
-    working – `worked`, or a way already confirmed that kept its picture for `WATCHED` seconds."""
+    working – `worked`, or a way already confirmed that kept its picture for `WATCHED` seconds or counted as working
+    again (`WORKED_AGAIN`). An end without `picture` wasn't judged (Nightforge ended first, a newer start began): no
+    outcome, as without an end."""
     if launch["starts"] > 1:
         return "severalWays", True
     if launch["failed"] or launch["gaveUp"]:
         return "failed", True
     ended = launch["ended"]
-    if launch["worked"] or (launch["known"] and ended and ended["picture"] and (ended["seconds"] or 0) >= WATCHED):
+    if launch["worked"] or (launch["known"] and ended and ended["picture"]
+                            and ((ended["seconds"] or 0) >= WATCHED or ended.get("reason") == WORKED_AGAIN)):
         return "ok", True
-    if ended is None:
+    if ended is None or ended["picture"] is None:
         return "noOutcome", False
     return ("tooShort" if ended["picture"] else "endedEarly"), False
 
@@ -226,7 +232,9 @@ def from_evidence(entries):
             elif event == "worked":
                 launches[-1]["worked"] = True
             elif event == "ended":
-                launches[-1].update(ended={"picture": bool(entry.get("picture")), "seconds": entry.get("seconds")}, open=False)
+                # Without `picture`: not judged (StartEvidence.End.picture) – kept as None, not as no picture.
+                picture = bool(entry["picture"]) if entry.get("picture") is not None else None
+                launches[-1].update(ended={"picture": picture, "seconds": entry.get("seconds"), "reason": entry.get("reason")}, open=False)
             elif event == "gaveUp":
                 launches[-1].update(gaveUp=True, open=False)
 

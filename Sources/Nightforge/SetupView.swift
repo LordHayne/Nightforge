@@ -105,20 +105,20 @@ private struct ChecklistPage: View {
             EmptyView()
 
         case .needsRosetta:
-            Note(L10n.t("Windows games need Rosetta from Apple. macOS asks for your password once to install it; by installing you accept Apple's Rosetta license."))
+            Note(L10n.t("Windows games need Rosetta from Apple. macOS asks for your password once to install it; by installing you accept Apple's Rosetta licence."))
             SetupButton(title: L10n.t("Install Rosetta"), symbol: "arrow.down.circle", preferred: true) { setup.installRosetta() }
 
         case .rosettaGone:
             Note(RosettaSupport.notice, isError: true)
 
         case .waitingForSignIn:
-            Button(L10n.t("Show Steam window again")) { setup.reopenSteam() }
+            Button(L10n.t("Show Steam Window Again")) { setup.reopenSteam() }
                 .buttonStyle(GlassTextButtonStyle())
                 .padFocus("setup.showSteam", cornerRadius: 21, preferred: true, activate: { setup.reopenSteam() })
 
         case .failed(_, let message):
             Note(message, isError: true)
-            SetupButton(title: L10n.t("Try again"), symbol: "arrow.clockwise", preferred: true) { setup.start() }
+            SetupButton(title: L10n.t("Try Again"), symbol: "arrow.clockwise", preferred: true) { setup.start() }
         }
     }
 }
@@ -176,7 +176,7 @@ private struct MacSignInCard: View {
             MacSteamStep(prep: prep)
             QRNote(text: MacSteamPrep.signInNote(macVersions: prep.macVersions))
             HStack(spacing: 12) {
-                Button(L10n.t("Show Steam window again")) { prep.showWindow() }
+                Button(L10n.t("Show Steam Window Again")) { prep.showWindow() }
                     .buttonStyle(GlassTextButtonStyle())
                     .padFocus("setup.macSteam.show", cornerRadius: 21, preferred: true, activate: { prep.showWindow() })
                 Button(L10n.t("Later")) { prep.later() }
@@ -345,12 +345,12 @@ struct StepRow: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text(title)
                     .font(size: 15, weight: state == .pending ? .regular : .semibold)
-                    .foregroundStyle(state == .pending ? Theme.muted : Theme.ink)
+                    .foregroundStyle(state == .pending ? Theme.mutedColor : Theme.ink)
                 if let progress {
                     GlassProgressBar(value: progress)
                         .frame(width: 320)
                     if detail == nil {
-                        Text("\(Int(progress * 100)) %")
+                        Text(Format.percent(Int(progress * 100)))
                             .font(size: 12, weight: .medium).monospacedDigit()
                             .foregroundStyle(Theme.muted)
                     }

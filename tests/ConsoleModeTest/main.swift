@@ -26,6 +26,45 @@ struct ConsoleModeTest {
         check(!offers(gameOn: true), "not with a game on")
         check(!offers(open: true), "not over a sheet, a menu or the keyboard")
 
+
+        // Full screen that is whole (13.12.2026: the menu bar above the window after a game, Nightforge counting itself as full screen).
+        let screen = CGRect(x: 0, y: 0, width: 1920, height: 1080)
+        func whole(window: CGRect? = nil, titled: Bool = false, hidden: Bool = true, peeking: Bool = false) -> Bool {
+            ConsoleMode.fullScreenIntact(window: window ?? screen, screen: screen, titled: titled, barHidden: hidden, peeking: peeking)
+        }
+        check(whole(), "the window over the screen, no title bar, the bars hidden: whole")
+        check(!whole(window: CGRect(x: 0, y: 0, width: 1920, height: 1055)), "the menu bar's strip left above: not whole")
+        check(!whole(window: CGRect(x: 0, y: 0, width: 1512, height: 982)), "another screen's size: not whole")
+        check(whole(window: CGRect(x: 0.4, y: -0.5, width: 1920.5, height: 1080)), "half a point off: whole")
+        check(!whole(titled: true), "a title bar: not whole")
+        check(!whole(hidden: false), "the menu bar and Dock showing without the pointer having brought them: not whole")
+        check(whole(hidden: false, peeking: true), "the pointer at the top edge brought them: whole")
+        func repairs(on: Bool = true, game: Bool = false, front: Bool = true, intact: Bool = false) -> Bool {
+            ConsoleMode.repairsFullScreen(consoleMode: on, gameOn: game, inFront: front, intact: intact)
+        }
+        check(repairs(), "console mode, no game, in front, not whole: put right")
+        check(!repairs(intact: true), "whole: left alone")
+        check(!repairs(on: false), "outside console mode: the player's own full screen is left")
+        check(!repairs(game: true) && !repairs(front: false), "not behind a game or another app")
+        check(ConsoleMode.fullScreenLooks.count >= 2 && ConsoleMode.fullScreenLooks == ConsoleMode.fullScreenLooks.sorted(),
+              "after a game it looks more than once, as macOS hands the screen back in steps")
+
+        // A TV connected.
+        func tv(on: Bool = false, auto: Bool = false, asked: Bool = false, firstStart: Bool = false, game: Bool = false, front: Bool = true,
+                open: Bool = false, up: Bool = false) -> ConsoleMode.TVConnect {
+            ConsoleMode.onTVConnected(consoleMode: on, auto: auto, askedThisTV: asked, firstStart: firstStart, gameOn: game, inFront: front,
+                                      somethingOpen: open, requestUp: up)
+        }
+        check(tv() == .ask, "a new TV, console mode off: the request, pad or mouse")
+        check(tv(asked: true) == .none, "asked for this TV before: not again")
+        check(tv(on: true) == .none && tv(on: true, auto: true) == .none, "console mode on already: nothing")
+        check(tv(auto: true) == .start && tv(auto: true, asked: true) == .start, "set to start by itself: it starts, asked or not")
+        check(tv(auto: true, game: true) == .wait && tv(auto: true, firstStart: true) == .wait, "not in a game's way or the first start's setup")
+        check(tv(front: false) == .wait && tv(open: true) == .wait && tv(game: true) == .wait && tv(firstStart: true) == .wait,
+              "the request waits for a quiet moment")
+        check(tv(up: true) == .wait, "one request at a time")
+        check(!ConsoleMode.tvAuto(TestDefaults.suite("console-tv-auto")), "starting by itself is off by default")
+
         // The ways out.
         check(!ConsoleMode.escLeavesFullScreen(consoleMode: true) && ConsoleMode.escLeavesFullScreen(consoleMode: false),
               "Esc at the top never ends console mode; outside it, it leaves full screen as before")
@@ -83,6 +122,9 @@ struct ConsoleModeTest {
         } else {
             check(false, "declineConsoleMode is found")
         }
+        // The × on the question (Esc, B) is "Not Now" too: closing alone noted nothing, and it came right back.
+        let view = (try? String(contentsOfFile: "Sources/Nightforge/LibraryView.swift", encoding: .utf8)) ?? ""
+        check(view.contains("id: \"consoleMode\", close: { model.declineConsoleMode() })"), "leaving the request is Not Now")
         if let set = model.range(of: "func setConsoleMode(_ on: Bool, by: String) {"),
            let after = model.range(of: "ConsoleMode.askedKey", range: set.upperBound..<model.endIndex) {
             check(model.distance(from: set.upperBound, to: after.lowerBound) < 400, "switching the mode (the request's yes) notes it")
@@ -98,6 +140,66 @@ struct ConsoleModeTest {
         defaults.set(true, forKey: ConsoleMode.askedKey)
         check(ConsoleMode.isOn(defaults) && ConsoleMode.asked(defaults), "on and asked, as kept")
         check(ConsoleMode.askedKey != ConsoleMode.onKey, "two keys of their own")
+
+        // The second sheet, "Also in Steam's windows?" (23.11.2026): only when the permission is missing, never twice, never
+        // during a start.
+        func access(allowed: Bool = false, pointer: Bool = true, asked: Bool = false, starting: Bool = false, gameOn: Bool = false) -> Bool {
+            ConsoleMode.asksForAccess(allowed: allowed, pointerOn: pointer, askedBefore: asked, starting: starting, gameOn: gameOn)
+        }
+        check(access(), "the permission missing: the second sheet follows")
+        check(!access(allowed: true), "allowed already (or after a restart): nothing to ask")
+        check(!access(pointer: false), "the pad's pointer switched off: the permission would be for nothing")
+        check(!access(asked: true), "Later, or Allow, once: not again by itself")
+        check(!access(starting: true) && !access(gameOn: true), "never in the middle of a game's start, nor over a game")
+        check(ConsoleMode.accessSheetAfter > 0.5 && ConsoleMode.accessSheetAfter < 3, "after the full screen, not long after")
+        let fresh = TestDefaults.suite("console-access")
+        check(!ConsoleMode.accessAsked(fresh), "a new Mac: never asked")
+        fresh.set(true, forKey: ConsoleMode.accessAskedKey)
+        check(ConsoleMode.accessAsked(fresh), "Later is kept")
+        check(Set([ConsoleMode.accessAskedKey, ConsoleMode.askedKey, ConsoleMode.onKey]).count == 3, "a key of its own")
+        // Both answers note it, and Allow goes the way Settings › Controller goes (PadPointerAccess.ask).
+        for name in ["func allowPointerAccess() {", "func laterPointerAccess() {"] {
+            if let start = model.range(of: name), let end = model.range(of: "\n    }\n", range: start.upperBound..<model.endIndex) {
+                let body = model[start.upperBound..<end.lowerBound]
+                check(body.contains("ConsoleMode.accessAskedKey"), "\(name) notes the answer")
+                check(body.contains("PadPointerAccess.ask") == name.hasPrefix("func allow"), "\(name): only Allow opens System Settings")
+            } else {
+                check(false, "\(name) is found")
+            }
+        }
+
+        // SP5 (audit 0.4): closed by Nightforge (closeAllSheets, a start or a quit), the sheet doesn't count as answered.
+        if let start = model.range(of: "func closeAllSheets() {"), let end = model.range(of: "\n    }\n", range: start.upperBound..<model.endIndex) {
+            check(model[start.upperBound..<end.lowerBound].contains("if offersPointerAccess { pointerAccessClosedHere = true }"),
+                  "closing all sheets marks the access sheet as closed here")
+        } else {
+            check(false, "closeAllSheets is found")
+        }
+        if let start = model.range(of: "func pointerAccessClosed() {"), let end = model.range(of: "\n    }\n", range: start.upperBound..<model.endIndex) {
+            let body = model[start.upperBound..<end.lowerBound]
+            let skip = body.range(of: "if pointerAccessClosedHere {"), note = body.range(of: "ConsoleMode.accessAskedKey")
+            check(skip != nil && note != nil && skip!.lowerBound < note!.lowerBound, "then nothing is noted; B or Esc still count as Later")
+        } else {
+            check(false, "pointerAccessClosed is found")
+        }
+
+        // An app that pushes itself forward (System Settings over God of War, 24.12.2026).
+        var front = ConsoleFront()
+        check(!front.pushes(16094, at: 100, playerActed: false), "once may be macOS handing the front on")
+        check(front.pushes(16094, at: 100.6, playerActed: false), "again within a second, without the player: it pushes")
+        check(!front.pushes(500, at: 100.7, playerActed: false), "each app for itself")
+        check(!front.pushes(500, at: 100.7 + ConsoleFront.remembers + 1, playerActed: false), "long after: a first time again")
+        check(!front.pushes(16094, at: 101, playerActed: true), "the player went there: left alone")
+        check(!front.pushes(16094, at: 102, playerActed: false), "… and what was before is forgotten")
+        func hide(on: Bool = true, ordinary: Bool = true, game: Bool = false, launcher: Bool = false, browser: Bool = false, signingIn: Bool = false, age: TimeInterval? = 600) -> Bool {
+            ConsoleFront.mayHide(consoleMode: on, ordinaryApp: ordinary, game: game, launcher: launcher, browser: browser, signingIn: signingIn, age: age)
+        }
+        check(hide(), "an ordinary app that has run for a while")
+        check(!hide(on: false), "never outside console mode")
+        check(!hide(ordinary: false) && !hide(game: true) && !hide(browser: true) && !hide(signingIn: true),
+              "never a program of macOS's own, a game, a browser, or while a store signs in")
+        check(!hide(launcher: true), "never Steam or Battle.net: a question of theirs may be what the game waits for")
+        check(!hide(age: 5) && !hide(age: nil), "never one just opened, or of unknown age")
 
         print(failures == 0 ? "✓ ConsoleMode" : "\(failures) failed")
         exit(failures == 0 ? 0 : 1)

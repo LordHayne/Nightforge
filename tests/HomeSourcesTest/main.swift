@@ -44,6 +44,23 @@ struct HomeSourcesTest {
         HomeRail.pick(games, pinned: pinned, off: off, fill: fill, sources: sources, pinOrder: order, later: later)
     }
 
+    /// The line under the stage says what the game in front is: a download never played isn't one to continue.
+    static func theLine() {
+        func line(_ game: Game?, from: Int? = nil, pinned: Bool = false, later: Bool = false) -> String {
+            HomeRail.section(game, startersFrom: from, pinned: pinned, later: later)
+        }
+        let played = game(1, playedDaysAgo: 1), new = game(2), loading = game(3, .downloading(0.5))
+        check(line(played) == L10n.t("Continue playing"), "played: continue")
+        check(line(played, pinned: true, later: true) == L10n.t("Continue playing"), "played and pinned: still continue")
+        check(line(loading) == L10n.t("Downloading"), "a download under way says so")
+        check(line(loading, from: 2) == L10n.t("Downloading"), "also with starters behind it")
+        check(line(new, pinned: true) == L10n.t("Pinned"), "pinned, never played")
+        check(line(new, later: true) == L10n.t("Play Later"), "for later, never played")
+        check(line(played, from: 2) == L10n.t("Continue playing, then to start with"), "starters behind the played ones")
+        check(line(loading, from: 0) == L10n.t("To start with"), "only starters")
+        check(line(nil) == L10n.t("Continue playing"), "no game in front")
+    }
+
     static func main() {
         TestDefaults.useWorkFolder()
         kept()
@@ -51,6 +68,7 @@ struct HomeSourcesTest {
         order()
         starters()
         thePage()
+        theLine()
         print(failures == 0 ? "✓ HomeSources" : "\(failures) failed")
         exit(failures == 0 ? 0 : 1)
     }
@@ -72,7 +90,7 @@ struct HomeSourcesTest {
         HomePinOrder.save(order, to: defaults)
         check(HomePinOrder.load(from: defaults) == order, "the order comes back, from any store")
         check(Set(Source.allCases.map(\.title)).count == Source.allCases.count, "each source its own name")
-        check(Source.recent.note == L10n.t("the last %ld days", HomeRail.recentDays), "the 90 days are the rail's own")
+        check(Source.recent.note == L10n.t("The last %ld days.", HomeRail.recentDays), "the 90 days are the rail's own")
     }
 
     static func eachSource() {
@@ -138,8 +156,9 @@ struct HomeSourcesTest {
     }
 
     static func thePage() {
-        check(SettingsView.Tab.allCases.prefix(2) == [.stores, .home], "the tab, beside Stores")
-        check(SettingsView.Tab.home.label == L10n.t("Home"), "named like the level")
+        check(SettingsView.Tab.allCases == [.general, .controller, .storage, .advanced], "four tabs, Home lives in the first")
+        check(!HomeSources.Source.pinned.isChoosable && !HomeSources.Source.downloads.isChoosable && HomeSources.Source.later.isChoosable,
+              "pinned games and downloads have no switch any more")
         let page = (try? String(contentsOfFile: "Sources/Nightforge/HomeSettings.swift", encoding: .utf8)) ?? ""
         check(page.contains(#".padFocus("settings.home.\(source.rawValue)", toggle:"#), "every switch on the pad's map")
         check(page.contains(#".padFocus("settings.home.pin.\(game.id)."#), "every arrow too, by the game: the highlight goes along")

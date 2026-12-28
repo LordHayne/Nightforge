@@ -37,6 +37,25 @@ enum FullScreen {
 
     static var isOn: Bool { windowed != nil }
 
+    /// Console mode's look at the window (`reason` for the log), after a game, a screen change or coming to the front: when
+    /// the full screen isn't whole it is made so again – the presentation options set anew (macOS may have dropped them
+    /// while a game was in front, and `NSApp.presentationOptions` then still read as set), the frame over the screen.
+    static func verify(_ reason: String, consoleMode: Bool, gameOn: Bool) {
+        guard let window, let screen = window.screen ?? NSScreen.main else { return }
+        let hidden = NSApp.presentationOptions.isSuperset(of: [.hideDock, .hideMenuBar])
+        let whole = isOn && ConsoleMode.fullScreenIntact(window: window.frame, screen: screen.frame, titled: window.styleMask.contains(.titled),
+                                   barHidden: hidden, peeking: menuBarShown && NSApp.presentationOptions.contains(.autoHideDock))
+        guard ConsoleMode.repairsFullScreen(consoleMode: consoleMode, gameOn: gameOn, inFront: NSApp.isActive, intact: whole) else { return }
+        GameLog.note("Full screen: not whole after \(reason), put right again")
+        guard isOn else { return set(true, window) }
+        window.styleMask.remove(.titled)
+        NSApp.presentationOptions = []
+        menuOpen = false
+        showMenuBar(false)
+        fit(window, to: screen)
+        window.makeKeyAndOrderFront(nil)
+    }
+
     private static var window: NSWindow? { NSApp.windows.first { $0.title == "Nightforge" } }
 
     /// The green button and ⌃⌘F switch this full screen from now on, not macOS's.
@@ -50,12 +69,18 @@ enum FullScreen {
         let center = NotificationCenter.default
         observers = [
             // A screen plugged in, unplugged or the lid closed: the window takes the new size.
-            center.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { _ in
-                MainActor.assumeIsolated { refit() }
+            center.addObserver(forName: ScreenWatch.changed, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated {
+                    refit()
+                    GameDisplay.verifyFullScreen("a screen change", after: 0.8)
+                }
             },
             // Back in front (⌘-Tab): the menu bar as the pointer has it, hidden in the middle.
             center.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
-                MainActor.assumeIsolated { followPointer() }
+                MainActor.assumeIsolated {
+                    followPointer()
+                    GameDisplay.verifyFullScreen("coming to the front", after: 0.5)
+                }
             },
             center.addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil, queue: .main) { _ in
                 MainActor.assumeIsolated { menuOpen = true }

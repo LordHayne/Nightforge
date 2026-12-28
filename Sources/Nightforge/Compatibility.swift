@@ -33,7 +33,7 @@ struct Compatibility: Equatable {
             case .great: return Theme.runsGreat
             case .tweaks: return Theme.runsWithTweaks
             case .no: return Theme.runsNot
-            case .untested: return Theme.muted
+            case .untested: return Theme.mutedColor
             case .notYet: return Theme.runsNotYet
             }
         }
@@ -74,6 +74,10 @@ struct Compatibility: Equatable {
         if facts.vrOnly && !blockedForGood {
             return .init(level: .notYet, note: L10n.t("VR game. Nightforge can't use a headset yet."))
         }
+        // Another launcher runs it (Epic only sells it): Nightforge can't start that yet.
+        if let launcher = facts.antiCheatBlock?.otherLauncher {
+            return .init(level: .notYet, note: launcher.runsLine)
+        }
         // Not yet: the profile says so, tested on a Mac – with the block at hand or from the profile alone.
         if facts.platform == .windows, let reason = facts.antiCheatBlock?.notYet ?? profile?.notYet {
             let cloud = (facts.antiCheatBlock?.geforceNow ?? profile?.geforceNow) != nil
@@ -102,14 +106,15 @@ struct Compatibility: Equatable {
         }
         let testedOn = chips(in: profile?.note)
         if let analysis = facts.analysis {
-            if analysis.onlyD3D12 {
+            // Said until the game has run here: then it isn't a worry any more (God of War Ragnarök, an hour in, 24.12.2026).
+            if analysis.onlyD3D12, facts.launch?.confirmed != true {
                 return .init(level: .tweaks, note: L10n.t("DirectX 12 only: it runs through Apple's D3DMetal, which not every game likes."),
                              testedOn: testedOn)
             }
-            // A Mac profile's empty list says the anti-cheat doesn't get in the way after all.
-            if !analysis.antiCheat.isEmpty, profile?.antiCheat?.isEmpty != true {
-                return .init(level: .tweaks, note: L10n.t("Online play with %@ doesn't work on a Mac.",
-                                                          analysis.antiCheat.joined(separator: ", ")),
+            // A Mac profile's empty list says the anti-cheat doesn't get in the way after all. PunkBuster too: only online.
+            let online = analysis.antiCheat + (analysis.antiCheatOnline ?? [])
+            if !online.isEmpty, profile?.antiCheat?.isEmpty != true {
+                return .init(level: .tweaks, note: L10n.t("Online play with %@ doesn't work on a Mac.", online.joined(separator: ", ")),
                              testedOn: testedOn)
             }
         }
@@ -128,7 +133,7 @@ struct Compatibility: Equatable {
         if facts.platform == .windows, let reported = facts.reported, let said = reported.wineSummary {
             // Said before the download, honestly: a bad word from the wiki is a warning, never a block.
             let runs = reported.ways.contains { $0.way.throughWine && $0.report.rating.good }
-            return .init(level: .untested, note: runs ? L10n.t("According to AppleGamingWiki: %@.", said)
+            return .init(level: .untested, note: runs ? L10n.t("Reports on AppleGamingWiki – %@.", said)
                          : L10n.t("According to AppleGamingWiki it runs badly through CrossOver and Wine (%@) – it may not run here either.", said))
         }
         return .init(level: .untested)
@@ -162,7 +167,11 @@ extension Compatibility {
             facts.launch = LaunchHealth.peek(game.gameID, LaunchHealth.ladder(attempts, preset: GameOptionsStore.load(game.gameID).preset,
                                                                               profile: profile, hint: insight?.hint))
         }
-        return rate(facts)
+        // An anti-cheat game with no profile way gets one try: said before its first start (AntiCheatWay).
+        let locked = AntiCheatWay.locked(profile: profile, blocked: game.antiCheatBlock != nil,
+                                         filesAntiCheat: analysis?.antiCheat ?? [])
+        return AntiCheatWay.addingSentence(to: rate(facts), oneWay: game.platform == .windows
+            && AntiCheatWay.oneWayOnly(locked: locked, profileWay: profile?.graphics, started: facts.launch != nil))
     }
 }
 

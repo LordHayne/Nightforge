@@ -67,7 +67,7 @@ protocol StoreProvider: AnyObject {
     /// Removes the game from the Mac (or the download that's under way).
     func uninstall(_ game: Game) async throws
     /// What the store sells under `term`, signed in or not. Nothing when it can't be reached – or,
-    /// like Epic's, can't be searched from here (`StoreHits.epicSearch`).
+    /// like Epic's without the switch `epicStoreSearch`, isn't searched from here (`StoreHits.epicSearch`).
     func search(_ term: String) async -> [StoreHit]
 }
 
@@ -107,6 +107,12 @@ enum StoreUpdate: Equatable {
     }
 }
 
+/// No game engine on this Mac yet – the first start's setup never ran to its end, or the engine's folder is gone – and
+/// nothing can ask Nightforge's Steam for a game. `LibraryModel.download` offers the setup.
+struct EngineMissing: LocalizedError {
+    var errorDescription: String? { L10n.t("The game engine is missing") }
+}
+
 /// Steam: Nightforge's own Windows Steam (hidden, in its Wine prefix), CrossOver bottles and Steam
 /// for Mac. Its library is read from Steam's files on the Mac, so it's always at hand; downloads are
 /// requests to that Steam. Starting a game goes through Steam too, which `LibraryModel` follows in
@@ -117,6 +123,8 @@ final class SteamStore: StoreProvider {
     private(set) var sync = StoreSync()
     /// Nightforge's own Steam is set up, or another Steam has games.
     private(set) var isConnected = false
+    /// Nightforge's engine; a test hands in its own answer.
+    var engine: @MainActor () async -> URL? = { await Engine.installedWine() }
 
     func search(_ term: String) async -> [StoreHit] {
         await StoreSearch.shared.search(term).map(StoreHit.init)
@@ -145,14 +153,14 @@ final class SteamStore: StoreProvider {
     /// away, or once nothing runs (the restart would end the game). Mac versions go through Steam
     /// for Mac, whose setup `LibraryModel` leads (`downloadMac`).
     func install(_ game: Game, context: StoreContext) async throws {
-        guard let wine = await Engine.installedWine() else { return }
+        guard let wine = await engine() else { throw EngineMissing() }
         if let drive = context.drive { return try await install(game, onDrive: drive, wine: wine, context: context) }
         try Engine.requestDownload(appID: game.appID, name: game.name, installDir: game.installDirName)
         context.requested()
         if context.busy {
             restartWhenIdle = true
         } else {
-            try await Engine.restartSteamInBackground(wine)
+            try await Engine.restartSteamInBackground(wine, reason: "a download was requested")
         }
     }
 
@@ -168,7 +176,7 @@ final class SteamStore: StoreProvider {
         if game.platform == .mac {
             MacSteam.ask("install/\(game.appID)")
         } else {
-            guard let wine = await Engine.installedWine() else { return false }
+            guard let wine = await engine() else { throw EngineMissing() }
             try await Engine.startSteamOffMain(wine, arguments: ["steam://install/\(game.appID)"])
             await SteamWindow.bringForward()  // in front of Nightforge, once it's there
         }

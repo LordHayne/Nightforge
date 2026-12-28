@@ -13,6 +13,8 @@ struct PadGuideRow: Equatable {
 
     let id: String
     let glyph: Glyph
+    /// The button in words, for VoiceOver ("LB", "Cross", "LS + RS").
+    let name: String
     let meaning: String
 
     /// The rows for `pad`'s labels; `present`: the buttons the connected controller has (nil: all a
@@ -21,11 +23,11 @@ struct PadGuideRow: Equatable {
         let ps = pad.layout == .playstation
         let has = present ?? Set(PadPart.allCases).subtracting(ps ? [] : [.touch])
         func row(_ part: PadPart, _ glyph: Glyph) -> PadGuideRow? {
-            has.contains(part) ? PadGuideRow(id: part.rawValue, glyph: glyph, meaning: part.meaning) : nil
+            has.contains(part) ? PadGuideRow(id: part.rawValue, glyph: glyph, name: part.spoken(pad.layout), meaning: part.meaning) : nil
         }
         func shoulder(_ name: String, top: Bool) -> String { "\(name).rectangle.rounded\(top ? "top" : "bottom").fill" }
         let sticks = has.contains(.l3) && has.contains(.r3)
-            ? PadGuideRow(id: "l3r3", glyph: .symbols(pad.overlayChord, chord: true), meaning: PadPart.l3.meaning) : nil
+            ? PadGuideRow(id: "l3r3", glyph: .symbols(pad.overlayChord, chord: true), name: LaunchTip.chord(pad.layout), meaning: PadPart.l3.meaning) : nil
         return [
             row(.a, .symbols([pad.confirm])),
             row(.b, .symbols([pad.back])),

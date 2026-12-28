@@ -23,7 +23,13 @@ struct PadHapticRulesTest {
         check(plays(.gameStart, pad: true), "started with the pad")
         check(!plays(.gameStart), "started with the mouse: the pad may lie on the table")
         check(plays(.overlayHold) && plays(.overlayOpens), "the overlay's buttons are Nightforge's, in a game too")
-        for moment in [Rules.Moment.confirm, .gameStart, .overlayHold, .overlayOpens] {
+        check(plays(.rowEnd, inFront: true) && !plays(.rowEnd), "the row's end only where Nightforge has the pad")
+        check(plays(.opening, inFront: true, pad: true) && !plays(.opening, inFront: true), "the opening not on a pad that lies on the table")
+        check(plays(.gameEnds, pad: true) && !plays(.gameEnds), "quitting a game with the pad, not with the mouse")
+        check(Rules.taps(.rowEnd)[0].intensity < Rules.taps(.confirm)[0].intensity, "the row's end is a breath")
+        check(Rules.taps(.gameStart).map(\.intensity) == Rules.taps(.gameStart).map(\.intensity).sorted()
+              && Rules.taps(.gameEnds).map(\.intensity) == Rules.taps(.gameEnds).map(\.intensity).sorted(by: >), "a start rises, an end falls")
+        for moment in [Rules.Moment.confirm, .gameStart, .gameEnds, .rowEnd, .opening, .overlayHold, .overlayOpens] {
             check(!plays(moment, setting: false, inFront: true, overlay: true, pad: true), "the switch turns \(moment) off")
             check(Rules.taps(moment).allSatisfy { (0...1).contains($0.intensity) && (0...1).contains($0.sharpness) }, "\(moment): valid values")
         }

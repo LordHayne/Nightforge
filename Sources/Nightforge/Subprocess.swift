@@ -25,14 +25,14 @@ enum Subprocess {
     /// Runs `executable` with `arguments` and returns when it has ended, or `timeout` seconds
     /// (plus at most `grace` + 2) have gone by. `capture`: what it writes to stdout comes back in
     /// `output`; otherwise it, and stderr, go nowhere. Its stdin is empty. `environment`: nil is
-    /// Nightforge's own.
+    /// Nightforge's own, as far as it goes on (CleanEnvironment.inherited).
     @discardableResult
     static func run(_ executable: String, _ arguments: [String] = [], environment: [String: String]? = nil,
                     capture: Bool = false, timeout: TimeInterval, grace: TimeInterval = 2) -> Outcome {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: executable)
         process.arguments = arguments
-        if let environment { process.environment = environment }
+        process.environment = environment ?? CleanEnvironment.inherited
         process.standardInput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
         let pipe = capture ? Pipe() : nil
@@ -66,7 +66,7 @@ enum Subprocess {
         let watch = DispatchSource.makeProcessSource(identifier: process.processIdentifier, eventMask: .exit,
                                                      queue: .global(qos: .utility))
         watch.setEventHandler {
-            DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 0.5) { end.finish(-1) }
+            lateStatus({ process.isRunning ? nil : process.terminationStatus }, then: end.finish)
         }
         watch.resume()
         defer { watch.cancel() }
@@ -89,6 +89,17 @@ enum Subprocess {
             outcome.output = collected.data
         }
         return outcome
+    }
+
+    /// The status of a program whose end was seen before Foundation told of it: asked for again until Foundation knows it, -1
+    /// after `looks` of them (3 s). After a single look the status counted as unknown, so on a Mac under load a program that
+    /// had done its work passed for one that failed (final audit, B10).
+    static func lateStatus(_ status: @escaping () -> Int32?, looks: Int = 6, pause: TimeInterval = 0.5, then finish: @escaping (Int32) -> Void) {
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + pause) {
+            if let known = status() { return finish(known) }
+            guard looks > 1 else { return finish(-1) }
+            lateStatus(status, looks: looks - 1, pause: pause, then: finish)
+        }
     }
 
     /// The program's end, told by whichever of the two watchers comes first.

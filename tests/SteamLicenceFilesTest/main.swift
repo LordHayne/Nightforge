@@ -43,7 +43,7 @@ struct SteamLicenceFilesTest {
     }
 
     static let first = (id: "76561197972611406", folder: "12345678")
-    static let second = (id: "76561198000000001", folder: "39734273")
+    static let second = (id: "76561199960265739", folder: "2000000011")
     static let licence = "1426210_eula_1"
     static let entries = [Entry(id: licence, version: 0)]
 

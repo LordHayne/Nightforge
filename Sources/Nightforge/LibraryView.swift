@@ -3,78 +3,52 @@ import SwiftUI
 
 struct LibraryView: View {
     @EnvironmentObject private var model: LibraryModel
+    @ObservedObject private var tv = TVLayout.shared
+    @ObservedObject private var opening = ConsoleOpening.shared
+    @Environment(\.reduceMotion) private var reduceMotion
+    @Environment(\.textScale) private var textScale
+    /// The window's size, for console mode's pages.
+    @State private var window = CGSize(width: 1920, height: 1080)
 
     var body: some View {
+        // Console mode has pages of its own (ConsoleHome, ConsoleLibrary); a game's page and the launchers keep theirs under
+        // its header.
+        let console = model.consoleSurface ? metrics : nil
         ZStack {
             Theme.night.ignoresSafeArea()
 
-            if let game = model.heroGame {
+            if console != nil, model.route == .home || model.route == .library {
+                ConsoleBackdrop(game: model.heroGame, place: model.route == .home ? .home : .library, metrics: metrics)
+                    .environment(\.consoleArrived, opening.arrived)
+                    .transition(.opacity)
+            } else if let game = model.heroGame {
                 Backdrop(game: game, stage: model.route == .home)
                     .id("\(game.id)\(model.route == .home)")
                     .transition(.opacity)
             }
             // The library's darkening; a swipe to or from the library fades it with the fingers.
-            Theme.night.opacity(0.86).ignoresSafeArea()
-                .modifier(SwipeLevel(route: .library, shown: model.showingLibrary, moves: false))
-                .allowsHitTesting(false)
-
-            VStack(alignment: .leading, spacing: 0) {
-                TopBar()
-                    .padZone(.top)
-
-                ZStack(alignment: .topLeading) {
-                    // The grid stays behind a game's page opened from it, so going back finds it
-                    // scrolled to where it was.
-                    // A trackpad swipe moves them with the fingers (SwipeLevel); a swipe back from
-                    // a game's page shows the grid through.
-                    if keepsLibrary {
-                        LibraryLevel()
-                            .modifier(SwipeLevel(route: .library, shown: model.showingLibrary))
-                            .allowsHitTesting(model.showingLibrary)
-                            .accessibilityHidden(!model.showingLibrary)
-                            .padReachable(model.showingLibrary)
-                    }
-                    switch model.route {
-                    case .home:
-                        HomeLevel()
-                            .modifier(SwipeLevel(route: .home))
-                            .transition(.opacity)
-                    case .detail:
-                        if let game = model.selected {
-                            DetailLevel(game: game)
-                                .modifier(SwipeLevel(route: model.route))
-                                .transition(.opacity)
-                        }
-                    case .library:
-                        EmptyView()
-                    case .launchers:
-                        LauncherPage()
-                            .transition(.opacity)
-                    }
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-
-                HintBar()
-                    .padding(.horizontal, Theme.gutter)
-                    .padding(.bottom, Theme.margins.bottom)
+            if console == nil {
+                Theme.night.opacity(0.86).ignoresSafeArea()
+                    .modifier(SwipeLevel(route: .library, shown: model.showingLibrary, moves: false))
+                    .allowsHitTesting(false)
             }
 
-            if model.showingDownloads {
+            if let console { consolePages(console) } else { deskPages }
+
+            if model.topPanelOpen {
                 // A click beside the panel closes it, like a popover.
                 Color.black.opacity(0.001)
                     .ignoresSafeArea()
                     .contentShape(Rectangle())
-                    .onTapGesture { model.showingDownloads = false }
-                DownloadsPanel()
-                    .padZone(.panel)
-                    .padding(.top, Theme.margins.top + 48)  // below the top bar (its margin + 38), right under the downloads ring
-                    .padding(.trailing, Theme.gutter)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                    .onTapGesture { (model.showingDownloads, model.showingUpdates) = (false, false) }
+                TopPanel()
                     .transition(.opacity.combined(with: .offset(y: -8)))
             }
 
+            LetterBar()
+
             if let session = model.padKeyboard {
-                PadKeyboardPanel(session: session, layout: model.padSymbols.layout,
+                PadKeyboardPanel(session: session, symbols: model.padSymbols,
                                  onBarFrame: { model.searchBarTarget = $0 }, onDone: { model.closePadKeyboard() })
                     .transition(.opacity.combined(with: .offset(y: 16)))
             }
@@ -84,23 +58,14 @@ struct LibraryView: View {
                              close: { model.closePadKeyboard() })
             }
 
-            if model.launcherMenuOpen {
-                // A click beside the menu closes it, like the downloads panel.
-                Color.black.opacity(0.001)
-                    .ignoresSafeArea()
-                    .contentShape(Rectangle())
-                    .onTapGesture { model.closeLauncherMenu() }
-                LauncherMenu()
-                    .padZone(.panel)
-                    .padding(.top, Theme.margins.top + 46)  // right under its pill
-                    .padding(.trailing, Theme.gutter)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                    .transition(.opacity.combined(with: .offset(y: -8)))
-            }
-
             if let lightbox = model.lightbox {
                 ScreenshotLightbox(lightbox: lightbox)
                     .transition(.opacity)
+            }
+
+            if model.consoleMode {
+                ConsoleRestView(metrics: metrics)
+                ConsoleOpeningView(metrics: metrics, opening: opening)
             }
 
             DarkProofLine()
@@ -109,6 +74,7 @@ struct LibraryView: View {
             ToastHost()
                 .padReachable(false)
         }
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { window = $0 }
         .coordinateSpace(.named(PadSearchBar.space))  // the search field and its bar over the keyboard
         .animation(.easeOut(duration: 0.2), value: model.lightbox)
         // A list a chip of the library's row opened, under that chip and over the grid.
@@ -127,10 +93,12 @@ struct LibraryView: View {
             }
         }
         .animation(.easeOut(duration: 0.2), value: model.signingIn)
-        .animation(.easeOut(duration: 0.14), value: model.launcherMenuOpen)
+        // The tour after the first start: over the whole page, its levels dimmed behind it.
+        .overlayPreferenceValue(TourPlaySpot.self) { TourLayer(spot: $0) }
         .animation(.easeOut(duration: 0.16), value: model.libraryMenu)
         .animation(.easeOut(duration: 0.14), value: model.quickMenu)
         .animation(.easeOut(duration: 0.18), value: model.showingDownloads)
+        .animation(.easeOut(duration: 0.18), value: model.showingUpdates)
         .animation(.easeOut(duration: 0.28), value: model.heroGame?.id)
         .animation(.easeOut(duration: 0.22), value: model.route)
         // A changed version moves the game to another Steam: scan again.
@@ -156,6 +124,7 @@ struct LibraryView: View {
         }) { provider in
             ManageLauncherSheet(provider: provider)
         }
+        .sheet(isPresented: $model.showsBattleNetInstall) { BattleNetInstallSheet() }
         // Esc closes it like Cancel: the setup stops.
         .sheet(item: Binding(get: { model.macSetup }, set: { if $0 == nil { model.closeMacSetup() } })) { setup in
             MacSteamSetupView(
@@ -175,7 +144,7 @@ struct LibraryView: View {
         // Rosetta is missing (LibraryModel.rosettaReady): its install – macOS asks for the password – then what the player wanted.
         .sheet(item: $model.rosettaQuestion) { question in
             GlassQuestion(L10n.t("Rosetta is missing"),
-                          message: L10n.t("Windows games need Rosetta from Apple. macOS asks for your password once to install it; by installing you accept Apple's Rosetta license."),
+                          message: L10n.t("Windows games need Rosetta from Apple. macOS asks for your password once to install it; by installing you accept Apple's Rosetta licence."),
                           id: "rosetta") {
                 Button(L10n.t("Cancel")) { model.rosettaQuestion = nil }
                     .buttonStyle(GlassTextButtonStyle())
@@ -185,6 +154,21 @@ struct LibraryView: View {
                     .buttonStyle(GlassTextButtonStyle(prominent: true))
                     .keyboardShortcut(.defaultAction)
                     .padFocus("rosetta.install", cornerRadius: 21, preferred: true, activate: { model.installRosetta(question) })
+            }
+        }
+        // A Windows game to download, and no game engine to download it with (LibraryModel.download): the first start's setup.
+        .sheet(item: $model.engineQuestion) { question in
+            GlassQuestion(L10n.t("The game engine is missing"),
+                          message: L10n.t("%@ is a Windows game and needs Nightforge's game engine. Set it up now, then you can download the game.", question.name),
+                          id: "engine") {
+                Button(L10n.t("Cancel")) { model.engineQuestion = nil }
+                    .buttonStyle(GlassTextButtonStyle())
+                    .keyboardShortcut(.cancelAction)
+                    .padFocus("engine.cancel", cornerRadius: 21, activate: { model.engineQuestion = nil })
+                Button(L10n.t("Set Up")) { model.setUpEngine() }
+                    .buttonStyle(GlassTextButtonStyle(prominent: true))
+                    .keyboardShortcut(.defaultAction)
+                    .padFocus("engine.setup", cornerRadius: 21, preferred: true, activate: { model.setUpEngine() })
             }
         }
         .sheet(isPresented: $model.showingSettings) {
@@ -207,7 +191,9 @@ struct LibraryView: View {
         }
         .sheet(item: $model.pendingCloudGame) { game in
             GlassQuestion(L10n.t("Play %@ on GeForce Now?", game.name),
-                          message: (game.antiCheatBlock?.notYet != nil
+                          message: (game.antiCheatBlock?.otherLauncher != nil
+                                    ? L10n.t("Nightforge can't start it from its launcher, so it runs on NVIDIA's servers and streams to your Mac – with the copy you own.")
+                                    : game.antiCheatBlock?.notYet != nil
                                     ? L10n.t("It doesn't start on a Mac yet, so it runs on NVIDIA's servers and streams to your Mac – with the copy you own on Steam.")
                                     : L10n.t("Its anti-cheat doesn't run on a Mac, so it runs on NVIDIA's servers and streams to your Mac – with the copy you own on Steam."))
                               + " " + L10n.t("The first time, sign in to GeForce Now with an NVIDIA account and link Steam there. Free play lasts an hour at a time, with ads and a queue; GeForce Now's paid plans lift that. GeForce Now forgets the game while you sign in: afterwards, press Play on GeForce Now here once more."),
@@ -221,26 +207,18 @@ struct LibraryView: View {
                     .padFocus("cloud.continue", cornerRadius: 21, preferred: true, activate: { model.confirmCloud() })
             }
         }
-        .sheet(item: $model.pendingPower) { entry in
-            GlassQuestion(entry == .sleepMac ? L10n.t("Put the Mac to sleep?") : L10n.t("Quit Nightforge?"),
-                          message: entry == .sleepMac ? L10n.t("It wakes with a key, the lid or the trackpad.") : L10n.t("Steam shuts down as usual."),
-                          id: "power") {
-                // The safe answer has the highlight, as in every question.
-                Button(L10n.t("Cancel")) { model.pendingPower = nil }
-                    .buttonStyle(GlassTextButtonStyle())
-                    .keyboardShortcut(.defaultAction)
-                    .padFocus("power.cancel", cornerRadius: 21, preferred: true, activate: { model.pendingPower = nil })
-                Button(entry == .sleepMac ? L10n.t("Sleep") : L10n.t("Quit")) { model.confirmPower() }
-                    .buttonStyle(GlassTextButtonStyle(prominent: true))
-                    .padFocus("power.confirm", cornerRadius: 21, activate: { model.confirmPower() })
-            }
-        }
+        .sheet(isPresented: $model.showsPowerMenu, onDismiss: { model.powerMenuClosed() }) { PowerSheet() }
+        // A game came up from elsewhere (the Dock, a notification): it ends through the overlay, not from here.
+        .onChange(of: model.gameOnScreen) { _, on in if on { model.closePowerMenu() } }
         .sheet(isPresented: $model.offersConsoleMode) {
             // Console mode, variant A (the user's choice of 22.11.2026): the glass question, with the pad A takes it, B is
-            // Not Now (GlassQuestion's own way back).
+            // Not Now. The × (Esc, B) has to note that answer too: closing alone left it unasked, and the next look at a
+            // connected controller brought it back within seconds.
             GlassQuestion(L10n.t("Console mode?"),
-                          message: L10n.t("Nightforge fills the screen and keeps the Dock away while you play, too."),
-                          id: "consoleMode") {
+                          message: model.consoleOfferTV == nil
+                              ? L10n.t("Nightforge fills the screen and keeps the Dock away while you play, too.")
+                              : L10n.t("A TV is connected. Nightforge fills the screen and keeps the Dock away while you play."),
+                          id: "consoleMode", close: { model.declineConsoleMode() }) {
                 Button(L10n.t("Not Now")) { model.declineConsoleMode() }
                     .buttonStyle(GlassTextButtonStyle())
                     .padFocus("consoleMode.no", cornerRadius: 21, activate: { model.declineConsoleMode() })
@@ -249,6 +227,41 @@ struct LibraryView: View {
                     .keyboardShortcut(.defaultAction)
                     .padFocus("consoleMode.yes", cornerRadius: 21, preferred: true, activate: { model.acceptConsoleMode() })
             }
+        }
+        .sheet(isPresented: $model.asksForPicture, onDismiss: { model.pictureAnswered(false, remember: false) }) {
+            // A TV whose picture Nightforge changed, once for each TV and picture (TVPicture). A is yes; B, or no answer in
+            // time, brings the old one back until the next start.
+            GlassQuestion(L10n.t("Can you see the picture?"),
+                          message: L10n.t("The TV now shows %@. Without an answer, the old picture is back in %@ seconds.",
+                                          model.pictureName, "\(model.pictureSecondsLeft)"),
+                          id: "tvPicture") {
+                Button(L10n.t("Old Picture")) { model.pictureAnswered(false) }
+                    .buttonStyle(GlassTextButtonStyle())
+                    .padFocus("tvPicture.no", cornerRadius: 21, activate: { model.pictureAnswered(false) })
+                Button(L10n.t("Yes")) { model.pictureAnswered(true) }
+                    .buttonStyle(GlassTextButtonStyle(prominent: true))
+                    .keyboardShortcut(.defaultAction)
+                    .padFocus("tvPicture.yes", cornerRadius: 21, preferred: true, activate: { model.pictureAnswered(true) })
+            }
+        }
+        .sheet(isPresented: $model.offersPointerAccess, onDismiss: { model.pointerAccessClosed() }) {
+            // B (the sheet's own way back) is "Later" too.
+            // After "Console Mode", only while macOS's Accessibility permission is missing (the user's choice of 23.11.2026):
+            // the pad's pointer can't click in Steam's windows without it. A opens macOS's question or System Settings.
+            GlassQuestion(L10n.t("Also in Steam's windows?"),
+                          message: L10n.t("So the controller can click there, it needs the Accessibility permission once. You give it with the mouse or trackpad."),
+                          id: "pointerAccess") {
+                Button(L10n.t("Later")) { model.laterPointerAccess() }
+                    .buttonStyle(GlassTextButtonStyle())
+                    .padFocus("pointerAccess.later", cornerRadius: 21, activate: { model.laterPointerAccess() })
+                Button(L10n.t("Allow …")) { model.allowPointerAccess() }
+                    .buttonStyle(GlassTextButtonStyle(prominent: true))
+                    .keyboardShortcut(.defaultAction)
+                    .padFocus("pointerAccess.allow", cornerRadius: 21, preferred: true, activate: { model.allowPointerAccess() })
+            }
+        }
+        .sheet(item: $model.launchOptionQuestion) { question in
+            LaunchOptionSheet(question: question)
         }
         .sheet(item: $model.pendingUninstall) { game in
             GlassQuestion(game.isInstalled ? L10n.t("Uninstall %@?", game.name) : L10n.t("Cancel the download of %@?", game.name),
@@ -281,15 +294,125 @@ struct LibraryView: View {
                     .padFocus("leftover.confirm", cornerRadius: 21, activate: { model.confirmLeftoverRemoval() })
             }
         }
-        .onAppear {
-            model.startInput()
-            if model.games.isEmpty { model.reload() }
-            model.startBackgroundSteam()
-            GameTestRun.watch(model)  // only ever its switch starts a game test
-        }
+        .onAppear { model.libraryAppeared() }
     }
 
     private var keepsLibrary: Bool { model.route.level == .library }
+
+    /// Larger text on this screen steps the pages' text up (TextLevels); their own sizes are made for the couch.
+    private var metrics: ConsoleMetrics {
+        ConsoleMetrics(size: window, larger: textScale == TextLevels.larger || textScale == TextLevels.tvLarger)
+    }
+
+    /// Nightforge at the desk: its bar, the level and the hints, one under the other.
+    private var deskPages: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            TopBar()
+                .padZone(.top)
+                .padding(.bottom, TVRules.underTopBar(Theme.margins, onTV: tv.isOn))
+
+            ZStack(alignment: .topLeading) {
+                // The grid stays behind a game's page opened from it, so going back finds it
+                // scrolled to where it was.
+                // A trackpad swipe moves them with the fingers (SwipeLevel); a swipe back from
+                // a game's page shows the grid through.
+                if keepsLibrary {
+                    LibraryLevel()
+                        .modifier(PageFoot())
+                        .modifier(SwipeLevel(route: .library, shown: model.showingLibrary))
+                        .allowsHitTesting(model.showingLibrary)
+                        .accessibilityHidden(!model.showingLibrary)
+                        .padReachable(model.showingLibrary)
+                }
+                switch model.route {
+                case .home:
+                    HomeLevel()
+                        .modifier(SwipeLevel(route: .home))
+                        .transition(.opacity)
+                case .detail:
+                    if let game = model.selected {
+                        DetailLevel(game: game)
+                            .modifier(PageFoot())
+                            .modifier(SwipeLevel(route: model.route))
+                            .transition(.opacity)
+                    }
+                case .library:
+                    EmptyView()
+                case .launchers:
+                    LauncherPage()
+                        .modifier(PageFoot())
+                        .padReachable(!model.topPanelOpen)  // its cards are a panel to the pad, as that one is
+                        .transition(.opacity)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+
+            HintBar()
+                .padding(.horizontal, Theme.gutter)
+                .padding(.bottom, TVRules.footEdge(Theme.margins, onTV: tv.isOn))
+        }
+    }
+
+    /// Console mode's: the covers run on under the hints, which lie over the page's foot.
+    private func consolePages(_ metrics: ConsoleMetrics) -> some View {
+        VStack(spacing: 0) {
+            ConsoleHeader(metrics: metrics)
+                .modifier(ConsoleText())
+                .padZone(.top)
+            ZStack(alignment: .topLeading) {
+                if keepsLibrary {
+                    ConsoleLibrary(metrics: metrics)
+                        .modifier(ConsoleText())
+                        // L1 and R1 push the page: the library stands to the right of Home.
+                        .offset(x: model.route == .home && !reduceMotion ? metrics(90) : 0)
+                        .modifier(SwipeLevel(route: .library, shown: model.showingLibrary))
+                        .allowsHitTesting(model.showingLibrary)
+                        .accessibilityHidden(!model.showingLibrary)
+                        .padReachable(model.showingLibrary)
+                }
+                switch model.route {
+                case .home:
+                    ConsoleHome(metrics: metrics)
+                        .modifier(ConsoleText())
+                        .modifier(SwipeLevel(route: .home))
+                        .transition(reduceMotion ? AnyTransition.opacity : AnyTransition.opacity.combined(with: .offset(x: -metrics(90))))
+                case .detail:
+                    if let game = model.selected {
+                        ConsoleGamePage(game: game, metrics: metrics)
+                            .modifier(ConsoleText())
+                            .modifier(SwipeLevel(route: model.route))
+                            .transition(.opacity)
+                    }
+                case .library:
+                    EmptyView()
+                case .launchers:
+                    LauncherPage()
+                        .padding(.bottom, metrics.foot)
+                        .padReachable(!model.topPanelOpen)
+                        .transition(.opacity)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+        .overlay(alignment: .bottom) {
+            ZStack(alignment: .bottomTrailing) {
+                LinearGradient(stops: [.init(color: Theme.night.opacity(0), location: 0), .init(color: Theme.night.opacity(0.84), location: 0.34),
+                                       .init(color: Theme.night.opacity(0.96), location: 0.6), .init(color: Theme.night, location: 1)],
+                               startPoint: .top, endPoint: .bottom)
+                    .frame(height: metrics(122))
+                    .opacity(model.route == .home ? 0 : 1)
+                    .allowsHitTesting(false)
+                HintBar()
+                    .modifier(ConsoleText())
+                    .padding(.horizontal, metrics.side)
+                    .padding(.bottom, metrics(34))
+                    .modifier(ConsoleArrival(delay: 0.6, length: 0.4))
+            }
+            .ignoresSafeArea()
+        }
+        .environment(\.consoleMetrics, metrics)
+        .environment(\.consoleArrived, opening.arrived)
+    }
 }
 
 // MARK: - The three levels
@@ -298,6 +421,7 @@ struct LibraryView: View {
 /// the rest at the stage's end (design 2d).
 private struct HomeLevel: View {
     @EnvironmentObject private var model: LibraryModel
+    @Environment(\.textScale) private var textScale
     @ObservedObject private var padFocus = PadFocus.shared
 
     var body: some View {
@@ -353,6 +477,13 @@ private struct HomeLevel: View {
                     .padding(.leading, Theme.gutter)
                     .padding(.bottom, 40)
                     .padZone(.game)  // ↓ from the games comes here, ↑ goes back (PadRules)
+                    // Epic's free game of the week, small, at the foot; only with room and when there is one.
+                    if EpicFreeLayout.showsFirst(window: geo.size, textScale: textScale) {
+                        EpicFreeCard(window: geo.size)
+                            .padding(.trailing, Theme.gutter)
+                            .padding(.bottom, 20)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                    }
                 }
             }
         }
@@ -396,7 +527,7 @@ private struct NoFilterMatches: View {
             Text(L10n.t("No games match these filters"))
                 .displayFont(30)
                 .foregroundStyle(Theme.ink)
-            Button(L10n.t("Clear filters")) { model.filters = model.filters.cleared }
+            Button(L10n.t("Clear Filters")) { model.filters = model.filters.cleared }
                 .buttonStyle(GlassTextButtonStyle())
                 .padFocus("noResults.clearFilters", activate: { model.filters = model.filters.cleared })
         }
@@ -408,6 +539,7 @@ private struct DetailLevel: View {
     let game: Game
     @EnvironmentObject private var model: LibraryModel
     @ObservedObject private var focus = PadFocus.shared
+    @ObservedObject private var tv = TVLayout.shared
     /// The page went up past its first screen: the game bar shows under the top bar.
     @State private var barShown = false
 
@@ -452,7 +584,7 @@ private struct DetailLevel: View {
                                     GameAboutSection(game: game, info: info, narrow: geo.size.width < 1100)
                                 }
                                 if sources {
-                                    MacSourcesSection(game: game, entry: reported)
+                                    MacSourcesSection(game: game, entry: reported, narrow: geo.size.width < 1100)
                                 }
                             }
                             .id("about")
@@ -494,7 +626,8 @@ private struct DetailLevel: View {
     private var firstScreen: some View {
         VStack(alignment: .leading, spacing: 0) {
             BackPill(to: model.route.level)
-                .padding(.top, 18)
+                .modifier(BarSize())
+                .padding(.top, tv.isOn ? 0 : 18)  // a TV has its room above the page already
             Spacer(minLength: 24)
             HStack(alignment: .bottom, spacing: 32) {
                 GameDetail(game: game, compact: false)
@@ -597,10 +730,30 @@ private struct SoftTopEdge: ViewModifier {
     }
 }
 
+/// A page that scrolls ends above the hint bar, as far from it as the bar is from the window's edge, and fades out into that
+/// room instead of being cut on a line. Home needs none of it: nothing there runs under the bar.
+private struct PageFoot: ViewModifier {
+    @ObservedObject private var tv = TVLayout.shared
+    static let fade: CGFloat = 24
+
+    func body(content: Content) -> some View {
+        content
+            .mask {
+                VStack(spacing: 0) {
+                    Rectangle()
+                    LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: Self.fade)
+                }
+                .ignoresSafeArea()
+            }
+            .padding(.bottom, max(TVRules.footEdge(Theme.margins, onTV: tv.isOn) - Self.fade / 2, 0))
+    }
+}
+
 /// "‹ Home" / "‹ Library": where Esc and B go from a game's page.
 private struct BackPill: View {
     let to: Route.Level
     @EnvironmentObject private var model: LibraryModel
+    @Environment(\.barScale) private var bar
 
     var body: some View {
         Button { model.back() } label: {
@@ -613,12 +766,12 @@ private struct BackPill: View {
             .foregroundStyle(Theme.ink.opacity(0.9))
             .padding(.leading, 10)
             .padding(.trailing, 14)
-            .frame(height: 34)
+            .frame(height: 34 * bar)
         }
         .buttonStyle(GlassButtonStyle(shape: Capsule()))
         .help(L10n.t("Back (Esc)"))
         .accessibilityLabel(to == .home ? L10n.t("Back to Home") : L10n.t("Back to the library"))
-        .padFocus("detail.back", cornerRadius: 17, activate: { model.back() })
+        .padFocus("detail.back", cornerRadius: 17 * bar, activate: { model.back() })
     }
 }
 
@@ -693,7 +846,7 @@ struct FailedLaunchSheet: View {
                         .buttonStyle(GlassTextButtonStyle(prominent: true))
                         .keyboardShortcut(.defaultAction)
                         .padFocus("failed.compatible", cornerRadius: 21, preferred: true, activate: mostCompatible)
-                        Text(L10n.t("Starts it the slower, safest way – no MetalFX, 60 FPS, the safest graphics first – and keeps that for this game. Change it any time in its options."))
+                        Text(L10n.t("Starts it with the safest graphics, but slower: no MetalFX, 60 FPS. The game keeps that; change it any time in its options."))
                             .font(size: 12.5)
                             .foregroundStyle(Theme.muted)
                             .fixedSize(horizontal: false, vertical: true)
@@ -714,7 +867,7 @@ struct FailedLaunchSheet: View {
                         .padding(.horizontal, 4)
                     if hasLayers {
                         Button(action: chooseByHand) {
-                            Label(L10n.t("Choose Graphics by Hand …"), systemImage: "slider.horizontal.3")
+                            Label(MenuNames.optionenÖffnen, systemImage: "slider.horizontal.3")
                                 .frame(maxWidth: .infinity)
                         }
                         .buttonStyle(GlassTextButtonStyle())
@@ -744,7 +897,7 @@ struct FailedLaunchSheet: View {
                     .foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
-                Button(L10n.t("Report problem"), action: report)
+                Button(L10n.t("Report Problem"), action: report)
                     .buttonStyle(GlassTextButtonStyle(small: true))
                     .fixedSize()
                     .padFocus("failed.report", cornerRadius: 15, activate: report)
@@ -799,16 +952,17 @@ struct SaveChoiceSheet: View {
         GlassDialog(L10n.t("Which save do you want to play on?"), id: "saves", width: 480, spacing: 18) {
             DialogWarning(L10n.t("%@ has saves from both its Windows and its Mac version, and they're different.", choice.game.name))
             VStack(spacing: 10) {
-                // Return and A take the newer one – nothing is lost either way.
-                option(title: version(choice.from), date: choice.newer.theirs, newer: true) { model.answerSaveChoice(takeNewer: true) }
+                // Return and A take the other version's – nothing is lost either way.
+                option(title: version(choice.from), date: choice.newer.theirs, newer: choice.newer.theirsIsNewer) { model.answerSaveChoice(takeNewer: true) }
                     .keyboardShortcut(.defaultAction)
                     .padFocus("saves.newer", cornerRadius: 16, preferred: true, activate: { model.answerSaveChoice(takeNewer: true) })
-                option(title: version(choice.from == .mac ? .windows : .mac), date: choice.newer.ours, newer: false) {
+                option(title: version(choice.from == .mac ? .windows : .mac), date: choice.newer.ours, newer: !choice.newer.theirsIsNewer) {
                     model.answerSaveChoice(takeNewer: false)
                 }
                 .padFocus("saves.keep", cornerRadius: 16, activate: { model.answerSaveChoice(takeNewer: false) })
             }
-            Text(L10n.t("Taking the newer one keeps this version's save as a backup in Nightforge's Backups folder."))
+            Text(choice.newer.theirsIsNewer ? L10n.t("Taking the newer one keeps this version's save as a backup in Nightforge's Backups folder.")
+                : L10n.t("Taking the other version's keeps this version's save as a backup in Nightforge's Backups folder."))
                 .font(size: 12.5)
                 .foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
@@ -881,12 +1035,12 @@ struct SpaceSheet: View {
         GlassDialog(L10n.t("%@ needs up to %@", request.game.name, Format.bytes(request.needed)), id: "space", width: 540) {
             // The games to make room with scroll in a short window; the buttons stay under them.
             DialogScroll {
-                DialogWarning(L10n.t("Your Mac has %@ free – %@ short. Nothing is downloaded until there's room, so nothing stops halfway.",
-                                     Format.bytes(request.free), Format.bytes(request.shortfall))
+                DialogWarning(L10n.t("%@ is free – %@ short. Nothing is downloaded until there's room, so nothing stops halfway.",
+                                     Format.room(request.free), Format.bytes(request.shortfall))
                               + (request.committed > 0 ? " " + L10n.t("Downloads already running still need %@ of that.", Format.bytes(request.committed)) : ""),
                               symbol: "externaldrive.badge.exclamationmark")
                 if request.candidates.isEmpty {
-                    Text(L10n.t("No game here has gone unplayed for a month. Remove games or other files you don't need, then try again."))
+                    Text(L10n.t("There's no game here that you haven't played for a month. Remove games or other files you don't need, then try again."))
                         .font(size: 13)
                         .foregroundStyle(Theme.muted)
                         .fixedSize(horizontal: false, vertical: true)
@@ -933,9 +1087,9 @@ struct SpaceSheet: View {
             }
             HStack(spacing: 8) {
                 if !request.candidates.isEmpty {
-                    Text(enough ? L10n.t("Frees %@ – enough", Format.bytes(freed)) : L10n.t("Frees %@ of %@", Format.bytes(freed), Format.bytes(request.shortfall)))
+                    Text(enough ? L10n.t("Frees %@ – enough", Format.room(freed)) : L10n.t("Frees %@ of %@", Format.room(freed), Format.bytes(request.shortfall)))
                         .font(size: 12.5).monospacedDigit()
-                        .foregroundStyle(enough ? Theme.runsGreat : Theme.muted)
+                        .foregroundStyle(Theme.muted.or(Theme.runsGreat, when: enough))
                 }
                 Spacer()
                 Button(L10n.t("Cancel")) { dismiss() }
@@ -1123,19 +1277,50 @@ private struct Backdrop: View {
 
 // MARK: - Top bar
 
-private struct TopBar: View {
+/// What a ring in the top bar opened: the downloads, or the open updates.
+struct TopPanel: View {
     @EnvironmentObject private var model: LibraryModel
+    @ObservedObject private var tv = TVLayout.shared
+    @Environment(\.textScale) private var textScale
+
+    var body: some View {
+        Group {
+            if model.showingUpdates { UpdatesPanel(board: model.updatesBoard) } else { DownloadsPanel() }
+        }
+        .padZone(.panel)
+        .padding(.top, TVRules.topEdge(Theme.margins, onTV: tv.isOn) + 10 + 38 * TextLevels.bar(textScale: textScale))  // below the top bar, right under the rings
+        .padding(.trailing, Theme.gutter)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+    }
+}
+
+struct TopBar: View {
+    var body: some View { TopBarRow().modifier(BarSize()) }
+}
+
+private struct TopBarRow: View {
+    @EnvironmentObject private var model: LibraryModel
+    @ObservedObject private var tv = TVLayout.shared
+    @Environment(\.barScale) private var bar
 
     var body: some View {
         HStack(spacing: 12) {
-            HStack(spacing: 8) {
+            // A tight bar (small window, larger text, a pad's L1 and R1, the battery, both rings): the name goes, its sign stays.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    NightforgeMark()
+                        .frame(height: 17 * bar)
+                    Text("Nightforge")
+                        .displayFont(15)
+                        .foregroundStyle(Theme.ink)
+                        .fixedSize()
+                }
                 NightforgeMark()
-                    .frame(height: 17)
-                Text("Nightforge")
-                    .displayFont(15)
-                    .foregroundStyle(Theme.ink)
+                    .frame(height: 17 * bar)
             }
-            .accessibilityElement(children: .combine)
+            .layoutPriority(1)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Nightforge")
             if !model.allGames.isEmpty {
                 SectionSwitch()
                     .fixedSize()
@@ -1171,27 +1356,28 @@ private struct TopBar: View {
                     .font(size: 13, weight: .semibold)
                     .foregroundStyle(Theme.night)
                     .padding(.horizontal, 14)
-                    .frame(height: 34)
+                    .frame(height: 34 * bar)
                 }
                 .buttonStyle(GlassButtonStyle(glass: .tinted(Theme.sodium), shape: Capsule(), fadesWhenDisabled: false))
                 .disabled(model.updating)
-                .padFocus("top.update", enabled: !model.updating, cornerRadius: 17, activate: { model.installUpdate() })
+                .padFocus("top.update", enabled: !model.updating, cornerRadius: 17 * bar, activate: { model.installUpdate() })
                 .help(L10n.t("Installs the new version and restarts Nightforge. Your games and settings stay."))
             }
 
 
             if model.power.onBattery, let level = model.power.level {
-                Label("\(Int((level * 100).rounded())) %", systemImage: PowerSource.symbol(level))
+                Label(Format.percent(Int((level * 100).rounded())), systemImage: PowerSource.symbol(level))
                     .font(size: 13, weight: .semibold).monospacedDigit()
                     .foregroundStyle(level < 0.2 ? Theme.sodium : Theme.ink.opacity(0.9))
                     .padding(.horizontal, 12)
-                    .frame(height: 38)
+                    .frame(height: 38 * bar)
                     .background(GlassBackground(glass: .regular, shape: Capsule()))
                     .help(Prefs.saveBattery ? L10n.t("On battery – games are capped at 30 FPS to last longer")
-                          : L10n.t("On battery – “Save battery when unplugged” in Settings caps games at 30 FPS"))
+                          : L10n.t("On battery – “Save battery” in Settings caps games at 30 FPS"))
             } else if let warning = model.chargerWarning {
                 ChargerPill(warning: warning, power: model.power)
             }
+            UpdatesButton(board: model.updatesBoard)
             // Downloads and settings share one piece of glass. No rescan button: the library refreshes
             // by itself (each time Nightforge comes forward); ⌘R and the menu stay for the rare miss (8.11.).
             HStack(spacing: 2) {
@@ -1199,20 +1385,14 @@ private struct TopBar: View {
                     DownloadsButton()
                     GlassDivider()
                 }
-                Button { model.openSettings() } label: {
-                    Image(systemName: "gearshape").font(size: 14, weight: .semibold, scales: false)
-                }
-                .buttonStyle(GlassGroupButtonStyle())
-                .help(L10n.t("Settings (⌘,)"))
-                .accessibilityLabel(L10n.t("Settings"))
-                .padFocus("top.settings", cornerRadius: 15, activate: { model.openSettings() })
+                SettingsButton()
             }
             .padding(.horizontal, 4)
-            .frame(height: 38)
+            .frame(height: 38 * bar)
             .background(GlassBackground(glass: .regular, shape: Capsule()))
 
             if !model.showsFirstStart && model.route != .launchers {
-                LauncherPill()
+                if !model.gameOnScreen { PowerButton() }  // a game ends through the overlay
             }
 
             TimelineView(.everyMinute) { context in
@@ -1221,45 +1401,81 @@ private struct TopBar: View {
                     .foregroundStyle(Theme.ink)
             }
             .padding(.horizontal, 14)
-            .frame(height: 38)
+            .frame(height: 38 * bar)
             .background(GlassBackground(glass: .regular, shape: Capsule()))
         }
         .padding(.horizontal, Theme.gutter)
-        .padding(.top, Theme.margins.top)
+        .padding(.top, TVRules.topEdge(Theme.margins, onTV: tv.isOn))
     }
 
+}
+
+/// The gear. A store that ended its sign-in puts a sodium dot on it: the stores stand first in there, with the name and the way back.
+private struct SettingsButton: View {
+    @EnvironmentObject private var model: LibraryModel
+    @Environment(\.barScale) private var bar
+
+    var body: some View {
+        let ended = LauncherState.signedOutLine(model.launchers)
+        Button { model.openSettings() } label: {
+            Image(systemName: "gearshape").font(size: TextLevels.barSymbol(14, bar: bar), weight: .semibold, scales: false)
+        }
+        .buttonStyle(GlassGroupButtonStyle())
+        .overlay(alignment: .topTrailing) {
+            if ended != nil {
+                Circle().fill(Theme.sodium)
+                    .frame(width: 9, height: 9)
+                    .padding(2)
+                    .background(Theme.slate, in: Circle())
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
+        .help(ended ?? L10n.t("Settings (⌘,)"))
+        .accessibilityLabel(L10n.t("Settings"))
+        .accessibilityValue(ended ?? "")
+        .padFocus("top.settings", cornerRadius: 15 * bar, activate: { model.openSettings() })
+    }
+}
+
+/// A shoulder button's name on a keycap, like the hint bar's keys: beside what it switches (Home and library, Settings' tabs).
+struct ShoulderKey: View {
+    let name: String
+    @Environment(\.barScale) private var bar
+
+    init(_ name: String) { self.name = name }
+
+    var body: some View {
+        Text(name)
+            .font(size: 11, weight: .semibold)
+            .foregroundStyle(Theme.muted)
+            .padding(.horizontal, 7)
+            .frame(minWidth: 22 * bar, minHeight: 22 * bar)
+            .background(GlassBackground(glass: .regular, shape: Capsule()))
+            .accessibilityHidden(true)
+    }
 }
 
 /// "Home | Library 104": the two levels, the one you're on filled in.
 private struct SectionSwitch: View {
     @EnvironmentObject private var model: LibraryModel
+    @Environment(\.barScale) private var bar
 
     var body: some View {
         HStack(spacing: 8) {
             // With a controller: L1 is always Home, R1 always the library (InputRouter.section).
-            if model.controllerConnected { chip(model.padSymbols.shoulders[0]) }
+            if model.controllerConnected { ShoulderKey(model.padSymbols.shoulders[0]) }
             HStack(spacing: 0) {
                 segment(.home, L10n.t("Home"), count: nil) { model.goHome() }
                 segment(.library, L10n.t("Library"), count: model.visibleCount) { model.goLibrary() }
             }
             .padding(4)
-            .frame(height: 38)
+            .frame(height: 38 * bar)
             .background(GlassBackground(glass: .regular, shape: Capsule()))
             .accessibilityElement(children: .contain)
             .accessibilityLabel(L10n.t("Sections"))
-            if model.controllerConnected { chip(model.padSymbols.shoulders[1]) }
+            if model.controllerConnected { ShoulderKey(model.padSymbols.shoulders[1]) }
         }
-    }
-
-    /// A shoulder button's name on a keycap, like the hint bar's keys.
-    private func chip(_ name: String) -> some View {
-        Text(name)
-            .font(size: 11, weight: .semibold)
-            .foregroundStyle(Theme.muted)
-            .padding(.horizontal, 7)
-            .frame(minWidth: 22, minHeight: 22)
-            .background(GlassBackground(glass: .regular, shape: Capsule()))
-            .accessibilityHidden(true)
     }
 
     private func segment(_ level: Route.Level, _ title: String, count: Int?, action: @escaping () -> Void) -> some View {
@@ -1270,7 +1486,7 @@ private struct SectionSwitch: View {
                 if let count {
                     Text("\(count)")
                         .monospacedDigit()
-                        .foregroundStyle(on ? Theme.night.opacity(0.6) : Theme.muted)
+                        .foregroundStyle(on ? Theme.night.opacity(0.6) : Theme.mutedColor)
                 }
             }
             .font(size: 13, weight: .semibold)
@@ -1284,11 +1500,11 @@ private struct SectionSwitch: View {
         .buttonStyle(.plain)
         .help(level == .home ? L10n.t("Home – what you play (L)") : L10n.t("Whole library (L)"))
         .accessibilityAddTraits(on ? .isSelected : [])
-        .padFocus("top.\(level == .home ? "home" : "library")", cornerRadius: 15, activate: action)
+        .padFocus("top.\(level == .home ? "home" : "library")", cornerRadius: 15 * bar, activate: action)
     }
 }
 
-private struct NoResults: View {
+struct NoResults: View {
     @EnvironmentObject private var model: LibraryModel
 
     var body: some View {
@@ -1296,7 +1512,7 @@ private struct NoResults: View {
             Text(L10n.t("No games match “%@”", model.searchText))
                 .displayFont(30)
                 .foregroundStyle(Theme.ink)
-            Button(L10n.t("Clear search")) { model.searchText = "" }
+            Button(L10n.t("Clear Search")) { model.searchText = "" }
                 .buttonStyle(GlassTextButtonStyle())
                 .padFocus("noResults.clear", activate: { model.searchText = "" })
             EpicSearchLink()
@@ -1307,24 +1523,44 @@ private struct NoResults: View {
 // MARK: - Selected game
 
 /// The selected game big: on Home what you need to press Play (`compact`), on its page everything.
-private struct GameDetail: View {
+/// Not private: ModelFlowsTest lays its page out off screen (the launch option row, 28.11.2026).
+struct GameDetail: View {
     let game: Game
     var compact = false
     /// On Home's stage: what the game is there (StarterPicks, HomeRail.stage).
     var role: LibraryModel.HomeRole?
+    /// All of it at the desk. Console mode's page has a first screen of its own (ConsoleGamePage) and takes from here what
+    /// stands in the game's way or asks for a decision, and further down the rest.
+    enum Part { case whole, asks, rest }
+    var part = Part.whole
     @EnvironmentObject private var model: LibraryModel
     /// The screen a game opens on, with more than one (GameDisplay).
     @ObservedObject private var destination = GameDisplay.destination
     @State private var logo: NSImage?
     /// The Metacritic score the store gave when Steam's catalog on the Mac had none.
     @State private var askedScore: Int?
+    /// The Steam launch options its page offers (LaunchOptionRow), with the game they were read for; nil when there's no
+    /// choice. Read here, on the page's stack, not in the row: a row that is empty until they're read never appears, so a
+    /// task of its own never ran (the Wukong benchmark's page, 28.11.2026).
+    @State private var launchOptions: (game: Game.ID, options: LaunchOptionChoices)?
 
     static func openBatterySettings() {
         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Battery-Settings.extension")!)
     }
 
+    /// Whether `.asks` has anything to say.
+    @MainActor static func asks(_ game: Game, _ model: LibraryModel) -> Bool {
+        game.antiCheatBlock != nil || game.demoOf != nil || game.downloadRefused || (game.onUnpluggedDrive && game.missingDrive != nil)
+            || (model.launchingID != game.id && model.heldEngine(of: game) != nil)
+    }
+
+    /// Here on console mode's page too, in `one` of its two parts; `desk`: only where this is the whole of it.
+    private func here(_ one: Part) -> Bool { part == .whole || part == one }
+    private var desk: Bool { part == .whole }
+
     var body: some View {
         VStack(alignment: .leading, spacing: compact ? 18 : 24) {
+            if here(.rest) {
             VStack(alignment: .leading, spacing: 10) {
             // On a new line rather than cut short when Home's column is too narrow for all of it.
             FlowRow(spacing: 12, lineSpacing: 8, centered: true) {
@@ -1343,6 +1579,7 @@ private struct GameDetail: View {
                 }
             }
 
+            if desk {
             Group {
                 if let logo {
                     Image(nsImage: logo)
@@ -1365,6 +1602,8 @@ private struct GameDetail: View {
             // and the top bar jumps between Home and the library.
             .frame(minHeight: 80, maxHeight: compact ? 150 : 170, alignment: .bottomLeading)
             .accessibilityLabel(game.name)
+            .accessibilityAddTraits(.isHeader)
+            }
 
             // Why it's a good start, in one sentence – only for a game nobody has played here yet.
             if let starter {
@@ -1375,8 +1614,10 @@ private struct GameDetail: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             }
+            }
 
             // Each stat whole, on a second line when Home's column is full – never cut short.
+            if here(.rest) {
             FlowRow(spacing: 34, lineSpacing: 14) {
                 if game.install != .inStore && !(starter != nil && game.lastPlayed == nil) {
                     Stat(label: L10n.t("Last played"), value: game.lastPlayed.map(Format.relative) ?? L10n.t("Never"))
@@ -1400,14 +1641,14 @@ private struct GameDetail: View {
                     Stat(label: L10n.t("Plays on"), value: "GeForce Now")
                 case .notInstalled:
                     if let download = game.downloadSize {
-                        Stat(label: L10n.t("Download"), value: Format.bytes(download))
+                        Stat(label: L10n.t("Download size"), value: Format.bytes(download))
                         Stat(label: L10n.t("On your Mac"), value: Format.bytes(game.sizeOnDisk))
                     } else {
-                        Stat(label: L10n.t("Download"), value: game.sizeOnDisk > 0
+                        Stat(label: L10n.t("Download size"), value: game.sizeOnDisk > 0
                              ? L10n.t("up to %@", Format.bytes(game.sizeOnDisk)) : "–")
                     }
                 case .downloading:
-                    Stat(label: L10n.t("Download"), value: Format.bytes(game.sizeOnDisk))
+                    Stat(label: L10n.t("Download size"), value: Format.bytes(game.sizeOnDisk))
                 }
                 if (!compact || starter != nil) && game.install != .inStore, let score = metascore {
                     Stat(label: "Metascore", value: "\(score)")
@@ -1427,50 +1668,51 @@ private struct GameDetail: View {
                     Stat(label: L10n.t("Bottle"), value: game.bottle.name)
                 }
             }
-
-            if !compact {
-                CompatibilityNote(compatibility: model.compatibility(of: game),
-                                  reasonShownBelow: game.antiCheatBlock?.notYet != nil || game.isVROnly)
             }
-            if !compact, !game.addOns.isEmpty {
+
+            if !compact, here(.rest) {
+                CompatibilityNote(compatibility: model.compatibility(of: game),
+                                  reasonShownBelow: game.antiCheatBlock?.notYet != nil || game.antiCheatBlock?.otherLauncher != nil || game.isVROnly)
+            }
+            if !compact, here(.rest), !game.addOns.isEmpty {
                 Label(AddOns.line(game.addOns), systemImage: "puzzlepiece.extension")
                     .font(size: 13, weight: .medium)
                     .foregroundStyle(Theme.muted)
                     .frame(minWidth: 320, maxWidth: 620, alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if game.isVROnly {
+            if desk, game.isVROnly {
                 Label(L10n.t("VR game. Nightforge can't use a headset yet."), systemImage: "visionpro")
                     .font(size: 13, weight: .medium)
                     .foregroundStyle(Theme.muted)
             }
-            if let block = game.antiCheatBlock {
+            if here(.asks), let block = game.antiCheatBlock {
                 AntiCheatNote(block: block, game: game)
             }
-            if game.demoOf != nil {
+            if here(.asks), game.demoOf != nil {
                 DemoNote(game: game)
             }
-            if game.downloadRefused {
+            if here(.asks), game.downloadRefused {
                 RefusedDownloadNote()
             }
-            if !compact, let insight = model.insights[game.gameID] {
+            if !compact, here(.rest), let insight = model.insights[game.gameID] {
                 GameInsightNotes(game: game, insight: insight)
             }
             // Not while it's being started: "Runs with …" only once it did.
-            if !compact, model.launchingID != game.id, let held = model.heldEngine(of: game) {
+            if !compact, here(.asks), model.launchingID != game.id, let held = model.heldEngine(of: game) {
                 HeldEngineNote(game: game, held: held)
             }
-            if model.power.onBattery && Prefs.saveBattery && game.isInstalled && !model.isRunning(game) {
+            if desk && model.power.onBattery && Prefs.saveBattery && game.isInstalled && !model.isRunning(game) {
                 Label(L10n.t("On battery: games are capped at 30 FPS to last longer."), systemImage: "battery.50percent")
                     .font(size: 13, weight: .medium)
                     .foregroundStyle(Theme.muted)
             }
-            if let warning = model.chargerWarning, game.install != .inStore {
+            if desk, let warning = model.chargerWarning, game.install != .inStore {
                 Label(ChargerPill.note(warning), systemImage: "bolt.fill")
                     .font(size: 13, weight: .medium)
                     .foregroundStyle(Theme.warning)
             }
-            if model.lowPowerMode && game.install != .inStore {
+            if here(.rest) && model.lowPowerMode && game.install != .inStore {
                 HStack(spacing: 10) {
                     Label(L10n.t("Low Power Mode is on – games run much slower with it."), systemImage: "battery.25percent")
                         .font(size: 13, weight: .semibold)
@@ -1480,12 +1722,17 @@ private struct GameDetail: View {
                         .padFocus("detail.battery", activate: Self.openBatterySettings)
                 }
             }
-            if !compact {
+            if desk && model.thermalHot && game.install != .inStore {
+                Label(L10n.t("Your Mac is very warm right now. Games run slower then."), systemImage: "thermometer.high")
+                    .font(size: 13, weight: .medium)
+                    .foregroundStyle(Theme.muted)
+            }
+            if !compact, here(.rest) {
                 VersionNotes(game: game)
             }
-            if let needed = game.downloadNeedsSpace {
-                Label(L10n.t("Not enough space: Steam needs %@ to download this game, your Mac has %@ free. Make some room, then continue.",
-                             Format.bytes(needed), Format.bytes(LibraryModel.freeSpace(at: SpaceCheck.existingFolder(for: game.installDir)))),
+            if desk, let needed = game.downloadNeedsSpace {
+                Label(L10n.t("Not enough space: Steam needs %@ to download this game, %@ is free. Make some room, then continue.",
+                             Format.bytes(needed), Format.room(LibraryModel.freeSpace(at: SpaceCheck.existingFolder(for: game.installDir)))),
                       systemImage: "externaldrive.badge.exclamationmark")
                     .font(size: 13, weight: .medium)
                     .foregroundStyle(Theme.muted)
@@ -1493,7 +1740,10 @@ private struct GameDetail: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            if !compact && game.providers.count > 1 {
+            if !compact, here(.rest), game.provider == .steam, game.isInstalled, let launchOptions, launchOptions.game == game.id {
+                LaunchOptionRow(game: game, options: launchOptions.options)
+            }
+            if !compact && here(.rest) && game.providers.count > 1 {
                 if game.install == .inStore {
                     OtherStoresRow(game: game)
                 } else {
@@ -1503,10 +1753,12 @@ private struct GameDetail: View {
 
             // The round buttons go to a new line rather than squeezing Play's words (a narrow window,
             // larger text, German).
+            if desk {
             FlowRow(spacing: 14, lineSpacing: 14, centered: true) {
                 // On its page the pad starts here, not on the lowest row (the screenshots further down).
                 PlayButton.of(game, model: model)
                     .padFocus("play", cornerRadius: 34, preferred: true, activate: { model.primaryAction() })
+                    .tourPlaySpot()
                 if compact {
                     RoundIconButton(symbol: "info", help: L10n.t("Details (I)")) {
                         model.openDetail()
@@ -1517,50 +1769,19 @@ private struct GameDetail: View {
                         model.showingOptions = true
                     }
                 }
-                if !compact && game.hasFolder {
-                    RoundIconButton(symbol: "folder", help: L10n.t("Show game folder in Finder")) {
-                        model.revealSelected()
-                    }
-                }
-                if !compact && model.canUninstall(game) {
-                    RoundIconButton(
-                        symbol: game.isInstalled ? "trash" : "xmark",
-                        help: game.isInstalled ? L10n.t("Uninstall (⌘⌫)") : L10n.t("Cancel Download")
-                    ) {
-                        model.requestUninstall(game)
-                    }
-                }
+                // Everything else the game can do: the quick menu's own list (GameMenu), beside this button.
                 if !compact && game.install != .inStore {
-                    let hidden = model.isHidden(game)
-                    RoundIconButton(symbol: hidden ? "eye" : "eye.slash",
-                                    help: hidden ? L10n.t("Show in library again (H)") : L10n.t("Hide from library (H)"),
-                                    focusID: "detail.hide") {
-                        model.toggleHidden(game)
+                    RoundIconButton(symbol: "ellipsis", help: L10n.t("More"), focusID: "detail.more") {
+                        guard let index = model.games.firstIndex(where: { $0.holds(game.id) }) else { return }
+                        model.openQuickMenu(at: index, byPad: PadFocus.shared.focused == "detail.more")
                     }
-                }
-                if !compact && game.isInstalled {
-                    let added = model.shortcutsChanged >= 0 && GameShortcut.exists(for: game)
-                    RoundIconButton(symbol: added ? "app.badge.checkmark" : "app.badge",
-                                    help: added ? L10n.t("In Applications – show it") : L10n.t("Add to Applications – Spotlight and Launchpad find it"),
-                                    focusID: "detail.shortcut") {
-                        if added {
-                            NSWorkspace.shared.activateFileViewerSelecting([GameShortcut.appURL(for: game)])
-                        } else {
-                            model.addShortcut(for: game)
-                        }
-                    }
-                }
-                if !compact && (model.canPin(game) || model.isPinned(game)) {
-                    let pinned = model.isPinned(game)
-                    RoundIconButton(symbol: pinned ? "pin.fill" : "pin",
-                                    help: pinned ? L10n.t("Unpin from Home (P)") : L10n.t("Pin to Home – stays on the rail (P)"),
-                                    focusID: "detail.pin") {
-                        model.togglePinned(game)
-                    }
+                    .anchorPreference(key: GameMenuAnchor.self, value: .bounds) { model.quickMenu.map(game.holds) == true ? $0 : nil }
                 }
             }
+            PlayerUpdateNote(game: game, updater: model.playerUpdates)
+            }
             // More than one screen: where the game opens, so the TV or the MacBook is no surprise.
-            if game.isInstalled, let screen = destination.name {
+            if here(.rest), game.isInstalled, let screen = destination.name {
                 Label(L10n.t("Plays on: %@", screen), systemImage: "display")
                     .font(size: 13, weight: .medium)
                     .foregroundStyle(Theme.muted)
@@ -1568,7 +1789,7 @@ private struct GameDetail: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             // A drive that may never come back: the way out is to forget this copy and download it again.
-            if !compact, game.onUnpluggedDrive, let drive = game.missingDrive {
+            if !compact, here(.asks), game.onUnpluggedDrive, let drive = game.missingDrive {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(L10n.t("%@ isn't connected. If it isn't coming back, download the game again: that forgets the copy there and installs it on your Mac or another drive.", drive))
                         .font(size: 13, weight: .medium)
@@ -1590,7 +1811,7 @@ private struct GameDetail: View {
                     .frame(minWidth: 320, maxWidth: 620, alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if model.launchingID == game.id, let hint = model.launchHint {
+            if desk, model.launchingID == game.id, let hint = model.launchHint {
                 Text(hint)
                     .font(size: 13, weight: .medium)
                     .foregroundStyle(Theme.muted)
@@ -1602,6 +1823,11 @@ private struct GameDetail: View {
         }
         .task(id: game.id) {
             logo = await ArtworkStore.shared.image(for: game, kind: .logo)
+        }
+        .task(id: LaunchOptionRow.reading(game, compact: compact)) {
+            guard !compact, game.provider == .steam, game.isInstalled else { launchOptions = nil; return }
+            let id = game.id
+            launchOptions = await model.launchOptionChoices(for: game).map { (id, $0) }
         }
         .task(id: game.id) {
             guard !compact, let steam, game.install != .inStore, facts?.metascore == nil else { return }
@@ -1635,7 +1861,8 @@ private struct GameDetail: View {
 extension PlayButton {
     /// The button for `game` as its page shows it – `compact` in the game bar that stays at the top of
     /// its scrolled page.
-    @MainActor static func of(_ game: Game, model: LibraryModel, compact: Bool = false) -> PlayButton {
+    /// `console`: the large one on Home in console mode, with the pad's own key in it.
+    @MainActor static func of(_ game: Game, model: LibraryModel, compact: Bool = false, console: ConsoleMetrics? = nil) -> PlayButton {
         PlayButton(install: game.install, isLaunching: model.launchingID == game.id || model.sizingID == game.id,
                    isUninstalling: model.uninstallingID == game.id,
                    isRunning: model.isRunning(game),
@@ -1643,11 +1870,15 @@ extension PlayButton {
                    status: model.sizingID == game.id ? L10n.t("Checking the size …") : model.launchTitle,
                    unavailable: unavailable(game, model: model), cloud: game.playsInCloud,
                    noSpace: game.downloadNeedsSpace != nil,
+                   rest: DownloadLine.words(of: game),
+                   waitsItsTurn: game.downloadWait == .turn,
                    demo: game.demoOf != nil,
                    free: game.storeFree,
                    store: game.provider,
                    update: game.pendingUpdate,
-                   compact: compact) {
+                   updateInClient: game.provider == .battlenet,
+                   gameID: game.gameID, updatesAlone: model.updatesAlone(game), updater: model.playerUpdates,
+                   compact: compact, console: console, key: console != nil && model.controllerConnected ? model.padSymbols.confirm : nil) {
             model.primaryAction()
         }
     }
@@ -1659,6 +1890,7 @@ extension PlayButton {
             return .init(title: L10n.t("Connect %@ to Play", drive), symbol: "externaldrive.badge.xmark")
         }
         if let block = game.antiCheatBlock, !game.playsInCloud {
+            if let launcher = block.otherLauncher { return .init(title: launcher.runsLine, symbol: "arrow.up.forward.app") }
             return block.notYet != nil ? .init(title: L10n.t("Doesn't start on a Mac yet"), symbol: "hourglass")
                 : .init(title: L10n.t("Doesn't run on a Mac"), symbol: "shield.slash")
         }
@@ -1719,15 +1951,17 @@ private struct StoreChoiceRow: View {
                     .foregroundStyle(Theme.muted)
                 // In the stores' own order, so the choice doesn't move the segments.
                 Segmented(options: Provider.allCases.filter(game.providers.contains).map { ($0, $0.label, nil) },
-                          selection: game.provider, id: "detail.store") { model.chooseStore($0, for: game) }
+                          selection: game.provider, name: L10n.t("Start through"), id: "detail.store") { model.chooseStore($0, for: game) }
             }
             Label(L10n.t("Saves stay with each store."), systemImage: "externaldrive.badge.icloud")
                 .font(size: 13, weight: .medium)
                 .foregroundStyle(Theme.muted)
             if game.shown.id != game.id, case .downloading(let fraction) = game.shown.install {
-                Label(fraction.map { L10n.t("Downloading from %@ … %ld %%", game.shown.provider.label, Int($0 * 100)) }
+                let rest = DownloadLine.words(of: game.shown)
+                Label(rest.map { game.shown.provider.label + ": " + $0 }
+                      ?? fraction.map { L10n.t("Downloading from %@ … %ld%%", game.shown.provider.label, Int($0 * 100)) }
                       ?? L10n.t("Preparing the download from %@ …", game.shown.provider.label),
-                      systemImage: "arrow.down.circle")
+                      systemImage: rest == nil ? "arrow.down.circle" : game.shown.downloadWait == .turn ? "clock" : "pause.circle")
                     .font(size: 13, weight: .medium)
                     .foregroundStyle(Theme.muted)
                     .accessibilityAddTraits(.updatesFrequently)
@@ -1813,7 +2047,9 @@ private struct AntiCheatNote: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if let reason = block.notYet {
+            if let launcher = block.otherLauncher {
+                Label(launcher.pageNote, systemImage: "arrow.up.forward.app")
+            } else if let reason = block.notYet {
                 Label(L10n.t("Doesn't start on a Mac yet: %@", L10n.t(reason)), systemImage: "hourglass")
             } else {
                 Label(L10n.t("This game's anti-cheat (%@) stops it on a Mac: it needs Windows itself, and getting around it would get your account banned.",
@@ -1821,7 +2057,9 @@ private struct AntiCheatNote: View {
                       systemImage: "shield.slash")
             }
             if block.geforceNow != nil {
-                Label(L10n.t("Nightforge plays it on GeForce Now, NVIDIA's cloud gaming, with your Steam copy (own NVIDIA account; free sessions last an hour)."),
+                Label(block.otherLauncher != nil
+                      ? L10n.t("Nightforge plays it on GeForce Now, NVIDIA's cloud gaming (own NVIDIA account; free sessions last an hour).")
+                      : L10n.t("Nightforge plays it on GeForce Now, NVIDIA's cloud gaming, with your Steam copy (own NVIDIA account; free sessions last an hour)."),
                       systemImage: "cloud")
             }
             // Not the big button, which is the cloud's or says why not: this one is for the curious.
@@ -1854,11 +2092,12 @@ private struct Stat: View {
                 .lineLimit(1)
         }
         .fixedSize()  // its own width: FlowRow moves it to the next line instead of squeezing it
+        .accessibilityElement(children: .combine)  // "Size, 60 GB": read by themselves, the labels came first and the values after
     }
 }
 
 /// The one big button: Download → Downloading … % → Play.
-private struct PlayButton: View {
+struct PlayButton: View {
     let install: InstallState
     let isLaunching: Bool
     var isUninstalling = false
@@ -1872,6 +2111,10 @@ private struct PlayButton: View {
     var cloud = false
     /// Steam stopped the download for lack of disk space: the button carries on with it.
     var noSpace = false
+    /// Nothing comes down for it (`DownloadLine.words`): the button says so, as the Downloads panel does.
+    var rest: String?
+    /// … because another download is first: a clock, not the sign for a pause.
+    var waitsItsTurn = false
     /// A demo, for a game the player doesn't own.
     var demo = false
     /// A store hit that costs nothing: the button adds it instead of opening the store page.
@@ -1880,9 +2123,32 @@ private struct PlayButton: View {
     var store = Provider.steam
     /// An update Steam downloads first: its size, 0 when not known yet.
     var update: Int64?
+    /// The update is the client's to run (Battle.net): the button says so, and Nightforge starts the game after it.
+    var updateInClient = false
+    let gameID: GameID
+    /// Pressed, the update only loads (LibraryModel.playOrUpdate) – not "Update & Play", as for Steam for Mac's games.
+    var updatesAlone = false
+    /// Watched here, not through the model: only the button changes with each percent.
+    @ObservedObject var updater: PlayerUpdater
     /// Smaller, for the game bar.
     var compact = false
+    /// Large, for the couch (ConsoleHome), and the pad's key in place of the play sign.
+    var console: ConsoleMetrics?
+    var key: String?
     let action: () -> Void
+
+    /// The update the player asked for, while the button is its: it says how far it is and takes the next press.
+    private var loading: PlayerUpdate? {
+        install == .installed && !busy && !isRunning ? updater.update(of: gameID) : nil
+    }
+
+    /// What a click can do while the button is `busy`: a start that waits for Steam brings its window up, a download opens the
+    /// downloads, as A and Return do.
+    static func takesClick(install: InstallState, launching: Bool, asksInSteam: Bool, unavailable: Bool, uninstalling: Bool) -> Bool {
+        if launching { return asksInSteam }
+        guard !unavailable, !uninstalling, case .downloading = install else { return false }
+        return true
+    }
 
     private var busy: Bool {
         if isLaunching || unavailable != nil || isUninstalling { return true }
@@ -1898,15 +2164,36 @@ private struct PlayButton: View {
         if let unavailable { return unavailable.title }
         if cloud { return L10n.t("Play on GeForce Now") }
         if noSpace { return L10n.t("Continue Download") }
+        if let loading { return PlayerUpdateText.button(loading.phase) }
         switch install {
+        case .installed where update != nil && updatesAlone && updater.gaveUp[gameID] == nil:
+            return update! > 0 ? L10n.t("Update · %@", Format.bytes(update!)) : L10n.t("Update")
+        case .installed where updatesAlone && gameID.provider != .steam:
+            return L10n.t("Play")  // the update couldn't load: it starts as it is
         case .installed where update != nil:
+            if updateInClient { return update! > 0 ? L10n.t("Update in Battle.net · %@", Format.bytes(update!)) : L10n.t("Update in Battle.net") }
             return update! > 0 ? L10n.t("Update & Play · %@", Format.bytes(update!)) : L10n.t("Update & Play")
         case .installed: return demo ? L10n.t("Play Demo") : L10n.t("Play")
+        case .notInstalled where updateInClient: return L10n.t("Install in Battle.net")
         case .notInstalled: return demo ? L10n.t("Download Demo") : L10n.t("Download")
-        case .downloading(let fraction?): return L10n.t("Downloading … %ld %%", Int(fraction * 100))
-        case .downloading(nil): return L10n.t("Preparing download …")
+        case .downloading(let fraction?) where updateInClient: return L10n.t("Downloading in Battle.net · %ld%%", Int(fraction * 100))
+        case .downloading(nil) where updateInClient: return L10n.t("Downloading in Battle.net")
+        case .downloading(let fraction): return Self.download(fraction, rest: rest)
         case .inStore: return free ? L10n.t("Add for Free") : store.viewInStore
         }
+    }
+
+    /// What it says of a download: how far it is, and whether it gets on at all. A known reason stands alone: the button's
+    /// fill shows how far it got.
+    nonisolated static func download(_ fraction: Double?, rest: String?) -> String {
+        guard let fraction else { return rest ?? L10n.t("Preparing download …") }
+        guard let rest else { return L10n.t("Downloading … %ld%%", Int(fraction * 100)) }
+        return rest == L10n.t("Paused") ? L10n.t("Paused · %ld%%", Int(fraction * 100)) : rest
+    }
+
+    private var standsStill: Bool {
+        if case .downloading = install { return rest != nil && !isLaunching && !isUninstalling }
+        return false
     }
 
     var body: some View {
@@ -1923,34 +2210,51 @@ private struct PlayButton: View {
                 } else if noSpace {
                     Image(systemName: "arrow.clockwise")
                         .font(size: 15, weight: .bold)
+                } else if standsStill {
+                    Image(systemName: waitsItsTurn ? "clock" : "pause.fill")
+                        .font(size: 15, weight: .bold)
                 } else if busy {
                     ProgressView()
                         .controlSize(.small)
                         .environment(\.colorScheme, .light)
-                } else if install == .installed && update != nil {
+                } else if let loading {
+                    // Nothing that turns: it may stand here for an hour.
+                    Image(systemName: loading.phase.isWaiting ? "clock" : "arrow.down")
+                        .font(size: 15, weight: .bold)
+                } else if install == .installed && update != nil && !(updatesAlone && gameID.provider != .steam && updater.gaveUp[gameID] != nil) {
                     Image(systemName: "arrow.triangle.2.circlepath")
                         .font(size: 15, weight: .bold)
                 } else {
-                    Image(systemName: install == .notInstalled || install == .inStore && free ? "arrow.down" : install == .inStore ? "cart" : "play.fill")
-                        .font(size: 15, weight: .bold)
+                    if let key, let console {
+                        PadGlyph(key, size: console(34))
+                    } else {
+                        Image(systemName: install == .notInstalled || install == .inStore && free ? "arrow.down" : install == .inStore ? "cart" : "play.fill")
+                            .font(size: iconSize, weight: .bold)
+                    }
                 }
                 Text(title)
-                    .displayFont(compact ? 14 : 17)
+                    .displayFont(console?.type(30) ?? (compact ? 14 : 17))
                     .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)  // in large text it gets smaller before its size or percent is cut off
             }
             .foregroundStyle(Theme.night)
-            .padding(.horizontal, compact ? 20 : 32)
-            .frame(height: compact ? 40 : 52)
+            .padding(.horizontal, console?(36) ?? (compact ? 20 : 32))
+            .frame(height: console?(76) ?? (compact ? 40 : 52))
             .animation(.easeOut(duration: 0.4), value: install)
         }
-        .buttonStyle(GlassButtonStyle(glass: .tinted(Theme.sodium, glows: true), shape: Capsule(), dimmed: busy,
+        .buttonStyle(GlassButtonStyle(glass: .tinted(Theme.sodium, glows: true), shape: Capsule(), dimmed: busy || loading != nil,
                                       progress: progress, fadesWhenDisabled: false))
-        .disabled(busy && !(isLaunching && needsConfirmation))  // then it brings Steam's window up
+        .disabled(busy && !Self.takesClick(install: install, launching: isLaunching, asksInSteam: needsConfirmation,
+                                           unavailable: unavailable != nil, uninstalling: isUninstalling))
     }
+
+    private var iconSize: CGFloat { console?(26) ?? 15 }
 
     /// How far a download is, filled into the button.
     private var progress: Double? {
         if case .downloading(let fraction?) = install, !noSpace { return fraction }
+        if case .loading(let percent?)? = loading?.phase { return Double(percent) / 100 }
         return nil
     }
 
@@ -1994,6 +2298,7 @@ struct CoverCard: View {
     var width = CoverSize.regular.width
     /// The line under the name on a cover without art (TypoCover.line).
     var facts: String?
+    let updates: UpdatesBoard
     let openMenu: () -> Void
     @State private var cover: NSImage?
     @Environment(\.reduceMotion) private var reduceMotion
@@ -2025,7 +2330,7 @@ struct CoverCard: View {
                         .foregroundStyle(Theme.ink)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 3)
-                        .background(Theme.night.opacity(0.78), in: Capsule())
+                        .coverBadge()
                         .padding(7)
                         .help(L10n.t("From %@", Self.stores(game)))
                 }
@@ -2036,7 +2341,7 @@ struct CoverCard: View {
                         .foregroundStyle(Theme.ink)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 3)
-                        .background(Theme.night.opacity(0.78), in: Capsule())
+                        .coverBadge()
                         .padding(7)
                         .help(game.platform == .mac ? L10n.t("Uses the Mac version") : L10n.t("%@ also has a Mac version", game.provider.label))
                 }
@@ -2044,15 +2349,15 @@ struct CoverCard: View {
         }
         .overlay(alignment: .topTrailing) { DemoTag(game: game) }
         .overlay(alignment: .bottomLeading) {
-            // From the couch: which games play with a controller, at a glance.
-            // Full support in the accent colour, so it reads across the room; partial in outline.
+            // From the couch: which games play with a controller, at a glance. Full support filled in, partial in outline;
+            // both white, the accent colour is the selection's.
             if game.controller != .none {
                 Image(systemName: game.controller == .full ? "gamecontroller.fill" : "gamecontroller")
                     .font(size: 15, weight: .bold, scales: false)
-                    .foregroundStyle(game.controller == .full ? Theme.sodium : Theme.ink.opacity(0.8))
+                    .foregroundStyle(Theme.ink.opacity(game.controller == .full ? 1 : 0.8))
                     .padding(.horizontal, 8)
                     .padding(.vertical, 5)
-                    .background(Theme.night.opacity(0.82), in: Capsule())
+                    .coverBadge()
                     .padding(7)
                     .help(game.controller.help)
             }
@@ -2071,7 +2376,7 @@ struct CoverCard: View {
                 .foregroundStyle(Theme.ink)
                 .padding(.horizontal, 7)
                 .padding(.vertical, 5)
-                .background(Theme.night.opacity(0.78), in: Capsule())
+                .coverBadge()
                 .padding(7)
             }
             if isRunning {
@@ -2082,7 +2387,7 @@ struct CoverCard: View {
                 .foregroundStyle(Theme.ink)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
-                .background(Theme.night.opacity(0.75), in: Capsule())
+                .coverBadge()
                 .padding(8)
             }
         }
@@ -2099,7 +2404,7 @@ struct CoverCard: View {
         .help(game.name)
         // VoiceOver reads a cover as one button: the game and what its badges show.
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(spokenDescription)
+        .accessibilityLabel(Self.spoken(game, running: isRunning, updating: updates.list.loading(game.gameID) != nil, pinned: isPinned, later: isLater))
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction(named: Text(L10n.t("Quick menu")), openMenu)
         .task(id: game.id) {
@@ -2121,11 +2426,13 @@ struct CoverCard: View {
         return labels.count < 2 ? labels.joined() : L10n.t("%@ and %@", labels.dropLast().joined(separator: ", "), labels.last!)
     }
 
-    private var spokenDescription: String {
+    /// VoiceOver's words for a cover: the game and what its badges show.
+    static func spoken(_ game: Game, running isRunning: Bool, updating: Bool, pinned isPinned: Bool = false, later isLater: Bool = false) -> String {
+        let shown = game.shown
         var parts = [game.name]
         switch shown.install {
-        case .installed: parts.append(game.pendingUpdate != nil ? L10n.t("Installed, update waiting") : L10n.t("Installed"))
-        case .downloading: parts.append(L10n.t("Downloading"))
+        case .installed: parts.append(Self.installedWords(updateOpen: game.pendingUpdate != nil, updating: updating))
+        case .downloading: parts.append(DownloadLine.words(of: shown) ?? L10n.t("Downloading"))
         case .notInstalled where shown.onUnpluggedDrive: parts.append(L10n.t("Connect %@ to Play", shown.missingDrive ?? ""))
         case .notInstalled: parts.append(game.demoOf != nil ? L10n.t("Free demo") : L10n.t("In your library"))
         case .inStore: parts.append(game.provider.inStore)
@@ -2139,8 +2446,15 @@ struct CoverCard: View {
         return parts.joined(separator: ", ")
     }
 
+    /// What the badge at the cover's foot shows (UpdateBadge), in words.
+    static func installedWords(updateOpen: Bool, updating: Bool) -> String {
+        guard updateOpen else { return L10n.t("Installed") }
+        return updating ? L10n.t("Installed, updating") : L10n.t("Installed, update waiting")
+    }
+
     /// What the badge of a cover held back by anti-cheat, or "not yet", says.
-    private static func blockHelp(_ block: AntiCheatBlock) -> String {
+    static func blockHelp(_ block: AntiCheatBlock) -> String {
+        if let launcher = block.otherLauncher { return launcher.runsLine }
         switch (block.notYet != nil, block.geforceNow != nil) {
         case (true, true): return L10n.t("Plays on GeForce Now – it doesn't start on a Mac yet")
         case (true, false): return L10n.t("Doesn't start on a Mac yet")
@@ -2152,16 +2466,7 @@ struct CoverCard: View {
     @ViewBuilder private var installBadge: some View {
         switch shown.install {
         case .installed where game.pendingUpdate != nil:
-            HStack {
-                Spacer()
-                Image(systemName: "arrow.triangle.2.circlepath.circle.fill")
-                    .font(size: 20, weight: .semibold, scales: false)
-                    .foregroundStyle(Theme.ink, Theme.night.opacity(0.7))
-                    .padding(8)
-                    .help(game.provider != .steam ? L10n.t("An update is waiting – it comes from %@ before the game starts", game.provider.label)
-                          : L10n.t("An update is waiting – Steam downloads it before the game starts"))
-            }
-            .frame(maxHeight: .infinity, alignment: .bottom)
+            UpdateBadge(id: game.gameID, board: updates)
         case .installed:
             EmptyView()
         case .notInstalled where shown.onUnpluggedDrive:
@@ -2173,7 +2478,7 @@ struct CoverCard: View {
                     .foregroundStyle(Theme.ink)
                     .padding(.horizontal, 7)
                     .padding(.vertical, 5)
-                    .background(Theme.night.opacity(0.82), in: Capsule())
+                    .coverBadge()
                     .padding(7)
                     .help(L10n.t("Connect %@ to Play", shown.missingDrive ?? ""))
             }
@@ -2183,12 +2488,13 @@ struct CoverCard: View {
                 Spacer()
                 if let block = game.antiCheatBlock {
                     // Instead of the download sign: this one won't run here, or only in the cloud.
-                    Image(systemName: block.geforceNow != nil ? "cloud" : block.notYet != nil ? "hourglass" : "shield.slash")
+                    Image(systemName: block.geforceNow != nil ? "cloud" : block.otherLauncher != nil ? "arrow.up.forward.app"
+                          : block.notYet != nil ? "hourglass" : "shield.slash")
                         .font(size: 14, weight: .bold, scales: false)
                         .foregroundStyle(Theme.ink)
                         .padding(.horizontal, 7)
                         .padding(.vertical, 5)
-                        .background(Theme.night.opacity(0.82), in: Capsule())
+                        .coverBadge()
                         .padding(7)
                         .help(Self.blockHelp(block))
                 } else {
@@ -2200,16 +2506,7 @@ struct CoverCard: View {
             }
             .frame(maxHeight: .infinity, alignment: .bottom)
         case .downloading(let fraction):
-            VStack(spacing: 0) {
-                Spacer()
-                GeometryReader { geo in
-                    ZStack(alignment: .leading) {
-                        Rectangle().fill(Theme.night.opacity(0.75))
-                        Rectangle().fill(Theme.sodium).frame(width: geo.size.width * (fraction ?? 0))
-                    }
-                }
-                .frame(height: 6)
-            }
+            CoverBar(fraction: fraction ?? 0)
         }
     }
 }
@@ -2220,8 +2517,26 @@ private struct HintBar: View {
     @EnvironmentObject private var model: LibraryModel
     @ObservedObject private var focus = PadFocus.shared
     @ObservedObject private var toasts = Toasts.shared
+    @Environment(\.consoleMetrics) private var console
 
     var body: some View {
+        if let console {
+            // Console mode: only the words, large, on the page itself – the batteries stand in the header.
+            // What a button does when it's held stands there too (Thomas at the TV, 24.12.2026: nothing said so), short only
+            // where the line has no room for it.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: console(34)) { hints(long: true) }.fixedSize()
+                HStack(spacing: console(34)) { hints(long: false) }.fixedSize()
+            }
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .opacity(model.games.isEmpty && !model.showsLauncherCards && model.route != .library ? 0 : 1)
+        } else {
+            desk
+        }
+    }
+
+    private var desk: some View {
         HStack(spacing: 22) {
             // During the first start's checklist the controller test shows the battery itself.
             // One capsule per controller: with two players both show, each with its own battery (8.11.).
@@ -2238,109 +2553,133 @@ private struct HintBar: View {
                     }
                 }
             }
-            Spacer()
-            let pad = model.padSymbols
-            let controller = model.controllerConnected
-            // A message's button is the keyboard's and the pointer's; the pad finds the same where it belongs.
-            if !controller, let action = toasts.current?.action {
-                Hint(.key("⌘↩"), text: action.label)
+            // What a button does when it's held only where the line has room for it.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 22) { hints(long: true) }.modifier(HintGlass())
+                HStack(spacing: 22) { hints(long: false) }.modifier(HintGlass())
             }
-            if model.showsLauncherCards {
-                LauncherHints()
-            } else if model.launcherMenuOpen {
-                Hint(controller ? .pad(pad.confirm) : .key("↵"), text: L10n.t("Select"))
-                Hint(controller ? .pad(pad.stick) : .key("↑ ↓"), text: L10n.t("Move"))
-                Hint(controller ? .pad(pad.back) : .key("esc"), text: L10n.t("Close"))
-            } else if controller && focus.focused != nil {
-                Hint(.pad(pad.confirm), text: L10n.t("Select"))
-                Hint(.pad(pad.stick), text: L10n.t("Move"))
-                Hint(.pad(pad.back), text: backWithHighlight)
-            } else {
-                switch model.route {
-                case .home where model.showsFirstStart:
-                    // The first start's page: what Return and Esc do there.
-                    if let action = SetupModel.confirmAction(stage: model.setup.stage, phase: model.setup.phase) {
-                        Hint(controller ? .pad(pad.confirm) : .key("↵"), text: action.label)
-                    }
-                    if let action = SetupModel.backAction(stage: model.setup.stage, replay: model.setup.isReplay) {
-                        Hint(controller ? .pad(pad.back) : .key("esc"), text: action.label)
-                    }
-                case .home:
-                    if let game = model.heroGame {
-                        // The big button's word, as on the game's page: a start to download isn't "Play".
-                        if let word = primaryWord(game) {
-                            Hint(controller ? .pad(pad.confirm) : .key("↵"), text: word)
-                        }
-                        Hint(controller ? .pad(pad.details) : .key("I"), text: L10n.t("Details"))
-                        if controller {
-                            Hint(.pad(pad.menu), text: Self.menuHint(game))
-                        }
-                    } else {
-                        Hint(controller ? .pad(pad.confirm) : .key("↵"), text: L10n.t("Open"))
-                    }
-                    // With a pad the library is R1, beside "Home | Library" above.
-                    if !controller {
-                        Hint(.key("L"), text: L10n.t("Library"))
-                    }
-                    if !controller || pad.view != nil {
-                        Hint(controller ? .pad(pad.view ?? "") : .key("M"), text: L10n.t("Launchers"))
-                    }
-                    Hint(controller ? .pad(pad.stick) : .key("← →"), text: L10n.t("Select"))
-                case .library:
-                    Hint(controller ? .pad(pad.confirm) : .key("↵"), text: L10n.t("Open"))
-                    Hint(controller ? .pad(pad.stick) : .key("← ↑ →"),
-                         text: L10n.t("Select"))
-                    Hint(controller ? .pad(pad.search) : .key("⌘F"), text: L10n.t("Search"))
-                    if controller, let view = pad.view {
-                        Hint(.pad(view), text: L10n.t("Launchers"))
-                    }
-                    if controller, let game = model.heroGame {
-                        Hint(.pad(pad.menu), text: Self.menuHint(game))
-                    }
-                    Hint(controller ? .pad(pad.back) : .key("esc"),
-                         text: !model.searchText.isEmpty ? L10n.t("Clear search") : model.showingHidden ? L10n.t("All games") : L10n.t("Home"))
-                case .detail(_, let from):
-                    if let game = model.selected, game.install != .inStore {
-                        // What Return does here: the big button's word, short – nothing when it only says why not.
-                        if let word = primaryWord(game) {
-                            Hint(controller ? .pad(pad.confirm) : .key("↵"), text: word)
-                        }
-                        Hint(controller ? .pad(pad.menu) : .key("O"), text: L10n.t("Options"))
-                        if !controller {
-                            Hint(.key("H"), text: model.isHidden(game) ? L10n.t("Show") : L10n.t("Hide"))
-                        }
-                    }
-                    if controller {
-                        Hint(.pad(pad.scroll), text: L10n.t("Scroll"))
-                    }
-                    Hint(controller ? .pad(pad.back) : .key("esc"), text: from == .home ? L10n.t("Home") : L10n.t("Library"))
-                case .launchers:
-                    EmptyView()  // LauncherHints, above
-                }
-            }
+            .lineLimit(1)
+            .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .opacity(model.games.isEmpty && !model.showsFirstStart && !model.showsLauncherCards ? 0 : 1)
     }
 
-    private func primaryWord(_ game: Game) -> String? {
-        PrimaryHint.word(for: game, running: model.isRunning(game),
-                         busy: model.launchingID == game.id || model.sizingID == game.id || model.uninstallingID == game.id
-                             || model.waitsForMove(game))
+    /// What's on the screen, for the rule that says which buttons the line names (HintLine).
+    private var state: HintLine.State {
+        let controller = model.controllerConnected
+        let stands = controller && focus.stands(in: InputRouter.mainWindow)
+        var state = HintLine.State()
+        state.front = model.lightbox != nil || model.padKeyboard != nil || model.signingIn != nil ? .ownLine
+            : !model.openSheets.isEmpty ? .dialog
+            : model.showsLauncherCards ? .cards
+            : model.topPanelOpen || model.libraryMenu != nil || model.quickMenu != nil ? .list : .page
+        switch model.route {
+        case .home: state.page = .home
+        case .library: state.page = .library
+        case .detail: state.page = .detail
+        case .launchers: state.page = .launchers
+        }
+        state.console = console != nil
+        state.controller = controller
+        state.toast = toasts.current?.action?.label
+        state.highlight = stands ? focus.focused : nil
+        state.highlightAnywhere = focus.focused != nil
+        state.hero = model.heroGame.map { $0.install == .inStore ? .store : .owned }
+        state.selected = model.selected.map { $0.install == .inStore ? .store : .owned }
+        state.firstStart = model.showsFirstStart
+        if model.showsFirstStart {
+            state.setupConfirm = SetupModel.confirmAction(stage: model.setup.stage, phase: model.setup.phase)?.label
+            state.setupBack = SetupModel.backAction(stage: model.setup.stage, replay: model.setup.isReplay)?.label
+        }
+        state.gameOn = model.gameOnScreen
+        state.letterJump = model.offersLetterJump
+        state.viewButton = model.padSymbols.view != nil
+        state.stickClick = model.padSymbols.rightClick != nil
+        state.back = backWord != nil
+        return state
     }
 
-    /// Where B goes with a control highlighted: an open panel closes, a game's page goes back, Home
-    /// and the library go back to their games.
-    private var backWithHighlight: String {
-        if model.showingDownloads || model.libraryMenu != nil || model.quickMenu != nil { return L10n.t("Close") }
-        switch model.route {
-        case .detail(_, let from): return from == .home ? L10n.t("Home") : L10n.t("Library")
-        case .home, .library, .launchers: return L10n.t("To the games")
+    /// B or Esc, in the word of what the press does now (PadRules.backHint); nil where it does nothing. Only the pad goes
+    /// from a highlight back to the games first; Esc goes a level up at once.
+    private var backWord: String? {
+        let highlight = model.controllerConnected && focus.stands(in: InputRouter.mainWindow)
+        return PadRules.backHint(PadRules.back(model.openThings(highlight: highlight)), route: model.route,
+                                 searching: !model.searchText.isEmpty, hidden: model.showingHidden, firstStart: model.showsFirstStart,
+                                 asksPower: model.showsPowerMenu && model.pendingPower != nil)
+    }
+
+    @ViewBuilder private func hints(long: Bool) -> some View {
+        ForEach(HintLine.items(state, long: long), id: \.self) { hint($0) }
+    }
+
+    @ViewBuilder private func hint(_ item: HintLine.Item) -> some View {
+        let pad = model.padSymbols
+        let controller = model.controllerConnected
+        let confirm: Hint.Glyph = controller ? .pad(pad.confirm) : .key("↵")
+        switch item {
+        // A message's button is the keyboard's and the pointer's; the pad finds the same where it belongs.
+        case .toast(let label): Hint(.key("⌘↩"), text: label)
+        case .select: Hint(confirm, text: L10n.t("Select"))
+        case .open: Hint(confirm, text: L10n.t("Open"))
+        case .details: Hint(controller ? .pad(pad.details) : .key("I"), text: L10n.t("Details"))
+        case .primary(let hero): if let game = hero ? model.heroGame : model.selected { primaryHint(game, confirm) }
+        case .yButton: PadYHint(glyph: .pad(pad.search), board: model.updatesBoard)  // the search, or the open updates
+        case .menu(let held): Hint(.pad(pad.menu), text: L10n.t("Options"), held: held ? L10n.t("Hold: Quick menu") : nil)
+        case .quickMenu: Hint(.pad(pad.menu), text: L10n.t("Hold: Quick menu"))
+        case .options: Hint(.pad(pad.menu), text: L10n.t("Options"))
+        case .optionsKey: Hint(.key("O"), text: L10n.t("Options"))
+        case .hideKey: if let game = model.selected { Hint(.key("H"), text: model.isHidden(game) ? L10n.t("Show") : L10n.t("Hide")) }
+        case .libraryKey: Hint(.key("L"), text: L10n.t("Library"))
+        case .searchKey: Hint(.key("⌘F"), text: L10n.t("Search"))
+        case .letters: if let click = pad.rightClick { Hint(.pad(click), text: L10n.t("Hold: A–Z")) }
+        case .power(let held):
+            if !controller {
+                Hint(.key("M"), text: L10n.t("Power"))
+            } else if let view = pad.view {
+                Hint(.pad(view), text: L10n.t("Power"), held: held ? L10n.t("Hold: Settings") : nil)
+            }
+        case .settingsHeld: if let view = pad.view { Hint(.pad(view), text: L10n.t("Hold: Settings")) }
+        case .scroll: Hint(.pad(pad.scroll), text: L10n.t("Scroll"))
+        case .back: if let word = backWord { Hint(controller ? .pad(pad.back) : .key("esc"), text: word) }
+        case .setup(let confirms, let label):
+            Hint(confirms ? confirm : controller ? .pad(pad.back) : .key("esc"), text: label)
+        case .launchers: LauncherHints()
         }
     }
 
-    /// What ☰ does on a selected card: a store hit has no options, only the menu.
-    private static func menuHint(_ game: Game) -> String {
-        game.install == .inStore ? L10n.t("Hold: Quick menu") : L10n.t("Options · Hold: Quick menu")
+    private func primaryHint(_ game: Game, _ glyph: Hint.Glyph) -> some View {
+        PrimaryKeyHint(glyph: glyph, game: game, running: model.isRunning(game),
+                       busy: model.launchingID == game.id || model.sizingID == game.id || model.uninstallingID == game.id
+                           || model.heldByMove(game),
+                       updatesAlone: model.updatesAlone(game), updater: model.playerUpdates)
+    }
+}
+
+/// The hint for Y. It watches the updates by itself: their count doesn't redraw the model (UpdatesBoard).
+private struct PadYHint: View {
+    let glyph: Hint.Glyph
+    @ObservedObject var board: UpdatesBoard
+
+    var body: some View {
+        Hint(glyph, text: PadRules.yButton(openUpdates: board.list.open, listShowing: false).hint)
+    }
+}
+
+/// The hint for Return and A on the selected game. With an update waiting it's "Update"; while that loads the line under
+/// the button says what a press does.
+private struct PrimaryKeyHint: View {
+    let glyph: Hint.Glyph
+    let game: Game
+    let running: Bool
+    let busy: Bool
+    let updatesAlone: Bool
+    @ObservedObject var updater: PlayerUpdater
+
+    var body: some View {
+        if let word = PrimaryHint.word(for: game, running: running, busy: busy || updater.update(of: game.gameID) != nil,
+                                       updates: updatesAlone && updater.gaveUp[game.gameID] == nil) {
+            Hint(glyph, text: word)
+        }
     }
 }
 
@@ -2350,20 +2689,35 @@ private struct HintBar: View {
 /// starts of a new library, the Play Later list) and ones downloading: "Play" stood under all of them.
 enum PrimaryHint {
     /// `busy`: it's starting, being uninstalled or waits for a move – the press does nothing new.
-    static func word(for game: Game, running: Bool, busy: Bool = false) -> String? {
+    /// `updates`: the press only loads the waiting update.
+    static func word(for game: Game, running: Bool, busy: Bool = false, updates: Bool = false) -> String? {
         if busy { return nil }
         if running { return L10n.t("Switch to Game") }
         if game.playsInCloud { return L10n.t("Play") }
         switch game.install {
         case .installed:
-            return game.antiCheatBlock == nil && !game.isVROnly ? L10n.t("Play") : nil
+            return game.antiCheatBlock == nil && !game.isVROnly ? updates ? L10n.t("Update") : L10n.t("Play") : nil
         case .notInstalled:
             return game.isVROnly || game.antiCheatBlock != nil || game.missingDrive != nil ? nil : L10n.t("Download")
         case .downloading:
-            return game.downloadNeedsSpace != nil ? L10n.t("Continue Download") : nil
+            return game.downloadNeedsSpace != nil ? L10n.t("Continue Download") : L10n.t("Downloads")
         case .inStore:
             return nil
         }
+    }
+}
+
+/// The hints' own glass, the same as the controller's battery beside them. Without a hint there is no glass either.
+private struct HintGlass: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .padding(.horizontal, 14)
+            .frame(height: 32)
+            .background {
+                GeometryReader { geo in
+                    if geo.size.width > 28.5 { GlassBackground(glass: .regular, shape: Capsule()) }
+                }
+            }
     }
 }
 
@@ -2377,28 +2731,52 @@ struct Hint: View {
 
     let glyph: Glyph
     let text: String
+    /// What it does when it's held, quieter behind the word for the press.
+    let held: String?
+    @Environment(\.consoleMetrics) private var console
 
-    init(_ glyph: Glyph, text: String) {
+    init(_ glyph: Glyph, text: String, held: String? = nil) {
         self.glyph = glyph
         self.text = text
+        self.held = held
+    }
+
+    private var words: Text {
+        guard let held else { return Text(text) }
+        return Text(text) + Text(verbatim: " · \(held)").foregroundColor(console == nil ? nil : Theme.mutedColor)
     }
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: console?(12) ?? 8) {
             switch glyph {
             case .key(let key):
-                Text(key)
-                    .font(size: 11, weight: .semibold)
-                    .foregroundStyle(Theme.ink.opacity(0.9))
-                    .padding(.horizontal, key.count > 1 ? 7 : 0)
-                    .frame(minWidth: 22, minHeight: 22)
-                    .background(GlassBackground(glass: .regular, shape: Capsule()))
+                KeyChip(key).environment(\.textScale, console.map { $0.type(20) / 11 } ?? textScale)
             case .pad(let symbol):
-                PadGlyph(symbol, size: 17)
+                PadGlyph(symbol, size: console?(30) ?? 17)
             }
-            Text(text).font(size: 13, weight: .medium)
+            words.font(size: console?.type(24) ?? 13, weight: console == nil ? .medium : .semibold)
         }
-        .foregroundStyle(Theme.muted)
+        .foregroundStyle(console == nil ? Theme.mutedColor : Theme.ink.opacity(0.8))
+        .accessibilityElement(children: .combine)  // the button and its word in one stop
+    }
+
+    @Environment(\.textScale) private var textScale
+}
+
+/// A key's name in a hint. On the hints' glass, so not glass of its own.
+struct KeyChip: View {
+    let key: String
+
+    init(_ key: String) { self.key = key }
+
+    var body: some View {
+        Text(key)
+            .font(size: 11, weight: .semibold)
+            .foregroundStyle(Theme.ink.opacity(0.9))
+            .padding(.horizontal, key.count > 1 ? 7 : 0)
+            .frame(minWidth: 22, minHeight: 22)
+            .background(.white.opacity(0.14), in: Capsule())
+            .overlay(Capsule().strokeBorder(.white.opacity(0.16)))
     }
 }
 
@@ -2496,7 +2874,7 @@ private struct VersionNotes: View {
                         } else {
                             GlassSpinner()
                         }
-                        Text(fraction.map { L10n.t("Loading the Mac version … %ld %%", Int($0 * 100)) }
+                        Text(fraction.map { L10n.t("Loading the Mac version … %ld%%", Int($0 * 100)) }
                              ?? L10n.t("Preparing the Mac version …"))
                             .font(size: 12, weight: .medium).monospacedDigit()
                             .foregroundStyle(Theme.muted)
@@ -2586,9 +2964,10 @@ private struct GameInsightNotes: View {
                 note(L10n.t("Draws some windows (sign-in, news) with Microsoft WebView2, which can stay empty on a Mac."),
                      systemImage: "rectangle.dashed")
             }
-            if !insight.analysis.antiCheat.isEmpty && game.antiCheatBlock == nil {
-                note(L10n.t("Uses %@: online play with it doesn't work on a Mac, single player usually does.",
-                            insight.analysis.antiCheat.joined(separator: ", ")),
+            // What only costs online play (PunkBuster) is said the same way; its way stays free (AntiCheatEffect.onlinePlay).
+            let online = insight.analysis.antiCheat + (insight.analysis.antiCheatOnline ?? [])
+            if !online.isEmpty && game.antiCheatBlock == nil {
+                note(L10n.t("Uses %@: online play with it doesn't work on a Mac, single player usually does.", online.joined(separator: ", ")),
                      systemImage: "shield.lefthalf.filled")
             }
         }

@@ -64,11 +64,18 @@ struct EpicTest {
                                  {"type": "DieselGameBoxLogo", "url": "https://cdn1.epicgames.com/logo.png"},
                                  {"type": "Thumbnail", "url": "http://insecure.example/thumb.jpg"}],
                    "customAttributes": {"FolderName": {"type": "STRING", "value": "rocketleague"},
-                                        "CloudSaveFolder": {"type": "STRING", "value": "{AppData}/RL"}}},
+                                        "CloudSaveFolder": {"type": "STRING", "value": "{AppData}/RL"},
+                                        "CanRunOffline": {"type": "STRING", "value": "true"}}},
       "dlcs": [{"app_name": "SugarDLC", "app_title": "Season Pass", "metadata": {"categories": [{"path": "addons"}, {"path": "addons/durable"}]}},
                {"app_name": "SugarOST", "app_title": "Soundtrack", "metadata": {"categories": [{"path": "addons"}, {"path": "digitalextras"}]}},
                {"app_name": "../evil", "app_title": "Evil", "metadata": {}}]},
+     {"app_name": "Net", "app_title": "Online Only Game",
+      "metadata": {"customAttributes": {"CanRunOffline": {"type": "STRING", "value": "false"}}}},
      {"app_name": "Ubi", "app_title": "Far Cry", "metadata": {"customAttributes": {"ThirdPartyManagedApp": {"value": "Uplay"}}}},
+     {"app_name": "Wolf", "app_title": "Ship Game", "metadata": {"namespace": "ns-wolf", "categories": [{"path": "games"}],
+                   "customAttributes": {"ThirdPartyManagedProvider": {"value": "UbisoftConnect"}}}},
+     {"app_name": "Ea1", "app_title": "Racer", "metadata": {"customAttributes": {"ThirdPartyManagedApp": {"value": "Origin"}}}},
+     {"app_name": "Odd1", "app_title": "Strange", "metadata": {"customAttributes": {"ThirdPartyManagedProvider": {"value": "SomeLauncher"}}}},
      {"app_name": "discord", "app_title": "Discord", "metadata": {"categories": [{"path": "applications"}, {"path": "software"}]}},
      {"app_name": "dsc", "app_title": "Death Stranding Content",
       "metadata": {"categories": [{"path": "applications"}, {"path": "digitalextras"}, {"path": "games"}]}},
@@ -80,20 +87,36 @@ struct EpicTest {
 
     static func libraryList() {
         let games = EpicLibrary.games(fromList: Data(list.utf8)) ?? []
-        check(games.map(\.appName) == ["Sugar", "Odd"],
-              "games another launcher runs, programs, extras and odd entries are left out: \(games.map(\.appName))")
+        check(games.map(\.appName) == ["Sugar", "Net", "Ubi", "Wolf", "Ea1", "Odd1", "Odd"],
+              "programs, extras and odd entries are left out, games another launcher runs stay: \(games.map(\.appName))")
+        let managed = Dictionary(uniqueKeysWithValues: games.map { ($0.appName, $0.managedBy) })
+        check(managed["Ubi"] == .ubisoftConnect && managed["Wolf"] == .ubisoftConnect && managed["Ea1"] == .eaApp
+              && managed["Odd1"] == .other && managed["Sugar"] == .some(nil), "which launcher runs them: \(managed)")
+        check(OtherLauncher.from(app: nil, provider: nil) == nil && OtherLauncher.from(app: "EADesktop", provider: nil) == .eaApp
+              && OtherLauncher.from(app: "Uplay", provider: "UbisoftConnect") == .ubisoftConnect, "the launcher from either attribute")
+        check(OtherLauncher.ubisoftConnect.name == "Ubisoft Connect" && OtherLauncher.eaApp.name == "EA app" && OtherLauncher.other.name == nil
+              && OtherLauncher.ubisoftConnect.runsLine == L10n.t("Runs through %@", "Ubisoft Connect")
+              && OtherLauncher.other.runsLine == L10n.t("Runs through another launcher"), "the names and the card's line")
         let rl = games.first
         check(rl?.title == "Rocket League" && rl?.namespace == "9773aa1aa54f4f7b80e44bef04986cea", "title and namespace")
         check(rl?.cover?.absoluteString == "https://cdn1.epicgames.com/tall.jpg", "the portrait cover is the tall box art")
         check(rl?.hero?.absoluteString == "https://cdn1.epicgames.com/wide.jpg" && rl?.logo != nil, "hero and logo")
         check(rl?.folder == "rocketleague" && rl?.cloudSaves == true, "its folder and that Epic keeps its saves")
-        check(games.last?.folder == "Odd", "a folder name that would climb out falls back to the app name")
+        check(rl?.canRunOffline == true && games.first { $0.appName == "Net" }?.canRunOffline == false
+              && games.last?.canRunOffline == nil, "Epic's say on offline play is read, nil where it says nothing")
+        check(EpicLibrary.onlineOnlyBlocks(installed: nil, listed: false), "not installed, Epic says online only: the block holds")
+        check(!EpicLibrary.onlineOnlyBlocks(installed: nil, listed: true), "not installed, Epic says offline works: no block")
+        check(!EpicLibrary.onlineOnlyBlocks(installed: nil, listed: nil), "nothing known: no block, as before")
+        check(EpicLibrary.onlineOnlyBlocks(installed: false, listed: true), "installed: legendary's own answer decides")
+        check(!EpicLibrary.onlineOnlyBlocks(installed: true, listed: false), "installed and can run offline: no block")
+        check(games.last?.folder == "Odd" && games.last?.managedBy == nil, "a folder name that would climb out falls back to the app name")
         check(EpicLibrary.games(fromList: Data("not json".utf8)) == nil, "no list, no games (the old ones stay)")
         check(rl?.dlcs == [EpicDLC(appName: "SugarDLC", title: "Season Pass")],
               "its add-ons, without soundtracks and odd names: \(String(describing: rl?.dlcs))")
         let older = #"{"games": [{"appName": "X", "title": "Old", "namespace": "", "folder": "X", "cloudSaves": false}]}"#
         let decoded = try? JSONDecoder().decode(EpicLibrary.self, from: Data(older.utf8))
-        check(decoded?.games.first?.title == "Old" && decoded?.games.first?.dlcs == nil, "a library.json from before add-ons still loads")
+        check(decoded?.games.first?.title == "Old" && decoded?.games.first?.dlcs == nil
+              && decoded?.games.first?.managedBy == nil, "a library.json from before add-ons and launchers still loads")
     }
 
     static func installs() {
@@ -108,6 +131,12 @@ struct EpicTest {
         let rl = all["Sugar"]
         check(rl?.path.path == "/G/rocketleague" && rl?.size == 26_000_000_000 && rl?.canRunOffline == true, "where, how big, offline")
         check(rl?.executable == #"Binaries\Win64\RocketLeague.exe"#, "its program")
+        // legendary writes down what the last update added as the size: the folder, counted once per build, says instead.
+        let zero = all.mapValues { install in var install = install; install.size = 0; return install }
+        let counted = ["Sugar": EpicSize(version: "++Prime+Update50-CL-1", download: 0, install: 27_000_000_000)]
+        check(EpicStore.sized(zero["Sugar"]!, measured: counted).size == 27_000_000_000, "the counted size of this build")
+        check(EpicStore.sized(rl!, measured: ["Sugar": EpicSize(version: "older", download: 0, install: 5)]).size == 26_000_000_000, "not that of another build")
+        check(EpicStore.unmeasured(all, measured: [:]).map(\.appName) == ["Sugar"] && EpicStore.unmeasured(all, measured: counted).isEmpty, "counted once per build")
         check(EpicInstall.versions(fromJSON: Data(json.utf8)) == ["Sugar": "++Prime+Update50-CL-1", "SugarDLC": "", "Rel": ""],
               "the versions of everything installed, add-ons too")
         let assets = #"{"Windows": [{"app_name": "Sugar", "build_version": "++Prime+Update51-CL-2"}], "Mac": [{"app_name": "Sugar", "build_version": "mac"}]}"#
@@ -124,8 +153,20 @@ struct EpicTest {
         [DLManager] INFO:  + Download\t- 21.50 MiB/s (raw) / 44.00 MiB/s (decompressed)
         """
         let state = Legendary.progress(inLog: log)
-        check(state.fraction.map { abs($0 - 0.1234) < 0.0001 } == true, "how far: \(String(describing: state.fraction))")
-        check(state.secondsLeft == 754, "time left: \(String(describing: state.secondsLeft))")
+        check(state.fraction.map { abs($0 - 1480.0 / 12000) < 0.0001 } == true, "how far, by what it fetched: \(String(describing: state.fraction))")
+        check(state.fetched == 1480 * 1_048_576 && state.written == 3000 * 1_048_576, "fetched and written so far")
+        check(state.secondsLeft == nil, "legendary's guess at the time goes by its tasks: not taken")
+        let early = Legendary.progress(inLog: "[DLManager] INFO: = Progress: 12.34% (123/996), Running for 00:01:10, ETA: 00:12:34")
+        check(early.fraction.map { abs($0 - 0.1234) < 0.0001 } == true && early.secondsLeft == 754, "no count of the bytes: its own words")
+        // Hogwarts Legacy's update, 8.12.2026: 47.8 % of the tasks, 98 % fetched, and "1:40 left" for the last 17 s.
+        let update = """
+        [cli] INFO: Install size: 51000.00 MiB
+        [cli] INFO: Download size: 1980.00 MiB (Compression savings: 0.0%)
+        [DLManager] INFO: = Progress: 47.80% (4780/10000), Running for 00:01:32, ETA: 00:01:40
+        [DLManager] INFO:  - Downloaded: 1944.36 MiB, Written: 23449.00 MiB
+        """
+        check(Legendary.progress(inLog: update).fraction.map { abs($0 - 0.982) < 0.001 } == true, "the share fetched, not the tasks")
+        check(Legendary.progress(inLog: update.replacingOccurrences(of: "1944.36", with: "1980.00")).fraction == 0.99, "all fetched, still writing: not done yet")
         check(state.speed.map { abs($0 - 21.5 * 1_048_576) < 1 } == true, "how fast (raw)")
         check(state.downloadSize == 12_582_912_000 && state.installSize == Int64(25000.5 * 1_048_576), "sizes")
         check(!state.finished && state.failure == nil, "still going")
@@ -292,12 +333,19 @@ struct EpicTest {
         check(EpicStore.updateOutcome(locked, status: 0) == .skipped(.busy), "another download has legendary: it starts as it is")
         let full = Legendary.progress(inLog: start + " ! Failure: Not enough available disk space! 0.20 GiB < 0.29 GiB\n[cli] CRITICAL: Installation cannot proceed, exiting.")
         if case .failed(let reason) = EpicStore.updateOutcome(full, status: 1) {
-            check(reason.contains("disk space"), "no room for the update: says so: \(reason)")
+            check(reason == L10n.t("there isn't enough space"), "no room for the update: says so in the player's words: \(reason)")
         } else {
             check(false, "no room for the update: it doesn't start quietly with the old files")
         }
+        // legendary's own words are English and about its files: the player gets theirs, an unknown line stays as it is.
+        check(Legendary.spoken("Login failed! Cannot continue with download process.", code: 1) == L10n.t("signing in to Epic Games didn't work"), "sign-in")
+        check(Legendary.spoken("No saved credentials", code: 1) == L10n.t("signing in to Epic Games didn't work"), "signed out")
+        check(Legendary.spoken("Failed to acquire installed data lock, only one instance of Legendary may install", code: 1)
+              == L10n.t("another Epic download is still running"), "one at a time")
+        check(Legendary.spoken("Game executable could not be found", code: 1) == "Game executable could not be found", "a line nobody knows")
+        check(Legendary.spoken(nil, code: 3) == L10n.t("no reason given (code %d)", 3), "no line at all")
         let halfway = Legendary.progress(inLog: start + "[DLManager] INFO: = Progress: 40.00% (400/996), Running for 00:00:10, ETA: 00:00:15")
-        check(EpicStore.updateOutcome(halfway, status: 15) == .failed(L10n.t("legendary stopped (code %d)", 15)),
+        check(EpicStore.updateOutcome(halfway, status: 15) == .failed(L10n.t("no reason given (code %d)", 15)),
               "stopped halfway: the game waits for the rest")
     }
 
@@ -333,6 +381,18 @@ struct EpicTest {
         let gameQuarter = EpicStore.jobProgress([part(false, 0.25, log: 8 * gib), part(false, nil, said: 2 * gib)])
         check(gameQuarter.size == 10 * gib && gameQuarter.fraction.map { abs($0 - 0.2) < 0.0001 } == true,
               "an add-on not started counts with the size Epic said: \(String(describing: gameQuarter.fraction))")
+        func bytes(_ done: Bool, fetched: Int64?, written: Int64?, load: Int64?, install: Int64?) -> EpicStore.JobPart {
+            var progress = Legendary.Progress()
+            (progress.fetched, progress.written, progress.downloadSize, progress.installSize) = (fetched, written, load, install)
+            return EpicStore.JobPart(done: done, progress: progress, size: nil)
+        }
+        let both = EpicStore.jobBytes([bytes(true, fetched: 10 * gib, written: 20 * gib, load: 10 * gib, install: 20 * gib),
+                                       bytes(false, fetched: gib, written: 3 * gib, load: 2 * gib, install: 4 * gib)])
+        check(both.fetched == 11 * gib && both.written == 23 * gib, "the bytes of the game and its add-on add up: \(both)")
+        let before = EpicStore.jobBytes([EpicStore.JobPart(done: true, progress: nil, size: 10 * gib),
+                                         bytes(false, fetched: gib, written: 3 * gib, load: 2 * gib, install: 4 * gib)])
+        check(before.fetched == 11 * gib && before.written == nil, "the game down since an earlier session: what's on the disk isn't known")
+        check(EpicStore.jobBytes([part(false, 0.4)]).fetched == nil && EpicStore.jobBytes([]).fetched == nil, "no count in the log: none")
         check(EpicStore.jobProgress([part(false, 0.4)]).fraction == 0.4, "no size known: the part under way says")
         check(EpicStore.jobProgress([part(false, nil, said: gib)]).fraction == nil, "nothing started: no share yet")
 
@@ -626,7 +686,7 @@ struct EpicTest {
         check(store.isConnected && store.isSignedIn && store.accountName == "Player", "connected and signed in, as Player")
 
         let games = await store.library()
-        check(games.count == 3, "the library from last time is there at once: \(games.map(\.name))")
+        check(games.count == 8, "the library from last time is there at once: \(games.map(\.name))")
         let rl = games.first { $0.gameID == .epic("Sugar") }
         check(rl?.install == .installed && rl?.installDir.path == installPath && rl?.sizeOnDisk == 1000, "Rocket League is installed")
         check(rl?.pendingUpdate != nil, "and Epic has a newer build of it")
@@ -651,11 +711,36 @@ struct EpicTest {
         check(games.first { $0.gameID == .epic("fn") }?.antiCheatBlock?.antiCheat == ["Easy Anti-Cheat"],
               "anti-cheat games are marked like Steam's")
 
+        // A game another launcher runs: a card with the launcher's name, nothing to download or start.
+        let wolf = games.first { $0.gameID == .epic("Wolf") }
+        check(wolf?.install == .notInstalled && wolf?.antiCheatBlock?.otherLauncher == .ubisoftConnect
+              && wolf?.antiCheatBlock?.antiCheat.isEmpty == true && wolf?.antiCheatBlock?.geforceNow == nil && wolf?.playsInCloud == false,
+              "Ubisoft's game shows as a card that says so, with no cloud button where no profile has one")
+        check(PrimaryHint.word(for: wolf!, running: false) == nil, "and no Download")
+        check(Compatibility.rate(.init(antiCheatBlock: wolf?.antiCheatBlock)).level.stopsGame, "it doesn't count as playable")
+        // Refused by the store itself (refuseOtherLauncher), before legendary is looked for: there is none here, so any other
+        // error would mean that it was asked for.
+        var refused: [String] = [], requested = false
+        do { try await store.install(wolf!, context: StoreContext(requested: { requested = true })) } catch { refused.append(error.localizedDescription) }
+        do { _ = try await store.launchCommand(for: wolf!) } catch { refused.append(error.localizedDescription) }
+        let sentence = L10n.t("Nightforge can't start games from another launcher yet.")
+        check(refused == [sentence, sentence], "legendary is never asked to install or start it: \(refused)")
+        let line = (try? Data(contentsOf: epicFolder.appendingPathComponent("downloads.json"))).flatMap { try? JSONDecoder().decode([String].self, from: $0) } ?? []
+        check(!requested && line.isEmpty && !store.isBusy, "nor does it stand in line: \(line)")
+        // Another of Epic's games gets as far as legendary, which isn't there: the refusal is the launcher's, not everyone's.
+        var other = ""
+        do { _ = try await store.launchCommand(for: rl!) } catch { other = error.localizedDescription }
+        check(!other.isEmpty && other != sentence, "Epic's own game isn't refused: \(other)")
+        var onMac = LibraryFilters(); onMac.on = [.onMac]
+        var wolfHere = wolf!; wolfHere.install = .installed
+        check(!onMac.admits(wolfHere, level: { _ in .great }) && onMac.admits(rl!, level: { _ in .great }),
+              "installed some other way, it still isn't one to play")
+
         // Epic can't be reached: the games stay, and the store says since when they are.
         await store.refresh()
         check(store.sync.failed, "Epic not reached")
         check(store.sync.lastSuccess.map { abs($0.timeIntervalSince(threeDaysAgo)) < 1 } == true, "the library is from three days ago")
-        check(await store.library().count == 3, "and nothing has gone from it")
+        check(await store.library().count == 8, "and nothing has gone from it")
 
         // Epic ended the sign-in (legendary drops it): the games stay, and signing in again is the way out.
         try? fm.removeItem(at: Legendary.configDir.appendingPathComponent("user.json"))
@@ -671,7 +756,7 @@ struct EpicTest {
               "out of reach: how old the games are, and that they still play: \(away ?? "-")")
         check(StoreSyncText.text(provider: .epic, sync: StoreSync(state: .failed("x")))
               == L10n.t("%@ – your %@ games show up as soon as it answers.", "x", "Epic Games"), "never loaded: they come when Epic answers")
-        check(await store.library().count == 3, "and the games are still there")
+        check(await store.library().count == 8, "and the games are still there")
 
         store.recordSession(rl!, minutes: 42, endedAt: threeDaysAgo)
         let played = await store.library().first { $0.gameID == .epic("Sugar") }
@@ -710,8 +795,8 @@ struct EpicTest {
         check(Legendary.Output(status: 0, output: Data(), log: "[cli] INFO: fine").error == nil, "no error, none made up")
         check(Legendary.log(for: "Sugar").lastPathComponent == "Sugar.log" && Legendary.log(for: "Sugar").path.hasPrefix(Engine.supportDir.path),
               "one log per download, in Nightforge's folder")
-        let messages = [EpicError.unavailable, .signInFailed("expired"), .signInFailed(nil), .failed("disk full")].map(\.errorDescription)
-        check(Set(messages.compactMap { $0 }).count == 4 && messages[1]?.contains("expired") == true && messages[3] == "disk full",
+        let messages = [EpicError.unavailable, .signInFailed(.confirm), .signInFailed(.unknown), .failed("disk full")].map(\.errorDescription)
+        check(Set(messages.compactMap { $0 }).count == 4 && messages[1] == EpicSignIn.Refusal.confirm.text && messages[3] == "disk full",
               "every failure says what happened")
     }
 }

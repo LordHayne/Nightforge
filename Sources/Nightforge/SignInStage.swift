@@ -9,6 +9,8 @@ import WebKit
 struct SignInStage: View {
     let provider: Provider
     @EnvironmentObject private var model: LibraryModel
+    /// Setting up Battle.net or installing a game from it uses this stage with words of its own (BattleNetStage).
+    @ObservedObject private var battleNet = BattleNetStage.shared
 
     private static let slotWidth: CGFloat = 440
     private static let slotHeight: CGFloat = 560
@@ -18,14 +20,19 @@ struct SignInStage: View {
             let room = geo.size.width - 2 * Theme.gutter - Self.slotWidth
             let gap = min(96, max(32, room - 340))
             VStack(spacing: 0) {
-                HStack(spacing: gap) {
-                    SignInStageWords(provider: provider, controller: model.controllerConnected, onPhone: model.phoneSignInShown,
-                                     confirm: model.padSymbols.confirm) { model.cancelSignIn() }
-                        .frame(width: min(500, room - gap))
-                    slot
-                        .frame(width: Self.slotWidth, height: min(Self.slotHeight, geo.size.height - 120))
+                if following {
+                    Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)  // the words stand beside Blizzard's window (BattleNetFollowWords)
+                } else {
+                    HStack(spacing: gap) {
+                        SignInStageWords(provider: provider, controller: model.controllerConnected, onPhone: model.phoneSignInShown,
+                                         confirm: model.padSymbols.confirm,
+                                         words: provider == .battlenet ? BattleNetStage.words(kind: battleNet.kind, phase: battleNet.phase) : nil) { model.cancelSignIn() }
+                            .frame(width: min(500, room - gap))
+                        slot
+                            .frame(width: Self.slotWidth, height: min(Self.slotHeight, geo.size.height - 120))
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 footer
             }
             .padding(.top, Theme.margins.top)
@@ -35,7 +42,19 @@ struct SignInStage: View {
             .background(background(geo.size))
         }
         .ignoresSafeArea()
+        .overlay {
+            if provider == .battlenet {
+                ZStack {
+                    BattleNetWindowFrame(stage: battleNet)
+                    BattleNetFollowWords(stage: battleNet)
+                }
+                .ignoresSafeArea()
+            }
+        }
     }
+
+    /// Blizzard's window is up on the stage: the words go beside it, and no slot waits for it.
+    private var following: Bool { provider == .battlenet && battleNet.windowFrame != nil }
 
     /// The canvas's `radial-gradient(circle at 34% 48%, slate, night 62%)`, to the farthest corner.
     private func background(_ size: CGSize) -> some View {
@@ -51,6 +70,8 @@ struct SignInStage: View {
             PhoneSignInSlot(phone: model.phoneSignIn)
         case .epic, .gog:
             StoreSignInSlot(provider: provider) { model.signInPageDone(provider, code: $0) }
+        case .battlenet where battleNet.isActive:
+            BattleNetStageSlot(stage: battleNet)
         case .steam, .battlenet:
             ClientWindowSlot(provider: provider)
         }
@@ -61,7 +82,7 @@ struct SignInStage: View {
         HStack(spacing: 22) {
             Button { model.cancelSignIn() } label: {
                 Hint(model.controllerConnected ? .pad(model.padSymbols.back) : .key("esc"),
-                     text: model.launcherMenuOpen || model.showsLauncherCards
+                     text: model.showsLauncherCards
                         ? L10n.t("Cancel, back to the launcher menu") : L10n.t("Cancel"))
                     .contentShape(Rectangle())
             }
@@ -96,6 +117,8 @@ struct SignInStageWords: View {
     let controller: Bool
     let onPhone: Bool
     let confirm: String
+    /// Words of the stage's own where the sign-in's don't fit (BattleNetStage): a title and one line.
+    var words: (title: String, line: String)?
     let later: () -> Void
 
     var body: some View {
@@ -116,7 +139,7 @@ struct SignInStageWords: View {
                     .font(size: 13)
                     .foregroundStyle(Color(nsColor: BrandArt.tagline))
             }
-            Text(SignInWords.title(provider, controller: controller, onPhone: onPhone))
+            Text(words?.title ?? SignInWords.title(provider, controller: controller, onPhone: onPhone))
                 .displayFont(30)
                 .foregroundStyle(Theme.ink)
                 .padding(.top, 12)
@@ -124,13 +147,13 @@ struct SignInStageWords: View {
             if onPhone {
                 steps
             } else {
-                Text(SignInWords.line(provider, controller: controller))
+                Text(words?.line ?? SignInWords.line(provider, controller: controller))
                     .font(size: 15)
                     .lineSpacing(4)
                     .foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if SignInWords.saysKeyboard(provider, controller: controller) {
+            if words == nil, SignInWords.saysKeyboard(provider, controller: controller) {
                 Button(action: later) {
                     HStack(spacing: 7) {
                         Image(systemName: confirm)
@@ -202,7 +225,7 @@ enum SignInWords {
     /// What it takes in a client's own window.
     static func window(_ provider: Provider) -> String {
         provider == .battlenet
-            ? L10n.t("Battle.net needs a keyboard once: mail address and password go into Blizzard's window, not through Nightforge.")
+            ? L10n.t("Battle.net needs a keyboard once: email address and password go into Blizzard's window, not through Nightforge.")
             : L10n.t("Scan the QR code in Steam's window with the Steam app on your phone. No typing needed.")
     }
 

@@ -9,7 +9,7 @@ import UniformTypeIdentifiers
 /// picture comes from the window server, so games with anti-cheat are no different. It needs Screen Recording, a macOS
 /// permission given only with a mouse or trackpad: Nightforge only looks whether it is there (`CGPreflightScreenCaptureAccess`)
 /// and never asks for it itself; without it the answer is `.needsPermission`, and the overlay says so in a sentence.
-/// It is asked for beforehand, where the player has a mouse (first setup or the console-mode question), not here.
+/// It is asked for beforehand, where the player has a mouse: Settings › Controller (`ScreenshotAccess`), not here.
 /// Saved where macOS saves screenshots (`com.apple.screencapture location`, else the Desktop), as „<game> <date time>.png“.
 /// Not hooked into the overlay yet: that comes with its variant.
 enum GameScreenshot {
@@ -88,6 +88,25 @@ enum GameScreenshot {
         guard let destination = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil) else { return false }
         CGImageDestinationAddImage(destination, image, nil)
         return CGImageDestinationFinalize(destination)
+    }
+}
+
+/// The permission for screenshots, from Settings › Controller, as `PadPointerAccess` for the pointer.
+@MainActor
+enum ScreenshotAccess {
+    private static let pane = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!
+
+    /// macOS answers with what held when Nightforge started; turning it on in System Settings, it offers the restart itself.
+    static var granted: Bool { CGPreflightScreenCaptureAccess() }
+
+    /// macOS asks by itself the first time, and that also lists Nightforge there; after that the switch is the way.
+    static func ask() {
+        guard !granted, !TestGuard.testProgram else { return }
+        _ = CGRequestScreenCaptureAccess()
+        Task {
+            try? await Task.sleep(for: .milliseconds(700))
+            if !PadPointer.macOSAsks { NSWorkspace.shared.open(pane) }
+        }
     }
 }
 

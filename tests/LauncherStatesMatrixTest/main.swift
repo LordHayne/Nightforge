@@ -1,5 +1,5 @@
-// Every state a launcher can be in (every combination of LauncherState.Facts), against what the two menus may
-// show: a press always has an answer, the small menu never promises more than the card, the words are there in
+// Every state a launcher can be in (every combination of LauncherState.Facts), against what its card and Settings may
+// show: a press always has an answer, the words are there in
 // both languages, and Battle.net never links itself against the player's wish:
 // tests/LauncherStatesMatrixTest/run.sh
 import Foundation
@@ -49,23 +49,23 @@ struct LauncherStatesMatrixTest {
 
     static func rules(_ state: LauncherState, facts: LauncherState.Facts, language: String) {
         let name = "\(state.provider) \(state.account) \(language)"
-        for (label, text) in [("status", state.status), ("menuStatus", state.menuStatus), ("actionLabel", state.actionLabel)] {
+        for (label, text) in [("status", state.status), ("actionLabel", state.actionLabel)] {
             check(!text.isEmpty && !text.contains("%"), "\(label) of \(name): “\(text)”")
         }
         if case .signingIn = state.account {
-            check(state.action == nil && state.quickAction == nil, "being signed in has no button: \(name)")
+            check(state.action == nil, "being signed in has no button: \(name)")
             check(!state.isSignedIn, "and doesn't count yet: \(name)")
         } else {
             check(state.action != nil, "every other state has its button: \(name)")
         }
         if state.isSignedIn { check(facts.connected && facts.signedIn && !facts.clientMissing, "signed in means just that: \(name)") }
-        if let quick = state.quickAction {
+        if let quick = state.action {
             check(!state.shortLabel(quick).isEmpty && !state.shortLabel(quick).contains("%"), "its short button: \(name)")
         }
         if facts.signingIn {
             if case .signingIn = state.account {} else { check(false, "a sign-in under way goes first: \(name)") }
         }
-        if case .signedIn = state.account { check(state.action == .manage && state.quickAction == nil, "signed in: Manage, nothing in the small menu: \(name)") }
+        if case .signedIn = state.account { check(state.action == .manage, "signed in: Manage: \(name)") }
         if case .noClient = state.account { check(state.action == .getClient, "no client: Get it: \(name)") }
     }
 
@@ -78,8 +78,7 @@ struct LauncherStatesMatrixTest {
 
     static func ids() {
         let cards = Set(Provider.allCases.map(LauncherState.cardID))
-        let rows = Set(Provider.allCases.map(LauncherState.rowID))
-        check(cards.count == Provider.allCases.count && rows.count == Provider.allCases.count && cards.isDisjoint(with: rows), "a pad name per card and row")
+        check(cards.count == Provider.allCases.count, "a pad name per card")
         for provider in Provider.allCases {
             check(LauncherState(provider).letter.count == 1, "\(provider): one letter")
         }

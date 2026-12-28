@@ -56,13 +56,24 @@ enum Legendary {
     /// Its own folder for its settings and Epic's tokens, the Windows environment for the paths of
     /// saves, and it runs from what was unpacked once.
     static func environment(program: URL) -> [String: String] {
-        var env = ProcessInfo.processInfo.environment
+        var env = CleanEnvironment.inherited
         env["LEGENDARY_CONFIG_PATH"] = configDir.path
         env["WINEPREFIX"] = Engine.prefix.path
         // No colours or progress bars meant for a terminal.
         env["NO_COLOR"] = "1"
         env.merge(PackedApp.environment(binary: program)) { _, packed in packed }
         return env
+    }
+
+    /// Why legendary stopped, in the player's words: its own line is English and speaks of its files. A line nobody
+    /// has met yet stays as it is. A stopped download's raw line is in the log.
+    static func spoken(_ reason: String?, code: Int32) -> String {
+        guard let reason else { return L10n.t("no reason given (code %d)", code) }
+        let raw = reason.lowercased()
+        if raw.contains("disk space") { return L10n.t("there isn't enough space") }
+        if raw.contains("login failed") || raw.contains("no saved credentials") { return L10n.t("signing in to Epic Games didn't work") }
+        if raw.contains("data lock") { return L10n.t("another Epic download is still running") }
+        return reason
     }
 
     struct Output {
@@ -178,6 +189,9 @@ enum Legendary {
         /// What the download comes to (legendary's "Download size"), and the game on disk.
         var downloadSize: Int64?
         var installSize: Int64?
+        /// What it has fetched and written so far.
+        var fetched: Int64?
+        var written: Int64?
         var finished = false
         /// legendary gave up: its reason.
         var failure: String?
@@ -192,6 +206,9 @@ enum Legendary {
                 let rest = line[range.upperBound...]
                 if let percent = Double(rest.prefix { $0.isNumber || $0 == "." }) { progress.fraction = min(percent / 100, 1) }
                 if let eta = line.range(of: "ETA: ") { progress.secondsLeft = seconds(String(line[eta.upperBound...].prefix(8))) }
+            } else if let range = line.range(of: "Downloaded: ") {
+                progress.fetched = mebibytes(line[range.upperBound...])
+                progress.written = line.range(of: "Written: ").flatMap { mebibytes(line[$0.upperBound...]) }
             } else if let range = line.range(of: "+ Download") {
                 let rest = line[range.upperBound...].drop { !$0.isNumber }
                 if let mib = Double(rest.prefix { $0.isNumber || $0 == "." }) { progress.speed = mib * 1_048_576 }
@@ -210,7 +227,46 @@ enum Legendary {
                 progress.failure = String(line.split(separator: ":", maxSplits: 1).last ?? line).trimmingCharacters(in: .whitespaces)
             }
         }
+        // legendary's percentage counts its tasks – pieces to fetch, files to put together – and is far off for many small
+        // files: 48 % with 98 % fetched, "3:48 h left" twelve minutes before the end (its logs, looked at on 23.12.2026).
+        if !progress.finished, let fetched = progress.fetched, let size = progress.downloadSize, size > 0 {
+            progress.fraction = min(Double(fetched) / Double(size), 0.99)
+            progress.secondsLeft = nil
+        }
         return progress
+    }
+
+    /// What an upload of a game's saves came to (`sync-saves --skip-download`).
+    enum SaveUpload: Equatable {
+        /// This Mac's save went up.
+        case uploaded
+        /// Epic has this very save already.
+        case same
+        /// Epic has a newer one, from another computer: legendary leaves both as they are.
+        case cloudNewer
+        /// Neither here nor with Epic is there a save.
+        case noSave
+        /// Nothing says that it went up.
+        case unproven
+
+        var state: CloudSaves.State {
+            switch self {
+            case .uploaded, .same: return .synced
+            case .noSave: return .nothing
+            case .cloudNewer, .unproven: return .failed
+            }
+        }
+    }
+
+    /// legendary ends a sync with code 0 whatever it did – also when it passed the game over or found no files to send.
+    /// Only its log says that the save is with Epic (0.21.1: `cli.sync_saves`, `core.upload_save`).
+    static func saveUpload(status: Int32, log: String) -> SaveUpload {
+        guard status == 0 else { return .unproven }
+        if log.contains("Finished uploading savegame.") { return .uploaded }
+        if log.contains("is up to date, skipping...") { return .same }
+        if log.contains("No cloud or local savegame found.") { return .noSave }
+        if log.contains("Save game downloading is disabled, skipping...") { return .cloudNewer }
+        return .unproven
     }
 
     private static func seconds(_ text: String) -> Int? {
@@ -219,7 +275,7 @@ enum Legendary {
         return parts[0] * 3600 + parts[1] * 60 + parts[2]
     }
 
-    private static func mebibytes(_ text: Substring) -> Int64? {
+    static func mebibytes(_ text: Substring) -> Int64? {
         Double(text.prefix { $0.isNumber || $0 == "." }).map { ($0 * 1_048_576).clampedBytes }
     }
 
@@ -253,17 +309,15 @@ enum Legendary {
 
 enum EpicError: LocalizedError {
     case unavailable
-    case signInFailed(String?)
+    case signInFailed(EpicSignIn.Refusal)
     case failed(String)
 
     var errorDescription: String? {
         switch self {
         case .unavailable:
             return L10n.t("Epic Games support isn't in the component list yet. Check your internet connection and try again.")
-        case .signInFailed(let reason?):
-            return L10n.t("Epic Games didn't accept the sign-in (%@). Please try again.", reason)
-        case .signInFailed(nil):
-            return L10n.t("Epic Games didn't accept the sign-in. Please try again.")
+        case .signInFailed(let refusal):
+            return refusal.text
         case .failed(let reason):
             return reason
         }

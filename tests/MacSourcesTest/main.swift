@@ -180,6 +180,9 @@ struct MacSourcesTest {
               "else CodeWeavers' search")
         check(MacSources.macGamingDB(steamAppID: 870)?.absoluteString == "https://macgamingdb.app/games/870", "MacGamingDB by Steam app ID")
         check(MacSources.macGamingDB(steamAppID: nil)?.absoluteString == "https://macgamingdb.app/", "…else its front page")
+        check(MacSources.readable("runs with patch https://community.pcgamingwiki.com/files/file/3214-f16c/. Fine") == "runs with patch community.pcgamingwiki.com Fine",
+              "an address is cut to its site: \(MacSources.readable("runs with patch https://community.pcgamingwiki.com/files/file/3214-f16c/. Fine"))")
+        check(MacSources.readable("60 FPS, no problems") == "60 FPS, no problems", "words stay as they are")
         check(MacSources.wikiSearch("Some Game")?.absoluteString == "https://www.applegamingwiki.com/w/index.php?search=Some%20Game", "the wiki's search")
 
         // MARK: "How did it run?"
@@ -207,7 +210,7 @@ struct MacSourcesTest {
         var reported = Compatibility.Facts()
         reported.reported = entry
         let said = Compatibility.rate(reported)
-        check(said.level == .untested && said.note == L10n.t("According to AppleGamingWiki: %@.", entry?.wineSummary ?? ""),
+        check(said.level == .untested && said.note == L10n.t("Reports on AppleGamingWiki – %@.", entry?.wineSummary ?? ""),
               "still not tested, but what the wiki says is said")
         var badly = Compatibility.Facts()
         badly.reported = index.games["gog.777"]

@@ -116,9 +116,9 @@ struct GameMenuTest {
         let on = LibraryFilters(sort: .name, later: true)
         check(on.narrows && LibraryFilters.clearable(on, search: ""), "it narrows the games, so it can be cleared")
         check(on.cleared == LibraryFilters(sort: .name), "Clear filters takes it off")
-        check(LibraryFilters(store: .steam, on: [.mac], later: true).switchesOff == LibraryFilters(store: .steam, later: true),
-              "the panel's All filters off leaves it: it isn't in the panel")
-        check(!LibraryFilters.Filter.allCases.map(\.label).contains(L10n.t("Play Later")), "one place for it, the chip")
+        check(LibraryFilters(store: .steam, on: [.mac], later: true).switchesOff == LibraryFilters(store: .steam),
+              "the panel's All filters off takes it off: its switch is in the panel")
+        check(!LibraryFilters.Filter.allCases.map(\.label).contains(L10n.t("Play Later")), "one switch for it, not a filter of its own too")
     }
 
     static func entries() {
@@ -127,17 +127,27 @@ struct GameMenuTest {
         let installed = game(1, "Valheim", .installed)
         let missing = game(2, "Anno 2070", .notInstalled)
 
-        check(list(installed) == [.play, .addLater, .pin, .reveal, .hide, .uninstall], "installed: \(list(installed))")
+        check(list(installed) == [.play, .addLater, .pin, .reveal, .hide, .addShortcut, .uninstall], "installed: \(list(installed))")
+        var onSofa = usual
+        onSofa.onSofa = true
+        check(list(installed, onSofa) == [.play, .addLater, .pin, .hide, .addShortcut, .uninstall],
+              "in console mode: nothing that ends in the Finder: \(list(installed, onSofa))")
+        onSofa.hasShortcut = true
+        check(!list(installed, onSofa).contains(.showShortcut), "nor the added app's place there")
         var onHome = usual
         onHome.onHome = true
-        check(list(installed, onHome) == [.play, .addLater, .removeFromHome, .reveal, .hide, .uninstall],
+        check(list(installed, onHome) == [.play, .addLater, .removeFromHome, .reveal, .hide, .addShortcut, .uninstall],
               "on Home: taking it off, not pinning it: \(list(installed, onHome))")
         onHome.pinned = true
-        check(list(installed, onHome) == [.play, .addLater, .removeFromHome, .reveal, .hide, .uninstall],
+        check(list(installed, onHome) == [.play, .addLater, .removeFromHome, .reveal, .hide, .addShortcut, .uninstall],
               "a pinned game on Home: the same one entry: \(list(installed, onHome))")
         var everything = usual
         everything.canMove = true
-        check(list(installed, everything) == [.play, .addLater, .pin, .move, .reveal, .hide, .uninstall], "the order: \(list(installed, everything))")
+        check(list(installed, everything) == [.play, .addLater, .pin, .move, .reveal, .hide, .addShortcut, .uninstall], "the order: \(list(installed, everything))")
+
+        var linked = usual
+        linked.hasShortcut = true
+        check(list(installed, linked).contains(.showShortcut) && !list(installed, linked).contains(.addShortcut), "a shortcut there: show it")
 
         var state = usual
         state.running = true
@@ -151,7 +161,7 @@ struct GameMenuTest {
         state.pinned = true
         check(list(installed, state).contains(.unpin) && !list(installed, state).contains(.pin), "pinned: unpin")
         state = GameMenu.State(hidden: true)
-        check(list(installed, state) == [.play, .reveal, .unhide], "hidden: bring it back, no marks: \(list(installed, state))")
+        check(list(installed, state) == [.play, .reveal, .unhide, .addShortcut], "hidden: bring it back, no marks: \(list(installed, state))")
 
         let notThere = GameMenu.State(canMarkLater: true)
         check(list(missing, notThere) == [.download, .addLater, .hide], "not installed: \(list(missing, notThere))")
@@ -161,6 +171,15 @@ struct GameMenuTest {
         let downloading = game(4, "Palworld", .downloading(0.4))
         check(list(downloading) == [.addLater, .pin, .reveal, .hide, .cancelDownload], "downloading: \(list(downloading))")
 
+        let full = game(4, "Palworld", .downloading(0.4)) { $0.downloadNeedsSpace = 9 }
+        check(list(full) == [.resumeDownload, .addLater, .pin, .reveal, .hide, .cancelDownload], "stopped for lack of room: it carries on from here too: \(list(full))")
+
+        // Starting, being uninstalled: the big button does nothing new, so nothing stands for it here.
+        state = usual
+        state.busy = true
+        check(list(installed, state) == [.addLater, .pin, .reveal, .hide, .addShortcut, .uninstall], "starting: no Play that does nothing: \(list(installed, state))")
+        check(!list(missing, state).contains(.download) && !list(full, state).contains(.resumeDownload), "nor Download")
+
         check(list(game(5, "On Sale", .inStore), GameMenu.State()) == [.storePage], "a store hit: its page and nothing of the player's")
         check(list(game(5, "Free", .inStore) { $0.storeFree = true }, GameMenu.State()) == [.addForFree, .storePage], "free in the store")
 
@@ -168,14 +187,19 @@ struct GameMenuTest {
         check(list(cloud, notThere) == [.geforceNow, .addLater, .hide], "GeForce Now instead of a download: \(list(cloud, notThere))")
         let blocked = game(7, "Blocked", .installed) { $0.antiCheatBlock = AntiCheatBlock(antiCheat: ["EAC"], geforceNow: nil) }
         check(!list(blocked).contains(.play) && !list(blocked).contains(.tryAnyway), "anti-cheat stops it: no Play")
+        check(blocked.hasNoWay && !game(7, "Free", .installed).hasNoWay, "… and no way on its page's card")
         state = usual
         state.running = true
         check(list(blocked, state).first == .switchToGame, "but a running game can be gone back to")
+
+        let streamed = game(6, "Fortnite", .installed) { $0.antiCheatBlock = AntiCheatBlock(antiCheat: ["EAC"], geforceNow: "123") }
+        check(list(streamed, state).first == .switchToGame, "running here, though GeForce Now has it: back to it, as the big button does")
 
         var waiting = AntiCheatBlock(antiCheat: [], geforceNow: nil)
         waiting.notYet = "not yet"
         let soon = game(8, "Soon", .notInstalled) { $0.antiCheatBlock = waiting }
         check(list(soon, notThere).first == .tryAnyway, "doesn't start yet: try anyway")
+        check(!soon.hasNoWay && game(9, "VR", .installed) { $0.isVROnly = true }.hasNoWay, "what can be tried has a way, a headset's game none")
         check(GameAction.tryAnyway.title(soon) == L10n.t("Download Anyway"), "… by downloading it")
         check(!list(game(8, "Soon", .notInstalled) { $0.antiCheatBlock = waiting; $0.missingDrive = "T7" }, notThere).contains(.tryAnyway),
               "not with its drive unplugged")
@@ -219,15 +243,15 @@ struct GameMenuTest {
 
         hold.press(now: 10)
         check(hold.update(down: true, now: 10.2, chord: false) == .none && hold.since == 10, "still undecided")
-        check(hold.update(down: false, now: 10.3, chord: false) == .options, "a short press: the options, as ever")
+        check(hold.update(down: false, now: 10.3, chord: false) == .short, "a short press: the options, as ever")
         check(hold.since == nil && hold.update(down: false, now: 10.4, chord: false) == .none, "once")
 
         hold.press(now: 20)
-        check(hold.update(down: true, now: 20.46, chord: false) == .quickMenu, "held: the quick menu")
+        check(hold.update(down: true, now: 20.46, chord: false) == .long, "held: the quick menu")
         check(hold.update(down: false, now: 21, chord: false) == .none, "letting go after it opens nothing else")
 
         hold.press(now: 30)
-        check(hold.update(down: false, now: 30.6, chord: false) == .quickMenu, "a timer late: held is held")
+        check(hold.update(down: false, now: 30.6, chord: false) == .long, "a timer late: held is held")
 
         hold.press(now: 40)
         check(hold.update(down: true, now: 40.5, chord: true) == .none && hold.since == nil, "☰ + ⧉, the overlay's buttons without stick buttons: neither")

@@ -17,10 +17,15 @@ if grep -nE '__interpose|DYLD_INTERPOSE' wrapper/*.m wrapper/*.c | grep -iE 'dlo
   failed=1
 fi
 
-WINE_DIR="$(ls -d "$HOME/Library/Application Support/Nightforge/Components/winecx"/*/Libraries/Wine/bin 2>/dev/null | head -1 || true)"
+# Wine runs from a copy of the engine outside Nightforge's folder: a running Nightforge takes every process whose program
+# lies in there for its own and may end it (scripts/engine-copy-lib.sh).
+# shellcheck source=scripts/engine-copy-lib.sh
+. scripts/engine-copy-lib.sh
+nightforge_engine_copy
+WINE_DIR="$NIGHTFORGE_ENGINE_COPY"
 MINGW="$(command -v x86_64-w64-mingw32-gcc || true)"
 if [ -z "$WINE_DIR" ] || [ -z "$MINGW" ] || ! /usr/bin/arch -x86_64 /usr/bin/true 2>/dev/null; then
-  echo "– real Wine with the library: skipped (needs the installed winecx engine, mingw-w64 and Rosetta)"
+  echo "– real Wine with the library: skipped (needs the installed winecx engine, mingw-w64 and Rosetta${NIGHTFORGE_ENGINE_COPY_WHY:+; $NIGHTFORGE_ENGINE_COPY_WHY})"
   exit $failed
 fi
 
@@ -43,7 +48,27 @@ LIBRARY="$OUT/Contents/Resources/hide-steam-dock.dylib"
 
 export WINEPREFIX="$PREFIX" WINEMSYNC=0 WINEDEBUG=-all,err+font WINEDLLOVERRIDES="mscoree,mshtml="
 unset DYLD_INSERT_LIBRARIES
-"$WINE_DIR/wine" wineboot -i >/dev/null 2>&1 || true
+# The server comes first and stays 5 s after its last program, so there is something to look at below. Started after
+# wineboot it could be one no program ever talks to: that one never ends, and -w would wait for it for good. For the
+# same reason a wineboot that fails ends the session; the look below is red then.
+"$WINE_DIR/wineserver" -p5
+"$WINE_DIR/wine" wineboot -i >/dev/null 2>&1 || "$WINE_DIR/wineserver" -k || true
+# The proof the copy is worth it: every process started from the engine's folder has its program file outside
+# Nightforge's folder. Engine.own(in:under:) goes by exactly that file.
+SUPPORT="$HOME/Library/Application Support/Nightforge"
+pids="$(ps -axo pid=,command= | grep -F -- "${WINE_DIR%/Libraries/Wine/bin}/" | grep -v grep | awk '{print $1}' || true)"
+if [ -z "$pids" ]; then
+  echo "✗ no process of the test's own Wine session to check"
+  failed=1
+fi
+for pid in $pids; do
+  # into a variable first: grep -q ends early and, under pipefail, lsof's SIGPIPE could hide a find
+  files="$(lsof -a -d txt -p "$pid" -Fn 2>/dev/null || true)"
+  if printf '%s\n' "$files" | grep -qF -- "$SUPPORT"; then
+    echo "✗ a process of this test (pid $pid) has its program file under Nightforge's folder: a running Nightforge would count it as its own"
+    failed=1
+  fi
+done
 "$WINE_DIR/wineserver" -w
 answer="$(DYLD_INSERT_LIBRARIES="$LIBRARY" "$WINE_DIR/wine" "$WORK/font-probe.exe" 2>"$WORK/errors")" || true
 "$WINE_DIR/wineserver" -w

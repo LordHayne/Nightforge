@@ -112,6 +112,8 @@ struct CompleteRemovalTest {
         write(places.caches.appendingPathComponent("Artwork/550.jpg"))
         write(places.shortcuts.appendingPathComponent("Valheim.app/Contents/Info.plist"))
         write(library.appendingPathComponent("HTTPStorages/io.github.lordhayne.nightforge/httpstorages.sqlite"))
+        write(library.appendingPathComponent("HTTPStorages/io.github.lordhayne.nightforge.binarycookies"))
+        write(library.appendingPathComponent("Caches/io.github.lordhayne.nightforge/Cache.db"))
         write(places.userCache!.appendingPathComponent("io.github.lordhayne.nightforge.game/com.apple.metal/x.data"))
         write(places.userCache!.appendingPathComponent("org.winehq.wine/com.apple.metal/y.data"))
         write(places.userCache!.appendingPathComponent("dxmt/Overwatch.exe/com.apple.metal/16777235_355/functions.data"))
@@ -119,13 +121,13 @@ struct CompleteRemovalTest {
         write(user.appendingPathComponent("AppData/Roaming/Hades/Profile1.sav"), "hades save")
         write(user.appendingPathComponent("AppData/Local/Pal/Saved/SaveGames/0/World.sav"), "palworld world")
         write(user.appendingPathComponent("Documents/My Games/Skyrim/Saves/quick.ess"), "skyrim save")
-        write(places.steam.appendingPathComponent("userdata/158043902/550/remote/cfg/config.cfg"), "l4d2 config")
+        write(places.steam.appendingPathComponent("userdata/2000000001/550/remote/cfg/config.cfg"), "l4d2 config")
         // … and caches beside them that aren't saves.
         write(user.appendingPathComponent("AppData/Local/Temp/huge.tmp"))
         write(user.appendingPathComponent("AppData/Local/Steam/htmlcache/index"))
         write(user.appendingPathComponent("AppData/Local/UnrealEngine/ShaderCache/a.bin"))
         write(user.appendingPathComponent("AppData/Local/D3DSCache/b.bin"))
-        write(places.steam.appendingPathComponent("userdata/158043902/7/remote/sharedconfig.vdf"))
+        write(places.steam.appendingPathComponent("userdata/2000000001/7/remote/sharedconfig.vdf"))
         write(places.prefix.appendingPathComponent("drive_c/users/Public/Documents/x.txt"))
         // What isn't Nightforge's.
         let steamForMac = library.appendingPathComponent("Application Support/Steam/steamapps/common/Valheim/valheim.app")
@@ -137,8 +139,8 @@ struct CompleteRemovalTest {
 
         let names = Set(CompleteRemoval.saveSources(places).map(\.name))
         check(names == ["crossover/Documents", "crossover/AppData/Roaming", "crossover/AppData/Local/Pal",
-                        "Steam userdata/158043902/550"], "the saves, no caches or Steam's own: \(names.sorted())")
-        check(CompleteRemoval.targets(places).count == 7, "seven things to remove: \(CompleteRemoval.targets(places).map(\.lastPathComponent))")
+                        "Steam userdata/2000000001/550"], "the saves, no caches or Steam's own: \(names.sorted())")
+        check(CompleteRemoval.targets(places).count == 9, "nine things to remove: \(CompleteRemoval.targets(places).map(\.lastPathComponent))")
 
         places.settingsDomain = TestDefaults.domain("settings")
         let defaults = UserDefaults(suiteName: places.settingsDomain)!
@@ -150,12 +152,14 @@ struct CompleteRemovalTest {
             check((try? String(contentsOf: saves.appendingPathComponent("crossover/AppData/Roaming/Hades/Profile1.sav"), encoding: .utf8)) == "hades save", "Hades' save is in Documents")
             check((try? String(contentsOf: saves.appendingPathComponent("crossover/AppData/Local/Pal/Saved/SaveGames/0/World.sav"), encoding: .utf8)) == "palworld world", "Palworld's world is in Documents")
             check(exists(saves.appendingPathComponent("crossover/Documents/My Games/Skyrim/Saves/quick.ess")), "Skyrim's save is in Documents")
-            check(exists(saves.appendingPathComponent("Steam userdata/158043902/550/remote/cfg/config.cfg")), "Steam's per-game folder is in Documents")
+            check(exists(saves.appendingPathComponent("Steam userdata/2000000001/550/remote/cfg/config.cfg")), "Steam's per-game folder is in Documents")
             check(!exists(saves.appendingPathComponent("crossover/AppData/Local/Temp")), "no temp files copied")
             check(saves.path.contains("/Documents/Nightforge Saves/"), "under Documents/Nightforge Saves: \(saves.path)")
         }
         check(!exists(places.support) && !exists(places.caches) && !exists(places.shortcuts), "Nightforge's folders are gone")
         check(!exists(library.appendingPathComponent("HTTPStorages/io.github.lordhayne.nightforge")), "its web cache is gone")
+        check(!exists(library.appendingPathComponent("HTTPStorages/io.github.lordhayne.nightforge.binarycookies"))
+              && !exists(library.appendingPathComponent("Caches/io.github.lordhayne.nightforge")), "and so are its cookies and what web requests left")
         check(!exists(places.userCache!.appendingPathComponent("io.github.lordhayne.nightforge.game")), "the game bundle's caches are gone")
         check(!exists(game), "the Windows games went with the Windows environment")
         check(!exists(places.userCache!.appendingPathComponent("org.winehq.wine/com.apple.metal")), "Wine's shader cache is gone")
@@ -241,7 +245,7 @@ struct CompleteRemovalTest {
                   "everything gone: Nightforge no longer opens at login")
             let source = (try? String(contentsOfFile: "Sources/Nightforge/CompleteRemoval.swift", encoding: .utf8)) ?? ""
             let run = source.components(separatedBy: "static func run(phase:").last ?? ""
-            check(run.contains("login: SMAppService.mainApp") && run.range(of: "login: SMAppService.mainApp")!.lowerBound < run.range(of: "trashItem")!.lowerBound,
+            check(run.contains("login: LoginItem.service") && run.range(of: "login: LoginItem.service")!.lowerBound < run.range(of: "trashItem")!.lowerBound,
                   "the app's real entry goes, before the app itself is in the Bin")
         }
 

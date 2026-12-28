@@ -9,6 +9,7 @@ final class InputRouter {
     private weak var model: LibraryModel?
     private var keyMonitor: Any?
     private var gestureMonitor: Any?
+    private var clickMonitor: Any?
     private var swipe = SwipeRecognizer()
     /// Two fingers sideways over Home's stage, counted in games.
     private var stageScroll = StageScroll()
@@ -26,6 +27,9 @@ final class InputRouter {
     private var holdTimer: Timer?
     /// ☰ on a card, until it's clear whether it's held (MenuHold).
     private var menuHold = MenuHold()
+    /// ⧉, until it's clear whether it's held.
+    private var viewHold = MenuHold()
+    private var viewHoldTimer: Timer?
     /// ⧉ is down together with ☰ (the overlay's buttons): its release opens no menu.
     private var viewChorded = false
     private var menuHoldTimer: Timer?
@@ -68,6 +72,7 @@ final class InputRouter {
             return true
         }
         pointer.stickWorks = { [weak self] in self?.stickIsPointer ?? false }
+        ConsoleRest.shared.ends = { [weak self] in self?.someoneThere() }  // the mouse too, which no monitor here watches
 
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             let code = event.keyCode
@@ -75,6 +80,11 @@ final class InputRouter {
             let plain = event.modifierFlags.intersection([.command, .control, .option]).isEmpty
             let command = event.modifierFlags.intersection([.command, .control, .option]) == .command
             let handled = MainActor.assumeIsolated {
+                self?.someoneThere()
+                if plain, Self.veiled {
+                    Self.liftVeil()
+                    return true
+                }
                 if command, chars.lowercased() == "f", self?.curtainCovers != true {
                     self?.model?.focusSearch()
                     return true
@@ -95,8 +105,15 @@ final class InputRouter {
         }
 
         gestureMonitor = NSEvent.addLocalMonitorForEvents(matching: [.scrollWheel, .swipe, .magnify]) { [weak self] event in
-            let handled = MainActor.assumeIsolated { self?.handleGesture(event) ?? false }
+            let handled = MainActor.assumeIsolated {
+                self?.someoneThere()
+                return self?.handleGesture(event) ?? false
+            }
             return handled ? nil : event
+        }
+        clickMonitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] event in
+            MainActor.assumeIsolated { self?.someoneThere() }
+            return event
         }
 
         let center = NotificationCenter.default
@@ -150,7 +167,10 @@ final class InputRouter {
     private enum Reach { case app, overlay, none }
 
     /// The curtain lies over the levels (PadRules.curtainCovers): nothing under it is reached.
-    private var curtainCovers: Bool { PadRules.curtainCovers(raised: GameBackdrop.isRaised, overlay: GameOverlay.isOpen) }
+    /// Nor under console mode's opening, whose end any press is.
+    private var curtainCovers: Bool {
+        PadRules.curtainCovers(raised: GameBackdrop.isRaised, overlay: GameOverlay.isOpen) || Self.veiled
+    }
 
     private var reach: Reach {
         if GameOverlay.isOpen { return .overlay }
@@ -161,7 +181,16 @@ final class InputRouter {
 
     private func handleKey(code: UInt16, chars: String, plain: Bool) -> Bool {
         guard plain, let model, !model.showingOptions, model.macSetup == nil else { return false }
+        // The power sheet: ↑/↓ and Return as with the pad; Esc is its ×, Return on nothing its question's "Cancel".
+        if model.showsPowerMenu, let sheet = Self.mainWindow?.attachedSheet, NSApp.keyWindow === sheet {
+            return handleSheetKey(code, in: sheet)
+        }
         guard let window = NSApp.keyWindow, window.title == "Nightforge" else { return false }
+        // The tour's card: Return goes on, Esc leaves, and no other plain key reaches the page behind it.
+        if model.showsTour {
+            if let press = TourRules.press(forKey: code) { model.tourPress(press) }
+            return true
+        }
         if model.padKeyboard != nil {
             guard code == 53 else { return false }
             closeKeyboard()
@@ -185,10 +214,10 @@ final class InputRouter {
             if code == 53, model.curtainEscapeOpen { model.askAboutStuckStart() }
             return true
         }
-        if model.quickMenu != nil || model.launcherMenuOpen { return handleMenuKey(code, in: window, model) }
+        if model.quickMenu != nil { return handleMenuKey(code, in: window, model) }
         if window.firstResponder is NSText { return false }
-        if model.showsLauncherCards, handleCardKey(code, in: window, model) { return true }
-        if PadRules.panelHasKeys(downloads: model.showingDownloads, list: model.libraryMenu != nil, lightbox: model.lightbox != nil) {
+        if model.showsLauncherCards, !model.topPanelOpen, handleCardKey(code, in: window, model) { return true }
+        if PadRules.panelHasKeys(downloads: model.topPanelOpen, list: model.libraryMenu != nil, lightbox: model.lightbox != nil) {
             return handlePanelKey(code, chars, in: window, model)
         }
 
@@ -207,7 +236,7 @@ final class InputRouter {
             return true
         case 53:                                         // Esc
             if model.lightbox != nil { model.lightbox = nil; return true }
-            if model.showingDownloads { model.showingDownloads = false; return true }
+            if model.topPanelOpen { (model.showingDownloads, model.showingUpdates) = (false, false); return true }
             if let menu = model.libraryMenu { model.closeLibraryMenu(menu); return true }
             if model.awaitingSteam { model.cancelLaunch(); return true }
             if model.back() { return true }
@@ -240,7 +269,7 @@ final class InputRouter {
             model.showingDownloads.toggle()
             return true
         case "m" where !model.showsFirstStart && model.route != .launchers:
-            model.openLauncherMenu(byPad: true)
+            model.openPowerMenu(byPad: true)
             return true
         default:
             return false
@@ -250,27 +279,38 @@ final class InputRouter {
     /// The four launcher cards: ←/→ between them (↑/↓ reach "Continue"), Return on the one selected,
     /// Esc back. False for the keys they leave alone.
     private func handleCardKey(_ code: UInt16, in window: NSWindow, _ model: LibraryModel) -> Bool {
-        let focus = PadFocus.shared
         switch code {
-        case 123: focus.move(dx: -1, dy: 0, in: window, within: .panel)
-        case 124: focus.move(dx: 1, dy: 0, in: window, within: .panel)
-        case 125: focus.move(dx: 0, dy: 1, in: window, within: .panel)
-        case 126: focus.move(dx: 0, dy: -1, in: window, within: .panel)
-        case 36, 76: focus.focusedItem(in: window)?.activate()
+        case 123: moveAmongCards(-1, 0, in: window, model)
+        case 124: moveAmongCards(1, 0, in: window, model)
+        case 125: moveAmongCards(0, 1, in: window, model)
+        case 126: moveAmongCards(0, -1, in: window, model)
+        case 36, 76: PadFocus.shared.focusedItem(in: window)?.activate()
         case 53: model.back()
         default: return false
         }
         return true
     }
 
-    /// The open downloads panel or a chip's list has the keys, as it has the pad (`perform`): the arrows
+    /// A step on the launcher page: among its cards, and up from them to the updates' ring (PadRules.cardsLeave).
+    private func moveAmongCards(_ dx: Int, _ dy: Int, in window: NSWindow, _ model: LibraryModel) {
+        let focus = PadFocus.shared
+        let zone = focus.focusedZone(in: window)
+        if zone != .top, focus.move(dx: dx, dy: dy, in: window, within: .panel) { return }
+        switch PadRules.cardsLeave(zone, dy: dy, ring: model.updatesBoard.list.open > 0) {
+        case .top: focus.focus(UpdatesButton.id)
+        case .panel: model.focusLauncherCards()
+        default: break
+        }
+    }
+
+    /// The open downloads panel, the updates' or a chip's list has the keys, as it has the pad (`perform`): the arrows
     /// between its controls, Return on the one highlighted, Esc closes it, and D the downloads as it
     /// opened them. Nothing reaches the games behind it.
     private func handlePanelKey(_ code: UInt16, _ chars: String, in window: NSWindow, _ model: LibraryModel) -> Bool {
         let focus = PadFocus.shared
         switch code {
         case 53:
-            if model.showingDownloads { model.showingDownloads = false } else if let menu = model.libraryMenu { model.closeLibraryMenu(menu) }
+            if model.topPanelOpen { (model.showingDownloads, model.showingUpdates) = (false, false) } else if let menu = model.libraryMenu { model.closeLibraryMenu(menu) }
         case 123: focus.move(dx: -1, dy: 0, in: window, within: .panel)
         case 124: focus.move(dx: 1, dy: 0, in: window, within: .panel)
         case 125: focus.move(dx: 0, dy: 1, in: window, within: .panel)
@@ -283,12 +323,27 @@ final class InputRouter {
         return true
     }
 
+    /// The power sheet's lines and answers with the keyboard. What it doesn't take stays the sheet's own (Esc, Tab, Space).
+    private func handleSheetKey(_ code: UInt16, in sheet: NSWindow) -> Bool {
+        let focus = PadFocus.shared
+        switch code {
+        case 125: focus.move(dx: 0, dy: 1, in: sheet)
+        case 126: focus.move(dx: 0, dy: -1, in: sheet)
+        case 123: focus.move(dx: -1, dy: 0, in: sheet)
+        case 124: focus.move(dx: 1, dy: 0, in: sheet)
+        case 36, 76:
+            guard let item = focus.focusedItem(in: sheet) else { return false }
+            item.activate()
+        default: return false
+        }
+        return true
+    }
+
     /// An open quick menu has the keys, as it has the pad: ↑/↓ between its entries, Return, Esc.
-    /// The small launcher menu the same way.
     private func handleMenuKey(_ code: UInt16, in window: NSWindow, _ model: LibraryModel) -> Bool {
         let focus = PadFocus.shared
         switch code {
-        case 53: model.launcherMenuOpen ? model.closeLauncherMenu() : model.closeQuickMenu()
+        case 53: model.closeQuickMenu()
         case 125: focus.move(dx: 0, dy: 1, in: window, within: .panel)
         case 126: focus.move(dx: 0, dy: -1, in: window, within: .panel)
         case 36, 76:
@@ -372,7 +427,7 @@ final class InputRouter {
     /// panel, nor to the library's search field under the pointer.
     private func mayGesture(_ event: NSEvent) -> Bool {
         guard let model, let main = Self.mainWindow, event.window === main, dialog == nil, !panelOpen,
-              !model.showingDownloads, !model.showingOptions, model.quickMenu == nil, model.macSetup == nil else { return false }
+              !model.topPanelOpen, !model.showingOptions, model.quickMenu == nil, model.macSetup == nil else { return false }
         return !(model.route == .library && SwipeStage.shared.pointer(Self.topLeft(event), isOn: .search))
     }
 
@@ -476,12 +531,12 @@ final class InputRouter {
             switch notice {
             case let .connected(name, battery):
                 title = L10n.t("%@ connected", name)
-                detail = battery.map { L10n.t("Battery %ld %%", $0) } ?? ""
+                detail = battery.map { L10n.t("Battery %ld%%", $0) } ?? ""
             case let .lost(name):
                 title = L10n.t("%@ disconnected", name)
                 detail = L10n.t("Turn it on again to carry on.")
             case let .low(name, percent):
-                title = L10n.t("%@: battery at %ld %%", name, percent)
+                title = L10n.t("%@: battery at %ld%%", name, percent)
                 detail = L10n.t("Time to charge it soon.")
             }
             GameHint.show(title: title, detail: detail, on: GameDisplay.gameScreen)
@@ -541,6 +596,12 @@ final class InputRouter {
             MainActor.assumeIsolated {
                 if self?.keyboardHasPad == true { return }
                 if self?.answerQuestion(.ok) == true { return }
+                // The tour's card: A goes on, and starts no game behind it.
+                if self?.reach == .app, self?.model?.showsTour == true {
+                    self?.feel(.confirm, on: pad?.controller)
+                    self?.model?.tourPress(.next)
+                    return
+                }
                 // On the stage A is the stage's own (SignInStage), and nothing else: the row under it
                 // keeps its highlight.
                 if self?.model?.signingIn != nil {
@@ -556,7 +617,11 @@ final class InputRouter {
                     self?.model?.lightbox = nil  // A on a big screenshot: back to the page
                 } else if let key = GameOverlay.window ?? NSApp.keyWindow, let item = PadFocus.shared.focusedItem(in: key) {
                     if key === GameOverlay.window { GameLog.note("Overlay: A on \(PadFocus.shared.focused ?? "?")") }
-                    item.activate()
+                    if PadRules.confirmOpensKeyboard(highlight: PadFocus.shared.focused), key === Self.mainWindow, let pad {
+                        self?.openKeyboard(pad)
+                    } else {
+                        item.activate()
+                    }
                 } else if let window = self?.padWindow, window !== Self.mainWindow {
                     // Nothing highlighted yet: the first press shows where you are, it doesn't save.
                     if window === GameOverlay.window { GameLog.note("Overlay: A with no button highlighted") }
@@ -571,26 +636,26 @@ final class InputRouter {
         pad.buttonB.pressedChangedHandler = { [weak self] _, _, pressed in
             guard pressed else { return }
             MainActor.assumeIsolated {
+                if Self.veiled { return }
                 if self?.answerQuestion(.cancel) == true { return }
                 // A store's own window has the front while it signs in: B still takes the stage down.
                 guard let self, let model = self.model, self.reach != .none || model.signingIn != nil || model.curtainEscapeOpen, !self.keyboardHasPad else { return }
+                if self.reach == .app, model.showsTour {
+                    model.tourPress(.skip)
+                    return
+                }
                 let main = Self.mainWindow
                 let highlight = NSApp.keyWindow.map { $0 === main && PadFocus.shared.focusedItem(in: $0) != nil } ?? false
                 // One press, one level: the innermost thing open goes first.
-                let open = PadRules.Open(overlay: self.reach == .overlay, sheet: self.dialog != nil, modal: NSApp.modalWindow != nil,
-                                         lightbox: model.lightbox != nil, list: model.libraryMenu != nil,
-                                         downloads: model.showingDownloads, options: model.showingOptions, highlight: highlight,
-                                         gamePage: model.route.isDetail || model.showsLauncherCards, awaitingSteam: model.awaitingSteam,
-                                         curtain: GameBackdrop.isRaised, curtainEscape: model.curtainEscapeOpen, quickMenu: model.quickMenu != nil,
-                                         launcherMenu: model.launcherMenuOpen, signIn: model.signingIn != nil)
+                var open = model.openThings(highlight: highlight)
+                (open.overlay, open.sheet, open.modal) = (self.reach == .overlay, self.dialog != nil, NSApp.modalWindow != nil)
                 switch PadRules.back(open) {
                 case .overlay: GameOverlay.back()
                 case .signIn: model.cancelSignIn()
                 case .quickMenu: model.closeQuickMenu()
-                case .launcherMenu: model.closeLauncherMenu()
                 case .lightbox: model.lightbox = nil
                 case .list: model.libraryMenu.map(model.closeLibraryMenu)
-                case .downloads: model.closeDownloads()
+                case .downloads: model.closeTopPanel()
                 case .highlight: PadFocus.shared.clear()  // from the buttons back to the games
                 case .options: model.showingOptions = false
                 case .sheet:
@@ -608,15 +673,21 @@ final class InputRouter {
                 }
             }
         }
-        // Y: search, in the library's header (from Home too).
+        // Y: the list of open updates while there are some (or it is open), else search, in the library's header (from Home too).
         pad.buttonY.pressedChangedHandler = { [weak self, weak pad] _, _, pressed in
             guard pressed else { return }
             MainActor.assumeIsolated {
-                guard self?.levelsFree == true, self?.model?.showsFirstStart == false, let pad else { return }
-                self?.openKeyboard(pad)
+                // The updates' own list doesn't keep Y away: it opened it, and closes it (PadRules.yActs).
+                guard let self, let model = self.model, !model.showsFirstStart, let pad,
+                      PadRules.yActs(inFront: self.reach == .app, sheet: self.dialog != nil, panels: self.panels) else { return }
+                if PadRules.yButton(openUpdates: model.updatesBoard.list.open, listShowing: model.showingUpdates) == .updates {
+                    model.toggleUpdates(byPad: true)
+                    return
+                }
+                self.openKeyboard(pad)
             }
         }
-        // ⧉: the small launcher menu, on its release (it may be the start of ☰ + ⧉).
+        // ⧉: the power sheet, on its release (it may be the start of ☰ + ⧉).
         pad.buttonOptions?.pressedChangedHandler = { [weak self, weak pad] _, _, pressed in
             MainActor.assumeIsolated { self?.viewButton(pressed, menuDown: pad?.buttonMenu.isPressed ?? false) }
         }
@@ -646,17 +717,29 @@ final class InputRouter {
                 if pressed { self?.jump(toStart: false) }
             }
         }
+        // R3 held, in the library by name: the d-pad and left stick go from letter to letter (LetterJump).
+        pad.rightThumbstickButton?.pressedChangedHandler = { [weak self, weak pad] _, _, pressed in
+            MainActor.assumeIsolated { if let pad { self?.letterButton(pressed, on: pad) } }
+        }
         // Both sticks held for two seconds open the overlay over a game, and close it again.
         pad.valueChangedHandler = { [weak self] gamepad, _ in
             MainActor.assumeIsolated { self?.watchHold(gamepad) }
         }
     }
 
+    /// The model's look pauses for long while nobody is there; whoever comes back ends that (Steam wakes, the drives).
+    var returnWatch = ReturnWatch()
+    private func someoneThere() {
+        if returnWatch.cameBack() { model?.lookNow() }
+    }
+
     private func watchHold(_ pad: GCExtendedGamepad) {
         let now = ProcessInfo.processInfo.systemUptime
         if reach == .app { lastPadUse = now }
+        if reach == .app, Self.pressed(pad) || (ConsoleRest.shared.on && Self.inUse(pad)) { Self.liftVeil() }
         if Self.inUse(pad) {
             Self.padUse = now
+            someoneThere()
             GameOverlay.padHeard()
             parkPointerIfDue(padInUse: true)
         }
@@ -667,15 +750,23 @@ final class InputRouter {
         }
         wakeIfIdle(pad, now: now)
         if pad.buttonOptions?.isPressed == true && pad.buttonMenu.isPressed { viewChorded = true }
+        if Self.holdsChord(pad) { LetterJump.shared.cancel() }  // L3 + R3: the overlay's, not the letters'
         let pressed = OverlayHold.stillHeld(thisPad: Self.holdsChord(pad), holdUnderWay: overlayHold.since != nil,
                                             anyPad: GCController.controllers().compactMap(\.extendedGamepad).contains(where: Self.holdsChord))
         let held = overlayHold.since != nil
         if overlayHold.update(pressed: pressed, now: now) {
             haptics.stopHold()
             feel(.overlayOpens, on: pad.controller)
-            if GameOverlay.isOpen { GameOverlay.resume() } else { openOverlay() }
+            if GameOverlay.isOpen {
+                GameOverlay.resume()
+            } else if GamePageNote.isShown {
+                model?.showGamePage()
+            } else {
+                openOverlay()
+            }
         } else if !held, overlayHold.since != nil {
             feel(.overlayHold, on: pad.controller)
+            GamePageNote.holdBegan()
         } else if held, overlayHold.since == nil {
             haptics.stopHold()
         }
@@ -692,6 +783,17 @@ final class InputRouter {
         }
     }
 
+    private func letterButton(_ pressed: Bool, on pad: GCExtendedGamepad) {
+        let id = ObjectIdentifier(pad)
+        guard pressed else { return LetterJump.shared.release(id) }
+        guard let model, levelsFree, !keyboardHasPad, model.offersLetterJump, pad.leftThumbstickButton?.isPressed != true
+        else { return }
+        PadFocus.shared.clear()  // from the buttons back to the games
+        scrolls.clear()
+        scrollWithStick(0)
+        LetterJump.shared.press(id)
+    }
+
     /// A or B, when a Windows game stands at a question (PadAnswer).
     private func answerQuestion(_ choice: PadAnswer.Choice) -> Bool {
         guard let model, PadAnswer.takes(asking: model.windowsQuestion != nil, helperThere: PadAnswerRun.available, overlay: reach == .overlay)
@@ -704,6 +806,7 @@ final class InputRouter {
         guard let model, model.openPadKeyboard() != nil else { return }
         letGo()
         keyboardPad = pad
+        model.padKeyboard?.arrive(Self.keyboardInput(pad))  // the A that opened it is still down: it types nothing
         let timer = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.lookAtKeyboardPad() }
         }
@@ -769,20 +872,36 @@ final class InputRouter {
         haptics.play(moment, on: controller, hand: hand)
     }
 
-    /// ⧉ down or up: let go on its own, it opens or closes the small launcher menu (PadRules.viewButton).
+    /// ⧉ down or up: let go on its own, it opens or closes the power sheet (PadRules.viewButton).
     private func viewButton(_ pressed: Bool, menuDown: Bool) {
-        guard !pressed else {
-            viewChorded = menuDown
-            return
+        let now = ProcessInfo.processInfo.systemUptime
+        guard pressed else {
+            defer { viewChorded = false }
+            return settleViewHold(down: false, now: now)
         }
-        defer { viewChorded = false }
-        guard let model, reach == .app, model.signingIn == nil else { return }
-        let others = dialog != nil || model.showingDownloads || model.libraryMenu != nil || model.quickMenu != nil || model.lightbox != nil
-            || keyboardHasPad || curtainCovers
-        switch PadRules.viewButton(menuOpen: model.launcherMenuOpen, levelsFree: !others && reach == .app,
-                                   firstStart: model.showsFirstStart, cards: model.showsLauncherCards, chorded: viewChorded) {
-        case .open: model.openLauncherMenu(byPad: true)
-        case .close: model.closeLauncherMenu()
+        viewChorded = menuDown
+        viewHold.press(now: now)
+        viewHoldTimer?.invalidate()
+        viewHoldTimer = Timer.scheduledTimer(withTimeInterval: MenuHold.seconds + 0.01, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.settleViewHold(down: true, now: ProcessInfo.processInfo.systemUptime) }
+        }
+    }
+
+    private func settleViewHold(down: Bool, now: TimeInterval) {
+        let press = viewHold.update(down: down, now: now, chord: viewChorded)
+        if viewHold.since == nil {
+            viewHoldTimer?.invalidate()
+            viewHoldTimer = nil
+        }
+        guard press != .none, let model, reach == .app, model.signingIn == nil else { return }
+        let others = dialog != nil || model.topPanelOpen || model.libraryMenu != nil || model.quickMenu != nil || model.lightbox != nil
+            || keyboardHasPad || curtainCovers || model.showsTour
+        switch PadRules.viewButton(menuOpen: model.showsPowerMenu, levelsFree: !others && reach == .app,
+                                   firstStart: model.showsFirstStart, cards: model.showsLauncherCards, chorded: viewChorded,
+                                   held: press == .long) {
+        case .open: model.openPowerMenu(byPad: true)
+        case .close: model.closePowerMenu()
+        case .settings: model.openSettings()
         case .nothing: break
         }
     }
@@ -850,23 +969,33 @@ final class InputRouter {
         parkPointerIfDue(padInUse: true)
     }
 
+    /// The curtain comes up for a game's start (LibraryModel.raiseCurtain).
+    func gameStarts() { parking.gameStarts() }
+
     /// The curtain went down on the game and the pad was used last: the pointer leaves the picture
     /// without waiting for the next press.
     func parkPointerForGame() { parkPointerIfDue(padInUse: Self.padUsedLast, curtainGoing: true) }
 
+    /// The curtain still up, the game in front with its picture and nobody asking (LibraryModel.pointerUnderCurtain):
+    /// the pointer out of the picture as well, not left on the curtain until it sinks (23.11.2026).
+    func parkPointerUnderCurtain() { parkPointerIfDue(padInUse: Self.padUsedLast, curtainGoing: true) }
+
     /// The pad in use with a game in front: the pointer out of the picture (PointerParking). At most
     /// twice a second, as this runs beside a game: a stick reports hundreds of times. `curtainGoing`: the
-    /// curtain was just lowered and still fades (PointerParking.overGame).
+    /// curtain was just lowered and still fades, or stands over a game in front with its picture (PointerParking.overGame).
     private func parkPointerIfDue(padInUse: Bool, curtainGoing: Bool = false) {
         guard padInUse, let model else { return }
         let now = ProcessInfo.processInfo.systemUptime
         guard now - parkingLook >= 0.5 else { return }
         parkingLook = now
+        let steered = parking.gameSteers
+        defer { if parking.gameSteers, !steered { GameLog.note("Pointer: the game sets it itself, left to it") } }
         guard parking.parksNow(padInUse: true, now: now, mouseAgo: Self.mouseIdle,
                                pointerInUse: pointer.isMouse || pointer.touchedRecently(now: now), setting: Prefs.parkPointer,
                                overGame: reach == .none && PointerParking.overGame(gameInFront: Self.gameHasTheFront(model), playing: model.gamePlaying,
                                                                                    curtainUp: GameBackdrop.isRaised, curtainGoing: curtainGoing),
-                               question: model.windowsQuestion != nil || model.overGame != nil || PadPointer.macOSAsks),
+                               question: model.windowsQuestion != nil || model.crashReportUp || model.overGame != nil || PadPointer.macOSAsks,
+                               curtain: curtainGoing, stillParked: Self.pointerIsParked()),
               let location = CGEvent(source: nil)?.location
         else { return }
         var display: CGDirectDisplayID = 0
@@ -874,6 +1003,15 @@ final class InputRouter {
         guard CGGetDisplaysWithPoint(location, 1, &display, &count) == .success, count == 1 else { return }
         CGWarpMouseCursorPosition(PointerParking.place(on: CGDisplayBounds(display)))
         GameLog.note("Pointer: moved out of the game's picture, the pad is in use")
+    }
+
+    /// The pointer lies where PointerParking put it (a game may have moved it back into its picture).
+    private static func pointerIsParked() -> Bool {
+        guard let location = CGEvent(source: nil)?.location else { return true }
+        var display: CGDirectDisplayID = 0
+        var count: UInt32 = 0
+        guard CGGetDisplaysWithPoint(location, 1, &display, &count) == .success, count == 1 else { return true }
+        return PointerParking.isParked(at: location, on: CGDisplayBounds(display))
     }
 
     /// The app in front is a game, or the one Nightforge runs (a Mac game needn't say that it's one).
@@ -898,8 +1036,8 @@ final class InputRouter {
     private func settleMenuHold(down: Bool, now: TimeInterval) {
         switch menuHold.update(down: down, now: now, chord: overlayHold.since != nil) {
         case .none: break
-        case .options: openOptions()
-        case .quickMenu:
+        case .short: openOptions()
+        case .long:
             if let index = selectedCard { model?.openQuickMenu(at: index, byPad: true) }
         }
         if menuHold.since == nil {
@@ -932,6 +1070,11 @@ final class InputRouter {
     /// L2/R2: the first and last game; on a game's page its top (Play) and its end.
     private func jump(toStart: Bool) {
         guard levelsFree, !keyboardHasPad, let model else { return }
+        // Console mode's library: the shelf beside this one, the covers under the highlight.
+        if model.route == .library, model.consoleSurface, model.searchText.isEmpty, !model.showingHidden {
+            if model.stepShelf(toStart ? -1 : 1) { PadFocus.shared.clear() }
+            return
+        }
         guard model.route.isDetail, let main = Self.mainWindow else { return model.jump(toStart: toStart) }
         PadFocus.shared.pageEnd(down: !toStart, in: main)
         if toStart { PadFocus.shared.focus("play") } else { PadFocus.shared.clear() }
@@ -945,12 +1088,16 @@ final class InputRouter {
         return route == (target == .home ? .home : .library) ? nil : target
     }
 
+    /// A button is down (not a stick, which never lies quite still).
+    private static func pressed(_ pad: GCExtendedGamepad) -> Bool {
+        [pad.buttonA, pad.buttonB, pad.buttonX, pad.buttonY, pad.buttonMenu, pad.leftShoulder, pad.rightShoulder].contains { $0.isPressed }
+            || abs(pad.dpad.xAxis.value) > 0.5 || abs(pad.dpad.yAxis.value) > 0.5
+    }
+
     /// No game, another app in front: a fresh press brings Nightforge, as Big Picture does from the
     /// sofa. Not while a game runs, nor over another app that's a game – the pad is the game's.
     private func wakeIfIdle(_ pad: GCExtendedGamepad, now: TimeInterval) {
-        let down = [pad.buttonA, pad.buttonB, pad.buttonX, pad.buttonY, pad.buttonMenu, pad.leftShoulder, pad.rightShoulder]
-            .contains { $0.isPressed }
-            || abs(pad.dpad.xAxis.value) > 0.5 || abs(pad.dpad.yAxis.value) > 0.5
+        let down = Self.pressed(pad)
         defer { anyDown = down }
         if down, !anyDown, DisplayWake.wakes(freshPress: true, displayAsleep: DisplayWake.displayAsleep) { DisplayWake.declareUse() }
         guard down, !anyDown, now - lastWake > 2, let model, model.signingIn == nil,
@@ -1020,6 +1167,14 @@ final class InputRouter {
         }
     }
 
+    /// Console mode's opening or its rest picture stands before the page: a press ends it and does nothing else.
+    private static var veiled: Bool { ConsoleOpening.shared.takesPresses || ConsoleRest.shared.takesPresses }
+
+    private static func liftVeil() {
+        ConsoleOpening.shared.skip()
+        ConsoleRest.shared.end()
+    }
+
     /// Seconds since anyone touched the pad, the mouse or the keyboard.
     static var secondsSinceUse: TimeInterval {
         let any = CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: CGEventType(rawValue: ~0)!)
@@ -1032,7 +1187,7 @@ final class InputRouter {
 
     /// Seconds since the mouse or trackpad itself moved, clicked or scrolled: the hardware's own
     /// events, not a pointer a game moves (Wine warps it) nor the screens rearranged under it.
-    private static var mouseIdle: TimeInterval {
+    static var mouseIdle: TimeInterval {
         [CGEventType.mouseMoved, .leftMouseDragged, .leftMouseDown, .rightMouseDown, .scrollWheel]
             .map { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) }
             .min() ?? .infinity
@@ -1068,12 +1223,12 @@ final class InputRouter {
         return buttons.contains { $0?.isPressed == true } || axes.contains { abs($0) > 0.3 }
     }
 
-    nonisolated static func wakes(inFront: Bool, overlayOpen: Bool, gameOn: Bool, frontIsGame: Bool) -> Bool {
-        !inFront && !overlayOpen && !gameOn && !frontIsGame
+    nonisolated static func wakes(inFront: Bool, overlayOpen: Bool, gameOn: Bool, frontIsGame: @autoclosure () -> Bool) -> Bool {
+        !inFront && !overlayOpen && !gameOn && !frontIsGame()  // read last: it opens a file, and in a game each press asks
     }
 
     /// The app in front says it's a game (LSApplicationCategoryType), Wine's "Nightforge Game" too.
-    private static func frontAppIsGame() -> Bool {
+    static func frontAppIsGame() -> Bool {
         guard let url = NSWorkspace.shared.frontmostApplication?.bundleURL,
               let category = Bundle(url: url)?.infoDictionary?["LSApplicationCategoryType"] as? String
         else { return false }
@@ -1123,7 +1278,7 @@ final class InputRouter {
         return nil
     }
 
-    private static var mainWindow: NSWindow? { NSApp.windows.first { $0.title == "Nightforge" } }
+    static var mainWindow: NSWindow? { NSApp.windows.first { $0.title == "Nightforge" } }
 
     /// Nightforge in front with nothing over its levels: no sheet, no dialog, no downloads panel.
     /// X, Y, ☰ and L2/R2 act on the games only then, not behind something open.
@@ -1132,12 +1287,19 @@ final class InputRouter {
     }
 
     /// Something over the main window's levels that keeps the pad: the downloads panel, a chip's list,
-    /// a game's quick menu, a big screenshot, the launcher menus, a store's sign-in, the curtain.
-    private var panelOpen: Bool {
-        guard let model else { return false }
-        return model.showingDownloads || model.libraryMenu != nil || model.quickMenu != nil || model.lightbox != nil
-            || model.launcherMenuOpen || model.showsLauncherCards || model.signingIn != nil || model.padKeyboard != nil
-            || curtainCovers
+    /// a game's quick menu, a big screenshot, the launcher cards, a store's sign-in, the curtain.
+    private var panelOpen: Bool { !panels.isEmpty }
+
+    private var panels: PadRules.Panels {
+        guard let model else { return [] }
+        var open: PadRules.Panels = []
+        if model.showingUpdates { open.insert(.updates) }
+        if model.showingDownloads { open.insert(.downloads) }
+        if model.libraryMenu != nil || model.quickMenu != nil || model.lightbox != nil || model.showsLauncherCards
+            || model.signingIn != nil || model.padKeyboard != nil || curtainCovers || model.showsTour {
+            open.insert(.other)
+        }
+        return open
     }
 
     /// The key window when its controls are on PadFocus's map (options, settings, setup sheets).
@@ -1166,6 +1328,10 @@ final class InputRouter {
         setHeld(Step())
         scrollWithStick(0)
         menuHold.cancel()
+        viewHold.cancel()
+        viewHoldTimer?.invalidate()
+        viewHoldTimer = nil
+        LetterJump.shared.cancel()
         menuHoldTimer?.invalidate()
         menuHoldTimer = nil
     }
@@ -1175,6 +1341,8 @@ final class InputRouter {
     private func scrollWithStick(_ y: Float) {
         // In a game or over the overlay the stick isn't Nightforge's.
         stickScroll = reach == .app && model?.padKeyboard == nil && !curtainCovers ? Self.stickSpeed(y) : 0
+        // Held down for the letters, which tilts it a little. And the page behind the tour's card stays where it is.
+        if LetterJump.shared.isHeld || model?.showsTour == true { stickScroll = 0 }
         guard stickScroll != 0 else {
             stickRows = 0
             stickScrollTimer?.invalidate()
@@ -1215,7 +1383,7 @@ final class InputRouter {
     private func primary() {
         guard let model, !model.showingOptions, model.macSetup == nil, model.signingIn == nil else { return }
         // A menu the mouse opened has no highlight yet: the first press shows where you are.
-        if model.quickMenu != nil || model.launcherMenuOpen {
+        if model.quickMenu != nil || model.topPanelOpen {
             if let main = Self.mainWindow { PadFocus.shared.move(dx: 0, dy: 1, in: main, within: .panel) }
             return
         }
@@ -1224,7 +1392,8 @@ final class InputRouter {
 
     /// ☰: opens over the levels only; inside the sheet it does nothing (B cancels, A saves).
     private func openOptions() {
-        guard levelsFree, let model, !model.showingOptions, let game = model.heroGame, game.install != .inStore else { return }
+        guard let model, !model.showingOptions, let game = model.heroGame,
+              PadRules.opensOptions(levelsFree: levelsFree, storeHit: game.install == .inStore) else { return }
         model.showingOptions = true
     }
 
@@ -1262,15 +1431,25 @@ final class InputRouter {
     private func perform(_ step: Step) -> Bool {
         guard let model else { return false }
         if curtainCovers { return true }  // a direction held as the curtain comes stops here
+        if model.showsTour { return true }  // its card has the pad: nothing behind it moves
+        // R3 held: up and left the letter before, down and right the one after; held on, letter by letter.
+        if LetterJump.shared.isHeld, levelsFree, model.offersLetterJump {
+            model.jumpLetter(step.dx + step.dy)
+            return false
+        }
         if model.signingIn != nil { return false }  // the store's page has nothing for the pad
         // A screenshot shown big: left and right go through the others.
         if model.lightbox != nil, padWindow == nil || padWindow === Self.mainWindow {
             if step.dx != 0 { model.lightbox?.step(step.dx) }
             return true
         }
-        // An open panel (downloads, a chip's list, a quick menu, the launcher menus) keeps the pad: its
+        if model.showsLauncherCards, !model.topPanelOpen, let main = Self.mainWindow, padWindow === main {
+            moveAmongCards(step.dx, step.dy, in: main, model)
+            return false
+        }
+        // An open panel (downloads, updates, a chip's list, a quick menu, the launcher cards) keeps the pad: its
         // controls only, entering it from wherever the highlight was.
-        if model.showingDownloads || model.libraryMenu != nil || model.quickMenu != nil || model.launcherMenuOpen || model.showsLauncherCards,
+        if model.topPanelOpen || model.libraryMenu != nil || model.quickMenu != nil || model.showsLauncherCards,
            let main = Self.mainWindow, padWindow === main {
             PadFocus.shared.move(dx: step.dx, dy: step.dy, in: main, within: .panel)
             return false
@@ -1290,12 +1469,43 @@ final class InputRouter {
             }
             // Home in three parts (PadRules): the top bar, the games, the game's buttons – up and down
             // go from part to part as they lie on screen.
+            if model.route == .home, model.consoleSurface {
+                let zone = focus.focusedItem(in: window) != nil ? focus.focusedZone(in: window) : nil
+                if zone != nil, focus.move(dx: step.dx, dy: step.dy, in: window, within: zone, follows: false) { return false }
+                switch step.dy == 0 ? .stay : PadRules.consoleHome(zone, dy: step.dy, extraThere: focus.hasItems(in: window, zone: .extra)) {
+                case .zone(.top):
+                    focus.focus("top.home")
+                    return true
+                case .zone(let next):
+                    focus.clear()
+                    focus.move(dx: 0, dy: -1, in: window, within: next)
+                    return true
+                case .games:
+                    focus.clear()
+                    return true
+                case .stay:
+                    if zone != nil || step.dx == 0 { return false }
+                    let place = model.homePlace
+                    model.move(step.dx)
+                    guard model.homePlace == place else { return false }
+                    // No further game that way: the row gives a little, once for a press however long it's held.
+                    ConsoleEdge.shared.push(step.dx)
+                    feel(.rowEnd)
+                    return true
+                }
+            }
             if model.route == .home, !model.showsFirstStart, !model.allGames.isEmpty {
                 if focus.focusedItem(in: window) != nil {
                     let zone = focus.focusedZone(in: window)
-                    if !focus.move(dx: step.dx, dy: step.dy, in: window, within: zone), PadRules.homeLeaves(zone, dy: step.dy) {
-                        focus.clear()
-                        return true
+                    if !focus.move(dx: step.dx, dy: step.dy, in: window, within: zone, follows: false) {
+                        if let next = PadRules.homeSideways(zone, dx: step.dx, cardThere: focus.hasItems(in: window, zone: .extra)),
+                           focus.move(dx: 0, dy: -1, in: window, within: next) {
+                            return false
+                        }
+                        if PadRules.homeLeaves(zone, dy: step.dy) {
+                            focus.clear()
+                            return true
+                        }
                     }
                     return false
                 }
@@ -1308,7 +1518,7 @@ final class InputRouter {
             // Elsewhere the games have the pad until up from the grid's top row (or a page's first
             // step) enters the buttons; down past the lowest button hands back to the games.
             if focus.focusedItem(in: window) != nil {
-                if !focus.move(dx: step.dx, dy: step.dy, in: window), step.dy != 0 {
+                if !focus.move(dx: step.dx, dy: step.dy, in: window, follows: model.route.isDetail), step.dy != 0 {
                     // A game's page goes on down (and back up) past its first and last control, to
                     // what has none: the description, the cards under the screenshots.
                     if model.route.isDetail {
@@ -1336,7 +1546,7 @@ final class InputRouter {
         return false
     }
 
-    /// First step immediately, then a short pause, then fast repeat while held.
+    /// First step immediately, then a short pause, then fast repeat while held (PadRules.repeatPause).
     private func setHeld(_ step: Step) {
         guard step != held else { return }
         held = step
@@ -1345,20 +1555,20 @@ final class InputRouter {
         guard !step.isNone, model != nil, dialog == nil || padWindow != nil else { return }
 
         guard !perform(step) else { return }
-        repeatTimer = Timer.scheduledTimer(withTimeInterval: 0.38, repeats: false) { [weak self] _ in
-            MainActor.assumeIsolated { self?.startFastRepeat() }
-        }
+        repeatStep(1)
     }
 
-    private func startFastRepeat() {
-        guard !held.isNone else { return }
-        repeatTimer = Timer.scheduledTimer(withTimeInterval: 0.11, repeats: true) { [weak self] _ in
+    /// The `count`th step of a held direction, and the ones after it.
+    private func repeatStep(_ count: Int) {
+        let pause = PadRules.repeatPause(before: count, console: model?.consoleSurface == true)
+        repeatTimer = Timer.scheduledTimer(withTimeInterval: pause, repeats: false) { [weak self] timer in
             MainActor.assumeIsolated {
                 guard let self, !self.held.isNone else { return }
-                if self.perform(self.held) {
-                    self.repeatTimer?.invalidate()
-                    self.repeatTimer = nil
-                }
+                let done = self.perform(self.held)
+                // The step may have let go of everything, or begun another hold.
+                guard self.repeatTimer === timer else { return }
+                self.repeatTimer = nil
+                if !done { self.repeatStep(count + 1) }
             }
         }
     }
@@ -1389,15 +1599,17 @@ struct PadSymbols: Equatable {
     var back = "b.circle.fill"
     /// X: the selected game's page.
     var details = "x.circle.fill"
-    /// Y: search.
+    /// Y: search, or the open updates (PadRules.yButton).
     var search = "y.circle.fill"
     /// ☰: the selected game's options. On a PlayStation pad the drawn capsule (PadGlyph).
     var menu = "line.3.horizontal.circle.fill"
     var stick = "l.joystick.fill"
-    /// ⧉ (View, Create): the small launcher menu; nil on a pad without it.
+    /// ⧉ (View, Create): the power sheet; nil on a pad without it.
     var view: String? = "rectangle.on.rectangle.circle.fill"
     /// The right stick: it scrolls.
     var scroll = "r.joystick.fill"
+    /// The right stick pressed (R3): held, the library's letters; nil on a pad without it.
+    var rightClick: String? = "r.joystick.press.down.fill"
     /// The overlay's buttons (GameOverlay): both sticks pressed, or ☰ and ⧉ on a pad without stick buttons.
     var overlayChord = ["l.joystick.press.down.fill", "r.joystick.press.down.fill"]
     /// L1 and R1 as the controller prints them, for the chips beside Home | Library.
@@ -1429,6 +1641,7 @@ struct PadSymbols: Equatable {
         stick = Self.filled(pad.leftThumbstick.sfSymbolsName) ?? stick
         view = pad.buttonOptions.map { Self.filled($0.sfSymbolsName) ?? "rectangle.on.rectangle.circle.fill" }
         scroll = Self.filled(pad.rightThumbstick.sfSymbolsName) ?? scroll
+        rightClick = pad.rightThumbstickButton.map { Self.filled($0.sfSymbolsName) ?? "r.joystick.press.down.fill" }
         layout = PadLayout(pad)
         if layout == .playstation { shoulders = ["L1", "R1"] }
         if let left = pad.leftThumbstickButton, let right = pad.rightThumbstickButton {
@@ -1482,7 +1695,7 @@ struct ControllerStatus: Equatable {
     var label: String {
         var parts = [Self.shortName(name)]
         if let player { parts.insert(String(player), at: 0) }
-        if let battery { parts.append("\(Int((battery * 100).rounded())) %") }
+        if let battery { parts.append(Format.percent(Int((battery * 100).rounded()))) }
         return parts.joined(separator: " · ")
     }
 

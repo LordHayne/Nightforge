@@ -31,3 +31,30 @@ enum IdleAwake {
         }
     }
 }
+
+/// The picture stays on while a game starts or plays, as a console's does: macOS counts the keyboard, the mouse and some
+/// pads as use, but not a player who watches a scene or reads what the curtain says. On battery it turned the TV's picture
+/// off two minutes into a start, and the receiver behind the HDMI cable switched itself off with it (23.12.2026). Not for
+/// good: a game left standing lets go `limit` after the last input, and macOS goes by its own times again.
+enum PictureAwake {
+    static let limit: TimeInterval = 30 * 60
+
+    static func holds(gameOn: Bool, idle: TimeInterval) -> Bool { gameOn && idle < limit }
+
+    private static var assertion: IOPMAssertionID = 0
+    private static var holding = false
+
+    /// Called at every look at the running games; takes or lets go of the hold when the answer changes. Whether it did.
+    @discardableResult
+    static func apply(_ hold: Bool, reason: String) -> Bool {
+        guard hold != holding else { return false }
+        if hold {
+            holding = IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString,
+                                                  IOPMAssertionLevel(kIOPMAssertionLevelOn), reason as CFString, &assertion) == kIOReturnSuccess
+        } else {
+            IOPMAssertionRelease(assertion)
+            holding = false
+        }
+        return holding == hold
+    }
+}

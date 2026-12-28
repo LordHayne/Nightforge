@@ -7,6 +7,8 @@ struct GameAboutSection: View {
     let game: Game
     let info: GameInfo
     var narrow = false
+    /// Not where the page has them already (ConsoleGamePage).
+    var showsPictures = true
 
     /// Anything to show: a store that knew nothing about the game leaves the page as it was.
     static func hasContent(_ info: GameInfo) -> Bool {
@@ -17,7 +19,7 @@ struct GameAboutSection: View {
         let facts = AboutRows.facts(info)
         let play = AboutRows.play(info)
         VStack(alignment: .leading, spacing: 24) {
-            if !info.screenshots.isEmpty {
+            if showsPictures, !info.screenshots.isEmpty {
                 ScreenshotStrip(game: game, screenshots: info.screenshots, height: narrow ? 118 : 150)
             }
             if let summary = info.summary {
@@ -174,10 +176,10 @@ private struct AboutCard: View {
         HStack(spacing: 4) {
             Image(systemName: yes ? "checkmark" : "xmark")
                 .font(size: 10, weight: .bold)
-                .foregroundStyle(yes ? Theme.runsGreat : Theme.muted)
+                .foregroundStyle(yes ? Theme.runsGreat : Theme.mutedColor)
             Text(label)
                 .font(size: 13, weight: .semibold)
-                .foregroundStyle(yes ? Theme.ink : Theme.muted)
+                .foregroundStyle(yes ? Theme.ink : Theme.mutedColor)
         }
         .fixedSize()
         .accessibilityLabel(yes ? L10n.t("%@: yes", label) : L10n.t("%@: no", label))
@@ -253,7 +255,7 @@ struct ScreenshotStrip: View {
         .buttonStyle(.plain)
         .shadow(color: .black.opacity(0.35), radius: 10, y: 6)
         .help(L10n.t("Show big"))
-        .accessibilityLabel(more.map { L10n.t("%ld more pictures", $0) } ?? L10n.t("Screenshot %ld", index + 1))
+        .accessibilityLabel(more.map { $0 == 1 ? L10n.t("1 more picture") : L10n.t("%ld more pictures", $0) } ?? L10n.t("Screenshot %ld", index + 1))
         .padFocus("detail.shot.\(index)", cornerRadius: 14, activate: open)
     }
 }
@@ -269,7 +271,7 @@ struct AgeBadge: View {
                                   12: Color(red: 0.97, green: 0.65, blue: 0.1), 16: Color(red: 0.97, green: 0.65, blue: 0.1),
                                   18: Color(red: 0.89, green: 0.1, blue: 0.13)]
         let isUSK = rating.system == "USK"
-        let fill = (isUSK ? usk[rating.age] : pegi[rating.age]) ?? Theme.muted
+        let fill = (isUSK ? usk[rating.age] : pegi[rating.age]) ?? Theme.mutedColor
         let dark = isUSK ? [0, 6].contains(rating.age) : [3, 7, 12, 16].contains(rating.age)
         return (fill, dark ? Theme.night : .white)
     }

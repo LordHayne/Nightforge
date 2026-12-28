@@ -25,6 +25,7 @@ struct GameResolutionTest {
         unity()
         unreal()
         screenKeys()
+        screenCourses()
         ownFormat()
         folders()
         if failures == 0 { print("✓ GameResolution: all checks passed") }
@@ -99,21 +100,110 @@ struct GameResolutionTest {
         check(GameResolution.screenKeys(inRegistry: reg, gameName: "").isEmpty, "no name: none")
 
         let guardians = GameResolution.dwordValues(inRegistry: reg, key: #"Software\Eidos Montreal\Guardians of the Galaxy"#)
-        check(GameResolution.screenKeyChanges(guardians, size: macBook, firstFit: true) == ["Fullscreen": 1, "FullscreenWidth": 1512, "FullscreenHeight": 982],
-              "the game's own first window becomes full screen, at the screen's size")
-        check(GameResolution.screenKeyChanges(guardians, size: macBook, firstFit: false).isEmpty, "a window after that is the player's")
+        typealias Known = GameResolution.ScreenKnown
+        func plan(_ values: [String: UInt32], _ size: Size, _ known: Known?) -> [String: UInt32] {
+            GameResolution.screenPlan(values, size: size, known: known).changes
+        }
+        let full: [String: UInt32] = ["Fullscreen": 1, "FullscreenWidth": 1512, "FullscreenHeight": 982]
+        check(plan(guardians, macBook, nil) == full, "the game's own first window becomes full screen, at the screen's size")
+        check(plan(guardians, macBook, .waiting) == full, "a window after a start without a picture is the game's (22.12.2026)")
+        check(plan(guardians, macBook, .seen).isEmpty, "a window after a picture is the player's")
+        check(GameResolution.screenPlan(guardians, size: macBook, known: .seen).next == .seen, "and stays the player's, whatever the next start does")
+        let onScreen = guardians.merging(full) { _, new in new }
+        check(plan(onScreen, macBook, .waiting) == full, "no picture yet: written again, the file may lag behind the wineserver")
+        check(plan(onScreen, macBook, .seen).isEmpty, "full screen at the screen's size after a picture: nothing to do")
+        check(GameResolution.screenPlan(onScreen, size: macBook, known: .seen).next == .waiting, "each start in full screen waits for its picture")
+        check(plan(guardians, macBook, .before) == full, "an older Nightforge's note: the game's own window becomes full screen once")
+        let picked = guardians.merging(["FullscreenWidth": 1600, "FullscreenHeight": 900]) { _, new in new }
+        check(plan(picked, macBook, .before).isEmpty && GameResolution.screenPlan(picked, size: macBook, known: .before).next == .seen,
+              "an older note and a window of another size: the player's, from now on for good")
         let raider = GameResolution.dwordValues(inRegistry: reg, key: #"Software\Crystal Dynamics\Rise of the Tomb Raider\Graphics"#)
-        check(GameResolution.screenKeyChanges(raider, size: tv, firstFit: false).isEmpty, "full screen at the TV's size: nothing to do")
-        check(GameResolution.screenKeyChanges(raider, size: macBook, firstFit: false) == ["FullscreenWidth": 1512, "FullscreenHeight": 982],
+        check(plan(raider, tv, .seen).isEmpty, "full screen at the TV's size: nothing to do")
+        check(plan(raider, macBook, .seen) == ["FullscreenWidth": 1512, "FullscreenHeight": 982],
               "full screen at another size: the screen's, the names as the game has them")
-        check(GameResolution.screenKeyChanges(["Adapter": 0], size: macBook, firstFit: true).isEmpty, "no screen in the key: nothing")
+        check(plan(raider, macBook, .waiting) == ["FullScreen": 1, "FullscreenWidth": 1512, "FullscreenHeight": 982], "written again under the game's names")
+        check(plan(["Adapter": 0], macBook, nil).isEmpty && plan(["Adapter": 0], macBook, .waiting).isEmpty, "no screen in the key: nothing")
+        check(GameResolution.screenPlan(["Adapter": 0], size: macBook, known: nil).next == nil, "nor a note")
 
         // In the test's own folder, which run.sh removes: a named domain stays in ~/Library/Preferences for good (23.11.2026).
         let defaults = TestDefaults.suite("screen-keys")
-        check(GameResolution.screenKeysFitted(defaults).isEmpty, "nothing fitted yet")
-        GameResolution.noteScreenKeyFitted("epic.Calluna|key", defaults)
-        GameResolution.noteScreenKeyFitted("epic.Calluna|key", defaults)
-        check(defaults.stringArray(forKey: "resolutionScreenKeysFitted") == ["epic.Calluna|key"], "noted once")
+        let epic = GameID(key: "epic.Calluna")!, steam = GameID(key: "steam.1088850")!, longer = GameID(key: "epic.CallunaTwo")!
+        let mark = GameResolution.screenMark(epic, key: #"Software\Eidos Montreal\X"#)
+        check(mark == #"epic.Calluna|software\eidos montreal\x"#, "the note's name, as the older ones have it: \(mark)")
+        check(GameResolution.screenKnown(mark, defaults) == nil, "nothing known yet")
+        GameResolution.screenSeen(epic, defaults)
+        check(GameResolution.screenKnown(mark, defaults) == nil, "a picture of a game without such a key leaves no note")
+        defaults.set([mark], forKey: "resolutionScreenKeysFitted")
+        check(GameResolution.screenKnown(mark, defaults) == .before, "an older Nightforge's note")
+        let others = [steam, longer].map { GameResolution.screenMark($0, key: "k") }
+        for each in [mark] + others { GameResolution.noteScreen(each, .waiting, defaults) }
+        check(GameResolution.screenKnown(mark, defaults) == .waiting, "the new note goes before the older one")
+        GameResolution.screenSeen(epic, defaults)
+        check(GameResolution.screenKnown(mark, defaults) == .seen, "its picture came")
+        check(others.allSatisfy { GameResolution.screenKnown($0, defaults) == .waiting }, "the other games still wait for theirs")
+        GameResolution.noteScreen(mark, nil, defaults)
+        check(GameResolution.screenKnown(mark, defaults) == .seen, "nothing to note changes nothing")
+    }
+
+    /// Every course of starts, however long (each state they lead to is walked once): a start fails and puts the game's own window back, or shows its picture and
+    /// the player leaves, picks a window or picks full screen; the registry's file has caught up by the next start or
+    /// not. A game that shows its picture is in a window only when the player's last word was a window.
+    static func screenCourses() {
+        enum Step: CaseIterable { case failsResetting, fails, plays, picksOwnSize, picksWindow, picksFull }
+        typealias Values = [String: UInt32]
+        func screen(_ mode: UInt32, _ width: UInt32, _ height: UInt32) -> Values {
+            ["Fullscreen": mode, "FullscreenWidth": width, "FullscreenHeight": height]
+        }
+        let own = screen(0, 1280, 720), picked = screen(0, 1600, 900), full = screen(1, 1512, 982)
+        struct World: Hashable {
+            var registry: Values, file: Values
+            var known: GameResolution.ScreenKnown?
+            var wantsWindow = false
+        }
+        var walked: Set<World> = [], open: [(world: World, course: [String])] = [
+            (World(registry: own, file: own, known: nil), ["new"]),
+            (World(registry: own, file: own, known: .before), ["older note, the game's window"]),
+            (World(registry: full, file: full, known: .before), ["older note, full screen"]),
+            (World(registry: picked, file: picked, known: .before, wantsWindow: true), ["older note, the player's window"])
+        ]
+        var wrong: [String] = [], steps = 0
+        while !open.isEmpty {
+            let (world, course) = open.removeFirst()
+            guard walked.insert(world).inserted else { continue }
+            for step in Step.allCases {
+                for lags in [false, true] {
+                    var next = world
+                    // Left out: the player changes window or full screen, and less than half a minute later a start fails.
+                    // The file doesn't have the change yet, and nothing tells. After a start without a picture it may lag.
+                    if step == .fails || step == .failsResetting, world.known != .waiting,
+                       world.file["Fullscreen"] != world.registry["Fullscreen"] { continue }
+                    steps += 1
+                    let plan = GameResolution.screenPlan(next.file, size: macBook, known: next.known)
+                    next.registry.merge(plan.changes) { _, new in new }
+                    next.known = plan.next
+                    let window = next.registry["Fullscreen"] == 0, name = course + ["\(step)\(lags ? ", file lags" : "")"]
+                    switch step {
+                    case .fails: break
+                    case .failsResetting: next.registry = own
+                    default:
+                        if window != next.wantsWindow { wrong.append(name.joined(separator: " → ")); continue }
+                        if !window, next.registry != full { wrong.append("size: " + name.joined(separator: " → ")); continue }
+                        if next.known == .waiting { next.known = .seen }
+                        // The wineserver saves every half minute: what was written before a start that got to its picture is
+                        // on disk when it ends (a look shorter than that, then a start that fails, isn't told apart); what the
+                        // player picked last may not be.
+                        next.file = next.registry
+                        if step == .picksOwnSize { (next.registry, next.wantsWindow) = (own, true) }
+                        if step == .picksWindow { (next.registry, next.wantsWindow) = (picked, true) }
+                        if step == .picksFull { (next.registry, next.wantsWindow) = (full, false) }
+                    }
+                    if !lags { next.file = next.registry }
+                    open.append((next, name))
+                }
+            }
+        }
+        check(wrong.isEmpty, "\(wrong.count) courses end in the wrong screen, the shortest: \(wrong.min { $0.count < $1.count } ?? "")")
+        check(walked.count > 15 && steps > 150, "the courses were walked: \(walked.count) states, \(steps) starts")
     }
 
     static func unity() {
@@ -357,6 +447,45 @@ struct GameResolutionTest {
               "the project named after its program")
         check(GameResolution.unrealSettings(installDir: root.appendingPathComponent("Overcooked2"), places: places).isEmpty,
               "a Unity game has no GameUserSettings.ini")
+        // Hogwarts Legacy (24.12.2026): no -Shipping in its program's name, its project is Phoenix, its files are under the program's.
+        write("Hogwarts/HogwartsLegacy.exe")
+        write("Hogwarts/Phoenix/Binaries/Win64/HogwartsLegacy.exe")
+        write("Hogwarts/Engine/Binaries/Win64/CrashReportClient.exe")
+        write("\(local)/HogwartsLegacy/Saved/Config/WindowsNoEditor/GameUserSettings.ini")
+        write("\(local)/HogwartsLegacy/Saved/Config/CrashReportClient/UE4CC-Windows-1/GameUserSettings.ini")
+        write("\(local)/CrashReportClient/Saved/Config/WindowsNoEditor/GameUserSettings.ini")
+        let hogwarts = GameResolution.unrealSettings(installDir: root.appendingPathComponent("Hogwarts"), places: places)
+        check(hogwarts.map(\.path) == [prefix.appendingPathComponent("drive_c/users/tester/AppData/Local/HogwartsLegacy/Saved/Config/WindowsNoEditor/GameUserSettings.ini").path],
+              "Hogwarts Legacy: its program's folder, not the crash reporter's (\(hogwarts.map(\.path)))")
+        // A prefix begun with winecx has "crossover" alone: Hogwarts kept 1512×982 on the TV, its file was looked for under the player's name.
+        write("Fresh/drive_c/users/crossover/AppData/Local/HogwartsLegacy/Saved/Config/WindowsNoEditor/GameUserSettings.ini")
+        let fresh = SaveTransfer.Places.ofGames(prefix: root.appendingPathComponent("Fresh"), userName: "tester")
+        check(fresh.windowsUser == "crossover" && GameResolution.unrealSettings(installDir: root.appendingPathComponent("Hogwarts"), places: fresh).count == 1,
+              "the engine's own user folder is found")
+        check(SaveTransfer.Places.ofGames(prefix: prefix, userName: "tester").windowsUser == "tester", "an older prefix keeps the player's folder")
+        check(SaveTransfer.Places.ofGames(prefix: root.appendingPathComponent("None"), userName: "tester").windowsUser == "crossover", "no prefix yet: the name winecx will give")
+        let fitSource = (try? String(contentsOfFile: "Sources/Nightforge/GameResolution.swift", encoding: .utf8)) ?? ""
+        check(fitSource.contains("places: SaveTransfer.Places = SaveTransfer.Places.ofGames()"), "the fit before a start looks there")
+        write("NoEngine/Tool/Binaries/Win64/Tool.exe")
+        write("\(local)/Tool/Saved/Config/Windows/GameUserSettings.ini")
+        check(GameResolution.unrealSettings(installDir: root.appendingPathComponent("NoEngine"), places: places).isEmpty,
+              "without Unreal's engine beside it only a -Shipping program counts")
+        let tv = GameResolution.unrealFitted("""
+            [/Script/Phoenix.PhoenixGameSettings]
+            MonitorIdx=0
+            ResolutionSizeX=1512
+            ResolutionSizeY=982
+            LastUserConfirmedResolutionSizeX=1512
+            LastUserConfirmedResolutionSizeY=982
+            WindowPosX=-1
+            FullscreenMode=1
+            DesiredScreenWidth=1512
+            [/Script/Engine.GameUserSettings]
+            bUseDesiredScreenHeight=False
+            """, size: .init(width: 1920, height: 1080)) ?? ""
+        check(tv.contains("\nResolutionSizeX=1920\n") && tv.contains("\nResolutionSizeY=1080\n") && tv.contains("LastUserConfirmedResolutionSizeX=1920")
+              && tv.contains("MonitorIdx=0") && tv.contains("WindowPosX=-1") && tv.contains("\nDesiredScreenWidth=1512\n"),
+              "its section follows the screen, the rest stays: \(tv)")
 
         // A folder the game links elsewhere isn't written through: the atomic write would land at its end.
         write("Outside/Saved/Config/Windows/GameUserSettings.ini", "[/Script/Engine.GameUserSettings]")

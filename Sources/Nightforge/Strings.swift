@@ -56,8 +56,6 @@ enum L10n {
         "Quit the game first, then restart Nightforge.": "Beende zuerst das Spiel, dann starte Nightforge neu.",
         "Quit the game first, then update Nightforge.": "Beende zuerst das Spiel, dann aktualisiere Nightforge.",
         "Wait until the game has moved, then update Nightforge.": "Warte, bis das Spiel verschoben ist, dann aktualisiere Nightforge.",
-        "Ends Steam, Wine and everything else Nightforge runs in the background, then starts Nightforge again. Helps when something hangs.":
-            "Beendet Steam, Wine und alles, was Nightforge im Hintergrund laufen lässt, und startet Nightforge dann neu. Hilft, wenn etwas hängt.",
         "Quit Nightforge": "Nightforge beenden",
         "Settings (⌘,)": "Einstellungen (⌘,)",
         "Last played": "Zuletzt gespielt",
@@ -65,16 +63,14 @@ enum L10n {
         "Play time": "Spielzeit",
         "Size": "Belegt",
         "Options for this game (O)": "Optionen für dieses Spiel (O)",
-        "Show game folder in Finder": "Spielordner im Finder zeigen",
+        "Show Game Folder in Finder": "Spielordner im Finder zeigen",
         "Play": "Spielen",
         "Launching …": "Startet …",
         "Options": "Optionen",
         "Select": "Auswählen",
-        "Move": "Bewegen",
         "Something went wrong": "Etwas ist schiefgelaufen",
 
         // Steam store & Mac versions
-        "View in Steam Store": "Im Steam-Store ansehen",
         "View in %@ Store": "Im %@-Store ansehen",
         "In the %@ Store": "Im %@-Store",
         "In the Stores": "In den Stores",
@@ -102,13 +98,23 @@ enum L10n {
 
         // Performance
         "Frame limit": "FPS-Limit",
+        "Keeps the frames even.": "Hält die Bilder gleichmäßig.",
+        "The game doesn't hold %@ on this Mac. At %@ it runs evenly.": "%@ hält das Spiel auf diesem Mac nicht. Mit %@ läuft es gleichmäßig.",
+        "Sharpens the picture.": "Schärft das Bild.",
         "Off": "Aus",
         "MetalFX upscaling": "MetalFX-Hochskalierung",
         "On": "An",
         "Automatic (%@)": "Automatisch (%@)",
-        "Automatic follows “Sharp & smooth” in Settings. The frame limit keeps frames even; MetalFX upscales the picture to full Retina sharpness (not with WineD3D) – set a lower resolution in the game for more FPS.":
-            "Automatisch folgt „Schön & flüssig“ in den Einstellungen. Das FPS-Limit hält die Bilder gleichmäßig; MetalFX skaliert das Bild auf volle Retina-Schärfe hoch (nicht mit WineD3D) – für mehr FPS im Spiel eine niedrigere Auflösung wählen.",
-        "Sharp & smooth": "Schön & flüssig",
+        "Mac": "Mac",
+        "Nightforge": "Nightforge",
+        "About Nightforge": "Über Nightforge",
+        "Version %@": "Version %@",
+        "Check for Updates": "Nach Updates suchen",
+        "Nightforge is up to date.": "Nightforge ist aktuell.",
+        "GitHub doesn't answer right now. Try again later.": "GitHub antwortet gerade nicht. Versuch es später noch einmal.",
+        "Version %@ is ready.": "Version %@ ist da.",
+        "In games": "Beim Spielen",
+        "Checking …": "Suche läuft …",
         "Update to %@": "Auf %@ aktualisieren",
         "Updating …": "Wird aktualisiert …",
         "Installs the new version and restarts Nightforge. Your games and settings stay.":
@@ -128,7 +134,7 @@ enum L10n {
             "Eine Online-Liste war älter als die, die Nightforge schon hat, und wurde ausgelassen. Nightforge behält die neuere.",
         "Nightforge can't replace itself in this folder. Download the update from the release page instead.":
             "Nightforge kann sich in diesem Ordner nicht selbst ersetzen. Lade das Update stattdessen von der Release-Seite.",
-        "Games fit": "Spiele passen",
+        "Suitable for games": "Für Spiele geeignet",
         "exFAT: most games run": "exFAT: die meisten Spiele laufen",
         "FAT32: no files over 4 GB": "FAT32: keine Dateien über 4 GB",
         "Read-only": "nur lesbar",
@@ -143,6 +149,14 @@ enum L10n {
         "One Mac game on “%@” is waiting for Steam for Mac": "Ein Mac-Spiel auf „%@“ wartet auf Steam für Mac",
         "%ld Mac games on “%@” are waiting for Steam for Mac": "%ld Mac-Spiele auf „%@“ warten auf Steam für Mac",
         "Set Up": "Einrichten",
+        "“%@” plugged in": "„%@“ eingesteckt",
+        "Prepare for Games": "Für Spiele vorbereiten",
+        "“%@” is ready for games": "„%@“ ist bereit für Spiele",
+        "“%@” couldn't be prepared: %@": "„%1$@“ konnte nicht vorbereitet werden: %2$@",
+        "Not set up for games yet. Preparing adds a folder “Nightforge Games”; nothing on %@ is changed or erased.":
+            "Noch nicht für Spiele eingerichtet. Beim Vorbereiten kommt ein Ordner „Nightforge Games“ dazu; auf %@ wird nichts verändert oder gelöscht.",
+        "Connected through USB 2 – games load slowly from %@. A USB 3 port or cable is faster.":
+            "Über USB 2 angeschlossen – Spiele laden von %@ langsam. Ein USB-3-Anschluss oder -Kabel ist schneller.",
         "Forget Drive": "Laufwerk vergessen",
         "Forget %@?": "%@ vergessen?",
         "Its games count as not installed afterwards and can be downloaded again, onto your Mac or another drive. They stay in your store libraries, nothing is deleted on your Mac, and saves in the Windows environment stay. Plugged in again later, %@ brings its games back without a download.":
@@ -174,35 +188,50 @@ enum L10n {
         "Starting again with %@ …": "Neuer Start mit %@ …",
         "Setting up .NET for the game …": ".NET wird für das Spiel eingerichtet …",
         "Starts through another launcher: %@. Under Wine its window can stay empty or fail to sign in; if the game doesn't come up, a problem report helps.":
-            "Startet über einen weiteren Launcher: %@. Unter Wine kann dessen Fenster leer bleiben oder die Anmeldung scheitern; wenn das Spiel nicht kommt, hilft eine Problemmeldung.",
+            "Startet über einen weiteren Launcher: %@. Unter Wine kann dessen Fenster leer bleiben oder die Anmeldung scheitern; wenn das Spiel nicht kommt, hilft ein Problembericht.",
         "Draws some windows (sign-in, news) with Microsoft WebView2, which can stay empty on a Mac.":
             "Zeigt manche Fenster (Anmeldung, News) mit Microsoft WebView2, die auf dem Mac leer bleiben können.",
         "For games that draw through Vulkan, on the XDR display. Off by default: under Wine HDR mostly looks washed out.":
             "Für Spiele, die über Vulkan zeichnen, auf dem XDR-Display. Standardmäßig aus: Unter Wine wirkt HDR meist blass.",
         "%@ didn't start": "%@ ist nicht gestartet",
-        "Report problem": "Problem melden",
-        "Report problem …": "Problem melden …",
-        "It ended right after starting, with every way Nightforge knows to start it. A problem report helps get it running – it opens on GitHub, filled in with what Nightforge found.":
-            "Es hat sich direkt nach dem Start beendet, mit jedem Weg, den Nightforge kennt. Eine Problemmeldung hilft, es zum Laufen zu bringen – sie öffnet sich auf GitHub, schon ausgefüllt mit dem, was Nightforge herausgefunden hat.",
+        "Report Problem": "Problem melden",
+        "Report Problem …": "Problem melden …",
         "This game uses DirectX 12 only, which runs on a Mac in part at best.":
             "Dieses Spiel nutzt nur DirectX 12, das auf dem Mac bestenfalls teilweise läuft.",
         "Uses %@: online play with it doesn't work on a Mac, single player usually does.":
             "Nutzt %@: Online-Spiel damit geht auf dem Mac nicht, Einzelspieler meistens schon.",
         "Opens a problem report on GitHub, filled in with the game and its settings. GitHub gets that as the page opens; it's public only once you submit it. The error lines from the last start go on your clipboard, to paste if you want.":
-            "Öffnet eine Problemmeldung auf GitHub, ausgefüllt mit dem Spiel und seinen Einstellungen. GitHub erhält das schon beim Öffnen der Seite, öffentlich wird sie erst, wenn du sie abschickst. Die Fehlerzeilen des letzten Starts legt Nightforge in die Zwischenablage, zum Einfügen, wenn du willst.",
-        "This game uses %@. DXMT translates DirectX 10/11 straight to Metal and is usually faster; DXVK takes a detour through Vulkan and works with more games. Automatic switches by itself if a game doesn't start.":
-            "Dieses Spiel nutzt %@. DXMT übersetzt DirectX 10/11 direkt in Metal und ist meist schneller; DXVK nimmt den Umweg über Vulkan und läuft mit mehr Spielen. Automatisch wechselt von selbst, wenn ein Spiel nicht startet.",
-        "This game uses %@. DXVK is usually faster; WineD3D runs some older games DXVK can't. Automatic switches by itself if a game doesn't start.":
-            "Dieses Spiel nutzt %@. DXVK ist meist schneller; WineD3D bringt manche ältere Spiele zum Laufen, die mit DXVK nicht gehen. Automatisch wechselt von selbst, wenn ein Spiel nicht startet.",
-        "This game uses %@ and draws without a DirectX layer, so there's nothing to choose here.":
-            "Dieses Spiel nutzt %@ und braucht keine DirectX-Übersetzung, hier gibt es also nichts auszuwählen.",
+            "Öffnet einen Problembericht auf GitHub, ausgefüllt mit dem Spiel und seinen Einstellungen. GitHub erhält das schon beim Öffnen der Seite, öffentlich wird er erst, wenn du ihn abschickst. Die Fehlerzeilen des letzten Starts legt Nightforge in die Zwischenablage, zum Einfügen, wenn du willst.",
         "Advanced": "Erweitert",
         "CrossOver, Whisky and your own Wine": "CrossOver, Whisky und eigenes Wine",
-        "Nightforge brings everything it needs. Fill this in only to also show games from CrossOver or Whisky bottles: leave Wine empty for CrossOver, or enter the path to the wine binary of Whisky or your own Wine.":
-            "Nightforge bringt alles selbst mit. Nur ausfüllen, wenn auch Spiele aus CrossOver- oder Whisky-Bottles erscheinen sollen: Wine leer lassen für CrossOver, sonst den Pfad zur wine-Datei von Whisky oder deinem eigenen Wine eintragen.",
-        "Most Windows games get Apple's MetalFX upscaling to full Retina sharpness and an even frame rate that fits your display (60 FPS on a 120 Hz screen). Older DirectX 9 games and Mac versions run as they are. Change it per game in its options.":
-            "Die meisten Windows-Spiele bekommen Apples MetalFX-Hochskalierung auf volle Retina-Schärfe und eine gleichmäßige Bildrate passend zum Bildschirm (60 FPS auf einem 120-Hz-Display). Ältere DirectX-9-Spiele und Mac-Versionen laufen so, wie sie sind. Pro Spiel in dessen Optionen änderbar.",
+        "Takes the Mac version when it runs on current Macs.":
+            "Nimmt die Mac-Version, wenn sie auf aktuellen Macs läuft.",
+        "Steam's Mac version, without any Windows translation. Its graphics settings are in the game itself.":
+            "Die Mac-Version von Steam, ganz ohne Windows-Übersetzung. Ihre Grafikeinstellungen stehen im Spiel selbst.",
+        "The Windows version, through Wine.":
+            "Die Windows-Version, über Wine.",
+        "Switches by itself if a game doesn't start.":
+            "Wechselt von selbst, wenn ein Spiel nicht startet.",
+        "This game uses %@. Automatic switches by itself if a game doesn't start.":
+            "Dieses Spiel nutzt %@. Automatisch wechselt von selbst, wenn ein Spiel nicht startet.",
+        "Translates DirectX 10/11 straight to Metal. Usually faster.":
+            "Übersetzt DirectX 10/11 direkt in Metal. Meist schneller.",
+        "Goes through Vulkan. Usually faster.":
+            "Geht über Vulkan. Meist schneller.",
+        "Takes a detour through Vulkan and works with more games.":
+            "Nimmt den Umweg über Vulkan und läuft mit mehr Spielen.",
+        "Runs some older games that DXVK can't.":
+            "Bringt manche ältere Spiele zum Laufen, die mit DXVK nicht gehen.",
+        "Apple's own way, also for DirectX 12.":
+            "Apples eigener Weg, auch für DirectX 12.",
+        "GitHub gets the report as the page opens; public only once you submit it. The last start's error lines go on your clipboard.":
+            "GitHub erhält den Bericht beim Öffnen der Seite, öffentlich erst, wenn du abschickst. Die Fehlerzeilen des letzten Starts liegen in der Zwischenablage.",
+        "Where your CrossOver or Whisky bottles are.":
+            "Wo deine Bottles aus CrossOver oder Whisky liegen.",
+        "Leave it empty for CrossOver. For Whisky or your own Wine, the path to its wine file.":
+            "Für CrossOver leer lassen. Für Whisky oder dein eigenes Wine der Pfad zur wine-Datei.",
         "Low Power Mode is on – games run much slower with it.": "Der Stromsparmodus ist an – Spiele laufen damit deutlich langsamer.",
+        "Your Mac is very warm right now. Games run slower then.": "Dein Mac ist gerade sehr warm. Spiele laufen dann langsamer.",
         "The charger gives only %@ W – too little for games: the battery drains while you play. A stronger one helps.":
             "Das Netzteil liefert nur %@ W – zu wenig für Spiele: Beim Spielen entlädt sich der Akku. Ein stärkeres hilft.",
         "The battery drains although the Mac is plugged in – the charger is too weak for games.":
@@ -216,14 +245,19 @@ enum L10n {
         "Battle.net installs and removes its games itself: do that in Battle.net.": "Battle.net installiert und entfernt seine Spiele selbst: Bitte dort erledigen.",
         "%@ can't start from Nightforge yet: start it in Battle.net.": "%@ startet noch nicht aus Nightforge: Bitte in Battle.net starten.",
         "%@ starts through Battle.net for Mac, which isn't on this Mac any more.": "%@ startet über Battle.net für den Mac, das auf diesem Mac nicht mehr da ist.",
-        "%@ has an update waiting. Battle.net is open: update it there, then press Play here.": "Für %@ wartet ein Update. Battle.net ist offen: Aktualisiere es dort und drücke dann hier auf Spielen.",
+        "Update in the Battle.net window": "Aktualisiere im Battle.net-Fenster",
+        "Press Update in the Battle.net window. The game starts by itself afterwards.": "Drück im Battle.net-Fenster auf Aktualisieren. Das Spiel startet danach von selbst.",
+        "Update in Battle.net": "In Battle.net aktualisieren",
+        "Update in Battle.net · %@": "In Battle.net aktualisieren · %@",
+        "%@ isn't in Battle.net's list any more, so it didn't start.": "%@ steht nicht mehr in der Liste von Battle.net, darum ist es nicht gestartet.",
+        "The update of %@ didn't finish. Start the game again to try once more.": "Das Update von %@ ist nicht fertig geworden. Starte das Spiel noch einmal.",
         "Battle.net didn't take the request.": "Battle.net hat die Anfrage nicht angenommen.",
         "Battle.net isn't signed in, so %@ didn't start. Sign in there and press Play again.": "Battle.net ist nicht angemeldet, darum ist %@ nicht gestartet. Melde dich dort an und drücke noch einmal auf Spielen.",
         "Battle.net didn't get ready, so %@ didn't start. Please try again.": "Battle.net ist nicht bereit geworden, darum ist %@ nicht gestartet. Bitte versuch es noch einmal.",
         "Battle.net couldn't start %@. Its window says why.": "Battle.net konnte %@ nicht starten. Sein Fenster sagt, warum.",
-        "Battle.net called off the start of %@. Press Play again to try once more.": "Battle.net hat den Start von %@ abgebrochen. Drücke noch einmal auf Spielen, um es erneut zu versuchen.",
+        "Battle.net called off the start of %@. Press Play again to try once more.": "Battle.net hat den Start von %@ abgebrochen. Drück noch einmal auf Spielen, um es erneut zu versuchen.",
         "Battle.net closed before %@ started. Please try again.": "Battle.net wurde beendet, bevor %@ gestartet ist. Bitte versuch es noch einmal.",
-        "Battle.net didn't start %@. Press Play in its window: Nightforge notices the game by itself.": "Battle.net hat %@ nicht gestartet. Drücke in seinem Fenster auf Spielen: Nightforge merkt das Spiel von selbst.",
+        "Battle.net didn't start %@. Press Play in its window: Nightforge notices the game by itself.": "Battle.net hat %@ nicht gestartet. Drück in seinem Fenster auf Spielen: Nightforge merkt das Spiel von selbst.",
         "Starting Battle.net …": "Battle.net startet …",
         "Sign in in the Battle.net window": "Melde dich im Battle.net-Fenster an",
         "Battle.net is waiting for you": "Battle.net wartet auf dich",
@@ -242,7 +276,8 @@ enum L10n {
             "Von diesem Spiel gibt es eine Mac-Version, die ganz ohne Windows-Übersetzung läuft. Nightforge wechselt zu ihr, sobald sie auf deinem Mac ist – bis dahin spielst du die Windows-Version.",
         "Load Mac Version (%@)": "Mac-Version laden (%@)",
         "Load Mac Version": "Mac-Version laden",
-        "Loading the Mac version … %ld %%": "Mac-Version wird geladen … %ld %%",
+        "%ld%%": "%ld %%",
+        "Loading the Mac version … %ld%%": "Mac-Version wird geladen … %ld %%",
         "Preparing the Mac version …": "Mac-Version wird vorbereitet …",
         "Steam also has a Mac version, but the Windows version runs better, so Nightforge uses that.":
             "Steam hat auch eine Mac-Version, aber die Windows-Version läuft besser, deshalb nutzt Nightforge diese.",
@@ -256,10 +291,6 @@ enum L10n {
         "Remove the Windows version of %@?": "Windows-Version von %@ entfernen?",
         "Nightforge uses the Mac version of this game now. Removing the Windows version frees %@; you can switch back and download it again any time.":
             "Nightforge nutzt jetzt die Mac-Version dieses Spiels. Das Entfernen der Windows-Version gibt %@ frei; du kannst jederzeit zurückwechseln und sie wieder herunterladen.",
-        "Mac runs Steam's native Mac version through Steam for Mac, without any Windows translation; its graphics settings are in the game itself. Windows runs the Windows version through Wine. Automatic takes the Mac version when it runs on current Macs.":
-            "Mac startet die echte Mac-Version über Steam für Mac, ganz ohne Windows-Übersetzung; ihre Grafikeinstellungen findest du im Spiel selbst. Windows startet die Windows-Version über Wine. Automatisch nimmt die Mac-Version, wenn sie auf aktuellen Macs läuft.",
-        "Mac runs Steam's native Mac version through Steam for Mac, without any Windows translation. Windows runs the Windows version through Wine. Automatic takes the Mac version when it runs on current Macs.":
-            "Mac startet die echte Mac-Version über Steam für Mac, ganz ohne Windows-Übersetzung. Windows startet die Windows-Version über Wine. Automatisch nimmt die Mac-Version, wenn sie auf aktuellen Macs läuft.",
         "Steam for Mac": "Steam für Mac",
         "%@ has a Mac version. It runs without any Windows translation, so it usually looks and runs better. To get it, Nightforge sets up Valve's Steam for Mac – once, in a few minutes.":
             "%@ gibt es auch als Mac-Version. Sie läuft ganz ohne Windows-Übersetzung und sieht deshalb meist besser aus und läuft flüssiger. Dafür richtet Nightforge Valves Steam für Mac ein – einmalig, in wenigen Minuten.",
@@ -307,7 +338,7 @@ enum L10n {
         "Full": "Voll",
         "Partial": "Teilweise",
         "Mouse & keyboard": "Maus & Tastatur",
-        "Full controller support – playable from the couch": "Volle Controller-Unterstützung – spielbar von der Couch",
+        "Full controller support – playable from the couch": "Volle Controller-Unterstützung – spielbar vom Sofa",
         "Partial controller support – some menus need a mouse or keyboard":
             "Teilweise Controller-Unterstützung – manche Menüs brauchen Maus oder Tastatur",
         "Made for mouse and keyboard": "Für Maus und Tastatur gemacht",
@@ -335,12 +366,10 @@ enum L10n {
 
         // Game options
         "Performance HUD in game": "Leistungsanzeige im Spiel",
-        "Shows frames per second, frame times and GPU load in the top left corner of the game.": "Zeigt Bilder pro Sekunde, Frametimes und GPU-Last oben links im Spiel.",
+        "Shows frames per second, frame times and GPU load over the game.": "Zeigt Bilder pro Sekunde, Frametimes und GPU-Last über dem Spiel.",
         "Launch Options": "Startparameter",
         "Program": "Programm",
         "Which of the game's programs starts. Automatic: %@.": "Welches Programm des Spiels startet. Automatisch: %@.",
-        "D3DMetal draws its DirectX 12 version.": "D3DMetal zeichnet seine DirectX-12-Fassung.",
-        "D3DMetal, Apple's own, runs it too.": "D3DMetal, Apples eigenes, kann es auch.",
         "e.g. -dx11 -skipintro": "z. B. -dx11 -skipintro",
         "Passed straight to the game at launch.": "Werden beim Start direkt an das Spiel übergeben.",
         "Cancel": "Abbrechen",
@@ -353,14 +382,12 @@ enum L10n {
         "Library": "Bibliothek",
         "Bottles Folder": "Bottles-Ordner",
         "Choose …": "Wählen …",
-        "After Launch": "Nach dem Start",
-        "Quit launcher": "Launcher beenden",
-        "Hide launcher": "Launcher ausblenden",
+        "Nightforge once a game has started": "Nightforge nach dem Spielstart",
         "Keep open": "Offen lassen",
 
         // Setup
         "Preparing your Mac": "Mac wird vorbereitet",
-        "Downloading the game engine": "Spiele-Engine wird geladen",
+        "Downloading the game engine": "Spiel-Engine wird geladen",
         "Setting up Windows environment": "Windows-Umgebung wird eingerichtet",
         "Installing Steam": "Steam wird installiert",
         "Signing in to Steam": "Bei Steam anmelden",
@@ -371,7 +398,7 @@ enum L10n {
         "Let's Go": "Loslegen",
         "Nightforge plays your Windows games on this Mac. Here's once more how your library runs on it.":
             "Nightforge spielt deine Windows-Spiele auf diesem Mac. Hier noch einmal, wie deine Bibliothek darauf läuft.",
-        "Windows games need Rosetta from Apple. macOS asks for your password once to install it; by installing you accept Apple's Rosetta license.":
+        "Windows games need Rosetta from Apple. macOS asks for your password once to install it; by installing you accept Apple's Rosetta licence.":
             "Windows-Spiele brauchen Rosetta von Apple. macOS fragt einmal nach deinem Passwort, um es zu installieren; mit der Installation akzeptierst du Apples Rosetta-Lizenz.",
         "Install Rosetta": "Rosetta installieren",
         "Rosetta is missing": "Rosetta fehlt",
@@ -379,7 +406,7 @@ enum L10n {
         "Windows games can't run on this version of macOS: Rosetta, which they need, isn't available here.": "Windows-Spiele können auf dieser macOS-Version nicht laufen: Rosetta, das sie brauchen, gibt es hier nicht.",
         "Sign in in the Steam window – with the QR code from the Steam app on your phone or with your password. Nightforge never sees your login.":
             "Melde dich im Steam-Fenster an – mit dem QR-Code aus der Steam-App auf deinem Handy oder mit deinem Passwort. Nightforge sieht deine Anmeldedaten nie.",
-        "Show Steam window again": "Steam-Fenster wieder zeigen",
+        "Show Steam Window Again": "Steam-Fenster wieder zeigen",
         // The checklist's live lines (SetupDetail)
         "was already there": "war schon da",
         "in %ld s": "in %ld s",
@@ -411,30 +438,35 @@ enum L10n {
         "Steam starts for the first time …": "Steam startet zum ersten Mal …",
         "Steam's sign-in window opens next: scan its QR code with the Steam app on your phone – no typing.":
             "Gleich öffnet sich Steams Anmeldefenster: Scanne seinen QR-Code mit der Steam-App auf deinem Handy – ganz ohne Tippen.",
-        "Try again": "Erneut versuchen",
         "Steam is connected": "Steam ist verbunden",
         "Install a game in Steam – it shows up here as soon as it's on your Mac.":
             "Installiere ein Spiel in Steam – es erscheint hier, sobald es auf deinem Mac ist.",
         "Open Steam": "Steam öffnen",
-        "The game engine is incomplete. Please try again.": "Die Spiele-Engine ist unvollständig. Bitte versuch es noch einmal.",
+        "The game engine is incomplete. Please try again.": "Die Spiel-Engine ist unvollständig. Bitte versuch es noch einmal.",
         "The Windows environment could not be created.": "Die Windows-Umgebung konnte nicht erstellt werden.",
         "Steam could not be downloaded. Check your internet connection.": "Steam konnte nicht geladen werden. Prüfe deine Internetverbindung.",
         "Steam could not be installed.": "Steam konnte nicht installiert werden.",
         "Steam keeps stopping during its first start. Please try again.": "Steam bricht beim ersten Start immer wieder ab. Bitte versuch es noch einmal.",
         "its ID can't be used in a link": "seine Kennung lässt sich nicht in einem Link verwenden",
-        "Wine's session can't be looked at just now, so the engine isn't changed under it. It's tried again at the next start.": "Wines Sitzung lässt sich gerade nicht ansehen, deshalb wird die Engine nicht unter ihr getauscht. Beim nächsten Start wird es noch einmal versucht.",
+        "Nightforge can't tell just now whether Windows programs are running, so it leaves the engine as it is. The next start tries again.": "Nightforge kann gerade nicht erkennen, ob Windows-Programme laufen, und lässt die Engine deshalb, wie sie ist. Der nächste Start versucht es wieder.",
 
         // Downloads
         "Download": "Herunterladen",
+        "Download size": "Download",
         "up to %@": "bis zu %@",
-        "Downloading … %ld %%": "Lädt … %ld %%",
+        "Downloading … %ld%%": "Lädt … %ld %%",
+        "Paused · %ld%%": "Pausiert · %ld %%",
+        "Downloading in Battle.net · %ld%%": "Lädt in Battle.net · %ld %%",
+        "Downloading in Battle.net": "Lädt in Battle.net",
         "Continue Download": "Weiter laden",
-        "Not enough space: Steam needs %@ to download this game, your Mac has %@ free. Make some room, then continue.": "Zu wenig Speicherplatz: Steam braucht %@ für den Download, dein Mac hat %@ frei. Mach etwas Platz und lade dann weiter.",
-        "There's still not enough space: Steam needs %@ for %@, your Mac has %@ free.": "Noch immer zu wenig Platz: Steam braucht %@ für %@, dein Mac hat %@ frei.",
+        "Not enough space: Steam needs %@ to download this game, %@ is free. Make some room, then continue.": "Zu wenig Speicherplatz: Steam braucht %@ für den Download, frei sind %@. Mach etwas Platz und lade dann weiter.",
+        "There's still not enough space: Steam needs %@ for %@, %@ is free.": "Noch immer zu wenig Platz: Steam braucht %@ für %@, frei sind %@.",
         "Preparing download …": "Download wird vorbereitet …",
 
         "Confirm in the Steam window": "Bestätige im Steam-Fenster",
         "Setting up the game …": "Spiel wird eingerichtet …",
+        "Steam is getting the game ready …": "Steam bereitet das Spiel vor …",
+        "Steam installs what the game needs from Windows. Only the first time.": "Steam installiert, was das Spiel von Windows braucht. Nur beim ersten Mal.",
         "Restarting Steam …": "Steam wird neu gestartet …",
         "Steam starts its window again …": "Steam startet sein Fenster neu …",
         "Steam couldn't start %@.": "Steam konnte %@ nicht starten.",
@@ -447,8 +479,17 @@ enum L10n {
         "No VR yet": "VR noch nicht",
         "VR controllers": "VR-Controller",
         "Doesn't run on a Mac": "Läuft nicht auf dem Mac",
+        "Runs through %@": "Läuft über %@",
+        "Runs through another launcher": "Läuft über einen anderen Launcher",
+        "Nightforge can't start games from %@ yet.": "Nightforge kann Spiele aus %@ noch nicht starten.",
+        "Nightforge can't start games from this launcher yet.": "Nightforge kann Spiele aus diesem Launcher noch nicht starten.",
+        "Nightforge can't start games from another launcher yet.": "Nightforge kann Spiele aus einem anderen Launcher noch nicht starten.",
+        "Nightforge plays it on GeForce Now, NVIDIA's cloud gaming (own NVIDIA account; free sessions last an hour).":
+            "Nightforge spielt es auf GeForce Now, NVIDIAs Cloud-Gaming (eigenes NVIDIA-Konto; kostenlos je eine Stunde).",
+        "Nightforge can't start it from its launcher, so it runs on NVIDIA's servers and streams to your Mac – with the copy you own.":
+            "Nightforge kann es nicht über seinen Launcher starten, darum läuft es auf NVIDIAs Servern und wird auf deinen Mac gestreamt – mit der Kopie, die dir gehört.",
         "This game's anti-cheat (%@) stops it on a Mac: it needs Windows itself, and getting around it would get your account banned.":
-            "Der Anti-Cheat dieses Spiels (%@) verhindert es auf dem Mac: Er braucht Windows selbst, und ihn zu umgehen würde deinen Account sperren lassen.",
+            "Der Anti-Cheat dieses Spiels (%@) verhindert es auf dem Mac: Er braucht Windows selbst, und ihn zu umgehen würde dein Konto sperren lassen.",
         "Nightforge plays it on GeForce Now, NVIDIA's cloud gaming, with your Steam copy (own NVIDIA account; free sessions last an hour).":
             "Nightforge spielt es über GeForce Now, NVIDIAs Cloud-Gaming, mit deinem Steam-Spiel (eigenes NVIDIA-Konto; kostenlos je eine Stunde).",
         "Play on GeForce Now": "Über GeForce Now spielen",
@@ -461,22 +502,29 @@ enum L10n {
         "It doesn't start on a Mac yet, so it runs on NVIDIA's servers and streams to your Mac – with the copy you own on Steam.":
             "Es startet auf dem Mac noch nicht, deshalb läuft das Spiel auf NVIDIAs Servern und wird auf deinen Mac gestreamt – mit deinem Steam-Spiel.",
         "The first time, sign in to GeForce Now with an NVIDIA account and link Steam there. Free play lasts an hour at a time, with ads and a queue; GeForce Now's paid plans lift that. GeForce Now forgets the game while you sign in: afterwards, press Play on GeForce Now here once more.":
-            "Beim ersten Mal meldest du dich bei GeForce Now mit einem NVIDIA-Konto an und verknüpfst dort Steam. Kostenlos geht es je eine Stunde, mit Werbung und Warteschlange; die Bezahl-Tarife von GeForce Now heben das auf. Beim Anmelden vergisst GeForce Now das Spiel: Klick danach hier noch einmal auf „Über GeForce Now spielen“.",
+            "Beim ersten Mal meldest du dich bei GeForce Now mit einem NVIDIA-Konto an und verknüpfst dort Steam. Kostenlos geht es je eine Stunde, mit Werbung und Warteschlange; die Bezahl-Tarife von GeForce Now heben das auf. Beim Anmelden vergisst GeForce Now das Spiel: Drück danach hier noch einmal auf „Über GeForce Now spielen“.",
         "Anti-cheat stops this game on a Mac": "Anti-Cheat verhindert dieses Spiel auf dem Mac",
+        // Why a download waits (DownloadLine.words), and one Steam can't take without the game engine (25.12.2026)
+        "Paused – no internet": "Pausiert – kein Internet",
+        "Paused – %@ can't be reached": "Pausiert – %@ nicht erreichbar",
+        "Paused – sign in to %@": "Pausiert – bei %@ anmelden",
+        "Paused – connect %@": "Pausiert – %@ anschließen",
+        "Waiting in line": "Wartet",
+        "The game engine is missing": "Die Spiel-Engine fehlt",
+        "%@ is a Windows game and needs Nightforge's game engine. Set it up now, then you can download the game.":
+            "%@ ist ein Windows-Spiel und braucht Nightforges Spiel-Engine. Richte sie jetzt ein, dann kannst du das Spiel laden.",
         // A game that doesn't start on a Mac yet (profile field "notYet"; each reason is a key of its own)
         "Doesn't start on a Mac yet": "Startet auf dem Mac noch nicht",
         "Doesn't start on a Mac yet: %@": "Startet auf dem Mac noch nicht: %@",
         "Plays on GeForce Now – it doesn't start on a Mac yet": "Läuft über GeForce Now – startet auf dem Mac noch nicht",
         "Playable on GeForce Now instead.": "Stattdessen auf GeForce Now spielbar.",
         "Play Anyway": "Trotzdem starten",
-        "Overwatch hangs at the start in Nightforge (no window). Nightforge is looking into why.":
-            "Overwatch hängt bei Nightforge noch beim Start (kein Bild). Nightforge untersucht die Ursache.",
         "VR game. Nightforge can't use a headset yet.": "VR-Spiel. Nightforge kann die Brille noch nicht ansteuern.",
 
         // Search & library
         "Search": "Suchen",
         "Search (⌘F)": "Suchen (⌘F)",
-        "Clear search": "Suche löschen",
+        "Clear Search": "Suche löschen",
         "%ld of %ld games": "%ld von %ld Spielen",
         "%ld of 1 game": "%ld von 1 Spiel",
         "Settings": "Einstellungen",
@@ -485,7 +533,6 @@ enum L10n {
         "Bottle": "Bottle",
         "No games match “%@”": "Keine Spiele zu „%@“",
         "Whole library (L)": "Ganze Bibliothek (L)",
-        "Back to the game (L)": "Zurück zum Spiel (L)",
         "Installed": "Installiert",
         "Downloading": "Wird geladen",
         "In your library": "In deiner Bibliothek",
@@ -494,26 +541,28 @@ enum L10n {
         // Library header, as in the design: search with an example, the scan, how fresh the library is
         "Search – try “rdr2” or “bg3”": "Suchen – z. B. „rdr2“ oder „bg3“",
         "Scanning …": "Wird eingelesen …",
-        "up to date just now": "gerade eben aktualisiert",
-        "up to date %ld min ago": "aktuell vor %ld Min.",
-        "up to date %ld h ago": "aktuell vor %ld Std.",
-        "up to date since yesterday": "aktuell seit gestern",
-        "up to date %ld days ago": "aktuell vor %ld Tagen",
+        "updated just now": "gerade eben aktualisiert",
+        "updated %ld min ago": "vor %ld Min. aktualisiert",
+        "updated %ld h ago": "vor %ld Std. aktualisiert",
+        "updated yesterday": "gestern aktualisiert",
+        "updated %ld days ago": "vor %ld Tagen aktualisiert",
 
         // Uninstall
         "Uninstall": "Deinstallieren",
         "Uninstall …": "Deinstallieren …",
-        "Uninstall (⌘⌫)": "Deinstallieren (⌘⌫)",
         "Uninstall %@?": "%@ deinstallieren?",
         "Uninstalling …": "Wird deinstalliert …",
         "Cancel Download": "Download abbrechen",
         "Cancel the download of %@?": "Download von %@ abbrechen?",
         "Keep": "Behalten",
+        "Saves the game keeps in its own folder go with it.": "Spielstände, die das Spiel in seinem eigenen Ordner hält, gehen mit.",
         "This removes the game from your Mac and frees %@. It stays in your Steam library, so you can download it again any time. Saves in the Steam Cloud are kept.":
             "Das Spiel wird von deinem Mac entfernt und gibt %@ frei. Es bleibt in deiner Steam-Bibliothek, du kannst es jederzeit wieder herunterladen. Spielstände in der Steam Cloud bleiben erhalten.",
         "The part downloaded so far is deleted. You can start the download again any time.":
             "Der bisher geladene Teil wird gelöscht. Du kannst den Download jederzeit neu starten.",
         "%@ could not be uninstalled: %@": "%@ konnte nicht deinstalliert werden: %@",
+        "%@ can't be uninstalled right now – quit the game first, or wait until the download or the move is done.":
+            "%@ kann gerade nicht deinstalliert werden – beende zuerst das Spiel oder warte, bis der Download oder das Verschieben fertig ist.",
         "still there in %@: %@": "noch da in %@: %@",
 
         "Running": "Läuft",
@@ -522,16 +571,14 @@ enum L10n {
 
         "Automatic": "Automatisch",
         "Graphics": "Grafik",
-        "How DirectX 10/11 reaches the Mac's graphics. DXMT translates straight to Metal and is usually faster; DXVK takes a detour through Vulkan and works with more games.":
-            "Wie DirectX 10/11 zur Grafik des Mac kommt. DXMT übersetzt direkt nach Metal und ist meist schneller; DXVK nimmt den Umweg über Vulkan und läuft mit mehr Spielen.",
 
         "Performance HUD in games": "Leistungsanzeige in Spielen",
-        "Shows frames per second and frame times while you play. Takes effect at the next game start.":
-            "Zeigt Bilder pro Sekunde und Frametimes beim Spielen. Gilt ab dem nächsten Spielstart.",
+        "Frames per second and frame times. Can be switched in the menu during a game, too.":
+            "Bilder pro Sekunde und Frametimes. Auch im Spielmenü schaltbar.",
 
         "Game Mode": "Spielmodus",
-        "Gives games priority on the CPU and graphics and halves Bluetooth latency for controllers and headphones. Turn it off if a game's sound crackles.":
-            "Gibt Spielen Vorrang bei CPU und Grafik und halbiert die Bluetooth-Latenz für Controller und Kopfhörer. Schalte ihn aus, wenn der Ton eines Spiels knackt.",
+        "Games get priority, controllers and headphones respond faster. Turn it off if the sound crackles.":
+            "Spiele bekommen Vorrang, Controller und Kopfhörer reagieren schneller. Ausschalten, wenn der Ton knackt.",
 
         // Navigation
         "Home": "Startseite",
@@ -543,23 +590,25 @@ enum L10n {
         "Back to Home": "Zurück zur Startseite",
         "Back to the library": "Zurück zur Bibliothek",
         "All games": "Alle Spiele",
+        "Free on Epic": "Gratis bei Epic",
+        "Free until %@": "Gratis bis %@",
+        "Next: %@": "Danach: %@",
+        "a surprise game": "ein Überraschungsspiel",
+        "Open in Epic Store": "Im Epic Store öffnen",
+        "Next week": "Nächste Woche",
+        "Free soon": "Demnächst gratis",
+        "Free from %@": "Ab %@",
         "All %ld games": "Alle %ld Spiele",
         "Your game": "Dein Spiel",
-        "1 in your library": "1 in deiner Bibliothek",
-        "%ld in your library": "%ld in deiner Bibliothek",
         "All games, %ld in your library": "Alle Spiele, %ld in deiner Bibliothek",
         "Everything in your library – installed or not – in one place.":
             "Alles aus deiner Bibliothek – installiert oder nicht – an einem Ort.",
         "Open Library": "Bibliothek öffnen",
-        "%@ – click again for details": "%@ – noch einmal klicken für Details",
         "Tested on %@": "Getestet auf %@",
 
         "Continue playing": "Weiterspielen",
-        "Pinned, then what you played lately": "Angeheftet, dann was du zuletzt gespielt hast",
 
         // Settings tabs
-        "Stores": "Stores",
-        "About": "Über",
         "No controller connected.": "Kein Controller verbunden.",
         "Controller battery": "Akku des Controllers",
         "Connected · works in Nightforge and in games with controller support":
@@ -569,21 +618,22 @@ enum L10n {
             "PlayStation: PS und Create halten, bis das Licht blinkt. Xbox: die Kopplungstaste oben halten, bis das Logo blinkt. Nintendo: die Sync-Taste halten. Dann in den Bluetooth-Einstellungen auswählen.",
         "Button labels": "Tastensymbole",
         "Open Nightforge with the controller's button": "Nightforge mit der Controller-Taste öffnen",
-        "A short press goes to Home": "Kurzer Druck führt zur Startseite",
-        "While Nightforge is in front. macOS asks once whether Nightforge may have the button: choose Allow. In a game it stays with macOS.": "Solange Nightforge vorn ist. macOS fragt einmal, ob Nightforge die Taste verwenden darf: Wähle „Erlauben“. Im Spiel bleibt sie bei macOS.",
         "Works – a short press goes to Home here, in a game it's macOS's": "Funktioniert – ein kurzer Druck führt hier zur Startseite, im Spiel gehört sie macOS",
-        "Hold the PS or Xbox button to open Nightforge. You choose that once in System Settings.": "PS- oder Xbox-Taste lange drücken öffnet Nightforge. Das wählst du einmal in den Systemeinstellungen.",
+        "Hold the PS or Xbox button to open Nightforge, press it briefly to go to Home. Set up once: System Settings first, then macOS asks for the button.":
+            "PS- oder Xbox-Taste lange drücken öffnet Nightforge, kurz führt zur Startseite. Einmal einrichten: erst Systemeinstellungen, dann fragt macOS nach der Taste.",
+        "More": "Mehr",
+        "Add to Applications": "Zu den Programmen hinzufügen",
         "Like my controller": "Wie mein Controller",
         "No account. No telemetry. No background service.": "Kein Konto. Keine Telemetrie. Kein Hintergrunddienst.",
-        "Nightforge sends nothing by itself. A problem report opens on GitHub, filled in with the game and its settings – GitHub gets that as the page opens, it's public only once you submit it. Error lines stay on your clipboard until you paste them.":
-            "Nightforge sendet nichts von selbst. Ein Problembericht öffnet sich ausgefüllt auf GitHub, mit dem Spiel und seinen Einstellungen – GitHub erhält das schon beim Öffnen, öffentlich wird er erst, wenn du ihn abschickst. Fehlerzeilen bleiben in deiner Zwischenablage, bis du sie einfügst.",
-        "Nightforge %@": "Nightforge %@",
+        "No data goes to Nightforge. For covers, details and updates the app asks Steam, GOG, Epic and GitHub. A problem report only becomes public once you submit it.":
+            "Keine Daten an Nightforge. Für Cover, Infos und Updates fragt die App Steam, GOG, Epic und GitHub. Ein Problembericht wird erst öffentlich, wenn du ihn abschickst.",
         "Nightforge is free software under the GPL-3.0. It stands on these projects – thank you to everyone behind them. Their licence files ship inside the app.":
             "Nightforge ist freie Software unter der GPL-3.0. Es baut auf diesen Projekten auf – danke an alle, die dahinterstehen. Ihre Lizenzdateien liegen in der App.",
         "Built on": "Gebaut auf",
         "Show Licence Files": "Lizenzdateien zeigen",
         "Fixes for single games": "Korrekturen für einzelne Spiele",
-        "Which games' anti-cheat runs where": "Welches Anti-Cheat wo läuft",
+        "Which games' anti-cheat runs where": "Welcher Anti-Cheat wo läuft",
+        "Anti-cheat and launchers by file name": "Anti-Cheat und Launcher nach Dateinamen",
         "Wine with controller support": "Wine mit Controller-Unterstützung",
         "Wine with DXMT": "Wine mit DXMT",
         "Runs Windows games on the Mac": "Lässt Windows-Spiele auf dem Mac laufen",
@@ -612,7 +662,7 @@ enum L10n {
         "Waiting for the download …": "Warte auf den Download …",
         "Choose File …": "Datei wählen …",
         "Open Apple's Page Again": "Apples Seite noch einmal öffnen",
-        "Downloading D3DMetal … %ld %%": "D3DMetal wird geladen … %ld %%",
+        "Downloading D3DMetal … %ld%%": "D3DMetal wird geladen … %ld %%",
         "Setting up D3DMetal …": "D3DMetal wird eingerichtet …",
         "Importing %@ …": "%@ wird importiert …",
         "Nothing arrived in your Downloads folder within half an hour. Try again once the download is done, or choose the file yourself.":
@@ -620,8 +670,17 @@ enum L10n {
         "Choose the Game Porting Toolkit you downloaded from Apple (the .dmg file, or the folder it opens to).":
             "Wähle das Game Porting Toolkit, das du bei Apple geladen hast (die .dmg-Datei oder den Ordner, in den sie sich öffnet).",
         "DirectX 12 is ready": "DirectX 12 ist bereit",
+        "D3DMetal %@ is ready for the games that allow it": "D3DMetal %@ ist bereit für die Spiele, die es zulassen",
+        "D3DMetal %@ is a beta. Nightforge only uses it beside the finished version: import Apple's toolkit %@ first.":
+            "D3DMetal %@ ist eine Beta. Nightforge nutzt sie nur neben der fertigen Version. Importiere zuerst Apples Toolkit %@.",
+        "D3DMetal %@ for the games that allow it": "D3DMetal %@ für die Spiele, die es zulassen",
+        "D3DMetal 4": "D3DMetal 4",
+        "Allow": "Zulassen",
+        "Allowed": "Zugelassen",
+        "Apple's D3DMetal %@ instead of %@ for this game. Steam starts again when you switch between a game with it and one without.":
+            "Apples D3DMetal %@ statt %@ für dieses Spiel. Steam startet neu, wenn du zwischen einem Spiel mit und einem ohne wechselst.",
         "D3DMetal is ready and goes into the engine once no game is running. Close the game, then press Play again.":
-            "D3DMetal ist bereit und kommt in die Engine, sobald kein Spiel mehr läuft. Beende das Spiel und klick dann noch einmal auf „Spielen“.",
+            "D3DMetal ist bereit und kommt in die Engine, sobald kein Spiel mehr läuft. Beende das Spiel und drück dann noch einmal auf „Spielen“.",
         "D3DMetal didn't go into the engine. What was there before is still there. A problem report from the game's page helps.":
             "D3DMetal ist nicht in die Engine gekommen. Was vorher da war, ist noch da. Ein Problembericht von der Seite des Spiels hilft.",
         "D3DMetal couldn't be set up. Check your internet connection and try again.":
@@ -657,8 +716,7 @@ enum L10n {
         "D3DMetal is removed": "D3DMetal ist entfernt",
         "Set Up …": "Einrichten …",
         "DirectX 12 (Apple's D3DMetal)": "DirectX 12 (Apples D3DMetal)",
-        "DirectX 12 games run through Apple's D3DMetal, which Nightforge sets up when you say so – at the first game that needs it, or here.":
-            "DirectX-12-Spiele laufen über Apples D3DMetal. Nightforge richtet es ein, wenn du es sagst – beim ersten Spiel, das es braucht, oder hier.",
+        "For games that need DirectX 12.": "Für Spiele, die DirectX 12 brauchen.",
         "This isn't Apple's Game Porting Toolkit: Nightforge found no D3DMetal in it.":
             "Das ist nicht Apples Game Porting Toolkit: Nightforge hat darin kein D3DMetal gefunden.",
         "Apple didn't sign this D3DMetal, so Nightforge doesn't use it.":
@@ -682,40 +740,42 @@ enum L10n {
 
         "The download is done.": "Der Download ist fertig.",
         "Open when you log in": "Beim Anmelden öffnen",
-        "Nightforge is there as soon as the Mac is. macOS tells you once that it's set.": "Nightforge ist da, sobald der Mac da ist. macOS weist einmal darauf hin.",
+        "Nightforge starts when you log in to the Mac.": "Nightforge startet, sobald du dich am Mac anmeldest.",
         "Confirm in System Settings …": "In den Systemeinstellungen bestätigen …",
         "Put the Mac to sleep": "Mac schlafen legen",
-        "Put the Mac to sleep?": "Mac schlafen legen?",
-        "Sleep": "Schlafen",
         "Quit": "Beenden",
         "Quit Nightforge?": "Nightforge beenden?",
-        "It wakes with a key, the lid or the trackpad.": "Wach wird er mit Taste, Deckel oder Trackpad.",
+        "Restart Nightforge?": "Nightforge neu starten?",
+        "Power": "Ein/Aus",
+        "Power (M)": "Ein/Aus (M)",
+        "A download is running and keeps the Mac awake.": "Ein Download läuft, der Mac bleibt so lange wach.",
+        "Steam finishes its download first, then shuts down.": "Steam lädt erst zu Ende und fährt dann herunter.",
         "Steam shuts down as usual.": "Steam fährt danach wie gewohnt herunter.",
+        "Steam shuts down as usual, then Nightforge opens again.": "Steam fährt wie gewohnt herunter, danach öffnet sich Nightforge wieder.",
         "Keep the Mac awake": "Mac wach halten",
-        "Plugged in, the Mac stays awake this long after the last input, so the controller finds it ready. The screen may still go dark. Never on battery.": "Am Netzteil bleibt der Mac so lange nach der letzten Eingabe wach, damit der Controller ihn bereit findet. Der Bildschirm darf trotzdem ausgehen. Auf Akku nie.",
-        "Let it sleep as usual": "Schlafen wie gewohnt",
+        "This long after the last input, only when plugged in. The screen may go dark.":
+            "So lange nach der letzten Eingabe, nur am Netzteil. Der Bildschirm darf ausgehen.",
+        "As usual": "Wie gewohnt",
         "1 hour": "1 Stunde",
         "%ld hours": "%ld Stunden",
         "%ld minutes": "%ld Minuten",
         "Nightforge keeps the Mac awake for a while, as set in its settings": "Nightforge hält den Mac eine Weile wach, wie in seinen Einstellungen gewählt",
-        "Notify me when downloads finish": "Mitteilung, wenn Downloads fertig sind",
-        "A macOS notification with a Play button while Nightforge is in the background. Your last five games are in the Dock menu, too.":
-            "Eine macOS-Mitteilung mit „Spielen“-Knopf, während Nightforge im Hintergrund ist. Deine letzten fünf Spiele stehen auch im Dock-Menü.",
+        "Notification after downloads": "Mitteilung nach Downloads",
+        "Comes when Nightforge is in the background.": "Kommt, wenn Nightforge im Hintergrund ist.",
 
         "Accessibility": "Bedienungshilfen",
         "Reduce motion": "Bewegung reduzieren",
-        "No zoom on covers, no sliding – plain cross-fades. Follows “Reduce motion” in macOS until you change it here.":
-            "Kein Zoom auf Covern, kein Gleiten – nur Überblenden. Folgt „Bewegung reduzieren“ in macOS, bis du es hier änderst.",
+        "Cross-fades instead of zooming and sliding. Follows macOS until you change it here.":
+            "Überblenden statt Zoom und Gleiten. Folgt macOS, bis du es hier änderst.",
         "Larger text": "Größere Schrift",
-        "All of Nightforge's text one step larger, from the library to the dialogs.":
-            "Alle Texte in Nightforge eine Stufe größer, von der Bibliothek bis zu den Dialogen.",
+        "All of Nightforge's text one step larger.": "Alle Texte in Nightforge eine Stufe größer.",
 
         // Not enough space
         "%@ needs up to %@": "%@ braucht bis zu %@",
-        "Your Mac has %@ free – %@ short. Nothing is downloaded until there's room, so nothing stops halfway.":
-            "Dein Mac hat %@ frei – es fehlen %@. Geladen wird erst, wenn Platz ist, damit nichts auf halbem Weg abbricht.",
-        "No game here has gone unplayed for a month. Remove games or other files you don't need, then try again.":
-            "Kein Spiel hier wurde seit einem Monat nicht gespielt. Entferne Spiele oder andere Dateien, die du nicht brauchst, und versuch es dann noch einmal.",
+        "%@ is free – %@ short. Nothing is downloaded until there's room, so nothing stops halfway.":
+            "Frei sind %@ – es fehlen %@. Geladen wird erst, wenn Platz ist, damit nichts auf halbem Weg abbricht.",
+        "There's no game here that you haven't played for a month. Remove games or other files you don't need, then try again.":
+            "Hier ist kein Spiel, das du seit einem Monat nicht gespielt hast. Entferne Spiele oder andere Dateien, die du nicht brauchst, und versuch es dann noch einmal.",
         "Make room – these haven't been played for a while. They stay in your Steam library, and saves in the Steam Cloud are kept.":
             "Platz schaffen – diese wurden länger nicht gespielt. Sie bleiben in deiner Steam-Bibliothek, Spielstände in der Steam Cloud bleiben erhalten.",
         "Last played %@": "Zuletzt gespielt %@",
@@ -747,7 +807,7 @@ enum L10n {
         "Move to …": "Verschieben nach …",
         "Move %@": "%@ verschieben",
         "Move to %@": "Auf %@ verschieben",
-        "Move back to this Mac": "Zurück auf diesen Mac",
+        "Move Back to This Mac": "Zurück auf diesen Mac",
         "Plug in an external drive to move the game there.": "Schließ ein externes Laufwerk an, um das Spiel dorthin zu verschieben.",
         "%@ is copied first and checked, then the old copy goes – if anything fails on the way, the game stays where it is. Steam closes meanwhile and starts again afterwards.":
             "Zuerst werden %@ kopiert und geprüft, dann kommt die alte Kopie weg – geht unterwegs etwas schief, bleibt das Spiel, wo es ist. Steam wird dafür beendet und danach wieder gestartet.",
@@ -766,9 +826,9 @@ enum L10n {
         "%@ was moved, but its old folder couldn't be deleted completely: %@": "%@ wurde verschoben, aber der alte Ordner ließ sich nicht ganz löschen: %@",
         "%@ couldn't be moved: %@ It's still where it was and plays as before.":
             "%@ konnte nicht verschoben werden: %@ Es liegt noch am alten Platz und läuft wie bisher.",
-        "%@ is moving – it plays once it's in its new place.": "%@ wird gerade verschoben – spielbar, sobald es am neuen Platz ist.",
+        "%@ is still being moved. You can play it once that's done.": "%@ wird noch verschoben. Danach kannst du es spielen.",
         "Steam is closed while %@ moves – a moment, please.": "Steam ist geschlossen, solange %@ verschoben wird – einen Moment bitte.",
-        "%@ is moving – the download starts once it's done.": "%@ wird gerade verschoben – der Download startet, sobald das fertig ist.",
+        "%@ is still being moved. You can download once that's done.": "%@ wird noch verschoben. Danach kannst du den Download starten.",
         "No games on %@ yet.": "Noch keine Spiele auf %@.",
         "%@ – plug it in to play or move them.": "%@ – schließ es an, um sie zu spielen oder zu verschieben.",
         "%@ – plug it in to play or move it.": "%@ – schließ es an, um es zu spielen oder zu verschieben.",
@@ -809,7 +869,6 @@ enum L10n {
         "Try Again From the First Way": "Nochmal mit dem ersten Weg versuchen",
         "Helps when something got in the way the first time – Steam updating, a window asking something.":
             "Hilft, wenn beim ersten Mal etwas dazwischenkam – ein Steam-Update oder ein Fenster mit einer Frage.",
-        "Choose Graphics by Hand …": "Grafik selbst wählen …",
         "Still no luck? A problem report opens on GitHub, filled in with what Nightforge tried – GitHub gets that as the page opens, it's public only once you submit it. The error lines go on your clipboard, to paste if you want.":
             "Immer noch nicht? Ein Problembericht öffnet sich auf GitHub, ausgefüllt mit dem, was Nightforge versucht hat – GitHub erhält das schon beim Öffnen, öffentlich wird er erst, wenn du ihn abschickst. Die Fehlerzeilen legt Nightforge in die Zwischenablage, zum Einfügen, wenn du willst.",
         "Close": "Schließen",
@@ -824,6 +883,8 @@ enum L10n {
         "Getting Steam ready for the game …": "Steam wird für das Spiel vorbereitet …",
         "Steam starts again with the settings this game needs.": "Steam startet mit den Einstellungen neu, die dieses Spiel braucht.",
         "The first time takes a little longer.": "Beim ersten Mal dauert es etwas länger.",
+        "The first start of this game takes a few minutes.": "Der erste Start dieses Spiels dauert ein paar Minuten.",
+        "Try %lld of %lld": "Versuch %lld von %lld",
         "Steam needs you to sign in – its window is open.": "Steam möchte, dass du dich anmeldest – sein Fenster ist offen.",
         "Installing what the game needs from Windows. Only the first time.": "Installiert, was das Spiel von Windows braucht. Nur beim ersten Mal.",
         "Installing .NET, which this game needs. Only the first time.": "Installiert .NET, das dieses Spiel braucht. Nur beim ersten Mal.",
@@ -834,9 +895,23 @@ enum L10n {
         "Setting up …": "Wird eingerichtet …",
         "Only the first time.": "Nur beim ersten Mal.",
         "You'll be back in the library in a moment.": "Gleich bist du zurück in der Bibliothek.",
+        // Another company's launcher has the start (StarterWait, package 7).
+        "Waiting for %@ …": "Warte auf %@ …",
+        "%@ is asking something": "%@ fragt etwas",
+        "Answer in its window, then the game starts.": "Antworte in seinem Fenster, dann startet das Spiel.",
+        "%@ closed before the game started.": "%@ wurde beendet, bevor das Spiel gestartet ist.",
+        "%@ didn't start the game.": "%@ hat das Spiel nicht gestartet.",
+        "%@ closed before %@ started. Press Play to try again.": "%@ wurde beendet, bevor %@ gestartet ist. Drück noch einmal auf Spielen.",
+        "%@ hasn't started %@. Press Play to try again.": "%@ hat %@ nicht gestartet. Drück noch einmal auf Spielen.",
+        // A start that ended again right away, with nothing else said (EndedAgain).
+        "%@ ended again right away. Press “Play” once more.": "%@ hat sich gleich wieder beendet. Drück noch einmal auf „Spielen“.",
         "It doesn't run without the certificate.": "Ohne das Zertifikat läuft es nicht.",
+        "%@ opened a page": "%@ hat eine Seite geöffnet",
+        "Show page": "Seite zeigen",
         "macOS is asking for permission": "macOS fragt um Erlaubnis",
         "Answer with the mouse or trackpad.": "Antworte mit Maus oder Trackpad.",
+        "If macOS asks for permission at this first start, answer with the mouse or trackpad.":
+            "Falls macOS beim ersten Start um Erlaubnis fragt, antworte mit Maus oder Trackpad.",
         "The game is asking something": "Das Spiel fragt etwas",
         "Nightforge takes care of the rest.": "Nightforge kümmert sich um den Rest.",
         "Confirm": "Bestätigen",
@@ -845,55 +920,30 @@ enum L10n {
         "⌘⇥ brings it to the front. So it doesn't happen again: %@ in the game.": "⌘⇥ holt es nach vorn. Damit es nicht wieder passiert: im Spiel %@.",
         "⌘⇥ brings it to the front. So it doesn't happen again: “Borderless window” in the game.": "⌘⇥ holt es nach vorn. Damit es nicht wieder passiert: im Spiel „Randloses Fenster“.",
         "OK": "OK",
-        "Preparing shaders …": "Shader werden vorbereitet …",
         "Its window is open.": "Sein Fenster ist offen.",
-        "Saving your game …": "Spielstand wird gesichert …",
-        "The game is starting …": "Das Spiel startet …",
         "Some games take long the first time.": "Manche Spiele brauchen beim ersten Mal lange.",
         "Nightforge adds it only for its Windows games, not to your Mac.": "Nightforge trägt es nur für seine Windows-Spiele ein, nicht auf deinem Mac.",
         "Going back breaks nothing.": "Zurückgehen macht nichts kaputt.",
         "Steam keeps updating and starts the game afterwards.": "Steam aktualisiert weiter und startet das Spiel danach.",
-        "The update carries on once Steam can, your saves stay as they are.": "Das Update geht weiter, sobald Steam kann, deine Spielstände bleiben, wie sie sind.",
+        "The update carries on once Steam can. Your saves stay as they are.": "Das Update geht weiter, sobald Steam kann. Deine Spielstände bleiben, wie sie sind.",
         // A start Nightforge mends (LaunchRepair, board "Vorhang bei Fehlstart" B, 15.11.2026)
-        "One moment …": "Einen Moment …",
         "One more try …": "Noch ein Versuch …",
-        "One more try, another way …": "Noch ein Versuch, auf anderem Weg …",
         "That didn't work.": "Das hat nicht geklappt.",
-        "The game closed right away.": "Das Spiel ist gleich wieder zugegangen.",
-        "Nightforge found the cause and starts the game once more.": "Nightforge hat die Ursache gefunden und startet das Spiel noch einmal.",
-        "The game closed right away. Nightforge starts it once more.": "Das Spiel ist gleich wieder zugegangen. Nightforge startet es noch einmal.",
-        "Nightforge remembers what runs.": "Nightforge merkt sich, was läuft.",
-        "A piece of Windows, only this once.": "Ein Baustein von Windows, nur dieses eine Mal.",
-        "Nightforge takes a closer look and starts the game once more.": "Nightforge sieht genauer hin und startet das Spiel noch einmal.",
-        "Nightforge tried everything it knows. You'll be back in the library in a moment.":
-            "Nightforge hat alles versucht, was es kennt. Gleich bist du zurück in der Bibliothek.",
-        "Started": "Gestartet",
-        "Looked into it": "Nachgesehen",
-        "Looking into it": "Sieht nach",
-        "New try": "Neuer Versuch",
-        "Cause found": "Ursache gefunden",
-        "Starting again": "Startet noch einmal",
-        "Another way": "Anderer Weg",
-        "A piece was missing": "Ein Baustein fehlte",
-        "Getting it": "Wird geholt",
-        "Taking a closer look": "Sieht genauer hin",
-        "Tried everything": "Alles versucht",
+        "A game with an anti-cheat gets only one try.": "Ein Spiel mit Anti-Cheat bekommt nur einen Versuch.",
+        "Nightforge tries only one way here.": "Nightforge probiert hier nur einen Weg.",
         // The game's own error box under the curtain (board "Vorhang bei Fehlstart", way 1, 15.11.2026)
         "The game reports an error": "Das Spiel meldet einen Fehler",
+        "The game has crashed": "Das Spiel ist abgestürzt",
+        "Close its window – after that you'll see what you can do.": "Schließ das Fenster – danach siehst du, was du tun kannst.",
+        "After that you'll see what you can do.": "Danach siehst du, was du tun kannst.",
+        "Press OK – after that you'll see what you can do.": "Drück OK – danach siehst du, was du tun kannst.",
+        "Nightforge keeps the picture on while a game runs": "Nightforge lässt das Bild an, solange ein Spiel läuft",
         "Press OK – Nightforge takes care of the rest.": "Drück OK – Nightforge kümmert sich um den Rest.",
-        "%@ presses OK – Nightforge takes care of the rest.": "%@ drückt OK – Nightforge kümmert sich um den Rest.",
         // The question about a Windows root on the curtain (board "Vorhang bei Fehlstart", 15.11.2026)
         "%@ needs an older certificate": "%@ braucht ein älteres Zertifikat",
-        "At its start the game checks one of its files. It is signed with a certificate macOS no longer carries, but Windows does. Nightforge can add it for its Windows games – only there, not to your Mac.":
-            "Das Spiel prüft beim Start eine seiner Dateien. Sie ist mit einem Zertifikat signiert, das macOS nicht mehr führt, Windows aber schon. Nightforge kann es für seine Windows-Spiele eintragen – nur dort, nicht in deinem Mac.",
         "Add and Start": "Eintragen und starten",
         "Don't Add": "Nicht eintragen",
-        "The certificate is added. The game starts once more.": "Das Zertifikat ist eingetragen. Das Spiel startet noch einmal.",
         "The game doesn't start this way.": "Das Spiel startet so nicht.",
-        "It doesn't run without the certificate. Nightforge asks again next time.":
-            "Ohne das Zertifikat läuft es nicht. Nightforge fragt beim nächsten Mal wieder.",
-        "Certificate added": "Zertifikat eingetragen",
-        "Not added": "Nicht eingetragen",
         "First start with this graphics version: shaders are prepared, so it can take a minute. Next time it's quicker.":
             "Erster Start mit dieser Grafikversion: Shader werden vorbereitet, das kann eine Minute dauern. Beim nächsten Mal geht es schneller.",
         "Steam asks something before the game starts – answer it in its window.": "Steam fragt vor dem Start etwas – antworte in seinem Fenster.",
@@ -918,23 +968,20 @@ enum L10n {
         // Shortcuts
         "%@ is in Applications now – Spotlight finds it": "%@ ist jetzt in den Programmen – Spotlight findet es",
         "%@ couldn't be added to Applications: %@": "%@ konnte nicht zu den Programmen hinzugefügt werden: %@",
-        "In Applications – show it": "In den Programmen – zeigen",
-        "Add to Applications – Spotlight and Launchpad find it": "Zu den Programmen hinzufügen – Spotlight und Launchpad finden es",
+        "Show in Applications": "In den Programmen zeigen",
 
         // Welcome back
         "Welcome back": "Willkommen zurück",
-        "Starting …": "Wird gestartet …",
         "%@ isn't starting?": "%@ startet nicht?",
-        "It runs, but hasn't shown a picture yet. Some games take long the first time.":
-            "Es läuft, zeigt aber noch kein Bild. Manche Spiele brauchen beim ersten Mal lange.",
         "Keep Waiting": "Weiter warten",
         "%@ isn't answering": "%@ antwortet gerade nicht",
-        "Esc stops for now, the update carries on next time": "Esc hält an, das Update läuft beim nächsten Mal weiter",
-        "Stop for now, the update carries on next time": "Anhalten, das Update läuft beim nächsten Mal weiter",
+        "Esc stops for now – the update carries on next time": "Esc hält an – das Update läuft beim nächsten Mal weiter",
+        "Stop for now – the update carries on next time": "Anhalten – das Update läuft beim nächsten Mal weiter",
         "Esc takes you back to Nightforge": "Mit Esc zurück zu Nightforge",
         "Steam is asking something": "Steam fragt etwas",
         "Answer with the mouse or trackpad": "Antworten mit Maus oder Trackpad",
-        "Steam will show the licence once. After that, never again.": "Steam zeigt gleich einmal die Lizenz. Danach nie wieder.",
+        "To use the controller, allow it once: Settings › Controller": "Für den Controller einmal erlauben: Einstellungen › Controller",
+        "The controller answers here from Nightforge's next start, until then the mouse or trackpad": "Der Controller antwortet hier ab dem nächsten Start von Nightforge, bis dahin Maus oder Trackpad",
         "The licence, just once": "Einmal die Lizenz",
         "Steam only asks this at the first start.": "Steam fragt das nur beim ersten Start.",
         "How the game should start": "Wie das Spiel starten soll",
@@ -953,66 +1000,87 @@ enum L10n {
             "%@ – das Update kommt zuerst von %@, das Spiel startet danach von selbst.",
         "Steam is updating %@": "Steam aktualisiert %@",
         "The update of %@ isn't moving": "Das Update von %@ kommt nicht voran",
-        "%@ hasn't started yet. You can keep waiting or go back to Nightforge. Going back breaks nothing.":
-            "%@ ist noch nicht gestartet. Du kannst weiter warten oder zu Nightforge zurückgehen. Dabei geht nichts kaputt.",
-        "That can take a while. You can go back to Nightforge: Steam keeps updating and starts the game by itself afterwards.":
-            "Das kann dauern. Du kannst zu Nightforge zurückgehen: Steam aktualisiert weiter und startet das Spiel danach von selbst.",
-        "Steam hasn't got any further for a while. You can go back to Nightforge: the update carries on once Steam can, and your saves stay as they are.":
-            "Steam kommt seit einer Weile nicht weiter. Du kannst zu Nightforge zurückgehen: Das Update läuft weiter, sobald Steam kann, und deine Spielstände bleiben, wie sie sind.",
-        "Waiting for the first picture …": "Warte auf das erste Bild …",
-        "The game is asking something – %@ confirms, %@ cancels, or use the mouse.": "Das Spiel fragt etwas – %@ bestätigt, %@ bricht ab, oder nimm die Maus.",
         "This question needs the pointer": "Diese Frage braucht den Zeiger",
-        "Use the touchpad as a mouse, or the right stick and R2.": "Nimm das Touchpad als Maus, oder rechten Stick und R2.",
-        "The game is asking something – answer it with the mouse or trackpad.": "Das Spiel fragt etwas – antworte mit Maus oder Trackpad.",
-        "macOS is asking for permission – answer it with the mouse or trackpad.": "macOS fragt um Erlaubnis – antworte mit Maus oder Trackpad.",
-        "macOS still has a question open.": "macOS hat noch eine Frage offen.",
-        "Preparing shaders for the first start …": "Shader werden beim ersten Start vorbereitet …",
+        "Use the touchpad as a mouse, or the right stick and the right trigger.": "Nimm das Touchpad als Maus, oder den rechten Stick und den rechten Trigger.",
         "Full Screen": "Vollbild",
         "Console mode?": "Konsolenmodus?",
+        "A TV is connected. Nightforge fills the screen and keeps the Dock away while you play.":
+            "Ein Fernseher ist verbunden. Nightforge füllt den Bildschirm und hält das Dock beim Spielen fern.",
+        "4K at %@ Hz": "4K mit %@ Hz",
+        "Can you see the picture?": "Siehst du das Bild?",
+        "The TV now shows %@. Without an answer, the old picture is back in %@ seconds.":
+            "Der Fernseher zeigt jetzt %@. Ohne Antwort ist in %@ Sekunden das alte Bild zurück.",
+        "Old Picture": "Altes Bild",
+        "Yes": "Ja",
+        "Sound from the TV": "Ton vom Fernseher",
+        "Also when headphones were chosen. Afterwards your own output is back.":
+            "Auch wenn Kopfhörer gewählt waren. Danach gilt wieder dein Ausgang.",
+        "Automatic on a TV": "Am Fernseher automatisch",
+        "Starts without asking once a TV is connected.":
+            "Startet ohne Nachfrage, sobald ein Fernseher verbunden ist.",
+        "Also in Steam's windows?": "Auch in Steams Fenstern?",
+        "So the controller can click there, it needs the Accessibility permission once. You give it with the mouse or trackpad.":
+            "Damit der Controller dort klicken kann, braucht es einmal die Erlaubnis „Bedienungshilfen“. Die gibst du mit Maus oder Trackpad.",
+        "How should it start?": "Wie soll es starten?",
+        "The next start takes it. It stays for this game until you change it here.":
+            "Der nächste Start nimmt sie. Sie gilt für dieses Spiel, bis du sie hier änderst.",
+        "Launch option": "Startoption",
+        "Choose": "Wählen",
         "Nightforge fills the screen and keeps the Dock away while you play, too.": "Nightforge füllt den Bildschirm und hält das Dock auch beim Spielen fern.",
         "Console Mode": "Konsolenmodus",
         "Leave Console Mode": "Konsolenmodus beenden",
         "Console mode": "Konsolenmodus",
         "Full screen on every screen, the Dock stays away while you play.": "Vollbild auf jedem Bildschirm, das Dock bleibt beim Spielen weg.",
-        "Console mode on. Leave it from the small menu at the top right.": "Konsolenmodus an. Beenden im kleinen Menü oben rechts.",
+        "Console mode on. The way back is under Power.": "Konsolenmodus an. Zurück geht es über Ein/Aus.",
         "Console mode off.": "Konsolenmodus aus.",
         "Not Now": "Nicht jetzt",
-        "Nightforge waits here until you're done.": "Nightforge wartet hier, bis du fertig bist.",
-        "Back to Nightforge …": "Zurück zu Nightforge …",
         "Sound now comes from %@": "Ton kommt jetzt aus %@",
         "The game plays its sound on %@ until it starts again.": "Das Spiel spielt seinen Ton bis zum nächsten Start über %@.",
         "Continue Playing": "Weiterspielen",
         "Restart Game": "Spiel neu starten",
         "Controller connected": "Controller verbunden",
         "Controller connected after the start": "Controller nach dem Start verbunden",
-        "%@ may only find it after a restart – the overlay offers one.": "%@ erkennt ihn vielleicht erst nach einem Neustart – das Overlay bietet ihn an.",
+        "%@ may only find it after a restart. Nightforge's menu in the game offers one.": "%@ erkennt ihn vielleicht erst nach einem Neustart. Nightforges Menü im Spiel bietet ihn an.",
         "Some games only look for controllers when they start. A restart takes about a minute; your progress stays where the game saves it.":
             "Manche Spiele suchen Controller nur beim Start. Ein Neustart dauert etwa eine Minute, dein Fortschritt bleibt, wo das Spiel ihn speichert.",
         "Quit Game": "Spiel beenden",
         "Go to Nightforge": "Zu Nightforge",
         "Paused": "Pausiert",
-        "Keeps running": "Läuft weiter",
+        "The game keeps running.": "Das Spiel läuft weiter.",
+        "Volume": "Lautstärke",
+        "Sound off": "Ton aus",
+        "Applies from the next start.": "Gilt ab dem nächsten Start.",
+        "In games with anti-cheat, from the next start.": "Bei Spielen mit Anti-Cheat ab dem nächsten Start.",
+        "FPS now, everything else from the next start.": "FPS sofort, alles Weitere ab dem nächsten Start.",
+        "Shows up once you continue playing.": "Zeigt sich, sobald du weiterspielst.",
+        "FPS once you continue, the rest from the next start.": "FPS beim Weiterspielen, der Rest ab dem nächsten Start.",
+        "Goes away once you continue playing.": "Verschwindet, sobald du weiterspielst.",
+        "Screenshot": "Bildschirmfoto",
+        "Saved in “%@”": "Gespeichert in „%@“",
+        "No picture of the game to take right now.": "Gerade ist kein Bild des Spiels zu sehen.",
+        "The screenshot didn't work.": "Das Bildschirmfoto hat nicht geklappt.",
+        "Current download": "Download",
+        "%@ left": "noch %@",
+        "%ld more": "%ld weitere",
         "This game still gets your controller input.": "Dieses Spiel bekommt deine Eingaben weiter.",
         "Quit %@?": "%@ beenden?",
         "What wasn't saved is lost. A game that no longer responds ends as well.":
             "Was nicht gespeichert ist, geht verloren. Auch ein Spiel, das nicht mehr reagiert, wird beendet.",
         "Quitting %@ …": "%@ wird beendet …",
-        "Hold: this menu": "Halten: dieses Menü",
         "Both sticks pressed": "Beide Sticks gedrückt",
         "In a game": "Im Spiel",
         "Keyboard": "Tastatur",
-        "%@ %@ type": "%@ %@ tippen",
-        "%@ delete": "%@ löschen",
-        "%@ space": "%@ Leerzeichen",
-        "%@ to the games": "%@ zu den Spielen",
-        "%@ back": "%@ zurück",
+        "Type": "Tippen",
+        "Delete": "Löschen",
+        "Space bar": "Leerzeichen",
+        "To the Games": "Zu den Spielen",
         "%@ connected": "%@ verbunden",
         "%@ disconnected": "%@ getrennt",
         "Turn it on again to carry on.": "Schalte ihn wieder ein, dann geht es weiter.",
-        "%@: battery at %ld %%": "%@: Akku bei %ld %%",
+        "%@: battery at %ld%%": "%@: Akku bei %ld %%",
         "Time to charge it soon.": "Bald aufladen.",
-        "Press both sticks and hold them for 2 seconds: Nightforge's menu comes over the game – continue, quit the game (also one that hangs) or go to Nightforge.":
-            "Beide Sticks drücken und 2 Sekunden halten: Nightforges Menü kommt über das Spiel – weiterspielen, das Spiel beenden (auch wenn es hängt) oder zu Nightforge.",
+        "Press both sticks and hold them for 2 seconds: continue, quit the game (also one that hangs) or go to Nightforge.":
+            "Beide Sticks drücken und 2 Sekunden halten: weiterspielen, das Spiel beenden (auch wenn es hängt) oder zu Nightforge.",
         "%@ this time · %@ in total": "%@ diesmal · %@ insgesamt",
         "How did it run?": "Wie lief es?",
         "Ran well": "Lief gut",
@@ -1024,7 +1092,7 @@ enum L10n {
         "Graphics glitches": "Grafikfehler",
         "Sound": "Ton",
         "Thanks – noted on this Mac. It shapes how Nightforge rates the game for you.":
-            "Danke – auf diesem Mac vermerkt. Es fließt in Nightforges Bewertung des Spiels für dich ein.",
+            "Danke – auf diesem Mac notiert. Es fließt in Nightforges Bewertung des Spiels für dich ein.",
         "Play Again": "Nochmal spielen",
         "Done": "Fertig",
         "You said it runs well.": "Du hast gesagt, es läuft gut.",
@@ -1034,12 +1102,44 @@ enum L10n {
         // Update & Play
         "Update & Play · %@": "Aktualisieren & spielen · %@",
         "Update & Play": "Aktualisieren & spielen",
-        "Updating … %ld %%": "Aktualisiert … %ld %%",
+        "Updating … %ld%%": "Aktualisiert … %ld %%",
         "Steam updates the game first – it starts by itself when the update is done.": "Steam aktualisiert das Spiel zuerst – es startet von selbst, sobald das Update fertig ist.",
-        "%@ – Steam updates the game first, it starts by itself when the update is done.":
-            "%@ – Steam aktualisiert das Spiel zuerst, es startet von selbst, sobald das Update fertig ist.",
-        "An update is waiting – Steam downloads it before the game starts": "Ein Update wartet – Steam lädt es, bevor das Spiel startet",
+        "%@ – Steam updates the game first. It starts by itself when the update is done.":
+            "%@ – Steam aktualisiert das Spiel zuerst. Es startet von selbst, sobald das Update fertig ist.",
+        "An update is waiting": "Ein Update wartet",
         "Installed, update waiting": "Installiert, Update wartet",
+        "Installed, updating": "Installiert, wird aktualisiert",
+
+        // The updates' ring and list (UpdatesPanel)
+        "Updates": "Updates",
+        "Updates – loading: %ld, waiting: %ld": "Updates – lädt: %ld, wartet: %ld",
+        "Steam loads one after the other": "Steam lädt nacheinander",
+        "Waiting": "Warten",
+        "waiting": "wartet",
+
+        // Update: it only loads (PlayerUpdates)
+        "Update · %@": "Aktualisieren · %@",
+        "Update": "Aktualisieren",
+        "Updating · %ld%%": "Wird aktualisiert · %ld %%",
+        "Update waiting": "Update wartet",
+        "Press again to play once it's done.": "Noch einmal drücken: startet danach.",
+        "%@ starts after its update": "%@ startet nach dem Update",
+        "Starts afterwards. Press again to take that back.": "Startet danach. Noch einmal drücken nimmt es zurück.",
+        "Waiting for Steam.": "Wartet auf Steam.",
+        "%@ is loading something else first.": "%@ lädt zuerst noch etwas anderes.",
+        "Loads once the game being moved has arrived.": "Lädt, sobald das Spiel fertig verschoben ist.",
+        "Loads once the running game is closed.": "Lädt, sobald das laufende Spiel beendet ist.",
+        "Loads once Steam for Mac is done.": "Lädt, sobald Steam für Mac fertig ist.",
+        "%@ can't be reached. “Play” starts it without the update.": "%@ ist nicht erreichbar. „Spielen“ startet es ohne das Update.",
+        "Steam wants you to sign in again. “Update & Play” takes you there.": "Steam will eine neue Anmeldung. „Aktualisieren & spielen“ führt dich hin.",
+        "Steam didn't load the update by itself. “Update & Play” loads it right before the start.":
+            "Steam hat das Update nicht von selbst geladen. „Aktualisieren & spielen“ lädt es direkt vor dem Start.",
+        "Steam has too little space for the update of %@. %@ is free – make some room, then press Update again.":
+            "Steam hat zu wenig Platz für das Update von %@. Frei sind %@ – mach etwas Platz und drück dann noch einmal auf Aktualisieren.",
+        "There isn't enough space for the update of %@: it needs %@, %@ is free.": "Für das Update von %@ ist zu wenig Platz: Es braucht %@, frei sind %@.",
+        "The update of %@ stopped: %@. Press Update to carry on where it stopped.":
+            "Das Update von %@ wurde unterbrochen: %@. Drück auf Aktualisieren, dann geht es dort weiter.",
+        "The add-on %@ didn't update: %@": "Der Zusatzinhalt %@ wurde nicht aktualisiert: %@",
 
         // Downloads
         "Nightforge is downloading %@": "Nightforge lädt %@",
@@ -1066,7 +1166,7 @@ enum L10n {
         "%@ finished: %@ while the display was off.": "%1$@ ist fertig: %2$@, während der Bildschirm aus war.",
         "%@ finished while the display was off.": "%@ ist fertig geworden, während der Bildschirm aus war.",
         "Paused – not enough space": "Pausiert – zu wenig Platz",
-        "%ld %% of %@": "%ld %% von %@",
+        "%ld%% of %@": "%ld %% von %@",
         "just now": "gerade eben",
         "Preparing …": "Wird vorbereitet …",
         "%@ · %@ left": "%@ · noch %@",
@@ -1078,12 +1178,16 @@ enum L10n {
         "Quit the game first – it's using them.": "Beende zuerst das Spiel – es nutzt sie gerade.",
         "Remove Nightforge Completely …": "Nightforge komplett entfernen …",
         "Which save do you want to play on?": "Mit welchem Spielstand willst du weiterspielen?",
-        "Connect %@ to Play": "Schließe %@ an, um zu spielen",
+        "Connect %@ to Play": "Schließ %@ an, um zu spielen",
         "%@ has saves from both its Windows and its Mac version, and they're different.":
             "%@ hat Spielstände von der Windows- und von der Mac-Version, und sie sind verschieden.",
         "Newer": "Neuer",
         "Taking the newer one keeps this version's save as a backup in Nightforge's Backups folder.":
             "Nimmst du den neueren, bleibt der Spielstand dieser Version als Sicherung in Nightforges Ordner „Backups“.",
+        "Taking the other version's keeps this version's save as a backup in Nightforge's Backups folder.":
+            "Nimmst du den der anderen Version, bleibt der Spielstand dieser Version als Sicherung in Nightforges Ordner „Backups“.",
+        "The saves of the other version couldn't be copied, maybe there is no room left. %@ starts without them, and the next start tries again.":
+            "Die Spielstände der anderen Version ließen sich nicht kopieren, vielleicht ist kein Platz mehr frei. %@ startet ohne sie, beim nächsten Start versucht Nightforge es noch einmal.",
         "The newer save couldn't be copied over (%@). %@ starts with its own.":
             "Der neuere Spielstand ließ sich nicht übernehmen (%@). %@ startet mit seinem eigenen.",
         "The newer save was copied over only in part (%@). The saves from before are in %@.":
@@ -1098,8 +1202,8 @@ enum L10n {
         "Not everything could be deleted (%@). The rest is still there – try again, or delete it in Finder.":
             "Nicht alles ließ sich löschen (%@). Der Rest ist noch da – versuch es noch einmal oder lösch ihn im Finder.",
         "Measuring …": "Wird gemessen …",
-        "Deletes the game engine, the Windows environment with its games, the caches and the settings. Saves that are only on this Mac are copied to Documents first.":
-            "Löscht die Spiel-Engine, die Windows-Umgebung mit ihren Spielen, die Caches und die Einstellungen. Spielstände, die nur auf diesem Mac liegen, werden vorher nach „Dokumente“ kopiert.",
+        "Deletes the engine, the Windows environment with its games, caches and settings. Saves only on this Mac are copied to Documents first.":
+            "Löscht Engine, Windows-Umgebung mit ihren Spielen, Caches und Einstellungen. Spielstände nur auf diesem Mac kommen vorher nach „Dokumente“.",
         "Remove Nightforge completely?": "Nightforge komplett entfernen?",
         "Remove Everything": "Alles entfernen",
         "Nothing was removed": "Nichts wurde entfernt",
@@ -1123,14 +1227,17 @@ enum L10n {
         "Looking up how each one runs on this Mac …": "Nightforge schaut nach, wie jedes davon auf diesem Mac läuft …",
         "Skip": "Überspringen",
         "Your library on this Mac": "Deine Bibliothek auf diesem Mac",
-        "%ld of your 1 game runs here": "%ld von deinem 1 Spiel läuft hier",
+        "Your game runs here": "Dein Spiel läuft hier",
+        "1 of your %ld games runs here": "1 deiner %ld Spiele läuft hier",
         "%ld of your %ld games run here": "%ld deiner %ld Spiele laufen hier",
         "Tested by Nightforge, a Mac version, or it started fine here.": "Von Nightforge getestet, eine Mac-Version oder hier schon gut gestartet.",
-        "Nightforge applies what they need by itself, at every start.": "Nightforge wendet bei jedem Start selbst an, was sie brauchen.",
+        "Nightforge applies what's needed by itself, at every start.": "Nightforge wendet bei jedem Start selbst an, was nötig ist.",
         "Nobody has tried them on a Mac with Nightforge yet – most still run. The first start tells, and Nightforge remembers what works.":
             "Noch niemand hat sie mit Nightforge auf dem Mac probiert – die meisten laufen trotzdem. Der erste Start zeigt es, und Nightforge merkt sich, was funktioniert.",
-        "Their anti-cheat needs Windows itself – %ld of them play on GeForce Now instead.": "Ihr Anti-Cheat braucht Windows selbst – %ld davon laufen stattdessen auf GeForce Now.",
-        "Their anti-cheat needs Windows itself.": "Ihr Anti-Cheat braucht Windows selbst.",
+        "The anti-cheat needs Windows itself – 1 plays on GeForce Now instead.":
+            "Der Anti-Cheat braucht Windows selbst – 1 läuft stattdessen über GeForce Now.",
+        "The anti-cheat needs Windows itself – %ld play on GeForce Now instead.": "Der Anti-Cheat braucht Windows selbst – %ld laufen stattdessen über GeForce Now.",
+        "The anti-cheat needs Windows itself.": "Der Anti-Cheat braucht Windows selbst.",
         "1 needs a VR headset.": "1 braucht eine VR-Brille.",
         "%ld need a VR headset.": "%ld brauchen eine VR-Brille.",
         "Let's Play": "Los geht's",
@@ -1139,11 +1246,12 @@ enum L10n {
         "Show the First Start Again": "Ersten Start noch einmal zeigen",
 
         // Battery
-        "Save battery when unplugged": "Akku sparen ohne Netzteil",
-        "On battery, games are capped at 30 FPS so the battery lasts longer. Plugged in, everything runs at full speed. Takes effect at the next game start.":
-            "Im Akkubetrieb laufen Spiele mit höchstens 30 FPS, damit der Akku länger hält. Am Netzteil läuft alles mit voller Geschwindigkeit. Gilt ab dem nächsten Spielstart.",
+        "Save battery": "Akku sparen",
+        "On battery, games run at 30 FPS at most. Takes effect at the next game start.":
+            "Im Akkubetrieb laufen Spiele mit höchstens 30 FPS. Gilt ab dem nächsten Spielstart.",
         "On battery – games are capped at 30 FPS to last longer": "Im Akkubetrieb – Spiele laufen mit höchstens 30 FPS, damit der Akku länger hält",
-        "On battery – “Save battery when unplugged” in Settings caps games at 30 FPS": "Im Akkubetrieb – „Akku sparen ohne Netzteil“ in den Einstellungen begrenzt Spiele auf 30 FPS",
+        "On battery – “Save battery” in Settings caps games at 30 FPS":
+            "Im Akkubetrieb – „Akku sparen“ in den Einstellungen begrenzt Spiele auf 30 FPS",
         "On battery: games are capped at 30 FPS to last longer.": "Im Akkubetrieb: Spiele laufen mit höchstens 30 FPS, damit der Akku länger hält.",
 
         // Cloud saves
@@ -1184,16 +1292,19 @@ enum L10n {
         "Fastest": "Am schnellsten",
         "Most compatible": "Am verträglichsten",
         "Custom": "Eigene",
-        "What the profile for this game says and what Nightforge learns while you play – the best choice for most games.":
-            "Was das Profil für dieses Spiel sagt und was Nightforge beim Spielen lernt – für die meisten Spiele das Beste.",
+        "Fits graphics and frame rate to the game and your display.":
+            "Passt Grafik und Bildrate an das Spiel und deinen Bildschirm an.",
         "MetalFX sharpness where the game can use it, and an even frame rate that fits your display (60 FPS on a 120 Hz screen).":
             "MetalFX-Schärfe, wo das Spiel sie nutzen kann, und eine gleichmäßige Bildrate passend zum Display (60 FPS auf einem 120-Hz-Bildschirm).",
-        "The highest frame rate: MetalFX upscaling, no frame limit.": "Die höchste Bildrate: MetalFX-Hochskalierung, kein FPS-Limit.",
-        "The slower, safest graphics path: no MetalFX, 60 FPS. For games that crash or show a black screen.":
-            "Der langsamere, sicherste Grafikweg: ohne MetalFX, 60 FPS. Für Spiele, die abstürzen oder schwarz bleiben.",
-        "Custom: your own choice in the expert options below.": "Eigene: deine eigene Wahl in den Expertenoptionen darunter.",
+        "The highest frame rate, without a limit. For shooters and fast games.":
+            "Höchste Bildrate ohne Begrenzung. Für Shooter und schnelle Spiele.",
+        "Open options …": "Optionen öffnen …",
+        "Your settings were moved to the new graphics choice.": "Deine Grafik-Einstellungen wurden in die neue Wahl übernommen.",
+        "The safest graphics, but slower: no MetalFX, 60 FPS. For games that crash or show a black screen.":
+            "Die sicherste Grafik, dafür langsamer: ohne MetalFX, 60 FPS. Für Spiele, die abstürzen oder schwarz bleiben.",
+        "Custom: your own choice under “Advanced”.": "Eigene: deine Wahl unter „Erweitert“.",
         "recommended": "empfohlen",
-        "Expert options": "Expertenoptionen",
+        "Progress": "Fortschritt",
         "Expanded": "Aufgeklappt",
         "Collapsed": "Zugeklappt",
         "Graphics layer": "Grafikweg",
@@ -1212,9 +1323,9 @@ enum L10n {
 
         // "Most compatible" after a failed start and in "Welcome back"
         "Try “Most compatible”": "„Am verträglichsten“ versuchen",
-        "Starts it the slower, safest way – no MetalFX, 60 FPS, the safest graphics first – and keeps that for this game. Change it any time in its options.":
-            "Startet es auf dem langsameren, sichersten Weg – ohne MetalFX, mit 60 FPS, die sicherste Grafik zuerst – und bleibt dabei für dieses Spiel. Ändern kannst du das jederzeit in seinen Optionen.",
-        "Use “Most compatible” next time": "Nächstes Mal „Am verträglichsten“",
+        "Starts it with the safest graphics, but slower: no MetalFX, 60 FPS. The game keeps that; change it any time in its options.":
+            "Startet es mit der sichersten Grafik, dafür langsamer: ohne MetalFX, 60 FPS. Das Spiel bleibt dabei; ändern kannst du es jederzeit in seinen Optionen.",
+        "Use “Most compatible” Next Time": "Nächstes Mal „Am verträglichsten“",
         "Thanks – noted on this Mac. Next time it starts with “Most compatible”; change it any time in its options.":
             "Danke – auf diesem Mac notiert. Nächstes Mal startet es mit „Am verträglichsten“; ändern kannst du das jederzeit in seinen Optionen.",
 
@@ -1230,7 +1341,7 @@ enum L10n {
         "%ld hidden": "%ld ausgeblendet",
         "Games you hid from your library": "Spiele, die du aus der Bibliothek ausgeblendet hast",
         "No games match these filters": "Keine Spiele passen zu diesen Filtern",
-        "Clear filters": "Filter zurücksetzen",
+        "Clear Filters": "Filter zurücksetzen",
         "Store, filters and search back to the start – the order stays": "Store, Filter und Suche zurück auf Anfang – die Sortierung bleibt",
 
         // The library's row: store, order, filters (LibraryFilterRow)
@@ -1249,7 +1360,7 @@ enum L10n {
         "Remove this filter": "Diesen Filter entfernen",
         "Remove filter %@": "Filter %@ entfernen",
         "Games in several stores count in each.": "Spiele in mehreren Stores zählen bei jedem.",
-        "The search finds all %ld games – filters and store rest until you clear it.": "Die Suche findet alle %ld Spiele – Filter und Store ruhen, bis du sie leerst.",
+        "The search covers your whole library – filters and store rest until you clear it.": "Die Suche geht über die ganze Bibliothek – Filter und Store ruhen, bis du sie leerst.",
 
         // A game's page: about the game (GameAbout)
         "About the game": "Über das Spiel",
@@ -1271,6 +1382,7 @@ enum L10n {
         "Details from %@ – the same game there.": "Angaben von %@ – dasselbe Spiel dort.",
         "Pictures": "Bilder",
         "Show big": "Groß zeigen",
+        "1 more picture": "1 weiteres Bild",
         "%ld more pictures": "%ld weitere Bilder",
         "Screenshot %ld": "Bild %ld",
         "Screenshot %ld of %ld": "Bild %ld von %ld",
@@ -1327,20 +1439,21 @@ enum L10n {
         "Hidden games": "Ausgeblendete Spiele",
         "Hide": "Ausblenden",
         "Show": "Einblenden",
-        "Hide from library (H)": "Aus der Bibliothek ausblenden (H)",
-        "Show in library again (H)": "Wieder in der Bibliothek zeigen (H)",
-        "Pin to Home – stays on the rail (P)": "An die Startseite heften – bleibt in der Leiste (P)",
-        "Unpin from Home (P)": "Von der Startseite lösen (P)",
         "Pinned to Home": "An die Startseite geheftet",
         "Pin to Home": "An die Startseite heften",
         "Remove from Home": "Von der Startseite nehmen",
         "%@ is off Home until you play it again": "%@ ist von der Startseite, bis du es wieder spielst",
         "Unpin from Home": "Von der Startseite lösen",
-        "Hide from library": "Aus der Bibliothek ausblenden",
-        "Show in library again": "Wieder in der Bibliothek zeigen",
+        "Hide from Library": "Aus der Bibliothek ausblenden",
+        "Show in Library Again": "Wieder in der Bibliothek zeigen",
         "Quick menu": "Schnellmenü",
         "Hold: Quick menu": "Halten: Schnellmenü",
-        "Options · Hold: Quick menu": "Optionen · Halten: Schnellmenü",
+        "Hold: A–Z": "Halten: A–Z",
+        "Hold: Settings": "Halten: Einstellungen",
+        "Keep games up to date": "Spiele aktuell halten",
+        "Updates from Steam, Epic and GOG load while Nightforge is open and the Mac is plugged in. They wait while you play or download, and on a hotspot.":
+            "Updates von Steam, Epic und GOG laden am Netzteil, solange Nightforge offen ist. Beim Spielen, bei Downloads und am Hotspot warten sie.",
+        "%@ was updated": "%@ wurde aktualisiert",
         "Play Later": "Später spielen",
         "Add to Play Later": "Zu „Später spielen“ hinzufügen",
         "Remove from Play Later": "Aus „Später spielen“ entfernen",
@@ -1378,7 +1491,8 @@ enum L10n {
 
         // Epic Games
         "Couldn't reach Epic Games": "Epic Games nicht erreichbar",
-        "legendary stopped (code %d)": "legendary hat aufgehört (Code %d)",
+        "signing in to Epic Games didn't work": "die Anmeldung bei Epic Games hat nicht geklappt",
+        "another Epic download is still running": "ein anderer Epic-Download läuft noch",
         "Epic Games didn't give the launch details for %@.": "Epic Games hat die Startdaten für %@ nicht geliefert.",
         "Signing in to Epic Games …": "Bei Epic Games anmelden …",
         "Getting your save …": "Spielstand wird geholt …",
@@ -1388,12 +1502,11 @@ enum L10n {
             "Dein neuester Spielstand kommt zuerst aus Epics Cloud – so spielst du dort weiter, wo du aufgehört hast.",
         "Epic Games support isn't in the component list yet. Check your internet connection and try again.":
             "Epic Games fehlt noch in der Komponentenliste. Prüfe deine Internetverbindung und versuch es noch einmal.",
-        "Epic Games didn't accept the sign-in (%@). Please try again.": "Epic Games hat die Anmeldung nicht angenommen (%@). Bitte versuch es noch einmal.",
         "Epic Games didn't accept the sign-in. Please try again.": "Epic Games hat die Anmeldung nicht angenommen. Bitte versuch es noch einmal.",
         "The download of %@ stopped: %@. Download it again to carry on where it stopped.":
             "Der Download von %@ hat aufgehört: %@. Lade es noch einmal – es geht dort weiter, wo es aufgehört hat.",
-        "Nightforge's engine isn't installed yet. Open Settings › Stores, or restart Nightforge to set it up.":
-            "Nightforges Engine ist noch nicht installiert. Öffne Einstellungen › Stores oder starte Nightforge neu, damit es sie einrichtet.",
+        "Nightforge's engine isn't installed yet. Restart Nightforge, or set up Steam under “Launchers” in Settings.":
+            "Nightforges Engine ist noch nicht installiert. Starte Nightforge neu, oder richte unter „Launcher“ in den Einstellungen Steam ein.",
         "%@ couldn't start: %@": "%@ konnte nicht starten: %@",
         "Epic Games is connected – your games are in the library": "Epic Games ist verbunden – deine Spiele sind in der Bibliothek",
         "From %@": "Von %@",
@@ -1403,13 +1516,20 @@ enum L10n {
         "No %@ cloud saves for this game – its saves are on this Mac.": "Keine %@-Cloud für dieses Spiel – seine Spielstände sind auf diesem Mac.",
         "%@ couldn't take your save just now. It's safe on this Mac and goes up after your next session.":
             "%@ konnte deinen Spielstand gerade nicht annehmen. Er ist sicher auf diesem Mac und geht nach deiner nächsten Runde hoch.",
-        "Games from every connected store show up together. Nightforge downloads and starts Epic and GOG games itself – no Epic launcher, no GOG Galaxy. You sign in in the store's own window; Nightforge never sees your login.":
-            "Spiele aus allen verbundenen Stores stehen zusammen in der Bibliothek. Epic- und GOG-Spiele lädt und startet Nightforge selbst – ohne Epic-Launcher und ohne GOG Galaxy. Du meldest dich im eigenen Fenster des Stores an; Nightforge sieht deine Anmeldedaten nie.",
+        "Nightforge downloads and starts Epic and GOG games itself. It never sees your login.":
+            "Epic- und GOG-Spiele lädt und startet Nightforge selbst. Deine Anmeldedaten sieht es nie.",
         "Try Again": "Erneut versuchen",
         "Disconnect": "Trennen",
         "Waiting for sign-in …": "Warte auf Anmeldung …",
         "Epic Games signed you out – sign in again to play %@": "Epic Games hat dich abgemeldet – melde dich wieder an, um %@ zu spielen",
         "Sign In Again": "Erneut anmelden",
+        // Epic's sign-in that didn't work, by legendary's log (EpicSignIn.refusal, 25.12.2026)
+        "Epic Games wants you to confirm something first, new privacy terms for example. Sign in at epicgames.com in a browser and confirm it, then sign in here again.":
+            "Epic Games möchte zuerst etwas von dir bestätigt haben, zum Beispiel neue Datenschutzregeln. Melde dich im Browser auf epicgames.com an und bestätige es, dann melde dich hier noch einmal an.",
+        "Epic Games couldn't be reached. Check your internet connection, then sign in again.":
+            "Epic Games war nicht erreichbar. Prüfe deine Internetverbindung und melde dich dann noch einmal an.",
+        "Signing in to Epic Games isn't working at the moment, and the fault is with Epic. Please try again later.":
+            "Die Anmeldung bei Epic Games ist gerade gestört, der Fehler liegt bei Epic. Bitte versuch es später noch einmal.",
         // Sync status per store (7.5)
         "Updating %@ …": "%@ wird aktualisiert …",
         "%@ – your %@ games show up as soon as it answers.": "%@ – deine Spiele von %@ erscheinen, sobald es antwortet.",
@@ -1417,8 +1537,8 @@ enum L10n {
         "%@ signed you out – your games stay here. Sign in again to download and to play online.":
             "%@ hat dich abgemeldet – deine Spiele bleiben hier. Melde dich wieder an, um zu laden und online zu spielen.",
         "Epic Games doesn't approve it for offline play – it needs internet.": "Epic Games gibt es nicht für Offline-Spiel frei – es braucht Internet.",
-        "Epic Games signed you out: sign in again in Settings › Stores, then it starts offline too.":
-            "Epic Games hat dich abgemeldet: Melde dich unter Einstellungen › Stores wieder an, dann startet es auch offline.",
+        "Epic Games signed you out: sign in again under “Launchers” in Settings, then it starts offline too.":
+            "Epic Games hat dich abgemeldet: Melde dich unter „Launcher“ in den Einstellungen wieder an, dann startet es auch offline.",
         "This removes the game from your Mac and frees %@. It stays in your %@ library, so you can download it again any time. Saves in its cloud are kept.":
             "Das entfernt das Spiel von deinem Mac und gibt %@ frei. Es bleibt in deiner Bibliothek bei %@, du kannst es jederzeit wieder laden. Spielstände in dessen Cloud bleiben erhalten.",
         // Epic: Update & Play
@@ -1427,12 +1547,11 @@ enum L10n {
         "Epic Games can't be reached – %@ starts without its update.": "Epic Games ist nicht erreichbar – %@ startet ohne das Update.",
         "Another Epic download is running – %@ starts now and updates next time.":
             "Ein anderer Epic-Download läuft – %@ startet jetzt und wird beim nächsten Mal aktualisiert.",
-        "The update of %@ stopped: %@. Press Play again to carry on where it stopped.":
-            "Das Update von %@ wurde unterbrochen: %@. Drück noch einmal auf Spielen, dann geht es dort weiter.",
-        "An update is waiting – it comes from %@ before the game starts": "Ein Update wartet – es kommt von %@, bevor das Spiel startet",
+        "The update of %@ stopped: %@. Start the game again to carry on where it stopped.":
+            "Das Update von %@ wurde unterbrochen: %@. Starte das Spiel noch einmal, dann geht es dort weiter.",
         // Epic: add-ons (DLCs)
-        "The add-on %@ didn't download: %@. Its game is ready – the add-on follows with its next Update & Play.":
-            "Der Zusatzinhalt %@ wurde nicht geladen: %@. Das Spiel ist bereit – der Zusatzinhalt kommt mit dem nächsten „Aktualisieren & spielen“.",
+        "The add-on %@ didn't download: %@. Its game is ready – the add-on follows with the next update.":
+            "Der Zusatzinhalt %@ wurde nicht geladen: %@. Das Spiel ist bereit – der Zusatzinhalt kommt mit dem nächsten Update.",
         "The add-on %@ didn't update (%@) – %@ starts without it and tries again next time.":
             "Der Zusatzinhalt %@ wurde nicht aktualisiert (%@) – %@ startet ohne ihn und versucht es beim nächsten Mal wieder.",
         "Your add-on: %@ – it downloads and updates with the game.": "Dein Zusatzinhalt: %@ – er wird mit dem Spiel geladen und aktualisiert.",
@@ -1446,11 +1565,11 @@ enum L10n {
             "%@ läuft noch oder hängt. Beende es zuerst und drück dann noch einmal auf Spielen.",
         "Make room – these haven't been played for a while. They stay in your store's library, and saves in its cloud are kept.":
             "Platz schaffen – diese wurden länger nicht gespielt. Sie bleiben in der Bibliothek ihres Stores, Spielstände in dessen Cloud bleiben erhalten.",
-        "There's still not enough space: %@ needs %@, your Mac has %@ free.": "Noch immer zu wenig Platz: %@ braucht %@, dein Mac hat %@ frei.",
+        "There's still not enough space: %@ needs %@, %@ is free.": "Noch immer zu wenig Platz: %@ braucht %@, frei sind %@.",
         // A game from several stores, one card
         "Start through": "Starten über",
         "Saves stay with each store.": "Spielstände bleiben beim jeweiligen Store.",
-        "Downloading from %@ … %ld %%": "Wird von %@ geladen … %ld %%",
+        "Downloading from %@ … %ld%%": "Wird von %@ geladen … %ld %%",
         "Preparing the download from %@ …": "Download von %@ wird vorbereitet …",
         "%@ and %@": "%@ und %@",
 
@@ -1477,9 +1596,10 @@ enum L10n {
             "Nicht alle Windows-Bausteine für %@ ließen sich einrichten (%@). Es startet trotzdem; beim nächsten Start versucht Nightforge es noch einmal.",
         "Not all Windows parts for %@ could be set up (%@). It starts anyway – if it doesn't run right, this may be why.":
             "Nicht alle Windows-Bausteine für %@ ließen sich einrichten (%@). Es startet trotzdem – läuft es nicht richtig, kann es daran liegen.",
-        "there isn't enough space on the Mac": "auf dem Mac ist nicht genug Platz",
-        "gogdl stopped (code %d)": "gogdl hat aufgehört (Code %d)",
-        "GOG's files for it aren't where gogdl put them": "GOGs Dateien dafür liegen nicht dort, wo gogdl sie hingelegt hat",
+        "there isn't enough space": "es ist nicht genug Platz",
+        "no reason given (code %d)": "kein Grund genannt (Code %d)",
+        "the internet connection was lost": "die Internetverbindung ist abgebrochen",
+        "its files aren't where they should be": "seine Dateien liegen nicht dort, wo sie hingehören",
         "%@ is missing GOG's start information. Download it again.": "Bei %@ fehlen GOGs Startdaten. Lade es noch einmal.",
         "Your newest save comes from GOG's cloud first, so you go on where you stopped.":
             "Dein neuester Spielstand kommt zuerst aus der GOG-Cloud – so spielst du dort weiter, wo du aufgehört hast.",
@@ -1521,17 +1641,24 @@ enum L10n {
         "Press a button – here it says what it does in Nightforge.": "Drück eine Taste – hier steht, was sie in Nightforge macht.",
         "Everything works": "Alles funktioniert",
         "%ld of %ld tried": "%ld von %ld ausprobiert",
-        "Battery %ld %%": "Akku %ld %%",
+        "Battery %ld%%": "Akku %ld %%",
         "In Nightforge:": "In Nightforge:",
         "Outline of a controller": "Umriss eines Controllers",
         "Your controller – pressed buttons light up": "Dein Controller – gedrückte Tasten leuchten auf",
         "View": "Ansicht",
         "Menu": "Menü",
         "D-pad": "Steuerkreuz",
+        "D-pad up": "Steuerkreuz oben",
+        "D-pad down": "Steuerkreuz unten",
+        "D-pad left and right": "Steuerkreuz links und rechts",
+        "Cross button": "Kreuz-Taste",
+        "Circle button": "Kreis-Taste",
+        "Square button": "Quadrat-Taste",
+        "Triangle button": "Dreieck-Taste",
         "Left stick": "Linker Stick",
         "Right stick": "Rechter Stick",
         "Presses what's highlighted – without a highlight, Home starts the game": "Drückt, was markiert ist – ohne Markierung startet die Startseite das Spiel",
-        "Searches your library": "Sucht in deiner Bibliothek",
+        "Searches your library – while updates are open, shows their list": "Sucht in deiner Bibliothek – sind Updates offen, zeigt es deren Liste",
         "Back, one level up – like Esc": "Zurück, eine Ebene hoch – wie Esc",
         "Opens the selected game's page": "Öffnet die Seite des gewählten Spiels",
         "Options for the selected game – held, its quick menu": "Optionen des gewählten Spiels – gehalten sein Schnellmenü",
@@ -1541,6 +1668,8 @@ enum L10n {
             "Funktioniert – beide Sticks 2 Sekunden gehalten bringen im Spiel Nightforges Menü",
         "Jumps to the first game": "Springt zum ersten Spiel",
         "Jumps to the last game": "Springt zum letzten Spiel",
+        "First game – in the library the shelf before": "Erstes Spiel – in der Bibliothek das Regal davor",
+        "Last game – in the library the next shelf": "Letztes Spiel – in der Bibliothek das nächste Regal",
         "Moves the selection": "Bewegt die Auswahl",
         "Moves the selection – on Home, up goes to the top bar": "Bewegt die Auswahl – auf der Startseite nach oben zur oberen Leiste",
         "Moves the selection – on Home, down goes to the game's buttons": "Bewegt die Auswahl – auf der Startseite nach unten zu den Knöpfen des Spiels",
@@ -1553,12 +1682,27 @@ enum L10n {
         "Moves the pointer where a mouse is needed – in games it's the game's": "Bewegt den Mauszeiger, wo eine Maus nötig ist – im Spiel gehört es dem Spiel",
         "One click needs your OK first": "Dieser Klick braucht erst deine Erlaubnis",
         "Allow it once in Settings › Controller, with a mouse or trackpad.": "Erlaube es einmal unter Einstellungen › Controller, mit Maus oder Trackpad.",
-        "As a mouse": "Als Maus",
         "Controller as a mouse": "Controller als Maus",
-        "Touchpad: one finger moves the pointer, press to click, two fingers scroll, press with two for a right click. Other controllers: right stick and R2 while another app is in front.": "Touchpad: Ein Finger bewegt den Zeiger, Drücken klickt, zwei Finger scrollen, mit zwei Fingern drücken ist der Rechtsklick. Andere Controller: rechter Stick und R2, solange ein anderes Programm vorn ist.",
-        "Clicks in other windows": "Klicks in anderen Fenstern",
+        "Mouse speed": "Mausgeschwindigkeit",
+        "In-game menu": "Menü im Spiel",
+        "Left and right through your games. %@ takes you to the library, %@ back.": "Links und rechts durch deine Spiele. Mit %@ in die Bibliothek, mit %@ zurück.",
+        "Left and right go through your games. L opens the library.": "Mit ← und → durch deine Spiele. L öffnet die Bibliothek.",
+        "%@ starts the game. Nightforge does the rest.": "%@ startet das Spiel. Den Rest macht Nightforge.",
+        "Hold %@ and %@ for two seconds: continue, quit, go back.": "%@ und %@ zwei Sekunden halten: weiter, beenden, zurück.",
+        "With a controller, hold both sticks for two seconds: continue, quit, go back.":
+            "Mit einem Controller beide Sticks zwei Sekunden halten: weiter, beenden, zurück.",
+        "Hold %@ for a moment, from anywhere.": "%@ lange halten, von überall.",
+        "%@ opens them from anywhere.": "%@ öffnet sie von überall.",
+        "The gear at the top opens them.": "Das Zahnrad oben öffnet sie.",
+        "Nightforge sets graphics, frame rate and display by itself.": "Grafik, Bildrate und Bildschirm stellt Nightforge selbst ein.",
+        "Step %ld of %ld": "Schritt %ld von %ld",
+        "Show the Tour Again": "Die Tour noch einmal zeigen",
+        "Goes by the size of the screen. In the middle, Nightforge's own speed.":
+            "Richtet sich nach der Größe des Bildschirms. In der Mitte gilt Nightforges Tempo.",
+        "Touchpad moves the pointer, press to click, two fingers scroll, press with two to right-click. Other pads: right stick and trigger while another app is in front.":
+            "Touchpad bewegt den Zeiger, Drücken klickt, zwei Finger scrollen, beide drücken: Rechtsklick. Sonst: rechter Stick und Trigger, wenn ein anderes Programm vorn ist.",
         "Allowed. The controller reaches Steam's windows and questions from macOS.": "Erlaubt. Der Controller erreicht Steams Fenster und Fragen von macOS.",
-        "Steam's windows and questions from macOS need the Accessibility permission. Turn it on once with a mouse or trackpad; after that it works from the sofa.": "Steams Fenster und Fragen von macOS brauchen das Recht „Bedienungshilfen“. Schalte es einmal mit Maus oder Trackpad ein, danach geht es vom Sofa aus.",
+        "Steam's windows and questions from macOS need the Accessibility permission. Turn it on once with a mouse or trackpad; after that it works from the couch.": "Steams Fenster und Fragen von macOS brauchen das Recht „Bedienungshilfen“. Schalte es einmal mit Maus oder Trackpad ein, danach geht es vom Sofa aus.",
         "Allow …": "Erlauben …",
         "Allowed. It works once Nightforge has restarted.": "Erlaubt. Es wirkt, sobald Nightforge neu gestartet ist.",
         "Paused while Steam waits for you to sign in": "Pausiert, solange Steam auf deine Anmeldung wartet",
@@ -1568,23 +1712,27 @@ enum L10n {
         "Mac versions first": "Mac-Versionen zuerst",
         "When a game also comes for the Mac, Nightforge takes the Mac version – without any Windows translation.":
             "Gibt es ein Spiel auch für den Mac, nimmt Nightforge die Mac-Version – ganz ohne Windows-Übersetzung.",
-        "Sharp and smooth by itself": "Schön & flüssig, von selbst",
+        "The picture fits by itself": "Das Bild passt sich selbst an",
         "Most Windows games get MetalFX sharpness and an even frame rate – 60 FPS on a 120 Hz display.":
             "Die meisten Windows-Spiele bekommen MetalFX-Schärfe und eine gleichmäßige Bildrate – 60 FPS auf einem 120-Hz-Display.",
         "Anti-cheat? Then through GeForce Now": "Anti-Cheat? Dann über GeForce Now",
         "Games whose anti-cheat needs Windows itself stream through GeForce Now – with your copy from Steam.":
             "Spiele, deren Anti-Cheat Windows selbst braucht, streamt Nightforge über GeForce Now – mit deinem Steam-Spiel.",
         "Your controller in Nightforge": "Dein Controller in Nightforge",
-        "The Options button opens a game's options, △ searches, L1 and R1 go to Home and the library, ○ goes back one step. Every button: Settings › Controller.":
-            "Die Options-Taste öffnet die Optionen eines Spiels, △ sucht, L1 und R1 wechseln zwischen Startseite und Bibliothek, ○ geht einen Schritt zurück. Alle Tasten: Einstellungen › Controller.",
-        "The Menu button opens a game's options, Y searches, LB and RB go to Home and the library, B goes back one step. Every button: Settings › Controller.":
-            "Die Menütaste öffnet die Optionen eines Spiels, Y sucht, LB und RB wechseln zwischen Startseite und Bibliothek, B geht einen Schritt zurück. Alle Tasten: Einstellungen › Controller.",
+        "The Options button opens a game's options, △ searches (or shows open updates), L1 and R1 go to Home and the library, ○ goes back one step. Every button: Settings › Controller.":
+            "Die Options-Taste öffnet die Optionen eines Spiels, △ sucht (oder zeigt offene Updates), L1 und R1 wechseln zwischen Startseite und Bibliothek, ○ geht einen Schritt zurück. Alle Tasten: Einstellungen › Controller.",
+        "The Menu button opens a game's options, Y searches (or shows open updates), LB and RB go to Home and the library, B goes back one step. Every button: Settings › Controller.":
+            "Die Menütaste öffnet die Optionen eines Spiels, Y sucht (oder zeigt offene Updates), LB und RB wechseln zwischen Startseite und Bibliothek, B geht einen Schritt zurück. Alle Tasten: Einstellungen › Controller.",
         "Nightforge's menu in a game": "Nightforges Menü im Spiel",
+        "Screenshots in a game": "Bildschirmfotos im Spiel",
+        "Needs a permission from macOS once, given with a mouse or trackpad.": "Braucht einmal die Erlaubnis von macOS, mit Maus oder Trackpad.",
+        "Nightforge then takes the picture from its menu in the game: only the game's window, saved where macOS saves its own.":
+            "Das Foto macht Nightforge aus seinem Menü im Spiel: nur das Fenster des Spiels, gesichert, wo macOS seine Bildschirmfotos ablegt.",
         "Hold %@ – both sticks pressed – for 2 seconds: continue, quit the game (also one that hangs) or go to Nightforge.":
             "%@ – beide Sticks gedrückt – 2 Sekunden halten: weiterspielen, das Spiel beenden (auch wenn es hängt) oder zu Nightforge.",
         "Tip: hold %@ to open the menu in a game": "Tipp: %@ halten öffnet im Spiel das Menü",
         "Vibration": "Vibration",
-        "A short tap when you confirm or start a game, and while the overlay's buttons are held.": "Ein kurzer Ruck beim Bestätigen und beim Spielstart und während die Overlay-Tasten gehalten werden.",
+        "A short tap when you confirm or start a game, and while you hold the sticks for Nightforge's menu.": "Ein kurzer Ruck beim Bestätigen, beim Spielstart und während du die Sticks für Nightforges Menü hältst.",
         "Every button": "Alle Tasten",
         "Swipe and pinch": "Wischen und Zoomen",
         "Two fingers sideways go back. In the library, two fingers apart or together make the covers bigger or smaller.":
@@ -1615,7 +1763,7 @@ enum L10n {
         "runs, with big flaws": "läuft, mit großen Fehlern",
         "only to the menu": "nur bis ins Menü",
         "unplayable": "unspielbar",
-        "According to AppleGamingWiki: %@.": "Laut AppleGamingWiki: %@.",
+        "Reports on AppleGamingWiki – %@.": "Berichte im AppleGamingWiki – %@.",
         "According to AppleGamingWiki it runs badly through CrossOver and Wine (%@) – it may not run here either.":
             "Laut AppleGamingWiki läuft es über CrossOver und Wine schlecht (%@) – hier vielleicht auch nicht.",
         "What others report": "Was andere berichten",
@@ -1631,7 +1779,7 @@ enum L10n {
         "No profile yet – %@ first, as PCGamingWiki lists only DirectX 12.": "Noch kein Profil – zuerst %@, weil das PCGamingWiki nur DirectX 12 nennt.",
 
         "Thanks – noted on this Mac. Next time Nightforge starts it another way.":
-            "Danke – auf diesem Mac vermerkt. Beim nächsten Mal startet Nightforge es auf einem anderen Weg.",
+            "Danke – auf diesem Mac notiert. Beim nächsten Mal startet Nightforge es auf einem anderen Weg.",
         "You said it didn't start.": "Du hast gesagt, es startet nicht.",
         "Share Report …": "Bericht teilen …",
         "Opens a GitHub form in your browser, filled in with the game, your answer and the way it ran – no paths, account names or logs. GitHub gets these values as the page opens; the report is public only once you submit it, with your GitHub name on it.":
@@ -1641,18 +1789,15 @@ enum L10n {
 
         // The launcher menus
         "Your launchers": "Deine Launcher",
-        "Your launchers (M)": "Deine Launcher (M)",
         "Launchers": "Launcher",
-        "Launchers %ld/%ld": "Launcher %ld/%ld",
         "Choose where you sign in. After that, the launchers stay in the background and all your games are in one library.":
             "Wähle, wo du dich anmeldest. Danach bleiben die Launcher im Hintergrund, und alle Spiele stehen in einer Bibliothek.",
-        "Choose launcher": "Launcher wählen",
         "Not signed in": "Nicht angemeldet",
         "Signed in – %@": "Angemeldet – %@",
         "Signed out": "Abgemeldet",
-        "Signed out – %@": "Abgemeldet – %@",
+        "%@ is signed out.": "%@ ist abgemeldet.",
+        "%@ and %@ are signed out.": "%@ und %@ sind abgemeldet.",
         "Not reachable": "Nicht erreichbar",
-        "Not reachable – %@": "Nicht erreichbar – %@",
         "Not installed": "Nicht installiert",
         "1 game in your library": "1 Spiel in deiner Bibliothek",
         "%ld games in your library": "%ld Spiele in deiner Bibliothek",
@@ -1661,8 +1806,8 @@ enum L10n {
         "Battle.net for Mac isn't on this Mac yet. Nightforge shows what it has installed.":
             "Battle.net für den Mac fehlt noch. Nightforge zeigt, was es installiert hat.",
         "Your Steam library, Mac and Windows versions alike": "Deine Steam-Bibliothek, Mac- und Windows-Versionen",
-        "Your Epic games, Nightforge downloads them itself": "Deine Epic-Spiele, Nightforge lädt sie selbst",
-        "Games without copy protection, Nightforge downloads them itself": "Spiele ohne Kopierschutz, Nightforge lädt sie selbst",
+        "Your Epic games – Nightforge downloads them itself": "Deine Epic-Spiele – Nightforge lädt sie selbst",
+        "Games without copy protection – Nightforge downloads them itself": "Spiele ohne Kopierschutz – Nightforge lädt sie selbst",
         "Starts what Battle.net for Mac has installed: WoW, Hearthstone and more. Overwatch runs through Steam.":
             "Startet, was Battle.net für den Mac installiert hat: WoW, Hearthstone und mehr. Overwatch läuft über Steam.",
         "Sign In to %@": "Bei %@ anmelden",
@@ -1684,7 +1829,7 @@ enum L10n {
         "%@'s window is open": "Das Fenster von %@ ist offen",
         "Scan the QR code in Steam's window with the Steam app on your phone. No typing needed.":
             "Scanne den QR-Code in Steams Fenster mit der Steam-App auf dem Handy. Tippen musst du nichts.",
-        "Battle.net needs a keyboard once: mail address and password go into Blizzard's window, not through Nightforge.":
+        "Battle.net needs a keyboard once: email address and password go into Blizzard's window, not through Nightforge.":
             "Battle.net braucht einmal eine Tastatur: Mail-Adresse und Passwort gehen in Blizzards Fenster, nicht durch Nightforge.",
         "%@ needs a keyboard once": "Dafür braucht %@ einmal eine Tastatur",
         "You type your password right on %@'s page. A Bluetooth keyboard is enough, or sign in later.":
@@ -1700,7 +1845,7 @@ enum L10n {
             "Füge die Adresse, auf der %@ endet, in die Seite auf dem Handy ein.",
         "QR code for signing in on your phone": "QR-Code zum Anmelden auf dem Handy",
         "Valid for %ld minutes, and only on this network.": "Gilt %ld Minuten und nur in diesem Netz.",
-        "The code has run out.": "Der Code ist abgelaufen.",
+        "The code has expired.": "Der Code ist abgelaufen.",
         "New Code": "Neuer Code",
         "Your phone can't reach this Mac: it isn't on a home or office network. You can still sign in here with a keyboard.":
             "Das Handy erreicht diesen Mac nicht, er hängt in keinem Heim- oder Büronetz. Mit einer Tastatur kannst du dich hier anmelden.",
@@ -1714,22 +1859,39 @@ enum L10n {
         "That wasn't %@'s address. Copy the whole address of the page %@ ended on.":
             "Das war nicht die Adresse von %@. Kopiere die ganze Adresse der Seite, auf der %@ gelandet ist.",
         "All done": "Geschafft",
-        "Nightforge carries on from here, you can put your phone down.":
-            "Nightforge macht jetzt weiter, du kannst das Handy weglegen.",
+        "Nightforge carries on from here. You can put your phone down.":
+            "Nightforge macht jetzt weiter. Du kannst das Handy weglegen.",
         "Show Window Again": "Fenster wieder zeigen",
         "%@'s sign-in page doesn't answer. Check your internet connection.":
             "Die Anmeldeseite von %@ antwortet nicht. Prüfe deine Internetverbindung.",
         "Cancel, back to the launcher menu": "Abbrechen, zurück zum Launcher-Menü",
-        "Opens and closes the launcher menu – in games it's the game's": "Öffnet und schließt das Launcher-Menü – in Spielen gehört sie dem Spiel",
+        "Opens and closes “Power” – held, it opens Settings; in games it's the game's": "Öffnet und schließt „Ein/Aus“ – gehalten die Einstellungen; in Spielen gehört sie dem Spiel",
         "Sign in to %@": "Bei %@ anmelden",
+
+        // Battle.net, stage 2: set up, install, frame
+        "Setting up Battle.net": "Battle.net wird eingerichtet",
+        "Nightforge gets Blizzard's installer and checks that it is Blizzard's.": "Nightforge lädt Blizzards Installer und prüft, dass er von Blizzard stammt.",
+        "Follow Blizzard's installer": "Folge Blizzards Installer",
+        "Its window is open. Nightforge carries on by itself once Battle.net is installed.": "Sein Fenster ist offen. Nightforge macht von selbst weiter, sobald Battle.net installiert ist.",
+        "Press Install in the Battle.net window": "Drück im Battle.net-Fenster auf Installieren",
+        "%@'s page is open. Nightforge shows the progress once the download starts.": "Die Seite von %@ ist offen. Nightforge zeigt den Fortschritt, sobald der Download beginnt.",
+        "%@ is downloading": "%@ wird geladen",
+        "Battle.net downloads in the background. The game appears in your library when it's done.": "Battle.net lädt im Hintergrund. Das Spiel steht danach in deiner Bibliothek.",
+        "%@ is installed": "%@ ist installiert",
+        "The installer isn't signed by Blizzard, so Nightforge didn't open it. Blizzard's download page is open instead.": "Der Installer ist nicht von Blizzard signiert, darum hat Nightforge ihn nicht geöffnet. Stattdessen ist Blizzards Downloadseite offen.",
+        "Nightforge couldn't get Blizzard's installer. Blizzard's download page is open: get Battle.net from there.": "Nightforge konnte Blizzards Installer nicht laden. Blizzards Downloadseite ist geöffnet: Lade Battle.net dort herunter.",
+        "Install Games": "Spiele installieren",
+        "Install in Battle.net": "In Battle.net installieren",
+        "Get from Steam": "Über Steam laden",
+        "Everything on this list is on your Mac already.": "Alles auf dieser Liste ist schon auf deinem Mac.",
+        "Blizzard does the download in Battle.net. Overwatch has no Mac version: it comes through Steam.": "Blizzard lädt in Battle.net. Overwatch hat keine Mac-Version: Es kommt über Steam.",
 
         // Settings › Home
         "Pinned games": "Angeheftete Spiele",
         "Downloads in progress": "Laufende Downloads",
-        "the last %ld days": "die letzten %ld Tage",
+        "The last %ld days.": "Die letzten %ld Tage.",
         "Suggestions to start with": "Vorschläge zum Start",
-        "fills up a short Home": "füllt eine kurze Startseite auf",
-        "Nothing pinned yet: a game's quick menu pins it.": "Noch nichts angeheftet: Das Schnellmenü eines Spiels heftet es an.",
+        "Fills up a short Home.": "Füllt eine kurze Startseite auf.",
         "Pinned · change the order with ↑ ↓": "Angeheftet · Reihenfolge mit ↑ ↓",
         "Pinned": "Angeheftet",
         "Move %@ up": "%@ nach oben",
@@ -1739,8 +1901,8 @@ enum L10n {
         "Component list version %ld needs a newer Nightforge.": "Komponentenliste Version %ld braucht ein neueres Nightforge.",
         "No component list available. Check your internet connection.": "Keine Komponentenliste verfügbar. Prüfe deine Internetverbindung.",
         "The download of %@ is damaged. Please try again.": "Der Download von %@ ist beschädigt. Bitte versuch es noch einmal.",
-        "%@ could not be unpacked (tar exit %d).": "%@ konnte nicht entpackt werden (tar-Code %d).",
-        "Wine was not found at %@. Install CrossOver or enter the path to your wine binary in Settings.":
-            "Wine wurde unter %@ nicht gefunden. Installiere CrossOver oder trag in den Einstellungen den Pfad zu deinem wine ein.",
+        "%@ could not be unpacked (code %d).": "%@ konnte nicht entpackt werden (Code %d).",
+        "Wine was not found at %@. Install CrossOver or enter the path to your Wine in Settings.":
+            "Wine wurde unter %@ nicht gefunden. Installiere CrossOver oder trag in den Einstellungen den Pfad zu deinem Wine ein.",
     ]
 }

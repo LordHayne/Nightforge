@@ -98,6 +98,7 @@ enum KeepAwake {
 /// got and how many there are (D).
 struct DownloadsButton: View {
     @EnvironmentObject private var model: LibraryModel
+    @Environment(\.barScale) private var bar
     @ObservedObject private var tv = TVLayout.shared
 
     var body: some View {
@@ -112,8 +113,8 @@ struct DownloadsButton: View {
                     HStack(spacing: 7) {
                         ring
                         Text(word)
-                            .font(size: tv.isOn ? 18 : 12, weight: .semibold, scales: !tv.isOn)
-                            .foregroundStyle(standing == .awakeLidOpen ? Theme.sodium : standing.mayDoze ? Theme.muted : Theme.ink)
+                            .font(size: tv.isOn ? 18 * bar : 12, weight: .semibold, scales: !tv.isOn)
+                            .foregroundStyle(standing == .awakeLidOpen ? Theme.sodium : standing.mayDoze ? Theme.mutedColor : Theme.ink)
                             .lineLimit(1)
                             .fixedSize()
                     }
@@ -126,7 +127,7 @@ struct DownloadsButton: View {
         .accessibilityLabel([count == 1 ? L10n.t("1 download") : L10n.t("%ld downloads", count), standing.ringWord]
             .compactMap { $0 }.joined(separator: ", "))
         // With the pad, the highlight goes into the panel it opens.
-        .padFocus("top.downloads", cornerRadius: 15, activate: {
+        .padFocus("top.downloads", cornerRadius: 15 * bar, activate: {
             if model.showingDownloads { model.closeDownloads() } else {
                 model.showingDownloads = true
                 PadFocus.shared.focus("downloads.close")
@@ -142,10 +143,10 @@ struct DownloadsButton: View {
                 .stroke(resting ? Theme.ink.opacity(0.34) : Theme.sodium, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
                 .rotationEffect(.degrees(-90))
             Text("\(count)")
-                .font(size: 10, weight: .bold, scales: false).monospacedDigit()
+                .font(size: TextLevels.barSymbol(10, bar: bar), weight: .bold, scales: false).monospacedDigit()
                 .foregroundStyle(Theme.ink)
         }
-        .frame(width: 22, height: 22)
+        .frame(width: TextLevels.barSymbol(22, bar: bar), height: TextLevels.barSymbol(22, bar: bar))
     }
 
     static func progress(_ downloads: [Game], move: GameMove? = nil) -> Double {
@@ -168,6 +169,7 @@ struct DownloadsPanel: View {
             HStack {
                 Text(L10n.t("Downloads"))
                     .displayFont(16)
+                    .accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button { model.showingDownloads = false } label: {
                     Image(systemName: "xmark")
@@ -197,7 +199,8 @@ struct DownloadsPanel: View {
                 Rectangle().fill(.white.opacity(0.1)).frame(height: 1)
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Image(systemName: sentence.symbol)
-                        .foregroundStyle(sentence.action == nil ? Theme.muted : Theme.sodium)
+                        .foregroundStyle(sentence.action == nil ? Theme.mutedColor : Theme.sodium)
+                        .accessibilityHidden(true)
                     Text(Self.styled(sentence))
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -234,7 +237,7 @@ struct DownloadsPanel: View {
     /// Nothing is coming down for this game: the row says so and its bar goes grey.
     private func resting(_ game: Game) -> Bool {
         if case .storeStopped = model.downloadStanding { return true }
-        return game.downloadPaused
+        return DownloadLine.words(of: game) != nil
     }
 
     private func row(_ game: Game) -> some View {
@@ -253,9 +256,11 @@ struct DownloadsPanel: View {
                 DownloadBar(fraction: fraction(game), resting: resting(game))
                 statusLines(line(game))
             }
+            .accessibilityElement(children: .combine)  // before its "Cancel", not half of it after
             if model.canUninstall(game) {
                 Button(L10n.t("Cancel")) { model.requestUninstall(game) }
                     .buttonStyle(GlassTextButtonStyle(small: true))
+                    .accessibilityLabel([L10n.t("Cancel"), game.name].joined(separator: ", "))
                     .padFocus("downloads.cancel.\(game.id)", cornerRadius: 15, activate: { model.requestUninstall(game) })
             }
         }
@@ -287,9 +292,11 @@ struct DownloadsPanel: View {
                 DownloadBar(fraction: move.phase == .copying ? move.fraction : move.phase == .finishing ? 1 : nil)
                 statusLines(moveLine(move))
             }
+            .accessibilityElement(children: .combine)
             if move.phase != .finishing {
                 Button(L10n.t("Cancel")) { model.cancelMove() }
                     .buttonStyle(GlassTextButtonStyle(small: true))
+                    .accessibilityLabel([L10n.t("Cancel"), move.game.name].joined(separator: ", "))
                     .padFocus("downloads.cancelMove", cornerRadius: 15, activate: { model.cancelMove() })
             }
         }
@@ -301,11 +308,12 @@ struct DownloadsPanel: View {
     private func statusLines(_ status: (progress: String, speed: String?)) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(status.progress)
-            if let speed = status.speed { Text(speed) }
+                .lineLimit(2)  // "Paused – connect …" with a drive's long name: what to do stands at its end
+                .fixedSize(horizontal: false, vertical: true)
+            if let speed = status.speed { Text(speed).lineLimit(1) }
         }
         .font(size: 11.5).monospacedDigit()
         .foregroundStyle(Theme.muted)
-        .lineLimit(1)
     }
 
     /// "37 % of 12 GB" and "25 MB/s · 8 min left" once the speed is known.
@@ -329,8 +337,8 @@ struct DownloadsPanel: View {
 
     /// "37 % of 12 GB" and "12 MB/s · 25 min left" – as much as is known.
     private func line(_ game: Game) -> (progress: String, speed: String?) {
-        if game.downloadNeedsSpace != nil { return (L10n.t("Paused – not enough space"), nil) }
-        let rest = resting(game) ? (game.downloadPaused ? L10n.t("Paused") : L10n.t("Stopped")) : nil
+        let rest = DownloadLine.words(of: game) ?? (resting(game) ? L10n.t("Stopped") : nil)
+        if game.downloadNeedsSpace != nil { return (rest ?? "", nil) }
         guard case .downloading(let fraction?) = game.install else { return (rest ?? L10n.t("Preparing …"), nil) }
         let status = Self.status(fraction: fraction, total: game.sizeOnDisk, rate: model.downloadRates[game.gameID])
         return rest.map { ($0, status.progress) } ?? status
@@ -340,7 +348,7 @@ struct DownloadsPanel: View {
     /// they are – in what the store downloads, as the game page says it.
     nonisolated static func status(fraction: Double, total: Int64, rate: DownloadRate?) -> (progress: String, speed: String?) {
         let percent = Int(fraction * 100)
-        let progress = total > 0 ? L10n.t("%ld %% of %@", percent, Format.bytes(total)) : "\(percent) %"
+        let progress = total > 0 ? L10n.t("%ld%% of %@", percent, Format.bytes(total)) : Format.percent(percent)
         return (progress, rate?.label(total: Double(total)))
     }
 }

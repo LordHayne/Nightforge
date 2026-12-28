@@ -84,6 +84,17 @@ struct StartDiagnosis: Equatable {
     /// NVIDIA's interface, which D3DMetal answers for the card it stands in for.
     static let nvidiaModules: Set<String> = ["nvapi64.dll", "nvapi.dll", "nvngx.dll", "_nvngx.dll"]
 
+    /// Unity's NVIDIA Reflex plugin (GfxPluginNVIDIAReflex.dll) as the first module of the chain, and a jump to
+    /// address 0 with an access violation: it called a function of NVIDIA's interface that isn't there.
+    static let reflexRule = "nvidia-reflex"
+
+    /// The game died on a processor instruction Rosetta doesn't run: its remedy is a start without the AVX hint.
+    static let illegalInstructionRule = "illegal-instruction"
+
+    static func isReflexJump(_ dump: CrashDump) -> Bool {
+        dump.code == CrashDump.accessViolation && dump.address == 0 && dump.chain.first == "gfxpluginnvidiareflex.dll"
+    }
+
     /// The table. Each rule looks at the whole finding and answers with what it saw, or nil. In order:
     /// the more exact a rule, the earlier.
     static let rules: [(id: String, read: (StartFinding) -> (because: String, remedy: StartRemedy?)?)] = [
@@ -92,7 +103,10 @@ struct StartDiagnosis: Equatable {
             StartFailure.read(finding.messages) == .refusedSwitch ? (said(finding, "mutually exclusive"), .dropArguments) : nil
         }),
         ("needs-d3d12", { finding in
-            StartFailure.read(finding.messages) == .needsD3D12 ? (finding.messages.first ?? "", .layer(.d3dmetal)) : nil
+            if StartFailure.read(finding.messages) == .needsD3D12 { return (finding.messages.first ?? "", .layer(.d3dmetal)) }
+            // In any language, on a way that has no DirectX 12 (Marvel's Guardians of the Galaxy on DXMT, 22.12.2026).
+            guard let layer = finding.layer, layer != .d3dmetal else { return nil }
+            return StartFailure.namesOnlyD3D12(finding.messages).map { ($0, .layer(.d3dmetal)) }
         }),
         // Metal Gear Solid V, 11.11.2026: it checks steam_api64.dll's signature (Valve, 2015), whose root macOS
         // no longer carries, and says "Failed to load SteamAPI". Seen only by a start with the channels on.
@@ -124,8 +138,22 @@ struct StartDiagnosis: Equatable {
                 dump.chain.first.map(nvidiaModules.contains) == true && !dump.chain.prefix(6).contains { $0.hasPrefix("physxupdateloader") }
             }.map { ($0.summary, .dllsOff(["nvapi64", "nvngx"])) }
         }),
-        ("illegal-instruction", { finding in
-            if let dump = finding.dumps.first(where: { $0.code == CrashDump.illegalInstruction }) { return (dump.summary, .noAVX) }
+        // Unity's Reflex module jumping to 0 (My Time at Sandrock, 21.12.2026, on DXMT and on DXVK, with D3DMetal's
+        // nvapi64 loaded): the same remedy. It carries the game: a game test of 21.12.2026 had a picture on DXMT with
+        // nvapi64 off, right after the same crash (docs/TODO.md). Its own name, so that what was learned says
+        // where it came from: on D3DMetal it is never applied (StartRecipe.Learned.dllsOff(on:), NextStart.after).
+        // Only this module and only a jump to 0; a crash elsewhere in the module stays without a remedy.
+        (reflexRule, { finding in
+            finding.dumps.first { dump in
+                isReflexJump(dump) && !dump.chain.prefix(6).contains { $0.hasPrefix("physxupdateloader") }
+            }.map { ($0.summary, .dllsOff(["nvapi64", "nvngx"])) }
+        }),
+        (illegalInstructionRule, { finding in
+            // REANIMAL, 22.12.2026: a trap in macOS' own libraries (os_unfair_lock_assert_owner) – AVX off didn't help. Said
+            // without a remedy; Wine's or the crash report's word of an illegal instruction doesn't bring .noAVX then either.
+            let illegal = finding.dumps.filter { $0.code == CrashDump.illegalInstruction }
+            if let dump = illegal.first(where: { !$0.inMacLibraries }) { return (dump.summary, .noAVX) }
+            if let dump = illegal.first { return (dump.summary, nil) }
             return finding.illegalInstruction ? ("Wine reports an illegal instruction", .noAVX) : nil
         }),
         ("graphics-crash", { finding in
@@ -154,7 +182,7 @@ struct StartDiagnosis: Equatable {
     ]
 
     /// The rules that explain a crash dump.
-    private static let fromDumps: Set<String> = ["physx-update-loader", "nvidia-interface", "illegal-instruction", "graphics-crash"]
+    private static let fromDumps: Set<String> = ["physx-update-loader", "nvidia-interface", reflexRule, illegalInstructionRule, "graphics-crash"]
 
     /// Everything the table reads from a finding. A crash no rule knows is still said, with where it
     /// came from: that's how the next rule gets found.
@@ -187,7 +215,7 @@ struct StartDiagnosis: Equatable {
     /// and not the fallbacks. Since every start carries +loaddll (step E5), "loads-direct3d9" is found for
     /// any Direct3D 9 game on DXMT or D3DMetal, also one that ran and was quit at its own launcher window.
     private static let failuresSeen: Set<String> = [
-        "refused-switch", "needs-d3d12", "physx-update-loader", "nvidia-interface", "illegal-instruction", "graphics-crash",
+        "refused-switch", "needs-d3d12", "physx-update-loader", "nvidia-interface", reflexRule, illegalInstructionRule, "graphics-crash",
         "direct3d9", "graphics-failed", "missing-runtime",
     ]
 
@@ -223,7 +251,7 @@ struct StartDiagnosis: Equatable {
     /// or a crash report's (Unreal catches it itself), as GameLog.illegalInstruction reads it. The caller
     /// leaves games with an anti-cheat out: their files aren't looked into.
     static func finding(logText: String, installDir: URL, gameFolder: String, since startedAt: Date, layer: GraphicsLayer,
-                        hung: Bool, prefix: URL = Engine.prefix) -> StartFinding {
+                        hung: Bool, prefix: URL = Engine.prefix, programs: Set<String> = []) -> StartFinding {
         let reading = CloserLook.read(logText, gameFolder: gameFolder)
         let reported = GameLog.crashReports(installDir: installDir, since: startedAt, prefix: prefix).contains {
             ((try? String(contentsOf: $0, encoding: .utf8)) ?? "").contains("EXCEPTION_ILLEGAL_INSTRUCTION")
@@ -233,7 +261,7 @@ struct StartDiagnosis: Equatable {
                      missingRuntimes: GameLog.missingRuntimes(in: logText, gameFolder: gameFolder),
                      illegalInstruction: GameLog.illegalInstruction(in: logText) || reported,
                      graphicsFailed: GameLog.graphicsFailed(in: logText, layer: layer),
-                     direct3D9Failed: GameLog.direct3D9Failed(in: logText, layer: layer),
+                     direct3D9Failed: GameLog.direct3D9Failed(in: logText, layer: layer, programs: programs),
                      hung: hung, layer: layer, reading: reading)
     }
 

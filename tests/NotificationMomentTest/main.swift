@@ -1,5 +1,6 @@
 // Checks when macOS's question about notifications is put (NotificationMoment): tests/NotificationMomentTest/run.sh
 import Foundation
+import UserNotifications
 
 @main
 struct NotificationMomentTest {
@@ -21,6 +22,11 @@ struct NotificationMomentTest {
         check(!asks(gameOn: true), "not with a game on or starting")
         check(!asks(firstStart: true), "after the first start, not in the middle of it")
         check(!asks(pad: true), "not on the sofa: the pad can't answer macOS")
+
+        // A finished download posts only where macOS said yes: posting to an undecided one puts the question, mid-game.
+        check(NotificationMoment.mayPost(.authorized) && NotificationMoment.mayPost(.provisional), "allowed: posted")
+        check(!NotificationMoment.mayPost(.notDetermined), "undecided: nothing, the question waits for its moment")
+        check(!NotificationMoment.mayPost(.denied), "refused: nothing")
         print(failures == 0 ? "✓ NotificationMoment" : "\(failures) failed")
         exit(failures == 0 ? 0 : 1)
     }

@@ -97,14 +97,8 @@ enum DockAutoHide {
             CFPreferencesAppSynchronize("com.apple.dock" as CFString)
         },
         restartDock: {
-            // launchd starts the Dock again at once.
-            let process = Process()
-            process.executableURL = URL(fileURLWithPath: "/usr/bin/killall")
-            process.arguments = ["Dock"]
-            process.standardOutput = FileHandle.nullDevice
-            process.standardError = FileHandle.nullDevice
-            try? process.run()
-            process.waitUntilExit()
+            // launchd starts the Dock again at once. With a limit: Nightforge's quit waits for it.
+            Subprocess.run("/usr/bin/killall", ["Dock"], timeout: 5)
         })
     }
 }

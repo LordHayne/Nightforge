@@ -261,6 +261,7 @@ enum MacSteam {
     private static func willStart() {
         startedByNightforge = true
         SteamGuideButton.turnOff(steamRoot: root)
+        SteamResumes.applyBeforeStart(mac: true)
     }
 
     /// Steam's main window in front, for something the player does there (a question, the
@@ -358,6 +359,9 @@ enum MacSteam {
         }
     }
 
+    /// One of them on screen, large enough to be seen.
+    private static var showsWindow: Bool { steamWindows().contains { $0.onScreen && $0.width > 120 && $0.height > 80 } }
+
     /// Until when Nightforge wants Steam's window up although Steam doesn't log that it waits.
     private static let visibleLock = NSLock()
     private static var visibleUntil = Date.distantPast
@@ -421,7 +425,7 @@ enum MacSteam {
         while !Task.isCancelled {
             // By a window on screen for the web view: it may not be hideable at all, and then
             // `waitingForPlayer` (two logs read) would run every second for nothing.
-            let shows = clientApps.contains { !$0.isHidden } || (isRunning && steamWindows().contains { $0.onScreen && $0.width > 120 && $0.height > 80 })
+            let shows = clientApps.contains { !$0.isHidden } || (isRunning && showsWindow)
             if shows, !allowedVisible, isHeld || (hasSignedIn && !waitingForPlayer) {
                 hide()
             }
@@ -510,6 +514,15 @@ enum MacSteam {
     static func quit() async {
         if isTestHome { return await TestSteam.quit() }
         let apps = running
+        // Out of sight, it goes out of sight: told to quit, Steam puts its windows up once more (its main window and a small one,
+        // over a second, after its updates' round of 23.12.2026), and the window guard looks once a second only.
+        let shade = showsWindow ? nil : Task {
+            while !Task.isCancelled {
+                if showsWindow { hide() }
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+        }
+        defer { shade?.cancel() }
         for app in apps { app.terminate() }
         // NSRunningApplication's pid can read -1 (`clientPID`): then the client's own.
         var pids = apps.map(\.processIdentifier).filter { $0 > 0 }
@@ -624,23 +637,14 @@ enum MacSteam {
                 startedByNightforge = ours
             }
         }
-        // The game's own library folder: steamapps/common/<folder>.
-        let library = installDir.deletingLastPathComponent().deletingLastPathComponent()
-        try Engine.removeGameFiles(appID: appID, installDirName: installDir.lastPathComponent, steamapps: library)
-        try? SteamLibraries.forget(appID: appID, steamRoot: root, bottle: bottle)  // while Steam is quit
+        try await Engine.removeGame(appID: appID, installDir: installDir, steamRoot: root, bottle: bottle) {
+            await Engine.steamStillThere(running: { MacSteam.isRunning })
+        }
     }
 
     @discardableResult
     private static func run(_ tool: String, _ arguments: String...) -> Int32 {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: tool)
-        process.arguments = arguments
-        process.standardInput = FileHandle.nullDevice
-        process.standardOutput = FileHandle.nullDevice
-        process.standardError = FileHandle.nullDevice
-        guard (try? process.run()) != nil else { return -1 }
-        process.waitUntilExit()
-        return process.terminationStatus
+        Subprocess.run(tool, arguments, timeout: 300).status
     }
 }
 

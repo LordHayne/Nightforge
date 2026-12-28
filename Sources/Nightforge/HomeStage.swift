@@ -89,7 +89,8 @@ struct HomeStage: View {
                 let index = model.homeRail[item.place]
                 let game = model.games[index]
                 StageCover(game: game, front: front, width: width, shade: Self.shades[step], facts: TypoCover.line(model.info(for: game)),
-                           progress: { if case .downloading(let fraction) = game.shown.install { return fraction ?? 0 } else { return nil } }())
+                           progress: { if case .downloading(let fraction) = game.shown.install { return fraction ?? 0 } else { return nil } }(),
+                           updates: model.updatesBoard)
                     .modifier(CardMenuButton(shown: front) { model.openQuickMenu(at: index) })
                     .modifier(GameCardMenu(game: game))
             } else {
@@ -142,11 +143,9 @@ struct HomeStage: View {
     }
 
     private var section: String {
-        switch model.homeStartersFrom {
-        case nil: return L10n.t("Continue playing")
-        case 0?: return L10n.t("To start with")
-        case _?: return L10n.t("Continue playing, then to start with")
-        }
+        let game = model.heroGame
+        return HomeRail.section(game, startersFrom: model.homeStartersFrom, pinned: game.map(model.isPinned) ?? false,
+                                later: game.map(model.isLater) ?? false)
     }
 }
 
@@ -161,6 +160,7 @@ private struct StageCover: View {
     let facts: String?
     /// A download's progress, along the bottom edge.
     let progress: Double?
+    let updates: UpdatesBoard
     @State private var cover: NSImage?
 
     var body: some View {
@@ -184,7 +184,7 @@ private struct StageCover: View {
                     .foregroundStyle(Theme.ink)
                     .padding(.horizontal, 7)
                     .padding(.vertical, 3)
-                    .background(Theme.night.opacity(0.8), in: Capsule())
+                    .coverBadge()
                     .padding(12)
             }
         }
@@ -192,30 +192,26 @@ private struct StageCover: View {
             if front && game.controller != .none {
                 Image(systemName: game.controller == .full ? "gamecontroller.fill" : "gamecontroller")
                     .font(size: 16, weight: .bold, scales: false)
-                    .foregroundStyle(game.controller == .full ? Theme.sodium : Theme.ink.opacity(0.8))
+                    .foregroundStyle(Theme.ink.opacity(game.controller == .full ? 1 : 0.8))
                     .padding(.horizontal, 9)
                     .padding(.vertical, 6)
-                    .background(Theme.night.opacity(0.82), in: Capsule())
+                    .coverBadge()
                     .padding(12)
                     .help(game.controller.help)
             }
         }
         .overlay(alignment: .bottom) {
             if front, let progress {
-                GeometryReader { geo in
-                    ZStack(alignment: .leading) {
-                        Rectangle().fill(Theme.night.opacity(0.75))
-                        Rectangle().fill(Theme.sodium).frame(width: geo.size.width * progress)
-                    }
-                }
-                .frame(height: 8)
+                CoverBar(fraction: progress, height: 8)
+            } else if front, game.pendingUpdate != nil {
+                UpdateCoverBar(id: game.gameID, board: updates)
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Theme.sodium, lineWidth: front ? 3 : 0))
         .shadow(color: .black.opacity(front ? 0.6 : 0.3), radius: front ? 34 : 10, y: front ? 20 : 6)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(game.name)
+        .accessibilityLabel(CoverCard.spoken(game, running: false, updating: updates.list.loading(game.gameID) != nil))
         .accessibilityAddTraits(front ? [.isButton, .isSelected] : .isButton)
         .task(id: game.id) {
             cover = await ArtworkStore.shared.image(for: game, kind: .cover)
@@ -235,7 +231,7 @@ private struct AllGamesStageTile: View {
                 .font(size: 34, weight: .semibold, scales: false)
                 .foregroundStyle(Theme.ink.opacity(0.85))
             Spacer()
-            Text(L10n.t("All %ld games", count))
+            Text(count == 1 ? L10n.t("Your game") : L10n.t("All %ld games", count))
                 .displayFont(26)
                 .foregroundStyle(Theme.ink)
                 .lineLimit(2)

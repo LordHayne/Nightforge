@@ -20,14 +20,21 @@ Sources, merged per Steam app ID:
   * profiles/mac.json: Nightforge's own profiles, tested on Macs. They win over upstream, and
     reach the GOG versions they name ("gog"). "notYet" is the reason a game doesn't start on a Mac
     yet (Nightforge is working on it): it gets a GeForce Now id like the anti-cheat games.
+  * profiles/way-rules.json: Nightforge's way rules (what a game's files show → the way its first start
+    takes), kept by hand and measured by tests/StartGuessTest. They go into the list as "wayRules", checked
+    the way the app reads them (way_rules_problems), so a rule change reaches players with the signed list.
+  * profiles/file-detection.json: anti-cheat and launchers by file name (SteamDB's FileDetectionRuleSets, MIT), built by
+    scripts/build-file-detection.py. They go into the list as "fileDetection", checked by that script's
+    file_detection_problems (the app's bounds), with the licence text as "fileDetectionLicense".
 
 Usage: build-profiles.py <umu-protonfixes checkout> [--anticheat games.json] [--geforcenow profiles/geforce-now.json]
-                         [--out profiles/profiles.json]
+                         [--way-rules profiles/way-rules.json] [--file-detection profiles/file-detection.json] [--out profiles/profiles.json]
 """
 
 import argparse
 import ast
 import datetime
+import importlib.util
 import json
 import pathlib
 import re
@@ -94,6 +101,10 @@ STEAM_IDS_BY_SLUG = {
 # Games whose maker lets the player switch the anti-cheat off for the single player: Rockstar's own
 # BattlEye option for GTA V's story. Only online play is lost, so it's no block. Nightforge passes no
 # such switch for them (no "-nobattleye" in a profile): the player sets it.
+# Epic games (by catalog namespace) that only exist online, so an "online only" anti-cheat entry is a full block for
+# them. Nightforge from 0.3.8 asks Epic's own "CanRunOffline" for this, older versions ignore online-only entries on
+# Epic altogether: the list keeps them from offering the download. Fortnite: AreWeAntiCheatYet has it as Supported.
+EPIC_ONLINE_ONLY_GAMES = {"fn"}
 PLAYER_SWITCHES_ANTICHEAT_OFF = {"271590"}  # Grand Theft Auto V Legacy
 
 # Highball's curated list (gethighball.com/data/games.json, CC0-1.0): the graphics layer people ran a
@@ -107,6 +118,9 @@ SAME_STACK = re.compile(r"^x64-crossover26\.")
 
 # Anti-cheat that runs fine under Wine; it doesn't block a game.
 HARMLESS_ANTICHEATS = {"VAC"}
+# Steam apps where VAC counts anyway, by app ID: Counter-Strike 2 starts under Wine, but players can't join
+# a server (decision 12.12.: marked like the other blocked games). Every other VAC game stays harmless.
+BLOCKED_DESPITE_VAC = {"730"}
 # Anti-cheat that only a multiplayer server asks for (PunkBuster) or that only checks on the server
 # (FairFight): it never stops a game from starting. Where it's all a game has, a "Broken" or
 # "Denied" costs at most online play (Crysis, F.E.A.R. and their single player are fine).
@@ -123,7 +137,7 @@ IGNORED_REGISTRY_PREFIXES = ("hklm\\system\\currentcontrolset\\services\\winebus
 # drops anything else. Never DYLD_* or paths: an environment variable can load code into a program.
 ENVIRONMENT_NAMES = {"WINE_SIMULATE_WRITECOPY", "CX_HACK_FILESYSTEM_TYPE", "CX_ACTIVE_GRAPHICS_BACKEND",
                      "CX_GRAPHICS_BACKEND", "WINE_LARGE_ADDRESS_AWARE", "D3DM_VENDOR_ID", "D3DM_DEVICE_ID",
-                     "D3DM_SUPPORT_DXR"}
+                     "D3DM_SUPPORT_DXR", "D3DM_MTL4"}
 ENVIRONMENT_VALUE = re.compile(r"[A-Za-z0-9._-]{1,32}")
 
 
@@ -274,18 +288,60 @@ def file_edits_allowed(edits) -> bool:
     return True
 
 
+# What the app fills into a starting value at the start (StartingValues.filled in the app). A name in braces it
+# doesn't know keeps the whole entry from being written, so a typo here would switch the entry off for everyone.
+INI_PLACEHOLDERS = {"{frameLimit}"}
+INI_PLACEHOLDER = re.compile(r"\{[A-Za-z]*\}")
+# The Mac and the screen starting values are meant for (GameProfile.IniSetting.MacNeeds in the app): whole numbers
+# within what a Mac has.
+INI_MAC_NEEDS = {"chip": (1, 99), "gpuCores": (1, 1024), "memoryGB": (1, 4096), "maxScreenPixels": (1, 100_000_000)}
+
+
+def ini_values_allowed(values) -> bool:
+    return isinstance(values, dict) and len(values) <= 64 \
+        and all(ini_name_allowed(key) and plain_text(value, 256, newlines=False) for key, value in values.items())
+
+
 def ini_settings_allowed(settings) -> bool:
-    """iniSettings: a root of WINDOWS_ROOTS, a path under it, a section and its values as one line each."""
+    """iniSettings: a root of WINDOWS_ROOTS, a path under it, a section and its values as one line each.
+
+    "once": true makes them starting values, written a single time before the game's first start. Nightforge up to
+    0.3.7 doesn't know "once" and would set such an entry at every start, over whatever the player chose – except
+    under the root GameInstall, which those versions pass over. So "once" goes with GameInstall only. "untouched"
+    (what the game itself writes), "mac" (the Mac the values are meant for) and a value filled in at the start
+    ("{frameLimit}") belong to starting values and to nothing else."""
     if not isinstance(settings, list) or len(settings) > MAX_FILE_RULES:
         return False
     for setting in settings:
         values = setting.get("values") if isinstance(setting, dict) else None
-        if not isinstance(values, dict) or not values or len(values) > 64 \
+        if not ini_values_allowed(values) or not values \
                 or not root_allowed(setting.get("root"), WINDOWS_ROOTS) or not relative_path_allowed(setting.get("path")) \
                 or not ini_name_allowed(setting.get("section")):
             return False
-        if not all(ini_name_allowed(key) and plain_text(value, 256, newlines=False) for key, value in values.items()):
+        once = setting.get("once")
+        if once not in (None, True, False):
             return False
+        if once is True and setting["root"].lower() != "gameinstall":
+            return False
+        placeholders = [value for value in values.values() if INI_PLACEHOLDER.fullmatch(value)]
+        if any(value not in INI_PLACEHOLDERS for value in placeholders) or (placeholders and once is not True):
+            return False
+        untouched, mac = setting.get("untouched"), setting.get("mac")
+        if (untouched is not None or mac is not None) and once is not True:
+            return False
+        # After a slow session instead of before the first start (SlowPlay in the app): only over what the game wrote itself.
+        slow = setting.get("whenSlow")
+        if not isinstance(slow, (bool, type(None))) or (slow is True and (once is not True or untouched is None)):
+            return False
+        if untouched is not None and (not ini_values_allowed(untouched) or not untouched):
+            return False
+        if mac is not None:
+            if not isinstance(mac, dict) or not mac or not set(mac) <= set(INI_MAC_NEEDS):
+                return False
+            for need, number in mac.items():
+                low, high = INI_MAC_NEEDS[need]
+                if isinstance(number, bool) or not isinstance(number, int) or not low <= number <= high:
+                    return False
     return True
 
 
@@ -537,6 +593,8 @@ def anticheat_blocks(games, titles=None):
         if not (game.get("storeIds") or {}).get("steam") and app_id in own:
             continue
         block = anticheat_block(game)
+        if not block and app_id in BLOCKED_DESPITE_VAC and "VAC" in (game.get("anticheats") or []):
+            block = {"name": game.get("name"), "antiCheat": ["VAC"]}
         if block and app_id in PLAYER_SWITCHES_ANTICHEAT_OFF and "antiCheat" in block:
             block = {"name": block["name"], "antiCheatOnline": block["antiCheat"]}
         # Two entries for one app (a renamed game): the other's full block doesn't shrink to online.
@@ -556,11 +614,29 @@ def epic_anticheat_blocks(games, titles=None):
         block = anticheat_block(game)
         if not (namespace.isalnum() and block):
             continue
+        if namespace in EPIC_ONLINE_ONLY_GAMES and "antiCheatOnline" in block:
+            block = {"name": block["name"], "antiCheat": block["antiCheatOnline"]}
         steam = steam_app_id(game, titles)
         if steam.isdigit():
             block["steam"] = steam
         blocks["epic." + namespace] = block
     return blocks
+
+
+def anticheat_listed(games, titles=None):
+    """Every game AreWeAntiCheatYet lists, whatever its status: Steam app IDs (`steam_app_id`) and "epic.<namespace>", sorted
+    like the list's games. The app's index (ProfileStore.antiCheatListed): what a game's own files show
+    (Sources/Nightforge/FileDetection.swift) blocks it only when the lists don't know it – and a game AreWeAntiCheatYet has
+    as running gets no profile, so without this the app couldn't tell it from one nobody looked at."""
+    keys = set()
+    for game in games:
+        app_id = steam_app_id(game, titles)
+        if app_id.isdigit():
+            keys.add(app_id)
+        namespace = str(((game.get("storeIds") or {}).get("epic") or {}).get("namespace") or "")
+        if namespace.isalnum():
+            keys.add("epic." + namespace)
+    return sorted(keys, key=lambda key: (0, int(key), "") if key.isdigit() else (1, 0, key))
 
 
 def steam_app_id(game, titles=None) -> str:
@@ -627,6 +703,141 @@ def merge_mac(games, mac_games):
                 games["gog." + str(product_id)] = merged
 
 
+# profiles/way-rules.json as the app reads it (WayRule.parse, WayRules.document in Sources/Nightforge/WayRules.swift; the
+# lists are compared by tests/test_build_profiles.py). The app leaves out a rule it can't read whole; here it fails the build.
+WAY_RULES_FORMAT = 1
+WAY_RULE_CONDITIONS = ["engine", "engineFrom", "engineBelow", "apisAll", "apisAny", "apisNone", "bits", "middleware",
+                       "launcher", "d3d12Program", "pcgwDirectX", "pcgwDirectXNot", "files"]
+WAY_RULE_ACTIONS = ["first", "add", "dllsOff", "on", "avx"]
+# The only DLLs a rule may keep unloaded (WayRule.remedyDlls): never a Direct3D, DXGI or system file.
+WAY_RULE_REMEDY_DLLS = ["nvapi", "nvapi64", "nvngx", "physxupdateloader", "physxupdateloader64"]
+WAY_RULE_MAX_FILES = 8
+WAY_RULE_LAYERS = {"dxmt", "dxvk", "d3dmetal", "wined3d"}
+WAY_RULE_ENGINES = {"unreal", "unity", "other"}
+WAY_RULE_APIS = {"legacy", "d3d9", "d3d10", "d3d11", "d3d12", "vulkan", "openGL"}
+WAY_RULE_ID = re.compile(r"[A-Za-z0-9._-]{1,32}")
+WAY_RULE_VERSION = re.compile(r"[0-9]{1,5}(\.[0-9]{1,5})?")
+STAMP = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z")
+MAX_WAY_RULES = 64
+
+
+def file_detection_problems(document):
+    """profiles/file-detection.json as the app reads it (FileDetection.parse): scripts/build-file-detection.py checks it."""
+    path = pathlib.Path(__file__).resolve().parent / "build-file-detection.py"
+    spec = importlib.util.spec_from_file_location("build_file_detection", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.file_detection_problems(document)
+
+
+def way_rule_text(value) -> bool:
+    return isinstance(value, str) and value != "" and len(value) <= 64 and plain_text(value, 64, newlines=False)
+
+
+def way_rule_texts(value, allowed=None) -> bool:
+    return isinstance(value, list) and len(value) > 0 and all(way_rule_text(v) and (allowed is None or v in allowed) for v in value)
+
+
+def way_rule_condition_problem(key, value):
+    """What's wrong with one condition of a rule, or None."""
+    if key == "engine":
+        ok = value in WAY_RULE_ENGINES
+    elif key in ("engineFrom", "engineBelow"):
+        ok = isinstance(value, str) and WAY_RULE_VERSION.fullmatch(value) is not None
+    elif key in ("apisAll", "apisAny", "apisNone"):
+        ok = way_rule_texts(value, WAY_RULE_APIS)
+    elif key == "bits":
+        ok = type(value) is int and value in (32, 64)
+    elif key in ("middleware", "pcgwDirectX", "pcgwDirectXNot"):
+        ok = way_rule_texts(value)
+    elif key == "launcher":
+        ok = way_rule_text(value)
+    elif key == "files":
+        # Exact file names: no folder, no pattern (WayRule.Read.fileNames).
+        ok = way_rule_texts(value) and len(value) <= WAY_RULE_MAX_FILES and not any(c in v for v in value for c in "/\\*?[]")
+    elif key == "d3d12Program":
+        ok = type(value) is bool
+    else:
+        return f"a condition the app doesn't know ({key})"
+    return None if ok else f"{key} isn't what the app reads ({value!r})"
+
+
+def way_rules_problems(document):
+    """Why profiles/way-rules.json can't go out as it is: every rule must be one the app reads whole, with a condition and a
+    way; the format one the app reads; `changed` a stamp as `date -u` writes it. Empty when it can."""
+    if not isinstance(document, dict):
+        return ["not a JSON object"]
+    problems = []
+    version = document.get("formatVersion")
+    if type(version) is not int or version != WAY_RULES_FORMAT:
+        problems.append(f"formatVersion must be {WAY_RULES_FORMAT} ({version!r})")
+    if not (isinstance(document.get("changed"), str) and STAMP.fullmatch(document["changed"])):
+        problems.append("changed must be a stamp from date -u +%Y-%m-%dT%H:%M:%SZ")
+    if "about" in document and not plain_text(document["about"]):
+        problems.append("about must be text")
+    unknown = set(document) - {"about", "formatVersion", "changed", "rules"}
+    if unknown:
+        problems.append(f"fields the app doesn't read: {', '.join(sorted(unknown))}")
+    rules = document.get("rules")
+    if not isinstance(rules, list) or len(rules) > MAX_WAY_RULES:
+        return problems + [f"rules must be a list of at most {MAX_WAY_RULES}"]
+    seen = set()
+    for number, rule in enumerate(rules, 1):
+        name = f"rule {number}"
+        if not isinstance(rule, dict):
+            problems.append(f"{name}: not an object")
+            continue
+        rule_id = rule.get("id")
+        if not (isinstance(rule_id, str) and WAY_RULE_ID.fullmatch(rule_id)):
+            problems.append(f"{name}: id must be 1–32 letters, digits, '.', '_' or '-'")
+        else:
+            name = rule_id
+            if rule_id in seen:
+                problems.append(f"{name}: id twice")
+            seen.add(rule_id)
+        extra = set(rule) - {"id", "about", "when", "then", "measured"}
+        if extra:
+            problems.append(f"{name}: fields the app doesn't read: {', '.join(sorted(extra))}")
+        if "about" in rule and not plain_text(rule["about"]):
+            problems.append(f"{name}: about must be text")
+        when, then = rule.get("when"), rule.get("then")
+        if not isinstance(when, dict) or not when:
+            problems.append(f"{name}: no condition (when), it would hold for every game")
+        else:
+            problems += [f"{name}: {p}" for p in (way_rule_condition_problem(k, v) for k, v in when.items()) if p]
+            if "engineFrom" in when and "engineBelow" in when and all(isinstance(when[k], str) and WAY_RULE_VERSION.fullmatch(when[k])
+                                                                      for k in ("engineFrom", "engineBelow")):
+                bound = [tuple(int(p) for p in (when[k] + ".0").split(".")[:2]) for k in ("engineFrom", "engineBelow")]
+                if bound[0] >= bound[1]:
+                    problems.append(f"{name}: engineFrom isn't below engineBelow, it can never hold")
+        if not isinstance(then, dict) or not then:
+            problems.append(f"{name}: no way (then)")
+        else:
+            for key, value in then.items():
+                if key == "first":
+                    if value not in WAY_RULE_LAYERS:
+                        problems.append(f"{name}: first must be one of {', '.join(sorted(WAY_RULE_LAYERS))} ({value!r})")
+                elif key == "add":
+                    if not (isinstance(value, list) and value and all(v in WAY_RULE_LAYERS for v in value)):
+                        problems.append(f"{name}: add must list ways of {', '.join(sorted(WAY_RULE_LAYERS))} ({value!r})")
+                elif key == "dllsOff":
+                    if not (way_rule_texts(value, WAY_RULE_REMEDY_DLLS)):
+                        problems.append(f"{name}: dllsOff must list DLLs of {', '.join(WAY_RULE_REMEDY_DLLS)} ({value!r})")
+                    if not way_rule_texts(then.get("on"), WAY_RULE_LAYERS):
+                        problems.append(f"{name}: dllsOff needs on, the layers it is for ({then.get('on')!r})")
+                elif key == "on":
+                    if "dllsOff" not in then:
+                        problems.append(f"{name}: on belongs to dllsOff")
+                elif key == "avx":
+                    if value is not False:
+                        problems.append(f"{name}: avx can only be false ({value!r})")
+                else:
+                    problems.append(f"{name}: a way the app doesn't know ({key})")
+            if not any(k in then for k in ("first", "add", "dllsOff", "avx")):
+                problems.append(f"{name}: no way and no remedy (then)")
+    return problems
+
+
 def git_commit(path: pathlib.Path) -> str:
     try:
         return subprocess.run(["git", "-C", str(path), "rev-parse", "HEAD"],
@@ -644,6 +855,11 @@ def main() -> int:
     parser.add_argument("--highball", type=pathlib.Path, help="Highball's curated games.json (CC0-1.0)")
     parser.add_argument("--highball-reports", type=pathlib.Path, help="db/reports of Highball's database (CC0-1.0)")
     parser.add_argument("--mac", type=pathlib.Path, default=ROOT / "profiles" / "mac.json")
+    parser.add_argument("--way-rules", type=pathlib.Path, default=ROOT / "profiles" / "way-rules.json",
+                        help="Nightforge's way rules, kept by hand")
+    parser.add_argument("--file-detection", type=pathlib.Path, default=ROOT / "profiles" / "file-detection.json",
+                        help="anti-cheat and launchers by file name, from scripts/build-file-detection.py")
+    parser.add_argument("--file-detection-license", type=pathlib.Path, default=ROOT / "profiles" / "LICENSE-filedetectionrulesets")
     parser.add_argument("--out", type=pathlib.Path, default=ROOT / "profiles" / "profiles.json")
     options = parser.parse_args()
 
@@ -676,6 +892,7 @@ def main() -> int:
         previous = json.loads(options.out.read_text(encoding="utf-8"))
     blocked = 0
     cloud, titles = {}, {}
+    listed = None
     if options.anticheat:
         geforce_now = read_geforce_now(options.geforcenow)
         if geforce_now is None:
@@ -707,6 +924,7 @@ def main() -> int:
             games[key] = profile
             blocked += 1
         sources["areweanticheatyet"] = {"url": "https://areweanticheatyet.com", "license": "MIT"}
+        listed = anticheat_listed(anticheat, titles)
 
     mac = json.loads(options.mac.read_text(encoding="utf-8"))
     # Nightforge's own profiles go into the signed list as they are: the same rules first.
@@ -716,15 +934,47 @@ def main() -> int:
         return 1
     merge_mac(games, mac.get("games", {}))
     link_geforce_now(games, cloud)
+    try:
+        way_rules = json.loads(options.way_rules.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        print(f"{options.way_rules} can't be read: {error}", file=sys.stderr)
+        return 1
+    problems = way_rules_problems(way_rules)
+    if problems:
+        print(f"{options.way_rules.name} breaks the rules for way rules:\n  " + "\n  ".join(problems), file=sys.stderr)
+        return 1
+
+    try:
+        file_detection = json.loads(options.file_detection.read_text(encoding="utf-8"))
+        file_detection_license = options.file_detection_license.read_text(encoding="utf-8")
+    except (OSError, ValueError) as error:
+        print(f"{options.file_detection} or its licence can't be read: {error}", file=sys.stderr)
+        return 1
+    problems = file_detection_problems(file_detection)
+    if not file_detection_license.strip():
+        problems.append("the licence file is empty")
+    if problems:
+        print(f"{options.file_detection.name} breaks the rules for file detection:\n  " + "\n  ".join(problems), file=sys.stderr)
+        return 1
 
     document = {
         "formatVersion": FORMAT_VERSION,
         "sources": sources | {
+            "file-detection": {"url": "https://github.com/SteamDatabase/FileDetectionRuleSets", "license": "MIT"},
             "mac": {"url": "https://github.com/LordHayne/Nightforge/blob/main/profiles/mac.json"},
         },
         # Steam app IDs by number, then the other stores' keys ("epic.<namespace>", "gog.<product ID>").
         "games": dict(sorted(games.items(), key=lambda item: (0, int(item[0]), "") if item[0].isdigit() else (1, 0, item[0]))),
+        # Read by Nightforge from 0.4 on (WayRules.inProfileList); older versions skip the key.
+        "wayRules": way_rules,
+        # Read by Nightforge from 0.4 on (FileDetection.inProfileList); older versions skip the key. The MIT licence of
+        # the rules goes with them: a copy of the list carries its notice.
+        "fileDetection": file_detection,
+        "fileDetectionLicense": file_detection_license,
     }
+    if listed is not None:
+        # Every game AreWeAntiCheatYet knows, so a game's files don't block one it has as running (read from 0.4 on).
+        document["antiCheatListed"] = listed
     if options.highball:
         document["reported"] = highball_reports(json.loads(options.highball.read_text(encoding="utf-8")))
         if options.highball_reports:

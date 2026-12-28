@@ -20,7 +20,7 @@ beenden, Zu Nightforge, und die Pause per SIGSTOP bzw. die stille Eingabe (`PadS
   wenn D3DMetal geladen wird (`takeHold`), und hält sie danach in `paceLimit`. **Live möglich mit kleinem Umbau:**
   `pacedPresent` müsste die Erlaubnisdatei (`~/Library/Application Support/Nightforge/d3dmetal-pace`) alle paar Sekunden neu lesen
   und `paceLimit` anpassen. Das ist neuer Code im Spielprozess, aber nur in einer Bibliothek, die dort schon läuft. In Spielen mit
-  Anti-Cheat ist sie gar nicht aktiv (keine Variable, keine Erlaubnis). Risiko: eine Dateilese-Schleife im Present-Pfad, also
+  Anti-Cheat ist sie gar nicht aktiv (keine Marke, keine Erlaubnis). Risiko: eine Dateilese-Schleife im Present-Pfad, also
   nur mit Zeitabstand und ohne Sperren. Nach dem Revert der Dock-Bibliothek gilt: erst Probe, dann Bau.
 - *Mac-Versionen:* Die Bildrate gehört dem Spiel. Nightforge setzt sie nicht. **Geht nicht.**
 

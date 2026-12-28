@@ -98,8 +98,9 @@ enum Engine {
             "DXVK_STATE_CACHE_PATH": windowsPath(dxvkStateCache),
         ]
         // Apple's Metal HUD: DXMT draws with Metal directly, so this is its FPS display. Only an
-        // environment variable turns it on, and games get theirs from Steam, hence app-wide.
-        if Prefs.performanceHUD { env["MTL_HUD_ENABLED"] = "1" }
+        // environment variable turns it on, and games get theirs from Steam, hence app-wide. With it our DXMT
+        // listens where it can; Nightforge's library hides and shows it again while the game runs (HUDSwitch).
+        env.merge(HUDSwitch.environment(shown: Prefs.performanceHUD)) { _, hud in hud }
         if frameLog { env.merge(frameLogEnvironment(hudShown: Prefs.performanceHUD)) { _, log in log } }
         return env
     }
@@ -123,15 +124,15 @@ enum Engine {
 
     /// Kept like a closer look's channels (`setCloserLook`): in `gameEnvironment`, so a game started straight
     /// has it from its own start, and in `steamConfigSignature`, since a game through Steam takes it from the
-    /// Steam that starts it. True when it changed: that Steam has to restart – on, and off again at the next
-    /// start without it or at the game test's end.
+    /// Steam that starts it. True when the running Steam began the other way (`steamBegan`; without that note, when it
+    /// changed here): that Steam has to restart – on, and off again at the next start without it or at the game test's end.
     @discardableResult
-    static func setFrameLog(_ on: Bool) -> Bool {
-        frameLogSetting.withLock { current in
-            guard current != on else { return false }
-            current = on
-            return true
+    static func setFrameLog(_ on: Bool, defaults: UserDefaults = .standard) -> Bool {
+        let before = frameLogSetting.withLock { current in
+            defer { current = on }
+            return current
         }
+        return (steamBegan(defaults: defaults)?.frameLog ?? before) != on
     }
 
     private static let frameLogSetting = LockedValue(false)
@@ -207,7 +208,9 @@ enum Engine {
         let launch = launchSettings.withLock { $0 }
         // The library's version: a new one restarts Steam, and that ends a session begun with the old (applyLibraryVersion).
         // Its content as well: another Nightforge may have put an older one into the data folder and started Steam with it.
-        return "\(steamConfigVersion)-lib\(DockHider.sessionVersion)\(DockHider.fingerprint().map { "." + $0 } ?? "")-hud\(Prefs.performanceHUD ? 1 : 0)-gamemode\(Prefs.gameMode ? 1 : 0)-"
+        // "-hud2": the HUD with our DXMT listening (HUDSwitch.variable). A Steam started with "-hud1" lacks the variable and
+        // restarts once; a player without the HUD keeps "-hud0", and steamConfigVersion stays, with the launches it remembers.
+        return "\(steamConfigVersion)-lib\(DockHider.sessionVersion)\(DockHider.fingerprint().map { "." + $0 } ?? "")-hud\(Prefs.performanceHUD ? 2 : 0)-gamemode\(Prefs.gameMode ? 1 : 0)-"
             + launch.environment.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: ",")
             + (launch.retina ? "-retina" : "") + (WineSandbox.enabled ? "-sandbox" : "")
             + (msync ? "" : "-nomsync") + (GameLog.extraWineDebug.map { "-debug" + $0 } ?? "")
@@ -250,17 +253,19 @@ enum Engine {
 
     /// Whether the start about to happen carries a closer look's channels (CloserLook, step C of
     /// docs/ENTWURF-STARTREZEPT.md). Kept in `launchEnvironment`, so `steamEnvironment` and
-    /// `steamConfigSignature` say it too, and `prepareLaunchEnvironment` leaves it as it is. True when it
-    /// changed: a game through Steam takes WINEDEBUG from the Steam that starts it, so that Steam has to
-    /// restart – on, and off again at the next start without it.
+    /// `steamConfigSignature` say it too, and `prepareLaunchEnvironment` leaves it as it is. True when the
+    /// running Steam began with others (`steamBegan`; without that note, when it changed here): a game through
+    /// Steam takes WINEDEBUG from the Steam that starts it, so that Steam has to restart – on, and off again at
+    /// the next start without it.
     @discardableResult
-    static func setCloserLook(_ on: Bool) -> Bool {
-        launchSettings.withLock { settings in
-            let wanted = on ? CloserLook.wineDebug : nil
-            guard settings.environment["WINEDEBUG"] != wanted else { return false }
-            settings.environment["WINEDEBUG"] = wanted
-            return true
+    static func setCloserLook(_ on: Bool, defaults: UserDefaults = .standard) -> Bool {
+        let wanted = on ? CloserLook.wineDebug : nil
+        let before = launchSettings.withLock { settings in
+            defer { settings.environment["WINEDEBUG"] = wanted }
+            return settings.environment["WINEDEBUG"]
         }
+        guard let began = steamBegan(defaults: defaults) else { return before != wanted }
+        return began.launch.environment["WINEDEBUG"] != wanted
     }
 
     /// All of them, under one lock: prepareLaunchEnvironment sets them on the main actor, a Steam start reads
@@ -268,6 +273,18 @@ enum Engine {
     /// Dictionary read while it's being replaced can crash.
     /// Starts with what the last game through Steam had (F5, `rememberedLaunch`), so a Steam started before any
     /// game this run – in the background, or for that same game – needs no restart for it.
+    /// The D3DMetal the Wine session is to have (D3DMetalVersions): an imported D3DMetal 4 ("4.0b3"), or nil for the
+    /// standard one. D3DMetal lives in the engine once, for every process of the session, so like Retina mode it
+    /// changes with Steam down (`applyD3DMetalVersion`). Starts with what the last game through Steam had, if that
+    /// import is still there.
+    private static let sessionD3DMetal = LockedValue<String?>(
+        rememberedLaunch(for: nil)?.d3dMetal.flatMap { D3DMetalVersions.importedPayload($0) != nil ? $0 : nil })
+
+    static var launchD3DMetal: String? {
+        get { sessionD3DMetal.withLock { $0 } }
+        set { sessionD3DMetal.withLock { $0 = newValue } }
+    }
+
     private static let launchSettings = LockedValue<(environment: [String: String], retina: Bool, msync: Bool)>(
         rememberedLaunch(for: nil).map { ($0.environment, $0.retina, $0.msync) } ?? ([:], false, msyncSwitch))
 
@@ -280,6 +297,8 @@ enum Engine {
         var environment: [String: String]
         var retina: Bool
         var msync: Bool
+        /// An imported D3DMetal 4 the game started with (D3DMetalVersions); nil for the standard one.
+        var d3dMetal: String? = nil
     }
 
     private struct LaunchMemory: Codable {
@@ -295,13 +314,14 @@ enum Engine {
         defaults.data(forKey: launchMemoryKey).flatMap { try? JSONDecoder().decode(LaunchMemory.self, from: $0) } ?? LaunchMemory()
     }
 
-    /// The paths the memory holds that can carry something of the player's (values and the parts of a list with ":"),
-    /// for GameLog.outbound to take out of whatever leaves the Mac (audit L1): under the home folder, /Users/,
-    /// /Volumes/ (a drive's name) or /private/ (an account's temp folder). System paths (/usr/lib, /System/…) stay
-    /// readable: taking them out would cost a report its use and protect nothing. The memory itself stays in the
-    /// settings and never goes into wine.log (`changedParts` names variables only).
+    /// The paths the memory and the note of Steam's start (`steamBegan`) hold that can carry something of the player's
+    /// (values and the parts of a list with ":"), for GameLog.outbound to take out of whatever leaves the Mac (audit L1):
+    /// under the home folder, /Users/, /Volumes/ (a drive's name) or /private/ (an account's temp folder). System paths
+    /// (/usr/lib, /System/…) stay readable: taking them out would cost a report its use and protect nothing. Both stay in
+    /// the settings and never go into wine.log (`changedParts` names variables only).
     static func launchMemoryPaths(defaults: UserDefaults = .standard, home: String = NSHomeDirectory()) -> [String] {
-        let values = launchMemory(defaults).games.values.flatMap { $0.environment.values }
+        let kept = launchMemory(defaults).games.values + (notedSteamBegan(defaults).map { [$0.launch] } ?? [])
+        let values = kept.flatMap { $0.environment.values }
         return Array(Set(values.flatMap { value in [value] + value.split(separator: ":").map(String.init) }
             .filter { mayBePrivate($0, home: home) }))
     }
@@ -319,7 +339,8 @@ enum Engine {
         var environment = launch.environment
         environment["WINEDEBUG"] = nil
         var memory = launchMemory(defaults)
-        memory.games[game] = RememberedLaunch(version: steamConfigVersion, environment: environment, retina: launch.retina, msync: launch.msync)
+        memory.games[game] = RememberedLaunch(version: steamConfigVersion, environment: environment, retina: launch.retina, msync: launch.msync,
+                                              d3dMetal: launchD3DMetal)
         memory.order.removeAll { $0 == game }
         memory.order.append(game)
         while memory.order.count > launchMemoryLimit { memory.games[memory.order.removeFirst()] = nil }
@@ -334,8 +355,9 @@ enum Engine {
                                  msyncAllowed: Bool = msyncSwitch,
                                  exists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }) -> RememberedLaunch? {
         let memory = launchMemory(defaults)
-        guard let key = game ?? memory.order.last, let remembered = memory.games[key],
+        guard let key = game ?? memory.order.last, var remembered = memory.games[key],
               remembered.version == steamConfigVersion, !remembered.msync || msyncAllowed else { return nil }
+        remembered.environment = D3DMetalPace.carriedOver(remembered.environment)
         for (name, value) in remembered.environment where value.hasPrefix("/") && !name.hasSuffix("CACHE_DIR") && !name.hasSuffix("CACHE_PATH") {
             if !exists(value) { return nil }
         }
@@ -352,7 +374,13 @@ enum Engine {
         return launchSettings.withLock { settings in
             var environment = remembered.environment
             environment["WINEDEBUG"] = settings.environment["WINEDEBUG"]
+            let d3dMetal = remembered.d3dMetal.flatMap { D3DMetalVersions.importedPayload($0) != nil ? $0 : nil }
+            let d3dMetalChanged = sessionD3DMetal.withLock { session in
+                defer { session = d3dMetal }
+                return session != d3dMetal
+            }
             guard environment != settings.environment || remembered.retina != settings.retina || remembered.msync != settings.msync
+                    || d3dMetalChanged
             else { return false }
             settings = (environment, remembered.retina, remembered.msync)
             return true
@@ -368,9 +396,9 @@ enum Engine {
 
     /// Sets what a game needs from Steam's environment: Rosetta's AVX hint, and D3DMetal's
     /// settings, which it only takes from there (Apple's readme): D3DM_ENABLE_METALFX hands DLSS to MetalFX.
-    /// D3DM_MAX_FPS is Nightforge's own: D3DMetal 3.0 doesn't know it, hide-steam-dock.dylib holds the limit with
-    /// it (D3DMetalPace), never for a game with an anti-cheat (`antiCheat`). A game on another layer leaves D3DMetal's as they
-    /// are, so going back and forth costs no restart. `retina`: Wine's Retina mode, which the
+    /// Nightforge's marker beside it (D3DMetalPace) lets hide-steam-dock.dylib hold the frame limit, never in a game with an
+    /// anti-cheat (`antiCheat`); the limit itself goes into the start's permit, so it isn't asked for here. A game on
+    /// another layer leaves both as they are, so going back and forth costs no restart. `retina`: Wine's Retina mode, which the
     /// session has to start with as well. `environment`: the game's own Wine switches
     /// (GameEnvironment), which the game before it may have had others of. `vulkan`: the driver its
     /// Vulkan goes to (`vulkanDriver`), nil leaves the one Steam has. `vulkanLoader`: the engine
@@ -378,23 +406,40 @@ enum Engine {
     /// to it (`kosmicKrispReady`). Once its switch is off, what it left in the session goes too, unless
     /// the game's own switches set it. `msyncWanted`: nil leaves the session as it is, as a game
     /// joining a running one has to. True when the running Steam has to restart.
-    static func prepareLaunchEnvironment(avx: Bool, d3dMetal: Bool, frameLimit: Int, upscaling: Bool,
+    ///
+    /// `steamRuns`: then all of it is held against what that Steam began with (`steamBegan`), not against what the start
+    /// before this one wanted: a start beside a running game can't restart Steam, so its settings never got there.
+    /// "Leaves as it is" means that Steam's as well. Without the note, or without a Steam: the settings as they are here.
+    static func prepareLaunchEnvironment(avx: Bool, d3dMetal: Bool, upscaling: Bool,
                                          retina: Bool = false, environment: [String: String] = [:],
                                          vulkan: VulkanDriver? = nil, vulkanLoader: [String: String] = [:],
                                          msyncWanted: Bool? = nil, antiCheat: Bool = false,
+                                         d3dMetalVersion: String? = nil, steamRuns: Bool = true,
+                                         hud: Bool = Prefs.performanceHUD, gameMode: Bool = Prefs.gameMode,
                                          defaults: UserDefaults = .standard) -> Bool {
-        let launch = launchSettings.withLock { $0 }
+        var launch = launchSettings.withLock { $0 }
+        // A D3DMetal start says which D3DMetal (nil: the standard one); any other start leaves the session's as it is.
+        var d3dMetalBefore = launchD3DMetal
+        let markerHere = launch.environment[D3DMetalPace.marker]?.isEmpty == false
+        if steamRuns, let began = steamBegan(defaults: defaults) {
+            let channels = launch.environment["WINEDEBUG"]  // this start's own, and `setCloserLook` told of them
+            launch = (began.launch.environment, began.launch.retina, began.launch.msync)
+            launch.environment["WINEDEBUG"] = channels
+            if d3dMetal { d3dMetalBefore = began.launch.d3dMetal }
+        }
+        if d3dMetal { launchD3DMetal = d3dMetalVersion }
         var wanted = launch.environment
         wanted["ROSETTA_ADVERTISE_AVX"] = avx ? nil : ""
         for name in GameEnvironment.allowed.keys { wanted[name] = environment[name] ?? "" }
         if d3dMetal {
-            wanted["D3DM_MAX_FPS"] = frameLimit > 0 ? String(frameLimit) : ""
+            // Also without a limit: the next D3DMetal game has one, and Steam can stay.
+            wanted[D3DMetalPace.marker] = "1"
             wanted["D3DM_ENABLE_METALFX"] = upscaling ? "1" : ""
         }
         // The frame limit on D3DMetal is held by Nightforge's library in the game's process (D3DMetalPace): a game
-        // with an anti-cheat or a cheat protection of its own never gets the variable that lets it in, whatever its
+        // with an anti-cheat or a cheat protection of its own never gets the marker that lets it in, whatever its
         // layer – a Steam that has it from the game before restarts.
-        if antiCheat { wanted["D3DM_MAX_FPS"] = "" }
+        if antiCheat { wanted[D3DMetalPace.marker] = "" }
         switch vulkan {
         case .kosmicKrisp(let folder):
             wanted.merge(kosmicKrispEnvironment(folder)) { _, new in new }
@@ -421,10 +466,71 @@ enum Engine {
         wanted = wanted.filter { name, value in (value.isEmpty ? nil : value) != gameEnvironment[name] }
         let session = msyncWanted ?? launch.msync
         launchSettings.withLock { [wanted] in $0 = (wanted, retina, session) }
-        let changed = changedParts(environment: launch.environment, to: wanted, retina: launch.retina, to: retina,
+        var changed = changedParts(environment: launch.environment, to: wanted, retina: launch.retina, to: retina,
                                    msync: launch.msync, to: session)
+            + (launchD3DMetal != d3dMetalBefore ? ["d3dmetal"] : [])
+        // A Steam begun by a Nightforge without the note (`steamBegan`) still tells by its signature whether it has the
+        // marker. A game with an anti-cheat, or one on D3DMetal, has it put right – and for an anti-cheat the settings here
+        // count beside the note: a marker in either one costs the restart.
+        if antiCheat, markerHere, !changed.contains(D3DMetalPace.marker) { changed.append(D3DMetalPace.marker) }
+        // The performance display and Game Mode switched while a game ran: only Steam's next start has them, and
+        // `applySteamSettings` could not restart it then. Held against the note here too, so this start asks (never under a game,
+        // that's the caller's rule). Where that restart already happened, the note has them and nothing differs.
+        if steamRuns, let began = steamBegan(defaults: defaults) {
+            if let beganHUD = began.hud, beganHUD != hud { changed.append("performanceHUD") }
+            if let beganMode = began.gameMode, beganMode != gameMode { changed.append("gameMode") }
+        }
+        if d3dMetal || antiCheat, !changed.contains(D3DMetalPace.marker),
+           let began = steamBeganWithPace(defaults: defaults), began != (wanted[D3DMetalPace.marker] != nil) {
+            changed.append(D3DMetalPace.marker)
+        }
         lastLaunchChanges.withLock { $0 = changed }
         return !changed.isEmpty
+    }
+
+    /// Whether the Steam started last began with D3DMetalPace's marker, by the signature noted at its start; nil without one.
+    static func steamBeganWithPace(defaults: UserDefaults = .standard) -> Bool? {
+        defaults.string(forKey: "steamConfigSignature").map { $0.contains(D3DMetalPace.marker + "=1") }
+    }
+
+    /// What the Steam that runs began with (`noteSteamBegan`): its games get this environment, whatever the starts since
+    /// have wanted. Kept in the settings, since Nightforge can be opened again while that Steam runs. Its values can carry
+    /// paths with the user's name: never into the log or a problem report (`launchMemoryPaths`).
+    struct SteamBegan: Codable, Equatable {
+        /// Steam's signature at that start (`steamConfigSignature`).
+        var signature: String
+        var launch: RememberedLaunch
+        var frameLog: Bool
+        /// The performance display and Game Mode as that Steam began (HUDSwitch.variable, the Game Mode loader): both are
+        /// Steam's own start, no game's environment. Nil in a note from before they were noted: held as it was.
+        var hud: Bool? = nil
+        var gameMode: Bool? = nil
+    }
+
+    static let steamBeganKey = "steamBegan"
+
+    private static func notedSteamBegan(_ defaults: UserDefaults) -> SteamBegan? {
+        defaults.data(forKey: steamBeganKey).flatMap { try? JSONDecoder().decode(SteamBegan.self, from: $0) }
+    }
+
+    /// The note, if it's about the Steam started last: nil from another version's settings, and where the signature says
+    /// otherwise – a Nightforge without this note started Steam since. Then only the settings here are known, as before.
+    static func steamBegan(defaults: UserDefaults = .standard) -> SteamBegan? {
+        guard let began = notedSteamBegan(defaults), began.launch.version == steamConfigVersion,
+              began.signature == defaults.string(forKey: "steamConfigSignature") else { return nil }
+        return began
+    }
+
+    /// What a Steam started now begins with. Its Retina mode is the prefix's, not the wish: beside a running game
+    /// `applyRetinaMode` leaves it alone. Where regedit failed it's the wish: restarting Steam at every start won't help.
+    static func steamBeginsNow(defaults: UserDefaults = .standard, hud: Bool = Prefs.performanceHUD,
+                               gameMode: Bool = Prefs.gameMode) -> SteamBegan {
+        let launch = launchSettings.withLock { $0 }
+        let retina = retinaImportFailed.withLock { $0 } ? launch.retina : defaults.bool(forKey: "retinaMode")
+        return SteamBegan(signature: steamConfigSignature,
+                          launch: RememberedLaunch(version: steamConfigVersion, environment: launch.environment, retina: retina,
+                                                   msync: launch.msync, d3dMetal: launchD3DMetal),
+                          frameLog: frameLog, hud: hud, gameMode: gameMode)
     }
 
     /// What `prepareLaunchEnvironment` changed last time, by name only (for "Steam restarts for …").
@@ -449,23 +555,36 @@ enum Engine {
         // Noted only once the prefix has it: a regedit that failed or ran out of time leaves the note as it was,
         // and the next start tries again (review B2).
         guard importRegistry("[HKEY_CURRENT_USER\\Software\\Wine\\Mac Driver]\n\"RetinaMode\"=" + (launchRetina ? "\"y\"" : "-"),
-                             wine: wine) else { return }
+                             wine: wine) else { return retinaImportFailed.withLock { $0 = true } }
+        retinaImportFailed.withLock { $0 = false }
         stopAll(wine, reason: "Retina mode changes")
         defaults.set(launchRetina, forKey: key)
     }
 
+    /// The last try to change Retina mode failed in regedit (`steamBeginsNow`).
+    private static let retinaImportFailed = LockedValue(false)
+
     /// Wine's Retina mode as the prefix has it now: what `applyRetinaMode` put there last.
     static var retinaModeApplied: Bool { UserDefaults.standard.bool(forKey: "retinaMode") }
 
+    /// The Retina mode a game started through Steam now finds: the one it wants where Steam's start still puts it in,
+    /// else the prefix's – a game joining a session that runs gets that session's.
+    static var retinaModeForStart: Bool {
+        let wanted = launchRetina, applied = retinaModeApplied
+        guard wanted != applied else { return applied }
+        return steamRunningKnown == false && windowsGameRunningKnown == false ? wanted : applied
+    }
+
     /// What a game started straight by Nightforge (not through Steam) gets on top of `gameEnvironment`:
-    /// the same as `prepareLaunchEnvironment` hands Steam ("" takes a variable away).
-    static func directLaunchEnvironment(avx: Bool, d3dMetal: Bool, frameLimit: Int, upscaling: Bool,
+    /// the same as `prepareLaunchEnvironment` hands Steam ("" takes a variable away). The frame limit isn't said here: it
+    /// stands in the start's permit (D3DMetalPace).
+    static func directLaunchEnvironment(avx: Bool, d3dMetal: Bool, upscaling: Bool,
                                         vulkan: VulkanDriver? = nil, antiCheat: Bool = false) -> [String: String] {
         var environment = gameEnvironment
         if !avx { environment["ROSETTA_ADVERTISE_AVX"] = nil }
         if d3dMetal {
             // Never for a game with an anti-cheat (D3DMetalPace).
-            if frameLimit > 0, !antiCheat { environment["D3DM_MAX_FPS"] = String(frameLimit) }
+            if !antiCheat { environment[D3DMetalPace.marker] = "1" }
             if upscaling { environment["D3DM_ENABLE_METALFX"] = "1" }
         }
         if case .kosmicKrisp(let folder) = vulkan { environment.merge(kosmicKrispEnvironment(folder)) { _, new in new } }
@@ -609,14 +728,7 @@ enum Engine {
 
     /// Whether a Windows game runs, nil when that isn't known (`ProcessList`).
     static var windowsGameRunningKnown: Bool? {
-        ownProcessesKnown().map { ours in
-            ours.contains { process in
-                let command = process.command.lowercased()
-                return GameProcesses.gameFolders.contains { command.contains($0.lowercased()) }
-                    || command.contains(".exe") && GameProcesses.runsFrom(GameProcesses.gameFolders, command: command,
-                                                                          cwd: GameProcesses.cwd(of: process.pid))
-            }
-        }
+        ownProcessesKnown().map { GameProcesses.windowsGame(in: $0) }
     }
 
     /// Processes started from Nightforge's engine (executable inside its folder), with the command
@@ -844,14 +956,9 @@ enum Engine {
 
     static var isRosettaInstalled: Bool {
         // Rosetta is what runs Wine's x86_64 code; `arch -x86_64` fails without it.
-        let probe = Process()
-        probe.executableURL = URL(fileURLWithPath: "/usr/bin/arch")
-        probe.arguments = ["-x86_64", "/usr/bin/true"]
-        probe.standardOutput = FileHandle.nullDevice
-        probe.standardError = FileHandle.nullDevice
-        guard (try? probe.run()) != nil else { return false }
-        probe.waitUntilExit()
-        return probe.terminationStatus == 0
+        // Without it that's at once; one that takes long was started, so Rosetta is there.
+        let probe = Subprocess.run("/usr/bin/arch", ["-x86_64", "/usr/bin/true"], timeout: 10)
+        return probe.succeeded || probe.timedOut
     }
 
     /// `bin/wine` inside an unpacked engine component: Gcenx's archive holds a "Wine ….app" bundle,
@@ -998,7 +1105,13 @@ enum Engine {
         // prefix as native DLLs (see `layerOverrides`).
         let gptk = isGPTKCapable(wine: wine)
         // Apple's D3DMetal only once the player has said how it comes (D3DMetalSupply) – or had it before.
-        let d3dMetal = gptk ? D3DMetalSupply.current(manifest: manifest, componentsRoot: store.root) : nil
+        let standardD3DMetal = gptk ? D3DMetalSupply.current(manifest: manifest, componentsRoot: store.root) : nil
+        // The session's own, an imported D3DMetal 4 for the games that allow it (D3DMetalVersions), while it's there.
+        let d3dMetal = standardD3DMetal.map { standard in
+            launchD3DMetal.flatMap { version in
+                D3DMetalVersions.importedPayload(version).map { D3DMetalSupply.Current(origin: .imported($0), version: "apple-" + version) }
+            } ?? standard
+        }
         let gamepad = gptk ? manifest.component(gamepadID) : nil
         // Built for one runtime: only with that engine version (installEngineFix checks its files as well).
         let engineFix = gptk ? manifest.component(engineFixID).flatMap { $0.version.hasPrefix(engine.version + "-") ? $0 : nil } : nil
@@ -1064,7 +1177,7 @@ enum Engine {
         // Only once the engine points at the current versions: with a game running, the graphics
         // install above waits, and the engine's links (D3DMetal, MoltenVK) may still lead to older ones.
         if !gameRunning, !windowsGameRunning {
-            if await store.manifestIsSigned { removeUnusedComponents(keeping: manifest, store: store, d3dMetal: d3dMetal) }
+            if await store.manifestIsSigned { removeUnusedComponents(keeping: manifest, store: store, d3dMetal: standardD3DMetal) }
             rollback.settle(build, seed: LaunchHealth.confirmedWays()) { ownProcessesKnown(under: $0)?.isEmpty != true }
         }
         return wine
@@ -1209,7 +1322,7 @@ enum Engine {
 
     /// `gameAtQuit`: Nightforge knew of a game running as it quit; only then does the script bring it back
     /// after that game (`steamShutdownScript`, $12).
-    static func scheduleSteamShutdown(restart: Bool = false, gameAtQuit: Bool = false) {
+    static func scheduleSteamShutdown(restart: Bool = false, gameAtQuit: Bool = false, macGames: [String] = []) {
         guard !TestGuard.keepsOut(supportDir.path) else { return }  // a test program's quit hands nothing over (TestGuard)
         let wine = isSteamInstalled ? sessionWine() ?? installedWineNow() : nil
         let macSteam = restart || MacSteam.endsWithNightforge()
@@ -1224,21 +1337,22 @@ enum Engine {
         let sandbox = WineSandbox.enabled ? (WineSandbox.helper?.path ?? "-", WineSandbox.profile()) : nil
         process.arguments = shutdownArguments(script: script.path, wine: wine?.path, prefix: prefix.path, macLibrary: macLibrary,
                                               macSteam: macSteam, app: Bundle.main.bundlePath, quitting: getpid(), msync: msync,
-                                              lastGame: lastGameActivity, sandbox: sandbox, restart: restart, gameAtQuit: gameAtQuit)
+                                              lastGame: lastGameActivity, sandbox: sandbox, restart: restart, gameAtQuit: gameAtQuit,
+                                              macGames: macGames)
         process.standardInput = FileHandle.nullDevice
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
         try? process.run()  // keeps running after Nightforge has quit
     }
 
-    /// What `bash` gets for the quit script: the script, then $1 to $12 in the order `steamShutdownScript` reads them.
+    /// What `bash` gets for the quit script: the script, then $1 to $13 in the order `steamShutdownScript` reads them.
     /// `sandbox`: Wine's sandbox helper ("-" when it's switched on without one) and profile, nil when it's off.
     static func shutdownArguments(script: String, wine: String?, prefix: String, macLibrary: String, macSteam: Bool, app: String,
                                   quitting: pid_t, msync: Bool, lastGame: Date?, sandbox: (helper: String, profile: String)?,
-                                  restart: Bool, gameAtQuit: Bool) -> [String] {
+                                  restart: Bool, gameAtQuit: Bool, macGames: [String]) -> [String] {
         [script, wine ?? "", prefix, macLibrary, macSteam ? "1" : "0", app, String(quitting), msync ? "1" : "0",
          String(Int(lastGame?.timeIntervalSince1970 ?? 0)), sandbox?.helper ?? "", sandbox?.profile ?? "",
-         restart ? "1" : "0", gameAtQuit ? "1" : "0"]
+         restart ? "1" : "0", gameAtQuit ? "1" : "0", macGames.joined(separator: "\n")]
     }
 
     /// The script scheduleSteamShutdown runs: $1 wine, $2 prefix, $3 Steam for Mac's steamapps,
@@ -1249,6 +1363,7 @@ enum Engine {
     /// profile (WineSandbox; review of 3.11.2026: it ran steam.exe from the prefix outside the sandbox).
     /// $11 "1" for a restart: no waiting for games or downloads, then Nightforge opens again (8.11.).
     /// $12 "1" when Nightforge knew of a game running as it quit: only then does that game's end open Nightforge.
+    /// $13 the folders of the Mac games running then, a line each.
     /// It waits for a game or a download for 12 hours at most (`NIGHTFORGE_QUIT_LIMIT`, seconds), and
     /// counts a download only if it isn't paused. A game that starts while Steam is being ended (from Steam's
     /// window) sends it back to waiting, never under `wineserver -k`. Its process is in `steam-shutdown.pid`
@@ -1277,7 +1392,8 @@ enum Engine {
         # and at 06:56 on 23.11.2026 such a process opened the Nightforge that had just been quit (a coordinator's
         # install). Missing (a script from before): 1, as it was.
         GAME_AT_QUIT="${12:-1}"
-        finish() { [ "$RESTART" = 1 ] && [ -n "$APP" ] && open "$APP"; exit 0; }
+        MAC_GAMES="${13}"
+        finish() { drop_permit; [ "$RESTART" = 1 ] && [ -n "$APP" ] && open "$APP"; exit 0; }
         # A Windows program of the session: steam.exe lies in the prefix, which programs in the sandbox can
         # change, so with the switch on it runs inside too, as every other Wine start does. Switched on
         # without the helper, nothing of Windows starts; the session still ends below (wineserver -k).
@@ -1304,6 +1420,12 @@ enum Engine {
         late() { [ "$SECONDS" -gt "$LIMIT" ]; }
         # Where "Remove Nightforge completely" finds this script, without asking ps (CompleteRemoval.endScripts).
         PIDFILE="${0%/*}/steam-shutdown.pid"
+        # A game's permits (D3DMetalPace, PlayPermit) are taken away at Nightforge's start and when its games end; a game that
+        # ends while Nightforge is shut would leave them for a game started past Nightforge. Only where it is sure that no
+        # game runs (a ps that doesn't answer counts as one) and no Nightforge is open.
+        PERMIT="${0%/*}/\#(D3DMetalPace.permitName)"
+        PLAY_PERMIT="${0%/*}/\#(PlayPermit.name)"
+        drop_permit() { reopened && return 0; game_running && return 0; rm -f "$PERMIT" "$PLAY_PERMIT" 2>/dev/null; return 0; }
         echo $$ > "$PIDFILE" 2>/dev/null
         trap '[ "$(cat "$PIDFILE" 2>/dev/null)" = "$$" ] && rm -f "$PIDFILE"' EXIT
         # A ps that doesn't answer, or answers nothing (it always lists this script), is "unknown", not
@@ -1347,23 +1469,41 @@ enum Engine {
           local pid
           for pid in "$@"; do lsof -a -p "$pid" -d txt -Fn 2>/dev/null | grep -qF "n$SUPPORT/" && echo "$pid"; done
         }
+        # What comes with a game and may outlive it: a built-in browser's helper, a crash reporter. No game
+        # (GameProcesses.outlivesGame): one left behind kept this script waiting for hours, and Nightforge didn't come back.
+        OUTLIVES='\#(GameProcesses.outlivesGamePattern)'
         has_own_process() {  # a process of Nightforge's own whose command line names $1
           read_processes -axo pid=,command= || return 0
           local pids
-          pids="$(printf '%s\n' "$PS_OUT" | grep -iF -- "$1" | awk '{ print $1 }')"
+          pids="$(printf '%s\n' "$PS_OUT" | grep -iF -- "$1" | grep -viE -- "$OUTLIVES" | awk '{ print $1 }')"
           [ -n "$pids" ] && [ -n "$(own_pids $pids)" ]
         }
         runs_from_game_folder() {
           local list pids
           list="$(ps -axo pid=,command=)"
-          pids="$(own_pids $(printf '%s\n' "$list" | grep -iF .exe | grep -viF -e 'c:\windows\' -e '\steam\' -e steamwebhelper | awk '{ print $1 }') | paste -sd, -)"
+          pids="$(own_pids $(printf '%s\n' "$list" | grep -iF .exe | grep -viF -e 'c:\windows\' -e '\steam\' -e steamwebhelper | grep -viE -- "$OUTLIVES" | awk '{ print $1 }') | paste -sd, -)"
           [ -n "$pids" ] && lsof -a -d cwd -Fn -p "$pids" 2>/dev/null | grep -qiE '/steamapps/common/|/epic games/|/gog games/'
+        }
+        # A Mac game: its program itself runs from its folder – Steam's, in any library, or one of those Nightforge knew
+        # of as it quit (MAC_GAMES, a folder a line: GOG's and Blizzard's too). Not a script that merely names the folder:
+        # Nightforge's own steam-priority.sh does for half a minute after the game.
+        mac_game() {
+          read_processes -axo command || return 0
+          printf '%s\n' "$PS_OUT" | STEAM="$MAC_STEAMAPPS" GAMES="$MAC_GAMES" awk '
+            BEGIN { count = split(tolower(ENVIRON["GAMES"]), folder, "\n"); found = 0 }
+            {
+              line = tolower($0)
+              for (i = 1; i <= count; i++) if (folder[i] != "" && index(line, folder[i] "/") == 1) found = 1
+              at = ENVIRON["STEAM"] == "" ? 0 : index(line, "/steamapps/common/")
+              if (at > 0 && substr(line, 1, 1) == "/" && index(substr(line, 1, at), " /") == 0) found = 1
+            }
+            END { exit found ? 0 : 1 }'
         }
         game_running() {
           has_own_process '\steamapps\common\' && return 0                              # a Windows game of Nightforge's
           has_own_process '\Epic Games\' && return 0                                     # an Epic game (same Wine session)
           has_own_process '\GOG Games\' && return 0                                      # a GOG game (same Wine session)
-          [ -n "$MAC_STEAMAPPS" ] && has_process "/steamapps/common/" && return 0         # a Mac game, in any library (Windows paths have backslashes)
+          mac_game && return 0
           runs_from_game_folder && return 0                                               # one a launcher started
           return 1
         }
@@ -1447,6 +1587,7 @@ enum Engine {
             sleep 2
             if game_running; then gone=0; else gone=$((gone + 1)); fi
           done
+          drop_permit
           open "$APP"
           exit 0
         fi
@@ -1497,6 +1638,7 @@ enum Engine {
           [ "$RESTART" = 1 ] && break
           game_running || break
         done
+        drop_permit
         "$(dirname "$WINE")/wineserver" -k
         sleep 2
         # Wine helpers that outlive the server, recognisable by their working directory in the prefix –
@@ -1551,7 +1693,7 @@ enum Engine {
                 return (session, held?.build ?? (root(session) == root(newest) ? history.current : nil), held)
             }
             await switching()
-            try? await stopSteam(session)
+            try? await stopSteam(session, reason: "engine switch")
             await offMain { stopAll(session, reason: "engine switch") }
         }
         let (wine, held) = (target.wine, target.held)
@@ -1791,6 +1933,27 @@ enum Engine {
         for name in ["d3d12.dll", "d3d12core.dll"] {
             guard let original = try? Data(contentsOf: engine.appendingPathComponent(name + ".wine")) else { continue }
             try writeAsNative(original, to: windows.appendingPathComponent("system32/\(name)"))
+        }
+    }
+
+    /// DLSS on D3DMetal: Apple's nvngx.dll in system32, where Apple's readme has it. Wine runs the engine's builtin either way, but
+    /// NVIDIA's runtime (NGX) checks the signature of the file on the disk first. DXMT's own, which `installDXMTNatives` puts there and
+    /// no start uses, has none: NGX gave up with CRYPT_E_NO_MATCH and God of War offered no DLSS; with Apple's signed one it does
+    /// (24.12.2026). The bytes stay as they are, or the signature is gone. True when the file was written.
+    @discardableResult
+    static func placeNGX(wine: URL, windows: URL = prefix.appendingPathComponent("drive_c/windows", isDirectory: true)) -> Bool {
+        guard isD3DMetalDeployed(wine: wine) else { return false }
+        let apples = wine.deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("lib/wine/\(WineFolders.windows)/nvngx-on-metalfx.dll")
+        let target = windows.appendingPathComponent("system32/nvngx.dll")
+        guard let bytes = try? Data(contentsOf: apples), (try? Data(contentsOf: target)) != bytes else { return false }
+        do {
+            try bytes.write(to: target, options: .atomic)
+            GameLog.note("DLSS on D3DMetal: Apple's nvngx.dll is in system32 now")
+            return true
+        } catch {
+            GameLog.note("DLSS on D3DMetal: Apple's nvngx.dll couldn't be put in system32 (\(error.localizedDescription))")
+            return false
         }
     }
 
@@ -2239,7 +2402,11 @@ enum Engine {
             process.standardOutput = FileHandle.nullDevice
             process.standardError = FileHandle.nullDevice
             guard (try? RosettaSupport.run(process)) != nil else { return }
-            process.waitUntilExit()
+            // A minute at most in practice. A start that waits for it isn't held up for good.
+            if !process.waitUntilExit(timeout: 600) {
+                GameLog.note("Wine Mono isn't in after ten minutes: its installer is ended")
+                process.end()
+            }
         }.value
     }
 
@@ -2295,7 +2462,7 @@ enum Engine {
         if !fm.fileExists(atPath: logFile.path) { fm.createFile(atPath: logFile.path, contents: nil) }
         let log = try? FileHandle(forWritingTo: logFile)
         _ = try? log?.seekToEnd()
-        log?.write(Data("\n== \(Date()) winetricks \(verbs.joined(separator: " "))\n".utf8))
+        try? log?.write(contentsOf: Data("\n== \(Date()) winetricks \(verbs.joined(separator: " "))\n".utf8))
 
         var env = environment(wine: wine)
         env["WINEDLLOVERRIDES"] = nil  // installers like dotnet need mscoree, which setup turns off
@@ -2382,12 +2549,17 @@ enum Engine {
             placeDXVK(layer == .dxvk, dxvkDir: dxvk, installDir: installDir)
         }
         // D3DMetal 3.0 presents itself as an AMD card whose driver Unreal warns about.
-        if layer == .d3dmetal, d3dMetalEngine { clearUnrealDriverDenyList(installDir: installDir, prefix: prefix) }
+        if layer == .d3dmetal, d3dMetalEngine {
+            clearUnrealDriverDenyList(installDir: installDir, prefix: prefix)
+            placeNGX(wine: wine)
+        }
         let exes = executables(in: installDir)
         var sections = [GameRegistryRecord.Section(key: "WineDbg", text: crashDialogOff)]
         // Roots Windows trusts and the Mac no longer carries, for games that check signatures (WindowsRoots).
         let roots = WindowsRoots.registrySection
         if !roots.isEmpty { sections.append(GameRegistryRecord.Section(key: "WindowsRoots", text: roots)) }
+        // Where the pages go that a game opens: through Nightforge's script (PageCatch).
+        sections.append(GameRegistryRecord.Section(key: "WineBrowser", text: PageCatch.registrySection))
         let overrides = recipe?.dllOverrides ?? gameDllOverrides(layer, profile: profile, d3dMetalEngine: d3dMetalEngine)
         let version = recipe != nil ? recipe?.windowsVersion : profile?.windowsVersion
         for exe in exes where isPlainProgramName(exe) {
@@ -2463,9 +2635,9 @@ enum Engine {
 
     /// The Saved/Config folders under the prefix's AppData/Local that belong to a project: the ones
     /// there already (the game has run), any player's; before its first start the one under the
-    /// program's name for this Mac's user. Most shipped games keep their files there, not in the game
-    /// folder (Hogwarts Legacy, ABZU: the warning came with the lists in the game folder cleared).
-    static func unrealUserConfigs(project: URL, prefix: URL, user: String = NSUserName()) -> [URL] {
+    /// program's name for the games' Windows user (`user`; nil: SaveTransfer.Places.gamesUser). Most shipped games keep
+    /// their files there, not in the game folder (Hogwarts Legacy, ABZU: the warning came with the lists in the game folder cleared).
+    static func unrealUserConfigs(project: URL, prefix: URL, user: String? = nil) -> [URL] {
         let fm = FileManager.default
         let users = prefix.appendingPathComponent("drive_c/users", isDirectory: true)
         let names = unrealSavedNames(project)
@@ -2475,7 +2647,7 @@ enum Engine {
                 .filter { fm.fileExists(atPath: $0.path) }
         }
         if !found.isEmpty { return found.map { $0.appendingPathComponent("Config", isDirectory: true) } }
-        let local = users.appendingPathComponent("\(user)/AppData/Local", isDirectory: true)
+        let local = users.appendingPathComponent("\(user ?? SaveTransfer.Places.gamesUser(in: prefix))/AppData/Local", isDirectory: true)
         guard let first = names.first, fm.fileExists(atPath: local.path) else { return [] }
         return [local.appendingPathComponent("\(first)/Saved/Config", isDirectory: true)]
     }
@@ -2494,8 +2666,9 @@ enum Engine {
     /// the files when it quits.
     /// Most shipped games read the player's files from the prefix's AppData/Local/<Name>/Saved/Config,
     /// not from the game folder: there the warning came on regardless (Hogwarts Legacy, 9.11.2026), so
-    /// both get it (`prefix`). Before a game's first start Nightforge can't tell Unreal 4 from 5: there
-    /// both folders.
+    /// both get it (`prefix`). Until the game has written there itself Nightforge can't tell Unreal 4 from 5, and a Config
+    /// folder says nothing yet: Hogwarts Legacy's had one, from a crash reporter, without WindowsNoEditor, so only the folder
+    /// it never reads got the switch and the warning came (24.12.2026). The player's place always gets both.
     static func clearUnrealDriverDenyList(installDir: URL, prefix: URL? = nil) {
         let fm = FileManager.default
         let lists = Dictionary(uniqueKeysWithValues: unrealDriverLists.map { ($0, "ClearArray") })
@@ -2503,8 +2676,7 @@ enum Engine {
             let user = prefix.map { unrealUserConfigs(project: project, prefix: $0) } ?? []
             for config in [project.appendingPathComponent("Saved/Config", isDirectory: true)] + user {
                 // Unreal 5 keeps its saved files under Windows, Unreal 4 under WindowsNoEditor (once it has run).
-                let firstStart = user.contains(config) && !fm.fileExists(atPath: config.path)
-                let platforms = ["Windows"] + (firstStart || fm.fileExists(atPath: config.appendingPathComponent("WindowsNoEditor").path) ? ["WindowsNoEditor"] : [])
+                let platforms = ["Windows"] + (user.contains(config) || fm.fileExists(atPath: config.appendingPathComponent("WindowsNoEditor").path) ? ["WindowsNoEditor"] : [])
                 for platform in platforms {
                     let folder = config.appendingPathComponent(platform, isDirectory: true)
                     mergeIniFile(folder.appendingPathComponent("Hardware.ini"), unrealDriverSections.map { ($0, lists) })
@@ -2519,7 +2691,7 @@ enum Engine {
 
     /// `sections` merged into an ini file (`mergingIni`), written only when that changes it.
     private static func mergeIniFile(_ file: URL, _ sections: [(section: String, values: [String: String])]) {
-        let text = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
+        guard let text = iniText(file) else { return }
         let merged = sections.reduce(text) { mergingIni($0, section: $1.section, values: $1.values) }
         guard merged != text else { return }
         try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -2589,7 +2761,7 @@ enum Engine {
         Set(executableFiles(in: dir).map(\.lastPathComponent)).sorted()
     }
 
-    private static func executableFiles(in dir: URL) -> [URL] {
+    static func executableFiles(in dir: URL) -> [URL] {
         guard let files = FileManager.default.enumerator(
             at: dir, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles, .skipsPackageDescendants]
         ) else { return [] }
@@ -2639,106 +2811,52 @@ enum Engine {
     /// Game.app" next to it: the loader's folder hard-linked into Contents/MacOS, everything else it
     /// finds relative to itself linked back to the engine. Wine starts every Windows program with
     /// the loader it was started with, so Steam run from here hands it to its games.
-    /// Rebuilt when a file was replaced since (graphics), which breaks its hard link.
+    /// A file replaced since (graphics) is linked anew; what's right stays untouched (GameBundle says why).
     @discardableResult
     static func installGameBundle(wine: URL) -> URL? {
         let fm = FileManager.default
         let root = wine.deletingLastPathComponent().deletingLastPathComponent()  // …/Resources/wine
-        let unix = root.appendingPathComponent("lib/wine/\(WineFolders.unix)", isDirectory: true)
         let bundle = root.appendingPathComponent(gameBundleName, isDirectory: true)
-        let macOS = bundle.appendingPathComponent("Contents/MacOS", isDirectory: true)
-        let resources = bundle.appendingPathComponent("Contents/Resources", isDirectory: true)
-
-        func inode(_ path: String) -> Int? { (try? fm.attributesOfItem(atPath: path))?[.systemFileNumber] as? Int }
-        let files = (try? fm.contentsOfDirectory(atPath: unix.path)) ?? []
-        let vulkanDriver = resources.appendingPathComponent("vulkan/icd.d/MoltenVK_icd.json")
-        let current = fm.fileExists(atPath: vulkanDriver.path)
-            && files.allSatisfy { name in
-                let original = unix.appendingPathComponent(name).path
-                var isDirectory: ObjCBool = false
-                fm.fileExists(atPath: original, isDirectory: &isDirectory)
-                return isDirectory.boolValue || inode(original) == inode(macOS.appendingPathComponent(name).path)
-            }
-        // Steam may be running from it; leave a bundle that's still right alone.
-        if current {
-            installVulkanLayer(resources: resources)
-            return macOS.appendingPathComponent("wine")
-        }
 
         // The bundle's name under Nightforge's old name; Launch Services should forget it too.
         let legacy = root.appendingPathComponent("Nachtschicht Game.app", isDirectory: true)
         if fm.fileExists(atPath: legacy.path) {
-            let unregister = Process()
-            unregister.executableURL = lsregister
-            unregister.arguments = ["-u", legacy.path]
-            if (try? RosettaSupport.run(unregister)) != nil { unregister.waitUntilExit() }
+            Subprocess.run(lsregister.path, ["-u", legacy.path], timeout: 20)
             try? fm.removeItem(at: legacy)
         }
 
-        do {
-            try? fm.removeItem(at: bundle)
-            try fm.createDirectory(at: macOS, withIntermediateDirectories: true)
-            try fm.createDirectory(at: resources, withIntermediateDirectories: true)
-            for file in try fm.contentsOfDirectory(at: unix, includingPropertiesForKeys: [.isDirectoryKey]) {
-                let name = file.lastPathComponent
-                let target = macOS.appendingPathComponent(name)
-                if (try? file.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true {
-                    try fm.createSymbolicLink(atPath: target.path, withDestinationPath: "../../../lib/wine/\(WineFolders.unix)/\(name)")
-                } else {
-                    try fm.linkItem(at: file, to: target)
-                }
-            }
-            // Wine looks for its other folders next to the loader's.
-            try fm.createSymbolicLink(atPath: macOS.appendingPathComponent(WineFolders.unix).path, withDestinationPath: ".")
-            for arch in [WineFolders.windows, WineFolders.windows32] {
-                try fm.createSymbolicLink(atPath: macOS.appendingPathComponent(arch).path, withDestinationPath: "../../../lib/wine/\(arch)")
-            }
-            // Libraries are found at @loader_path/../../, i.e. the bundle folder itself.
-            for name in ["bin", "share"] {
-                try fm.createSymbolicLink(atPath: bundle.appendingPathComponent(name).path, withDestinationPath: "../\(name)")
-            }
-            for lib in try fm.contentsOfDirectory(atPath: root.appendingPathComponent("lib").path) where lib != "wine" {
-                try fm.createSymbolicLink(atPath: bundle.appendingPathComponent(lib).path, withDestinationPath: "../lib/\(lib)")
-            }
-            // Inside an app bundle the Vulkan loader looks for drivers in Contents/Resources only.
-            // Without MoltenVK there, Steam's browser loops on failing to draw and never takes
-            // a game launch.
-            try fm.createDirectory(at: vulkanDriver.deletingLastPathComponent(), withIntermediateDirectories: true)
-            let driver: [String: Any] = [
-                "file_format_version": "1.0.0",
-                "ICD": [
-                    "library_path": root.appendingPathComponent("lib/libMoltenVK.dylib").path,
-                    "api_version": "1.4.0",
-                    "is_portability_driver": true,
-                ],
-            ]
-            try JSONSerialization.data(withJSONObject: driver, options: .prettyPrinted).write(to: vulkanDriver)
-            if let icon = Bundle.main.url(forResource: "AppIcon", withExtension: "icns") {
-                try fm.copyItem(at: icon, to: resources.appendingPathComponent("AppIcon.icns"))
-            }
-            let info: [String: Any] = [
-                "CFBundleExecutable": "wine",
-                "CFBundleIdentifier": gameBundleID,
-                "CFBundleName": "Nightforge Game",
-                "CFBundleIconFile": "AppIcon",
-                "CFBundlePackageType": "APPL",
-                "LSApplicationCategoryType": "public.app-category.games",
-                "LSSupportsGameMode": true,
-                "NSHighResolutionCapable": true,
-            ]
-            let plist = try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
-            try plist.write(to: bundle.appendingPathComponent("Contents/Info.plist"))
-        } catch {
-            try? fm.removeItem(at: bundle)
-            return nil
+        let info: [String: Any] = [
+            "CFBundleExecutable": "wine",
+            "CFBundleIdentifier": gameBundleID,
+            "CFBundleName": "Nightforge Game",
+            "CFBundleIconFile": "AppIcon",
+            "CFBundlePackageType": "APPL",
+            "LSApplicationCategoryType": "public.app-category.games",
+            "LSSupportsGameMode": true,
+            "NSHighResolutionCapable": true,
+        ]
+        func lay() throws -> [String] {
+            try GameBundle.lay(root: root, name: gameBundleName, info: info, icon: Bundle.main.url(forResource: "AppIcon", withExtension: "icns"))
         }
-        installVulkanLayer(resources: resources)
+        let changed: [String]
+        do {
+            changed = try lay()
+        } catch {
+            // Something in it is in the way: once more from nothing.
+            try? fm.removeItem(at: bundle)
+            guard let laid = try? lay() else {
+                try? fm.removeItem(at: bundle)
+                return nil
+            }
+            changed = laid
+        }
+        if !changed.isEmpty {
+            GameLog.note("Game bundle: \(changed.count) pieces laid anew (\(changed.prefix(4).joined(separator: ", "))\(changed.count > 4 ? ", …" : ""))")
+        }
+        installVulkanLayer(resources: bundle.appendingPathComponent("Contents/Resources", isDirectory: true))
         // Let Launch Services read the game category now rather than whenever it gets round to it.
-        let register = Process()
-        register.executableURL = lsregister
-        register.arguments = ["-f", bundle.path]
-        if (try? RosettaSupport.run(register)) != nil { register.waitUntilExit() }
-        return macOS.appendingPathComponent("wine")
+        Subprocess.run(lsregister.path, ["-f", bundle.path], timeout: 20)
+        return bundle.appendingPathComponent("Contents/MacOS/wine")
     }
 
     /// Games that draw with Vulkan themselves get Nightforge's layer (wrapper/nightforge-vulkan-layer.c)
@@ -2863,6 +2981,48 @@ enum Engine {
         applyMsyncMode(wine, defaults: defaults)
         applyRetinaMode(wine, defaults: defaults)
         applyLibraryVersion(wine, defaults: defaults)
+        applyD3DMetalVersion(wine)
+    }
+
+    /// Puts the D3DMetal `launchD3DMetal` wants into the engine, with Steam down: an imported D3DMetal 4, or the
+    /// standard one back. Never under a running game, nor when that can't be told: the game keeps the one it
+    /// started with, and the next start without one gets it. Only D3DMetal's part of the engine changes
+    /// (installD3DMetal: copied beside, then renamed in); the graphics stamp says which, so `ensureEngine` agrees.
+    @discardableResult
+    static func applyD3DMetalVersion(_ wine: URL) -> Bool {
+        guard d3dMetalSwapNeeded(wine), windowsGameRunningKnown == false else { return false }
+        let wanted = launchD3DMetal
+        let standard = D3DMetalSupply.current(manifest: ComponentStore.localManifest(), componentsRoot: ComponentStore.shared.root)
+        let deployed = deployedD3DMetalLabel(wine: wine)
+        let payload = wanted.flatMap { D3DMetalVersions.importedPayload($0) }
+            ?? standard.flatMap { D3DMetalVersions.standardPayload($0, componentsRoot: ComponentStore.shared.root) }
+        let label = D3DMetalVersions.label(wanted, standard: standard?.version)
+        guard let payload else {
+            GameLog.note("D3DMetal \(label) isn't at hand: the engine keeps \(deployed ?? "none")")
+            return false
+        }
+        // Swapped with the session down: none of its processes keeps the other one's files open.
+        guard let session = ownProcessesKnown() else { return false }
+        if !session.isEmpty { stopAll(wine, reason: "D3DMetal changes") }
+        do {
+            try installD3DMetal(payload, into: wine)
+        } catch {
+            GameLog.note("D3DMetal \(label) didn't go into the engine (\(error.localizedDescription)): it keeps \(deployed ?? "none")")
+            return false
+        }
+        let stamp = graphicsStampFile(wine: wine)
+        if let text = readStamp(stamp) {
+            writeStamp(stamp, text.replacingOccurrences(of: #"d3dmetal [^\s]+"#, with: "d3dmetal " + label, options: .regularExpression))
+        }
+        GameLog.note("D3DMetal in the engine: \(label), was \(deployed ?? "none")")
+        return true
+    }
+
+    /// Whether the engine's D3DMetal isn't the one `launchD3DMetal` wants (only on an engine that takes D3DMetal, with one in it).
+    static func d3dMetalSwapNeeded(_ wine: URL) -> Bool {
+        guard isGPTKCapable(wine: wine), let deployed = deployedD3DMetalLabel(wine: wine) else { return false }
+        let standard = D3DMetalSupply.current(manifest: ComponentStore.localManifest(), componentsRoot: ComponentStore.shared.root)
+        return D3DMetalVersions.needsSwap(wanted: launchD3DMetal, standard: standard?.version, deployed: deployed)
     }
 
     private static let librarySessionKey = "librarySession"
@@ -2954,13 +3114,16 @@ enum Engine {
     }
 
     static func environment(wine: URL) -> [String: String] {
-        var env = ProcessInfo.processInfo.environment
+        // Only what Wine and the games need of Nightforge's own environment (CleanEnvironment); Nightforge's below.
+        var env = CleanEnvironment.inherited
         // Keeps Steam's own processes out of the Dock (wrapper/hide-steam-dock.m); games are untouched.
         // Orders the network interfaces Wine sees, so Steam's sign-in finds the connected one (wrapper/network-order.c).
         // From the data folder: Steam passes this on for days, and Nightforge.app may move meanwhile.
         if let hider = DockHider.path() {
             env["DYLD_INSERT_LIBRARIES"] = hider
         }
+        // Before Wine lists the Mac's screens: in console mode it gets the one Nightforge plays on (OneScreen).
+        GameDisplay.keepOneScreen()
         // Which library the session begins with, for the next start to read back (applyLibraryVersion). Also without
         // one ("sha256:none"), as applyLibraryVersion wants it then: a session without the marker is another copy's.
         env[librarySessionMarker] = librarySessionValue(fingerprint: DockHider.fingerprint())
@@ -2968,6 +3131,10 @@ enum Engine {
         // msync (installMsync); every Wine process of the session, wineserver included, has to agree,
         // so it's in the environment all of them start with. Engines without it ignore it.
         env["WINEMSYNC"] = msync ? "1" : "0"
+        // Wine reads the processor's features once per session, from what its first program sees, and
+        // IsProcessorFeaturePresent(AVX) answers that for every game in it (docs/ENTWURF-AVX.md). A regedit or winetricks
+        // that comes first begins it as the game would: with AVX, unless the game Steam starts for has it off.
+        if launchEnvironment["ROSETTA_ADVERTISE_AVX"] != "" { env["ROSETTA_ADVERTISE_AVX"] = "1" }
         env["WINEDEBUG"] = "-all"
         // Gecko/Mono installers would otherwise pop up dialogs during setup.
         env["WINEDLLOVERRIDES"] = "mscoree,mshtml="
@@ -2994,12 +3161,8 @@ enum Engine {
             try RosettaSupport.run(process)
             process.waitUntilExit()
 
-            let server = Process()
-            server.executableURL = wine.deletingLastPathComponent().appendingPathComponent("wineserver")
-            server.arguments = ["-w"]
-            server.environment = environment(wine: wine)
-            try? RosettaSupport.run(server)
-            server.waitUntilExit()
+            Subprocess.run(wine.deletingLastPathComponent().appendingPathComponent("wineserver").path, ["-w"],
+                           environment: environment(wine: wine), timeout: 600)
             return process.terminationStatus
         }.value
     }
@@ -3116,7 +3279,7 @@ enum Engine {
         }
         if isSteamRunning {
             guard !current, !busy else { return }
-            try await restartSteamInBackground(wine)
+            try await restartSteamInBackground(wine, reason: "Steam's session settings changed")
         } else {
             if !busy {
                 applySessionSettings(wine)
@@ -3148,6 +3311,7 @@ enum Engine {
         }
         let programs = executableFiles(in: installDir)
         if ShaderCaches.translatesEarly(programs: programs, antiCheat: antiCheat, defaults: defaults) { dxmt.append("d3d11.prepareShaders = 1") }
+        if ShaderCaches.releasesShaderIR(programs: programs, defaults: defaults) { dxmt.append("d3d11.releaseShaderIR = True") }
         // Read by Nightforge's Vulkan layer (wrapper/nightforge-vulkan-layer.c), for games that draw
         // through Vulkan themselves or via DXVK.
         var vulkan = vulkanSamplers.map { ["maxPerStageDescriptorSamplers = \($0)"] } ?? []
@@ -3182,12 +3346,13 @@ enum Engine {
             guard isInside(file, base), !edit.find.isEmpty,
                   let text = try? String(contentsOf: file, encoding: .utf8)
             else { continue }
-            if edit.once == true { defaults.set(true, forKey: done) }
             let edited = editing(text, find: edit.find, replace: edit.replace)
-            guard edited != text else { continue }
-            if (try? edited.write(to: file, atomically: true, encoding: .utf8)) != nil {
+            if edited != text {
+                // Not written (a full disk, a locked file): not done either, the next start tries again.
+                guard (try? edited.write(to: file, atomically: true, encoding: .utf8)) != nil else { continue }
                 changed = true
             }
+            if edit.once == true { defaults.set(true, forKey: done) }
         }
         return changed
     }
@@ -3230,17 +3395,51 @@ enum Engine {
 
     /// A profile's values for the game's own .ini files (GameProfile.iniSettings), set in their
     /// section before every start; the file and its folders are made when the game hasn't yet.
-    static func applyIniSettings(_ settings: [GameProfile.IniSetting], places: SaveTransfer.Places = SaveTransfer.Places()) {
+    /// `installDir`: the game's folder, for the root "GameInstall". An entry marked `once` holds starting values
+    /// instead: written a single time, before the game's first start with Nightforge (StartingValues) – `game` is
+    /// the key its one look is noted under, `name` the game in the log, `playedBefore` whether Nightforge has
+    /// started it already (true where the caller doesn't say: then nothing is written), `frameLimit` what this
+    /// start is held to, `slow` whether its last session was too slow (SlowPlay), `screenPixels` the screen it plays on as the game sees it.
+    /// true when lighter settings went in after a slow session: one step a start and file, the next one only after another
+    /// slow session (SlowPlay.answered).
+    @discardableResult
+    static func applyIniSettings(_ settings: [GameProfile.IniSetting], installDir: URL? = nil, game: String = "", name: String = "",
+                                 playedBefore: Bool = true, slow: Bool = false, frameLimit: Int = 0, screenPixels: Int? = nil,
+                                 mac: StartingValues.Mac = .current,
+                                 places: SaveTransfer.Places = SaveTransfer.Places(), defaults: UserDefaults = .standard,
+                                 backups: URL = supportDir.appendingPathComponent("Backups", isDirectory: true)) -> Bool {
+        var lighter = Set<String>()
+        var places = places
+        if places.windowsInstall == nil { places.windowsInstall = installDir }
         for setting in settings where !setting.values.isEmpty {
             guard let base = SaveTransfer.windowsRoot(setting.root, places) else { continue }
             let file = base.appendingPathComponent(setting.path).standardizedFileURL
             guard isInside(file, base) else { continue }
-            let text = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
+            if setting.once == true {
+                // Without a game to note the look under it would come again at every start.
+                guard !game.isEmpty, setting.whenSlow != true || !lighter.contains(file.path) else { continue }
+                let step = StartingValues.apply(setting, file: file, game: game, name: name.isEmpty ? game : name, playedBefore: playedBefore, slow: slow,
+                                     frameLimit: frameLimit, mac: mac, screenPixels: screenPixels, defaults: defaults, backups: backups)
+                if setting.whenSlow == true, case .write = step { lighter.insert(file.path) }
+                continue
+            }
+            guard let text = iniText(file) else { continue }
             let merged = mergingIni(text, section: setting.section, values: setting.values)
             guard merged != text else { continue }
             try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
             try? merged.write(to: file, atomically: true, encoding: .utf8)
         }
+        return !lighter.isEmpty
+    }
+
+    /// A settings file's text to merge into: empty when there is none yet, nil when the one that's there can't be read as
+    /// UTF-8 (Unreal writes UTF-16 once a name in it isn't ASCII, older games the Windows code page). Taken for empty, the
+    /// player's settings were replaced by Nightforge's few lines.
+    private static func iniText(_ file: URL) -> String? {
+        if let text = try? String(contentsOf: file, encoding: .utf8) { return text }
+        guard FileManager.default.fileExists(atPath: file.path) else { return "" }
+        GameLog.note("\(file.lastPathComponent) can't be read as text: it stays as it is, without Nightforge's settings")
+        return nil
     }
 
     /// A value for an .ini line: control characters and line breaks dropped, which would end the line
@@ -3335,9 +3534,11 @@ enum Engine {
         }
     }
 
-    /// Quits Steam politely (so it saves its state) and starts it again hidden.
-    static func restartSteamInBackground(_ wine: URL) async throws {
-        try await stopSteam(wine)
+    /// Quits Steam politely (so it saves its state) and starts it again hidden. `reason`: a short English
+    /// phrase for the log line, so every restart says why it happened.
+    static func restartSteamInBackground(_ wine: URL, reason: String) async throws {
+        GameLog.note("Steam restarts in the background: \(reason)")
+        try await stopSteam(wine, reason: nil)  // said just above
         applySessionSettings(wine)
         await waitForSteamToEnd()
         try startSteam(wine, arguments: ["-silent"])
@@ -3348,6 +3549,7 @@ enum Engine {
     /// ends with its Wine session instead – the caller makes sure no game runs in it – and starts
     /// again in the background. A client update going in finishes first.
     static func restartHungSteam(_ wine: URL, reason: String = "Steam stopped taking commands") async throws {
+        GameLog.note("Steam restarts in the background: \(reason)")
         var waited = 0
         while waited < 120, SteamBootstrap(steamRoot: steamRoot) == .installing {
             try await Task.sleep(for: .seconds(1))
@@ -3391,11 +3593,14 @@ enum Engine {
     /// `leftovers`: whether the rest of Steam has to end too (`waitForSteamLeftovers`), where its files are touched
     /// after. A Steam that starts again waits for it anyway (`waitForSteamToEnd`), and a stop that the session's end
     /// or Steam for Mac follows doesn't need it: up to 15 s the player would see as the curtain for nothing (S3).
-    static func stopSteam(_ wine: URL, endWait: Int = 20, leftovers: Bool = false) async throws {
+    /// `reason`: why, for the line "Steam ends: <reason>", written only when a running Steam is asked to end – a Steam
+    /// started again after it then has its cause in the log (two restarts without one on 8.12.2026). Nil only where the
+    /// caller has just written its own line ("Steam restarts in the background: …", "Steam sleeps: …").
+    static func stopSteam(_ wine: URL, endWait: Int = 20, leftovers: Bool = false, reason: String?) async throws {
         try await stopSteam(wine, running: { isSteamRunning }, leftovers: { leftovers ? steamLeftovers : [] },
                             installing: { SteamBootstrap(steamRoot: steamRoot) == .installing },
                             shutdown: { try startSteam(sessionWine() ?? $0, arguments: ["-shutdown"]) },
-                            hardStop: { hardStopSteam($0, gameRunning: windowsGameRunningKnown) }, endWait: endWait)
+                            hardStop: { hardStopSteam($0, gameRunning: windowsGameRunningKnown) }, endWait: endWait, reason: reason)
     }
 
     /// Steam that didn't end after "-shutdown": `wineserver -k` ends everything in the session – never with a game in it,
@@ -3423,7 +3628,7 @@ enum Engine {
     static func stopSteam(_ wine: URL, running: () -> Bool, leftovers: () -> [String]? = { [] }, installing: () -> Bool,
                           shutdown: (URL) throws -> Void, hardStop: (URL) -> Void, pause: Duration = .seconds(1),
                           installWait: Int = 120, endWait: Int = 20, goneWait: Int = 10, leftoverWait: Int = steamLeftoverWait,
-                          serviceWait: Int = steamServiceWait, log: (String) -> Void = GameLog.note) async throws {
+                          serviceWait: Int = steamServiceWait, reason: String? = nil, log: (String) -> Void = GameLog.note) async throws {
         guard running() else { return }
         // A client update going in finishes first (up to 2 min): cut off, Steam would start it over.
         var waited = 0
@@ -3433,6 +3638,7 @@ enum Engine {
         }
         // It may have ended meanwhile (the update's restart, the player): a "-shutdown" would start a new one.
         guard running() else { return }
+        if let reason { log("Steam ends: \(reason)") }
         try shutdown(wine)
         for _ in 0..<endWait {
             guard running() else {
@@ -3545,8 +3751,16 @@ enum Engine {
     /// its manifest and files go, and Steam simply finds it not installed when it starts again.
     /// The game stays in the Steam library, and saves outside the game folder are untouched.
     static func uninstall(appID: Int, installDir: URL, wine: URL) async throws {
-        try await stopSteam(wine)
+        try await stopSteam(wine, endWait: filesEndWait, reason: "a game is removed, Steam starts again after it")
         defer { try? startSteam(wine, arguments: ["-silent"]) }
+        try await removeGame(appID: appID, installDir: installDir, steamRoot: steamRoot, bottle: bottle) { await steamStillThere() }
+        SteamAutoUpdate.forget(appID)  // not in removeGame: the Mac version going leaves this Steam's as it was
+    }
+
+    /// The removal once Steam was asked to end, for both Steams. `stillThere` is asked right before the first file goes
+    /// (steamStillThere): a Steam that didn't end, or can't be told to have, keeps the game as it is.
+    static func removeGame(appID: Int, installDir: URL, steamRoot: URL, bottle: Bottle, stillThere: () async -> DriveError?) async throws {
+        if let still = await stillThere() { throw still }
         // The game's own library folder (steamapps/common/<folder>), which may be an extra one.
         let library = installDir.deletingLastPathComponent().deletingLastPathComponent()
         try removeGameFiles(appID: appID, installDirName: installDir.lastPathComponent, steamapps: library)
@@ -3707,18 +3921,25 @@ enum Engine {
         installWebHelperWrapper()
         var wine = wine
         // Only for a Steam that is known not to run: its files are written here (LaunchOptions too).
-        let fresh = steamRunningKnown == false
+        let ran = steamRunningKnown
+        let fresh = ran == false
         if fresh {
             SteamGuideButton.turnOff(steamRoot: steamRoot)
             SteamProgram.apply(steamRoot: steamRoot)
+            SteamResumes.applyBeforeStart(mac: false)  // "Continue Download"
+            SteamUpdateWishes.applyBeforeStart(steamRoot: steamRoot, bottle: bottle)  // "Update" on a game's button
+            SteamAutoUpdate.applyBeforeStart(steamRoot: steamRoot, bottle: bottle, steamRunning: false)  // with the switch on
             wine = steamEngine(wine)
         }
+        let began = fresh ? steamBeginsNow() : nil  // as the process below takes them, not as they are once it runs
         do {
             let loader = loader(for: wine)
             let launch = steamLaunch(wine: wine, loader: loader, clientInstalled: SteamBootstrap.clientInstalled(steamRoot: steamRoot),
                                      arguments: arguments, session: environment(wine: wine), extraEnvironment: extraEnvironment)
             let process = try WineSandbox.process(loader, launch.arguments)
             process.environment = launch.environment
+            process.qualityOfService = SteamQoS.forSteam(switchedOn: SteamQoS.switchedOn())
+            if fresh, process.qualityOfService != nil { GameLog.note("Steam starts as user-initiated work (test switch)") }
             process.standardInput = FileHandle.nullDevice
             // Its games inherit this, so their errors end up in the log too.
             let log = GameLog.handleForSteam()
@@ -3731,6 +3952,26 @@ enum Engine {
             if fresh { lastSteamStart = nil }
             throw error
         }
-        if fresh { lastSteamStart = (wine, Date()) }
+        if fresh {
+            lastSteamStart = (wine, Date())
+            if let began { noteSteamBegan(began) }
+        } else if ran == nil {
+            forgetSteamBegan()
+        }
+    }
+
+    /// The one place that says with which settings Steam began (`steamBegan` and `ensureSteamRunning` read it):
+    /// where Steam is really started afresh, whoever asked – the window, an uninstall, a store's own start, a game's own
+    /// start with no Steam there (`Launcher.launch`). Not for a Steam that already ran: it keeps the settings it began with.
+    static func noteSteamBegan(_ began: SteamBegan, defaults: UserDefaults = .standard) {
+        if let data = try? JSONEncoder().encode(began) { defaults.set(data, forKey: steamBeganKey) }
+        noteSteamBegan(signature: began.signature, defaults: defaults)
+    }
+
+    /// A start that may have begun a Steam or reached one (no process list): what the Steam that runs has isn't known.
+    static func forgetSteamBegan(defaults: UserDefaults = .standard) { defaults.removeObject(forKey: steamBeganKey) }
+
+    static func noteSteamBegan(signature: String, defaults: UserDefaults = .standard) {
+        defaults.set(signature, forKey: "steamConfigSignature")
     }
 }

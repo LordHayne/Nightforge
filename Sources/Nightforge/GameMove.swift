@@ -185,7 +185,42 @@ enum GameMover {
     /// The copy goes under a hidden name next to its place and is renamed once it's checked: an
     /// unfinished copy never looks like a game.
     static func staging(_ url: URL) -> URL {
-        url.deletingLastPathComponent().appendingPathComponent(".nightforge-moving-" + url.lastPathComponent, isDirectory: true)
+        url.deletingLastPathComponent().appendingPathComponent(stagingPrefix + url.lastPathComponent, isDirectory: true)
+    }
+
+    private static let stagingPrefix = ".nightforge-moving-"
+
+    /// Where moves put their copies on a drive, or (nil) on the Mac.
+    static func places(on drive: URL?) -> [URL] {
+        let steam = drive.map { [DriveLibrary.windowsSteam(on: $0), DriveLibrary.macSteam(on: $0)].map { $0.appendingPathComponent("steamapps", isDirectory: true) } }
+            ?? [Engine.steamRoot.appendingPathComponent("steamapps", isDirectory: true), MacSteam.steamapps]
+        let stores = drive.map { [DriveLibrary.epic(on: $0), DriveLibrary.gog(on: $0)] }
+            ?? [Legendary.gamesDir, GOGDL.gamesDir(for: .windows), GOGDL.gamesDir(for: .mac)]
+        return steam.flatMap { library in ["common", "workshop/content", "shadercache"].map { library.appendingPathComponent($0, isDirectory: true) } } + stores
+    }
+
+    /// The copies of the move going on, by path: `clearLeftovers` passes them over. Their date doesn't say it: a copy that
+    /// is whole has its original's dates, and with them a day of creation long before the move began.
+    static let underWay = LockedValue<Set<String>>([])
+
+    /// Takes away copies a move left unfinished (Nightforge quit, the power went): gigabytes nobody sees, until now for
+    /// good unless the same game moved to the same place again. The original is still whole then – it goes only after its
+    /// copy has its own name. Only copies begun before `before`, and never the one of a move going on (`underWay`).
+    /// Returns the games' folders.
+    @discardableResult
+    static func clearLeftovers(in places: [URL], before: Date) -> [String] {
+        let fm = FileManager.default
+        return places.flatMap { place in
+            ((try? fm.contentsOfDirectory(at: place, includingPropertiesForKeys: [.creationDateKey, .isDirectoryKey, .isSymbolicLinkKey])) ?? [])
+                .filter { $0.lastPathComponent.hasPrefix(stagingPrefix) }
+                .filter { copy in !underWay.withLock { $0.contains(copy.standardizedFileURL.path) } }
+                .compactMap { copy in
+                    let values = try? copy.resourceValues(forKeys: [.creationDateKey, .isDirectoryKey, .isSymbolicLinkKey])
+                    guard values?.isDirectory == true, values?.isSymbolicLink != true, let begun = values?.creationDate, begun < before,
+                          (try? fm.removeItem(at: copy)) != nil else { return nil }
+                    return String(copy.lastPathComponent.dropFirst(stagingPrefix.count))
+                }
+        }
     }
 
     /// What the move copies, before it starts (for the space check and the progress).
@@ -212,6 +247,9 @@ enum GameMover {
         }
         progress.total = await Task.detached(priority: .userInitiated) { size(parts) }.value
 
+        let copies = Set(parts.map { staging($0.to).standardizedFileURL.path })
+        underWay.withLock { $0.formUnion(copies) }
+        defer { underWay.withLock { $0.subtract(copies) } }
         var placed: [URL] = []
         func undo() {
             for part in parts { try? fm.removeItem(at: staging(part.to)) }
@@ -231,6 +269,7 @@ enum GameMover {
                     }
                 }
             }.value
+            try stillThere(parts)
             for part in parts {
                 try fm.moveItem(at: staging(part.to), to: part.to)
                 placed.append(part.to)
@@ -241,12 +280,35 @@ enum GameMover {
             throw error
         }
         return await Task.detached(priority: .utility) {
-            let fm = FileManager.default
-            return parts.compactMap { part in
-                try? fm.removeItem(at: part.from)
-                return fm.fileExists(atPath: part.from.path) ? part.from : nil
-            }
+            parts.compactMap { remove(original: $0.from) }
         }.value
+    }
+
+    /// Before the store hears of the copy: the originals are all still there. One that went meanwhile (its drive was
+    /// pulled out) wasn't compared to its end – the check passes over what's gone – and the store would hold a game
+    /// nobody checked, while the real one comes back with its drive.
+    static func stillThere(_ parts: [Part]) throws {
+        for part in parts where !FileManager.default.fileExists(atPath: part.from.path) { throw DriveError.gone(part.from.lastPathComponent) }
+    }
+
+    /// Takes away an original whose copy its store knows now; returns it when it couldn't be deleted. It gets an
+    /// unfinished copy's hidden name first, in one step: deleting a game takes a while, and cut off in the middle
+    /// (Nightforge quit, the power went) a folder of many gigabytes stayed half deleted under the game's own name –
+    /// shown and cleared by nobody, and in the way of a move back ("There's already a folder …"). Under the hidden
+    /// name the next start takes the rest away (`clearLeftovers`). Only where that looks (`places`: the Mac's and
+    /// the drive's own folders): an original elsewhere – a library the player made themselves – goes as before.
+    static func remove(original: URL, places: [URL]? = nil) -> URL? {
+        let fm = FileManager.default
+        let parent = original.deletingLastPathComponent().standardizedFileURL.path
+        let cleared = places ?? Self.places(on: nil) + (DriveLibrary.drive(of: original).map { Self.places(on: $0) } ?? [])
+        var going = original
+        if cleared.contains(where: { $0.standardizedFileURL.path == parent }) {
+            let hidden = staging(original)
+            try? fm.removeItem(at: hidden)  // a copy left by a move the other way, long over
+            if (try? fm.moveItem(at: original, to: hidden)) != nil { going = hidden }
+        }
+        try? fm.removeItem(at: going)
+        return fm.fileExists(atPath: going.path) ? going : nil
     }
 
     // MARK: - Steam
@@ -279,6 +341,8 @@ enum GameMover {
         }
         return try await move(steamParts(appID: appID, installDirName: installDirName, from: source, to: destination), progress: progress) {
             guard !steamRunning() else { throw DriveError.steamStarted }
+            // Without its manifest the copy would be a folder no Steam knows.
+            guard fm.fileExists(atPath: source.appendingPathComponent(manifests[0]).path) else { throw DriveError.gone(manifests[0]) }
             let lists = SteamLibraries.snapshot(steamRoot: steamRoot)
             var written: [URL] = []
             do {

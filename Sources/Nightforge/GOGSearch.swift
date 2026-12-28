@@ -107,7 +107,7 @@ actor GOGSearch {
         var request = URLRequest(url: url)
         request.timeoutInterval = 10
         request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
-        guard let (data, response) = try? await URLSession.shared.data(for: request),
+        guard let (data, response) = try? await URLSession.unkept.data(for: request),
               (response as? HTTPURLResponse)?.statusCode == 200
         else { return nil }
         return try? JSONSerialization.jsonObject(with: data)

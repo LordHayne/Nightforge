@@ -18,6 +18,8 @@ enum LaunchPhase: Equatable {
     /// The other Steam is still putting the last game's save into the Steam Cloud (SteamSwitch).
     case savingToCloud
     case settingUp
+    /// Steam's own install script (DirectX, Visual C++ …) before the game: the curtain says so (Thomas, 22.12.2026).
+    case steamPreparing
     case settingUpDotNet
     /// Steam got stuck starting or signing in: it's restarted.
     case restartingSteam
@@ -47,6 +49,8 @@ enum LaunchPhase: Equatable {
     case signInInBattleNetWindow
     /// The client hasn't started the game and may be asking something: its window is open.
     case battleNetAsks
+    /// A waiting update the player starts in the client's window: Nightforge starts the game when it's through.
+    case updateInBattleNetWindow
     /// The player said yes to Steam's licence; the game starts now.
     case licenceAnswered
 
@@ -59,12 +63,13 @@ enum LaunchPhase: Equatable {
         case .signInInSteamWindow, .signInAgain: return L10n.t("Sign in in the Steam window")
         case .savingToCloud: return L10n.t("Saving to Steam Cloud …")
         case .settingUp: return L10n.t("Setting up the game …")
+        case .steamPreparing: return L10n.t("Steam is getting the game ready …")
         case .settingUpDotNet: return L10n.t("Setting up .NET for the game …")
         case .restartingSteam: return L10n.t("Restarting Steam …")
         case .restartingSteamForGame: return L10n.t("Getting Steam ready for the game …")
         case .steamNotResponding: return L10n.t("Steam isn't responding – restarting it …")
         case .retrying(let way): return L10n.t("Starting again with %@ …", way)
-        case .updating(let fraction?): return L10n.t("Updating … %ld %%", Int(fraction * 100))
+        case .updating(let fraction?): return L10n.t("Updating … %ld%%", Int(fraction * 100))
         case .updating(nil): return L10n.t("Updating …")
         case .signingInEpic: return L10n.t("Signing in to Epic Games …")
         case .syncingSaves: return L10n.t("Getting your save …")
@@ -74,6 +79,7 @@ enum LaunchPhase: Equatable {
         case .startingBattleNet: return L10n.t("Starting Battle.net …")
         case .signInInBattleNetWindow: return L10n.t("Sign in in the Battle.net window")
         case .battleNetAsks: return L10n.t("Battle.net is waiting for you")
+        case .updateInBattleNetWindow: return L10n.t("Update in the Battle.net window")
         case .licenceAnswered: return L10n.t("Thanks. The game is starting …")
         }
     }
@@ -89,6 +95,7 @@ enum LaunchPhase: Equatable {
         case .signInAgain: return L10n.t("Steam asks you to sign in again – it does that every few months. Its window is open.")
         case .savingToCloud: return L10n.t("The last game's save goes up to Steam Cloud first, so it's there wherever you play next.")
         case .settingUp: return L10n.t("Installing what the game needs from Windows. Only the first time.")
+        case .steamPreparing: return L10n.t("Steam installs what the game needs from Windows. Only the first time.")
         case .settingUpDotNet: return L10n.t("Installing .NET, which this game needs. Only the first time.")
         case .restartingSteam: return L10n.t("Steam got stuck while starting – a fresh start fixes that.")
         case .restartingSteamForGame: return L10n.t("Steam starts again with the settings this game needs.")
@@ -108,6 +115,7 @@ enum LaunchPhase: Equatable {
         case .startingBattleNet: return L10n.t("Blizzard's games start through Battle.net, which runs in the background.")
         case .signInInBattleNetWindow: return L10n.t("Battle.net needs you to sign in. Its window is open.")
         case .battleNetAsks: return L10n.t("Its window is open: answer there, or press Play in it.")
+        case .updateInBattleNetWindow: return L10n.t("Press Update in the Battle.net window. The game starts by itself afterwards.")
         case .licenceAnswered: return L10n.t("Steam won't ask again.")
         }
     }
@@ -118,7 +126,7 @@ enum LaunchPhase: Equatable {
     /// What the phase is goes to the log (`kind`); the Play button keeps `title`.
     var curtainTitle: String? {
         switch self {
-        case .signInInSteamWindow, .signInAgain, .signInInBattleNetWindow, .battleNetAsks, .updating: return title
+        case .signInInSteamWindow, .signInAgain, .signInInBattleNetWindow, .battleNetAsks, .updateInBattleNetWindow, .updating, .steamPreparing: return title
         default: return nil
         }
     }
@@ -128,7 +136,7 @@ enum LaunchPhase: Equatable {
     var curtainSentence: String? {
         switch self {
         case .signInInSteamWindow, .signInAgain, .signInInBattleNetWindow: return L10n.t("Its window is open.")
-        case .battleNetAsks: return hint
+        case .battleNetAsks, .updateInBattleNetWindow: return hint
         default: return nil
         }
     }
@@ -137,7 +145,7 @@ enum LaunchPhase: Equatable {
     /// curtain says quietly that the first time takes longer.
     var onlyTheFirstTime: Bool {
         switch self {
-        case .settingUp, .settingUpDotNet, .settingUpWindowsParts: return true
+        case .settingUp, .steamPreparing, .settingUpDotNet, .settingUpWindowsParts: return true
         default: return false
         }
     }
@@ -162,7 +170,7 @@ enum LaunchPhase: Equatable {
     }
     /// `updating` through Steam once its speed is known (`UpdateProgress`).
     static func steamUpdateHint(speed: String) -> String {
-        L10n.t("%@ – Steam updates the game first, it starts by itself when the update is done.", speed)
+        L10n.t("%@ – Steam updates the game first. It starts by itself when the update is done.", speed)
     }
     /// `syncingSaves` for a GOG game.
     static var gogSavesHint: String { L10n.t("Your newest save comes from GOG's cloud first, so you go on where you stopped.") }
@@ -238,9 +246,13 @@ enum LaunchPhase: Equatable {
 
     /// Shaders are built at a start with a signature the game never had. Kept was only the last one: MGS V, changing
     /// between D3DMetal and DXMT on 15.11.2026, said "Preparing shaders …" at almost every start.
-    /// `cacheThere`: the cache itself is on disk (`D3DMetalCaches.holds`), whatever is remembered.
-    static func isFirstStart(_ game: GameID, signature: String, cacheThere: Bool = false, defaults: UserDefaults = .standard) -> Bool {
-        !cacheThere && !seenSignatures(game, defaults: defaults).contains(signature)
+    /// `cache`: what D3DMetal has on disk (`D3DMetalCaches.kept`) counts before what is remembered.
+    static func isFirstStart(_ game: GameID, signature: String, cache: D3DMetalCaches.Kept = .none, defaults: UserDefaults = .standard) -> Bool {
+        switch cache {
+        case .usable: return false
+        case .otherMacOS: return true
+        case .none: return !seenSignatures(game, defaults: defaults).contains(signature)
+        }
     }
 
     /// Forgets the starts on `layer`, whose cache went: each game's next one there builds again.

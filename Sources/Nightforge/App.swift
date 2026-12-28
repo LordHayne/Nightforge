@@ -14,6 +14,8 @@ struct NightforgeApp: App {
     init() {
         LegacyMigration.run()  // before anything reads settings or the data folder
         GameIDMigration.run()  // settings kept per game: from Steam app IDs to store and ID
+        // A start the last session left without its end gets one, before anything starts (StartEvidence.closeLeftOpen).
+        StartEvidence.closeLeftOpenAtLaunch()
         // macOS's "Enter Full Screen" out of the View menu: Nightforge's own takes ⌃⌘F (FullScreen).
         UserDefaults.standard.register(defaults: ["NSFullScreenMenuItemEverywhere": false])
     }
@@ -56,9 +58,14 @@ struct NightforgeApp: App {
 
 final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // First: the launch's own event is the current one only here, before anything runs the run loop (LoginStart).
+        let atLogin = LoginStart.asLoginItem(NSAppleEventManager.shared().currentAppleEvent)
         NSApp.setActivationPolicy(.regular)
         NSApp.activate()
         GameDisplay.follow()
+        // Started from a shell: which of its variables stay behind (CleanEnvironment), by name.
+        CleanEnvironment.noteAtStart { GameLog.note($0) }
+        startedByMacOS(atLogin: atLogin)
         TVLayout.shared.start()
         GameOverlay.resumeLeftovers()
         // The Dock's setting, should the last session have ended without putting it back (DockAutoHide).
@@ -72,6 +79,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         NSAppleEventManager.shared().setEventHandler(self, andSelector: #selector(quitEvent(_:withReplyEvent:)),
                                                      forEventClass: AEEventClass(kCoreEventClass),
                                                      andEventID: AEEventID(kAEQuitApplication))
+    }
+
+    /// Opened at login with console mode on: Nightforge sees to it that it's in front (LoginStart).
+    @MainActor private func startedByMacOS(atLogin: Bool) {
+        let plan = LoginStart.plan(asLoginItem: atLogin, consoleModeOn: ConsoleMode.isOn())
+        if let line = LoginStart.line(asLoginItem: atLogin, plan: plan) { GameLog.note(line) }
+        guard plan == .consoleInFront else { return }
+        let start = Date()
+        let mac = LoginStart.Mac(
+            sleep: { try? await Task.sleep(for: .seconds($0)) },
+            frontmost: { NSApp.isFrontmost },
+            gameOn: { MacIntegration.model?.gameOnScreen == true },
+            playerMoved: { LibraryModel.playerActed(within: Date().timeIntervalSince(start)) },
+            comeToFront: {
+                // With its window key, so the controller's highlight and presses reach it.
+                NSApp.comeToFront { NSApp.windows.first { $0.title == "Nightforge" }?.makeKeyAndOrderFront(nil) }
+            },
+            note: { GameLog.note($0) })
+        Task { await LoginStart.seeToTheFront(mac) }
     }
 
     /// The answer waits until Nightforge really quits (Quit.now): logging out or restarting goes on
@@ -141,9 +167,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         // Unknown (no process list) is no game here: it only decides whether Nightforge comes back after one (12:08 on
         // 23.11.2026, a quit under three test chains).
         let gameAtQuit = Engine.gameAtQuit(started: MacIntegration.model?.running.isEmpty == false, windowsGame: Engine.windowsGameRunningKnown)
-        Engine.scheduleSteamShutdown(restart: Engine.restarting, gameAtQuit: gameAtQuit)
+        Engine.scheduleSteamShutdown(restart: Engine.restarting, gameAtQuit: gameAtQuit, macGames: MacIntegration.model?.macGamesRunning ?? [])
         let took = Date().timeIntervalSince(start)
         if took >= 2 { GameLog.note("Quit: handing Steam's shutdown to its script took \(Int(took)) s") }
+        // Battle.net's client, when the player turned that on and it has nothing under way (BattleNetTidy).
+        let battleNetGame = MacIntegration.model?.battleNetGameRunning ?? false
+        BattleNetTidy.quitClientIfIdle(gameRunning: battleNetGame)
+        MacIntegration.model?.stopUpdatesForQuit()
         GameDisplay.quitting()
         GameOverlay.close()  // a game paused under the overlay runs on
         // Before Nightforge goes, not in a task that may not get to run: the Dock as the player had it.

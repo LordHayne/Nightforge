@@ -1,5 +1,5 @@
 #!/bin/bash
-# Checks the library header's "up to date 2 min ago":
+# Checks the library header's "updated 2 min ago":
 # tests/ScanFreshnessTest/run.sh
 set -euo pipefail
 cd "$(dirname "$0")/../.."

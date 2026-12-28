@@ -39,8 +39,10 @@ struct Game: Identifiable, Hashable {
     /// Steam stopped its download for lack of disk space: the space it needs for it (download and
     /// unpacking). Steam leaves such a download paused for good, so it waits for the player.
     var downloadNeedsSpace: Int64?
-    /// Steam's download of it is paused (StateFlags 512), by the player or by Steam.
+    /// Steam's download of it is paused (StateFlags 512), by the player or by Steam. Epic's and GOG's: it can't go on now.
     var downloadPaused = false
+    /// Epic's and GOG's downloads: what this one waits for, its turn included (`DownloadLine.standing`).
+    var downloadWait: DownloadLine.Wait?
     /// Installed in a Steam library on a drive that isn't connected (its name, "T7"): plays once
     /// it's plugged in, and must not be downloaded again meanwhile.
     var missingDrive: String?
@@ -53,9 +55,22 @@ struct Game: Identifiable, Hashable {
     /// is what it takes on disk once it's down, when that's more. Epic's and GOG's files come
     /// compressed, and Steam unpacks into more than it downloads (BytesToStage).
     var installedSize: Int64?
+    /// While it downloads: the bytes fetched so far as its store's downloader counts them (Epic, GOG), which its speed goes by.
+    var fetched: Int64?
+    /// … and what of `installedSize` is on the disk already, for the room it still needs. Nil when nothing says.
+    var unpacked: Int64?
+    /// What it takes on the disk now: of a download only what's written so far. Steam for Mac reserves all of it at once.
+    var takesNow: Int64 {
+        guard case .downloading(let fraction) = install else { return sizeOnDisk }
+        let whole = max(sizeOnDisk, installedSize ?? 0)
+        if platform == .mac, provider == .steam { return whole }
+        return unpacked ?? (Double(whole) * min(max(fraction ?? 0, 0), 1)).clampedBytes
+    }
     /// Installed, with an update Steam has to download before it starts: what's left of it
     /// (0 while Steam hasn't worked the size out).
     var pendingUpdate: Int64?
+    /// … and what it comes to in all, with what's down already. Only Steam says that.
+    var updateSize: Int64?
     /// Name of the folder under steamapps/common (needed to ask Steam for a download).
     var installDirName = ""
     /// Steam also sells a macOS version (which may or may not run on current Macs).
@@ -182,6 +197,12 @@ struct Game: Identifiable, Hashable {
         antiCheatBlock?.geforceNowURL != nil && (install == .notInstalled || install == .installed)
     }
 
+    /// Nightforge has no way to start it: its anti-cheat, another launcher or a headset stands before that. What only
+    /// "doesn't start yet" can still be tried.
+    var hasNoWay: Bool {
+        isVROnly || (platform == .windows && antiCheatBlock != nil && antiCheatBlock?.notYet == nil)
+    }
+
     /// The stores the player has it in, the one it starts through first.
     var providers: [Provider] { [provider] + others.map(\.provider) }
     /// Each store's entry of the game, the one it starts through first.
@@ -278,7 +299,7 @@ enum LibraryScanner {
         }
     }
 
-    static func scan(bottle: Bottle) -> [Game] {
+    static func scan(bottle: Bottle, macSteam: URL = MacSteam.root) -> [Game] {
         let fm = FileManager.default
         let candidates: [(folder: String, exe: String)] = [
             ("Program Files (x86)", #"C:\Program Files (x86)\Steam\steam.exe"#),
@@ -305,11 +326,12 @@ enum LibraryScanner {
                     found.append((game, manifest))
                 }
             }
-            result += markRefused(found, steamRoot: steamRoot)
+            result += markRefused(found, steamRoot: steamRoot, beside: bottle.isBuiltIn ? macSteam : steamRoot)
 
             // What Steam knows about each game: VR only, a Mac version. Games the account doesn't own
             // (an expired free weekend, a store page looked at) come as their demo or from the store.
-            let catalog = SteamCatalog.ownedGames(steamRoot: steamRoot) + SteamCatalog.unownedGames(steamRoot: steamRoot)
+            // Nightforge's own Steam shares the account with Steam for Mac, which may know of a purchase first.
+            let catalog = SteamCatalog.library(steamRoot: steamRoot, beside: bottle.isBuiltIn ? macSteam : steamRoot)
             let known = Dictionary(catalog.map { ($0.appID, $0) }, uniquingKeysWith: { first, _ in first })
             for index in result.indices {
                 guard let app = known[result[index].appID] else { continue }
@@ -366,14 +388,14 @@ enum LibraryScanner {
                 found.append((game, manifest))
             }
         }
-        return markRefused(found, steamRoot: root)
+        return markRefused(found, steamRoot: root, beside: root)
     }
 
     // MARK: - Downloads Steam won't fetch
 
     /// Requested downloads (Engine.requestDownload) Steam won't fetch become store entries
     /// (`downloadRefused`) instead of sitting at "Preparing download …" for good.
-    private static func markRefused(_ found: [(game: Game, manifest: URL)], steamRoot: URL) -> [Game] {
+    private static func markRefused(_ found: [(game: Game, manifest: URL)], steamRoot: URL, beside other: URL) -> [Game] {
         let waiting = found.filter { $0.game.install == .downloading(nil) }
         guard !waiting.isEmpty else { return found.map(\.game) }
         let signedIn = Engine.signedIn(steamRoot: steamRoot)
@@ -383,7 +405,7 @@ enum LibraryScanner {
             let modified = (try? manifest.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? Date()
             let lastOwner = VDF.parse(contentsOf: manifest)?["appstate"]?["lastowner"]?.string
             guard downloadRefused(lastOwner: lastOwner, unchangedFor: Date().timeIntervalSince(modified),
-                                  owned: SteamCatalog.owns(game.appID, steamRoot: steamRoot),
+                                  owned: SteamCatalog.owns(game.appID, steamRoot: steamRoot, beside: other),
                                   signedIn: signedIn, otherDownloadRunning: busy)
             else { return game }
             var refused = game
@@ -537,7 +559,7 @@ enum LibraryScanner {
     /// Steam for Mac, which reserves the whole game up front.
     private static func readManifest(
         _ url: URL, steamapps: URL, bottle: Bottle,
-        steamRoot: URL, steamExe: String, usage: [Int: Usage], measureStaging: Bool = true
+        steamRoot: URL, steamExe: String, usage: [Int: Usage], measureStaging: Bool = true, quick: Bool = false
     ) -> Game? {
         guard let state = VDF.parse(contentsOf: url)?["appstate"],
               let appID = state["appid"]?.string.flatMap({ Int($0) }),
@@ -552,14 +574,20 @@ enum LibraryScanner {
         let downloaded = state["bytesdownloaded"]?.string.flatMap { Double($0) } ?? 0
         let toStage = state["bytestostage"]?.string.flatMap { Double($0) } ?? 0
         let install: InstallState
+        var unpacked: Int64?
         if flags & 4 != 0 {
             install = .installed
         } else if toDownload > 0 || toStage > 0 {
-            // Steam writes BytesDownloaded only when a download pauses or ends: what it has unpacked says more.
-            let staged = max(state["bytesstaged"]?.string.flatMap { Double($0) } ?? 0,
-                             toStage > 0 && measureStaging ? Double(stagedSoFar(appID, in: steamapps)) : 0)
-            install = .downloading(UpdateState(flags: flags, toDownload: toDownload, downloaded: downloaded,
-                                               toStage: toStage, staged: staged).fraction ?? 0)
+            // Steam writes BytesDownloaded only when a download pauses or ends: its log says how far it is, and without that
+            // what it has unpacked.
+            let logged = measureStaging ? SteamLogProgress.look(appID: appID, steamRoot: steamRoot) : nil
+            let known = logged?.fraction ?? (logged == .stopped && toDownload > 0 && downloaded > 0 ? min(downloaded / toDownload, 0.99) : nil)
+            // The room it still needs goes by the files (SpaceCheck.remaining), so a full scan measures them all the same.
+            let staged = known != nil && quick ? 0 : max(state["bytesstaged"]?.string.flatMap { Double($0) } ?? 0,
+                                                         toStage > 0 && measureStaging ? Double(stagedSoFar(appID, in: steamapps)) : 0)
+            if measureStaging, staged > 0, toStage > toDownload { unpacked = staged.clampedBytes }
+            install = .downloading(known ?? UpdateState(flags: flags, toDownload: toDownload, downloaded: downloaded,
+                                                        toStage: toStage, staged: staged).fraction ?? 0)
         } else {
             install = .downloading(nil)
         }
@@ -585,11 +613,13 @@ enum LibraryScanner {
             playtimeMinutes: usage[appID]?.playtimeMinutes
         )
         game.install = install
+        game.unpacked = unpacked
         game.installDirName = installDirName
         if install != .installed, toStage > toDownload { game.installedSize = toStage.clampedBytes }
         if install == .installed {
             game.pendingUpdate = UpdateState(flags: flags, toDownload: toDownload, downloaded: downloaded,
                                              targetBuild: state["targetbuildid"]?.string, build: state["buildid"]?.string).pending
+            if game.pendingUpdate != nil, toDownload > 0 { game.updateSize = toDownload.clampedBytes }
         }
         game.downloadPaused = flags & 512 != 0
         // UpdateResult 12: Steam's "not enough disk space".
@@ -615,6 +645,7 @@ enum LibraryScanner {
                                  staged: state["bytesstaged"]?.string.flatMap { Double($0) } ?? 0)
         if update.isRunning, update.toStage > 0, game.platform != .mac {
             update.staged = max(update.staged, Double(stagedSoFar(game.appID, in: steamapps)))
+            update.logged = SteamLogProgress.look(appID: game.appID, steamRoot: game.steamRoot)
         }
         return update
     }
@@ -647,6 +678,12 @@ enum LibraryScanner {
         return at
     }
 
+    /// What Steam's log said of a download on the Windows side at the last look (SteamLogProgress), nothing read for it.
+    static func logged(_ game: Game, now: Date = Date()) -> SteamLogProgress.Phase? {
+        guard game.provider == .steam, game.platform != .mac else { return nil }
+        return SteamLogProgress.last(appID: game.appID, steamRoot: game.steamRoot, now: now)
+    }
+
     /// A Steam download's progress from its own manifest: the downloads' look every few seconds
     /// (LibraryModel.lookAtDownloads), instead of every library read again. Nil when it's gone.
     static func downloadLook(_ game: Game) -> Game? {
@@ -654,7 +691,7 @@ enum LibraryScanner {
         let mac = game.platform == .mac
         guard var fresh = readManifest(steamapps.appendingPathComponent("appmanifest_\(game.appID).acf"), steamapps: steamapps,
                                        bottle: game.bottle, steamRoot: game.steamRoot, steamExe: game.steamExeWindowsPath,
-                                       usage: [:], measureStaging: !mac)
+                                       usage: [:], measureStaging: !mac, quick: true)
         else { return nil }
         if mac, case .downloading = fresh.install, let fraction = MacSteamProgress.fraction(appID: game.appID, steamRoot: game.steamRoot) {
             fresh.install = .downloading(fraction)
@@ -837,6 +874,8 @@ struct UpdateState: Equatable {
     /// game and patches – and how much of that is there (`LibraryScanner.stagedSoFar`).
     var toStage: Double = 0
     var staged: Double = 0
+    /// What Steam's log says of it: how fast it goes. How far is the unpacked share, a small download can rebuild much of a game.
+    var logged: SteamLogProgress.Phase?
 
     /// An update waits: Steam flags it, or the build it's heading for isn't the one installed.
     var isPending: Bool {
@@ -875,7 +914,11 @@ struct UpdateProgress {
         let fraction = max(self.fraction ?? 0, now)
         self.fraction = fraction
         total = update.toDownload > 0 ? update.toDownload : update.toStage
-        rate.add(bytes: fraction * total, at: date)
+        switch update.logged {
+        case .fetching(let done, _, let speed)?: rate.report(bytes: Double(done), speed: speed, at: date)
+        case .applying?: rate.report(bytes: total, speed: nil, at: date)
+        case .stopped?, nil: rate.add(bytes: fraction * total, at: date)
+        }
     }
 
     /// "12.4 MB/s · 4 min left", once a few looks show it.

@@ -38,8 +38,12 @@ enum GameTest {
     /// test's, so that every way that presents through Metal gets a frame rate (GameTestMeasure) – and a
     /// start by Play only with the hidden switch for measuring play (`measuresPlay`). Without that switch no
     /// start by Play logs anything.
-    static func logsFrames(active: Bool = active, defaults: UserDefaults = .standard) -> Bool {
-        (active && defaults.object(forKey: Keys.frameLog) as? Bool != false) || measuresPlay(defaults: defaults)
+    ///
+    /// Never for a game with an anti-cheat or a cheat protection of its own (`handsOff`, NextStart.handsOff): the
+    /// HUD's variables are put into the game's process, and nothing of Nightforge's goes there. Such a game is
+    /// measured from outside only (PlayMeasure.Outside).
+    static func logsFrames(active: Bool = active, defaults: UserDefaults = .standard, handsOff: Bool = false) -> Bool {
+        !handsOff && ((active && defaults.object(forKey: Keys.frameLog) as? Bool != false) || measuresPlay(defaults: defaults))
     }
 
     /// The hidden switch for measuring while a game is played, for Nightforge's own tests: no entry in the
@@ -322,14 +326,20 @@ enum GameTest {
     /// Long enough for the ladder: its first seconds' watch counts a game gone after 10 s, then
     /// Steam has to see it gone before the next way starts.
     static let endGrace: TimeInterval = 25
+    /// … and while the start is still judged (LibraryModel.judgesStart): a way followed to its picture counts as ended only
+    /// after two looks 5 s apart, and then its log and crash reports are read before the next one starts.
+    static let judgedGrace: TimeInterval = 60
+    /// Nightforge ends a way that hung `ago` seconds ago: its sample takes up to a minute, its end up to 15 s. One that still
+    /// stands after that is a hang to the run too.
+    static func endsHung(since ago: TimeInterval?) -> Bool { ago.map { $0 < 90 } ?? false }
     /// Steam's own wait for a start ends after 15 minutes (LibraryModel.start); then something hangs.
     static let longestStart: TimeInterval = 20 * 60
 
-    static func look(picture: Bool, running: Bool, waited: TimeInterval, idle: TimeInterval, total: TimeInterval,
-                     settings: Settings) -> Look {
+    static func look(picture: Bool, running: Bool, waited: TimeInterval, idle: TimeInterval, judged: Bool = false,
+                     total: TimeInterval, settings: Settings) -> Look {
         if picture { return .picture }
         if running, waited >= settings.pictureWait { return .hang }
-        if !running, idle >= endGrace { return .ended }
+        if !running, idle >= (judged ? judgedGrace : endGrace) { return .ended }
         return total >= longestStart ? .tooLong : .wait
     }
 
@@ -454,6 +464,8 @@ enum GameTest {
         var startWindow = false
         /// `blindLooks` looks in a row without a process list.
         var unknown = false
+        /// Nightforge ended its last way for hanging without a picture (`hung`), and had no other left.
+        var hung = false
     }
 
     /// Looks in a row without a process list (one a second) before the run gives up on a start.
@@ -483,8 +495,18 @@ enum GameTest {
         if seen.unknown { return .unknown }
         if seen.startWindow { return .startWindow }
         if seen.stillRunning { return seen.smallWindow ? .dialog : .hang }
+        if seen.hung { return .hang }  // ended by Nightforge: what the log says of its end is no crash of its own
         if seen.crashSigns { return .crash }
         return seen.process ? .noWindow : .noStart
+    }
+
+    /// Seconds from a game's picture to the first crash report written after it (REANIMAL, 22.12.2026: the report came 6 s
+    /// after the picture, the crash reporter's own window then counted as the game's). Nil: no report after the picture
+    /// (a report from before it belongs to an earlier start or a crash the game survived). Rounded to tenths.
+    static func crashAfterPicture(reports: [Date], pictureAt: Date?) -> Double? {
+        guard let pictureAt else { return nil }
+        guard let first = reports.filter({ $0 >= pictureAt }).min() else { return nil }
+        return (first.timeIntervalSince(pictureAt) * 10).rounded() / 10
     }
 
     /// Below this a picture counts as a low frame rate (GameRating's lowFrameRate).
@@ -492,9 +514,9 @@ enum GameTest {
 
     /// GameRating.Issue's words: it ended by itself while it was played, its frames stayed low. A rate that
     /// hardly moved (`steady`) is a film's or a lock's pace, not the game running badly.
-    static func issues(endedWhilePlaying: Bool, frames: Frames?, steady: Bool = false) -> [String] {
+    static func issues(endedWhilePlaying: Bool, frames: Frames?, steady: Bool = false, crashReport: Bool = false) -> [String] {
         var issues: [String] = []
-        if endedWhilePlaying { issues.append("crashed") }
+        if endedWhilePlaying || crashReport { issues.append("crashed") }
         if let frames, frames.average < lowFrameRate, !steady { issues.append("lowFrameRate") }
         return issues
     }
@@ -544,7 +566,7 @@ enum GameTest {
         var slowestFrame: Double?
         /// The slowest frame of a usual period: the median of the periods' slowest, in milliseconds.
         var slowestTypical: Double?
-        /// Who logged them: "dxmt", "vulkan" (a layer, by period), "metal-hud" (Apple's HUD, frame by frame) or
+        /// Who logged them: "dxmt", "vulkan", "d3dmetal" (a layer, by period), "metal-hud" (Apple's HUD, frame by frame) or
         /// "wine-fps" (Wine's own Direct3D through its fps channel: rates only, no single frames).
         var source: String?
         /// Only from the Metal HUD's frames: the rate at the 99th percentile of the frame times (99 of 100
@@ -554,8 +576,8 @@ enum GameTest {
     }
 
     /// The frame rates the game logged (FramePacing.periods): DXMT does, every 10 s from its first
-    /// frame. D3DMetal, WineD3D, DXVK on winecx and Mac versions log none. `measuredFrames` adds the
-    /// slowest frames.
+    /// frame, and D3DMetal where Nightforge holds a limit on it. WineD3D, DXVK on winecx and Mac versions
+    /// log none. `measuredFrames` adds the slowest frames.
     static func frames(_ periods: [(fps: Double, seconds: Double)]) -> Frames? {
         let periods = periods.filter { $0.fps > 0 && $0.seconds > 0 }
         guard !periods.isEmpty else { return nil }
@@ -610,11 +632,20 @@ enum GameTest {
         var outcome: Outcome
     }
 
+    /// What LibraryModel.waitForPicture notes of a way that hangs, before it ends it and takes the next.
+    static let hungWords = "shows no picture and doesn't get anywhere"
+
+    /// Whether the last way `log` tells of ended that way.
+    static func hung(_ game: String, in log: String) -> Bool {
+        starts(of: game, in: log).last?.log.contains(hungWords) == true
+    }
+
     static func ways(of game: String, in log: String, last: Outcome) -> [Way] {
         let starts = starts(of: game, in: log)
         return starts.enumerated().map { index, start in
             Way(way: start.way, engine: start.engine,
-                outcome: index == starts.count - 1 ? last : GameLog.crashed(in: start.log) ? .crash : .noWindow)
+                outcome: index == starts.count - 1 ? last : start.log.contains(hungWords) ? .hang
+                    : GameLog.crashed(in: start.log) ? .crash : .noWindow)
         }
     }
 

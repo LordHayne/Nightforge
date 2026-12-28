@@ -11,7 +11,7 @@
 # request, signed it here and merged it. A list whose signature still holds is left alone.
 # The branch is checked out into a folder of its own; your working copy isn't touched. Nothing of the
 # branch runs: the signing tool is built from this checkout (the private key goes into it), the
-# branch may change only the lists, their signatures and components/sources.json, and git runs no
+# branch may change only the lists, their signatures, components/sources.json and profiles/pcgw.json, and git runs no
 # hooks in its folder.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -47,8 +47,8 @@ echo "▸ Fetching $branch …"
 git fetch --quiet origin "+refs/heads/$branch:refs/remotes/origin/$branch" || fail "origin has no branch $branch."
 [ "$branch" = main ] || git fetch --quiet origin "refs/heads/main:refs/remotes/origin/main" || fail "origin has no main."
 # A branch that changed the signing tool could have it write the key out: anything besides the lists
-# (and the source list the components bot writes beside its manifest) is refused before anything is built.
-allowed=(components/sources.json)
+# (and what the bots write beside them: the components' source list, PCGamingWiki's list) is refused before anything is built.
+allowed=(components/sources.json profiles/pcgw.json)
 for list in "${SIGNED_LISTS[@]}"; do allowed+=("$list" "$list.sig"); done
 while IFS= read -r changed; do
   [ -n "$changed" ] || continue

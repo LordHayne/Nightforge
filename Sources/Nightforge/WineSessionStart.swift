@@ -2,8 +2,9 @@ import Foundation
 
 /// Which program begins a Wine session, and with what AVX: Wine fills in the processor's features once per session, from
 /// what its first process sees, and `IsProcessorFeaturePresent(AVX)` answers that for every program in it – CPUID goes by
-/// each process (docs/ENTWURF-AVX.md, 23.11.2026). Nightforge's own Wine starts (regedit, winetricks, the helpers) carry no
-/// AVX, Steam's and a game's do. Only a line in wine.log, to see how often which one comes first; nothing is changed.
+/// each process (docs/ENTWURF-AVX.md, 23.11.2026). Since 25.12.2026 Nightforge's own Wine starts (regedit, winetricks, the
+/// helpers) carry the AVX Steam's do (Engine.environment); until then 3 of 53 sessions here began without. A line in
+/// wine.log, to see which one comes first, and the screens the session begins with (GameDisplay.wineSessionBegins).
 enum WineSessionStart {
     /// Wine's own programs a session can begin with: wine, its loader, winetricks (which starts wine). Not the wineserver,
     /// which a program starts for itself.
@@ -20,7 +21,7 @@ enum WineSessionStart {
             rest = Array(arguments.dropFirst(2))
         }
         guard let wine, winePrograms.contains(wine.lastPathComponent), !sessionRunning() else { return nil }
-        let avx = (environment ?? ProcessInfo.processInfo.environment)["ROSETTA_ADVERTISE_AVX"] == "1"
+        let avx = (environment ?? CleanEnvironment.inherited)["ROSETTA_ADVERTISE_AVX"] == "1"
         return "Wine session begins with \(programName(wine: wine, arguments: rest)), AVX \(avx ? "on" : "off")"
     }
 
@@ -40,7 +41,10 @@ enum WineSessionStart {
     static func note(_ process: DetachedProcess) {
         if let line = line(executable: process.executableURL, arguments: process.arguments ?? [], environment: process.environment,
                            sessionRunning: { sessionRunning(prefix: prefix(of: process)) ?? true }) {
-            GameLog.note(line)
+            // The screens it begins with, before a TV can come: a game later on asks whether they are still the same.
+            let ours = prefix(of: process).standardizedFileURL.path == Engine.prefix.standardizedFileURL.path
+            let screens = ours ? GameDisplay.wineSessionBegins() : ""
+            GameLog.note(line + (ours ? ", screens \(screens.isEmpty ? "none" : screens)" : ""))
         }
     }
 

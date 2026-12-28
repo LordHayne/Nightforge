@@ -57,7 +57,7 @@ struct LibraryFilters: Equatable {
     /// The panel's switches that are on.
     var on: Set<Filter> = []
     var sort = Sort.recent
-    /// Only the games on the player's Play Later list: the chip of its own in the library's row.
+    /// Only the games on the player's Play Later list: a switch in the filter panel.
     var later = false
 
     /// Something leaves games out.
@@ -66,14 +66,28 @@ struct LibraryFilters: Equatable {
     /// Without what leaves games out (the order stays).
     var cleared: LibraryFilters { LibraryFilters(sort: sort) }
 
-    /// The row's "Clear filters" shows while something leaves games out or a search runs; it clears
+    /// The row's "Clear Filters" shows while something leaves games out or a search runs; it clears
     /// both (`cleared`, and the search).
     static func clearable(_ filters: LibraryFilters, search: String) -> Bool {
         filters.narrows || !Search.key(search).isEmpty
     }
 
-    /// The panel's "All filters off": the store and the list, which aren't in the panel, stay.
-    var switchesOff: LibraryFilters { LibraryFilters(store: store, sort: sort, later: later) }
+    /// The panel's "All filters off": the store, which isn't in the panel, stays.
+    var switchesOff: LibraryFilters { LibraryFilters(store: store, sort: sort) }
+
+    /// Console mode's shelf these stand on: "Only on this Mac" and "Play Later", seen from the couch.
+    var shelf: ConsoleShelf { later ? .later : has(.onMac) ? .installed : .all }
+
+    /// The same choice of games on another shelf.
+    func standing(on shelf: ConsoleShelf) -> LibraryFilters {
+        var filters = self
+        filters.later = shelf == .later
+        if shelf == .installed { filters.on.insert(.onMac) } else { filters.on.remove(.onMac) }
+        return filters
+    }
+
+    /// They leave out games the shelf's name doesn't speak of: a store, or a switch in the filter panel.
+    var narrowsShelf: Bool { cleared.standing(on: shelf) != self }
 
     func has(_ filter: Filter) -> Bool { on.contains(filter) }
 
@@ -94,6 +108,8 @@ struct LibraryFilters: Equatable {
             case .mac where game.platform != .mac: return false
             case .onMac:
                 switch game.shown.shelfState {
+                // Files on the Mac, but Nightforge can't start it: not a game that's here to play.
+                case .installed where game.shown.antiCheatBlock?.otherLauncher != nil: return false
                 case .installed, .downloading: break
                 case .notInstalled, .inStore: return false
                 }

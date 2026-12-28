@@ -89,10 +89,9 @@ done
 
 # Xcode 27's Metal compiler wants one more argument for this private builtin, the value Apple's own
 # metal_atomic passes when there are no flags. Xcode 16.1, the GitHub build's, refuses it, so this is no
-# patch of ours but a step of the local build only.
+# patch of ours but a step of the local build only. DXMT 0.81 doesn't use the builtin any more.
 sed -i '' 's/__METAL_MEMORY_SCOPE_THREADGROUP__);/__METAL_MEMORY_SCOPE_THREADGROUP__, __METAL_MEMORY_FLAGS_NONE__);/' \
   "$WORK/dxmt/src/airconv/shaders/air_tessellation.metal"
-grep -q '__METAL_MEMORY_FLAGS_NONE__' "$WORK/dxmt/src/airconv/shaders/air_tessellation.metal"
 
 mkdir -p "$WORK/dxmt/toolchains/wine"
 tar -xz -C "$WORK/dxmt/toolchains/wine" -f "$TOOLCHAIN"

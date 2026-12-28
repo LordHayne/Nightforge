@@ -200,8 +200,8 @@ struct MacVersionTest {
         places.windowsInstall = steam.appendingPathComponent("win/Silicon", isDirectory: true)
         places.macHome = home
         places.macInstall = steam.appendingPathComponent("mac/Silicon", isDirectory: true)
-        let windowsSaves = places.prefix.appendingPathComponent("drive_c/users/player/AppData/Roaming/HelloGames/NMS/st_76561198118309630")
-        let macSaves = home.appendingPathComponent("Library/Application Support/HelloGames/NMS/st_76561198118309630")
+        let windowsSaves = places.prefix.appendingPathComponent("drive_c/users/player/AppData/Roaming/HelloGames/NMS/st_76561199960265729")
+        let macSaves = home.appendingPathComponent("Library/Application Support/HelloGames/NMS/st_76561199960265729")
         try? fm.createDirectory(at: windowsSaves.appendingPathComponent("cache"), withIntermediateDirectories: true)
         for name in ["save.hg", "save5.hg", "mf_save5.hg", "cache/feed.json", "steam_autocloud.vdf"] {
             try? Data(name.utf8).write(to: windowsSaves.appendingPathComponent(name))
@@ -227,7 +227,7 @@ struct MacVersionTest {
               && (try? String(contentsOf: macSaves.appendingPathComponent("save.hg"), encoding: .utf8)) == "newer on the Mac",
               "back on the Mac, its own saves stay")
         check(SaveTransfer.resolve("HelloGames/NMS/st_{64BitSteamID}/", under: places.prefix.appendingPathComponent("drive_c/users/player/AppData/Roaming"))
-              == ["HelloGames/NMS/st_76561198118309630"], "placeholders match the folder that's there")
+              == ["HelloGames/NMS/st_76561199960265729"], "placeholders match the folder that's there")
 
         // MARK: Saves on both sides (3.2): the player chooses, nothing is overwritten without a backup
         let both = steam.appendingPathComponent("both", isDirectory: true)
@@ -385,10 +385,10 @@ struct MacVersionTest {
         sevenDays.macHome = steam.appendingPathComponent("7dtd-home", isDirectory: true)
         let world = sevenDays.prefix.appendingPathComponent("drive_c/users/player/AppData/Roaming/7DaysToDie/Saves/Navezgane/My Game/Player")
         try? fm.createDirectory(at: world, withIntermediateDirectories: true)
-        try? Data("player".utf8).write(to: world.appendingPathComponent("76561198118309630.ttp"))
+        try? Data("player".utf8).write(to: world.appendingPathComponent("76561199960265729.ttp"))
         check(SaveTransfer.carryOver(to: .mac, rules: profileRules, places: sevenDays) == 1
               && fm.fileExists(atPath: sevenDays.macHome.appendingPathComponent(
-                "Library/Application Support/7DaysToDie/Saves/Navezgane/My Game/Player/76561198118309630.ttp").path),
+                "Library/Application Support/7DaysToDie/Saves/Navezgane/My Game/Player/76561199960265729.ttp").path),
               "a profile's save folder comes along with its subfolders")
         let defaults = String(decoding: (try? JSONEncoder().encode(GameOptions())) ?? Data(), as: UTF8.self)
         check(!defaults.contains("version"), "Automatic isn't stored: \(defaults)")
@@ -480,16 +480,16 @@ struct MacVersionTest {
         }
         let signIn = [
             "[2026-10-26 10:29:43] Client version: 1792618285",
-            "[2026-10-26 11:10:00] [Logging On, 4, 63] [U:1:158043902] RecvMsgClientLogOnResponse() : [U:1:158043902] 'OK'",
-            "[2026-10-26 11:10:00] [Logged On, 4, 63] [U:1:158043902] RecvMsgClientLogOnResponse() : processing complete",
+            "[2026-10-26 11:10:00] [Logging On, 4, 63] [U:1:2000000001] RecvMsgClientLogOnResponse() : [U:1:2000000001] 'OK'",
+            "[2026-10-26 11:10:00] [Logged On, 4, 63] [U:1:2000000001] RecvMsgClientLogOnResponse() : processing complete",
             "[2026-10-26 11:10:00] CClientJobGetClientUpdateHosts: received update from server",
         ]
         connection(signIn)
         check(Engine.signedIn(steamRoot: steam) && !Engine.sessionReplaced(steamRoot: steam), "signed in")
         let replaced = [
-            "[2026-10-26 11:16:46] [Logged On, 4, 63] [U:1:158043902] RecvMsgClientLoggedOff('Session Replaced')",
-            "[2026-10-26 11:16:47] [Logged Off, 4, 0] [U:1:158043902] ConnectionDisconnected('Disconnected By Remote Host') : 'Session Replaced'",
-            "[2026-10-26 11:16:47] [Logged Off, 4, 0] [U:1:158043902] ConnectionDisconnected() not auto reconnecting due to Session Replaced",
+            "[2026-10-26 11:16:46] [Logged On, 4, 63] [U:1:2000000001] RecvMsgClientLoggedOff('Session Replaced')",
+            "[2026-10-26 11:16:47] [Logged Off, 4, 0] [U:1:2000000001] ConnectionDisconnected('Disconnected By Remote Host') : 'Session Replaced'",
+            "[2026-10-26 11:16:47] [Logged Off, 4, 0] [U:1:2000000001] ConnectionDisconnected() not auto reconnecting due to Session Replaced",
         ]
         connection(signIn + replaced)
         check(!Engine.signedIn(steamRoot: steam) && Engine.sessionReplaced(steamRoot: steam), "signed out by the other Steam")

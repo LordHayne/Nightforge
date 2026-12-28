@@ -38,7 +38,9 @@ struct LibraryRevealTest {
         check(LibraryReveal([]).total == 0, "an empty library")
         check(reveal.headline == L10n.t("%ld of your %ld games run here", 3, 8), "the headline: \(reveal.headline)")
         check(LibraryReveal(great: 1, later: 1) != LibraryReveal(great: 1), "a game that waits makes another reveal")
-        check(LibraryReveal(great: 1).headline == L10n.t("%ld of your 1 game runs here", 1), "one game: \(LibraryReveal(great: 1).headline)")
+        check(LibraryReveal(great: 1).headline == L10n.t("Your game runs here"), "one game: \(LibraryReveal(great: 1).headline)")
+        check(LibraryReveal(later: 1).headline == L10n.t("1 game in your library"), "one that doesn't run yet isn't said to: \(LibraryReveal(later: 1).headline)")
+        check(LibraryReveal(great: 1, later: 3).headline == L10n.t("1 of your %ld games runs here", 4), "one of several")
         check(LibraryReveal().headline == L10n.t("Steam is connected"), "no games: Steam is connected")
 
         print(failures == 0 ? "✓ LibraryReveal" : "\(failures) failed")

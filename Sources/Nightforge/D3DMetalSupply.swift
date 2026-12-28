@@ -124,16 +124,37 @@ enum D3DMetalSupply {
         switch choice.source {
         case .apple:
             guard let version = choice.version else { return nil }
+            // A beta is never every game's (0.4, 23.11.2026): an answer from before that rule takes the finished
+            // version beside it, or Nightforge's download; the beta waits for the games that allow it (D3DMetalVersions).
+            if isBeta(version) {
+                if let finished = newestFinishedImport(in: folder) {
+                    return Current(origin: .imported(importedFolder(in: folder).appendingPathComponent(finished, isDirectory: true)),
+                                   version: "apple-" + finished)
+                }
+                guard let component = manifest?.component(Engine.d3dMetalID) else { return nil }
+                return Current(origin: .download(component), version: component.version)
+            }
             let dir = importedFolder(in: folder).appendingPathComponent(version, isDirectory: true)
             guard Engine.d3dMetalPayloadRoot(in: dir) != nil else { return nil }
             return Current(origin: .imported(dir), version: "apple-" + version)
         case .nightforge:
-            if let version = choice.version, let dir = keptFolder(version, in: componentsRoot) {
+            if let version = choice.version, let dir = keptFolder(version, in: componentsRoot),
+               // A beta Nightforge once downloaded gives way to the finished one where the list has it (0.4, 23.11.2026).
+               !(isBeta(version) && manifest?.component(Engine.d3dMetalID).map({ !isBeta($0.version) }) == true) {
                 return Current(origin: .kept(dir), version: version)
             }
             guard let component = manifest?.component(Engine.d3dMetalID) else { return nil }
             return Current(origin: .download(component), version: component.version)
         }
+    }
+
+    /// The newest imported toolkit that is no beta, with its files whole.
+    static func newestFinishedImport(in folder: URL = D3DMetalSupply.folder) -> String? {
+        let imported = importedFolder(in: folder)
+        let versions = (try? FileManager.default.contentsOfDirectory(atPath: imported.path)) ?? []
+        return versions.filter { !$0.hasPrefix(".") && isPlainVersion($0) && !isBeta($0) }
+            .filter { Engine.d3dMetalPayloadRoot(in: imported.appendingPathComponent($0, isDirectory: true)) != nil }
+            .max { D3DMetalVersions.isOlder($0, than: $1) }
     }
 
     /// A D3DMetal Nightforge downloaded as a component before it asked (the newest, if several).
@@ -181,11 +202,13 @@ enum D3DMetalSupply {
         forget(in: folder)
     }
 
-    /// The imported toolkits but the one in use: an import that has taken over leaves the older ones no use.
+    /// The imported toolkits but the one in use: an import that has taken over leaves the older ones no use. A D3DMetal 4
+    /// waiting beside the standard one for the games that allow it (D3DMetalVersions.imported4) stays as well.
     static func pruneImports(keeping version: String?, in folder: URL = D3DMetalSupply.folder) {
         let fm = FileManager.default
         let imported = importedFolder(in: folder)
-        for old in (try? fm.contentsOfDirectory(atPath: imported.path)) ?? [] where old != version {
+        let kept = D3DMetalVersions.keptImports(chosen: version, beside: D3DMetalVersions.imported4(in: folder))
+        for old in (try? fm.contentsOfDirectory(atPath: imported.path)) ?? [] where !kept.contains(old) {
             try? fm.removeItem(at: imported.appendingPathComponent(old))
         }
     }
@@ -408,15 +431,7 @@ enum D3DMetalSupply {
     }
 
     private static func run(_ tool: String, _ arguments: [String]) -> Bool {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: tool)
-        process.arguments = arguments
-        process.standardInput = FileHandle.nullDevice
-        process.standardOutput = FileHandle.nullDevice
-        process.standardError = FileHandle.nullDevice
-        guard (try? process.run()) != nil else { return false }
-        process.waitUntilExit()
-        return process.terminationStatus == 0
+        Subprocess.run(tool, arguments, timeout: 600).succeeded
     }
 
     // MARK: Waiting for Apple's download

@@ -36,7 +36,7 @@ struct LowSpaceNote: View {
 
     static func text(_ place: SpaceCheck.Place) -> String {
         place.isMac
-            ? L10n.t("Your Mac has only %@ free – macOS slows down and can't update when it runs this low.", Format.bytes(place.free))
-            : L10n.t("%@ has only %@ free.", place.name, Format.bytes(place.free))
+            ? L10n.t("Your Mac has only %@ free – macOS slows down and can't update when it runs this low.", Format.room(place.free))
+            : L10n.t("%@ has only %@ free.", place.name, Format.room(place.free))
     }
 }

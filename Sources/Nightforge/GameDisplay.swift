@@ -78,6 +78,21 @@ enum GameDisplay {
     private static var placing = false
     /// The screens are being rearranged (makeMain): the window's moves meanwhile say nothing.
     private static var rearranging = false
+    /// A TV that wasn't there before, or is there at the start: the screen's key (TVSettings), set by the model (ConsoleTV).
+    static var onTV: (@MainActor (String) -> Void)?
+    /// The window has moved to a TV connected just now, not to one back after a moment.
+    static var onArrived: (@MainActor () -> Void)?
+    private static var knownTVs: Set<CGDirectDisplayID> = []
+
+    /// Tells `onTV` about each TV not seen yet; `first` at the start, where every one counts as new.
+    private static func lookForTVs() {
+        let tvs = candidates().filter { $0.isTV && !$0.builtIn }
+        for tv in tvs where !knownTVs.contains(tv.id) {
+            if let key = screenKey(tv.id, name: tv.name) { onTV?(key) }
+        }
+        knownTVs = Set(tvs.map(\.id))
+    }
+
     /// Nightforge put the window in full screen for a TV (so it leaves it when the TV goes).
     private static var madeFullScreen = false
 
@@ -85,7 +100,9 @@ enum GameDisplay {
 
     /// Puts the window on the screen to play on now and whenever one is connected.
     static func follow() {
+        watchScreens()
         restoreLeftover()
+        lastMain = CGMainDisplayID()
         known = Set(candidates().map(\.id))
         externals = Set(candidates().filter { !$0.builtIn }.map { String($0.id) })
         Task {
@@ -93,16 +110,21 @@ enum GameDisplay {
             for _ in 0..<50 where window == nil { try? await Task.sleep(for: .milliseconds(100)) }
             lastScreen = window?.screen.flatMap(id)
             FullScreen.adopt()
+            // Console mode starts by itself on a TV: then a TV the window once left is no longer left alone.
+            if ConsoleMode.isOn(), ConsoleMode.tvAuto() { UserDefaults.standard.removeObject(forKey: Keys.declined) }
             await place()
+            followPicture()
             followSound()
             showDestination()
+            lookForTVs()
         }
-        NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
-                                               object: nil, queue: .main) { _ in
+        NotificationCenter.default.addObserver(forName: ScreenWatch.changed, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated {
+                noteMain()
                 showDestination()
                 let all = candidates()
-                let now = Set(all.map(\.id))
+                // The Mac's own screen while Nightforge has it off: not gone, and not plugged in when it comes back.
+                let now = Set(all.map(\.id)).union(MacScreen.held.map { [$0] } ?? [])
                 let connected = !now.subtracting(known).isEmpty
                 known = now
                 let screens = Set(all.filter { !$0.builtIn }.map { String($0.id) })
@@ -112,16 +134,39 @@ enum GameDisplay {
                 if GameBackdrop.isRaised {
                     GameLog.note("Screens changed under the curtain\(connected ? ", one connected" : "")\(plugged ? ", a new TV" : "")")
                 }
+                TVPicture.screensChanged()
                 GameBackdrop.followScreen()
                 GameBackdrop.keepOverShield()
                 followSound(plugged ? .plugged : nil)  // also when a TV goes, or mirroring starts or ends
                 Task { await leaveFullScreenOffTV() }
+                lookForTVs()
+                screensWoke()  // one that came back after the screens woke
                 guard connected else { return }
                 UserDefaults.standard.removeObject(forKey: Keys.declined)  // plugged in again: try it
+                TVPicture.connected()
                 Task {
                     await place()
+                    followPicture()
                     followSound(plugged ? .plugged : nil)
+                    if plugged, !running, tv != nil { onArrived?() }
                 }
+            }
+        }
+        // Also a moment later: should the screens not count as on yet, nothing else would say it again.
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated {
+                screensWoke()
+                Task {
+                    try? await Task.sleep(for: .seconds(TVPicture.triesAgain))
+                    screensWoke()
+                }
+            }
+        }
+        // The lock screen lay over them. macOS's own word on the lock can come a moment after this one.
+        DistributedNotificationCenter.default().addObserver(forName: Notification.Name("com.apple.screenIsUnlocked"), object: nil, queue: .main) { _ in
+            Task { @MainActor in
+                for _ in 0..<20 where screenLocked { try? await Task.sleep(for: .milliseconds(100)) }
+                screensWoke()
             }
         }
         NotificationCenter.default.addObserver(forName: NSWindow.didChangeScreenNotification,
@@ -142,6 +187,7 @@ enum GameDisplay {
     /// A screen that went away taking the window along says nothing.
     private static func windowMoved(_ moved: NSWindow?) {
         guard let moved, moved === window, let now = moved.screen.flatMap(id) else { return }
+        noteMain()
         defer {
             lastScreen = now
             showDestination()
@@ -154,11 +200,40 @@ enum GameDisplay {
               NSScreen.screens.contains(where: { id($0) == before }),
               let picked = pick(candidates())
         else { return }
+        let uptime = ProcessInfo.processInfo.systemUptime
+        guard movedByPlayer(fullScreen: FullScreen.isOn, sinceMainChanged: mainChanged.map { uptime - $0 }) else {
+            // Shifted off the TV in console mode: back there, once in a while at most. The main display stays as it is.
+            guard before == picked, ConsoleMode.isOn(), uptime - broughtBack > 5 else { return }
+            broughtBack = uptime
+            GameLog.note("The window was shifted off the TV as the screens changed: back there")
+            Task { await place(takesMain: false) }
+            return
+        }
         if before == picked {
             UserDefaults.standard.set(Int(picked), forKey: Keys.declined)
         } else if now == picked {
             UserDefaults.standard.removeObject(forKey: Keys.declined)
         }
+    }
+
+    /// Whether the window's way to another screen was the player's own. Not in Nightforge's full screen, which can't be
+    /// dragged, and not right after another display became the main one: that shifts every screen's place, and macOS leaves
+    /// the window where it was, now on another screen. Taken for the player's choice, it kept Nightforge off the new TV,
+    /// also after a restart (24.12.2026).
+    nonisolated static func movedByPlayer(fullScreen: Bool, sinceMainChanged: TimeInterval?) -> Bool {
+        !fullScreen && (sinceMainChanged ?? .infinity) > 3
+    }
+
+    /// When another display became the main one without Nightforge's doing (System Settings, macOS), in uptime.
+    private static var mainChanged: TimeInterval?
+    private static var lastMain = CGMainDisplayID()
+    private static var broughtBack: TimeInterval = -.infinity
+
+    private static func noteMain() {
+        let main = CGMainDisplayID()
+        guard main != lastMain else { return }
+        lastMain = main
+        if !rearranging { mainChanged = ProcessInfo.processInfo.systemUptime }
     }
 
     /// What `place` does with the window: move it to the picked screen, and go full screen where
@@ -196,7 +271,8 @@ enum GameDisplay {
         FullScreen.set(on, window)
     }
 
-    private static func place() async {
+    /// `takesMain`: the TV becomes the main display on the way into full screen.
+    private static func place(takesMain: Bool = true) async {
         defer {
             // Console mode: full screen on whichever screen the window ends up on, at the start and after a move.
             if let window, !running, ConsoleMode.wantsFullScreen(consoleMode: ConsoleMode.isOn(), fullScreen: FullScreen.isOn) {
@@ -233,7 +309,10 @@ enum GameDisplay {
         if plan.fullScreen, !FullScreen.isOn {
             // The TV becomes the main display first, where games open: changed later, under the
             // full-screen window, the screens shift and macOS takes the window to the Mac's screen.
-            if becomeMain(picked.id) { try? await Task.sleep(for: .milliseconds(500)) }
+            if takesMain, becomeMain(picked.id) { try? await Task.sleep(for: .milliseconds(500)) }
+            // The TV can go while this waits: full screen would come up on the Mac's own screen then and stay there, for
+            // `leaveFullScreenOffTV` had looked before there was any. Its going brings the next look.
+            guard ScreenWatch.online.contains(picked.id) else { return }
             setFullScreen(true, window)
             madeFullScreen = true
         }
@@ -256,13 +335,43 @@ enum GameDisplay {
     // MARK: - While a game runs
 
     private static var running = false
+    /// A game has the screens, from its start until Nightforge is back: nothing about them is changed or measured then.
+    static var gameRuns: Bool { running }
+    /// A TV that came, or console mode switched, while a game ran: looked after once it has ended (`leaveGame`).
+    private static var picture = WaitsForGame()
+    /// What of console mode's start waits for somebody to see the screens.
+    static var unseen = WaitsForScreens()
+    /// The screens are on again: the model plays the opening that waited (ConsoleTV).
+    static var onSeen: (@MainActor () -> Void)?
+
+    /// The lock screen is up: whatever Nightforge shows lies behind it.
+    nonisolated static var screenLocked: Bool {
+        (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool == true
+    }
+
+    /// macOS says the screens woke, changed or were unlocked: what waited for them, once.
+    static func screensWoke() {
+        guard unseen.waits else { return }
+        let due = unseen.woke(dark: TVPicture.screens.dark(nil), consoleMode: ConsoleMode.isOn())
+        Task {
+            // As at the start: the window's place, then the TV's picture, then the opening, which waits for it.
+            if due.picture {
+                await place()
+                followPicture()
+                lookForTVs()
+            }
+            if due.opening { onSeen?() }
+        }
+    }
 
     /// Before a game starts: the game screen becomes the main display (on a TV it is already).
     static func enterGame() {
         running = true
+        unseen.gameBegan()
         followSound(.gameStarts)  // before the game: Wine takes the output when it starts
         guard let game = screen.flatMap(id) else { return }
         becomeMain(game)
+        MacScreen.gameStarts()  // … and in console mode the only one, for as long as the game plays
     }
 
     /// The screen games open on: the main display (a mirror set's master), which `enterGame` made
@@ -290,8 +399,16 @@ enum GameDisplay {
     /// back when the window leaves that screen (windowMoved) or Nightforge quits.
     static func leaveGame() {
         running = false
+        MacScreen.back("the game has ended")
         GameAudio.gameEnded()
         if !onMain { restoreLeftover() }
+        // A TV came while the game ran, or console mode changed: its place and its picture now.
+        guard picture.gameEnded() else { return }
+        Task {
+            await place()
+            followPicture()
+            followSound()
+        }
     }
 
     /// Nightforge is in front again after a game: its window comes forward first – on a TV over
@@ -299,6 +416,15 @@ enum GameDisplay {
     static func backFromGame() {
         window?.makeKeyAndOrderFront(nil)
         leaveGame()
+        for delay in ConsoleMode.fullScreenLooks { verifyFullScreen("the game", after: delay) }
+    }
+
+    /// Console mode's look at the window's full screen a moment from now (FullScreen.verify).
+    static func verifyFullScreen(_ reason: String, after delay: TimeInterval) {
+        Task {
+            try? await Task.sleep(for: .seconds(delay))
+            FullScreen.verify(reason, consoleMode: ConsoleMode.isOn(), gameOn: running)
+        }
     }
 
     /// Nightforge's window is on the main display (or in its mirror set).
@@ -309,6 +435,8 @@ enum GameDisplay {
 
     /// When Nightforge quits with no game running.
     static func quitting() {
+        MacScreen.back("Nightforge quits")
+        TVPicture.back("Nightforge quits")
         if !running { restoreLeftover() }
         // In a window, so that's the size macOS keeps for the next start; a TV's full screen comes back by itself.
         if let window { FullScreen.set(false, window) }
@@ -452,11 +580,14 @@ enum GameDisplay {
     /// time is taken to have begun with what's there now – it's looked at every few seconds
     /// (`observeWineSession`), so before the screens change – unless it began before Nightforge
     /// did (`beganBefore`): what it saw then is unknown, and it counts as stale until replaced.
-    nonisolated static func wineSessionCheck(stored: WineSession?, server: pid_t?, beganBefore: Bool = false,
+    /// `began`: the screens noted as Nightforge started it (`wineSessionBegins`), which count before what's there now. With
+    /// nobody at the Mac the look comes 30 s later: on 24.12.2026 Steam woke at 21:30:53, the TV came at 21:31:07, and the look
+    /// at 21:31:23 took the TV for the screen the session began with. No fresh one came, and games opened at 1024×768.
+    nonisolated static func wineSessionCheck(stored: WineSession?, server: pid_t?, beganBefore: Bool = false, began: String? = nil,
                                              now: String) -> (stale: Bool, store: WineSession?) {
         guard let server else { return (false, nil) }  // no session: the next one starts fresh
         guard let stored, stored.server == server else {
-            let seen = WineSession(server: server, screens: beganBefore ? unknownScreens : now)
+            let seen = WineSession(server: server, screens: beganBefore ? unknownScreens : began ?? now)
             return (seen.screens != now, seen)
         }
         return (stored.screens != now, stored)
@@ -466,24 +597,76 @@ enum GameDisplay {
 
     private nonisolated static let wineSessionKey = "wineSessionScreens"
 
-    /// With the running-games check (LibraryModel), so a session is known before the screens change.
-    nonisolated static func observeWineSession() { _ = wineSessionStale() }
+    /// The screens as the newest Wine session was started, until its wineserver is seen for the first time.
+    private nonisolated static let sessionBegan = LockedValue<String?>(nil)
+
+    /// Right before a program begins a Wine session in Nightforge's prefix (WineSessionStart.note): the screens it will see,
+    /// before one can come or go. Returns them for the log.
+    @discardableResult
+    nonisolated static func wineSessionBegins() -> String {
+        let screens = wineSignature(currentWineScreens())
+        sessionBegan.withLock { $0 = screens }
+        return screens
+    }
+
+    /// With the running-games check (LibraryModel), so a session is known before the screens change. Every few seconds, in a
+    /// game too: no display is asked then, unless macOS has reported a change of them since the last time.
+    nonisolated static func observeWineSession() { _ = wineSessionStale(screens: watchedScreens()) }
+
+    /// The screens as last read (`watchedScreens`); nil until `follow` hears of their changes.
+    private nonisolated static let lastScreens = LockedValue<KeptUntilChange<[WineScreen]>?>(nil)
+
+    /// The screens without asking a display: as last read, read again once macOS has reported a change.
+    private nonisolated static func watchedScreens() -> [WineScreen] {
+        let known = lastScreens.withLock { $0 }
+        if let screens = known?.value { return screens }
+        let screens = macScreens()
+        if let known { lastScreens.withLock { $0?.keep(screens, since: known.changes) } }
+        return screens
+    }
+
+    private static func watchScreens() {
+        guard lastScreens.withLock({ $0 }) == nil else { return }
+        CGDisplayRegisterReconfigurationCallback({ _, _, _ in GameDisplay.lastScreens.withLock { $0?.changed() } }, nil)
+        lastScreens.withLock { $0 = KeptUntilChange() }
+    }
 
     /// True when the running Wine session began with other screens: a fresh one opens games right.
-    nonisolated static func wineSessionStale() -> Bool {
+    nonisolated static func wineSessionStale(screens: [WineScreen]? = nil) -> Bool {
         let defaults = UserDefaults.standard
         let stored = defaults.data(forKey: wineSessionKey).flatMap { try? JSONDecoder().decode(WineSession.self, from: $0) }
         let server = wineserver()
         let (stale, store) = wineSessionCheck(stored: stored, server: server, beganBefore: server.map(beganBeforeNightforge) ?? false,
-                                              now: wineSignature(currentWineScreens()))
+                                              began: sessionBegan.withLock { $0 }, now: wineSignature(currentWineScreens(screens)))
         if store != stored {
+            // Its wineserver is known now: the note was for this session only.
+            if store != nil { sessionBegan.withLock { $0 = nil } }
             if let store, let data = try? JSONEncoder().encode(store) { defaults.set(data, forKey: wineSessionKey) }
             else { defaults.removeObject(forKey: wineSessionKey) }
         }
         return stale
     }
 
-    private nonisolated static func currentWineScreens() -> [WineScreen] {
+    /// What Wine sees of them: every screen, or in console mode the main one alone (OneScreen).
+    nonisolated static func wineSees(_ screens: [WineScreen], oneScreen: Bool) -> [WineScreen] {
+        let main = screens.filter(\.main)
+        return oneScreen && !main.isEmpty ? main : screens
+    }
+
+    /// Before a Wine process starts and with each look at the session: the note the library reads goes with console mode
+    /// and the screens there are. A session that saw another list counts as stale, and the next game gets a fresh one.
+    nonisolated static func keepOneScreen() { _ = currentWineScreens() }
+
+    private nonisolated static func currentWineScreens(_ known: [WineScreen]? = nil) -> [WineScreen] {
+        let screens = known ?? macScreens()
+        // The Mac's own counts while it's off for the game: it comes back while the session goes on.
+        let one = OneScreen.wanted(consoleMode: ConsoleMode.isOn(), screens: screens.count + (MacScreen.held == nil ? 0 : 1),
+                                   allowed: OneScreen.allowed())
+        OneScreen.keep(one)
+        return wineSees(screens, oneScreen: one)
+    }
+
+    private nonisolated static func macScreens() -> [WineScreen] {
         var count: UInt32 = 0
         guard CGGetActiveDisplayList(0, nil, &count) == .success, count > 0 else { return [] }
         var displays = [CGDirectDisplayID](repeating: 0, count: Int(count))
@@ -536,6 +719,28 @@ enum GameDisplay {
         return screen.builtIn ? "" : screen.name
     }
 
+    /// Console mode went on or off: the TV's picture follows, then the sound (GameAudio.Moment.consoleOn, .consoleOff).
+    static func consoleModeChanged(_ on: Bool) {
+        followPicture()
+        followSound(on ? .consoleOn : .consoleOff)
+    }
+
+    // MARK: - Picture
+
+    /// The TV's best picture in console mode, the player's own after it (TVPicture). Not while a game runs: after it (`leaveGame`).
+    static func followPicture() {
+        guard picture.asked(gameRuns: running) else { return }
+        TVPicture.follow(consoleMode: ConsoleMode.isOn(), tv: tv)
+    }
+
+    /// The TV that shows Nightforge with a picture of its own – not a mirrored one, whose mode is the mirror's.
+    private static var tv: (id: CGDirectDisplayID, key: String)? {
+        guard let display = window?.screen.flatMap(id), CGDisplayIsInMirrorSet(display) == 0,
+              let screen = candidates().first(where: { $0.id == display }), screen.isTV, !screen.builtIn,
+              let key = screenKey(display, name: screen.name) else { return nil }
+        return (display, key)
+    }
+
     /// `moment`: why (GameAudio.Moment); by default the window leaving a TV, or just a look.
     private static func followSound(_ moment: GameAudio.Moment? = nil) {
         guard let display = window?.screen.flatMap(id) else { return }
@@ -550,7 +755,7 @@ enum GameDisplay {
 
     /// A screen's own ID, the same after unplugging and a restart (ColorSync's UUID from its EDID),
     /// else its name: what TVSettings keeps things by.
-    private static func screenKey(_ display: CGDirectDisplayID, name: String?) -> String? {
+    static func screenKey(_ display: CGDirectDisplayID, name: String?) -> String? {
         if let uuid = CGDisplayCreateUUIDFromDisplayID(display)?.takeRetainedValue(),
            let text = CFUUIDCreateString(nil, uuid) as String? {
             return text
@@ -575,4 +780,64 @@ extension GameDisplay.Candidate {
 private extension CGPoint {
     static func + (a: CGPoint, b: CGPoint) -> CGPoint { CGPoint(x: a.x + b.x, y: a.y + b.y) }
     static func - (a: CGPoint, b: CGPoint) -> CGPoint { CGPoint(x: a.x - b.x, y: a.y - b.y) }
+}
+
+/// Something a game's screen must be spared, asked for while one runs: it waits for the game's end.
+struct WaitsForGame {
+    private var waits = false
+
+    /// Asked for: true when it may go on now.
+    mutating func asked(gameRuns: Bool) -> Bool {
+        waits = gameRuns
+        return !gameRuns
+    }
+
+    /// The game has ended: true when something waited.
+    mutating func gameEnded() -> Bool {
+        defer { waits = false }
+        return waits
+    }
+}
+
+/// Console mode's start with nobody to see it (Nightforge installed at night with the screens off, 25.12.2026: macOS
+/// didn't change the TV's picture, nothing tried again, and the opening ran into the dark). What waits for the screens.
+struct WaitsForScreens {
+    private var picture = false, opening = false
+    var waits: Bool { picture || opening }
+
+    /// Asked for: true when it may go on now.
+    mutating func pictureAsked(dark: Bool) -> Bool {
+        picture = dark
+        return !dark
+    }
+
+    mutating func openingAsked(dark: Bool) -> Bool {
+        opening = dark
+        return !dark
+    }
+
+    /// A game has begun: no opening after it. The picture follows it (`WaitsForGame`).
+    mutating func gameBegan() { opening = false }
+
+    /// The screens may be on again: what to do now, once. Still dark, it keeps waiting.
+    mutating func woke(dark: Bool, consoleMode: Bool) -> (picture: Bool, opening: Bool) {
+        guard !dark else { return (false, false) }
+        defer { (picture, opening) = (false, false) }
+        return (picture && consoleMode, opening && consoleMode)
+    }
+}
+
+/// A value that's right until a change is reported. `changes` counts those: a value read while one came isn't kept.
+struct KeptUntilChange<Value> {
+    private(set) var value: Value?
+    private(set) var changes = 0
+
+    mutating func changed() {
+        value = nil
+        changes += 1
+    }
+
+    mutating func keep(_ new: Value, since: Int) {
+        if since == changes { value = new }
+    }
 }

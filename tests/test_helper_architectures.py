@@ -15,7 +15,9 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SDK = pathlib.Path("/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk")
 HELPERS = {
     "hide-steam-dock": (["-dynamiclib", "-framework", "AppKit", "-framework", "Metal", "-framework", "QuartzCore"],
-                        ["wrapper/hide-steam-dock.m", "wrapper/network-order.c", "wrapper/d3dmetal-pace.m", "wrapper/d3dmetal-pace-rules.c"]),
+                        ["wrapper/hide-steam-dock.m", "wrapper/network-order.c", "wrapper/d3dmetal-pace.m", "wrapper/d3dmetal-pace-rules.c",
+                         "wrapper/d3dmetal-registers.c", "wrapper/d3dmetal-memory.m", "wrapper/d3dmetal-memory-rules.c", "wrapper/play-permit.c", "wrapper/game-window.m", "wrapper/one-screen.c",
+                         "wrapper/frame-watch.m", "wrapper/frame-times.c"]),
     "nightforge-sandbox": ([], ["wrapper/nightforge-sandbox.c"]),
     "nightforge-vulkan-layer": (["-dynamiclib", "-fvisibility=hidden", "-fobjc-arc", "-I", "wrapper/vulkan-headers", "-I", "wrapper",
                                  "-framework", "Metal", "-framework", "QuartzCore", "-framework", "CoreGraphics", "-weak_framework", "MetalFX"],

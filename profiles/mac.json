@@ -1,5 +1,5 @@
 {
- "about": "Nightforge's own per-game profiles, tested on Macs. They take precedence over umu-protonfixes. Fields: graphics (dxmt|dxvk|wined3d|d3dmetal), arguments, dllOverrides, registry, windowsVersion, winetricks, metalFX (false = keep MetalFX off), frameLimit (automatic FPS limit), vulkanSamplers (samplers per shader stage reported to Vulkan games), preferWindows (true = Automatic keeps the Windows version although Steam has a 64-bit Mac one), saves (save folders for games without Steam Cloud rules, carried over when the game changes between its Windows and Mac version), antiCheat / antiCheatOnline ([] = runs on a Mac despite what AreWeAntiCheatYet says), notYet (a reason in plain English: the game doesn't start on a Mac yet and Nightforge is working on it; Nightforge says so before the download and offers GeForce Now when it has the game, loading and starting stay possible as a small button; the reason needs a German entry in Strings.swift), avx (false = start without Rosetta's AVX hint, for games that crash on it), fileEdits ([{path, find, replace, root, once}] in the game's own settings files before each start; path relative to its folder, or to root – a Windows root as in saves; once = a starting value, applied a single time), iniSettings ([{root, path, section, values}] set in the game's own .ini files before each start), retina (true = the game sees the full Retina resolution; Steam restarts when it changes), resolution ({root, path, fields: {width, height, fullscreen}} for a line of values separated by spaces, counted from 0, or {root, path, section, keys: {width, height, fullscreen}} for an .ini file; fullscreenOn: the values meaning full screen, 1 by default: where the game keeps its full-screen resolution, set to the screen it plays on before each start when that screen lacks it), environment (Wine's and CrossOver's own switches the game starts with, e.g. {\"WINE_SIMULATE_WRITECOPY\": \"1\"}: only the names GameEnvironment.allowed lists, values of letters, digits, '.', '_' and '-'; anything else is dropped, and the profiles workflow refuses it), executable (the program to start instead of the store's, relative to the game folder: Epic's and GOG's games only, Steam picks its own; a game with a DirectX 12 program of its own beside the store's, like Control_DX12.exe, starts that one on D3DMetal without it), ownAntiCheat (true = the game runs and brings a cheat protection of its own: no tool attaches to its process, and the game test takes no sample of it), gog (the same game's GOG product IDs, which get this profile too), ignoreUpstream, note.",
+ "about": "Nightforge's own per-game profiles, tested on Macs. They take precedence over umu-protonfixes. Fields: graphics (dxmt|dxvk|wined3d|d3dmetal), arguments, dllOverrides, registry, windowsVersion, winetricks, metalFX (false = keep MetalFX off), frameLimit (automatic FPS limit), vulkanSamplers (samplers per shader stage reported to Vulkan games), preferWindows (true = Automatic keeps the Windows version although Steam has a 64-bit Mac one), saves (save folders for games without Steam Cloud rules, carried over when the game changes between its Windows and Mac version), antiCheat / antiCheatOnline ([] = runs on a Mac despite what AreWeAntiCheatYet says), notYet (a reason in plain English: the game doesn't start on a Mac yet and Nightforge is working on it; Nightforge says so before the download and offers GeForce Now when it has the game, loading and starting stay possible as a small button; the reason needs a German entry in Strings.swift), avx (false = start without Rosetta's AVX hint, for games that crash on it), fileEdits ([{path, find, replace, root, once}] in the game's own settings files before each start; path relative to its folder, or to root – a Windows root as in saves; once = a starting value, applied a single time), iniSettings ([{root, path, section, values}] set in the game's own .ini files before each start; root GameInstall is the game's own folder. With once: true they are starting values instead: written a single time, before the game's first start with Nightforge, into a file that isn't there yet – or into one that is, after a copy to Nightforge's Backups folder, only while every value named in untouched ({key: what the game itself writes}) still stands. mac ({chip, gpuCores, memoryGB, maxScreenPixels}) names the Mac they are meant for and the most pixels the screen may have as the game sees it, a smaller Mac or a larger screen keeps what the game picks; the value {frameLimit} becomes the frame limit Nightforge holds the game to. once goes with the root GameInstall only: Nightforge up to 0.3.7 passes that root over, and would set any other at every start), retina (true = the game sees the full Retina resolution; Steam restarts when it changes), resolution ({root, path, fields: {width, height, fullscreen}} for a line of values separated by spaces, counted from 0, or {root, path, section, keys: {width, height, fullscreen}} for an .ini file; fullscreenOn: the values meaning full screen, 1 by default: where the game keeps its full-screen resolution, set to the screen it plays on before each start when that screen lacks it), environment (Wine's and CrossOver's own switches the game starts with, e.g. {\"WINE_SIMULATE_WRITECOPY\": \"1\"}: only the names GameEnvironment.allowed lists, values of letters, digits, '.', '_' and '-'; anything else is dropped, and the profiles workflow refuses it), executable (the program to start instead of the store's, relative to the game folder: Epic's and GOG's games only, Steam picks its own; a game with a DirectX 12 program of its own beside the store's, like Control_DX12.exe, starts that one on D3DMetal without it), ownAntiCheat (true = the game runs and brings a cheat protection of its own: no tool attaches to its process, and the game test takes no sample of it), gog (the same game's GOG product IDs, which get this profile too), ignoreUpstream, note.",
  "games": {
   "550": {
    "name": "Left 4 Dead 2",
@@ -52,6 +52,11 @@
    "graphics": "dxmt",
    "note": "Tested 2026-12-05 on M5, macOS 27.2, winecx 4.7.3 (Unity 2019.4.21, DirectX 11): on D3DMetal 3.0 it showed its picture for 14 s and was gone, without a Wine exception or a crash report of Unity's or macOS's. On DXMT it runs steadily at 60 FPS."
   },
+  "1088850": {
+   "name": "Marvel's Guardians of the Galaxy",
+   "graphics": "d3dmetal",
+   "note": "Tested 2026-11-14 on M5 with the Epic version on winecx 4.7.3: picture on D3DMetal, ~50 FPS. DirectX 12 only: on DXMT it stops at its own window, \"Kein geeigneter D3D12 Adapter gefunden\" (seen again 2026-12-22 on M5 Pro)."
+  },
   "1422450": {
    "name": "Deadlock",
    "graphics": "dxvk",
@@ -76,6 +81,59 @@
     "Elytra Anti-Cheat"
    ],
    "note": "Online-only PvP. Since its Early Access launch (10.09.2026) it uses Elytra Anti-Cheat, which doesn't run under Proton: GamingOnLinux's anti-cheat list says Broken since 2026-09-09 (gamingonlinux.com/anticheat/updates); players report being kicked from the official servers. Not in AreWeAntiCheatYet. The developers said in August 2026 they are working on Proton support; look again when that changes. Not tested on a Mac."
+  },
+  "2129530": {
+   "name": "REANIMAL",
+   "graphics": "dxmt",
+   "note": "Tested 2026-12-21 and 2026-12-22 on M5 Pro, winecx 4.7.3 (Unreal 5.4): on DXMT with -dx11 a picture after 7 s and ~57-60 FPS. On D3DMetal every start crashed 6-13 s after its picture until Nightforge kept macOS' thread block after a signal; since then 2 min at 60 FPS, twice (2026-12-23)."
+  },
+  "2322010": {
+   "name": "God of War Ragnarök",
+   "note": "Tested 2026-12-24 and 2026-12-27 on M5 Pro (16 GPU cores, 24 GB) with D3DMetal 3.0 at 1920x1080. Runs from Nightforge 0.4.0 on, which starts it as on a Steam Deck to get past Sony's runtime; the game then begins on its lowest graphics level. Measured in its heaviest scene so far: everything on Ultra 7 FPS, High with tessellation on High at the full resolution 14 FPS, everything on Ultra but tessellation on Low 60 FPS with TAA Balanced. Tessellation is what tips it. Before its first start with Nightforge the game gets the last of these, on a Mac of that size or larger and a screen of up to 1920x1080 as the game sees it; everywhere else it keeps what it picks. A settings file that is there gets them only while it still says what the game wrote by itself.",
+   "iniSettings": [
+    {
+     "root": "GameInstall",
+     "path": "settings.ini",
+     "section": "Settings",
+     "once": true,
+     "mac": {
+      "chip": 5,
+      "gpuCores": 16,
+      "memoryGB": 24,
+      "maxScreenPixels": 2073600
+     },
+     "untouched": {
+      "PresetQuality": "Low",
+      "TextureQuality": "Low",
+      "ModelQuality": "Low",
+      "LightingQuality": "Low",
+      "AnsioQuality": "Low",
+      "ShadowQuality": "Low",
+      "ReflectionQuality": "Low",
+      "AtmosphereQuality": "Low",
+      "OcclusionQuality": "Low",
+      "TesselationQuality": "Low",
+      "ScalerMethod": "SMS_TAA",
+      "ScalerQuality": "Native",
+      "DynamicScalingMode": "Off",
+      "FrameRateLimit": "0"
+     },
+     "values": {
+      "PresetQuality": "Custom",
+      "TextureQuality": "Ultra",
+      "ModelQuality": "Ultra",
+      "LightingQuality": "Ultra",
+      "AnsioQuality": "Ultra",
+      "ShadowQuality": "Ultra",
+      "ReflectionQuality": "Ultra",
+      "AtmosphereQuality": "Ultra",
+      "OcclusionQuality": "Ultra",
+      "TesselationQuality": "Low",
+      "ScalerMethod": "SMS_TAA",
+      "ScalerQuality": "Balanced"
+     }
+    }
+   ]
   },
   "2357570": {
    "name": "Overwatch",
@@ -216,6 +274,11 @@
     "EA anticheat"
    ],
    "note": "EA Javelin Anticheat, as FC 26 (AreWeAntiCheatYet: Denied). GamingOnLinux's anti-cheat list says Broken (gamingonlinux.com/anticheat/vendor/ea-javelin-anticheat, last update 2026-07-24); EA's Javelin doesn't support Linux or Proton. Not in AreWeAntiCheatYet. Not tested on a Mac."
+  },
+  "epic.2a09fb19b47f46dfb11ebd382f132a8f": {
+   "name": "Marvel's Guardians of the Galaxy",
+   "graphics": "d3dmetal",
+   "note": "Tested 2026-11-14 on M5 with the Epic version on winecx 4.7.3: picture on D3DMetal, ~50 FPS. DirectX 12 only: on DXMT it stops at its own window, \"Kein geeigneter D3D12 Adapter gefunden\" (seen again 2026-12-22 on M5 Pro)."
   },
   "epic.45e7cf3c49054f2fb20b673d9b0ae69e": {
    "name": "Sonic Mania",

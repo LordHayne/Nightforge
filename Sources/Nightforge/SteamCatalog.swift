@@ -58,8 +58,9 @@ struct SaveRule: Equatable {
 
 /// Reads the owned-games list from the caches Steam keeps after sign-in: the account's licence
 /// list (`userdata/<account>/config/licensecache`, which packages it holds), `appcache/packageinfo.vdf`
-/// (packages → app IDs) and `appcache/appinfo.vdf` (name, type, depots). No API key, no network,
-/// nothing sent anywhere: Steam has already downloaded all of it for its own library view.
+/// (packages → app IDs) and the app catalog (name, type, depots): `appcache/appinfo.vdf`, or since the
+/// Windows client of 17.12.2026 its 256 shards in `appcache/appinfo/` (`appInfoSource`). No API key, no
+/// network, nothing sent anywhere: Steam has already downloaded all of it for its own library view.
 enum SteamCatalog {
     private struct Catalog {
         var owned: [CatalogApp] = []
@@ -93,19 +94,64 @@ enum SteamCatalog {
         catalog(steamRoot: steamRoot).licensed?.contains(appID)
     }
 
+    /// The same, asking the other Steam on this Mac as well (`boughtSince`).
+    static func owns(_ appID: Int, steamRoot: URL, beside other: URL) -> Bool? {
+        owns(appID, steamRoot: steamRoot).map { $0 || boughtSince(steamRoot: steamRoot, beside: other).contains { $0.appID == appID } }
+    }
+
+    /// Everything to show for a Steam: what the account owns, then what it doesn't (`unownedGames`). `other` is the second
+    /// Steam on this Mac: a game only that one knows to be bought counts as owned.
+    static func library(steamRoot: URL, beside other: URL) -> [CatalogApp] {
+        let bought = boughtSince(steamRoot: steamRoot, beside: other)
+        let new = Set(bought.map(\.appID))
+        return ownedGames(steamRoot: steamRoot) + bought
+            + unownedGames(steamRoot: steamRoot).filter { !new.contains($0.appID) && !new.contains($0.demoOf ?? 0) }
+    }
+
+    /// Games the other Steam on this Mac knows the account to own, and this one doesn't yet. An account is signed in on one
+    /// Steam at a time: with Steam for Mac open, the Windows Steam is signed out and never hears of a purchase (23.12.2026).
+    /// Only with the same account signed in last on both, and only from the newer licence list: the older one may still name a
+    /// game that was given back.
+    private static func boughtSince(steamRoot: URL, beside other: URL) -> [CatalogApp] {
+        guard steamRoot.standardizedFileURL != other.standardizedFileURL,
+              let mine = licenseFile(steamRoot: steamRoot), let theirs = licenseFile(steamRoot: other),
+              mine.accountID == theirs.accountID, theirs.modified > mine.modified,
+              let known = catalog(steamRoot: steamRoot).licensed
+        else { return [] }
+        let there = catalog(steamRoot: other)
+        return there.licensed == nil ? [] : there.owned.filter { !known.contains($0.appID) }
+    }
+
+    /// When the files the catalogs come from last changed, of any of these Steams: what's owned is read again when this
+    /// moves on (PurchaseWatch).
+    static func lastChange(steamRoots: [URL]) -> Date {
+        steamRoots.map {
+            changed(appInfo: appInfoSource(steamRoot: $0), packageinfo: $0.appendingPathComponent("appcache/packageinfo.vdf"),
+                    licenses: licenseFile(steamRoot: $0)?.modified)
+        }.max() ?? .distantPast
+    }
+
+    private static func changed(appInfo: AppInfoSource?, packageinfo: URL, licenses: Date?) -> Date {
+        [appInfo?.modified, modificationDate(packageinfo), licenses].compactMap { $0 }.max() ?? .distantPast
+    }
+
     private static func catalog(steamRoot: URL) -> Catalog {
-        let appinfo = steamRoot.appendingPathComponent("appcache/appinfo.vdf")
+        let appinfo = appInfoSource(steamRoot: steamRoot)
         let packageinfo = steamRoot.appendingPathComponent("appcache/packageinfo.vdf")
         let licenses = licenseFile(steamRoot: steamRoot)
-        let modified = ([appinfo, packageinfo].compactMap(modificationDate) + [licenses?.modified].compactMap { $0 })
-            .max() ?? .distantPast
+        let modified = changed(appInfo: appinfo, packageinfo: packageinfo, licenses: licenses?.modified)
 
         lock.lock()
         defer { lock.unlock() }
         if let cached = cache[steamRoot.path], cached.modified == modified { return cached.catalog }
 
-        guard let apps = try? Data(contentsOf: appinfo), let packages = try? Data(contentsOf: packageinfo) else { return Catalog() }
-        let packageApps = appIDsByPackage(Array(packages))
+        guard let appinfo, let packages = try? Data(contentsOf: packageinfo) else {
+            // An empty catalog shows only the installed games: said once, so a Steam that moved its files is seen (20.12.).
+            let missing = appinfo == nil ? "appinfo" : "packageinfo.vdf Nightforge can read"
+            noteOnce("Steam catalog: \(steamName(steamRoot)) has no \(missing), the library shows only its installed games")
+            return Catalog()
+        }
+        let packageApps = appIDsByPackage(Array(packages), steamRoot: steamRoot)
         let licensedPackages = licenses.flatMap { file in
             (try? Data(contentsOf: file.url)).flatMap { Self.licenses(Array($0), accountID: file.accountID) }
         }
@@ -114,7 +160,7 @@ enum SteamCatalog {
             Set(packages.filter { $0.value & unusableLicense == 0 }.keys.flatMap { packageApps[$0] ?? [] })
         }
         let cached = Set(packageApps.values.joined())
-        let entries = appEntries(Array(apps))
+        let entries = readAppInfo(appinfo, steamRoot: steamRoot).flatMap(appEntries)
         let games = entries.filter { $0.demoOf == nil }
         var demos: [Int: CatalogApp] = [:]
         for demo in entries where demo.demoOf != nil && (demos[demo.demoOf!]?.appID ?? .max) > demo.appID {
@@ -161,6 +207,13 @@ enum SteamCatalog {
         var type = ""
         var description = ""
         var betaKey = ""
+        /// The folder it starts in, relative to the game folder ("" for the game folder itself).
+        var workingDir = ""
+        /// Steam's name for the option in other languages (`description_loc`, "german" → "…"), lower-cased keys.
+        var descriptions: [String: String] = [:]
+        /// The option has a condition of Steam's that Nightforge doesn't weigh (a DLC it needs, a processor
+        /// architecture, VR): whether Steam offers it here isn't known (SteamLaunchChoice leaves such games alone).
+        var conditional = false
 
         /// The same program as `other` ("Binaries/Win64/Game.exe" is "binaries\win64\game.exe").
         func starts(_ other: String) -> Bool {
@@ -171,11 +224,21 @@ enum SteamCatalog {
 
     /// The game's Windows launch options in Steam's order; the first is the one -applaunch starts.
     static func launchEntries(appID: Int, steamRoot: URL) -> [LaunchEntry] {
-        windowsLaunchOptions(appID: appID, steamRoot: steamRoot).map { option in
-            LaunchEntry(executable: option["executable"]?.string ?? "", arguments: option["arguments"]?.string ?? "",
-                        type: option["type"]?.string ?? "", description: option["description"]?.string ?? "",
-                        betaKey: option["config"]?.object?["betakey"]?.string ?? "")
-        }
+        windowsLaunchOptions(appID: appID, steamRoot: steamRoot).map(entry)
+    }
+
+    /// One option of appinfo's config/launch as a LaunchEntry.
+    private static func entry(_ option: [String: BinaryKV]) -> LaunchEntry {
+        let config = option["config"]?.object ?? [:]
+        let type = option["type"]?.string ?? ""
+        // What config may say besides the system and the beta branch, which Nightforge reads: a DLC the option needs, a
+        // processor architecture, a VR mode. Steam decides by those whether it offers the option at all.
+        let weighed: Set<String> = ["oslist", "betakey"]
+        return LaunchEntry(executable: option["executable"]?.string ?? "", arguments: option["arguments"]?.string ?? "",
+                           type: type, description: option["description"]?.string ?? "",
+                           betaKey: config["betakey"]?.string ?? "", workingDir: option["workingdir"]?.string ?? "",
+                           descriptions: (option["description_loc"]?.object ?? [:]).compactMapValues(\.string),
+                           conditional: config.keys.contains { !weighed.contains($0) } || type.lowercased().contains("vr"))
     }
 
     /// Easy Anti-Cheat and BattlEye don't run under Wine on a Mac, so a game that offers a Windows
@@ -238,11 +301,7 @@ enum SteamCatalog {
 
     /// The game's macOS launch options in Steam's order, from Steam for Mac's appinfo (SteamProgram.macLaunchType).
     static func macLaunchEntries(appID: Int, steamRoot: URL) -> [LaunchEntry] {
-        launchOptions(appID: appID, steamRoot: steamRoot, os: "macos").map { option in
-            LaunchEntry(executable: option["executable"]?.string ?? "", arguments: option["arguments"]?.string ?? "",
-                        type: option["type"]?.string ?? "", description: option["description"]?.string ?? "",
-                        betaKey: option["config"]?.object?["betakey"]?.string ?? "")
-        }
+        launchOptions(appID: appID, steamRoot: steamRoot, os: "macos").map(entry)
     }
 
     /// The game's launch options that apply to Windows, in Steam's order.
@@ -274,55 +333,40 @@ enum SteamCatalog {
         }
     }
 
-    /// One app's appinfo, read once per change of appinfo.vdf: the file is megabytes with a big
+    /// One app's appinfo, read once per change of Steam's catalog: it's megabytes with a big
     /// library, and every start and every selection asks for launch options or save rules.
     private static var appInfoCache: [String: (modified: Date, info: [String: BinaryKV]?)] = [:]
     private static let appInfoLock = NSLock()
 
     private static func cachedAppInfo(appID: Int, steamRoot: URL) -> [String: BinaryKV]? {
-        let file = steamRoot.appendingPathComponent("appcache/appinfo.vdf")
-        let modified = (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast
+        let source = appInfoSource(steamRoot: steamRoot)
+        let modified = source?.modified ?? .distantPast
         let key = "\(steamRoot.path)#\(appID)"
         appInfoLock.lock()
         defer { appInfoLock.unlock() }
         if let cached = appInfoCache[key], cached.modified == modified { return cached.info }
-        // The file itself is read once per change too, not again for each other game (release review C4).
-        let bytes: [UInt8]
-        if let file = appInfoFile[steamRoot.path], file.modified == modified {
-            bytes = file.bytes
+        // The files themselves are read once per change too, not again for each other game (release review C4).
+        let files: [AppInfoFile]
+        if let held = appInfoFiles[steamRoot.path], held.modified == modified {
+            files = held.files
         } else {
-            guard let data = try? Data(contentsOf: file) else { return nil }
-            bytes = Array(data)
+            guard let source else { return nil }
+            files = readAppInfo(source, steamRoot: steamRoot)
             // Kept only up to 64 MB, so a huge library doesn't hold its whole appinfo in memory for good.
-            appInfoFile[steamRoot.path] = bytes.count <= 64 << 20 ? (modified, bytes) : nil
+            appInfoFiles[steamRoot.path] = files.reduce(0) { $0 + $1.bytes.count } <= 64 << 20 ? (modified, files) : nil
         }
-        let info = appInfo(bytes, appID: appID)
+        let info = appInfo(files, appID: appID)
         appInfoCache[key] = (modified, info)
         return info
     }
-    private static var appInfoFile: [String: (modified: Date, bytes: [UInt8])] = [:]
+    private static var appInfoFiles: [String: (modified: Date, files: [AppInfoFile])] = [:]
 
-    /// The "appinfo" section of one app in appinfo.vdf.
-    private static func appInfo(_ bytes: [UInt8], appID wanted: Int) -> [String: BinaryKV]? {
-        var reader = ByteReader(bytes)
-        guard let magic = reader.u32(), reader.u32() != nil else { return nil }
-        var strings: [String]?
-        if magic == 0x0756_4429 {
-            guard let tableOffset = reader.i64(), tableOffset > 0, Int(tableOffset) < bytes.count else { return nil }
-            var table = ByteReader(bytes, at: Int(tableOffset))
-            let count = table.u32() ?? 0
-            strings = (0..<count).compactMap { _ in table.cString() }
-        } else if magic != 0x0756_4428 && magic != 0x0756_4427 {
-            return nil
-        }
-        let headerSkip = 4 + 4 + 8 + 20 + 4 + (magic >= 0x0756_4428 ? 20 : 0)
-        while let appID = reader.u32(), appID != 0, let size = reader.u32() {
-            let end = reader.position + Int(size)
-            if appID == wanted {
-                reader.skip(headerSkip)
-                return BinaryKV.parse(&reader, strings: strings)?["appinfo"]?.object
-            }
-            reader.position = end
+    /// The "appinfo" section of one app in Steam's catalog.
+    private static func appInfo(_ files: [AppInfoFile], appID wanted: Int) -> [String: BinaryKV]? {
+        for file in files {
+            guard let record = file.records.first(where: { $0.appID == wanted }) else { continue }
+            var reader = ByteReader(file.bytes, at: record.start)
+            return BinaryKV.parse(&reader, strings: file.strings)?["appinfo"]?.object
         }
         return nil
     }
@@ -426,9 +470,14 @@ enum SteamCatalog {
 
     /// Each cached package's app IDs. Steam caches packages it doesn't hold a licence for too
     /// (expired free weekends, games whose store page was opened), so this alone isn't ownership.
-    private static func appIDsByPackage(_ bytes: [UInt8]) -> [Int: [Int]] {
+    private static func appIDsByPackage(_ bytes: [UInt8], steamRoot: URL) -> [Int: [Int]] {
         var reader = ByteReader(bytes)
         guard let magic = reader.u32(), reader.u32() != nil else { return [:] }
+        // Read as the newest known one (v40, with the PICS token), but said: an appinfo of a new version gave nothing for days unseen.
+        if magic != 0x0656_5527 && magic != 0x0656_5528 {
+            noteOnce("Steam catalog: \(steamName(steamRoot))'s packageinfo.vdf has a version Nightforge doesn't know "
+                     + "(\(hex(magic))), read as the last one it knows")
+        }
         let hasToken = magic >= 0x0656_5528
         var packages: [Int: [Int]] = [:]
 
@@ -443,29 +492,168 @@ enum SteamCatalog {
         return packages
     }
 
-    // MARK: - appinfo.vdf
+    // MARK: - appinfo
 
-    /// Games, and demos that name the game they're for.
-    private static func appEntries(_ bytes: [UInt8]) -> [CatalogApp] {
-        var reader = ByteReader(bytes)
-        guard let magic = reader.u32(), reader.u32() != nil else { return [] }
-        // v29 keeps key names in a string table at the end of the file.
+    /// Where a Steam install keeps its app catalog, and when it last changed.
+    struct AppInfoSource: Equatable {
+        /// `appcache/appinfo.vdf` (v27–v29: Steam for Mac, the Windows client before 17.12.2026), or the
+        /// 256 shards `appcache/appinfo/appinfo_00.vdf` … `appinfo_ff.vdf` (v30: the Windows client since).
+        var files: [URL]
+        /// The newest of the files and, for shards, of their folder: Steam puts a new shard in place by
+        /// renaming, which the folder's date shows too – so a cache keyed on this sees every write.
+        var modified: Date
+    }
+
+    /// The catalog Steam writes now. Where both forms lie about, the one written last counts: a Steam
+    /// that moved on may leave the other behind, and its games would stay as they were that day.
+    static func appInfoSource(steamRoot: URL) -> AppInfoSource? {
+        let whole = steamRoot.appendingPathComponent("appcache/appinfo.vdf")
+        let folder = steamRoot.appendingPathComponent("appcache/appinfo", isDirectory: true)
+        let shards = ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey])) ?? [])
+            .filter { $0.lastPathComponent.hasPrefix("appinfo_") && $0.pathExtension == "vdf" }
+            .sorted { $0.lastPathComponent < $1.lastPathComponent }
+        let sharded = shards.isEmpty ? nil
+            : AppInfoSource(files: shards, modified: ([folder] + shards).compactMap(modificationDate).max() ?? .distantPast)
+        let single = modificationDate(whole).map { AppInfoSource(files: [whole], modified: $0) }
+        guard let single, let sharded else { return single ?? sharded }
+        return sharded.modified > single.modified ? sharded : single
+    }
+
+    /// Whether Steam has a catalog there at all (Steam for Mac's, to read a game's save rules from).
+    static func hasAppInfo(steamRoot: URL) -> Bool {
+        appInfoSource(steamRoot: steamRoot) != nil
+    }
+
+    /// One file of the catalog, read: each app's binary KeyValues (`start` in `bytes`, up to its
+    /// terminator) and the key names they index (v29, v30; nil before, where keys are written out).
+    private struct AppInfoFile {
+        let bytes: [UInt8]
         var strings: [String]?
+        var records: [(appID: Int, start: Int)] = []
+    }
+
+    /// Why a file of the catalog gave nothing.
+    private enum AppInfoProblem: Error {
+        case unknownVersion(UInt32)
+        case damaged
+    }
+
+    /// The catalog's files Nightforge can read. One that it can't is left out alone, with a line in the log
+    /// once per run: an unknown version gave an empty library for three days without a word (20.12.).
+    private static func readAppInfo(_ source: AppInfoSource, steamRoot: URL) -> [AppInfoFile] {
+        var unknown: [UInt32: Int] = [:]
+        var damaged: [String] = []
+        let files = source.files.compactMap { url -> AppInfoFile? in
+            let read = (try? Data(contentsOf: url)).map { appInfoFile(Array($0)) } ?? .failure(.damaged)
+            switch read {
+            case .success(let file): return file
+            case .failure(.unknownVersion(let magic)): unknown[magic, default: 0] += 1
+            case .failure(.damaged): damaged.append(url.lastPathComponent)
+            }
+            return nil
+        }
+        let steam = steamName(steamRoot)
+        for (magic, count) in unknown.sorted(by: { $0.key < $1.key }) {
+            noteOnce("Steam catalog: \(steam)'s appinfo has a version Nightforge doesn't read (\(hex(magic)), "
+                     + "\(count) of \(source.files.count) files), their games are left out")
+        }
+        for name in damaged {
+            noteOnce("Steam catalog: \(steam)'s \(name) can't be read, its games are left out")
+        }
+        return files
+    }
+
+    /// One file of the catalog in any version Steam has written.
+    private static func appInfoFile(_ bytes: [UInt8]) -> Result<AppInfoFile, AppInfoProblem> {
+        var reader = ByteReader(bytes)
+        guard let magic = reader.u32(), reader.u32() != nil else { return .failure(.damaged) }
+        if magic == 0x0756_442A { return appInfoShard(bytes) }
+        var file = AppInfoFile(bytes: bytes)
+        // v29 keeps key names in a string table at the end of the file.
         if magic == 0x0756_4429 {
-            guard let tableOffset = reader.i64(), tableOffset > 0, Int(tableOffset) < bytes.count else { return [] }
+            guard let tableOffset = reader.i64(), tableOffset > 0, Int(tableOffset) < bytes.count else { return .failure(.damaged) }
             var table = ByteReader(bytes, at: Int(tableOffset))
             let count = table.u32() ?? 0
-            strings = (0..<count).compactMap { _ in table.cString() }
+            file.strings = (0..<count).compactMap { _ in table.cString() }
         } else if magic != 0x0756_4428 && magic != 0x0756_4427 {
-            return []
+            return .failure(.unknownVersion(magic))
         }
+        // After each app's ID and size: info state, last change, PICS token, the text form's SHA-1, change
+        // number, and from v28 the binary form's SHA-1.
         let headerSkip = 4 + 4 + 8 + 20 + 4 + (magic >= 0x0756_4428 ? 20 : 0)
-
-        var games: [CatalogApp] = []
         while let appID = reader.u32(), appID != 0, let size = reader.u32() {
             let end = reader.position + Int(size)
-            reader.skip(headerSkip)
-            if case .object(let root)? = BinaryKV.parse(&reader, strings: strings),
+            file.records.append((Int(appID), reader.position + headerSkip))
+            reader.position = end
+        }
+        return .success(file)
+    }
+
+    /// v30 (0x0756442A, which SteamDB's SteamAppInfo counts as v42), one of the 256 shards the Windows
+    /// client spreads its apps over since 17.12.2026 (by the low byte of MurmurHash3's finaliser of the app
+    /// ID; many hold none). A header of 11 numbers: magic, universe, the shard's number, how many shards,
+    /// how many apps; the sizes of the index, of the key-name table (with how many names) and of the data;
+    /// a CRC32 of index and table, and one of the header before it. An index entry: the app's ID, its
+    /// record's place and size in the data, then summary size, change number, last change, PICS token,
+    /// prerelease, a SHA-1, type, parent, flags, the count and IDs of additional content, three release
+    /// states, an override and the countries it holds for – 80 bytes without those IDs and countries,
+    /// more with them. A record is the SHA-1 of its KeyValues, then the KeyValues, keys as indices into
+    /// the shard's own table.
+    private static func appInfoShard(_ bytes: [UInt8]) -> Result<AppInfoFile, AppInfoProblem> {
+        var header = ByteReader(bytes)
+        let fields = (0..<11).compactMap { _ in header.u32().map(Int.init) }
+        guard fields.count == 11 else { return .failure(.damaged) }
+        let (count, indexSize, names, tableSize, dataSize) = (fields[4], fields[5], fields[6], fields[7], fields[8])
+        let tableStart = 44 + indexSize
+        let dataStart = tableStart + tableSize
+        // The checksums catch a shard Steam is still writing, or one a Windows program changed.
+        guard count * 80 <= indexSize, names <= tableSize, dataStart + dataSize == bytes.count,
+              crc32(Array(bytes[0..<40])) == UInt32(fields[10]), crc32(Array(bytes[44..<dataStart])) == UInt32(fields[9])
+        else { return .failure(.damaged) }
+        var table = ByteReader(bytes, at: tableStart)
+        var strings: [String] = []
+        while strings.count < names, table.position < dataStart, let name = table.cString() { strings.append(name) }
+        guard strings.count == names, table.position == dataStart else { return .failure(.damaged) }
+        var file = AppInfoFile(bytes: bytes, strings: strings)
+        var index = ByteReader(bytes, at: 44)
+        for _ in 0..<count {
+            guard let appID = index.u32(), let offset = index.u32().map(Int.init), let size = index.u32().map(Int.init),
+                  size >= 20, offset + size <= dataSize
+            else { return .failure(.damaged) }
+            index.skip(4 + 4 + 4 + 8 + 1 + 20 + 4 + 4 + 1)  // summary size … flags
+            guard let additional = index.u32().map(Int.init), additional <= indexSize else { return .failure(.damaged) }
+            index.skip(4 * additional + 4 + 4 + 4 + 1)       // their IDs, the release states, the override
+            guard index.position < tableStart, index.cString() != nil, index.position <= tableStart else { return .failure(.damaged) }
+            file.records.append((Int(appID), dataStart + offset + 20))
+        }
+        guard index.position == tableStart else { return .failure(.damaged) }
+        return .success(file)
+    }
+
+    /// Lines of the log already written this run: a catalog read at every scan says what's wrong with it once.
+    private(set) static var noted: Set<String> = []
+    private static let notedLock = NSLock()
+
+    private static func noteOnce(_ line: String) {
+        notedLock.lock()
+        let first = noted.insert(line).inserted
+        notedLock.unlock()
+        if first { GameLog.note(line) }
+    }
+
+    /// Which Steam, for the log: never its path, which holds the player's name and goes into problem reports.
+    private static func steamName(_ steamRoot: URL) -> String {
+        steamRoot.path.contains("/drive_c/") ? "the Windows Steam" : "Steam for Mac"
+    }
+
+    private static func hex(_ magic: UInt32) -> String { String(format: "0x%08X", magic) }
+
+    /// Games, and demos that name the game they're for.
+    private static func appEntries(_ file: AppInfoFile) -> [CatalogApp] {
+        var games: [CatalogApp] = []
+        for (appID, start) in file.records {
+            var reader = ByteReader(file.bytes, at: start)
+            if case .object(let root)? = BinaryKV.parse(&reader, strings: file.strings),
                let info = root["appinfo"]?.object,
                let common = info["common"]?.object,
                let type = common["type"]?.string?.lowercased(),
@@ -494,7 +682,6 @@ enum SteamCatalog {
                 }
                 games.append(game)
             }
-            reader.position = end
         }
         return games
     }

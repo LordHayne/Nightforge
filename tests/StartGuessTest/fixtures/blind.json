@@ -1,0 +1,254 @@
+{
+ "about": "Blind part of the measure (tests/StartGuessTest): games whose first way the way rules named before anyone knew whether it works. 'predicted' is the first way of the start plan line ('Start plan for …; now <way>, …') of the game's first start in Nightforge's log, written here with 'predictedOn' and the 'changed' of profiles/way-rules.json it was made with ('rulesChanged') before the result is in. 'works' and 'fails' come afterwards, from the live round named in 'proof', as in games.json. Features ('kind') from start-evidence's 'kind' of that start, without personal paths. A game that taught a rule doesn't belong here: it goes to games.json. Empty is no failure. How a live round fills it: docs/LIVETEST-0.4.md, H9. An entry without 'works' and 'fails' is an open prediction: the first way for a game nobody has started on a Mac yet, written down whole ('predicted', 'predictedOn', 'rulesChanged') with where it came from ('predictedFrom': the start plan of a start that was called off, or tests/StartGuessProbe over the installed game). It stays as written when the rules change; the test shows it as open and says where today's rules would pick another way. It becomes a counted blind game when a live round fills in 'works', 'fails' and 'proof'.",
+ "games": [
+  {
+   "fails": [
+    "dxmt",
+    "dxvk"
+   ],
+   "featuresFrom": "evidence",
+   "key": "epic.674b8fb570594e5db2f986a4fddc4de9",
+   "kind": {
+    "antiCheat": false,
+    "apis": [
+     "d3d11"
+    ],
+    "bits": 64,
+    "engine": "unity",
+    "engineVersion": "2021.3",
+    "middleware": [
+     "eos",
+     "steamworks",
+     "wwise"
+    ]
+   },
+   "name": "My Time at Sandrock",
+   "predicted": "dxmt",
+   "predictedOn": "2026-12-21",
+   "proof": "start-evidence of 2026-12-21 on this Mac, first start on 'dxmt' (plan: the usual first way for DirectX 11 · Unity), result by LaunchHealth; Unity 2021.3, dxmt and dxvk both crashed with a jump to 0 out of GfxPluginNVIDIAReflex.dll (nightly run 21.12.2026, unattended: no picture checked)",
+   "rulesChanged": "2026-12-13T13:55:28Z",
+   "needs": [
+    "nvidia-reflex"
+   ],
+   "needsFrom": "docs/TODO.md and start-evidence of 2026-12-21: two starts on DXMT with nvapi64 and nvngx kept out ran well after three crashes out of GfxPluginNVIDIAReflex.dll",
+   "worksWithNeeds": [
+    "dxmt"
+   ],
+   "files": [
+    "GfxPluginNVIDIAReflex.dll"
+   ],
+   "works": [
+    "d3dmetal"
+   ]
+  },
+  {
+   "fails": [],
+   "featuresFrom": "evidence",
+   "key": "epic.Eel",
+   "kind": {
+    "antiCheat": false,
+    "apis": [
+     "d3d11"
+    ],
+    "bits": 64,
+    "engine": "other",
+    "middleware": [
+     "eos",
+     "fmod"
+    ]
+   },
+   "name": "Kingdom Come Deliverance",
+   "predicted": "dxmt",
+   "predictedOn": "2026-12-22",
+   "proof": "start-evidence of 2026-12-22 on this Mac, first start on 'dxmt' (plan: the usual first way for DirectX 11), result by LaunchHealth; game test 07:17: 60 FPS over 110 s, no crash report (docs/TODO.md)",
+   "rulesChanged": "2026-12-21T18:15:56Z",
+   "works": [
+    "dxmt"
+   ],
+   "needs": [],
+   "needsFrom": "start-evidence of 2026-12-22: the start carried no remedy besides those every game gets"
+  },
+  {
+   "fails": [],
+   "featuresFrom": "evidence",
+   "key": "steam.1106840",
+   "kind": {
+    "antiCheat": false,
+    "apis": [
+     "d3d9",
+     "d3d11",
+     "d3d12",
+     "openGL"
+    ],
+    "bits": 64,
+    "d3d12From": "import",
+    "engine": "unreal",
+    "engineVersion": "4.26",
+    "middleware": [
+     "aftermath",
+     "apex",
+     "physx3",
+     "steamworks"
+    ]
+   },
+   "name": "Hydroneer",
+   "predicted": "d3dmetal",
+   "predictedOn": "2026-12-22",
+   "proof": "start-evidence of 2026-12-22 on this Mac, first start on 'd3dmetal' (plan: rule R1, Unreal from 4.26 on with DirectX 12), a picture, ended by the game test after 119 s (so no 'worked' by the strict count); game test 07:14-07:37: picture after 20 s, 54 FPS on average, one stall of 7.5 s (docs/LIVETEST-0.4.md)",
+   "rulesChanged": "2026-12-21T18:15:56Z",
+   "works": [
+    "d3dmetal"
+   ]
+  },
+  {
+   "fails": [],
+   "featuresFrom": "evidence",
+   "key": "steam.361420",
+   "kind": {
+    "antiCheat": false,
+    "apis": [
+     "d3d9",
+     "d3d11",
+     "d3d12",
+     "openGL"
+    ],
+    "bits": 64,
+    "d3d12From": "import",
+    "engine": "unreal",
+    "engineVersion": "4.27",
+    "middleware": [
+     "aftermath",
+     "apex",
+     "physx3",
+     "steamworks",
+     "wwise"
+    ]
+   },
+   "name": "ASTRONEER",
+   "predicted": "d3dmetal",
+   "predictedFrom": "start-evidence of 2026-12-22 on this Mac: first start on 'd3dmetal' (plan: rule R1), called off after 32 s before the game started - Steam first shows a licence only the player can accept (docs/TODO.md)",
+   "predictedOn": "2026-12-22",
+   "rulesChanged": "2026-12-21T18:15:56Z",
+   "works": []
+  },
+  {
+   "fails": [],
+   "featuresFrom": "probe",
+   "key": "steam.1623730",
+   "kind": {
+    "antiCheat": false,
+    "apis": [
+     "d3d9",
+     "d3d11",
+     "d3d12",
+     "openGL"
+    ],
+    "bits": 64,
+    "d3d12From": "import",
+    "engine": "unreal",
+    "engineVersion": "5.1",
+    "middleware": [
+     "aftermath",
+     "cef",
+     "eos",
+     "steamworks",
+     "wwise"
+    ]
+   },
+   "name": "Palworld",
+   "pcgwDirectX": [
+    "11",
+    "12"
+   ],
+   "predicted": "d3dmetal",
+   "predictedFrom": "tests/StartGuessProbe --launch over the installed game, 2026-12-23 (rule R1); never started on winecx. Its package brings DirectX 11 shaders too (PCD3D_SM5 beside PCD3D_SM6, docs/TODO.md, candidate R7), and guides say it starts with DirectX 11 by itself",
+   "predictedOn": "2026-12-23",
+   "rulesChanged": "2026-12-21T18:15:56Z",
+   "works": []
+  },
+  {
+   "fails": [],
+   "featuresFrom": "probe",
+   "key": "steam.2322010",
+   "kind": {
+    "antiCheat": false,
+    "apis": [
+     "d3d12"
+    ],
+    "bits": 64,
+    "d3d12From": "text",
+    "engine": "other",
+    "middleware": [
+     "bink",
+     "dlss",
+     "fsr",
+     "steamworks",
+     "streamline",
+     "xess"
+    ]
+   },
+   "name": "God of War Ragnarök",
+   "pcgwDirectX": [
+    "12"
+   ],
+   "predicted": "d3dmetal",
+   "predictedFrom": "tests/StartGuessProbe --launch over the installed game, 2026-12-23 (its files name DirectX 12 alone, in the program's text); never started",
+   "predictedOn": "2026-12-23",
+   "proof": "start-evidence of 2026-12-23 on this Mac: started 22:12:28Z on 'd3dmetal' (plan: the files name DirectX 12 alone), still counted as working after 185 s, 60 FPS; the player saw the picture and played with the controller (23.12.2026, TV). The starts before it that evening ended at Sony's SDK error 0x8a800111 or at the PlayStation sign-in, on the same way: the picture was there, what helped was SteamDeck=1 for the game alone",
+   "rulesChanged": "2026-12-21T18:15:56Z",
+   "works": [
+    "d3dmetal"
+   ]
+  },
+  {
+   "fails": [],
+   "featuresFrom": "probe",
+   "key": "steam.48240",
+   "kind": {
+    "antiCheat": false,
+    "apis": [
+     "d3d9",
+     "d3d11"
+    ],
+    "bits": 64,
+    "engine": "other",
+    "launcher": "Ubisoft Connect",
+    "middleware": [
+     "bink",
+     "fmod",
+     "steamworks"
+    ]
+   },
+   "name": "Anno 2070",
+   "predicted": "dxmt",
+   "predictedFrom": "tests/StartGuessProbe --launch over the installed game, 2026-12-23 (the usual first way for DirectX 11); never started. It starts through Ubisoft Connect, which may stand before any picture",
+   "predictedOn": "2026-12-23",
+   "rulesChanged": "2026-12-21T18:15:56Z",
+   "works": []
+  },
+  {
+   "fails": [],
+   "featuresFrom": "probe",
+   "key": "steam.965320",
+   "kind": {
+    "antiCheat": false,
+    "apis": [
+     "d3d9"
+    ],
+    "bits": 32,
+    "engine": "other",
+    "launcher": "Ubisoft Connect",
+    "middleware": [
+     "bink",
+     "steamworks"
+    ]
+   },
+   "name": "The Settlers 7 - History Edition",
+   "predicted": "wined3d",
+   "predictedFrom": "tests/StartGuessProbe --launch over the installed game, 2026-12-23 (a 32-bit game with DirectX 9); never started. It starts through Ubisoft Connect, which may stand before any picture",
+   "predictedOn": "2026-12-23",
+   "rulesChanged": "2026-12-21T18:15:56Z",
+   "works": []
+  }
+ ]
+}

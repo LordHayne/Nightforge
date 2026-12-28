@@ -18,6 +18,9 @@ struct GameKind: Codable, Equatable {
     var antiCheat: Bool
     /// 32 or 64, where the program's header was read.
     var bits: Int?
+    /// Where the files showed DirectX 12: "import", "text", "agility" or "program" (`GameAnalysis.d3d12Source`); nil
+    /// without DirectX 12. Only knowledge for measuring: the way rules don't read it.
+    var d3d12From: String? = nil
 
     /// The engine with its major version ("unreal4", "unity2017"); nil where the version isn't known.
     var generation: String? {
@@ -93,6 +96,6 @@ extension GameAnalysis {
     var kind: GameKind {
         GameKind(engine: engine.rawValue, engineVersion: engineVersion, apis: apis.sorted().map(\.rawValue),
                  middleware: middleware.sorted(), launcher: launcher, antiCheat: !antiCheat.isEmpty,
-                 bits: is64Bit.map { $0 ? 64 : 32 })
+                 bits: is64Bit.map { $0 ? 64 : 32 }, d3d12From: d3d12From)
     }
 }

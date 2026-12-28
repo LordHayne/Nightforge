@@ -12,6 +12,13 @@ struct GameInsight: Equatable {
     var hintSource: String?
     /// How many games of its sort stand behind the first way with a picture on this Mac (StartEvidence.sortScores).
     var sortGames = 0
+    /// The way rule that put the first way first (WayRules), nil where none did.
+    var rule: String?
+    /// Ways Mac reports put at the end of `attempts`, which the ladder lacked (LaunchHealth.withReports).
+    var reported: [LaunchHealth.ReportedWay] = []
+    /// The way rules that bring a remedy before the first start and hold for its files (WayRules.remedies); none for a game
+    /// whose way never changes by itself.
+    var remedies: [WayRule] = []
 }
 
 /// A game that ended right after starting with every way Nightforge knows.
@@ -61,10 +68,17 @@ enum ProblemReport {
             let (index, confirmed) = LaunchHealth.current(game.gameID, attempts)
             graphics += " → " + attempts[index].label + (confirmed ? "" : " (not confirmed yet)")
             if let hint = insight?.hint { graphics += " · \(hint.shortLabel) first from \(SourceHint.name(of: insight?.hintSource))" }
+            if let rule = insight?.rule, let first = insight?.attempts.first { graphics += " · \(first.shortLabel) first by way rule \(rule)" }
+            for way in insight?.reported ?? [] {
+                graphics += " · \(way.attempt.shortLabel) at the end" + (way.source.map { " from \(SourceHint.name(of: $0))" } ?? ", kept from a report")
+            }
         }
         var detected = insight?.analysis.summary ?? "–"
         if let analysis = insight?.analysis {
             detected += analysis.antiCheat.map { " · " + $0 }.joined()
+            detected += (analysis.antiCheatOnline ?? []).map { " · \($0) (online only)" }.joined()
+            // Found in the files, its meaning on a Mac not set yet (AntiCheatEffect.unknown): said here and nowhere else.
+            detected += (analysis.antiCheatUnknown ?? []).map { " · \($0) (anti-cheat, effect not set)" }.joined()
             if let launcher = analysis.launcher { detected += " · " + launcher }
             if analysis.usesWebView2 { detected += " · WebView2" }
         }

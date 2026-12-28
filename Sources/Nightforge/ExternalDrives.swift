@@ -171,7 +171,7 @@ enum DriveCheck: Equatable {
     /// The verdict in a few words, beside the drive's format (Settings › Storage).
     var verdict: String {
         switch self {
-        case .fine: return L10n.t("Games fit")
+        case .fine: return L10n.t("Suitable for games")
         case .caution: return L10n.t("exFAT: most games run")
         case .fat: return L10n.t("FAT32: no files over 4 GB")
         case .readOnly: return L10n.t("Read-only")
@@ -484,7 +484,7 @@ enum DriveError: LocalizedError {
         case .unreadableLibraryList(let file):
             return L10n.t("Steam's list of libraries (%@) can't be read, so it was left as it is.", file)
         case .notEnoughSpace(let drive, let needed, let free):
-            return L10n.t("%@ has %@ free – %@ is needed.", drive, Format.bytes(free), Format.bytes(needed))
+            return L10n.t("%@ has %@ free – %@ is needed.", drive, Format.room(free), Format.bytes(needed))
         case .notAllowed(let reason), .busy(let reason):
             return reason
         case .alreadyThere(let folder):

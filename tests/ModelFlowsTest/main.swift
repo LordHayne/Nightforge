@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import SwiftUI
 
 @MainActor var failures = 0
 @MainActor func check(_ condition: @autoclosure () -> Bool, _ message: String) {
@@ -39,6 +40,36 @@ import Foundation
         check(false, "a game on its way shows as downloading: \(String(describing: game(model, "Finished Soon")?.install))")
     }
     check(model.canUninstall(game(model, "Finished Soon")!), "a download can be cancelled")
+    // The main button of a game on its way opens the downloads (E10, decided 25.12.2026); by mouse without a highlight.
+    PadFocus.shared.clear()
+    model.controllerConnected = false
+    model.reveal(game(model, "Finished Soon")!)
+    check(model.selected?.name == "Finished Soon", "the game on its way is the chosen one: \(model.selected?.name ?? "none")")
+    model.primaryAction()
+    check(model.showingDownloads && PadFocus.shared.focused == nil, "its button opens the downloads")
+    model.showingDownloads = false
+    model.controllerConnected = true
+    model.primaryAction()
+    check(model.showingDownloads && PadFocus.shared.focused == "downloads.close", "with the pad the highlight goes along")
+    model.closeDownloads()
+    check(PadFocus.shared.focused == nil, "and away again: it stood nowhere, the games had the pad")
+    PadFocus.shared.focus("play")
+    model.primaryAction()
+    model.closeDownloads()
+    check(PadFocus.shared.focused == "play", "from a game's page back to its button: \(PadFocus.shared.focused ?? "nowhere")")
+    model.showingDownloads = true  // over the ring, as its own button does
+    PadFocus.shared.focus("downloads.close")
+    model.closeDownloads()
+    check(PadFocus.shared.focused == "top.downloads", "opened over the ring: back to the ring")
+    // The button itself takes the click then, too: `primaryAction` above is only what A and Return reach (final audit).
+    let half = InstallState.downloading(0.5)
+    func takes(_ install: InstallState, launching: Bool = false, asks: Bool = false, gone: Bool = false, uninstalling: Bool = false) -> Bool {
+        PlayButton.takesClick(install: install, launching: launching, asksInSteam: asks, unavailable: gone, uninstalling: uninstalling)
+    }
+    check(takes(half) && !takes(half, gone: true) && !takes(half, uninstalling: true) && !takes(half, launching: true), "a click on a download opens the downloads")
+    check(takes(.installed, launching: true, asks: true) && !takes(.installed, launching: true) && !takes(.installed, gone: true), "the rest as before")
+    model.controllerConnected = false
+    PadFocus.shared.clear()
     model.showingDownloads = true
 
     // One done: the panel stays for the other, the player hears of it.
@@ -268,7 +299,13 @@ import Foundation
     // A game moving: what Steam would be stopped for has to wait, and nothing else moves or goes.
     let progress = CopyProgress()
     model.move = GameMove(game: safe, drive: "T7", progress: progress)
+    // The hint bar asks at every drawing: only a press hears about it.
+    Toasts.shared.dismiss()
+    check(model.heldByMove(safe) && Toasts.shared.current == nil, "asked by a view: no message")
+    check(!model.menuActions(for: safe).isEmpty && Toasts.shared.current == nil, "nor by the quick menu")
     check(model.waitsForMove(safe), "the moving game waits")
+    check(Toasts.shared.current != nil, "a press says why")
+    Toasts.shared.dismiss()
     check(model.waitsForMove(game(model, "Folder Gone")!), "another game of the same Steam too: Steam is closed")
     check(!model.canMove(game(model, "Folder Gone")!), "one move at a time")
     check(!model.canUninstall(safe), "no uninstall meanwhile")
@@ -291,6 +328,17 @@ import Foundation
     check(model.pendingUninstall?.id == safe.id, "the question is asked")
     model.closeAllSheets()
     check(model.pendingUninstall == nil, "and closes with the rest")
+    // The answer comes after something began that the removal would cut off (a move here; a game started from its own
+    // app the same way): nothing goes, and it says why.
+    model.requestUninstall(safe)
+    model.move = GameMove(game: game(model, "Folder Gone")!, drive: "T7", progress: CopyProgress())
+    model.confirmUninstall()
+    await ModelWorld.settle(100)
+    check(model.pendingUninstall == nil && model.uninstallingID == nil && FileManager.default.fileExists(atPath: safe.installDir.path),
+          "an answer that comes too late removes nothing")
+    check(model.errorMessage?.contains("Safe") == true, "and says why: \(String(describing: model.errorMessage))")
+    model.errorMessage = nil
+    model.move = nil
     model.answerSaveChoice(takeNewer: true)  // no question open: nothing happens
     check(model.saveChoice == nil, "an answer without a question")
     model.showingSettings = true
@@ -351,6 +399,26 @@ import Foundation
         check(false, "a download Steam stopped for room says so: \(paused.install)")
     }
     await ModelWorld.settle(100)
+}
+
+/// "Download" on a Windows game with no game engine on the Mac: a question with the way to the setup, not silence (audit 0.4, D16).
+@MainActor func downloadWithoutEngine() async {
+    clean()
+    let model = LibraryModel()
+    ModelWorld.steamGame(83, "Installed Here", lastPlayed: 1_700_000_000)
+    await ModelWorld.scan(model)
+    guard var wanted = game(model, "Installed Here") else { return check(false, "the game is listed") }
+    wanted.install = .notInstalled
+    model.steam.engine = { nil }
+    model.download(wanted)
+    await until { model.engineQuestion != nil || model.errorMessage != nil || model.rosettaQuestion != nil }
+    check(model.engineQuestion?.name == "Installed Here" && model.errorMessage == nil, "it's asked, by the game's name: \(model.openSheets)")
+    check(model.openSheets == ["engineQuestion"], "one question: \(model.openSheets)")
+    model.closeAllSheets()
+    check(model.engineQuestion == nil, "a quit closes it")
+    model.couldNotDownload(wanted, EpicError.failed("something else"))
+    check(model.engineQuestion == nil && model.errorMessage == "something else", "any other error is said as before")
+    model.errorMessage = nil
 }
 
 @MainActor func gogGames() async {
@@ -699,28 +767,147 @@ func scansInLine() {
     check(model.openSheets == ["offersConsoleMode"], "the console-mode request is named for wine.log: \(model.openSheets)")
     model.closeAllSheets()
     check(!model.offersConsoleMode, "the console-mode request goes with a quit")
+    model.showsPowerMenu = true
     model.pendingPower = .quitNightforge
     model.closeAllSheets()
-    check(model.pendingPower == nil, "and the small menu's own \"Quit Nightforge?\"")
+    check(!model.showsPowerMenu, "and the power sheet with its own \"Quit Nightforge?\"")
+    model.powerMenuClosed()
+    check(model.pendingPower == nil, "gone, it forgets its question")
     model.errorMessage = "A late word"
     model.showingSettings = true
-    model.pendingPower = .sleepMac
-    check(model.openSheets == ["showingSettings", "errorMessage", "pendingPower"], "what's up, by its state: \(model.openSheets)")
+    model.showsPowerMenu = true
+    check(model.openSheets == ["showingSettings", "errorMessage", "showsPowerMenu"], "what's up, by its state: \(model.openSheets)")
     model.closeAllSheets()
     model.closeAllSheets()  // a quit closes them again while one is up
     check(model.openSheets.isEmpty, "all of them go, and closing twice changes nothing: \(model.openSheets)")
+}
+
+/// The power sheet as the pad and the keyboard go through it: open on the first line, ask in the same sheet, back to
+/// where the highlight was.
+@MainActor func powerMenu() async {
+    clean()
+    ModelWorld.steamGame(870_780, "Control")
+    let model = LibraryModel()
+    await ModelWorld.scan(model)
+    var slept = 0
+    model.sleepMac = { slept += 1 }  // before anything else here: the Mac this runs on stays awake
+    let focus = PadFocus.shared
+    focus.focus("top.settings")
+    model.openPowerMenu(byPad: true)
+    check(model.showsPowerMenu && model.pendingPower == nil, "it opens with its lines")
+    check(focus.focused == "power.sleep", "by pad the highlight is on the first one: \(focus.focused ?? "none")")
+    model.askPower(.quitNightforge)
+    check(model.showsPowerMenu && model.pendingPower == .quitNightforge, "a line asks in the same sheet")
+    check(focus.focused == "power.cancel", "with the highlight on Cancel")
+    // B on the question: one level back, to the line that asked (R5, decided 25.12.2026).
+    model.backToPowerLines()
+    check(model.showsPowerMenu && model.pendingPower == nil && focus.focused == PowerMenu.Entry.quitNightforge.focusID,
+          "back to the lines, the highlight on the one that asked: \(focus.focused ?? "none")")
+    model.askPower(.quitNightforge)
+    model.closePowerMenu()
+    model.backToPowerLines()
+    check(model.pendingPower == .quitNightforge, "a second press as the sheet goes: the lines don't flash up")
+    check(!model.showsPowerMenu && model.pendingPower == .quitNightforge, "called off: the question stays its own until the sheet has gone")
+    model.confirmPower()
+    check(!model.showsPowerMenu, "a press that came too late does nothing")
+    model.powerMenuClosed()
+    check(model.pendingPower == nil && focus.focused == "top.settings", "and the highlight is back where it was")
+
+    focus.clear()
+    model.openPowerMenu()
+    check(model.showsPowerMenu && focus.focused == nil, "by mouse: no highlight")
+    model.askPower(.quitNightforge)
+    check(focus.focused == nil, "nor on its question")
+    model.askPower(.sleepMac)
+    check(slept == 0, "under a question the lines do nothing")
+    model.closePowerMenu()
+    model.powerMenuClosed()
+
+    // Sleep acts at once, once, and leaves no question behind for when the Mac wakes.
+    focus.focus("top.settings")
+    model.openPowerMenu(byPad: true)
+    model.askPower(.sleepMac)
+    check(slept == 1 && !model.showsPowerMenu && model.pendingPower == nil, "sleep doesn't ask, and the sheet goes")
+    model.askPower(.sleepMac)
+    model.confirmPower()
+    check(slept == 1, "a second press on the way out does nothing")
+    model.powerMenuClosed()
+    check(focus.focused == "top.settings", "awake again, the highlight is where it was")
+    for entry in PowerMenu.Entry.allCases {
+        check((entry.question(steamLoading: false) != nil) == entry.asks, "\(entry): a question exactly when it asks")
+    }
+    focus.clear()
+
+    model.errorMessage = "Something to read first"
+    model.openPowerMenu(byPad: true)
+    check(!model.showsPowerMenu, "not over another sheet")
+    model.errorMessage = nil
+    focus.clear()
+
+    // What quitting does to Steam: told as it is when Steam still has a download to finish.
+    check(!model.steamLoadsOn, "nothing loads: Steam shuts down with Nightforge")
+    ModelWorld.steamGame(2_322_010, "God of War", flags: 1026, toDownload: 1000, downloaded: 100)
+    await ModelWorld.scan(model)
+    check(model.downloads.count == 1 && model.steamLoadsOn == !model.downloadStanding.mayDoze, "a Steam download: only while it's really on its way")
+    let quit = PowerMenu.Entry.quitNightforge, restart = PowerMenu.Entry.restartNightforge
+    check(quit.question(steamLoading: true)?.message != quit.question(steamLoading: false)?.message, "quitting says that Steam finishes it first")
+    check(restart.question(steamLoading: true)?.message == restart.question(steamLoading: false)?.message, "a restart doesn't wait for it")
+}
+
+/// The launch option row on a Steam game's page (SteamLaunchChoice): Thomas found it missing on the Wukong benchmark's page
+/// (28.11.2026) though Steam has two options for it there. The row read the options itself, in a task on a Group that is
+/// empty until they're read – and SwiftUI runs no task on an empty Group. The page laid out off screen, like a window.
+@MainActor func launchOptionRow() async {
+    clean()
+    ModelWorld.steamGame(3_132_990, "Black Myth: Wukong Benchmark Tool")
+    ModelWorld.steamGame(870_780, "Control")
+    // As this Mac's Windows Steam has them (appinfo.vdf, 28.11.2026); Control with one option.
+    ModelWorld.appinfo([
+        (3_132_990, [("b1_benchmark.exe", "", "default", "Run Benchmark Tool"),
+                     ("b1_benchmark.exe", "-saferender", "", "Run Benchmark Tool (Compatibility Mode)")]),
+        (870_780, [("Control.exe", "", "none", "")]),
+    ])
+    let model = LibraryModel()
+    await ModelWorld.scan(model)
+    guard let bench = game(model, "Black Myth: Wukong Benchmark Tool"), let control = game(model, "Control") else {
+        check(false, "both games are found: \(model.allGames.map(\.name))")
+        return
+    }
+    let options = await model.launchOptionChoices(for: bench)
+    check(options?.labels == ["Run Benchmark Tool", "Run Benchmark Tool (Compatibility Mode)"],
+          "the model offers the benchmark's two options: \(String(describing: options?.labels))")
+
+    let window = NSWindow(contentRect: NSRect(x: -6_000, y: -6_000, width: 900, height: 1_400), styleMask: [.borderless],
+                          backing: .buffered, defer: false)
+    func page(_ shown: Game) async -> Bool {
+        window.contentView = NSHostingView(rootView: GameDetail(game: shown, compact: false).environmentObject(model))
+        window.orderFrontRegardless()
+        PadFocus.shared.focus("detail.launchOption")
+        let start = Date()
+        while PadFocus.shared.focusedItem(in: window) == nil, Date().timeIntervalSince(start) < 3 { await ModelWorld.settle(50) }
+        let found = PadFocus.shared.focusedItem(in: window) != nil
+        PadFocus.shared.clear()
+        return found
+    }
+    let onBench = await page(bench), onControl = await page(control)
+    check(onBench, "the benchmark's page shows the row with its launch option")
+    check(!onControl, "Control's page, with one option, doesn't")
+    window.orderOut(nil)
+    window.contentView = nil
 }
 
 @main struct Main {
     static func main() async {
         await ModelWorld.begin()
         quitClosesEverySheet()
+        await powerMenu()
         await downloads()
         await staysOnItsGame()
         await marks()
         await twoStores()
         await rules()
         await unpluggedAndFull()
+        await downloadWithoutEngine()
         await gogGames()
         await savesBeforeSwitch()
         await hugeSizes()
@@ -728,6 +915,7 @@ func scansInLine() {
         await d3dMetalQuestion()
         await padKeyboardAndWaysOut()
         scansInLine()
+        await launchOptionRow()
         await MainActor.run {
             if failures == 0 { print("✓ The model's flows: downloads, marks, two stores, moves, questions") } else { print("✗ \(failures) failures") }
             exit(failures == 0 ? 0 : 1)

@@ -22,10 +22,25 @@ struct PadKeyboardTest {
         typing()
         sticks()
         dpad()
+        arriving()
         geometry()
         searchBar()
         print(failures == 0 ? "✓ PadKeyboard" : "\(failures) failed")
         exit(failures == 0 ? 0 : 1)
+    }
+
+    /// Opened with A on the search field: that A is still down at the first look.
+    static func arriving() {
+        var pad = Input(now: 1)
+        pad.a = true
+        var board = PadKeyboard()
+        board.arrive(pad)
+        pad.now = 1.016
+        check(board.feed(pad).isEmpty && board.text.isEmpty, "the A that opened it types nothing")
+        pad.a = false
+        _ = board.feed(pad)
+        pad.a = true
+        check(!board.feed(pad).isEmpty && board.text == "j", "the next one types")
     }
 
     /// The key under the pad position that lands in the middle of `id`, on its half.
@@ -66,13 +81,14 @@ struct PadKeyboardTest {
     static func searchBar() {
         let window = CGSize(width: 1440, height: 880)
         let g = PadKeyboardGeometry.fitting(width: 1100, windowHeight: window.height)
-        check(g.keyHeight == 53, "in a window this low the keys are flatter, for the hits above")
+        check(g.keyHeight == 45, "in a window this low the keys are flatter, for the hits above: \(g.keyHeight)")
+        check(PadKeyboardGeometry.fitting(width: 1_152, windowHeight: 1080).keyHeight == 55, "on a TV 15 percent flatter than before 24.12.2026")
         check(PadKeyboardGeometry.fitting(width: 1100, windowHeight: 400).keyHeight == 40, "never less than readable")
         let bar = g.searchBarFrame(window: window, bottomMargin: 22)
         check(abs(bar.midX - window.width / 2) <= 1, "the bar stands in the middle")
         check(bar.maxY + PadKeyboardGeometry.searchBarGap + g.panelHeight + 22 == window.height, "right above the keyboard")
         check(bar.width > 300 && bar.height > 38, "and larger than the field up in the corner")
-        check(PadKeyboardGeometry.gridRoom(gridBottom: 800, barTop: 400) == 408, "the grid ends above the bar")
+        check(PadKeyboardGeometry.gridRoom(gridBottom: 800, barTop: 400) == 408, "what lies behind the bar and the keyboard")
         check(PadKeyboardGeometry.gridRoom(gridBottom: 300, barTop: 400) == 0, "already above it: nothing to do")
 
         var board = PadKeyboard()

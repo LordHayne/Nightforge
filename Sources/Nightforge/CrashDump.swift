@@ -22,6 +22,15 @@ struct CrashDump: Equatable {
     var stack: [Frame]
     /// Every loaded module's file name, lower-cased.
     var modules: [String]
+    /// Where macOS keeps the libraries every x86_64 process shares, from mach/shared_region.h of the SDK
+    /// (SHARED_REGION_BASE_X86_64 and SHARED_REGION_SIZE_X86_64). An address in it belongs to no Windows module:
+    /// it is macOS' own code, under Wine as under any program. Library and function can be named only with a running
+    /// x86_64 process of the same Wine session (vmmap, atos); Nightforge itself is arm64. That is hand work for finding
+    /// a fault, not a task of the app.
+    static let macLibraries: Range<UInt64> = 0x0000_7FF8_0000_0000..<(0x0000_7FF8_0000_0000 + 0x0000_0007_FE00_0000)
+
+    /// The crash happened in macOS' own libraries, not in a module of the game or of Wine.
+    var inMacLibraries: Bool { module == nil && Self.macLibraries.contains(address) }
 
     static let accessViolation: UInt32 = 0xC000_0005
     static let illegalInstruction: UInt32 = 0xC000_001D
@@ -42,7 +51,11 @@ struct CrashDump: Equatable {
         for frame in frames where seen.last?.module != frame.module { seen.append(frame) }
         frames = Array(seen.prefix(4))
         let path = frames.map { "\($0.module)+\(hex($0.offset))" }.joined(separator: " ← ")
-        return "\(hex(UInt64(code))) at \(hex(address))" + (path.isEmpty ? "" : (module == nil ? ", from " : ", in ") + path)
+        let head = "\(hex(UInt64(code))) at \(hex(address))"
+        if inMacLibraries {
+            return head + ", in macOS' own libraries" + (path.isEmpty ? "" : ", from " + path)
+        }
+        return head + (path.isEmpty ? "" : (module == nil ? ", from " : ", in ") + path)
     }
 
     /// Dumps beyond this are full-memory ones: not read.

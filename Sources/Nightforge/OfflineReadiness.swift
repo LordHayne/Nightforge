@@ -56,7 +56,7 @@ enum OfflineReadiness: Equatable {
         case .launcher(let name): return L10n.t("It starts through %@, which signs in online.", name)
         case .signInRemembered: return L10n.t("Steam doesn't remember your account: sign in once with “Remember me” so it can start offline.")
         case .epicOnline: return L10n.t("Epic Games doesn't approve it for offline play – it needs internet.")
-        case .epicSignedOut: return L10n.t("Epic Games signed you out: sign in again in Settings › Stores, then it starts offline too.")
+        case .epicSignedOut: return L10n.t("Epic Games signed you out: sign in again under “Launchers” in Settings, then it starts offline too.")
         case .drmFree: return L10n.t("GOG's games are DRM-free: it plays without internet and without signing in.")
         case .battleNet: return L10n.t("Battle.net has to run and be signed in to start it: it needs internet.")
         }

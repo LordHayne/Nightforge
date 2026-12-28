@@ -23,19 +23,19 @@ enum PadPart: String, CaseIterable {
         case .a: return L10n.t("Presses what's highlighted – without a highlight, Home starts the game")
         case .b: return L10n.t("Back, one level up – like Esc")
         case .x: return L10n.t("Opens the selected game's page")
-        case .y: return L10n.t("Searches your library")
+        case .y: return L10n.t("Searches your library – while updates are open, shows their list")
         case .start: return L10n.t("Options for the selected game – held, its quick menu")
         case .l1: return L10n.t("Goes to Home")
         case .r1: return L10n.t("Goes to the library")
-        case .l2: return L10n.t("Jumps to the first game")
-        case .r2: return L10n.t("Jumps to the last game")
+        case .l2: return ConsoleMode.isOn() ? L10n.t("First game – in the library the shelf before") : L10n.t("Jumps to the first game")
+        case .r2: return ConsoleMode.isOn() ? L10n.t("Last game – in the library the next shelf") : L10n.t("Jumps to the last game")
         case .left, .right: return L10n.t("Moves the selection")
         case .up: return L10n.t("Moves the selection – on Home, up goes to the top bar")
         case .down: return L10n.t("Moves the selection – on Home, down goes to the game's buttons")
         case .ls: return L10n.t("Moves the selection, like the d-pad")
         case .rs: return L10n.t("Scrolls pages and lists – in games it's mostly the camera")
         case .l3, .r3: return L10n.t("Works – both sticks held for 2 seconds in a game bring Nightforge's menu")
-        case .select: return L10n.t("Opens and closes the launcher menu – in games it's the game's")
+        case .select: return L10n.t("Opens and closes “Power” – held, it opens Settings; in games it's the game's")
         case .home:
             return HomeButtonSetup.exists ? L10n.t("Works – a short press goes to Home here, in a game it's macOS's")
                 : L10n.t("Works – it belongs to macOS, Nightforge leaves it alone")
@@ -64,6 +64,20 @@ enum PadPart: String, CaseIterable {
         case .touch: return "Touchpad"
         case .ls: return L10n.t("Left stick")
         case .rs: return L10n.t("Right stick")
+        }
+    }
+
+    /// Its name for VoiceOver: PlayStation's shapes and the d-pad's directions as words.
+    func spoken(_ layout: PadLayout) -> String {
+        switch (self, layout) {
+        case (.a, .playstation): return L10n.t("Cross button")
+        case (.b, .playstation): return L10n.t("Circle button")
+        case (.x, .playstation): return L10n.t("Square button")
+        case (.y, .playstation): return L10n.t("Triangle button")
+        case (.up, _): return L10n.t("D-pad up")
+        case (.down, _): return L10n.t("D-pad down")
+        case (.left, _), (.right, _): return L10n.t("D-pad left and right")
+        default: return name(layout)
         }
     }
 

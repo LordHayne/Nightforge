@@ -24,6 +24,15 @@ enum DriveTakeoverRules {
         asked || (waited && state != last)
     }
 
+    /// How long a player's Play of a Mac version waits for a drive's library to be written into Steam for Mac's
+    /// list; after that the game starts anyway.
+    static let launchWaitLimit: TimeInterval = 45
+    /// Whether a start of Steam for Mac still waits for the takeover: it never refuses the start, and never
+    /// waits for ever.
+    static func launchWaits(takeoverRunning: Bool, waited: TimeInterval) -> Bool {
+        takeoverRunning && waited < launchWaitLimit
+    }
+
     /// How often one game is offered to legendary before it's left alone until Nightforge starts again
     /// or the drive comes back: once more after a refusal (Epic not reachable just then).
     static let epicTries = 2
@@ -369,7 +378,7 @@ extension LibraryModel {
     /// stops for its list), a download in any store, a move, an uninstall, the first setup, a game test.
     var takeoverBusy: Bool {
         gameUnderWay || awaitingSteam || launchNeedsConfirmation || macSteamBusy || move != nil || uninstallingID != nil
-            || !downloads.isEmpty || epic.isBusy || gog.isBusy || GameTest.active || setup.isActive
+            || !downloads.isEmpty || epic.isBusy || gog.isBusy || playerUpdates.isActive || GameTest.active || setup.isActive
     }
 
     /// The few facts another look depends on (DriveTakeoverRules.due).
@@ -417,7 +426,7 @@ extension LibraryModel {
         guard !takeoverBusy else { throw DriveError.busy("a game, a download or a move is under way") }
         guard let wine = await Engine.installedWine() else { throw DriveError.steamNotKnown }
         let wasRunning = Engine.isSteamRunning
-        try await Engine.stopSteam(wine, endWait: Engine.filesEndWait, leftovers: true)
+        try await Engine.stopSteam(wine, endWait: Engine.filesEndWait, leftovers: true, reason: "a drive is taken over")
         do {
             // Asked a few times: a Steam a moment from its end is still listed (Engine.steamStillThere).
             if let still = await Engine.steamStillThere() { throw still }
@@ -427,10 +436,10 @@ extension LibraryModel {
                                           rootPath: Engine.windowsPath(of: Engine.steamRoot), bottle: Engine.bottle)
             }
         } catch {
-            if wasRunning { try? await Engine.restartSteamInBackground(wine) }
+            if wasRunning { try? await Engine.restartSteamInBackground(wine, reason: "taking a drive over failed") }
             throw error
         }
-        if wasRunning { try? await Engine.restartSteamInBackground(wine) }
+        if wasRunning { try? await Engine.restartSteamInBackground(wine, reason: "a drive was taken over") }
     }
 
     /// The same for Steam for Mac. One Nightforge started comes back hidden as it was; one the player
@@ -439,6 +448,10 @@ extension LibraryModel {
         guard !takeoverBusy else { throw DriveError.busy("a game, a download or a move is under way") }
         let wasRunning = MacSteam.isRunning
         if wasRunning, !MacSteam.startedByNightforge { throw DriveError.busy("Steam for Mac is open") }
+        // Declared first so it ends last, after Steam is started again: a Play waits for that, and so does every
+        // start in the background (macSteamBusy).
+        macTakeoverRunning = true
+        defer { macTakeoverRunning = false }
         if wasRunning { await MacSteam.quit() }
         defer {
             if wasRunning {

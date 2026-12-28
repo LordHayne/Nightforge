@@ -1,66 +1,1966 @@
 # Nightforge – offene Punkte
 
-Was liegen geblieben ist und irgendwann angegangen werden kann. Stand: 26.10.2026, nach dem
-Umstieg auf winecx 4.7.3 mit D3DMetal (PR #7), dem Controller-Paket (PR #8) und dem Code-Audit
-(behoben in PR #4, #5, #11, #12, #14–#19, der Rest steht unten unter „Aus dem Code-Audit“).
-
 Neue Punkte unten in den passenden Abschnitt, Erledigtes löschen (die Geschichte steht im Git-Log).
 Jeder Punkt nennt, wo man anfängt.
+
+**So liest sich ein offener Kasten** (alle 255 durchgesehen am 25.12.). Neue bekommen dasselbe Wort, es zählt `grep -c '^ *- \[ \] (ansehen)' docs/TODO.md`:
+
+| Kasten | Heißt | 25.12. |
+|---|---|---|
+| `- [ ] (ansehen)` | Gebaut und mit Tests. Fertig, sobald es jemand am Gerät gesehen oder gehört hat | 121 |
+| `- [ ] (Thomas)` | Wartet auf seine Entscheidung | 11 |
+| `- [ ] (Release)` | Geht erst mit dem Merge auf `main` oder danach | 26 |
+| `- [ ] (später)` | Mit Absicht nach 0.4.0 | 67 |
+| `- [ ]` ohne Wort | Wirklich offen: Ursache unbekannt oder noch nicht gebaut | 17 |
+
+23 Kästen sind weg: drei zeigt das Protokoll der Nacht schon, fünf waren überholt, fünfzehn eine Regel, ein Befund oder doppelt.
+
+**Seit dem 25.12. mittags** sind 20 der 30 Kästen, die auf Thomas warteten, entschieden: Er überließ sie Heinzel (11:58). Was 0.4.0 betrifft, ist gebaut, der Rest trägt `(später)`.
+Bei Thomas bleiben Lizenzen, Geld, öffentliche Texte und was seine Hände am Fernseher braucht.
+
+**Wirklich offen, nach Gewicht.** Bis auf eines (die Seite vor dem ersten Bild) braucht jedes den Fernseher, einen Spielstart oder Thomas' Ohren:
+
+1. God of War in großen Szenen: Mit der Voreinstellung „Ultra“ 6 bis 7 Bilder, der Speicher ist nicht die Ursache (nächster Abschnitt). Offen, welche Stufe es ist; davon hängt der Eintrag mit der Grafikstufe ab.
+2. Ton am Receiver: Knattern in God of War, die Lücke von 100 ms, 7.1 (Abschnitte „Fernsehrunde am neuen Fernseher“ und „Engine-Fixes“).
+3. Blasses Bild am TCL: nach dem Kabelwechsel am 28.12. (`FERNSEHER-VERGLEICH.md`).
+4. Direct am Fernseher messen, OpenGL-Spiele nach 0.4.0; dazu die Testnacht über alle Spiele.
+5. Just Cause 4: Fehlen Flächen (Tessellation auf DXMT 0.80)?
+6. Kleineres: langes Vibrieren nach dem Einschalten des Konsolenmodus, Mafia II mit doppeltem Ton, eine Seite, auf die ein Spiel vor seinem ersten Bild wartet, Messläufe des Leistungs-Audits.
+
+## Release 0.4.0 (Thomas 23.12.: „Gleich 0.4.0“)
+
+0.3.8 entfällt: alles daraus steckt im Zweig `claude/ein-aus-04`. Ab jetzt kommen nur noch Fehlerbehebungen dazu. DXMT 0.81 (LGPL, erst
+fragen) folgt als eigene 0.4.x, VR wird das Hauptthema von 0.5 (Thomas 27.12.). Die 40 geprüften Spiele aus `ENTWURF-SMARTER-START.md` 2.5 (heute 22) halten den Release nicht auf.
+- [x] `main` mit der neuen Seite in den Arbeitszweig geholt (23.12.).
+- [x] Zweige zusammengeführt, nachgesehen am 24.12. 08:31 auf `claude/konsole-flaeche-04`: Audit der Anzeigen (beide Teile), Selbsttest samt `way-check.exe` für den
+      Release, Smart Start, Kauf sofort, Hinweise und Tour. Draußen, mit Absicht: `claude/selbsttest-041-04` (0.4.1, unter Wine nie gelaufen),
+      `claude/dxmt-081-04`, VR, `claude/shader-tempo-04`, `claude/github-laeufe-04` (PR 64, nächste Zeile).
+- [ ] (Release) PR 64 (GitHub-Läufe) in `main`, danach die Pakete dort bauen lassen. Er kollidiert mit 0.4.0 in vier Dateien (`ci.yml`, `components/sources.json`, ROADMAP, TODO).
+      Aufgelöst liegt beides seit dem 25.12. auf `claude/release-mit-pr64-04` (499 Python-Tests grün, nicht gepusht): Dort haben auch `way-check.yml` und `game-start.yml`
+      die neuen Actions. Kommt 0.4.0 zuerst in `main`, geht dieser Zweig als neuer Stand von PR 64 hinterher.
+- [x] PR 41 (Bauteile) durchgesehen am 25.12.: Er bringt das Controller-Paket `-33` (statt `-15`), Grafik `-20` (statt `-17`) und DXVK 3.2.1. DXVK 3 lädt Nightforge nur zusammen mit
+      KosmicKrisp, und das steht nicht in der Liste, also ändert sich dort für niemanden etwas. Das Controller-Paket hat auf diesem Mac noch kein Spiel gesehen: vor dem Unterschreiben einmal mit Controller starten.
+- [ ] (Release) Texte für README und Seite liegen auf `claude/release-texte-04` (`docs/RELEASE-0.4.0-SEITE.md` mit Vorher und Nachher), sie gehen erst nach dem Release online.
+- [ ] (Release) Thomas: Listen unterschreiben (PR 40 Spieleprofile, PR 41 Bauteile).
+- [ ] (Release) PR 28 („Leistung zuerst“, 28.10.) schließen: nur TODO-Text, veraltet und mit Konflikt. Was davon noch offen war, steht jetzt unter „Aus PR 28 übernommen“.
+- [ ] (Release) Dependabot PR 21 bis 26 schließen, sobald PR 64 in `main` ist: Er hebt dieselben Bausteine an (cache 6.1.0, setup-python 7.1.0, upload-artifact 7.0.2, download-artifact 8.0.2).
+- [x] Live-Runde nach `docs/RELEASE-0.4.0-LIVE.md`: am 27.12. alle sechs Schritte am Fernseher gesehen und in Ordnung (Thomas: „Es sieht jetzt alles fertiger aus, viel runder.“).
+- [ ] (Release) Versionstext `docs/release-notes/v0.4.0.md`: Entwurf vom 24.12. mit dem Konsolenmodus vorn, am Code geprüft, Thomas liest ihn vor dem Release. Nicht darin, weil
+      nie live gesehen: Leistungsanzeige im laufenden Spiel, Bildschirmfoto im Menü, das Spiel bleibt auf dem Bildschirm mit Nightforge.
+- Beim Prüfen des Versionstexts gefunden (24.12.): „Das lässt sich abschalten“ zum Gratisspiel von Epic stimmte nicht, es gibt nur den versteckten Schalter
+      `epicFreeGames`. Der Satz ist weg. Ob die Einstellungen einen Schalter bekommen, entscheidet Thomas; für 0.4.0 nicht nötig.
+- [x] Version in `Resources/Info.plist`: 0.4.0 seit dem 25.12. Testbauten und Release heißen damit gleich, unterscheiden lassen sie sich am Datum des Programms (`Updater.currentBuilt`).
+      Ein Mac mit einem Testbau bekommt den Release nicht angeboten, er wird dort von Hand eingespielt. Vorher hießen die Testbauten 0.3.7, wie die alte Sicherungskopie, die macOS
+      in der Nacht zum 25.12. zweimal statt der eingespielten App öffnete.
+- [ ] (Release) Neue Bilder der Einstellungen auf Seite und README („Restart Nightforge“ steht dort noch).
+- Tests bei dunklem Bildschirm (24.12. 08:37): `PadFocusTest` war rot, weil SwiftUI dann keine weiteren Listenzeilen aufbaut; er hält den Bildschirm jetzt selbst wach.
+      `PhoneSignInTest` war im selben Lauf einmal rot und danach allein dreimal grün, die Ursache ist nicht gezeigt. Kommt es wieder: die Wartezeiten in `serverClosesAfterTheCode`.
+- [x] Release-Bau hier geprobt am 25.12. (`scripts/release-check.sh 0.4.0`, mit PR 64 darin): Version, Versionstext, Schlüssel, Signaturen und Codesign stimmen, kein Testschalter im
+      Programm. Offen nur `way-check.exe` und `game-start.exe`: Die baut GitHub nach dem Merge, ihre Bot-PRs müssen vor dem Tag in `main`.
+- [x] Zusammengeführt am 25.12.: `claude/gow-leistung-04`, `claude/dateien-rest-04`, `claude/downloads-rest-04`, `claude/start-rest-04`. Gegengelesen; geändert dabei: `SlowPlay` vergisst eine langsame
+      Sitzung, sobald eine spätere mithielt.
+- [ ] (ansehen) Versionstext, erst wenn es live gesehen ist: Spielstände beim Wechsel zwischen Windows- und Mac-Version auf Macs, die mit winecx eingerichtet wurden (bis 0.3.7 landeten Mac-Stände dort in einem Ordner, in dem kein Spiel sucht).
+- [x] Audit über alles seit dem Schlussaudit (27.12., `docs/AUDIT-0.4-SCHLUSS.md`, Nachtrag): sechs Funde, vier behoben, einer so gewollt, einer bei Thomas.
+- [x] **Speicherbudget unter 24 GB** (Thomas 27.12. 22:11 „Ja“, über Heinzel): ab 24 GB alles, was Metal hergibt, darunter Mac minus 3 GB minus was das Spiel selbst belegt, jede Sekunde neu angesehen, nie unter der Hälfte von Metals Menge. Nach oben erst ab 512 MB, damit der Wert an einer Stufe nicht springt.
+      Für kleine Macs gerechnet, nicht auf einem gemessen. `D3DMetalMemoryTest` lässt den Weg auf diesem Mac laufen, mit angehobener Schwelle.
+- [ ] (Release) **Profilliste vor dem Tag:** Die Startwerte für God of War stehen in `profiles/mac.json` und kommen erst mit der neu gebauten `profiles.json` in die App (PR 40, der Lauf startet nach dem Merge von selbst). Reihenfolge: Merge, PR 40
+      neu gebaut ansehen (Eintrag `2322010` mit `iniSettings`), mergen, Thomas unterschreibt, dann erst der Tag. Kurz vor dem Release, weil 0.3.x das Spiel sonst als getestet zeigt, es dort aber nicht startet.
+- [ ] (Release) Reihenfolge seit 28.12.: PR 66 mergen (Thomas: „Ja, so machen“, sobald „Build and test“ grün ist), die Bot-PRs mit `way-check.exe` und `game-start.exe` mergen,
+      dann der Probelauf von `release.yml` auf `main` (vorher bricht er ab, weil die beiden Programme fehlen), dann Thomas' Ja zum Tag.
+- [x] **Absturz unter macOS 26, wenn ein Fenster mit der hervorgehobenen Taste verschwindet** (GitHub-Lauf 28.12. 01:08, `ModelFlowsTest`, „Simultaneous accesses“): `PadFocus.unregister` meldete die
+      Änderung mitten in SwiftUIs Abbau. Die Hervorhebung geht jetzt einen Moment später. Im Code seit 26.10., also auch in 0.3.7; bei Spielern nicht belegt. macOS 27 ließ es durchgehen, darum fiel es
+      hier nie auf. `PadFocusTest` prüft beides, ohne die Korrektur rot. Dazu vier Tests, die nur auf GitHubs Mac scheiterten (englische Sprache, langsamer Übersetzer, virtuelle Grafik).
+- [x] **Spielstarts mit `f3719e7b` am MacBook-Display** (27.12. 23:16 bis 23:27): sieben von sieben mit Bild, Einzelheiten in `docs/RELEASE-0.4.0-LIVE.md`. Valheim ließ der Test aus
+      (einmalige Suche nach alten Spielständen beim nächsten Mac-Start), es bleibt für einen normalen Start durch Thomas.
+- [ ] (später) **Der Bericht des Spieletests nennt für D3DMetal „keins möglich (verlangt: 60 FPS)“** (`GameTestMeasure.swift`), obwohl das Limit dort seit dem eigenen Taktgeber gilt
+      (im Protokoll achtmal „D3DMetal frame limit 60 FPS“). Nur im versteckten Testschalter zu sehen, deshalb nach 0.4.0.
+
+## God of War bricht in großen Szenen ein (Fernsehrunde 25.12. 00:20 bis 01:22, `claude/gow-leistung-04`)
+
+Ab 01:01 fiel God of War von 60 auf 28 bis 54 Bilder je Minute (Kampf gegen Thor), in der Zwischensequenz danach auf rund 6. Vorher 40 Minuten fast ohne langes Bild.
+
+**Fernsehrunde 27.12. ab 20:20 (56e4de61), dieselbe Szene, sofort nach dem Laden des Spielstands:**
+- Gemessen: 398 Bilder in der Minute bis 20:23:21, 143,9 ms GPU je Bild. Um 20:23:56 stellte Thomas die Voreinstellung von „Ultra“ auf „Niedrig“, um 20:25:03 auf „Hoch“. Seit 20:24:38 kein langes Bild mehr, 60 Bilder,
+  auf „Hoch“ mit 15,5 ms GPU. Zwischen langsam und schnell wechselte auch die Szene: Ob „Hoch“ am Feuer reicht, ist noch nicht gezeigt.
+- [x] **Der Speicher macht die 7 Bilder nicht.** In der langsamen Minute waren 7787 MB Grafikspeicher belegt, 90 % dessen, was das Spiel sich erlaubt (drei Viertel des Budgets); in den schnellen danach 9071 MB, 104 %. Am 25.12. gab
+      es unsere Richtigstellung noch nicht (sie entstand um 01:36), das Spiel bekam 36 GB genannt, und dieselbe Szene brauchte 150 bis 167 ms je Bild.
+- [x] **Die GPU war beschäftigt, sie wartete nicht auf das Spiel.** Der Treiber zählt die Rechenzeit je Programm (`ioreg`, `AGXAccelerator`, `accumulatedGPUTime`): 408,6 s um 20:29:37, unsere Minuten ergeben samt der langsamen 395 s.
+      Offen: Ob sie dabei auf den Arbeitsspeicher wartet. Das zeigt nur die Leistung, und die wurde in der Szene nicht mitgeschrieben (Stichprobe im Notizordner, `fernsehrunde-1227/stichprobe.py`).
+- **Kleines Feuer, 20:38** („Benutzerdefiniert“, Licht und Reflexionen niedrig, Rest hoch): Thomas sieht Ruckeln, das Protokoll nur einen verpassten Takt in der Minute bis 20:39:21 und keinen in der davor. GPU 14,3 bis 15,1 ms von 16,7.
+      Die 10.914 Shader der Minute bis 20:38:21 hielten kein Bild auf. „back from the disk 625 MB“ beim Bild um 20:36:22 war die Summe seit dem vorigen langen Bild zwölf Minuten zuvor, nicht dieses Bild; die Zeile sagt das jetzt, und sie
+      nennt auch einzelne verpasste Takte (33 ms). Mit Schatten auf „Mittel“ ab 20:41:18 sieht Thomas es weiter; das Protokoll bis 20:43:21 höchstens einen verpassten Takt je Minute, GPU 12,5 und 14,9 ms.
+      Offen: Stockt das ganze Bild oder nur die Flammen? Gemessen wird nur, wann ein Bild erscheint, nicht ob die Bewegung darin gleichmäßig ist.
+- [ ] **Zuerst: Wo stockt es am kleinen Feuer?** Bis zum Ausgang des Macs fehlt nichts (`presentedTime`: 3601 Bilder auf 3601 Takte in der Minute bis 20:38:21). Bleiben die Bewegung im Bild und der Weg hinter dem Mac (DENON, TCL).
+      Die Minutenzeile nennt jetzt auch „1% within“ und „seen after … to … ms“, damit sprunghafte Schritte des Spiels sichtbar werden. Direct ist am Fernseher gezeigt (27.12. 21:01, WindowServer 0,1 bis 1,6 ms je Sekunde,
+      auch mit Apples Leistungsanzeige). Thomas 20:53: Es kommt vom Spiel, nicht vom Fernseher, andere Szenen laufen flüssig.
+- [ ] **Ruhiger 60er-Takt bei hohem GPU-Takt** (Thomas 27.12. 20:51: „Die Karte sollte nicht runtertakten!“). Belegt am 27.12., gelesen ohne `sudo` aus der Zählung, die auch `powermetrics` nutzt (`gpu-takt/` im Notizordner, nur Messwerkzeug):
+      - Probe ohne Spiel, gleiche Arbeit je Bild: ohne Grenze 1620 MHz und 4,0 ms, mit 60er-Grenze rund 600 MHz und 10,3 ms. Springt die Last, kommt genau ein Bild zu spät (12 von 12), mit und ohne `beginActivity`.
+      - God of War mit 60er-Grenze: bis 20:58:10 rund 1600 MHz und 85 bis 90 % beschäftigt, von 20:58:39 bis 20:59:04 rund 965 MHz und 99 %. Wärmestufe 0, Hohe Leistung, Netzteil. Ohne Grenze 88 Bilder bei 1400 bis 1480 MHz.
+      - Von sechs Hängern kam einer sicher vom niedrigen Takt (20:58:55). Bei den anderen verlangte das Spiel sein Bild zu spät; worauf es wartet, ist offen. Das Laufwerk „Games“ antwortete im Mittel in 0,32 ms.
+      - Apple nennt keinen öffentlichen Weg, einen Takt anzufordern (LSSupportsGameMode, WWDC25 209, Forum 768160). Nachts: Grenze im Spiel gegen Nightforges, `beginActivity` im Dauerlauf, mehr echte Arbeit je Bild. Am Fernseher: 120 Hz mit 60er-Grenze.
+- [ ] **„Am schnellsten“ auf einem 60-Hz-Fernseher ruckelt.** Es nimmt unsere Grenze weg und damit auch das erzwungene Vsync (`d3dmetal-pace.m`). God of War, 27.12. 21:01: 88 Bilder auf 60 Takte. Zu prüfen: Vsync dort immer halten.
+- [ ] **Dynamische Auflösung des Spiels** (`DynamicScalingMode=FPS_60` in `settings.ini`, heute „Off“) an derselben Stelle messen. Hilft sie, gehört sie in die Startwerte des Profils.
+- [ ] **1080p mit 120 Hz am Fernseher** statt 4K mit 60: Das Spiel zeichnet dort ohnehin 1920×1080, ein verspätetes Bild stünde 8 statt 17 ms zu lang. Lief am 24.12. über den DENON. Mit dem Kabelvergleich am 28.12. ansehen.
+- [x] **Welche Stufe von „Ultra“ kippt? Die Tessellation** (Thomas 27.12. 21:14, von der Messung bestätigt), schwere Szene, 1920×1080:
+
+      | Einstellung | Bilder je Minute | GPU je Bild | GPU-Takt |
+      |---|---|---|---|
+      | alles „Ultra“, FSR „Leistung“ (bis 20:23:21) | 398 | 143,9 ms | nicht gemessen |
+      | Tessellation „Hoch“, Licht und Spiegelungen „Niedrig“, TAA und dann FSR nativ (bis 21:12:18) | 849 | 55,1 ms | 1620 MHz |
+      | alles „Ultra“, nur Tessellation „Niedrig“, TAA „Balanced“ (bis 21:15:18, 21:16:18, 21:17:18) | 3600, 3600, 3600 | 7,6 bis 8,0 ms | 1094, 908, 804 MHz |
+
+      Um 21:17:35 lud das Spiel die nächste Szene: 22 lange Bilder in drei Sekunden (längstes 217 ms, 573 neue Shader, bis 393 MB/s vom Laufwerk). Die Minute danach (bis 21:19:18) wieder 3602 Bilder ohne ein
+      spätes, dort aber am Höchsttakt (1611 MHz, 70 W): Reserve hat nicht jede Szene. Nicht gezeigt: ob „Mittel“ auch hält. Die Einzelwerte in `settings.ini` gelten nur bei „Benutzerdefiniert“; was
+      hier früher aus ihnen über Thomas' Stufen geschlossen wurde, gilt deshalb nur für die Zeiten mit „Benutzerdefiniert“.
+- [x] **Beide Grenzen zusammen sind so pünktlich wie eine** (27.12., Start 21:20:31 mit „Automatisch“, dieselben Einstellungen): in den drei Minuten bis 21:24:43 3599, 3599 und 3601 Bilder, zusammen eines zu
+      spät. Vorher hatte der Lauf nur die Grenze des Spiels (60, VSync 1, Reflex an), Nightforges war aus („Am schnellsten“). Der Takt sank auch hier zeitweise auf 700 MHz, ohne dass ein Bild fehlte.
+      Offen: ob Thomas beide Läufe gleich weich sieht. Pünktlich war am 27.12. auch der Lauf mit unserer Grenze allein und FSR „Leistung“ (2 späte Bilder je Minute), dort sah er Ruckeln.
+- [x] **Die Startwerte bleiben, wie Thomas spielt** (27.12. 21:40: „God of War fühlte sich aber super an zum Schluss.“): „Ultra“, Tessellation „Niedrig“, TAA „Balanced“, 60 mit VSync. Nach dem Laden bis zum Ende des Laufs (21:21:43 bis
+      21:32:48) 82 späte Bilder, 69 davon in drei Häufungen: 21:28:09 bis :12, 21:31:03 bis :08 und 21:31:40 bis :50, dort zwei bis fünf je Sekunde, jedes 33 ms. In 636 von 665 Sekunden kein einziges. Es war die GPU (bis 38 ms), keine neuen
+      Shader, kaum Laden. In diesen Sekunden lief sie voll beschäftigt mit 1411 bis 1514 statt 1620 MHz, warum, ist offen. Gesenkt wird erst, wenn jemand eine Stelle sieht.
+- [ ] (später) **Hänger beim Laden einer Szene:** 22 lange Bilder ab 21:17:35 (längstes 217 ms, dabei 573 neue Shader) und 28 ab 21:21:18 (längstes 83 ms, keine neuen Shader).
+- [x] **Ist Tessellation auf Apples GPU allgemein der teure Posten? Nein, aber viele kleine Kacheln sind es** (Nachtziel Thomas 27.12. 21:29; gemessen 21:59 bis 22:04 mit einem eigenen kleinen Testprogramm auf D3DMetal 3.0, M5 Pro, 1920×1088, ohne Spiel und
+      ohne Fenster; Notizordner `tessellation/ergebnis.md`). Dieselbe Fläche einmal mit Tessellation, einmal als fertige Dreiecke, vier Lagen je Bild:
+
+      | Kacheln je Lage | Faktor | Tessellation | fertige Dreiecke |
+      |---|---|---|---|
+      | 16.384 | 1 / 4 / 16 | 1,6 / 2,8 / 11,7 ms | 0,4 / 3,1 / 14,4 ms |
+      | 65.536 | 1 / 4 / 8 | 5,7 / 9,5 / 15,4 ms | 1,0 / 8,6 / 14,3 ms |
+      | 262.144 | 1 / 2 / 4 | 22,3 / 27,8 / 33,2 ms | 3,6 / 8,7 / 13,9 ms |
+
+      - Jede Kachel kostet fest rund 21 ns, auch wenn sie gar nicht geteilt wird. Die Dreiecke selbst kosten nicht mehr als sonst. Teuer wird es also bei sehr vielen Kacheln und bei hohem Faktor.
+      - **Eine Obergrenze von außen geht:** Mit `max_tessellation_factor_fc` auf 4 statt 64 fiel Faktor 16 von 11,7 auf 2,8 ms. Das Bild ist bitgenau dasselbe wie mit einer Grenze im Shader, in allen drei Teilungsarten und bei ungleichen
+        Kanten, ohne Lücken. Den festen Preis je Kachel nimmt sie nicht weg. Gröber wird die Oberfläche trotzdem, das muss jemand in einem Spiel ansehen.
+      - **Wen es betrifft:** Unter den Spielen im Shader-Zwischenspeicher zeichnet nur God of War in Mengen damit (8863 Treffer auf Hull-Shader, sonst höchstens 24). Unreal 5 hat sie nicht mehr (Wukong, REANIMAL). It Takes Two,
+        ASTRONEER und Hydroneer (Unreal 4) können sie, laufen aber über DXMT 0.80, das sie gar nicht zeichnet. Außer God of War gewinnt heute also keines der installierten Spiele.
+- [ ] (später) **Vorschlag für „Automatisch“ ohne Profil** (nach 0.4.0, Thomas entscheidet): nicht bei jedem Spiel senken, nur wenn es nötig ist. War ein Spiel auf D3DMetal zu langsam (Langsam-Regel) und benutzt es Tessellation, was Nightforge
+      an der Stellgröße selbst sieht, startet es beim nächsten Mal mit Obergrenze 8, danach 4. Ohne Frage, ohne Schalter, nie bei Spielen mit Cheat-Schutz. Vorher in einem Spiel ansehen, am besten God of War mit Tessellation „Ultra“.
+  - [ ] Offen: Wie viel die Grenze in God of War bringt. Der Startwert „Niedrig“ löst es dort heute ohne sie.
+  - [ ] (später) Regel für Unreal 4: Der Schalter `r.TessellationAdaptivePixelsPerTriangle` steht im Programmtext von It Takes Two, ASTRONEER und Hydroneer. Wird erst mit DXMT 0.81 eine Frage, dann dort auch die Kosten messen.
+  - [ ] (später) Selbsttest: Tessellation auf D3DMetal mit Shader Model 6 prüfen. Der Absturz in `libdxilconv` trifft nur Shader im alten Format (DXBC, DirectX 11 und ältere Spiele mit DirectX 12), mit Shader Model 6 zeichnet D3DMetal 3.0 richtig.
+- [ ] (ansehen) **Speicher mit vollem Budget:** In der Sitzung mit vielem Umstellen der Grafik wuchs das Spiel von 17,7 (21:03) auf 24,5 GB (21:12), der Mac hat 24; in einzelnen Minuten lagerte er bis 1964 MB aus. Nach dem Neustart
+      mit denselben Endwerten („Ultra“, Tessellation „Niedrig“) sind es 17 GB, Grafik 8,3 statt 11,9 GB. Vermutlich behält das Spiel nach einem Wechsel Altes. Offen: eine lange Sitzung ohne Umstellen.
+- [ ] (ansehen) **Rote VRAM-Anzeige im Spiel (104 %):** kam von unserem Budget (11.520 MB, davon nimmt sich das Spiel drei Viertel). Jetzt 18.186 MB, dieselben 9071 MB wären rund 66 %. Nach dem Einspielen im Einstellungsmenü ablesen.
+      Zu beobachten, weil das Spiel dann mehr Texturen halten darf und schon 18 von 24 GB belegt: „back from the disk“ und „out to it“ je Minute (am 27.12. auf „Hoch“ 18 bis 105 und 0 bis 190 MB). `iogpu.wired_limit_mb` höher
+      zu setzen brauchte `sudo`: nicht eingebaut, nur notiert.
+- [x] **Eine Minute unter 15 Bildern reicht jetzt als „zu langsam“** (`SlowPlay.crawled`, entschieden von Heinzel, 27.12.). Heute hätte die alte Regel nichts gemerkt: Sie brauchte drei Minuten und zählte die 10-Sekunden-Zeilen der ersten
+      zwei Minuten gar nicht. Das Protokoll liegt als `god-of-war-1227.log` bei den Tests. Weiter ohne Wirkung, solange kein Profil leichtere Werte nennt.
+- [ ] (später) Nach einer langsamen Sitzung einmal fragen, ob es eine Stufe tiefer gehen soll, wenn der Spieler selbst gewählt hat. Entscheiden Heinzel und Thomas nach 0.4.0.
+
+- [ ] (ansehen) **Belegt: D3DMetal 3.0 sagt den Spielen Falsches über den Grafikspeicher.** Eigene Probe in einem Wegwerf-Prefix, Mac mit 24 GB: Budget 36,4 GB (Metals
+      Arbeitsmenge doppelt gezählt), der Verbrauch ist auf 32 Bit abgeschnitten und beginnt alle 4 GB wieder bei 0. God of War rechnet jedes Bild
+      `0,75 × Budget − übriger Verbrauch` für seine Texturen, höchstens 8 GB (im Programmtext gelesen): Mit diesen Zahlen kommt immer der Höchstwert heraus, egal wie
+      voll der Mac ist. D3DMetal 4.0b3 zählt den Verbrauch richtig (Programmtext).
+      **Behoben** in `wrapper/d3dmetal-memory.m`, für jedes Spiel auf D3DMetal ohne Anti-Cheat: der wahre Verbrauch, und als Budget ab 24 GB Metals Arbeitsmenge (18.186 MB auf diesem Mac), wie es auch D3DMetal 4 nennt; darunter, was macOS und das Spiel selbst übrig lassen.
+      Bis zum 27.12. zog Nightforge davon ab, was macOS und das Spiel selbst brauchen (11.520 MB in God of War). Thomas entschied am 27.12. um 20:43: alles, was der Mac hergibt. Weg zurück:
+      `d3dmetal.memory` = false. Reihe `D3DMetalMemoryTest`. In God of War und Hogwarts Legacy am Startbild gelaufen (unten), in einer Spielwelt noch nicht. Auf 4.0b3 lief auch die Probe nicht.
+- [ ] **Nicht belegt: dass der volle Speicher die 6 Bilder gemacht hat.** Dafür spricht der steigende Auslagerungsspeicher (2,1 auf 2,5 GB). Dagegen spricht, dass die GPU-Zeit fast
+      so lang war wie das Bild (153 bis 161 von 150 bis 167 ms): So sieht auch eine Szene aus, die zu teuer ist. Beides kann zusammenkommen. Netzteil (100 W, Akku blieb bei 80 %)
+      und Shader scheiden für die Einbrüche aus.
+- [x] **Die Messung trennt das jetzt** (`gameTest.playFrames`, `wrapper/frame-watch.m`): je Minute Grafikspeicher und Budget, Speicher des Spiels, freier Speicher, von der Platte geholt und
+      dorthin gelegt, dazu die Zeit, die macOS zum Bereitstellen braucht; je langem Bild das von der Platte Geholte. Viel zurückgeholt in den langsamen Minuten: Speicher. Nichts: Szene zu teuer.
+- [x] **Mechanismus für eine zu langsame Sitzung** (`SlowPlay.swift`, `"whenSlow": true` in `iniSettings`): Lagen drei Minuten unter 85 % des Limits, bekommt die Einstellungsdatei beim
+      nächsten Start einmal die leichteren Werte aus dem Profil, nach einer Kopie, und nur wo der Spieler nichts geändert hat. Zählt auch, wenn der Spieler das Limit selbst gewählt hat.
+      Noch wirkungslos: Kein Profil nutzt ihn. Welche Werte God of War helfen, muss erst gemessen werden.
+- [x] **Hätte er an diesem Abend gegriffen?** Nachgerechnet am 25.12. aus dem Protokoll (60 Minuten in Ruhe gezählt, sie liegen als `tests/StartingValuesTest/god-of-war-1225.log` bei den Tests):
+      | Stelle | Bilder je Minute | Die Regel |
+      |---|---|---|
+      | bis 01:01, auch die Höhle davor | 58 bis 60 | alles gut |
+      | Kampf gegen Thor, ab 01:01:28 | 41, 31, 35, dann 28 bis 54 | nach der dritten langsamen Minute erkannt, **01:04:28** |
+      | Zwischensequenz, 01:21 | 10 im Schnitt der letzten Minute | allein zu kurz, eine Minute reicht nicht |
+      Erkennen heißt: Der nächste Start setzt leichtere Werte, im laufenden Spiel ändert sich nichts. Für Thomas wäre auch dann nichts passiert, denn seine Stufen hat er selbst gewählt, und das Profil nennt noch keine Werte.
+      Beim Nachrechnen fielen vier Lücken auf, alle behoben:
+      - Startete Steam zwischen zwei Sitzungen, legte es das Protokoll ab 8 MB zur Seite, und der Abend war verloren. So geschah es hier wirklich. Die Marke kennt jetzt ihre Datei (`GameLog.session`), auch für die gelernte Bildgrenze.
+      - Wurde der Mac heiß oder ging er in den Stromsparmodus, galt die ganze Sitzung nicht. Dabei heizen gerade die schweren Szenen. Jetzt zählen die Minuten davor.
+      - Drei langsame Minuten, über den Abend verstreut, sind Ladezeiten. Sie zählen nur noch innerhalb von zehn Minuten.
+      - Ein kurzer Blick ins Menü löschte den Befund, und ein Mittel ohne Wirkung galt als verbraucht. Jetzt nehmen erst zehn gute Minuten ihn zurück, und mehrere Mittel sind Stufen: nach jeder langsamen Sitzung eine.
+- [x] **Selbst gewählte Stufen bleiben, auch nach einer langsamen Sitzung** (entschieden von Heinzel, 25.12., nach Thomas' Linie: Automatik ohne Gebastel, aber nie über seinen Kopf hinweg). So ist es gebaut.
+- [x] **Drei Spuren aus Spielerberichten geprüft** (Heinzel, 25.12.; MacGamingDB mit acht Berichten, AppleGamingWiki; ohne Spielstart, Probe in `docs/probes/f16c`). Keine erklärt die 6 Bilder:
+      | Spur | Befund |
+      |---|---|
+      | F16C | Läuft richtig: alle 65.536 Halbwerte stimmen, auf macOS und in unserem Wine. Lesen (`vcvtph2ps`) 0,3 bis 0,7 ns je Befehl, schnell. Zurückschreiben (`vcvtps2ph`) 6,6 ns, also langsam, aber im Spiel gibt es davon nur vier Stellen. Alle 15 Stellen zusammen: drei kleine Umrechner und zwölf in Rechenschleifen, die nach dem Hall-Effekt der Tonmischung aussehen (Wwise, `AkHalfPrecisionConvolutionEngine` steht im Programm) |
+      | AVX | Ist an, auch an diesem Abend: Die Sitzung begann um 00:19:36 mit „AVX on“, und ohne AVX2 startet das Spiel nicht. Der Bericht über besseren Ton stammt von CrossOver, wo man AVX erst einschalten muss |
+      | MSync | Ist an, für jedes Spiel und an diesem Abend („msync: up and running“ zu Beginn derselben Sitzung) |
+      Der Hall kostet im Nachbau (4 Sekunden, 6 Kanäle) 0,5 von 21,3 ms je Tonblock, mit und ohne F16C. Das Knattern erklärt er damit nicht, die Vermutung bleibt der knappe Puffer von 42,7 ms.
+      Von Einbrüchen auf 6 Bilder berichtet niemand. Ein Spieler mit M4 Pro und 24 GB nennt 1920×1080 auf „High“ ohne Ruckeln, eine Bildrate nennt er nicht.
+- [x] **Dabei gefunden und behoben: Ein Absturz konnte God of War für immer aussperren.** Nach einem Absturz mit „illegal instruction“ nimmt Nightforge dem Spiel AVX weg und merkt sich das, bevor es geholfen hat.
+      God of War lehnt dann jeden Start ab. Jetzt behält ein Spiel AVX, das selbst sagt, dass es ohne nicht läuft (`AVXNeed`, gelesen nur in diesem Fall, 19 ms, nie bei Anti-Cheat). Bei jedem anderen Spiel kommt AVX
+      zurück, wenn ohne AVX kein Weg ein Bild brachte (`Learned.withAVXBack`). `StartRecipeTest`. Im Spiel nicht gesehen, auf Thomas' Mac war kein Spiel so gemerkt.
+- [ ] (später) Beginnt ein Abend gleich in der schweren Szene und bleibt mehr als die Hälfte der Minuten unter 57, halbiert `FramePacing` ein automatisches Limit von 60 beim nächsten Start auf 30, ehe leichtere Werte eine Chance
+      hatten. Erst mit gemessenen Werten im Profil lohnt die Reihenfolge „erst leichter, dann halbieren“.
+- [x] **Die Richtigstellung nahm jedem D3DMetal-Spiel seinen Shader-Cache** (gefunden und behoben in der Nacht zum 25.12., eingespielt war `8b814e86`). God of War am Titelbild, `fps=0`, je 60 Sekunden:
+      ohne Richtigstellung 264.412 und 260.444 Shader aus dem Cache in je rund 0,4 ms, längstes Bild 106 und 124 ms. Mit ihr nur 9.097 und 33.442 Shader, je 26 und 7 ms, längstes Bild 3.389 und 855 ms,
+      und im Bild stand „Shader werden kompiliert … (6 %)“. Ursache: `d3dmetal-memory.m` holte sich das Metal-Gerät beim Laden. D3DMetal nennt Metal den Cache des Spiels aber erst in `DXGIFactory`
+      (`MTLSetShaderCachePath`, gleich danach das Gerät), und das gilt nur vor dem ersten Gerät. Die Shader landeten in `io.github.lordhayne.nightforge.game/com.apple.metal` (270 MB), der Cache des Spiels
+      (2 GB) blieb liegen und ist heil. Behoben: Das Gerät kommt erst, wenn das Spiel nach dem Speicher fragt. `D3DMetalMemoryTest` prüft es und schlägt mit dem alten Code an.
+- [x] **Gemessen, ohne einen Spielstand zu laden** (25.12. nachts, eingespielt `41b38185`, MacBook-Bildschirm, `fps=0`, kein Compiler nebenher). Am Titelbild kostet und bringt die Richtigstellung nichts:
+      | 60 Sekunden | Bilder | 99,9 % unter | längstes | Grafikspeicher von Budget |
+      |---|---|---|---|---|
+      | an | 5.099 und 5.164 | 20 und 34 ms | 100 und 108 ms | 6.237 von 13.056 MB |
+      | aus | 5.090 | 21 ms | 113 ms | 6.237 MB |
+      Hogwarts Legacy: 2.893 Bilder mit, 2.900 ohne, GPU je 8,1 ms, Startbild gleich scharf. Das ist nur das Startbild: Ob Texturen in der Spielwelt länger unscharf bleiben, sieht man erst beim Spielen.
+      Deliver Us Mars fragt nie nach dem Speicher, dort greift sie nicht. Elf Spielstände danach Byte für Byte gleich, `settings.ini` zurückgelegt (das Spiel schreibt Fensterlage und Größe selbst um).
+- [ ] **Die schwere Stelle, wenn Thomas dort weiterspielt:** Die Messung läuft im normalen Spiel mit und schreibt Speicher und Nachladen in `wine.log`. Danach entscheiden, ob Speicher oder Szene.
+      Ist es die Szene: erledigt am 27.12., es ist die Tessellation (Abschnitt „God of War bricht in großen Szenen ein“).
+      Die dynamische Auflösung des Spiels (`DynamicScalingMode`) ist kein Mittel: Am Titelbild blieb die GPU-Zeit mit und ohne sie gleich (15,5 und 15,4 ms, 24.12.), und sie stellt den Bildaufbau auf „Dynamic“ um. Der Eintrag `claude/grafikstufe-eintrag-04`
+      („High“, auch das Licht) hat nach diesem Abend zu wenig Reserve und geht so nicht auf `main`.
+- [x] Das Knattern mitgemessen, am MacBook in Stereo (Abschnitt „God of War am TCL“). Am Fernseher mit 6 Kanälen steht die Messung noch aus.
+
+## Spiele im Fenster 1024×768 am Fernseher (24.12. 21:33 und 21:36, eingespielt e6064e0f)
+
+God of War und Hogwarts Legacy standen klein oben links, die Menüleiste war zu sehen. Behoben auf `claude/vollbild-sitzung-04`, eingespielt am 24.12. 21:51 (54bc4b48) und am Fernseher bestätigt.
+
+- [x] **Ursache: Nightforge hielt eine alte Wine-Sitzung für frisch.** Wine merkt sich die Bildschirme, mit denen seine Sitzung beginnt. 21:30:53 weckte die erste Eingabe
+      Steam, nur das MacBook war da. 21:31:07 kam der Fernseher, 21:31:11 mit 4K. Erst 21:31:23, nach der langen Pause von 30 s, sah Nightforge die Sitzung zum ersten Mal und
+      schrieb ihr den Fernseher zu. Beim Spielstart fehlte deshalb der Neustart „the screens changed since the session began“, der um 16:28 noch kam. Die Prüfung ist vom 1.11.,
+      getroffen hat es erst, seit Steam mit der ersten Eingabe aufwacht (`ReturnWatch`, f3f53566): Auch 4ce468e9 hat den Fehler. Behoben: `GameDisplay.wineSessionBegins`
+      hält die Bildschirme beim Start der Sitzung fest, die Zeile „Wine session begins“ nennt sie. Warum Wine dann gerade 1024×768 nimmt, ist nicht im Einzelnen gezeigt.
+- [x] **Hogwarts bekam die Bildgröße nie** (1512×982 stand noch als bestätigt darin): gesucht wurde unter `users/<Name>`, ein mit winecx begonnenes Prefix hat nur
+      `users/crossover`. Behoben (`SaveTransfer.Places.ofGames`), im Protokoll vom 25.12. 04:18: „Full screen GameUserSettings.ini: 1512×982“, danach das Bild auf dem ganzen Schirm.
+- [x] **Dieselbe falsche Annahme bei Spielständen und Profil-Dateien** (`claude/dateien-rest-04`, 25.12.). `SaveTransfer.Places` findet den Ordner der Spiele jetzt selbst, damit stimmen
+      `applyIniSettings`, `applyFileEdits`, das Übertragen von Spielständen und Unreals Treiberwarnung vor dem ersten Start (`unrealUserConfigs`, dieselbe Falle, stand nicht auf der Liste).
+      - **Link:** Alte Prefixe haben `crossover` als Link auf den Ordner des Spielers. Der Pfad über den Link hätte geschadet: Das Auflisten fand darüber null Dateien, ein voller
+        Speicherordner galt als leer. Nightforge nimmt deshalb den Ordner hinter dem Link.
+      - **Zwei echte Ordner:** Die Spiele nutzen `crossover`. Der andere entsteht vor allem durch Nightforge selbst: Bis 0.3.7 legte es beim Wechsel zur Windows-Version
+        Stände dort ab, wo kein Spiel sie sucht, und nach neueren Windows-Ständen fragte es nie. Verloren ging dabei nichts, es waren Kopien der Mac-Stände. Auf Thomas' Mac gibt es keinen solchen Ordner.
+      - **Nachholen:** Hat Nightforge bisher am falschen Ort gesucht, sieht es je Spiel einmal nach, mit denselben Regeln: Nur leere Ordner werden gefüllt, bei neueren Ständen der anderen Version
+        fragt das bekannte Blatt, Ersetztes liegt vorher in `Backups/`. Falsch abgelegte Stände füllen einen Ordner, der auf beiden Seiten leer ist, und bleiben selbst liegen.
+      - **Nebenbei gefunden und behoben:** Ein verlinkter Speicherordner (Stände auf eine andere Platte gelegt) galt als leer und bekam die Stände der anderen Version dazwischen. Ein Benutzerordner,
+        der aus dem Prefix hinausführt, galt als innen, solange sein Ende noch fehlte.
+      - Tests: `SaveTransferEdgeTest` (sieben Arten von Prefix), `ProfileFilesTest`, `D3DMetalTest`; mit dem alten Verhalten rot.
+- [ ] (ansehen) Live: Ein Spiel mit Mac- und Windows-Version starten, das schon einmal lief. Sind die Stände der anderen Version neuer, fragt das Blatt „Mit welchem Spielstand willst du weiterspielen?“ einmal.
+      Danach muss die gewählte Version ihren Stand zeigen; der ersetzte liegt in `Backups/<Spiel>-saves-<Zeit>/`.
+- [ ] (ansehen) Nach dem Einspielen am Fernseher: Nightforge mit ausgeschaltetem Fernseher offen lassen, Eingabe, Fernseher an, Spiel starten. Im Protokoll muss vor dem Spiel
+      „the screens changed since the session began“ stehen und das Spiel den ganzen Bildschirm füllen.
+- [ ] (später) Beginnt die Wine-Sitzung bei schlafendem Bildschirm („screens none“, so am 25.12. um 08:49 nach dem Einspielen), kommt vor dem ersten Spiel eine frische, und dieser Start wartet einmal auf Steam.
+      Schneller wäre der Neustart, sobald die Bildschirme aufwachen und kein Spiel läuft. Anfang: `GameDisplay.observeWineSession`.
+
+## Fernsehabend mit `54bc4b48` (24.12. ab 21:51 bis 25.12. 01:25), aus dem Protokoll
+
+Was das Protokoll zeigt. Wie es aussah und klang, sagt nur Thomas.
+
+- [x] **Spiele füllen den Fernseher:** God of War zweimal und Hogwarts Legacy mit einem Fenster von 1920×1080 auf 1920×1080 (vorher 1024×768).
+- [x] **4K kommt vor der Eröffnung und ohne Frage**, dreimal: „the signal is the same as before“. Beim Beenden ist das alte Bild zurück, auch das Dock.
+- [x] **Eröffnung auf dem Fernseher** nach 3,0 bis 3,1 Sekunden, dreimal, sobald das Bild steht.
+- [x] **Die Seite, die God of War öffnet, wartet im Menü des Spiels**, zweimal, der Browser kam nicht davor.
+- [x] **Menü im Spiel mit dem Controller:** geöffnet, zurück, „Spiel beenden“ mit Nachfrage. Danach Nightforge über das Ein/Aus-Menü beendet, davor einmal darüber neu gestartet.
+- [ ] (ansehen) **Start bei schlafendem Bildschirm** (22:24, niemand am Mac): 4K schlug fehl und wurde nicht nachgeholt, die Eröffnung lief im Dunkeln. Um 00:19 stand noch 1080p da, erst
+      „Nightforge neu starten“ half. Gebaut am 25.12.: Beides wartet, bis der Bildschirm wach und entsperrt ist (Abschnitt „Fernsehrunde am neuen Fernseher“).
+- **God of War ruckelt in der Höhle mit den Lagerfeuern** (15 bis 20 Bilder, Zwischensequenz danach etwa 6): Speicherangaben richtiggestellt und eingebaut, ob es daran lag, zeigen erst die
+      Messstarts (Abschnitt „God of War bricht in großen Szenen ein“ oben).
+
+## Fernsehrunde am neuen Fernseher (Thomas 24.12., ab 15:51, eingespielt 5597ac6b)
+
+Der Konsolenmodus kam sofort und „sieht vom feinsten aus“ (15:54). Seine Befunde, mit der Ursache aus dem Quelltext:
+
+- [ ] (ansehen) **Startseite: „Einstellungen“ und „Ein/Aus“ oben sind erst zu sehen, wenn die Markierung dort steht.** So war es gebaut: `ConsoleSurface.toolsShow` gab der
+      Kopfzeile mit Controller im Ruhezustand gar nichts. Vorbereitet: `ConsoleSurface.tools`, im Ruhezustand halb sichtbar, voll bei Markierung und mit der Maus. Dieselbe
+      Regel gilt für die Filter und die Suche oben rechts in der Bibliothek (Heinzel, 24.12. 15:56: einheitlich im ganzen Konsolenmodus).
+- [ ] (ansehen) **Das lange Drücken steht nirgends.** Die Zeile unten hat die Fassung mit „Halten: …“, der Konsolenmodus nahm aber immer die kurze. Vorbereitet: „Optionen · Halten:
+      Schnellmenü“, „Ein/Aus · Halten: Einstellungen“ und in der Bibliothek „Halten: A–Z“, der Teil mit dem Halten leiser. Reicht der Platz nicht, bleibt die kurze Fassung.
+- [ ] (ansehen) Beides am Fernseher ansehen: Ist die Zeile unten noch ruhig genug, und stören die zwei Knöpfe das Bild der Startseite nicht?
+- [ ] (ansehen) **Bester Bildmodus von selbst** (Thomas 16:02: findet die Auflösung des Fernsehers am Mac nicht; Heinzel: im Konsolenmodus soll Nightforge sie wählen, ohne neuen Schalter).
+      Um 15:52 war über den Denon nur 1080p wählbar, seit 15:57 auch 4K mit 60 Hz. Ab 16:01 ging zwar ein 4K-Signal hinaus, das Bild darin hatte aber 1920×1080 Pixel (Faktor 1).
+      Vorbereitet in `TVPicture.swift`: 4K im Maß von 1920×1080, 60 Hz, direkt am Fernseher 120 vor 144. Vor der Eröffnung, nie im laufenden Spiel, nur für Nightforges Laufzeit
+      (`forAppOnly`), beim Verlassen zurück. Je Fernseher und Bild einmal „Siehst du das Bild?“, ohne Antwort ist nach 20 Sekunden das alte zurück und das nächstbeste kommt dran. Ein klares „Altes Bild“ gilt für immer, eine verpasste Frage nur bis zum nächsten Start.
+      Reißt die Verbindung beim Umschalten zweimal ab (der Denon brauchte heute 10 bis 20 Sekunden), ruht das Bild bis zum nächsten Start.
+      Ausweg: `console.tvPicture` = false.
+      - Am Fernseher prüfen: Wechsel vor der Eröffnung, Frage mit A, mit B und ohne Antwort, Konsolenmodus aus, Nightforge beendet, Nightforge hart beendet, Kabel ab während des
+        Wechsels, Ton über HDMI danach, Steam-Neustart beim nächsten Spiel (Wines Sitzung kennt die alte Bildgröße in Pixeln), MetalFX an, Direct.
+      - **HDR bleibt, wie es in macOS steht.** Einen öffentlichen Aufruf zum Schalten gibt es nicht, und erzwingen darf Nightforge es nicht: Thomas 16:06 „Bild sieht sehr blass aus“, HDR war an.
+- [ ] (ansehen) **Zweite Runde mit `ba651a0d`** (eingespielt 16:26, Befunde Thomas 16:28 bis 16:30). Behebungen gebaut am 24.12. ab 17:11, Reihen grün, am Fernseher noch nicht gesehen:
+      - 4K kam um 16:26:45 an, die Frage blieb ohne Antwort, 16:27:19 war das alte Bild zurück. Das Signal zum Fernseher war vorher und nachher gleich (3840×2160, 60 Hz),
+        schwarz werden konnte nichts. `TVSignal` liest es, die Frage kommt nur noch, wenn es sich ändert oder nicht lesbar ist.
+      - Eröffnung lief auf dem Mac-Bildschirm: Sie wartet jetzt auf Fernseher, Bildwechsel und Antwort und läuft auch, wenn der Fernseher später dazukommt.
+      - **Eröffnung erst, wenn wirklich ein Bild da ist** (Thomas 18:39, Fernseher und Monitor). Gebaut am 24.12. abends, Reihe `ScreenSteadyTest`, am Fernseher noch nicht gesehen.
+        Der Mac erfährt nicht, wann der Fernseher etwas zeigt. Er sieht nur, wann ein Bildschirm kommt, geht oder ein anderes Signal bekommt (Bildgröße, Takt, HDR). `ScreenSteady` wartet
+        deshalb im Dunkeln, bis das eine Weile ausbleibt: 8 Sekunden am Fernseher, 11 nach dem Verbinden, am Monitor 3 und 4. Je Bildschirm lernt es dazu (`tvSettings`, die letzten fünf): wie lange er weg war und
+        wie lange nach einer Änderung noch eine kam. Für den Denon von heute (43 Sekunden weg, HDR rund 10 Sekunden später) wären das 12 bis 15 Sekunden Ruhe, höchstens werden es 20.
+        Bleibt das Signal beim Wechsel auf 4K gleich, wartet nichts. Wer eine Taste drückt, ist sofort auf der Seite. Nach 80 Sekunden läuft das Licht in jedem Fall.
+        Die Frage „Siehst du das Bild?“ zählt ihre 20 Sekunden erst ab dann, die Meldung zum Konsolenmodus kommt erst nach der Eröffnung.
+      - Am Fernseher prüfen: Kabel ab und an, Receiver aus und an, Wechsel von 1080p auf 4K. Im Protokoll steht „Opening: the light set out after …“ mit der Ruhe davor.
+        Kommt das Licht noch zu früh, stimmt die Grundruhe nicht (geschätzt nach dem Abstand von rund 10 Sekunden zwischen Verbinden und HDR).
+      - Kreis „Zu den Spielen“ tat nichts: Der Hinweis fragte nur nach einer gemerkten Markierung, die Taste auch, ob es sie noch gibt. Beide fragen jetzt dasselbe (`PadFocus.stands`).
+        Dass der von selbst geschlossene Bilddialog sie hinterließ, ist Vermutung.
+      - God of War fiel aus dem Vollbild: Größe und Bildschirm stimmten (1920×1080 auf dem DENON, 16:28:55). Das Spiel öffnete eine Seite in Chrome, danach kamen die offenen
+        Systemeinstellungen dreizehnmal von selbst nach vorne, auch nach dem Spielende. Im Konsolenmodus blendet Nightforge so ein Programm beim zweiten Mal aus (`ConsoleFront`, wie ⌘H).
+        Nie ein Spiel, einen Browser, Steam oder Battle.net. Warum sie nach vorne kommen, ist offen: mit offenen Systemeinstellungen nachstellen.
+- [x] **Nightforge arbeitet im Spiel mehr als auf der Startseite**: zwei Ursachen gefunden und behoben. Gegenprobe im eingespielten e6064e0f (24.12. 20:49, God of War): rund 3 % eines Kerns statt 10, kein Dauerlicht mehr.
+      Gemessen 24.12. im Spieletest mit God of War: 18:51 rund 18 % eines Kerns, 19:50 noch rund 10 %, auf der Startseite in Ruhe 0.
+      1. Der Abgleich der Prozessliste mit den Spielen (`docs/AUDIT-0.4-LEISTUNG.md`, B0).
+      2. Beide Lichter der Seite hinter dem Spiel liefen weiter, obwohl sie als verdeckt gemeldet war („The page behind the game is covered“, 19:49:38): das Atmen der
+         Lichtnaht und der Gleiter unter dem Namen, der nur durchsichtig war. SwiftUI beendet eine Endlos-Animation nicht, nur weil ihr Wert ohne Animation gesetzt wird.
+         In Ruhe gibt es die beiden bewegten Bilder jetzt nicht mehr. `RestingLightTest` misst die Rechenzeit: vorher 2,3 und 1,9 % eines Kerns in Ruhe, jetzt 0.
+      Vom Rest gehört rund die Hälfte zum Spieletest selbst (`GameTestRun.processes`, `CrashSigns.found`), in einem normalen Spiel fällt er weg.
+- [ ] **God of War am TCL: erst kein Ton, dann nur leises Knattern, dann leise** (Thomas 24.12. 16:35, 16:44, 16:55). Nur lesend untersucht am 24.12. abends, Zweig `claude/gow-ton-04`.
+      Ein sicherer Fehler von Nightforge oder unserem Wine, der das erklärt, ist nicht gefunden. Nichts gebaut.
+      - **Kein Ton:** Alle drei Starts (16:28, 16:34, 16:38) liefen mit 8 Kanälen, vor der richtigen Zuordnung um 16:42:57. Das Spiel gab dabei Ton aus: macOS zählte 66, 98 und 45 Sekunden ohne
+        einen einzigen stillen Block (Zähler `num_continuous_nonzero_io_cycles`, nach seinem Namen gedeutet), auch mit den Systemeinstellungen vorne.
+        Stummschalten im Hintergrund scheidet damit aus. Der Ton ging also hinter Wine verloren oder kam aus falschen Boxen.
+      - **macOS hat die Zuordnung nicht vergessen:** Es speichert sie je Kennung des DENON, und die enthält die Bildgröße des Fernsehers dahinter. Gespeichert sind zwei Einträge mit derselben
+        Zuordnung (Ls Rs L R LFE C, 6 Kanäle): 160×90 cm von früher und 121×68 cm, die Kennung vom 24.12. Neuer Fernseher, neue Kennung, neue Zuordnung. Für 8 Kanäle ist nichts gespeichert,
+        dort gilt die Zuordnung nicht. Merken: Der DENON muss in macOS auf 6 Kanälen stehen.
+      - **8 Kanäle und unser Wine:** Es meldet dem Spiel das alte „7.1 wide“ (0xFF). Offline gerechnet kommen Kanal 7 und 8 dann nirgends an, vorne, Mitte und Tiefton schon. Allein erklärt das
+        „kein Ton“ nicht. Behoben in `winecx-winecoreaudio-home-theater-71.patch` (alle 8 kommen an), gebaut, nicht eingespielt.
+      - **Knattern (6 Kanäle, ab 16:43):** kein Mischer, kein Umrechnen, Verstärkung 1. macOS meldet im Spiel keine Aussetzer, auch nicht in den 17 Minuten ab 16:52, und zählte zuletzt 12 Minuten
+        ohne einen leeren Block. Offen bleibt eine Lücke mitten im Block: `ca_render_cb` füllt sie still mit Stille auf und schreibt nichts ins Protokoll. Möglich ist sie, weil Wine das Spiel nach einer
+        eigenen Uhr weckt (alle 10,67 ms, Puffer mindestens 32 ms) und nicht nach dem Takt des Geräts. Gemessen ist sie nicht.
+      - **Leise (16:55):** kommt aus dem Spiel. Der Ausgang blieb offen und gleich, und Wine kann nicht leiser machen: Es setzt die Lautstärke nur am Gerät und nur im Bereich `global`; die eingebauten
+        Lautsprecher haben dort keine, HDMI hat gar keine. Das Spiel kennt `Loudness` (Quiet, Balanced, Loud), `VoiceBoost`, `HeadphoneMode`, `AudioPanning`, `CenterPanDialogue` und die Klangprofile
+        Nacht, Soundbar, Kopfhörer, Heimkino.
+      - **`userpreferences` hilft nicht:** Die Datei ist seit 01:07 unverändert, Byte für Byte gleich der Kopie, obwohl das Spiel um 17:00 bis 17:09 Spielstände schrieb. Die Umstellung von 16:55 steht
+        nicht darin. Auch `settings.ini` im Spielordner nennt keinen Ton.
+      - **Der Vergleich mit YouTube und Valheim belegt weniger als gedacht:** Beide geben Stereo aus und prüfen nur die zwei vorderen Boxen. Valheim war zudem die Mac-Version, nicht Wine.
+      - **Öffentlich:** Spieler berichten zu diesem Spiel dasselbe, Knacken, leise, kein Ton, vor allem auf dem Steam Deck, bis August 2025 ohne bestätigte Lösung (Steam-Forum 2322010, „Audio Issues“).
+        Einzelne nennen als Abhilfe: Mono an und wieder aus, Lautstärke des Controllers auf 0, `VoiceBoost`. Die Behauptung dort, ohne die Prozessorbefehle FMA knacke der Ton, trifft uns nicht: Mit
+        `ROSETTA_ADVERTISE_AVX=1` meldet Rosetta AVX2, FMA und F16C, 4,8 Millionen FMA-Ergebnisse stimmten bitgenau (eigene Probe), und die Steam-Sitzung lief mit AVX.
+        Santa Monicas Versionshinweise ließen sich nicht lesen (403); laut Suchtreffer behob Patch 2 bei Surround einen Fehler „zu leise oder zu laut“.
+      - **Gemessen am MacBook (25.12. 05:02, Titelbild, 80 Sekunden, Stereo, 48 kHz):** Das Spiel füllt alle 21,3 ms einen Block und verlangt nur 42,7 ms Puffer. Zwei Lücken, bei 2,6 s (60 ms) und
+        bei 9,2 s (46 ms), beide zusammen mit einem langen Bild von 50 bis 54 ms; danach 70 Sekunden keine. Es knattert dort also nicht dauernd. Der Puffer ist aber knapp: Stockt das Spiel länger als
+        rund 40 ms, fehlt Ton. In einer Szene mit 6 Bildern je Sekunde wäre das oft der Fall. **Vermutung:** Knattern und Einbrüche haben dieselbe Ursache. Belegt ist es nicht.
+      - **Zu klären am Fernseher:** eine Minute mit Tonprotokoll, wenn es knattert. Anleitung und Leseskript im Notizordner, `ton/MESSUNG-GOW-TON.md` und `ton/tonprotokoll.py` (rechnet Lücken aus, die
+        Wine nicht meldet). Lücken: dann einen größeren Puffer in unserem `winecoreaudio` bauen. Keine Lücken: nichts an Wine ändern.
+      - **27.12. 20:26: Die Stimme kommt von rechts hinten** (Thomas). Am Mac ist nichts verändert: 6 Kanäle, 48 kHz, seine Zuordnung Ls Rs L R LFE C, das Spiel gibt sie direkt aus, die HDMI-Tonverbindung steht seit 20:20:33.
+        **Vermutung:** Die Kanäle kommen am DENON einmal in der üblichen Reihenfolge an (L R LFE C Ls Rs) und einmal um zwei verschoben. Am 23.12. waren sie verschoben, dafür stimmt die Zuordnung; heute liegt die Mitte auf Kanal 6, und
+        der ist in der üblichen Reihenfolge rechts hinten. macOS hat nichts zurückgesetzt (gelesen 20:27 und 20:33). Es öffnet den DENON beim Anstecken mit 8 Kanälen und stellt 0,1 s später auf 6; ob ein Hin und Her
+        zwischen 8 und 6 die Reihenfolge richtet, prüft Thomas nach dem Spielen. Erkennen kann Nightforge die Verschiebung nicht, der Mac meldet an guten und schlechten Tagen dasselbe. Dann landet vorne links im Tieftöner, das könnte auch „leise und nur Knattern“ vom 24.12. sein. Nicht belegt, bei Thomas angefragt.
+      - **Gefragt bei Thomas:** was um 16:55 umgestellt wurde und was dort jetzt steht; ob im Audio-MIDI-Setup der Testton jeder der sechs Boxen aus der richtigen Box kommt.
+- [x] **Wine verlängert die Namen getrennter Tongeräte bei jedem Start** (gefunden und behoben 25.12., `SoundDeviceNames`). Jedes Programm, das Ton öffnet, setzt um den gespeicherten Namen noch einmal
+      „Speakers (…)“: beim Astro A50 775-mal, 10.000 Zeichen, beim ASUS-Monitor 750-mal. Verbundene Geräte haben ihren richtigen Namen. In Wine 11.0 selbst und in unseren Patches kommt das nicht vor, es
+      ist CrossOvers Fassung. **God of War fragt diese Namen ab** (Tonprotokoll 25.12. 05:02), und Wine warnt dabei zwölfmal: „Returned name exceeds length limit of some broken apps/libs, might crash“.
+      Abgestürzt ist dabei nichts. **Behebung:** Ist Steam angemeldet und läuft kein Spiel, nimmt Nightforge Namen mit mehr als acht Stufen aus der Registry (ein `regedit` für alle, sonst keines).
+      Wine lässt das Gerät dann aus und schreibt den Namen richtig, wenn es wieder verbunden ist; die Kennung des Geräts bleibt. In einem eigenen Prefix mit den echten Einträgen gezeigt: zehn Namen weg,
+      zwei weitere Programmstarts brachten keinen zurück, Lautsprecher und Mikrofon des MacBooks blieben richtig. Eingespielt am 25.12. 05:38 (`687122ee`): zehn Namen
+      gelöscht, nur Lautsprecher und Mikrofon des MacBooks stehen noch da, beide richtig. Ein Gerät, das danach wieder verbunden wird, ist noch nicht live gesehen (der DENON, sobald der Fernseher an ist).
+- [ ] **God of War steht rund 100 ms, Bild und Ton, sobald es seine PlayStation-Seite öffnet** (24.12. abends, einmal je Start). In allen vier Starts des Spieletests ab 19:52 meldete
+      macOS einmal, dass der Ton nicht rechtzeitig kam (39 bis 122 ms statt 11), und an derselben Stelle steht im Protokoll „wants to open a page“ (die Zeile hat keine eigene Uhrzeit, die Nachbarzeilen schon).
+      In drei Starts kam innerhalb einer Sekunde ein langes Bild von 103 bis 117 ms dazu. Meist ist das vor dem ersten Ton und nicht zu hören, um 19:53:28 lief schon Ton. Das ist eine Lücke,
+      kein dauerndes Knattern: Am TCL stand die Meldung je Start auch nur einmal, vor dem ersten Ton.
+      - Wahrscheinlicher Grund: Wine startet ein Programm mit `fork()` (`spawn_process` in ntdll). Eigene Probe mit 8 GB belegtem Speicher: Ein Tonfaden im selben Prozess stand dabei 43 ms,
+        mit `posix_spawn` 3 ms wie in Ruhe. Im Spiel selbst nicht nachgewiesen.
+      - Nicht gebaut: Das ist der Programmstart von Wine in `ntdll.so`, für jedes Spiel und für Steam. Ein Patch auf `posix_spawn` braucht eigene Live-Runden, eher nach 0.4.0.
+- [ ] (später) **Ton-Einrichtung je Fernseher.** Entschieden am 25.12. (Heinzel, Thomas überließ ihm die Punkte): Nightforge stellt sie selbst richtig, am DENON 6 Kanäle.
+  Gebaut wird erst, wenn am Fernseher gezeigt ist, warum er zwischen 8 und 6 springt und ob er nach dem Neuverbinden mit 6 kommt. Seit dem 24.12. abends merkt sich macOS
+  die Einrichtung selbst, je Kennung des DENON samt Fernseher (siehe oben).
+- [ ] (ansehen) **„Siehst du das Bild?“ zu oft** (Thomas 16:47: „Jedes Mal die Meldung … macht wenig Sinn.“). Laut Protokoll zweimal, jeweils nach einem Start von Nightforge: 16:26 ohne Antwort, 16:46 mit Ja.
+      Das Ja ist je Bildschirm gespeichert (`tvSettings`, Kennung aus der EDID). Mit `TVSignal` entfällt die Frage bei gleichem Signal. Am Fernseher prüfen: nach Spiel, Schlaf und Neuverbinden keine Frage.
+- [x] **Start bei schlafenden Bildschirmen: kein 4K, die Eröffnung lief ins Dunkle** (`54bc4b48`, um 22:24 eingespielt, niemand am Mac). `wine.log`: „TV layout on on DENON-AVR“,
+      „1920×1080 at 60 Hz stays, macOS didn't change it to 3840×2160 at 60 Hz“, „the light set out after 10.7 s“, und die Wine-Sitzung von 22:24:19 begann mit leerer Bildschirmliste.
+      Um 00:19 stand es noch auf 1080p, erst „Restart Nightforge“ brachte 4K. Gebaut am 25.12. (`claude/konsole-rest-04`): Bei Bildschirmruhe stellt Nightforge nichts um. Melden sich die
+      Bildschirme zurück, folgen einmal Platz, Bild und Eröffnung, die Eröffnung nicht nach einem Spiel und nichts ohne Konsolenmodus. Lehnt macOS bei wachem Bildschirm ab, ein zweiter
+      Versuch nach 5 Sekunden, dann Ruhe, bis ein Bildschirm neu verbunden wird oder zum nächsten Start. Liegt der Sperrbildschirm davor, warten beide bis zum Entsperren. **Am Fernseher noch nicht gesehen:** bei schlafenden Bildschirmen starten lassen, aufwecken; im Protokoll steht
+      erst „the screens are off, it waits for them“, dann der Wechsel. Ob `CGDisplayIsAsleep` und die Aufwach-Meldung am Denon so kommen, ist nur dort zu sehen.
+- [x] **Kurze Läufe nehmen dem Grafikweg das „bewährt“:** Zwei Tonproben von God of War, nicht über Nightforge beendet, und das Protokoll sagt um 16:48 „its way isn't proven any more“.
+      Behoben mit `HandsWatch`: War der Spieler an Taste, Maus oder Pad, zählt ein kurzer Lauf erst beim vierten Mal in Folge gegen einen bewährten Weg.
+- [x] **Leichte Ruckler in God of War am TCL** (Thomas 24.12. 16:57): Kein Fehler von Nightforge. Ein Messskript der Fernsehrunde fragte alle 10 Sekunden die Bildschirme ab, dabei stand das Bild
+      meist 130 bis 200 ms, einmal 406 ms. Beendet um 16:58:14, danach je Minute 59,5, 59,8 und 60,0 FPS, längstes Bild 27, 27 und 20 ms. `TVSignal` liest dieselben Einträge: nie im laufenden Spiel.
+      In den acht Minuten danach 59,9 bis 60,0 FPS, längstes Bild 19 bis 34 ms, einmal 126 ms (Ursache unbekannt).
+- [ ] **God of War bei 4K im Maß 1920×1080: Direct oder Composited?** Von außen nicht zu klären, solange das MacBook offen ist: WindowServer mit Spiel im Median 64 ms je Sekunde, ohne Spiel 40
+      (24.12. 17:07 bis 17:10). Mit `gameTest.directLook` messen steht es im Protokoll, Thomas hat das auf später verschoben (24.12. 17:13).
+- [ ] **Blasses Bild am TCL** (Thomas 16:06 und 16:12: HDR an oder aus ändert kaum etwas). Ohne Fernseher ausgewertet am 24.12. abends: Nightforge und die Spiele sind es nicht, offen ist der Fernseher.
+      **Belegt, aus dem Systemprotokoll von macOS** (es nennt jede Umschaltung im Klartext, hebt sie aber nur etwa einen Tag auf; `leitung.sh` im Notizordner `fernseher-neu/`):
+
+      | Zeit (24.12.) | Signal zum Denon | Farbformat | Wertebereich | Farbraum | Kennlinie |
+      |---|---|---|---|---|---|
+      | 15:50:57 | 1080p, 60 Hz | YCbCr 4:4:4, 10 Bit | begrenzt | BT.709 | SDR |
+      | 15:57:30, 15:58:22, 16:07:00 bis 16:07:43 | 4K, 60 Hz | YCbCr 4:4:4, 8 Bit | begrenzt | BT.709 | SDR |
+      | 15:58:55 | 1080p, 120 Hz | YCbCr 4:4:4, 10 Bit | begrenzt | BT.709 | SDR |
+      | 15:59:03 bis 16:01:14 | 1080p, 120 Hz | YCbCr 4:4:4, 10 Bit | begrenzt | BT.2020 | PQ (HDR an) |
+      | 16:01:14 bis 16:07:00, seit 16:07:43 | 4K, 60 Hz | YCbCr 4:2:0, 10 Bit | begrenzt | BT.2020 | PQ (HDR an) |
+
+      - Alle Werte, die Neuverbindungen und die Liste für den Vergleich nach dem Kabeltausch am 28.12.: `docs/FERNSEHER-VERGLEICH.md`.
+      - Kein Bildmodus lief je mit RGB oder vollem Bereich. „Begrenzt“ ist bei Fernsehern üblich, am TCL ist damit „Automatisch“ oder „Begrenzt“ richtig und „Voll“ falsch.
+      - Felder in `ioreg`: `PixelEncoding` 0 = RGB, 2 = 4:2:2, 3 = 4:4:4; `DynamicRange` 0 = voll, 1 = begrenzt; `EOTF` 0 = SDR, 2 = PQ; `Colorimetry` 1 = BT.709, 7 = BT.2020. Belegt durch die Klartextzeilen, bis auf 4:2:2.
+        In den gespeicherten Bildschirmeinstellungen heißt „begrenzt“ dagegen `Range` 0. `ioreg` listet nur, was möglich wäre; was gerade läuft, steht allein im Systemprotokoll.
+      - Mit HDR setzt macOS normales Weiß auf 200 nit, der Bildschirm meldet 896 nit als Spitze. Alles ohne eigenes HDR nutzt also nur einen kleinen Teil der Helligkeit.
+      - Mit HDR rechnet macOS alle Farben auf BT.2020 um (Farbprofil auf der Platte, 16:07:44). Das ist richtig, solange der Fernseher das Signal als HDR erkennt.
+        Läse er es als gewöhnliches Bild, blieben von der Buntheit 68 bis 90 % (gerechnet: Rot 68, Haut 72, Gold 78, Blau 90).
+      - Ohne HDR baut macOS ein anderes Profil, sein Inhalt ist nicht erhalten. Vermutung: Folgt es den Grundfarben aus der Kennung, wären es 85 bis 92 %; ist es das übliche Fernsehprofil, fehlt nichts.
+      - Die Kennung trägt Namen und Hersteller vom Denon, aber einen Dolby-Vision-Block mit 896 nit. Der stammt vermutlich vom TCL, ein Receiver hat keine eigene Helligkeit.
+
+      - **Leitung hinter dem Denon** (Heinzel 24.12. 20:19: Es ist ein AVR-X2600H, höchstens 18 Gbit/s, dazu alte HDMI-Kabel; neue sind bestellt). An der Tabelle geprüft:
+        Die 18 Gbit/s erklären, warum 4K mit 60 Hz und HDR nur als 4:2:0 kommt. RGB fehlt aber auch bei 1080p mit 60 Hz, wo Platz genug wäre: macOS nimmt am Fernseher YCbCr, nicht aus Platznot.
+        Für das blasse Bild reicht es allein nicht, denn ohne HDR lief 4K als 4:4:4 mit 8 Bit und sah laut Thomas fast gleich aus. Die falsch gelesene Leitung bleibt damit Punkt 1 unten.
+      - **Kein Hinweis an den Spieler** (Heinzel 24.12. 20:49). Ist HDR die Ursache, soll Nightforge im Konsolenmodus selbst das Richtige wählen. Öffentlich geht das nicht, macOS gibt Programmen dafür
+        keinen Aufruf. Entschieden wird erst nach der Runde mit den neuen Kabeln (28.12.). Der Vorschlag mit dem Satz weiter unten ist damit hinfällig.
+      - **Idee daraus, nichts gebaut:** über 18 Gbit/s bei 4K mit 60 Hz lieber ohne HDR. Dann kommt 4:4:4 statt 4:2:0, also schärfere farbige Schrift, und normales Bild verliert nichts. Spiele mit eigenem HDR
+        verlieren es. Öffentlich kann Nightforge HDR nicht schalten und RGB nicht wählen, es bliebe ein Satz an den Spieler. Erst nach der Runde unten entscheiden.
+      - Die Neuverbindungen um 16:08, 16:31 und 16:33 können von den alten Kabeln kommen (Vermutung). Nach dem Kabeltausch das Systemprotokoll noch einmal ansehen; die neuen Kabel ändern
+        nichts an den 18 Gbit/s des Denon, erst ein direkter Weg vom Mac zum TCL bringt 4K mit 120 Hz.
+
+      **Nightforge und die Spiele als Ursache ausgeschlossen:**
+      - Zwischen 15:33 und 16:28 lief kein Spiel, die Meldungen von 16:06 und 16:12 können also keines meinen.
+      - Nightforge war von 16:03:52 bis 16:07:12 beendet, lief dann 16 Sekunden auf dem MacBook und erst ab 16:08:27 wieder. Während HDR aus war (16:07:00 bis 16:07:43), zeigte der Fernseher nur macOS.
+        Der Vergleich war also kurz und ohne Nightforge im Bild. Darum fragt die Runde unten das noch einmal in Ruhe ab.
+      - `tv-1610.jpg` ist eine Bildschirmaufnahme, kein Foto. Sie sagt nichts über den Fernseher, zeigt aber Nightforges Farben richtig (Grund 14/21/28, vorgesehen 15/20/28).
+      - God of War zeigt normales Bild, kein HDR. `settings.ini` kennt keinen HDR-Eintrag; HDR, Helligkeit und Kontrast sind Menüpunkte im Spiel, ihr Wert steht nicht lesbar im Spielstand.
+        Am Fernseher blieb die HDR-Anforderung in allen Läufen bei höchstens 1,2. Gegenprobe Hogwarts Legacy am MacBook um 14:19: sprang auf 16, seine Bildebene war PQ.
+        Die Bildebene von God of War war am MacBook sRGB ohne HDR, ebenso bei REANIMAL, Sandrock, Hydroneer und Wukong. Am Fernseher wurde sie nicht mitgeschrieben.
+
+      **Was bleibt, nach Wahrscheinlichkeit:**
+      1. Einstellung des TCL für diesen Eingang: Bildmodus, HDMI-Schwarzwert auf „Voll“ oder HDR nicht erkannt. Passt als einzige Ursache zu „HDR an oder aus ändert kaum etwas“. Vom Mac aus nicht zu sehen. Gegenbeweis: im Menü ablesen.
+      2. HDR in macOS: 200 von 896 nit. Erklärt nur das Bild mit HDR. Gegenbeweis: dieselbe Tafel ohne HDR.
+      3. Farbprofil von macOS ohne HDR. Erklärt nur das Bild ohne HDR. Gegenbeweis: Profil „sRGB“ wählen.
+      4. Der Denon. Laut Handbuch des AVR-S950H von 2019 lässt sich seine Bildanpassung bei 4K nicht einstellen und steht ab Werk auf „Aus“ (Modell von Thomas nicht geprüft). Gegenbeweis: Kabel direkt in den TCL.
+
+      **Runde am Fernseher, höchstens fünf Minuten, kein Spiel offen.** `testtafel.png` (Notizordner `fernseher-neu/`) zuerst auf dem MacBook ansehen, dann auf den Fernseher ziehen:
+      1. (60 s) Im Bildmenü des TCL drei Dinge ablesen: Bildmodus, HDMI-Schwarzwert (heißt je nach Gerät auch HDMI-Bereich) und ob der Fernseher HDR anzeigt. Steht „Voll“ da: auf „Automatisch“ stellen. Fehlt HDR, obwohl es
+         am Mac an ist: Der Fernseher liest das Signal falsch, dann das HDMI-Format des Eingangs ansehen. Sonst den Bildmodus einmal wechseln. Sieht die Tafel danach aus wie am MacBook, war es das.
+      2. (60 s) Systemeinstellungen › Displays › DENON-AVR: HDR aus, warten, bis das Bild steht. Tafel jetzt richtig: Es war HDR. Genauso blass: HDR ist es nicht.
+      3. (30 s) HDR bleibt aus, Farbprofil auf „sRGB IEC61966-2.1“. Farben kräftiger: Es war das Profil. Kein Unterschied: Das Profil ist es nicht.
+      4. (30 s) Startseite oder YouTube des TCL selbst öffnen. Kräftig: Es liegt am Eingang. Auch blass: Es liegt am Fernseher insgesamt.
+      5. (90 s, nur wenn noch blass) HDMI-Kabel vom Mac direkt in den TCL. Richtig: Es war der Denon. Genauso: Der Denon ist es nicht.
+      Danach HDR und Farbprofil zurückstellen. Am selben Abend `leitung.sh "<Beginn>" "<Ende>"` laufen lassen, dann steht zu jedem Schritt das wirkliche Signal da.
+- [ ] (ansehen) **Bildschirm selbst erkennen** (Thomas 16:12: „Der Monitor oder der Fernseher muss perfekt erkannt werden. Das muss auch smart sein.“)
+      - Vorbereitet: Auflösung und Hz von selbst, nach der Liste von macOS und nie nach Zollgröße oder Name, also auch hinter einem Receiver richtig.
+      - Geht nicht mit öffentlichen Aufrufen (SDK 27.3 durchgesehen): HDR schalten, Farbformat, Wertebereich, Bittiefe. macOS nennt jeden Modus nur einmal, ohne Unterschied in den Farben.
+        Es bleiben private Aufrufe. Ob ein Release sie benutzen darf, entscheidet Thomas.
+      - Auch lesen kann Nightforge Farbformat und Wertebereich nicht verlässlich: `ioreg` nennt nur die möglichen, und das Systemprotokoll gibt macOS nur Programmen mit eigener Erlaubnis und Adminkonto.
+        Öffentlich lesbar sind HDR an oder aus (`NSScreen`) und das Farbprofil. Was am Fernseher eingestellt ist, erfährt kein Programm.
+      - **Vorschlag, nichts gebaut, erst nach der Runde oben:** ein Satz im Konsolenmodus, einmal je Fernseher und nur mit eingeschaltetem HDR, falls Schritt 2 HDR als Ursache zeigt.
+        Vorher: kein Hinweis. Nachher: „Wirkt das Bild blass? Schalte HDR in den Systemeinstellungen unter „Displays“ aus.“ / “Does the picture look pale? Turn off HDR in System Settings, under Displays.”
+        Preis: Spiele mit eigenem HDR (Hogwarts Legacy schaltete es am MacBook von selbst ein) verlieren es am Fernseher.
+        Liegt es am TCL, kein Hinweis in Nightforge, denn erkennen kann es das nicht. Dann ein Satz in den Fragen auf der Webseite:
+        „Blasses Bild am Fernseher? Stell den HDMI-Schwarzwert am Fernseher auf „Automatisch“.“
+        Liegt es am Farbprofil, gibt es einen öffentlichen Aufruf (`ColorSyncDeviceSetCustomProfiles`). Er ändert eine Einstellung von macOS dauerhaft, also nur mit Thomas' Ja.
+- [ ] (ansehen) **Nightforge blieb nach einem Wechsel des Hauptbildschirms auf dem MacBook**, auch nach dem Neustart um 16:07. macOS verschiebt dabei alle Bildschirme, das Fenster liegt danach auf dem
+      MacBook, und `windowMoved` hielt das für den Wunsch des Spielers (`gameDisplayDeclined` = 4). Der Vermerk und seine Folge sind gemessen, der Auslöser ist aus dem Quelltext geschlossen.
+      Vorbereitet: Im Vollbild und direkt nach einem Wechsel des Hauptbildschirms zählt es nicht als Wunsch, im Konsolenmodus kommt das Fenster zurück, und mit „Am Fernseher automatisch“
+      gilt ein alter Vermerk beim Start nicht mehr. Am Fernseher prüfen: In den Systemeinstellungen das MacBook zum Hauptbildschirm machen.
+- [ ] (ansehen) Direkt am Fernseher: 4K mit 120 oder 144 Hz und variable Bildrate. Nightforges Bildgrenze ist dann 60 oder 72, die nächsten Stufen 40 und 30 oder 48 und 36.
+
+## Erster Start am Fernseher: God of War Ragnarök (Thomas 23.12. 21:57, `claude/ein-aus-04`)
+
+Stand e6f9d092. HDMI-Wechsel, Vollbild, Lizenzfenster und Controller gingen. Das Spiel selbst startete nicht:
+
+- [x] **„scePsPcInitialize failed 0x8a800111“:** Sonys PlayStation PC SDK läuft unter Wine nicht an. Das Spiel lässt es an zwei Stellen
+      selbst weg. Der erste Versuch (`WINE=1`, bd8df412) half nur an der zweiten; das Fehlerfenster kommt von der ersten, und die fragt nur
+      Steam, ob es ein Steam Deck ist (`ISteamUtils::IsSteamRunningOnSteamDeck`, das liest `SteamDeck` aus der Umgebung des Spiels).
+      **Steam selbst darf die Variable nicht bekommen**, es würde sich für ein Deck halten (eigener Client-Zweig, andere Oberfläche). Darum
+      startet Steam über die Startoptionen des Spiels ein eigenes kleines Programm (`wrapper/game-start.c`, `GameStarter.swift`), das
+      `SteamDeck=1` und `WINE=1` nur für das Spiel setzt und Steams Startzeile unverändert weitergibt. Nur für Spiele mit Sonys Installer im
+      Ordner, nie neben einem Anti-Cheat (`GameEnvironment.byFiles`); eigene Startoptionen des Spielers bleiben stehen, dann fehlt die Variable.
+      In einem leeren Wine-Ordner geprüft: Variable, Startzeile mit Anführungszeichen, Arbeitsordner und Exit-Code kommen an.
+- [ ] (Release) **Vor dem Release:** nach dem Merge auf `main` den Bot-PR `bot/game-start` (`game-start.yml`) ansehen und mergen. Ohne
+      `wrapper/game-start.exe` bricht der Release-Bau ab.
+- Nebenwirkung: Das Spiel nimmt seine Voreinstellung für das Steam Deck. Auf Linux meldete ein Spieler, dass sich die Kamera dann nicht mit
+      der Maus drehen lässt; mit dem Controller spielt das keine Rolle. **Falls** es mit DualSense am Pad abstürzt: Spieler nennen einen fehlenden
+      Registry-Wert „ContainerId“ unter `Enum\HID` als Ursache.
+- AVX und F16C: Rosetta bietet beides an, wenn Nightforge AVX einschaltet. Die geänderte `GoWR.exe`, die AppleGamingWiki für CrossOver nennt, ist nicht
+      nötig: Ohne AVX2, F16C und FMA lehnt das Spiel den Start ab, und die unveränderte Datei startet hier. Genau gemessen am 25.12., siehe „Spuren aus Spielerberichten“ weiter unten.
+- [x] **Bild ging nach zwei Minuten aus** (Mac auf Akku), und der AV-Receiver schaltete sich ab. Beim Start und im Spiel bleibt das Bild
+      an, höchstens eine halbe Stunde nach der letzten Eingabe (`PictureAwake`).
+- [x] **„Nightforge kümmert sich um den Rest“** steht nur noch da, wenn wirklich ein weiterer Start folgt (`NextStart.goesOn`), sonst
+      „Drück OK – danach siehst du, was du tun kannst.“
+- [x] **Absturzmelder galt als Bild des Spiels:** Der Vorhang ging auf, der Zeiger verschwand, der Start zählte als gelungen. Jetzt liegt
+      der Vorhang darunter und sagt „Das Spiel ist abgestürzt“, auch mitten im Spiel (`CrashReporters`).
+- [x] **Menüleiste von macOS** über dem Fehlerfenster: im Konsolenmodus und im Vollbild deckt ein Streifen sie ab.
+- [ ] (ansehen) Am Fernseher ansehen: Absturzmelder und Fehlerfenster ohne Menüleiste, Zeiger über das Touchpad.
+- [x] In `fixtures/blind.json` nach dem Start `works`/`fails` und `proof` nachtragen. Der erste Start steht auf Thomas' Mac fälschlich als
+      gelungen in `start-evidence.jsonl` (22:03, Absturzmelder).
+
+**Danach REANIMAL (22:26, bd8df412):** Start, Menü mit L3 + R3, Beenden und Ladebildschirm danach gut. Drei Befunde:
+
+- [x] **✕ griff im Spielmenü nur manchmal:** Unreals CommonUI klickt mit dem unsichtbaren Mauszeiger, der auf dem gewählten Eintrag liegt.
+      Nightforge schob ihn bei jeder Pad-Benutzung aus dem Bild (17-mal in zwei Minuten). Holt das Spiel ihn zurück, während das Pad benutzt
+      wird, gehört er jetzt dem Spiel, bis ein anderes startet (`PointerParking.gameSteers`). Am Vorhang wird er weiter weggeräumt.
+- [x] **„Läuft – zum Spiel wechseln“ nach dem Beenden:** `EpicWebHelper.exe`, der Browser im Spiel, startet seinen Grafik-Helfer beim Beenden
+      noch einmal. Das Beenden schaut jetzt nach (`GameProcesses.endGame`), ein Browser-Helfer allein zählt nie als Spiel, und was nach einem
+      Spielende von selbst übrig bleibt, wird beendet (`leftBehind`).
+- Menü im Spiel zu groß, Leistungsanzeige sofort schalten: nächster Abschnitt.
+- Lautstärke fehlt im Menü am Fernseher, weil HDMI dem Mac keine stellbare Lautstärke gibt; der Receiver regelt sie.
+- [ ] (ansehen) Live: ✕ in REANIMALs Menü, Beenden und danach „Spielen“ auf dem Knopf. Stand 26.12.: behoben und eingespielt; die Regel griff am 24.12. in God of War („Pointer: the game
+      sets it itself, left to it“), in REANIMAL hat es mit dem Controller noch niemand bestätigt.
+
+## Controller und Menü nach dem Fernsehtest (Thomas 23.12. 22:27–22:36, `claude/ein-aus-04`)
+
+**Tastenhinweise geprüft, jede Ansicht gegen das, was der Druck im Code tut:**
+
+| Falsch oder unsinnig | Änderung |
+|---|---|
+| In Einstellungen, Spieloptionen und allen Dialogen nannte die Leiste die Tasten der Seite dahinter, Ⓑ zum Beispiel „Zu den Spielen“ | „Schließen“, in den Spieloptionen „Abbrechen“ (Ⓑ verwirft dort) |
+| Wartet Nightforge auf Steam, bricht Ⓑ den Start ab; da stand „Startseite“ oder „Bibliothek“ | „Abbrechen“ |
+| „Ein/Aus“ stand auch da, während ein Spiel läuft; der Druck tat nichts | steht dann nicht mehr da |
+| „Auswählen“ hieß mal Ⓐ, mal der Stick | nur noch Ⓐ; der Stick wird nicht mehr erklärt |
+| Startseite: △ öffnet Suche oder Update-Liste, stand aber nicht da | steht da |
+| Spielseite: sobald ein Knopf markiert war (fast immer), fehlten ☰ „Optionen“ und das Scrollen | stehen immer da |
+| Markierter großer Knopf: „Auswählen“ | sein Wort („Spielen“, „Download“ …) |
+| Bibliothek ohne Treffer: „Öffnen“ | steht nicht da |
+| Einstellungen: L1/R1 wechseln den Reiter, das stand nirgends | L1 und R1 neben den Reitern, wie oben bei Startseite und Bibliothek |
+| Reihenfolge je Seite verschieden | überall: Ⓐ, Details, Optionen, Suche, Ein/Aus, zuletzt Ⓑ |
+
+Das Wort für Ⓑ kommt jetzt aus derselben Regel wie der Druck (`PadRules.back` und `backHint`), `tests/PadRulesTest` hält beides zusammen.
+- [x] **Einstellungen direkt mit dem Pad:** Ein/Aus-Taste (Create, View) gehalten, kurz wie bisher das Blatt. Wie ☰: kurz Optionen, gehalten Schnellmenü.
+- [ ] (ansehen) Bauen, ansehen (Startseite, Bibliothek, Spielseite, Einstellungen in 1080p und im kleinen Fenster), ganze Kette, live.
+- [ ] (später) Erster Start: Ⓑ auf der Seite der vier Stores geht weiter statt zurück. So gebaut, passt aber nicht zu „Ⓑ zurück“; nach 0.4.0 ansehen.
+
+**Menü im Spiel zu groß:** Zwei Vergrößerungen lagen übereinander. Die Maße des Menüs sind schon die eines Fernsehers, dazu kam die Textstufe für
+Fernseher (1,35). Auf 1080p ist es ein Drittel des Bildes breit.
+Thomas hat die Karte oben rechts gewählt (22:54, `docs/ENTWURF-OVERLAY.md` Abschnitt 10).
+- [ ] (ansehen) Gebaut und eingespielt: ein Viertel der Breite, eine Liste, keine Kästen. „Bildschirmfoto“ nur mit der Erlaubnis, „Gilt ab dem nächsten Start.“
+      nur unter dem, was gerade geändert wurde. Vom Sofa ansehen (Live-Runde, Punkt 5).
+- [ ] (ansehen) Die Erlaubnis für Bildschirmfotos gibt man in Einstellungen › Controller › Im Spiel (`ScreenshotAccess`, gebaut 24.12.). Live ansehen: macOS fragt,
+      nach der Erlaubnis steht im Menü des Spiels „Bildschirmfoto“.
+
+**Ein Spiel öffnet eine Webseite** (God of War, 23.12. 22:55): Das Spiel öffnete die PlayStation-Seite in Chrome und wartete darauf. Nightforge hielt
+Chrome für eine App, die sich vordrängt, hob den Vorhang und holte nach 5 Sekunden das Spiel zurück. Am Fernseher sah man kurz den Schreibtisch und
+danach nur „Auf Antwort des Authentifizierungsservers warten“.
+- [ ] (ansehen) Geschrieben am 24.12. nach Thomas' Wahl (Tafel B, `GamePages.swift`), eingespielt seit 229ba27d: Das Spiel kommt sofort und ohne Vorhang zurück, unten
+      steht acht Sekunden lang „God of War Ragnarök hat eine Seite geöffnet“, mit Controller dazu „L3 + R3 Seite zeigen“. Danach öffnen die Tasten
+      wieder das Menü. Klick, ⌘ oder Wechsel des Schreibtischs kurz davor: die Seite gehört dem Spieler, nichts holt das Spiel zurück.
+- [ ] (ansehen) **Im Konsolenmodus nimmt eine Seite den Fernseher nicht mehr** (Thomas 24.12. 16:33: „Was bei GoW lästig ist, ist das Öffnen des Browsers“). Gebaut am 24.12.
+      ab 17:11 (`PageCatch.swift`). God of War fragt bei jedem Start nach der PlayStation-Anmeldung (`PSNAccountLinking` in `GoWR.exe`), die Adresse kommt vom Server.
+      Wines `winebrowser.exe` startet die Programme aus `HKCU\Software\Wine\WineBrowser\Browsers`; dort steht dann ein Skript von Nightforge. Ab dem ersten Bild
+      eines Windows-Spiels im Konsolenmodus legt es die Adresse ab, im Menü des Spiels steht „Seite zeigen“. Die Zeile über dem Spiel kommt einmal je Spiel.
+      Vor dem ersten Bild (Anmeldung eines Launchers), am Schreibtisch und ohne Nightforge öffnet die Seite wie bisher. Rückweg: `console.catchPages` auf false.
+      Dass Wine den Wert liest, zeigt eine Probe in einem leeren Prefix (24.12. 17:19, über denselben `regedit`-Import). Der Pfad muss in Anführungszeichen stehen,
+      sonst endet er am Leerzeichen in „Application Support“. Offen: God of War live. Mac-Spiele gehen diesen Weg nicht, dort holt
+      Nightforge das Spiel weiter zurück.
+- [ ] Offen: eine Seite, auf die ein Spiel schon vor seinem ersten Bild wartet. Der Vorhang bleibt dann oben, die Zeile kommt erst danach.
+
+**Automatisch macht es richtig** (Thomas 24.12. 00:15, für 0.4.0): Nightforge wählt ohne Gebastel den besten und schönsten Weg, kein Schalter dafür.
+- [x] **FPS-Limit:** Die neue Regel ist eingespielt (116371e2). Dazu: Eine nach der alten Regel gelernte Hälfte (60 auf 30) wird einmal vergessen
+      (`FramePacing.renewed`), die Spiel-Einstellungen zeigen das Limit, das der nächste Start wirklich nimmt (`GraphicsPresetTest`).
+- [x] **DLSS über MetalFX, gemessen** (24.12. 19:49 bis 20:00, God of War am MacBook, sechs Starts). Es ging bisher in keinem Spiel: NVIDIAs Laufzeit prüft die Signatur von
+      `system32\nvngx.dll`, dort lag die unsignierte Datei von DXMT (Fehler 0x80092009, „failed to load NGXCore“). Mit Apples signierter Datei am selben Platz, wie
+      Apples Anleitung es verlangt, bietet God of War DLSS an und rechnet damit. Nightforge legt sie jetzt vor jedem Start auf D3DMetal hin (`Engine.placeNGX`).
+      Ohne Bildgrenze, Stufe „Leistung“, Hauptmenü: DLSS 92 und 86 Bilder je Sekunde, FSR 3 86. Kein Unterschied über die Streuung hinaus, das ruhige Bild gleich gut.
+      Deshalb schaltet „Automatisch“ nichts um. DLSS steht im Spiel zur Wahl, wo MetalFX an ist (Retina-Bildschirm oder von Hand).
+      Offen: dieselbe Messung in Bewegung und in der Spielwelt; Control war am 3.11. ausgegraut und sollte jetzt gehen (dann `dlss: true` im Profil).
+- [ ] (ansehen) **Grafikstufe vor dem ersten Start:** Mit `SteamDeck=1` begann God of War auf „Low“. Es liest `settings.ini` im Spielordner. Plan: `iniSettings` im
+      Profil bekommt den Spielordner als Ort und „einmal, nur wenn der Spieler nichts gewählt hat“.
+      **Gebaut auf `claude/grafikstufe-04` (24.12.)**, Einzelheiten in `docs/ENTWURF-GRAFIKSTUFE.md`:
+  - [x] `iniSettings` kennt den Spielordner (`GameInstall`) und Startwerte (`"once": true`): einmal, vor dem ersten Start mit Nightforge, nie über
+        eine Wahl des Spielers. Eine vorhandene Datei bleibt, außer das Profil nennt, was das Spiel selbst schreibt, und alles steht noch so da;
+        dann erst die Kopie nach `Backups/`. Regeln in `StartingValues.swift`, Reihe `StartingValuesTest`.
+  - [x] Für welchen Mac: `"mac"` im Eintrag (Chip, Grafikkerne, Speicher, größter Schirm). Was der Mac nicht verrät, gilt als nicht erfüllt.
+  - [x] Ältere Versionen (0.3.0 bis 0.3.7) überlesen Einträge im Spielordner; `once` an anderen Orten lehnt `build-profiles.py` ab, weil
+        sie dort bei jedem Start gesetzt würden.
+  - [x] **Eintrag für God of War** (kommt mit 0.4.0, Thomas 27.12. 22:11 „Ja“, über Heinzel; zusammengeführt in 552ab265): seit 27.12. alles „Ultra“, Tessellation „Low“, TAA „Balanced“, ohne Limit in der Datei (Nightforge hält es selbst); ab M5 mit
+        16 Grafikkernen und 24 GB, Schirm bis 1920×1080. So lief die schwere Szene mit 60 statt 7 Bildern. Die Reihe `StartingValuesTest` prüft ihn. Beide
+        Grenzen zusammen sind gemessen (oben). Der Eintrag zeigt das Spiel auch in 0.3.x als getestet, dort startet es nicht; darum die Reihenfolge oben unter „Profilliste vor dem Tag“.
+  - [ ] (später) **Startwerte je Chipklasse** (Thomas 27.12. 21:41: „Dafür sollte die Automatik ja sein: Chip erkennen und Einstellungen anpassen.“). Heute kennt ein Eintrag nur eine Schwelle: Ab dem genannten
+        Mac gelten die Werte, darunter schreibt Nightforge nichts, und das Spiel behält seine eigene Wahl (God of War: alles „Low“, TAA „Native“). Zu tun:
+    - [ ] Mehrere Stufen für dieselbe Datei. Das geht heute nicht: Passt der erste Eintrag nicht zum Mac, gilt die Datei schon als angesehen, und der zweite kommt nie dran
+          (`StartingValues.doneKey`, `apply`). Es muss die größte passende Stufe gelten, einmal, mit Reihe in `StartingValuesTest`. Ältere Versionen (0.3.x) dürfen daran nicht scheitern.
+    - [ ] Bezugspunkt God of War: M5 Pro, 16 Grafikkerne, 24 GB, 1920×1080 (oben). Darunter stufenweise: erst Auflösung und Hochrechnen (TAA/FSR), dann Schatten, Licht und Spiegelungen. Tessellation in God of
+          War überall „Low“. Bei 8 und 16 GB zusätzlich die Texturen, weil das Spiel hier 8,3 GB Grafikspeicher und 17 GB insgesamt brauchte.
+    - [ ] Klassen nach Grafikkernen, Generation und Speicher, nicht nach dem Namen: Pro und Max stecken in der Zahl der Kerne. `Mac` liest alle drei schon.
+    - [ ] Die Langsam-Regel (`whenSlow`) senkt danach eine Stufe je langer, zu langsamer Sitzung. Gebaut, aber noch kein Spiel hat Stufen dafür. Sie geht nur nach unten: Ein zu vorsichtiger Start bleibt zu vorsichtig.
+    - [ ] Belege: Gemessen ist nur der M5 Pro. AppleGamingWiki nennt bei 793 von 1389 Spielen einen Chip, aber selten Bildrate und Einstellungen; für God of War „perfect“ auf M1 Pro und M3 Pro unter CrossOver,
+          ohne beides. Kleinere Klassen sind also geschätzt, bis jemand sie misst, und so stehen sie auch im Eintrag. Keine Telemetrie.
+  - [x] **Live** (Coordinator, 24.12. 20:27 bis 20:30): Das Spiel nimmt eine Datei mit nur diesen 13 Zeilen an und ergänzt den Rest, auch
+        `DisplayMode=Fullscreen`. Ohne Datei schreibt es alles auf „Low“, `SMS_TAA`, `Native`, Limit 0: Das steht als `untouched` im
+        Eintrag, damit auch eine unberührte Datei die Werte bekommt (Entwurf, Abschnitt 4).
+  - [ ] (später) Unreal nicht über `iniSettings`, solange 0.3.x zählt (Entwurf, Abschnitt 5). Bis dahin gilt: allgemein je Spiel im Profil, für
+      Unreal später eine Regel.
+- [x] **Auswahl ging verloren** (24.12. 00:15): Thomas wählte in den Spiel-Einstellungen 60, gespeichert war nichts, der Start lief mit 30: ○ verwarf ohne Nachfrage.
+      Behoben 24.12.: Jede Wahl ist sofort gespeichert, egal wie das Blatt zugeht (○, Esc, ×, Return). Die Leiste nennt ○ dort „Schließen“.
+      Ein von Hand geänderter Grafikweg lässt wie bisher neu lernen, jetzt aber nur, wenn er sich wirklich geändert hat (`tests/OptionsKeptTest`).
+- [x] **„Sichern“ und „Abbrechen“ in den Spiel-Einstellungen weggelassen** (Heinzel 24.12. 20:49; gebaut 25.12., `claude/konsole-rest-04`): Jede Wahl gilt
+      sofort, zu ist das Blatt über ×, ○, Esc oder Return. Die Erklärzeile unten sitzt enger am Inhalt. Als Testbild angesehen (Fernsehgröße und
+      980×640). **Am Gerät:** einmal mit Controller und einmal mit der Tastatur hinaus.
+
+**Konsolenmodus von vorn bis hinten** (Thomas 24.12. 01:30): Sofa-Test, Funde und Liste nach Wirkung in `docs/PLAN-KONSOLENMODUS-0.4.md`.
+- [ ] (ansehen) **Eigene Oberfläche im Konsolenmodus** (Thomas 01:37): Startseite (frei 01:45) und Bibliothek mit sieben Covern (frei 02:11, „sieht super aus“) sind gebaut,
+      `claude/konsole-flaeche-04`: `ConsoleSurface` (Regeln und Maße), `ConsoleHome`, `ConsoleLibrary`, `ConsoleViews`, `ConsoleArt`; Tests `ConsoleSurfaceTest`
+      und `ConsoleRenderTest` (Fernseher, größerer Text, MacBook). Außerhalb des Konsolenmodus bleibt alles, wie es war. **Am Fernseher ansehen.**
+      Danach in derselben Sprache: Spielseite, Suche, Einstellungen, Menü im Spiel (gezeichnet, von Thomas noch nicht einzeln bestätigt).
+      Wo im Konsolenmodus steht, was am Schreibtisch oben oder unten liegt:
+      Updates und Downloads als Ringe in der Kopfzeile, solange es welche gibt. Einstellungen und Ein/Aus: in der Kopfzeile, sobald man hinaufgeht, oder ⧉.
+      Store, Sortierung, Filter: rechts neben den Regalen, sobald man hinaufgeht. Regale „Installiert“, „Alle Spiele“, „Später spielen“: L2 und R2.
+      Epics Gratisspiel: beim letzten Feld der Reihe, „Alle Spiele“. Wenig Speicher: Zeile oben auf der Startseite. Launcher: Einstellungen › Stores.
+- [x] **Gegengelesen am 24.12. morgens, behoben:** (1) Die Bibliothek ging beim ersten Öffnen nach dem Start nicht zum gewählten Spiel, wenn es weiter unten
+      steht (sie rechnete mit einer Spalte, bis sie das erste Mal gezeichnet war). (2) War „Installiert“ leer geworden oder hatte ein Store dort nichts, stand man
+      auf keinem Regal, und L2/R2 taten nichts; jetzt kommen alle Spiele. (3) Ein Filter oder Store ließ Spiele weg, ohne dass man es sah: Die Knöpfe dafür bleiben
+      dann stehen, und die Zahl am Regal ist die der Cover. (4) Hinter einem Spiel ohne Bild blieb das Bild des vorigen. (5) Die Spielseite rollt mit „Bewegung
+      reduzieren“ nicht mehr weich. (6) Von den Covern nach oben kommt man auf das gewählte Regal, nicht immer auf „Installiert“. (7) Die A–Z-Leiste (R3 halten,
+      nach Name sortiert) wächst mit dem Text, am Fernseher war sie zu klein. Tests in `ConsoleRenderTest` (gegen das alte Verhalten gegengeprüft: 1, 2 und 4
+      schlagen dort an).
+- [ ] (ansehen) **Eröffnung beim Wechsel in den Konsolenmodus und beim Start darin:** Variante A gewählt (Thomas 02:11: Das N wandert an seinen Platz), gebaut in
+      `ConsoleOpening`. Zweieinhalb Sekunden, jede Taste beendet sie, mit „Bewegung reduzieren“ blendet nur das N. **Am Fernseher ansehen.**
+- [ ] (ansehen) **Weg ins Spiel, Haptik, Navigation, Gute Nacht** (Plan C, F, G, I; gebaut 24.12. auf `claude/konsole-flaeche-04`, `GameBackdrop.scene`,
+      `ConsoleGive`, `PadRules.repeatPause`, `PadHapticRules`, `ConsoleOpening.close`). Live ansehen: Bild bleibt beim Start und beim Zurückkommen
+      stehen (am MacBook mit Kerbe rückt es um rund 3 %, am Fernseher nicht), Reihe gibt am Rand nach, zwei Stöße beim Beenden, „Mac schlafen legen“ schließt
+      mit dem Licht und lässt sich in der ersten Sekunde mit einer Taste abbrechen. Schlafen selbst prüft Thomas.
+- [ ] (ansehen) **Ruhebild** (Plan H, `ConsoleRest`): Nach fünf Minuten ohne Eingabe wird die Seite schwarz, nur Uhr und N stehen da, alle 40 Sekunden an einem anderen
+      Platz. Eine Taste holt die Seite zurück und tut sonst nichts. Der Bildschirm schläft danach wie in macOS eingestellt. Nicht im Spiel, nicht über
+      einem Blatt, nicht im Fenster. Es kommt von selbst (siebenmal im Protokoll). Noch ansehen: jede Taste, Stick und Maus beenden es.
+- [ ] (ansehen) **Spielseite in der Konsolensprache** (`ConsoleGame`): erster Bildschirm mit Bild, Name, einer Zeile, „Spielen“, „Optionen“, „Mehr“ und den Bildern des
+      Spiels, alles Weitere darunter. Was im Weg steht oder eine Entscheidung braucht, bleibt oben (`GameDetail.asks`). Live ansehen: ↓ und ↑, ein Spiel
+      mit Anti-Cheat, ein nicht geladenes, eines ohne Bilder.
+- [ ] (ansehen) **Launcher-Seite im Glas** (`LauncherViews`), im Konsolenmodus mit denselben Rändern wie die anderen Seiten; ebenso die Frage „startet nicht?“ und die
+      Zeilen über dem Spiel (`OverlayView`, `GameHint`, `GamePages`). Live ansehen.
+- [x] **Steam wacht mit der ersten Eingabe auf** (`ReturnWatch`): Stand Nightforge vorne, während niemand da war, kam es bis zu 30 s zu spät. Live: nach über
+      30 Minuten Pause eine Taste, im Protokoll steht gleich darauf „Steam wakes“. Gesehen am 25.12. um 00:19, nach knapp zwei Stunden ohne Eingabe.
+- [ ] (ansehen) **Einstellungen im Konsolenmodus** (`SettingsView`): die vier Bereiche als Liste links mit der Lichtnaht, L1 und R1 wechseln, rechts die Zeilen. Am
+      Schreibtisch bleibt die Leiste oben. Live ansehen: Wechsel mit L1 und R1, mit ← in die Liste und mit → zurück.
+- [ ] (ansehen) **Hinweise nur beim fokussierten Eintrag** (Thomas 01:34, zugesagt 01:35): Zeilen zeigen Titel und Wert, die Erklärung erscheint beim Fokus oder unter der
+      Maus. Warnungen und Zustände bleiben immer sichtbar. Einstellungen und Spiel-Einstellungen sind gebaut (`claude/hinweise-tour-fertig-04`,
+      `RowHint.swift`, eine feste Zeile am Fuß des Blatts, `tests/RowHintTest`). Rest der Oberfläche durchgesehen (24.12.): übrig waren nur Zustände,
+      Warnungen und Entscheidungen; der Satz auf der Launcher-Seite steht nur noch beim ersten Start. Offen: die Live-Probe mit Pad und Maus.
+- [ ] (ansehen) **Kleine Tour beim allerersten Start** (Thomas 01:34, zugesagt 01:35): gebaut auf `claude/hinweise-tour-fertig-04` (`Tour.swift`, `TourView.swift`,
+      `tests/TourTest`): fünf Stationen über der Startseite nach dem ersten Start, ✕ weiter, ○ überspringt, wieder unter Einstellungen › Über; wer
+      Nightforge schon eingerichtet hat, bekommt sie nicht von selbst. Offen: live mit Controller, Maus und VoiceOver (ein frischer Erststart oder
+      „Die Tour noch einmal zeigen“). Zu entscheiden: ohne Controller sagt Station 3, dass das Menü im Spiel einen Controller braucht.
+- [ ] (später) **Spielberichte leichter teilen**: Vorschlag in `docs/VORSCHLAG-SPIELBERICHTE.md`. Entschieden am 25.12. (Heinzel, Thomas überließ ihm die Punkte): nach
+  0.4.0, nie von selbst, nur nach Senden und Bestätigen.
+- [ ] (ansehen) **Fokus scrollt mit** (Thomas 01:28): behoben an einer Stelle für alles, was scrollt (`PadFocus.follow`), auch für Formulare, deren Zeilen es erst gibt,
+      wenn sie ins Bild kommen. Live ansehen: Einstellungen › Erweitert nur mit dem Steuerkreuz bis ganz unten und zurück.
+- [ ] (ansehen) **Einstellungen:** Pfade unter „Erweitert“ heller und in der Mitte gekürzt, Tab „Controller“ so breit wie die anderen (Thomas 01:30 und 01:33). Live ansehen.
+
+**Oberfläche am Fernseher** (Thomas 24.12. 00:20 bis 00:28; Linie: klein und elegant vor effektvoll):
+- [x] Obere Leiste „eine Nuance größer“: 12 %, Symbole 30 % (dort wuchs bisher nur die Schrift). Am Mac unverändert (`BarSize`, `TextLevels.bar`).
+- [ ] (ansehen) Fußleiste klebte an der Bilderreihe: Sie steht jetzt in der Mitte ihres Streifens, Spielseite, Bibliothek und Launcher enden mit Abstand darüber
+      und laufen weich aus (`PageFoot`, `TVRules.footEdge`). Nach dem Einspielen in allen Ansichten ansehen.
+- [ ] (ansehen) Leerer oranger Rahmen oben rechts bei offener Tastatur: Der Auswahlrahmen des Suchfelds blieb stehen, während das Feld über der Tastatur lag.
+      Behoben, live ansehen.
+- [ ] (ansehen) **Alles aus einem Glas** (Thomas 24.12. 00:38 „durchgehendes Glas … auch die Tasten“, 00:40 „Nur rein mit der Glasoptik“). Eingespielt
+      am 24.12. um 01:51 (5bf7aaa0), live anzusehen; die Lichtnaht ist unverändert:
+      1. **Tastatur:** eine Glasplatte mit Unschärfe, die Bibliothek läuft darunter weiter (`Glass.pane`, `safeAreaPadding` im Raster), Tasten als gezeichnete
+      Glasplättchen ohne eigene Unschärfe, rund 15 % flacher. Tastensymbole wie in der Fußleiste. Der Leuchtpunkt des Daumens liegt unter dem Tastenglas,
+      vorher verdeckte er den Buchstaben. 2. **Dialoge:** durchscheinend (`SheetBackdrop`, ein Blatt ist ein eigenes Fenster), helle statt schwarzer
+      Flächen, die dunklen Ecken sind weg. 3. **Zeichen auf den Covern:** Plättchen mit heller Kante, ohne Unschärfe (`coverBadge`), Controller weiß.
+      4. **Tastenhinweise** rechts unten im Glas des Controllers links. 5. **Spielseite:** Der Satz zu DirectX 12 geht, sobald das Spiel lief; „Dieses Spiel“ ohne
+      leere Zeilen. 6. **Einstellungen:** Zeilen bündig zum Titel, Nebentexte größer, Blatt am Fernseher höher. 7. **Spiel-Einstellungen:** mehr Platz um die
+      Auswahl, kürzere Texte, HDR und Grafikweg nur, wo es etwas zu wählen gibt.
+- [ ] (ansehen) **Obere Leiste mittig in ihrem Streifen** (Thomas 24.12. 00:40): Am Fernseher hatte sie 54 Punkte Luft oben und keine unten. Jetzt oben und unten gleich
+      viel, so weit vom Rand wie die Fußleiste (`TVRules.topEdge`, `underTopBar`); Größe unverändert. Am Mac bleibt der Abstand zur Titelleiste.
+- [ ] (ansehen) **„Was andere berichten“** stand allein in der linken Spalte: jetzt so breit wie die Karten darüber, links die Berichte, rechts Quelle und Links.
+- [ ] (ansehen) **Mausgeschwindigkeit mit dem Controller** (Thomas 24.12. 00:52 und 00:55 „ein wenig zu schnell“): Grundtempo 18 % niedriger, für Touchpad und rechten
+      Stick; es richtet sich weiter nach der Breite des Bildschirms. Dazu ein Regler unter Einstellungen › Controller, sieben Stufen von halb bis doppelt,
+      sofort wirksam, Mitte = Automatik (`PointerSpeed`, `GlassStepSlider`). Im laufenden Spiel gehört das Touchpad weiter dem Spiel. Live am Fernseher prüfen.
+- [ ] (Release) **„Bild automatisch optimieren“ entfällt** (Thomas 24.12. 00:52 „redundant“): „Automatisch“ optimiert immer. Wer den Schalter aus hatte, bekommt
+      einmalig in jedem vorhandenen Spiel „Eigene“ mit MetalFX aus und ohne Limit (`GameOptionsStore.retireSwitch`). In README und auf der Seite steht noch
+      „Sharp & smooth“ und „Balanced“: mit den neuen Bildern der Einstellungen ändern.
+- [x] Unschärfe der Tastatur gemessen (24.12., MacBook Pro M5 Pro, eingebauter Bildschirm, Last laut Treiber): in Ruhe und mit bewegten Daumen mit und ohne
+      Unschärfe rund 0 %. Läuft die Bibliothek darunter dauernd weiter, 61 statt 45 %. Das kommt nur beim Suchen vor, nie im Spiel: Das Glas bleibt so.
+      Nicht gemessen: 4K am Fernseher.
+- [x] **Hogwarts Legacy: Treiberwarnung** (24.12. 00:24): Der Schalter `r.WarnOfBadDrivers=0` stand nur unter `Config/Windows`, das Spiel liest
+      `WindowsNoEditor`. Der Ordner `Config` bestand schon seit dem 22.12. durch einen Absturzmelder, darum galt der Start nicht als erster. Jetzt bekommen am
+      Ort des Spielers immer beide Ordner den Schalter (`D3DMetalTest`). Am 25.12. um 04:18 kam das Spiel ohne Rückfrage ins Bild, niemand saß davor.
+
+**Ruckler in God of War trotz 60 FPS im Schnitt** (Thomas 24.12. 01:11: „leichte Ruckler“, eher in hellen Szenen, in dunklen keine):
+- Protokoll 00:57–01:11: In 5 von 12 Minuten hing mindestens ein Bild 0,1 bis 0,5 s (504, 326, 289, 206, 105 ms), in den ruhigen war das längste 18 bis
+      42 ms. Der Takt an sich ist gleichmäßig, einzelne Hänger verschwinden im Schnitt. Speichern war es nicht (01:10:03 und 01:10:51: längstes Bild 23 ms).
+      Die Bildgrenze wartet nicht mit Sleep, sie hängt am Takt des Fernsehers (`afterMinimumDuration`, genau 60 Hz).
+- [x] Offen: Das Protokoll zählt, wann das Spiel ein Bild abgibt, nicht, wann es zu sehen ist. Ein verpasster Takt (33 ms) steht darin nicht.
+- [x] **Eingespielt am 24.12. 01:51 (5bf7aaa0), erste Messung am Lagerfeuer steht aus:** `wrapper/frame-watch.m` (Schalter `gameTest.playFrames`, nur zum Messen, nie bei Anti-Cheat) schreibt je Minute die Verteilung der Zeiten
+      am Bildschirm (95, 99, 99,9 %) und je langem Bild, ob in dieser Zeit Shader gebaut wurden und wie lange. Mit Shadern: beim ersten Auftreten gebaut,
+      also vorbereiten. Ohne: teurer Effekt oder Laden, dann GPU-Zeit aus dem Messlauf (`gameTest.measurePlay`) daneben legen.
+- **Zweimal-Test** (Thomas 24.12. 01:15 bis 01:17: zweimal ins Haus mit dem Lagerfeuer, beide Male Ruckler beim Drehen). Das Protokoll beweist den Lichteffekt
+      nicht: Von 01:15:32 bis 01:16:22 waren die längsten Bilder 41 bis 71 ms, dabei fehlten je zehn Sekunden 1 bis 7 von 600 Bildern, und um 01:16:11 schrieb
+      D3DMetal neue Shader. Von 01:16:22 bis 01:17:02 war alles gleichmäßig (höchstens 29 ms), ohne neue Shader. Dagegen hing das Spiel in der Sitzung davor bis
+      zu 0,3 s, ohne dass die Shader-Datei wuchs. Die Regel „zweimal gleich, also kein Shader“ war zu einfach: Beim Drehen kommt jedes Mal anderes ins Bild.
+      Die GPU arbeitete an anderen Stellen mit 49 bis 92 % bei gehaltenen 60 FPS.
+      **Nachtrag 01:22:** Drei- bis viermal im Haus, jedes Mal Ruckler. Von 01:19 bis 01:22 in jeder Minute lange Bilder (161, 86, 303 ms; 18 bis 42 von
+      3600 Bildern fehlten), die Shader-Datei wuchs seit 01:18:34 nicht mehr. Shader sind damit als Hauptursache unwahrscheinlich. GPU-Last um 01:22:50
+      dauernd 90 bis 95 %. Es bleiben Lichteffekt und GPU, der Weg zum Bildschirm, für einzelne lange Hänger auch Laden.
+      **Gemessen, 02:02 bis 02:06 (5bf7aaa0, Automatisch, 60):** Geruckelt hat es nur im Haus am Lagerfeuer, draußen nicht (Thomas 02:08). Um 02:03:03 bis 02:03:23
+      kam etwa jedes zehnte Bild einen Takt zu spät, kein Shader in dieser Minute. Um 02:04:27, 02:05:46 und 02:06:16 einzelne Hänger von 50 bis 67 ms, dabei
+      36 bis 54 ms GPU statt 9 bis 12. Shader scheiden für diesen Lauf aus, das Feuerlicht im Innenraum ist der wahrscheinlichste Auslöser. Offen: ob in den 20 s
+      die GPU, das Spiel oder der Weg zum Bildschirm aufhielt (dafür die Wartezeit in `claude/direct-versuch-04`). Seit 02:04:41 steht das Spiel auf Ultra und FSR „Leistung“.
+- [x] **Dynamische Auflösung am Titelbild, 24.12. 17:52 bis 18:10, sieben Läufe:** Das Spiel nimmt `DynamicScalingMode=FPS_60` und `FPS_120` an (es schreibt danach
+      selbst `ScalerQuality=Dynamic`). Ob sie auf D3DMetal wirkt, zeigt das Titelbild nicht: Dort hält das Spiel von sich aus 60 Bilder, auch ohne jede Grenze, und sogar
+      die volle Auflösung braucht nur 15,6 statt 13,2 ms GPU. Es bleibt der Vergleich im Haus, mit Thomas' Spielstand. Seit Direct (c6f3b4e8) hat er dort noch nichts gemeldet;
+      am 24.12. um 17:10 sagte er: „einfach traumhaft, hat sich stabil angefühlt“. Kein Startwert ins Profil, solange das nicht gemessen ist.
+- Reihenfolge der Vergleiche im Haus: 1. Direct, 2. einzeln `LightingQuality`, `ShadowQuality`, `AtmosphereQuality` eine Stufe tiefer.
+- [x] Die Messung nennt darum je langem Bild auch die GPU-Zeit und wann das Spiel es angefordert hat. GPU-Zeit fast so lang wie das Bild: Effekt zu teuer. Shader gebaut:
+      Shader. Rechtzeitig angefordert: Weg zum Bildschirm (Composited). Nichts davon: Laden oder Warten.
+- [ ] In der Testrunde bei allen Spielen mitmessen. Helle Szenen erreicht ein Teststart in God of War nicht, dafür muss Thomas mit eingeschalteter Messung spielen.
+- **Was Nightforge dann von selbst tut** (kein Schalter, erst nach der Messung):
+      1. *GPU zu langsam:* nur die teure Stufe senken (`AtmosphereQuality` für Volumetrik, `ShadowQuality`, `LightingQuality`), nicht das ganze Bild. Gebaut (`SlowPlay`, oben), die Werte fehlen.
+      Die dynamische Auflösung von God of War wirkt auf D3DMetal nicht (oben). Unreal hat dafür `r.DynamicRes.OperationMode`, ungeprüft.
+      2. *Shader:* D3DMetal baut sie beim ersten Auftreten und hebt sie auf. Für DXMT gibt es den Plan in `ENTWURF-SHADER.md`, für D3DMetal ist kein Weg bekannt, sie vorab zu bauen.
+      3. *Weg zum Bildschirm:* „Direkt aufs Display“ unten. 4. *Laden:* Platte und Arbeitsspeicher ansehen (der Mac hat 24 GB und hatte beim Spielen 2,2 GB auf die Platte ausgelagert).
+
+**Steam nach einem Epic- oder GOG-Spiel** (gefunden 24.12. 15:06 in den Messläufen):
+- [x] Ein Epic- oder GOG-Spiel, das eine eigene Wine-Sitzung braucht (andere Bildschirme, Retina, msync, D3DMetal), beendet Steam. Das nächste Steam-Spiel wartete dann zehn
+      Sekunden auf ein Steam, das gar nicht lief, und sagte „Steam ist beim Starten hängen geblieben“. Jetzt startet Steam sofort, mit den Einstellungen dieses Spiels
+      („Steam isn't running: it starts first, for …“). Dieselbe Lücke hatten die Updates im Hintergrund: Sie hielten das beendete Steam für laufend und luden nichts.
+      `SteamOnDemand.starts`, Reihe `SteamSwitchTest`.
+- [ ] (ansehen) Live ansehen: ein Epic-Spiel mit eigener Sitzung, danach ein Steam-Spiel.
+
+**Direkt aufs Display, für jedes Spiel** (Thomas 24.12.: „immer direkt … und nicht composited“, 01:03: für Windows- und Mac-Spiele, Anti-Cheat ausgenommen; Ziel seit dem 3.11.):
+- [ ] **Plan: Direct in allen Spielen, ohne Schalter** (Thomas 24.12. 14:37). Gemessen am 24.12. auf dem M5 Pro, macOS 27.3, MacBook-Display.
+      Gelesen von außen, siehe „Von außen lesbar“ darunter.
+
+      | Weg | Heute | Was fehlt |
+      |---|---|---|
+      | D3DMetal (DirectX 12) | Direct, automatisch, eingespielt | am Fernseher gegenprüfen |
+      | DXMT (DirectX 10/11), 8 Bit (sechs von acht gemessenen Spielen) | Direct | nichts |
+      | DXMT, 10 Bit (REANIMAL, Dead Island 2) | Composited, Patch gezeigt | neuer Grafik-Baustein |
+      | OpenGL (DirectX 9 und älter: Alan Wake, Dishonored, Batman) | Composited | ein Weg über Metal, nach 0.4.0 |
+      | DXVK (nur Ausweg), 8 Bit (Sandrock) | Direct | nichts |
+      | DXVK, 10 Bit (REANIMAL) | Composited | nach 0.4.0, betrifft fast niemanden |
+      | Mac-Spiele mit Metal (Valheim) | Direct | nichts über dem Bild lassen |
+      | Mac-Spiele mit OpenGL | vermutlich Composited, noch kein Spiel gemessen | nichts, siehe 4. |
+
+      1. **DXMT:** Der Merge ist für Spieler nötig. Nur auf `main` veröffentlicht `graphics.yml` einen Baustein (dann `-21`, letzter ist `-20`, Spieler haben `-17`), in der
+         Nacht darauf nimmt ihn PR 41 auf, Thomas signiert die Liste, danach bekommt ihn jede Nightforge ohne App-Update. PR 41 also erst mit `-21`
+         signieren, dann reicht einmal. Auf Thomas' Mac geht es vorher: `scripts/build-dxmt-local.sh` baut in zwei Minuten (LGPL, bleibt auf dem Mac).
+      2. **OpenGL:** Ein OpenGL-Fenster wird auf diesem Mac nie Direct. Eigene Probe, 13 Fassungen (deckend, Alpha, Retina, Größe, Ebene, mit Layer, x86_64 und
+         arm64): immer Composited; dasselbe Fenster mit Metal sofort Direct. Einstellen lässt sich da nichts, das Bild muss über Metal hinaus. Zwei Wege, beide nach 0.4.0:
+         a) DXVK auf KosmicKrisp, gebaut, aber am 4.11. mit Stopps und dunklen Rechtecken in Mafia II; senkt auch die CPU-Last. Zuerst neu testen.
+         b) Wines fertiges OpenGL-Bild in ein Metal-Bild kopieren (`winemac.drv`, LGPL). Kleiner, bringt aber nur Direct, keine Entlastung.
+      3. **DXVK:** nimmt bei 10 Bit das erste angebotene Format, und das hat Rot zuerst (`d3d11_swapchain.cpp`, 1.10.3 Zeile 598). Nightforges Vulkan-Layer könnte es
+         weglassen, lädt unter winecx aber nicht; es bliebe ein eigenes MoltenVK. Lohnt erst, wenn ein Spiel DXVK wirklich braucht.
+      4. **Mac-Spiele:** Nightforge hat keinen Code darin und ändert nichts am Bildformat oder an OpenGL. Es kann nur Platz machen: Vollbild, nichts darüber,
+         Fragen von macOS vor dem Spiel. Valheim ist so Direct, trotz Apples Leistungsanzeige; steht etwas darüber (Frage von macOS, Mitteilung), kurz nicht.
+         Zeichnet eine Mac-Fassung mit OpenGL und die Windows-Fassung liefe auf DXMT, wäre nur die Windows-Fassung Direct. Offen, ob Smart Start das je nutzen soll.
+      5. **Anti-Cheat (hergeleitet, nicht gemessen):** Nightforge ändert im Spiel nichts. 8 Bit ist von selbst Direct, 10 Bit auf D3DMetal bleibt Composited. Auf DXMT
+         wird 10 Bit mit dem neuen Baustein auch dort Direct, weil DXMT das Bild dann selbst so abgibt.
+- [x] **Von außen lesbar, für jedes Spiel** (24.12. 15:20–15:36): macOS führt im Grafiktreiber die Rechenzeit je Programm (`ioreg`, `AGXAccelerator`, `AppUsage`). Ist ein Spiel
+      Direct, braucht der WindowServer 0,0 ms je Sekunde, sonst 19 bis 83. Geeicht an Hydroneer mit und ohne Blau zuerst (0,0 gegen 42–44); Valheim 0,0,
+      Dishonored 16–28, Batman 11–83, Alan Wake 67–83. Kein Code im Spiel, kein privater Aufruf, keine besonderen Rechte; geht auch bei OpenGL, Mac-Spielen und Anti-Cheat.
+      **Nur mit einem Bildschirm eindeutig:** Der Wert gilt für alle zusammen, Fenster auf einem zweiten zählen mit (24.12. 17:10). 0,0 heißt sicher Direct, mehr heißt dann nichts.
+      Die Namen im Treiber sagt Apple nicht zu, fehlen sie, heißt es „unbekannt“. Im Bildschirmtreiber selbst steht kein Zeichen. Skript `ws-gpu.py` im Notizordner.
+- [ ] (später) Diese Messung in den Spieletest nehmen (`GameTestMeasure`), damit jede Runde Direct oder Composited je Spiel nennt. Nach 0.4.0.
+- [x] (behoben, siehe Regel für D3DMetal; Guardians und Control seitdem nicht gestartet) God of War, Hogwarts, Guardians und Control zeigen auf D3DMetal „Composited“. Bei God of War am 24.12. war es weder die Größe (1920×1080 auf
+      1920×1080) noch der Vorhang (seit 00:57:25 unten) noch das Menü (nicht offen).
+- [x] **Gegenprobe am Fernseher, 24.12. 01:53–01:58 (5bf7aaa0):** Sandrock (DXMT, 8 Bit, BGRA8) ist Direct, God of War (D3DMetal, 10 Bit, RGB10A2)
+      `composited` (`0xffff00120017` mit Chrome vorn, `0x900070017` mit dem Spiel vorn). Sonst ist alles gleich: 1920×1080, zwei Bildschirme, HDR aus, Wines Fensterbild und Rahmenfarbe leer. Damit scheiden der
+      Fernseher, der zweite Bildschirm und Nightforges eigenes Fenster darüber aus. Für God of War widerlegt ist auch der frühere Hauptverdacht aus mtld3d
+      (#1123, #1150: Wines Fensterbild). Das Leeren (`direct.clear`) wirkt, half hier aber nicht.
+- [x] **Ursache gefunden, 24.12. 09:42: das Bildformat.** macOS zeigt ein 10-Bit-Bild nur mit Blau zuerst (BGR10A2) direkt an. D3DMetal und DXMT geben
+      es mit Rot zuerst ab (RGB10A2), das geht immer durch den Compositor. Der Farbraum spielt keine Rolle, der Versuch damit ist wieder ausgebaut.
+      Gemessen auf dem M5 Pro mit macOS 27.3; am Fernseher fehlt die Gegenprobe.
+      **Runde am MacBook-Display, 14 Spiele, was Composited war, ohne und mit:**
+      - D3DMetal, 10 Bit, mit Blau zuerst Direct, fünf von fünf: God of War, Hogwarts Legacy, Black Myth Wukong, Deliver Us Mars, Hydroneer. Apples Anzeige sagt bei
+        God of War und Hogwarts dasselbe. Farben bei God of War und Hydroneer Bild gegen Bild verglichen: gleich.
+      - DXMT, 10 Bit, weiter Composited: REANIMAL und Dead Island 2. Der Versuch griff nur bei D3DMetal (nächster Punkt).
+      - 8 Bit, ohnehin Direct: Just Cause 4, MGS V, OxyRail, Gunman Contracts, dazu nachts Sandrock und Kingdom Come.
+      - Kein Metal-Bild, also nicht lesbar: Alan Wake, Dishonored, Batman (wined3d, OpenGL).
+- [x] **Regel ohne Schalter für D3DMetal** (`nightforge_blue_first`, `wrapper/game-window.m`): beginnt, sobald D3DMetal geladen ist, und setzt nur die öffentliche
+      Eigenschaft `pixelFormat` des Bildes. Nie bei Anti-Cheat (`PlayPermit`). Weg zurück, falls ein Spiel falsche Farben zeigt: `direct.blueFirst` auf false.
+- [ ] (Release) **Dieselbe Änderung in DXMT** (`engine/patches/dxmt-0.80-direct-10bit.patch`, eine Zeile): kommt mit dem nächsten Grafik-Baustein nach dem Merge auf `main`.
+      Am 24.12. um 10:36 vorab gezeigt, mit fünf geänderten Bytes in einer Kopie der `d3d11.dll`: REANIMAL und Dead Island 2 durchgehend Direct, Farben
+      richtig. Der alte Stand liegt wieder im Prefix. Nach dem Bau des Bausteins beide noch einmal starten.
+- [ ] (später) Dead Island 2 zeigt im Vorspannvideo unten einen dünnen grünen Strich, mit und ohne die Änderung (gesehen 24.12. auf zwei Bildern). Kosmetisch.
+- [x] **Leistung mit und ohne Direct, 24.12. 11:03–12:18** (MacBook-Display, 120 Hz, 1512×982, Titelbild; je Spiel ohne, mit, mit, ohne; gemessen die zweite
+      Minute, in der kein Spiel mehr Shader baute; Skript `leistung.sh` im Notizordner):
+
+      | Spiel, Grenze | | FPS | Bilder über 25 ms je Minute | 99,9 % | Leistung des Macs |
+      |---|---|---|---|---|---|
+      | God of War, 60 | Composited | 60,0 / 60,0 | 149 / 108 | 25 / 25 ms | 54,9 / 56,3 W |
+      | | Direct | 60,0 / 60,0 | 1 / 2 | 21 / 21 ms | 48,5 / 51,3 W |
+      | God of War, ohne | Composited | 83,2 / 83,3 | 0 / 0 | 17 / 21 ms | 79,1 / 74,4 W |
+      | | Direct | 84,9 / 84,8 | 0 / 0 | 14 / 14 ms | 82,1 / 76,8 W |
+      | Hogwarts, 60 | Composited | 60,0 / 60,0 | 1 / 0 | 21 / 21 ms | 38,3 / 31,1 W |
+      | | Direct | 60,0 / 60,0 | 6 / 0 | 25 / 17 ms | 33,5 / 34,2 W |
+      | Hogwarts, ohne | Composited | 118,8 / 118,3 | 0 / 1 | 17 / 17 ms | 73,0 / 60,6 W |
+      | | Direct | 119,9 / 119,9 | 2 / 1 | 8 / 8 ms | 72,6 / 71,9 W |
+
+      Direct bringt vor allem Gleichmaß: In God of War mit 60er Grenze stand vorher gut jedes dreißigste Bild 25 statt 16,7 ms, jetzt fast keines mehr, bei rund
+      10 % weniger Strom. Ohne Grenze sind es 2 % mehr Bilder. Hogwarts erreicht ohne Grenze so oder so die 120 Hz des Displays; bei 60 ist kein Unterschied zu
+      sehen. Wukong rechnet ohne Grenze in allen vier Läufen 270 bis 288 Bilder je Sekunde; was davon gezeigt wird (190 bis 287), sagt über 120 Hz nichts.
+      „GPU je Bild“ aus `gameTest.playFrames` taugt dafür nicht (in Hogwarts zählt Warten mit, unter Metal 4 fehlt es ganz). Ein Titelbild ist keine Spielszene.
+- [ ] **60 Bilder fest in God of War ohne jedes Limit, am Fernseher** („Am schnellsten“, `FrameRateLimit=0`, `Vsync=Off`): Composited allein hält den Takt nicht,
+      auf dem MacBook-Display lief God of War damit am 24.12. mit 83 Bildern. Am Fernseher noch einmal mit `gameTest.playFrames` messen, jetzt Direct.
+- [x] Die Zeile `[nightforge-display]` (Schalter heute `gameTest.directLook`) kommt jetzt bei jeder Änderung, auch bei Vordergrund, Fensterebene und Fenstern darüber, und nennt
+      Farbraum, Vsync, Zahl der Bilder und Skalierung. Erlaubnis je Start (`PlayPermit`), nie bei Anti-Cheat.
+- [x] **Vorher-Messung, 24.12. 02:19–02:32 (5bf7aaa0), sechs Spiele:** God of War, Hogwarts und Wukong (D3DMetal) und REANIMAL (DXMT) sind Composited, Sandrock und
+      Kingdom Come (DXMT) Direct. Die vier haben alle Bildformat 90 (RGB10A2, 10 Bit), die zwei anderen Format 80 (BGRA8). Sonst trennt nichts die Gruppen:
+      Fensterebene 26 und `framecolour` haben beide, `wineimage` 1 hat auch Kingdom Come, `fbonly` 0 hat auch REANIMAL. Hogwarts lief auf dem MacBook-Display
+      und ist dort ebenso Composited, der Fernseher ist es also nicht.
+      Bildzeiten ab Hogwarts sind auf Akku entstanden (Netzteil fiel um 02:22 aus) und taugen nicht zum Vergleich.
+- [ ] **Testrunde über alle Spiele, eine Nacht am Fernseher mit stabilem Strom** (Thomas 24.12. 02:44 verschoben, „ein anderes Mal“): alles in einer Nacht, damit
+      Fernseher und Receiver nur einmal laufen. 1. und 2. sind am 24.12. am MacBook-Display gelaufen (oben); am Fernseher fehlen God of War mit der
+      neuen Regel und Mafia II, Valheim, Tomb Raider, Dying Light. 3. MacBook-Display aus, mit hartem Ende. 4. Menü im Spiel, Leistungsanzeige, Fokus und
+      Lesbarkeit als Bildschirmfotos. Vorher prüfen: Netzteil hält eine Stunde unter Last.
+- [x] `displayCompositingInternalStatus` läuft bei keinem normalen Start. Entschieden am 25.12. (Heinzel, Thomas überließ ihm die Punkte): Das Ablesen von außen reicht
+  („Von außen lesbar“ oben). Der Aufruf steckt nur noch im Testbau hinter `gameTest.directLook` (aus); ein Release hat weder Schalter noch Aufruf
+  (`tests/test_release_switches.py`).
+- [ ] (ansehen) **Mac-Spiele, gemessen 24.12.:** Valheim Direct (Apples Anzeige und WindowServer 0,0 ms). Dying Light kam nicht zum Bild: Das Spiel fragte bei beiden Starts „Only AMD Radeon GPUs are
+      supported. Graphical issues might occur otherwise.“, OK drückt der Spieler; dabei sind Dock und Menüleiste zu sehen (bekannt, der Vorhang liegt unter der Frage).
+      Tomb Raider überspringt der Spieletest, weil der erste Start Spielstände übertragen würde. Beide mit Thomas.
+- [ ] (Thomas) **Valheim löst eine Frage von macOS aus** („nach Geräten in lokalen Netzwerken suchen?“), mitten über dem Bild. Thomas beantwortet sie einmal, danach kommt sie nicht wieder.
+- [x] Nichts von Nightforge darf im Spiel stehen bleiben. Im Code nachgesehen (24.12.): Menü, Hinweiszeilen und das unsichtbare Zeigerfenster verlassen die
+      Fensterreihe (`orderOut`), der Vorhang liegt danach unter dem Spiel, direkt über den Schreibtischsymbolen. Nachmessen in der Direct-Runde.
+
+**Spielbild auf dem falschen Bildschirm** (Thomas 24.12. 00:56, Hogwarts, Fernseher und offener Deckel):
+- Der Fernseher war Hauptbildschirm und Wines erster (`macdrv_get_adapters` tauscht ihn nach vorn), das Spiel öffnete dort. Nach dem Laden seiner
+      Einstellungen wechselte es selbst aufs MacBook, das links vom Fernseher liegt (−1512, 0). In `GameUserSettings.ini` stehen `ResolutionSizeX=1512`,
+      `FullscreenMode=1`, `WindowPosX=-1` und ein eigenes `MonitorIdx=0`. Welches davon den Wechsel auslöst, ist offen.
+- [x] Nightforge passte die gemerkte Größe hier nicht an: `GameResolution.unrealSettings` suchte nur `…-Shipping.exe`, das Programm heißt `HogwartsLegacy.exe`.
+      Behoben (24.12.): Neben Unreals `Engine/Binaries` zählt jedes Programm unter `Binaries/Win64`, wie schon bei der Treiberwarnung. Am Fernseher ansehen:
+      Im `wine.log` steht beim Start „Full screen GameUserSettings.ini: 1920×1080“.
+- [ ] (ansehen) **Eingespielt am 24.12. 01:51, nicht live gesehen (`wrapper/one-screen.c`, `OneScreen`):** Im Konsolenmodus sieht Wine nur den Hauptbildschirm, also den mit
+      Nightforge. Eine Sitzung, die beide sah, gilt als veraltet und beginnt beim nächsten Spiel neu. Schalter zurück: `console.oneScreen` auf false.
+      Bei Anti-Cheat ändert sich im Spiel nichts. D3DMetal fragt `NSScreen`, das noch prüfen.
+- [ ] (später) **Eingespielt am 24.12. 01:51, ausgeschaltet (`MacScreen`):** Im Konsolenmodus mit externem Bildschirm geht das MacBook-Display beim Spielen aus. Es kommt
+  nach dem Spiel zurück, beim Beenden, sofort beim Abziehen des Fernsehers, und nach einem Absturz durch macOS (`forAppOnly`). Der Aufruf dafür ist nicht öffentlich.
+  Entschieden am 25.12. (Heinzel, Thomas überließ ihm die Punkte): In 0.4.0 bleibt es aus (`console.macScreenOff`). An kommt es in 0.4.x, sobald die Rückkehr nach einem
+  harten Ende gezeigt ist.
+
+**God of War Ragnarök, Stand 23.12. 23:00:** Mit `SteamDeck=1` (845fe790) ist Sonys Fehler weg, das Spiel zeichnet mit 60 Bildern pro Sekunde. Dafür
+verlangt es einmal die Verknüpfung von Steam und PlayStation im Browser und zeigt nach Berichten immer Xbox-Zeichen (Proton-Eintrag 8107).
+- [x] Das Pad steuert das Spiel einwandfrei, es läuft stabil (Thomas 23:18). Der Vorspann war schon Spielgrafik, kein Video. Vorhersage d3dmetal
+      war richtig (`tests/StartGuessTest/fixtures/blind.json`).
+- [ ] (Thomas) **Ⓑ/○ ohne Wirkung am Anfang** (Thomas 23:20, danach Tod und Kontrollpunkt). Vermutlich ein Fehler des Spiels: In Steams Forum hängen Spieler an
+      Freyas Verfolgung des Schlittens, sie packt Kratos, ○ tut nichts, auch auf Windows (Diskussion 632295902087753662). Einem half eine Grenze
+      für die Bildrate **in den Einstellungen des Spiels** (dort steht `FrameRateLimit=0`; unsere 60 kommt von außen, das Spiel weiß davon nichts), ein anderer rät,
+      die Belegung auf Standard zu setzen. Im Protokoll steht kein Tastendruck, Nightforge zeichnet keine auf; ein Overlay oder eine Sperre war nicht offen.
+      Gegenprobe: Geht ○ an anderer Stelle (Menü zurück, Truhe öffnen), liegt es nicht am Weg der Tasten.
+- [ ] (später) Hilft die Grenze im Spiel, setzt Nightforge sie dort künftig mit (`FrameRateLimit` in der `settings.ini`), solange der Spieler nichts gewählt hat.
+      Der Eintrag setzt es seit dem Audit vom 27.12. nicht: Einmal geschrieben bliebe das Limit des ersten Starts stehen, etwa 30 auf Akku. Es müsste bei jedem Start nachgezogen werden, solange der Spieler nichts gewählt hat.
+- [ ] (später) **PlayStation-Zeichen:** Das Spiel sieht einen Xbox-Controller, weil Nightforge jeden Controller so an Windows-Spiele gibt (winebus-Patch mit 045E:028E,
+      `DisableHidraw=1`), nicht wegen Steam Input. Echte Zeichen verlangen hier zweierlei: den DualSense unverändert im Prefix und Sonys `libScePad.dll`,
+      die nur mit Sonys Laufzeit kommt (sucht nach Wine, siehe unten). Einen Schalter im Spiel gibt es nach den Berichten nicht. Siehe „DualSense als PlayStation-Pad“.
+- [ ] (ansehen) **Kästchen im Hintergrund bei hellen Lichtquellen** (Thomas 23:16). Weg: D3DMetal 3.0, 1080p, 60 FPS, MetalFX aus, kein Upscaler (`SMS_TAA`,
+      Native). In der `settings.ini` des Spiels steht aber **alles auf „Low“**, auch Licht, Atmosphäre und Texturen. Vermutung: `SteamDeck=1` lässt
+      das Spiel mit der Voreinstellung für das Steam Deck beginnen, und die groben Stufen für Nebel und Licht sieht man als Kästchen. Probe ohne Bau:
+      im Spiel die Voreinstellung auf „High“ stellen und dieselbe Stelle ansehen. Bleiben sie, D3DMetal prüfen (Tiefengrenzen fehlen dort laut einem
+      Bericht in Apples Forum, Thread 820469; dann D3DMetal 4 dagegenhalten).
+- [x] **30 Bilder nach dem Neustart um 23:40 (Nightforges eigene Regel):** `FramePacing` nahm das untere Viertel der Minuten. Vier
+      Minuten „Hoch/Nativ“ mit 40 Bildern genügten, und an 60 Hz ist die nächste gerade Stufe die Hälfte. Neu: Wo es auf die Hälfte ginge,
+      muss das Spiel das Limit die meiste Zeit verfehlen (`LaunchHealthTest` mit den Zahlen dieses Abends).
+- [x] **Absturzmelder unter „Programm“** (`crs-handler`, `crs-uploader`): fallen aus der Liste (`GameAnalysis.programs(near:)`).
+- [ ] (ansehen) Ein Spiel, das an 60 Hz dauernd 40 bis 55 Bilder schafft, bleibt bei ruhigen 30. Entschieden am 25.12. (Heinzel, Thomas überließ ihm die Punkte): keine
+  Option, aber das Spiel sagt es. Gebaut am 25.12.: In den Spieloptionen steht unter „FPS-Limit“ dann „60 FPS hält das Spiel auf diesem Mac nicht. Mit 30 FPS läuft es
+  gleichmäßig.“ (`FramePacing.heldBelow`).
+- [ ] (später) **Leistung (23.12., aus `wine.log`):** „Niedrig“ hält 60. „Hoch“ mit FSR 3 „Nativ“ 39 bis 42 Bilder, mit „Qualität“ 55: Die Grafik bremst.
+      Zu messen: „Ausgewogen“, dann MetalFX (`D3DM_ENABLE_METALFX`, das Spiel bringt `nvngx_dlss.dll` mit) gegen FSR 3 bei gleicher Stufe.
+      Sieht man DLSS über MetalFX arbeiten, bekommt das Profil `dlss: true`.
+- [x] Shader: D3DMetals Cache (`C/d3dm/GoWR.exe`, 1,9 GB) bleibt über Neustarts und wächst weiter. Die Hänger von 0,2 bis 5,3 s kamen mit dem Wechsel auf
+      „Hoch“ um 23:26, nach dem nächsten Start keine über 0,05 s.
+- [x] Ruckeln bei flackerndem Licht in einer Zwischensequenz (23:53): 30 Bilder durch Nightforges Limit, dazu ein Abstand von 52 ms in der Minute, in der D3DMetal
+      neue Shader schrieb (23:53:34). Mit Limit 60 noch einmal ansehen.
+- [x] Nach einem macOS-Update verwirft D3DMetal den Cache. Der Ladebildschirm sagte dazu nichts, weil Nightforge nur nachsah, ob ein Cache da ist. Jetzt liest es
+      die macOS-Version darin (`D3DMetalCaches.kept`, 24.12.) und zeigt die Zeile zu den Shadern auch beim ersten Start nach dem Update. Belegt an echten
+      Caches: einige nennen 27.2.1, der Mac hat 27.3.
+- [ ] (Thomas) Entscheidung für Thomas: Sonys Laufzeit richtig installieren (dann ist die Anmeldung laut Sony freiwillig). Ihr Installer sucht nach Wine und
+      bricht dort nach Berichten ab. Nicht ohne sein Ja. Ein vorgetäuschtes PlayStation-Konto (PsPcSdkEmulator) kommt nicht in Nightforge.
+
+**DualSense als PlayStation-Pad** (Wunsch Thomas 23.12.: PS5-Zeichen in Spielen, die sie kennen):
+- [ ] (später) Heute bekommt jedes Windows-Spiel einen Xbox-360-Controller. Das macht die Tasten überall verlässlich (Unity blieb mit Sonys Kennung stumm), kostet aber
+      die Zeichen, Trigger-Effekte und das Touchpad.
+- [ ] (später) Zu klären: je Spiel umschalten statt für alle; welche Spiele den DualSense selbst lesen (Steamworks-Angabe, `libScePad`, eigenes HID, SDL); ob das
+      über Bluetooth geht (macOS hält ihn dort im erweiterten Modus 0x31, Berichte aus Steams Forum nennen nur Kabel); keine doppelten Eingaben, wenn beide Wege da sind.
+- [ ] (später) Größe: eigenes Stück nach 0.4.0, braucht einen neuen `winebus` und Tests je Spiel. In 0.4.0 bleibt der Xbox-Weg. Nur für Spiele, deren Dateien es
+      zeigen: It Takes Two und Dead Island 2 bringen `libScePad.dll` selbst mit (24.12.).
+- [x] Entschieden am 24.12.: God of War bleibt bei den Xbox-Zeichen. God of War bleibt dabei außen vor: `SteamDeck=1` erzwingt nach einem Bericht (Proton 8107) die Xbox-Zeichen, und Sonys Installer sucht gezielt nach Wine
+      und legt eine Manipulationssperre an (nur gelesen). Vorschlag an Thomas 24.12.: so lassen.
+- [ ] (später) Steams Meldung beim Verbinden (Befund Thomas 24.12. 00:10): Unten rechts steht „Xbox 360“, obwohl ein DualSense verbunden wird. Vermutlich das
+      Windows-Steam, denn es bekommt wie die Spiele die Kennung aus `winebus-winecx-xbox360-ids.patch`; nicht nachgeprüft, das Steam für den Mac war auch
+      offen. Offen: Kann Nightforge nur diese Meldung weglassen? Eine Einstellung in Steam ändert Nightforge nur mit Thomas' Ja. Nach 0.4.0.
+
+**Leistungsanzeige sofort im Spiel** (Thomas zum zweiten Mal, zuerst 13.12.):
+- [x] *(überholt, 24.12.)* Metal lädt Apples Anzeige nur, wenn das Spiel sein Gerät anlegt. Ein- und ausblenden geht danach jederzeit, aber nur im Prozess des
+      Spiels (`developerHUDProperties` der Metal-Ebene). Nightforges eigene Bibliothek läuft dort schon (`hide-steam-dock.dylib`). Plan: Sie lässt die
+      Anzeige beim Start versteckt laden und schaltet sie auf Zuruf, gleich für DXMT, D3DMetal und DXVK. Vorher messen, was die versteckte
+      Anzeige kostet. Gemessen am 23.12. (Probe unter Rosetta, 60 Bilder): rund 0,5 ms Rechenzeit je Bild mehr, versteckt so viel wie sichtbar,
+      die Grafik spürt nichts. Geladen wird sie auf allen drei Wegen (Variable, Vorgabe, Argument); ob das Umschalten sichtbar wirkt, zeigte die Probe
+      noch nicht. Nie bei Spielen mit Anti-Cheat. Geht es nicht, zeichnet Nightforge selbst eine schmale Zeile mit Bildern pro Sekunde.
+- [ ] (ansehen) **Eingespielt am 24.12. 01:51, nicht live gesehen** (Thomas fragte am 24.12. um 00:56 zum dritten Mal, der Weg ist abgesprochen): War
+      Apples Anzeige beim Start an, schaltet sie sofort um, auf D3DMetal, DXMT und DXVK. War sie aus, kommt sofort eine schmale Zeile mit Bildern pro
+      Sekunde, Apples Anzeige ab dem nächsten Start; geladen wird nichts im Voraus, das kostete auch versteckt. Solange die Zeile steht, ist das Bild
+      nicht „Direct“. Nie bei Anti-Cheat. Erledigt erst, wenn es in einem laufenden Spiel ging. Danach `dxmt-0.80-hud-toggle.patch` herausnehmen.
+      Am 26.12. auf D3DMetal mit einem kleinen Testfenster gezeigt (eingespielte Engine, kein Spiel): Mit Apples Anzeige gestartet, geht sie in derselben Sekunde weg und wieder an.
+      Ohne sie gestartet, kommt und geht Nightforges Zeile ebenso. Sichtbar wird es erst, wenn das Spiel weiterläuft: Hinter dem offenen Menü steht es, und die Karte sagte das nicht. Am
+      24.12. um 16:39 schaltete Thomas in God of War um, sah nichts und beendete das Spiel, vermutlich darum. Gebaut am 26.12. (Heinzel): Bei angehaltenem Spiel steht nach dem Umschalten
+      „Zeigt sich, sobald du weiterspielst.“ da, beim Ausschalten „Verschwindet, sobald du weiterspielst.“ Kommt mit den Funden der Fernsehrunde. Dort steht die Anzeige jetzt bei God of War.
+
+## Audit der Anzeigen (Thomas 23.12.: „einen kompletten audit … um solche kleine fehler zu finden“, `claude/ein-aus-04`)
+
+Die App Seite für Seite gegen Platte, Steams Log und Code gehalten. Behoben: Download-Tempo, Menge und Restzeit aus Steams eigenem Log
+(`SteamLogProgress`), bei Epic und GOG nach geladenen Bytes statt Aufgaben; Speicher zählt einen laufenden Download mit dem, was schon da
+ist (`Game.takesNow`), und Epic-Spiele nach einem Update mit ihrem Ordner statt der Größe des Updates (Hogwarts Legacy: 0 statt 77 GB);
+„Weiterspielen“ steht nicht mehr unter einem Download; „Läuft super“ gilt ab dem Öffnen, nicht erst nach einem Blick auf die Spielseite
+(`readAhead`); „Download“ statt „Herunterladen“ neben einer Größe; Tastenhilfe nennt „Ein/Aus“; „0 GB frei“ statt „– frei“.
+- [ ] (ansehen) Live nach dem Einspielen: Speicher-Tab, Schilder in der Bibliothek kurz nach dem Start, Startseite während eines Downloads.
+
+**Zweiter Teil (23.12., `claude/audit-rest-04-fa3b42`), ohne laufendes Programm geprüft:**
+- **Update-Liste:** Größe und Prozent meinen jetzt dasselbe, das ganze Update (`Game.updateSize`), auch wenn Nightforge mittendrin öffnet.
+  „Kein Platz“ nennt nie mehr zwei Zahlen, die sich widersprechen (`PlayerUpdateText.noRoom`). Während ein Spiel umzieht, steht der wahre Grund da
+  (`Wait.move`). „Spielen“ aus Dock oder Mitteilung sagt, dass zuerst das Update kommt.
+- **Schnellmenü:** folgt dem großen Knopf (`GameMenu.State.busy`), bietet „Weiter laden“, wenn Steam aus Platzmangel hielt, lange Zeilen
+  brechen um. Fund daneben: Die Hinweisleiste zeigte beim Umzug eines Spiels ungefragt Meldungen (`heldByMove` fragt jetzt still).
+- **Menü im Spiel:** Ⓑ und „Abbrechen“ in „Beenden?“ führen bei „Startet nicht?“ zurück statt in ein leeres Feld; „angehalten“ nur, wenn etwas
+  angehalten ist; die Download-Karte zählt weiter und nennt „Pausiert“, „zu wenig Platz“ oder „Steht“; am Fernseher war „Zu Nightforge“ und
+  „Spiel beenden“ abgeschnitten; wo sie nicht nebeneinander passen, stehen die Knöpfe untereinander (`OverlayPair`).
+- **Texte:** Prozent „38%“ auf Englisch, „38 %“ auf Deutsch (`Format.percent`); zwei Meldungen nannten den Reiter „Stores“, den es nicht mehr gibt;
+  Einzahl bei 1 Spiel, 1 Bild, 1 auf GeForce Now; ein Name je Sache (Problembericht, Konto, Sofa, „Try Again“, „Nightforges Menü“ statt „Overlay“).
+- **Größerer Text:** `tests/MenuTextTest` zeichnet Menü im Spiel, Schnellmenü und Update-Liste in allen Stufen auf Deutsch und Englisch und misst,
+  ob die Wörter in ihre Knöpfe passen.
+- **Menü im Spiel, Feinschliff (23.12., Thomas: „das konsolenmenü bitte auch überprüfen und perfektionieren“):** Am Fernseher war die Karte
+  „Bildschirmfoto“ an den Knöpfen abgeschnitten. Jetzt passen alle Karten in jeder Textgröße, und was darüber hinausgeht (ein Download), läuft
+  weich aus. Kein Wert steht mehr doppelt: „Grafik“ zeigt nur die zwei Felder, bei eigenen Werten nur, wo sie eingestellt sind;
+  „Leistungsanzeige“ ist eine Zeile mit Schalter. Vor den Akkus steht ein Controller, ab drei Controllern ohne Prozent. „Beenden?“ nennt Ⓐ und Ⓑ.
+  Mit „Größerer Text“ wird das Blatt am Fernseher breiter. Im Konsolenmodus bietet das Schnellmenü nichts mehr an, was im Finder endet.
+- [ ] (ansehen) Live: L3+R3 am Fernseher (alle Karten mit dem Pad erreichbar), Download-Karte während eines Downloads, bei „Startet nicht?“
+  „Spiel beenden“ und dann Ⓑ, Schnellmenü während eines Starts, Update-Liste während eines echten Steam-Updates.
+
+**Einstellungen neu geordnet (23.12., Thomas: „ja zu den einstellungen“):** kürzere Texte, Gruppen „Spiele“, „Nightforge“,
+„Konsolenmodus“, „Grafik“, „Beim Spielen“, „Mac“; „Schön & flüssig“ heißt „Bild automatisch optimieren“; „Beim Anmelden
+öffnen“ steht unter Allgemein; „Nach Updates suchen“ unter „Über Nightforge“; „Nightforge neu starten“ nur noch hinter
+Ein/Aus und im Menü.
+- [ ] (ansehen) Live ansehen: alle vier Reiter, mit Pad durch jede Zeile, „Nach Updates suchen“ mit und ohne Netz.
+- [ ] (Release) Mit 0.4: Bildschirmfotos der Einstellungen auf Seite und README neu, dort auch „Nightforge neu starten“ berichtigen.
+
+## Ein/Aus-Menü (Thomas 23.12.: „ein schöneres menü für diese punkte“, Wahl A, `claude/ein-aus-04`)
+
+Statt „Launcher 4/4“ sitzt neben der Uhr ein Power-Knopf; das Blatt steht in der Mitte (`PowerMenu.swift` Regeln, `PowerViews.swift` Ansicht).
+Live-Prüfung: `docs/LIVETEST-0.4.md`, A4.
+- [ ] (später) Mac neu starten und ausschalten (Erlaubnis „Automation“, Satz in der Info.plist), langer Druck auf Home oder Guide.
+- [x] „Mac schlafen legen“ wirkt sofort, ohne Nachfrage (Thomas 23.12.: „Ja, sofort“). Neu starten und Beenden fragen weiter.
+
+## Gekauftes Spiel sofort in der Bibliothek (Thomas 23.12.: „muss immer sofort auftauchen egale von welchem store“, `claude/kauf-sofort-04`)
+
+God of War Ragnarök, 23.12. 18:36 im Browser bei Steam gekauft, fehlte. Steam erlaubt eine Anmeldung je Konto: Steam für Mac hatte das
+Windows-Steam um 18:33 abgemeldet („Session Replaced“), und nur dessen Lizenzliste las Nightforge. Epic und GOG wurden höchstens alle
+15 Minuten gefragt. Jetzt zählt, was eines der beiden Steams kennt (`SteamCatalog.library`), Steams Dateien werden im Vordergrund alle 2 s,
+nach drei Minuten alle 10 s angesehen, Epic und GOG bei jeder Rückkehr aus einem Browser gefragt, dann nach 15 und 45 s, sonst alle
+5 Minuten (`PurchaseWatch`). An den echten Daten von 18:36 gezeigt: genau dieses Spiel kommt dazu.
+- [ ] (ansehen) Live: nach dem Einspielen etwas Kostenloses im Browser holen (je Steam, Epic, GOG) und zurückwechseln. Es steht nach wenigen Sekunden da.
+- [ ] (ansehen) Live: ein Spiel laden, das nur Steam für Mac als gekauft kennt. Das Windows-Steam meldet sich dafür neu an.
+- Battle.net sagt ohne Web-Anmeldung niemandem, was gekauft ist (`BattleNetLibrary`). Dort erscheint ein Spiel weiter erst, wenn es installiert wird.
+
+## Selbsttest der Grafikwege ohne Spiel (Thomas 23.12.: „nf soll so smart wie möglich sein“, `claude/selbsttest-04`)
+
+Plan, Messwerte und Grenzen: `docs/ENTWURF-SELBSTTEST.md`. Programm `wrapper/way-check.c`, Ablauf `WayCheck.swift`, Reihe `WayCheckTest`.
+Fertig: Start, Bild, sechs Shader-Szenen und Sperren für DXMT, D3DMetal und DXVK; ein Weg, der zweimal scheitert, steht bei nie gestarteten Spielen hinten.
+- [x] Live 23.12. 19:44 (0ac85827, neben einem Download): „Way check without a game: dxmt fine, d3dmetal fine, dxvk fine, 5.6 s“.
+- [ ] (ansehen) Live: „Spielen“ mitten in der Prüfung startet das Spiel ohne Verzögerung.
+- [ ] (später) **Ein bewiesener Weg, den die Prüfung nach einem macOS-Update kaputt findet.** Entschieden am 25.12. (Heinzel, Thomas überließ ihm die Punkte): Nightforge
+  weicht selbst aus, der alte Weg bleibt als Rückweg. Kommt mit dem Ausbau der Prüfung in 0.4.1: Es greift in den Start jedes bewährten Spiels ein, und ein falscher
+  Befund nähme einem laufenden Spiel seinen Weg. Bis dahin wechselt das Spiel nach dem ersten Fehlstart wie bisher. Anfang: `LaunchHealth.startWays` (`avoid`).
+- [ ] (später) 0.4.1: Prüfung ohne Steam-Start (nur Epic oder GOG) und Ton als stiller Lauf, gebaut auf `claude/selbsttest-041-04`. Vor dem Merge fehlt
+  ein Lauf unter Wine, die Befehle stehen dort in `docs/ENTWURF-SELBSTTEST.md`, Abschnitte 6 und 7.
+- [ ] (Thomas) 0.4.1, entscheiden: Shader Model 6 braucht Microsofts `dxc` (Abschnitt 8 im Entwurf auf demselben Zweig).
+- [ ] (später) **Tessellation: DXMT 0.80 zeichnet nichts, D3DMetal 3.0 stürzt ab, DXVK zeichnet richtig** (Fund des Selbsttests, 23.12., Abschnitt 5 im
+  Entwurf). **DXMT 0.81 zeichnet sie richtig**, gemessen 23.12. 18:31 mit 0.80 aus demselben Bau als Gegenprobe. Alle acht Patches passen auf 0.81,
+  `dxmt-0.80-metalfx-config.patch` in der Fassung von `claude/dxmt-081-test`. Offen: Spiele auf 0.81 testen (`scripts/build-dxmt-local.sh`),
+  dann Thomas' Ja zum Wechsel, denn ab 0.81 ist DXMT LGPL statt MIT. D3DMetal stürzt weiter ab. Zweig `claude/dxmt-081-04`, mit allen acht
+  Patches gebaut am 23.12. 19:42 (64 und 32 Bit); Bild, Shader-Szenen samt Tessellation und Sperren in Ordnung (64 Bit gemessen).
+- [ ] (Release) Vor dem Release: nach dem Merge auf `main` den Bot-PR `bot/way-check` (`way-check.yml`) ansehen und mergen. Ohne `wrapper/way-check.exe`
+  mit passender SHA-256 bricht der Release-Bau ab.
+- [x] `pad-answer.yml` schlug seine erste Datei nie vor: `git diff --quiet` sieht eine neue Datei nicht, deshalb fehlt `pad-answer.exe` seit 0.3.3.
+  Behoben am 24.12. wie in `way-check.yml`, mit Test.
+- [ ] (Release) Vor dem Release: nach dem Merge auf `main` auch den Bot-PR `bot/pad-answer` ansehen und mergen.
+
+## „Aktualisieren“ lädt nur (Befund Thomas 21.12. 02:23, `claude/befunde-1221-04`)
+
+Ein Druck auf „Aktualisieren“ zeigte sofort den Startbildschirm; ein Update ohne Spielstart gab es nicht. Jetzt lädt der Knopf nur
+(`PlayerUpdates.swift` Regeln und Ablauf, `PlayerUpdatesModel.swift` Anschluss): kein Vorhang, kein Start, der Knopf zeigt „Wird
+aktualisiert · 38 %“ und danach „Spielen“. Noch einmal drücken heißt „startet danach“, wieder drücken nimmt es zurück. „Spielen“ aus dem
+Dock, einer Mitteilung, dem Schnellmenü oder dem eigenen Programm des Spiels lädt ohne Vorhang und startet danach. Ein Update je Store
+zugleich, Steam neben Epic und GOG; ein Hintergrund-Update desselben Spiels wird übernommen (`BackgroundUpdater.handOver`).
+Steam (Windows, eigener Prefix): vor dem nächsten Steam-Start bekommt genau dieses Manifest `AutoUpdateBehavior 2`, ein künftiger Termin
+wird „0“, eine Pause (512) und das letzte Ergebnis gehen weg (`SteamUpdateWishes`); dafür startet Steam neu, aber nie unter einem Spiel,
+einem anderen Download, einem Umzug, einem Spielstand auf dem Weg in die Cloud oder während Steam für Mac das Konto hat – dann wartet
+das Update sichtbar. Der alte Wert kommt beim nächsten Steam-Start danach zurück (gemerkt in `steamUpdateBefore`). Beginnt Steam 5 min
+lang nicht, bietet der Knopf wieder „Aktualisieren & spielen“ an. Ist Epic oder GOG nicht erreichbar, wird er „Spielen“ (ohne Update).
+- [ ] (ansehen) Live: Block A6c in `docs/LIVETEST-0.4.md`. Unbelegt sind zwei Annahmen: dass Steam ein schon offenes Update mit einem von Hand auf
+  „0“ gesetzten Termin beim Start sofort lädt, und dass ein pausiertes nach dem Löschen von 512 weiterlädt.
+- Mac-Fassungen über Steam für Mac und Spiele in fremden Flaschen behalten „Aktualisieren & spielen“: ihre Manifeste schreibt
+  Nightforge nicht. Battle.net bleibt, wie es ist.
+- [ ] (ansehen) Beim Beenden von Nightforge hält ein Epic- oder GOG-Update an und macht beim nächsten Druck dort weiter (ein Download läuft weiter).
+
+**Der Ring für alle offenen Updates** (Thomas' Wahl: Variante B, der Ring neben „Launcher n/n“). Kopfleiste auf jeder Seite, alle Stores: ein
+Ring mit der Zahl (lädt + wartet), nichts offen = kein Ring. Klick oder Ⓐ öffnet die Liste: lädt (Größe und Prozent), wartet, fertig;
+Wartende nach dem Alphabet, weil niemand weiß, in welcher Reihenfolge die Stores sie nehmen. Eine Zeile führt zur Seite des Spiels, wo
+„Aktualisieren“ es vorzieht. Er ersetzt die Zeile auf der Startseite (`UpdatesNote`). Regeln in `UpdatesBoard.swift`, Oberfläche in
+`UpdatesPanel.swift`: eigenes Objekt neben dem LibraryModel, damit ein Prozent mehr nur Ring, offene Liste und die Karte des Spiels neu
+zeichnet. Was Steam von selbst lädt, sagen seine Manifeste (alle 3 bis 30 s, nur die der offenen Updates); eines, das 5 min kein Byte
+weiterkommt, zählt wieder als wartend. „Fertig“ gilt, bis nichts mehr offen ist, und beginnt nach einem Neustart leer. In einer engen
+Kopfleiste weicht der Schriftzug „Nightforge“ seinem Zeichen.
+- [x] Ⓨ öffnet die Liste (Entscheidung Thomas 22.12. 03:10, `claude/entscheide-1222-04`): `PadRules.yButton`: Solange Updates offen sind (der Ring steht da) oder die Liste offen ist, öffnet und schließt Ⓨ die Liste (`toggleUpdates(byPad: true)`, Highlight in die Liste); ohne offene Updates bleibt Ⓨ die Suche. Zurückhaltende Lesart, weil der Auftrag nicht sagte, was aus der Suche wird: Die Suche bleibt über das Suchfeld (A) und ⌘F erreichbar. Test in `tests/PadRulesTest`. Nachgezogen (22.12.): Die Hinweiszeile der Bibliothek sagt bei offenen Updates „Updates“, sonst „Suche“; Einstellungen › Controller, der Tipp „Dein Controller“, README und FAQ nennen beides. Dabei gefunden: Ⓐ aufs Suchfeld setzte nur den Cursor, die Pad-Tastatur kam allein über Ⓨ, mit offenen Updates gab es also per Pad keine Suche. Jetzt öffnet Ⓐ dort die Tastatur (`PadRules.confirmOpensKeyboard`, das noch gedrückte Ⓐ tippt nichts: `PadKeyboard.arrive`). **Offen:** nicht live mit Pad gesehen.
+- [x] `UpdatesBoardTest` wackelte („twenty looks within one percent“ mit (1, 1)): Zwei Ergebnisse des Scans kamen verspätet mitten in die gezählten Blicke, die Launcher-Karten (`launcherRefresh`/`launcherUpdate`) und die Analyse des gewählten Spiels (`insights`). Der Test wartet jetzt beides ab (`scanSettled`), die Prüfung ist unverändert; im App-Code war nichts falsch.
+- [ ] (ansehen) Live: Block A6c, Punkte 9 bis 12.
+
+## Steam-Bibliothek nur mit den installierten Spielen (Befund Thomas 20.12. 23:56, `claude/steam-appinfo-04`)
+
+Der Filter „Steam“ zeigte nur noch die zwei Spiele auf diesem Mac; die gekauften zum Laden und die auf dem Laufwerk „Games“ (sonst mit
+„Schließ Games an“) fehlten. Ursache: Steams Windows-Client vom 17.12. schreibt kein `appcache/appinfo.vdf` mehr, sondern 256 Teile
+`appcache/appinfo/appinfo_00.vdf` … `_ff.vdf` (Version 30, Magic 0x0756442A, bei SteamDBs SteamAppInfo „v42“; Aufbau im Kommentar von
+`SteamCatalog.appInfoShard`). `SteamCatalog` las nur die eine Datei und gab ohne sie still einen leeren Katalog zurück: keine gekauften
+Spiele, und `markMissingDrives` hatte nichts zu markieren. Abhilfe: `SteamCatalog.appInfoSource` nimmt die Datei oder die Teile (liegen
+beide da, die zuletzt geschriebene); der Zwischenspeicher zählt die Teile und ihren Ordner mit; ein Teil, das sich nicht lesen lässt
+(Prüfsumme, unbekannte Version), fällt allein weg; ein unbekanntes Magic, ein fehlender Katalog und eine unbekannte packageinfo-Version
+stehen einmal je Lauf in wine.log („Steam catalog: …“, ohne Pfad). Alle Leser gehen über denselben Weg: Besitz, Demos, Mac-Fassungen,
+Startoptionen, Spielstand-Regeln, Lizenzen und die Frage in `LibraryModel`, ob Steam für Mac (noch Version 29) einen Katalog hat. Test in
+`tests/SteamOwnershipTest` (zwei Teile, eines leer, ein Indexeintrag länger als 80 Byte; ohne die Änderung 9 Prüfungen rot); lokal gegen
+den echten Ordner gelesen, alle 256 Teile lesbar.
+- [ ] (ansehen) Live: Nightforge neu starten; Bibliothek › Steam zeigt wieder alle gekauften Spiele, die nicht installierten mit Download-Pfeil,
+  die auf „Games“ mit „Schließ Games an“. In wine.log keine Zeile „Steam catalog:“.
+
+## Erster Weg aus den Dateien: Stand und Lücken (23.12., `smart-start-04`)
+
+Auftrag: Ein nie gestartetes Windows-Spiel soll allein anhand seiner Dateien beim ersten Mal richtig starten. Beschreibung, Belege und
+Entwurf: `docs/ENTWURF-SMARTER-START.md`, Abschnitt 12. Nichts wurde dafür gestartet; gemessen über die 26 installierten Spiele.
+
+- [x] **Zählung „jedes Spiel ohne sich selbst“** in `tests/StartGuessTest`: 18 von 22 gegen 21 von 22 in der gewohnten Zählung. Es
+  fallen Just Cause 4 und Overwatch (R2b ruht auf genau diesen beiden) und It Takes Two (die Grenze 4.26 in R1). Untergrenze 18.
+- [x] **Offene Vorhersagen für nie gestartete Spiele** in `fixtures/blind.json`: ASTRONEER, Palworld, God of War Ragnarök, Anno 2070,
+  Die Siedler 7. Hydroneer als belegter blinder Treffer (d3dmetal, 22.12.), dazu God of War Ragnarök (d3dmetal, 23.12.).
+  Blind jetzt 3 von 4, vier Vorhersagen sind offen.
+- [x] **Messspiele veralten nicht mehr unbemerkt:** `tests/StartGuessProbe/drift.py` hält die Fixtures gegen die installierten Spiele.
+  OxyRail (DirectX 11 und 12 seit 21.12., Weg `dxmt -force-d3d11`), REANIMAL und Far Cry 3 nachgeführt.
+- [x] **Installationsprogramme zählen nicht als Spielprogramm** (`GameAnalysis.inInstallerFolder`). Bei Batman und Far Cry 3 war eines
+  das größte Programm im Ordner; Breite und Engine-Version wären von dort gekommen. Die Breite stimmte bei beiden nur zufällig; zwei erfundene Ordner in
+  `GameAnalysisTest` zeigen den Fehler in beide Richtungen.
+- [x] **Unity ohne `UnityPlayer.dll`** (vor 2017.2) am Datenordner erkannt (`GameAnalysis.hasUnityData`). „Hold the door!“ stand als
+  „other“ mit OpenGL da. Neues Verhalten ohne Spielstart: Für ein so erkanntes Spiel wächst die Leiter von DXMT allein auf DXMT, DXVK und D3DMetal, der erste Weg
+  bleibt. Gedacht war es für 0.4.1, zusammengeführt am 23.12. und seitdem in jeder Kette.
+- [ ] (später) Ein Unity-Spiel vor 2017.2 ohne VR starten und ansehen, ob Unitys Einstellfenster richtig behandelt wird. Auf diesem Mac ist keines installiert.
+- [ ] (ansehen) **Live, in dieser Reihenfolge** (Vorhersagen stehen schon in `blind.json`, nach dem Start nur `works`, `fails`, `proof` eintragen):
+  Palworld (`dxmt -dx11` lief am 27.12. auf winecx 4.7.3, nach dem Profil; offen `d3dmetal` nach R1, die Lizenz ist bestätigt), Just Cause 4 auf dxmt mit Blick ins Bild
+  (Tessellation, siehe unten), ASTRONEER (d3dmetal; vorher Steams Lizenzfenster annehmen, Thomas), Gunman Contracts (macht den weichen
+  Beleg hart).
+- [ ] **Just Cause 4 bringt Shader für Tessellation mit** (7 Hull-, 29 Domain-, 10 Geometrie-Shader in `ShadersDX11_F.shader_bundle`,
+  gelesen ohne Start). DXMT 0.80 zeichnet Tessellation im Selbsttest nicht, D3DMetal 3.0 stürzt dabei ab. Ob im Spiel Flächen fehlen, hat
+  niemand angesehen. Das ist das erste Spiel für die Frage, wie dringend DXMT 0.81 ist.
+- [ ] (später) **Selbsttest und Dateien abgleichen** (Entwurf 12.3): Der Selbsttest meldet Fähigkeiten je Weg, die Dateien Bedarf nur, wo er
+  bewiesen ist; ein Weg ohne nötigen Teil steht hinten. Wartet auf `WayCheck.swift` (andere Session). Hebt die Erststart-Quote heute
+  nicht: Shader sind bei 1 von 24 Spielen lesbar, kein belegter Fehlstart hängt an einem Shader-Merkmal.
+- [ ] (später) **Unity vor 5.5 (`mainData`)** bleibt unerkannt: Diese Spiele können DirectX 9 zeichnen, die Dateien zeigen es nicht. Braucht ein
+  installiertes Beispiel.
+- [ ] (später) **Sorte „other“:** 11 von 26 Spielen ohne erkannte Engine, für sie gibt es nur R2b und die übliche Leiter. Kandidaten für eine
+  Erkennung nach Dateinamen: CryEngine (Kingdom Come: `Engine/shadercache.pak`), Dunia, Fox Engine. Erst sinnvoll mit zwei belegten
+  Spielen je Engine.
+- [x] *(überholt, 24.12.)* Ein Unity-Spiel vor 2017.2 ohne VR starten und ansehen, ob Unitys Einstellfenster richtig behandelt wird. Auf diesem Mac ist keines
+  installiert.
+- `tests/StartGuessProbe/drift.py` vor jeder neuen Regel laufen lassen (braucht die installierten Spiele, darum nicht in der Kette).
+
+## Vorab-Erkennung für alle Spiele (21.12., `claude/offen-1221-04`)
+
+Grundlage: die Bestandsaufnahme vom 21.12. (25 gefundene Spiele, nur gelesen, nichts gestartet).
+
+**Was die Machbarkeitsprobe ergab:** Ein Abgleich „Importe und Texte eines Spiels gegen die Exporte unserer Wege“ trägt nicht. Von 20 belegten
+Fehlstarts sagte er keinen mit der richtigen Ursache voraus (0/20), und bei 13 bis 15 von 18 nachweislich laufenden Paaren schlug er Alarm. Die
+Fehlstarts sind Laufzeitverhalten (DXVK-D3D9 ohne Gerät, D3DMetal-Absturz nach dem Bild, Zustand von nvapi), keine fehlenden Exporte; Wines Bausteine haben
+viele ungenutzte Lücken, die Spiele auf jedem Weg nicht stören (Hogwarts importiert `CreateDirect3D11SurfaceFromDXGISurface`, das keine Fassung hat,
+und läuft). Text-Namen beliebiger DLLs sind Rauschen (3 bis 212 „fehlende“ DLLs je Spiel). Verworfen. Auch Sandrocks Reflex-Kennungen stehen alle in
+beiden nvapi-Tabellen: „unsere nvapi kennt es nicht“ stimmt nicht.
+
+**Gebaut (3 Stücke, je ein Commit):**
+- [x] Stück 1, DirectX aus Nachbardateien (`GameAnalysis.apisBeside`): Zeigt nach allen bisherigen Schritten nichts DirectX, liest die Analyse die Programme und Bausteine
+  im selben Ordner wie das Startprogramm (nicht tiefer; höchstens 48 Dateien, Text nur in Dateien bis 64 MB und zusammen höchstens 128 MB). Es zählt, was dem Spiel
+  gehört: nicht, was `middleware` schon nennt (EOS, Steam, Shader-Compiler, DLSS, …: sie binden alle Schnittstellen ein, die sie können), nicht Overlays, Absturzmelder,
+  Installer und Werkzeuge (`ShaderCompileWorker`, Editor), nicht die Grafik-DLLs selbst. Zeigt Direct3D 9 in einer Datei und 10/11/12 in einer anderen, keine mit beidem,
+  gibt es keinen Befund (ein Spiel mit Fassung je Startprogramm). Wo das Startprogramm etwas zeigt, ändert sich nichts.
+  Messung `tests/StartGuessProbe/run.sh --json` (neu: `--launch` gibt der Analyse das Startprogramm aus Steams appinfo und Legendarys installed.json mit, wie die App;
+  `--time` zeigt die Zeit je Spiel): der erste Weg ändert sich nur bei Spielen mit vorher leeren `apis`:
+
+  | Spiel | vorher | nachher | erster Weg |
+  |---|---|---|---|
+  | Kingdom Come: Deliverance (`WHGame.dll`, 47 MB, nennt d3d9/10/11 nur als Text) | leer | d3d11 | d3dmetal → dxmt (beides unbelegt) |
+  | Batman: Arkham Asylum (nur mit Startprogramm: Steam startet `BmLauncher.exe`, das Spiel ist `ShippingPC-BmGame.exe` daneben) | leer | d3d9 | wined3d → wined3d |
+  | Far Cry 3 | unverändert (siehe unten) | | |
+
+  Die übrigen 22 Spiele sind Zeichen für Zeichen gleich (`kind` und erster Weg, mit und ohne `--launch`). Die Analyse aller 31 gefundenen Ordner dauert 3,9 s vorher,
+  4,2 s nachher; Kingdom Come braucht jetzt etwa 0,2 s statt 0,01 s (ein Durchlauf durch 47 MB), Batman wie vorher (0,27 s). Bestätigte Wege (`LaunchHealth.provenWith`)
+  und gemerkte Rezepte hängen am Spiel, nicht an der Sorte: unberührt. Der Sortenschlüssel (`GameKind`) ändert sich bei Batman (`unreal3|d3d9` statt `unreal3|`): damit
+  zählt der belegte Weg von Dishonored (gleiche Engine-Fassung, gleiche Schnittstelle, Verwandtschaft 3) auch für Batman, nämlich wined3d, wie belegt. `fixtures/games.json`
+  führt Batman jetzt mit `d3d9`; die Quote bleibt 20/22.
+  **Far Cry 3, berichtigt am Abend des 21.12.:** Das erkannte DirectX 11 ist richtig. Steams Startprogramm (`bin/FC3UpdaterSteam.exe`) nahm von selbst `farcry3_d3d11.exe`, und das zeichnete am 13.12. über DXMTs d3d11; ob der Spieler ein Bild sah, ist nicht belegt
+  (`docs/ENTWURF-SMARTER-START.md`, Abschnitt 4). Die Diagnose „direct3d9“ in den Startbelegen kam vom Chromium-Fenster von Ubisoft Connect (`UplayWebCore.exe`), nicht vom Spiel. Seit Paket 7 zählen fremde Starter
+  nicht mehr als Fehler des Spiels (`Starters`, `LogProcesses.withoutStarters`). Eine Regel „nur der genannte Baustein zählt“ hätte das Spiel auf das falsche Programm (DirectX 9, WineD3D) gelegt: verworfen, nichts gebaut.
+- [x] Stück 2, Messung von Weg und Abhilfe (`tests/StartGuessTest`): `games.json` und `blind.json` haben je Spiel `needs` (Regel-Kennungen der belegt nötigen Abhilfen, `[]` = belegt ohne; fehlt es: nicht belegt),
+  `needsFrom`, `worksWithNeeds` (Wege, die erst mit der Abhilfe tragen) und `files` (Dateinamen, die eine Regel fragen darf; vorher `reflexModule`). Belegt sind 11 Spiele und Sandrock. Der Test baut das Rezept wie die App (`StartRecipe.of`, `StartRecipe.ahead`, Profil aus `profiles/mac.json`) und zählt
+  neben den bisherigen Zeilen: Weg und Abhilfe richtig, fehlende, überflüssige Abhilfe. Für jedes Spiel stehen `physx-update-loader` und `untrusted-root` in der Vorhersage (Engine.physXUpdateLoaderOff, Wurzeln in jedem Prefix) und zählen nie als zu viel.
+
+  | Zahl | vorher | nachher |
+  |---|---|---|
+  | erster Weg, hart (Treffer) | 20/22 | 20/22 |
+  | Set A | 13/13 | 13/13 |
+  | weich | 1/1 | 1/1 |
+  | blind (Weg wie vorher aufgeschrieben) | 0/1 | 0/1 |
+  | Weg und Abhilfe richtig, belegte Spiele | nicht gemessen | 11/11, fehlend 0, überflüssig 0 |
+  | blind, was die App heute vorhersagt (Sandrock) | nicht gemessen | dxmt mit `nvidia-reflex`: richtig 1/1 |
+
+  Das 11/11 ist schwächer, als es aussieht: die Abhilfen von Overwatch (`nvidia-interface`) und Wukong (`illegal-instruction`) stehen im Profil, das aus genau diesen Beobachtungen geschrieben wurde; echte Vorab-Erkennung ist nur
+  Sandrocks Reflex-Modul (ein Spiel). Sandrocks blinder Fehlschlag (`blind: 0/1`) bleibt stehen: der erste Start trug nicht, das Mittel kam erst danach.
+- [x] Stück 3, die feste Regel (`tests/StartGuessTest/fixtures/remedy-features.json`): zu jeder der 14 Regeln aus `StartDiagnosis.rules` entweder das Dateimerkmal samt Stelle im Code (4: needs-d3d12, nvidia-reflex, direct3d9, loads-direct3d9),
+  „für jedes Spiel“ (2: physx-update-loader, untrusted-root) oder der Grund, warum es keines gibt (8). Der Test liest die Kennungen aus dem Code und wird rot, wenn eine fehlt, eine nicht mehr existiert oder das genannte Symbol nicht mehr in seiner Datei steht
+  (Rotbeweis: Eintrag „hung“ entfernt und „ghost“ ergänzt: 2 Fehler). **Feste Regel: Jede neue Abhilfe kommt mit ihrem Dateimerkmal oder dem Grund, warum es keines gibt, und mit einem Test.**
+
+**Abhilfen als Regeln der Liste (21.12., `claude/offen-1221-04`, Thomas: „Ja, bauen“):** Eine Abhilfe, die wir einmal im Test finden, geht künftig mit der signierten Spieleliste an alle, ohne App-Update. Gebaut:
+- [x] Bedingung `files` (`WayRule.files`): bis zu 8 genaue Dateinamen, Groß-/Kleinschreibung egal, alle müssen im Spielordner liegen (gleiche Suchtiefe wie die ganze Analyse: vier Ebenen). Kein Muster, kein Pfad (`/ \ * ? [ ]` verboten), höchstens 64 Zeichen je Name.
+  **Wie die Regel zu einer neueren Liste passt:** Eine Analyse lebt, solange die App läuft (`LibraryModel.analyses`, nicht gespeichert; gelöscht, wenn sich die Dateien ändern), eine Regel kann aus einer Liste kommen, die erst später eintrifft. Deshalb merkt sich die Analyse alle Dateinamen
+  (`GameAnalysis.fileNames`, klein geschrieben, ohne Ordner, nur Dateien; höchstens 50 000, sonst und bei leerem Ordner `nil`), und jede Regel wird bei jedem Aufruf von `insight(of:)` gegen diese Namen gefragt, ohne den Ordner neu zu lesen. Eine Analyse ohne Namen (`nil`, z. B. aus einer älteren Fassung) beantwortet `files` nie mit „ja“.
+- [x] Wirkungen in `then`: `dllsOff` (nur `nvapi`, `nvapi64`, `nvngx`, `physxupdateloader`, `physxupdateloader64`; nie Direct3D, DXGI oder Systemdatei) mit Pflichtfeld `on` (Grafikschichten), und `avx: false`. `runtimes` gibt es absichtlich nicht (siehe Offen).
+  Eine Regel mit unbekannter Bedingung, Wirkung oder Wert fällt ganz weg. Wegeregeln: die erste gültige gewinnt (`first`/`add`); Abhilfen sammeln sich aus allen gültigen Regeln (`WayRules.remedies`), eine reine Abhilfe-Regel verdrängt keine Wegeregel (`WayRules.match` überspringt sie).
+- [x] Die Reflex-Regel steht als `reflex-module` in `profiles/way-rules.json` (mit `about` und `measured`: My Time at Sandrock, 21.12.) und in `WayRules.builtIn`. `GameAnalysis.usesReflexModule` und `StartRecipe.reflexAhead` sind weg: `StartRecipe.ahead` entscheidet an einer Stelle, `StartRecipe.of(…ahead:)` baut das Rezept, `Ahead.lines` die Protokollzeile
+  („My Time at Sandrock brings GfxPluginNVIDIAReflex.dll (rule reflex-module): nvapi64, nvngx stay unloaded on dxmt“).
+- [x] Die Grenzen von vorher gelten für jede Abhilfe-Regel, je mit Rotbeweis in `tests/StartRecipeTest` und `tests/WayRulesTest`: nie bei Cheat-Schutz, nie gegen ein Profil mit derselben DLL (oder irgendeiner AVX-Angabe), nie auf einem Weg, der schon trägt (außer das gemerkte Rezept hat es schon), D3DMetal nur, wenn `on` es nennt; nichts davon in `LearnedFixes`. Sandrock startet damit mit demselben Rezept (`LaunchHealthTest`: kein `recipeChanged`).
+- [x] `scripts/build-profiles.py` (`way_rules_problems`) prüft dieselben Felder wie die App; `tests/test_build_profiles.py` vergleicht die Listen (`conditions`, `actions`, `remedyDlls`, `maxFiles`). `profiles/profiles.json` ist nicht neu gebaut: Die Liste signiert Thomas.
+- **Ältere App, neue Liste:** Die alte `WayRule.parse` lässt jede Regel weg, deren `when` oder `then` einen unbekannten Schlüssel hat; die Liste selbst (`formatVersion` 1) liest sie weiter. Eine ältere App verliert also nur die neuen Regeln (geprüft mit dem Stand davor, siehe Bericht).
+- **Eine Abhilfe-Regel eintragen:** nur mit Beleg: ein gemessener Start, bei dem das Mittel den Unterschied machte (`measured`: Spiel, Datum, Starts mit und ohne), und ein Dateiname, der den Bedarf zeigt (`files`); `about` sagt in einem Satz, was passiert. Dann `changed` aus `date -u`, `bash tests/StartGuessTest/run.sh` (Zahlen müssen gleich bleiben) und die Zeile in `tests/StartGuessTest/fixtures/remedy-features.json`.
+- Wirkt bei Spielern erst mit der nächsten signierten Liste und einer App, die diesen Stand hat.
+
+**Beweisbuch: jeder Start ein Ende (21.12., `claude/vorab-rest-04`):** `StartEvidence.Event` versprach jedem aufgezeichneten Start ein Ende; im Protokoll dieses Macs
+(114 Zeilen) hatten 34 von 74 Starts keins, 25 davon auf bestätigtem Weg. Die acht Stellen aus `vorab-alle/URSACHEN.md` (Frage 2), einzeln geprüft:
+- [x] 1 App beendet während der Beobachtung: bestätigt, niemand schloss offene Starts. 2 Bestätigter Weg und guter Start (`worked` nur bei `!wayConfirmed`, beide Stellen): bestätigt.
+  3 Abbruch vor dem Spielstart (drei `Task.isCancelled`, `guard started`): bestätigt. 4 `guard watchFirstSeconds`: verworfen, jeder aufgezeichnete Start wird beobachtet
+  (`watchFirstSeconds = true` unter derselben Bedingung `automatic && !attempts.isEmpty`); trotzdem geschlossen (`End.notWatched`), falls sich das ändert. 5 Starter-Wartezeit
+  abgebrochen (`.cancelled`): bestätigt. 6 Ohne Bild und abgebrochen (zwei `Task.isCancelled`) und „läuft noch oder hängt“: bestätigt; nur der Rücksprung im `quietly`-Zweig hatte
+  sein Ende schon (erstes kurzes Ende auf bestätigtem Weg), dort verworfen. 7 Zurück auf die vorige Engine: bestätigt. 8 Beobachtung beginnt nicht, weil ein neues Play läuft: bestätigt.
+  Dazu gefunden: derselbe Weg noch einmal, wenn nur die Einstellungsdatei repariert wurde (`.again` ohne Rezeptänderung), schrieb kein Ende; `.noOtherWay` auf der Leiter (praktisch nie)
+  ebenso; und die Frage nach einer Wurzel schrieb bei Starts mit von Hand gewählter Grafik ein `failed` ohne `started` davor (jetzt nicht mehr).
+- [x] Gebaut: `StartEvidence.begin` schreibt `started` und hält den Start offen (Spiel, Weg, Beginn, Protokoll), `close` schreibt sein Ende genau einmal; ein zweites Ende für denselben
+  Start und das späte Ende eines Starts, den ein neuerer Start desselben Spiels schon geschlossen hat, werden nicht geschrieben. Jeder Ausgang der Startschleife und der Beobachtung
+  schließt mit eigenem Grund (`StartEvidence.End`, `Reason`), und je ein `defer` schließt, was ein übersehener Ausgang offen ließe, als „nicht beurteilt“.
+  Beim App-Start (`App.init`, `closeLeftOpenAtLaunch`) wird der letzte Start jedes Spiels ohne Ende als `ended` ohne `picture` geschlossen, Grund „Nightforge ended before the start's end
+  was on record“, mit der Zeit des Starts selbst (wann er endete, ist unbekannt); nicht, solange eine zweite Nightforge läuft. Den Wortlaut aus dem Auftrag („… before the start was judged“)
+  habe ich geändert, weil er für die alten offenen Starts nicht stimmt: 25 waren gute Starts auf bestätigtem Weg, also beurteilt, nur nicht aufgeschrieben.
+- [x] Ende je Ausgang: abgebrochen oder nicht gestartet `ended` ohne Bild; Starter-Wartezeit abgebrochen, von neuem Start abgebrochen, „läuft noch oder hängt“ `ended` mit dem Bild,
+  das es gab; vorige Engine `failed` (wie die anderen Leiterschritte, und `laeuft-liste` soll das nicht für einen sauberen Start
+  halten); derselbe Weg nach reparierter Einstellungsdatei `ended` ohne Bild (Koordinator, 37c5713c: der Weg hat nichts falsch gemacht und soll bei Spielen derselben Sorte nicht als gescheitert zählen); nicht beurteilt (App-Start, neuerer Start, `defer`, nicht beobachtet) `ended` ohne `picture`.
+- [x] **Bestätigter Weg, guter Start:** `ended` mit `picture: true`, Grund „counted as working on its proven way“, nicht ein zweites `worked`. Grund: `summary` zählt jedes `worked`
+  als Start, der lief, und machte so aus einem ersten Start, der nie lief, einen „ersten Start sitzt“ (Rotbeweis in `tests/StartEndTest`). `proofs` hat den Weg schon über `known`
+  am `started` als `worked`; das Bild fügt dort nichts hinzu (`picture` ⊂ `worked`, `sortScores` gleich). `scripts/laeuft-liste.py` liest den Grund nach einem bekannten Start als
+  sauberen Start, auch wenn er vor 180 s bestätigt wurde; ein Ende ohne `picture` liest es wie kein Ende („Ausgang nicht aufgezeichnet“), `blind-from-log.py` überspringt es.
+- [x] **Leser vorher und nachher auf einer Kopie des Protokolls dieses Macs** (Testordner, das echte nie geändert; 5 offene Starts geschlossen, die übrigen 29 ohne Ende bleiben,
+  weil nichts umgeschrieben wird): `proofs` 15 Spiele gleich, `sortScores` gleich, `summary` 8 / 2 / 0 / 5 (erster Weg, späterer, keiner, offen) gleich, ab der strengen Zählung
+  1 / 2 / 0 / 0 gleich; `laeuft-liste` 68 Starts: ok 13, ohne Ausgang 33, zu kurz 14, vor dem Bild beendet 4, mehrere Wege 4, gleich (mit der alten Fassung wären 4 Starts von „ohne
+  Ausgang“ zu „vor dem Bild beendet“ gekippt); `blind-from-log` 0 klar / 5 offen (Standard-`since`) und 0 / 15 (seit 1.1.2026), Zeile für Zeile gleich.
+  Prüfen: `NIGHTFORGE_EVIDENCE_COPY=<Kopie> scripts/run-tests.sh StartEndTest`.
+- [x] Tests: `tests/StartEndTest` (neu), `tests/test_laeuft_liste.py`, `tests/test_blind_from_log.py`; Rotbeweise: Besitzprüfung in `close` entfernt, Startzeit beim Schließen durch
+  „jetzt“ ersetzt, `worked` auf bestätigtem Weg, `defer` der Schleife entfernt: 11 Fehler; `laeuft-liste` und `blind-from-log` ohne die neue Lesart: je rot.
+- [x] **Live gesehen 22.12.:** Beim App-Start um 00:30 stand im `wine.log` „Start evidence: 5 start(s) left without an end, closed as not judged“, und die Starts von Sandrock, OxyRail und Far Cry 3 haben je genau ein Ende. (Vorher: Nicht live gesehen: Kein Spiel gestartet. Beim nächsten echten Start prüfen, dass jede `started`-Zeile genau ein Ende danach hat und der App-Start die 5 alten offenen Starts schließt
+  (Zeile „Start evidence: 5 start(s) left without an end, closed as not judged“ in `wine.log`).)
+
+**Steams Ersteinrichtung ist nicht das Spiel (21.12., `claude/vorab-rest-04`):** Batman ist geklärt (`vorab-alle/URSACHEN.md`): Beide Starte am 12./13.12.
+liefen nur in Steams Installationsskript (`redist\DirectX\DXSETUP.exe`, 42-mal `infinst.exe`, laut Steams Protokoll 50 s und 22 s bis zum Beenden durch den Spieler), das Spiel kam nie. DXSETUP liegt
+im Spielordner und zählte als Spielprozess; der Spieler beendete über das Overlay, Steam startete drei Sekunden später `BmLauncher.exe` ohne Vorhang. Far Cry 3, erster Start:
+ebenso Steams DirectX- und VC-Pakete, gut zwei Minuten vor dem Spiel.
+- [x] Eine Stelle, `SteamSetup` (neu): Programme nach ganzem Namen (`dxsetup.exe`, `infinst.exe`, `dxwebsetup.exe`, `oalinst.exe`, `msiexec.exe`), nach Namensanfang
+  (`vcredist`, `vc_redist`, `dotnetfx`, `ue4prereqsetup`, `ueprereqsetup`; `ndp` mit Ziffer; `physx` mit `systemsoftware` oder `setup`) und alles unter `\_CommonRedist\`,
+  `\redist\`, `\__Installer\` **innerhalb** des Spielordners (ein Laufwerk oder Spielordner namens „Redist“ zählt nicht). Kein „setup“ oder „installer“ allein: ein Spiel
+  darf `Setup.exe` heißen (`GameAnalysis.helpers` ist zum Wählen eines Programms da, nicht zum Unterscheiden von Prozessen).
+- [x] Benutzt von `GameProcesses.running` (überspringt sie), `settingUp` und `Presence.settingUp` (neu: das Spiel wartet), `curtainLook` (`pids` ohne sie, `setup` daneben:
+  nur ihre Fragen zählen), der Bildwache (`waitForPicture`: ihr Fenster ist kein Bild, ihre Arbeit zählt, ein Hänger wird während der Einrichtung nicht beurteilt, höchstens
+  `SteamSetup.patience` = 15 min) und `FirstSecondsWatch` (das Fenster von 30 s zählt ohne die Zeit der Einrichtung). `targets` bleibt: „Spiel beenden“ beendet die Einrichtung mit.
+  Die Liste der laufenden Spiele (`running` im Modell) führt ein Spiel in Einrichtung weiter, damit das Overlay es beenden kann und nichts Steam oder die Engine neu startet;
+  Sitzung und Ende gehen nach den eigenen Prozessen (`watchForGameEnd`).
+- [x] Während Steams Installationsskript (`LaunchWatcher.runningInstallScript`): die vorhandene Phase `settingUp` („Setting up the game …“, auf dem Vorhang keine Zeile, nach
+  60 s der vorhandene Satz „The first time takes a little longer.“), die Wartezeit läuft nicht ab (wie bisher `quietSeconds` 0, Grenze 15 min), B führt ab 30 s zurück
+  (`CurtainEscape.Reason.settingUp`, Hinweis ab 90 s, keine Frage von selbst; die Einrichtung läuft weiter, das Spiel danach wird verfolgt), kein „Startet nicht?“ darüber.
+- [x] Ende des Spielers während der Einrichtung im Startprotokoll mit eigenem Grund, ohne `picture` (Weg nicht versucht, nicht beurteilt): „quit by the player while Steam set the
+  game up“ (Overlay) und „called off while Steam set the game up“ (B, neues Play). Nach dem Beenden kommt Nightforge sofort zurück, und was Steam in den nächsten 20 s startet,
+  wird mit beendet (Batman: `BmLauncher.exe` 3 s nach dem Beenden). „Spiel neu starten“ ist davon ausgenommen.
+- [x] Tests: `tests/GameOverlayTest` (`steamSetup`, Batman-Prozesstabelle maskiert), `tests/StartEndTest` (zwei Ausgänge), `tests/PadAndCurtainFuzzTest` (Bit für die Einrichtung).
+  Rotbeweise: die sechs Stellen zurückgedreht (`running`, `curtainLook`, `presence`, `FirstSecondsWatch`, `CurtainEscape`, Ordnerregel nach dem Spielordner): 13 Fehler in
+  GameOverlayTest, 320 im Fuzz-Test; Grund ohne `picture` und Ausgang `calledOffInSetup` zurückgedreht: 3 Fehler in StartEndTest.
+- [x] Vorhang-Zeile während Steams Einrichtung: „Steam bereitet das Spiel vor …“ (Entscheidung Thomas 22.12. 03:10, `claude/entscheide-1222-04`). Neue Phase `LaunchPhase.steamPreparing` (englisch „Steam is getting the game ready …“), gesetzt, solange Steams Installationsskript läuft (statt `.settingUp`, das Nightforges eigene Vorarbeit behält und still bleibt); sie hat eine Vorhangzeile (`curtainTitle`), zählt als „erste Mal“ und erklärt die Wartezeit wie `.settingUp`. Test in `tests/SmallLogicTest`; nicht live gesehen (H6a).
+- [ ] (später) Offen: Programme, die ein Spiel nach dem Start selbst als Einrichtung aufruft, sind abgedeckt, aber nicht belegt (kein Fall im Protokoll). EasyAntiCheat-Setup
+  (`EasyAntiCheat_Setup.exe`) steht bewusst nicht in der Liste (Cheat-Schutz-Spiele, eigener Weg).
+- [ ] (ansehen) Nicht live gesehen: kein Spiel gestartet. Prüfpunkt in `docs/LIVETEST-0.4.md` (H6a).
+
+**REANIMAL nach Steams Update unbeobachtet gestartet (22.12., `claude/update-abbruch-04`):** Der Auftrag nahm an, der Spieler habe während des Updates
+„Spiel beenden“ gewählt. **Das stimmt nicht.** `wine.previous.log` 68544–69409 und Steams Protokolle (`content_log`, `console_log`, `gameprocess_log`) zeigen:
+Steam lud das Update von 02:22:06 bis 02:27:00 und war um 02:27:02 fertig. Im selben Blick schlug der Vorhang von „updating“ auf „storeQuiet“ um, und die Frage „Steam antwortet nicht“
+kam **von selbst** („Overlay up (stuck)“ direkt nach dem Wechsel). Der Grund: Die Wartezeit des Vorhangs lief durch die 5 min des Updates (`phaseExplainsWait` kennt
+`.updating` nicht, damit B während des Updates geht), und „storeQuiet“ fragt ab 90 s. Um 02:27:27 wählte der Spieler „Zurück zu Nightforge“. Steam führte von 02:27:02 bis
+02:27:31 noch das Installationsskript aus (`RunningInstallScript`), um 02:27:33 kam das Spiel.
+- [x] Heute bei B (und „Zurück zu Nightforge“ auf der Frage) während eines Updates: `leaveStuckStart(handedOver: true)` setzt `startedHere`, das Spiel nach dem Update wird
+  verfolgt und Nightforge kommt nach seinem Ende zurück. Das war auch bei REANIMAL so: „Epic free games: skipped, a game is running“, dann „Back to Nightforge at 02:31:45“,
+  nachdem der Absturzmelder des Spiels zu war. Nicht geändert. Im Startprotokoll steht seit dem Beweisbuch „called off before the game started“ (der Bau vom 20.12.
+  schrieb noch kein Ende).
+- [x] „Spiel beenden“ während eines Updates gibt es nicht: Jede Stelle, die es anbietet, braucht einen Prozess des Spiels. Die Frage auf dem Vorhang (`.stuck`) kennt nur
+  „Weiter warten“ und „Zurück zu Nightforge“, „Startet nicht?“ kommt nur bei `!pids.isEmpty`, das Overlay mit beiden Sticks nur bei `running[game.id]`. Der Spieletest beendet
+  ebenfalls nur bei Prozessen. Während Steams Update läuft nichts aus dem Spielordner. Deshalb ist nichts gebaut, was Steams Start nach dem Update beendet. Der Block aus
+  0a5acc04 („was quit by the player while Steam set it up“) bleibt, wie er ist. Bei der Einrichtung gibt es den Fall: DXSETUP & Co. laufen im Spielordner, `running` führt das Spiel weiter.
+  Eine Verallgemeinerung auf „Steam bereitet vor“ hätte für das Update keinen Auslöser.
+- [x] Die gemeinsame Stelle für „Steam bereitet vor (Update oder Einrichtung)“ ist die Frage, die von selbst kommt: `CurtainEscape.Look.preparedAgo` (neu). Das ist die Zeit,
+  seit der Vorhang zuletzt Steams Update oder Einrichtung sah (Epic und GOG mit ihrem eigenen Update eingeschlossen). „storeQuiet“ fragt erst 90 s danach (`asks`). B geht
+  unverändert, die Worte auch, keine neue Zeile auf dem Vorhang. Mit dem heutigen Code hätte REANIMALs Installationsskript nach dem Update schon „settingUp“
+  geheißen. Offen blieben zwei Lücken. Die erste liegt zwischen Update-Ende und Skript, falls Steams Protokollzeile nach dem Manifest kommt: Der Start liest beides jede
+  Sekunde, der Vorhang schaut alle 0,5 s. Ob das vorkommt, ist nicht belegt; bei REANIMAL tragen beide 02:27:02. Die zweite liegt zwischen Skript und Spiel, 2 s (02:27:31 bis
+  02:27:33). In beiden wäre die Frage aufgegangen, weil dann schon 5 min „Wartezeit“ zählten. Beide Lücken sind jetzt zu.
+- [x] Tests: `tests/GameOverlayTest` (`wayOut`, 9 Fälle: direkt nach dem Update, 29 s Skript, 89/90 s, ohne Vorbereitung wie bisher, eigene Wartezeit, gerade beantwortet,
+  hängendes Update fragt weiter), `tests/PadAndCurtainFuzzTest` (neue Achse `preparedAgo`, 122 880 Zustände; Regel: „storeQuiet“ fragt nur 90 s nach Steams Arbeit).
+  Rotbeweise: die Eigenschaft ohne Wirkung ergab 3 Fehler in GameOverlayTest, die Regel zurückgedreht ergab 80 Fehler im Fuzz-Test (alle aus der neuen Regel).
+- [x] Offen bleibt der Absturz selbst (Punkt „REANIMAL auf D3DMetal“ unter „Nachtlauf 21.12.“). Der Spieltest „REANIMAL auf D3DMetal mit AVX aus“ lief am 22.12. und half nicht (dieselbe Ausnahme, Bild nach 16,9 s, Absturz 6 s später); siehe dort.
+- [ ] (ansehen) Nicht live gesehen: kein Spiel gestartet. Prüfpunkt in `docs/LIVETEST-0.4.md` (A6d, beim nächsten Update eines Windows-Spiels, zusammen mit A6c).
+- [x] Auffällig: `LaunchHealth.review` strich den D3DMetal-Weg nach Steams Protokoll (18 s < 30 s), obwohl Nightforge diesen Start nicht beobachtet hatte
+  und der Absturz im Netzwerkteil des Herausgebers lag. Ob ein Start, der nach „Zurück zu Nightforge“ kommt, den Weg beurteilen soll, ist offen.
+  **Entschieden 22.12. 03:10 (`claude/entscheide-1222-04`): nein.** `LaunchHealth.leftForNightforge` wird gesetzt, wenn der Spieler auf dem Vorhang „Zurück zu Nightforge“ wählt (`leaveStuckStart`); `review` beurteilt diesen Start dann weder als Erfolg noch als Fehlschlag, auch nicht nach Steams Protokoll. Das gilt für den ganzen Start, auch wenn das Spiel danach läuft und der Spieler es über das Overlay beendet (zurückhaltend: nichts wird gewertet, was Nightforge nicht beobachtet hat). Test in `tests/LaunchHealthTest` (kurze und lange Sitzung). Die Beurteilung im laufenden Nightforge (Folgebegleitung nach dem Zurück) wurde nicht angefasst.
+
+**Apples nvapi64 auf DXMT und DXVK aus, für alle Spiele (21.12., `claude/nvapi-aus-04`):** Grundlage ist die Prüfung der Fehlstarts vom 21.12. (nur gelesen, Fragen 4 und 1).
+Auf winecx nennt `Engine.layerOverrides` für dxmt und dxvk weder nvapi64 noch nvngx. Wine nimmt dann den Baustein der Engine, und das ist Apples aus D3DMetal (64 KB, gleich der Fassung, die winecx selbst mitbringt), nicht DXMTs Datei im Prefix.
+Alle 5 protokollierten Starts, in denen ein Spiel sie dort lud (Sandrock 3, Counter-Strike 2 2), endeten ohne Bild; 22 Starts von 10 Spielen ohne Laden endeten nicht so; ein Gegenbeispiel gibt es nicht.
+- [x] **Feste Abhilfe `apple-nvapi`** (`StartRecipe.appleNVAPI`, `StartRecipe.ownRemedies`): nvapi64 und nvngx bleiben bei jedem Start auf dxmt oder dxvk unter winecx ungeladen. Entschieden wird in `StartRecipe.ahead`, vor den Regeln der Liste und mit denselben Schranken:
+  nie bei Cheat-Schutz (`handsOff` und Analyse), nie gegen ein Profil, das eine der DLLs nennt (Overwatch), nie auf einem bestätigten Weg, dessen gemerktes Rezept sie nicht schon aus hat. OxyRail und die anderen bestätigten dxmt-Spiele starten also wie vorher; Sandrock ist mit beiden aus bestätigt und bekommt dasselbe Rezept.
+  Nie auf D3DMetal oder WineD3D. Nie auf Gcenx' Engine: Dort legt `installGraphics` DXMTs eigene nvapi64 und nvngx (1,9 und 1,6 MB) als Bausteine in die Engine, und D3DMetal ist dort nicht. Eine Protokollzeile je Start: „OxyRail keeps D3DMetal's NVIDIA libraries out (remedy apple-nvapi): nvapi64, nvngx stay unloaded on dxmt“.
+- **Warum im Code und nicht in der Liste:** Die Liste nimmt absichtlich keine Regel ohne Bedingung (`WayRule.parse`). Eine Scheinbedingung (`bits: 64`, oder eine neue wie „engine-Feld fehlt“) würde eine Regel für alle Spiele als bedingt ausgeben.
+  Sie gälte außerdem nur für Spiele mit Analyse (`insight?.remedies`), und die Liste kann nicht sagen, unter welcher Wine-Engine sie gilt: `engine` meint die Spiel-Engine. Die Ursache ist der Aufbau unserer Engine (welcher Baustein für nvapi64 in ihr liegt), kein Merkmal eines Spiels.
+  Sie ändert sich mit der Engine (siehe Test „DXMTs nvapi64 als native“ unten), also mit einem App-Update. Das ist die Ausnahme von der festen Regel „Abhilfen als Regel der Liste“, die für Merkmale eines Spiels gilt.
+- [x] **Counter-Strike 2 nach App-ID auch in der App** (`ProfileStore.blockedDespiteVAC = [730]`, `withBuiltInBlocks`): dieselbe Menge wie `BLOCKED_DESPITE_VAC` im Skript, `tests/test_build_profiles.py` vergleicht beide Seiten.
+  Sagt die Liste nichts über das Spiel, sperrt die App es selbst, so wie die Liste es schreiben wird („antiCheat": ["VAC"], die GeForce-Now-Kennung aus dem Profil; für 730 gibt es keine). Das Wort der Liste geht vor. Auch ohne lesbare Liste bleibt die Sperre.
+  **Was sich für CS2 sichtbar ändert (gewollt, Entscheidung vom 12.12.):** Die Seite sagt „This game's anti-cheat (VAC) stops it on a Mac …“, der große Knopf „Doesn't run on a Mac“, die Einstufung „no“ („Its anti-cheat needs Windows itself.“).
+  Die Windows-Fassung startet nicht mehr aus Nightforge, auch nicht über „Play Anyway“ (das gibt es nur bei „notYet“). Hintergrund-Updates entfallen (`BackgroundUpdatesModel`). Es gibt keinen GeForce-Now-Hinweis, weil `profiles/geforce-now.json` keine Kennung für 730 hat.
+  Wegwechsel, Wines Debug-Kanäle und das Lesen nach dem Absturz entfallen, weil Nightforge das Spiel nicht mehr startet. Die `nightforge-vulkan.conf` vom 12.12. neben `cs2.exe` bleibt liegen, nichts räumt sie weg (nur der Name gelesen).
+  Nicht geprüft: ob Steams Startoptionen für CS2 eine Fassung ohne Anti-Cheat anbieten (`SteamCatalog.antiCheatOffArguments`, dann gäbe es keine Sperre). Steams appinfo ist nicht gelesen; die Marker (`-noeac` und andere) passen nicht auf VAC.
+- [x] **Messung** (`tests/StartGuessTest`): `apple-nvapi` steht in `remedy-features.json` unter dem neuen Schlüssel `ownRemedies` (der Test vergleicht mit `StartRecipe.ownRemedies` und prüft das Symbol). Es zählt wie `physx-update-loader`: in der Vorhersage, wo es greift, nie überflüssig.
+  Die Schranke Cheat-Schutz baut der Test jetzt wie `WayRules.locked` (Profil, Analyse, Sperre nach App-ID), vorher nur aus der Analyse. Der erste Weg ändert sich nirgends (alle Wegzeilen Zeichen für Zeichen gleich):
+
+  | Zahl | vorher | nachher |
+  |---|---|---|
+  | erster Weg, hart | 20/22 | 20/22 |
+  | Weg und Abhilfe richtig, belegte Spiele | 11/11, fehlend 0, überflüssig 0 | 11/11, fehlend 0, überflüssig 0 |
+  | blind, Vorhersage von heute (Sandrock) | 1/1 (`nvidia-reflex`) | 1/1 (`apple-nvapi`, `nvidia-reflex`) |
+  | blind wie aufgeschrieben | 0/1 | 0/1 |
+  | `apple-nvapi` in der Vorhersage | – | 7 Erststarts auf dxmt: Dead Island 2, Just Cause 4, Frostpunk, Metal Gear Solid V, OxyRail, GTFO, Sandrock |
+
+  Bei OxyRail zählt der Test einen ersten Start; in der App bleibt sein bestätigter Weg beim gemerkten Rezept.
+  Neue Zeile „woher nvapi64/nvngx aus sind“: Overwatch durch das Profil (Cheat-Schutz: die neue Abhilfe greift dort nicht, `nvidia-interface` ist also weiter nur durch das Profil vorab abgedeckt). Sandrock durch `apple-nvapi` und `reflex-module`, ohne die Datei-Regel durch `apple-nvapi` allein.
+  Berichtigt: `nvidia-interface` in `remedy-features.json` sagte, Gunman Contracts, Control und Guardians liefen mit geladenem nvapi64. Control und Guardians liefen auf D3DMetal, Gunman Contracts lud auf DXMT kein nvapi64.
+- [x] **Rotbeweise:** In einer Kopie der Quellen alle Schranken abgeschaltet, `tests/StartRecipeTest` dagegen: 31 Prüfungen rot, darunter für jede Schranke ihre eigene. Cheat-Schutz: „an anti-cheat game: never, with or without a rule“.
+  CS2 nach App-ID (Sperre aus der Menge genommen): „Counter-Strike 2: blocked by its app ID …, so handsOff“ und „… its starts keep what they load“. Profil: „a profile that names nvapi64 or nvngx“. Bestätigter Weg: „proven, no recipe on record“, „proven with nvapi64 loaded …“ und OxyRail mit beiden gemerkten Rezepten.
+  D3DMetal (`on` um D3DMetal erweitert): „D3DMetal and WineD3D: never“ und „a D3DMetal recipe stays as it is“. Gcenx' Engine: „Gcenx's engine: never“. `tests/test_build_profiles.py` mit der Menge 731 in der App: rot.
+  `tests/StartGuessTest` mit `apple-nvapi` als überflüssig gezählt und ohne `ownRemedies` in der Datei: 3 rot (Weg und Abhilfe 5/11 statt 11/11, blind 0/1, `ownRemedies` fehlt).
+- [x] Reihen einzeln: StartRecipeTest, LaunchHealthTest, ProfileFilesTest, StartGuessTest grün, `python3 -m unittest tests/test_build_profiles.py` 55 grün; `./build.sh` rc 0. Keine volle Kette.
+- Wirkt bei Spielern mit dem nächsten App-Bau, ohne neue Liste. Die Datei-Regel `reflex-module` bleibt, sie schadet nicht und gilt weiter, wo die feste Abhilfe nicht greift (sie hat dieselben Schranken und dieselben Wege; heute also ein Sonderfall).
+
+**Offen:**
+- [x] **Starts mit von Hand gewählter Grafik** stehen nicht im Startprotokoll (`automatic`, `StartEvidence.begin` nur auf der Leiter). Bewusst nicht geändert: Sie würden die Quote der
+  Automatik verfälschen (`summary` zählt jedes Spiel, dessen erster Eintrag ein Start ist, `proofs` nähme den Weg als Beleg der Sorte). Besser ein eigenes Feld am `started`
+  (etwa `chosen: true`), das `summary`, `proofs`, `laeuft-liste` und `blind-from-log` auslassen.
+  **Geprüft und weggelassen (23.12.):** Diese vier sind alle Leser des Protokolls. Müssten sie den Eintrag auslassen, läse ihn niemand, und jeder künftige Leser könnte die
+  Ausnahme vergessen. Womit ein solcher Start lief, steht schon in `wine.log` („Start of Dead Island 2: dxmt -dx11 on …“, für jeden Start). Lohnend wird das Feld erst mit
+  einem Leser dafür, etwa einer Zeile „läuft mit eigener Wahl“ in der Läuft-Liste oder einem Hinweis, dass ein Weg von Hand besser lief als die Automatik.
+- [x] (gebaut `fa6a5ea9`: `StartEvidence.begin` liest das Protokoll und schließt einen offenen `started` des Spiels zuerst als nicht beurteilt; Test in `tests/StartEndTest`, nicht live gesehen) Zwei Nightforge zugleich (Release und Testbau teilen das Protokoll): Der App-Start schließt dann nichts. Beginnt in dieser Zeit ein Start eines Spiels, dessen alter Start
+  offen im Protokoll steht, bleibt der alte ohne Ende (der Speicher kennt ihn nicht). Selten; eine Lösung wäre, `begin` das Protokoll des Spiels lesen zu lassen.
+- [ ] (später) `runtimes` als Wirkung einer Regel: bewusst nicht gebaut (es installiert etwas) und ohne Beleg; erst nach einem Test auf frischem Prefix.
+- [ ] (später) Fehlende Laufzeiten vorab (`missing-runtime`): Importe von msvcp, vcruntime, mfc, d3dx gegen Spielordner, Wine-Baustein und Prefix. Kein Beleg (kein belegter Start mit dieser Regel, alle Rezepte `runtimes: []`); erst ein Test auf frischem Prefix, denn der Prefix dieses Macs hat echte Microsoft-Laufzeiten.
+- [x] Streamline `sl.reflex.dll` (Unreal: Deliver Us Mars, Hogwarts, Wukong, REANIMAL) auf DXMT und DXVK. **Gezeigt am 22.12. (Bau 89c949e8, Spieletests, je ein Lauf):** Deliver Us Mars auf dxmt -dx11 mit geladenem Apple-`nvapi64` (builtin) bleibt ohne Fenster hängen, Unreals Protokoll endet bei „Initializing Streamline“ (07:20, nach 5 min abgebrochen). Derselbe Start mit nvapi64 und nvngx aus: Streamline startet, Bild nach 7,3 s, Ø 57 FPS (07:36). `apple-nvapi` trägt also auch für Streamline. REANIMAL läuft auf dxmt -dx11 (21.12. und 22.12.). Hydroneer (Unreal 4.26) läuft dort ebenso: Bild nach 7,4 s, Ø 56 FPS über 60 s (08:08; auf D3DMetal am selben Morgen 20 s, Ø 54). Hogwarts lehnt `-dx11` selbst ab („mutually exclusive“, 08:07), dort bleibt D3DMetal. **DXVK gezeigt am 23.12. (Bau 4f0f9a94):** Deliver Us Mars auf dxvk -dx11 Bild nach 8,4 s, REANIMAL nach 7,3 s, beide 45 s ohne Auffälligkeit; Hogwarts entfällt wie auf DXMT (`-dx11` abgelehnt). **Wukong Benchmark am 23.12. (Bau 1b4caad7):** dxmt -dx11 Bild nach 11,6 s, danach 60 FPS; dxvk -dx11 Bild nach 12,7 s; auf D3DMetal zum Vergleich 19,1 s. Alle vier Spiele mit Streamline laufen damit auf jedem Weg, den sie annehmen. Je ein Lauf von 45 s.
+- [x] **Von Hand gewählter Grafikweg bekommt die Abhilfen nicht, wenn die Automatik einen anderen Weg bestätigt hat** (gefunden 22.12. an Deliver Us Mars). Dort ist d3dmetal bestätigt; mit dxmt von Hand fehlt die Zeile „keeps D3DMetal's NVIDIA libraries out“, nvapi64 lädt, das Spiel hängt. Ursache laut Code: `LibraryModel` fragt `LaunchHealth.provenWith(game, attempts)` auch bei Handwahl. Das sagt „bestätigt“ für den Weg der Automatik, und `StartRecipe.ahead` lässt die Abhilfe dann weg, weil das bestätigte Rezept (d3dmetal) sie nicht hat. Betroffen ist nur die Handwahl, die Automatik nicht. **Behoben (Thomas 22.12.: „Ja, beheben“, `claude/handwahl-abhilfe-04`):** `provenWith` bekommt den Weg, der gerade startet, und die Bestätigung zählt nur für ihn. Test in `LaunchHealthTest` (Deliver Us Mars nachgebildet), ohne die Änderung rot.
+- [x] Live nach dem Einspielen: Deliver Us Mars mit dxmt von Hand, ohne weiteren Eingriff: im Protokoll „keeps D3DMetal's NVIDIA libraries out (remedy apple-nvapi)“, Bild statt Stillstand. Dazu Dead Island 2 mit Thomas' Handwahl dxmt: Dort bleibt nvapi64 jetzt auch draußen, wenn das Spiel keinen Cheat-Schutz hat; es muss starten wie vorher. **Gezeigt am 22.12. (Bau 7ce66385, Spieletests):** Deliver Us Mars mit dxmt von Hand: Zeile im Protokoll, `nvapi64` nie geladen, Bild nach 12,8 s, Ø 57 FPS über 60 s. Dead Island 2 mit Thomas' Handwahl: Bild nach 9,5 s, Ø 71 FPS, kein Absturz.
+- [x] Welche `nvapi64` auf dem DXMT-Weg geladen wird: Apples aus D3DMetal (der Baustein der Engine), nie DXMTs aus dem Prefix (Prüfung vom 21.12., Frage 4). Abhilfe `apple-nvapi` oben.
+- [ ] (ansehen) Live (`docs/LIVETEST-0.4.md`, Block 0a, Spielstarts nur auf Thomas' Wort): ein Unity-Spiel mit Reflex-Modul ohne Datei-Regel auf DXMT; OxyRail wie vorher (kein „proven with another recipe“); im Protokoll lädt auf dxmt und dxvk kein `nvapi64`.
+- [ ] (später) Test für später: DXMTs eigene nvapi64 und nvngx als „native“ statt aus, auf dxmt (Sandrock ohne Mittel, kein Cheat-Schutz). Erst wenn es Bild hat und nichts anderes bricht, für DXMT „native“ statt „aus“; für DXVK bleibt „aus“ (keine passende Fassung).
+- [ ] (später) Gcenx' Engine mit dxvk: Dort ist nvapi64 DXMTs Baustein, auf einem DXVK-Gerät. Nicht belegt, nicht angefasst (Gcenx' Engine ist nur noch Rückfall).
+- [ ] (Thomas) Far Cry 3 und Ubisoft Connect: **H3 lief am 22.12. um 00:41** (Koordinator, Grafikweg kurz auf „Automatisch“, danach wieder DXVK). Die Automatik wählt dxmt. Ubisoft Connect meldet sich über Steam an, zeigt ein Fenster von 714×454 und startet das Spiel nicht, wie am 13.12. mit DXVK: nicht der Grafikweg. Nichts zu bauen, bis Thomas gesehen hat, was das Fenster will (`docs/LIVETEST-0.4.md`, Punkt 6).
+- [x] Kingdom Come: erster Weg wechselt von D3DMetal auf DXMT. **Gezeigt am 22.12. 07:17 (Bau 89c949e8):** Erststart auf dxmt, erstes Fenster nach 6,4 s, 110 s lang Ø 59,9 FPS, kein Absturz. Beim ersten Start wählt das Spiel selbst eine niedrige Auflösung (1008×567, der Bildschirm ging auf 960×600).
+- [x] Kingdom Come: Der Vorhang ging schon über dem kleinen Startfenster des Spiels auf (812×416, 07:17:15), das Vollbild kam erst danach. Ob das stört, sieht nur jemand am Mac. **Gebaut** (Thomas, 22.12.: „Ja, bauen“; `claude/startfenster-vorhang-04`), nächster Punkt.
+- [x] **Der Vorhang bleibt über einem kleinen Startfenster, bis das Spiel selbst da ist** (`StartWindow`, verdrahtet in `LibraryModel.watchCurtain`). Startfenster heißt: unter der halben Bildschirmfläche, und der Spielprozess hat noch kein Direct3D geladen, obwohl die Dateien eines nennen. Beleg aus den aufgehobenen Protokollen: 93 von 93 bildschirmgroßen ersten Bildern kamen mit geladenem Direct3D, Kingdom Comes Startbild ohne (d3d11 lud erst nach dem Vorhang), Gunman Contracts zeichnet in 960×632 wirklich. Der Vorhang geht sofort, wenn das Spiel 8 s lang fast keine Rechenzeit braucht, ohne inzwischen Direct3D geladen zu haben (es wartet auf den Spieler), wenn er klickt oder ⌘ drückt, wenn ein Fragefenster kommt, und spätestens nach 20 s. Blieb es so lange klein, wartet der nächste Start nicht mehr; wuchs es kurz danach doch, wartet er bis 40 s (`startWindow.<spiel>`). Nie bei Mac-Fassungen, Unity und Spielen mit eigenem Launcher. Stirbt ein Spiel hinter dem Startbild, zählt das jetzt nicht mehr als Bild. Tests: `StartWindowTest` (echte Fensterfolgen durch `curtainStep` gespielt, neun absichtliche Fehler bemerkt).
+- [x] Live 22.12. 22:25 mit 9e460f60: Kingdom Come, der Vorhang blieb über dem Startbild (22:25:45), gab aber nach 5 s auf („does nothing behind its small window“, 22:25:50). Ursache aus dem Protokoll des Spiels und des Systems: Kingdom Come tut von 22:25:46,4 bis 22:25:51,8 nichts (5,4 s), lädt dann Direct3D, meldet sich bei Epic an und wird 22:25:58,5 groß; die Spanne war 3 s. **Behoben:** Spanne 8 s, und sobald Direct3D hinter dem Startbild geladen ist, zählt eine Pause nicht mehr. Der Ablauf dieses Starts steht als Test in `StartWindowTest`; die alten 3 s fallen dort durch.
+- [x] Live gezeigt 22.12. 23:00 mit 5b7e085d: Kingdom Come, der Vorhang blieb von 23:00:35 an über dem Startbild (812×416), „has Direct3D now behind its small window“ 23:00:42, „made way for the game's own (1512×982) after 14 s“ 23:00:50, „Curtain down“ 23:00:52 über 1512×982. 60 FPS, keine Auffälligkeit. Bis zur Obergrenze von 20 s blieben 6 s; ein langsamerer erster Start ginge einmal zu früh auf und wartete danach bis 40 s. Gunman Contracts ist als Unity-Spiel von der Regel ausgenommen, dort gilt der alte Weg (im Test gezeigt, live nicht nachgesehen).
+- [x] **Kingdom Comes Pause von 5,4 s vor Direct3D: Ursache gefunden (22.12., nur gelesen und an Kopien gemessen).** Rosetta übersetzt in dieser Zeit unsere `winemetal.so` (32 MB); im Systemprotokoll deckt sich „Translating image“ bis „Translation finished“ in beiden Starts mit der Pause (22:25:46,4–51,8 und 23:00:36,8–42,2). macOS hebt die Übersetzung auf, erkennt die Datei aber nicht wieder, wenn sich ihre Metadaten geändert haben. Genau das tut Nightforge: `Engine.installGameBundle` baut „Nightforge Game.app“ neu und legt dabei alle festen Verknüpfungen neu an. Versuch an einer Kopie: erstes Laden 5,75 s, dann 0,00 s; nach einer neuen Verknüpfung 5,53 s, dann 0,00 s; nach Löschen und Neuanlegen wieder 5,53 s.
+- [x] **„Nightforge Game.app“ gilt bei jeder Prüfung als veraltet.** Die Prüfung vergleicht Dateinummern; neun Einträge (`d3d10/11/12.so`, `d3d12core.so`, `dxgi.so`, `atidxx64.so`, `nvapi64.so`, `nvngx.so`, `nvngx-on-metalfx.so`) sind Verweise auf `libd3dshared.dylib`, deren Kopie im Paket immer eine andere Nummer hat. Folge: Umbau, sooft die Engine vorbereitet wird, zuletzt 22.12. 22:40:23, eine Sekunde nach dem Start von Nightforge; danach übersetzt Rosetta neu, was gebraucht wird. Alle 35 Dateien zusammen einzeln an Kopien gemessen 15,6 s, davon `winemetal.so` 5,6 s (trifft das erste DXMT-Spiel nach jedem Umbau), der Rest verteilt sich auf Steam und andere Spiele (Wirkung dort nicht gemessen). **Gebaut** (Thomas, 22.12.: „Schnellere Starts“; `claude/paket-abgleich-04`): `GameBundle.lay` gleicht das Paket Stück für Stück ab, Verweise am Ziel, Dateien an der Nummer, `Info.plist` und Vulkan-Treiber am Inhalt, und fasst nur an, was anders ist. Ein Paket der bisherigen Fassungen bleibt unberührt. Probe an Kopien mit echter Übersetzung: erster Abgleich 18 Stücke, Laden 5,56 s; zweiter und dritter 0 Stücke, 0,00 s. Tests: `GameBundleTest` (neun absichtliche Fehler bemerkt).
+- [x] Eingespielt 23.12. 00:01 (7b68c4b5), Nightforge zweimal geöffnet: `winemetal.so` behält seine Metadatenzeit (22.12. 23:54:55), keine Zeile „Game bundle:“, Rosetta übersetzt beim zweiten Öffnen 0 Dateien (vorher 17, 1,7 s), Steam ist 5 s nach dem Öffnen angemeldet.
+- [x] Kingdom Come 23.12. 00:12 (Thomas: „Ja, jetzt“): noch einmal 7 s vom Startbild (00:12:20) bis Direct3D (00:12:27), davon 5,4 s Übersetzung von `winemetal.so` (Kernelmeldung nennt `/private/var/db/oah/…/winemetal.so.aot`). Erwartbar: Die bisherige Fassung hatte das Paket um 23:54:55 zuletzt umgebaut, und seitdem lief kein DXMT-Spiel. Das Fenster kam wie gestern nach 14 s, Einstellungen zurück „gleich“. Eine Probe danach lud dieselbe Datei über denselben Pfad (`Nightforge Game.app/Contents/MacOS/winemetal.so`) in einem neuen Prozess in 0,02 s, „Using cached aot“: Die Übersetzung des Spiels bleibt erhalten und wird gefunden. Neu gelernt: Auch der Pfad gehört zum Schlüssel, über `lib/wine/x86_64-unix/` war es eine zweite Übersetzung (5,48 s).
+- [x] **Schreibtisch blitzt beim Start auf (Thomas, 23.12. 00:17, Kingdom Come), behoben auf `claude/vorhang-bleibt-gross-04`:** Das Spiel stellt den Bildschirm für 63 ms auf 960×600 und zurück (Fensterserver 00:17:47.198 und 47.261). Der Vorhang machte sich mit klein und deckte nach dem Zurückstellen nur noch eine Ecke, bis er nachgezogen hatte. Dieselbe Zeile „The page follows the screen: 960×600“ steht im ersten Lauf vom 22.12.; bei drei anderen Starts kam die Meldung erst nach dem Zurückstellen, dann blieb er groß. Jetzt wird das Fenster des Vorhangs auf seinem Bildschirm nie kleiner (außer es reichte auf einen zweiten); bleibt der Bildschirm eine Sekunde klein, rückt nur der Inhalt in den sichtbaren Teil.
+- [x] 32864612 eingespielt 23.12. 02:01 und nachgemessen (`deckung.swift` im Notizordner vergleicht alle 3 ms Bildschirm und Vorhang): **nur halb gelöst.** AppKit hält ein Fenster an der Unterkante des Bildschirms fest. Nach der Umschaltung stand der Vorhang um 382 Punkte zu hoch, unten fehlte 70 bis 81 ms lang ein Streifen (2 von 4 gemessenen Starts, 03:11:40 und 03:15:37); in den übrigen kam AppKits Meldung erst nach dem Zurückschalten.
+- [x] Zweite Fassung: Der Vorhang ragt auf allen freien Seiten 3000 Punkte über den Bildschirm hinaus (`GameBackdrop.spread`, nie auf einen zweiten Bildschirm), jede Verschiebung zwischen zwei Größen bleibt so verdeckt; verschoben rückt er sich nach dem Fensterserver zurecht (`hold`), der Inhalt liegt im Ausschnitt des Bildschirms (`State.part`).
+- [x] **Gemessen 23.12. 14:36 (Bau af84b0d6):** Kingdom Come stellte auf 960×600 und zurück, macOS verschob den Vorhang um 382 Punkte, und von 8.523 Blicken zeigte keiner eine Lücke. Der Schreibtisch ist beim Start nicht mehr zu sehen.
+- [x] Dabei gefunden: Der Vorhang wurde zu weit zurückgeschoben und stand 2,5 s lang 764 Punkte zu tief, sein Inhalt also fast ganz unter dem Rand. Ursache: Zwei Meldungen derselben Umstellung lösten je eine Korrektur nach der alten Lage aus, und AppKit nahm seine eigene Verschiebung danach auch noch zurück. **Behoben:** `hold` schaut eine Sekunde lang alle 50 ms nach und verschiebt nie zweimal ohne Pause dazwischen (`GameBackdrop.back`, Test `GameOverlayTest`).
+- [x] **Nachgemessen 23.12. 14:52 bis 14:55 (Bau 4f0f9a94, vier kurze Starts):** 33.908 Blicke, keiner mit einer Lücke. Zweimal verschob macOS den Vorhang um 382 Punkte, nach 34 und 51 ms stand er wieder bei −3000,−3000 und blieb dort, bis er planmäßig aufging. In diesen Millisekunden steht das Ladebild 382 Punkte zu hoch; verhindern lässt sich das nicht, das Verschieben macht AppKit.
+- [x] Zweiter Bildschirm: Der Vorhang ragt jetzt auf jeder Seite hinaus, auf der kein anderer Bildschirm liegt, zuerst nach unten (23.12., `claude/nachschub-1223-04`). Vorher blieb er unten knapp, sobald ein Bildschirm darüber stand, und genau dort lag die gemessene Lücke. Daneben oder darüber ist jetzt gedeckt, auch beides zusammen. Test: alle 32 Anordnungen von fünf Nachbarn in `tests/GameOverlayTest`. Mit echtem zweiten Bildschirm nicht gesehen.
+- [ ] (später) Offen: Steht ein Bildschirm direkt unter dem des Spiels (Fernseher über dem MacBook), kann unten für einen Moment eine Lücke bleiben, denn der Vorhang legt sich nie auf den anderen. Das Overlay (`GameOverlay.followDisplay`) folgt erst nachträglich; darunter liegt aber das Spiel, nicht der Schreibtisch.
+- [x] **Live gezeigt 23.12. 00:17:** Kingdom Come ein zweites Mal (Thomas: „Ja, jetzt“), Rosetta übersetzt nichts. Erstes Bild nach 14,9 s statt 20,3 s (Startbild 00:17:39, großes Fenster 00:17:47, also 8 s statt 14 s), Einstellungen zurück „gleich“. Einmal übersetzen muss weiter der erste Start nach jeder neuen Engine-Fassung. Vergleichswert davor, 22.12. 23:24 mit der bisherigen Fassung: beim Öffnen wurde `winemetal.so` angefasst (22:40:23 → 23:24:47), in 45 s 17 Dateien neu übersetzt, zusammen 1,7 s.
+- [x] **Updates von Mac-Fassungen laden nie von selbst** (Thomas, 22.12.: „valheim steht immer noch in der update warteschlange“). Valheim gehört zu Steam für Mac; das lief zuletzt am 13.12. bis 00:22 und hatte das Update (178 MB) auf 04:27 gelegt. Seitdem hat es niemand geöffnet: `SteamUpdateRound` weckt nur das Windows-Steam, und „Aktualisieren“ allein gibt es für Mac-Fassungen nicht (`PlayerUpdateRules.loadsAlone`). Die Liste zeigt trotzdem „wartet“. Bis dahin hilft „Spielen“ auf Valheims Seite: Steam für Mac geht auf und lädt zuerst. Weg nach `docs/recherche/updates.md` (Steam für Mac, Abschnitt 2 und Ablauf): wenn das Tor offen ist und das Windows-Steam nichts mehr lädt, Windows-Steam beenden, Steam für Mac unsichtbar starten, bis nichts mehr wartet, beenden, Windows-Steam wieder starten; nie nebeneinander (ein Konto, eine Anmeldung), nie bei einem Spiel. **Gebaut** (Thomas, 22.12.: „schau dir auch das update thema an“; `claude/mac-updates-04`): `MacUpdateRound` in `MacUpdates.swift`, Umschalten in `SteamSwitch.beginMacUpdates`/`endMacUpdates`.
+  - Wann: Schalter für Hintergrund-Updates an, Tor des Planers offen, 5 min niemand am Mac, kein Spiel, kein Download, das Windows-Steam lädt nichts und zeigt kein Fenster, beide Steams merken sich dasselbe Konto, 10 GB frei. Wartet ein fälliges Update, alle 6 h, sonst einmal am Tag (so fallen auch neue Updates von Tomb Raider und Dying Light auf); nach einem Abbruch nach 1 h.
+  - Ablauf: Windows-Steam beenden, Steam für Mac unsichtbar starten (auch das Anmeldefenster bleibt verborgen, die Runde endet dann), nach der Anmeldung 3 min Zeit zum Loslegen, laden bis nichts mehr kommt, beenden, Windows-Steam wieder an, wenn es vorher lief. Kommt der Spieler zurück, lädt ein begonnenes Update weiter; lädt noch nichts, ist nach 1 min Schluss. „Spielen“ übernimmt sofort: bei einer Mac-Fassung bleibt Steam für Mac gleich an, bei einem Windows-Spiel wechselt es. Ein Windows-Download, den der Spieler gerade startet, geht ebenfalls vor (`MacUpdateRound.makesRoom`).
+  - Die Dateien von Steam für Mac bleiben unberührt. Beleg dafür, dass das reicht: Ist der Termin vorbei, lädt Steam in der Sekunde seines Starts (content_log des Windows-Steam, 17.12. 18:24:23, drei Spiele, „Priority Auto Update“). Am 13.12. fand Steam für Mac das Valheim-Update 5 s nach seinem Start. Grenze: Ein neues Update legt Steam selbst um Stunden bis Tage zurück (Valheim 4 h, beim Windows-Steam bis 12 Tage), so lange wartet auch die Liste. Kürzer ginge es nur mit `AutoUpdateBehavior 2` wie bei den Windows-Spielen, das wäre eine sichtbare Einstellung in Thomas' eigenem Steam (seine Entscheidung).
+  - Dazu behoben: Steam für Mac schreibt den Ladestand erst am Ende in sein Manifest; die Liste hätte ein längeres Laden nach 5 min wieder „wartet“ genannt. Jetzt zählt, was angekommen ist (`LibraryModel.macProgress`).
+  - Tests: `BackgroundUpdatesTest` (Verläufe, darunter Valheims), `SteamSwitchTest` (Umschalten mit dem Ersatz-Steam im Testordner, jeder Ausweg), `UpdatesBoardTest`; 22 absichtliche Fehler bemerkt.
+- [x] **Live gezeigt 23.12. 03:22:** Runde begonnen nach 12 min ohne Eingabe und 5 min nach dem letzten Spiel, Steam für Mac 03:22:49 unsichtbar gestartet, Valheim 03:23:00–03:23:13 geladen und eingespielt (178 MB, Build 26249040 → 27032906, Status 4), Runde zu Ende 03:26:08 („nothing is left to load“), das Windows-Steam 03:26:15 wieder angemeldet. Vorher begann sie von 01:00 bis 03:10 nicht, weil der Mac nie 5 min ohne Eingabe war (Videos).
+- [x] Schönheitsfehler dabei: Beim Beenden zeigte Steam für Mac gut eine Sekunde lang zwei Fenster (1152×721 und 540×217, 03:26:07.5–08.7). Losgelassen war `MacSteam.hold` schon seit der Anmeldung (`macUpdatesSignedIn`), danach schaut nur der Fensterwächter, einmal je Sekunde. **Gebaut (23.12., `claude/nachschub-1223-04`):** Zeigt Steam für Mac kein Fenster, wenn es beendet wird, schaut `MacSteam.quit()` bis zu seinem Ende alle 50 ms nach und blendet aus, was aufgeht. Ein Steam, dessen Fenster der Spieler gerade sieht, bleibt unberührt.
+- [ ] (ansehen) Live bei der nächsten Runde für Steam für Mac: mit `beobachter` (Notizordner `live-2026-12-23/`) prüfen, ob beim Beenden noch ein Fenster zu sehen ist. Ob sich Steams Fenster mitten im Beenden ausblenden lassen, ist nicht belegt.
+
+### Erster Start nie gestarteter Spiele (22.12., Thomas: „überprüfe weitere spiele um einen wirklich smarten start aller spiele zu gewährleisten“, `claude/startregeln-1222-04`)
+
+Probe `tests/StartGuessProbe/run.sh --launch` über alle 25 installierten Windows-Spiele: Mit dem Startbefehl des Stores erkennt Nightforge bei jedem die Grafikschnittstelle. Danach Spieletests auf 89c949e8:
+
+| Spiel | erster Weg | Ergebnis |
+|---|---|---|
+| Guardians of the Galaxy (Epic) | dxmt (R2b) | Fehlerfenster „Kein geeigneter D3D12 Adapter gefunden“, kein Bild |
+| METAL GEAR SOLID V | dxmt | Bild nach 12,7 s, Ø 59 FPS |
+| Kingdom Come, Hydroneer, Alan Wake | dxmt, d3dmetal, wined3d | gut (07:17–07:31) |
+| ASTRONEER, It Takes Two | d3dmetal | Steam fragt zuerst den Spieler, angehalten |
+| Mafia II (GOG) | wined3d | vom Spieletest ausgelassen, PhysX kommt erst beim echten ersten Start |
+| Hold the door! | – | nur VR, ausgelassen |
+
+- [x] **Ein Fenster, das nur DirectX 12 nennt, führt jetzt zu D3DMetal, in jeder Sprache** (`StartFailure.namesOnlyD3D12`, Regel `needs-d3d12`). Vorher kannte Nightforge nur englische Wendungen: Bei Guardians wäre DXVK mit demselben Fenster gefolgt, erst dann D3DMetal. Nennt der Text auch DirectX 11 oder älter, ändert er nichts. Der Vorhang nennt so ein Fenster jetzt „Das Spiel meldet einen Fehler“ statt einer Frage. Tests: `StartRulesTest`, `StartDiagnosisTest`, `SmallLogicTest`. **Gezeigt am 22.12. 09:50 (Bau 7ce66385, normales „Spielen“ bei Guardians ohne Vorwissen):** dxmt, Fenster „Kein geeigneter D3D12 Adapter gefunden“, im Vorhang als Fehlermeldung erkannt, nach dem Schließen (09:50:58) Diagnose `needs-d3d12`, um 09:51:09 Start auf d3dmetal ohne Umweg über DXVK, Bild um 09:51:25, danach 60 FPS. Die Spielseite zeigt „Automatisch · D3DMetal“. Das Schließen kam vom Koordinator über Wines `taskkill` ohne Zwang, anstelle des OK.
+- [x] **Der Spieletest folgt einem Start jetzt wie „Spielen“** (23.12., `claude/nachschub-1223-04`). Vorher war das Warten auf das erste Bild (`waitForPicture`) im Spieletest aus; nach einem Fehlerfenster endete er mit „noWindow“, und Nightforge lernte nichts. Jetzt drückt Nightforge auch im Test OK in einem Fenster, das den nächsten Weg nennt, und ein Weg, der ohne Bild endet oder hängt, macht dem nächsten Platz. Weil ein hängender Weg dabei beendet wird, nimmt der Test vorher seine Stichprobe (`beforeHungEnds`, nie bei Cheat-Schutz); im Bericht steht dieser Weg als „hängt“. Das Beenden durch den Test selbst lehrt weiterhin nichts. Unverändert gibt der Test nach `gameTest.pictureWait` auf (120 s, „Spielen“ wartet bei einem arbeitenden Spiel 270 s). Tests: `GameTestTest`.
+- [x] Live gezeigt 23.12. 14:38 (Bau af84b0d6): Guardians ohne Vorwissen im Spieletest, niemand hat etwas gedrückt. Bericht mit zwei Wegen: dxmt „noWindow“ (Fenster „Kein geeigneter D3D12 Adapter“, OK von Nightforge, exit 0), d3dmetal „picture“ nach 38,5 s ab „Spielen“ im Vollbild 1512×982. Gelernter Stand danach wieder wie vorher.
+- [x] Guardians auf d3dmetal: Der Vorhang ging über einem Fenster von 1280×752 auf einem Bildschirm von 1512×982 auf, obwohl Nightforge das Vollbild eingetragen hatte („Full screen … window → 1512×982“, 09:47). Ob das Spiel danach selbst ins Vollbild geht, ist nicht gesehen. Beim Laden stand das Bild einmal 9 s. **22.12. 13:03:** Gut 35 s nach dem Bild stand das Fenster immer noch bei 1280×752, mittig auf dem Bildschirm (Fensterliste). Von selbst wird es also in dieser Zeit nicht größer. Am 22.12. 18:18 und 18:19 zweimal dasselbe Fenster. **Ursache belegt (22.12. 18:21):** Um 09:47:31 trug Nightforge das Vollbild ein und merkte sich das Spiel in `resolutionScreenKeysFitted`: Ab da gilt ein Fenster als Wahl des Spielers. Derselbe Start lief auf dxmt und scheiterte an DirectX 12; dabei schrieb das Spiel um 09:47:36 seine Vorgabe zurück (`Fullscreen=0`, 1280×720; Zeitstempel des Schlüssels in user.reg, seither unverändert). Jeder spätere Start ließ das Fenster darum in Ruhe. Am 10.11. lief es mit demselben Eintrag im Vollbild, da scheiterte kein Start davor. Abhilfe: das Spiel erst dann als angepasst merken, wenn nach dem Eintragen ein Bild kam; bis dahin vor jedem Start neu eintragen. Dabei prüfen: `user.reg` auf der Platte hinkt bis zu 30 s nach, der zweite Start im selben „Spielen“ liest also womöglich noch den alten Stand. Betrifft auch andere Spiele von Eidos Montréal, Crystal Dynamics und Square Enix mit solchen Schlüsseln. **Gebaut** (Thomas, 22.12.: „Ja, beheben“; `claude/vollbild-merker-04`), siehe nächster Punkt.
+- [x] **Ein Fenster gilt erst nach einem Bild als Wahl des Spielers** (`GameResolution.screenPlan`, `ScreenKnown`; Spiele mit `Fullscreen`-Schlüsseln von Eidos Montréal, Crystal Dynamics und Square Enix). Jeder Start im Vollbild wartet auf sein Bild (`resolutionScreens`: `waiting`), das Bild oder ein Start, der als gelungen zählt, macht daraus `seen` (`LaunchHealth.pictureShown`, `confirm`). Ein Fenster nach `waiting` kam vom Spiel und wird wieder Vollbild, auch Wochen später nach einem Fehlstart. Nach einem Start ohne Bild wird alles neu eingetragen, weil `user.reg` bis zu 30 s nachhinkt. Alte Merker (`resolutionScreenKeysFitted`): ein Fenster von 1280×720 wird einmal Vollbild, eines in anderer Größe bleibt das des Spielers. Tests: alle Startfolgen als Zustände durchlaufen, sieben absichtliche Fehler bemerkt. Nicht zu erkennen: Der Spieler wechselt zwischen Fenster und Vollbild, startet innerhalb von 30 s neu, und dieser Start scheitert.
+- [x] Live nach dem Einspielen: Guardians über „Spielen“ (gelernter Stand bleibt, der alte Merker ist da): Protokoll „Full screen Guardians of the Galaxy: window → 1512×982“, beim Vorhang ein Fenster in Bildschirmgröße. Danach ohne Vorwissen: erster Start auf dxmt scheitert, vor d3dmetal steht „no picture since the last time, again → 1512×982“, Bild im Vollbild. **Gezeigt am 22.12. 20:29–20:32 (Bau fbad8e79):** Mit altem Merker „window → 1512×982“, Fenster 1512×982 auf 1512×982, Bild nach 17 s. Ohne Vorwissen: dxmt scheitert, OK gedrückt, „no picture since the last time, again → 1512×982“, d3dmetal mit Fenster 1512×982. `user.reg` sagte zwischen beiden Versuchen (20:31:18) noch Vollbild, der Schlüssel änderte sich aber um 20:31:22 beim erneuten Eintragen: Der Fehlstart hatte ihn zurückgesetzt, die Datei hinkte nach.
+- [x] **Geprüfte Profile für REANIMAL (dxmt) und Guardians (d3dmetal, Steam und Epic)** in `profiles/mac.json`. Bei den Spielern erst mit der nächsten signierten Liste.
+- [ ] (Release) **Die DirectX-Liste fehlt bei allen Spielern** (`agw.json` auf main ist vom 2.11., ohne `directX`; siehe auch oben). Dadurch greift die Ausnahme in R2b nie, und die Quote 20/22 gilt draußen nicht: Ohne die Liste sind es 19/22. Der Bot-Vorschlag in PR 40 (`bot/profiles`, 21.12.) enthält sie, 2.487 Spiele, Guardians darunter. Er wartet auf Thomas' Signatur.
+- [ ] (später) **Kandidat R7: Unreal ab 5.1 mit DirectX-11-Shadern im Paket → DXMT zuerst.** Merkmal: Der Index der `.pak`- und `.utoc`-Dateien nennt `PCD3D_SM5`. Ab 5.1 braucht DirectX 12 dort SM6, SM5 liegt also nur bei, wenn das Spiel DirectX 11 unterstützt. REANIMAL (5.4) hat beide und läuft auf DXMT, auf D3DMetal stürzt es ab. Bei Unreal 4 sagt SM5 nichts, weil es für beide gilt; bei Dead Island 2 und Wukong ist der Index verschlüsselt. Bisher ein Spiel dafür, die Hürde verlangt zwei. Es fehlen Spiele mit Unreal 5: The Last Caretaker Demo (5.7) wäre die Gegenprobe. **Geprüft am 23.12.:** In Thomas' Steam-Bibliothek steht schon Palworld (1623730, Unreal 5, startet laut mehreren Anleitungen von sich aus mit DirectX 11), nichts zu kaufen, nur zu laden. VEIN (1857950) nennt nur DirectX 12, Moon Mystery (Epic) ist laut PCGamingWiki Unreal 4. **Palworld geladen am 23.12. (Thomas: „ja palworld laden“):** Unreal 5.1, ein unverschlüsseltes Paket, der Index nennt `PCD3D_SM5` und `PCD3D_SM6`. Das Merkmal passt also bei beiden Spielen, und das Lesen dauert unter einer Sekunde. **Trotzdem vorerst nicht einbauen:** R7 sollte Abstürze wie den von REANIMAL auf D3DMetal vermeiden, und die sind behoben; R1 trifft beide Spiele jetzt vermutlich auch so. Offen: Palworld auf D3DMetal starten (DXMT ist mit winecx gezeigt). Der erste Start war am 27.12. auf `dxmt -dx11`, 60 Bilder im Menü: R7 hat damit sein zweites Spiel. Offen bleibt D3DMetal. Fällt es dort durch oder ist es klar langsamer, kommt R7 wieder dran.
+- [x] Just Cause 4 gilt als DirectX 11 und 12, weil der Programmtext `D3D12CreateDevice` nennt. Die Schnittstellen-Kennungen in der Datei zeigen nur DirectX 11 (`IID_ID3D11Texture2D`, kein `IID_ID3D12Resource`). Der Weg stimmt trotzdem (R2b → dxmt). Guardians lässt sich so nicht trennen, es trägt beide Kennungen. **Gemessen am 25.12. (`claude/start-rest-04`), eine Regel über die Kennungen ist nicht gebaut:** Gelesen wurden die Programme von 24 installierten Spielen (Counter-Strike und Overwatch nicht, Cheat-Schutz; `drift.py` am selben Tag: 25 Spiele des Maßstabs wie heute gelesen), je neun Kennungen von DirectX 12 und fünf von DirectX 11 als 16 Byte. Zwölf Programme nennen `D3D12CreateDevice` im Text. Elf tragen alle neun Kennungen von DirectX 12: zehn Spiele, die es wirklich haben (ASTRONEER, Wukong, God of War Ragnarök, Hydroneer, It Takes Two, Palworld, REANIMAL, Dead Island 2, Deliver Us Mars, Hogwarts), und „Hold the door!“ (Unity 5.6), dessen Spieler jede Schnittstelle mitbringt und das zu Recht als DirectX 11 zählt. Just Cause 4 trägt keine. Fehlen die Kennungen, ist es also kein DirectX 12 (ein Spiel, kein Gegenbeispiel); sind sie da, sagt das allein nichts. Eine Regel änderte aber keinen ersten Weg, 0 von 24: Just Cause 4 bliebe mit DirectX 11 allein auf `dxmt`, und nur zwei installierte Spiele lesen DirectX 12 überhaupt aus dem Text (God of War Ragnarök, Just Cause 4). Dagegen spricht: R2b verlöre eines seiner zwei Spiele (es ruht auf Just Cause 4 und Overwatch), und ein Spiel, das seine Kennungen in einer DLL hält, fiele von D3DMetal auf DXMT. Umgekehrt taugen die Kennungen nicht: God of War Ragnarök trägt alle fünf von DirectX 11 und ist DirectX 12 allein. Wieder aufnehmen, wenn ein Spiel wegen des Textes auf dem falschen Weg beginnt.
+- [x] **Nightforge drückt OK in einem Fehlerfenster, das den nächsten Weg selbst nennt** (Thomas, 22.12.: „Ja, selbst schließen“; `claude/fehlerfenster-selbst-04`). `NextStart.wayNamed(byBox:)` entscheidet: Das Fenster meldet einen Fehler und fragt nichts, sein Text nennt eine Grafikebene, und genau auf ihr käme nach der Entscheidung für Fehlstarts der nächste Start. Alle anderen Fenster bleiben beim Spieler: Fragen, Texte ohne Ebene, ein Weg, der in diesem „Spielen“ schon dran war, ein bewährter Weg, von Hand gewählte Grafik, Spiele über einen fremden Launcher und alle mit Cheat-Schutz. Gedrückt wird mit `pad-answer.exe`, dem Helfer für das Pad, höchstens dreimal je Start; steht das Fenster nach 8 s noch, gehört es dem Spieler wie bisher. Der Vorhang bleibt oben und sagt „Das Spiel meldet einen Fehler“ und „Nightforge kümmert sich um den Rest.“, beide Sätze gab es schon. Tests: `StartDiagnosisTest`, `SmallLogicTest`. **Gezeigt am 22.12. 10:58:** Der Helfer schließt Guardians' Fenster in unter einer Sekunde, das Spiel beendet sich danach selbst.
+- [x] Live nach dem Einspielen: Guardians ohne Vorwissen (gelernten Stand sichern, leeren, danach zurück) über „Spielen“: kein Fenster zu sehen, im Protokoll „names the way to come (d3dmetal) – Nightforge presses OK in it“ und „exit 0“, dann Bild auf D3DMetal ohne einen Klick. Im Spieletest war es aus (seit 23.12. an, siehe oben). **Gezeigt am 22.12. 13:02 (Bau c47d5bc6, über „Spielen“, niemand hat etwas gedrückt):** Start auf dxmt 13:02:08, Fenster erkannt, „presses OK in it“ und „exit 0“, der Vorhang blieb oben, nächster Start auf d3dmetal 13:02:36, Bild 13:02:50, also 44 s nach dem Klick. Gelernter Stand danach wieder wie vorher.
+- [x] **Kein Umweg mehr über einen Weg, den der Grund eines Fehlstarts ausschließt** (Thomas, 22.12.: „Ja, beheben“; `claude/umweg-ausgeschlossen-04`). Befund vom 22.12. 13:03: Guardians hatte gerade gesagt, dass es DirectX 12 braucht, lief auf d3dmetal, endete 58 s nach dem Bild nicht über Nightforge, und der nächste Start sollte DXVK nehmen. Jetzt merkt sich Nightforge die ausgeschlossenen Wege (`NextStart.ruledOut`, `State.ruledOut`): ohne DirectX 12 keiner für ein Spiel, das es verlangt; derselbe abgelehnte Schalter; Direct3D 9 ohne Gerät auf D3DMetal und DXMT. Ein Absturz oder ein stilles Ende schließt nichts aus. Nach einem kurzen Blick bleibt das Spiel dann auf seinem Weg. Erst nach dem vierten kurzen Ende in Folge (`LaunchHealth.doubt`) bekommt ein ausgelassener Weg doch einen Start, damit ein falsch gelesener Grund nicht endgültig ist; zeigt so ein Weg ein Bild, gilt der Ausschluss nicht mehr.
+- [x] Derselbe Fehler innerhalb eines „Spielen“: Stand D3DMetal in der Liste vor dem gescheiterten Weg, ging es nach dem DirectX-12-Fenster zu DXVK, und das Fenster blieb beim Spieler. Jetzt kommt D3DMetal als Nächstes, sofern es in diesem „Spielen“ noch keinen Start hatte, und Nightforge drückt auch hier OK (`LaunchHealth.within`, `NextStart.wayNamed`). Tests: `LaunchHealthTest`, `StartDiagnosisTest`, `StartJourneyTest` (74 Spielverläufe: das Fenster höchstens einmal).
+- [x] Live nach dem Einspielen: Guardians ohne Vorwissen, 20 s nach dem Bild ohne Nightforge beenden, noch einmal „Spielen“: Protokoll „its failed start rules out …“, danach „it stays“, zweiter Start direkt auf d3dmetal ohne Fenster. **Gezeigt am 22.12. 18:18 (Bau b2d81d09, über „Spielen“):** erster Start dxmt → Fenster, OK gedrückt → d3dmetal, „its failed start rules out DXMT (Metal), DXVK (Vulkan)“, 22 s nach dem Bild beendet, „it stays“. Zweiter Start 18:19:30 direkt auf d3dmetal, kein Fenster, Bild nach 15 s, wieder „it stays“. Gelernter Stand danach wie vorher.
+
+## Eingespielt am 21.12. um 18:04: d2fb3e56 (`claude/reflex-vorab-04`)
+
+Enthält bb388954 (unten) und die Vorab-Erkennung des Reflex-Moduls. Geprüft: Steam meldet sich nach 9 s an, die Bibliothek zeigt wie vorher 136 Spiele, kein Absturz; Sandrocks Erststart steht unten bei „Den einen Absturz beim ersten Start vermeiden“.
+
+## Eingespielt am 21.12. um 14:31: bb388954 (`claude/befunde-1221-04`)
+
+- [x] **Nach dem Einspielen geprüft (14:31–14:40):** Steam nach 6 s angemeldet, kein Absturz. Die Bibliothek zeigt 136 Spiele, mit dem
+  Steam-Filter 65 (18 installiert); dazu kommen 39 ausgeblendete Steam-Spiele, zusammen 104 bei 103 gekauften plus kostenlosen Titeln. Der Ring
+  zeigt das eine offene Update, seine Liste öffnet, und ein Klick auf die Zeile führt zur Seite des Spiels.
+- [x] **Gelöschter Termin:** Beim Start um 14:31 stand der Termin von „Steamworks Common Redistributables“ auf „0“, und Steam las die Datei ohne
+  Fehler ein. Das Paket war schon aktuell, das beweist also noch nicht, dass Steam danach sofort lädt.
+- [ ] (ansehen) **„Aktualisieren lädt nur“ mit einem echten Update (LIVETEST A6c):** Am 21.12. war bei keinem Windows-Spiel eines offen. Das wartende
+  Valheim (178 MB) gehört zu Steam für Mac, dort bleibt „Aktualisieren & spielen“. Warten, bis das nächste Windows-Update da ist.
+
+## Nachtlauf 21.12. (03:37–04:11, Bau 8f21be40, `claude/startbefunde-04`)
+
+Ohne Zuschauer gefahren: Bildfehler, Ton und Pad sind ungeprüft. Protokoll aus `wine.previous.log` und `wine.log` (Wechsel um 03:48).
+
+| Spiel | Weg | Bild nach | FPS Ø / tiefste 10 s | Ergebnis |
+|---|---|---|---|---|
+| My Time at Sandrock (erster Start) | dxmt → dxvk → d3dmetal | 77 s | 58 / 49 | läuft auf D3DMetal, zwei Abstürze davor |
+| Deliver Us Mars, 10 s | d3dmetal | 20 s | – | beendet, Weg blieb |
+| REANIMAL, 15 s | dxmt -dx11 | 13 s | – | beendet, Weg blieb |
+| Wukong Benchmark | d3dmetal | 56 s | 55 / 18, danach fest 60 | gut |
+| OxyRail | dxmt -force-d3d11 | 36 s | 59 / 51 | gut |
+| REANIMAL | dxmt -dx11 | 13 s | 60 / 57 | gut |
+| Dead Island 2 | dxmt -dx11 | 15 s | 65 / 60 (kein Limit) | gut |
+| Deliver Us Mars, 10 min | d3dmetal | 13 s | 60 / 45 (beim Laden) | gut, kein „still picture“ |
+
+- [x] H8, H9 (Sandrock als erstes Spiel ohne Profil): Vorhersage dxmt, getragen hat d3dmetal, `blind: 0/1`, der Fehlschlag bleibt stehen. Unity 2021.3, nicht 2019.4.
+- [x] F6, soweit ohne Augen prüfbar: `steamwebhelper` steht neben Epic-Spielen auf Priorität 4. Neu: `steam.exe` stand dort auch oft auf 4 (Epic, Wukong, 04:13 ganz ohne Spiel), bei OxyRail und REANIMAL auf 46. Das Skript fasst `steam.exe` nicht an; Ursache: macOS' Spielmodus (nicht App Nap), siehe „`steam.exe` auf Priorität 4“ unten.
+- [x] Aus H14: das kurze Beenden (10 s, 15 s) lässt den Weg stehen; keine Fehlalarme „still picture“ bei Deliver Us Mars (10 min) und im ruhigen Menü. Offen aus H14 bleibt der Rest (Standbild, „startet nicht?“, „Spiel neu starten“).
+- [x] Sandrock: Absturz auf Adresse 0 aus `GfxPluginNVIDIAReflex.dll` (Unity-Reflex) auf DXMT und DXVK, geladen war D3DMetals `nvapi64`. Eine eigene Regel „nvidia-reflex“ (`StartDiagnosis.isReflexJump`, nur dieses Modul und nur der Sprung auf 0; „nvidia-interface“ bleibt wie für Overwatch) schaltet nvapi64 und nvngx aus, derselbe Weg noch einmal; ist der Absturz gleich, geht es auf der Leiter weiter. Das Mittel wird für das Spiel gemerkt (`LearnedFixes`, `steps` nennt „nvidia-reflex“), **gilt aber nie auf D3DMetal** (`Learned.dllsOff(on:)`): dort bleibt das Rezept wie ohne das Mittel, es sei denn „nvidia-interface“ hat die DLLs auch verlangt. Ein Reflex-Sprung auf D3DMetal selbst löst keinen gleichen Start mehr aus (`NextStart.after`), sondern den nächsten Weg oder das Ende. Der Weg, der trug, bleibt damit unberührt; bei Cheat-Schutz greift nichts.
+- [x] **Sandrock läuft auf DXMT mit dem Mittel (Spieletest 21.12. 14:41–14:45, Bau bb388954, gemerkter Stand vorher gelöscht):** Der erste Start auf dxmt
+  stürzte wie in der Nacht ab, die Diagnose „nvidia-reflex“ hielt nvapi64 und nvngx draußen, der zweite Start auf demselben Weg hatte 7 s später
+  ein Bild (50 s nach dem ersten Start). Ø 59 FPS, tiefste 10 s 53 (nur beim Laden), dann fest 60 mit höchstens 21 ms je Frame; auf D3DMetal waren es 58 / 49.
+  Gemerkt ist jetzt dxmt mit dem Mittel. Bild, Ton und Pad hat niemand beurteilt. `fixtures/blind.json` bleibt bei `blind: 0/1`: Der allererste
+  Start auf dem vorhergesagten Weg trug nicht, das Mittel kam erst danach.
+- [x] **Den einen Absturz beim ersten Start vermeiden** (gebaut 21.12. auf `claude/reflex-vorab-04`, live bestätigt am selben Tag um 18:06): Bringt ein Spiel die Datei
+  `GfxPluginNVIDIAReflex.dll` mit (genau sie, Groß-/Kleinschreibung egal; seit dem Umbau auf Regeln siehe „Abhilfen als Regeln der Liste“: `GameAnalysis.fileNames`, die Regel `reflex-module` in `profiles/way-rules.json`), hält `StartRecipe.ahead` nvapi64 und nvngx
+  schon beim ersten Start auf DXMT und DXVK draußen. Das ist die einzige Stelle, die das entscheidet; Rezept, gemerktes Rezept und Protokollzeile
+  („… brings Unity's Reflex module: nvapi64, nvngx stay unloaded on dxmt“) folgen ihr. Es gilt nie auf D3DMetal, nie bei Cheat-Schutz (`handsOff` und
+  Analyse), nie, wenn das Profil nvapi64 oder nvngx nennt, und nie für einen Weg, der schon trägt (`LaunchHealth.provenWith`: bestätigt oder war es bis
+  `recipeChanged`, ohne gemerktes Rezept oder mit geladenem nvapi64 bleibt das Rezept, wie es war, also kein `recipeChanged`, keine neue Beobachtung;
+  trägt er mit beiden draußen, ist es dasselbe Rezept). Nichts kommt in `LearnedFixes`; die Regel nach dem Absturz bleibt als Netz für Spiele, deren Datei
+  nicht gefunden wird (Dateien tiefer als vier Ordner sieht die Analyse nicht). Ein Absturz mit dem Sprung auf einem Start, der die DLLs schon draußen
+  hatte, geht auf den nächsten Weg statt auf denselben Start noch einmal. **Beleg (Spieletest 21.12. 18:06–18:08, Bau d2fb3e56, gemerkter Stand
+  samt gelernter Mittel vorher gelöscht):** Sandrock kam auf dxmt gleich im ersten Anlauf ins Bild, 27 s nach dem Start (mittags mit dem einen Absturz 50 s), die
+  Protokollzeile steht da, weder nvapi64 noch nvngx wurde geladen, das Mittel nach einem Absturz wurde nicht gebraucht. Bildrate über nur 90 s im Akkubetrieb:
+  Ø 55, tiefste 10 s 44. Die ersten 40 s (Laden) gleichen dem Lauf vom Mittag, dann 60; danach zwei Hänger von 1,0 und 1,3 s. Beim ersten war kurz eine andere
+  App vorne, die Ursache des zweiten (letzte 10 s vor dem Beenden) ist offen. Kein Vergleichswert für die Leistung.
+  **Unbelegt:** Ob andere Unity-Spiele mit diesem Modul dasselbe brauchen, ist nicht gesehen.
+- [x] **REANIMAL auf D3DMetal:** Absturz nach 13 s (21.12. 02:27, `EXCEPTION_ILLEGAL_INSTRUCTION`, Steam: exit code 3); D3DMetal gilt dort nicht als gescheitert (`fixtures/games.json`). **Lauf 22.12. 00:47 mit AVX aus:** Bild nach 16,9 s, Absturz 6 s später, dieselbe Ausnahme, also nicht AVX. Der Minidump nennt die Stelle: `os_unfair_lock_assert_owner` in macOS' `libsystem_platform.dylib`, eine absichtliche Notbremse (ein Faden prüft eine Sperre, die er nicht hält). Der Stapel im Bericht des Spiels (WS2_32 ← THQGDSCore am 21.12., `WaitForSingleObject` am 22.12.) ist der wartende Berichtsfaden, nicht die Fehlerstelle. `fixtures/games.json` führt D3DMetal für REANIMAL seit dem 22.12. als gescheitert (drei Abstürze in drei Starts); auf DXMT läuft es.
+- [x] **Wer die Sperre prüft: geklärt am 23.12., und es betrifft nicht nur REANIMAL.** macOS findet die Kennung eines Fadens über das Register `gs` (`gs:0x18`), Windows dort seinen eigenen Block. In allen drei Dumps ist die Kennung 0, der Faden lief also mit dem Windows-Wert durch macOS' Code. Zweimal fiel es beim Freigeben von Speicher auf (`nanov2_madvise_block_locked`, gerufen aus D3DMetals `libmetalirconverter`, Faden „PSOPrecompilePool“), einmal beim Freigeben einer Sperre, die inzwischen einem anderen gehörte (`_os_unfair_lock_unowned_abort`, „RHISubmissionThread“). Vier der sechs Wukong-Dumps auf diesem Mac (29.11. und 8.12.) zeigen dasselbe, dort auf „RHIThread“ und „RHISubmissionThread“.
+  Ursache in winecx 4.7.3 (`dlls/ntdll/unix/signal_x86_64.c`, `leave_handler`): Nach jedem Signal setzt Wine `gs` auf den Windows-Block, wenn der Faden nicht auf Wines eigenem Stapel steht. D3DMetal läuft auf dem Stapel des Spiels. Es genügt also, dass ein Faden darin seinen Stapel vergrößert oder kurz angehalten wird. Nötig ist das Umsetzen dort nicht: Rosetta reicht Windows-Code seinen Block auch so, seit Apples Brücke die Windows-Module anmeldet (mit einem kleinen Programm nachgemessen).
+- [x] **Behoben im eigenen Code** (`wrapper/d3dmetal-registers.c` in `hide-steam-dock.dylib`, `claude/nachschub-1223-04`): Verlangt Wine nach einem Signal den Windows-Block, bleibt der Faden bei dem von macOS. Nur mit geladenem D3DMetal, Nightforges Kennzeichen und der Freigabe für genau diesen Start, nie bei Anti-Cheat; Wine selbst bleibt unverändert. Die Freigabe (`D3DMetalPace`) gibt es dafür jetzt auch bei Starts ohne Bildratengrenze, sie sagt dann 0. Test `D3DMetalPaceTest` (`signals.c` macht nach, was Wines Handler tut: ohne die Bibliothek „lost“, mit ihr „whole“; sieben absichtliche Fehler bemerkt).
+- [x] **Im Spiel gezeigt am 23.12. (Bau 1b4caad7):** REANIMAL auf D3DMetal zweimal je gut 2 min mit 60 FPS, kein Absturz (15:19 und 15:56; vorher drei Abstürze in drei Starts nach 6–13 s). Wukong Benchmark auf D3DMetal 90 s mit 60 FPS, kein Absturz (15:50). In allen Läufen steht „a signal came, and the thread kept macOS's block“ im Protokoll, der Fall trat also ein und wurde abgefangen. `fixtures/games.json` führt REANIMAL jetzt auf beiden Wegen als belegt; die erste Wahl trifft damit 21 von 22 Spielen statt 20. Das Profil bleibt bei DXMT (Bild nach 7 s statt 8,5–17 s).
+- [x] **Dead Island 2 auf D3DMetal ist ein anderer Fehler:** auch mit Bau 1b4caad7 Absturz 20,4 s nach dem Bild (23.12. 16:00). Alle drei Berichte (13.12. 00:03 und 00:08, 23.12.) zeigen dieselbe Stelle: Das Spiel kopiert in seinem DirectX-12-Teil eine Textur zeilenweise (1.920 Byte je Zeile, Ziel 2.048) und liest dabei über das Ende der Quelle hinaus (0xc0000005 in `ucrtbase`, gerufen aus `DeadIsland-Win64-Shipping.exe+25385fe`). Warum die Quelle zu kurz ist, ist offen. Das Spiel läuft auf DXMT, D3DMetal bleibt dort als gescheitert eingetragen.
+- [x] **Spieletest zählt REANIMALs Absturz als Bild:** Bericht 22.12. 00:47 „picture … good“, obwohl das Spiel 6 s nach dem Bild abstürzte; danach stand das Fenster von `CrashReportClient.exe` vorne und galt als Bild des Spiels (`check.start` = tooShort, Protokoll „left a crash report after its picture“). Ein Absturzbericht kurz nach dem Bild sollte im Bericht als Absturz stehen. **Gebaut (c8f9e179, `claude/kleine-befunde-04`):** Ein Absturzbericht, der nach dem Bild geschrieben wurde (`CrashSigns`, Dateidatum), gibt dem Eintrag `secondsToCrash` (Sekunden vom Bild bis zum Bericht), `issues` „crashed“ (also `result` „problems“) und `check.start` „crashAfterPicture“; report.md schreibt „N s nach dem Bild abgestürzt (Absturzbericht)“. Das Spielen bricht dann ab, statt die Spielzeit mit dem Fenster des Absturzmelders zu füllen. `outcome` bleibt „picture“ (das Spiel zeigte eines; `scripts/laeuft-liste.py` liest „crashed“ in `issues`). Test in `tests/GameTestTest`; nicht in einem Spiel gesehen. **Live gezeigt 22.12. 07:14 (Bau 89c949e8, REANIMAL auf D3DMetal):** result „problems“, `check.start` „crashAfterPicture“, 7,6 s nach dem Bild, der Test endete gleich.
+- [x] **Hinweis eines Spiels bleibt beim nächsten stehen:** „Ubisoft Connect wurde beendet, bevor Far Cry® 3 gestartet ist …“ stand noch, als REANIMAL startete, und kam in dessen Spieletest-Bericht. Prüfen, ob der Hinweis beim Start eines anderen Spiels weg sein soll. **Gebaut (bd335687):** Meldungen, die zu einem Spiel gehören (`gameMessage(_:for:)`, die Starter- und Battle.net-Meldungen, „Steam didn't respond“), merken sich ihr Spiel; `launch` räumt eine solche Meldung weg, wenn ein anderes Spiel startet. Beim selben Spiel bleibt sie bis zum neuen Start, Meldungen ohne Spiel (Platz, Rosetta) bleiben. Test `GameOverlayTest`. Nicht in der App gesehen.
+- [x] **Unreal-Absturzberichte unter Wine:** für die Fehlerstelle die Ausnahme im `UEMinidump.dmp` lesen, nicht den Stapel in `CrashContext.runtime-xml`. Adressen um 0x7ff8… liegen in macOS' Bibliotheken; Nightforge könnte das beim „crash report after its picture“ selbst auslesen und ins Protokoll schreiben. **Gebaut (d4f5e60e):** `CrashDump` kennt den gemeinsamen x86_64-Bibliotheksbereich (`mach/shared_region.h`: Basis 0x7FF800000000, Größe 0x7FE000000), `summary` sagt „in macOS' own libraries“; die Regel „illegal-instruction“ gibt für eine solche Falle kein `.noAVX` (Diagnose ohne Mittel, auch bei Wines oder Unreals Wort „illegal instruction“). Bibliothek und Funktion nennt Nightforge nicht: Das geht nur mit einem laufenden x86_64-Prozess derselben Wine-Sitzung (`vmmap`/`atos`), Nightforge selbst läuft als arm64 (Benennung per `dladdr` gebaut und wieder herausgenommen, weil sie im Produkt nie lief). Das ist Handarbeit für die Fehlersuche. Die zwei REANIMAL-Dumps (21.12. 02:27 und 22.12. 00:48) liegen trotz gleichen Hochfahrens 0xB2F0000 auseinander; erklärt, nicht gemessen: Der gemeinsame Bibliotheksbereich (vm_shared_region) wird gezählt und mit dem letzten x86_64-Prozess abgebaut. Die Protokollzeile „left a crash report after its picture“ trägt die Zusammenfassung (`, its dump: …`). Tests mit selbstgebauten Dumps (`StartDiagnosisTest`, `SelfHealTest`). **Noch nicht live gesehen:** die Protokollzeile mit „in macOS' own libraries“. Beim Spieletest am 22.12. 07:14 beendete der Test das Spiel vorher.
+  Dass dieser Start unbeobachtet lief, ist erledigt (22.12., „REANIMAL nach Steams Update unbeobachtet gestartet“ oben): Der Spieler wählte „Zurück zu Nightforge“, weil
+  „Steam antwortet nicht“ im Moment des Update-Endes von selbst kam. Diese Frage wartet jetzt 90 s nach Steams Arbeit. Offen bleibt der Absturz: Spieltest
+  „REANIMAL auf D3DMetal mit AVX aus“.
+- [x] **`steam.exe` auf Priorität 4** neben Spielen. **Ursache (21.12., macOS-Protokoll, nicht App Nap):** Nightforge trägt die Kategorie „Spiele“, macOS hielt es für ein Spiel; sobald der Vorhang oder der Konsolenmodus im Vollbild stand, begann eine „Full screen gaming session“, „Game mode enabled“, und `launchservicesd` setzte alle anderen Programme auf die Rolle „Background“ (Priorität 4, Effizienzkerne). Belege: Steam-Starts Background 11,6 / 12,4 / 12,2 s, UserInteractive 3,5 / 3,3 s; Sandrock 18:06:35–18:06:55 auf Background; Nightforge nach vorne → 0,1 s später Steam auf Background, anderes Programm vorne → zurück. Probe mit Mini-Apps: Kategorie Spiele = erkannt, mit `LSSupportsGameMode` false = nicht erkannt. Zweite Probe im Vollbild: ein Bündel wie „Nightforge Game“ (true) bekommt den Spielmodus durch sein eigenes Vollbild-Fenster, es braucht Nightforges Sitzung nicht. **Gebaut:** `LSSupportsGameMode` = false in `Resources/Info.plist` (Kategorie bleibt, `InputRouter.frontAppIsGame` liest sie); „Nightforge Game.app“ (`Engine.swift`, der Lader, gewählt über `Prefs.gameMode`) behält true, also gilt der Schalter „Spielmodus“ weiter für das laufende Spiel; Verknüpfungs-Programme (`GameShortcut`, ohne Fenster, nur Übergabe) und der Helper (ohne Kategorie) bleiben unverändert. Test `tests/test_game_mode_plist.py`. **Live gezeigt 22.12. (Bau 1bfe4910):** Steam-Neustarts hinter dem Vorhang 3,45 und 3,79 s (vorher 11,6–12,4 s), Sandrock bis zum Bild 19,2 s (vorher 27 s), `steam.exe` und Spiel UserInteractive statt Background, solange der Vorhang steht; im Spiel „Game mode status is now on“, Nightforge vorne „paused“ (`docs/LIVETEST-0.4.md`, Punkt 0). Mit Schalter „Spielmodus“ aus blieb er im laufenden Spiel aus (OxyRail, 22.12. 07:15). **Offen:** Pad im Konsolenmodus wie bisher.
+- [x] **`tests/TextScaleRenderTest` zeichnet die ganze `LibraryView`** und startet damit über `startInput()` die Wächter der App. Laut Code kann
+  einer davon ein Steam für Mac beenden, das während der Kette geöffnet wird (gelesen am 21.12., nicht gesehen). Die Abfrage von Epics
+  Gratisspiel ist seit dem 21.12. in `tests/Shared/ModelWorld.swift` abgeschaltet; die Wächter brauchen dasselbe.
+  **Gebaut:** `ModelWorld.begin()` setzt `LibraryModel.watchersOff`; `LibraryModel.libraryAppeared()` (statt des `onAppear`-Blocks in `LibraryView`)
+  und `startInput()` tun dann nichts. Kein Schlüssel, keine Einstellung, nur die Tests setzen es (`tests/test_library_watchers.py`); die Render-Reihe
+  prüft `inputStarted` (ohne den Schalter rot, Bilder gleich).
+
+## Backlog 20.12. (`claude/backlog-04`)
+
+Auf dem Nachtpaket (0c335af0), alles ohne Live-Test gebaut und in keinem Spiel gesehen. Alle offenen Kästchen dieser Datei sind geprüft
+und eingeteilt (`docs/BACKLOG-2026-12-20.md`); was übrig ist, braucht ein Spiel, eine Wahl von Thomas oder Push und Paketbau. Gebaut:
+das Beenden-Skript nimmt die Erlaubnisdatei des Frame-Limits mit (dfe39240), Leistungsanzeige und Game Mode gelten beim nächsten
+Spielstart (d27714f7), Steam-Spiele aktualisieren im Hintergrund, Schalter ab Werk aus (86c9e3a6), die Selbstreparatur über viele Plays
+durchgespielt mit fünf geschlossenen Lücken (50d1f0a7), fünf Funde eines fremden Gegenlesens behoben (41ee78eb; es hat auch 81d4ec09
+aus dem Nachtpaket gelesen), und solange die Bibliothek eines Laufwerks in Steam für Mac eingetragen wird, startet nichts anderes
+dieses Steam (99b38a3c). Damit steht nichts mehr an, was ohne Live-Test und ohne Entscheidung baubar wäre.
+- [ ] (ansehen) Live: H14, A6b und F2b in `docs/LIVETEST-0.4.md`, dazu die Blöcke des Nachtpakets. Aus H14 sind das kurze Beenden und die Fehlalarme bei ruhigem Menü seit dem Nachtlauf 21.12. erledigt (siehe dort), der Rest offen.
+- [x] Überholt durch `docs/RELEASE-0.4.0-LIVE.md`. Testrunde ab 21.12. (Bau 8f21be40): Kurzliste oben in `docs/LIVETEST-0.4.md`, ausführlich in `docs/TESTRUNDE-21-12.md`.
+
+## Nachtpaket 20.12. (`claude/nachtpaket-04`)
+
+Auf dem Testbau Dienstag (895c26c7, der für Thomas' Test unverändert bleibt), ohne Live-Test gebaut, jeder Schritt mit grüner Kette:
+FramePacing lernt auch auf D3DMetal (2ce59883), Steams Browser tritt neben Epic-, GOG- und Battle.net-Spielen zurück (aaaceacb), Epics
+nächstes Gratisspiel als eigene Karte (7d7c09cc), der Wine-Test läuft aus einer eigenen Engine-Kopie (fc0863b6, c8b187db), ein anderes
+Frame-Limit auf D3DMetal kostet keinen Steam-Neustart (60961da6), sieben Funde aus dem Gegenlesen (47b49aa6), Einstellungen eines
+Spiels, das neben einem anderen startete (81d4ec09; nach dem Gegenlesen entstanden, am 20.12. beim Gegenlesen von `claude/backlog-04` mitgelesen).
+- [ ] (ansehen) Live: F2, F2a, F6 und die Epic-Karte in `docs/LIVETEST-0.4.md`.
+- [x] Entschieden (Thomas, 20.12.): bleibt so. Startet ein Spiel mit Cheat-Schutz neben einem laufenden D3DMetal-Spiel oder aus Steams
+  eigenem Fenster, erbt es die Variable `NIGHTFORGE_D3DMETAL_PACE`. Ohne Erlaubnisdatei greift und zählt dort nichts, die Bibliothek
+  sieht nur nach, ob D3DMetal geladen wird. Solche Starts werden nicht abgelehnt.
+- [x] Rest einer Lücke: Die Erlaubnisdatei geht beim Spielende und beim Start von Nightforge weg. Endet das Spiel, während Nightforge zu
+  ist, bleibt sie bis zum nächsten Öffnen liegen. Erledigt 20.12. (`claude/backlog-b-04`): das Beenden-Skript nimmt sie mit
+  (`drop_permit` in `Engine.steamShutdownScript`, Dateiname `D3DMetalPace.permitName`) – vor dem Öffnen von Nightforge nach dem Spielende,
+  vor dem Beenden der Sitzung und in `finish`; nie bei `reopened`, einem laufenden Spiel oder einem `ps`, das nichts sagt. Test in
+  `tests/QuitScriptTest`. Nicht live gesehen.
+
+## Testbau Dienstag 15.12. (`claude/testbau-dienstag-04`)
+
+Thomas testet erst Dienstag (Heinzel, 14.12. 22:35). Ein Zweig auf `claude/nachschub-04` (f8d508cb), der den Bau von Montag
+(`claude/epic-filter-04`, 3dd0de61, eingespielt, Rückweg) und `claude/quote-40-04` enthält. Darin, der Reihe nach, jeder Schritt
+mit grüner Kette: saubere Umgebung für alle Programmstarts und Gründe für jedes Steam-Ende (`claude/nachschub-04`), D3DMetal-Rückweg
+auf 3.0 geprüft (1493e68b), Wärme und Hohe Leistung für FramePacing (2d500a15, f8d508cb), Wege aus Mac-Berichten am Ende der Leiter
+(3f201e65, 41a98f41), Schalter und Auswahlen wachsen am Fernseher mit (7ace8b84), Erkennungsregeln über die signierte Liste
+(ec2f8eb9), `install.sh` öffnet mit sauberer Umgebung und eine Prüfung ohne Spiel je Launcher (ea902eb4). Nach dem Gegenlesen
+(15.12.): ein Speicherplatz je Energiemodus für FramePacing, die Ordnung des Sortenlernens bleibt bei einem neuen Weg aus einem
+Bericht, die Erkennungsregeln nach Stand statt „Liste gewinnt“. Liste für den Abend: oben in `docs/LIVETEST-0.4.md`.
+- [x] Vor Thomas' Runde: „Vorab ohne Spiel“ in `docs/LIVETEST-0.4.md` (Heinzel). (Verworfen 20.12.: die Signatur um „-cleanenv“ zu erweitern kostete jeden Spieler einen Neustart ohne Nutzen; es betrifft nur Test-Macs mit einem Stand vor dem 14.12. und ist nach deren nächstem Steam-Neustart erledigt.) Ein Windows-Steam vom alten Stand behält seine
+  Umgebung bis zu seinem nächsten Neustart (`steamConfigSignature` enthält die Umgebung nicht, nicht gebaut).
+- [x] Überholt durch den Abschnitt darunter. Draußen wie am Montag (Thomas' Wahl oder ein Bau fehlt), siehe den Abschnitt darunter.
+
+## Testbau 14.12. abends (`claude/testbau-abend-04`)
+
+Ein Zweig für Thomas' Test am Abend, auf dem eingespielten Stand `claude/epic-gratis-04` (fe01a590). Darin, der Reihe nach:
+Selbstheilung (`claude/selbstheilung-04`, c533d840) und Paket 7 (`claude/paket7-starter-04`, ad39f89b). Was bis 15:30 mit grüner
+Kette fertig wird, kommt dazu; was nicht, bleibt draußen. Liste für den Abend: oben in `docs/LIVETEST-0.4.md`.
+- [ ] (später) Draußen, weil Thomas' Wahl aussteht oder ein Bau fehlt: Shader-Tempo (`claude/shader-tempo-04`, neues DXMT-Paket), WineD3D
+  unter 32 Bit (`claude/wined3d-wow64-04`, Engine-Bau), D7VK (`claude/klassiker-bau-04`), vkd3d auf KosmicKrisp (`claude/vkd3d-kk-04`,
+  Komponente und Messrunde, Konflikt), Fix 7 (`claude/fix7-neu-pruefen-04`, `profiles.json` von Hand, Konflikt: über den Listenbau neu),
+  Top-50- und GeForce-Now-Profile (wirken erst mit der nächsten signierten Liste).
+- [x] Enthalten: MetalFX bei „Am schnellsten“ nur mit Retina-Schirm (`claude/metalfx-schnell-04`, `MetalFXRule`); Deliver Us Mars geklärt (siehe unten).
+- [x] Enthalten: `claude/nachtrag-abend-04`: Overlay-Kachel „Grafik“ als Umschalter Automatisch / Am schnellsten (Menü-Umbau, siehe dort) und
+  Epics Gratisspiel: Abruf nicht mehr an die Karte gebunden, eine Protokollzeile je Ausgang, nachsichtigere Auswertung.
+
+## Saubere Umgebung (14.12., `claude/nachschub-04`)
+
+Befund beim Einspielen am 14.12.: Nightforge gab die Umgebung der Shell, aus der es geöffnet wurde, an Wine und die Spiele weiter,
+so kamen die `CLAUDE_*`-Variablen einer Sitzung (mit Kennungen und einem Token) bis in die Spiele. `open` gibt seine Umgebung an
+die App weiter (`man open`: „Opened applications inherit environment variables just as if you had launched the application
+directly through its full path“), und Nightforge reichte sie bei jedem Start durch.
+- [x] **Gebaut:** `CleanEnvironment.swift` (reine Funktion `filtered`, Erlaubt-Liste mit Begründung je Name): was macOS jeder App
+  gibt (HOME, USER, LOGNAME, PATH, SHELL, TMPDIR, SSH_AUTH_SOCK, `__CF_USER_TEXT_ENCODING`, COMMAND_MODE, XPC_SERVICE_NAME,
+  XPC_FLAGS, `__CFBundleIdentifier`, LaunchInstanceID, SECURITYSESSIONID), Sprache (LANG, LANGUAGE, LC_*), CFFIXED_USER_HOME
+  (Test-Heim), dazu die Familien, die Nightforge selbst setzt (WINE*, CX_, D3DM_, DXMT_, DXVK_, VKD3D_, MVK_, MTL_, VK_, MESA_,
+  ROSETTA_, NIGHTFORGE_, DISABLE_NIGHTFORGE_). DYLD_* nie; Nightforges eigenes DYLD_INSERT_LIBRARIES (DockHider) kommt nach dem
+  Filter. Alles andere bleibt zurück. Alle Startwege nehmen `CleanEnvironment.inherited`: `Engine.environment(wine:)` (Wine,
+  wineserver, Steam, regedit, winetricks, Spiele), Legendary, GOGDL, `Launcher.launch` (CrossOver-Flaschen), `Subprocess.run` und
+  `DetachedProcess` ohne eigene Umgebung (Helfer, `/usr/bin/open`, Skripte, Steam für Mac per `steam_osx`, Battle.net, GOG-Mac-Spiele),
+  jeder eigene `Process` (Systemwerkzeuge). Starts über NSWorkspace bekamen Nightforges Umgebung nie (laut `NSWorkspace.h` nur die
+  der Konfiguration, sonst leer, plus die des Systems). Beim Start schreibt Nightforge eine Zeile „Environment: n variables
+  Nightforge was started with reach no program it starts: …“ (nur Namen, keine Werte), wenn etwas zurückblieb.
+- [x] **`./build.sh --install`** öffnet die App mit `env -i` und der Grundliste vor `/usr/bin/open` (PATH wie launchd ihn einer
+  App gibt), so hat der Testbau dieselbe Umgebung wie ein Start aus dem Dock.
+- [x] **Tests:** `tests/CleanEnvironmentTest` (erfundene Umgebung; Subprocess und DetachedProcess mit `/usr/bin/env`; Engines,
+  legendarys und gogdls Umgebung; Quelltext: kein anderer Lesezugriff auf die Umgebung, jeder `Process` setzt eine),
+  `tests/test_install_environment.py` (was `build.sh` der App gibt).
+- [ ] (ansehen) **Live prüfen** (mit dem nächsten Testbau): nach dem Einspielen aus einer Sitzung in `wine.log` die Zeile „Environment: …“
+  (sie nennt die `CLAUDE_*`); ein Spiel über Steam, eines über Epic und eines über GOG starten; die Zeile fehlt bei einem Start
+  aus dem Dock. Ein Steam, das noch vom alten Stand läuft, behält seine alte Umgebung bis zu seinem nächsten Neustart.
+- [x] `scripts/install.sh` öffnet die App am Ende mit `open` aus dem Terminal des Spielers. Die App
+  filtert seitdem selbst; nur ihre eigene Umgebung trägt dann noch die des Terminals. Erledigt (15.12., `claude/testbau-dienstag-04`): `open_clean` in
+  `install.sh` öffnet mit `env -i` und derselben Liste wie `build.sh --install`; Tests `OpenEnvironmentTests` in `tests/test_install_script.py`.
+  Dazu der Abschnitt „Vorab ohne Spiel“ in `docs/LIVETEST-0.4.md`.
+
+## Epics Gratisspiel auf der Startseite (14.12., `claude/epic-gratis-04`)
+
+- [x] **Gebaut, nicht live gesehen:** `EpicFreeGames.swift` (Auswertung als reine Funktion, Anfrage, Abrufregel), `EpicFreeCard.swift` (Modell mit
+      Zwischenspeicher in Caches/Nightforge/EpicFree, Karte), eingehängt in `LibraryView` unten rechts (erst ab 720 pt Höhe, seit 23.12. nach Platz, siehe unten). Test: `tests/EpicFreeGamesTest/run.sh`
+      (Fixture aus der Form in `docs/recherche/entdecken.md` 3.1, keine echte Anfrage). Schalter: `defaults write <Bundle-ID> epicFreeGames -bool false`.
+- [x] **Fehler behoben** (23.12., Thomas: „beim Umschalten in den Konsolenmodus … wird das Gratisspiel angezeigt, beim Ausschalten nicht mehr“): Die Karte
+      verlangte 720 pt Höhe der Startseite. Ein normales Fenster auf dem 14-Zoll-MacBook hat rund 709, das Vollbild 832. Jetzt entscheidet der Platz unter
+      den Covern (`EpicFreeLayout.showsFirst`); neben dem Pfeil gibt die Karte bis zu 50 pt Breite ab, statt ihn zu verdecken (im Vollbild auf 1440 pt breiten
+      Bildschirmen lag sie vorher darauf). `EpicCardsRenderTest` zeichnet diese Fenster in jeder Schriftgröße.
+- [ ] (ansehen) Live: Karte im Fenster und im Vollbild ansehen.
+- [x] **Fehler behoben** (14.12., `claude/nachtrag-abend-04`): nach dem Einspielen entstand kein Ordner `Caches/Nightforge/EpicFree`. Ursache: der Abruf
+      lief nur im `.task` der Karte, und die hängt nur auf Home bei ≥ 720 pt Höhe; ohne Angebot war ihr Inhalt leer. Jetzt ruft das
+      `LibraryModel` ihn beim Start, beim Zurückkommen in die App und beim Wechsel auf Home auf (`refreshEpicFree`). Je Ausgang eine Zeile
+      „Epic free games: …“ im Protokoll (gefragt mit Land und Zahlen, Status oder Fehlerart, nicht verstanden, übersprungen mit Grund;
+      dieselbe Überspringzeile nicht zweimal hintereinander). Auswertung nachsichtiger (`promotions: null`, fehlende Bilder, kein Objekt
+      in der Liste, Zahlen als Dezimal oder Text). Nicht live gesehen, keine echte Anfrage aus der Sitzung.
+- [x] **Filter berichtigt** (14.12. nachmittags, `claude/epic-filter-04`): Epics echte Antwort vom 14.12. ergab „0 free now, 0 next“. Ursachen: beide
+      Feiertagsangebote haben `offerType` OTHERS (der Filter ließ nur BASE_GAME/BUNDLE/EDITION zu) und `originalPrice` 0 (Code-Einlösung; der Filter
+      verlangte > 0). Jetzt: OTHERS zählt, wenn Epic es unter `games` führt; Preis 0 nur mit Kategorie `freegames`; gratis heißt Fenster mit
+      `discountPercentage` 0 (Epic nennt den Rest, der zu zahlen bleibt) und `discountPrice` 0. ADD_ON, DLC, DEMO, Abos, Spielinhalte bleiben draußen.
+      Platzhalter ohne Store-Seite („Mystery Game 2“, `productSlug` „[]“) hat keinen Knopf; als nächstes Angebot steht „Danach: ein Überraschungsspiel“
+      statt des Dummy-Titels, als aktuelles Angebot erscheint er nie. Test mit der gekürzten echten Antwort (`tests/EpicFreeGamesTest/freeGamesPromotions-2026-12-14.json`):
+      1 gratis (Skull and Bones Deluxe Edition, bis 17.12. 16:00 UTC, Cover, Seite `/p/skull-and-bones--deluxe-edition`), 1 danach. Ob die Seite bei Epic
+      wirklich öffnet, ist nicht geprüft (keine Anfrage aus der Sitzung).
+- [ ] (ansehen) Live prüfen (optional, `docs/LIVETEST-0.4.md`): in `wine.log` die Zeile „Epic free games: …“ kurz nach dem Start, danach der Ordner in Caches; echter Feed (Host ohne `-ipv4`, Land aus dem System), ob das Pad die Karte erreicht (Zone `.extra`: auf Home ↓ zu den Knöpfen des Spiels, dann → zur Karte, ← zurück, ↑ zu den Spielen; Reihenfolge ist in `PadRulesTest` geprüft, am Gerät nicht),
+      Platz bei kleinen Fenstern und am Fernseher, Karte weg bei Flugmodus.
+- [x] **Gebaut 20.12. (`claude/nachtpaket-04`), nicht live gesehen:** (1) „Nächste Woche“ als zweite, ruhigere Karte unter der ersten (kleineres Cover, Datum „Ab Donnerstag, 24. Dezember“; Überschrift „Nächste Woche“ nur, wenn der Beginn in der Kalenderwoche Mo–So nach heute liegt und mindestens zwei Kalendertage entfernt ist, sonst „Demnächst gratis“; die Karten werden beim Zeichnen gegen die Uhr gerechnet, ein abgelaufenes Angebot bleibt nicht stehen, ein begonnenes rückt auf; nach 1 h wird auch gefragt, wenn nichts Gratis gezeigt wird oder ein gezeigtes nächstes begonnen hat). Nur das früheste nächste Angebot, nur mit echter Seite; ein Platzhalter bleibt die Zeile „Danach: ein Überraschungsspiel“ in der ersten Karte, die Zeile entfällt, wenn die zweite Karte da ist. Platz als reine Funktion `EpicFreeLayout.showsSecond` (Fenster, Textgröße): nicht, wenn die Karten unter die Cover der Bühne reichen oder, wo sie dem Titelband darunter in die Quere kämen, unter dieses; bei 1440 × 900 und bei 1080p mit Textgröße 1,6 bleibt es bei einer Karte. Pad: erste Karte (Zone `.extra`) hat den Anfang, ↓ zur zweiten, ↑ zurück und dann zu den Spielen. Derselbe Schalter `epicFreeGames`. (2) Cover im Bildspeicher (`ArtworkStore.remoteCover`, Schlüssel `epicfree.<id>_cover`, 360 px, Platte und Speicher wie bei den Spielen); `removeCovers` räumt eigene abgelaufene Einträge nach jedem Lesen der Angebote ab (der Speicher selbst räumte nie auf); die alten `cover-*.jpg` in `Caches/Nightforge/EpicFree` fallen beim nächsten erfolgreichen Abruf weg. Tests: `EpicFreeGamesTest`, `PadRulesTest`, neu `EpicCardsRenderTest` (Bilder 1440 × 900 und 1920 × 1080 in allen Textgrößen).
+- [ ] (ansehen) Live prüfen: zweite Karte mit echtem nächsten Angebot (Feed am 14.12. hatte nur einen Platzhalter), Cover erscheint, Ordner `Caches/Nightforge/Artwork` enthält `epicfree.*`, alte `cover-*.jpg` weg, Pad ↓/↑ zwischen den Karten.
+
+## Konsolenmodus am Fernseher (13.12., `claude/konsole-vollbild-04`, Befund Thomas am Fernseher 12./13.12.)
+
+- [x] **Gebaut, nicht am Fernseher gesehen:** (1) Vollbild nach Spielende: `FullScreen.verify` (aufgerufen von `GameDisplay.backFromGame`
+  nach 0,4/1,5/4 s, beim Nach-vorn-Kommen und nach Schirmänderungen) prüft den echten Zustand (`ConsoleMode.fullScreenIntact`) und setzt
+  Titelbalken, Darstellungsoptionen und Rahmen neu. Vermutete Ursache, nicht belegt: `FullScreen.isOn` hieß nur „Fenster wurde einmal
+  dorthin gesetzt“, und `showMenuBar` setzte die Optionen nicht neu, wenn `NSApp.presentationOptions` schon „verborgen“ las, obwohl
+  macOS sie während des Spiels fallen ließ. (2) „Keine Wirkung“: Die Frage kam nur einmal überhaupt (`console.modeAsked`), nie je
+  Fernseher; jetzt `ConsoleMode.onTVConnected`, `ConsoleTV.swift`, je Fernseher einmal (`TVSettings.consoleAsked`), Schalter
+  `console.startOnTV`. (3) Zeiger: `PointerParking` parkte einmal je Spiel und wusste nicht, wenn das Spiel (Wine) den Zeiger ohne
+  Mausereignis zurück ins Bild setzte; jetzt parkt er neu (`isParked`). Hinter dem Spielprozess ändert sich nichts.
+- [ ] (ansehen) **Offen:** Ob der Zeiger in Dead Island 2 wirklich so zurückkam (Ursache nicht belegt); wenn nicht, im Protokoll die
+  „Pointer: moved out …“-Zeilen zählen. Der Zeiger bleibt ein Parken am unteren Rand, kein Verstecken (macOS kennt keins für fremde Apps).
+- [x] (erledigt: 5fe2e3a2, Ton im Konsolenmodus (claude/konsole-ton-04); der Test am Fernseher steht unter J5, geprüft 20.12.) **Offen:** Ton über HDMI im Konsolenmodus: nicht Teil dieses Zweigs. („Größere Schrift“ am Fernseher: siehe unten.)
+
+## Schrift am Fernseher (14.12., `claude/tv-schrift-04`, Befund Thomas 13.12. 00:09 und 00:32)
+
+- [x] **Gebaut.** Die Stufe ging schon durch die ganze App (Umgebungswert `\.textScale`, `AccessibilityFromSettings` an Hauptfenster, Overlay,
+  Hintergrund und Hinweis). Dass sie „nur im Controller-Menü“ wirkte, hatte drei Gründe: (1) Am Fernseher war sie mit 1,18 schon an
+  (`setting || onTV`), der Schalter änderte dort nichts. (2) 18 % reichen von der Couch nicht. (3) Breiten blieben fest (Glasblatt 520 pt,
+  Einstellungen 640 pt, Karte 310 pt); `Segmented` war `fixedSize` und lief bei größerer Schrift links wie rechts über das Blatt hinaus
+  (Far Cry 3, „Erweitert“, 1080p). Jetzt: `TextLevels` (Sources/Nightforge/TextLevels.swift, **eine Stelle**): Mac aus 1,0 / an 1,18 wie bisher,
+  Fernseher 1,35, Fernseher mit Schalter 1,6; reine Funktion `TextLevels.scale(setting:onTV:)`. Blätter, Einstellungen, Spielkarte und
+  Overlay wachsen mit der Schrift (`scaledWidth`, nie über das Fenster hinaus); `Segmented` bricht in Zeilen um, wenn es nicht passt.
+- [x] **Geprüft ohne Start:** `tests/TextScaleRenderTest` zeichnet Optionen mit „Erweitert“, die breitesten Zeilen, Einstellungen, Bibliothek
+  und Spielkarte bei 1920 × 1080 in allen vier Stufen offscreen und prüft, dass nichts über das Blatt hinausreicht (mit dem alten Code rot).
+  Bilder: `NIGHTFORGE_RENDER_OUT=<Ordner> tests/TextScaleRenderTest/run.sh`. Die Menüs zeichnet `tests/MenuTextTest` (23.12.).
+- [x] **Steuerelemente wachsen mit (14.12., `claude/testbau-dienstag-04`):** Der Schalter `GlassSwitch` (alle ~20 `Toggle` der Einstellungen,
+  Optionen, Startseitenquellen laufen über `GlassSwitchStyle`) und das Kästchen `GlassCheckboxStyle` (LibraryView:943) wachsen mit `textScale`.
+  Die drei Auswahlmenüs der Einstellungen (Sprache, „Keep the Mac awake“, „After Launch“; SettingsView, `ChoiceRow`) sind über 1,18 (also am
+  Fernseher) eine `Segmented`-Zeile mit Pad-Fokus je Knopf, bei 1,0 und 1,18 wie bisher das Auswahlmenü. Sonst gibt es kein `Menu`, `Stepper`
+  oder `Slider` in der App. Test: `TextScaleRenderTest` › `controlSizes` (mit dem alten Code rot).
+- [ ] (ansehen) **Offen (live, LIVETEST-0.4 J6):** Werte 1,35 und 1,6 am Fernseher von der Couch bestätigen oder ändern; dazu Schalter und die
+  Auswahlzeilen mit dem Pad bedienen (A schaltet, links/rechts, Fokusring um die Zeile).
+
+## Ton im Konsolenmodus (13.12., `claude/konsole-ton-04`, Vorgabe Thomas 13.12. 00:13)
+
+- [x] **Gebaut, nicht am Fernseher gesehen:** Im Konsolenmodus am Fernseher geht der Ton über den HDMI-/DisplayPort-Ausgang des
+  Fernsehers (`GameAudio.decide`, Momente `.consoleOn`/`.consoleOff`, Schalter `console.soundOnTV`, Vorgabe an; Einstellungen › Controller
+  „Ton vom Fernseher im Konsolenmodus“), auch wenn Kopfhörer gewählt waren. Der Ausgang ist der bisherige (`GameAudio.output(for:in:)`:
+  der einzige HDMI-/DP-Ausgang, sonst der nach dem Bildschirm benannte, sonst keiner). Beim Verlassen kommt die gemerkte Ausgabe zurück,
+  nur wenn die Standardausgabe noch Nightforges Wahl ist und das Gerät noch da ist; wählt der Nutzer im Modus selbst, bleibt das. Kam
+  die Ausgabe vorher von den Mac-Lautsprechern, bleibt der Ton beim Verlassen am Fernseher (wie ohne Konsolenmodus) und geht beim Verlassen
+  des Fernsehers zurück. Im Modus gilt der Wunsch „Lautsprecher für diesen Fernseher“ nicht. Tests: `tests/ConsoleSoundTest`.
+- [ ] (ansehen) **Offen:** Live am Fernseher mit Kopfhörern (Block J5). Die Zuordnung Bildschirm → Ausgang ist weiter die über Namen/Einzigkeit, keine
+  EDID-/Display-ID-Zuordnung (öffentliche API gibt keine her); bei zwei Bildschirm-Ausgängen ohne Namenstreffer bleibt der Ton, wie er ist.
+
+## Leistungsanzeige im laufenden Spiel (13.12., `claude/hud-schalter-04`, Befund Thomas am Fernseher 12./13.12.)
+
+- [x] **Gebaut, in keinem Spiel gesehen:** Karte „Leistungsanzeige“ im Controller-Menü (`OverlayHUDTile` in `HUDSwitch.swift`,
+  A schaltet um, links Aus, rechts An, PadFocus `overlay.hud`), derselbe Zustand wie bisher: Nightforges Spiele und Mac-Fassungen
+  über den Schalter in Einstellungen › Erweitert (`Prefs.performanceHUD`), Spiele in CrossOver-Flaschen über ihre Option
+  (`options.metalHUD`). Die Regel der Optionen ist unverändert. Der Schalter in den Einstellungen wirkt während eines Spiels genauso
+  (`LibraryModel.hudSettingChanged`).
+- **Was live schaltet und warum (geprüft 13.12.):** Metal lädt Apples HUD nur, wenn das Spiel sein Gerät anlegt (`MTL_HUD_ENABLED`,
+  `MetalHudEnabled` im Info.plist oder `MetalForceHudEnabled` in den Defaults, die drei Schlüssel stehen in Metal nebeneinander);
+  später lädt es nichts mehr. Ein geladenes HUD zeigt oder versteckt `CAMetalLayer.developerHUDProperties` (`mode`), nur im
+  Spielprozess an der Ebene, die zeichnet (Test 8.11.). Daraus:
+  - **DXMT: ja**, wenn das Spiel mit HUD gestartet ist und das Grafikpaket den neuen Patch hat
+    (`engine/patches/dxmt-0.80-hud-toggle.patch`, nur `winemetal.so`): Nightforge setzt den Zustand der Darwin-Notification
+    `io.github.lordhayne.nightforge.hud` (1 an, 2 aus), DXMT übernimmt ihn mit dem nächsten Bild, ein angehaltenes Spiel beim
+    Weiterspielen. Die Spiele bekommen dafür `DXMT_HUD_TOGGLE=1` nur zusammen mit `MTL_HUD_ENABLED=1`; ohne HUD beim Start steht
+    nichts davon im Spiel. Ob das Paket den Patch hat, liest Nightforge am Namen in der `winemetal.so` der Engine
+    (`HUDSwitch.listens`, einmal je Datei). Steams Signatur heißt mit HUD jetzt `-hud2-`: ein Steam mit HUD startet einmal neu,
+    ohne HUD bleibt alles, `steamConfigVersion` bleibt 13.
+  - **D3DMetal, DXVK: nein, ab dem nächsten Start.** D3DMetal ist Apples geschlossene Bibliothek; DXVK zeichnet über MoltenVK auf
+    eine Ebene, die winecx' Mac-Treiber anlegt, und sein eigenes HUD liest `dxvk.conf` einmal. Ein Eingriff in `winemac.so` würde
+    beide erreichen, ist aber eine fremde Bibliothek mehr: nicht gebaut.
+  - **WineD3D:** OpenGL, das HUD zeigt dort nichts: keine Karte.
+  - **Mac-Fassungen:** `MetalForceHudEnabled` liest das Spiel beim Start (`MacGameHUD`): ab dem nächsten Start.
+  - **Anti-Cheat (NextStart.handsOff):** nie eine Bitte an das laufende Spiel; die Karte sagt „Bei Spielen mit Anti-Cheat ab dem
+    nächsten Start.“
+- [x] *(überholt, 24.12.)* **Grafikpaket mit dem Patch bauen:** `graphics.yml` (Push und Workflow nur mit Thomas' OK; der Merge nach `main` löst den
+  Lauf aus) oder lokal `scripts/build-dxmt-local.sh claude/hud-schalter-04`, das auf diesem Mac die Metal-Toolchain braucht
+  (`xcodebuild -downloadComponent MetalToolchain`, fehlt seit dem Umzug; Thomas' Wahl). Geprüft ist nur: alle acht DXMT-Patches
+  gehen der Reihe nach auf v0.80 (589adb7), `winemetal_unix.c` kompiliert ohne Warnung, der Kopf des Patches läuft in
+  `tests/HUDSwitchTest` gegen die App. Bis dahin sagt die Karte auch bei DXMT „ab dem nächsten Start“.
+- [x] *(überholt, 24.12.)* **Live:** Block I in `docs/LIVETEST-0.4.md`.
+- [x] *(überholt, 24.12.)* **Frage an Thomas:** Soll „An“ auch in einem Spiel sofort wirken, das ohne HUD gestartet ist? Das ginge nur, wenn jedes
+  DXMT-Spiel das HUD versteckt mitlädt. Für Steam-Spiele hieße das `MTL_HUD_ENABLED` in Steams Umgebung für alle Wege, und
+  D3DMetal, DXVK und Steams eigene Fenster zeigten es dann sichtbar. Vorher messen, was ein verstecktes HUD kostet (I9).
+- Der ungetestete Versuch `claude/dxmt-hud-toggle-033` (8.11.) ist damit überholt (anderer Name, setzte jede Ebene auch ohne Bitte).
+  Löschen des Zweigs nur durch Thomas.
+
+## Smarter Start (13.12., `claude/smarter-start-plan-04`, Plan in `docs/ENTWURF-SMARTER-START.md`)
+
+- **Messung steht:** `tests/StartGuessTest` sagt für 22 belegte Spiele (Fixture `tests/StartGuessTest/fixtures/games.json`) den
+  ersten Weg voraus, mit dem Weg der App (`LaunchHealth.decide`) und der echten `profiles/way-rules.json`. Bis 0.3.8 14 von 22,
+  „immer WineD3D“ 5, mit den Regeln ohne PCGamingWiki 19, mit 20, die ganze App 20 (91 %). Der Test hält 14, 19 und 20 fest. Jedes neu
+  belegte Spiel zuerst in die Fixture, dann messen. **Weicher Beleg** (14.12., `claude/nachschub-04`): Gunman Contracts (belegt am 6.12.,
+  vor der strengen Zählung `StartEvidence.sinceStrict`) steht getrennt unter `soft` in der Fixture, die Ausgabe nennt es für sich
+  („weicher Beleg (zählt nicht in die Quote): 1/1“), es zählt nicht in die Quote. Nach einem Start mit `worked` nach dem 13.12. wechselt
+  es nach `games`, dann 21 von 23 und die Pins steigen. Blinder Teil (`fixtures/blind.json`, „blind: n/m“): 21.12. My Time at Sandrock (vorhergesagt dxmt, getragen d3dmetal: ein Fehlschlag, `blind: 0/1`; Quote sonst unverändert 20/22), füllt Live-Block H9 mit
+  `python3 tests/StartGuessProbe/blind-from-log.py` (schlägt klare Fälle vor, schreibt nichts). 40 Spiele sind nicht erreichbar: Rise of
+  the Tomb Raider (Weg nicht bestätigt), Palworld, 7 Days to Die, Deadlock (nur Wine 11.18) brauchen erst einen Lauf auf winecx. Nach dem
+  Einhängen von „Games“: `tests/StartGuessProbe/run.sh --json /Volumes/Games`, nur Spiele mit belegtem Weg in die Fixture.
+- **Offen, der Reihe nach (je ein Worker, Plan § 8):**
+  1. ~~Erfolg richtig zählen~~ **erledigt 13.12., `claude/smarter-start-p1-04` (dcad1c1a):** Absturzbericht seit dem Start verhindert
+     jedes Bestätigen (`LaunchHealth.earlyEnd(crashReport:)`, `playerQuitConfirms`, `confirmOnceDrawing`, `review`), Schwarzbild nur mit
+     zweitem Zeichen (`StartConfirm.swift`), `StartEvidence.summary` ohne `known`, dazu `summary(_:since: sinceStrict)`. Live: H1.
+     Die Erkennung des stehenden Bildes selbst kam mit Paket 8.
+  2. ~~Diagnose → Leiter~~ **erledigt 13.12., `claude/smarter-start-p2-04`:** eine genannte Ebene, die fehlt, kommt ans Ende der
+     Leiter (`LadderGrowth.swift`, Aufruf in `LibraryModel` vor `NextStart.after`, Log „on to … added: the diagnosis named it“,
+     gemerkt je Spiel unter `launchHealth.added.<Spiel>`, nie bei Anti-Cheat). `GameLog.direct3D9Failed(programs:)` zählt nur Zeilen
+     der Spielprozesse (`LogProcesses.swift`: Prozess über die +pid-Zeilen und die geladene exe). R3 eingebaut (`LaunchHealth.attempts`,
+     `unknown`): WineD3D zuletzt bei 32 Bit mit D3D9 neben 10/11. Quote bleibt 14 von 22. Live: H3. Die Zeilen der Starter-Prozesse
+     zählen seit Paket 7 für keinen Grafikfehler mehr, auf keinem Weg.
+  3. ~~Regeln als Daten~~ **erledigt 13.12., `claude/smarter-start-p3-04`:** `profiles/way-rules.json` (R1, R2b), im App-Paket und
+     über `build-profiles.py` als `wayRules` in der signierten Liste; die neuere Fassung (`changed`) gilt, sonst eingebaut
+     (`WayRules.swift`). Reihenfolge in `LaunchHealth.decide` (`WayOrder.swift`): getestetes Profil, belegter Weg, Profil, Datei-Regel,
+     Bericht nur ohne Datei-Befund (R5), Datei-Befund, Sortenlernen nur gleiche Engine-Version (R6). Anti-Cheat-Spiele ohne Regeln.
+     Planzeile nennt die Regel. Quote 20 von 22. Live: H2, H2a, H9. **Offen:** `wayRules` kommt erst mit der nächsten signierten Liste
+     zu den Spielern (Bot-PR „Update game profiles“ lesen und signieren); bis dahin gilt die Datei im App-Paket.
+  4. ~~Erkennung~~ **erledigt 13.12., `claude/smarter-start-p4-04`:** Ubisoft Connect auch bei 32-Bit-Spielen und über die Installer
+     (`GameAnalysis.launchers`), `d3d12From` in `GameKind` (`import`, `text`, `agility`, `program`), vier weitere Anti-Cheat-Systeme
+     nach eigenen Dateinamen, Probe `tests/StartGuessProbe/run.sh [--json] [Ordner …]` (nur lesen). Quote bleibt 20 von 22, blind 0/0.
+     Live: H3, H7. **Offen:** `launcher` ist als Bedingung nutzbar, aber keine Regel nutzt es; eine Regel kommt erst mit einer Messung
+     (H7). Die Fixture kennt `d3d12From` und `launcher` noch nicht: H7 trägt sie aus der Probe (`--json`) nach. Die breitere
+     Anti-Cheat-Liste nach FileDetectionRuleSets kam mit Paket 4b.
+  4b. ~~Anti-Cheat und Starter aus FileDetectionRuleSets~~ **erledigt 13.12., `claude/fdr-erkennung-04`** (Thomas: „Ja, ausliefern“):
+     `[AntiCheat]` (16 Systeme, 22 Regeln) und `[Launcher]` (10 Starter, 11 Regeln) von Commit 243cf741 als `profiles/file-detection.json`
+     (`scripts/build-file-detection.py`), MIT-Text in `profiles/LICENSE-filedetectionrulesets`, beides im App-Paket, in den Mitwirkenden,
+     den Lizenzen, `THIRD_PARTY_NOTICES.txt` und im README. `FileDetection.swift`: nur ein kleiner Regex-Teil (kein `*`, `+`, `.`,
+     keine Klassen), Grenzen je Muster, Regel, Pfad und 3 s je Ordner; kaputte oder neuere Datei = keine Erkennung aus ihr. Wirkung je
+     System als Tabelle (`AntiCheatSystem.table`): sperrt (Treiber im Kern), sperrt ohne Einzelspieler (EAC, BattlEye wie heute), nur
+     online (PunkBuster: Hinweis, Weg frei), harmlos (VAC), offen (EQU8, AnyBrain, Yidun, Neues: nur im Problembericht). Listen vor
+     Dateien: Sperre aus den Dateien nur, wenn keine Liste und kein Profil das Spiel kennt und AreWeAntiCheatYet es nicht führt
+     (neuer Index `antiCheatListed` aus `build-profiles.py`). Starter aus der Datei zuerst, die eigenen dahinter. Quote 20 von 22,
+     blind 0/0. Tests: `tests/FileDetectionTest`, `tests/test_build_file_detection.py`, `test_build_profiles.py`. Live: H11.
+     **Offen:** Sperren aus den Dateien wirken erst mit der nächsten signierten Liste, die `antiCheatListed` trägt (Bot-PR lesen und
+     signieren). Wirkung von EQU8, AnyBrain und NetEase Yidun festlegen, sobald es Belege gibt. `file-detection.json` reist seit 14.12.
+     (`claude/testbau-dienstag-04`) auch als `fileDetection` in der signierten Liste (mit `fileDetectionLicense`). Es gilt die neuere der
+     beiden Quellen nach dem Datum ihres Upstream-Commits (`source.commitDate`, `FileDetection.pick` wie `WayRules.pick`, seit 15.12.):
+     eine ältere Liste schlägt eine neuere App-Kopie nicht mehr; bei gleichem Stand oder ohne lesbares Datum die Liste. Gewinnt die
+     App-Kopie, steht „…, newer than the profile list's“ in der Protokollzeile. **Offen:** das wirkt erst mit der nächsten signierten
+     Liste (Thomas signiert), bis dahin gilt die Datei im App-Paket. Regeln von FileDetectionRuleSets
+     nachziehen: `python3 -I scripts/build-file-detection.py rules.ini --commit … --commit-date … --fetched …` (CONTRIBUTING).
+  5. ~~Vorhang~~ **erledigt 13.12., `claude/smarter-start-p5-04`:** „Versuch 2 von 3“ ab dem zweiten Weg (nie bei festem Weg oder
+     Anti-Cheat) und die Zeit seit Play ab 20 s sekundenweise (`CurtainCount.swift`, `CurtainRunLine` in `GameBackdrop`); „Der erste
+     Start dieses Spiels dauert ein paar Minuten.“ vorher bei 32 Bit auf WineD3D oder Unreal 3 (`curtainLongStart`); dunkle Bühne
+     bei Fenster-Lücken wie bisher 10 s (`GameStage.endingPatience`, Thomas' Wahl; länger nur nach Messung H4 und seinem Ja); Mac-Fassung: eigenes Fenster in Schirmgröße auf der Schirmebene
+     gilt als Bild (`showsWindow(ownScreen:)`). Live: H4, H5, H6. **Offen:** der Hinweis „Das Vollbild verdeckt das Spiel“ darf ein
+     laufendes Spiel auch sonst nicht nach vorn überdecken (Beobachtung der Nacht, hier nicht angefasst); die erste Zeile zählt nur
+     Wege dieses Plays, nicht frühere Plays.
+  6. ~~Migration~~ **erledigt 13.12., `claude/smarter-start-p6-04`:** `GameOptionsStore.migrated` bekommt das Bildratenlimit des
+     Profils (`profileLimit`), `ProfileStore.migrationFacts` löst auch Epic-Profile (Katalog-Namensraum) über die Bibliothek zu
+     Spielschlüsseln auf (`EpicStore.appNames(ofNamespace:)`): Epic-Spiel mit „Ausgewogen“, Profil ohne MetalFX und „Scharf & flüssig“
+     aus bekommt kein MetalFX gegen sein Profil mehr. Epic-Spiele, deren Bibliothek noch nicht geladen ist, bleiben bei MetalFX an.
+  6a. ~~Plan 3.6, Grenze Anti-Cheat~~ **erledigt 13.12., `claude/smarter-start-p6-04`:** Counter-Strike 2 (App 730) bekommt die
+     Anti-Cheat-Markierung (Entscheidung 12.12.), per Ausnahme nach App-ID in `scripts/build-profiles.py` (`BLOCKED_DESPITE_VAC`), VAC
+     sonst weiter harmlos; wirkt erst, wenn der nächste Listenbau signiert ist (`profiles/profiles.json` nicht von Hand). Profil-Weg
+     steht bei Anti-Cheat schon vor allem anderen (`WayOrder.decide`); ohne ihn sagt die Spielseite vor dem ersten Start „Nightforge
+     probiert hier nur einen Weg.“, scheitert er, sagt der Vorhang, dass kein zweiter Versuch folgt (`AntiCheatWay.swift`,
+     `LaunchRepair.guarded`). Live: H10, Counter-Strike 2 am 26.12. gesehen; die Karte neben dem Titel nannte dort noch einen Grafikweg, behoben (`Game.hasNoWay`). **Offen:** ein D3DMetal-Profil für CS2 ist kein Eintrag, solange es nicht getestet ist
+     (nur das Bild zählt, Spielbarkeit nie bestätigt).
+  7. ~~Starter, die nicht zeichnen~~ **gebaut 14.12., `claude/paket7-starter-04`:** Prozesse und wine.log-Zeilen fremder Starter
+     (`Starters` in `StarterWait.swift`: Ubisoft Connect, EA app, Rockstar, Paradox, Wargaming, Gaijin, Glyph, MY.GAMES, Netmarble, Nexon)
+     zählen nie als Spiel und nie als Grafikfehler (`runsFrom`, `targets`, `LogProcesses.withoutStarters` in `graphicsFailed`,
+     `direct3D9Failed` und der Diagnose). Geht das Spiel an einen Starter, wartet der Start (`waitThroughStarter`): „Warte auf … “, bei
+     einem Fenster des Starters macht der Vorhang Platz und gibt ihm den Fokus, B/Esc sofort zurück. Grenzen: 15 s Übergabe, 3 min
+     ohne Fenster, 30 min mit Fenster, 20 s weg. Endet der Starter ohne Spiel oder dauert zu lange: ein Wort, kein Wegwechsel, Steams
+     Sitzung zählt beim nächsten Play nicht. Tests: `tests/StarterWaitTest`, `StartRulesTest`. Live: H3 (erweitert).
+     **Offen:** d3d9 von Wine per AppDefaults und Writecopy für die Ubisoft-Prozesse erst, wenn H3 zeigt, dass ihr Fenster nicht
+     zeichnet. Ob Steam das Spiel als laufend sieht, solange der Starter offen ist (dann verweigert der nächste Play), und ob
+     Nightforge übrig gebliebene Starter-Prozesse je beenden soll: Thomas entscheidet nach H3. Der Starter-Warteschritt gilt nur für
+     automatische Wege, nicht bei einer von Hand gewählten Grafik.
+  8. ~~Absturz und Standbild~~ **gebaut 14.12., `claude/selbstheilung-04`** (Thomas zu Dead Island: „genau das sollte nightforge
+     alleine ermitteln“; Plan 3.3a mit der Signaltabelle): Absturzzeichen in `CrashSigns.swift` (Unreal wie bisher, Unity-Absturzordner,
+     „Crash!!!“ in `Player.log`/`output_log.txt`, Minidumps im Spielordner für Source/Source 2/CryEngine, CrashRpt; macOS-Berichte nur
+     `bug_type` 309 ohne `is_simulated`). Die Beobachtung nach dem Bild sucht sie alle 20 s, während das Spiel noch läuft, und vor
+     jedem Bestätigen, auch im Zweig „beendet“. Standbild (`StillPicture.swift`): 45 s vorn und bildschirmfüllend, keine Eingabe seit
+     10 s, keine GPU-Arbeit der Spielprozesse (IORegistry `AppUsage`, ohne Rechte) nach mindestens 0,1 s davor, Spiel unter 5 % eines
+     Kerns, Mac unter einem Kern, keine neue Frame-Zeile; Folge wie ein Absturzbericht nach dem Bild, nur auf der Leiter, nie bei
+     Anti-Cheat und Mac-Fassungen (dort nur Protokoll). Wine „Unhandled exception“ und GPU-Neustart: nur je eine Protokollzeile.
+     Dying-Light-Fehlalarm geschlossen: nie „Vollbild verdeckt das Spiel“ bei einer Mac-Fassung (Bühne und Vorhang), Bild zählt auf
+     jedem Schirm, `frontMoved` kennt die Schirmebene. Nightforge beendet nichts, sagt dem Spieler nichts, keine neuen Texte. Tests:
+     `tests/SelfHealTest`, `tests/GameStageTest` (Protokollzeilen beider Dying-Light-Läufe), `tests/LaunchHealthTest`. Live: H1, H5, H12.
+     **Offen:** Frage 4 (selbst beenden und gleich den nächsten Weg?); Schwellen des Standbilds nach H12 prüfen; Wines Zeilen werden
+     erst mit `+pid` einem Prozess zuzuordnen sein.
+  9. ~~Plan 3.2, Wege aus Mac-Berichten auf die Leiter~~ **gebaut 14.12., `claude/testbau-dienstag-04`:** Nennt Highball,
+     PCGamingWiki (nur DX12) oder AppleGamingWiki einen Weg, der der Leiter fehlt, kommt er ans Ende (`LaunchHealth.withReports`,
+     `WayOrder.swift`); nur wo er zeichnen kann, was die Dateien zeigen (`reportFits`), nie bei Anti-Cheat, Profil-Ebene oder
+     Mac-Fassung. Ein Spiel, das auf so einer Leiter schon gestartet ist, behält den Weg, auch wenn der Bericht verschwindet (`held`).
+     Ein Spiel, das auf einer Ordnung des Sortenlernens gestartet ist, behält sie auch, wenn ein Bericht danach einen Weg anhängt
+     (15.12. nach dem Gegenlesen: vorher fing es dann neu an, ein bestätigter Weg ging verloren; `startWays` vergleicht die
+     Vertauschung ohne die Wege aus Berichten und hängt diese hinten an).
+     Eigene Tabelle „Bericht“ in `tests/StartGuessTest`: allein träfen Highball 6/11, AppleGamingWiki 0/2, PCGamingWiki 2/3, alle 8/16
+     (die App bei denselben 15/16); auf dem Messsatz kommt kein Weg dazu. Quote 20/22, 24 Versuche bis Bild, alle Pins gleich. Tests:
+     `tests/WayRulesTest` (anhängen, nicht doppelt, Anti-Cheat, erster Weg bleibt, Stand bleibt, Ordnung des Sortenlernens bleibt).
+     - [ ] (ansehen) **Live prüfen (H13 in `docs/LIVETEST-0.4.md`):** ein Spiel mit DirectX 12 neben Vulkan oder OpenGL ohne DirectX 11 und einem
+       D3DMetal-Bericht (etwa Red Dead Redemption 2): D3DMetal als letzter Weg, der erste unverändert, Zeile „… on its ladder as a
+       later way“ im Protokoll; bei den Spielen der Messung keine solche Zeile.
+     - [ ] (später) **Offen:** `verified-local` und `same-stack` von Highball über einer Regel: nicht gebaut, zu wenige Belege (in der Messung
+       kein `verified-local`); die App liest den Stand aus `reported` heute nicht.
+  10. ~~Kommt die Selbstheilung an?~~ **geprüft und nachgebessert 20.12., `claude/backlog-a-04`** (Plan 2.6): `tests/StartJourneyTest`
+     spielt 44 Fälle mit elf Arten zu scheitern und drei Arten Spieler Play für Play durch, mit den Entscheidungen der App
+     (`StartMoves.swift` hält die kleinen, die in `LibraryModel` steckten). Vorher kam ein Spiel, das nur auf seinem dritten Weg läuft,
+     dort nie an (9 von 44 je Art, nach dem Bild zu scheitern), jetzt immer: im Mittel nach 1 bis 2 Plays, spätestens nach 6. Geändert: jeder Weg
+     bekommt seinen Start; ein schnelles Ende über Nightforge beweist nichts mehr (erst ab 60 s Bild), ein Standbild nie; „startet
+     nicht?“ mit „Spiel beenden“ zählt; ein bewiesener Weg, der hängt, wird nach zwei Plays neu geprüft; ein Play versucht auch die Wege
+     vor dem, auf dem er begann; ein bewiesener Weg bleibt, wenn D3DMetal, KosmicKrisp, ein Bericht oder ein ungetestetes Profil
+     dazukommt. Pins von `StartGuessTest` gleich (14, 19, 20, 20).
+     Nachgebessert 20.12. nach fremdem Gegenlesen (`claude/backlog-funde-04`, Plan 2.6 „Nachtrag“): ein eingefrorenes Bild auf DXMT oder
+     DXVK beweist auch beim nächsten Play nichts, und die Beobachtung endet mit dem Spiel; „startet nicht?“ kostet einen neuen Weg erst
+     beim zweiten Mal in Folge seinen Platz, wenn das Spiel noch arbeitet; ein Weg mit neuem Rezept behält seinen beim ersten Standbild.
+     - [ ] (ansehen) **Live prüfen (H14 in `docs/LIVETEST-0.4.md`).**
+     - [ ] (später) **Offen:** wer ein schwarzes Bild jedes Mal in den ersten rund 45 s nach dem Start beendet, kommt nicht weiter (Frage 5); dreimal früh
+       über das Menü beendet kostet einen bewiesenen Weg seinen Platz (Frage 6).
+- **Fragen an Thomas** (Plan § 10): Fragen 5 und 6 offen (siehe Punkt 10), Frage 4 offen (nach Absturz oder Standbild selbst beenden und gleich den nächsten Weg nehmen?
+  Vorschlag: erst nach H12, dann zuerst nur bei Absturzberichten). FileDetectionRuleSets ausliefern: entschieden 13.12. („Ja,
+  ausliefern“), gebaut in Paket 4b. Berichte unter die Regeln und R1 sind seit Paket 3 gebaut.
+- `docs/ENTWURF-STARTREZEPT.md`: der Probelauf (Stufe 5) entfällt, vermerkt.
+
+## Battle.net Nacharbeit nach der Live-Runde (13.12., `claude/battlenet-nacharbeit-038`, auf `claude/epic-suche-038`)
+
+- **Gesehen am 12.12.:** Epic-Suche geht, „Über GeForce Now spielen“ bei Skull and Bones ist da, Cover für Battle.net gehen. Befunde und was daraus gebaut ist:
+  1. **Anmeldefenster liegt über der Bühne.** macOS zentriert Blizzards Fenster, es deckte die Textspalte ab, der Platzhalter rechts blieb leer. Jetzt folgt die
+     Bühne dem Fenster (`BattleNetStageFollow.swift`: `BattleNetStageLayout.placement`, `BattleNetFollowWords`): Rahmen um das echte Fenster, Titel und eine Zeile im
+     freien Platz (links, rechts, darüber oder darunter, je nach Lage), kein Platzhalter. Gilt für Anmelden (`watchClientSignIn` sieht jetzt auch nach dem Fenster),
+     Einrichten und Installieren (Seite offen); ohne Fenster wie vorher. Der Vorhang beim Start (Update, Anmeldung am Spiel) hat seinen Rahmen weiter hinter `battleNetFrame`.
+  2. **Kostenlose Blizzard-Spiele als Karten** (`BattleNetFree.swift`): Hearthstone, StarCraft II, Heroes of the Storm stehen bei verbundenem Battle.net und hinter
+     `battleNetSetup` auch nicht installiert in der Bibliothek, Knopf „In Battle.net installieren“ (Weg der Liste: Seite, Bühne, Fortschritt). Sobald `product.db` das
+     Spiel führt, ist es die echte Karte. Bezahltes nicht. Store-Filter „Battle.net“ zählt sie, „Nur auf diesem Mac“ nicht; die Liste „Spiele installieren“ bietet sie weiter an.
+  3. **Erstinstallation ist kein Update.** Ursache, wie der Code sie liest: Während des ersten Downloads führt der Agent das Produkt schon mit Ordner und Endgröße
+     (`totalBytes`, die Karte sagte 26,96 GB; deshalb kannte die Bibliothek s2 vor „installiert“), `installed`/`playable` an, `updateComplete` aus: dasselbe Bild wie
+     ein installiertes Spiel mit wartendem Update. Die Karte hatte Spielen, der Druck fand „Update wartet“ und das Spiel startete mitten im Download. Jetzt unterscheidet
+     `BattleNetFree.firstLoads`: nie vollständig gesehen (Datei `BattleNet/seen-complete.json`) und der Agent arbeitet daran (`operation` update/repair) = erster Download, die
+     Karte zeigt „Lädt in Battle.net · 69 %“ und lässt sich nicht drücken. Danach ist sie die normale Karte. **Nicht gebaut:** ein Start „von selbst“ nach dem Download
+     (ohne Druck gibt es nichts zu starten). Annahme, nur live zu klären: ein erster Download zeigt `operation` update; ein Spiel, das schon vor Nightforges erstem
+     Blick mitten im Update stand, gilt bis zu seinem ersten fertigen Stand als erster Download (harmlos: es wartet nur).
+  4. **Steam-Symbol in der Menüleiste** (schwarzes, rahmenloses Fenster ~400×600 pt beim Klick, Steam für Mac lief nicht): Das Symbol gehört dem Windows-Steam unter Wine.
+     `Shell_NotifyIcon` geht an explorer.exe, das jeden Eintrag an den Mac-Treiber gibt; das `NSStatusItem` entsteht also im Prozess von **explorer.exe**, nicht in steam.exe
+     (so schon im Eintrag „Mehrere Steam-Symbole“ weiter unten gelesen). `wrapper/hide-steam-dock.m` blendete aber nur Items aus, wenn `argv[0]` nach Steam aussah
+     (steam.exe, steamwebhelper, steamservice); die Probe testete nur diesen Fall. Das Menü ist ein CEF-Fenster des steamwebhelper, daher der schwarze Kasten. Jetzt blendet die
+     Bibliothek auch die Items von explorer.exe aus (`isExplorerProcess`, Probe in `SteamBackgroundTest` mit `explorer.exe` grün). Nebenwirkung: Tray-Symbole von Spielen,
+     die im selben Prefix laufen, sind ebenfalls weg. **Live offen:** dass das Item wirklich in explorer.exe entsteht (statisch aus winecx-Quelle gelesen, nicht gesehen):
+     neue Bibliothek gilt ab dem nächsten Wine-Sitzungsstart (Nightforge beendet die Sitzung selbst wegen der anderen Prüfsumme); zeigt die Menüleiste danach noch ein
+     Steam-Symbol, mit `sample`/`lsappinfo` den besitzenden Prozess lesen.
+- **Kleinigkeit, nicht gebaut:** Der Vorhang schreibt „Das Spiel fragt etwas“ zu einem reinen Fortschrittsfenster des Spiels (444×165, SC2 beim Vorbereiten der Daten).
+  `asks` kommt aus der Fenstergröße (`LibraryModel` bei „Curtain under a window of …“); ein Fortschrittsfenster lässt sich ohne Bedienungshilfen nicht sicher von einer Frage
+  trennen. Anfang: `curtainStep` und die Zeile „The game is asking something“; Größe plus „nach dem Download des Spiels“ als Merkmal prüfen.
+
+## Battle.net Stufe 2 (8.12., `claude/battlenet-stufe2-038`, auf Stufe 1 aufgesetzt)
+
+- **Gebaut, nie live gesehen** (Liste: `docs/LIVETEST-0.3.8.md`, Abschnitte 6 bis 9): 1. „Battle.net holen“ (`BattleNetSetup.swift`): Installer von
+  `downloader.battle.net/download/getInstallerForGame?os=mac&gameProgram=BATTLENET_APP&version=Live` (Blizzards Downloadseite verweist dorthin; HEAD zeigte
+  `application/zip`, 3,7 MB), Signaturprüfung mit `SecStaticCode` auf Team-ID `G847MC6JZ5` (vom installierten Client gelesen), bei Misserfolg Blizzards Seite
+  statt Öffnen. 2. Liste „Spiele installieren“ auf der Battle.net-Karte (`BattleNetInstall.swift`, `BattleNetStageViews.swift`): Mac-Titel, Spielseite
+  `battlenet://<Code>`, Bühne wie bei der Anmeldung, nach dem Download-Beginn tritt der Client zurück und `product.db` liefert den Fortschritt.
+  3. Overwatch „Über Steam laden“ über den Weg eines kostenlosen Steam-Spiels (`pendingDemoLicense`). 4. Fenster erkennen und rahmen
+  (`BattleNetWindow.swift`): auf der Bühne immer, auf dem Start-Vorhang hinter dem Schalter `battleNetFrame` (aus). Schalter `battleNetSetup` (aus) für 1 bis 3.
+  5. Stufe 1 nachgearbeitet: Hinweis der Update-Phase sagt „Drücke … auf Aktualisieren“.
+- **Annahmen, nur live zu klären:** der Installer trägt dieselbe Team-ID wie der Client; er legt Battle.net.app in `/Applications` ab und startet es;
+  `battlenet://<Code>` öffnet bei nicht installierten Spielen die Seite mit „Installieren“; ein erster Download steht in `product.db` als `operation` update
+  (so liest ihn schon die Bibliothekskarte); Blizzards Fenster gehört einem Prozess in `Battle.net.app` (oder dem Installer, dessen Prozess Nightforge selbst öffnet).
+- **Nicht gebaut:** Diablo IV, Overwatch aus Battle.net (Windows-Client, Stufe 4), Installieren und Aktualisieren über den Agent (Stufe 3, nicht empfohlen),
+  Abbrechen eines Downloads aus Nightforge, Auswahl des Installationsordners, Cover für Overwatch in der Liste.
+
+## Battle.net Stufe 1 (8.12., `claude/battlenet-stufe1-038`, Grundlage `docs/recherche/battlenet-integration.md`)
+
+- **Gebaut, nie live gesehen** (Liste: `docs/LIVETEST-0.3.8.md`): 1. Cover, Hintergrund und englische Texte über `gamesdb.gog.com` für `wow`, `wow_classic`,
+  `hsb`, `s2`, `d3`, `s1`, `w3`, `hero` (`BattleNetInfo.swift`, Aufruf in `GameInfoStore`); die übrigen Codes behalten die Kachel.
+  2. Vorhang ab dem Klick (`launchBattleNetMac`); die Anmeldung nimmt ihn wie bei Steam weg. 3. Wartendes Update: Spielseite im Client, Warten auf
+  `product.db` (`BattleNetUpdate`), danach Start von selbst; Knopf „In Battle.net aktualisieren“. 4. Aufräumen (`BattleNetTidy`) hinter dem Schalter
+  `battleNetTidyClient` (aus): Client nach dem Spiel verbergen, mit Nightforge beenden, wenn `product.db` keinen Vorgang zeigt und Nightforge ihn gestartet hat.
+  5. `product.db` beobachtet (`BattleNetWatch`): nur eine Änderung dessen, was die Karte zeigt, löst einen Scan aus.
+- **Annahmen, nur live zu klären:** der Agent zeigt `operation` update/repair während der Arbeit und danach nichts, mit `playable` und `updateComplete`;
+  der Update-Knopf auf der Spielseite genügt; `launch <Code>` bei offenem Update wurde nie probiert (darum startet Nightforge erst danach);
+  ob der Client nach dem Spielende ein Fenster zeigt; wie oft der Agent `product.db` schreibt (die Beobachtung fasst Ereignisse 2 s zusammen).
+- **Offen:** Stufe 3 und 4 nicht (Stufe 2 siehe oben). Texte der Spielseite sind englisch (GamesDB hat keine
+  anderen). Codes ohne Treffer (`wow_classic_era`, `osi`, `anbs`, `gryphon`, `w1r`, `w2r`) bräuchten ihre GamesDB-ID, vor dem Eintragen mit einem Abruf prüfen.
+  Die Hearthstone-Karte nennt im Client `hsb`, GamesDB `hs_beta`.
+
+## Spielprofile, PR #40 (8.12.)
+
+- mains `profiles/agw.json` (erzeugt 2.11.) hat weder `directX` noch `runtimes`; die App liest beide daraus (`MacSources.swift`). Die Funktionen vom 9.11. (DirectX-12-Liste, Runtimes vor dem ersten Start) laufen bei den Spielern ohne Daten, bis ein signierter Vorschlag auf main kommt.
+- Die 52.000 Zeilen weniger in `pcgw.json` sind gewollt: das Skript nimmt seit d8af4063 nur das DRM der Steam-Fassung. Die App liest die Datei nie.
+- Fortnite (`epic.fn`) wechselt im Vorschlag von `antiCheat` auf `antiCheatOnline` (AreWeAntiCheatYet: Supported/Running). Die App ließ eine Nur-online-Sperre bei Epic bisher gar nicht gelten (auch 35 andere Epic-Spiele). Zweig `claude/kleinteile-038`: die App wendet sie bei Epic an, wenn Epic selbst „CanRunOffline“ verneint (installiert: legendarys `can_run_offline`, sonst `customAttributes.CanRunOffline` der Bibliotheksliste; nichts bekannt: keine Sperre), und `build-profiles.py` hält Fortnite über `EPIC_ONLINE_ONLY_GAMES` bei einer vollen Sperre, das schützt ältere Apps. **PR #40 erst nach diesem Zweig mergen.** Live offen: ob legendarys Liste `CanRunOffline` für nicht installierte Spiele wirklich liefert (Seite eines Epic-Spiels, das nur online läuft).
+- „Update components“ war am 8.12. einmal rot (eine Quelle nicht erreichbar), davor grün.
+- Jeder Steam-Neustart nennt seinen Grund: `Engine.restartSteamInBackground(_:reason:)` und `restartHungSteam` schreiben „Steam restarts in the background: <Grund>“ ins Protokoll (wine.log), jedes Beenden eines laufenden Steam „Steam ends: <Grund>“ (`Engine.stopSteam(…, reason:)`, seit 14.12.). Die zwei Neustarts der Live-Runde vom 8.12. sind beim nächsten Mal damit zu erklären.
+
+## Epic-Spiele anderer Launcher (11.12., 0.3.8)
+
+- Gebaut auf `claude/epic-fremdlauncher-038`: Spiele mit `ThirdPartyManagedApp`/`ThirdPartyManagedProvider` bleiben in Epics Liste (`EpicGame.managedBy`, `OtherLauncher.swift`), als Karte „Läuft über Ubisoft Connect“ / „… EA app“ / „… einen anderen Launcher“. Sie tragen einen `AntiCheatBlock` ohne Anti-Cheat (`otherLauncher`), darum greifen die Sperren von Karte, Schnellmenü, Pad und Warteschlange; `EpicStore.install` und `launchCommand` lehnen sie zusätzlich ab, `startNext` überspringt sie.
+- Skull and Bones: Die Profile kennen es nur unter der Steam-ID 2853730. Fehlt der Epic-Eintrag (`epic.<namespace>`), sucht `EpicStore` mit `GeforceNowTitles` unter den Profilen mit `geforceNow` nach genau einem mit demselben Titel (Groß-/Kleinschreibung, Satzzeichen, ™ ® ©, Leerzeichen angeglichen, Editionen nicht); ein Treffer gibt den Knopf, null oder mehrere keinen. Zweig `claude/epic-suche-038`. Live offen: Knopf auf der Karte, im Schnellmenü und per Pad.
+- [ ] (später) Offen für später: Ubisoft Connect und EA app selbst starten (Stufe wie Battle.net); dann fällt die Sperre je Launcher.
+
+## Epic-Suche (12.12., 0.3.8)
+
+- Gebaut auf `claude/epic-suche-038`, hinter dem Schalter `epicStoreSearch` (aus): `EpicSearch.swift` fragt `launcher.store.epicgames.com/graphql` als Epic-Launcher (User-Agent aus legendarys `egs.py`, legendarys Token aus `user.json`, wenn es noch gilt, sonst ohne), nur wenn der Spieler sucht, 8 s, Treffer als `StoreHit` (`.epic(<Angebots-ID>)`, Doppel-Logik über den Titel). Bei 403, Fehler oder leerer Antwort bleibt die Browser-Zeile. **Nie gegen Epics Server gelaufen.** Live offen: antwortet der Launcher-Host, mit und ohne Token (siehe `docs/LIVETEST-0.3.8.md`, Abschnitt 11); stimmt der User-Agent noch; Preise und Cover; Link `/p/<slug>` öffnet die Seite. Erst nach der Runde den Schalter standardmäßig an oder die Zeile ersetzen.
+
+## Rote Läufe auf GitHub (23.12.)
+
+Ziel (Thomas): Eine Fehlermail kommt nur noch bei einem echten Fehler. Durchgesehen sind 400 Läufe seit dem 6.11.
+
+| Was rot war | Ursache | Behoben |
+|---|---|---|
+| „Update components“, seit 8.12. täglich | DXMT 0.81 heißt `dxmt-v0.81.tar.gz` statt `…-builtin.tar.gz`; der Aufbau darin ist gleich | Muster nimmt beide Namen, am 25.12. gegen GitHub gelaufen. Ein unbekannter Name in einem neueren Release ist die ersten zwei Tage und montags rot, sonst eine Warnung |
+| „Update components“, 30.11.–5.12. | Wine 11.18 unter neuem Dateinamen | seit 5.12. |
+| „Update components“, 8.11. | GitHub antwortete nicht | Drei Versuche, dann Warnung, montags rot |
+| „Update game profiles“, 20.–23.11. | NVIDIA wies den Abruf ab | seit 22.11. wird NVIDIA nicht mehr gefragt; andere Quellen: wie oben |
+| „Signatures“ auf `main`, fünfmal nach einem Merge | Geänderte Listen werden erst nach dem Merge signiert | Der Lauf wartet bis zu 30 Minuten auf die Signatur |
+| „Build and test“ 8.12., „Build engine fixes“ bei v0.3.5 | GitHub hatte 15 Minuten lang keinen Mac frei | Teils: Jeder Release-Tag baute drei Pakete unnötig mit, das entfällt |
+| „Signatures“ an Pull Requests, seit 5.12. ohne Start | GitHub sperrt `pull_request_target` in öffentlichen Repos | Läuft als `pull_request`; Prüfer und Schlüssel kommen weiter von `main` |
+| Läufe der Bot-PRs (kein Mail-Grund) | GitHub hält sie bis zu einer Freigabe an, weil ein Ablauf den PR öffnet, und nennt sie nach 30 Tagen gescheitert | Ein gleicher Vorschlag wird nicht neu gepusht. Eine Signatur darauf bleibt so erhalten |
+
+- [ ] (Release) Vor dem Merge auf dem Zweig laufen lassen, weil „Build and test“ sie nicht abdeckt: `release.yml` (Probelauf), `graphics.yml`,
+  `gamepad.yml`, `enginefix.yml`, `kosmickrisp.yml`. Alle Actions sind auf Node 24 gehoben (checkout 7, setup-python 7, upload-artifact 7,
+  download-artifact 8, cache 6). `components.yml` und `profiles.yml` erst auf `main` starten: Von einem Zweig aus überschrieben sie den Bot-PR.
+- [ ] (Release) Nach dem Merge: Dependabot schließt #21–#26 von selbst oder sie werden geschlossen. Neue kommen gesammelt, einer im Monat.
+- [ ] (Release) „Signatures“ bleibt am Pull Request rot, solange eine Liste unsigniert ist. Das ist die Sperre vor dem Merge.
+- [ ] (Release) Der PR zu diesem Zweig (#64) ist bei „Signatures“ rot, weil er `signatures.yml` ändert. So ist die Prüfung gebaut: von Hand lesen.
+- Ein Pull Request, der `.github/` ändert, könnte die Prüfung „Signatures“ selbst umschreiben. Ihr Grün zählt dort nicht. Spieler schützt die
+  App, die jede Signatur selbst prüft, und der Lauf auf `main` nach dem Merge.
+- **DXMT 0.81 kommt nicht von selbst mit** (25.12.): Mit dem neuen Muster hätte der nächste Nachtlauf 0.81 in PR 41 gelegt, zusammen mit Grafik- und Controller-Paket, und unter 0.80 stand die Lizenz von 0.81.
+  Jetzt bleibt 0.80 mit MIT stehen und wird nicht mehr zur Erneuerung vorgeschlagen (`DXMTFileNameTests`).
+- [ ] (Thomas) DXMT 0.81 aufnehmen (LGPL). Nach seinem Ja in `components/sources.json` drei Zeilen: `tag` auf `v0.81`, `license` auf `LGPL-2.1-or-later`, `propose` wieder an. Erst nach 0.4.0, und wenn PR 41 unterschrieben ist.
 
 ## Live-Runde 8.12. (0.3.7, Kandidat 40d9b46b)
 
 Die Pflichtpunkte aus [LIVETEST-0.3.7.md](LIVETEST-0.3.7.md) sind bestanden. Offen blieb:
 
-- [ ] **Wukong stürzt mit D3DMetal 3.0 ab, `EXCEPTION_ILLEGAL_INSTRUCTION`.** 8.12. um 13:46:50, 125 s nach dem Start;
+- [x] **Wukong stürzt mit D3DMetal 3.0 ab, `EXCEPTION_ILLEGAL_INSTRUCTION`.** 8.12. um 13:46:50, 125 s nach dem Start;
   am 29.11. zweimal nach 32 und 46 s. Am 8.12. liefen danach zwei Läufe mit 3.0 und einer mit 4.0b3 durch. Der
   Aufrufstapel in `CrashContext.runtime-xml` ist leer. Die drei Ordner `UECC-Windows-…` mit `UEMinidump.dmp` liegen in
   `b1/Saved/Crashes` des Benchmarks und bleiben dort. Während des Laufs vom 8.12. lag zweimal eine andere App vorn.
   Anfangen: Minidump lesen (welches Modul, welcher Befehl), dann prüfen, ob `ROSETTA_ADVERTISE_AVX` beteiligt ist.
-- [ ] **Entscheidung: Wukongs Profil auf D3DMetal 4?** Gemessen an der Sperre von 60 FPS: 3.0 Ø 60 und 59, Minimum 11
+- [x] (entschieden am 24.12.: nein, 3.0 bleibt für alle, Zahlen in `docs/ENTWURF-D3DMETAL4.md`) **Entscheidung: Wukongs Profil auf D3DMetal 4?** Gemessen an der Sperre von 60 FPS: 3.0 Ø 60 und 59, Minimum 11
   und 12, unteres Fünftel 57 und 58; 4.0b3 Ø 60, Minimum 44, unteres Fünftel 57. 4.0b3 hatte den einen tiefen Einbruch
   nicht. Ein Lauf ist dafür zu wenig, und 4.0b3 muss jeder Spieler selbst von Apple laden. Nächster Schritt: je drei
   Läufe ohne Sperre mit dem Messlauf (`claude/messlauf-04`).
-- [ ] **Wukong kompiliert nach einem Wechsel der D3DMetal-Fassung selbst neu.** Das Spiel führt einen eigenen Vorab-Cache
+- [x] (erledigt: der Hinweis steht in docs/LIVETEST-SHADER-CACHE.md Zeile 21 (UE-Spiele und ihr PSO-Cache bei Fassungswechsel), geprüft 20.12.) **Wukong kompiliert nach einem Wechsel der D3DMetal-Fassung selbst neu.** Das Spiel führt einen eigenen Vorab-Cache
   je gemeldeter Grafikkarte (`b1/Saved/D3DDriverByteCodeBlob_V<Hersteller>_D<Gerät>_….ushaderprecache`): 3.0 meldet mit
   MetalFX 0x10DE/0x66AF, 4.0b3 0x10DE/0x2684. Nightforge hat darauf keinen Zugriff, der Cache von D3DMetal blieb liegen.
   In „Bleibt außerhalb von Nightforge“ der Shader-Liste aufnehmen; offen, ob der Rückweg auf 3.0 noch einmal sichtbar
   kompiliert.
-- [ ] **Zwei Neustarts von Steam kurz nach dem Öffnen, ohne Grund im Protokoll** (13:24:45 und 13:25:33). In der Zeit
-  wurde das externe Laufwerk eingesteckt, `libraryfolders.vdf` trägt 13:25:43. `Engine.restartSteamInBackground` nennt
-  keinen Grund. Anfangen: Grund als Parameter und eine Protokollzeile je Aufrufer (`DriveMoves`, `DriveTakeover`,
-  `Launchers`, `MacSteamPrep`, `LibraryModel`), dann prüfen, ob ein Laufwerk zwei Neustarts auslöst.
-- [ ] **Der Import einer D3DMetal-Fassung entfernt die mitgelieferte** („Wine session ends: D3DMetal is removed“,
-  `Components/d3dmetal` ist danach weg). Prüfen, ob der Rückweg auf 3.0 ohne Apples .dmg angeboten wird.
+- [x] **Zwei Neustarts von Steam kurz nach dem Öffnen, ohne Grund im Protokoll** (13:24:45 und 13:25:33, 8.12.). **Erledigt 14.12.
+  (`claude/nachschub-04`):** Alle Wege durchgesehen, die Steam beenden und wieder starten. Ohne Grund waren noch: jedes
+  `Engine.stopSteam` (das Beenden selbst schrieb nichts; `Engine.uninstall` startet Steam gleich danach neu, die Starts von Epic- und
+  GOG-Spielen beenden Steam für eine eigene Sitzung mit anderem D3DMetal, msync oder Retina, der Motorwechsel, Steam-Wechsel und
+  Laufwerke), `restartHungSteam` (nur „Wine session ends: …“), und `restartStuckSteam` schrieb „Steam did not come up“ auch, wenn ein
+  Spiel den Neustart für seine Einstellungen brauchte (so am 13.12. 00:32 bei Far Cry 3). Jetzt verlangt `stopSteam` einen Grund und
+  schreibt „Steam ends: <Grund>“, sobald es ein laufendes Steam beendet (nil nur, wo die Zeile davor schon steht: Neustart, „Steam
+  sleeps“, „Steam switch“); `restartHungSteam` schreibt dieselbe Neustartzeile wie `restartSteamInBackground`; `restartStuckSteam` nennt
+  je Aufrufer den Grund. Protokoll dieses Macs seit 13.12. (nur gelesen): sechs Starts von Steam im Hintergrund, keiner ohne Grund
+  davor (13.12. 00:33 nach „Steam restarts for Far Cry 3 …“, die übrigen fünf nach dem Öffnen von Nightforge). Steams eigener
+  Neustart nach einem Update bleibt ohne Zeile von Nightforge (Steam startet sich selbst). Test: `tests/SteamStopTest` (`stopReasons`).
+- [x] **Der Import einer D3DMetal-Fassung entfernt die mitgelieferte** („Wine session ends: D3DMetal is removed“,
+  `Components/d3dmetal` ist danach weg). Prüfen, ob der Rückweg auf 3.0 ohne Apples .dmg angeboten wird. **Geprüft 14.12.
+  (`claude/nachschub-04`), kein Code geändert:** Nicht der Import hat die 3.0 entfernt, sondern „Entfernen“ im D3DMetal-Blatt.
+  Die Protokollzeile hat nur diesen einen Aufrufer (`D3DMetalFlow.removeD3DMetal`, nach der Rückfrage); am 8.12. stand sie um
+  13:55 zwischen Lauf 2 und 3, und `choice.json` trägt danach eine neue Zustimmung (12:55:42 UTC). Ein Import schreibt nur in
+  `D3DMetal/Apple/<Fassung>`, `pruneImports` räumt nur dort, und `Engine.removeUnusedComponents` behält die Fassung, die die
+  Komponentenliste nennt (3.0). Rückwege ohne .dmg, solange die Liste D3DMetal 3.0 hat: „Von Nightforge laden“ im selben Blatt
+  (nimmt die 3.0 vom Mac, wenn sie noch da ist, sonst lädt `ensureEngine` sie); eine Antwort, die eine Beta nennt (Stand 0.3.7),
+  fällt von selbst auf die 3.0 der Liste zurück; eine Beta, die nach dem Entfernen importiert wird, holt die 3.0 der Liste mit
+  (`downloadStandard`). Am 8.12. ging der Rückweg über Apples 3.0-.dmg (14:25), deshalb fehlt `Components/d3dmetal` auf diesem
+  Mac bis heute. Test: `tests/D3DMetalTest` (`wayBack`).
 
 ## Leistungs-Audit (8.12., `claude/leistung-audit-04`)
 
 Bericht: `docs/recherche/leistung-audit-2026-12.md` (Rangliste in Abschnitt 6). Messrunde: `docs/LIVETEST-0.4.md`, Block F.
-Gebaut ist nichts.
+Gebaut sind der Messlauf (`claude/messlauf-04`) und das Lernen des Bildtakts auf D3DMetal (`claude/nachtpaket-04`); die übrigen Hebel nicht.
 
-- [ ] Nutzer liest Kurzfassung und Rangliste und wählt, was gebaut wird; die Messrunde (Block F) mit ihm.
-- [ ] **Die frühe Shader-Übersetzung kommt bei Spielern nicht an.** Die App schreibt `d3d11.prepareShaders = 1`
+- [ ] (später) Nutzer liest Kurzfassung und Rangliste und wählt, was gebaut wird; die Messrunde (Block F) mit ihm.
+- [ ] (Release) **Die frühe Shader-Übersetzung kommt bei Spielern nicht an.** Die App schreibt `d3d11.prepareShaders = 1`
   (`Engine.swift:3150`), die `d3d11.dll` des ausgelieferten Pakets `11.18-dxmt0.80-17` kennt die Option nicht (`strings`,
   8.12.; keine `prepare:`-Zeile im Protokoll). Anfang: Kurztest des gebauten Pakets (`ablauf.sh test`), Bot-PR #41, dann
   Manifest und Signatur (Nutzer). Siehe unten „Der Merge hat ein Grafik-Paket …“.
-- [ ] `FramePacing` lernt auf D3DMetal nicht: Es liest nur die Zeilen `[nightforge-dxmt]` und `[nightforge-vulkan]`
-  (`FramePacing.swift:6, 77`). Anfang: `wrapper/d3dmetal-pace.m` schreibt dieselbe Zeile je Minute. Nie für Spiele mit
-  Cheat-Schutz. Erst nach F2.
-- [ ] „Am schnellsten“ erzwingt MetalFX auch ohne Retina-Schirm (`Launcher.swift:295, 303`); die Automatik prüft
-  `Hardware.current.retina` (`Launcher.swift:347`). Anfang: `GameOptions.resolved`. Erst nach F5.
-- [ ] Steam neben Epic- und GOG-Spielen: `SteamPriority.watch` läuft nur nach einem Start über Steam
-  (`LibraryModel.swift:5472`), und Steam schläft nie, solange ein Spiel läuft (`SteamOnDemand.swift:60`). Erst nach F6.
-- [ ] Energiemodus „Hohe Leistung“ und `ProcessInfo.thermalState` werden nicht gelesen. Ein Satz auf der Spielseite wie
-  beim Stromsparmodus (`LibraryView.swift:1473`); eine heiße Sitzung soll `FramePacing` nichts lehren
-  (`FramePacing.Context`). Erst nach F4.
-- [ ] Messlauf erweitern, hinter `gameTest.measurePlay`: Speicherfelder der HUD-Zeile (`GameTestMeasure.hudSample`
-  beginnt bei Feld 3), Wärmezustand, Energiemodus, GPU-Zeit; dazu ein Skript neben `scripts/laeuft-liste.py`, das zwei
-  Läufe vergleicht.
-- [ ] Wege je Spiel messen und ins Profil (`graphics`): 13 von 748 Profilen nennen einen Weg (F3, C1).
+- [x] **`FramePacing` lernt auch auf D3DMetal** (`claude/nachtpaket-04`, gebaut, in keinem Spiel gesehen). Die Bibliothek, die dort
+  das Limit hält (`wrapper/d3dmetal-pace.m`), zählt die abgegebenen Bilder und schreibt `[nightforge-d3dmetal] <Programm>: 58.2 FPS
+  over 60 s, …` wie DXMTs Patch: alle 10 s in den ersten zwei Minuten, danach jede Minute. Kein neuer Haken: gezählt wird nur, wo sie das
+  Limit hält, also nie bei Spielen mit Cheat-Schutz und nie ohne Limit („Am schnellsten“). `LaunchHealth` zählt die Zeilen nicht als
+  Beleg für einen Weg (Dead Island 2 zeichnete auf D3DMetal 21 s und stand dann schwarz), das Standbild (`StillPicture`) und der
+  Spieletest lesen sie mit. Test `tests/D3DMetalPaceTest` (C-Regeln gegen den Swift-Leser, Takt, Pause, Lernen wie auf DXMT).
+- [ ] (ansehen) Live-Rest dazu: Block F2 in `docs/LIVETEST-0.4.md` (Zeilen im Protokoll, 60 → 40 beim nächsten Start). Wirkt 40 dort nicht
+  gleichmäßiger als 60, das Lernen auf D3DMetal wieder abschalten (Anfang: `FramePacing.automaticLimit`).
+- [x] **Das Limit auf D3DMetal kostet keinen Steam-Neustart mehr** (20.12., `claude/nachtpaket-04`, in keinem Spiel gesehen). Steams
+  Umgebung trägt nur noch die gleichbleibende Marke `NIGHTFORGE_D3DMETAL_PACE=1` (`D3DMetalPace.marker`), das Limit steht allein in der
+  Erlaubnisdatei, die jeder Start neu schreibt oder löscht. `D3DM_MAX_FPS` gibt es nicht mehr; D3DMetal 3.0 kannte den Namen nie. Ein
+  neu gelerntes Limit, zwei D3DMetal-Spiele mit 60 und 40 und der Wechsel zwischen mit und ohne Limit brauchen keinen Neustart.
+  Spiele mit Cheat-Schutz bekommen die Marke nie, Steam startet für sie neu wie bisher. Gemerkte Einstellungen mit der alten Variable
+  werden beim Lesen übersetzt. Tests: `EngineLayoutTest` (`antiCheatPace`, `paceAcrossGames`, `paceUnderAnotherGame`,
+  `paceFromOldSettings`), `D3DMetalPaceTest`.
+- [ ] (ansehen) Live-Rest dazu: der letzte Schritt von Block F2 (zwei D3DMetal-Spiele nacheinander, kein „Steam restarts for …“ wegen des Limits).
+- [x] **Verglichen wird mit dem, womit das laufende Steam wirklich begann** (20.12., `claude/nachtpaket-04`, in keinem Spiel gesehen).
+  Startete ein Spiel neben einem laufenden, merkte sich Nightforge Einstellungen, die dieses Steam nie bekam, und der nächste Start
+  desselben Spiels fragte keinen Neustart an. Jetzt schreiben beide Stellen, die Steam frisch starten (`Engine.startSteam`,
+  `Launcher.launch`), die Notiz `Engine.SteamBegan`: Umgebung, Retina-Modus der Sitzung, msync, D3DMetal-Fassung, Frame-Protokoll.
+  `prepareLaunchEnvironment`, `setCloserLook` und `setFrameLog` vergleichen damit, auch nach einem Neuöffnen von Nightforge. Fehlt die
+  Notiz oder passt sie nicht zur Signatur, gilt das alte Verhalten. Was ein Spiel lässt, wie es ist (D3DMetals Werte auf einer anderen
+  Schicht, der Vulkan-Treiber), ist dabei das des laufenden Steam: Hin und Her kostet weiter keinen Neustart. Ein Spiel neben einem
+  laufenden bekommt seine Auflösung jetzt nach dem Retina-Modus der Sitzung statt nach seinem Wunsch (`retinaModeForStart`). Die Pfade
+  der Notiz gehen wie die des F5-Gedächtnisses nie in einen Problembericht. Tests: `EngineLayoutTest` (`besideARunningGame`,
+  `besideAStoresGame`).
+- [ ] (ansehen) Live-Rest dazu: Block F2a in `docs/LIVETEST-0.4.md`.
+- [x] Wer Leistungsanzeige oder Game Mode umschaltet, während ein Spiel läuft, bekommt sie erst mit Steams nächstem Start:
+  `applySteamSettings` wartet dann nicht auf das Spielende, und ein Spielstart verglich diese beiden nicht. Gebaut 20.12.
+  (`claude/backlog-b-04`, nicht live gesehen): `Engine.SteamBegan` trägt `hud` und `gameMode` (optional, eine alte Notiz gilt wie
+  vorher); `prepareLaunchEnvironment` hält beide gegen die Notiz, der nächste Spielstart bei laufendem, unbeschäftigtem Steam
+  startet es einmal neu (Protokoll: `Steam restarts for <Spiel>: … (performanceHUD)` bzw. `(gameMode)`), unter einem Spiel nie. Test
+  `displaySwitchedDuringAGame` in `tests/EngineLayoutTest`; live: `docs/LIVETEST-0.4.md` F2b.
+- [x] „Am schnellsten“ und MetalFX ohne Retina-Schirm (14.12., `claude/metalfx-schnell-04`, nicht live gesehen). Die Zeilen im alten Befund
+  waren verrutscht: `GameOptions.resolved` (`Launcher.swift:327`) setzte MetalFX bei „Am schnellsten“ immer auf an, die Automatik
+  (`effectiveUpscaling`, `Launcher.swift:372`) prüfte `Hardware.current.retina`. Jetzt entscheidet die reine Funktion `MetalFXRule`
+  (`MetalFXRule.swift`): „Am schnellsten“ = an nur mit Retina-Schirm und ohne Profil-Verbot; „Automatisch“ = Schalter „Schön & flüssig“,
+  kein Verbot, Retina. Ein Profil-Verbot gilt immer. Grund: Ohne Retina hat das Fenster nicht mehr Pixel als das Spiel zeichnet, MetalFX
+  rechnet hoch und der Schirm wieder herunter (Audit 3.1, Patch rechnet mit Faktor 2); das kostet Bildrate und bringt kein schärferes Bild.
+  Von Hand auf „An“ gestelltes MetalFX („Eigene“) bleibt an. „Ausgewogen“ (nur noch gespeicherte Werte) bleibt, wie es war.
+  Test `tests/MetalFXRuleTest/run.sh`. Offen: an einem 1080p-Schirm B mit MetalFX an und aus messen (Block F5), erst dann ist der
+  Bildraten-Gewinn belegt (bisher aus dem Code gelesen).
+- [x] **Deliver Us Mars, MetalFX aus bei „Automatisch“ (13.12. 00:41), geklärt:** Das Spiel lief auf D3DMetal, der Schirm war 1920×1080 bei
+  60 Hz ohne Retina; kein Profil, kein Anti-Cheat, kein FramePacing-Eingriff, sondern die Retina-Prüfung der Automatik. Das ist richtig:
+  MetalFX hat dort nichts hochzurechnen, und auf D3DMetal kommt MetalFX ohnehin nur über das DLSS des Spiels (Retina-Modus nur mit
+  Profilfeld `dlss`). Die 92 % Grafikchip waren also nicht die Folge der Regel, sondern die Last des Spiels bei 1080p mit
+  Shader-Übersetzungen im ersten Start. Was hilft, ist eine andere Sache (Auflösung im Spiel senken, zweiter Start nach dem
+  Shader-Zwischenspeicher, Profil mit `dlss` prüfen), nicht MetalFX. Test: der Fall steht in `MetalFXRuleTest`.
+- [ ] (später) Steam neben Epic- und GOG-Spielen: **Browser-Teil gebaut** (`claude/nachtpaket-04`): `SteamPriority.plan` entscheidet rein
+  (Muster, Helfer, starten ja/nein), `watchBesideStore` ruft es nach dem Start eines Epic- oder GOG-Spiels in Nightforges
+  Umgebung (`startDirect`, Aufruf in `launch`), einer Mac-Fassung von GOG (`launchGOGMac`) und eines Battle.net-Mac-Spiels. Muster:
+  `\Epic Games\<Ordner>\` bzw. `\GOG Games\<Ordner>\` (wie `windowsFolderMarker`, die Regel der Spielerkennung), bei
+  Mac-Fassungen der Installationsordner. Beide Helferlisten (Wine-Steam und Steam für Mac). Nur wenn eines der beiden Steams
+  läuft: `SteamOnDemand` weckt Steam nicht unter einem Spiel (`gameBusy`), ohne Steam bliebe das Skript ein `ps` alle 10 s
+  ohne Wirkung. Zeilen von `legendary` und `gogdl` zählen nicht als Spiel; nie für CrossOver-Flaschen; `steam.exe` bleibt
+  unberührt; am Spiel ändert sich nichts (Cheat-Schutz-Spiele gleich). Test: `tests/SteamPriorityTest` (Entscheidung je Startweg,
+  Skript gegen gestelltes `ps`). **Offen:** F6 (im Nachtlauf 21.12. gemessen: die Browser stehen neben Epic-Spielen auf 4, `steam.exe` oft auch, siehe „Nachtlauf 21.12.“; erledigt, soweit ohne Augen prüfbar), und Steam
+  schläft neben einem Spiel weiterhin nie (`SteamOnDemand.swift`): dieser Teil erst nach F6.
+- [x] Hitze und Energiemodus „Hohe Leistung“ (gebaut auf `claude/nachschub-04`, Kette siehe Commit): Erreicht
+  `ProcessInfo.thermalState` während einer Sitzung `.serious`/`.critical` (Benachrichtigung
+  `thermalStateDidChangeNotification` in `LibraryModel`, dazu ein Blick beim Start in `FramePacing.recordStart`, kein
+  Timer), merkt sich `State.ranHot`, dass diese Sitzung nichts lehrt; `learn` verwirft sie mit einer Protokollzeile.
+  `Context.highPower` (nur `true`, sonst nil) unterscheidet den Modus; gelesen wird `pmset -g` einmal je Start abseits des
+  Main-Threads. Auf der Spielseite ein ruhiger Satz bei Hitze, ohne Knopf. Test: `tests/GraphicsPresetTest` („a hot
+  session changes neither limit nor counter“, „an old saved state decodes“, „a High Power context doesn't match one
+  without“). Noch offen: im Spiel erlebt (heißer Mac, Hohe Leistung) ist es nicht.
+  **Richtiggestellt 15.12.:** Bis dahin gab es einen Speicherplatz je Spiel (`framePacing.<Spiel>`), und ein Start in einem
+  anderen Modus überschrieb ihn: Hohe Leistung am Netzteil löschte die im Akku gelernte 40 samt Zählern, ebenso der
+  Stromsparmodus (schon länger). Jetzt hat jeder Modus seinen Platz (`FramePacing.key`): normal wie bisher `framePacing.<Spiel>`
+  (vorhandene Zustände gelten weiter), daneben `.highPower` und `.lowPower`. Ein Wechsel von Bildwiederholrate, Upscaling oder
+  Grafikschicht fängt wie gewollt im selben Platz neu an. `learn` liest die Sitzung dort, wo ihr Start sie angelegt hat (der
+  Platz mit `mark`), auch wenn der Modus beim nächsten Start ein anderer ist; ein zweiter Start im selben Play in einem anderen
+  Modus beendet die ungelesene Sitzung des ersten. Ein alter Stromspar- oder Hohe-Leistung-Zustand unter dem Spielschlüssel
+  zieht beim nächsten Start in seinen Platz um. Test: `tests/GraphicsPresetTest` („Each energy mode keeps its own limit“).
+- [x] **`pmset -g` bleibt im Release.** Entschieden am 25.12. (Heinzel, Thomas überließ ihm die Punkte): Es liest nur und bleibt auf dem Mac. `Hardware.readEnergyMode`
+  ruft es einmal je Spielstart; `tests/test_release_switches.py` nimmt dafür `Hardware.swift` von der Prüfung aus.
+- [x] Messlauf erweitert, hinter `gameTest.measurePlay` (gebaut auf `claude/messlauf-04`, Test und Kette grün, in keinem
+  Spiel gelaufen): eine Zeile `Play measure of …` je Lauf (`PlayMeasure.swift`, `PlayMeasureNote.swift`) mit Ø FPS,
+  1-%-Tief, Anteil über dem Doppelten des Solls, längstem Frame, GPU-Zeit, Speicher und dem Zustand des Macs am Anfang und
+  Ende; dazu `scripts/messlauf-vergleich.py`. Spiele mit Cheat-Schutz bekamen vorher die HUD-Variablen in den Prozess;
+  jetzt nicht mehr (`GameTest.logsFrames(handsOff:)`). Aufruf und Zeile: Kopf von Block F in `docs/LIVETEST-0.4.md`.
+- [ ] (später) Messlauf, offen: erster Lauf in einem Spiel (zeigt, ob die Zeile ankommt und das Skript sie liest). „Direct oder
+  Composited“ und Game Mode je Lauf: kein verlässlicher Leseweg gefunden (die HUD-Zeile nennt beides nicht), nicht gebaut.
+- [ ] (später) Wege je Spiel messen und ins Profil (`graphics`): 13 von 748 Profilen nennen einen Weg (F3, C1).
+- [x] *(überholt, 24.12.)* **Composited statt Direct bei D3DMetal (R1).** Seit Paket 3 von Smarter Start startet Unreal ab 4.26 mit DirectX 12 zuerst
+  auf D3DMetal (`profiles/way-rules.json`, R1): sicherer beim ersten Start, aber D3DMetal zeichnet oft „Composited“ statt
+  „Direct“ (Hogwarts Legacy, Guardians in KOMPATIBILITAET-0.4). Anfang: bei den R1-Spielen (Deliver Us Mars, It Takes Two,
+  Wukong, Hogwarts, Caretaker) im Metal-HUD Direct/Composited und FPS auf D3DMetal gegen `dxmt -dx11` messen (F7, C1). Zeigt
+  DXMT dort Direct und läuft stabil, ist der Weg ein Profil je Spiel oder eine engere Grenze in R1, gemessen mit
+  `tests/StartGuessTest`.
 
 ## Menü-Audit (8.12., `claude/menue-audit-04`)
 
-- [ ] Nutzer liest `docs/ENTWURF-MENUES.md` und wählt: Grafik je Spiel (Varianten 1–3), Tabs, Namen der Platzhalter,
-  Spiele mit Anti-Cheat; erst danach wird gebaut.
+- [x] **Menü-Umbau gebaut, Teile 1–3** (`heinzel/menue-umbau-04`, Variante 1, die elf Wahlen nach Empfehlung des Audits
+  vorbelegt; Namen sind Platzhalter an einer Stelle: `Sources/Nightforge/MenuNames.swift`):
+  - Grafik je Spiel: zwei Stellungen (A „Automatisch“, B „Am schnellsten“, kein FPS-Lock), „Ausgewogen“ entfällt;
+    „Am verträglichsten“, Grafikweg, FPS-Limit, MetalFX, HDR, Programm, Startparameter, Problem melden liegen in
+    „Erweitert“ des Optionsblatts. Spiele mit Anti-Cheat: kein „Erweitert“ im Blatt (Wahl 4).
+  - Migration (einmal, `GameOptionsStore.migrateBalanced`): gespeichertes „Ausgewogen“ wird „Automatisch“ (Schön & flüssig
+    an, Retina) oder „Eigene“ mit MetalFX an und dem geraden Anteil; der alte Wert bleibt unter `options.legacy04.<Spiel>`.
+    Test: `tests/GraphicsPresetTest`.
+  - Einstellungen: 6 → 4 Tabs (Allgemein mit Stores und Startseite · Controller · Speicher · Erweitert mit Wine,
+    D3DMetal, Spielmodus, Leistungsanzeige, Mitteilungen, Wach halten, „Nach dem Start“, Über). Startseite ohne
+    Schalter „Angeheftete Spiele“ und „Downloads in Arbeit“ (immer an).
+- [x] **Menü-Umbau, Rest** (12.12.): Sperre des automatischen Grafikwegwechsels bei Anti-Cheat oder eigenem Cheat-Schutz
+  (`LaunchHealth`, `locked`), Controller- und Speicher-Tab (Wartung und Feinschnitt hinter Erweitert), „⋯“ auf der
+  Spielseite, Filterzeile mit drei Chips, Einmal-Hinweis, Migration beachtet ein MetalFX-Verbot im Profil (Steam und GOG;
+  Epic-Profile gehen nach dem Namensraum, den der Schlüssel nicht trägt).
+- [x] **Menü-Umbau, Overlay-Kachel gebaut** (14.12., `claude/nachtrag-abend-04`, nicht am Bildschirm gesehen): „Bildrate“ (30 / 60 / ohne Grenze)
+  ist jetzt „Grafik“ mit den zwei Stellungen des Optionsblatts (`OverlayRules.nextMode`, `withMode`, Kachel in `OverlayTiles.swift`).
+  Gleiche Namen (`MenuNames`) und gleiche Wirkung wie das Blatt (`GameOptions.choose`), ab dem nächsten Start; gleiche Verfügbarkeit
+  wie die alte Kachel (nur Windows-Spiele, nicht WineD3D, nicht D3DMetal mit Anti-Cheat). Steht das Spiel auf „Eigene“ (oder
+  „Am verträglichsten“), zeigt die Kachel das samt Zeile „Im Optionsblatt des Spiels eingestellt.“, keine Stellung leuchtet, ein
+  Druck tut nichts; eigene Werte werden nie überschrieben. Akku sparen unverändert. Der Nutzer benennt die Platzhalter am Mac und geht
+  Block G in `docs/LIVETEST-0.4.md` durch.
 
 ## Landingpage nach Apples Vorbild (23.12., `claude/seite-start-vr-04`)
 
@@ -70,44 +1970,67 @@ Bühne hat eine Zeile, einen Satz und ein Bild; die Erklärungen stehen unter �
 - `site/geprueft/` zeigt die Spiele als Cover mit Suche, Filtern und Detailkarte. Die Daten stehen in
   `site/geprueft/spiele.json`; `scripts/site-games.py` schreibt sie in die Seiten, `tests/test_site_games.py` prüft das.
   Aufgenommen ist nur, was auf unseren Macs lief (KOMPATIBILITAET-0.4, LAEUFT, Start-Evidenz).
-- [ ] Bei jedem neu geprüften Spiel: Eintrag in `spiele.json`, dann das Skript. Mit 0.4 die `next`-Zeilen entfernen.
-- [ ] Palworld, 7 Days to Die und Deadlock fehlen, bis sie auf der heutigen Engine geprüft sind; Dead Island 2, bis die
+- [ ] (Release) Bei jedem neu geprüften Spiel: Eintrag in `spiele.json`, dann das Skript. Mit 0.4 die `next`-Zeilen entfernen.
+- [ ] (Release) Palworld, 7 Days to Die und Deadlock fehlen, bis sie auf der heutigen Engine geprüft sind; Dead Island 2, bis die
   veröffentlichte Version seinen Weg von selbst nimmt.
-- [ ] Mit 0.4 die VR-Bühne auf den dann ausgelieferten Stand bringen (heute: „In Arbeit für 0.4“).
+- [ ] (Release) VR-Bühne der Startseite: „In Arbeit“ statt „In Arbeit für 0.4“, ohne Version und Termin (Thomas 27.12.: VR erst in 0.5). Liegt auf `claude/release-texte-04`, ebenso README und FAQ.
 
 ## Landingpage schlank (29.11., `claude/site-schlank-04`)
 
-- [ ] Thomas sieht `docs/SITE-SCHLANK-VORHER-NACHHER.md` und die Seite; Merge nach `main` (veröffentlicht sofort über
+- [x] (erledigt: v0.3.7 (3c669d95) enthält claude/site-schlank-04, geprüft 20.12.) Thomas sieht `docs/SITE-SCHLANK-VORHER-NACHHER.md` und die Seite; Merge nach `main` (veröffentlicht sofort über
   `pages.yml`) nur mit seinem OK.
-- [ ] Bild im Fernseher: Aufnahme aus dem Konsolenmodus, DE und EN, Cover ausgeblendet (Koordinator). Bis dahin
+- [ ] (Release) Bild im Fernseher: Aufnahme aus dem Konsolenmodus, DE und EN, Cover ausgeblendet (Koordinator). Bis dahin
   `site/img/shots/pad-*.webp` vom 31.10.; beim Tausch auch Alt-Text und Bildunterschrift prüfen.
-- [ ] Englische Aufnahmen für „Einstellungen › Controller“ und „Infos zum Spiel“ fehlen; die FAQ zeigt beide nur auf Deutsch.
-- [ ] Bei jedem Release: Zeitleiste in `site/faq/` („Die letzten Versionen“) und die feste Versionsnummer in
+- [ ] (Release) Englische Aufnahmen für „Einstellungen › Controller“ und „Infos zum Spiel“ fehlen; die FAQ zeigt beide nur auf Deutsch.
+- [ ] (Release) Bei jedem Release: Zeitleiste in `site/faq/` („Die letzten Versionen“) und die feste Versionsnummer in
   `site/index.html` und `site/faq/` nachziehen (`main.js` holt sie live, die feste Zahl ist der Rückfall).
+
+## B5: Start direkt in den Konsolenmodus (29.11., Zweig `claude/konsolenstart-04`)
+
+- [ ] (ansehen) Live-Test (Thomas), Schritte in `docs/ENTWURF-KONSOLENSTART.md` Abschnitt 8: Nimmt macOS das Anmeldeobjekt mit der
+  selbst ausgestellten Signatur an, kommt Nightforge nach der Anmeldung im Vollbild nach vorn, wie lange ist der
+  Schreibtisch zu sehen. Anfang: `LoginStart.swift`, `wine.log` „Opened at login“.
+- [ ] (später) Anfrage „Konsolenmodus“ mit Anmeldeobjekt. Entschieden am 25.12. (Heinzel, Thomas überließ ihm die Punkte): Variante A, ein dritter Knopf „Auch beim
+  Anmelden“ (`docs/ENTWURF-KONSOLENSTART.md`, Abschnitt 6). Gebaut wird sie, sobald der Live-Test darüber zeigt, dass macOS das Anmeldeobjekt annimmt: Ein Knopf in der
+  ersten Frage muss halten, was er sagt. Der Schalter steht schon in den Einstellungen.
 
 ## Nacht 23./24.11. (Befunde und offene Entscheidungen, je eine Zeile)
 
-- [ ] 47 s bis Steam nach Update oder schnellem Wieder-Öffnen: ein Steam beim Beenden wurde stehen gelassen. Fix auf
+- [x] 47 s bis Steam nach Update oder schnellem Wieder-Öffnen: ein Steam beim Beenden wurde stehen gelassen. Fix auf
   `claude/update-start-04` 230931cf (wartet bis 20 s, dann Start; build.sh wartet auf das Beenden-Skript), Kette grün, Vorschlag 0.3.6, live beim nächsten Einspielen.
-- [ ] Nur Entwickler-Macs: `Engine.ownProcesses` zählt die Wine-Prozesse der Testreihen mit (gleicher Components-Ordner);
-  `applyLibraryVersion`/`killLeftovers` können dann Test-Wine beenden („Killed: 9“ vom 23.11. abends). Anfang: `Engine.own(in:under:)`.
+- [x] Nur Entwickler-Macs: `Engine.ownProcesses` zählte die Wine-Prozesse der Testreihen mit (gleicher Components-Ordner;
+  „Killed: 9“ vom 23.11. abends). Behoben im Test, nicht im Code, der Prozesse beendet: `tests/WineLibraryTest` startet Wine
+  aus einem APFS-Klon der Engine in `build/engine-cache/` (`scripts/engine-copy-lib.sh`, benannt nach Version und Stand,
+  erst als `.partial-…`, dann umbenannt; Ablage ohne `cp -c` → Test überspringt mit Grund) und prüft per `lsof -a -d txt`, dass
+  kein Prozess der Sitzung seine Programmdatei unter `~/Library/Application Support/Nightforge` hat (mit dem alten Aufruf rot).
+  Laufzeit unverändert (~19,5 s warm, ~40 s beim ersten Mal). Von Hand gestartete Skripte, die noch aus Components starten:
+  `tests/UnityDialogTest/dialog.sh`, `tests/kosmickrisp/probe-d3d9.sh`, `tests/laufwerke/probe-zugriff.sh` (nur laufen lassen,
+  wenn Nightforge nicht läuft, oder mit `WINE=` auf die Kopie zeigen).
 - [ ] Langes Vibrieren nach „Console mode on (the small menu)“ (23.11. 20:07), winexinput.sys kurz davor: vermutlich Wine/SDL.
   DualSense, gut 3 s, hörte von selbst auf (Thomas). Probe mit Thomas: a) Pad einschalten ohne Drücken, b) Konsolenmodus
   3× an/aus. Abnahme 23.11.
-- [ ] Epic-Blitzer: beim Start von Frostpunk ganz kurz Nightforge zu sehen (Befund A, 23.11. 19:23). Probe bei Worker O, dazu
+- [ ] (ansehen) Epic-Blitzer: beim Start von Frostpunk ganz kurz Nightforge zu sehen (Befund A, 23.11. 19:23). Probe bei Worker O, dazu
   eine Bildschirmaufnahme mit ⌘⇧5 durch Thomas.
-- [ ] macOS' Frage „Lokales Netzwerk“ (Valheim, 23.11. 19:47) gehört der App: Nightforge kann sie nur auf dem Vorhang vorher
-  ansagen, antworten geht nur mit Zeiger/Maus. Ziel 0.4 („der Mac als Konsole“).
-- [ ] Mauszeiger auf stehendem Vorhang (Abnahme 23.11.): Seit `zeiger-park-035` (3573765f) verschwindet er, sobald der
-  Vorhang fällt. Offen bleibt der Zeiger, solange der Vorhang steht und das Spiel schon vorne ist.
-- [ ] Dock-Symbol eines Spiels im Nachlauf (Wukong, 23.11. 19:08; Beenden dauerte 48 s): nur im Spielprozess lösbar, 0.4 mit
-  Probe vorweg (sample, nur lesend).
-- [ ] Steam-QoS messen: Steam 15–25 s bei 5 von 7 Starts am 23.11.; Testschalter `SteamQoS` auf `claude/start-schneller-04`
+- [ ] (ansehen) macOS' Fragen vorab (`docs/ENTWURF-MACOS-FRAGEN.md`, `claude/macos-fragen-04`): gebaut, live zu prüfen (Abschnitt 5,
+  neues Benutzerkonto). Offene Wahlen (Abschnitt 4): Text der Ansage auf dem Vorhang, Mikrofon in die Ersteinrichtung,
+  Begründung in macOS' Frage. Nicht gebaut: Frage zum Wechsellaufwerk bei der Übernahme vorab.
+- [ ] (ansehen) Mauszeiger auf stehendem Vorhang (Abnahme 23.11.): Seit `zeiger-park-035` (3573765f) verschwindet er, sobald der
+  Vorhang fällt. Offen bleibt der Zeiger, solange der Vorhang steht und das Spiel schon vorne ist. **Gebaut auf
+  `claude/blitzer-04`:** Steht der Vorhang, hat das Spiel die Front und sein Bild ist da, parkt Nightforge den Zeiger am
+  unteren Rand (`pointerUnderCurtain` → `.park`). Das gilt nur für Pad-Spieler mit ruhender Maus. Fragt das Spiel, Steam
+  oder macOS etwas, bleibt er. Live mit Thomas prüfen: Steam-Spiel mit Pad starten, Zeiger auf dem Vorhang?
+- [ ] (ansehen) Dock-Symbol eines Spiels im Nachlauf (Wukong, 23.11. 19:08; Beenden dauerte 48 s). **Gebaut auf `claude/blitzer-04`:**
+  `hide-steam-dock.dylib` macht den Spielprozess 10 s nach seinem letzten Fenster zur Accessory-App (wie
+  `GameStage.endingPatience`), damit geht das Symbol. Ein neues Fenster holt es zurück (winemac). Ein minimiertes oder
+  versteckt geschaltetes Spiel behält es. Probe für die 48 s selbst: `docs/probes/nachlauf-sample` (sample, nur lesend),
+  Live-Lauf über den Koordinator. Live mit Thomas: Wukong beenden, Symbol nach etwa 10 s weg, wine.log „no window left
+  for 10 s“.
+- [x] *(überholt, 24.12.)* Steam-QoS messen: Steam 15–25 s bei 5 von 7 Starts am 23.11.; Testschalter `SteamQoS` auf `claude/start-schneller-04`
   (`docs/ENTWURF-SPIELWECHSEL.md`, Abschnitt „Steam mit eigener QoS“), Messung A/B steht aus.
-- [ ] Entscheidungen von Thomas, offen: D7VK ausliefern (`claude/klassiker-bau-04`, manifest), KosmicKrisp-Mesa-Patch nach außen
+- [ ] (Thomas) Entscheidungen von Thomas, offen: D7VK ausliefern (`claude/klassiker-bau-04`, manifest), KosmicKrisp-Mesa-Patch nach außen
   schicken (`scripts/kosmickrisp/proposed/0003`), DEP-Patch (LGPL, `nx-compat-04`), ein GOG-Kauf als Testfall für D3D 3–8,
   GTA-V-Live-Lauf (`gta-lizenz-livetest.md` im Notizordner).
-- [ ] Audit der 0.4-Zweige (`docs/AUDIT-0.4.md` auf `claude/audit-04`): DM1–DM4 (d3dmetal4-messen), OV1–OV3 (overlay),
+- [x] (erledigt: d7e380c4, db8ec8ac, 7aa38b1d, 75173e10, f383e29e und 5e55c073; AC1 bleibt beim Signieren der Liste, geprüft 20.12.) Audit der 0.4-Zweige (`docs/AUDIT-0.4.md` auf `claude/audit-04`): DM1–DM4 (d3dmetal4-messen), OV1–OV3 (overlay),
   SS1 (start-schneller), AC1/AC2 (anticheat). SP1–SP5 sind auf `claude/steam-pad-wahl-main-04` erledigt (5e55c073, Kette grün).
 
 ## Nach der Abnahme 23.11.
@@ -116,34 +2039,34 @@ Was nach der Abnahme heute Abend wartet. Stand 23.11.2026, 13:45, `claude/stagin
 gepusht. Gemergt wird erst mit dem OK des Nutzers.
 
 **Wartende Zweige**
-- [ ] `claude/zwei-pads-04` (f109d2b0, Kette grün, vom Koordinator geprüft): zwei Pads, gehaltene Richtungen und Scrollen je
+- [x] (erledigt: v0.3.5 (1e605c6b) enthält claude/zwei-pads-04, geprüft 20.12.) `claude/zwei-pads-04` (f109d2b0, Kette grün, vom Koordinator geprüft): zwei Pads, gehaltene Richtungen und Scrollen je
   Pad. Fertig, wartet auf den Merge nach der Abnahme (zusammen mit `audit-klein-035`), danach Gegenprüfung mit einem Pad.
   Live mit zwei Pads: Nummern, Licht, Abstecken.
-- [ ] `claude/audit-klein-035` (395c98ce, Kette grün 13:31): N3–N5 aus `docs/AUDIT-0.3.5-NACHTRAG.md`. Der Blick auf eine
+- [x] (erledigt: v0.3.5 (1e605c6b) enthält claude/audit-klein-035, geprüft 20.12.) `claude/audit-klein-035` (395c98ce, Kette grün 13:31): N3–N5 aus `docs/AUDIT-0.3.5-NACHTRAG.md`. Der Blick auf eine
   kaputte Sitzung liest nur den Zuwachs von wine.log. Die Adapter-Zeile zählt nur vor dem ersten Programm eines Spiels.
   `neverSyncs` wird je Steam-Start gemerkt. Vom Koordinator geprüft, Merge nach der Abnahme.
-- [ ] `claude/site-035` (1c24bc23): Landingpage und README für 0.3.5, ungemergt, bis der Nutzer
+- [x] (erledigt: v0.3.5 (1e605c6b) enthält claude/site-035, geprüft 20.12.) `claude/site-035` (1c24bc23): Landingpage und README für 0.3.5, ungemergt, bis der Nutzer
   `docs/SITE-0.3.5-VORHER-NACHHER.md` gesehen hat. Vor dem Release: das Datum der Zeitleiste, die Versionszeile mit der echten
   DMG-Größe, Sätze zu [offen]-Punkten streichen, die in der Abnahme durchfallen.
 
 **Offene Wahlen des Nutzers** (Übersicht in `docs/ROADMAP-0.4.md`)
-- [ ] Steams Fragen mit dem Pad (`docs/ENTWURF-STEAM-PAD.md`): „Bedienungshilfen“ in die Konsolenmodus-Anfrage? Leistentext
+- [x] (erledigt: gewählt am 23.11. (Punkte 1, 3, 4), gebaut 5e55c073; Punkt 2 und 5 stehen bei „Steams Abfragen mit dem Pad“, geprüft 20.12.) Steams Fragen mit dem Pad (`docs/ENTWURF-STEAM-PAD.md`): „Bedienungshilfen“ in die Konsolenmodus-Anfrage? Leistentext
   ohne Erlaubnis (Vorher/Nachher)? Startoption in Nightforge fragen? Dazu Probe B an einer Frage des Windows-Steam.
-- [ ] Pad-only (`docs/ENTWURF-PAD-ONLY.md`): Pad-Tastatur für jedes Textfeld, Ordnerwahl ohne Dateifenster, Berichte per QR,
+- Pad-only (`docs/ENTWURF-PAD-ONLY.md`): Pad-Tastatur für jedes Textfeld, Ordnerwahl ohne Dateifenster, Berichte per QR,
   Meldungen mit Knopf (erst live prüfen), Epic-Anmeldung.
-- [ ] Spielwechsel ohne Steam-Neustart (`docs/ENTWURF-SPIELWECHSEL.md`): Weg 1, 2 oder 3 (Empfehlung für 0.3.5: 3).
-- [ ] Hängendes Spiel (`docs/ENTWURF-HAENGER.md`): erst mit `gameTest.hangWatch` messen, dann Angebot A, B oder C.
-- [ ] AVX unter Wine (`docs/ENTWURF-AVX.md`): Weg A oder D (Empfehlung für 0.3.5: D).
-- [ ] Großes Overlay: die Variante (Board `entwuerfe/Overlay.dc.html`), dazu, was es live können soll
+- Spielwechsel ohne Steam-Neustart (`docs/ENTWURF-SPIELWECHSEL.md`): Weg 1, 2 oder 3 (Empfehlung für 0.3.5: 3).
+- Hängendes Spiel (`docs/ENTWURF-HAENGER.md`): erst mit `gameTest.hangWatch` messen, dann Angebot A, B oder C.
+- AVX unter Wine (`docs/ENTWURF-AVX.md`): Weg A oder D (Empfehlung für 0.3.5: D).
+- [x] (erledigt: 0922b651, Glasblatt-Leiste gewählt am 23.11., geprüft 20.12.) Großes Overlay: die Variante (Board `entwuerfe/Overlay.dc.html`), dazu, was es live können soll
   (`docs/ENTWURF-OVERLAY-FUNKTIONEN.md`). Der DXMT-Patch für eine Bildratengrenze im laufenden Spiel bräuchte das OK wegen LGPL.
   Technik liegt bereit, noch nicht eingehängt: `SystemVolume` (Lautstärke des Macs, Kachel aus ohne Software-Lautstärke) und
   `GameScreenshot` (nur das Spielfenster, Erlaubnis nur geprüft), Testreihe `tests/OverlayServicesTest`.
-- [ ] Klänge (0.4.x): einen der drei Sätze in `docs/entwurf-klaenge-04/index.html` anhören und wählen.
-- [ ] Startzeit (`docs/ENTWURF-STARTZEIT.md`): die drei Starts mit Zeitmarken heute Abend. Der kürzere Vorhang nach dem ersten
+- [ ] (Thomas) Klänge (0.4.x): einen der drei Sätze in `docs/entwurf-klaenge-04/index.html` anhören und wählen.
+- Startzeit (`docs/ENTWURF-STARTZEIT.md`): die drei Starts mit Zeitmarken heute Abend. Der kürzere Vorhang nach dem ersten
   Bild steht zur Wahl.
 
 **Aus der Abnahme selbst** (`docs/release-notes/v0.3.5.md`, die [offen]-Punkte)
-- [ ] Lichtnaht, Konsolenmodus am Spiel, Wukong mit 60 FPS, eine Sekunde Bildruhe, Overwatch, zwei Kopien mit dem Release,
+- [x] (erledigt: v0.3.5 erschienen (1e605c6b), Rest in docs/release-notes/v0.3.5.md, geprüft 20.12.) Lichtnaht, Konsolenmodus am Spiel, Wukong mit 60 FPS, eine Sekunde Bildruhe, Overwatch, zwei Kopien mit dem Release,
   Startphasen. Was durchfällt, kommt aus den Release-Notizen und aus `claude/site-035` heraus.
 
 ## Sessions aufgeräumt (14.11.)
@@ -269,7 +2192,7 @@ Zeit am Netzteil, Last zu Beginn 4,6 bei 10 Kernen, keine Session arbeitete. 19 
 
 Befunde aus dem Lauf:
 
-- [ ] **D3DMetal hält das Frame-Limit nicht, in vier Spielen.** (**Gebaut seit 0.3.5**, Stand 8.12.: `wrapper/d3dmetal-pace.m` in
+- [x] (erledigt: D3DMetalPace seit 0.3.5, 60961da6; die Messung der übrigen Spiele steht in LIVETEST-0.4 F2, geprüft 20.12.) **D3DMetal hält das Frame-Limit nicht, in vier Spielen.** (**Gebaut seit 0.3.5**, Stand 8.12.: `wrapper/d3dmetal-pace.m` in
   `hide-steam-dock.dylib` und `D3DMetalPace.swift`. Im Protokoll vom 29.11. (M5 Pro, Wukong Benchmark Tool, D3DMetal 3.0,
   Limit 60 an 120 Hz) lagen 98,3 % von 2074 Frame-Abständen bei 16,67 ms: Dort hält die Sperre
   (`docs/recherche/leistung-audit-2026-12.md`, 2.1). Offen sind die drei anderen Spiele und D3DMetal 4; das steht in
@@ -293,7 +2216,7 @@ Befunde aus dem Lauf:
   der Nutzer trug ein → Start auf DXMT → Bild. Damit sind E5 (Fenster als Fehlstart), E6 (genauerer Blick, Wurzel-Frage)
   und Vorhang B live belegt. Auf dem Vorhang bei MGS V weiter die alte Zeile „The game is asking something …“, weil
   das Fenster keinen lesbaren Text hat.
-- [ ] **Wurzel-Frage mit MGS V live nicht gelungen (15.11., 12:18, `testRootQuestion`):** Die Box kam, Nightforge
+- [x] (erledigt: live gelungen am 15.11. 15:54 (Eintrag darüber), 389cb19, geprüft 20.12.) **Wurzel-Frage mit MGS V live nicht gelungen (15.11., 12:18, `testRootQuestion`):** Die Box kam, Nightforge
   las sie als Frage des Spiels („it asks something“) und beendete den Start als Wahl des Spielers, obwohl die Diagnose
   „hung → the next way“ sagte. Keine `trace:msgbox`-Zeile im Protokoll (aber `+pid,+loaddll` liefen); auch am 11.11.
   stand keine. Ob `+msgbox` fehlt oder MGS Vs Box keine user32-MessageBox ist, klärt die Diagnose-Session. Alles
@@ -317,7 +2240,18 @@ Testreihen, 281 pytest. Nicht eingespielt, live nichts gesehen; Anleitung `close
   auf einen Namen über 15 Byte umstellen. (Erledigt 15.11. auf `claude/diagnose-start-033-92f729`: der Schalter heißt
   `gameTest.testFinding`, der Schritt „No test switches in a release“ prüft alle drei Schlüssel.)
 
-- [ ] **Overwatch mit „Randloses Fenster“ im Spiel (vom Nutzer eingestellt, 15.11., 15:36–15:45, Testbuild `306c29f`,
+- [ ] (später) **Overwatch: DXMT gibt geparste Shader frei (`d3d11.releaseShaderIR`, 28.11., Zweig `claude/overwatch-dxmt-04`).**
+  Der Patch ließ sich im 32-Bit-Teil nicht übersetzen, der nächste Paketbau wäre daran gescheitert; behoben 23.12. (4b6e8eac).
+  Patch `engine/patches/dxmt-0.80-release-shader-ir.patch` nach NerRobDogs Fork (dort 13 GB → 3,9 GB, Killcam 22–28 →
+  59,9 fps), auf v0.80 + `prepare-shaders` portiert. Er ist aus, solange `dxmt.conf` ihn nicht anfordert, Nightforge setzt ihn nur für
+  `overwatch.exe`, und `defaults write … dxmtReleaseShaderIR -bool true` setzt ihn für jedes Spiel. **Offen:** (a) lokaler
+  DXMT-Bau (die Metal Toolchain fehlt auf dem M5 Pro, `xcodebuild -runFirstLaunch` braucht sudo), (b) zuerst OxyRail
+  mit dem Schalter, gemessen nur über das Protokoll (`release-ir:`-Zeilen) und measurePlay, (c) erst dann Overwatch, von außen
+  gemessen, (d) Ausliefern nur mit Thomas' Ja (Merge löst das Graphics-Release aus).
+  Geprüft 28.11. abends: alle sieben `dxmt-*.patch` gehen der Reihe nach auf den Pin v0.80 (589adb7), die zwei geänderten
+  Dateien kompilieren mit mingw-g++ (`-fsyntax-only`), `handle()` wird nur in den Übersetzungsaufgaben gelesen. Ein
+  Graphics-Lauf auf dem Zweig braucht einen Push (nur mit OK), lokal fehlen Metal Toolchain und meson 1.10.0.
+- [x] (erledigt: a759361 und 8aa955a, Hinweis auf dem Vorhang gebaut; der Menüwortlaut steht beim Punkt „Overwatchs deutschen Menüwortlaut“, geprüft 20.12.) **Overwatch mit „Randloses Fenster“ im Spiel (vom Nutzer eingestellt, 15.11., 15:36–15:45, Testbuild `306c29f`,
   `overwatch-5/`): 3 von 3 mit Bild** (68, 82, 98 s), kein „Setting display mode“, keine Abschirmung („Displays at
   the start of Overwatch®: no shield, display 1 1512×982 at 120 Hz“), Limit 40 gehalten (40 / 39). Vorher mit
   exklusivem Vollbild etwa jeder zweite Start ohne Bild. Damit ist die Ursache bestätigt: der Wechsel auf 60 Hz mit
@@ -340,12 +2274,12 @@ Testreihen, 281 pytest. Nicht eingespielt, live nichts gesehen; Anleitung `close
   Zusammenlegen; Kürzungen; Knöpfe statt Satz bei „Das Spiel fragt etwas“; Vollbild-Hinweis mit Pad-Knopf „Neu
   starten“ und Profilfeld `fullscreenHint` (Overwatch); L3+R3-Tipp nur beim ersten Start. Live-Anleitung
   `closer-look/live-pruefung-regel.md`. Live nichts gesehen.
-- [ ] **Vorhang nach der Regel live prüfen:** (a) Ein einziges ⌘⇥ reicht beim Vollbild-Hinweis (die Vorhang-Wache gibt dem
+- [ ] (ansehen) **Vorhang nach der Regel live prüfen:** (a) Ein einziges ⌘⇥ reicht beim Vollbild-Hinweis (die Vorhang-Wache gibt dem
   Spiel die Front selbst zurück) – ungeprüft; (b) „Neu starten“ mit A über die Pad-Zeile, A kommt dabei auch im Spiel
   an – ungeprüft; (c) **Overwatchs deutschen Menüwortlaut im Spiel nachsehen**: „Optionen › Video › Randloses Fenster“
   ist ein Arbeitswort (`profiles/mac.json`, `fullscreenHint.de`). Die Profilliste trägt das Feld mit neuem Stempel und
   wird beim Release signiert.
-- [ ] **Overwatch: Zurückholen durch Ausblenden live gescheitert (15.11., 12:43–13:21, Builds `3254e96` und
+- [x] (erledigt: die Umbauten sind heraus, ersetzt durch den Hinweis 8aa955a, geprüft 20.12.) **Overwatch: Zurückholen durch Ausblenden live gescheitert (15.11., 12:43–13:21, Builds `3254e96` und
   `19d7879`, Verläufe `overwatch-3/`, `overwatch-4/`):** Erst eine Zehntelsekunde, dann bis zu zwei Sekunden
   ausgeblendet: „the game was hidden, kept the front, the screen still captured, shown again“ – macOS lässt einem
   Spiel, das den Bildschirm übernommen hat, die Front, auch ausgeblendet; Wine gibt den Bildschirm nicht frei, das
@@ -355,7 +2289,7 @@ Testreihen, 281 pytest. Nicht eingespielt, live nichts gesehen; Anleitung `close
   Moduswechsel, keine Übernahme) – zu prüfen; (b) Nightforge stellt den Bildschirm vor dem Start auf 60 Hz, dann ist
   der Modus schon da und Wine übernimmt nichts (`setMode`: „Already there!“), deckt sich mit Weg B fürs D3DMetal-Limit;
   Entscheidung des Nutzers. Zwei Läufe gingen verloren, weil der Bildschirm gesperrt war („the screen is locked“).
-- [ ] **Overwatch, zweite Runde mit Position und Space (15.11., 12:23–12:34, Testbuild `c2da535`, Verläufe im
+- [x] (erledigt: überholt durch den Befund vom 15.11. 15:36 (Randloses Fenster), a759361, geprüft 20.12.) **Overwatch, zweite Runde mit Position und Space (15.11., 12:23–12:34, Testbuild `c2da535`, Verläufe im
   Notizordner `overwatch-2/`):** Lauf 1 und 2 ohne Bild, Lauf 3 mit Bild. **Das Spielfenster bleibt auf Space 1, ist
   aber ausgeblendet** (1516×891 „off sp1“, dann shield+2 „off sp1“) – es wandert nicht auf einen anderen Space. Im
   guten Lauf ist es einmal kurz „off“ und kommt sofort wieder „on“; im schlechten kommt es nicht wieder. In Lauf 1
@@ -366,7 +2300,7 @@ Testreihen, 281 pytest. Nicht eingespielt, live nichts gesehen; Anleitung `close
   Bildschirm, weil es zuerst selbst nach vorn will. Stattdessen nachmachen, was das Umschalten des Nutzers tat: die
   Spiel-App kurz ausblenden (`NSRunningApplication.hide()`, wie Wines eigenes ⌘-Tab in `handleCommandTab`), dann
   einblenden und aktivieren – Wine zeigt seine Fenster wieder, wenn die App aktiv wird. Ungeprüft.
-- [ ] **Overwatch live mit Fensterblick (15.11., 11:44–11:55, Testbuild `99405ee`, dreimal über den Spieletest,
+- [x] (erledigt: überholt durch den Befund vom 15.11. 15:36 (Randloses Fenster), a759361, geprüft 20.12.) **Overwatch live mit Fensterblick (15.11., 11:44–11:55, Testbuild `99405ee`, dreimal über den Spieletest,
   `scratchpad/fensterblick` alle 200 ms, Verläufe im Notizordner `overwatch/`):** Lauf 1 Bild nach 66 s, Läufe 2 und
   3 „hängt ohne Bild“ (DXMT zählte 48 FPS). **Kein `sample` genommen** – die Regel `ownAntiCheat` greift live.
   Der Unterschied liegt Sekunden vor dem Umschalten auf 60 Hz: Das Spielfenster wechselt beim Start mehrmals die
@@ -375,7 +2309,7 @@ Testreihen, 281 pytest. Nicht eingespielt, live nichts gesehen; Anleitung `close
   bleibt dort, auch auf shield+2; macOS zeigt nur die Abschirmung. „Off“ heißt ausgeblendet oder auf einem anderen
   Space. Nächster Schritt: Position und Space des Fensters mitschreiben (CGS, nur lesen), um das zu unterscheiden.
   Der Vorhang lag in allen drei Läufen gleich (shield+3), er ist nicht der Unterschied.
-- [ ] **Overwatch ohne sichtbares Fenster, aus den Protokollen untersucht (15.11., Koordinator; nichts gestartet,
+- [x] (erledigt: überholt durch den Befund vom 15.11. 15:36 (Randloses Fenster), a759361, geprüft 20.12.) **Overwatch ohne sichtbares Fenster, aus den Protokollen untersucht (15.11., Koordinator; nichts gestartet,
   kein sample):** Das tritt bei **3 von 6 Starts** seit dem 8.11. auf (8.11. 14:53, 10.11. 00:02, 14.11. 20:10;
   gut: 8.11. zweimal, 10.11. 00:49). Overwatch stellt beim Start den Bildschirm von 120 auf **60 Hz** um
   („Setting display mode: 1512x982@60“, exklusiver Vollbildmodus). Dafür übernimmt Wines Mac-Treiber den Bildschirm
@@ -389,12 +2323,12 @@ Testreihen, 281 pytest. Nicht eingespielt, live nichts gesehen; Anleitung `close
   das Umschalten (ohne sample, ohne winedbg). Mögliche Abhilfen, ungeprüft: Overwatch im Spiel auf „Randloses
   Fenster“ stellen (macht der Spieler im Spielmenü, Nightforge ändert keine Datei des Spiels); Nightforges
   Zurückholen für den übernommenen Bildschirm anders lösen.
-- [ ] **Overwatch: der Spieletest sagt „hängt ohne Bild“, das Spiel zeichnete aber** (DXMT-Protokoll Ø 49 über
+- [x] (erledigt: überholt durch den Befund vom 15.11. 15:36 (Randloses Fenster), a759361, geprüft 20.12.) **Overwatch: der Spieletest sagt „hängt ohne Bild“, das Spiel zeichnete aber** (DXMT-Protokoll Ø 49 über
   170 s, Limit 40). Vorhang: erst „picture here“ (1512×853 L0), dann das Fenster auf der Abschirmungsebene
   (L2147483628) und „picture elsewhere“; „its window isn't on the screen: fetching it back (1)/(2)“, beide Male
   „Nightforge didn't get the front to hand it over“, dann das Overlay „startet nicht?“. Am 7.11. lief es. Ob auf
   dem Bildschirm ein Bild war, hat niemand gesehen. Zu klären: Vorhang oder Spiel.
-- [ ] **Der Spieletest nahm dabei ein `sample` von Overwatch** (steam.2357570.sample.txt). Overwatch bringt einen
+- [x] (erledigt: 80a236b, ownAntiCheat: kein sample bei Cheat-Schutz, geprüft 20.12.) **Der Spieletest nahm dabei ein `sample` von Overwatch** (steam.2357570.sample.txt). Overwatch bringt einen
   eigenen Cheat-Schutz mit; für solche Spiele gilt sonst „kein sample“. Frage an den Nutzer: der Spieletest lässt
   das `sample` bei Online-Spielen mit Cheat-Schutz weg (Feld im Profil).
 - [x] **Left 4 Dead 2: 122 von 123 Werten zwischen 22 und 26 FPS, drei Minuten lang.** (Geklärt 14.11. von der
@@ -403,10 +2337,10 @@ Testreihen, 281 pytest. Nicht eingespielt, live nichts gesehen; Anleitung `close
   Offen: ein Lauf, der am Vorspann vorbeikommt.) Das sieht nach einem Film
   oder einer Begrenzung aus, nicht nach der Leistung des Spiels; der Bericht meldet „wenig FPS“. Ungeprüft. Der
   Wert taugt nicht für die Landingpage.
-- [ ] **ABZU endete beim ersten Anlauf nach Sekunden ohne Fenster, der zweite auf demselben Weg zeigte nach 11 s
+- [x] (erledigt: 15.11. 21:03: 21 von 21 ohne zweiten Anlauf, 389cb19, geprüft 20.12.) **ABZU endete beim ersten Anlauf nach Sekunden ohne Fenster, der zweite auf demselben Weg zeigte nach 11 s
   ein Bild.** Die Liste zählt das als „brauchte mehrere Wege“. Im Probelauf um 18:43 kam es beim ersten Anlauf.
   Für Schritt E (derselbe Weg noch einmal) ein echter Fall.
-- [ ] **Batman: 156 s bis zum Bild**, davor zwei Fenster des Spiels mit einer Frage (492×506, dann 541×480), der
+- [x] (erledigt: curtainLongStart sagt den langen ersten Start vorher (claude/smarter-start-p5-04), geprüft 20.12.) **Batman: 156 s bis zum Bild**, davor zwei Fenster des Spiels mit einer Frage (492×506, dann 541×480), der
   erste Prozess endete, ein zweiter kam. Zählt als sauberer Start. Für den Spieler sind das zweieinhalb Minuten
   Vorhang.
 - Die Werte sind die ersten drei Minuten (Vorspann, Menü, erste Sekunden), keine feste Szene: steht im Bericht.
@@ -509,17 +2443,17 @@ Koordinator-Session, die zuerst das Memory liest.
   (b2beac2, nur Dokumente seit der Kette; `build.sh --install` in 1:41 min): signiert mit B60A2D36
   („Nightforge Code Signing“, `codesign --verify --deep --strict` ok), Version 0.3.4, läuft aus `~/Applications`;
   das Release 0.3.4 in `/Applications` bleibt daneben liegen (gleiche Bundle-ID: Testbuild immer per Pfad öffnen).
-- [ ] **Dieser Mac** bleibt Rückfall, bis am neuen ein Release durchgelaufen ist.
+- [x] (erledigt: 0.3.5 bis 0.3.7 sind hier gebaut und erschienen, geprüft 20.12.) **Dieser Mac** bleibt Rückfall, bis am neuen ein Release durchgelaufen ist.
 
 ## 0.3.5: Ladebildschirm und Wartephasen „wie eine Konsole“ (22.11.2026, Entscheidung des Nutzers)
 
 Der Nutzer nach der Messrunde: „Mit der Optik sind wir wieder ein Stück weiter weg vom Konsolen-Feeling als
 zuvor.“ Und um 18:34, als Teilschritt zu 0.4 „Wie eine Konsole“:
 
-- [ ] **Dock im Spielmodus komplett unsichtbar**, nie zu sehen.
-- [ ] **Keine Technik- oder Fehlertexte in normalen Phasen** („hängen geblieben“ nur bei einem echten Hänger,
+- [x] (erledigt: DockAutoHide, v0.3.5, geprüft 20.12.) **Dock im Spielmodus komplett unsichtbar**, nie zu sehen.
+- [x] (erledigt: Lichtnaht, v0.3.5 (ad8d44c6), geprüft 20.12.) **Keine Technik- oder Fehlertexte in normalen Phasen** („hängen geblieben“ nur bei einem echten Hänger,
   „Hängt es?“ nicht in erklärenden Phasen; der Cloud-Text nur bei `sessionReplaced`).
-- [ ] **Immer sichtbare Bewegung, als schöne Animation** (Entscheidung 18:42, ersetzt den Fortschrittsbalken):
+- [x] (erledigt: Lichtnaht, v0.3.5 (ad8d44c6), geprüft 20.12.) **Immer sichtbare Bewegung, als schöne Animation** (Entscheidung 18:42, ersetzt den Fortschrittsbalken):
   „Bei einer Konsole will niemand wissen, was technisch passiert.“ Ruhig, im Nightforge-Stil, immer in Bewegung,
   auch beim Vorhang beim Beenden (am 22.11. stand er 1–2 min). Keine Phasentexte im Vordergrund, Technik nur ins
   Protokoll; Text nur, wenn der Spieler handeln muss.
@@ -535,29 +2469,25 @@ zuvor.“ Und um 18:34, als Teilschritt zu 0.4 „Wie eine Konsole“:
 4. Ladeanzeige: schöne Animation, kein Fortschrittsbalken mit Technikschritten.
 5. Overlay in 0.4.0, Klänge später in 0.4.x.
 
-- [ ] **Spielstart-Zeit (zu 2., Zweig `claude/startzeit-04`, `docs/ENTWURF-STARTZEIT.md`):** Phasen der Starts vom
+- [ ] (ansehen) **Spielstart-Zeit (zu 2., Zweig `claude/startzeit-04`, `docs/ENTWURF-STARTZEIT.md`):** Phasen der Starts vom
   22.11. Bester Fall 30 s: 6 s Nightforge vor der Übergabe, 0 s Steam, 24 s lädt das Spiel. Gebaut: kein Warten mehr
   auf Steams Controller-Abgleich, den dieses Steam nie macht (bis zu 20 s je Start kurz nach einem Steam-Start), und
   Zeitmarken „Start phases of …“ im Protokoll. Offen: die 6-s-Lücke mit den Zeitmarken messen (drei Starts heute
   Abend, Liste im Dokument), Vorhang nach dem ersten Bild (~2,5 s) als Wahl für den Nutzer, Befunde im Dokument.
-- [ ] **Steams Abfragen mit dem Pad (Entscheidung 1, 23.11.; Probe B vorbereitet: 1157602 `--warten`/`--jetzt`,
-  Lesart 5e88238e in `docs/probes/steam-pad-keys/README.md`):** Bestand und Wege in `docs/ENTWURF-STEAM-PAD.md`
-  (Zweig `claude/steam-dialoge-pad-04`). Heute nur der Pad-Zeiger, der ohne „Bedienungshilfen“ nicht klickt; Ⓐ/Ⓑ wirken
-  bei Steams Fragen nicht. Zur Wahl: Erlaubnis in die Konsolenmodus-Anfrage, Probe „Tasten im Windows-Steam per Wine“
-  (Weg B), Leistentext ohne Erlaubnis, Startoption in Nightforge. Noch nichts gebaut.
+- [ ] (später) **Steams Abfragen mit dem Pad.** Entschieden am 25.12. (Heinzel, Thomas überließ ihm die Punkte): zuerst Probe B, Tasten im Windows-Steam per Wine, ohne
+  die Erlaubnis für Bedienungshilfen; nach 0.4.0. Vorbereitet: 1157602 `--warten`/`--jetzt`, Lesart 5e88238e in `docs/probes/steam-pad-keys/README.md`; Bestand und Wege
+  in `docs/ENTWURF-STEAM-PAD.md` (Zweig `claude/steam-dialoge-pad-04`). Heute nur der Pad-Zeiger, der ohne „Bedienungshilfen“ nicht klickt.
+  Thomas am 25.12. selbst gefragt, weil „nur mit dem Controller“ seit dem 22.11. seine harte Vorgabe ist: „Ja, erst danach“. **Gezeigt am 27.12. 21:34:** Palworlds
+  Lizenzfrage geht ohne Maus, mit dem Touchpad des Controllers und der einmal erteilten Erlaubnis. Ohne Touchpad (Xbox) sind es rechter Stick und R2, das ist bei einer Lizenz noch nicht gesehen.
 
-- [ ] **Nightforges eigene Bildschirme nur mit dem Pad (Entscheidung 1, 23.11.):** Bestand in `docs/ENTWURF-PAD-ONLY.md`
-  (Zweig `claude/pad-only-04`). Fast alles geht; gebaut: Pad-Fokus für die zwei Textfelder unter Einstellungen › Stores und
-  `tests/test_pad_reach.py`. Zur Wahl: Pad-Tastatur für jedes Textfeld, Ordnerwahl ohne Dateifenster, Berichte per QR aufs
-  Handy, Meldungen mit Knopf (erst live prüfen).
+- [ ] (später) **Nightforges eigene Bildschirme nur mit dem Pad.** Entschieden am 25.12. (Heinzel, Thomas überließ ihm die Punkte): alles nach 0.4.0, also Pad-Tastatur
+  für jedes Textfeld, Ordnerwahl ohne Dateifenster, Berichte per QR aufs Handy. Bestand in `docs/ENTWURF-PAD-ONLY.md` (Zweig `claude/pad-only-04`). Fast alles geht schon;
+  `tests/test_pad_reach.py` hält es fest.
 
-- [ ] **Spielwechsel ohne Steam-Neustart (0.4, 23.11.):** `docs/ENTWURF-SPIELWECHSEL.md` (Zweig `claude/spielwechsel-04`).
-  Ein Neustart kostet 27–40 s; Auslöser sind AVX, D3DMetal-Grenze/MetalFX, Anti-Cheat, Vulkan-Treiber, Startprogramm, Retina.
-  Probe `docs/probes/spielwechsel-umgebung/`: Eine Bibliothek im startenden Prozess, die `execve` abfängt, setzt die
-  Unix-Umgebung des Kinds, Rosetta folgt (AVX an/aus ohne Neustart des Elternprozesses). Zur Entscheidung: Weg 1
-  (Abfangen in steam.exe, braucht OK wegen Anti-Cheat-Prozessen und eine Probe mit Steam), Weg 2 (Steam vorab passend),
-  Weg 3 (so lassen). Noch nichts an der App gebaut.
-- [ ] **Hängendes Spiel erkennen, Stufe 1 (0.4.0, 23.11.):** `docs/ENTWURF-HAENGER.md` (Zweig `claude/haenger-erkennen-04`).
+- [ ] (später) **Spielwechsel ohne Steam-Neustart.** Entschieden am 25.12. (Heinzel, Thomas überließ ihm die Punkte): Weg 2, Steam vorab passend starten; kein Abfangen in
+  steam.exe, wegen Anti-Cheat. Nach 0.4.0. `docs/ENTWURF-SPIELWECHSEL.md` (Zweig `claude/spielwechsel-04`): Ein Neustart kostet 27–40 s; Auslöser sind AVX,
+  D3DMetal-Grenze/MetalFX, Anti-Cheat, Vulkan-Treiber, Startprogramm, Retina.
+- [ ] (später) **Hängendes Spiel erkennen, Stufe 1 (0.4.0, 23.11.):** `docs/ENTWURF-HAENGER.md` (Zweig `claude/haenger-erkennen-04`).
   Regel `HangRule` (vorn, sichtbar, nicht angehalten, 30 s bzw. 90 s beim ersten Start ohne CPU, Lesen und Ton), Zeichen nur von
   außen (`proc_pid_rusage`, Core Audio, Fensterliste), hinter dem Testschalter `gameTest.hangWatch` nur eine Zeile in
   wine.log. Messen: Schalter an, spielen, „Hang watch:“ suchen. Danach Wahl des Angebots im Overlay (A/B/C).
@@ -578,7 +2508,7 @@ zuvor.“ Und um 18:34, als Teilschritt zu 0.4 „Wie eine Konsole“:
   `/Applications`, Testbuild in `~/Applications`, `build/staging-035/build/Nightforge.app`). Jede `build/Nightforge.app`
   in einem Worktree wird gefunden und bei LaunchServices angemeldet. Abhilfe: Bau-Ausgabe unsichtbar machen (Ordner mit
   `.noindex`, oder nach dem Bau `lsregister -u`), einmal alle vorhandenen abmelden. Nächster freier Worker.
-- [ ] **Aus dem Audit vor 0.3.5 (`docs/AUDIT-0.3.5.md`, Zweig `claude/audit-035`), für später:**
+- [x] (erledigt: alle Unterpunkte erledigt, der AppKit-Umbau ist als „kein Umbau“ entschieden, geprüft 20.12.) **Aus dem Audit vor 0.3.5 (`docs/AUDIT-0.3.5.md`, Zweig `claude/audit-035`), für später:**
   - [x] S2 (erledigt 23.11., 1e23c1c, in staging): Zwei Nightforge-Kopien (Release + Testbuild) beenden sich gegenseitig die Wine-Sitzung (librarySession als
     Text, 0.3.4 als Zahl); Steam startet jedes Mal neu, nie unter einem Spiel. Betrifft nur Testphasen.
     **23.11., Zweig `claude/zwei-kopien-035`:** Befund: Das echte Release 0.3.4 (main) notiert gar nichts; die Zahl
@@ -660,10 +2590,11 @@ zuvor.“ Und um 18:34, als Teilschritt zu 0.4 „Wie eine Konsole“:
     Animation, die bei schlafendem Bildschirm nie endet): a78dacc2, `GameBackdrop.fade`, Wächter `tests/test_no_awaited_animations.py`.
   - Zwei Textfelder unter Einstellungen › Stores mit Pad-Fokus, Wächter `tests/test_pad_reach.py`: fc8319d.
   - Hänger-Erkennung Stufe 1 (nur Protokoll, Testschalter `gameTest.hangWatch`): c2bbc885.
-- [ ] **AVX-Meldung unter Wine (23.11., `docs/ENTWURF-AVX.md`, Zweig `claude/avx-meldung-04`):** `IsProcessorFeaturePresent(AVX)`
-  zeigt für die ganze Sitzung, was ihr erster Prozess hatte (Probe `docs/probes/avx-sitzung/`; Wine füllt `KUSER_SHARED_DATA` nur
-  in `start_wineboot`). In Nightforge beginnt eine Sitzung mal mit, mal ohne AVX (regedit, winetricks, Helfer ohne). Zur Wahl:
-  AVX als Sitzungseinstellung wie Retina (Vorschlag), Engine-Patch, nichts.
+- [ ] (ansehen) **AVX gehört zur Sitzung, wie Retina (`docs/ENTWURF-AVX.md`).** `IsProcessorFeaturePresent(AVX)` zeigt für die ganze Sitzung, was ihr erster Prozess
+  hatte. Entschieden am 25.12. (Heinzel, Thomas überließ ihm die Punkte): ja. Gebaut am 25.12.: Nightforges eigene Wine-Starts tragen das AVX, das auch Steam bekommt
+  (`Engine.environment`). In den Protokollen dieses Macs begannen 3 von 53 Sitzungen mit einem regedit ohne AVX. Zu sehen in wine.log: „Wine session begins with regedit,
+  AVX on“. Der Rest des Vorschlags, die Sitzung für ein Spiel ohne AVX (Wukong, Caretaker) zu beenden, kommt nur, wenn eines es braucht: CPUID stimmt dort schon, und
+  Wukong läuft.
 - [x] **Nebenbefund der Starter-Probe (22.11.)** (geklärt 23.11., 84d4e583: kein „immer 0“, sondern der erste Prozess der
   Sitzung entscheidet; Wahl im Eintrag „AVX-Meldung unter Wine“ oben): Unter Wine meldet `IsProcessorFeaturePresent(AVX)` immer 0, auch wenn
   CPUID AVX zeigt (`docs/probes/starter-umgebung/`). Spiele, die so fragen, sehen kein AVX. Bei Profilen mit
@@ -694,7 +2625,7 @@ oder ein Bildschirmfoto.
   Controller-Schlüssel tut); was der Spieler später im Spiel wählt, bleibt. Zu klären: Schlüssel und Domäne je
   Unity-Fassung, Erkennen von Unity an der App, andere Engines (Feral, Unreal). Bis dahin hilft im Spiel einmal
   „Vollbild“ in den Grafikeinstellungen.
-- [ ] **F2 (gebaut 21.11., `claude/rosetta-034` 5d2bc5c/94fbdd0/464b6aa, im Arbeitszweig seit e06db69, Kette grün; **live mit dem Testschalter `gameTest.missingRosetta` am neuen MacBook gesehen, der Nutzer am 21.11. nachts: „Lief wie beschrieben“**; geht als 0.3.4 raus) – Windows-Steam startet auf dem neuen MacBook gar nicht; „Ungültiger CPU-Typ im startfähigen Programm“**
+- [x] (erledigt: 5d2bc5c6, in v0.3.5; live gesehen am 21.11., geprüft 20.12.) **F2 (gebaut 21.11., `claude/rosetta-034` 5d2bc5c/94fbdd0/464b6aa, im Arbeitszweig seit e06db69, Kette grün; **live mit dem Testschalter `gameTest.missingRosetta` am neuen MacBook gesehen, der Nutzer am 21.11. nachts: „Lief wie beschrieben“**; geht als 0.3.4 raus) – Windows-Steam startet auf dem neuen MacBook gar nicht; „Ungültiger CPU-Typ im startfähigen Programm“**
   (21.11., 20:35, Bildschirmfoto: Meldung „Etwas ist schiefgelaufen“ in „Deine Launcher“, GOG-Karte gewählt; Steam für
   Mac läuft). Der Wortlaut ist die Systemmeldung für ein Programm, dessen Prozessortyp der Mac nicht ausführen kann.
   Nachgesehen: Intel-Programme (x86_64) sind Wine und wineserver aus den Bausteinen und `nightforge-sandbox` im Bundle;
@@ -724,7 +2655,7 @@ oder ein Bildschirmfoto.
   (`com.coffeestain.valheim-steam`, „Screenmanager Fullscreen mode Default“ = 3). Nicht Unity und unverändert: Asphalt
   Legends, Drawful 2, Dying Light, No Man's Sky, Tomb Raider. Einen echten Start hat noch niemand gesehen; zum
   Nachstellen am neuen MacBook: `defaults delete com.coffeestain.valheim-steam "Screenmanager Fullscreen mode"`.
-- [ ] **F3 – zu wenig Geduld mit dem Windows-Steam auf einem frischen Mac** (Protokoll des Nutzers, 21.11. 23:24–23:43,
+- [x] (erledigt: a2797f6, in v0.3.5; live am 22.11., geprüft 20.12.) **F3 – zu wenig Geduld mit dem Windows-Steam auf einem frischen Mac** (Protokoll des Nutzers, 21.11. 23:24–23:43,
   Testbuild e06db69): OxyRail (DXMT) startete in 53 s. Black Myth: Wukong Benchmark Tool (D3DMetal) fünfmal nicht: Steam
   braucht dort vom Start bis „Logged On“ 40–45 s; `LibraryModel` (~4798) wartet 45 s und ruft dann
   `restartStuckSteam`, startet also ein Steam neu, das gerade fertig wurde; je Versuch steht „The Windows Steam starts in
@@ -737,8 +2668,8 @@ oder ein Bildschirmfoto.
   Steam vorankommt (Prozess da, Protokolle bewegen sich); höchstens ein Neustart je Start; „Hängt es?“ zählt nicht in
   Phasen, die das Warten erklären; „Zurück“ beendet den Start; der Neustart heißt „Steam wird neu gestartet …“. Live am
   22.11.: Wukong startete nach dem Wechsel von Valheim von selbst, „ca 70 sekunden bis zum ersten bild“.
-- [ ] **F4b – ein Neustart von Steam für ein Spiel braucht oft 11–29 s statt 5–6 s** (7.12., nur aus den Protokollen
-  gelesen). Seit dem 24.11.: 38 Starts, 27 unter 8 s, 11 darüber, keiner mit „Timed out waiting for network“. In den
+- [x] **F4b – ein Neustart von Steam für ein Spiel braucht oft 11–29 s statt 5–6 s** (7.12., nur aus den Protokollen
+  gelesen). **Ursache gefunden (21.12.):** der Spielmodus von macOS stellte Steam auf Hintergrund, solange Nightforge vorne war (Steam-Starts 11–12 s auf Background, 3,3–3,5 s auf UserInteractive), Details und Bau bei „`steam.exe` auf Priorität 4“ (`LSSupportsGameMode` false); offen, bis die Zeiten live vorher/nachher gemessen sind. Die Beschreibung darunter ist der Stand vom 7.12. Seit dem 24.11.: 38 Starts, 27 unter 8 s, 11 darüber, keiner mit „Timed out waiting for network“. In den
   langsamen ist nicht ein Schritt lang, sondern alles gleichmäßig 2,5–3× langsamer (Verbindungstest nach 3–4 s statt 1–2,
   Shader-Verzeichnisse fertig nach 9 s statt 4, „WaitingForNetwork“ nach 10–27 s statt 4; von dort bis zur Anmeldung wie
   immer 1–2 s). Die meisten sind Neustarts während eines Spielstarts (Vorhang offen, „Steam wird für das Spiel
@@ -871,7 +2802,7 @@ oder ein Bildschirmfoto.
   Neustart beginnt ebenfalls eine neue Sitzung. Beides nur, wenn sicher kein Windows-Spiel läuft. Statt ~70 s dauert
   es so höchstens ~5 s nach Steams Zeile bzw. ~20 s ohne sie. Test: `SteamStopTest.brokenSessionRule`. Live ungeprüft
   (der Fall kam einmal in 43 Sitzungen).
-- [ ] **Bau mit gesetztem `SDKROOT` rot (22.11.):** In Heinzels Sessions ist `SDKROOT` auf das Standard-SDK
+- [x] (erledigt: scripts/sdk-lib.sh, claude/build-sdkroot-035, geprüft 20.12.) **Bau mit gesetztem `SDKROOT` rot (22.11.):** In Heinzels Sessions ist `SDKROOT` auf das Standard-SDK
   (`MacOSX.sdk`, 27.2) gesetzt. `build.sh` (Zeile 9) fällt nur bei leerem `SDKROOT` auf `MacOSX26.5.sdk` zurück, mit
   27.2 fehlen die SwiftUI-Makros („cannot find '$barShown' in scope“). Heinzel baute deshalb mit
   `DEVELOPER_DIR=/Applications/Xcode.app/…` (eine andere Werkzeugkette als sonst). Abhilfe: `build.sh` soll den
@@ -881,7 +2812,7 @@ oder ein Bildschirmfoto.
   Rückfall auch, wenn `SDKROOT` auf ein CLT-SDK zeigt, das SwiftUI-Makros braucht, und sagt das in einer Zeile; Xcode
   (xcode-select oder `DEVELOPER_DIR`) und SDKs außerhalb der CLT bleiben unberührt. build.sh, Signier-Skripte,
   coverage.sh, compile-once.sh und alle `tests/*/run.sh` fragen die Funktion; Test `tests/test_sdk_choice.py`.
-- [ ] **F5 – Ein Spielstart startet Steam neu, das kostet 10–15 s** (auf beiden Macs, siehe F4 (a)). Steam übernimmt die
+- [x] (erledigt: live bestätigt am 22.11. (Eintrag „F5 live bestätigt“), in v0.3.5, geprüft 20.12.) **F5 – Ein Spielstart startet Steam neu, das kostet 10–15 s** (auf beiden Macs, siehe F4 (a)). Steam übernimmt die
   Umgebung des Spiels (D3DMetal, AVX, Rosetta-Bibliothek, msync) nur bei seinem Start (`Engine.prepareLaunchEnvironment`,
   Neustart in `LibraryModel`). Idee, nicht geprüft: Steam im Hintergrund gleich mit der Umgebung starten, die die meisten
   Spiele brauchen, und nur bei echten Abweichungen neu starten.
@@ -931,7 +2862,7 @@ daraus kommen in 0.3.4.
   0.3.2 DMG 2 / Zip 3; 0.3.1 DMG 2 / Zip 2; 1 Stern.
 - **Offen nach dem Release:**
   - [x] Landingpage und README: #46 und #47 gemergt und live angesehen; #48 „Geprüft auf dem Mac“ als eigene Seite mit Tab, ohne die „ehrlich“-Überschriften (main da92cae). Der Textdurchgang ist als #49 online (main 3bbadd0), live bei 1440, 900 und 390 px angesehen.
-  - [ ] Der Nutzer prüft nach dem Update auf dem neuen MacBook Pro (Liste oben); Fehler → 0.3.4.
+  - [x] (erledigt: 0.3.4 bis 0.3.7 sind erschienen, geprüft 20.12.) Der Nutzer prüft nach dem Update auf dem neuen MacBook Pro (Liste oben); Fehler → 0.3.4.
   - [x] `scripts/fetch-geforce-now.py` bekommt auf GitHub seit dem 20.11. HTTP 403, „Update game profiles“ ist rot,
     nächtlich und auf `main`. Ursache ansehen; kein Umgehen über einen fremden User-Agent.
     **22.11.:** Ursache: NVIDIA hat das Feld `apps` des GraphQL-Katalogs für anonyme Abfragen gesperrt (403
@@ -955,10 +2886,10 @@ daraus kommen in 0.3.4.
     `games.geforce.com` oder das Skript nennt. Lokaler Probelauf mit den echten übrigen Quellen: 747 Spiele, Prüfung
     des Workflows „ok“, 168 von 169 Links behalten. Der fehlende ist Overwatch, das in `mac.json` kein `notYet` mehr hat
     und deshalb keinen Link mehr bekommt; das wäre auch auf dem alten Weg so gewesen.
-  - [ ] Der Merge hat ein Grafik-Paket mit `dxmt-0.80-prepare-shaders.patch` und ein Controller-Paket gebaut. Vor einem
+  - [ ] (Release) Der Merge hat ein Grafik-Paket mit `dxmt-0.80-prepare-shaders.patch` und ein Controller-Paket gebaut. Vor einem
     Manifest-Eintrag: kurzer Test des Shader-Pakets (`ablauf.sh test`), dann Bot-PR #41 lesen, signieren, mergen.
-  - [ ] Bot-PRs #39–#41 und der neue für `pad-answer.exe`; Dependabot #21–#26.
-  - [ ] Sessions archivieren, sobald ihre Live-Punkte gesehen sind (Audit, Startrezept C, Laufwerk); ARM64-Entscheidungen.
+  - [x] Überholt, Stand oben unter „Release 0.4.0“. Bot-PRs #39–#41 und der neue für `pad-answer.exe`; Dependabot #21–#26.
+  - [x] (erledigt: Audit, Startrezept C und Laufwerk sind durch; ARM64: docs/ENTWURF-ARM64.md, geprüft 20.12.) Sessions archivieren, sobald ihre Live-Punkte gesehen sind (Audit, Startrezept C, Laufwerk); ARM64-Entscheidungen.
   - Arbeitszweig für 0.3.4: `claude/staging-034` von `main` (`5c9b068`), lokal.
 
 ## 0.3.3: Abschlussliste (15.11., auf Wunsch des Nutzers: „schau mal das wir alles zusammenhaben für den 0.3.3 release“)
@@ -977,7 +2908,8 @@ und überholt (kennt Schritt E, den Vorhang nach der Regel und das Laufwerk nich
   ein Hinweis je Laufwerk, dazu die Zeile mit Knopf für Läden, die auf Anmeldung oder Steam für Mac warten. Gebaut auf
   `claude/sad-nightingale-196da3`, Tests grün, nicht live gesehen (Live-Anleitung Teil B, B9–B11).
 - [x] Shader-Hinweis nur beim ersten Mal: Kette auf `bb80f7f` grün (121 Reihen, 281 pytest), noch nicht eingespielt.
-- [ ] Erlebnis-Audit E9, E10 (Board), E11: Entscheidungen des Nutzers.
+- [ ] (ansehen) Erlebnis-Audit. Entschieden am 25.12. (Heinzel, Thomas überließ ihm die Punkte): nach der Empfehlung. E9 (✕ auf dem Suchfeld öffnet die Tastatur) war
+  gebaut. E10 gebaut am 25.12.: ✕ auf einem laufenden Download öffnet die Downloads, die Leiste sagt „Downloads“. E11 (Lade-Kreis) erst messen, nach 0.4.0.
 - [x] Ehrliche Zeile für D3DMetal („none possible on D3DMetal“) in `LibraryModel.swift`/`GameLog`/Kommentar `Engine.swift`.
   **5.12.:** Seit 0.3.5 hält Nightforge das Limit auf D3DMetal selbst (`D3DMetalPace`), der Kommentar in `Engine.swift`
   sagt das schon. Ohne Limit bleibt dort nur ein Spiel mit Cheat-Schutz: Dessen Startzeile heißt jetzt „Frame limit
@@ -993,8 +2925,8 @@ und überholt (kennt Schritt E, den Vorhang nach der Regel und das Laufwerk nich
   Reparatur nötig, kein zweiter Anlauf (auch ABZU nicht), Overwatch randlos nach 12 s mit 40 / 40. Nicht gestartet:
   Hearthstone (Battle.net), Drawful 2 (Update stünde an), Dying Light (erster Start der anderen Fassung). Listen neu
   erzeugt: 21 „Start geprüft“ (593,5 GB), 0 im Spiel gemessen.
-- [ ] Koordinator allein: Ruhe im Leerlauf und Steam bei Bedarf am Protokoll einer Nacht.
-- [ ] Mit dem Nutzer: Overwatch im Vollbild (Hinweis, ein ⌘⇥, „Neu starten“ per Pad); Laufwerk Teil B auf dem Mac mini;
+- [ ] (ansehen) Koordinator allein: Ruhe im Leerlauf und Steam bei Bedarf am Protokoll einer Nacht.
+- [ ] (ansehen) Mit dem Nutzer: Overwatch im Vollbild (Hinweis, ein ⌘⇥, „Neu starten“ per Pad); Laufwerk Teil B auf dem Mac mini;
   ruhiger Ladescreen (13 Punkte); Lizenz beim ersten Start (GTA V); Touchpad als Zeiger; Spieler 1 und 2 (zwei Pads);
   Tastatur für den Controller (`PadKeyboardView` ist im Zweig – prüfen, ob sie an ist); Anmelden am Sofa (GOG per QR);
   Battle.net-Start; Einstellungen › Startseite; Fernseher. Was scheitert, wird ausgeschaltet oder wandert auf 0.3.4.
@@ -1006,13 +2938,9 @@ aus der Bibliothek herausführen (`ca716ab`), B3 jede Datei einer Bibliothek wur
 füllte ein Fehler die Liste des Problemberichts (`963f526`), B5 Test hält die Testschalter aus dem Release (`c2d4950`).
 - [x] S1 `ownAntiCheat` zählt in der Startschleife wie Anti-Cheat (`80a236b`), S2 der Vorhang sagt das Ende, wo kein
   Versuch mehr kommt (`148a67c`), W1 „Noch einmal von vorn“ vergisst das Gelernte (`9522227`): im Testzweig seit `389cb19`.
-- [ ] Entscheidungen des Nutzers: W3 (ein kleines eigenes Startfenster, das der Spieler schließt, gilt seit dem 15.11.
-  als Fehlstart und kommt bis zu zweimal wieder; **am 17.11. nach der Empfehlung gebaut, `e1f79e6`, siehe 3b – der
-  Nutzer kann es einzeln ablehnen**),
-  W4/W5 (übernommene Spiele vom Laufwerk prüft kein Laden; Steam zählt vor dem Besitz – für 0.3.4), W7
-  (`start-evidence.jsonl` ist immer an, bleibt auf dem Mac, wird nie gekürzt – in die Release-Notizen, Kürzen für
-  0.3.4), W8 (A für „Neu starten“ kommt im unsichtbaren Spiel an – live an Overwatch ansehen), W9 („Hinzufügen und
-  starten“ ist vorgewählt, zählt erst, wenn eine Wurzel in der Liste steht).
+- [ ] (später) Audit 0.3.3. Entschieden am 25.12. (Heinzel, Thomas überließ ihm die Punkte): nach der Empfehlung. W3 bleibt, wie seit `e1f79e6` gebaut. W4: Epic und GOG
+  prüfen ein übernommenes Spiel vor dem ersten Start einmal; W5: Steams Spiele zählen erst mit Besitz; W7: `start-evidence.jsonl` kürzen (steht in den Notizen von 0.3.3).
+  W8 (A für „Neu starten“ kommt im unsichtbaren Spiel an) an Overwatch ansehen. W9 zählt erst, wenn eine Wurzel in `WindowsRoots.onRequest` steht.
 
 **3b. Zweiter Audit vor der Live-Runde (17.11., der Nutzer: „kannst du vorm live prüfen nochmal einen kompletten audit
 machen und bugs suchen und beheben“; Bericht: Abschnitte „Zweite Runde“ und „Nachlese des Koordinators“ in
@@ -1043,7 +2971,8 @@ machen und bugs suchen und beheben“; Bericht: Abschnitte „Zweite Runde“ un
   eingespielte Datei ist die gebaute. Damit ist der Stand für die Live-Runde auf dem Mac.
 - Für die Live-Runde: in den echten Einstellungen steht kein Testschalter, kein Spiel hat etwas gelernt. Die Liste,
   worauf bei welchem Punkt zu achten ist, steht im Bericht unter „Für die Live-Runde“.
-- Weiter offen (nur beschrieben): Z2 Übernahme für Steam für Mac ohne Warteschlange (Vermutung), Z3 Laufwerk weg mitten
+- Z2 Übernahme für Steam für Mac (B3, erledigt auf `claude/backlog-b3-04`): `macTakeoverRunning` hält Hintergrundstarts zurück, ein Spielen wartet höchstens 45 s darauf; live nur mit externem Laufwerk zu sehen.
+- Weiter offen (nur beschrieben): Z3 Laufwerk weg mitten
   im Start (langer Vorhang, B führt heraus), N1 (Entscheidung des Nutzers).
 
 **3a. Frühere Fassung dieses Punktes:** Audit- und Testrunde über alles seit dem 8.11.: Start-Rezept und Schritt E, Laufwerk-Übernahme (fasst Steams
@@ -1060,12 +2989,12 @@ live prüfen oder ausschalten (Entscheidung des Nutzers).**
 Landingpage-Session), Version 0.3.3 in `Info.plist`, `docs/TESTABDECKUNG.md` nachziehen (zuletzt 37 % Zeilen).
 
 **5. Nur der Nutzer:**
-- [ ] OK zum Pushen des Zweigs (Sicherung, CI auf GitHub), zum PR nach `main` und zum Merge.
-- [ ] `scripts/sign-lists.sh main`: Die Profilliste hat neue Felder (`ownAntiCheat`, `fullscreenHint`).
-- [ ] Bot-PRs: #41 (graphics `-17` → `-18`: Inhalt klären, hängt an der DXMT-LGPL-Entscheidung), #40 Profile, #39
+- [x] (erledigt: v0.3.3 (5c9b0681) ist erschienen, geprüft 20.12.) OK zum Pushen des Zweigs (Sicherung, CI auf GitHub), zum PR nach `main` und zum Merge.
+- [x] (erledigt: v0.3.3 (5c9b0681) ist erschienen, geprüft 20.12.) `scripts/sign-lists.sh main`: Die Profilliste hat neue Felder (`ownAntiCheat`, `fullscreenHint`).
+- [x] Überholt, Stand oben unter „Release 0.4.0“. Bot-PRs: #41 (graphics `-17` → `-18`: Inhalt klären, hängt an der DXMT-LGPL-Entscheidung), #40 Profile, #39
   unity-play. Dependabot #21–#26 bleiben liegen.
-- [ ] Overwatchs deutschen Menüwortlaut für „Randloses Fenster“ im Spiel nachsehen.
-- [ ] Release signieren, Tag `v0.3.3`.
+- Overwatchs deutschen Menüwortlaut für „Randloses Fenster“ im Spiel nachsehen.
+- [x] (erledigt: v0.3.3 (5c9b0681) ist erschienen, geprüft 20.12.) Release signieren, Tag `v0.3.3`.
 
 **6. Danach:** Landingpage, Zahlen-Basis, `main` zurück in den Arbeitszweig, Sessions archivieren.
 
@@ -1117,20 +3046,20 @@ selbst auf dem Mac mini testen (frische Installation, Platte anstecken); vorher 
 **Ziel für den Start (der Nutzer, 15.11.):** Nightforge reagiert smart, behebt Fehlstarts selbst und vermittelt
 dem Spieler dabei, dass es aktiv an der Lösung arbeitet – „voller Problembehebung bei Fehlern automatisiert“.
 
-- [ ] Jede Abhilfe aus Schritt E braucht einen verlässlichen Weg, sie live auszulösen (Fehler gezielt einbauen),
+- [ ] (später) Jede Abhilfe aus Schritt E braucht einen verlässlichen Weg, sie live auszulösen (Fehler gezielt einbauen),
   damit sie nicht nur durch Tests gedeckt ist.
-- [ ] Der Vorhang zeigt die Arbeit (Board in Auftrag); Fehlerfenster des Spiels kommen nicht vor den Spieler.
-- [ ] Fehlstarts, die keine Regel kennt, sammeln und daraus Regeln machen (Diagnosetabelle wächst mit jedem Fall).
+- [x] (erledigt: Vorhang B und die Regel sind gebaut, live gesehen am 15.11., geprüft 20.12.) Der Vorhang zeigt die Arbeit (Board in Auftrag); Fehlerfenster des Spiels kommen nicht vor den Spieler.
+- [ ] (später) Fehlstarts, die keine Regel kennt, sammeln und daraus Regeln machen (Diagnosetabelle wächst mit jedem Fall).
 
 **Gezielte Live-Prüfung von Schritt E, 15.11., 00:36–00:43 (Bericht `GameTests/2026-11-15-0037`, Protokoll im
 Notizordner `closer-look/live-2026-11-15-schritt-e-gezielt.log`): die neuen Wirkungen waren nicht zu sehen.**
 
-- [ ] **E3 nicht gesehen:** It Takes Two mit dem Testprofil (`physxupdateloader`, `physxupdateloader64` =
+- [ ] (später) **E3 nicht gesehen:** It Takes Two mit dem Testprofil (`physxupdateloader`, `physxupdateloader64` =
   `native,builtin`, so auch im Rezept der Evidenz) stürzte nicht ab: Bild nach 61 s. Der Absturz vom 10.11. lässt
   sich so nicht mehr auslösen (Vermutung: nvapi64 ist seit dem 7.11. aus). Es braucht einen anderen Auslöser.
-- [ ] **E4 nicht gesehen:** trotz anderem Rezept stand `known` an der `started`-Zeile, die Zeile „its way was proven
+- [ ] (später) **E4 nicht gesehen:** trotz anderem Rezept stand `known` an der `started`-Zeile, die Zeile „its way was proven
   with another recipe“ kam nicht (der Zustand trug wohl noch kein Rezept: der Start davor lief nur 40 s).
-- [ ] **E5, Fehlerfenster, nicht gesehen:** Alan Wake von Hand auf D3DMetal zeigte die Box (`trace:msgbox` mit dem
+- [x] (erledigt: live belegt am 15.11. 15:54, geprüft 20.12.) **E5, Fehlerfenster, nicht gesehen:** Alan Wake von Hand auf D3DMetal zeigte die Box (`trace:msgbox` mit dem
   Text steht im Protokoll), der Spieletest brach aber mit „dialog on d3dmetal“ ab, bevor der Start endete: keine
   Diagnosezeile, keine Evidenz. Der Nutzer sah die Box. Zu prüfen ist das mit einem normalen Start über „Spielen“.
 - Zurückgestellt: Profil (git), Zustand beider Spiele aus der Sicherung, 2 Evidenzzeilen herausgenommen, sauberer
@@ -1151,7 +3080,7 @@ DirectX 12 …“, am Launcher-Fenster vorbei mit `-nolauncher`, Bild nach 19 s)
 - **Nicht gesehen:** E2 (fehlende Laufzeit, Hogwarts ohne Profil), E3 (It Takes Two mit Testprofil), E4 (anderes
   Rezept), E6 (Blick für den bewährten Weg), ein Start auf DXVK (The Forest ist gelöscht, OxyRail bräuchte ein
   Update). Anleitung: Notizordner `closer-look/live-pruefung-schritt-e.md`.
-- [ ] **ABZU braucht zum dritten Mal in Folge zwei Anläufe** (14.11. 20:14, 15.11. 00:24; am 14.11. 18:43 nicht).
+- [x] (erledigt: 15.11. 21:03: 21 von 21 ohne zweiten Anlauf, 389cb19, geprüft 20.12.) **ABZU braucht zum dritten Mal in Folge zwei Anläufe** (14.11. 20:14, 15.11. 00:24; am 14.11. 18:43 nicht).
   Mit den Kanälen jetzt lesbar: Der erste Anlauf endet still, ohne Fehlerzeile, nach dem Laden von
   `explorerframe.dll` (101 Bibliotheken); der zweite lädt danach `cryptnet.dll`, `rtworkq`, `mfplat`,
   `mfreadwrite`, `XAudio2_7`, `mmdevapi` und die Vorbis-Bibliotheken (112). Es greift der alte Zweig „ended in
@@ -1169,17 +3098,17 @@ Die zwei Oberflächen von E6 (Frage zur Wurzel, Vorhangzeile) warten auf ihr Boa
 **Neuinstallation und ein Laufwerk mit Spielen (Frage des Nutzers, 15.11.; aus dem Code gelesen, nicht live
 probiert):** Nightforge übernimmt die Spiele auf dem Laufwerk nicht von selbst.
 
-- [ ] **Steam (Windows):** Installiert ist, was in Steams `libraryfolders.vdf` steht (`LibraryScanner.libraryFolders`,
+- [x] (erledigt: 44a33fb5, DriveTakeover (claude/sad-nightingale-196da3), geprüft 20.12.) **Steam (Windows):** Installiert ist, was in Steams `libraryfolders.vdf` steht (`LibraryScanner.libraryFolders`,
   `Library.swift`). Die Liste einer frischen Installation kennt die Bibliothek auf dem Laufwerk nicht.
   `SteamLibraries.ensure` trägt sie mit den Spielen ein, die schon dort liegen – wird aber nur beim Laden oder
   Verschieben auf das Laufwerk gerufen (`DriveMoves.swift`). `watchDrives` lädt beim Anstecken nur neu. Folge:
   Alle Steam-Spiele des Laufwerks stehen als „nicht installiert“ da, bis der Spieler irgendein Steam-Spiel auf
   dieses Laufwerk lädt; dann kommen alle zurück, ohne neu zu laden (`requestDownload` lässt ein vorhandenes
   Manifest stehen). Steam für Mac ebenso über seine eigene Liste.
-- [ ] **Epic:** Installiert ist, was in legendarys `installed.json` in Nightforges Daten steht; nach der
+- [x] (erledigt: 44a33fb5, DriveTakeover (claude/sad-nightingale-196da3), geprüft 20.12.) **Epic:** Installiert ist, was in legendarys `installed.json` in Nightforges Daten steht; nach der
   Neuinstallation leer. Nichts ruft `legendary import`. Lädt der Spieler das Spiel erneut auf das Laufwerk,
   geht `legendary install --base-path` in den vorhandenen Ordner (ungeprüft: vermutlich lädt es alles neu).
-- [ ] **GOG:** Nightforges eigene `GOG/installed.json`; nach der Neuinstallation leer, nichts liest die Ordner.
+- [x] (erledigt: 44a33fb5, DriveTakeover (claude/sad-nightingale-196da3), geprüft 20.12.) **GOG:** Nightforges eigene `GOG/installed.json`; nach der Neuinstallation leer, nichts liest die Ordner.
 - In Einstellungen › Speicher steht das Laufwerk mit seinem Balken, aber ohne Spiele.
 - Vorschlag (eigene Session, Karte gestellt): ein Laufwerk mit „Nightforge Games“ beim Anstecken und beim Start
   wiedererkennen und übernehmen, je Laden, ohne neu zu laden; Hinweis an den Spieler erst als Board.
@@ -1213,10 +3142,10 @@ Anleitung für die Live-Prüfung: `docs/LIVETEST-LAUFWERK.md`. Board: https://cl
   Spiel: der Dialog nennt das erste Mac-Spiel des Laufwerks), mit Pad-Fokus. Der Dialog „Laufwerk vergessen“ sagt nicht
   mehr „gilt als neues Laufwerk“, sondern dass die Spiele ohne Download wiederkommen. Nicht live: ob das Blatt von
   Steam für Mac nach dem Schließen der Einstellungen (400 ms) sicher erscheint.
-- [ ] **Live prüfen** nach `docs/LIVETEST-LAUFWERK.md`: Teil A im leeren HOME mit einem Disk-Image (dort sieht die
+- [ ] (ansehen) **Live prüfen** nach `docs/LIVETEST-LAUFWERK.md`: Teil A im leeren HOME mit einem Disk-Image (dort sieht die
   Übernahme nur Disk-Images an, nie ein echtes Laufwerk); Teil B der echte Fall über „Laufwerk vergessen“ – ändert
   Nightforges echte Listen, also die Entscheidung des Nutzers.
-- [ ] **Offen, gelesen und nicht belegt:** (1) Epic trägt nach dem Import den neuesten Stand ein, auch wenn die
+- [ ] (später) **Offen, gelesen und nicht belegt:** (1) Epic trägt nach dem Import den neuesten Stand ein, auch wenn die
   Dateien älter sind, und merkt das Spiel zur Prüfung vor; ob Nightforges „Aktualisieren & Spielen“ damit richtig
   umgeht, ist nicht gelaufen. (2) Ein Epic-Download, dem unter 5 % fehlen, gilt nach dem Import als installiert.
   (3) GOG: gogdl fehlt nach der Übernahme das gespeicherte Manifest; das nächste Update lädt vermutlich alles.
@@ -1231,11 +3160,11 @@ leistung im spiel“ – die FPS-Werte des Spieletests (Vorspann, Menü) belegen
 Leistungswert ist nur einer, der beim Spielen gemessen wurde. Zum Mitschreiben beim normalen Spielen: „ja aber
 nur für unsere tests. im fertigen build soll kein tracking laufen“.
 
-- [ ] **Messen beim Spielen, nur als Testschalter** (Auftrag an die Läuft-Liste-Session, nach der sample-Regel):
+- [x] (erledigt: 3c4981c und fed6e700, gameTest.measurePlay, geprüft 20.12.) **Messen beim Spielen, nur als Testschalter** (Auftrag an die Läuft-Liste-Session, nach der sample-Regel):
   versteckter Schalter in den Defaults, ohne ihn schreibt kein Start etwas mit (Test), nichts verlässt den Mac;
   Leser für eine normale Spielsitzung, der Anfang bleibt weg (Regel als Vorschlag); WineD3D über Wines
   fps-Kanal. Zeilen in `LibraryModel.swift`/`Engine.swift` kommen als Patch nach Teil 2 von Schritt E.
-- [ ] **Listen umstellen:** Werte des Spieletests unter „Start geprüft“, nicht öffentlich als FPS; Abhakliste mit
+- [x] (erledigt: ce7647c, scripts/laeuft-liste.py trennt „Start geprüft“ und „im Spiel gemessen“, geprüft 20.12.) **Listen umstellen:** Werte des Spieletests unter „Start geprüft“, nicht öffentlich als FPS; Abhakliste mit
   zwei getrennten Aussagen („Start geprüft“, „im Spiel gemessen“). Die Landingpage bekommt FPS nur aus Messungen
   beim Spielen.
 - Der Nutzer löscht acht Spiele schon jetzt, wenn ihm „startet sauber“ genügt (Guardians, Just Cause 4, Control,
@@ -1431,7 +3360,7 @@ Grund: Von vier neuen Spielen am Testabend kam keines beim ersten Mal ins Spiel.
     aus dem Programm, er geht bei jedem Start mit (kein eigener Weg). Danach lief es im Fenster 1280×720: Das Spiel hatte
     beim ersten Start selbst `Fullscreen=0` in `HKCU\Software\Eidos Montreal\Guardians of the Galaxy` geschrieben.
     `GameResolution.screenKeys` macht solche Schlüssel (Eidos Montreal, Crystal Dynamics, Square Enix) beim ersten Mal
-    Vollbild in Bildschirmgröße; danach bleibt ein Fenster das des Spielers (`resolutionScreenKeysFitted`).
+    Vollbild in Bildschirmgröße; danach bleibt ein Fenster das des Spielers (`resolutionScreenKeysFitted`). Seit 22.12. erst nach einem Bild (`resolutionScreens`).
   - Hogwarts Legacy: Unreals Treiber-Warnung kam trotz `r.WarnOfBadDrivers=0`: Das stand nur im Spielordner, Hogwarts
     liest `AppData/Local/HogwartsLegacy/Saved/Config/WindowsNoEditor`, und sein Programm heißt nicht `-Shipping`.
     `Engine.unrealUserConfigs` schreibt jetzt auch dorthin (vor dem ersten Start beide Ordner).
@@ -1574,23 +3503,29 @@ Offen: Live-Test; `+loaddll` beim ersten Start (braucht bei Steam einen Neustart
 
 ## Rosetta und macOS 28
 
-Plan und Stand in `docs/ENTWURF-ARM64.md`. Maßgeblich ist dort **Abschnitt 9, „Stand November 2026“** (21.11., nach
-staging geholt am 23.11., was seitdem überholt ist, steht dort als **[überholt 23.11.]**):
+Plan und Stand in `docs/ENTWURF-ARM64.md`. Maßgeblich ist dort **Abschnitt 10, „Stand Dezember 2026“** (23.12.). Er
+gilt vor Abschnitt 9 vom 21.11.; die Umbauliste in 9.5 und der Prototyp in 9.3 gelten weiter, soweit Abschnitt 10
+nichts anderes sagt.
 
-- **Es geht ohne Rosetta.** Ein fertiges ARM64-Wine mit FEX, DXMT, vkd3d-proton und Windows-Steam gibt es zum Einbetten
-  (mach9, signiert und notarisiert). Wine selbst hat die Patches am 18.11. eingereicht (Merge-Request 12716).
-- **Die Berechtigung** braucht ein bezahltes Apple-Entwicklerkonto (99 US-Dollar im Jahr) oder einen fremden, schon
-  signierten Loader. Ein kostenloses Konto bekommt sie nicht.
-- **Prototyp halb fertig** (Zweig `claude/vibrant-meninsky-0f7097`, `tests/arm64/fex-proto.sh`, nicht in staging): Die
-  Rosetta-Seite ist gemessen. Die FEX-Seite muss der Nutzer starten, die Sitzung durfte kein geladenes Programm
-  ausführen: `tests/arm64/fex-proto.sh fex build/arm64/mach9-0.4.0/wine`, dann `tests/arm64/fex-proto.sh table` (9.3).
-- **Plan:** Meilensteine M0 bis M6 (macOS-28-Beta, Juni 2027) in 9.4, die Umbauliste in 9.5. M0 kommt nach den
-  Engine-Punkten 1–4 der Roadmap 0.4.
-- **Entscheidungen des Nutzers** in 9.7, zuerst: den FEX-Lauf starten, fremder Loader oder eigenes Konto, LGPL-Teile aus
-  fremdem Bau, was bei Direct3D 12 wegfallen darf.
+- **Es geht ohne Rosetta, und die Teile kommen jetzt aus Upstream.** Wines Merge-Request 12716 ist seit dem 26.11.
+  gemergt (Wine 11.23, Wine 12.0 bei rc3), DXMT 0.81 liefert die ARM64-Dateien selbst. Das fertige Paket zum Einbetten
+  (mach9) ist bei 0.8.1 und verlangt macOS 27.
+- **Die Berechtigung** braucht weiter ein bezahltes Apple-Entwicklerkonto (99 US-Dollar im Jahr) oder einen fremden,
+  schon signierten Loader.
+- **Gemeldet, nicht bestätigt:** Apples Toolkit 4.0 beta 4 soll D3DMetal für arm64 enthalten. Auf dem Mac liegt beta 3;
+  Nightforges Import würde beta 4 heute ablehnen (10.2 h).
+- **Empfehlung (10.3):** mach9 als verborgene Test-Engine für die ersten Spiele, eigener Loader mit bezahltem Konto als
+  Ziel für macOS 28, Entscheidung bis März 2027. Nicht warten.
+- [ ] (später) **M0-A bauen (10.5):** die Engine als Wert im Code, fünf Schritte ohne Verhaltensänderung, mit der Abnahme aus
+  10.5. Braucht keine Entscheidung.
+- [ ] (später) **M0-B (10.5):** `tests/arm64/fex-proto.sh` vom Zweig `claude/vibrant-meninsky-0f7097` holen und für mach9 0.8.1
+  anpassen, dazu ein Skript, das ein eingehängtes Toolkit-Abbild liest. Den FEX-Lauf startet der Nutzer.
+- [ ] (Thomas) **Vor 0.4.0 ist nichts davon nötig.** Geprüft am 25.12.: Die Liste ist nicht vom Juli, 10.7 stammt vom 23.12. und gilt. Bei ihm bleiben, der Reihe nach:
+  den FEX-Lauf starten, das Toolkit 4.0 beta 4 laden, M0 freigeben. Danach: Apple Developer Program oder fremder Loader, LGPL-Teile aus fremdem Bau, der Weg für Direct3D
+  12. Fällig bis März 2027 (10.3).
 
-Die Vorarbeit vom 8.11. (Abschnitt 6) ist im Testzweig. Die Beobachtungsliste in Abschnitt 8 hat den Stand vom 21.11.
-und ist monatlich fortzuschreiben.
+Die Beobachtungsliste in Abschnitt 8 hat den Stand vom 23.12. und ist monatlich fortzuschreiben. Die Vorarbeit vom
+8.11. (Abschnitt 6) ist im Testzweig.
 
 ## Nächster Release (0.3.0)
 
@@ -1663,7 +3598,6 @@ Seit v0.2.0 (25.10., a4a57a0) sind über 340 Commits dazugekommen, alle auf dem 
   - [x] Danach das Beta-Release `d3dmetal-4.0b3` samt Tag löschen (Nutzer, 1.11.: „entfernen wir es“; gelöscht am 23.11.2026
     mit seinem Ja, Release und Tag geben 404). Erst dann, denn
     `main` (0.2.0) lädt D3DMetal bis zum Release noch von dort.
-  - Danach die zurückgehaltenen Dependabot-PRs #21–#26 prüfen (sie warten auf einen Release- oder Grafik-Build).
 
 ## Erledigt in der Nacht 7./8.11. (staging-032, nicht gepusht)
 
@@ -2160,6 +4094,39 @@ Eigene Unix-Module über die gepinnte Runtime 4.7.3, nach dem Vorbild von `gamep
   `engine/` ohnehin passiert.
 - **Live prüfen, sobald das Release da ist:** Steam-Anmeldung, ein DX12-Spiel auf D3DMetal (Wukong), ein DXMT-Spiel, ein
   32-Bit-Spiel, Overwatch. Dazu ein 5.1/7.1-Spiel am DENON, einmal mit „7.1 Wide“ und einmal mit Stereo: Ist der Hall weg?
+- [x] **Ton folgt dem Gerätewechsel, kein Heißlaufen ohne wineserver (7.12., `claude/ohne-live-0712-04`):**
+  `winecx-winecoreaudio-follow-default.patch` und `winecx-ntdll-msync-server-gone.patch` (0005 und 0007 aus
+  dappermint/winecx-gptk, LGPL). An 0005 eine Änderung: Der Zuhörer läuft auf einem Thread, den Wine nicht kennt; eine
+  Wine-Meldung von dort (etwa ein `FIXME` zur Lautsprecheranordnung) hätte das Spiel beendet. Lokal gebaut (ntdll.so,
+  winecoreaudio.so), exportierte Symbole, Bibliotheken und rpaths wie beim Original. Nicht unter Wine ausgeführt.
+- [x] (erledigt: enginefix-winecx4.7.3-4 steht im Manifest, geprüft 20.12.) Zweig pushen (Sache des Nutzers): `enginefix.yml` baut und prüft; veröffentlicht wird erst von `main`, danach Bot-PR der
+  Komponentenliste und Signieren.
+- [ ] **7.1 am AV-Receiver: Windows-Spiele bekommen die falsche Anordnung (23.12., TV-Runde, God of War Ragnarök):**
+  Das Spiel bietet Surround an, am DENON kommt laut Thomas nur Stereo an.
+  - Gelesen, ohne etwas zu ändern: macOS sendet 8 Kanäle, 48 kHz, 24 Bit, Anordnung L R LFE C Ls Rs Rls Rrs (echtes 7.1
+    mit hinteren Lautsprechern). Wines `ca_channel_layout_to_channel_mask` kennt Rls und Rrs (Labels 33 und 34) nicht,
+    lässt sie weg und rundet auf 8 Kanäle mit Maske 0xFF, das alte „7.1 wide“. So steht es in `system.reg`.
+  - Vermutung, nicht belegt: Die Tontechnik des Spiels kennt 0xFF nicht und fällt auf Stereo zurück.
+  - Patch `engine/patches/winecx-winecoreaudio-home-theater-71.patch`, am 23.12. lokal gebaut (`scripts/build-enginefix.sh`
+    gegen die Originale der Runtime: Bibliotheken, rpaths und Symbole gleich), noch in keinem Spiel gehört. Mit hinterem
+    Paar werden Ls und Rs die seitlichen Lautsprecher, die Maske ist 0x63F. Ströme mit seitlichen Lautsprechern bekommen
+    CoreAudios Anordnung `WAVE_7_1` oder `MPEG_5_1_A`. 5.1 seitlich (0x60F) geht auf ein 5.1-Gerät ohne Mischer. Gezählt
+    werden nur Kanäle mit Lautsprecher: acht Kanäle, auf 5.1 oder Stereo gestellt, gelten als 5.1 oder Stereo.
+  - Thomas hat 5.1 und zwei Deckenlautsprecher. Er hat den DENON am 23.12. auf 6 Kanäle und „5.1 Surround“ gestellt; macOS
+    meldet dann L R LFE C Ls Rs, Wine macht daraus auch ohne den Patch richtiges 5.1 (0x3F).
+  - Nach dem Bau prüfen: SpatialMixer und HALOutput nehmen `WAVE_7_1` an (kleine Probe), jeder Kanal kommt aus dem
+    richtigen Lautsprecher, 5.1-Ton landet nicht nur vorne. Hören kann das nur Thomas.
+  - **Wines Mischer (23.12., offline nachgerechnet):** Passt das Format des Spiels nicht zum Gerät, legte er alles auf die zwei vorderen
+    Lautsprecher, auch Mitte und Surround, und ließ den Tiefton weg. Der Patch stellt ihn für mehr als zwei Lautsprecher um; mit gebaut,
+    noch in keinem Spiel gehört.
+  - [x] **Stimme vorne rechts statt aus der Mitte (Thomas, 23.12., God of War, 5.1):** weder Nightforge noch Wine. Der Mac führte die sechs Kanäle des
+        DENON als L R LFE C Ls Rs; in Wirklichkeit kommen sie als Ls Rs L R LFE C heraus. Kanal 4 galt als Mitte und ist vorne rechts. Thomas
+        hat die Lautsprecher im Audio-MIDI-Setup („Lautsprecher konfigurieren“) richtig zugeordnet, seitdem stimmt der Ton. Wine meldet weiter 0x3F,
+        Apples Umrechner setzt alle sechs auf die neuen Plätze (offline gerechnet). Merken für ähnliche Meldungen: zuerst dort jeden Lautsprecher
+        anklicken. Das Format eines Spiels steht im macOS-Protokoll (`log show`, Subsystem `com.apple.coreaudio`).
+  - Auslieferung wie jede Änderung am `enginefix` (LGPL): erst mit Thomas' Ja.
+- [ ] (ansehen) Live (`docs/LIVETEST-0.3.7.md`): im laufenden Spiel Kopfhörer verbinden und trennen, in einem 64-Bit-Spiel auf
+  D3DMetal und einem DXMT-Spiel; danach Steam beenden und prüfen, dass kein Wine-Prozess mit voller Last zurückbleibt.
 
 ### Engine-Tests (versteckte Schalter, ohne Knopf in der App)
 
@@ -2279,7 +4246,7 @@ Gelesen einmal pro App-Start, also danach Nightforge neu starten. Nur setzen, we
     zusätzlich `r.WarnOfBadDrivers=0` in `[SystemSettings]` der `Saved/Config/Windows/Engine.ini` (Unreals eigener
     Schalter, steht im Programm), und `GameProcesses.question` nimmt Ebene 21 als Frage: Kommt die Warnung doch, geht der
     Vorhang darunter. Live prüfen: Wukong-Benchmark startet ohne Warnung mit Bild.
-- **MTL_HUD** erscheint unter D3DMetal 4.0 nicht (Metal-4-Backend?).
+- **MTL_HUD** erscheint unter D3DMetal 4.0b3 doch (24.12., macOS 27.3): „D3D12 (Metal 4)“ in God of War, Hogwarts und Wukong. Die ältere Notiz galt für macOS 26.
 - **Import von Apples Toolkit (Audit M4, 3.11.):** Apple signiert nur `D3DMetal.framework` und `libd3dshared.dylib`,
   weder die Windows-DLLs noch die DMGs (geprüft an `Game_Porting_Toolkit_4.0_beta_3.dmg` und der Evaluation-DMG darin:
   „not signed at all“). Deshalb nimmt der Import nur die DLLs, deren SHA-256 in `D3DMetalSupply.windowsFiles` steht
@@ -2668,6 +4635,16 @@ Gebaut und getestet (`tests/GameMenuTest`), aber noch nie live gesehen. Die Akti
   - **Größe nach dem Live-Test (8.11., „ein wenig zu groß für Full HD und auf dem Mac dann sowieso“):** `OverlayMetrics` rechnet jetzt nach Sitzplatz (`OverlaySeat`, Fernseher aus `GameDisplay.isTV`) und nach Punkten; Regeln in `tests/GameOverlayTest`, Bilder im Notizordner. **Live prüfen:** MacBook und Full-HD-Fernseher, dazu der 4K-Fernseher, sobald er da ist: mit 1920×1080 Punkten wie Full HD, mit 3840×2160 Punkten gleicher Anteil am Bild. Ein Fernseher ohne bekannten Namen und ohne Größe zählt als Schreibtisch und bekäme die kleine Karte.
   - **Stille Eingabe, gebaut, noch nicht bei Spielern** (Nutzer 8.11. „Ja, bauen“; `engine/patches/winebus-winecx-pad-silence.patch`, `PadSilence.swift`, `tests/PadSilenceTest`): Solange das Overlay offen ist, meldet unser Wine-Treiber dem Spiel einen ruhenden Pad. Nur in `winedevice.exe`, nichts im Spiel. Ohne Nightforges Bitte tut der Patch nichts. **Frist:** Nightforge schreibt eine Ablaufzeit (5 s) und erneuert sie alle 2 s auf dem Haupt-Thread; hängt oder stürzt es ab, hat der Spieler den Pad nach spätestens 5 s wieder. Der Treiber antwortet, nur dann läuft ein reines Online-Spiel weiter, sonst wird angehalten wie bisher. Lokal gebaut mit `scripts/build-winebus-local.sh <ref>`, Ergebnis in `~/Library/Caches/nightforge-winebus-build/out/<ref>/winebus.so`. Für Spieler fehlt noch ein Lauf von `gamepad.yml` und der neue Eintrag in `components/manifest.json`, **erst nach dem Live-Test**. Nur winecx, Wine 11.18 hat den Patch nicht (dort: keine Antwort, also Anhalten). Spielernummern und Stufe 2 folgen.
   - **Live prüfen, stille Eingabe:** Vorbereiten: Spiele und Steam beenden, den gebauten `winebus.so` nach `~/Library/Application Support/Nightforge/Components/winecx/4.7.3/Libraries/Wine/lib/wine/x86_64-unix/winebus.so` kopieren (Rückweg: die Datei aus `Components/gamepad/4.7.3-15/…/x86_64-unix/`), Steam neu starten. (a) Windows-Spiel, Overlay offen: Figur reagiert nicht, nach dem Schließen keine Geisterdrücke, keine Meldung „Controller getrennt“. `notifyutil -g io.github.lordhayne.nightforge.pad-silence` zeigt eine Zahl, geschlossen 0. (b) Reines Online-Spiel (Overwatch): `wine.log` sagt „the pad driver answered: it runs on“, das Overlay „Läuft weiter“, die Figur bewegt sich nicht, die Verbindung bleibt. (c) Sicherung: Nightforge bei offenem Overlay mit `kill -9` beenden, der Pad geht nach höchstens 5 s wieder (ein angehaltenes Spiel läuft erst beim nächsten Nightforge-Start weiter, wie bisher); dasselbe mit `kill -STOP`, danach `kill -CONT`. (d) Rumble im Moment des Öffnens, Spiel mit Steam Input, zweiter Pad eingeschaltet während der Sperre. (e) Ohne den neuen `winebus.so`: Spiel wird angehalten wie vorher, kein Fehler. (f) Mac-Version: `notifyutil` bleibt bei 0.
+  - **Gebaut, Glasblatt-Leiste** (Wahl des Nutzers 23.11., Board `docs/entwuerfe/overlay-varianten-04/index.html`, Zweig
+    `claude/overlay-glasblatt-04`, noch nicht gemergt, nicht live gesehen): Leiste rechts über die ganze Höhe, etwa ein Drittel
+    der Breite, getöntes Glas ohne Unschärfe (`Glass.leaf`), Lichtnaht an der Kante als eigene Core-Animation-Ebene
+    (`OverlaySeam.swift`), Karten für Lautstärke des Macs, Bildrate (ab dem nächsten Start), Bildschirmfoto und Download.
+    **Live prüfen:** (a) Aussehen am MacBook und am Fernseher, Lesbarkeit aus 3 m, die Naht läuft und steht bei „Bewegung
+    reduzieren“ still. (b) Kosten: Metal-HUD oder `powermetrics` bei offenem Overlay über einem Online-Spiel, das weiterläuft
+    (Overwatch), mit und ohne Naht. (c) Lautstärke mit dem Pad am MacBook, am AV-Receiver über HDMI (dort wird die Karte
+    erwartungsgemäß fehlen). (d) Bildrate wählen, Spiel neu starten: `wine.log` nennt die neue Grenze, die Spieloptionen
+    zeigen „Eigene“. (e) Foto mit und ohne „Bildschirmaufnahme“: Datei im Bildschirmfoto-Ordner, ohne Erlaubnis nur der
+    Satz, keine Abfrage von macOS. (f) Download-Karte während eines Steam-Downloads.
   - **Live prüfen:** (1) L3 + R3 am Fernseher und am MacBook: Leiste rechts, aus 3 m lesbar, Spiel links sichtbar, nicht abgedunkelt. (2) The Forest und ein Unreal-Spiel: minimieren sich beim Öffnen nicht. (3) A und B auf „Weiterspielen“ und erneutes Halten: Das Spiel sieht keine Taste; in `wine.log` steht „the fingers off the pad after … ms“; **immer 1000 ms** hieße, GameController meldet das Loslassen im Hintergrund nicht. (4) Windows-Spiel: Figur steht, Ton pausiert, nach dem Weiterspielen keine Geisterdrücke. (5) Eine Mac-Version (derzeit keine installiert): steht, und kommt nach dem Weiterspielen ein Stau an Eingaben? (6) Reine Online-Spiele: auf dem Mac läuft es weiter und der Satz steht da; unter Windows, wie lange trägt die Verbindung die Pause (Overwatch)? (7) Maus: Die Knöpfe lassen sich klicken, obwohl das Panel keine Tasten nimmt. (8) Zeiger verschwindet wie bisher. (9) Akku von DualSense und Xbox stimmt im Spiel. (10) Sitzungszeit passt auch bei Spielen mit eigenem Launcher. (11) „Startet nicht?“, der Ausweg vom Vorhang (`.stuck`) und Beenden wie bisher, auch Spiel neu starten bei später verbundenem Controller. (12) Spiel wechselt den Bildschirmmodus (ABZU): Leiste zieht mit.
 - **Zwei Controller, lokaler Koop mit Split-Screen** (Nutzer, 29.10.): ungeprüft. Erwartet wird:
   - Windows-Spiele: winebus/SDL gibt jeden Pad als eigenen Xbox-360-Pad weiter (XInput-Plätze 1–4).
@@ -2697,6 +4674,17 @@ Gebaut und getestet (`tests/GameMenuTest`), aber noch nie live gesehen. Die Akti
   - Sprachsuche über das Mac-Mikrofon (Taste halten und Spielnamen sagen, `SFSpeechRecognizer`): bequem, braucht aber
     eine Freigabe von macOS. Eher später.
   - Empfehlung: Buchstaben-Sprung und Bildschirmtastatur zusammen, Sprache später.
+  - **Buchstaben-Sprung gebaut am 8.12.** (`claude/plan04-0712-04`, `LetterJump.swift`, `tests/LetterJumpTest`): In der
+    Bibliothek bei Sortierung „Name“ **R3 halten** (rechter Stick drücken), dann Steuerkreuz oder linker Stick: ↑/← zum
+    vorigen, ↓/→ zum nächsten Anfangsbuchstaben, gehalten geht es weiter. Am rechten Rand steht solange die Leiste
+    „# A–Z“, der eigene Buchstabe in der Akzentfarbe, Buchstaben ohne Spiel blass (sie werden übersprungen). Die
+    Hinweisleiste nennt „R3 Halten: A–Z“. Nicht bei einer Suche oder anderer Sortierung. R3 war allein frei (nur L3 + R3
+    öffnet das Overlay); kommt L3 dazu, verschwindet die Leiste.
+    - **Offene Wahl:** „The Forest“ steht unter T, weil das Raster so sortiert. „The“ zu überlesen hieße, auch die
+      Sortierung zu ändern.
+    - **Live prüfen:** (1) R3 halten geht am DualSense bequem, der rechte Stick scrollt dabei nicht. (2) Leiste im Fenster
+      und am Fernseher gut lesbar, verdeckt keine Cover störend. (3) Hinweisleiste im kleinen Fenster nicht zu voll.
+      (4) L3 + R3 öffnet im Spiel weiter das Overlay.
 
 ## Darstellung und Leistung
 
@@ -2718,15 +4706,15 @@ Gebaut und getestet (`tests/GameMenuTest`), aber noch nie live gesehen. Die Akti
     die Größenangaben und liest nur den einen Eintrag.
 - **MetalFX im Vulkan-Layer** (Retina für Vulkan-Spiele, PR #1): Die Metal-Seite ist geprüft, in einem Spiel noch nicht.
 - **MoltenVK 1.4.2** (PR #1) ist in keinem Spiel getestet. 1.4.0 scheiterte an Shadern von No Man's Sky.
-- **D3DM_MAX_FPS** wirkt jetzt über Steams Start-Umgebung. Prüfen, ob die gelernte Bildratengrenze
-  (FramePacing) auch für D3DMetal-Spiele greift. Für DXMT arbeitet sie: OxyRail schreibt seine Bildrate ins
-  Log, hält 60 und bleibt deshalb bei 60 (28.10.). Ein Spiel, das 60 nicht hält, ist noch nicht durchgelaufen
+- **Bildratengrenze auf D3DMetal:** Das Limit steht seit 20.12. in der Erlaubnisdatei, nicht mehr in Steams Umgebung; die Datei wird beim Start von Nightforge und nach dem Ende der gestarteten Spiele gelöscht (Starts an Nightforge vorbei: kein Limit). Ob die gelernte Grenze
+  (FramePacing) auch für D3DMetal-Spiele greift, prüft Block F2 in `docs/LIVETEST-0.4.md` (gebaut auf
+  `claude/nachtpaket-04`). Für DXMT arbeitet sie: OxyRail schreibt seine Bildrate ins Log, hält 60 und bleibt deshalb bei 60 (28.10.). Ein Spiel, das 60 nicht hält, ist noch nicht durchgelaufen
   (es braucht mindestens drei volle Spielminuten am Stück, bevor das Limit auf 40 geht).
 - **Automatik nach Hardware im Spiel prüfen** (`Hardware.swift`, PR #31): Nur mit Tests geprüft.
   An einem externen Monitor ohne Retina muss MetalFX in den Optionen „Automatisch (Aus)“ zeigen, das Spiel ohne
   Hochskalieren starten (im Log keine `MetalFX`-Zeile bzw. kein `metalSpatialUpscale` in `dxmt.conf`) und am
   MacBook-Bildschirm wieder mit. Im Stromsparmodus muss das Bildraten-Limit bei 40 (120 Hz) starten und die
-  gelernte Grenze für normales Spielen unverändert bleiben (`framePacing.*` mit `"lowPower":true` getrennt).
+  gelernte Grenze für normales Spielen unverändert bleiben (eigener Platz `framePacing.<Spiel>.lowPower`, seit 15.12.).
 - **DXMT-Shader-Cache über einen Neustart** (`~/Library/Caches/Nightforge/dxmt`, PR #1): Der Cache füllt sich
   (4,9 MB nach OxyRail), aber seit dem 26.10. hat der Mac nicht neu gestartet. Nach dem nächsten Neustart prüfen,
   dass `shaders_320.db` noch da ist und die erste Spielminute weniger hakt.
@@ -3541,22 +5529,22 @@ App (27.10.); Update & Play, Größe vor dem Download, Civ VI mit DLC laden, abb
 Fenster über ein Testprogramm (28.10., `claude/stoic-gould-8fba7f`). Noch offen – ersetzt die Prüfliste im ersten Punkt
 von „Epic Games“ unten:
 
-- [ ] **Cloud-Spielstände:** ein Spiel mit Epic-Cloud (z. B. A Plague Tale, Control) spielen und beenden – vorher
+- [ ] (ansehen) **Cloud-Spielstände:** ein Spiel mit Epic-Cloud (z. B. A Plague Tale, Control) spielen und beenden – vorher
       „Spielstand wird geholt …“, danach im „Willkommen zurück“ „Dein Spielstand ist bei Epic Games“.
-- [ ] **Offline-Start:** WLAN aus, ein installiertes Epic-Spiel starten (startet ohne Anmeldecode; „Offline: Bereit“ /
+- [ ] (ansehen) **Offline-Start:** WLAN aus, ein installiertes Epic-Spiel starten (startet ohne Anmeldecode; „Offline: Bereit“ /
       „Braucht Internet“ auf der Spielseite stimmt).
-- [ ] **Weiterladen nach Neustart:** großen Download starten, Nightforge beenden und wieder öffnen (auch nach einem
+- [ ] (ansehen) **Weiterladen nach Neustart:** großen Download starten, Nightforge beenden und wieder öffnen (auch nach einem
       Neustart des Macs) – der Download läuft dort weiter, wo er war.
-- [ ] **Tempo und Restzeit** im Download-Panel bei einem großen Spiel; zwei Epic-Downloads hintereinander (der zweite
+- [ ] (ansehen) **Tempo und Restzeit** im Download-Panel bei einem großen Spiel; zwei Epic-Downloads hintereinander (der zweite
       wartet, läuft danach von selbst an).
-- [ ] **In der App selbst** (bisher nur ohne Fenster): „Wird aktualisiert … 42 %“ im Play-Knopf bei einem Update,
+- [ ] (ansehen) **In der App selbst** (bisher nur ohne Fenster): „Wird aktualisiert … 42 %“ im Play-Knopf bei einem Update,
       „Download 12 GB · Auf dem Mac 25 GB“ und „Größe wird geprüft …“ auf der Spielseite, Platz-Sheet bei vollem Mac,
       „Deine Zusatzinhalte: …“ auf der Spielseite.
-- [ ] **Ownership-Token:** ein Spiel mit `requires_ot` in `installed.json` laden und starten.
-- [ ] **Anmeldung:** „Mit Google/Apple anmelden“ im Epic-Fenster; abgelaufene Anmeldung („Erneut anmelden“ im Banner
+- [ ] (ansehen) **Ownership-Token:** ein Spiel mit `requires_ot` in `installed.json` laden und starten.
+- [ ] (ansehen) **Anmeldung:** „Mit Google/Apple anmelden“ im Epic-Fenster; abgelaufene Anmeldung („Erneut anmelden“ im Banner
       und in Einstellungen › Stores) mit einem echt abgelaufenen Login.
-- [ ] **Anti-Cheat:** Destiny 2 oder Century – Play öffnet GeForce Now; Fortnite zeigt „Läuft nicht“, ohne Download.
-- [ ] **„Spielen“ blendete OxyRail aus** (siehe unten) einmal von Hand nachstellen.
+- [ ] (ansehen) **Anti-Cheat:** Destiny 2 oder Century – Play öffnet GeForce Now; Fortnite zeigt „Läuft nicht“, ohne Download.
+- [ ] (ansehen) **„Spielen“ blendete OxyRail aus** (siehe unten) einmal von Hand nachstellen.
 
 ### Epic Games (Branch `claude/epic-games-d52d35`, Roadmap 0.2, 7.1, 7.2)
 
@@ -3622,12 +5610,12 @@ besten weiter im leeren Test-Home (`build/fh`), damit Steam/Epic des Nutzers nic
 - [x] **Bibliothek:** 7 Spiele, keine DLCs; Control und The Evil Within 2 mit Epic zu einer Karte zusammengelegt (193 → 198).
 - [x] **Mac-Version laden und spielen:** „A New Beginning: Final Cut“, 3,9 GB in ~3 Min. (~21 MB/s), keine gogdl-Reste;
       startet als Mac-App (x86_64 unter Rosetta), „Willkommen zurück“ mit GOG-Cloud-Zeile, danach Platz 1 auf der Startseite.
-- [ ] **Nachgebessert, nachprüfen:** „Zuletzt gespielt gerade eben“ statt „in 0 Sekunden“; die Cloud-Zeile in „Willkommen
+- [ ] (ansehen) **Nachgebessert, nachprüfen:** „Zuletzt gespielt gerade eben“ statt „in 0 Sekunden“; die Cloud-Zeile in „Willkommen
       zurück“ bricht um (bis 2 Zeilen); im Download-Panel Fortschritt und Tempo/Restzeit in zwei Zeilen; eine GOG-Größe
       „Herunterladen“ vor und während des Downloads und im Panel (die Download-Größe, nicht gogdls Installations-Bytes).
 - [x] **Weiterladen** nach Beenden und Neustart von Nightforge (Mafia II, 8,4 GB, deutsch).
 - [x] **Doppelt:** Control und The Evil Within 2 als eine Karte EPIC + GOG.
-- [ ] **Ein Windows-Spiel – Mafia II (Classic), 1816059595:** Der erste Start (0e017bd) scheiterte an „PhysX SDK not
+- [ ] (ansehen) **Ein Windows-Spiel – Mafia II (Classic), 1816059595:** Der erste Start (0e017bd) scheiterte an „PhysX SDK not
       initialized“ – Galaxys Abhängigkeiten fehlten. Seit dem Fix (Roadmap 7.3, `GOGRedist`) prüfen: vor dem ersten Start
       „Windows-Bausteine für Mafia II werden eingerichtet …“ mit „Visual C++ Redist 2017“, „NVIDIA PhysX Legacy“,
       „NVIDIA PhysX“ darunter, **kein** Installer-Fenster; `GOG/Redist/__redist/` mit MSVC2017, PHYSXLEGACY, PHYSX, ISI
@@ -3679,11 +5667,11 @@ besten weiter im leeren Test-Home (`build/fh`), damit Steam/Epic des Nutzers nic
       - `profile.dat`: Bitfolge, LSB zuerst, mit 32-Bit-Prüfsumme 8 Bytes vor dem Ende (kein CRC32, Adler oder Summe).
         - APEX an statt aus setzt die Bits 39337 und 39370, gleich nach den vier Lautstärken (1.0f).
         - Schreiben kann Nightforge sie nicht. Seit dem Folgetest ist das für Mafia II auch nicht mehr nötig.
-- [ ] **Mac-Version, die GOG nicht übers Content-System liefert** oder 32-Bit ist: die Windows-Version muss kommen (Toast).
+- [x] (erledigt: Sources/Nightforge/GOGStore.swift:528 (tookWindowsVersion), geprüft 20.12.) **Mac-Version, die GOG nicht übers Content-System liefert** oder 32-Bit ist: die Windows-Version muss kommen (Toast).
 - [x] **Deinstallieren** (A New Beginning: Ordner weg, Karte, Spielzeit und Bewertung bleiben), **Abbrechen** (Dishonored 2:
       nach 3 s kein gogdl mehr, Ordner weg, `downloads.json` leer) – live 31.10. (159acfa). Danach behoben: kein
       „Spielordner im Finder zeigen“ mehr ohne Ordner (`Game.hasFolder`).
-- [ ] **Update & Play** (ein Spiel mit neuerem Build oder später gekauftem DLC; danach läuft das Installationsskript neu),
+- [ ] (ansehen) **Update & Play** (ein Spiel mit neuerem Build oder später gekauftem DLC; danach läuft das Installationsskript neu),
       **Cloud-Spielstände** (Upload nach Mafia II live 31.10. ✓, `saves.json` aktualisiert), **Offline-Start**.
 - [x] **Laufwerk:** auf USB-Stick installiert (`/Volumes/Spiele test/Nightforge Games/GOG Games/`), von dort gespielt, ohne
       Stick „Schließe Spiele test an“ – live 31.10. Danach behoben: Die Kennzahlen sagen „Auf Spiele test · 4,11 GB“ statt
@@ -3813,14 +5801,18 @@ pixelgleich mit vorher, außer den Korrekturen unten. In der echten App prüfen:
     `compatibility(of:)` sucht Profile nur per Steam-App-ID. Die Lösung ist dasselbe Spiel auf Steam: Epic-AppName
     oder GOG-ID → GamesDB → Steam-App-ID, sonst ein genau gleicher Name.
 
-- **Echte Speicherverwaltung unter Einstellungen › Speicher** (Nutzer, 31.10.; noch nicht anfangen):
-  - **Stand 8.12.: teilweise gebaut.** Ein frisch eingesteckter, leerer Stick taucht inzwischen auf, mit Balken, Platz,
-    Format und Urteil, **oben** direkt unter der Mac-Platte (`ExternalDrive.withGames` in `ExternalDrives.swift`,
-    `DriveCheck.verdict`/`note`, `SettingsView.swift` › Speicher). Offen: der Toast beim Einstecken
-    („… eingesteckt · Für Spiele vorbereiten“, `DriveMoves.watchDrives` ruft nur `DriveTakeover.ask()`), die Aktion
-    „Vorbereiten“ mit dem Anlegen von `Nightforge Games` und dem Angebot APFS (löschen nur nach ausdrücklicher
-    Bestätigung), der Hinweis auf langsame Laufwerke. Ein Beleg für „Vorbereiten“ oder „langsam“ im Code gibt es nicht.
-  - Der Ausgangsbefund darunter ist damit zum Teil überholt:
+- **Echte Speicherverwaltung unter Einstellungen › Speicher** (Nutzer, 31.10.; seit 8.12. freigegeben, gebaut auf
+  `claude/speicher-vorbereiten-04`, noch nicht live gesehen):
+  - Schon länger gebaut: Ein frisch eingesteckter, leerer Stick taucht auf, mit Balken, Platz, Format und Urteil,
+    **oben** direkt unter der Mac-Platte (`ExternalDrive.withGames` in `ExternalDrives.swift`,
+    `DriveCheck.verdict`/`note`, `SettingsView.swift` › Speicher).
+  - Gebaut (8.12.): Toast „„<Name>“ eingesteckt“ mit Knopf „Für Spiele vorbereiten“ (`DriveHints.pluggedIn`, nur beim
+    Einstecken, höchstens zweimal je Laufwerk-Kennung, nicht bei Spiel/Ersteinrichtung, Netz, Abbild, Time Machine,
+    schreibgeschützt, FAT32, Laufwerken mit Ordner), Zeile mit Knopf „Für Spiele vorbereiten“ am Laufwerk in Speicher
+    (legt nur `Nightforge Games` an; nichts formatiert, gelöscht, umbenannt), Zeile bei USB 2 (`DriveSpeed`, ohne
+    Messlauf). Regeln in `DrivePrepareRules.swift`, Test `tests/DrivePrepareTest/`. Bewusst nicht gebaut: Umwandlung
+    nach APFS (bleibt Sache des Nutzers, Festplattendienstprogramm). Offen: live prüfen, USB-Erkennung an echtem Stick.
+  - Ursprünglicher Wunsch (der Ausgangsbefund darunter ist damit überholt):
   - Heute zeigt der Tab ein Laufwerk nur, wenn Spiele oder ein Ordner `Nightforge Games` darauf liegen
     (`StorageSettings.drives`). Ein frisch eingesteckter, leerer Stick taucht nicht auf.
   - Ziel:
@@ -3874,6 +5866,70 @@ pixelgleich mit vorher, außer den Korrekturen unten. In der echten App prüfen:
   - Erst klären: Wie bringt man Steam zuverlässig zu einem sofortigen Update, ohne das Spiel zu starten?
     Kandidaten: Steams Update-Fenster in `config.vdf`, `ScheduledAutoUpdate`, Konsolenbefehl `app_update`.
     Mit Belegen, keine Experimente am echten Konto des Nutzers ohne Absprache.
+  - **Epic und GOG gebaut am 8.12.** (`claude/plan04-0712-04`; `BackgroundUpdates.swift` Planer und Läufer,
+    `BackgroundUpdatesModel.swift` Anbindung, `tests/BackgroundUpdatesTest`). Schalter in Einstellungen › Allgemein
+    „Epic- und GOG-Spiele aktuell halten“, **ab Werk aus**, bis der Nutzer es live gesehen hat.
+    - Fragt die Stores beim Einschalten bzw. Start und alle 6 h, aktualisiert eins nach dem anderen (zuletzt gespielt
+      zuerst) über dasselbe `update` wie „Aktualisieren & spielen“.
+    - Wartet bei: Spiel oder Start (danach 2 min), Download des Nutzers, Akku oder schwachem Netzteil, Stromsparmodus,
+      Hotspot/Datensparmodus/offline, offenen Optionen, Einstellungen oder Schnellmenü, Verschieben, Deinstallieren,
+      offener Spielseite desselben Stores. Unter 10 GB frei lädt es nichts. Beim Beenden endet das Update mit.
+    - Zu sehen im Ring der Kopfleiste und seiner Liste (seit 21.12., vorher eine Zeile auf der Startseite).
+    - **Risiko, offen:** Wird ein Update abgebrochen und das Spiel dann **offline** gestartet, startet es wie bei
+      „Aktualisieren & spielen“ ohne Update, auch wenn schon Dateien getauscht sind. Ob ein halb aktualisiertes Spiel
+      dann läuft, ist nicht geprüft.
+    - Ein hängender Download (auch von Steam) hält die Updates an, solange er läuft.
+    - **Live prüfen** (nur mit wirklich wartendem Update): (1) Schalter an, Netzteil: im `wine.log` „Background
+      update: … begins“, auf Home die Zeile, am Ende „updated“. (2) Während des Updates ein Spiel starten: „called
+      off“, kein legendary/gogdl mehr in `ps`, das Spiel startet normal. (3) Genau das aktualisierende Spiel starten:
+      „Aktualisieren & spielen“ macht weiter, wo es stand. (4) Währenddessen etwas herunterladen: der Download beginnt
+      nach wenigen Sekunden. (5) Nightforge beenden: kein legendary/gogdl bleibt übrig. (6) Netzteil ziehen: Pause.
+  - **Steam (Windows) gebaut am 20.12.** (`claude/backlog-b-04`; `SteamUpdates.swift`, Anbindung in `BackgroundUpdates.swift`,
+    `BackgroundUpdatesModel.swift`, Test `tests/BackgroundUpdatesTest`), nur mit eingeschaltetem Schalter (der heißt jetzt
+    „Epic-, GOG- und Steam-Spiele aktuell halten“, ab Werk aus):
+    - `SteamAutoUpdate.immediate`: ersetzt in einem Manifest nur den Wert „0“ von `AutoUpdateBehavior` durch „2“, kein anderes
+      Byte; „1“, „2“, „3“, fehlender oder doppelter Schlüssel, nicht sauber lesbare Datei, schreibgeschützte Datei: unverändert.
+    - `SteamAutoUpdate.undated` (21.12., `claude/steam-appinfo-04`): setzt dazu einen noch kommenden Termin in `ScheduledAutoUpdate`
+      auf „0“ bei jedem Spiel auf „2“, auch ohne offenes Update (der Termin überlebt sein Update und hält das nächste auf; `justSet`
+      entfällt). Ein abgelaufener Termin,
+      „1“, „3“ und angehaltene Spiele (`StateFlags` 512, auch ihr `AutoUpdateBehavior`) bleiben, wie sie sind. Protokoll:
+      „Updates: Steam's later update date set to 0 for N games, before Steam starts“.
+    - Angewendet in `Engine.startSteam`, nur im Zweig „Steam läuft sicher nicht“ (neben `SteamProgram.apply`), auf alle Bibliotheken
+      aus `libraryfolders.vdf` ohne die von Steam für Mac, atomar. Kein eigener Neustart. `requestDownload` schreibt weiter „0“
+      (bei ausgeschaltetem Schalter wie vorher; bei eingeschaltetem setzt der nächste Start es auf „2“).
+    - Das Wann: `BackgroundUpdater` gibt Steam nach dem Tor des Planers (`UpdatePlanner.pause`, wie Epic/GOG) eine Runde
+      (`SteamUpdateRound`): schläft Steam (SteamOnDemand), wird es geweckt (`wakeSteam`), 10 min für seine eigene Nachschau gehalten,
+      solange Steam wirklich lädt (Manifest `StateFlags` 1030) bis höchstens 6 h – eine Lücke von unter 10 min zwischen zwei Spielen
+      reißt die Runde nicht ab; ein Update, das nur wartet, hält sie nicht länger als die 10 min (21.12., `claude/steam-appinfo-04`;
+      vorher hielt eines, das Steam auf den 24.12. verschoben hatte, sechs Stunden und sperrte Epic/GOG). Nachschau alle 6 h, bei
+      wartendem Update stündlich. Nicht als wartend zählt, was Steam nicht von selbst lädt: angehalten (`StateFlags` 512),
+      kein Platz (`UpdateResult` 12), „nur beim Start“ (`AutoUpdateBehavior` 1), auf einen noch kommenden Termin
+      (`ScheduledAutoUpdate`) verschoben. Den Mac hält die Runde nur wach, solange Steam
+      lädt (`SteamAutoUpdate.standing`, 20.12., `claude/backlog-funde-04`). Epic/GOG kommen erst, wenn Steams Runde zu ist (immer nur einer). Schließt das Tor, endet
+      die Runde, Steam geht nach der gewöhnlichen Schlafregel, nichts wird beendet. Steam für Mac offen oder ein Mac-Spiel/-Download:
+      Windows-Steam wird nicht geweckt. Protokoll: Zeilen „Updates: Steam …“.
+    - **Befund aus `content_log.txt` (20.12., dieser Mac):** Steam verzögert Updates bei „0“ tatsächlich lange: 105 Zeilen „Update
+      delayed for N secs“, N bis 878 817 s (10 Tage), viele 2–10 Tage; in der Planerzeile steht „Priority Auto Update“ (47×)
+      oder „Priority First“ (38×, nach Spielen oder Wunsch), „update started“ 39×, meist Minuten nach einer solchen Zeile, auch
+      mit noch laufender Verzögerungsanzeige. Alle drei Manifeste dort haben „0“; **ein Manifest mit anderem Wert gibt es nicht,
+      die Wirkung von „2“ ist also hier nicht belegt** (nur der UI-Text und Forenberichte). Der Plan ist durch das Protokoll
+      nicht widerlegt, aber T1 aus `updates.md` bleibt zu tun (`docs/LIVETEST-0.4.md`, A6).
+    - **Befund live (21.12., `content_log.txt` und Manifeste, nur gelesen):** „2“ hebt einen Termin nicht auf, den Steam schon
+      eingetragen hat. Nach dem Steam-Start um 01:31 standen zwei Spiele auf „2“ mit offenem Update und künftigem Termin; beide lud
+      Steam nicht. Das eine kam 3 s nach seinem Termin von selbst (Termin 01:53:33, „scheduler update : Priority First“ 01:53:36), das
+      andere (Termin 30.12.) wartet weiter. Ein drittes ohne Termin, dessen Update erst bei diesem Start auffiel, lud sofort. Der
+      Termin überlebt außerdem sein Update: einer vom 14.12. galt am 20.12. auch für das nächste. Einzelheiten in
+      `docs/recherche/updates.md`, 1.4.
+    - **Live, unbewiesen:** Ob Steam ein offenes Update mit `ScheduledAutoUpdate "0"` und „2“ beim nächsten Start sofort lädt oder
+      einen neuen Termin setzt. Schalter an, Steam aus, Steam-Start durch Nightforge; dann in `wine.log` die Zeile oben, in
+      `content_log.txt` „scheduler update“ ohne „(Update delayed for … secs)“ für das Spiel, dessen Termin am 30.12. liegt.
+    - Erledigt (21.12.): Ein Spiel auf „2“ ohne offenes Update verliert seinen künftigen Termin jetzt auch (vorher „Offen gelassen“).
+      Findet Steam im Lauf ein neues Update und setzt einen Termin, wartet es bis dahin oder bis zum nächsten Steam-Start durch
+      Nightforge; die Runde hält dafür nicht mehr.
+    - **Offen:** Steam für Mac bleibt außen vor (zwei Steams, eine Anmeldung; strikt abwechselnd wäre eine eigene Arbeit). config.vdf
+      `AllowDownloadsDuringGameplay`/`AutoUpdateWindowEnabled` nicht angefasst. Eine Steam-Runde zeigt auf Home nichts (kein
+      „wird aktualisiert“), nur die Protokollzeilen. Läuft Steam schon mit „0“ im Speicher, gilt „2“ erst beim nächsten Start
+      von Steam (kein Neustart extra). Nicht live gesehen.
   - Später vielleicht Updates über Nacht bei geschlossenem Nightforge. Das braucht einen Hintergrunddienst; siehe auch
     Roadmap 4.4 (Reihenfolge, Pause, über Nacht).
 
@@ -3992,7 +6048,7 @@ Cloud-Session ihre erste Zeile.
     - D3DMetal-Version pro Spiel.
     - Offene Daten (highball-db, umu-database) neben den eigenen Profilen.
   - **Ton am AV-Receiver:** Wines winecoreaudio rundet Heimkino-7.1 laut Code auf das alte „7.1 wide“. Das passt
-    zur Kanalmaske 0xFF, die der DENON hier meldet. Apple empfiehlt in Audio-MIDI-Setup „7.1 Rear Surround“. Wine 11
+    zur Kanalmaske 0xFF, die der DENON hier meldet (Ursache und Patch: „7.1 am AV-Receiver“, 23.12.). Apple empfiehlt in Audio-MIDI-Setup „7.1 Rear Surround“. Wine 11
     behebt vertauschte Center-/LFE-Kanäle, Knacksen (11.16) und den Downmix (11.21). Idee: ein „Audio-Doktor“ vor dem
     Start, der vor 7.1 wide und Stereo-Aushandlung warnt.
   - Risiken:
@@ -4371,9 +6427,6 @@ wird angepasst.
   Toolchain-Prüfsumme ist die vom 3.11. (GitHub hat für das Asset von 2023 keinen Digest). Ein neuer Wine-, DXMT- oder
   LLVM-Stand braucht jetzt auch den neuen Commit in `graphics.yml`. Die Actions selbst sind seit dem Audit auf
   Commit-SHAs festgelegt, Dependabot hält sie aktuell.
-- **Dependabot-PRs #21–#26** (cache 4→6, upload-artifact 4→7, download-artifact 4→8, setup-python 5→7) erst nach
-  einem Release- oder Grafik-Build mergen. Ihre grünen Checks laufen nicht durch `release.yml` und `graphics.yml`, die
-  diese Actions nutzen. upload- und download-artifact zusammen hochziehen.
 - **Erster Lauf der Lizenz-Pakete (PR #14).** Nach den ersten Releases mit Lizenzen und Quellarchiv prüfen, dass
   `update-components.py` weiter genau ein Asset pro Komponente findet. Beim nächsten DXMT-Update die Lizenz prüfen
   (v0.80 ist MIT, neuere DXMT-Versionen LGPL).
@@ -4431,3 +6484,171 @@ wird angepasst.
 - **`engine/patches`:** Die Patches werden in Glob-Reihenfolge angewendet (`frame-log` baut auf `metalfx-fit-window`
   auf, sortiert aber davor). Nummerieren und eine README mit Upstream-Stand anlegen; ein Umbenennen löst auf `main`
   einen neuen Grafik-Build aus.
+
+### Audit 0.4.0: Leistung und Direct (24.12.2026)
+
+Liste mit Belegen und Messabläufen: `docs/AUDIT-0.4-LEISTUNG.md`. Offen:
+
+- [ ] Messläufe 1 bis 5 dort: Rechenzeit vorher und nachher, welche Abfrage das Bild anhält (`stoer-probe` im Notizordner), Speicher der Seite hinter dem Spiel,
+      Fernsehbild bei Verbinden, Abschalten und Spielstart unter der Frage, Direct am Fernseher.
+- [x] **Entscheidung** (Heinzel, 24.12.): feste Grenze 60 an 75, 100, 144 und 165 Hz. Der Bildschirm machte daraus 37,5, 50, 48 und 55 Bilder (gerechnet), jetzt
+      nimmt Nightforge 75, 100, 72 und 83 (`GameOptions.fitting`). Nie über die Grenze, die das Profil eines Spiels setzt. An so einem Bildschirm nicht gesehen.
+- [ ] (später) Vorhang 1 s statt 2 s bei bewährten Wegen. Entschieden am 25.12. (Heinzel, Thomas überließ ihm die Punkte): ja, nach 0.4.0.
+- [x] `wakeIfIdle`: das vordere Programm erst lesen, wenn es entscheidet (`InputRouter`).
+- [ ] (später) `SteamPriority`: das Skript mit Dienstklasse `.utility`, nach einer Messung.
+- [ ] (später) Das einzelne Bild von 126 ms in God of War am 24.12., Ursache unbekannt.
+
+## Audit 0.4: Startweg und Selbstheilung (24.12., Zweig `claude/audit-start-04`)
+
+Befunde, Belege und die Startliste stehen in `docs/AUDIT-0.4-START.md`. Hier nur, was offen ist.
+
+- **Live prüfen, neue Regel:** Ein bewährter Weg behält seinen Beleg, wenn der Spieler ein Spiel kurz nach dem Bild selbst beendet
+  (Hände an Taste, Maus oder Pad, `HandsWatch`). Mit Thomas: God of War zweimal binnen einer Minute nach dem Bild über das
+  Spielmenü beenden, im Protokoll steht „the player was at the controls“, der dritte Start trägt `known: true`. Ohne Thomas die
+  Gegenprobe: OxyRail von außen beenden, ohne Eingabe, im Protokoll steht „once: its proven way stays“. Zählen dabei Eingaben
+  eines Skripts als Hände, muss die Regel sie ausnehmen.
+- **Ruhezustand in den ersten drei Minuten:** behoben (`SleepWatch`): Die Schlafzeit zählt nicht mehr als Lauf- oder Bildzeit, und
+  ein Spiel, das nach dem Aufwachen fehlt, wird nicht beurteilt. Live ansehen: Spiel ohne Beleg starten, 10 s nach dem Bild Deckel
+  zu, nach fünf Minuten auf, Protokoll lesen.
+- **Der erste Weg ohne Beleg wird nach einem frühen Ende über das Spielmenü verlassen**, auch wenn er lief. Für eine genannte
+  Ursache ist das seit dem 22.12. abgefangen (`ruledOut`), sonst nicht. Richtungsfrage 1.
+- **Ein verlassener Weg kommt nicht wieder:** REANIMAL bleibt auf diesem Mac auf `dxmt -dx11`, obwohl D3DMetal seit dem 23.12.
+  läuft. Gelernte Abhilfen verfallen ebenso nie. Richtungsfrage 4: nach einem Update einmal neu prüfen, nach 0.4.0 (Heinzel, 24.12.).
+  Entwurf vom 25.12. in `docs/AUDIT-0.4-START.md` („Entwurf zu Richtungsfrage 4“), nicht gebaut: Eine von uns gesetzte Marke je
+  Behebung gibt dem verlassenen Weg genau einen Probestart, der bewährte Weg behält dabei seinen Platz. Vor der nächsten
+  signierten Liste zu klären: REANIMALs Profil in `profiles/mac.json` nennt `dxmt` und gilt dann für alle, die es zum ersten Mal
+  starten; soll es D3DMetal sein, erst zehn Minuten dort zeigen (25.12.: zehn Minuten ohne Absturz, aber nur am Warnhinweis vor dem Menü,
+  dort wartet es auf eine Taste. Es fehlen zehn Minuten im Spiel). Einem Mac, der `dxmt -dx11` schon gelernt hat, hilft das Profil
+  nicht (dieselbe Leiter, der Stand bleibt). Thomas entscheidet beides.
+- **Stehendes Bild und Ende kurz nach dem Bild bleiben für den Spieler unausgesprochen.** Richtungsfrage 3, für TEXTE.
+- **Geänderte Spieldateien:** Das Spiel zählt als nie gestartet, der bewährte Grafikweg bleibt nicht vorn (OxyRail, 21.12.). Nach
+  0.4.0.
+- **DirectX-Liste:** Die geladene `agw.json` ist vom 2.11. und hat kein `directX`. PR 40 vom 24.12. enthält sie und wartet auf
+  Thomas' Signatur; danach prüfen, dass `agw.json` auf `main` den Schlüssel trägt.
+- **Vier Spiele laufen und gelten nicht als bewährt** (Hydroneer, Dishonored, Batman, Alan Wake), weil Spieletests nichts lernen.
+  Je ein normales Play von gut drei Minuten.
+
+## Audit 0.4: Konsolenmodus mit dem Controller (24.12., `docs/AUDIT-0.4-KONSOLE.md`)
+
+- [ ] (ansehen) Am Gerät prüfen: „Konsolenmodus?“ mit ○ ablehnen, eine Minute warten, sie bleibt weg.
+- [ ] (ansehen) Am Gerät prüfen: mit offenen Updates zweimal △ (Liste auf, Liste zu).
+- [x] R1, Tour-Satz: „Mit R1 in die Bibliothek, mit L1 zurück.“ (Heinzel, 24.12.)
+- [ ] (ansehen) R2 bis R5 aus der Befundliste. Entschieden am 25.12. (Heinzel, Thomas überließ ihm die Punkte): nach der Empfehlung. Gebaut am 25.12.: L1 und R1 stehen
+  neben „Startseite“ und „Bibliothek“ (R3; sie weichen, solange rechts ein Update oder die Netzteil-Warnung steht), ○ in der Ein/Aus-Rückfrage geht zuerst zur Liste
+  zurück (R5). So bleiben: □ „Details“ steht nicht auf der Startseite (R2, vier Hinweise wie gezeichnet), △ und ⧉ wirken auf der Spielseite, ohne dort zu stehen (R4).
+- [x] „○ Zu den Spielen“ steht auf den Seiten der Ersteinrichtung nicht mehr.
+- [x] Nach der Update-Liste geht die Hervorhebung dorthin zurück, wo sie war, oder ganz weg, wenn sie nirgends stand (25.12.,
+      `PadRules.highlightAfterList`). Am Gerät nicht gesehen.
+
+## Aus PR 28 übernommen (27.12.)
+
+- [ ] (später) MetalFX Frame Generation für schwere Spiele unter 60 Bildern: prüfen, ob D3DMetal sie Spielen anbietet. Kostet etwas Eingabeverzögerung.
+- [ ] (später) DirectX 12 hat keinen Rückfall: Scheitert D3DMetal, ist Schluss. Mit KosmicKrisp und vkd3d neu prüfen.
+- [ ] (später) DirectX 8 und älter laufen nur über WineD3D. dgVoodoo2 wäre ein Weg, zuerst die Lizenz für die Weitergabe klären.
+- [ ] (später) OpenGL-Spiele, die 4.3 oder neuer brauchen, starten nicht. Möglicher Weg: Zink auf KosmicKrisp.
+- [ ] (später) Winetricks-Zuordnung (`GameLog.winetricksVerb`): XNA (`xna40`) und echtes .NET (`dotnet48`), wo wine-mono nicht reicht.
+- [ ] (später) Zwischensequenzen in Unreal und Unity (Media Foundation, H.264) gezielt prüfen.
+- [ ] (später) Macs mit wenig Speicher: Steam bei schweren Spielen beenden statt verstecken.
+
+## VR (Hauptthema von 0.5, Thomas 27.12.)
+
+- [ ] (später) **Bildrate: zuerst die Tessellation prüfen** (Thomas über Heinzel). Gemessen am 7.12. ohne Brille, auf Akku: Gunman Contracts im Hauptmenü 63 statt 72 Bilder je Sekunde, 1680×1760 je Auge, GPU 100 % belegt
+      mit 15,9 ms je Bild, 13,9 hat sie bei 72 Hz. Der Reihe nach:
+  - [ ] Zeichnet das Spiel überhaupt Tessellation? VR läuft über DXMT 0.80, und das zeichnet sie im Selbsttest gar nicht. Dann gäbe es hier nichts zu sparen, erst mit DXMT 0.81.
+  - [ ] Falls ja: im Spiel oder über die Obergrenze im Grafikweg senken, vorher und nachher messen, dieselbe Szene, am Netzteil.
+  - [ ] Falls nein: weiter mit der Tabelle „Leistung: was als Nächstes zählt“ in `docs/ENTWURF-VR.md`, Abschnitt 4, auf dem VR-Zweig.
+- [ ] (später) Alles Übrige steht im Plan auf `claude/vr-prototyp-04-1a62b0` und wartet auf die Runde mit der Brille.
+
+## Audit 0.4: Sicherheit, Stabilität, Code (24.12., `docs/AUDIT-0.4-CODE.md`)
+
+- [x] Text in den Einstellungen: „Keine Daten an Nightforge. Für Cover, Infos und Updates fragt die App Steam, GOG, Epic und GitHub. …“ (Heinzel, 24.12.)
+- [ ] (Thomas) Thomas: derselbe Satz in README und FAQ (Vorher/Nachher liegt vor). VR ist entschieden: erst in 0.5, die Texte nennen keine Version (27.12.).
+- [x] `direct.look` ist nicht mehr im Release (Heinzel, 24.12.): Der Schalter heißt jetzt `gameTest.directLook`, und `build.sh` lässt den privaten Aufruf aus der
+      Bibliothek eines Release-Baus weg.
+- [ ] (später) `console.macScreenOff` steckt ausgeschaltet im Release und bleibt es in 0.4.0 (entschieden am 25.12., siehe „`MacScreen`“ oben). Von Thomas am 25.12. bestätigt: „Ja, erst danach“.
+- [ ] (später) Wine-Sandbox live prüfen, erst dann einschalten. Danach ein Test, der jeden Pfad unter `Engine.supportDir` gegen ihre Listen hält.
+- [ ] (später) Nach 0.4.0: `enginefix.yml`, `gamepad.yml`, `kosmickrisp.yml` in einen lesenden Bau und einen Job zum Veröffentlichen teilen, mit
+      Prüfsummen für SDL und Gcenx. Nicht vorher: Jede Änderung daran baut und veröffentlicht die Pakete neu.
+- [x] Tests für den Ablauf von `TVPicture` (25.12., `tests/TVPictureTest`, ein gespielter Fernseher, kein Bildschirm wird angefasst). Dabei behoben:
+      Ging der Konsolenmodus zu Ende, während der Fernseher weg war, kam er mit Nightforges 4K zurück und blieb so; und wer Nightforge bei offener
+      Frage „Siehst du das Bild?“ beendete, galt als „Ja“, die Frage kam nie wieder. **Am Fernseher:** beide Fälle einmal nachstellen.
+- [x] Test für `EpicStore.refuseOtherLauncher` (25.12., `EpicTest`): Der alte wäre auch ohne die Sperre grün gewesen, weil dort gar kein legendary liegt.
+- [ ] (später) Nach 0.4.0: toter Code, `LibraryModel.swift` teilen.
+- [ ] (Release) Mit DXMT 0.81 die Lizenz in `components/sources.json` wieder auf LGPL-2.1-or-later stellen. 0.80 steht unter MIT, dort stand bisher das Falsche.
+      Auf `claude/release-mit-pr64-04` passt beides zusammen: Das Muster nimmt den neuen Dateinamen, 0.80 bleibt mit MIT stehen, und 0.81 wird erst vorgeschlagen, wenn Thomas Ja gesagt hat.
+
+## Audit 0.4: Texte, Barrierefreiheit, Lesbarkeit am Fernseher (24.12., `docs/AUDIT-0.4-TEXTE.md`)
+
+- [x] Graue Schrift in Dialogen `#B4BCC7` statt `#9AA3AF`, Schleier der Cover-Zeichen 0,75 statt 0,62 (Heinzel, 24.12.). Am Bildschirm noch nicht angesehen.
+- [x] „… hat sich gleich wieder beendet. Drück noch einmal auf „Spielen“.“ (Heinzel: ja) **gebaut am 25.12. (`claude/start-rest-04`, `EndedAgain`).** Vorher sagte Nightforge an vier Stellen nichts: Bild und Ende in den ersten Sekunden; erstes kurzes Ende eines bewährten Wegs ohne Bild, wo kein stiller zweiter Start folgt (eigener Launcher, Cheat-Schutz); Absturzbericht nach dem Bild, sobald das Spiel weg ist; Ende kurz nach dem Bild oder ohne Bild in den ersten drei Minuten. Nicht gesagt wird er nach „Spiel beenden“ über Nightforge, nach einem Ende an einer Frage des Spiels, wenn seit dem Bild (ohne Bild: seit dem Start) Taste, Maus oder Pad benutzt wurden (außer bei einem Absturzbericht), wenn Nightforge selbst neu startet, bei „läuft noch oder hängt“, im Spieletest. Er wartet, bis Nightforge zurück ist, höchstens 30 s, und entfällt, wenn dann schon eine andere Meldung oder „Willkommen zurück“ steht, ein neuer Start begonnen hat oder ein anderes Spiel läuft. Gezeigt wird er wie „… wurde beendet, bevor … gestartet ist“. `tests/EndedAgainTest`; Gegenprobe mit dem alten `LibraryModel` und einer stummen Regel: 15 Prüfungen rot.
+- [ ] (ansehen) Live, normales Play (im Spieletest erscheint der Satz nie): OxyRail 20 bis 40 s nach dem Bild von außen beenden, ohne Eingabe. Der Satz steht in der Bibliothek, im Protokoll „ended again right away: said on its page once Nightforge is back“. Danach dasselbe mit Beenden über das Spielmenü: kein Satz.
+- [ ] (später) Hinweis bei stehendem Bild. Entschieden am 25.12. (Heinzel, Thomas überließ ihm die Punkte): nach der Empfehlung, also nicht in 0.4.0. Ein Fehlalarm stünde
+  über einem laufenden Spiel, und die Schwellen von `StillPicture` hat noch keine Runde mit vielen Spielen gesehen. Der nächste Start nimmt schon heute von selbst den
+  nächsten Weg.
+- [ ] (Thomas) Thomas: zwei Sätze im Versionstext, FAQ (Vorher/Nachher in `AUDIT-0.4-TEXTE.md`).
+- [ ] (ansehen) Live: VoiceOver einmal mit den Ohren, dazu „Transparenz reduzieren“ und „Kontrast erhöhen“ je einmal einschalten (zusammen 10 min).
+- [x] Spielmenü: In der Download-Zeile nur den Namen kürzen, nicht die Restzeit („Kingdom Come: D…och 1 Std., 30 Min.“).
+- [x] `HintBar`: VoiceOver liest Taste und Wort zusammen.
+- [x] Epics Grund bei einer abgelehnten Anmeldung auf Deutsch und Englisch (25.12., `claude/downloads-rest-04`, `EpicSignIn.refusal`). Vorher stand dort immer
+      legendarys letzte Zeile, „Login attempt failed, please see log for details.“: Der Grund steht darüber. Unterschieden wird nur, was belegt ist: Epic will erst
+      etwas bestätigt haben (der eine Code, den legendary 0.21.1 selbst nennt), Epic nicht erreichbar, Störung bei Epic (ab 500). Alles andere: der allgemeine Satz,
+      Epics Code steht in `wine.log`.
+- [ ] (später) Offen: Kommt eine Ablehnung mit einem anderen Code vor, steht er in `wine.log` („Epic's sign-in didn't work“). Dann dafür einen eigenen Satz.
+
+## Audit 0.4: Downloads, Updates und Käufe (24.12., `docs/AUDIT-0.4-DOWNLOADS.md`)
+
+- [ ] (ansehen) Live, 10 min: Epic und GOG mit je zwei Downloads, WLAN aus und an, dann Internet weg bei stehendem WLAN (Ablauf 1). Erst das zeigt, ob
+      `DownloadLine` die Zeilen der Ladeprogramme ohne Internet erkennt.
+- [ ] (ansehen) Live, 15 min: Steam-Download auf ein volles Laufwerk, Platz schaffen, „Weiter laden“ (Ablauf 2).
+- [ ] (ansehen) Live, je 5 min: Abmelden und Laufwerk abziehen während eines Downloads (Abläufe 4 und 5), Epic nach einem Neustart fortsetzen (Ablauf 3).
+- [x] Neben „Pausiert“ steht der Grund (25.12., `claude/downloads-rest-04`, `DownloadLine.words`): „kein Internet“, „Epic Games nicht erreichbar“, „bei Epic Games
+      anmelden“, „T7 anschließen“. Überall derselbe Text: Download-Liste, großer Knopf, Spielmenü, Einstellungen › Speicher, VoiceOver. Steams Pause bleibt „Pausiert“,
+      ihren Grund kennt Nightforge nicht. Im Spielmenü steht ein zu langer Grund nur als „Pausiert“, sonst bliebe vom Spielnamen nichts übrig.
+- [x] Der zweite in Epics oder GOGs Schlange steht als „Wartet“ da, mit Uhr statt Pausezeichen und stehendem Balken (25.12., `DownloadLine.standing`), auch solange
+      der Store ein anderes Spiel aktualisiert.
+- [x] „Laden“ bei einem Windows-Spiel ohne Spiele-Engine fragt jetzt „Die Spiel-Engine fehlt“ mit „Einrichten“ (25.12., `EngineMissing`): dieselbe Einrichtung wie
+      beim ersten Start. Gilt auch für Demos und Gratisspiele.
+- [ ] (ansehen) Live, im Ablauf 1 und 5 mit ansehen: die Gründe und „Wartet“ am Fernseher lesbar, langer Laufwerksname in der Liste.
+- [ ] (ansehen) Live, 5 min: „Einrichten“ mit umbenanntem Engine-Ordner. Belegt ist nur aus dem Code, dass die Einrichtung Vorhandenes überspringt und Steam angemeldet findet.
+
+## Audit 0.4: Schluss (25.12., `docs/AUDIT-0.4-SCHLUSS.md`)
+
+Alles, was nach den sieben Audits dazukam, von drei frischen Prüfern gelesen: 29 Befunde, 26 behoben, drei bleiben mit Absicht. Hier nur, was offen ist.
+
+- [ ] (ansehen) Epic-Spiel, das im eigenen Ordner speichert, auf ein Laufwerk verschieben, spielen, speichern: In legendarys Liste steht als `save_path` der neue Ordner, und der Stand
+      kommt in der Cloud an (B1).
+- [ ] (ansehen) In einem Spiel zweimal das Menü für ein paar Sekunden öffnen, danach neu starten: Die Bildgrenze bleibt, wo sie war (C2).
+- [ ] (ansehen) Ein Spiel starten, während der Fernseher noch auf sein neues Bild umstellt: kein zweiter Bildwechsel unter dem Spiel (A1).
+- [ ] (später) Spiel nach ⌘Tab im Hintergrund: Zeichnet es dort kaum, könnte es als zu langsam gelten. Vor dem ersten Profil mit `whenSlow` ansehen.
+- [ ] (später) GOG: gogdl löscht beim Hochladen in der Cloud auch, was auf dem Mac fehlt. Neu installiert, erster Start ohne Netz, eine Runde gespielt, und ältere Stände in der Cloud
+      könnten gehen. Aus `saves.py` gelesen, nicht ausprobiert. Mit dem Cloud-Konflikt bauen (nächster Abschnitt).
+
+## Audit 0.4: Dateien, Entfernen, Laufwerke, Spielstände (24.12., `docs/AUDIT-0.4-DATEIEN.md`)
+
+- [x] Richtungsfrage 1: Die Frage beim Entfernen sagt jetzt „Spielstände, die das Spiel in seinem eigenen Ordner hält, gehen mit.“ (Heinzel, 24.12.)
+- [ ] (später) **Cloud-Konflikt bei GOG und Epic.** Entschieden am 25.12. (Heinzel, Thomas überließ ihm die Punkte), nach 0.4.0: beide Stände mit Datum zeigen, der
+  Spieler wählt, der vorige Stand wird aus `Backups/` wieder angeboten (Blatt aus ROADMAP 3.2). Heute: GOG überschreibt nach einem Konflikt mit dem Abgleich nach der
+  nächsten Runde die Cloud mit den Ständen dieses Macs; bei Epic gewinnt das jüngere Datum. Die Stände dieses Macs sichert Nightforge vor dem Holen nach `Backups/`.
+- [ ] (später) Dateien, Richtungsfragen 3 bis 5. Entschieden am 25.12. (Heinzel, Thomas überließ ihm die Punkte), nach 0.4.0: vor dem vollständigen Entfernen die
+  Spielstände sichern; Beenden während „finishing“ wartet, bis es fertig ist; nach einem GOG-Konflikt ein eigener Satz.
+- [ ] (ansehen) Live: Umzug beim Aufräumen abbrechen; der nächste Start nimmt `.nightforge-moving-<Spiel>` am alten Ort weg.
+- [ ] (ansehen) Live: GOG-Konflikt nachstellen (ohne Netz spielen, woanders spielen, hier mit Netz spielen): kein „Dein Spielstand ist bei
+      GOG.“, Zeile in `wine.log`.
+- [ ] (ansehen) Live: Ersteinrichtung während „Windows-Umgebung“ abbrechen, zweiter Versuch läuft durch (leeres HOME).
+- [ ] (ansehen) Live: Sicherung vor dem Holen bei einem Epic- und einem GOG-Spiel (Live-Lauf 4): Ordner in `Backups/`, Zeile in
+      `wine.log`, Start nicht spürbar länger; bei Epic steht `save_path` in legendarys Liste.
+- [x] Epic sichert auch vor dem allerersten Abgleich eines Spiels (`claude/dateien-rest-04`): Kennt legendary den Speicherordner noch nicht, fragt Nightforge erst nur
+      danach (`sync-saves` mit `--skip-upload` und `--skip-download` zugleich). legendary 0.21.1 trägt den Ordner dann ein und überträgt nichts (`cli.py`, `sync_saves`).
+      Kostet einen zusätzlichen Aufruf beim ersten Start nach dem Installieren, Dauer nicht gemessen.
+- [ ] (ansehen) Live: Epic-Spiel mit Cloud-Ständen, frisch installiert, einmal starten. Danach steht `save_path` in legendarys Liste, bei vorhandenen Ständen liegt eine Sicherung in `Backups/`.
+- [ ] (später) Nach 0.4.0: Epic-Spiele mit Ständen im Spielordner sichert Nightforge nicht (über 1 GB); dafür legendarys Ein- und Ausschlusslisten auswerten.
+- [x] Entfernen fragt nach dem Stopp, ob Steam wirklich beendet ist (`Engine.removeGame`, für beide Steams, `claude/dateien-rest-04`). Läuft es noch oder ist es nicht zu sagen, bleibt das Spiel ganz,
+      und die Meldung nennt den Grund. Bis fünf Minuten nach einem Spiel bekommt Steam 45 statt 20 Sekunden zum Beenden, wegen seiner Cloud-Stände.
+- [x] `scripts/install.sh` kopiert die neue App daneben und tauscht dann (`claude/dateien-rest-04`). Schlägt die Kopie fehl oder bricht das Skript ab, ist die alte App da, eine laufende wird
+      dafür nicht beendet. Braucht kurz Platz für beide.
+- [ ] (ansehen) Live: das Skript einmal über eine vorhandene Installation laufen lassen, mit offener App (macOS fragt womöglich, ob das Terminal Apps ändern darf).
+- [x] Epic meldet „Dein Spielstand ist bei Epic Games.“ nur, wenn legendarys Protokoll es belegt (25.12., `claude/downloads-rest-04`, `Legendary.saveUpload`):
+      „Finished uploading savegame.“ oder „… is up to date“. Code 0 allein gilt als nicht angenommen, mit einer Zeile in `wine.log`; findet legendary gar keinen Stand,
+      sagt Nightforge nichts. Die Wortlaute stammen aus legendary 0.21.1 selbst, ein echter Lauf steht aus.
+- [ ] (ansehen) Live: nach einer Runde in einem Epic-Spiel mit Cloud „Willkommen zurück“ mit `wine.log` vergleichen. Grenze: legendary prüft nicht, ob Epic die Datei
+      angenommen hat (`upload_save` schaut die Antwort nicht an). Mehr als legendarys Wort hat Nightforge nicht.

@@ -108,6 +108,44 @@ struct ProfileFilesTest {
         Engine.applyIniSettings([GameProfile.IniSetting(root: "WinSomewhere", path: "x.ini", section: "S", values: ["a": "b"])], places: places)
         check((try? fm.contentsOfDirectory(atPath: local.path)) == ["Voyage"], "an unknown root writes nothing")
 
+        // A file that isn't UTF-8 (Unreal writes UTF-16 once a name in it isn't ASCII) isn't an empty one: it stays, byte for byte.
+        let foreign = local.appendingPathComponent("Voyage/Saved/Config/Windows/Input.ini")
+        func set() {
+            Engine.applyIniSettings([GameProfile.IniSetting(root: "WinAppDataLocal", path: "Voyage/Saved/Config/Windows/Input.ini",
+                                                            section: "SystemSettings", values: ["r.Nanite": "0"])], places: places)
+        }
+        let written = "[Player]\r\nName=J\u{f6}rg\r\n"
+        let marked = written.data(using: .utf16)
+        check(marked?.starts(with: [0xFF, 0xFE]) == true, "the UTF-16 file has its mark, as Unreal writes it")
+        for (kind, data) in [("UTF-16", marked), ("Latin-1", written.data(using: .isoLatin1)), ("the Windows code page", written.data(using: .windowsCP1252))] {
+            try? data?.write(to: foreign)
+            set()
+            check(data != nil && (try? Data(contentsOf: foreign)) == data, "settings in \(kind) aren't replaced by the profile's few lines")
+        }
+        // Nothing in it, or not there at all: the profile's lines are written.
+        try? Data().write(to: foreign)
+        set()
+        check((try? String(contentsOf: foreign, encoding: .utf8)) == "[SystemSettings]\nr.Nanite=0\n", "an empty file gets the settings")
+        try? fm.removeItem(at: foreign)
+        set()
+        check((try? String(contentsOf: foreign, encoding: .utf8)) == "[SystemSettings]\nr.Nanite=0\n", "and so does one that isn't there")
+        try? fm.removeItem(at: foreign)
+
+        // A prefix begun with winecx has the user "crossover" alone: a profile's files are the ones the game reads, and no
+        // second user folder comes to be.
+        let newPrefix = SaveTransfer.Places(prefix: temp.appendingPathComponent("prefix-winecx", isDirectory: true), macUser: "tester")
+        let newUsers = newPrefix.prefix.appendingPathComponent("drive_c/users", isDirectory: true)
+        try? fm.createDirectory(at: newUsers.appendingPathComponent("crossover/AppData/Local/Game"), withIntermediateDirectories: true)
+        let begun = SaveTransfer.Places(prefix: newPrefix.prefix, macUser: "tester")
+        let options = newUsers.appendingPathComponent("crossover/AppData/Local/Game/Options.ini")
+        try? "Blur=1\n".write(to: options, atomically: true, encoding: .utf8)
+        check(Engine.applyFileEdits([GameProfile.FileEdit(path: "Game/Options.ini", find: "Blur=1", replace: "Blur=0", root: "WinAppDataLocal")],
+                                    installDir: temp, places: begun)
+              && (try? String(contentsOf: options, encoding: .utf8)) == "Blur=0\n", "an edit finds the game's file under crossover")
+        Engine.applyIniSettings([GameProfile.IniSetting(root: "WinAppDataLocal", path: "Game/Engine.ini", section: "S", values: ["a": "b"])], places: begun)
+        check(fm.fileExists(atPath: newUsers.appendingPathComponent("crossover/AppData/Local/Game/Engine.ini").path)
+              && (try? fm.contentsOfDirectory(atPath: newUsers.path)) == ["crossover"], "and a setting goes there, not under the player's name")
+
         // A link on the way that leads out (users\<name>\Documents once led to the Mac's own) isn't written through.
         let outside = temp.appendingPathComponent("outside", isDirectory: true)
         try? fm.createDirectory(at: outside, withIntermediateDirectories: true)
@@ -175,6 +213,14 @@ struct ProfileFilesTest {
         _ = Engine.applyFileEdits(edits, installDir: installDir, game: "steam.8", places: places, defaults: later)
         check(text() == "CustomSettings=(UpscalingMethod=TSR)\n",
               "a file found without the starting value still counts as the one chance: \(text())")
+        // Final audit, B9: one that couldn't be written isn't done. The folder is closed, so the new file can't take the old one's place.
+        let closed = TestDefaults.suite("file-edits-closed"), configs = settings.deletingLastPathComponent().path
+        func atGame9() -> Bool { Engine.applyFileEdits(edits, installDir: installDir, game: "steam.9", places: places, defaults: closed) }
+        try? fm.setAttributes([.posixPermissions: 0o555], ofItemAtPath: configs)
+        let refused = atGame9()
+        try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: configs)
+        check(!refused && text() == "CustomSettings=(UpscalingMethod=TSR)\n", "a folder that takes no file: nothing changed")
+        check(atGame9() && text() == "CustomSettings=(UpscalingMethod=FSR)\n", "and the next start tries the starting value again: \(text())")
         let gameFile = installDir.appendingPathComponent("b1/Settings.ini")
         try? fm.createDirectory(at: gameFile.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? "B=1\n".write(to: gameFile, atomically: true, encoding: .utf8)
@@ -200,14 +246,14 @@ struct ProfileFilesTest {
         // MARK: Retina mode starts a new Steam session
         Engine.launchEnvironment = [:]
         Engine.launchRetina = false
-        _ = Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, frameLimit: 60, upscaling: true)
+        _ = Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, upscaling: true)
         let plain = Engine.steamConfigSignature
-        check(Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, frameLimit: 60, upscaling: true, retina: true),
+        check(Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, upscaling: true, retina: true),
               "a game that wants Retina restarts a Steam without it")
         check(Engine.launchRetina && Engine.steamConfigSignature == plain + "-retina", "and Steam's signature says so")
-        check(!Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, frameLimit: 60, upscaling: true, retina: true),
+        check(!Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, upscaling: true, retina: true),
               "the next Retina game keeps it")
-        check(Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, frameLimit: 60, upscaling: true),
+        check(Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, upscaling: true),
               "a game without it restarts it again")
         check(!Engine.launchRetina && Engine.steamConfigSignature == plain, "and the signature is as before Retina")
 
@@ -219,16 +265,16 @@ struct ProfileFilesTest {
         check(!Engine.msyncWanted(profile: profile(#"{"msync": false}"#)), "the profile's no counts")
         check(!Engine.msyncWanted(profile: profile(#"{"msync": true}"#), switchedOn: false)
               && !Engine.msyncWanted(profile: nil, switchedOn: false), "the engine test's off stands for every game")
-        check(!Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, frameLimit: 60, upscaling: true, msyncWanted: true),
+        check(!Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, upscaling: true, msyncWanted: true),
               "a game that keeps msync restarts nothing")
-        check(Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, frameLimit: 60, upscaling: true, msyncWanted: false),
+        check(Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, upscaling: true, msyncWanted: false),
               "a game without it restarts Steam")
         check(!Engine.msync && Engine.steamConfigSignature == plain + "-nomsync"
               && Engine.environment(wine: URL(fileURLWithPath: "/nowhere/bin/wine"))["WINEMSYNC"] == "0",
               "and the session's programs and Steam's signature say so")
-        check(!Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, frameLimit: 60, upscaling: true, msyncWanted: nil) && !Engine.msync,
+        check(!Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, upscaling: true, msyncWanted: nil) && !Engine.msync,
               "a game joining that session leaves it as it is")
-        check(Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, frameLimit: 60, upscaling: true, msyncWanted: true)
+        check(Engine.prepareLaunchEnvironment(avx: true, d3dMetal: false, upscaling: true, msyncWanted: true)
               && Engine.msync && Engine.steamConfigSignature == plain, "the next game with it starts afresh, signature as before")
 
         gameRegistryRecord(temp)
@@ -405,7 +451,10 @@ struct ProfileFilesTest {
         check(ProfileStore.decodeEpic(Data(list.replacingOccurrences(of: #""formatVersion": 1"#, with: #""formatVersion": 2"#).utf8)).isEmpty
               && ProfileStore.decodeEpic(Data("not json".utf8)).isEmpty, "nor its Epic entries, nor a broken file")
         keep(Data("{".utf8))
-        check(await ProfileStore(keys: keys).antiCheatBlocks().isEmpty, "a broken file: nothing stopped")
+        // Only the app's own block by app ID stays (ProfileStore.blockedDespiteVAC: Counter-Strike 2, decision of 12.12.2026), as for
+        // a list from before the set; with a list that blocks it, its word counted above (geforceNow "g730").
+        check(await ProfileStore(keys: keys).antiCheatBlocks() == [730: AntiCheatBlock(antiCheat: ["VAC"], geforceNow: nil)],
+              "a broken file: nothing of a list stopped, Counter-Strike 2 by its app ID")
 
         // The list bundled with the app against the one fetched before: the one built later counts.
         let bundled = Engine.supportDir.appendingPathComponent("bundled.json")

@@ -199,6 +199,9 @@ struct PadKeyboard {
         return events
     }
 
+    /// The pad as it is when the keyboard opens: what's held then isn't a press.
+    mutating func arrive(_ input: Input) { last = input }
+
     mutating func feed(_ input: Input) -> [Event] {
         var events: [Event] = []
         let elapsed = CGFloat(min(max(input.now - last.now, 0), 0.1))
@@ -358,7 +361,7 @@ struct PadKeyboard {
 struct PadKeyboardGeometry: Equatable {
     let keyWidth: CGFloat
     let keyHeight: CGFloat
-    static let gap: CGFloat = 6
+    static let gap: CGFloat = 5
     static let splitGap: CGFloat = 18
 
     /// The keys that fit `width`, up to the size where a wider board only adds thumb travel. In a low
@@ -366,12 +369,15 @@ struct PadKeyboardGeometry: Equatable {
     static func fitting(width: CGFloat, windowHeight: CGFloat = .infinity) -> PadKeyboardGeometry {
         let room = (width - (PadKeyLayout.columns - 1) * gap - splitGap) / PadKeyLayout.columns
         let keyWidth = max(44, min(104, room.rounded(.down)))
-        return PadKeyboardGeometry(keyWidth: keyWidth, keyHeight: max(40, min(68, (keyWidth * 0.72).rounded(), (windowHeight * 0.06).rounded())))
+        return PadKeyboardGeometry(keyWidth: keyWidth, keyHeight: max(40, min(58, (keyWidth * 0.61).rounded(), (windowHeight * 0.051).rounded())))
     }
 
     /// The panel's padding, and what its line of hints takes under the keys.
-    static let panelPadding: CGFloat = 14
-    static let legendRoom: CGFloat = 28
+    static let panelPadding: CGFloat = 16
+    /// The line itself and the gap above it.
+    static let legendHeight: CGFloat = 26
+    static let legendGap: CGFloat = 12
+    static var legendRoom: CGFloat { legendHeight + legendGap }
     static let searchBarHeight: CGFloat = 56
     static let searchBarGap: CGFloat = 12
 
@@ -385,8 +391,8 @@ struct PadKeyboardGeometry: Equatable {
                       width: width, height: Self.searchBarHeight)
     }
 
-    /// How far the hits' grid has to end above its own bottom, so that nothing lies behind the bar or
-    /// the keyboard. `gridBottom` and `barTop` in the same coordinates.
+    /// How much of the hits' grid lies behind the bar and the keyboard: the row the player is on stops above that, the rest
+    /// runs on under the glass. `gridBottom` and `barTop` in the same coordinates.
     static func gridRoom(gridBottom: CGFloat, barTop: CGFloat) -> CGFloat { max(0, gridBottom - barTop + 8) }
 
     private func x(_ column: CGFloat) -> CGFloat {

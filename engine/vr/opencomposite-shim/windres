@@ -1,0 +1,6 @@
+#!/bin/zsh
+# OpenComposite's CMakeLists adds -fvisibility=hidden with add_definitions, which reaches the resource
+# compiler too; MSVC builds never see it, mingw's windres refuses it. This passes everything else on.
+args=()
+for arg in "$@"; do [[ $arg == -fvisibility=* ]] || args+=("$arg"); done
+exec x86_64-w64-mingw32-windres "${args[@]}"

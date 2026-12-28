@@ -37,13 +37,14 @@ struct SmallLogicTest {
 
     static func downloadLines() {
         UserDefaults.standard.set("english", forKey: AppLanguage.storageKey)
-        check(DownloadsPanel.status(fraction: 0.37, total: 0, rate: nil).progress == "37 %", "no size known: the percent alone")
+        check(DownloadsPanel.status(fraction: 0.37, total: 0, rate: nil).progress == "37%", "no size known: the percent alone")
         let sized = DownloadsPanel.status(fraction: 0.5, total: 2_000_000_000, rate: nil)
-        check(sized.progress.hasPrefix("50 % of ") && sized.speed == nil, "with a size: \(sized)")
-        check(DownloadsPanel.status(fraction: 0, total: 1, rate: nil).progress.hasPrefix("0 %"), "just begun")
-        check(DownloadsPanel.status(fraction: 1, total: 1, rate: nil).progress.hasPrefix("100 %"), "the end")
+        check(sized.progress.hasPrefix("50% of ") && sized.speed == nil, "with a size: \(sized)")
+        check(DownloadsPanel.status(fraction: 0, total: 1, rate: nil).progress.hasPrefix("0%"), "just begun")
+        check(DownloadsPanel.status(fraction: 1, total: 1, rate: nil).progress.hasPrefix("100%"), "the end")
         UserDefaults.standard.set("german", forKey: AppLanguage.storageKey)
         check(!DownloadsPanel.status(fraction: 0.5, total: 2_000_000_000, rate: nil).progress.contains("%@"), "in German too, with no placeholder left")
+        check(DownloadsPanel.status(fraction: 0.5, total: 0, rate: nil).progress == "50 %" && Format.percent(7) == "7 %", "German puts a space before the sign")
         UserDefaults.standard.removeObject(forKey: AppLanguage.storageKey)
 
         check(DownloadsButton.progress([]) == 0, "nothing downloading: 0, not a division by nothing")
@@ -53,7 +54,7 @@ struct SmallLogicTest {
 
     static func phases() {
         let all: [LaunchPhase] = [.startingSteam, .startingSteamForMac, .signingIn, .signingInAgain, .steamCloudSync, .signInInSteamWindow, .signInAgain,
-                                  .savingToCloud, .settingUp, .settingUpDotNet, .restartingSteam, .restartingSteamForGame, .steamNotResponding,
+                                  .savingToCloud, .settingUp, .steamPreparing, .settingUpDotNet, .restartingSteam, .restartingSteamForGame, .steamNotResponding,
                                   .retrying("DXVK"), .updating(0.42), .updating(nil), .signingInEpic, .syncingSaves,
                                   .rollingBack, .heldEngine, .settingUpWindowsParts(nil), .settingUpWindowsParts("vcredist")]
         for language in ["english", "german"] {
@@ -64,14 +65,14 @@ struct SmallLogicTest {
             }
         }
         UserDefaults.standard.set("english", forKey: AppLanguage.storageKey)
-        check(LaunchPhase.updating(0.42).title == "Updating … 42 %", "how far an update is: \(LaunchPhase.updating(0.42).title)")
+        check(LaunchPhase.updating(0.42).title == "Updating … 42%", "how far an update is: \(LaunchPhase.updating(0.42).title)")
         check(LaunchPhase.retrying("DXVK").title.contains("DXVK"), "which way it tries next")
         // The curtain's line (the user, 22.11.2026: "at a console nobody wants to know what happens technically"): none
         // while Nightforge only works, the light on the seam says it's under way; a line where the player has something to
         // do, and an update's figures.
         let silent: [LaunchPhase] = all.filter {
             switch $0 {
-            case .signInInSteamWindow, .signInAgain, .updating: return false
+            case .signInInSteamWindow, .signInAgain, .updating, .steamPreparing: return false
             default: return true
             }
         } + [.licenceAnswered, .startingBattleNet]
@@ -81,7 +82,12 @@ struct SmallLogicTest {
         for phase in [LaunchPhase.signInInSteamWindow, .signInAgain, .signInInBattleNetWindow, .battleNetAsks] {
             check(phase.curtainTitle == phase.title && phase.curtainSentence != nil, "\(phase): the player acts, the curtain says where")
         }
-        check(LaunchPhase.updating(0.42).curtainTitle == "Updating … 42 %" && LaunchPhase.updating(nil).curtainTitle == "Updating …",
+        check(LaunchPhase.steamPreparing.curtainTitle == "Steam is getting the game ready …" && LaunchPhase.steamPreparing.onlyTheFirstTime
+              && LibraryModel.phaseExplainsWait(.steamPreparing), "Steam's setup says so on the curtain")
+        UserDefaults.standard.set("german", forKey: AppLanguage.storageKey)
+        check(LaunchPhase.steamPreparing.curtainTitle == "Steam bereitet das Spiel vor …", "in German: \(LaunchPhase.steamPreparing.curtainTitle ?? "nil")")
+        UserDefaults.standard.set("english", forKey: AppLanguage.storageKey)
+        check(LaunchPhase.updating(0.42).curtainTitle == "Updating … 42%" && LaunchPhase.updating(nil).curtainTitle == "Updating …",
               "an update keeps its figures")
         check([LaunchPhase.settingUp, .settingUpDotNet, .settingUpWindowsParts("vcredist"), .settingUpWindowsParts(nil)].allSatisfy(\.onlyTheFirstTime)
               && !LaunchPhase.startingSteam.onlyTheFirstTime && !LaunchPhase.restartingSteam.onlyTheFirstTime, "what's done once per game")
@@ -132,8 +138,8 @@ struct SmallLogicTest {
     /// What the curtain says while Nightforge mends a start (LaunchRepair): one line, after the rule of 15.11.2026.
     static func repairs() {
         let all: [LaunchRepair] = [.looking, .again, .onceMore, .otherWay, .settingUp, .closerLook, .gaveUp, .rootAdded, .rootDeclined,
-                                   .keptPlace, .noOtherWay]
-        let ends: [LaunchRepair] = [.settingUp, .gaveUp, .rootDeclined, .keptPlace, .noOtherWay]
+                                   .keptPlace, .noOtherWay, .guarded]
+        let ends: [LaunchRepair] = [.settingUp, .gaveUp, .rootDeclined, .keptPlace, .noOtherWay, .guarded]
         for language in ["english", "german"] {
             UserDefaults.standard.set(language, forKey: AppLanguage.storageKey)
             for repair in all {
@@ -212,6 +218,9 @@ struct SmallLogicTest {
         let wake = "Alan Wake could not initialize your 3D graphics card. Technical: DEVICE_CREATE_ERROR - Not available"
         check(CloserLook.errorNotice(wake) && CloserLook.errorNotice("Failed to load SteamAPI")
               && CloserLook.errorNotice("Das Spiel konnte nicht gestartet werden."), "a box that reports a failure and asks nothing")
+        check(CloserLook.errorNotice("Kein geeigneter D3D12 Adapter gefunden. Bitte prüfe die minimalen Voraussetzungen auf der Verkaufsseite.")
+              && !CloserLook.errorNotice("Willkommen! DirectX 11 oder DirectX 12 wählst du in den Optionen.") && !CloserLook.errorNotice("DirectX 12 verwenden?"),
+              "one that names DirectX 12 alone and asks nothing says it is missing (Guardians of the Galaxy, 22.12.2026)")
         check(!CloserLook.errorNotice("Fatal error! Would you like to send a crash report?") && !CloserLook.errorNotice("Start in safe mode?")
               && !CloserLook.errorNotice("Your graphics driver is older than recommended.") && !CloserLook.errorNotice(""),
               "one that asks, even after a failure, or only says something: not one")
@@ -219,16 +228,24 @@ struct SmallLogicTest {
             UserDefaults.standard.set(language, forKey: AppLanguage.storageKey)
             let line = LibraryModel.curtainStatus(phase: nil, shaders: false, gameRuns: true, asks: true, errorBox: true)
             check(line == L10n.t("The game reports an error") && line?.isEmpty == false, "the line over an error box, in \(language): \(line ?? "nil")")
-            let withPad = LibraryModel.curtainDetail(sentence: "hint", asks: true, errorBox: true, pad: true)
-            let withoutPad = LibraryModel.curtainDetail(sentence: "hint", asks: true, errorBox: true, pad: false)
+            let withPad = LibraryModel.curtainDetail(sentence: "hint", asks: true, errorBox: true, goesOn: true, pad: true)
+            let withoutPad = LibraryModel.curtainDetail(sentence: "hint", asks: true, errorBox: true, goesOn: true, pad: false)
             let buttons = LibraryModel.curtainButtons(asks: true, errorBox: true, macOSAsks: false, pad: PadSymbols())
             check(withPad == L10n.t("Nightforge takes care of the rest.") && withoutPad?.contains("OK") == true
                   && buttons.map(\.label) == ["OK"], "under it what to press: the pad's OK as a button, without a pad in the sentence, in \(language)")
         }
         UserDefaults.standard.set("german", forKey: AppLanguage.storageKey)
         check(LibraryModel.curtainStatus(phase: nil, shaders: false, gameRuns: true, asks: true, errorBox: true) == "Das Spiel meldet einen Fehler"
-              && LibraryModel.curtainDetail(sentence: nil, asks: true, errorBox: true) == "Drück OK – Nightforge kümmert sich um den Rest.",
+              && LibraryModel.curtainDetail(sentence: nil, asks: true, errorBox: true, goesOn: true) == "Drück OK – Nightforge kümmert sich um den Rest.",
               "the board's words")
+        check(LibraryModel.curtainDetail(sentence: nil, asks: true, errorBox: true) == "Drück OK – danach siehst du, was du tun kannst."
+              && LibraryModel.curtainDetail(sentence: nil, asks: true, errorBox: true, pad: true) == "Danach siehst du, was du tun kannst.",
+              "no start follows: nothing promised (God of War Ragnarök, 23.12.2026)")
+        check(LibraryModel.curtainStatus(phase: nil, shaders: false, gameRuns: true, asks: true, crashed: true) == "Das Spiel ist abgestürzt"
+              && LibraryModel.curtainDetail(sentence: nil, asks: true, crashed: true, pad: true) == "Schließ das Fenster – danach siehst du, was du tun kannst.",
+              "a crash reporter's window: said so, with a pad too")
+        check(LibraryModel.curtainDetail(sentence: nil, asks: true, errorBox: true, pressed: true) == "Nightforge kümmert sich um den Rest.",
+              "pressed by Nightforge itself: nothing for the player to press (22.12.2026)")
         UserDefaults.standard.set("english", forKey: AppLanguage.storageKey)
         // A question, macOS's question, or no box read: as before.
         check(LibraryModel.curtainStatus(phase: nil, shaders: false, gameRuns: true, asks: true)?.contains("asking") == true

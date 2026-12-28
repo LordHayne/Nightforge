@@ -33,13 +33,18 @@
 		</dict>
 	</array>
 	<key>CFBundleShortVersionString</key>
-	<string>0.3.7</string>
+	<string>0.4.0</string>
 	<key>CFBundleVersion</key>
 	<string>1</string>
 	<key>GCSupportsControllerUserInteraction</key>
 	<true/>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.games</string>
+	<!-- The category stays (the input reads it), but Nightforge is no game for macOS: with it, the curtain's full screen
+	     started Game Mode and put Steam and the starting game on the background role (priority 4). The games' own
+	     "Nightforge Game.app" says true. -->
+	<key>LSSupportsGameMode</key>
+	<false/>
 	<key>LSMinimumSystemVersion</key>
 	<string>26.0</string>
 	<key>NSHighResolutionCapable</key>

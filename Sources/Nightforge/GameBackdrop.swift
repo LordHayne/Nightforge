@@ -35,6 +35,10 @@ enum GameBackdrop {
         @Published var progress: Double?
         /// Steam's window stands on the curtain: the mark gives way, a bar at the bottom says what to do.
         @Published var steamAsks = false
+        /// "Try 2 of 3" once the start goes another way (CurtainCount); nil on the first.
+        @Published var tries: String?
+        /// When the player pressed Play: the line's time runs from there (CurtainCount.line). nil: no clock on this curtain.
+        @Published var playSince: Date?
         /// What it asks, said at the top, with a seam round its window (`seam`) and the way to answer (SteamQuestion).
         @Published var question: QuestionLook?
         /// Steam's window on the curtain, in the curtain's coordinates, once it's there.
@@ -44,7 +48,33 @@ enum GameBackdrop {
         /// Some of the page is on the screen (its window's occlusion state): behind a game in full screen it isn't, and
         /// nothing on it moves then.
         @Published var seen = false
+        /// Where on the page the screen is, from the page's top left: the page reaches beyond it (`GameBackdrop.spread`),
+        /// and what's on it is laid out in here. nil: all of it.
+        @Published var part: CGRect?
+        /// In console mode: the game's picture as Nightforge's page shows it, in the plain night's place.
+        @Published var scene: Scene?
     }
+
+    /// The picture behind console mode's page, and the game it belongs to.
+    struct Scene: Equatable {
+        let game: String
+        let picture: CGImage
+        static func == (a: Scene, b: Scene) -> Bool { a.game == b.game && a.picture === b.picture }
+    }
+
+    /// What stands behind Nightforge's page in console mode (ConsoleBackdrop); nil at the desk. The curtain takes it over:
+    /// as it comes the picture stays where it is, and only the words and the covers go.
+    static var pageScene: Scene?
+
+    /// The picture for a curtain of `game`: the page's if it shows this game, else for a start the plain night, and for the
+    /// way back the one the start had.
+    nonisolated static func scene(for game: String, start: Bool, page: Scene?, kept: Scene?) -> Scene? {
+        if let page, page.game == game { return page }
+        return start ? nil : kept.flatMap { $0.game == game ? $0 : nil }
+    }
+
+    /// How long the curtain fades. Over the same picture it's a change of the words, which may take its time.
+    nonisolated static func fadeTime(scene: Bool) -> TimeInterval { scene ? 0.45 : 0.25 }
 
     /// What the curtain says about Steam's question: its kind at the top, the way to answer in the bar.
     struct QuestionLook: Equatable {
@@ -107,8 +137,17 @@ enum GameBackdrop {
     }
 
     /// The curtain over the screen while `game` starts; `tip` for a curtain that comes up for it.
-    static func raise(_ game: String, on screen: NSScreen?, tip: LaunchTip? = nil, gameOn: @escaping @MainActor () -> Bool) {
-        put(game, on: screen, stage: .starting, tip: tip, gameOn: gameOn)
+    /// `clock`: the curtain of a Play, whose line counts the time since it (CurtainCount); not one that comes up again
+    /// for a hint after the game's start.
+    static func raise(_ game: String, on screen: NSScreen?, tip: LaunchTip? = nil, clock: Bool = false,
+                      gameOn: @escaping @MainActor () -> Bool) {
+        put(game, on: screen, stage: .starting, tip: tip, clock: clock, gameOn: gameOn)
+    }
+
+    /// The count of this try, as CurtainCount.tryText has it; nil on the first.
+    static func setTries(_ tries: String?) {
+        guard state.stage == .starting, state.tries != tries else { return }
+        state.tries = tries
     }
 
     /// What's happening: the step at once, the why once the curtain has been up a few seconds, so
@@ -132,9 +171,9 @@ enum GameBackdrop {
 
     /// Steam's window under the question's frame (screen coordinates, y down); nil while it isn't there.
     static func frameSteamWindow(_ frame: CGRect?) {
-        guard let window, state.question != nil else { return }
-        let curtain = appKitFrame(bounds: window.frame, mainHeight: CGDisplayBounds(CGMainDisplayID()).height)
-        let seam = frame.flatMap { SteamLicence.seam(window: $0, curtain: curtain) }
+        guard window != nil, state.question != nil else { return }
+        let curtain = place.map { CGRect(origin: $0.screen.origin, size: state.part?.size ?? $0.screen.size) }
+        let seam = frame.flatMap { frame in curtain.flatMap { SteamLicence.seam(window: frame, curtain: $0) } }
         if state.seam != seam { state.seam = seam }
     }
 
@@ -191,28 +230,136 @@ enum GameBackdrop {
     /// 1512×982 Mac; the mode restored as it ends): the page keeps to the screen, or it covers only
     /// a corner of it, as the overlay did on 4.11. before it followed.
     static func followScreen() {
-        guard let window, let screen = GameDisplay.gameScreen ?? NSScreen.main else { return }
-        let frame = currentFrame(of: screen)
-        guard shouldFollow(visible: window.isVisible, frame: window.frame, screen: frame) else { return }
-        GameLog.note("The page follows the screen: \(Int(frame.width))×\(Int(frame.height))")
-        window.setFrame(frame, display: true)
+        guard let window, window.isVisible, let screen = GameDisplay.gameScreen ?? NSScreen.main else { return }
+        cover(window, on: screen)
+        if menuBarCover?.isVisible == true { coverMenuBar(true) }
     }
 
-    nonisolated static func shouldFollow(visible: Bool, frame: CGRect, screen: CGRect) -> Bool {
-        visible && frame != screen
+    /// The page over all of `screen`, whatever its size does. Kingdom Come (23.12.2026) goes to 960×600 and back within
+    /// 63 ms, and the user saw the desktop flash: a page made small with the screen covers a corner of it as the game
+    /// switches back; one that stays large AppKit moves with the screen's lower edge, and it stood 382 points too high for
+    /// 70 ms (measured, two starts of four). Following is always late, so the page reaches far beyond the screen
+    /// (`spread`): moved by any difference between two modes it still covers. It's put back where it was at once, and what's
+    /// on it moves only once the screen stays another size.
+    private static func cover(_ window: NSWindow, on screen: NSScreen) {
+        guard let display = GameDisplay.id(screen) else {
+            (place, partLater, state.part) = (nil, nil, nil)
+            return window.setFrame(screen.frame, display: true)
+        }
+        let bounds = CGDisplayBounds(display)
+        if window.isVisible, let place, place.display == display, place.screen.origin == bounds.origin, place.page.contains(bounds) {
+            hold(window, at: place.page)
+            return show(bounds, on: place.page, display: display)
+        }
+        if window.isVisible { GameLog.note("The page follows the screen: \(Int(bounds.width))×\(Int(bounds.height))") }
+        lay(window, over: bounds, display: display)
+    }
+
+    /// Where the page was put, in Core Graphics' coordinates (y down), and the display it was put over, as large as it was.
+    private static var place: (display: CGDirectDisplayID, screen: CGRect, page: CGRect)?
+
+    private static func lay(_ window: NSWindow, over bounds: CGRect, display: CGDirectDisplayID) {
+        let page = spread(over: bounds, others: otherDisplays(than: display))
+        partLater = nil
+        place = (display, bounds, page)
+        state.part = part(of: page, over: bounds)
+        window.setFrame(appKitFrame(bounds: page, mainHeight: CGDisplayBounds(CGMainDisplayID()).height), display: true)
+        hold(window, at: page)
+    }
+
+    /// How far the page reaches beyond the screen: more than two modes of one differ (960×600 on a 4K TV by 2880×1560).
+    nonisolated static let beyond: CGFloat = 3000
+
+    /// The page over a display at `bounds`: beyond it on every side where no other display is – never onto another one. Below
+    /// first, as AppKit moves it up (`cover`), then above; the sides get what's left.
+    nonisolated static func spread(over bounds: CGRect, others: [CGRect]) -> CGRect {
+        var page = bounds
+        for (x, y) in [(0, beyond), (0, -beyond), (-beyond, 0), (beyond, 0)] {
+            let further = page.union(page.offsetBy(dx: x, dy: y))
+            if !others.contains(where: { $0.intersects(further) }) { page = further }
+        }
+        return page
+    }
+
+    /// The screen's place on the page, from the page's top left.
+    nonisolated static func part(of page: CGRect, over bounds: CGRect) -> CGRect { bounds.offsetBy(dx: -page.minX, dy: -page.minY) }
+
+    /// Back to where it was put, if it isn't there, with a look every 50 ms for a second. By the difference to where the window
+    /// server has it: AppKit turns a frame at the main display's height, and learns of a new one a moment after the display has
+    /// it. Never two moves in a row without a pause between them: told twice of one change, the page was put back twice by the
+    /// place it had before, AppKit took its own move back as well, and what's on it stood 764 points too low until the curtain
+    /// went, 2.5 s later (Kingdom Come, 23.12.2026). Nothing shows meanwhile (`spread`).
+    private static func hold(_ window: NSWindow, at page: CGRect) {
+        puttingBack = Task {
+            for _ in 0..<20 {
+                try? await Task.sleep(for: .milliseconds(50))
+                guard !Task.isCancelled, window.isVisible, let now = standing(window) else { return }
+                guard let back = back(window.frame.origin, standing: now.origin, page: page.origin) else { continue }
+                window.setFrameOrigin(back)
+                GameLog.note("The page was moved with the screen, by \(Int(now.minX - page.minX)),\(Int(now.minY - page.minY)): put back")
+            }
+        }
+    }
+
+    private static var puttingBack: Task<Void, Never>? { didSet { oldValue?.cancel() } }
+
+    /// Where a window at `origin` (AppKit's, y up) has to go for the window server to have it at `page`, when it has it at
+    /// `standing` (both y down). nil: it's there.
+    nonisolated static func back(_ origin: CGPoint, standing: CGPoint, page: CGPoint) -> CGPoint? {
+        standing == page ? nil : CGPoint(x: origin.x + page.x - standing.x, y: origin.y + standing.y - page.y)
+    }
+
+    /// Where the page really stands, by the window server.
+    private static func standing(_ window: NSWindow) -> CGRect? {
+        let info = CGWindowListCopyWindowInfo([.optionIncludingWindow], CGWindowID(window.windowNumber)) as? [[String: Any]]
+        return (info?.first?[kCGWindowBounds as String] as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0) }
+    }
+
+    /// The other displays' places; one that mirrors `display` shows the same and is none.
+    private static func otherDisplays(than display: CGDirectDisplayID) -> [CGRect] {
+        var ids = [CGDirectDisplayID](repeating: 0, count: 16), count: UInt32 = 0
+        guard CGGetActiveDisplayList(16, &ids, &count) == .success else { return [] }
+        let own = CGDisplayBounds(display)
+        return ids.prefix(Int(count)).filter { $0 != display }.map(CGDisplayBounds).filter { $0 != own }
+    }
+
+    private static var partLater: Task<Void, Never>? { didSet { oldValue?.cancel() } }
+    /// The size `partLater` waits with; a change of the screen is told twice (`listenToDisplays`, NSScreen's notification).
+    private static var partComing: CGSize?
+    /// How long a smaller screen has to last before the page's content moves: a game that only tries a mode moves nothing.
+    nonisolated static let partAfter: TimeInterval = 1
+
+    /// The screen is `bounds` now, on a page that stays: what's on it is laid out anew, once that lasts if less shows.
+    private static func show(_ bounds: CGRect, on page: CGRect, display: CGDirectDisplayID) {
+        let part = part(of: page, over: bounds), size = "\(Int(bounds.width))×\(Int(bounds.height))"
+        guard partLater == nil || partComing != part.size else { return }
+        partLater = nil
+        guard let laidOut = state.part?.size, laidOut != part.size else { return }
+        guard waits(for: part.size, laidOut: laidOut) else {
+            GameLog.note("The page is laid out for the screen: \(size)")
+            state.part = part
+            return
+        }
+        GameLog.note("The page stays over the smaller screen: \(size)")
+        partComing = part.size
+        partLater = Task {
+            try? await Task.sleep(for: .seconds(partAfter))
+            guard !Task.isCancelled, let window else { return }
+            GameLog.note("The page is laid out for the smaller screen: \(size)")
+            // Put anew: a display beside it has come closer.
+            lay(window, over: bounds, display: display)
+        }
+    }
+
+    /// Less shows than the page is laid out for: that waits. More at once.
+    nonisolated static func waits(for shown: CGSize, laidOut: CGSize) -> Bool {
+        shown.width < laidOut.width || shown.height < laidOut.height
     }
 
     /// A display's place in AppKit's coordinates from its bounds in Core Graphics' (y down, the main
     /// display's height the turning point).
     nonisolated static func appKitFrame(bounds: CGRect, mainHeight: CGFloat) -> CGRect {
         CGRect(x: bounds.minX, y: mainHeight - bounds.maxY, width: bounds.width, height: bounds.height)
-    }
-
-    /// The screen as it is this moment. NSScreen only learns of a new mode with its notification, a while
-    /// after the display has it: until then a page sized by NSScreen covered a corner, the desktop beside it.
-    private static func currentFrame(of screen: NSScreen) -> CGRect {
-        guard let display = GameDisplay.id(screen) else { return screen.frame }
-        return appKitFrame(bounds: CGDisplayBounds(display), mainHeight: CGDisplayBounds(CGMainDisplayID()).height)
     }
 
     /// Told of a new display mode right as it's set, before NSScreen's notification.
@@ -254,6 +401,7 @@ enum GameBackdrop {
     static func lower() {
         guard let window, window.isVisible, state.stage.raised else { return }
         hiding?.cancel()
+        coverMenuBar(false)
         hiding = Task {
             guard await fade(window, to: 0, over: 0.3) else { return }
             state.stage = .behind
@@ -273,6 +421,48 @@ enum GameBackdrop {
         window.level = .normal
         window.ignoresMouseEvents = false
         window.order(.below, relativeTo: question)
+        coverMenuBar(FullScreen.isOn)
+    }
+
+    /// Down there the curtain lies below the menu bar too, and with the game's window in front macOS shows that program's:
+    /// "Nightforge Game", Edit and Window over the TV, with the clock and the battery (God of War Ragnarök's error window,
+    /// 23.12.2026). A strip of the same night lies over it as long – where Nightforge itself fills the screen, in console
+    /// mode above all; in a window the Mac's menu bar stays as the player has it. Clicks on it land nowhere.
+    private static var menuBarCover: NSWindow?
+
+    private static func coverMenuBar(_ cover: Bool) {
+        guard cover, let screen = GameDisplay.gameScreen ?? NSScreen.main else {
+            menuBarCover?.orderOut(nil)
+            return
+        }
+        let frame = menuBarStrip(of: screen.frame, visible: screen.visibleFrame, notch: screen.safeAreaInsets.top)
+        let strip = menuBarCover ?? CurtainPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        if menuBarCover == nil {
+            strip.hidesOnDeactivate = false
+            strip.isReleasedWhenClosed = false
+            strip.hasShadow = false
+            strip.isOpaque = true
+            strip.backgroundColor = NSColor(Theme.night)
+            strip.isExcludedFromWindowsMenu = true
+            strip.animationBehavior = .none
+            strip.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)
+            strip.collectionBehavior = [.canJoinAllSpaces, .canJoinAllApplications, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+            menuBarCover = strip
+        }
+        if strip.frame != frame || strip.contentView is NSHostingView<MenuBarStrip> == false {
+            strip.setFrame(frame, display: false)
+            let host = NSHostingView(rootView: MenuBarStrip(state: state, screen: screen.frame.size, height: frame.height))
+            host.sizingOptions = []
+            strip.contentView = host
+        }
+        if !strip.isVisible { strip.orderFrontRegardless() }
+    }
+
+    /// The strip at the screen's upper edge the menu bar has, a little more rather than less: the bar may just be hidden,
+    /// and then the visible area doesn't tell its height.
+    nonisolated static func menuBarStrip(of screen: CGRect, visible: CGRect, notch: CGFloat) -> CGRect {
+        let height = max(screen.maxY - visible.maxY, notch, 32)
+        return CGRect(x: screen.minX, y: screen.maxY - height, width: screen.width, height: height)
     }
 
     /// The game's processes are gone, or the player quit it (`held`): the curtain at once,
@@ -333,7 +523,8 @@ enum GameBackdrop {
                 guard !Task.isCancelled else { return }
             }
             held = false
-            guard await fade(window, to: 0, over: 0.25) else { return }
+            coverMenuBar(false)
+            guard await fade(window, to: 0, over: fadeTime(scene: state.scene != nil)) else { return }
             window.orderOut(nil)
             state.seen = false  // nothing moves on a page that's gone, whether or not macOS says so
             if let observer { NotificationCenter.default.removeObserver(observer) }
@@ -373,18 +564,23 @@ enum GameBackdrop {
     /// game ends: asked again after half a second and after one and a half, not at every look.
     nonisolated static func asksFrontAgain(look: Int) -> Bool { look == 10 || look == 30 }
 
-    private static func put(_ game: String, on screen: NSScreen?, stage: Stage, tip: LaunchTip? = nil,
+    private static func put(_ game: String, on screen: NSScreen?, stage: Stage, tip: LaunchTip? = nil, clock: Bool = false,
                             gameOn: @escaping @MainActor () -> Bool) {
         guard let screen = screen ?? NSScreen.main else { return }
         hiding?.cancel()
+        let scene = scene(for: game, start: stage == .starting && (state.stage != .starting || !isRaised), page: pageScene, kept: state.scene)
+        if state.scene != scene { state.scene = scene }
         state.game = game
         if stage == .starting, state.stage != .starting || !isRaised {
             raisedAt = Date()
+            held = false  // Restart Game held it for the end: this is the next start, and the picture may drop it again
             state.step = nil
             state.detail = nil
             state.tip = tip
             state.wayOut = nil
             state.progress = nil
+            state.tries = nil
+            state.playSince = clock ? Date() : nil
             state.buttons = []
             state.steamAsks = false
             state.question = nil
@@ -441,13 +637,13 @@ enum GameBackdrop {
             }
         }
         let appearing = !window.isVisible
-        window.setFrame(currentFrame(of: screen), display: true)
+        cover(window, on: screen)
         settle(window, at: appearing ? 0 : 1)
         arrange(window)
         // Faded in where it wasn't up; from behind the game it's there at once, as it covers its end.
         if appearing {
             NSAnimationContext.runAnimationGroup { context in
-                context.duration = 0.25
+                context.duration = fadeTime(scene: scene != nil)
                 window.animator().alphaValue = 1
             }
         }
@@ -516,6 +712,7 @@ enum GameBackdrop {
     private static func arrange(_ window: NSWindow, nightforgeFront: Bool? = nil) {
         window.ignoresMouseEvents = true  // taken under a question (makeWay)
         underQuestion = false
+        coverMenuBar(false)
         if state.stage.raised {
             window.level = NSWindow.Level(rawValue: curtainLevel(overShield: mayCapture || GameProcesses.screenCaptured()))  // the overlay above it
             window.collectionBehavior = [.canJoinAllSpaces, .canJoinAllApplications, .fullScreenAuxiliary, .stationary, .ignoresCycle]
@@ -565,7 +762,10 @@ enum GameBackdrop {
                                                                    object: window, queue: .main) { _ in
             MainActor.assumeIsolated {
                 let seen = window.isVisible && window.occlusionState.contains(.visible)
-                if state.seen != seen { state.seen = seen }
+                guard state.seen != seen else { return }
+                state.seen = seen
+                // In sight for the length of a game, its light would run all along (Nightforge took 18 % of a core, 24.12.2026).
+                if state.stage == .behind { GameLog.note("The page behind the game is \(seen ? "in sight" : "covered")") }
             }
         }
         return window
@@ -578,6 +778,8 @@ enum GameBackdrop {
 private final class CurtainPanel: NSPanel {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
+    /// Larger than any screen, and meant to be (GameBackdrop.spread).
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
 }
 
 struct BackdropView: View {
@@ -585,7 +787,7 @@ struct BackdropView: View {
 
     var body: some View {
         ZStack {
-            BrandNight()
+            CurtainGround(scene: state.scene)
             // One fade each way, between two pages that stand still.
             if state.stage == .starting && state.steamAsks {
                 SteamQuestionFrame(game: state.game, wayOut: state.wayOut, question: state.question, seam: state.seam)
@@ -596,6 +798,10 @@ struct BackdropView: View {
         }
         .animation(.easeInOut(duration: 0.4), value: state.steamAsks)
         .clipped()
+        .frame(width: state.part?.width, height: state.part?.height)
+        .offset(x: state.part?.minX ?? 0, y: state.part?.minY ?? 0)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Theme.night)
         .ignoresSafeArea()
     }
 
@@ -638,6 +844,7 @@ struct BackdropView: View {
                     .frame(maxWidth: 560)
                     .opacity(state.stage == .starting && state.detail != nil ? 1 : 0)
                     .animation(.easeInOut(duration: 0.5), value: state.detail)
+                CurtainRunLine(tries: state.stage == .starting ? state.tries : nil, since: state.stage == .starting ? state.playSince : nil)
                 if state.stage == .starting, !state.buttons.isEmpty {
                     // What to press now, each button with its word: where the player has to do something.
                     HStack(spacing: 22) {
@@ -678,6 +885,27 @@ struct BackdropView: View {
         switch state.stage {
         case .starting: return state.step ?? " "
         case .behind, .returning: return " "
+        }
+    }
+}
+
+/// The count of the try and the time since Play, in one quiet line that stands in a place that is there anyway: it ticks
+/// once a second, nothing else on the page moves with it (CurtainCount). The clock starts to show after 20 s.
+private struct CurtainRunLine: View {
+    let tries: String?
+    let since: Date?
+
+    var body: some View {
+        if let since {
+            TimelineView(.periodic(from: since.addingTimeInterval(1), by: 1)) { context in
+                Text(CurtainCount.line(tries: tries, elapsed: context.date.timeIntervalSince(since)) ?? " ")
+                    .monospacedDigit()
+                    .font(size: 14)
+                    .foregroundStyle(Theme.muted.opacity(0.75))
+                    .frame(height: 22)
+            }
+        } else {
+            Text(tries ?? " ").font(size: 14).foregroundStyle(Theme.mutedColor.opacity(0.75)).frame(height: 22)
         }
     }
 }
@@ -764,6 +992,12 @@ private struct SteamQuestionFrame: View {
         switch question?.answering ?? .mouse {
         case .mouse:
             Text(L10n.t("Answer with the mouse or trackpad"))
+        case .allowOnce:
+            // Only this sentence changes, no button of its own: the mouse answers this question as before.
+            Text(L10n.t("To use the controller, allow it once: Settings › Controller"))
+        case .afterRestart:
+            // Allowed already: macOS counts it from Nightforge's next start, the mouse answers until then.
+            Text(L10n.t("The controller answers here from Nightforge's next start, until then the mouse or trackpad"))
         case .touchpad:
             HStack(spacing: 10) {
                 TouchpadMark()
@@ -817,6 +1051,45 @@ private struct BrandNight: View {
     }
 }
 
+/// What the curtain stands on: the night, or in console mode the game's picture as the page had it, with more night where the
+/// N and the name stand. One still picture and one still gradient: nothing on it moves or is worked out again.
+private struct CurtainGround: View {
+    let scene: GameBackdrop.Scene?
+
+    var body: some View {
+        if let scene {
+            GeometryReader { geometry in
+                Image(decorative: scene.picture, scale: 1)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: geometry.size.width, height: geometry.size.height)
+                    .clipped()
+                    .overlay {
+                        EllipticalGradient(stops: [.init(color: Theme.night.opacity(0.86), location: 0), .init(color: Theme.night.opacity(0.7), location: 0.4),
+                                                   .init(color: Theme.night.opacity(0.34), location: 1)],
+                                           center: UnitPoint(x: 0.5, y: 0.5), startRadiusFraction: 0, endRadiusFraction: 0.62)
+                    }
+            }
+        } else {
+            BrandNight()
+        }
+    }
+}
+
+/// The page's upper edge, as it lies under the menu bar (GameBackdrop.coverMenuBar): the same night at the same place.
+private struct MenuBarStrip: View {
+    @ObservedObject var state: GameBackdrop.State
+    let screen: CGSize
+    let height: CGFloat
+
+    var body: some View {
+        CurtainGround(scene: state.scene)
+            .frame(width: screen.width, height: screen.height)
+            .frame(width: screen.width, height: height, alignment: .top)
+            .clipped()
+    }
+}
+
 /// The N in brushed metal, its seam a picture of its own on top. The layout counts the N alone;
 /// its shadow and the seam's glow reach beyond.
 ///
@@ -826,7 +1099,7 @@ private struct BrandNight: View {
 /// between 60 and 100 % each `breath` seconds. The seam is the brighter and slower of the two layers, the line under
 /// the name (GlideLine) the fainter and quicker; their times share no divisor, so they never fall into step.
 /// With "Reduce motion" the seam only breathes.
-private struct BrandMark: View {
+struct BrandMark: View {
     let moving: Bool
     @Environment(\.displayScale) private var scale
     @Environment(\.reduceMotion) private var reduceMotion
@@ -853,8 +1126,13 @@ private struct BrandMark: View {
         ZStack {
             if let metal { Image(decorative: metal, scale: scale) }
             if let seam {
-                Image(decorative: seam, scale: scale)
-                    .opacity(moving ? (bright ? 1 : 0.6) : 1)
+                // Two views, not one opacity: at rest it would be 1, where the breath was going anyway, and a repeating animation
+                // whose goal doesn't change goes on – the whole game long, at 8 % of a core (God of War, 24.12.2026).
+                if moving {
+                    Image(decorative: seam, scale: scale).opacity(bright ? 1 : 0.6)
+                } else {
+                    Image(decorative: seam, scale: scale)
+                }
                 if runs {
                     // The seam's ends in the picture: BrandArt.seam, scaled and placed as drawSeam draws it.
                     let from = CGPoint(x: origin.x + BrandArt.seam.0.x * unit, y: origin.y + BrandArt.seam.0.y * unit)
@@ -884,7 +1162,7 @@ private struct BrandMark: View {
         }
     }
 
-    /// A change with no animation: a repeating one is ended by it.
+    /// A change with no animation. It doesn't end a repeating one for sure: what glows only while it moves isn't there at rest.
     @MainActor static func still(_ change: () -> Void) async {
         var quiet = Transaction()
         quiet.disablesAnimations = true
@@ -894,7 +1172,7 @@ private struct BrandMark: View {
 
 /// Under the game's name: a short light (80 pt) that glides to and fro on a faint line (300 pt), fainter and quicker
 /// than the seam's light (variant A). Nothing with "Reduce motion", nor while an update's bar has the place below.
-private struct GlideLine: View {
+struct GlideLine: View {
     let moving: Bool
     @Environment(\.reduceMotion) private var reduceMotion
     @State private var right = false
@@ -906,17 +1184,22 @@ private struct GlideLine: View {
     var body: some View {
         let runs = moving && !reduceMotion
         ZStack {
-            Capsule().fill(.white.opacity(0.06))
-            Capsule()
-                .fill(LinearGradient(colors: [.clear, Color(nsColor: BrandArt.seamBlue), Color(red: 0.81, green: 0.89, blue: 1),
-                                              Color(nsColor: BrandArt.seamBlue), .clear], startPoint: .leading, endPoint: .trailing))
-                .frame(width: Self.light)
-                .offset(x: (right ? 1 : -1) * (Self.width - Self.light) / 2)
-                .opacity(0.7)
+            // Gone at rest, not only clear: a light that can't be seen glided on behind the game (RestingLightTest).
+            if runs {
+                ZStack {
+                    Capsule().fill(.white.opacity(0.06))
+                    Capsule()
+                        .fill(LinearGradient(colors: [.clear, Color(nsColor: BrandArt.seamBlue), Color(red: 0.81, green: 0.89, blue: 1),
+                                                      Color(nsColor: BrandArt.seamBlue), .clear], startPoint: .leading, endPoint: .trailing))
+                        .frame(width: Self.light)
+                        .offset(x: (right ? 1 : -1) * (Self.width - Self.light) / 2)
+                        .opacity(0.7)
+                }
+                .transition(.opacity)
+            }
         }
         .frame(width: Self.width, height: 2)
         .clipped()
-        .opacity(runs ? 1 : 0)
         .animation(.easeInOut(duration: 0.5), value: runs)
         .task(id: runs) {
             await BrandMark.still { right = false }

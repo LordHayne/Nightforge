@@ -1,0 +1,71 @@
+diff --git a/runtime/pe/control.cpp b/runtime/pe/control.cpp
+index d3bf971..9d7cd50 100644
+--- a/runtime/pe/control.cpp
++++ b/runtime/pe/control.cpp
+@@ -142,6 +142,13 @@ XrTime gLatestPredictedDisplayTime = 0;
+ // Nonzero while the right system button is held; the recenter gesture fires
+ // once per hold.
+ XrTime gSystemButtonPressTime = 0;
++// Quest keeps the Meta button for itself, so both thumbsticks held down together
++// recenter too (Nightforge VR prototype). Their press states, from button messages.
++constexpr uint64_t kLeftThumbstickClickPathId = 0xdfc8a61273cf2569ULL;
++constexpr uint64_t kRightThumbstickClickPathId = 0x00ac9a92f4453d61ULL;
++bool gLeftStickDown = false;
++bool gRightStickDown = false;
++XrTime gHeadHeightLogged = 0;
+ bool gSystemButtonRecentered = false;
+ ControllerInputRecord gControllerInputs[2]{};
+ ButtonInputRecord gButtonInputs[basalt::kControlButtonCapacity]{};
+@@ -436,6 +443,12 @@ bool parseHeadPose(
+     if (!gLocalOriginValid) {
+         establishInitialLocalOriginLocked();
+     }
++    // The head's height above the Quest's floor (its STAGE), for telling a
++    // wrong floor from a game's own height setting.
++    if (gHeadHeightLogged == 0 || now - gHeadHeightLogged >= 10'000'000'000) {
++        gHeadHeightLogged = now;
++        std::fprintf(stderr, "Basalt OpenXR: head %.2f m above the Quest floor\n", gRawHeadPose.position.y);
++    }
+     if (!gSystemButtonRecentered &&
+         gSystemButtonPressTime > 0 && now >= gSystemButtonPressTime &&
+         now - gSystemButtonPressTime >= kSystemButtonRecenterHold) {
+@@ -443,7 +456,7 @@ bool parseHeadPose(
+             ? gLatestPredictedDisplayTime + 1 : now;
+         recenterLocalOriginLocked(changeTime, recenter);
+         gSystemButtonRecentered = true;
+-        std::fprintf(stderr, "Basalt OpenXR: recentered LOCAL from the right system button\n");
++        std::fprintf(stderr, "Basalt OpenXR: recentered LOCAL (system button or both thumbsticks held)\n");
+     }
+     return true;
+ }
+@@ -533,6 +546,17 @@ bool parseButtonState(const uint8_t* payload, size_t payloadLength) {
+             gSystemButtonPressTime = monotonicTime();
+         }
+     }
++    if (pathId == kLeftThumbstickClickPathId || pathId == kRightThumbstickClickPathId) {
++        const bool down = basalt::controlButtonPressed(valueType, value);
++        (pathId == kLeftThumbstickClickPathId ? gLeftStickDown : gRightStickDown) = down;
++        if (gLeftStickDown && gRightStickDown) {
++            if (gSystemButtonPressTime == 0) {
++                gSystemButtonPressTime = monotonicTime();
++            }
++        } else if (!down) {
++            resetSystemButtonLocked();
++        }
++    }
+     if (available == nullptr) {
+         // Input is extensible and the daemon may know more ALVR paths than
+         // this fixed-size runtime slice. Ignore overflow instead of treating
+diff --git a/runtime/pe/space.cpp b/runtime/pe/space.cpp
+index 25b9124..f626349 100644
+--- a/runtime/pe/space.cpp
++++ b/runtime/pe/space.cpp
+@@ -264,6 +264,8 @@ XrResult XRAPI_CALL createReferenceSpace(
+     available->session = session;
+     available->kind = SpaceKind::kReference;
+     available->referenceSpaceType = createInfo->referenceSpaceType;
++    std::fprintf(stderr, "Basalt OpenXR: reference space %d created\n",
++                 static_cast<int>(createInfo->referenceSpaceType));
+     available->action = XR_NULL_HANDLE;
+     available->subactionPath = XR_NULL_PATH;
+     available->pose = createInfo->poseInReferenceSpace;

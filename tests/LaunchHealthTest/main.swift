@@ -46,6 +46,22 @@ struct LaunchHealthTest {
 
     static func main() {
         TestDefaults.useWorkFolder()
+        // MARK: The game's own screen settings (GameResolution): a picture, or a start that worked, settles them
+        let framed = GameID(key: "epic.Framed")!, settings = GameResolution.screenMark(framed, key: "Software\\Square Enix\\Framed")
+        let framedWays = [LaunchAttempt(graphics: .dxmt)]
+        GameResolution.noteScreen(settings, .waiting)
+        LaunchHealth.recordStart(framed, framedWays)
+        LaunchHealth.reset(framed)
+        check(GameResolution.screenKnown(settings) == .waiting, "a start and a layer chosen by hand say nothing of the screen")
+        LaunchHealth.pictureShown(framed)
+        LaunchHealth.reset(framed)
+        check(GameResolution.screenKnown(settings) == .seen, "its picture came: kept, also when the player chooses a layer afterwards")
+        GameResolution.noteScreen(settings, .waiting)
+        LaunchHealth.confirm(framed, framedWays, way: "another")
+        check(GameResolution.screenKnown(settings) == .waiting, "a start on a way the game has left proves nothing")
+        LaunchHealth.confirm(framed, framedWays)
+        check(GameResolution.screenKnown(settings) == .seen, "a start that worked counts without the curtain's word")
+
         // MARK: Ladders
         check(ids(GameAnalysis(apis: [.d3d11])) == ["dxmt", "dxvk"], "DirectX 11: DXMT, then DXVK")
         check(ids(GameAnalysis(apis: [.d3d11]), #"{"graphics": "dxvk"}"#) == ["dxvk", "dxmt"], "a profile's layer goes first")
@@ -77,6 +93,78 @@ struct LaunchHealthTest {
         check(ids(GameAnalysis(apis: [.d3d9]), d3dMetal: true) == ["dxvk", "wined3d"], "DirectX 9: unchanged")
         check(ids(GameAnalysis(apis: [.d3d12]), #"{"graphics": "dxvk"}"#, d3dMetal: true) == ["d3dmetal"],
               "a DirectX 11 layer in a profile doesn't apply to a DirectX 12 game")
+
+        // MARK: The profile's way (docs/TODO, worker A3b's finding, 29.11.2026)
+        // DirectX 12 beside Vulkan and no DirectX 11 (Red Dead Redemption 2): a profile naming D3DMetal starts there,
+        // with the way the files would take behind it. Up to 29.11.2026 such a game took Engine.defaultGraphics alone.
+        let dx12Vulkan = GameAnalysis(apis: [.d3d12, .vulkan])
+        let testedD3DMetal = #"{"graphics": "d3dmetal", "source": "mac"}"#
+        let untestedD3DMetal = #"{"graphics": "d3dmetal", "source": "umu"}"#
+        check(ids(dx12Vulkan, testedD3DMetal, d3dMetal: true) == ["d3dmetal", "dxmt"],
+              "DirectX 12 and Vulkan with a tested profile for D3DMetal: D3DMetal first, the usual way after it")
+        check(ids(dx12Vulkan, untestedD3DMetal, d3dMetal: true) == ["d3dmetal", "dxmt"], "…an untested one outranks the files too")
+        check(ids(GameAnalysis(apis: [.d3d12, .openGL]), testedD3DMetal, d3dMetal: true) == ["d3dmetal", "dxmt"],
+              "…and beside OpenGL")
+        check(ids(dx12Vulkan, d3dMetal: true) == ["dxmt"], "without a profile it stays as it was: the files don't decide here")
+        check(ids(dx12Vulkan, testedD3DMetal, d3dMetal: false) == ["dxmt"], "DirectX 12 without D3DMetal imported: unchanged")
+        check(ids(dx12Vulkan, #"{"graphics": "dxvk", "source": "mac"}"#, d3dMetal: true) == ["dxmt"],
+              "a DirectX 11 layer in a profile has nothing to draw there: unchanged")
+        check(ids(GameAnalysis(apis: [.vulkan]), testedD3DMetal, d3dMetal: true) == ["dxmt"]
+              && ids(GameAnalysis(apis: [.vulkan]), #"{"graphics": "dxvk", "source": "mac"}"#, d3dMetal: true) == ["dxmt"]
+              && ids(GameAnalysis(apis: [.vulkan]), d3dMetal: true) == ["dxmt"],
+              "Vulkan games on MoltenVK: one way, whatever a profile names")
+        check(ids(GameAnalysis(apis: [.openGL]), testedD3DMetal, d3dMetal: true) == ["dxmt"], "OpenGL games: unchanged")
+        check(ids(GameAnalysis(apis: [.d3d12]), testedD3DMetal, d3dMetal: true) == ["d3dmetal"]
+              && ids(GameAnalysis(apis: [.d3d12]), testedD3DMetal, d3dMetal: false) == ["dxmt"], "DirectX 12 only: unchanged")
+        check(ids(GameAnalysis(apis: [.d3d9, .d3d12]), testedD3DMetal, d3dMetal: true) == ["dxvk", "wined3d"],
+              "DirectX 9 beside 12: its own ladder, as before")
+        check((try? JSONDecoder().decode(GameProfile.self, from: Data(testedD3DMetal.utf8)))?.testedOnMac == true
+              && (try? JSONDecoder().decode(GameProfile.self, from: Data(#"{"graphics": "dxmt", "source": "umu+mac"}"#.utf8)))?.testedOnMac == true
+              && (try? JSONDecoder().decode(GameProfile.self, from: Data(#"{"graphics": "dxmt", "source": "anticheat+mac"}"#.utf8)))?.testedOnMac == true
+              && (try? JSONDecoder().decode(GameProfile.self, from: Data(untestedD3DMetal.utf8)))?.testedOnMac == false
+              && (try? JSONDecoder().decode(GameProfile.self, from: Data(#"{"graphics": "dxmt"}"#.utf8)))?.testedOnMac == false
+              && (try? JSONDecoder().decode(GameProfile.self, from: Data(#"{"graphics": "dxmt", "source": "macsources"}"#.utf8)))?.testedOnMac == false,
+              "tested on a Mac: a source naming \"mac\"; umu, none or a name that only starts so: untested")
+
+        // What decides the first start: a tested profile, then what the game learned on this Mac (LaunchHealth's
+        // confirmed way), then an untested profile, then reports and the files.
+        func decided(_ analysis: GameAnalysis, _ profileJSON: String?, _ game: GameID) -> [String] {
+            let profile = profileJSON.flatMap { try? JSONDecoder().decode(GameProfile.self, from: Data($0.utf8)) }
+            return LaunchHealth.attempts(for: analysis, profile: profile, hint: nil, game: game, preset: .automatic, sort: [:],
+                                         d3dMetal: true, vulkanLayer: true).attempts.map(\.id)
+        }
+        let rdr = GameID.steam(990_011)
+        LaunchHealth.reset(rdr)
+        let rdrPlain = LaunchHealth.attempts(for: dx12Vulkan, profile: nil, d3dMetal: true, vulkanLayer: true)
+        check(decided(dx12Vulkan, testedD3DMetal, rdr) == ["d3dmetal", "dxmt"]
+              && decided(dx12Vulkan, untestedD3DMetal, rdr) == ["d3dmetal", "dxmt"], "a game not started yet: the profile's way")
+        LaunchHealth.confirm(rdr, rdrPlain)
+        check(decided(dx12Vulkan, testedD3DMetal, rdr) == ["d3dmetal", "dxmt"],
+              "a tested profile decides even over a way the game learned on this Mac")
+        check(decided(dx12Vulkan, untestedD3DMetal, rdr) == ["dxmt"], "an untested one gives way to what this Mac learned")
+        check(decided(dx12Vulkan, nil, rdr) == ["dxmt"], "without a profile the learned way stays")
+        LaunchHealth.reset(rdr)
+        LaunchHealth.recordStart(rdr, rdrPlain)
+        check(decided(dx12Vulkan, untestedD3DMetal, rdr) == ["d3dmetal", "dxmt"],
+              "a way only tried, never confirmed, is nothing learned: the untested profile goes first")
+        LaunchHealth.reset(rdr)
+        // The same for DirectX 11: an untested profile's DXVK over the files' DXMT, but not over a confirmed DXMT.
+        let dx11Game = GameID.steam(990_012)
+        LaunchHealth.reset(dx11Game)
+        let dx11Plain = LaunchHealth.attempts(for: GameAnalysis(apis: [.d3d11]), profile: nil, d3dMetal: true, vulkanLayer: true)
+        LaunchHealth.confirm(dx11Game, dx11Plain)
+        check(decided(GameAnalysis(apis: [.d3d11]), #"{"graphics": "dxvk", "source": "umu"}"#, dx11Game) == ["dxmt", "dxvk", "d3dmetal"],
+              "DirectX 11: an untested profile's layer doesn't undo a confirmed way")
+        check(decided(GameAnalysis(apis: [.d3d11]), #"{"graphics": "dxvk", "source": "mac"}"#, dx11Game) == ["dxvk", "dxmt", "d3dmetal"],
+              "…a tested one does")
+        LaunchHealth.reset(dx11Game)
+        check(decided(GameAnalysis(apis: [.d3d11]), #"{"graphics": "dxvk", "source": "umu"}"#, dx11Game) == ["dxvk", "dxmt", "d3dmetal"],
+              "…and with nothing learned the untested profile goes first")
+        // A game that has started on the untested profile's list keeps it: what it learned there is its own.
+        LaunchHealth.confirm(rdr, LaunchHealth.attempts(for: dx12Vulkan, profile: try? JSONDecoder().decode(GameProfile.self, from: Data(untestedD3DMetal.utf8)),
+                                                        d3dMetal: true, vulkanLayer: true))
+        check(decided(dx12Vulkan, untestedD3DMetal, rdr) == ["d3dmetal", "dxmt"], "confirmed on the profile's way, it stays there")
+        LaunchHealth.reset(rdr)
 
         // MARK: Hints from other sources (AppleGamingWiki)
         let d3dMetalHint = SourceHint(graphics: .d3dmetal, directX: "12")
@@ -297,8 +385,26 @@ struct LaunchHealthTest {
         LaunchHealth.reset(app)
         check(!LaunchHealth.endedAtOwnQuestion(app, since: now), "reset forgets it")
 
+        // Back to Nightforge from the curtain (22.12.2026): not judged, neither a failure (a short session) nor a success (a long one).
+        LaunchHealth.recordStart(app, ladder, at: now)
+        session(seconds: 6, startedAt: now)
+        check(!LaunchHealth.leftForNightforge(app, since: now), "not left yet")
+        LaunchHealth.leftForNightforge(app, at: now.addingTimeInterval(3))
+        check(LaunchHealth.leftForNightforge(app, since: now) && !LaunchHealth.leftForNightforge(app, since: now.addingTimeInterval(60)), "left 3 s in; an earlier one doesn't count for a later start")
+        LaunchHealth.review(app, ladder, steamRoot: steam)
+        check(LaunchHealth.current(app, ladder) == (0, false), "a 6 s session after going back: the way isn't struck")
+        LaunchHealth.reset(app)
+        check(!LaunchHealth.leftForNightforge(app, since: now), "reset forgets it")
+        LaunchHealth.recordStart(app, ladder, at: now)
+        session(seconds: 400, startedAt: now)
+        LaunchHealth.pictureShown(app, at: now.addingTimeInterval(4))
+        LaunchHealth.leftForNightforge(app, at: now.addingTimeInterval(3))
+        LaunchHealth.review(app, ladder, steamRoot: steam)
+        check(LaunchHealth.current(app, ladder) == (0, false), "a long session after going back: the way isn't confirmed either")
+        LaunchHealth.reset(app)
+
         // The curtain sank, then the player quit through Nightforge a few seconds in (OxyRail on 1.11., started again
-        // on DXVK): looked in, the way is confirmed.
+        // on DXVK): looked in. Nothing against the way, and no proof of it: the picture may have been black.
         LaunchHealth.recordStart(app, ladder, at: now)
         session(seconds: 6, startedAt: now)
         check(!LaunchHealth.showedPicture(app, since: now), "no picture yet")
@@ -307,7 +413,13 @@ struct LaunchHealthTest {
         check(!LaunchHealth.showedPicture(app, since: now.addingTimeInterval(60)), "that was an earlier start's picture")
         LaunchHealth.playerQuit(app, at: now.addingTimeInterval(8))
         LaunchHealth.review(app, ladder, steamRoot: steam)
-        check(LaunchHealth.current(app, ladder) == (0, true), "quit through Nightforge after a picture: it started, the way is confirmed")
+        check(LaunchHealth.current(app, ladder) == (0, false), "quit through Nightforge 4 s after its picture: the way stays, not confirmed")
+        LaunchHealth.reset(app)
+        LaunchHealth.recordStart(app, ladder, at: now)
+        LaunchHealth.pictureShown(app, at: now.addingTimeInterval(4))
+        LaunchHealth.playerQuit(app, at: now.addingTimeInterval(4 + LaunchHealth.briefPicture))
+        LaunchHealth.review(app, ladder, steamRoot: steam)
+        check(LaunchHealth.current(app, ladder) == (0, true), "… a minute after it: the way is confirmed")
         LaunchHealth.reset(app)
         check(!LaunchHealth.showedPicture(app, since: now), "reset forgets the picture")
         // The same end without a quit through Nightforge proves nothing (GTFO, 5.12.2026): the next start takes the next way.
@@ -345,6 +457,27 @@ struct LaunchHealthTest {
         LaunchHealth.review(app, ladder, steamRoot: steam)
         check(LaunchHealth.current(app, ladder) == (1, false), "a picture from a start before doesn't count: 6 s moves on")
         LaunchHealth.reset(app)
+        // Its picture stood still when it was last looked at; Nightforge was gone before the game, or the watch let it go.
+        func frozen(_ still: Date?, quit: TimeInterval? = nil, moves: Bool = false, said: Bool = false) -> (index: Int, confirmed: Bool) {
+            LaunchHealth.reset(app)
+            LaunchHealth.recordStart(app, ladder, at: now)
+            session(seconds: 250, startedAt: now)
+            LaunchHealth.pictureShown(app, at: now.addingTimeInterval(20))
+            if let still { LaunchHealth.noteStill(app, true, since: now, at: still) }
+            if moves { LaunchHealth.noteStill(app, false, since: now) }
+            if let quit { LaunchHealth.playerQuit(app, at: now.addingTimeInterval(quit)) }
+            if said { LaunchHealth.saidNotStarting(app, at: now.addingTimeInterval(quit ?? 0)) }
+            LaunchHealth.review(app, ladder, steamRoot: steam)
+            return LaunchHealth.current(app, ladder)
+        }
+        let froze = now.addingTimeInterval(70)
+        check(frozen(nil) == (0, true) && frozen(froze) == (0, false), "four minutes of Steam's log prove no way whose picture stood still")
+        check(frozen(nil, quit: 200) == (0, true) && frozen(froze, quit: 200) == (1, false), "quit by the player on a picture that stood still: the next way")
+        check(frozen(froze, moves: true) == (0, true) && frozen(now.addingTimeInterval(-5)) == (0, true),
+              "one that moved again, or stood still in a start before: as any other")
+        check(frozen(nil, quit: 200, said: true) == (0, false), "quit at the curtain's \"isn't starting?\": no proof, whatever stood before")
+        LaunchHealth.reset(app)
+        check(!LaunchHealth.stoodStill(app, since: now), "reset forgets the still picture")
 
         // MARK: Confirmations from before frames counted (Mafia II's, as it stood in the defaults on 31.10.2026)
         let mafia = GameID.gog("1816059595")
@@ -418,6 +551,59 @@ struct LaunchHealthTest {
         check(LaunchHealth.holds(twoGame, twoWays, for: withLoader), "nor after the list started over")
         LaunchHealth.reset(twoGame)
 
+        // The detection of Unity's Reflex module leaves a way that carries alone (StartRecipe.ahead with the Reflex rule), and so
+        // does the app's own remedy for Apple's nvapi64 under winecx (StartRecipe.appleNVAPI), which comes with it here.
+        let sandrock = GameID.steam(1_084_600)
+        let sandrockWays = [LaunchAttempt(graphics: .dxmt), LaunchAttempt(graphics: .dxvk)]
+        let reflexRule = WayRules.builtIn.rules.first { $0.id == "reflex-module" }!
+        func aheadFor(_ layer: GraphicsLayer) -> StartRecipe.Ahead {
+            let proven = LaunchHealth.provenWith(sandrock, sandrockWays, way: LaunchAttempt(graphics: layer).id)
+            return StartRecipe.ahead(rules: [reflexRule], layer: layer, d3dMetalEngine: true, handsOff: false, profile: nil,
+                                     proven: proven.counts, provenRecipe: proven.recipe)
+        }
+        func reflexFor(_ layer: GraphicsLayer) -> Bool { !aheadFor(layer).applied.isEmpty }
+        let sandrockPlain = StartRecipe.of(way: sandrockWays[0], learned: nothing, profile: nil, d3dMetalEngine: true)
+        LaunchHealth.reset(sandrock)
+        check(reflexFor(.dxmt) && aheadFor(.dxmt).applied.map(\.rule) == ["apple-nvapi", "reflex-module"], "a game never started: the detection applies")
+        LaunchHealth.confirm(sandrock, sandrockWays, recipe: sandrockPlain)
+        check(LaunchHealth.provenWith(sandrock, sandrockWays, way: "dxmt").counts && !reflexFor(.dxmt), "confirmed on DXMT with nvapi64 loaded: the detection stays out")
+        let startsAs = StartRecipe.of(way: sandrockWays[0], learned: nothing, profile: nil, d3dMetalEngine: true, ahead: aheadFor(.dxmt))
+        check(LaunchHealth.holds(sandrock, sandrockWays, for: startsAs), "… so its proof still holds for the start: no recipeChanged, no new watch")
+        check(reflexFor(.dxvk), "… DXVK chosen by hand beside it isn't the way that was proven: the detection applies there")
+        let sandrockAhead = StartRecipe.of(way: sandrockWays[0], learned: nothing, profile: nil, d3dMetalEngine: true,
+                                           ahead: StartRecipe.ahead(rules: [reflexRule], layer: .dxmt, d3dMetalEngine: true, handsOff: false,
+                                                                    profile: nil, proven: false, provenRecipe: nil))
+        LaunchHealth.confirm(sandrock, sandrockWays, recipe: sandrockAhead)
+        check(reflexFor(.dxmt) && LaunchHealth.holds(sandrock, sandrockWays, for: StartRecipe.of(way: sandrockWays[0], learned: nothing, profile: nil, d3dMetalEngine: true, ahead: aheadFor(.dxmt))),
+              "confirmed with both out: the next start is that recipe again, held")
+        LaunchHealth.reset(sandrock)
+        LaunchHealth.confirm(sandrock, sandrockWays)
+        check(!reflexFor(.dxmt), "confirmed without a recipe on record: the detection stays out")
+        UserDefaults.standard.set(Data(#"{"ladder":["dxmt","dxvk"],"confirmed":false,"proof":2,"index":0,"stood":true}"#.utf8), forKey: "launchHealth.steam.1084600")
+        check(LaunchHealth.provenWith(sandrock, sandrockWays, way: "dxmt").counts && !reflexFor(.dxmt),
+              "a way that was proven until its recipe changed (recipeChanged) counts as one that ran: no new change")
+        LaunchHealth.reset(sandrock)
+
+        // Deliver Us Mars, 22.12.2026: proven on D3DMetal, chosen by hand on DXMT. D3DMetal's proof kept the remedy away from
+        // DXMT, Apple's nvapi64 was loaded and the game hung at "Initializing Streamline"; with it out the picture came in 7 s.
+        let mars = GameID.epic("mars-test")
+        let marsWays = [LaunchAttempt(graphics: .d3dmetal), LaunchAttempt(graphics: .dxmt, arguments: ["-dx11"]),
+                        LaunchAttempt(graphics: .dxvk, arguments: ["-dx11"])]
+        func marsRemedies(_ way: LaunchAttempt) -> [String] {
+            let proven = LaunchHealth.provenWith(mars, marsWays, way: way.id)
+            return StartRecipe.ahead(rules: [], layer: way.graphics, d3dMetalEngine: true, handsOff: false, profile: nil,
+                                     proven: proven.counts, provenRecipe: proven.recipe).applied.map(\.rule)
+        }
+        LaunchHealth.reset(mars)
+        LaunchHealth.confirm(mars, marsWays, recipe: StartRecipe.of(way: marsWays[0], learned: nothing, profile: nil, d3dMetalEngine: true))
+        check(LaunchHealth.provenWith(mars, marsWays, way: "d3dmetal").counts && marsRemedies(marsWays[0]).isEmpty,
+              "proven on D3DMetal: that way counts and stays as it is")
+        check(!LaunchHealth.provenWith(mars, marsWays, way: "dxmt -dx11").counts && marsRemedies(marsWays[1]) == ["apple-nvapi"]
+              && marsRemedies(marsWays[2]) == ["apple-nvapi"], "DXMT or DXVK chosen by hand beside it: Apple's nvapi64 stays out")
+        check(LaunchHealth.current(mars, marsWays) == (0, true), "… and D3DMetal's proof is untouched by asking")
+        check(!LaunchHealth.provenWith(mars, [], way: "dxmt").counts, "no list of ways: nothing is proven")
+        LaunchHealth.reset(mars)
+
         // A way confirmed without a recipe takes one at its next start: what the record says it worked with, else
         // that start's own. It Takes Two, 15.11.: proven long before, started with a profile that changed its DLLs.
         LaunchHealth.confirm(twoGame, twoWays)
@@ -444,8 +630,9 @@ struct LaunchHealthTest {
               "one short start without a picture: kept")
         check(LaunchHealth.earlyEnd(trusted: true, graphicsFailed: false, crashed: false, drew: false, shortEndsBefore: 1) == .unconfirm,
               "the second in a row: unconfirmed")
-        check(LaunchHealth.earlyEnd(trusted: true, graphicsFailed: false, crashed: false, drew: true, playerQuit: true, shortEndsBefore: 1) == .confirm,
-              "one that drew and was quit through Nightforge: confirmed, the count starts over")
+        check(LaunchHealth.earlyEnd(trusted: true, graphicsFailed: false, crashed: false, drew: true, pictureFor: LaunchHealth.briefPicture,
+                                    playerQuit: true, shortEndsBefore: 1) == .confirm,
+              "one that drew for a minute and was quit through Nightforge: confirmed, the count starts over")
         check(LaunchHealth.earlyEnd(trusted: true, graphicsFailed: false, crashed: true, drew: false, shortEndsBefore: 0) == .unconfirm,
               "a crash in the log: unconfirmed")
         check(LaunchHealth.earlyEnd(trusted: true, graphicsFailed: true, crashed: false, drew: false, shortEndsBefore: 0) == .nextWay,
@@ -490,7 +677,7 @@ struct LaunchHealthTest {
                                     shortEndsBefore: 0) == .confirm, "a picture that stood a minute counts as before")
         // OxyRail: the player quit through Nightforge.
         check(LaunchHealth.earlyEnd(trusted: false, graphicsFailed: false, crashed: false, drew: true, pictureFor: 5, playerQuit: true,
-                                    shortEndsBefore: 0) == .confirm, "quit through Nightforge a few seconds in: confirmed")
+                                    shortEndsBefore: 0) == .keep, "quit through Nightforge a few seconds in: nothing against the way, and no proof")
         check(LaunchHealth.earlyEnd(trusted: false, graphicsFailed: false, crashed: false, drew: false, playerQuit: true, shortEndsBefore: 0) == .keep,
               "quit before any picture: nothing learned")
         LaunchHealth.reset(gtfo)
@@ -499,11 +686,21 @@ struct LaunchHealthTest {
               "the next start takes the next way")
         check(LaunchHealth.endedBriefly(gtfo, gtfoWays, way: "d3dmetal") == .ignored && LaunchHealth.current(gtfo, gtfoWays) == (1, false),
               "the same end seen twice moves once")
-        // The wandering ends: the next way ends so too – back to the first with a picture, and there it stays.
+        // The next way ends so too – back to the first with a picture; the third has its start before the game stays there.
         check(LaunchHealth.endedBriefly(gtfo, gtfoWays, way: "dxmt") == .back(0) && LaunchHealth.current(gtfo, gtfoWays) == (0, false),
               "a second way ending so: back to the first that showed a picture")
-        check(LaunchHealth.endedBriefly(gtfo, gtfoWays, way: "d3dmetal") == .stays && LaunchHealth.current(gtfo, gtfoWays) == (0, false),
-              "and no further, however often it ends so")
+        check(LaunchHealth.endedBriefly(gtfo, gtfoWays, way: "d3dmetal") == .next(2) && LaunchHealth.current(gtfo, gtfoWays) == (2, false),
+              "ends so again there: the way that had no start yet")
+        check(LaunchHealth.endedBriefly(gtfo, gtfoWays, way: "dxvk") == .back(0)
+              && LaunchHealth.endedBriefly(gtfo, gtfoWays, way: "d3dmetal") == .stays && LaunchHealth.current(gtfo, gtfoWays) == (0, false),
+              "every way tried: it stays on the first that showed a picture")
+        check(LaunchHealth.endedBriefly(gtfo, gtfoWays, way: "d3dmetal") == .next(1), "the second such end in a row begins the round again")
+        LaunchHealth.reset(gtfo)
+        check(LaunchHealth.endedBriefly(gtfo, gtfoWays, way: "d3dmetal", stillPicture: true) == .next(1)
+              && LaunchHealth.endedBriefly(gtfo, gtfoWays, way: "dxmt", crashReport: true) == .next(2)
+              && LaunchHealth.endedBriefly(gtfo, gtfoWays, way: "dxvk", crashReport: true) == .next(0),
+              "with evidence against each: one after the other, none to go back to, and round again")
+        LaunchHealth.reset(gtfo)
         // … until it stands: confirmed, and what was tried is forgotten.
         LaunchHealth.confirm(gtfo, gtfoWays)
         // A confirmed way: one short end takes nothing back, two in a row unconfirm it, the third moves on – which is
@@ -524,11 +721,302 @@ struct LaunchHealthTest {
               "none left: back to the way that showed a picture")
         check(LaunchHealth.advance(gtfo, gtfoWays) && LaunchHealth.current(gtfo, gtfoWays).index == 1
               && LaunchHealth.picturedWay(gtfo, gtfoWays) == nil, "once it fails without one itself, it's no way back to")
-        // Nothing left to take: the last way stays.
+        // No way after it: one before it that had no start yet (the first had its, `advance`).
         LaunchHealth.reset(gtfo)
         LaunchHealth.advance(gtfo, gtfoWays, to: 2)
-        check(LaunchHealth.endedBriefly(gtfo, gtfoWays, way: "dxvk") == .stays && LaunchHealth.current(gtfo, gtfoWays) == (2, false),
-              "no way after it: it stays")
+        check(LaunchHealth.endedBriefly(gtfo, gtfoWays, way: "dxvk") == .next(1) && LaunchHealth.current(gtfo, gtfoWays) == (1, false),
+              "none after it: the one before it without a start")
+        LaunchHealth.reset(gtfo)
+        check(LaunchHealth.endedBriefly(gtfo, Array(gtfoWays.prefix(1)), way: "d3dmetal") == .stays, "a game with one way stays on it")
+
+        // MARK: An end soon after the picture with the player at the controls (God of War Ragnarök, 24.12.2026)
+        // Proven on D3DMetal, looked into and left through its own menu twice within five minutes, 85 s and 58 s after Play:
+        // "a second time in a row: its way isn't proven any more". Nightforge can't see such an end, but it sees the hands.
+        func briefAtIt(_ way: String = "d3dmetal", _ ways: [LaunchAttempt]? = nil) -> LaunchHealth.BriefEnd {
+            LaunchHealth.endedBriefly(gtfo, ways ?? gtfoWays, way: way, playerAtIt: true)
+        }
+        LaunchHealth.reset(gtfo)
+        LaunchHealth.confirm(gtfo, gtfoWays)
+        check(briefAtIt() == .counted && briefAtIt() == .counted && LaunchHealth.current(gtfo, gtfoWays) == (0, true),
+              "left through the game's menu twice in a row, the hands at the controls: its proven way stays proven")
+        check(briefAtIt() == .counted && LaunchHealth.current(gtfo, gtfoWays) == (0, true) && LaunchHealth.shortEnds(gtfo, gtfoWays) == 3,
+              "a third time too, and each is counted")
+        check(LaunchHealth.playersEnds == 4 && briefAtIt() == .unconfirmed && LaunchHealth.current(gtfo, gtfoWays) == (0, false),
+              "the fourth in a row takes the proof: a game that goes by itself while the player skips its intro looks the same")
+        check(briefAtIt() == .next(1), "… and from there it is a way like any other: the next start takes the next one")
+        // A start whose picture stood in between starts the count over, as without the hands.
+        LaunchHealth.reset(gtfo)
+        LaunchHealth.confirm(gtfo, gtfoWays)
+        _ = (briefAtIt(), briefAtIt(), briefAtIt())
+        LaunchHealth.confirm(gtfo, gtfoWays)
+        check(briefAtIt() == .counted && LaunchHealth.shortEnds(gtfo, gtfoWays) == 1, "a start that stood in between: counted from one again")
+        // Nobody at the controls: as before, the second in a row – also right after ends that had the player's hands.
+        check(LaunchHealth.endedBriefly(gtfo, gtfoWays, way: "d3dmetal") == .unconfirmed && LaunchHealth.current(gtfo, gtfoWays) == (0, false),
+              "the next one with nobody at the controls is the second in a row: not proven any more")
+        // What is the way's own stays so, whatever the hands did.
+        LaunchHealth.reset(gtfo)
+        LaunchHealth.confirm(gtfo, gtfoWays)
+        check(LaunchHealth.endedBriefly(gtfo, gtfoWays, way: "d3dmetal", crashReport: true, playerAtIt: true) == .unconfirmed,
+              "a crash report after the picture takes the proof at once, the player at the controls or not")
+        LaunchHealth.reset(gtfo)
+        LaunchHealth.confirm(gtfo, gtfoWays)
+        check(LaunchHealth.endedBriefly(gtfo, gtfoWays, way: "d3dmetal", stillPicture: true, playerAtIt: true) == .unconfirmed,
+              "… and so does a picture that stood still")
+        // A way not proven gains nothing by it: GTFO's 14 s looked the same with a player skipping its intro.
+        LaunchHealth.reset(gtfo)
+        LaunchHealth.recordStart(gtfo, gtfoWays)
+        check(briefAtIt() == .next(1) && LaunchHealth.current(gtfo, gtfoWays) == (1, false),
+              "a way not proven yet: the next start takes the next way, hands or not")
+        // A way proven until its recipe changed is judged as a proven one (`counts`).
+        LaunchHealth.reset(gtfo)
+        LaunchHealth.confirm(gtfo, gtfoWays)
+        LaunchHealth.recipeChanged(gtfo, gtfoWays)
+        check(briefAtIt() == .counted && briefAtIt() == .counted && LaunchHealth.counts(gtfo, gtfoWays) && LaunchHealth.current(gtfo, gtfoWays).index == 0,
+              "proven until its recipe changed, left twice by the player: it keeps its place and its standing")
+        // A game with one way (God of War Ragnarök has D3DMetal alone).
+        LaunchHealth.reset(gtfo)
+        let oneWay = Array(gtfoWays.prefix(1))
+        LaunchHealth.confirm(gtfo, oneWay)
+        check(briefAtIt("d3dmetal", oneWay) == .counted && briefAtIt("d3dmetal", oneWay) == .counted && LaunchHealth.current(gtfo, oneWay) == (0, true),
+              "God of War Ragnarök's two short looks: still proven")
+        LaunchHealth.reset(gtfo)
+        // The decision itself.
+        check(LaunchHealth.earlyEnd(trusted: true, graphicsFailed: false, crashed: false, drew: true, pictureFor: 25, playerAtIt: true,
+                                    shortEndsBefore: 1) == .keep
+              && LaunchHealth.earlyEnd(trusted: true, graphicsFailed: false, crashed: false, drew: true, pictureFor: 25, playerAtIt: true,
+                                       shortEndsBefore: 3) == .unconfirm
+              && LaunchHealth.earlyEnd(trusted: true, graphicsFailed: false, crashed: false, drew: true, pictureFor: 25, shortEndsBefore: 1) == .unconfirm,
+              "earlyEnd: four in a row with the player at the controls, two without")
+        check(LaunchHealth.earlyEnd(trusted: true, graphicsFailed: false, crashed: false, drew: false, playerAtIt: true, shortEndsBefore: 1) == .unconfirm
+              && LaunchHealth.earlyEnd(trusted: true, graphicsFailed: true, crashed: false, drew: true, pictureFor: 25, playerAtIt: true,
+                                       shortEndsBefore: 0) == .nextWay
+              && LaunchHealth.earlyEnd(trusted: false, graphicsFailed: false, crashed: false, drew: true, pictureFor: 25, playerAtIt: true,
+                                       shortEndsBefore: 0) == .nextStart,
+              "earlyEnd: the hands excuse no end without a picture, no graphics error and no way that isn't proven")
+
+        // MARK: The player's hands while the picture stands (HandsWatch)
+        let handsStart = Date(timeIntervalSince1970: 1_800_000_000), handsPicture = handsStart.addingTimeInterval(30)
+        func handsAt(_ seconds: TimeInterval) -> Date { handsStart.addingTimeInterval(seconds) }
+        var hands = HandsWatch()
+        check(!hands.atControls(since: handsPicture) && !hands.atControls(since: nil), "no look yet, or no picture: nobody at the controls")
+        hands.look(at: handsAt(20), idle: 21, gone: false)   // the Play itself, a second before the start
+        hands.look(at: handsAt(35), idle: 36, gone: false)
+        check(!hands.atControls(since: handsPicture), "the press on Play, before the picture: not at the controls while it stood")
+        hands.look(at: handsAt(40), idle: 2, gone: false)
+        check(hands.atControls(since: handsPicture) && hands.lastUse == handsAt(38), "a key 8 s after the picture")
+        hands.look(at: handsAt(45), idle: 7, gone: false)
+        hands.look(at: handsAt(300), idle: .infinity, gone: false)
+        check(hands.lastUse == handsAt(38), "an older or an unknown use changes nothing")
+        // ⌘Q with no key before it: the game is gone at the next look, which still takes that use.
+        var ownQuit = HandsWatch()
+        ownQuit.look(at: handsAt(40), idle: 60, gone: false)
+        ownQuit.look(at: handsAt(45), idle: 2, gone: true)
+        check(ownQuit.atControls(since: handsPicture) && ownQuit.lastUse == handsAt(43), "the first look that misses the game takes the use that may have ended it")
+        // The game went by itself, the player's hands off; back in Nightforge they press a button.
+        var alone = HandsWatch()
+        alone.look(at: handsAt(40), idle: 60, gone: false)
+        alone.look(at: handsAt(45), idle: 65, gone: true)
+        alone.look(at: handsAt(50), idle: 1, gone: true)
+        alone.look(at: handsAt(55), idle: 2, gone: true)
+        check(!alone.atControls(since: handsPicture), "what the hands do once the game is gone for two looks is Nightforge's, not the game's")
+        // A launcher handing over: gone for a look, back, and the count of missed looks starts over.
+        var handOver = HandsWatch()
+        handOver.look(at: handsAt(40), idle: 60, gone: true)
+        handOver.look(at: handsAt(45), idle: 65, gone: true)
+        handOver.look(at: handsAt(50), idle: 70, gone: false)
+        handOver.look(at: handsAt(55), idle: 1, gone: false)
+        check(handOver.atControls(since: handsPicture), "seen again after a gap: its looks count again")
+
+        // MARK: The Mac asleep during the watch (SleepWatch)
+        func night(_ looks: [(wall: TimeInterval, awake: TimeInterval, running: Bool, picture: Bool)]) -> SleepWatch {
+            var watch = SleepWatch()
+            for look in looks { watch.look(at: handsAt(look.wall), awake: 1000 + look.awake, running: look.running, picture: look.picture) }
+            return watch
+        }
+        let awake = night([(5, 5, true, false), (10, 10, true, true), (27, 27, true, true)])
+        check(awake.slept == 0 && awake.underPicture == 0 && !awake.hidesEnd, "awake all the time: nothing taken off, a slow look isn't a nap")
+        let lid = night([(5, 5, true, false), (10, 10, true, true), (310, 15, true, true)])
+        check(lid.slept == 295 && lid.underPicture == 295 && !lid.hidesEnd, "lid shut for five minutes, the game goes on: none of it is running time or the picture's")
+        let early = night([(5, 5, true, false), (305, 10, true, false), (310, 15, true, true)])
+        check(early.slept == 295 && early.underPicture == 0, "asleep before the picture: only off its running time")
+        let away = night([(5, 5, true, true), (305, 10, false, true), (310, 15, false, true)])
+        check(away.hidesEnd && away.underPicture == 0, "gone when the Mac woke: its end isn't judged")
+        let later = night([(5, 5, true, true), (305, 10, false, true), (310, 15, true, true), (315, 20, false, true), (320, 25, false, true)])
+        check(!later.hidesEnd && later.slept == 295, "seen again after the nap and gone later: judged as ever")
+
+        // MARK: Ways the cause of a failed start rules out
+        // Guardians of the Galaxy, 22.12.2026: DXMT failed for want of DirectX 12, D3DMetal ran, the player left after 58 s –
+        // and the next start was to be DXVK's.
+        let guardians = GameID.steam(1_088_850)
+        let guardiansWays = [LaunchAttempt(graphics: .dxmt), LaunchAttempt(graphics: .dxvk), LaunchAttempt(graphics: .d3dmetal)]
+        func at() -> Int { LaunchHealth.current(guardians, guardiansWays).index }
+        func brief(_ way: String, crash: Bool = false) -> LaunchHealth.BriefEnd {
+            LaunchHealth.endedBriefly(guardians, guardiansWays, way: way, crashReport: crash)
+        }
+        LaunchHealth.reset(guardians)
+        LaunchHealth.advance(guardians, guardiansWays, to: 2)
+        check(brief("d3dmetal") == .next(1), "nothing known against DXVK: it gets its start, as before")
+        for crash in [false, true] {
+            LaunchHealth.reset(guardians)
+            LaunchHealth.advance(guardians, guardiansWays, to: 2, ruledOut: [0, 1])
+            check((1..<LaunchHealth.doubt).allSatisfy { _ in brief("d3dmetal", crash: crash) == .stays && at() == 2 },
+                  "ruled out: the game stays where it drew\(crash ? ", crash report or not" : "")")
+            check(brief("d3dmetal", crash: crash) == .next(1) && at() == 1, "the \(LaunchHealth.doubt)th in a row: the way that never had a start gets one")
+            LaunchHealth.advance(guardians, guardiansWays, to: 2, ruledOut: [0, 1])
+            check(brief("d3dmetal", crash: crash) == .stays, "… and once that failed for the same cause, the count begins again")
+        }
+        // Proven in between, and then two that end soon: the cause still holds.
+        LaunchHealth.confirm(guardians, guardiansWays)
+        check(brief("d3dmetal") == .counted && brief("d3dmetal") == .unconfirmed && brief("d3dmetal") == .stays && at() == 2, "a proof in between doesn't forget the cause")
+        // A way that draws isn't ruled out, whatever was read.
+        LaunchHealth.reset(guardians)
+        LaunchHealth.advance(guardians, guardiansWays, to: 1, ruledOut: [0, 1])
+        check(brief("dxvk") == .next(2) && brief("d3dmetal") == .back(1) && brief("dxvk") == .stays && brief("dxvk") == .next(2),
+              "one that drew all the same: the cause was read wrongly, and the wandering is the one of any game")
+        LaunchHealth.reset(guardians)
+        check(brief("dxmt") == .next(1), "DXMT drew …")
+        LaunchHealth.advance(guardians, guardiansWays, to: 2, ruledOut: [0, 1])
+        check(brief("d3dmetal") == .back(0), "… and stays one to go back to after DXVK's failure")
+        LaunchHealth.reset(guardians)
+        _ = brief("dxmt")
+        LaunchHealth.advance(guardians, guardiansWays, to: 2, ruledOut: [0, 1])
+        LaunchHealth.confirm(guardians, guardiansWays)
+        check(brief("d3dmetal") == .counted && brief("d3dmetal") == .unconfirmed && brief("d3dmetal") == .next(0),
+              "… a cause that would rule out a way that drew rules out nothing, after D3DMetal's proof either")
+        // Seen on the way ruled out itself: proven there, or only drawn.
+        LaunchHealth.reset(guardians)
+        LaunchHealth.advance(guardians, guardiansWays, to: 1, ruledOut: [0, 1])
+        LaunchHealth.confirm(guardians, guardiansWays)
+        check(brief("dxvk") == .counted && brief("dxvk") == .unconfirmed && brief("dxvk") == .next(2) && brief("d3dmetal") == .back(1)
+              && brief("dxvk") == .next(0), "proven on a way ruled out: DXMT isn't any more either")
+        let four = guardiansWays + [LaunchAttempt(graphics: .wined3d)]
+        LaunchHealth.reset(guardians)
+        LaunchHealth.advance(guardians, four, to: 1, ruledOut: [0, 1, 3])
+        check(LaunchHealth.endedBriefly(guardians, four, way: "dxvk") == .next(2) && LaunchHealth.endedBriefly(guardians, four, way: "d3dmetal") == .back(1)
+              && LaunchHealth.endedBriefly(guardians, four, way: "dxvk") == .next(3), "drawn on a way ruled out: Wine's own Direct3D isn't any more either")
+        check(LaunchHealth.doubt == 4, "a player who looks in three times running stays on the way that runs")
+        // Some ruled out, one open: that one, and the round goes on among the open ones.
+        LaunchHealth.reset(guardians)
+        LaunchHealth.advance(guardians, guardiansWays, to: 2, ruledOut: [0])
+        check(brief("d3dmetal") == .next(1), "only the way ruled out is passed over")
+        // Without a picture every way counts, as before.
+        LaunchHealth.reset(guardians)
+        LaunchHealth.advance(guardians, guardiansWays, to: 2, ruledOut: [0, 1])
+        check(!LaunchHealth.advance(guardians, guardiansWays) && at() == 0, "the player says it didn't start: round to the first")
+        check(brief("dxmt") == .next(1), "… and nothing is ruled out any more")
+        // What was saved before 22.12.2026 knows nothing of it and is read as it was.
+        UserDefaults.standard.set(Data(#"{"confirmed":false,"tried":[0],"ladder":["dxmt","dxvk","d3dmetal"],"index":2}"#.utf8), forKey: "launchHealth.\(guardians.key)")
+        check(at() == 2 && brief("d3dmetal") == .next(1), "a state without it")
+        // Within one Play: the finding's own word, a way before this one on the ladder too.
+        let firstWays = [LaunchAttempt(graphics: .d3dmetal), LaunchAttempt(graphics: .dxmt), LaunchAttempt(graphics: .dxvk)]
+        func inPlay(_ started: [String], _ next: NextStart.Step, _ out: [Int], locked: Bool = false) -> NextStart.Step {
+            LaunchHealth.within(started, next: next, guardians, firstWays, ruledOut: out, locked: locked)
+        }
+        LaunchHealth.reset(guardians)
+        check(inPlay(["dxmt"], .way(2, why: "needs-d3d12"), [1, 2]) == .way(0, why: nil), "DXMT's box: to D3DMetal before it, not to DXVK")
+        check(inPlay(["dxmt"], .giveUp, [1, 2]) == .way(0, why: nil), "… nor to the end")
+        check(inPlay(["d3dmetal", "dxmt"], .way(2, why: "needs-d3d12"), [1, 2]) == .way(2, why: "needs-d3d12"), "D3DMetal had its start in this Play: DXVK after all, as before")
+        check(inPlay(["dxmt"], .way(2, why: nil), []) == .way(2, why: nil), "nothing ruled out: as before")
+        check(inPlay(["dxmt"], .way(2, why: nil), [1, 2], locked: true) == .way(2, why: nil), "a game whose way never changes: nothing picked for it")
+        LaunchHealth.reset(guardians)
+
+        // MARK: A start that never came to a picture, past its first seconds
+        LaunchHealth.reset(gtfo)
+        let asked = Date()
+        LaunchHealth.saidNotStarting(gtfo, at: asked)
+        check(LaunchHealth.saidNotStarting(gtfo, since: asked.addingTimeInterval(-60)) && !LaunchHealth.saidNotStarting(gtfo, since: asked.addingTimeInterval(1)),
+              "the player's word at the curtain holds for that start")
+        check(LaunchHealth.endedWithoutPicture(gtfo, gtfoWays, way: "dxmt") == .ignored
+              && LaunchHealth.endedWithoutPicture(gtfo, gtfoWays, way: "d3dmetal", locked: true) == .stays
+              && LaunchHealth.endedWithoutPicture(gtfo, gtfoWays, way: "d3dmetal") == .next(1), "a way not proven: the next one")
+        LaunchHealth.reset(gtfo)
+        LaunchHealth.advance(gtfo, gtfoWays, to: 2)
+        check(LaunchHealth.endedWithoutPicture(gtfo, gtfoWays, way: "dxvk") == .next(1), "past the last one: the one the diagnosis passed over")
+        LaunchHealth.confirm(gtfo, gtfoWays)
+        check(LaunchHealth.endedWithoutPicture(gtfo, gtfoWays, way: "dxmt") == .counted && LaunchHealth.current(gtfo, gtfoWays) == (1, true)
+              && LaunchHealth.endedWithoutPicture(gtfo, gtfoWays, way: "dxmt") == .unconfirmed && LaunchHealth.current(gtfo, gtfoWays) == (1, false),
+              "a proven one: the second in a row takes its proof, not its place")
+        LaunchHealth.reset(gtfo)
+        check(!LaunchHealth.saidNotStarting(gtfo, since: asked.addingTimeInterval(-60)), "reset forgets it")
+        // The same word with the game still at work, as far as anyone saw: on a way not proven the second in a row counts.
+        func notStarting(at date: Date) -> LaunchHealth.BriefEnd {
+            LaunchHealth.saidNotStarting(gtfo, at: date)
+            return LaunchHealth.endedWithoutPicture(gtfo, gtfoWays, way: gtfoWays[LaunchHealth.current(gtfo, gtfoWays).index].id, stillWorking: true)
+        }
+        check(notStarting(at: asked) == .counted && LaunchHealth.current(gtfo, gtfoWays) == (0, false), "\"isn't starting\" once, at work: the way stays")
+        check(notStarting(at: asked.addingTimeInterval(300)) == .next(1), "the second in a row: the next way")
+        check(notStarting(at: asked.addingTimeInterval(600)) == .counted, "which has a first time of its own")
+        LaunchHealth.pictureShown(gtfo, at: asked.addingTimeInterval(700))
+        check(notStarting(at: asked.addingTimeInterval(900)) == .counted && notStarting(at: asked.addingTimeInterval(1200)) == .next(2),
+              "a picture in between starts it over")
+        LaunchHealth.reset(gtfo)
+        LaunchHealth.confirm(gtfo, gtfoWays)
+        check(notStarting(at: asked) == .counted && notStarting(at: asked.addingTimeInterval(300)) == .unconfirmed
+              && notStarting(at: asked.addingTimeInterval(600)) == .next(1), "a proven way keeps its rule: noted, its proof, its place")
+
+        // MARK: A way that was proven until its recipe changed
+        LaunchHealth.reset(gtfo)
+        check(!LaunchHealth.counts(gtfo, gtfoWays), "a new way doesn't count")
+        LaunchHealth.confirm(gtfo, gtfoWays)
+        LaunchHealth.recipeChanged(gtfo, gtfoWays)
+        check(LaunchHealth.current(gtfo, gtfoWays) == (0, false) && LaunchHealth.counts(gtfo, gtfoWays), "after a new recipe: not proven, but it counts")
+        func quitStill() -> LaunchHealth.BriefEnd {
+            LaunchHealth.endedBriefly(gtfo, gtfoWays, way: "d3dmetal", stillPicture: !LaunchHealth.counts(gtfo, gtfoWays))
+        }
+        check(quitStill() == .counted && LaunchHealth.current(gtfo, gtfoWays).index == 0, "quit on a picture that stood still: once, it stays")
+        check(quitStill() == .unconfirmed && quitStill() == .next(1), "the second takes its standing, the third its place")
+
+        // MARK: A start of an earlier way proves nothing for the one now
+        LaunchHealth.reset(gtfo)
+        LaunchHealth.advance(gtfo, gtfoWays, to: 1)
+        LaunchHealth.confirm(gtfo, gtfoWays, way: "d3dmetal")
+        check(LaunchHealth.current(gtfo, gtfoWays) == (1, false), "the watch of a start on another way confirms nothing")
+        LaunchHealth.confirm(gtfo, gtfoWays, way: "dxmt")
+        check(LaunchHealth.current(gtfo, gtfoWays) == (1, true), "… of one on this way does")
+        LaunchHealth.reset(gtfo)
+
+        // MARK: What an end through Nightforge says
+        func quit(_ pictureFor: TimeInterval?, crash: Bool = false, still: Bool = false, said: Bool = false) -> LaunchHealth.QuitEnd {
+            LaunchHealth.quitEnd(showedPicture: pictureFor != nil, pictureFor: pictureFor, crashReport: crash, standsStill: still, saidNotStarting: said)
+        }
+        check(quit(10) == .nothing && quit(59) == .nothing && quit(60) == .confirm, "its picture proves the way once it stood a minute")
+        check(quit(600, crash: true) == .crashed && quit(600, still: true) == .stoodStill, "a crash report or a picture standing still: no proof")
+        check(quit(600, said: true) == .nothing && quit(600, still: true, said: true) == .stoodStill, "nor one quit at the curtain's question")
+        check(quit(nil) == .nothing && quit(nil, said: true) == .notStarted, "without a picture only the player's word at the curtain counts")
+        func watched(_ verdict: LaunchHealth.Verdict, running: Bool? = nil, stands: Bool = false, byPlayer: Bool = false, stood: TimeInterval? = nil,
+                     ranFor: TimeInterval = 50) -> LaunchHealth.Watched {
+            LaunchHealth.watched(verdict, running: running ?? (verdict != .ended), still: .none, standsStill: stands, byPlayer: byPlayer, stood: stood,
+                                 ranFor: ranFor, atOwnQuestion: false)
+        }
+        check(watched(.working, stood: 200) == .confirm && watched(.working, stands: true, stood: 200) == .goOn, "nothing is confirmed while its picture stands still")
+        check(watched(.ended) == .endedWithoutPicture && watched(.ended, ranFor: 200) == .ended && watched(.ended, stood: 14) == .brief
+              && watched(.ended, stood: 70) == .ended, "ended soon without a picture, later, right after one, after one that stood")
+        // Frames logged before say "working" for good (`verdict`): gone with its picture standing still, the watch ends all the same.
+        check(LaunchHealth.verdict(drewFrames: true, showedPicture: true, running: false, ranFor: 100, pictureFor: 80) == .working,
+              "frames and a picture that stood: working, also once it's gone")
+        check(watched(.working, running: false, stands: true, byPlayer: true, stood: 80) == .quit
+              && watched(.working, running: false, stands: true, stood: 80) == .ended
+              && watched(.working, running: false, stands: true, stood: 40) == .brief, "gone with its picture standing still: an end, no proof, and no more looks")
+        check(watched(.working, running: false, stood: 80) == .confirm && watched(.working, running: false, byPlayer: true, stood: 80) == .confirm,
+              "gone after a picture that moved to the end: it worked")
+        check(watched(.watching, stood: 20) == .goOn && !LaunchHealth.looksGone(absent: 1, nextPlay: false) && LaunchHealth.looksGone(absent: 2, nextPlay: false)
+              && LaunchHealth.looksGone(absent: 0, nextPlay: true), "gone: not seen twice, or the next Play of it has begun")
+
+        // MARK: Before a Play gives up
+        check(LaunchHealth.leftToTry(gtfo, gtfoWays, started: ["dxvk"], locked: false) == 0
+              && LaunchHealth.leftToTry(gtfo, gtfoWays, started: ["d3dmetal", "dxvk"], locked: false) == 1
+              && LaunchHealth.leftToTry(gtfo, gtfoWays, started: ["d3dmetal", "dxmt", "dxvk"], locked: false) == nil
+              && LaunchHealth.leftToTry(gtfo, gtfoWays, started: ["dxvk"], locked: true) == nil, "every way has its start in a Play, none twice, and none where the way is fixed")
+        LaunchHealth.advance(gtfo, gtfoWays, to: 1)
+        _ = LaunchHealth.endedBriefly(gtfo, gtfoWays, way: "dxmt")
+        check(LaunchHealth.leftToTry(gtfo, gtfoWays, started: ["dxvk"], locked: false) == 1, "the one that showed a picture first")
+        func within(_ started: [String], _ next: NextStart.Step) -> NextStart.Step {
+            LaunchHealth.within(started, next: next, gtfo, gtfoWays, locked: false)
+        }
+        LaunchHealth.reset(gtfo)
+        check(within(["dxvk"], .giveUp) == .way(0, why: nil) && within(["dxvk", "d3dmetal"], .way(1, why: nil)) == .way(1, why: nil)
+              && within(["dxvk", "d3dmetal", "dxmt"], .way(2, why: nil)) == .giveUp && within(["dxvk"], .keepsItsPlace) == .keepsItsPlace,
+              "a Play that began on the last way: the two before it, and none a second time")
         // Its profile (DXMT first) starts a game over that was confirmed on D3DMetal.
         LaunchHealth.reset(gtfo)
         LaunchHealth.confirm(gtfo, gtfoWays)
@@ -718,8 +1206,8 @@ struct LaunchHealthTest {
         check(GameLog.graphicsFailed(in: "warn:  DXVK: No state cache file found\nerr:   DxvkBuffer: Failed to create buffer:\nerr:     size:  65536"),
               "DXVK's failed buffer counts as a failed start")
         check(GameLog.graphicsFailed(in: "err:   DxvkAdapter: Failed to create device"), "DXVK's failed device counts as a failed start")
-        check(GameLog.d3dMetalStart("Control", environment: ["D3DM_ENABLE_METALFX": "1", "D3DM_MAX_FPS": "60", "D3DM_VENDOR_ID": ""], retina: true)
-              == "Control starts on D3DMetal: D3DM_ENABLE_METALFX=1 D3DM_MAX_FPS=1 D3DM_VENDOR_ID=0 D3DM_DEVICE_ID=0 D3DM_SUPPORT_DXR=0 retina=1",
+        check(GameLog.d3dMetalStart("Control", environment: ["D3DM_ENABLE_METALFX": "1", D3DMetalPace.marker: "1", "D3DM_VENDOR_ID": ""], retina: true)
+              == "Control starts on D3DMetal: D3DM_ENABLE_METALFX=1 NIGHTFORGE_D3DMETAL_PACE=1 D3DM_VENDOR_ID=0 D3DM_DEVICE_ID=0 D3DM_SUPPORT_DXR=0 retina=1",
               "a D3DMetal start's settings in the game log: names and 1/0, an emptied one is 0")
         check(!GameLog.graphicsFailed(in: "warn:  DXVK: No state cache file found\nerr:   DXGI: Failed to create swap chain"),
               "other DXVK errors don't end a game")
@@ -737,6 +1225,7 @@ struct LaunchHealthTest {
         check(FramePacing.rates(in: paceLog, programs: ["Game.exe"]) == [52.5, 55.0],
               "frame rates: full minutes of the game's own programs, DXMT without .exe")
         check(FramePacing.periods(in: paceLog, programs: ["Game.exe"]).map(\.seconds) == [10, 60, 60], "every period of the game, 10 s ones too")
+        check(FramePacing.logged(in: paceLog, programs: ["Game.exe"]).map(\.layer) == ["dxmt", "dxmt", "vulkan"], "… and who logged it")
 
         // MARK: Confirmed once it draws
         // Mafia II behind "PhysX SDK not initialized" for a minute (31.10.2026): its whole part of wine.log.
@@ -748,6 +1237,17 @@ struct LaunchHealthTest {
                                       programs: ["Overcooked2.exe"]), "DXMT: drawing")
         check(!LaunchHealth.drewFrames(in: "info:  [nightforge-dxmt] Overcooked2: 55.0 FPS over 10 s, frames 18.2 ms on average, slowest 788 ms",
                                        programs: ["mafia2.exe"]), "another game's frames don't count")
+        // D3DMetal's lines (tests/D3DMetalPaceTest) are FramePacing's: a way on D3DMetal is proven by its picture and three minutes,
+        // whether Nightforge held a limit there (then it logs frames) or not.
+        let onD3DMetal = "info:  [nightforge-d3dmetal] DeadIsland-Win64-Shipping: 58.0 FPS over 10 s, frames 17.2 ms on average, slowest 80 ms\n"
+            + "info:  [nightforge-d3dmetal] DeadIsland-Win64-Shipping: 59.1 FPS over 10 s, frames 16.9 ms on average, slowest 34 ms"
+        let island: Set<String> = ["DeadIsland-Win64-Shipping.exe"]
+        check(FramePacing.periods(in: onD3DMetal, programs: island).count == 2 && !LaunchHealth.drewFrames(in: onD3DMetal, programs: island),
+              "D3DMetal's frames before a crash: read, but no proof")
+        check(LaunchHealth.verdict(drewFrames: LaunchHealth.drewFrames(in: onD3DMetal, programs: island), showedPicture: true, running: true,
+                                   ranFor: 100, pictureFor: 90) == .watching, "its black window after 90 s: still watching, not proven")
+        check(LaunchHealth.drewFrames(in: onD3DMetal + "\ninfo:  [nightforge-dxmt] DeadIsland-Win64-Shipping: 41.0 FPS over 10 s, frames 24.4 ms on average, slowest 60 ms",
+                                      programs: island), "a line of DXMT's beside them counts")
         check(LaunchHealth.verdict(drewFrames: true, showedPicture: false, running: true, ranFor: 35) == .working, "frames: confirmed")
         // DXMT's first frame line comes 10 s after the first frame: not before the picture has stood (GTFO's 14 s).
         check(LaunchHealth.verdict(drewFrames: true, showedPicture: true, running: true, ranFor: 35, pictureFor: 14) == .watching,
@@ -796,6 +1296,12 @@ struct LaunchHealthTest {
         var steady = FramePacing.State(context: context, ranWith: 60)
         steady = FramePacing.next(steady, rates: [59.6, 60, 60, 45], standard: 60)
         check(steady.limit == nil, "a short dip doesn't lower the limit")
+        // A 60 Hz TV has nothing between 60 and 30: only a game that misses 60 most of the time goes there.
+        let television = FramePacing.State(context: FramePacing.Context(refreshRate: 60, upscaling: false), ranWith: 60)
+        let godOfWar = [60, 60, 60, 60, 59.7, 59.8, 60, 59.7, 59.6, 47.4, 52.5, 55.7, 42, 41.6, 39.2, 40.1, 55.1, 19.5]
+        let evening = FramePacing.next(television, rates: godOfWar, standard: 60)
+        check(evening.limit == nil && evening.heldSessions == 1, "60 Hz: a stretch at 40 FPS doesn't halve a game that mostly holds 60")
+        check(FramePacing.next(television, rates: [40, 41, 42, 60], standard: 60).limit == 30, "60 Hz: a game that mostly misses 60 gets an even 30")
         steady = FramePacing.next(FramePacing.State(context: context, ranWith: 60), rates: [33, 34, 35], standard: 60)
         check(steady.limit == 30, "far below 40 → 30")
 
@@ -805,13 +1311,39 @@ struct LaunchHealthTest {
         check(GameOptions.standardFrameLimit(60, lowPower: false) == 60 && GameOptions.standardFrameLimit(60, lowPower: true) == 30,
               "60 Hz: 60, in Low Power Mode 30")
         check(GameOptions.standardFrameLimit(0, lowPower: true) == 0, "unknown refresh rate: no limit")
+        // Metal shows a frame at the first refresh once 1/limit has passed since the one before (presentDrawable:
+        // afterMinimumDuration:): a limit a hair under an even share waits for one refresh more, 55 FPS instead of 82.5 at 165 Hz.
+        for rate in [50, 60, 75, 90, 100, 120, 144, 165, 175, 240] {
+            for lowPower in [false, true] {
+                let limit = GameOptions.standardFrameLimit(rate, lowPower: lowPower)
+                let refreshes = Double((rate >= 100 ? 2 : 1) + (lowPower ? 1 : 0)), waits = Double(rate) / Double(limit)
+                check(waits <= refreshes && waits > refreshes - 0.5,
+                      "\(rate) Hz\(lowPower ? " in Low Power Mode" : ""): \(limit) lets a frame up after \(Int(refreshes)) refreshes")
+            }
+        }
+        check(GameOptions.standardFrameLimit(165, lowPower: false) == 83 && GameOptions.standardFrameLimit(75, lowPower: true) == 38, "rounded up")
+        check(GameOptions.standardFrameLimit(59, lowPower: false) == 60 && GameOptions.standardFrameLimit(119, lowPower: true) == 40,
+              "59.94 and 119.88 Hz cut off to whole ones: as 60 and 120")
+        check(FramePacing.candidates(refreshRate: 165, upTo: 83) == [83, 55, 33] && FramePacing.candidates(refreshRate: 59, upTo: 60) == [60, 30],
+              "the steps below stay even shares")
+        // A fixed 60, chosen or "Most compatible": the next even share above it where 60 doesn't divide the screen's rate.
+        for (rate, limit) in [(60, 60), (59, 60), (120, 60), (119, 60), (240, 60), (50, 60), (0, 60), (75, 75), (100, 100), (144, 72), (165, 83), (175, 88)] {
+            check(GameOptions.fitting(60, refreshRate: rate) == limit, "60 at \(rate) Hz: \(GameOptions.fitting(60, refreshRate: rate))")
+        }
+        for limit in [0, 30, 40, 120] { check(GameOptions.fitting(limit, refreshRate: 144) == limit, "\(limit) stays as chosen") }
+        check(GameOptions.fitting(60, refreshRate: 144, ceiling: 60) == 60 && GameOptions.fitting(60, refreshRate: 144, ceiling: 90) == 72,
+              "never past the limit the game's profile sets")
+        var compatible = GameOptions()
+        compatible.preset = .compatible
+        check(compatible.resolved(refreshRate: 144, profile: nil).effectiveFrameLimit(displayRefreshRate: 144) == 72
+                && compatible.resolved(refreshRate: 120, profile: nil).effectiveFrameLimit(displayRefreshRate: 120) == 60, "Most compatible: 72 at 144 Hz, 60 at 120")
         Hardware.set(.init(retina: false, lowPower: false))
-        check(!GameOptions().effectiveUpscaling() || !Prefs.sharpAndSmooth, "no MetalFX on a screen without Retina")
+        check(!GameOptions().effectiveUpscaling(), "no MetalFX on a screen without Retina")
         var forced = GameOptions()
         forced.upscaling = .on
         check(forced.effectiveUpscaling(), "MetalFX switched on stays on without Retina")
         Hardware.set(.init(retina: true, lowPower: true))
-        check(GameOptions().effectiveFrameLimit(displayRefreshRate: 120) == (Prefs.sharpAndSmooth ? 40 : 0),
+        check(GameOptions().effectiveFrameLimit(displayRefreshRate: 120) == 40,
               "Low Power Mode starts one share lower")
 
         // Wine's Retina mode for a start: a game whose DLSS works on D3DMetal (its profile says so) gets it
@@ -822,8 +1354,8 @@ struct LaunchHealthTest {
         func profiled(_ json: String) -> GameProfile? { try? JSONDecoder().decode(GameProfile.self, from: Data(json.utf8)) }
         let works = profiled(#"{"dlss": true}"#)
         let automatic = GameOptions()
-        check(automatic.retina(profile: works, layer: .d3dmetal, analysis: dlss) == Prefs.sharpAndSmooth,
-              "DLSS known to work on D3DMetal, Sharp & smooth, a Retina screen: Retina mode")
+        check(automatic.retina(profile: works, layer: .d3dmetal, analysis: dlss),
+              "DLSS known to work on D3DMetal, a Retina screen: Retina mode")
         check(!automatic.retina(profile: nil, layer: .d3dmetal, analysis: dlss),
               "DLSS beside the game but not known to work (Control): none")
         check(!automatic.retina(profile: works, layer: .d3dmetal, analysis: GameAnalysis())
@@ -898,10 +1430,10 @@ struct LaunchHealthTest {
         try? fm.removeItem(at: migration)
 
         // A problem report leaves out who the player is.
-        let line = GameLog.redacted(#"err:module:open C:\users\Thomas\Documents\x.dll and /Users/thomas/Library/y, drive_c/users/thomas/z, [U:1:158043902] 76561198118309630"#,
+        let line = GameLog.redacted(#"err:module:open C:\users\Thomas\Documents\x.dll and /Users/thomas/Library/y, drive_c/users/thomas/z, [U:1:2000000001] 76561199960265729"#,
                                     home: "/Users/thomas", user: "thomas")
         check(!line.lowercased().contains("thomas"), "the account name is gone: \(line)")
-        check(!line.contains("158043902") && !line.contains("76561198118309630"), "Steam ids are gone: \(line)")
+        check(!line.contains("2000000001") && !line.contains("76561199960265729"), "Steam ids are gone: \(line)")
         check(line.contains(#"C:\users\<user>\Documents"#) && line.contains("~/Library"), "the rest of the path stays: \(line)")
         // Wine prints paths with doubled backslashes, and a game's command line carries Epic's sign-in
         // (an exchange code that works as a password for a few minutes) and the account's name.
@@ -913,11 +1445,17 @@ struct LaunchHealthTest {
               "what helps stays: \(wineLine)")
         let quoted = GameLog.redacted(#"start "-epicusername=Jane Doe" -epicusername="Jane Doe" -epicuserid=abc123 end"#, home: "/Users/thomas", user: "thomas")
         check(!quoted.contains("Jane") && !quoted.contains("Doe") && !quoted.contains("abc123") && quoted.hasSuffix(" end"), "names with a space too: \(quoted)")
-        let secrets = GameLog.redacted(#"{"access_token":"eyJabc.def","refresh_token": "r3fr3sh"} Authorization: Bearer abcdef0123456789 write to me@example.com, userdata\\158043902\\config"#,
+        let secrets = GameLog.redacted(#"{"access_token":"eyJabc.def","refresh_token": "r3fr3sh"} Authorization: Bearer abcdef0123456789 write to me@example.com, userdata\\2000000001\\config"#,
                                        home: "/Users/thomas", user: "thomas")
-        for secret in ["eyJabc", "r3fr3sh", "abcdef0123456789", "me@example.com", "158043902"] {
+        for secret in ["eyJabc", "r3fr3sh", "abcdef0123456789", "me@example.com", "2000000001"] {
             check(!secret.isEmpty && !secrets.contains(secret), "\(secret) is gone: \(secrets)")
         }
+        // A token on its own, an address with its port, a BattleTag (audit of 24.12.2026); versions and numbered things stay.
+        let bare = GameLog.redacted("jwt eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.c2lnbmF0dXJl end, to 203.0.113.7:27018, SomeName#21345 joined", home: "/Users/thomas", user: "thomas")
+        check(bare == "jwt <token> end, to <ip>:27018, <battletag> joined", "token, address and BattleTag are gone: \(bare)")
+        let versions = "driver 31.0.101.4502, version 4.7.3.15, 127.0.0.1:27060, thread 12345, screen #2"
+        check(GameLog.redacted(versions, home: "/Users/thomas", user: "thomas") == versions, "versions, this Mac's own address and numbers stay")
+        check(GameLog.redacted(bare, home: "/Users/thomas", user: "thomas") == bare, "twice changes nothing")
         check(GameLog.redacted(#"users\thomasine\x C:\users\tom\x"#, home: "/Users/thomas", user: "thomas") == #"users\thomasine\x C:\users\tom\x"#,
               "another name that starts the same stays")
         check(GameLog.errors(in: "0124:err:module:foo L\"C:\\\\users\\\\thomas\\\\x.exe -AUTH_PASSWORD=zzzz1111\"", limit: 5).joined().contains("zzzz1111") == false,
@@ -948,8 +1486,8 @@ struct LaunchHealthTest {
         let others = scrub("launchd[1]: uid 501 (jane) is owner jane; a path /Users/jane/x and janet, jane_doe stay")
         check(!others.contains("(jane)") && !others.contains("owner jane") && others.contains("~/x") && others.contains("janet") && others.contains("jane_doe"),
               "the account name in other programs' lines, as a word only: \(others)")
-        let gog = scrub(#"GET https://galaxy-library.gog.com/users/48628349957132247/releases {"user_id": "48628349957132247", "galaxy_user_id":48628349957132247}"#)
-        check(!gog.contains("48628349957132247") && gog.contains("users/<gog user>/releases"), "GOG user ids: \(gog)")
+        let gog = scrub(#"GET https://galaxy-library.gog.com/users/50000000000000001/releases {"user_id": "50000000000000001", "galaxy_user_id":50000000000000001}"#)
+        check(!gog.contains("50000000000000001") && gog.contains("users/<gog user>/releases"), "GOG user ids: \(gog)")
         check(scrub(tracked) == tracked && scrub(host) == host && scrub(temp) == temp, "redacting twice changes nothing, the temp folder's <id> too")
         check(!GameTest.leaks(tracked + host + temp, home: "/Users/jane", user: "jane", machine: machine)
               && GameTest.leaks(#"Z:\Volumes\Jane SSD\x"#, home: "/Users/jane", user: "jane", machine: machine)
@@ -1091,8 +1629,11 @@ struct LaunchHealthTest {
               "two engines' starts on one cache are one entry")
         let dxmtLater = LaunchPhase.graphicsSignature(runner: wine, layer: .dxmt, components: replaced("dxmt", "0.81"))
         check(LaunchPhase.isFirstStart(.steam(575), signature: dxmtLater, defaults: shaderDefaults), "a real update is still a first start")
-        check(!LaunchPhase.isFirstStart(.steam(576), signature: d3dm30, cacheThere: true, defaults: shaderDefaults),
+        check(!LaunchPhase.isFirstStart(.steam(576), signature: d3dm30, cache: .usable, defaults: shaderDefaults),
               "a cache on disk: no line, though nothing is remembered")
+        check(!LaunchPhase.isFirstStart(.steam(575), signature: d3dm40, defaults: shaderDefaults)
+              && LaunchPhase.isFirstStart(.steam(575), signature: d3dm40, cache: .otherMacOS, defaults: shaderDefaults),
+              "a cache of the macOS before an update: the line, though the start is remembered")
         LaunchPhase.forgetStarts(layer: .dxmt, defaults: shaderDefaults)
         check(LaunchPhase.seenSignatures(.steam(575), defaults: shaderDefaults) == [d3dm40, wined3dNow], "only DXMT's starts are forgotten")
         check(Set([LaunchPhase.startingSteam, .signingIn, .signingInAgain, .steamCloudSync, .settingUp, .settingUpDotNet, .restartingSteam,
@@ -1141,7 +1682,7 @@ struct LaunchHealthTest {
         // MARK: Which program starts (Control: Control.exe hands over to Control_DX11.exe; Control_DX12.exe beside it)
         let controlDir = FileManager.default.temporaryDirectory.appendingPathComponent("lh-control-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: controlDir) }
-        for name in ["Control.exe", "Control_DX11.exe", "Control_DX12.exe", "VC_redist.x64.exe", "Tools/Editor.exe"] {
+        for name in ["Control.exe", "Control_DX11.exe", "Control_DX12.exe", "VC_redist.x64.exe", "crs-handler.exe", "crs-uploader.exe", "Tools/Editor.exe"] {
             let file = controlDir.appendingPathComponent(name)
             try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
             FileManager.default.createFile(atPath: file.path, contents: Data("MZ".utf8))
@@ -1164,7 +1705,7 @@ struct LaunchHealthTest {
         try? FileManager.default.createSymbolicLink(at: controlDir.appendingPathComponent("Linked"), withDestinationURL: elsewhere)
         check(started(.dxmt, profile: "Linked\\Other.exe") == "Control.exe", "nor one behind a folder the game linked in from elsewhere")
         check(GameAnalysis.programs(near: launcher, in: controlDir) == ["Control.exe", "Control_DX11.exe", "Control_DX12.exe"],
-              "the programs to pick from: beside the store's, no installers")
+              "the programs to pick from: beside the store's, no installers, no crash reporters")
         var picked = GameOptions()
         check(!(String(data: (try? JSONEncoder().encode(picked)) ?? Data(), encoding: .utf8) ?? "").contains("program"),
               "an automatic program isn't stored")
@@ -1182,6 +1723,55 @@ struct LaunchHealthTest {
               "without the profile, or for one program drawing both (Wukong), it isn't asked")
         check(GameAnalysis(apis: [.d3d11, .d3d12], engine: .unreal).preferD3D12Arguments == ["-dx12"]
               && GameAnalysis(apis: [.d3d11]).preferD3D12Arguments.isEmpty, "the switch to DirectX 12 only where both are")
+
+        // With an anti-cheat the way never changes by itself: not after a failed start, not after a short one.
+        let cheat = GameID.steam(900_777)
+        let ways = [LaunchAttempt(graphics: .dxmt), LaunchAttempt(graphics: .dxvk), LaunchAttempt(graphics: .d3dmetal)]
+        LaunchHealth.reset(cheat)
+        LaunchHealth.recordStart(cheat, ways)
+        check(!LaunchHealth.advance(cheat, ways, locked: true) && LaunchHealth.current(cheat, ways).index == 0,
+              "locked: a failed start keeps its way")
+        LaunchHealth.advance(cheat, ways, to: 2, locked: true)
+        check(LaunchHealth.current(cheat, ways).index == 0, "locked: nor is a way picked for it")
+        check(LaunchHealth.endedBriefly(cheat, ways, way: ways[0].id, locked: true) == .stays
+              && LaunchHealth.current(cheat, ways).index == 0, "locked: a picture that ended soon keeps the way")
+        LaunchHealth.advance(cheat, ways, to: 1)
+        LaunchHealth.confirm(cheat, ways)
+        check(!LaunchHealth.advance(cheat, ways, locked: true) && LaunchHealth.current(cheat, ways) == (1, false),
+              "locked: a proven way that failed loses its proof and stays")
+        check(LaunchHealth.advance(cheat, ways) && LaunchHealth.current(cheat, ways).index == 2, "unlocked it moves on")
+        LaunchHealth.reset(cheat)
+
+        // MARK: A crash report since the start stops the confirming (Dead Island 2, 13.12.2026)
+        // Picture, crash report 21 s later, the black window stayed, the player closed it after 172 s.
+        check(LaunchHealth.earlyEnd(trusted: false, graphicsFailed: false, crashed: false, drew: true, pictureFor: 172, playerQuit: true,
+                                    crashReport: true, shortEndsBefore: 0) == .nextStart,
+              "a way not proven, picture, crash report, the player quit: not confirmed, the next start takes the next way")
+        check(LaunchHealth.earlyEnd(trusted: false, graphicsFailed: false, crashed: false, drew: true, pictureFor: 172, crashReport: true,
+                                    shortEndsBefore: 0) == .nextStart, "… also when the game ended by itself after a minute of picture")
+        check(LaunchHealth.earlyEnd(trusted: true, graphicsFailed: false, crashed: false, drew: true, pictureFor: 172, playerQuit: true,
+                                    crashReport: true, shortEndsBefore: 0) == .unconfirm, "a proven way loses its proof on that")
+        check(LaunchHealth.earlyEnd(trusted: false, graphicsFailed: false, crashed: false, drew: true, pictureFor: 172, playerQuit: true,
+                                    shortEndsBefore: 0) == .confirm, "the player quit after a picture, no report: as before")
+        check(LaunchHealth.earlyEnd(trusted: false, graphicsFailed: false, crashed: false, drew: true, pictureFor: 90,
+                                    shortEndsBefore: 0) == .confirm, "an ordinary run with a picture, no report: confirmed as before")
+        check(LaunchHealth.earlyEnd(trusted: false, graphicsFailed: false, crashed: false, drew: false, playerQuit: true, crashReport: true,
+                                    shortEndsBefore: 0) == .keep, "no picture: the report changes nothing here (the diagnosis reads it)")
+        check(LaunchHealth.mayConfirm(crashReports: 0) && !LaunchHealth.mayConfirm(crashReports: 2), "confirming needs no crash report")
+        check(LaunchHealth.mayConfirm(crashReports: 0, still: .none) && !LaunchHealth.mayConfirm(crashReports: 0, still: .suspect),
+              "nor while its picture may be standing still (StillPicture; the signs themselves in SelfHealTest)")
+        // A still picture after the picture counts like a crash report there (14.12.2026).
+        check(LaunchHealth.earlyEnd(trusted: false, graphicsFailed: false, crashed: false, drew: true, pictureFor: 90, stillPicture: true,
+                                    shortEndsBefore: 0) == .nextStart, "a still picture: not confirmed, the next start takes the next way")
+        check(LaunchHealth.earlyEnd(trusted: true, graphicsFailed: false, crashed: false, drew: true, pictureFor: 90, stillPicture: true,
+                                    shortEndsBefore: 0) == .unconfirm, "… a proven way loses its proof")
+        // The state: the way keeps its place, then the next one is taken.
+        let dead = GameID.steam(900_778)
+        let deadWays = [LaunchAttempt(graphics: .dxmt, arguments: ["-dx11"]), LaunchAttempt(graphics: .d3dmetal)]
+        LaunchHealth.reset(dead)
+        check(LaunchHealth.endedBriefly(dead, deadWays, way: deadWays[0].id, crashReport: true) == .next(1)
+              && LaunchHealth.current(dead, deadWays).index == 1, "Dead Island 2: the report moves it on to the next way")
+        LaunchHealth.reset(dead)
 
         print(failures == 0 ? "✓ all checks passed" : "\(failures) checks failed")
         exit(failures == 0 ? 0 : 1)

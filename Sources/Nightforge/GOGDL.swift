@@ -84,7 +84,7 @@ enum GOGDL {
     /// Its own folder for its settings and the Windows environment for saves; it runs from what
     /// was unpacked once.
     static func environment(program: URL) -> [String: String] {
-        var env = ProcessInfo.processInfo.environment
+        var env = CleanEnvironment.inherited
         env["GOGDL_CONFIG_PATH"] = configDir.path
         env["WINEPREFIX"] = Engine.prefix.path
         env["NO_COLOR"] = "1"
@@ -195,6 +195,9 @@ enum GOGDL {
         var secondsLeft: Int?
         /// What it writes to disk in all.
         var total: Int64?
+        /// What it has fetched and written since it was started.
+        var fetched: Int64?
+        var written: Int64?
         /// gogdl ended: its exit code (0 when it's done).
         var exitCode: Int32?
         /// Why it stopped, when it did.
@@ -218,6 +221,9 @@ enum GOGDL {
                     progress.total = total
                 }
                 if let eta = line.range(of: "ETA: ") { progress.secondsLeft = seconds(String(line[eta.upperBound...].prefix(8))) }
+            } else if let range = line.range(of: "Downloaded: ") {
+                progress.fetched = Legendary.mebibytes(line[range.upperBound...])
+                progress.written = line.range(of: "Written: ").flatMap { Legendary.mebibytes(line[$0.upperBound...]) }
             } else if let range = line.range(of: "+ Download") {
                 let rest = line[range.upperBound...].drop { !$0.isNumber }
                 if let mib = Double(rest.prefix { $0.isNumber || $0 == "." }) { progress.speed = mib * 1_048_576 }
@@ -233,8 +239,8 @@ enum GOGDL {
             if code == 0 {
                 progress.fraction = 1
             } else {
-                progress.failure = noSpace ? L10n.t("there isn't enough space on the Mac")
-                    : lastError ?? L10n.t("gogdl stopped (code %d)", code)
+                progress.failure = noSpace ? L10n.t("there isn't enough space")
+                    : lastError ?? L10n.t("no reason given (code %d)", code)
             }
         }
         return progress
@@ -244,6 +250,17 @@ enum GOGDL {
         let parts = text.split(separator: ":").compactMap { Int($0) }
         guard parts.count == 3 else { return nil }
         return parts[0] * 3600 + parts[1] * 60 + parts[2]
+    }
+
+    /// Takes how gogdl ended off a download's log, for one that goes on later: how far it got stays to be read.
+    static func forgetEnd(of id: String) {
+        guard let handle = try? FileHandle(forUpdating: log(for: id)) else { return }
+        defer { try? handle.close() }
+        let size = (try? handle.seekToEnd()) ?? 0
+        let from = size > 4_096 ? size - 4_096 : 0
+        try? handle.seek(toOffset: from)
+        guard let tail = try? handle.readToEnd(), let mark = tail.range(of: Data(endMark.utf8), options: .backwards) else { return }
+        try? handle.truncate(atOffset: from + UInt64(mark.lowerBound - tail.startIndex))
     }
 
     /// The start and the end of a log are enough: how it began and how far it is.

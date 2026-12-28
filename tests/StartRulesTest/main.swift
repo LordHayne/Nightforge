@@ -64,6 +64,14 @@ struct StartRulesTest {
         check(ids(bothNoSwitch, d3dMetal: false) == ["dxmt", "dxvk"], "an engine without D3DMetal: the usual ways")
 
         // MARK: Profiles and reports come before the files
+        let rdr = GameAnalysis(apis: [.d3d12, .vulkan])
+        func profiled(_ json: String) -> GameProfile? { try? JSONDecoder().decode(GameProfile.self, from: Data(json.utf8)) }
+        for (json, why) in [(#"{"graphics": "d3dmetal", "source": "mac"}"#, "a profile tested on a Mac names it"),
+                            (#"{"graphics": "d3dmetal", "source": "umu"}"#, "a profile names it, not tested on a Mac")] {
+            let rdrWays = LaunchHealth.attempts(for: rdr, profile: profiled(json), d3dMetal: true, vulkanLayer: true)
+            check(LaunchHealth.plan("RDR2", attempts: rdrWays, index: 0, confirmed: false, analysis: rdr, profile: profiled(json),
+                                    hint: nil, source: nil).hasSuffix("now d3dmetal, " + why), "the plan says which profile: \(why)")
+        }
         check(ids(bothNoSwitch, profile: #"{"graphics": "dxmt"}"#).first == "dxmt", "Overwatch's profile keeps it on DXMT")
         check(ids(bothNoSwitch, hint: SourceHint(graphics: .dxmt, source: "highball")) == ["dxmt", "dxvk", "d3dmetal"],
               "Just Cause 4: Highball's report goes before what the files suggest")
@@ -94,6 +102,16 @@ struct StartRulesTest {
         check(StartFailure.read(["This game requires DirectX 12."]) == .needsD3D12, "a game that says it needs DirectX 12")
         check(StartFailure.read(["Access violation at 0x0"]) == nil, "other crashes say nothing about the way")
         check(StartFailure.read([]) == nil, "nothing said")
+        // Marvel's Guardians of the Galaxy on DXMT, 22.12.2026, in this Mac's language: no phrase to know, but the name.
+        let noAdapter = "Kein geeigneter D3D12 Adapter gefunden. Bitte prüfe die minimalen Voraussetzungen auf der Verkaufsseite."
+        check(StartFailure.read([noAdapter]) == nil && StartFailure.namesOnlyD3D12([noAdapter]) == noAdapter, "Guardians' window names DirectX 12 alone")
+        check(StartFailure.namesOnlyD3D12(["Something else", "DirectX\u{a0}12 n’est pas pris en charge."]) != nil
+              && StartFailure.namesOnlyD3D12(["Direct3D 12 device creation failed"]) != nil && StartFailure.namesOnlyD3D12(["DX12 is not supported"]) != nil,
+              "… however it is spelled, in any message")
+        check(StartFailure.namesOnlyD3D12(["Your graphics card must support DirectX 11 or DirectX 12."]) == nil
+              && StartFailure.namesOnlyD3D12(["A D3D11-compatible GPU (Feature Level 11.0) is required"]) == nil
+              && StartFailure.namesOnlyD3D12(["Failed to create D3D9 device, dx12 not tried"]) == nil && StartFailure.namesOnlyD3D12([]) == nil,
+              "another Direct3D named too, or DirectX 12 not at all: it doesn't say which is missing")
         // Direct3D 9 on a way whose Direct3D 9 is DXVK's.
         let noDevice = "[mvk-error] VK_ERROR_FEATURE_NOT_PRESENT: vkCreateDevice()\nerr:   DxvkAdapter: Failed to create device\n"
         check(GameLog.direct3D9Failed(in: noDevice, layer: .d3dmetal) && GameLog.direct3D9Failed(in: noDevice, layer: .dxmt),
@@ -130,6 +148,10 @@ struct StartRulesTest {
         check(GameLog.crashMessages(installDir: game, since: before, prefix: prefix) == [refused], "the report in AppData counts, the ensure doesn't")
         check(GameLog.crashReports(installDir: game, since: Date().addingTimeInterval(60), prefix: prefix).isEmpty, "an older report isn't this start's")
         crashReport("Crash", "in the game's folder", in: game.appendingPathComponent("Saved/Crashes/C"))
+        check(!LaunchHealth.mayConfirm(crashReports: GameLog.crashReports(installDir: game, since: Date().addingTimeInterval(-60), prefix: prefix).count),
+              "a report of this start: the way isn't confirmed")
+        check(LaunchHealth.mayConfirm(crashReports: GameLog.crashReports(installDir: game, since: Date().addingTimeInterval(60), prefix: prefix).count),
+              "a report from before the start: confirmed as before")
         check(GameLog.crashMessages(installDir: game, since: before, prefix: prefix).contains("in the game's folder"), "the game's own folder counts too")
         check(GameLog.crashContext("<CrashType>Assert</CrashType>").message == nil, "no message: nil")
         check(GameLog.crashContext("nothing").type == nil, "no report: nil")
@@ -277,6 +299,14 @@ struct StartRulesTest {
         var result = PictureWatch.Step.wait
         for _ in 0..<200 where result == .wait { result = unknown.look(span: 5, cpu: nil, playerAsked: false) }
         check(result == .wait, "no process to ask: nothing is ended")
+        // What the player's "isn't starting" is judged by: no work when it was last seen, also once it's gone.
+        var still = PictureWatch()
+        check(run(&still, seconds: 15, cpuPerLook: 0) == .wait && !still.idles && run(&still, seconds: 5, cpuPerLook: 0) == .wait && still.idles,
+              "15 s without work after the first look: it stands")
+        _ = still.look(span: 5, cpu: nil, playerAsked: false)
+        check(still.idles, "gone: what was seen last holds")
+        check(run(&still, seconds: 5, cpuPerLook: 4) == .wait && !still.idles, "it works again")
+        check(run(&still, seconds: 30, cpuPerLook: 0, asked: true) == .wait && !still.idles, "a question stands: that's no standing")
         check(PictureWatch.isPicture(windowSize: "1512×982") && PictureWatch.isPicture(windowSize: "790×445"), "a window that size is a picture")
         check(!PictureWatch.isPicture(windowSize: "98×108") && !PictureWatch.isPicture(windowSize: nil), "It Takes Two's speck isn't")
         check(GameProcesses.cpuSeconds([]) == nil, "no process: no figure")
@@ -358,8 +388,23 @@ struct StartRulesTest {
         check(briefProof?.picture == ["d3dmetal"] && briefProof?.worked.isEmpty == true, "a picture, no proof that it works")
         StartEvidence.note(.started, game: .steam(41), way: "d3dmetal", known: true, to: brief)
         check(StartEvidence.proofs(StartEvidence.load(from: brief))["steam.41"]?.worked == ["d3dmetal"]
-              && StartEvidence.summary(StartEvidence.load(from: brief)) == StartEvidence.Summary(firstWay: 1, laterWay: 0, noWay: 0, open: 0),
-              "found proven at the next start: it came up on its first way")
+              && StartEvidence.summary(StartEvidence.load(from: brief)) == StartEvidence.Summary(firstWay: 0, laterWay: 0, noWay: 0, open: 1),
+              "found proven at the next start: still no start that worked (only `worked` counts since 13.12.2026)")
+        // … and the second number: only lines from the day the rule began.
+        let oldDay = StartEvidence.Entry(at: StartEvidence.sinceStrict.addingTimeInterval(-86_400), game: "steam.50", event: .started, way: "dxmt")
+        let oldWorked = StartEvidence.Entry(at: StartEvidence.sinceStrict.addingTimeInterval(-86_000), game: "steam.50", event: .worked, way: "dxmt")
+        let newDay = StartEvidence.Entry(at: StartEvidence.sinceStrict.addingTimeInterval(60), game: "steam.51", event: .started, way: "dxmt")
+        let newWorked = StartEvidence.Entry(at: StartEvidence.sinceStrict.addingTimeInterval(120), game: "steam.51", event: .worked, way: "dxmt")
+        check(StartEvidence.summary([oldDay, oldWorked, newDay, newWorked]) == StartEvidence.Summary(firstWay: 2, laterWay: 0, noWay: 0, open: 0)
+              && StartEvidence.summary([oldDay, oldWorked, newDay, newWorked], since: StartEvidence.sinceStrict)
+                  == StartEvidence.Summary(firstWay: 1, laterWay: 0, noWay: 0, open: 0), "the number since 13.12.: older lines stay out")
+        // Dead Island 2: a picture, a crash report 21 s later, the player quit – on record an end, no start that worked.
+        let dead = file.deletingLastPathComponent().appendingPathComponent("dead-\(UUID().uuidString).jsonl")
+        defer { try? FileManager.default.removeItem(at: dead) }
+        StartEvidence.note(.started, game: .epic("deadisland2"), way: "d3dmetal", known: false, to: dead)
+        StartEvidence.note(.ended, game: .epic("deadisland2"), way: "d3dmetal", reason: "crash report after its first picture", picture: true, seconds: 172, to: dead)
+        StartEvidence.note(.started, game: .epic("deadisland2"), way: "d3dmetal", known: true, to: dead)
+        check(StartEvidence.summary(StartEvidence.load(from: dead)).firstWay == 0, "a later start on that way, found proven, doesn't make it a hit")
 
         // MARK: What a sort of game has proven (docs/ENTWURF-STARTREZEPT.md, stage 4)
         func kind(_ engine: String, _ version: String?, _ apis: [String], _ middleware: [String] = []) -> GameKind {
@@ -399,16 +444,20 @@ struct StartRulesTest {
         check(proofs["steam.11"] == StartEvidence.Proof(kind: ue427, worked: ["d3dmetal"], failed: ["dxmt -dx11"]), "a game's proof: what worked and what failed")
         check(proofs["steam.12"]?.worked == ["d3dmetal"] && proofs["steam.13"]?.picture == ["dxmt -dx11"] && proofs["steam.15"]?.kind == nil,
               "a proven way started again counts, a picture counts as one, a start without its sort has none")
-        let scores = StartEvidence.sortScores(for: ue427, excluding: "steam.99", proofs: proofs)
+        // Every kin, as up to 0.3.8 (and still for a game with an anti-cheat, whose ways the rules leave alone).
+        let scores = StartEvidence.sortScores(for: ue427, excluding: "steam.99", proofs: proofs, closest: 1)
         check(scores["d3dmetal"] == StartEvidence.SortScore(points: 12, games: 2), "D3DMetal: the same sort (2×4) and its generation (2×2) (\(String(describing: scores["d3dmetal"])))")
         check(scores["dxmt -dx11"] == StartEvidence.SortScore(points: 1, games: 1),
               "DXMT held to 11: a picture for a cousin (+1) – that it failed for the same sort doesn't count against it")
         check(scores["dxmt"] == nil && scores["dxvk -dx11"] == nil, "Unity's proof and one without a sort say nothing about it")
-        check(StartEvidence.sortScores(for: ue427, excluding: "steam.11", proofs: proofs)["d3dmetal"] == StartEvidence.SortScore(points: 4, games: 1),
+        check(StartEvidence.sortScores(for: ue427, excluding: "steam.11", proofs: proofs, closest: 1)["d3dmetal"] == StartEvidence.SortScore(points: 4, games: 1),
               "a game's own starts aren't its sort's")
+        // R6 (docs/ENTWURF-SMARTER-START.md 2.4): only the same engine version and interfaces count.
+        check(StartEvidence.sortScores(for: ue427, excluding: "steam.99", proofs: proofs) == ["d3dmetal": StartEvidence.SortScore(points: 8, games: 1)],
+              "the closest kin only: Hogwarts Legacy's 4.27, not the 4.26 or the 4.12 beside it")
         check(StartEvidence.sortScores(for: kind("other", nil, both), excluding: "x", proofs: proofs).isEmpty, "nothing for a game without a sort")
-        check(StartEvidence.sortScores(for: ue427, excluding: "steam.99", file: sorts) == scores
-              && StartEvidence.sortScores(for: ue427, excluding: "steam.99", file: sorts) == scores, "read from the record, and again from memory")
+        check(StartEvidence.sortScores(for: ue427, excluding: "steam.99", file: sorts, closest: 1) == scores
+              && StartEvidence.sortScores(for: ue427, excluding: "steam.99", file: sorts, closest: 1) == scores, "read from the record, and again from memory")
         StartEvidence.note(.started, game: .steam(16), way: "dxvk -dx11", known: true, kind: ue427, to: sorts)
         check(StartEvidence.sortScores(for: ue427, excluding: "steam.99", file: sorts)["dxvk -dx11"]?.games == 1, "a record that grew is read again")
 
@@ -473,6 +522,66 @@ struct StartRulesTest {
               .hasSuffix("a game of its sort (unreal4) runs on it on this Mac"), "… also a single one")
         check(LaunchHealth.plan("New", attempts: first.attempts, index: 0, confirmed: true, analysis: unrealBoth, profile: nil, hint: nil, source: nil, sortGames: 2)
               .hasSuffix("it has worked on this Mac"), "its own proof is named before its sort's")
+
+        // Far Cry 3, 13.12.2026 (docs/ENTWURF-SMARTER-START.md 3.4, 4). Lines from the night's log, without paths of the player's.
+        let fc3 = "08b0:08b4:trace:loaddll:build_module Loaded L\"C:\\\\Program Files (x86)\\\\Ubisoft\\\\Ubisoft Game Launcher\\\\UplayWebCore.exe\" at 00400000: native\n"
+            + "04f4:04f8:trace:loaddll:build_module Loaded L\"Z:\\\\Games\\\\Far Cry 3\\\\bin\\\\farcry3.exe\" at 00400000: native\n"
+            + "08b0:08b4:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\d3d9.dll\" at 77DF0000: native\n"
+            + "[mvk-error] VK_ERROR_FEATURE_NOT_PRESENT: vkCreateDevice(): Requested physical device feature specified by the 5th flag\n"
+            + "err:   DxvkAdapter: Failed to create device\n"
+            + "08b0:08b4:trace:loaddll:free_modref Unloaded module L\"C:\\\\windows\\\\system32\\\\winevulkan.dll\" : builtin\n"
+        let work0 = folder()
+        defer { try? FileManager.default.removeItem(at: work0) }
+        let fcGame: Set<String> = ["farcry3.exe", "farcry3_d3d11.exe"]
+        check(!GameLog.direct3D9Failed(in: fc3, layer: .dxmt), "no programs known: a launcher's lines don't count either (package 7)")
+        check(GameLog.direct3D9Failed(in: noDevice, layer: .dxmt), "… every other line does, as before")
+        check(!GameLog.direct3D9Failed(in: fc3, layer: .dxmt, programs: fcGame), "Far Cry 3: Ubisoft Connect's Chromium window's error isn't the game's")
+        check(!GameLog.direct3D9Failed(in: fc3, layer: .d3dmetal, programs: fcGame), "… nor on D3DMetal")
+        let fc3Game = fc3 + "04f4:04f8:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\d3d9.dll\" at 77DF0000: native\n"
+            + "err:   DxvkAdapter: Failed to create device\n"
+        check(GameLog.direct3D9Failed(in: fc3Game, layer: .dxmt, programs: fcGame), "the game's own error counts")
+        check(GameLog.direct3D9Failed(in: fc3Game, layer: .dxmt, programs: ["FarCry3.exe"]), "program names in any case")
+        check(!GameLog.direct3D9Failed(in: fc3Game, layer: .dxvk, programs: fcGame), "on DXVK's own way it's the layer failing, as before")
+        check(LogProcesses.lines(of: fcGame, in: noDevice) == noDevice, "a log without process ids stays whole")
+        check(LogProcesses.lines(of: [], in: fc3) == fc3, "nothing to filter by: the text stays")
+        let kept = LogProcesses.lines(of: fcGame, in: fc3)
+        check(!kept.contains("UplayWebCore") && kept.contains("farcry3.exe"), "the launcher's lines go, the game's stay")
+        let finding = StartDiagnosis.finding(logText: fc3, installDir: work0, gameFolder: "Far Cry 3", since: Date(), layer: .dxmt, hung: false,
+                                             prefix: work0.appendingPathComponent("none"), programs: fcGame)
+        check(!finding.direct3D9Failed, "the diagnosis of Far Cry 3's first start finds no Direct3D 9 failure")
+        let blamed = StartDiagnosis.finding(logText: fc3Game, installDir: work0, gameFolder: "Far Cry 3", since: Date(), layer: .dxmt, hung: false,
+                                            prefix: work0.appendingPathComponent("none"), programs: fcGame)
+        check(StartDiagnosis.diagnose(blamed).first?.remedy == .layer(.wined3d), "… with the game's error: WineD3D")
+
+        // The ladder grows by the layer the diagnosis names (LadderGrowth).
+        let farCry3 = GameAnalysis(apis: [.d3d9, .d3d10, .d3d11], is64Bit: false)
+        check(ids(farCry3, d3dMetal: true) == ["dxmt", "dxvk", "d3dmetal", "wined3d"], "R3: 32-bit with Direct3D 9 beside 10/11: WineD3D last")
+        check(ids(GameAnalysis(apis: [.d3d9, .d3d11], is64Bit: true), d3dMetal: true) == ["dxmt", "dxvk", "d3dmetal"], "R3: not for a 64-bit game")
+        check(ids(GameAnalysis(apis: [.d3d11], is64Bit: false), d3dMetal: true) == ["dxmt", "dxvk", "d3dmetal"], "R3: not without Direct3D 9")
+        check(ids(farCry3, d3dMetal: false) == ["dxmt", "dxvk", "wined3d"], "R3: without D3DMetal too")
+        let withoutWine = [LaunchAttempt(graphics: .dxmt), LaunchAttempt(graphics: .dxvk), LaunchAttempt(graphics: .d3dmetal)]
+        let named = StartDiagnosis.diagnose(StartFinding(direct3D9Failed: true, layer: .dxmt))
+        let grown = LadderGrowth.grown(ladder: withoutWine, index: 0, found: named, antiCheat: false, d3dMetal: true)
+        check(grown?.ladder.map(\.id) == ["dxmt", "dxvk", "d3dmetal", "wined3d"] && grown?.added.id == "wined3d", "the named way missing from the ladder comes on it")
+        check(grown.map { LadderGrowth.line("Far Cry 3", $0) }?.hasSuffix("added: the diagnosis named it (direct3d9)") == true, "the log line says it")
+        if let grown, case .way(let next, _) = NextStart.after(NextStart.Failed(ladder: grown.ladder, index: 0, found: named)) {
+            check(grown.ladder[next].graphics == .wined3d, "the next start is the added way, not DXVK")
+        } else {
+            check(false, "the next start is the added way, not DXVK")
+        }
+        check(LadderGrowth.grown(ladder: withoutWine, index: 0, found: named, antiCheat: true, d3dMetal: true) == nil, "a game with an anti-cheat never changes its way")
+        check(LadderGrowth.grown(ladder: withoutWine + [LaunchAttempt(graphics: .wined3d)], index: 0, found: named, antiCheat: false, d3dMetal: true) == nil,
+              "a way on the ladder isn't added twice")
+        check(LadderGrowth.grown(ladder: withoutWine, index: 0, found: [], antiCheat: false, d3dMetal: true) == nil, "nothing named: nothing added")
+        let noMetal = LadderGrowth.grown(ladder: [LaunchAttempt(graphics: .dxmt)], index: 0, found: [StartDiagnosis(id: "needs-d3d12", because: "", remedy: .layer(.d3dmetal))],
+                                         antiCheat: false, d3dMetal: false)
+        check(noMetal == nil, "D3DMetal isn't added where it isn't there")
+        let scratch = TestDefaults.suite("ladder-growth")
+        let fc3ID = GameID.steam(991_030)
+        check(LadderGrowth.applied(withoutWine, game: fc3ID, defaults: scratch) == withoutWine, "nothing kept: the ladder as it was")
+        LadderGrowth.keep(LaunchAttempt(graphics: .wined3d), for: fc3ID, defaults: scratch)
+        LadderGrowth.keep(LaunchAttempt(graphics: .wined3d), for: fc3ID, defaults: scratch)
+        check(LadderGrowth.applied(withoutWine, game: fc3ID, defaults: scratch).map(\.id) == ["dxmt", "dxvk", "d3dmetal", "wined3d"], "the next Play has it, once")
 
         if failures > 0 {
             print("\(failures) failed")

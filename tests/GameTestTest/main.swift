@@ -163,6 +163,11 @@ struct GameTestTest {
         check(look(running: true, waited: 120) == .hang, "running without a picture for the whole wait: it hangs")
         check(look(running: false, idle: 24) == .wait, "gone a moment: the ladder may start the next way")
         check(look(running: false, idle: 25) == .ended, "gone and nothing starting: it ended")
+        check(GameTest.look(picture: false, running: false, waited: 0, idle: 59, judged: true, total: 90, settings: settings) == .wait,
+              "gone, its start still judged: the next way may take a moment longer")
+        check(GameTest.look(picture: false, running: false, waited: 0, idle: 60, judged: true, total: 90, settings: settings) == .ended, "but not for ever")
+        check(!GameTest.endsHung(since: nil) && GameTest.endsHung(since: 0) && GameTest.endsHung(since: 89) && !GameTest.endsHung(since: 90),
+              "Nightforge ends a way that hung: the run waits for that, a minute and a half at most")
         check(look(running: false, total: 20 * 60) == .tooLong, "Steam never started it: given up after 20 minutes")
         check(look(running: true, waited: 10, total: 30 * 60) == .tooLong, "a game starting itself over and over")
     }
@@ -327,6 +332,20 @@ struct GameTestTest {
         let ways = GameTest.ways(of: "Black Myth: Wukong", in: log, last: .picture)
         check(ways.map(\.outcome) == [.crash, .noWindow, .picture], "the first crashed, the second ended, the last drew: \(ways.map(\.outcome))")
         check(GameTest.ways(of: "Control", in: log, last: .noStart).isEmpty, "no start line: no ways")
+        check(!GameTest.hung("Black Myth: Wukong", in: log), "none of them hung")
+        // It Takes Two, 9.11.2026: a way that hangs is ended by Nightforge, and the next one starts – in a game test as with Play.
+        let hung = """
+        info:  [nightforge] Start of It Takes Two: dxmt on winecx@4.7.3
+        info:  [nightforge] It Takes Two \(GameTest.hungWords): the next way, at 21:40:00
+        wine: Unhandled page fault on read access to 0000000000000000 at address 0000000140001000
+        info:  [nightforge] Start of It Takes Two: d3dmetal on winecx@4.7.3
+        """
+        check(GameTest.ways(of: "It Takes Two", in: hung, last: .picture).map(\.outcome) == [.hang, .picture], "the first hung, whatever its end left in the log")
+        check(!GameTest.hung("It Takes Two", in: hung), "the last way didn't hang")
+        check(!GameTest.hung("Portal", in: hung), "another game's")
+        check(GameTest.hung("It Takes Two", in: hung + "\ninfo:  [nightforge] It Takes Two \(GameTest.hungWords): the next way, at 21:42:00"), "the last way hung too")
+        check(GameTest.outcome(.init(process: true, crashSigns: true, hung: true)) == .hang, "ended by Nightforge for hanging: a hang, no crash")
+        check(GameTest.outcome(.init(process: true, picture: true, hung: true)) == .picture, "a picture is a picture")
         let looks = """
         info:  [nightforge] Curtain look at Control: 1 processes, in front Nightforge (1), windows 0, picture none
         info:  [nightforge] Curtain look at Control: 2 processes, in front Control (9), windows 1, picture elsewhere
@@ -339,7 +358,7 @@ struct GameTestTest {
         let periods = FramePacing.periods(in: log, programs: ["b1-Win64-Shipping.exe"])
         let frames = GameTest.frames(periods)
         check(frames == GameTest.Frames(average: 57.5, low: 50, periods: 2), "frames by length, the game's own: \(String(describing: frames))")
-        check(GameTest.frames([]) == nil, "D3DMetal logs none")
+        check(GameTest.frames([]) == nil, "no periods, no frames")
 
         // LibraryModel's other "Start of <game>: …" note is no way (Alan Wake, 11.11.2026).
         let asked = """
@@ -369,6 +388,10 @@ struct GameTestTest {
               "the slowest frame of all and of a usual period: \(String(describing: full))")
         let layer = GameTest.periods(in: measured, programs: ["TheForest.exe"])
         check(layer.count == 1 && layer.first?.source == "vulkan" && layer.first?.slowest == 31, "the Vulkan layer's line, its program with .exe")
+        // D3DMetal's, where Nightforge holds a limit on it (wrapper/d3dmetal-pace.m): only what the HUD's frame log doesn't say.
+        let apple = GameTest.measuredFrames(GameTest.periods(
+            in: "info:  [nightforge-d3dmetal] b1-Win64-Shipping: 58.2 FPS over 60 s, frames 17.2 ms on average, slowest 76 ms", programs: ["b1-Win64-Shipping.exe"]))
+        check(apple?.average == 58.2 && apple?.slowestFrame == 76 && apple?.source == "d3dmetal", "D3DMetal's line: \(String(describing: apple))")
         let plain = GameTest.measuredFrames(GameTest.periods(in: log, programs: ["b1-Win64-Shipping.exe"]))
         check(plain?.average == 57.5 && plain?.slowestFrame == nil && plain?.slowestTypical == nil, "a line without frame times: no slowest frame")
         check(GameTest.measuredFrames([]) == nil, "no periods: not measured")
@@ -762,6 +785,22 @@ struct GameTestTest {
         var crashed = clean
         crashed.issues = ["crashed"]
         check(check2(crashed)?.start == "endedByItself", "ended by itself while playing")
+        // REANIMAL 22.12.2026: a picture, a crash report 6 s later, the crash reporter's window counted as the game.
+        let shown = Date(timeIntervalSince1970: 1_000_000)
+        check(GameTest.crashAfterPicture(reports: [shown.addingTimeInterval(6)], pictureAt: shown) == 6, "a report 6 s after the picture")
+        check(GameTest.crashAfterPicture(reports: [shown.addingTimeInterval(-3)], pictureAt: shown) == nil, "a report from before the picture isn't one after it")
+        check(GameTest.crashAfterPicture(reports: [], pictureAt: shown) == nil && GameTest.crashAfterPicture(reports: [shown], pictureAt: nil) == nil,
+              "no report, or no picture: nothing")
+        check(GameTest.crashAfterPicture(reports: [shown.addingTimeInterval(40), shown.addingTimeInterval(6.04)], pictureAt: shown) == 6, "the first one counts")
+        var reanimal = clean
+        reanimal.secondsToCrash = 6
+        reanimal.issues = GameTest.issues(endedWhilePlaying: false, frames: reanimal.frames, crashReport: true)
+        reanimal.result = GameTest.result(reanimal.outcome, issues: reanimal.issues)
+        check(reanimal.issues == ["crashed"] && reanimal.result == "problems", "a crash report after the picture: not good")
+        check(check2(reanimal)?.start == "crashAfterPicture" && check2(reanimal)?.done == false, "… and no clean start")
+        var runsOn = clean
+        runsOn.issues = GameTest.issues(endedWhilePlaying: false, frames: runsOn.frames, crashReport: false)
+        check(GameTest.result(runsOn.outcome, issues: runsOn.issues) == "good" && check2(runsOn)?.start == "ok", "a game that runs to the end stays good")
         check(check2(clean, battery: true)?.fps == "throttled" && check2(clean, lowPower: true)?.fps == "throttled", "battery and Low Power Mode: no frame rate that counts")
         var capped = clean
         capped.measure = GameTest.Measure(frameLimit: 30, throttled: "battery")

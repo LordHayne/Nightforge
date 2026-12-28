@@ -31,10 +31,15 @@ cp Resources/Info.plist "$OUT/Contents/Info.plist"
 cp components/manifest.json "$OUT/Contents/Resources/manifest.json"
 # Same for the per-game fixes (scripts/build-profiles.py).
 cp profiles/profiles.json "$OUT/Contents/Resources/profiles.json"
+# The way rules (Sources/Nightforge/WayRules.swift): the signed list's copy wins once it changed later.
+cp profiles/way-rules.json "$OUT/Contents/Resources/way-rules.json"
+# Anti-cheat and launchers by file name (Sources/Nightforge/FileDetection.swift, scripts/build-file-detection.py).
+cp profiles/file-detection.json "$OUT/Contents/Resources/file-detection.json"
 # Licences travel with the app: Nightforge's own (GPL-3.0) and the ones for the fixes data.
 cp LICENSE "$OUT/Contents/Resources/LICENSE"
 cp profiles/LICENSE-umu-protonfixes "$OUT/Contents/Resources/LICENSE-umu-protonfixes"
 cp profiles/LICENSE-areweanticheatyet "$OUT/Contents/Resources/LICENSE-areweanticheatyet"
+cp profiles/LICENSE-filedetectionrulesets "$OUT/Contents/Resources/LICENSE-filedetectionrulesets"
 # Apple's licence for D3DMetal, which the dialog shows before anything of Apple's is set up.
 cp Resources/Apple-GPTK-License.rtf "$OUT/Contents/Resources/Apple-GPTK-License.rtf"
 # What else is inside the app (Vulkan headers in the layer, the mingw runtime in the wrapper) and
@@ -91,13 +96,50 @@ else
   echo "▸ No pad-answer.exe yet: A and B won't answer a game's questions in this build."
 fi
 
+# Looks at the graphics ways without a game (wrapper/way-check.c, WayCheck.swift). The same rule: only a build whose
+# SHA-256 lies beside it, which way-check.yml proposes. A test build without it leaves the check out; a release stops,
+# as nobody would notice that it's missing: the check says nothing to the player.
+if [ -n "$MINGW" ]; then
+  "$MINGW" -O2 -Wall -Wextra -mwindows -static \
+    -o "$OUT/Contents/Resources/way-check.exe" wrapper/way-check.c
+elif [ -f wrapper/way-check.exe ] && (cd wrapper && shasum -a 256 -c -s way-check.exe.sha256); then
+  cp wrapper/way-check.exe "$OUT/Contents/Resources/way-check.exe"
+elif [ -n "${NIGHTFORGE_RELEASE:-}" ]; then
+  echo "✗ wrapper/way-check.exe is missing or doesn't match wrapper/way-check.exe.sha256: no release without it." >&2
+  echo "  way-check.yml proposes it (branch bot/way-check) once wrapper/way-check.c is on main: merge that first." >&2
+  exit 1
+else
+  echo "▸ No way-check.exe yet: this build doesn't look at the graphics ways by itself."
+fi
+
+# Starts a game with variables of its own, past Steam (wrapper/game-start.c, GameStarter.swift). As above: a release stops
+# without it, as a game that needs it would just not start.
+if [ -n "$MINGW" ]; then
+  "$MINGW" -O2 -Wall -Wextra -municode -mwindows -static \
+    -o "$OUT/Contents/Resources/game-start.exe" wrapper/game-start.c
+elif [ -f wrapper/game-start.exe ] && (cd wrapper && shasum -a 256 -c -s game-start.exe.sha256); then
+  cp wrapper/game-start.exe "$OUT/Contents/Resources/game-start.exe"
+elif [ -n "${NIGHTFORGE_RELEASE:-}" ]; then
+  echo "✗ wrapper/game-start.exe is missing or doesn't match wrapper/game-start.exe.sha256: no release without it." >&2
+  echo "  game-start.yml proposes it (branch bot/game-start) once wrapper/game-start.c is on main: merge that first." >&2
+  exit 1
+else
+  echo "▸ No game-start.exe yet: God of War Ragnarök doesn't start with this build."
+fi
+
 # Keeps the background Steam out of the Dock, gives Wine the network interfaces in an order Steam's
-# sign-in finds the connected one in (wrapper/network-order.c), and holds the frame limit on D3DMetal
-# (wrapper/d3dmetal-pace.m). x86_64, loaded into Wine processes.
+# sign-in finds the connected one in (wrapper/network-order.c), holds the frame limit on D3DMetal
+# (wrapper/d3dmetal-pace.m), keeps macOS's locks whole there (wrapper/d3dmetal-registers.c) and tells a game there the
+# memory it really has (wrapper/d3dmetal-memory.m). In a game with a permit
+# (wrapper/play-permit.c) it switches the performance display while the game runs and looks at how the picture reaches the
+# screen (wrapper/game-window.m); in console mode Wine sees one screen (wrapper/one-screen.c). x86_64, loaded into Wine processes.
 # Metal and QuartzCore not linked: d3dmetal-pace.m opens them in a process that has D3DMetal, no other loads them for it.
-clang -arch x86_64 -mmacosx-version-min=11.0 -dynamiclib -framework AppKit -Wall \
+clang -arch x86_64 -mmacosx-version-min=11.0 -dynamiclib -framework AppKit -framework CoreGraphics -Wall \
   -o "$OUT/Contents/Resources/hide-steam-dock.dylib" wrapper/hide-steam-dock.m wrapper/network-order.c \
-  wrapper/d3dmetal-pace.m wrapper/d3dmetal-pace-rules.c
+  wrapper/d3dmetal-pace.m wrapper/d3dmetal-pace-rules.c wrapper/d3dmetal-registers.c \
+  wrapper/d3dmetal-memory.m wrapper/d3dmetal-memory-rules.c \
+  wrapper/play-permit.c wrapper/game-window.m wrapper/one-screen.c wrapper/frame-watch.m wrapper/frame-times.c \
+  ${NIGHTFORGE_RELEASE:+-DNIGHTFORGE_RELEASE}
 
 # Starts Wine inside a macOS sandbox when that's switched on (wrapper/nightforge-sandbox.c; x86_64
 # like Wine, for hide-steam-dock.dylib, which reaches it through DYLD_INSERT_LIBRARIES).
@@ -191,5 +233,14 @@ if [ "${1:-}" = "--install" ]; then
   rm -rf "$HOME/Applications/Nachtschicht.app"
   cp -R "$OUT" "$HOME/Applications/"
   echo "✓ Installed: ~/Applications/$APP.app"
-  open "$HOME/Applications/$APP.app"
+  # Opened with what an app gets from the Dock, not with this shell's environment: `open` hands the app its own ("Opened
+  # applications inherit environment variables just as if you had launched the application directly through its full path",
+  # man open), and from a coding session's shell CLAUDE_* reached Wine and the games (14.12.2026). The app filters what it
+  # passes on as well (Sources/Nightforge/CleanEnvironment.swift); this keeps the test build's own environment like the
+  # release's. PATH as launchd gives it to an app; the rest only where this shell has it.
+  clean=(PATH=/usr/bin:/bin:/usr/sbin:/sbin HOME="$HOME" TMPDIR="${TMPDIR:-$(getconf DARWIN_USER_TEMP_DIR)}")
+  for name in USER LOGNAME SHELL SSH_AUTH_SOCK __CF_USER_TEXT_ENCODING COMMAND_MODE; do
+    [ -n "${!name:-}" ] && clean+=("$name=${!name}")
+  done
+  env -i "${clean[@]}" /usr/bin/open "$HOME/Applications/$APP.app"
 fi

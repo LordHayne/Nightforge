@@ -3,6 +3,13 @@ import Foundation
 /// The pad's rules where they decide something (docs/ENTWURF-CONTROLLER.md, section 3), apart from
 /// the windows and views they act on, so they can be tested. InputRouter asks them.
 enum PadRules {
+    /// The pause before a held direction's `count`th repeat. Console mode's covers go quicker the longer it's held, down to
+    /// fourteen a second; at the desk they keep one pace.
+    static func repeatPause(before count: Int, console: Bool) -> TimeInterval {
+        if count <= 1 { return 0.38 }
+        return console ? max(0.07, 0.15 - 0.01 * Double(count - 2)) : 0.11
+    }
+
     /// What's open in front of the levels when B is pressed.
     struct Open: Equatable {
         var overlay = false
@@ -13,6 +20,7 @@ enum PadRules {
         var lightbox = false
         /// The list a library chip opened.
         var list = false
+        /// The panel under the top bar: the downloads, or the open updates.
         var downloads = false
         var options = false
         /// A control highlighted in the main window.
@@ -25,14 +33,12 @@ enum PadRules {
         var curtainEscape = false
         /// A game's quick menu.
         var quickMenu = false
-        /// The small launcher menu.
-        var launcherMenu = false
         /// A store's sign-in on the curtain (SignInStage).
         var signIn = false
     }
 
     /// What B does: the innermost thing open goes, one per press.
-    enum Back: Equatable { case overlay, signIn, quickMenu, launcherMenu, lightbox, list, downloads, highlight, options, sheet, cancelLaunch, curtainEscape, level, nothing }
+    enum Back: Equatable { case overlay, signIn, quickMenu, lightbox, list, downloads, highlight, options, sheet, cancelLaunch, curtainEscape, level, nothing }
 
     static func back(_ open: Open) -> Back {
         if open.overlay { return .overlay }
@@ -45,7 +51,6 @@ enum PadRules {
         let overLevels = !open.sheet && !open.modal
         if overLevels && open.signIn { return .signIn }
         if overLevels && open.quickMenu { return .quickMenu }
-        if overLevels && open.launcherMenu { return .launcherMenu }
         if overLevels && open.lightbox { return .lightbox }
         if overLevels && open.list { return .list }
         if overLevels && open.downloads { return .downloads }
@@ -57,15 +62,67 @@ enum PadRules {
         return .level
     }
 
-    /// ⧉ (View, on a DualSense Create), let go: the small launcher menu opens or closes. Not as part of
+    /// The hint bar's word for B: what `back` does now, so the bar can't name another way than the press takes. nil where it does
+    /// nothing, or where the view in front has its own line. `searching`, `hidden`: the library drops those first.
+    /// `firstStart`: the set-up pages have no games to go back to; B only takes the highlight away there.
+    /// `asksPower`: the power sheet asks whether it's meant, and B goes back to its lines.
+    static func backHint(_ back: Back, route: Route, searching: Bool = false, hidden: Bool = false, firstStart: Bool = false,
+                         asksPower: Bool = false) -> String? {
+        switch back {
+        case .sheet where asksPower: return L10n.t("Back")
+        case .quickMenu, .list, .downloads, .sheet, .options: return L10n.t("Close")  // the options keep what was picked
+        case .cancelLaunch: return L10n.t("Cancel")
+        case .highlight: return firstStart ? nil : L10n.t("To the games")
+        case .overlay, .signIn, .lightbox, .curtainEscape, .nothing: return nil
+        case .level:
+            switch route {
+            case .home: return nil
+            case .library: return searching ? L10n.t("Clear Search") : hidden ? L10n.t("All games") : L10n.t("Home")
+            case .detail(_, let from): return from == .home ? L10n.t("Home") : L10n.t("Library")
+            case .launchers: return L10n.t("Back")
+            }
+        }
+    }
+
+    /// Where the pad's highlight goes when the updates' list closes: back to where it was when the list opened – or away
+    /// again, if it stood nowhere and the games had the pad. `now`: the highlight as the list closes; nil (the pointer's or
+    /// the keys' doing) leaves it that way.
+    enum HighlightMove: Equatable { case stay, clear, to(String) }
+
+    static func highlightAfterList(before: String?, now: String?) -> HighlightMove {
+        guard now != nil else { return .stay }
+        return before.map(HighlightMove.to) ?? .clear
+    }
+
+    /// ⧉ (View, on a DualSense Create), let go: the power sheet opens or closes. Not as part of
     /// ☰ + ⧉ (the overlay's buttons on a pad without stick buttons), not over a sheet or another panel,
     /// and not where the four cards or the first start are anyway.
-    enum ViewButton: Equatable { case open, close, nothing }
+    /// Held, it opens Settings: up to the top bar and along it to the gear was the long way (Thomas, 23.12.2026).
+    enum ViewButton: Equatable { case open, close, settings, nothing }
 
-    static func viewButton(menuOpen: Bool, levelsFree: Bool, firstStart: Bool, cards: Bool, chorded: Bool) -> ViewButton {
+    enum YButton: Equatable {
+        case search, updates
+
+        /// The hint bar's word for it.
+        var hint: String { self == .search ? L10n.t("Search") : L10n.t("Updates") }
+    }
+
+    /// Y: the library's search, as everywhere – except while updates are open (the ring is there) or their list is showing: then the
+    /// list (opens, and closes again). Without open updates Y stays the search (Thomas, 22.12.2026; the restrained reading:
+    /// Y keeps its place where there's nothing to show).
+    static func yButton(openUpdates: Int, listShowing: Bool) -> YButton {
+        openUpdates > 0 || listShowing ? .updates : .search
+    }
+
+    /// A on the search field opens the pad's keyboard: with open updates Y no longer does, and the field's cursor alone
+    /// is no use without a keyboard.
+    static func confirmOpensKeyboard(highlight: String?) -> Bool { highlight == "library.search" }
+
+    static func viewButton(menuOpen: Bool, levelsFree: Bool, firstStart: Bool, cards: Bool, chorded: Bool, held: Bool = false) -> ViewButton {
         if chorded { return .nothing }
         if menuOpen { return .close }
-        return levelsFree && !firstStart && !cards ? .open : .nothing
+        guard levelsFree, !firstStart, !cards else { return .nothing }
+        return held ? .settings : .open
     }
 
     /// Whether Nightforge takes ⧉ from macOS: a DualSense's Create takes screenshots, a gesture of the
@@ -78,6 +135,23 @@ enum PadRules {
     static func actsOnGames(inFront: Bool, sheet: Bool, panel: Bool) -> Bool {
         inFront && !sheet && !panel
     }
+
+    /// What's open in front of the levels besides a sheet, as far as Y cares: the updates' own list, the downloads', or
+    /// anything else (a chip's list, a quick menu, a screenshot, the curtain, the tour, …).
+    struct Panels: OptionSet {
+        let rawValue: Int
+        static let updates = Panels(rawValue: 1), downloads = Panels(rawValue: 2), other = Panels(rawValue: 4)
+    }
+
+    /// Whether Y acts: where X, ☰ and L2/R2 do, and also in front of the updates' list – Y opened it (`yButton`), so Y
+    /// closes it too. Until then the list counted as any other panel, and the second press did nothing.
+    static func yActs(inFront: Bool, sheet: Bool, panels: Panels) -> Bool {
+        actsOnGames(inFront: inFront, sheet: sheet, panel: !panels.subtracting(.updates).isEmpty)
+    }
+
+    /// Whether ☰ opens a game's options: with the levels free, on a game of the player's – a store hit has only the quick
+    /// menu.
+    static func opensOptions(levelsFree: Bool, storeHit: Bool) -> Bool { levelsFree && !storeHit }
 
     /// Whether the open on-screen keyboard stays. It reads one pad, the one that opened it, and while
     /// it's open every pad's buttons are kept from the page behind it. So it closes with that pad – switched
@@ -108,7 +182,42 @@ enum PadRules {
 
     /// A step that finds nothing more in its Home part: back to the games when it points at them.
     static func homeLeaves(_ zone: PadZone?, dy: Int) -> Bool {
-        (zone == .game && dy < 0) || (zone == .top && dy > 0)
+        (zone == .game && dy < 0) || (zone == .top && dy > 0) || (zone == .extra && dy < 0)
+    }
+
+    /// Home in console mode: the header, under it what asks for the player (`extra`: Epic's free game, a full disk) where
+    /// there is any, and at the foot the games. A step up or down from `zone` (nil: the games) that finds nothing more in it.
+    enum ConsoleStep: Equatable { case stay, games, zone(PadZone) }
+
+    static func consoleHome(_ zone: PadZone?, dy: Int, extraThere: Bool) -> ConsoleStep {
+        switch zone {
+        case nil: return dy < 0 ? .zone(extraThere ? .extra : .top) : .stay
+        case .top?: return dy > 0 ? (extraThere ? .zone(.extra) : .games) : .stay
+        default: return dy > 0 ? .games : dy < 0 ? .zone(.top) : .stay
+        }
+    }
+
+    /// The launcher page: its cards are all the pad has there, and up from the topmost goes to the updates' ring in the top
+    /// bar while there is one; from the ring any way down leads back. nil: the step stays among the cards.
+    static func cardsLeave(_ zone: PadZone?, dy: Int, ring: Bool) -> PadZone? {
+        if zone == .top { return dy > 0 ? .panel : nil }
+        return ring && dy < 0 ? .top : nil
+    }
+
+    /// A sideways step the game's buttons have no more room for goes right to the card at the foot (Epic's free
+    /// game); from the card, left goes back to the buttons. nil: stays where it is.
+    static func homeSideways(_ zone: PadZone?, dx: Int, cardThere: Bool) -> PadZone? {
+        if zone == .game, dx > 0, cardThere { return .extra }
+        if zone == .extra, dx < 0 { return .game }
+        return nil
+    }
+
+    /// A step up or down from a control in a list that scrolls: the list moves first while it has more that way and no
+    /// control in it is near that way (`target`: nil none, false far off, true near). Otherwise the pad left the list for a
+    /// button below it before the list's end: down from the overlay's last card in sight went to "Continue playing"
+    /// (audit 0.4, OV1), and in Settings nothing past the edge was ever reached (24.12.2026).
+    static func scrollsFirst(dy: Int, moreThatWay: Bool, targetInList: Bool?) -> Bool {
+        dy != 0 && moreThatWay && targetInList != true
     }
 
     /// The pointer hides while the pad is used with Nightforge (or its overlay) in front, until the
@@ -145,14 +254,14 @@ enum PadRules {
 
 /// ☰ with a game's card selected: a short press opens the game's options as ever, held it opens the
 /// card's quick menu. Which of the two only shows later, so there the options open when ☰ comes up.
-/// ☰ acts on the press where there's no card (a game's page). No other button is free for this: A, B,
-/// X and Y act the moment they're pressed, in dialogs too, and consoles keep a card's menu on ☰.
+/// ☰ acts on the press where there's no card (a game's page). A, B, X and Y act the moment they're pressed, in dialogs too,
+/// and consoles keep a card's menu on ☰. ⧉ goes by the same: short the power sheet, held Settings.
 struct MenuHold {
     static let seconds: TimeInterval = 0.45
 
-    enum Result: Equatable { case none, options, quickMenu }
+    enum Result: Equatable { case none, short, long }
 
-    /// When ☰ went down, while that press is undecided.
+    /// When the button went down, while that press is undecided.
     private(set) var since: TimeInterval?
 
     mutating func press(now: TimeInterval) { since = now }
@@ -167,7 +276,7 @@ struct MenuHold {
         let long = now - since >= Self.seconds
         guard long || !down else { return .none }
         self.since = nil
-        return chord ? .none : long ? .quickMenu : .options
+        return chord ? .none : long ? .long : .short
     }
 }
 

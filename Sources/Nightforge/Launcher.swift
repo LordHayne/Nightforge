@@ -7,8 +7,8 @@ enum AfterLaunch: String, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .quit: return L10n.t("Quit launcher")
-        case .hide: return L10n.t("Hide launcher")
+        case .quit: return L10n.t("Quit")
+        case .hide: return L10n.t("Hide")
         case .stay: return L10n.t("Keep open")
         }
     }
@@ -21,7 +21,6 @@ enum Prefs {
         static let afterLaunch = "afterLaunch"
         static let performanceHUD = "performanceHUD"
         static let gameMode = "gameMode"
-        static let sharpAndSmooth = "sharpAndSmooth"
         static let geforceNowExplained = "geforceNowExplained"
         static let padGlyphs = "padGlyphs"
         /// The player pressed Set Up for the short press of the PS or Xbox button (HomeButtonSetup).
@@ -30,12 +29,21 @@ enum Prefs {
         static let keepAwakeMinutes = "keepAwakeMinutes"
         static let padHaptics = "padHaptics"
         static let padPointer = "padPointer"
+        static let pointerSpeed = "pointerSpeed"
         /// How many game starts showed the overlay's tip on the loading screen (LaunchTip).
         static let launchTipShown = "launchTipShown"
         static let notifyDownloads = "notifyDownloads"
         static let reduceMotion = "reduceMotion"
         static let largerText = "largerText"
         static let saveBattery = "saveBattery"
+        /// The small tour after the first start (TourState): owed, done, or never asked.
+        static let tour = "tour.state"
+        static let backgroundUpdates = "backgroundUpdates"
+    }
+
+    /// Epic's and GOG's games updated while Nightforge is open (BackgroundUpdates). Off until the player turns it on.
+    static var backgroundUpdates: Bool {
+        UserDefaults.standard.bool(forKey: Keys.backgroundUpdates)
     }
 
     /// On battery, games are capped at 30 FPS to last longer. Off by default: the player chooses it.
@@ -62,6 +70,9 @@ enum Prefs {
         UserDefaults.standard.object(forKey: Keys.padPointer) as? Bool ?? true
     }
 
+    /// The pointer's pace under the pad, a step of PointerSpeed. 0, Nightforge's own, unless the player moved it.
+    static var pointerSpeed: Int { PointerSpeed.clamped(UserDefaults.standard.integer(forKey: Keys.pointerSpeed)) }
+
     /// The pad's motors answering in Nightforge (PadHapticRules). On by default.
     static var padHaptics: Bool {
         UserDefaults.standard.object(forKey: Keys.padHaptics) as? Bool ?? true
@@ -80,12 +91,6 @@ enum Prefs {
     /// Button labels in hints: the connected controller's own, or always Xbox's or PlayStation's.
     static var padGlyphs: PadSymbols.Style {
         PadSymbols.Style(rawValue: UserDefaults.standard.string(forKey: Keys.padGlyphs) ?? "") ?? .automatic
-    }
-
-    /// "Sharp & smooth": MetalFX upscaling to full Retina sharpness and an even frame rate that
-    /// fits the display, for every game that doesn't choose otherwise. On by default.
-    static var sharpAndSmooth: Bool {
-        UserDefaults.standard.object(forKey: Keys.sharpAndSmooth) as? Bool ?? true
     }
 
     /// macOS Game Mode for games run by Nightforge's own Steam (see Engine.installGameBundle).
@@ -163,7 +168,7 @@ enum GraphicsLayer: String, Codable, CaseIterable, Identifiable {
     var upscales: Bool { self != .wined3d }
 }
 
-/// Automatic follows the global "Sharp & smooth" setting; on and off override it for one game.
+/// Automatic is Nightforge's own rule (MetalFXRule); on and off override it for one game.
 enum Choice: String, Codable, CaseIterable {
     case automatic, on, off
 }
@@ -172,7 +177,7 @@ enum Choice: String, Codable, CaseIterable {
 /// next three fix the frame limit and MetalFX (decided 27.10.); Custom is what the expert options say.
 enum GraphicsPreset: String, Codable, CaseIterable, Identifiable {
     case automatic
-    /// "Sharp & smooth" fixed: MetalFX and an even share of the display's rate (60 FPS on 120 Hz).
+    /// Fixed: MetalFX and an even share of the display's rate (60 FPS on 120 Hz).
     case balanced
     /// MetalFX without a frame limit.
     case fastest
@@ -182,29 +187,34 @@ enum GraphicsPreset: String, Codable, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    /// The ones to pick; Custom comes from changing an expert option.
-    static let choices: [GraphicsPreset] = [.automatic, .balanced, .fastest, .compatible]
+    /// The two stellungen of the first level (menu rebuild 0.4, ENTWURF-MENUES variant 1); Custom comes
+    /// from changing an expert option. Balanced is gone: `GameOptionsStore.migrateBalanced` turns a saved one
+    /// into Automatic or Custom, and it decodes (and resolves) as before should one slip through.
+    static let choices: [GraphicsPreset] = [.automatic, .fastest]
+
+    /// Behind "Advanced" in the options, and for "doesn't start?" and "Welcome back".
+    static let advancedChoices: [GraphicsPreset] = [.compatible]
 
     /// What "Most compatible" holds a game to.
     static let compatibleLimit = 60
 
     var label: String {
         switch self {
-        case .automatic: return L10n.t("Automatic")
+        case .automatic: return MenuNames.stellungA
         case .balanced: return L10n.t("Balanced")
-        case .fastest: return L10n.t("Fastest")
-        case .compatible: return L10n.t("Most compatible")
+        case .fastest: return MenuNames.stellungB
+        case .compatible: return MenuNames.verträglich
         case .custom: return L10n.t("Custom")
         }
     }
 
     var help: String {
         switch self {
-        case .automatic: return L10n.t("What the profile for this game says and what Nightforge learns while you play – the best choice for most games.")
+        case .automatic: return L10n.t("Fits graphics and frame rate to the game and your display.")
         case .balanced: return L10n.t("MetalFX sharpness where the game can use it, and an even frame rate that fits your display (60 FPS on a 120 Hz screen).")
-        case .fastest: return L10n.t("The highest frame rate: MetalFX upscaling, no frame limit.")
-        case .compatible: return L10n.t("The slower, safest graphics path: no MetalFX, 60 FPS. For games that crash or show a black screen.")
-        case .custom: return L10n.t("Custom: your own choice in the expert options below.")
+        case .fastest: return L10n.t("The highest frame rate, without a limit. For shooters and fast games.")
+        case .compatible: return L10n.t("The safest graphics, but slower: no MetalFX, 60 FPS. For games that crash or show a black screen.")
+        case .custom: return L10n.t("Custom: your own choice under “Advanced”.")
         }
     }
 }
@@ -216,7 +226,7 @@ struct GameOptions: Codable, Equatable {
     var metalHUD = false
     var extraArgs = ""
     var graphics = GraphicsLayer.automatic
-    /// Frames per second the game is held to: nil = automatic ("Sharp & smooth"), 0 = no limit.
+    /// Frames per second the game is held to: nil = automatic, 0 = no limit.
     var frameLimit: Int?
     /// MetalFX spatial upscaling of the game's picture (DXMT, DXVK and Vulkan).
     var upscaling = Choice.automatic
@@ -228,13 +238,16 @@ struct GameOptions: Codable, Equatable {
     /// The program to start instead of the store's, relative to the game folder; "" = automatic
     /// (GameProgram). Epic's and GOG's games only: Steam picks its own.
     var program = ""
+    /// D3DMetal 4 for this game, where the player imported it (D3DMetalVersions): automatic is what its profile says
+    /// (`GameProfile.d3dmetal4`), on and off the player's own word. Not part of any preset.
+    var d3dMetal4 = Choice.automatic
 
     static let frameLimits = [0, 30, 40, 60, 120]
 
     init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case preset, metalHUD, extraArgs, graphics, fps, metalFX, hdr, version, program
+        case preset, metalHUD, extraArgs, graphics, fps, metalFX, hdr, version, program, d3dMetal4
         // 0.1.4 stored these; their defaults (0, false) meant "untouched", so they read as automatic.
         case frameLimit, upscaling
     }
@@ -252,6 +265,7 @@ struct GameOptions: Codable, Equatable {
         hdr = try c.decodeIfPresent(Bool.self, forKey: .hdr) ?? false
         version = (try? c.decodeIfPresent(GameVersion.self, forKey: .version)) ?? .automatic
         program = (try? c.decodeIfPresent(String.self, forKey: .program)) ?? ""
+        d3dMetal4 = (try? c.decodeIfPresent(Choice.self, forKey: .d3dMetal4)) ?? .automatic
         // Before the presets (and a preset from a newer Nightforge): expert options set by hand are Custom.
         preset = (try? c.decodeIfPresent(GraphicsPreset.self, forKey: .preset))
             ?? (graphics == .automatic && frameLimit == nil && upscaling == .automatic ? .automatic : .custom)
@@ -268,15 +282,29 @@ struct GameOptions: Codable, Equatable {
         if hdr { try c.encode(hdr, forKey: .hdr) }
         if version != .automatic { try c.encode(version, forKey: .version) }
         if !program.isEmpty { try c.encode(program, forKey: .program) }
+        if d3dMetal4 != .automatic { try c.encode(d3dMetal4, forKey: .d3dMetal4) }
     }
 
-    /// The frame limit actually used: the game's own choice, or with "Sharp & smooth" half the
+    /// What the player newly decided by hand, compared with the options `before`: self-healing then forgets what it learned about it.
+    func overrides(_ before: GameOptions) -> (layer: Bool, version: Bool) {
+        (graphics != .automatic && graphics != before.graphics, version != before.version)
+    }
+
+    /// Whether this game may run on an imported D3DMetal 4: the player's word, else its profile's.
+    func allowsD3DMetal4(profile: GameProfile?) -> Bool {
+        switch d3dMetal4 {
+        case .on: return true
+        case .off: return false
+        case .automatic: return profile?.d3dmetal4 == true
+        }
+    }
+
+    /// The frame limit actually used: the game's own choice, or by itself half the
     /// display's refresh rate on fast displays (60 on 120 Hz) and the refresh rate on 60 Hz ones,
     /// so every frame lasts the same number of screen refreshes.
     /// A game profile (profiles/profiles.json) can set its own automatic limit.
     func effectiveFrameLimit(displayRefreshRate: Int, profile: GameProfile? = nil) -> Int {
-        if let frameLimit { return frameLimit }
-        guard Prefs.sharpAndSmooth else { return 0 }
+        if let frameLimit { return Self.fitting(frameLimit, refreshRate: displayRefreshRate, ceiling: profile?.frameLimit) }
         return profile?.frameLimit ?? Self.standardFrameLimit(displayRefreshRate, lowPower: Hardware.current.lowPower)
     }
 
@@ -292,7 +320,8 @@ struct GameOptions: Codable, Equatable {
     /// MetalFX out goes without (WineD3D can't upscale anyway); a profile's frame limit stands for Balanced.
     func resolved(refreshRate: Int, profile: GameProfile?) -> GameOptions {
         var options = self
-        let metalFX: Choice = profile?.metalFX == false ? .off : .on
+        let forbids = profile?.metalFX == false
+        let metalFX: Choice = MetalFXRule.balanced(profileForbids: forbids) ? .on : .off
         switch preset {
         case .automatic, .custom:
             return self
@@ -300,7 +329,8 @@ struct GameOptions: Codable, Equatable {
             options.upscaling = metalFX
             options.frameLimit = profile?.frameLimit ?? Self.evenLimit(refreshRate)
         case .fastest:
-            options.upscaling = metalFX
+            // MetalFX only where it brings frame rate: not on a screen without Retina pixels (MetalFXRule).
+            options.upscaling = MetalFXRule.fastest(profileForbids: forbids, retina: Hardware.current.retina) ? .on : .off
             options.frameLimit = 0
         case .compatible:
             options.upscaling = .off
@@ -318,16 +348,35 @@ struct GameOptions: Codable, Equatable {
         upscaling = .automatic
     }
 
-    /// "Sharp & smooth" without a profile: an even share of the refresh rate. In Low Power Mode,
+    /// Automatic without a profile: an even share of the refresh rate. In Low Power Mode,
     /// with CPU and GPU held back, one share lower (40 instead of 60 on 120 Hz), so frames stay even.
+    /// Rounded up: 82 at 165 Hz asks for a hair more than two refreshes a frame, and a screen can only give three – 55 FPS.
     static func standardFrameLimit(_ refreshRate: Int, lowPower: Bool) -> Int {
         guard refreshRate > 0 else { return 0 }
-        return refreshRate / ((refreshRate >= 100 ? 2 : 1) + (lowPower ? 1 : 0))
+        let rate = wholeRate(refreshRate), refreshes = (rate >= 100 ? 2 : 1) + (lowPower ? 1 : 0)
+        return (rate + refreshes - 1) / refreshes
+    }
+
+    /// A fixed 60 on a screen it doesn't divide: the next even share above it, 75 at 75 Hz, 100 at 100, 72 at 144 and 83 at
+    /// 165. As 60 it would come out as 37.5, 50, 48 and 55 there. Settings go on saying 60. `ceiling`: a limit the game's own
+    /// profile sets, which some games need to run right; 60 isn't raised past it.
+    static func fitting(_ limit: Int, refreshRate: Int, ceiling: Int? = nil) -> Int {
+        let rate = wholeRate(refreshRate)
+        guard limit == 60, rate > 60, rate % 60 != 0 else { return limit }
+        let share = (rate + rate / 60 - 1) / (rate / 60)
+        if let ceiling, ceiling > 0, share > ceiling { return limit }
+        return share
+    }
+
+    /// The refresh rate a screen means, should macOS ever count 59.94 Hz as 59 (not seen here, a precaution): a limit of 59
+    /// on such a screen holds each frame for a second refresh, 30 FPS.
+    static func wholeRate(_ refreshRate: Int) -> Int {
+        [60, 75, 100, 120, 144, 165, 240].contains(refreshRate + 1) ? refreshRate + 1 : refreshRate
     }
 
     /// Wine's Retina mode for a start: what the game's profile says, and otherwise on for a game whose DLSS
     /// works on D3DMetal (its profile's `dlss`, and DLSS beside the game) when its MetalFX is on, on a
-    /// Retina screen ("Sharp & smooth" switched on and enjoyed): the game then offers the screen's full
+    /// Retina screen: the game then offers the screen's full
     /// resolution, and its DLSS, which D3DMetal hands to MetalFX, draws below that and scales up. A game
     /// whose DLSS doesn't come up there would draw every pixel of the Retina screen, at a fraction of
     /// its frame rate (Control: under 20 FPS, 3.11.2026), so a DLSS library alone isn't enough.
@@ -344,12 +393,122 @@ struct GameOptions: Codable, Equatable {
         switch upscaling {
         case .on: return true
         case .off: return false
-        case .automatic: return Prefs.sharpAndSmooth && profile?.metalFX != false && Hardware.current.retina
+        case .automatic: return MetalFXRule.automatic(profileForbids: profile?.metalFX == false, retina: Hardware.current.retina)
         }
     }
 }
 
 enum GameOptionsStore {
+    /// Set once the saved "Balanced" choices have been turned into the two stellungen (0.4).
+    static let migrationKey = "menuMigration04.done"
+    /// How many games the migration touched, for the one-time hint; cleared once shown.
+    static let migrationNoticeKey = "menuMigration04.notice"
+    /// The untouched saved value, kept under this prefix + the game's key, so nothing is lost.
+    static let backupPrefix = "options.legacy04."
+    /// The switch "Optimise the picture automatically" (until 0.3.x "Sharp & smooth"), which turned MetalFX and the frame
+    /// limit of every Automatic game on or off. Gone with 0.4: Automatic always does both, and one game's options can say
+    /// otherwise (Thomas, 24.12.2026). Read once more by the two migrations, then removed.
+    static let switchKey = "sharpAndSmooth"
+
+    /// "Balanced" is no choice any more. Where it gave the same result as Automatic (Sharp & smooth on,
+    /// a Retina screen) it becomes Automatic; otherwise Custom with what it did: MetalFX on and the even
+    /// frame rate (left to the profile and the display while Sharp & smooth is on, fixed while it is off).
+    static func migrated(_ options: GameOptions, sharpAndSmooth: Bool, retina: Bool, refreshRate: Int,
+                         metalFXAllowed: Bool = true, profileLimit: Int? = nil) -> GameOptions {
+        guard options.preset == .balanced else { return options }
+        var result = options
+        if sharpAndSmooth && retina {
+            result.choose(.automatic)
+        } else {
+            result.preset = .custom
+            result.graphics = .automatic
+            // A profile that rules MetalFX out held for Balanced too; Automatic is off here and follows the profile.
+            result.upscaling = metalFXAllowed ? .on : .automatic
+            // Balanced held the profile's own limit, if it had one, before the even one.
+            result.frameLimit = sharpAndSmooth ? nil : (profileLimit ?? GameOptions.evenLimit(refreshRate))
+        }
+        return result
+    }
+
+    /// Runs once per Mac, before the library shows: every saved game option set is read, a "Balanced" one
+    /// converted (the old value kept under `backupPrefix`), everything else left as it is. Returns how many
+    /// games were converted.
+    @discardableResult
+    static func migrateBalanced(defaults: UserDefaults = .standard, sharpAndSmooth: Bool? = nil,
+                                retina: Bool = Hardware.current.retina, refreshRate: Int = 60,
+                                facts: () -> (withoutMetalFX: Set<String>, frameLimits: [String: Int]) = { ([], [:]) }) -> Int {
+        guard !defaults.bool(forKey: migrationKey) else { return 0 }
+        let sharpAndSmooth = sharpAndSmooth ?? (defaults.object(forKey: switchKey) as? Bool ?? true)
+        var converted = 0
+        let (ruledOut, limits) = facts()  // asked only when there's something to migrate
+        for (name, value) in defaults.dictionaryRepresentation() where name.hasPrefix("options.") && !name.hasPrefix(backupPrefix) {
+            guard let data = value as? Data, let old = try? JSONDecoder().decode(GameOptions.self, from: data),
+                  old.preset == .balanced else { continue }
+            let gameKey = String(name.dropFirst("options.".count))
+            let new = migrated(old, sharpAndSmooth: sharpAndSmooth, retina: retina, refreshRate: refreshRate,
+                               metalFXAllowed: !ruledOut.contains(gameKey), profileLimit: limits[gameKey])
+            guard let encoded = try? JSONEncoder().encode(new) else { continue }
+            defaults.set(data, forKey: backupPrefix + name.dropFirst("options.".count))
+            defaults.set(encoded, forKey: name)
+            converted += 1
+        }
+        defaults.set(true, forKey: migrationKey)
+        if converted > 0 { defaults.set(converted, forKey: migrationNoticeKey) }
+        return converted
+    }
+
+    /// What the removed switch, turned off, gave a game: no MetalFX and no frame limit, wherever they were left to Automatic.
+    /// Fastest and Most compatible never went by it.
+    static func withSwitchOff(_ options: GameOptions) -> GameOptions {
+        guard options.preset == .automatic || options.preset == .custom else { return options }
+        var result = options
+        result.preset = .custom
+        if result.upscaling == .automatic { result.upscaling = .off }
+        if result.frameLimit == nil { result.frameLimit = 0 }
+        return result
+    }
+
+    /// Runs with the first scan that found games. A player who had turned the switch off keeps what it did for the games
+    /// they have: each installed one, and each with options of its own, says so itself from now on. A game installed later
+    /// starts with Automatic. Returns how many games were changed; nothing at all once the switch is gone.
+    @discardableResult
+    static func retireSwitch(defaults: UserDefaults = .standard, installed: () -> [GameID]) -> Int {
+        guard let stored = defaults.object(forKey: switchKey) else { return 0 }
+        guard stored as? Bool == false else {
+            defaults.removeObject(forKey: switchKey)
+            return 0
+        }
+        let games = installed()
+        guard !games.isEmpty else { return 0 }  // a drive that isn't there yet: the next scan
+        let saved = defaults.dictionaryRepresentation().keys.filter { $0.hasPrefix("options.") && !$0.hasPrefix(backupPrefix) }
+        var converted = 0
+        for name in Set(saved).union(games.map(key)) {
+            var old = GameOptions()
+            let data = defaults.data(forKey: name)
+            if defaults.object(forKey: name) != nil {
+                // Something there that can't be read stays as it is.
+                guard let data, let read = try? JSONDecoder().decode(GameOptions.self, from: data) else { continue }
+                old = read
+            }
+            let new = withSwitchOff(old)
+            guard new != old, let encoded = try? JSONEncoder().encode(new) else { continue }
+            let backup = backupPrefix + name.dropFirst("options.".count)
+            if let data, defaults.object(forKey: backup) == nil { defaults.set(data, forKey: backup) }
+            defaults.set(encoded, forKey: name)
+            converted += 1
+        }
+        defaults.removeObject(forKey: switchKey)
+        if converted > 0 { defaults.set(converted, forKey: migrationNoticeKey) }
+        return converted
+    }
+
+    /// The migration's one-time hint: the sentence to show while it is due, then never again.
+    static func takeMigrationNotice(defaults: UserDefaults = .standard) -> String? {
+        guard defaults.integer(forKey: migrationNoticeKey) > 0 else { return nil }
+        defaults.removeObject(forKey: migrationNoticeKey)
+        return L10n.t("Your settings were moved to the new graphics choice.")
+    }
+
     private static func key(_ game: GameID) -> String { "options.\(game.key)" }
 
     static func load(_ game: GameID) -> GameOptions {
@@ -381,7 +540,7 @@ enum LaunchError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .runnerMissing(let path):
-            return L10n.t("Wine was not found at %@. Install CrossOver or enter the path to your wine binary in Settings.", path)
+            return L10n.t("Wine was not found at %@. Install CrossOver or enter the path to your Wine in Settings.", path)
         }
     }
 }
@@ -566,10 +725,11 @@ enum Launcher {
         // If Steam isn't running yet, this call starts it, so it needs the same game settings.
         var environment = game.bottle.isBuiltIn
             ? Engine.environment(wine: runner).merging(Engine.steamEnvironment) { _, new in new }
-            : ProcessInfo.processInfo.environment
+            : CleanEnvironment.inherited
         var arguments: [String] = []
         // This start begins Steam: judged by SteamStartCheck once it really started (review B5).
         var startsSteam = false
+        var steamRan: Bool? = true, steamBegins: Engine.SteamBegan?
 
         if game.bottle.isBuiltIn {
             environment["WINEDLLOVERRIDES"] = Engine.steamDLLOverrides
@@ -584,6 +744,15 @@ enum Launcher {
         // The program GameProgram picks, as Steam reaches it: its own launch option or the LaunchOptions.
         let layer = options.graphics == .automatic ? (profile?.graphics ?? Engine.defaultGraphics) : options.graphics
         let route = game.bottle.isBuiltIn ? SteamProgram.route(game, layer: layer, options: options, profile: profile) : .standard
+        // The launch option the player chose before the start (SteamLaunchChoice), where Nightforge doesn't pick the program.
+        let chosen: SteamLaunchChoice.Way? = {
+            guard game.bottle.isBuiltIn, route == .standard else { return nil }
+            let entries = SteamCatalog.launchEntries(appID: game.appID, steamRoot: game.steamRoot)
+            let steered = SteamLaunchChoice.steered(entries, program: options.program, profileExecutable: profile?.executable,
+                                                    profileArguments: profile?.arguments ?? [])
+            return SteamLaunchChoice.wayForStart(entries, steered: steered,
+                                                 remembered: SteamLaunchChoice.remembered(appID: game.appID, steam: .windows))
+        }()
         if game.bottle.isBuiltIn {
             ShaderCaches.limitTranslationsBeforeStart()
             D3DMetalCaches.select(version: Engine.deployedD3DMetalVersion(wine: runner))
@@ -593,11 +762,15 @@ enum Launcher {
                                     antiCheat: ShaderCaches.hasAntiCheat(profile: profile, block: game.antiCheatBlock, installDir: game.installDir),
                                     vulkanSamplers: profile?.vulkanSamplers, hdr: options.hdr)
             Engine.applyFileEdits(profile?.fileEdits ?? [], installDir: game.installDir, game: game.gameID.key)
-            Engine.applyIniSettings(profile?.iniSettings ?? [])
+            let lighter = Engine.applyIniSettings(
+                profile?.iniSettings ?? [], installDir: game.installDir, game: game.gameID.key, name: game.name,
+                playedBefore: !LaunchPhase.seenSignatures(game.gameID).isEmpty, slow: SlowPlay.wasSlow(game.gameID), frameLimit: frameLimit,
+                screenPixels: GameResolution.mainScreen(retina: Engine.retinaModeForStart).map { $0.width * $0.height })
+            if lighter { SlowPlay.answered(game.gameID) }
             // Before regedit: it would join what's left of a session with msync the other way.
             if Engine.steamRunningKnown == false { Engine.applyMsyncMode(runner) }
             Engine.applyGameSettings(options.graphics, profile: profile, installDir: game.installDir, wine: runner, recipe: recipe)
-            GameResolution.fit(game, profile: profile, retina: Engine.launchRetina, wine: runner)
+            GameResolution.fit(game, profile: profile, retina: Engine.retinaModeForStart, wine: runner)
             // The game's Wine switches come with Steam's environment (Engine.prepareLaunchEnvironment).
             let switches = Engine.launchEnvironment.filter { GameEnvironment.allowed[$0.key] != nil && !$0.value.isEmpty }
             if !switches.isEmpty { GameLog.note("\(game.name) starts with \(GameEnvironment.describe(switches)) through Steam") }
@@ -608,8 +781,10 @@ enum Launcher {
             // This call starts Steam when it isn't running: in the Retina mode the game wants, with
             // the Guide button left to Nightforge (SteamGuideButton) and the game's LaunchOptions.
             // Only for a Steam that is known not to run: its files are written here, and Wine's session may end.
-            if Engine.steamRunningKnown == false {
+            steamRan = Engine.steamRunningKnown
+            if steamRan == false {
                 Engine.applyRetinaMode(runner)
+                steamBegins = Engine.steamBeginsNow()
                 SteamGuideButton.turnOff(steamRoot: Engine.steamRoot)
                 SteamProgram.apply(steamRoot: Engine.steamRoot)
                 startsSteam = true
@@ -629,11 +804,32 @@ enum Launcher {
             gameArguments += recipe.arguments  // the profile's for this layer, the way's, the switch past its launcher window
         }
         gameArguments += splitArguments(options.extraArgs)
+        // The chosen option by its type would drop these: then Steam's first, as without a choice (SteamLaunchChoice.keepsArguments).
+        let kept = SteamLaunchChoice.keepsArguments(chosen, arguments: gameArguments)
+        if let dropped = kept.dropped {
+            GameLog.note("\(game.name): the launch option the player chose, \(dropped), would start without this start's arguments"
+                         + " (\(gameArguments.joined(separator: " "))) – it starts Steam's first, as without a choice")
+        }
         let name = { (path: String) in (path.replacingOccurrences(of: "\\", with: "/") as NSString).lastPathComponent }
         let standard = { name(SteamCatalog.launchExecutable(appID: game.appID, steamRoot: game.steamRoot) ?? "") }
         switch route {
         case .standard:
-            arguments += ["-silent", "-applaunch", String(game.appID)] + gameArguments
+            switch kept.way {
+            case .type(let type)?:
+                // The chosen launch option by its type: Steam starts it without asking, and passes no arguments.
+                arguments += ["-silent", SteamProgram.url(appID: game.appID, type: type)]
+                GameLog.note("\(game.name) starts the launch option the player chose, \(type)")
+                if let programs = SteamLaunchChoice.otherProgram(type: type, in: SteamCatalog.launchEntries(appID: game.appID, steamRoot: game.steamRoot)) {
+                    GameLog.note("\(game.name): the chosen option starts \(programs.chosen), not Steam's first \(programs.first);"
+                                 + " the graphics way \(layer.rawValue) was picked for \(programs.first)")
+                }
+            case .firstWith(let extra)?:
+                // The same program as Steam's first option, with the chosen one's arguments after the first's.
+                arguments += ["-silent", "-applaunch", String(game.appID)] + extra + gameArguments
+                GameLog.note("\(game.name) starts the launch option the player chose: \(standard()) \(extra.joined(separator: " "))")
+            case .first?, nil:
+                arguments += ["-silent", "-applaunch", String(game.appID)] + gameArguments
+            }
         case .option(let type, let executable):
             arguments += ["-silent", SteamProgram.url(appID: game.appID, type: type)]
             GameLog.note("\(game.name) starts Steam's launch option \(type) (\(name(executable))) instead of \(standard())"
@@ -648,6 +844,11 @@ enum Launcher {
         // A CrossOver bottle is CrossOver's Wine, not Nightforge's: no sandbox there.
         let process = try WineSandbox.process(program, arguments, sandboxed: game.bottle.isBuiltIn)
         process.environment = environment
+        // A start that begins Steam starts it as Engine.startSteam would (SteamQoS, test switch).
+        if startsSteam {
+            process.qualityOfService = SteamQoS.forSteam(switchedOn: SteamQoS.switchedOn())
+            if process.qualityOfService != nil { GameLog.note("Steam starts as user-initiated work (test switch)") }
+        }
         process.standardInput = FileHandle.nullDevice
         // When Steam isn't running yet, this becomes the Steam its games inherit output from.
         let log = game.bottle.isBuiltIn ? GameLog.handleForSteam() : nil
@@ -655,6 +856,7 @@ enum Launcher {
         process.standardError = log ?? FileHandle.nullDevice
         try RosettaSupport.run(process)
         if startsSteam { Engine.lastSteamStart = (runner, Date()) }
+        if let steamBegins { Engine.noteSteamBegan(steamBegins) } else if steamRan == nil { Engine.forgetSteamBegan() }
         // Unity's configuration window, should the game show it (only for Nightforge's own Steam).
         UnityDialog.start(for: game, profile: profile, wine: runner)
         return process
@@ -666,7 +868,8 @@ enum Launcher {
     /// see `directEnvironment`.
     static func launchDirect(_ game: Game, command: StoreLaunchCommand, runnerPath: String, options: GameOptions,
                              profile: GameProfile?, frameLimit: Int, recipe: StartRecipe,
-                             environment gameEnvironment: [String: String], usesD3D9: Bool) throws -> DetachedProcess {
+                             environment gameEnvironment: [String: String], usesD3D9: Bool,
+                             switchesByFiles: [String: String] = [:]) throws -> DetachedProcess {
         guard FileManager.default.isExecutableFile(atPath: runnerPath) else {
             throw LaunchError.runnerMissing(runnerPath)
         }
@@ -678,14 +881,18 @@ enum Launcher {
                                 antiCheat: ShaderCaches.hasAntiCheat(profile: profile, block: game.antiCheatBlock, installDir: game.installDir),
                                 vulkanSamplers: profile?.vulkanSamplers, hdr: options.hdr)
         Engine.applyFileEdits(profile?.fileEdits ?? [], installDir: game.installDir, game: game.gameID.key)
-        Engine.applyIniSettings(profile?.iniSettings ?? [])
+        let lighter = Engine.applyIniSettings(
+            profile?.iniSettings ?? [], installDir: game.installDir, game: game.gameID.key, name: game.name,
+            playedBefore: !LaunchPhase.seenSignatures(game.gameID).isEmpty, slow: SlowPlay.wasSlow(game.gameID), frameLimit: frameLimit,
+            screenPixels: GameResolution.mainScreen(retina: Engine.retinaModeApplied).map { $0.width * $0.height })
+        if lighter { SlowPlay.answered(game.gameID) }
         Engine.applyGameSettings(options.graphics, profile: profile, installDir: game.installDir, wine: runner, recipe: recipe)
         // It joins the Wine session that runs, or starts one in the Retina mode the prefix has.
         GameResolution.fit(game, profile: profile, retina: Engine.retinaModeApplied, wine: runner)
 
         let layer = options.graphics == .automatic ? (profile?.graphics ?? Engine.defaultGraphics) : options.graphics
         var environment = directEnvironment(game, layer: layer, usesD3D9: usesD3D9, runner: runner, options: options,
-                                            profile: profile, environment: gameEnvironment)
+                                            profile: profile, environment: gameEnvironment, switchesByFiles: switchesByFiles)
         environment.merge(command.environment) { _, store in store }
         // The store's program, or the one picked for the game (GameProgram). The store's parameters
         // (Epic's sign-in) go to whichever starts; another program runs in its own folder.
@@ -715,12 +922,15 @@ enum Launcher {
     /// (Engine.vulkanLoader). `usesD3D9` is from the start's own look at the game's files
     /// (LibraryModel.insight), so a start doesn't read them a second time.
     static func directEnvironment(_ game: Game, layer: GraphicsLayer, usesD3D9: Bool, runner: URL, options: GameOptions,
-                                  profile: GameProfile?, environment gameEnvironment: [String: String]) -> [String: String] {
+                                  profile: GameProfile?, environment gameEnvironment: [String: String],
+                                  switchesByFiles: [String: String] = [:]) -> [String: String] {
         var environment = Engine.environment(wine: runner).merging(gameEnvironment) { _, game in game }
+        // AVX is the game's to say: off for it, though Nightforge's own Wine starts carry it.
+        environment["ROSETTA_ADVERTISE_AVX"] = gameEnvironment["ROSETTA_ADVERTISE_AVX"]
         // Setting up the prefix keeps Wine Mono and Gecko out; a game may need them. The Direct3D
         // choice is in the registry (AppDefaults), which an override here would beat.
         environment["WINEDLLOVERRIDES"] = nil
-        let switches = GameEnvironment.wanted(for: game.gameID, profile: profile)
+        let switches = GameEnvironment.wanted(for: game.gameID, profile: profile, byFiles: switchesByFiles)
         if !switches.isEmpty {
             environment.merge(switches) { _, game in game }
             GameLog.note("\(game.name) starts with \(GameEnvironment.describe(switches))")
@@ -732,7 +942,7 @@ enum Launcher {
         }
         // With a closer look's channels when this start carries them (Engine.setCloserLook).
         environment["WINEDEBUG"] = Engine.wineDebug
-        if options.metalHUD { environment["MTL_HUD_ENABLED"] = "1" }
+        if options.metalHUD { environment.merge(HUDSwitch.environment(shown: true)) { _, hud in hud } }
         return environment
     }
 

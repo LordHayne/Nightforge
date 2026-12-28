@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// The controller's way out of a game, from the sofa. Both sticks pressed and held for two seconds
-/// in a game bring a side bar over it (OverlayView, its blocks in OverlayTiles): the game's name, the
+/// in a game bring a card over it (OverlayView, its blocks in OverlayTiles): the game's name, the
 /// time, the controllers, and Continue Playing, Quit Game (one that hangs as well) and Go to
 /// Nightforge. Not the PS/Xbox button: since macOS 26 it opens Apple's Game Overlay (and
 /// Nightforge can't take it from the game in front), and Create/Share carries macOS's screenshot
@@ -30,9 +30,8 @@ enum GameOverlay {
         /// A question about a start, with no picture to keep: in the middle of the screen, for as long
         /// as the overlay is up.
         @Published var centered = false
-        /// A TV or a desk: what the side bar's sizes are for.
+        /// A TV or a desk: what the card's sizes are for.
         @Published var seat = OverlaySeat.desk
-        @Published var symbols = PadSymbols()
         /// The output the game still plays to after the default changed (GameAudio.gameStillOn).
         @Published var soundStaysOn: String?
         /// What's said about a start on the curtain that looks stuck (`.stuck`).
@@ -52,6 +51,12 @@ enum GameOverlay {
         var nightforge: () async -> Void
         /// Ends the game and starts it again; nil where the overlay offers no restart.
         var restart: (() async -> Void)? = nil
+        /// Keeps the graphics choice made in the overlay for the game's next start (GameOptionsStore).
+        var setMode: ((GraphicsPreset) async -> Void)? = nil
+        /// Keeps the performance HUD's switch where Settings or the game's options keep it (HUDSwitch.keep).
+        var setHUD: ((Bool) -> Void)? = nil
+        /// Shows the page the game wanted to open (PageCatch).
+        var showPage: (() -> Void)? = nil
     }
 
     private static let state = State()
@@ -65,6 +70,14 @@ enum GameOverlay {
     private static var openedFor = OverlayStep.menu
     /// A closed overlay's game, stopped until the fingers are off the pad.
     private static var runningOn: Task<Void, Never>?
+    /// The game's processes, for its picture (takeScreenshot).
+    private static var gamePids: [pid_t] = []
+    /// A picture under way: A again waits for it.
+    private static var shooting = false
+    /// The pictures taken, so a note goes only if no newer one came.
+    private static var shots = 0
+    /// The frame limits picked, kept one after the other.
+    private static var keepingMode: Task<Void, Never>?
     private static var pausedKey: String { "overlayPaused" }
 
     static var isOpen: Bool { panel?.isVisible == true }
@@ -84,7 +97,7 @@ enum GameOverlay {
         set { state.lateController = newValue }
     }
     /// The games being played have ended: what the overlay was to ask about them isn't for the next one,
-    /// and a side bar still up goes with them (OverlayRules.goesWithGame).
+    /// and a menu still up goes with them (OverlayRules.goesWithGame).
     static func gameEnded() {
         state.lateController = false
         guard OverlayRules.goesWithGame(open: isOpen, openedFor: openedFor, leaving: leaving) else { return }
@@ -98,7 +111,7 @@ enum GameOverlay {
     /// The panel may take the keys at all (OverlayPanel).
     static var mayTakeKeys: Bool { takesKeys(openedFor) }
     /// Open with "Not starting?" (or the question it led to).
-    static var asksAboutStart: Bool { isOpen && (state.step == .notStarting || state.step == .stuck) }
+    static var asksAboutStart: Bool { isOpen && (openedFor == .notStarting || openedFor == .stuck) }
     /// Open with the way out of a curtain with no game under it (CurtainEscape).
     static var asksWayOut: Bool { isOpen && state.step == .stuck }
     /// The panel, while it's up: the pad's input goes there (InputRouter).
@@ -108,8 +121,8 @@ enum GameOverlay {
     /// `pause`: whether they're stopped while it's up – once it shows (`checkShown`). `step`:
     /// `.notStarting` for a game that runs but shows nothing (LibraryModel's curtain).
     /// `soundStaysOn`: the device a Windows game still plays to after the default output changed.
-    /// `context`: what the side bar's blocks show.
-    static func open(_ game: String, pids: [pid_t], pause: Bool, on screen: NSScreen?, symbols: PadSymbols,
+    /// `context`: what the menu's blocks show.
+    static func open(_ game: String, pids: [pid_t], pause: Bool, on screen: NSScreen?,
                      step: OverlayStep = .menu, soundStaysOn: String? = nil, stuck: CurtainEscape.Words? = nil,
                      context: OverlayContext = OverlayContext(), actions: Actions) {
         guard !isOpen, let screen = screen ?? NSScreen.main else { return }
@@ -119,13 +132,15 @@ enum GameOverlay {
         openedFor = step
         state.centered = takesKeys(step)
         state.context = context
+        state.context.stillness = OverlayRules.said(context.stillness, processes: pids.count)
         state.stuck = stuck
         if step == .menu, context.silencesPad { PadSilence.begin() }  // at once: it costs a game nothing
         state.game = game
         state.soundStaysOn = soundStaysOn
-        state.symbols = symbols
         state.step = step
         state.paused = pause && !pids.isEmpty  // said at once, done once the panel shows
+        gamePids = pids
+        shooting = false
         let panel = self.panel ?? make()
         self.panel = panel
         // The display the game's window is on, as it is now: ABZU switched the MacBook to 1920×1200
@@ -150,10 +165,93 @@ enum GameOverlay {
         GameLog.note("Overlay up (\(step)) for \(game): \(NSWorkspace.shared.frontmostApplication?.localizedName ?? "nobody") in front, "
                      + "its windows \(GameProcesses.windowList(Set(pids))), the panel L\(panel.level.rawValue) on \(Int(frame.width))×\(Int(frame.height))"
                      + (panel.isOnActiveSpace ? "" : " not on the Space shown"))
+        if step == .menu { GameLog.note("Overlay blocks: " + OverlayTiles.summary(in: context)) }
         Task {
             try? await Task.sleep(for: .milliseconds(300))
             checkShown(look, pids: pids, pause: pause)
         }
+    }
+
+    // MARK: - What the blocks change (OverlayTiles): the narrow bridge
+
+    /// Left or right on the volume card: the Mac's volume a sixteenth down or up, as its own keys go.
+    static func changeVolume(by dx: Int) {
+        guard isOpen, let volume = state.context.volume, let next = OverlayRules.volumeStep(volume, dx: dx) else { return }
+        SystemVolume.set(next)
+        refreshVolume()
+    }
+
+    /// A on the volume card: mute, or the sound back.
+    static func toggleMute() {
+        guard isOpen, let volume = state.context.volume, volume.canMute else { return }
+        SystemVolume.mute(!volume.muted)
+        refreshVolume()
+    }
+
+    /// The volume as it is now; the card goes where the output has none in software any more.
+    private static func refreshVolume() {
+        if case .shown(let now) = SystemVolume.tile() { state.context.volume = now } else { state.context.volume = nil }
+    }
+
+    /// Left or right on the graphics card (A: the other one), for the game's next start. A game on Custom or another
+    /// choice is left as it is (OverlayRules.nextMode).
+    static func chooseMode(by dx: Int, wrap: Bool = false) {
+        let context = state.context
+        guard isOpen, OverlayRules.frameAvailability(platform: context.platform, graphics: context.graphics,
+                                                     handsOff: context.handsOff) != .hidden,
+              let mode = OverlayRules.nextMode(context.preset, dx: dx, wrap: wrap), let keep = actions?.setMode else { return }
+        state.context.preset = mode
+        state.context.changed = "frames"
+        GameLog.note("Overlay: graphics \(mode.rawValue) for \(state.game) from its next start")
+        let before = keepingMode
+        keepingMode = Task {
+            await before?.value
+            await keep(mode)
+        }
+    }
+
+    /// The HUD's card: A turns it round (nil), left off, right on. Kept as Settings or the game's options keep it; where
+    /// the game listens (HUDSwitch.Reach.live and .line), shown or hidden at once – a stopped game's once it
+    /// runs on.
+    static func setHUD(_ wanted: Bool?) {
+        guard isOpen, let hud = state.context.hud, hud.reach != .none else { return }
+        let shown = wanted ?? !hud.shown
+        guard shown != hud.shown else { return }
+        state.context.hud?.shown = shown
+        state.context.changed = "hud"
+        let asked = (hud.reach == .live || hud.reach == .line) && HUDSwitch.ask(shown: shown)
+        GameLog.note("Overlay: performance HUD \(shown ? "on" : "off") for \(state.game)"
+                     + (asked ? hud.reach == .line ? ", its own line at once, Apple's from the next start" : ", asked of the game at once"
+                        : ", from its next start"))
+        actions?.setHUD?(shown)
+    }
+
+    /// A on the screenshot's row: the game's window where macOS keeps its screenshots, then a short line under it.
+    /// Never macOS's question about Screen Recording: without it the row isn't there (OverlayRules).
+    static func takeScreenshot() {
+        guard isOpen, !shooting, state.context.screenRecording == true else { return }
+        shooting = true
+        shots += 1
+        let shot = shots
+        let game = state.game
+        let pids = Set(gamePids)
+        Task {
+            let outcome = await GameScreenshot.take(game: game, pids: pids)
+            shooting = false
+            GameLog.note("Overlay: screenshot of \(game): \(outcome)")
+            guard isOpen, shot == shots else { return }
+            var folder = ""
+            if case .saved(let file) = outcome { folder = FileManager.default.displayName(atPath: file.deletingLastPathComponent().path) }
+            state.context.shotNote = OverlayRules.shotNote(outcome, folderName: folder)
+            try? await Task.sleep(for: .seconds(4))
+            if shot == shots { state.context.shotNote = nil }
+        }
+    }
+
+    /// The download as it is now: its card counts on while the overlay is up, and goes with it.
+    static func show(download: OverlayDownload?) {
+        guard isOpen, openedFor == .menu, state.context.download != download else { return }
+        state.context.download = download
     }
 
     /// The panel's opening, so a look 300 ms on knows it's still the same one.
@@ -176,11 +274,23 @@ enum GameOverlay {
         (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber).map { CGDirectDisplayID($0.uint32Value) }
     }
 
-    /// The display changed while the panel is up (a game switching its mode): the panel follows it.
+    /// The display the panel belongs on: its own while that is there, else the one games are on now. A TV switched off with
+    /// the menu open left the panel at no size at all, over a game that stood still (audit of 24.12.2026).
+    nonisolated static func display(_ was: CGDirectDisplayID, online: [CGDirectDisplayID], main: CGDirectDisplayID?) -> CGDirectDisplayID? {
+        online.contains(was) ? was : main
+    }
+
+    /// The display changed while the panel is up (a game switching its mode), or went: the panel follows.
     private static func followDisplay() {
-        guard isOpen, let panel, let display else { return }
-        let frame = Self.frame(of: display)
-        guard frame != panel.frame else { return }
+        guard isOpen, let panel, let was = display else { return }
+        let now = Self.display(was, online: ScreenWatch.online, main: GameDisplay.gameScreen.flatMap(screenNumber))
+        guard let now else { return }
+        if now != was {
+            GameLog.note("Overlay: its screen has gone, the menu moves to the one the game is on now")
+            display = now
+        }
+        let frame = Self.frame(of: now)
+        guard frame != panel.frame, !frame.isEmpty else { return }
         panel.setFrame(frame, display: true)
         GameLog.note("Overlay follows the display: \(Int(frame.width))×\(Int(frame.height))")
     }
@@ -222,8 +332,8 @@ enum GameOverlay {
     private static func runsOnSilenced() -> Bool {
         guard state.context.runsOnIfSilent else { return false }
         let heard = PadSilence.heard
-        state.context.stillness = heard ? .silenced : .paused
-        state.paused = !heard
+        state.context.stillness = heard ? .silenced : OverlayRules.said(.paused, processes: gamePids.count)
+        state.paused = !heard && !gamePids.isEmpty
         GameLog.note("Overlay: \(state.game) only runs online, " + (heard ? "the pad driver answered: it runs on" : "no answer from the pad driver: it stops"))
         return heard
     }
@@ -268,6 +378,17 @@ enum GameOverlay {
     static func back() { handle(.back) }
     /// Continue Playing, or the sticks held again: the panel goes, the game runs on.
     static func resume() { handle(.resume) }
+    /// A on the page's row: the game runs on behind it, as it may wait for what is done there. The browser comes once the
+    /// game has gone on (closeForGame), so the press that asked for it isn't the game's.
+    static func showPage() {
+        guard isOpen, let show = actions?.showPage else { return }
+        handle(.resume)
+        let goingOn = runningOn
+        Task {
+            await goingOn?.value
+            show()
+        }
+    }
     static func askQuit() { handle(.askQuit) }
     static func quit() { handle(.quit) }
     static func restart() { handle(.restart) }
@@ -278,11 +399,11 @@ enum GameOverlay {
     /// Asks whether the root `root` goes into the prefix, in the middle of the screen over the curtain, for the
     /// pad, the keyboard and the mouse (step E6, board "Vorhang bei Fehlstart"). `answer` comes exactly once: yes,
     /// no – B, Esc and the sticks held say no – or no when the panel goes without one.
-    static func askRoot(_ game: String, root: String, on screen: NSScreen?, symbols: PadSymbols, answer: @escaping (Bool) -> Void) {
+    static func askRoot(_ game: String, root: String, on screen: NSScreen?, answer: @escaping (Bool) -> Void) {
         if isOpen { close() }
         state.root = root
         pendingAnswer = answer
-        open(game, pids: [], pause: false, on: screen, symbols: symbols, step: .trustRoot, actions: Actions(quit: {}, nightforge: {}))
+        open(game, pids: [], pause: false, on: screen, step: .trustRoot, actions: Actions(quit: {}, nightforge: {}))
         if !isOpen { answerRoot(false) }
     }
 
@@ -297,7 +418,7 @@ enum GameOverlay {
         // In wine.log: which presses arrive (the pad on "Not starting?", 1.11.), and who's in front.
         GameLog.note("Overlay: \(event) on \(state.step), \(NSWorkspace.shared.frontmostApplication?.localizedName ?? "nobody") in front"
                      + (Self.takesKeys(state.step) && panel?.isKeyWindow != true ? ", the panel without the keys" : ""))
-        let (step, effect) = transition(state.step, event)
+        let (step, effect) = transition(state.step, event, openedFor: openedFor)
         if step != state.step { show(step) }
         switch effect {
         case .none:
@@ -342,8 +463,9 @@ enum GameOverlay {
     enum Effect: Equatable { case none, close, quit, nightforge, restart, trust, dontTrust }
 
     /// The overlay's steps: B steps back, the sticks held again go back to the game from anywhere
-    /// but the quitting, and a game is only quit from the question.
-    nonisolated static func transition(_ step: OverlayStep, _ event: OverlayEvent) -> (OverlayStep, Effect) {
+    /// but the quitting, and a game is only quit from the question. `openedFor`: where that question goes back to –
+    /// "Not starting?" has no menu, and B or Cancel left an empty box in the middle of the screen.
+    nonisolated static func transition(_ step: OverlayStep, _ event: OverlayEvent, openedFor: OverlayStep = .menu) -> (OverlayStep, Effect) {
         switch (step, event) {
         case (.quitting, _): return (.quitting, .none)
         // The root question: only its two answers, and every way out of it is a no.
@@ -353,7 +475,7 @@ enum GameOverlay {
         case (.menu, .back), (.notStarting, .back), (.stuck, .back), (_, .resume): return (step, .close)
         case (.menu, .askQuit), (.notStarting, .askQuit): return (.confirmQuit, .none)
         case (.menu, .nightforge), (.notStarting, .nightforge), (.stuck, .nightforge): return (step, .nightforge)
-        case (.confirmQuit, .back): return (.menu, .none)
+        case (.confirmQuit, .back): return (openedFor == .notStarting ? .notStarting : .menu, .none)
         case (.confirmQuit, .quit): return (.quitting, .quit)
         case (.menu, .restart): return (.quitting, .restart)
         default: return (step, .none)
@@ -466,7 +588,7 @@ enum GameOverlay {
         panel.animationBehavior = .none
         panel.isExcludedFromWindowsMenu = true
         panel.becomesKeyOnlyIfNeeded = true  // a click on a button leaves the game its keys too
-        NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { _ in
+        NotificationCenter.default.addObserver(forName: ScreenWatch.changed, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { followDisplay() }
         }
         let host = NSHostingView(rootView: OverlayView(state: state).modifier(AccessibilityFromSettings()))
@@ -568,7 +690,7 @@ enum GameProcesses {
     nonisolated private static func entries(from output: String) -> [Entry] {
         parse(output).map { entry in
             var entry = entry
-            if entry.command.lowercased().contains(".exe") { entry.cwd = cwd(of: entry.pid) }
+            if isWindows(entry.command) { entry.cwd = cwd(of: entry.pid) }
             return entry
         }
     }
@@ -586,6 +708,9 @@ enum GameProcesses {
     /// and `unknown` for one that wasn't, which may have started since. `unknown` decides nothing.
     enum Presence: Equatable {
         case running(pid_t)
+        /// No process of the game's own, but Steam's setup in its folder runs (SteamSetup): the game waits for it – neither
+        /// running nor gone.
+        case settingUp(pid_t)
         case gone
         case unknown
 
@@ -595,9 +720,12 @@ enum GameProcesses {
 
     /// `id`'s standing by `listing`; `folders` as for `running` (marker → id).
     nonisolated static func presence(of id: String, folders: [String: String], in listing: ProcessListing<[Entry]>) -> Presence {
+        func standing(_ table: [Entry]) -> Presence? {
+            running(folders, in: table)[id].map(Presence.running) ?? settingUp(folders, in: table)[id].map(Presence.settingUp)
+        }
         switch listing {
-        case .fresh(let table): return running(folders, in: table)[id].map(Presence.running) ?? .gone
-        case .old(let table): return running(folders, in: table)[id].map(Presence.running) ?? .unknown
+        case .fresh(let table): return standing(table) ?? .gone
+        case .old(let table): return standing(table) ?? .unknown
         case .unavailable: return .unknown
         }
     }
@@ -615,6 +743,13 @@ enum GameProcesses {
         var pids: Set<pid_t>
         var companion: Bool
         var askers: Set<pid_t>
+        /// Another company's launcher's processes outside the game's folder, and whose they are (Starters).
+        var starters: [pid_t: String] = [:]
+        /// Steam's setup in the game's folder (SteamSetup): not in `pids` – neither the game running nor its picture – but
+        /// its questions are the player's to answer, and the wait is its.
+        var setup: Set<pid_t> = []
+        /// The crash reporters among `pids` (CrashReporters): the game's side, but their window is no picture of its.
+        var reporters: Set<pid_t> = []
     }
 
     nonisolated static func curtainLook(marker: String?, folder: String?, front: pid_t?) -> CurtainLook? {
@@ -624,10 +759,12 @@ enum GameProcesses {
     nonisolated static func curtainLook(marker: String?, folder: String?, front: pid_t?,
                                         in listing: ProcessListing<[Entry]>) -> CurtainLook? {
         guard let table = listing.value else { return nil }
-        let pids = Set(targets(windows: marker, mac: folder, in: table))
-        if case .old = listing, pids.isEmpty { return nil }
-        return CurtainLook(pids: pids, companion: marker != nil && front.map { windowsCompanion($0, in: table) } == true,
-                           askers: macOSAskers(in: table))
+        let all = Set(targets(windows: marker, mac: folder, in: table))
+        if case .old = listing, all.isEmpty { return nil }
+        let setup = Self.setup(among: all, marker: marker, in: table)
+        return CurtainLook(pids: all.subtracting(setup), companion: marker != nil && front.map { windowsCompanion($0, in: table) } == true,
+                           askers: macOSAskers(in: table), starters: marker == nil ? [:] : Starters.processes(in: table, marker: marker),
+                           setup: setup, reporters: reporters(among: all.subtracting(setup), in: table))
     }
 
     /// A process's working folder (another user's, or one gone meanwhile: nil).
@@ -649,14 +786,17 @@ enum GameProcesses {
     /// Then its working folder tells: Wine gives a program its Windows working folder as its own
     /// (winecx, spawn_process), and on the Mac the game folder is the same folders by name (in the
     /// Windows environment, or Z:\Volumes\…\Nightforge Games on a drive). Not Windows' own programs,
-    /// nor Steam's, whose working folder may be a game's.
+    /// nor Steam's, whose working folder may be a game's, nor another company's launcher's (Starters): Ubisoft Connect,
+    /// started by the game, may have the game's folder as its working folder, and its window would pass for the game's
+    /// picture (package 7). A program in the game's folder is the game's, whatever its name.
     nonisolated static func runsFrom(_ folders: [String], command: String, cwd: String?) -> Bool {
         let command = command.lowercased()
-        guard command.contains(".exe") else { return false }
+        guard command.contains(".exe"), !GameStarter.isStarter(command: command) else { return false }
         let folders = folders.map { $0.lowercased() }
         if folders.contains(where: command.contains) { return true }
         guard let cwd, !command.contains(#"c:\windows\"#), !command.contains("steamwebhelper"),
-              !(command.contains(#"\steam\"#) && !command.contains(#"\steamapps\"#))
+              !(command.contains(#"\steam\"#) && !command.contains(#"\steamapps\"#)),
+              Starters.family(ofCommand: command) == nil
         else { return false }
         let path = cwd.lowercased() + "/"
         return folders.contains { path.contains($0.replacingOccurrences(of: "\\", with: "/")) }
@@ -667,19 +807,73 @@ enum GameProcesses {
     /// handler and similar helpers live in the same folder; the game's own process is the first
     /// program there that isn't one of those. A Mac version's program itself runs from the folder
     /// ("/…/steamapps/common/Game/Game.app/Contents/MacOS/Game"); a script that merely names the
-    /// folder doesn't count.
+    /// folder doesn't count. Nor does Steam's setup there (SteamSetup: DXSETUP.exe, vcredist …): while only it runs, the
+    /// game isn't running yet (`settingUp`). Nor a built-in browser's helper (`isBrowserHelper`), which may outlive the game.
+    ///
+    /// Asked every few seconds with every process and every game there is, so what tells of the process alone is asked once: a
+    /// look took a quarter of a second for 650 processes and 50 games, on the front page a tenth of a core all along (24.12.2026).
     nonisolated static func running(_ folders: [String: String], in table: [Entry]) -> [String: pid_t] {
+        let games = folders.map { (folder: $0.key.lowercased(), id: $0.value) }
+        let mac = games.filter { $0.folder.hasPrefix("/") }
         var result: [String: pid_t] = [:]
         for entry in table {
+            let windows = isWindows(entry.command)
+            guard windows || !mac.isEmpty && entry.command.hasPrefix("/") else { continue }
             let command = entry.command.lowercased()
-            guard !command.contains("crashhandler"), !command.contains("unitycrash") else { continue }
-            for (folder, id) in folders where result[id] == nil {
-                let matches = folder.hasPrefix("/") ? command.hasPrefix(folder.lowercased())
+            var helper: Bool?
+            for (folder, id) in windows ? games : mac where result[id] == nil {
+                let matches = folder.hasPrefix("/") ? command.hasPrefix(folder)
                                                     : runsFrom([folder], command: command, cwd: entry.cwd)
-                if matches { result[id] = entry.pid }
+                                                        && !SteamSetup.isSetup(command: command, cwd: entry.cwd, marker: folder)
+                guard matches else { continue }
+                if helper == nil { helper = command.contains("crashhandler") || command.contains("unitycrash") || outlivesGame(command) }
+                if helper == false { result[id] = entry.pid }
             }
         }
         return result
+    }
+
+    /// Whether a command line names a Windows program at all (".exe", in any case): few of a Mac's processes do. By its
+    /// bytes, as the lines of a browser are thousands of characters long.
+    nonisolated static func isWindows(_ command: String) -> Bool {
+        var command = command
+        return command.withUTF8 { bytes in
+            guard bytes.count >= 4 else { return false }
+            for i in 0...(bytes.count - 4) where bytes[i] == 0x2E {
+                if bytes[i + 1] | 0x20 == 0x65, bytes[i + 2] | 0x20 == 0x78, bytes[i + 3] | 0x20 == 0x65 { return true }
+            }
+            return false
+        }
+    }
+
+    /// A helper process of a browser built into a game (Chromium's: "--type=gpu-process", "renderer", "utility"): never the
+    /// game itself. REANIMAL's, EpicWebHelper.exe, stayed behind after the quit, and the game counted as running for good (23.12.2026).
+    nonisolated static func isBrowserHelper(_ command: String) -> Bool {
+        let command = command.lowercased()
+        guard let end = command.range(of: ".exe") else { return false }
+        return command[end.upperBound...].contains(" --type=")
+    }
+
+    /// A program that comes with a game and may still be there once it has ended: a built-in browser's helper, a crash
+    /// reporter (GameAnalysis.crashReporters). Alone it is no running game – here, for `Engine.windowsGameRunningKnown` and in
+    /// the quit script (`outlivesGamePattern`) alike.
+    nonisolated static func outlivesGame(_ command: String) -> Bool {
+        isBrowserHelper(command) || command.lowercased().firstMatch(of: reporter) != nil
+    }
+
+    /// For the quit script's `grep -iE`.
+    nonisolated static let outlivesGamePattern = #"\.exe.* --type=|"# + reporterPattern
+    private nonisolated static let reporterPattern = #"(^|[\\/" ])("# + GameAnalysis.crashReporters.joined(separator: "|") + #")[^\\/]*\.exe"#
+    private nonisolated(unsafe) static let reporter = try! Regex(#"(^|[\\/" ])("# + GameAnalysis.crashReporters.joined(separator: "|") + #")[^\\/]*\.exe"#)
+
+    /// Whether a Windows game runs among Nightforge's own processes (`Engine.windowsGameRunningKnown`).
+    nonisolated static func windowsGame(in own: [(pid: pid_t, command: String)], cwd: (pid_t) -> String? = { GameProcesses.cwd(of: $0) }) -> Bool {
+        own.contains { process in
+            let command = process.command.lowercased()
+            guard !outlivesGame(command) else { return false }
+            return gameFolders.contains { command.contains($0.lowercased()) }
+                || command.contains(".exe") && runsFrom(gameFolders, command: command, cwd: cwd(process.pid))
+        }
     }
 
     /// ps's `pid ppid command` lines.
@@ -704,13 +898,16 @@ enum GameProcesses {
     /// in Wine's command line (`Game.windowsFolderMarker`) or as its working folder (`runsFrom`: Wine
     /// starts a program with launchd as its parent, so what a launcher started isn't found below it),
     /// a Mac game by its folder. Never the Wine
-    /// session (wineserver and Windows' own programs), Steam or Nightforge, which other games share.
+    /// session (wineserver and Windows' own programs), Steam or Nightforge, which other games share. Steam's setup in the
+    /// game's folder is here too (SteamSetup): ending the game ends it; what judges the game takes it out (`setup(among:)`).
     nonisolated static func targets(windows marker: String?, mac folder: String?, in table: [Entry],
                                     me: pid_t = getpid()) -> [pid_t] {
         func spared(_ entry: Entry) -> Bool {
             let command = entry.command.lowercased()
             return entry.pid == me || entry.pid <= 1 || command.contains("wineserver") || command.contains(#"c:\windows\"#)
                 || command.contains(#"\steam\steam.exe"#) || command.contains("steamwebhelper") || command.contains("/steam.app/")
+                // Another company's launcher outside the game's folder: its own, not the game's (Starters).
+                || (marker.map { !command.contains($0.lowercased()) } == true && Starters.family(ofCommand: command) != nil)
         }
         func belongs(_ entry: Entry) -> Bool {
             if let marker { return runsFrom([marker], command: entry.command, cwd: entry.cwd) }
@@ -727,6 +924,25 @@ enum GameProcesses {
             }
         }
         return found.sorted()
+    }
+
+    /// Ends a game: its processes, and then those that came while they went. A built-in browser starts its helper again when
+    /// that ends first, a moment before it ends itself, and the new one was on nobody's list (REANIMAL, 23.12.2026).
+    nonisolated static func endGame(windows marker: String?, mac folder: String?, looks: Int = 3,
+                                    table: () -> [Entry] = { GameProcesses.table() }, end: ([pid_t]) -> Void = { GameProcesses.end($0) }) {
+        for look in 0..<looks {
+            if look > 0 { Thread.sleep(forTimeInterval: 0.2) }
+            let pids = targets(windows: marker, mac: folder, in: table())
+            if pids.isEmpty { return }
+            end(pids)
+        }
+    }
+
+    /// What a built-in browser left behind of a game that has ended by itself: its helpers from before the end.
+    nonisolated static func leftBehind(windows marker: String, before end: Date, in table: [Entry],
+                                       started: (pid_t) -> Date? = { GameProcesses.started($0) }) -> [pid_t] {
+        let helpers = Set(table.filter { isBrowserHelper($0.command) }.map(\.pid))
+        return targets(windows: marker, mac: nil, in: table).filter { helpers.contains($0) && started($0).map { $0 < end } == true }
     }
 
     /// Ends `pids`: woken (a stopped process takes no other signal), asked to end, and after
@@ -802,16 +1018,49 @@ enum GameProcesses {
     /// Whether one of `pids` shows a window of a game's size on screen (CGWindowList's entries):
     /// what the curtain waits for. Small ones – a splash, a launcher's dialog – don't count, nor
     /// does a captured display's black shield (`isShield`).
-    nonisolated static func showsWindow(_ windows: [[String: Any]], pids: Set<pid_t>) -> Bool {
+    ///
+    /// `ownScreen`: the screen's bounds, given for a Mac version of a game. Its window lies on the level of its own
+    /// capture's shield, sized like the screen (Dying Light on 13.12.2026: 1920×1080 on L2147483628, a game that
+    /// plays on): that one is its picture. A Windows game's shield is Wine's, never a picture (`isShield`).
+    nonisolated static func showsWindow(_ windows: [[String: Any]], pids: Set<pid_t>, ownScreen: CGRect? = nil) -> Bool {
         windows.contains { window in
             let level = (window[kCGWindowLayer as String] as? NSNumber)?.intValue ?? 0
             guard let owner = (window[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value, pids.contains(owner),
-                  level >= 0, !isShield(level: level),
+                  level >= 0, !isShield(level: level) || ownScreenPicture(window, ownScreen),
                   (window[kCGWindowAlpha as String] as? NSNumber)?.doubleValue ?? 1 > 0,
                   let bounds = window[kCGWindowBounds as String] as? [String: Any],
                   let width = (bounds["Width"] as? NSNumber)?.doubleValue, let height = (bounds["Height"] as? NSNumber)?.doubleValue
             else { return false }
             return width >= 640 && height >= 360
+        }
+    }
+
+    /// A window on the shield's level that is a Mac version's own picture: it covers the screen shown (`ownScreen`), or the
+    /// display it lies on – a Mac version may take another screen than Nightforge's (`displays`: those to measure it by; nil:
+    /// the one under the window's middle).
+    nonisolated static func ownScreenPicture(_ window: [String: Any], _ ownScreen: CGRect?, displays: [CGRect]? = nil) -> Bool {
+        guard let ownScreen, let frame = bounds(window) else { return false }
+        let screens = [ownScreen] + (displays ?? screenUnder(frame).map { [$0] } ?? [])
+        return screens.contains { screen in
+            covers(window, screen) && frame.width >= screen.width * 0.95 && frame.height >= screen.height * 0.95
+        }
+    }
+
+    /// The bounds of the display under a frame's middle, in CGWindowList's terms (from the main display's top left).
+    nonisolated static func screenUnder(_ frame: CGRect) -> CGRect? {
+        var display: CGDirectDisplayID = 0
+        var count: UInt32 = 0
+        guard CGGetDisplaysWithPoint(CGPoint(x: frame.midX, y: frame.midY), 1, &display, &count) == .success, count > 0 else { return nil }
+        return CGDisplayBounds(display)
+    }
+
+    /// Whether a window of `pids` of a picture's size covers nearly all of `screen` (StillPicture: "over the whole screen"),
+    /// a Mac version's on the shield's level too (`ownScreen`).
+    nonisolated static func fillsScreen(_ windows: [[String: Any]], pids: Set<pid_t>, screen: CGRect, ownScreen: CGRect? = nil) -> Bool {
+        windows.contains { window in
+            guard showsWindow([window], pids: pids, ownScreen: ownScreen), let frame = bounds(window) else { return false }
+            let overlap = frame.intersection(screen)
+            return !overlap.isNull && overlap.width * overlap.height >= screen.width * screen.height * 0.9
         }
     }
 
@@ -1011,26 +1260,26 @@ enum GameProcesses {
     /// On the Space shown, or (`anySpace`) wherever it is: a game's window opens in its own Space
     /// or the desktop's while Nightforge's full screen is shown, and only the list of all windows
     /// has it then.
-    nonisolated static func showsWindow(_ pids: Set<pid_t>, anySpace: Bool = false) -> Bool {
+    nonisolated static func showsWindow(_ pids: Set<pid_t>, anySpace: Bool = false, ownScreen: CGRect? = nil) -> Bool {
         let options: CGWindowListOption = anySpace ? [.optionAll, .excludeDesktopElements] : [.optionOnScreenOnly]
         guard !pids.isEmpty, let windows = CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[String: Any]]
         else { return false }
-        return showsWindow(windows, pids: pids)
+        return showsWindow(windows, pids: pids, ownScreen: ownScreen)
     }
 
     /// `pids` have a captured display's shield on the Space shown and no picture above it: the screen
     /// is black, whatever the game draws (`isShield`).
-    nonisolated static func onlyShield(_ windows: [[String: Any]], pids: Set<pid_t>) -> Bool {
-        !showsWindow(windows, pids: pids) && windows.contains { window in
+    nonisolated static func onlyShield(_ windows: [[String: Any]], pids: Set<pid_t>, ownScreen: CGRect? = nil) -> Bool {
+        !showsWindow(windows, pids: pids, ownScreen: ownScreen) && windows.contains { window in
             guard let owner = (window[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value, pids.contains(owner) else { return false }
             return isShield(level: (window[kCGWindowLayer as String] as? NSNumber)?.intValue ?? 0)
         }
     }
 
-    nonisolated static func onlyShield(_ pids: Set<pid_t>) -> Bool {
+    nonisolated static func onlyShield(_ pids: Set<pid_t>, ownScreen: CGRect? = nil) -> Bool {
         guard !pids.isEmpty, let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]]
         else { return false }
-        return onlyShield(windows, pids: pids)
+        return onlyShield(windows, pids: pids, ownScreen: ownScreen)
     }
 
     /// The game's own full screen hides its picture: the shield on the screen is its own capture's, its window of a
@@ -1054,12 +1303,13 @@ enum GameProcesses {
     }
 
     /// What the stage watch needs to know of the game's windows; `page`: Nightforge's page behind it;
-    /// `level`: the level of its window over the screen shown (`screen`), when it has one.
-    nonisolated static func onStage(_ pids: Set<pid_t>, page: Int?, screen: CGRect?) -> (here: Bool, anywhere: Bool, pageOver: Bool, level: Int?) {
-        guard !pids.isEmpty, let shown = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]]
-        else { return (false, false, false, nil) }
-        let here = showsWindow(shown, pids: pids)
-        return (here, here || showsWindow(pids, anySpace: true), page.map { pageCovers(shown, page: $0, pids: pids) } ?? false,
+    /// `level`: the level of its window over the screen shown (`screen`), when it has one. `shown`: the Space shown, front
+    /// to back; every window everywhere is asked for only while the game has none there.
+    nonisolated static func onStage(_ pids: Set<pid_t>, in shown: [[String: Any]], page: Int?, screen: CGRect?,
+                                    ownScreen: CGRect? = nil) -> (here: Bool, anywhere: Bool, pageOver: Bool, level: Int?) {
+        guard !pids.isEmpty else { return (false, false, false, nil) }
+        let here = showsWindow(shown, pids: pids, ownScreen: ownScreen)
+        return (here, here || showsWindow(pids, anySpace: true, ownScreen: ownScreen), page.map { pageCovers(shown, page: $0, pids: pids) } ?? false,
                 screen.flatMap { pictureLevel(shown, pids: pids, screen: $0) })
     }
 

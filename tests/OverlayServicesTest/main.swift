@@ -184,12 +184,19 @@ struct OverlayServicesTest {
         check(!GameScreenshot.System.live.write(picture, work.appendingPathComponent("live.png"))
               && !FileManager.default.fileExists(atPath: work.appendingPathComponent("live.png").path), "and writes none")
 
-        // Nightforge never asks for Screen Recording itself, and only this service talks to ScreenCaptureKit.
+        // Never a question from macOS in a game: Screen Recording is asked for in one place, by the button in Settings › Controller
+        // that the player presses (docs/ENTWURF-OVERLAY-FUNKTIONEN.md: beforehand). And only this service talks to ScreenCaptureKit.
         let sources = (try? FileManager.default.contentsOfDirectory(atPath: "Sources/Nightforge")) ?? []
         check(!sources.isEmpty, "the sources are there to look at")
         for name in sources where name.hasSuffix(".swift") {
             let text = (try? String(contentsOfFile: "Sources/Nightforge/" + name, encoding: .utf8)) ?? ""
-            check(!text.contains("CGRequestScreenCaptureAccess"), "\(name): never asks for Screen Recording")
+            let asks = text.components(separatedBy: "CGRequestScreenCaptureAccess(").count - 1
+            check(asks == (name == "GameScreenshot.swift" ? 1 : 0), "\(name): asks for Screen Recording only in ScreenshotAccess")
+            check(name == "SettingsView.swift" || !text.contains("ScreenshotAccess.ask"), "\(name): only Settings' button asks")
+            if name == "GameScreenshot.swift" {
+                let ask = text.range(of: "static func ask()").map { text[$0.lowerBound...].prefix(260) } ?? ""
+                check(ask.contains("CGRequestScreenCaptureAccess(") && ask.contains("!TestGuard.testProgram"), "the question is ask()'s, never a test program's")
+            }
             if name != "GameScreenshot.swift" { check(!text.contains("SCScreenshotManager"), "\(name): no picture outside the service") }
         }
     }

@@ -69,7 +69,7 @@ struct CardMenuButton: ViewModifier {
                             .font(size: 12, weight: .bold, scales: false)
                             .foregroundStyle(Theme.ink)
                             .frame(width: 28, height: 20)
-                            .background(Theme.night.opacity(0.78), in: Capsule())
+                            .coverBadge()
                             .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
@@ -157,9 +157,11 @@ private struct GameMenuRow: View {
                 Image(systemName: action.symbol)
                     .font(size: 12.5, weight: .semibold)
                     .frame(width: 20)
+                // On a second line rather than without its end, in large text.
                 Text(title)
                     .font(size: 13.5, weight: .semibold)
-                    .lineLimit(1)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
             }
             .foregroundStyle(color)

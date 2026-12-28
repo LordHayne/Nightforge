@@ -4,7 +4,9 @@
 //
 // Never from here: launch, startInput, connecting a store, anything with Steam for Mac. The model would go on to
 // the real processes of this Mac. The run.sh sets HOME and CFFIXED_USER_HOME; `begin` stops the test if it's the
-// real home all the same.
+// real home all the same. A LibraryView drawn here would start the app's watchers in its onAppear (startInput, Steam,
+// the update check): `begin` sets LibraryModel.watchersOff, which libraryAppeared and startInput look at, and
+// `startedNothing` is what a test asks afterwards.
 import AppKit
 import Foundation
 
@@ -30,9 +32,13 @@ enum ModelWorld {
             print("✗ the run.sh didn't give the test a home of its own")
             exit(1)
         }
+        LibraryModel.watchersOff = true
         TestDefaults.useWorkFolder()
         TestDrives.none()  // no drive, whatever is plugged into this Mac or mounted by another series meanwhile
         URLProtocol.registerClass(NoNetwork.self)
+        // Epic's free game of the week is asked with a session of its own, which NoNetwork doesn't see: a test that draws the
+        // whole LibraryView (it calls startInput) would really ask Epic. Off for every test here, only in memory.
+        UserDefaults.standard.register(defaults: [EpicFreeGames.switchKey: false])
         _ = NSApplication.shared  // the model asks NSApp whether it's in front; no window, no Dock icon without run()
         try? FileManager.default.createDirectory(at: steamapps, withIntermediateDirectories: true)
         FileManager.default.createFile(atPath: Engine.steamRoot.appendingPathComponent("steam.exe").path, contents: Data())
@@ -65,6 +71,39 @@ enum ModelWorld {
 
         """
         try? manifest.write(to: steamapps.appendingPathComponent("appmanifest_\(appID).acf"), atomically: true, encoding: .utf8)
+    }
+
+    /// Launch options in Nightforge's Steam's appinfo.vdf (v29, keys in a string table): per app its Windows options as
+    /// (program, arguments, type, description), in Steam's order.
+    static func appinfo(_ apps: [(Int, [(executable: String, arguments: String, type: String, description: String)])]) {
+        func le32(_ value: UInt32) -> [UInt8] { withUnsafeBytes(of: value.littleEndian, Array.init) }
+        var table: [String] = []
+        func key(_ name: String) -> [UInt8] {
+            if let index = table.firstIndex(of: name) { return le32(UInt32(index)) }
+            table.append(name)
+            return le32(UInt32(table.count - 1))
+        }
+        func object(_ name: String, _ body: [UInt8]) -> [UInt8] { [0] + key(name) + body + [8] }
+        func string(_ name: String, _ value: String) -> [UInt8] { [1] + key(name) + Array(value.utf8) + [0] }
+        var body: [UInt8] = []
+        for (appID, options) in apps {
+            var launch: [UInt8] = []
+            for (index, option) in options.enumerated() {
+                launch += object("\(index)", string("executable", option.executable) + string("arguments", option.arguments)
+                                 + string("type", option.type) + string("description", option.description)
+                                 + object("config", string("oslist", "windows")))
+            }
+            let kv = object("appinfo", object("config", object("launch", launch))) + [8]
+            let header = [UInt8](repeating: 0, count: 60)
+            body += le32(UInt32(appID)) + le32(UInt32(header.count + kv.count)) + header + kv
+        }
+        body += le32(0)
+        var strings = le32(UInt32(table.count))
+        for name in table { strings += Array(name.utf8) + [0] }
+        let offset = UInt64(16 + body.count)
+        let file = Engine.steamRoot.appendingPathComponent("appcache/appinfo.vdf")
+        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? Data(le32(0x0756_4429) + le32(1) + withUnsafeBytes(of: offset.littleEndian, Array.init) + body + strings).write(to: file)
     }
 
     /// Steam has forgotten it: manifest and folder gone.

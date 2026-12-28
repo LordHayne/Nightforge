@@ -12,15 +12,15 @@ struct SetupTip: Identifiable {
             SetupTip(id: "mac-first", symbol: "laptopcomputer", title: L10n.t("Mac versions first")) { _ in
                 L10n.t("When a game also comes for the Mac, Nightforge takes the Mac version – without any Windows translation.")
             },
-            SetupTip(id: "sharp", symbol: "sparkles", title: L10n.t("Sharp and smooth by itself")) { _ in
+            SetupTip(id: "sharp", symbol: "sparkles", title: L10n.t("The picture fits by itself")) { _ in
                 L10n.t("Most Windows games get MetalFX sharpness and an even frame rate – 60 FPS on a 120 Hz display.")
             },
             SetupTip(id: "geforce-now", symbol: "cloud", title: L10n.t("Anti-cheat? Then through GeForce Now")) { _ in
                 L10n.t("Games whose anti-cheat needs Windows itself stream through GeForce Now – with your copy from Steam.")
             },
             SetupTip(id: "menu-button", symbol: "gamecontroller", title: L10n.t("Your controller in Nightforge")) { playstation in
-                playstation ? L10n.t("The Options button opens a game's options, △ searches, L1 and R1 go to Home and the library, ○ goes back one step. Every button: Settings › Controller.")
-                    : L10n.t("The Menu button opens a game's options, Y searches, LB and RB go to Home and the library, B goes back one step. Every button: Settings › Controller.")
+                playstation ? L10n.t("The Options button opens a game's options, △ searches (or shows open updates), L1 and R1 go to Home and the library, ○ goes back one step. Every button: Settings › Controller.")
+                    : L10n.t("The Menu button opens a game's options, Y searches (or shows open updates), LB and RB go to Home and the library, B goes back one step. Every button: Settings › Controller.")
             },
             SetupTip(id: "overlay", symbol: "pause.circle", title: L10n.t("Nightforge's menu in a game")) { playstation in
                 L10n.t("Hold %@ – both sticks pressed – for 2 seconds: continue, quit the game (also one that hangs) or go to Nightforge.",

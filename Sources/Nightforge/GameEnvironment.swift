@@ -41,12 +41,30 @@ enum GameEnvironment {
         "D3DM_DEVICE_ID": "the graphics card D3DMetal reports",
         // D3DMetal: DirectX ray tracing for a game that asks for it.
         "D3DM_SUPPORT_DXR": "DirectX ray tracing on D3DMetal",
+        // D3DMetal 4: "0" runs the game on its Metal 3 backend instead of Metal 4, the switch for a game Metal 4
+        // breaks (D3DMetalVersions). D3DMetal 3.0 doesn't read it.
+        "D3DM_MTL4": "D3DMetal 4's Metal 4 backend, 0 for Metal 3",
         // CW Hack 22434 (dlls/ntdll/unix/loader.c): winecx loads what this names, so "off" is all
         // that gets past `sanitized`.
         rosettaLibrary: "off: Windows modules aren't registered with Rosetta",
     ]
 
     static let rosettaLibrary = "CX_APPLEGPTK_LIBD3DSHARED_PATH"
+
+    /// What a game's own files ask for: variables the game reads, not Wine. Not beside an anti-cheat.
+    ///
+    /// Sony's games for Windows bring the PlayStation PC SDK along, whose runtime doesn't start under Wine: God of War
+    /// Ragnarök stopped at "scePsPcInitialize failed 0x8a800111" on every way (23.12.2026). The game leaves the runtime out
+    /// by itself on a Steam Deck, which it asks Steam's library in its own process (ISteamUtils::IsSteamRunningOnSteamDeck,
+    /// which reads "SteamDeck" from the environment); at the second of its two places "WINE" does as well, at the first – the
+    /// one that stops the game – it doesn't. Nothing of Sony's is changed for it. Players on Linux start it the same way.
+    ///
+    /// Only the game may see "SteamDeck": Steam reads the name too and would become the Steam Deck's client. So a game from
+    /// Steam gets these past Steam (GameStarter), never with its environment; a store game's own start hands them over.
+    static func byFiles(_ analysis: GameAnalysis?) -> [String: String] {
+        guard let analysis, analysis.antiCheat.isEmpty, analysis.bringsPlayStationSDK else { return [:] }
+        return ["SteamDeck": "1", "WINE": "1"]
+    }
 
     /// The variables of `raw` that count: allowed names with values of letters, digits, '.', '_'
     /// and '-', at most 32 of them – no paths, no spaces, nothing for a shell.
@@ -56,8 +74,10 @@ enum GameEnvironment {
         }
     }
 
-    /// What the game starts with on top of everything else: its profile's, with an engine test's over it.
-    static func wanted(for game: GameID, profile: GameProfile?, defaults: UserDefaults = .standard) -> [String: String] {
+    /// What the game starts with on top of everything else: what its files ask for (`byFiles`), its profile's over that,
+    /// an engine test's over both.
+    static func wanted(for game: GameID, profile: GameProfile?, byFiles: [String: String] = [:],
+                       defaults: UserDefaults = .standard) -> [String: String] {
         let test = (defaults.dictionary(forKey: testKey(game)) ?? [:]).compactMapValues { value -> String? in
             switch value {
             case let text as String: return text
@@ -65,7 +85,7 @@ enum GameEnvironment {
             default: return nil
             }
         }
-        return (profile?.environment ?? [:]).merging(sanitized(test)) { _, test in test }
+        return byFiles.merging(profile?.environment ?? [:]) { _, profile in profile }.merging(sanitized(test)) { _, test in test }
     }
 
     static func testKey(_ game: GameID) -> String { "gameEnvironment.\(game.key)" }

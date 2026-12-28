@@ -337,7 +337,9 @@ enum CloserLook {
     /// or only says something stays the game's question as before.
     static func errorNotice(_ text: String) -> Bool {
         let lower = text.lowercased()
-        return !lower.contains(where: { $0 == "?" || $0 == "？" || $0 == "؟" }) && failureWords.contains(where: lower.contains)
+        guard !lower.contains(where: { $0 == "?" || $0 == "？" || $0 == "؟" }) else { return false }
+        // One that names DirectX 12 alone says it is missing, whatever its words (Guardians of the Galaxy, 22.12.2026).
+        return failureWords.contains(where: lower.contains) || StartFailure.namesOnlyD3D12([text]) != nil
     }
 
     /// What a message box's text is. Wine's channel prints the text alone, not the buttons, so the text

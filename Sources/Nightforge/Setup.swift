@@ -28,8 +28,8 @@ final class SetupModel: ObservableObject {
             case .begin: return L10n.t("Let's Go")
             case .leaveLaunchers: return L10n.t("Continue")
             case .installRosetta: return L10n.t("Install Rosetta")
-            case .showSteam: return L10n.t("Show Steam window again")
-            case .retry: return L10n.t("Try again")
+            case .showSteam: return L10n.t("Show Steam Window Again")
+            case .retry: return L10n.t("Try Again")
             case .skip: return L10n.t("Skip")
             case .play: return L10n.t("Let's Play")
             }
@@ -89,6 +89,10 @@ final class SetupModel: ObservableObject {
 
     /// After the setup (and "Let's Go" in the replay): the library check starts (LibraryModel).
     var onFinished: (() -> Void)?
+    /// macOS' "Local Network" for the Windows side, as the first setup begins: the player is at the Mac.
+    var askLocalNetwork: () -> Void = { LocalNetworkQuestion.ask() }
+    /// "Let's Go" on a setup that isn't the replay, before anything is installed (TourState).
+    var onBegin: (() -> Void)?
     /// The four cards are up, Steam's sign-in window had the front.
     var onLaunchers: (() -> Void)?
     /// Steam's sign-in window is up, or Steam signed in without one: nothing on the Windows side
@@ -117,6 +121,8 @@ final class SetupModel: ObservableObject {
             onFinished?()
         } else {
             stage = .checklist
+            onBegin?()
+            askLocalNetwork()
             start()
         }
     }
@@ -659,7 +665,7 @@ final class SetupModel: ObservableObject {
         // Steam opens its big main window after sign-in; from now on it only works in the background.
         Task {
             guard let wine = await Engine.installedWine() else { return }
-            try? await Engine.restartSteamInBackground(wine)
+            try? await Engine.restartSteamInBackground(wine, reason: "setup finished, Steam goes to the background")
         }
     }
 
@@ -682,7 +688,7 @@ enum SetupError: LocalizedError {
         case .steamDownloadFailed: return L10n.t("Steam could not be downloaded. Check your internet connection.")
         case .steamInstallFailed: return L10n.t("Steam could not be installed.")
         case .steamWontStart: return L10n.t("Steam keeps stopping during its first start. Please try again.")
-        case .sessionUnknown: return L10n.t("Wine's session can't be looked at just now, so the engine isn't changed under it. It's tried again at the next start.")
+        case .sessionUnknown: return L10n.t("Nightforge can't tell just now whether Windows programs are running, so it leaves the engine as it is. The next start tries again.")
         }
     }
 }

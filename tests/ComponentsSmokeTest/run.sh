@@ -9,10 +9,8 @@ cd "$(dirname "$0")/../.."
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT  # the test program goes with it
 OUT="$WORK/components-smoke"
-swiftc -o "$OUT" \
-  Sources/Nightforge/Components.swift \
-  Sources/Nightforge/Signature.swift \
-  Sources/Nightforge/SigningKeys.swift \
-  Sources/Nightforge/Strings.swift \
-  tests/ComponentsSmokeTest/main.swift
+# The whole app except its entry point, plus the test driver.
+SOURCES=$(ls Sources/Nightforge/*.swift | grep -v '/App.swift$')
+# shellcheck disable=SC2086
+swiftc -o "$OUT" $SOURCES tests/ComponentsSmokeTest/main.swift
 "$OUT"

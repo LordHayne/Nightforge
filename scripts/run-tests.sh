@@ -47,7 +47,9 @@ while [ $# -gt 0 ]; do
   esac
 done
 if [ -n "$CHANGED" ]; then
-  while IFS= read -r dir; do [ -z "$dir" ] || SERIES+=("$dir"); done < <(scripts/testbuild/affected.py "$BASE")
+  # In a step of its own: a failure inside < <(…) goes unseen, and "nothing is touched" would be said of a script that broke.
+  affected="$(scripts/testbuild/affected.py "$BASE")" || { echo "✗ scripts/testbuild/affected.py failed: run the series you need by name" >&2; exit 1; }
+  while IFS= read -r dir; do [ -z "$dir" ] || SERIES+=("$dir"); done <<< "$affected"
   if [ ${#SERIES[@]} -eq 0 ]; then
     echo "✓ No test series is touched by the changes since $BASE"
     exit 0
@@ -57,7 +59,14 @@ elif [ ${#SERIES[@]} -eq 0 ]; then
   for dir in tests/*Test; do SERIES+=("$dir"); done
 fi
 LOGS="${NIGHTFORGE_TEST_LOGS:-build/test-logs}"
+# Another run in this folder still writes its logs there: this one takes a place of its own (on 24.12.2026 two of them wiped
+# each other's exit codes, 17 passed series counted as failed and a failed one went missing).
+if pid="$(cat "$LOGS/.running" 2>/dev/null)" && [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+  LOGS="$LOGS-$$"
+  echo "▸ Another run is under way here: the logs of this one go to $LOGS"
+fi
 rm -rf "$LOGS" && mkdir -p "$LOGS"
+echo $$ > "$LOGS/.running"
 
 # Only when a chosen series builds the whole app: a handful of small ones have nothing to share.
 # shellcheck source=testbuild/compile-once.sh
@@ -92,4 +101,7 @@ if [ ${#FAILED[@]} -gt 0 ]; then
   echo "✗ ${#FAILED[@]} of ${#SERIES[@]} series failed: ${FAILED[*]} (logs in $LOGS)" >&2
   exit 1
 fi
+# A check that needs what this Mac lacks (an engine, mingw, Rosetta) says so in its log: said here, or it looks like a pass.
+SKIPPED="$(grep -lE '^– .*skipped' "$LOGS"/*.log 2>/dev/null | xargs -n 1 basename 2>/dev/null | sed 's/\.log$//' | sort | paste -sd ' ' - || true)"
+[ -z "$SKIPPED" ] || echo "– Not everything was checked on this Mac, parts were skipped in: $SKIPPED"
 echo "✓ All ${#SERIES[@]} series passed (logs in $LOGS)"

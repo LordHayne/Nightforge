@@ -1,0 +1,180 @@
+{
+ "formatVersion": 1,
+ "about": "Anti-cheat and other stores' launchers by the paths of a game's files: the sections [AntiCheat] and [Launcher] of rules.ini from SteamDB's FileDetectionRuleSets (MIT, LICENSE-filedetectionrulesets beside this file), unchanged, as they were at the commit in 'source'. Each pattern is a regular expression over a file's path inside the game folder, '/' between folders, case ignored; a folder's path ends in '/'. Built by scripts/build-file-detection.py, never by hand. Bundled with the app (Contents/Resources/file-detection.json); what a found anti-cheat means for a game is Nightforge's own table (AntiCheatSystem in Sources/Nightforge/FileDetection.swift), and the profile lists go first.",
+ "source": {
+  "repository": "https://github.com/SteamDatabase/FileDetectionRuleSets",
+  "file": "rules.ini",
+  "commit": "243cf741921d2c8fd6b844f83831edf4692cf788",
+  "commitDate": "2026-04-02T00:58:29+02:00",
+  "fetched": "2026-12-13T18:25:00Z",
+  "license": "MIT",
+  "licenseFile": "LICENSE-filedetectionrulesets"
+ },
+ "antiCheat": [
+  {
+   "name": "AntiCheatExpert",
+   "patterns": [
+    "(?:^|/)AntiCheatExpert/",
+    "(?:^|/)AceAntibotClient/"
+   ]
+  },
+  {
+   "name": "AnyBrain",
+   "patterns": [
+    "(?:^|/)anybrainSDK\\.dll$",
+    "(?:^|/)Cerebro\\.dll$"
+   ]
+  },
+  {
+   "name": "BattlEye",
+   "patterns": [
+    "(?:^|/)BEService(?:_x64)?\\.exe$"
+   ]
+  },
+  {
+   "name": "BlackCipher",
+   "patterns": [
+    "(?:^|/)BlackCall(?:64)?\\.aes$",
+    "(?:^|/)BlackCat64\\.sys$"
+   ]
+  },
+  {
+   "name": "EasyAntiCheat",
+   "patterns": [
+    "(?:^|/)EasyAntiCheat_(?:EOS_)?Setup\\.exe$",
+    "(?:^|/)(?:EasyAntiCheat(?:_x64)?|eac_server64)\\.dll$"
+   ]
+  },
+  {
+   "name": "EA_AntiCheat",
+   "patterns": [
+    "(?:^|/)EAAntiCheat\\.Installer\\.exe$"
+   ]
+  },
+  {
+   "name": "EQU8",
+   "patterns": [
+    "(?:^|/)equ8_conf\\.json$"
+   ]
+  },
+  {
+   "name": "FredaikisAntiCheat",
+   "patterns": [
+    "(?:^|/)FredaikisAntiCheat/"
+   ]
+  },
+  {
+   "name": "HackShield",
+   "patterns": [
+    "(?:^|/)HShield/HSInst\\.dll$"
+   ]
+  },
+  {
+   "name": "NetEase_AntiCheatExperts",
+   "patterns": [
+    "(?:^|/)NeacSafe64(?:_ex)?\\.sys$"
+   ]
+  },
+  {
+   "name": "NetEase_Yidun",
+   "patterns": [
+    "(?:^|/)NEP2\\.dll$"
+   ]
+  },
+  {
+   "name": "nProtect_GameGuard",
+   "patterns": [
+    "(?:^|/)gameguard\\.des$"
+   ]
+  },
+  {
+   "name": "PunkBuster",
+   "patterns": [
+    "(?:^|/)(?:PnkBstrA|pbsvc)\\.exe$",
+    "(?:^|/)pbsv\\.dll$",
+    "(?:^|/)Punkbuster(?:$|/)"
+   ]
+  },
+  {
+   "name": "Ricochet",
+   "patterns": [
+    "(?:^|/)Randgrid\\.sys$"
+   ]
+  },
+  {
+   "name": "TenProtect",
+   "patterns": [
+    "(?:^|/)TP3Helper\\.exe$"
+   ]
+  },
+  {
+   "name": "XIGNCODE3",
+   "patterns": [
+    "\\.xem$"
+   ]
+  }
+ ],
+ "launcher": [
+  {
+   "name": "EA_App",
+   "patterns": [
+    "(?:^|/)EAappInstaller\\.exe$"
+   ]
+  },
+  {
+   "name": "Gaijin",
+   "patterns": [
+    "(?:^|/)gaijin_downloader\\.exe$"
+   ]
+  },
+  {
+   "name": "Glyph",
+   "patterns": [
+    "^GlyphClient\\.cfg$"
+   ]
+  },
+  {
+   "name": "MyGames",
+   "patterns": [
+    "^(?:GameCenter)?_chromeresources"
+   ]
+  },
+  {
+   "name": "Netmarble",
+   "patterns": [
+    "^MarbleStation/MarbleStation\\.exe$"
+   ]
+  },
+  {
+   "name": "Nexon",
+   "patterns": [
+    "(?:^|/)nxsteam\\.exe$"
+   ]
+  },
+  {
+   "name": "Paradox_Launcher",
+   "patterns": [
+    "(?:^|/)dowser\\.exe$"
+   ]
+  },
+  {
+   "name": "Rockstar",
+   "patterns": [
+    "(?:^|/)Rockstar-Games-Launcher\\.exe$"
+   ]
+  },
+  {
+   "name": "Ubisoft",
+   "patterns": [
+    "(?:^|/)UbisoftConnectInstaller\\.exe$",
+    "(?:^|/)UplayInstaller\\.exe$"
+   ]
+  },
+  {
+   "name": "Wargaming",
+   "patterns": [
+    "(?:^|/)wgcs_api\\.exe$"
+   ]
+  }
+ ]
+}

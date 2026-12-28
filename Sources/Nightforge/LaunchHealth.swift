@@ -34,14 +34,14 @@ enum LaunchHealth {
     /// page said "Runs great"). A way is confirmed once the game has drawn frames: DXMT and
     /// Nightforge's Vulkan layer (DXVK and Vulkan games) log the frame rate 10 s after the first
     /// one – the layer only where a Vulkan loader runs: Gcenx's engine, and under winecx
-    /// KosmicKrisp's (DXVK's Direct3D 9). Where nothing logs frames (Wine's own Direct3D, D3DMetal,
-    /// DXVK on MoltenVK under winecx), a game still running after this long counts – once it has
-    /// shown a picture (`showedPicture`, the curtain sank for its window). Without one it's still
-    /// being watched: Overwatch sat there without a window at 0 % CPU on D3DMetal, and three
-    /// minutes of that confirmed the way (1.11.2026). One that ends before, without a frame, stays
-    /// unconfirmed – on the same way: what stopped it needn't be the graphics. And neither frames nor the
-    /// three minutes count while the picture is younger than `briefPicture`: DXMT's first frame line comes
-    /// 10 s after the first frame, before an end like GTFO's at 14 s.
+    /// KosmicKrisp's (DXVK's Direct3D 9). Where nothing logs frames (Wine's own Direct3D, DXVK on
+    /// MoltenVK under winecx) or they don't count here (D3DMetal, `drewFrames`), a game still running
+    /// after this long counts – once it has shown a picture (`showedPicture`, the curtain sank for its
+    /// window). Without one it's still being watched: Overwatch sat there without a window at 0 % CPU on
+    /// D3DMetal, and three minutes of that confirmed the way (1.11.2026). One that ends before, without a
+    /// frame, stays unconfirmed – on the same way: what stopped it needn't be the graphics. And neither
+    /// frames nor the three minutes count while the picture is younger than `briefPicture`: DXMT's first
+    /// frame line comes 10 s after the first frame, before an end like GTFO's at 14 s.
     static let drawingWindow: TimeInterval = 180
 
     enum Verdict: Equatable {
@@ -74,10 +74,10 @@ enum LaunchHealth {
     }
 
     /// A start that ended within its first seconds. `playerQuit`: through Nightforge (Quit Game, Restart) –
-    /// the player's end whatever its timing, and with a picture the way ran: the player looked in (OxyRail,
-    /// a few seconds on 1.11.2026). `drew`: it showed a picture – the curtain sank for it (`showedPicture`)
-    /// or it logged frames; `pictureFor`: how long that picture stood, nil when it isn't known, which an end
-    /// in the first seconds takes as short.
+    /// the player's end whatever its timing: nothing against the way (OxyRail, a few seconds on 1.11.2026), and no
+    /// proof of it either before the picture stood `briefPicture` (`quitEnd`). `drew`: it showed a picture – the
+    /// curtain sank for it (`showedPicture`) or it logged frames; `pictureFor`: how long that picture stood, nil when
+    /// it isn't known, which an end in the first seconds takes as short.
     ///
     /// A picture that didn't stand `briefPicture` proves nothing: GTFO on D3DMetal drew for 14 s and was
     /// gone, with nothing in any log (5.12.2026), went into the record as a start that worked and was started
@@ -87,16 +87,33 @@ enum LaunchHealth {
     ///
     /// Without a picture a way not confirmed yet moves on, a confirmed one only on evidence: a crash in the
     /// log or the second such short start in a row unconfirms it. One short start alone isn't evidence –
-    /// Wine's own Direct3D, D3DMetal and DXVK on MoltenVK under winecx log no frames, and players start a
-    /// game just to look (OxyRail, 22 s, 31.10.2026).
+    /// Wine's own Direct3D and DXVK on MoltenVK under winecx log no frames, D3DMetal's don't count, and
+    /// players start a game just to look (OxyRail, 22 s, 31.10.2026).
+    ///
+    /// `crashReport`: the game left a crash report since this start (`GameLog.crashReports`). A picture then
+    /// proves no way, however long it stood and whoever ended the game: Dead Island 2 on D3DMetal crashed 21 s
+    /// after its picture, its black window stayed, the player closed it after 172 s, and the way went into the
+    /// record as proven (13.12.2026). A way not confirmed takes the next one at its next start, a confirmed one
+    /// loses its confirmation.
+    ///
+    /// `stillPicture`: its picture stood still while it ran (StillPicture, LaunchHealth.stillPictureCounts) – the same as a
+    /// crash report after the picture.
+    ///
+    /// `playerAtIt`: the player used a key, the mouse or the pad while the picture stood (HandsWatch). An end soon after
+    /// the picture is then most likely theirs – through the game's own menu or ⌘Q, which Nightforge can't see – and a
+    /// confirmed way keeps its confirmation until the `playersEnds`th such end in a row: God of War Ragnarök, proven on
+    /// D3DMetal, was looked into and left through its menu twice within five minutes and lost its proof for it (24.12.2026).
+    /// Not never: a game that goes by itself while the player skips its intro looks the same from outside.
     static func earlyEnd(trusted: Bool, graphicsFailed: Bool, crashed: Bool, drew: Bool, pictureFor: TimeInterval? = nil,
-                         playerQuit: Bool = false, shortEndsBefore: Int) -> Outcome {
-        if playerQuit { return drew ? .confirm : .keep }
+                         playerQuit: Bool = false, crashReport: Bool = false, stillPicture: Bool = false,
+                         playerAtIt: Bool = false, shortEndsBefore: Int) -> Outcome {
+        if (crashReport || stillPicture) && drew { return graphicsFailed ? .nextWay : trusted ? .unconfirm : .nextStart }
+        if playerQuit { return drew && (pictureFor ?? 0) >= briefPicture ? .confirm : .keep }
         if graphicsFailed { return .nextWay }
         if drew {
             if let pictureFor, pictureFor >= briefPicture { return .confirm }
             if !trusted { return .nextStart }
-            return shortEndsBefore + 1 >= 2 ? .unconfirm : .keep
+            return shortEndsBefore + 1 >= (playerAtIt ? playersEnds : 2) ? .unconfirm : .keep
         }
         if !trusted { return .nextWay }
         return crashed || shortEndsBefore + 1 >= 2 ? .unconfirm : .keep
@@ -124,7 +141,17 @@ enum LaunchHealth {
 
     /// A frame-rate line from one of the game's programs: it has drawn.
     static func drewFrames(in log: String, programs: Set<String>) -> Bool {
-        FramePacing.periods(in: log, programs: programs).contains { $0.fps > 0 }
+        drewFrames(FramePacing.logged(in: log, programs: programs))
+    }
+
+    /// Not D3DMetal's lines (wrapper/d3dmetal-pace.m), which are there for FramePacing. They come only where Nightforge
+    /// holds a limit: the same game would prove its way after a minute with one and after three without. And a game that
+    /// crashed keeps the frames it drew before. Dead Island 2 on D3DMetal drew for 21 s, then its black window stood until
+    /// the player closed it after 172 s (13.12.2026): such a crash without a report would pass after the first minute while
+    /// the player moves the mouse (StillPicture says nothing then). So D3DMetal keeps the curtain's picture and
+    /// `drawingWindow`, as before it logged any.
+    static func drewFrames(_ logged: [(layer: String, fps: Double, seconds: Double, slowest: Double)]) -> Bool {
+        logged.contains { $0.fps > 0 && $0.layer != FramePacing.d3dMetal }
     }
 
     /// The ways to try, in order. `d3dMetal`: the engine carries Apple's D3DMetal, the one way
@@ -134,13 +161,21 @@ enum LaunchHealth {
     /// layer of its own.
     /// Without a profile or a report the game's files decide (`fromFiles`; `filesDecide: false`: the list
     /// from before they did, which ways already proven on it stay on).
+    /// `rules`: the way rules of 0.4 (WayRules) – a rule over the files goes before a report, and a report only where the
+    /// files show nothing (`decide`, WayOrder.swift). Nil: as up to 0.3.8, reports before the files and no way rules.
     /// A game with a DirectX 12 program of its own starts that one on D3DMetal (GameProgram, Control_DX12.exe).
     /// `kosmicKrisp`: under winecx DXVK's Direct3D 9 draws on KosmicKrisp (Engine.vulkanDriver).
-    static func attempts(for analysis: GameAnalysis, profile: GameProfile?, hint: SourceHint? = nil,
-                         d3dMetal: Bool = Engine.d3dMetalReady, vulkanLayer: Bool = Engine.vulkanLayerLoads,
-                         kosmicKrisp: Bool = Engine.kosmicKrispReady, filesDecide: Bool = true) -> [LaunchAttempt] {
-        let preferred = profile?.graphics ?? hinted(hint, analysis: analysis, d3dMetal: d3dMetal)
-            ?? (filesDecide ? fromFiles(analysis, d3dMetal: d3dMetal) : nil)
+    static func attempts(for analysis: GameAnalysis, profile: GameProfile?, hint: SourceHint? = nil, rules: WayRules? = nil,
+                         facts: GameFacts = GameFacts(), d3dMetal: Bool = Engine.d3dMetalReady,
+                         vulkanLayer: Bool = Engine.vulkanLayerLoads, kosmicKrisp: Bool = Engine.kosmicKrispReady,
+                         filesDecide: Bool = true) -> [LaunchAttempt] {
+        decide(for: analysis, profile: profile, hint: hint, rules: rules, facts: facts, d3dMetal: d3dMetal, vulkanLayer: vulkanLayer,
+               kosmicKrisp: kosmicKrisp, filesDecide: filesDecide).attempts
+    }
+
+    /// The ladder for a game whose first way `preferred` names (nil: none does), as the files' interfaces shape it.
+    static func ways(_ analysis: GameAnalysis, first preferred: GraphicsLayer?, profile: GameProfile?, d3dMetal: Bool,
+                     vulkanLayer: Bool, kosmicKrisp: Bool, filesDecide: Bool) -> [LaunchAttempt] {
         if analysis.usesD3D11, analysis.apis.contains(.d3d12), d3dMetal, preferred == .d3dmetal {
             // Measured to run better on DirectX 12 through D3DMetal than on DirectX 11: no -dx11 then.
             let arguments = analysis.preferD3D11Arguments
@@ -150,7 +185,8 @@ enum LaunchHealth {
         // A game whose files name no renderer may draw with Direct3D 9 after all: Wine's own Direct3D is its last
         // way then – without it no way could draw it (Alan Wake, 11.11.2026: D3DMetal, DXMT and DXVK, none of
         // which has a Direct3D 9 that gets a device here).
-        let unknown = analysis.apis.isEmpty ? [LaunchAttempt(graphics: .wined3d)] : []
+        // R3: a 32-bit game with Direct3D 9 beside 10/11 (Far Cry 3) may draw with 9 too: Wine's own Direct3D is on its ladder.
+        let unknown = analysis.apis.isEmpty || (analysis.is64Bit == false && analysis.usesD3D9) ? [LaunchAttempt(graphics: .wined3d)] : []
         // … and an older 32-bit one draws with Direct3D 9 far more often than with 11: its ways first.
         if analysis.apis.isEmpty, analysis.is64Bit == false, preferred == nil, filesDecide {
             let old: [GraphicsLayer] = vulkanLayer || kosmicKrisp ? [.dxvk, .wined3d] : [.wined3d]
@@ -188,6 +224,14 @@ enum LaunchHealth {
         if analysis.onlyD3D12, d3dMetal {
             return [LaunchAttempt(graphics: .d3dmetal)]
         }
+        // DirectX 12 beside Vulkan or OpenGL and no DirectX 11 (Red Dead Redemption 2): a profile naming D3DMetal
+        // starts there, the one layer that draws its DirectX 12, with the way the files take behind it. Up to
+        // 29.11.2026 such a game took the default alone and the profile went unheard (worker A3b's finding). Only
+        // the profile: the files alone keep the default here, and a DirectX 11 layer in a profile has nothing to
+        // draw – Vulkan and OpenGL draw on MoltenVK and Apple's OpenGL whatever the layer.
+        if analysis.apis.contains(.d3d12), profile?.graphics == .d3dmetal, d3dMetal {
+            return [LaunchAttempt(graphics: .d3dmetal), LaunchAttempt(graphics: Engine.defaultGraphics)]
+        }
         // Vulkan, OpenGL and Direct3D 12 have one way each; there's nothing to switch.
         return [LaunchAttempt(graphics: Engine.defaultGraphics)]
     }
@@ -213,25 +257,95 @@ enum LaunchHealth {
 
     /// The ways for a game, with a source's hint where it fits – unless the game already runs on a
     /// confirmed way of a list without it: a way that works isn't given up for someone else's report,
-    /// nor for what the files say since they decide. One still looking for its way (started before the
+    /// nor for what the files say since they decide, nor for a way rule. One still looking for its way (started before the
     /// hint came, on the first run) takes the new list. `hint` in the result: the layer the list put
     /// first for it, nil when it didn't follow one.
+    /// What decides the first start, strongest first: a profile tested on a Mac (`GameProfile.testedOnMac`), what
+    /// the game learned on this Mac (a way confirmed here), a profile from elsewhere, then the way rules, reports and the
+    /// files (`decide`; `rules` nil: reports before the files and no way rules, as up to 0.3.8).
+    /// A tested profile is a start somebody watched draw on a Mac with this game: it stands even over a confirmed
+    /// way – a new profile is a fix for what that way did (It Takes Two's D3DMetal, 9.11.2026). An untested one
+    /// is somebody's guess for this game, better than a guess from its files, but a way this Mac saw draw beats
+    /// it: a confirmed way on the list without the profile stays (the same rule as for a hint).
     static func attempts(for analysis: GameAnalysis, profile: GameProfile?, hint: SourceHint?, game: GameID,
-                         preset: GraphicsPreset, d3dMetal: Bool = Engine.d3dMetalReady,
-                         vulkanLayer: Bool = Engine.vulkanLayerLoads,
+                         preset: GraphicsPreset, rules: WayRules? = nil, facts: GameFacts = GameFacts(),
+                         d3dMetal: Bool = Engine.d3dMetalReady, vulkanLayer: Bool = Engine.vulkanLayerLoads,
                          kosmicKrisp: Bool = Engine.kosmicKrispReady) -> (attempts: [LaunchAttempt], hint: GraphicsLayer?) {
-        let plain = attempts(for: analysis, profile: profile, d3dMetal: d3dMetal, vulkanLayer: vulkanLayer, kosmicKrisp: kosmicKrisp)
-        let layer = profile?.graphics == nil ? hinted(hint, analysis: analysis, d3dMetal: d3dMetal) : nil
-        let chosen = layer == nil ? plain : attempts(for: analysis, profile: profile, hint: hint, d3dMetal: d3dMetal,
-                                                     vulkanLayer: vulkanLayer, kosmicKrisp: kosmicKrisp)
-        let before = attempts(for: analysis, profile: profile, d3dMetal: d3dMetal, vulkanLayer: vulkanLayer,
-                              kosmicKrisp: kosmicKrisp, filesDecide: false)
-        let after = ladder(chosen, preset: preset, profile: profile, hint: layer)
-        for list in [plain, before] where list != chosen {
-            let earlier = ladder(list, preset: preset, profile: profile)
-            if earlier != after, peek(game, earlier)?.confirmed == true, peek(game, after) == nil { return (list, nil) }
+        let chosen = choose(analysis, profile: profile, hint: hint, game: game, preset: preset, rules: rules, facts: facts,
+                            d3dMetal: d3dMetal, vulkanLayer: vulkanLayer, kosmicKrisp: kosmicKrisp)
+        return (chosen.attempts, chosen.hint)
+    }
+
+    /// The list `attempts(for:…game:…)` picks, and how its first way was decided: nil where the game keeps a list it had
+    /// before, for the way it proved on it.
+    private struct Chosen {
+        var attempts: [LaunchAttempt]
+        var hint: GraphicsLayer?
+        var decided: Decided?
+        /// The profile's layer isn't listened to: the game has its own way, proven before the profile named one.
+        var unheard = false
+    }
+
+    private static func choose(_ analysis: GameAnalysis, profile: GameProfile?, hint: SourceHint?, game: GameID,
+                               preset: GraphicsPreset, rules: WayRules?, facts: GameFacts, d3dMetal: Bool, vulkanLayer: Bool,
+                               kosmicKrisp: Bool) -> Chosen {
+        func byReports(_ profile: GameProfile?) -> Chosen {
+            Self.byReports(analysis, profile: profile, hint: hint, game: game, preset: preset, rules: rules, facts: facts,
+                           d3dMetal: d3dMetal, vulkanLayer: vulkanLayer, kosmicKrisp: kosmicKrisp)
         }
-        return (chosen, layer)
+        if let profile, profile.graphics != nil, !profile.testedOnMac {
+            var unheard = profile
+            unheard.graphics = nil
+            let own = byReports(profile)
+            let learned = byReports(unheard)
+            let (ownLadder, learnedLadder) = (ladder(own.attempts, preset: preset, profile: profile),
+                                              ladder(learned.attempts, preset: preset, profile: unheard, hint: learned.hint))
+            if ranOn(game, learnedLadder), peek(game, LadderGrowth.applied(ownLadder, game: game)) == nil {
+                return Chosen(attempts: learned.attempts, hint: learned.hint, decided: learned.decided, unheard: true)
+            }
+            return own
+        }
+        return byReports(profile)
+    }
+
+    /// The list `decide` gives – unless the game confirmed a way on a list it had before (`ranOn`): the same without the report, the
+    /// list as up to 0.3.8 with and without it (before the way rules), the one from before the files decided, or the one from
+    /// before the engine had D3DMetal or KosmicKrisp: a way that works isn't given up for a new part either.
+    private static func byReports(_ analysis: GameAnalysis, profile: GameProfile?, hint: SourceHint?, game: GameID,
+                                  preset: GraphicsPreset, rules: WayRules?, facts: GameFacts, d3dMetal: Bool, vulkanLayer: Bool,
+                                  kosmicKrisp: Bool) -> Chosen {
+        func decided(_ hint: SourceHint?, _ rules: WayRules?, filesDecide: Bool = true, without parts: [GraphicsLayer] = []) -> Decided {
+            decide(for: analysis, profile: profile, hint: hint, rules: rules, facts: facts, d3dMetal: d3dMetal && !parts.contains(.d3dmetal),
+                   vulkanLayer: vulkanLayer, kosmicKrisp: kosmicKrisp && !parts.contains(.dxvk), filesDecide: filesDecide)
+        }
+        let chosen = decided(hint, rules)
+        let after = ladder(chosen.attempts, preset: preset, profile: profile, hint: chosen.report)
+        var earlier = [decided(nil, rules)]
+        if rules != nil { earlier += [decided(hint, nil), decided(nil, nil)] }
+        earlier.append(decided(nil, nil, filesDecide: false))
+        // … or from before a part of the engine came: D3DMetal, KosmicKrisp (DXVK's Direct3D 9), or both. Not from before the
+        // layer a profile names was there: that one decides.
+        for parts in [d3dMetal ? [.d3dmetal] : [], kosmicKrisp ? [.dxvk] : [], d3dMetal && kosmicKrisp ? [.d3dmetal, .dxvk] : []] as [[GraphicsLayer]]
+        where !parts.isEmpty && !parts.contains(where: { $0 == profile?.graphics }) {
+            earlier += [decided(hint, rules, without: parts), decided(nil, rules, without: parts)]
+        }
+        // Where a profile names a layer, only the diagnosis puts ways at the list's end; else reports do too (`startWays`).
+        let heard = profile?.graphics != nil
+        func isOn(_ list: [LaunchAttempt]) -> Bool {
+            peek(game, LadderGrowth.applied(list, game: game)) != nil || !heard && savedLadder(game)?.starts(with: list.map(\.id)) == true
+        }
+        if !isOn(after) {
+            let lists = earlier.filter { $0.attempts != chosen.attempts }
+                .map { (list: $0, ladder: ladder($0.attempts, preset: preset, profile: profile, hint: $0.report)) }
+                .filter { $0.ladder != after && ranOn(game, $0.ladder) }
+            // The one it stands on as it is, the longest first; else one whose order its sort gave it – unless today's ways are
+            // the same ones, or a profile orders them.
+            let asItIs = lists.filter { isOn($0.ladder) }, most = asItIs.map(\.ladder.count).max()
+            if let old = asItIs.first(where: { $0.ladder.count == most }) ?? (heard || ranOn(game, after) ? nil : lists.first) {
+                return Chosen(attempts: old.list.attempts, hint: old.list.report, decided: nil)
+            }
+        }
+        return Chosen(attempts: chosen.attempts, hint: chosen.report, decided: chosen)
     }
 
     /// The ways in the order the proofs of games of the same sort put them (StartEvidence.sortScores): more
@@ -246,26 +360,94 @@ enum LaunchHealth {
             .map(\.element)
     }
 
-    /// The ways for a game, with what games of its sort have proven on this Mac put first – after a profile and
-    /// the game's own state, before reports and files (docs/ENTWURF-STARTREZEPT.md, stage 4). A profile's layer
+    /// A game's ways as Nightforge starts them (`startWays`).
+    struct StartWays: Equatable {
+        var attempts: [LaunchAttempt]
+        var hint: GraphicsLayer?
+        /// Games of its sort ordered them.
+        var bySort: Bool
+        /// The way rule that put the first way first, for the log; nil where none did.
+        var rule: String?
+        /// Ways Mac reports put at the ladder's end, which it lacked (`withReports`).
+        var reported: [ReportedWay] = []
+        /// Layers the way check moved behind the others for this game's first start (WayCheck).
+        var avoided: Set<GraphicsLayer> = []
+    }
+
+    /// The ways for a game, with what games of its sort have proven on this Mac ordering them – after a profile and
+    /// the game's own state (docs/ENTWURF-STARTREZEPT.md, stage 4), and with way rules below a rule, a report and the files:
+    /// only games of the same engine version and interfaces count then (R6, StartEvidence.closestKin), and where a rule, a
+    /// report or the files put the first way first it stays first (`Decided.keepsFirst`). A profile's layer
     /// stands; "Most compatible" has its own order; a game that has started on the list as it was keeps it; and
-    /// one that has started on an order its sort gave it keeps that, whatever the sort has learned since.
-    static func attempts(for analysis: GameAnalysis, profile: GameProfile?, hint: SourceHint?, game: GameID,
-                         preset: GraphicsPreset, sort points: [String: Int], d3dMetal: Bool = Engine.d3dMetalReady,
-                         vulkanLayer: Bool = Engine.vulkanLayerLoads,
-                         kosmicKrisp: Bool = Engine.kosmicKrispReady) -> (attempts: [LaunchAttempt], hint: GraphicsLayer?, bySort: Bool) {
-        let base = attempts(for: analysis, profile: profile, hint: hint, game: game, preset: preset, d3dMetal: d3dMetal,
-                            vulkanLayer: vulkanLayer, kosmicKrisp: kosmicKrisp)
-        guard profile?.graphics == nil, preset != .compatible, base.attempts.count > 1 else { return (base.attempts, base.hint, false) }
-        if peek(game, base.attempts) != nil { return (base.attempts, base.hint, false) }
-        let ids = base.attempts.map(\.id)
-        func keepsHint(_ list: [LaunchAttempt]) -> GraphicsLayer? { list.first?.graphics == base.attempts.first?.graphics ? base.hint : nil }
-        if let kept = savedLadder(game), kept != ids, kept.count == ids.count, Set(kept) == Set(ids) {
-            let list = kept.compactMap { id in base.attempts.first { $0.id == id } }
-            return (list, keepsHint(list), true)
+    /// one that has started on an order its sort gave it keeps that, whatever the sort has learned since and whatever
+    /// way a report has put at its end since.
+    /// `reports`: every Mac report for the game, in the order of the sources (nil: `hint` alone). A way one of them names that
+    /// the ladder lacks goes at its end (`withReports`), with way rules only and where no profile names a layer.
+    /// `avoid`: layers that don't work on this Mac as it is now (WayCheck). Their ways go behind its other ones for a game that has
+    /// never started here; not for one with an anti-cheat (no rules for it), and it keeps the order it then starts on.
+    static func startWays(for analysis: GameAnalysis, profile: GameProfile?, hint: SourceHint?, reports: [SourceHint]? = nil, game: GameID,
+                          preset: GraphicsPreset, sort points: [String: Int], rules: WayRules? = nil, facts: GameFacts = GameFacts(),
+                          avoid: Set<GraphicsLayer> = [], d3dMetal: Bool = Engine.d3dMetalReady, vulkanLayer: Bool = Engine.vulkanLayerLoads,
+                          kosmicKrisp: Bool = Engine.kosmicKrispReady) -> StartWays {
+        var base = choose(analysis, profile: profile, hint: hint, game: game, preset: preset, rules: rules, facts: facts,
+                          d3dMetal: d3dMetal, vulkanLayer: vulkanLayer, kosmicKrisp: kosmicKrisp)
+        // Ways the diagnosis named that the files' ladder lacked (LadderGrowth), kept at its end.
+        base.attempts = LadderGrowth.applied(base.attempts, game: game)
+        // … and behind them the ways Mac reports name that it lacks (docs/ENTWURF-SMARTER-START.md 3.2), behind what games of
+        // its sort order too: a report's way never comes before one of the files'. Not for a game whose way never changes by
+        // itself (no rules for it), nor where a profile names a layer: as for the reports' first way.
+        var reported: [ReportedWay] = []
+        let named = base.unheard ? nil : profile?.graphics
+        if rules != nil, named == nil {
+            reported = withReports(base.attempts, reports: reports ?? hint.map { [$0] } ?? [], saved: savedLadder(game),
+                                   analysis: analysis, d3dMetal: d3dMetal).added
         }
-        let sorted = ordered(base.attempts, bySort: points)
-        return (sorted, keepsHint(sorted), sorted != base.attempts)
+        let extra = reported.map(\.attempt)
+        let full = base.attempts + extra
+        let rule = base.decided?.rule
+        guard named == nil, preset != .compatible, full.count > 1 else {
+            return StartWays(attempts: full, hint: base.hint, bySort: false, rule: rule, reported: reported)
+        }
+        if peek(game, full) != nil {
+            return StartWays(attempts: full, hint: base.hint, bySort: false, rule: rule, reported: reported)
+        }
+        let ids = full.map(\.id)
+        func leads(_ list: [LaunchAttempt]) -> Bool { list.first?.graphics == base.attempts.first?.graphics }
+        func ways(_ list: [LaunchAttempt], bySort: Bool) -> StartWays {
+            StartWays(attempts: list, hint: leads(list) ? base.hint : nil, bySort: bySort, rule: leads(list) ? rule : nil, reported: reported)
+        }
+        // The order the game started on: its own ways (the files', the rules', the diagnosis') in another order, behind them
+        // the reports' ways it had then (`held`, first in `extra`) or none. A report's way that came on since goes behind them
+        // all, so the game keeps its order and how far it got, a way confirmed on it too.
+        let baseIDs = base.attempts.map(\.id)
+        if let kept = savedLadder(game), kept != ids, kept.count >= baseIDs.count {
+            let head = Array(kept.prefix(baseIDs.count)), tail = Array(kept.dropFirst(baseIDs.count))
+            if Set(head) == Set(baseIDs), extra.map(\.id).starts(with: tail) {
+                return ways(head.compactMap { id in base.attempts.first { $0.id == id } } + extra, bySort: true)
+            }
+        }
+        let own = sorted(base.attempts, keepingFirst: base.decided?.keepsFirst ?? false, bySort: points)
+        if !avoid.isEmpty, rules != nil, savedLadder(game) == nil {
+            // Among the game's own ways only, the reports' stay behind them all: else the order wouldn't be known again above.
+            let moved = avoiding(avoid, own)
+            if moved != own {
+                var result = ways(moved + extra, bySort: false)
+                result.avoided = avoid.intersection(own.map(\.graphics))
+                return result
+            }
+        }
+        let sorted = own + extra
+        return ways(sorted, bySort: sorted != full)
+    }
+
+    /// `startWays` as a tuple, for what asked before there were way rules.
+    static func attempts(for analysis: GameAnalysis, profile: GameProfile?, hint: SourceHint?, game: GameID,
+                         preset: GraphicsPreset, sort points: [String: Int], rules: WayRules? = nil, facts: GameFacts = GameFacts(),
+                         d3dMetal: Bool = Engine.d3dMetalReady, vulkanLayer: Bool = Engine.vulkanLayerLoads,
+                         kosmicKrisp: Bool = Engine.kosmicKrispReady) -> (attempts: [LaunchAttempt], hint: GraphicsLayer?, bySort: Bool) {
+        let ways = startWays(for: analysis, profile: profile, hint: hint, game: game, preset: preset, sort: points, rules: rules,
+                             facts: facts, d3dMetal: d3dMetal, vulkanLayer: vulkanLayer, kosmicKrisp: kosmicKrisp)
+        return (ways.attempts, ways.hint, ways.bySort)
     }
 
     /// The ways in the order a preset tries them. "Most compatible" starts with the safest: the
@@ -300,6 +482,19 @@ enum LaunchHealth {
         /// The first way that showed a picture and ended soon after (`endedBriefly`), while the ways after it
         /// are tried: a second one ending so sends the game back to it.
         var pictured: Int?
+        /// The ways that had their start since the last one that ran: ended soon after a picture, or failed. What
+        /// `endedBriefly` still has to try is every other.
+        var tried: [Int]?
+        /// The ways the cause of a failed start rules out (NextStart.ruledOut): `endedBriefly` passes them over. Guardians of
+        /// the Galaxy, 22.12.2026: it had just said that it needs DirectX 12, ran on D3DMetal, was left after 58 s – and its next
+        /// start was to be DXVK's.
+        var ruledOut: [Int]?
+        /// The way was confirmed made of something else (`recipeChanged`): one end that says little is counted as for a
+        /// confirmed way, not answered with the next one.
+        var stood: Bool?
+        /// When the player last said "isn't starting" on this way, not proven, while the game was still at work: the next such
+        /// word counts (`endedWithoutPicture`).
+        var notStarting: Date?
         /// When the current, unconfirmed way was last started.
         var startedAt: Date?
         /// What the way was made of when it was confirmed (step E4 of docs/ENTWURF-STARTREZEPT.md 3.3): its
@@ -308,6 +503,12 @@ enum LaunchHealth {
         var recipe: StartRecipe?
 
         var trusted: Bool { confirmed && proof == LaunchHealth.proof }
+        /// What an end without a word against the way is judged by (`earlyEnd`).
+        var counts: Bool { trusted || stood == true }
+
+        mutating func hadItsStart(_ way: Int) { tried = Set(tried ?? []).union([way]).sorted() }
+        /// `way` showed a picture: ruled out all the same, the cause was read wrongly, and none is any more.
+        mutating func drew(on way: Int) { if ruledOut?.contains(way) == true { ruledOut = nil } }
     }
 
     /// The kind of confirmation that counts (since 31.10.2026).
@@ -362,19 +563,47 @@ enum LaunchHealth {
         return (min(state.index, max(attempts.count - 1, 0)), state.trusted)
     }
 
+    /// Whether the game has a way that ran on this list: confirmed, or confirmed until its recipe changed (`recipeChanged`).
+    /// On the list as it was, in the order its sort gave it, or with the ways that came to its end since: `startWays` has the
+    /// list that way again.
+    private static func ranOn(_ game: GameID, _ attempts: [LaunchAttempt]) -> Bool {
+        let ids = attempts.map(\.id)
+        guard let had = savedLadder(game), !ids.isEmpty else { return false }
+        return saved(game, for: Set(had.prefix(ids.count)) == Set(ids) ? had : ids)?.counts == true
+    }
+
     static func recordStart(_ game: GameID, _ attempts: [LaunchAttempt], at date: Date = Date()) {
         var state = load(game, attempts)
         state.startedAt = date
         save(game, state)
     }
 
-    /// `recipe`: what the start that proved the way was made of; without one what is kept stays.
-    static func confirm(_ game: GameID, _ attempts: [LaunchAttempt], recipe: StartRecipe? = nil) {
+    /// The start went to another company's launcher (StarterWait, package 7): Steam's log at the next Play says nothing of
+    /// the way then – the launcher, not the game, ran or ended – so it isn't reviewed (`review`). A game the launcher starts
+    /// again is watched live, as at any start; the way stays where it is.
+    static func handedToStarter(_ game: GameID, _ attempts: [LaunchAttempt]) {
+        guard !attempts.isEmpty else { return }
         var state = load(game, attempts)
+        guard state.startedAt != nil else { return }
+        state.startedAt = nil
+        save(game, state)
+    }
+
+    /// `recipe`: what the start that proved the way was made of; without one what is kept stays.
+    /// `way`: the way that start was on: nothing is proven once the game's way has moved on since, by a newer start or a
+    /// layer chosen by hand. Nil: the one the game is on.
+    static func confirm(_ game: GameID, _ attempts: [LaunchAttempt], way: String? = nil, recipe: StartRecipe? = nil) {
+        var state = load(game, attempts)
+        if let way, !attempts.indices.contains(state.index) || attempts[state.index].id != way { return }
+        GameResolution.screenSeen(game)  // also where the curtain never sank for it
         state.confirmed = true
+        state.drew(on: state.index)
         state.proof = proof
         state.shortEnds = nil
         state.pictured = nil
+        state.tried = nil
+        state.stood = nil
+        state.notStarting = nil
         state.startedAt = nil
         if let recipe { state.recipe = recipe }
         save(game, state)
@@ -390,12 +619,24 @@ enum LaunchHealth {
         return with.startsLike(recipe)
     }
 
+    /// What a start decides by that touches no proof: whether the way ran here (`counts`: proven, or was until its recipe
+    /// changed) and the recipe it was proven with (nil: none on record). `way`: the way this start is on
+    /// (LaunchAttempt.id). A layer chosen by hand may be another than the one the list proved, and that proof says nothing
+    /// of it: Deliver Us Mars, proven on D3DMetal, was chosen on DXMT, kept Apple's nvapi64 and hung in Streamline's
+    /// start (22.12.2026). Reads only.
+    static func provenWith(_ game: GameID, _ attempts: [LaunchAttempt], way: String) -> (counts: Bool, recipe: StartRecipe?) {
+        guard !attempts.isEmpty else { return (false, nil) }
+        let state = load(game, attempts)
+        guard attempts.indices.contains(state.index), attempts[state.index].id == way else { return (false, nil) }
+        return (state.counts, state.recipe)
+    }
+
     /// A confirmed way with no recipe on record takes one, so that `holds` means something from its next
     /// start on, not only after a start that confirms it again: what the start record says it worked with
     /// (`recorded`, StartEvidence.Proof.workedWith), else the recipe of the start about to happen
     /// (`starting`). It Takes Two on 15.11.2026: proven before recipes were kept here, started with a profile
     /// that changed its DLLs, and taken for proven – a start of 40 s with a picture confirms nothing on
-    /// D3DMetal, which logs no frames, so no recipe ever came. A way not confirmed, or one with a recipe
+    /// D3DMetal, whose frames don't count (`drewFrames`), so no recipe ever came. A way not confirmed, or one with a recipe
     /// already, stays as it is.
     static func adoptRecipe(_ game: GameID, _ attempts: [LaunchAttempt], recorded: StartRecipe?, starting: StartRecipe) {
         var state = load(game, attempts)
@@ -403,6 +644,10 @@ enum LaunchHealth {
         state.recipe = recorded ?? starting
         save(game, state)
     }
+
+    /// Whether an end without a word against the way is judged as a proven one's: it is proven, or was until its recipe
+    /// changed (`recipeChanged`).
+    static func counts(_ game: GameID, _ attempts: [LaunchAttempt]) -> Bool { load(game, attempts).counts }
 
     /// How many starts of the confirmed way in a row ended early without a picture or an error.
     static func shortEnds(_ game: GameID, _ attempts: [LaunchAttempt]) -> Int { load(game, attempts).shortEnds ?? 0 }
@@ -422,39 +667,77 @@ enum LaunchHealth {
         state.proof = nil
         state.shortEnds = nil
         state.recipe = nil
+        state.stood = nil
+        save(game, state)
+    }
+
+    /// A confirmed way about to start made of something else (`holds`): it has to prove itself again and is watched like
+    /// any other, but it ran here before. A player who leaves through the game's menu within a minute of the first start
+    /// after a new profile doesn't lose it for that (`endedBriefly`).
+    static func recipeChanged(_ game: GameID, _ attempts: [LaunchAttempt]) {
+        unconfirm(game, attempts)
+        var state = load(game, attempts)
+        state.stood = true
         save(game, state)
     }
 
     /// Moves on to the next way – the next one that answers what the game said (`failure`), if there is
     /// one. False when no way is left: then the list starts over next time.
-    static func advance(_ game: GameID, _ attempts: [LaunchAttempt], answering failure: StartFailure? = nil) -> Bool {
+    ///
+    /// `locked`: a game with an anti-cheat or a cheat protection of its own (NextStart.handsOff) never changes
+    /// its way by itself – another graphics layer under it may look like tampering, and the player's account is
+    /// at stake (docs/ENTWURF-MENUES.md, choice 4). The way only loses its proof; false, nothing to move on to.
+    @discardableResult
+    static func advance(_ game: GameID, _ attempts: [LaunchAttempt], answering failure: StartFailure? = nil,
+                        locked: Bool = false) -> Bool {
         var state = load(game, attempts)
         state.startedAt = nil
         state.confirmed = false
         state.proof = nil
         state.recipe = nil
+        state.stood = nil
+        state.notStarting = nil
+        if locked {
+            save(game, state)
+            return false
+        }
         let following = Array(attempts.indices.dropFirst(state.index + 1))
         let next = following.first { failure?.answered(by: attempts[$0]) ?? true } ?? following.first
         // With no way left: back to one that at least showed a picture, if the game isn't on it.
         let back = state.pictured.flatMap { $0 != state.index && attempts.indices.contains($0) ? $0 : nil }
         // The way that showed a picture failed without one now: it's no way to go back to.
         if state.pictured == state.index { state.pictured = nil }
+        // Round to the first: every way had its start.
+        if next == nil, back == nil {
+            state.tried = nil
+            state.ruledOut = nil
+        } else {
+            state.hadItsStart(state.index)
+        }
         state.index = next ?? back ?? 0
         save(game, state)
         return next != nil
     }
 
     /// Moves on to the way at `index`, picked by the caller (NextStart.Step.way) – what `advance` does with
-    /// a way of its own choice. An index outside the list changes nothing.
-    static func advance(_ game: GameID, _ attempts: [LaunchAttempt], to index: Int) {
-        guard attempts.indices.contains(index) else { return }
+    /// a way of its own choice. An index outside the list changes nothing. `ruledOut`: the ways the failed start's cause
+    /// rules out (NextStart.ruledOut), kept with those known before.
+    static func advance(_ game: GameID, _ attempts: [LaunchAttempt], to index: Int, ruledOut: [Int] = [], locked: Bool = false) {
+        guard !locked, attempts.indices.contains(index) else { return }
         var state = load(game, attempts)
         state.startedAt = nil
         state.confirmed = false
         state.proof = nil
         state.shortEnds = nil
         state.recipe = nil
+        state.stood = nil
+        state.notStarting = nil
         if state.pictured == state.index { state.pictured = nil }
+        state.hadItsStart(state.index)
+        // Among them one that showed a picture: the cause was read wrongly (`State.drew`), it rules out nothing.
+        if !ruledOut.isEmpty, state.pictured.map(ruledOut.contains) != true {
+            state.ruledOut = Set(state.ruledOut ?? []).union(ruledOut).sorted()
+        }
         state.index = index
         save(game, state)
     }
@@ -466,17 +749,24 @@ enum LaunchHealth {
         return state.pictured.flatMap { $0 != state.index && attempts.indices.contains($0) ? $0 : nil }
     }
 
+    /// How many ends in a row soon after a picture, on the one way not ruled out, until the others get a start all the same.
+    static let doubt = 4
+
+    /// How many ends in a row soon after a picture take a proven way's proof when the player was at the controls each time
+    /// (`earlyEnd`, `playerAtIt`); two when nobody was.
+    static let playersEnds = 4
+
     /// What a start that ended soon after its picture did to the game's ways (`endedBriefly`).
     enum BriefEnd: Equatable {
-        /// A confirmed way's first such end: noted, nothing changes.
+        /// A confirmed way's first such end, or a first "isn't starting" with the game still at work: noted, nothing changes.
         case counted
         /// Its second in a row: not confirmed any more, watched again on the same way.
         case unconfirmed
         /// The next start takes the way at this index.
         case next(Int)
-        /// A second way ended so: back to the first that showed a picture, and no further.
+        /// A second way ended so: back to the first that showed a picture.
         case back(Int)
-        /// No other way to take: this one stays.
+        /// No other way to take, or every one had its start: this one stays.
         case stays
         /// The game's way has moved on since this start began.
         case ignored
@@ -486,16 +776,33 @@ enum LaunchHealth {
     ///
     /// The wandering ends: when a second way ends so, the cause is hardly the graphics layer – a server, a
     /// game that closes itself, a player who quits through the game's menu – and the game goes back to the
-    /// first way that showed a picture, the best of the list that did, and stays there. It isn't confirmed
-    /// until it stands past `briefPicture`; further short ends don't move it.
-    static func endedBriefly(_ game: GameID, _ attempts: [LaunchAttempt], way: String) -> BriefEnd {
+    /// first way that showed a picture, the best of the list that did. Ends so again there, the ways that had no
+    /// start yet get theirs, one each, and from each it goes back. With all of them tried it stays there, and the second
+    /// such end in a row begins the round again: a way that works may have been left too early itself. Up to 20.12.2026
+    /// it stayed for good after the second way, and a game that runs on its third alone never got there
+    /// (tests/StartJourneyTest). It isn't confirmed until it stands past `briefPicture`.
+    ///
+    /// A crash report or a still picture is the way's own failure, no player's choice: such a way is none to go back to,
+    /// the next one without a start yet follows, and with every way tried the round begins again at once.
+    ///
+    /// Ways the cause of an earlier failed start rules out (`State.ruledOut`) are passed over. With no other left the game
+    /// stays where it drew – crash report or not, there is nowhere better – until the `doubt`th such end in a row: the round
+    /// that begins then has every way again, so that a cause read wrongly isn't the last word.
+    ///
+    /// `playerAtIt`: the player was at the controls while the picture stood (HandsWatch) – a way that ran here keeps its
+    /// standing longer for it (`earlyEnd`). Nothing changes for a way not proven: GTFO's end looked no different.
+    static func endedBriefly(_ game: GameID, _ attempts: [LaunchAttempt], way: String, locked: Bool = false,
+                             crashReport: Bool = false, stillPicture: Bool = false, playerAtIt: Bool = false) -> BriefEnd {
         var state = load(game, attempts)
         guard attempts.indices.contains(state.index), attempts[state.index].id == way else { return .ignored }
         state.startedAt = nil
-        let outcome = earlyEnd(trusted: state.trusted, graphicsFailed: false, crashed: false, drew: true,
-                               shortEndsBefore: state.shortEnds ?? 0)
+        state.notStarting = nil
+        state.drew(on: state.index)
+        let failed = crashReport || stillPicture, shortEnds = (state.shortEnds ?? 0) + 1
+        let outcome = earlyEnd(trusted: state.trusted || (state.counts && !failed), graphicsFailed: false, crashed: false, drew: true,
+                               crashReport: crashReport, stillPicture: stillPicture, playerAtIt: playerAtIt, shortEndsBefore: shortEnds - 1)
         if outcome == .keep {
-            state.shortEnds = (state.shortEnds ?? 0) + 1
+            state.shortEnds = shortEnds
             save(game, state)
             return .counted
         }
@@ -503,20 +810,84 @@ enum LaunchHealth {
         state.proof = nil
         state.shortEnds = nil
         state.recipe = nil
+        state.stood = nil
         if outcome == .unconfirm {
             save(game, state)
             return .unconfirmed
         }
+        if locked {
+            save(game, state)
+            return .stays
+        }
         let from = state.index
-        if let first = state.pictured, attempts.indices.contains(first) {
+        state.hadItsStart(from)
+        if failed, state.pictured == from { state.pictured = nil }
+        if let first = state.pictured, first != from, attempts.indices.contains(first) {
             state.index = first
             save(game, state)
-            return first == from ? .stays : .back(first)
+            return .back(first)
         }
-        state.pictured = from
-        if attempts.indices.contains(from + 1) { state.index = from + 1 }
+        // The ways after it first, then those before it: a proven way that stopped working has some.
+        let others = Array(attempts.indices.dropFirst(from + 1)) + Array(attempts.indices.prefix(from))
+        let open = others.filter { state.ruledOut?.contains($0) != true }, onlyRuledOut = open.isEmpty && !others.isEmpty
+        var next = open.first { state.tried?.contains($0) != true }
+        if next == nil {
+            if onlyRuledOut ? shortEnds >= doubt : failed || shortEnds >= 2 {
+                // One passed over that had no start yet comes first, one each time: only its start can tell.
+                next = others.first { state.tried?.contains($0) != true }
+                if next == nil {
+                    state.tried = [from]
+                    next = open.first ?? others.first
+                }
+                state.ruledOut = nil
+            } else {
+                state.shortEnds = shortEnds
+            }
+        }
+        if !failed { state.pictured = from }
+        if let next { state.index = next }
         save(game, state)
-        return state.index == from ? .stays : .next(state.index)
+        return next.map { .next($0) } ?? .stays
+    }
+
+    /// A start that never came to a picture and can't be judged in the start loop any more: the player answered the
+    /// curtain's "isn't starting?" with Quit Game (`saidNotStarting`), or a proven way – whose picture nobody waits for
+    /// (`waitsForPicture`) – ended soon without one. As in the first seconds (`earlyEnd`): a way not proven gives its place
+    /// to the next, a proven one loses its proof at the second such end in a row. Up to 20.12.2026 neither said anything
+    /// about the way, and a proven way that hung after an update was started again and again.
+    ///
+    /// `stillWorking`: the player's word, with nothing seen that says the game stood (PictureWatch.idles). The curtain asks
+    /// after a minute, and a game that builds its shaders has taken 156 s to its first picture: on a way not proven the first
+    /// such word is only noted, the second in a row on it counts. A picture between them starts that over.
+    static func endedWithoutPicture(_ game: GameID, _ attempts: [LaunchAttempt], way: String, locked: Bool = false,
+                                    stillWorking: Bool = false) -> BriefEnd {
+        var now = load(game, attempts)
+        guard attempts.indices.contains(now.index), attempts[now.index].id == way else { return .ignored }
+        let word = stillWorking ? UserDefaults.standard.object(forKey: notStartingKey(game)) as? Date : nil
+        switch earlyEnd(trusted: now.counts, graphicsFailed: false, crashed: false, drew: false, shortEndsBefore: now.shortEnds ?? 0) {
+        case .keep:
+            noteStart(game, attempts, short: true)
+            return .counted
+        case .unconfirm:
+            unconfirm(game, attempts)
+            // Not proven from here, and the player has said it on this way before: the next word counts.
+            now = load(game, attempts)
+            now.notStarting = word
+            save(game, now)
+            return .unconfirmed
+        case .confirm, .nextWay, .nextStart:
+            if let word, now.notStarting.map({ pictureDate(game, since: $0) != nil }) ?? true {
+                now.notStarting = word
+                save(game, now)
+                return .counted
+            }
+            // Past the last one: first a way the starts passed over, the diagnosis having named a later one.
+            let passedOver = now.index + 1 < attempts.count || now.pictured != nil ? nil
+                : attempts.indices.first { $0 != now.index && now.tried?.contains($0) != true }
+            if let passedOver { advance(game, attempts, to: passedOver, locked: locked) } else { advance(game, attempts, locked: locked) }
+            let next = current(game, attempts).index
+            return next == now.index ? .stays : .next(next)
+        }
     }
 
     /// Games whose way is confirmed, with that way's id: what they ran well with so far
@@ -537,9 +908,13 @@ enum LaunchHealth {
 
     /// Choosing a layer by hand starts over: the player wants to try for themselves.
     static func reset(_ game: GameID) {
+        LadderGrowth.forget(game)
         UserDefaults.standard.removeObject(forKey: quitKey(game))
+        UserDefaults.standard.removeObject(forKey: notStartingKey(game))
         UserDefaults.standard.removeObject(forKey: questionKey(game))
+        UserDefaults.standard.removeObject(forKey: leftKey(game))
         UserDefaults.standard.removeObject(forKey: pictureKey(game))
+        UserDefaults.standard.removeObject(forKey: stillKey(game))
         UserDefaults.standard.removeObject(forKey: key(game))
         UserDefaults.standard.removeObject(forKey: "health.dxmtFailed.\(game.key)")
     }
@@ -553,11 +928,26 @@ enum LaunchHealth {
 
     /// Whether the player quit the game in the overlay since `start`.
     static func quitByPlayer(_ game: GameID, since start: Date) -> Bool {
-        guard let quit = UserDefaults.standard.object(forKey: quitKey(game)) as? Date else { return false }
-        return quit >= start
+        quitDate(game).map { $0 >= start } ?? false
     }
 
+    /// When the player last ended it through Nightforge.
+    static func quitDate(_ game: GameID) -> Date? { UserDefaults.standard.object(forKey: quitKey(game)) as? Date }
+
     private static func quitKey(_ game: GameID) -> String { "launchHealth.playerQuit.\(game.key)" }
+
+    /// The player's answer to the curtain's "isn't starting?" (OverlayStep.notStarting) was Quit Game: that start came to
+    /// no picture in a minute or more, and the one who waited for it says so.
+    static func saidNotStarting(_ game: GameID, at date: Date = Date()) {
+        UserDefaults.standard.set(date, forKey: notStartingKey(game))
+    }
+
+    static func saidNotStarting(_ game: GameID, since start: Date) -> Bool {
+        guard let said = UserDefaults.standard.object(forKey: notStartingKey(game)) as? Date else { return false }
+        return said >= start
+    }
+
+    private static func notStartingKey(_ game: GameID) -> String { "launchHealth.notStarting.\(game.key)" }
 
     /// The game ended right at a question of its own, answered by the player (the curtain saw it,
     /// LibraryModel.endedAtOwnQuestion): Unity's configuration window closed with Quit – The Forest
@@ -582,6 +972,21 @@ enum LaunchHealth {
         guard let ended = UserDefaults.standard.object(forKey: questionKey(game)) as? Date else { return false }
         return ended >= start
     }
+
+    /// The player chose "Back to Nightforge" on the curtain: Nightforge stopped watching that start (22.12.2026, REANIMAL: the way
+    /// was struck from Steam's log although the crash lay in the publisher's network part). The start is judged neither
+    /// as a success nor as a failure, whatever Steam's log says later.
+    static func leftForNightforge(_ game: GameID, at date: Date = Date()) {
+        UserDefaults.standard.set(date, forKey: leftKey(game))
+    }
+
+    /// Whether the player went back to Nightforge from the start of `start` on.
+    static func leftForNightforge(_ game: GameID, since start: Date) -> Bool {
+        guard let left = UserDefaults.standard.object(forKey: leftKey(game)) as? Date else { return false }
+        return left >= start
+    }
+
+    private static func leftKey(_ game: GameID) -> String { "launchHealth.leftForNightforge.\(game.key)" }
 
     private static func questionKey(_ game: GameID) -> String { "launchHealth.ownQuestion.\(game.key)" }
 
@@ -639,6 +1044,7 @@ enum LaunchHealth {
     /// the watch off.
     static func pictureShown(_ game: GameID, at date: Date = Date()) {
         UserDefaults.standard.set(date, forKey: pictureKey(game))
+        GameResolution.screenSeen(game)
     }
 
     /// Whether the curtain sank for the game since `start`.
@@ -661,13 +1067,45 @@ enum LaunchHealth {
 
     private static func pictureKey(_ game: GameID) -> String { "launchHealth.picture.\(game.key)" }
 
+    /// The picture of the start that began at `start` stands still (StillPicture.stands), or moves again. Kept like the
+    /// picture's own mark: Nightforge may be gone before the game is, and Steam's log only says how long that ran (`review`).
+    static func noteStill(_ game: GameID, _ stands: Bool, since start: Date, at date: Date = Date()) {
+        guard stands != stoodStill(game, since: start) else { return }
+        if stands { UserDefaults.standard.set(date, forKey: stillKey(game)) } else { UserDefaults.standard.removeObject(forKey: stillKey(game)) }
+    }
+
+    /// Whether the picture stood still when the start that began at `start` was last looked at.
+    static func stoodStill(_ game: GameID, since start: Date) -> Bool {
+        guard let still = UserDefaults.standard.object(forKey: stillKey(game)) as? Date else { return false }
+        return still >= start
+    }
+
+    private static func stillKey(_ game: GameID) -> String { "launchHealth.still.\(game.key)" }
+
     /// Looks at how the last unconfirmed start went when Nightforge wasn't there to watch it.
-    static func review(_ game: GameID, _ attempts: [LaunchAttempt], steamRoot: URL) {
+    /// `crashReportSince`: whether the game left a crash report since that start (`GameLog.crashReports`); it
+    /// is asked only where a way is about to be confirmed (`mayConfirm`). Nor does a picture that stood still when it was last
+    /// looked at confirm one (`stoodStill`), whoever saw the game's end.
+    static func review(_ game: GameID, _ attempts: [LaunchAttempt], steamRoot: URL, locked: Bool = false,
+                       crashReportSince: (Date) -> Bool = { _ in false }) {
         let state = load(game, attempts)
         guard !state.trusted, let started = state.startedAt else { return }
-        // Quit through Nightforge: the player's end, nothing against the way – and with a picture it ran (earlyEnd).
+        // Back to Nightforge from the curtain: Nightforge didn't watch this start, so it doesn't judge the way.
+        if leftForNightforge(game, since: started) { return }
+        let still = stoodStill(game, since: started)
+        // Quit through Nightforge: the player's end, nothing against the way – and with a picture that stood it ran (quitEnd),
+        // unless the game crashed meanwhile.
         if quitByPlayer(game, since: started) {
-            if showedPicture(game, since: started) { confirm(game, attempts) }
+            let showed = showedPicture(game, since: started)
+            let quit = quitEnd(showedPicture: showed, pictureFor: pictureStood(game, since: started, until: quitDate(game)),
+                               crashReport: showed && crashReportSince(started), standsStill: still,
+                               saidNotStarting: saidNotStarting(game, since: started))
+            if quit == .crashed || quit == .stoodStill, attempts.indices.contains(state.index) {
+                _ = endedBriefly(game, attempts, way: attempts[state.index].id, locked: locked, crashReport: quit == .crashed,
+                                 stillPicture: quit == .stoodStill && !state.counts)
+            } else if quit == .confirm {
+                confirm(game, attempts)
+            }
             return
         }
         guard !endedAtOwnQuestion(game, since: started), let appID = game.steamAppID,
@@ -677,13 +1115,17 @@ enum LaunchHealth {
         // Without Nightforge watching, Steam's log only says how long it ran (`drawingWindow`).
         if let shown = pictureDate(game, since: started) {
             if session.ended.timeIntervalSince(shown) < briefPicture, attempts.indices.contains(state.index) {
-                _ = endedBriefly(game, attempts, way: attempts[state.index].id)
-            } else if span >= drawingWindow {
-                confirm(game, attempts)
+                _ = endedBriefly(game, attempts, way: attempts[state.index].id, locked: locked)
+            } else if span >= drawingWindow, !still {
+                if crashReportSince(started), attempts.indices.contains(state.index) {
+                    _ = endedBriefly(game, attempts, way: attempts[state.index].id, locked: locked, crashReport: true)
+                } else {
+                    confirm(game, attempts)
+                }
             }
         } else if span < failureWindow {
-            _ = advance(game, attempts)
-        } else if span >= drawingWindow {
+            advance(game, attempts, locked: locked)
+        } else if span >= drawingWindow, !crashReportSince(started) {
             confirm(game, attempts)
         }
     }
@@ -817,7 +1259,9 @@ enum LearnedFixes {
 /// having ended – and only one seen in a list asked for just now. A look without an answer (no list, or
 /// an old one from before the start that doesn't know the game: GameProcesses.Presence) counts for
 /// neither side; a watch that gets none for long says `unknown`, which learns nothing – not that the
-/// game ended, which would start it again another way, nor that it survived.
+/// game ended, which would start it again another way, nor that it survived. Steam's setup in the game's
+/// folder (SteamSetup) is neither: the game waits for it, and its time isn't the game's – the failure
+/// window counts without it, up to `SteamSetup.patience`.
 struct FirstSecondsWatch {
     enum Verdict: Equatable { case survived, ended, unknown }
 
@@ -829,14 +1273,17 @@ struct FirstSecondsWatch {
     private var absent = 0
     private var silent = 0
     private var sawRunning = false
+    /// Looks at Steam's setup with no process of the game's (a look a second).
+    private var setupLooks = 0
 
     /// Looks in a row at an absent game so far.
     var absentLooks: Int { absent }
 
-    /// Whether the watch goes on `elapsed` seconds in: for the failure window, and beyond it for an
-    /// absence that has begun and isn't over yet.
+    /// Whether the watch goes on `elapsed` seconds in: for the failure window – without the setup's time – and beyond it
+    /// for an absence that has begun and isn't over yet.
     func continues(after elapsed: TimeInterval) -> Bool {
-        elapsed < LaunchHealth.failureWindow || (absent > 0 && absent < Self.goneLooks)
+        let setup = min(TimeInterval(setupLooks), SteamSetup.patience)
+        return elapsed - setup < LaunchHealth.failureWindow || (absent > 0 && absent < Self.goneLooks)
     }
 
     /// Takes a look; the verdict when it settles the watch.
@@ -846,6 +1293,10 @@ struct FirstSecondsWatch {
             absent = 0
             silent = 0
             sawRunning = true
+        case .settingUp:
+            absent = 0
+            silent = 0
+            setupLooks += 1
         case .gone:
             absent += 1
             silent = 0

@@ -6,6 +6,7 @@ struct LauncherPage: View {
     /// In the first start the page leads on to the library check.
     var firstStart = false
     @EnvironmentObject private var model: LibraryModel
+    @Environment(\.consoleMetrics) private var console
 
     var body: some View {
         if firstStart {
@@ -14,7 +15,7 @@ struct LauncherPage: View {
             GeometryReader { geo in
                 ScrollView(.vertical) {
                     content
-                        .padding(.horizontal, Theme.gutter)
+                        .padding(.horizontal, console?.side ?? Theme.gutter)
                         .frame(maxWidth: .infinity, minHeight: geo.size.height, alignment: .leading)
                 }
                 .scrollBounceBehavior(.basedOnSize)
@@ -30,12 +31,14 @@ struct LauncherPage: View {
                         .displayFont(36)
                         .foregroundStyle(Theme.ink)
                         .accessibilityAddTraits(.isHeader)
-                    Text(L10n.t("Choose where you sign in. After that, the launchers stay in the background and all your games are in one library."))
-                        .font(size: 15)
-                        .lineSpacing(4)
-                        .foregroundStyle(Theme.muted)
-                        .frame(maxWidth: 560, alignment: .leading)
-                        .fixedSize(horizontal: false, vertical: true)
+                    if firstStart {  // whoever comes back knows it; the cards say how each one stands
+                        Text(L10n.t("Choose where you sign in. After that, the launchers stay in the background and all your games are in one library."))
+                            .font(size: 15)
+                            .lineSpacing(4)
+                            .foregroundStyle(Theme.muted)
+                            .frame(maxWidth: 560, alignment: .leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 Spacer(minLength: 0)
                 if firstStart {
@@ -60,6 +63,9 @@ private struct LauncherCard: View {
     let state: LauncherState
     @EnvironmentObject private var model: LibraryModel
     @ObservedObject private var focus = PadFocus.shared
+
+    private static let radius: CGFloat = 24
+    private static var shape: RoundedRectangle { RoundedRectangle(cornerRadius: radius, style: .continuous) }
 
     private var padID: String { LauncherState.cardID(state.provider) }
     private var lit: Bool { focus.focused == padID }
@@ -88,22 +94,21 @@ private struct LauncherCard: View {
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
             button
+            BattleNetInstallButton(state: state)
         }
         .padding(24)
         .frame(maxWidth: .infinity, minHeight: 340, maxHeight: .infinity, alignment: .topLeading)
         .background {
             // The glow belongs to the card's shape: on the stack it would light every word too.
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(LinearGradient(colors: [Theme.slate, Theme.night], startPoint: .top, endPoint: .bottom))
-                .shadow(color: lit ? Theme.sodium.opacity(0.5) : .clear, radius: 8)
+            GlassBackground(glass: .thick, shape: Self.shape)
+                .shadow(color: lit ? Theme.sodium.opacity(0.4) : .clear, radius: 8)
         }
         .overlay {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(lit ? Theme.sodium : Theme.ink.opacity(0.08), lineWidth: 3)
+            if lit { Self.shape.strokeBorder(Theme.sodium, lineWidth: 3) }
         }
-        .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .contentShape(Self.shape)
         .onHover { if $0 { focus.focus(padID) } }
-        .padFocus(padID, cornerRadius: 10, ring: false, activate: act)
+        .padFocus(padID, cornerRadius: Self.radius, ring: false, activate: act)
         .animation(.easeOut(duration: 0.12), value: lit)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(state.provider.label)
@@ -151,173 +156,9 @@ private struct LauncherTile: View {
             .displayFont(font)
             .foregroundStyle(tint)
             .frame(width: size, height: size)
-            .background(Theme.night, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(tint, lineWidth: 2))
+            .background(Theme.night.opacity(0.6), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(tint, lineWidth: 2))
             .accessibilityHidden(true)
-    }
-}
-
-/// "Launchers 3/4" in the top bar: it opens the small menu, and is lit while that's open.
-struct LauncherPill: View {
-    @EnvironmentObject private var model: LibraryModel
-
-    private func toggle() {
-        model.launcherMenuOpen ? model.closeLauncherMenu() : model.openLauncherMenu()
-    }
-
-    var body: some View {
-        let open = model.launcherMenuOpen
-        Button(action: toggle) {
-            Text(L10n.t("Launchers %ld/%ld", model.signedInLaunchers, model.launchers.count))
-                .monospacedDigit()
-                .lineLimit(1)
-                .fixedSize()
-                .font(size: 13, weight: .semibold)
-                .foregroundStyle(open ? Theme.night : Theme.ink)
-                .padding(.horizontal, 14)
-                .frame(height: 34)
-        }
-        .buttonStyle(GlassButtonStyle(glass: open ? .tinted(Theme.sodium) : .regular, shape: Capsule(), fadesWhenDisabled: false))
-        .padFocus("top.launchers", cornerRadius: 17, activate: { model.openLauncherMenu(byPad: true) })
-        .help(L10n.t("Your launchers (M)"))
-    }
-}
-
-/// The small menu at the top right, for quick access. A solid card, not glass: it may lie over the
-/// library for a while, and blurs nothing behind it.
-struct LauncherMenu: View {
-    @EnvironmentObject private var model: LibraryModel
-    @Environment(\.textScale) private var textScale
-
-    var body: some View {
-        VStack(spacing: 8) {
-            ForEach(model.launchers) { LauncherRow(state: $0) }
-            let power = PowerMenu.entries(gameOn: model.gameOnScreen, downloading: model.downloadStanding.rulesOutSleep(listed: !model.downloads.isEmpty))
-            // Console mode, two presses away with the pad: on with a controller in hand, off whenever it's on.
-            let console = !model.gameOnScreen && (model.consoleMode || model.controllerConnected)
-            if !power.isEmpty || console {
-                Rectangle().fill(Theme.ink.opacity(0.1)).frame(height: 1).padding(.vertical, 2)
-            }
-            if console { ConsoleModeRow() }
-            ForEach(power) { PowerRow(entry: $0) }
-        }
-        .padding(16)
-        .frame(width: 400 * textScale)
-        .background(Theme.slate.opacity(0.97), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(Theme.ink.opacity(0.1))
-        }
-        .shadow(color: .black.opacity(0.55), radius: 22, y: 12)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(L10n.t("Launchers"))
-    }
-}
-
-/// Console mode from the small menu (ConsoleMode): "Leave Console Mode" while it's on, "Console Mode" otherwise.
-private struct ConsoleModeRow: View {
-    @EnvironmentObject private var model: LibraryModel
-
-    private func act() {
-        model.closeLauncherMenu()
-        model.setConsoleMode(!model.consoleMode, by: "the small menu")
-    }
-
-    var body: some View {
-        Button(action: act) {
-            HStack(spacing: 12) {
-                Image(systemName: model.consoleMode ? "arrow.down.right.and.arrow.up.left" : "gamecontroller")
-                    .font(size: 16, weight: .semibold, scales: false)
-                    .foregroundStyle(Theme.ink)
-                    .frame(width: 44)
-                Text(model.consoleMode ? L10n.t("Leave Console Mode") : L10n.t("Console Mode"))
-                    .font(size: 15, weight: .semibold)
-                    .foregroundStyle(Theme.ink)
-                Spacer(minLength: 0)
-            }
-            .padding(8)
-            .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
-            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .padFocus("menu.consoleMode", cornerRadius: 10, activate: act)
-    }
-}
-
-/// The end of the evening with the pad, under the stores. It asks first.
-private struct PowerRow: View {
-    let entry: PowerMenu.Entry
-    @EnvironmentObject private var model: LibraryModel
-
-    private func act() { model.askPower(entry) }
-
-    var body: some View {
-        Button(action: act) {
-            HStack(spacing: 12) {
-                Image(systemName: entry == .sleepMac ? "moon" : "power")
-                    .font(size: 16, weight: .semibold, scales: false)
-                    .foregroundStyle(entry == .sleepMac ? Theme.sodium : Theme.ink)
-                    .frame(width: 44)
-                Text(entry == .sleepMac ? L10n.t("Put the Mac to sleep") : L10n.t("Quit Nightforge"))
-                    .font(size: 15, weight: .semibold)
-                    .foregroundStyle(Theme.ink)
-                Spacer(minLength: 0)
-            }
-            .padding(8)
-            .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
-            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .padFocus(entry == .sleepMac ? "menu.sleep" : "menu.quit", cornerRadius: 10, activate: act)
-    }
-}
-
-private struct LauncherRow: View {
-    let state: LauncherState
-    @EnvironmentObject private var model: LibraryModel
-
-    /// A store to sign in to does that; a signed-in one leads to its card.
-    private func act() {
-        if let action = state.quickAction {
-            model.perform(action, on: state.provider)
-        } else if state.isSignedIn {
-            model.showLauncher(state.provider)
-        }
-    }
-
-    var body: some View {
-        Button(action: act) {
-            HStack(spacing: 12) {
-                LauncherTile(state: state, size: 44, font: 18)
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(state.provider.label)
-                        .font(size: 15, weight: .semibold)
-                        .foregroundStyle(Theme.ink)
-                    Text(state.menuStatus)
-                        .font(size: 12, weight: .medium)
-                        .foregroundStyle(Theme.muted)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 0)
-                if let action = state.quickAction {
-                    Text(state.shortLabel(action))
-                        .lineLimit(1)
-                        .fixedSize()
-                        .font(size: 13, weight: .semibold)
-                        .foregroundStyle(Theme.ink)
-                        .padding(.horizontal, 14)
-                        .frame(height: 34)
-                        .background(Theme.ink.opacity(0.12), in: Capsule())
-                }
-            }
-            .padding(8)
-            .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
-            .background(state.quickAction != nil ? Theme.ink.opacity(0.06) : .clear,
-                        in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .padFocus(LauncherState.rowID(state.provider), cornerRadius: 10, activate: act)
     }
 }
 
@@ -333,7 +174,6 @@ struct LauncherHints: View {
     var body: some View {
         let pad = model.padSymbols
         let controller = model.controllerConnected
-        Hint(controller ? .pad(pad.stick) : .key("← →"), text: L10n.t("Choose launcher"))
         if let selected, let action = selected.action {
             Hint(controller ? .pad(pad.confirm) : .key("↵"), text: selected.shortLabel(action))
         }

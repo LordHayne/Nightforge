@@ -75,6 +75,18 @@ Spalte **Stand**:
 | Dishonored | Epic | WineD3D (Unreal 3) | gut | Bild in 5 von 5, Ø 105 FPS. | – | LAEUFT:24, TODO:163 |
 | Batman: Arkham Asylum | Steam | WineD3D (Unreal 3) | Mängel | Bild in 3 von 3, Ø 48 FPS, aber 156 s bis zum Bild. | Die Wartezeit klären | LAEUFT:21, TODO:1418-1424, TODO:301-303 |
 
+### Nachtrag 13.12.2026: Nacht-Runde mit dem Testbau 0.4
+
+Aus dem Protokoll der Nacht gelesen (lokal, nicht im Repo), die Wege von Thomas bestätigt. Diese Zeilen sind Belege für
+`tests/StartGuessTest` (docs/ENTWURF-SMARTER-START.md).
+
+| Spiel | Store | Weg | Zustand | Befund |
+|---|---|---|---|---|
+| Dead Island 2 | Epic | DXMT `-dx11` | läuft | Zwei Starts auf `dxmt -dx11` mit Bild. Auf D3DMetal zwei von zwei Abstürze rund 21 s nach dem Bild, das schwarze Fenster blieb, und Nightforge zählte den Weg als bestätigt (Entwurf § 3.3). Unreal 4.25. |
+| Deliver Us Mars | Epic | D3DMetal | läuft, Mängel | Bild auf D3DMetal (Weg aus dem Sortenlernen, Unreal 4.27). Zwischen zwei Ladebildschirmen war die Bibliothek zu sehen. Es ruckelt. MetalFX blieb aus, weil „Automatisch“ es nur mit Retina einschaltet. |
+| Far Cry 3 | Steam | – | startet nicht | Kein Bild auf DXMT, DXVK und D3DMetal, WineD3D kam nie an die Reihe. Nach dem Spielstart wartet es auf Ubisoft Connect, dessen Fenster kein Direct3D-9-Gerät bekommt (Entwurf § 4). 32 Bit. |
+| Counter-Strike 2 | Steam | D3DMetal | Bild, Spiel nicht geprüft | DXMT und DXVK enden ohne Fenster, bei DXVK liegt ein Absturzbericht neben `cs2.exe`. D3DMetal zeigt das Bild. Bekommt die Anti-Cheat-Markierung (Thomas, 12.12.). |
+
 ### Mac-Versionen (laufen ohne Grafikweg)
 
 | Spiel | Store | Stand | Befund | Nächster Schritt | Quelle |

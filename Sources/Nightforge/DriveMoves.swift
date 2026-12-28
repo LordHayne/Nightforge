@@ -166,21 +166,23 @@ extension LibraryModel {
         move?.progress.cancel()
     }
 
-    /// A start or download that has to wait for the move under way: the game itself, or one whose
-    /// Steam is stopped meanwhile. Says so.
-    func waitsForMove(_ game: Game) -> Bool {
-        guard let move else { return false }
-        let moving = move.game
+    /// A start or download the move under way is in the way of: the game itself, or one whose Steam is stopped
+    /// meanwhile. For views, which only ask.
+    func heldByMove(_ game: Game) -> Bool {
+        guard let moving = move?.game else { return false }
         // legendary notes the moved game's place at the end and installs one thing at a time.
-        let waits = game.holds(moving.id)
+        return game.holds(moving.id)
             || moving.provider == .steam && game.provider == .steam && game.platform == moving.platform
             || moving.provider == .epic && game.provider == .epic && !game.isInstalled
-        if waits {
-            Toasts.shared.show(game.holds(moving.id) ? L10n.t("%@ is moving – it plays once it's in its new place.", moving.name)
-                               : moving.provider == .steam ? L10n.t("Steam is closed while %@ moves – a moment, please.", moving.name)
-                               : L10n.t("%@ is moving – the download starts once it's done.", moving.name))
-        }
-        return waits
+    }
+
+    /// The same for a press, which hears why nothing happens. Nothing is kept for later: it's the player's to press again.
+    func waitsForMove(_ game: Game) -> Bool {
+        guard heldByMove(game), let moving = move?.game else { return false }
+        Toasts.shared.show(game.holds(moving.id) ? L10n.t("%@ is still being moved. You can play it once that's done.", moving.name)
+                           : moving.provider == .steam ? L10n.t("Steam is closed while %@ moves – a moment, please.", moving.name)
+                           : L10n.t("%@ is still being moved. You can download once that's done.", moving.name))
+        return true
     }
 
     private func performMove(_ game: Game, to target: MoveTarget, progress: CopyProgress) async throws -> [URL] {
@@ -194,7 +196,7 @@ extension LibraryModel {
             return try await GameMover.moveEpicGame(folder: game.installDir, to: base, installedJSON: installed, progress: progress) { arguments in
                 let result = try await Legendary.run(arguments, program: program)
                 guard result.status == 0 else {
-                    throw EpicError.failed(result.error ?? L10n.t("legendary stopped (code %d)", result.status))
+                    throw EpicError.failed(Legendary.spoken(result.error, code: result.status))
                 }
             }
         case (.gog, _):
@@ -232,7 +234,7 @@ extension LibraryModel {
         default:
             guard let wine = await Engine.installedWine() else { throw DriveError.steamStarted }
             let wasRunning = Engine.isSteamRunning
-            try await Engine.stopSteam(wine, endWait: Engine.filesEndWait, leftovers: true)
+            try await Engine.stopSteam(wine, endWait: Engine.filesEndWait, leftovers: true, reason: "a game moves to another drive")
             do {
                 // Asked a few times: a Steam a moment from its end is still listed (Engine.steamStillThere).
                 if let still = await Engine.steamStillThere() { throw still }
@@ -250,10 +252,10 @@ extension LibraryModel {
                                                              from: game.installDir.deletingLastPathComponent().deletingLastPathComponent(),
                                                              to: destination, steamRoot: Engine.steamRoot, bottle: Engine.bottle,
                                                              progress: progress) { Engine.steamMayBeRunning }
-                if wasRunning { try? await Engine.restartSteamInBackground(wine) }
+                if wasRunning { try? await Engine.restartSteamInBackground(wine, reason: "a game move to another drive ended") }
                 return left
             } catch {
-                if wasRunning { try? await Engine.restartSteamInBackground(wine) }
+                if wasRunning { try? await Engine.restartSteamInBackground(wine, reason: "a game move to another drive failed") }
                 throw error
             }
         }
@@ -292,12 +294,22 @@ extension LibraryModel {
 
     // MARK: - Drives plugged in and out
 
+    private func clearUnfinishedMoves(on drives: [URL?]) {
+        guard move == nil, !TestGuard.testProgram else { return }
+        let now = Date()
+        Task.detached(priority: .background) {
+            let gone = GameMover.clearLeftovers(in: drives.flatMap(GameMover.places), before: now)
+            if !gone.isEmpty { GameLog.note("Unfinished copies of a move taken away: \(gone.joined(separator: ", "))") }
+        }
+    }
+
     /// A drive plugged in or out: the games on it can play again, or say to plug it in. Nightforge's
     /// Windows Steam looks at its libraries when it starts, so it starts again once nothing runs –
     /// for a drive with games for it, in a library its list has. A library the list doesn't have (a
     /// fresh Nightforge, a drive from another Mac) is taken over with its games, as are Epic's and
     /// GOG's there (DriveTakeover), which sees to Steam's restart itself.
     func watchDrives() {
+        clearUnfinishedMoves(on: ExternalDrive.connected().map(\.url) + [nil])
         let center = NSWorkspace.shared.notificationCenter
         for name in [NSWorkspace.didMountNotification, NSWorkspace.didUnmountNotification] {
             _ = center.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
@@ -306,7 +318,9 @@ extension LibraryModel {
                     guard let self else { return }
                     self.reload(quiet: true)
                     guard name == NSWorkspace.didMountNotification, let volume else { return }
+                    self.clearUnfinishedMoves(on: [volume])
                     DriveTakeover.shared.ask()
+                    DriveHints.shared.pluggedIn(volume, model: self)
                     let steamapps = DriveLibrary.windowsSteam(on: volume).appendingPathComponent("steamapps", isDirectory: true)
                     if Engine.isSteamRunning, self.move == nil, !SteamLibraries.installedApps(in: steamapps).isEmpty,
                        Self.listHas(steamapps, in: LibraryScanner.libraryFolders(steamRoot: Engine.steamRoot, bottle: Engine.bottle)) {
@@ -331,7 +345,7 @@ extension SteamStore {
             guard !context.busy else {
                 throw DriveError.busy(L10n.t("Steam restarts to set up %@ – quit the game first, then download again.", drive.lastPathComponent))
             }
-            try await Engine.stopSteam(wine, endWait: Engine.filesEndWait, leftovers: true)
+            try await Engine.stopSteam(wine, endWait: Engine.filesEndWait, leftovers: true, reason: "a drive's library is added for a download")
             if let still = await Engine.steamStillThere() { throw still }
             try await Engine.offMain {
                 try SteamLibraries.ensure(library: library, path: DriveLibrary.windowsPath(of: library), steamRoot: Engine.steamRoot,
@@ -343,7 +357,7 @@ extension SteamStore {
         if context.busy {
             restartWhenIdle = true
         } else {
-            try await Engine.restartSteamInBackground(wine)
+            try await Engine.restartSteamInBackground(wine, reason: "a download was requested for a game on a drive")
         }
     }
 }

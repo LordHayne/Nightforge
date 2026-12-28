@@ -14,9 +14,15 @@ struct EpicGame: Codable, Equatable {
     var logo: URL?
     /// Epic keeps its saves in the cloud.
     var cloudSaves = false
+    /// Epic's "CanRunOffline" for it (legendary lists it under customAttributes); nil when Epic doesn't say, and in a
+    /// library.json from before it was kept.
+    var canRunOffline: Bool?
     /// Add-ons (DLCs) the player owns for it that come as files – they download with the game.
     /// Missing in a library.json from before add-ons were kept.
     var dlcs: [EpicDLC]?
+    /// The launcher that runs it when Epic only sells it (Ubisoft Connect, EA app); nil for a game Epic runs, and in a
+    /// library.json from before it was kept. Such a game is shown, never downloaded or started.
+    var managedBy: OtherLauncher?
 }
 
 /// An add-on the player owns for a game; legendary installs it into the game's folder.
@@ -33,7 +39,8 @@ struct EpicLibrary: Codable, Equatable {
 
     /// `legendary list --json`: one object per game with its catalog data under "metadata". Games
     /// another launcher runs (EA app, Ubisoft Connect), programs (Discord: "software", no "games")
-    /// and extras that aren't a game of their own ("digitalextras") are left out. Each game's "dlcs"
+    /// and extras that aren't a game of their own ("digitalextras") are left out. Games another launcher runs (EA app,
+    /// Ubisoft Connect) stay, with `managedBy`. Each game's "dlcs"
     /// are the add-ons the player owns that have files (legendary lists only those); extras like
     /// soundtracks and art books aren't part of the game and stay out there too.
     static func games(fromList json: Data) -> [EpicGame]? {
@@ -45,7 +52,6 @@ struct EpicLibrary: Codable, Equatable {
             let metadata = item["metadata"] as? [String: Any] ?? [:]
             let attributes = metadata["customAttributes"] as? [String: Any] ?? [:]
             func attribute(_ name: String) -> String? { (attributes[name] as? [String: Any])?["value"] as? String }
-            if attribute("ThirdPartyManagedApp") != nil || attribute("ThirdPartyManagedProvider") != nil { return nil }
             let categories = Set((metadata["categories"] as? [[String: Any]] ?? []).compactMap { $0["path"] as? String })
             if !categories.isEmpty && (!categories.contains("games") || categories.contains("digitalextras")) { return nil }
             let images = (metadata["keyImages"] as? [[String: Any]] ?? []).reduce(into: [String: URL]()) { found, image in
@@ -55,12 +61,14 @@ struct EpicLibrary: Codable, Equatable {
             }
             var game = EpicGame(appName: appName, title: title)
             game.namespace = metadata["namespace"] as? String ?? ""
+            game.managedBy = OtherLauncher.from(app: attribute("ThirdPartyManagedApp"), provider: attribute("ThirdPartyManagedProvider"))
             let folder = attribute("FolderName") ?? appName
             game.folder = Self.isFolderName(folder) ? folder : appName
             game.cover = images["DieselGameBoxTall"] ?? images["OfferImageTall"]
             game.hero = images["DieselGameBox"] ?? images["OfferImageWide"]
             game.logo = images["DieselGameBoxLogo"]
             game.cloudSaves = attribute("CloudSaveFolder") != nil
+            game.canRunOffline = attribute("CanRunOffline").map { $0.lowercased() == "true" }
             game.dlcs = (item["dlcs"] as? [[String: Any]] ?? []).compactMap { dlc in
                 guard let appName = dlc["app_name"] as? String, GameID.isPlain(appName),
                       let title = dlc["app_title"] as? String, !title.isEmpty else { return nil }
@@ -70,6 +78,16 @@ struct EpicLibrary: Codable, Equatable {
             }
             return game
         }
+    }
+
+    /// Whether an "online only" anti-cheat entry (the game's anti-cheat only runs against its servers) stops an Epic
+    /// game: when Epic itself says the game doesn't run offline, as Steam's rule does (`Library.markAntiCheat`).
+    /// `installed`: what legendary says of the installed game (nil: not installed), `listed`: Epic's attribute in
+    /// the library list. Nothing known: no block, as before.
+    static func onlineOnlyBlocks(installed: Bool?, listed: Bool?) -> Bool {
+        if let installed { return !installed }
+        if let listed { return !listed }
+        return false
     }
 
     /// A folder legendary may create under the games folder: one level, no way out of it.
@@ -100,6 +118,35 @@ struct EpicInstall: Equatable {
             result[appName] = install
         }
         return result
+    }
+
+    /// Where the game's saves are, as legendary noted it at its first sync (`save_path`, with every variable filled
+    /// in); nil until then. Read from legendary's own list: working it out anew would take the account.
+    static func saveFolder(of appName: String, fromJSON json: Data) -> URL? {
+        guard let items = try? JSONSerialization.jsonObject(with: json) as? [String: [String: Any]],
+              let path = items[appName]?["save_path"] as? String, path.hasPrefix("/"), path != "/",
+              !path.contains("{"), !path.contains("%")
+        else { return nil }
+        return URL(fileURLWithPath: path, isDirectory: true)
+    }
+
+    /// Where the saves of a game that keeps them in its own folder are since the game was moved to another drive: `legendary
+    /// move` notes the game's new folder and leaves `save_path` at the old one (0.21.1: cli.py, move), so every sync went on
+    /// there – the cloud's saves came into a folder the game no longer reads, and its new ones never went up. nil when the
+    /// noted folder is the right one: in the game's folder, or not in one of Nightforge's folders for Epic games (`mac`: the
+    /// Mac's; on a drive DriveLibrary.epic).
+    static func movedSaveFolder(of appName: String, fromJSON json: Data, mac: URL = Legendary.gamesDir) -> URL? {
+        guard let noted = saveFolder(of: appName, fromJSON: json)?.standardizedFileURL.pathComponents,
+              let game = all(fromJSON: json)[appName]?.path.standardizedFileURL, !noted.starts(with: game.pathComponents) else { return nil }
+        let drive = DriveLibrary.epic(on: URL(fileURLWithPath: "/", isDirectory: true)).pathComponents.dropFirst()
+        for index in noted.indices.dropFirst() where noted[index] == game.lastPathComponent {
+            let base = noted[..<index]
+            // The noted path has its links followed (legendary's realpath).
+            guard base.elementsEqual(mac.standardizedFileURL.pathComponents) || base.elementsEqual(mac.resolvingSymlinksInPath().pathComponents)
+                || base.first == "/" && base.dropFirst().first == "Volumes" && base.suffix(drive.count).elementsEqual(drive) else { continue }
+            return noted[(index + 1)...].reduce(game) { $0.appendingPathComponent($1, isDirectory: true) }
+        }
+        return nil
     }
 
     /// The version of everything installed, add-ons included.
@@ -172,6 +219,12 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
     /// that's done stays until its game's whole download is, which shows as one. They carry on after
     /// Nightforge was quit or the Mac restarted.
     private var wanted: [String] = []
+    /// After a lost connection: nothing starts for a while.
+    private var hold = DownloadHold()
+    /// Signing out: a download that is stopped now waits, it hasn't failed, and the next one doesn't start.
+    private var leaving = false
+    /// The Mac has a network; the test says it itself.
+    var online: () -> Bool = { NetworkCost.shared.isOnline }
     /// Where a download goes when it isn't the Mac: the "Epic Games" folder on a drive, by app name.
     private var destinations: [String: String] = [:]
     /// Each add-on's game, by app name.
@@ -180,11 +233,16 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
     /// Sizes of games not on the Mac yet, by app name, and the newest build of each (assets.json).
     private var sizes: [String: EpicSize] = [:]
     private var latest: [String: String] = [:]
+    /// What installed games take on the disk, by app name, counted once per build (`measureInstalls`).
+    private var measured: [String: EpicSize] = [:]
+    private var measuring = false
     /// Sizes being asked for, and when asking last failed (offline): not again for a few minutes.
     private var sizing: [String: Task<EpicSize?, Never>] = [:]
     private var sizeFailed: [String: Date] = [:]
     /// Anti-cheat by catalog namespace (profiles.json "epic.<namespace>").
     private var antiCheat: [String: AntiCheatBlock] = [:]
+    /// GeForce Now ids of games the profiles know under another store's ID, found by title (`GeforceNowTitles`).
+    private var geforceTitles: [(name: String, geforceNow: String)] = []
     private var loadedFromDisk = false
     private let profiles: ProfileStore
 
@@ -198,6 +256,7 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
     private static var wantedFile: URL { folder.appendingPathComponent("downloads.json") }
     private static var playTimeFile: URL { folder.appendingPathComponent("playtime.json") }
     private static var sizesFile: URL { folder.appendingPathComponent("sizes.json") }
+    private static var measuredFile: URL { folder.appendingPathComponent("measured.json") }
     private static var destinationsFile: URL { folder.appendingPathComponent("destinations.json") }
     private static var userFile: URL { Legendary.configDir.appendingPathComponent("user.json") }
     /// The player connected Epic (until they disconnect). Kept apart from legendary's sign-in, which
@@ -237,6 +296,9 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
         if let data = try? Data(contentsOf: Self.sizesFile), let stored = try? decoder.decode([String: EpicSize].self, from: data) {
             sizes = stored
         }
+        if let data = try? Data(contentsOf: Self.measuredFile), let stored = try? decoder.decode([String: EpicSize].self, from: data) {
+            measured = stored
+        }
         if let data = try? Data(contentsOf: Self.destinationsFile), let stored = try? decoder.decode([String: String].self, from: data) {
             destinations = stored
         }
@@ -249,7 +311,23 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
 
     /// legendary has something to do or in line: it installs one thing at a time, and moving a game
     /// (legendary notes the new place) waits for it.
-    var isBusy: Bool { !downloads.isEmpty || !starting.isEmpty || !updates.isEmpty || updatingGame != nil || adopting || !wanted.isEmpty }
+    var isBusy: Bool {
+        !downloads.isEmpty || !starting.isEmpty || !updates.isEmpty || updatingGame != nil || adopting
+            || wanted.contains { DownloadLine.holdsUp(wait(for: $0)) }
+    }
+
+    /// Why the download of `appName` can't go on now; nil when it can.
+    private func wait(for appName: String) -> DownloadLine.Wait? {
+        DownloadLine.wait(signedIn: isConnected && isSignedIn && !leaving, online: online(), held: hold.holds(at: Date()), folder: base(for: appName))
+    }
+
+    /// What each game in line waits for, its turn included. `running`: what an earlier Nightforge's legendary downloads.
+    private func waits(running: Set<String>) -> [String: DownloadLine.Wait] {
+        let loading = Set((running.union(downloads.keys).union(starting)).map { game(ofAddOn: $0) ?? $0 })
+        let line = wanted.filter { game(ofAddOn: $0) == nil && !managedElsewhere($0) }.map { DownloadLine.Place(id: $0, wait: wait(for: $0)) }
+        let busy = !updates.isEmpty || updatingGame != nil || adopting
+        return line.reduce(into: [:]) { $0[$1.id] = DownloadLine.standing($1.id, in: line, loading: loading, busy: busy) }
+    }
 
     private func save<T: Encodable>(_ value: T, to file: URL) {
         try? FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
@@ -258,28 +336,37 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
 
     // MARK: - Library
 
+    /// Epic's store, behind the switch `epicStoreSearch` (`EpicSearch`).
+    func search(_ term: String) async -> [StoreHit] {
+        await EpicSearch.shared.search(term)
+    }
+
     func library() async -> [Game] {
         loadFromDisk()
         guard isConnected else { return [] }
         antiCheat = await profiles.epicAntiCheatBlocks()
+        geforceTitles = await profiles.geforceNowTitles()
         let config = Legendary.configDir
-        let (installed, versions, latest) = await Engine.offMain {
+        let (found, versions, latest) = await Engine.offMain {
             let installedJSON = (try? Data(contentsOf: config.appendingPathComponent("installed.json"))) ?? Data()
             return (EpicInstall.all(fromJSON: installedJSON), EpicInstall.versions(fromJSON: installedJSON),
                     EpicInstall.latestVersions(fromAssets: (try? Data(contentsOf: config.appendingPathComponent("assets.json"))) ?? Data()))
         }
         self.latest = latest
+        let installed = found.mapValues { Self.sized($0, measured: measured) }
+        measureInstalls(found)
         let running = await Engine.offMain { Self.runningDownloads() }
         carryOn(versions: versions, running: running)
         let wanted = self.wanted
         let progress = await Engine.offMain {
             Dictionary(wanted.map { ($0, Legendary.progress(inLog: Self.logText(for: $0))) }, uniquingKeysWith: { first, _ in first })
         }
+        let waits = waits(running: running ?? [])
         var games: [Game] = []
         var listed = Set<String>()
         for entry in catalog.games {
             listed.insert(entry.appName)
-            games.append(game(entry, install: installed[entry.appName], versions: versions, progress: progress))
+            games.append(game(entry, install: installed[entry.appName], versions: versions, progress: progress, wait: waits[entry.appName]))
         }
         // Installed but not in the list Nightforge has (it was never loaded here): still there.
         for (appName, install) in installed where !listed.contains(appName) {
@@ -289,12 +376,47 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
         return games
     }
 
+    /// legendary notes as a game's size what its last update added: Hogwarts Legacy stood at 0 after one, its 77 GB counted
+    /// as "Other" and a move to another drive took it for nothing (23.12.2026). So the folder itself says, once per build.
+    nonisolated static func sized(_ install: EpicInstall, measured: [String: EpicSize]) -> EpicInstall {
+        guard let size = measured[install.appName], size.version == install.version, size.install > 0 else { return install }
+        var install = install
+        install.size = size.install
+        return install
+    }
+
+    /// The installs whose build hasn't been counted yet.
+    nonisolated static func unmeasured(_ installs: [String: EpicInstall], measured: [String: EpicSize]) -> [EpicInstall] {
+        installs.values.filter { measured[$0.appName]?.version != $0.version }.sorted { $0.appName < $1.appName }
+    }
+
+    /// Counts them in the background, one after the other; a folder on a drive that isn't plugged in waits for it.
+    private func measureInstalls(_ installs: [String: EpicInstall]) {
+        let open = Self.unmeasured(installs, measured: measured)
+        guard !measuring, !open.isEmpty, updates.isEmpty, downloads.isEmpty else { return }
+        measuring = true
+        Task {
+            defer { measuring = false }
+            var counted = false
+            for install in open {
+                let bytes = await Task.detached(priority: .utility) { LibraryScanner.folderSize(install.path) }.value
+                guard bytes > 0 else { continue }
+                measured[install.appName] = EpicSize(version: install.version, download: 0, install: bytes)
+                counted = true
+            }
+            guard counted else { return }
+            save(measured, to: Self.measuredFile)
+            changed()
+        }
+    }
+
     private func game(_ entry: EpicGame, install: EpicInstall?, versions: [String: String],
-                      progress: [String: Legendary.Progress]) -> Game {
+                      progress: [String: Legendary.Progress], wait: DownloadLine.Wait? = nil) -> Game {
         let folder = install?.path ?? base(for: entry.appName).appendingPathComponent(entry.folder, isDirectory: true)
         let addOns = entry.dlcs ?? []
         // The game and its add-ons download as one, one part after the other.
-        let names = ([entry.appName] + addOns.map(\.appName)).filter(wanted.contains)
+        // (A game another launcher runs never downloads here, whatever an old downloads.json says.)
+        let names = entry.managedBy != nil ? [] : ([entry.appName] + addOns.map(\.appName)).filter(wanted.contains)
         let parts = names.map { part in
             JobPart(done: versions[part] != nil || progress[part]?.finished == true || isEmptyAddOn(part),
                     progress: progress[part], size: knownSize(part)?.download)
@@ -312,9 +434,12 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
         game.addOns = addOns.map(\.title)
         if isDownloading {
             game.install = .downloading(job.fraction)
+            game.downloadWait = wait
+            game.downloadPaused = wait != nil && wait != .turn
             // What it takes on disk once it's down: legendary's install size, else what Epic said before.
             let unpacked = names.map { progress[$0]?.installSize ?? knownSize($0)?.install ?? (isEmptyAddOn($0) ? 0 : nil) }
             if !unpacked.contains(nil) { game.installedSize = unpacked.reduce(0) { $0 + ($1 ?? 0) } }
+            (game.fetched, game.unpacked) = Self.jobBytes(parts)
         } else if let install {
             game.install = .installed
             game.onlineOnly = !install.canRunOffline  // Epic's own say on offline play
@@ -326,7 +451,13 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
             game.install = .notInstalled
             game.downloadSize = known?.download
         }
-        if let block = antiCheat[entry.namespace], !block.onlineOnly { game.antiCheatBlock = block }
+        if let launcher = entry.managedBy {
+            game.antiCheatBlock = .other(launcher, geforceNow: antiCheat[entry.namespace]?.geforceNow
+                                         ?? GeforceNowTitles.id(for: entry.title, in: geforceTitles))
+        } else if let block = antiCheat[entry.namespace],
+           !block.onlineOnly || EpicLibrary.onlineOnlyBlocks(installed: install?.canRunOffline, listed: entry.canRunOffline) {
+            game.antiCheatBlock = block
+        }
         // On a drive that's unplugged: "Connect <drive> to Play" until it's back.
         if game.isInstalled, let drive = LibraryScanner.missingVolume(forLibrary: folder.path, in: Engine.bottle) {
             game.install = .notInstalled
@@ -365,6 +496,27 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
         }
         guard total > 0 else { return (parts.first { !$0.done }?.progress?.fraction, 0) }
         return (started ? min(done / Double(total), 1) : nil, total)
+    }
+
+    /// The bytes a game and its add-ons have fetched and written so far, by legendary's count; nil while its log has none.
+    nonisolated static func jobBytes(_ parts: [JobPart]) -> (fetched: Int64?, written: Int64?) {
+        guard let running = parts.first(where: { !$0.done })?.progress, let fetched = running.fetched else { return (nil, nil) }
+        let done = parts.filter(\.done)
+        // A part done in an earlier session has no log any more: then what is on the disk isn't known.
+        let onDisk = done.map { $0.progress?.installSize }
+        return (done.reduce(fetched) { $0 + ($1.progress?.downloadSize ?? $1.size ?? 0) },
+                onDisk.contains(nil) ? nil : running.written.map { onDisk.reduce($0) { $0 + ($1 ?? 0) } })
+    }
+
+    /// Another launcher runs this game (or the game this add-on belongs to): legendary never installs or starts it.
+    private func managedElsewhere(_ appName: String) -> Bool {
+        let owner = game(ofAddOn: appName) ?? appName
+        return catalog.games.first { $0.appName == owner }?.managedBy != nil
+    }
+
+    private func refuseOtherLauncher(_ appName: String) throws {
+        guard managedElsewhere(appName) else { return }
+        throw EpicError.failed(L10n.t("Nightforge can't start games from another launcher yet."))
     }
 
     /// An add-on's game, when it is one.
@@ -484,7 +636,11 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
     /// The code Epic's sign-in page ends with goes to legendary, which swaps it for its tokens.
     func connect(code: String) async throws {
         let result = try await Legendary.run(["auth", "--code", code], timeout: 60)
-        guard result.status == 0, isSignedIn else { throw EpicError.signInFailed(result.error) }
+        guard result.status == 0, isSignedIn else {
+            let refusal = EpicSignIn.refusal(inLog: result.log)
+            GameLog.note("Epic's sign-in didn't work: \(refusal), \(EpicSignIn.code(inLog: result.log) ?? "no code of Epic's") (code \(result.status))")
+            throw EpicError.signInFailed(refusal)
+        }
         let account = ["displayName": accountName ?? "", "connected": ISO8601DateFormatter().string(from: Date())]
         try? FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
         try? JSONSerialization.data(withJSONObject: account).write(to: Self.accountFile, options: .atomic)
@@ -493,9 +649,15 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
     }
 
     /// Signs out (legendary forgets the tokens). Installed games stay on the Mac and come back
-    /// with the next sign-in.
+    /// with the next sign-in, and so do downloads: they stop here and keep their place.
     func disconnect() async {
+        leaving = true
+        defer { leaving = false }
         for process in downloads.values.map({ $0 }) + updates.values where process.isRunning { Legendary.stop(process.processIdentifier) }
+        // An earlier Nightforge's go on by themselves.
+        let root = ComponentStore.shared.root.appendingPathComponent(Legendary.componentID, isDirectory: true)
+        let earlier = await Engine.offMain { Engine.ownProcesses(under: root).filter { $0.command.contains(" install ") }.map(\.pid) }
+        await Legendary.end(earlier, under: root)
         _ = try? await Legendary.run(["auth", "--delete"], timeout: 30)
         try? FileManager.default.removeItem(at: Self.userFile)
         try? FileManager.default.removeItem(at: Self.accountFile)
@@ -509,6 +671,7 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
     func install(_ game: Game, context: StoreContext) async throws {
         loadFromDisk()
         let appName = game.gameID.id
+        try refuseOtherLauncher(appName)
         guard !wanted.contains(appName) else { return }
         destinations[appName] = context.drive.map { DriveLibrary.epic(on: $0).path }
         save(destinations, to: Self.destinationsFile)
@@ -517,8 +680,9 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
         let job = [appName] + addOns(of: appName).filter { !wanted.contains($0) }
         wanted += job
         save(wanted, to: Self.wantedFile)
+        hold.over()  // the player asks: no waiting for a try that went wrong earlier
         let running = await Engine.offMain { Self.runningDownloads() }
-        if isFree(running: running) {
+        if isFree(running: running), wait(for: appName) == nil {
             do {
                 try await startDownload(appName)
             } catch {
@@ -558,33 +722,65 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
             (EpicInstall.versions(fromJSON: (try? Data(contentsOf: config.appendingPathComponent("installed.json"))) ?? Data()),
              Self.runningDownloads())
         }
-        guard isFree(running: running),
-              let next = wanted.first(where: { part in
-                  versions[part] == nil && !isEmptyAddOn(part) && game(ofAddOn: part).map { versions[$0] != nil } ?? true
-              })
-        else { return }
-        try? await startDownload(next)
+        guard isFree(running: running) else { return }
+        let open = wanted.filter { part in
+            versions[part] == nil && !isEmptyAddOn(part) && !managedElsewhere(part) && game(ofAddOn: part).map { versions[$0] != nil } ?? true
+        }
+        // An add-on isn't waited for: its game is ready, and gets it with its next "Update & Play".
+        let late = open.filter { game(ofAddOn: $0) != nil && wait(for: $0) != nil }
+        if !late.isEmpty {
+            wanted.removeAll(where: late.contains)
+            save(wanted, to: Self.wantedFile)
+        }
+        guard let next = open.first(where: { wait(for: $0) == nil }) else { return }
+        do {
+            try await startDownload(next)
+        } catch {
+            if error is URLError { hold.lost(at: Date()) }  // legendary itself had to be fetched
+            guard wait(for: next) == nil else { return }
+            giveUp(next, reason: RosettaSupport.playerText(error), note: "didn't start: \(error.localizedDescription)")
+            changed()
+        }
     }
 
     private func downloadEnded(_ appName: String, status: Int32) {
         downloads[appName] = nil
         defer { Task { await startNext() } }
         guard wanted.contains(appName) else { return }  // cancelled
-        let progress = Legendary.progress(inLog: Self.logText(for: appName))
-        let base = game(ofAddOn: appName)
+        let log = Self.logText(for: appName)
+        let progress = Legendary.progress(inLog: log)
         if !progress.finished {
-            // The rest of that game's download goes too. A game that's on the Mac gets a missing
-            // add-on with its next "Update & Play".
-            let job = [base ?? appName] + addOns(of: base ?? appName)
-            wanted.removeAll(where: job.contains)
-            save(wanted, to: Self.wantedFile)
-            let title = base.flatMap { addOnTitle($0, appName) } ?? catalog.games.first { $0.appName == appName }?.title ?? appName
-            downloadFailed(title, progress.failure ?? L10n.t("legendary stopped (code %d)", status), base != nil)
-        } else if base != nil, EpicInstall.versions(fromJSON: (try? Data(contentsOf: Legendary.configDir
-            .appendingPathComponent("installed.json"))) ?? Data())[appName] == nil {
-            markEmpty(appName)  // "up to date" without being installed: nothing to download
+            if DownloadLine.connectionLost(inLog: log) { hold.lost(at: Date()) }
+            let left = leaving || !isConnected
+            if let wait = wait(for: appName), game(ofAddOn: appName) == nil || left {
+                GameLog.note("Epic download of \(appName) waits (\(wait), code \(status)): \(progress.failure ?? "no reason")")
+                // Epic ended the sign-in meanwhile: the store says so, with the way back in.
+                if wait == .signedOut, !left { sync = StoreSync(state: .signedOut, lastSuccess: catalog.loaded) }
+            } else {
+                // An add-on that lost its connection: "signing in didn't work" would send the player the wrong way.
+                let reason = wait(for: appName)?.isConnection == true ? L10n.t("the internet connection was lost") : Legendary.spoken(progress.failure, code: status)
+                giveUp(appName, reason: reason, note: "stopped (code \(status)): \(progress.failure ?? "no reason")")
+            }
+        } else {
+            hold.over()
+            if game(ofAddOn: appName) != nil, EpicInstall.versions(fromJSON: (try? Data(contentsOf: Legendary.configDir
+                .appendingPathComponent("installed.json"))) ?? Data())[appName] == nil {
+                markEmpty(appName)  // "up to date" without being installed: nothing to download
+            }
         }
         changed()
+    }
+
+    /// A download that stopped for good leaves the line, and the rest of that game's with it. A game that's on the Mac
+    /// gets a missing add-on with its next "Update & Play".
+    private func giveUp(_ appName: String, reason: String, note: String) {
+        let base = game(ofAddOn: appName)
+        let job = [base ?? appName] + addOns(of: base ?? appName)
+        wanted.removeAll(where: job.contains)
+        save(wanted, to: Self.wantedFile)
+        let title = base.flatMap { addOnTitle($0, appName) } ?? catalog.games.first { $0.appName == appName }?.title ?? appName
+        GameLog.note("Epic download of \(appName) \(note)")
+        downloadFailed(title, reason, base != nil)
     }
 
     private func addOnTitle(_ game: String, _ appName: String) -> String? {
@@ -668,7 +864,7 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
             // Steam game (Engine.removeGameFiles).
             if ownFolder, FileManager.default.fileExists(atPath: folder.path) { try FileManager.default.removeItem(at: folder) }
             let result = try await Legendary.run(Self.uninstallArguments(appName, filesGone: ownFolder), timeout: 600)
-            guard result.status == 0 else { throw EpicError.failed(result.error ?? L10n.t("legendary stopped (code %d)", result.status)) }
+            guard result.status == 0 else { throw EpicError.failed(Legendary.spoken(result.error, code: result.status)) }
         } else {
             for part in parts {
                 try? FileManager.default.removeItem(at: Legendary.configDir.appendingPathComponent("tmp/\(part).resume"))
@@ -766,7 +962,7 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
         let file = Legendary.configDir.appendingPathComponent("installed.json")
         let recorded = await Engine.offMain { Self.recordedFolder(of: appName, installedJSON: (try? Data(contentsOf: file)) ?? Data()) }
         guard recorded?.standardizedFileURL.path == folder.standardizedFileURL.path else {
-            return .refused(result?.error ?? L10n.t("legendary stopped (code %d)", result?.status ?? -1))
+            return .refused(result?.error ?? "no reason (code \(result?.status ?? -1))")  // for the log only
         }
         if Self.importFoundTooLittle(result?.log ?? "") {
             // Forgotten again, its files left as they are: shown as installed it wouldn't start.
@@ -808,6 +1004,7 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
     /// Epic can't be reached – without one, as Epic's launcher does offline.
     func launchCommand(for game: Game) async throws -> Legendary.LaunchCommand {
         let appName = game.gameID.id
+        try refuseOtherLauncher(appName)
         let program = try await Legendary.program()
         let language = ["--language", Self.gameLanguage()]
         let online = try await Legendary.run(["launch", appName, "--json", "--no-wine", "--skip-version-check"] + language,
@@ -830,6 +1027,11 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
     /// parts take turns, and no download may slip in between).
     private var updates: [String: DetachedProcess] = [:]
     private var updatingGame: String?
+
+    /// The legendaries an update has running, ended at once (a quit during a background update).
+    func stopUpdateProcesses() {
+        for process in updates.values { Legendary.stop(process.processIdentifier) }
+    }
 
     /// What brings an installed game up to date, in order: the game when Epic has a newer build,
     /// then its add-ons that are behind or not on the Mac yet (bought later, or a download that
@@ -910,6 +1112,7 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
         updates[appName] = process
         defer { updates[appName] = nil }
         var silent = 0
+        var rate = DownloadRate()
         while true {
             try? await Task.sleep(for: .seconds(1))
             if Task.isCancelled {
@@ -918,7 +1121,7 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
             }
             let state = await Engine.offMain { Legendary.progress(inLog: Self.logText(for: appName)) }
             progress(state.fraction)
-            speed(DownloadRate.label(speed: state.speed, secondsLeft: state.secondsLeft))
+            speed(rate.label(fetched: state.fetched, of: state.downloadSize) ?? DownloadRate.label(speed: state.speed, secondsLeft: state.secondsLeft))
             let ended: Bool
             if let process {
                 ended = !process.isRunning
@@ -939,13 +1142,13 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
     /// What an update's log says once legendary has ended.
     nonisolated static func updateOutcome(_ state: Legendary.Progress, status: Int32?) -> UpdateOutcome {
         if state.finished { return .updated }
-        let reason = state.failure ?? L10n.t("legendary stopped (code %d)", status ?? -1)
+        let reason = state.failure ?? ""
         // Nothing fetched yet: the game's files are as they were, so it starts with them – unless
         // there's no room for the update, which the player has to hear about.
         if state.fraction == nil && !reason.contains("disk space") {
             return reason.contains("lock") ? .skipped(.busy) : .skipped(.offline)
         }
-        return .failed(reason)
+        return .failed(Legendary.spoken(state.failure, code: status ?? -1))
     }
 
     /// The Mac's language for the game ("de"), as Epic's launcher hands it over (-epiclocale):
@@ -956,15 +1159,47 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
         return code.allSatisfy(\.isLetter) && (2...3).contains(code.count) ? code : "en"
     }
 
+    /// The game's save folder for the copy made before a fetch. legendary works it out at the game's first sync on this
+    /// Mac (`noted` is nil until then, also for a game installed again), and that sync may fetch already: so it is asked
+    /// for the folder alone first (`look`). With both directions off legendary 0.21.1 notes the folder and moves no save
+    /// either way (cli.py, sync_saves). nil when it can't tell the folder; the sync goes on as ever.
+    nonisolated static func saveFolderBeforeFetch(_ appName: String, noted: () -> URL?, look: ([String]) async -> Void) async -> URL? {
+        if let folder = noted() { return folder }
+        await look(["sync-saves", appName, "-y", "--accept-path", "--skip-upload", "--skip-download"])
+        return noted()
+    }
+
+    /// `moved`: the saves' new folder (EpicInstall.movedSaveFolder), which legendary notes for good with this.
+    nonisolated static func syncArguments(_ appName: String, _ direction: String, moved: URL?) -> [String] {
+        ["sync-saves", appName, "-y", "--accept-path", direction] + (moved.map { ["--save-path", $0.path] } ?? [])
+    }
+
     /// Brings the cloud saves up to date: before playing the newer ones from Epic, afterwards this
     /// Mac's. legendary keeps whichever is newer and never overwrites a newer save with an older one.
     @discardableResult
-    func syncSaves(_ game: Game, upload: Bool) async -> Bool {
+    func syncSaves(_ game: Game, upload: Bool) async -> CloudSaves.State {
         let appName = game.gameID.id
-        guard isSignedIn, catalog.games.first(where: { $0.appName == appName })?.cloudSaves == true else { return false }
+        guard catalog.games.first(where: { $0.appName == appName })?.cloudSaves == true else { return .noCloud }
+        guard isSignedIn else { return .failed }
         let direction = upload ? "--skip-download" : "--skip-upload"
-        let result = try? await Legendary.run(["sync-saves", appName, "-y", "--accept-path", direction], timeout: 300)
-        return result?.status == 0
+        func installed() -> Data { (try? Data(contentsOf: Legendary.configDir.appendingPathComponent("installed.json"))) ?? Data() }
+        let moved = EpicInstall.movedSaveFolder(of: appName, fromJSON: installed())
+        if !upload {
+            // legendary goes by time alone and takes this Mac's saves away before it fetches the cloud's.
+            let folder = await Self.saveFolderBeforeFetch(appName, noted: { moved ?? EpicInstall.saveFolder(of: appName, fromJSON: installed()) },
+                                                          look: { _ = try? await Legendary.run($0, timeout: 60) })
+            if let folder {
+                await CloudSaveBackup.beforeFetch([CloudSaveBackup.Source(name: folder.lastPathComponent, folder: folder)],
+                                                  game: game.name, store: "Epic")
+            }
+        }
+        let result = try? await Legendary.run(Self.syncArguments(appName, direction, moved: moved), timeout: 300)
+        guard upload else { return result?.status == 0 ? .synced : .failed }
+        let outcome = Legendary.saveUpload(status: result?.status ?? -1, log: result?.log ?? "")
+        if outcome != .uploaded, outcome != .same {
+            GameLog.note("Epic's saves of \(game.name): not uploaded (\(outcome), code \(result?.status ?? -1))")
+        }
+        return outcome.state
     }
 
     /// A session that ended: for "Continue playing" and the play time.
@@ -994,6 +1229,15 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
               let namespace = library.games.first(where: { $0.appName == appName })?.namespace, !namespace.isEmpty
         else { return nil }
         return namespace
+    }
+
+    /// The games of the library (their app names) that belong to a catalog namespace.
+    nonisolated static func appNames(ofNamespace namespace: String) -> [String] {
+        struct Library: Decodable { let games: [EpicGame] }
+        let file = Engine.supportDir.appendingPathComponent("Epic/library.json")
+        guard let data = try? Data(contentsOf: file), let library = try? JSONDecoder().decode(Library.self, from: data)
+        else { return [] }
+        return library.games.filter { $0.namespace == namespace }.map(\.appName)
     }
 
     /// Whether the game may start without Epic (legendary's installed.json).

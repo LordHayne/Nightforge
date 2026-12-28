@@ -6,6 +6,8 @@ import SystemConfiguration
 /// wrong, to fix what it recognises by itself, and for problem reports.
 enum GameLog {
     static var url: URL { Engine.supportDir.appendingPathComponent("Logs/wine.log") }
+    /// The log before this one (`handleForSteam`).
+    static var previous: URL { url.deletingLastPathComponent().appendingPathComponent("wine.previous.log") }
 
     /// Whether this program writes Nightforge's log. Nightforge does. A bare program – a test series, no
     /// app bundle – only in a home of its own, where the log is its own too (MacSteam.isTestHome). Most
@@ -44,7 +46,9 @@ enum GameLog {
         guard writes else { return }
         let descriptor = open(url.path, O_WRONLY | O_APPEND)
         guard descriptor >= 0 else { return }
-        FileHandle(fileDescriptor: descriptor, closeOnDealloc: true).write(Data(("info:  [nightforge] " + text + "\n").utf8))
+        // Not write(_:): on a full disk it throws an Objective-C exception, which Swift can't catch, and a line of the log
+        // would end Nightforge – at every start again, until there's room (audit of 24.12.2026).
+        try? FileHandle(fileDescriptor: descriptor, closeOnDealloc: true).write(contentsOf: Data(("info:  [nightforge] " + text + "\n").utf8))
     }
 
     /// The time of day for a line that needs one ("13:55:02"). Nightforge's lines have none of their
@@ -58,10 +62,11 @@ enum GameLog {
         return String(format: "%02d:%02d:%02d.%d", parts.tm_hour, parts.tm_min, parts.tm_sec, tenth)
     }
 
-    /// What a start on D3DMetal goes with, by name and 1/0: MetalFX for the game's DLSS, a frame limit,
+    /// What a start on D3DMetal goes with, by name and 1/0: MetalFX for the game's DLSS, whether Nightforge may hold a
+    /// frame limit (D3DMetalPace; which one stands in "Frame limit of …", and in the library's own line once it holds it),
     /// another GPU's identity, ray tracing, and Wine's Retina mode – so a live test can tell what was on.
     static func d3dMetalStart(_ game: String, environment: [String: String], retina: Bool) -> String {
-        let names = ["D3DM_ENABLE_METALFX", "D3DM_MAX_FPS", "D3DM_VENDOR_ID", "D3DM_DEVICE_ID", "D3DM_SUPPORT_DXR"]
+        let names = ["D3DM_ENABLE_METALFX", D3DMetalPace.marker, "D3DM_VENDOR_ID", "D3DM_DEVICE_ID", "D3DM_SUPPORT_DXR"]
         let settings = names.map { "\($0)=\(environment[$0]?.isEmpty == false ? 1 : 0)" } + ["retina=\(retina ? 1 : 0)"]
         return "\(game) starts on D3DMetal: " + settings.joined(separator: " ")
     }
@@ -72,7 +77,6 @@ enum GameLog {
         let fm = FileManager.default
         try? fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         if let size = (try? fm.attributesOfItem(atPath: url.path))?[.size] as? UInt64, size > 8_000_000 {
-            let previous = url.deletingLastPathComponent().appendingPathComponent("wine.previous.log")
             try? fm.removeItem(at: previous)
             try? fm.moveItem(at: url, to: previous)
         }
@@ -93,6 +97,38 @@ enum GameLog {
         let start = mark <= end ? mark : 0  // a fresh log was started meanwhile
         try? handle.seek(toOffset: max(start, end > 4_000_000 ? end - 4_000_000 : 0))
         return String(decoding: (try? handle.readToEnd()) ?? Data(), as: UTF8.self)
+    }
+
+    /// Which file a mark counts in, for one read much later: a file keeps its number when it is moved aside.
+    static func fileNumber(of file: URL = url) -> UInt64? {
+        ((try? FileManager.default.attributesOfItem(atPath: file.path))?[.systemFileNumber] as? NSNumber)?.uint64Value
+    }
+
+    /// What a game's session wrote, from its mark in the log `number` (`fileNumber`) on. It is read at the game's next start,
+    /// days later perhaps: a Steam started in between may have moved its log aside, and much may have come after it – so
+    /// from the mark on, not the end of the log. nil, a mark from before the numbers: as `text(since:)`.
+    /// Only Nightforge's own lines ("[nightforge…"): an evening is many megabytes of Wine's, and the start waits for this.
+    static func session(since mark: UInt64, file number: UInt64?) -> String {
+        guard let number else { return text(since: mark) }
+        if number == fileNumber() { return ownLines(of: url, from: mark) }
+        guard number == fileNumber(of: previous) else { return "" }  // moved aside twice: its lines are gone
+        return ownLines(of: previous, from: mark) + ownLines(of: url, from: 0)
+    }
+
+    private static func ownLines(of file: URL, from mark: UInt64) -> String {
+        guard let handle = try? FileHandle(forReadingFrom: file) else { return "" }
+        defer { try? handle.close() }
+        guard (try? handle.seek(toOffset: mark)) != nil else { return "" }
+        // Found in the bytes: as text, 12 MB took 0.7 s to go through on an M5 Pro, this way 0.02 s (25.12.2026).
+        let data = (try? handle.read(upToCount: 16_000_000)) ?? Data(), newline = UInt8(ascii: "\n")
+        var lines = Data(), at = data.startIndex
+        while let hit = data.range(of: Data("[nightforge".utf8), in: at..<data.endIndex) {
+            let start = data[at..<hit.lowerBound].lastIndex(of: newline).map { $0 + 1 } ?? at
+            let end = data[hit.upperBound...].firstIndex(of: newline).map { $0 + 1 } ?? data.endIndex
+            lines.append(data[start..<end])
+            at = end
+        }
+        return String(decoding: lines, as: UTF8.self)
     }
 
     /// The game died on a processor instruction Rosetta doesn't run – what a game does that takes
@@ -260,23 +296,32 @@ enum GameLog {
     /// buffers on MoltenVK, or found no Vulkan device it can use (upstream DXVK, KosmicKrisp not
     /// loaded). The game then shows its own error box ("Failed to create D3D device") and stays
     /// open, so running past its first seconds doesn't mean it started.
-    static func graphicsFailed(since mark: UInt64, layer: GraphicsLayer) -> Bool {
-        graphicsFailed(in: text(since: mark), layer: layer)
+    /// `programs`: the game's own programs (Engine.executables). The log is the session's: with two games on DXVK, the older
+    /// one's error would end the one that has just begun (audit 0.4, start, finding 6). Empty: every line but a launcher's.
+    static func graphicsFailed(since mark: UInt64, layer: GraphicsLayer, programs: Set<String> = []) -> Bool {
+        graphicsFailed(in: text(since: mark), layer: layer, programs: programs)
     }
 
     /// The signs are DXVK's, so they count only for a start on DXVK: the log is shared, and on
     /// another way they aren't the game's renderer failing. A WineD3D start of Mafia II (1.11.2026)
     /// was ended over two such lines and moved on to DXVK, which never gets a device on MoltenVK.
-    static func graphicsFailed(in text: String, layer: GraphicsLayer) -> Bool {
-        layer == .dxvk && graphicsFailed(in: text)
+    /// Nor do another company's launcher's lines count (LogProcesses.withoutStarters): on DXVK, Ubisoft Connect's Chromium
+    /// window gets no device either, and the game it starts would be ended over it (package 7). Filtered only once a sign is
+    /// there: the first-seconds watch asks every second.
+    static func graphicsFailed(in text: String, layer: GraphicsLayer, programs: Set<String> = []) -> Bool {
+        layer == .dxvk && graphicsFailed(in: text) && graphicsFailed(in: LogProcesses.withoutStarters(LogProcesses.lines(of: programs, in: text)))
     }
 
     /// DXVK's signs on a start that isn't DXVK's: under D3DMetal and DXMT Direct3D 9 is still DXVK's, which gets
     /// no device on MoltenVK – so the game draws with Direct3D 9 (Alan Wake on D3DMetal: "could not initialize
     /// your 3D graphics card", 11.11.2026). The log is shared: it counts once the start has failed anyway, never
     /// as a reason to end a game that runs.
-    static func direct3D9Failed(in text: String, layer: GraphicsLayer) -> Bool {
+    /// `programs`: the game's own programs (Engine.executables); only their lines count, not those of the launcher
+    /// the game hands over to – Far Cry 3's DXVK error came from Ubisoft Connect's Chromium window (LogProcesses).
+    /// Empty: every line but a launcher's (LogProcesses.withoutStarters), which never counts.
+    static func direct3D9Failed(in text: String, layer: GraphicsLayer, programs: Set<String> = []) -> Bool {
         direct3D9IsDXVKs(on: layer) && graphicsFailed(in: text)
+            && graphicsFailed(in: LogProcesses.withoutStarters(LogProcesses.lines(of: programs, in: text)))
     }
 
     /// The ways that aren't DXVK's and leave Direct3D 9 to it all the same.
@@ -407,6 +452,12 @@ enum GameLog {
             // JSON, key=value and key: value, also a quoted key ("refresh_token": "…").
             (#"(?i)(?<![A-Za-z0-9])("# + words + #")(["']?\s*[:=]\s*["']?)[^"'\s,&}]+"#, "$1$2<hidden>"),
             (#"(?i)\b(Bearer\s+)[A-Za-z0-9._~+/=-]{8,}"#, "$1<hidden>"),
+            // A signed token on its own (Epic's, Ubisoft's …): three parts, the first always begins as JSON does.
+            (#"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}(?:\.[A-Za-z0-9_-]*)?"#, "<token>"),
+            // An address with its port: a version number has none ("31.0.101.4502").
+            (#"(?<![\w.])(?!(?:127|0)\.)(?:\d{1,3}\.){3}\d{1,3}(?=:\d{2,5}\b)"#, "<ip>"),
+            // Battle.net's name with its number.
+            (#"(?<![\p{L}\p{N}_#])\p{L}[\p{L}\p{N}]{2,11}#\d{4,6}(?!\d)"#, "<battletag>"),
             (#"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}"#, "<email>"),
             // Steam: the friend code, the 64-bit ID and the account number in userdata\<number>.
             (#"\[U:1:\d+\]"#, "<steam id>"),

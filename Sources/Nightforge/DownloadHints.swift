@@ -49,7 +49,7 @@ enum DownloadStanding: Equatable {
         }
     }
 
-    /// The small menu's "Put the Mac to sleep": gone only for a download that's really on its way. Paused, or
+    /// The power menu's "Put the Mac to sleep": can't be chosen only for a download that's really on its way. Paused, or
     /// with its store gone, the ring says the Mac may sleep, and the menu offers it (the user, 8.11.).
     func rulesOutSleep(listed: Bool) -> Bool { listed && !mayDoze }
 
@@ -255,12 +255,7 @@ final class DarkWatch: ObservableObject {
     private func moment(unlocked: Bool = false) -> DownloadProof.Moment {
         guard let model else { return .drop }
         return DownloadProof.moment(gameOn: model.gameOnScreen, curtain: GameBackdrop.isRaised, overlay: GameOverlay.isOpen,
-                                    firstStart: model.showsFirstStart, locked: !unlocked && Self.screenLocked, inFront: NSApp.isActive)
-    }
-
-    private static var screenLocked: Bool {
-        let session = CGSessionCopyCurrentDictionary() as? [String: Any]
-        return (session?["CGSSessionScreenIsLocked"] as? NSNumber)?.boolValue ?? false
+                                    firstStart: model.showsFirstStart, locked: !unlocked && GameDisplay.screenLocked, inFront: NSApp.isActive)
     }
 
     private func offer(unlocked: Bool = false) {
@@ -312,12 +307,13 @@ struct DarkProofLine: View {
     @ObservedObject private var watch = DarkWatch.shared
     @ObservedObject private var tv = TVLayout.shared
     @Environment(\.reduceMotion) private var reduceMotion
+    @Environment(\.textScale) private var textScale
 
     var body: some View {
         ZStack(alignment: .topTrailing) {
-            if let proof = watch.line, !model.gameOnScreen, !model.showingDownloads {
+            if let proof = watch.line, !model.gameOnScreen, !model.topPanelOpen {
                 line(proof)
-                    .padding(.top, Theme.margins.top + 48)  // below the top bar, under the ring
+                    .padding(.top, TVRules.topEdge(Theme.margins, onTV: tv.isOn) + 10 + 38 * TextLevels.bar(textScale: textScale))  // below the top bar, under the ring
                     .padding(.trailing, Theme.gutter)
                     .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: -8)))
             }

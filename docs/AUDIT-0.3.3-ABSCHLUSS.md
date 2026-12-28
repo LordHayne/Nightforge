@@ -331,7 +331,8 @@ Entscheidung des Nutzers.
   Sonst hält die Seite, was sie verspricht: an die Adresse des Macs im Netz gebunden, nur dessen Teilnetz, 256 Bit
   Zufall im Pfad, Vergleich ohne Zeitspur, höchstens 8 Verbindungen und 16 KB, nichts vom Besucher kommt in einer
   Antwort zurück, zu nach dem ersten Code oder nach zehn Minuten (`PhoneSignInServer.swift`, `PhoneSignIn.swift`).
-- **Z2 · Die Übernahme für Steam für Mac steht in keiner Warteschlange** (**Vermutung**).
+- **Z2 · Die Übernahme für Steam für Mac steht in keiner Warteschlange** (am Code bestätigt, behoben auf `claude/backlog-b3-04`:
+  `macTakeoverRunning`, ein Spielen wartet bis 45 s, Vorwärmen setzt aus).
   `takeOverMacSteamLibrary` (`DriveTakeover.swift:436`) beendet ein von Nightforge gestartetes Steam für Mac, schreibt
   die Liste und startet es wieder; anders als beim Windows-Steam (`:398`, über `steamStartup`) wartet ein Start eines
   Mac-Spiels in genau dieser Sekunde nicht darauf. Startet Steam für Mac, während die Liste geschrieben wird, kann es

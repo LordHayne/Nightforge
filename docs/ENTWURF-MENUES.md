@@ -244,7 +244,7 @@ Kacheln, Hinweis auf abgemeldete Stores) in `docs/`, die Wahl steht beim Nutzer.
 | Spiel neu starten | :79 | startet das Spiel neu | nur wenn ein Controller nach dem Start verbunden wurde | J | – |
 | Kacheln Uhr, Spielzeit/„läuft weiter“, Controller (:107 `OverlayTiles.swift`) | – | nur Anzeige, nichts zu bedienen | immer | – | – |
 | **[Zweig `overlay-glasblatt-04`]** Lautstärke | `OverlayTiles.swift` (Zweig) | Mac-Lautstärke ändern | Zweig | J | – |
-| **[Zweig]** Bildrate: höchstens 30 / höchstens 60 / ohne Grenze | `OverlayTiles.swift`, `frameLimits` (Zweig) | schreibt `GameOptions.frameLimit` (Eigene); „Gilt ab dem nächsten Start.“ Nur für Windows-Spiele, nicht WineD3D, nicht D3DMetal ohne Nightforge-Pacing | bedingt | P | **FPS-Limit der Optionen**, Voreinstellung |
+| **[Zweig, seit 14.12. umgebaut: Umschalter Automatisch / Am schnellsten, `GameOptions.choose`, „Eigene“ bleibt unberührt]** Bildrate: höchstens 30 / höchstens 60 / ohne Grenze | `OverlayTiles.swift`, `frameLimits` (Zweig) | schreibt `GameOptions.frameLimit` (Eigene); „Gilt ab dem nächsten Start.“ Nur für Windows-Spiele, nicht WineD3D, nicht D3DMetal ohne Nightforge-Pacing | bedingt | P | **FPS-Limit der Optionen**, Voreinstellung |
 | **[Zweig]** Bildschirmfoto › Jetzt aufnehmen | Zweig | speichert ein Bild; braucht die Erlaubnis „Bildschirmaufnahme“ | bedingt | J | – |
 | **[Zweig]** Download (Anzeige) | Zweig | laufender Download, nur Anzeige | bedingt | – | – |
 | Fragen beim Laden („%@ startet nicht?“): Weiter warten / Zu Nightforge / Spiel beenden (:166–188) | :172–174 | – | beim ersten Start, wenn es lange dauert | J | – |

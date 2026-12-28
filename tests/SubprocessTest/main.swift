@@ -45,6 +45,19 @@ struct SubprocessTest {
         let environment = Subprocess.run("/usr/bin/env", [], environment: ["NIGHTFORGE_TEST": "yes"], capture: true, timeout: 5)
         check(environment.text.contains("NIGHTFORGE_TEST=yes"), "its environment is the one given")
 
+        // Its end seen, its status not yet known: asked for again, and only after the last look it counts as unknown.
+        func late(knownAfter: Int) async -> (status: Int32, looks: Int) {
+            await withCheckedContinuation { continuation in
+                let looks = LockedValue(0)
+                Subprocess.lateStatus({ looks.withLock { $0 += 1; return $0 > knownAfter ? 0 : nil } }, looks: 4, pause: 0.02) { status in
+                    continuation.resume(returning: (status, looks.withLock { $0 }))
+                }
+            }
+        }
+        let third = await late(knownAfter: 2), never = await late(knownAfter: 99)
+        check(third == (0, 3), "known at the third look: \(third)")
+        check(never == (-1, 4), "never known: -1 after the last look: \(never)")
+
         // A program that runs on is ended, and Subprocess comes back in time.
         var slow = Subprocess.Outcome()
         var seconds = timed { slow = Subprocess.run("/bin/sleep", ["30"], timeout: 0.5) }

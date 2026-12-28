@@ -28,7 +28,8 @@ struct GameAnalysis: Codable, Equatable {
 
     var apis: Set<API> = []
     var engine = GameEngine.other
-    /// "Easy Anti-Cheat", "BattlEye": online play with them doesn't work on a Mac.
+    /// "Easy Anti-Cheat", "BattlEye": online play with them doesn't work on a Mac, and the game's way never changes by itself
+    /// (AntiCheatEffect.locksWay). Whether one stops the game is AntiCheatWay.fileBlock's, after the profile lists.
     var antiCheat: [String] = []
     /// A .NET program (or a .NET launcher in front of the game): it needs Wine Mono.
     var usesDotNet = false
@@ -40,6 +41,14 @@ struct GameAnalysis: Codable, Equatable {
     /// to MetalFX (D3DM_ENABLE_METALFX); four folders deep at most, like everything here, so Unreal's
     /// DLSS plugin further down isn't seen.
     var usesDLSS = false
+    /// The names of the files in the game folder, lower case, without their folders, as deep as the look goes (four
+    /// levels). A way rule's `files` condition asks these (WayRule.files): a rule can come with a newer list than this
+    /// analysis, which is kept for the app's run, so the names are answered from here and the folder isn't read at every
+    /// start. nil in what was kept before they were recorded, and for a folder with no files or with more than `fileNamesLimit` of them.
+    var fileNames: Set<String>? = nil
+    static let fileNamesLimit = 50_000
+    /// Sony's PlayStation PC SDK, by the installer of its runtime in the game folder (GameEnvironment.byFiles).
+    var bringsPlayStationSDK: Bool { fileNames?.contains("pspcsdkruntimeinstaller.msi") == true }
     /// The game's own DirectX 12 program beside the one the store starts, relative to the game
     /// folder (Control: Control.exe hands over to Control_DX11.exe, Control_DX12.exe lies beside
     /// it). D3DMetal starts it (GameProgram); the other layers have no DirectX 12 and keep the store's.
@@ -51,6 +60,8 @@ struct GameAnalysis: Codable, Equatable {
     var engineVersion: String?
     /// The libraries the game brings along ("physx3", "steamworks", …; GameKind.middleware).
     var middleware: [String] = []
+    /// Where the files showed DirectX 12 (`d3d12Source`: "import", "text", "agility", "program"); nil without it.
+    var d3d12From: String?
     /// Its program is a 64-bit one; nil when its header wasn't read.
     var is64Bit: Bool?
     /// A 32-bit game's own modules without NX_COMPAT in their PE header (the started program and the libraries beside
@@ -60,6 +71,10 @@ struct GameAnalysis: Codable, Equatable {
     /// (docs/KOMPATIBILITAET-0.4.md, section 5). Only knowledge for the log and the game test: nothing changes at a start.
     /// nil: not looked at (a 64-bit game, or its width unknown).
     var withoutNXCompat: [String]?
+    /// "PunkBuster": anti-cheat that only matters online (AntiCheatEffect.onlinePlay). Said on the game's page; its way stays free.
+    var antiCheatOnline: [String]? = nil
+    /// Anti-cheat whose meaning on a Mac isn't set yet (AntiCheatEffect.unknown): only named in a problem report.
+    var antiCheatUnknown: [String]? = nil
 
     /// Direct3D 10/11 is what DXMT and DXVK translate.
     var usesD3D11: Bool { apis.contains(.d3d10) || apis.contains(.d3d11) }
@@ -118,9 +133,16 @@ struct GameAnalysis: Codable, Equatable {
 }
 
 extension GameAnalysis {
+    /// Which of the places that showed DirectX 12 counts: the order of the look – a program's imports, the program's
+    /// text, the Agility SDK, a program of its own (Just Cause 4 and Overwatch against Guardians, docs/ENTWURF-SMARTER-START.md 2.4).
+    static func d3d12Source(_ found: Set<String>) -> String? {
+        ["import", "text", "agility", "program"].first(where: found.contains)
+    }
+
     /// Looks at the program Steam starts (`launchExecutable`, relative to the game folder), the
     /// engine binaries next to it and, for Unreal's small starter programs, the real game program.
-    static func analyze(installDir: URL, launchExecutable: String?) -> GameAnalysis {
+    /// `detection`: the anti-cheat and launcher rules from FileDetectionRuleSets (the profile list's, else the app's own copy; a test hands in its own).
+    static func analyze(installDir: URL, launchExecutable: String?, detection: FileDetection? = FileDetection.current) -> GameAnalysis {
         let fm = FileManager.default
         var analysis = GameAnalysis()
         let contents = scan(installDir)
@@ -144,12 +166,14 @@ extension GameAnalysis {
         // on D3DMetal alone, 1.11.2026).
         var agilitySDK = false
         var linked = Set<String>()
+        var d3d12Found = Set<String>()
         for (index, file) in targets.enumerated() where fm.fileExists(atPath: file.path) {
             if index == fallback, !analysis.apis.isEmpty || analysis.engine == .unity { break }
             guard let imports = PEImports.dlls(of: file) else { continue }
             linked.formUnion(imports)
             let folder = file.deletingLastPathComponent()
             analysis.apis.formUnion(imports.compactMap(api(forDLL:)))
+            if imports.contains(where: { api(forDLL: $0) == .d3d12 }) { d3d12Found.insert("import") }
             if imports.contains("mscoree.dll") { analysis.usesDotNet = true }
             // The game's own big libraries can be where it draws (Source's engine.dll and the like);
             // upscalers and SDKs link every graphics interface they support, so they don't count.
@@ -160,7 +184,7 @@ extension GameAnalysis {
             if ["D3D12/D3D12Core.dll", "D3D12Core.dll"].contains(where: { existingFile(folder.appendingPathComponent($0)) != nil }) {
                 agilitySDK = true
             }
-            if existingFile(folder.appendingPathComponent("UnityPlayer.dll")) != nil { analysis.engine = .unity }
+            if existingFile(folder.appendingPathComponent("UnityPlayer.dll")) != nil || hasUnityData(file) { analysis.engine = .unity }
         }
         if analysis.engine == .unity {
             // UnityPlayer.dll links every interface Unity has; the game uses Direct3D 11 unless its
@@ -169,7 +193,9 @@ extension GameAnalysis {
             analysis.apis.subtract([.openGL])
         } else if analysis.apis.isEmpty {
             for library in engineLibraries.prefix(6) {
-                analysis.apis.formUnion((PEImports.dlls(of: library) ?? []).compactMap(api(forDLL:)))
+                let found = (PEImports.dlls(of: library) ?? []).compactMap(api(forDLL:))
+                analysis.apis.formUnion(found)
+                if found.contains(.d3d12) { d3d12Found.insert("import") }
             }
         }
         // Source games (Left 4 Dead 2, Team Fortress 2, …) load their renderer at run time from
@@ -191,13 +217,17 @@ extension GameAnalysis {
                 }
                 .sorted { $0.path < $1.path }
             for library in beside.prefix(64) {
-                analysis.apis.formUnion((PEImports.dlls(of: library) ?? []).compactMap(api(forDLL:)))
+                let found = (PEImports.dlls(of: library) ?? []).compactMap(api(forDLL:))
+                analysis.apis.formUnion(found)
+                if found.contains(.d3d12) { d3d12Found.insert("import") }
             }
             // … or what the small ones name in their text: a renderer loaded by name (d3d_f_Win32.dll holds
             // "D3D9.DLL" and "Direct3DCreate9", and links neither).
             if analysis.apis.isEmpty {
                 for library in beside.filter({ size($0) <= 8 << 20 }).prefix(24) {
-                    analysis.apis.formUnion(ProgramText.apis(in: library))
+                    let found = ProgramText.apis(in: library)
+                    analysis.apis.formUnion(found)
+                    if found.contains(.d3d12) { d3d12Found.insert("text") }
                 }
             }
         }
@@ -205,15 +235,31 @@ extension GameAnalysis {
         // time. The program's own text still names what it can draw with (Guardians of the Galaxy and
         // GTA V Enhanced, 9.11.2026: nothing detected, so they started on DXMT, which has no DirectX 12).
         if analysis.apis.isEmpty, analysis.engine != .unity, let largest {
-            analysis.apis.formUnion(ProgramText.apis(in: largest))
+            let found = ProgramText.apis(in: largest)
+            analysis.apis.formUnion(found)
+            if found.contains(.d3d12) { d3d12Found.insert("text") }
         }
-        if agilitySDK { analysis.apis.insert(.d3d12) }
+        // Still nothing: the programs and libraries beside the started one. The store may start a launcher that links
+        // nothing (Batman: BmLauncher.exe, the game is ShippingPC-BmGame.exe beside it), and a renderer can sit in a big
+        // library that only names its interfaces (Kingdom Come: WHGame.dll, 47 MB).
+        if analysis.apis.isEmpty, analysis.engine != .unity {
+            let folders = Set(targets.filter { fm.fileExists(atPath: $0.path) }.map { $0.deletingLastPathComponent() })
+            if let (found, source) = apisBeside(folders) {
+                analysis.apis.formUnion(found)
+                if found.contains(.d3d12) { d3d12Found.insert(source) }
+            }
+        }
+        if agilitySDK {
+            analysis.apis.insert(.d3d12)
+            d3d12Found.insert("agility")
+        }
         // Programs of its own for DirectX 11 and 12 beside the store's: the game draws each there,
         // whatever libraries hold its renderer (Control's sit in DLLs the look above doesn't reach).
         if let started = targets.first(where: { fm.fileExists(atPath: $0.path) }) {
             if let d3d12 = d3d12Program(near: started, in: installDir) {
                 analysis.d3d12Program = d3d12
                 analysis.apis.insert(.d3d12)
+                d3d12Found.insert("program")
             }
             if program(named: "dx11|d3d11", near: started, in: installDir) != nil { analysis.apis.insert(.d3d11) }
         }
@@ -232,10 +278,20 @@ extension GameAnalysis {
         if let started = targets.first(where: { fm.fileExists(atPath: $0.path) }) {
             analysis.launcherSwitch = ProgramText.launcherSwitch(in: started)
         }
-        analysis.antiCheat = antiCheatFiles.filter { contents.hasItem(named: $0.1) }.map(\.0)
-        analysis.launcher = launchers.first { $0.paths.contains(where: contents.has) }?.name
+        analysis.d3d12From = analysis.apis.contains(.d3d12) ? d3d12Source(d3d12Found) : nil
+        // Anti-cheat and launchers by the rule file and Nightforge's own names; the rule file's launcher first, the own list after.
+        let found = detection?.find(in: contents.ruleInput) ?? FileDetection.Found()
+        let cheats = AntiCheatSystem.found(ruleNames: found.antiCheat, has: contents.hasItem(named:))
+        analysis.antiCheat = cheats.filter(\.locksWay).map(\.name)
+        let online = cheats.filter { $0.effect == .onlinePlay }.map(\.name)
+        analysis.antiCheatOnline = online.isEmpty ? nil : online
+        let unknown = cheats.filter { $0.effect == .unknown }.map(\.name)
+        analysis.antiCheatUnknown = unknown.isEmpty ? nil : unknown
+        analysis.launcher = found.launchers.first.map(FileDetection.launcherName)
+            ?? launchers.first { $0.paths.contains(where: contents.has) }?.name
         analysis.usesWebView2 = contents.hasItem(named: "webview2loader.dll")
         analysis.usesDLSS = contents.hasItem(named: "nvngx_dlss.dll")
+        analysis.fileNames = !contents.fileNames.isEmpty && contents.fileNames.count <= fileNamesLimit ? contents.fileNames : nil
         // The game's sort (GameKind): what it brings along, its program's width, its engine's version.
         analysis.middleware = GameKind.middleware(in: linked.union(contents.paths.map { ($0 as NSString).lastPathComponent }))
         let program = largest ?? targets.first { fm.fileExists(atPath: $0.path) }
@@ -263,19 +319,23 @@ extension GameAnalysis {
         return analysis
     }
 
-    /// Anti-cheat recognised by what it leaves in the game folder.
-    private static let antiCheatFiles = [("Easy Anti-Cheat", "easyanticheat"), ("BattlEye", "battleye")]
-
-    /// Whether anti-cheat lies in the game folder, for a game no list knows about.
-    static func hasAntiCheatFiles(in installDir: URL) -> Bool {
+    /// Whether anti-cheat that fixes the game's way lies in its folder (AntiCheatEffect.locksWay; the rule file and
+    /// Nightforge's own names, AntiCheatSystem.ownFiles), for a game no list knows about. Not PunkBuster: it only matters
+    /// online, and a file alone mustn't keep an old game from its way rules (13.12.2026).
+    static func hasAntiCheatFiles(in installDir: URL, detection: FileDetection? = FileDetection.current) -> Bool {
         let contents = scan(installDir)
-        return antiCheatFiles.contains { contents.hasItem(named: $0.1) }
+        let found = detection?.find(in: contents.ruleInput).antiCheat ?? []
+        return AntiCheatSystem.found(ruleNames: found, has: contents.hasItem(named:)).contains(where: \.locksWay)
     }
 
     /// Launchers of other stores, recognised by files they leave in the game folder (paths are
-    /// relative to it; a bare name may be anywhere).
+    /// relative to it; a bare name may be anywhere). Nightforge's own names: the rule file's go first (FileDetection).
     private static let launchers: [(name: String, paths: [String])] = [
-        ("Ubisoft Connect", ["upc_r2_loader64.dll", "upc_r1_loader64.dll", "uplay_r1_loader64.dll", "uplay_r2_loader64.dll", "uplay_r164.dll"]),
+        // The 64-bit loaders, the 32-bit ones (Far Cry 3 has bin/upc_r1_loader.dll) and the installers Ubisoft's games leave
+        // in their folder (UbisoftConnectInstaller.exe, UplayInstaller.exe).
+        ("Ubisoft Connect", ["upc_r2_loader64.dll", "upc_r1_loader64.dll", "uplay_r1_loader64.dll", "uplay_r2_loader64.dll", "uplay_r164.dll",
+                             "upc_r2_loader.dll", "upc_r1_loader.dll", "uplay_r1_loader.dll", "uplay_r2_loader.dll",
+                             "ubisoftconnectinstaller.exe", "uplayinstaller.exe"]),
         ("EA app", ["__installer/installerdata.xml"]),
         ("Rockstar Games Launcher", ["playgtav.exe", "playrdr2.exe", "rockstar-games-launcher.exe"]),
         ("Paradox Launcher", ["launcher-settings.json"]),
@@ -317,6 +377,10 @@ extension GameAnalysis {
         var programs: [URL] = []
         /// Every file and folder, lower-cased and relative to the game folder.
         var paths = Set<String>()
+        /// The names of its files (not folders), lower-cased.
+        var fileNames = Set<String>()
+        /// The same in the folder's order, a folder's with "/" at its end: what the rule file's rules are asked about.
+        var ruleInput: [String] = []
         /// Unity's data file that begins with the engine's version (<Game>_Data/globalgamemanagers, or
         /// data.unity3d where the data is packed).
         var unityData: URL?
@@ -329,14 +393,104 @@ extension GameAnalysis {
     /// Programs that aren't the game, by a part of their name: installers, crash reporters, anti-cheat services.
     private static let helpers = ["crash", "redist", "dxsetup", "vcredist", "setup", "installer", "unins", "easyanticheat", "beservice", "report"]
 
+    /// Unity before 2017.2 has no UnityPlayer.dll, the engine is inside the program. The program's own data folder says
+    /// so: `<Program>_Data/globalgamemanagers` (since 5.5) or `data.unity3d` (a packed build). Older ones (`mainData`)
+    /// stay out: they may draw with Direct3D 9, which nothing here shows.
+    private static func hasUnityData(_ program: URL) -> Bool {
+        let data = program.deletingLastPathComponent()
+            .appendingPathComponent(program.deletingPathExtension().lastPathComponent + "_Data")
+        return ["globalgamemanagers", "data.unity3d"].contains { FileManager.default.fileExists(atPath: data.appendingPathComponent($0).path) }
+    }
+
+    /// Folders that hold what a store installs before the first start (.NET, DirectX, PhysX, Visual C++). A program in one
+    /// is never the game, however big: the biggest program of Batman: Arkham Asylum was redist/PhysX_…_SystemSoftware.exe,
+    /// Far Cry 3's Support/dotNetFramework/…/netfx35_ia64.exe (23.12.2026), and the game's width, engine version and
+    /// text would have been read from it. Whole folder names only; the program a store starts counts wherever it lies.
+    private static let installerFolders: Set<String> = [
+        "redist", "redists", "redistributable", "redistributables", "_commonredist", "__installer", "commonredist",
+        "directx", "dotnet", "dotnetfx", "dotnetframework", "vcredist", "vc_redist", "prerequisites", "prereqs", "installers",
+    ]
+
+    /// `path`: lowercase, relative to the game folder.
+    static func inInstallerFolder(_ path: String) -> Bool {
+        path.split(separator: "/").dropLast().contains { installerFolders.contains(String($0)) }
+    }
+
+    /// Tools that lie beside a game's program and link other DirectX than it draws with (UE3ShaderCompileWorker.exe links d3dx10).
+    private static let tools = ["overlay", "worker", "compile", "editor"]
+
+    /// The most files `apisBeside` opens, and the most bytes of text it reads (the analysis runs at the app's start).
+    static let besideFileLimit = 48
+    static let besideTextLimit = 128 << 20
+
+    /// What DirectX the game's own programs and libraries show that lie straight in `folders` (not deeper): their imports
+    /// first, else the interface names in their text. A file counts unless it is one the game brings along (`middleware`
+    /// – EOS, Steam, the shader compiler, DLSS and the like link every interface they support – overlays, crash
+    /// reporters, installers) or one of the graphics DLLs themselves. nil when nothing shows – or when the files
+    /// disagree: Direct3D 9 in one and 10/11/12 in another, no file with both, is a game that ships a build for each
+    /// (Far Cry 3: FC3.dll and FC3_d3d11.dll, picked by the program), and claiming either would be a guess.
+    /// `source` says where it showed: "import" or "text".
+    static func apisBeside(_ folders: Set<URL>) -> (found: Set<API>, source: String)? {
+        let fm = FileManager.default
+        var files: [URL] = []
+        for folder in folders.sorted(by: { $0.path < $1.path }) {
+            files += ((try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [])
+                .filter { file in
+                    let name = file.lastPathComponent.lowercased()
+                    return ["exe", "dll"].contains(file.pathExtension.lowercased())
+                        && !middleware.contains(where: name.hasPrefix) && !name.hasPrefix("api-ms-")
+                        && !tools.contains(where: name.contains) && !helpers.contains(where: name.contains) && api(forDLL: name) == nil && !graphicsLayerDLLs.contains(name)
+                }
+                .sorted { $0.lastPathComponent.lowercased() < $1.lastPathComponent.lowercased() }
+        }
+        files = Array(files.prefix(besideFileLimit))
+        // Each file's own set; the files that say nothing leave no entry.
+        func settled(_ sets: [Set<API>]) -> Set<API>? {
+            let sets = sets.filter { !$0.isEmpty }
+            let all = sets.reduce(into: Set<API>()) { $0.formUnion($1) }
+            guard !all.isEmpty else { return nil }
+            let newer = all.subtracting([.d3d9, .legacy, .openGL, .vulkan])
+            if all.contains(.d3d9), !newer.isEmpty, !sets.contains(where: { $0.contains(.d3d9) && !$0.isDisjoint(with: newer) }) {
+                return nil
+            }
+            return all
+        }
+        let imported = files.map { Set((PEImports.dlls(of: $0) ?? []).compactMap(api(forDLL:))) }
+        if imported.contains(where: { !$0.isEmpty }) {
+            // Only the Direct3D family counts here; OpenGL or Vulkan beside a game's own DirectX is for tools.
+            let sets = imported.map { $0.isDisjoint(with: [.legacy, .d3d9, .d3d10, .d3d11, .d3d12]) ? $0 : $0.subtracting([.openGL, .vulkan]) }
+            return settled(sets).map { ($0, "import") }
+        }
+        var spent = 0
+        var texts: [Set<API>] = []
+        for file in files {
+            guard let size = (try? file.resourceValues(forKeys: [.fileSizeKey]))?.fileSize, size <= 64 << 20,
+                  spent + size <= besideTextLimit else { continue }
+            spent += size
+            texts.append(ProgramText.apis(in: file))
+        }
+        return settled(texts).map { ($0, "text") }
+    }
+
+    /// How the crash reporters' programs begin that games and engines bring along: Unreal, Unity, Crashpad and Breakpad,
+    /// CrashRpt, BugSplat, Sony's. By the whole beginning, not by "crash" in it: a game may be called that.
+    static let crashReporters = [
+        "crashreportclient", "unitycrashhandler", "crashpad_handler", "crashpad-handler", "breakpad", "crashsender", "bssndrpt",
+        "crs-handler", "crs-uploader", "crashreporter", "crash_reporter", "crashhandler", "crash_handler", "crashuploader",
+    ]
+
     /// The game's programs beside `program` (the one the store starts), relative to the game folder,
     /// by name – what a player can pick to start instead (GameOptions.program). Not installers and
-    /// the like.
+    /// the like, nor the crash reporters a game brings (Sony's crs-handler beside God of War, 24.12.2026).
     static func programs(near program: URL, in installDir: URL) -> [String] {
         let folder = program.deletingLastPathComponent()
         let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
         return files
-            .filter { $0.pathExtension.lowercased() == "exe" && !helpers.contains(where: $0.lastPathComponent.lowercased().contains) }
+            .filter { file in
+                let name = file.lastPathComponent.lowercased()
+                return file.pathExtension.lowercased() == "exe" && !helpers.contains(where: name.contains)
+                    && !crashReporters.contains(where: name.hasPrefix)
+            }
             .compactMap { relative($0, to: installDir) }
             .sorted { $0.lowercased() < $1.lowercased() }
     }
@@ -386,15 +540,18 @@ extension GameAnalysis {
     private static func scan(_ dir: URL) -> Contents {
         var contents = Contents()
         guard let files = FileManager.default.enumerator(
-            at: dir, includingPropertiesForKeys: [.fileSizeKey], options: [.skipsHiddenFiles, .skipsPackageDescendants]
+            at: dir, includingPropertiesForKeys: [.fileSizeKey, .isDirectoryKey], options: [.skipsHiddenFiles, .skipsPackageDescendants]
         ) else { return contents }
         let base = dir.standardizedFileURL.path.count + 1
         for case let file as URL in files {
             if files.level > 4 { files.skipDescendants(); continue }
             let path = String(file.standardizedFileURL.path.dropFirst(base)).lowercased()
             contents.paths.insert(path)
+            let isFolder = (try? file.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
+            contents.ruleInput.append(isFolder ? path + "/" : path)
+            if !isFolder, contents.fileNames.count <= fileNamesLimit { contents.fileNames.insert(file.lastPathComponent.lowercased()) }
             let name = file.lastPathComponent.lowercased()
-            let installers = path.hasPrefix("_commonredist") || path.hasPrefix("__installer")
+            let installers = path.hasPrefix("_commonredist") || path.hasPrefix("__installer") || inInstallerFolder(path)
             if name.hasSuffix(".exe"), !installers, !helpers.contains(where: name.contains) { contents.programs.append(file) }
             if path.contains("_data/"), name == "globalgamemanagers" || (name == "data.unity3d" && contents.unityData == nil) {
                 contents.unityData = file

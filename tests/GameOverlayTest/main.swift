@@ -1,6 +1,7 @@
 // Checks the controller overlay's parts that work without a screen: the two-second hold, its steps,
 // which processes belong to a game, and pausing and ending a stand-in game's process tree:
 // tests/GameOverlayTest/run.sh
+import AppKit
 import CoreGraphics
 import Foundation
 import SwiftUI
@@ -20,10 +21,16 @@ struct GameOverlayTest {
         // No real process list: a hanging ps on this Mac doesn't stop the series (tests/Shared/FakeProcesses.swift).
         FakeProcesses.installEmpty()
         hold()
+        check(GameOverlay.display(2, online: [1, 2], main: 1) == 2, "the menu stays on its screen while that is there")
+        check(GameOverlay.display(2, online: [1], main: 1) == 1, "its screen has gone (a TV switched off): the one the game is on now")
+        check(GameOverlay.display(2, online: [], main: nil) == nil, "no screen at all: nowhere")
+        check(GameProcesses.outlivesGame("CrashReportClient.exe") && GameProcesses.outlivesGame(#"Z:\Game\EpicWebHelper.exe --type=gpu-process"#) && !GameProcesses.outlivesGame("CrashCourse.exe"),
+              "a crash reporter and a browser's helper are no game, a game with crash in its name is one")
         steps()
         targets()
         presence()
         firstSeconds()
+        steamSetup()
         windows()
         curtain()
         wayBack()
@@ -32,13 +39,15 @@ struct GameOverlayTest {
         steamPatience()
         brandArt()
         blocks()
+        card()
+        mouse()
         stillness()
         standIn()
         if failures == 0 { print("✓ GameOverlay: all checks passed") }
         exit(failures == 0 ? 0 : 1)
     }
 
-    /// A block for the side bar, as a new one would be: the overlay needs no other change for it.
+    /// A block for the menu, as a new one would be: the overlay needs no other change for it.
     struct FakeTile: OverlayTile {
         let id: String
         let zone: OverlayZone
@@ -48,13 +57,17 @@ struct GameOverlayTest {
         func view(in context: OverlayContext, metrics: OverlayMetrics) -> AnyView { AnyView(EmptyView()) }
     }
 
-    /// The side bar's blocks: what shows, where, and the sizes.
+    /// The menu's blocks: what shows, where, and the sizes.
     static func blocks() {
         let ids = { (tiles: [any OverlayTile]) in tiles.map(\.id) }
         let pad = ControllerStatus(name: "DualSense Wireless Controller", battery: 0.8)
-        check(ids(OverlayTiles.visible(in: OverlayContext(pads: [pad]))) == ["clock", "session", "pads"],
-              "stage 1: the clock, the session, the controllers, by zone")
-        check(ids(OverlayTiles.visible(in: OverlayContext())) == ["clock", "session"], "no controller: no row for them")
+        check(ids(OverlayTiles.visible(in: OverlayContext(pads: [pad]))) == ["clock", "pads"],
+              "the top line – the clock, the controllers; no row without what it needs")
+        check(ids(OverlayTiles.visible(in: OverlayContext())) == ["clock"], "no controller: nothing for them")
+        check(ids(OverlayTiles.visible(in: OverlayContext(stillness: .paused))) == ["clock"], "a game that stands still: no words about it")
+        for runsOn in [OverlayStillness.hearsPad, .silenced] {
+            check(ids(OverlayTiles.visible(in: OverlayContext(stillness: runsOn))) == ["clock", "session"], "one that goes on under the menu says so")
+        }
         let mixed: [any OverlayTile] = [
             FakeTile(id: "tool", zone: .tool), FakeTile(id: "volume", zone: .control),
             FakeTile(id: "gone", zone: .control, answer: .hidden), FakeTile(id: "later", zone: .control, answer: .nextStart("next start")),
@@ -70,10 +83,10 @@ struct GameOverlayTest {
         let tv = OverlayMetrics(height: 1080, seat: .sofa)
         check(tv.text(24) == 24 && tv.text(28) == 28 && tv.text(6) == 6,
               "a TV keeps the board's sizes: 24 at the least, 28 on the buttons, a 6-point ring")
-        check(tv(600) <= 480, "… and the card around them shrinks: at most a quarter of 1920 points")
+        check(tv(600) <= 480, "… and the room around them shrinks")
         check(tv.heading(36) >= 28 && tv.heading(44) * 0.7 >= 24 && tv.heading(34) >= 24,
               "a question stays main text, the clock small text, a long name shrunk to its limit too")
-        check(tv.top == 54 && tv.trailing == 96, "the board's 5 % from the edge, on a TV")
+        check(tv.top == 54 && tv.trailing == 54, "the board's 5 % from the top, as far from the side, on a TV")
 
         let tv4K = OverlayMetrics(height: 2160, seat: .sofa)
         check(tv4K(600) == 2 * tv(600) && tv4K.text(24) == 48 && tv4K.top == 108,
@@ -81,7 +94,7 @@ struct GameOverlayTest {
         check(OverlayMetrics(height: 200, seat: .sofa).unit == 0.7, "a very small TV mode: smaller, but not unreadable")
 
         let macBook = OverlayMetrics(height: 982, seat: .desk)
-        check(macBook(600) / 1512 <= 0.25, "on a MacBook a side bar: at most a quarter of its width")
+        check(macBook(600) / 1512 <= 0.25, "on a MacBook smaller: at most a quarter of its width")
         check(macBook.text(24) >= 13, "… and nothing under what a Mac's own text is")
         check(macBook.top < tv.top && macBook.trailing < tv.trailing, "no 5 % on a desk: a screen shows its whole picture")
 
@@ -91,6 +104,277 @@ struct GameOverlayTest {
         check(monitor4K.unit == 1.5 && monitor4K.text(24) >= 19, "3840×2160 points on a desk: it grows, not tiny")
         check(monitor4K(600) < tv4K(600), "… and still less than on a TV of that size")
         check(OverlayMetrics(height: 800, seat: .desk).unit == 1, "a small Mac screen: the desk's size, no smaller")
+    }
+
+    /// The card of 23.12.: its rows, what each offers where, the pad's values, its size. Nothing here changes the Mac's
+    /// volume, takes a picture or keeps a setting: only the rules are run, never the bridge to the Mac.
+    static func card() {
+        let ids = { (tiles: [any OverlayTile]) in tiles.map(\.id) }
+        let volume = SystemVolume.State(volume: 0.5, muted: false, canMute: true)
+        var full = OverlayContext(stillness: .paused, pads: [ControllerStatus(name: "DualSense", battery: 0.8)])
+        full.platform = .windows
+        full.graphics = .dxmt
+        full.volume = volume
+        full.screenRecording = true
+        full.download = OverlayDownload(name: "Valheim", fraction: 0.62, secondsLeft: 480)
+        check(ids(OverlayTiles.visible(in: full)) == ["clock", "pads", "volume", "frames", "shot", "download"],
+              "everything there: the top line, then the rows – volume, graphics, picture, download")
+        check(OverlayTiles.stops(in: full) == ["overlay.volume", "overlay.frames", "overlay.shot"],
+              "the pad stops on the rows that do something, top to bottom; the download is only looked at")
+        check(OverlayTiles.summary(in: full).contains("frames (next start)"), "wine.log says which blocks show, and how")
+        var paged = full
+        paged.page = true
+        check(OverlayTiles.stops(in: paged) == ["overlay.volume", "overlay.frames", "overlay.page", "overlay.shot"],
+              "a page the game wanted to open has a row, and only then (PageCatch)")
+
+        // The frame rate, per platform and graphics path.
+        func frames(_ platform: Platform?, _ graphics: GraphicsLayer?, handsOff: Bool = false) -> OverlayAvailability {
+            OverlayRules.frameAvailability(platform: platform, graphics: graphics, handsOff: handsOff)
+        }
+        let nextStart = OverlayAvailability.nextStart(L10n.t("Applies from the next start."))
+        check(frames(.windows, .dxmt) == nextStart && frames(.windows, .dxvk) == nextStart,
+              "DXMT and DXVK: from the next start, they read the limit once")
+        check(frames(.windows, .d3dmetal) == nextStart, "D3DMetal: from the next start too, live waits for its probe")
+        check(frames(.windows, nil) == nextStart, "a way not known (a bottle of the player's): the config is written all the same")
+        check(frames(.mac, nil) == .hidden && frames(.mac, .dxmt) == .hidden, "a Mac version's frame rate is its own: no card")
+        check(frames(.windows, .wined3d) == .hidden, "WineD3D: no limit reaches it")
+        check(frames(.windows, .d3dmetal, handsOff: true) == .hidden, "D3DMetal in a game with an anti-cheat: never limited, no card")
+        check(frames(.windows, .dxmt, handsOff: true) == nextStart, "… DXMT there still reads its config")
+        check(frames(nil, nil) == .hidden, "no game known: nothing")
+        var mac = full
+        mac.platform = .mac
+        check(!ids(OverlayTiles.visible(in: mac)).contains("frames") && OverlayTiles.stops(in: mac) == ["overlay.volume", "overlay.shot"],
+              "a Mac version: no frame-rate card, the pad goes past it")
+
+        // The volume, and where it isn't.
+        var noVolume = full
+        noVolume.volume = nil
+        check(!ids(OverlayTiles.visible(in: noVolume)).contains("volume"), "an output without volume in software (HDMI): no card")
+        check(OverlayRules.volumeStep(volume, dx: 1) == 0.5625 && OverlayRules.volumeStep(volume, dx: -1) == 0.4375,
+              "left and right: a sixteenth, as the Mac's keys go")
+        check(OverlayRules.volumeStep(SystemVolume.State(volume: 1, muted: false, canMute: true), dx: 1) == nil
+              && OverlayRules.volumeStep(SystemVolume.State(volume: 0, muted: false, canMute: true), dx: -1) == nil,
+              "at the end of the scale a press changes nothing")
+        let muted = SystemVolume.State(volume: 0.5, muted: true, canMute: true)
+        check(OverlayRules.volumeStep(muted, dx: -1) == nil, "left while muted: it stays muted")
+        check(OverlayRules.volumeStep(muted, dx: 1) == 0.5625, "right while muted: the sound back, a step up")
+        check(OverlayRules.volumeStep(volume, dx: 0) == nil, "up and down don't touch it")
+        check(OverlayRules.volumeLabel(volume) == Format.percent(50) && OverlayRules.volumeLabel(muted) == L10n.t("Sound off"), "its value beside its title")
+
+        // The graphics choice: the options sheet's two stellungen.
+        check(OverlayRules.modeChoices == [.automatic, .fastest], "the card switches between Automatic and Fastest, as the sheet has them")
+        check(OverlayRules.nextMode(.automatic, dx: 1) == .fastest && OverlayRules.nextMode(.fastest, dx: -1) == .automatic,
+              "right to Fastest, left back to Automatic")
+        check(OverlayRules.nextMode(.automatic, dx: -1) == nil && OverlayRules.nextMode(.fastest, dx: 1) == nil
+              && OverlayRules.nextMode(.automatic, dx: 0) == nil, "… and they stop at the ends")
+        check(OverlayRules.nextMode(.automatic, dx: 1, wrap: true) == .fastest && OverlayRules.nextMode(.fastest, dx: 1, wrap: true) == .automatic,
+              "A turns it round")
+        for other in [GraphicsPreset.custom, .compatible, .balanced] {
+            check(OverlayRules.nextMode(other, dx: 1) == nil && OverlayRules.nextMode(other, dx: -1) == nil
+                  && OverlayRules.nextMode(other, dx: 1, wrap: true) == nil && !OverlayRules.canSwitchMode(other),
+                  "\(other): shown, never switched")
+            var fixed = full
+            fixed.preset = other
+            check(ids(OverlayTiles.visible(in: fixed)).contains("frames") && !OverlayTiles.stops(in: fixed).contains("overlay.frames"),
+                  "\(other): the row stands there, the pad goes past: A would do nothing")
+        }
+        check(OverlayRules.modeLabel(.automatic) == MenuNames.stellungA && OverlayRules.modeLabel(.fastest) == MenuNames.stellungB
+              && OverlayRules.modeLabel(.custom) == L10n.t("Custom"), "the sheet's names")
+        // "Applies from the next start." stands there once, under what was just changed.
+        func reasons(_ context: OverlayContext) -> [String: String] {
+            Dictionary(uniqueKeysWithValues: OverlayTiles.all.compactMap { tile in OverlayRules.reason(tile, in: context).map { (tile.id, $0) } })
+        }
+        var changed = full
+        changed.hud = OverlayHUD(shown: false, reach: .nextStart)
+        check(reasons(changed).isEmpty, "opened and nothing changed: no sentence at all")
+        changed.changed = "frames"
+        check(reasons(changed) == ["frames": L10n.t("Applies from the next start.")], "the graphics changed: said there, not at the HUD too (\(reasons(changed)))")
+        changed.changed = "hud"
+        check(reasons(changed) == ["hud": L10n.t("Applies from the next start.")], "then the HUD: said there (\(reasons(changed)))")
+        changed.hud?.reach = .live
+        changed.stillness = .silenced
+        check(reasons(changed).isEmpty, "a HUD that switches at once in a game that runs on: nothing to say")
+        changed.stillness = .paused
+        check(reasons(changed) == ["hud": L10n.t("Goes away once you continue playing.")], "in a stopped one: when it is seen (\(reasons(changed)))")
+
+        // Kept as the options sheet keeps it (GameOptions.choose).
+        let plain = GameOptions()
+        let toFastest = OverlayRules.withMode(plain, .fastest)
+        var expected = GameOptions()
+        expected.choose(.fastest)
+        check(toFastest == expected && toFastest?.preset == .fastest && toFastest?.frameLimit == nil && toFastest?.graphics == .automatic,
+              "Automatic to Fastest: what the sheet saves")
+        check(toFastest.flatMap { OverlayRules.withMode($0, .automatic) } == plain, "and back: the options as they were")
+        check(OverlayRules.withMode(plain, .automatic) == nil, "the same choice: nothing to save")
+        var own = GameOptions()
+        own.frameLimit = 40
+        own.upscaling = .on
+        own.graphics = .dxvk
+        own.preset = .custom
+        check(OverlayRules.withMode(own, .fastest) == nil && OverlayRules.withMode(own, .automatic) == nil,
+              "Custom: the player's own values are never overwritten")
+        var compatible = GameOptions()
+        compatible.choose(.compatible)
+        check(OverlayRules.withMode(compatible, .fastest) == nil, "Most compatible stays as it is")
+        check(OverlayRules.withMode(plain, .custom) == nil && OverlayRules.withMode(plain, .compatible) == nil, "the card only ever picks the two")
+
+        // The picture: never macOS's question.
+        check(OverlayRules.shotAvailability(nil) == .hidden, "no game window to take: no card")
+        check(OverlayRules.shotAvailability(true) == .ready, "Screen Recording given: A takes it")
+        check(OverlayRules.shotAvailability(false) == .hidden, "without it: no row, and no explanation in the menu")
+        var noRight = full
+        noRight.screenRecording = false
+        check(OverlayTiles.stops(in: noRight) == ["overlay.volume", "overlay.frames"], "… and no stop for the pad")
+        check(OverlayRules.shotNote(.saved(URL(fileURLWithPath: "/tmp/x.png")), folderName: "Desktop") == L10n.t("Saved in “%@”", "Desktop"),
+              "after the picture: where it went, in a line")
+        check(!OverlayRules.shotNote(.noWindow, folderName: "").isEmpty
+              && OverlayRules.shotNote(.failed, folderName: "") == OverlayRules.shotNote(.needsPermission, folderName: ""), "what went wrong, in a line")
+
+        // The download.
+        let download = OverlayDownload(name: "Valheim", fraction: 0.629, secondsLeft: 480, others: 2)
+        check(OverlayRules.downloadPercent(download) == Format.percent(62), "how far, never ahead of itself")
+        let downloadLine = OverlayRules.downloadLine(download)
+        check(downloadLine.hasPrefix("Valheim · ") && downloadLine.contains(L10n.t("%ld more", 2)), "its name, the time left, how many more (\(downloadLine))")
+        check(OverlayRules.downloadLine(OverlayDownload(name: "Valheim", fraction: 0.1)) == "Valheim", "no speed known yet: only the name")
+        check(OverlayRules.downloadFacts(download).count == 2 && !OverlayRules.downloadFacts(download).joined().contains("Valheim"),
+              "the time left and how many more stand by themselves: only the name is cut off")
+        downloads()
+
+        // The ways out, and what lets the game run on.
+        check(OverlayRules.ways(lateController: false) == ["overlay.continue", "overlay.nightforge", "overlay.quit"], "Continue Playing first, Quit Game last")
+        check(OverlayRules.ways(lateController: true).first == "overlay.restart", "a late controller: the restart first")
+        check(Set(OverlayTiles.stops(in: full)).isDisjoint(with: OverlayRules.ways(lateController: true)),
+              "A on a block never leaves the menu: the blocks and the ways are apart")
+        check(GameOverlay.defaultButton(.menu) == "overlay.continue", "the highlight still starts on Continue Playing")
+        check(GameOverlay.transition(.menu, .back) == (.menu, .close) && !OverlayRules.mayRunOn(padIdle: false, waited: 0.1),
+              "B: the menu goes, the game waits for B to come up")
+        check(OverlayRules.mayRunOn(padIdle: true, waited: 0.05), "… and runs on once nothing is held")
+
+        // Its width, and the TV's step up.
+        let tv = OverlayMetrics(height: 1080, seat: .sofa)
+        check(abs(tv.bar(screenWidth: 1920) - 480) < 0.5, "on a TV a quarter of 1920 points: a third was far too large (23.12.)")
+        check(abs(tv.bar(screenWidth: 1920, textScale: TextLevels.tv) - 480) < 0.5 && tv.textScale(TextLevels.tv) == 1,
+              "a TV's own text size changes nothing: the menu's sizes are a TV's already")
+        check(tv.textScale(TextLevels.tvLarger) > 1.1 && tv.bar(screenWidth: 1920, textScale: TextLevels.tvLarger) > 540, "Larger text still does")
+        let macBook = OverlayMetrics(height: 982, seat: .desk)
+        check(abs(macBook.bar(screenWidth: 1512) / 1512 - 0.25) < 0.03, "on a MacBook about a quarter")
+        check(macBook.textScale(TextLevels.larger) == TextLevels.larger, "on a desk Larger text counts as everywhere")
+        check(OverlayMetrics(height: 2160, seat: .sofa).bar(screenWidth: 1920) == 1920 * 0.4, "never past 40 % of the screen")
+        check(tv.text(24) > macBook.text(24) * 1.5, "on a TV a step bigger, read from three metres")
+
+        check(Glass.leaf.thick && !Glass.leaf.frosted, "the card's glass: the console-mode question's, without the blur over a running game")
+    }
+
+    /// A row as a new one would be, that notes what was done to it.
+    struct RecordingTile: OverlayTile {
+        final class Record { var done: [String] = [] }
+        let id = "recording"
+        let zone = OverlayZone.control
+        var title: String { id }
+        let record: Record
+        var clickAdjusts: Bool
+        func availability(in context: OverlayContext) -> OverlayAvailability { .ready }
+        func focus(in context: OverlayContext) -> OverlayFocus? {
+            OverlayFocus(id: "overlay.recording", activate: { record.done.append("A") },
+                         adjust: { record.done.append($0 < 0 ? "left" : "right") }, clickAdjusts: clickAdjusts)
+        }
+        func view(in context: OverlayContext, metrics: OverlayMetrics) -> AnyView {
+            AnyView(Color.clear.frame(height: 60))
+        }
+    }
+
+    /// Which download the card shows: the first one stood there with its percent, paused or not.
+    static func downloads() {
+        func game(_ id: Int, _ name: String, _ fraction: Double?, _ change: (inout Game) -> Void = { _ in }) -> Game {
+            var game = Game(gameID: .steam(id), name: name, bottle: Engine.bottle, steamRoot: Engine.bottle.url, steamExeWindowsPath: "",
+                            installDir: Engine.bottle.url, sizeOnDisk: 1_000)
+            game.install = .downloading(fraction)
+            change(&game)
+            return game
+        }
+        func shown(_ games: [Game], rates: [GameID: DownloadRate] = [:], stopped: Bool = false) -> OverlayDownload? {
+            OverlayRules.download(of: games, rates: rates, storeStopped: stopped)
+        }
+        let paused = game(1, "Paused", 0.8) { $0.downloadPaused = true }, full = game(2, "No room", 0.5) { $0.downloadNeedsSpace = 9 }
+        let begun = game(3, "Preparing", nil), loads = game(4, "Loads", 0.25)
+        var rate = DownloadRate()
+        rate.report(bytes: 250, speed: 10, at: Date())
+        check(shown([]) == nil, "no download: no card")
+        check(shown([paused, full, begun, loads], rates: [.steam(4): rate]) == OverlayDownload(name: "Loads", fraction: 0.25, secondsLeft: 75, others: 3),
+              "the one that gets on, with its time: \(String(describing: shown([paused, full, begun, loads], rates: [.steam(4): rate])))")
+        check(shown([paused, begun])?.name == "Preparing" && shown([paused, begun])?.note == L10n.t("Preparing …"), "one just begun before a paused one")
+        check(shown([paused], rates: [.steam(1): rate]) == OverlayDownload(name: "Paused", fraction: 0.8, note: L10n.t("Paused")), "paused: says so, no time left")
+        check(shown([full])?.note == L10n.t("Paused – not enough space"), "no room: says so")
+        // Epic's and GOG's line: the reason, and the one whose turn hasn't come stands behind the one that starts.
+        let noNetwork = game(5, "No network", 0.3) { $0.downloadPaused = true; $0.downloadWait = .offline }, behind = game(6, "Behind", 0.6) { $0.downloadWait = .turn }
+        check(shown([noNetwork])?.note == L10n.t("Paused – no internet"), "no network: says so")
+        check(shown([behind, begun])?.name == "Preparing" && shown([behind])?.note == L10n.t("Waiting in line"), "one that waits its turn isn't \"Preparing …\", nor shown before the one that is")
+        let long = game(7, "Far away", 0.3) { $0.downloadPaused = true; $0.downloadWait = .drive("Samsung Portable SSD T7") }
+        check(shown([long])?.note == L10n.t("Paused"), "a reason too long for the card stays with the Downloads list: \(shown([long])?.note ?? "-")")
+        check(shown([loads], rates: [.steam(4): rate], stopped: true) == OverlayDownload(name: "Loads", fraction: 0.25, note: L10n.t("Stopped")), "its store has gone: stopped")
+        check(OverlayRules.downloadLine(OverlayDownload(name: "Paused", fraction: 0.8, note: L10n.t("Paused"), others: 1)) == "Paused · \(L10n.t("Paused")) · \(L10n.t("%ld more", 1))",
+              "its line: the name, why, how many more")
+    }
+
+    /// The mouse on a row (audit 0.4, OV3: a click on the volume card muted the Mac, and the mouse couldn't
+    /// change the volume): left of the middle is left, right of it right; mute stays A on the pad.
+    static func mouse() {
+        var full = OverlayContext()
+        full.platform = .windows
+        full.volume = SystemVolume.State(volume: 0.5, muted: false, canMute: true)
+        full.screenRecording = true
+        let clickAdjusts = Dictionary(uniqueKeysWithValues: OverlayTiles.all.compactMap { tile in
+            tile.focus(in: full).map { (tile.id, $0.clickAdjusts && $0.adjust != nil) }
+        })
+        check(clickAdjusts == ["volume": true, "frames": false, "hud": false, "shot": false],
+              "a click changes the volume by its side; on the frame rate, the HUD and the picture it stays A (\(clickAdjusts))")
+
+        MainActor.assumeIsolated {
+            _ = NSApplication.shared
+            for adjusts in [true, false] {
+                let record = RecordingTile.Record()
+                let card = OverlayRow(tile: RecordingTile(record: record, clickAdjusts: adjusts), context: full,
+                                       metrics: OverlayMetrics(height: 1080, seat: .desk))
+                // Off screen: laid out like a real window, never seen.
+                let window = NSWindow(contentRect: NSRect(x: -6_000, y: -6_000, width: 400, height: 200), styleMask: [.borderless],
+                                      backing: .buffered, defer: false)
+                window.isReleasedWhenClosed = false
+                window.contentView = NSHostingView(rootView: card.frame(width: 400, height: 200))
+                window.orderFrontRegardless()
+                settle(window)
+                for x in [20.0, 180, 220, 380] { click(window, at: NSPoint(x: x, y: 100)) }
+                let expected = adjusts ? ["left", "left", "right", "right"] : ["A", "A", "A", "A"]
+                check(record.done == expected, "clicks across the card, left to right, adjusting \(adjusts): \(record.done)")
+                // The pad's A is what it was.
+                record.done = []
+                PadFocus.shared.focus("overlay.recording")
+                PadFocus.shared.focusedItem(in: window)?.activate()
+                check(record.done == ["A"], "A on the pad: still A (\(record.done))")
+                PadFocus.shared.clear()
+                window.orderOut(nil)
+                window.contentView = nil
+            }
+        }
+    }
+
+    /// Lays a test window out and lets SwiftUI and Core Animation catch up.
+    @MainActor static func settle(_ window: NSWindow) {
+        for _ in 0..<3 {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+            window.contentView?.layoutSubtreeIfNeeded()
+            window.displayIfNeeded()
+        }
+    }
+
+    /// A left click at `point` (the window's coordinates), handed to the window itself: the real pointer stays put.
+    @MainActor static func click(_ window: NSWindow, at point: NSPoint) {
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            guard let event = NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                                 windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1,
+                                                 pressure: type == .leftMouseDown ? 1 : 0) else { continue }
+            window.sendEvent(event)
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        }
     }
 
     /// What the overlay does to a game, and when it may run on.
@@ -107,14 +391,8 @@ struct GameOverlayTest {
         check(OverlayRules.mayRunOn(padIdle: true, waited: 0), "nothing held: at once")
         check(OverlayRules.mayRunOn(padIdle: false, waited: OverlayRules.releaseLimit), "a stick kept pushed: not for ever")
 
-        check(OverlayRules.sessionLength(seconds: 20).hasPrefix("1 "), "under a minute reads a minute, not 0")
-        check(OverlayRules.sessionLength(seconds: 24 * 60).hasPrefix("24 "), "minutes")
-        check(OverlayRules.sessionLength(seconds: 84 * 60).hasPrefix("1 h 24 "), "hours and minutes")
-        check(OverlayRules.sessionLength(seconds: 120 * 60) == "2 h", "whole hours")
-        let start = Date(timeIntervalSince1970: 1000)
-        check(OverlayRules.sessionLine(.paused, startedAt: start, now: start.addingTimeInterval(120)).contains(" · 2 "), "state and length")
-        check(!OverlayRules.sessionLine(.paused, startedAt: nil, now: start).contains("·"), "no start known: no separator")
-        check(OverlayRules.sessionLine(nil, startedAt: nil, now: start).isEmpty, "nothing known: nothing")
+        check(OverlayRules.said(.paused, processes: 0) == nil && OverlayRules.said(.paused, processes: 1) == .paused
+              && OverlayRules.said(.hearsPad, processes: 0) == .hearsPad, "\"paused\" only with something stopped")
         check(GameProcesses.started(getpid()) != nil, "a process knows when it started")
     }
 
@@ -211,6 +489,9 @@ struct GameOverlayTest {
         expect(.menu, .quit, (.menu, .none), "no quitting without the question")
         expect(.menu, .nightforge, (.menu, .nightforge), "Go to Nightforge")
         expect(.confirmQuit, .back, (.menu, .none), "B in the question: back to the choice")
+        // "Not starting?" has no menu: Cancel went to one all the same, and the box in the middle stood empty.
+        check(GameOverlay.transition(.confirmQuit, .back, openedFor: .notStarting) == (.notStarting, .none), "asked from \"Not starting?\": back to that")
+        check(GameOverlay.transition(.confirmQuit, .resume, openedFor: .notStarting) == (.confirmQuit, .close), "… and the sticks held close it there too")
         expect(.confirmQuit, .resume, (.confirmQuit, .close), "the sticks held in the question: back to the game")
         expect(.confirmQuit, .quit, (.quitting, .quit), "confirmed: quitting")
         expect(.confirmQuit, .nightforge, (.confirmQuit, .none), "the question first")
@@ -394,6 +675,177 @@ struct GameOverlayTest {
         check(watch.look(gone) == .ended && !watch.continues(after: LaunchHealth.failureWindow + 5), "ten looks: over")
     }
 
+    /// Steam's first-start setup in a game's folder (SteamSetup) isn't the game: Batman: Arkham Asylum on 12./13.12.2026 ran
+    /// only Steam's DXSETUP.exe and its infinst.exe, which counted as the game (the process table masked from that evening's log).
+    static func steamSetup() {
+        let marker = #"\steamapps\common\Batman Arkham Asylum GOTY\"#
+        let folders = [marker.lowercased(): "steam.35140"]
+        let windowsGame = #"Z:\Volumes\Drive\Nightforge Games\steamapps\common\Batman Arkham Asylum GOTY\"#
+        let macGame = "/Volumes/Drive/Nightforge Games/steamapps/common/Batman Arkham Asylum GOTY"
+        func entry(_ pid: pid_t, _ command: String, parent: pid_t = 1, cwd: String? = nil) -> GameProcesses.Entry {
+            GameProcesses.Entry(pid: pid, parent: parent, command: command, cwd: cwd)
+        }
+        let steam = entry(300, #"C:\Program Files (x86)\Steam\steam.exe -silent -nofriendsui"#)
+        let dxsetup = entry(2020, windowsGame + #"redist\DirectX\DXSETUP.exe /silent"#, parent: 300, cwd: macGame + "/redist/DirectX")
+        let infinst = entry(2069, #"C:\users\player\AppData\Local\Temp\DX1234.tmp\infinst.exe /s"#, cwd: macGame + "/redist/DirectX")
+        let regsvr = entry(2070, #"C:\windows\system32\regsvr32.exe /s xactengine3_7.dll"#, cwd: macGame + "/redist/DirectX")
+        let launcher = entry(332, windowsGame + #"Binaries\BmLauncher.exe"#, parent: 300, cwd: macGame + "/Binaries")
+        let game = entry(2400, windowsGame + #"Binaries\ShippingPC-BmGame.exe"#, cwd: macGame + "/Binaries")
+        let setupOnly = [steam, dxsetup, infinst, regsvr]
+
+        // Which programs: names no game has, folders past the game's own.
+        let names = ["DXSETUP.exe", "infinst.exe", "dxwebsetup.exe", "oalinst.exe", "vcredist_x64.exe", "vcredist2010_x86.exe", "VC_redist.x64.exe",
+                     "dotNetFx40_Full_x86_x64.exe", "NDP472-KB4054530-x86-x64-AllOS-ENU.exe", "PhysX_9.13.0604_SystemSoftware.exe",
+                     "UE4PrereqSetup_x64.exe", "UEPrereqSetup_x64.exe"]
+        for name in names {
+            check(SteamSetup.isSetup(command: windowsGame + name, marker: marker), "\(name) in the game's folder is Steam's setup")
+            check(SteamSetup.isSetup(command: name + " /q", cwd: "/tmp", marker: marker), "\(name) by its bare name too")
+        }
+        check(SteamSetup.isSetup(command: #"C:\windows\system32\msiexec.exe /i "# + windowsGame + #"_CommonRedist\XNA\4.0\xnafx40_redist.msi /q"#,
+                                 marker: marker), "Windows' installer with a package of the game's (XNA)")
+        for path in [#"_CommonRedist\DirectX\Jun2010\Installer.exe"#, #"redist\Something.exe"#, #"__Installer\Touchup.exe"#] {
+            check(SteamSetup.isSetup(command: windowsGame + path, marker: marker), "\(path): a folder of redistributables in the game's")
+        }
+        check(SteamSetup.isSetup(command: "Installer.exe", cwd: macGame + "/_CommonRedist/XNA", marker: marker),
+              "started by its bare name in such a folder: by its working folder")
+        // What stays the game's: a program called "setup", a game folder or drive called "Redist", anything else.
+        let theSetup = #"\steamapps\common\The Setup\"#
+        let setupGame = #"C:\Program Files (x86)\Steam\steamapps\common\The Setup\Setup.exe"#
+        check(!SteamSetup.isSetup(command: setupGame, marker: theSetup), "a game whose program is called Setup.exe stays the game")
+        check(!SteamSetup.isSetup(command: #"C:\Program Files (x86)\Steam\steamapps\common\The Setup\SetupGame.exe"#, marker: theSetup),
+              "… and one with setup in its name")
+        check(!SteamSetup.isSetup(command: #"C:\Program Files (x86)\Steam\steamapps\common\Redist\Redist.exe"#, marker: #"\steamapps\common\Redist\"#),
+              "a game folder called Redist")
+        check(!SteamSetup.isSetup(command: #"Z:\Volumes\Redist\Nightforge Games\steamapps\common\Batman Arkham Asylum GOTY\Binaries\BmLauncher.exe"#,
+                                  marker: marker), "a drive called Redist says nothing")
+        check(!SteamSetup.isSetup(command: "ShippingPC-BmGame.exe", cwd: macGame + "/Binaries", marker: marker), "the game by its bare name")
+        for name in ["ndpcontrol.exe", "PhysXDemo.exe", "vcrun.exe", "Installer.exe", "Setup.exe", "redist.exe"] {
+            check(!SteamSetup.isSetupName(name), "\(name): not a redistributable by its name alone")
+        }
+        check(!SteamSetup.isSetup(command: #"C:\Program Files (x86)\Ubisoft\Ubisoft Game Launcher\upc.exe"#, marker: marker)
+              && Starters.family(ofCommand: dxsetup.command) == nil, "another company's launcher is no setup, nor the setup a launcher")
+
+        // DXSETUP and infinst, no process of the game's: it waits, it doesn't run.
+        check(GameProcesses.running(folders, in: setupOnly).isEmpty, "Steam's setup alone: the game isn't running")
+        check(GameProcesses.settingUp(folders, in: setupOnly) == ["steam.35140": 2020], "… its setup runs: DXSETUP")
+        let all = Set(GameProcesses.targets(windows: marker, mac: nil, in: setupOnly, me: 401))
+        check(all == [2020, 2069], "Quit Game still ends the setup: DXSETUP and infinst, not regsvr32 (Windows') nor Steam (\(all.sorted()))")
+        check(GameProcesses.setup(among: all, marker: marker, in: setupOnly) == all, "… all of it Steam's setup")
+        if let look = GameProcesses.curtainLook(marker: marker, folder: nil, front: nil, in: .fresh(setupOnly)) {
+            check(look.pids.isEmpty && look.setup == [2020, 2069], "the curtain: no process of the game's, the setup's two (\(look.pids), \(look.setup))")
+        } else {
+            check(false, "the curtain has a look")
+        }
+        FakeProcesses.install { [FakeProcesses.Row(pid: 300, command: steam.command), FakeProcesses.Row(pid: 2020, command: dxsetup.command)] }
+        check(GameProcesses.presence(of: "steam.35140", folders: folders) == .settingUp(2020), "where it stands: setting up")
+        check(GameProcesses.presence(of: "steam.35140", folders: folders).mayBeRunning, "… which may still bring the game: not gone")
+        FakeProcesses.install { [FakeProcesses.Row(pid: 300, command: steam.command)] }
+        check(GameProcesses.presence(of: "steam.35140", folders: folders) == .gone, "the setup over, no game: gone")
+        FakeProcesses.installEmpty()
+
+        // Then the game's launcher and the game: they are the game's processes, the setup beside them still isn't.
+        check(GameProcesses.running(folders, in: setupOnly + [launcher]) == ["steam.35140": 332], "BmLauncher.exe: the game runs")
+        check(GameProcesses.running(folders, in: [steam, dxsetup, game]) == ["steam.35140": 2400],
+              "ShippingPC-BmGame.exe is the game's process, DXSETUP listed before it or not")
+        if let look = GameProcesses.curtainLook(marker: marker, folder: nil, front: nil, in: .fresh([steam, dxsetup, infinst, game])) {
+            check(look.pids == [2400] && look.setup == [2020, 2069], "the curtain judges the game's own, the setup aside (\(look.pids))")
+        }
+        // A crash reporter's window is no picture (God of War Ragnarök, 23.12.2026: 878×421, the curtain sank for it).
+        for command in [#"Z:\Volumes\Games\Nightforge Games\steamapps\common\God of War Ragnarok\crs-handler.exe"#, #".\crs-handler.exe --database=.crashdata"#,
+                        #"C:\Games\X\Engine\Binaries\Win64\CrashReportClient.exe" -Unattended"#, "UnityCrashHandler64.exe --attach 332"] {
+            check(GameProcesses.isCrashReporter(command), "a crash reporter: \(command)")
+        }
+        for command in [#"C:\Games\CrashBandicootNSaneTrilogy.exe"#, #"C:\Games\crs-handler.exe files\Game.exe"#.replacingOccurrences(of: ".exe files", with: " files"),
+                        "GoWR.exe", "", "crashreportclient"] {
+            check(!GameProcesses.isCrashReporter(command), "none: \(command)")
+        }
+
+        // A built-in browser's helper isn't the game: REANIMAL's stayed behind after the quit, "running" for good (23.12.2026).
+        // As ps showed it, with the game's folder only in its working folder.
+        let reanimal = #"\steamapps\common\REANIMAL\"#, reanimalHome = "/Volumes/Games/Nightforge Games/steamapps/common/REANIMAL/Everholm/Binaries/Win64"
+        let browser = "Z:/Volumes/Games/Nightforge Games/steamapps/common/REANIMAL/Engine/Binaries/Win64/EpicWebHelper.exe"
+        let reanimalGame = GameProcesses.Entry(pid: 7000, parent: 1, command: #"Z:\Volumes\Games\Nightforge Games\steamapps\common\REANIMAL\Everholm\Binaries\Win64\REANIMAL.exe"#, cwd: reanimalHome)
+        let web = GameProcesses.Entry(pid: 7001, parent: 1, command: browser + " --lang=en", cwd: reanimalHome)
+        let gpu = GameProcesses.Entry(pid: 7002, parent: 1, command: browser + " --type=gpu-process --field-trial-handle=2052", cwd: reanimalHome)
+        check(GameProcesses.isBrowserHelper(gpu.command) && !GameProcesses.isBrowserHelper(web.command) && !GameProcesses.isBrowserHelper("game --type=x"),
+              "the browser's helper by its --type")
+        check(GameProcesses.running([reanimal: "r"], in: [gpu]).isEmpty, "the helper alone: the game has ended")
+        // What tells of a process alone is asked once for it, not for each game (24.12.2026): the answers stay the same.
+        check(GameProcesses.isWindows("Control_DX11.EXE -a") && GameProcesses.isWindows(#"C:\a.exe"#), "a Windows program, in any case")
+        check(!GameProcesses.isWindows("") && !GameProcesses.isWindows(".ex") && !GameProcesses.isWindows("/usr/bin/executor.e xe"), "none")
+        let onMac = "/users/x/steam/steamapps/common/valheim/"
+        let mixed = [GameProcesses.Entry(pid: 1, parent: 0, command: "/bin/sh /Users/x/Steam/steamapps/common/Valheim/run.sh"),
+                     GameProcesses.Entry(pid: 2, parent: 1, command: "/Users/x/Steam/steamapps/common/Valheim/UnityCrashHandler"),
+                     GameProcesses.Entry(pid: 3, parent: 1, command: "/Users/x/Steam/steamapps/common/Valheim/valheim.app/Contents/MacOS/Valheim -a.exe"),
+                     GameProcesses.Entry(pid: 4, parent: 1, command: "/Users/x/Steam/steamapps/common/Valheim/valheim.app/Contents/MacOS/Valheim"), gpu, reanimalGame]
+        check(GameProcesses.running([onMac: "v", reanimal: "r"], in: mixed) == ["v": 3, "r": 7000],
+              "Mac and Windows games in one look: each its own first process, neither a script, a crash handler nor a helper")
+        check(GameProcesses.running([reanimal: "r"], in: [gpu, reanimalGame]) == ["r": 7000], "beside the game: the game's own process")
+        check(GameProcesses.targets(windows: reanimal, mac: nil, in: [reanimalGame, web, gpu], me: 401) == [7000, 7001, 7002], "a quit ends all of them")
+        // The quit: the helper that came while the others went is ended as well, and nothing is asked again once all are gone.
+        var tables = [[reanimalGame, web, gpu], [GameProcesses.Entry(pid: 7003, parent: 1, command: gpu.command, cwd: reanimalHome)], []]
+        var endedPids: [[pid_t]] = []
+        GameProcesses.endGame(windows: reanimal, mac: nil, table: { tables.isEmpty ? [reanimalGame] : tables.removeFirst() }, end: { endedPids.append($0) })
+        check(endedPids == [[7000, 7001, 7002], [7003]], "ended: \(endedPids)")
+        let over = Date()
+        check(GameProcesses.leftBehind(windows: reanimal, before: over, in: [web, gpu], started: { _ in over.addingTimeInterval(-60) }) == [7002],
+              "left behind by a game that ended by itself: the helper, no program of its own")
+        check(GameProcesses.leftBehind(windows: reanimal, before: over, in: [gpu], started: { _ in over.addingTimeInterval(1) }).isEmpty,
+              "one of the next start's stays")
+        // Nightforge's own starter (GameStarter) names the game's program and has its working folder: neither the game nor its picture.
+        let starter = GameProcesses.Entry(pid: 7010, parent: 1, command: #"C:\Program Files\Nightforge\game-start.exe SteamDeck=1 -- "# + reanimalGame.command, cwd: reanimalHome)
+        check(GameProcesses.running([reanimal: "r"], in: [starter]).isEmpty && GameProcesses.targets(windows: reanimal, mac: nil, in: [starter, reanimalGame], me: 401) == [7000],
+              "the starter isn't the game")
+        let reporter = entry(2500, #"\steamapps\common\Batman\crs-handler.exe"#, parent: 2400)
+        if let marked = marker as String?, let look = GameProcesses.curtainLook(marker: marked, folder: nil, front: nil,
+                                                                              in: .fresh([steam, game, entry(2500, "C:" + marked + "crs-handler.exe", parent: 2400)])) {
+            check(look.pids == [2400, 2500] && look.reporters == [2500], "the game's side, known as its reporter (\(look.pids), \(look.reporters))")
+        }
+        check(GameProcesses.reporters(among: [2500], in: [reporter]) == [2500] && GameProcesses.reporters(among: [2400], in: [reporter]).isEmpty, "only among the game's")
+        let theSetupRuns = [steam, entry(5000, setupGame, parent: 300)]
+        check(GameProcesses.running([theSetup.lowercased(): "steam.1"], in: theSetupRuns) == ["steam.1": 5000]
+              && GameProcesses.settingUp([theSetup.lowercased(): "steam.1"], in: theSetupRuns).isEmpty, "the game called Setup runs, it isn't set up")
+
+        // The first seconds: the setup's looks are neither the game there nor gone, and its time isn't the game's.
+        typealias Verdict = FirstSecondsWatch.Verdict
+        let setup = GameProcesses.Presence.settingUp(2020), running = GameProcesses.Presence.running(2400), gone = GameProcesses.Presence.gone
+        var watch = FirstSecondsWatch()
+        var verdicts: [Verdict] = []
+        for _ in 0..<150 { if let verdict = watch.look(setup) { verdicts.append(verdict) } }
+        check(verdicts.isEmpty, "two and a half minutes of setup: no verdict")
+        check(watch.continues(after: 150 + LaunchHealth.failureWindow - 1) && !watch.continues(after: 150 + LaunchHealth.failureWindow),
+              "the window counts without the setup's time")
+        _ = watch.look(running)
+        check(watch.verdictAtEnd == .survived, "the game after it, still there at the window's end: survived")
+        var after = FirstSecondsWatch()
+        for _ in 0..<60 { _ = after.look(setup) }
+        for _ in 0..<9 { _ = after.look(gone) }
+        check(after.look(gone) == .ended, "the setup over and no game for ten looks: ended, as before")
+        var long = FirstSecondsWatch()
+        for _ in 0..<Int(SteamSetup.patience) + 100 { _ = long.look(setup) }
+        check(!long.continues(after: SteamSetup.patience + 100 + LaunchHealth.failureWindow) && long.verdictAtEnd == .unknown,
+              "past the setup's patience the watch ends, learning nothing")
+        var gap = FirstSecondsWatch()
+        for look in [running, gone, gone, setup, setup] + Array(repeating: gone, count: 9) { _ = gap.look(look) }
+        check(gap.absentLooks == 9, "the setup between ends an absence that had begun")
+
+        // The way out while it runs: B from half a minute on, named after a minute and a half, never a question by itself.
+        func look(waited: TimeInterval, runs: Bool = false) -> CurtainEscape.Look {
+            CurtainEscape.Look(gameRuns: runs, startGoesOn: true, waited: waited, settingUp: true)
+        }
+        check(CurtainEscape.reason(look(waited: CurtainEscape.openAfter - 1)) == nil, "its first half minute: nothing to offer yet")
+        check(CurtainEscape.reason(look(waited: CurtainEscape.openAfter)) == .settingUp, "then B leads back")
+        check(CurtainEscape.Reason.settingUp.atOnce, "… at once: the setup runs on, the game it brings is followed")
+        check(!CurtainEscape.asks(look(waited: 3600)), "an hour of setup never asks by itself")
+        check(CurtainEscape.reason(look(waited: 600, runs: true)) == nil, "the game's own process there: B is the game's")
+        check(!CurtainEscape.tipShows(.settingUp, waited: CurtainEscape.tipAfter - 1) && CurtainEscape.tipShows(.settingUp, waited: CurtainEscape.tipAfter),
+              "the curtain names it only after a minute and a half, as any start that takes its time")
+        check(CurtainEscape.tip(.settingUp, pad: nil).text == L10n.t("Esc takes you back to Nightforge"), "the words there are: no new line")
+        // Its line on the Play button and the curtain's one sentence are those of setting a game up.
+        check(LaunchPhase.settingUp.curtainTitle == nil && LaunchPhase.settingUp.onlyTheFirstTime && LibraryModel.phaseExplainsWait(.settingUp),
+              "no line of its own on the curtain, the first time's sentence after a minute")
+    }
+
     static func windows() {
         func window(_ pid: Int32, _ width: Double, _ height: Double, layer: Int = 0, alpha: Double = 1, number: Int = 1) -> [String: Any] {
             [kCGWindowOwnerPID as String: NSNumber(value: pid), kCGWindowLayer as String: NSNumber(value: layer),
@@ -425,15 +877,66 @@ struct GameOverlayTest {
 
         // The page keeps to the screen when a game changes the mode under it.
         let small = CGRect(x: 0, y: 0, width: 1512, height: 982), big = CGRect(x: 0, y: 0, width: 1920, height: 1200)
-        check(GameBackdrop.shouldFollow(visible: true, frame: small, screen: big), "the mode changed: the page follows")
-        check(!GameBackdrop.shouldFollow(visible: true, frame: big, screen: big), "the same size: nothing to do")
-        check(!GameBackdrop.shouldFollow(visible: false, frame: small, screen: big), "not up: nothing to follow")
+        // Kingdom Come (23.12.2026) goes to 960×600 and back within 63 ms. AppKit moves a window with the screen's lower edge,
+        // a moment late: whatever the order, the page covers the screen as it was and as it is, without having followed.
+        let modes = [CGSize(width: 960, height: 600), small.size, big.size, CGSize(width: 1280, height: 720), CGSize(width: 3840, height: 2160)]
+        // AppKit is at a mode of before (`last`): not moved back since, or put back and moved once more by the way from there.
+        let covers = modes.allSatisfy { from in modes.allSatisfy { to in modes.allSatisfy { last in
+            let page = GameBackdrop.spread(over: CGRect(origin: .zero, size: from), others: []), now = CGRect(origin: .zero, size: to)
+            return [0, last.height - from.height, to.height - last.height].allSatisfy { page.offsetBy(dx: 0, dy: $0).contains(now) }
+        } } }
+        check(covers, "from any mode to any other, moved by AppKit or not yet: the page covers all of the screen")
+        let beside = CGRect(x: 1512, y: 0, width: 1920, height: 1080), above = CGRect(x: 0, y: -1080, width: 1920, height: 1080)
+        let far = GameBackdrop.beyond
+        func reach(_ others: [CGRect]) -> [CGFloat] {  // how far beyond the screen: left, above, right, below
+            let page = GameBackdrop.spread(over: small, others: others)
+            return [small.minX - page.minX, small.minY - page.minY, page.maxX - small.maxX, page.maxY - small.maxY]
+        }
+        let left = CGRect(x: -1920, y: 0, width: 1920, height: 1080), below = CGRect(x: 0, y: 982, width: 1920, height: 1080)
+        check(reach([]) == [far, far, far, far], "alone: on every side")
+        check(reach([beside]) == [far, far, 0, far], "a TV beside it: not to that side")
+        check(reach([above]) == [far, 0, far, far], "one above it: still below, where AppKit's shift lays the desktop bare")
+        check(reach([below]) == [far, far, far, 0], "one below it: not there")
+        check(reach([beside, above]) == [far, 0, 0, far], "beside and above: the other side and below")
+        check(reach([left, beside, above, below]) == [0, 0, 0, 0], "on every side: as large as the screen")
+        let corner = CGRect(x: 1512, y: 982, width: 1920, height: 1080)
+        check(!GameBackdrop.spread(over: small, others: [corner]).intersects(corner) && reach([corner])[3] == far, "one at its corner: below it, not onto that one")
+        // As measured on 23.12.2026: 960×600 and back, the page 382 points too high for a moment.
+        for others in [[], [beside], [above], [left], [left, beside], [beside, above], [left, beside, above]] {
+            check(GameBackdrop.spread(over: small, others: others).offsetBy(dx: 0, dy: 600 - 982).contains(small), "Kingdom Come with \(others.count) more displays: covered")
+        }
+        // Whatever stands around it: the page has all of its screen and nothing of another.
+        for mask in 0..<32 {
+            let others = [left, beside, above, below, corner].enumerated().filter { mask & (1 << $0.offset) != 0 }.map(\.element)
+            let page = GameBackdrop.spread(over: small, others: others)
+            check(page.contains(small) && !others.contains { $0.intersects(page) }, "displays \(mask): its screen, and no other")
+        }
+        // The window server's place for an AppKit origin, at the main display's height AppKit knows of.
+        func stands(_ origin: CGPoint, height: CGFloat, known: CGFloat) -> CGPoint { CGPoint(x: origin.x, y: known - origin.y - height) }
+        let page = GameBackdrop.spread(over: small, others: []), put = GameBackdrop.appKitFrame(bounds: page, mainHeight: 982).origin
+        check(GameBackdrop.back(put, standing: page.origin, page: page.origin) == nil, "where it was put: left alone")
+        for known: CGFloat in [600, 720, 1080, 2160] {
+            let moved = stands(put, height: page.height, known: known)
+            let back = GameBackdrop.back(put, standing: moved, page: page.origin)
+            check(back.map { stands($0, height: page.height, known: known) } == page.origin, "AppKit at a height of \(Int(known)): back in one move")
+        }
+        check(GameBackdrop.back(CGPoint(x: 5, y: 7), standing: CGPoint(x: 30, y: 0), page: .zero) == CGPoint(x: -25, y: 7), "moved to the side")
+        check(GameBackdrop.part(of: GameBackdrop.spread(over: beside, others: [small]), over: beside) == CGRect(x: 0, y: far, width: 1920, height: 1080),
+              "what's on it is laid out where the screen is")
+        check(GameBackdrop.waits(for: modes[0], laidOut: small.size), "less of it shows: its content waits a moment, the game may only try the mode")
+        check(!GameBackdrop.waits(for: small.size, laidOut: modes[0]) && !GameBackdrop.waits(for: big.size, laidOut: big.size), "more of it, or the same: at once")
         check(GameBackdrop.holdsInFront(raised: true, underQuestion: false), "up: kept in front while a Space comes")
         check(!GameBackdrop.holdsInFront(raised: true, underQuestion: true), "under a question it stays under it")
         check(!GameBackdrop.holdsInFront(raised: false, underQuestion: false), "down: never in front of the game")
         check(LibraryModel.startWentWrong(message: "Steam couldn't start it", hint: nil, failed: false), "a real error: the curtain goes")
         check(LibraryModel.startWentWrong(message: nil, hint: nil, failed: true), "a start that failed: the curtain goes")
         check(!LibraryModel.startWentWrong(message: "It starts anyway", hint: "It starts anyway", failed: false), "a word to the player: the curtain stays")
+        // REANIMAL 22.12.2026 still showed Far Cry 3's "Ubisoft Connect wurde beendet".
+        let farCry = (game: "steam:220240", text: "Ubisoft Connect closed")
+        check(LibraryModel.staleMessage("Ubisoft Connect closed", owner: farCry, starting: "steam:1"), "another game starts: its word of the game before goes")
+        check(!LibraryModel.staleMessage("Ubisoft Connect closed", owner: farCry, starting: "steam:220240"), "the same game: the word stays until its start")
+        check(!LibraryModel.staleMessage("Not enough space", owner: farCry, starting: "steam:1"), "a message of no game (or another text) stays")
+        check(!LibraryModel.staleMessage(nil, owner: farCry, starting: "steam:1") && !LibraryModel.staleMessage("x", owner: nil, starting: "steam:1"), "nothing to take away")
         check(LibraryModel.startWentWrong(message: "Steam couldn't start it", hint: "It starts anyway", failed: false), "an error after a word: the curtain goes")
         check(!LibraryModel.startWentWrong(message: nil, hint: "It starts anyway", failed: false), "the word read and gone: nothing")
         check([10, 30].allSatisfy(GameBackdrop.asksFrontAgain) && !GameBackdrop.asksFrontAgain(look: 0) && !GameBackdrop.asksFrontAgain(look: 11),
@@ -486,6 +989,9 @@ struct GameOverlayTest {
 
         // A window that asks something: Black Myth: Wukong's driver warning lay under the curtain (1.11.).
         check(GameProcesses.question([window(7000, 380, 330, number: 88)], pids: game) == 88, "the driver warning: its window")
+        check(GameProcesses.reportWindow([window(1, 1920, 1080, number: 5), window(7000, 878, 421, number: 88)], reporters: [7000]) == 88
+              && GameProcesses.reportWindow([window(7000, 878, 421, number: 88)], reporters: []) == nil
+              && GameProcesses.reportWindow([window(7000, 120, 30, number: 89)], reporters: [7000]) == nil, "a crash reporter's window, as large as a small picture")
         check(GameProcesses.questionWindow([window(7000, 601, 201, number: 87)], pids: game).map { $0.number == 87 && $0.size == CGSize(width: 601, height: 201) } == true,
               "with its size")
         check(GameProcesses.question([window(7010, 800, 300, number: 89)], pids: game) == 89, "a wide, low launcher question")
@@ -692,7 +1198,8 @@ struct GameOverlayTest {
                                              nightforgeFront: nightforge)
         }
         check(pointer(gameFront: true, second: true) == .overGame, "the game a second in front without a picture: hidden over it")
-        check(pointer(gameFront: true, picture: true, second: true) == .leave, "with a picture: never its keys")
+        check(pointer(gameFront: true, picture: true, second: true) == .park, "with a picture: never its keys, only moved out of it")
+        check(pointer(gameFront: true, picture: true) == .park, "the picture there, in front only just: moved at once, no panel")
         check(pointer(gameFront: true) == .leave, "only just in front: not yet")
         check(pointer(newFront: true, nightforge: true) == .fromNightforge, "Nightforge in front: no panel needed")
         check(pointer(newFront: true) == .leave, "Steam Helper, Claude or Finder in front: its keys stay its own (8.11.)")
@@ -954,6 +1461,22 @@ struct GameOverlayTest {
         check(!CurtainEscape.asks(look(waited: 3600, updating: true)), "nor one without figures, there's nothing to say it hangs")
         check(CurtainEscape.asks(look(waited: 600, updating: true, still: CurtainEscape.updateStuckAfter)), "a stuck update asks")
         check(CurtainEscape.askAfter < 120, "before Nightforge's own limit gives up on Steam")
+        // Steam's update or setup over, the game not there yet: Steam goes on to it within seconds. REANIMAL, 21.12.2026: the
+        // curtain had stood 5 min through the update, "Steam isn't answering" came by itself the second it ended, the player went
+        // back – and Steam started the game 31 s later with nobody watching. The question counts from the end of Steam's work.
+        func prepared(_ ago: TimeInterval?, waited: TimeInterval = 300, asked: TimeInterval? = nil) -> L {
+            L(gameRuns: false, startGoesOn: true, waited: waited, askedAgo: asked, preparedAgo: ago)
+        }
+        check(CurtainEscape.reason(prepared(1)) == .storeQuiet, "right after the update B still leads out: the player's choice")
+        check(!CurtainEscape.asks(prepared(1)), "but the question doesn't come by itself the moment the update ends")
+        check(!CurtainEscape.asks(prepared(29)), "nor while Steam's install script after it ran half a minute")
+        check(!CurtainEscape.asks(prepared(CurtainEscape.askAfter - 1)), "a minute and a half after it: not yet")
+        check(CurtainEscape.asks(prepared(CurtainEscape.askAfter)), "silent that long after Steam's own work: it comes")
+        check(CurtainEscape.asks(prepared(nil)), "no update or setup in this start: as before")
+        check(!CurtainEscape.asks(prepared(600, waited: CurtainEscape.askAfter - 1)), "the curtain's own wait still counts")
+        check(!CurtainEscape.asks(prepared(600, asked: CurtainEscape.askAgainAfter - 1)), "just answered: not again at once")
+        check(CurtainEscape.asks(L(gameRuns: false, startGoesOn: true, waited: 600, updating: true, updateStillFor: CurtainEscape.updateStuckAfter,
+                                   preparedAgo: 0)), "an update that stopped moving still asks, though it's seen at every look")
 
         var pad = PadSymbols()
         pad.back = "b.circle.fill"
@@ -988,7 +1511,7 @@ struct GameOverlayTest {
         check(!CurtainEscape.asks(own(saves: true, waited: 3600)), "nor a save")
 
         // The progress on the curtain's line.
-        check(LibraryModel.curtainStatus(phase: LaunchPhase.updating(0.42).title, shaders: false, gameRuns: false) == L10n.t("Updating … %ld %%", 42),
+        check(LibraryModel.curtainStatus(phase: LaunchPhase.updating(0.42).title, shaders: false, gameRuns: false) == L10n.t("Updating … %ld%%", 42),
               "how far it is, on the curtain's line")
         check(LibraryModel.curtainStatus(phase: LaunchPhase.updating(nil).title, shaders: false, gameRuns: false) == L10n.t("Updating …"), "no figure yet: still says what's going on")
         check(LaunchPhase.storeUpdateHint(.epic, speed: "18 MB/s").contains("18 MB/s"), "the speed on the second line")

@@ -37,6 +37,7 @@ struct SteamProgramTest {
         accounts()
         steamCommands()
         licences()
+        launchChoices()
         try? fm.removeItem(at: temp)
         print(failures == 0 ? "✓ SteamProgram" : "\(failures) failed")
         exit(failures == 0 ? 0 : 1)
@@ -147,12 +148,17 @@ struct SteamProgramTest {
 
     /// One launch option of config/launch.
     static func option(_ executable: String, type: String = "default", os: String = "windows", arguments: String = "",
-                       description: String = "", betaKey: String = "") -> KV {
+                       description: String = "", betaKey: String = "", german: String = "", condition: (String, String)? = nil,
+                       workingDir: String = "") -> KV {
         var config: [(String, KV)] = os.isEmpty ? [] : [("oslist", .string(os))]
-        if !betaKey.isEmpty { config.append(("betakey", .string(betaKey))) }
+        // Steam writes "BetaKey" too (Overwatch): keys are read without case.
+        if !betaKey.isEmpty { config.append(("BetaKey", .string(betaKey))) }
+        if let condition { config.append((condition.0, .string(condition.1))) }
         var pairs: [(String, KV)] = [("executable", .string(executable)), ("type", .string(type))]
         if !arguments.isEmpty { pairs.append(("arguments", .string(arguments))) }
         if !description.isEmpty { pairs.append(("description", .string(description))) }
+        if !german.isEmpty { pairs.append(("description_loc", .object([("english", .string(description)), ("german", .string(german))]))) }
+        if !workingDir.isEmpty { pairs.append(("workingdir", .string(workingDir))) }
         pairs.append(("config", .object(config)))
         return .object(pairs)
     }
@@ -163,6 +169,8 @@ struct SteamProgramTest {
     }
 
     static let rocketLeague = 252950, sevenDays = 251570, control = 870780, cyberpunk = 1091500, twin = 9001
+    static let benchmark = 3_132_990, oxyRail = 3_907_790, drawful = 442_070, overwatch = 2_357_570, zomboid = 108_600
+    static let withDLC = 9002, otherFolder = 9003
 
     /// Launch options as Steam's catalog has them (api.steamcmd.net, 3.11.2026) – Twin is made up:
     /// two options of the same type.
@@ -193,6 +201,45 @@ struct SteamProgramTest {
             ("0", option("Game.exe")),
             ("1", option("Game_DX12.exe", type: "option1", description: "DirectX 12")),
             ("2", option("Game_Vulkan.exe", type: "option1", description: "Vulkan")),
+        ])),
+        // As this Mac's two Steams have them in appinfo.vdf (23.11.2026); the German name of the benchmark's is made up.
+        (benchmark, game("Black Myth: Wukong Benchmark Tool", "BlackMythWukongBenchmarkTool", [
+            ("0", option("b1_benchmark.exe", description: "Run Benchmark Tool", german: "Benchmark starten")),
+            ("1", option("b1_benchmark.exe", type: "", arguments: "-saferender", description: "Run Benchmark Tool (Compatibility Mode)")),
+        ])),
+        (oxyRail, game("OxyRail", "OxyRail", [
+            ("1", option("Oxygen Train.exe", type: "option1", description: "Normal Launch (Recommended)")),
+            ("2", option("OxygenTrainLauncher.exe", type: "option2", description: "Repair Launch (Select if the game won't start)")),
+        ])),
+        (drawful, game("Drawful 2", "Drawful 2", [
+            ("0", option("Drawful 2.exe", type: "option2", description: "Standalone")),
+            ("1", option("Drawful 2.app", type: "option2", os: "macos", description: "Standalone")),
+            ("2", option("Launcher.sh", type: "none", os: "linux", description: "Launch")),
+            ("3", option("mpLauncher.sh", type: "option1", os: "macos", description: "in the Jackbox Games Megapicker")),
+            ("4", option("launch_mp.bat", type: "option1", arguments: "game/drawful-2", description: "in The Jackbox Games Megapicker")),
+            ("5", option("launch_megapicker.exe", type: "option1", arguments: "product/drawful-2", description: "via The Jackbox Games Megapicker")),
+            ("6", option("launch_megapicker", type: "option1", os: "macos", arguments: "product/drawful-2", description: "via The Jackbox Games Megapicker")),
+        ])),
+        (overwatch, game("Overwatch", "Overwatch", [
+            ("0", option("Overwatch.exe", type: "", os: "")),
+            ("1", option("Overwatch.exe", type: "", os: "", arguments: "--BNetEnabled --cluster proac", description: "Review Branch Args", betaKey: "review")),
+            ("2", option("Overwatch.exe", type: "", os: "", arguments: "--BNetServer test --BnetEnabled", description: "steam1 branch args", betaKey: "steam1")),
+        ])),
+        (zomboid, game("Project Zomboid", "ProjectZomboid", [
+            ("1", option("Project Zomboid.app", type: "", os: "macos")),
+            ("5", option("Project Zomboid.app", type: "", os: "macos", arguments: "-safemode", description: "Compatibility Mode")),
+            ("8", option("ProjectZomboid64.exe", description: "64 Bit")),
+            ("9", option("ProjectZomboid64.bat", type: "", description: "Alternate Launch (May work when default fails)")),
+            ("10", option("ProjectZomboid64.exe", type: "", arguments: "-safemode", description: "Compatibility Mode")),
+        ])),
+        // Made up: an option Steam offers only with a DLC, and one that starts in another folder.
+        (withDLC, game("With DLC", "WithDLC", [
+            ("0", option("Game.exe")),
+            ("1", option("Game.exe", type: "", arguments: "-dlc", description: "Expansion", condition: ("ownsdlc", "9100"))),
+        ])),
+        (otherFolder, game("Other Folder", "OtherFolder", [
+            ("0", option("Game.exe")),
+            ("1", option("Game.exe", type: "", arguments: "-tools", description: "Tools", workingDir: "tools")),
         ])),
     ]
 
@@ -273,7 +320,8 @@ struct SteamProgramTest {
         check(way([], "") == .run && way([], "-screen-fullscreen 1") == .applaunch, "appinfo not read: steam://run, arguments by -applaunch")
         let model = (try? String(contentsOfFile: "Sources/Nightforge/LibraryModel.swift", encoding: .utf8)) ?? ""
         check(model.contains("SteamProgram.macHandOver(macLaunch, arguments: withScreen)")
-              && model.contains("MacSteam.applaunch(appID, arguments: Launcher.splitArguments(withScreen))"),
+              && model.contains("MacSteam.applaunch(appID, arguments: handed)")
+              && model.contains("?? Launcher.splitArguments(withScreen)"),
               "the Mac start goes by it, and hands -applaunch the switch too")
         check(!SteamProgram.macNeedsApplaunch(Array(untyped.prefix(1)), hasArguments: true), "one option: Steam doesn't ask")
         check(!SteamProgram.macNeedsApplaunch([untyped[0], Entry(executable: "Beta.app", type: "none", betaKey: "beta")], hasArguments: false),
@@ -342,6 +390,27 @@ struct SteamProgramTest {
         check(SteamProgram.launchOptions(.standard, installDir: dir) == nil
               && SteamProgram.launchOptions(.option(type: "Option1", executable: "a.exe"), installDir: dir) == nil,
               "no LaunchOptions for Steam's own options")
+        // Variables for this game alone (GameStarter): before Steam's command, and before another program.
+        let starter = "\"C:\\Program Files\\Nightforge\\game-start.exe\" SteamDeck=1 WINE=1 -- "
+        let own = ["WINE": "1", "SteamDeck": "1"]
+        check(SteamProgram.launchOptions(.standard, installDir: dir, variables: own) == starter + "%command%",
+              "Nightforge's starter, the variables in order, Steam's command: \(SteamProgram.launchOptions(.standard, installDir: dir, variables: own) ?? "nil")")
+        check(SteamProgram.launchOptions(.program("Control_DX12.exe"), installDir: dir, variables: own) == starter + (value ?? "nil"), "with another program as well")
+        for odd in [["A B": "1"], ["A": "1 2"], ["A": "\"1\""], ["A": ""], [:]] {
+            check(GameStarter.words(odd) == nil, "nothing in it that Steam or Windows would take apart: \(odd)")
+        }
+        let line = "\t\"LaunchOptions\"\t\t" + (try! String(data: JSONEncoder().encode([starter + "%command%"]), encoding: .utf8)!).dropFirst().dropLast()
+        let set = SteamProgram.edited("\"UserLocalConfigStore\"\n{\n}\n", appID: control, value: starter + "%command%", ours: [])
+        check(set?.contains(line.trimmingCharacters(in: .whitespaces)) == true, "quoted for Steam's file: \(set ?? "nil")")
+
+        // Its place in the Windows environment: put there once, a newer build over it, and none without the program.
+        let source = temp.appendingPathComponent("game-start.exe"), place = temp.appendingPathComponent("drive/Program Files/Nightforge/game-start.exe")
+        check(!GameStarter.install(nil, at: place), "a build without it")
+        try! Data("one".utf8).write(to: source)
+        check(GameStarter.install(source, at: place) && (try? Data(contentsOf: place)) == Data("one".utf8), "put in place")
+        try! Data("two".utf8).write(to: source)
+        check(GameStarter.install(source, at: place) && (try? Data(contentsOf: place)) == Data("two".utf8), "a newer build over it")
+        check((try? FileManager.default.contentsOfDirectory(atPath: place.deletingLastPathComponent().path)) == ["game-start.exe"], "nothing left beside it")
     }
 
     // A localconfig.vdf as Steam writes it (cut down): JSON values with escaped quotes and
@@ -551,6 +620,113 @@ struct SteamProgramTest {
         apply()
         check(launchOptions(read(first), control) == value && SteamProgram.written(record) == [control: [value]],
               "a write that took is Nightforge's: \(SteamProgram.written(record))")
+    }
+
+    /// The launch option chosen on a game's page (SteamLaunchChoice; Thomas' decision of 23.11.2026, 19:37: no question before
+    /// a start): which options Nightforge can start without Steam's question, by the ways Steam's files and Nightforge's starts
+    /// prove; the choice kept per game – never in a real Steam's files, and in the test's own defaults folder, which run.sh
+    /// removes.
+    static func launchChoices() {
+        typealias C = SteamLaunchChoice
+        func ways(_ entries: [SteamCatalog.LaunchEntry]) -> [C.Way] { C.choices(entries).map(\.way) }
+        func mac(_ appID: Int) -> [SteamCatalog.LaunchEntry] { SteamCatalog.macLaunchEntries(appID: appID, steamRoot: steam) }
+        let bench = entries(benchmark)
+        check(ways(bench) == [.first, .firstWith(["-saferender"])],
+              "Wukong's benchmark: Steam's first, and the same program with -saferender after it: \(ways(bench))")
+        check(ways(entries(oxyRail)) == [.first, .type("Option2")], "OxyRail: Steam's first, and the repair launch by its own type")
+        check(ways(entries(drawful)).isEmpty, "Drawful 2 (Windows): both Megapicker options share Option1 and start other programs – no proven way, no question")
+        check(ways(mac(drawful)).isEmpty, "Drawful 2 (Mac): the same")
+        check(ways(entries(overwatch)).isEmpty, "Overwatch: its other options are for beta branches only (BetaKey) – nothing to ask")
+        check(ways(mac(zomboid)) == [.first, .firstWith(["-safemode"])], "Project Zomboid on the Mac: compatibility mode by its arguments")
+        check(ways(entries(zomboid)) == [.first, .firstWith(["-safemode"])],
+              "Project Zomboid in Windows: the .bat (another program, no type) is left out, the rest is there")
+        check(ways(entries(twin)).isEmpty, "two programs sharing a type, besides the first: none of them proven")
+        check(ways(entries(withDLC)).isEmpty, "an option only with a DLC: whether Steam offers it isn't known – no question at all")
+        check(ways(entries(otherFolder)).isEmpty, "the same program in another folder isn't Steam's first with arguments")
+        check(ways(entries(control)).isEmpty && ways([]).isEmpty, "one option, or none: nothing to ask")
+        let seven = entries(sevenDays)
+        check(ways(seven) == [.first, .firstWith(["-forceeac", "off"])], "7 Days to Die: -show-launcher comes before -from-steam, so it's left out")
+        check(C.steered(seven, program: "", profileExecutable: nil, profileArguments: []),
+              "… and Nightforge steers it already (the option without EAC): no question")
+        check(C.steered(entries(rocketLeague), program: "", profileExecutable: nil, profileArguments: []), "Rocket League: the same")
+        check(!C.steered(bench, program: "", profileExecutable: nil, profileArguments: []), "the benchmark: nothing steers it, the page offers the choice")
+        check(C.steered(bench, program: "b1_benchmark.exe", profileExecutable: nil, profileArguments: [])
+              && C.steered(bench, program: "", profileExecutable: "Other.exe", profileArguments: [])
+              && C.steered(bench, program: "", profileExecutable: nil, profileArguments: ["-dx11"]),
+              "a program picked in the options, a profile's program or its arguments: Nightforge steers, the page offers no choice")
+
+        // The names in the sheet.
+        let choices = C.choices(bench)
+        check(C.label(choices[0].entry, game: "Benchmark", german: true) == "Benchmark starten", "Steam's German name where it has one")
+        check(C.label(choices[0].entry, game: "Benchmark", german: false) == "Run Benchmark Tool", "its English one otherwise")
+        check(C.label(choices[1].entry, game: "Benchmark", german: true) == "Run Benchmark Tool (Compatibility Mode)", "English when there's no German one")
+        check(C.label(C.choices(mac(zomboid))[0].entry, game: "Project Zomboid", german: true) == "Project Zomboid",
+              "an option without a name: the game's, as Steam says \"Play …\"")
+
+        // Without a choice: Steam's first, silently, as always.
+        let defaults = TestDefaults.suite("launch-choice")
+        check(C.remembered(appID: benchmark, steam: .windows, defaults: defaults) == nil, "nothing on file at first")
+        check(C.wayForStart(bench, steered: false, remembered: nil) == nil, "no choice: the start goes as it always did")
+        check(!C.keepsChoice(choices[0]) && C.keepsChoice(choices[1]), "Steam's first chosen is kept as no choice at all")
+        C.remember(choices[1], label: "Run Benchmark Tool (Compatibility Mode)", appID: benchmark, steam: .windows, defaults: defaults)
+        let kept = C.remembered(appID: benchmark, steam: .windows, defaults: defaults)
+        check(kept?.label == "Run Benchmark Tool (Compatibility Mode)", "kept with its name, for the game's page")
+        check(C.pick(choices, remembered: kept) == choices[1], "the choice on file is found among today's")
+        check(C.wayForStart(bench, steered: false, remembered: kept) == .firstWith(["-saferender"]), "and the start goes its way")
+        check(C.wayForStart(bench, steered: true, remembered: kept) == nil, "unless Nightforge steers the start: then not")
+        check(C.remembered(appID: benchmark, steam: .mac, defaults: defaults) == nil
+              && C.remembered(appID: oxyRail, steam: .windows, defaults: defaults) == nil, "per game and per Steam")
+        var updated = bench
+        updated[1].arguments = "-saferender -nohdr"
+        updated.append(SteamCatalog.LaunchEntry(executable: "b1_benchmark.exe", arguments: "-dx11", type: ""))
+        check(C.pick(C.choices(updated), remembered: kept) == nil && C.wayForStart(updated, steered: false, remembered: kept) == nil,
+              "an update changed the option on file: Steam's first again, nobody asked")
+        var moved = bench
+        moved.append(SteamCatalog.LaunchEntry(executable: "b1_benchmark.exe", arguments: "-dx11", type: ""))
+        check(C.pick(C.choices(moved), remembered: kept) == C.choices(moved)[1], "a new option beside it: the one on file still counts")
+        C.remember(C.choices(entries(oxyRail))[1], label: "Repair", appID: oxyRail, steam: .windows, defaults: defaults)
+        C.forget(appID: benchmark, steam: .windows, defaults: defaults)
+        check(C.remembered(appID: benchmark, steam: .windows, defaults: defaults) == nil, "Steam's first chosen again: nothing on file")
+        check(C.remembered(appID: oxyRail, steam: .windows, defaults: defaults)?.label == "Repair", "another game's choice stays")
+        C.forget(appID: benchmark, steam: .windows, defaults: defaults)
+        check(C.remembered(appID: oxyRail, steam: .windows, defaults: defaults) != nil, "forgetting twice changes nothing")
+
+        // The ways reach the starts (source read: no Steam is started here).
+        let launcher = (try? String(contentsOfFile: "Sources/Nightforge/Launcher.swift", encoding: .utf8)) ?? ""
+        check(launcher.contains("case .firstWith(let extra)?:") && launcher.contains("+ extra + gameArguments"),
+              "Windows Steam: -applaunch with the chosen option's arguments before Nightforge's")
+        let model = (try? String(contentsOfFile: "Sources/Nightforge/LibraryModel.swift", encoding: .utf8)) ?? ""
+        check(model.contains("remembered: SteamLaunchChoice.remembered(appID: appID, steam: .mac)") && model.contains("MacSteam.applaunch(appID, arguments: handed)"),
+              "Steam for Mac: the chosen way too")
+        check(!model.contains("askLaunchOption") && !model.contains("launchOptionChecked"), "Play asks nothing before a start (19:37)")
+
+        // SP2 (audit 0.4): steam://launch/<id>/<type> passes no arguments, so a start that has its own doesn't go by the type.
+        let byType = C.keepsArguments(.type("Option1"), arguments: ["-dx11"])
+        check(byType.way == nil && byType.dropped == "Option1", "the type with the way's -dx11: Steam's first, and why")
+        check(C.keepsArguments(.type("Option1"), arguments: []).way == .type("Option1"), "without arguments the type stays")
+        check(C.keepsArguments(.firstWith(["-safe"]), arguments: ["-dx11"]).way == .firstWith(["-safe"])
+              && C.keepsArguments(.firstWith(["-safe"]), arguments: ["-dx11"]).dropped == nil, "-applaunch carries them: stays")
+        check(C.keepsArguments(.first, arguments: ["-dx11"]).way == .first && C.keepsArguments(nil, arguments: ["-x"]).way == nil,
+              "Steam's first and no choice as they were")
+        // The type starting another program than Steam's first: a line for measuring, with both names and the graphics way.
+        let twoPrograms = [SteamCatalog.LaunchEntry(executable: #"bin\game_dx11.exe"#),
+                           SteamCatalog.LaunchEntry(executable: "bin/Game_DX12.exe", type: "option1")]
+        let other = C.otherProgram(type: "Option1", in: twoPrograms)
+        check(other?.chosen == "Game_DX12.exe" && other?.first == "game_dx11.exe", "another program: both names (\(String(describing: other)))")
+        let sameProgram = [SteamCatalog.LaunchEntry(executable: "Game.exe"),
+                           SteamCatalog.LaunchEntry(executable: "game.exe", arguments: "-safe", type: "safemode")]
+        check(C.otherProgram(type: "SafeMode", in: sameProgram) == nil && C.otherProgram(type: "Option2", in: twoPrograms) == nil,
+              "the same program, or no such option: no line")
+        check(model.contains("if handOver || chosenArguments != nil {"), "a resend of the Mac start keeps the chosen arguments (SP3)")
+        check(launcher.contains("SteamLaunchChoice.otherProgram(type: type, in:") && launcher.contains("the graphics way \\(layer.rawValue)"),
+              "the start by type writes it")
+        check(launcher.contains("let kept = SteamLaunchChoice.keepsArguments(chosen, arguments: gameArguments)")
+              && launcher.contains("switch kept.way {") && launcher.contains("if let dropped = kept.dropped {"),
+              "Windows Steam: after all of the start's arguments are known, with a line in the log")
+        check(model.contains("SteamLaunchChoice.keepsArguments(chosen, arguments: Launcher.splitArguments(arguments)).dropped")
+              && model.contains("chosenType = nil"), "Steam for Mac: the player's own arguments the same")
+        let flow = (try? String(contentsOfFile: "Sources/Nightforge/SteamLaunchChoiceFlow.swift", encoding: .utf8)) ?? ""
+        check(!flow.contains("launch("), "choosing on the page starts nothing")
     }
 
     static func steamCommands() {

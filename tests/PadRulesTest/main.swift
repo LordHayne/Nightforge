@@ -21,8 +21,9 @@ struct PadRulesTest {
         let source = (try? String(contentsOfFile: "Sources/Nightforge/InputRouter.swift", encoding: .utf8)) ?? ""
         func has(_ text: String, _ what: String) { check(source.contains(text), what) }
         has("guard self?.reach != Reach.none, self?.curtainCovers != true else { return }", "A presses nothing under the curtain")
-        has("|| model.launcherMenuOpen || model.showsLauncherCards || model.signingIn != nil || model.padKeyboard != nil\n            || curtainCovers",
+        has("|| model.signingIn != nil || model.padKeyboard != nil || curtainCovers || model.showsTour {\n            open.insert(.other)",
             "X, Y, ☰, L1, R1, L2 and R2 count it as something open")
+        has("private var panelOpen: Bool { !panels.isEmpty }", "and any of those keeps the levels' buttons off")
         has("if curtainCovers { return true }  // a direction held", "the d-pad and the stick stop at it")
         has("|| keyboardHasPad || curtainCovers", "⧉ too")
         has("model?.padKeyboard == nil && !curtainCovers ? Self.stickSpeed(y)", "and the right stick's scrolling")
@@ -70,9 +71,9 @@ struct PadRulesTest {
         check(Set((1...4).map { "\(PlayerLight.color(player: $0)!)" }).count == 4, "four different colours")
         check(PlayerLight.color(player: 0) == nil && PlayerLight.color(player: 5) == nil, "no number, no colour")
 
-        check(ControllerStatus(name: "DualSense Wireless Controller", battery: 0.8, player: 1).label == "1 · DualSense · 80 %", "number, name, battery")
+        check(ControllerStatus(name: "DualSense Wireless Controller", battery: 0.8, player: 1).label == "1 · DualSense · " + Format.percent(80), "number, name, battery")
         check(ControllerStatus(name: "Xbox Wireless Controller", battery: nil, player: 2).label == "2 · Xbox", "no battery reported")
-        check(ControllerStatus(name: "DualSense Wireless Controller", battery: 0.8).label == "DualSense · 80 %", "no number: as before")
+        check(ControllerStatus(name: "DualSense Wireless Controller", battery: 0.8).label == "DualSense · " + Format.percent(80), "no number: as before")
         let unordered = [ControllerStatus(name: "a", battery: nil), ControllerStatus(name: "b", battery: nil, player: 2),
                          ControllerStatus(name: "c", battery: nil), ControllerStatus(name: "d", battery: nil, player: 1)]
         check(ControllerStatus.inPlayerOrder(unordered).map(\.name) == ["d", "b", "a", "c"], "player 1 first, those without a number last in their order")
@@ -106,10 +107,41 @@ struct PadRulesTest {
         check(!router.contains("dpadStep") && !router.contains("stickStep"), "no step held once for every pad")
     }
 
+    /// The hint bar's word for B, from the rule the press goes by (Thomas, 23.12.2026: does every hint say what happens?).
+    static func hints() {
+        typealias Open = PadRules.Open
+        func word(_ open: Open, _ route: Route, searching: Bool = false, hidden: Bool = false) -> String? {
+            PadRules.backHint(PadRules.back(open), route: route, searching: searching, hidden: hidden)
+        }
+        let page = Route.detail(gameID: "1", from: .library), fromHome = Route.detail(gameID: "1", from: .home)
+        for route in [Route.home, .library, page, .launchers] {
+            check(word(Open(sheet: true, highlight: true), route) == L10n.t("Close"), "\(route): Settings or a dialog in front closes, whatever is behind it")
+            check(word(Open(sheet: true, options: true, highlight: true), route) == L10n.t("Close"), "\(route): B closes a game's options, what was picked stays")
+            check(word(Open(quickMenu: true), route) == L10n.t("Close"), "\(route): a quick menu closes")
+            check(word(Open(awaitingSteam: true), route) == L10n.t("Cancel"), "\(route): B calls a start off that waits for Steam")
+            check(word(Open(curtain: true), route) == nil, "\(route): the curtain: B does nothing and nothing is said")
+        }
+        check(word(Open(), .home) == nil, "Home: B does nothing, so the bar names none")
+        check(word(Open(highlight: true), .home) == L10n.t("To the games"), "Home's buttons: back to the games")
+        check(word(Open(), .library) == L10n.t("Home"), "the library: Home")
+        check(word(Open(), .library, searching: true, hidden: true) == L10n.t("Clear Search"), "a search is dropped first")
+        check(word(Open(), .library, hidden: true) == L10n.t("All games"), "then the hidden games")
+        check(word(Open(highlight: true, gamePage: true), page) == L10n.t("Library"), "a game's page goes back where it came from, highlight or not")
+        check(word(Open(gamePage: true), fromHome) == L10n.t("Home"), "and to Home when it came from there")
+        let bar = (try? String(contentsOfFile: "Sources/Nightforge/LibraryView.swift", encoding: .utf8)) ?? ""
+        let router = (try? String(contentsOfFile: "Sources/Nightforge/InputRouter.swift", encoding: .utf8)) ?? ""
+        check(PadRules.backHint(.sheet, route: .home, asksPower: true) == L10n.t("Back") && PadRules.backHint(.sheet, route: .home) == L10n.t("Close"),
+              "\"Quit Nightforge?\": B goes back to the lines, and says so")
+        check(bar.contains("PadRules.backHint(PadRules.back(model.openThings(") && router.contains("var open = model.openThings("),
+              "the bar and the press ask the same state")
+    }
+
     static func main() {
         twoPads()
         players()
         typealias Open = PadRules.Open
+
+        hints()
 
         // B: one press, one level, the innermost first.
         check(PadRules.back(Open()) == .level, "nothing open: a level up")
@@ -137,18 +169,29 @@ struct PadRulesTest {
         check(PadRules.back(Open(awaitingSteam: true, curtain: true, curtainEscape: true)) == .curtainEscape, "no game under it for a while: B asks")
         check(PadRules.back(Open(overlay: true, curtain: true, curtainEscape: true)) == .overlay, "the question open: B steps back in it")
 
-        // The launcher menus.
-        check(PadRules.back(Open(highlight: true, launcherMenu: true)) == .launcherMenu, "the small menu closes in one press")
-        check(PadRules.back(Open(list: true, launcherMenu: true)) == .launcherMenu, "over a chip's list too")
-        check(PadRules.back(Open(sheet: true, launcherMenu: true)) == .sheet, "a dialog over it closes first")
-        check(PadRules.back(Open(highlight: true, launcherMenu: true, signIn: true)) == .signIn, "the stage over the menu goes first, the menu stays")
+        // The power sheet and the launcher cards.
+        check(PadRules.back(Open(sheet: true, highlight: true)) == .sheet, "the power sheet closes in one press, its highlight on a line")
         check(PadRules.back(Open(sheet: true, signIn: true)) == .sheet, "an error over the stage closes first")
         check(PadRules.back(Open(curtain: true, signIn: true)) == .nothing, "a game's curtain wins")
         check(PadRules.back(Open(highlight: true, gamePage: true)) == .level, "the four cards go back at once, as a game's page")
 
-        // ⧉: the small launcher menu.
+        // ⧉: the power sheet.
+        check(PadRules.yButton(openUpdates: 2, listShowing: false) == .updates, "Y with open updates: their list")
+        check(PadRules.yButton(openUpdates: 0, listShowing: true) == .updates, "Y with the list showing: it closes (the last update just finished)")
+        check(PadRules.yButton(openUpdates: 0, listShowing: false) == .search, "Y without updates: the search, as before")
+        check(PadRules.YButton.search.hint == L10n.t("Search") && PadRules.YButton.updates.hint == L10n.t("Updates"), "the hint bar says which of the two Y does")
+        check(PadRules.confirmOpensKeyboard(highlight: "library.search"), "A on the search field: the pad's keyboard, also while Y shows the updates")
+        check(!PadRules.confirmOpensKeyboard(highlight: "top.updates") && !PadRules.confirmOpensKeyboard(highlight: nil), "elsewhere A presses what's there")
         check(PadRules.viewButton(menuOpen: false, levelsFree: true, firstStart: false, cards: false, chorded: false) == .open,
-              "⧉ opens the launcher menu on Home and in the library")
+              "⧉ opens the power sheet on Home and in the library")
+        check(PadRules.viewButton(menuOpen: false, levelsFree: true, firstStart: false, cards: false, chorded: false, held: true) == .settings,
+              "⧉ held: Settings")
+        check(PadRules.viewButton(menuOpen: true, levelsFree: false, firstStart: false, cards: false, chorded: false, held: true) == .close,
+              "held with the sheet open: it closes")
+        for (free, first, cards, chord) in [(false, false, false, false), (true, true, false, false), (true, false, true, false), (true, false, false, true)] {
+            check(PadRules.viewButton(menuOpen: false, levelsFree: free, firstStart: first, cards: cards, chorded: chord, held: true) == .nothing,
+                  "held where the sheet doesn't open either: nothing")
+        }
         check(PadRules.viewButton(menuOpen: true, levelsFree: false, firstStart: false, cards: false, chorded: false) == .close,
               "and closes it again")
         check(PadRules.viewButton(menuOpen: false, levelsFree: true, firstStart: false, cards: false, chorded: true) == .nothing,
@@ -160,7 +203,7 @@ struct PadRulesTest {
         check(PadRules.viewButton(menuOpen: false, levelsFree: true, firstStart: true, cards: false, chorded: false) == .nothing,
               "not in the first start")
         check(PadRules.viewButton(menuOpen: false, levelsFree: true, firstStart: false, cards: true, chorded: false) == .nothing,
-              "not on the four cards, which are the same thing big")
+              "not on the four cards, which have the pad to themselves")
         check(PadRules.takesViewButton(active: true, overlay: false), "Nightforge in front: ⧉ is Nightforge's")
         check(!PadRules.takesViewButton(active: false, overlay: false), "a game in front: its screenshot gesture stays the system's")
         check(!PadRules.takesViewButton(active: true, overlay: true), "the overlay over a game leaves it to the system too")
@@ -170,6 +213,21 @@ struct PadRulesTest {
         check(!PadRules.actsOnGames(inFront: true, sheet: false, panel: true), "not behind the downloads panel, a list or a big screenshot")
         check(!PadRules.actsOnGames(inFront: true, sheet: true, panel: false), "not behind a sheet")
         check(!PadRules.actsOnGames(inFront: false, sheet: false, panel: false), "not with a game in front")
+        // Y opens the updates' list and closes it again; anything else in front still keeps it quiet.
+        check(PadRules.yActs(inFront: true, sheet: false, panels: []), "the levels free: Y acts")
+        check(PadRules.yActs(inFront: true, sheet: false, panels: .updates), "in front of the updates' list: Y closes it")
+        check(!PadRules.yActs(inFront: true, sheet: false, panels: .downloads), "not behind the downloads' list")
+        check(!PadRules.yActs(inFront: true, sheet: false, panels: [.updates, .other]), "not with more in front than the list")
+        check(!PadRules.yActs(inFront: true, sheet: true, panels: .updates), "not behind a dialog")
+        check(!PadRules.yActs(inFront: false, sheet: false, panels: []), "not with a game in front")
+        check(PadRules.opensOptions(levelsFree: true, storeHit: false), "☰: the options of an own game")
+        check(!PadRules.opensOptions(levelsFree: true, storeHit: true), "not of a store hit")
+        check(!PadRules.opensOptions(levelsFree: false, storeHit: false), "not behind something open")
+        // The updates' list closes: the highlight goes back to where it was, not up to the ring.
+        check(PadRules.highlightAfterList(before: "home.play", now: "updates.row.1") == .to("home.play"), "back to the button it was on")
+        check(PadRules.highlightAfterList(before: UpdatesButton.id, now: "updates.row.1") == .to(UpdatesButton.id), "opened on the ring: back on it")
+        check(PadRules.highlightAfterList(before: nil, now: "updates.row.1") == .clear, "nowhere before: the games have the pad again")
+        check(PadRules.highlightAfterList(before: "home.play", now: nil) == .stay, "none now (pointer, keys): none")
         curtain()
 
         // Home: ↓ to the game's buttons, ↑ to the top bar, sideways the games; back the way it came.
@@ -178,7 +236,35 @@ struct PadRulesTest {
         check(PadRules.homeEntry(dy: 0) == nil, "sideways: the games move")
         check(PadRules.homeLeaves(.game, dy: -1) && !PadRules.homeLeaves(.game, dy: 1), "up from the buttons back to the games, down stays")
         check(PadRules.homeLeaves(.top, dy: 1) && !PadRules.homeLeaves(.top, dy: -1), "down from the top bar back to the games, up stays")
+        // Console mode's Home: header, what asks for the player (where there is any), the games at the foot.
+        for (zone, dy, there, to) in [(nil, -1, true, .zone(.extra)), (nil, -1, false, .zone(.top)), (nil, 1, true, .stay),
+                                      (.top, 1, true, .zone(.extra)), (.top, 1, false, .games), (.top, -1, true, .stay),
+                                      (.extra, 1, true, .games), (.extra, -1, true, .zone(.top))] as [(PadZone?, Int, Bool, PadRules.ConsoleStep)] {
+            let step = PadRules.consoleHome(zone, dy: dy, extraThere: there)
+            check(step == to, "console Home, \(zone.map { "\($0)" } ?? "games") \(dy > 0 ? "down" : "up"), card \(there): \(step)")
+        }
         check(!PadRules.homeLeaves(.game, dy: 0) && !PadRules.homeLeaves(nil, dy: -1), "sideways stays; nothing else leaves")
+        // Epic's free game card at the foot of Home: right from the buttons, left back, up to the games.
+        check(PadRules.homeSideways(.game, dx: 1, cardThere: true) == .extra, "right from the buttons reaches the card")
+        check(PadRules.homeSideways(.game, dx: 1, cardThere: false) == nil, "no card, no step")
+        check(PadRules.homeSideways(.game, dx: -1, cardThere: true) == nil, "left from the buttons goes nowhere")
+        check(PadRules.homeSideways(.extra, dx: -1, cardThere: true) == .game, "left from the card back to the buttons")
+        check(PadRules.homeSideways(.extra, dx: 1, cardThere: true) == nil, "right from the card stays")
+        check(PadRules.homeSideways(nil, dx: 1, cardThere: true) == nil && PadRules.homeSideways(.top, dx: 1, cardThere: true) == nil, "the top bar and the games don't reach it")
+        check(PadRules.homeLeaves(.extra, dy: -1) && !PadRules.homeLeaves(.extra, dy: 1), "up from the card back to the games, down stays")
+        // With a second card under the first (next week's offer): the pad starts on the first, down goes to the second, up back
+        // and then out to the games; left from either goes back to the buttons.
+        check(EpicFreeLayout.padIDs(second: true) == ["home.epicFree", "home.epicFree.next"], "both cards on the pad, the free one first")
+        check(PadRules.homeSideways(.extra, dx: -1, cardThere: true) == .game && !PadRules.homeLeaves(.extra, dy: 1) && PadRules.homeLeaves(.extra, dy: -1),
+              "from the second card: left back, down stays, up goes on (the nearest control above is the first card, then out)")
+        // The overlay's cards in a list that scrolls (audit 0.4, OV1): a card below the edge is reached.
+        check(PadRules.scrollsFirst(dy: 1, moreThatWay: true, targetInList: false),
+              "down from the last card seen, more below, next control outside (Continue playing): the list moves first")
+        check(PadRules.scrollsFirst(dy: 1, moreThatWay: true, targetInList: nil), "… and with nothing at all that way")
+        check(!PadRules.scrollsFirst(dy: 1, moreThatWay: true, targetInList: true), "the next card already in sight: the highlight goes to it")
+        check(!PadRules.scrollsFirst(dy: 1, moreThatWay: false, targetInList: false), "at the list's end: on to the ways")
+        check(PadRules.scrollsFirst(dy: -1, moreThatWay: true, targetInList: false), "up the same way, back to the cards above the edge")
+        check(!PadRules.scrollsFirst(dy: 0, moreThatWay: true, targetInList: nil), "sideways never scrolls")
 
         // The pointer: hidden while the pad is used in front of Nightforge or its overlay, never over a game.
         check(PadRules.hidesPointer(inFront: true, overlay: false, inUse: true), "the pad in Nightforge: the pointer hides")
@@ -234,6 +320,14 @@ struct PadRulesTest {
         check(PadSymbols.menuSymbol("line.3.horizontal.circle") == "line.3.horizontal.circle.fill", "an Xbox pad's own ☰")
         check(PadSymbols.isBare("circle.fill") && !PadSymbols.isBare("circle.circle") && !PadSymbols.isBare("l1.rectangle.roundedbottom"),
               "one shape is bare, a shape with a mark isn't")
+
+        // A held direction: one step, a pause, then quick – in console mode quicker and quicker, at the desk one pace.
+        let desk = (1...30).map { PadRules.repeatPause(before: $0, console: false) }
+        check(desk[0] == 0.38 && desk.dropFirst().allSatisfy { $0 == 0.11 }, "at the desk as before")
+        let couch = (1...30).map { PadRules.repeatPause(before: $0, console: true) }
+        check(couch[0] == 0.38, "console mode: the first repeat waits as long, so a press stays one step")
+        check(zip(couch, couch.dropFirst()).allSatisfy { $0 >= $1 } && couch[1] > couch[9], "held on it gets quicker")
+        check(couch.min()! >= 0.069, "never quicker than the eye follows")
 
         print(failures == 0 ? "✓ PadRules" : "\(failures) failed")
         exit(failures == 0 ? 0 : 1)

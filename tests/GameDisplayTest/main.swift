@@ -69,6 +69,11 @@ struct GameDisplayTest {
               "the player moved it away from the TV before: left alone")
         check(GameDisplay.placement(picked: denon, windowOn: 1, declined: 4, fullScreen: false) == nil, "declined, from elsewhere too")
         check(GameDisplay.placement(picked: nil, windowOn: 1, declined: nil, fullScreen: false) == nil, "no screen to play on")
+        // Whose move it was (24.12.2026: the main display changed, the window came to lie on the MacBook, and the TV counted as declined).
+        check(GameDisplay.movedByPlayer(fullScreen: false, sinceMainChanged: nil), "a window dragged to another screen: the player's move")
+        check(GameDisplay.movedByPlayer(fullScreen: false, sinceMainChanged: 60), "long after the main display changed: the player's move")
+        check(!GameDisplay.movedByPlayer(fullScreen: false, sinceMainChanged: 0.2), "as the main display changes: macOS shifted it")
+        check(!GameDisplay.movedByPlayer(fullScreen: true, sinceMainChanged: nil), "in Nightforge's full screen: nobody can drag it")
         // And back out when the TV goes.
         check(GameDisplay.leavesFullScreen(madeFullScreen: true, fullScreen: true, windowOn: macBook), "TV unplugged: a window again")
         check(GameDisplay.leavesFullScreen(madeFullScreen: true, fullScreen: true, windowOn: nil), "TV going, no screen yet: a window again")
@@ -102,6 +107,30 @@ struct GameDisplayTest {
                                                         W(id: 4, main: true, points: CGSize(width: 1920, height: 1080), pixels: CGSize(width: 1920, height: 1080))])
         check(alone == "1*:1512x982@3024x1964", "the MacBook alone (\(alone))")
         check(Set([alone, mirrorSet, extended, extendedTVMain]).count == 4, "alone, mirrorSet, extended and the TV made main all differ")
+        // Console mode: Wine sees the main screen alone, so a session begun with both is another one (Hogwarts, 24.12.2026).
+        let wineMacBook = W(id: 1, main: false, points: CGSize(width: 1512, height: 982), pixels: CGSize(width: 3024, height: 1964))
+        let wineTV = W(id: 4, main: true, points: CGSize(width: 1920, height: 1080), pixels: CGSize(width: 1920, height: 1080))
+        check(GameDisplay.wineSees([wineMacBook, wineTV], oneScreen: true) == [wineTV], "one screen: the main one, the TV")
+        check(GameDisplay.wineSees([wineMacBook, wineTV], oneScreen: false) == [wineMacBook, wineTV], "at a desk: both, as before")
+        check(GameDisplay.wineSees([wineMacBook], oneScreen: true) == [wineMacBook], "no main one to be found: never an empty list")
+        check(GameDisplay.wineSignature(GameDisplay.wineSees([wineMacBook, wineTV], oneScreen: true)) == mirrorSet
+              && mirrorSet != extendedTVMain, "one screen reads as the TV alone; a session that saw both is begun afresh")
+        check(OneScreen.wanted(consoleMode: true, screens: 2, allowed: true) && !OneScreen.wanted(consoleMode: false, screens: 2, allowed: true)
+              && !OneScreen.wanted(consoleMode: true, screens: 1, allowed: true) && !OneScreen.wanted(consoleMode: true, screens: 2, allowed: false),
+              "only in console mode, only with more than one, and the hidden switch turns it off")
+        func off(console: Bool = true, allowed: Bool = true, macOn: Bool = true, externals: Int = 1, onMac: Bool = false) -> Bool {
+            MacScreen.turnsOff(consoleMode: console, allowed: allowed, macScreenOn: macOn, externals: externals, playsOnMac: onMac)
+        }
+        check(off(), "console mode on the TV: the Mac's own screen goes off")
+        check(!off(console: false) && !off(allowed: false) && !off(macOn: false), "not at a desk, not with the switch off, not when it's off already")
+        check(!off(externals: 0) && !off(onMac: true), "never the only screen, never the one the game is on")
+        MacScreen.gameStarts(consoleMode: true)
+        check(MacScreen.held == nil, "a test program never turns a screen off")
+        let note = FileManager.default.temporaryDirectory.appendingPathComponent("one-screen-\(UUID().uuidString)")
+        OneScreen.keep(true, file: note)
+        check(FileManager.default.fileExists(atPath: note.path), "the note for the library is there")
+        OneScreen.keep(false, file: note)
+        check(!FileManager.default.fileExists(atPath: note.path), "… and gone again")
         let session = GameDisplay.WineSession(server: 500, screens: alone)
         var result = GameDisplay.wineSessionCheck(stored: nil, server: 500, now: alone)
         check(!result.stale && result.store == session, "a session seen for the first time: what's there now")
@@ -122,6 +151,51 @@ struct GameDisplayTest {
         check(result.stale, "and it stays so until it's replaced")
         result = GameDisplay.wineSessionCheck(stored: result.store, server: 601, now: mirrorSet)
         check(!result.stale, "the fresh one, begun after Nightforge, is known")
+        // 24.12.2026, 21:30:53: Steam woke on the MacBook, the TV came 14 s later, the first look at the session after 30 s.
+        result = GameDisplay.wineSessionCheck(stored: nil, server: 700, began: alone, now: extendedTVMain)
+        check(result.stale && result.store == GameDisplay.WineSession(server: 700, screens: alone),
+              "a TV that came before the first look: the session began without it – a fresh one")
+        result = GameDisplay.wineSessionCheck(stored: result.store, server: 700, now: extendedTVMain)
+        check(result.stale, "… and still so at the game's start")
+        result = GameDisplay.wineSessionCheck(stored: session, server: 701, began: extendedTVMain, now: extendedTVMain)
+        check(!result.stale, "begun with the TV there: no restart")
+        // Installed at 08:49 on 25.12.2026 with every screen asleep: "Wine session begins …, screens none".
+        result = GameDisplay.wineSessionCheck(stored: nil, server: 703, began: "", now: "")
+        check(!result.stale, "a session begun with every screen asleep is left alone while they sleep")
+        result = GameDisplay.wineSessionCheck(stored: result.store, server: 703, now: alone)
+        check(result.stale, "a session begun with every screen asleep: a fresh one before the next game")
+        result = GameDisplay.wineSessionCheck(stored: nil, server: 702, beganBefore: true, began: alone, now: alone)
+        check(result.stale, "a session older than Nightforge stays unknown, whatever was noted")
+        check(GameDisplay.wineSessionBegins() == GameDisplay.wineSessionBegins(), "the screens of a beginning session are read at once")
+        let start = (try? String(contentsOfFile: "Sources/Nightforge/WineSessionStart.swift", encoding: .utf8)) ?? ""
+        check(start.contains("GameDisplay.wineSessionBegins()"), "a session's screens are noted as it starts, not at the next look")
+
+        // Final audit, A4: the TV can go in the 0.8 s place() waits in; full screen then came up on the Mac's own screen.
+        let own = (try? String(contentsOfFile: "Sources/Nightforge/GameDisplay.swift", encoding: .utf8)) ?? ""
+        let waits = own.range(of: "try? await Task.sleep(for: .milliseconds(500))"), looks = own.range(of: "guard ScreenWatch.online.contains(picked.id) else { return }")
+        let full = own.range(of: "setFullScreen(true, window)\n            madeFullScreen = true")
+        check(waits != nil && looks != nil && full != nil && waits!.upperBound < looks!.lowerBound && looks!.upperBound < full!.lowerBound,
+              "after the waits place() looks whether the TV is still there, before it goes full screen")
+
+        // In a game the displays aren't asked again until macOS reports a change.
+        var screensRead = KeptUntilChange<String>()
+        screensRead.keep("alone", since: screensRead.changes)
+        check(screensRead.value == "alone", "read once: kept")
+        screensRead.changed()
+        check(screensRead.value == nil, "a change reported: read again")
+        let changesBefore = screensRead.changes
+        screensRead.changed()
+        screensRead.keep("half changed", since: changesBefore)
+        check(screensRead.value == nil, "read while the screens changed: not kept")
+        screensRead.keep("the TV", since: screensRead.changes)
+        check(screensRead.value == "the TV", "… and kept once they stand")
+
+        // The TV's picture is asked for while a game runs (a TV connected, console mode switched): after the game, once.
+        var tvPicture = WaitsForGame()
+        check(tvPicture.asked(gameRuns: false) && !tvPicture.gameEnded(), "no game: at once, nothing left for later")
+        check(!tvPicture.asked(gameRuns: true) && tvPicture.gameEnded(), "in a game: not now, but once it has ended")
+        check(!tvPicture.gameEnded(), "… and only once")
+        check(!tvPicture.asked(gameRuns: true) && tvPicture.asked(gameRuns: false) && !tvPicture.gameEnded(), "done meanwhile: nothing waits any more")
 
         // Which TV shows Nightforge, for its sound: false = an external display in the mirror set.
         let tv = screen(2, "LG TV SSCR2"), avr = screen(4, "DENON-AVR"), monitor = screen(3, "DELL U2720Q")
@@ -173,6 +247,11 @@ struct GameDisplayTest {
             let tv = CGRect(x: 1512, y: -200, width: 1920, height: 1080)
             check(!bar(700, 982, shown: false, on: tv), "the pointer on the MacBook: not the TV's bar")
             check(bar(2000, 880, shown: false, on: tv), "the TV's top edge: shown")
+            // Under a window of the game's the page lies below the menu bar: a strip over it (GameBackdrop.coverMenuBar).
+            check(GameBackdrop.menuBarStrip(of: tv, visible: CGRect(x: 1512, y: -200, width: 1920, height: 1050), notch: 0)
+                  == CGRect(x: 1512, y: 848, width: 1920, height: 32), "the TV's bar of 30 points, covered whole")
+            check(GameBackdrop.menuBarStrip(of: notched, visible: CGRect(x: 0, y: 0, width: 1512, height: 944), notch: 32).height == 38
+                  && GameBackdrop.menuBarStrip(of: tv, visible: tv, notch: 0).height == 32, "a notched screen's higher bar, and one just hidden")
         }
 
         // "Plays on: …" under Play: only where there's more than one place a game could open.
@@ -197,6 +276,13 @@ struct GameDisplayTest {
         check(sized("LG TV SSCR2", inches: nil).isTV, "the name still counts without a size")
         check(GameDisplay.inches(.zero) == nil, "a screen that gives no size")
         check(abs((GameDisplay.inches(CGSize(width: 1210, height: 680)) ?? 0) - 54.6) < 0.2, "millimetres become inches")
+
+        // macOS's word that the screens changed, with nothing changed: a line only for a storm of them.
+        var burst = ScreenWatch.Burst()
+        for step in 0..<19 { burst.add(1 + Double(step) / 10) }
+        check(burst.line == nil, "a few such messages are nothing to tell")
+        burst.add(1.5)
+        check(burst.line?.contains("20 times") == true && burst.line?.contains("from 1.0 to 2.8") == true, "a storm is told once: \(burst.line ?? "–")")
 
         if failures == 0 { print("✓ GameDisplay: all checks passed") }
         exit(failures == 0 ? 0 : 1)

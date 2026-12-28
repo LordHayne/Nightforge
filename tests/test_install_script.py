@@ -4,6 +4,7 @@ gets it where it always did, and it quits a running copy first. Run against fold
 whose running apps are files. A real Nightforge is never asked or quit."""
 import pathlib
 import plistlib
+import re
 import subprocess
 import tempfile
 import unittest
@@ -216,3 +217,104 @@ class QuitTests(Folders):
         self.assertNotIn(f"quit {self.NIGHTFORGE}", self.log(), "Nightforge didn't run")
         self.assertFalse((self.user_apps / "Nachtschicht.app").exists())
         self.assertEqual(version(self.user_apps), "9.9")
+
+
+class SwapTests(Folders):
+    """The new app is copied beside the old one and then takes its place: whatever goes wrong, an app is there."""
+
+    NIGHTFORGE = "io.github.lordhayne.nightforge"
+
+    def stub(self, name, body):
+        (self.bin / name).write_text(f"#!/bin/bash\n{body}\n")
+        (self.bin / name).chmod(0o755)
+
+    def assert_as_before(self, result):
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(version(self.applications), "0.1", "the old app is there, as it was")
+        self.assertEqual([path.name for path in self.applications.iterdir()], ["Nightforge.app"], "and nothing beside it")
+
+    def test_nothing_lies_around_after_an_update(self):
+        app(self.applications)
+        self.install()
+        self.assertEqual([path.name for path in self.applications.iterdir()], ["Nightforge.app"])
+        self.assertEqual(version(self.applications), "9.9")
+        self.assertFalse((self.applications / "Nightforge.app" / "new").exists(), "in its place, not in the old one")
+
+    def test_a_copy_that_fails_leaves_the_old_app_running(self):
+        app(self.applications)
+        (self.state / self.NIGHTFORGE).touch()
+        # Half of it lands, then the disk is full.
+        self.stub("ditto", 'case "$1" in -x) exec /usr/bin/ditto "$@" ;; esac\nmkdir -p "$2/Contents"\nexit 1')
+        result = self.run_install(quit=True)
+        self.assert_as_before(result)
+        self.assertIn("Nothing was changed", result.stderr)
+        self.assertNotIn(f"quit {self.NIGHTFORGE}", self.log(), "it wasn't asked to quit for it")
+
+    def test_a_script_stopped_while_copying_leaves_the_old_app(self):
+        app(self.applications)
+        self.stub("ditto", 'case "$1" in -x) exec /usr/bin/ditto "$@" ;; esac\nmkdir -p "$2/Contents"\nkill -TERM $PPID\nsleep 1')
+        self.assert_as_before(self.run_install())
+
+    def test_a_script_stopped_between_the_two_renames_brings_the_old_app_back(self):
+        app(self.applications)
+        self.stub("mv", 'case "$1" in */new) kill -TERM $PPID; sleep 1; exit 1 ;; esac\nexec /bin/mv "$@"')
+        self.assert_as_before(self.run_install())
+
+    def test_a_new_app_that_cant_take_its_place_brings_the_old_one_back(self):
+        app(self.applications)
+        self.stub("mv", 'case "$1" in */new) exit 1 ;; esac\nexec /bin/mv "$@"')
+        result = self.run_install()
+        self.assert_as_before(result)
+        self.assertIn("The one that was there stays", result.stderr)
+
+    def test_an_old_app_that_cant_be_put_back_isnt_deleted(self):
+        app(self.applications)
+        self.stub("mv", 'case "$1" in */new|*/old) exit 1 ;; esac\nexec /bin/mv "$@"')
+        result = self.run_install()
+        self.assertNotEqual(result.returncode, 0)
+        kept = list(self.applications.glob(".nightforge-install.*/old/Contents/Info.plist"))
+        self.assertEqual(len(kept), 1, "it is still on the disk")
+        self.assertIn(str(kept[0].parent.parent), result.stderr, "and the script says where")
+
+    def test_nachtschicht_stays_when_the_copy_fails(self):
+        app(self.user_apps, name="Nachtschicht.app")
+        self.stub("ditto", 'case "$1" in -x) exec /usr/bin/ditto "$@" ;; esac\nexit 1')
+        self.assertNotEqual(self.run_install().returncode, 0)
+        self.assertEqual([path.name for path in self.user_apps.iterdir()], ["Nachtschicht.app"])
+
+
+class OpenEnvironmentTests(Folders):
+    """The app is opened with what a Dock start gives it, not with the terminal's environment (14.12.2026: CLAUDE_*
+    from a coding session reached Wine). A stand-in for /usr/bin/open writes the environment it got to a file."""
+
+    def open_with(self, **extra):
+        stub = self.bin / "open-stub"
+        # STATE is not in the app's environment, so the stub carries its folder in its text.
+        stub.write_text(f'#!/bin/bash\nenv > "{self.state}/open-env"\necho "$@" > "{self.state}/open-args"\n')
+        stub.chmod(0o755)
+        self.install(NIGHTFORGE_NO_OPEN="", NIGHTFORGE_OPEN=str(stub), **extra)
+        environment = dict(line.split("=", 1) for line in (self.state / "open-env").read_text().splitlines() if "=" in line)
+        return environment, (self.state / "open-args").read_text().strip()
+
+    def test_the_app_is_opened_with_an_empty_base_environment(self):
+        environment, args = self.open_with(CLAUDECODE="1", CLAUDE_CODE_SESSION_ID="x", ANTHROPIC_BASE_URL="https://example.org",
+                                           PYTHONPATH="/tmp/py", DYLD_LIBRARY_PATH="/tmp/lib", USER="test", LANG="de_DE.UTF-8")
+        self.assertEqual(args, str(self.applications / "Nightforge.app"))
+        self.assertEqual(environment["PATH"], "/usr/bin:/bin:/usr/sbin:/sbin")
+        self.assertEqual(environment["HOME"], str(self.home))
+        self.assertEqual(environment["USER"], "test")
+        for name in ("CLAUDECODE", "CLAUDE_CODE_SESSION_ID", "ANTHROPIC_BASE_URL", "PYTHONPATH", "DYLD_LIBRARY_PATH", "LANG"):
+            self.assertNotIn(name, environment, name)
+
+    def test_the_names_are_the_ones_build_sh_hands_on(self):
+        build = (ROOT / "build.sh").read_text()
+        install = SCRIPT.read_text()
+        pattern = r"for name in ([A-Za-z_ ]+); do"
+        self.assertEqual(re.search(pattern, install).group(1), re.search(pattern, build).group(1))
+
+    def test_no_open_leaves_it_closed(self):
+        stub = self.bin / "open-stub"
+        stub.write_text(f'#!/bin/bash\ntouch "{self.state}/opened"\n')
+        stub.chmod(0o755)
+        self.install(NIGHTFORGE_OPEN=str(stub))
+        self.assertFalse((self.state / "opened").exists())

@@ -115,6 +115,12 @@ struct SteamSwitchTest {
         check(!played.wakeNow(), "once")
         var awake = SteamOnDemand()
         check(!awake.wakeNow(), "not asleep: nothing to start")
+        check(SteamOnDemand.starts(slept: true, needed: false, running: nil), "it slept: any wake starts it")
+        check(SteamOnDemand.starts(slept: false, needed: true, running: false),
+              "down without having slept (an Epic game ended it for its own session): a Steam game's start brings it back at once")
+        check(!SteamOnDemand.starts(slept: false, needed: true, running: true), "it runs: nothing to start")
+        check(!SteamOnDemand.starts(slept: false, needed: true, running: nil), "no process list: no second Steam")
+        check(!SteamOnDemand.starts(slept: false, needed: false, running: false), "only Nightforge in front, nothing needs it: it stays down")
         var postponed = SteamOnDemand()
         _ = postponed.step(idle, now: start)
         postponed.postpone()
@@ -167,6 +173,95 @@ struct SteamSwitchTest {
             exit(1)
         }
         print(arguments.contains("--test-home") ? "✓ Steam for Mac stays in a test home" : "✓ SteamSwitch")
+    }
+
+    /// Steam for Mac's turn to update its games, with the stand-in: what each way out leaves behind.
+    @MainActor static func macUpdates() async {
+        func facts(_ change: (inout SteamSwitch.Facts) -> Void = { _ in }) -> SteamSwitch.Facts {
+            var facts = SteamSwitch.Facts(macSteamRunning: MacSteam.isRunning, macSteamOurs: MacSteam.startedByNightforge)
+            change(&facts)
+            return facts
+        }
+        func wait(_ what: String, _ done: () -> Bool) async {
+            let deadline = Date().addingTimeInterval(20)
+            while !done(), Date() < deadline { try? await Task.sleep(for: .milliseconds(50)) }
+            check(done(), what)
+        }
+        var restarts = 0
+        let restart: () async -> Void = { restarts += 1 }
+
+        // Through: the Windows Steam ran, so it comes back.
+        let through = SteamSwitch()
+        await through.beginMacUpdates(stopWindows: { true }).value
+        check(MacSteam.isRunning && MacSteam.startedByNightforge && through.macUpdating && through.macHasAccount && through.windowsStopped,
+              "its turn: it runs, started by Nightforge, and has the account")
+        await wait("it signs in by itself") { MacSteam.signedIn }
+        through.macUpdatesSignedIn()
+        check(MacSteam.isRunning && through.macUpdating, "signed in, it goes on")
+        through.endMacUpdates(facts: { facts() }, restartWindows: restart)
+        check(!through.macUpdating && !through.macHasAccount, "over: the account is free at once")
+        await wait("it's quit, and the Windows Steam starts again") { !MacSteam.isRunning && restarts == 1 }
+        through.endMacUpdates(facts: { facts() }, restartWindows: restart)
+        try? await Task.sleep(for: .milliseconds(200))
+        check(restarts == 1 && !through.windowsStopped, "a second end does nothing")
+
+        // The Windows Steam slept: it sleeps on.
+        let slept = SteamSwitch()
+        await slept.beginMacUpdates(stopWindows: { false }).value
+        slept.endMacUpdates(facts: { facts() }, restartWindows: restart)
+        await wait("quit") { !MacSteam.isRunning }
+        try? await Task.sleep(for: .milliseconds(200))
+        check(restarts == 1, "it wasn't running before: it isn't started")
+
+        // Play of a Windows game: the facts are from before Steam for Mac was up.
+        let windows = SteamSwitch()
+        let before = facts()
+        await windows.beginMacUpdates(stopWindows: { true }).value
+        await windows.makeWayForWindows(facts: before, phase: { _ in }, restartWindows: restart)
+        check(!MacSteam.isRunning && restarts == 2 && !windows.macUpdating && !windows.macHasAccount, "a Windows game starts: Steam for Mac goes, the Windows Steam comes")
+        windows.endMacUpdates(facts: { facts() }, restartWindows: restart)
+        try? await Task.sleep(for: .milliseconds(200))
+        check(restarts == 2, "the updater's own end comes late: nothing more happens")
+
+        // Play while the Windows Steam is still going: Steam for Mac isn't started at all.
+        let early = SteamSwitch()
+        let stopping = early.beginMacUpdates(stopWindows: { try? await Task.sleep(for: .milliseconds(400)); return true })
+        check(early.macHasAccount && early.macUpdating, "the account is taken from the first moment, before anything waits")
+        try? await Task.sleep(for: .milliseconds(50))
+        await early.makeWayForWindows(facts: before, phase: { _ in }, restartWindows: restart)
+        await stopping.value
+        check(!MacSteam.isRunning && restarts == 3 && !early.macHasAccount, "called off before it began: only the Windows Steam comes back")
+
+        // Play of a Mac version: Steam for Mac is there already.
+        let mac = SteamSwitch()
+        await mac.beginMacUpdates(stopWindows: { true }).value
+        await mac.makeWayForMac(facts: facts { $0.macGameBusy = true }, phase: { _ in })
+        check(MacSteam.isRunning && mac.macHasAccount && !mac.macUpdating, "a Mac version starts: it stays up and keeps the account")
+        mac.endMacUpdates(facts: { facts { $0.macGameBusy = true } }, restartWindows: restart)
+        try? await Task.sleep(for: .seconds(2))
+        check(MacSteam.isRunning && mac.macHasAccount && restarts == 3, "and the updater's own end doesn't take either away")
+        mac.macGivesAccountBack()
+        await MacSteam.quit()
+
+        // The gate closes before the start has got to the Steams.
+        let gate = SteamSwitch()
+        await gate.beginMacUpdates(stopWindows: { true }).value
+        gate.endMacUpdates(facts: { facts { $0.macGameBusy = true } }, restartWindows: restart)
+        try? await Task.sleep(for: .seconds(2))  // the stand-in takes a second to quit, if it's told to
+        check(MacSteam.isRunning && restarts == 3 && gate.windowsStopped, "a Mac version is starting: Steam for Mac stays, the Windows Steam is known to be owed")
+        await gate.makeWayForWindows(facts: facts(), phase: { _ in }, restartWindows: restart)
+        check(!MacSteam.isRunning && restarts == 4, "and comes back with the next Windows game")
+
+        // A game moves to another drive: that stops and starts its Steam itself.
+        let moving = SteamSwitch()
+        await moving.beginMacUpdates(stopWindows: { true }).value
+        var move = true
+        moving.endMacUpdates(facts: { facts { $0.moving = move } }, restartWindows: restart)
+        try? await Task.sleep(for: .milliseconds(300))
+        check(MacSteam.isRunning && restarts == 4, "a move: it's left alone")
+        move = false
+        await wait("and quit after it") { !MacSteam.isRunning && restarts == 5 }
+        check(!Engine.windowsSteamHeldBack, "nothing holds the Windows Steam back any more")
     }
 
     /// Run in a home of its own (HOME and CFFIXED_USER_HOME): the player's Steam for Mac – in
@@ -249,6 +344,7 @@ struct SteamSwitchTest {
         check(console.contains("ExecuteSteamURL: \"steam://run/275850\""), "a steam:// command reaches the running one")
         await MacSteam.quit()
         check(!MacSteam.isRunning, "it quits")
+        await macUpdates()
 
         // MARK: Nothing of the real Steam for Mac meanwhile
         let leaked = TestSteam.leaks(TestSteam.processes(), since: began, realHome: TestSteam.realHome, testHome: path(home))
@@ -358,16 +454,16 @@ struct SteamSwitchTest {
 
         // MARK: The account a Steam remembers (loginusers.vdf)
         func account(_ text: String) -> String? { SteamLogin.rememberedAccount(users: VDF.parse(text)?["users"]) }
-        check(account(#""users" { "76561198118309630" { "AccountName" "a" "RememberPassword" "1" "AutoLogin" "1" "timestamp" "1793225799" } }"#)
-              == "76561198118309630", "the one account, as Steam writes it today")
+        check(account(#""users" { "76561199960265729" { "AccountName" "a" "RememberPassword" "1" "AutoLogin" "1" "timestamp" "1793225799" } }"#)
+              == "76561199960265729", "the one account, as Steam writes it today")
         check(account(#""users" { "1" { "MostRecent" "0" "timestamp" "9" } "2" { "MostRecent" "1" "timestamp" "1" } }"#) == "2",
               "the most recent one")
         check(account(#""users" { "1" { "AutoLogin" "0" "timestamp" "9" } "2" { "AutoLogin" "1" "timestamp" "1" } }"#) == "2",
               "else the one Steam signs in by itself")
         check(account(#""users" { "1" { "timestamp" "5" } "2" { "timestamp" "9" } }"#) == "2", "else the newest")
         check(account(#""users" { }"#) == nil && account("") == nil, "nobody")
-        write([#""users" { "76561198118309630" { "AutoLogin" "1" } }"#], to: root.appendingPathComponent("config/loginusers.vdf"))
-        check(SteamLogin.rememberedAccount(steamRoot: root) == "76561198118309630", "read from a Steam's folder")
+        write([#""users" { "76561199960265729" { "AutoLogin" "1" } }"#], to: root.appendingPathComponent("config/loginusers.vdf"))
+        check(SteamLogin.rememberedAccount(steamRoot: root) == "76561199960265729", "read from a Steam's folder")
 
         // MARK: The test home's guard
         let start = Date()
@@ -426,9 +522,9 @@ struct SteamSwitchTest {
         var nms = Game(appID: 275850, name: "No Man's Sky", bottle: bottle, steamRoot: macRoot, steamExeWindowsPath: "",
                        installDir: macRoot.appendingPathComponent("steamapps/common/No Man's Sky", isDirectory: true), sizeOnDisk: 0)
         nms.platform = .mac
-        let record = macRoot.appendingPathComponent("userdata/158043902/275850/remotecache.vdf")
+        let record = macRoot.appendingPathComponent("userdata/2000000001/275850/remotecache.vdf")
         func cache(_ syncstate: String, modified: Date) {
-            write([#""275850" { "ChangeNumber" "12" "st_76561198118309630/save.hg" { "size" "4096" "syncstate" "\#(syncstate)" } }"#],
+            write([#""275850" { "ChangeNumber" "12" "st_76561199960265729/save.hg" { "size" "4096" "syncstate" "\#(syncstate)" } }"#],
                   to: record, modified: modified)
         }
         let switcher = SteamSwitch()

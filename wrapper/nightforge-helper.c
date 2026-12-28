@@ -11,25 +11,64 @@
 // nightforge-helper <run folder>
 //   request  from Nightforge, NUL-separated: working folder ("" for none), stdin, stdout and stderr
 //            paths (output appended), argument count, arguments (the first is the program),
-//            environment count, NAME=value entries. Removed once read.
+//            environment count, NAME=value entries. Removed once read. NIGHTFORGE_SPAWN_QOS=<class> among them
+//            (user-interactive, user-initiated, utility, background) is taken out and starts the program with that
+//            quality-of-service class instead of the helper's own (Nightforge's test switch, SteamQoS.swift).
 //   pid      from here, once the program runs: "<helper pid> <program pid>"
 //   status   from here, when it has ended: "exit <code>" or "signal <number>"; "error <errno>"
 //            when it couldn't start.
 //
+// nightforge-helper --local-network [--dry-run]
+//   Puts macOS' question "Local Network" for the helper before anything plays (LocalNetworkQuestion.swift,
+//   which has the helper start this as its program, so macOS holds the helper responsible). Prints how
+//   many addresses it tried; exit 0, or 2 without a network to ask with. --dry-run only counts them.
+//
 // Build (arm64, like Nightforge): clang -arch arm64 -mmacosx-version-min=14.0 -O2 -o nightforge-helper nightforge-helper.c
 
+#include <arpa/inet.h>
 #include <errno.h>
+#include <pthread/spawn.h>  // posix_spawnattr_set_qos_class_np
+#include <sys/qos.h>
 #include <fcntl.h>
+#include <ifaddrs.h>
+#include <net/if.h>
+#include <netinet/in.h>
 #include <signal.h>
 #include <spawn.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
 static volatile pid_t child;
+
+// The class NIGHTFORGE_SPAWN_QOS names, or QOS_CLASS_UNSPECIFIED for none or an unknown one.
+static qos_class_t spawn_qos(const char *value) {
+    if (strcmp(value, "user-interactive") == 0) return QOS_CLASS_USER_INTERACTIVE;
+    if (strcmp(value, "user-initiated") == 0) return QOS_CLASS_USER_INITIATED;
+    if (strcmp(value, "utility") == 0) return QOS_CLASS_UTILITY;
+    if (strcmp(value, "background") == 0) return QOS_CLASS_BACKGROUND;
+    return QOS_CLASS_UNSPECIFIED;
+}
+
+// Takes NIGHTFORGE_SPAWN_QOS out of `env` (NULL-terminated, `count` entries) and returns its class.
+static qos_class_t take_spawn_qos(char **env, size_t *count) {
+    static const char name[] = "NIGHTFORGE_SPAWN_QOS=";
+    qos_class_t qos = QOS_CLASS_UNSPECIFIED;
+    size_t kept = 0;
+    for (size_t i = 0; i < *count; i++) {
+        if (strncmp(env[i], name, sizeof name - 1) == 0)
+            qos = spawn_qos(env[i] + sizeof name - 1);
+        else
+            env[kept++] = env[i];
+    }
+    env[kept] = NULL;
+    *count = kept;
+    return qos;
+}
 
 // Quitting the helper quits the program it runs.
 static void forward(int sig) {
@@ -60,7 +99,40 @@ static int failed(const char *dir, int error) {
     return 1;
 }
 
+// macOS has no call that asks for "Local Network" and none that says what was answered: the question
+// comes with the first use. Apple's way to bring it on (TN3179): connect a UDP socket to a local
+// address, which sends nothing. Made-up link-local addresses on every interface that can broadcast.
+static int ask_local_network(int dry) {
+    struct ifaddrs *interfaces;
+    if (getifaddrs(&interfaces) != 0) return 1;
+    int tried = 0;
+    for (struct ifaddrs *i = interfaces; i; i = i->ifa_next) {
+        if (!(i->ifa_flags & IFF_BROADCAST) || !i->ifa_addr || i->ifa_addr->sa_family != AF_INET6) continue;
+        struct sockaddr_in6 address;
+        memcpy(&address, i->ifa_addr, sizeof address);
+        if (!IN6_IS_ADDR_LINKLOCAL(&address.sin6_addr)) continue;
+        address.sin6_port = htons(9);  // "discard"
+        for (int n = 0; n < 3; n++) {
+            arc4random_buf(&address.sin6_addr.s6_addr[8], 8);
+            tried++;
+            if (dry) continue;
+            int fd = socket(AF_INET6, SOCK_DGRAM, 0);
+            if (fd < 0) continue;
+            connect(fd, (struct sockaddr *)&address, sizeof address);  // refused until the player says yes
+            close(fd);
+        }
+    }
+    freeifaddrs(interfaces);
+    printf("%d\n", tried);
+    fflush(stdout);
+    // macOS looks up who asked: still here while it does.
+    if (!dry && tried) sleep(5);
+    return tried ? 0 : 2;
+}
+
 int main(int argc, char **argv) {
+    if (argc >= 2 && strcmp(argv[1], "--local-network") == 0)
+        return ask_local_network(argc >= 3 && strcmp(argv[2], "--dry-run") == 0);
     // Launch Services may put its own -psn_ argument first.
     const char *dir = NULL;
     for (int i = 1; i < argc && !dir; i++)
@@ -124,6 +196,8 @@ int main(int argc, char **argv) {
     posix_spawnattr_setsigmask(&attributes, &none);
     posix_spawnattr_setsigdefault(&attributes, &all);
     posix_spawnattr_setflags(&attributes, POSIX_SPAWN_SETSIGMASK | POSIX_SPAWN_SETSIGDEF | POSIX_SPAWN_CLOEXEC_DEFAULT);
+    qos_class_t qos = take_spawn_qos(env, &nenv);
+    if (qos != QOS_CLASS_UNSPECIFIED) posix_spawnattr_set_qos_class_np(&attributes, qos);
 
     struct sigaction action = {0};
     action.sa_handler = forward;

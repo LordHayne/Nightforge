@@ -121,9 +121,9 @@ struct MacSteamSetupView: View {
                 case .intro:
                     SetupButton(title: L10n.t("Set Up Steam for Mac"), symbol: "arrow.down.circle", preferred: true) { setup.start() }
                 case .failed:
-                    SetupButton(title: L10n.t("Try again"), symbol: "arrow.clockwise", preferred: true) { setup.start() }
+                    SetupButton(title: L10n.t("Try Again"), symbol: "arrow.clockwise", preferred: true) { setup.start() }
                 case .signingIn:
-                    Button(L10n.t("Show Steam window again")) { MacSteam.show(keepFor: 600) }
+                    Button(L10n.t("Show Steam Window Again")) { MacSteam.show(keepFor: 600) }
                         .buttonStyle(GlassTextButtonStyle())
                         .padFocus("macSetup.showSteam", cornerRadius: 21, activate: { MacSteam.show(keepFor: 600) })
                 case .installing:

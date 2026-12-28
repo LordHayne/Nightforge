@@ -27,6 +27,8 @@
 - Recalls Apache-Teile (`pipeline_warm.m`) sind nicht übernommen, sein `NOTICE` muss deshalb nicht mit.
 - `components/manifest.json` führt das Graphics-Paket schon als LGPL-2.1-or-later.
 
+**Nachtrag 28.11.2026:** `engine/patches/dxmt-0.80-release-shader-ir.patch` (Overwatch, `d3d11.releaseShaderIR`) folgt der gleichen Regel. Er übernimmt die Änderung aus NerRobDogs DXMT-Fork, der unter LGPL-2.1-or-later steht. Herkunft und Datum stehen im Patch-Kopf, ein Vermerk steht in jeder geänderten Quelldatei, der Quelltext-Asset nimmt ihn wie alle `dxmt-*.patch` mit. `NOTICE.txt` nennt den Fork. Am Lizenzstand ändert sich nichts, der Build ist schon LGPL.
+
 **Einordnung:** Upstream-DXMT steht inzwischen selbst unter LGPL-2.1-or-later, jedes spätere DXMT-Update brächte das also ohnehin. Ein Ja gilt nur für die Lizenz: Der Merge nach `main` löst sofort ein neues Graphics-Release aus und bleibt eine eigene Freigabe. Zurück geht es mit einem Build ohne den Patch; schon verteilte Builds bleiben LGPL.
 
 Keine Rechtsberatung.

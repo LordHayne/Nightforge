@@ -62,6 +62,8 @@ enum CompleteRemoval {
     static func targets(_ places: Places = Places()) -> [URL] {
         var targets = [places.support, places.caches, places.shortcuts,
                        places.library.appendingPathComponent("HTTPStorages/\(places.bundleID)", isDirectory: true),
+                       places.library.appendingPathComponent("HTTPStorages/\(places.bundleID).binarycookies"),
+                       places.library.appendingPathComponent("Caches/\(places.bundleID)", isDirectory: true),
                        places.library.appendingPathComponent("Saved Application State/\(places.bundleID).savedState", isDirectory: true)]
         if let userCache = places.userCache {
             // Nightforge's own processes: everything they cached. Wine's loaders: only the shaders.
@@ -397,7 +399,7 @@ enum CompleteRemoval {
         try requireApp()  // before anything is stopped
         phase(.stopping)
         await stop(polite: {
-            if let wine = await Engine.installedWine() { try? await Engine.stopSteam(wine) }
+            if let wine = await Engine.installedWine() { try? await Engine.stopSteam(wine, reason: "Nightforge is removed completely") }
         })
         // The saves the online profiles name for the games in the prefix (some keep theirs next to the program).
         var profileRules: [Int: [SaveRule]] = [:]
@@ -405,7 +407,7 @@ enum CompleteRemoval {
             if let rules = await ProfileStore.shared.profile(for: appID)?.saves, !rules.isEmpty { profileRules[appID] = rules }
         }
         let saves = try await Task.detached(priority: .userInitiated) { [profileRules] in
-            try remove(profileRules: profileRules, login: SMAppService.mainApp, phase: { step in Task { @MainActor in phase(step) } })
+            try remove(profileRules: profileRules, login: LoginItem.service, phase: { step in Task { @MainActor in phase(step) } })
         }.value
         if let saves { NSWorkspace.shared.activateFileViewerSelecting([saves]) }
         // FileManager rather than NSWorkspace.recycle, which goes through the Finder. With its own

@@ -15,29 +15,21 @@ struct HomeSettingsForm: View {
     }
 
     var body: some View {
-        Form {
+        Group {
             Section {
-                ForEach(HomeSources.Source.allCases) { source in
+                ForEach(HomeSources.Source.allCases.filter(\.isChoosable)) { source in
                     Toggle(isOn: binding(source)) {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(source.title)
-                            if let note = source.note {
-                                Text(note)
-                                    .font(size: 10)
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
+                        Text(source.title)
                     }
                     .padFocus("settings.home.\(source.rawValue)", toggle: binding(source))
+                    .rowHint("settings.home.\(source.rawValue)", source.note)
                 }
+            } header: {
+                SectionTitle(L10n.t("Home"))
             }
-            if sources.isOn(.pinned) {
+            // How to pin stands in the quick menu; an empty list would only say so once more.
+            if sources.isOn(.pinned), !pinned.isEmpty {
                 Section {
-                    if pinned.isEmpty {
-                        Text(L10n.t("Nothing pinned yet: a game's quick menu pins it."))
-                            .font(size: 12)
-                            .foregroundStyle(.secondary)
-                    }
                     ForEach(Array(pinned.enumerated()), id: \.element.id) { place, game in
                         LabeledContent {
                             if pinned.count > 1 {
