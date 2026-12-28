@@ -1,6 +1,6 @@
 # Entwurf: der Tab „Entdecken“
 
-Stand 28.12.2026. **Thomas hat C „Heute“ gewählt (28.12.).** Drei Varianten standen zur Wahl. Zum Durchklicken:
+Stand 28.12.2026. **Thomas hat C „Heute“ gewählt (28.12.), gebaut ist sie auf `claude/entdecken-ui-05`** (Abschnitt „So ist es gebaut“). Drei Varianten standen zur Wahl. Zum Durchklicken:
 [`docs/entwuerfe/entdecken/index.html`](entwuerfe/entdecken/index.html), eine Datei ohne Netz. Oben
 schalten A, B und C um, Pfeiltasten bewegen den Fokus. Bilder, Titel und Preise sind erfunden.
 Woher die Daten kämen, steht in [`docs/recherche/entdecken.md`](recherche/entdecken.md).
@@ -66,10 +66,28 @@ deutlich länger ist.
   Solche Spiele hießen im Tab „Noch nicht getestet“ und fehlten bei „Läuft auf meinem Mac“.
 - Die Adressen der Stores sind nur nachgelesen, nicht abgerufen. Das gehört an den Anfang des Baus.
 
-## Fragen an Thomas
+## So ist es gebaut
 
-1. **A, B oder C?** Mischen geht: C vorne, dahinter A statt der Regale mit sieben Covern.
+Gebaut am 28.12.2026, noch nicht live gesehen. Was vom Entwurf abweicht oder dort offen war:
+
+- **Bilder:** Schmale Tafeln zeigen das Hochkant-Cover, die breite das Querbild des Stores. Fehlt das Querbild, steht
+  das Cover scharf vor seiner weichen Fassung. Einen Mittelpunkt je Spiel braucht es so nicht.
+- **Im Fenster** sind es dieselben Ansichten wie am Fernseher, nur kleiner. Titel und Datum passen und bleiben.
+- **Tag:** Die Auswahl liegt als Liste der Spiele in Caches/Nightforge/Discover (`today.json`) und gilt, solange ein Spiel noch
+  läuft, im Regal steht und nicht gekauft ist. Am nächsten Tag wird neu gewählt.
+- **Gratis:** Ohne Epic-Spiel steht dort ein kostenloses Spiel aus „Beliebt“ oder „Neu“, das hier läuft.
+- **Für dich:** Verglichen werden Steams Schlagwörter der meistgespielten Spiele mit denen der Listen. Gerechnet wird auf dem Mac.
+- **Zwei Stores:** Beide Preise und beide Knöpfe, auch wenn das Spiel je Store in einem anderen Regal steht.
+- **Eigene Spiele:** In den Regalen mit „In deiner Bibliothek“, ihre Seite führt dorthin statt in den Store.
+- **Läuft nicht:** Cover blasser, der Knopf ist Glas. Die Bibliothek nennt den Grund, der Tab übernimmt ihren Satz.
+- **Tasten:** L1/R1 Tabs, L2/R2 Regale, □ oder F Filter, △ sucht in der Bibliothek, ←/→ blättert auf der Seite eines
+  Spiels aus „Heute“ zum nächsten.
+- **Nur für Erwachsene:** Bei GOG ausgeblendet. Steams Antworten sagen es nicht eindeutig, dort fehlt es noch.
+
+## Fragen an Thomas (beantwortet am 28.12.)
+
+1. **A, B oder C?** Mischen geht: C vorne, dahinter A statt der Regale mit sieben Covern. *C.*
 2. **Soll „Läuft auf meinem Mac“ ungetestete Spiele verstecken?** Der Entwurf tut es. Dann stimmt das Wort, aber
-   auch Spiele, die vermutlich laufen, sind weg.
+   auch Spiele, die vermutlich laufen, sind weg. *Ja.*
 3. **Bleibt die Karte „Gratis bei Epic“ auf der Startseite**, wenn es den Tab gibt? Vorschlag: ja, bis der Tab sich
-   bewährt hat.
+   bewährt hat. *Ja.*

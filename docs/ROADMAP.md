@@ -408,10 +408,12 @@ bei Epic-Spielständen nach einem Umzug. Von 30 Fragen an Thomas sind 20 entschi
       Einschätzung für diesen Mac. Gekauft wird im Store.
       - [x] Endpunkte live geprüft und Datenschicht mit Tests gebaut (28.12., `claude/entdecken-daten-05`): Steam und GOG für Angebote, Beliebt und Neu,
         Steam und Epic für Gratis zum Behalten. Epics Store antwortet sonst mit 403 (Cloudflare), GOG nennt sein Gratisspiel nicht; dort bleibt der Browser.
-        In der App ist nichts davon zu sehen. Belege: `docs/recherche/entdecken.md`, Abschnitt 0.
+        Belege: `docs/recherche/entdecken.md`, Abschnitt 0.
       - [x] Drei Entwürfe gezeichnet (28.12., `docs/ENTWURF-ENTDECKEN.md`, `docs/entwuerfe/entdecken/index.html`): A „Bühne“, B „Kacheln“, C „Heute“. Empfehlung: C.
       - [x] Thomas wählte C „Heute“ (28.12.).
-      - [ ] Oberfläche bauen (`claude/entdecken-ui-05`). Offene Punkte: `docs/TODO.md`, „Entdecken: Datenschicht“ und „Entdecken: Oberfläche“.
+      - [x] Oberfläche gebaut (28.12., `claude/entdecken-ui-05`, mit Tests, nicht live gesehen): dritter Tab, „Heute“ mit bis zu fünf Tafeln, vier Regale mit dem Filter
+        „Läuft auf meinem Mac“, eine Seite je Spiel mit dem Weg in den Store. L1/R1 gehen schrittweise durch die drei Tabs. Epics Gratisspiele holt nur noch eine Stelle.
+      - [ ] Live-Runde am Fernseher und am Schreibtisch, danach die Datenschutztexte. Offene Punkte: `docs/TODO.md`, „Entdecken: Datenschicht“ und „Entdecken: Oberfläche“.
 - [ ] (später) EA app für Sims 4, Mass Effect und Dead Space. Die Sportspiele und Battlefield bleiben gesperrt (Javelin).
 
 ### Daneben, mit Fristen
