@@ -101,7 +101,12 @@ Ab 01:01 fiel God of War von 60 auf 28 bis 54 Bilder je Minute (Kampf gegen Thor
       - Von sechs Hängern kam einer sicher vom niedrigen Takt (20:58:55). Bei den anderen verlangte das Spiel sein Bild zu spät; worauf es wartet, ist offen. Das Laufwerk „Games“ antwortete im Mittel in 0,32 ms.
       - Apple nennt keinen öffentlichen Weg, einen Takt anzufordern (LSSupportsGameMode, WWDC25 209, Forum 768160). Nachts: Grenze im Spiel gegen Nightforges, `beginActivity` im Dauerlauf, mehr echte Arbeit je Bild. Am Fernseher: 120 Hz mit 60er-Grenze.
 - [ ] **„Am schnellsten“ auf einem 60-Hz-Fernseher ruckelt.** Es nimmt unsere Grenze weg und damit auch das erzwungene Vsync (`d3dmetal-pace.m`). God of War, 27.12. 21:01: 88 Bilder auf 60 Takte. Zu prüfen: Vsync dort immer halten.
-- [ ] **Dynamische Auflösung des Spiels** (`DynamicScalingMode=FPS_60` in `settings.ini`, heute „Off“) an derselben Stelle messen. Hilft sie, gehört sie in die Startwerte des Profils.
+- [ ] **Dynamische Auflösung des Spiels** (`DynamicScalingMode=FPS_60` in `settings.ini`, heute „Off“): In der schweren Szene noch nicht gemessen, bis dahin kein Startwert. D3DMetal liefert Spielen keine GPU-Zeitstempel
+      (gemessen 28.12., `docs/probes/gpu-zeitstempel/`), der Regler sieht darum vermutlich 0 ms und bleibt bei voller Auflösung. Vorprüfung ohne Spielstand: Start bis zum Titelbild mit `FPS_120` und D3DMetals Ausgabe im Protokoll. Steht dort
+      „Unsupported API … Type = 2“, fragt das Spiel nach Zeitstempeln. Alles Weitere: `docs/ENTWURF-DYNAMISCHE-AUFLOESUNG.md`.
+- [ ] **Nach einer zu langsamen Sitzung kleiner rechnen** (Vorschlag 28.12., derselbe Entwurf, Abschnitt 4; nach 0.4.0, baut auf `claude/tess-chip-05` auf): Stufen für God of War ins Profil (`whenSlow`). Wer mit TAA „Balanced“ startet,
+      geht auf „Performance“; kleinere Macs starten schon so und bekommen weniger Schatten, Licht und Spiegelungen. Vorher am Titelbild die GPU-Zeit der Stufen messen, ohne Bildratengrenze.
+- [ ] (später) **Unreal-Spiele nach einer zu langsamen Sitzung:** am Titelbild prüfen, welche auf `sg.ResolutionQuality` in `GameUserSettings.ini` hören (GPU-Zeit je Bild). Nur dann eine Regel in der App, nicht im Profil (0.3.x setzte den Wert bei jedem Start).
 - [ ] **1080p mit 120 Hz am Fernseher** statt 4K mit 60: Das Spiel zeichnet dort ohnehin 1920×1080, ein verspätetes Bild stünde 8 statt 17 ms zu lang. Lief am 24.12. über den DENON. Mit dem Kabelvergleich am 28.12. ansehen.
 - [x] **Welche Stufe von „Ultra“ kippt? Die Tessellation** (Thomas 27.12. 21:14, von der Messung bestätigt), schwere Szene, 1920×1080:
 
@@ -212,7 +217,7 @@ Ab 01:01 fiel God of War von 60 auf 28 bis 54 Bilder je Minute (Kampf gegen Thor
       Deliver Us Mars fragt nie nach dem Speicher, dort greift sie nicht. Elf Spielstände danach Byte für Byte gleich, `settings.ini` zurückgelegt (das Spiel schreibt Fensterlage und Größe selbst um).
 - [ ] **Die schwere Stelle, wenn Thomas dort weiterspielt:** Die Messung läuft im normalen Spiel mit und schreibt Speicher und Nachladen in `wine.log`. Danach entscheiden, ob Speicher oder Szene.
       Ist es die Szene: erledigt am 27.12., es ist die Tessellation (Abschnitt „God of War bricht in großen Szenen ein“).
-      Die dynamische Auflösung des Spiels (`DynamicScalingMode`) ist kein Mittel: Am Titelbild blieb die GPU-Zeit mit und ohne sie gleich (15,5 und 15,4 ms, 24.12.), und sie stellt den Bildaufbau auf „Dynamic“ um. Der Eintrag `claude/grafikstufe-eintrag-04`
+      Ob die dynamische Auflösung des Spiels (`DynamicScalingMode`) hilft, ist offen: Am Titelbild blieb die GPU-Zeit mit `FPS_60` gleich (15,5 und 15,4 ms, 24.12.), aber dort hält das Spiel 60 ohnehin, es gab nichts zu senken (berichtigt 28.12.). Der Eintrag `claude/grafikstufe-eintrag-04`
       („High“, auch das Licht) hat nach diesem Abend zu wenig Reserve und geht so nicht auf `main`.
 - [x] Das Knattern mitgemessen, am MacBook in Stereo (Abschnitt „God of War am TCL“). Am Fernseher mit 6 Kanälen steht die Messung noch aus.
 
@@ -683,13 +688,15 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
       selbst `ScalerQuality=Dynamic`). Ob sie auf D3DMetal wirkt, zeigt das Titelbild nicht: Dort hält das Spiel von sich aus 60 Bilder, auch ohne jede Grenze, und sogar
       die volle Auflösung braucht nur 15,6 statt 13,2 ms GPU. Es bleibt der Vergleich im Haus, mit Thomas' Spielstand. Seit Direct (c6f3b4e8) hat er dort noch nichts gemeldet;
       am 24.12. um 17:10 sagte er: „einfach traumhaft, hat sich stabil angefühlt“. Kein Startwert ins Profil, solange das nicht gemessen ist.
+      Nachtrag 28.12.: Mit `FPS_120` und ohne Grenze wäre das Ziel 8,3 ms gewesen, die GPU-Zeit blieb bei 15,5 bis 15,6. Das passt dazu, dass D3DMetal keine GPU-Zeitstempel liefert, beweist es aber nicht.
 - Reihenfolge der Vergleiche im Haus: 1. Direct, 2. einzeln `LightingQuality`, `ShadowQuality`, `AtmosphereQuality` eine Stufe tiefer.
 - [x] Die Messung nennt darum je langem Bild auch die GPU-Zeit und wann das Spiel es angefordert hat. GPU-Zeit fast so lang wie das Bild: Effekt zu teuer. Shader gebaut:
       Shader. Rechtzeitig angefordert: Weg zum Bildschirm (Composited). Nichts davon: Laden oder Warten.
 - [ ] In der Testrunde bei allen Spielen mitmessen. Helle Szenen erreicht ein Teststart in God of War nicht, dafür muss Thomas mit eingeschalteter Messung spielen.
 - **Was Nightforge dann von selbst tut** (kein Schalter, erst nach der Messung):
       1. *GPU zu langsam:* nur die teure Stufe senken (`AtmosphereQuality` für Volumetrik, `ShadowQuality`, `LightingQuality`), nicht das ganze Bild. Gebaut (`SlowPlay`, oben), die Werte fehlen.
-      Die dynamische Auflösung von God of War wirkt auf D3DMetal nicht (oben). Unreal hat dafür `r.DynamicRes.OperationMode`, ungeprüft.
+      Ob die dynamische Auflösung von God of War auf D3DMetal wirkt, ist nicht gezeigt; ohne GPU-Zeitstempel vermutlich nicht. Unreals `r.DynamicRes.OperationMode` ist unter Windows erst in neuen Fassungen freigegeben, für die installierten Spiele
+      also vermutlich ohne Wirkung, im Spiel nicht getestet (`docs/ENTWURF-DYNAMISCHE-AUFLOESUNG.md`).
       2. *Shader:* D3DMetal baut sie beim ersten Auftreten und hebt sie auf. Für DXMT gibt es den Plan in `ENTWURF-SHADER.md`, für D3DMetal ist kein Weg bekannt, sie vorab zu bauen.
       3. *Weg zum Bildschirm:* „Direkt aufs Display“ unten. 4. *Laden:* Platte und Arbeitsspeicher ansehen (der Mac hat 24 GB und hatte beim Spielen 2,2 GB auf die Platte ausgelagert).
 

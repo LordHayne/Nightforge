@@ -1,0 +1,174 @@
+##### d3dmetal-3.0-d3d12
+== d3d12, Apple M5 Pro, macOS 27.3
+GetTimestampFrequency 60
+GetClockCalibration, a second apart: GPU 1010022292 ticks at the 60 a second it names, CPU 1010022250 ticks at QueryPerformanceFrequency's 10000000
+[D3DMetal:LOG][EndQuery_block_invoke:1600] Unsupported API: ID3D12GraphicsCommandList::EndQuery - Type = 2
+[D3DMetal:LOG][ResolveQueryData_block_invoke:1635] Unsupported API: ID3D12GraphicsCommandList::ResolveQueryData - Type = 2
+TIMESTAMP after a resolve, raw: abababababababab abababababababab abababababababab abababababababab abababababababab (abab…: never written)
+Control, an occlusion query over the full screen: 2073600 samples of 2073600
+
+One frame at a time, medians of 40, ms. fence: submit to fence, less an empty list. alone: each section on its own, by the fence.
+load | fence  stamps  ratio | A: alone stamp | C: alone stamp | B1: alone stamp | B2: alone stamp | order
+   1 |   2.44   none   none |  0.59  none |  0.58  none |  0.37  none |  1.27  none | - (empty list 0.08)
+   3 |   7.00   none   none |  1.50  none |  1.48  none |  0.82  none |  3.54  none | - (empty list 0.09)
+   8 |  18.32   none   none |  3.75  none |  3.73  none |  1.97  none |  9.18  none | - (empty list 0.10)
+  20 |  45.30   none   none |  9.13  none |  9.12  none |  4.70  none | 22.71  none | - (empty list 0.10)
+With idle time, one frame every 33.3 ms, load 3: fence 7.83, stamps none
+With idle time, one frame every 33.3 ms, load 8: fence 18.90, stamps none
+Two submits, three frames in flight, load 8: a frame every 18.04 ms, stamps none, from one frame's last to the next one's first none
+Inside one render pass, light draw first: before the middle stamp none, after it none
+Inside one render pass, heavy draw first: before the middle stamp none, after it none
+A load that jumps from 3 to 8 never shows in the stamps
+
+A dynamic resolution that goes by the stamps, budget 16.7 ms, second half of each run:
+  no limit  , scene of  4.1 ms:   4.3 ms to the fence, stamps say   0.0, 100 % of the width (lowest 100)
+  no limit  , scene of  8.2 ms:   8.3 ms to the fence, stamps say   0.0, 100 % of the width (lowest 100)
+  no limit  , scene of 12.3 ms:  12.4 ms to the fence, stamps say   0.0, 100 % of the width (lowest 100)
+  no limit  , scene of 15.1 ms:  15.1 ms to the fence, stamps say   0.0, 100 % of the width (lowest 100)
+  no limit  , scene of 30.2 ms:  29.9 ms to the fence, stamps say   0.0, 100 % of the width (lowest 100)
+  held to 60, scene of  4.1 ms:  10.2 ms to the fence, stamps say   0.0, 100 % of the width (lowest 100)
+  held to 60, scene of  8.2 ms:   8.8 ms to the fence, stamps say   0.0, 100 % of the width (lowest 100)
+  held to 60, scene of 12.3 ms:  12.8 ms to the fence, stamps say   0.0, 100 % of the width (lowest 100)
+  held to 60, scene of 15.1 ms:  15.3 ms to the fence, stamps say   0.0, 100 % of the width (lowest 100)
+  held to 60, scene of 30.2 ms:  29.9 ms to the fence, stamps say   0.0, 100 % of the width (lowest 100)
+
+Variable rate shading: 0x00000000, tier 0
+Compute queue: GetTimestampFrequency 0x00000000 60
+done
+
+##### d3dmetal-3.0-d3d11
+== d3d11, Apple M5 Pro, macOS 27.3
+d3d11.dll from system32: D3DMetal
+[D3DMetal:LOG][UmplementedTimestampQuery_block_invoke:207] Unsupported API: D3D11 timestamp query
+DISJOINT: GetData 0x00000000, Frequency 1000, Disjoint 0. TIMESTAMP: GetData 0x00000000, raw 1e 1e 1e 1e 1e (abab…: never written)
+Control, an occlusion query over the full screen: GetData 0x00000000, 2073600 samples of 2073600
+
+One frame at a time, medians of 40, ms. fence: first call to event query, less an empty frame. alone: each section on its own, by the event query.
+load | fence  stamps  ratio | A: alone stamp | C: alone stamp | B1: alone stamp | B2: alone stamp | order
+   1 |   2.45   0.00   0.00 |  0.60  0.00 |  0.58  0.00 |  0.38  0.00 |  1.27  0.00 | rising, disjoint 0 of 40 (empty frame 0.04)
+   3 |   6.95   0.00   0.00 |  1.50  0.00 |  1.47  0.00 |  0.82  0.00 |  3.51  0.00 | rising, disjoint 0 of 40 (empty frame 0.04)
+   8 |  18.21   0.00   0.00 |  3.74  0.00 |  3.69  0.00 |  1.96  0.00 |  9.13  0.00 | rising, disjoint 0 of 40 (empty frame 0.05)
+  20 |  45.14   0.00   0.00 |  9.12  0.00 |  9.03  0.00 |  4.67  0.00 | 22.61  0.00 | rising, disjoint 0 of 40 (empty frame 0.07)
+With idle time, one frame every 33.3 ms, load 3: fence 7.67, stamps 0.00
+With idle time, one frame every 33.3 ms, load 8: fence 18.84, stamps 0.00
+Three frames in flight, load 8: a frame every 0.18 ms, stamps 0.00, from one frame's last to the next one's first 0.00
+Inside one render pass, light draw first: before the middle stamp 0.00, after it 0.00
+Inside one render pass, heavy draw first: before the middle stamp 0.00, after it 0.00
+
+A dynamic resolution that goes by the stamps, budget 16.7 ms, second half of each run:
+  no limit  , scene of  4.1 ms:   4.2 ms to the event, stamps say   0.0, 100 % of the width (lowest 100)
+  no limit  , scene of  8.2 ms:   8.3 ms to the event, stamps say   0.0, 100 % of the width (lowest 100)
+  no limit  , scene of 12.3 ms:  12.3 ms to the event, stamps say   0.0, 100 % of the width (lowest 100)
+  no limit  , scene of 15.1 ms:  15.0 ms to the event, stamps say   0.0, 100 % of the width (lowest 100)
+  no limit  , scene of 30.2 ms:  29.8 ms to the event, stamps say   0.0, 100 % of the width (lowest 100)
+  held to 60, scene of  4.1 ms:   8.8 ms to the event, stamps say   0.0, 100 % of the width (lowest 100)
+  held to 60, scene of  8.2 ms:   8.7 ms to the event, stamps say   0.0, 100 % of the width (lowest 100)
+  held to 60, scene of 12.3 ms:  12.7 ms to the event, stamps say   0.0, 100 % of the width (lowest 100)
+  held to 60, scene of 15.1 ms:  15.3 ms to the event, stamps say   0.0, 100 % of the width (lowest 100)
+  held to 60, scene of 30.2 ms:  29.7 ms to the event, stamps say   0.0, 100 % of the width (lowest 100)
+A timestamp read once, right after an event query behind it was done: there in 10 of 10, there after 0.00 ms (median)
+done
+
+##### dxmt-0.80-d3d11
+== dxmt, Apple M5 Pro, macOS 27.3
+d3d11.dll from beside the program: DXMT
+DISJOINT: GetData 0x00000000, Frequency 1000000000, Disjoint 0. TIMESTAMP: GetData 0x00000000, raw 25840ece4f052 25840eced6944 25840ecef4adf 25840ecf2f918 25840ecf6927b (abab…: never written)
+Control, an occlusion query over the full screen: GetData 0x00000000, 2073600 samples of 2073600
+
+One frame at a time, medians of 40, ms. fence: first call to event query, less an empty frame. alone: each section on its own, by the event query.
+load | fence  stamps  ratio | A: alone stamp | C: alone stamp | B1: alone stamp | B2: alone stamp | order
+   1 |   2.43   2.38   0.98 |  0.61  0.56 |  0.59  0.46 |  0.37  0.24 |  1.26  1.13 | rising, disjoint 0 of 40 (empty frame 0.00)
+   3 |   6.88   6.83   0.99 |  1.49  1.45 |  1.48  1.34 |  0.83  0.68 |  3.50  3.36 | rising, disjoint 0 of 40 (empty frame 0.00)
+   8 |  18.02  17.96   1.00 |  3.71  3.67 |  3.70  3.56 |  1.94  1.80 |  9.07  8.93 | rising, disjoint 0 of 40 (empty frame 0.00)
+  20 |  44.84  44.73   1.00 |  9.13  9.07 |  9.06  8.88 |  4.66  4.47 | 22.46 22.31 | rising, disjoint 0 of 40 (empty frame 0.00)
+With idle time, one frame every 33.3 ms, load 3: fence 7.64, stamps 7.44
+With idle time, one frame every 33.3 ms, load 8: fence 18.61, stamps 18.46
+Three frames in flight, load 8: a frame every 17.86 ms, stamps 17.82, from one frame's last to the next one's first 0.04
+Inside one render pass, light draw first: before the middle stamp 1.35, after it 13.39
+Inside one render pass, heavy draw first: before the middle stamp 13.39, after it 1.35
+
+A dynamic resolution that goes by the stamps, budget 16.7 ms, second half of each run:
+  no limit  , scene of  4.1 ms:   4.2 ms to the event, stamps say   4.1, 100 % of the width (lowest 100)
+  no limit  , scene of  8.2 ms:   8.2 ms to the event, stamps say   8.1, 100 % of the width (lowest 100)
+  no limit  , scene of 12.3 ms:  12.2 ms to the event, stamps say  12.1, 100 % of the width (lowest 100)
+  no limit  , scene of 15.1 ms:  14.9 ms to the event, stamps say  14.8, 100 % of the width (lowest 100)
+  no limit  , scene of 30.2 ms:  15.9 ms to the event, stamps say  15.8,  73 % of the width (lowest  73)
+  held to 60, scene of  4.1 ms:   8.0 ms to the event, stamps say   7.9, 100 % of the width (lowest 100)
+  held to 60, scene of  8.2 ms:   8.6 ms to the event, stamps say   8.5, 100 % of the width (lowest 100)
+  held to 60, scene of 12.3 ms:  12.6 ms to the event, stamps say  12.5, 100 % of the width (lowest 100)
+  held to 60, scene of 15.1 ms:  15.3 ms to the event, stamps say  15.1, 100 % of the width (lowest 100)
+  held to 60, scene of 30.2 ms:  15.9 ms to the event, stamps say  15.8,  73 % of the width (lowest  65)
+A timestamp read once, right after an event query behind it was done: there in 0 of 10, there after 0.03 ms (median)
+done
+
+##### d3dmetal-4.0b3-d3d12
+== d3d12, Apple M5 Pro, macOS 27.3
+GetTimestampFrequency 60
+GetClockCalibration, a second apart: GPU 1010043334 ticks at the 60 a second it names, CPU 1010043375 ticks at QueryPerformanceFrequency's 10000000
+[D3DMetal:LOG][EndQuery_block_invoke:1015] Unsupported: D3D12GraphicsCommandListMPL::EndQuery
+[D3DMetal:LOG][ResolveQueryData_block_invoke:1661] Unsupported: D3D12GraphicsCommandListMPL::ResolveQueryData
+TIMESTAMP after a resolve, raw: abababababababab abababababababab abababababababab abababababababab abababababababab (abab…: never written)
+Control, an occlusion query over the full screen: 2073600 samples of 2073600
+
+One frame at a time, medians of 10, ms. fence: submit to fence, less an empty list. alone: each section on its own, by the fence.
+load | fence  stamps  ratio | A: alone stamp | C: alone stamp | B1: alone stamp | B2: alone stamp | order
+   1 |   2.36   none   none |  0.59  none |  0.53  none |  0.26  none |  1.20  none | - (empty list 0.18)
+   3 |   6.83   none   none |  1.37  none |  1.37  none |  0.76  none |  3.41  none | - (empty list 0.18)
+   8 |  18.08   none   none |  3.61  none |  3.60  none |  1.85  none |  9.09  none | - (empty list 0.18)
+  20 |  45.00   none   none |  8.95  none |  8.93  none |  4.48  none | 22.47  none | - (empty list 0.24)
+With idle time, one frame every 33.3 ms, load 3: fence 8.10, stamps none
+With idle time, one frame every 33.3 ms, load 8: fence 19.22, stamps none
+Two submits, three frames in flight, load 8: a frame every 18.01 ms, stamps none, from one frame's last to the next one's first none
+Inside one render pass, light draw first: before the middle stamp none, after it none
+Inside one render pass, heavy draw first: before the middle stamp none, after it none
+A load that jumps from 3 to 8 never shows in the stamps
+
+A dynamic resolution that goes by the stamps, budget 16.7 ms, second half of each run:
+  no limit  , scene of  4.1 ms:   4.3 ms to the fence, stamps say   0.0, 100 % of the width (lowest 100)
+  no limit  , scene of  8.2 ms:   8.3 ms to the fence, stamps say   0.0, 100 % of the width (lowest 100)
+  no limit  , scene of 12.3 ms:  12.3 ms to the fence, stamps say   0.0, 100 % of the width (lowest 100)
+  no limit  , scene of 15.1 ms:  15.0 ms to the fence, stamps say   0.0, 100 % of the width (lowest 100)
+  no limit  , scene of 30.2 ms:  29.7 ms to the fence, stamps say   0.0, 100 % of the width (lowest 100)
+  held to 60, scene of  4.1 ms:  12.0 ms to the fence, stamps say   0.0, 100 % of the width (lowest 100)
+  held to 60, scene of  8.2 ms:   9.1 ms to the fence, stamps say   0.0, 100 % of the width (lowest 100)
+  held to 60, scene of 12.3 ms:  13.2 ms to the fence, stamps say   0.0, 100 % of the width (lowest 100)
+  held to 60, scene of 15.1 ms:  15.3 ms to the fence, stamps say   0.0, 100 % of the width (lowest 100)
+  held to 60, scene of 30.2 ms:  29.7 ms to the fence, stamps say   0.0, 100 % of the width (lowest 100)
+
+Variable rate shading: 0x00000000, tier 0
+Compute queue: GetTimestampFrequency 0x00000000 60
+done
+
+##### d3dmetal-4.0b3-d3d11
+== d3d11, Apple M5 Pro, macOS 27.3
+d3d11.dll from system32: D3DMetal
+[D3DMetal:LOG][UmplementedTimestampQuery_block_invoke:200] Unsupported: D3D11 timestamp query
+DISJOINT: GetData 0x00000000, Frequency 1000, Disjoint 0. TIMESTAMP: GetData 0x00000000, raw 1e 1e 1e 1e 1e (abab…: never written)
+Control, an occlusion query over the full screen: GetData 0x00000000, 2073600 samples of 2073600
+
+One frame at a time, medians of 10, ms. fence: first call to event query, less an empty frame. alone: each section on its own, by the event query.
+load | fence  stamps  ratio | A: alone stamp | C: alone stamp | B1: alone stamp | B2: alone stamp | order
+   1 |   2.44   0.00   0.00 |  0.59  0.00 |  0.57  0.00 |  0.36  0.00 |  1.26  0.00 | rising, disjoint 0 of 10 (empty frame 0.04)
+   3 |   6.92   0.00   0.00 |  1.49  0.00 |  1.47  0.00 |  0.82  0.00 |  3.52  0.00 | rising, disjoint 0 of 10 (empty frame 0.04)
+   8 |  18.15   0.00   0.00 |  3.73  0.00 |  3.70  0.00 |  1.94  0.00 |  9.13  0.00 | rising, disjoint 0 of 10 (empty frame 0.04)
+  20 |  45.20   0.00   0.00 |  9.12  0.00 |  9.03  0.00 |  4.63  0.00 | 22.60  0.00 | rising, disjoint 0 of 10 (empty frame 0.04)
+With idle time, one frame every 33.3 ms, load 3: fence 7.67, stamps 0.00
+With idle time, one frame every 33.3 ms, load 8: fence 18.84, stamps 0.00
+Three frames in flight, load 8: a frame every 0.05 ms, stamps 0.00, from one frame's last to the next one's first 0.00
+Inside one render pass, light draw first: before the middle stamp 0.00, after it 0.00
+Inside one render pass, heavy draw first: before the middle stamp 0.00, after it 0.00
+
+A dynamic resolution that goes by the stamps, budget 16.7 ms, second half of each run:
+  no limit  , scene of  4.1 ms:   4.2 ms to the event, stamps say   0.0, 100 % of the width (lowest 100)
+  no limit  , scene of  8.2 ms:   8.2 ms to the event, stamps say   0.0, 100 % of the width (lowest 100)
+  no limit  , scene of 12.3 ms:  12.3 ms to the event, stamps say   0.0, 100 % of the width (lowest 100)
+  no limit  , scene of 15.1 ms:  15.0 ms to the event, stamps say   0.0, 100 % of the width (lowest 100)
+  no limit  , scene of 30.2 ms:  29.7 ms to the event, stamps say   0.0, 100 % of the width (lowest 100)
+  held to 60, scene of  4.1 ms:   6.9 ms to the event, stamps say   0.0, 100 % of the width (lowest 100)
+  held to 60, scene of  8.2 ms:   9.9 ms to the event, stamps say   0.0, 100 % of the width (lowest 100)
+  held to 60, scene of 12.3 ms:  12.7 ms to the event, stamps say   0.0, 100 % of the width (lowest 100)
+  held to 60, scene of 15.1 ms:  15.3 ms to the event, stamps say   0.0, 100 % of the width (lowest 100)
+  held to 60, scene of 30.2 ms:  29.7 ms to the event, stamps say   0.0, 100 % of the width (lowest 100)
+A timestamp read once, right after an event query behind it was done: there in 10 of 10, there after 0.00 ms (median)
+done
+

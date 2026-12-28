@@ -175,4 +175,4 @@ Nicht gebaut. Sie ginge, aber nicht über diesen Weg:
 - `claude/grafikstufe-eintrag-04` ist seit 27.12. in `claude/konsole-flaeche-04`. Offen: die Profilliste vor dem Tag neu bauen und unterschreiben (`docs/TODO.md`).
 - Wer das Spiel schon gestartet hat, bekommt die Werte nie. Das gilt auch für Thomas.
 - **`whenSlow` für God of War:** Der erste Kandidat steht fest, `TesselationQuality` auf „Low“. Er griffe nur bei unberührten Werten, und der Eintrag setzt sie vor dem ersten Start schon so. Als Stufe danach
-  bleibt die Auflösung (`ScalerQuality`), noch nicht gemessen.
+  bleibt die Auflösung (`ScalerQuality`), noch nicht gemessen. Vorschlag für die Stufen: `docs/ENTWURF-DYNAMISCHE-AUFLOESUNG.md`, Abschnitt 4.

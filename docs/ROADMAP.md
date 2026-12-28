@@ -99,6 +99,8 @@ bei Epic-Spielständen nach einem Umzug. Von 30 Fragen an Thomas sind 20 entschi
       annimmt, ist am 24.12. gezeigt. Dafür muss die Profilliste vor dem Tag neu gebaut und unterschrieben sein (`docs/TODO.md`).
       **Tessellation** (nach 0.4.0, gebaut 28.12. in `claude/tess-chip-05`): Kroch ein Spiel auf D3DMetal, begrenzt Nightforge sie ab dem nächsten Start von selbst. Mit dem Testprogramm gemessen, in keinem Spiel gesehen (`docs/TODO.md`).
       **Startwerte je Chipklasse** (nach 0.4.0, gebaut 28.12., derselbe Zweig): mehrere Stufen je Spiel nach Grafikkernen, Generation und Speicher. God of War hat acht Einträge; gemessen ist nur der M5 Pro, der Rest geschätzt.
+- [ ] (später) **Dynamische Auflösung als Nachjustierung** (untersucht 28.12., `docs/ENTWURF-DYNAMISCHE-AUFLOESUNG.md`): D3DMetal liefert Spielen keine GPU-Zeitstempel, DXMT richtige. Der eigene Regler eines Spiels greift auf D3DMetal
+      darum vermutlich nicht. Vorschlag: nach einer zu langsamen Sitzung eine feste Stufe kleiner rechnen (Langsam-Regel, zuerst God of War). Die GPU-Zeit nachzuliefern griffe in D3DMetal ein und ruht, bis die Lizenzfrage geklärt ist.
 - [ ] **Große Szenen ohne Einbruch** (Fernsehrunde 25.12., `claude/gow-leistung-04`): Die Ursache ist nicht gefunden. D3DMetal nannte den Spielen auf einem Mac mit 24 GB 36 GB Grafikspeicher und
       verzählte sich beim Verbrauch; Nightforge stellt beides richtig, am Startbild gemessen, in der Spielwelt noch nicht. Dazu ein Weg, nach einer zu langsamen Sitzung beim nächsten Start von selbst leichtere
       Werte zu setzen, in Stufen und nie über eine Wahl des Spielers. Am Protokoll des Abends geprüft: Er hätte ihn ab 01:04 erkannt. Ihm fehlen noch gemessene Werte für God of War (`docs/TODO.md`).

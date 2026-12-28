@@ -166,11 +166,11 @@ Von v0.10 (Januar 2025) bis v0.80 (23. April 2026) gab es 14 Releases. **v0.80 i
 
 **Offene Fehler** ([DXMT Issues](https://github.com/3Shain/dxmt/issues?q=is%3Aissue+sort%3Aupdated-desc)):
 
-- Die Steam-Weboberfläche (CEF über ANGLE) bleibt mit DXMT schwarz ([#141](https://github.com/LordHayne/Nightforge/issues/141)).
-- Unreal Engine 5 stolpert über eine Timestamp-Query ([#230](https://github.com/LordHayne/Nightforge/issues/230)).
-- Ein Fehler kann mehrsekündige GPU-Stalls auslösen ([#200](https://github.com/LordHayne/Nightforge/issues/200)).
+- Die Steam-Weboberfläche (CEF über ANGLE) bleibt mit DXMT schwarz ([#141](https://github.com/3Shain/dxmt/issues/141)).
+- Unreal Engine 5 stolpert über eine Timestamp-Query ([#230](https://github.com/3Shain/dxmt/issues/230)).
+- Ein Fehler kann mehrsekündige GPU-Stalls auslösen ([#200](https://github.com/3Shain/dxmt/issues/200)).
 - Im Oktober 2026 wurden Abstürze in Skyrim SE, schwarze Unity-LUTs, DLSS-Schwarzbilder und Speicherlecks behoben, aber nur auf main.
-- Dem dxgi.dll von DXMT fehlt eine Schnittstelle, die Wines vkd3d braucht ([#239](https://github.com/LordHayne/Nightforge/issues/239)). Der Whisky-Fork musste deshalb DX12-Spiele in DXMT-Bottles reparieren (frankea/Whisky Releases).
+- Dem dxgi.dll von DXMT fehlt eine Schnittstelle, die Wines vkd3d braucht ([#239](https://github.com/3Shain/dxmt/issues/239)). Der Whisky-Fork musste deshalb DX12-Spiele in DXMT-Bottles reparieren (frankea/Whisky Releases).
 
 **Verbreitung.**
 
@@ -640,7 +640,7 @@ Sortiert nach Nutzen, innerhalb gleichen Nutzens nach Aufwand.
 
 2. DXMT-Overrides nur an DX10/11-Spiel-EXEs, nie an Steam-Client, CEF-Helfer, Launcher oder DX12-Titel.
   - Nutzen: hoch. Aufwand: niedrig.
-  - Sonst wird die Steam-Oberfläche schwarz ([#141](https://github.com/LordHayne/Nightforge/issues/141)), und DX12-Spiele brechen am DXMT-dxgi ([#239](https://github.com/LordHayne/Nightforge/issues/239)) (DXMT Issues; frankea/Whisky Releases).
+  - Sonst wird die Steam-Oberfläche schwarz ([#141](https://github.com/3Shain/dxmt/issues/141)), und DX12-Spiele brechen am DXMT-dxgi ([#239](https://github.com/3Shain/dxmt/issues/239)) (DXMT Issues; frankea/Whisky Releases).
 
 3. D3DMetal-Version pro Spiel (3.0 oder 4.0 Beta 3) und `D3DM_MTL4=0` als Notschalter.
   - Nutzen: hoch. Aufwand: niedrig.
