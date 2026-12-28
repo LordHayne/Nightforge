@@ -68,7 +68,7 @@ deutlich länger ist.
 
 ## So ist es gebaut
 
-Gebaut am 28.12.2026, von Thomas noch nicht gesehen. Was vom Entwurf abweicht oder dort offen war:
+Gebaut am 28.12.2026. Thomas nach den Bildern: „Passt so“ (28.12.). Am Fernseher und mit dem Controller hat er sie noch nicht gesehen. Was vom Entwurf abweicht oder dort offen war:
 
 - **Bilder:** Alle Tafeln zeigen das große Bild ohne Schriftzug, das Steam und GOG für ihre eigene Bibliothek führen. Was
   eine schmale Tafel davon zeigt, sucht Vision auf dem Mac: den Streifen, der den Blick am stärksten zieht. Epic hat

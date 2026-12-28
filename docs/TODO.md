@@ -5786,7 +5786,7 @@ pixelgleich mit vorher, außer den Korrekturen unten. In der echten App prüfen:
   Pad bleibt der Zeiger im Ladebildschirm, im Spiel, nach „Zum Spiel wechseln“ und beim Beenden weg (TV-Zweig
   72a8432, live bestätigt). Nur im Ladebildschirm ist er einen Moment zu sehen, bis `hidePointerOverGame` greift,
   wenn das Spiel nach vorn kommt. Kandidat: das Verstecken schon beim Übergeben an das Spiel.
-- **Tab „Entdecken“** (Nutzer, 31.10.; für 0.5; gebaut am 28.12. auf `claude/entdecken-ui-05`, von Thomas noch nicht gesehen): neben „Startseite | Bibliothek“ ein dritter Tab, in dem man
+- **Tab „Entdecken“** (Nutzer, 31.10.; für 0.5; gebaut am 28.12. auf `claude/entdecken-ui-05`, Thomas nach Bildern am 28.12.: „Passt so“; am Fernseher und mit dem Controller noch nicht gesehen): neben „Startseite | Bibliothek“ ein dritter Tab, in dem man
   durch Steam, Epic und GOG stöbert und neue Spiele findet.
   - Was Nightforge dabei besser kann als die Stores selbst: Jedes Spiel trägt gleich die Einschätzung für **diesen
     Mac**, also Mac-Version, „läuft wahrscheinlich“ über Wine, Anti-Cheat blockiert oder nur über GeForce Now.
@@ -5831,6 +5831,7 @@ pixelgleich mit vorher, außer den Korrekturen unten. In der echten App prüfen:
     - [x] Im Fenster mit der Tastatur durchgegangen (28.12., Kopie der echten App bei gesperrtem Bildschirm, echte Antworten): „Heute“, Seite, Regal, Filter und zurück. Dabei behoben: der
       Tab war mit der Tastatur nicht zu erreichen (jetzt E, wie L für die Bibliothek, beides in der Hinweiszeile der Startseite), und im eingeschalteten Filter stand das F weiß auf Weiß.
       Längste Pause der App dabei: 69 ms beim Öffnen eines Regals. Antwortet Steams Liste nicht, steht es oben rechts und GOG und Epic füllen „Heute“.
+    - [x] Scrollen im Regal bei entsperrtem Mac (28.12.): die gewählte Reihe steht nach jedem ↓ und ↑ oben, wie in der Bibliothek. Bei gesperrtem Bildschirm kam es verspätet, in beiden.
     - [ ] (ansehen) Im Fenster mit dem Zeiger, dazu einmal mit VoiceOver.
     - [x] Mit echten Bildern aus dem Netz gezeichnet (28.12.): 47 Bilder in knapp 1 s; solange eines fehlt, steht der Titel da. Beim Wechsel des Regals blieb vorher das Cover des
       vorigen Spiels stehen, bis das neue da war: behoben, jedes Bild gehört jetzt zu seinem Spiel.
