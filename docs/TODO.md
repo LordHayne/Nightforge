@@ -5809,7 +5809,7 @@ pixelgleich mit vorher, außer den Korrekturen unten. In der echten App prüfen:
       Regalen „In deiner Bibliothek“. Spiele nur für Erwachsene sind ausgeblendet, ohne Schalter.
     - [x] **Spiele nur für Erwachsene** fallen bei beiden Stores weg (28.12.): GOG kennzeichnet sie mit `nsfw`, Steam mit der Nummer 3 in `content_descriptorids`
       (`k_EUGCContentDescriptor_AdultOnlySexualContent` in Valves `isteamugc.h`). Die anderen Nummern tragen auch Cyberpunk 2077 und GTA V, sie blenden nichts aus.
-    - [x] Steams Schlagwörter kommen an (28.12., alle Steam-Spiele aus „Beliebt“). „Für dich“ fand damit zu Valheim Rust.
+    - [x] Steams Schlagwörter kommen an (28.12.): in den Listen bei allen Steam-Spielen aus „Beliebt“, in der eigenen Bibliothek 20 je Spiel (sechs nachgesehen). „Für dich“ fand zu Valheim Rust.
     - [ ] Epic-Spiele bekommen nur die Anti-Cheat-Liste, noch kein Profil: dafür braucht `ProfileStore` einen Zugriff nach Namespace.
     - [x] Karte auf der Startseite und „Entdecken“ teilen sich Epics Antwort (`EpicFreeFeed`, 28.12.): eine Anfrage für beide, höchstens alle 6 h.
     - [x] Die Swift-Schicht einmal selbst im Netz (28.12., Region DE, anonym): 11 Anfragen in 5,6 s, kein Store lehnte ab, 279 Karten, jede mit Cover. Zweites Öffnen: 0 Anfragen.
