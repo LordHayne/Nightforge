@@ -19,8 +19,8 @@ struct SetupTip: Identifiable {
                 L10n.t("Games whose anti-cheat needs Windows itself stream through GeForce Now – with your copy from Steam.")
             },
             SetupTip(id: "menu-button", symbol: "gamecontroller", title: L10n.t("Your controller in Nightforge")) { playstation in
-                playstation ? L10n.t("The Options button opens a game's options, △ searches (or shows open updates), L1 and R1 go to Home and the library, ○ goes back one step. Every button: Settings › Controller.")
-                    : L10n.t("The Menu button opens a game's options, Y searches (or shows open updates), LB and RB go to Home and the library, B goes back one step. Every button: Settings › Controller.")
+                playstation ? L10n.t("The Options button opens a game's options, △ searches (or shows open updates), L1 and R1 go through Home, the library and Discover, ○ goes back one step. Every button: Settings › Controller.")
+                    : L10n.t("The Menu button opens a game's options, Y searches (or shows open updates), LB and RB go through Home, the library and Discover, B goes back one step. Every button: Settings › Controller.")
             },
             SetupTip(id: "overlay", symbol: "pause.circle", title: L10n.t("Nightforge's menu in a game")) { playstation in
                 L10n.t("Hold %@ – both sticks pressed – for 2 seconds: continue, quit the game (also one that hangs) or go to Nightforge.",

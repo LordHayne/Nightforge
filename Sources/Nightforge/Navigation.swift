@@ -1,14 +1,33 @@
 import Foundation
 
-/// Where the main window is: Home (what you play) → Library (every game) → one game's page.
+/// Where the main window is: Home (what you play) → Library (every game) → one game's page. Beside the library lies Discover
+/// (today's games from the stores) → one of its shelves → the page of a game there.
 /// Back (Esc, B) always goes one level up, to where the page was opened from.
 enum Route: Equatable {
     case home, library
     /// The four launcher cards, where Settings › Stores leads.
     case launchers
     case detail(gameID: String, from: Level)
+    /// What the stores have, picked for today (`DiscoverToday`).
+    case discover
+    /// All of one row.
+    case shelf(DiscoverRow)
+    /// A store's game: opened from a shelf, or (nil) from today's.
+    case storeGame(GameID, from: DiscoverRow?)
 
-    enum Level: Equatable { case home, library }
+    /// The sections of the top bar, from left to right.
+    enum Level: String, Equatable, CaseIterable {
+        case home, library, discover
+
+        /// Its name in the top bar, for the pad's highlight.
+        var highlight: String { "top.\(rawValue)" }
+
+        /// The section `dx` further, as L1 and R1 go; nil past either end.
+        func next(_ dx: Int) -> Level? {
+            let place = Self.allCases.firstIndex(of: self)! + dx
+            return Self.allCases.indices.contains(place) ? Self.allCases[place] : nil
+        }
+    }
 
     /// The section the top bar shows: a game's page belongs to where it was opened from.
     var level: Level {
@@ -16,9 +35,11 @@ enum Route: Equatable {
         case .home, .launchers: return .home
         case .library: return .library
         case .detail(_, let from): return from
+        case .discover, .shelf, .storeGame: return .discover
         }
     }
 
+    /// The page of a game of the player's (or a hit of the library's search).
     var isDetail: Bool {
         if case .detail = self { return true }
         return false
@@ -28,8 +49,10 @@ enum Route: Equatable {
     var parent: Route? {
         switch self {
         case .home: return nil
-        case .library, .launchers, .detail(_, .home): return .home
+        case .library, .launchers, .discover, .detail(_, .home): return .home
         case .detail(_, .library): return .library
+        case .detail(_, .discover), .shelf, .storeGame(_, nil): return .discover
+        case .storeGame(_, let row?): return .shelf(row)
         }
     }
 }

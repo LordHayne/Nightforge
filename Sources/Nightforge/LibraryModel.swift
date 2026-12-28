@@ -11,6 +11,7 @@ final class LibraryModel: ObservableObject {
             ownedGames = nil
             mergeCards()
             refreshUpdates()
+            if route.level == .discover { discover.libraryChanged() }
         }
     }
     /// One card per game: `allGames` with a game from several stores merged (DuplicateGames).
@@ -78,8 +79,12 @@ final class LibraryModel: ObservableObject {
             showingUpdates = false
             // The pad's highlight stays with the level it was on (a chip kept behind a game's page).
             PadFocus.shared.clear()
+            if route.level == .discover, oldValue.level != .discover { discover.open() }
+            if route.level != .discover, oldValue.level == .discover { discover.close() }
         }
     }
+    /// What the stores have (DiscoverTab). Making it asks nobody anything; opening the tab does.
+    lazy var discover = discoverTab(DiscoverModel(gameRunning: { [weak self] in await self?.discoverMustWait ?? true }))
     /// What forward (the trackpad swipe) can retrace, and what kind of step changes the route now.
     private var history = NavigationHistory()
     private var historyStep = NavigationHistory.Step.other
@@ -693,6 +698,7 @@ final class LibraryModel: ObservableObject {
                 self?.refreshStores()
                 self?.refreshLaunchers()
                 self?.refreshEpicFree()
+                self?.refreshDiscover()
             }
         }
         refreshStores()
@@ -703,6 +709,29 @@ final class LibraryModel: ObservableObject {
     /// Epic's free game of the week: asked from here, whether or not the card is on screen (EpicFreeModel).
     func refreshEpicFree() {
         Task { await EpicFreeModel.shared.refresh(gameRunning: !running.isEmpty) }
+    }
+
+    /// The stores are asked for "Discover" only while it's on the screen: when it opens (`route`), when Nightforge comes forward
+    /// with it and once a game is over (`DiscoverModel` asks none while one runs).
+    func refreshDiscover() {
+        if route.level == .discover { discover.open() }
+    }
+
+    /// The tab over `data`, with what it needs to know of the library.
+    func discoverTab(_ data: DiscoverModel, folder: URL = DiscoverCache.standard.folder, now: @escaping () -> Date = { Date() }) -> DiscoverTab {
+        let tab = DiscoverTab(data: data, folder: folder, owned: { [weak self] card in
+            card.offers.lazy.compactMap { self?.ownedIndex.game(of: StoreHits.game($0.entry.hit, info: nil, blocks: [:])) }.first
+        }, played: { [weak self] in
+            // The play time stays on the Mac: it only orders the player's games here, and the tags are from Steam's own catalog.
+            let most = (self?.cards ?? []).filter { ($0.playtimeMinutes ?? 0) > 0 }.sorted { ($0.playtimeMinutes ?? 0) > ($1.playtimeMinutes ?? 0) }.prefix(10)
+            return most.compactMap { game in
+                let steam = game.entries.first { $0.provider == .steam }
+                let tags = steam.flatMap { SteamCatalog.storeFacts(appID: $0.appID, steamRoot: $0.steamRoot)?.tags } ?? []
+                return tags.isEmpty ? nil : DiscoverToday.Played(title: game.name, tags: tags)
+            }
+        }, now: now)
+        tab.listsSettled = DiscoverArt.keepOnly
+        return tab
     }
 
     // MARK: - Stores
@@ -1293,6 +1322,11 @@ final class LibraryModel: ObservableObject {
     /// start is still judged – gone already, maybe about to start again another way.
     private var gameOnStage: Bool { !playing.isEmpty || judging != nil }
 
+    /// "Discover" asks nothing now: a game is under way – or this is a test, which never asks a store.
+    var discoverMustWait: Bool { Self.discoverMustWait(gameUnderWay: gameUnderWay, test: Self.watchersOff) }
+
+    static func discoverMustWait(gameUnderWay: Bool, test: Bool) -> Bool { gameUnderWay || test }
+
     /// The game's start is still judged: gone, it may be about to start again another way (GameTestRun).
     func judgesStart(of game: Game) -> Bool { judging?.id == game.id }
 
@@ -1638,6 +1672,7 @@ final class LibraryModel: ObservableObject {
             }
         }
         reload(quiet: true)  // play time, last played
+        refreshDiscover()  // the stores had to wait for the game's end
     }
 
     /// Whether the curtain may go on the way back: Nightforge in front, its window on the Space
@@ -4709,9 +4744,14 @@ final class LibraryModel: ObservableObject {
     /// windows know: the overlay, an alert.
     func openThings(highlight: Bool) -> PadRules.Open {
         PadRules.Open(sheet: !openSheets.isEmpty, lightbox: lightbox != nil, list: libraryMenu != nil, downloads: topPanelOpen,
-                      options: showingOptions, highlight: highlight, gamePage: route.isDetail || showsLauncherCards,
+                      options: showingOptions, highlight: highlight, gamePage: hasNoGames,
                       awaitingSteam: awaitingSteam, curtain: GameBackdrop.isRaised, curtainEscape: curtainEscapeOpen,
                       quickMenu: quickMenu != nil, signIn: signingIn != nil)
+    }
+
+    /// The page has no games the pad could go back to from a button: B goes back at once.
+    private var hasNoGames: Bool {
+        route.isDetail || showsLauncherCards || (route.level == .discover && !discoverPlace.hasGames)
     }
 
     /// From the setup sheet: this game keeps to its Windows version.
@@ -5205,7 +5245,7 @@ final class LibraryModel: ObservableObject {
         }
         switch route {
         case .detail(let id, let from) where !games.contains(where: { $0.holds(id) }):
-            route = from == .home ? .home : .library  // its game is gone (another scan, another version)
+            route = from == .home ? .home : from == .library ? .library : .discover  // its game is gone (another scan, another version)
             if route == .home { selectOnHome() }
         case .home where !homeOnAllGames && !homeRail.contains(selectedIndex):
             selectOnHome()
@@ -5491,7 +5531,11 @@ final class LibraryModel: ObservableObject {
 
     /// The game shown big: on Home nil while the "All games" tile is selected, or the first start shows.
     var heroGame: Game? {
-        route == .launchers || (route == .home && (homeOnAllGames || setup.isActive)) ? nil : selected
+        switch route {
+        case .launchers, .discover, .shelf, .storeGame: return nil  // the stores' games are no games of the library's
+        case .home where homeOnAllGames || setup.isActive: return nil
+        case .home, .library, .detail: return selected
+        }
     }
 
     /// Stands for the "All games" tile in `homeGameID`.
@@ -5501,7 +5545,7 @@ final class LibraryModel: ObservableObject {
         switch route {
         case .home: homeGameID = homeOnAllGames ? Self.allGamesTile : selected?.id
         case .library: libraryGameID = selected?.id
-        case .detail, .launchers: break
+        case .detail, .launchers, .discover, .shelf, .storeGame: break
         }
     }
 
@@ -5540,7 +5584,73 @@ final class LibraryModel: ObservableObject {
         }
     }
 
-    /// L, ☰ and the top bar's switch: between Home and the library.
+    /// Today's games from the stores.
+    func goDiscover() {
+        guard route != .discover, !allGames.isEmpty else { return }
+        rememberSelection()
+        route = .discover
+    }
+
+    /// One of the stores' rows, whole.
+    func openShelf(_ row: DiscoverRow) {
+        guard route != .shelf(row), !allGames.isEmpty else { return }
+        rememberSelection()
+        route = .shelf(row)
+    }
+
+    /// The page of a store's game: from a shelf's covers, or from today's panels.
+    func openStoreGame(_ card: DiscoverCard) {
+        discover.opening(card)
+        if case .shelf(let row) = route { route = .storeGame(card.id, from: row) } else { route = .storeGame(card.id, from: nil) }
+    }
+
+    /// The page the tab is on, for the pad's steps (PadRules.discover).
+    var discoverPlace: PadRules.DiscoverPlace {
+        switch route {
+        case .shelf(let row): return .shelf(games: discover.face(row) == .games, topRow: discover.isInTopRow(row))
+        case .storeGame(_, let row): return .page(turns: row == nil && discover.today.count > 1)
+        default: return .today(games: discover.todayFace == .games)
+        }
+    }
+
+    /// The next panel, cover or page that way; false when there is none.
+    @discardableResult
+    func moveInDiscover(dx: Int, dy: Int) -> Bool {
+        switch route {
+        case .discover: return dy == 0 && discover.movePick(dx)
+        case .shelf(let row): return discover.moveCover(dx: dx, dy: dy, on: row)
+        case .storeGame(_, nil):
+            guard dy == 0, discover.movePick(dx), let pick = discover.pick else { return false }
+            openStoreGame(pick.card)
+            return true
+        default: return false
+        }
+    }
+
+    func toggleDiscoverFilter() { discover.data.onlyRunning.toggle() }
+
+    /// The game's page in the store, in the player's browser. Everything about buying happens there.
+    func openInStore(_ entry: DiscoverEntry) {
+        guard entry.page.scheme == "https" else { return }
+        discover.openPage(entry.page)
+    }
+
+    /// From its page in "Discover" to the player's own entry of the same game.
+    func openOwned(_ id: GameID) {
+        guard let own = allGames.first(where: { $0.gameID == id }), reveal(own) else { return }
+        openDetail()
+    }
+
+    /// L1, R1 and the top bar.
+    func go(to level: Route.Level) {
+        switch level {
+        case .home: goHome()
+        case .library: goLibrary()
+        case .discover: goDiscover()
+        }
+    }
+
+    /// L and the menu: between Home and the library.
     func toggleLibrary() {
         route.level == .library ? goHome() : goLibrary()
     }
@@ -5571,6 +5681,8 @@ final class LibraryModel: ObservableObject {
             route = .library
         case .detail(_, .home):
             route = .home
+        case .detail(_, .discover), .shelf, .storeGame:
+            route = route.parent ?? .discover
         case .library:
             if !searchText.isEmpty {
                 history.forget()
@@ -5581,7 +5693,7 @@ final class LibraryModel: ObservableObject {
             } else {
                 goHome()
             }
-        case .launchers:
+        case .launchers, .discover:
             goHome()
         case .home:
             return showsFirstStart && (macSteamPrep.back() || setup.back())
@@ -5603,6 +5715,7 @@ final class LibraryModel: ObservableObject {
             guard let index = games.firstIndex(where: { $0.holds(id) }) else { return nil }
             if from == .home, !homeRail.contains(index) { return nil }
         }
+        if case .storeGame(let id, let row) = next, discover.card(id, from: row) == nil { return nil }
         return next
     }
 
@@ -5620,6 +5733,13 @@ final class LibraryModel: ObservableObject {
             goLibrary()
         case .launchers:
             openLaunchers()
+        case .discover:
+            goDiscover()
+        case .shelf(let row):
+            openShelf(row)
+        case .storeGame(let id, let row):
+            guard let card = discover.card(id, from: row) else { return false }
+            openStoreGame(card)
         case .detail(let id, _):
             guard let index = games.firstIndex(where: { $0.holds(id) }) else { return false }
             if route == .home { homeOnAllGames = false }
@@ -5645,6 +5765,12 @@ final class LibraryModel: ObservableObject {
         case .library: openDetail()
         case .detail: primaryAction()
         case .launchers: break  // the selected card has it (InputRouter)
+        case .discover: if let pick = discover.pick { openStoreGame(pick.card) }
+        case .shelf(let row): if let card = discover.chosenCard(row) { openStoreGame(card) }
+        case .storeGame(let id, let row):
+            // Its first button: the player's own entry, else the store it stands for.
+            guard let card = discover.card(id, from: row) else { break }
+            if let own = discover.owned(card) { openOwned(own) } else { openInStore(card.lead.entry) }
         }
     }
 
@@ -5699,7 +5825,7 @@ final class LibraryModel: ObservableObject {
     /// Selects the game where it's shown – on Home when a search or filter hides it in the library.
     @discardableResult
     func reveal(_ game: Game) -> Bool {
-        if !games.contains(where: { $0.holds(game.id) }) { goHome() }
+        if route.level == .discover || !games.contains(where: { $0.holds(game.id) }) { goHome() }  // the tab has none of the player's games
         guard let index = games.firstIndex(where: { $0.holds(game.id) }) else { return false }
         select(index)
         return true
@@ -5983,20 +6109,24 @@ final class LibraryModel: ObservableObject {
             selectOnHome(place: max(0, min(homeRail.count, homePlace + delta)))
         case .library:
             if let next = gridLayout.index(from: selectedIndex, steps: delta) { selectedIndex = next }
-        case .detail, .launchers:
-            break
+        case .detail, .launchers, .discover, .shelf, .storeGame:
+            break  // the tab's own steps are `moveInDiscover`
         }
     }
 
     func jump(toStart: Bool) {
-        guard !games.isEmpty else { return }
+        guard !games.isEmpty || route.level == .discover else { return }
         switch route {
         case .home:
             selectOnHome(place: toStart ? 0 : homeRail.count)
         case .library:
             let order = gridLayout.order
             selectedIndex = (toStart ? order.first : order.last) ?? 0
-        case .detail, .launchers:
+        case .discover:
+            if let pick = toStart ? discover.today.first : discover.today.last { discover.choose(pick.slot) }
+        case .shelf(let row):
+            discover.jump(toStart: toStart, on: row)
+        case .detail, .launchers, .storeGame:
             break
         }
     }

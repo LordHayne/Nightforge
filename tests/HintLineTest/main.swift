@@ -36,16 +36,22 @@ func backWord(_ state: HintLine.State) -> String? {
     open.sheet = state.front == .dialog
     open.list = state.front == .list
     open.highlight = state.controller && state.highlight != nil
-    open.gamePage = state.page == .detail || state.front == .cards
+    // As the model has it (`hasNoGames`): in "Discover" a page without games lets B go back at once.
+    open.gamePage = state.page == .detail || state.front == .cards || state.page == .storeGame || ([.today, .shelf].contains(state.page) && !state.opens)
     let route: Route
     switch state.page {
     case .home: route = .home
     case .library: route = .library
     case .detail: route = .detail(gameID: "1", from: .library)
     case .launchers: route = .launchers
+    case .today: route = .discover
+    case .shelf: route = .shelf(.popular)
+    case .storeGame: route = .storeGame(.steam(1), from: .popular)
     }
     return PadRules.backHint(PadRules.back(open), route: route, firstStart: state.firstStart)
 }
+
+func inDiscover(_ page: HintLine.Page) -> Bool { [.today, .shelf, .storeGame].contains(page) }
 
 /// One screen's line, held against what the buttons do there.
 func checkLine(_ state: HintLine.State, long: Bool) {
@@ -92,9 +98,18 @@ func checkLine(_ state: HintLine.State, long: Bool) {
             check(hero ? state.hero != nil : state.selected != nil, "the big button's word without a game – \(where_)")
         case .launchers:
             check(state.front == .cards, "the cards' hints only with the cards – \(where_)")
+        case .open where inDiscover(state.page):
+            check(free && state.opens, "\"Open\" with nothing to open – \(where_)")
+        case .libraryKey, .hideKey:
+            check(!inDiscover(state.page), "a key of the player's own games in Discover – \(where_)")
         default:
             break
         }
+    }
+    // In "Discover" the pad's X is the filter's, and its pill says so: not here a second time.
+    if inDiscover(state.page), state.front == .page {
+        check(!named.contains("x") && !named.contains("menu"), "a button of the player's own games in Discover – \(where_)")
+        check(state.highlight != nil || named.contains("confirm") == state.opens, "what opens isn't named, or is and doesn't – \(where_)")
     }
 
     // ○: named where it goes back, and only there. Screens with a line of their own (and the cards) say it themselves.
@@ -134,6 +149,17 @@ struct HintLineTest {
         check(HintLine.items(page, long: true) == [.primary(hero: false), .options, .scroll, .back],
               "a game's page – \(HintLine.items(page, long: true))")
 
+        // "Discover": opening, the search, power, back – no word of options or A–Z, which aren't there.
+        for shown in [HintLine.Page.today, .shelf, .storeGame] {
+            var discover = HintLine.State()
+            (discover.console, discover.page, discover.opens, discover.back) = (true, shown, true, true)
+            check(HintLine.items(discover, long: true) == [.open, .yButton, .power(held: true), .back], "\(shown) – \(HintLine.items(discover, long: true))")
+            discover.opens = false
+            check(!HintLine.items(discover, long: true).contains(.open), "\(shown), still empty: nothing to open")
+            (discover.controller, discover.opens) = (false, true)
+            check(HintLine.items(discover, long: true).contains(.searchKey), "\(shown) with the keyboard – \(HintLine.items(discover, long: true))")
+        }
+
         // The set-up pages have no games: ○ takes the highlight away there, and the bar doesn't promise more.
         var setup = HintLine.State()
         (setup.firstStart, setup.highlight) = (true, "setup.confirm")
@@ -146,15 +172,17 @@ struct HintLineTest {
                     for controller in [false, true] {
                         for hero in [HintLine.Card?.none, .owned, .store] {
                             for highlight in [String?.none, "play", "top.settings"] where controller || highlight == nil {
-                                for gameOn in [false, true] {
+                                for (gameOn, opens) in [(false, true), (true, true), (false, false), (true, false)] where opens || inDiscover(pageShown) {
                                     for long in [false, true] {
                                         for firstStart in [false, true] where !firstStart || (pageShown == .home && !console) {
                                             // The four cards are their own front; a page without them isn't the launchers'.
                                             if front == .page && pageShown == .launchers { continue }
+                                            if front == .cards && inDiscover(pageShown) { continue }
                                             var state = HintLine.State()
                                             (state.front, state.page, state.console, state.controller) = (front, pageShown, console, controller)
                                             (state.hero, state.selected, state.highlight) = (hero, hero, highlight)
-                                            (state.gameOn, state.firstStart) = (gameOn, firstStart)
+                                            (state.gameOn, state.firstStart, state.opens) = (gameOn, firstStart, opens)
+                                            if inDiscover(pageShown) { (state.hero, state.selected) = (nil, nil) }  // no game of the player's there
                                             state.highlightAnywhere = highlight != nil
                                             state.letterJump = true
                                             if firstStart { (state.setupConfirm, state.setupBack) = ("Let's Go", nil) }

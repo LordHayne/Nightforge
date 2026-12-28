@@ -71,10 +71,10 @@ import SwiftUI
 @MainActor func texts() {
     let playstation = PadSymbols(style: .playstation), xbox = PadSymbols()
     UserDefaults.standard.set(AppLanguage.german.rawValue, forKey: AppLanguage.storageKey)
-    // The drawing's words (4-tour), with a PlayStation pad – but for Home: L1 goes Home and R1 to the library, so the two
-    // don't both take you there, as drawn.
+    // The drawing's words (4-tour), with a PlayStation pad – but for Home: R1 goes to the library and on to Discover, L1 back,
+    // so the two don't both take you there, as drawn.
     let drawn: [(TourStation, String, String)] = [
-        (.home, "Startseite", "Links und rechts durch deine Spiele. Mit R1 in die Bibliothek, mit L1 zurück."),
+        (.home, "Startseite", "Links und rechts durch deine Spiele. Mit R1 in die Bibliothek und zu Entdecken, mit L1 zurück."),
         (.play, "Spielen", "✕ startet das Spiel. Den Rest macht Nightforge."),
         (.gameMenu, "Menü im Spiel", "L3 und R3 zwei Sekunden halten: weiter, beenden, zurück."),
         (.settings, "Einstellungen", "Create lange halten, von überall."),

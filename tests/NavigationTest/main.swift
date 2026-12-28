@@ -93,20 +93,29 @@ struct NavigationTest {
         // A game's page belongs to where it was opened; Back goes there.
         check(Route.detail(gameID: "x", from: .library).level == .library, "a page opened in the library is in the library")
         check(Route.detail(gameID: "x", from: .home).level == .home, "a page opened on Home is on Home")
-        check(Route.home.level == .home && Route.library.level == .library, "the levels are their own section")
+        check(Route.home.level == .home && Route.library.level == .library && Route.discover.level == .discover, "the levels are their own section")
+        check(Route.shelf(.new).level == .discover && Route.storeGame(.steam(1), from: .new).level == .discover && Route.storeGame(.steam(1), from: nil).level == .discover,
+              "a shelf and a store's game are in Discover")
+        check(!Route.storeGame(.steam(1), from: nil).isDetail, "a store's game has a page of its own, not one of the player's games'")
         check(Route.detail(gameID: "x", from: .home).isDetail && !Route.library.isDetail, "only a game's page is a detail")
 
-        // L1 always Home, R1 always the library – no switching back and forth.
+        // L1 one section to the left, R1 one to the right, as the header shows them – and nothing past the ends.
         func section(_ shoulder: PadPart, _ route: Route, inFront: Bool = true, dialog: Bool = false, firstStart: Bool = false) -> Route.Level? {
             InputRouter.section(for: shoulder, route: route, inFront: inFront, dialog: dialog, firstStart: firstStart)
         }
         check(section(.l1, .library) == .home, "L1 in the library: Home")
+        check(section(.l1, .discover) == .library, "L1 in Discover: the library")
         check(section(.r1, .home) == .library, "R1 on Home: the library")
-        check(section(.l1, .home) == nil, "L1 on Home stays there – it doesn't flip to the library")
-        check(section(.r1, .library) == nil, "R1 in the library stays there")
+        check(section(.r1, .library) == .discover, "R1 in the library: Discover")
+        check(section(.l1, .home) == nil, "L1 on Home stays there – it doesn't go round to Discover")
+        check(section(.r1, .discover) == nil, "R1 in Discover stays there")
         check(section(.l1, .detail(gameID: "x", from: .library)) == .home, "L1 on a game's page from the library: Home")
-        check(section(.r1, .detail(gameID: "x", from: .library)) == .library, "R1 on a game's page: back to the library")
-        check(section(.l1, .detail(gameID: "x", from: .home)) == .home, "L1 on a game's page from Home: Home")
+        check(section(.r1, .detail(gameID: "x", from: .library)) == .discover, "R1 there: Discover")
+        check(section(.l1, .detail(gameID: "x", from: .home)) == nil && section(.r1, .detail(gameID: "x", from: .home)) == .library,
+              "on a game's page from Home: nothing to the left, the library to the right")
+        check(section(.l1, .shelf(.deals)) == .library && section(.r1, .storeGame(.steam(1), from: .deals)) == nil, "from a shelf or a store's game: as from Discover")
+        check(section(.l1, .launchers) == nil && section(.r1, .launchers) == .library, "the four launcher cards belong to Home")
+        check(Set(Route.Level.allCases.map(\.highlight)).count == 3, "each has its own place for the pad's highlight")
         check(section(.l1, .library, dialog: true) == nil && section(.r1, .home, dialog: true) == nil,
               "in a sheet (settings, options) or the downloads: nothing")
         check(section(.r1, .home, firstStart: true) == nil, "not during the first start")

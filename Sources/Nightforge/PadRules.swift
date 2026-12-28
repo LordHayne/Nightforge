@@ -78,8 +78,11 @@ enum PadRules {
             switch route {
             case .home: return nil
             case .library: return searching ? L10n.t("Clear Search") : hidden ? L10n.t("All games") : L10n.t("Home")
-            case .detail(_, let from): return from == .home ? L10n.t("Home") : L10n.t("Library")
+            case .detail(_, let from): return from == .home ? L10n.t("Home") : from == .library ? L10n.t("Library") : L10n.t("Discover")
             case .launchers: return L10n.t("Back")
+            case .discover: return L10n.t("Home")
+            case .shelf, .storeGame(_, nil): return L10n.t("Discover")
+            case .storeGame(_, let row?): return row.title
             }
         }
     }
@@ -153,6 +156,13 @@ enum PadRules {
     /// menu.
     static func opensOptions(levelsFree: Bool, storeHit: Bool) -> Bool { levelsFree && !storeHit }
 
+    /// Whether X (F on the keyboard) switches "Runs on my Mac": on a shelf of "Discover", where the pill for it stands. Elsewhere X
+    /// opens the selected game's page.
+    static func filtersShelf(route: Route, levelsFree: Bool) -> Bool {
+        guard levelsFree, case .shelf = route else { return false }
+        return true
+    }
+
     /// Whether the open on-screen keyboard stays. It reads one pad, the one that opened it, and while
     /// it's open every pad's buttons are kept from the page behind it. So it closes with that pad – switched
     /// off, its battery empty, asleep after a while on the sofa – and what's typed stays: left open, no
@@ -194,6 +204,53 @@ enum PadRules {
         case nil: return dy < 0 ? .zone(extraThere ? .extra : .top) : .stay
         case .top?: return dy > 0 ? (extraThere ? .zone(.extra) : .games) : .stay
         default: return dy > 0 ? .games : dy < 0 ? .zone(.top) : .stay
+        }
+    }
+
+    /// A page of "Discover", for its steps. `games`: there is something to choose from; without (nothing found, no store
+    /// answers) only the buttons the page has are left.
+    enum DiscoverPlace: Equatable {
+        case today(games: Bool)
+        case shelf(games: Bool, topRow: Bool)
+        /// A game's page. `turns`: ← and → go on to the next of today's games.
+        case page(turns: Bool)
+
+        var hasGames: Bool {
+            switch self {
+            case .today(let games), .shelf(let games, _): return games
+            case .page: return false
+            }
+        }
+    }
+
+    /// What a step does there that finds nothing more in the highlight's own part (`zone`, nil: the games have the pad). From top
+    /// to bottom: the header (`top`), on a shelf the names and the filter (`extra`), the games, and at the foot (`game`) the
+    /// words to the shelves, or the page's buttons.
+    enum DiscoverStep: Equatable {
+        /// The next panel, cover or page that way.
+        case games
+        case zone(PadZone)
+        /// From the buttons back to the games.
+        case leave
+        case stay
+    }
+
+    static func discover(_ place: DiscoverPlace, zone: PadZone?, dx: Int, dy: Int) -> DiscoverStep {
+        switch (place, zone) {
+        case (_, .top):
+            guard dy > 0 else { return .stay }
+            if case .shelf = place { return .zone(.extra) }
+            return place.hasGames ? .leave : .zone(.game)
+        case (.page(let turns), nil): return dy < 0 ? .zone(.top) : dx != 0 && turns ? .games : .zone(.game)
+        case (.page(let turns), _): return dy < 0 ? .zone(.top) : dx != 0 && turns ? .games : .stay
+        case (.shelf(let games, _), .extra):
+            return dy < 0 ? .zone(.top) : dy > 0 ? (games ? .leave : .zone(.game)) : .stay
+        case (.shelf(let games, let topRow), nil):
+            if !games { return dy < 0 ? .zone(.extra) : .zone(.game) }
+            return dy < 0 && topRow ? .zone(.extra) : .games
+        case (.shelf, _): return dy < 0 ? .zone(.extra) : .stay
+        case (.today(let games), nil): return dy < 0 ? .zone(.top) : dy > 0 || !games ? .zone(.game) : .games
+        case (.today(let games), _): return dy < 0 ? (games ? .leave : .zone(.top)) : .stay
         }
     }
 

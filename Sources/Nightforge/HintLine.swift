@@ -4,7 +4,7 @@
 enum HintLine {
     /// What stands in front, as far as the line cares.
     enum Front: CaseIterable {
-        /// A level of its own: Home, the library, a game's page.
+        /// A level of its own: Home, the library, a game's page, "Discover".
         case page
         /// A screenshot, the pad's keyboard, a store's sign-in: each has a line of its own.
         case ownLine
@@ -16,7 +16,8 @@ enum HintLine {
         case list
     }
 
-    enum Page: CaseIterable { case home, library, detail, launchers }
+    /// `today`, `shelf`, `storeGame`: "Discover", one of its shelves, the page of a game there.
+    enum Page: CaseIterable { case home, library, detail, launchers, today, shelf, storeGame }
 
     /// The selected game, as far as its buttons go: one the player has or can download, or a store hit.
     enum Card: CaseIterable { case owned, store }
@@ -47,6 +48,8 @@ enum HintLine {
         var stickClick = true
         /// ○ goes somewhere (PadRules.backHint has a word for it).
         var back = false
+        /// "Discover" has something chosen to open: a panel, a cover, the page's button to the store.
+        var opens = false
     }
 
     enum Item: Hashable {
@@ -144,6 +147,12 @@ enum HintLine {
             if state.back { line.append(.back) }
         case .launchers:
             break  // the cards' own pair, above
+        case .today, .shelf, .storeGame:
+            // The shelf's filter says its button itself, on its pill.
+            if state.opens { line.append(.open) }
+            line.append(controller ? .yButton : .searchKey)
+            line += power(state, long: long)
+            if state.back { line.append(.back) }
         }
         return line
     }

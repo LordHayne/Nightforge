@@ -151,7 +151,48 @@ let drawingWords = ["gefüllt", "kreis", "rechteck", "pfeil", "häkchen", "warnd
         model.openDetail()
         check(model.route.isDetail, "a game's page is open")
         await look(LibraryView().environmentObject(model), "game")
+        await discover(model)
         model.goHome()
+    }
+
+    /// "Discover" with made-up games of made-up stores: Today, a shelf, a game's page, and no store answering.
+    @MainActor static func discover(_ model: LibraryModel) async {
+        @Sendable nonisolated func game(_ id: Int, _ title: String, mac: Bool) -> DiscoverEntry {
+            var entry = DiscoverEntry(gameID: .steam(id), title: title, page: URL(string: "https://store.steampowered.com/app/\(id)")!)
+            entry.price = DiscoverPrice(cents: 999, currency: "EUR", text: "9,99 €", before: 1999, beforeText: "19,99 €", discount: 50)
+            entry.mac = DiscoverMac(listed: mac, oldestMacOS: mac ? [12, 0] : nil)
+            return entry
+        }
+        func tab(_ answers: Bool) -> DiscoverTab {
+            let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            let client = DiscoverClient(gameRunning: { false }, transport: { _ in throw URLError(.notConnectedToInternet) })
+            let sources = [DiscoverSource(row: .popular, provider: .steam, lifetime: 3600) { _, _ in
+                guard answers else { throw DiscoverClient.Failure.noAnswer("test") }
+                return [game(901, "First Find", mac: true), game(12, "Valheim", mac: true), game(902, "Second Find", mac: false)]
+            }, DiscoverSource(row: .deals, provider: .steam, lifetime: 3600) { _, _ in [] }, DiscoverSource(row: .new, provider: .steam, lifetime: 3600) { _, _ in [] },
+                DiscoverSource(row: .freeToKeep, provider: .steam, lifetime: 3600) { _, _ in [] }]
+            return model.discoverTab(DiscoverModel(loader: DiscoverLoader(client: client, cache: .init(folder: folder), note: { _ in }), sources: sources), folder: folder)
+        }
+        func answered() async {
+            for _ in 0..<200 where model.discover.data.rows.count < 4 || model.discover.data.rows.values.contains(where: \.asking) { try? await Task.sleep(for: .milliseconds(10)) }
+        }
+        model.goHome()
+        model.discover = tab(true)
+        model.goDiscover()
+        await answered()
+        check(model.discover.todayFace == .games, "Discover has games")
+        await look(LibraryView().environmentObject(model), "discover")
+        model.openShelf(.popular)
+        await look(LibraryView().environmentObject(model), "discover-shelf")
+        model.openStoreGame(model.discover.cards(.popular)[0])
+        await look(LibraryView().environmentObject(model), "discover-game")
+        model.goHome()
+        model.discover = tab(false)
+        model.goDiscover()
+        await answered()
+        model.openShelf(.popular)
+        check(model.discover.face(.popular) == .unreachable, "no store answers")
+        await look(LibraryView().environmentObject(model), "discover-unreachable")
     }
 
     @MainActor static func settings(_ model: LibraryModel) async {

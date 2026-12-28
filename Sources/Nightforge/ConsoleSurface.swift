@@ -79,6 +79,13 @@ struct ConsoleMetrics: Equatable {
         text = larger ? unit * 1.18 : unit
     }
 
+    /// For a page both sides share ("Discover") at the desk: the same drawing in the window, its text by the player's text size.
+    init(desk size: CGSize, textScale: CGFloat) {
+        self.size = size
+        unit = max(0.6, min(size.width / 1920, size.height / 1080))
+        text = unit * textScale
+    }
+
     /// The drawing's `value` in points here.
     func callAsFunction(_ value: CGFloat) -> CGFloat { value * unit }
 

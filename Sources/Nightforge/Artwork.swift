@@ -114,12 +114,14 @@ actor ArtworkStore {
     }
 
     /// A cover a store's page names, small: kept on disk at `maxPixelSize` ("<key>.jpg") and in memory like the games'
-    /// own art, so it shows offline and isn't asked for again. The caller checks the address; no cookies, one try.
-    func remoteCover(_ url: URL, key: String, maxPixelSize: Int, timeout: TimeInterval = 8) async -> NSImage? {
+    /// own art, so it shows offline and isn't asked for again. The caller checks the address; no cookies, one try. `asks`: false
+    /// takes only what's on the Mac already.
+    func remoteCover(_ url: URL, key: String, maxPixelSize: Int, timeout: TimeInterval = 8, asks: Bool = true) async -> NSImage? {
         if let cached = memory.object(forKey: key as NSString) { return cached }
         let file = cacheDir.appendingPathComponent(key + ".jpg")
         var image = (try? Data(contentsOf: file)).flatMap { Self.decode($0, maxPixelSize: maxPixelSize) }
         if image == nil {
+            guard asks else { return nil }
             var request = URLRequest(url: url, timeoutInterval: timeout)
             request.httpShouldHandleCookies = false
             guard let (data, response) = try? await URLSession(configuration: .ephemeral).data(for: request),

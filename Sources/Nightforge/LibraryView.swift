@@ -17,7 +17,10 @@ struct LibraryView: View {
         ZStack {
             Theme.night.ignoresSafeArea()
 
-            if console != nil, model.route == .home || model.route == .library {
+            if model.route.level == .discover {
+                DiscoverBackdrop(tab: model.discover, size: window)
+                    .transition(.opacity)
+            } else if console != nil, model.route == .home || model.route == .library {
                 ConsoleBackdrop(game: model.heroGame, place: model.route == .home ? .home : .library, metrics: metrics)
                     .environment(\.consoleArrived, opening.arrived)
                     .transition(.opacity)
@@ -343,11 +346,15 @@ struct LibraryView: View {
                         .modifier(PageFoot())
                         .padReachable(!model.topPanelOpen)  // its cards are a panel to the pad, as that one is
                         .transition(.opacity)
+                case .discover, .shelf, .storeGame:
+                    DiscoverPages(metrics: ConsoleMetrics(desk: window, textScale: textScale), console: false, tab: model.discover)
+                        .modifier(SwipeLevel(route: model.route))
+                        .transition(.opacity)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
 
-            HintBar()
+            HintBar(discover: model.discover)
                 .padding(.horizontal, Theme.gutter)
                 .padding(.bottom, TVRules.footEdge(Theme.margins, onTV: tv.isOn))
         }
@@ -363,7 +370,7 @@ struct LibraryView: View {
                 if keepsLibrary {
                     ConsoleLibrary(metrics: metrics)
                         .modifier(ConsoleText())
-                        // L1 and R1 push the page: the library stands to the right of Home.
+                        // L1 and R1 push the page: the library stands to the right of Home, Discover to the right of it.
                         .offset(x: model.route == .home && !reduceMotion ? metrics(90) : 0)
                         .modifier(SwipeLevel(route: .library, shown: model.showingLibrary))
                         .allowsHitTesting(model.showingLibrary)
@@ -390,6 +397,10 @@ struct LibraryView: View {
                         .padding(.bottom, metrics.foot)
                         .padReachable(!model.topPanelOpen)
                         .transition(.opacity)
+                case .discover, .shelf, .storeGame:
+                    DiscoverPages(metrics: metrics, console: true, tab: model.discover)
+                        .modifier(SwipeLevel(route: model.route))
+                        .transition(reduceMotion ? AnyTransition.opacity : AnyTransition.opacity.combined(with: .offset(x: metrics(90))))
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -402,7 +413,7 @@ struct LibraryView: View {
                     .frame(height: metrics(122))
                     .opacity(model.route == .home ? 0 : 1)
                     .allowsHitTesting(false)
-                HintBar()
+                HintBar(discover: model.discover)
                     .modifier(ConsoleText())
                     .padding(.horizontal, metrics.side)
                     .padding(.bottom, metrics(34))
@@ -1456,18 +1467,19 @@ struct ShoulderKey: View {
     }
 }
 
-/// "Home | Library 104": the two levels, the one you're on filled in.
+/// "Home | Library 104 | Discover": the sections, the one you're on filled in.
 private struct SectionSwitch: View {
     @EnvironmentObject private var model: LibraryModel
     @Environment(\.barScale) private var bar
 
     var body: some View {
         HStack(spacing: 8) {
-            // With a controller: L1 is always Home, R1 always the library (InputRouter.section).
+            // With a controller: L1 one to the left, R1 one to the right (InputRouter.section).
             if model.controllerConnected { ShoulderKey(model.padSymbols.shoulders[0]) }
             HStack(spacing: 0) {
                 segment(.home, L10n.t("Home"), count: nil) { model.goHome() }
                 segment(.library, L10n.t("Library"), count: model.visibleCount) { model.goLibrary() }
+                segment(.discover, L10n.t("Discover"), count: nil) { model.goDiscover() }
             }
             .padding(4)
             .frame(height: 38 * bar)
@@ -1498,9 +1510,9 @@ private struct SectionSwitch: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .help(level == .home ? L10n.t("Home – what you play (L)") : L10n.t("Whole library (L)"))
+        .help(level == .home ? L10n.t("Home – what you play (L)") : level == .library ? L10n.t("Whole library (L)") : L10n.t("What the stores have for your Mac"))
         .accessibilityAddTraits(on ? .isSelected : [])
-        .padFocus("top.\(level == .home ? "home" : "library")", cornerRadius: 15 * bar, activate: action)
+        .padFocus(level.highlight, cornerRadius: 15 * bar, activate: action)
     }
 }
 
@@ -2514,6 +2526,8 @@ struct CoverCard: View {
 // MARK: - Hints & empty state
 
 private struct HintBar: View {
+    /// What is chosen there comes and goes without the model.
+    @ObservedObject var discover: DiscoverTab
     @EnvironmentObject private var model: LibraryModel
     @ObservedObject private var focus = PadFocus.shared
     @ObservedObject private var toasts = Toasts.shared
@@ -2530,7 +2544,7 @@ private struct HintBar: View {
             }
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .trailing)
-                .opacity(model.games.isEmpty && !model.showsLauncherCards && model.route != .library ? 0 : 1)
+                .opacity(model.games.isEmpty && !model.showsLauncherCards && model.route.level == .home ? 0 : 1)
         } else {
             desk
         }
@@ -2561,7 +2575,7 @@ private struct HintBar: View {
             .lineLimit(1)
             .frame(maxWidth: .infinity, alignment: .trailing)
         }
-        .opacity(model.games.isEmpty && !model.showsFirstStart && !model.showsLauncherCards ? 0 : 1)
+        .opacity(model.games.isEmpty && !model.showsFirstStart && !model.showsLauncherCards && model.route.level != .discover ? 0 : 1)
     }
 
     /// What's on the screen, for the rule that says which buttons the line names (HintLine).
@@ -2578,6 +2592,9 @@ private struct HintBar: View {
         case .library: state.page = .library
         case .detail: state.page = .detail
         case .launchers: state.page = .launchers
+        case .discover: (state.page, state.opens) = (.today, model.discoverPlace.hasGames)
+        case .shelf: (state.page, state.opens) = (.shelf, model.discoverPlace.hasGames)
+        case .storeGame: (state.page, state.opens) = (.storeGame, true)
         }
         state.console = console != nil
         state.controller = controller

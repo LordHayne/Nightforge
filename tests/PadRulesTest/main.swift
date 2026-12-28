@@ -114,7 +114,8 @@ struct PadRulesTest {
             PadRules.backHint(PadRules.back(open), route: route, searching: searching, hidden: hidden)
         }
         let page = Route.detail(gameID: "1", from: .library), fromHome = Route.detail(gameID: "1", from: .home)
-        for route in [Route.home, .library, page, .launchers] {
+        let shelf = Route.shelf(.new), game = Route.storeGame(.steam(1), from: .new), todays = Route.storeGame(.steam(1), from: nil)
+        for route in [Route.home, .library, page, .launchers, .discover, shelf, game, todays] {
             check(word(Open(sheet: true, highlight: true), route) == L10n.t("Close"), "\(route): Settings or a dialog in front closes, whatever is behind it")
             check(word(Open(sheet: true, options: true, highlight: true), route) == L10n.t("Close"), "\(route): B closes a game's options, what was picked stays")
             check(word(Open(quickMenu: true), route) == L10n.t("Close"), "\(route): a quick menu closes")
@@ -128,6 +129,12 @@ struct PadRulesTest {
         check(word(Open(), .library, hidden: true) == L10n.t("All games"), "then the hidden games")
         check(word(Open(highlight: true, gamePage: true), page) == L10n.t("Library"), "a game's page goes back where it came from, highlight or not")
         check(word(Open(gamePage: true), fromHome) == L10n.t("Home"), "and to Home when it came from there")
+        // Discover: every word is the page B goes to (Route.parent).
+        check(word(Open(), .discover) == L10n.t("Home") && Route.discover.parent == .home, "Discover: Home")
+        check(word(Open(), shelf) == L10n.t("Discover") && shelf.parent == .discover, "a shelf: Discover")
+        check(word(Open(gamePage: true), game) == DiscoverRow.new.title && game.parent == shelf, "a game from a shelf: that shelf")
+        check(word(Open(gamePage: true), todays) == L10n.t("Discover") && todays.parent == .discover, "one of Today's: Discover")
+        check(word(Open(highlight: true), shelf) == L10n.t("To the games"), "from the shelf's names back to the covers")
         let bar = (try? String(contentsOfFile: "Sources/Nightforge/LibraryView.swift", encoding: .utf8)) ?? ""
         let router = (try? String(contentsOfFile: "Sources/Nightforge/InputRouter.swift", encoding: .utf8)) ?? ""
         check(PadRules.backHint(.sheet, route: .home, asksPower: true) == L10n.t("Back") && PadRules.backHint(.sheet, route: .home) == L10n.t("Close"),
@@ -289,7 +296,7 @@ struct PadRulesTest {
         let up = PadRules.stickRows(-230)
         check(up.rows == -1 && up.left == -10, "up works the same: \(up)")
 
-        // L1/R1 in the main window stay as they were.
+        // L1/R1 in the main window.
         check(InputRouter.section(for: .r1, route: .home, inFront: true, dialog: false, firstStart: false) == .library,
               "R1 on Home: the library")
         check(InputRouter.section(for: .l1, route: .library, inFront: true, dialog: true, firstStart: false) == nil,

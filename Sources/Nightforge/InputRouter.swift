@@ -217,6 +217,7 @@ final class InputRouter {
         if model.quickMenu != nil { return handleMenuKey(code, in: window, model) }
         if window.firstResponder is NSText { return false }
         if model.showsLauncherCards, !model.topPanelOpen, handleCardKey(code, in: window, model) { return true }
+        if model.route.level == .discover, !model.topPanelOpen, handleDiscoverKey(code, chars, in: window, model) { return true }
         if PadRules.panelHasKeys(downloads: model.topPanelOpen, list: model.libraryMenu != nil, lightbox: model.lightbox != nil) {
             return handlePanelKey(code, chars, in: window, model)
         }
@@ -274,6 +275,24 @@ final class InputRouter {
         default:
             return false
         }
+    }
+
+    /// "Discover": the arrows go through it like the pad's (`stepOnDiscover`), Return presses what's highlighted, else opens the
+    /// chosen game, F switches a shelf's filter. False for the keys that do the same as everywhere.
+    private func handleDiscoverKey(_ code: UInt16, _ chars: String, in window: NSWindow, _ model: LibraryModel) -> Bool {
+        switch code {
+        case 123: stepOnDiscover(dx: -1, dy: 0, in: window, model)
+        case 124: stepOnDiscover(dx: 1, dy: 0, in: window, model)
+        case 125: stepOnDiscover(dx: 0, dy: 1, in: window, model)
+        case 126: stepOnDiscover(dx: 0, dy: -1, in: window, model)
+        case 36, 76:
+            guard let item = PadFocus.shared.focusedItem(in: window) else { return false }
+            item.activate()
+        default:
+            guard chars.lowercased() == "f", PadRules.filtersShelf(route: model.route, levelsFree: true) else { return false }
+            model.toggleDiscoverFilter()
+        }
+        return true
     }
 
     /// The four launcher cards: ←/→ between them (↑/↓ reach "Continue"), Return on the one selected,
@@ -585,8 +604,9 @@ final class InputRouter {
                     self?.model?.switchSignInWay()
                     return
                 }
-                guard self?.levelsFree == true else { return }
-                self?.model?.openDetail()
+                guard let self, let model = self.model, self.levelsFree else { return }
+                // On a shelf of "Discover" it's the filter's: what's chosen there opens with A.
+                if PadRules.filtersShelf(route: model.route, levelsFree: true) { model.toggleDiscoverFilter() } else { model.openDetail() }
             }
         }
         // A presses the highlighted control (PadFocus). Otherwise, in a dialog or sheet, A and B
@@ -946,7 +966,7 @@ final class InputRouter {
         takeHomeButton(lookAgain: true)
     }
 
-    /// A short press on the PS or Xbox button in Nightforge: to Home, where L1 would go too. Held,
+    /// A short press on the PS or Xbox button in Nightforge: to Home, from wherever it is. Held,
     /// it's macOS's long press. Not behind the curtain, a sheet or the keyboard.
     private func homeButton(_ pressed: Bool) {
         let now = ProcessInfo.processInfo.systemUptime
@@ -956,8 +976,7 @@ final class InputRouter {
         }
         defer { homeDown = nil }
         guard homeButtonTaken, let down = homeDown, HomeButtonSetup.isShortPress(held: now - down), !GameBackdrop.isRaised, let model,
-              Self.section(for: .l1, route: model.route, inFront: reach == .app, dialog: dialog != nil || panelOpen,
-                           firstStart: model.showsFirstStart) == .home
+              reach == .app, dialog == nil, !panelOpen, !model.showsFirstStart
         else { return }
         model.goHome()
     }
@@ -1064,10 +1083,10 @@ final class InputRouter {
         guard let target = Self.section(for: shoulder, route: model.route, inFront: reach == .app,
                                         dialog: dialog != nil || panelOpen, firstStart: model.showsFirstStart)
         else { return }
-        target == .home ? model.goHome() : model.goLibrary()
+        model.go(to: target)
     }
 
-    /// L2/R2: the first and last game; on a game's page its top (Play) and its end.
+    /// L2/R2: the first and last game; on a game's page its top (Play) and its end; on a shelf of "Discover" the one beside it.
     private func jump(toStart: Bool) {
         guard levelsFree, !keyboardHasPad, let model else { return }
         // Console mode's library: the shelf beside this one, the covers under the highlight.
@@ -1075,17 +1094,20 @@ final class InputRouter {
             if model.stepShelf(toStart ? -1 : 1) { PadFocus.shared.clear() }
             return
         }
+        if case .shelf(let row) = model.route {
+            if let next = DiscoverTab.shelf(toStart ? -1 : 1, from: row) { model.openShelf(next) }
+            return
+        }
         guard model.route.isDetail, let main = Self.mainWindow else { return model.jump(toStart: toStart) }
         PadFocus.shared.pageEnd(down: !toStart, in: main)
         if toStart { PadFocus.shared.focus("play") } else { PadFocus.shared.clear() }
     }
 
-    /// Where L1 and R1 go: L1 always Home, R1 always the library – from a game's page too. Nowhere
-    /// in a sheet, the downloads, the first start or a game, nor to where you are already.
+    /// Where L1 and R1 go: one section to the left or right of the one the header shows – from a game's page too. Nowhere past
+    /// the first and the last one, nor in a sheet, the downloads, the first start or a game.
     nonisolated static func section(for shoulder: PadPart, route: Route, inFront: Bool, dialog: Bool, firstStart: Bool) -> Route.Level? {
         guard inFront, !dialog, !firstStart, shoulder == .l1 || shoulder == .r1 else { return nil }
-        let target: Route.Level = shoulder == .l1 ? .home : .library
-        return route == (target == .home ? .home : .library) ? nil : target
+        return route.level.next(shoulder == .l1 ? -1 : 1)
     }
 
     /// A button is down (not a stick, which never lies quite still).
@@ -1354,13 +1376,15 @@ final class InputRouter {
             MainActor.assumeIsolated {
                 guard let self, self.stickScroll != 0, self.reach == .app, let model = self.model, model.lightbox == nil,
                       model.quickMenu == nil, let window = self.padWindow ?? Self.mainWindow else { return }
-                // The library's grid: the selection follows, a row at a time, and the grid with it.
-                if model.route == .library, window === Self.mainWindow, !self.panelOpen {
+                // The library's grid, and a shelf of "Discover": the selection follows, a row at a time, and the grid with it.
+                var shelf = false
+                if case .shelf = model.route { shelf = true }
+                if model.route == .library || shelf, window === Self.mainWindow, !self.panelOpen {
                     let (rows, left) = PadRules.stickRows(self.stickRows + self.stickScroll / 60)
                     self.stickRows = left
                     if rows != 0 {
                         PadFocus.shared.clear()
-                        model.moveRow(rows)
+                        if shelf { model.moveInDiscover(dx: 0, dy: rows) } else { model.moveRow(rows) }
                     }
                     return
                 }
@@ -1467,6 +1491,7 @@ final class InputRouter {
                 }
                 return false
             }
+            if model.route.level == .discover { return stepOnDiscover(dx: step.dx, dy: step.dy, in: window, model) }
             // Home in three parts (PadRules): the top bar, the games, the game's buttons – up and down
             // go from part to part as they lie on screen.
             if model.route == .home, model.consoleSurface {
@@ -1538,12 +1563,35 @@ final class InputRouter {
                 return true
             }
         }
-        if model.route.isDetail { return false }
+        if model.route.isDetail || model.route.level == .discover { return false }
         // The first start has nothing to move through (its controller test reads the pad itself).
         if model.showsFirstStart { return false }
         if step.dx != 0 { model.move(step.dx) }
         if step.dy != 0 { model.moveRow(step.dy) }
         return false
+    }
+
+    /// A step on a page of "Discover" (PadRules.discover), with the pad or the arrow keys. True when it led to another part of
+    /// the page, or on nowhere.
+    @discardableResult
+    private func stepOnDiscover(dx: Int, dy: Int, in window: NSWindow, _ model: LibraryModel) -> Bool {
+        let focus = PadFocus.shared
+        let zone = focus.focusedItem(in: window) != nil ? focus.focusedZone(in: window) : nil
+        if zone != nil, focus.move(dx: dx, dy: dy, in: window, within: zone, follows: false) { return false }
+        switch PadRules.discover(model.discoverPlace, zone: zone, dx: dx, dy: dy) {
+        case .games:
+            return !model.moveInDiscover(dx: dx, dy: dy)
+        case .zone(.top):
+            focus.focus(Route.Level.discover.highlight)
+        case .zone(let next):
+            focus.clear()
+            focus.move(dx: 0, dy: -1, in: window, within: next)
+        case .leave:
+            focus.clear()
+        case .stay:
+            return false
+        }
+        return true
     }
 
     /// First step immediately, then a short pause, then fast repeat while held (PadRules.repeatPause).

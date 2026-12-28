@@ -1329,6 +1329,33 @@ enum L10n {
         "Thanks – noted on this Mac. Next time it starts with “Most compatible”; change it any time in its options.":
             "Danke – auf diesem Mac notiert. Nächstes Mal startet es mit „Am verträglichsten“; ändern kannst du das jederzeit in seinen Optionen.",
 
+        // Discover: what the stores have (DiscoverViews, DiscoverWords)
+        "Discover": "Entdecken",
+        "What the stores have for your Mac": "Was die Stores für deinen Mac haben",
+        "Today for your Mac": "Heute für deinen Mac",
+        "Shelves": "Regale",
+        "Deal": "Angebot",
+        "Deals": "Angebote",
+        "Popular": "Beliebt",
+        "New": "Neu",
+        "For free": "Gratis",
+        "For you": "Für dich",
+        "like %@": "ähnlich wie %@",
+        "until %@": "bis %@",
+        "Only on GeForce Now": "Nur über GeForce Now",
+        "Runs without Windows translation, says the store": "Läuft laut Store ohne Windows-Übersetzung",
+        "Others ran it on a Mac": "Lief bei anderen auf dem Mac",
+        "Runs on my Mac": "Läuft auf meinem Mac",
+        "Only games tested here, with fixes, or with a Mac version": "Nur Spiele, die getestet sind, mit Anpassungen laufen oder eine Mac-Version haben",
+        "Show in your library": "In der Bibliothek zeigen",
+        "Nothing for this Mac today": "Heute ist nichts für diesen Mac dabei",
+        "Nothing here right now": "Gerade ist hier nichts",
+        "Loading …": "Lädt …",
+        "The stores don't answer": "Die Stores antworten nicht",
+        "Couldn't reach %@": "%@ nicht erreichbar",
+        "%@ in the browser": "%@ im Browser",
+        "While a game runs, nothing is loaded here": "Während ein Spiel läuft, wird hier nichts geladen",
+
         // Library filters
         "Recently played": "Zuletzt gespielt",
         "Name": "Name",
@@ -1660,16 +1687,16 @@ enum L10n {
         "Presses what's highlighted – without a highlight, Home starts the game": "Drückt, was markiert ist – ohne Markierung startet die Startseite das Spiel",
         "Searches your library – while updates are open, shows their list": "Sucht in deiner Bibliothek – sind Updates offen, zeigt es deren Liste",
         "Back, one level up – like Esc": "Zurück, eine Ebene hoch – wie Esc",
-        "Opens the selected game's page": "Öffnet die Seite des gewählten Spiels",
+        "Opens the selected game's page – on a shelf in Discover, switches its filter": "Öffnet die Seite des gewählten Spiels – in einem Regal von Entdecken schaltet er den Filter",
         "Options for the selected game – held, its quick menu": "Optionen des gewählten Spiels – gehalten sein Schnellmenü",
-        "Goes to Home": "Geht zur Startseite",
-        "Goes to the library": "Geht zur Bibliothek",
+        "One section to the left – from Discover to the library, from there to Home": "Ein Bereich nach links – von Entdecken in die Bibliothek, von dort zur Startseite",
+        "One section to the right – from Home to the library, from there to Discover": "Ein Bereich nach rechts – von der Startseite in die Bibliothek, von dort zu Entdecken",
         "Works – both sticks held for 2 seconds in a game bring Nightforge's menu":
             "Funktioniert – beide Sticks 2 Sekunden gehalten bringen im Spiel Nightforges Menü",
-        "Jumps to the first game": "Springt zum ersten Spiel",
-        "Jumps to the last game": "Springt zum letzten Spiel",
-        "First game – in the library the shelf before": "Erstes Spiel – in der Bibliothek das Regal davor",
-        "Last game – in the library the next shelf": "Letztes Spiel – in der Bibliothek das nächste Regal",
+        "Jumps to the first game – in Discover the shelf before": "Springt zum ersten Spiel – in Entdecken zum Regal davor",
+        "Jumps to the last game – in Discover the next shelf": "Springt zum letzten Spiel – in Entdecken zum nächsten Regal",
+        "First game – in the library and in Discover the shelf before": "Erstes Spiel – in der Bibliothek und in Entdecken das Regal davor",
+        "Last game – in the library and in Discover the next shelf": "Letztes Spiel – in der Bibliothek und in Entdecken das nächste Regal",
         "Moves the selection": "Bewegt die Auswahl",
         "Moves the selection – on Home, up goes to the top bar": "Bewegt die Auswahl – auf der Startseite nach oben zur oberen Leiste",
         "Moves the selection – on Home, down goes to the game's buttons": "Bewegt die Auswahl – auf der Startseite nach unten zu den Knöpfen des Spiels",
@@ -1685,7 +1712,8 @@ enum L10n {
         "Controller as a mouse": "Controller als Maus",
         "Mouse speed": "Mausgeschwindigkeit",
         "In-game menu": "Menü im Spiel",
-        "Left and right through your games. %@ takes you to the library, %@ back.": "Links und rechts durch deine Spiele. Mit %@ in die Bibliothek, mit %@ zurück.",
+        "Left and right through your games. %@ takes you to the library and on to Discover, %@ back.":
+            "Links und rechts durch deine Spiele. Mit %@ in die Bibliothek und zu Entdecken, mit %@ zurück.",
         "Left and right go through your games. L opens the library.": "Mit ← und → durch deine Spiele. L öffnet die Bibliothek.",
         "%@ starts the game. Nightforge does the rest.": "%@ startet das Spiel. Den Rest macht Nightforge.",
         "Hold %@ and %@ for two seconds: continue, quit, go back.": "%@ und %@ zwei Sekunden halten: weiter, beenden, zurück.",
@@ -1719,10 +1747,10 @@ enum L10n {
         "Games whose anti-cheat needs Windows itself stream through GeForce Now – with your copy from Steam.":
             "Spiele, deren Anti-Cheat Windows selbst braucht, streamt Nightforge über GeForce Now – mit deinem Steam-Spiel.",
         "Your controller in Nightforge": "Dein Controller in Nightforge",
-        "The Options button opens a game's options, △ searches (or shows open updates), L1 and R1 go to Home and the library, ○ goes back one step. Every button: Settings › Controller.":
-            "Die Options-Taste öffnet die Optionen eines Spiels, △ sucht (oder zeigt offene Updates), L1 und R1 wechseln zwischen Startseite und Bibliothek, ○ geht einen Schritt zurück. Alle Tasten: Einstellungen › Controller.",
-        "The Menu button opens a game's options, Y searches (or shows open updates), LB and RB go to Home and the library, B goes back one step. Every button: Settings › Controller.":
-            "Die Menütaste öffnet die Optionen eines Spiels, Y sucht (oder zeigt offene Updates), LB und RB wechseln zwischen Startseite und Bibliothek, B geht einen Schritt zurück. Alle Tasten: Einstellungen › Controller.",
+        "The Options button opens a game's options, △ searches (or shows open updates), L1 and R1 go through Home, the library and Discover, ○ goes back one step. Every button: Settings › Controller.":
+            "Die Options-Taste öffnet die Optionen eines Spiels, △ sucht (oder zeigt offene Updates), L1 und R1 gehen durch Startseite, Bibliothek und Entdecken, ○ geht einen Schritt zurück. Alle Tasten: Einstellungen › Controller.",
+        "The Menu button opens a game's options, Y searches (or shows open updates), LB and RB go through Home, the library and Discover, B goes back one step. Every button: Settings › Controller.":
+            "Die Menütaste öffnet die Optionen eines Spiels, Y sucht (oder zeigt offene Updates), LB und RB gehen durch Startseite, Bibliothek und Entdecken, B geht einen Schritt zurück. Alle Tasten: Einstellungen › Controller.",
         "Nightforge's menu in a game": "Nightforges Menü im Spiel",
         "Screenshots in a game": "Bildschirmfotos im Spiel",
         "Needs a permission from macOS once, given with a mouse or trackpad.": "Braucht einmal die Erlaubnis von macOS, mit Maus oder Trackpad.",

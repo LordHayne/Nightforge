@@ -63,7 +63,7 @@ struct ConsoleShoulder: View {
 
 // MARK: - Header
 
-/// The strip at the top: the N and the name, Home and the library, and at the right what the clock and the batteries say.
+/// The strip at the top: the N and the name, the three sections, and at the right what the clock and the batteries say.
 /// Updates and downloads stand there only while there are any. Settings and power stand there faintly, whole with the
 /// pad's highlight (or the mouse); ⧉ has both in one press.
 struct ConsoleHeader: View {
@@ -91,12 +91,13 @@ struct ConsoleHeader: View {
                     .padding(.leading, m(26))
                     .accessibilityAddTraits(.isHeader)
                 HStack(spacing: m(34)) {
-                    // With a controller: L1 is always Home, R1 always the library, as at the desk (SectionSwitch). They give
+                    // With a controller: L1 one to the left, R1 one to the right, as at the desk (SectionSwitch). They give
                     // way to what asks for the player on the right.
                     let keys = model.controllerConnected && model.availableUpdate == nil && model.chargerWarning == nil
                     if keys { ConsoleShoulder(model.padSymbols.shoulders[0], metrics: m) }
                     tab(.home, L10n.t("Home")) { model.goHome() }
                     tab(.library, L10n.t("Library")) { model.goLibrary() }
+                    tab(.discover, L10n.t("Discover")) { model.goDiscover() }
                     if keys { ConsoleShoulder(model.padSymbols.shoulders[1], metrics: m) }
                 }
                 .padding(.leading, m(64))
@@ -135,7 +136,7 @@ struct ConsoleHeader: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])
-        .padFocus("top.\(level == .home ? "home" : "library")", cornerRadius: metrics(16), activate: action)
+        .padFocus(level.highlight, cornerRadius: metrics(16), activate: action)
         .padding(.horizontal, -metrics(ConsoleRingRoom.side))
         .padding(.vertical, -metrics(ConsoleRingRoom.above))
         .animation(.easeOut(duration: 0.2), value: on)
