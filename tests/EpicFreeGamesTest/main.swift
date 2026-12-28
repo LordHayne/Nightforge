@@ -104,7 +104,7 @@ struct EpicFreeGamesTest {
         // The real answer of 14.12.: the next one is a placeholder.
         if let data = try? Data(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("freeGamesPromotions-2026-12-14.json")),
            let real = (try? JSONSerialization.jsonObject(with: data)).flatMap({ EpicFreeGames.deals($0, now: now, german: true) }) {
-            check(EpicFreeGames.upcomingCard(real) == nil && EpicFreeGames.nextLine(real, secondCardShown: false)?.label == "ein Überraschungsspiel", "real answer: the surprise stays a line")
+            check(EpicFreeGames.upcomingCard(real) == nil && EpicFreeGames.nextLine(real, secondCardShown: false)?.label == L10n.t("a surprise game"), "real answer: the surprise stays a line")
         } else { check(false, "fixture not read") }
 
         // The date in the app's language.
@@ -176,7 +176,7 @@ struct EpicFreeGamesTest {
         check(free?.page?.absoluteString == "https://store.epicgames.com/de/p/skull-and-bones--deluxe-edition", "real: store page: \(String(describing: free?.page))")
         check(free?.image?.lastPathComponent.hasPrefix("EGST_StorePortrait") == true, "real: tall cover")
         let surprise = deals.next.first
-        check(surprise?.page == nil && surprise?.label == "ein Überraschungsspiel", "real: the placeholder is a surprise game, no link: \(String(describing: surprise?.label))")
+        check(surprise?.page == nil && surprise?.label == L10n.t("a surprise game"), "real: the placeholder is a surprise game, no link: \(String(describing: surprise?.label))")
         check(surprise?.start == EpicFreeGames.date("2026-12-17T16:00:00.000Z"), "real: starts 17.12.")
         // The same answer a minute before the second window: still one next; after the first ends: the placeholder is free but has no page, so no card.
         check(EpicFreeGames.deals(json, now: EpicFreeGames.date("2026-12-17T16:00:00.000Z")!, german: true)?.now.isEmpty == true, "real: after the first window nothing is offered as a game")

@@ -1,6 +1,7 @@
 // Checks PadFocus: entering, moving by position, adjusting, and staying in its own window:
 // tests/PadFocusTest/run.sh
 import AppKit
+import Combine
 import SwiftUI
 
 @main
@@ -65,8 +66,22 @@ struct PadFocusTest {
         focus.focus("top.left")
         focus.dropLost()
         check(focus.stands(in: window) && !focus.stands(in: other) && !focus.stands(in: nil), "one in its window stays, and stands only there")
+        // SwiftUI takes a window's views down and calls this in the middle of it: nothing may be published in there, or macOS 26
+        // ends the app (GitHub's run of 28.12.2026).
+        var told = 0
+        let listener = focus.objectWillChange.sink { told += 1 }
         focus.unregister("top.left", view: views[0])
-        check(focus.focused == nil, "a control that goes away takes the highlight with it")
+        check(told == 0 && focus.focusedItem(in: window) == nil && !focus.stands(in: window), "a control that goes away: nothing is told yet, the highlight stands nowhere")
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        check(focus.focused == nil && told == 1, "… and a moment later it takes the highlight with it")
+        // Put somewhere meanwhile, on a control that is still to come too: it stays there.
+        focus.focus("options")
+        focus.unregister("options", view: views.first { focus.focusedItem(in: window)?.view === $0 }!)
+        focus.focus("to.come")
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        check(focus.focused == "to.come", "the highlight already put elsewhere stays: \(focus.focused ?? "nil")")
+        listener.cancel()
+        focus.clear()
 
         // A dialog: the highlight starts on its default answer (Keep), not on the × at the top.
         let dialog = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 240), styleMask: [.titled], backing: .buffered, defer: false)
@@ -103,6 +118,7 @@ struct PadFocusTest {
         levels()
 
         following()
+        goingAway()
         print(failures == 0 ? "✓ PadFocus" : "\(failures) failed")
         exit(failures == 0 ? 0 : 1)
     }
@@ -310,4 +326,38 @@ extension PadFocusTest {
 
 final class FlippedView: NSView {
     override var isFlipped: Bool { true }
+}
+
+extension PadFocusTest {
+    /// A window's views go with the highlight still on a control among them that watches it, as a dialog's button does.
+    @MainActor static func goingAway() {
+        struct Dialog: View {
+            var body: some View {
+                Button("Play") {}.padFocus("dialog.play", preferred: true, activate: {}).frame(width: 300, height: 200)
+            }
+        }
+        let focus = PadFocus.shared
+        focus.clear()
+        let window = NSWindow(contentRect: NSRect(x: -6_000, y: -6_000, width: 300, height: 200), styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        var told = 0
+        weak var gone: NSView?
+        var listener: AnyCancellable?
+        autoreleasepool {
+            let content = NSHostingView(rootView: Dialog())
+            window.contentView = content
+            window.orderFrontRegardless()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+            check(focus.move(dx: 0, dy: 1, in: window) && focus.focused == "dialog.play", "the highlight stands in the window that goes: \(focus.focused ?? "nil")")
+            RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+            gone = content
+            listener = focus.objectWillChange.sink { if Thread.callStackSymbols.contains(where: { $0.contains("dismantleNSView") }) { told += 1 } }
+            window.orderOut(nil)
+            window.contentView = nil
+        }
+        for _ in 0..<40 where gone != nil || focus.focused != nil { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+        check(gone == nil, "its views are really gone")
+        check(told == 0 && focus.focused == nil, "a window taken down under the highlight: told \(told) times in the middle of it, left on \(focus.focused ?? "nothing")")
+        listener?.cancel()
+    }
 }
