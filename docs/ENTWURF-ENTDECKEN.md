@@ -1,6 +1,6 @@
 # Entwurf: der Tab „Entdecken“
 
-Stand 28.12.2026. Drei Varianten zur Wahl, gebaut ist noch nichts. Zum Durchklicken:
+Stand 28.12.2026. **Thomas hat C „Heute“ gewählt (28.12.).** Drei Varianten standen zur Wahl. Zum Durchklicken:
 [`docs/entwuerfe/entdecken/index.html`](entwuerfe/entdecken/index.html), eine Datei ohne Netz. Oben
 schalten A, B und C um, Pfeiltasten bewegen den Fokus. Bilder, Titel und Preise sind erfunden.
 Woher die Daten kämen, steht in [`docs/recherche/entdecken.md`](recherche/entdecken.md).

@@ -5815,7 +5815,7 @@ pixelgleich mit vorher, außer den Korrekturen unten. In der echten App prüfen:
       standen als laufend in unserer Liste. Vor dem Tab die Liste ausbauen; die Angaben aus Highballs Liste (ROADMAP, „Öffentliche Liste geprüfter Spiele“) könnten als eigene, so benannte Stufe helfen.
     - [ ] Andere Regionen als `DE` sind nicht live geprüft.
     - [ ] Datenschutztexte (Seite, README, App) nennen beim Einhängen die neuen Abfragen: Steam, Epic und GOG, ohne Konto, mit Region und Sprache.
-  - **Entdecken: Oberfläche** (Entwurf 28.12., `docs/ENTWURF-ENTDECKEN.md`, wartet auf Thomas' Wahl):
+  - **Entdecken: Oberfläche** (Entwurf 28.12., `docs/ENTWURF-ENTDECKEN.md`, Thomas wählte C „Heute“):
     - [ ] L1/R1 schrittweise durch drei Tabs. Heute fest: L1 Startseite, R1 Bibliothek (`InputRouter.swift`); `Tour.swift` und `PadDrawing.swift` ziehen mit.
     - [ ] Je Spiel einen Mittelpunkt für den Bildausschnitt bestimmen (A und C), die Querbilder sind etwa 3:1. Rabatt auf Covern unten links.
     - [ ] „Heute“ (C) braucht feste Regeln je Fach; ein Fach ohne passendes Spiel fällt an dem Tag weg.

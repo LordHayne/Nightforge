@@ -410,7 +410,8 @@ bei Epic-Spielständen nach einem Umzug. Von 30 Fragen an Thomas sind 20 entschi
         Steam und Epic für Gratis zum Behalten. Epics Store antwortet sonst mit 403 (Cloudflare), GOG nennt sein Gratisspiel nicht; dort bleibt der Browser.
         In der App ist nichts davon zu sehen. Belege: `docs/recherche/entdecken.md`, Abschnitt 0.
       - [x] Drei Entwürfe gezeichnet (28.12., `docs/ENTWURF-ENTDECKEN.md`, `docs/entwuerfe/entdecken/index.html`): A „Bühne“, B „Kacheln“, C „Heute“. Empfehlung: C.
-      - [ ] (Thomas) Eine Variante wählen. Danach die Oberfläche bauen. Offene Punkte: `docs/TODO.md`, „Entdecken: Datenschicht“ und „Entdecken: Oberfläche“.
+      - [x] Thomas wählte C „Heute“ (28.12.).
+      - [ ] Oberfläche bauen (`claude/entdecken-ui-05`). Offene Punkte: `docs/TODO.md`, „Entdecken: Datenschicht“ und „Entdecken: Oberfläche“.
 - [ ] (später) EA app für Sims 4, Mass Effect und Dead Space. Die Sportspiele und Battlefield bleiben gesperrt (Javelin).
 
 ### Daneben, mit Fristen
