@@ -5811,6 +5811,12 @@ pixelgleich mit vorher, außer den Korrekturen unten. In der echten App prüfen:
     - [ ] Epic-Spiele bekommen nur die Anti-Cheat-Liste, noch kein Profil: dafür braucht `ProfileStore` einen Zugriff nach Namespace.
     - [ ] Die Karte auf der Startseite (`EpicFreeModel`) und „Entdecken“ holen Epics Gratisspiele getrennt, beide höchstens alle 6 h. Beim Einhängen zusammenlegen.
     - [ ] Andere Regionen als `DE` sind nicht live geprüft.
+    - [ ] Datenschutztexte (Seite, README, App) nennen beim Einhängen die neuen Abfragen: Steam, Epic und GOG, ohne Konto, mit Region und Sprache.
+  - **Entdecken: Oberfläche** (Entwurf 28.12., `docs/ENTWURF-ENTDECKEN.md`, wartet auf Thomas' Wahl):
+    - [ ] L1/R1 schrittweise durch drei Tabs. Heute fest: L1 Startseite, R1 Bibliothek (`InputRouter.swift`); `Tour.swift` und `PadDrawing.swift` ziehen mit.
+    - [ ] Je Spiel einen Mittelpunkt für den Bildausschnitt bestimmen (A und C), die Querbilder sind etwa 3:1. Rabatt auf Covern unten links.
+    - [ ] „Heute“ (C) braucht feste Regeln je Fach; ein Fach ohne passendes Spiel fällt an dem Tag weg.
+    - [ ] Vorher Hydroneer in die eigene Liste eintragen (Testrunde, rund 60 Bilder), sonst heißt es dort „Noch nicht getestet“.
 
 - **Mehr Infos pro Spiel („Über das Spiel“)** (Wunsch des Nutzers, 31.10.: „kurze Spielbeschreibung usw.“).
   Recherche und Entwurf mit Bildern liegen in `docs/ENTWURF-SPIELINFOS.md` (Branch `claude/game-metadata-a2cee0`).
