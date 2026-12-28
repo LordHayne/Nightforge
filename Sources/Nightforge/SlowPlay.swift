@@ -116,9 +116,10 @@ enum SlowPlay {
 }
 
 /// Tessellation held to a low factor, for a game that crawled on D3DMetal (wrapper/d3dmetal-tessellation.m): a minute under
-/// `SlowPlay.crawl`, the rule every remedy goes by, and here only one the GPU was slow in, not one of building shaders. From its next start there on, without a question or a switch; the surfaces
-/// get coarser, and a game that uses no tessellation – most of them – looks and runs as before. Never for a game with an
-/// anti-cheat: such a game writes no line this could learn from, and its start gets no permit (PlayPermit).
+/// `SlowPlay.crawl`, the rule every remedy goes by, and here only one the GPU was slow in, not one of building shaders.
+/// From its next start there on, without a question or a switch; the surfaces get coarser, and a game that uses no
+/// tessellation – most of them – looks and runs as before. Never for a game with an anti-cheat: such a game writes no line
+/// this could learn from, and its start gets no permit (PlayPermit).
 ///
 /// It stays: a session that then keeps up says nothing of how it would go without. Another Mac starts over, and so does the
 /// player's own start over of the game (LibraryModel.beginAnew).

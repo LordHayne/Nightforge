@@ -681,11 +681,16 @@ struct StartingValuesTest {
                 check(rank(below, key) >= 0 && rank(below, key) <= rank(above, key), "a lighter step never sets \(key) higher than the one before it")
             }
             check(below.values["TesselationQuality"] == "Low" && below.values["PresetQuality"] == "Custom", "tessellation is Low in every step")
-            check(below.values["ScalerQuality"] == "Performance", "the resolution goes first: every step below the measured one has it lower")
+            if (below.mac?.gpuCores ?? 0) >= 30 {
+                check(below.values == entrySetting.values, "a large GPU of an older generation: the measured values")
+            } else {
+                check(below.values["ScalerQuality"] == "Performance", "the resolution goes first: every step for a smaller Mac has it lower")
+            }
             if (below.mac?.memoryGB ?? 0) <= 16 { check(rank(below, "TextureQuality") <= 1, "16 GB or less: the textures come down, too") }
         }
         for (name, mac, light, textures) in [
-            ("M5 Max", Mac(chip: 5, gpuCores: 40, memoryGB: 48), "Ultra", "Ultra"), ("M4 Pro", Mac(chip: 4, gpuCores: 20, memoryGB: 24), "Ultra", "Ultra"),
+            ("M5 Max", Mac(chip: 5, gpuCores: 40, memoryGB: 48), "Ultra", "Ultra"), ("M4 Max", Mac(chip: 4, gpuCores: 40, memoryGB: 48), "Ultra", "Ultra"),
+            ("M3 Max", Mac(chip: 3, gpuCores: 30, memoryGB: 36), "Ultra", "Ultra"), ("M4 Pro", Mac(chip: 4, gpuCores: 20, memoryGB: 24), "Ultra", "Ultra"),
             ("M1 Max", Mac(chip: 1, gpuCores: 32, memoryGB: 32), "Ultra", "Ultra"), ("M3 Pro", Mac(chip: 3, gpuCores: 18, memoryGB: 18), "Medium", "High"),
             ("M1 Pro", Mac(chip: 1, gpuCores: 14, memoryGB: 16), "Medium", "Medium"), ("M2 Pro", Mac(chip: 2, gpuCores: 19, memoryGB: 32), "Medium", "Medium"),
             ("M5", Mac(chip: 5, gpuCores: 10, memoryGB: 32), "Low", "Medium"), ("M4 with 8 cores", Mac(chip: 4, gpuCores: 8, memoryGB: 16), "Low", "Low"),
@@ -695,7 +700,7 @@ struct StartingValuesTest {
             world.start(settings, mac: mac)
             let text = world.text ?? ""
             check(StartingValues.value(of: "LightingQuality", section: "Settings", in: text) == light && StartingValues.value(of: "TextureQuality", section: "Settings", in: text) == textures
-                  && StartingValues.value(of: "ScalerQuality", section: "Settings", in: text) == (name == "M5 Max" ? "Balanced" : "Performance"), "\(name): \(text)")
+                  && StartingValues.value(of: "ScalerQuality", section: "Settings", in: text) == (["M5 Max", "M4 Max", "M3 Max"].contains(name) ? "Balanced" : "Performance"), "\(name): \(text)")
             world.start(settings, mac: m5Pro)
             check(world.text == text, "\(name): and that was its one time, on a larger Mac later, too")
         }

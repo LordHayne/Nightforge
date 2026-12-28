@@ -552,12 +552,13 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
   - [ ] (ansehen) **Startwerte je Chipklasse** (Thomas 27.12. 21:41: „Dafür sollte die Automatik ja sein: Chip erkennen und Einstellungen anpassen.“; gebaut 28.12., `claude/tess-chip-05`, für nach 0.4.0):
     - [x] Mehrere Stufen für dieselbe Datei: Es gilt die erste passende, einmal, die größte steht vorn (`StartingValues.step(among:)`). `build-profiles.py` lehnt eine Stufe ab, die nie drankäme.
           0.3.x übergeht den Spielordner ganz, 0.4.0 sieht nur die erste Stufe an, also die gemessene. Beide kommen mit der neuen Liste zurecht.
-    - [x] God of War, sieben Einträge in `profiles/mac.json`, alle bis 1920×1080, Tessellation überall „Low“, darunter überall TAA „Performance“. Gemessen ist nur die erste Zeile, die anderen tragen `"estimated": true`, und das Protokoll sagt es:
+    - [x] God of War, acht Einträge in `profiles/mac.json`, alle bis 1920×1080, Tessellation überall „Low“, TAA „Performance“, wo nichts anderes steht. Gemessen ist nur die erste Zeile, die anderen tragen `"estimated": true`, und das Protokoll sagt es:
 
           | ab Chip / Kerne / GB | trifft etwa | Licht, Schatten, Spiegelungen | Texturen |
           |---|---|---|---|
           | M5 / 16 / 24 (gemessen) | M5 Pro, M5 Max | Ultra, TAA „Balanced“ | Ultra |
-          | M4 / 16 / 24 und M1 / 24 / 24 | M4 Pro, ältere Max | Ultra | Ultra |
+          | M3 / 30 / 36 | M3 Max, M4 Max | Ultra, TAA „Balanced“ | Ultra |
+          | M4 / 16 / 24 und M1 / 24 / 24 | M4 Pro, M1 Max, M2 Max | Ultra | Ultra |
           | M3 / 14 / 18 | M3 Pro | Medium | High |
           | M1 / 14 / 16 | M1 Pro, M2 Pro | Medium | Medium |
           | M3 / 10 / 16 | M3, M4, M5 | Low | Medium |
