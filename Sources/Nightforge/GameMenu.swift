@@ -5,7 +5,7 @@ import AppKit
 /// in `GameMenu.actions`, its title and symbol, and what it does in `LibraryModel.perform`.
 enum GameAction: String, CaseIterable {
     case geforceNow, switchToGame, play, download, resumeDownload, addForFree, storePage, tryAnyway
-    case addLater, removeLater, pin, unpin, removeFromHome, move, reveal, hide, unhide
+    case addLater, removeLater, pin, unpin, removeFromHome, rate, move, reveal, hide, unhide
     case addShortcut, showShortcut, uninstall, cancelDownload
 
     func title(_ game: Game) -> String {
@@ -25,6 +25,7 @@ enum GameAction: String, CaseIterable {
         case .pin: return L10n.t("Pin to Home")
         case .unpin: return L10n.t("Unpin from Home")
         case .removeFromHome: return L10n.t("Remove from Home")
+        case .rate: return L10n.t("Rate …")
         case .move: return L10n.t("Move to …")
         case .reveal: return L10n.t("Show Game Folder in Finder")
         case .hide: return L10n.t("Hide from Library")
@@ -49,6 +50,7 @@ enum GameAction: String, CaseIterable {
         case .pin: return "pin"
         case .unpin: return "pin.slash"
         case .removeFromHome: return "minus.circle"
+        case .rate: return "hand.thumbsup"
         case .move: return "externaldrive"
         case .reveal: return "folder"
         case .hide: return "eye.slash"
@@ -78,6 +80,8 @@ enum GameMenu {
         /// and pinning it is what the library offers.
         var onHome = false
         var hidden = false
+        /// Played, and not running now: how it ran can be said.
+        var canRate = false
         var canMove = false
         var canUninstall = false
         /// A shortcut in Applications is there (`hasShortcut`), or one can be made (an installed game).
@@ -124,6 +128,7 @@ enum GameMenu {
         } else if state.canPin {
             list.append(.pin)
         }
+        if state.canRate { list.append(.rate) }
         if state.canMove { list.append(.move) }
         if game.hasFolder, !state.onSofa { list.append(.reveal) }
         if game.install != .inStore { list.append(state.hidden ? .unhide : .hide) }
@@ -164,8 +169,13 @@ extension LibraryModel {
         GameMenu.State(running: isRunning(game), busy: launchingID == game.id || uninstallingID == game.id || sizingID == game.id,
                        later: isLater(game), canMarkLater: canMarkLater(game),
                        pinned: isPinned(game), canPin: canPin(game), onHome: route == .home && isOnHome(game), hidden: isHidden(game),
-                       canMove: canMove(game), canUninstall: canUninstall(game),
+                       canRate: canRate(game), canMove: canMove(game), canUninstall: canUninstall(game),
                        hasShortcut: game.isInstalled && GameShortcut.exists(for: game), onSofa: consoleMode)
+    }
+
+    /// "How did it run?" makes sense: it's here and has been played, by Steam's word or the player's.
+    private func canRate(_ game: Game) -> Bool {
+        game.isInstalled && !isRunning(game) && launchingID != game.id && (game.lastPlayed != nil || GameRatings.load(game.gameID) != nil)
     }
 
     func menuActions(for game: Game) -> [GameAction] { GameMenu.actions(for: game, menuState(for: game)) }
@@ -217,6 +227,7 @@ extension LibraryModel {
         case .addLater, .removeLater: toggleLater(game)
         case .pin, .unpin: togglePinned(game)
         case .removeFromHome: removeFromHome(game)
+        case .rate: ratingGame = game
         case .move: requestMove(game)
         case .hide, .unhide: toggleHidden(game)
         case .addShortcut: addShortcut(for: game)

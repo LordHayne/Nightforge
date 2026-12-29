@@ -160,8 +160,8 @@ Ab 01:01 fiel God of War von 60 auf 28 bis 54 Bilder je Minute (Kampf gegen Thor
       zu setzen brauchte `sudo`: nicht eingebaut, nur notiert.
 - [x] **Eine Minute unter 15 Bildern reicht jetzt als „zu langsam“** (`SlowPlay.crawled`, entschieden von Heinzel, 27.12.). Heute hätte die alte Regel nichts gemerkt: Sie brauchte drei Minuten und zählte die 10-Sekunden-Zeilen der ersten
       zwei Minuten gar nicht. Das Protokoll liegt als `god-of-war-1227.log` bei den Tests. Weiter ohne Wirkung, solange kein Profil leichtere Werte nennt.
-- [ ] (wartet auf Thomas) Nach einer langsamen Sitzung einmal fragen, ob es eine Stufe tiefer gehen soll, wenn der Spieler selbst gewählt hat. Steckt seit dem 29.12. im Entwurf
-      `docs/ENTWURF-WIE-LIEF-ES.md`, damit es bei einer Frage bleibt.
+- [ ] Nach einer langsamen Sitzung einmal fragen, ob es eine Stufe tiefer gehen soll, wenn der Spieler selbst gewählt hat. Die Frage ist gezeichnet, ihr Platz im Blatt steht
+      (`docs/ENTWURF-WIE-LIEF-ES.md`, Grund 2); zu bauen zusammen mit der leichteren Stufe im Profil.
 
 - [ ] (ansehen) **Belegt: D3DMetal 3.0 sagt den Spielen Falsches über den Grafikspeicher.** Eigene Probe in einem Wegwerf-Prefix, Mac mit 24 GB: Budget 36,4 GB (Metals
       Arbeitsmenge doppelt gezählt), der Verbrauch ist auf 32 Bit abgeschnitten und beginnt alle 4 GB wieder bei 0. God of War rechnet jedes Bild
@@ -5779,10 +5779,14 @@ Fünf Stücke, alle nach 0.4.0. Die ersten vier für 0.4.x, das letzte für 0.5.
   halb geladenes Update ein Spiel ohne Netz? Folgt Steam dem neuen Wert? Geladen wird nur, solange Nightforge offen ist.
 - [ ] (später) **Startwerte für mehr Spiele** (`iniSettings` mit `"once"` in `profiles/mac.json`, `StartingValues.swift`). Grafikwerte haben bisher God of War Ragnarök und The Last Caretaker. Als Nächstes Spiele
   auf Unreal, deren Einstellungsdatei `GameResolution.swift` schon findet. Je Spiel eine Messung am Netzteil, nie über eine Wahl des Spielers, im Zweifel nichts schreiben.
-- [ ] (wartet auf Thomas) **„Wie lief es?“ nur, wenn es einen Grund gibt** (`SessionSummarySheet`, heute nach jeder Runde ab einer Minute, auch bei bewerteten Spielen). Entwurf mit Bild vom 29.12.:
-  `docs/ENTWURF-WIE-LIEF-ES.md`. Zur Wahl steht, was nach einer gewöhnlichen Runde kommt: A das Blatt ohne Frage oder B nur eine Zeile, die von allein geht (Empfehlung). In beiden gibt es
-  höchstens eine Frage: nach einem Absturz, nach einer zu langsamen Runde mit selbst gewählter Grafik (das ist die Frage „eine Stufe tiefer“ aus dem Abschnitt God of War) oder beim ersten Mal.
-  Bewerten geht dann auch auf der Spielseite unter „Mehr“. Vor dem Bau nötig: die langsame Runde an ihrem Ende lesen statt beim nächsten Start, und wenigstens ein Profil mit leichterer Stufe.
+- [x] **„Wie lief es?“ nur, wenn es einen Grund gibt** (Thomas 29.12.: B, „nur eine Zeile“; gebaut auf `claude/abends-spielen-05`, nur mit Tests und gezeichneten Bildern geprüft). Nach einer
+  gewöhnlichen Runde steht unten „57 Min. gespielt · Spielstand gesichert“ und geht nach fünf Sekunden von allein. Das Blatt kommt nur noch mit einer Frage, beim ersten Mal oder nach einem Absturz,
+  oder wenn der Spielstand nicht hochkam. Bewerten geht jederzeit unter „Mehr“, „Bewerten …“. Regeln und Stellen im Code: `docs/ENTWURF-WIE-LIEF-ES.md`. Reihen `ModelFlowsTest`,
+  `TextScaleRenderTest`, `ConsoleRenderTest`, `GameMenuTest`.
+  - [ ] (ansehen) In einer echten Runde: Zeile nach dem Vorhang, das grüne Zeichen von Steam, am Fernseher lesbar, mit dem Controller „Bewerten …“ öffnen.
+  - [ ] (ansehen) Ob ein Spiel, das erst beim eigenen Beenden abstürzt, die Frage nach dem Absturz auslöst. Dann braucht es dafür eine Regel.
+  - [ ] Die dritte Frage, nach einer zu langsamen Runde mit selbst gewählter Grafik, zusammen mit dem ersten Profil mit leichterer Stufe (God of War Ragnarök): Runde an ihrem Ende lesen statt beim
+    nächsten Start, und „Ja, ändern“ darf die Werte des Spielers überschreiben, mit Kopie.
 - [x] **Vorbereitung nach dem Download nachholen** (29.12., `claude/abends-spielen-05`, nur mit Tests geprüft, in keinem echten Download gelaufen): Endet ein Download, während ein Spiel läuft oder startet oder
   eines umzieht, wartet die Einrichtung in `PrepareQueue.swift`, bis der Mac eine Minute frei war (vier Blicke im Abstand von 15 s), dann eins nach dem anderen. Eine Minute, weil sie in den gemeinsamen
   Windows-Ordner schreibt und nach einem Spiel oft gleich das nächste kommt. Startet der Spieler es vorher selbst, richtet dieser Start es ein wie bisher. Inzwischen deinstallierte Spiele fallen heraus.

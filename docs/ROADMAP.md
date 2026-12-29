@@ -385,7 +385,8 @@ bei Epic-Spielständen nach einem Umzug. Von 30 Fragen an Thomas sind 20 entschi
       0.4.0; Begründung und Abgleich in `docs/recherche/video-startklar.md`, Einzelheiten in `docs/TODO.md`, „Abends gleich spielen“:
       - [ ] Updates sind fertig, bevor man sich hinsetzt: Hintergrund-Updates ab Werk an, sobald der Live-Test (`docs/LIVETEST-0.4.md`, A6 und A6b) bestanden ist.
       - [ ] Gute Grafikwerte ab dem ersten Start für mehr Spiele, laufend: je Spiel eine Messung, neue Werte kommen über die signierte Liste.
-      - [ ] „Wie lief es?“ nur beim ersten Mal, nach einer zu langsamen Runde oder einem Absturz. Entwurf mit Bild da (29.12., `docs/ENTWURF-WIE-LIEF-ES.md`), Thomas wählt A oder B.
+      - [x] „Wie lief es?“ nur beim ersten Mal oder nach einem Absturz, sonst eine Zeile, die von allein geht (Thomas 29.12.: B; gebaut am 29.12., `claude/abends-spielen-05`, noch in keiner
+        echten Runde gesehen). Die Frage nach einer zu langsamen Runde kommt mit dem ersten Profil, das eine leichtere Stufe kennt (`docs/ENTWURF-WIE-LIEF-ES.md`).
       - [x] Die Vorbereitung nach dem Download nachholen, wenn dabei gerade ein Spiel lief (29.12., `claude/abends-spielen-05`, mit Tests, noch nicht mit einem echten Download).
       Nicht gebaut werden drei feste Plätze auf der Startseite, ein zweiter Status je Spiel und ein Teststart mit Rückfrage.
 

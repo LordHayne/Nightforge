@@ -104,6 +104,33 @@ let levels: [(name: String, scale: CGFloat)] = [
     }
 }
 
+/// What a session leaves to say (AfterPlay): the sheet with each of its questions, "Rate …", and the line at the bottom.
+@MainActor func afterPlay() async {
+    let model = LibraryModel()
+    ModelWorld.steamGame(70, "Nordlicht")
+    await ModelWorld.scan(model)
+    guard let game = model.allGames.first(where: { $0.name == "Nordlicht" }) else { check(false, "a game for the sheets"); return }
+    GameRatings.save(GameRating(good: false, issues: [.stutters, .sound]), for: game.gameID)
+    let wide = CGSize(width: 830, height: 640)
+    for level in levels {
+        for (name, question) in [("abgestuerzt", AfterPlay.Question.crashed), ("erste-runde", .firstRound), ("ohne-frage", nil)] {
+            let summary = SessionSummary(game: game, minutes: 57, totalBefore: 690, question: question)
+            let result = await draw(SessionSummarySheet(summary: summary).environmentObject(model), scale: level.scale, dialog: true, picture: "runde-\(name)-\(level.name)")
+            checkFits(result, "\(name) at \(level.name)")
+            check((result.controls["session.change"] != nil) == (question == .crashed) && (result.controls["session.good"] != nil) == (question == .firstRound),
+                  "\(name): one question at most: \(result.controls.keys.sorted())")
+        }
+        let rate = await draw(RateSheet(game: game).environmentObject(model), scale: level.scale, dialog: true, picture: "bewerten-\(level.name)")
+        checkFits(rate, "rate at \(level.name)")
+        for (name, save, long) in [("laeuft", CloudSaves.State.syncing, false), ("gesichert", .synced, false), ("hintergrund", .syncing, true), ("hier", .noCloud, false)] {
+            let line = AfterPlay.line(minutes: 57, save: save, tookLong: long)
+            Toasts.shared.show(line.played, note: line.save, stays: true)
+            _ = await draw(ToastHost(), scale: level.scale, dialog: false, picture: "zeile-\(name)-\(level.name)", size: level.scale > 1.3 ? screen : wide)
+            Toasts.shared.dismiss()
+        }
+    }
+}
+
 /// The switch grows with the text (a fixed 46 × 26 pt looked tiny beside a TV's 1.6-fold type), and Settings'
 /// choices (Language, After Launch) become a row of pad-reachable buttons on a TV, a pop-up menu on a Mac.
 @MainActor func controlSizes() async {
@@ -183,6 +210,7 @@ let levels: [(name: String, scale: CGFloat)] = [
         await settings()
         await controlSizes()
         await powerSheet()
+        await afterPlay()
         await library()
         await MainActor.run {
             if failures == 0 { print("✓ Text sizes 1 – 1.6 at 1080p: nothing past its dialog") } else { print("✗ \(failures) failures") }

@@ -143,7 +143,8 @@ struct GameMenuTest {
               "a pinned game on Home: the same one entry: \(list(installed, onHome))")
         var everything = usual
         everything.canMove = true
-        check(list(installed, everything) == [.play, .addLater, .pin, .move, .reveal, .hide, .addShortcut, .uninstall], "the order: \(list(installed, everything))")
+        everything.canRate = true
+        check(list(installed, everything) == [.play, .addLater, .pin, .rate, .move, .reveal, .hide, .addShortcut, .uninstall], "the order: \(list(installed, everything))")
 
         var linked = usual
         linked.hasShortcut = true

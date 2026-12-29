@@ -75,6 +75,7 @@ struct LibraryView: View {
 
             // Not for the pad: what a message offers is also where it belongs (Home, the library, the downloads).
             ToastHost()
+                .environment(\.consoleMetrics, model.consoleSurface ? metrics : nil)
                 .padReachable(false)
         }
         .onGeometryChange(for: CGSize.self) { $0.size } action: { window = $0 }
@@ -179,6 +180,9 @@ struct LibraryView: View {
         }
         .sheet(item: $model.sessionSummary) { summary in
             SessionSummarySheet(summary: summary)
+        }
+        .sheet(item: $model.ratingGame) { game in
+            RateSheet(game: game)
         }
         .sheet(item: $model.failedLaunch) { failed in
             FailedLaunchSheet(failed: failed)

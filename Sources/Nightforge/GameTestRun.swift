@@ -221,7 +221,7 @@ final class GameTestRun {
         let helper = UnityDialog.enabled  // on unless switched off
         var startWindowSince: Date?
         var logLooked = Date()
-        model.sessionSummary = nil  // "Welcome back" for the game before, set once its curtain had gone
+        model.endAfterPlay()  // what the game before left to say, once its curtain had gone
         (hungLooks, hungAt) = ([], nil)
         let load = GameTest.Load.now
         model.launch(game)
@@ -679,8 +679,8 @@ final class GameTestRun {
         }
         if model.launchingID != nil { model.callOffLaunch() }
         if GameOverlay.isOpen { GameOverlay.close() }
-        try? await Task.sleep(for: .seconds(2))  // "Welcome back" comes once the curtain is gone
-        model.sessionSummary = nil
+        try? await Task.sleep(for: .seconds(2))  // what it leaves to say comes once the curtain is gone
+        model.endAfterPlay()
         if model.failedLaunch?.game.id == game.id { model.failedLaunch = nil }
         model.errorMessage = nil
     }
