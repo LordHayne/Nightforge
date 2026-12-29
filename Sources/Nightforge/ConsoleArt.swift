@@ -123,19 +123,28 @@ actor ConsoleArtStore {
 }
 
 /// The game's picture behind Home and the library in console mode. It follows the selection once that rests for a moment,
-/// so going quickly through the covers doesn't fade a picture for each; the new one is ready before the old one goes.
+/// so going quickly through the covers doesn't fade a picture for each. The new one is ready before the old one goes and
+/// fades in over it, which stays whole until then; a game without a picture fades to the night. Never more than these two:
+/// a game chosen while one still fades in waits for it.
 struct ConsoleBackdrop: View {
     let game: Game?
     let place: ConsoleArt.Place
     let metrics: ConsoleMetrics
     @Environment(\.consoleArrived) private var arrived
     @Environment(\.reduceMotion) private var reduceMotion
-    @State private var shown: Shown?
+    /// Over the night, the bottom first: what stands, and while the next one fades in, that one over it.
+    @State private var layers: [Shown] = []
+    /// How many there have been, to tell them apart.
+    @State private var count = 0
 
-    private struct Shown: Equatable {
-        let id: String
-        let picture: CGImage
-        static func == (a: Shown, b: Shown) -> Bool { a.id == b.id }
+    /// A picture, or the night for a game without one.
+    private struct Shown: Identifiable {
+        /// The game, page and shape it's made for: the same doesn't fade in again.
+        let key: String
+        let picture: CGImage?
+        /// How long it takes to come, in seconds.
+        let fade: Double
+        let id: Int
     }
 
     private struct Wanted: Equatable {
@@ -145,14 +154,22 @@ struct ConsoleBackdrop: View {
     }
 
     var body: some View {
+        // What comes fades itself in; what it covers is taken out afterwards, outside any animation. Taken out inside one,
+        // SwiftUI drew the old picture behind the night, so it was gone from one frame to the next (29.12.2026), or kept
+        // it as a third while the next one came.
         ZStack {
             Theme.night
-            if let shown {
-                Image(decorative: shown.picture, scale: 1)
-                    .resizable()
-                    .scaledToFill()
-                    .id(shown.id)
-                    .transition(.opacity)
+            ForEach(layers) { shown in
+                FadeIn(duration: shown.fade) {
+                    if let picture = shown.picture {
+                        Image(decorative: picture, scale: 1).resizable().scaledToFill()
+                    } else {
+                        Theme.night
+                    }
+                } done: {
+                    // All in: what's under it is out of sight and goes. A night that has come goes too, it's there anyway.
+                    layers.removeAll { $0.id < shown.id || $0.id == shown.id && shown.picture == nil }
+                }
             }
         }
         .scaleEffect(arrived || reduceMotion ? 1 : 1.03)
@@ -161,21 +178,44 @@ struct ConsoleBackdrop: View {
         .allowsHitTesting(false)
         .accessibilityHidden(true)
         .task(id: Wanted(game: game?.id, place: place, size: metrics.size)) {
-            if shown != nil { try? await Task.sleep(for: .milliseconds(140)) }
+            if !layers.isEmpty { try? await Task.sleep(for: .milliseconds(140)) }
             guard !Task.isCancelled else { return }
-            guard let game else { return show(nil) }
             let size = metrics.size
-            let picture = await ConsoleArtStore.shared.picture(for: game, place: place, size: size)
+            var picture: CGImage?
+            if let game { picture = await ConsoleArtStore.shared.picture(for: game, place: place, size: size) }
             guard !Task.isCancelled else { return }
+            // The curtain of this game's start stands on the same picture, also while the fade waits.
+            GameBackdrop.pageScene = game.flatMap { game in picture.map { GameBackdrop.Scene(game: game.name, picture: $0) } }
+            // While one still comes in over another, the next waits: what's under may not go before that one is all in.
+            // Not for good: a Mac that draws nothing (display asleep) may never say so.
+            let latest = ContinuousClock.now + .seconds(1)
+            while layers.count > 1, ContinuousClock.now < latest {
+                try? await Task.sleep(for: .milliseconds(16))
+                guard !Task.isCancelled else { return }
+            }
             // A game without any picture stands before the plain night, never before the last game's.
-            show(picture.map { Shown(id: "\(game.id) \(place.rawValue) \(Int((size.width / max(size.height, 1) * 100).rounded()))", picture: $0) })
+            let shape = "\(place.rawValue) \(Int((size.width / max(size.height, 1) * 100).rounded()))"
+            show(picture, key: picture == nil ? "night" : "\(game?.id ?? "") \(shape)")
         }
     }
 
-    private func show(_ next: Shown?) {
-        guard next != shown else { return }
-        // The curtain of this game's start stands on the same picture.
-        GameBackdrop.pageScene = next.flatMap { next in game.map { GameBackdrop.Scene(game: $0.name, picture: next.picture) } }
-        withAnimation(.easeInOut(duration: shown == nil ? 0.2 : 0.35)) { shown = next }
+    private func show(_ picture: CGImage?, key: String) {
+        guard key != layers.last?.key, picture != nil || !layers.isEmpty else { return }
+        count += 1
+        layers = layers.suffix(1) + [Shown(key: key, picture: picture, fade: layers.isEmpty ? 0.2 : 0.35, id: count)]
+    }
+}
+
+/// Fades its content in once, as it comes, and says when it's all in.
+private struct FadeIn<Content: View>: View {
+    let duration: Double
+    @ViewBuilder let content: Content
+    let done: () -> Void
+    @State private var isIn = false
+
+    var body: some View {
+        content.opacity(isIn ? 1 : 0).onAppear {
+            withAnimation(.easeInOut(duration: duration)) { isIn = true } completion: { done() }
+        }
     }
 }

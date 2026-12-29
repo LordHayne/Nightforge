@@ -78,6 +78,8 @@ bei Epic-Spielständen nach einem Umzug. Von 30 Fragen an Thomas sind 20 entschi
       Nightforge oder den Spielen. Welche Einstellung es ist, klärt eine Runde von fünf Minuten am Fernseher (`docs/TODO.md`, „Blasses Bild am TCL“).
       25.12. (`claude/konsole-rest-04`): Die Spiel-Einstellungen haben kein „Sichern“ und „Abbrechen“ mehr; der Ablauf um den Bildmodus ist getestet,
       zwei Fehler darin sind behoben. Bei schlafenden Bildschirmen warten Bildmodus und Eröffnung aufs Aufwachen, am Fernseher noch nicht gesehen.
+- [ ] (ansehen) **Nach 0.4.0: Hintergrund blendet beim Weiterblättern weich um** (29.12.): Bisher fiel er für einen Moment auf die dunkle Fläche. Gebaut und
+      mit Test, an der Probe-Kopie gemessen, live noch nicht gesehen (`docs/TODO.md`).
 - [ ] (ansehen) **Hinweise nur beim fokussierten Eintrag** und eine **kleine Tour** beim allerersten Start: in den Einstellungen und Spiel-Einstellungen und als
       Tour gebaut, noch nicht live gesehen (`docs/TODO.md`, „Konsolenmodus von vorn bis hinten“).
 - [ ] (ansehen) **Ein Glas für alles** (Thomas 24.12.): Tastatur, Dialoge, Zeichen auf den Covern und Tastenhinweise im selben dunklen Glas, die Lichtnaht bleibt.
