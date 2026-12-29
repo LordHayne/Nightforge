@@ -39,6 +39,7 @@ enum GameAudio {
     /// Why the output is looked at. It's switched at two moments only – a TV comes, a game starts
     /// on it (Wine takes the output when it opens it) – never because Nightforge comes to the front
     /// or its window moves between Spaces: the player's own choice stays until the next TV.
+    /// In console mode any moment will do while nothing was switched or picked yet (`decide`).
     enum Moment: Equatable {
         /// A TV or receiver came: its picture, or its HDMI sound a moment later – not one back
         /// after a moment away (`plugged(_:before:gone:at:)`).
@@ -49,7 +50,7 @@ enum GameAudio {
         /// The default output changed, not by Nightforge: the player picked one in the menu bar,
         /// or macOS moved the sound as the TV came or went.
         case chosen
-        /// Anything else: nothing switches, the player's choice is noted.
+        /// Anything else: outside console mode nothing switches, the player's choice is noted.
         case look
         /// Console mode went on: on a TV the sound goes to the TV's output at once, from whatever it played on (headphones too).
         case consoleOn
@@ -73,7 +74,12 @@ enum GameAudio {
             state = devices.contains { $0.uid == to } && moment != .consoleOn ? .declined : .none
         }
         switch moment {
-        case .plugged, .gameStarts, .consoleOn:
+        case .look where !console:
+            return (.none, state)
+        // Console mode at any look too (Thomas' DENON, 29.12.2026): its picture's change to 4K takes the TV away for a
+        // moment, and the window with it. The mode's start found no TV then, and one back within `backWithin` isn't
+        // plugged in anew, so the sound stayed on the headphones. What the player picks is `.declined` and stays.
+        case .plugged, .gameStarts, .consoleOn, .look:
             guard state == .none, console || wantsTV != false, let tv, let now = devices.first(where: { $0.uid == current }),
                   console || now.speakers, let target = output(for: tv, in: devices), now.uid != target.uid
             else { return (.none, state) }
@@ -98,8 +104,6 @@ enum GameAudio {
             if case .moved(_, let to) = state, current == to { return (.none, state) }
             let screens = devices.contains { $0.transport == .hdmi || $0.transport == .displayPort }
             return (.none, screens ? .declined : .none)
-        case .look:
-            return (.none, state)
         }
     }
 
