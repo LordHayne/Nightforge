@@ -589,6 +589,15 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
       reduzieren“ nicht mehr weich. (6) Von den Covern nach oben kommt man auf das gewählte Regal, nicht immer auf „Installiert“. (7) Die A–Z-Leiste (R3 halten,
       nach Name sortiert) wächst mit dem Text, am Fernseher war sie zu klein. Tests in `ConsoleRenderTest` (gegen das alte Verhalten gegengeprüft: 1, 2 und 4
       schlagen dort an).
+- [ ] (ansehen) **Hintergrundbild blendet beim Weiterblättern weich um** (29.12., beim Videoschnitt aufgefallen; nach 0.4.0): Das alte Bild fiel von einem Bild aufs
+      nächste auf die Nacht, erst dann kam das neue (Aufnahme von `cd8087fa`: Startseite 107,6 → 32). Ursache: Nimmt SwiftUI ein Bild innerhalb einer Animation
+      aus einem `ZStack`, zeichnet es beim Ausblenden hinter die Nachtfläche. Jetzt blendet sich jedes neue Bild selbst über dem alten ein, das erst danach und
+      ohne Animation herausgeht; ein Spiel ohne Bild blendet zur Nacht; höchstens zwei Bilder übereinander, wer währenddessen weiterblättert, wartet die Blende
+      ab (`ConsoleBackdrop`, `tests/ConsoleBackdropTest`, gegen den alten Code rot). Gemessen an der Probe-Kopie (mittlere Helligkeit im Bildbereich alle 8 ms,
+      eigene Messfläche, Nacht allein 19,5), God of War ↔ REANIMAL, vorher → jetzt: Startseite 93,5 → 19,5 → 50,2, jetzt 93,5 → 50,2 ohne Tal (zurück ebenso);
+      Bibliothek 32,2 → 19,5 → 28,9, jetzt 32,2 → 28,9. Größter Sprung zwischen zwei Messungen: Startseite vorher bis 74, jetzt bis 3,6; Bibliothek vorher bis
+      12,7, jetzt bis 0,4. Auch hin und nach 250 ms zurück fällt nichts unter das dunklere Bild.
+      **Am Gerät:** auf Startseite und Bibliothek durchblättern, auch schnell.
 - [ ] (ansehen) **Eröffnung beim Wechsel in den Konsolenmodus und beim Start darin:** Variante A gewählt (Thomas 02:11: Das N wandert an seinen Platz), gebaut in
       `ConsoleOpening`. Zweieinhalb Sekunden, jede Taste beendet sie, mit „Bewegung reduzieren“ blendet nur das N. **Am Fernseher ansehen.**
 - [ ] (ansehen) **Weg ins Spiel, Haptik, Navigation, Gute Nacht** (Plan C, F, G, I; gebaut 24.12. auf `claude/konsole-flaeche-04`, `GameBackdrop.scene`,
