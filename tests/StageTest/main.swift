@@ -79,6 +79,17 @@ struct StageTest {
         check(played.rail == [0, 1, 2] && played.startersFrom == nil, "three played: only them: \(played.rail)")
         check(HomeRail.role(place: 0, startersFrom: played.startersFrom, count: played.rail.count) == .next, "and no roles")
 
+        // Console mode's line goes by the game all the same: the one just played is one to continue, not "Installed".
+        func line(_ game: Game, _ place: Int, _ stage: (rail: [Int], startersFrom: Int?)) -> String {
+            ConsoleStatus.standing(game, role: HomeRail.role(place: place, startersFrom: stage.startersFrom, count: stage.rail.count)).lead
+        }
+        check(line(three[0], 0, played) == L10n.t("Continue playing"), "three played, the first one's line: \(line(three[0], 0, played))")
+        check(line(oneGame[2], 0, one) == L10n.t("Continue playing"), "one played: the same line: \(line(oneGame[2], 0, one))")
+        let pinned = [game(150, .installed)] + all
+        let marked = HomeRail.stage(pinned, pinned: [pinned[0].gameID]) { StarterPicks.order(pinned) { known[$0.appID] ?? facts() } }
+        check(marked.rail.first == 0 && line(pinned[0], 0, marked) == L10n.t("Installed"), "pinned and never played: nothing to continue: \(line(pinned[0], 0, marked))")
+        check(line(game(151, playedDaysAgo: 5), 0, played) == L10n.t("In your library"), "played, but not on this Mac any more")
+
         // Played long ago doesn't count: still a new library.
         let old = [game(200, .installed, playedDaysAgo: 300)] + all
         let oldStage = HomeRail.stage(old) { StarterPicks.order(old) { known[$0.appID] ?? facts(true) } }

@@ -1924,6 +1924,7 @@ private struct StageKicker: View {
             text = L10n.t("Recommended to start")
             prominent = true
         case .played:
+            guard HomeRail.continues(game) else { return nil }  // pinned or on its way, never played
             text = game.playtimeMinutes.map { $0 > 0 ? L10n.t("Continue playing · %@", Format.playtime($0)) : L10n.t("Continue playing") }
                 ?? L10n.t("Continue playing")
             prominent = false

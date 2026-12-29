@@ -276,11 +276,11 @@ struct ConsoleStatus: View {
         let size = game.isInstalled ? game.sizeOnDisk : game.downloadSize ?? game.sizeOnDisk
         let rest = !played.isEmpty ? played.joined(separator: "  ·  ") : size > 0 ? Format.bytes(size) : nil
         switch role {
-        case .played: return (L10n.t("Continue playing"), rest)
         case .recommended: return (L10n.t("Recommended to start"), rest)
         case .upNext: return (L10n.t("Up next"), rest)
         case .starter: return (L10n.t("To start with"), rest)
-        case .next: return (game.isInstalled ? L10n.t("Installed") : L10n.t("In your library"), rest)
+        case .played, .next:
+            return (HomeRail.continues(game) ? L10n.t("Continue playing") : game.isInstalled ? L10n.t("Installed") : L10n.t("In your library"), rest)
         }
     }
 }
