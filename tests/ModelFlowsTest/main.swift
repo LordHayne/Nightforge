@@ -110,6 +110,65 @@ import SwiftUI
     check(game(model, "Cancelled") == nil, "and is gone")
 }
 
+/// A download that ends while a game has the Mac: its setup waits and follows, instead of coming with the first Play.
+@MainActor func setsUpLater() async {
+    clean()
+    // The queue by itself, by the number of its look and not by the clock: a game has the Mac for ten looks, then it's free for
+    // one look less than it takes, then the next game has it until the twentieth.
+    let calm = PrepareQueue.calmLooks
+    var looks = 0, done: [String] = [], at: [Int] = [], working = 0, together = 0
+    let queue = PrepareQueue(busy: { looks += 1; return looks <= 10 || (looks >= 10 + calm && looks <= 20) }, setUp: { game in
+        working += 1
+        together = max(together, working)
+        at.append(looks)
+        await ModelWorld.settle(20)
+        working -= 1
+        done.append(game.id)
+    })
+    queue.pause = .milliseconds(1)
+    queue.add(.steam(1)); queue.add(.steam(2)); queue.add(.steam(1))
+    check(queue.waiting == [.steam(1), .steam(2)], "each game waits once: \(queue.waiting)")
+    await until { done.count == 2 }
+    check(at.first == 20 + calm, "not while a game has the Mac, nor in the short gap between two: at look \(at)")
+    check(at == [20 + calm, 20 + 2 * calm] && done == ["1", "2"] && together == 1, "one after the other, the Mac free for each: \(done) at \(at), \(together) at once")
+    check(queue.waiting.isEmpty, "then nobody waits")
+    queue.add(.steam(3))
+    await until { done.count == 3 }
+    check(done.last == "3", "and a later one starts it again: \(done)")
+
+    // The model: `move` stands for the busy Mac here (a running game is one of this Mac's processes).
+    try? FileManager.default.createDirectory(at: GameLog.url.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try? Data().write(to: GameLog.url)  // only an existing log gets lines
+    let model = LibraryModel()
+    model.prepareLater.pause = .milliseconds(5)
+    for (id, name) in [(50, "Ends Meanwhile"), (51, "Gone Again")] {
+        ModelWorld.steamGame(id, name, flags: 1026, size: 1000, toDownload: 1000, downloaded: 1)
+    }
+    ModelWorld.steamGame(52, "On The Move")
+    await ModelWorld.scan(model)
+    model.move = GameMove(game: game(model, "On The Move")!, drive: "T7", progress: CopyProgress())
+    ModelWorld.steamGame(50, "Ends Meanwhile")
+    ModelWorld.steamGame(51, "Gone Again")
+    await ModelWorld.scan(model)
+    check(Set(model.prepareLater.waiting) == [.steam(50), .steam(51)], "both downloads ended, both wait: \(model.prepareLater.waiting)")
+    ModelWorld.removeSteamGame(51, "Gone Again")
+    await ModelWorld.scan(model)
+    model.move = nil
+    await until { model.prepareLater.waiting.isEmpty }
+    check(model.prepareLater.waiting.isEmpty, "the Mac is free: nobody waits any more")
+    // Without an engine in this home nothing is installed: the log says whose turn it was.
+    let log = (try? String(contentsOf: GameLog.url, encoding: .utf8)) ?? ""
+    check(log.contains("Ends Meanwhile: its setup follows now"), "the game's setup follows")
+    check(!log.contains("Gone Again: its setup"), "one uninstalled meanwhile gets none")
+
+    // With the Mac free it starts at once, as before.
+    ModelWorld.steamGame(53, "At Once", flags: 1026, size: 1000, toDownload: 1000, downloaded: 1)
+    await ModelWorld.scan(model)
+    ModelWorld.steamGame(53, "At Once")
+    await ModelWorld.scan(model)
+    check(model.prepareLater.waiting.isEmpty, "a free Mac: no waiting")
+}
+
 @MainActor func staysOnItsGame() async {
     clean()
     let model = LibraryModel()
@@ -902,6 +961,7 @@ func scansInLine() {
         quitClosesEverySheet()
         await powerMenu()
         await downloads()
+        await setsUpLater()
         await staysOnItsGame()
         await marks()
         await twoStores()

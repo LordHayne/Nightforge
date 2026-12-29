@@ -7347,13 +7347,24 @@ final class LibraryModel: ObservableObject {
     /// Games being set up in the background right after their download; Play waits for them.
     private var preparations: [GameID: Task<Void, Never>] = [:]
 
+    /// A game starts or runs, or one moves to another drive, which stops its Steam and starts it again: no setup beside that.
+    private var setupWaits: Bool { launchingID != nil || !running.isEmpty || move != nil }
+
+    private(set) lazy var prepareLater = PrepareQueue(busy: { [weak self] in self?.setupWaits ?? false }, setUp: { [weak self] id in
+        // As the library has it now: it may be gone again, or on another drive.
+        guard let self, let game = allGames.first(where: { $0.gameID == id && $0.platform == .windows && $0.isInstalled }) else { return }
+        GameLog.note("\(game.name): its setup follows now, the Mac was busy when its download ended")
+        prepare(game)
+        await preparations[id]?.value
+    })
+
     /// A Windows game Steam has just finished downloading gets what it needs to start (runtimes,
     /// .NET) now, while nobody waits – so its first Play starts it at once. Not while a game runs
-    /// or starts: that one gets the Mac's full attention, and Play does the setup then.
+    /// or starts: that one gets the Mac's full attention, and the setup follows once the Mac is free
+    /// (PrepareQueue) – or with its Play, whichever comes first; what is in by then isn't installed again.
     private func prepare(_ game: Game) {
-        guard game.bottle.isBuiltIn, game.platform == .windows, preparations[game.gameID] == nil,
-              running.isEmpty, launchingID == nil
-        else { return }
+        guard game.bottle.isBuiltIn, game.platform == .windows, preparations[game.gameID] == nil else { return }
+        guard !setupWaits else { return prepareLater.add(game.gameID) }
         preparations[game.gameID] = Task {
             defer { preparations[game.gameID] = nil }
             guard let wine = await Engine.installedWine() else { return }
