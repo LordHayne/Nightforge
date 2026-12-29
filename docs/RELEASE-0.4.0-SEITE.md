@@ -7,16 +7,25 @@ Zweig `claude/seite-040` (vorher `claude/release-texte-04`), seit dem 29.12. auf
 - [x] (29.12.) Datum: `RELEASE-TAG`, `RELEASE-TAG-DE` und `RELEASE-TAG-EN` in `site/faq/index.html` ersetzen.
 - [x] Version 0.3.7 → 0.4.0 in `site/index.html` und `site/faq/index.html` (`data-release-version`).
 - [x] `next` in `site/geprueft/spiele.json` entfernt, God of War Ragnarök eingetragen (29.12. am Fernseher: 60 FPS, 1920 × 1080, 5.1), dann `scripts/site-games.py`.
-- [ ] Neue Bilder: Einstellungen (Allgemein, Speicher), Optionen eines Spiels, je Deutsch und Englisch, dazu die Bildtexte in README Zeile 55 und 100 und in der FAQ.
-- [ ] FAQ, Absatz „kleine Anzeigefehler“ am Ladebildschirm: nach der Fernsehrunde entscheiden, ob er noch stimmt.
+- [x] (30.12.) Neue Bilder, je Deutsch und Englisch: Startseite, Bibliothek und eine Spielseite im Konsolenmodus mit echten Covern (Thomas, 29.12.: „Ja, mit Covern“), dazu Einstellungen (Allgemein, Controller, Speicher) und die Optionen eines Spiels. Gezeichnet aus dem Programmcode der App mit 14 Spielen aus der geprüften Liste, ohne Konto und Freunde. Die Übersicht unter `geprueft/` behält die gezeichneten Karten.
+- [x] (30.12.) FAQ, „kleine Anzeigefehler“ am Ladebildschirm: bleibt stehen, bis sie nachweislich weg sind.
+- [ ] Thomas sieht Seite und README durch, dann erst Push, PR und Merge.
 
 ## Vorher und nachher
 
 | Wo | Vorher | Nachher |
 |---|---|---|
 | README, Settings | Each switch has a sentence below it that says what it does. | Move to a setting, and the line at the bottom says what it does. |
-| README, General | language, Sharp & smooth, Game Mode, … | stores, language, open at login, keep games up to date, save battery, Game Mode, … |
-| README, Controller | pair a controller and choose the button labels | dazu: set up console mode and use the touchpad as a mouse |
+| README, General | language, Sharp & smooth, Game Mode, … | your launchers, the rows on Home, keep games up to date, save battery, language, open at login, reduce motion and larger text |
+| README, Controller | pair a controller and choose the button labels | pair a controller, set up console mode, send the sound to the TV and use the controller as a mouse |
+| README, Advanced | CrossOver and Whisky bottles or your own Wine | dazu DirectX 12, Game Mode, performance HUD, notifications, button labels, caches und das Entfernen (stand bei General und Storage) |
+| README, From the couch | the bar at the bottom shows every connected controller with its battery | you see the battery of every connected controller |
+| README, Picture | Each game's options offer four graphics routes. | Each game's options offer Automatic and Fastest, with more under Advanced. |
+| FAQ, Grafik | In den Optionen jedes Spiels stehen vier Grafikwege zur Wahl. | In den Optionen jedes Spiels stehen „Automatisch“ und „Am schnellsten“, alles Weitere unter „Erweitert“. |
+| FAQ, Controller | …, unten links steht sein Akkustand. / Die Leiste unten zeigt jeden verbundenen Controller mit seinem Akku. | Den Akkustand siehst du für jeden verbundenen Controller. |
+| FAQ, Bild Controller | was jede Taste tut (nur Deutsch) | Konsolenmodus, Ton und Maus (beide Sprachen) |
+| FAQ, Bild Allgemein | Stores, Sprache, Akku und Mitteilungen | Launcher, Startseite, Updates und Akku |
+| FAQ, nach dem Spiel | zweites Bild „Infos zum Spiel“ von Mafia II (nur Deutsch, alte Oberfläche) | entfernt |
 | README, Per game | Automatic, Balanced, Fastest or Most compatible | Automatic or Fastest. Most compatible, the frame limit and launch options are under Advanced. |
 | README, Restart Nightforge | In the Nightforge menu and in Settings | In the power menu at the top right |
 | Startseite, VR | In Arbeit für 0.4 | In Arbeit |

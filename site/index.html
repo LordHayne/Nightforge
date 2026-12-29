@@ -38,7 +38,7 @@
     var hero = document.createElement('link');
     hero.rel = 'preload';
     hero.as = 'image';
-    hero.setAttribute('imagesrcset', 'img/shots/pad-' + lang + '-800.webp 800w, img/shots/pad-' + lang + '-1400.webp 1400w');
+    hero.setAttribute('imagesrcset', ['800', '1400', '1920'].map(function (w) { return 'img/shots/console-' + lang + '-' + w + '.webp ' + w + 'w'; }).join(', '));
     hero.setAttribute('imagesizes', '(min-width: 1052px) 960px, calc(100vw - 38px)');
     hero.setAttribute('fetchpriority', 'high');
     document.head.appendChild(hero);
@@ -113,11 +113,11 @@
     <p class="req"><span lang="de">Für Macs mit Apple-Chip (M1 oder neuer) ab macOS&nbsp;26 (Tahoe).</span><span lang="en">For Macs with Apple silicon (M1 or newer), macOS&nbsp;26 (Tahoe) or later.</span></p>
   </div>
 
-  <!-- A window capture of the maintainer's own library, one per language, until there is one from console mode. -->
+  <!-- Home in console mode at 1920 × 1080, drawn from the app's own views with games from the tested list, one per language. -->
   <figure class="wrap tv-wrap reveal">
     <div class="tv">
-      <img lang="de" src="img/shots/pad-de-800.webp" srcset="img/shots/pad-de-800.webp 800w, img/shots/pad-de-1400.webp 1400w" sizes="(min-width: 1052px) 960px, calc(100vw - 38px)" width="1400" height="790" loading="lazy" decoding="async" alt="Die Startseite mit OxyRail, unten links ein verbundener DualSense mit Akkustand">
-      <img lang="en" src="img/shots/pad-en-800.webp" srcset="img/shots/pad-en-800.webp 800w, img/shots/pad-en-1400.webp 1400w" sizes="(min-width: 1052px) 960px, calc(100vw - 38px)" width="1400" height="790" loading="lazy" decoding="async" alt="Home with OxyRail, a connected DualSense and its battery level at the bottom left">
+      <img lang="de" src="img/shots/console-de-800.webp" srcset="img/shots/console-de-800.webp 800w, img/shots/console-de-1400.webp 1400w, img/shots/console-de-1920.webp 1920w" sizes="(min-width: 1052px) 960px, calc(100vw - 38px)" width="1920" height="1080" loading="lazy" decoding="async" alt="Nightforge im Konsolenmodus: Valheim im großen Bild, darunter die zuletzt gespielten Spiele mit ihren Covern">
+      <img lang="en" src="img/shots/console-en-800.webp" srcset="img/shots/console-en-800.webp 800w, img/shots/console-en-1400.webp 1400w, img/shots/console-en-1920.webp 1920w" sizes="(min-width: 1052px) 960px, calc(100vw - 38px)" width="1920" height="1080" loading="lazy" decoding="async" alt="Nightforge in console mode: Valheim in the big picture, the recently played games with their covers below">
     </div>
     <div class="tv-foot" aria-hidden="true"></div>
   </figure>

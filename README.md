@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <img src="site/img/shots/home-en-2200.webp" alt="Nightforge's Home screen: Overcooked! 2 in front, the other recently played games beside it" width="900">
+  <img src="site/img/shots/console-en-1920.webp" alt="Nightforge in console mode: Valheim in the big picture, the recently played games with their covers below" width="900">
 </p>
 
 Connect Steam, Epic Games or GOG, and your games show up in one library. If a game has a Mac version, Nightforge starts that one. If not, it runs the Windows version and picks the settings for it.
@@ -36,13 +36,9 @@ In the prototype, the first VR game from a Steam library runs on a Quest 3, over
 
 When a game also comes for the Mac, Nightforge plays the Mac version. GOG's Mac versions come straight from GOG; for Steam, Nightforge sets up Valve's Steam for Mac once. A small **MAC** tag shows which games run that way. If a Mac version fails, the Windows version takes over at once, and your saves come along.
 
-<p align="center">
-  <img src="site/img/shots/library-en-1400.webp" alt="The library: installed games first, MAC and EPIC tags on the covers, filters for Runs great, Controller and Mac version" width="820">
-</p>
-
 ### Picture and frame rate
 
-Most Windows games get Apple's MetalFX upscaling to full Retina sharpness, and games get an even frame rate that fits your display – 60 FPS on a 120 Hz screen, since 0.3.5 on D3DMetal too. Each game's options offer four graphics routes. DirectX 10 and 11 go straight to Metal through DXMT, DirectX 12 through Apple's D3DMetal (once you agree), DirectX 9 through Wine's own WineD3D.
+Most Windows games get Apple's MetalFX upscaling to full Retina sharpness, and games get an even frame rate that fits your display – 60 FPS on a 120 Hz screen, since 0.3.5 on D3DMetal too. Each game's options offer Automatic and Fastest, with more under Advanced. DirectX 10 and 11 go straight to Metal through DXMT, DirectX 12 through Apple's D3DMetal (once you agree), DirectX 9 through Wine's own WineD3D.
 
 | Measured on an M5 with Nightforge 0.2 | DXMT (Nightforge) | Vulkan route |
 |---|---:|---:|
@@ -52,21 +48,25 @@ Most Windows games get Apple's MetalFX upscaling to full Retina sharpness, and g
 DirectX 12 through D3DMetal: the Black Myth: Wukong Benchmark Tool averages 68 FPS (Low, FSR, 1512×982, M5, Nightforge 0.3).
 
 <p align="center">
-  <img src="site/img/shots/options-en-1100.webp" alt="A game's options: Automatic (recommended), Balanced, Fastest and Most compatible" width="420">
+  <img src="site/img/shots/options-en-1040.webp" alt="It Takes Two's options: Automatic (recommended) and Fastest, more under Advanced" width="420">
 </p>
 
 ### Steam, Epic and GOG in one library
 
 Your Steam, Epic and GOG games show up together. Nightforge downloads and starts Epic and GOG games itself – no Epic launcher, no GOG Galaxy – through [legendary](https://github.com/derrod/legendary) and [gogdl](https://github.com/Heroic-Games-Launcher/heroic-gogdl). You sign in in each store's own window; Nightforge never sees your login. GOG's games are DRM-free, so they play without internet and without signing in. Games you own in more than one store show up once, and you choose which store starts them.
 
+<p align="center">
+  <img src="site/img/shots/library-en-1400.webp" alt="The library in console mode: fourteen installed games with their covers" width="820">
+</p>
+
 ### From the couch
 
-Playing, downloading, options and settings work with a controller, L1/R1 switch between Home and the library, and the bar at the bottom shows every connected controller with its battery. For searching, Y opens an on-screen keyboard (while updates are open, Y shows their list instead, and A on the search field opens the keyboard), and a DualSense's touchpad moves the pointer; signing in still needs a keyboard for some stores. On a DualSense you type with both thumbs on the touchpad. PlayStation and Xbox controllers are recognised by themselves, the hints switch to your controller's own buttons, and a badge on every cover shows which games play with one. When you connect a controller, Nightforge asks once about console mode: it then fills the screen, a TV too, and the Dock stays away while you play. On a TV, games start full screen at its resolution, sound goes over HDMI, and when a game ends you're back in Nightforge. Full screen needs no Space of its own, so nothing slides aside at the start or the end, and while a game loads, a light runs along the seam in the Nightforge logo. Keyboard and trackpad work everywhere too.
+Playing, downloading, options and settings work with a controller, L1/R1 switch between Home and the library, and you see the battery of every connected controller. For searching, Y opens an on-screen keyboard (while updates are open, Y shows their list instead, and A on the search field opens the keyboard), and a DualSense's touchpad moves the pointer; signing in still needs a keyboard for some stores. On a DualSense you type with both thumbs on the touchpad. PlayStation and Xbox controllers are recognised by themselves, the hints switch to your controller's own buttons, and a badge on every cover shows which games play with one. When you connect a controller, Nightforge asks once about console mode: it then fills the screen, a TV too, and the Dock stays away while you play. On a TV, games start full screen at its resolution, sound goes over HDMI, and when a game ends you're back in Nightforge. Full screen needs no Space of its own, so nothing slides aside at the start or the end, and while a game loads, a light runs along the seam in the Nightforge logo. Keyboard and trackpad work everywhere too.
 
 **Nightforge's own controller menu.** Press both sticks (L3 + R3) and hold them for two seconds, and a menu comes up over the game: keep playing, quit the game (even when it hangs) or go back to Nightforge.
 
 <p align="center">
-  <img src="site/img/shots/pad-en-1400.webp" alt="Home with a DualSense connected: its battery at the bottom left, PlayStation buttons in the hints" width="820">
+  <img src="site/img/shots/controller-en-1100.webp" alt="Settings › Controller: Console mode, Automatic on a TV, Sound from the TV and Controller as a mouse" width="420">
 </p>
 
 ### After a game
@@ -74,7 +74,7 @@ Playing, downloading, options and settings work with a controller, L1/R1 switch 
 After every game Nightforge shows how long you played and asks how it ran. It remembers that for the next start and for how it rates the game on your Mac – the answer stays on your Mac. A game's page shows what you said, what Nightforge starts it with, where its settings come from and whether it starts without internet – along with the game's description, screenshots and game modes.
 
 <p align="center">
-  <img src="site/img/shots/detail-en-1400.webp" alt="OxyRail's page: You said it runs well, and the This game card with store, version, graphics and engine" width="820">
+  <img src="site/img/shots/detail-en-1400.webp" alt="God of War Ragnarök's page: You said it runs well, and the This game card with store, version and graphics" width="820">
 </p>
 
 ### Other features
@@ -97,17 +97,16 @@ Move to a setting, and the line at the bottom says what it does.
 
 <table>
   <tr>
-    <td width="50%"><img src="site/img/shots/settings-en-1100.webp" alt="General settings: Language, Sharp & smooth, Game Mode, Save battery when unplugged, Performance HUD, notifications and Reduce motion"></td>
-    <td width="50%"><img src="site/img/shots/storage-en-1100.webp" alt="Storage settings: how much games and Nightforge take up, and each installed game with Move and Uninstall"></td>
+    <td width="50%"><img src="site/img/shots/settings-en-1100.webp" alt="General settings: launchers, the rows on Home, Keep games up to date and Save battery"></td>
+    <td width="50%"><img src="site/img/shots/storage-en-1100.webp" alt="Storage settings: how much games and Nightforge take up, and the list of installed games"></td>
   </tr>
 </table>
 
-- **Stores:** connect Steam, Epic Games and GOG.
-- **General:** stores, language, open at login, keep games up to date, save battery, Game Mode, performance HUD, DirectX 12, keep the Mac awake, notifications, reduce motion and larger text.
-- **Controller:** pair a controller, choose the button labels, set up console mode and use the touchpad as a mouse.
-- **Storage:** what games, Nightforge and its caches take up; move or uninstall games, or remove Nightforge completely (saves that are only on your Mac are copied to Documents first).
+- **General:** your launchers, the rows on Home, keep games up to date, save battery, language, open at login, reduce motion and larger text.
+- **Controller:** pair a controller, set up console mode, send the sound to the TV and use the controller as a mouse.
+- **Storage:** what games and Nightforge take up; move or uninstall games.
+- **Advanced:** DirectX 12, Game Mode, performance HUD, keep the Mac awake, notifications, button labels, CrossOver and Whisky bottles or your own Wine, caches, or remove Nightforge completely (saves that are only on your Mac are copied to Documents first).
 - **Per game (O):** Automatic or Fastest. Most compatible, the frame limit and launch options are under Advanced.
-- **Advanced:** CrossOver and Whisky bottles or your own Wine.
 
 ## Tested on a Mac
 
