@@ -9,7 +9,7 @@ Zweig `claude/seite-040` (vorher `claude/release-texte-04`), seit dem 29.12. auf
 - [x] `next` in `site/geprueft/spiele.json` entfernt, God of War Ragnarök eingetragen (29.12. am Fernseher: 60 FPS, 1920 × 1080, 5.1), dann `scripts/site-games.py`.
 - [x] (30.12.) Neue Bilder, je Deutsch und Englisch: Startseite, Bibliothek und eine Spielseite im Konsolenmodus mit echten Covern (Thomas, 29.12.: „Ja, mit Covern“), dazu Einstellungen (Allgemein, Controller, Speicher) und die Optionen eines Spiels. Gezeichnet aus dem Programmcode der App mit 14 Spielen aus der geprüften Liste, ohne Konto und Freunde. Die Übersicht unter `geprueft/` behält die gezeichneten Karten.
 - [x] (30.12.) FAQ, „kleine Anzeigefehler“ am Ladebildschirm: bleibt stehen, bis sie nachweislich weg sind.
-- [ ] Thomas sieht Seite und README durch, dann erst Push, PR und Merge.
+- [x] (30.12.) Thomas hat Seite und README gesehen: „Ja, online stellen“.
 
 ## Vorher und nachher
 
