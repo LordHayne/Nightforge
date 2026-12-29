@@ -76,6 +76,10 @@ extension HomeRail {
         return (played + picks, played.count)
     }
 
+    /// The game in front is one to continue. Its place alone doesn't say so: with three games played lately no place has a
+    /// role (`stage`), and a pinned game or one on its way may never have been played.
+    static func continues(_ game: Game) -> Bool { game.lastPlayed != nil && (game.hasFolder || game.onUnpluggedDrive) }
+
     /// What place `place` of a stage with `count` games is (`startersFrom` from `stage`).
     static func role(place: Int, startersFrom: Int?, count: Int) -> LibraryModel.HomeRole {
         guard let from = startersFrom, place < count else { return .next }
