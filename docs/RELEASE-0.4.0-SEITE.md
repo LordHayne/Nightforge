@@ -4,7 +4,7 @@ Zweig `claude/seite-040` (vorher `claude/release-texte-04`), seit dem 29.12. auf
 
 ## Vor dem Merge
 
-- [ ] Datum: `RELEASE-TAG`, `RELEASE-TAG-DE` und `RELEASE-TAG-EN` in `site/faq/index.html` ersetzen.
+- [x] (29.12.) Datum: `RELEASE-TAG`, `RELEASE-TAG-DE` und `RELEASE-TAG-EN` in `site/faq/index.html` ersetzen.
 - [x] Version 0.3.7 → 0.4.0 in `site/index.html` und `site/faq/index.html` (`data-release-version`).
 - [x] `next` in `site/geprueft/spiele.json` entfernt, God of War Ragnarök eingetragen (29.12. am Fernseher: 60 FPS, 1920 × 1080, 5.1), dann `scripts/site-games.py`.
 - [ ] Neue Bilder: Einstellungen (Allgemein, Speicher), Optionen eines Spiels, je Deutsch und Englisch, dazu die Bildtexte in README Zeile 55 und 100 und in der FAQ.
