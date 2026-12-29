@@ -204,6 +204,7 @@ b { font-weight: 600; color: var(--text); }
 .stage > p { max-width: 520px; margin-top: 14px; color: var(--text-2); font-size: clamp(17px, 1.8vw, 20px); line-height: 1.42; text-wrap: balance; }
 .stage > .tag { margin: 0 0 10px; color: var(--amber); font-size: 15px; font-weight: 600; }
 .more { margin-top: 16px; font-size: 17px; }
+.cta .more { margin-top: 0; }
 .stage-start { background: radial-gradient(60% 80% at 50% 110%, rgba(46, 122, 255, 0.26), transparent 70%), var(--card); }
 .stage-vr { background: radial-gradient(50% 70% at 50% 100%, rgba(255, 160, 60, 0.2), transparent 70%), var(--card); }
 
@@ -241,7 +242,8 @@ b { font-weight: 600; color: var(--text); }
 
 .trio { display: grid; gap: 16px; }
 @media (min-width: 834px) { .trio { grid-template-columns: repeat(3, 1fr); } }
-.tile .more { display: inline-block; font-size: 16px; }
+.tile .more { display: block; width: fit-content; font-size: 16px; }
+.tile .more + .more { margin-top: 8px; }
 .tile {
   padding: 26px 24px 28px; border-radius: 28px;
   background: var(--card);

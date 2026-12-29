@@ -6,6 +6,7 @@
 
 <p align="center">
   <a href="https://github.com/LordHayne/Nightforge/releases/latest"><b>Download</b></a> ·
+  <a href="https://youtu.be/d4upCbONU_M">Teaser</a> ·
   <a href="#install">Install</a> ·
   <a href="#what-nightforge-does">What it does</a> ·
   <a href="#good-to-know">Good to know</a> ·
@@ -61,7 +62,7 @@ Your Steam, Epic and GOG games show up together. Nightforge downloads and starts
 
 ### From the couch
 
-Playing, downloading, options and settings work with a controller, L1/R1 switch between Home and the library, and the bar at the bottom shows every connected controller with its battery. For searching, Y opens an on-screen keyboard (while updates are open, Y shows their list instead, and A on the search field opens the keyboard), and a DualSense's touchpad moves the pointer; signing in still needs a keyboard for some stores. On a DualSense you type with both thumbs on the touchpad. PlayStation and Xbox controllers are recognised by themselves, the hints switch to your controller's own buttons, and a badge on every cover shows which games play with one. When you connect a controller, Nightforge asks once about console mode: it then fills the screen, a TV too, and the Dock stays away while you play. On a TV, games start full screen at its resolution, sound goes over HDMI, and when a game ends you're back in Nightforge. Full screen needs no Space of its own, so nothing slides aside at the start or the end, and while a game loads, a light runs along the seam in the Nightforge logo. Keyboard and trackpad work everywhere too.
+Playing, downloading, options and settings work with a controller, L1/R1 switch between Home and the library, and the bar at the bottom shows every connected controller with its battery. For searching, Y opens an on-screen keyboard (while updates are open, Y shows their list instead, and A on the search field opens the keyboard), and a DualSense's touchpad moves the pointer; signing in still needs a keyboard for some stores. On a DualSense you type with both thumbs on the touchpad. PlayStation and Xbox controllers are recognised by themselves, the hints switch to your controller's own buttons, and a badge on every cover shows which games play with one. When you connect a controller, Nightforge asks once about console mode: it then fills the screen, a TV too, and the Dock stays away while you play. [Console mode on YouTube](https://youtu.be/vPWtgvRoPjY) shows it in 26 seconds. On a TV, games start full screen at its resolution, sound goes over HDMI, and when a game ends you're back in Nightforge. Full screen needs no Space of its own, so nothing slides aside at the start or the end, and while a game loads, a light runs along the seam in the Nightforge logo. Keyboard and trackpad work everywhere too.
 
 **Nightforge's own controller menu.** Press both sticks (L3 + R3) and hold them for two seconds, and a menu comes up over the game: keep playing, quit the game (even when it hangs) or go back to Nightforge.
 

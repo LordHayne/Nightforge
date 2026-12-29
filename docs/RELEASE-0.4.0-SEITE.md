@@ -26,3 +26,7 @@ Zweig `claude/seite-040` (vorher `claude/release-texte-04`), seit dem 29.12. auf
 | FAQ, Einstellungen | Unter jedem Schalter steht, was er tut. | Was eine Einstellung bewirkt, steht unten, sobald du sie auswählst. |
 | FAQ, Spielstände | Spielstände in der Steam Cloud gleicht Steam ab. | Spielstände in der Cloud gleicht Nightforge mit Steam, Epic und GOG ab. |
 | FAQ, Zeitleiste | – | Neuer Eintrag „0.4.0: Eine Oberfläche für den Fernseher“ |
+| Startseite, neben „Für den Mac laden“ | – | Teaser auf YouTube › |
+| Startseite, „Vom Sofa aus“ | Controller und TV › | dazu: Konsolenmodus auf YouTube › |
+| README, Zeile unter dem Titel | Download · Install · … | Download · Teaser · Install · … |
+| README, From the couch | – | Console mode on YouTube shows it in 26 seconds. |
