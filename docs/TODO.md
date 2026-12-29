@@ -160,7 +160,8 @@ Ab 01:01 fiel God of War von 60 auf 28 bis 54 Bilder je Minute (Kampf gegen Thor
       zu setzen brauchte `sudo`: nicht eingebaut, nur notiert.
 - [x] **Eine Minute unter 15 Bildern reicht jetzt als „zu langsam“** (`SlowPlay.crawled`, entschieden von Heinzel, 27.12.). Heute hätte die alte Regel nichts gemerkt: Sie brauchte drei Minuten und zählte die 10-Sekunden-Zeilen der ersten
       zwei Minuten gar nicht. Das Protokoll liegt als `god-of-war-1227.log` bei den Tests. Weiter ohne Wirkung, solange kein Profil leichtere Werte nennt.
-- [ ] (später) Nach einer langsamen Sitzung einmal fragen, ob es eine Stufe tiefer gehen soll, wenn der Spieler selbst gewählt hat. Entscheiden Heinzel und Thomas nach 0.4.0.
+- [ ] (wartet auf Thomas) Nach einer langsamen Sitzung einmal fragen, ob es eine Stufe tiefer gehen soll, wenn der Spieler selbst gewählt hat. Steckt seit dem 29.12. im Entwurf
+      `docs/ENTWURF-WIE-LIEF-ES.md`, damit es bei einer Frage bleibt.
 
 - [ ] (ansehen) **Belegt: D3DMetal 3.0 sagt den Spielen Falsches über den Grafikspeicher.** Eigene Probe in einem Wegwerf-Prefix, Mac mit 24 GB: Budget 36,4 GB (Metals
       Arbeitsmenge doppelt gezählt), der Verbrauch ist auf 32 Bit abgeschnitten und beginnt alle 4 GB wieder bei 0. God of War rechnet jedes Bild
@@ -5778,14 +5779,20 @@ Fünf Stücke, alle nach 0.4.0. Die ersten vier für 0.4.x, das letzte für 0.5.
   halb geladenes Update ein Spiel ohne Netz? Folgt Steam dem neuen Wert? Geladen wird nur, solange Nightforge offen ist.
 - [ ] (später) **Startwerte für mehr Spiele** (`iniSettings` mit `"once"` in `profiles/mac.json`, `StartingValues.swift`). Grafikwerte haben bisher God of War Ragnarök und The Last Caretaker. Als Nächstes Spiele
   auf Unreal, deren Einstellungsdatei `GameResolution.swift` schon findet. Je Spiel eine Messung am Netzteil, nie über eine Wahl des Spielers, im Zweifel nichts schreiben.
-- [ ] (später) **„Wie lief es?“ nur, wenn es einen Grund gibt** (`SessionSummarySheet`, heute nach jeder Runde ab einer Minute, auch bei bewerteten Spielen): beim ersten Mal, nach einer zu
-  langsamen Runde (`SlowPlay`) oder einem auffälligen Ende. Spielzeit und Spielstand bleiben auf dem Blatt. Bewerten muss dann auch auf der Spielseite gehen, heute geht es nur dort. Zuerst ein
-  Bild für Thomas. Zusammen mit der Frage nach einer langsamen Sitzung planen („eine Stufe tiefer“, Abschnitt God of War), damit daraus nicht zwei Fragen werden.
-- [ ] (später) **Vorbereitung nach dem Download nachholen** (`LibraryModel.prepare`): Läuft oder startet gerade ein Spiel, entfällt sie heute und kommt erst beim ersten „Spielen“. Besser warten, bis der
-  Mac frei ist, wie `readAhead` es tut. Wie viel Wartezeit das spart, ist nicht gemessen.
+- [ ] (wartet auf Thomas) **„Wie lief es?“ nur, wenn es einen Grund gibt** (`SessionSummarySheet`, heute nach jeder Runde ab einer Minute, auch bei bewerteten Spielen). Entwurf mit Bild vom 29.12.:
+  `docs/ENTWURF-WIE-LIEF-ES.md`. Zur Wahl steht, was nach einer gewöhnlichen Runde kommt: A das Blatt ohne Frage oder B nur eine Zeile, die von allein geht (Empfehlung). In beiden gibt es
+  höchstens eine Frage: nach einem Absturz, nach einer zu langsamen Runde mit selbst gewählter Grafik (das ist die Frage „eine Stufe tiefer“ aus dem Abschnitt God of War) oder beim ersten Mal.
+  Bewerten geht dann auch auf der Spielseite unter „Mehr“. Vor dem Bau nötig: die langsame Runde an ihrem Ende lesen statt beim nächsten Start, und wenigstens ein Profil mit leichterer Stufe.
+- [x] **Vorbereitung nach dem Download nachholen** (29.12., `claude/abends-spielen-05`, nur mit Tests geprüft, in keinem echten Download gelaufen): Endet ein Download, während ein Spiel läuft oder startet oder
+  eines umzieht, wartet die Einrichtung in `PrepareQueue.swift`, bis der Mac eine Minute frei war (vier Blicke im Abstand von 15 s), dann eins nach dem anderen. Eine Minute, weil sie in den gemeinsamen
+  Windows-Ordner schreibt und nach einem Spiel oft gleich das nächste kommt. Startet der Spieler es vorher selbst, richtet dieser Start es ein wie bisher. Inzwischen deinstallierte Spiele fallen heraus.
+  Die Liste lebt nur, solange Nightforge offen ist. `wine.log` sagt dann „its setup follows now“. Reihe `ModelFlowsTest`.
+  - [ ] (ansehen) Mit einem echten Download während eines Spiels, und dabei messen, wie viel Wartezeit beim ersten „Spielen“ es spart.
 - [ ] (später) **Eine Karte für ein Spiel, das man schon hat** (0.5): Regel und mögliche Orte im Bericht, Vorschlag 4. Zuerst zeichnen, Thomas wählt.
-- [ ] **Im Konsolenmodus steht beim Spiel vorn „Installiert“ statt „Weiterspielen“,** sobald drei Spiele in der Reihe sind (beim Lesen des Codes gefunden, nicht am Bildschirm gesehen):
-  `HomeRail.stage` nennt dann keinen Beginn der Vorschläge (`startersFrom` ist nil), und `HomeRail.role` macht daraus für jeden Platz `.next`. Erst ansehen, dann ändern.
+- [x] **Im Konsolenmodus stand beim Spiel vorn „Installiert“ statt „Weiterspielen“,** sobald drei Spiele in der Reihe waren (belegt am 29.12.: Konsolenseite mit 17 gespielten Spielen gezeichnet, „Installiert ·
+  vor 1 Stunde · 57 Min.“; behoben auf `claude/abends-spielen-05`). `HomeRail.stage` nennt dann keinen Beginn der Vorschläge, `HomeRail.role` gibt jedem Platz `.next`, und die Zeile las das als
+  „nicht gespielt“. Jetzt entscheidet das Spiel selbst (`HomeRail.continues`: gespielt und auf dem Mac). Umgekehrt hieß ein angeheftetes, nie gespieltes Spiel „Weiterspielen“, im Konsolenmodus und im
+  Fenster, das ist mit behoben. Reihe `StageTest`. Am Fernseher noch nicht gesehen.
 
 ## Ideen für später
 
