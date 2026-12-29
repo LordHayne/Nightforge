@@ -50,9 +50,8 @@
       "kind": "graphics",
       "repo": "3Shain/dxmt",
       "tag": "v0.80",
-      "asset": "^dxmt-v[0-9.]+-builtin\\.tar\\.gz$",
-      "license": "MIT",
-      "propose": true
+      "asset": "^dxmt-v[0-9.]+(-builtin)?\\.tar\\.gz$",
+      "license": "MIT"
     },
     {
       "id": "graphics",
@@ -75,7 +74,7 @@
       "repo": "doitsujin/dxvk",
       "asset": "^dxvk-[0-9.]+\\.tar\\.gz$",
       "license": "Zlib",
-      "tag": "v3.1.1",
+      "tag": "v3.2.1",
       "propose": true
     },
     {

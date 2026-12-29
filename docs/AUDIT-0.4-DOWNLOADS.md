@@ -25,8 +25,8 @@ Laufwerk abgezogen, vom Store abgemeldet. Ein Download nach dem anderen wurde au
 | D12 | niedrig | GOG: Zweimal schnell „Laden“, während die Größe gefragt wird, setzte das Spiel doppelt in die Schlange. | `GOGStore.install` | behoben |
 | D13 | niedrig | Kaum noch Tempo ergab Restzeiten von Wochen. | `DownloadRate.secondsLeft` | behoben: ab 100 Stunden steht nur das Tempo da |
 | D14 | niedrig | Epic, nach einer Unterbrechung: legendary nennt als Größe wohl nur noch den Rest. Die Anzeige spränge dann von „60 % von 12 GB“ auf „0 % von 5 GB“. In den Protokollen hier gibt es keinen fortgesetzten Download, darum unbelegt. | `Legendary.progress`, `EpicStore.jobProgress` | offen, Ablauf 3 |
-| D15 | niedrig | Der zweite in Epics oder GOGs Schlange steht als „Wird vorbereitet …“ da, obwohl er nur wartet. | `DownloadsPanel.line`, `OverlayRules.download` | offen, Richtungsfrage 1 |
-| D16 | niedrig | Steam: „Laden“ ohne fertige Spiele-Engine tut nichts und sagt nichts. Nur zu erreichen, wenn die Engine nach der Einrichtung fehlt. | `SteamStore.install` | offen |
+| D15 | niedrig | Der zweite in Epics oder GOGs Schlange steht als „Wird vorbereitet …“ da, obwohl er nur wartet. | `DownloadsPanel.line`, `OverlayRules.download` | behoben 25.12.: „Wartet“ (`DownloadLine.standing`) |
+| D16 | niedrig | Steam: „Laden“ ohne fertige Spiele-Engine tut nichts und sagt nichts. Nur zu erreichen, wenn die Engine nach der Einrichtung fehlt. | `SteamStore.install` | behoben 25.12.: Frage „Die Spiel-Engine fehlt“ mit „Einrichten“ (`EngineMissing`) |
 | D17 | niedrig | Bricht das Netz mitten in einem Epic-Update ab, versucht legendary es endlos. Der Prozentwert steht, bis das Netz zurück ist. Updates im Hintergrund treten dann zur Seite, ein selbst gestartetes nicht. | `EpicStore.updatePart` | offen, „Abbrechen“ geht |
 | D18 | niedrig | Unbekannte Fehlerzeilen von legendary und gogdl erscheinen auf Englisch. Der häufigste Grund, die Verbindung, kommt seit D1 nicht mehr vor. | `Legendary.spoken`, `GOGDL.progress` | offen |
 
@@ -46,6 +46,7 @@ Internet ist das nicht geprüft (Ablauf 1). Erkennt es eine nicht, ist es wie bi
 
 1. **Warum pausiert?** Heute steht überall nur „Pausiert“. Möglich wäre der Grund daneben, wie schon bei „Pausiert – zu wenig Platz“: „kein Internet“,
    „T7 anschließen“, „bei Epic Games anmelden“. Und für den zweiten in der Schlange „Wartet“ statt „Wird vorbereitet …“. Empfehlung: ja, nach 0.4.0.
+   **Gebaut am 25.12.** auf `claude/downloads-rest-04`. Steht das WLAN und der letzte Versuch kam nicht durch, heißt es „Epic Games nicht erreichbar“, nicht „kein Internet“.
 2. **Globale Einstellung in Steam:** Soll „nur beim Start aktualisieren“ für alle Spiele stärker sein als Nightforges Schalter? Empfehlung: nein, Steam
    ist unsichtbar, der Schalter in Nightforge ist die Stelle dafür.
 3. **Download auf ein Laufwerk, das nie wiederkommt:** Er wartet, bis der Spieler ihn abbricht. Empfehlung: so lassen.

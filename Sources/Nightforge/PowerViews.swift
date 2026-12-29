@@ -27,7 +27,8 @@ struct PowerSheet: View {
 
     var body: some View {
         if let question = model.pendingPower?.question(steamLoading: model.steamLoadsOn) {
-            GlassQuestion(question.title, message: question.message, id: "power") {
+            // The × (Esc, B) goes one level back, to the lines it came from; Cancel closes the sheet.
+            GlassQuestion(question.title, message: question.message, id: "power", close: { model.backToPowerLines() }) {
                 // The safe answer has the highlight, as in every question.
                 Button(L10n.t("Cancel")) { model.closePowerMenu() }
                     .buttonStyle(GlassTextButtonStyle())

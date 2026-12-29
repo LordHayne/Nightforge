@@ -46,13 +46,15 @@ eval "$(echo "$line" | sed -e "s|-o \"\$OUT/Contents/Resources/hide-steam-dock.d
 clang -arch x86_64 -fobjc-arc -mmacosx-version-min=13.0 -O2 -Wall -framework AppKit -framework Metal -framework QuartzCore \
   -o "$WORK/host" tests/GameWindowTest/host.m
 
-# play <file> <program name> [VAR=value …]: the window for 7 s; the display asked for at 2 s and away again at 5 s.
+# play <file> <program name> [VAR=value …]: the window for 7 s; the display asked for at 2 s and away again at 5 s, counted
+# from the window: the first x86_64 program takes GitHub's Mac longer than that to start.
 play() {
   local out="$1" program="$2"
   shift 2
   (env -i HOME="$HOME_DIR" PATH="/usr/bin:/bin" LIBRARY="$WORK/hide-steam-dock.dylib" "$@" \
     /bin/bash -c 'export DYLD_INSERT_LIBRARIES="$LIBRARY"; exec -a "$0" "$1" 7' "$program" "$WORK/host") > "$out" 2> "$out.log" &
   local host=$!
+  for _ in $(seq 300); do if grep -Eqx 'up|no-metal' "$out" || ! kill -0 "$host" 2>/dev/null; then break; fi; sleep 0.1; done
   sleep 2; notifyutil -s "$NAME" 1 -p "$NAME" > /dev/null
   sleep 3; notifyutil -s "$NAME" 2 -p "$NAME" > /dev/null
   wait "$host" || true
@@ -63,12 +65,19 @@ if grep -qx no-metal "$WORK/line"; then echo "– the window: skipped, no Metal 
 if grep -Eq '^line [1-9][0-9]* FPS$' "$WORK/line"; then echo "✓ started without Apple's display: Nightforge's line, with a rate"; else echo "✗ no line with a rate:"; cat "$WORK/line"; failed=1; fi
 same "… and it goes again" "$(tail -1 "$WORK/line")" "no line, hud -"
 play "$WORK/hud" "$GAME" MTL_HUD_ENABLED=1
-same "started with it: hidden and never a line of Nightforge's" "$(grep -c '^line' "$WORK/hud" || true) $(tail -1 "$WORK/hud")" "0 no line, hud disabled"
+hud="$(grep -c '^line' "$WORK/hud" || true) $(tail -1 "$WORK/hud")"
+# In a virtual Mac (GitHub's) Apple's display ends the program it is on. Only where it does that without Nightforge's library
+# too is there nothing to look at.
+if [ "$hud" != "0 no line, hud disabled" ] && ! env -i HOME="$HOME_DIR" PATH="/usr/bin:/bin" MTL_HUD_ENABLED=1 "$WORK/host" 3 > /dev/null 2>&1; then
+  echo "– started with it: skipped, Apple's display ends the program here without Nightforge's library too"
+else
+  same "started with it: hidden and never a line of Nightforge's" "$hud" "0 no line, hud disabled"
+fi
 printf '8\nC:\\Games\\Test Game\n' > "$FOLDER/play-permit"
 play "$WORK/frames" "$GAME"
 if grep -q '^\[nightforge-frames\] game.exe: at [0-9]* watching, 5 of 5 calls that build shaders$' "$WORK/frames.log"; then
   echo "✓ measuring: Metal has every call the watch wants"; else echo "✗ measuring:"; grep nightforge-frames "$WORK/frames.log" || true; failed=1; fi
-if grep -Eq '^\[nightforge-frames\] game.exe: at [0-9]+ 3 s, .* asked [1-9][0-9]* times, 99% within [0-9]+, 99.9% within [0-9]+, longest gap [0-9]+ ms, waited [0-9.]+ ms a frame, at most [0-9]+ ms$' "$WORK/frames.log"; then
+if grep -Eq '^\[nightforge-frames\] game.exe: at [0-9]+ 3 s, .* asked [1-9][0-9]* times, 1% within [0-9]+, 99% within [0-9]+, 99.9% within [0-9]+, longest gap [0-9]+ ms, seen after [0-9]+ to [0-9]+ ms, waited [0-9.]+ ms a frame, at most [0-9]+ ms, made ready in [0-9.]+ ms a frame, memory: graphics [1-9][0-9]* MB of [0-9]+, process [1-9][0-9]*, free [1-9][0-9]*, back from the disk [0-9]+, out to it [0-9]+ MB$' "$WORK/frames.log"; then
   echo "✓ … and its line comes for what the game asked for, shown or not"; else echo "✗ no line of what the game asked for:"; grep nightforge-frames "$WORK/frames.log" || true; failed=1; fi
 # The 10-bit picture blue first, before the window shows: only with D3DMetal in the process (a framework of its name, empty as
 # it is), the marker of the game's start and the permit's word. Three at once: nobody asks for the display here.

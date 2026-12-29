@@ -78,6 +78,9 @@ Mac gebaut (`scripts/build-dxmt-local.sh`, Xcode 27.3):
 
 Nicht geprüft: ein Spiel auf 0.81, Tempo, 32-Bit-Spiele, der Bau auf GitHub (kein Mac frei).
 
+**Nachtrag 27.12.:** Auf D3DMetal 3.0 liegt es am Format der Shader. Mit Shader Model 6 (DXIL, Microsofts Übersetzer) zeichnet dieselbe Art Szene richtig, in allen drei Teilungsarten. Der Absturz trifft nur
+Hull-Shader im alten Format (DXBC), das `libdxilconv` erst umwandelt.
+
 Die Szene läuft deshalb nicht mit, sonst fielen beide Wege immer durch. Von Hand: `way-check.exe dx11 0 tessellation`.
 
 ## 6. Grenzen

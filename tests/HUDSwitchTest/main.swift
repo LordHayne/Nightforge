@@ -67,6 +67,16 @@ struct HUDSwitchTest {
             check(false, "the line on: the card says what comes from the next start")
         }
         check(HUDSwitch.availability(.line, shown: false) == .ready, "the line off again: simply off")
+        for reach in [HUDSwitch.Reach.live, .line] {
+            let on = reach == .live ? L10n.t("Shows up once you continue playing.") : L10n.t("FPS once you continue, the rest from the next start.")
+            check(HUDSwitch.availability(reach, shown: true, paused: true) == .onceItRuns(on),
+                  "stopped under the menu, on: seen when it runs on (\(reach))")
+            check(HUDSwitch.availability(reach, shown: false, paused: true) == .onceItRuns(L10n.t("Goes away once you continue playing.")),
+                  "… and off: gone when it runs on (\(reach))")
+        }
+        for reach in [HUDSwitch.Reach.nextStart, .handsOff, .none] {
+            check(HUDSwitch.availability(reach, paused: true) == HUDSwitch.availability(reach), "stopped or not, the same: \(reach)")
+        }
         check(HUDSwitch.availability(.nextStart) == .nextStart(L10n.t("Applies from the next start.")),
               "next start: the frame rate's sentence")
         if case .nextStart(let why) = HUDSwitch.availability(.handsOff) {

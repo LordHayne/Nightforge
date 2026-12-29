@@ -22,7 +22,9 @@ final class PadFocus: ObservableObject {
         var zone: PadZone?
     }
 
-    @Published private(set) var focused: String?
+    @Published private(set) var focused: String? { didSet { leaving = nil } }
+    /// The highlighted control that just left its window (`unregister`); nil again as soon as the highlight goes anywhere.
+    private var leaving: String?
     /// The control the highlight just went to, while it still scrolls into sight.
     private var arriving: (id: String, until: Date)?
     /// What scrolls is on its way to the next control: a stick held down waits for it.
@@ -31,11 +33,19 @@ final class PadFocus: ObservableObject {
 
     func register(_ id: String, _ item: Item) { items[id] = item }
 
-    /// Only when `view` still holds the id: a control rebuilt under the same id keeps its place.
+    /// Only when `view` still holds the id: a control rebuilt under the same id keeps its place. The highlight itself goes a
+    /// moment later: SwiftUI calls this while it takes a window's views down, and a change published in the middle of that
+    /// reaches views of the same window. On macOS 26 Swift ends the app for it ("Simultaneous accesses", seen on GitHub's Mac
+    /// on 28.12.2026; macOS 27 let it pass).
     func unregister(_ id: String, view: NSView) {
         guard items[id]?.view === view || items[id]?.view == nil else { return }
         items[id] = nil
-        if focused == id { focused = nil }
+        guard focused == id else { return }
+        leaving = id
+        DispatchQueue.main.async { [weak self] in
+            guard let self, leaving == id, items[id] == nil else { return }
+            focused = nil
+        }
     }
 
     /// The usable controls in sight in `window`, with their frames in window coordinates (y up) – only

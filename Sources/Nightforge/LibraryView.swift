@@ -156,6 +156,21 @@ struct LibraryView: View {
                     .padFocus("rosetta.install", cornerRadius: 21, preferred: true, activate: { model.installRosetta(question) })
             }
         }
+        // A Windows game to download, and no game engine to download it with (LibraryModel.download): the first start's setup.
+        .sheet(item: $model.engineQuestion) { question in
+            GlassQuestion(L10n.t("The game engine is missing"),
+                          message: L10n.t("%@ is a Windows game and needs Nightforge's game engine. Set it up now, then you can download the game.", question.name),
+                          id: "engine") {
+                Button(L10n.t("Cancel")) { model.engineQuestion = nil }
+                    .buttonStyle(GlassTextButtonStyle())
+                    .keyboardShortcut(.cancelAction)
+                    .padFocus("engine.cancel", cornerRadius: 21, activate: { model.engineQuestion = nil })
+                Button(L10n.t("Set Up")) { model.setUpEngine() }
+                    .buttonStyle(GlassTextButtonStyle(prominent: true))
+                    .keyboardShortcut(.defaultAction)
+                    .padFocus("engine.setup", cornerRadius: 21, preferred: true, activate: { model.setUpEngine() })
+            }
+        }
         .sheet(isPresented: $model.showingSettings) {
             SettingsView(tab: model.settingsStart)
         }
@@ -937,16 +952,17 @@ struct SaveChoiceSheet: View {
         GlassDialog(L10n.t("Which save do you want to play on?"), id: "saves", width: 480, spacing: 18) {
             DialogWarning(L10n.t("%@ has saves from both its Windows and its Mac version, and they're different.", choice.game.name))
             VStack(spacing: 10) {
-                // Return and A take the newer one – nothing is lost either way.
-                option(title: version(choice.from), date: choice.newer.theirs, newer: true) { model.answerSaveChoice(takeNewer: true) }
+                // Return and A take the other version's – nothing is lost either way.
+                option(title: version(choice.from), date: choice.newer.theirs, newer: choice.newer.theirsIsNewer) { model.answerSaveChoice(takeNewer: true) }
                     .keyboardShortcut(.defaultAction)
                     .padFocus("saves.newer", cornerRadius: 16, preferred: true, activate: { model.answerSaveChoice(takeNewer: true) })
-                option(title: version(choice.from == .mac ? .windows : .mac), date: choice.newer.ours, newer: false) {
+                option(title: version(choice.from == .mac ? .windows : .mac), date: choice.newer.ours, newer: !choice.newer.theirsIsNewer) {
                     model.answerSaveChoice(takeNewer: false)
                 }
                 .padFocus("saves.keep", cornerRadius: 16, activate: { model.answerSaveChoice(takeNewer: false) })
             }
-            Text(L10n.t("Taking the newer one keeps this version's save as a backup in Nightforge's Backups folder."))
+            Text(choice.newer.theirsIsNewer ? L10n.t("Taking the newer one keeps this version's save as a backup in Nightforge's Backups folder.")
+                : L10n.t("Taking the other version's keeps this version's save as a backup in Nightforge's Backups folder."))
                 .font(size: 12.5)
                 .foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
@@ -1854,7 +1870,8 @@ extension PlayButton {
                    status: model.sizingID == game.id ? L10n.t("Checking the size …") : model.launchTitle,
                    unavailable: unavailable(game, model: model), cloud: game.playsInCloud,
                    noSpace: game.downloadNeedsSpace != nil,
-                   paused: game.downloadPaused,
+                   rest: DownloadLine.words(of: game),
+                   waitsItsTurn: game.downloadWait == .turn,
                    demo: game.demoOf != nil,
                    free: game.storeFree,
                    store: game.provider,
@@ -1940,9 +1957,11 @@ private struct StoreChoiceRow: View {
                 .font(size: 13, weight: .medium)
                 .foregroundStyle(Theme.muted)
             if game.shown.id != game.id, case .downloading(let fraction) = game.shown.install {
-                Label(fraction.map { L10n.t("Downloading from %@ … %ld%%", game.shown.provider.label, Int($0 * 100)) }
+                let rest = DownloadLine.words(of: game.shown)
+                Label(rest.map { game.shown.provider.label + ": " + $0 }
+                      ?? fraction.map { L10n.t("Downloading from %@ … %ld%%", game.shown.provider.label, Int($0 * 100)) }
                       ?? L10n.t("Preparing the download from %@ …", game.shown.provider.label),
-                      systemImage: "arrow.down.circle")
+                      systemImage: rest == nil ? "arrow.down.circle" : game.shown.downloadWait == .turn ? "clock" : "pause.circle")
                     .font(size: 13, weight: .medium)
                     .foregroundStyle(Theme.muted)
                     .accessibilityAddTraits(.updatesFrequently)
@@ -2092,8 +2111,10 @@ struct PlayButton: View {
     var cloud = false
     /// Steam stopped the download for lack of disk space: the button carries on with it.
     var noSpace = false
-    /// The download stands still (`Game.downloadPaused`): the button says so, as the Downloads panel does.
-    var paused = false
+    /// Nothing comes down for it (`DownloadLine.words`): the button says so, as the Downloads panel does.
+    var rest: String?
+    /// … because another download is first: a clock, not the sign for a pause.
+    var waitsItsTurn = false
     /// A demo, for a game the player doesn't own.
     var demo = false
     /// A store hit that costs nothing: the button adds it instead of opening the store page.
@@ -2119,6 +2140,14 @@ struct PlayButton: View {
     /// The update the player asked for, while the button is its: it says how far it is and takes the next press.
     private var loading: PlayerUpdate? {
         install == .installed && !busy && !isRunning ? updater.update(of: gameID) : nil
+    }
+
+    /// What a click can do while the button is `busy`: a start that waits for Steam brings its window up, a download opens the
+    /// downloads, as A and Return do.
+    static func takesClick(install: InstallState, launching: Bool, asksInSteam: Bool, unavailable: Bool, uninstalling: Bool) -> Bool {
+        if launching { return asksInSteam }
+        guard !unavailable, !uninstalling, case .downloading = install else { return false }
+        return true
     }
 
     private var busy: Bool {
@@ -2149,19 +2178,21 @@ struct PlayButton: View {
         case .notInstalled: return demo ? L10n.t("Download Demo") : L10n.t("Download")
         case .downloading(let fraction?) where updateInClient: return L10n.t("Downloading in Battle.net · %ld%%", Int(fraction * 100))
         case .downloading(nil) where updateInClient: return L10n.t("Downloading in Battle.net")
-        case .downloading(let fraction): return Self.download(fraction, paused: paused)
+        case .downloading(let fraction): return Self.download(fraction, rest: rest)
         case .inStore: return free ? L10n.t("Add for Free") : store.viewInStore
         }
     }
 
-    /// What it says of a download: how far it is, and whether it gets on at all.
-    nonisolated static func download(_ fraction: Double?, paused: Bool) -> String {
-        guard let fraction else { return paused ? L10n.t("Paused") : L10n.t("Preparing download …") }
-        return paused ? L10n.t("Paused · %ld%%", Int(fraction * 100)) : L10n.t("Downloading … %ld%%", Int(fraction * 100))
+    /// What it says of a download: how far it is, and whether it gets on at all. A known reason stands alone: the button's
+    /// fill shows how far it got.
+    nonisolated static func download(_ fraction: Double?, rest: String?) -> String {
+        guard let fraction else { return rest ?? L10n.t("Preparing download …") }
+        guard let rest else { return L10n.t("Downloading … %ld%%", Int(fraction * 100)) }
+        return rest == L10n.t("Paused") ? L10n.t("Paused · %ld%%", Int(fraction * 100)) : rest
     }
 
     private var standsStill: Bool {
-        if case .downloading = install { return paused && !isLaunching && !isUninstalling }
+        if case .downloading = install { return rest != nil && !isLaunching && !isUninstalling }
         return false
     }
 
@@ -2180,7 +2211,7 @@ struct PlayButton: View {
                     Image(systemName: "arrow.clockwise")
                         .font(size: 15, weight: .bold)
                 } else if standsStill {
-                    Image(systemName: "pause.fill")
+                    Image(systemName: waitsItsTurn ? "clock" : "pause.fill")
                         .font(size: 15, weight: .bold)
                 } else if busy {
                     ProgressView()
@@ -2214,7 +2245,8 @@ struct PlayButton: View {
         }
         .buttonStyle(GlassButtonStyle(glass: .tinted(Theme.sodium, glows: true), shape: Capsule(), dimmed: busy || loading != nil,
                                       progress: progress, fadesWhenDisabled: false))
-        .disabled(busy && !(isLaunching && needsConfirmation))  // then it brings Steam's window up
+        .disabled(busy && !Self.takesClick(install: install, launching: isLaunching, asksInSteam: needsConfirmation,
+                                           unavailable: unavailable != nil, uninstalling: isUninstalling))
     }
 
     private var iconSize: CGFloat { console?(26) ?? 15 }
@@ -2400,7 +2432,7 @@ struct CoverCard: View {
         var parts = [game.name]
         switch shown.install {
         case .installed: parts.append(Self.installedWords(updateOpen: game.pendingUpdate != nil, updating: updating))
-        case .downloading: parts.append(shown.downloadPaused ? L10n.t("Paused") : L10n.t("Downloading"))
+        case .downloading: parts.append(DownloadLine.words(of: shown) ?? L10n.t("Downloading"))
         case .notInstalled where shown.onUnpluggedDrive: parts.append(L10n.t("Connect %@ to Play", shown.missingDrive ?? ""))
         case .notInstalled: parts.append(game.demoOf != nil ? L10n.t("Free demo") : L10n.t("In your library"))
         case .inStore: parts.append(game.provider.inStore)
@@ -2572,7 +2604,8 @@ private struct HintBar: View {
     private var backWord: String? {
         let highlight = model.controllerConnected && focus.stands(in: InputRouter.mainWindow)
         return PadRules.backHint(PadRules.back(model.openThings(highlight: highlight)), route: model.route,
-                                 searching: !model.searchText.isEmpty, hidden: model.showingHidden, firstStart: model.showsFirstStart)
+                                 searching: !model.searchText.isEmpty, hidden: model.showingHidden, firstStart: model.showsFirstStart,
+                                 asksPower: model.showsPowerMenu && model.pendingPower != nil)
     }
 
     @ViewBuilder private func hints(long: Bool) -> some View {
@@ -2667,7 +2700,7 @@ enum PrimaryHint {
         case .notInstalled:
             return game.isVROnly || game.antiCheatBlock != nil || game.missingDrive != nil ? nil : L10n.t("Download")
         case .downloading:
-            return game.downloadNeedsSpace != nil ? L10n.t("Continue Download") : nil
+            return game.downloadNeedsSpace != nil ? L10n.t("Continue Download") : L10n.t("Downloads")
         case .inStore:
             return nil
         }

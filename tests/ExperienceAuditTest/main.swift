@@ -162,7 +162,7 @@ struct ExperienceAuditTest {
         }
         check(word(game(.installed)) == "Play", "an installed game: Play")
         check(word(game(.notInstalled)) == "Download", "a game still to download (a new library's first starts, Play Later): \(word(game(.notInstalled)) ?? "nil")")
-        check(word(game(.downloading(0.4))) == nil, "a download under way: the press does nothing, so no word")
+        check(word(game(.downloading(0.4))) == "Downloads", "a download under way: the press opens the downloads (E10, 25.12.2026)")
         check(word(game(.downloading(0.4)) { $0.downloadNeedsSpace = 1 }) == "Continue Download", "a download stopped for room: the press carries on")
         check(word(game(.installed), running: true) == "Switch to Game", "a running game: the press switches to it")
         check(word(game(.installed), busy: true) == nil, "starting or being uninstalled: no word")

@@ -26,9 +26,9 @@ Windows- und Mac-Version (alle oder keiner), das Aufräumen unfertiger Kopien, C
 | 7 | niedrig | Das Aufräumen unfertiger Kopien erkannte die Kopie eines laufenden Umzugs am Erstellungsdatum; eine fertige Kopie trägt aber das Datum ihres Originals | behoben |
 | 8 | niedrig | „Vollständig entfernen“ sichert Stände neben dem Programm nur bei Steam-Spielen mit bekannter Regel, `users/Public` und `ProgramData` gar nicht | offen, Richtungsfrage 3 |
 | 9 | niedrig | Beenden zwischen dem Umbenennen der Kopie und dem Eintrag im Store lässt einen Ordner ohne Besitzer am Ziel | offen, Richtungsfrage 4 |
-| 10 | niedrig | Epic: Jeder Abgleich mit Code 0 gilt als hochgeladen, auch wenn legendary das Spiel übersprungen hat | offen, nach 0.4.0 |
-| 11 | niedrig | Entfernen eines Steam-Spiels fragt nach dem Stopp nicht nach, ob Steam wirklich beendet ist (der Umzug tut es) | offen, nach 0.4.0 |
-| 12 | niedrig | `scripts/install.sh` löscht die alte App, bevor die neue liegt | offen, nach 0.4.0 |
+| 10 | niedrig | Epic: Jeder Abgleich mit Code 0 gilt als hochgeladen, auch wenn legendary das Spiel übersprungen hat | behoben 25.12., nach legendarys Protokoll (`Legendary.saveUpload`) |
+| 11 | niedrig | Entfernen eines Steam-Spiels fragt nach dem Stopp nicht nach, ob Steam wirklich beendet ist (der Umzug tut es) | behoben am 25.12. (`Engine.removeGame`) |
+| 12 | niedrig | `scripts/install.sh` löscht die alte App, bevor die neue liegt | behoben am 25.12. (Kopie daneben, dann Tausch) |
 | 13 | niedrig | Abgebrochene Ersteinrichtung: Der zweite Versuch legt die Windows-Umgebung nicht neu an, sobald `drive_c` da ist | nicht belegt, Live-Lauf 3 |
 
 ### 1. Entfernen nimmt auch mit, was der Spieler im Spielordner hat (hoch, offen)
@@ -125,7 +125,9 @@ Text, keine Frage, kein Schalter; Zeilen nur in `wine.log`.
 
 1. **Epic, allererster Abgleich eines Spiels auf diesem Mac.** Solange legendary den Ordner noch nicht eingetragen hat, weiß
    Nightforge ihn nicht und sichert nicht. Gefährdet ist das nur, wenn hier schon gespielt wurde, bevor je ein Abgleich
-   gelang (ohne Netz installiert und gespielt), und die Cloud einen jüngeren Stand hat.
+   gelang (ohne Netz installiert und gespielt), und die Cloud einen jüngeren Stand hat. *Behoben am 25.12.:* Nightforge fragt
+   legendary vorher nur nach dem Ordner (`EpicStore.saveFolderBeforeFetch`). Das galt auch für jedes neu installierte Spiel, denn
+   mit dem Entfernen vergisst legendary den Ordner, während die Stände im Prefix bleiben.
 2. **Spiele, deren Speicherordner der Spielordner ist** (oder sonst über 1 GB): keine Sicherung, Zeile im Protokoll. legendary
    kennt für solche Spiele Ein- und Ausschlusslisten; Nightforge wertet sie nicht aus.
 3. **Die Cloud.** Was gogdl nach einem Konflikt dort überschreibt (Befund 2), ist damit nicht gesichert.
@@ -196,8 +198,8 @@ lassen: Richtungsfrage 4.
 
 - **10, Epic-Meldung.** `EpicStore.syncSaves` gibt `status == 0` zurück. legendary endet auch mit 0, wenn es das Spiel
   überspringt („Path contains unprocessed variables“, „Save game downloading is disabled“). Dann steht „Dein Spielstand ist bei
-  Epic Games.“ da, ohne dass etwas hochging. Eine Regel über legendarys Protokoll, wie jetzt bei GOG, wäre der Weg; ohne einen
-  echten Lauf zum Abgleichen der Wortlaute nicht vor 0.4.0.
+  Epic Games.“ da, ohne dass etwas hochging. **Behoben am 25.12.** (`Legendary.saveUpload`): Es zählen nur noch legendarys eigene Zeilen. Die
+  Wortlaute kommen aus dem Programmarchiv von 0.21.1 (`cli.sync_saves`, `core.upload_save`), ein echter Lauf steht aus.
 - **11, Steam beim Entfernen.** `Engine.uninstall` (`Engine.swift:3690`) und `MacSteam.uninstall` stoppen Steam und löschen dann. Der
   Umzug und „Laufwerk vergessen“ fragen dazwischen `Engine.steamStillThere`. Ein Steam, das nicht endete, sähe seine Dateien
   verschwinden; verloren geht nichts, was nicht ohnehin gehen sollte.
@@ -270,6 +272,9 @@ Zwischenstände betreffen, sind zu Gruppen gefasst.
    `forceupload`). Die Sicherung vor dem Holen ist gebaut (Nachtrag bei Befund 3), sie rettet den Stand dieses Macs, sagt dem
    Spieler aber nichts. Dazu gehört die Frage, ob Nightforge den Stand von vorher wieder anbieten soll, wenn die Cloud einen
    anderen gebracht hat, oder ob der Ordner in `Backups/` genügt.
+   **Entschieden am 25.12.** (Heinzel, Thomas überließ ihm die Punkte), nach 0.4.0: beide Stände mit Datum zeigen, der Spieler
+   wählt, der vorige Stand wird aus `Backups/` wieder angeboten. Dazu aus dem Schlussaudit: gogdl löscht beim Hochladen in der
+   Cloud auch, was auf dem Mac fehlt, etwa nach einer Neuinstallation und einem ersten Start ohne Netz.
 3. **Vollständig entfernen.** Soll die Frage sagen, dass Stände neben dem Programm nicht in jedem Fall gesichert werden? Oder
    sollen `users/Public` und `ProgramData` mit in die Sicherung (kann groß werden)?
 4. **Beenden während eines Umzugs.** Soll Nightforge in der Phase „finishing“ mit dem Beenden warten, wie beim vollständigen

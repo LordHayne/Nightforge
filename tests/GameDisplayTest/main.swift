@@ -159,11 +159,23 @@ struct GameDisplayTest {
         check(result.stale, "… and still so at the game's start")
         result = GameDisplay.wineSessionCheck(stored: session, server: 701, began: extendedTVMain, now: extendedTVMain)
         check(!result.stale, "begun with the TV there: no restart")
+        // Installed at 08:49 on 25.12.2026 with every screen asleep: "Wine session begins …, screens none".
+        result = GameDisplay.wineSessionCheck(stored: nil, server: 703, began: "", now: "")
+        check(!result.stale, "a session begun with every screen asleep is left alone while they sleep")
+        result = GameDisplay.wineSessionCheck(stored: result.store, server: 703, now: alone)
+        check(result.stale, "a session begun with every screen asleep: a fresh one before the next game")
         result = GameDisplay.wineSessionCheck(stored: nil, server: 702, beganBefore: true, began: alone, now: alone)
         check(result.stale, "a session older than Nightforge stays unknown, whatever was noted")
         check(GameDisplay.wineSessionBegins() == GameDisplay.wineSessionBegins(), "the screens of a beginning session are read at once")
         let start = (try? String(contentsOfFile: "Sources/Nightforge/WineSessionStart.swift", encoding: .utf8)) ?? ""
         check(start.contains("GameDisplay.wineSessionBegins()"), "a session's screens are noted as it starts, not at the next look")
+
+        // Final audit, A4: the TV can go in the 0.8 s place() waits in; full screen then came up on the Mac's own screen.
+        let own = (try? String(contentsOfFile: "Sources/Nightforge/GameDisplay.swift", encoding: .utf8)) ?? ""
+        let waits = own.range(of: "try? await Task.sleep(for: .milliseconds(500))"), looks = own.range(of: "guard ScreenWatch.online.contains(picked.id) else { return }")
+        let full = own.range(of: "setFullScreen(true, window)\n            madeFullScreen = true")
+        check(waits != nil && looks != nil && full != nil && waits!.upperBound < looks!.lowerBound && looks!.upperBound < full!.lowerBound,
+              "after the waits place() looks whether the TV is still there, before it goes full screen")
 
         // In a game the displays aren't asked again until macOS reports a change.
         var screensRead = KeptUntilChange<String>()

@@ -2635,9 +2635,9 @@ enum Engine {
 
     /// The Saved/Config folders under the prefix's AppData/Local that belong to a project: the ones
     /// there already (the game has run), any player's; before its first start the one under the
-    /// program's name for this Mac's user. Most shipped games keep their files there, not in the game
-    /// folder (Hogwarts Legacy, ABZU: the warning came with the lists in the game folder cleared).
-    static func unrealUserConfigs(project: URL, prefix: URL, user: String = NSUserName()) -> [URL] {
+    /// program's name for the games' Windows user (`user`; nil: SaveTransfer.Places.gamesUser). Most shipped games keep
+    /// their files there, not in the game folder (Hogwarts Legacy, ABZU: the warning came with the lists in the game folder cleared).
+    static func unrealUserConfigs(project: URL, prefix: URL, user: String? = nil) -> [URL] {
         let fm = FileManager.default
         let users = prefix.appendingPathComponent("drive_c/users", isDirectory: true)
         let names = unrealSavedNames(project)
@@ -2647,7 +2647,7 @@ enum Engine {
                 .filter { fm.fileExists(atPath: $0.path) }
         }
         if !found.isEmpty { return found.map { $0.appendingPathComponent("Config", isDirectory: true) } }
-        let local = users.appendingPathComponent("\(user)/AppData/Local", isDirectory: true)
+        let local = users.appendingPathComponent("\(user ?? SaveTransfer.Places.gamesUser(in: prefix))/AppData/Local", isDirectory: true)
         guard let first = names.first, fm.fileExists(atPath: local.path) else { return [] }
         return [local.appendingPathComponent("\(first)/Saved/Config", isDirectory: true)]
     }
@@ -2691,7 +2691,7 @@ enum Engine {
 
     /// `sections` merged into an ini file (`mergingIni`), written only when that changes it.
     private static func mergeIniFile(_ file: URL, _ sections: [(section: String, values: [String: String])]) {
-        let text = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
+        guard let text = iniText(file) else { return }
         let merged = sections.reduce(text) { mergingIni($0, section: $1.section, values: $1.values) }
         guard merged != text else { return }
         try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -2761,7 +2761,7 @@ enum Engine {
         Set(executableFiles(in: dir).map(\.lastPathComponent)).sorted()
     }
 
-    private static func executableFiles(in dir: URL) -> [URL] {
+    static func executableFiles(in dir: URL) -> [URL] {
         guard let files = FileManager.default.enumerator(
             at: dir, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles, .skipsPackageDescendants]
         ) else { return [] }
@@ -3131,6 +3131,10 @@ enum Engine {
         // msync (installMsync); every Wine process of the session, wineserver included, has to agree,
         // so it's in the environment all of them start with. Engines without it ignore it.
         env["WINEMSYNC"] = msync ? "1" : "0"
+        // Wine reads the processor's features once per session, from what its first program sees, and
+        // IsProcessorFeaturePresent(AVX) answers that for every game in it (docs/ENTWURF-AVX.md). A regedit or winetricks
+        // that comes first begins it as the game would: with AVX, unless the game Steam starts for has it off.
+        if launchEnvironment["ROSETTA_ADVERTISE_AVX"] != "" { env["ROSETTA_ADVERTISE_AVX"] = "1" }
         env["WINEDEBUG"] = "-all"
         // Gecko/Mono installers would otherwise pop up dialogs during setup.
         env["WINEDLLOVERRIDES"] = "mscoree,mshtml="
@@ -3342,12 +3346,13 @@ enum Engine {
             guard isInside(file, base), !edit.find.isEmpty,
                   let text = try? String(contentsOf: file, encoding: .utf8)
             else { continue }
-            if edit.once == true { defaults.set(true, forKey: done) }
             let edited = editing(text, find: edit.find, replace: edit.replace)
-            guard edited != text else { continue }
-            if (try? edited.write(to: file, atomically: true, encoding: .utf8)) != nil {
+            if edited != text {
+                // Not written (a full disk, a locked file): not done either, the next start tries again.
+                guard (try? edited.write(to: file, atomically: true, encoding: .utf8)) != nil else { continue }
                 changed = true
             }
+            if edit.once == true { defaults.set(true, forKey: done) }
         }
         return changed
     }
@@ -3394,12 +3399,16 @@ enum Engine {
     /// instead: written a single time, before the game's first start with Nightforge (StartingValues) – `game` is
     /// the key its one look is noted under, `name` the game in the log, `playedBefore` whether Nightforge has
     /// started it already (true where the caller doesn't say: then nothing is written), `frameLimit` what this
-    /// start is held to, `screenPixels` the screen it plays on as the game sees it.
+    /// start is held to, `slow` whether its last session was too slow (SlowPlay), `screenPixels` the screen it plays on as the game sees it.
+    /// true when lighter settings went in after a slow session: one step a start and file, the next one only after another
+    /// slow session (SlowPlay.answered).
+    @discardableResult
     static func applyIniSettings(_ settings: [GameProfile.IniSetting], installDir: URL? = nil, game: String = "", name: String = "",
-                                 playedBefore: Bool = true, frameLimit: Int = 0, screenPixels: Int? = nil,
+                                 playedBefore: Bool = true, slow: Bool = false, frameLimit: Int = 0, screenPixels: Int? = nil,
                                  mac: StartingValues.Mac = .current,
                                  places: SaveTransfer.Places = SaveTransfer.Places(), defaults: UserDefaults = .standard,
-                                 backups: URL = supportDir.appendingPathComponent("Backups", isDirectory: true)) {
+                                 backups: URL = supportDir.appendingPathComponent("Backups", isDirectory: true)) -> Bool {
+        var lighter = Set<String>()
         var places = places
         if places.windowsInstall == nil { places.windowsInstall = installDir }
         for setting in settings where !setting.values.isEmpty {
@@ -3408,17 +3417,29 @@ enum Engine {
             guard isInside(file, base) else { continue }
             if setting.once == true {
                 // Without a game to note the look under it would come again at every start.
-                guard !game.isEmpty else { continue }
-                StartingValues.apply(setting, file: file, game: game, name: name.isEmpty ? game : name, playedBefore: playedBefore,
+                guard !game.isEmpty, setting.whenSlow != true || !lighter.contains(file.path) else { continue }
+                let step = StartingValues.apply(setting, file: file, game: game, name: name.isEmpty ? game : name, playedBefore: playedBefore, slow: slow,
                                      frameLimit: frameLimit, mac: mac, screenPixels: screenPixels, defaults: defaults, backups: backups)
+                if setting.whenSlow == true, case .write = step { lighter.insert(file.path) }
                 continue
             }
-            let text = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
+            guard let text = iniText(file) else { continue }
             let merged = mergingIni(text, section: setting.section, values: setting.values)
             guard merged != text else { continue }
             try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
             try? merged.write(to: file, atomically: true, encoding: .utf8)
         }
+        return !lighter.isEmpty
+    }
+
+    /// A settings file's text to merge into: empty when there is none yet, nil when the one that's there can't be read as
+    /// UTF-8 (Unreal writes UTF-16 once a name in it isn't ASCII, older games the Windows code page). Taken for empty, the
+    /// player's settings were replaced by Nightforge's few lines.
+    private static func iniText(_ file: URL) -> String? {
+        if let text = try? String(contentsOf: file, encoding: .utf8) { return text }
+        guard FileManager.default.fileExists(atPath: file.path) else { return "" }
+        GameLog.note("\(file.lastPathComponent) can't be read as text: it stays as it is, without Nightforge's settings")
+        return nil
     }
 
     /// A value for an .ini line: control characters and line breaks dropped, which would end the line
@@ -3730,8 +3751,16 @@ enum Engine {
     /// its manifest and files go, and Steam simply finds it not installed when it starts again.
     /// The game stays in the Steam library, and saves outside the game folder are untouched.
     static func uninstall(appID: Int, installDir: URL, wine: URL) async throws {
-        try await stopSteam(wine, reason: "a game is removed, Steam starts again after it")
+        try await stopSteam(wine, endWait: filesEndWait, reason: "a game is removed, Steam starts again after it")
         defer { try? startSteam(wine, arguments: ["-silent"]) }
+        try await removeGame(appID: appID, installDir: installDir, steamRoot: steamRoot, bottle: bottle) { await steamStillThere() }
+        SteamAutoUpdate.forget(appID)  // not in removeGame: the Mac version going leaves this Steam's as it was
+    }
+
+    /// The removal once Steam was asked to end, for both Steams. `stillThere` is asked right before the first file goes
+    /// (steamStillThere): a Steam that didn't end, or can't be told to have, keeps the game as it is.
+    static func removeGame(appID: Int, installDir: URL, steamRoot: URL, bottle: Bottle, stillThere: () async -> DriveError?) async throws {
+        if let still = await stillThere() { throw still }
         // The game's own library folder (steamapps/common/<folder>), which may be an extra one.
         let library = installDir.deletingLastPathComponent().deletingLastPathComponent()
         try removeGameFiles(appID: appID, installDirName: installDir.lastPathComponent, steamapps: library)

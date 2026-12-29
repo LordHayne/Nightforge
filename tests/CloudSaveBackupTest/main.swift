@@ -67,7 +67,7 @@ struct CloudSaveBackupTest {
         }
     }
 
-    static func main() {
+    static func main() async {
         names()
         firstAndUnchanged()
         fourthSendsTheOldestAway()
@@ -80,6 +80,8 @@ struct CloudSaveBackupTest {
         severalFolders()
         cutOffBefore()
         epicsFolder()
+        epicsFolderAfterAMove()
+        await epicsFirstSync()
         print(failures == 0 ? "✓ Saves are copied before a cloud sync fetches" : "\(failures) failed")
         exit(failures == 0 ? 0 : 1)
     }
@@ -254,7 +256,39 @@ struct CloudSaveBackupTest {
         let second = world.root.appendingPathComponent("prefix/second", isDirectory: true)
         world.write("0123456789", to: second.appendingPathComponent("d.sav"))
         let both = [CloudSaveBackup.Source(name: "one", folder: world.saves), CloudSaveBackup.Source(name: "two", folder: second)]
-        check(world.backUp(minute: 2, sources: both, largest: 39) == .tooLarge, "all folders count together")
+        let big = world.root.appendingPathComponent("prefix/big", isDirectory: true)
+        world.write(String(repeating: "x", count: 40), to: big.appendingPathComponent("video.bk2"))
+        let bigFirst = [CloudSaveBackup.Source(name: "big", folder: big)] + both
+        // Final audit, B6: one that's too much took the backup of the others with it, and the sync fetched over them.
+        let some = World()
+        some.write("0123456789", to: some.saves.appendingPathComponent("a.sav"))
+        let partly = some.backUp(minute: 2, sources: [CloudSaveBackup.Source(name: "big", folder: big), CloudSaveBackup.Source(name: "one", folder: some.saves)], largest: 39)
+        check(partly == .saved(some.place(minute: 2)) && some.read(some.place(minute: 2).appendingPathComponent("one/a.sav")) == "0123456789"
+              && !fm.fileExists(atPath: some.place(minute: 2).appendingPathComponent("big").path), "a folder that's too much is left out, the other is copied: \(partly)")
+        check(some.backUp(minute: 3, sources: bigFirst.dropLast(2) + [CloudSaveBackup.Source(name: "one", folder: some.saves)], largest: 39) == .unchanged, "the same saves again: no second copy")
+        check(CloudSaveBackup.files(in: world.saves, largest: 30)?.count == 3 && some.backUp(minute: 4, sources: both, largest: 39) == .saved(some.place(minute: 4))
+              && CloudSaveBackup.folders(in: some.place(minute: 4)) == ["one"], "all folders count together: the second no longer fits")
+        check(some.backUp(minute: 5, sources: [CloudSaveBackup.Source(name: "big", folder: big)], largest: 39) == .tooLarge, "nothing but too much: no backup, and it says so")
+
+        // Backups without a folder don't push out the last one that has it: grown too large, or emptied by a sync.
+        for emptied in [false, true] {
+            let kept = World()
+            let other = kept.root.appendingPathComponent("prefix/other", isDirectory: true)
+            kept.write("the only copy", to: kept.saves.appendingPathComponent("a.sav"))
+            let sources = [CloudSaveBackup.Source(name: "one", folder: kept.saves), CloudSaveBackup.Source(name: "other", folder: other)]
+            for minute in 1...7 {
+                kept.write(String(repeating: "r", count: minute), to: other.appendingPathComponent("b.sav"))  // a size of its own each time
+                if minute == 3 {
+                    if emptied { try! fm.removeItem(at: kept.saves.appendingPathComponent("a.sav")) } else {
+                        kept.write(String(repeating: "x", count: 60), to: kept.saves.appendingPathComponent("a.sav"))
+                    }
+                }
+                check(kept.backUp(minute: minute, sources: sources, largest: 50) == .saved(kept.place(minute: minute)), "round \(minute) is copied")
+            }
+            check(kept.inBackups == [2, 5, 6, 7].map { kept.name(minute: $0) }, "the last three, and the last with the first folder: \(kept.inBackups)")
+            check(kept.read(kept.place(minute: 2).appendingPathComponent("one/a.sav")) == "the only copy", "its saves are still there (\(emptied ? "emptied" : "too large"))")
+        }
+        check(CloudSaveBackup.needed([("a", ["x", "y"]), ("b", ["X"]), ("c", ["x"])]) == ["c", "a"], "each folder's newest, by its name in any case")
 
         // Folders no game's saves fill alone.
         world.write("a letter", to: world.home.appendingPathComponent("Documents/letter.txt"))
@@ -333,5 +367,54 @@ struct CloudSaveBackupTest {
             check(EpicInstall.saveFolder(of: app, fromJSON: json) == nil, "no folder to go by: \(app)")
         }
         check(EpicInstall.saveFolder(of: "Fox", fromJSON: Data()) == nil && EpicInstall.saveFolder(of: "Fox", fromJSON: Data("[]".utf8)) == nil, "no list, no folder")
+    }
+
+    /// A game with its saves in its own folder, moved to a drive or back: `legendary move` leaves `save_path` at the old folder.
+    static func epicsFolderAfterAMove() {
+        let mac = URL(fileURLWithPath: "/prefix/drive_c/Program Files/Epic Games", isDirectory: true)
+        let drive = "/Volumes/T7/Nightforge Games/Epic Games", other = "/Volumes/Samsung 2/Nightforge Games/Epic Games"
+        func moved(from noted: String, to install: String) -> String? {
+            let json = try? JSONSerialization.data(withJSONObject: ["Fox": ["app_name": "Fox", "install_path": install, "save_path": noted]])
+            return EpicInstall.movedSaveFolder(of: "Fox", fromJSON: json ?? Data(), mac: mac)?.path
+        }
+        check(moved(from: mac.path + "/Fox/Game/Saves", to: drive + "/Fox") == drive + "/Fox/Game/Saves", "from the Mac to a drive")
+        check(moved(from: drive + "/Fox/Game/Saves", to: mac.path + "/Fox") == mac.path + "/Fox/Game/Saves", "and back")
+        check(moved(from: drive + "/Fox/Saves", to: other + "/Fox") == other + "/Fox/Saves", "from one drive to another")
+        check(moved(from: mac.path + "/Fox", to: drive + "/Fox") == drive + "/Fox", "the game's folder itself")
+        check(moved(from: mac.path + "/Fox/Fox/Saves", to: drive + "/Fox") == drive + "/Fox/Fox/Saves", "a folder of the game's name in it")
+        for (noted, install) in [(drive + "/Fox/Saves", drive + "/Fox"), (mac.path + "/Fox/Saves", mac.path + "/Fox"),
+                                 ("/prefix/drive_c/users/crossover/AppData/Local/Fox/Saved", drive + "/Fox"),
+                                 ("/prefix/drive_c/users/crossover/Saved Games/Epic Games/Fox", drive + "/Fox"),
+                                 (mac.path + "/Foxes/Saves", drive + "/Fox"), ("/Volumes/T7/Epic Games/Fox/Saves", mac.path + "/Fox")] {
+            check(moved(from: noted, to: install) == nil, "stays as noted: \(noted), the game in \(install)")
+        }
+        check(EpicInstall.movedSaveFolder(of: "Fox", fromJSON: Data(), mac: mac) == nil, "no list, nothing to correct")
+        check(EpicStore.syncArguments("Fox", "--skip-download", moved: nil) == ["sync-saves", "Fox", "-y", "--accept-path", "--skip-download"], "a sync as ever")
+        check(EpicStore.syncArguments("Fox", "--skip-upload", moved: URL(fileURLWithPath: drive + "/Fox/Saves", isDirectory: true))
+              == ["sync-saves", "Fox", "-y", "--accept-path", "--skip-upload", "--save-path", drive + "/Fox/Saves"], "after a move legendary is told the new folder")
+    }
+
+    /// The first sync of a game: legendary is asked for the folder alone, with both directions off, and only then.
+    static func epicsFirstSync() async {
+        var list = #"{"Fox": {"app_name": "Fox", "save_path": null}}"#
+        var asked: [[String]] = []
+        func noted() -> URL? { EpicInstall.saveFolder(of: "Fox", fromJSON: Data(list.utf8)) }
+        let first = await EpicStore.saveFolderBeforeFetch("Fox", noted: noted) { arguments in
+            asked.append(arguments)
+            list = #"{"Fox": {"app_name": "Fox", "save_path": "/prefix/Fox/SaveGames"}}"#
+        }
+        check(first?.path == "/prefix/Fox/SaveGames", "the folder is known before the first fetch")
+        check(asked == [["sync-saves", "Fox", "-y", "--accept-path", "--skip-upload", "--skip-download"]], "asked once, and neither up nor down: \(asked)")
+        let later = await EpicStore.saveFolderBeforeFetch("Fox", noted: noted) { asked.append($0) }
+        check(later == first && asked.count == 1, "after that legendary isn't asked again")
+        list = "{}"
+        let unknown = await EpicStore.saveFolderBeforeFetch("Fox", noted: noted) { asked.append($0) }
+        check(unknown == nil && asked.count == 2, "no folder to be had (offline, a path legendary can't work out): nil, and the sync goes on")
+        // What legendary does with those switches is read from its source, for this version (docs/AUDIT-0.4-DATEIEN.md).
+        let components = (try? String(contentsOfFile: "components/manifest.json", encoding: .utf8)) ?? ""
+        check(components.contains("/legendary/releases/download/0.21.1/"), "another legendary: look at sync_saves in its cli.py first, then change this line")
+        let store = (try? String(contentsOfFile: "Sources/Nightforge/EpicStore.swift", encoding: .utf8)) ?? ""
+        let steps = ["Self.saveFolderBeforeFetch(appName", "CloudSaveBackup.beforeFetch([", "Legendary.run(Self.syncArguments(appName, direction, moved: moved)"].map { store.range(of: $0)?.lowerBound }
+        check(!steps.contains(nil) && steps.compactMap { $0 } == steps.compactMap { $0 }.sorted(), "the folder, the copy, then the fetch")
     }
 }

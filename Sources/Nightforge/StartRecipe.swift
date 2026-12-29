@@ -187,6 +187,24 @@ struct StartRecipe: Codable, Equatable {
             return changed
         }
 
+        /// The same with Rosetta's AVX hint back on; nil when it wasn't off. For a game that says it needs it (AVXNeed), and
+        /// at the ladder's end (`withAVXBack(after:withoutAVX:)`).
+        var withAVXBack: Learned? {
+            guard noAVX else { return nil }
+            var changed = self
+            changed.noAVX = false
+            changed.steps.removeAll { $0 == StartDiagnosis.illegalInstructionRule }
+            return changed
+        }
+
+        /// `withAVXBack` for a Play that ends with no way left to try: only once every way it started on (`started`) had a start
+        /// without the hint too (`withoutAVX`) – it didn't help then, and no later start should lack it. Learned on the ladder's
+        /// last way it stays off instead: the ways before it had theirs with AVX only, and the next Play begins with them. Back
+        /// on at once, every Play would go the same round, and a first way that runs without AVX never be reached.
+        func withAVXBack(after started: [String], withoutAVX: Set<String>) -> Learned? {
+            started.allSatisfy(withoutAVX.contains) ? withAVXBack : nil
+        }
+
         /// For the log: "DLLs off nvapi64, nvngx; runtimes vcrun2019; without AVX (nvidia-interface, missing-runtime)".
         var summary: String {
             var parts: [String] = []

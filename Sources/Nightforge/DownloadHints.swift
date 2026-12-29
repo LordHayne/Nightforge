@@ -255,12 +255,7 @@ final class DarkWatch: ObservableObject {
     private func moment(unlocked: Bool = false) -> DownloadProof.Moment {
         guard let model else { return .drop }
         return DownloadProof.moment(gameOn: model.gameOnScreen, curtain: GameBackdrop.isRaised, overlay: GameOverlay.isOpen,
-                                    firstStart: model.showsFirstStart, locked: !unlocked && Self.screenLocked, inFront: NSApp.isActive)
-    }
-
-    private static var screenLocked: Bool {
-        let session = CGSessionCopyCurrentDictionary() as? [String: Any]
-        return (session?["CGSSessionScreenIsLocked"] as? NSNumber)?.boolValue ?? false
+                                    firstStart: model.showsFirstStart, locked: !unlocked && GameDisplay.screenLocked, inFront: NSApp.isActive)
     }
 
     private func offer(unlocked: Bool = false) {

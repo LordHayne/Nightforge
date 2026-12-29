@@ -133,6 +133,9 @@ für Komponenten. Sie pushen nie auf `main`.
    ihm.
 3. Mergen, wenn „Signatures“ grün ist, mit dem `gh pr merge … --match-head-commit …`, das das Skript ausgibt.
 
+Schlägt die nächste Nacht dasselbe vor, bleibt der Pull Request unverändert und deine Signatur gilt weiter. Kommt etwas
+Neues dazu, ersetzt der Bot den Zweig, und du signierst noch einmal.
+
 Dazu kommt `bot/wrapper`, wenn sich `wrapper/steamwebhelper-wrapper.c` auf `main` geändert hat: die neu gebaute
 `steamwebhelper.exe`. Die braucht keine eigene Signatur, sie steckt in der App und wird mit dem Release signiert.
 Merge sie nur zu einer Änderung am Quelltext, die du kennst.

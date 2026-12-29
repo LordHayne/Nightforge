@@ -329,6 +329,10 @@ def ini_settings_allowed(settings) -> bool:
         untouched, mac = setting.get("untouched"), setting.get("mac")
         if (untouched is not None or mac is not None) and once is not True:
             return False
+        # After a slow session instead of before the first start (SlowPlay in the app): only over what the game wrote itself.
+        slow = setting.get("whenSlow")
+        if not isinstance(slow, (bool, type(None))) or (slow is True and (once is not True or untouched is None)):
+            return False
         if untouched is not None and (not ini_values_allowed(untouched) or not untouched):
             return False
         if mac is not None:

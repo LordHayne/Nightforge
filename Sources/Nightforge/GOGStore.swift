@@ -152,11 +152,12 @@ final class GOGStore: ObservableObject, StoreProvider, AccountStore {
         let progress = await Engine.offMain {
             Dictionary(jobs.map { ($0, GOGDL.progress(inLog: GOGDL.logText(for: $0))) }, uniquingKeysWith: { first, _ in first })
         }
+        let waits = waits(running: running ?? [])
         var games: [Game] = []
         var listed = Set<String>()
         for entry in catalog.games {
             listed.insert(entry.id)
-            games.append(game(entry, progress: progress[entry.id]))
+            games.append(game(entry, progress: progress[entry.id], wait: waits[entry.id]))
         }
         // On the Mac but not in the list Nightforge has (it was never loaded here): still there.
         for install in installs.values where !listed.contains(install.id) {
@@ -166,7 +167,7 @@ final class GOGStore: ObservableObject, StoreProvider, AccountStore {
         return games
     }
 
-    private func game(_ entry: GOGGame, progress: GOGDL.Progress?) -> Game {
+    private func game(_ entry: GOGGame, progress: GOGDL.Progress?, wait: DownloadLine.Wait? = nil) -> Game {
         let install = installs[entry.id]
         let job = wanted.first { $0.id == entry.id }
         let platform = job?.platform ?? install?.platform ?? version(of: entry)
@@ -192,7 +193,8 @@ final class GOGStore: ObservableObject, StoreProvider, AccountStore {
         game.steamTwin = releases.items[entry.id]?.steamAppID
         if isDownloading {
             game.install = .downloading(progress?.fraction)
-            game.downloadPaused = job.map { wait(for: $0) != nil } ?? false
+            game.downloadWait = wait
+            game.downloadPaused = wait != nil && wait != .turn
             // What gogdl writes in all, else what the game page said: more than comes down.
             game.installedSize = progress?.total ?? size?.install
             game.fetched = progress?.fetched
@@ -310,9 +312,11 @@ final class GOGStore: ObservableObject, StoreProvider, AccountStore {
                 if let release {
                     releases.items[id] = release
                     releases.missed?[id] = nil
-                } else if answered {
-                    // Bought just now, and GamesDB hasn't got it yet: asked again for a day, not only next week.
-                    if !weekly, releases.items[id] == nil { releases.missed = (releases.missed ?? [:]).merging([id: now]) { first, _ in first } }
+                } else if answered, releases.items[id] == nil {
+                    // Bought just now, and GamesDB hasn't got it yet: asked again for a day, not only next week. Not at the
+                    // very first look, where everything is new. A game known from before stays known: one odd answer at the
+                    // weekly look took it out of the library until the next.
+                    if releases.checked != nil { releases.missed = (releases.missed ?? [:]).merging([id: now]) { first, _ in first } }
                     releases.items[id] = GOGRelease(id: id, title: id, type: "none")
                 }
                 if !answered { failed += 1 }
@@ -481,7 +485,14 @@ final class GOGStore: ObservableObject, StoreProvider, AccountStore {
 
     /// Why a download can't go on now; nil when it can.
     private func wait(for job: GOGJob) -> DownloadLine.Wait? {
-        DownloadLine.wait(signedIn: isConnected && sync.state != .signedOut && !leaving, online: online() && !hold.holds(at: Date()), folder: job.folder)
+        DownloadLine.wait(signedIn: isConnected && sync.state != .signedOut && !leaving, online: online(), held: hold.holds(at: Date()), folder: job.folder)
+    }
+
+    /// What each game in line waits for, its turn included. `running`: what an earlier Nightforge's gogdl downloads.
+    private func waits(running: Set<String>) -> [String: DownloadLine.Wait] {
+        let loading = running.union(downloads.keys).union(starting)
+        let line = wanted.map { DownloadLine.Place(id: $0.id, wait: wait(for: $0)) }
+        return line.reduce(into: [:]) { $0[$1.id] = DownloadLine.standing($1.id, in: line, loading: loading, busy: updatingGame != nil) }
     }
 
     /// Starts the next download in line once nothing else downloads from GOG.
@@ -900,7 +911,7 @@ final class GOGStore: ObservableObject, StoreProvider, AccountStore {
         else { return cloudSaves[id] == true ? .failed : .noCloud }
         guard let config = try? await fetch(url, nil) else { return cloudSaves[id] == true ? .failed : .noCloud }
         guard let locations = GOGSaves.locations(fromConfig: config, platform: install.platform, clientID: client, installDir: install.path,
-                                                 windowsUser: Engine.prefix.appendingPathComponent("drive_c/users/crossover", isDirectory: true))
+                                                 windowsUser: GOGSaves.windowsUser(in: Engine.prefix))
         else {
             cloudSaves[id] = false
             return .noCloud

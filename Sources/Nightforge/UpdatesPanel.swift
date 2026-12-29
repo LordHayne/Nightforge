@@ -74,11 +74,8 @@ extension LibraryModel {
         if byPad, let first = (updatesBoard.list.loading + updatesBoard.list.waiting).first { PadFocus.shared.focus(UpdatesPanel.rowID(first.id)) }
     }
 
-    /// B or the ring again: the list closes, and the pad's highlight goes back to the ring.
-    func closeUpdates() {
-        showingUpdates = false
-        if PadFocus.shared.focused != nil, updatesBoard.list.open > 0 { PadFocus.shared.focus(UpdatesButton.id) }
-    }
+    /// B, △ or the ring again: the list closes, and the pad's highlight goes back to where it was (`showingUpdates`).
+    func closeUpdates() { showingUpdates = false }
 
     /// The downloads or the updates under the top bar: one of them at a time.
     var topPanelOpen: Bool { showingDownloads || showingUpdates }

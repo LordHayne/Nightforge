@@ -39,8 +39,10 @@ struct Game: Identifiable, Hashable {
     /// Steam stopped its download for lack of disk space: the space it needs for it (download and
     /// unpacking). Steam leaves such a download paused for good, so it waits for the player.
     var downloadNeedsSpace: Int64?
-    /// Steam's download of it is paused (StateFlags 512), by the player or by Steam.
+    /// Steam's download of it is paused (StateFlags 512), by the player or by Steam. Epic's and GOG's: it can't go on now.
     var downloadPaused = false
+    /// Epic's and GOG's downloads: what this one waits for, its turn included (`DownloadLine.standing`).
+    var downloadWait: DownloadLine.Wait?
     /// Installed in a Steam library on a drive that isn't connected (its name, "T7"): plays once
     /// it's plugged in, and must not be downloaded again meanwhile.
     var missingDrive: String?
@@ -193,6 +195,12 @@ struct Game: Identifiable, Hashable {
     /// Anti-cheat stops it on a Mac, but GeForce Now streams it: Play goes there instead.
     var playsInCloud: Bool {
         antiCheatBlock?.geforceNowURL != nil && (install == .notInstalled || install == .installed)
+    }
+
+    /// Nightforge has no way to start it: its anti-cheat, another launcher or a headset stands before that. What only
+    /// "doesn't start yet" can still be tried.
+    var hasNoWay: Bool {
+        isVROnly || (platform == .windows && antiCheatBlock != nil && antiCheatBlock?.notYet == nil)
     }
 
     /// The stores the player has it in, the one it starts through first.

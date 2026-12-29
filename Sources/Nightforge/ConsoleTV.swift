@@ -9,6 +9,8 @@ extension LibraryModel {
         GameDisplay.onTV = { [weak self] key in self?.tvConnected(key) }
         // Console mode came along from the Mac's screen: its opening is for the TV.
         GameDisplay.onArrived = { [weak self] in self?.openConsole(atStart: true) }
+        // Its opening waited for the screens to be on.
+        GameDisplay.onSeen = { [weak self] in self?.openConsole(atStart: true) }
         TVPicture.onAsk = { [weak self] in self?.askAboutPicture($0) }
         TVPicture.onGone = { [weak self] in self?.pictureGone() }
     }
@@ -57,6 +59,18 @@ extension LibraryModel {
         pictureCountdown = nil
         asksForPicture = false
         openAfterPicture()  // waits for the TV (TVPicture.busy)
+    }
+
+    /// Closed by Nightforge (a quit), not answered: nothing is kept, so it's asked again. Who quits may be quitting because
+    /// the TV shows nothing – "Yes" by itself would have kept that picture for every start to come.
+    func dropPictureQuestion() {
+        guard pictureCountdown != nil else { return }
+        pictureCountdown?.cancel()
+        pictureCountdown = nil
+        asksForPicture = false
+        opensAfterPicture = false  // or it played after some later question, hours on
+        // The quit takes the old one back anyway (GameDisplay.quitting); here for one that doesn't go through.
+        if !GameDisplay.gameRuns { TVPicture.back("the question was closed") }
     }
 
     /// Yes, or no by the button; `remember` false for B or when nobody answered in time.

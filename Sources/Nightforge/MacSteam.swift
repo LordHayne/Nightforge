@@ -637,10 +637,9 @@ enum MacSteam {
                 startedByNightforge = ours
             }
         }
-        // The game's own library folder: steamapps/common/<folder>.
-        let library = installDir.deletingLastPathComponent().deletingLastPathComponent()
-        try Engine.removeGameFiles(appID: appID, installDirName: installDir.lastPathComponent, steamapps: library)
-        try? SteamLibraries.forget(appID: appID, steamRoot: root, bottle: bottle)  // while Steam is quit
+        try await Engine.removeGame(appID: appID, installDir: installDir, steamRoot: root, bottle: bottle) {
+            await Engine.steamStillThere(running: { MacSteam.isRunning })
+        }
     }
 
     @discardableResult

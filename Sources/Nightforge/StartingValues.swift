@@ -121,15 +121,23 @@ enum StartingValues {
         case fileThere = "the game's settings file is there already"
         case changed = "the settings file no longer says what the game wrote"
         case unreadable = "the settings file can't be read"
+        /// A remedy for slow play, and no session was slow yet: looked at again at every start.
+        case notSlow = "the game has kept up so far"
         case nothingToSet = "the settings file says all of it already"
     }
 
     /// What to do with a `once` entry at this start. `file`: the settings file's text, nil where it can't be read;
-    /// `fileThere`: whether there is one. Everything but `.leave(.done)` is this entry's one look: the caller notes it.
+    /// `fileThere`: whether there is one. Everything but `.leave(.done)` is this entry's one look: the caller notes it. A
+    /// remedy for slow play (`whenSlow`) is looked at again after every slow session until it goes in, once.
     static func step(for setting: GameProfile.IniSetting, file: String?, fileThere: Bool, done: Bool, playedBefore: Bool,
-                     mac: Mac, screenPixels: Int?, frameLimit limit: Int) -> Step {
+                     slow: Bool = false, mac: Mac, screenPixels: Int?, frameLimit limit: Int) -> Step {
         if done { return .leave(.done) }
-        if playedBefore { return .leave(.playedBefore) }
+        if setting.whenSlow == true {
+            guard slow else { return .leave(.notSlow) }
+            guard fileThere, setting.untouched?.isEmpty == false else { return .leave(.fileThere) }
+        } else if playedBefore {
+            return .leave(.playedBefore)
+        }
         guard fits(setting.mac, mac) else { return .leave(.mac) }
         guard screenFits(setting.mac, pixels: screenPixels) else { return .leave(.screen) }
         guard let values = filled(setting.values, frameLimit: limit) else { return .leave(.unknownValue) }
@@ -146,9 +154,12 @@ enum StartingValues {
         return merged == file ? .leave(.nothingToSet) : .write(text: merged, copyFirst: true)
     }
 
-    /// The key a look at `setting` is noted under.
+    /// The key a look at `setting` is noted under. A profile may name several remedies for one file, each a step lighter
+    /// than the one before: each has a key of its own, by its values.
     static func doneKey(game: String, setting: GameProfile.IniSetting) -> String {
-        "iniSetting.done.\(game).\(setting.root.lowercased())/\(setting.path)#\(setting.section)"
+        let place = "iniSetting.done.\(game).\(setting.root.lowercased())/\(setting.path)#\(setting.section)"
+        guard setting.whenSlow == true else { return place }
+        return place + "!slow:" + setting.values.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: ",")
     }
 
     /// Where a settings file is copied before its starting values go in: Nightforge's Backups folder, by game and time.
@@ -156,10 +167,25 @@ enum StartingValues {
         backups.appendingPathComponent(CloudSaveBackup.safe(game, fallback: "Game") + "-settings-" + CloudSaveBackup.stamp(now), isDirectory: true)
     }
 
+    /// Which file each copy of this run of Nightforge is of.
+    private static let copies = LockedValue<[String: String]>([:])
+
+    /// Where `file` is copied in `folder`: under its name, or "name 2.ini" where that one is another file's.
+    private static func freeCopy(of file: URL, in folder: URL) -> URL {
+        let of = copies.withLock { $0 }
+        for number in 1... {
+            let name = number == 1 ? file.lastPathComponent
+                : "\(file.deletingPathExtension().lastPathComponent) \(number)" + (file.pathExtension.isEmpty ? "" : "." + file.pathExtension)
+            let copy = folder.appendingPathComponent(name)
+            if of[copy.path] == file.path || !FileManager.default.fileExists(atPath: copy.path) { return copy }
+        }
+        return folder.appendingPathComponent(file.lastPathComponent)
+    }
+
     /// One `once` entry at a start: decides, copies a file that is there, writes, notes the look. `file`: the settings
     /// file, already found to lie in the game's own places. Returns what it did, for the log and the tests.
     @discardableResult
-    static func apply(_ setting: GameProfile.IniSetting, file: URL, game: String, name: String, playedBefore: Bool,
+    static func apply(_ setting: GameProfile.IniSetting, file: URL, game: String, name: String, playedBefore: Bool, slow: Bool = false,
                       frameLimit limit: Int, mac: Mac = .current, screenPixels: Int?, defaults: UserDefaults = .standard,
                       backups: URL = Engine.supportDir.appendingPathComponent("Backups", isDirectory: true), now: Date = Date()) -> Step {
         let fm = FileManager.default
@@ -170,12 +196,13 @@ enum StartingValues {
         let plain = kind?.isRegularFile == true && kind?.isSymbolicLink != true
         let text = plain ? try? String(contentsOf: file, encoding: .utf8) : nil
         let decided = step(for: setting, file: text, fileThere: fileThere, done: defaults.bool(forKey: key), playedBefore: playedBefore,
-                           mac: mac, screenPixels: screenPixels, frameLimit: limit)
-        guard decided != .leave(.done) else { return decided }
-        defaults.set(true, forKey: key)
+                           slow: slow, mac: mac, screenPixels: screenPixels, frameLimit: limit)
+        guard decided != .leave(.done), decided != .leave(.notSlow) else { return decided }
+        let remedy = setting.whenSlow == true
+        if !remedy { defaults.set(true, forKey: key) }
         guard case .write(let new, let copyFirst) = decided else {
             if case .leave(let why) = decided {
-                GameLog.note("\(name): no starting values for \(file.lastPathComponent) – \(why.rawValue)")
+                GameLog.note("\(name): no \(remedy ? "lighter settings" : "starting values") for \(file.lastPathComponent) – \(why.rawValue)")
             }
             return decided
         }
@@ -183,16 +210,23 @@ enum StartingValues {
             if copyFirst {
                 let folder = backupFolder(game: name, now: now, backups: backups)
                 try fm.createDirectory(at: folder, withIntermediateDirectories: true)
-                try fm.copyItem(at: file, to: folder.appendingPathComponent(file.lastPathComponent))
+                // Two writes in the same second: the copy that is there is the file from before both – if it is this file's,
+                // and not that of one with the same name in another folder.
+                let copy = freeCopy(of: file, in: folder)
+                if !fm.fileExists(atPath: copy.path) { try fm.copyItem(at: file, to: copy) }
+                copies.withLock { $0[copy.path] = file.path }
             }
             try fm.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
             try new.write(to: file, atomically: true, encoding: .utf8)
         } catch {
-            GameLog.note("\(name): no starting values for \(file.lastPathComponent) – \(error.localizedDescription)")
+            GameLog.note("\(name): no \(remedy ? "lighter settings" : "starting values") for \(file.lastPathComponent) – \(error.localizedDescription)")
             return .leave(.unreadable)
         }
+        defaults.set(true, forKey: key)
         let said = (filled(setting.values, frameLimit: limit) ?? [:]).sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: ", ")
-        GameLog.note("\(name): starting values written to \(file.lastPathComponent) before its first start (\(said))")
+        GameLog.note(remedy
+            ? "\(name): lighter settings written to \(file.lastPathComponent) after a slow session (\(said))"
+            : "\(name): starting values written to \(file.lastPathComponent) before its first start (\(said))")
         return decided
     }
 }

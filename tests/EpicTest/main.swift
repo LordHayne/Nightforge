@@ -718,11 +718,19 @@ struct EpicTest {
               "Ubisoft's game shows as a card that says so, with no cloud button where no profile has one")
         check(PrimaryHint.word(for: wolf!, running: false) == nil, "and no Download")
         check(Compatibility.rate(.init(antiCheatBlock: wolf?.antiCheatBlock)).level.stopsGame, "it doesn't count as playable")
-        var wolfInstall = false
-        do { try await store.install(wolf!, context: StoreContext()); wolfInstall = true } catch {}
-        var wolfLaunch = false
-        do { _ = try await store.launchCommand(for: wolf!); wolfLaunch = true } catch {}
-        check(!wolfInstall && !wolfLaunch, "legendary is never asked to install or start it")
+        // Refused by the store itself (refuseOtherLauncher), before legendary is looked for: there is none here, so any other
+        // error would mean that it was asked for.
+        var refused: [String] = [], requested = false
+        do { try await store.install(wolf!, context: StoreContext(requested: { requested = true })) } catch { refused.append(error.localizedDescription) }
+        do { _ = try await store.launchCommand(for: wolf!) } catch { refused.append(error.localizedDescription) }
+        let sentence = L10n.t("Nightforge can't start games from another launcher yet.")
+        check(refused == [sentence, sentence], "legendary is never asked to install or start it: \(refused)")
+        let line = (try? Data(contentsOf: epicFolder.appendingPathComponent("downloads.json"))).flatMap { try? JSONDecoder().decode([String].self, from: $0) } ?? []
+        check(!requested && line.isEmpty && !store.isBusy, "nor does it stand in line: \(line)")
+        // Another of Epic's games gets as far as legendary, which isn't there: the refusal is the launcher's, not everyone's.
+        var other = ""
+        do { _ = try await store.launchCommand(for: rl!) } catch { other = error.localizedDescription }
+        check(!other.isEmpty && other != sentence, "Epic's own game isn't refused: \(other)")
         var onMac = LibraryFilters(); onMac.on = [.onMac]
         var wolfHere = wolf!; wolfHere.install = .installed
         check(!onMac.admits(wolfHere, level: { _ in .great }) && onMac.admits(rl!, level: { _ in .great }),
@@ -787,8 +795,8 @@ struct EpicTest {
         check(Legendary.Output(status: 0, output: Data(), log: "[cli] INFO: fine").error == nil, "no error, none made up")
         check(Legendary.log(for: "Sugar").lastPathComponent == "Sugar.log" && Legendary.log(for: "Sugar").path.hasPrefix(Engine.supportDir.path),
               "one log per download, in Nightforge's folder")
-        let messages = [EpicError.unavailable, .signInFailed("expired"), .signInFailed(nil), .failed("disk full")].map(\.errorDescription)
-        check(Set(messages.compactMap { $0 }).count == 4 && messages[1]?.contains("expired") == true && messages[3] == "disk full",
+        let messages = [EpicError.unavailable, .signInFailed(.confirm), .signInFailed(.unknown), .failed("disk full")].map(\.errorDescription)
+        check(Set(messages.compactMap { $0 }).count == 4 && messages[1] == EpicSignIn.Refusal.confirm.text && messages[3] == "disk full",
               "every failure says what happened")
     }
 }

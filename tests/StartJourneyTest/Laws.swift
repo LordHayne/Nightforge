@@ -11,6 +11,7 @@ enum Laws {
         stoodStill(cases)
         notStarting(cases)
         noWay(cases)
+        withoutAVX(cases)
         unwatched(cases)
         ruledOut(cases)
         locked()
@@ -340,6 +341,35 @@ enum Laws {
             print("  " + (kind?.label ?? "alles gemischt").padding(toLength: 32, withPad: " ", startingAt: 0)
                   + String(format: "Ø %.2f, max %d, „jeden Weg versucht“ in %d %% der Plays", Double(starts.reduce(0, +)) / Double(starts.count), starts.max()!, 100 * gaveUp / plays))
         }
+    }
+
+    /// An illegal instruction only a later way of the ladder shows, and a way before it that runs without the AVX hint: found.
+    /// Where none runs without it either, the hint comes back.
+    static func withoutAVX(_ cases: [StartJourneyTest.Case]) {
+        var latest = 0, ladders = 0
+        for one in cases {
+            let ladder = one.make().ladder()
+            for (good, saying) in ladder.indices.flatMap({ good in ladder.indices.dropFirst(good + 1).map { (good, $0) } }) {
+                let journey = one.make()
+                for (index, way) in ladder.enumerated() {
+                    journey.ways[way.id] = index == good ? .needsAVXOff : index == saying ? .illegalInstruction : .endsSilently
+                }
+                let play = (1...8).first { _ in journey.play().good }
+                check(play != nil, "Ein Weg, der ohne AVX läuft, wird nie erreicht", journey)
+                latest = max(latest, play ?? 0)
+                ladders += 1
+            }
+            let journey = one.make()
+            journey.otherwise = .illegalInstruction
+            var back = false
+            for _ in 1...4 {
+                journey.play()
+                back = back || !LearnedFixes.learned(journey.id).noAVX
+            }
+            check(back, "AVX bleibt aus, obwohl kein Weg ohne AVX läuft", journey)
+        }
+        check(ladders > 0, "Keine Leiter zu AVX")
+        print("Läuft nur ohne AVX, ein späterer Weg sagt es: erreicht nach höchstens \(latest) Plays (\(ladders) Leitern)")
     }
 
     // MARK: - Nightforge quit during the game

@@ -177,7 +177,7 @@ final class LibraryModel: ObservableObject {
     struct SaveChoice: Identifiable {
         let id = UUID()
         let game: Game
-        /// The version played before, whose saves are newer.
+        /// The version played before, whose saves are newer or never came over.
         let from: Platform
         let newer: SaveTransfer.Newer
     }
@@ -288,14 +288,32 @@ final class LibraryModel: ObservableObject {
     /// The downloads panel under the top bar's ring (D).
     @Published var showingDownloads = false {
         didSet {
+            if !showingDownloads { downloadsFrom = nil }
             guard showingDownloads, !oldValue else { return }
             showingUpdates = false
             refreshLowSpace()
         }
     }
+    /// Where the pad's highlight stood when a game's button opened the downloads, `.some(nil)`: nowhere, the games had the pad.
+    /// nil: they were opened over their ring.
+    private var downloadsFrom: String??
+    /// The pad's highlight as the updates' list found it.
+    private var highlightBeforeUpdates: String?
     /// The list of open updates under its ring beside it (UpdatesPanel).
     @Published var showingUpdates = false {
-        didSet { if showingUpdates && !oldValue { showingDownloads = false } }
+        didSet {
+            guard showingUpdates != oldValue else { return }
+            if showingUpdates {
+                showingDownloads = false
+                highlightBeforeUpdates = PadFocus.shared.focused
+                return
+            }
+            switch PadRules.highlightAfterList(before: highlightBeforeUpdates, now: PadFocus.shared.focused) {
+            case .stay: break
+            case .clear: PadFocus.shared.clear()
+            case .to(let id): PadFocus.shared.focus(id)
+            }
+        }
     }
     /// What that ring and the list show.
     let updatesBoard = UpdatesBoard()
@@ -490,6 +508,32 @@ final class LibraryModel: ObservableObject {
     }
 
     @Published var rosettaQuestion: RosettaQuestion?
+
+    /// A Windows game was to be downloaded, and there is no game engine (`EngineMissing`).
+    struct EngineQuestion: Identifiable {
+        let name: String
+        var id: String { name }
+    }
+
+    @Published var engineQuestion: EngineQuestion?
+
+    /// "Set Up" in the question: the first start's setup, which fetches what's missing and finds the rest there.
+    func setUpEngine() {
+        engineQuestion = nil
+        goHome()
+        setup.begin()
+    }
+
+    /// A download that couldn't be asked for: the question when only the engine is missing, else what went wrong.
+    func couldNotDownload(_ game: Game, _ error: Error) {
+        if error is EngineMissing {
+            GameLog.note("The download of \(game.name) needs the game engine, which isn't installed: its setup is offered")
+            engineQuestion = EngineQuestion(name: game.name)
+        } else {
+            errorMessage = RosettaSupport.playerText(error)
+        }
+    }
+
     /// The question came without a start this session (`askAboutRosettaOnce`).
     private var rosettaAskedOnce = false
 
@@ -588,7 +632,11 @@ final class LibraryModel: ObservableObject {
         watchSteamLoads()
         beginWakeWatch()
         NotificationCenter.default.addObserver(forName: .NSProcessInfoPowerStateDidChange, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.lowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled }
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.lowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled
+                if self.lowPowerMode, self.allGames.contains(where: { $0.bottle.isBuiltIn && self.isRunning($0) }) { GameLog.note(SlowPlay.heldNote) }
+            }
         }
         // No timer: the system says when the thermal state changes. A game running through heat teaches FramePacing nothing.
         NotificationCenter.default.addObserver(forName: ProcessInfo.thermalStateDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
@@ -597,7 +645,9 @@ final class LibraryModel: ObservableObject {
                 let hot = FramePacing.isHot(ProcessInfo.processInfo.thermalState)
                 if hot != self.thermalHot { self.thermalHot = hot }
                 guard hot else { return }
-                for game in self.allGames where game.bottle.isBuiltIn && self.isRunning(game) { FramePacing.noteHot(game: game.gameID) }
+                let running = self.allGames.filter { $0.bottle.isBuiltIn && self.isRunning($0) }
+                running.forEach { FramePacing.noteHot(game: $0.gameID) }
+                if !running.isEmpty { GameLog.note(SlowPlay.heldNote) }
             }
         }
         Task {
@@ -777,8 +827,7 @@ final class LibraryModel: ObservableObject {
         storeSaves[game.gameID] = hasCloud ? .syncing : .noCloud
         guard hasCloud else { return }
         Task {
-            let done = await epic.syncSaves(game, upload: true)
-            storeSaves[game.gameID] = done ? .synced : .failed
+            storeSaves[game.gameID] = await epic.syncSaves(game, upload: true)
         }
     }
 
@@ -3935,6 +3984,9 @@ final class LibraryModel: ObservableObject {
             if Engine.steamSignedIn {
                 await steamCameUp(since: began)
                 checkWaysWhenQuiet()
+                if !gameUnderWay {
+                    Task.detached(priority: .utility) { SoundDeviceNames.tidy { Engine.importRegistry($0, wine: wine) } }
+                }
                 return
             }
             // Its session came up without Wine's network driver: it never would sign in. Not the engine's fault, so not
@@ -4141,7 +4193,7 @@ final class LibraryModel: ObservableObject {
         case .installed: playOrUpdate(game, wantsPlay: wantsPlay)
         case .notInstalled where game.isVROnly || game.antiCheatBlock != nil: break
         case .notInstalled: downloadIfRoom(game)
-        case .downloading: if game.downloadNeedsSpace != nil { resumeDownload(game) }
+        case .downloading: game.downloadNeedsSpace != nil ? resumeDownload(game) : showDownloads()
         case .inStore where game.storeFree: pendingDemoLicense = freeEntry(game)
         case .inStore: openStorePage(game)
         }
@@ -4211,7 +4263,7 @@ final class LibraryModel: ObservableObject {
             do {
                 if try await steam.addDemoLicense(game) { reload(quiet: true) }
             } catch {
-                errorMessage = RosettaSupport.playerText(error)
+                couldNotDownload(game, error)
             }
         }
     }
@@ -4412,7 +4464,7 @@ final class LibraryModel: ObservableObject {
                 context.drive = drive
                 try await store(for: game).install(game, context: context)
             } catch {
-                errorMessage = RosettaSupport.playerText(error)
+                couldNotDownload(game, error)
             }
         }
     }
@@ -4618,6 +4670,7 @@ final class LibraryModel: ObservableObject {
         if macSetup != nil { closeMacSetup() }
         errorMessage = nil
         rosettaQuestion = nil
+        engineQuestion = nil
         sessionSummary = nil
         failedLaunch = nil
         if saveChoice != nil { answerSaveChoice(takeNewer: false) }
@@ -4629,7 +4682,7 @@ final class LibraryModel: ObservableObject {
         // Two it didn't know (14.11.): either one up, and no quit got past it.
         showsPowerMenu = false
         offersConsoleMode = false
-        if asksForPicture { pictureAnswered(true) }  // who starts a game or quits sees the picture
+        dropPictureQuestion()  // not an answer: asked again another time
         asksForPicture = false
         // Closed by Nightforge (a start, a quit), not answered: asked again another time (audit 0.4, SP5).
         if offersPointerAccess { pointerAccessClosedHere = true }
@@ -4643,7 +4696,7 @@ final class LibraryModel: ObservableObject {
     var openSheets: [String] {
         let sheets: [(String, Bool)] = [("showingOptions", showingOptions), ("showingSettings", showingSettings), ("pendingSpace", pendingSpace != nil),
          ("pendingMove", pendingMove != nil), ("managedLauncher", managedLauncher != nil), ("showsBattleNetInstall", showsBattleNetInstall), ("macSetup", macSetup != nil),
-         ("errorMessage", errorMessage != nil), ("rosettaQuestion", rosettaQuestion != nil), ("sessionSummary", sessionSummary != nil), ("failedLaunch", failedLaunch != nil),
+         ("errorMessage", errorMessage != nil), ("rosettaQuestion", rosettaQuestion != nil), ("engineQuestion", engineQuestion != nil), ("sessionSummary", sessionSummary != nil), ("failedLaunch", failedLaunch != nil),
          ("saveChoice", saveChoice != nil), ("pendingDemoLicense", pendingDemoLicense != nil), ("d3dMetalDialog", d3dMetalDialog != nil),
          ("pendingCloudGame", pendingCloudGame != nil), ("pendingUninstall", pendingUninstall != nil),
          ("pendingLeftoverRemoval", pendingLeftoverRemoval != nil), ("showsPowerMenu", showsPowerMenu),
@@ -4933,6 +4986,7 @@ final class LibraryModel: ObservableObject {
         let windowsDir = platform == .windows ? started : game.windowsLeftoverDir
         let macDir = platform == .mac ? started : nil
         let profileRules = await ProfileStore.shared.profile(for: appID)?.saves ?? []
+        let leftBehind = SaveTransfer.leftBehind(appID: appID, platform: platform)
         let (rules, places, newer) = await Task.detached(priority: .userInitiated) {
             let rules = SteamCatalog.saveRules(
                 appID: appID, steamRoot: SteamCatalog.hasAppInfo(steamRoot: MacSteam.root) ? MacSteam.root : Engine.steamRoot)
@@ -4941,12 +4995,12 @@ final class LibraryModel: ObservableObject {
             places.windowsInstall = windowsDir
                 ?? Engine.steamRoot.appendingPathComponent("steamapps/common/\(installDir)", isDirectory: true)
             places.macInstall = macDir ?? MacSteam.steamapps.appendingPathComponent("common/\(installDir)", isDirectory: true)
-            return (rules, places, SaveTransfer.newerElsewhere(to: platform, rules: rules, places: places))
+            return (rules, places, SaveTransfer.newerElsewhere(to: platform, rules: rules, places: places, leftBehind: leftBehind))
         }.value
         if let newer, await askSaveChoice(game, from: platform == .mac ? .windows : .mac, newer: newer) {
             let backup = SaveTransfer.backupFolder(game: game.name, platform: platform)
             do {
-                try await Engine.offMain { try SaveTransfer.takeNewer(to: platform, rules: rules, places: places, backup: backup) }
+                try await Engine.offMain { try SaveTransfer.takeNewer(to: platform, rules: rules, places: places, leftBehind: leftBehind, backup: backup) }
             } catch let error as SaveTransfer.PartlyTaken {
                 hintDuringStart(L10n.t("The newer save was copied over only in part (%@). The saves from before are in %@.",
                                        error.reason, error.backup.path))
@@ -4954,9 +5008,13 @@ final class LibraryModel: ObservableObject {
                 hintDuringStart(L10n.t("The newer save couldn't be copied over (%@). %@ starts with its own.", RosettaSupport.playerText(error), game.name))
             }
         }
-        _ = await Task.detached(priority: .userInitiated) {
+        let missed = await Task.detached(priority: .userInitiated) {
             SaveTransfer.beforeStart(appID: appID, platform: platform, rules: rules, places: places)
+            return SaveTransfer.isSwitch(appID: appID, platform: platform, places: places)  // still one: not all came over
         }.value
+        if missed {
+            hintDuringStart(L10n.t("The saves of the other version couldn't be copied, maybe there is no room left. %@ starts without them, and the next start tries again.", game.name))
+        }
     }
 
     /// Shows the choice and waits for it: true to go on with the other version's newer saves.
@@ -5269,6 +5327,10 @@ final class LibraryModel: ObservableObject {
         let window = NSApp.windows.first { $0.title == "Nightforge" }
         guard consoleMode, ConsoleOpeningPlan.plays(turnedOn: !atStart, atStart: atStart, firstStart: showsFirstStart, gameOn: gameOnScreen,
                                                     starting: launchingID != nil, windowThere: atStart || window?.isVisible == true) else { return }
+        // Not into the dark: once, when the screens are on (GameDisplay.screensWoke).
+        guard GameDisplay.unseen.openingAsked(dark: TVPicture.screens.dark(window?.screen.flatMap(GameDisplay.id))) else {
+            return GameLog.note("Opening: the screens are off, it waits for them")
+        }
         let asked = ProcessInfo.processInfo.systemUptime
         // Not before the TV or monitor shows its picture: the window's screen, or one that went while this waits.
         let settling = { @MainActor in ScreenSteady.holds(NSApp.windows.first { $0.title == "Nightforge" }?.screen.flatMap(GameDisplay.id), asked: asked) }
@@ -5687,10 +5749,29 @@ final class LibraryModel: ObservableObject {
         return Provider.allCases.filter(found.contains)
     }
 
-    /// B on the open downloads panel: it closes, and the pad's highlight goes back to its ring.
+    /// The main button of a game on its way: the downloads, where it can be cancelled (decided 25.12.2026). With the pad the
+    /// highlight goes along, as from the ring.
+    func showDownloads() {
+        guard !downloads.isEmpty || move != nil else { return }
+        if !showingDownloads { downloadsFrom = .some(PadFocus.shared.focused) }
+        showingDownloads = true
+        if controllerConnected || PadFocus.shared.focused != nil { PadFocus.shared.focus("downloads.close") }
+    }
+
+    /// B on the open downloads panel: it closes, and the pad's highlight goes back to its ring, or to the game whose button
+    /// opened it (else the next A opened the panel again, and the game was a second B away).
     func closeDownloads() {
+        let from = downloadsFrom
         showingDownloads = false
-        if PadFocus.shared.focused != nil, !downloads.isEmpty || move != nil { PadFocus.shared.focus("top.downloads") }
+        guard let from else {
+            if PadFocus.shared.focused != nil, !downloads.isEmpty || move != nil { PadFocus.shared.focus("top.downloads") }
+            return
+        }
+        switch PadRules.highlightAfterList(before: from, now: PadFocus.shared.focused) {
+        case .stay: break
+        case .clear: PadFocus.shared.clear()
+        case .to(let id): PadFocus.shared.focus(id)
+        }
     }
 
     /// Esc or B on an open list: it closes, and the pad's highlight goes back to its chip.
@@ -6209,6 +6290,7 @@ final class LibraryModel: ObservableObject {
                 // The last session's frame rates decide this one's automatic frame limit.
                 await Task.detached(priority: .utility) {
                     FramePacing.learn(game: game.gameID, installDir: game.installDir)
+                    SlowPlay.learn(game: game.gameID, installDir: game.installDir)
                 }.value
             }
 
@@ -6235,6 +6317,8 @@ final class LibraryModel: ObservableObject {
             var unreadableEnds = 0
             // The ways this Play has started on, for the curtain's count ("Try 2 of 3", CurtainCount).
             var startedWays: [String] = []
+            // Those that had a start without Rosetta's AVX hint (Learned.withAVXBack).
+            var waysWithoutAVX: Set<String> = []
             starts: while true {
                 // Another way after one that didn't take: the curtain stays up through all the next
                 // one needs first (an engine, runtimes, Steam restarted for its settings), saying so.
@@ -6252,7 +6336,7 @@ final class LibraryModel: ObservableObject {
                 }
                 // What earlier starts taught about this game (LearnedFixes.learned), read once per start: its
                 // runtimes are set up here, and with the way and the profile it makes the start's recipe below.
-                let learned = LearnedFixes.learned(game.gameID)
+                let learned = await learnedForStart(game, antiCheat: analysis?.antiCheat.isEmpty == false)
                 if let runner {
                     await installRuntimes(for: game, profile: profile, analysis: analysis, learned: learned.runtimes,
                                           wine: URL(fileURLWithPath: runner), showStatus: true)
@@ -6277,7 +6361,7 @@ final class LibraryModel: ObservableObject {
                     waysUsed[game.gameID] = LaunchAttempt(graphics: options.graphics == .automatic ? Engine.defaultGraphics : options.graphics,
                                                           arguments: arguments).id
                 }
-                let logMark = GameLog.mark()
+                let (logMark, logFile) = (GameLog.mark(), GameLog.fileNumber())
                 let startedAt = Date()
                 startHands[game.id] = HandsWatch()
                 if controllerConnected { padlessStarts.remove(game.id) } else { padlessStarts.insert(game.id) }
@@ -6306,7 +6390,11 @@ final class LibraryModel: ObservableObject {
                 // holds, and mustn't wipe what was learned for Automatic.
                 if game.bottle.isBuiltIn, learning {
                     FramePacing.recordStart(game: game.gameID, options: options, profile: profile, refreshRate: refreshRate,
-                                            logMark: logMark, limit: frameLimit, learning: learning)
+                                            logMark: logMark, logFile: logFile, limit: frameLimit, learning: learning)
+                }
+                if game.bottle.isBuiltIn {
+                    SlowPlay.recordStart(game: game.gameID, logMark: logMark, logFile: logFile, limit: frameLimit, refreshRate: refreshRate,
+                                         held: Hardware.current.lowPower || FramePacing.isHot(ProcessInfo.processInfo.thermalState))
                 }
                 // A Steam that loads hide-steam-dock.dylib from a file that's gone can't start the game (DockHider).
                 if viaSteam, game.bottle.isBuiltIn, !anyRunning(.windows), let runner,
@@ -6366,6 +6454,7 @@ final class LibraryModel: ObservableObject {
                                               proven: provenWay.counts, provenRecipe: provenWay.recipe)
                 let recipe = StartRecipe.of(way: LaunchAttempt(graphics: layer, arguments: arguments), learned: learned, profile: profile,
                                             launcherSwitch: analysis?.launcherSwitch, d3dMetalEngine: winecx, ahead: ahead)
+                if !recipe.avx { waysWithoutAVX.insert(way) }
                 for line in ahead.lines(game: game.name, layer: layer, learned: learned) { GameLog.note(line) }
                 // Step E4: a way is proven for what it was started with (LaunchHealth.holds). Made of something
                 // else now – its profile changed, a start taught something, another engine's DLLs – it counts
@@ -6759,11 +6848,17 @@ final class LibraryModel: ObservableObject {
                         noteEnded("closed at a question of its own", picture: true)
                         return
                     }
+                    let atIt = startHands[game.id]?.atControls(since: LaunchHealth.pictureDate(game.gameID, since: startedAt)) ?? false
                     if recorded {
                         briefEnd(game, attempts: attempts, way: way, pictureFor: pictureFor, locked: wayLocked, crashReport: crashReport,
-                                 playerAtIt: startHands[game.id]?.atControls(since: LaunchHealth.pictureDate(game.gameID, since: startedAt)) ?? false)
+                                 playerAtIt: atIt)
                     }
                     noteEnded(crashReport ? "crash report after its first picture" : "ended shortly after its first picture", picture: true)
+                    // Quit through Nightforge, closed at its own question and called off went back above.
+                    if EndedAgain.says(crashReport ? .crashReport : .soonAfterPicture, quitThroughNightforge: false, atOwnQuestion: false,
+                                       atControls: atIt, startsAgain: false, mayStillRun: false, calledOff: false, gameTest: GameTest.active) {
+                        sayEndedAgain(game)
+                    }
                     return
                 }
                 // It ended without a picture: the curtain says Nightforge looks into it while it does
@@ -6846,7 +6941,16 @@ final class LibraryModel: ObservableObject {
                         noteEnded("ended in its first seconds without a picture", diagnosis: diagnosis)
                         // Quit early, by the look of it: the game is gone, Nightforge stays in front – after one
                         // more start on the same way, which ABZU needed now and then.
-                        if !quietly { return }
+                        if !quietly {
+                            // No second start by itself (a launcher of its own, an anti-cheat): the player hears that one is
+                            // worth it, unless their hands were at it – a launcher's window closed is their own end.
+                            if EndedAgain.says(.withoutPicture, quitThroughNightforge: false, atOwnQuestion: false,
+                                               atControls: startHands[game.id]?.atControls(since: startedAt) ?? false, startsAgain: false,
+                                               mayStillRun: false, calledOff: false, gameTest: GameTest.active) {
+                                sayEndedAgain(game)
+                            }
+                            return
+                        }
                     }
                 }
                 launchingID = game.id
@@ -6930,10 +7034,13 @@ final class LibraryModel: ObservableObject {
                     LadderGrowth.keep(grown.added, for: game.gameID)
                     GameLog.note(LadderGrowth.line(game.name, grown))
                 }
+                // Without AVX only where the game doesn't say that it needs it (its programs are read just then).
+                let needsAVX = !antiCheat && recipe.avx && decides.contains { $0.remedy == .noAVX } ? await saysItNeedsAVX(game) : false
+                if needsAVX { GameLog.note("\(game.name) says it needs AVX: no start without it") }
                 var next = NextStart.after(NextStart.Failed(
                     // Locked: a ladder of the way it's on – nothing to move on to.
                     ladder: !onLadder ? [] : wayLocked ? [attempts[index]] : attempts, index: wayLocked ? 0 : index, proven: proven, learned: learned, recipe: recipe,
-                    found: decides, antiCheat: antiCheat,
+                    needsAVX: needsAVX, found: decides, antiCheat: antiCheat,
                     againSoFar: sameWayAgain, filesFixed: filesFixed, look: look))
                 let ruledOut = onLadder && !wayLocked ? NextStart.ruledOut(by: decides, in: attempts, at: index) : []
                 if onLadder { next = LaunchHealth.within(startedWays, next: next, game.gameID, attempts, ruledOut: ruledOut, locked: wayLocked) }
@@ -7038,6 +7145,10 @@ final class LibraryModel: ObservableObject {
                 case .giveUp:
                     noteFailed()
                     LaunchHealth.startOver(game.gameID, attempts, locked: wayLocked)
+                    if let back = learned.withAVXBack(after: startedWays, withoutAVX: waysWithoutAVX) {
+                        LearnedFixes.keep(back, for: game.gameID)
+                        GameLog.note("\(game.name): no way brought a picture without AVX either – the next start has it again")
+                    }
                     // One way only (Vulkan, DirectX 12): what the game draws with says more than a layer.
                     let tried = wayLocked && !attempts.isEmpty ? [attempts[index].label]
                         : attempts.count > 1 ? attempts.map(\.label) : [analysis?.summary ?? attempts.first?.label ?? ""]
@@ -7054,6 +7165,21 @@ final class LibraryModel: ObservableObject {
             // Not behind it once a new start has the curtain: its page would take that start's place.
             if !Task.isCancelled { stepBack(behind: game, behavior) }
         }
+    }
+
+    /// What earlier starts taught about the game (LearnedFixes.learned) – without "no AVX" where the game says it needs it
+    /// (AVXNeed): it would only refuse to start.
+    private func learnedForStart(_ game: Game, antiCheat: Bool) async -> StartRecipe.Learned {
+        let learned = LearnedFixes.learned(game.gameID)
+        guard !antiCheat, let back = learned.withAVXBack, await saysItNeedsAVX(game) else { return learned }
+        LearnedFixes.keep(back, for: game.gameID)
+        GameLog.note("\(game.name) says it needs AVX: it starts with it again")
+        return back
+    }
+
+    private func saysItNeedsAVX(_ game: Game) async -> Bool {
+        let installDir = game.installDir
+        return await Task.detached(priority: .userInitiated) { AVXNeed.isSaid(in: installDir) }.value
     }
 
     /// Runtimes the profile asks for and those an earlier start turned out to need (`learned`:
@@ -7624,6 +7750,12 @@ final class LibraryModel: ObservableObject {
                             StartEvidence.close(open, .ended, reason: "crash report after its first picture", picture: true,
                                                 seconds: Int(Date().timeIntervalSince(startedAt)))
                         }
+                        // Only once it is gone: a crashed game's window may stand for minutes (Dead Island 2, 13.12.2026).
+                        if EndedAgain.says(.crashReport, quitThroughNightforge: LaunchHealth.quitByPlayer(game.gameID, since: startedAt),
+                                           atOwnQuestion: false, atControls: false, startsAgain: false, mayStillRun: !gone || nextPlay,
+                                           calledOff: nextPlay, gameTest: GameTest.active) {
+                            sayEndedAgain(game)
+                        }
                         return
                     }
                 }
@@ -7672,6 +7804,17 @@ final class LibraryModel: ObservableObject {
                     // Past its first seconds: no evidence against a confirmed way (most layers log no
                     // frames), and no short start either.
                     if wasConfirmed, !attempts.isEmpty { LaunchHealth.noteStart(game.gameID, attempts, short: false) }
+                }
+                // Gone soon after its picture, or within its first minutes without one, and not by the player's hand: one
+                // sentence on the game's page (EndedAgain). `.quit` and an end at its own question aren't among these two.
+                if watched == .brief || watched == .endedWithoutPicture {
+                    let pictured = watched == .brief
+                    let since = pictured ? LaunchHealth.pictureDate(game.gameID, since: startedAt) : startedAt
+                    if EndedAgain.says(pictured ? .soonAfterPicture : .withoutPicture, quitThroughNightforge: false, atOwnQuestion: false,
+                                       atControls: hands.atControls(since: since), startsAgain: false, mayStillRun: false,
+                                       calledOff: nextPlay, gameTest: GameTest.active) {
+                        sayEndedAgain(game)
+                    }
                 }
                 // Its outcome for the record: ended before it counted as working, with or without a picture.
                 if let open {
@@ -7774,6 +7917,29 @@ final class LibraryModel: ObservableObject {
         case .ignored: return
         }
         GameLog.note("\(game.name) \(what) – \(next)")
+    }
+
+    /// The sentence for a start that ended again right away (EndedAgain.says), on the game's page once Nightforge is back
+    /// from that end: after the curtain, and not over "Welcome back" or anything else that is up by then. Dropped when a
+    /// start has begun meanwhile – the player has done what it asks, or is elsewhere.
+    private func sayEndedAgain(_ game: Game) {
+        let number = launchNumber, asked = Date()
+        GameLog.note("\(game.name) ended again right away: said on its page once Nightforge is back, unless something else is up")
+        Task { [weak self] in
+            while true {
+                try? await Task.sleep(for: .milliseconds(500))
+                guard let self else { return }
+                let stillEnding = self.launchingID != nil || self.judging != nil || self.playing.contains(game.id)
+                    || self.sessionStarts[game.id] != nil || self.comingBackSince != nil || GameBackdrop.isRaised
+                switch EndedAgain.delivery(newStart: self.launchNumber != number, otherGameRuns: !self.playing.subtracting([game.id]).isEmpty,
+                                           stillEnding: stillEnding, sheetUp: !self.openSheets.isEmpty, waited: Date().timeIntervalSince(asked)) {
+                case .wait: continue
+                case .say: self.gameMessage(EndedAgain.text(game.name), for: game)
+                case .drop: break
+                }
+                return
+            }
+        }
     }
 
     /// A start that ended soon after its picture, not through Nightforge (LaunchHealth.endedBriefly), said
@@ -8511,6 +8677,13 @@ final class LibraryModel: ObservableObject {
         }
         pendingPower = entry
         if PadFocus.shared.focused != nil { PadFocus.shared.focus("power.cancel") }
+    }
+
+    /// Back from the question to the lines, the highlight on the one that asked (decided 25.12.2026).
+    func backToPowerLines() {
+        guard showsPowerMenu, let entry = pendingPower else { return }  // not as the sheet goes
+        pendingPower = nil
+        if PadFocus.shared.focused != nil { PadFocus.shared.focus(entry.focusID) }
     }
 
     func confirmPower() {

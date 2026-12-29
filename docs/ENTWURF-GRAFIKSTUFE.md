@@ -3,8 +3,8 @@
 Auftrag Coordinator, 24.12.2026. Anlass: God of War Ragnarök begann am 23.12. auf „Low“, weil Nightforge es wie auf einem Steam Deck startet
 (`SteamDeck=1`, sonst scheitert Sonys Laufzeit). Der M5 Pro hält mehr, der Spieler erfährt davon nichts.
 
-Zweig `claude/grafikstufe-04`: der Mechanismus, mit Tests. Der Eintrag für God of War liegt auf einem eigenen Zweig,
-`claude/grafikstufe-eintrag-04` (ein Commit darüber: `profiles/mac.json` und der Test dazu), und kommt erst mit oder nach 0.4.0 auf `main`
+Zweig `claude/grafikstufe-04`: der Mechanismus, mit Tests. Der Eintrag für God of War (`profiles/mac.json` und der Test dazu) lag bis zum 27.12. auf
+`claude/grafikstufe-eintrag-04` und kommt mit 0.4.0 auf `main`
 (Abschnitt 3). Dass das Spiel die Startwerte annimmt, ist seit dem 24.12. abends gezeigt (Abschnitt 4).
 
 ## 1. Was gebaut ist
@@ -18,6 +18,7 @@ eingehängt in `Engine.applyIniSettings`, das beide Startwege rufen (`Launcher.l
 | `"once": true` | Startwerte: einmal, vor dem ersten Start mit Nightforge. Nur mit `GameInstall` erlaubt (Abschnitt 3). |
 | `"mac": {chip, gpuCores, memoryGB, maxScreenPixels}` | Für welchen Mac und welchen Schirm die Werte gelten. Jede genannte Angabe muss erfüllt sein; was der Mac nicht verrät, gilt als nicht erfüllt. |
 | `"untouched": {Schlüssel: Wert}` | Was das Spiel selbst schreibt. Nur damit darf eine vorhandene Datei Startwerte bekommen, und nur solange jeder dieser Werte noch dasteht. |
+| `"whenSlow": true` | Seit 25.12.: nicht vor dem ersten Start, sondern beim nächsten Start nach einer zu langsamen Sitzung (`SlowPlay.swift`: drei Minuten unter 85 % des Limits, innerhalb von zehn). Nur mit `once` und `untouched`. Mehrere solche Einträge für eine Datei sind Stufen: nach jeder langsamen Sitzung die nächste. |
 | Wert `"{frameLimit}"` | Das Limit, auf das Nightforge diesen Start hält (0: keines). |
 
 Die Reihenfolge der Entscheidung, in jedem Zweifel „nichts schreiben“:
@@ -73,7 +74,8 @@ bleibt alles, wie das Spiel es wählt.
 Die Kernzahl liest Nightforge aus dem Treiber (`gpu-core-count` des `AGXAccelerator`), den Chip aus seinem Namen („Apple M5 Pro“ → 5), den
 Schirm aus `GameResolution.mainScreen`, das der Start ohnehin fragt.
 
-Zum Limit: `{frameLimit}` ist das Limit des Starts (60 an 60 Hz, 60 an 120 Hz, höchstens 120; das Spiel nimmt 0 bis 120). Damit steht die
+**Seit 27.12. setzt der Eintrag kein Limit mehr** (Audit): Es wird nur einmal geschrieben und bliebe, wie der erste Start es hatte, etwa 30 auf Akku oder 60 an einem Schirm, der später 120 zeigt. Nightforge hält jeden
+Start selbst. Vorher galt: `{frameLimit}` ist das Limit des Starts (60 an 60 Hz, 60 an 120 Hz, höchstens 120; das Spiel nimmt 0 bis 120). Damit steht die
 Grenze auch **im Spiel**, was nach dem Forumshinweis zu Ⓑ/○ ohnehin zu prüfen war (`docs/TODO.md`, God of War).
 
 ## 3. Profil-CI, Signatur, ältere Versionen
@@ -162,10 +164,13 @@ Nicht gebaut. Sie ginge, aber nicht über diesen Weg:
 ## 6. Offen
 
 - **Live-Beweis:** erbracht am 24.12. (Abschnitt 4).
-- **Messen:** dieselbe Stufe mit Licht auf „High“, wie der Eintrag sie setzt (gemessen ist Licht auf „Low“). Hält sie die 60 nicht,
-  bekommt der Eintrag `LightingQuality=Low`.
-- **Entschieden (Coordinator, 24.12.):** „Performance“ statt „Balanced“. Der Mechanismus geht in den Sammelbau, der Eintrag bleibt auf
-  seinem Zweig und kommt erst mit oder nach 0.4.0 auf `main`.
-- **Entscheidung für Thomas:** die Grenze (M5, 16 Kerne, 24 GB, 1920×1080).
-- `claude/grafikstufe-eintrag-04` zusammenführen, wenn 0.4.0 heraus ist.
+- **Gemessen am 27.12. in der schweren Szene:** alles „Ultra“ 7 Bilder je Sekunde, alles „Ultra“ mit Tessellation „Low“ und TAA „Balanced“ 60. Der Eintrag trägt jetzt diese Werte
+  (`PresetQuality=Custom`, sonst gelten die Einzelwerte nicht). Einzelheiten in `docs/TODO.md`, „God of War bricht in großen Szenen ein“.
+- **Entschieden (Thomas und Heinzel, 27.12.):** Diese Werte bleiben, auch wenn in schweren Sekunden zwei bis fünf Bilder je Sekunde einen Takt zu spät kommen. Gesenkt wird nur, wenn man eine Stelle sieht.
+- **Beide Grenzen zusammen** (die des Spiels und Nightforges, wie mit „Automatisch“): gemessen am 27.12. ab 21:21, so pünktlich wie eine allein.
+- Der Mechanismus geht in den Sammelbau, der Eintrag bleibt auf seinem Zweig und kommt erst mit oder nach 0.4.0 auf `main`.
+- **Entschieden** (Thomas 27.12.): die Grenze (M5, 16 Kerne, 24 GB, 1920×1080), und der Eintrag kommt mit 0.4.0.
+- `claude/grafikstufe-eintrag-04` ist seit 27.12. in `claude/konsole-flaeche-04`. Offen: die Profilliste vor dem Tag neu bauen und unterschreiben (`docs/TODO.md`).
 - Wer das Spiel schon gestartet hat, bekommt die Werte nie. Das gilt auch für Thomas.
+- **`whenSlow` für God of War:** Der erste Kandidat steht fest, `TesselationQuality` auf „Low“. Er griffe nur bei unberührten Werten, und der Eintrag setzt sie vor dem ersten Start schon so. Als Stufe danach
+  bleibt die Auflösung (`ScalerQuality`), noch nicht gemessen.

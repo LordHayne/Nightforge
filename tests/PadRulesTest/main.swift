@@ -130,6 +130,8 @@ struct PadRulesTest {
         check(word(Open(gamePage: true), fromHome) == L10n.t("Home"), "and to Home when it came from there")
         let bar = (try? String(contentsOfFile: "Sources/Nightforge/LibraryView.swift", encoding: .utf8)) ?? ""
         let router = (try? String(contentsOfFile: "Sources/Nightforge/InputRouter.swift", encoding: .utf8)) ?? ""
+        check(PadRules.backHint(.sheet, route: .home, asksPower: true) == L10n.t("Back") && PadRules.backHint(.sheet, route: .home) == L10n.t("Close"),
+              "\"Quit Nightforge?\": B goes back to the lines, and says so")
         check(bar.contains("PadRules.backHint(PadRules.back(model.openThings(") && router.contains("var open = model.openThings("),
               "the bar and the press ask the same state")
     }
@@ -221,6 +223,11 @@ struct PadRulesTest {
         check(PadRules.opensOptions(levelsFree: true, storeHit: false), "☰: the options of an own game")
         check(!PadRules.opensOptions(levelsFree: true, storeHit: true), "not of a store hit")
         check(!PadRules.opensOptions(levelsFree: false, storeHit: false), "not behind something open")
+        // The updates' list closes: the highlight goes back to where it was, not up to the ring.
+        check(PadRules.highlightAfterList(before: "home.play", now: "updates.row.1") == .to("home.play"), "back to the button it was on")
+        check(PadRules.highlightAfterList(before: UpdatesButton.id, now: "updates.row.1") == .to(UpdatesButton.id), "opened on the ring: back on it")
+        check(PadRules.highlightAfterList(before: nil, now: "updates.row.1") == .clear, "nowhere before: the games have the pad again")
+        check(PadRules.highlightAfterList(before: "home.play", now: nil) == .stay, "none now (pointer, keys): none")
         curtain()
 
         // Home: ↓ to the game's buttons, ↑ to the top bar, sideways the games; back the way it came.

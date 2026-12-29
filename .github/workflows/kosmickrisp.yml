@@ -10,6 +10,8 @@ name: Build KosmicKrisp (x86_64)
 on:
   workflow_dispatch:
   push:
+    # Branches only: for a tag (a release) GitHub doesn't look at the paths and would build this every time.
+    branches: ["**"]
     paths:
       - ".github/workflows/kosmickrisp.yml"
       - "scripts/build-kosmickrisp.sh"
@@ -23,7 +25,7 @@ jobs:
     # KosmicKrisp needs the macOS 26 SDK.
     runs-on: macos-26
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Tools
         run: |
