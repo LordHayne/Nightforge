@@ -58,7 +58,7 @@ fragen) folgt als eigene 0.4.x, VR wird das Hauptthema von 0.5 (Thomas 27.12.). 
 - [x] Version in `Resources/Info.plist`: 0.4.0 seit dem 25.12. Testbauten und Release heißen damit gleich, unterscheiden lassen sie sich am Datum des Programms (`Updater.currentBuilt`).
       Ein Mac mit einem Testbau bekommt den Release nicht angeboten, er wird dort von Hand eingespielt. Vorher hießen die Testbauten 0.3.7, wie die alte Sicherungskopie, die macOS
       in der Nacht zum 25.12. zweimal statt der eingespielten App öffnete.
-- [ ] (Release) Neue Bilder der Einstellungen auf Seite und README („Restart Nightforge“ steht dort noch).
+- [x] (30.12., `claude/seite-040`) Neue Bilder auf Seite und README: Konsolenmodus mit echten Covern, Einstellungen und Optionen in der Fassung von 0.4.0, je Deutsch und Englisch. Sätze, die nicht mehr passten, sind nachgezogen (Tabelle in `docs/RELEASE-0.4.0-SEITE.md`).
 - Tests bei dunklem Bildschirm (24.12. 08:37): `PadFocusTest` war rot, weil SwiftUI dann keine weiteren Listenzeilen aufbaut; er hält den Bildschirm jetzt selbst wach.
       `PhoneSignInTest` war im selben Lauf einmal rot und danach allein dreimal grün, die Ursache ist nicht gezeigt. Kommt es wieder: die Wartezeiten in `serverClosesAfterTheCode`.
 - [x] Release-Bau hier geprobt am 25.12. (`scripts/release-check.sh 0.4.0`, mit PR 64 darin): Version, Versionstext, Schlüssel, Signaturen und Codesign stimmen, kein Testschalter im
