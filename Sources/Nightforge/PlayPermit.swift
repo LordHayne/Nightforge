@@ -18,6 +18,8 @@ enum PlayPermit {
         static let direct = Allows(rawValue: 16)
         /// D3DMetal's word on the graphics memory put right (wrapper/d3dmetal-memory.m).
         static let memory = Allows(rawValue: 32)
+        /// The waits the overlay's pause left asleep, woken once the game runs on (wrapper/after-pause.c).
+        static let resume = Allows(rawValue: 128)
     }
 
     static let name = "play-permit"
@@ -34,6 +36,10 @@ enum PlayPermit {
     /// game of 36 GB on a Mac with 24, and of a usage that begins at 0 again past 4 GB (25.12.2026).
     static let memoryKey = "d3dmetal.memory"
 
+    /// On for every game unless set to false: the way out, and the run without it for a comparison. A connection a game was
+    /// waiting on stayed silent for good after a pause (30.12.2026, docs/STUDIE-SCHNELLFORTSETZEN.md).
+    static let resumeKey = "pause.wakeWaits"
+
     /// Measuring frames while a game is played: not in the finished build, not even the switch's name (as
     /// GameTest.measuresPlay; the user, 15.11.2026).
     #if !NIGHTFORGE_RELEASE
@@ -47,6 +53,7 @@ enum PlayPermit {
         var allows: Allows = .display
         if defaults.object(forKey: blueFirstKey) as? Bool ?? true { allows.insert(.direct) }
         if defaults.object(forKey: memoryKey) as? Bool ?? true { allows.insert(.memory) }
+        if defaults.object(forKey: resumeKey) as? Bool ?? true { allows.insert(.resume) }
         if defaults.bool(forKey: clearKey) { allows.insert(.clear) }
         #if !NIGHTFORGE_RELEASE
         if defaults.bool(forKey: framesKey) { allows.insert(.frames) }
