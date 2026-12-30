@@ -2918,7 +2918,19 @@ enum Engine {
                 try? fm.removeItem(at: folder)
                 try? fm.createDirectory(at: folder, withIntermediateDirectories: true)
             }
+            removeMacDesktopLink(user: user)
         }
+    }
+
+    /// winecx' shell32 puts a link to the Mac's Desktop on the Windows one: "My Mac Desktop", made with the prefix (in the
+    /// shared one since 21.11.2026). The folder it lies in is an ordinary one, so the loop above passes it by. Only the link
+    /// goes, and only in a Desktop that is a folder in the prefix: through a link, the same name would be a file of the Mac's.
+    private static func removeMacDesktopLink(user: URL) {
+        let fm = FileManager.default
+        func isLink(_ url: URL) -> Bool { (try? fm.destinationOfSymbolicLink(atPath: url.path)) != nil }
+        let desktop = user.appendingPathComponent("Desktop"), link = desktop.appendingPathComponent("My Mac Desktop")
+        guard !isLink(user), !isLink(desktop), isLink(link) else { return }
+        try? fm.removeItem(at: link)
     }
 
     /// Steam never limits its logs; under Wine its browser log alone can reach gigabytes.
