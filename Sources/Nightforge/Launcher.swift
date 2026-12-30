@@ -141,9 +141,12 @@ enum GraphicsLayer: String, Codable, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    var label: String {
+    var label: String { self == .automatic ? L10n.t("Automatic") : name }
+
+    /// The label in English, whatever the app's language: a report is read on GitHub.
+    var name: String {
         switch self {
-        case .automatic: return L10n.t("Automatic")
+        case .automatic: return "Automatic"
         case .dxmt: return "DXMT (Metal)"
         case .dxvk: return "DXVK (Vulkan)"
         case .wined3d: return "WineD3D (OpenGL)"

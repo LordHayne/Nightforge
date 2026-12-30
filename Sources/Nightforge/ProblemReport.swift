@@ -62,7 +62,7 @@ enum ProblemReport {
         // English in the report, whatever the app's language: it's read on GitHub.
         let options = GameOptionsStore.load(game.gameID).resolved(refreshRate: GameDisplay.screen?.maximumFramesPerSecond ?? 60,
                                                                   profile: profile)
-        var graphics = "\(options.preset.rawValue) · " + options.graphics.label
+        var graphics = "\(options.preset.rawValue) · " + options.graphics.name
         let attempts = LaunchHealth.ladder(insight?.attempts ?? [], preset: options.preset, profile: profile, hint: insight?.hint)
         if options.graphics == .automatic, !attempts.isEmpty {
             let (index, confirmed) = LaunchHealth.current(game.gameID, attempts)

@@ -305,6 +305,15 @@ struct MacSourcesTest {
               && personalClip.contains(#"-name "<user> <user>" -account <account>"#), "… the lines stay readable: \(personalClip)")
         check(personalClip.contains("0000000052079950, doebook"), "… longer numbers and words keep theirs")
         check(personal.title.hasPrefix("Doe Hunter:") && personal.body.contains("| Game | Doe Hunter (Steam 2) |"), "a game named so keeps its name")
+        // The report is English in a German Nightforge too (30.12.2026: "automatic · Automatisch → DXMT"). Registered, never on disk.
+        UserDefaults.standard.register(defaults: [AppLanguage.storageKey: AppLanguage.german.rawValue])
+        let spoken = await MainActor.run {
+            _ = NSApplication.shared  // the report asks the screen for its rate
+            return ProblemReport.report(game: aloneGame, insight: nil)
+        }
+        check(GraphicsLayer.automatic.label != "Automatic" || AppLanguage.current.resolved == .english, "the test speaks German")
+        check(spoken.body.contains("| Graphics | automatic · Automatic |"), "the report's graphics in English: \(spoken.body)")
+        UserDefaults.standard.register(defaults: [AppLanguage.storageKey: AppLanguage.system.rawValue])
         let plain = ProblemReportText(gameName: "Some Game", facts: [("Game", "Some Game")], errors: [], downloadFailure: [], launchOptions: "")
         check(plain.clipboard == nil && !plain.body.contains("From the last start"), "nothing for the clipboard: no line about it")
         let many = (1...2_000).map { "err:module:line \($0) " + String(repeating: "x", count: 40) }
