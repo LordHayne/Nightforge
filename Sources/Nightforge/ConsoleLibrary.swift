@@ -16,9 +16,10 @@ struct ConsoleLibrary: View {
                 .padding(.horizontal, m.side)
                 .padding(.top, m(26))
             if !model.showingHidden, model.searchText.isEmpty {
-                VStack(alignment: .leading, spacing: m(8)) {
-                    StoreSyncBanner(store: model.epic, connect: model.connectEpic)
-                    StoreSyncBanner(store: model.gog, connect: model.connectGOG)
+                // The room is each banner's own: with nothing to say there is none.
+                VStack(alignment: .leading, spacing: 0) {
+                    StoreSyncBanner(store: model.epic, connect: model.connectEpic).padding(.top, m(14))
+                    StoreSyncBanner(store: model.gog, connect: model.connectGOG).padding(.top, m(14))
                 }
                 .environment(\.textScale, m.type(20) / 13)
                 .padding(.horizontal, m.side)

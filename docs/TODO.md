@@ -46,6 +46,8 @@ ging; in jedem Commit steht, woher er stammt. Im 0.5-Stand bleibt es ebenfalls, 
 - [ ] (ansehen) **Konsolenmodus:** weicher Bildwechsel im Hintergrund; über einem gespielten Spiel stand „Installiert“ statt „Weiterspielen“, sobald drei Spiele gespielt waren.
 - [ ] (ansehen) **Mit dem Controller erreichbar** (Durchsicht vom 30.12.): „Leeren“, „Einrichten …“ und „Nach Updates suchen“ in den Einstellungen. Die Leiste nennt kein Ⓐ mehr, wo es nichts tut, und die
       Bibliothek des Konsolenmodus nennt am Xbox-Controller LT und RT.
+- [ ] (ansehen) **Zwei Kleinigkeiten aus der Durchsicht:** Bei Spielen, die ihr Anti-Cheat aufhält, stand der Grund zweimal auf der Seite, kurz und lang; jetzt nur noch der lange Satz. In der Bibliothek des
+      Konsolenmodus klebte „GOG hat dich abgemeldet …“ an den Regalen; jetzt mit Abstand.
 - [x] **Problembericht** (Durchsicht vom 30.12.): Der volle Name aus macOS, Steams Anmelde- und Anzeigename und die Kontonummer standen noch in Fehlerzeilen und Startparametern, die in die Zwischenablage gehen.
       Jetzt fallen sie heraus, und die Grafikzeile ist immer englisch. Grenze: Anzeigenamen bei Epic und GOG gehen nur aus den Startparametern des Stores heraus.
 - [x] **Windows-Umgebung:** Die Verknüpfung zum Schreibtisch des Macs („My Mac Desktop“) geht beim nächsten Start von Steam weg, und ein Spiel aus einer CrossOver-Flasche richtet nichts mehr in Nightforges

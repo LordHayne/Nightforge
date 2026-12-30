@@ -1672,7 +1672,7 @@ struct GameDetail: View {
 
             if !compact, here(.rest) {
                 CompatibilityNote(compatibility: model.compatibility(of: game),
-                                  reasonShownBelow: game.antiCheatBlock?.notYet != nil || game.antiCheatBlock?.otherLauncher != nil || game.isVROnly)
+                                  reasonShownBelow: game.antiCheatBlock != nil || game.isVROnly)
             }
             if !compact, here(.rest), !game.addOns.isEmpty {
                 Label(AddOns.line(game.addOns), systemImage: "puzzlepiece.extension")
