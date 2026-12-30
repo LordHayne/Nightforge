@@ -1617,6 +1617,9 @@ struct GameOverlayTest {
         check(detail("Its window is open.") == "Its window is open.", "the start's sentence")
         check(detail("Its window is open.", asks: true, pad: true) == nil, "under a question it waits for, with the pad's buttons: no sentence")
         check(detail(firstTime: true) == LaunchPhase.firstTimeSentence && detail("x", firstTime: true) == "x", "a long first start: its sentence, after the start's own")
+        check(LibraryModel.curtainDetail(sentence: nil, asks: false, firstTime: true, macOSUpdated: true) == LaunchPhase.macOSUpdateSentence
+              && LibraryModel.curtainDetail(sentence: nil, asks: false, macOSUpdated: true) == nil,
+              "after a macOS update that's what it says, and only at a long wait")
         // A long first start's sentence only after a minute, and only for what's done once.
         let wait = LaunchPhase.firstTimeAfter
         check(!LibraryModel.longFirstTime(phase: .settingUp, repair: nil, shaders: false, waited: wait - 1)

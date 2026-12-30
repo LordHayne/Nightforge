@@ -154,6 +154,9 @@ enum LaunchPhase: Equatable {
     static let firstTimeAfter: TimeInterval = 60
     /// That sentence.
     static var firstTimeSentence: String { L10n.t("The first time takes a little longer.") }
+    /// The same for a game played before whose shaders are all built again, because D3DMetal threw them away with the
+    /// macOS they were built on (`D3DMetalCaches.Kept.otherMacOS`).
+    static var macOSUpdateSentence: String { L10n.t("The first start after a macOS update takes a little longer.") }
 
     /// For the log, once a phase begins: an update's figures don't make a new one.
     var kind: String {
@@ -163,6 +166,8 @@ enum LaunchPhase: Equatable {
 
     /// While Steam starts the game itself, the first time with new graphics: shaders are built then.
     static var shaderHint: String { L10n.t("First start with this graphics version: shaders are prepared, so it can take a minute. Next time it's quicker.") }
+    /// The same after a macOS update, when the graphics version is the old one (`macOSUpdateSentence`).
+    static var macOSUpdateHint: String { L10n.t("First start since macOS was updated: shaders are prepared again, so it can take a minute. Next time it's quicker.") }
     /// `updating` for an Epic or GOG game: legendary or gogdl fetches the update, not Steam.
     static func storeUpdateHint(_ provider: Provider, speed: String? = nil) -> String {
         guard let speed else { return L10n.t("The update comes from %@ first – the game starts by itself when it's done.", provider.label) }

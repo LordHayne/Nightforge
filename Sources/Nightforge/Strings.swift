@@ -883,6 +883,7 @@ enum L10n {
         "Getting Steam ready for the game …": "Steam wird für das Spiel vorbereitet …",
         "Steam starts again with the settings this game needs.": "Steam startet mit den Einstellungen neu, die dieses Spiel braucht.",
         "The first time takes a little longer.": "Beim ersten Mal dauert es etwas länger.",
+        "The first start after a macOS update takes a little longer.": "Der erste Start nach einem macOS-Update dauert etwas länger.",
         "The first start of this game takes a few minutes.": "Der erste Start dieses Spiels dauert ein paar Minuten.",
         "Try %lld of %lld": "Versuch %lld von %lld",
         "Steam needs you to sign in – its window is open.": "Steam möchte, dass du dich anmeldest – sein Fenster ist offen.",
@@ -946,6 +947,8 @@ enum L10n {
         "The game doesn't start this way.": "Das Spiel startet so nicht.",
         "First start with this graphics version: shaders are prepared, so it can take a minute. Next time it's quicker.":
             "Erster Start mit dieser Grafikversion: Shader werden vorbereitet, das kann eine Minute dauern. Beim nächsten Mal geht es schneller.",
+        "First start since macOS was updated: shaders are prepared again, so it can take a minute. Next time it's quicker.":
+            "Erster Start seit dem macOS-Update: Shader werden neu vorbereitet, das kann eine Minute dauern. Beim nächsten Mal geht es schneller.",
         "Steam asks something before the game starts – answer it in its window.": "Steam fragt vor dem Start etwas – antworte in seinem Fenster.",
 
         // Engine rollback (3.3)

@@ -149,6 +149,8 @@ final class LibraryModel: ObservableObject {
     @Published private(set) var updateSpeed: String?
     /// The start in progress is the game's first with these graphics: its shaders get built.
     @Published private(set) var launchBuildsShaders = false
+    /// … again, because macOS was updated since they were built: said so instead of "first start".
+    private var launchFollowsMacOSUpdate = false
     /// The files say this start is a long first one (CurtainCount.longFirstStart): the curtain says so under its line.
     private var curtainLongStart = false
 
@@ -162,7 +164,8 @@ final class LibraryModel: ObservableObject {
         if launchPhase == .syncingSaves, provider == .gog { return LaunchPhase.gogSavesHint }
         if let launchPhase { return launchPhase.hint }
         if let launchRepair { return launchRepair.detail }
-        return launchBuildsShaders ? LaunchPhase.shaderHint : nil
+        guard launchBuildsShaders else { return nil }
+        return launchFollowsMacOSUpdate ? LaunchPhase.macOSUpdateHint : LaunchPhase.shaderHint
     }
 
     /// The line on the Play button and the curtain while a game starts: its phase, else what Nightforge
@@ -2074,7 +2077,7 @@ final class LibraryModel: ObservableObject {
         var macOSGaveUp = false
         var macOSBeforeNoted = false
         // The start builds its shaders: known before it's handed over, true until the first picture.
-        var buildsShaders = false
+        var buildsShaders = false, afterMacOSUpdate = false
         // In wine.log: what each look sees when it changes, and why the watch ends (Black Myth:
         // Wukong's driver warning stayed hidden on 1.11. with not one line of the curtain's).
         var lastLook = ""
@@ -2197,7 +2200,7 @@ final class LibraryModel: ObservableObject {
                     return end("the start went wrong")
                 }
             }
-            buildsShaders = buildsShaders || launchBuildsShaders
+            if launchBuildsShaders { (buildsShaders, afterMacOSUpdate) = (true, launchFollowsMacOSUpdate) }
             let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
             // One list for all of it: the game's processes and macOS's askers come from the same look.
             let (listing, macOSQuestions) = await Task.detached(priority: .utility) {
@@ -2302,7 +2305,7 @@ final class LibraryModel: ObservableObject {
             if stuckReason == nil, GameOverlay.asksWayOut { GameOverlay.close() }
             if CurtainEscape.asks(stuck), !GameOverlay.isOpen { askAboutStuckStart() }
             if pids.isEmpty {
-                sayOnCurtain(gameRuns: false, shaders: buildsShaders, macOSAsks: macOSAsks, announces: announces)
+                sayOnCurtain(gameRuns: false, shaders: buildsShaders, macOSUpdated: afterMacOSUpdate, macOSAsks: macOSAsks, announces: announces)
             }
             // Started and gone again, nothing starting any more: the start flow says what happened. Not while Steam's setup
             // runs: the game waits for it.
@@ -2518,7 +2521,7 @@ final class LibraryModel: ObservableObject {
                 madeWay = false
                 curtainUp()
             }
-            sayOnCurtain(gameRuns: !pids.isEmpty, shaders: buildsShaders, asks: stands || crashWindow != nil, crashed: crashWindow != nil,
+            sayOnCurtain(gameRuns: !pids.isEmpty, shaders: buildsShaders, macOSUpdated: afterMacOSUpdate, asks: stands || crashWindow != nil, crashed: crashWindow != nil,
                          errorBox: reportsError, goesOn: goesOn, pressed: pressed,
                          macOSAsks: macOSAsks, fullScreen: fullScreenHint.map { $0.setting ?? "" }, announces: announces)
             pictureSince = picture ? (pictureSince ?? Date()) : nil
@@ -2964,7 +2967,7 @@ final class LibraryModel: ObservableObject {
     nonisolated static func hidesBattleNetWindow(messageUp: Bool) -> Bool { !messageUp }
 
     /// The curtain's lines at a look (`curtainStatus`, `curtainDetail`); once it's down they wait for the next start.
-    private func sayOnCurtain(gameRuns: Bool, shaders: Bool, asks: Bool = false, crashed: Bool = false, errorBox: Bool = false, goesOn: Bool = false, pressed: Bool = false,
+    private func sayOnCurtain(gameRuns: Bool, shaders: Bool, macOSUpdated: Bool = false, asks: Bool = false, crashed: Bool = false, errorBox: Bool = false, goesOn: Bool = false, pressed: Bool = false,
                               macOSAsks: Bool = false, fullScreen: String? = nil, announces: Bool = false) {
         // The game's own full screen hides its picture: what the player can do, and the pad's Restart. A question of
         // its own or of macOS's comes first.
@@ -2984,9 +2987,12 @@ final class LibraryModel: ObservableObject {
                                detail: Self.curtainDetail(sentence: Self.curtainHint(progress: progress, speed: updateSpeed, launchHint: sentence),
                                                   asks: asks, crashed: crashed, errorBox: errorBox && !macOSAsks, goesOn: goesOn, pad: pad != nil, pressed: pressed,
                                                   macOSAsks: macOSAsks,
-                                                  firstTime: launchingID != nil && phase == nil
-                                                      && Self.longFirstTime(phase: launchPhase, repair: launchRepair, shaders: shaders && gameRuns,
-                                                                            waited: GameBackdrop.upFor),
+                                                  // The start is over as soon as the game's process runs, and only then are shaders built.
+                                                  firstTime: phase == nil
+                                                      && Self.longFirstTime(phase: launchingID == nil ? nil : launchPhase,
+                                                                            repair: launchingID == nil ? nil : launchRepair,
+                                                                            shaders: shaders && gameRuns, waited: GameBackdrop.upFor),
+                                                  macOSUpdated: macOSUpdated,
                                                   longStart: launchingID != nil && phase == nil && curtainLongStart,
                                                   announcement: announces ? MacOSQuestionHelp.announcement : nil),
                                progress: progress,
@@ -3072,9 +3078,9 @@ final class LibraryModel: ObservableObject {
     /// for (`asks`) – under its error box (`errorBox`) what to press, and that Nightforge goes on from there where a start
     /// follows by itself (`goesOn`, NextStart.goesOn), else that it says what helps once the start has ended; with the pad's button (`pad`) where one answers it, nothing to press once Nightforge pressed it itself (`pressed`) –; else
     /// the start's sentence (`curtainSentence`), else what macOS may ask at a first start (`announcement`), else that
-    /// shaders are built only once (`shaders`). A question of macOS's the start doesn't wait for is in the look's line only.
+    /// it takes longer only once (`firstTime`; `macOSUpdated`: once more, after a macOS update). A question of macOS's the start doesn't wait for is in the look's line only.
     nonisolated static func curtainDetail(sentence: String?, asks: Bool, crashed: Bool = false, errorBox: Bool = false, goesOn: Bool = false, pad: Bool = false, pressed: Bool = false,
-                                          macOSAsks: Bool = false, firstTime: Bool = false, longStart: Bool = false,
+                                          macOSAsks: Bool = false, firstTime: Bool = false, macOSUpdated: Bool = false, longStart: Bool = false,
                                           announcement: String? = nil) -> String? {
         if macOSAsks { return L10n.t("Answer with the mouse or trackpad.") }
         if crashed { return L10n.t("Close its window – after that you'll see what you can do.") }
@@ -3084,7 +3090,7 @@ final class LibraryModel: ObservableObject {
         if asks, errorBox { return pad || pressed ? L10n.t("Nightforge takes care of the rest.") : L10n.t("Press OK – Nightforge takes care of the rest.") }
         if asks { return pad ? nil : L10n.t("Answer with the mouse or trackpad.") }
         return sentence ?? announcement ?? (longStart ? CurtainCount.longStartSentence : nil)
-            ?? (firstTime ? LaunchPhase.firstTimeSentence : nil)
+            ?? (firstTime ? (macOSUpdated ? LaunchPhase.macOSUpdateSentence : LaunchPhase.firstTimeSentence) : nil)
     }
 
     /// The step the curtain names: a question on it – macOS's (`macOSAsks`) or the game's (`asks`) –
@@ -6613,6 +6619,7 @@ final class LibraryModel: ObservableObject {
                     closeStart(.notStarted(calledOff: true, seconds: secondsSoFar()))
                     return
                 }
+                launchFollowsMacOSUpdate = cache == .otherMacOS
                 launchBuildsShaders = game.bottle.isBuiltIn && LaunchPhase.isFirstStart(game.gameID, signature: shaders, cache: cache)
                 GameLog.note(GameTest.startNote(game: game.name, way: way, engine: build?.engine))  // the ways a start took (GameTest)
                 // What this start is held to (GameTest.held reads it): the limit goes to DXMT, DXVK and D3DMetal,
