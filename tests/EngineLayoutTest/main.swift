@@ -274,7 +274,7 @@ struct EngineLayoutTest {
         func isLink(_ url: URL) -> Bool { (try? fm.destinationOfSymbolicLink(atPath: url.path)) != nil }
         check(isLink(macLink) && isLink(user.appendingPathComponent("Documents")), "both links are laid out")
         for round in ["once", "again"] {
-            Engine.detachUserFolders(in: WinePrefix(prefix))
+            Engine.detachUserFolders(in: prefix)
             check(!isLink(macLink) && (try? fm.contentsOfDirectory(atPath: desktop.path)) == ["Some Launcher.lnk"],
                   "\(round): the link to the Mac's Desktop is gone, what else lies there stays")
             check(!isLink(user.appendingPathComponent("Documents"))

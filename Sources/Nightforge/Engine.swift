@@ -2908,7 +2908,7 @@ enum Engine {
     /// prompt – the whole Wine session hangs. Games also have no business in those folders, so they
     /// get ordinary folders inside the prefix. Nothing in the Mac's folders is read here: even a
     /// look would make macOS ask the user for access to Documents on every new Mac.
-    static func detachUserFolders() {
+    static func detachUserFolders(in prefix: URL = Engine.prefix) {
         let fm = FileManager.default
         let users = prefix.appendingPathComponent("drive_c/users", isDirectory: true)
         for user in (try? fm.contentsOfDirectory(at: users, includingPropertiesForKeys: nil)) ?? [] {

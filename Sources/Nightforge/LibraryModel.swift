@@ -7222,6 +7222,9 @@ final class LibraryModel: ObservableObject {
     /// while it takes.
     private func installRuntimes(for game: Game, profile: GameProfile?, analysis: GameAnalysis?, learned: [String],
                                  wine: URL, showStatus: Bool) async {
+        // A bottle of the player's own (CrossOver) is never prepared: `wine` is CrossOver's there, and it would have worked on
+        // Nightforge's prefix, Steam's.
+        guard game.bottle.isBuiltIn else { return }
         // What the game is known to need from the start (PCGamingWiki, macSources) goes in before its first start.
         let known = macSources.runtimes(for: game)
         let missing = Engine.missingWinetricks((profile?.winetricks ?? []) + learned.filter { $0 != GameLog.wineMono } + known)
@@ -7234,7 +7237,7 @@ final class LibraryModel: ObservableObject {
             await Engine.installWinetricks(missing, wine: wine)
             if says { launchPhase = nil }
         }
-        if game.bottle.isBuiltIn, analysis?.usesDotNet == true || learned.contains(GameLog.wineMono),
+        if analysis?.usesDotNet == true || learned.contains(GameLog.wineMono),
            !Engine.wineMonoInstalled {
             if says { launchPhase = .settingUpDotNet }
             await Engine.installWineMono(wine)
