@@ -60,9 +60,9 @@ struct ConsoleLibrary: View {
                     .foregroundStyle(Theme.ink)
                 } else {
                     let shelves = model.consoleShelves
-                    if model.controllerConnected, shelves.count > 1 { ConsoleShoulder("L2", metrics: m) }
+                    if model.controllerConnected, shelves.count > 1 { ConsoleShoulder(PadPart.l2.name(model.padSymbols.layout), metrics: m) }
                     ForEach(shelves, id: \.self) { shelf($0) }
-                    if model.controllerConnected, shelves.count > 1 { ConsoleShoulder("R2", metrics: m) }
+                    if model.controllerConnected, shelves.count > 1 { ConsoleShoulder(PadPart.r2.name(model.padSymbols.layout), metrics: m) }
                 }
             }
             .fixedSize()

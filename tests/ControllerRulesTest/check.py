@@ -93,6 +93,12 @@ for name in SHARED_NAMES:
     if len(names.get(name, [])) < 2:
         problems.append(f'"{name}" isn\'t shared any more: take it out of the list')
 
+# A shoulder's name on its small key comes from the pad in use, never written out: an Xbox pad's shelves said "L2" and "R2"
+# in the console library, "LT" and "RT" in Discover (30.12.2026).
+for path in sorted((root / "Sources/Nightforge").glob("*.swift")):
+    for match in re.finditer(r'(?:ConsoleShoulder|ShoulderKey)\("[^"]*"', blank_comments(path.read_text())):
+        problems.append(f"{path.name}: {match.group(0)}: a name written out; take the pad's own (PadPart.name, PadSymbols.shoulders)")
+
 for problem in problems:
     print("✗ " + problem)
 if problems:
