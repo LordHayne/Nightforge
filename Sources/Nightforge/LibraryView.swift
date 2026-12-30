@@ -2584,7 +2584,7 @@ private struct HintBar: View {
         state.controller = controller
         state.toast = toasts.current?.action?.label
         state.highlight = stands ? focus.focused : nil
-        state.highlightAnywhere = focus.focused != nil
+        state.highlightAnywhere = focus.canPress
         state.hero = model.heroGame.map { $0.install == .inStore ? .store : .owned }
         state.selected = model.selected.map { $0.install == .inStore ? .store : .owned }
         state.firstStart = model.showsFirstStart

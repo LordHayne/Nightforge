@@ -66,6 +66,26 @@ struct PadFocusTest {
         focus.focus("top.left")
         focus.dropLost()
         check(focus.stands(in: window) && !focus.stands(in: other) && !focus.stands(in: nil), "one in its window stays, and stands only there")
+        // The button just pressed has nothing left to do (30.12.2026, Settings' "Clear"): the bar must drop its A, and the next
+        // step goes on from there instead of starting at the top.
+        focus.focus("play")
+        check(focus.canPress, "A does something on a button")
+        var heard = 0
+        let ear = focus.objectWillChange.sink { heard += 1 }
+        focus.register("play", .init(view: views[3], enabled: false, activate: {}))
+        check(heard == 0 && !focus.canPress, "… not once it's off, and nothing is told in the middle of an update")
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        check(heard == 1, "… the bar hears of it a moment later: \(heard)")
+        ear.cancel()
+        focus.move(dx: 1, dy: 0, in: window)
+        check(focus.focused == "options", "on from the button that went off: \(focus.focused ?? "nil")")
+        focus.register("play", .init(view: views[3], enabled: true, activate: { pressed.append("play") }))
+        // Lines that are only read (the report's text, Settings' "No account"): the highlight goes there, the bar names no A.
+        focus.focus("play")
+        focus.register("play", .init(view: views[3], enabled: true, activate: {}, presses: false))
+        check(focus.stands(in: window) && !focus.canPress, "a line that is only read takes the highlight, and A isn't named")
+        focus.register("play", .init(view: views[3], enabled: true, activate: { pressed.append("play") }))
+        focus.focus("top.left")
         // SwiftUI takes a window's views down and calls this in the middle of it: nothing may be published in there, or macOS 26
         // ends the app (GitHub's run of 28.12.2026).
         var told = 0

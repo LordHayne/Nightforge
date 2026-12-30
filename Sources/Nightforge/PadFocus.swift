@@ -14,6 +14,8 @@ final class PadFocus: ObservableObject {
         weak var view: NSView?
         var enabled: Bool
         var activate: () -> Void
+        /// False for one that is only read (a line with a hint, a block of the report): the bar names no A there.
+        var presses = true
         /// Left/right on a switch or picker change its value instead of moving on.
         var adjust: ((Int) -> Void)?
         /// Where the highlight starts in its window: a dialog's default answer, like Return.
@@ -31,7 +33,13 @@ final class PadFocus: ObservableObject {
     private var scrollingOn = false
     private var items: [String: Item] = [:]
 
-    func register(_ id: String, _ item: Item) { items[id] = item }
+    func register(_ id: String, _ item: Item) {
+        let before = items[id]?.enabled
+        items[id] = item
+        // The button just pressed may have nothing left to do (Settings' "Clear"): the bar drops its A. A moment later, as below.
+        guard id == focused, let before, before != item.enabled else { return }
+        DispatchQueue.main.async { [weak self] in self?.objectWillChange.send() }
+    }
 
     /// Only when `view` still holds the id: a control rebuilt under the same id keeps its place. The highlight itself goes a
     /// moment later: SwiftUI calls this while it takes a window's views down, and a change published in the middle of that
@@ -50,9 +58,9 @@ final class PadFocus: ObservableObject {
 
     /// The usable controls in sight in `window`, with their frames in window coordinates (y up) – only
     /// those in `zone` when one is given.
-    private func entries(in window: NSWindow, zone: PadZone? = nil) -> [(id: String, item: Item, frame: CGRect)] {
+    private func entries(in window: NSWindow, zone: PadZone? = nil, enabled: Bool = true) -> [(id: String, item: Item, frame: CGRect)] {
         items.compactMap { id, item in
-            guard item.enabled, zone == nil || item.zone == zone, let view = item.view, view.window === window,
+            guard item.enabled == enabled, zone == nil || item.zone == zone, let view = item.view, view.window === window,
                   !view.isHiddenOrHasHiddenAncestor, view.visibleRect.width > 0 else { return nil }
             return (id, item, view.convert(view.bounds, to: nil))
         }
@@ -80,6 +88,10 @@ final class PadFocus: ObservableObject {
     /// Whether the highlight stands on a control of `window` the pad reaches. `focused` alone doesn't say so: a dialog that
     /// closed by itself left its id there, and the bar named a B that did nothing (Thomas at the TV, 24.12.2026).
     func stands(in window: NSWindow?) -> Bool { window.map { focusedItem(in: $0) != nil } ?? false }
+
+    /// Whether A does something where the highlight is, in whichever window: not on a control with nothing to do any more,
+    /// nor on one that is only read.
+    var canPress: Bool { focused.flatMap { items[$0] }.map { $0.enabled && $0.presses } ?? false }
 
     /// Drops a highlight whose control has left its window. One only scrolled out of sight keeps it.
     func dropLost() {
@@ -159,7 +171,9 @@ final class PadFocus: ObservableObject {
     func move(dx: Int, dy: Int, in window: NSWindow, within zone: PadZone? = nil, follows: Bool = true) -> Bool {
         let all = entries(in: window, zone: zone)
         guard !all.isEmpty else { return false }
-        guard let current = all.first(where: { $0.id == focused }) else {
+        // One that has nothing to do any more keeps its place: on from there, not from the top again (30.12.2026, after "Clear").
+        guard let current = all.first(where: { $0.id == focused })
+                ?? entries(in: window, zone: zone, enabled: false).first(where: { $0.id == focused }) else {
             if let preferred = all.first(where: { $0.item.preferred }) {
                 focused = preferred.id
                 return true
@@ -173,7 +187,7 @@ final class PadFocus: ObservableObject {
             focused = start?.id
             return start != nil
         }
-        if dx != 0, let adjust = current.item.adjust {
+        if dx != 0, current.item.enabled, let adjust = current.item.adjust {
             adjust(dx)
             return true
         }
@@ -311,12 +325,12 @@ extension View {
     /// The controls in here belong to `zone`.
     func padZone(_ zone: PadZone) -> some View { environment(\.padZone, zone) }
 
-    /// Makes a control reachable with the pad. `activate` is what A does on it; `adjust`, for
+    /// Makes a control reachable with the pad. `activate` is what A does on it, nil for one that is only read; `adjust`, for
     /// switches and pickers, what left/right do. `shape` is the highlight's corner radius;
     /// `preferred` marks a dialog's default answer, where the highlight starts. `ring: false` for a
     /// control that draws the highlight itself (a launcher card).
     func padFocus(_ id: String, enabled: Bool = true, cornerRadius: CGFloat = 10, preferred: Bool = false, ring: Bool = true,
-                  activate: @escaping () -> Void, adjust: ((Int) -> Void)? = nil) -> some View {
+                  activate: (() -> Void)?, adjust: ((Int) -> Void)? = nil) -> some View {
         modifier(PadFocusModifier(id: id, enabled: enabled, cornerRadius: cornerRadius, preferred: preferred, ring: ring,
                                   activate: activate, adjust: adjust))
     }
@@ -345,7 +359,7 @@ private struct PadFocusModifier: ViewModifier {
     let cornerRadius: CGFloat
     let preferred: Bool
     let ring: Bool
-    let activate: () -> Void
+    let activate: (() -> Void)?
     let adjust: ((Int) -> Void)?
     @ObservedObject private var focus = PadFocus.shared
     @Environment(\.padReachable) private var reachable
@@ -375,14 +389,14 @@ private struct PadAnchor: NSViewRepresentable {
     let enabled: Bool
     let preferred: Bool
     let zone: PadZone?
-    let activate: () -> Void
+    let activate: (() -> Void)?
     let adjust: ((Int) -> Void)?
 
     func makeNSView(context: Context) -> NSView { NSView() }
 
     func updateNSView(_ view: NSView, context: Context) {
         view.identifier = NSUserInterfaceItemIdentifier(id)
-        PadFocus.shared.register(id, .init(view: view, enabled: enabled, activate: activate, adjust: adjust,
+        PadFocus.shared.register(id, .init(view: view, enabled: enabled, activate: activate ?? {}, presses: activate != nil, adjust: adjust,
                                            preferred: preferred, zone: zone))
     }
 
