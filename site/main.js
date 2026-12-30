@@ -95,12 +95,12 @@
     });
   });
 
-  // The games page: search, the two filters, and a sheet for one game. Without JavaScript the covers unfold in place.
+  // The games page: search, the filters and the order. A row unfolds by itself, without JavaScript too.
   var finder = document.querySelector('[data-finder]');
   if (finder) {
     var games = Array.prototype.slice.call(document.querySelectorAll('.game'));
     var field = finder.querySelector('[data-find]');
-    var chosen = { kind: '', store: '' };
+    var chosen = { way: '', store: '', controller: '' };
     // "Pokémon" and "pokemon", "man's" and "mans" are the same word here.
     var plain = function (text) { return text.toLowerCase().normalize('NFD').replace(/[^a-z0-9 ]/g, ''); };
     var show = function () {
@@ -108,7 +108,7 @@
       games.forEach(function (game) {
         var name = plain(game.getAttribute('data-name'));
         var fits = words.every(function (word) { return name.indexOf(word) >= 0; }) &&
-          ['kind', 'store'].every(function (what) { return !chosen[what] || game.getAttribute('data-' + what) === chosen[what]; });
+          ['way', 'store', 'controller'].every(function (what) { return !chosen[what] || game.getAttribute('data-' + what) === chosen[what]; });
         game.hidden = !fits;
         if (fits) count++;
       });
@@ -121,7 +121,7 @@
       group.addEventListener('click', function (event) {
         var button = event.target.closest('button');
         if (!button) return;
-        // A second click on a store lets go of it; "All" stands for no filter.
+        // A second click lets go of it; "All" stands for no filter.
         var value = button.getAttribute('data-value');
         chosen[what] = chosen[what] === value ? '' : value;
         group.querySelectorAll('button').forEach(function (other) {
@@ -134,22 +134,18 @@
     hint();
     document.querySelectorAll('[data-set-lang]').forEach(function (button) { button.addEventListener('click', hint); });
 
-    var sheet = document.querySelector('[data-sheet]');
-    if (sheet && sheet.showModal) {
-      games.forEach(function (game) {
-        game.querySelector('summary').addEventListener('click', function (event) {
-          event.preventDefault();
-          var body = sheet.querySelector('[data-sheet-body]');
-          body.textContent = '';
-          body.appendChild(game.querySelector('.cover').cloneNode(true));
-          var text = game.querySelector('.sheet').cloneNode(true);
-          text.querySelector('h2').insertAdjacentElement('afterend', game.querySelector('.state').cloneNode(true));
-          body.appendChild(text);
-          sheet.showModal();
-        });
-      });
-      sheet.addEventListener('click', function (event) { if (event.target === sheet) sheet.close(); });
-    }
+    // Name from A to Z, or the newest test first.
+    var sort = document.querySelector('[data-sort]');
+    sort.addEventListener('click', function (event) {
+      var button = event.target.closest('button');
+      if (!button) return;
+      var by = button.getAttribute('data-by'), list = games[0].parentNode;
+      games.slice().sort(function (a, b) {
+        return by === 'when' ? b.getAttribute('data-when').localeCompare(a.getAttribute('data-when')) || games.indexOf(a) - games.indexOf(b)
+          : games.indexOf(a) - games.indexOf(b);
+      }).forEach(function (game) { list.appendChild(game); });
+      sort.querySelectorAll('button').forEach(function (other) { other.setAttribute('aria-pressed', String(other === button)); });
+    });
     finder.hidden = false;
     show();
   }

@@ -227,18 +227,11 @@ b { font-weight: 600; color: var(--text); }
 .visor-strap { fill: none; stroke: #1d2126; stroke-width: 22; }
 .visor-shine { fill: none; stroke: rgba(255, 255, 255, 0.28); stroke-width: 1.5; stroke-linecap: round; }
 
-/* Covers as the app draws them without artwork: the name on a card of its own colour. */
-.cover {
-  position: relative; display: flex; align-items: center; justify-content: center; aspect-ratio: 3 / 4; padding: 14px;
-  border-radius: 16px; overflow: hidden; text-align: center;
-  background: linear-gradient(200deg, hsl(var(--h) 48% 32%), hsl(var(--h) 42% 13%) 62%, hsl(var(--h) 40% 7%));
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
-}
-.cover-name { font: 700 clamp(13px, 1.45vw, 17px)/1.2 var(--font-display); font-stretch: 125%; font-variation-settings: "wdth" 125; letter-spacing: 0; overflow-wrap: anywhere; hyphens: manual; text-wrap: balance; }
-.cover-tag { position: absolute; top: 12px; right: 12px; color: rgba(255, 255, 255, 0.72); font-size: 11px; font-weight: 600; letter-spacing: 0; }
-.covers { display: flex; justify-content: center; gap: 14px; width: 100%; margin-top: clamp(32px, 4vw, 48px); margin-bottom: -40px;
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); }
-.covers li { flex: 0 0 158px; }
+/* A few rows of the tested games. */
+.front { width: 100%; max-width: 560px; margin: clamp(28px, 4vw, 44px) 0 0; text-align: left;
+  -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent); }
+.front li { display: flex; justify-content: space-between; gap: 20px; padding: 15px 4px; border-top: 1px solid var(--line); font-size: 17px; font-weight: 500; }
+.front li > span:last-child { color: var(--text-2); font-weight: 400; white-space: nowrap; }
 
 .trio { display: grid; gap: 16px; }
 @media (min-width: 834px) { .trio { grid-template-columns: repeat(3, 1fr); } }
@@ -352,7 +345,7 @@ b { font-weight: 600; color: var(--text); }
 .menu-list .i { width: 20px; height: 20px; color: var(--amber); }
 .menu-list .i-mark { width: 16px; height: 21px; }
 
-/* ---------- Games (geprueft/): search, filters, covers, a sheet for the rest ---------- */
+/* ---------- Games (geprueft/): search, filters, one row for each game ---------- */
 
 .games-page { padding-top: clamp(48px, 7vw, 88px); padding-bottom: clamp(72px, 9vw, 120px); }
 .finder { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: clamp(24px, 3vw, 36px); }
@@ -366,36 +359,54 @@ b { font-weight: 600; color: var(--text); }
 .pick button:hover { color: var(--text); }
 .pick button[aria-pressed="true"] { background: var(--text); color: #000; }
 .found { margin-left: auto; color: var(--dim); font-size: 14px; font-variant-numeric: tabular-nums; }
-.games { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 26px 16px; margin-top: 28px; }
+.pick .i { width: 17px; height: 17px; margin-right: 7px; }
+.pick button:has(.i) { display: inline-flex; align-items: center; }
+.list { margin-top: 26px; }
+.game { border-top: 1px solid var(--line); }
 .game[hidden] { display: none; }
-.game summary { display: block; cursor: pointer; list-style: none; border-radius: 16px; }
-.game summary::-webkit-details-marker { display: none; }
-.game .cover { transition: transform 0.25s ease, box-shadow 0.25s ease; }
-.game summary:hover .cover { transform: scale(1.03); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22), 0 18px 40px -14px hsl(var(--h) 60% 35% / 0.7); }
-.state { display: flex; align-items: center; gap: 7px; margin: 11px 4px 0; color: var(--text-2); font-size: 14px; letter-spacing: -0.01em; }
-.state::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--great); }
+.row { display: grid; grid-template-columns: 1fr auto; gap: 3px 16px; align-items: baseline; padding: 13px 4px; font-size: 14px; letter-spacing: -0.01em; color: var(--dim); }
+summary.row { cursor: pointer; list-style: none; border-radius: 10px; }
+summary.row::-webkit-details-marker { display: none; }
+/* There is more to read under this one. */
+summary .g-name::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 10px; border: solid var(--text-3); border-width: 0 1.5px 1.5px 0; transform: translateY(-3px) rotate(45deg); transition: transform 0.2s ease; }
+details[open] > summary .g-name::after { transform: translateY(0) rotate(225deg); }
+.g-name { color: var(--text); font-size: 17px; font-weight: 500; letter-spacing: -0.02em; }
+.g-name .pad { display: inline-block; width: 16px; height: 16px; margin-left: 8px; vertical-align: -2px; color: var(--dim); }
+.g-result { display: flex; align-items: baseline; justify-content: flex-end; gap: 12px; }
+.fps { color: var(--text); font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.state { display: inline-flex; align-items: baseline; gap: 7px; color: var(--text-2); white-space: nowrap; }
+.state::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--great); transform: translateY(-1px); }
 .state.limited::before { background: var(--sodium); }
 .state.starts::before { background: none; box-shadow: inset 0 0 0 2px var(--great); }
-.sheet { padding: 12px 4px 0; }
-.sheet h2 { font: 600 24px/1.2 var(--font-display); letter-spacing: -0.01em; }
-.sheet p { margin-top: 10px; color: var(--text-2); font-size: 16px; line-height: 1.45; }
-.sheet dl { margin: 18px 0 0; border-top: 1px solid var(--line-2); }
-.sheet dl > div { display: flex; justify-content: space-between; gap: 20px; padding: 11px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
-.sheet dt { color: var(--dim); }
-.sheet dd { margin: 0; text-align: right; }
+.said { padding: 0 4px 16px; color: var(--text-2); font-size: 15px; line-height: 1.45; }
 .none { margin-top: 48px; color: var(--text-2); text-align: center; }
-.games-foot { margin-top: 44px; color: var(--dim); font-size: 13px; }
+.games-foot { margin-top: 32px; color: var(--dim); font-size: 13px; line-height: 1.5; }
+.row-head { display: none; }
 
-.card-sheet { width: min(460px, calc(100vw - 32px)); padding: 28px; border: 0; border-radius: 26px; background: #1a1c20; color: var(--text); box-shadow: inset 0 0 0 1px var(--line-2), 0 40px 100px rgba(0, 0, 0, 0.8); }
-.card-sheet::backdrop { background: rgba(0, 0, 0, 0.6); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
-.card-sheet .cover { width: 116px; margin-bottom: 20px; }
-.card-sheet .cover-name { font-size: 12px; }
-.card-sheet .cover-tag { top: 9px; right: 9px; font-size: 10px; }
-.card-sheet .state { margin: 6px 0 0; font-size: 16px; }
-.card-sheet .sheet { padding: 0; }
-.x { position: absolute; top: 18px; right: 18px; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.12); color: var(--text-2); cursor: pointer; }
-.x:hover { color: var(--text); }
-@media (prefers-reduced-motion: reduce) { .game .cover { transition: none; } .game summary:hover .cover { transform: none; } }
+/* On a phone: the name and the result, below them the rest in one line; the filters run sideways. */
+@media (max-width: 833px) {
+  .find { flex-basis: 100%; max-width: none; }
+  .finder .pick { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .finder .pick::-webkit-scrollbar { display: none; }
+  .pick button { flex: none; }
+  .g-facts { grid-column: 1 / 3; display: flex; flex-wrap: wrap; font-size: 13px; }
+  .g-facts > * + *::before { content: "·"; margin: 0 6px; }
+  /* The dot says that it runs, the rate says the rest. */
+  .g-result { gap: 7px; }
+  .g-result:has(.fps) .state > span { display: none; }
+}
+@media (min-width: 834px) {
+  .g-facts { display: contents; }
+  .row { grid-template-columns: minmax(0, 1fr) 210px 86px 104px 92px 84px; gap: 0 18px; }
+  .g-result { justify-content: flex-start; }
+  .row-head { display: grid; padding: 0 4px 10px; font-size: 13px; }
+  .row-head > :not(.g-facts), .row-head .g-facts > * { color: var(--dim); font: 500 13px/1.3 var(--font); letter-spacing: -0.01em; text-align: left; }
+  .row-head button { padding: 0; border: 0; background: none; cursor: pointer; }
+  .row-head button:hover, .row-head button[aria-pressed="true"] { color: var(--text); }
+  .row-head button[aria-pressed="true"]::after { content: " ↓"; }
+  .g-when { text-align: right !important; font-variant-numeric: tabular-nums; }
+  summary.row:hover .g-name, details[open] > summary .g-name { color: var(--link); }
+}
 
 /* The last versions, the newest at the bottom. */
 .timeline { position: relative; display: flex; flex-direction: column; gap: 28px; margin-top: 28px; }
