@@ -179,8 +179,25 @@ final class PadFocus: ObservableObject {
         }
         if follows, let moved = follow(current, dy: dy, in: window, zone: zone) { return moved }
         guard let best = nearest(from: current, among: all, dx: dx, dy: dy) else { return false }
-        focused = best
+        focused = follows && dy != 0 ? rowByRow(from: current, among: all, dy: dy) ?? best : best
         return true
+    }
+
+    /// Up or down on a page too short to scroll (Settings' first tab), or into one from outside it (its tabs): the next row
+    /// there, as `near` has it on a longer one. nil: nothing further that way on either page.
+    private func rowByRow(from current: (id: String, item: Item, frame: CGRect), among all: [(id: String, item: Item, frame: CGRect)], dy: Int) -> String? {
+        /// The outermost: a row that only runs sideways lies in the page's own.
+        func page(_ view: NSView?) -> NSView? {
+            var scroll = view?.enclosingScrollView
+            while let outer = scroll?.enclosingScrollView { scroll = outer }
+            return scroll?.documentView
+        }
+        let best = nearest(from: current, among: all, dx: 0, dy: dy)
+        for page in [page(current.item.view), page(best.flatMap { items[$0]?.view })].compactMap({ $0 }) {
+            let row = nextRow(from: current.frame, among: all.filter { $0.id != current.id && $0.item.view?.isDescendant(of: page) == true }, dy: dy)
+            if let next = nearest(from: current, among: row, dx: 0, dy: dy) { return next }
+        }
+        return nil
     }
 
     /// Up or down in a list or page that scrolls: the highlight goes on to the next control in it, in sight or not, and
@@ -228,11 +245,22 @@ final class PadFocus: ObservableObject {
                   !view.isHiddenOrHasHiddenAncestor, view.isDescendant(of: list.document) else { return nil }
             return (id, item, view.convert(view.bounds, to: nil))
         }
-        guard let next = nearest(from: current, among: inside, dx: 0, dy: dy).flatMap({ id in inside.first { $0.id == id } }) else { return nil }
+        let row = nextRow(from: current.frame, among: inside.filter { $0.id != current.id }, dy: dy)
+        guard let next = nearest(from: current, among: row.isEmpty ? inside : row, dx: 0, dy: dy).flatMap({ id in inside.first { $0.id == id } }) else { return nil }
         let gap = abs(next.frame.midY - current.frame.midY) - (next.frame.height + current.frame.height) / 2
         // Not visibleRect: a view that doesn't clip reports the window's part there, wherever it lies itself.
         let inSight = list.clip.convert(list.clip.bounds, to: nil).intersects(next.frame)
         return inSight || gap < list.visibleHeight * 0.6 ? next.id : nil
+    }
+
+    /// The controls of the next row that way, in a list that scrolls: each row in turn. By distance alone the narrow button at
+    /// a row's right edge lost to the wide row behind it, and the pad never reached Settings' "Clear" for the shader caches
+    /// from either side (30.12.2026).
+    private func nextRow(from frame: CGRect, among all: [(id: String, item: Item, frame: CGRect)], dy: Int) -> [(id: String, item: Item, frame: CGRect)] {
+        func along(_ other: CGRect) -> CGFloat { (frame.midY - other.midY) * CGFloat(dy) }  // window y grows upward
+        let beyond = all.filter { along($0.frame) > 4 && !PadRules.sameRow($0.frame, frame) }
+        guard let first = beyond.min(by: { along($0.frame) < along($1.frame) }) else { return [] }
+        return beyond.filter { PadRules.sameRow($0.frame, first.frame) }
     }
 
     /// The nearest control from `current` in that direction; straying sideways costs more than distance.

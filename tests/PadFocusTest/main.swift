@@ -293,6 +293,42 @@ extension PadFocusTest {
             wait(0.35)
             check(focus.focused == "list.\(row)" && inSight(), "up to row \(row): \(focus.focused ?? "nil")")
         }
+        // Wide rows and rows with one narrow button at the right edge, as Settings has them (30.12.2026: "Clear" was never reached).
+        struct Mixed: View {
+            var body: some View {
+                Text("Tab").frame(width: 80, height: 30).padFocus("mixed.tab", activate: {})
+                ScrollView(.vertical) {
+                    VStack(spacing: 14) {
+                        HStack { Text("Stores"); Spacer(); Text("Manage").frame(width: 60, height: 30).padFocus("mixed.manage", activate: {}) }.frame(width: 500)
+                        Text("One").frame(width: 500, height: 30).padFocus("mixed.one", activate: {})
+                        HStack { Text("Caches"); Spacer(); Text("Clear").frame(width: 60, height: 30).padFocus("mixed.clear", activate: {}) }.frame(width: 500)
+                        HStack { Text("Updates"); Spacer(); Text("Check").frame(width: 60, height: 30).padFocus("mixed.check", activate: {}) }.frame(width: 500)
+                        HStack {
+                            Text("Left").frame(width: 120, height: 30).padFocus("mixed.left", activate: {})
+                            Spacer()
+                            Text("Right").frame(width: 120, height: 24).padFocus("mixed.right", activate: {})
+                        }.frame(width: 500)
+                        HStack { Text("Remove").frame(width: 200, height: 30).padFocus("mixed.remove", activate: {}); Spacer() }.frame(width: 500)
+                    }
+                    .padding(20)
+                }
+                .frame(width: 600, height: 360)
+            }
+        }
+        window.contentView = NSHostingView(rootView: VStack(spacing: 0) { Mixed() })
+        wait()
+        func walk(from start: String, dy: Int) -> [String] {
+            focus.focus("mixed." + start)
+            return (0..<6).compactMap { _ in
+                let before = focus.focused
+                focus.move(dx: 0, dy: dy, in: window)
+                wait(0.1)
+                return focus.focused == before ? nil : focus.focused.map { String($0.dropFirst(6)) }
+            }
+        }
+        let down = walk(from: "tab", dy: 1), up = walk(from: "remove", dy: -1)
+        check(down == ["manage", "one", "clear", "check", "right", "remove"], "down a page takes each row in turn: \(down)")
+        check(up == ["left", "check", "clear", "one", "manage", "tab"], "… and up: \(up)")
         // Settings' forms build their rows as they come into sight: the ones further down don't exist yet.
         struct Rows: View {
             var body: some View {

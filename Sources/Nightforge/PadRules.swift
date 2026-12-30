@@ -220,6 +220,11 @@ enum PadRules {
         dy != 0 && moreThatWay && targetInList != true
     }
 
+    /// Two controls side by side: they share at least half the lower one's height.
+    static func sameRow(_ a: CGRect, _ b: CGRect) -> Bool {
+        min(a.maxY, b.maxY) - max(a.minY, b.minY) >= min(a.height, b.height) / 2
+    }
+
     /// The pointer hides while the pad is used with Nightforge (or its overlay) in front, until the
     /// mouse moves; with a game in front it's the game's.
     static func hidesPointer(inFront: Bool, overlay: Bool, inUse: Bool) -> Bool {
