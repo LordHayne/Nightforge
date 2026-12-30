@@ -269,6 +269,25 @@ enum LaunchPhase: Equatable {
         }
     }
 
+    /// What stays of a game's starts once its caches went: it has been played, so starting values never go over what the
+    /// player set since (`playedBefore`, StartingValues) – and no signature matches it, so its next start builds again.
+    static let startedOnce = "started"
+
+    /// Forgets the starts on D3DMetal `version`, whose cache went (ShaderTidy).
+    static func forgetStarts(d3dMetal version: String, defaults: UserDefaults = .standard) {
+        let gone = signature(runner: "", layer: .d3dmetal, builds: ["in-engine@\(version)"])
+        for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("shaders.") { forget(key, defaults) { $0 == gone } }
+    }
+
+    /// Forgets on which ways the removed game with this key (`GameID.key`) has its shaders.
+    static func forgetStarts(of game: String, defaults: UserDefaults = .standard) { forget("shaders.\(game)", defaults) { _ in true } }
+
+    private static func forget(_ key: String, _ defaults: UserDefaults, where gone: (String) -> Bool) {
+        let seen = stored(key, defaults).map(currentForm)
+        let kept = seen.filter { !gone($0) }
+        if kept.count < seen.count { defaults.set(kept.isEmpty ? [startedOnce] : kept, forKey: key) }
+    }
+
     static func recordStart(_ game: GameID, signature: String, defaults: UserDefaults = .standard) {
         let seen = seenSignatures(game, defaults: defaults).filter { $0 != signature } + [signature]
         defaults.set(Array(seen.suffix(signaturesKept)), forKey: shaderKey(game))

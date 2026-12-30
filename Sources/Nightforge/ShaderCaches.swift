@@ -3,7 +3,7 @@ import Foundation
 /// The shaders translated for this Mac: Steam's caches in each Windows library (Vulkan pipelines),
 /// DXMT's, DXVK's state caches and KosmicKrisp's own, and the Metal caches macOS keeps for games under
 /// Wine (D3DMetal, MoltenVK, KosmicKrisp). All of it rebuilds itself – the next start of each game just
-/// takes longer.
+/// takes longer. What nobody needs any more goes by itself (ShaderTidy); "Clear shaders" takes all of it.
 ///
 /// Where each engine keeps them, and what may take them (30.11.2026):
 /// - D3DMetal: `<DARWIN_USER_CACHE_DIR>/d3dm/<exe>/shaders.cache`, Metal's own cache inside; one folder per

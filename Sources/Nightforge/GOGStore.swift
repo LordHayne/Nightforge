@@ -77,7 +77,7 @@ final class GOGStore: ObservableObject, StoreProvider, AccountStore {
     private static var folder: URL { Engine.supportDir.appendingPathComponent("GOG", isDirectory: true) }
     private static var libraryFile: URL { folder.appendingPathComponent("library.json") }
     private static var releasesFile: URL { folder.appendingPathComponent("releases.json") }
-    private static var installedFile: URL { folder.appendingPathComponent("installed.json") }
+    static var installedFile: URL { folder.appendingPathComponent("installed.json") }
     private static var wantedFile: URL { folder.appendingPathComponent("downloads.json") }
     private static var sizesFile: URL { folder.appendingPathComponent("sizes.json") }
     private static var buildsFile: URL { folder.appendingPathComponent("builds.json") }

@@ -424,6 +424,8 @@ final class LibraryModel: ObservableObject {
     /// The updates the player asked for with "Update" on a game's button.
     let playerUpdates = PlayerUpdater()
     let battleNet = BattleNetStore()
+    /// Shader caches of games and D3DMetal versions that are gone (ShaderTidy).
+    let shaderTidy = ShaderTidyWatch()
     private let battleNetWatch = BattleNetWatch()
     var stores: [StoreProvider] { [steam, epic, gog, battleNet] }
 
@@ -1197,6 +1199,7 @@ final class LibraryModel: ObservableObject {
                 await lookAtSteamOnDemand()
                 lookAtDrives()
                 lookAtWakeCatchUp()
+                lookAtShaderCaches(libraryKnown: loaded)
                 offerConsoleModeIfDue()
                 input.takeHomeButton()
                 DarkWatch.shared.look()
@@ -6059,6 +6062,7 @@ final class LibraryModel: ObservableObject {
         launchingID = game.id
         lookNow()
         callOffWakeUpdate()
+        shaderTidy.stepAside()
         startsAgain = false
         GameDisplay.enterGame()
         launchNeedsConfirmation = false
