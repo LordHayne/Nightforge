@@ -383,6 +383,14 @@ bei Epic-Spielständen nach einem Umzug. Von 30 Fragen an Thomas sind 20 entschi
       Ein anderes Limit auf D3DMetal startet Steam nicht mehr neu, weil es nur noch in der Erlaubnisdatei des Starts steht.
       Die Messrunde ist Block F in `docs/LIVETEST-0.4.md`.
 
+### 0.4.1: nur Fehlerbehebungen (Thomas 30.12.: „einige Fixes machen wir noch mit 0.4.x, große Banger bringen wir mit 0.5“)
+Zweig `claude/release-041`, ab `v0.4.0`. Was drin ist, was noch dazukommen kann und was fehlt: `docs/TODO.md`, „Release 0.4.1“.
+- [x] Pause im Overlay (Verbindungen, Spielzeit, Spiele mit Cheat-Schutz laufen weiter), Shader aufräumen und leeren, Absturz nach dem ersten Bild, Warten auf Rockstar und
+      EA, Satz beim ersten Start, Einrichtung nach einem Download während des Spielens, Startseite im Konsolenmodus, zwei Schutzregeln für die Windows-Umgebung.
+- [ ] Selbstprüfung ohne Steam: nur, wenn sie vorher unter Wine gelaufen ist. Sonst 0.5.
+- [ ] (Thomas) DXMT 0.81: nur, wenn seine Runde mit Just Cause 4 gut ausgeht.
+- [ ] (Release) Testbau einspielen, Nachttest, Audit über alles seit `v0.4.0`, Live-Liste `docs/RELEASE-0.4.1-LIVE.md`. Push, Tag und Release erst mit Thomas' Ja.
+
 ### 0.5: VR, dazu „Mehr Stores“
 - [ ] (später) **VR ist das Hauptthema von 0.5** (Thomas 27.12. 21:44: nicht in 0.4.0). PC-VR auf der Quest 3 ohne Entwicklermodus, mit Koppeln und Start
       aus der Brille, die Bedienung als „Leinwand im Headset“ (Thomas 13.12.: „schön verpackt“). Der Prototyp und der Plan samt Stufen V1 und V2 liegen auf

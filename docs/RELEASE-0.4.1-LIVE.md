@@ -1,0 +1,23 @@
+# Live-Liste für 0.4.1
+
+Kurz und zusammengelegt. Block A läuft nachts ohne Thomas, Block B ist seine Runde.
+
+## A. Nachttest (Koordinator, nach Heinzels Startsignal)
+
+Voraussetzung: Testbau von `claude/release-041` eingespielt, Netzteil und Laufwerk „Games“ angeschlossen.
+
+1. **Je ein Spiel über Steam, Epic und GOG starten:** Bild da, kein neuer Eintrag in `DiagnosticReports`.
+2. **Pause auf D3DMetal:** Wukong Benchmark, zehnmal 5 s anhalten und 10 s laufen lassen. Dasselbe auf DXMT mit My Time at Sandrock im Hauptmenü. Je Pause eine Zeile
+   `Runs on after a pause` in `wine.log`, das Spiel lebt, die Bildrate ist wie vorher.
+3. **Spiel mit Cheat-Schutz: nicht starten.** Dass es unter dem Overlay weiterläuft, prüfen nur die Testreihen.
+4. **SOMA:** Das Spiel stürzt nach dem ersten Bild ab. Im Bericht des Spieletests steht „crash“, nicht „picture“.
+5. **Erster Start:** ein Spiel mit leerem Shader-Cache. Der Satz auf dem Ladebildschirm kommt nach einer Minute im Protokoll.
+6. **Shader aufräumen:** vorher `bash tests/ShaderTidyProbe/run.sh`, das zeigt nur an. Danach darf genau das fehlen, was dort stand.
+7. **„My Mac Desktop“** ist nach dem ersten Start von Steam aus der Windows-Umgebung verschwunden, der Schreibtisch des Macs ist unverändert.
+
+## B. Mit Thomas (etwa 20 Minuten)
+
+1. **Pause mit dem Controller (5 min):** in einem laufenden Spiel das Menü zehnmal öffnen und schließen, auch zweimal schnell. Bild, Ton und Controller sind jedes Mal sofort wieder da.
+2. **Konsolenmodus (2 min):** auf Startseite und Bibliothek durchblättern, auch schnell. Das Bild wechselt weich, die Reihe heißt „Weiterspielen“.
+3. **Just Cause 4 in der Spielwelt (10 min):** einmal mit DXMT 0.80, einmal mit 0.81. Fehlen Flächen an Boden, Wasser oder Felsen? Davon hängt ab, ob 0.81 in 0.4.1 kommt.
+4. **Versionstext lesen:** `docs/release-notes/v0.4.1.md`.

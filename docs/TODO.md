@@ -27,6 +27,37 @@ Bei Thomas bleiben Lizenzen, Geld, öffentliche Texte und was seine Hände am Fe
 5. Just Cause 4: Fehlen Flächen (Tessellation auf DXMT 0.80)?
 6. Kleineres: langes Vibrieren nach dem Einschalten des Konsolenmodus, Mafia II mit doppeltem Ton, eine Seite, auf die ein Spiel vor seinem ersten Bild wartet, Messläufe des Leistungs-Audits.
 
+## Release 0.4.1 (Thomas 30.12. 11:18, über Heinzel: „einige Fixes machen wir noch mit 0.4.x“)
+
+Zweig `claude/release-041` ab `v0.4.0`, dazu `main` mit der Seite zu 0.4.0. Nur Fehlerbehebungen. Alles kommt aus dem 0.5-Stand (`claude/stand-05`), wo es schon durch die Testkette
+ging; in jedem Commit steht, woher er stammt. Im 0.5-Stand bleibt es ebenfalls, nach dem Release kommt `main` dort hinein.
+
+**Drin (30.12.):**
+- [ ] (ansehen) **Pause im Overlay:** Verbindungen, auf die ein Windows-Spiel wartete, blieben nach dem Weiterspielen stumm (`wrapper/after-pause.c`, Studie: `docs/STUDIE-SCHNELLFORTSETZEN.md`).
+      63 von 63 Läufen ohne Spiel gut, in einem Spiel noch nicht gesehen. Rückweg: `pause.wakeWaits` auf `false`. Die Drossel für Tessellation aus dem 0.5-Stand ist nicht dabei.
+- [ ] (ansehen) **Spielzeit** zählt weder den Schlaf des Macs noch die Pausen im Overlay.
+- [ ] (ansehen) **Spiele mit Cheat-Schutz** laufen unter dem Overlay weiter, sie werden nicht mehr angehalten.
+- [ ] (ansehen) **Shader, die kein Spiel mehr braucht**, gehen von selbst: eine alte D3DMetal-Fassung eine Woche nach dem letzten Gebrauch, die Shader eines entfernten Spiels einen Tag, nachdem
+      es fehlte. Im Zweifel bleibt alles. `tests/ShaderTidyProbe` zeigt vorher, was gehen würde. „Shader leeren“ vergisst nicht mehr, dass ein Spiel schon gespielt wurde.
+- [ ] (ansehen) **Absturz gleich nach dem ersten Bild** ist kein gelungener Start mehr (`PictureCrash`, Anlass: SOMA).
+- [ ] (ansehen) **Rockstar und EA app:** Ein Start wartet auf das Spiel, nicht auf den Launcher (Stufe 0, `docs/ENTWURF-ROCKSTAR-EA.md`). Mit keinem echten Launcher geprüft, darum nicht im Versionstext.
+- [ ] (ansehen) **Satz beim ersten Start** kommt, solange Shader gebaut werden, und nach einem macOS-Update.
+- [ ] (ansehen) **Ein Download, der während eines Spiels fertig wird:** Die Einrichtung wartet auf eine freie Minute statt auf das erste „Spielen“.
+- [ ] (ansehen) **Konsolenmodus:** weicher Bildwechsel im Hintergrund; „Weiterspielen“ hieß ab dem dritten gespielten Spiel „Installiert“.
+- [x] **Windows-Umgebung:** Die Verknüpfung zum Schreibtisch des Macs („My Mac Desktop“) geht beim nächsten Start von Steam weg, und ein Spiel aus einer CrossOver-Flasche richtet nichts mehr in Nightforges
+      Umgebung ein (`tests/test_own_bottles.py`).
+
+**Kann noch dazukommen:**
+- [ ] Selbstprüfung ohne Steam (`claude/selbsttest-041-04`): stammt vom 23.12. und lief noch nie unter Wine. Erst übertragen und laufen lassen, sonst 0.5.
+- [ ] (Thomas) DXMT 0.81 (`claude/dxmt-081-paket`), wenn Just Cause 4 in der Spielwelt gut aussieht.
+- [ ] Fehler aus der Durchsicht des 0.5-Stands (`claude/durchsicht-05`), die auch 0.4.0 hat.
+
+**Nicht drin:** DualSense (`claude/dualsense-041-04` ist ein Entwurf mit einem geprüften Rechenteil, fünf Entscheidungen sind offen), Tessellation-Drossel und Grafikwerte in Stufen, die Zeile nach dem
+Spielen, Entdecken, Einschätzung, Mod-Loader, Absturzpaket, Import, Erfolge, VR.
+
+**Bis zum Release:** Testkette, Testbau einspielen, Nachttest (Block A in `docs/RELEASE-0.4.1-LIVE.md`), Audit über `v0.4.0..claude/release-041`, Runde mit Thomas (Block B), Versionstext
+`docs/release-notes/v0.4.1.md` lesen lassen. Push, Tag und Release erst mit Thomas' Ja.
+
 ## Release 0.4.0 (Thomas 23.12.: „Gleich 0.4.0“)
 
 0.3.8 entfällt: alles daraus steckt im Zweig `claude/ein-aus-04`. Ab jetzt kommen nur noch Fehlerbehebungen dazu. DXMT 0.81 (LGPL, erst
