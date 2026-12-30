@@ -43,17 +43,26 @@ ging; in jedem Commit steht, woher er stammt. Im 0.5-Stand bleibt es ebenfalls, 
 - [ ] (ansehen) **Rockstar und EA app:** Ein Start wartet auf das Spiel, nicht auf den Launcher (Stufe 0, `docs/ENTWURF-ROCKSTAR-EA.md`). Mit keinem echten Launcher geprüft, darum nicht im Versionstext.
 - [ ] (ansehen) **Satz beim ersten Start** kommt, solange Shader gebaut werden, und nach einem macOS-Update.
 - [ ] (ansehen) **Ein Download, der während eines Spiels fertig wird:** Die Einrichtung wartet auf eine freie Minute statt auf das erste „Spielen“.
-- [ ] (ansehen) **Konsolenmodus:** weicher Bildwechsel im Hintergrund; „Weiterspielen“ hieß ab dem dritten gespielten Spiel „Installiert“.
+- [ ] (ansehen) **Konsolenmodus:** weicher Bildwechsel im Hintergrund; über einem gespielten Spiel stand „Installiert“ statt „Weiterspielen“, sobald drei Spiele gespielt waren.
+- [ ] (ansehen) **Mit dem Controller erreichbar** (Durchsicht vom 30.12.): „Leeren“, „Einrichten …“ und „Nach Updates suchen“ in den Einstellungen. Die Leiste nennt kein Ⓐ mehr, wo es nichts tut, und die
+      Bibliothek des Konsolenmodus nennt am Xbox-Controller LT und RT.
+- [x] **Problembericht** (Durchsicht vom 30.12.): Der volle Name aus macOS, Steams Anmelde- und Anzeigename und die Kontonummer standen noch in Fehlerzeilen und Startparametern, die in die Zwischenablage gehen.
+      Jetzt fallen sie heraus, und die Grafikzeile ist immer englisch. Grenze: Anzeigenamen bei Epic und GOG gehen nur aus den Startparametern des Stores heraus.
 - [x] **Windows-Umgebung:** Die Verknüpfung zum Schreibtisch des Macs („My Mac Desktop“) geht beim nächsten Start von Steam weg, und ein Spiel aus einer CrossOver-Flasche richtet nichts mehr in Nightforges
       Umgebung ein (`tests/test_own_bottles.py`).
 
 **Kann noch dazukommen:**
 - [ ] (Thomas) DXMT 0.81 (`claude/dxmt-081-paket`), wenn Just Cause 4 in der Spielwelt gut aussieht.
-- [ ] Fehler aus der Durchsicht des 0.5-Stands (`claude/durchsicht-05`), die auch 0.4.0 hat.
 
 **Nicht drin:** Selbstprüfung ohne Steam (`claude/selbsttest-041-04`, 0.5: eine neue Fähigkeit, die sich vor jeden Start der Windows-Umgebung hängt und noch nie unter Wine lief; erst nach der
 Trennung der Windows-Sitzungen übertragen), DualSense (`claude/dualsense-041-04` ist ein Entwurf mit einem geprüften Rechenteil, fünf Entscheidungen sind offen), Tessellation-Drossel und Grafikwerte in Stufen, die Zeile nach dem
 Spielen, Entdecken, Einschätzung, Mod-Loader, Absturzpaket, Import, Erfolge, VR.
+
+**Audit vom 30.12.** (nur gelesen, `v0.4.0..76363cc6`): kein Blocker, kein Datenverlust. Behoben sind der Problembericht und vier ungenaue Sätze im Versionstext. Bewusst so gelassen:
+- [ ] (später) **Pause bei Spielen, die ein Launcher mit bloßem Namen startet** (Control: `Control_DX11.exe -AUTH_LOGIN=…`): `play-permit.c` erkennt nur Programme mit vollem Windows-Pfad, dort wirkt der Pause-Fix also
+  wohl nicht, wie auch die übrigen Erlaubnisse. Kein Rückschritt gegenüber 0.4.0. Weg: das Arbeitsverzeichnis mitprüfen, wie `GameOverlay.runsFrom`. Vorher in `wine.log` nachsehen, was Wine übergibt.
+- `PictureCrash` kann den Absturz eines Steam-Helfers dem Spiel zurechnen, wenn das Spiel in denselben 30 s ohne Eingabe endet. Dann verliert ein Weg höchstens seine Bestätigung.
+- Lädt Rockstars oder EAs Launcher länger als 3 Minuten ohne Fenster, endet das Warten (`StarterWait.quietLimit`) mit einem Hinweis, obwohl er noch arbeitet. Der Grafikweg bleibt, wie er ist.
 
 **Bis zum Release:** Testkette, Testbau einspielen, Nachttest (Block A in `docs/RELEASE-0.4.1-LIVE.md`), Audit über `v0.4.0..claude/release-041`, Runde mit Thomas (Block B), Versionstext
 `docs/release-notes/v0.4.1.md` lesen lassen. Push, Tag und Release erst mit Thomas' Ja.

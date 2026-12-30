@@ -18,6 +18,7 @@ Voraussetzung: Testbau von `claude/release-041` eingespielt, Netzteil und Laufwe
 ## B. Mit Thomas (etwa 20 Minuten)
 
 1. **Pause mit dem Controller (5 min):** in einem laufenden Spiel das Menü zehnmal öffnen und schließen, auch zweimal schnell. Bild, Ton und Controller sind jedes Mal sofort wieder da.
-2. **Konsolenmodus (2 min):** auf Startseite und Bibliothek durchblättern, auch schnell. Das Bild wechselt weich, die Reihe heißt „Weiterspielen“.
+2. **Konsolenmodus (3 min):** auf Startseite und Bibliothek durchblättern, auch schnell. Das Bild wechselt weich, über einem gespielten Spiel
+   steht „Weiterspielen“. Danach Einstellungen, „Speicher“: „Leeren“ ist mit dem Controller zu erreichen (nicht drücken).
 3. **Just Cause 4 in der Spielwelt (10 min):** einmal mit DXMT 0.80, einmal mit 0.81. Fehlen Flächen an Boden, Wasser oder Felsen? Davon hängt ab, ob 0.81 in 0.4.1 kommt.
 4. **Versionstext lesen:** `docs/release-notes/v0.4.1.md`.
