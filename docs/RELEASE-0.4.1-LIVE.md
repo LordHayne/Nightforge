@@ -7,6 +7,7 @@ Kurz und zusammengelegt. Block A läuft nachts ohne Thomas, Block B ist seine Ru
 Voraussetzung: Testbau von `claude/release-041` eingespielt, Netzteil und Laufwerk „Games“ angeschlossen.
 
 1. **Je ein Spiel über Steam, Epic und GOG starten:** Bild da, kein neuer Eintrag in `DiagnosticReports`.
+   **Epic und GOG erst mit dem Fix für die Cloud-Spielstände** im eingespielten Testbau, und nur Spiele ohne Stand in der Cloud. Vorher nur Steam.
 2. **Pause auf D3DMetal:** Wukong Benchmark, zehnmal 5 s anhalten und 10 s laufen lassen. Dasselbe auf DXMT mit My Time at Sandrock im Hauptmenü. Je Pause eine Zeile
    `Runs on after a pause` in `wine.log`, das Spiel lebt, die Bildrate ist wie vorher.
 3. **Spiel mit Cheat-Schutz: nicht starten.** Dass es unter dem Overlay weiterläuft, prüfen nur die Testreihen.
