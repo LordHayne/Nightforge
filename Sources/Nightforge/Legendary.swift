@@ -103,6 +103,33 @@ enum Legendary {
         }
     }
 
+    /// The same for one sync that takes `saves` for the save folder of `app`. legendary knows that folder only from its list of
+    /// what is installed: it gets a folder of its own for this run, with a list of this one game and links to everything else.
+    static func run(_ arguments: [String], saves: URL?, of app: String, timeout: TimeInterval) async throws -> Output {
+        guard let saves else { return try await run(arguments, timeout: timeout) }
+        let binary = try await program(), folder = FileManager.default.temporaryDirectory.appendingPathComponent("nightforge-legendary-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        PackedApp.keepPrivate(configDir)
+        try stage(app, saves: saves, in: folder)
+        return try await PackedApp.run(binary, arguments: arguments, directory: folder, timeout: timeout) {
+            environment(program: binary).merging(["LEGENDARY_CONFIG_PATH": folder.path]) { $1 }
+        }
+    }
+
+    static func stage(_ app: String, saves: URL, in folder: URL, from config: URL = configDir) throws {
+        let fm = FileManager.default, list = "installed.json"
+        guard let games = try JSONSerialization.jsonObject(with: Data(contentsOf: config.appendingPathComponent(list))) as? [String: [String: Any]],
+              var game = games[app] else { throw EpicError.unavailable }
+        game["save_path"] = saves.path
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        try JSONSerialization.data(withJSONObject: [app: game]).write(to: folder.appendingPathComponent(list))
+        for name in try fm.contentsOfDirectory(atPath: config.path) where !name.hasPrefix(list) && name != "tmp" {
+            let own = config.appendingPathComponent(name), staged = folder.appendingPathComponent(name)
+            // The lock on the sign-in is the same file, not a link: legendary opens it without following any.
+            if name.hasSuffix(".lock") { try? fm.linkItem(at: own, to: staged) } else { try fm.createSymbolicLink(at: staged, withDestinationURL: own) }
+        }
+    }
+
     /// Starts legendary without waiting (a download, which carries on after Nightforge quits), its
     /// output into `log`.
     static func start(_ arguments: [String], log: URL) async throws -> DetachedProcess {

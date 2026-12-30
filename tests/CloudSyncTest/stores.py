@@ -40,6 +40,7 @@ class Clouds:
         self.epic = {}  # "ProbeGame/manifests/….manifest" → content, lastModified
         self.online = True
         self.fail = None
+        self.lie = {"after": 0, "times": 0}  # so many of GOG's lists say 404 though there is something
         self.requests = []
         self.epic_attributes = {}
         self.before_legendary = lambda saves: None
@@ -52,6 +53,9 @@ class Clouds:
             if self.fail["after"] > 0:
                 self.fail["after"] -= 1
                 return None
+            if self.fail["times"] == 0:
+                return None
+            self.fail["times"] -= 1
             return self.fail["how"]
 
     def put_gog(self, name, packed, local, at=None):
@@ -115,8 +119,11 @@ class Handler(BaseHTTPRequestHandler):
             elif url.path == "/control/removeepic":
                 CLOUDS.epic.pop(query["name"], None)
             elif url.path == "/control/fail":
-                CLOUDS.fail = {"method": query["method"], "after": int(query.get("after", 0)), "how": query.get("how", "500")} \
+                CLOUDS.fail = {"method": query["method"], "after": int(query.get("after", 0)), "how": query.get("how", "500"),
+                               "times": int(query.get("times", -1))} \
                     if query.get("method") else None
+            elif url.path == "/control/lie":
+                CLOUDS.lie = {"after": int(query["after"]), "times": int(query["times"])}
             elif url.path == "/control/online":
                 CLOUDS.online = query["is"] == "1"
             elif url.path == "/control/clear":
@@ -124,6 +131,7 @@ class Handler(BaseHTTPRequestHandler):
                 CLOUDS.epic.clear()
                 CLOUDS.requests.clear()
                 CLOUDS.fail = None
+                CLOUDS.lie = {"after": 0, "times": 0}
                 CLOUDS.online = True
             elif url.path == "/control/epic":  # the game's attributes (CloudSaveFolder, CloudIncludeList …)
                 CLOUDS.epic_attributes = json.loads(body)
@@ -233,9 +241,14 @@ class Store(BaseHTTPRequestHandler):
         parts = path.strip("/").split("/", 3)  # v1, player, client, name
         if len(parts) == 3:
             with CLOUDS.lock:
+                lies = CLOUDS.lie["after"] <= 0 and CLOUDS.lie["times"] > 0
+                if CLOUDS.lie["after"] > 0:
+                    CLOUDS.lie["after"] -= 1
+                elif lies:
+                    CLOUDS.lie["times"] -= 1
                 listing = [{"bytes": len(s["packed"]), "last_modified": s["last_modified"], "hash": s["hash"], "name": n,
                             "content_type": "application/octet-stream"} for n, s in CLOUDS.gog.items()]
-            return self.answer(200, listing) if listing else self.answer(404)
+            return self.answer(200, listing) if listing and not lies else self.answer(404)
         name = parts[3]
         if self.broken():
             return None

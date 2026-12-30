@@ -215,6 +215,10 @@ struct SessionSummarySheet: View {
                   systemImage: "exclamationmark.icloud")
                 .foregroundStyle(Theme.ink.opacity(0.85))
                 .fixedSize(horizontal: false, vertical: true)
+        case .tooLarge:
+            Label(L10n.t("The save folder is too large to sync. Its saves are on this Mac."), systemImage: "internaldrive")
+                .foregroundStyle(Theme.ink.opacity(0.85))
+                .fixedSize(horizontal: false, vertical: true)
         case .nothing:
             EmptyView()
         }

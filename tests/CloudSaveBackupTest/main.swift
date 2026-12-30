@@ -406,9 +406,8 @@ struct CloudSaveBackupTest {
             check(moved(from: noted, to: install) == nil, "stays as noted: \(noted), the game in \(install)")
         }
         check(EpicInstall.movedSaveFolder(of: "Fox", fromJSON: Data(), mac: mac) == nil, "no list, nothing to correct")
-        check(EpicStore.syncArguments("Fox", "--skip-download", moved: nil) == ["sync-saves", "Fox", "-y", "--accept-path", "--skip-download"], "a sync as ever")
-        check(EpicStore.syncArguments("Fox", "--skip-upload", moved: URL(fileURLWithPath: drive + "/Fox/Saves", isDirectory: true))
-              == ["sync-saves", "Fox", "-y", "--accept-path", "--skip-upload", "--save-path", drive + "/Fox/Saves"], "after a move legendary is told the new folder")
+        check(EpicStore.movedArguments("Fox", URL(fileURLWithPath: drive + "/Fox/Saves", isDirectory: true))
+              == ["sync-saves", "Fox", "-y", "--accept-path", "--skip-upload", "--skip-download", "--save-path", drive + "/Fox/Saves"], "after a move legendary is told the new folder, and no save moves with it")
     }
 
     /// The first sync of a game: legendary is asked for the folder alone, with both directions off, and only then.
@@ -432,7 +431,7 @@ struct CloudSaveBackupTest {
         check(components.contains("/legendary/releases/download/0.21.1/"), "another legendary: look at sync_saves in its cli.py first, then change this line")
         let store = (try? String(contentsOfFile: "Sources/Nightforge/EpicCloudSaves.swift", encoding: .utf8)) ?? ""
         let fetch = store.range(of: "private func take(").map { store[$0.upperBound...] } ?? ""
-        let steps = ["await backUp()", "SaveUndo.begin(", "\"--force-download\""].map { fetch.range(of: $0)?.lowerBound }
-        check(!steps.contains(nil) && steps.compactMap { $0 } == steps.compactMap { $0 }.sorted(), "the copy, the saves set aside, then the fetch")
+        let steps = ["await backUp(nil)", "turn.place", "SaveUndo.begin(", "ExactCopy.put(staged"].map { fetch.range(of: $0)?.lowerBound }
+        check(!steps.contains(nil) && steps.compactMap { $0 } == steps.compactMap { $0 }.sorted(), "the copy, not once the game has started, the saves set aside, then what was fetched")
     }
 }

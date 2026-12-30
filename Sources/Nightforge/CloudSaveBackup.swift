@@ -35,6 +35,14 @@ enum CloudSaveBackup {
         case tooLarge
         case noRoom
         case failed(String)
+
+        /// Every save there was is in Backups.
+        var isKept: Bool {
+            switch self {
+            case .saved, .unchanged, .nothing: return true
+            case .tooLarge, .noRoom, .failed: return false
+            }
+        }
     }
 
     static let marker = "-cloud-saves-"
@@ -251,13 +259,15 @@ enum CloudSaveBackup {
         }
     }
 
-    /// Before a sync that may fetch: off the main thread, and whatever comes of it the sync follows.
+    /// Before a sync that may fetch, off the main thread. False when the saves aren't there now: nothing may replace them then.
+    @discardableResult
     static func beforeFetch(_ sources: [Source], game: String, store: String,
-                            backups: URL = Engine.supportDir.appendingPathComponent("Backups", isDirectory: true)) async {
-        guard !sources.isEmpty else { return }
+                            backups: URL = Engine.supportDir.appendingPathComponent("Backups", isDirectory: true)) async -> Bool {
+        guard !sources.isEmpty else { return true }
         let outcome = await Task.detached(priority: .userInitiated) {
             run(sources, game: game, store: store, backups: backups)
         }.value
         if let text = line(outcome, game: game, store: store) { GameLog.note(text) }
+        return outcome.isKept
     }
 }

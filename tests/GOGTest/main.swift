@@ -734,6 +734,8 @@ struct GOGTest {
         try? fm.createDirectory(at: GOGDL.logsDir, withIntermediateDirectories: true)
         try? Data("[PROGRESS] INFO: = Progress: 100.00 900/900, Running for: 00:00:10, ETA: 00:00:00\n\(GOGDL.endMark)0\n".utf8)
             .write(to: GOGDL.log(for: "1453375253"))
+        let begun = Date(timeIntervalSinceNow: -600)
+        try? JSONEncoder().encode(CloudSaveRecords(loading: ["1453375253": begun])).write(to: gogFolder.appendingPathComponent("cloud.json"))
         let later = GOGStore()
         let afterDownload = await later.library()
         let stardewNow = afterDownload.first { $0.gameID == .gog("1453375253") }
@@ -741,6 +743,10 @@ struct GOGTest {
               "the finished download is on the Mac, as its Mac version: \(String(describing: stardewNow?.install))")
         check(stardewNow?.sizeOnDisk == 900 && stardewNow?.pendingUpdate == nil, "with its size, and up to date")
         check(!fm.fileExists(atPath: GOGDL.log(for: "1453375253").path), "its log is gone")
+        func cloudNotes() -> CloudSaveRecords? { try? JSONDecoder().decode(CloudSaveRecords.self, from: Data(contentsOf: gogFolder.appendingPathComponent("cloud.json"))) }
+        check(cloudNotes()?.loaded["1453375253"]?.contains(begun + 300) == true && cloudNotes()?.loading.isEmpty == true, "a save it brought along is known as such")
+        if let stardewNow { later.recordStart(stardewNow) }
+        check(cloudNotes()?.loaded.isEmpty == true, "until it is started")
 
         // A download that failed while Nightforge was away: said once, and out of the line.
         try? JSONEncoder().encode([GOGJob(id: "1999", platform: .windows)]).write(to: gogFolder.appendingPathComponent("downloads.json"))

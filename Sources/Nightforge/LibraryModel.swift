@@ -836,6 +836,24 @@ final class LibraryModel: ObservableObject {
         }
     }
 
+    /// Rounds whose end Nightforge didn't see: it quits when a game starts, the Mac went off, there was no network. nil until the
+    /// library is there. Their saves go up now, or once the game that still runs has ended.
+    private var missedRounds: Set<String>?
+
+    private func sendMissedSaves(running: [String: pid_t]) {
+        let missed = missedRounds ?? Set(allGames.filter { $0.provider == .gog && gog.missedRound($0) || $0.provider == .epic && epic.missedRound($0) }.map(\.id))
+        // One started from here is synced before and after it anyway.
+        missedRounds = missed.subtracting(playing).subtracting(startedHere).subtracting([launchingID].compactMap { $0 })
+        guard launchingID == nil, !sendingMissed, let game = allGames.first(where: { missedRounds?.contains($0.id) == true && running[$0.id] == nil }) else { return }
+        missedRounds?.remove(game.id)
+        sendingMissed = true  // one after the other
+        Task {
+            _ = game.provider == .gog ? await gog.syncSaves(game, .missed) : await epic.syncSaves(game, .missed)
+            sendingMissed = false
+        }
+    }
+    private var sendingMissed = false
+
     // MARK: - GOG
 
     /// GOG's sign-in page on the stage; its code goes to gogdl.
@@ -915,8 +933,8 @@ final class LibraryModel: ObservableObject {
                 return false
             }
         }
-        if gog.isSignedIn, gog.hasCloudSaves(game) != false {
-            launchPhase = .syncingSaves
+        if gog.hasCloudSaves(game) != false {  // signed out, too: a fetch that was cut off is taken back
+            if gog.isSignedIn { launchPhase = .syncingSaves }
             notePhase(game, "GOG's saves: sync begins")
             _ = await gog.syncSaves(game, upload: false)
             notePhase(game, "GOG's saves synced")
@@ -1163,6 +1181,7 @@ final class LibraryModel: ObservableObject {
                 if loaded { runningScanned = true }  // only a look with the games known counts
                 await Task.detached(priority: .utility) { GameDisplay.observeWineSession() }.value
                 watchForGameEnd(found, settingUp: settingUp)
+                if loaded { sendMissedSaves(running: busy) }
                 // Behind the hidden test switch only: a line in wine.log when a game in front looks hung (HangWatch).
                 if GameTest.watchesHangs() { await hangWatch.look(hangWatchGames(found)) }
                 if found.isEmpty, launchingID == nil, playing.isEmpty, judging == nil { idleLooks += 1 } else { idleLooks = 0 }

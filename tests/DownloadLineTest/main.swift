@@ -321,6 +321,8 @@ struct DownloadLineTest {
         legendary.hangs(false)
         check(await until { _ = await store.library(); return epicLine == ["Alpha"] }, "done: it leaves the line: \(epicLine)")
         await settle()
+        let notes = try? JSONDecoder().decode(CloudSaveRecords.self, from: Data(contentsOf: Engine.supportDir.appendingPathComponent("Epic/cloud.json")))
+        check(notes?.loaded.keys.contains("Beta") == true && notes?.loading["Beta"] == nil, "and what it brought along is known as such: \(String(describing: notes))")
         check(!store.isBusy && failed.withLock { $0 }.isEmpty && legendary.calls.count == 1, "what waits for a drive holds nothing else up")
 
         // An add-on that can't come now: its game is ready.

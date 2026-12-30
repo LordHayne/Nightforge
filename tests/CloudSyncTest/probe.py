@@ -50,25 +50,25 @@ def main():
     threading.Thread(target=server.serve_forever, daemon=True).start()
     # gogdl's own C module for deltas isn't needed for saves, and not built here.
     write(world / "shim/gogdl_xdelta3.py", "")
-    # Before each call legendary's folder is written anew: the game's lists change with the case, the save folder with the computer.
+    # Before each call legendary's folder is written anew: the game's lists change with the case.
     stores.CLOUDS.before_legendary = lambda saves: legendary_config(world / "legendary", saves)
     proxy = f"http://127.0.0.1:{port}"
     common = "\n".join(f"export {name}='{value}'" for name, value in {
         "HOME": world / "home", "PATH": "/usr/bin:/bin", "HTTPS_PROXY": proxy, "https_proxy": proxy, "REQUESTS_CA_BUNDLE": certificate,
-        "NO_COLOR": "1", "PYTHONDONTWRITEBYTECODE": "1", "GOGDL_CONFIG_PATH": world / "gogdl", "LEGENDARY_CONFIG_PATH": world / "legendary",
+        "NO_COLOR": "1", "PYTHONDONTWRITEBYTECODE": "1", "GOGDL_CONFIG_PATH": world / "gogdl",
         "WINEPREFIX": world / "prefix"}.items())
     write(world / "gogdl/auth.json", {"46899977096215655": {"access_token": "none", "refresh_token": "none", "user_id": stores.PLAYER,
                                                             "loginTime": time.time(), "expires_in": 360000}})
     sandbox = f"exec /usr/bin/sandbox-exec -p '{SANDBOX}' '{python}'"
     write(world / "gogdl.sh", f"#!/bin/sh\n{common}\nexport PYTHONPATH='{gogdl}:{world / 'shim'}'\n"
                               f"{sandbox} -m gogdl.cli --auth-config-path '{world / 'gogdl/auth.json'}' \"$@\"\n")
-    write(world / "legendary.sh", f"#!/bin/sh\n/usr/bin/curl -s -G --data-urlencode \"saves=$PROBE_SAVES\" '{proxy}/control/legendary' > /dev/null\n{common}\n"
+    write(world / "legendary.sh", f"#!/bin/sh\n{common}\n"  # LEGENDARY_CONFIG_PATH is the test's: a folder for each run
                                   f"{sandbox} -m legendary.cli \"$@\"\n")
     for name in ["gogdl.sh", "legendary.sh"]:
         (world / name).chmod(0o755)
     home = str(world / "home")
     environment = {**os.environ, "HOME": home, "CFFIXED_USER_HOME": home, "TMPDIR": home + "/tmp/", "PROBE_GOGDL": str(world / "gogdl.sh"),
-                   "PROBE_LEGENDARY": str(world / "legendary.sh"), "PROBE_PORT": str(port)}
+                   "PROBE_LEGENDARY": str(world / "legendary.sh"), "PROBE_PORT": str(port), "PROBE_CONFIG": str(world / "legendary")}
     sys.exit(subprocess.run([program], env=environment).returncode)
 
 

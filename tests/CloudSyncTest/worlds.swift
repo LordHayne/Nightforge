@@ -14,8 +14,11 @@ protocol World: AnyObject, Sendable {
     func pass(_ seconds: Double)
     func clear()
     var online: Bool { get set }
-    /// The store turns requests down after `after` good ones ("500"), or the line goes ("cut"); nil: all is well.
+    /// The store turns requests down after `after` good ones ("500"), or the line goes ("cut"); "part": Epic turns one part of a
+    /// state down and takes the rest. nil: all is well.
     func fail(_ method: String?, after: Int, how: String)
+    /// After so many good ones, so many of GOG's lists say that nothing is there (404), though there is.
+    func lie(after: Int, times: Int)
     func gogdl(_ arguments: [String]) -> Legendary.Output?
     func legendary(_ arguments: [String], folder: URL) -> Legendary.Output?
     /// A save from another computer.
@@ -39,6 +42,9 @@ final class MadeUp: World, @unchecked Sendable {
     var filter = SaveFilter()
     var clouds: [String: File] = [:]
     var states: [(name: String, files: [String: Data])] = []
+    /// States Epic took without all of their parts.
+    var halves: Set<String> = []
+    private var lies = (after: 0, times: 0)
     /// What happens elsewhere right before a program asks the store, for a test that wants to be there.
     var between: (() -> Void)?
     var removals: [String] = []
@@ -47,7 +53,9 @@ final class MadeUp: World, @unchecked Sendable {
     func pass(_ seconds: Double) { now += seconds }
     func clear() {
         (clouds, states, online, failure, filter, removals, between, ahead) = ([:], [], true, nil, SaveFilter(), [], nil, 0)
+        (halves, lies) = ([], (0, 0))
     }
+    func lie(after: Int, times: Int) { lies = (after, times) }
     func fail(_ method: String?, after: Int, how: String) { failure = method.map { ($0, after, how) } }
     func putGOG(_ name: String, _ text: String, at: Double) { clouds[name] = File(data: Data(text.utf8), modified: at) }
     func removeGOG(_ name: String) { clouds[name] = nil }
@@ -108,6 +116,11 @@ final class MadeUp: World, @unchecked Sendable {
         between?()
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let local = Self.list(folder)
+        var clouds = clouds
+        if lies.after > 0 { lies.after -= 1 } else if lies.times > 0 {
+            lies.times -= 1
+            clouds = [:]
+        }
         say("INFO", "Local files: \(local.count)")
         if !clouds.isEmpty {
             say("INFO", "Files in cloud: \(clouds.count)")
@@ -126,7 +139,7 @@ final class MadeUp: World, @unchecked Sendable {
                 switch fails("PUT") {
                 case "cut"?: ended = true
                 case .some: say("ERROR", "There was an error uploading a file")
-                case nil: clouds[location + "/" + file.name] = File(data: file.data, modified: now)
+                case nil: self.clouds[location + "/" + file.name] = File(data: file.data, modified: now)
                 }
             }
         }
@@ -168,7 +181,7 @@ final class MadeUp: World, @unchecked Sendable {
             for file in there where !ended && !local.contains(where: { same($0.name, file.name) }) {
                 say("INFO", "DELETING IN CLOUD \(file.name)")
                 removals.append(file.full)
-                clouds[location + "/" + file.name] = nil
+                self.clouds[location + "/" + file.name] = nil
             }
         } else if !newThere.isEmpty {
             guard !arguments.contains("--skip-download") else {
@@ -194,7 +207,7 @@ final class MadeUp: World, @unchecked Sendable {
         }
         var log = "[cli] INFO: Got \(states.isEmpty ? 0 : 1) remote save game(s)\n"
         func end(_ status: Int32 = 0) -> Legendary.Output { Legendary.Output(status: status, output: Data(), log: log) }
-        let has = { (option: String) in arguments.contains(option) }
+        let has = { (option: String) in arguments.contains(option) }, forced = has("--force-upload")
         between?()
         let newest = Self.list(folder).map(\.time).max(), last = states.last
         guard newest != nil || last != nil else {
@@ -202,19 +215,24 @@ final class MadeUp: World, @unchecked Sendable {
             return end()
         }
         let there = last.flatMap { EpicSaves.time(of: $0.name)?.timeIntervalSince1970 }
-        if !has("--force-download"), let newest, let there, abs(newest - there) < 60 {
+        if !has("--force-download"), !forced, let newest, let there, abs(newest - there) < 60 {
             log += "[cli] INFO: Save game for \"Probe Game\" is up to date, skipping...\n"
             return end()
         }
-        if has("--force-download") || newest == nil || there.map({ $0 > newest! }) == true {
+        if has("--force-download") || newest == nil || !forced && there.map({ $0 > newest! }) == true {
             if has("--skip-download") {
                 log += "[cli] INFO: Save game downloading is disabled, skipping...\n"
                 return end()
             }
             guard let last else { return end(1) }
+            log += "[Core] INFO: Downloading \"\(arguments[1])/manifests/\(last.name)\"...\n"
             for file in Self.list(folder) where filter.keeps(file.name) { unlink(folder.path + "/" + file.name) }
             if fails("GET") != nil {
                 log += "[Core] ERROR: Download failed, status code: 500\n"
+                return end()
+            }
+            if halves.contains(last.name) {
+                log += "[Core] ERROR: Chunk ProbeGame/2026/chunk.chunk not in file list, save data may be incomplete!\n[Core] ERROR: No chunks were available, aborting.\n"
                 return end()
             }
             for (name, data) in last.files.sorted(by: { $0.key < $1.key }) {
@@ -239,10 +257,18 @@ final class MadeUp: World, @unchecked Sendable {
             log += "[Core] INFO: No files to upload. If you believe this is incorrect run command with \"--disable-filters\"\n"
             return end()
         }
-        switch fails("PUT") {
-        case "cut"?: return end(1)
-        case .some: break
-        case nil: states.append((EpicSaves.name(of: Date(timeIntervalSince1970: newest!)), Dictionary(uniqueKeysWithValues: files.map { ($0.name, $0.data) })))
+        // By the clock on the wall when the file was written, and today's distance to UTC.
+        let date = Date(timeIntervalSince1970: newest!), zone = TimeZone.current
+        let name = EpicSaves.name(of: date + Double(zone.secondsFromGMT(for: date) - zone.secondsFromGMT()))
+        let answer = fails("PUT")
+        if answer == "cut" { return end(1) }
+        if answer == nil || answer == "part" {
+            states.removeAll { $0.name == name }
+            states.append((name, Dictionary(uniqueKeysWithValues: files.map { ($0.name, $0.data) })))
+            if answer == nil { halves.remove(name) } else {
+                halves.insert(name)
+                failure = nil
+            }
         }
         log += "[Core] INFO: Finished uploading savegame.\n"
         return end()
@@ -252,14 +278,24 @@ final class MadeUp: World, @unchecked Sendable {
 /// The programs themselves, from their public source, against stores.py on 127.0.0.1 (probe.sh).
 final class Real: World, @unchecked Sendable {
     let gogdlProgram: String, legendaryProgram: String, server: String
-    init(gogdl: String, legendary: String, port: String) { (gogdlProgram, legendaryProgram, server) = (gogdl, legendary, "http://127.0.0.1:\(port)/control/") }
+    /// What legendary knows of its player and the game.
+    let config: URL
+    /// False once a run changed that list of games: each gets a folder of its own (`Legendary.stage`).
+    private(set) var configStays = true
+    init(gogdl: String, legendary: String, port: String, config: String) {
+        (gogdlProgram, legendaryProgram, server) = (gogdl, legendary, "http://127.0.0.1:\(port)/control/")
+        self.config = URL(fileURLWithPath: config, isDirectory: true)
+    }
 
     var now: Double { Date().timeIntervalSince1970 }
     var ahead = 0.0
     func pass(_ seconds: Double) { usleep(1_100_000) }
     func clear() { ask("clear"); filter = SaveFilter() }
     var online = true { didSet { ask("online?is=\(online ? 1 : 0)") } }
-    func fail(_ method: String?, after: Int, how: String) { ask("fail" + (method.map { "?method=\($0)&after=\(after)&how=\(how)" } ?? "")) }
+    func fail(_ method: String?, after: Int, how: String) {
+        ask("fail" + (method.map { "?method=\($0)&after=\(after)&" + (how == "part" ? "how=500&times=1" : "how=\(how)") } ?? ""))
+    }
+    func lie(after: Int, times: Int) { ask("lie?after=\(after)&times=\(times)") }
     var filter = SaveFilter() {
         didSet {
             var attributes = ["CloudSaveFolder": ["type": "STRING", "value": "{UserSavedGames}/Probe"]]
@@ -299,7 +335,17 @@ final class Real: World, @unchecked Sendable {
     }
 
     func gogdl(_ arguments: [String]) -> Legendary.Output? { run(gogdlProgram, arguments) }
-    func legendary(_ arguments: [String], folder: URL) -> Legendary.Output? { run(legendaryProgram, arguments, ["PROBE_SAVES": folder.path]) }
+    /// As `Legendary.run(_:saves:of:timeout:)` does it.
+    func legendary(_ arguments: [String], folder: URL) -> Legendary.Output? {
+        ask("legendary?saves=nowhere")
+        let staged = FileManager.default.temporaryDirectory.appendingPathComponent("legendary-\(UUID().uuidString)", isDirectory: true), list = config.appendingPathComponent("installed.json")
+        defer { try? FileManager.default.removeItem(at: staged) }
+        let before = try? Data(contentsOf: list)
+        guard (try? Legendary.stage(arguments[1], saves: folder, in: staged, from: config)) != nil else { return nil }
+        let result = run(legendaryProgram, arguments, ["LEGENDARY_CONFIG_PATH": staged.path])
+        if before == nil || (try? Data(contentsOf: list)) != before { configStays = false }
+        return result
+    }
 
     private func address(_ text: String) -> String { text.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? text }
     func putGOG(_ name: String, _ text: String, at: Double) { ask("put?store=gog&name=\(address(name))&at=\(at)", Data(text.utf8)) }

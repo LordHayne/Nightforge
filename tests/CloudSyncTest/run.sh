@@ -12,6 +12,6 @@ trap 'rm -rf "$DIR"' EXIT  # the test program and its home go with it
 OUT="$DIR/cloud-sync-test-program"
 SOURCES=$(ls Sources/Nightforge/*.swift | grep -v '/App.swift$')
 # shellcheck disable=SC2086
-swiftc -parse-as-library -o "$OUT" $SOURCES tests/CloudSyncTest/worlds.swift tests/CloudSyncTest/parts.swift tests/CloudSyncTest/main.swift
+swiftc -parse-as-library -o "$OUT" $SOURCES tests/CloudSyncTest/{worlds,mac,found,parts,main}.swift
 mkdir -p "$DIR/cloud-sync-test/tmp"
 HOME="$DIR/cloud-sync-test" CFFIXED_USER_HOME="$DIR/cloud-sync-test" TMPDIR="$DIR/cloud-sync-test/tmp/" "$OUT"

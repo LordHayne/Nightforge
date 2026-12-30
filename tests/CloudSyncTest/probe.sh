@@ -13,5 +13,5 @@ WORK="build/cloud-sync-probe"
 mkdir -p "$WORK"
 SOURCES=$(ls Sources/Nightforge/*.swift | grep -v '/App.swift$')
 # shellcheck disable=SC2086
-swiftc -parse-as-library -o "$WORK/program" $SOURCES tests/CloudSyncTest/worlds.swift tests/CloudSyncTest/parts.swift tests/CloudSyncTest/main.swift
+swiftc -parse-as-library -o "$WORK/program" $SOURCES tests/CloudSyncTest/{worlds,mac,found,parts,main}.swift
 python3 tests/CloudSyncTest/probe.py "$1" "$2" "$WORK" "$WORK/program"

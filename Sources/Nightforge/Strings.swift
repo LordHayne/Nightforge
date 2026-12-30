@@ -1519,6 +1519,7 @@ enum L10n {
         "No %@ cloud saves for this game – its saves are on this Mac.": "Keine %@-Cloud für dieses Spiel – seine Spielstände sind auf diesem Mac.",
         "%@ couldn't take your save just now. It's safe on this Mac and goes up after your next session.":
             "%@ konnte deinen Spielstand gerade nicht annehmen. Er ist sicher auf diesem Mac und geht nach deiner nächsten Runde hoch.",
+        "The save folder is too large to sync. Its saves are on this Mac.": "Der Speicherordner ist zu groß zum Abgleichen. Die Spielstände liegen auf diesem Mac.",
         "This Mac and %@ hold different saves. Both stay as they are.": "Auf diesem Mac und bei %@ liegen verschiedene Spielstände. Beide bleiben, wie sie sind.",
         "Nightforge downloads and starts Epic and GOG games itself. It never sees your login.":
             "Epic- und GOG-Spiele lädt und startet Nightforge selbst. Deine Anmeldedaten sieht es nie.",
