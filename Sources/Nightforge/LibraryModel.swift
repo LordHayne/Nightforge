@@ -3461,13 +3461,8 @@ final class LibraryModel: ObservableObject {
         GamePageNote.hide()
         let marker = game.platform == .mac ? nil : game.windowsFolderMarker
         let folder = game.platform == .mac ? game.installDir.path : nil
-        let stillness = OverlayRules.stillness(platform: game.platform, onlineOnly: game.onlineOnly)
-        let pauses = stillness == .paused
         input.refreshBattery()  // otherwise read only while Nightforge is in front
-        let runsOn = OverlayRules.runsOnIfSilent(platform: game.platform, onlineOnly: game.onlineOnly)
-        // The one that runs on if our driver answers says what it does once that's known.
-        var context = OverlayContext(stillness: runsOn ? nil : stillness,
-                                     pads: controllerStatuses, silencesPad: game.platform == .windows, runsOnIfSilent: runsOn)
+        var context = OverlayContext(pads: controllerStatuses, silencesPad: game.platform == .windows)
         context.platform = game.platform
         // The layer the game runs with: what its start took (`LaunchAttempt.id`, the layer first).
         let graphics = waysUsed[game.gameID].flatMap { GraphicsLayer(rawValue: String($0.split(separator: " ").first ?? "")) }
@@ -3489,6 +3484,15 @@ final class LibraryModel: ObservableObject {
                 GameProcesses.targets(windows: marker, mac: folder, in: GameProcesses.table())
             }.value
             var context = looked
+            // Known from its start. Not started from here, Nightforge opened anew since, or in another app's bottle (its
+            // start doesn't ask): looked up.
+            if game.platform == .windows, started == nil || !game.bottle.isBuiltIn {
+                context.handsOff = await self.waysLocked(game, profile: await ProfileStore.shared.profile(for: game.gameID))
+            }
+            let stillness = OverlayRules.stillness(platform: game.platform, onlineOnly: game.onlineOnly, handsOff: context.handsOff)
+            context.runsOnIfSilent = OverlayRules.runsOnIfSilent(platform: game.platform, onlineOnly: game.onlineOnly, handsOff: context.handsOff)
+            // The one that runs on if our driver answers says what it does once that's known.
+            context.stillness = context.runsOnIfSilent ? nil : stillness
             // Only looked at, never asked for: macOS's question can't be answered with a pad.
             context.screenRecording = pids.isEmpty ? nil : CGPreflightScreenCaptureAccess()
             let actions = GameOverlay.Actions(
@@ -3516,7 +3520,7 @@ final class LibraryModel: ObservableObject {
                 },
                 setHUD: { shown in HUDSwitch.keep(shown, for: game) },
                 showPage: { [weak self] in self?.showGamePage() })
-            GameOverlay.open(game.name, pids: pids, pause: pauses, on: GameDisplay.gameScreen,
+            GameOverlay.open(game.name, pids: pids, pause: stillness == .paused, on: GameDisplay.gameScreen,
                              soundStaysOn: game.platform == .windows ? GameAudio.gameStillOn : nil, context: context,
                              actions: actions)
         }

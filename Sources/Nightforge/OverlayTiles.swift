@@ -2,7 +2,8 @@ import SwiftUI
 
 /// What becomes of a game while the overlay is up. The player's rule (8.11.): it gets no controller
 /// input then. macOS can't take the pad from the app in front, so the game is stopped – all but a
-/// Mac version that only runs online, which would lose its connection. There the overlay says so.
+/// Mac version that only runs online, which would lose its connection, and a Windows game with an
+/// anti-cheat (`OverlayRules.stillness`). There the overlay says so.
 enum OverlayStillness: Equatable {
     case paused
     /// Not stopped, and the pad still reaches it.
@@ -18,7 +19,7 @@ struct OverlayContext: Equatable {
     var pads: [ControllerStatus] = []
     /// A Windows game: our Wine driver can keep the pad from it.
     var silencesPad = false
-    /// A Windows game that only runs online: it isn't stopped if the driver answers.
+    /// A Windows game that only runs online or has an anti-cheat: whether the driver answers decides what it does.
     var runsOnIfSilent = false
     /// The game's platform; nil where no game is known.
     var platform: Platform?
@@ -216,8 +217,15 @@ enum OverlayRules {
     /// How long a game stays stopped for the fingers to come off the pad, at most.
     nonisolated static let releaseLimit: TimeInterval = 1
 
-    nonisolated static func stillness(platform: Platform, onlineOnly: Bool) -> OverlayStillness {
-        platform == .mac && onlineOnly ? .hearsPad : .paused
+    /// `handsOff`: an anti-cheat or a cheat protection of its own (NextStart.handsOff). Such a Windows game is never
+    /// stopped, online or not (30.12.2026): a connection it waits on would stay silent for good, and what wakes it
+    /// (wrapper/after-pause.c) works in the game's own process, where nothing is done with an anti-cheat in it. A Mac
+    /// version has no such fault and stands as before.
+    nonisolated static func stillness(platform: Platform, onlineOnly: Bool, handsOff: Bool) -> OverlayStillness {
+        switch platform {
+        case .mac: return onlineOnly ? .hearsPad : .paused
+        case .windows: return handsOff ? .hearsPad : .paused
+        }
     }
 
     /// What the overlay may say of it: "paused" only with a process to stop.
@@ -227,8 +235,14 @@ enum OverlayRules {
 
     /// A Windows game that only runs online would lose its connection if it stood: it runs on, if our
     /// Wine driver answers that it keeps the pad from it. Without an answer it's stopped like the rest.
-    nonisolated static func runsOnIfSilent(platform: Platform, onlineOnly: Bool) -> Bool {
-        platform == .windows && onlineOnly
+    /// One with an anti-cheat runs on either way; the answer only tells whether it still hears the pad.
+    nonisolated static func runsOnIfSilent(platform: Platform, onlineOnly: Bool, handsOff: Bool) -> Bool {
+        platform == .windows && (onlineOnly || handsOff)
+    }
+
+    /// What such a game does once the driver has answered (`heard`) or hasn't.
+    nonisolated static func settled(heard: Bool, handsOff: Bool) -> OverlayStillness {
+        heard ? .silenced : handsOff ? .hearsPad : .paused
     }
 
     /// Whether the panel goes when its game has ended. A game the overlay doesn't stop (one that only
