@@ -111,7 +111,27 @@ Move to a setting, and the line at the bottom says what it does.
 
 ## Tested on a Mac
 
-**[See the tested games](https://lordhayne.github.io/Nightforge/geprueft/)** – every game we've seen running on Macs with M5 and M5 Pro, with search and filters. Among them: Hogwarts Legacy, Overwatch, No Man's Sky, Control, It Takes Two, Valheim, REANIMAL and Metal Gear Solid V.
+A few of the games we've seen running. **[See them all](https://lordhayne.github.io/Nightforge/geprueft/)**, with search and filters.
+
+<!-- tested: written by scripts/site-games.py from site/geprueft/spiele.json -->
+| Game | Store | Way | Mac | Result | Tested |
+|---|---|---|---|---|---|
+| God of War Ragnarök | Steam | Windows · D3DMetal | M5 Pro | 60 FPS. On a TV at 1920 × 1080: Ultra, tessellation Low, TAA Balanced, with surround sound | Dec 2026 |
+| Black Myth: Wukong Benchmark Tool | Steam | Windows · D3DMetal | M5, M5 Pro | 68 FPS on M5. Low, FSR, 1512 × 982 | Dec 2026 |
+| GTFO | Steam | Windows · DXMT | M5 Pro | 60 FPS | Dec 2026 |
+| OxyRail | Steam | Windows · DXMT | M5, M5 Pro | 60 FPS on M5. Steady, with MetalFX | Dec 2026 |
+| Overcooked! 2 | Steam | Windows · DXMT | M5 | 60 FPS. On the TV too | Nov 2026 |
+| The Forest | Steam | Windows · DXVK | M5 | 60 FPS | Nov 2026 |
+| Hogwarts Legacy | Epic | Windows · D3DMetal | M5, M5 Pro | Runs. The first start takes about a minute and a half | Nov 2026 |
+| Overwatch | Steam | Windows · DXMT | M5, M5 Pro | Runs. Sets up Apple’s D3DMetal once, on its first start | Nov 2026 |
+| No Man’s Sky | Steam | Mac version | M5 | Runs | Nov 2026 |
+| Control | Epic | Windows · D3DMetal | M5 | Runs | Nov 2026 |
+| It Takes Two | Steam | Windows · D3DMetal | M5 | Runs | Nov 2026 |
+| Valheim | Steam | Mac version | M5, M5 Pro | Runs | Dec 2026 |
+| REANIMAL | Steam | Windows · DXMT | M5, M5 Pro | Runs | Dec 2026 |
+<!-- /tested -->
+
+A frame rate is only given where we saw it in the game itself.
 
 Everything else: try it. Nightforge picks the way from a game's files and moves on to the next one by itself if a game doesn't start. Online games with anti-cheat are the exception (see Good to know).
 
