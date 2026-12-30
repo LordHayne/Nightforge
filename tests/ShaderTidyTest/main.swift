@@ -250,6 +250,9 @@ struct ShaderTidyTest {
         func link(_ place: URL, to target: URL) {
             try? fm.createDirectory(at: place.deletingLastPathComponent(), withIntermediateDirectories: true)
             try? fm.createSymbolicLink(atPath: place.path, withDestinationPath: target.path)
+            // As old as what it leads to: only being a link keeps it.
+            let time = timeval(tv_sec: Int(long.timeIntervalSince1970), tv_usec: 0)
+            _ = [time, time].withUnsafeBufferPointer { lutimes(place.path, $0.baseAddress) }
         }
         let store = world.userCache.appendingPathComponent("nightforge-d3dm", isDirectory: true)
         link(store.appendingPathComponent("4.0b1"), to: outside)
