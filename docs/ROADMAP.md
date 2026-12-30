@@ -393,13 +393,31 @@ bei Epic-Spielständen nach einem Umzug. Von 30 Fragen an Thomas sind 20 entschi
       - [x] Die Vorbereitung nach dem Download nachholen, wenn dabei gerade ein Spiel lief (29.12., `claude/abends-spielen-05`, mit Tests, noch nicht mit einem echten Download).
       Nicht gebaut werden drei feste Plätze auf der Startseite, ein zweiter Status je Spiel und ein Teststart mit Rückfrage.
 
-### Bis 0.5: drei Säulen (Thomas 30.12., über Heinzel: alle drei, als getrennte Spuren)
-Maßstab: Wer Nightforge hat, soll keinen anderen Launcher mehr brauchen. Einzelheiten, Messwege und Grenzen: `docs/TODO.md`, „Drei Säulen bis 0.5“.
+### Die Säulen (Thomas 30.12., über Heinzel; A bis C zuerst, D bis F am selben Tag dazu)
+Maßstab: Wer Nightforge hat, soll keinen anderen Launcher mehr brauchen, und nichts davon wird ein neuer Schalter. Einzelheiten, Messwege und Grenzen:
+`docs/TODO.md`, „Die Säulen“. Technik entscheiden Koordinator und Heinzel; Aussehen, fremde Lizenzen, Geld und alles Öffentliche entscheidet Thomas.
+
+| Reihe | Stück | Aufwand | Braucht |
+|---|---|---|---|
+| 1 | A: Entwurf „Wie läuft es auf diesem Mac“ · C: Studie Schnellfortsetzen | klein · klein | Thomas wählt den Entwurf |
+| 1 | E1: ARM64, die Engine wird ein Wert (M0) | mittel | nichts, beginnt mit dem nächsten freien Helfer |
+| 2 | D1: Windows-Programme und Installer aufnehmen | mittel bis groß | Entwurf, dann Nachttest |
+| 3 | F1: Mod-Loader erkennen | klein | Nachttest |
+| 4 | B: erster Start, Start nach einem macOS-Update, Aufräumen alter Caches, Ladezeit von God of War | mittel | Nachttest |
+| 5 | F2: Erfolge zeigen · F3: Absturzpaket auf Knopfdruck | mittel · klein | Entwurf · nichts |
+| 6 | D2: Rockstar, dann D3: EA app, beide nur Story | mittel · groß | je ein eigenes Spiel und Thomas' Anmeldung |
+| 7 | E2: erstes Spiel ohne Rosetta | groß | so weit es ohne bezahltes Apple-Konto geht |
+| daneben | F4: God of War eine Stufe kleiner · D5: Battle.net-Live-Runde | klein · klein | Nachttest · Thomas |
+
 - [ ] (später) **A. Vor dem Kauf wissen, wie es auf diesem Mac läuft.** In „Entdecken“ und auf der Spielseite steht je Spiel eine Einschätzung für diesen Chip, „gemessen“
       und „geschätzt“ klar getrennt. Keine Telemetrie, nichts verlässt den Mac. Zuerst ein Entwurf mit Bildern, Thomas wählt.
 - [ ] (später) **B. Kein Shader-Ruckeln ab dem zweiten Start.** Gemessen am 30.12.: Auf D3DMetal und DXMT überstehen die Shader den Neustart schon.
       Offen sind der erste Start, der Start nach einem macOS-Update und die Ruckler im Spiel, die nicht von Shadern kommen.
 - [ ] (später) **C. Schnellfortsetzen im Konsolenmodus.** Spiel anhalten, Mac zu, am nächsten Abend genau dort weiter. Zuerst eine Machbarkeitsstudie, dann ein Entwurf.
+- [ ] (später) **D. Alle Launcher und eigene Programme.** Eine .exe aufs Fenster ziehen genügt, danach ist sie ein Spiel wie jedes andere. Rockstar und EA app laufen
+      hinter dem Vorhang, Battle.net wird mit Stufe 2 fertig, Ubisoft Connect bleibt unter Beobachtung.
+- [ ] (später) **E. ARM64, damit es nach Rosetta weitergeht.** Frist ist macOS 28 im Herbst 2027. Plan: `docs/ENTWURF-ARM64.md`, Abschnitt 10; M0 kann sofort beginnen.
+- [ ] (später) **F. Was sonst noch fehlt:** Mod-Loader, Erfolge, Absturzpaket, eine leichtere Stufe nach langsamen Runden. Später weitere Sprachen und Homebrew.
 
 ### 0.5: VR, dazu „Mehr Stores“
 - [ ] (später) **VR ist das Hauptthema von 0.5** (Thomas 27.12. 21:44: nicht in 0.4.0). PC-VR auf der Quest 3 ohne Entwicklermodus, mit Koppeln und Start
@@ -436,13 +454,13 @@ Maßstab: Wer Nightforge hat, soll keinen anderen Launcher mehr brauchen. Einzel
 - [ ] (0.5) **Eine Karte für ein Spiel, das man schon hat** (Thomas 28.12.: „Ja, so übernehmen“): werktags das meistgespielte, das aus „Weiterspielen“ gefallen ist, am Wochenende ein
       ungespieltes, zuerst aus „Später spielen“. Genau eine, nie im Fokus, kein Zähler. Zuerst ein Entwurf zum Aussuchen: letzte Karte der Startseite oder eine Tafel in „Heute“
       (`docs/recherche/video-startklar.md`, Vorschlag 4).
-- [ ] (später) EA app für Sims 4, Mass Effect und Dead Space. Die Sportspiele und Battlefield bleiben gesperrt (Javelin).
+- EA app, Rockstar und Ubisoft Connect stehen seit dem 30.12. in Säule D.
 
 ### Daneben, mit Fristen
 - [ ] (später) DirectX-9-Spiele flüssig (Mafia II, Left 4 Dead 2): DXVK auf KosmicKrisp mit Cache, async als Zwischenschritt.
       Zweig `claude/quirky-clarke-81fd65`.
 - [ ] (später) Steams Browser neben Epic-, GOG- und Battle.net-Spielen auf die Effizienzkerne (`SteamPriority.plan`, gebaut auf `claude/nachtpaket-04`, Live-Messung F6, im Nachtlauf 21.12. gemessen: die Browser stehen auf 4, `steam.exe` oft auch, Ursache offen); dass Steam neben einem Spiel nie schläft, bleibt bis nach F6.
-- [ ] (später) Plan für die Zeit nach Rosetta: Ab macOS 28 (Herbst 2027) bleibt nur ein Spiele-Subset. Natives ARM64-Wine,
+- [ ] (später) Plan für die Zeit nach Rosetta (Säule E, Pflicht seit 30.12.): Ab macOS 28 (Herbst 2027) bleibt nur ein Spiele-Subset. Natives ARM64-Wine,
       FEX und D3DMetal für arm64 beobachten (`docs/recherche/engines.md`). Stand, Vergleich der Wege und der erste
       Bauschritt M0: `docs/ENTWURF-ARM64.md`, Abschnitt 10 („Stand Dezember 2026“).
 - [ ] (Thomas) Bis etwa Q1 2027: Apple Developer Program ja oder nein. Damit gäbe es ein notarisiertes DMG und danach

@@ -5793,7 +5793,7 @@ pixelgleich mit vorher, außer den Korrekturen unten. In der echten App prüfen:
 - **Nicht gerendert:** Controller-Test mit echtem Pad, Epic-Anmeldehinweis und Sync-Banner, leere Bibliothek,
   Store-Wahl (7.4), Hinweise aus der Spielanalyse, Steam-für-Mac-Fortschritt, „Willkommen zurück“ mit Cloud-Zuständen.
 
-## Drei Säulen bis 0.5 (Thomas 30.12., über Heinzel)
+## Die Säulen (Thomas 30.12., über Heinzel)
 
 Reihenfolge: A (Entwurf) und C (Studie am Schreibtisch) zuerst, sie brauchen kein Spiel. B misst in den Nachttests mit und hängt an der Entscheidung über DXMT 0.81,
 weil ein neuer Baustein den Cache verwirft.
@@ -5822,6 +5822,7 @@ weil ein neuer Baustein den Cache verwirft.
     (Nachttest: Zeit bis zum Titelbild gegen diese Summe).
   - [ ] (später) **Ruckler im Spiel ohne Shader:** Die langen Bilder nach der zweiten Minute haben eine andere Ursache. Kandidaten aus denselben Zeilen: Nachladen von der Platte, Speicher, GPU-Zeit.
   - [ ] (später) **Aufräumen ohne Knopf:** Caches einer nicht mehr benutzten D3DMetal-Version und entfernter Spiele bleiben liegen, bis jemand „Leeren“ drückt (Guardians, am 23.12. gelöscht, ist noch da).
+    Die Automatik räumt sie selbst weg, auch die 3,5 GB der 4.0b3 auf dem Entwicklungs-Mac, nicht von Hand. Ein Spiel auf einem abgesteckten Laufwerk gilt nicht als entfernt.
 - [ ] (später) D3DMetal: Gibt es einen dokumentierten Schalter für fertige Pipelines? Nur Apples Unterlagen lesen und messen, nichts disassemblieren, keine neuen Eingriffe.
 - [ ] (später) KosmicKrisp: Mesas Cache (`Engine.mesaShaderCache`) wurde hier noch nie geschrieben, der Ordner fehlt. Gehört zum DirectX-9-Test.
 
@@ -5831,6 +5832,39 @@ weil ein neuer Baustein den Cache verwirft.
   - Speicher: God of War belegte 17 bis 24,5 GB von 24. Passt ein zweites Spiel daneben, und was lagert macOS aus?
   - Was geht nie: Online-Spiele und alles mit Cheat-Schutz. Was sagt Nightforge, wenn das Fortsetzen nicht klappt, und ist der Spielstand dann sicher?
 - [ ] (später) Proben zuerst mit einem eigenen kleinen Programm, dann im Nachttest mit einem Spiel ohne Cloud-Spielstände. Den Mac selbst schlafen legen nur nach Absprache.
+
+**D. Alle Launcher und eigene Programme**
+- [ ] (später) **D1, Windows-Programme und Installer.** Im Code gibt es dafür noch nichts. Zuerst ein Entwurf mit Bildern: Datei aufs Fenster ziehen, Nightforge erkennt Installer oder Spiel, führt
+  ihn hinter dem Vorhang aus, findet das Programm, das Cover und den Grafikweg, danach steht es in der Bibliothek. Deckt auch Spiele aus Läden ohne eigene Anbindung ab. Anfangen: `StoreProvider`
+  in `Stores.swift`, `GameAnalysis` für die Dateien, `Artwork.swift` für das Cover. Zu klären: ein eigenes Prefix je Programm oder das gemeinsame, Entfernen, Installer mit Rückfragen, Pad.
+  Nightforge führt nur aus, was der Spieler selbst hineinzieht.
+- [ ] (später) **D2, Rockstar** (GTA V, RDR2, nur Story; Online ist gesperrt). Nach `docs/recherche/launcher.md` am besten machbar. `StarterWait` erkennt den Launcher schon, mit einem Spiel lief es nie.
+- [ ] (später) **D3, EA app** (Sims 4, Mass Effect, Dead Space; Sportspiele und Battlefield bleiben gesperrt). Ihre Updates brechen sie regelmäßig, das heißt dauerhafte Pflege.
+- [ ] (später) **D4, Ubisoft Connect.** Laut Recherche bleibt das Fenster auf freiem Wine oft leer; der bekannte Ausweg ist ein Eingriff in eine fremde Datei und scheidet aus. Nur beobachten: ab und zu
+  nachsehen, ob die Anmeldung mit unserer Engine zeichnet (Far Cry 3 ist da). Erst dann fällt die Sperre in `OtherLauncher`.
+- [ ] (Thomas) **D5, Battle.net:** die zweite Live-Runde, `docs/LIVETEST-0.3.8.md`. Stufe 3 und 4 bleiben draußen, das Risiko ist dort hoch (`docs/recherche/battlenet-integration.md`).
+- Für D2 bis D4 gilt: Anmelden, Bedingungen annehmen und kaufen macht nur Thomas.
+
+**E. ARM64**
+- [ ] (später) **E1, M0-A:** fünf Schritte ohne Verhaltensänderung, jeder ein Commit (`docs/ENTWURF-ARM64.md`, 10.5). Das Inventar dort ist vom 23.12., vor dem Anfang neu zählen.
+- [ ] (später) **E1, M0-B:** die FEX-Messung aus 10.5. Fremde Programme startet Thomas selbst.
+- [ ] (später) **E2, M1:** das erste Spiel mit einer ARM64-Engine hinter dem Testschalter, eigenes Prefix.
+- Gebaut wird zuerst alles, was ohne bezahltes Apple-Konto geht. Geld gibt Thomas erst aus, wenn es echte Nutzer gibt (30.12.). Wo es das Konto wirklich braucht, steht der Grund mit Beleg im
+  Entwurf; nach heutigem Stand für 32-Bit-Spiele und wohl für Windows-Steam (Abschnitt 4.1).
+- Cheat-Schutz über seine offizielle Linux-Laufzeit wäre erst danach ein Thema und nur, wenn der Hersteller es erlaubt. Umgangen wird nichts.
+
+**F. Was sonst noch fehlt**
+- [ ] (später) **F1, Mod-Loader:** Liegen BepInEx, MelonLoader, UE4SS oder ein ASI-Lader neben dem Spiel, bekommt ihre DLL beim nächsten Start Vorrang. Der Weg dafür ist da (`dllOverrides`,
+  `Engine.gameDllOverrides`), es fehlt die Erkennung. Nie bei Cheat-Schutz (`ShaderCaches.hasAntiCheat`). Startet das Spiel damit nicht, sagt Nightforge, dass es an der Mod liegt.
+- [ ] (später) **F2, Erfolge:** Steams Overlay ist in den Spielen abgeschaltet (`Engine.steamDLLOverrides`), deshalb sieht man sie nirgends. Zuerst klären, was ohne Schlüssel und ohne Netz auf dem Mac
+  liegt, dann ein Entwurf für Spielseite und Overlay. Freunde kommen danach.
+- [ ] (später) **F3, Absturzpaket:** „Problem melden“ (`ProblemReport`) um den Absturzbericht von macOS ergänzen (`CrashSigns` findet ihn schon), ohne Namen und Pfade, vorher zeigen, was drinsteht.
+- [ ] (später) **F4, eine Stufe kleiner nach langsamen Runden:** `SlowPlay` ist gebaut, kein Profil nutzt `whenSlow`. Zuerst God of War (`docs/ENTWURF-DYNAMISCHE-AUFLOESUNG.md`).
+- [ ] (später) **F5, Sprachen:** heute Deutsch und Englisch, rund 1.500 Texte. Als Nächstes Französisch und Spanisch, sobald jemand sie gegenlesen kann.
+- [ ] (später) **F6, Homebrew** über ein eigenes Verzeichnis, die Veröffentlichung nur mit Thomas' Ja. Für Homebrews Hauptliste vorher deren Regeln zu geprüften Programmen nachlesen.
+- [ ] (später) Erst messen, dann entscheiden: Reflex auf Metal (wird die Eingabe schneller?) und nur Leistungskerne melden (schwere Spiele mit vielen Fäden).
+- [ ] (später) Nach VR: Streaming aufs Handy, vielleicht mit demselben Sender.
+- Mit Absicht nicht: RTX Remix (kein Weg auf Metal in Sicht, wenige Spiele), Wine-Werkzeuge in den Menüs und vorerst mehrere Steam-Konten.
 
 ## Abends gleich spielen (Thomas 28.12.: „Ja, so übernehmen“, Bericht `docs/recherche/video-startklar.md`)
 
