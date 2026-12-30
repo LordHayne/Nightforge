@@ -397,8 +397,8 @@ bei Epic-Spielständen nach einem Umzug. Von 30 Fragen an Thomas sind 20 entschi
 Maßstab: Wer Nightforge hat, soll keinen anderen Launcher mehr brauchen. Einzelheiten, Messwege und Grenzen: `docs/TODO.md`, „Drei Säulen bis 0.5“.
 - [ ] (später) **A. Vor dem Kauf wissen, wie es auf diesem Mac läuft.** In „Entdecken“ und auf der Spielseite steht je Spiel eine Einschätzung für diesen Chip, „gemessen“
       und „geschätzt“ klar getrennt. Keine Telemetrie, nichts verlässt den Mac. Zuerst ein Entwurf mit Bildern, Thomas wählt.
-- [ ] (später) **B. Kein Shader-Ruckeln ab dem zweiten Start.** Übersetzte Shader und Pipelines überstehen Neustarts, auf D3DMetal, DXMT und DXVK. Zuerst messen, was heute
-      bleibt und was neu gebaut wird; auf D3DMetal nur dokumentierte Wege.
+- [ ] (später) **B. Kein Shader-Ruckeln ab dem zweiten Start.** Gemessen am 30.12.: Auf D3DMetal und DXMT überstehen die Shader den Neustart schon.
+      Offen sind der erste Start, der Start nach einem macOS-Update und die Ruckler im Spiel, die nicht von Shadern kommen.
 - [ ] (später) **C. Schnellfortsetzen im Konsolenmodus.** Spiel anhalten, Mac zu, am nächsten Abend genau dort weiter. Zuerst eine Machbarkeitsstudie, dann ein Entwurf.
 
 ### 0.5: VR, dazu „Mehr Stores“

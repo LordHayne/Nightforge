@@ -5809,11 +5809,21 @@ weil ein neuer Baustein den Cache verwirft.
 - [ ] (später) Rechenweg für „geschätzt“ und eine Probe darauf: Sagt er für die gemessenen Spiele das Richtige voraus? Sonst bleibt es bei Worten.
 
 **B. Kein Shader-Ruckeln ab dem zweiten Start**
-- [ ] (später) Bestandsaufnahme je Weg: Wo liegt der Cache, was überlebt Beenden, Neustart des Macs, ein Update des Spiels und eines Bausteins? DXMT: `Engine.shaderCache` und
-  `docs/ENTWURF-SHADER.md`; D3DMetal: Metals Ordner der Spiel-App; KosmicKrisp: `Engine.mesaShaderCache`, laut Quelltext noch leer.
-- [ ] (später) D3DMetal: Gibt es einen dokumentierten Schalter für den Cache? Nur Apples Unterlagen lesen und messen, nichts disassemblieren, keine neuen Eingriffe.
-- [ ] (später) Messplan: God of War baut laut Protokoll rund 293.000 Shader je Start (Zahl von Heinzel, noch nachzuprüfen). Zeit bis zum Bild und neu gebaute Shader misst der Nachttest am
-  Titelbild, erster gegen zweiten Start. Ruckler in den ersten fünf Minuten brauchen eine gespielte Runde, sie kommen aus dem Protokoll, wenn Thomas spielt.
+- [x] Bestandsaufnahme (30.12., nur gelesen: Cache-Ordner und die Zeilen `[nightforge-frames]` aus den Protokollen vom 24. bis 29.12., kein Spielstart). **Der Cache wird geschrieben und
+  getroffen**, auf D3DMetal wie auf DXMT:
+  - God of War stellt je Start 257.000 bis 319.000 Shader- und Pipeline-Anfragen. Das sind Aufrufe, keine Übersetzungen: mit Cache kostet einer rund 0,3 bis 0,45 ms, ohne ihn 6 bis 26 ms (24.12. mit
+    leerem Ordner, 25.12. mit dem verstellten Cache-Pfad aus `41b38185`). Gezählt werden fünf Metal-Aufrufe auf den Fäden des Spiels, nicht die asynchronen (`wrapper/frame-watch.m`).
+  - Der Cache wächst nicht mit jedem Start: 782 MB Shaderstufen nach allen Runden auf 3.0, 749 MB nach dem ersten Tag auf 4.0b3. Der Start am 29.12. um 22:13 schrieb nichts mehr hinein.
+  - Nach den ersten zwei Minuten kam am 29.12. in 31 Minuten Spiel noch eine Anfrage. Von 406 langen Bildern nach der zweiten Minute (alle Runden) hatten 15 überhaupt eine.
+  - Auf der Platte: 7,7 GB unter `<DARWIN_USER_CACHE_DIR>/nightforge-d3dm`, davon 4,1 GB für D3DMetal 3.0 und 3,5 GB für die nicht mehr benutzte 4.0b3. Dazu DXMT 0,24 GB, Spiel-App 0,3 GB.
+- Daraus folgt: Der Hebel liegt nicht beim zweiten Start, sondern hier:
+  - [ ] (später) **Erster Start:** Hogwarts Legacy stand mit leerem Cache bis zu 28 s auf einem Bild. Dasselbe gilt nach jedem macOS-Update, dann verwirft D3DMetal alles (`D3DMetalCaches.kept`).
+  - [ ] (später) **God of War, warm:** Die Anfragen kosten zusammen noch 88 bis 95 s Rechenzeit, auf mehrere Fäden verteilt, in der ersten Minute. Ob das Laden darauf wartet, ist nicht gemessen
+    (Nachttest: Zeit bis zum Titelbild gegen diese Summe).
+  - [ ] (später) **Ruckler im Spiel ohne Shader:** Die langen Bilder nach der zweiten Minute haben eine andere Ursache. Kandidaten aus denselben Zeilen: Nachladen von der Platte, Speicher, GPU-Zeit.
+  - [ ] (später) **Aufräumen ohne Knopf:** Caches einer nicht mehr benutzten D3DMetal-Version und entfernter Spiele bleiben liegen, bis jemand „Leeren“ drückt (Guardians, am 23.12. gelöscht, ist noch da).
+- [ ] (später) D3DMetal: Gibt es einen dokumentierten Schalter für fertige Pipelines? Nur Apples Unterlagen lesen und messen, nichts disassemblieren, keine neuen Eingriffe.
+- [ ] (später) KosmicKrisp: Mesas Cache (`Engine.mesaShaderCache`) wurde hier noch nie geschrieben, der Ordner fehlt. Gehört zum DirectX-9-Test.
 
 **C. Schnellfortsetzen**
 - [ ] (später) Machbarkeitsstudie. Vorhanden: `GameOverlay` hält ein Spiel schon mit `SIGSTOP` im Speicher an, `SleepWatch` nimmt die Schlafzeit aus der Startwache. Zu klären:
