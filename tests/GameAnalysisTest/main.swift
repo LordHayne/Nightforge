@@ -231,6 +231,17 @@ struct GameAnalysisTest {
         check(eaElsewhere.launcher == nil, "a path with a folder must be at the top")
         let rockstar = try analyze("rockstar", ["GTA5.exe": program(["d3d11.dll"], size: 60_000), "PlayGTAV.exe": program([])], launch: "PlayGTAV.exe")
         check(rockstar.launcher == "Rockstar Games Launcher" && rockstar.apis == [.d3d11], "Rockstar's starter: \(rockstar.apis)")
+        let redeemer = try analyze("rdr2", ["RDR2.exe": program(["vulkan-1.dll"], size: 60_000), "PlayRDR2.exe": program([])], launch: "PlayRDR2.exe")
+        check(redeemer.launcher == "Rockstar Games Launcher", "… and Red Dead Redemption 2's")
+        // Steam starts EA's games by an address of the EA app's; its files needn't show it.
+        for entry in ["steam2ea://launchgame/1?platform=steam", "link2ea://launchgame/1?platform=steam", "LINK2EA://launchgame/1"] {
+            let byAddress = try analyze("ea-address", ["Game.exe": program(["d3d11.dll"])], launch: entry)
+            check(byAddress.launcher == "EA app" && byAddress.apis == [.d3d11], "the EA app by Steam's launch entry \(entry): \(String(describing: byAddress.launcher))")
+        }
+        let folderNamed = try analyze("ea-named", ["link2ea/Game.exe": program(["d3d11.dll"])], launch: "link2ea/Game.exe")
+        check(folderNamed.launcher == nil, "a folder of that name is no address")
+        let otherAddress = try analyze("other-address", ["Game.exe": program(["d3d11.dll"])], launch: "steam://open/tools")
+        check(otherAddress.launcher == nil, "nor is another address the EA app's")
         let paradox = try analyze("paradox", ["Game.exe": program(["d3d11.dll"]), "launcher/launcher-settings.json": empty])
         check(paradox.launcher == "Paradox Launcher", "the Paradox Launcher")
 

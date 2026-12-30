@@ -2100,6 +2100,7 @@ final class LibraryModel: ObservableObject {
         let watchBegan = Date()
         var starterWay: Int?
         var starterHanded: Int?
+        var hold = StarterHold(play: watchBegan, known: knownStarter)
         func end(_ why: String) { GameLog.note("Curtain watch for \(game.name) ends: \(why)") }
         /// The curtain over everything again – under macOS's questions on screen still, which have to show.
         func curtainUp() {
@@ -2208,7 +2209,7 @@ final class LibraryModel: ObservableObject {
             let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
             // One list for all of it: the game's processes and macOS's askers come from the same look.
             let (listing, macOSQuestions) = await Task.detached(priority: .utility) {
-                let listing = GameProcesses.curtainLook(marker: marker, folder: folder, front: front)
+                let listing = GameProcesses.startLook(marker: marker, folder: folder, front: front)
                 return (listing, GameProcesses.macOSQuestions(askers: listing?.askers ?? []))
             }.value
             // No process list (ps doesn't answer): the game's absence is not known, so nothing is decided at
@@ -2286,6 +2287,21 @@ final class LibraryModel: ObservableObject {
             // Steam's setup in the game's folder (SteamSetup, or its install script by its log): not the game, and the wait is its
             // – B leads back from `openAfter`, as for an update, and nothing asks by itself (CurtainEscape.Reason.settingUp).
             let settingUp = pids.isEmpty && (!setup.isEmpty || steamSettingUp == game.id)
+            // A window of the launcher's beside the game – a sign-in, an update – is the player's to answer, and the game
+            // waits for it: only the game's own launcher's, or one started since this curtain came (StarterWait.relevant).
+            let starterSeen: [StarterWait.Seen] = starters.isEmpty ? [] : await Task.detached(priority: .utility) {
+                let shown = GameProcesses.starterWindows(Set(starters.keys))
+                return starters.keys.sorted().map { pid in
+                    StarterWait.Seen(pid: pid, family: starters[pid] ?? "", started: GameProcesses.started(pid),
+                                     window: shown.first { $0.owner == pid }?.number)
+                }
+            }.value
+            let starterAsking = StarterWait(play: watchBegan, known: knownStarter).relevant(starterSeen).first { $0.window != nil }
+            // Steam's part is done and no process of the game's own there: Rockstar's launcher or the EA app may have the start
+            // (StarterHold). Then the watch goes on, says so, and B leads back – until the start waits for it itself.
+            if starterWaits == game.id { return end("the start waits for its launcher itself") }
+            let starterHold = pids.isEmpty && loweredAt == nil && launchingID == nil && game.platform == .windows
+                && (!seenOnce || playing.contains(game.id)) ? hold.look(starterSeen, gameSeen: seenOnce, now: Date()) : .none
             // Nightforge's own work explains the wait (Steam signing in or restarting, setting up): "Stuck?" counts from its end.
             noProcessSince = pids.isEmpty && loweredAt == nil && (settingUp || !Self.phaseExplainsWait(launchPhase)) ? (noProcessSince ?? Date()) : nil
             if case .updating(let fraction)? = launchPhase {
@@ -2304,16 +2320,18 @@ final class LibraryModel: ObservableObject {
                                            updateStillFor: updateProgress.flatMap { $0.fraction == nil ? nil : Date().timeIntervalSince($0.movedAt) },
                                            askedAgo: stuckAskedAt.map { Date().timeIntervalSince($0) }, settingUp: settingUp,
                                            preparedAgo: preparedAt.map { Date().timeIntervalSince($0) })
-            let stuckReason = CurtainEscape.reason(stuck)
+            let stuckReason = CurtainEscape.reason(stuck) ?? (starterHold.holder == nil ? nil : .starterOpen)
             offerWayOut(game, reason: stuckReason, waited: stuck.waited)
             if stuckReason == nil, GameOverlay.asksWayOut { GameOverlay.close() }
             if CurtainEscape.asks(stuck), !GameOverlay.isOpen { askAboutStuckStart() }
-            if pids.isEmpty {
-                sayOnCurtain(gameRuns: false, shaders: buildsShaders, macOSUpdated: afterMacOSUpdate, macOSAsks: macOSAsks, announces: announces)
+            if pids.isEmpty, starterHold.holder == nil || starterAsking == nil {
+                sayOnCurtain(gameRuns: false, shaders: buildsShaders, macOSUpdated: afterMacOSUpdate, macOSAsks: macOSAsks, announces: announces,
+                             starter: starterHold.holder)
             }
             // Started and gone again, nothing starting any more: the start flow says what happened. Not while Steam's setup
             // runs: the game waits for it.
-            if pids.isEmpty, setup.isEmpty, seenOnce || launchingID == nil, !playing.contains(game.id) {
+            if pids.isEmpty, setup.isEmpty,
+               starterHold == .over || starterHold == .none && (seenOnce || launchingID == nil) && !playing.contains(game.id) {
                 // The start judges its first seconds: it tells what's next, under this curtain.
                 // Closed at a question of its own – Unity's configuration window, Quit (The Forest, 3.11.): the
                 // player's choice, not a way that failed (LaunchHealth.endedAtOwnQuestion). Gone together with
@@ -2382,16 +2400,6 @@ final class LibraryModel: ObservableObject {
             // Its start window is no picture of the game's, and nothing hides a question that comes with it.
             let picture = here && !startWindow.waits
             if picture { keepPages(of: game) }
-            // A window of the launcher's beside the game – a sign-in, an update – is the player's to answer, and the game
-            // waits for it: only the game's own launcher's, or one started since this curtain came (StarterWait.relevant).
-            let starterSeen: [StarterWait.Seen] = starters.isEmpty ? [] : await Task.detached(priority: .utility) {
-                let shown = GameProcesses.starterWindows(Set(starters.keys))
-                return starters.keys.sorted().map { pid in
-                    StarterWait.Seen(pid: pid, family: starters[pid] ?? "", started: GameProcesses.started(pid),
-                                     window: shown.first { $0.owner == pid }?.number)
-                }
-            }.value
-            let starterAsking = StarterWait(play: watchBegan, known: knownStarter).relevant(starterSeen).first { $0.window != nil }
             if let asking, asking.number != questionSeen?.number { questionSeen = (asking.number, Date()) }
             if asking == nil { questionSeen = nil }
             // Its own full screen hiding its picture: one more read, only while only its shield shows.
@@ -2527,7 +2535,8 @@ final class LibraryModel: ObservableObject {
             }
             sayOnCurtain(gameRuns: !pids.isEmpty, shaders: buildsShaders, macOSUpdated: afterMacOSUpdate, asks: stands || crashWindow != nil, crashed: crashWindow != nil,
                          errorBox: reportsError, goesOn: goesOn, pressed: pressed,
-                         macOSAsks: macOSAsks, fullScreen: fullScreenHint.map { $0.setting ?? "" }, announces: announces)
+                         macOSAsks: macOSAsks, fullScreen: fullScreenHint.map { $0.setting ?? "" }, announces: announces,
+                         starter: starterHold.holder)
             pictureSince = picture ? (pictureSince ?? Date()) : nil
             let proof = curtainProof.flatMap { $0.game == game.gameID.key ? $0 : nil }
             let steadyNeeded = Self.pictureSteadyNeeded(game: game.gameID.key, proven: proof?.proven == true || launchOnD3DMetal4,
@@ -2972,7 +2981,11 @@ final class LibraryModel: ObservableObject {
 
     /// The curtain's lines at a look (`curtainStatus`, `curtainDetail`); once it's down they wait for the next start.
     private func sayOnCurtain(gameRuns: Bool, shaders: Bool, macOSUpdated: Bool = false, asks: Bool = false, crashed: Bool = false, errorBox: Bool = false, goesOn: Bool = false, pressed: Bool = false,
-                              macOSAsks: Bool = false, fullScreen: String? = nil, announces: Bool = false) {
+                              macOSAsks: Bool = false, fullScreen: String? = nil, announces: Bool = false, starter: String? = nil) {
+        // Another company's launcher has the start (StarterHold): the line the start itself says then.
+        if let starter, !gameRuns, !asks, !macOSAsks, let words = StarterWait.curtainWords(.opens(starter)) {
+            return GameBackdrop.setStatus(words.line, detail: words.detail)
+        }
         // The game's own full screen hides its picture: what the player can do, and the pad's Restart. A question of
         // its own or of macOS's comes first.
         if let fullScreen, !asks, !macOSAsks {
@@ -7722,7 +7735,7 @@ final class LibraryModel: ObservableObject {
                     // Without a process list – or with an old one that doesn't show the game – it counts as running:
                     // its absence would end the watch and mark the way as failed. One `ps` for this and the still picture's look.
                     let listing = GameProcesses.lookup(allowOld: true)
-                    return (GameLog.text(since: logMark), GameProcesses.presence(of: game.id, folders: folders, in: listing).mayBeRunning,
+                    return (GameLog.text(since: logMark), GameProcesses.startPresence(of: game.id, folders: folders, in: listing).mayBeRunning,
                             listing.freshValue)
                 }.value
                 // Gone for two looks (10 s) – or the player plays it again: what runs now is that start's.
@@ -8002,6 +8015,8 @@ final class LibraryModel: ObservableObject {
     /// `ended` at once when a new start calls the watch off: nothing is known then.
     /// When the first seconds' watch last saw a game running (`ownQuestionEndStands`).
     private var firstSecondsRunning: [String: Date] = [:]
+    /// The same while the start hands the game the front, before those seconds (bringToFront).
+    private var ownProcessSeen: [String: Date] = [:]
 
     /// The player's hands during each game's last start, from its first seconds on (HandsWatch): whether an end soon after
     /// its picture may be theirs. The watch past the first seconds goes on with it (confirmOnceDrawing).
@@ -8026,7 +8041,7 @@ final class LibraryModel: ObservableObject {
         while watch.continues(after: Date().timeIntervalSince(started)) {
             try? await Task.sleep(for: .seconds(1))
             if Task.isCancelled { return .ended }
-            let presence = await Task.detached(priority: .utility) { GameProcesses.presence(of: game.id, folders: folders) }.value
+            let presence = await Task.detached(priority: .utility) { GameProcesses.startPresence(of: game.id, folders: folders) }.value
             if case .running = presence { firstSecondsRunning[game.id] = Date() }
             noteHands(game, presence)
             if let verdict = watch.look(presence) { return verdict }
@@ -8070,7 +8085,7 @@ final class LibraryModel: ObservableObject {
         while !Task.isCancelled, Date().timeIntervalSince(began) < StarterWait.followLimit {
             if LaunchHealth.showedPicture(game.gameID, since: startedAt) { return true }
             try? await Task.sleep(for: .seconds(1))
-            let presence = await Task.detached(priority: .utility) { GameProcesses.presence(of: game.id, folders: folders) }.value
+            let presence = await Task.detached(priority: .utility) { GameProcesses.startPresence(of: game.id, folders: folders) }.value
             if case .running = presence { firstSecondsRunning[game.id] = Date() }
             switch watch.look(presence) {
             case .ended?: return false
@@ -8080,6 +8095,9 @@ final class LibraryModel: ObservableObject {
         }
         return true
     }
+
+    /// The game whose start waits for Rockstar's launcher or the EA app (waitThroughStarter): its curtain watch leaves off.
+    private var starterWaits: String?
 
     /// The game's processes went without a picture: another company's launcher may have its start now (StarterWait, package 7).
     /// A look a second until the game runs again – judged from there, as at any start – or the launcher ends or takes too long.
@@ -8094,7 +8112,7 @@ final class LibraryModel: ObservableObject {
         let installDir = game.installDir
         func lookNow() async -> StarterWait.Look? {
             await Task.detached(priority: .utility) { () -> StarterWait.Look? in
-                guard let table = GameProcesses.lookup().freshValue else { return nil }
+                guard let table = GameProcesses.lookup().freshValue.map({ Starters.apart($0, folders: [marker]) }) else { return nil }
                 return StarterWait.Look(gameRuns: GameProcesses.running(folders, in: table)[game.id] != nil,
                                         starters: GameProcesses.starterLook(in: table, marker: marker))
             }.value
@@ -8112,7 +8130,8 @@ final class LibraryModel: ObservableObject {
                 || GameLog.graphicsFailed(in: LogProcesses.lines(of: programs, in: log), layer: layer)
                 || GameLog.direct3D9Failed(in: log, layer: layer, programs: programs)
         }.value
-        var wait = StarterWait(play: startedAt, known: known, gameFailed: failed)
+        var wait = StarterWait(play: startedAt, known: known, gameFailed: failed,
+                               gameSeen: [firstSecondsRunning[game.id], ownProcessSeen[game.id]].contains { $0.map { $0 >= startedAt } == true })
         let began = Date()
         var held = false
         var madeWay: Int?
@@ -8120,6 +8139,7 @@ final class LibraryModel: ObservableObject {
         var blind = 0
         defer {
             if held { offerWayOut(game, reason: nil) }
+            if starterWaits == game.id { starterWaits = nil }
             // The curtain over everything again: the game, should it come, starts under it.
             if madeWay != nil, GameBackdrop.isRaised {
                 GameBackdrop.raise(game.name, on: GameDisplay.gameScreen) { [weak self] in self?.gameOnStage == true }
@@ -8159,6 +8179,7 @@ final class LibraryModel: ObservableObject {
             case .opens, .asks:
                 if !held {
                     held = true
+                    if wait.holder.map(Starters.standsApart) == true { starterWaits = game.id }  // the curtain is this wait's now
                     // The launcher may start the game: followed then like any game, and Steam's log at the next Play says
                     // nothing of this start's way.
                     startedHere.insert(game.id)
@@ -8536,7 +8557,8 @@ final class LibraryModel: ObservableObject {
         let folders = Self.processFolders([game])
         var absent = 0
         for _ in 0..<60 {
-            let presence = await Task.detached(priority: .utility) { GameProcesses.presence(of: game.id, folders: folders) }.value
+            let presence = await Task.detached(priority: .utility) { GameProcesses.startPresence(of: game.id, folders: folders) }.value
+            if case .running = presence { ownProcessSeen[game.id] = Date() }
             // Only a list asked for just now says it is gone; a look without an answer counts for neither.
             switch presence {
             case .gone: absent += 1
