@@ -1269,8 +1269,9 @@ final class LibraryModel: ObservableObject {
     private var restartWait: Task<Void, Never>?
     /// "Restart Game" was pressed: the game to start again once its end is seen.
     private var restartAfterEnd: Game?
-    /// When each of them started running, and the play time Steam had for it then.
-    private var sessionStarts: [String: (date: Date, totalBefore: Int)] = [:]
+    /// When each of them started running – by the clock, and in the time the Mac was awake (PlayTime) – and the play time
+    /// Steam had for it then.
+    private var sessionStarts: [String: (date: Date, awake: TimeInterval, totalBefore: Int)] = [:]
     /// The way each Windows game's last start took (`LaunchAttempt.id`), for "How did it run?".
     private var waysUsed: [GameID: String] = [:]
     /// What each game's last start held it to, and whether nothing of Nightforge's was in it (NextStart.handsOff):
@@ -1352,7 +1353,7 @@ final class LibraryModel: ObservableObject {
     /// says it's on its way (GameBackdrop).
     private func watchForGameEnd(_ found: [String: pid_t], settingUp: [String: pid_t] = [:]) {
         for id in startedHere.intersection(found.keys) where sessionStarts[id] == nil {
-            sessionStarts[id] = (Date(), allGames.first { $0.id == id }?.playtimeMinutes ?? 0)
+            sessionStarts[id] = (Date(), PlayTime.now, allGames.first { $0.id == id }?.playtimeMinutes ?? 0)
         }
         playing.formUnion(startedHere.intersection(found.keys))
         startedHere.subtract(playing)
@@ -1424,7 +1425,7 @@ final class LibraryModel: ObservableObject {
         }
         let sessions = ended.compactMap { id -> SessionSummary? in
             guard let start = sessionStarts.removeValue(forKey: id), let game = allGames.first(where: { $0.id == id }) else { return nil }
-            let minutes = Int(Date().timeIntervalSince(start.date) / 60)
+            let minutes = PlayTime.minutes(from: start.awake, to: PlayTime.now, pauses: GameOverlay.pauses)
             // Shorter is a start that didn't take (LaunchHealth deals with those).
             if game.provider == .epic { afterEpicSession(game, minutes: minutes) }
             if game.provider == .gog { afterGOGSession(game, minutes: minutes) }

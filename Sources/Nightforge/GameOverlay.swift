@@ -79,6 +79,8 @@ enum GameOverlay {
     /// The frame limits picked, kept one after the other.
     private static var keepingMode: Task<Void, Never>?
     private static var pausedKey: String { "overlayPaused" }
+    /// When a game was held since Nightforge started: none of it is play time (PlayTime).
+    private(set) static var pauses: [PlayTime.Pause] = []
 
     static var isOpen: Bool { panel?.isVisible == true }
 
@@ -565,11 +567,14 @@ enum GameOverlay {
         guard !pids.isEmpty else { return }
         UserDefaults.standard.set(pids.map(Int.init), forKey: pausedKey)
         for pid in pids { kill(pid, SIGSTOP) }
+        pauses = PlayTime.pausing(pauses, at: PlayTime.now)
     }
 
+    /// SIGCONT alone leaves some of a Windows game's waits asleep: Nightforge's library in it wakes them (wrapper/after-pause.c).
     private static func cont() {
         let pids = (UserDefaults.standard.array(forKey: pausedKey) as? [Int]) ?? []
         for pid in pids { kill(pid_t(pid), SIGCONT) }
+        pauses = PlayTime.resuming(pauses, at: PlayTime.now)
         UserDefaults.standard.removeObject(forKey: pausedKey)
         state.paused = false
     }
