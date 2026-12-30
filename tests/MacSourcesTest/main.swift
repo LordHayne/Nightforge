@@ -290,6 +290,21 @@ struct MacSourcesTest {
         check(CompatReport.fields(game: aloneGame, rating: well, preset: nil, engine: nil, chip: "M", macOS: "27", nightforge: "1",
                                   home: "/Users/jane", user: "jane").first { $0.id == "game" }?.value == "Jane Was Alone",
               "…in the shared report too")
+        // The player's own name and their Steam accounts, in a save's folder, a mod's name, an option (30.12.2026: "Jane Doe" stood
+        // in the error lines and the launch options, though the crash's own lines had it taken out).
+        let personal = ProblemReportText(gameName: "Doe Hunter", facts: [("Game", "Doe Hunter (Steam 2)")],
+                                         errors: [#"err:module:open_dll_file C:\\users\\steamuser\\Documents\\Jane Doe\\mod.dll"#,
+                                                  "err:save:open Saves/52079950/jane-mod.sav of janes_login, shown as Lady J. failed",
+                                                  "err:seh:page fault at 0000000052079950, doebook"],
+                                         downloadFailure: ["stopped for Jane Doe"], launchOptions: #"-name "Jane Doe" -account 52079950"#,
+                                         home: "/Users/jd", user: "jd", fullName: "Jane Doe", accounts: ["janes_login", "Lady J.", "52079950"], kept: [])
+        let personalClip = personal.clipboard ?? ""
+        check(!personalClip.contains("Jane") && !personalClip.contains("jane") && !personalClip.contains("Doe") && !personalClip.contains("Lady")
+              && !personalClip.contains(" 52079950") && !personalClip.contains("/52079950"), "no name and no account of the player's: \(personalClip)")
+        check(personalClip.contains("Saves/<account>/<user>-mod.sav of <account>, shown as <account> failed")
+              && personalClip.contains(#"-name "<user> <user>" -account <account>"#), "… the lines stay readable: \(personalClip)")
+        check(personalClip.contains("0000000052079950, doebook"), "… longer numbers and words keep theirs")
+        check(personal.title.hasPrefix("Doe Hunter:") && personal.body.contains("| Game | Doe Hunter (Steam 2) |"), "a game named so keeps its name")
         let plain = ProblemReportText(gameName: "Some Game", facts: [("Game", "Some Game")], errors: [], downloadFailure: [], launchOptions: "")
         check(plain.clipboard == nil && !plain.body.contains("From the last start"), "nothing for the clipboard: no line about it")
         let many = (1...2_000).map { "err:module:line \($0) " + String(repeating: "x", count: 40) }

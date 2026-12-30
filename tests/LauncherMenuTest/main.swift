@@ -156,6 +156,9 @@ struct LauncherMenuTest {
         """#)?["users"]
         check(SteamLogin.personaName(users: users) == "Lord Hayne", "the name Steam shows, of the account it remembers")
         check(SteamLogin.personaName(users: nil) == nil, "no accounts, no name")
+        check(Set(SteamLogin.accountNames(users: users)) == ["login_name", "Lord Hayne", "2000000011", "other_login", "Other", "2000000012"],
+              "what a report leaves out: every account's names and number: \(SteamLogin.accountNames(users: users))")
+        check(SteamLogin.accountNames(users: nil).isEmpty, "no accounts, nothing to leave out")
         let empty = VDF.parse(#""users" { "1" { "AccountName" "a" "PersonaName" "" "MostRecent" "1" } }"#)?["users"]
         check(SteamLogin.personaName(users: empty) == nil, "an empty name isn't one")
     }

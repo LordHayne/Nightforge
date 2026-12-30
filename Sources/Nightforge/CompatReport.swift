@@ -39,7 +39,10 @@ enum CompatReport {
         ]
         // A game's name keeps a word like the account's ("Thomas Was Alone"); paths and the like go all the same.
         // GameLog.outbound: also no path Nightforge keeps in its settings, no home folder under any name (audit L1).
-        return fields.filter { !$0.1.isEmpty }.map { ($0.0, GameLog.outbound($0.1, home: home, user: $0.0 == "game" ? "" : user, kept: kept)) }
+        let accounts = SteamLogin.accountNames()
+        return fields.filter { !$0.1.isEmpty }.map {
+            ($0.0, GameLog.outbound($0.1, home: home, user: $0.0 == "game" ? "" : user, accounts: accounts, kept: kept))
+        }
     }
 
     static func url(game: Game, rating: GameRating, preset: GraphicsPreset?, engine: EngineBuild?, chip: String,

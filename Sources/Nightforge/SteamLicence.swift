@@ -55,11 +55,13 @@ enum SteamLicence {
     /// or the only account there is. Nil when it can't be told, and then nothing is announced.
     static func accountFolder(remembered: String?, folders: [String]) -> String? {
         let accounts = folders.filter { (UInt64($0) ?? 0) != 0 }
-        if let remembered, let id = UInt64(remembered), id > steamIDBase {
-            let folder = String(id - steamIDBase)
-            return accounts.contains(folder) ? folder : nil
-        }
+        if let folder = remembered.flatMap(accountNumber(steamID:)) { return accounts.contains(folder) ? folder : nil }
         return accounts.count == 1 ? accounts[0] : nil
+    }
+
+    /// The account number in a SteamID, nil for anything else.
+    static func accountNumber(steamID: String) -> String? {
+        UInt64(steamID).flatMap { $0 > steamIDBase ? String($0 - steamIDBase) : nil }
     }
 
     /// What Steam's interface logs in webhelper_js.txt, "SteamUI: INFO: accepted eula <id>".

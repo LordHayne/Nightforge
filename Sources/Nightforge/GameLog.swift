@@ -348,8 +348,11 @@ enum GameLog {
     /// and a home folder under any name (`/Users/<name>`, Wine's `C:\users\<name>`, `drive_c/users/<name>`) loses its
     /// name, not only the account's own: another account, a HOME set elsewhere, a name of one or two letters (audit L1).
     /// Wine's own names stay (steamuser, Public, Shared). `user` "" keeps a word like the account's name, as for a game's.
-    static func outbound(_ text: String, home: String = NSHomeDirectory(), user: String = NSUserName(),
-                         machine: [String] = machineNames, kept: [String] = Engine.launchMemoryPaths()) -> String {
+    /// And the player themselves: `fullName` as macOS has it ("Jane Doe", each part), and the Steam accounts this Mac knows
+    /// (`accounts`: login name, shown name, number) – a save folder or a mod in an error line carries them.
+    static func outbound(_ text: String, home: String = NSHomeDirectory(), user: String = NSUserName(), fullName: String = NSFullUserName(),
+                         accounts: [String] = SteamLogin.accountNames(), machine: [String] = machineNames,
+                         kept: [String] = Engine.launchMemoryPaths()) -> String {
         var text = text
         // Longest first: one path inside another goes whole.
         for path in Set(kept).filter({ $0.count >= 4 }).sorted(by: { $0.count > $1.count }) {
@@ -358,6 +361,16 @@ enum GameLog {
         text = redacted(text, home: home, user: user, machine: machine)
         for (pattern, template) in homePatterns {
             text = text.replacingOccurrences(of: pattern, with: template, options: .regularExpression)
+        }
+        guard !user.isEmpty else { return text }
+        for name in machineNameList(accounts) {
+            text = text.replacingOccurrences(of: #"(?i)(?<![\p{L}\p{N}<])"# + NSRegularExpression.escapedPattern(for: name) + #"(?![\p{L}\p{N}>])"#,
+                                             with: "<account>", options: .regularExpression)
+        }
+        // Each part of the name, however the program writes itself ("jane-mod.dll"), not inside another word.
+        for word in fullName.split(separator: " ") where word.count >= 3 {
+            text = text.replacingOccurrences(of: #"(?i)(?<![\p{L}<])"# + NSRegularExpression.escapedPattern(for: String(word)) + #"(?![\p{L}>])"#,
+                                             with: "<user>", options: .regularExpression)
         }
         return text
     }

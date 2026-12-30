@@ -43,6 +43,18 @@ enum SteamLogin {
         return name
     }
 
+    /// What names the Steam accounts this Mac knows, the Windows Steam's and Steam for Mac's: login name, shown name and
+    /// account number (the one in userdata). Only to take them out of what leaves the Mac (GameLog.outbound).
+    static func accountNames(steamRoots: [URL] = [Engine.steamRoot, MacSteam.root]) -> [String] {
+        steamRoots.flatMap { accountNames(users: VDF.parse(contentsOf: $0.appendingPathComponent("config/loginusers.vdf"))?["users"]) }
+    }
+
+    static func accountNames(users: VDF?) -> [String] {
+        (users?.object ?? [:]).flatMap { id, account -> [String] in
+            [account["AccountName"]?.string, account["PersonaName"]?.string, SteamLicence.accountNumber(steamID: id)].compactMap { $0 }
+        }
+    }
+
     /// "MostRecent" 1 where Steam still writes it, else the one it signs in by itself ("AutoLogin"
     /// 1), else the newest.
     static func rememberedAccount(users: VDF?) -> String? {
