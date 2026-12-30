@@ -640,10 +640,17 @@ struct ShaderTidyTest {
         ShaderTidy.save(["steam.1": broken], to: world.places.book)
         world.round()
         check(exists(precious) && everything.allSatisfy(exists) && world.log.isEmpty, "names that are paths reach nothing")
-        ShaderTidy.save(["steam.1": .init(name: "Game", programs: ["Other.exe"], folder: "", goneSince: world.now - 5 * day),
-                         "nonsense": .init(name: "", programs: ["Other.exe"], folder: "/", goneSince: world.now - 5 * day)], to: world.places.book)
+        ShaderTidy.save(["steam.1": .init(name: "Game", programs: ["Other.exe"], folder: "", goneSince: world.now - 5 * day)], to: world.places.book)
+        // No path at all would be the folder the program runs in: an empty one here, as if the game were gone from it.
+        let empty = world.root.appendingPathComponent("Empty/Folder", isDirectory: true), before = fm.currentDirectoryPath
+        try? fm.createDirectory(at: empty, withIntermediateDirectories: true)
+        check(fm.changeCurrentDirectoryPath(empty.path), "the test stands in an empty folder")
         world.round()
+        _ = fm.changeCurrentDirectoryPath(before)
         check(everything.allSatisfy(exists), "a place that isn't one says nothing")
+        ShaderTidy.save(["nonsense": .init(name: "", programs: ["Other.exe"], folder: "/", goneSince: world.now - 5 * day)], to: world.places.book)
+        world.round()
+        check(everything.allSatisfy(exists), "nor does a game that's none")
         write(world.places.book, Data("[1, 2".utf8))
         world.install(2, "Two", "Two.exe")
         world.round()
