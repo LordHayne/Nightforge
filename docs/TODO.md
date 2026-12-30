@@ -35,7 +35,7 @@ fragen) folgt als eigene 0.4.x, VR wird das Hauptthema von 0.5 (Thomas 27.12.). 
 - [x] Zweige zusammengeführt, nachgesehen am 24.12. 08:31 auf `claude/konsole-flaeche-04`: Audit der Anzeigen (beide Teile), Selbsttest samt `way-check.exe` für den
       Release, Smart Start, Kauf sofort, Hinweise und Tour. Draußen, mit Absicht: `claude/selbsttest-041-04` (0.4.1, unter Wine nie gelaufen),
       `claude/dxmt-081-04`, VR, `claude/shader-tempo-04`, `claude/github-laeufe-04` (PR 64, nächste Zeile).
-- [ ] (Release) PR 64 (GitHub-Läufe) in `main`, danach die Pakete dort bauen lassen. Er kollidiert mit 0.4.0 in vier Dateien (`ci.yml`, `components/sources.json`, ROADMAP, TODO).
+- [x] (Release) PR 64 (GitHub-Läufe) in `main`, mit PR 66 am 28.12. Vorher stand hier: PR 64 in `main`, danach die Pakete dort bauen lassen. Er kollidiert mit 0.4.0 in vier Dateien (`ci.yml`, `components/sources.json`, ROADMAP, TODO).
       Aufgelöst liegt beides seit dem 25.12. auf `claude/release-mit-pr64-04` (499 Python-Tests grün, nicht gepusht): Dort haben auch `way-check.yml` und `game-start.yml`
       die neuen Actions. Kommt 0.4.0 zuerst in `main`, geht dieser Zweig als neuer Stand von PR 64 hinterher.
 - [x] PR 41 (Bauteile) durchgesehen am 25.12.: Er bringt das Controller-Paket `-33` (statt `-15`), Grafik `-20` (statt `-17`) und DXVK 3.2.1. DXVK 3 lädt Nightforge nur zusammen mit
@@ -45,6 +45,12 @@ fragen) folgt als eigene 0.4.x, VR wird das Hauptthema von 0.5 (Thomas 27.12.). 
 - [ ] (Release) PR 28 („Leistung zuerst“, 28.10.) schließen: nur TODO-Text, veraltet und mit Konflikt. Was davon noch offen war, steht jetzt unter „Aus PR 28 übernommen“.
 - [ ] (Release) Dependabot PR 21 bis 26 schließen, sobald PR 64 in `main` ist: Er hebt dieselben Bausteine an (cache 6.1.0, setup-python 7.1.0, upload-artifact 7.0.2, download-artifact 8.0.2).
 - [x] Live-Runde nach `docs/RELEASE-0.4.0-LIVE.md`: am 27.12. alle sechs Schritte am Fernseher gesehen und in Ordnung (Thomas: „Es sieht jetzt alles fertiger aus, viel runder.“).
+- [x] **Runde am Fernseher mit den Bausteinen aus PR 41** (Thomas, 29.12. 21:20 bis 21:47, Controller `-38`, `enginefix` `-20`, Grafik `-23`): REANIMAL mit dem Controller „läuft gut“ (Bild nach 11 s, `dxmt -dx11`),
+      God of War „passt, Stimmen kommen aus der Mitte“ (Bild nach 9 s, 5.1 über den DENON). In beiden Protokollen kein Absturz und keine Zugriffsverletzung. Damit kann PR 41 unterschrieben werden.
+- [x] **Genau der Stand für den Release geprüft** (29.12., `main` 908bdd7b mit PR 40 `a1674121` und PR 41 `f420279c`): 184 Testreihen, 507 Python-Tests und die sechs statischen Prüfungen grün. PR 40 vom 29.12. enthält gegenüber dem
+      Stand vom 28.12. kein geändertes Spiel. Beide Listen kann auch 0.3.7 lesen (keine neuen Felder je Spiel, dieselben Dateien in den Paketen).
+- [ ] (Release) **Ton wechselt im Konsolenmodus nicht von selbst auf den Fernseher** (Thomas 29.12. 21:21, Kopfhörer waren die Ausgabe): behoben, Einzelheiten unter „Ton im Konsolenmodus“. Kommt vor dem Tag in `main`, zusammen mit dem Satz
+      zur Steam-Bibliothek im Versionstext.
 - [ ] (Release) Versionstext `docs/release-notes/v0.4.0.md`: Entwurf vom 24.12. mit dem Konsolenmodus vorn, am Code geprüft, Thomas liest ihn vor dem Release. Nicht darin, weil
       nie live gesehen: Leistungsanzeige im laufenden Spiel, Bildschirmfoto im Menü, das Spiel bleibt auf dem Bildschirm mit Nightforge.
 - Beim Prüfen des Versionstexts gefunden (24.12.): „Das lässt sich abschalten“ zum Gratisspiel von Epic stimmte nicht, es gibt nur den versteckten Schalter
@@ -52,7 +58,7 @@ fragen) folgt als eigene 0.4.x, VR wird das Hauptthema von 0.5 (Thomas 27.12.). 
 - [x] Version in `Resources/Info.plist`: 0.4.0 seit dem 25.12. Testbauten und Release heißen damit gleich, unterscheiden lassen sie sich am Datum des Programms (`Updater.currentBuilt`).
       Ein Mac mit einem Testbau bekommt den Release nicht angeboten, er wird dort von Hand eingespielt. Vorher hießen die Testbauten 0.3.7, wie die alte Sicherungskopie, die macOS
       in der Nacht zum 25.12. zweimal statt der eingespielten App öffnete.
-- [ ] (Release) Neue Bilder der Einstellungen auf Seite und README („Restart Nightforge“ steht dort noch).
+- [x] (30.12., `claude/seite-040`) Neue Bilder auf Seite und README: Konsolenmodus mit echten Covern, Einstellungen und Optionen in der Fassung von 0.4.0, je Deutsch und Englisch. Sätze, die nicht mehr passten, sind nachgezogen (Tabelle in `docs/RELEASE-0.4.0-SEITE.md`).
 - Tests bei dunklem Bildschirm (24.12. 08:37): `PadFocusTest` war rot, weil SwiftUI dann keine weiteren Listenzeilen aufbaut; er hält den Bildschirm jetzt selbst wach.
       `PhoneSignInTest` war im selben Lauf einmal rot und danach allein dreimal grün, die Ursache ist nicht gezeigt. Kommt es wieder: die Wartezeiten in `serverClosesAfterTheCode`.
 - [x] Release-Bau hier geprobt am 25.12. (`scripts/release-check.sh 0.4.0`, mit PR 64 darin): Version, Versionstext, Schlüssel, Signaturen und Codesign stimmen, kein Testschalter im
@@ -340,6 +346,10 @@ Der Konsolenmodus kam sofort und „sieht vom feinsten aus“ (15:54). Seine Bef
         **Vermutung:** Die Kanäle kommen am DENON einmal in der üblichen Reihenfolge an (L R LFE C Ls Rs) und einmal um zwei verschoben. Am 23.12. waren sie verschoben, dafür stimmt die Zuordnung; heute liegt die Mitte auf Kanal 6, und
         der ist in der üblichen Reihenfolge rechts hinten. macOS hat nichts zurückgesetzt (gelesen 20:27 und 20:33). Es öffnet den DENON beim Anstecken mit 8 Kanälen und stellt 0,1 s später auf 6; ob ein Hin und Her
         zwischen 8 und 6 die Reihenfolge richtet, prüft Thomas nach dem Spielen. Erkennen kann Nightforge die Verschiebung nicht, der Mac meldet an guten und schlechten Tagen dasselbe. Dann landet vorne links im Tieftöner, das könnte auch „leise und nur Knattern“ vom 24.12. sein. Nicht belegt, bei Thomas angefragt.
+      - **29.12. 21:24: verschoben, seine Zuordnung stimmt.** Beim Anstecken stand der DENON diesmal auf 8 Kanälen, dafür ist nichts gespeichert, also war „alles weg“. Auf 6 Kanälen, mit dem Testton an jeder Box geprüft (Bildschirmfoto):
+        L 3, R 4, Mitte 6, Tiefton 5, hinten links 1, hinten rechts 2, dieselbe wie am 23.12. God of War danach richtig, Stimmen aus der Mitte, kein Knattern gemeldet. Vorher lief es am 27.12. in der üblichen Reihenfolge: Es gibt also beide.
+      - [ ] (später) **Hilfe bei der Zuordnung** (Thomas 29.12.: „die zuordnung ist in mac eine echte katastrophe“): Nightforge spielt einen Ton auf einem Kanal, der Spieler sagt mit dem Controller, aus welcher Box er kam, daraus folgt die
+        Anordnung (HDMI schickt die Kanäle paarweise). Zuerst klären: Lässt sich die Anordnung über CoreAudio setzen, und reicht es oft schon, den Ausgang von 8 auf 6 Kanäle zu stellen?
       - **Gefragt bei Thomas:** was um 16:55 umgestellt wurde und was dort jetzt steht; ob im Audio-MIDI-Setup der Testton jeder der sechs Boxen aus der richtigen Box kommt.
 - [x] **Wine verlängert die Namen getrennter Tongeräte bei jedem Start** (gefunden und behoben 25.12., `SoundDeviceNames`). Jedes Programm, das Ton öffnet, setzt um den gespeicherten Namen noch einmal
       „Speakers (…)“: beim Astro A50 775-mal, 10.000 Zeichen, beim ASUS-Monitor 750-mal. Verbundene Geräte haben ihren richtigen Namen. In Wine 11.0 selbst und in unseren Patches kommt das nicht vor, es
@@ -1548,7 +1558,11 @@ directly through its full path“), und Nightforge reichte sie bei jedem Start d
   nur wenn die Standardausgabe noch Nightforges Wahl ist und das Gerät noch da ist; wählt der Nutzer im Modus selbst, bleibt das. Kam
   die Ausgabe vorher von den Mac-Lautsprechern, bleibt der Ton beim Verlassen am Fernseher (wie ohne Konsolenmodus) und geht beim Verlassen
   des Fernsehers zurück. Im Modus gilt der Wunsch „Lautsprecher für diesen Fernseher“ nicht. Tests: `tests/ConsoleSoundTest`.
-- [ ] (ansehen) **Offen:** Live am Fernseher mit Kopfhörern (Block J5). Die Zuordnung Bildschirm → Ausgang ist weiter die über Namen/Einzigkeit, keine
+- [x] **Live am 29.12. nicht gewechselt, behoben:** Thomas steckte den Fernseher an, Kopfhörer (Bluetooth) waren die Ausgabe. Der Konsolenmodus ging von selbst an, der Ton blieb auf den Kopfhörern, bis er ihn von Hand umstellte.
+  Laut macOS-Protokoll hat Nightforge es nicht einmal versucht. **Ursache (aus Code und Protokoll geschlossen):** Der Wechsel auf 4K nimmt den Fernseher für einen Moment weg, das Fenster steht so lange auf dem MacBook. `.consoleOn` fand dann
+  keinen Fernseher, und einer, der binnen 30 s zurück ist, zählt nicht als neu angesteckt; danach kam nur noch `.look`, und das schaltete nie. **Jetzt** schaltet im Konsolenmodus auch `.look`, solange nichts umgeschaltet und nichts selbst
+  gewählt ist. Eine eigene Wahl bleibt, ohne Konsolenmodus ändert sich nichts. Die Reihenfolge vom 29.12. steht in `tests/ConsoleSoundTest`.
+- [ ] (ansehen) **Offen:** Live am Fernseher mit Kopfhörern (Block J5), mit der Korrektur vom 29.12. noch einmal. Die Zuordnung Bildschirm → Ausgang ist weiter die über Namen/Einzigkeit, keine
   EDID-/Display-ID-Zuordnung (öffentliche API gibt keine her); bei zwei Bildschirm-Ausgängen ohne Namenstreffer bleibt der Ton, wie er ist.
 
 ## Leistungsanzeige im laufenden Spiel (13.12., `claude/hud-schalter-04`, Befund Thomas am Fernseher 12./13.12.)

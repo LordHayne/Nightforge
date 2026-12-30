@@ -38,7 +38,7 @@
     var hero = document.createElement('link');
     hero.rel = 'preload';
     hero.as = 'image';
-    hero.setAttribute('imagesrcset', 'img/shots/pad-' + lang + '-800.webp 800w, img/shots/pad-' + lang + '-1400.webp 1400w');
+    hero.setAttribute('imagesrcset', ['800', '1400', '1920'].map(function (w) { return 'img/shots/console-' + lang + '-' + w + '.webp ' + w + 'w'; }).join(', '));
     hero.setAttribute('imagesizes', '(min-width: 1052px) 960px, calc(100vw - 38px)');
     hero.setAttribute('fetchpriority', 'high');
     document.head.appendChild(hero);
@@ -101,7 +101,7 @@
 
 <main id="main">
 
-<!-- Hero: one sentence, one button, the app on a TV. -->
+<!-- Hero: one sentence, one button and the teaser beside it, the app on a TV. Videos are links, never embedded: the page loads nothing from YouTube. -->
 <section class="hero" id="top">
   <div class="wrap hero-in reveal">
     <p class="wordmark"><svg class="wordmark-mark" aria-hidden="true"><use href="#mark"/></svg>Nightforge</p>
@@ -109,15 +109,16 @@
     <p class="hero-sub"><span lang="de">Steam, Epic und GOG in einer Bibliothek.</span><span lang="en">Steam, Epic and GOG in one library.</span></p>
     <div class="cta">
       <a class="btn btn-gold btn-lg" href="https://github.com/LordHayne/Nightforge/releases/latest" data-dmg="show-install"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg><span lang="de">Für den Mac laden</span><span lang="en">Download for Mac</span></a>
+      <a class="more" href="https://youtu.be/d4upCbONU_M"><span lang="de">Teaser auf YouTube</span><span lang="en">Teaser on YouTube</span> <span aria-hidden="true">›</span></a>
     </div>
     <p class="req"><span lang="de">Für Macs mit Apple-Chip (M1 oder neuer) ab macOS&nbsp;26 (Tahoe).</span><span lang="en">For Macs with Apple silicon (M1 or newer), macOS&nbsp;26 (Tahoe) or later.</span></p>
   </div>
 
-  <!-- A window capture of the maintainer's own library, one per language, until there is one from console mode. -->
+  <!-- Home in console mode at 1920 × 1080, drawn from the app's own views with games from the tested list, one per language. -->
   <figure class="wrap tv-wrap reveal">
     <div class="tv">
-      <img lang="de" src="img/shots/pad-de-800.webp" srcset="img/shots/pad-de-800.webp 800w, img/shots/pad-de-1400.webp 1400w" sizes="(min-width: 1052px) 960px, calc(100vw - 38px)" width="1400" height="790" loading="lazy" decoding="async" alt="Die Startseite mit OxyRail, unten links ein verbundener DualSense mit Akkustand">
-      <img lang="en" src="img/shots/pad-en-800.webp" srcset="img/shots/pad-en-800.webp 800w, img/shots/pad-en-1400.webp 1400w" sizes="(min-width: 1052px) 960px, calc(100vw - 38px)" width="1400" height="790" loading="lazy" decoding="async" alt="Home with OxyRail, a connected DualSense and its battery level at the bottom left">
+      <img lang="de" src="img/shots/console-de-800.webp" srcset="img/shots/console-de-800.webp 800w, img/shots/console-de-1400.webp 1400w, img/shots/console-de-1920.webp 1920w" sizes="(min-width: 1052px) 960px, calc(100vw - 38px)" width="1920" height="1080" loading="lazy" decoding="async" alt="Nightforge im Konsolenmodus: Valheim im großen Bild, darunter die zuletzt gespielten Spiele mit ihren Covern">
+      <img lang="en" src="img/shots/console-en-800.webp" srcset="img/shots/console-en-800.webp 800w, img/shots/console-en-1400.webp 1400w, img/shots/console-en-1920.webp 1920w" sizes="(min-width: 1052px) 960px, calc(100vw - 38px)" width="1920" height="1080" loading="lazy" decoding="async" alt="Nightforge in console mode: Valheim in the big picture, the recently played games with their covers below">
     </div>
     <div class="tv-foot" aria-hidden="true"></div>
   </figure>
@@ -141,7 +142,7 @@
     </article>
 
     <article class="stage stage-vr reveal">
-      <p class="tag"><span lang="de">In Arbeit für 0.4</span><span lang="en">In the works for 0.4</span></p>
+      <p class="tag"><span lang="de">In Arbeit</span><span lang="en">In the works</span></p>
       <h2><span lang="de">VR vom Mac auf die Quest</span><span lang="en">VR from your Mac to the Quest</span></h2>
       <p><span lang="de">Im Prototyp läuft das erste Spiel schon in der Brille.</span><span lang="en">In the prototype, the first game already runs in the headset.</span></p>
       <a class="more" href="faq/#vr"><span lang="de">Zum Stand</span><span lang="en">Where it stands</span> <span aria-hidden="true">›</span></a>
@@ -154,7 +155,7 @@
     </article>
 
     <article class="stage stage-games reveal">
-      <h2><span lang="de"><span data-games>33</span> geprüfte Spiele</span><span lang="en"><span data-games>33</span> tested games</span></h2>
+      <h2><span lang="de"><span data-games>34</span> geprüfte Spiele</span><span lang="en"><span data-games>34</span> tested games</span></h2>
       <a class="more" href="geprueft/"><span lang="de">Alle ansehen</span><span lang="en">See them all</span> <span aria-hidden="true">›</span></a>
       <ul class="covers" aria-hidden="true">
         <!-- covers: written by scripts/site-games.py -->
@@ -176,6 +177,7 @@
         <h2><span lang="de">Vom Sofa aus</span><span lang="en">From the sofa</span></h2>
         <p><span lang="de">Mit dem Controller füllt Nightforge den Fernseher.</span><span lang="en">With a controller, Nightforge fills the TV.</span></p>
         <a class="more" href="faq/#controller"><span lang="de">Controller und TV</span><span lang="en">Controller and TV</span> <span aria-hidden="true">›</span></a>
+        <a class="more" href="https://youtu.be/vPWtgvRoPjY"><span lang="de">Konsolenmodus auf YouTube</span><span lang="en">Console mode on YouTube</span> <span aria-hidden="true">›</span></a>
       </li>
       <li class="tile">
         <svg class="tile-i" aria-hidden="true"><use href="#i-mac"/></svg>
@@ -200,7 +202,7 @@
     <div class="cta">
       <a class="btn btn-gold btn-lg" href="https://github.com/LordHayne/Nightforge/releases/latest" data-dmg><svg class="i" aria-hidden="true"><use href="#i-download"/></svg><span lang="de">Für den Mac laden</span><span lang="en">Download for Mac</span></a>
     </div>
-    <p class="req"><span lang="de">Version <span data-release-version>0.3.7</span> · Für Macs mit Apple-Chip (M1 oder neuer) ab macOS&nbsp;26 (Tahoe)</span><span lang="en">Version <span data-release-version>0.3.7</span> · For Macs with Apple silicon (M1 or newer), macOS&nbsp;26 (Tahoe) or later</span></p>
+    <p class="req"><span lang="de">Version <span data-release-version>0.4.0</span> · Für Macs mit Apple-Chip (M1 oder neuer) ab macOS&nbsp;26 (Tahoe)</span><span lang="en">Version <span data-release-version>0.4.0</span> · For Macs with Apple silicon (M1 or newer), macOS&nbsp;26 (Tahoe) or later</span></p>
     <div class="two">
       <div>
         <h2><span lang="de">Beim ersten Öffnen</span><span lang="en">The first time you open it</span></h2>

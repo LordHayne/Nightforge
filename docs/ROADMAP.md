@@ -298,7 +298,8 @@ bei Epic-Spielständen nach einem Umzug. Von 30 Fragen an Thomas sind 20 entschi
       (3) Der Mauszeiger parkt wieder, wenn das Spiel ihn ohne Mausbewegung zurück ins Bild geholt hat. Live: Block J in `docs/LIVETEST-0.4.md`.
 - [ ] (ansehen) **Ton im Konsolenmodus** (Vorgabe Thomas 13.12.): am Fernseher geht der Ton über dessen HDMI-Ausgang, auch von Kopfhörern, und beim
       Verlassen zurück; eine eigene Wahl im Modus bleibt. Gebaut auf `claude/konsole-ton-04`, Schalter in Einstellungen › Controller
-      (Vorgabe an), Live: Block J5.
+      (Vorgabe an), Live: Block J5. Am 29.12. blieb er live auf den Kopfhörern, weil der Wechsel auf 4K den Fernseher kurz wegnahm; behoben, noch einmal ansehen.
+- [ ] (später) **Hilfe bei der Lautsprecherzuordnung** (Thomas 29.12.): ein Ton je Kanal, der Spieler sagt mit dem Controller, woher er kam, statt Audio-MIDI-Setup (`docs/TODO.md`, „God of War am TCL“).
 - [x] **Suchen mit dem Controller** (Nutzer, 1.11.). Heute springt Y ins Suchfeld, getippt wird noch mit der Tastatur.
   - Eigene Bildschirmtastatur im Glas-Stil, unten eingeblendet: Steuerkreuz/Stick wählt, A tippt, X löscht, Y setzt ein
     Leerzeichen, B schließt.

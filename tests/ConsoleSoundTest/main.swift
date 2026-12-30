@@ -69,6 +69,29 @@ struct ConsoleSoundTest {
         (action, state) = decide(.consoleOn, current: "bt", .declined)
         check(action == .switchTo(tvOut), "the next console mode goes to the TV again")
 
+        // Thomas' DENON, 29.12.2026: console mode's change to 4K takes the TV away for a moment, while the mode starts. Back
+        // within half a minute it isn't plugged in anew: whichever comes last, the window or the output, the sound follows.
+        (action, state) = decide(.consoleOn, [speakers, phones], tv: nil, current: "bt")
+        check(action == .none && state == .none, "the TV away just as the mode starts: nothing to switch to, nothing declined")
+        (action, state) = decide(.look, tv: nil, current: "bt", state)
+        check(action == .none && state == .none, "its output back, the window not yet: nothing")
+        (action, state) = decide(.look, current: "bt", state)
+        check(action == .switchTo(tvOut) && state == .moved(from: "bt", to: "hdmi"), "the window back on it: now the sound goes there")
+        (action, state) = decide(.look, [speakers, phones], current: "bt", state)
+        check(action == .none && state == .none, "away for a moment after the switch: macOS plays on the headphones")
+        (action, state) = decide(.look, current: "bt", state)
+        check(action == .switchTo(tvOut) && state == .moved(from: "bt", to: "hdmi"), "and back: on the TV again")
+        (action, state) = decide(.look, current: "hdmi", state)
+        check(action == .none && state == .moved(from: "bt", to: "hdmi"), "another look: nothing more")
+        (action, state) = decide(.look, current: "hdmi")
+        check(action == .none && state == .none, "a look with the sound on the TV already: nothing, nothing kept")
+        (action, state) = decide(.look, current: "bt", .declined)
+        check(action == .none && state == .declined, "a look leaves the player's pick")
+        (action, state) = decide(.look, current: "bt", console: false)
+        check(action == .none && state == .none, "without console mode a look never switches")
+        (action, state) = decide(.look, current: "spk", console: false)
+        check(action == .none && state == .none, "nor from the speakers")
+
         // Leaving.
         let fromPhones = GameAudio.Switched.moved(from: "bt", to: "hdmi")
         (action, state) = decide(.consoleOff, current: "hdmi", fromPhones, console: false)
