@@ -393,6 +393,14 @@ bei Epic-Spielständen nach einem Umzug. Von 30 Fragen an Thomas sind 20 entschi
       - [x] Die Vorbereitung nach dem Download nachholen, wenn dabei gerade ein Spiel lief (29.12., `claude/abends-spielen-05`, mit Tests, noch nicht mit einem echten Download).
       Nicht gebaut werden drei feste Plätze auf der Startseite, ein zweiter Status je Spiel und ein Teststart mit Rückfrage.
 
+### Bis 0.5: drei Säulen (Thomas 30.12., über Heinzel: alle drei, als getrennte Spuren)
+Maßstab: Wer Nightforge hat, soll keinen anderen Launcher mehr brauchen. Einzelheiten, Messwege und Grenzen: `docs/TODO.md`, „Drei Säulen bis 0.5“.
+- [ ] (später) **A. Vor dem Kauf wissen, wie es auf diesem Mac läuft.** In „Entdecken“ und auf der Spielseite steht je Spiel eine Einschätzung für diesen Chip, „gemessen“
+      und „geschätzt“ klar getrennt. Keine Telemetrie, nichts verlässt den Mac. Zuerst ein Entwurf mit Bildern, Thomas wählt.
+- [ ] (später) **B. Kein Shader-Ruckeln ab dem zweiten Start.** Übersetzte Shader und Pipelines überstehen Neustarts, auf D3DMetal, DXMT und DXVK. Zuerst messen, was heute
+      bleibt und was neu gebaut wird; auf D3DMetal nur dokumentierte Wege.
+- [ ] (später) **C. Schnellfortsetzen im Konsolenmodus.** Spiel anhalten, Mac zu, am nächsten Abend genau dort weiter. Zuerst eine Machbarkeitsstudie, dann ein Entwurf.
+
 ### 0.5: VR, dazu „Mehr Stores“
 - [ ] (später) **VR ist das Hauptthema von 0.5** (Thomas 27.12. 21:44: nicht in 0.4.0). PC-VR auf der Quest 3 ohne Entwicklermodus, mit Koppeln und Start
       aus der Brille, die Bedienung als „Leinwand im Headset“ (Thomas 13.12.: „schön verpackt“). Der Prototyp und der Plan samt Stufen V1 und V2 liegen auf

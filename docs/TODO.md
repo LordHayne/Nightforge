@@ -5793,6 +5793,35 @@ pixelgleich mit vorher, außer den Korrekturen unten. In der echten App prüfen:
 - **Nicht gerendert:** Controller-Test mit echtem Pad, Epic-Anmeldehinweis und Sync-Banner, leere Bibliothek,
   Store-Wahl (7.4), Hinweise aus der Spielanalyse, Steam-für-Mac-Fortschritt, „Willkommen zurück“ mit Cloud-Zuständen.
 
+## Drei Säulen bis 0.5 (Thomas 30.12., über Heinzel)
+
+Reihenfolge: A (Entwurf) und C (Studie am Schreibtisch) zuerst, sie brauchen kein Spiel. B misst in den Nachttests mit und hängt an der Entscheidung über DXMT 0.81,
+weil ein neuer Baustein den Cache verwirft.
+
+**A. Einschätzung für diesen Mac**
+- [ ] (später) Entwurf mit Bildern: „Entdecken“, Spielseite im Fenster und im Konsolenmodus. Je Spiel ein Satz, etwa „Auf deinem M5 Pro: 60 Bilder“. Vorhanden: die Zeichen
+  aus `docs/ENTWURF-ENTDECKEN.md`, die Chip-Stufen in `StartingValues`, die geprüfte Liste (`scripts/laeuft-liste.py`).
+- Grenzen, die der Entwurf zeigen muss:
+  - „Gemessen“ gilt nur für den Mac, auf dem gemessen wurde. Das ist bisher ein einziger, der M5 Pro mit 24 GB. Für jeden anderen Chip ist es „geschätzt“.
+  - Bildraten aus Menü und Vorspann belegen den Start, nicht die Leistung (Thomas 14.11.). Die Nachttests messen nur das. Eine Zahl braucht eine gespielte Runde mit dem
+    Testschalter `gameTest.measurePlay`. Ohne sie steht dort „läuft“, keine Zahl.
+  - Eine Grafikstufe wie „Ultra“ nur, wenn sie zu dieser Messung festgehalten ist.
+- [ ] (später) Rechenweg für „geschätzt“ und eine Probe darauf: Sagt er für die gemessenen Spiele das Richtige voraus? Sonst bleibt es bei Worten.
+
+**B. Kein Shader-Ruckeln ab dem zweiten Start**
+- [ ] (später) Bestandsaufnahme je Weg: Wo liegt der Cache, was überlebt Beenden, Neustart des Macs, ein Update des Spiels und eines Bausteins? DXMT: `Engine.shaderCache` und
+  `docs/ENTWURF-SHADER.md`; D3DMetal: Metals Ordner der Spiel-App; KosmicKrisp: `Engine.mesaShaderCache`, laut Quelltext noch leer.
+- [ ] (später) D3DMetal: Gibt es einen dokumentierten Schalter für den Cache? Nur Apples Unterlagen lesen und messen, nichts disassemblieren, keine neuen Eingriffe.
+- [ ] (später) Messplan: God of War baut laut Protokoll rund 293.000 Shader je Start (Zahl von Heinzel, noch nachzuprüfen). Zeit bis zum Bild und neu gebaute Shader misst der Nachttest am
+  Titelbild, erster gegen zweiten Start. Ruckler in den ersten fünf Minuten brauchen eine gespielte Runde, sie kommen aus dem Protokoll, wenn Thomas spielt.
+
+**C. Schnellfortsetzen**
+- [ ] (später) Machbarkeitsstudie. Vorhanden: `GameOverlay` hält ein Spiel schon mit `SIGSTOP` im Speicher an, `SleepWatch` nimmt die Schlafzeit aus der Startwache. Zu klären:
+  - Übersteht ein angehaltenes Spiel Ruhezustand und Aufwachen: Ton, Controller, Bildschirm (auch ein anderer als vorher), Steams Verbindung, Spielzeit?
+  - Speicher: God of War belegte 17 bis 24,5 GB von 24. Passt ein zweites Spiel daneben, und was lagert macOS aus?
+  - Was geht nie: Online-Spiele und alles mit Cheat-Schutz. Was sagt Nightforge, wenn das Fortsetzen nicht klappt, und ist der Spielstand dann sicher?
+- [ ] (später) Proben zuerst mit einem eigenen kleinen Programm, dann im Nachttest mit einem Spiel ohne Cloud-Spielstände. Den Mac selbst schlafen legen nur nach Absprache.
+
 ## Abends gleich spielen (Thomas 28.12.: „Ja, so übernehmen“, Bericht `docs/recherche/video-startklar.md`)
 
 Fünf Stücke, alle nach 0.4.0. Die ersten vier für 0.4.x, das letzte für 0.5.
