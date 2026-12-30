@@ -1987,8 +1987,8 @@ Bühne hat eine Zeile, einen Satz und ein Bild; die Erklärungen stehen unter �
   `site/geprueft/spiele.json`; `scripts/site-games.py` schreibt sie in die Seiten, `tests/test_site_games.py` prüft das.
   Aufgenommen ist nur, was auf unseren Macs lief (KOMPATIBILITAET-0.4, LAEUFT, Start-Evidenz).
 - [ ] (Release) Bei jedem neu geprüften Spiel: Eintrag in `spiele.json`, dann das Skript. `mac` nennt die Chips, auf denen es lief, `fps` nur eine Bildrate aus dem Spiel selbst, `controller` nur, wo damit gespielt wurde.
-- [ ] **Die Liste als Zeilen statt als gemalte Cover** (`claude/seite-spieleliste`, 30.12.): Suche, Filter für Weg, Store und Controller, Sortieren nach Name oder Datum, je Zeile Ergebnis, Bildrate, Store, Weg, Chip
-      und Monat. Dieselbe Datei schreibt die Tabelle im README und die Zeilen auf der Startseite. Thomas wählt zwischen ihr und echten Covern; bis dahin nur Vorschau.
+- [x] **Die Liste als Zeilen statt als gemalte Cover** (`claude/seite-spieleliste`, 30.12.): Suche, Filter für Weg, Store und Controller, Sortieren nach Name oder Datum, je Zeile Ergebnis, Bildrate, Store, Weg, Chip
+      und Monat. Dieselbe Datei schreibt die Tabelle im README und die Zeilen auf der Startseite. Thomas hat sie am 30.12. gewählt, ohne Cover.
       - Berichtigt: God of War lief mit dem TAA des Spiels („Balanced“), nicht mit MetalFX. Die Fußzeile sagte, die Cover seien in den Screenshots ausgeblendet; seit 0.4.0 sind sie zu sehen.
       - Beim Zusammenführen mit 0.5: `scripts/spieleliste.py` liest aus `spiele.json` noch keinen Chip, der steht jetzt darin.
 - [ ] (Release) Palworld, 7 Days to Die und Deadlock fehlen, bis sie auf der heutigen Engine geprüft sind; Dead Island 2, bis die
