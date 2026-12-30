@@ -260,6 +260,64 @@ Zwischenstände betreffen, sind zu Gruppen gefasst.
 5. **Einrichtung:** Die Einrichtung löscht nichts außer ihrem Installer und Steams Browser-Zwischenspeicher vor der ersten
    Anmeldung. Ein vorhandenes Prefix wird weiterverwendet. Der Umzug vom alten Namen verschiebt nur. Offen: Befund 13.
 
+## Nachtrag vom 30.12.: der Cloud-Abgleich, nachgestellt (`claude/spielstand-cloud-05`)
+
+gogdl 1.4.0 und legendary 0.21.1 liefen unverändert aus ihrem Quelltext, mit den Argumenten von 0.4.0, gegen einen eigenen Server auf 127.0.0.1, ohne Verbindung nach draußen. „Verlust“ heißt: Ein Stand ist in der Cloud nicht mehr da oder nicht mehr der,
+den der nächste Rechner bekommt.
+
+| Fall | GOG, wie 0.4.0 | Epic, wie 0.4.0 |
+|---|---|---|
+| Neu installiert, erster Start ohne Netz, dann gespielt | **Verlust** nach der zweiten Runde: gogdl löscht in der Cloud, was hier fehlt. Steht vom früheren Spielen noch eine Abgleichszeit da, schon nach der ersten | **Verlust**: Zehn Minuten gelten als neuer als vierzig Stunden |
+| Mac leer, Cloud voll, mit Netz | in Ordnung | in Ordnung; liegen die Stände im Spielordner, **Verlust** auch mit Netz, weil die frisch geladenen Spieldateien jünger sind |
+| Beide geändert | Erst ein Konflikt, nach der nächsten Runde **Verlust** des anderen Stands | **Verlust** einer Seite, das jüngere Datum gewinnt |
+| Cloud neuer | geholt, aber eine Datei, die es nur hier gibt, wird gelöscht | geholt |
+| Mac neuer | hochgeladen, aber eine Datei, die es nur dort gibt, wird gelöscht | hochgeladen, eine Runde unter einer Minute nicht |
+| Uhr des Macs geht vor oder nach | **Verlust**: Der Stand vom PC wird nicht gesehen und überschrieben, oder die eigene Runde geht nie hoch | **Verlust** der eigenen Runde |
+| Abbruch oder Fehler beim Übertragen | Gilt als erledigt; beim nächsten Mal wird gelöscht, was nicht ankam | halbe Stände auf dem Mac, die danach hochgehen; ein leerer Ordner |
+| Letzter Abgleich fehlt oder stammt von woanders | wie der erste Fall | kennt keinen |
+
+Bei Epic bleiben ältere Stände in der Cloud liegen, sie kommen nur nicht mehr von selbst. Bei GOG sind sie weg.
+
+Die Regel danach steht in `docs/TODO.md` und in `CloudSaveSync.swift`. Sie weicht vom ersten Vorschlag („nur hochladen, wenn vorher geholt“) in einem Punkt ab: Ob etwas geholt wurde, sagt nicht genug, denn der PC kann während der Runde
+hochladen, und nach einem Abbruch weiß niemand, was ankam. Verglichen wird deshalb vor jedem Hochladen der gemerkte Inhalt.
+
+### Gegenprüfung (30.12.): was die erste Fassung noch offen ließ
+
+Ein zweiter Prüfer suchte Abläufe bis zum Schaden. Die Fälle sind feste Prüfungen in `tests/CloudSyncTest/found.swift`, rot mit der ersten Fassung (`1dec2f7e`) und jetzt grün, mit den nachgebauten und mit den echten Programmen.
+
+| Fall | Was geschah | Jetzt |
+|---|---|---|
+| GOG: Windows-Version gespielt, dann die Mac-Version | Der Merker hing am Spiel: 41 Stunden in der Cloud ersetzt durch 10 Minuten, ohne Kopie | Ein Merker je Ordner, auch bei Epic und nach einem neuen Wine-Prefix |
+| GOG: einmal fälschlich „nichts da“ (404) | gogdl lud schon beim Nachsehen alles hoch | Nachsehen mit leerem Ordner; der Ordner zum Hochladen enthält die ganze Cloud |
+| Epic: ein Teil eines Stands kommt nicht an | „gesichert“, obwohl niemand ihn holen kann | gesichert erst, wenn er vollständig zurückkam |
+| Start abgebrochen und neu, das Holen dauert an | Der geholte Stand kam unter das laufende Spiel und wurde überschrieben | Nach dem Start kommt nichts mehr in den Ordner |
+| Umzug, Sommerzeit, Stände aus 0.4.0, Ende mitten im Holen, früher gesendeter Inhalt | Konflikt für immer, nichts ging mehr hoch | erkannt, der Abgleich geht weiter |
+| Spielordner von Hand gelöscht, neu geladen | ein mitgelieferter Stand ersetzte den der Cloud | der aus der Cloud kommt, solange niemand gespielt hat |
+| Nightforge beim Ende nicht da | ging nie hoch, Starts meldeten „gesichert“ | geht beim nächsten Öffnen oder Start hoch |
+| Ordner anders großgeschrieben, zu viele Dateien, zwei Speicherordner | dauernd „fehlgeschlagen“, Stille, ein halber Stand | geht hoch; eigener Satz; alle Ordner oder keiner |
+
+**0.4.0** verliert im ersten Fall den Stand der Cloud, wenn im Ordner der Mac-Version schon ein älterer liegt (ein Zeitpunkt je Spiel, nicht je Version); ist der Ordner leer, holt es richtig. Im dritten Fall meldet 0.4.0 den halben Stand als
+gesichert; auf einem anderen Rechner kommt er dann nicht oder nur zum Teil an. Beides mit den echten Programmen und den Argumenten von 0.4.0 nachgestellt.
+
+Gelaufen am 30.12.: `scripts/run-tests.sh` (207 Reihen grün), `tests/CloudSyncTest/probe.sh` mit gogdl 1.4.0 und legendary 0.21.1, dazu die Abläufe des Prüfers noch einmal ganz, an die neuen Aufrufe angepasst.
+
+### Zweite Gegenprüfung (30.12.): was `106f50cc` noch offen ließ
+
+Der Prüfer fuhr alle alten Fälle und 13.000 zufällige Abläufe ohne Verlust auf dem Mac. Diese Fälle blieben; jeder ist jetzt eine feste Prüfung, rot mit `106f50cc`.
+
+| Fall | Was geschah | Jetzt |
+|---|---|---|
+| GOG: die Mac-Fassung hat keine Cloud, dann die Windows-Fassung | „keine Cloud“ galt für das Spiel: Der erste Start fragte nicht nach dem Stand | gemerkt je Fassung |
+| Ein Update des Spiels ersetzt eine Datei im Speicherordner | Sie galt als gespielt und ging über den Stand der Cloud, ohne Kopie | Kopie vor dem Update; was beim Update geschrieben wurde, weicht dem Stand der Cloud |
+| 0.4.0 hatte eine Runde nicht hochgeladen | Konflikt ohne Ende, auch wenn niemand sonst spielte | geht hoch, wenn eine Kopie aus 0.4.0 den Stand der Cloud enthält; der liegt dann auch in `Backups/` |
+| Das Spiel legt seinen Speicherordner neu an, und Nightforge ist beim Ende nicht da | Konflikt ohne Ende | War die Runde offen, gilt es als Werk des Spiels; der Merker bleibt. Ersetzt der neue Stand bei GOG einen in der Cloud, liegt der vorher in `Backups/`: Es kann auch der Spieler gewesen sein, der von vorn beginnt |
+| GOG: Stände fehlen in der Cloud, andere liegen noch dort | „gesichert“, obwohl sie nur noch auf dem Mac lagen | gehen wieder hoch |
+| GOG: „nichts da“ an zwei Tagen, beide Male falsch | Der Stand vom PC wurde ersetzt | zweimal nachsehen, bevor es gilt |
+| GOG: eine Datei kommt an, eine andere lässt sich nicht bestätigen | Beide Vermerke gingen verloren, danach ein Konflikt | nur der bestätigte geht |
+| Epic: ein Stand, der nicht später ist als der letzte in der Cloud | Er bekam einen Namen bis zu einer Stunde in der Zukunft; eine Runde danach am PC mit legendary allein galt als älter | höchstens gut zwei Minuten über dem letzten |
+| Epic: ein Stand kommt zwischen Liste und Holen an | Konflikt mit dem Stand, der gerade geholt wurde | von vorn, mit neuer Liste |
+| Epic: eine leere Datei vom ersten Start ohne Netz | Konflikt, der Stand kam nicht | steht dem Holen nicht im Weg |
+
 ## Richtungsfragen
 
 1. **Entfernen und Stände im Spielordner.** Drei Wege, auch zusammen: (a) ein Satz in der Frage, etwa „Spielstände, die das Spiel

@@ -6691,8 +6691,45 @@ Alles, was nach den sieben Audits dazukam, von drei frischen Prüfern gelesen: 2
 - [ ] (ansehen) In einem Spiel zweimal das Menü für ein paar Sekunden öffnen, danach neu starten: Die Bildgrenze bleibt, wo sie war (C2).
 - [ ] (ansehen) Ein Spiel starten, während der Fernseher noch auf sein neues Bild umstellt: kein zweiter Bildwechsel unter dem Spiel (A1).
 - [ ] (später) Spiel nach ⌘Tab im Hintergrund: Zeichnet es dort kaum, könnte es als zu langsam gelten. Vor dem ersten Profil mit `whenSlow` ansehen.
-- [ ] (später) GOG: gogdl löscht beim Hochladen in der Cloud auch, was auf dem Mac fehlt. Neu installiert, erster Start ohne Netz, eine Runde gespielt, und ältere Stände in der Cloud
-      könnten gehen. Aus `saves.py` gelesen, nicht ausprobiert. Mit dem Cloud-Konflikt bauen (nächster Abschnitt).
+- [x] GOG: gogdl löscht beim Hochladen in der Cloud auch, was auf dem Mac fehlt. Bestätigt und behoben am 30.12. (`claude/spielstand-cloud-05`, nächster Abschnitt).
+
+## Cloud-Abgleich bei GOG und Epic verliert keine Stände mehr (30.12., `claude/spielstand-cloud-05`)
+
+Nachgestellt mit den unveränderten Programmen aus dem Quelltext (gogdl 1.4.0, legendary 0.21.1) gegen einen eigenen Server auf 127.0.0.1. Der Verdacht stimmt, und er war nicht der einzige Weg
+(`docs/AUDIT-0.4-DATEIEN.md`, Nachtrag vom 30.12.). 0.4.0 ist betroffen.
+
+**Die Regel (`CloudSaveRecord`).** Nightforge merkt sich je Spielstandordner, was dieser Mac und die Cloud zuletzt gemeinsam hatten, nach Inhalt, nie nach der Uhr. Der Merker gilt nur für diesen Ordner: Die Windows- und die Mac-Version haben je
+einen, ein neu angelegter Ordner fängt von vorn an (nicht, wenn das Spiel ihn in einer offenen Runde selbst neu anlegt), ein Umzug nimmt ihn mit. Ein Stand ersetzt einen anderen nur, wenn der andere der gemerkte ist. Auf beiden Seiten geändert oder nichts gemerkt und verschieden: Nichts bewegt sich, die Cloud bleibt,
+der Stand dieses Macs liegt in `Backups/`. Was auf einer Seite fehlt, wird auf der anderen nie gelöscht. Was ein Holen ersetzt, liegt vorher in `Backups/`; klappt das nicht, wird nichts geholt. Läuft das Spiel, kommt nichts mehr in seinen Ordner.
+
+- [x] GOG (`GOGCloudSaves.swift`): gogdl bekommt den Ordner des Spiels nie. Nachgesehen wird mit einem leeren Ordner und einem Namen, den es in der Cloud nicht gibt: Dabei kann nichts hochgehen, auch wenn GOG fälschlich „nichts da“ (404) sagt.
+      Geholt wird in einen leeren Ordner, hochgeladen aus einem eigens gefüllten, in dem jede Datei der Cloud mit ihrem Inhalt liegt. Danach holt Nightforge den Stand noch einmal und vergleicht; erst dann gilt er als angekommen.
+      War die Cloud gefüllt und ist plötzlich leer, bewegt sich einen Tag lang nichts.
+- [x] Epic (`EpicCloudSaves.swift`): entschieden wird nach Epics Liste der Stände, nicht nach dem Datum der neuesten Datei. legendary arbeitet in einem eigenen Ordner; ein geholter Stand kommt erst an seinen Platz, wenn er vollständig ist, und ein
+      gesendeter gilt erst als gesichert, wenn er vollständig zurückkam. Fehlt ein Teil, geht er gleich noch einmal hoch.
+- [x] **Gegenprüfung vom 30.12.:** weitere Abläufe, die Stände verloren oder den Abgleich für immer anhielten, behoben: Wechsel zwischen Windows- und Mac-Version, eine falsche leere Liste, halbe Stände bei Epic, ein Holen, das länger dauert
+      als der Start wartet, Umzug, Stände aus 0.4.0 im Spielordner, Sommerzeit, Ende mitten im Holen, von Hand gelöschte Spiele mit mitgelieferten Ständen, andere Großschreibung, zu viele Dateien, zwei Speicherordner.
+- [x] **Zweite Gegenprüfung vom 30.12.:** zehn Lücken geschlossen (Tabelle im Audit). Ein Update des Spiels legt vorher eine Kopie der Stände an, die im Spielordner liegen, und was es dort ersetzt, geht nicht hoch. Fehlt für die Kopie der Platz, fällt
+      das Update aus wie bei zu wenig Platz für das Update selbst. Lässt sich der Ordner aus einem anderen Grund nicht kopieren (zu groß, nicht lesbar), läuft das Update mit einer Zeile in `wine.log`: Sonst bekäme das Spiel nie wieder eins.
+- [x] Runden, deren Ende Nightforge nicht sah (Einstellung „Beenden“, Absturz, Mac aus, kein Netz), gehen beim nächsten Öffnen oder Start hoch, nach derselben Regel. Ein Start wartet deshalb nicht länger: Der Stand geht neben dem Spiel hoch. Ohne Netz geöffnet heißt es nicht mehr „keine Cloud“.
+- [x] Kosten: GOG vor einem Start ein Aufruf von gogdl wie bisher, bei Neuem in der Cloud einer mehr, der alles holt. Nach einer Runde mit Änderungen Nachsehen, Hochladen und einmal alles zurückholen. Epic: vor einem Start `list-saves`, bei Neuem ein
+      Holen; nach einer Runde Liste, Hochladen, Liste, einmal zurückholen. Ohne Änderung bleibt es bei einem Aufruf.
+      Gegen den eigenen Server (20 Dateien zu 250 KB): Start wie bisher (GOG 0,1 s, Epic 0,2 s), Runde mit Änderung GOG 0,3 statt 0,1 s, Epic 1,1 statt 0,6 s. Mit einem echten Konto nicht gemessen.
+- [x] Stände im Spielordner (Epic): Es zählen und sichern nur die Dateien, die Epics Listen nennen (`SaveFilter`), wie groß das Spiel auch ist.
+- [x] Ein Konflikt hat einen eigenen Satz. Das Blatt kommt dafür einmal, danach die Zeile „Zwei verschiedene Spielstände“, bis beide Seiten wieder gleich waren.
+- [x] Prüfungen: `tests/CloudSyncTest` (gut 70 Fälle; dazu zufällige Reihenfolgen mit Neuinstallation, Umzug, falscher Uhr, Netzausfall, falschen Antworten und Abbruch: Kein Stand verschwindet, und jeder Konflikt hat einen Grund). `probe.sh` dort fährt
+      dieselben Fälle mit den echten Programmen; vor jeder neuen Fassung von gogdl oder legendary laufen lassen.
+- [ ] (entscheiden) Das Blatt zum Wählen: `docs/ENTWURF-SPIELSTAND-KONFLIKT.md`, zwei Varianten. Bis es da ist, bleibt ein Konflikt stehen: Beide Stände sind sicher, aber es geht nichts mehr hoch.
+- [ ] (ansehen) Ein echtes GOG- und ein echtes Epic-Spiel: Live-Runde O in `docs/LIVETEST-0.4.md`.
+- Grenzen: Wer von 0.4.0 kommt und eine nicht hochgeladene Runde hat, sieht nur noch dann einen Konflikt, wenn keine Kopie aus 0.4.0 den Stand der Cloud enthält: nach der allerersten Runde auf diesem Mac, oder wenn das Spiel seit der Kopie neu
+  geladen oder umgezogen wurde. In der Cloud wird nie etwas gelöscht, bei Spielen mit wechselnden Dateinamen wächst sie also. Bei GOG geht auch wieder hoch, was am PC gelöscht wurde und hier noch liegt: Ein dort gelöschter Speicherplatz kommt
+  zurück. Ersetzt ein Update eine Datei, während eine andere aus einer nicht hochgeladenen Runde daliegt, ist das ein Konflikt. Bricht ein Update ab und wird das Spiel danach an Nightforge vorbei gespielt, holt der nächste Start den Stand der
+  Cloud; der gespielte liegt in `Backups/`. Löscht jemand den Speicherordner von Hand, während eine Runde offen ist (Nightforge war beim Ende nicht da), und beginnt er an Nightforge vorbei neu, gilt der neue Ordner als der des Spiels: Der neue
+  Stand geht hoch. Der alte liegt bei GOG vorher in `Backups/`, sonst geht nichts hoch; bei Epic bleibt er als eigener Stand in der Cloud, denn legendary löscht dort nur mit `clean-saves`, und das ruft Nightforge nie auf. Endet Nightforge bei
+  Epic genau zwischen Einsetzen und Vermerk, und spielt gleich danach ein anderer Rechner, bleibt ein Konflikt. Kommt bei GOG ein Stand vom PC genau zwischen Nachsehen und Hochladen an, und sagt GOG im selben Augenblick fälschlich „nichts da“,
+  ersetzt gogdl ihn. Ordner über 1 GB oder 10.000 Dateien gleicht Nightforge nicht ab und sagt es. Nach einem Kontowechsel mit leerer Cloud gehen die Stände dieses Macs in das neue Konto. Laden zwei Rechner im selben Augenblick hoch, meldet der
+  eine einen Konflikt, und der andere kann beim nächsten Start dessen Stand bekommen; der eigene liegt dann in `Backups/`. Liegt bei Epic ein halber Stand eines anderen Rechners auf Ständen, die dieser Mac nie hatte, heißt es „noch nicht
+  gesichert“, bis dort wieder ein ganzer liegt. Zwei Dateien in GOGs Cloud, die sich nur in der Großschreibung unterscheiden, gleicht Nightforge nicht ab.
 
 ## Audit 0.4: Dateien, Entfernen, Laufwerke, Spielstände (24.12., `docs/AUDIT-0.4-DATEIEN.md`)
 

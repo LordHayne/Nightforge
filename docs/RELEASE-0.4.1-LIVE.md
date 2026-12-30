@@ -24,7 +24,7 @@ Voraussetzung: Testbau von `claude/release-041` eingespielt, Netzteil und Laufwe
 3. **Just Cause 4 in der Spielwelt (10 min):** einmal mit DXMT 0.80, einmal mit 0.81. Fehlen Flächen an Boden, Wasser oder Felsen? Davon hängt ab, ob 0.81 in 0.4.1 kommt.
 4. **Versionstext lesen:** `docs/release-notes/v0.4.1.md`.
 
-## C. Cloud-Spielstände mit den echten Stores (gut 25 Minuten, vor dem Release)
+## C. Cloud-Spielstände mit den echten Stores (gut 30 Minuten, vor dem Release)
 
 Nur mit je einem GOG- und einem Epic-Spiel, das **noch nie gespielt** wurde und für das in der Cloud nichts liegt. Nie mit einem Spiel, an dessen Stand etwas liegt.
 Der Datenordner ist `~/Library/Application Support/Nightforge`. Zuerst `Backups/` ansehen.
@@ -34,5 +34,7 @@ Der Datenordner ist `~/Library/Application Support/Nightforge`. Zuerst `Backups/
 2. **Erster Start ohne Netz (GOG):** Spiel entfernen, den Spielstandordner (`folder` in `GOG/cloud.json`) umbenennen, nicht löschen. Neu laden, WLAN aus, neu anfangen, speichern, beenden. WLAN an, noch eine
    kurze Runde. Es heißt „Auf diesem Mac und bei GOG liegen verschiedene Spielstände. Beide bleiben, wie sie sind.“, in `Backups/` liegt der Stand dieses Macs.
 3. **Die Cloud ist noch da:** Nightforge beenden, den Spielstandordner wieder umbenennen, mit Netz starten. Im Spiel ist der Stand aus Schritt 1.
+4. **Nightforge ist beim Ende nicht da (Epic, 3 min):** Spiel starten, Nightforge beenden, weiterspielen, speichern, Spiel beenden. Nightforge öffnen und eine Minute warten: In `Epic/cloud.json` steht beim Spiel
+   `open` auf `false`. Danach ein Start: kein Konflikt.
 
 **Rot, sofort aufhören:** Der Stand aus Schritt 1 ist in Schritt 3 nicht da. Er liegt dann noch im umbenannten Ordner.
