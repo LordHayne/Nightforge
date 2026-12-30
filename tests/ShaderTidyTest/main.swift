@@ -515,6 +515,18 @@ struct ShaderTidyTest {
         let list = world.places.steamRoot.appendingPathComponent("steamapps/libraryfolders.vdf")
         write(list, Data("\"libraryfol".utf8))
         stays("Steam's list is cut off")
+        // Cut off anywhere, the library with the game may be the part that is missing.
+        write(second.appendingPathComponent("appmanifest_1.acf"))
+        world.writeLibraries()
+        let whole = (try? Data(contentsOf: list)) ?? Data()
+        let ends = whole.indices.filter { whole[$0] == UInt8(ascii: "\n") || whole[$0] == UInt8(ascii: "}") }
+        for end in ends {
+            write(list, whole.prefix(upTo: end))
+            world.round()
+            world.round(after: 5)
+        }
+        check(ends.count > 10 && caches.allSatisfy(exists), "Steam's list is cut off before the library the game moved to")
+        try? fm.removeItem(at: second.appendingPathComponent("appmanifest_1.acf"))
         try? fm.removeItem(at: list)
         stays("Steam's list isn't there")
 

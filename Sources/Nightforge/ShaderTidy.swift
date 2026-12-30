@@ -245,7 +245,9 @@ enum ShaderTidy {
     /// a drive that isn't plugged in is asked by Steam's list of its games, any other by its own folder.
     private static func steamMayHold(_ appID: Int, folder: String, places: Places) -> Bool {
         let list = places.steamRoot.appendingPathComponent("steamapps/libraryfolders.vdf")
-        let entries = (VDF.parse(contentsOf: list)?["libraryfolders"]?.object ?? [:]).filter { Int($0.key) != nil }
+        // Whole or not at all: cut off, `parse` gives the libraries before the cut, and the game may be in one after it.
+        guard let text = (try? Data(contentsOf: list)).map({ String(decoding: $0, as: UTF8.self) }), VDF.nodes(text) != nil else { return true }
+        let entries = (VDF.parse(text)?["libraryfolders"]?.object ?? [:]).filter { Int($0.key) != nil }
         guard !entries.isEmpty else { return true }
         return entries.values.contains { entry in
             guard let path = entry["path"]?.string ?? entry.string else { return true }
