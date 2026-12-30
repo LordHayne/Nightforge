@@ -1,5 +1,37 @@
 {
  "currentBuilds": {
+  "Apple M5 Pro · macOS 27.2": {
+   "built": "2026-12-12T22:52:14Z",
+   "engine": [
+    "winecx@4.7.3",
+    "d3dmetal@apple-3.0",
+    "dxvk-macos@1.10.3-20230507",
+    "enginefix@4.7.3-4",
+    "gamepad@4.7.3-15",
+    "graphics@11.18-dxmt0.80-17",
+    "moltenvk@1.4.2"
+   ],
+   "mac": "Apple M5 Pro · macOS 27.2",
+   "nightforge": "0.3.7",
+   "since": "2026-12-12T22:55:51Z",
+   "sinceFrom": "firstStart"
+  },
+  "Apple M5 Pro · macOS 27.3": {
+   "built": "2026-12-29T22:43:13Z",
+   "engine": [
+    "winecx@4.7.3",
+    "d3dmetal@apple-3.0",
+    "dxvk-macos@1.10.3-20230507",
+    "enginefix@4.7.3-20",
+    "gamepad@4.7.3-38",
+    "graphics@11.18-dxmt0.80-23",
+    "moltenvk@1.4.2"
+   ],
+   "mac": "Apple M5 Pro · macOS 27.3",
+   "nightforge": "0.4.0",
+   "since": "2026-12-30T02:51:17Z",
+   "sinceFrom": "firstRun"
+  },
   "Apple M5 · macOS 27.0": {
    "built": "2026-11-15T19:32:18Z",
    "engine": [
@@ -17,8 +49,3119 @@
    "sinceFrom": "firstRun"
   }
  },
- "dataUntil": "2026-11-15T20:30:01Z",
+ "dataUntil": "2026-12-30T05:52:33Z",
  "entries": [
+  {
+   "antiCheat": false,
+   "confirmed": {
+    "at": "2026-11-21T23:00:36Z",
+    "basis": "worked",
+    "built": "2026-11-21T22:08:45Z",
+    "engine": "winecx@4.7.3",
+    "failedSince": 0,
+    "nightforge": "0.3.3",
+    "parts": [
+     "winecx@4.7.3",
+     "d3dmetal@3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-4",
+     "gamepad@4.7.3-15",
+     "graphics@11.18-dxmt0.80-17",
+     "moltenvk@1.4.2"
+    ],
+    "starts": 4,
+    "way": "d3dmetal",
+    "ways": 1
+   },
+   "crashedAfterPicture": null,
+   "evidence": {
+    "failed": 0,
+    "gaveUp": false,
+    "last": "2026-12-08T13:25:53Z",
+    "starts": 26,
+    "ways": [
+     "d3dmetal"
+    ]
+   },
+   "gameEngine": {
+    "engine": "unreal",
+    "version": "5.0"
+   },
+   "gameTest": null,
+   "kept": null,
+   "key": "steam.3132990",
+   "level": "laeuft",
+   "mac": "Apple M5 Pro · macOS 27.2",
+   "measured": null,
+   "name": "Black Myth: Wukong Benchmark Tool",
+   "nameFrom": "report",
+   "noPictureSince": null,
+   "notes": [
+    "profiled"
+   ],
+   "onCurrentBuild": null,
+   "platform": "windows",
+   "played": null,
+   "seen": null,
+   "store": "steam",
+   "storeID": "3132990",
+   "way": "d3dmetal",
+   "withdrawn": null
+  },
+  {
+   "antiCheat": false,
+   "confirmed": {
+    "at": "2026-12-12T23:07:26Z",
+    "basis": "known",
+    "built": "2026-12-12T22:52:14Z",
+    "engine": "winecx@4.7.3",
+    "failedSince": 0,
+    "nightforge": "0.3.7",
+    "parts": [
+     "winecx@4.7.3",
+     "d3dmetal@apple-3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-4",
+     "gamepad@4.7.3-15",
+     "graphics@11.18-dxmt0.80-17",
+     "moltenvk@1.4.2"
+    ],
+    "starts": null,
+    "way": "d3dmetal",
+    "ways": null
+   },
+   "crashedAfterPicture": null,
+   "evidence": {
+    "failed": 0,
+    "gaveUp": false,
+    "last": "2026-12-12T23:09:30Z",
+    "starts": 2,
+    "ways": [
+     "d3dmetal"
+    ]
+   },
+   "gameEngine": {
+    "engine": "unreal",
+    "version": "4.25"
+   },
+   "gameTest": null,
+   "kept": null,
+   "key": "epic.Crow",
+   "level": "laeuft",
+   "mac": "Apple M5 Pro · macOS 27.2",
+   "measured": null,
+   "name": "Dead Island 2",
+   "nameFrom": "report",
+   "noPictureSince": null,
+   "notes": [],
+   "onCurrentBuild": {
+    "at": "2026-12-12T23:07:26Z",
+    "by": "evidence",
+    "picture": true
+   },
+   "platform": "windows",
+   "played": null,
+   "seen": null,
+   "store": "epic",
+   "storeID": "Crow",
+   "way": "d3dmetal",
+   "withdrawn": null
+  },
+  {
+   "antiCheat": false,
+   "confirmed": {
+    "at": "2026-12-12T23:40:40Z",
+    "basis": "worked",
+    "built": "2026-12-12T22:52:14Z",
+    "engine": "winecx@4.7.3",
+    "failedSince": 0,
+    "nightforge": "0.3.7",
+    "parts": [
+     "winecx@4.7.3",
+     "d3dmetal@apple-3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-4",
+     "gamepad@4.7.3-15",
+     "graphics@11.18-dxmt0.80-17",
+     "moltenvk@1.4.2"
+    ],
+    "starts": 1,
+    "way": "d3dmetal",
+    "ways": 1
+   },
+   "crashedAfterPicture": null,
+   "evidence": {
+    "failed": 0,
+    "gaveUp": false,
+    "last": "2026-12-12T23:40:40Z",
+    "starts": 1,
+    "ways": [
+     "d3dmetal"
+    ]
+   },
+   "gameEngine": {
+    "engine": "unreal",
+    "version": "4.27"
+   },
+   "gameTest": null,
+   "kept": null,
+   "key": "epic.9d943a160fa841859ac5c1f233789fcb",
+   "level": "laeuft",
+   "mac": "Apple M5 Pro · macOS 27.2",
+   "measured": null,
+   "name": "Deliver Us Mars",
+   "nameFrom": "report",
+   "noPictureSince": null,
+   "notes": [],
+   "onCurrentBuild": {
+    "at": "2026-12-12T23:37:38Z",
+    "by": "evidence",
+    "picture": true
+   },
+   "platform": "windows",
+   "played": null,
+   "seen": null,
+   "store": "epic",
+   "storeID": "9d943a160fa841859ac5c1f233789fcb",
+   "way": "d3dmetal",
+   "withdrawn": null
+  },
+  {
+   "antiCheat": false,
+   "confirmed": {
+    "at": "2026-11-23T18:24:22Z",
+    "basis": "worked",
+    "built": "2026-11-23T12:28:44Z",
+    "engine": "winecx@4.7.3",
+    "failedSince": 0,
+    "nightforge": "0.3.4",
+    "parts": [
+     "winecx@4.7.3",
+     "d3dmetal@3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-4",
+     "gamepad@4.7.3-15",
+     "graphics@11.18-dxmt0.80-17",
+     "moltenvk@1.4.2"
+    ],
+    "starts": 1,
+    "way": "dxmt",
+    "ways": 1
+   },
+   "crashedAfterPicture": null,
+   "evidence": {
+    "failed": 0,
+    "gaveUp": false,
+    "last": "2026-12-08T12:43:22Z",
+    "starts": 6,
+    "ways": [
+     "dxmt"
+    ]
+   },
+   "gameEngine": null,
+   "gameTest": null,
+   "kept": null,
+   "key": "epic.b2e00fc16632475782a7730d1bd7cb60",
+   "level": "laeuft",
+   "mac": "Apple M5 Pro · macOS 27.2",
+   "measured": null,
+   "name": "Frostpunk",
+   "nameFrom": "evidence",
+   "noPictureSince": null,
+   "notes": [],
+   "onCurrentBuild": null,
+   "platform": "windows",
+   "played": null,
+   "seen": null,
+   "store": "epic",
+   "storeID": "b2e00fc16632475782a7730d1bd7cb60",
+   "way": "dxmt",
+   "withdrawn": null
+  },
+  {
+   "antiCheat": false,
+   "confirmed": {
+    "at": "2026-12-08T12:33:55Z",
+    "basis": "worked",
+    "built": "2026-12-07T20:44:04Z",
+    "engine": "winecx@4.7.3",
+    "failedSince": 0,
+    "nightforge": "0.3.6",
+    "parts": [
+     "winecx@4.7.3",
+     "d3dmetal@3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-4",
+     "gamepad@4.7.3-15",
+     "graphics@11.18-dxmt0.80-17",
+     "moltenvk@1.4.2"
+    ],
+    "starts": 2,
+    "way": "dxmt",
+    "ways": 2
+   },
+   "crashedAfterPicture": null,
+   "evidence": {
+    "failed": 0,
+    "gaveUp": false,
+    "last": "2026-12-08T12:39:36Z",
+    "starts": 4,
+    "ways": [
+     "d3dmetal",
+     "dxmt"
+    ]
+   },
+   "gameEngine": {
+    "engine": "unity",
+    "version": "2019.4"
+   },
+   "gameTest": null,
+   "kept": null,
+   "key": "steam.493520",
+   "level": "laeuft",
+   "mac": "Apple M5 Pro · macOS 27.2",
+   "measured": null,
+   "name": "GTFO",
+   "nameFrom": "evidence",
+   "noPictureSince": null,
+   "notes": [
+    "profiled"
+   ],
+   "onCurrentBuild": null,
+   "platform": "windows",
+   "played": null,
+   "seen": null,
+   "store": "steam",
+   "storeID": "493520",
+   "way": "dxmt",
+   "withdrawn": null
+  },
+  {
+   "antiCheat": false,
+   "confirmed": {
+    "at": "2026-12-06T10:35:46Z",
+    "basis": "worked",
+    "built": "2026-12-01T17:07:20Z",
+    "engine": "winecx@4.7.3",
+    "failedSince": 0,
+    "nightforge": "0.3.6",
+    "parts": [
+     "winecx@4.7.3",
+     "d3dmetal@3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-4",
+     "gamepad@4.7.3-15",
+     "graphics@11.18-dxmt0.80-17",
+     "moltenvk@1.4.2"
+    ],
+    "starts": 1,
+    "way": "dxmt -force-d3d11",
+    "ways": 1
+   },
+   "crashedAfterPicture": null,
+   "evidence": {
+    "failed": 0,
+    "gaveUp": false,
+    "last": "2026-12-06T10:44:59Z",
+    "starts": 2,
+    "ways": [
+     "dxmt -force-d3d11"
+    ]
+   },
+   "gameEngine": {
+    "engine": "unity",
+    "version": "6000.0"
+   },
+   "gameTest": null,
+   "kept": null,
+   "key": "steam.2421750",
+   "level": "laeuft",
+   "mac": "Apple M5 Pro · macOS 27.2",
+   "measured": null,
+   "name": "Gunman Contracts - Stand Alone",
+   "nameFrom": "report",
+   "noPictureSince": null,
+   "notes": [],
+   "onCurrentBuild": null,
+   "platform": "windows",
+   "played": null,
+   "seen": null,
+   "store": "steam",
+   "storeID": "2421750",
+   "way": "dxmt -force-d3d11",
+   "withdrawn": null
+  },
+  {
+   "antiCheat": false,
+   "confirmed": {
+    "at": "2026-12-12T23:56:44Z",
+    "basis": "worked",
+    "built": "2026-12-12T22:52:14Z",
+    "engine": "winecx@4.7.3",
+    "failedSince": 0,
+    "nightforge": "0.3.7",
+    "parts": [
+     "winecx@4.7.3",
+     "d3dmetal@apple-3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-4",
+     "gamepad@4.7.3-15",
+     "graphics@11.18-dxmt0.80-17",
+     "moltenvk@1.4.2"
+    ],
+    "starts": 1,
+    "way": "dxmt",
+    "ways": 1
+   },
+   "crashedAfterPicture": null,
+   "evidence": {
+    "failed": 0,
+    "gaveUp": false,
+    "last": "2026-12-12T23:56:44Z",
+    "starts": 1,
+    "ways": [
+     "dxmt"
+    ]
+   },
+   "gameEngine": null,
+   "gameTest": null,
+   "kept": null,
+   "key": "epic.Kakopo",
+   "level": "laeuft",
+   "mac": "Apple M5 Pro · macOS 27.2",
+   "measured": null,
+   "name": "Just Cause 4",
+   "nameFrom": "report",
+   "noPictureSince": null,
+   "notes": [],
+   "onCurrentBuild": {
+    "at": "2026-12-12T23:55:30Z",
+    "by": "evidence",
+    "picture": true
+   },
+   "platform": "windows",
+   "played": null,
+   "seen": null,
+   "store": "epic",
+   "storeID": "Kakopo",
+   "way": "dxmt",
+   "withdrawn": null
+  },
+  {
+   "antiCheat": false,
+   "confirmed": {
+    "at": "2026-11-21T23:16:01Z",
+    "basis": "worked",
+    "built": "2026-11-21T23:03:09Z",
+    "engine": "winecx@4.7.3",
+    "failedSince": 0,
+    "nightforge": "0.3.4",
+    "parts": [
+     "winecx@4.7.3",
+     "d3dmetal@3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-4",
+     "gamepad@4.7.3-15",
+     "graphics@11.18-dxmt0.80-17",
+     "moltenvk@1.4.2"
+    ],
+    "starts": 1,
+    "way": "dxmt",
+    "ways": 1
+   },
+   "crashedAfterPicture": null,
+   "evidence": {
+    "failed": 0,
+    "gaveUp": false,
+    "last": "2026-11-23T18:13:45Z",
+    "starts": 3,
+    "ways": [
+     "dxmt"
+    ]
+   },
+   "gameEngine": null,
+   "gameTest": null,
+   "kept": null,
+   "key": "steam.2357570",
+   "level": "laeuft",
+   "mac": "Apple M5 Pro · macOS 27.2",
+   "measured": null,
+   "name": "Overwatch®",
+   "nameFrom": "evidence",
+   "noPictureSince": null,
+   "notes": [
+    "profiled"
+   ],
+   "onCurrentBuild": null,
+   "platform": "windows",
+   "played": null,
+   "seen": null,
+   "store": "steam",
+   "storeID": "2357570",
+   "way": "dxmt",
+   "withdrawn": null
+  },
+  {
+   "antiCheat": false,
+   "confirmed": {
+    "at": "2026-11-21T22:28:07Z",
+    "basis": "worked",
+    "built": "2026-11-21T22:08:45Z",
+    "engine": "winecx@4.7.3",
+    "failedSince": 0,
+    "nightforge": "0.3.3",
+    "parts": [
+     "winecx@4.7.3",
+     "d3dmetal@3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-4",
+     "gamepad@4.7.3-15",
+     "graphics@11.18-dxmt0.80-17",
+     "moltenvk@1.4.2"
+    ],
+    "starts": 1,
+    "way": "dxmt",
+    "ways": 1
+   },
+   "crashedAfterPicture": null,
+   "evidence": {
+    "failed": 0,
+    "gaveUp": false,
+    "last": "2026-12-12T22:58:48Z",
+    "starts": 6,
+    "ways": [
+     "dxmt"
+    ]
+   },
+   "gameEngine": {
+    "engine": "unity",
+    "version": "6000.3"
+   },
+   "gameTest": null,
+   "kept": null,
+   "key": "steam.3907790",
+   "level": "laeuft",
+   "mac": "Apple M5 Pro · macOS 27.2",
+   "measured": null,
+   "name": "OxyRail",
+   "nameFrom": "report",
+   "noPictureSince": null,
+   "notes": [
+    "profiled"
+   ],
+   "onCurrentBuild": {
+    "at": "2026-12-12T22:55:51Z",
+    "by": "evidence",
+    "picture": true
+   },
+   "platform": "windows",
+   "played": null,
+   "seen": null,
+   "store": "steam",
+   "storeID": "3907790",
+   "way": "dxmt",
+   "withdrawn": null
+  },
+  {
+   "antiCheat": false,
+   "confirmed": null,
+   "crashedAfterPicture": null,
+   "evidence": {
+    "failed": 2,
+    "gaveUp": false,
+    "last": "2026-12-12T22:45:03Z",
+    "starts": 3,
+    "ways": [
+     "dxmt",
+     "dxvk",
+     "d3dmetal"
+    ]
+   },
+   "gameEngine": null,
+   "gameTest": null,
+   "kept": null,
+   "key": "steam.730",
+   "level": "startet",
+   "mac": "Apple M5 Pro · macOS 27.2",
+   "measured": null,
+   "name": "Counter-Strike 2",
+   "nameFrom": "evidence",
+   "noPictureSince": null,
+   "notes": [],
+   "onCurrentBuild": null,
+   "platform": "windows",
+   "played": null,
+   "seen": {
+    "at": "2026-12-12T22:45:03Z",
+    "by": "evidence"
+   },
+   "store": "steam",
+   "storeID": "730",
+   "way": "d3dmetal",
+   "withdrawn": null
+  },
+  {
+   "antiCheat": false,
+   "confirmed": null,
+   "crashedAfterPicture": null,
+   "evidence": {
+    "failed": 0,
+    "gaveUp": false,
+    "last": "2026-12-12T22:49:21Z",
+    "starts": 2,
+    "ways": [
+     "wined3d"
+    ]
+   },
+   "gameEngine": {
+    "engine": "unreal",
+    "version": "3"
+   },
+   "gameTest": null,
+   "kept": null,
+   "key": "epic.d2da64bd4c4e422da4b1a88041492a3a",
+   "level": "startet",
+   "mac": "Apple M5 Pro · macOS 27.2",
+   "measured": null,
+   "name": "Dishonored - Definitive Edition",
+   "nameFrom": "report",
+   "noPictureSince": null,
+   "notes": [],
+   "onCurrentBuild": null,
+   "platform": "windows",
+   "played": null,
+   "seen": {
+    "at": "2026-12-12T22:49:21Z",
+    "by": "evidence"
+   },
+   "store": "epic",
+   "storeID": "d2da64bd4c4e422da4b1a88041492a3a",
+   "way": "wined3d",
+   "withdrawn": null
+  },
+  {
+   "antiCheat": false,
+   "confirmed": null,
+   "crashedAfterPicture": null,
+   "evidence": {
+    "failed": 1,
+    "gaveUp": false,
+    "last": "2026-12-12T23:31:06Z",
+    "starts": 3,
+    "ways": [
+     "dxmt",
+     "dxvk"
+    ]
+   },
+   "gameEngine": null,
+   "gameTest": null,
+   "kept": null,
+   "key": "steam.220240",
+   "level": "kein-bild",
+   "mac": "Apple M5 Pro · macOS 27.2",
+   "measured": null,
+   "name": "Far Cry® 3",
+   "nameFrom": "report",
+   "noPictureSince": null,
+   "notes": [],
+   "onCurrentBuild": {
+    "at": "2026-12-12T23:30:35Z",
+    "by": "evidence",
+    "picture": false
+   },
+   "platform": "windows",
+   "played": null,
+   "seen": null,
+   "store": "steam",
+   "storeID": "220240",
+   "way": "dxvk",
+   "withdrawn": null
+  },
+  {
+   "antiCheat": false,
+   "confirmed": {
+    "at": "2026-12-30T03:07:35Z",
+    "basis": "worked",
+    "built": "2026-12-29T22:43:13Z",
+    "engine": "winecx@4.7.3",
+    "failedSince": 0,
+    "nightforge": "0.4.0",
+    "parts": [
+     "winecx@4.7.3",
+     "d3dmetal@apple-3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-20",
+     "gamepad@4.7.3-38",
+     "graphics@11.18-dxmt0.80-23",
+     "moltenvk@1.4.2"
+    ],
+    "starts": 4,
+    "way": "wined3d",
+    "ways": 1
+   },
+   "crashedAfterPicture": null,
+   "evidence": {
+    "failed": 0,
+    "gaveUp": false,
+    "last": "2026-12-30T03:07:35Z",
+    "starts": 4,
+    "ways": [
+     "wined3d"
+    ]
+   },
+   "gameEngine": null,
+   "gameTest": {
+    "last": "2026-12-30T03:04:34Z",
+    "lastOutcome": "picture",
+    "lastWays": [
+     "wined3d"
+    ],
+    "pictures": 4,
+    "runs": 4
+   },
+   "kept": null,
+   "key": "epic.Heron",
+   "level": "laeuft",
+   "mac": "Apple M5 Pro · macOS 27.3",
+   "measured": {
+    "at": "2026-12-30T03:04:34Z",
+    "built": "2026-12-29T22:43:13Z",
+    "displayMode": null,
+    "endedByItself": false,
+    "engine": [
+     "winecx@4.7.3",
+     "d3dmetal@apple-3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-20",
+     "gamepad@4.7.3-38",
+     "graphics@11.18-dxmt0.80-23",
+     "moltenvk@1.4.2"
+    ],
+    "fps": null,
+    "frameLimit": 0,
+    "frameLog": true,
+    "limitState": null,
+    "loadLow": true,
+    "lowPower": false,
+    "metalFX": false,
+    "nightforge": "0.4.0",
+    "noFrames": "wayReportsNone",
+    "notPublic": [
+     "noFps"
+    ],
+    "onBattery": false,
+    "playSeconds": 200,
+    "public": false,
+    "refreshRate": 120,
+    "reportFormat": 2,
+    "runsOn": "x86_64 under Rosetta",
+    "screen": "1512×982",
+    "secondsToPicture": 7.3,
+    "steady": false,
+    "swapchain": null,
+    "throttled": null,
+    "upscaledTo": null,
+    "way": "wined3d",
+    "window": "1512×982",
+    "wineFps": false
+   },
+   "name": "Alan Wake",
+   "nameFrom": "report",
+   "noPictureSince": null,
+   "notes": [],
+   "onCurrentBuild": {
+    "at": "2026-12-30T03:04:35Z",
+    "by": "evidence",
+    "picture": true
+   },
+   "platform": "windows",
+   "played": null,
+   "seen": null,
+   "store": "epic",
+   "storeID": "Heron",
+   "way": "wined3d",
+   "withdrawn": null
+  },
+  {
+   "antiCheat": false,
+   "confirmed": {
+    "at": "2026-12-21T02:44:37Z",
+    "basis": "known",
+    "built": "2026-12-20T19:04:47Z",
+    "engine": "winecx@4.7.3",
+    "failedSince": 0,
+    "nightforge": "0.3.7",
+    "parts": [
+     "winecx@4.7.3",
+     "d3dmetal@apple-3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-4",
+     "gamepad@4.7.3-15",
+     "graphics@11.18-dxmt0.80-17",
+     "moltenvk@1.4.2"
+    ],
+    "starts": null,
+    "way": "d3dmetal",
+    "ways": null
+   },
+   "crashedAfterPicture": null,
+   "evidence": {
+    "failed": 0,
+    "gaveUp": false,
+    "last": "2026-12-27T22:18:03Z",
+    "starts": 24,
+    "ways": [
+     "d3dmetal"
+    ]
+   },
+   "gameEngine": {
+    "engine": "unreal",
+    "version": "5.0"
+   },
+   "gameTest": {
+    "last": "2026-12-27T22:16:33Z",
+    "lastOutcome": "picture",
+    "lastWays": [
+     "d3dmetal"
+    ],
+    "pictures": 27,
+    "runs": 27
+   },
+   "kept": null,
+   "key": "steam.3132990",
+   "level": "laeuft",
+   "mac": "Apple M5 Pro · macOS 27.3",
+   "measured": {
+    "at": "2026-12-27T22:16:33Z",
+    "built": "2026-12-27T21:28:20Z",
+    "displayMode": null,
+    "endedByItself": false,
+    "engine": [
+     "winecx@4.7.3",
+     "d3dmetal@apple-3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-4",
+     "gamepad@4.7.3-15",
+     "graphics@11.18-dxmt0.80-17",
+     "moltenvk@1.4.2"
+    ],
+    "fps": {
+     "average": 58.6,
+     "gpuTime": 6.5,
+     "low": 55.9,
+     "onePercentLow": 60,
+     "periods": 5,
+     "seconds": 55,
+     "slowestFrame": 604.2,
+     "slowestTypical": 16.7,
+     "source": "metal-hud"
+    },
+    "frameLimit": 60,
+    "frameLog": true,
+    "limitState": "noneOnWay",
+    "loadLow": true,
+    "lowPower": false,
+    "metalFX": true,
+    "nightforge": "0.4.0",
+    "noFrames": null,
+    "notPublic": [
+     "firstMinutes"
+    ],
+    "onBattery": false,
+    "playSeconds": 60,
+    "public": false,
+    "refreshRate": 120,
+    "reportFormat": 2,
+    "runsOn": "x86_64 under Rosetta",
+    "screen": "1512×982",
+    "secondsToPicture": 18,
+    "steady": false,
+    "swapchain": null,
+    "throttled": null,
+    "upscaledTo": null,
+    "way": "d3dmetal",
+    "window": "1512×982",
+    "wineFps": false
+   },
+   "name": "Black Myth: Wukong Benchmark Tool",
+   "nameFrom": "report",
+   "noPictureSince": null,
+   "notes": [
+    "profiled"
+   ],
+   "onCurrentBuild": null,
+   "platform": "windows",
+   "played": null,
+   "seen": null,
+   "store": "steam",
+   "storeID": "3132990",
+   "way": "d3dmetal",
+   "withdrawn": null
+  },
+  {
+   "antiCheat": false,
+   "confirmed": {
+    "at": "2026-12-21T02:42:27Z",
+    "basis": "known",
+    "built": "2026-12-20T19:04:47Z",
+    "engine": "winecx@4.7.3",
+    "failedSince": 0,
+    "nightforge": "0.3.7",
+    "parts": [
+     "winecx@4.7.3",
+     "d3dmetal@apple-3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-4",
+     "gamepad@4.7.3-15",
+     "graphics@11.18-dxmt0.80-17",
+     "moltenvk@1.4.2"
+    ],
+    "starts": null,
+    "way": "d3dmetal",
+    "ways": null
+   },
+   "crashedAfterPicture": null,
+   "evidence": {
+    "failed": 0,
+    "gaveUp": false,
+    "last": "2026-12-27T22:22:35Z",
+    "starts": 8,
+    "ways": [
+     "d3dmetal"
+    ]
+   },
+   "gameEngine": {
+    "engine": "unreal",
+    "version": "4.27"
+   },
+   "gameTest": {
+    "last": "2026-12-27T22:21:16Z",
+    "lastOutcome": "picture",
+    "lastWays": [
+     "d3dmetal"
+    ],
+    "pictures": 11,
+    "runs": 12
+   },
+   "kept": null,
+   "key": "epic.9d943a160fa841859ac5c1f233789fcb",
+   "level": "laeuft",
+   "mac": "Apple M5 Pro · macOS 27.3",
+   "measured": {
+    "at": "2026-12-24T19:17:18Z",
+    "built": "2026-12-24T18:40:44Z",
+    "displayMode": null,
+    "endedByItself": false,
+    "engine": [
+     "winecx@4.7.3",
+     "d3dmetal@apple-3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-4",
+     "gamepad@4.7.3-15",
+     "graphics@11.18-dxmt0.80-17",
+     "moltenvk@1.4.2"
+    ],
+    "fps": {
+     "average": 55.3,
+     "gpuTime": null,
+     "low": 49,
+     "onePercentLow": null,
+     "periods": 3,
+     "seconds": 30,
+     "slowestFrame": 1525,
+     "slowestTypical": 472,
+     "source": "d3dmetal"
+    },
+    "frameLimit": 60,
+    "frameLog": false,
+    "limitState": "noneOnWay",
+    "loadLow": true,
+    "lowPower": false,
+    "metalFX": true,
+    "nightforge": "0.3.7",
+    "noFrames": null,
+    "notPublic": [
+     "firstMinutes"
+    ],
+    "onBattery": false,
+    "playSeconds": 30,
+    "public": false,
+    "refreshRate": 120,
+    "reportFormat": 2,
+    "runsOn": "x86_64 under Rosetta",
+    "screen": "1512×982",
+    "secondsToPicture": 7.4,
+    "steady": false,
+    "swapchain": null,
+    "throttled": null,
+    "upscaledTo": null,
+    "way": "d3dmetal",
+    "window": "1512×982",
+    "wineFps": false
+   },
+   "name": "Deliver Us Mars",
+   "nameFrom": "report",
+   "noPictureSince": null,
+   "notes": [],
+   "onCurrentBuild": null,
+   "platform": "windows",
+   "played": null,
+   "seen": null,
+   "store": "epic",
+   "storeID": "9d943a160fa841859ac5c1f233789fcb",
+   "way": "d3dmetal",
+   "withdrawn": null
+  },
+  {
+   "antiCheat": false,
+   "confirmed": {
+    "at": "2026-12-30T03:11:44Z",
+    "basis": "worked",
+    "built": "2026-12-29T22:43:13Z",
+    "engine": "winecx@4.7.3",
+    "failedSince": 0,
+    "nightforge": "0.4.0",
+    "parts": [
+     "winecx@4.7.3",
+     "d3dmetal@apple-3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-20",
+     "gamepad@4.7.3-38",
+     "graphics@11.18-dxmt0.80-23",
+     "moltenvk@1.4.2"
+    ],
+    "starts": 3,
+    "way": "wined3d",
+    "ways": 1
+   },
+   "crashedAfterPicture": null,
+   "evidence": {
+    "failed": 0,
+    "gaveUp": false,
+    "last": "2026-12-30T03:11:44Z",
+    "starts": 3,
+    "ways": [
+     "wined3d"
+    ]
+   },
+   "gameEngine": {
+    "engine": "unreal",
+    "version": "3"
+   },
+   "gameTest": {
+    "last": "2026-12-30T03:08:42Z",
+    "lastOutcome": "picture",
+    "lastWays": [
+     "wined3d"
+    ],
+    "pictures": 3,
+    "runs": 3
+   },
+   "kept": null,
+   "key": "epic.d2da64bd4c4e422da4b1a88041492a3a",
+   "level": "laeuft",
+   "mac": "Apple M5 Pro · macOS 27.3",
+   "measured": {
+    "at": "2026-12-30T03:08:42Z",
+    "built": "2026-12-29T22:43:13Z",
+    "displayMode": null,
+    "endedByItself": false,
+    "engine": [
+     "winecx@4.7.3",
+     "d3dmetal@apple-3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-20",
+     "gamepad@4.7.3-38",
+     "graphics@11.18-dxmt0.80-23",
+     "moltenvk@1.4.2"
+    ],
+    "fps": null,
+    "frameLimit": 0,
+    "frameLog": true,
+    "limitState": null,
+    "loadLow": true,
+    "lowPower": false,
+    "metalFX": false,
+    "nightforge": "0.4.0",
+    "noFrames": "wayReportsNone",
+    "notPublic": [
+     "noFps"
+    ],
+    "onBattery": false,
+    "playSeconds": 200,
+    "public": false,
+    "refreshRate": 120,
+    "reportFormat": 2,
+    "runsOn": "x86_64 under Rosetta",
+    "screen": "1512×982",
+    "secondsToPicture": 11.6,
+    "steady": false,
+    "swapchain": null,
+    "throttled": null,
+    "upscaledTo": null,
+    "way": "wined3d",
+    "window": "1512×982",
+    "wineFps": false
+   },
+   "name": "Dishonored - Definitive Edition",
+   "nameFrom": "report",
+   "noPictureSince": null,
+   "notes": [],
+   "onCurrentBuild": {
+    "at": "2026-12-30T03:08:44Z",
+    "by": "evidence",
+    "picture": true
+   },
+   "platform": "windows",
+   "played": null,
+   "seen": null,
+   "store": "epic",
+   "storeID": "d2da64bd4c4e422da4b1a88041492a3a",
+   "way": "wined3d",
+   "withdrawn": null
+  },
+  {
+   "antiCheat": false,
+   "confirmed": {
+    "at": "2026-12-30T05:52:33Z",
+    "basis": "worked",
+    "built": "2026-12-29T22:43:13Z",
+    "engine": "winecx@4.7.3",
+    "failedSince": 0,
+    "nightforge": "0.4.0",
+    "parts": [
+     "winecx@4.7.3",
+     "d3dmetal@apple-3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-20",
+     "gamepad@4.7.3-38",
+     "graphics@11.18-dxmt0.80-23",
+     "moltenvk@1.4.2"
+    ],
+    "starts": 1,
+    "way": "d3dmetal",
+    "ways": 1
+   },
+   "crashedAfterPicture": null,
+   "evidence": {
+    "failed": 0,
+    "gaveUp": false,
+    "last": "2026-12-30T05:52:33Z",
+    "starts": 1,
+    "ways": [
+     "d3dmetal"
+    ]
+   },
+   "gameEngine": {
+    "engine": "unreal",
+    "version": "4.26"
+   },
+   "gameTest": {
+    "last": "2026-12-30T05:49:30Z",
+    "lastOutcome": "picture",
+    "lastWays": [
+     "d3dmetal"
+    ],
+    "pictures": 1,
+    "runs": 1
+   },
+   "kept": null,
+   "key": "epic.ea8df71f923649a193ab1c1fded7e1b3",
+   "level": "laeuft",
+   "mac": "Apple M5 Pro · macOS 27.3",
+   "measured": {
+    "at": "2026-12-30T05:49:30Z",
+    "built": "2026-12-29T22:43:13Z",
+    "displayMode": null,
+    "endedByItself": false,
+    "engine": [
+     "winecx@4.7.3",
+     "d3dmetal@apple-3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-20",
+     "gamepad@4.7.3-38",
+     "graphics@11.18-dxmt0.80-23",
+     "moltenvk@1.4.2"
+    ],
+    "fps": {
+     "average": 59.8,
+     "gpuTime": 0.6,
+     "low": 57.3,
+     "onePercentLow": 60,
+     "periods": 20,
+     "seconds": 200,
+     "slowestFrame": 378.1,
+     "slowestTypical": 16.7,
+     "source": "metal-hud"
+    },
+    "frameLimit": 60,
+    "frameLog": true,
+    "limitState": "noneOnWay",
+    "loadLow": true,
+    "lowPower": false,
+    "metalFX": true,
+    "nightforge": "0.4.0",
+    "noFrames": null,
+    "notPublic": [
+     "firstMinutes",
+     "steady"
+    ],
+    "onBattery": false,
+    "playSeconds": 200,
+    "public": false,
+    "refreshRate": 120,
+    "reportFormat": 2,
+    "runsOn": "x86_64 under Rosetta",
+    "screen": "1512×982",
+    "secondsToPicture": 10.5,
+    "steady": true,
+    "swapchain": null,
+    "throttled": null,
+    "upscaledTo": null,
+    "way": "d3dmetal",
+    "window": "1512×982",
+    "wineFps": false
+   },
+   "name": "Ghostrunner",
+   "nameFrom": "report",
+   "noPictureSince": null,
+   "notes": [],
+   "onCurrentBuild": {
+    "at": "2026-12-30T05:49:32Z",
+    "by": "evidence",
+    "picture": true
+   },
+   "platform": "windows",
+   "played": null,
+   "seen": null,
+   "store": "epic",
+   "storeID": "ea8df71f923649a193ab1c1fded7e1b3",
+   "way": "d3dmetal",
+   "withdrawn": null
+  },
+  {
+   "antiCheat": false,
+   "confirmed": {
+    "at": "2026-12-23T21:03:42Z",
+    "basis": "worked",
+    "built": "2026-12-23T20:50:33Z",
+    "engine": "winecx@4.7.3",
+    "failedSince": 0,
+    "nightforge": "0.3.7",
+    "parts": [
+     "winecx@4.7.3",
+     "d3dmetal@apple-3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-4",
+     "gamepad@4.7.3-15",
+     "graphics@11.18-dxmt0.80-17",
+     "moltenvk@1.4.2"
+    ],
+    "starts": 1,
+    "way": "d3dmetal",
+    "ways": 1
+   },
+   "crashedAfterPicture": null,
+   "evidence": {
+    "failed": 0,
+    "gaveUp": false,
+    "last": "2026-12-29T21:15:24Z",
+    "starts": 81,
+    "ways": [
+     "d3dmetal"
+    ]
+   },
+   "gameEngine": null,
+   "gameTest": {
+    "last": "2026-12-25T04:02:18Z",
+    "lastOutcome": "picture",
+    "lastWays": [],
+    "pictures": 48,
+    "runs": 48
+   },
+   "kept": null,
+   "key": "steam.2322010",
+   "level": "laeuft",
+   "mac": "Apple M5 Pro · macOS 27.3",
+   "measured": {
+    "at": "2026-12-24T20:52:23Z",
+    "built": "2026-12-24T19:47:02Z",
+    "displayMode": null,
+    "endedByItself": false,
+    "engine": [
+     "winecx@4.7.3",
+     "d3dmetal@apple-3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-4",
+     "gamepad@4.7.3-15",
+     "graphics@11.18-dxmt0.80-17",
+     "moltenvk@1.4.2"
+    ],
+    "fps": {
+     "average": 63,
+     "gpuTime": null,
+     "low": 59.1,
+     "onePercentLow": null,
+     "periods": 4,
+     "seconds": 40,
+     "slowestFrame": 377,
+     "slowestTypical": 39,
+     "source": "d3dmetal"
+    },
+    "frameLimit": 60,
+    "frameLog": false,
+    "limitState": "noneOnWay",
+    "loadLow": true,
+    "lowPower": false,
+    "metalFX": true,
+    "nightforge": "0.3.7",
+    "noFrames": null,
+    "notPublic": [
+     "firstMinutes"
+    ],
+    "onBattery": false,
+    "playSeconds": 40,
+    "public": false,
+    "refreshRate": 60,
+    "reportFormat": 2,
+    "runsOn": "x86_64 under Rosetta",
+    "screen": "1920×1080",
+    "secondsToPicture": 22.1,
+    "steady": false,
+    "swapchain": null,
+    "throttled": null,
+    "upscaledTo": null,
+    "way": "d3dmetal",
+    "window": "1920×1080",
+    "wineFps": false
+   },
+   "name": "God of War Ragnarök",
+   "nameFrom": "report",
+   "noPictureSince": null,
+   "notes": [],
+   "onCurrentBuild": null,
+   "platform": "windows",
+   "played": null,
+   "seen": null,
+   "store": "steam",
+   "storeID": "2322010",
+   "way": "d3dmetal",
+   "withdrawn": null
+  },
+  {
+   "antiCheat": false,
+   "confirmed": {
+    "at": "2026-12-24T09:25:19Z",
+    "basis": "known",
+    "built": "2026-12-24T04:36:07Z",
+    "engine": "winecx@4.7.3",
+    "failedSince": 0,
+    "nightforge": "0.3.7",
+    "parts": [
+     "winecx@4.7.3",
+     "d3dmetal@apple-3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-4",
+     "gamepad@4.7.3-15",
+     "graphics@11.18-dxmt0.80-17",
+     "moltenvk@1.4.2"
+    ],
+    "starts": null,
+    "way": "dxmt -force-d3d11",
+    "ways": null
+   },
+   "crashedAfterPicture": null,
+   "evidence": {
+    "failed": 0,
+    "gaveUp": false,
+    "last": "2026-12-30T02:57:31Z",
+    "starts": 3,
+    "ways": [
+     "dxmt -force-d3d11"
+    ]
+   },
+   "gameEngine": {
+    "engine": "unity",
+    "version": "6000.0"
+   },
+   "gameTest": {
+    "last": "2026-12-30T02:55:53Z",
+    "lastOutcome": "picture",
+    "lastWays": [
+     "dxmt -force-d3d11"
+    ],
+    "pictures": 3,
+    "runs": 3
+   },
+   "kept": null,
+   "key": "steam.2421750",
+   "level": "laeuft",
+   "mac": "Apple M5 Pro · macOS 27.3",
+   "measured": {
+    "at": "2026-12-30T02:55:53Z",
+    "built": "2026-12-29T22:43:13Z",
+    "displayMode": "1512×982@120",
+    "endedByItself": false,
+    "engine": [
+     "winecx@4.7.3",
+     "d3dmetal@apple-3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-20",
+     "gamepad@4.7.3-38",
+     "graphics@11.18-dxmt0.80-23",
+     "moltenvk@1.4.2"
+    ],
+    "fps": {
+     "average": 59.7,
+     "gpuTime": 16.3,
+     "low": 53.5,
+     "onePercentLow": 60,
+     "periods": 19,
+     "seconds": 199,
+     "slowestFrame": 600,
+     "slowestTypical": 16.7,
+     "source": "metal-hud"
+    },
+    "frameLimit": 60,
+    "frameLog": true,
+    "limitState": "held",
+    "loadLow": true,
+    "lowPower": false,
+    "metalFX": true,
+    "nightforge": "0.4.0",
+    "noFrames": null,
+    "notPublic": [
+     "firstMinutes"
+    ],
+    "onBattery": false,
+    "playSeconds": 200,
+    "public": false,
+    "refreshRate": 120,
+    "reportFormat": 2,
+    "runsOn": "x86_64 under Rosetta",
+    "screen": "1512×982",
+    "secondsToPicture": 35,
+    "steady": false,
+    "swapchain": null,
+    "throttled": null,
+    "upscaledTo": null,
+    "way": "dxmt -force-d3d11",
+    "window": "1512×982",
+    "wineFps": false
+   },
+   "name": "Gunman Contracts - Stand Alone",
+   "nameFrom": "report",
+   "noPictureSince": null,
+   "notes": [],
+   "onCurrentBuild": {
+    "at": "2026-12-30T02:56:10Z",
+    "by": "evidence",
+    "picture": true
+   },
+   "platform": "windows",
+   "played": null,
+   "seen": null,
+   "store": "steam",
+   "storeID": "2421750",
+   "way": "dxmt -force-d3d11",
+   "withdrawn": null
+  },
+  {
+   "antiCheat": false,
+   "confirmed": {
+    "at": "2026-12-24T01:21:57Z",
+    "basis": "known",
+    "built": "2026-12-24T00:50:21Z",
+    "engine": "winecx@4.7.3",
+    "failedSince": 0,
+    "nightforge": "0.3.7",
+    "parts": [
+     "winecx@4.7.3",
+     "d3dmetal@apple-3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-4",
+     "gamepad@4.7.3-15",
+     "graphics@11.18-dxmt0.80-17",
+     "moltenvk@1.4.2"
+    ],
+    "starts": null,
+    "way": "d3dmetal",
+    "ways": null
+   },
+   "crashedAfterPicture": null,
+   "evidence": {
+    "failed": 0,
+    "gaveUp": false,
+    "last": "2026-12-27T22:24:20Z",
+    "starts": 34,
+    "ways": [
+     "d3dmetal"
+    ]
+   },
+   "gameEngine": {
+    "engine": "unreal",
+    "version": "4.27"
+   },
+   "gameTest": {
+    "last": "2026-12-27T22:22:44Z",
+    "lastOutcome": "picture",
+    "lastWays": [
+     "d3dmetal"
+    ],
+    "pictures": 31,
+    "runs": 32
+   },
+   "kept": null,
+   "key": "epic.fa4240e57a3c46b39f169041b7811293",
+   "level": "laeuft",
+   "mac": "Apple M5 Pro · macOS 27.3",
+   "measured": {
+    "at": "2026-12-25T03:40:33Z",
+    "built": "2026-12-25T03:30:56Z",
+    "displayMode": null,
+    "endedByItself": false,
+    "engine": [
+     "winecx@4.7.3",
+     "d3dmetal@apple-3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-4",
+     "gamepad@4.7.3-15",
+     "graphics@11.18-dxmt0.80-17",
+     "moltenvk@1.4.2"
+    ],
+    "fps": {
+     "average": 51.9,
+     "gpuTime": null,
+     "low": 25.4,
+     "onePercentLow": null,
+     "periods": 11,
+     "seconds": 112,
+     "slowestFrame": 5359,
+     "slowestTypical": 17,
+     "source": "d3dmetal"
+    },
+    "frameLimit": 60,
+    "frameLog": false,
+    "limitState": "noneOnWay",
+    "loadLow": true,
+    "lowPower": false,
+    "metalFX": true,
+    "nightforge": "0.4.0",
+    "noFrames": null,
+    "notPublic": [
+     "firstMinutes"
+    ],
+    "onBattery": false,
+    "playSeconds": 120,
+    "public": false,
+    "refreshRate": 120,
+    "reportFormat": 2,
+    "runsOn": "x86_64 under Rosetta",
+    "screen": "1512×982",
+    "secondsToPicture": 26.3,
+    "steady": false,
+    "swapchain": null,
+    "throttled": null,
+    "upscaledTo": null,
+    "way": "d3dmetal",
+    "window": "1512×982",
+    "wineFps": false
+   },
+   "name": "Hogwarts Legacy",
+   "nameFrom": "report",
+   "noPictureSince": null,
+   "notes": [],
+   "onCurrentBuild": null,
+   "platform": "windows",
+   "played": null,
+   "seen": null,
+   "store": "epic",
+   "storeID": "fa4240e57a3c46b39f169041b7811293",
+   "way": "d3dmetal",
+   "withdrawn": null
+  },
+  {
+   "antiCheat": false,
+   "confirmed": {
+    "at": "2026-12-28T02:22:10Z",
+    "basis": "known",
+    "built": "2026-12-28T02:12:23Z",
+    "engine": "winecx@4.7.3",
+    "failedSince": 0,
+    "nightforge": "0.4.0",
+    "parts": [
+     "winecx@4.7.3",
+     "d3dmetal@apple-3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-20",
+     "gamepad@4.7.3-38",
+     "graphics@11.18-dxmt0.80-23",
+     "moltenvk@1.4.2"
+    ],
+    "starts": null,
+    "way": "d3dmetal",
+    "ways": null
+   },
+   "crashedAfterPicture": null,
+   "evidence": {
+    "failed": 0,
+    "gaveUp": false,
+    "last": "2026-12-28T02:23:38Z",
+    "starts": 11,
+    "ways": [
+     "d3dmetal"
+    ]
+   },
+   "gameEngine": {
+    "engine": "unreal",
+    "version": "4.26"
+   },
+   "gameTest": {
+    "last": "2026-12-28T02:22:09Z",
+    "lastOutcome": "picture",
+    "lastWays": [
+     "d3dmetal"
+    ],
+    "pictures": 12,
+    "runs": 12
+   },
+   "kept": null,
+   "key": "steam.1106840",
+   "level": "laeuft",
+   "mac": "Apple M5 Pro · macOS 27.3",
+   "measured": {
+    "at": "2026-12-24T14:24:12Z",
+    "built": "2026-12-24T13:34:38Z",
+    "displayMode": null,
+    "endedByItself": false,
+    "engine": [
+     "winecx@4.7.3",
+     "d3dmetal@apple-3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-4",
+     "gamepad@4.7.3-15",
+     "graphics@11.18-dxmt0.80-17",
+     "moltenvk@1.4.2"
+    ],
+    "fps": {
+     "average": 56.7,
+     "gpuTime": null,
+     "low": 40,
+     "onePercentLow": null,
+     "periods": 6,
+     "seconds": 60,
+     "slowestFrame": 3388,
+     "slowestTypical": 18,
+     "source": "d3dmetal"
+    },
+    "frameLimit": 60,
+    "frameLog": false,
+    "limitState": "noneOnWay",
+    "loadLow": true,
+    "lowPower": false,
+    "metalFX": true,
+    "nightforge": "0.3.7",
+    "noFrames": null,
+    "notPublic": [
+     "firstMinutes"
+    ],
+    "onBattery": false,
+    "playSeconds": 60,
+    "public": false,
+    "refreshRate": 120,
+    "reportFormat": 2,
+    "runsOn": "x86_64 under Rosetta",
+    "screen": "1512×982",
+    "secondsToPicture": 7.4,
+    "steady": false,
+    "swapchain": null,
+    "throttled": null,
+    "upscaledTo": null,
+    "way": "d3dmetal",
+    "window": "1512×982",
+    "wineFps": false
+   },
+   "name": "Hydroneer",
+   "nameFrom": "report",
+   "noPictureSince": null,
+   "notes": [],
+   "onCurrentBuild": null,
+   "platform": "windows",
+   "played": null,
+   "seen": null,
+   "store": "steam",
+   "storeID": "1106840",
+   "way": "d3dmetal",
+   "withdrawn": null
+  },
+  {
+   "antiCheat": false,
+   "confirmed": {
+    "at": "2026-12-24T09:07:42Z",
+    "basis": "known",
+    "built": "2026-12-24T04:36:07Z",
+    "engine": "winecx@4.7.3",
+    "failedSince": 0,
+    "nightforge": "0.3.7",
+    "parts": [
+     "winecx@4.7.3",
+     "d3dmetal@apple-3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-4",
+     "gamepad@4.7.3-15",
+     "graphics@11.18-dxmt0.80-17",
+     "moltenvk@1.4.2"
+    ],
+    "starts": null,
+    "way": "dxmt",
+    "ways": null
+   },
+   "crashedAfterPicture": null,
+   "evidence": {
+    "failed": 0,
+    "gaveUp": false,
+    "last": "2026-12-30T04:22:55Z",
+    "starts": 7,
+    "ways": [
+     "dxmt"
+    ]
+   },
+   "gameEngine": null,
+   "gameTest": {
+    "last": "2026-12-30T04:21:45Z",
+    "lastOutcome": "picture",
+    "lastWays": [
+     "dxmt"
+    ],
+    "pictures": 6,
+    "runs": 6
+   },
+   "kept": null,
+   "key": "epic.Kakopo",
+   "level": "laeuft",
+   "mac": "Apple M5 Pro · macOS 27.3",
+   "measured": {
+    "at": "2026-12-30T04:21:45Z",
+    "built": "2026-12-29T22:43:13Z",
+    "displayMode": null,
+    "endedByItself": false,
+    "engine": [
+     "winecx@4.7.3",
+     "d3dmetal@apple-3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-20",
+     "gamepad@4.7.3-38",
+     "graphics@11.18-dxmt0.80-23",
+     "moltenvk@1.4.2"
+    ],
+    "fps": {
+     "average": 57.2,
+     "gpuTime": 17.7,
+     "low": 25.6,
+     "onePercentLow": 30,
+     "periods": 19,
+     "seconds": 196,
+     "slowestFrame": 866.7,
+     "slowestTypical": 16.7,
+     "source": "metal-hud"
+    },
+    "frameLimit": 60,
+    "frameLog": true,
+    "limitState": "held",
+    "loadLow": true,
+    "lowPower": false,
+    "metalFX": true,
+    "nightforge": "0.4.0",
+    "noFrames": null,
+    "notPublic": [
+     "firstMinutes"
+    ],
+    "onBattery": false,
+    "playSeconds": 200,
+    "public": false,
+    "refreshRate": 120,
+    "reportFormat": 2,
+    "runsOn": "x86_64 under Rosetta",
+    "screen": "1512×982",
+    "secondsToPicture": 7.3,
+    "steady": false,
+    "swapchain": null,
+    "throttled": null,
+    "upscaledTo": null,
+    "way": "dxmt",
+    "window": "1512×982",
+    "wineFps": false
+   },
+   "name": "Just Cause 4",
+   "nameFrom": "report",
+   "noPictureSince": null,
+   "notes": [],
+   "onCurrentBuild": {
+    "at": "2026-12-30T04:21:45Z",
+    "by": "gameTest",
+    "picture": true
+   },
+   "platform": "windows",
+   "played": null,
+   "seen": null,
+   "store": "epic",
+   "storeID": "Kakopo",
+   "way": "dxmt",
+   "withdrawn": null
+  },
+  {
+   "antiCheat": false,
+   "confirmed": {
+    "at": "2026-12-24T09:13:24Z",
+    "basis": "worked",
+    "built": "2026-12-24T04:36:07Z",
+    "engine": "winecx@4.7.3",
+    "failedSince": 0,
+    "nightforge": "0.3.7",
+    "parts": [
+     "winecx@4.7.3",
+     "d3dmetal@apple-3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-4",
+     "gamepad@4.7.3-15",
+     "graphics@11.18-dxmt0.80-17",
+     "moltenvk@1.4.2"
+    ],
+    "starts": 2,
+    "way": "dxmt",
+    "ways": 1
+   },
+   "crashedAfterPicture": null,
+   "evidence": {
+    "failed": 0,
+    "gaveUp": false,
+    "last": "2026-12-30T04:35:52Z",
+    "starts": 5,
+    "ways": [
+     "dxmt"
+    ]
+   },
+   "gameEngine": null,
+   "gameTest": {
+    "last": "2026-12-30T04:34:30Z",
+    "lastOutcome": "picture",
+    "lastWays": [
+     "dxmt"
+    ],
+    "pictures": 5,
+    "runs": 5
+   },
+   "kept": null,
+   "key": "steam.287700",
+   "level": "laeuft",
+   "mac": "Apple M5 Pro · macOS 27.3",
+   "measured": {
+    "at": "2026-12-30T04:34:30Z",
+    "built": "2026-12-29T22:43:13Z",
+    "displayMode": null,
+    "endedByItself": false,
+    "engine": [
+     "winecx@4.7.3",
+     "d3dmetal@apple-3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-20",
+     "gamepad@4.7.3-38",
+     "graphics@11.18-dxmt0.80-23",
+     "moltenvk@1.4.2"
+    ],
+    "fps": {
+     "average": 59.9,
+     "gpuTime": 10,
+     "low": 58.5,
+     "onePercentLow": 48,
+     "periods": 20,
+     "seconds": 202,
+     "slowestFrame": 108.3,
+     "slowestTypical": 25,
+     "source": "metal-hud"
+    },
+    "frameLimit": 60,
+    "frameLog": true,
+    "limitState": "held",
+    "loadLow": true,
+    "lowPower": false,
+    "metalFX": true,
+    "nightforge": "0.4.0",
+    "noFrames": null,
+    "notPublic": [
+     "firstMinutes"
+    ],
+    "onBattery": false,
+    "playSeconds": 200,
+    "public": false,
+    "refreshRate": 120,
+    "reportFormat": 2,
+    "runsOn": "x86_64 under Rosetta",
+    "screen": "1512×982",
+    "secondsToPicture": 19,
+    "steady": false,
+    "swapchain": null,
+    "throttled": null,
+    "upscaledTo": null,
+    "way": "dxmt",
+    "window": "1512×982",
+    "wineFps": false
+   },
+   "name": "METAL GEAR SOLID V: THE PHANTOM PAIN",
+   "nameFrom": "report",
+   "noPictureSince": null,
+   "notes": [],
+   "onCurrentBuild": {
+    "at": "2026-12-30T04:34:31Z",
+    "by": "evidence",
+    "picture": true
+   },
+   "platform": "windows",
+   "played": null,
+   "seen": null,
+   "store": "steam",
+   "storeID": "287700",
+   "way": "dxmt",
+   "withdrawn": null
+  },
+  {
+   "antiCheat": false,
+   "confirmed": {
+    "at": "2026-12-21T13:43:37Z",
+    "basis": "worked",
+    "built": "2026-12-21T13:31:17Z",
+    "engine": "winecx@4.7.3",
+    "failedSince": 0,
+    "nightforge": "0.3.7",
+    "parts": [
+     "winecx@4.7.3",
+     "d3dmetal@apple-3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-4",
+     "gamepad@4.7.3-15",
+     "graphics@11.18-dxmt0.80-17",
+     "moltenvk@1.4.2"
+    ],
+    "starts": 5,
+    "way": "dxmt",
+    "ways": 3
+   },
+   "crashedAfterPicture": null,
+   "evidence": {
+    "failed": 3,
+    "gaveUp": false,
+    "last": "2026-12-30T04:40:02Z",
+    "starts": 16,
+    "ways": [
+     "dxmt",
+     "dxvk",
+     "d3dmetal"
+    ]
+   },
+   "gameEngine": {
+    "engine": "unity",
+    "version": "2021.3"
+   },
+   "gameTest": {
+    "last": "2026-12-30T04:38:51Z",
+    "lastOutcome": "picture",
+    "lastWays": [
+     "dxmt"
+    ],
+    "pictures": 11,
+    "runs": 11
+   },
+   "kept": null,
+   "key": "epic.674b8fb570594e5db2f986a4fddc4de9",
+   "level": "laeuft",
+   "mac": "Apple M5 Pro · macOS 27.3",
+   "measured": {
+    "at": "2026-12-30T04:38:51Z",
+    "built": "2026-12-29T22:43:13Z",
+    "displayMode": "1512×982@120",
+    "endedByItself": false,
+    "engine": [
+     "winecx@4.7.3",
+     "d3dmetal@apple-3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-20",
+     "gamepad@4.7.3-38",
+     "graphics@11.18-dxmt0.80-23",
+     "moltenvk@1.4.2"
+    ],
+    "fps": {
+     "average": 59.1,
+     "gpuTime": 14.8,
+     "low": 51.5,
+     "onePercentLow": 48,
+     "periods": 20,
+     "seconds": 200,
+     "slowestFrame": 441.7,
+     "slowestTypical": 20.8,
+     "source": "metal-hud"
+    },
+    "frameLimit": 60,
+    "frameLog": true,
+    "limitState": "held",
+    "loadLow": true,
+    "lowPower": false,
+    "metalFX": true,
+    "nightforge": "0.4.0",
+    "noFrames": null,
+    "notPublic": [
+     "firstMinutes"
+    ],
+    "onBattery": false,
+    "playSeconds": 200,
+    "public": false,
+    "refreshRate": 120,
+    "reportFormat": 2,
+    "runsOn": "x86_64 under Rosetta",
+    "screen": null,
+    "secondsToPicture": 6.3,
+    "steady": false,
+    "swapchain": null,
+    "throttled": null,
+    "upscaledTo": null,
+    "way": "dxmt",
+    "window": null,
+    "wineFps": false
+   },
+   "name": "My Time at Sandrock",
+   "nameFrom": "report",
+   "noPictureSince": null,
+   "notes": [],
+   "onCurrentBuild": {
+    "at": "2026-12-30T04:38:52Z",
+    "by": "evidence",
+    "picture": true
+   },
+   "platform": "windows",
+   "played": null,
+   "seen": null,
+   "store": "epic",
+   "storeID": "674b8fb570594e5db2f986a4fddc4de9",
+   "way": "dxmt",
+   "withdrawn": null
+  },
+  {
+   "antiCheat": false,
+   "confirmed": {
+    "at": "2026-12-30T03:52:37Z",
+    "basis": "worked",
+    "built": "2026-12-29T22:43:13Z",
+    "engine": "winecx@4.7.3",
+    "failedSince": 0,
+    "nightforge": "0.4.0",
+    "parts": [
+     "winecx@4.7.3",
+     "d3dmetal@apple-3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-20",
+     "gamepad@4.7.3-38",
+     "graphics@11.18-dxmt0.80-23",
+     "moltenvk@1.4.2"
+    ],
+    "starts": null,
+    "way": "dxmt",
+    "ways": null
+   },
+   "crashedAfterPicture": null,
+   "evidence": {
+    "failed": 0,
+    "gaveUp": false,
+    "last": "2026-12-30T04:44:35Z",
+    "starts": 8,
+    "ways": [
+     "dxmt -force-d3d11",
+     "dxmt"
+    ]
+   },
+   "gameEngine": {
+    "engine": "unity",
+    "version": "6000.3"
+   },
+   "gameTest": {
+    "last": "2026-12-30T04:42:48Z",
+    "lastOutcome": "picture",
+    "lastWays": [
+     "dxmt"
+    ],
+    "pictures": 8,
+    "runs": 8
+   },
+   "kept": null,
+   "key": "steam.3907790",
+   "level": "laeuft",
+   "mac": "Apple M5 Pro · macOS 27.3",
+   "measured": {
+    "at": "2026-12-30T04:42:48Z",
+    "built": "2026-12-29T22:43:13Z",
+    "displayMode": null,
+    "endedByItself": false,
+    "engine": [
+     "winecx@4.7.3",
+     "d3dmetal@apple-3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-20",
+     "gamepad@4.7.3-38",
+     "graphics@11.18-dxmt0.80-23",
+     "moltenvk@1.4.2"
+    ],
+    "fps": {
+     "average": 58.8,
+     "gpuTime": 6.2,
+     "low": 50.3,
+     "onePercentLow": 40,
+     "periods": 19,
+     "seconds": 199,
+     "slowestFrame": 859.3,
+     "slowestTypical": 25,
+     "source": "metal-hud"
+    },
+    "frameLimit": 60,
+    "frameLog": true,
+    "limitState": "held",
+    "loadLow": true,
+    "lowPower": false,
+    "metalFX": true,
+    "nightforge": "0.4.0",
+    "noFrames": null,
+    "notPublic": [
+     "firstMinutes"
+    ],
+    "onBattery": false,
+    "playSeconds": 200,
+    "public": false,
+    "refreshRate": 120,
+    "reportFormat": 2,
+    "runsOn": "x86_64 under Rosetta",
+    "screen": "1512×982",
+    "secondsToPicture": 15.9,
+    "steady": false,
+    "swapchain": null,
+    "throttled": null,
+    "upscaledTo": null,
+    "way": "dxmt",
+    "window": "1512×982",
+    "wineFps": false
+   },
+   "name": "OxyRail",
+   "nameFrom": "report",
+   "noPictureSince": null,
+   "notes": [
+    "profiled"
+   ],
+   "onCurrentBuild": {
+    "at": "2026-12-30T04:42:48Z",
+    "by": "gameTest",
+    "picture": true
+   },
+   "platform": "windows",
+   "played": null,
+   "seen": null,
+   "store": "steam",
+   "storeID": "3907790",
+   "way": "dxmt",
+   "withdrawn": null
+  },
+  {
+   "antiCheat": false,
+   "confirmed": {
+    "at": "2026-12-27T20:36:01Z",
+    "basis": "worked",
+    "built": "2026-12-27T19:54:08Z",
+    "engine": "winecx@4.7.3",
+    "failedSince": 0,
+    "nightforge": "0.4.0",
+    "parts": [
+     "winecx@4.7.3",
+     "d3dmetal@apple-3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-4",
+     "gamepad@4.7.3-15",
+     "graphics@11.18-dxmt0.80-17",
+     "moltenvk@1.4.2"
+    ],
+    "starts": 1,
+    "way": "dxmt -dx11",
+    "ways": 1
+   },
+   "crashedAfterPicture": null,
+   "evidence": {
+    "failed": 0,
+    "gaveUp": false,
+    "last": "2026-12-30T04:32:06Z",
+    "starts": 4,
+    "ways": [
+     "dxmt -dx11"
+    ]
+   },
+   "gameEngine": {
+    "engine": "unreal",
+    "version": "5.1"
+   },
+   "gameTest": {
+    "last": "2026-12-30T04:30:13Z",
+    "lastOutcome": "picture",
+    "lastWays": [
+     "dxmt -dx11"
+    ],
+    "pictures": 3,
+    "runs": 3
+   },
+   "kept": null,
+   "key": "steam.1623730",
+   "level": "laeuft",
+   "mac": "Apple M5 Pro · macOS 27.3",
+   "measured": {
+    "at": "2026-12-30T04:30:13Z",
+    "built": "2026-12-29T22:43:13Z",
+    "displayMode": null,
+    "endedByItself": false,
+    "engine": [
+     "winecx@4.7.3",
+     "d3dmetal@apple-3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-20",
+     "gamepad@4.7.3-38",
+     "graphics@11.18-dxmt0.80-23",
+     "moltenvk@1.4.2"
+    ],
+    "fps": {
+     "average": 59.7,
+     "gpuTime": 17.2,
+     "low": 54.8,
+     "onePercentLow": 60,
+     "periods": 20,
+     "seconds": 200,
+     "slowestFrame": 308.3,
+     "slowestTypical": 16.7,
+     "source": "metal-hud"
+    },
+    "frameLimit": 60,
+    "frameLog": true,
+    "limitState": "held",
+    "loadLow": true,
+    "lowPower": false,
+    "metalFX": true,
+    "nightforge": "0.4.0",
+    "noFrames": null,
+    "notPublic": [
+     "firstMinutes",
+     "sizeUnknown"
+    ],
+    "onBattery": false,
+    "playSeconds": 200,
+    "public": false,
+    "refreshRate": 120,
+    "reportFormat": 2,
+    "runsOn": "x86_64 under Rosetta",
+    "screen": null,
+    "secondsToPicture": 22.3,
+    "steady": false,
+    "swapchain": null,
+    "throttled": null,
+    "upscaledTo": null,
+    "way": "dxmt -dx11",
+    "window": null,
+    "wineFps": false
+   },
+   "name": "Palworld",
+   "nameFrom": "report",
+   "noPictureSince": null,
+   "notes": [
+    "profiled"
+   ],
+   "onCurrentBuild": {
+    "at": "2026-12-30T04:30:18Z",
+    "by": "evidence",
+    "picture": true
+   },
+   "platform": "windows",
+   "played": null,
+   "seen": null,
+   "store": "steam",
+   "storeID": "1623730",
+   "way": "dxmt -dx11",
+   "withdrawn": null
+  },
+  {
+   "antiCheat": false,
+   "confirmed": {
+    "at": "2026-12-21T02:54:08Z",
+    "basis": "worked",
+    "built": "2026-12-20T19:04:47Z",
+    "engine": "winecx@4.7.3",
+    "failedSince": 0,
+    "nightforge": "0.3.7",
+    "parts": [
+     "winecx@4.7.3",
+     "d3dmetal@apple-3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-4",
+     "gamepad@4.7.3-15",
+     "graphics@11.18-dxmt0.80-17",
+     "moltenvk@1.4.2"
+    ],
+    "starts": 3,
+    "way": "dxmt -dx11",
+    "ways": 2
+   },
+   "crashedAfterPicture": {
+    "count": 1,
+    "seconds": 8
+   },
+   "evidence": {
+    "failed": 0,
+    "gaveUp": false,
+    "last": "2026-12-30T04:27:16Z",
+    "starts": 17,
+    "ways": [
+     "d3dmetal",
+     "dxmt -dx11"
+    ]
+   },
+   "gameEngine": {
+    "engine": "unreal",
+    "version": "5.4"
+   },
+   "gameTest": {
+    "last": "2026-12-30T04:25:54Z",
+    "lastOutcome": "picture",
+    "lastWays": [
+     "dxmt -dx11"
+    ],
+    "pictures": 20,
+    "runs": 21
+   },
+   "kept": null,
+   "key": "steam.2129530",
+   "level": "laeuft",
+   "mac": "Apple M5 Pro · macOS 27.3",
+   "measured": {
+    "at": "2026-12-30T04:25:54Z",
+    "built": "2026-12-29T22:43:13Z",
+    "displayMode": null,
+    "endedByItself": false,
+    "engine": [
+     "winecx@4.7.3",
+     "d3dmetal@apple-3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-20",
+     "gamepad@4.7.3-38",
+     "graphics@11.18-dxmt0.80-23",
+     "moltenvk@1.4.2"
+    ],
+    "fps": {
+     "average": 59.8,
+     "gpuTime": 9.4,
+     "low": 57.1,
+     "onePercentLow": 60,
+     "periods": 20,
+     "seconds": 201,
+     "slowestFrame": 187.5,
+     "slowestTypical": 16.7,
+     "source": "metal-hud"
+    },
+    "frameLimit": 60,
+    "frameLog": true,
+    "limitState": "held",
+    "loadLow": true,
+    "lowPower": false,
+    "metalFX": true,
+    "nightforge": "0.4.0",
+    "noFrames": null,
+    "notPublic": [
+     "firstMinutes"
+    ],
+    "onBattery": false,
+    "playSeconds": 200,
+    "public": false,
+    "refreshRate": 120,
+    "reportFormat": 2,
+    "runsOn": "x86_64 under Rosetta",
+    "screen": "1512×982",
+    "secondsToPicture": 17.8,
+    "steady": false,
+    "swapchain": null,
+    "throttled": null,
+    "upscaledTo": null,
+    "way": "dxmt -dx11",
+    "window": "1512×982",
+    "wineFps": false
+   },
+   "name": "REANIMAL",
+   "nameFrom": "report",
+   "noPictureSince": null,
+   "notes": [
+    "profiled",
+    "crashedAfterPicture"
+   ],
+   "onCurrentBuild": {
+    "at": "2026-12-30T04:25:54Z",
+    "by": "gameTest",
+    "picture": true
+   },
+   "platform": "windows",
+   "played": null,
+   "seen": null,
+   "store": "steam",
+   "storeID": "2129530",
+   "way": "dxmt -dx11",
+   "withdrawn": null
+  },
+  {
+   "antiCheat": false,
+   "confirmed": {
+    "at": "2026-12-30T05:46:21Z",
+    "basis": "worked",
+    "built": "2026-12-29T22:43:13Z",
+    "engine": "winecx@4.7.3",
+    "failedSince": 0,
+    "nightforge": "0.4.0",
+    "parts": [
+     "winecx@4.7.3",
+     "d3dmetal@apple-3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-20",
+     "gamepad@4.7.3-38",
+     "graphics@11.18-dxmt0.80-23",
+     "moltenvk@1.4.2"
+    ],
+    "starts": 1,
+    "way": "dxmt",
+    "ways": 1
+   },
+   "crashedAfterPicture": null,
+   "evidence": {
+    "failed": 0,
+    "gaveUp": false,
+    "last": "2026-12-30T05:46:21Z",
+    "starts": 1,
+    "ways": [
+     "dxmt"
+    ]
+   },
+   "gameEngine": {
+    "engine": "unity",
+    "version": "5.4"
+   },
+   "gameTest": {
+    "last": "2026-12-30T05:44:35Z",
+    "lastOutcome": "picture",
+    "lastWays": [
+     "dxmt"
+    ],
+    "pictures": 1,
+    "runs": 1
+   },
+   "kept": null,
+   "key": "epic.a334978574a840d594c31521592925f3",
+   "level": "laeuft",
+   "mac": "Apple M5 Pro · macOS 27.3",
+   "measured": {
+    "at": "2026-12-30T05:44:35Z",
+    "built": "2026-12-29T22:43:13Z",
+    "displayMode": null,
+    "endedByItself": false,
+    "engine": [
+     "winecx@4.7.3",
+     "d3dmetal@apple-3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-20",
+     "gamepad@4.7.3-38",
+     "graphics@11.18-dxmt0.80-23",
+     "moltenvk@1.4.2"
+    ],
+    "fps": {
+     "average": 59.7,
+     "gpuTime": 3.7,
+     "low": 54.9,
+     "onePercentLow": 60,
+     "periods": 20,
+     "seconds": 202,
+     "slowestFrame": 491.7,
+     "slowestTypical": 16.7,
+     "source": "metal-hud"
+    },
+    "frameLimit": 60,
+    "frameLog": true,
+    "limitState": "held",
+    "loadLow": true,
+    "lowPower": false,
+    "metalFX": true,
+    "nightforge": "0.4.0",
+    "noFrames": null,
+    "notPublic": [
+     "firstMinutes"
+    ],
+    "onBattery": false,
+    "playSeconds": 200,
+    "public": false,
+    "refreshRate": 120,
+    "reportFormat": 2,
+    "runsOn": "x86_64 under Rosetta",
+    "screen": "1512×982",
+    "secondsToPicture": 13.7,
+    "steady": false,
+    "swapchain": null,
+    "throttled": null,
+    "upscaledTo": null,
+    "way": "dxmt",
+    "window": "1512×982",
+    "wineFps": false
+   },
+   "name": "Shadow Tactics Blades of the Shogun",
+   "nameFrom": "report",
+   "noPictureSince": null,
+   "notes": [],
+   "onCurrentBuild": {
+    "at": "2026-12-30T05:44:37Z",
+    "by": "evidence",
+    "picture": true
+   },
+   "platform": "windows",
+   "played": null,
+   "seen": null,
+   "store": "epic",
+   "storeID": "a334978574a840d594c31521592925f3",
+   "way": "dxmt",
+   "withdrawn": null
+  },
+  {
+   "antiCheat": false,
+   "confirmed": {
+    "at": "2026-12-30T05:43:34Z",
+    "basis": "worked",
+    "built": "2026-12-29T22:43:13Z",
+    "engine": "winecx@4.7.3",
+    "failedSince": 0,
+    "nightforge": "0.4.0",
+    "parts": [
+     "winecx@4.7.3",
+     "d3dmetal@apple-3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-20",
+     "gamepad@4.7.3-38",
+     "graphics@11.18-dxmt0.80-23",
+     "moltenvk@1.4.2"
+    ],
+    "starts": 1,
+    "way": "wined3d",
+    "ways": 1
+   },
+   "crashedAfterPicture": null,
+   "evidence": {
+    "failed": 0,
+    "gaveUp": false,
+    "last": "2026-12-30T05:43:34Z",
+    "starts": 1,
+    "ways": [
+     "wined3d"
+    ]
+   },
+   "gameEngine": null,
+   "gameTest": {
+    "last": "2026-12-30T05:40:33Z",
+    "lastOutcome": "picture",
+    "lastWays": [
+     "wined3d"
+    ],
+    "pictures": 1,
+    "runs": 1
+   },
+   "kept": null,
+   "key": "epic.818447bb519b46d48d365d5753362796",
+   "level": "laeuft",
+   "mac": "Apple M5 Pro · macOS 27.3",
+   "measured": {
+    "at": "2026-12-30T05:40:33Z",
+    "built": "2026-12-29T22:43:13Z",
+    "displayMode": null,
+    "endedByItself": false,
+    "engine": [
+     "winecx@4.7.3",
+     "d3dmetal@apple-3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-20",
+     "gamepad@4.7.3-38",
+     "graphics@11.18-dxmt0.80-23",
+     "moltenvk@1.4.2"
+    ],
+    "fps": null,
+    "frameLimit": 0,
+    "frameLog": true,
+    "limitState": null,
+    "loadLow": true,
+    "lowPower": false,
+    "metalFX": false,
+    "nightforge": "0.4.0",
+    "noFrames": "wayReportsNone",
+    "notPublic": [
+     "noFps"
+    ],
+    "onBattery": false,
+    "playSeconds": 200,
+    "public": false,
+    "refreshRate": 120,
+    "reportFormat": 2,
+    "runsOn": "x86_64 under Rosetta",
+    "screen": "1512×982",
+    "secondsToPicture": 5.3,
+    "steady": false,
+    "swapchain": null,
+    "throttled": null,
+    "upscaledTo": null,
+    "way": "wined3d",
+    "window": "1512×982",
+    "wineFps": false
+   },
+   "name": "Sonic Mania",
+   "nameFrom": "report",
+   "noPictureSince": null,
+   "notes": [
+    "profiled"
+   ],
+   "onCurrentBuild": {
+    "at": "2026-12-30T05:40:33Z",
+    "by": "gameTest",
+    "picture": true
+   },
+   "platform": "windows",
+   "played": null,
+   "seen": null,
+   "store": "epic",
+   "storeID": "818447bb519b46d48d365d5753362796",
+   "way": "wined3d",
+   "withdrawn": null
+  },
+  {
+   "antiCheat": false,
+   "confirmed": {
+    "at": "2026-12-30T05:39:35Z",
+    "basis": "worked",
+    "built": "2026-12-29T22:43:13Z",
+    "engine": "winecx@4.7.3",
+    "failedSince": 0,
+    "nightforge": "0.4.0",
+    "parts": [
+     "winecx@4.7.3",
+     "d3dmetal@apple-3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-20",
+     "gamepad@4.7.3-38",
+     "graphics@11.18-dxmt0.80-23",
+     "moltenvk@1.4.2"
+    ],
+    "starts": 1,
+    "way": "wined3d",
+    "ways": 1
+   },
+   "crashedAfterPicture": null,
+   "evidence": {
+    "failed": 0,
+    "gaveUp": false,
+    "last": "2026-12-30T05:39:35Z",
+    "starts": 1,
+    "ways": [
+     "wined3d"
+    ]
+   },
+   "gameEngine": null,
+   "gameTest": {
+    "last": "2026-12-30T05:36:27Z",
+    "lastOutcome": "picture",
+    "lastWays": [
+     "wined3d"
+    ],
+    "pictures": 1,
+    "runs": 1
+   },
+   "kept": null,
+   "key": "epic.Freesia",
+   "level": "laeuft",
+   "mac": "Apple M5 Pro · macOS 27.3",
+   "measured": {
+    "at": "2026-12-30T05:36:27Z",
+    "built": "2026-12-29T22:43:13Z",
+    "displayMode": null,
+    "endedByItself": false,
+    "engine": [
+     "winecx@4.7.3",
+     "d3dmetal@apple-3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-20",
+     "gamepad@4.7.3-38",
+     "graphics@11.18-dxmt0.80-23",
+     "moltenvk@1.4.2"
+    ],
+    "fps": null,
+    "frameLimit": 0,
+    "frameLog": true,
+    "limitState": null,
+    "loadLow": true,
+    "lowPower": false,
+    "metalFX": false,
+    "nightforge": "0.4.0",
+    "noFrames": "wayReportsNone",
+    "notPublic": [
+     "noFps"
+    ],
+    "onBattery": false,
+    "playSeconds": 200,
+    "public": false,
+    "refreshRate": 120,
+    "reportFormat": 2,
+    "runsOn": "x86_64 under Rosetta",
+    "screen": "1512×982",
+    "secondsToPicture": 9.5,
+    "steady": false,
+    "swapchain": null,
+    "throttled": null,
+    "upscaledTo": null,
+    "way": "wined3d",
+    "window": "1512×982",
+    "wineFps": false
+   },
+   "name": "The Stanley Parable",
+   "nameFrom": "report",
+   "noPictureSince": null,
+   "notes": [],
+   "onCurrentBuild": {
+    "at": "2026-12-30T05:36:30Z",
+    "by": "evidence",
+    "picture": true
+   },
+   "platform": "windows",
+   "played": null,
+   "seen": null,
+   "store": "epic",
+   "storeID": "Freesia",
+   "way": "wined3d",
+   "withdrawn": null
+  },
+  {
+   "antiCheat": null,
+   "confirmed": null,
+   "crashedAfterPicture": {
+    "count": 1,
+    "seconds": 21
+   },
+   "evidence": null,
+   "gameEngine": null,
+   "gameTest": {
+    "last": "2026-12-30T03:00:24Z",
+    "lastOutcome": "picture",
+    "lastWays": [
+     "dxmt -dx11"
+    ],
+    "pictures": 7,
+    "runs": 8
+   },
+   "kept": null,
+   "key": "epic.Crow",
+   "level": "startet",
+   "mac": "Apple M5 Pro · macOS 27.3",
+   "measured": {
+    "at": "2026-12-30T03:00:24Z",
+    "built": "2026-12-29T22:43:13Z",
+    "displayMode": null,
+    "endedByItself": false,
+    "engine": [
+     "winecx@4.7.3",
+     "d3dmetal@apple-3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-20",
+     "gamepad@4.7.3-38",
+     "graphics@11.18-dxmt0.80-23",
+     "moltenvk@1.4.2"
+    ],
+    "fps": {
+     "average": 64,
+     "gpuTime": 11.3,
+     "low": 59.9,
+     "onePercentLow": 48,
+     "periods": 19,
+     "seconds": 200,
+     "slowestFrame": 841.7,
+     "slowestTypical": 25,
+     "source": "metal-hud"
+    },
+    "frameLimit": 0,
+    "frameLog": true,
+    "limitState": "none",
+    "loadLow": true,
+    "lowPower": false,
+    "metalFX": true,
+    "nightforge": "0.4.0",
+    "noFrames": null,
+    "notPublic": [
+     "firstMinutes"
+    ],
+    "onBattery": false,
+    "playSeconds": 200,
+    "public": false,
+    "refreshRate": 120,
+    "reportFormat": 2,
+    "runsOn": "x86_64 under Rosetta",
+    "screen": "1512×982",
+    "secondsToPicture": 8.4,
+    "steady": false,
+    "swapchain": null,
+    "throttled": null,
+    "upscaledTo": null,
+    "way": "dxmt -dx11",
+    "window": "1512×982",
+    "wineFps": false
+   },
+   "name": "Dead Island 2",
+   "nameFrom": "report",
+   "noPictureSince": null,
+   "notes": [
+    "crashedAfterPicture"
+   ],
+   "onCurrentBuild": {
+    "at": "2026-12-30T03:00:24Z",
+    "by": "gameTest",
+    "picture": true
+   },
+   "platform": "windows",
+   "played": null,
+   "seen": {
+    "at": "2026-12-30T03:00:24Z",
+    "by": "gameTest"
+   },
+   "store": "epic",
+   "storeID": "Crow",
+   "way": "dxmt -dx11",
+   "withdrawn": null
+  },
+  {
+   "antiCheat": false,
+   "confirmed": null,
+   "crashedAfterPicture": null,
+   "evidence": {
+    "failed": 0,
+    "gaveUp": false,
+    "last": "2026-12-27T22:25:50Z",
+    "starts": 20,
+    "ways": [
+     "dxmt"
+    ]
+   },
+   "gameEngine": null,
+   "gameTest": {
+    "last": "2026-12-27T22:24:29Z",
+    "lastOutcome": "picture",
+    "lastWays": [
+     "dxmt"
+    ],
+    "pictures": 20,
+    "runs": 20
+   },
+   "kept": null,
+   "key": "epic.Eel",
+   "level": "startet",
+   "mac": "Apple M5 Pro · macOS 27.3",
+   "measured": {
+    "at": "2026-12-27T22:24:29Z",
+    "built": "2026-12-27T21:28:20Z",
+    "displayMode": "1512×982@120",
+    "endedByItself": false,
+    "engine": [
+     "winecx@4.7.3",
+     "d3dmetal@apple-3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-4",
+     "gamepad@4.7.3-15",
+     "graphics@11.18-dxmt0.80-17",
+     "moltenvk@1.4.2"
+    ],
+    "fps": {
+     "average": 59.9,
+     "gpuTime": 3.3,
+     "low": 59.7,
+     "onePercentLow": 60,
+     "periods": 6,
+     "seconds": 61,
+     "slowestFrame": 49.1,
+     "slowestTypical": 16.7,
+     "source": "metal-hud"
+    },
+    "frameLimit": 60,
+    "frameLog": true,
+    "limitState": "held",
+    "loadLow": true,
+    "lowPower": false,
+    "metalFX": true,
+    "nightforge": "0.4.0",
+    "noFrames": null,
+    "notPublic": [
+     "firstMinutes"
+    ],
+    "onBattery": false,
+    "playSeconds": 60,
+    "public": false,
+    "refreshRate": 120,
+    "reportFormat": 2,
+    "runsOn": "x86_64 under Rosetta",
+    "screen": "1512×982",
+    "secondsToPicture": 14.8,
+    "steady": false,
+    "swapchain": null,
+    "throttled": null,
+    "upscaledTo": null,
+    "way": "dxmt",
+    "window": "1512×982",
+    "wineFps": false
+   },
+   "name": "Kingdom Come Deliverance",
+   "nameFrom": "report",
+   "noPictureSince": null,
+   "notes": [
+    "confirmationWithdrawn"
+   ],
+   "onCurrentBuild": null,
+   "platform": "windows",
+   "played": null,
+   "seen": {
+    "at": "2026-12-27T22:25:50Z",
+    "by": "evidence"
+   },
+   "store": "epic",
+   "storeID": "Eel",
+   "way": "dxmt",
+   "withdrawn": {
+    "at": "2026-12-27T22:24:30Z",
+    "confirmedAt": "2026-12-22T06:18:20Z",
+    "way": "dxmt"
+   }
+  },
+  {
+   "antiCheat": false,
+   "confirmed": null,
+   "crashedAfterPicture": null,
+   "evidence": {
+    "failed": 5,
+    "gaveUp": false,
+    "last": "2026-12-23T13:39:13Z",
+    "starts": 14,
+    "ways": [
+     "dxmt",
+     "d3dmetal"
+    ]
+   },
+   "gameEngine": null,
+   "gameTest": {
+    "last": "2026-12-23T13:38:02Z",
+    "lastOutcome": "picture",
+    "lastWays": [
+     "dxmt",
+     "d3dmetal"
+    ],
+    "pictures": 1,
+    "runs": 3
+   },
+   "kept": null,
+   "key": "epic.63a665088eb1480298f1e57943b225d8",
+   "level": "startet",
+   "mac": "Apple M5 Pro · macOS 27.3",
+   "measured": {
+    "at": "2026-12-23T13:38:02Z",
+    "built": "2026-12-23T07:45:26Z",
+    "displayMode": null,
+    "endedByItself": false,
+    "engine": [
+     "winecx@4.7.3",
+     "d3dmetal@apple-3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-4",
+     "gamepad@4.7.3-15",
+     "graphics@11.18-dxmt0.80-17",
+     "moltenvk@1.4.2"
+    ],
+    "fps": {
+     "average": 29.9,
+     "gpuTime": null,
+     "low": 29.7,
+     "onePercentLow": null,
+     "periods": 2,
+     "seconds": 20,
+     "slowestFrame": 197,
+     "slowestTypical": 52,
+     "source": "d3dmetal"
+    },
+    "frameLimit": 60,
+    "frameLog": false,
+    "limitState": "noneOnWay",
+    "loadLow": true,
+    "lowPower": false,
+    "metalFX": true,
+    "nightforge": "0.3.7",
+    "noFrames": null,
+    "notPublic": [
+     "firstMinutes"
+    ],
+    "onBattery": false,
+    "playSeconds": 20,
+    "public": false,
+    "refreshRate": 120,
+    "reportFormat": 2,
+    "runsOn": "x86_64 under Rosetta",
+    "screen": "1512×982",
+    "secondsToPicture": 38.5,
+    "steady": false,
+    "swapchain": null,
+    "throttled": null,
+    "upscaledTo": null,
+    "way": "d3dmetal",
+    "window": "1512×982",
+    "wineFps": false
+   },
+   "name": "Marvel's Guardians of the Galaxy",
+   "nameFrom": "report",
+   "noPictureSince": null,
+   "notes": [],
+   "onCurrentBuild": null,
+   "platform": "windows",
+   "played": null,
+   "seen": {
+    "at": "2026-12-23T13:39:13Z",
+    "by": "evidence"
+   },
+   "store": "epic",
+   "storeID": "63a665088eb1480298f1e57943b225d8",
+   "way": "d3dmetal",
+   "withdrawn": null
+  },
+  {
+   "antiCheat": null,
+   "confirmed": null,
+   "crashedAfterPicture": null,
+   "evidence": null,
+   "gameEngine": null,
+   "gameTest": {
+    "last": "2026-12-24T17:44:28Z",
+    "lastOutcome": "picture",
+    "lastWays": [
+     "mac"
+    ],
+    "pictures": 3,
+    "runs": 3
+   },
+   "kept": null,
+   "key": "steam.892970",
+   "level": "startet",
+   "mac": "Apple M5 Pro · macOS 27.3",
+   "measured": {
+    "at": "2026-12-24T17:44:28Z",
+    "built": "2026-12-24T17:27:06Z",
+    "displayMode": null,
+    "endedByItself": false,
+    "engine": [
+     "winecx@4.7.3",
+     "d3dmetal@apple-3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-4",
+     "gamepad@4.7.3-15",
+     "graphics@11.18-dxmt0.80-17",
+     "moltenvk@1.4.2"
+    ],
+    "fps": null,
+    "frameLimit": null,
+    "frameLog": false,
+    "limitState": null,
+    "loadLow": true,
+    "lowPower": false,
+    "metalFX": null,
+    "nightforge": "0.3.7",
+    "noFrames": "wayReportsNone",
+    "notPublic": [
+     "noFps"
+    ],
+    "onBattery": false,
+    "playSeconds": 60,
+    "public": false,
+    "refreshRate": null,
+    "reportFormat": 2,
+    "runsOn": "x86_64 under Rosetta",
+    "screen": "1512×982",
+    "secondsToPicture": 27.4,
+    "steady": false,
+    "swapchain": null,
+    "throttled": null,
+    "upscaledTo": null,
+    "way": "mac",
+    "window": "1512×949",
+    "wineFps": false
+   },
+   "name": "Valheim",
+   "nameFrom": "report",
+   "noPictureSince": null,
+   "notes": [],
+   "onCurrentBuild": null,
+   "platform": "mac",
+   "played": null,
+   "seen": {
+    "at": "2026-12-24T17:44:28Z",
+    "by": "gameTest"
+   },
+   "store": "steam",
+   "storeID": "892970",
+   "way": "mac",
+   "withdrawn": null
+  },
+  {
+   "antiCheat": false,
+   "confirmed": null,
+   "crashedAfterPicture": {
+    "count": 1,
+    "seconds": 10
+   },
+   "evidence": {
+    "failed": 0,
+    "gaveUp": false,
+    "last": "2026-12-30T05:49:01Z",
+    "starts": 1,
+    "ways": [
+     "dxmt"
+    ]
+   },
+   "gameEngine": null,
+   "gameTest": {
+    "last": "2026-12-30T05:48:41Z",
+    "lastOutcome": "crashAfterPicture",
+    "lastWays": [
+     "dxmt"
+    ],
+    "pictures": 0,
+    "runs": 1
+   },
+   "kept": null,
+   "key": "epic.Emu",
+   "level": "kein-bild",
+   "mac": "Apple M5 Pro · macOS 27.3",
+   "measured": null,
+   "name": "SOMA",
+   "nameFrom": "report",
+   "noPictureSince": null,
+   "notes": [
+    "crashedAfterPicture"
+   ],
+   "onCurrentBuild": {
+    "at": "2026-12-30T05:48:42Z",
+    "by": "evidence",
+    "picture": false
+   },
+   "platform": "windows",
+   "played": null,
+   "seen": null,
+   "store": "epic",
+   "storeID": "Emu",
+   "way": "dxmt",
+   "withdrawn": null
+  },
   {
    "antiCheat": false,
    "confirmed": {
@@ -33,6 +3176,7 @@
     "way": "dxmt -dx11",
     "ways": null
    },
+   "crashedAfterPicture": null,
    "evidence": {
     "failed": 0,
     "gaveUp": false,
@@ -55,6 +3199,7 @@
     "pictures": 11,
     "runs": 14
    },
+   "kept": "2026-11-15T20:30:01Z",
    "key": "epic.Curry",
    "level": "laeuft",
    "mac": "Apple M5 · macOS 27.0",
@@ -162,6 +3307,7 @@
     "way": "wined3d",
     "ways": 2
    },
+   "crashedAfterPicture": null,
    "evidence": {
     "failed": 0,
     "gaveUp": false,
@@ -182,6 +3328,7 @@
     "pictures": 3,
     "runs": 6
    },
+   "kept": "2026-11-15T20:30:01Z",
    "key": "epic.Heron",
    "level": "laeuft",
    "mac": "Apple M5 · macOS 27.0",
@@ -268,6 +3415,7 @@
     "way": "wined3d",
     "ways": 1
    },
+   "crashedAfterPicture": null,
    "evidence": {
     "failed": 0,
     "gaveUp": false,
@@ -290,6 +3438,7 @@
     "pictures": 3,
     "runs": 3
    },
+   "kept": "2026-11-15T20:30:01Z",
    "key": "steam.35140",
    "level": "laeuft",
    "mac": "Apple M5 · macOS 27.0",
@@ -376,6 +3525,7 @@
     "way": "d3dmetal",
     "ways": null
    },
+   "crashedAfterPicture": null,
    "evidence": {
     "failed": 0,
     "gaveUp": false,
@@ -398,6 +3548,7 @@
     "pictures": 4,
     "runs": 7
    },
+   "kept": "2026-11-15T20:30:01Z",
    "key": "steam.3132990",
    "level": "laeuft",
    "mac": "Apple M5 · macOS 27.0",
@@ -486,6 +3637,7 @@
     "way": "d3dmetal",
     "ways": null
    },
+   "crashedAfterPicture": null,
    "evidence": {
     "failed": 0,
     "gaveUp": false,
@@ -505,6 +3657,7 @@
     "pictures": 7,
     "runs": 7
    },
+   "kept": "2026-11-15T20:30:01Z",
    "key": "epic.Calluna",
    "level": "laeuft",
    "mac": "Apple M5 · macOS 27.0",
@@ -593,6 +3746,7 @@
     "way": "wined3d",
     "ways": 1
    },
+   "crashedAfterPicture": null,
    "evidence": {
     "failed": 0,
     "gaveUp": false,
@@ -615,6 +3769,7 @@
     "pictures": 5,
     "runs": 5
    },
+   "kept": "2026-11-15T20:30:01Z",
    "key": "epic.d2da64bd4c4e422da4b1a88041492a3a",
    "level": "laeuft",
    "mac": "Apple M5 · macOS 27.0",
@@ -709,6 +3864,7 @@
     "way": "dxmt",
     "ways": 1
    },
+   "crashedAfterPicture": null,
    "evidence": {
     "failed": 0,
     "gaveUp": false,
@@ -728,6 +3884,7 @@
     "pictures": 2,
     "runs": 2
    },
+   "kept": "2026-11-15T20:30:01Z",
    "key": "epic.b2e00fc16632475782a7730d1bd7cb60",
    "level": "laeuft",
    "mac": "Apple M5 · macOS 27.0",
@@ -814,6 +3971,7 @@
     "way": "d3dmetal",
     "ways": 1
    },
+   "crashedAfterPicture": null,
    "evidence": {
     "failed": 0,
     "gaveUp": false,
@@ -836,6 +3994,7 @@
     "pictures": 3,
     "runs": 4
    },
+   "kept": "2026-11-15T20:30:01Z",
    "key": "epic.fa4240e57a3c46b39f169041b7811293",
    "level": "laeuft",
    "mac": "Apple M5 · macOS 27.0",
@@ -922,6 +4081,7 @@
     "way": "d3dmetal",
     "ways": 3
    },
+   "crashedAfterPicture": null,
    "evidence": {
     "failed": 3,
     "gaveUp": true,
@@ -946,6 +4106,7 @@
     "pictures": 7,
     "runs": 9
    },
+   "kept": "2026-11-15T20:30:01Z",
    "key": "steam.1426210",
    "level": "laeuft",
    "mac": "Apple M5 · macOS 27.0",
@@ -1034,6 +4195,7 @@
     "way": "dxmt",
     "ways": 1
    },
+   "crashedAfterPicture": null,
    "evidence": {
     "failed": 0,
     "gaveUp": false,
@@ -1053,6 +4215,7 @@
     "pictures": 4,
     "runs": 4
    },
+   "kept": "2026-11-15T20:30:01Z",
    "key": "epic.Kakopo",
    "level": "laeuft",
    "mac": "Apple M5 · macOS 27.0",
@@ -1139,6 +4302,7 @@
     "way": "wined3d",
     "ways": null
    },
+   "crashedAfterPicture": null,
    "evidence": {
     "failed": 0,
     "gaveUp": false,
@@ -1158,6 +4322,7 @@
     "pictures": 5,
     "runs": 5
    },
+   "kept": "2026-11-15T20:30:01Z",
    "key": "steam.550",
    "level": "laeuft",
    "mac": "Apple M5 · macOS 27.0",
@@ -1245,6 +4410,7 @@
     "way": "wined3d",
     "ways": null
    },
+   "crashedAfterPicture": null,
    "evidence": {
     "failed": 0,
     "gaveUp": false,
@@ -1264,6 +4430,7 @@
     "pictures": 9,
     "runs": 9
    },
+   "kept": "2026-11-15T20:30:01Z",
    "key": "gog.1816059595",
    "level": "laeuft",
    "mac": "Apple M5 · macOS 27.0",
@@ -1360,6 +4527,7 @@
     "way": "d3dmetal",
     "ways": 3
    },
+   "crashedAfterPicture": null,
    "evidence": {
     "failed": 2,
     "gaveUp": false,
@@ -1381,6 +4549,7 @@
     "pictures": 3,
     "runs": 4
    },
+   "kept": "2026-11-15T20:30:01Z",
    "key": "epic.63a665088eb1480298f1e57943b225d8",
    "level": "laeuft",
    "mac": "Apple M5 · macOS 27.0",
@@ -1467,6 +4636,7 @@
     "way": "dxmt",
     "ways": 2
    },
+   "crashedAfterPicture": null,
    "evidence": {
     "failed": 0,
     "gaveUp": false,
@@ -1487,6 +4657,7 @@
     "pictures": 4,
     "runs": 10
    },
+   "kept": "2026-11-15T20:30:01Z",
    "key": "steam.287700",
    "level": "laeuft",
    "mac": "Apple M5 · macOS 27.0",
@@ -1573,6 +4744,7 @@
     "way": "dxmt",
     "ways": null
    },
+   "crashedAfterPicture": null,
    "evidence": {
     "failed": 0,
     "gaveUp": false,
@@ -1592,6 +4764,7 @@
     "pictures": 9,
     "runs": 20
    },
+   "kept": "2026-11-15T20:30:01Z",
    "key": "steam.2357570",
    "level": "laeuft",
    "mac": "Apple M5 · macOS 27.0",
@@ -1701,6 +4874,7 @@
     "way": "dxvk",
     "ways": null
    },
+   "crashedAfterPicture": null,
    "evidence": {
     "failed": 0,
     "gaveUp": false,
@@ -1723,6 +4897,7 @@
     "pictures": 5,
     "runs": 5
    },
+   "kept": "2026-11-15T20:30:01Z",
    "key": "steam.3907790",
    "level": "laeuft",
    "mac": "Apple M5 · macOS 27.0",
@@ -1813,6 +4988,7 @@
     "way": "dxmt -dx11",
     "ways": null
    },
+   "crashedAfterPicture": null,
    "evidence": {
     "failed": 0,
     "gaveUp": false,
@@ -1835,6 +5011,7 @@
     "pictures": 3,
     "runs": 3
    },
+   "kept": "2026-11-15T20:30:01Z",
    "key": "steam.2129530",
    "level": "laeuft",
    "mac": "Apple M5 · macOS 27.0",
@@ -1924,6 +5101,7 @@
     "way": "dxvk",
     "ways": null
    },
+   "crashedAfterPicture": null,
    "evidence": {
     "failed": 0,
     "gaveUp": false,
@@ -1946,6 +5124,7 @@
     "pictures": 5,
     "runs": 7
    },
+   "kept": "2026-11-15T20:30:01Z",
    "key": "steam.242760",
    "level": "laeuft",
    "mac": "Apple M5 · macOS 27.0",
@@ -2017,6 +5196,7 @@
   {
    "antiCheat": null,
    "confirmed": null,
+   "crashedAfterPicture": null,
    "evidence": null,
    "gameEngine": null,
    "gameTest": {
@@ -2028,6 +5208,7 @@
     "pictures": 6,
     "runs": 6
    },
+   "kept": "2026-11-15T20:30:01Z",
    "key": "steam.1815780",
    "level": "startet",
    "mac": "Apple M5 · macOS 27.0",
@@ -2098,6 +5279,7 @@
   {
    "antiCheat": null,
    "confirmed": null,
+   "crashedAfterPicture": null,
    "evidence": null,
    "gameEngine": null,
    "gameTest": {
@@ -2109,6 +5291,7 @@
     "pictures": 1,
     "runs": 1
    },
+   "kept": "2026-11-15T20:30:01Z",
    "key": "steam.442070",
    "level": "startet",
    "mac": "Apple M5 · macOS 27.0",
@@ -2175,6 +5358,7 @@
   {
    "antiCheat": false,
    "confirmed": null,
+   "crashedAfterPicture": null,
    "evidence": {
     "failed": 0,
     "gaveUp": false,
@@ -2194,6 +5378,7 @@
     "pictures": 2,
     "runs": 2
    },
+   "kept": "2026-11-15T20:30:01Z",
    "key": "epic.f7cc1c999ac146f39b356f53e3489514",
    "level": "startet",
    "mac": "Apple M5 · macOS 27.0",
@@ -2272,6 +5457,7 @@
   {
    "antiCheat": null,
    "confirmed": null,
+   "crashedAfterPicture": null,
    "evidence": null,
    "gameEngine": null,
    "gameTest": {
@@ -2283,6 +5469,7 @@
     "pictures": 3,
     "runs": 5
    },
+   "kept": "2026-11-15T20:30:01Z",
    "key": "steam.203160",
    "level": "startet",
    "mac": "Apple M5 · macOS 27.0",
@@ -2353,6 +5540,7 @@
   {
    "antiCheat": null,
    "confirmed": null,
+   "crashedAfterPicture": null,
    "evidence": null,
    "gameEngine": null,
    "gameTest": {
@@ -2364,6 +5552,7 @@
     "pictures": 4,
     "runs": 4
    },
+   "kept": "2026-11-15T20:30:01Z",
    "key": "steam.892970",
    "level": "startet",
    "mac": "Apple M5 · macOS 27.0",
@@ -2430,51 +5619,120 @@
    "storeID": "892970",
    "way": "mac",
    "withdrawn": null
-  },
-  {
-   "antiCheat": null,
-   "confirmed": null,
-   "evidence": {
-    "failed": 0,
-    "gaveUp": false,
-    "last": "2026-11-09T23:35:38Z",
-    "starts": 2,
-    "ways": [
-     "d3dmetal"
-    ]
-   },
-   "gameEngine": null,
-   "gameTest": {
-    "last": "2026-11-09T23:35:38Z",
-    "lastOutcome": "dialog",
-    "lastWays": [
-     "d3dmetal"
-    ],
-    "pictures": 0,
-    "runs": 2
-   },
-   "key": "steam.3240220",
-   "level": "kein-bild",
-   "mac": "Apple M5 · macOS 27.0",
-   "measured": null,
-   "name": "Grand Theft Auto V Enhanced",
-   "nameFrom": "report",
-   "noPictureSince": null,
-   "notes": [],
-   "onCurrentBuild": null,
-   "platform": "windows",
-   "played": null,
-   "seen": null,
-   "store": "steam",
-   "storeID": "3240220",
-   "way": "d3dmetal",
-   "withdrawn": null
   }
  ],
  "formatVersion": 1,
  "sources": {
-  "evidenceEntries": 152,
-  "gameTestRuns": 48,
-  "playSessions": 68
- }
+  "evidenceEntries": 631,
+  "gameTestRuns": 236,
+  "keptEntries": 23,
+  "playSessions": 6
+ },
+ "unsettled": [
+  {
+   "kept": null,
+   "key": "steam.35140",
+   "last": "2026-12-12T23:25:20Z",
+   "mac": "Apple M5 Pro · macOS 27.2",
+   "name": "Batman: Arkham Asylum GOTY Edition",
+   "nameFrom": "report",
+   "platform": "windows",
+   "starts": 2,
+   "store": "steam",
+   "storeID": "35140",
+   "way": "wined3d",
+   "why": "quit",
+   "withdrawn": null
+  },
+  {
+   "kept": null,
+   "key": "steam.361420",
+   "last": "2026-12-22T06:28:30Z",
+   "mac": "Apple M5 Pro · macOS 27.3",
+   "name": "ASTRONEER",
+   "nameFrom": "report",
+   "platform": "windows",
+   "starts": 1,
+   "store": "steam",
+   "storeID": "361420",
+   "way": "d3dmetal",
+   "why": "asked",
+   "withdrawn": null
+  },
+  {
+   "kept": null,
+   "key": "steam.35140",
+   "last": "2026-12-24T14:28:03Z",
+   "mac": "Apple M5 Pro · macOS 27.3",
+   "name": "Batman: Arkham Asylum GOTY Edition",
+   "nameFrom": "report",
+   "platform": "windows",
+   "starts": 2,
+   "store": "steam",
+   "storeID": "35140",
+   "way": "wined3d",
+   "why": "ownWindow",
+   "withdrawn": null
+  },
+  {
+   "kept": null,
+   "key": "steam.239140",
+   "last": "2026-12-24T14:10:00Z",
+   "mac": "Apple M5 Pro · macOS 27.3",
+   "name": "Dying Light",
+   "nameFrom": "report",
+   "platform": "mac",
+   "starts": 2,
+   "store": "steam",
+   "storeID": "239140",
+   "way": "mac",
+   "why": "ownWindow",
+   "withdrawn": null
+  },
+  {
+   "kept": null,
+   "key": "steam.220240",
+   "last": "2026-12-21T23:41:22Z",
+   "mac": "Apple M5 Pro · macOS 27.3",
+   "name": "Far Cry® 3",
+   "nameFrom": "report",
+   "platform": "windows",
+   "starts": 1,
+   "store": "steam",
+   "storeID": "220240",
+   "way": "dxmt",
+   "why": "launcher",
+   "withdrawn": null
+  },
+  {
+   "kept": null,
+   "key": "steam.1426210",
+   "last": "2026-12-22T07:12:40Z",
+   "mac": "Apple M5 Pro · macOS 27.3",
+   "name": "It Takes Two",
+   "nameFrom": "report",
+   "platform": "windows",
+   "starts": 1,
+   "store": "steam",
+   "storeID": "1426210",
+   "way": "d3dmetal",
+   "why": "asked",
+   "withdrawn": null
+  },
+  {
+   "kept": "2026-11-15T20:30:01Z",
+   "key": "steam.3240220",
+   "last": "2026-11-09T23:35:38Z",
+   "mac": "Apple M5 · macOS 27.0",
+   "name": "Grand Theft Auto V Enhanced",
+   "nameFrom": "report",
+   "platform": "windows",
+   "starts": 2,
+   "store": "steam",
+   "storeID": "3240220",
+   "way": "d3dmetal",
+   "why": "ownWindow",
+   "withdrawn": null
+  }
+ ]
 }

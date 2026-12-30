@@ -295,6 +295,8 @@ struct GameTestTest {
         check(GameTest.outcome(.init(process: true, crashSigns: true)) == .crash, "ended with Wine's crash lines: crash")
         check(GameTest.outcome(.init(crashSigns: true)) == .crash, "a crash before the first look is a crash too")
         check(GameTest.outcome(.init(process: true)) == .noWindow, "ended quietly without a window")
+        check(GameTest.outcome(.init(process: true, picture: true, crashSigns: true, crashedOnPicture: true)) == .crash,
+              "SOMA, 30.12.2026: a picture and the crash in the same second: a crash (PictureCrash)")
         check(GameTest.outcome(.init()) == .noStart, "no process at all")
 
         let fast = GameTest.Frames(average: 58, low: 41, periods: 5)
@@ -798,6 +800,17 @@ struct GameTestTest {
         reanimal.result = GameTest.result(reanimal.outcome, issues: reanimal.issues)
         check(reanimal.issues == ["crashed"] && reanimal.result == "problems", "a crash report after the picture: not good")
         check(check2(reanimal)?.start == "crashAfterPicture" && check2(reanimal)?.done == false, "… and no clean start")
+        // SOMA, 30.12.2026: no crash report, Wine's word in the log, gone in the second of its picture.
+        var soma = GameTest.Entry(candidate("epic.Emu", "SOMA", .epic), outcome: .crash)
+        soma.way = "dxmt"
+        soma.secondsToPicture = 10.4
+        check(check2(soma)?.start == "noPicture", "a crash without a picture stays one")
+        soma.secondsToCrash = GameTest.tenths(from: shown, to: shown.addingTimeInterval(-0.4))
+        soma.issues = GameTest.issues(endedWhilePlaying: true, frames: nil)
+        soma.result = GameTest.result(soma.outcome, issues: soma.issues)
+        check(soma.secondsToCrash == 0 && GameTest.tenths(from: shown, to: shown.addingTimeInterval(2.04)) == 2, "the seconds to the last look that saw it")
+        check(check2(soma) == GameTest.Check(start: "crashAfterPicture", fps: "noPicture") && check2(soma)?.done == false, "no clean start, and it says why")
+        check(soma.result == "no-start", "the compat report's word for it")
         var runsOn = clean
         runsOn.issues = GameTest.issues(endedWhilePlaying: false, frames: runsOn.frames, crashReport: false)
         check(GameTest.result(runsOn.outcome, issues: runsOn.issues) == "good" && check2(runsOn)?.start == "ok", "a game that runs to the end stays good")
@@ -909,6 +922,16 @@ struct GameTestTest {
         blind.way = "dxmt"
         var asked = GameTest.Entry(candidate("steam.203160", "Tomb Raider", .steam, .mac), outcome: .needsPlayer, skip: .macOSAsks)
         asked.way = "mac"
+        var soma = GameTest.Entry(candidate("epic.Emu", "SOMA", .epic), outcome: .crash)
+        (soma.way, soma.secondsToPicture, soma.secondsToCrash, soma.issues) = ("dxmt", 10.4, 0, ["crashed"])
+        let crashes = GameTest.summary(GameTest.Report(started: started, finished: started, nightforge: "0.4.0", engine: [], mac: "Apple M5 · macOS 27.3",
+                                                        pictureWait: 120, playSeconds: 60, games: [soma]))
+        check(crashes.contains("| abgestürzt 0,0 s nach dem ersten Bild (laut wine.log) | 10 s |"), "a crash on its picture, in the table")
+        check(!crashes.contains("ohne Bild |") && !crashes.contains("danach von selbst beendet"), "… not as one without a picture, and said once")
+        soma.frames = GameTest.Frames(average: 58, low: 41, periods: 1)
+        check(GameTest.framesText(soma) == "58 / 41", "what it drew until then wasn't drawn without a picture")
+        soma.secondsToCrash = nil
+        check(GameTest.framesText(soma) == "ohne Bild gezeichnet: 58 / 41", "… as with a crash that never had one")
         report.waitedProcessList = 7
         report.built = started.addingTimeInterval(-7200)
         report.games = [dxmt, busy, good, hung.redacted(home: home, user: "jdoe"), dialog, forest, blind, asked, .skipped(skipped, .runtimes),

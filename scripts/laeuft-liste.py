@@ -8,6 +8,9 @@ game test's reports (GameTest, report.json, formats 1 and 2) and Nightforge's ow
 what no record holds is null in the JSON and "nicht gemessen" in the table. The inputs are only read.
 The same inputs give the same files, byte for byte: nothing in them depends on when or where this ran.
 
+One of the inputs is the list as it is (--keep): a proof another Mac brought, or one whose records are gone here, stays with
+its chip and its date (`merge_kept`). A proof from this Mac comes beside it, it doesn't take its place.
+
 A frame rate of the game is one measured while it was played: sessions with the hidden switch gameTest.measurePlay, read
 from Nightforge's wine.log (play_sessions). What a game test measures in a game's first minutes proves its start.
 
@@ -16,8 +19,8 @@ the checklist, abhakliste.json and ABHAKLISTE.md: per installed game its size, w
 ("Start geprüft") and whether it was measured in play – what the player uninstalls, and when, is theirs alone.
 
 Usage: laeuft-liste.py [--evidence FILE]... [--log FILE]... [--no-log] [--names FILE] [--out DIR] [--since DATE] [--no-stock]
-                       [REPORT.json | FOLDER]...
-Defaults: this Mac's evidence, game test runs, logs and stores, docs/laeuft/namen.json, docs/laeuft.
+                       [--keep LIST | --no-keep] [REPORT.json | FOLDER]...
+Defaults: this Mac's evidence, game test runs, logs and stores, docs/laeuft/namen.json, docs/laeuft, and the list there kept.
 """
 
 import argparse
@@ -54,6 +57,28 @@ FREE = ("none", "noneOnWay", "notApplied")
 STEADY, STEADY_SECONDS = 0.95, 60
 # Outcomes of a game test that say nothing about the game: nobody tried, or only the player could go on.
 UNTRIED = ("skipped", "needsPlayer", "unknown")
+# Outcomes of a run that ended at a window nobody answered – the game's own start window, a launcher's sign-in, a licence. The
+# game was never asked for a picture, so its absence says nothing about it.
+UNANSWERED = ("dialog", "startWindow")
+# A crash this soon after the first picture (seconds) takes the picture back: the game came up and was gone, nobody could have
+# played it. The app's own rule (PictureCrash.soon); the crashes on record came after 0 to 21 s.
+CRASH_SOON = 30
+# StartEvidence.Reason, word for word: an end with a picture that was a crash …
+CRASH_ENDS = ("crash report after its first picture", "crashed right after its first picture")
+# … by itself, soon after the picture – with Wine's word of a crash in the run's report it was one too (runs up to 30.12.2026) …
+SOON_ENDS = ("ended shortly after its first picture",)
+CRASH_LINE = "wine: Unhandled "
+# … ends without a picture that were the game's own doing: it had its chance. Any other – quit by the player, called off, closed at
+# a question – leaves the start without a result …
+NO_PICTURE_ENDS = ("ended before it counted as working", "ended in its first seconds without a picture",
+                   "a proven way ended in its first seconds again", "the game never started")
+# … and those of another company's launcher that never opened the game: the game test's run beside it saw no game either.
+LAUNCHER_ENDS = ("its launcher ended without starting it", "its launcher didn't start it in time",
+                 "called off while it waited for the game's launcher")
+CALLED_OFF = ("called off before the game started",)
+QUIT = "quit by the player"
+# A game test names its run up to this long before the evidence names the start (Steam may restart in between; seen: 25 s).
+RUN_LEAD = 60
 UNKNOWN_MAC = "unbekannt"
 # Skips of a game test that no run mends: someone has to look at the game by hand (GameTest.byHand).
 BY_HAND = {"antiCheat": "Anti-Cheat sperrt es auf dem Mac", "vrOnly": "nur mit VR-Brille", "otherBottle": "liegt in einer CrossOver-Flasche",
@@ -69,22 +94,32 @@ STORES = {"steam": "Steam", "epic": "Epic Games", "gog": "GOG", "battlenet": "Ba
 OUTCOMES = {
     "hang": "hängt ohne Bild", "noWindow": "kein Fenster, beendet", "crash": "abgestürzt ohne Bild",
     "dialog": "wartet auf einen Klick in seinem eigenen Fenster", "startWindow": "braucht einen Klick im Startfenster",
-    "noStart": "nicht gestartet",
+    "noStart": "nicht gestartet", "crashAfterPicture": "nach dem ersten Bild abgestürzt",
 }
 
 
 # MARK: - Reading
 
+def on_trial(parts):
+    """Whether an engine holds a part built to try something ("…-test", scripts/build-kosmickrisp.sh): nobody else has it, so what
+    ran on it says nothing about Nightforge as it is."""
+    return any(isinstance(part, str) and part.endswith("-test") for part in parts or [])
+
+
 def read_evidence(path):
-    """The evidence's entries in the file's order; a line that isn't one is left out."""
-    entries = []
+    """The evidence's entries in the file's order; a line that isn't one is left out, and so is a start on trial with what
+    came of it."""
+    entries, trials = [], set()
     for line in pathlib.Path(path).read_text(encoding="utf-8").splitlines():
         try:
             entry = json.loads(line)
         except ValueError:
             continue
         if isinstance(entry, dict) and entry.get("game") and entry.get("event") and entry.get("at"):
-            entries.append(entry)
+            if entry["event"] == "started":
+                (trials.add if on_trial(entry.get("parts")) else trials.discard)(entry["game"])
+            if entry["game"] not in trials:
+                entries.append(entry)
     return entries
 
 
@@ -102,7 +137,7 @@ def report_files(paths):
 
 def read_reports(paths):
     """The game test reports of a format this knows, each run once (a copy in docs/spieletest is the same
-    run), oldest first."""
+    run), oldest first; none of an engine on trial."""
     runs = {}
     for file in report_files(paths):
         try:
@@ -111,7 +146,7 @@ def read_reports(paths):
             continue
         if not isinstance(report, dict) or report.get("formatVersion") not in REPORT_FORMATS:
             continue
-        if not isinstance(report.get("games"), list) or not report.get("started"):
+        if not isinstance(report.get("games"), list) or not report.get("started") or on_trial(report.get("engine")):
             continue
         runs.setdefault((report["started"], report.get("mac") or UNKNOWN_MAC), report)
     return [runs[key] for key in sorted(runs)]
@@ -156,6 +191,8 @@ def launch_verdict(launch):
         return "severalWays", True
     if launch["failed"] or launch["gaveUp"]:
         return "failed", True
+    if launch.get("crashed") and not launch["worked"]:
+        return "crashAfterPicture", True
     ended = launch["ended"]
     if launch["worked"] or (launch["known"] and ended and ended["picture"]
                             and ((ended["seconds"] or 0) >= WATCHED or ended.get("reason") == WORKED_AGAIN)):
@@ -187,7 +224,7 @@ def from_evidence(entries):
         start = current.get(key, {})
         mac = start.get("mac") or UNKNOWN_MAC
         game = games.setdefault((key, mac), {
-            "starts": 0, "ways": [], "confirmed": {}, "currentWay": None, "failedSince": {}, "picture": None,
+            "starts": 0, "ways": [], "confirmed": {}, "currentWay": None, "failedSince": {}, "pictures": [],
             "failed": 0, "gaveUp": False, "sawKnown": False, "last": None, "lastWay": None, "antiCheat": None,
             "kind": None, "profiled": {}, "withdrawn": {}, "launches": [], "name": None,
         })
@@ -213,12 +250,13 @@ def from_evidence(entries):
             game["withdrawn"].pop(way, None)
 
         # One launch: a start, and each further way the ladder went on to right after a failure.
-        launches = game["launches"]
+        launches, ending = game["launches"], None
         if event == "started":
             last = launches[-1] if launches else None
             if not (last and last["open"] and last["failedAt"] and seconds_between(last["failedAt"], entry["at"]) <= 15):
                 launches.append({"at": entry["at"], "starts": 0, "ways": [], "failed": 0, "failedAt": None, "open": True, "worked": False,
-                                 "gaveUp": False, "known": bool(entry.get("known")), "ended": None, "engine": entry.get("engine"),
+                                 "gaveUp": False, "known": bool(entry.get("known")), "ended": None, "crashed": False, "run": False,
+                                 "engine": entry.get("engine"),
                                  "nightforge": entry.get("nightforge"), "built": entry.get("built"), "parts": parts_of(entry),
                                  "mac": mac})
             launches[-1]["starts"] += 1
@@ -234,7 +272,9 @@ def from_evidence(entries):
             elif event == "ended":
                 # Without `picture`: not judged (StartEvidence.End.picture) – kept as None, not as no picture.
                 picture = bool(entry["picture"]) if entry.get("picture") is not None else None
-                launches[-1].update(ended={"picture": picture, "seconds": entry.get("seconds"), "reason": entry.get("reason")}, open=False)
+                ending = launches[-1]
+                ending.update(ended={"picture": picture, "seconds": entry.get("seconds"), "reason": entry.get("reason")}, open=False,
+                              crashed=bool(picture) and entry.get("reason") in CRASH_ENDS)
             elif event == "gaveUp":
                 launches[-1].update(gaveUp=True, open=False)
 
@@ -266,7 +306,7 @@ def from_evidence(entries):
                 game["failedSince"][way] = game["failedSince"].get(way, 0) + 1
         elif event == "ended":
             if entry.get("picture"):
-                game["picture"] = {"way": way, "at": entry["at"]}
+                game["pictures"].append({"way": way, "at": entry["at"], "launch": ending})
         elif event == "gaveUp":
             game["gaveUp"] = True
     return games
@@ -305,8 +345,82 @@ def from_reports(reports):
                 "secondsToPicture": entry.get("secondsToPicture"), "frames": entry.get("frames"),
                 "measure": entry.get("measure") or {}, "loadLow": (entry.get("load") or {}).get("low"),
                 "issues": entry.get("issues") or [], "notYet": bool(entry.get("notYet")),
+                "secondsToCrash": entry.get("secondsToCrash"), "launch": None, "crashedAfter": None,
+                # Whether the log named a crash, nothing of the line itself.
+                "crashLine": any(isinstance(line, str) and CRASH_LINE in line for line in entry.get("errors") or []),
             })
     return games, names
+
+
+# MARK: - What a start came to
+
+def link_runs(starts, tests):
+    """Puts each game test's run together with the start the evidence kept of it, and marks in both what crashed right after its
+    picture: the run says when the picture came, the start when the game was gone and how. `starts` by (key, Mac)."""
+    for (key, platform, mac), runs in tests.items():
+        evidence = starts.get((key, mac)) if platform == "windows" else None
+        free = list(evidence["launches"]) if evidence else []
+        for run in runs:
+            if run["outcome"] == "skipped":
+                continue
+            index = next((i for i, one in enumerate(free) if -2 <= seconds_between(run["at"], one["at"]) <= RUN_LEAD), None)
+            launch = run["launch"] = free.pop(index) if index is not None else None
+            run["crashedAfter"] = crashed_after(run, launch)
+            if launch:
+                launch["run"] = True
+                if run["crashedAfter"] is not None:
+                    launch["crashed"] = run["crashedAfter"] <= CRASH_SOON
+
+
+def crashed_after(run, launch):
+    """The seconds from a run's first picture to its crash, or None: what the report says (`secondsToCrash`, from a crash report or
+    since 30.12.2026 from Wine's own word), else – SOMA, 30.12.2026, whose report held the crash only as a line of the log – what the
+    report and the start's end say together."""
+    if run["secondsToCrash"] is not None:
+        return run["secondsToCrash"]
+    ended = launch["ended"] if launch else None
+    if run["outcome"] != "picture" or "crashed" not in run["issues"] or not run["crashLine"] or run["secondsToPicture"] is None \
+            or not ended or not ended["picture"] or ended["reason"] not in SOON_ENDS or ended["seconds"] is None:
+        return None
+    return max(0, seconds_between(run["at"], launch["at"]) + ended["seconds"] - run["secondsToPicture"])
+
+
+def run_result(run):
+    """"picture", "crashed" (right after it), "noPicture", or None for a run that says nothing about the game: nobody tried, nobody
+    answered a window, or another company's launcher ended without opening it."""
+    if run["outcome"] in UNTRIED + UNANSWERED:
+        return None
+    if run["crashedAfter"] is not None and run["crashedAfter"] <= CRASH_SOON:
+        return "crashed"
+    if run["outcome"] == "picture":
+        return "picture"
+    ended = run["launch"]["ended"] if run["launch"] else None
+    return None if ended and not ended["picture"] and ended["reason"] in LAUNCHER_ENDS else "noPicture"
+
+
+def launch_result(launch):
+    """The same of a start on record. One without an end, or with one the player or a launcher brought about, has no result."""
+    ended = launch["ended"]
+    if launch["worked"]:
+        return "picture"
+    if launch["crashed"]:
+        return "crashed"
+    if ended and ended["picture"]:
+        return "picture"
+    if launch["failed"] or launch["gaveUp"] or (ended and ended["picture"] is False and ended["reason"] in NO_PICTURE_ENDS):
+        return "noPicture"
+    return None
+
+
+def why_open(run=None, launch=None):
+    """Why a run or a start has no result, as a code (`OPEN`)."""
+    if run and run["outcome"] == "needsPlayer":
+        return "asked"
+    if run and run["outcome"] in UNANSWERED:
+        return "ownWindow"
+    launch = launch or (run["launch"] if run else None)
+    reason = launch["ended"]["reason"] if launch and launch["ended"] else None
+    return "launcher" if reason in LAUNCHER_ENDS else "calledOff" if reason in CALLED_OFF else "quit" if reason == QUIT else "noOutcome"
 
 
 def build_of(run):
@@ -323,6 +437,12 @@ def no_frames(run):
 
 def check_of(run):
     """A run's check of one game (GameTest.check), worked out the same way for reports from before it was written."""
+    if run["outcome"] in UNANSWERED:
+        return "neededPlayer", "noPicture"  # the report's own check says "noPicture" for both
+    if run_result(run) == "crashed":
+        return "crashAfterPicture", "noPicture"
+    if run["outcome"] not in UNTRIED and run_result(run) is None:
+        return "launcherEnded", "noPicture"
     if isinstance(run["check"], dict) and run["check"].get("start") and run["check"].get("fps"):
         return run["check"]["start"], run["check"]["fps"]
     picture, frames = run["outcome"] == "picture", isinstance(run["frames"], dict)
@@ -848,9 +968,9 @@ def read_stock(support=SUPPORT, mac_steam=None):
 
 # MARK: - The list
 
-def build(evidence_lists, reports, names=None, stock=None, plays=None):
+def build(evidence_lists, reports, names=None, stock=None, plays=None, kept=None):
     """The list's document: one entry per game, version and Mac that anything was recorded of. `plays`: the
-    sessions of play the logs hold (`play_sessions`)."""
+    sessions of play the logs hold (`play_sessions`). `kept`: the list there was, whose proofs stay (`merge_kept`)."""
     names = names or {}
     stock_names = {game["key"]: game["name"] for game in stock or [] if game.get("name")}
     starts, evidence_names = {}, {}
@@ -860,8 +980,10 @@ def build(evidence_lists, reports, names=None, stock=None, plays=None):
             if game["name"]:
                 evidence_names[key] = game["name"]
     tests, report_names = from_reports(reports)
+    by_mac = {(key, mac): game for (key, _, mac), game in starts.items()}
+    link_runs(by_mac, tests)
     in_play = {}
-    for play in link_plays(plays or [], {(key, mac): game for (key, _, mac), game in starts.items()}):
+    for play in link_plays(plays or [], by_mac):
         in_play.setdefault((play["key"], "windows", play["mac"]), []).append(play_measured(play))
     # Per Mac: the build that ran last there, and every time something named a build – for what an entry
     # says of the current state beside the values it keeps from the build they were measured on.
@@ -869,13 +991,15 @@ def build(evidence_lists, reports, names=None, stock=None, plays=None):
     macs = sorted({mac for _, _, mac in set(starts) | set(tests)})
     marks = {mac: build_marks(reports, launches, mac) for mac in macs}
     currents = {mac: current_build(reports, launches, mac=mac) for mac in macs}
-    entries = []
+    entries, unsettled = [], []
     for key, platform, mac in sorted(set(starts) | set(tests)):
         evidence, runs = starts.get((key, platform, mac)), tests.get((key, platform, mac), [])
-        tried = [run for run in runs if run["outcome"] not in UNTRIED]
-        pictures = [run for run in tried if run["outcome"] == "picture"]
+        launches = evidence["launches"] if evidence else []
+        # Only what says something about the game: a run nobody answered is no try without a picture.
+        tried = [run for run in runs if run_result(run)]
+        pictures = [run for run in tried if run_result(run) == "picture"]
         blocked = bool(runs) and runs[-1]["skip"] == "antiCheat"
-        if not evidence and not tried and not blocked:
+        if not evidence and not blocked and all(run["outcome"] in ("skipped", "unknown") for run in runs):
             continue  # only ever skipped for something else: nothing is known of it
 
         confirmed = withdrawn = None
@@ -891,9 +1015,23 @@ def build(evidence_lists, reports, names=None, stock=None, plays=None):
         seen = []
         if pictures:
             seen.append((pictures[-1]["at"], pictures[-1]["way"], "gameTest"))
-        if evidence and evidence["picture"]:
-            seen.append((evidence["picture"]["at"], evidence["picture"]["way"], "evidence"))
+        shown = [one for one in evidence["pictures"] if not (one["launch"] and one["launch"]["crashed"])] if evidence else []
+        if shown:
+            seen.append((shown[-1]["at"], shown[-1]["way"], "evidence"))
         newest = max(seen, key=lambda one: one[0]) if seen else None
+        # The starts that had their chance and brought no picture that stayed.
+        without = [(run["at"], "gameTest") for run in tried if run_result(run) != "picture"]
+        without += [(launch["at"], "evidence") for launch in launches if launch_result(launch) in ("noPicture", "crashed") and not launch["run"]]
+
+        kind = evidence["kind"] if evidence else None
+        store, _, store_id = key.partition(".")
+        said = evidence_names.get(key)
+        name = report_names.get(key) or said or names.get(key) or stock_names.get(key)
+        called = {
+            "key": key, "store": store, "storeID": store_id, "platform": platform, "mac": mac,
+            "name": name, "nameFrom": "report" if key in report_names else "evidence" if said else "names" if key in names
+            else "stock" if name else None,
+        }
 
         if blocked:
             level, way = "anti-cheat", None
@@ -901,14 +1039,21 @@ def build(evidence_lists, reports, names=None, stock=None, plays=None):
             level, way = "laeuft", confirmed["way"]
         elif newest:
             level, way = "startet", newest[1]
-        else:
+        elif without:
             level = "kein-bild"
             way = (tried[-1]["way"] if tried else None) or (evidence["lastWay"] if evidence else None)
+        else:
+            # Started, and nothing came of it that says something about the game: no entry, and named below the list.
+            opened = [(run["at"], why_open(run=run), run["way"]) for run in runs if run["outcome"] not in ("skipped", "unknown")]
+            opened += [(launch["at"], why_open(launch=launch), launch["ways"][-1] if launch["ways"] else None)
+                       for launch in launches if not launch["run"]]
+            if opened:
+                last = max(opened, key=lambda one: one[0])
+                unsettled.append(dict(called, starts=len(opened), last=last[0], why=last[1], way=last[2], withdrawn=withdrawn, kept=None))
+            continue
         since = None
         if level == "startet":
-            after = [(run["at"], "gameTest") for run in tried if run["outcome"] != "picture" and run["at"] > newest[0]]
-            after += [(launch["at"], "evidence") for launch in (evidence["launches"] if evidence else [])
-                      if launch["at"] > newest[0] and (launch["failed"] or launch["gaveUp"]) and not launch["worked"]]
+            after = [one for one in without if one[0] > newest[0]]
             if after:
                 since = dict(zip(("at", "by"), max(after)), count=len(after))
 
@@ -925,10 +1070,9 @@ def build(evidence_lists, reports, names=None, stock=None, plays=None):
         # What the current build has seen of it: its newest start there, with or without a picture.
         current, now = currents.get(mac), None
         if current:
-            here = [(run["at"], run["outcome"] == "picture", "gameTest") for run in tried if build_of(run) == build_of(current)]
-            here += [(launch["at"], bool(launch["worked"] or (launch["ended"] and launch["ended"]["picture"])), "evidence")
-                     for launch in (evidence["launches"] if evidence else [])
-                     if build_of_launch(launch, marks[mac]) == build_of(current)]
+            here = [(run["at"], run_result(run) == "picture", "gameTest") for run in tried if build_of(run) == build_of(current)]
+            here += [(launch["at"], launch_result(launch) == "picture", "evidence")
+                     for launch in launches if launch_result(launch) and build_of_launch(launch, marks[mac]) == build_of(current)]
             if here:
                 now = dict(zip(("at", "picture", "by"), max(here)))
         # True, false, or null where no record says.
@@ -954,41 +1098,126 @@ def build(evidence_lists, reports, names=None, stock=None, plays=None):
             notes.append("batteryOrLowPower")
         if chosen and chosen["endedByItself"]:
             notes.append("endedByItself")
+        crashes = [run["crashedAfter"] for run in tried if run_result(run) == "crashed"]
+        crashes += [None for launch in launches if launch_result(launch) == "crashed" and not launch["run"]]
+        if crashes:
+            notes.append("crashedAfterPicture")
 
-        kind = evidence["kind"] if evidence else None
-        store, _, store_id = key.partition(".")
-        said = evidence_names.get(key)
-        name = report_names.get(key) or said or names.get(key) or stock_names.get(key)
-        entries.append({
-            "key": key, "store": store, "storeID": store_id, "platform": platform, "mac": mac,
-            "name": name, "nameFrom": "report" if key in report_names else "evidence" if said else "names" if key in names
-            else "stock" if name else None,
+        entries.append(dict(called, **{
             "level": level, "way": way, "antiCheat": anti_cheat,
             "confirmed": dict(confirmed, failedSince=evidence["failedSince"].get(way, 0)) if confirmed else None,
             "withdrawn": withdrawn,
             "seen": {"at": newest[0], "by": newest[2]} if level == "startet" else None,
             "noPictureSince": since,
+            # Crashes right after the first picture, and within how many seconds the newest one with a time: they count as no picture.
+            "crashedAfterPicture": {"count": len(crashes), "seconds": next((math.ceil(one) for one in reversed(crashes) if one is not None), None)}
+            if crashes else None,
             "evidence": {
                 "starts": evidence["starts"], "ways": evidence["ways"], "failed": evidence["failed"],
                 "gaveUp": evidence["gaveUp"], "last": evidence["last"],
             } if evidence else None,
             "gameTest": {
                 "runs": len(tried), "pictures": len(pictures), "last": tried[-1]["at"],
-                "lastOutcome": tried[-1]["outcome"], "lastWays": tried[-1]["ways"],
+                "lastOutcome": "crashAfterPicture" if run_result(tried[-1]) == "crashed" else tried[-1]["outcome"], "lastWays": tried[-1]["ways"],
             } if tried else None,
             "gameEngine": {"engine": kind.get("engine"), "version": kind.get("engineVersion")}
             if kind and kind.get("engine") not in (None, "other") else None,
-            "measured": chosen, "played": in_game, "onCurrentBuild": now, "notes": notes,
-        })
-    entries.sort(key=lambda e: (e["mac"], LEVELS.index(e["level"]), (e["name"] or e["key"]).casefold(), e["key"], e["platform"]))
+            "measured": chosen, "played": in_game, "onCurrentBuild": now, "notes": notes, "kept": None,
+        }))
     stamps = [entry["at"] for entries_ in evidence_lists for entry in entries_] + [report["started"] for report in reports]
-    return {
+    document = {
         "formatVersion": FORMAT_VERSION,
         "dataUntil": max(stamps) if stamps else None,
-        "sources": {"evidenceEntries": sum(len(e) for e in evidence_lists), "gameTestRuns": len(reports), "playSessions": len(plays or [])},
+        "sources": {"evidenceEntries": sum(len(e) for e in evidence_lists), "gameTestRuns": len(reports), "playSessions": len(plays or []),
+                    "keptEntries": 0},
         "currentBuilds": {mac: build for mac, build in currents.items() if build},
-        "entries": entries,
+        "entries": entries, "unsettled": unsettled,
     }
+    if kept:
+        held = {}
+        for entries_ in evidence_lists:
+            for entry in entries_:
+                held.setdefault(entry["game"], set()).add(entry["at"])
+        for (key, _, _), runs in tests.items():
+            held.setdefault(key, set()).update(run["at"] for run in runs)
+        merge_kept(document, kept, held)
+    entries.sort(key=lambda e: (e["mac"], LEVELS.index(e["level"]), (e["name"] or e["key"]).casefold(), e["key"], e["platform"]))
+    unsettled.sort(key=lambda e: (e["mac"], (e["name"] or e["key"]).casefold(), e["key"], e["platform"]))
+    return document
+
+
+# MARK: - The list there was
+
+def proof_date(entry):
+    """The record an entry stands on, by its stamp."""
+    return (entry.get("confirmed") or {}).get("at") or (entry.get("seen") or {}).get("at") \
+        or (entry.get("gameTest") or {}).get("last") or (entry.get("evidence") or {}).get("last")
+
+
+def says_nothing(entry):
+    """An entry without a picture from a list written before 30.12.2026, whose record names no try the game failed at: its last run
+    ended at a window nobody answered."""
+    return entry["level"] == "kein-bild" and (entry.get("gameTest") or {}).get("lastOutcome") in UNANSWERED \
+        and not (entry.get("evidence") or {}).get("failed") and not (entry.get("evidence") or {}).get("gaveUp")
+
+
+def merge_kept(document, kept, held):
+    """Puts the proofs of `kept`, the list there was, into `document`: with their chip, their date and their numbers, and marked with
+    how far that list's records went (`kept`). An entry goes only where the records at hand still hold what it stands on (`held`: each
+    game's stamps) – then this list has judged it anew – or where they bring as good a proof for the same version on the same Mac."""
+    entries = {(one["key"], one["platform"], one["mac"]): one for one in document["entries"]}
+    open_ = {(one["key"], one["platform"], one["mac"]): one for one in document["unsettled"]}
+    builds, old_builds = document["currentBuilds"], kept.get("currentBuilds") or {}
+    for mac, build in old_builds.items():
+        if mac not in builds or build["since"] > builds[mac]["since"]:
+            builds[mac] = build
+    count = 0
+    for old in kept["entries"]:
+        where = (old["key"], old["platform"], old["mac"])
+        new, until = entries.get(where), old.get("kept") or kept.get("dataUntil")
+        if proof_date(old) in held.get(old["key"], ()):
+            continue
+        if says_nothing(old):
+            if not new and where not in open_:
+                document["unsettled"].append(dict({name: old[name] for name in ("key", "store", "storeID", "platform", "mac", "name", "nameFrom", "way")},
+                                                  starts=max((old["gameTest"] or {}).get("runs") or 0, (old["evidence"] or {}).get("starts") or 0),
+                                                  last=old["gameTest"]["last"], why="ownWindow", withdrawn=None, kept=until))
+            continue
+        if new and LEVELS.index(new["level"]) <= LEVELS.index(old["level"]):
+            continue
+        stays = dict(old, kept=until)
+        stays.setdefault("crashedAfterPicture", None)
+        if new:
+            document["entries"].remove(new)
+            stays["onCurrentBuild"] = new["onCurrentBuild"]
+        elif builds.get(old["mac"]) != old_builds.get(old["mac"]):
+            stays["onCurrentBuild"] = None  # a newer build has run there since, and has seen nothing of it
+        if where in open_ and open_[where] in document["unsettled"]:
+            document["unsettled"].remove(open_[where])
+        document["entries"].append(stays)
+        count += 1
+    for old in kept.get("unsettled") or []:
+        where = (old["key"], old["platform"], old["mac"])
+        if where not in open_ and where not in entries and old["last"] not in held.get(old["key"], ()):
+            document["unsettled"].append(dict(old, kept=old.get("kept") or kept.get("dataUntil")))
+    document["sources"]["keptEntries"] = count
+    document["dataUntil"] = max(filter(None, [document["dataUntil"], kept.get("dataUntil")]), default=None)
+
+
+def read_list(path):
+    """The list there is, to keep its proofs – None without one. One this can't read stops the run: writing over it would lose them."""
+    file = pathlib.Path(path)
+    if not file.exists():
+        return None
+    try:
+        document = json.loads(file.read_text(encoding="utf-8"))
+        known = document["formatVersion"] == FORMAT_VERSION and all(entry["level"] in LEVELS and entry["key"] and entry["platform"] and entry["mac"]
+                                                                    for entry in document["entries"])
+    except (OSError, ValueError, KeyError, TypeError):
+        known = False
+    if not known:
+        raise SystemExit(f"✗ {file.name} to keep is no list of this format – nothing written (--no-keep builds without it)")
+    return document
 
 
 # MARK: - The checklist
@@ -1080,6 +1309,7 @@ def checklist(stock, evidence_lists, reports, names=None, since=None, plays=None
     launches = [launch for game in starts.values() for launch in game["launches"]]
     build = current_build(reports, launches, since)
     tests, report_names = from_reports(reports)
+    link_runs(starts, tests)
     in_play = {}
     for play in link_plays(plays or [], starts):
         in_play.setdefault((play["key"], play["mac"]), []).append(play_measured(play))
@@ -1101,8 +1331,8 @@ def checklist(stock, evidence_lists, reports, names=None, since=None, plays=None
                 continue
             on = seen.setdefault(build_of(run), {"starts": [], "pictures": []})
             code = check_of(run)[0]
-            on["starts"].append({"at": run["at"], "why": code, "settles": code not in ("tooShort", "neededPlayer"), "by": "gameTest", "way": run["way"]})
-            if run["outcome"] == "picture":
+            on["starts"].append({"at": run["at"], "why": code, "settles": code not in ("tooShort", "neededPlayer", "launcherEnded"), "by": "gameTest", "way": run["way"]})
+            if run_result(run) == "picture":
                 on["pictures"].append(run)
         for launch in evidence["launches"] if evidence else []:
             ran_on = build_of_launch(launch, marks, current, since)
@@ -1289,6 +1519,12 @@ NOTES = {
     "batteryOrLowPower": "auf Akku oder im Stromsparmodus gemessen",
     "endedByItself": "endete im Spielfenster von selbst",
 }
+# Why a start has no result (why_open).
+OPEN = {
+    "asked": "wartete auf eine Antwort (Anmeldung, Lizenz oder eine Frage)", "ownWindow": "wartete auf einen Klick in einem Fenster vor dem Spiel",
+    "launcher": "sein Launcher öffnete das Spiel nicht", "calledOff": "vor dem Start abgebrochen", "quit": "vor dem ersten Bild vom Spieler beendet",
+    "noOutcome": "Ausgang nicht aufgezeichnet",
+}
 GAPS = {
     "limitUnknown": "Limit nicht aufgezeichnet", "onBattery": "auf Akku", "lowPower": "Stromsparmodus", "throttled": "Limit gedrosselt",
     "loadHigh": "Last hoch", "loadUnknown": "Last nicht aufgezeichnet", "buildUnknown": "Build nicht aufgezeichnet",
@@ -1310,6 +1546,9 @@ def notes_text(entry):
         gone = entry["noPictureSince"]
         times = f"{gone['count']} Starts" if gone["count"] > 1 else "ein Start"
         notes.append(f"danach {times} ohne Bild, zuletzt {date(gone['at'])} ({'Spieletest' if gone['by'] == 'gameTest' else 'Evidenz'})")
+    crash = entry.get("crashedAfterPicture")
+    if crash and entry["level"] != "kein-bild":
+        notes.append(f"{crash['count']}-mal gleich nach dem ersten Bild abgestürzt" if crash["count"] > 1 else "einmal gleich nach dem ersten Bild abgestürzt")
     m = entry["measured"]
     gaps = [gap for gap in m["notPublic"] if gap != "firstMinutes"] if m and m["fps"] else []
     if gaps:
@@ -1380,39 +1619,57 @@ def now_text(now):
 
 
 def tried_text(entry):
-    test, evidence = entry["gameTest"], entry["evidence"]
+    test, evidence, crash = entry["gameTest"], entry["evidence"], entry.get("crashedAfterPicture")
     parts = []
+    crashed = f"stürzte {'binnen ' + str(crash['seconds']) + ' s' if crash['seconds'] else 'gleich'} nach dem ersten Bild ab" if crash else None
     if test:
-        parts.append(f"Spieletest {date(test['last'])}: {OUTCOMES.get(test['lastOutcome'], test['lastOutcome'])}"
-                     + (f" (Bild in {test['pictures']} von {test['runs']} Läufen)" if test["pictures"] else ""))
+        after = test["lastOutcome"] == "crashAfterPicture"
+        parts.append(f"Spieletest {date(test['last'])}: {crashed if after else OUTCOMES.get(test['lastOutcome'], test['lastOutcome'])}")
+        crashed = None if after else crashed
+    if crashed:
+        parts.insert(0, crashed)
     if evidence:
-        text = f"{evidence['starts']} Start" + ("s" if evidence["starts"] != 1 else "") + " aufgezeichnet, kein Bild bestätigt"
+        text = f"{evidence['starts']} Start" + ("s" if evidence["starts"] != 1 else "") + " aufgezeichnet" + ("" if crash else ", kein Bild bestätigt")
         parts.append(text + (", aufgegeben" if evidence["gaveUp"] else ""))
     return "; ".join(parts)
 
 
+def kept_text(here):
+    """What a Mac's section says of proofs taken over from the list there was."""
+    kept = [entry for entry in here if entry.get("kept")]
+    if not kept:
+        return []
+    until = " und ".join(date(stamp) for stamp in sorted({entry["kept"] for entry in kept}))
+    count = "Alle Einträge stammen" if len(kept) == len(here) else f"{len(kept)} Einträge stammen" if len(kept) > 1 else "Ein Eintrag stammt"
+    names = "" if len(kept) == len(here) else " (" + ", ".join(title(entry) for entry in kept) + ")"
+    return [f"{count} aus der früheren Liste mit Daten bis zum {until}{names}: Die Aufzeichnungen dazu gibt es auf dem Mac, der diese Liste "
+            "gebaut hat, nicht. Sie stehen hier, wie sie damals belegt waren.", ""]
+
+
 def markdown(document):
-    entries = document["entries"]
+    entries, unsettled = document["entries"], document.get("unsettled") or []
     lines = [
         "# Läuft unter Nightforge", "",
         "Erzeugt von `scripts/laeuft-liste.py` aus Nightforges eigenen Aufzeichnungen (Start-Evidenz und Spieletest) – nicht von Hand ändern. "
         "Was die Stufen bedeuten, unter welchen Bedingungen gemessen wird und was die Zahlen nicht aussagen: "
         "[LAEUFT-LISTE.md](../LAEUFT-LISTE.md). Maschinenlesbar: [laeuft.json](laeuft.json).", "",
         f"Stand der Daten: {date(document['dataUntil'])} (Tage in UTC). Quellen: {document['sources']['evidenceEntries']} Einträge der Start-Evidenz, "
-        f"{document['sources']['gameTestRuns']} Spieletest-Läufe, {document['sources'].get('playSessions', 0)} Spielsitzungen aus dem Protokoll.", "",
+        f"{document['sources']['gameTestRuns']} Spieletest-Läufe, {document['sources'].get('playSessions', 0)} Spielsitzungen aus dem Protokoll"
+        + (f", {document['sources']['keptEntries']} Einträge aus der früheren Liste" if document["sources"].get("keptEntries") else "") + ".", "",
         "**Ein Leistungswert ist nur, was beim Spielen gemessen wurde** (Spalte „Im Spiel gemessen“: ohne die ersten "
         f"{minutes(PLAY_SKIP)} und die letzte Minute einer Sitzung, mindestens {minutes(PLAY_MIN)}). Der Spieletest sieht die ersten Minuten eines "
         "Spiels – Vorspann, Menü, Laden: Sein Wert belegt den Start und sagt nichts über die Leistung im Spiel.", "",
     ]
-    if not entries:
+    if not entries and not unsettled:
         lines += ["Noch nichts aufgezeichnet.", ""]
-    for mac in sorted({entry["mac"] for entry in entries}):
+    for mac in sorted({entry["mac"] for entry in entries + unsettled}):
         here = [entry for entry in entries if entry["mac"] == mac]
         by = {level: [entry for entry in here if entry["level"] == level] for level in LEVELS}
-        lines += [f"## {mac}", ""]
+        lines += [f"## {mac}", ""] + kept_text(here)
         current = (document.get("currentBuilds") or {}).get(mac)
         if current:
-            lines += [f"Aktueller Build: {build_text(current)}, gesehen seit dem {date(current['since'])}. Messwerte stehen mit dem Build, "
+            newest = "Jüngster Build auf diesem Mac" if here and all(entry.get("kept") for entry in here) else "Aktueller Build"
+            lines += [f"{newest}: {build_text(current)}, gesehen seit dem {date(current['since'])}. Messwerte stehen mit dem Build, "
                       "auf dem sie gemessen sind, und bleiben, wenn ein neuerer läuft; die Spalte „Aktueller Build“ sagt, was der "
                       "jüngste von dem Spiel gesehen hat.", ""]
         if by["laeuft"]:
@@ -1429,14 +1686,24 @@ def markdown(document):
                       "Nightforge startet diese Spiele nicht und prüft sie nicht: Ihr Anti-Cheat sperrt sie auf dem Mac.", ""]
             lines += [f"- {title(entry)} ({STORES.get(entry['store'], entry['store'])})" for entry in by["anti-cheat"]] + [""]
         if by["kein-bild"]:
-            lines += [f"### Versucht, bisher ohne Bild ({len(by['kein-bild'])})", "",
-                      "Gehört nicht zur Liste, steht hier der Ehrlichkeit halber: gestartet, aber kein Bild aufgezeichnet.", "",
+            lines += [f"### Versucht, startet bisher nicht ({len(by['kein-bild'])})", "",
+                      "Gehört nicht zur Liste: Das Spiel hatte seine Chance, aber es kam kein Bild, oder es stürzte binnen "
+                      f"{CRASH_SOON} s nach dem ersten ab.", "",
                       "| Spiel | Laden | Fassung | Letzter Weg | Stand |", "|---|---|---|---|---|"]
             lines += ["| " + " | ".join([title(entry), STORES.get(entry["store"], entry["store"]),
                                          "Mac" if entry["platform"] == "mac" else "Windows", entry["way"] or "–", tried_text(entry)]) + " |"
                       for entry in by["kein-bild"]]
             lines.append("")
-    unnamed = sorted({entry["key"] for entry in entries if not entry["name"]})
+        waiting = [one for one in unsettled if one["mac"] == mac]
+        if waiting:
+            lines += [f"### Ohne Ergebnis ({len(waiting)})", "",
+                      "Gestartet, aber der Start sagt nichts über das Spiel: Er hing an einer Frage oder einem fremden Fenster, oder jemand "
+                      "beendete ihn vor dem Bild. Kein Beleg für und keiner gegen das Spiel.", "",
+                      "| Spiel | Laden | Fassung | Starts | Zuletzt |", "|---|---|---|---|---|"]
+            lines += ["| " + " | ".join([title(one), STORES.get(one["store"], one["store"]), "Mac" if one["platform"] == "mac" else "Windows",
+                                         str(one["starts"]), f"{date(one['last'])}: {OPEN[one['why']]}"]) + " |" for one in waiting]
+            lines.append("")
+    unnamed = sorted({entry["key"] for entry in entries + unsettled if not entry["name"]})
     if unnamed:
         lines += ["Ohne Namen (kein Spieletest hat sie gespielt, ihre Starts nennen keinen, und `namen.json` kennt sie nicht): "
                   + ", ".join(f"`{key}`" for key in unnamed), ""]
@@ -1446,7 +1713,8 @@ def markdown(document):
 START = {
     "severalWays": "brauchte mehrere Wege", "failed": "Fehlstart", "endedByItself": "endete von selbst", "noPicture": "kein Bild",
     "tooShort": "Bild, aber unter 180 s beobachtet", "neededPlayer": "brauchte den Spieler", "noOutcome": "Ausgang nicht aufgezeichnet",
-    "endedEarly": "vor dem Bild beendet", "never": "kein Start aufgezeichnet",
+    "endedEarly": "vor dem Bild beendet", "never": "kein Start aufgezeichnet", "crashAfterPicture": "nach dem ersten Bild abgestürzt",
+    "launcherEnded": "sein Launcher öffnete das Spiel nicht",
 }
 HELD = {"held": "hält {} FPS", "notReached": "erreicht {} FPS nicht", "notApplied": "Limit {} FPS greift nicht",
         "noneOnWay": "frei gemessen (kein Limit auf diesem Weg)", "none": "frei gemessen"}
@@ -1589,6 +1857,9 @@ def main(argv=None):
     parser.add_argument("--log", action="append", help="a wine.log with sessions of play measured (the switch gameTest.measurePlay); may be given more "
                                                        "than once, oldest first (default: this Mac's wine.previous.log and wine.log)")
     parser.add_argument("--no-log", action="store_true", help="don't read any log: nothing measured in play")
+    parser.add_argument("--keep", default=str(ROOT / "docs/laeuft/laeuft.json"), help="the list there is: its proofs stay where the records "
+                                                                                      "read here hold nothing newer for the same Mac")
+    parser.add_argument("--no-keep", action="store_true", help="build from the records alone: proofs from other Macs are not in it")
     options = parser.parse_args(argv)
     evidence = options.evidence if options.evidence is not None else [str(SUPPORT / "start-evidence.jsonl")]
     reports = options.reports or [str(SUPPORT / "GameTests")]
@@ -1597,14 +1868,15 @@ def main(argv=None):
     stock = [] if options.no_stock else read_stock(options.stock, options.mac_steam)
     logs = options.log if options.log is not None else [str(SUPPORT / "Logs/wine.previous.log"), str(SUPPORT / "Logs/wine.log")]
     plays = [] if options.no_log else read_logs(logs)
-    document = build(lists, runs, names, stock, plays)
+    document = build(lists, runs, names, stock, plays, None if options.no_keep else read_list(options.keep))
     check = checklist(stock, lists, runs, names, options.since, plays) if stock else None
     data, table = write(document, options.out, check=check)
     counts = {level: sum(1 for entry in document["entries"] if entry["level"] == level) for level in LEVELS}
-    print(f"✓ {data} and {table.name}: " + ", ".join(f"{count} {level}" for level, count in counts.items()))
+    print(f"✓ {data} and {table.name}: " + ", ".join(f"{count} {level}" for level, count in counts.items())
+          + f", {len(document['unsettled'])} without a result; {document['sources']['keptEntries']} kept from the list there was")
     if check:
         print("✓ abhakliste.json and ABHAKLISTE.md: " + ", ".join(f"{check['totals'][status]['games']} {status}" for status in check["totals"]))
-    unnamed = sorted({entry["key"] for entry in document["entries"] if not entry["name"]})
+    unnamed = sorted({entry["key"] for entry in document["entries"] + document["unsettled"] if not entry["name"]})
     if unnamed:
         print("! no name for: " + ", ".join(unnamed) + f" – add them to {options.names}", file=sys.stderr)
 

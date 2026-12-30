@@ -455,6 +455,8 @@ extension GameTest {
         let start: String
         if entry.outcome == .needsPlayer {
             start = "neededPlayer"
+        } else if entry.outcome == .crash, entry.secondsToCrash != nil {
+            start = "crashAfterPicture"
         } else if !picture {
             start = "noPicture"
         } else if entry.ways.count > 1 {
@@ -487,7 +489,7 @@ extension GameTest {
 
     static let checkWords: [String: String] = [
         "ok": "ja", "neededPlayer": "brauchte den Spieler", "noPicture": "kein Bild", "severalWays": "brauchte mehrere Wege",
-        "endedByItself": "endete von selbst", "crashAfterPicture": "stürzte nach dem Bild ab (Absturzbericht)",
+        "endedByItself": "endete von selbst", "crashAfterPicture": "stürzte nach dem Bild ab",
         "tooShort": "Bild, aber unter 180 s beobachtet und keine Frames gezählt",
         "wayReportsNone": "der Weg meldet keine", "noneInLog": "keine im Log", "throttled": "auf Akku oder gedrosselt gemessen",
         "loadHigh": "Last war hoch", "steady": "starrer Wert, kein Leistungswert (Film oder Sperre des Spiels)",
@@ -538,7 +540,7 @@ extension GameTest {
     static func framesText(_ entry: Entry) -> String {
         if let frames = entry.frames {
             let numbers = "\(Int(frames.average.rounded())) / \(Int(frames.low.rounded()))"
-            guard entry.outcome == .picture else { return "ohne Bild gezeichnet: \(numbers)" }
+            guard entry.outcome == .picture else { return entry.secondsToCrash == nil ? "ohne Bild gezeichnet: \(numbers)" : numbers }
             return numbers + (steady(entry) ? " (starr)" : "") + (entry.load?.low == false ? " (Last hoch)" : "")
         }
         guard entry.outcome == .picture else { return "–" }

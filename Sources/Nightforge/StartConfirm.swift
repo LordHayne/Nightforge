@@ -42,7 +42,7 @@ struct SelfHealNotes {
         var lines: [String] = []
         if wineCrashed, !wineSaid {
             wineSaid = true
-            lines.append("Wine reports an unhandled exception since the start of \(game) – not counted: Steam's programs write to the same log")
+            lines.append("Wine reports an unhandled exception since the start of \(game) – no proof by itself: Steam's programs write to the same log")
         }
         if let before = recoveriesBefore, let recoveries, recoveries > before, !gpuSaid {
             gpuSaid = true

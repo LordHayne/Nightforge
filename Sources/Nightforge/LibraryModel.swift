@@ -6835,8 +6835,9 @@ final class LibraryModel: ObservableObject {
                 let installDir = game.installDir
                 // What the start left in the log, without another company's launcher's lines (package 7): Ubisoft Connect's
                 // Chromium window failing on Direct3D 9 sent Far Cry 3 to another way on 13.12.2026.
-                let (log, programs) = await Task.detached(priority: .utility) {
-                    (LogProcesses.withoutStarters(GameLog.text(since: logMark)), Set(Engine.executables(in: installDir)))
+                let (log, programs, wineTells) = await Task.detached(priority: .utility) {
+                    let said = GameLog.text(since: logMark), programs = Set(Engine.executables(in: installDir))
+                    return (LogProcesses.withoutStarters(said), programs, PictureCrash.isTold(in: said, programs: programs))
                 }.value
                 let graphicsFailed = GameLog.graphicsFailed(in: log, layer: layer, programs: programs)
                 let drew = LaunchHealth.showedPicture(game.gameID, since: startedAt) || LaunchHealth.drewFrames(in: log, programs: programs)
@@ -6874,11 +6875,16 @@ final class LibraryModel: ObservableObject {
                         return
                     }
                     let atIt = startHands[game.id]?.atControls(since: LaunchHealth.pictureDate(game.gameID, since: startedAt)) ?? false
+                    // No crash report, but Wine's word of a crash (SOMA, 30.12.2026).
+                    let wineCrash = !crashReport && PictureCrash.counts(told: wineTells, pictureFor: pictureFor, quitThroughNightforge: false,
+                                                                        atOwnQuestion: false, atControls: atIt, calledOff: false,
+                                                                        throughStarter: throughStarter)
                     if recorded {
                         briefEnd(game, attempts: attempts, way: way, pictureFor: pictureFor, locked: wayLocked, crashReport: crashReport,
-                                 playerAtIt: atIt)
+                                 wineCrash: wineCrash, playerAtIt: atIt)
                     }
-                    noteEnded(crashReport ? "crash report after its first picture" : "ended shortly after its first picture", picture: true)
+                    noteEnded(crashReport ? StartEvidence.Reason.crashReport : wineCrash ? StartEvidence.Reason.crashedSoon
+                              : "ended shortly after its first picture", picture: true)
                     // Quit through Nightforge, closed at its own question and called off went back above.
                     if EndedAgain.says(crashReport ? .crashReport : .soonAfterPicture, quitThroughNightforge: false, atOwnQuestion: false,
                                        atControls: atIt, startsAgain: false, mayStillRun: false, calledOff: false, gameTest: GameTest.active) {
@@ -7783,7 +7789,7 @@ final class LibraryModel: ObservableObject {
                                                                     counts: !attempts.isEmpty, dump: dump))
                         if !attempts.isEmpty { briefEnd(game, attempts: attempts, way: way, pictureFor: stood, locked: locked, crashReport: true) }
                         if let open {
-                            StartEvidence.close(open, .ended, reason: "crash report after its first picture", picture: true,
+                            StartEvidence.close(open, .ended, reason: StartEvidence.Reason.crashReport, picture: true,
                                                 seconds: Int(Date().timeIntervalSince(startedAt)))
                         }
                         // Only once it is gone: a crashed game's window may stand for minutes (Dead Island 2, 13.12.2026).
@@ -7814,6 +7820,7 @@ final class LibraryModel: ObservableObject {
                                                    byPlayer: LaunchHealth.quitByPlayer(game.gameID, since: startedAt), stood: stood,
                                                    ranFor: ranFor,
                                                    atOwnQuestion: LaunchHealth.endedAtOwnQuestion(game.gameID, since: startedAt))
+                var wineCrash = false
                 switch watched {
                 case .goOn:
                     try? await Task.sleep(for: .seconds(5))
@@ -7830,9 +7837,12 @@ final class LibraryModel: ObservableObject {
                     playerQuitEnds(game, attempts: attempts, build: build, way: way, recipe: recipe, startedAt: startedAt,
                                    locked: locked, standsStill: standsStill, idled: work.idles, throughStarter: throughStarter)
                 case .brief:
+                    let atIt = hands.atControls(since: LaunchHealth.pictureDate(game.gameID, since: startedAt))
+                    let told = await Task.detached(priority: .utility) { PictureCrash.isTold(in: text, programs: programs) }.value
+                    wineCrash = PictureCrash.counts(told: told, pictureFor: stood, quitThroughNightforge: false, atOwnQuestion: false,
+                                                    atControls: atIt, calledOff: nextPlay, throughStarter: throughStarter)
                     if !attempts.isEmpty {
-                        briefEnd(game, attempts: attempts, way: way, pictureFor: stood, locked: locked,
-                                 playerAtIt: hands.atControls(since: LaunchHealth.pictureDate(game.gameID, since: startedAt)))
+                        briefEnd(game, attempts: attempts, way: way, pictureFor: stood, locked: locked, wineCrash: wineCrash, playerAtIt: atIt)
                     }
                 case .endedWithoutPicture where wasConfirmed && !attempts.isEmpty && !locked && !throughStarter:
                     endedWithoutPicture(game, attempts: attempts, way: way, locked: locked, "ended without a picture")
@@ -7854,7 +7864,7 @@ final class LibraryModel: ObservableObject {
                 }
                 // Its outcome for the record: ended before it counted as working, with or without a picture.
                 if let open {
-                    let reason = watched == .quit ? "quit by the player"
+                    let reason = watched == .quit ? "quit by the player" : wineCrash ? StartEvidence.Reason.crashedSoon
                         : watched == .brief ? "ended shortly after its first picture" : "ended before it counted as working"
                     StartEvidence.close(open, .ended, reason: reason, picture: LaunchHealth.showedPicture(game.gameID, since: startedAt),
                                         seconds: Int(Date().timeIntervalSince(startedAt)))
@@ -7980,13 +7990,15 @@ final class LibraryModel: ObservableObject {
 
     /// A start that ended soon after its picture, not through Nightforge (LaunchHealth.endedBriefly), said
     /// in the log.
+    /// `wineCrash`: it crashed right after its picture, by Wine's word in the log (PictureCrash): as with a crash report.
     /// `quit`: the player ended it through Nightforge, its picture standing still (LaunchHealth.quitEnd).
     /// `playerAtIt`: the player was at the controls while its picture stood (HandsWatch) – never with a crash report or a
     /// still picture, which are the way's own.
     private func briefEnd(_ game: Game, attempts: [LaunchAttempt], way: String, pictureFor: TimeInterval?, locked: Bool,
-                          crashReport: Bool = false, stillPicture: Bool = false, quit: Bool = false, playerAtIt: Bool = false) {
+                          crashReport: Bool = false, wineCrash: Bool = false, stillPicture: Bool = false, quit: Bool = false,
+                          playerAtIt: Bool = false) {
         let atIt = playerAtIt && !crashReport && !stillPicture && !quit
-        let did = LaunchHealth.endedBriefly(game.gameID, attempts, way: way, locked: locked, crashReport: crashReport,
+        let did = LaunchHealth.endedBriefly(game.gameID, attempts, way: way, locked: locked, crashReport: crashReport || wineCrash,
                                             stillPicture: stillPicture, playerAtIt: atIt)
         let ran = crashReport ? "with a crash report after its picture" : stillPicture && !quit ? "its picture standing still"
             : pictureFor.map { "\(Int($0)) s after its picture" } ?? "right after its first frames"
@@ -8003,6 +8015,7 @@ final class LibraryModel: ObservableObject {
         GameLog.note(quit ? "\(game.name) was quit by the player \(ran), that picture standing still, not counted as working – \(next)"
                      : stillPicture ? "\(game.name) runs on with \(ran), not counted as working – \(next)"
                      : crashReport ? "\(game.name) ended \(ran), not counted as working – \(next)"
+                     : wineCrash ? "\(game.name) crashed \(ran) by Wine's word above, not counted as working – \(next)"
                      : "\(game.name) ended \(ran), not quit through Nightforge – \(next)")
     }
 

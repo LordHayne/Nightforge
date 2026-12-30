@@ -107,10 +107,10 @@ struct EndedAgainTest {
         check(count("EndedAgain.delivery(") == 1, "… which goes by the rule for its moment")
         // Each place, by what stands right before it.
         let places: [(String, String, String)] = [
-            ("noteEnded(crashReport ? \"crash report after its first picture\" : \"ended shortly after its first picture\", picture: true)",
+            ("noteEnded(crashReport ? StartEvidence.Reason.crashReport : wineCrash ? StartEvidence.Reason.crashedSoon",
              "if EndedAgain.says(crashReport ? .crashReport : .soonAfterPicture", "the loop: a picture, then the end"),
             ("if !quietly {", "if EndedAgain.says(.withoutPicture", "the loop: a proven way's first short end, no quiet second start"),
-            ("StartEvidence.close(open, .ended, reason: \"crash report after its first picture\", picture: true,",
+            ("StartEvidence.close(open, .ended, reason: StartEvidence.Reason.crashReport, picture: true,",
              "if EndedAgain.says(.crashReport", "the watch: a crash report after the picture"),
             ("if watched == .brief || watched == .endedWithoutPicture {", "if EndedAgain.says(pictured ? .soonAfterPicture : .withoutPicture",
              "the watch: gone soon after its picture, or without one"),
