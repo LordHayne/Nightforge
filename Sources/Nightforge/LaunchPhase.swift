@@ -260,27 +260,31 @@ enum LaunchPhase: Equatable {
         }
     }
 
-    /// Forgets the starts on `layer`, whose cache went: each game's next one there builds again.
-    static func forgetStarts(layer: GraphicsLayer, defaults: UserDefaults = .standard) {
-        for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("shaders.") {
-            let kept = stored(key, defaults).map(currentForm)
-                .filter { !$0.components(separatedBy: "|").contains(layer.rawValue) }
-            if kept.isEmpty { defaults.removeObject(forKey: key) } else { defaults.set(kept, forKey: key) }
-        }
-    }
-
     /// What stays of a game's starts once its caches went: it has been played, so starting values never go over what the
     /// player set since (`playedBefore`, StartingValues) – and no signature matches it, so its next start builds again.
+    /// Every way of forgetting leaves it, whoever took the caches: "Clear shaders", DXMT's limit, ShaderTidy.
     static let startedOnce = "started"
+
+    /// Forgets every game's starts on every way: all the caches went ("Clear shaders").
+    static func forgetStarts(defaults: UserDefaults = .standard) { forgetEveryGames(defaults) { _ in true } }
+
+    /// Forgets the starts on `layer`, whose cache went: each game's next one there builds again.
+    static func forgetStarts(layer: GraphicsLayer, defaults: UserDefaults = .standard) {
+        forgetEveryGames(defaults) { $0.components(separatedBy: "|").contains(layer.rawValue) }
+    }
 
     /// Forgets the starts on D3DMetal `version`, whose cache went (ShaderTidy).
     static func forgetStarts(d3dMetal version: String, defaults: UserDefaults = .standard) {
         let gone = signature(runner: "", layer: .d3dmetal, builds: ["in-engine@\(version)"])
-        for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("shaders.") { forget(key, defaults) { $0 == gone } }
+        forgetEveryGames(defaults) { $0 == gone }
     }
 
     /// Forgets on which ways the removed game with this key (`GameID.key`) has its shaders.
     static func forgetStarts(of game: String, defaults: UserDefaults = .standard) { forget("shaders.\(game)", defaults) { _ in true } }
+
+    private static func forgetEveryGames(_ defaults: UserDefaults, where gone: (String) -> Bool) {
+        for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("shaders.") { forget(key, defaults, where: gone) }
+    }
 
     private static func forget(_ key: String, _ defaults: UserDefaults, where gone: (String) -> Bool) {
         let seen = stored(key, defaults).map(currentForm)

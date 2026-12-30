@@ -131,15 +131,8 @@ enum ShaderCaches {
                 if (try? fm.removeItem(at: item)) != nil { freed += bytes }
             }
         }
-        forgetPreparedGames(defaults)
+        LaunchPhase.forgetStarts(defaults: defaults)  // the next start of each says again that it prepares shaders (1.1)
         return freed
-    }
-
-    /// The next start of each game says again that it prepares shaders (1.1).
-    private static func forgetPreparedGames(_ defaults: UserDefaults) {
-        for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("shaders.") {
-            defaults.removeObject(forKey: key)
-        }
     }
 
     /// A plain file's size (folderSize counts what's inside folders).
