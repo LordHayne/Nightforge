@@ -81,6 +81,7 @@ struct CloudSaveBackupTest {
         cutOffBefore()
         epicsFolder()
         epicsFolderAfterAMove()
+        savesBesideTheGame()
         await epicsFirstSync()
         print(failures == 0 ? "✓ Saves are copied before a cloud sync fetches" : "\(failures) failed")
         exit(failures == 0 ? 0 : 1)
@@ -343,6 +344,22 @@ struct CloudSaveBackupTest {
               "a change in one of them is a change")
     }
 
+    /// Saves in the game's own folder: Epic's lists say which files they are, however big the game is.
+    static func savesBesideTheGame() {
+        let world = World()
+        for (file, text) in [("Game.exe", "MZ"), ("Data/big.pak", String(repeating: "x", count: 5000)), ("Saves/slot.sav", "ONE"), ("Saves/slot.log", "log")] {
+            world.write(text, to: world.saves.appendingPathComponent(file))
+        }
+        let whole = [CloudSaveBackup.Source(name: "Game", folder: world.saves)]
+        check(world.backUp(minute: 1, sources: whole, largest: 1000) == .tooLarge, "the whole folder is too much")
+        let saves = [CloudSaveBackup.Source(name: "Game", folder: world.saves, filter: SaveFilter(include: ["Saves/*"], exclude: ["*.log"]))]
+        check(world.backUp(minute: 2, sources: saves, largest: 1000) == .saved(world.place(minute: 2)), "the saves alone aren't")
+        let copied = CloudSaveBackup.files(in: world.place(minute: 2))?.map(\.path)
+        check(copied == ["Game/Saves/slot.sav"], "and nothing else is copied: \(copied ?? [])")
+        world.write("newer", to: world.saves.appendingPathComponent("Data/big.pak"), minute: 3)
+        check(world.backUp(minute: 4, sources: saves, largest: 1000) == .unchanged, "an update of the game is no change of the saves")
+    }
+
     static func cutOffBefore() {
         let world = World()
         world.write("half", to: world.backups.appendingPathComponent(".My Game-Epic-cloud-saves-2020-01-01-000000/My Game/slot.sav"))
@@ -413,8 +430,9 @@ struct CloudSaveBackupTest {
         // What legendary does with those switches is read from its source, for this version (docs/AUDIT-0.4-DATEIEN.md).
         let components = (try? String(contentsOfFile: "components/manifest.json", encoding: .utf8)) ?? ""
         check(components.contains("/legendary/releases/download/0.21.1/"), "another legendary: look at sync_saves in its cli.py first, then change this line")
-        let store = (try? String(contentsOfFile: "Sources/Nightforge/EpicStore.swift", encoding: .utf8)) ?? ""
-        let steps = ["Self.saveFolderBeforeFetch(appName", "CloudSaveBackup.beforeFetch([", "Legendary.run(Self.syncArguments(appName, direction, moved: moved)"].map { store.range(of: $0)?.lowerBound }
-        check(!steps.contains(nil) && steps.compactMap { $0 } == steps.compactMap { $0 }.sorted(), "the folder, the copy, then the fetch")
+        let store = (try? String(contentsOfFile: "Sources/Nightforge/EpicCloudSaves.swift", encoding: .utf8)) ?? ""
+        let fetch = store.range(of: "private func take(").map { store[$0.upperBound...] } ?? ""
+        let steps = ["await backUp()", "SaveUndo.begin(", "\"--force-download\""].map { fetch.range(of: $0)?.lowerBound }
+        check(!steps.contains(nil) && steps.compactMap { $0 } == steps.compactMap { $0 }.sorted(), "the copy, the saves set aside, then the fetch")
     }
 }

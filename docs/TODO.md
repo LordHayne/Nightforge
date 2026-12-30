@@ -33,6 +33,10 @@ Zweig `claude/release-041` ab `v0.4.0`, dazu `main` mit der Seite zu 0.4.0. Nur 
 ging; in jedem Commit steht, woher er stammt. Im 0.5-Stand bleibt es ebenfalls, nach dem Release kommt `main` dort hinein.
 
 **Drin (30.12.):**
+- [ ] (ansehen) **Cloud-Spielstände bei GOG und Epic** gehen nicht mehr verloren (`CloudSaveRecord`, aus `claude/spielstand-cloud-05`, 1c844284). In 0.4.0 löschte gogdl in der Cloud, was auf dem Mac fehlte, und
+      bei Epic galt der jüngste Stand, auch wenn er nur zehn Minuten alt war. Jetzt ersetzt ein Stand nur den, aus dem er entstanden ist; sonst bewegt sich nichts, und beide bleiben. Belegt mit beiden
+      echten Programmen gegen einen eigenen Server (`tests/CloudSyncTest/probe.sh`), mit den echten Stores noch nicht (Block C der Live-Liste). Das Blatt zum Wählen kommt mit 0.5. Wer eine nicht
+      hochgeladene Runde aus 0.4.0 hat, sieht einmal „verschiedene Spielstände“.
 - [ ] (ansehen) **Pause im Overlay:** Verbindungen, auf die ein Windows-Spiel wartete, blieben nach dem Weiterspielen stumm (`wrapper/after-pause.c`, Studie: `docs/STUDIE-SCHNELLFORTSETZEN.md`).
       63 von 63 Läufen ohne Spiel gut, in einem Spiel noch nicht gesehen. Rückweg: `pause.wakeWaits` auf `false`. Die Drossel für Tessellation aus dem 0.5-Stand ist nicht dabei.
 - [ ] (ansehen) **Spielzeit** zählt weder den Schlaf des Macs noch die Pausen im Overlay.

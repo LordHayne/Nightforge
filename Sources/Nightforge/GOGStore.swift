@@ -58,8 +58,12 @@ final class GOGStore: ObservableObject, StoreProvider, AccountStore {
     /// Games whose Mac version doesn't run here (32-bit only) or can't be installed: Windows it is.
     private var macUnfit: Set<String> = []
     private var playTimes: [String: EpicPlayTime] = [:]
-    /// When each save folder was last synced (gogdl's timestamp), by "<id>/<name>".
+    /// When 0.4.0 and before last synced each save folder (gogdl's timestamp), by "<id>/<name>". Only read.
     private var saveTimes: [String: Double] = [:]
+    /// What each save folder and GOG's cloud last had in common, by "<id>/<name>".
+    private var saveRecords = CloudSaveRecords()
+    /// The games whose save folders were looked at for the start under way.
+    private var lookedAt: Set<String> = []
     /// Which games keep saves with GOG, once asked.
     private var cloudSaves: [String: Bool] = [:]
     private var sizing: [String: Task<GOGSize?, Never>] = [:]
@@ -84,6 +88,7 @@ final class GOGStore: ObservableObject, StoreProvider, AccountStore {
     private static var macFile: URL { folder.appendingPathComponent("mac-unfit.json") }
     private static var playTimeFile: URL { folder.appendingPathComponent("playtime.json") }
     private static var savesFile: URL { folder.appendingPathComponent("saves.json") }
+    private static var saveRecordsFile: URL { folder.appendingPathComponent("cloud.json") }
     /// The player connected GOG (until they disconnect), apart from gogdl's tokens: a sign-in GOG
     /// ends mustn't take the games with it.
     private static var accountFile: URL { folder.appendingPathComponent("account.json") }
@@ -120,6 +125,7 @@ final class GOGStore: ObservableObject, StoreProvider, AccountStore {
         macUnfit = load(Set<String>.self, Self.macFile) ?? []
         playTimes = load([String: EpicPlayTime].self, Self.playTimeFile) ?? [:]
         saveTimes = load([String: Double].self, Self.savesFile) ?? [:]
+        saveRecords = load(CloudSaveRecords.self, Self.saveRecordsFile) ?? CloudSaveRecords()
         // These files are Nightforge's own, but the ID becomes a file name, a link and a bundle name: only a product
         // ID passes (digits), as it does where the IDs come from GOG (GOGRelease.isProductID) – and as Epic's do.
         catalog.games = catalog.games.filter { GOGRelease.isProductID($0.id) }.map { game in
@@ -638,6 +644,8 @@ final class GOGStore: ObservableObject, StoreProvider, AccountStore {
                 // Forgotten only once its folder is gone: a folder that stays (in use, no permission) keeps
                 // the game installed, gogdl's files with it, so it can be removed again.
                 try removeFolder(install.path)
+                saveRecords.forgetSaves(in: install.path)
+                save(saveRecords, to: Self.saveRecordsFile)
                 installs[id] = nil
                 save(installs, to: Self.installedFile)
                 try removeGOGDLFiles(of: id)
@@ -899,11 +907,30 @@ final class GOGStore: ObservableObject, StoreProvider, AccountStore {
     /// Whether the game keeps its saves with GOG – known once its saves were synced.
     func hasCloudSaves(_ game: Game) -> Bool? { cloudSaves[game.gameID.id] }
 
-    /// Brings the cloud saves up to date: before playing the newer ones from GOG, afterwards this
-    /// Mac's (gogdl never overwrites a newer save with an older one; when both changed it leaves
-    /// them as they are). Where the saves live comes from GOG's config for the game.
+    /// Brings the cloud saves up to date: before playing the newer ones from GOG, afterwards this Mac's. What goes where is
+    /// decided by CloudSaveRecord, not by gogdl. Where the saves live comes from GOG's config for the game.
     func syncSaves(_ game: Game, upload: Bool) async -> CloudSaves.State {
         loadFromDisk()
+        return await SaveSyncs.shared.run("gog/\(game.gameID.id)") {
+            await self.lookAtSaves(game.gameID.id, after: upload)
+            return await self.syncNow(game, upload: upload)
+        } ?? .failed
+    }
+
+    /// What is in the game's save folders before a round and after it, also without a network or a sign-in.
+    private func lookAtSaves(_ id: String, after: Bool) async {
+        if !after { lookedAt.insert(id) }
+        for (key, record) in saveRecords.games where key.hasPrefix(id + "/") {
+            let undo = Self.undo(key)
+            keep(await Engine.offMain { after ? record.afterRound() : record.beforeStart(undo: undo, whole: false) }, key)
+        }
+    }
+
+    private static func undo(_ key: String) -> URL {
+        folder.appendingPathComponent("Undo", isDirectory: true).appendingPathComponent(CloudSaveBackup.safe(key, fallback: "Saves"), isDirectory: true)
+    }
+
+    private func syncNow(_ game: Game, upload: Bool) async -> CloudSaves.State {
         let id = game.gameID.id
         guard FileManager.default.fileExists(atPath: GOGDL.authFile.path), let install = installs[id],
               let client = GOGGameInfo.read(id: id, in: install.path)?.clientID,
@@ -917,34 +944,30 @@ final class GOGStore: ObservableObject, StoreProvider, AccountStore {
             return .noCloud
         }
         cloudSaves[id] = true
-        if !upload {
-            // gogdl overwrites this Mac's saves with the cloud's and removes the ones the cloud doesn't have.
-            await CloudSaveBackup.beforeFetch(locations.map { CloudSaveBackup.Source(name: $0.name, folder: $0.folder) },
-                                              game: game.name, store: "GOG")
-        }
-        var allDone = true
+        if let accountName { saveRecords.belong(to: accountName) }
+        let sources = locations.map { CloudSaveBackup.Source(name: $0.name, folder: $0.folder) }
+        let copied = LockedValue(false), name = game.name
+        var states: [CloudSaves.State] = []
         for location in locations {
             let key = "\(id)/\(location.name)"
-            let result = try? await GOGDL.run(["save-sync", location.folder.path, id, "--os", Self.system(install.platform),
-                                               "--ts", String(saveTimes[key] ?? 0), "--name", location.name,
-                                               upload ? "--skip-download" : "--skip-upload"], timeout: 300)
-            switch GOGSaves.synced(status: result?.status ?? -1, output: result?.text ?? "", log: result?.log ?? "") {
-            case .done(let stamp):
-                saveTimes[key] = stamp
-            case .conflict(let stamp):
-                // Nothing went either way, so nothing is said to be with GOG. The time still goes on, as gogdl hands
-                // it out: this Mac's next saves go up after the next session. Who should win instead is open
-                // (docs/AUDIT-0.4-DATEIEN.md).
-                saveTimes[key] = stamp
-                allDone = false
-                GameLog.note("GOG's saves of \(game.name) (\(location.name)): changed here and in the cloud since the last sync – "
-                             + "nothing was \(upload ? "uploaded" : "fetched")")
-            case .failed:
-                allDone = false
-            }
+            let sync = GOGCloudSync(
+                id: id, system: Self.system(install.platform), location: location, game: name, before: saveTimes[key],
+                undo: Self.undo(key),
+                backUp: {
+                    guard !copied.withLock({ was in defer { was = true }; return was }) else { return }
+                    await CloudSaveBackup.beforeFetch(sources, game: name, store: "GOG")
+                },
+                run: { try? await GOGDL.run($0, timeout: 300) }, note: { GameLog.note($0) },
+                keep: { await self.keep($0, key) })
+            states.append(await sync.sync(saveRecords.games[key] ?? CloudSaveRecord(), upload: upload))
         }
-        save(saveTimes, to: Self.savesFile)
-        return allDone ? .synced : .failed
+        return CloudSaves.State.together(states)
+    }
+
+    private func keep(_ record: CloudSaveRecord, _ key: String) {
+        guard saveRecords.games[key] != record else { return }
+        saveRecords.games[key] = record
+        save(saveRecords, to: Self.saveRecordsFile)
     }
 
     /// A session that ended: for "Continue playing" and the play time.
@@ -963,6 +986,9 @@ final class GOGStore: ObservableObject, StoreProvider, AccountStore {
         time.lastPlayed = date
         playTimes[game.gameID.id] = time
         save(playTimes, to: Self.playTimeFile)
+        // A start without a sync before it (signed out): the saves are looked at all the same.
+        let id = game.gameID.id
+        if lookedAt.remove(id) == nil { Task { await lookAtSaves(id, after: false); lookedAt.remove(id) } }
     }
 }
 

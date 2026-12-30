@@ -385,10 +385,8 @@ struct DownloadLineTest {
         let (saves, _) = epic([], online: { true })
         let games = await saves.library()
         guard let alpha = games.first(where: { $0.gameID == .epic("Alpha") }), let beta = games.first(where: { $0.gameID == .epic("Beta") }) else { return check(false, "both games are there") }
-        legendary.says(went, code: 0)
-        check(await saves.syncSaves(alpha, upload: true) == .synced, "through the store: it went up")
-        legendary.says(begun, code: 0)
-        check(await saves.syncSaves(alpha, upload: true) == .failed, "code 0 without that line: not \"Your save is with Epic Games\"")
+        // Through the store: tests/CloudSyncTest. Here legendary knows neither the save folder nor the cloud's list.
+        check(await saves.syncSaves(alpha, upload: true) == .failed, "code 0 and nothing said: not \"Your save is with Epic Games\"")
         check(await saves.syncSaves(beta, upload: true) == .noCloud, "a game without cloud saves")
     }
 

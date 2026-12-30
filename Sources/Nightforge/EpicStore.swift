@@ -211,6 +211,8 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
     /// whether it was an add-on (its game is on the Mac then).
     var downloadFailed: (String, String, Bool) -> Void = { _, _, _ in }
 
+    /// What each game's saves and Epic's cloud last had in common, by its app name.
+    private var saveRecords = CloudSaveRecords()
     private var downloads: [String: DetachedProcess] = [:]
     /// Downloads whose legendary is starting up: a look at the library meanwhile mustn't start it twice.
     private var starting: Set<String> = []
@@ -262,6 +264,7 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
     /// The player connected Epic (until they disconnect). Kept apart from legendary's sign-in, which
     /// legendary drops when Epic ends it: the games mustn't go with it.
     private static var accountFile: URL { folder.appendingPathComponent("account.json") }
+    private static var saveRecordsFile: URL { folder.appendingPathComponent("cloud.json") }
 
     /// Connected in Settings › Stores – also while Epic has signed the player out.
     var isConnected: Bool { FileManager.default.fileExists(atPath: Self.accountFile.path) }
@@ -298,6 +301,9 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
         }
         if let data = try? Data(contentsOf: Self.measuredFile), let stored = try? decoder.decode([String: EpicSize].self, from: data) {
             measured = stored
+        }
+        if let data = try? Data(contentsOf: Self.saveRecordsFile), let stored = try? JSONDecoder().decode(CloudSaveRecords.self, from: data) {
+            saveRecords = stored
         }
         if let data = try? Data(contentsOf: Self.destinationsFile), let stored = try? decoder.decode([String: String].self, from: data) {
             destinations = stored
@@ -862,7 +868,11 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
             // The folder first, and legendary forgets the game only once it's gone: a folder that stays (in
             // use, no permission) keeps the game installed, so it can be removed again. That's said, as for a
             // Steam game (Engine.removeGameFiles).
-            if ownFolder, FileManager.default.fileExists(atPath: folder.path) { try FileManager.default.removeItem(at: folder) }
+            if ownFolder, FileManager.default.fileExists(atPath: folder.path) {
+                try FileManager.default.removeItem(at: folder)
+                saveRecords.forgetSaves(in: folder)
+                save(saveRecords, to: Self.saveRecordsFile)
+            }
             let result = try await Legendary.run(Self.uninstallArguments(appName, filesGone: ownFolder), timeout: 600)
             guard result.status == 0 else { throw EpicError.failed(Legendary.spoken(result.error, code: result.status)) }
         } else {
@@ -1170,36 +1180,63 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
     }
 
     /// `moved`: the saves' new folder (EpicInstall.movedSaveFolder), which legendary notes for good with this.
-    nonisolated static func syncArguments(_ appName: String, _ direction: String, moved: URL?) -> [String] {
-        ["sync-saves", appName, "-y", "--accept-path", direction] + (moved.map { ["--save-path", $0.path] } ?? [])
+    nonisolated static func syncArguments(_ appName: String, _ direction: String..., moved: URL?) -> [String] {
+        ["sync-saves", appName, "-y", "--accept-path"] + direction + (moved.map { ["--save-path", $0.path] } ?? [])
     }
 
-    /// Brings the cloud saves up to date: before playing the newer ones from Epic, afterwards this
-    /// Mac's. legendary keeps whichever is newer and never overwrites a newer save with an older one.
+    /// Brings the cloud saves up to date: before playing the newer ones from Epic, afterwards this Mac's. What goes where is
+    /// decided by CloudSaveRecord, not by legendary.
     @discardableResult
     func syncSaves(_ game: Game, upload: Bool) async -> CloudSaves.State {
+        loadFromDisk()
         let appName = game.gameID.id
         guard catalog.games.first(where: { $0.appName == appName })?.cloudSaves == true else { return .noCloud }
+        return await SaveSyncs.shared.run("epic/\(appName)") {
+            await self.lookAtSaves(appName, after: upload)
+            return await self.syncNow(game, upload: upload)
+        } ?? .failed
+    }
+
+    /// What is in the game's save folder before a round and after it, also without a network or a sign-in.
+    private func lookAtSaves(_ appName: String, after: Bool) async {
+        guard let record = saveRecords.games[appName] else { return }
+        let undo = Self.undo(appName)
+        keep(await Engine.offMain {
+            let filter = EpicSaves.filter(of: appName)
+            return after ? record.afterRound(filter: filter) : record.beforeStart(undo: undo, filter: filter, whole: true)
+        }, appName)
+    }
+
+    private static func undo(_ appName: String) -> URL {
+        folder.appendingPathComponent("Undo", isDirectory: true).appendingPathComponent(CloudSaveBackup.safe(appName, fallback: "Saves"), isDirectory: true)
+    }
+
+    private func syncNow(_ game: Game, upload: Bool) async -> CloudSaves.State {
+        let appName = game.gameID.id, name = game.name
         guard isSignedIn else { return .failed }
-        let direction = upload ? "--skip-download" : "--skip-upload"
         func installed() -> Data { (try? Data(contentsOf: Legendary.configDir.appendingPathComponent("installed.json"))) ?? Data() }
         let moved = EpicInstall.movedSaveFolder(of: appName, fromJSON: installed())
-        if !upload {
-            // legendary goes by time alone and takes this Mac's saves away before it fetches the cloud's.
-            let folder = await Self.saveFolderBeforeFetch(appName, noted: { moved ?? EpicInstall.saveFolder(of: appName, fromJSON: installed()) },
-                                                          look: { _ = try? await Legendary.run($0, timeout: 60) })
-            if let folder {
-                await CloudSaveBackup.beforeFetch([CloudSaveBackup.Source(name: folder.lastPathComponent, folder: folder)],
-                                                  game: game.name, store: "Epic")
-            }
+        guard let folder = await Self.saveFolderBeforeFetch(appName, noted: { moved ?? EpicInstall.saveFolder(of: appName, fromJSON: installed()) },
+                                                            look: { _ = try? await Legendary.run($0, timeout: 60) })
+        else {
+            GameLog.note("Epic's saves of \(name): not synced, legendary doesn't say where they are")
+            return .failed
         }
-        let result = try? await Legendary.run(Self.syncArguments(appName, direction, moved: moved), timeout: 300)
-        guard upload else { return result?.status == 0 ? .synced : .failed }
-        let outcome = Legendary.saveUpload(status: result?.status ?? -1, log: result?.log ?? "")
-        if outcome != .uploaded, outcome != .same {
-            GameLog.note("Epic's saves of \(game.name): not uploaded (\(outcome), code \(result?.status ?? -1))")
-        }
-        return outcome.state
+        if let accountName { saveRecords.belong(to: accountName) }
+        let filter = EpicSaves.filter(of: appName)
+        let sync = EpicCloudSync(
+            app: appName, folder: folder, filter: filter, game: name, undo: Self.undo(appName), moved: moved,
+            backUp: {
+                await CloudSaveBackup.beforeFetch([CloudSaveBackup.Source(name: folder.lastPathComponent, folder: folder, filter: filter)], game: name, store: "Epic")
+            },
+            run: { try? await Legendary.run($0, timeout: 300) }, note: { GameLog.note($0) }, keep: { await self.keep($0, appName) })
+        return await sync.sync(saveRecords.games[appName] ?? CloudSaveRecord(), upload: upload)
+    }
+
+    private func keep(_ record: CloudSaveRecord, _ appName: String) {
+        guard saveRecords.games[appName] != record else { return }
+        saveRecords.games[appName] = record
+        save(saveRecords, to: Self.saveRecordsFile)
     }
 
     /// A session that ended: for "Continue playing" and the play time.

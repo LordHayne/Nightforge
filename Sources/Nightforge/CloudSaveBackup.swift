@@ -14,6 +14,8 @@ enum CloudSaveBackup {
     struct Source: Equatable, Sendable {
         let name: String
         let folder: URL
+        /// Which of its files are saves, where the folder holds more than those (the game's own folder).
+        var filter = SaveFilter()
     }
 
     /// A save, by what tells a changed one from the one in the last backup.
@@ -110,8 +112,8 @@ enum CloudSaveBackup {
     // MARK: - Files
 
     /// The files below `folder` – links are neither followed nor counted: what's behind one isn't in the save folder,
-    /// and a sync that removes a link leaves it alone. nil when there's more than saves take.
-    static func files(in folder: URL, largest: Int64 = CloudSaveBackup.largest, most: Int = mostFiles) -> [File]? {
+    /// and a sync that removes a link leaves it alone. nil when there's more than saves take; only what `filter` keeps counts.
+    static func files(in folder: URL, filter: SaveFilter = SaveFilter(), largest: Int64 = CloudSaveBackup.largest, most: Int = mostFiles) -> [File]? {
         let fm = FileManager.default
         let keys: Set<URLResourceKey> = [.isRegularFileKey, .isDirectoryKey, .isSymbolicLinkKey, .fileSizeKey, .contentModificationDateKey]
         var found: [File] = []
@@ -124,7 +126,7 @@ enum CloudSaveBackup {
                 let path = next.below + entry.lastPathComponent
                 if values.isDirectory == true {
                     waiting.append((entry, path + "/"))
-                } else if values.isRegularFile == true, entry.lastPathComponent != ".DS_Store" {
+                } else if values.isRegularFile == true, entry.lastPathComponent != ".DS_Store", filter.keeps(path) {
                     size += Int64(values.fileSize ?? 0)
                     found.append(File(path: path, size: Int64(values.fileSize ?? 0), modified: values.contentModificationDate ?? .distantPast))
                     if size > largest || found.count > most { return nil }
@@ -160,7 +162,7 @@ enum CloudSaveBackup {
         for source in sources {
             // A save folder the backups themselves lie in would be copied into itself, more each time.
             guard !isTooWide(source.folder, home: home), !holds(source.folder, backups),
-                  let found = files(in: source.folder, largest: largest - total, most: most - parts.reduce(0) { $0 + $1.files.count })
+                  let found = files(in: source.folder, filter: source.filter, largest: largest - total, most: most - parts.reduce(0) { $0 + $1.files.count })
             else {
                 left.append(source.name)
                 continue

@@ -18,8 +18,8 @@ Windows- und Mac-Version (alle oder keiner), das Aufräumen unfertiger Kopien, C
 | Nr. | Priorität | Befund | Stand |
 |---|---|---|---|
 | 1 | hoch | Ein Spiel entfernen nimmt den ganzen Spielordner mit, auch Spielstände und Mods darin; die Frage nennt nur die Cloud | Die Frage nennt es jetzt (Richtungsfrage 1, Satz a); eine Sicherung gibt es nicht |
-| 2 | hoch | GOG: Nach einem Konflikt (hier und in der Cloud geändert) hieß es „Dein Spielstand ist bei GOG.“; der Abgleich nach der nächsten Runde schreibt dann die Stände dieses Macs über die der Cloud | Meldung behoben; Stände dieses Macs werden vor dem Holen gesichert (Nachtrag); das Überschreiben der Cloud offen, Richtungsfrage 2 |
-| 3 | mittel | Epic: Der Stand mit dem jüngeren Datum gewinnt, ohne Sicherung; legendary löscht die Stände auf dem Mac, bevor es die aus der Cloud holt | Sicherung vor dem Holen gebaut (Nachtrag); wer gewinnt, bleibt Richtungsfrage 2 |
+| 2 | hoch | GOG: Nach einem Konflikt (hier und in der Cloud geändert) hieß es „Dein Spielstand ist bei GOG.“; der Abgleich nach der nächsten Runde schreibt dann die Stände dieses Macs über die der Cloud | behoben in 0.4.1 (`CloudSaveSync.swift`): Ein Stand ersetzt nur den, aus dem er entstanden ist; sonst bleiben beide |
+| 3 | mittel | Epic: Der Stand mit dem jüngeren Datum gewinnt, ohne Sicherung; legendary löscht die Stände auf dem Mac, bevor es die aus der Cloud holt | behoben in 0.4.1 (`CloudSaveSync.swift`): Ein Stand ersetzt nur den, aus dem er entstanden ist; sonst bleiben beide |
 | 4 | mittel | Umzug: Brach das Löschen des Originals ab (Nightforge beendet, Strom weg), blieb ein halb gelöschter Spielordner unter dem Namen des Spiels, den nichts zeigt und nichts wegräumt | behoben |
 | 5 | mittel | Umzug: Verschwand die Quelle während der Prüfung (Laufwerk abgezogen), galt die Kopie als geprüft und wurde dem Store gemeldet; bei Steam blieb ein Ordner ohne Manifest | behoben |
 | 6 | mittel | Entfernen fragte bei der Bestätigung nicht noch einmal, ob inzwischen ein Spiel läuft oder ein Umzug begann | behoben |

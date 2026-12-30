@@ -22,3 +22,16 @@ Voraussetzung: Testbau von `claude/release-041` eingespielt, Netzteil und Laufwe
    steht „Weiterspielen“. Danach Einstellungen, „Speicher“: „Leeren“ ist mit dem Controller zu erreichen (nicht drücken).
 3. **Just Cause 4 in der Spielwelt (10 min):** einmal mit DXMT 0.80, einmal mit 0.81. Fehlen Flächen an Boden, Wasser oder Felsen? Davon hängt ab, ob 0.81 in 0.4.1 kommt.
 4. **Versionstext lesen:** `docs/release-notes/v0.4.1.md`.
+
+## C. Cloud-Spielstände mit den echten Stores (gut 25 Minuten, vor dem Release)
+
+Nur mit je einem GOG- und einem Epic-Spiel, das **noch nie gespielt** wurde und für das in der Cloud nichts liegt. Nie mit einem Spiel, an dessen Stand etwas liegt.
+Der Datenordner ist `~/Library/Application Support/Nightforge`. Zuerst `Backups/` ansehen.
+
+1. **Zwei Runden mit Netz:** starten, einmal speichern, beenden, dann noch einmal. Danach steht jedes Mal, dass der Spielstand gesichert ist, und in `wine.log` keine Zeile „GOG's saves of …“ oder „Epic's saves of …“.
+   Die Zeit vom Klick bis zum Spiel und vom Beenden bis „gesichert“ mitschreiben: Epic fragt jetzt vor jedem Start einmal mehr, GOG holt nach jeder Runde einmal zur Kontrolle.
+2. **Erster Start ohne Netz (GOG):** Spiel entfernen, den Spielstandordner (`folder` in `GOG/cloud.json`) umbenennen, nicht löschen. Neu laden, WLAN aus, neu anfangen, speichern, beenden. WLAN an, noch eine
+   kurze Runde. Es heißt „Auf diesem Mac und bei GOG liegen verschiedene Spielstände. Beide bleiben, wie sie sind.“, in `Backups/` liegt der Stand dieses Macs.
+3. **Die Cloud ist noch da:** Nightforge beenden, den Spielstandordner wieder umbenennen, mit Netz starten. Im Spiel ist der Stand aus Schritt 1.
+
+**Rot, sofort aufhören:** Der Stand aus Schritt 1 ist in Schritt 3 nicht da. Er liegt dann noch im umbenannten Ordner.

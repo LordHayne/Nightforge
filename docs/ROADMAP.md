@@ -385,6 +385,7 @@ bei Epic-Spielständen nach einem Umzug. Von 30 Fragen an Thomas sind 20 entschi
 
 ### 0.4.1: nur Fehlerbehebungen (Thomas 30.12.: „einige Fixes machen wir noch mit 0.4.x, große Banger bringen wir mit 0.5“)
 Zweig `claude/release-041`, ab `v0.4.0`. Was drin ist, was noch dazukommen kann und was fehlt: `docs/TODO.md`, „Release 0.4.1“.
+- [x] Cloud-Spielstände bei GOG und Epic: Ein Stand ersetzt nur noch den, aus dem er entstanden ist (in 0.4.0 konnten welche verloren gehen).
 - [x] Pause im Overlay (Verbindungen, Spielzeit, Spiele mit Cheat-Schutz laufen weiter), Shader aufräumen und leeren, Absturz nach dem ersten Bild, Warten auf Rockstar und
       EA, Satz beim ersten Start, Einrichtung nach einem Download während des Spielens, Startseite im Konsolenmodus, zwei Schutzregeln für die Windows-Umgebung.
 - Nicht dabei: Selbstprüfung ohne Steam und DualSense. Beides ist mehr als eine Fehlerbehebung und kommt mit 0.5.
