@@ -48,11 +48,11 @@ ging; in jedem Commit steht, woher er stammt. Im 0.5-Stand bleibt es ebenfalls, 
       Umgebung ein (`tests/test_own_bottles.py`).
 
 **Kann noch dazukommen:**
-- [ ] Selbstprüfung ohne Steam (`claude/selbsttest-041-04`): stammt vom 23.12. und lief noch nie unter Wine. Erst übertragen und laufen lassen, sonst 0.5.
 - [ ] (Thomas) DXMT 0.81 (`claude/dxmt-081-paket`), wenn Just Cause 4 in der Spielwelt gut aussieht.
 - [ ] Fehler aus der Durchsicht des 0.5-Stands (`claude/durchsicht-05`), die auch 0.4.0 hat.
 
-**Nicht drin:** DualSense (`claude/dualsense-041-04` ist ein Entwurf mit einem geprüften Rechenteil, fünf Entscheidungen sind offen), Tessellation-Drossel und Grafikwerte in Stufen, die Zeile nach dem
+**Nicht drin:** Selbstprüfung ohne Steam (`claude/selbsttest-041-04`, 0.5: eine neue Fähigkeit, die sich vor jeden Start der Windows-Umgebung hängt und noch nie unter Wine lief; erst nach der
+Trennung der Windows-Sitzungen übertragen), DualSense (`claude/dualsense-041-04` ist ein Entwurf mit einem geprüften Rechenteil, fünf Entscheidungen sind offen), Tessellation-Drossel und Grafikwerte in Stufen, die Zeile nach dem
 Spielen, Entdecken, Einschätzung, Mod-Loader, Absturzpaket, Import, Erfolge, VR.
 
 **Bis zum Release:** Testkette, Testbau einspielen, Nachttest (Block A in `docs/RELEASE-0.4.1-LIVE.md`), Audit über `v0.4.0..claude/release-041`, Runde mit Thomas (Block B), Versionstext

@@ -387,7 +387,7 @@ bei Epic-Spielständen nach einem Umzug. Von 30 Fragen an Thomas sind 20 entschi
 Zweig `claude/release-041`, ab `v0.4.0`. Was drin ist, was noch dazukommen kann und was fehlt: `docs/TODO.md`, „Release 0.4.1“.
 - [x] Pause im Overlay (Verbindungen, Spielzeit, Spiele mit Cheat-Schutz laufen weiter), Shader aufräumen und leeren, Absturz nach dem ersten Bild, Warten auf Rockstar und
       EA, Satz beim ersten Start, Einrichtung nach einem Download während des Spielens, Startseite im Konsolenmodus, zwei Schutzregeln für die Windows-Umgebung.
-- [ ] Selbstprüfung ohne Steam: nur, wenn sie vorher unter Wine gelaufen ist. Sonst 0.5.
+- Nicht dabei: Selbstprüfung ohne Steam und DualSense. Beides ist mehr als eine Fehlerbehebung und kommt mit 0.5.
 - [ ] (Thomas) DXMT 0.81: nur, wenn seine Runde mit Just Cause 4 gut ausgeht.
 - [ ] (Release) Testbau einspielen, Nachttest, Audit über alles seit `v0.4.0`, Live-Liste `docs/RELEASE-0.4.1-LIVE.md`. Push, Tag und Release erst mit Thomas' Ja.
 
