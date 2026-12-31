@@ -140,15 +140,13 @@ enum GameResolution {
         return folders.filter { $0.lastPathComponent.hasSuffix("_Data") }
     }
 
-    /// "Team17\nOvercooked2" → Software\Team17\Overcooked2. Nil for names a .reg file can't carry
-    /// safely (Wine's regedit reads REGEDIT4 files as ANSI) and for keys a game has no business in.
+    /// "Team17\nOvercooked2" → Software\Team17\Overcooked2, "Röki" as the game writes it (`Engine.registryFile` carries such
+    /// letters). Nil for names a .reg file can't carry safely and for keys a game has no business in.
     static func unityKey(appInfo text: String) -> String? {
         let lines = text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
         guard lines.count >= 2 else { return nil }
         let names = lines.prefix(2)
-        guard names.allSatisfy({ name in
-            !name.isEmpty && name.unicodeScalars.allSatisfy { $0.value >= 0x20 && $0.value < 0x7f && !"\\[]".unicodeScalars.contains($0) }
-        }) else { return nil }
+        guard names.allSatisfy(Engine.isPlainProgramName) else { return nil }
         let key = "Software\\" + names.joined(separator: "\\")
         return Engine.isAllowedRegistryKey("HKEY_CURRENT_USER\\" + key) ? key : nil
     }

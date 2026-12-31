@@ -10,7 +10,8 @@ struct DriveContents: Equatable {
         var name: String
         var installDir: String
         var size: Int64
-        /// Steam had all of it (StateFlags 4); otherwise a download or update that stopped part-way.
+        /// Steam had all of it (StateFlags has the 4, as LibraryScanner reads it: an update may still wait); otherwise a download
+        /// that stopped part-way.
         var complete: Bool
     }
 
@@ -63,7 +64,7 @@ struct DriveContents: Equatable {
             else { return nil }
             return SteamGame(appID: appID, name: state["name"]?.string ?? installDir, installDir: installDir,
                              size: state["sizeondisk"]?.string.flatMap { Int64($0) } ?? 0,
-                             complete: (state["stateflags"]?.string.flatMap { Int($0) } ?? 4) == 4)
+                             complete: (state["stateflags"]?.string.flatMap { Int($0) } ?? 4) & 4 != 0)
         }
         .sorted { $0.appID < $1.appID }
     }
@@ -201,8 +202,8 @@ struct DriveFinds: Equatable {
 
     /// Nothing to take over now.
     var isEmpty: Bool { windowsSteam.isEmpty && macSteam.isEmpty && epic.isEmpty && gog.isEmpty }
-    /// How many games would come back now.
-    var count: Int { windowsSteam.count + macSteam.count + epic.count + gog.count }
+    /// How many games would come back now, to be played: a Steam download that stopped part-way comes back too, as a download.
+    var count: Int { (windowsSteam + macSteam).filter(\.complete).count + epic.count + gog.count }
 
     /// Sorts what's on the drive by what Nightforge knows: known already (left out), to take over now,
     /// or waiting. Pure – the same drive and the same knowledge give the same answer.

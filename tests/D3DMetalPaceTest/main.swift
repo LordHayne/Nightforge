@@ -129,6 +129,14 @@ struct D3DMetalPaceTest {
               "another program's pauses aren't the game's, and a line's don't count for the next")
         check(SlowPlay.crawled(in: minute(14, slowest: 9000, pauses: 5), programs: ["Game.exe"]) == nil && SlowPlay.crawled(in: minute(14, slowest: 200, pauses: 0), programs: ["Game.exe"]) != nil,
               "nor is a game held most of a minute one that crawls")
+        // On battery or in Low Power Mode from the middle on: the minutes before count, those after are the Mac's (SlowPlay.heldNote).
+        let held = "info:  [nightforge] " + SlowPlay.heldNote + "\n"
+        check(play(.steam(999_999_929), .d3dmetal, lines([(60, 300)]) + held + lines([(30, 1200)])) == 60, "60 at the socket, 30 after the plug was pulled: still 60")
+        check(play(.steam(999_999_930), .d3dmetal, lines([(50, 300)]) + held + lines([(60, 1200)])) == 40, "what was slow before it still counts: 40")
+        check(play(.steam(999_999_931), .d3dmetal, lines([(60, 120)]) + held + lines([(30, 1200)])) == 60, "two minutes before it say nothing")
+        let watching = (try? String(contentsOfFile: "Sources/Nightforge/LibraryModel.swift", encoding: .utf8)) ?? ""
+        check(watching.firstRange(of: "if reading.source.onBattery, !power.onBattery").map { watching[$0.upperBound...].prefix(200).contains("GameLog.note(SlowPlay.heldNote)") } == true,
+              "the plug pulled while a game runs is noted")
         // A short look, and a game without lines: with an anti-cheat the library isn't in (D3DMetalPace), so nothing is ever learned.
         check(play(loading, .d3dmetal, lines([(30, 170)])) == 60, "under three full minutes: nothing learned")
         let handsOff = GameID.steam(999_999_924)
