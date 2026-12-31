@@ -15,6 +15,8 @@ Voraussetzung: Testbau von `claude/release-041` eingespielt, Netzteil und Laufwe
 5. **Erster Start:** ein Spiel mit leerem Shader-Cache. Der Satz auf dem Ladebildschirm kommt nach einer Minute im Protokoll.
 6. **Shader aufräumen:** vorher `bash tests/ShaderTidyProbe/run.sh`, das zeigt nur an. Danach darf genau das fehlen, was dort stand.
 7. **„My Mac Desktop“** ist nach dem ersten Start von Steam aus der Windows-Umgebung verschwunden, der Schreibtisch des Macs ist unverändert.
+8. **Laufwerk mit Umlaut** (nur, wenn Thomas eines hat oder umbenennt, Speicherabbilder bietet Nightforge nicht an): „Überspiel“ anstecken, ein kleines Steam-Spiel darauf laden und starten.
+   In Steams `libraryfolders.vdf` steht das Laufwerk, das Spiel startet und gilt als laufend. Mit echtem Steam noch nicht gesehen.
 
 **Nacht zum 31.12. (Stand 5b2cbab9):** 2. bestanden, Wukong Benchmark und Palworld (statt Sandrock, dessen Stände in der Cloud liegen) je zehn von zehn. 1. mit Steam und Epic (Deliver Us Mars) gut, GOG nicht gelaufen. 4. wie erwartet. 5. Palworld startet
 mit leerem Cache in 27 s, den Satz nach einer Minute gab es also nicht zu sehen. 7. bestanden. 6. zur Hälfte: Die Anzeige nennt nur 3,5 GB einer D3DMetal-Fassung, mit der nichts mehr startet, und knapp 50 MB von drei gelöschten Spielen. Ob danach genau das fehlt, zeigt sich frühestens einen Tag später. Gefunden und behoben: mehrere Pausen in einer Minute zählten als langsames Spiel, und das Protokoll begann unter einem laufenden Steam neu.
