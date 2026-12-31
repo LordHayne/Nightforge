@@ -23,6 +23,7 @@ struct GameResolutionTest {
         screens()
         registry()
         unity()
+        unityUmlaut()
         unreal()
         screenKeys()
         screenCourses()
@@ -270,7 +271,27 @@ struct GameResolutionTest {
         check(GameResolution.unityKey(appInfo: "Microsoft\nGame") == nil, "Microsoft's part of the registry stays closed")
         check(GameResolution.unityKey(appInfo: "Wine\nMac Driver") == nil, "Wine's settings stay closed")
         check(GameResolution.unityKey(appInfo: "Studio]\nGame") == nil, "a bracket would break the .reg file")
-        check(GameResolution.unityKey(appInfo: "Caf\u{e9}\nGame") == nil, "regedit reads REGEDIT4 as ANSI: ASCII only")
+        check(GameResolution.unityKey(appInfo: "Studio\nGa\u{1}me") == nil && GameResolution.unityKey(appInfo: "Studio\nGame\\Run") == nil,
+              "nor a control character or a backslash")
+    }
+
+    /// Röki: a letter beyond ASCII in the name. Found in Wine's registry as Wine writes it, and set there again as itself.
+    static func unityUmlaut() {
+        let key = GameResolution.unityKey(appInfo: "Polygon Treehouse\nR\u{f6}ki")
+        check(key == "Software\\Polygon Treehouse\\R\u{f6}ki", "an umlaut in the title: \(key ?? "no key")")
+        let reg = """
+        [Software\\\\Polygon Treehouse\\\\R\\xf6ki] 1794249171
+        "Screenmanager Fullscreen mode_h3630240806"=dword:00000001
+        "Screenmanager Resolution Height_h2627697771"=dword:000003b1
+        "Screenmanager Resolution Width_h182942802"=dword:000005e8
+
+        """
+        let changes = GameResolution.unityChanges(GameResolution.dwordValues(inRegistry: reg, key: key ?? "-"), size: tv)
+        check(changes == ["Screenmanager Resolution Width_h182942802": 1920, "Screenmanager Resolution Height_h2627697771": 1080],
+              "its remembered 1512 × 945 becomes the TV's size (\(changes))")
+        let file = Engine.registryFile(GameResolution.registryImport(key: key ?? "-", values: changes))
+        check(String(data: file, encoding: .utf16)?.contains("[HKEY_CURRENT_USER\\Software\\Polygon Treehouse\\R\u{f6}ki]\n") == true,
+              "regedit gets the name in UTF-16")
     }
 
     static func unreal() {
