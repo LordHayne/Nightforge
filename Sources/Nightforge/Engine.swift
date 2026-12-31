@@ -1450,7 +1450,7 @@ enum Engine {
         # not the Nightforge that is quitting. The needle goes in by environment, so that no command
         # line of ours holds it.
         reopened() {
-          ps -axo pid=,command= | NEEDLE="$APP/Contents/MacOS/Nightforge" QUITTING="$QUITTING" awk '
+          LC_ALL= LC_CTYPE=UTF-8 ps -axo pid=,command= | NEEDLE="$APP/Contents/MacOS/Nightforge" QUITTING="$QUITTING" awk '
             BEGIN { needle = ENVIRON["NEEDLE"]; quitting = ENVIRON["QUITTING"]; found = 0 }
             { pid = $1; line = $0; sub(/^[ ]*[0-9]+[ ]+/, "", line) }
             pid == quitting { next }
@@ -1464,11 +1464,12 @@ enum Engine {
         # own processes – the program it runs lies in there (lsof's txt), as Engine.ownProcesses has it. Before, any
         # process on the Mac that named \steamapps\common\ counted: a test's stand-in kept this script waiting and
         # then opened Nightforge (23.11.2026, 12:08).
-        # Resolved as lsof prints paths (/private/var for /var); the data folder as given where it can't be.
-        SUPPORT="$(cd "$(dirname "$PREFIX")" 2>/dev/null && pwd -P || dirname "$PREFIX")"
+        # Resolved as lsof prints paths (/private/var for /var, and "ü" as the disk has it, which bash's own pwd leaves as
+        # given); the data folder as given where it can't be.
+        SUPPORT="$(cd "$(dirname "$PREFIX")" 2>/dev/null && /bin/pwd -P || dirname "$PREFIX")"
         own_pids() {  # of the pids given, those whose program lies in the data folder
           local pid
-          for pid in "$@"; do lsof -a -p "$pid" -d txt -Fn 2>/dev/null | grep -qF "n$SUPPORT/" && echo "$pid"; done
+          for pid in "$@"; do LC_ALL= LC_CTYPE=UTF-8 lsof -a -p "$pid" -d txt -Fn 2>/dev/null | grep -qF "n$SUPPORT/" && echo "$pid"; done
         }
         # What comes with a game and may outlive it: a built-in browser's helper, a crash reporter. No game
         # (GameProcesses.outlivesGame): one left behind kept this script waiting for hours, and Nightforge didn't come back.
