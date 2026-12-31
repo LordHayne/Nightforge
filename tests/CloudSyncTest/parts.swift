@@ -392,6 +392,33 @@ extension CloudSyncTest {
         check(!off && Date().timeIntervalSince(cancelled) < 0.5, "called off, it waits no more")
         _ = await long
 
+        // What goes up is a copy: from there on an update may begin beside it.
+        async let copied = syncs.run("gog/1") { turn in
+            let goes = turn.goesUp()
+            try? await Task.sleep(for: .seconds(1))
+            return goes ? .synced : .failed
+        }
+        try? await Task.sleep(for: .seconds(0.05))
+        let atOnce = Date(), beginsBeside = await syncs.updateBegins("gog/1"), after = Date().timeIntervalSince(atOnce), goesOn = syncs.isBusy
+        syncs.updateEnds("gog/1")
+        check(beginsBeside && after < 0.5 && goesOn, "an update waits for the copy, not for the upload: \(beginsBeside) after \(after) s, \(goesOn)")
+        check(await copied == .synced, "and the upload goes on")
+        // The round it sends first holds it up only so long: nothing of that one counts then, and nobody waits for it any more.
+        let goes = LockedValue<Bool?>(nil), places = LockedValue(false)
+        let asked = Date(), sent = await syncs.updateBegins("gog/1", patience: 0.4, isOpen: { true }, send: {
+            _ = await syncs.run("gog/1") { turn in
+                try? await Task.sleep(for: .seconds(1.5))
+                if turn.place({ true }) != nil { places.withLock { $0 = true } }
+                goes.withLock { $0 = turn.goesUp() }
+                return .failed
+            }
+        }), held = Date().timeIntervalSince(asked)
+        syncs.updateEnds("gog/1")
+        let startsAt = Date(), then = await syncs.run("gog/1", patience: 5, work("start", 0.01)), waits = Date().timeIntervalSince(startsAt)
+        check(sent && held > 0.3 && held < 1 && then == .synced && waits < 0.5, "a round that hangs holds an update up for a while: \(sent) after \(held) s, then \(String(describing: then)) after \(waits) s")
+        try? await Task.sleep(for: .seconds(1.5))
+        check(goes.withLock { $0 } == false && !places.withLock { $0 } && !syncs.isBusy, "and it puts nothing in place and sends nothing after that")
+
         // A round nobody saw the end of is about to go up, and the game is started: it goes up beside it, and the start waits for the look alone.
         for epic in [false, true] {
             let world = MadeUp(), mac = Mac(world)
@@ -442,6 +469,9 @@ extension CloudSyncTest {
             }
             // Nightforge went in this Mac's last sync. The next one goes well: twice in a row leaves two saves side by side, which is safe but no conflict.
             var mends = [false, false]
+            // And at Epic it went just after the cloud's saves were put in place, before that was noted: played elsewhere next, that is a
+            // conflict until both are the same again (docs/TODO.md, "Grenzen").
+            var unnoted = [false, false]
             func cloud() -> [String: String] { epic ? world.epic().last?.files ?? [:] : world.gog() }
             func judge(_ what: String, _ before: [String: String], _ after: [String: String], staysAway: Set<String> = []) {
                 for (name, id) in before where after[name] != id {
@@ -487,8 +517,9 @@ extension CloudSyncTest {
                 moves += 1
                 if state == .conflict {
                     conflicts += 1
-                    judgeConflict(here, there)
+                    if !unnoted[index] { judgeConflict(here, there) }
                 }
+                if epic, gone, round == .start, mac.saves != here { unnoted[index] = true } else if state == .synced, !gone { unnoted[index] = false }
                 // Epic keeps every state: only the "id" that goes through all of them says whether one came out of the other.
                 judge("\(epic ? "Epic" : "GOG") cloud, Mac \(index)", epic ? there.filter { $0.key == "id" } : there, cloud())
                 judge("Mac \(index)", (epic ? here.filter { $0.key == "id" } : here).filter { !brought.contains($0.value) }, mac.saves)
@@ -526,7 +557,6 @@ extension CloudSyncTest {
                 default:
                     let index = Int.random(in: 0..<2, using: &random), mac = macs[index]
                     guard await sync(index, .start) else { continue }
-                    mac.loaded = nil  // the game starts: what is written from now on is played
                     world.pass(Double.random(in: 5..<4000, using: &random))
                     if epic {
                         let id = next(mac.saves["id"])
@@ -544,6 +574,11 @@ extension CloudSyncTest {
                         }
                     }
                     if Int.random(in: 0..<6, using: &random) == 0 { mac.anew() }
+                    if Int.random(in: 0..<5, using: &random) == 0 {  // an update comes before the round is up: the stores send it first, and that may fail
+                        world.pass(60)
+                        guard await sync(index, .missed) else { continue }
+                        mac.update(brings())
+                    }
                     if Int.random(in: 0..<5, using: &random) != 0 { await sync(index, .end) }  // else Nightforge isn't there any more
                 }
             }
@@ -582,6 +617,7 @@ extension CloudSyncTest {
         let file = URL(fileURLWithPath: arguments[1]), world = MadeUp(file)
         func takes(_ what: String) { usleep(UInt32(((try? JSONDecoder().decode([Double].self, from: Data(contentsOf: file.appendingPathExtension(what))))?.first ?? 0) * 1e6)) }
         // "update 42 … --path <folder>" and "install Fox …": the files beside the cloud's, into the game's folder.
+        let deaf = FileManager.default.fileExists(atPath: file.appendingPathExtension("deaf").path)
         if arguments.contains("update") || arguments.contains("--update-only") {
             takes("takes")
             let brings = (try? JSONDecoder().decode([String: [String: String]].self, from: Data(contentsOf: file.appendingPathExtension("update")))) ?? [:]
@@ -590,6 +626,7 @@ extension CloudSyncTest {
             exit(0)
         }
         takes("line")
+        if deaf { exit(1) }
         let result: Legendary.Output?
         if arguments[0] == "gogdl" {
             result = world.gogdl(Array(arguments.dropFirst(4)))  // after --auth-config-path <file>
@@ -674,7 +711,7 @@ extension CloudSyncTest {
         let noted = (try? JSONDecoder().decode(CloudSaveRecords.self, from: Data(contentsOf: gog.appendingPathComponent("cloud.json"))))?.games.first { $0.key.hasPrefix("42/saves@") }?.value
         check(!fm.fileExists(atPath: game.path) && noted != nil && noted?.here.isEmpty == true, "GOG: removed with its saves, nothing is known of them any more")
 
-        // An update, with the last round on this Mac alone.
+        // An update, with the last round on this Mac alone: that goes up first.
         text("MZ", game.appendingPathComponent("probe.exe"))
         text(#"{"name": "Probe", "buildId": "1", "clientId": "c", "playTasks": [{"isPrimary": true, "path": "probe.exe"}]}"#, game.appendingPathComponent("goggame-42.info"))
         write(["42": GOGInstall(id: "42", path: game, platform: .windows, build: "1", language: "en-US", size: 1)], gog.appendingPathComponent("installed.json"))
@@ -685,8 +722,8 @@ extension CloudSyncTest {
         write([game.path: ["Saves/slot1.sav": "as it comes"]], file.appendingPathExtension("update"))
         let updated = await store.update(probe, progress: { _ in }), brought = (try? String(contentsOf: save, encoding: .utf8)) ?? "–"
         let started = await store.syncSaves(probe, upload: false)
-        check(updated == .updated && brought == "as it comes" && started == .synced && (try? String(contentsOf: save, encoding: .utf8)) == "41 h" && MadeUp(file).gog() == ["saves/slot1.sav": "41 h"]
-              && inBackups("42 h, on this Mac alone"), "GOG: an update puts a file of its own over a save: the cloud's comes back, and this Mac's is in Backups: \(updated), \(brought), \(started), \((try? String(contentsOf: save, encoding: .utf8)) ?? "–")")
+        check(updated == .updated && brought == "as it comes" && started == .synced && (try? String(contentsOf: save, encoding: .utf8)) == "42 h, on this Mac alone" && MadeUp(file).gog() == ["saves/slot1.sav": "42 h, on this Mac alone"]
+              && inBackups("42 h, on this Mac alone"), "GOG: an update puts a file of its own over a save: the round went up before, comes back and is in Backups: \(updated), \(brought), \(started), \((try? String(contentsOf: save, encoding: .utf8)) ?? "–")")
         store.recordStart(probe)
         text("43 h", save)
         check(await store.syncSaves(probe, upload: true) == .synced && MadeUp(file).gog() == ["saves/slot1.sav": "43 h"], "GOG: and the round after it goes up")
@@ -805,7 +842,7 @@ extension CloudSyncTest {
         check(await epicStore.syncSaves(fox2, upload: false) == .conflict && inBackups("Mac") && (try? String(contentsOf: save2, encoding: .utf8)) == "Mac", "Epic: changed on both sides, nothing moves, and this Mac's is in Backups")
         check(!MadeUp.list(Engine.supportDir.appendingPathComponent("Backups")).contains { $0.name.hasSuffix("Fox.exe") }, "Epic: only the saves are copied there")
 
-        // An update, with the last round on this Mac alone.
+        // An update, with the last round on this Mac alone: that goes up first.
         text("PC", save2)
         _ = await epicStore.syncSaves(fox2, upload: false)
         epicStore.recordStart(fox2)
@@ -813,8 +850,8 @@ extension CloudSyncTest {
         text(#"{"Windows": [{"app_name": "Fox", "build_version": "2"}]}"#, Legendary.configDir.appendingPathComponent("assets.json"))
         write([drive.path: ["Saves/a.sav": "as it comes"]], file.appendingPathExtension("update"))
         let epicUpdate = await epicStore.update(fox2, progress: { _ in }), epicBrought = read(save2), epicStart = await epicStore.syncSaves(fox2, upload: false)
-        check(epicUpdate == .updated && epicBrought == "as it comes" && epicStart == .synced && read(save2) == "PC" && MadeUp(file).epic().last?.files == ["Saves/a.sav": "PC"] && inBackups("PC + 1 h, on this Mac alone"),
-              "Epic: an update puts a file of its own over a save: the cloud's comes back, and this Mac's is in Backups: \(epicUpdate), \(epicBrought), \(epicStart), \(read(save2))")
+        check(epicUpdate == .updated && epicBrought == "as it comes" && epicStart == .synced && read(save2) == "PC + 1 h, on this Mac alone" && MadeUp(file).epic().last?.files == ["Saves/a.sav": "PC + 1 h, on this Mac alone"] && inBackups("PC + 1 h, on this Mac alone"),
+              "Epic: an update puts a file of its own over a save: the round went up before, comes back and is in Backups: \(epicUpdate), \(epicBrought), \(epicStart), \(read(save2))")
     }
 }
 

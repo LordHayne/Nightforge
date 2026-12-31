@@ -165,7 +165,7 @@ struct EpicCloudSync: Sendable {
         if record.hollow, !states.isEmpty {
             guard case .whole = await fetch(to: staged), await backUp(staged) else { return .failed }
         }
-        guard let given = copy(local, to: work.appendingPathComponent("given", isDirectory: true), after: states) else { return .failed }
+        guard let given = copy(local, to: work.appendingPathComponent("given", isDirectory: true), after: states), turn.goesUp() else { return .failed }
         if round == .start { turn.settle(.syncing) }  // a round nobody saw the end of, or an upload that didn't come through
         // Nothing noted and nothing there: once more before a state goes on top of others.
         if states.isEmpty { guard await look()?.isEmpty == true else { return .failed } }
@@ -240,6 +240,7 @@ struct EpicCloudSync: Sendable {
             // Decided for what was looked at: written to since – by the game, by an update – it is looked at anew next time.
             guard SaveFolder.read(given, filter: filter)?.hashes == local.hashes else {
                 note("Epic's saves of \(game): not uploaded, they changed meanwhile")
+                turn.noteChanged()
                 return nil
             }
             try EpicSaves.date(given, after: states)
@@ -403,8 +404,9 @@ enum EpicSaves {
         let attributes = (object?["metadata"] as? [String: Any])?["customAttributes"] as? [String: Any]
         let parts = ((attributes?["CloudSaveFolder"] as? [String: Any])?["value"] as? String)?.split(whereSeparator: { "/\\".contains($0) }).map(String.init) ?? []
         guard parts.first?.lowercased() == "{installdir}" else { return nil }
-        let folder = parts.dropFirst().reduce(game) { $0.appendingPathComponent($1.lowercased() == "{epicid}" ? account ?? $1 : $1, isDirectory: true) }.standardizedFileURL
-        // legendary doesn't sync one with a variable it can't fill in.
-        return folder.path.contains("{") || folder.path.contains("%") || !CloudSaveBackup.holds(game, folder) ? nil : folder
+        let below = parts.dropFirst().map { $0.lowercased() == "{epicid}" ? account ?? $0 : $0 }
+        let folder = below.reduce(game) { $0.appendingPathComponent($1, isDirectory: true) }.standardizedFileURL
+        // legendary doesn't sync one with a variable it can't fill in. The game's own path may have such a sign in it.
+        return below.contains { $0.contains("{") || $0.contains("%") } || !CloudSaveBackup.holds(game, folder) ? nil : folder
     }
 }

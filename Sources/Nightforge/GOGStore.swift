@@ -784,11 +784,13 @@ final class GOGStore: ObservableObject, StoreProvider, AccountStore {
             updatingGame = nil
             Task { await startNext() }  // downloads asked for meanwhile
         }
-        guard await SaveSyncs.shared.updateBegins("gog/\(id)") else { return .skipped(.busy) }
+        let begins = await SaveSyncs.shared.updateBegins("gog/\(id)", isOpen: { self.missedRound(game) }, send: { _ = await self.syncSaves(game, .missed) })
+        guard begins else { return .skipped(.saves) }
         defer { SaveSyncs.shared.updateEnds("gog/\(id)") }
         guard let saves = await savesInReach(of: install) else { return .skipped(.offline) }
         guard await CloudSaveBackup.beforeUpdate(saves, game: game.name, store: "GOG", free: free) else { return .skipped(.noRoom) }
-        saveRecords.downloadBegins(id)
+        let records = saveRecords, unsent = await Engine.offMain { records.saves(of: id, in: saves) }
+        saveRecords.downloadBegins(id, unsent: unsent)
         save(saveRecords, to: Self.saveRecordsFile)
         defer {
             if !Task.isCancelled {  // gogdl takes a moment to go then: until the game is started
@@ -828,12 +830,21 @@ final class GOGStore: ObservableObject, StoreProvider, AccountStore {
         }
     }
 
-    /// The saves an update may write over: those noted in the game's folder; where none are, nobody has synced it there by the rule of
-    /// CloudSaveRecord yet, and GOG says where they are. nil when it can't be asked, so nobody knows.
+    /// The saves an update may write over: those noted in the game's folder, and those GOG names there now. What is noted may be the
+    /// other version's, or from before GOG named another folder. nil when GOG can't be asked, so nobody knows – but where it turns the
+    /// question down, it would do so before every update.
     private func savesInReach(of install: GOGInstall) async -> [CloudSaveBackup.Source]? {
         let noted = saveRecords.folders(of: install.id, in: install.path)
-        if !noted.isEmpty || saveRecords.cloud[Self.version(install)] == false { return noted }
-        return await saveLocations(of: install)?.filter { CloudSaveBackup.holds(install.path, $0.folder) }.map { CloudSaveBackup.Source(name: $0.name, folder: $0.folder) }
+        do {
+            let known = Set(noted.map { CloudSaveRecords.path($0.folder) })
+            return try await noted + saveLocations(of: install).filter { CloudSaveBackup.holds(install.path, $0.folder) && !known.contains(CloudSaveRecords.path($0.folder)) }
+                .map { CloudSaveBackup.Source(name: $0.name, folder: $0.folder) }
+        } catch GOGFetchError.status(let status) where (400..<500).contains(status) && ![408, 429].contains(status) {
+            GameLog.note("GOG doesn't say where the saves of \(install.id) are (\(status)): \(noted.count) noted in its folder are copied before the update")
+            return noted
+        } catch {
+            return saveRecords.cloud[Self.version(install)] == false ? noted : nil
+        }
     }
 
     private var updateProcess: DetachedProcess?
@@ -952,15 +963,32 @@ final class GOGStore: ObservableObject, StoreProvider, AccountStore {
 
     func syncSaves(_ game: Game, _ round: SaveRound) async -> CloudSaves.State {
         loadFromDisk()
+        let syncs = SaveSyncs.shared, id = game.gameID.id, name = "gog/\(id)"
+        if round == .start { syncs.starts[name, default: 0] += 1 }
+        let start = syncs.starts[name]
         // Only a start is in a hurry: a round waits until an update is through.
-        return await SaveSyncs.shared.run("gog/\(game.gameID.id)", patience: round == .start ? 60 : 3600) { turn in
-            // What is in the save folders is looked at also without a network or a sign-in.
-            for (key, record) in self.saveRecords.games where key.hasPrefix(game.gameID.id + "/") {
-                let undo = CloudSaveRecords.undo(key, in: Self.folder), folder = self.installs[game.gameID.id]?.path ?? game.installDir
-                let loaded = self.saveRecords.loadedWith(game.gameID.id, folder, URL(fileURLWithPath: record.folder, isDirectory: true))
-                if let looked = await Engine.offMain({ turn.place { record.looked(round, undo: undo, whole: false, loaded: loaded) } }) { self.keep(looked, key) }
+        return await syncs.run(name, patience: round == .start ? 60 : 3600) { turn in
+            guard round != .missed || syncs.starts[name] == start else { return .failed }  // started meanwhile: that round's end sends it all
+            let records = self.saveRecords, open = records.open(id + "/")
+            let isReplaced = round == .start ? false : await Engine.offMain { records.isReplaced(id) }
+            var state = CloudSaves.State.failed
+            for attempt in 1...2 {
+                // What is in the save folders is looked at also without a network or a sign-in.
+                for (key, record) in self.saveRecords.games where key.hasPrefix(id + "/") {
+                    let undo = CloudSaveRecords.undo(key, in: Self.folder), folder = self.installs[id]?.path ?? game.installDir
+                    let loaded = self.saveRecords.loadedWith(id, folder, record)
+                    if let looked = await Engine.offMain({ turn.place { record.looked(round, undo: undo, whole: false, loaded: loaded) } }) { self.keep(looked, key) }
+                }
+                state = await self.syncNow(game, round, turn)
+                // The game still wrote as it went: once more, when it is done. A start that waits brings it up itself.
+                guard round == .end, attempt == 1, turn.takeChanged(), !turn.isClosed, !turn.isHurried else { break }
+                try? await Task.sleep(for: .seconds(syncs.settles))
             }
-            return await self.syncNow(game, round, turn)
+            if round != .start, turn.isClosed {
+                self.saveRecords.reopen(open)
+                self.save(self.saveRecords, to: Self.saveRecordsFile)
+            }
+            return isReplaced && [.synced, .nothing, .failed].contains(state) ? .conflict : state
         } ?? .failed
     }
 
@@ -969,37 +997,38 @@ final class GOGStore: ObservableObject, StoreProvider, AccountStore {
         /// GOG can't be asked: what it said before stands, and where it was never asked nobody knows.
         var unasked: CloudSaves.State { hasCloudSaves(game).map { $0 ? .failed : .noCloud } ?? .nothing }
         guard isSignedIn, let install = installs[id] else { return unasked }
-        guard let locations = await saveLocations(of: install) else { return unasked }
+        guard let locations = try? await saveLocations(of: install) else { return unasked }
         guard !locations.isEmpty else { return .noCloud }
         if let accountName { saveRecords.belong(to: accountName) }
         let sources = locations.map { CloudSaveBackup.Source(name: $0.name, folder: $0.folder) }, name = game.name
         let folders = locations.map { location in
             let place = "\(id)/\(location.name)", key = CloudSaveRecords.key(place, location.folder)
             // 0.4.0 noted one time for the game, whichever version it was: it is for the first folder looked at.
-            let first = !saveRecords.games.contains { $0.key.hasPrefix(place + "@") && $0.value.compared }
-            return GOGCloudSync.Folder(location: location, record: saveRecords.games[key] ?? CloudSaveRecord(), undo: CloudSaveRecords.undo(key, in: Self.folder),
-                                       before: first ? saveTimes[place] : nil, loaded: saveRecords.loadedWith(id, install.path, location.folder),
+            let first = !saveRecords.games.contains { $0.key.hasPrefix(place + "@") && $0.value.compared }, loaded = saveRecords.loadedWith(id, install.path, location.folder)
+            return GOGCloudSync.Folder(location: location, record: (saveRecords.games[key] ?? CloudSaveRecord()).reached(location.folder, in: install.path),
+                                       undo: CloudSaveRecords.undo(key, in: Self.folder), before: first ? saveTimes[place] : nil, loaded: loaded,
                                        copies: first ? CloudSaveBackup.copies(of: location.name, game: name, store: "GOG", since: [install.path, location.folder]) : [])
         }
+        let free = self.free
         let sync = GOGCloudSync(
             id: id, system: Self.system(install.platform), game: name, turn: turn,
-            backUp: { others in await CloudSaveBackup.beforeFetch(others?.map { .cloud($0) } ?? sources, game: name, store: "GOG") },
+            backUp: { others in await CloudSaveBackup.beforeFetch(others?.map { .cloud($0) } ?? sources, game: name, store: "GOG", free: free) },
             run: { try? await GOGDL.run($0, timeout: 300) }, note: { GameLog.note($0) },
-            keep: { await self.keep($0, CloudSaveRecords.key("\(id)/\($1.name)", $1.folder)) })
+            keep: { if !turn.isCalledOff { await self.keep($0, CloudSaveRecords.key("\(id)/\($1.name)", $1.folder)) } })
         let state = await sync.sync(folders, round)
-        if round != .start, [.synced, .nothing].contains(state) {
+        if round != .start, !turn.isCalledOff, [.synced, .nothing].contains(state) {
             saveRecords.close(id + "/")
             save(saveRecords, to: Self.saveRecordsFile)
         }
         return state
     }
 
-    /// Where GOG says the game keeps its saves, in the version that is installed. Empty: it has no cloud. nil: GOG can't be asked.
-    private func saveLocations(of install: GOGInstall) async -> [GOGSaves.Location]? {
+    /// Where GOG says the game keeps its saves, in the version that is installed. Empty: it has no cloud. Throws when GOG can't be asked.
+    private func saveLocations(of install: GOGInstall) async throws -> [GOGSaves.Location] {
         guard let client = GOGGameInfo.read(id: install.id, in: install.path)?.clientID,
               let url = URL(string: "https://remote-config.gog.com/components/galaxy_client/clients/\(client)?component_version=2.0.45")
         else { return [] }
-        guard let config = try? await fetch(url, nil) else { return nil }
+        let config = try await fetch(url, nil)
         let locations = GOGSaves.locations(fromConfig: config, platform: install.platform, clientID: client, installDir: install.path,
                                            windowsUser: GOGSaves.windowsUser(in: Engine.prefix))
         if saveRecords.cloud[Self.version(install)] != (locations != nil) {

@@ -1096,11 +1096,13 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
         // as it is. One of its own parts an earlier Nightforge started is followed instead.
         // Not known which downloads run (no process list): as if another did.
         guard let running, downloads.isEmpty, starting.isEmpty, running.isSubset(of: Set(parts)) else { return .skipped(.busy) }
-        guard await SaveSyncs.shared.updateBegins("epic/\(appName)") else { return .skipped(.busy) }
+        let begins = await SaveSyncs.shared.updateBegins("epic/\(appName)", isOpen: { self.missedRound(game) }, send: { _ = await self.syncSaves(game, .missed) })
+        guard begins else { return .skipped(.saves) }
         defer { SaveSyncs.shared.updateEnds("epic/\(appName)") }
         guard let saves = savesInReach(of: game) else { return .skipped(.offline) }
         guard await CloudSaveBackup.beforeUpdate(saves, game: game.name, store: "Epic", free: free) else { return .skipped(.noRoom) }
-        saveRecords.downloadBegins(appName)
+        let records = saveRecords, unsent = await Engine.offMain { records.saves(of: appName, in: saves) }
+        saveRecords.downloadBegins(appName, unsent: unsent)
         save(saveRecords, to: Self.saveRecordsFile)
         defer {
             if !Task.isCancelled {  // legendary takes a moment to go then: until the game is started
@@ -1139,14 +1141,23 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
         let app = game.gameID.id
         func read(_ file: String) -> Data? { try? Data(contentsOf: Legendary.configDir.appendingPathComponent(file)) }
         let list = read("installed.json") ?? Data()
-        var folder = EpicInstall.movedSaveFolder(of: app, fromJSON: list) ?? EpicInstall.saveFolder(of: app, fromJSON: list)
-        if folder == nil {
-            guard let metadata = read("metadata/\(app).json") else { return catalog.games.first { $0.appName == app }?.cloudSaves == true ? nil : [] }
-            let user = (try? JSONSerialization.jsonObject(with: read("user.json") ?? Data())) as? [String: Any]
-            folder = EpicSaves.folder(fromMetadata: metadata, in: game.installDir, account: user?["account_id"] as? String)
-        }
-        guard let folder, CloudSaveBackup.holds(game.installDir, folder) else { return [] }
-        return [CloudSaveBackup.Source(name: folder.lastPathComponent, folder: folder, filter: EpicSaves.filter(of: app))]
+        let noted = EpicInstall.movedSaveFolder(of: app, fromJSON: list) ?? EpicInstall.saveFolder(of: app, fromJSON: list)
+        if noted == nil, read("metadata/\(app).json") == nil { return catalog.games.first { $0.appName == app }?.cloudSaves == true ? nil : [] }
+        guard let folder = noted.map({ saves($0, asNamedIn: game) }) ?? namedSaves(of: game), CloudSaveBackup.holds(game.installDir, folder) else { return [] }
+        return [CloudSaveBackup.Source(name: (noted ?? folder).lastPathComponent, folder: folder, filter: EpicSaves.filter(of: app))]
+    }
+
+    /// The save folder in the game's own as Epic's metadata name it.
+    private func namedSaves(of game: Game) -> URL? {
+        func read(_ file: String) -> Data? { try? Data(contentsOf: Legendary.configDir.appendingPathComponent(file)) }
+        let user = (try? JSONSerialization.jsonObject(with: read("user.json") ?? Data())) as? [String: Any]
+        return read("metadata/\(game.gameID.id).json").flatMap { EpicSaves.folder(fromMetadata: $0, in: game.installDir, account: user?["account_id"] as? String) }
+    }
+
+    /// legendary notes where the links on the way end. Where one leads out of the game's folder, this is the way through it.
+    private func saves(_ noted: URL, asNamedIn game: Game) -> URL {
+        guard !CloudSaveBackup.holds(game.installDir, noted), let named = namedSaves(of: game), CloudSaveRecords.path(named) == CloudSaveRecords.path(noted) else { return noted }
+        return named
     }
 
     /// One part of an update: the game or an add-on, fetched by legendary (a missing add-on in full).
@@ -1243,14 +1254,31 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
         loadFromDisk()
         let appName = game.gameID.id
         guard catalog.games.first(where: { $0.appName == appName })?.cloudSaves == true else { return .noCloud }
+        let syncs = SaveSyncs.shared, name = "epic/\(appName)"
+        if round == .start { syncs.starts[name, default: 0] += 1 }
+        let start = syncs.starts[name]
         // Only a start is in a hurry: a round waits until an update is through.
-        return await SaveSyncs.shared.run("epic/\(appName)", patience: round == .start ? 60 : 3600) { turn in
-            // What is in the save folder is looked at also without a network or a sign-in.
-            for (key, record) in self.saveRecords.games where key.hasPrefix(appName + "@") {
-                let undo = CloudSaveRecords.undo(key, in: Self.folder), loaded = self.saveRecords.loadedWith(appName, game.installDir, URL(fileURLWithPath: record.folder, isDirectory: true))
-                if let looked = await Engine.offMain({ turn.place { record.looked(round, undo: undo, filter: EpicSaves.filter(of: appName), whole: true, loaded: loaded) } }) { self.keep(looked, key) }
+        return await syncs.run(name, patience: round == .start ? 60 : 3600) { turn in
+            guard round != .missed || syncs.starts[name] == start else { return .failed }  // started meanwhile: that round's end sends it all
+            let records = self.saveRecords, open = records.open(appName + "@")
+            let isReplaced = round == .start ? false : await Engine.offMain { records.isReplaced(appName, filter: EpicSaves.filter(of: appName)) }
+            var state = CloudSaves.State.failed
+            for attempt in 1...2 {
+                // What is in the save folder is looked at also without a network or a sign-in.
+                for (key, record) in self.saveRecords.games where key.hasPrefix(appName + "@") {
+                    let undo = CloudSaveRecords.undo(key, in: Self.folder), loaded = self.saveRecords.loadedWith(appName, game.installDir, record)
+                    if let looked = await Engine.offMain({ turn.place { record.looked(round, undo: undo, filter: EpicSaves.filter(of: appName), whole: true, loaded: loaded) } }) { self.keep(looked, key) }
+                }
+                state = await self.syncNow(game, round, turn)
+                // The game still wrote as it went: once more, when it is done. A start that waits brings it up itself.
+                guard round == .end, attempt == 1, turn.takeChanged(), !turn.isClosed, !turn.isHurried else { break }
+                try? await Task.sleep(for: .seconds(syncs.settles))
             }
-            return await self.syncNow(game, round, turn)
+            if round != .start, turn.isClosed {
+                self.saveRecords.reopen(open)
+                self.save(self.saveRecords, to: Self.saveRecordsFile)
+            }
+            return isReplaced && [.synced, .nothing, .failed].contains(state) ? .conflict : state
         } ?? .failed
     }
 
@@ -1267,18 +1295,19 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
             return .failed
         }
         if let accountName { saveRecords.belong(to: accountName) }
-        let filter = EpicSaves.filter(of: appName), key = CloudSaveRecords.key(appName, folder), record = saveRecords.games[key] ?? CloudSaveRecord()
+        let filter = EpicSaves.filter(of: appName), key = CloudSaveRecords.key(appName, folder), named = saves(folder, asNamedIn: game), free = self.free
+        let loaded = saveRecords.loadedWith(appName, game.installDir, named), record = (saveRecords.games[key] ?? CloudSaveRecord()).reached(named, in: game.installDir)
         let sync = EpicCloudSync(
             app: appName, folder: folder, filter: filter, game: name, undo: CloudSaveRecords.undo(key, in: Self.folder),
-            loaded: saveRecords.loadedWith(appName, game.installDir, folder),
+            loaded: loaded,
             copies: record.compared ? [] : CloudSaveBackup.copies(of: folder.lastPathComponent, game: name, store: "Epic", since: [game.installDir, folder]), turn: turn,
             backUp: { other in
                 let source = other.map { .cloud($0) } ?? CloudSaveBackup.Source(name: folder.lastPathComponent, folder: folder, filter: filter)
-                return await CloudSaveBackup.beforeFetch([source], game: name, store: "Epic")
+                return await CloudSaveBackup.beforeFetch([source], game: name, store: "Epic", free: free)
             },
-            run: { try? await Legendary.run($0, saves: $1, of: appName, timeout: 300) }, note: { GameLog.note($0) }, keep: { await self.keep($0, key) })
+            run: { try? await Legendary.run($0, saves: $1, of: appName, timeout: 300) }, note: { GameLog.note($0) }, keep: { if !turn.isCalledOff { await self.keep($0, key) } })
         let state = await sync.sync(record, round)
-        if round != .start, [.synced, .nothing].contains(state) {
+        if round != .start, !turn.isCalledOff, [.synced, .nothing].contains(state) {
             saveRecords.close(appName + "@")
             save(saveRecords, to: Self.saveRecordsFile)
         }

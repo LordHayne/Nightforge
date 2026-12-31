@@ -1125,6 +1125,9 @@ final class Shop {
     let epic: Bool, id: String, game: URL, file: URL
     /// Whether GOG answers, and the save folder it names in the game's; nil: it keeps no saves of it.
     let online = LockedValue(true), place = LockedValue<String?>("Saves"), free = LockedValue(Int64(1) << 40)
+    /// What GOG answers instead, and the save.
+    let status = LockedValue<Int?>(nil)
+    private(set) var save = "Saves/a.sav"
     private var gog = GOGStore(), legendary = EpicStore(), probe: Game!
 
     private static let backups = Engine.supportDir.appendingPathComponent("Backups", isDirectory: true)
@@ -1136,6 +1139,7 @@ final class Shop {
         file = Engine.supportDir.appendingPathComponent("cloud-\(id).json")
         game = (epic ? Legendary.gamesDir : GOGDL.windowsGamesDir).appendingPathComponent("Shop \(id)", isDirectory: true)
         let config = Legendary.configDir, world = MadeUp(), now = Date().timeIntervalSince1970
+        try? await Task.sleep(for: .milliseconds(200))  // the store of the shop before still notes what its update took
         CloudSyncTest.install(epic ? Legendary.componentID : GOGDL.componentID, epic ? "legendary" : "gogdl", world: file)
         try? FileManager.default.removeItem(at: folder.appendingPathComponent("cloud.json"))
         write("MZ", "probe.exe")
@@ -1162,7 +1166,7 @@ final class Shop {
 
     /// Nightforge opened anew.
     @discardableResult func open() async -> Bool {
-        let (online, place, free) = (self.online, self.place, self.free)
+        let (online, place, free, status) = (self.online, self.place, self.free, self.status)
         if epic {
             legendary = EpicStore()
             legendary.online = { false }
@@ -1174,6 +1178,7 @@ final class Shop {
             gog.free = { _ in free.withLock { $0 } }
             gog.fetch = { _, _ in
                 guard online.withLock({ $0 }) else { throw URLError(.notConnectedToInternet) }
+                if let status = status.withLock({ $0 }) { throw GOGFetchError.status(status) }
                 guard let place = place.withLock({ $0 }) else { return Data(#"{"content": {"Windows": {"cloudStorage": {"enabled": false, "locations": []}}}}"#.utf8) }
                 return Data(#"{"content": {"Windows": {"cloudStorage": {"enabled": true, "locations": [{"name": "saves", "location": "<?INSTALL?>/\#(place)"}]}}}}"#.utf8)
             }
@@ -1185,7 +1190,26 @@ final class Shop {
     @discardableResult func sync(_ round: SaveRound) async -> CloudSaves.State { epic ? await legendary.syncSaves(probe, round) : await gog.syncSaves(probe, round) }
     func play(_ text: String) {
         if epic { legendary.recordStart(probe) } else { gog.recordStart(probe) }
-        write(text, "Saves/a.sav")
+        write(text, save)
+    }
+    /// Nightforge doesn't know yet that all of the last round is in the cloud.
+    var isOpen: Bool { epic ? legendary.missedRound(probe) : gog.missedRound(probe) }
+    /// The store's program does nothing for saves, and fails.
+    func deaf(_ isDeaf: Bool) {
+        let mark = file.appendingPathExtension("deaf")
+        if isDeaf { try? Data().write(to: mark) } else { try? FileManager.default.removeItem(at: mark) }
+    }
+    /// The save folder is in one of the game's that is a link to somewhere else. legendary notes where that ends.
+    func link(to other: URL) async {
+        try? FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
+        try? FileManager.default.createSymbolicLink(at: game.appendingPathComponent("Data"), withDestinationURL: other)
+        save = "Data/Saves/a.sav"
+        place.withLock { $0 = "Data/Saves" }
+        if epic {
+            let entry = ["app_name": id, "install_path": game.path, "executable": "probe.exe", "version": "1", "save_path": Engine.realPath(other)]
+            Self.json([id: entry], Legendary.configDir.appendingPathComponent("installed.json"))
+        }
+        await open()
     }
     /// An update that brings `files`, after so many seconds.
     func update(_ files: [String: String] = ["Saves/a.sav": "as it comes"], takes seconds: Double = 0) async -> StoreUpdate {
@@ -1201,7 +1225,8 @@ final class Shop {
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? Data(text.utf8).write(to: url)
     }
-    var here: String { (try? String(contentsOf: game.appendingPathComponent("Saves/a.sav"), encoding: .utf8)) ?? "–" }
+    var here: String { read(save) }
+    func read(_ name: String) -> String { (try? String(contentsOf: game.appendingPathComponent(name), encoding: .utf8)) ?? "–" }
     var there: String { (epic ? MadeUp(file).epic().last?.files["Saves/a.sav"] : MadeUp(file).gog()["saves/a.sav"]) ?? "–" }
     var copies: [String] {
         CloudSaveBackup.own(CloudSaveBackup.folders(in: Self.backups), prefix: CloudSaveBackup.prefix(game: "Shop \(id)", store: epic ? "Epic" : "GOG"))
@@ -1285,10 +1310,10 @@ extension CloudSyncTest {
             shop.free.withLock { $0 = 90 << 20 }
             let full = await shop.update(), stays = shop.here
             shop.free.withLock { $0 = 900 << 20 }
-            let fits = await shop.update()
-            check(full == .skipped(.noRoom) && stays == "42 h" && fits == .updated && shop.here == "as it comes" && shop.copies.contains("42 h"),
+            let fits = await shop.update(), brought = shop.here, comes = await shop.sync(.start)
+            check(full == .skipped(.noRoom) && stays == "42 h" && fits == .updated && brought == "as it comes" && shop.copies.contains("42 h"),
                   "\(store): 90 MB free, then 900: \(full), \(stays), \(fits), \(shop.copies)")
-            await shop.sync(.start)
+            check(comes == .synced && shop.here == "42 h", "\(store): room for the update is room for the fetch after it: \(comes), \(shop.here)")
 
             // Called off: the program takes a moment to go, and what it still writes is the update's.
             let job = Task { await shop.update([:], takes: 30) }
@@ -1314,5 +1339,182 @@ extension CloudSyncTest {
             let update = await shop.update(["Saves/a.sav": "as it comes", "Save/a.sav": "as it comes"])
             check(update == .updated && shop.copies.contains("41 h, the old folder") && shop.copies.contains("42 h, the new folder"), "GOG: two folders by one name: \(update), \(shop.copies)")
         }
+    }
+
+    /// The fourth check: a round and an update of its game that come at the same time.
+    @MainActor
+    static func roundsBesideUpdates() async {
+        guard NSHomeDirectory().contains("/cloud-sync-test") else { return check(false, "the stores need a home of their own") }
+        let syncs = SaveSyncs.shared
+        defer { (syncs.patience, syncs.settles) = (30, 4) }
+        syncs.settles = 0.5
+        for epic in [false, true] {
+            let store = epic ? "Epic" : "GOG", name = { (id: String) in "\(epic ? "epic" : "gog")/\(id)" }
+            func shop(_ number: Int) async -> Shop? { await Shop(epic ? "Dorn\(number)" : "9\(number)", epic: epic) }
+
+            // The game has ended, and its update is there before its sync.
+            if let shop = await shop(0) {
+                await shop.sync(.start)
+                shop.play("41 h")
+                let update = await shop.update(), brought = shop.here, end = await shop.sync(.end), there = shop.there, start = await shop.sync(.start)
+                check(update == .updated && brought == "as it comes" && end == .synced && there == "41 h" && start == .synced && shop.here == "41 h",
+                      "\(store): an update between a round and its sync: the round goes up first: \(update), \(end), \(there), \(shop.here)")
+                shop.play("42 h")
+                async let slow = shop.update(takes: 0.5)
+                try? await Task.sleep(for: .seconds(0.3))
+                let beside = await shop.sync(.end)
+                _ = await slow
+                await shop.sync(.start)
+                check(beside == .synced && shop.there == "42 h" && shop.here == "42 h", "\(store): and where both begin at once: \(beside), \(shop.there), \(shop.here)")
+            }
+            // It can't go up: then it is in Backups, nobody says it is with the store, and the cloud's comes back.
+            for (number, round) in [(1, SaveRound.end), (2, .missed)] {
+                guard let shop = await shop(number) else { return check(false, "the game is in the library") }
+                await shop.sync(.start)
+                shop.play("41 h")
+                shop.deaf(true)
+                let kept = await shop.update([:]), before = shop.isOpen, update = await shop.update(), silent = await shop.sync(round)
+                shop.deaf(false)
+                let end = await shop.sync(round), there = shop.there, open = shop.isOpen, start = await shop.sync(.start)
+                check(kept == .updated && before && update == .updated && shop.copies.contains("41 h"), "\(store): a round that can't go up holds no update up: \(kept), \(update), \(shop.copies)")
+                check(silent == .conflict && end == .conflict && !open && there == "40 h" && start == .synced && shop.here == "40 h",
+                      "\(store): and .\(round) doesn't say that it went up: \(silent), \(end), \(there), \(shop.here)")
+                shop.play("42 h")
+                let next = await shop.sync(.end)
+                check(next == .synced && shop.there == "42 h", "\(store): the round after it is one like any other: \(next), \(shop.there)")
+            }
+            // An update that leaves the save alone leaves the round alone, too.
+            if let shop = await shop(3) {
+                await shop.sync(.start)
+                shop.play("41 h")
+                shop.deaf(true)
+                _ = await shop.update(["new.txt": "x"])
+                shop.deaf(false)
+                let end = await shop.sync(.end)
+                check(end == .synced && shop.there == "41 h", "\(store): an update that doesn't touch the save: it goes up after it: \(end), \(shop.there)")
+            }
+            // The first round, without a network: nothing is noted of it.
+            if !epic, let shop = await shop(4) {
+                shop.online.withLock { $0 = false }
+                await shop.sync(.start)
+                shop.play("10 min")
+                shop.online.withLock { $0 = true }
+                let update = await shop.update(), end = await shop.sync(.end)
+                check(update == .updated && end == .conflict && shop.there == "40 h" && shop.copies.contains("10 min"), "GOG: the same with nothing noted: \(update), \(end), \(shop.there), \(shop.copies)")
+            }
+            // The store's programs are slow: the update goes on without the round it sent, but not beside another sync that still decides.
+            if let shop = await shop(5) {
+                await shop.sync(.start)
+                shop.play("41 h")
+                (syncs.patience, _) = (0.5, shop.line(2))
+                let update = await shop.update(), copied = shop.copies.contains("41 h")
+                shop.line(0)
+                let since = Date(), start = await shop.sync(.start), waited = Date().timeIntervalSince(since)
+                try? await Task.sleep(for: .seconds(2.5))
+                check(update == .updated && copied && start == .synced && waited < 1.5 && shop.here == "40 h" && shop.there == "40 h",
+                      "\(store): the round hangs: after a while the copy has to do: \(update), \(copied), \(start) after \(waited) s, \(shop.here), \(shop.there)")
+                shop.play("42 h")
+                shop.line(1)
+                async let end = shop.sync(.end)
+                try? await Task.sleep(for: .seconds(0.2))
+                let skipped = await shop.update(), here = shop.here, said = await end
+                shop.line(0)
+                check(skipped == .skipped(.saves) && here == "42 h" && said == .synced && shop.there == "42 h", "\(store): the game's own sync takes long: \(skipped), \(here), \(said), \(shop.there)")
+                syncs.patience = 30
+            }
+            // A game that still writes when its round goes up: once more, and once only.
+            if let shop = await shop(6) {
+                await shop.sync(.start)
+                shop.play("41 h")
+                shop.line(0.4)
+                async let end = shop.sync(.end)
+                try? await Task.sleep(for: .seconds(0.2))
+                shop.write("41 h and the rest", "Saves/a.sav")
+                let said = await end
+                check(said == .synced && shop.there == "41 h and the rest" && !shop.isOpen, "\(store): written to while it goes up: \(said), \(shop.there)")
+                await shop.sync(.start)
+                shop.play("42 h")
+                let writes = Task {
+                    var count = 0
+                    while !Task.isCancelled {
+                        count += 1
+                        shop.write("42 h, \(count)", "Saves/a.sav")
+                        try? await Task.sleep(for: .seconds(0.05))
+                    }
+                }
+                let begun = Date(), never = await shop.sync(.end), took = Date().timeIntervalSince(begun)
+                writes.cancel()
+                shop.line(0)
+                check(never == .failed && took < 6 && shop.there == "41 h and the rest" && shop.isOpen, "\(store): one that never stops: \(never) after \(took) s, \(shop.there)")
+            }
+            // Sent for late, or still on its way when the game is started: the new round isn't over.
+            if let shop = await shop(7) {
+                let name = name(shop.id)
+                await shop.sync(.start)
+                shop.play("41 h")
+                _ = await syncs.updateBegins(name)
+                let late = Task { await shop.sync(.missed) }
+                try? await Task.sleep(for: .seconds(0.05))
+                syncs.updateEnds(name)
+                let start = await shop.sync(.start)
+                await syncs.finish(within: 5)
+                shop.play("42 h")
+                let missed = await late.value
+                check([.synced, .syncing].contains(start) && missed == .failed && shop.isOpen && shop.there == "41 h", "\(store): a missed round after the next start: \(start), \(missed), \(shop.isOpen), \(shop.there)")
+                shop.line(0.3)
+                async let sent = shop.sync(.missed)
+                try? await Task.sleep(for: .seconds(0.1))
+                syncs.gameStarts(name)
+                _ = await sent
+                shop.line(0)
+                check(shop.isOpen, "\(store): the game was started while one went up")
+            }
+            // The save folder is a link, or behind one.
+            if let shop = await Shop(epic ? "Dorn8" : "98", epic: epic, noted: false, saves: "{InstallDir}\\Data") {
+                await shop.link(to: Engine.supportDir.appendingPathComponent("Elsewhere \(store)", isDirectory: true))
+                let first = await shop.sync(.start), came = shop.here
+                shop.play("41 h")
+                shop.deaf(true)
+                let update = await shop.update(["Data/Saves/a.sav": "as it comes"]), brought = shop.here
+                shop.deaf(false)
+                let end = await shop.sync(.end), start = await shop.sync(.start)
+                check(first == .synced && came == "40 h" && update == .updated && brought == "as it comes" && shop.copies.contains("41 h"), "\(store): saves behind a link in the game's folder are copied: \(first), \(came), \(update), \(shop.copies)")
+                check(end == .conflict && start == .synced && shop.here == "40 h" && shop.there == "40 h", "\(store): and what the update puts there isn't taken for a save: \(end), \(start), \(shop.here), \(shop.there)")
+            }
+        }
+
+        // GOG names another folder than the one noted, and nobody has synced since.
+        if let shop = await Shop("990", epic: false) {
+            await shop.sync(.start)
+            shop.place.withLock { $0 = "Save" }
+            shop.online.withLock { $0 = false }
+            await shop.sync(.start)
+            shop.play("the old folder")
+            shop.write("41 h", "Save/a.sav")
+            shop.online.withLock { $0 = true }
+            shop.deaf(true)
+            let update = await shop.update(["Save/a.sav": "as it comes"])
+            check(update == .updated && shop.read("Save/a.sav") == "as it comes" && shop.copies.contains("41 h") && shop.copies.contains("the old folder"), "GOG: another folder than noted: \(update), \(shop.copies)")
+        }
+        // GOG turns the question down, or doesn't answer it.
+        for (id, noted) in [("991", true), ("992", false)] {
+            guard let shop = await Shop(id, epic: false) else { return check(false, "the game \(id) is in the library") }
+            if noted { await shop.sync(.start) }
+            shop.play("41 h")
+            var said: [StoreUpdate] = []
+            for status in [500, 503, 408, 429, 404] {
+                shop.status.withLock { $0 = status }
+                said.append(await shop.update())
+            }
+            check(said == Array(repeating: .skipped(.offline), count: 4) + [.updated] && shop.copies.contains("41 h") == noted, "GOG: no answer, then 404 (\(noted ? "saves noted" : "nothing noted")): \(said), \(shop.copies)")
+        }
+
+        // Where a game is says nothing about its saves.
+        func place(_ install: String, _ value: String) -> String? {
+            let metadata = try? JSONSerialization.data(withJSONObject: ["metadata": ["customAttributes": ["CloudSaveFolder": ["value": value]]]])
+            return EpicSaves.folder(fromMetadata: metadata ?? Data(), in: URL(fileURLWithPath: install, isDirectory: true), account: "geralt")?.path
+        }
+        check(place("/Games/100% {Juice}", "{InstallDir}/Saves/{EpicID}") == "/Games/100% {Juice}/Saves/geralt" && place("/Games/Juice", "{InstallDir}/%APPDATA%") == nil && place("/Games/Juice", "{InstallDir}/{Other}") == nil,
+              "Epic: a % in the game's own path: \(place("/Games/100% {Juice}", "{InstallDir}/Saves/{EpicID}") ?? "–")")
     }
 }

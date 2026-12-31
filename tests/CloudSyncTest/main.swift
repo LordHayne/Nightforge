@@ -365,6 +365,7 @@ enum CloudSyncTest {
             await anyOrder()
             await throughTheStores()
             await updatesThroughTheStores()
+            await roundsBesideUpdates()
         }
         print(failures == 0 ? "All good" : "\(failures) failed")
         exit(failures == 0 ? 0 : 1)

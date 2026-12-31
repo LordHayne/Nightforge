@@ -109,7 +109,7 @@ struct BackgroundUpdatesTest {
         check(plan.next(Array(games[1...1] + games[3...3]), open: nil, now: start)?.name == "Alpha", "never played: by name")
         check(plan.next([game("x", "X", free: nil)], open: nil, now: start) != nil, "free room unknown: the tool checks itself")
 
-        for (outcome, wait) in [(StoreUpdate.updated, 6 * 3600.0), (.failed("disk"), 6 * 3600), (.skipped(.busy), 300),
+        for (outcome, wait) in [(StoreUpdate.updated, 6 * 3600.0), (.failed("disk"), 6 * 3600), (.skipped(.busy), 300), (.skipped(.saves), 300),
                                 (.skipped(.offline), 1800), (.skipped(.noRoom), 1800)] {
             var plan = UpdatePlanner()
             plan.record(outcome, of: .epic("a"), now: start)

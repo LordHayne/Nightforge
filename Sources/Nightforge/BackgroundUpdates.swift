@@ -84,7 +84,7 @@ struct UpdatePlanner {
         let wait: TimeInterval
         switch outcome {
         case .updated, .addOnFailed, .failed: wait = Self.checkEvery  // done, or not to be tried over and over
-        case .skipped(.busy): wait = 5 * 60
+        case .skipped(.busy), .skipped(.saves): wait = 5 * 60
         case .skipped(.offline), .skipped(.noRoom): wait = 30 * 60
         }
         notBefore[id] = now.addingTimeInterval(wait)

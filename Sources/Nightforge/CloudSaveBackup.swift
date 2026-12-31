@@ -57,8 +57,9 @@ enum CloudSaveBackup {
     /// Beyond this a save folder isn't copied: it would hold the start up and fill the disk three times over.
     static let largest: Int64 = 1 << 30
     static let mostFiles = 10_000
-    /// What stays free on the disk whatever is copied.
-    static let reserve: Int64 = 1 << 30
+    /// What stays free on the disk whatever is copied. The same before an update and before the fetch after it: with room for the one
+    /// alone, the game would start with the file the update brought.
+    static let reserve: Int64 = 100 << 20
 
     // MARK: - Names
 
@@ -138,10 +139,13 @@ enum CloudSaveBackup {
         return path == "/" || holds(folder, home)
     }
 
-    /// Whether `inner` is `folder` or lies in it, links resolved, also where one of them isn't there yet.
+    /// Whether `inner` is `folder` or lies in it, links resolved, also where one of them isn't there yet. Or by its path alone: over
+    /// a link in the game's folder an update writes to the saves, wherever they are.
     static func holds(_ folder: URL, _ inner: URL) -> Bool {
-        Engine.isInside(inner.appendingPathComponent("-"), folder)
+        Engine.isInside(inner.appendingPathComponent("-"), folder) || names(folder, inner)
     }
+
+    static func names(_ folder: URL, _ inner: URL) -> Bool { (inner.standardizedFileURL.path + "/").hasPrefix(folder.standardizedFileURL.path + "/") }
 
     // MARK: - Files
 
@@ -307,10 +311,11 @@ enum CloudSaveBackup {
     /// Before a sync that may fetch, off the main thread. False when the saves aren't there now: nothing may replace them then.
     @discardableResult
     static func beforeFetch(_ sources: [Source], game: String, store: String,
-                            backups: URL = Engine.supportDir.appendingPathComponent("Backups", isDirectory: true)) async -> Bool {
+                            backups: URL = Engine.supportDir.appendingPathComponent("Backups", isDirectory: true),
+                            free: @escaping @Sendable (URL) -> Int64 = { ExternalDrive.free(at: $0) }) async -> Bool {
         guard !sources.isEmpty else { return true }
         let outcome = await Task.detached(priority: .userInitiated) {
-            run(sources, game: game, store: store, backups: backups)
+            run(sources, game: game, store: store, backups: backups, free: free)
         }.value
         if let text = line(outcome, game: game, store: store) { GameLog.note(text) }
         return outcome.isKept

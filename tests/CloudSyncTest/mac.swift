@@ -162,7 +162,7 @@ final class Mac: @unchecked Sendable {
             }
             return said!
         }
-        if round == .end { loaded = nil }
+        defer { if round == .start, !gone { loaded = nil } }  // the game starts then
         look(round, SaveFilter(), whole: false)
         guard world.online else { return .failed }
         let places = [(name: "saves", folder: folder)] + more
@@ -186,8 +186,8 @@ final class Mac: @unchecked Sendable {
             said = round == .end ? Legendary.saveUpload(status: result?.status ?? -1, log: result?.log ?? "").state : result?.status == 0 ? .synced : .failed
             return said!
         }
-        if round == .end { loaded = nil }
         let filter = world.filter, own = CloudSaveBackup.Source(name: "saves", folder: folder, filter: filter), key = key
+        defer { if round == .start, !gone { loaded = nil } }
         look(round, filter, whole: true)
         let sync = EpicCloudSync(app: "ProbeGame", folder: folder, filter: filter, game: "Probe", undo: undo, loaded: loaded, copies: copies(of: "saves", folder), turn: turn,
                                  backUp: { self.backUp([$0.map { .cloud($0) } ?? own]) },

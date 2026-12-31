@@ -927,6 +927,8 @@ final class LibraryModel: ObservableObject {
                 noteDuringStart(L10n.t("%@ can't be reached – %@ starts without its update.", Provider.gog.label, game.name))
             case .skipped(.busy):
                 noteDuringStart(L10n.t("Another %@ download is running – %@ starts now and updates next time.", Provider.gog.label, game.name))
+            case .skipped(.saves):
+                noteDuringStart(L10n.t("Your save is still being backed up – %@ starts without its update.", game.name))
             case .skipped(.noRoom):
                 noteDuringStart(L10n.t("There isn't enough space to back up your save first – %@ starts without its update.", game.name))
             case .failed(let reason):
@@ -7601,6 +7603,8 @@ final class LibraryModel: ObservableObject {
             noteDuringStart(L10n.t("Epic Games can't be reached – %@ starts without its update.", game.name))
         case .skipped(.busy):
             noteDuringStart(L10n.t("Another Epic download is running – %@ starts now and updates next time.", game.name))
+        case .skipped(.saves):
+            noteDuringStart(L10n.t("Your save is still being backed up – %@ starts without its update.", game.name))
         case .skipped(.noRoom):
             noteDuringStart(L10n.t("There isn't enough space to back up your save first – %@ starts without its update.", game.name))
         case .failed(let reason):

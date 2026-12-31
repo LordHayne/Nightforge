@@ -151,6 +151,7 @@ struct GOGCloudSync: Sendable {
             guard let copied = await copy(&sides[index], to: work.appendingPathComponent("given \(index)", isDirectory: true)) else { return .failed }
             given[index] = copied
         }
+        guard turn.goesUp() else { return .failed }
         if round == .start { turn.settle(.syncing) }
         // Nothing noted and an empty cloud: once more before anything goes there. gogdl looks itself, too, before it sends.
         if nothing, !known {
@@ -335,6 +336,7 @@ struct GOGCloudSync: Sendable {
             // Decided for what was looked at: written to since – by the game, by an update – it is looked at anew next time.
             guard let given, given.hashes == local.hashes.filter({ give.contains($0.key) }) else {
                 note("GOG's saves of \(game) (\(side.location.name)): not uploaded, they changed meanwhile")
+                turn.noteChanged()
                 return nil
             }
             return Given(folder: folder, hashes: given.hashes)

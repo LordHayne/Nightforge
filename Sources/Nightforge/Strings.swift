@@ -1134,6 +1134,7 @@ enum L10n {
         "Loads once the running game is closed.": "Lädt, sobald das laufende Spiel beendet ist.",
         "Loads once Steam for Mac is done.": "Lädt, sobald Steam für Mac fertig ist.",
         "%@ can't be reached. “Play” starts it without the update.": "%@ ist nicht erreichbar. „Spielen“ startet es ohne das Update.",
+        "Your save is still being backed up. “Play” starts it without the update.": "Dein Spielstand wird noch gesichert. „Spielen“ startet es ohne das Update.",
         "There isn't enough space to back up your save first. “Play” starts it without the update.":
             "Es ist nicht genug Platz, um deinen Spielstand vorher zu sichern. „Spielen“ startet es ohne das Update.",
         "Steam wants you to sign in again. “Update & Play” takes you there.": "Steam will eine neue Anmeldung. „Aktualisieren & spielen“ führt dich hin.",
@@ -1554,6 +1555,7 @@ enum L10n {
         "Epic Games can't be reached – %@ starts without its update.": "Epic Games ist nicht erreichbar – %@ startet ohne das Update.",
         "Another Epic download is running – %@ starts now and updates next time.":
             "Ein anderer Epic-Download läuft – %@ startet jetzt und wird beim nächsten Mal aktualisiert.",
+        "Your save is still being backed up – %@ starts without its update.": "Dein Spielstand wird noch gesichert – %@ startet ohne das Update.",
         "There isn't enough space to back up your save first – %@ starts without its update.":
             "Es ist nicht genug Platz, um deinen Spielstand vorher zu sichern – %@ startet ohne das Update.",
         "The update of %@ stopped: %@. Start the game again to carry on where it stopped.":

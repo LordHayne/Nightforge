@@ -41,6 +41,8 @@ struct CloudSaveRecord: Codable, Equatable {
     /// old one deleted by hand, and begun again. So the cloud's goes to Backups before a save of this folder replaces one there.
     /// Optional, for notes from before there was this.
     var anew: Bool?
+    /// The save folder's place below the game's, where a link on the way leads out of it (`folder` is where the link ends).
+    var link: String?
 
     /// Before a round, network or not, and for one whose end nobody saw. What went away since the last one, no game took away:
     /// a save of that name from now on didn't come out of the cloud's, and the cloud's comes back. An empty folder, or another
@@ -105,13 +107,16 @@ struct CloudSaveRecords: Codable, Equatable {
     /// written then (gogdl and legendary leave a file the time they wrote it at).
     var loading: [String: Date] = [:]
     var loaded: [String: ClosedRange<Date>] = [:]
+    /// By game and folder: the saves of a round that wasn't in the cloud when an update began. Where one isn't there any more
+    /// afterwards, the round is in Backups alone. Optional, for notes from before there was this.
+    var unsent: [String: [String: [String: String]]]?
 
     private static func mark(_ text: String) -> String { SHA256.hash(data: Data(text.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined() }
 
     mutating func belong(to name: String) {
         let mark = Self.mark(name)
         guard account != mark else { return }
-        if account != nil { games = [:] }
+        if account != nil { (games, unsent) = ([:], nil) }
         account = mark
     }
 
@@ -133,7 +138,37 @@ struct CloudSaveRecords: Codable, Equatable {
         store.appendingPathComponent("Undo/\(CloudSaveBackup.safe(String(key.prefix { $0 != "@" }), fallback: "Saves")) \(mark(key))", isDirectory: true)
     }
 
-    mutating func downloadBegins(_ game: String) { loading[game] = loading[game] ?? min(Date(), loaded[game]?.lowerBound ?? .distantFuture) }
+    /// `unsent`: for an update (`saves(of:in:)`).
+    mutating func downloadBegins(_ game: String, unsent saves: [String: [String: String]] = [:]) {
+        loading[game] = loading[game] ?? min(Date(), loaded[game]?.lowerBound ?? .distantFuture)
+        for (folder, saves) in saves where isUnsent(game, folder) {
+            unsent = unsent ?? [:]
+            unsent![game, default: [:]][folder, default: [:]].merge(saves) { first, _ in first }  // an update before this one was first
+        }
+    }
+
+    /// Nothing says that the last round's saves in this folder are in the cloud.
+    private func isUnsent(_ game: String, _ folder: String) -> Bool {
+        let noted = games.filter { ($0.key.hasPrefix(game + "/") || $0.key.hasPrefix(game + "@")) && $0.value.folder == folder }
+        return noted.isEmpty || noted.contains(where: \.value.open)
+    }
+
+    /// The saves in an update's reach that aren't in the cloud yet, without what came with the game.
+    func saves(of game: String, in reach: [CloudSaveBackup.Source]) -> [String: [String: String]] {
+        reach.reduce(into: [:]) { all, source in
+            let folder = Self.path(source.folder), came = time(game)
+            guard isUnsent(game, folder), let saves = SaveFolder.read(source.folder, filter: source.filter)?.saves else { return }
+            all[folder] = saves.filter { $0.value.size > 0 && came?.contains($0.value.modified) != true }.mapValues(\.hash)
+        }
+    }
+
+    /// Whether an update took one of those away: that round can't go up any more, and nobody says it did.
+    func isReplaced(_ game: String, filter: SaveFilter = SaveFilter()) -> Bool {
+        unsent?[game]?.contains { folder, saves in
+            let now = SaveFolder.read(URL(fileURLWithPath: folder, isDirectory: true), filter: filter)?.hashes ?? [:]
+            return saves.contains { now[$0.key] != $0.value }
+        } == true
+    }
 
     mutating func downloadEnded(_ game: String) { (loaded[game], loading[game]) = (time(game), nil) }
 
@@ -144,19 +179,21 @@ struct CloudSaveRecords: Codable, Equatable {
 
     /// The game is started: its saves are the player's from now on. True when there was something to forget.
     mutating func starts(_ game: String) -> Bool {
-        let (began, came) = (loading.removeValue(forKey: game), loaded.removeValue(forKey: game))
-        return began != nil || came != nil
+        let (began, came, lay) = (loading.removeValue(forKey: game), loaded.removeValue(forKey: game), unsent?.removeValue(forKey: game))
+        return began != nil || came != nil || lay != nil
     }
 
     /// The time in which files came to `saves` with the game, as long as nobody has started it. nil for saves outside its folder.
     func loadedWith(_ game: String, _ folder: URL, _ saves: URL) -> ClosedRange<Date>? {
-        (Self.path(saves) + "/").hasPrefix(Self.path(folder) + "/") ? time(game) : nil
+        (Self.path(saves) + "/").hasPrefix(Self.path(folder) + "/") || CloudSaveBackup.names(folder, saves) ? time(game) : nil
     }
+    func loadedWith(_ game: String, _ folder: URL, _ record: CloudSaveRecord) -> ClosedRange<Date>? { loadedWith(game, folder, record.place(in: folder)) }
 
     /// The save folders noted of a game that lie in `folder`, under their names at the store. All of them: where the store moved
     /// one, two have the same name.
     func folders(of game: String, in folder: URL) -> [CloudSaveBackup.Source] {
-        keys(in: Self.path(folder)).filter { $0.hasPrefix(game + "/") }.compactMap { key in
+        let linked = games.filter { $1.link != nil && Self.path($1.place(in: folder)) == $1.folder }.map(\.key)
+        return Set(keys(in: Self.path(folder)) + linked).filter { $0.hasPrefix(game + "/") }.compactMap { key in
             guard let end = key.lastIndex(of: "@") else { return nil }
             return CloudSaveBackup.Source(name: String(key[..<end].dropFirst(game.count + 1)), folder: URL(fileURLWithPath: games[key]!.folder, isDirectory: true))
         }.sorted { ($0.name, $0.folder.path) < ($1.name, $1.folder.path) }
@@ -165,18 +202,26 @@ struct CloudSaveRecords: Codable, Equatable {
     /// A round of a game is with the store. The saves of its other version stay as they are until that one is started.
     mutating func close(_ game: String) {
         for key in games.keys where key.hasPrefix(game) { games[key]?.open = false }
+        unsent?[String(game.dropLast())] = nil
     }
+
+    /// The game was started again while a round's sync still ran: what is open now is the game's new round.
+    mutating func reopen(_ keys: Set<String>) { for key in keys { games[key]?.open = true } }
+
+    func open(_ game: String) -> Set<String> { Set(games.filter { $0.key.hasPrefix(game) && $0.value.open }.keys) }
 
     private func keys(in base: String) -> [String] { games.keys.filter { (games[$0]!.folder + "/").hasPrefix(base + "/") } }
 
     /// Games removed with the folder their saves were in: the next one there begins anew.
     mutating func forgetSaves(in folder: URL) {
         for key in keys(in: Self.path(folder)) { games[key]?.forget() }
+        unsent = unsent?.mapValues { $0.filter { !($0.key + "/").hasPrefix(Self.path(folder) + "/") } }
     }
 
     /// A game moved with the folder its saves are in, the old one still there: what is noted goes along, an unfinished fetch too.
     mutating func move(from old: URL, to new: URL, store: URL) {
         let from = Self.path(old), to = Self.path(new)
+        unsent = unsent?.mapValues { Dictionary($0.map { (($0.key + "/").hasPrefix(from + "/") ? to + $0.key.dropFirst(from.count) : $0.key, $0.value) }) { first, _ in first } }
         for key in keys(in: from) {
             guard var record = games.removeValue(forKey: key), let end = key.lastIndex(of: "@") else { continue }
             let before = URL(fileURLWithPath: record.folder, isDirectory: true), after = URL(fileURLWithPath: to + record.folder.dropFirst(from.count), isDirectory: true)
@@ -195,6 +240,17 @@ struct CloudSaveRecords: Codable, Equatable {
 enum SaveRound { case start, end, missed }
 
 extension CloudSaveRecord {
+    /// Where the saves are, by the way through the game's folder where there is one.
+    func place(in game: URL) -> URL { link.map { game.appendingPathComponent($0, isDirectory: true) } ?? URL(fileURLWithPath: folder, isDirectory: true) }
+
+    /// Notes that way: `saves` as the store names it.
+    func reached(_ saves: URL, in game: URL) -> CloudSaveRecord {
+        var record = self
+        record.link = CloudSaveBackup.names(game, saves) && !(CloudSaveRecords.path(saves) + "/").hasPrefix(CloudSaveRecords.path(game) + "/")
+            ? String(saves.standardizedFileURL.path.dropFirst(game.standardizedFileURL.path.count + 1)) : nil
+        return record
+    }
+
     /// What a round does first, network or not: an unfinished fetch is taken back before a start, and the names in the folder
     /// are noted. `whole`: the store keeps states (Epic), so what isn't in the copy came with the fetch. `loaded`: as in `beforeRound`.
     func looked(_ round: SaveRound, undo: URL, filter: SaveFilter = SaveFilter(), whole: Bool, loaded: ClosedRange<Date>? = nil) -> CloudSaveRecord {
@@ -213,13 +269,14 @@ extension CloudSaveRecord {
             (record.left, record.made) = (names, SaveFolder.made(place))  // what isn't there now, the game took away itself
         } else {
             record.beforeRound(names, made: SaveFolder.made(place), whole: whole, loaded: loaded)
-            // One a download or an update put over a save: nobody played it, so it has nothing in common with the cloud's, which comes back.
-            for file in files where loaded?.contains(file.modified) == true {
-                let name = SaveFolder.key(file.path), noted = [record.here[name], record.sent[name]].compactMap { $0 }
-                guard !noted.isEmpty, let now = try? ComponentStore.sha256(of: place.resolvingSymlinksInPath().appendingPathComponent(file.path)), noted.contains(where: { $0 != now }) else { continue }
-                record.forget(name)
-                if whole { (record.there, record.sent, record.sentAs) = ([:], [:], nil) }
-            }
+        }
+        // One a download or an update put over a save: nobody played it, so it has nothing in common with the cloud's, which comes back.
+        // After a round, too: an update may have come before it.
+        for file in files where loaded?.contains(file.modified) == true {
+            let name = SaveFolder.key(file.path), noted = [record.here[name], record.sent[name]].compactMap { $0 }
+            guard !noted.isEmpty, let now = try? ComponentStore.sha256(of: place.resolvingSymlinksInPath().appendingPathComponent(file.path)), noted.contains(where: { $0 != now }) else { continue }
+            record.forget(name)
+            if whole { (record.there, record.sent, record.sentAs) = ([:], [:], nil) }
         }
         if round == .start { record.open = true }
         return record
@@ -229,16 +286,13 @@ extension CloudSaveRecord {
 extension CloudSaveBackup {
     private static var folder: URL { Engine.supportDir.appendingPathComponent("Backups", isDirectory: true) }
 
-    /// What stays free beside the copy before an update: less than before a fetch, as the game waits for its update.
-    static let updateReserve: Int64 = 100 << 20
-
     /// Before an update, which may put a file of its own over a save in the game's folder: the last round may be on this Mac
     /// alone. False when there's no room for the copy. A folder that can't be copied for another reason – it holds more than
     /// saves take – holds no update up: the game would never get one again.
     static func beforeUpdate(_ sources: [Source], game: String, store: String, backups: URL = folder,
                              free: @escaping @Sendable (URL) -> Int64 = { ExternalDrive.free(at: $0) }) async -> Bool {
         guard !sources.isEmpty else { return true }
-        let outcome = await Task.detached(priority: .userInitiated) { run(sources, game: game, store: store, backups: backups, reserve: updateReserve, free: free) }.value
+        let outcome = await Task.detached(priority: .userInitiated) { run(sources, game: game, store: store, backups: backups, free: free) }.value
         if let text = line(outcome, game: game, store: store) { GameLog.note(text) }
         return outcome != .noRoom
     }
@@ -467,15 +521,44 @@ enum SaveUndo {
 /// the new one.
 final class SaveTurn: @unchecked Sendable {
     private let lock = NSLock()
-    private var closed = false, hurried = false
+    private var closed = false, hurried = false, copied = false, calledOff = false, changed = false
     private var waiting: ((CloudSaves.State) -> Void)?
 
     init(_ waiting: ((CloudSaves.State) -> Void)? = nil) { self.waiting = waiting }
 
     /// Puts files in place, and a start that is about to begin waits for that. nil: the game has started, nothing was done.
-    func place<T>(_ work: () -> T) -> T? { lock.withLock { closed ? nil : work() } }
+    func place<T>(_ work: () -> T) -> T? { lock.withLock { closed || calledOff ? nil : work() } }
 
     func close() { lock.withLock { closed = true } }
+    /// The game was started before this one was through.
+    var isClosed: Bool { lock.withLock { closed } }
+
+    /// What goes up from here on is a copy, so an update may begin beside it. False: one has begun, and nothing goes up any more.
+    func goesUp() -> Bool {
+        lock.withLock {
+            copied = !calledOff
+            return copied
+        }
+    }
+
+    /// Whether an update may begin beside this one. `now`: whatever it is at. It is called off then: it may have looked at the
+    /// update's files, so nothing of it counts. Asked on the main thread, so never waiting for files that are being put in place.
+    func makesWay(_ now: Bool) -> Bool {
+        guard lock.try() else { return false }
+        defer { lock.unlock() }
+        if now, !copied { calledOff = true }
+        return copied || calledOff
+    }
+    var isCalledOff: Bool { lock.withLock { calledOff } }
+
+    /// The saves changed between the look and the copy: something still writes there.
+    func noteChanged() { lock.withLock { changed = true } }
+    func takeChanged() -> Bool {
+        lock.withLock {
+            defer { changed = false }
+            return changed
+        }
+    }
 
     /// The game's next sync waits for this one. One for a round nobody saw the end of leaves its upload to that then: a start
     /// lets it go up beside the game.
@@ -497,11 +580,15 @@ final class SaveTurn: @unchecked Sendable {
 @MainActor
 final class SaveSyncs {
     static let shared = SaveSyncs()
+    /// So long an update waits for a sync, and a round that found its game still writing for the game. (The tests don't.)
+    var patience: TimeInterval = 30, settles: TimeInterval = 4
     private var running: [String: (task: Task<Void, Never>, turn: SaveTurn)] = [:]
     /// The games whose files an update changes.
     private var updating: Set<String> = []
     /// Since when an update waited for a sync that didn't end, and when it gave up.
     private var waited: [String: (since: Date, until: Date)] = [:]
+    /// Counts each game's starts: a missed round that waited meanwhile isn't its last one any more.
+    var starts: [String: Int] = [:]
 
     var isBusy: Bool { !running.isEmpty }
 
@@ -512,8 +599,8 @@ final class SaveSyncs {
         // The update before this start has waited for the same sync: that counts.
         let before = waited.removeValue(forKey: game).flatMap { $0.until.timeIntervalSinceNow > -5 ? $0.since : nil }
         let limit = (before ?? Date()).addingTimeInterval(patience)
-        while running[game] != nil || updating.contains(game) {
-            guard let earlier = running[game] else {
+        while running[game]?.turn.isCalledOff == false || updating.contains(game) {
+            guard let earlier = running[game], !earlier.turn.isCalledOff else {
                 guard limit.timeIntervalSinceNow > 0, !Task.isCancelled else { return nil }
                 try? await Task.sleep(for: .milliseconds(100))
                 continue
@@ -528,7 +615,7 @@ final class SaveSyncs {
             let turn = SaveTurn { continuation.resume(returning: $0) }
             let task = Task {
                 let state = await work(turn)
-                running[game] = nil
+                if running[game]?.turn === turn { running[game] = nil }
                 turn.settle(state)
             }
             running[game] = (task, turn)
@@ -536,25 +623,39 @@ final class SaveSyncs {
     }
 
     /// An update is about to change the game's files. It waits for the sync that runs, which would take a file of the update's for
-    /// a save, and the next sync waits for `updateEnds`. False when that one still ran after `patience`: no update now.
-    func updateBegins(_ game: String, patience: TimeInterval = 30) async -> Bool {
-        let since = Date()
-        while running[game] != nil || updating.contains(game) {
-            guard !Task.isCancelled else { return false }
-            guard Date().timeIntervalSince(since) < patience else {
+    /// a save, until that one has its copy of them, and the next sync waits for `updateEnds`. False when it hadn't after `patience`:
+    /// no update now. `isOpen`: the last round isn't in the cloud yet. Then it goes there first (`send`), as the update may put a file
+    /// of its own over it. That one holds no update up: after `patience` nothing of it goes up any more.
+    func updateBegins(_ game: String, patience: TimeInterval? = nil, isOpen: @MainActor () -> Bool = { false }, send: @escaping @MainActor () async -> Void = {}) async -> Bool {
+        let since = Date(), patience = patience ?? self.patience
+        var sending = false
+        while !Task.isCancelled {
+            let late = Date().timeIntervalSince(since) >= patience, sync = running[game]?.turn
+            if !updating.contains(game) {
+                if sync == nil, !sending, !late, isOpen() {
+                    sending = true
+                    Task { await send() }
+                } else if sync?.makesWay(late && sending) != false {
+                    updating.insert(game)
+                    return true
+                }
+            }
+            if late {
                 waited[game] = (since, Date())
                 return false
             }
             try? await Task.sleep(for: .milliseconds(100))
         }
-        updating.insert(game)
-        return true
+        return false
     }
 
     func updateEnds(_ game: String) { updating.remove(game) }
 
     /// The game starts now, whoever let it.
-    func gameStarts(_ game: String) { running[game]?.turn.close() }
+    func gameStarts(_ game: String) {
+        starts[game, default: 0] += 1
+        running[game]?.turn.close()
+    }
 
     /// Until none runs, at most `limit` seconds.
     func finish(within limit: TimeInterval) async {
