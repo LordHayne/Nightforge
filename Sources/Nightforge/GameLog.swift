@@ -71,18 +71,27 @@ enum GameLog {
         return "\(game) starts on D3DMetal: " + settings.joined(separator: " ")
     }
 
-    /// For a Steam about to start: appends to the log, starting a fresh one when it has grown large.
+    /// For a Steam about to start: appends to the log, starting a fresh one when it has grown large – but not under a Steam that
+    /// runs. A game's start comes through here too, and its Steam's games would write on in the one moved aside: no frame rate, no
+    /// crash of theirs was seen until Steam started again (Palworld, 31.12.2026).
     static func handleForSteam() -> FileHandle? {
         guard writes else { return nil }
         let fm = FileManager.default
         try? fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        if let size = (try? fm.attributesOfItem(atPath: url.path))?[.size] as? UInt64, size > 8_000_000 {
+        if let size = (try? fm.attributesOfItem(atPath: url.path))?[.size] as? UInt64, size > 8_000_000, !isWritten {
             try? fm.removeItem(at: previous)
             try? fm.moveItem(at: url, to: previous)
         }
         // O_APPEND: an old Steam still shutting down and the new one both write to it.
         let descriptor = open(url.path, O_WRONLY | O_APPEND | O_CREAT, 0o644)
         return descriptor < 0 ? nil : FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+    }
+
+    /// Whether another program has the log open: Steam and its games, for as long as they run. Under 0.1 s.
+    private static var isWritten: Bool {
+        var pids = [pid_t](repeating: 0, count: 64)
+        let bytes = proc_listpidspath(UInt32(PROC_ALL_PIDS), 0, url.path, 0, &pids, Int32(pids.count * MemoryLayout<pid_t>.size))
+        return bytes > 0 && pids.prefix(Int(bytes) / MemoryLayout<pid_t>.size).contains { $0 > 0 && $0 != getpid() }
     }
 
     /// Where the log ends now; what a launch prints comes after it.

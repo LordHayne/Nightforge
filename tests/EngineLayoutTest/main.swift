@@ -1523,6 +1523,16 @@ struct EngineLayoutTest {
 
         // Grown past 8 MB: the next Steam starts a fresh log and keeps the last one beside it.
         if let handle = FileHandle(forWritingAtPath: GameLog.url.path) { try? handle.truncate(atOffset: 8_000_001); try? handle.close() }
+        // Not while a Steam writes to it: its games would write on in the old one, where nobody looks.
+        let running = Process(), end = Pipe()
+        running.executableURL = URL(fileURLWithPath: "/bin/cat")
+        running.standardInput = end
+        running.standardOutput = FileHandle(forWritingAtPath: GameLog.url.path)
+        try? running.run()
+        try? GameLog.handleForSteam()?.close()
+        check(running.isRunning && GameLog.mark() == 8_000_001 && !FileManager.default.fileExists(atPath: GameLog.previous.path), "a Steam that runs keeps its log")
+        try? end.fileHandleForWriting.close()
+        running.waitUntilExit()
         let fresh = GameLog.handleForSteam()
         try? fresh?.close()
         let previous = GameLog.url.deletingLastPathComponent().appendingPathComponent("wine.previous.log")

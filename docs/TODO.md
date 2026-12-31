@@ -42,6 +42,8 @@ ging; in jedem Commit steht, woher er stammt. Im 0.5-Stand bleibt es ebenfalls, 
 - [ ] (ansehen) **Spielzeit** zählt weder den Schlaf des Macs noch die Pausen im Overlay.
 - [x] **Mehrere Pausen in einer Minute zählten als langsames Spiel** (31.12., Palworld im Nachttest: 60 Bilder zwischen den Pausen, beim nächsten Start auf 40 begrenzt). Die Zeile im Protokoll nennt nur die längste Pause; eine Minute mit mehreren zählt jetzt nicht mehr
       (`FramePacing.rates`, `SlowPlay.crawled`; Prüfung in `tests/D3DMetalPaceTest`).
+- [x] **Über 8 MB begann das Protokoll mitten unter einem laufenden Steam neu** (31.12., Palworld im Nachttest). Seine Spiele schrieben im alten weiter: Bis Steam neu startete, sah Nightforge weder ihre Bildrate noch einen Absturz.
+      Jetzt erst, wenn kein Programm mehr hineinschreibt (`GameLog.handleForSteam`, `tests/EngineLayoutTest`).
 - [ ] (ansehen) **Spiele mit Cheat-Schutz** laufen unter dem Overlay weiter, sie werden nicht mehr angehalten.
 - [ ] (ansehen) **Shader, die kein Spiel mehr braucht**, gehen von selbst: eine alte D3DMetal-Fassung eine Woche nach dem letzten Gebrauch, die Shader eines entfernten Spiels einen Tag, nachdem
       es fehlte. Im Zweifel bleibt alles. `tests/ShaderTidyProbe` zeigt vorher, was gehen würde. „Shader leeren“ vergisst nicht mehr, dass ein Spiel schon gespielt wurde.
