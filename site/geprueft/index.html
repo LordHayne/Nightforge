@@ -61,7 +61,7 @@
       <path d="M49 170L332 440" stroke="#C4DDFF" stroke-width="2" stroke-linecap="round"/>
     </symbol>
     <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
-    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
+    <symbol id="i-pad" viewBox="0 0 24 24"><path d="M7 7.5h10a4 4 0 0 1 4 4.4l-.5 3.8a2.4 2.4 0 0 1-4.2 1.2L14.6 15H9.4l-1.7 1.9a2.4 2.4 0 0 1-4.2-1.2L3 11.9a4 4 0 0 1 4-4.4z"/><path d="M8 10.5v3M6.5 12h3"/><path d="M15.5 11h.01M17.5 13h.01" stroke-width="2.4"/></symbol>
   </defs>
 </svg>
 
@@ -90,7 +90,7 @@
 
 <main id="main">
 
-<!-- Every game seen running on a Mac, as covers: scripts/site-games.py writes them from spiele.json. -->
+<!-- Every game seen running on a Mac, one row each: scripts/site-games.py writes them from spiele.json. -->
 <section class="section section-tight games-page">
   <div class="wrap">
     <h1 class="h2"><span lang="de">Geprüfte Spiele</span><span lang="en">Tested games</span></h1>
@@ -99,355 +99,161 @@
         <svg class="i" aria-hidden="true"><use href="#i-search"/></svg>
         <input type="search" autocomplete="off" spellcheck="false" data-find aria-label="Spiel suchen / Find a game" data-hint-de="Spiel suchen" data-hint-en="Find a game">
       </label>
-      <div class="pick" role="group" aria-label="Version" data-pick="kind">
+      <div class="pick" role="group" aria-label="Weg / Way" data-pick="way">
         <button type="button" data-value="" aria-pressed="true"><span lang="de">Alle</span><span lang="en">All</span></button>
         <button type="button" data-value="mac" aria-pressed="false"><span lang="de">Mac-Version</span><span lang="en">Mac version</span></button>
-        <button type="button" data-value="windows" aria-pressed="false">Windows</button>
+        <button type="button" data-value="dxmt" aria-pressed="false">DXMT</button>
+        <button type="button" data-value="d3dmetal" aria-pressed="false">D3DMetal</button>
+        <button type="button" data-value="wined3d" aria-pressed="false">WineD3D</button>
       </div>
       <div class="pick" role="group" aria-label="Store" data-pick="store">
         <button type="button" data-value="Steam" aria-pressed="false">Steam</button>
         <button type="button" data-value="Epic" aria-pressed="false">Epic</button>
         <button type="button" data-value="GOG" aria-pressed="false">GOG</button>
       </div>
+      <div class="pick" role="group" aria-label="Controller" data-pick="controller">
+        <button type="button" data-value="yes" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#i-pad"/></svg><span lang="de">Mit Controller</span><span lang="en">With controller</span></button>
+      </div>
       <p class="found" role="status"><span data-found></span> <span lang="de">Spiele</span><span lang="en">games</span></p>
     </div>
+    <div class="list">
+      <div class="row row-head" data-sort>
+        <button type="button" class="g-name" data-by="name" aria-pressed="true"><span lang="de">Spiel</span><span lang="en">Game</span></button>
+        <span class="g-result"><span lang="de">Ergebnis</span><span lang="en">Result</span></span>
+        <span class="g-facts"><span class="g-store">Store</span>
+        <span class="g-way"><span lang="de">Weg</span><span lang="en">Way</span></span>
+        <span class="g-mac">Mac</span>
+        <button type="button" class="g-when" data-by="when" aria-pressed="false"><span lang="de">Geprüft</span><span lang="en">Tested</span></button></span>
+      </div>
       <ul class="games">
         <!-- games: written by scripts/site-games.py -->
-        <li class="game" data-name="a new beginning: final cut" data-kind="mac" data-store="GOG">
-          <details>
-            <summary><span class="cover" style="--h:145"><span class="cover-tag">Mac</span><span class="cover-name">A New Beginning: Final Cut</span></span><span class="state runs"><span lang="de">Läuft</span><span lang="en">Runs</span></span></summary>
-            <div class="sheet">
-              <h2>A New Beginning: Final Cut</h2>
-              <dl><div><dt><span lang="de">Store</span><span lang="en">Store</span></dt><dd><span lang="de">GOG</span><span lang="en">GOG</span></dd></div><div><dt><span lang="de">Fassung</span><span lang="en">Version</span></dt><dd><span lang="de">Mac-Version</span><span lang="en">Mac version</span></dd></div><div><dt><span lang="de">Geprüft</span><span lang="en">Tested</span></dt><dd><span lang="de">Oktober 2026</span><span lang="en">October 2026</span></dd></div></dl>
-            </div>
-          </details>
+        <li class="game" data-name="a new beginning: final cut" data-way="mac" data-store="GOG" data-controller="" data-when="2026-10">
+          <div class="row"><span class="g-name">A New Beginning: Final Cut</span><span class="g-result"><span class="state runs"><span lang="de">Läuft</span><span lang="en">Runs</span></span></span><span class="g-facts"><span class="g-store">GOG</span><span class="g-way"><span lang="de">Mac-Version</span><span lang="en">Mac version</span></span><span class="g-mac">M5</span><span class="g-when"><span lang="de">Okt. 2026</span><span lang="en">Oct 2026</span></span></span></div>
         </li>
-        <li class="game" data-name="abzu" data-kind="windows" data-store="Epic">
-          <details>
-            <summary><span class="cover" style="--h:195"><span class="cover-tag">Epic</span><span class="cover-name">ABZU</span></span><span class="state runs"><span lang="de">Läuft</span><span lang="en">Runs</span></span></summary>
-            <div class="sheet">
-              <h2>ABZU</h2>
-              <dl><div><dt><span lang="de">Store</span><span lang="en">Store</span></dt><dd><span lang="de">Epic</span><span lang="en">Epic</span></dd></div><div><dt><span lang="de">Fassung</span><span lang="en">Version</span></dt><dd><span lang="de">Windows-Version über DXMT</span><span lang="en">Windows version through DXMT</span></dd></div><div><dt><span lang="de">Geprüft</span><span lang="en">Tested</span></dt><dd><span lang="de">November 2026</span><span lang="en">November 2026</span></dd></div></dl>
-            </div>
-          </details>
+        <li class="game" data-name="abzu" data-way="dxmt" data-store="Epic" data-controller="" data-when="2026-11">
+          <div class="row"><span class="g-name">ABZU</span><span class="g-result"><span class="state runs"><span lang="de">Läuft</span><span lang="en">Runs</span></span></span><span class="g-facts"><span class="g-store">Epic</span><span class="g-way"><span lang="de">DXMT</span><span lang="en">DXMT</span></span><span class="g-mac">M5</span><span class="g-when"><span lang="de">Nov. 2026</span><span lang="en">Nov 2026</span></span></span></div>
         </li>
-        <li class="game" data-name="alan wake" data-kind="windows" data-store="Epic">
-          <details>
-            <summary><span class="cover" style="--h:215"><span class="cover-tag">Epic</span><span class="cover-name">Alan Wake</span></span><span class="state runs"><span lang="de">Läuft</span><span lang="en">Runs</span></span></summary>
-            <div class="sheet">
-              <h2>Alan Wake</h2>
-              <dl><div><dt><span lang="de">Store</span><span lang="en">Store</span></dt><dd><span lang="de">Epic</span><span lang="en">Epic</span></dd></div><div><dt><span lang="de">Fassung</span><span lang="en">Version</span></dt><dd><span lang="de">Windows-Version über WineD3D</span><span lang="en">Windows version through WineD3D</span></dd></div><div><dt><span lang="de">Geprüft</span><span lang="en">Tested</span></dt><dd><span lang="de">Dezember 2026</span><span lang="en">December 2026</span></dd></div></dl>
-            </div>
-          </details>
+        <li class="game" data-name="alan wake" data-way="wined3d" data-store="Epic" data-controller="" data-when="2026-12">
+          <div class="row"><span class="g-name">Alan Wake</span><span class="g-result"><span class="state runs"><span lang="de">Läuft</span><span lang="en">Runs</span></span></span><span class="g-facts"><span class="g-store">Epic</span><span class="g-way"><span lang="de">WineD3D</span><span lang="en">WineD3D</span></span><span class="g-mac">M5, M5 Pro</span><span class="g-when"><span lang="de">Dez. 2026</span><span lang="en">Dec 2026</span></span></span></div>
         </li>
-        <li class="game" data-name="asphalt legends" data-kind="mac" data-store="Steam">
-          <details>
-            <summary><span class="cover" style="--h:350"><span class="cover-tag">Mac</span><span class="cover-name">Asphalt Legends</span></span><span class="state runs"><span lang="de">Läuft</span><span lang="en">Runs</span></span></summary>
-            <div class="sheet">
-              <h2>Asphalt Legends</h2>
-              <dl><div><dt><span lang="de">Store</span><span lang="en">Store</span></dt><dd><span lang="de">Steam</span><span lang="en">Steam</span></dd></div><div><dt><span lang="de">Fassung</span><span lang="en">Version</span></dt><dd><span lang="de">Mac-Version</span><span lang="en">Mac version</span></dd></div><div><dt><span lang="de">Geprüft</span><span lang="en">Tested</span></dt><dd><span lang="de">November 2026</span><span lang="en">November 2026</span></dd></div></dl>
-            </div>
-          </details>
+        <li class="game" data-name="asphalt legends" data-way="mac" data-store="Steam" data-controller="" data-when="2026-11">
+          <div class="row"><span class="g-name">Asphalt Legends</span><span class="g-result"><span class="state runs"><span lang="de">Läuft</span><span lang="en">Runs</span></span></span><span class="g-facts"><span class="g-store">Steam</span><span class="g-way"><span lang="de">Mac-Version</span><span lang="en">Mac version</span></span><span class="g-mac">M5</span><span class="g-when"><span lang="de">Nov. 2026</span><span lang="en">Nov 2026</span></span></span></div>
         </li>
-        <li class="game" data-name="batman: arkham asylum" data-kind="windows" data-store="Steam">
-          <details>
-            <summary><span class="cover" style="--h:235"><span class="cover-tag">Steam</span><span class="cover-name">Batman: Arkham Asylum</span></span><span class="state limited"><span lang="de">Läuft mit Abstrichen</span><span lang="en">Runs with limits</span></span></summary>
-            <div class="sheet">
-              <h2>Batman: Arkham Asylum</h2>
-              <p><span lang="de">Bis zum ersten Bild dauert es gut zwei Minuten.</span><span lang="en">The first picture takes a good two minutes.</span></p>
-              <dl><div><dt><span lang="de">Store</span><span lang="en">Store</span></dt><dd><span lang="de">Steam</span><span lang="en">Steam</span></dd></div><div><dt><span lang="de">Fassung</span><span lang="en">Version</span></dt><dd><span lang="de">Windows-Version über WineD3D</span><span lang="en">Windows version through WineD3D</span></dd></div><div><dt><span lang="de">Geprüft</span><span lang="en">Tested</span></dt><dd><span lang="de">November 2026</span><span lang="en">November 2026</span></dd></div></dl>
-            </div>
-          </details>
+        <li class="game" data-name="batman: arkham asylum" data-way="wined3d" data-store="Steam" data-controller="" data-when="2026-11">
+          <details><summary class="row"><span class="g-name">Batman: Arkham Asylum</span><span class="g-result"><span class="state limited"><span lang="de">Läuft mit Abstrichen</span><span lang="en">Runs with limits</span></span></span><span class="g-facts"><span class="g-store">Steam</span><span class="g-way"><span lang="de">WineD3D</span><span lang="en">WineD3D</span></span><span class="g-mac">M5</span><span class="g-when"><span lang="de">Nov. 2026</span><span lang="en">Nov 2026</span></span></span></summary><p class="said"><span lang="de">Bis zum ersten Bild dauert es gut zwei Minuten.</span><span lang="en">The first picture takes a good two minutes.</span></p></details>
         </li>
-        <li class="game" data-name="black myth: wukong benchmark tool" data-kind="windows" data-store="Steam">
-          <details>
-            <summary><span class="cover" style="--h:28"><span class="cover-tag">Steam</span><span class="cover-name">Black Myth: Wukong Benchmark</span></span><span class="state runs"><span lang="de">Läuft</span><span lang="en">Runs</span></span></summary>
-            <div class="sheet">
-              <h2>Black Myth: Wukong Benchmark Tool</h2>
-              <p><span lang="de">68 FPS (Niedrig, FSR, 1512 × 982).</span><span lang="en">68 FPS (Low, FSR, 1512 × 982).</span></p>
-              <dl><div><dt><span lang="de">Store</span><span lang="en">Store</span></dt><dd><span lang="de">Steam</span><span lang="en">Steam</span></dd></div><div><dt><span lang="de">Fassung</span><span lang="en">Version</span></dt><dd><span lang="de">Windows-Version über D3DMetal</span><span lang="en">Windows version through D3DMetal</span></dd></div><div><dt><span lang="de">Geprüft</span><span lang="en">Tested</span></dt><dd><span lang="de">Dezember 2026</span><span lang="en">December 2026</span></dd></div></dl>
-            </div>
-          </details>
+        <li class="game" data-name="black myth: wukong benchmark tool" data-way="d3dmetal" data-store="Steam" data-controller="" data-when="2026-12">
+          <details><summary class="row"><span class="g-name">Black Myth: Wukong Benchmark Tool</span><span class="g-result"><span class="state runs"><span lang="de">Läuft</span><span lang="en">Runs</span></span><span class="fps"><span lang="de">68 FPS</span><span lang="en">68 FPS</span></span></span><span class="g-facts"><span class="g-store">Steam</span><span class="g-way"><span lang="de">D3DMetal</span><span lang="en">D3DMetal</span></span><span class="g-mac">M5, M5 Pro</span><span class="g-when"><span lang="de">Dez. 2026</span><span lang="en">Dec 2026</span></span></span></summary><p class="said"><span lang="de">68 FPS auf dem M5.</span><span lang="en">68 FPS on M5.</span> <span lang="de">Niedrig, FSR, 1512 × 982.</span><span lang="en">Low, FSR, 1512 × 982.</span></p></details>
         </li>
-        <li class="game" data-name="control" data-kind="windows" data-store="Epic">
-          <details>
-            <summary><span class="cover" style="--h:5"><span class="cover-tag">Epic</span><span class="cover-name">Control</span></span><span class="state runs"><span lang="de">Läuft</span><span lang="en">Runs</span></span></summary>
-            <div class="sheet">
-              <h2>Control</h2>
-              <dl><div><dt><span lang="de">Store</span><span lang="en">Store</span></dt><dd><span lang="de">Epic</span><span lang="en">Epic</span></dd></div><div><dt><span lang="de">Fassung</span><span lang="en">Version</span></dt><dd><span lang="de">Windows-Version über D3DMetal</span><span lang="en">Windows version through D3DMetal</span></dd></div><div><dt><span lang="de">Geprüft</span><span lang="en">Tested</span></dt><dd><span lang="de">November 2026</span><span lang="en">November 2026</span></dd></div></dl>
-            </div>
-          </details>
+        <li class="game" data-name="control" data-way="d3dmetal" data-store="Epic" data-controller="" data-when="2026-11">
+          <div class="row"><span class="g-name">Control</span><span class="g-result"><span class="state runs"><span lang="de">Läuft</span><span lang="en">Runs</span></span></span><span class="g-facts"><span class="g-store">Epic</span><span class="g-way"><span lang="de">D3DMetal</span><span lang="en">D3DMetal</span></span><span class="g-mac">M5</span><span class="g-when"><span lang="de">Nov. 2026</span><span lang="en">Nov 2026</span></span></span></div>
         </li>
-        <li class="game" data-name="deliver us mars" data-kind="windows" data-store="Epic">
-          <details>
-            <summary><span class="cover" style="--h:18"><span class="cover-tag">Epic</span><span class="cover-name">Deliver Us Mars</span></span><span class="state limited"><span lang="de">Läuft mit Abstrichen</span><span lang="en">Runs with limits</span></span></summary>
-            <div class="sheet">
-              <h2>Deliver Us Mars</h2>
-              <p><span lang="de">Ruckelt noch.</span><span lang="en">Still stutters.</span></p>
-              <dl><div><dt><span lang="de">Store</span><span lang="en">Store</span></dt><dd><span lang="de">Epic</span><span lang="en">Epic</span></dd></div><div><dt><span lang="de">Fassung</span><span lang="en">Version</span></dt><dd><span lang="de">Windows-Version über D3DMetal</span><span lang="en">Windows version through D3DMetal</span></dd></div><div><dt><span lang="de">Geprüft</span><span lang="en">Tested</span></dt><dd><span lang="de">Dezember 2026</span><span lang="en">December 2026</span></dd></div></dl>
-            </div>
-          </details>
+        <li class="game" data-name="dead island 2" data-way="dxmt" data-store="Epic" data-controller="" data-when="2026-12">
+          <details><summary class="row"><span class="g-name">Dead Island 2</span><span class="g-result"><span class="state starts"><span lang="de">Startet</span><span lang="en">Starts</span></span></span><span class="g-facts"><span class="g-store">Epic</span><span class="g-way"><span lang="de">DXMT</span><span lang="en">DXMT</span></span><span class="g-mac">M5 Pro</span><span class="g-when"><span lang="de">Dez. 2026</span><span lang="en">Dec 2026</span></span></span></summary><p class="said"><span lang="de">Bisher ist nur der Start geprüft.</span><span lang="en">Only the start has been tested so far.</span></p></details>
         </li>
-        <li class="game" data-name="dishonored: definitive edition" data-kind="windows" data-store="Epic">
-          <details>
-            <summary><span class="cover" style="--h:185"><span class="cover-tag">Epic</span><span class="cover-name">Dishonored</span></span><span class="state runs"><span lang="de">Läuft</span><span lang="en">Runs</span></span></summary>
-            <div class="sheet">
-              <h2>Dishonored: Definitive Edition</h2>
-              <dl><div><dt><span lang="de">Store</span><span lang="en">Store</span></dt><dd><span lang="de">Epic</span><span lang="en">Epic</span></dd></div><div><dt><span lang="de">Fassung</span><span lang="en">Version</span></dt><dd><span lang="de">Windows-Version über WineD3D</span><span lang="en">Windows version through WineD3D</span></dd></div><div><dt><span lang="de">Geprüft</span><span lang="en">Tested</span></dt><dd><span lang="de">Dezember 2026</span><span lang="en">December 2026</span></dd></div></dl>
-            </div>
-          </details>
+        <li class="game" data-name="deliver us mars" data-way="d3dmetal" data-store="Epic" data-controller="" data-when="2026-12">
+          <details><summary class="row"><span class="g-name">Deliver Us Mars</span><span class="g-result"><span class="state limited"><span lang="de">Läuft mit Abstrichen</span><span lang="en">Runs with limits</span></span></span><span class="g-facts"><span class="g-store">Epic</span><span class="g-way"><span lang="de">D3DMetal</span><span lang="en">D3DMetal</span></span><span class="g-mac">M5 Pro</span><span class="g-when"><span lang="de">Dez. 2026</span><span lang="en">Dec 2026</span></span></span></summary><p class="said"><span lang="de">Ruckelt noch.</span><span lang="en">Still stutters.</span></p></details>
         </li>
-        <li class="game" data-name="drawful 2" data-kind="mac" data-store="Steam">
-          <details>
-            <summary><span class="cover" style="--h:280"><span class="cover-tag">Mac</span><span class="cover-name">Drawful 2</span></span><span class="state runs"><span lang="de">Läuft</span><span lang="en">Runs</span></span></summary>
-            <div class="sheet">
-              <h2>Drawful 2</h2>
-              <dl><div><dt><span lang="de">Store</span><span lang="en">Store</span></dt><dd><span lang="de">Steam</span><span lang="en">Steam</span></dd></div><div><dt><span lang="de">Fassung</span><span lang="en">Version</span></dt><dd><span lang="de">Mac-Version</span><span lang="en">Mac version</span></dd></div><div><dt><span lang="de">Geprüft</span><span lang="en">Tested</span></dt><dd><span lang="de">November 2026</span><span lang="en">November 2026</span></dd></div></dl>
-            </div>
-          </details>
+        <li class="game" data-name="dishonored: definitive edition" data-way="wined3d" data-store="Epic" data-controller="" data-when="2026-12">
+          <div class="row"><span class="g-name">Dishonored: Definitive Edition</span><span class="g-result"><span class="state runs"><span lang="de">Läuft</span><span lang="en">Runs</span></span></span><span class="g-facts"><span class="g-store">Epic</span><span class="g-way"><span lang="de">WineD3D</span><span lang="en">WineD3D</span></span><span class="g-mac">M5, M5 Pro</span><span class="g-when"><span lang="de">Dez. 2026</span><span lang="en">Dec 2026</span></span></span></div>
         </li>
-        <li class="game" data-name="frostpunk" data-kind="windows" data-store="Epic">
-          <details>
-            <summary><span class="cover" style="--h:205"><span class="cover-tag">Epic</span><span class="cover-name">Frostpunk</span></span><span class="state runs"><span lang="de">Läuft</span><span lang="en">Runs</span></span></summary>
-            <div class="sheet">
-              <h2>Frostpunk</h2>
-              <dl><div><dt><span lang="de">Store</span><span lang="en">Store</span></dt><dd><span lang="de">Epic</span><span lang="en">Epic</span></dd></div><div><dt><span lang="de">Fassung</span><span lang="en">Version</span></dt><dd><span lang="de">Windows-Version über DXMT</span><span lang="en">Windows version through DXMT</span></dd></div><div><dt><span lang="de">Geprüft</span><span lang="en">Tested</span></dt><dd><span lang="de">Dezember 2026</span><span lang="en">December 2026</span></dd></div></dl>
-            </div>
-          </details>
+        <li class="game" data-name="drawful 2" data-way="mac" data-store="Steam" data-controller="" data-when="2026-11">
+          <div class="row"><span class="g-name">Drawful 2</span><span class="g-result"><span class="state runs"><span lang="de">Läuft</span><span lang="en">Runs</span></span></span><span class="g-facts"><span class="g-store">Steam</span><span class="g-way"><span lang="de">Mac-Version</span><span lang="en">Mac version</span></span><span class="g-mac">M5</span><span class="g-when"><span lang="de">Nov. 2026</span><span lang="en">Nov 2026</span></span></span></div>
         </li>
-        <li class="game" data-name="god of war ragnarök" data-kind="windows" data-store="Steam">
-          <details>
-            <summary><span class="cover" style="--h:208"><span class="cover-tag">Steam</span><span class="cover-name">God of War Ragnarök</span></span><span class="state runs"><span lang="de">Läuft</span><span lang="en">Runs</span></span></summary>
-            <div class="sheet">
-              <h2>God of War Ragnarök</h2>
-              <p><span lang="de">60 FPS mit MetalFX am Fernseher (1920 × 1080), mit Surround-Ton.</span><span lang="en">60 FPS with MetalFX on a TV (1920 × 1080), with surround sound.</span></p>
-              <dl><div><dt><span lang="de">Store</span><span lang="en">Store</span></dt><dd><span lang="de">Steam</span><span lang="en">Steam</span></dd></div><div><dt><span lang="de">Fassung</span><span lang="en">Version</span></dt><dd><span lang="de">Windows-Version über D3DMetal</span><span lang="en">Windows version through D3DMetal</span></dd></div><div><dt><span lang="de">Geprüft</span><span lang="en">Tested</span></dt><dd><span lang="de">Dezember 2026</span><span lang="en">December 2026</span></dd></div></dl>
-            </div>
-          </details>
+        <li class="game" data-name="frostpunk" data-way="dxmt" data-store="Epic" data-controller="" data-when="2026-12">
+          <div class="row"><span class="g-name">Frostpunk</span><span class="g-result"><span class="state runs"><span lang="de">Läuft</span><span lang="en">Runs</span></span></span><span class="g-facts"><span class="g-store">Epic</span><span class="g-way"><span lang="de">DXMT</span><span lang="en">DXMT</span></span><span class="g-mac">M5, M5 Pro</span><span class="g-when"><span lang="de">Dez. 2026</span><span lang="en">Dec 2026</span></span></span></div>
         </li>
-        <li class="game" data-name="gtfo" data-kind="windows" data-store="Steam">
-          <details>
-            <summary><span class="cover" style="--h:165"><span class="cover-tag">Steam</span><span class="cover-name">GTFO</span></span><span class="state runs"><span lang="de">Läuft</span><span lang="en">Runs</span></span></summary>
-            <div class="sheet">
-              <h2>GTFO</h2>
-              <p><span lang="de">Stabile 60 FPS.</span><span lang="en">A stable 60 FPS.</span></p>
-              <dl><div><dt><span lang="de">Store</span><span lang="en">Store</span></dt><dd><span lang="de">Steam</span><span lang="en">Steam</span></dd></div><div><dt><span lang="de">Fassung</span><span lang="en">Version</span></dt><dd><span lang="de">Windows-Version über DXMT</span><span lang="en">Windows version through DXMT</span></dd></div><div><dt><span lang="de">Geprüft</span><span lang="en">Tested</span></dt><dd><span lang="de">Dezember 2026</span><span lang="en">December 2026</span></dd></div></dl>
-            </div>
-          </details>
+        <li class="game" data-name="ghostrunner" data-way="d3dmetal" data-store="Epic" data-controller="" data-when="2026-12">
+          <details><summary class="row"><span class="g-name">Ghostrunner</span><span class="g-result"><span class="state starts"><span lang="de">Startet</span><span lang="en">Starts</span></span></span><span class="g-facts"><span class="g-store">Epic</span><span class="g-way"><span lang="de">D3DMetal</span><span lang="en">D3DMetal</span></span><span class="g-mac">M5 Pro</span><span class="g-when"><span lang="de">Dez. 2026</span><span lang="en">Dec 2026</span></span></span></summary><p class="said"><span lang="de">Bisher ist nur der Start geprüft.</span><span lang="en">Only the start has been tested so far.</span></p></details>
         </li>
-        <li class="game" data-name="hearthstone" data-kind="mac" data-store="Battle.net">
-          <details>
-            <summary><span class="cover" style="--h:38"><span class="cover-tag">Mac</span><span class="cover-name">Hearthstone</span></span><span class="state runs"><span lang="de">Läuft</span><span lang="en">Runs</span></span></summary>
-            <div class="sheet">
-              <h2>Hearthstone</h2>
-              <dl><div><dt><span lang="de">Store</span><span lang="en">Store</span></dt><dd><span lang="de">Battle.net</span><span lang="en">Battle.net</span></dd></div><div><dt><span lang="de">Fassung</span><span lang="en">Version</span></dt><dd><span lang="de">Mac-Version</span><span lang="en">Mac version</span></dd></div><div><dt><span lang="de">Geprüft</span><span lang="en">Tested</span></dt><dd><span lang="de">November 2026</span><span lang="en">November 2026</span></dd></div></dl>
-            </div>
-          </details>
+        <li class="game" data-name="god of war ragnarök" data-way="d3dmetal" data-store="Steam" data-controller="yes" data-when="2026-12">
+          <details><summary class="row"><span class="g-name">God of War Ragnarök<svg class="i pad" aria-hidden="true"><use href="#i-pad"/></svg></span><span class="g-result"><span class="state runs"><span lang="de">Läuft</span><span lang="en">Runs</span></span><span class="fps"><span lang="de">60 FPS</span><span lang="en">60 FPS</span></span></span><span class="g-facts"><span class="g-store">Steam</span><span class="g-way"><span lang="de">D3DMetal</span><span lang="en">D3DMetal</span></span><span class="g-mac">M5 Pro</span><span class="g-when"><span lang="de">Dez. 2026</span><span lang="en">Dec 2026</span></span></span></summary><p class="said"><span lang="de">60 FPS auf dem M5 Pro.</span><span lang="en">60 FPS on M5 Pro.</span> <span lang="de">Am Fernseher mit 1920 × 1080: Ultra, Tessellation Niedrig, TAA Balanced, mit Surround-Ton.</span><span lang="en">On a TV at 1920 × 1080: Ultra, tessellation Low, TAA Balanced, with surround sound.</span> <span lang="de">Mit Controller gespielt.</span><span lang="en">Played with a controller.</span></p></details>
         </li>
-        <li class="game" data-name="hogwarts legacy" data-kind="windows" data-store="Epic">
-          <details>
-            <summary><span class="cover" style="--h:48"><span class="cover-tag">Epic</span><span class="cover-name">Hogwarts Legacy</span></span><span class="state runs"><span lang="de">Läuft</span><span lang="en">Runs</span></span></summary>
-            <div class="sheet">
-              <h2>Hogwarts Legacy</h2>
-              <p><span lang="de">Der erste Start dauert rund anderthalb Minuten.</span><span lang="en">The first start takes about a minute and a half.</span></p>
-              <dl><div><dt><span lang="de">Store</span><span lang="en">Store</span></dt><dd><span lang="de">Epic</span><span lang="en">Epic</span></dd></div><div><dt><span lang="de">Fassung</span><span lang="en">Version</span></dt><dd><span lang="de">Windows-Version über D3DMetal</span><span lang="en">Windows version through D3DMetal</span></dd></div><div><dt><span lang="de">Geprüft</span><span lang="en">Tested</span></dt><dd><span lang="de">November 2026</span><span lang="en">November 2026</span></dd></div></dl>
-            </div>
-          </details>
+        <li class="game" data-name="gtfo" data-way="dxmt" data-store="Steam" data-controller="" data-when="2026-12">
+          <details><summary class="row"><span class="g-name">GTFO</span><span class="g-result"><span class="state runs"><span lang="de">Läuft</span><span lang="en">Runs</span></span><span class="fps"><span lang="de">60 FPS</span><span lang="en">60 FPS</span></span></span><span class="g-facts"><span class="g-store">Steam</span><span class="g-way"><span lang="de">DXMT</span><span lang="en">DXMT</span></span><span class="g-mac">M5 Pro</span><span class="g-when"><span lang="de">Dez. 2026</span><span lang="en">Dec 2026</span></span></span></summary><p class="said"><span lang="de">60 FPS auf dem M5 Pro.</span><span lang="en">60 FPS on M5 Pro.</span></p></details>
         </li>
-        <li class="game" data-name="hydroneer" data-kind="windows" data-store="Steam">
-          <details>
-            <summary><span class="cover" style="--h:190"><span class="cover-tag">Steam</span><span class="cover-name">Hydroneer</span></span><span class="state starts"><span lang="de">Startet</span><span lang="en">Starts</span></span></summary>
-            <div class="sheet">
-              <h2>Hydroneer</h2>
-              <p><span lang="de">Bisher ist nur der Start geprüft.</span><span lang="en">Only the start has been tested so far.</span></p>
-              <dl><div><dt><span lang="de">Store</span><span lang="en">Store</span></dt><dd><span lang="de">Steam</span><span lang="en">Steam</span></dd></div><div><dt><span lang="de">Fassung</span><span lang="en">Version</span></dt><dd><span lang="de">Windows-Version über D3DMetal</span><span lang="en">Windows version through D3DMetal</span></dd></div><div><dt><span lang="de">Geprüft</span><span lang="en">Tested</span></dt><dd><span lang="de">Dezember 2026</span><span lang="en">December 2026</span></dd></div></dl>
-            </div>
-          </details>
+        <li class="game" data-name="hearthstone" data-way="mac" data-store="Battle.net" data-controller="" data-when="2026-11">
+          <div class="row"><span class="g-name">Hearthstone</span><span class="g-result"><span class="state runs"><span lang="de">Läuft</span><span lang="en">Runs</span></span></span><span class="g-facts"><span class="g-store">Battle.net</span><span class="g-way"><span lang="de">Mac-Version</span><span lang="en">Mac version</span></span><span class="g-mac">–</span><span class="g-when"><span lang="de">Nov. 2026</span><span lang="en">Nov 2026</span></span></span></div>
         </li>
-        <li class="game" data-name="it takes two" data-kind="windows" data-store="Steam">
-          <details>
-            <summary><span class="cover" style="--h:325"><span class="cover-tag">Steam</span><span class="cover-name">It Takes Two</span></span><span class="state runs"><span lang="de">Läuft</span><span lang="en">Runs</span></span></summary>
-            <div class="sheet">
-              <h2>It Takes Two</h2>
-              <dl><div><dt><span lang="de">Store</span><span lang="en">Store</span></dt><dd><span lang="de">Steam</span><span lang="en">Steam</span></dd></div><div><dt><span lang="de">Fassung</span><span lang="en">Version</span></dt><dd><span lang="de">Windows-Version über D3DMetal</span><span lang="en">Windows version through D3DMetal</span></dd></div><div><dt><span lang="de">Geprüft</span><span lang="en">Tested</span></dt><dd><span lang="de">November 2026</span><span lang="en">November 2026</span></dd></div></dl>
-            </div>
-          </details>
+        <li class="game" data-name="hogwarts legacy" data-way="d3dmetal" data-store="Epic" data-controller="" data-when="2026-11">
+          <details><summary class="row"><span class="g-name">Hogwarts Legacy</span><span class="g-result"><span class="state runs"><span lang="de">Läuft</span><span lang="en">Runs</span></span></span><span class="g-facts"><span class="g-store">Epic</span><span class="g-way"><span lang="de">D3DMetal</span><span lang="en">D3DMetal</span></span><span class="g-mac">M5, M5 Pro</span><span class="g-when"><span lang="de">Nov. 2026</span><span lang="en">Nov 2026</span></span></span></summary><p class="said"><span lang="de">Der erste Start dauert rund anderthalb Minuten.</span><span lang="en">The first start takes about a minute and a half.</span></p></details>
         </li>
-        <li class="game" data-name="just cause 4" data-kind="windows" data-store="Epic">
-          <details>
-            <summary><span class="cover" style="--h:12"><span class="cover-tag">Epic</span><span class="cover-name">Just Cause 4</span></span><span class="state runs"><span lang="de">Läuft</span><span lang="en">Runs</span></span></summary>
-            <div class="sheet">
-              <h2>Just Cause 4</h2>
-              <dl><div><dt><span lang="de">Store</span><span lang="en">Store</span></dt><dd><span lang="de">Epic</span><span lang="en">Epic</span></dd></div><div><dt><span lang="de">Fassung</span><span lang="en">Version</span></dt><dd><span lang="de">Windows-Version über DXMT</span><span lang="en">Windows version through DXMT</span></dd></div><div><dt><span lang="de">Geprüft</span><span lang="en">Tested</span></dt><dd><span lang="de">Dezember 2026</span><span lang="en">December 2026</span></dd></div></dl>
-            </div>
-          </details>
+        <li class="game" data-name="hydroneer" data-way="d3dmetal" data-store="Steam" data-controller="" data-when="2026-12">
+          <details><summary class="row"><span class="g-name">Hydroneer</span><span class="g-result"><span class="state starts"><span lang="de">Startet</span><span lang="en">Starts</span></span></span><span class="g-facts"><span class="g-store">Steam</span><span class="g-way"><span lang="de">D3DMetal</span><span lang="en">D3DMetal</span></span><span class="g-mac">M5 Pro</span><span class="g-when"><span lang="de">Dez. 2026</span><span lang="en">Dec 2026</span></span></span></summary><p class="said"><span lang="de">Bisher ist nur der Start geprüft.</span><span lang="en">Only the start has been tested so far.</span></p></details>
         </li>
-        <li class="game" data-name="kingdom come: deliverance" data-kind="windows" data-store="Epic">
-          <details>
-            <summary><span class="cover" style="--h:85"><span class="cover-tag">Epic</span><span class="cover-name">Kingdom Come: Deliverance</span></span><span class="state starts"><span lang="de">Startet</span><span lang="en">Starts</span></span></summary>
-            <div class="sheet">
-              <h2>Kingdom Come: Deliverance</h2>
-              <p><span lang="de">Bisher ist nur der Start geprüft.</span><span lang="en">Only the start has been tested so far.</span></p>
-              <dl><div><dt><span lang="de">Store</span><span lang="en">Store</span></dt><dd><span lang="de">Epic</span><span lang="en">Epic</span></dd></div><div><dt><span lang="de">Fassung</span><span lang="en">Version</span></dt><dd><span lang="de">Windows-Version über DXMT</span><span lang="en">Windows version through DXMT</span></dd></div><div><dt><span lang="de">Geprüft</span><span lang="en">Tested</span></dt><dd><span lang="de">Dezember 2026</span><span lang="en">December 2026</span></dd></div></dl>
-            </div>
-          </details>
+        <li class="game" data-name="it takes two" data-way="d3dmetal" data-store="Steam" data-controller="" data-when="2026-11">
+          <div class="row"><span class="g-name">It Takes Two</span><span class="g-result"><span class="state runs"><span lang="de">Läuft</span><span lang="en">Runs</span></span></span><span class="g-facts"><span class="g-store">Steam</span><span class="g-way"><span lang="de">D3DMetal</span><span lang="en">D3DMetal</span></span><span class="g-mac">M5</span><span class="g-when"><span lang="de">Nov. 2026</span><span lang="en">Nov 2026</span></span></span></div>
         </li>
-        <li class="game" data-name="left 4 dead 2" data-kind="windows" data-store="Steam">
-          <details>
-            <summary><span class="cover" style="--h:110"><span class="cover-tag">Steam</span><span class="cover-name">Left 4 Dead 2</span></span><span class="state runs"><span lang="de">Läuft</span><span lang="en">Runs</span></span></summary>
-            <div class="sheet">
-              <h2>Left 4 Dead 2</h2>
-              <p><span lang="de">Im Einzelspieler geprüft.</span><span lang="en">Tested in single player.</span></p>
-              <dl><div><dt><span lang="de">Store</span><span lang="en">Store</span></dt><dd><span lang="de">Steam</span><span lang="en">Steam</span></dd></div><div><dt><span lang="de">Fassung</span><span lang="en">Version</span></dt><dd><span lang="de">Windows-Version über WineD3D</span><span lang="en">Windows version through WineD3D</span></dd></div><div><dt><span lang="de">Geprüft</span><span lang="en">Tested</span></dt><dd><span lang="de">November 2026</span><span lang="en">November 2026</span></dd></div></dl>
-            </div>
-          </details>
+        <li class="game" data-name="just cause 4" data-way="dxmt" data-store="Epic" data-controller="" data-when="2026-12">
+          <div class="row"><span class="g-name">Just Cause 4</span><span class="g-result"><span class="state runs"><span lang="de">Läuft</span><span lang="en">Runs</span></span></span><span class="g-facts"><span class="g-store">Epic</span><span class="g-way"><span lang="de">DXMT</span><span lang="en">DXMT</span></span><span class="g-mac">M5, M5 Pro</span><span class="g-when"><span lang="de">Dez. 2026</span><span lang="en">Dec 2026</span></span></span></div>
         </li>
-        <li class="game" data-name="mafia ii (classic)" data-kind="windows" data-store="GOG">
-          <details>
-            <summary><span class="cover" style="--h:22"><span class="cover-tag">GOG</span><span class="cover-name">Mafia II (Classic)</span></span><span class="state limited"><span lang="de">Läuft mit Abstrichen</span><span lang="en">Runs with limits</span></span></summary>
-            <div class="sheet">
-              <h2>Mafia II (Classic)</h2>
-              <p><span lang="de">Noch nicht flüssig.</span><span lang="en">Not smooth yet.</span></p>
-              <dl><div><dt><span lang="de">Store</span><span lang="en">Store</span></dt><dd><span lang="de">GOG</span><span lang="en">GOG</span></dd></div><div><dt><span lang="de">Fassung</span><span lang="en">Version</span></dt><dd><span lang="de">Windows-Version über WineD3D</span><span lang="en">Windows version through WineD3D</span></dd></div><div><dt><span lang="de">Geprüft</span><span lang="en">Tested</span></dt><dd><span lang="de">November 2026</span><span lang="en">November 2026</span></dd></div></dl>
-            </div>
-          </details>
+        <li class="game" data-name="kingdom come: deliverance" data-way="dxmt" data-store="Epic" data-controller="" data-when="2026-12">
+          <details><summary class="row"><span class="g-name">Kingdom Come: Deliverance</span><span class="g-result"><span class="state starts"><span lang="de">Startet</span><span lang="en">Starts</span></span></span><span class="g-facts"><span class="g-store">Epic</span><span class="g-way"><span lang="de">DXMT</span><span lang="en">DXMT</span></span><span class="g-mac">M5 Pro</span><span class="g-when"><span lang="de">Dez. 2026</span><span lang="en">Dec 2026</span></span></span></summary><p class="said"><span lang="de">Bisher ist nur der Start geprüft.</span><span lang="en">Only the start has been tested so far.</span></p></details>
         </li>
-        <li class="game" data-name="marvel’s guardians of the galaxy" data-kind="windows" data-store="Epic">
-          <details>
-            <summary><span class="cover" style="--h:265"><span class="cover-tag">Epic</span><span class="cover-name">Guardians of the Galaxy</span></span><span class="state runs"><span lang="de">Läuft</span><span lang="en">Runs</span></span></summary>
-            <div class="sheet">
-              <h2>Marvel’s Guardians of the Galaxy</h2>
-              <dl><div><dt><span lang="de">Store</span><span lang="en">Store</span></dt><dd><span lang="de">Epic</span><span lang="en">Epic</span></dd></div><div><dt><span lang="de">Fassung</span><span lang="en">Version</span></dt><dd><span lang="de">Windows-Version über D3DMetal</span><span lang="en">Windows version through D3DMetal</span></dd></div><div><dt><span lang="de">Geprüft</span><span lang="en">Tested</span></dt><dd><span lang="de">Dezember 2026</span><span lang="en">December 2026</span></dd></div></dl>
-            </div>
-          </details>
+        <li class="game" data-name="left 4 dead 2" data-way="wined3d" data-store="Steam" data-controller="" data-when="2026-11">
+          <details><summary class="row"><span class="g-name">Left 4 Dead 2</span><span class="g-result"><span class="state runs"><span lang="de">Läuft</span><span lang="en">Runs</span></span></span><span class="g-facts"><span class="g-store">Steam</span><span class="g-way"><span lang="de">WineD3D</span><span lang="en">WineD3D</span></span><span class="g-mac">M5</span><span class="g-when"><span lang="de">Nov. 2026</span><span lang="en">Nov 2026</span></span></span></summary><p class="said"><span lang="de">Im Einzelspieler geprüft.</span><span lang="en">Tested in single player.</span></p></details>
         </li>
-        <li class="game" data-name="metal gear solid v: the phantom pain" data-kind="windows" data-store="Steam">
-          <details>
-            <summary><span class="cover" style="--h:60"><span class="cover-tag">Steam</span><span class="cover-name">Metal Gear Solid V</span></span><span class="state runs"><span lang="de">Läuft</span><span lang="en">Runs</span></span></summary>
-            <div class="sheet">
-              <h2>Metal Gear Solid V: The Phantom Pain</h2>
-              <dl><div><dt><span lang="de">Store</span><span lang="en">Store</span></dt><dd><span lang="de">Steam</span><span lang="en">Steam</span></dd></div><div><dt><span lang="de">Fassung</span><span lang="en">Version</span></dt><dd><span lang="de">Windows-Version über DXMT</span><span lang="en">Windows version through DXMT</span></dd></div><div><dt><span lang="de">Geprüft</span><span lang="en">Tested</span></dt><dd><span lang="de">Dezember 2026</span><span lang="en">December 2026</span></dd></div></dl>
-            </div>
-          </details>
+        <li class="game" data-name="mafia ii (classic)" data-way="wined3d" data-store="GOG" data-controller="" data-when="2026-11">
+          <details><summary class="row"><span class="g-name">Mafia II (Classic)</span><span class="g-result"><span class="state limited"><span lang="de">Läuft mit Abstrichen</span><span lang="en">Runs with limits</span></span></span><span class="g-facts"><span class="g-store">GOG</span><span class="g-way"><span lang="de">WineD3D</span><span lang="en">WineD3D</span></span><span class="g-mac">M5</span><span class="g-when"><span lang="de">Nov. 2026</span><span lang="en">Nov 2026</span></span></span></summary><p class="said"><span lang="de">Noch nicht flüssig.</span><span lang="en">Not smooth yet.</span></p></details>
         </li>
-        <li class="game" data-name="my time at sandrock" data-kind="windows" data-store="Epic">
-          <details>
-            <summary><span class="cover" style="--h:32"><span class="cover-tag">Epic</span><span class="cover-name">My Time at Sandrock</span></span><span class="state runs"><span lang="de">Läuft</span><span lang="en">Runs</span></span></summary>
-            <div class="sheet">
-              <h2>My Time at Sandrock</h2>
-              <dl><div><dt><span lang="de">Store</span><span lang="en">Store</span></dt><dd><span lang="de">Epic</span><span lang="en">Epic</span></dd></div><div><dt><span lang="de">Fassung</span><span lang="en">Version</span></dt><dd><span lang="de">Windows-Version über DXMT</span><span lang="en">Windows version through DXMT</span></dd></div><div><dt><span lang="de">Geprüft</span><span lang="en">Tested</span></dt><dd><span lang="de">Dezember 2026</span><span lang="en">December 2026</span></dd></div></dl>
-            </div>
-          </details>
+        <li class="game" data-name="marvel’s guardians of the galaxy" data-way="d3dmetal" data-store="Epic" data-controller="" data-when="2026-12">
+          <div class="row"><span class="g-name">Marvel’s Guardians of the Galaxy</span><span class="g-result"><span class="state runs"><span lang="de">Läuft</span><span lang="en">Runs</span></span></span><span class="g-facts"><span class="g-store">Epic</span><span class="g-way"><span lang="de">D3DMetal</span><span lang="en">D3DMetal</span></span><span class="g-mac">M5, M5 Pro</span><span class="g-when"><span lang="de">Dez. 2026</span><span lang="en">Dec 2026</span></span></span></div>
         </li>
-        <li class="game" data-name="no man’s sky" data-kind="mac" data-store="Steam">
-          <details>
-            <summary><span class="cover" style="--h:300"><span class="cover-tag">Mac</span><span class="cover-name">No Man’s Sky</span></span><span class="state runs"><span lang="de">Läuft</span><span lang="en">Runs</span></span></summary>
-            <div class="sheet">
-              <h2>No Man’s Sky</h2>
-              <dl><div><dt><span lang="de">Store</span><span lang="en">Store</span></dt><dd><span lang="de">Steam</span><span lang="en">Steam</span></dd></div><div><dt><span lang="de">Fassung</span><span lang="en">Version</span></dt><dd><span lang="de">Mac-Version</span><span lang="en">Mac version</span></dd></div><div><dt><span lang="de">Geprüft</span><span lang="en">Tested</span></dt><dd><span lang="de">November 2026</span><span lang="en">November 2026</span></dd></div></dl>
-            </div>
-          </details>
+        <li class="game" data-name="metal gear solid v: the phantom pain" data-way="dxmt" data-store="Steam" data-controller="" data-when="2026-12">
+          <div class="row"><span class="g-name">Metal Gear Solid V: The Phantom Pain</span><span class="g-result"><span class="state runs"><span lang="de">Läuft</span><span lang="en">Runs</span></span></span><span class="g-facts"><span class="g-store">Steam</span><span class="g-way"><span lang="de">DXMT</span><span lang="en">DXMT</span></span><span class="g-mac">M5, M5 Pro</span><span class="g-when"><span lang="de">Dez. 2026</span><span lang="en">Dec 2026</span></span></span></div>
         </li>
-        <li class="game" data-name="overcooked! 2" data-kind="windows" data-store="Steam">
-          <details>
-            <summary><span class="cover" style="--h:42"><span class="cover-tag">Steam</span><span class="cover-name">Overcooked! 2</span></span><span class="state runs"><span lang="de">Läuft</span><span lang="en">Runs</span></span></summary>
-            <div class="sheet">
-              <h2>Overcooked! 2</h2>
-              <p><span lang="de">60 FPS, auch mit Controller am Fernseher.</span><span lang="en">60 FPS, with a controller on the TV too.</span></p>
-              <dl><div><dt><span lang="de">Store</span><span lang="en">Store</span></dt><dd><span lang="de">Steam</span><span lang="en">Steam</span></dd></div><div><dt><span lang="de">Fassung</span><span lang="en">Version</span></dt><dd><span lang="de">Windows-Version über DXMT</span><span lang="en">Windows version through DXMT</span></dd></div><div><dt><span lang="de">Geprüft</span><span lang="en">Tested</span></dt><dd><span lang="de">November 2026</span><span lang="en">November 2026</span></dd></div></dl>
-            </div>
-          </details>
+        <li class="game" data-name="my time at sandrock" data-way="dxmt" data-store="Epic" data-controller="" data-when="2026-12">
+          <div class="row"><span class="g-name">My Time at Sandrock</span><span class="g-result"><span class="state runs"><span lang="de">Läuft</span><span lang="en">Runs</span></span></span><span class="g-facts"><span class="g-store">Epic</span><span class="g-way"><span lang="de">DXMT</span><span lang="en">DXMT</span></span><span class="g-mac">M5 Pro</span><span class="g-when"><span lang="de">Dez. 2026</span><span lang="en">Dec 2026</span></span></span></div>
         </li>
-        <li class="game" data-name="overwatch" data-kind="windows" data-store="Steam">
-          <details>
-            <summary><span class="cover" style="--h:26"><span class="cover-tag">Steam</span><span class="cover-name">Overwatch</span></span><span class="state runs"><span lang="de">Läuft</span><span lang="en">Runs</span></span></summary>
-            <div class="sheet">
-              <h2>Overwatch</h2>
-              <p><span lang="de">Beim ersten Start wird einmal Apples D3DMetal eingerichtet.</span><span lang="en">Sets up Apple’s D3DMetal once, on its first start.</span></p>
-              <dl><div><dt><span lang="de">Store</span><span lang="en">Store</span></dt><dd><span lang="de">Steam</span><span lang="en">Steam</span></dd></div><div><dt><span lang="de">Fassung</span><span lang="en">Version</span></dt><dd><span lang="de">Windows-Version über DXMT</span><span lang="en">Windows version through DXMT</span></dd></div><div><dt><span lang="de">Geprüft</span><span lang="en">Tested</span></dt><dd><span lang="de">November 2026</span><span lang="en">November 2026</span></dd></div></dl>
-            </div>
-          </details>
+        <li class="game" data-name="no man’s sky" data-way="mac" data-store="Steam" data-controller="" data-when="2026-11">
+          <div class="row"><span class="g-name">No Man’s Sky</span><span class="g-result"><span class="state runs"><span lang="de">Läuft</span><span lang="en">Runs</span></span></span><span class="g-facts"><span class="g-store">Steam</span><span class="g-way"><span lang="de">Mac-Version</span><span lang="en">Mac version</span></span><span class="g-mac">M5</span><span class="g-when"><span lang="de">Nov. 2026</span><span lang="en">Nov 2026</span></span></span></div>
         </li>
-        <li class="game" data-name="oxyrail" data-kind="windows" data-store="Steam">
-          <details>
-            <summary><span class="cover" style="--h:175"><span class="cover-tag">Steam</span><span class="cover-name">OxyRail</span></span><span class="state runs"><span lang="de">Läuft</span><span lang="en">Runs</span></span></summary>
-            <div class="sheet">
-              <h2>OxyRail</h2>
-              <p><span lang="de">Gleichmäßig 60 FPS mit MetalFX.</span><span lang="en">A steady 60 FPS with MetalFX.</span></p>
-              <dl><div><dt><span lang="de">Store</span><span lang="en">Store</span></dt><dd><span lang="de">Steam</span><span lang="en">Steam</span></dd></div><div><dt><span lang="de">Fassung</span><span lang="en">Version</span></dt><dd><span lang="de">Windows-Version über DXMT</span><span lang="en">Windows version through DXMT</span></dd></div><div><dt><span lang="de">Geprüft</span><span lang="en">Tested</span></dt><dd><span lang="de">Dezember 2026</span><span lang="en">December 2026</span></dd></div></dl>
-            </div>
-          </details>
+        <li class="game" data-name="overcooked! 2" data-way="dxmt" data-store="Steam" data-controller="yes" data-when="2026-11">
+          <details><summary class="row"><span class="g-name">Overcooked! 2<svg class="i pad" aria-hidden="true"><use href="#i-pad"/></svg></span><span class="g-result"><span class="state runs"><span lang="de">Läuft</span><span lang="en">Runs</span></span><span class="fps"><span lang="de">60 FPS</span><span lang="en">60 FPS</span></span></span><span class="g-facts"><span class="g-store">Steam</span><span class="g-way"><span lang="de">DXMT</span><span lang="en">DXMT</span></span><span class="g-mac">M5</span><span class="g-when"><span lang="de">Nov. 2026</span><span lang="en">Nov 2026</span></span></span></summary><p class="said"><span lang="de">60 FPS auf dem M5.</span><span lang="en">60 FPS on M5.</span> <span lang="de">Auch am Fernseher.</span><span lang="en">On the TV too.</span> <span lang="de">Mit Controller gespielt.</span><span lang="en">Played with a controller.</span></p></details>
         </li>
-        <li class="game" data-name="reanimal" data-kind="windows" data-store="Steam">
-          <details>
-            <summary><span class="cover" style="--h:355"><span class="cover-tag">Steam</span><span class="cover-name">REANIMAL</span></span><span class="state runs"><span lang="de">Läuft</span><span lang="en">Runs</span></span></summary>
-            <div class="sheet">
-              <h2>REANIMAL</h2>
-              <dl><div><dt><span lang="de">Store</span><span lang="en">Store</span></dt><dd><span lang="de">Steam</span><span lang="en">Steam</span></dd></div><div><dt><span lang="de">Fassung</span><span lang="en">Version</span></dt><dd><span lang="de">Windows-Version über DXMT</span><span lang="en">Windows version through DXMT</span></dd></div><div><dt><span lang="de">Geprüft</span><span lang="en">Tested</span></dt><dd><span lang="de">Dezember 2026</span><span lang="en">December 2026</span></dd></div></dl>
-            </div>
-          </details>
+        <li class="game" data-name="overwatch" data-way="dxmt" data-store="Steam" data-controller="" data-when="2026-11">
+          <details><summary class="row"><span class="g-name">Overwatch</span><span class="g-result"><span class="state runs"><span lang="de">Läuft</span><span lang="en">Runs</span></span></span><span class="g-facts"><span class="g-store">Steam</span><span class="g-way"><span lang="de">DXMT</span><span lang="en">DXMT</span></span><span class="g-mac">M5, M5 Pro</span><span class="g-when"><span lang="de">Nov. 2026</span><span lang="en">Nov 2026</span></span></span></summary><p class="said"><span lang="de">Beim ersten Start wird einmal Apples D3DMetal eingerichtet.</span><span lang="en">Sets up Apple’s D3DMetal once, on its first start.</span></p></details>
         </li>
-        <li class="game" data-name="rise of the tomb raider" data-kind="windows" data-store="Epic">
-          <details>
-            <summary><span class="cover" style="--h:200"><span class="cover-tag">Epic</span><span class="cover-name">Rise of the Tomb Raider</span></span><span class="state starts"><span lang="de">Startet</span><span lang="en">Starts</span></span></summary>
-            <div class="sheet">
-              <h2>Rise of the Tomb Raider</h2>
-              <p><span lang="de">Bisher ist nur der Start geprüft.</span><span lang="en">Only the start has been tested so far.</span></p>
-              <dl><div><dt><span lang="de">Store</span><span lang="en">Store</span></dt><dd><span lang="de">Epic</span><span lang="en">Epic</span></dd></div><div><dt><span lang="de">Fassung</span><span lang="en">Version</span></dt><dd><span lang="de">Windows-Version über D3DMetal</span><span lang="en">Windows version through D3DMetal</span></dd></div><div><dt><span lang="de">Geprüft</span><span lang="en">Tested</span></dt><dd><span lang="de">November 2026</span><span lang="en">November 2026</span></dd></div></dl>
-            </div>
-          </details>
+        <li class="game" data-name="oxyrail" data-way="dxmt" data-store="Steam" data-controller="" data-when="2026-12">
+          <details><summary class="row"><span class="g-name">OxyRail</span><span class="g-result"><span class="state runs"><span lang="de">Läuft</span><span lang="en">Runs</span></span><span class="fps"><span lang="de">60 FPS</span><span lang="en">60 FPS</span></span></span><span class="g-facts"><span class="g-store">Steam</span><span class="g-way"><span lang="de">DXMT</span><span lang="en">DXMT</span></span><span class="g-mac">M5, M5 Pro</span><span class="g-when"><span lang="de">Dez. 2026</span><span lang="en">Dec 2026</span></span></span></summary><p class="said"><span lang="de">60 FPS auf dem M5.</span><span lang="en">60 FPS on M5.</span> <span lang="de">Gleichmäßig, mit MetalFX.</span><span lang="en">Steady, with MetalFX.</span></p></details>
         </li>
-        <li class="game" data-name="the forest" data-kind="windows" data-store="Steam">
-          <details>
-            <summary><span class="cover" style="--h:130"><span class="cover-tag">Steam</span><span class="cover-name">The Forest</span></span><span class="state runs"><span lang="de">Läuft</span><span lang="en">Runs</span></span></summary>
-            <div class="sheet">
-              <h2>The Forest</h2>
-              <p><span lang="de">60 FPS.</span><span lang="en">60 FPS.</span></p>
-              <dl><div><dt><span lang="de">Store</span><span lang="en">Store</span></dt><dd><span lang="de">Steam</span><span lang="en">Steam</span></dd></div><div><dt><span lang="de">Fassung</span><span lang="en">Version</span></dt><dd><span lang="de">Windows-Version über DXVK</span><span lang="en">Windows version through DXVK</span></dd></div><div><dt><span lang="de">Geprüft</span><span lang="en">Tested</span></dt><dd><span lang="de">November 2026</span><span lang="en">November 2026</span></dd></div></dl>
-            </div>
-          </details>
+        <li class="game" data-name="palworld" data-way="dxmt" data-store="Steam" data-controller="" data-when="2026-12">
+          <details><summary class="row"><span class="g-name">Palworld</span><span class="g-result"><span class="state starts"><span lang="de">Startet</span><span lang="en">Starts</span></span></span><span class="g-facts"><span class="g-store">Steam</span><span class="g-way"><span lang="de">DXMT</span><span lang="en">DXMT</span></span><span class="g-mac">M5 Pro</span><span class="g-when"><span lang="de">Dez. 2026</span><span lang="en">Dec 2026</span></span></span></summary><p class="said"><span lang="de">Bisher ist nur der Start geprüft.</span><span lang="en">Only the start has been tested so far.</span></p></details>
         </li>
-        <li class="game" data-name="the last caretaker demo" data-kind="windows" data-store="Steam">
-          <details>
-            <summary><span class="cover" style="--h:220"><span class="cover-tag">Steam</span><span class="cover-name">The Last Caretaker Demo</span></span><span class="state runs"><span lang="de">Läuft</span><span lang="en">Runs</span></span></summary>
-            <div class="sheet">
-              <h2>The Last Caretaker Demo</h2>
-              <p><span lang="de">Um 50 FPS in voller Retina-Auflösung mit FSR Frame Generation.</span><span lang="en">Around 50 FPS at full Retina resolution with FSR frame generation.</span></p>
-              <dl><div><dt><span lang="de">Store</span><span lang="en">Store</span></dt><dd><span lang="de">Steam</span><span lang="en">Steam</span></dd></div><div><dt><span lang="de">Fassung</span><span lang="en">Version</span></dt><dd><span lang="de">Windows-Version über D3DMetal</span><span lang="en">Windows version through D3DMetal</span></dd></div><div><dt><span lang="de">Geprüft</span><span lang="en">Tested</span></dt><dd><span lang="de">Oktober 2026</span><span lang="en">October 2026</span></dd></div></dl>
-            </div>
-          </details>
+        <li class="game" data-name="reanimal" data-way="dxmt" data-store="Steam" data-controller="yes" data-when="2026-12">
+          <details><summary class="row"><span class="g-name">REANIMAL<svg class="i pad" aria-hidden="true"><use href="#i-pad"/></svg></span><span class="g-result"><span class="state runs"><span lang="de">Läuft</span><span lang="en">Runs</span></span></span><span class="g-facts"><span class="g-store">Steam</span><span class="g-way"><span lang="de">DXMT</span><span lang="en">DXMT</span></span><span class="g-mac">M5, M5 Pro</span><span class="g-when"><span lang="de">Dez. 2026</span><span lang="en">Dec 2026</span></span></span></summary><p class="said"><span lang="de">Mit Controller gespielt.</span><span lang="en">Played with a controller.</span></p></details>
         </li>
-        <li class="game" data-name="tomb raider (2013)" data-kind="mac" data-store="Steam">
-          <details>
-            <summary><span class="cover" style="--h:20"><span class="cover-tag">Mac</span><span class="cover-name">Tomb Raider (2013)</span></span><span class="state starts"><span lang="de">Startet</span><span lang="en">Starts</span></span></summary>
-            <div class="sheet">
-              <h2>Tomb Raider (2013)</h2>
-              <p><span lang="de">Bisher ist nur der Start geprüft.</span><span lang="en">Only the start has been tested so far.</span></p>
-              <dl><div><dt><span lang="de">Store</span><span lang="en">Store</span></dt><dd><span lang="de">Steam</span><span lang="en">Steam</span></dd></div><div><dt><span lang="de">Fassung</span><span lang="en">Version</span></dt><dd><span lang="de">Mac-Version</span><span lang="en">Mac version</span></dd></div><div><dt><span lang="de">Geprüft</span><span lang="en">Tested</span></dt><dd><span lang="de">November 2026</span><span lang="en">November 2026</span></dd></div></dl>
-            </div>
-          </details>
+        <li class="game" data-name="rise of the tomb raider" data-way="d3dmetal" data-store="Epic" data-controller="" data-when="2026-11">
+          <details><summary class="row"><span class="g-name">Rise of the Tomb Raider</span><span class="g-result"><span class="state starts"><span lang="de">Startet</span><span lang="en">Starts</span></span></span><span class="g-facts"><span class="g-store">Epic</span><span class="g-way"><span lang="de">D3DMetal</span><span lang="en">D3DMetal</span></span><span class="g-mac">M5</span><span class="g-when"><span lang="de">Nov. 2026</span><span lang="en">Nov 2026</span></span></span></summary><p class="said"><span lang="de">Bisher ist nur der Start geprüft.</span><span lang="en">Only the start has been tested so far.</span></p></details>
         </li>
-        <li class="game" data-name="valheim" data-kind="mac" data-store="Steam">
-          <details>
-            <summary><span class="cover" style="--h:155"><span class="cover-tag">Mac</span><span class="cover-name">Valheim</span></span><span class="state runs"><span lang="de">Läuft</span><span lang="en">Runs</span></span></summary>
-            <div class="sheet">
-              <h2>Valheim</h2>
-              <p><span lang="de">Auch mit Controller.</span><span lang="en">With a controller too.</span></p>
-              <dl><div><dt><span lang="de">Store</span><span lang="en">Store</span></dt><dd><span lang="de">Steam</span><span lang="en">Steam</span></dd></div><div><dt><span lang="de">Fassung</span><span lang="en">Version</span></dt><dd><span lang="de">Mac-Version</span><span lang="en">Mac version</span></dd></div><div><dt><span lang="de">Geprüft</span><span lang="en">Tested</span></dt><dd><span lang="de">Dezember 2026</span><span lang="en">December 2026</span></dd></div></dl>
-            </div>
-          </details>
+        <li class="game" data-name="shadow tactics: blades of the shogun" data-way="dxmt" data-store="Epic" data-controller="" data-when="2026-12">
+          <details><summary class="row"><span class="g-name">Shadow Tactics: Blades of the Shogun</span><span class="g-result"><span class="state starts"><span lang="de">Startet</span><span lang="en">Starts</span></span></span><span class="g-facts"><span class="g-store">Epic</span><span class="g-way"><span lang="de">DXMT</span><span lang="en">DXMT</span></span><span class="g-mac">M5 Pro</span><span class="g-when"><span lang="de">Dez. 2026</span><span lang="en">Dec 2026</span></span></span></summary><p class="said"><span lang="de">Bisher ist nur der Start geprüft.</span><span lang="en">Only the start has been tested so far.</span></p></details>
+        </li>
+        <li class="game" data-name="sonic mania" data-way="wined3d" data-store="Epic" data-controller="" data-when="2026-12">
+          <details><summary class="row"><span class="g-name">Sonic Mania</span><span class="g-result"><span class="state starts"><span lang="de">Startet</span><span lang="en">Starts</span></span></span><span class="g-facts"><span class="g-store">Epic</span><span class="g-way"><span lang="de">WineD3D</span><span lang="en">WineD3D</span></span><span class="g-mac">M5 Pro</span><span class="g-when"><span lang="de">Dez. 2026</span><span lang="en">Dec 2026</span></span></span></summary><p class="said"><span lang="de">Bisher ist nur der Start geprüft.</span><span lang="en">Only the start has been tested so far.</span></p></details>
+        </li>
+        <li class="game" data-name="the forest" data-way="dxvk" data-store="Steam" data-controller="" data-when="2026-11">
+          <details><summary class="row"><span class="g-name">The Forest</span><span class="g-result"><span class="state runs"><span lang="de">Läuft</span><span lang="en">Runs</span></span><span class="fps"><span lang="de">60 FPS</span><span lang="en">60 FPS</span></span></span><span class="g-facts"><span class="g-store">Steam</span><span class="g-way"><span lang="de">DXVK</span><span lang="en">DXVK</span></span><span class="g-mac">M5</span><span class="g-when"><span lang="de">Nov. 2026</span><span lang="en">Nov 2026</span></span></span></summary><p class="said"><span lang="de">60 FPS auf dem M5.</span><span lang="en">60 FPS on M5.</span></p></details>
+        </li>
+        <li class="game" data-name="the last caretaker demo" data-way="d3dmetal" data-store="Steam" data-controller="" data-when="2026-10">
+          <details><summary class="row"><span class="g-name">The Last Caretaker Demo</span><span class="g-result"><span class="state runs"><span lang="de">Läuft</span><span lang="en">Runs</span></span><span class="fps"><span lang="de">um 50 FPS</span><span lang="en">around 50 FPS</span></span></span><span class="g-facts"><span class="g-store">Steam</span><span class="g-way"><span lang="de">D3DMetal</span><span lang="en">D3DMetal</span></span><span class="g-mac">M5</span><span class="g-when"><span lang="de">Okt. 2026</span><span lang="en">Oct 2026</span></span></span></summary><p class="said"><span lang="de">Um 50 FPS auf dem M5.</span><span lang="en">Around 50 FPS on M5.</span> <span lang="de">In voller Retina-Auflösung mit FSR Frame Generation.</span><span lang="en">At full Retina resolution with FSR frame generation.</span></p></details>
+        </li>
+        <li class="game" data-name="the stanley parable" data-way="wined3d" data-store="Epic" data-controller="" data-when="2026-12">
+          <details><summary class="row"><span class="g-name">The Stanley Parable</span><span class="g-result"><span class="state starts"><span lang="de">Startet</span><span lang="en">Starts</span></span></span><span class="g-facts"><span class="g-store">Epic</span><span class="g-way"><span lang="de">WineD3D</span><span lang="en">WineD3D</span></span><span class="g-mac">M5 Pro</span><span class="g-when"><span lang="de">Dez. 2026</span><span lang="en">Dec 2026</span></span></span></summary><p class="said"><span lang="de">Bisher ist nur der Start geprüft.</span><span lang="en">Only the start has been tested so far.</span></p></details>
+        </li>
+        <li class="game" data-name="tomb raider (2013)" data-way="mac" data-store="Steam" data-controller="" data-when="2026-11">
+          <details><summary class="row"><span class="g-name">Tomb Raider (2013)</span><span class="g-result"><span class="state starts"><span lang="de">Startet</span><span lang="en">Starts</span></span></span><span class="g-facts"><span class="g-store">Steam</span><span class="g-way"><span lang="de">Mac-Version</span><span lang="en">Mac version</span></span><span class="g-mac">M5</span><span class="g-when"><span lang="de">Nov. 2026</span><span lang="en">Nov 2026</span></span></span></summary><p class="said"><span lang="de">Bisher ist nur der Start geprüft.</span><span lang="en">Only the start has been tested so far.</span></p></details>
+        </li>
+        <li class="game" data-name="valheim" data-way="mac" data-store="Steam" data-controller="yes" data-when="2026-12">
+          <details><summary class="row"><span class="g-name">Valheim<svg class="i pad" aria-hidden="true"><use href="#i-pad"/></svg></span><span class="g-result"><span class="state runs"><span lang="de">Läuft</span><span lang="en">Runs</span></span></span><span class="g-facts"><span class="g-store">Steam</span><span class="g-way"><span lang="de">Mac-Version</span><span lang="en">Mac version</span></span><span class="g-mac">M5, M5 Pro</span><span class="g-when"><span lang="de">Dez. 2026</span><span lang="en">Dec 2026</span></span></span></summary><p class="said"><span lang="de">Mit Controller gespielt.</span><span lang="en">Played with a controller.</span></p></details>
         </li>
         <!-- /games -->
       </ul>
+    </div>
     <p class="none" data-none hidden><span lang="de">Noch nicht geprüft. Probier es aus, Nightforge sucht den Weg selbst.</span><span lang="en">Not tested yet. Try it, Nightforge finds the way by itself.</span></p>
-    <p class="games-foot"><span lang="de">Gespielt und gestartet auf Macs mit M5 und M5&nbsp;Pro, Oktober bis Dezember 2026.</span><span lang="en">Played and started on Macs with M5 and M5&nbsp;Pro, October to December 2026.</span></p>
+    <p class="games-foot"><span lang="de">Gespielt oder gestartet auf Macs mit M5 und M5&nbsp;Pro, Oktober bis Dezember 2026. Eine Bildrate steht nur dort, wo wir sie im Spiel selbst gesehen haben.</span><span lang="en">Played or started on Macs with M5 and M5&nbsp;Pro, October to December 2026. A frame rate is only given where we saw it in the game itself.</span></p>
   </div>
 </section>
-
-<dialog class="card-sheet" data-sheet>
-  <form method="dialog"><button class="x" aria-label="Schließen / Close"><svg class="i" aria-hidden="true"><use href="#i-close"/></svg></button></form>
-  <div data-sheet-body></div>
-</dialog>
 
 </main>
 
@@ -463,7 +269,7 @@
     </div>
     <p class="fine"><span lang="de">Wer etwas zurückgeben möchte: <a href="https://www.codeweavers.com/crossover">Kauf CrossOver</a>. CodeWeavers trägt einen großen Teil der Wine-Entwicklung, und Nightforges Engine baut auf den Wine-Änderungen auf, die CodeWeavers mit CrossOver veröffentlicht.</span><span lang="en">If you’d like to give something back: <a href="https://www.codeweavers.com/crossover">buy CrossOver</a>. CodeWeavers pays for a large part of Wine’s development, and Nightforge’s engine is built from the Wine changes they publish with CrossOver.</span></p>
     <p class="fine"><span lang="de">Nightforge baut auf Wine, DXMT, Apples D3DMetal und weiteren freien Projekten auf. <a href="https://github.com/LordHayne/Nightforge#credits">Alle Danksagungen</a></span><span lang="en">Nightforge is built on Wine, DXMT, Apple’s D3DMetal and other free projects. <a href="https://github.com/LordHayne/Nightforge#credits">All credits</a></span></p>
-    <p class="fine"><span lang="de">Nightforge ist nicht mit Valve, Epic Games, GOG, NVIDIA, CodeWeavers oder Apple verbunden. Steam ist eine Marke der Valve Corporation, Epic Games eine Marke von Epic Games, Inc., GOG eine Marke von GOG sp. z o.o., GeForce NOW eine Marke von NVIDIA, CrossOver eine Marke von CodeWeavers, Inc., Battle.net eine Marke von Blizzard Entertainment, Inc.; Mac und macOS sind Marken von Apple Inc. Die Screenshots zeigen die eigene Bibliothek des Entwicklers, die Cover der Spiele sind darin ausgeblendet; Spiele-Artwork gehört den Verlagen.</span><span lang="en">Nightforge is not affiliated with Valve, Epic Games, GOG, NVIDIA, CodeWeavers or Apple. Steam is a trademark of Valve Corporation, Epic Games a trademark of Epic Games, Inc., GOG a trademark of GOG sp. z o.o., GeForce NOW a trademark of NVIDIA, CrossOver a trademark of CodeWeavers, Inc., Battle.net a trademark of Blizzard Entertainment, Inc.; Mac and macOS are trademarks of Apple Inc. Screenshots show the maintainer’s own library with the game covers left out; game artwork belongs to its publishers.</span></p>
+    <p class="fine"><span lang="de">Nightforge ist nicht mit Valve, Epic Games, GOG, NVIDIA, CodeWeavers oder Apple verbunden. Steam ist eine Marke der Valve Corporation, Epic Games eine Marke von Epic Games, Inc., GOG eine Marke von GOG sp. z o.o., GeForce NOW eine Marke von NVIDIA, CrossOver eine Marke von CodeWeavers, Inc., Battle.net eine Marke von Blizzard Entertainment, Inc.; Mac und macOS sind Marken von Apple Inc. Die Screenshots zeigen die eigene Bibliothek des Entwicklers; die Cover der Spiele gehören den Verlagen.</span><span lang="en">Nightforge is not affiliated with Valve, Epic Games, GOG, NVIDIA, CodeWeavers or Apple. Steam is a trademark of Valve Corporation, Epic Games a trademark of Epic Games, Inc., GOG a trademark of GOG sp. z o.o., GeForce NOW a trademark of NVIDIA, CrossOver a trademark of CodeWeavers, Inc., Battle.net a trademark of Blizzard Entertainment, Inc.; Mac and macOS are trademarks of Apple Inc. Screenshots show the maintainer’s own library; the game covers belong to their publishers.</span></p>
   </div>
 </footer>
 
